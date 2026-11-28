@@ -16,7 +16,7 @@ Today kirimasim has no interactive debugger. SCHEDULER_SPEC 16.2 says so, and `$
 2. The Python library `kirimasim.control` is the user's interface, with an interactive shell built on it. The same protocol lets other clients connect: a waveform viewer or an editor's debugger.
 3. A pause never changes what the simulation computes. The simulation pauses only at points the scheduler already has (below); a run that pauses and resumes without writing gives the same output, waveforms and exit code as a run that does not pause. A write made during a pause has the meaning a VPI write has at that point (VPI_SPEC, SCHEDULER_SPEC 7).
 4. Meaning is decided in one place. The kernel decides where it may pause and what a command does there; the driver only carries messages; the Python library only builds and reads them. Names are resolved with P8's model and SIR's name table (P8 preparation 4a), never by a second set of rules.
-5. Running Python inside the simulator through VPI, as cocotb does, is a different use (writing testbenches in Python). It stays the goal of P5's remaining VPI and does not depend on P9.
+5. Running Python inside the simulator through VPI, as cocotb does, is a different use (writing testbenches in Python). It stays the goal of P5's remaining VPI ([P8 preparation 5e](p8-preparation.md#5e-cocotb-as-an-acceptance-target-of-the-remaining-vpi)) and does not depend on P9.
 
 ## Where a simulation may pause
 

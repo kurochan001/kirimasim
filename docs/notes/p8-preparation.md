@@ -16,6 +16,7 @@ P0–P3 are complete and need nothing: P8 reuses P2's SIR name table, which alre
 | P5 | 5b. Make one elaboration serve SIR, VPI reflection and introspection | No second elaboration, and the database describes what was simulated | M1b, M2, P9 |
 | P5 | 5c. Dispatch `cbEndOfCompile` | A plugin must be able to read static objects right after elaboration | M2 |
 | P5 | 5d. Parameter values through `vpi_get_value`, with the value text rules of P8 | One definition of how values are written | M2, M3 |
+| P5 | 5e. Make cocotb an acceptance target of the remaining VPI | cocotb uses the same handles, iteration and parameter values, and tests written with it for other open-source simulators could run on kirimasim | M2, P9 |
 | P6 | 6a. Decide whether `lib-create` exposes the introspection model | Its interface is designed once, without slang's types | M1, P9 |
 | P6 | 6b. Reserve the saved database in the compiled model's directory | One elaboration for simulation and introspection | M1b |
 | P7 | 7a. Keep the name-table check of 4a as a regression gate | Final tuning must not drop declared signals silently | M2, M8, P9 |
@@ -60,6 +61,17 @@ The VPI host dispatches `cbStartOfSimulation` today; `cbEndOfCompile` was not fo
 
 `vpi_get_value` on a `vpiParameter` returns the effective value after overrides, in the formats of P8: decimal and binary strings for integral values (the binary string keeps X and Z), `vpiRealVal`, and `vpiStringVal`. The text of each format is defined once and shared by VPI and P8's JSON, so that the two cannot disagree.
 
+### 5e. cocotb as an acceptance target of the remaining VPI
+
+cocotb (BSD licence; 2.0.1 was released on 2025-11-15, the version is checked again when P5 starts) runs Python testbenches inside a simulator through VPI. It supports open-source simulators such as Icarus Verilog and Verilator, so tests written for them could run on kirimasim too, and it reaches much of the VPI that 5a and 5d add: iterating over the hierarchy, handles of nets, variables and parameters, value changes, timed callbacks and writes. kirimasim's documents already say that cocotb needs P5's wider VPI ([P1_SUPPORT](../P1_SUPPORT.md)) and that it does not work yet ([FAQ](../FAQ.md)).
+
+- Acceptance: a set of cocotb tests written anew for kirimasim (`CLAUDE.md`: tests of other projects are not copied), over the mechanisms cocotb uses (clock and reset, edges and timers, reads and writes of nets and variables, arrays and packed selects, parameters, `force` and `release`), gives the same results on kirimasim as on Icarus Verilog 13.0, which the project already uses as a reference. Where Icarus disagrees with the standard, the case is excluded and the reason recorded, as for the existing comparisons.
+- Finding what is missing: run cocotb against kirimasim and collect the diagnostics kirimasim already gives for VPI routines and object kinds it does not support (VPI_SPEC). cocotb is under the BSD licence, so its source may be read where a diagnostic is unclear; GPL and LGPL code stays unread.
+- Integration: cocotb chooses a simulator by a makefile per simulator and a Python runner. Whether kirimasim's makefile and runner are proposed to cocotb or kept in kirimasim's repository is decided in the P5 proposal.
+- Time: record the time of each test on kirimasim and on Icarus, as P5 records the cost of each testbench feature.
+- cocotb is a new tool for the project's tests, so installing it in CI needs a person's approval first.
+
+
 ## P6
 
 ### 6a. Whether `lib-create` exposes the introspection model
@@ -83,4 +95,4 @@ On the UVM environments that P5 and P7 measure, record the size of the saved dat
 ## Approvals this note needs
 
 1. This note, and the short section in the [P3–P7 roadmap](p3-p7-roadmap-revision.md) that points to it.
-2. Each item, through the proposal of its phase: P4's next proposal for 4a and 4b, P5's VPI proposal for 5a to 5d, LIB_EXPORT_SPEC and the proposal for `build` and `run` for 6a and 6b, and P7's gates for 7a and 7b.
+2. Each item, through the proposal of its phase: P4's next proposal for 4a and 4b, P5's VPI proposal for 5a to 5e, LIB_EXPORT_SPEC and the proposal for `build` and `run` for 6a and 6b, and P7's gates for 7a and 7b.
