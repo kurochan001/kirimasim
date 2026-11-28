@@ -58,6 +58,7 @@ UVM のテストには [kirimasim-uvm-tests](https://github.com/kurochan001/kiri
 | P6 | より広い switch-level・並列実行・埋め込み | P1 の必須範囲を超える部分は予定。P8 に向けた準備を提案中（[6a、6b](docs/notes/p8-preparation.ja.md#p6)） |
 | P7 | 実用 UVM・テストベンチの性能改善と、P4 から継続する RTL 性能の最終調整 | 予定。P8 に向けた準備を提案中（[7a、7b](docs/notes/p8-preparation.ja.md#p7)） |
 | P8 | デザイン照会：任意のインスタンスのポートの幅と宣言した範囲、オーバーライド後のパラメータ値を、シミュレーションせずに `kirimasim inspect` の JSON、保存したデザインデータベース、VPI 静的オブジェクト、Python ライブラリで読む | 提案、未承認（[計画](docs/notes/p8-design-introspection-plan.ja.md)、[P4〜P7 での準備](docs/notes/p8-preparation.ja.md)）。最初のマイルストーンは P4 と並行できる |
+| P9 | Python からのシミュレーションの制御：一時停止と再開、指定した時刻までの実行、値の読み書き、force と release、ブレークポイント。ソケット上の制御プロトコルと Python ライブラリ・対話シェルで行い、インタプリタは組み込まない | 提案、未承認（[計画](docs/notes/p9-simulation-control-plan.ja.md)）。P8 のシミュレーション中のアクセスを引き継ぐ |
 
 仮想インターフェースの対応範囲は [SIR_SPEC](docs/spec/SIR_SPEC.ja.md) に記載しています。
 広い制約乱数、UVM、並行アサーション、カバレッジグループ、DPI-C は今後の対応です。

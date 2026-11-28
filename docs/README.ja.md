@@ -75,7 +75,7 @@ P1は11月15日に `241e6aaf` で完了と判定しました。0.3.0 は通常�
 ## kirimasimを開発・保守する
 
 [P3〜P7 ロードマップ](notes/p3-p7-roadmap-revision.ja.md)に、現行のフェーズ、速度目標、VM・生成 C++ 混在実行の受入テストを記載しています。
-[P8 計画](notes/p8-design-introspection-plan.ja.md)（提案、未承認）に、デザイン照会のフェーズ（`inspect` コマンド、保存するデザインデータベース、VPI 静的オブジェクト、Python ライブラリ）を記載しています。それより前のフェーズで行うべきことは [P8 に向けた P4〜P7 の準備](notes/p8-preparation.ja.md)で提案しています。
+[P8 計画](notes/p8-design-introspection-plan.ja.md)（提案、未承認）に、デザイン照会のフェーズ（`inspect` コマンド、保存するデザインデータベース、VPI 静的オブジェクト、Python ライブラリ）を記載しています。それより前のフェーズで行うべきことは [P8 に向けた P4〜P7 の準備](notes/p8-preparation.ja.md)で提案しています。[P9 計画](notes/p9-simulation-control-plan.ja.md)（提案、未承認）に、制御プロトコルを通した Python からのシミュレーションの制御を記載しています。
 
 [CONTRIBUTING](../CONTRIBUTING.ja.md)で参加とレビューの規則を確認し、
 [開発者ガイド](DEVELOPMENT.ja.md)でソースからカーネルまでの実例と機能追加の手順を辿ってください。

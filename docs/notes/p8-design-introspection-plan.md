@@ -20,9 +20,9 @@ Users write scripts for this in Python. kirimasim does not embed Tcl or any othe
 
 1. Python is the scripting interface. Verification scripts are commonly written in Python, the repository's tools are already Python, and Python tests run with the standard library's `unittest` as the existing Python tests do. Embedding an interpreter would link it into the `kirimasim` binary and add a dependency; a Python library calls kirimasim instead, so the binary stays as it is.
 2. Meaning is decided in one place. A C++ introspection core builds one model of the elaborated design. Every output (the `inspect` command's text and JSON, the VPI static objects of M2, and the Python library) is a view of that model and holds no rules of its own. This follows "Decide meaning in one place, and do not fix by the shape of the symptom" in `CLAUDE.md`.
-3. The source is slang's elaboration result, not SIR. SIR folds the ports that join two nets into one net (SIR_SPEC 3.5), so the low and high connections and the declared ranges cannot be recovered from SIR. Parameter values are decided by slang in any case. SIR is used only later, when a handle must be mapped to run-time storage for value access (M4).
+3. The source is slang's elaboration result, not SIR. SIR folds the ports that join two nets into one net (SIR_SPEC 3.5), so the low and high connections and the declared ranges cannot be recovered from SIR. Parameter values are decided by slang in any case. SIR is used only later, when a handle must be mapped to run-time storage for value access ([P9](p9-simulation-control-plan.md)).
 4. The vocabulary follows the object model of IEEE 1800-2023 clause 37 (ports, low and high connections, ranges, typespecs, parameters, and properties such as size, direction, vector, local parameter and constant type). Using the standard's names lets M2 serve the same model through VPI, and it ties kirimasim to the standard rather than to any tool's interface. kirimasim does not copy the scripting interface of any commercial tool.
-5. The first Python library is pure Python over the JSON of `kirimasim inspect`, using only the standard library (`subprocess`, `json`, `dataclasses`). A native extension module is left to M4 and needs a separate approval, as it would add a dependency.
+5. The first Python library is pure Python over the JSON of `kirimasim inspect`, using only the standard library (`subprocess`, `json`, `dataclasses`). No native extension module is planned: access during simulation goes through the control protocol of [P9](p9-simulation-control-plan.md).
 6. What is saved is the introspection model, not slang's AST. slang's `--ast-json` only writes; the pinned slang (`8970e0b1`) has no way to read an AST back into a `Compilation`, and kirimasim uses slang unmodified. The model is also what every query needs, so saving it is enough.
 
 ## Layers
@@ -68,7 +68,7 @@ The model's types do not mention slang. A builder fills them from slang's symbol
 
 - Tcl, and command names compatible with any commercial tool.
 - Drivers, loads and primitives, and netlist queries beyond the port chains of M7.
-- Values that change during simulation, callbacks and waveforms (M4 is the first step towards values).
+- Values that change during simulation, callbacks and waveforms (these are [P9](p9-simulation-control-plan.md)).
 - Class, covergroup and assertion objects.
 - Members of unpacked structs and unions in M1 (reported by name and width only; M5 adds them).
 - Writing to the design.
@@ -82,7 +82,7 @@ The model's types do not mention slang. A builder fills them from slang's symbol
 | M1b | The saved design database: `--depth=all -o <file>` writes the whole hierarchy with a fingerprint of the inputs; the Python library opens it and elaborates again only when the fingerprint does not match | A changed input file, option, kirimasim version or slang pin is detected in every case of the fingerprint's test matrix; elaboration time, load time and file size are measured on Ibex and CVA6 and recorded, and the file format is confirmed or changed from those measurements |
 | M2 | VPI static objects served from the model: iteration over ports, parameters and ranges, the low and high connections, typespecs, and `vpi_get_value` on parameters | A C plugin prints the same information as `inspect` for the test design; the same handles stay valid when the simulation runs. The scope is settled with P5's "remaining VPI" before M2 starts |
 | M3 | The Python library `kirimasim.introspect`: a high-level layer (`Design`, `Instance`, `Port`, `Range`, `Parameter`), a low-level layer with the clause 37 vocabulary (`handle_by_name`, `iterate`, `get`), and `open` with the cache of M1b | Example scripts that list ports and parameters, show one instance in detail, and diagnose one port all run; `unittest` tests compare the library with the JSON of M1 |
-| M4 (separate approval) | Access during simulation from Python: values and callbacks through the VPI handles of M2, possibly by a native extension module | Planned only after P5's VPI and DPI-C work; needs approval of any new dependency |
+| M4 (moved to P9) | Access during simulation: values, writes and breakpoints, through the control protocol of [P9](p9-simulation-control-plan.md) rather than a native extension module | See P9 |
 | M5 (separate proposal) | Types in depth, packages and internal signals | See "Further milestones for design and verification" |
 | M6 (separate proposal) | Comparing two databases, and parameterization summaries | As above |
 | M7 (separate proposal) | Connections through ports, and a connection report | As above |
@@ -328,7 +328,7 @@ Some of what P8 needs is cheaper to do while P4–P7 build the parts it touches:
 5. The VPI_SPEC amendment for static objects, and how M2 and P5 divide the work (M2).
 6. The Python package's location, and any packaging tool (M3).
 7. The saved database: its fingerprint, the `-o` option and the `database` header in CLI.md and INTROSPECTION_SPEC, and any change of format the measurements call for (M1b).
-8. Any new dependency or tool: Surelog/UHDM as a reference, compression or a database library for M1b, a native extension for M4, and an FST reader for M8.
+8. Any new dependency or tool: Surelog/UHDM as a reference, compression or a database library for M1b, and an FST reader for M8.
 9. Each of M5 to M8, by its own proposal.
 
 ## First request to Claude Code

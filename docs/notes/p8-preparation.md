@@ -10,22 +10,22 @@ P0–P3 are complete and need nothing: P8 reuses P2's SIR name table, which alre
 
 | Phase | Item | Why P8 needs it | P8 milestones |
 | --- | --- | --- | --- |
-| P4 | 4a. Keep the name table complete under fusion and direct slot access | Values are found by declared name | M2, M4, M7, M8 |
+| P4 | 4a. Keep the name table complete under fusion and direct slot access | Values are found by declared name | M2, M7, M8, P9 |
 | P4 | 4b. Measure the front end's time on Ibex and CVA6 | The format of the saved database is chosen from these times | M1b |
 | P5 | 5a. Divide static VPI objects with P8 M2, and give the VPI host objects without storage | Avoid building two VPI object models | M2 |
-| P5 | 5b. Make one elaboration serve SIR, VPI reflection and introspection | No second elaboration, and the database describes what was simulated | M1b, M2, M4 |
+| P5 | 5b. Make one elaboration serve SIR, VPI reflection and introspection | No second elaboration, and the database describes what was simulated | M1b, M2, P9 |
 | P5 | 5c. Dispatch `cbEndOfCompile` | A plugin must be able to read static objects right after elaboration | M2 |
 | P5 | 5d. Parameter values through `vpi_get_value`, with the value text rules of P8 | One definition of how values are written | M2, M3 |
-| P6 | 6a. Decide whether `lib-create` exposes the introspection model | Its interface is designed once, without slang's types | M1, M4 |
+| P6 | 6a. Decide whether `lib-create` exposes the introspection model | Its interface is designed once, without slang's types | M1, P9 |
 | P6 | 6b. Reserve the saved database in the compiled model's directory | One elaboration for simulation and introspection | M1b |
-| P7 | 7a. Keep the name-table check of 4a as a regression gate | Final tuning must not drop declared signals silently | M2, M4, M8 |
+| P7 | 7a. Keep the name-table check of 4a as a regression gate | Final tuning must not drop declared signals silently | M2, M8, P9 |
 | P7 | 7b. Measure the saved database on the UVM environments of P5 and P7 | The database's format must also hold for testbenches | M1b |
 
 ## P4
 
 ### 4a. Keep the name table complete under fusion and direct slot access
 
-P4 fuses static islands and reads and writes slots directly; a signal inside a fused island may no longer have storage of its own. P8 finds a value by the declared name of a net or variable: the low connection of a port (M2), a value read during simulation (M4), the end of a chain through ports (M7), a signal in a VCD file (M8).
+P4 fuses static islands and reads and writes slots directly; a signal inside a fused island may no longer have storage of its own. P8 finds a value by the declared name of a net or variable: the low connection of a port (M2), a value read during simulation ([P9](p9-simulation-control-plan.md)), the end of a chain through ports (M7), a signal in a VCD file (M8).
 
 Every net and variable that the source declares keeps an entry in SIR's name table, and the entry says where its value lives:
 

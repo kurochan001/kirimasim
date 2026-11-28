@@ -89,3 +89,5 @@ The [P8 plan](p8-design-introspection-plan.md) needs a few things from the earli
 - P5: divide static VPI objects with P8 M2 and give the VPI host objects without storage (5a); one elaboration for SIR, VPI reflection and introspection (5b); `cbEndOfCompile` (5c); parameter values through `vpi_get_value` with P8's value text rules (5d).
 - P6: decide whether `lib-create` exposes the introspection model (6a); reserve the saved database in the compiled model's directory (6b).
 - P7: keep the name-table check as a regression gate (7a); measure the saved database on the UVM environments (7b).
+
+The [P9 plan](p9-simulation-control-plan.md) (simulation control from Python) adds a few more items for P4–P7 in its section "Preparation in earlier phases": listing suspended tasks during a pause (P4), one meaning of `vpiStop` and `$stop` (P5), a barrier before a pause in parallel execution (P6), and no cost for pause checks without a control connection (P7).
