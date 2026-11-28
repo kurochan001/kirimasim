@@ -12,6 +12,8 @@ P8 では、シミュレーションを実行せずに、エラボレーショ�
 - 各ポートがインスタンスの内側で何につながるか（low connection）と、外側で接続された式（high connection。ある場合）。
 - 各パラメータのオーバーライド後の実効値（順序指定と名前指定のパラメータ値の割り当て、`defparam`）と、どの方法でオーバーライドされたか。`localparam`、`string`、`real`、型パラメータを含みます。
 
+照会の結果はファイルに保存して後で読み直せるようにし、多くの問い合わせをするスクリプトが毎回エラボレーションしなくて済むようにします。
+
 利用者は、このためのスクリプトを Python で書きます。kirimasim は Tcl などのインタプリタを組み込みません。
 
 ## 決定事項
@@ -21,6 +23,7 @@ P8 では、シミュレーションを実行せずに、エラボレーショ�
 3. 情報源は SIR ではなく slang のエラボレーション結果です。SIR は 2 つのネットをつなぐポートを 1 つのネットに畳み込む（SIR_SPEC 3.5）ため、SIR からは low/high connection と宣言した範囲を復元できません。パラメータの値は、いずれにしても slang が決めます。SIR を使うのは後の段階で、値にアクセスするためにハンドルを実行時の記憶域に対応させるとき（M4）だけです。
 4. 用語は IEEE 1800-2023 の 37 章のオブジェクトモデルに合わせます（ポート、low/high connection、範囲、typespec、パラメータ、size・direction・vector・local parameter・constant type などのプロパティ）。規格の名前を使うことで、M2 で同じモデルを VPI からも出せます。また、kirimasim が特定のツールのインターフェースではなく規格に結び付きます。kirimasim は商用ツールのスクリプトインターフェースを写しません。
 5. 最初の Python ライブラリは、`kirimasim inspect` の JSON を読む純 Python とし、標準ライブラリ（`subprocess`、`json`、`dataclasses`）だけを使います。ネイティブ拡張モジュールは依存が増えるので M4 に回し、別途承認を受けます。
+6. 保存するのは slang の AST ではなく照会モデルです。slang の `--ast-json` は書き出し専用で、ピン留めした slang（`8970e0b1`）には AST を読み戻して `Compilation` を作り直す方法がありません。kirimasim は slang を改変せずに使います。また、どの問い合わせにも必要なのは照会モデルなので、それを保存すれば足ります。
 
 ## 層の構成
 
@@ -75,11 +78,12 @@ P8 では、シミュレーションを実行せずに、エラボレーショ�
 | マイルストーン | 内容 | 完了条件 |
 | --- | --- | --- |
 | M1 | 照会モデルと、slang からモデルを作るビルダー。テキストと JSON を出す `kirimasim inspect`。INTROSPECTION_SPEC | 下のテストデザインが期待値の表のすべての値を出す。JSON スキーマと CLI の改訂が承認されている。出力が実行ごとに、また dev と release のプリセットの間で同一 |
+| M1b | 保存するデザインデータベース：`--depth=all -o <ファイル>` で、入力の指紋（fingerprint）付きで階層全体を書き出す。Python ライブラリはそれを開き、指紋が一致しないときだけエラボレーションし直す | 指紋のテストの組み合わせのすべてで、入力ファイル・オプション・kirimasim の版・slang のピンの変化を検出する。Ibex と CVA6 でエラボレーション時間、読み込み時間、ファイルの大きさを測って記録し、その結果でファイル形式を確定するか変える |
 | M2 | モデルから出す VPI 静的オブジェクト：ポート・パラメータ・範囲の反復、low/high connection、typespec、パラメータへの `vpi_get_value` | C plugin がテストデザインについて `inspect` と同じ情報を出す。シミュレーションを実行しても同じハンドルが有効なまま。M2 の開始前に、P5 の「残り VPI」との分担を決める |
-| M3 | Python ライブラリ `kirimasim.introspect`：使いやすい上の層（`Design`、`Instance`、`Port`、`Range`、`Parameter`）と、37 章の用語を使う下の層（`handle_by_name`、`iterate`、`get`） | ポートとパラメータの一覧、1 インスタンスの詳細、1 ポートの診断を行う例のスクリプトがすべて動く。`unittest` のテストでライブラリと M1 の JSON を照合する |
+| M3 | Python ライブラリ `kirimasim.introspect`：使いやすい上の層（`Design`、`Instance`、`Port`、`Range`、`Parameter`）、37 章の用語を使う下の層（`handle_by_name`、`iterate`、`get`）、M1b のキャッシュを使う `open` | ポートとパラメータの一覧、1 インスタンスの詳細、1 ポートの診断を行う例のスクリプトがすべて動く。`unittest` のテストでライブラリと M1 の JSON を照合する |
 | M4（別途承認） | Python からのシミュレーション中のアクセス：M2 の VPI ハンドルを通した値とコールバック。ネイティブ拡張モジュールを使う可能性がある | P5 の VPI と DPI-C の作業の後にだけ計画する。新しい依存には承認が要る |
 
-M1 は SIR にも実行層にも依存しないので、P4 と並行して始められます。M2 は P5 の「残り VPI」と重なります。P5 が M2 のオブジェクトを引き受けるか、M2 を先に済ませて P5 がその上に作るかのどちらかです。M3 に必要なのは M1 だけです。モデルの C++ インターフェースは、P6 の `lib-create` が公開しうるものの一部になります。この点からも、slang の型をモデルに出さないようにします。
+M1 は SIR にも実行層にも依存しないので、P4 と並行して始められます。M2 は P5 の「残り VPI」と重なります。P5 が M2 のオブジェクトを引き受けるか、M2 を先に済ませて P5 がその上に作るかのどちらかです。M1b には M1 が、M3 には M1 が必要です（M3 のキャッシュは M1b を使います）。モデルの C++ インターフェースは、P6 の `lib-create` が公開しうるものの一部になります。この点からも、slang の型をモデルに出さないようにします。
 
 ## `inspect` コマンド（CLI の改訂案）
 
@@ -88,6 +92,7 @@ kirimasim inspect [input options] <file>...
     --instance=<hierarchical path>   repeatable; without it, every top-level instance
     --depth=<n>|all                  levels of child instances to include (default 0)
     --format=text|json               default text
+    -o <file>                        write to the file instead of standard output (M1b)
 ```
 
 - 入力のオプションは、`parse` と同じく CLI.md 2.1 のものです。これにより、シミュレーションするときとまったく同じ条件でエラボレーションされます。
@@ -95,12 +100,28 @@ kirimasim inspect [input options] <file>...
 - 存在しないインスタンスのパスは入力の誤り（終了コード 2）とし、そのパスを示す診断を出します。
 - 「隠れたつまみを作らない」に従い、これ以外のオプションで出力は変わりません。
 
+## 保存するデザインデータベース（M1b）
+
+大きなデザインのエラボレーションには時間がかかり、スクリプトは多くの問い合わせをすることがあります。`kirimasim inspect --depth=all --format=json -o design.json` で階層全体を 1 つのファイルに書き出し、Python ライブラリはエラボレーションし直す代わりにそれを読みます。
+
+- ファイルは下のスキーマの JSON で、エラボレーションしたものの指紋を持つ `database` ヘッダーを付けます。指紋は、kirimasim の版、slang のピン、エラボレーションに効くコマンドラインの引数（CLI.md 2.1 の入力のオプションを順に）、slang が読んだすべてのファイル（`` `include `` のファイルと、`-y` や `--libdir` で見つけたファイルを含む）とその SHA-256 です。ファイルの一覧は slang のソースマネージャーから取ります。ダイジェストは、ネイティブモデルの識別のために `analysis` がすでに持っている SHA-256 で driver が計算します。
+- 保存したファイルは、指紋が一致するときだけ使います。古い結果は、遅い結果より悪いからです。`ki.open(files, args, cache="design.json")` は指紋（`hashlib` によるファイルのダイジェスト、引数、`kirimasim --version`）を照合し、何かが違えばエラボレーションし直します。既知の制限：読んだファイルはどれも変わらずに、インクルードやライブラリの探索パスの前の方に新しいファイルが置かれて slang の見つけるファイルが変わる場合は検出できません。`ki.open(..., refresh=True)` で強制的にエラボレーションし直せます。この穴をふさぐ方法は M1b の提案書で検討します。
+- M1b でファイルを読むのは Python ライブラリだけです。C++ から読む（たとえば保存したデータベースから VPI を出す）には JSON を読む処理が要りますが、kirimasim にはまだないので、後に回します。
+- 形式は、Python の標準ライブラリで読めるプレーンな JSON から始めます。M1b の測定でファイルが大きすぎる、または読むのが遅すぎると分かったら、M1b の提案書で、インスタンスごとの分割、JSON Lines、圧縮のどれにするかを決めます。C++ 側の圧縮や SQLite のようなデータベースは新しい依存になるので、承認が要ります。
+- P3 から予定している `build` と `run <モデル>`（まだ実装されていません）ができたら、コンパイルしたモデルのディレクトリにこのファイルを入れられます。そうすれば、1 回のエラボレーションをシミュレーションと照会の両方で使えます。
+
+kirimasim の測定ではなく、最初の目安です。pyslang 12.2.0、Python 3.13、2 コアの x86-64 Linux マシンで、69,906 インスタンス、固有の本体が約 20 個（slang はパラメータの等しいインスタンスの本体を共有します）の生成したデザインは、構文解析と診断の取得が 0.01 秒未満で終わりました。全インスタンスをたどって Python でモデルを作るのに 1.5 秒かかりました。slang はインスタンスを遅延してエラボレーションするので、この時間にはエラボレーションの一部も入っており、両者は分けていません。JSON は 21 MB で、パスで索引を作りながら読み直すのに 0.54 秒でした。Ibex や CVA6 のように固有の本体が多いデザインはまだ測っていません。そのため、M1b で形式を確定する前にそれらを測ります。
+
 ## JSON スキーマ（案）
 
 ```json
 {
   "schema": "kirimasim.introspect/1",
   "tool": {"name": "kirimasim", "version": "0.3.0", "slang": "8970e0b1"},
+  "database": {
+    "args": ["--top=tb", "core.sv", "tb.sv"],
+    "files": [{"path": "core.sv", "sha256": "…"}, {"path": "tb.sv", "sha256": "…"}]
+  },
   "instances": [
     {
       "path": "tb.u_core",
@@ -126,7 +147,7 @@ kirimasim inspect [input options] <file>...
 - フィールドの追加ではスキーマ番号を変えません。フィールドの削除や意味の変更では番号を上げます。
 - 読む側は、知らないフィールドを無視します。
 - 並びは宣言の順です。実行ごとに変わるもの（アドレス、時間）は書きません。
-- 上の `tool.version` は例で、実際の値は実行ファイルの版です。
+- 上の `tool.version` は例で、実際の値は実行ファイルの版です。`database` ヘッダーは `-o` のときに書きます。パスは slang が解決したもので、相対パスで与えたものは相対パスのままです。
 
 ## テストデザイン
 
@@ -240,6 +261,9 @@ for port in core.ports:
 print(core.parameters["WIDTH"].value, core.parameters["LP"].local)  # 16 True
 
 design = ki.load("saved.json")  # read JSON written earlier by kirimasim inspect
+
+# elaborate only when core.sv, tb.sv, the arguments or kirimasim changed (M1b)
+design = ki.open(["core.sv", "tb.sv"], args=["--top=tb"], cache="design.json")
 ```
 
 下の層は 37 章の名前を使うので、VPI の形のインターフェース向けに書いたスクリプトを 1 呼び出しずつ対応させて移せます。
@@ -258,7 +282,8 @@ for p in design.iterate("vpiPort", h):
 4. 新しい仕様書 `docs/spec/INTROSPECTION_SPEC.md` とその日本語版：モデル、slang からの対応、JSON スキーマ（M1）。
 5. 静的オブジェクトのための VPI_SPEC の改訂と、M2 と P5 の分担（M2）。
 6. Python パッケージの置き場所と、パッケージ化のツール（M3）。
-7. 新しい依存やツール：参照としての Surelog/UHDM、M4 のネイティブ拡張。
+7. 保存するデータベース：指紋、`-o` オプション、CLI.md と INTROSPECTION_SPEC の `database` ヘッダー、測定の結果として必要になる形式の変更（M1b）。
+8. 新しい依存やツール：参照としての Surelog/UHDM、M1b の圧縮やデータベースのライブラリ、M4 のネイティブ拡張。
 
 ## Claude Code への最初の依頼
 

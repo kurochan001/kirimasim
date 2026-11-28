@@ -63,7 +63,7 @@ tier 2.
 | P5 | Testbench milestones from minimal UVM through DPI-C, constrained randomization, concurrent SVA, coverage and remaining VPI | Planned. Completion requires human review of the 145 checks in [TEST_SUITE](docs/spec/TEST_SUITE.md). |
 | P6 | Broader switch-level, parallel execution and embedding work | Planned beyond the subset required by P1 |
 | P7 | Practical UVM and testbench performance, with final tuning of RTL work begun in P4 | Planned |
-| P8 | Design introspection: port widths and declared ranges and effective parameter values of any instance, read without simulating, through `kirimasim inspect` JSON, VPI static objects and a Python library | Proposed, not yet approved ([plan](docs/notes/p8-design-introspection-plan.md)). Its first milestone can run in parallel with P4 |
+| P8 | Design introspection: port widths and declared ranges and effective parameter values of any instance, read without simulating, through `kirimasim inspect` JSON, a saved design database, VPI static objects and a Python library | Proposed, not yet approved ([plan](docs/notes/p8-design-introspection-plan.md)). Its first milestone can run in parallel with P4 |
 
 The implemented virtual-interface subset is documented in [SIR_SPEC](docs/spec/SIR_SPEC.md).
 Broader constrained randomization, UVM, concurrent assertions, covergroups and DPI-C remain open. VHDL and analog/mixed-signal

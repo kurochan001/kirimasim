@@ -12,6 +12,8 @@ P8 lets a user ask questions about an elaborated design without running a simula
 - what each port connects to inside the instance (the low connection) and, where there is one, the expression connected outside (the high connection);
 - each parameter's effective value after overrides (ordered and named parameter assignments, and `defparam`), including `localparam`, `string`, `real` and type parameters, and how it was overridden.
 
+The result can be saved to a file and read again later, so that scripts which ask many questions do not elaborate the design each time.
+
 Users write scripts for this in Python. kirimasim does not embed Tcl or any other interpreter.
 
 ## Decisions
@@ -21,6 +23,7 @@ Users write scripts for this in Python. kirimasim does not embed Tcl or any othe
 3. The source is slang's elaboration result, not SIR. SIR folds the ports that join two nets into one net (SIR_SPEC 3.5), so the low and high connections and the declared ranges cannot be recovered from SIR. Parameter values are decided by slang in any case. SIR is used only later, when a handle must be mapped to run-time storage for value access (M4).
 4. The vocabulary follows the object model of IEEE 1800-2023 clause 37 (ports, low and high connections, ranges, typespecs, parameters, and properties such as size, direction, vector, local parameter and constant type). Using the standard's names lets M2 serve the same model through VPI, and it ties kirimasim to the standard rather than to any tool's interface. kirimasim does not copy the scripting interface of any commercial tool.
 5. The first Python library is pure Python over the JSON of `kirimasim inspect`, using only the standard library (`subprocess`, `json`, `dataclasses`). A native extension module is left to M4 and needs a separate approval, as it would add a dependency.
+6. What is saved is the introspection model, not slang's AST. slang's `--ast-json` only writes; the pinned slang (`8970e0b1`) has no way to read an AST back into a `Compilation`, and kirimasim uses slang unmodified. The model is also what every query needs, so saving it is enough.
 
 ## Layers
 
@@ -75,11 +78,12 @@ The model's types do not mention slang. A builder fills them from slang's symbol
 | Milestone | Content | Exit criteria |
 | --- | --- | --- |
 | M1 | The introspection model and its builder from slang; `kirimasim inspect` with text and JSON output; INTROSPECTION_SPEC | The test design below gives every expected value of its table; the JSON schema and the CLI amendment are approved; the output is identical across runs and across the dev and release presets |
+| M1b | The saved design database: `--depth=all -o <file>` writes the whole hierarchy with a fingerprint of the inputs; the Python library opens it and elaborates again only when the fingerprint does not match | A changed input file, option, kirimasim version or slang pin is detected in every case of the fingerprint's test matrix; elaboration time, load time and file size are measured on Ibex and CVA6 and recorded, and the file format is confirmed or changed from those measurements |
 | M2 | VPI static objects served from the model: iteration over ports, parameters and ranges, the low and high connections, typespecs, and `vpi_get_value` on parameters | A C plugin prints the same information as `inspect` for the test design; the same handles stay valid when the simulation runs. The scope is settled with P5's "remaining VPI" before M2 starts |
-| M3 | The Python library `kirimasim.introspect`: a high-level layer (`Design`, `Instance`, `Port`, `Range`, `Parameter`) and a low-level layer with the clause 37 vocabulary (`handle_by_name`, `iterate`, `get`) | Example scripts that list ports and parameters, show one instance in detail, and diagnose one port all run; `unittest` tests compare the library with the JSON of M1 |
+| M3 | The Python library `kirimasim.introspect`: a high-level layer (`Design`, `Instance`, `Port`, `Range`, `Parameter`), a low-level layer with the clause 37 vocabulary (`handle_by_name`, `iterate`, `get`), and `open` with the cache of M1b | Example scripts that list ports and parameters, show one instance in detail, and diagnose one port all run; `unittest` tests compare the library with the JSON of M1 |
 | M4 (separate approval) | Access during simulation from Python: values and callbacks through the VPI handles of M2, possibly by a native extension module | Planned only after P5's VPI and DPI-C work; needs approval of any new dependency |
 
-M1 depends neither on SIR nor on the execution tiers, so it can start in parallel with P4. M2 overlaps P5's remaining VPI: either P5 takes M2's objects, or M2 is done first and P5 builds on it. M3 needs only M1. The model's C++ interface becomes part of what P6's `lib-create` may expose, which is one more reason to keep slang's types out of it.
+M1 depends neither on SIR nor on the execution tiers, so it can start in parallel with P4. M2 overlaps P5's remaining VPI: either P5 takes M2's objects, or M2 is done first and P5 builds on it. M1b needs M1, and M3 needs M1 (its cache uses M1b). The model's C++ interface becomes part of what P6's `lib-create` may expose, which is one more reason to keep slang's types out of it.
 
 ## The `inspect` command (proposed CLI amendment)
 
@@ -88,6 +92,7 @@ kirimasim inspect [input options] <file>...
     --instance=<hierarchical path>   repeatable; without it, every top-level instance
     --depth=<n>|all                  levels of child instances to include (default 0)
     --format=text|json               default text
+    -o <file>                        write to the file instead of standard output (M1b)
 ```
 
 - The input options are those of CLI.md 2.1, as for `parse`, so a design elaborates under exactly the same conditions as when it is simulated.
@@ -95,12 +100,28 @@ kirimasim inspect [input options] <file>...
 - An instance path that does not exist is an input error (exit code 2) with a diagnostic naming the path.
 - No other option changes the output, following "No hidden knobs".
 
+## Saved design database (M1b)
+
+Elaboration of a large design takes time, and a script may ask many questions. `kirimasim inspect --depth=all --format=json -o design.json` writes the whole hierarchy to one file, and the Python library reads it instead of elaborating again.
+
+- The file is the JSON of the schema below, with a `database` header that holds the fingerprint of what was elaborated: kirimasim's version, the slang pin, the command-line arguments that affect elaboration (the input options of CLI.md 2.1, in order), and every file slang read, including `` `include `` files and files found through `-y` or `--libdir`, each with its SHA-256. The list of files comes from slang's source manager. The driver computes the digests with the SHA-256 that `analysis` already has for the native model's identity.
+- A saved file is used only when its fingerprint matches; a stale result is worse than a slow one. `ki.open(files, args, cache="design.json")` checks the fingerprint (the files' digests with `hashlib`, the arguments, and `kirimasim --version`) and elaborates again when anything differs. Known limit: a file newly placed earlier in an include or library search path, which changes what slang would find without changing any file it read, is not detected; `ki.open(..., refresh=True)` forces a new elaboration. The M1b proposal looks for a way to close this.
+- Only the Python library reads the file in M1b. Reading it from C++ (for example, for VPI from a saved database) needs a JSON reader, which kirimasim does not have yet, and is left for later.
+- The format starts as plain JSON, as Python reads it with the standard library. If the measurements of M1b show the file is too large or too slow to read, the M1b proposal chooses between splitting it per instance, JSON Lines, or compression; compression on the C++ side, or a database such as SQLite, would be a new dependency and needs approval.
+- When `build` and `run <model>` (planned since P3, not implemented yet) come, the compiled model's directory can carry this file, so that one elaboration serves both simulation and introspection.
+
+A first indication, not a measurement of kirimasim: with pyslang 12.2.0 under Python 3.13 on a 2-core x86-64 Linux machine, a generated design of 69,906 instances with only about 20 distinct bodies (slang shares the bodies of instances with equal parameters) parsed and returned its diagnostics in under 0.01 s. Walking every instance into a model in Python took 1.5 s; slang elaborates instances lazily, so this time also contains part of the elaboration, and the two were not separated. The JSON was 21 MB, and reading it back with an index by path took 0.54 s. Designs with many distinct bodies, such as Ibex and CVA6, have not been measured; that is why M1b measures them before the format is fixed.
+
 ## JSON schema (draft)
 
 ```json
 {
   "schema": "kirimasim.introspect/1",
   "tool": {"name": "kirimasim", "version": "0.3.0", "slang": "8970e0b1"},
+  "database": {
+    "args": ["--top=tb", "core.sv", "tb.sv"],
+    "files": [{"path": "core.sv", "sha256": "…"}, {"path": "tb.sv", "sha256": "…"}]
+  },
   "instances": [
     {
       "path": "tb.u_core",
@@ -126,7 +147,7 @@ kirimasim inspect [input options] <file>...
 - Additions keep the schema number; removing a field or changing its meaning raises it.
 - Readers ignore fields they do not know.
 - Order is declaration order. Nothing that varies between runs (addresses, timings) is written.
-- The `tool.version` above is an example; the real value is the binary's version.
+- The `tool.version` above is an example; the real value is the binary's version. The `database` header is written with `-o`; paths are as slang resolved them, relative when they were given relative.
 
 ## Test design
 
@@ -240,6 +261,9 @@ for port in core.ports:
 print(core.parameters["WIDTH"].value, core.parameters["LP"].local)  # 16 True
 
 design = ki.load("saved.json")  # read JSON written earlier by kirimasim inspect
+
+# elaborate only when core.sv, tb.sv, the arguments or kirimasim changed (M1b)
+design = ki.open(["core.sv", "tb.sv"], args=["--top=tb"], cache="design.json")
 ```
 
 The low-level layer uses the names of clause 37, so a script written for a VPI-shaped interface maps onto it one call at a time:
@@ -258,7 +282,8 @@ for p in design.iterate("vpiPort", h):
 4. A new specification, `docs/spec/INTROSPECTION_SPEC.md` with its Japanese version: the model, the mapping from slang, and the JSON schema (M1).
 5. The VPI_SPEC amendment for static objects, and how M2 and P5 divide the work (M2).
 6. The Python package's location, and any packaging tool (M3).
-7. Any new dependency or tool: Surelog/UHDM as a reference, and a native extension for M4.
+7. The saved database: its fingerprint, the `-o` option and the `database` header in CLI.md and INTROSPECTION_SPEC, and any change of format the measurements call for (M1b).
+8. Any new dependency or tool: Surelog/UHDM as a reference, compression or a database library for M1b, and a native extension for M4.
 
 ## First request to Claude Code
 
