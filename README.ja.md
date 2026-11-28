@@ -57,6 +57,7 @@ UVM のテストには [kirimasim-uvm-tests](https://github.com/kurochan001/kiri
 | P5 | UVM の最小実行から DPI-C、制約付きランダム化、並行 SVA、カバレッジ、残り VPI までを段階的に追加 | 予定。完了時までに [TEST_SUITE](docs/spec/TEST_SUITE.ja.md) の 145 件を人が規格と照合する |
 | P6 | より広い switch-level・並列実行・埋め込み | P1 の必須範囲を超える部分は予定 |
 | P7 | 実用 UVM・テストベンチの性能改善と、P4 から継続する RTL 性能の最終調整 | 予定 |
+| P8 | デザイン照会：任意のインスタンスのポートの幅と宣言した範囲、オーバーライド後のパラメータ値を、シミュレーションせずに `kirimasim inspect` の JSON、VPI 静的オブジェクト、Python ライブラリで読む | 提案、未承認（[計画](docs/notes/p8-design-introspection-plan.ja.md)）。最初のマイルストーンは P4 と並行できる |
 
 仮想インターフェースの対応範囲は [SIR_SPEC](docs/spec/SIR_SPEC.ja.md) に記載しています。
 広い制約乱数、UVM、並行アサーション、カバレッジグループ、DPI-C は今後の対応です。
