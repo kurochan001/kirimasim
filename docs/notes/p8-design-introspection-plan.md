@@ -51,13 +51,14 @@ The model's types do not mention slang. A builder fills them from slang's symbol
 | Low-connection object | The net or variable inside the instance, or the port expression |
 | High connection | The connected expression as text, and the object when it is a simple name |
 | Range | One per dimension, outermost first |
-| Typespec | Bit, logic, the predefined integer types, packed arrays, typedef names, packed structs and unions (name and width only), enums (name and width only), `real`, `string` |
+| Typespec | Bit, logic, the predefined integer types, packed arrays, typedef names, packed structs and unions, enums (name and width in M1; members and literals in M5), `real`, `string` |
 | Parameter | Value parameters, including `localparam` and parameters declared in the body |
 | Type parameter | The bound type, with its typespec |
 
 ### Properties and relations
 
 - Common: name, full hierarchical name, definition name (for instances), source file and line.
+- Instance: where its definition came from: the definition's kind, source file and line, source library, and time scale (`DefinitionSymbol::definitionKind`, `sourceLibrary`, `timeScale`), and whether the instance was made by a `bind` directive, directly or through a parent (`InstanceFlags::FromBind`, `ParentFromBind`). With `-y`, `--libdir` and configs this shows which file a module really came from, and it lists the checkers that `bind` added.
 - Port: direction (`input`, `output`, `inout`, `ref`), size in bits, scalar or vector, port index, whether the port is explicitly named, net or variable kind of the low connection.
 - Range: the evaluated left and right bounds in the order written (signed integers), from which the user reads the direction.
 - Parameter: local or not, how it was overridden (by a parameter value assignment, by `defparam`, or not), constant type (integral, real, string), value as decimal text and binary text for integral values (binary keeps X and Z), shortest round-trip decimal text for `real`, the text for `string`.
@@ -66,10 +67,10 @@ The model's types do not mention slang. A builder fills them from slang's symbol
 ### Out of scope
 
 - Tcl, and command names compatible with any commercial tool.
-- Structural tracing such as drivers, loads and primitives, and netlist queries.
+- Drivers, loads and primitives, and netlist queries beyond the port chains of M7.
 - Values that change during simulation, callbacks and waveforms (M4 is the first step towards values).
 - Class, covergroup and assertion objects.
-- Members of unpacked structs and unions (reported by name and width only).
+- Members of unpacked structs and unions in M1 (reported by name and width only; M5 adds them).
 - Writing to the design.
 - Comparing results with commercial tools (`CLAUDE.md`, "What must not go in the public repository").
 
@@ -82,8 +83,12 @@ The model's types do not mention slang. A builder fills them from slang's symbol
 | M2 | VPI static objects served from the model: iteration over ports, parameters and ranges, the low and high connections, typespecs, and `vpi_get_value` on parameters | A C plugin prints the same information as `inspect` for the test design; the same handles stay valid when the simulation runs. The scope is settled with P5's "remaining VPI" before M2 starts |
 | M3 | The Python library `kirimasim.introspect`: a high-level layer (`Design`, `Instance`, `Port`, `Range`, `Parameter`), a low-level layer with the clause 37 vocabulary (`handle_by_name`, `iterate`, `get`), and `open` with the cache of M1b | Example scripts that list ports and parameters, show one instance in detail, and diagnose one port all run; `unittest` tests compare the library with the JSON of M1 |
 | M4 (separate approval) | Access during simulation from Python: values and callbacks through the VPI handles of M2, possibly by a native extension module | Planned only after P5's VPI and DPI-C work; needs approval of any new dependency |
+| M5 (separate proposal) | Types in depth, packages and internal signals | See "Further milestones for design and verification" |
+| M6 (separate proposal) | Comparing two databases, and parameterization summaries | As above |
+| M7 (separate proposal) | Connections through ports, and a connection report | As above |
+| M8 (separate proposal) | Generators and waveform decoding in Python | As above |
 
-M1 depends neither on SIR nor on the execution tiers, so it can start in parallel with P4. M2 overlaps P5's remaining VPI: either P5 takes M2's objects, or M2 is done first and P5 builds on it. M1b needs M1, and M3 needs M1 (its cache uses M1b). The model's C++ interface becomes part of what P6's `lib-create` may expose, which is one more reason to keep slang's types out of it.
+M1 depends neither on SIR nor on the execution tiers, so it can start in parallel with P4. M2 overlaps P5's remaining VPI: either P5 takes M2's objects, or M2 is done first and P5 builds on it. M1b needs M1, and M3 needs M1 (its cache uses M1b). M5 and M7 need M1, M6 needs M1b and M3, and M8 needs M3 and M5. The model's C++ interface becomes part of what P6's `lib-create` may expose, which is one more reason to keep slang's types out of it.
 
 ## The `inspect` command (proposed CLI amendment)
 
@@ -274,6 +279,42 @@ for p in design.iterate("vpiPort", h):
     print(design.get("vpiName", p), design.get("vpiSize", p))
 ```
 
+## Further milestones for design and verification
+
+Each of these needs its own proposal and approval; this plan records why they are wanted and what they build on. All of them are views of the same model, so none of them decides meaning of its own (decision 2), and all of them add fields to the schema without changing existing ones.
+
+### M5: types in depth, packages and internal signals
+
+- Members of packed structs and unions with their bit offsets and widths (`FieldSymbol::bitOffset`), and of unpacked ones with their types.
+- Enum literals with their values (`EnumType`, `EnumValueSymbol::getValue()`).
+- Packages: their parameters, localparams and typedefs (`Compilation::getPackages()`), so that a script reads configuration such as `XLEN` from the package the RTL uses instead of copying it.
+- Interfaces: modports and the direction of each modport port (`ModportSymbol`, `ModportPortSymbol::direction`).
+- Nets and variables declared inside an instance, not only its ports (`--what=signals`), with the same type information as ports.
+
+Uses: decoding buses and state machines in waveforms and logs, checking a struct or register layout against its specification, finding the full name and width of an internal signal for `force`, VPI probes or a `bind` target.
+
+### M6: comparing designs, and parameterization summaries
+
+- `diff` between two saved databases (M1b): instances added or removed; ports added, removed, or changed in direction, kind, range or type; parameters whose effective values changed. The text and JSON forms list each difference with both sides.
+- For each definition, the distinct sets of effective parameter values and the instances that use each set.
+- Implemented in the Python library, since kirimasim has no JSON reader in C++; `python3 -m kirimasim.introspect diff a.json b.json`. Whether a difference changes the exit code is decided in the M6 proposal.
+
+Uses: a CI check that a block's interface did not change between two RTL drops; comparing two configurations of the same design (other `-D` values or tops); listing the parameterizations that the verification plan must cover.
+
+### M7: connections through ports, and a connection report
+
+- From any port, follow the connection up through high connections and down through low connections, giving the chain of hierarchical names with the bit range at each step. The chain follows simple names and constant bit and part selects, and stops at any other expression (a concatenation, an operator, a function call), saying where and why it stopped.
+- For each instance, a report of unconnected ports and of connections whose width differs from the port. This is data for scripts; slang's own warnings stay the diagnostics, and nothing here loosens or repeats them.
+
+Uses: integration checks of an SoC top, finding where a top-level pin reaches, choosing the right hierarchical path for probes and `bind`. Drivers and loads inside a module remain out of scope.
+
+### M8: generators and waveform decoding in Python
+
+- Example scripts under the Python package's examples, built on M3 and M5: an instantiation template of a module with its effective parameters, a SystemVerilog interface for a module's ports, a `bind` template for a checker, and a cocotb test skeleton. They only write text; the simulator knows nothing of them, so "Do not treat libraries specially" is untouched.
+- Decoding a VCD file that kirimasim wrote, with the model: enum names, struct fields and declared ranges for each signal. VCD first, as Python reads it with the standard library; FST would need a reader library, which is a new dependency.
+
+Checked with pyslang 12.2.0 on a small design written for this plan: a packed struct's fields report bit offsets 4, 3 and 0 for widths 4, 1 and 3; enum literals report their values; a package parameter reads as its value; an internal variable reports its type and width; and an instance made by `bind` appears in the hierarchy under its target. `InstanceFlags::FromBind` and `DefinitionSymbol::sourceLibrary` were checked in the pinned headers only, as pyslang does not expose them.
+
 ## Approvals this plan needs
 
 1. This plan, and the P8 row of the README's phase table.
@@ -283,7 +324,8 @@ for p in design.iterate("vpiPort", h):
 5. The VPI_SPEC amendment for static objects, and how M2 and P5 divide the work (M2).
 6. The Python package's location, and any packaging tool (M3).
 7. The saved database: its fingerprint, the `-o` option and the `database` header in CLI.md and INTROSPECTION_SPEC, and any change of format the measurements call for (M1b).
-8. Any new dependency or tool: Surelog/UHDM as a reference, compression or a database library for M1b, and a native extension for M4.
+8. Any new dependency or tool: Surelog/UHDM as a reference, compression or a database library for M1b, a native extension for M4, and an FST reader for M8.
+9. Each of M5 to M8, by its own proposal.
 
 ## First request to Claude Code
 
