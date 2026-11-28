@@ -80,3 +80,12 @@ targets (10× Icarus in 4-state, 0.5×–1× Verilator in 2-state) and
 UVM target (100× the CIRCT-based reference) remain long-term candidates.
 
 [Design and milestone checks](p4-performance-proposal.md)
+
+## Proposed preparation for P8 (2026-11-29, not yet approved)
+
+The [P8 plan](p8-design-introspection-plan.md) needs a few things from the earlier phases. They are proposed in [Preparing P4–P7 for P8](p8-preparation.md) and become part of a phase only when its own proposal is approved; nothing above changes.
+
+- P4: keep SIR's name table complete under island fusion and direct slot access, with a check against slang's declarations (4a); measure the front end's time on Ibex and CVA6 (4b).
+- P5: divide static VPI objects with P8 M2 and give the VPI host objects without storage (5a); one elaboration for SIR, VPI reflection and introspection (5b); `cbEndOfCompile` (5c); parameter values through `vpi_get_value` with P8's value text rules (5d).
+- P6: decide whether `lib-create` exposes the introspection model (6a); reserve the saved database in the compiled model's directory (6b).
+- P7: keep the name-table check as a regression gate (7a); measure the saved database on the UVM environments (7b).

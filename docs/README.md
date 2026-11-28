@@ -91,7 +91,7 @@ The repository's
 ## Develop and maintain kirimasim
 
 The [P3–P7 roadmap](notes/p3-p7-roadmap-revision.md) gives the current phases, performance targets and mixed VM/native acceptance tests.
-The [P8 plan](notes/p8-design-introspection-plan.md) (proposed, not yet approved) gives the design introspection phase: the `inspect` command, a saved design database, VPI static objects and a Python library.
+The [P8 plan](notes/p8-design-introspection-plan.md) (proposed, not yet approved) gives the design introspection phase: the `inspect` command, a saved design database, VPI static objects and a Python library. [Preparing P4–P7 for P8](notes/p8-preparation.md) proposes what the earlier phases should do for it.
 
 Read [CONTRIBUTING](../CONTRIBUTING.md) for participation and review rules,
 then the [Development Guide](DEVELOPMENT.md) for a worked source-to-kernel

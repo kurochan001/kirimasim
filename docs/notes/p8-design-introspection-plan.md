@@ -315,6 +315,10 @@ Uses: integration checks of an SoC top, finding where a top-level pin reaches, c
 
 Checked with pyslang 12.2.0 on a small design written for this plan: a packed struct's fields report bit offsets 4, 3 and 0 for widths 4, 1 and 3; enum literals report their values; a package parameter reads as its value; an internal variable reports its type and width; and an instance made by `bind` appears in the hierarchy under its target. `InstanceFlags::FromBind` and `DefinitionSymbol::sourceLibrary` were checked in the pinned headers only, as pyslang does not expose them.
 
+## Preparation in earlier phases
+
+Some of what P8 needs is cheaper to do while P4–P7 build the parts it touches: a complete name table under island fusion, the front end's time on Ibex and CVA6, the division of static VPI objects with P5, one elaboration shared by SIR, VPI and introspection, `cbEndOfCompile`, parameter values through VPI, the interface of `lib-create`, and the saved database in the compiled model's directory. They are proposed, phase by phase, in [Preparing P4–P7 for P8](p8-preparation.md).
+
 ## Approvals this plan needs
 
 1. This plan, and the P8 row of the README's phase table.
