@@ -69,14 +69,6 @@ VHDL とアナログ・混合信号の実行は現在の言語対象外です。
 
 0.3.0 は、条件を満たすカウント付きループの変数を組み合わせ回路の評価中に生成 C++ 内で保持し、固定感度リストの再登録を高速化します。[0.3.0 リリースノート](https://github.com/kurochan001/kirimasim/releases/tag/v0.3.0)
 
-### シミュレーション速度
-
-0.3.0 の同じ実行ファイルで、既定の VM と `--tier=native` を比較しました。4状態・同一の保存済み SIR を使い、native のコンパイルは計時前に済ませています。VM を **1.00 倍**とした固定25回路の幾何平均は **1.17 倍**で、生成 C++ が実際に呼ばれたのは **12/25 回路**です。[測定条件と回路別の秒数](docs/BENCHMARKS.ja.md#v030-native-vm)
-
-[![0.3.0 の VM を1倍とした固定25回路の native 実行速度。塗りつぶしは生成 C++ が呼ばれた回路。](docs/diagrams/simulation-speed-0.3.0-vm-native-daily25.ja.svg)](docs/BENCHMARKS.ja.md#v030-native-vm)
-
-Icarus Verilog 14.0 devel との比較では、既定 VM の幾何平均は 0.2.2 が **2.25 倍**（23/25 回路で高速）、0.1.3 が **2.37 倍**（25/25 回路で高速）でした。[両版の対 Icarus チャート](docs/diagrams/simulation-speed-0.1.3-0.2.2-daily25.ja.svg) · [0.2.2 の実測](docs/BENCHMARKS.ja.md#v022-daily25) · [0.1.3 の実測](docs/BENCHMARKS.ja.md#v013-daily25)
-
 **2026-11-15 に、コミット `241e6aaf` で P1 の完了を判定しました。最初のリリースは 0.1.0 です（[変更履歴](CHANGELOG.ja.md)）。**
 測定と判定は [M8 の報告](docs/notes/p1-m8-report.ja.md)にあります。
 第 1 実行層は SIR を直接解釈します。
@@ -322,6 +314,14 @@ build/dev/src/driver/kirimasim --load-sir=build/counter.sir +cycles=6
 kernel がスケジューリングと値演算を持ち、全実行層で共有します。`valsem` は独立した値の参照意味を提供します。
 機構の行列、コンパイルした誤実装、参照比較、fuzz、sanitizer、静的検査で実装を検証します。
 [構成](docs/ARCHITECTURE.ja.md)と[検証](docs/VALIDATION.ja.md)を参照してください。
+
+## シミュレーション速度
+
+0.3.0 の同じ実行ファイルで、既定の VM と `--tier=native` を比較しました。4状態・同一の保存済み SIR を使い、native のコンパイルは計時前に済ませています。VM を **1.00 倍**とした固定25回路の幾何平均は **1.17 倍**で、生成 C++ が実際に呼ばれたのは **12/25 回路**です。[測定条件と回路別の秒数](docs/BENCHMARKS.ja.md#v030-native-vm)
+
+[![0.3.0 の VM を1倍とした固定25回路の native 実行速度。塗りつぶしは生成 C++ が呼ばれた回路。](docs/diagrams/simulation-speed-0.3.0-vm-native-daily25.ja.svg)](docs/BENCHMARKS.ja.md#v030-native-vm)
+
+Icarus Verilog 14.0 devel との比較では、既定 VM の幾何平均は 0.2.2 が **2.25 倍**（23/25 回路で高速）、0.1.3 が **2.37 倍**（25/25 回路で高速）でした。[両版の対 Icarus チャート](docs/diagrams/simulation-speed-0.1.3-0.2.2-daily25.ja.svg) · [0.2.2 の実測](docs/BENCHMARKS.ja.md#v022-daily25) · [0.1.3 の実測](docs/BENCHMARKS.ja.md#v013-daily25)
 
 ## 貢献
 

@@ -75,14 +75,6 @@ simulation are outside the current language targets.
 
 Release 0.3.0 keeps eligible counted-loop variables in generated C++ during a combinational evaluation and speeds up rearming fixed sensitivity lists. [0.3.0 release notes](https://github.com/kurochan001/kirimasim/releases/tag/v0.3.0)
 
-### Simulation speed
-
-The same 0.3.0 executable ran each workload on the default VM and with `--tier=native`, using the same saved SIR in four-state mode and a warm native cache. With the VM at **1.00×**, the geometric mean native speedup was **1.17×** across the 25 fixed workloads. Generated C++ ran in **12 of 25** workloads. [Method and per-workload timings](docs/BENCHMARKS.md#v030-native-vm)
-
-[![Warm native speed in 0.3.0 with the VM at 1×. Filled points mark workloads with generated C++ calls.](docs/diagrams/simulation-speed-0.3.0-vm-native-daily25.svg)](docs/BENCHMARKS.md#v030-native-vm)
-
-Against Icarus Verilog 14.0 devel, the default VM had a geometric mean speedup of **2.25×** in 0.2.2 (faster on 23 of 25 workloads) and **2.37×** in 0.1.3 (25 of 25). [Both releases compared with Icarus](docs/diagrams/simulation-speed-0.1.3-0.2.2-daily25.svg) · [0.2.2 timings](docs/BENCHMARKS.md#v022-daily25) · [0.1.3 timings](docs/BENCHMARKS.md#v013-daily25)
-
 **On 2026-11-15 P1 was judged complete at commit `241e6aaf`, and 0.1.0 is the
 first release ([changelog](CHANGELOG.md)).** The measurements and the judgment are in the
 [M8 report](docs/notes/p1-m8-report.md). The first
@@ -371,6 +363,14 @@ The kernel owns scheduling and value operations; all tiers share it.
 compiled negative controls, reference comparisons, fuzzing, sanitizers and static
 checks validate the implementation. See [Architecture](docs/ARCHITECTURE.md)
 and [Validation](docs/VALIDATION.md).
+
+## Simulation speed
+
+The same 0.3.0 executable ran each workload on the default VM and with `--tier=native`, using the same saved SIR in four-state mode and a warm native cache. With the VM at **1.00×**, the geometric mean native speedup was **1.17×** across the 25 fixed workloads. Generated C++ ran in **12 of 25** workloads. [Method and per-workload timings](docs/BENCHMARKS.md#v030-native-vm)
+
+[![Warm native speed in 0.3.0 with the VM at 1×. Filled points mark workloads with generated C++ calls.](docs/diagrams/simulation-speed-0.3.0-vm-native-daily25.svg)](docs/BENCHMARKS.md#v030-native-vm)
+
+Against Icarus Verilog 14.0 devel, the default VM had a geometric mean speedup of **2.25×** in 0.2.2 (faster on 23 of 25 workloads) and **2.37×** in 0.1.3 (25 of 25). [Both releases compared with Icarus](docs/diagrams/simulation-speed-0.1.3-0.2.2-daily25.svg) · [0.2.2 timings](docs/BENCHMARKS.md#v022-daily25) · [0.1.3 timings](docs/BENCHMARKS.md#v013-daily25)
 
 ## Contributions
 
