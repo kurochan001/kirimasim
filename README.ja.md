@@ -323,6 +323,10 @@ kernel がスケジューリングと値演算を持ち、全実行層で共有�
 
 Icarus Verilog 14.0 devel との比較では、既定 VM の幾何平均は 0.2.2 が **2.25 倍**（23/25 回路で高速）、0.1.3 が **2.37 倍**（25/25 回路で高速）でした。[両版の対 Icarus チャート](docs/diagrams/simulation-speed-0.1.3-0.2.2-daily25.ja.svg) · [0.2.2 の実測](docs/BENCHMARKS.ja.md#v022-daily25) · [0.1.3 の実測](docs/BENCHMARKS.ja.md#v013-daily25)
 
+Ibex で CoreMark を 1 反復実行した P3 完了時の計測では、native 実行層が 4 状態で Icarus `vvp` の **5.73 倍**、2 状態で単一スレッド Verilator の **1.018%** の速さでした。この回路では VM の時間は計測していません。[Ibex/CoreMark の実測](docs/BENCHMARKS.ja.md#p3-performance-targets)
+
+[![Ibex/CoreMark の実時間。4 状態は native と Icarus、2 状態は native と Verilator。](docs/diagrams/ibex-coremark-p3-exit.ja.svg)](docs/BENCHMARKS.ja.md#p3-performance-targets)
+
 ## 貢献
 
 現在受け付けるのは**仕様提案と Issue**です。質問・初期の案は

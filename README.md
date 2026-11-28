@@ -372,6 +372,10 @@ The same 0.3.0 executable ran each workload on the default VM and with `--tier=n
 
 Against Icarus Verilog 14.0 devel, the default VM had a geometric mean speedup of **2.25×** in 0.2.2 (faster on 23 of 25 workloads) and **2.37×** in 0.1.3 (25 of 25). [Both releases compared with Icarus](docs/diagrams/simulation-speed-0.1.3-0.2.2-daily25.svg) · [0.2.2 timings](docs/BENCHMARKS.md#v022-daily25) · [0.1.3 timings](docs/BENCHMARKS.md#v013-daily25)
 
+On Ibex running one CoreMark iteration, the native tier of the P3 exit build reached **5.73×** Icarus `vvp` speed in four-state mode and **1.018%** of single-threaded Verilator speed in two-state mode. The VM has not been timed on this workload. [Ibex/CoreMark measurements](docs/BENCHMARKS.md#p3-performance-targets)
+
+[![Ibex/CoreMark wall time: native against Icarus in four-state mode and against Verilator in two-state mode.](docs/diagrams/ibex-coremark-p3-exit.svg)](docs/BENCHMARKS.md#p3-performance-targets)
+
 ## Contributions
 
 The project currently accepts **specification proposals and issues**, with

@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 470" role="img" aria-labelledby="title description" xml:lang="en">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">Ibex/CoreMark: generated C++ against Icarus and Verilator</title>
+  <desc id="description">Wall time of one CoreMark iteration on Ibex, 433,198 cycles, median of 6 runs on Apple M5 Max at commit c6c255ef. Four-state: Icarus 13.0 vvp 58.674 s, kirimasim native 10.244 s, 5.73 times Icarus speed. Two-state: kirimasim native 9.939 s, Verilator 5.054 with one thread 0.1012 s, 1.018 percent of Verilator speed. The VM was not timed on this workload.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif; fill: #152a37; }
+    .heading { font-size: 24px; font-weight: 700; }
+    .sub { font-size: 13px; fill: #3d5361; }
+    .group { font-size: 18px; font-weight: 700; }
+    .ratio { font-size: 15px; font-weight: 650; fill: #a3322b; text-anchor: end; }
+    .row { font-size: 15px; text-anchor: end; }
+    .value { font-size: 14px; font-weight: 650; }
+    .tick { font-size: 13px; fill: #3d5361; text-anchor: middle; }
+    .axis { font-size: 13px; fill: #3d5361; text-anchor: middle; }
+    .legend { font-size: 14px; }
+    .foot { font-size: 13px; fill: #3d5361; }
+    .grid { stroke: #e0e8ec; stroke-width: 1; }
+    .baseline { stroke: #8ba0af; stroke-width: 1.2; }
+    .native { fill: #fbe6e4; stroke: #c4473f; stroke-width: 1.5; }
+    .ref { fill: #eef2f5; stroke: #8ba0af; stroke-width: 1.5; }
+  </style>
+  <rect x="1" y="1" width="1038" height="468" rx="18" fill="#fff" stroke="#e0e8ec"/>
+  <text x="35" y="46" class="heading">Ibex/CoreMark: generated C++ against Icarus and Verilator</text>
+  <text x="35" y="72" class="sub">One CoreMark iteration · 433,198 cycles · median of 6 runs · Apple M5 Max · P3 exit run at c6c255ef</text>
+  <path class="grid" d="M 330.0 104 V 346"/>
+  <text x="330.0" y="366" class="tick">0.01 s</text>
+  <path class="grid" d="M 480.0 104 V 346"/>
+  <text x="480.0" y="366" class="tick">0.1 s</text>
+  <path class="grid" d="M 630.0 104 V 346"/>
+  <text x="630.0" y="366" class="tick">1 s</text>
+  <path class="grid" d="M 780.0 104 V 346"/>
+  <text x="780.0" y="366" class="tick">10 s</text>
+  <path class="grid" d="M 930.0 104 V 346"/>
+  <text x="930.0" y="366" class="tick">100 s</text>
+  <path class="baseline" d="M 330.0 346 H 930.0"/>
+  <text x="630.0" y="390" class="axis">Wall time, log scale (shorter is faster)</text>
+  <text x="35" y="122" class="group">Four-state</text>
+  <text x="1005" y="122" class="ratio">native: 5.73× Icarus speed (P3 target 3.0×)</text>
+  <text x="318.0" y="157" class="row">Icarus 13.0 (vvp)</text>
+  <rect x="330.0" y="138" width="565.3" height="26" rx="4" class="ref"/>
+  <text x="903.3" y="157" class="value">58.674 s</text>
+  <text x="318.0" y="195" class="row">kirimasim --tier=native</text>
+  <rect x="330.0" y="176" width="451.6" height="26" rx="4" class="native"/>
+  <text x="789.6" y="195" class="value">10.244 s</text>
+  <text x="35" y="244" class="group">Two-state</text>
+  <text x="1005" y="244" class="ratio">native: 1.018% of Verilator speed (P3 target 1%)</text>
+  <text x="318.0" y="279" class="row">kirimasim --tier=native</text>
+  <rect x="330.0" y="260" width="449.6" height="26" rx="4" class="native"/>
+  <text x="787.6" y="279" class="value">9.939 s</text>
+  <text x="318.0" y="317" class="row">Verilator 5.054, 1 thread</text>
+  <rect x="330.0" y="298" width="150.8" height="26" rx="4" class="ref"/>
+  <text x="488.8" y="317" class="value">0.1012 s</text>
+  <rect x="35" y="408" width="22" height="14" rx="3" class="native"/>
+  <text x="65" y="420" class="legend">Generated C++ (native tier)</text>
+  <rect x="330" y="408" width="22" height="14" rx="3" class="ref"/>
+  <text x="360" y="420" class="legend">Reference simulator</text>
+  <text x="35" y="448" class="foot">Same RTL, testbench and firmware for every engine; all CRCs matched. The VM was not timed on this workload.</text>
+</svg>
