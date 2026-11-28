@@ -17,9 +17,9 @@
     .fallback { stroke-dasharray: 6 5; }
     .input, .sir, .vm, .native, .kernel { rx: 12px; stroke-width: 1.5px; }
     .input { fill: #f4f7f8; stroke: #b2c2ca; }
-    .sir { fill: #e5f0f7; stroke: #6b98b2; }
-    .vm { fill: #e9f5ef; stroke: #7aa891; }
-    .native { fill: #e4f5f3; stroke: #68a7a0; }
+    .sir { fill: #eef2f5; stroke: #7f95a3; }
+    .vm { fill: #e3eefb; stroke: #3f7cc4; }
+    .native { fill: #fbe6e4; stroke: #c4473f; }
     .kernel { fill: #eaf0f4; stroke: #8ba0af; }
   </style>
   <rect x="1" y="1" width="1038" height="548" rx="18" fill="#fff" stroke="#e0e8ec"/>
