@@ -1,0 +1,534 @@
+{
+  "version": "kirimasim 0.3.0 (commit 919bce495c04), built with AppleClang 21.0.0.21000334",
+  "cases": {
+    "delay": {
+      "sir_sha256": "0bbe3db7a93d536c82b7816a8c746ead6ac4c2586a8267cf8b6e8538fc56c323",
+      "caller": "top.initial0",
+      "4": {
+        "prefix": {
+          "trace": [
+            "suspended t=1 entered=1 returned=0 saved=10xz1010 q=00111001"
+          ],
+          "logical_counts": {
+            "sched.time_slots": 2,
+            "sched.time_advances": 1,
+            "sched.active_loops": 2,
+            "sched.reactive_loops": 0,
+            "sched.events.preponed": 0,
+            "sched.events.pre_active": 0,
+            "sched.events.active": 3,
+            "sched.events.inactive": 0,
+            "sched.events.pre_nba": 0,
+            "sched.events.nba": 0,
+            "sched.events.post_nba": 0,
+            "sched.events.pre_observed": 0,
+            "sched.events.observed": 0,
+            "sched.events.post_observed": 0,
+            "sched.events.reactive": 0,
+            "sched.events.re_inactive": 0,
+            "sched.events.pre_re_nba": 0,
+            "sched.events.re_nba": 0,
+            "sched.events.post_re_nba": 0,
+            "sched.events.pre_postponed": 0,
+            "sched.events.postponed": 0,
+            "proc.wakeups": 3,
+            "proc.created": 3,
+            "proc.finished": 1,
+            "proc.kept_peak": 2,
+            "slot.writes": 5,
+            "slot.changes": 5,
+            "nba.scheduled": 0,
+            "nba.slot_peak": 0,
+            "wait.subscriptions": 0,
+            "wait.monitor_evals": 0,
+            "sim.end_time": 1,
+            "sim.end_reason": "finish"
+          },
+          "caller_counts": {
+            "vm": {
+              "vm_entries": 1,
+              "vm_instructions": 9,
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "check_vm_instructions": 0
+            },
+            "native": {
+              "vm_entries": 1,
+              "vm_instructions": 6,
+              "native_calls": 1,
+              "check_native_calls": 0,
+              "check_vm_instructions": 0
+            },
+            "check": {
+              "vm_entries": 1,
+              "vm_instructions": 6,
+              "native_calls": 0,
+              "check_native_calls": 1,
+              "check_vm_instructions": 3
+            }
+          }
+        },
+        "full": {
+          "trace": [
+            "suspended t=1 entered=1 returned=0 saved=10xz1010 q=00111001",
+            "returned t=3 saved=10xz1010 source=11111111 old=00111001 active=00111001",
+            "committed t=4 q=10xz0101"
+          ],
+          "logical_counts": {
+            "sched.time_slots": 4,
+            "sched.time_advances": 3,
+            "sched.active_loops": 5,
+            "sched.reactive_loops": 0,
+            "sched.events.preponed": 0,
+            "sched.events.pre_active": 0,
+            "sched.events.active": 6,
+            "sched.events.inactive": 0,
+            "sched.events.pre_nba": 0,
+            "sched.events.nba": 2,
+            "sched.events.post_nba": 0,
+            "sched.events.pre_observed": 0,
+            "sched.events.observed": 0,
+            "sched.events.post_observed": 0,
+            "sched.events.reactive": 0,
+            "sched.events.re_inactive": 0,
+            "sched.events.pre_re_nba": 0,
+            "sched.events.re_nba": 0,
+            "sched.events.post_re_nba": 0,
+            "sched.events.pre_postponed": 0,
+            "sched.events.postponed": 0,
+            "proc.wakeups": 6,
+            "proc.created": 3,
+            "proc.finished": 2,
+            "proc.kept_peak": 2,
+            "slot.writes": 10,
+            "slot.changes": 10,
+            "nba.scheduled": 2,
+            "nba.slot_peak": 2,
+            "wait.subscriptions": 1,
+            "wait.monitor_evals": 0,
+            "sim.end_time": 4,
+            "sim.end_reason": "finish"
+          },
+          "caller_counts": {
+            "vm": {
+              "vm_entries": 2,
+              "vm_instructions": 19,
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "check_vm_instructions": 0
+            },
+            "native": {
+              "vm_entries": 2,
+              "vm_instructions": 11,
+              "native_calls": 2,
+              "check_native_calls": 0,
+              "check_vm_instructions": 0
+            },
+            "check": {
+              "vm_entries": 2,
+              "vm_instructions": 11,
+              "native_calls": 0,
+              "check_native_calls": 2,
+              "check_vm_instructions": 8
+            }
+          }
+        }
+      },
+      "2": {
+        "prefix": {
+          "trace": [
+            "suspended t=1 entered=1 returned=0 saved=10001010 q=00111001"
+          ],
+          "logical_counts": {
+            "sched.time_slots": 2,
+            "sched.time_advances": 1,
+            "sched.active_loops": 2,
+            "sched.reactive_loops": 0,
+            "sched.events.preponed": 0,
+            "sched.events.pre_active": 0,
+            "sched.events.active": 3,
+            "sched.events.inactive": 0,
+            "sched.events.pre_nba": 0,
+            "sched.events.nba": 0,
+            "sched.events.post_nba": 0,
+            "sched.events.pre_observed": 0,
+            "sched.events.observed": 0,
+            "sched.events.post_observed": 0,
+            "sched.events.reactive": 0,
+            "sched.events.re_inactive": 0,
+            "sched.events.pre_re_nba": 0,
+            "sched.events.re_nba": 0,
+            "sched.events.post_re_nba": 0,
+            "sched.events.pre_postponed": 0,
+            "sched.events.postponed": 0,
+            "proc.wakeups": 3,
+            "proc.created": 3,
+            "proc.finished": 1,
+            "proc.kept_peak": 2,
+            "slot.writes": 5,
+            "slot.changes": 5,
+            "nba.scheduled": 0,
+            "nba.slot_peak": 0,
+            "wait.subscriptions": 0,
+            "wait.monitor_evals": 0,
+            "sim.end_time": 1,
+            "sim.end_reason": "finish"
+          },
+          "caller_counts": {
+            "vm": {
+              "vm_entries": 1,
+              "vm_instructions": 9,
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "check_vm_instructions": 0
+            },
+            "native": {
+              "vm_entries": 1,
+              "vm_instructions": 6,
+              "native_calls": 1,
+              "check_native_calls": 0,
+              "check_vm_instructions": 0
+            },
+            "check": {
+              "vm_entries": 1,
+              "vm_instructions": 6,
+              "native_calls": 0,
+              "check_native_calls": 1,
+              "check_vm_instructions": 3
+            }
+          }
+        },
+        "full": {
+          "trace": [
+            "suspended t=1 entered=1 returned=0 saved=10001010 q=00111001",
+            "returned t=3 saved=10001010 source=11111111 old=00111001 active=00111001",
+            "committed t=4 q=10000101"
+          ],
+          "logical_counts": {
+            "sched.time_slots": 4,
+            "sched.time_advances": 3,
+            "sched.active_loops": 5,
+            "sched.reactive_loops": 0,
+            "sched.events.preponed": 0,
+            "sched.events.pre_active": 0,
+            "sched.events.active": 6,
+            "sched.events.inactive": 0,
+            "sched.events.pre_nba": 0,
+            "sched.events.nba": 2,
+            "sched.events.post_nba": 0,
+            "sched.events.pre_observed": 0,
+            "sched.events.observed": 0,
+            "sched.events.post_observed": 0,
+            "sched.events.reactive": 0,
+            "sched.events.re_inactive": 0,
+            "sched.events.pre_re_nba": 0,
+            "sched.events.re_nba": 0,
+            "sched.events.post_re_nba": 0,
+            "sched.events.pre_postponed": 0,
+            "sched.events.postponed": 0,
+            "proc.wakeups": 6,
+            "proc.created": 3,
+            "proc.finished": 2,
+            "proc.kept_peak": 2,
+            "slot.writes": 10,
+            "slot.changes": 10,
+            "nba.scheduled": 2,
+            "nba.slot_peak": 2,
+            "wait.subscriptions": 1,
+            "wait.monitor_evals": 0,
+            "sim.end_time": 4,
+            "sim.end_reason": "finish"
+          },
+          "caller_counts": {
+            "vm": {
+              "vm_entries": 2,
+              "vm_instructions": 19,
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "check_vm_instructions": 0
+            },
+            "native": {
+              "vm_entries": 2,
+              "vm_instructions": 11,
+              "native_calls": 2,
+              "check_native_calls": 0,
+              "check_vm_instructions": 0
+            },
+            "check": {
+              "vm_entries": 2,
+              "vm_instructions": 11,
+              "native_calls": 0,
+              "check_native_calls": 2,
+              "check_vm_instructions": 8
+            }
+          }
+        }
+      }
+    },
+    "edge": {
+      "sir_sha256": "33f0251e3fb724f65615069b715d29a24d16068b405b60f62b544ab4dedbe3cb",
+      "caller": "top.initial0",
+      "4": {
+        "prefix": {
+          "trace": [
+            "suspended t=1 entered=1 returned=0 saved=10xz1010 q=00111001"
+          ],
+          "logical_counts": {
+            "sched.time_slots": 2,
+            "sched.time_advances": 1,
+            "sched.active_loops": 2,
+            "sched.reactive_loops": 0,
+            "sched.events.preponed": 0,
+            "sched.events.pre_active": 0,
+            "sched.events.active": 4,
+            "sched.events.inactive": 0,
+            "sched.events.pre_nba": 0,
+            "sched.events.nba": 0,
+            "sched.events.post_nba": 0,
+            "sched.events.pre_observed": 0,
+            "sched.events.observed": 0,
+            "sched.events.post_observed": 0,
+            "sched.events.reactive": 0,
+            "sched.events.re_inactive": 0,
+            "sched.events.pre_re_nba": 0,
+            "sched.events.re_nba": 0,
+            "sched.events.post_re_nba": 0,
+            "sched.events.pre_postponed": 0,
+            "sched.events.postponed": 0,
+            "proc.wakeups": 4,
+            "proc.created": 4,
+            "proc.finished": 1,
+            "proc.kept_peak": 3,
+            "slot.writes": 5,
+            "slot.changes": 5,
+            "nba.scheduled": 0,
+            "nba.slot_peak": 0,
+            "wait.subscriptions": 1,
+            "wait.monitor_evals": 0,
+            "sim.end_time": 1,
+            "sim.end_reason": "finish"
+          },
+          "caller_counts": {
+            "vm": {
+              "vm_entries": 1,
+              "vm_instructions": 9,
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "check_vm_instructions": 0
+            },
+            "native": {
+              "vm_entries": 1,
+              "vm_instructions": 6,
+              "native_calls": 1,
+              "check_native_calls": 0,
+              "check_vm_instructions": 0
+            },
+            "check": {
+              "vm_entries": 1,
+              "vm_instructions": 6,
+              "native_calls": 0,
+              "check_native_calls": 1,
+              "check_vm_instructions": 3
+            }
+          }
+        },
+        "full": {
+          "trace": [
+            "suspended t=1 entered=1 returned=0 saved=10xz1010 q=00111001",
+            "returned t=5 saved=10xz1010 source=11111111 old=00111001 active=00111001",
+            "committed t=6 q=10xz0101"
+          ],
+          "logical_counts": {
+            "sched.time_slots": 4,
+            "sched.time_advances": 3,
+            "sched.active_loops": 5,
+            "sched.reactive_loops": 0,
+            "sched.events.preponed": 0,
+            "sched.events.pre_active": 0,
+            "sched.events.active": 8,
+            "sched.events.inactive": 0,
+            "sched.events.pre_nba": 0,
+            "sched.events.nba": 2,
+            "sched.events.post_nba": 0,
+            "sched.events.pre_observed": 0,
+            "sched.events.observed": 0,
+            "sched.events.post_observed": 0,
+            "sched.events.reactive": 0,
+            "sched.events.re_inactive": 0,
+            "sched.events.pre_re_nba": 0,
+            "sched.events.re_nba": 0,
+            "sched.events.post_re_nba": 0,
+            "sched.events.pre_postponed": 0,
+            "sched.events.postponed": 0,
+            "proc.wakeups": 8,
+            "proc.created": 4,
+            "proc.finished": 3,
+            "proc.kept_peak": 3,
+            "slot.writes": 11,
+            "slot.changes": 11,
+            "nba.scheduled": 2,
+            "nba.slot_peak": 2,
+            "wait.subscriptions": 2,
+            "wait.monitor_evals": 0,
+            "sim.end_time": 6,
+            "sim.end_reason": "finish"
+          },
+          "caller_counts": {
+            "vm": {
+              "vm_entries": 2,
+              "vm_instructions": 19,
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "check_vm_instructions": 0
+            },
+            "native": {
+              "vm_entries": 2,
+              "vm_instructions": 11,
+              "native_calls": 2,
+              "check_native_calls": 0,
+              "check_vm_instructions": 0
+            },
+            "check": {
+              "vm_entries": 2,
+              "vm_instructions": 11,
+              "native_calls": 0,
+              "check_native_calls": 2,
+              "check_vm_instructions": 8
+            }
+          }
+        }
+      },
+      "2": {
+        "prefix": {
+          "trace": [
+            "suspended t=1 entered=1 returned=0 saved=10001010 q=00111001"
+          ],
+          "logical_counts": {
+            "sched.time_slots": 2,
+            "sched.time_advances": 1,
+            "sched.active_loops": 2,
+            "sched.reactive_loops": 0,
+            "sched.events.preponed": 0,
+            "sched.events.pre_active": 0,
+            "sched.events.active": 4,
+            "sched.events.inactive": 0,
+            "sched.events.pre_nba": 0,
+            "sched.events.nba": 0,
+            "sched.events.post_nba": 0,
+            "sched.events.pre_observed": 0,
+            "sched.events.observed": 0,
+            "sched.events.post_observed": 0,
+            "sched.events.reactive": 0,
+            "sched.events.re_inactive": 0,
+            "sched.events.pre_re_nba": 0,
+            "sched.events.re_nba": 0,
+            "sched.events.post_re_nba": 0,
+            "sched.events.pre_postponed": 0,
+            "sched.events.postponed": 0,
+            "proc.wakeups": 4,
+            "proc.created": 4,
+            "proc.finished": 1,
+            "proc.kept_peak": 3,
+            "slot.writes": 5,
+            "slot.changes": 5,
+            "nba.scheduled": 0,
+            "nba.slot_peak": 0,
+            "wait.subscriptions": 1,
+            "wait.monitor_evals": 0,
+            "sim.end_time": 1,
+            "sim.end_reason": "finish"
+          },
+          "caller_counts": {
+            "vm": {
+              "vm_entries": 1,
+              "vm_instructions": 9,
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "check_vm_instructions": 0
+            },
+            "native": {
+              "vm_entries": 1,
+              "vm_instructions": 6,
+              "native_calls": 1,
+              "check_native_calls": 0,
+              "check_vm_instructions": 0
+            },
+            "check": {
+              "vm_entries": 1,
+              "vm_instructions": 6,
+              "native_calls": 0,
+              "check_native_calls": 1,
+              "check_vm_instructions": 3
+            }
+          }
+        },
+        "full": {
+          "trace": [
+            "suspended t=1 entered=1 returned=0 saved=10001010 q=00111001",
+            "returned t=5 saved=10001010 source=11111111 old=00111001 active=00111001",
+            "committed t=6 q=10000101"
+          ],
+          "logical_counts": {
+            "sched.time_slots": 4,
+            "sched.time_advances": 3,
+            "sched.active_loops": 5,
+            "sched.reactive_loops": 0,
+            "sched.events.preponed": 0,
+            "sched.events.pre_active": 0,
+            "sched.events.active": 8,
+            "sched.events.inactive": 0,
+            "sched.events.pre_nba": 0,
+            "sched.events.nba": 2,
+            "sched.events.post_nba": 0,
+            "sched.events.pre_observed": 0,
+            "sched.events.observed": 0,
+            "sched.events.post_observed": 0,
+            "sched.events.reactive": 0,
+            "sched.events.re_inactive": 0,
+            "sched.events.pre_re_nba": 0,
+            "sched.events.re_nba": 0,
+            "sched.events.post_re_nba": 0,
+            "sched.events.pre_postponed": 0,
+            "sched.events.postponed": 0,
+            "proc.wakeups": 8,
+            "proc.created": 4,
+            "proc.finished": 3,
+            "proc.kept_peak": 3,
+            "slot.writes": 11,
+            "slot.changes": 11,
+            "nba.scheduled": 2,
+            "nba.slot_peak": 2,
+            "wait.subscriptions": 2,
+            "wait.monitor_evals": 0,
+            "sim.end_time": 6,
+            "sim.end_reason": "finish"
+          },
+          "caller_counts": {
+            "vm": {
+              "vm_entries": 2,
+              "vm_instructions": 19,
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "check_vm_instructions": 0
+            },
+            "native": {
+              "vm_entries": 2,
+              "vm_instructions": 11,
+              "native_calls": 2,
+              "check_native_calls": 0,
+              "check_vm_instructions": 0
+            },
+            "check": {
+              "vm_entries": 2,
+              "vm_instructions": 11,
+              "native_calls": 0,
+              "check_native_calls": 2,
+              "check_vm_instructions": 8
+            }
+          }
+        }
+      }
+    }
+  },
+  "missing_native_resumptions": []
+}
