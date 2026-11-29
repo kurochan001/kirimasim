@@ -197,7 +197,7 @@ record Process process name kind instance triggers writes drives frame blocks nu
 record Trigger trigger range edge guard watch
 record BasicBlock block params instrs
 record BlockParam blockParam temp type
-record Instr instr op type result operands loc
+record Instr instr op type result operands loc errorOrigin
 record Operand operand kind id lsb width firstElem numElems count edge text member
 record Type type kind width detail object readOnlyRef
 record SourceLoc loc file line column
