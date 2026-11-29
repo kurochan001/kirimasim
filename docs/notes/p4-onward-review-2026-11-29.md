@@ -266,3 +266,11 @@ the option that counts $error, the stages named for a run that ends before
 the simulation starts, the atomic write, and a test for each exit code of
 CLI.md 5. Stop and wait for a person's approval.
 ```
+
+## 9. Follow-up (2026-11-29)
+
+The three requests of section 8 were written as proposals. Each waits for approval.
+
+- [Four censuses of regions](p4-region-censuses-proposal.md).
+- [P5.0, the inventory before minimal UVM](p5-uvm-inventory-proposal.md). It corrects section 3.1: the sister repository kirimasim-uvm-tests, which this review had not read, already holds the pinned library, bring-up stages with short sets, and the language features per stage. It also answers the two questions of 3.1 from runs: the pinned library runs with its use of DPI-C switched off by its own macro, and kirimasim 0.3.0 makes SIR on demand except for static storage.
+- [P10 M1, the result file](p10-m1-proposal.md). The plan of kirimasim-regress, read for it, has its kirimasim adapter read this file, which confirms the first place of P10 M1 in section 2.

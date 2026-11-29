@@ -268,3 +268,11 @@ the option that counts $error, the stages named for a run that ends before
 the simulation starts, the atomic write, and a test for each exit code of
 CLI.md 5. Stop and wait for a person's approval.
 ```
+
+## 9. その後（2026-11-29）
+
+8 節の 3 つの依頼は、提案書として書きました。どれも承認を待っています。
+
+- [領域の 4 つの調査](p4-region-censuses-proposal.ja.md)。
+- [P5.0、最小の UVM の前の棚卸し](p5-uvm-inventory-proposal.ja.md)。3.1 節を訂正しています。このレビューが読んでいなかった姉妹リポジトリ kirimasim-uvm-tests に、固定したライブラリ、代表の組を持つ立ち上げの段階、段階ごとの言語機能がすでにあります。3.1 節の 2 つの問いにも、実行による答えを出しています。固定したライブラリは、それ自身のマクロで DPI-C の使用を切った状態で動きます。kirimasim 0.3.0 は、静的な記憶域を除いて、必要になった分だけ SIR を作ります。
+- [P10 M1、結果ファイル](p10-m1-proposal.ja.md)。そのために読んだ kirimasim-regress の計画では、kirimasim 用のアダプターがこのファイルを読みます。2 節で P10 M1 を最初に置いたことが、これで確かめられました。
