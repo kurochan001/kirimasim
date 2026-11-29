@@ -1,6 +1,7 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "kirimasim/kernel/model_abi.h"
+#include "kirimasim/kernel/waiting_task_abi.h"
 #include <cstring>
 namespace {
 bool sameField(const kirima_model_field& a, const kirima_model_field& b) {
@@ -37,9 +38,17 @@ extern "C" uint32_t kirima_validate_module(const kirima_kernel_api* api,
         return KIRIMA_MODULE_LAYOUT;
     if ((count && !m->bodies) || (m->service_count && (!m->services || !api->query_service)))
         return KIRIMA_MODULE_INVALID;
-    for (uint32_t i = 0; i < m->service_count; ++i)
-        if (!api->query_service(m->services[i].id, m->services[i].version))
-            return KIRIMA_MODULE_SERVICE;
+    for (uint32_t i = 0; i < m->service_count; ++i) {
+        const auto requirement = m->services[i];
+        const void* entry = api->query_service(requirement.id, requirement.version);
+        if (!entry) return KIRIMA_MODULE_SERVICE;
+        if (requirement.id == KIRIMA_SERVICE_WAITING_TASK) {
+            const auto* task = static_cast<const kirima_waiting_task_api_v1*>(entry);
+            if (requirement.version != KIRIMA_WAITING_TASK_VERSION ||
+                task->table_bytes < sizeof(*task) || !task->call)
+                return KIRIMA_MODULE_SERVICE;
+        }
+    }
     for (uint32_t i = 0; i < count; ++i) {
         if (!m->bodies[i].resume) return KIRIMA_MODULE_INVALID;
         if (!sameLayout(m->bodies[i].layout, layouts[i])) return KIRIMA_MODULE_LAYOUT;

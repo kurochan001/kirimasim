@@ -3,11 +3,15 @@
 #include "native_check.h"
 #include "kirimasim/kernel/bits.h"
 #include "kirimasim/kernel/process_abi.h"
+#include "kirimasim/kernel/waiting_task_abi.h"
 #include <algorithm>
 
 namespace kirimasim::vm::detail {
 void NativeCheck::reset(Budget budget, std::span<const kernel::W4> frame,
                         kernel::SlotId countedSlot) {
+    callBlock_.reset();
+    inputs_.clear();
+    sawCall_ = false;
     counted_ = {};
     counted_.slot = countedSlot;
     ++countedSerial_;
@@ -145,8 +149,21 @@ std::uint32_t NativeCheck::commitCounted(kirima_counted_slot token, kirima_w4 va
     return KIRIMA_COUNTED_SLOT_OK;
 }
 
+void NativeCheck::expectTask(uint32_t block, uint32_t token,
+                             const std::vector<std::vector<kernel::W4>>& args) {
+    callBlock_ = block;
+    returnToken_ = token;
+    for (const auto& arg : args) {
+        if (arg.size() != 1) {
+            wrong_ = UINT32_MAX;
+            return;
+        }
+        inputs_.push_back(arg.front());
+    }
+}
+
 kirima_status NativeCheck::evaluate(kirima_resume_fn fn, std::uint32_t process,
-                                    kirima_site_resume_v1 site) {
+                                    kirima_site_resume_v1 site, uint32_t continuation) {
     process_ = process;
     kirima_kernel_api api{};
     api.slot_words = [](kirima_context* ctx, std::uint32_t s, std::uint32_t e) {
@@ -191,6 +208,27 @@ kirima_status NativeCheck::evaluate(kirima_resume_fn fn, std::uint32_t process,
             };
             return table;
         }();
+        if (id == KIRIMA_SERVICE_WAITING_TASK && version == KIRIMA_WAITING_TASK_VERSION) {
+            static constexpr kirima_waiting_task_api_v1 task{
+                sizeof(kirima_waiting_task_api_v1),
+                [](kirima_context* ctx, uint32_t process, uint32_t block, const kirima_w4* inputs,
+                   uint32_t count) {
+                    auto& check = *reinterpret_cast<NativeCheck*>(ctx);
+                    if (process != check.process_ || check.callBlock_ != block || check.sawCall_ ||
+                        check.activation_->continuation != check.returnToken_ ||
+                        check.cursor_ != check.expected_.size() || check.inputs_.size() != count ||
+                        (count && !inputs))
+                        return KIRIMA_ERROR;
+                    for (uint32_t i = 0; i < count; ++i)
+                        if (inputs[i].a != check.inputs_[i].a || inputs[i].b != check.inputs_[i].b)
+                            return KIRIMA_ERROR;
+                    check.sawCall_ = true;
+                    // Private stop at the verified transfer; only the committed VM registers a
+                    // wait.
+                    return KIRIMA_STOP;
+                }};
+            return &task;
+        }
         if (id == KIRIMA_SERVICE_SIGNAL && version == KIRIMA_SIGNAL_COUNTED_VERSION) {
             static constexpr kirima_signal_api_v2 counted{
                 {},
@@ -211,10 +249,15 @@ kirima_status NativeCheck::evaluate(kirima_resume_fn fn, std::uint32_t process,
         return id == KIRIMA_SERVICE_PROCESS && version == KIRIMA_PROCESS_VERSION ? &service
                                                                                  : nullptr;
     };
-    kirima_model_activation frame{&api, process, 0, frame_.data(), nullptr};
+    kirima_model_activation frame{&api, process, continuation, frame_.data(), nullptr};
+    activation_ = &frame;
     auto* ctx = reinterpret_cast<kirima_context*>(this);
     prepareSiteEffect();
     const auto status = site ? site(ctx, &frame, &shadowSites_) : fn(ctx, &frame);
+    activation_ = nullptr;
+    if (sawCall_ != callBlock_.has_value() || (sawCall_ && frame.continuation != returnToken_) ||
+        (!sawCall_ && frame.continuation != 0))
+        wrong_ = UINT32_MAX;
     if (shadowWrites_) wrong_ = UINT32_MAX;
     if (!wrong_ && counted_.writes && (!counted_.prepared || !counted_.committed))
         wrong_ = counted_.slot.index();

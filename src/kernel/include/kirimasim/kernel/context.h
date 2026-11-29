@@ -90,6 +90,13 @@ public:
     /// when the run starts; each call of the design checks what is left
     /// (RUNTIME_ABI.md 5).
     ModelResources& modelResources() noexcept { return modelResources_; }
+    // Installed only while a generated caller is on this Context's stack.
+    struct WaitingTaskDispatch {
+        void* frame = nullptr;
+        kirima_status (*call)(void*, uint32_t, uint32_t, const kirima_w4*,
+                              uint32_t) noexcept = nullptr;
+    };
+    WaitingTaskDispatch waitingTask;
     StackRange& stack() { return stack_; }
 
 private:

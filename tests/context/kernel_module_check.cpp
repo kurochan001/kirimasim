@@ -5,6 +5,7 @@
 #include "kirimasim/kernel/context.h"
 #include "kirimasim/kernel/model_abi.h"
 #include "kirimasim/kernel/value_abi.h"
+#include "kirimasim/kernel/waiting_task_abi.h"
 #include "kirimasim/sir/frame_layout.h"
 #include "kirimasim/sir/text_v1.h"
 #include "kirimasim/vm/vm.h"
@@ -60,6 +61,30 @@ bool checkLoadableModule(const kirima_kernel_api* api, const char* file) {
     auto incompatible = *table;
     kirima_service_requirement unknown{UINT32_MAX, 1};
     incompatible.services = &unknown;
+    if (kirima_validate_module(api, &incompatible, &identity, &layout, 1) != KIRIMA_MODULE_SERVICE)
+        return false;
+    kirima_service_requirement waiting{KIRIMA_SERVICE_WAITING_TASK, KIRIMA_WAITING_TASK_VERSION};
+    incompatible.services = &waiting;
+    incompatible.service_count = 1;
+    if (kirima_validate_module(api, &incompatible, &identity, &layout, 1) != KIRIMA_MODULE_OK)
+        return false;
+    auto shortApi = *api;
+    shortApi.query_service = [](uint32_t, uint32_t) -> const void* {
+        static constexpr kirima_waiting_task_api_v1 stub{0, nullptr};
+        return &stub;
+    };
+    if (kirima_validate_module(&shortApi, &incompatible, &identity, &layout, 1) !=
+        KIRIMA_MODULE_SERVICE)
+        return false;
+    shortApi.query_service = [](uint32_t, uint32_t) -> const void* {
+        static constexpr kirima_waiting_task_api_v1 stub{sizeof(kirima_waiting_task_api_v1),
+                                                         nullptr};
+        return &stub;
+    };
+    if (kirima_validate_module(&shortApi, &incompatible, &identity, &layout, 1) !=
+        KIRIMA_MODULE_SERVICE)
+        return false;
+    ++waiting.version;
     if (kirima_validate_module(api, &incompatible, &identity, &layout, 1) != KIRIMA_MODULE_SERVICE)
         return false;
     std::vector<kirima_w4> payload(layout.bytes / s::kFrameCellBytes);

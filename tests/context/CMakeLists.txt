@@ -54,7 +54,7 @@ set_target_properties(kirimasim_abi_module PROPERTIES CXX_STANDARD 20
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     target_compile_options(kirimasim_abi_module PRIVATE -fno-exceptions -fno-rtti)
 endif()
-add_executable(kirimasim_abi_host kernel_abi_host.cpp kernel_module_check.cpp kernel_value_check.cpp kernel_severity_check.cpp kernel_io_check.cpp kernel_reference_check.cpp kernel_process_check.cpp kernel_scalar_task_check.cpp kernel_container_check.cpp kernel_object_event_check.cpp kernel_signal_task_check.cpp kernel_foreign_check.cpp)
+add_executable(kirimasim_abi_host kernel_abi_host.cpp kernel_module_check.cpp kernel_waiting_task_check.cpp kernel_value_check.cpp kernel_severity_check.cpp kernel_io_check.cpp kernel_reference_check.cpp kernel_process_check.cpp kernel_scalar_task_check.cpp kernel_container_check.cpp kernel_object_event_check.cpp kernel_signal_task_check.cpp kernel_foreign_check.cpp)
 target_link_libraries(kirimasim_abi_host PRIVATE kirimasim_abi_model kirimasim_front kirimasim_vm kirimasim_analysis ${CMAKE_DL_LIBS})
 add_dependencies(kirimasim_abi_host kirimasim_abi_module)
 add_test(NAME context_kernel_abi COMMAND kirimasim_abi_host $<TARGET_FILE:kirimasim_abi_module>)

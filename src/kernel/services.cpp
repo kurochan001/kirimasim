@@ -1,5 +1,7 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+#include "kirimasim/kernel/context.h"
+#include "kirimasim/kernel/waiting_task_abi.h"
 #include "service_tables.h"
 
 #include "kirimasim/kernel/container_abi.h"
@@ -64,6 +66,19 @@ const void* queryService(std::uint32_t id, std::uint32_t version) noexcept {
         case KIRIMA_SERVICE_VARIABLE_SITE: {
             static constexpr kirima_site_api_v1 api{sizeof(kirima_site_api_v1)};
             return version == KIRIMA_VARIABLE_SITE_VERSION ? &api : nullptr;
+        }
+        case KIRIMA_SERVICE_WAITING_TASK: {
+            static constexpr kirima_waiting_task_api_v1 api{
+                sizeof(kirima_waiting_task_api_v1),
+                [](kirima_context* ctx, uint32_t process, uint32_t block, const kirima_w4* inputs,
+                   uint32_t count) {
+                    if (!ctx || (count && !inputs)) return KIRIMA_ERROR;
+                    const auto dispatch = fromC(ctx).waitingTask;
+                    return dispatch.call
+                               ? dispatch.call(dispatch.frame, process, block, inputs, count)
+                               : KIRIMA_ERROR;
+                }};
+            return version == KIRIMA_WAITING_TASK_VERSION ? &api : nullptr;
         }
         case KIRIMA_SERVICE_SEVERITY:
             return version == KIRIMA_SEVERITY_VERSION ? severityService() : nullptr;

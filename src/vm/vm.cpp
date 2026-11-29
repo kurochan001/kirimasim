@@ -290,6 +290,7 @@ struct Frame {
     ProcessTierCounts* tierCounts = nullptr;
     const IslandMember* island = nullptr;
     kirima_resume_fn ordinaryNative = nullptr;
+    std::unique_ptr<kirima_model_activation> mixed;  ///< One per generated waiting caller.
     kirima_site_resume_v1 siteNative = nullptr;
     sir::ProcessId process{0};                   ///< Row in the SIR process table.
     kernel::ProcessId kernelId = kernel::kNone;  ///< Id in the kernel, once registered.
@@ -621,6 +622,8 @@ public:
         if (hooksInstalled_) {
             vpi_.detachBindings(this);
             dropHeapWaits();
+            for (auto& f : frames_)
+                disposeMixed(f);
             for (std::uint32_t i = 0; i < varSets_.size(); ++i)
                 if (varSets_[i].live) finishValues(VarsId{i});
             sched_.setSafePointHook(oldSafePoint_);
@@ -742,6 +745,8 @@ public:
             for (std::uint32_t p = 0;
                  p < std::min(options_.combinationalBodies.size(), d_.processes.size()); ++p)
                 if (options_.combinationalBodies[p]) budgetFor(sir::ProcessId{p});
+            for (std::uint32_t p = 0; p < options_.waitingCallers.size(); ++p)
+                if (options_.waitingCallers[p]) budgetFor(sir::ProcessId{p});
         }
         compileTriggerWaits();
         compileScalarBlocks();
@@ -936,7 +941,14 @@ public:
             const bool direct = start == Start::Continuous &&
                                 triggerWaits_[p].first != UINT32_MAX && scalarBodies_[p] &&
                                 blocks.size() == 1 && blocks.front().back().op == ScalarOp::Ret;
-            const auto fn = direct ? &resumeBody<true> : &resume;
+            const auto* waiting = proc.kind == sir::ProcessKind::Initial &&
+                                          start == Start::Initial &&
+                                          p < options_.waitingCallers.size()
+                                      ? options_.waitingCallers[p]
+                                      : nullptr;
+            const auto fn = waiting  ? &resumeBody<false, true>
+                            : direct ? &resumeBody<true>
+                                     : &resume;
             switch (policy[p].registration) {
                 case Reg::ProgramInitial:
                     f.kernelId = sched_.addProgramInitial(fn, &f, programs[proc.instance.index()]);
@@ -961,6 +973,11 @@ public:
                 case Reg::Reactive:
                     f.kernelId = sched_.addProcess(fn, &f, kernel::Group::Reactive);
                     break;
+            }
+            if (waiting) {
+                f.ordinaryNative = waiting->resume;
+                f.mixed = std::make_unique<kirima_model_activation>(kirima_model_activation{
+                    kirima_get_kernel_api(), f.kernelId.index(), 0, f.vars.data(), nullptr});
             }
             if (!options_.islands.empty()) sched_.bindPreparedWait(f.kernelId, triggerWaits_[p]);
             if (f.ordinaryNative && p < options_.countedLoopSlots.size()) {
@@ -1212,14 +1229,14 @@ public:
         return resumeBody<false>(ctx, frame);
     }
 
-    template <bool Continuous>
+    template <bool Continuous, bool Mixed = false>
     static kirima_status resumeBody(kirima_context* /*ctx*/, void* frame) {
         auto* f = static_cast<Frame*>(frame);
         Interpreter& vm = *f->vm;
         auto* counts = f->tierCounts;
         std::uint64_t* instructions = nullptr;
         std::uint64_t steps = 0;
-        vm.running_ = f;
+        auto* previous = std::exchange(vm.running_, f);
         kernel::Status status = kernel::Status::Stop;
         try {
             if (!vm.later_.empty() || vm.sched_.hasEndedProcessNotifications()) vm.sweep();
@@ -1234,7 +1251,9 @@ public:
                 native = vm.sched_.usingKnownIsland(f->island->island) && f->island->nativeKnown
                              ? f->island->nativeKnown
                              : f->island->native;
-            if (native) {
+            if constexpr (Mixed) {
+                status = vm.resumeMixed(*f, steps);
+            } else if (native) {
                 const auto site =
                     f->island && native != f->island->native ? nullptr : f->siteNative;
                 if (vm.options_.tierCheck) {
@@ -1321,7 +1340,7 @@ public:
         }
         vm.counters_.increment(vm.cInstrs_, steps);
         if (instructions) *instructions += steps;
-        vm.running_ = nullptr;
+        vm.running_ = previous;
         return static_cast<kirima_status>(status);
     }
 
@@ -2005,6 +2024,7 @@ private:
             return;
         }
         f.released = true;
+        disposeMixed(f);
         for (const Frame::TaskCall& c : f.calls)
             retire(c.varsId);
         retire(f.varsId);
@@ -3023,7 +3043,7 @@ private:
     /// Runs a process from where it stopped until it waits, returns or the
     /// simulation ends.
     /// Counts the instructions it runs in `steps` (vm.instrs).
-    kernel::Status runProcess(Frame& f, std::uint64_t& steps) {
+    kernel::Status runProcess(Frame& f, std::uint64_t& steps, bool stopAtCaller = false) {
         const sir::Process& p = d_.process(f.process);
         // Woken at a join or wait fork: wait again until it is satisfied.
         if (f.forkState.waiting() && waitJoin(f)) return kernel::Status::Waiting;
@@ -3055,6 +3075,7 @@ private:
             if (e != Exit::Ret) return static_cast<kernel::Status>(e);
             if (f.calls.empty()) break;
             if (!returnFromTask(f)) return kernel::Status::Stop;
+            if (stopAtCaller && f.calls.empty()) return kernel::Status::Done;
         }
         switch (p.kind) {
             case sir::ProcessKind::Cont:
@@ -3107,6 +3128,140 @@ private:
         }
     };
 
+    void disposeMixed(Frame& f) {
+        if (!f.mixed) return;
+        const auto p = f.process.index();
+        if (auto dispose = options_.waitingCallers[p]->dispose)
+            dispose(kernel::toC(context_), f.mixed.get());
+        f.mixed.reset();
+    }
+
+    kernel::Status resumeVmTask(Frame& f, uint64_t& steps) {
+        const auto before = steps;
+        const auto result = runProcess(f, steps, true);
+        if (auto* counts = f.tierCounts) {
+            ++counts->vmEntries;
+            counts->vmInstructions += steps - before;
+        }
+        return result;
+    }
+
+    kernel::Status enterMixedTask(Frame& f, uint32_t process, uint32_t block,
+                                  std::span<const W4> inputs, uint64_t& steps) {
+        const auto& blocks = d_.process(f.process).blocks;
+        if (&f != running_ || !f.mixed || f.kernelId.index() != process || f.finished ||
+            !f.calls.empty() || block != f.block.index() || block >= blocks.size())
+            return kernel::Status::Error;
+        const auto& site = blocks[block].instrs.back();
+        if (site.op != Op::CallTask || f.mixed->continuation != site.operands.back().id + 1)
+            return kernel::Status::Error;
+        const auto& task = d_.subroutine(site.operands.front().asSubroutine());
+        if (!task.automatic || !task.mayWait || inputs.size() != task.params.size())
+            return kernel::Status::Error;
+        for (size_t i = 0; i < inputs.size(); ++i) {
+            const auto& param = task.params[i];
+            const auto type = param.type;
+            if (param.dir != sir::Direction::Input || param.frameVar == sir::kNone ||
+                !sir::isIntegral(type) || type.width > 64 || sir::isArrayParam(task, param, d_))
+                return kernel::Status::Error;
+            const auto cell = inputs[i];
+            if (((cell.a | cell.b) & ~kernel::mask(type.width)) ||
+                ((options_.approximateTwoState || !sir::isFourState(type)) && cell.b))
+                return kernel::Status::Error;
+        }
+        enter({bodyOfProcess(f.process), 0, f.varsId});
+        const auto status = enterTask(f, site, {}, inputs);
+        if (status != Exit::Entered) return static_cast<kernel::Status>(status);
+        return resumeVmTask(f, steps);
+    }
+
+    struct MixedDispatch {
+        Frame& frame;
+        uint64_t& steps;
+        static kirima_status call(void* target, uint32_t process, uint32_t block, const W4* inputs,
+                                  uint32_t count) noexcept {
+            auto& dispatch = *static_cast<MixedDispatch*>(target);
+            auto& vm = *dispatch.frame.vm;
+            try {
+                return static_cast<kirima_status>(vm.enterMixedTask(
+                    dispatch.frame, process, block, {inputs, count}, dispatch.steps));
+            } catch (const StorageFailure& failure) {
+                vm.frameStatus(failure.error);
+            } catch (const std::bad_alloc&) {
+                vm.sched_.outOfMemory();
+            } catch (const std::length_error&) {
+                vm.sched_.outOfMemory();
+            }
+            return KIRIMA_STOP;
+        }
+    };
+
+    kernel::Status resumeMixed(Frame& f, uint64_t& steps) {
+        if (!f.calls.empty()) {
+            const auto task = resumeVmTask(f, steps);
+            if (task != kernel::Status::Done) return task;
+        }
+        if (options_.tierCheck) return checkMixed(f, steps);
+        MixedDispatch dispatch{f, steps};
+        struct Restore {
+            kernel::Context& ctx;
+            kernel::Context::WaitingTaskDispatch previous;
+            ~Restore() { ctx.waitingTask = previous; }
+        } restore{context_, context_.waitingTask};
+        context_.waitingTask = {&dispatch, &MixedDispatch::call};
+        if (f.tierCounts) ++f.tierCounts->nativeCalls;
+        const auto status = f.ordinaryNative(kernel::toC(context_), f.mixed.get());
+        if (status == KIRIMA_ERROR || (status == KIRIMA_WAITING && f.calls.empty()) ||
+            (status == KIRIMA_DONE && (!f.calls.empty() || f.mixed->continuation))) {
+            if (!sched_.ending()) sched_.fail("invalid waiting task transfer");
+            return kernel::Status::Error;
+        }
+        return static_cast<kernel::Status>(status);
+    }
+
+    kernel::Status checkMixed(Frame& f, uint64_t& steps) {
+        detail::NativeCheck check{store_};
+        for (;;) {
+            const auto block = f.block.index();
+            const auto token = f.mixed->continuation;
+            check.reset(nativeBudgets_[f.process.index()], f.vars);
+            enter({bodyOfProcess(f.process), 0, f.varsId});
+            W4 ret{};
+            const auto before = steps;
+            Exit segment;
+            {
+                struct Restore {
+                    detail::NativeCheck*& active;
+                    detail::NativeCheck* previous;
+                    ~Restore() { active = previous; }
+                } restore{nativeCheck_, std::exchange(nativeCheck_, &check)};
+                segment = runProcessBody(f, f.block, steps, ret);
+            }
+            if (auto* counts = f.tierCounts) {
+                ++counts->checkVmEntries;
+                counts->checkVmInstructions += steps - before;
+                ++counts->checkNativeCalls;
+            }
+            const bool transfer = segment == Exit::Entered;
+            const auto expected = transfer               ? KIRIMA_STOP
+                                  : segment == Exit::Ret ? KIRIMA_DONE
+                                                         : static_cast<kirima_status>(segment);
+            const auto actual =
+                check.evaluate(f.ordinaryNative, f.kernelId.index(), nullptr, token);
+            if (actual != expected || !check.matchesFrame(f.vars, false) || check.mismatch()) {
+                sched_.fail("tier-check waiting caller mismatch in process " +
+                            std::to_string(f.process.index()) + " block " + std::to_string(block));
+                return kernel::Status::Error;
+            }
+            if (!transfer) return static_cast<kernel::Status>(expected);
+            f.mixed->continuation =
+                d_.process(f.process).blocks[block].instrs.back().operands.back().id + 1;
+            const auto task =
+                enterMixedTask(f, f.kernelId.index(), block, check.taskInputs(), steps);
+            if (task != kernel::Status::Done) return task;
+        }
+    }
+
     /// Where the innermost activation of a frame goes on after a wait.
     static sir::BlockId& resumeAt(Frame& f) {
         return f.calls.empty() ? f.block : f.calls.back().block;
@@ -3146,7 +3301,8 @@ private:
     /// call.task: copies the inputs in and makes the call the innermost
     /// one; the caller goes on at the block the instruction names. Stops
     /// before publication if copy-in fails or a callback cancels the call.
-    Exit enterTask(Frame& f, const sir::Instr& in, std::unique_ptr<sir::Instr> owned = {}) {
+    Exit enterTask(Frame& f, const sir::Instr& in, std::unique_ptr<sir::Instr> owned = {},
+                   std::optional<std::span<const W4>> inputCells = {}) {
         CollectionHold transport{*this};
         if (tooDeep(f, in)) return Exit::Error;
         const auto& ops = in.operands;
@@ -3158,7 +3314,14 @@ private:
         c.site = &in;
         c.children = f.forkState.births();
         c.vars = newVars(c.body);
-        const auto args = readArgs(s, ops);
+        std::vector<std::vector<W4>> args;
+        if (inputCells) {
+            args.reserve(inputCells->size());
+            for (auto cell : *inputCells)
+                args.push_back({cell});
+        } else {
+            args = readArgs(s, ops);
+        }
         detail::EventTransfers inputPins{events_, heap_.memoryResource()};
         detail::ObjectTransfers objectInputs{heap_};
         if (!objectStatus(f, in, objectInputs.retainArguments(s.params, args))) return Exit::Error;
@@ -5414,7 +5577,14 @@ private:
                             }
                         }
                         return Exit::Ret;
-                    case Op::CallTask: return enterTask(f, in);
+                    case Op::CallTask:
+                        if (f.mixed && nativeCheck_ && f.calls.empty()) {
+                            nativeCheck_->expectTask(
+                                b.index(), ops.back().id + 1,
+                                readArgs(d_.subroutine(ops.front().asSubroutine()), ops));
+                            return Exit::Entered;
+                        }
+                        return enterTask(f, in);
                     case Op::Call: {
                         const Exit e = call(f, in, steps);
                         if (e == Exit::Disabled && unwindsHere(f)) {

@@ -13,6 +13,12 @@ inline bool supportsLoopField(const sir::FrameVar& field) {
            field.activationScope == sir::kNone;
 }
 
+inline bool supportsWaitingField(const sir::FrameVar& field) {
+    return field.home == sir::FrameHome::Ordinary && sir::isIntegral(field.type) &&
+           field.type.width <= 64 && field.dims.empty() && !field.readonly &&
+           field.captureSource == sir::kNone && field.activationScope == sir::kNone;
+}
+
 struct BodyEmission {
     bool attempted = false;
     std::string rejection;
@@ -31,6 +37,7 @@ struct Model {
     std::vector<VariableSite> variableSites;
     std::string source;
     bool hasFusion = false;
+    std::vector<sir::ProcessId> waitingCallers;
     std::vector<sir::ProcessId> bodies;
     std::vector<CountedLoopSlot> countedLoopSlots;
     std::vector<sir::ProcessId> checkpointBodies;  ///< Replay original SIR branch checkpoints.
@@ -42,6 +49,7 @@ struct Model {
 /// path inside the member bounds the instruction budget on every evaluation.
 struct EmissionOptions {
     bool includeOrdinary = false;
+    bool allowWaitingTasks = false;
     bool allowFrameLoops = false;
     bool allowScalarFunctions = false;
     bool approximateTwoState = false;

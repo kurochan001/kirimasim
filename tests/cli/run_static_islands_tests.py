@@ -1312,6 +1312,8 @@ def main():
         native_cache(exe, work)
         variable_site_checks(exe, work)
         ordinary_native(exe, work)
+        subprocess.run([sys.executable, Path(__file__).with_name("check_p4_waiting_task.py"), exe],
+                       check=True)
         approximate_state(exe, work)
         race_replays(exe, work)
         run(exe, work, "--enable-pass=invalid", code=2)

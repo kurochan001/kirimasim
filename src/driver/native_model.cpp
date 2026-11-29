@@ -1,6 +1,7 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "native_model.h"
+#include "kirimasim/kernel/waiting_task_abi.h"
 #include "kirimasim/sir/frame_layout.h"
 #include "native_headers.h"
 #include <algorithm>
@@ -131,7 +132,10 @@ NativeBuild openModel(const fs::path& file, const sir::VerifiedDesign& verified,
     std::vector<std::vector<kirima_model_field>> fields(model.bodies.size());
     for (auto id : model.bodies) {
         const auto& frame = verified.design().process(id).frame;
-        if (!std::ranges::all_of(frame, codegen::supportsLoopField))
+        if (!std::ranges::all_of(frame,
+                                 verified.design().process(id).kind == sir::ProcessKind::Initial
+                                     ? codegen::supportsWaitingField
+                                     : codegen::supportsLoopField))
             return {{}, "unrecognized native frame layout"};
         auto& rows = fields[layouts.size()];
         const auto collect = [](void* raw, const sir::FrameVar&, const sir::FrameFieldLayout& f) {
@@ -148,6 +152,14 @@ NativeBuild openModel(const fs::path& file, const sir::VerifiedDesign& verified,
     if (kirima_validate_module(api, descriptor, &identity, layouts.data(),
                                static_cast<std::uint32_t>(layouts.size())) != KIRIMA_MODULE_OK)
         return {{}, "native module identity or layout mismatch"};
+    if (!model.waitingCallers.empty() &&
+        (!descriptor->services ||
+         std::none_of(descriptor->services, descriptor->services + descriptor->service_count,
+                      [](const auto& r) {
+                          return r.id == KIRIMA_SERVICE_WAITING_TASK &&
+                                 r.version == KIRIMA_WAITING_TASK_VERSION;
+                      })))
+        return {{}, "waiting caller missing required service"};
     const kirima_fusion_body* fusion = nullptr;
     if (model.hasFusion && descriptor->table_bytes >= sizeof(kirima_fusion_module)) {
         const auto& extension = *reinterpret_cast<const kirima_fusion_module*>(descriptor);
@@ -245,7 +257,12 @@ static NativeBuild loadNativeModel(const sir::VerifiedDesign& verified, const co
         append(std::to_string(KIRIMA_SERVICE_VARIABLE_SITE));
         append(std::to_string(KIRIMA_VARIABLE_SITE_VERSION));
     }
-    if (model.hasFusion || !model.variableSites.empty()) {
+    if (!model.waitingCallers.empty()) {
+        append("waiting-task-emitter-v1");
+        append(std::to_string(KIRIMA_SERVICE_WAITING_TASK));
+        append(std::to_string(KIRIMA_WAITING_TASK_VERSION));
+    }
+    if (model.hasFusion || !model.variableSites.empty() || !model.waitingCallers.empty()) {
         append("fusion-emitter-v1");
         append(hex(digest));
         append(hex(analysis.options));
@@ -300,13 +317,20 @@ static NativeBuild loadNativeModel(const sir::VerifiedDesign& verified, const co
 std::string IslandModules::prepare(const sir::VerifiedDesign& design,
                                    const analysis::TableData& table, const NativeOptions& options,
                                    std::uint64_t maxSteps, bool bounds, bool vpi) {
-    generated_ = codegen::emitModel(design, table, maxSteps, bounds,
-                                    {.includeOrdinary = !vpi && !design.design().foreignReflection,
-                                     .allowFrameLoops = !vpi,
-                                     .allowScalarFunctions = !vpi,
-                                     .approximateTwoState = options.approximateTwoState,
-                                     .reportEmissions = options.reportEmissions,
-                                     .checkFusion = options.check});
+    const auto* api = kirima_get_kernel_api();
+    const auto* task = api->query_service
+                           ? static_cast<const kirima_waiting_task_api_v1*>(api->query_service(
+                                 KIRIMA_SERVICE_WAITING_TASK, KIRIMA_WAITING_TASK_VERSION))
+                           : nullptr;
+    generated_ = codegen::emitModel(
+        design, table, maxSteps, bounds,
+        {.includeOrdinary = !vpi && !design.design().foreignReflection,
+         .allowWaitingTasks = task && task->table_bytes >= sizeof(*task) && task->call,
+         .allowFrameLoops = !vpi,
+         .allowScalarFunctions = !vpi,
+         .approximateTwoState = options.approximateTwoState,
+         .reportEmissions = options.reportEmissions,
+         .checkFusion = options.check});
     if (generated_.bodies.empty()) return {};
     const auto load = [&](const auto& model, std::string_view mode) {
         return loadNativeModel(design, model, table.key, options, mode, maxSteps, bounds, vpi);
@@ -353,9 +377,16 @@ void IslandModules::bind(vm::RunOptions& run) const {
     }
     for (; regular < generated_.bodies.size(); ++regular) {
         const auto process = generated_.bodies[regular].index();
-        if (run.combinationalBodies.size() <= process)
-            run.combinationalBodies.resize(std::size_t{process} + 1);
-        run.combinationalBodies[process] = four_->descriptor->bodies[regular].resume;
+        const auto& body = four_->descriptor->bodies[regular];
+        if (std::ranges::binary_search(generated_.waitingCallers, generated_.bodies[regular])) {
+            if (run.waitingCallers.size() <= process)
+                run.waitingCallers.resize(std::size_t{process} + 1);
+            run.waitingCallers[process] = &body;
+        } else {
+            if (run.combinationalBodies.size() <= process)
+                run.combinationalBodies.resize(std::size_t{process} + 1);
+            run.combinationalBodies[process] = body.resume;
+        }
     }
 }
 }  // namespace kirimasim::driver

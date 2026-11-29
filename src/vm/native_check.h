@@ -36,7 +36,10 @@ public:
     void setVariableSites(const kirima_site_binding_v1*, std::span<const BoundSite>,
                           std::size_t count);
     kirima_status evaluate(kirima_resume_fn fn, std::uint32_t process,
-                           kirima_site_resume_v1 site = nullptr);
+                           kirima_site_resume_v1 site = nullptr, uint32_t continuation = 0);
+    void expectTask(uint32_t block, uint32_t token,
+                    const std::vector<std::vector<kernel::W4>>& args);
+    std::span<const kernel::W4> taskInputs() const { return inputs_; }
     void endAfterEffect() {
         if (!end_) end_ = expected_.size();
     }
@@ -45,6 +48,11 @@ public:
     [[nodiscard]] std::optional<std::uint32_t> mismatch() const;
 
 private:
+    std::vector<kernel::W4> inputs_;
+    std::optional<uint32_t> callBlock_;
+    uint32_t returnToken_ = 0;
+    bool sawCall_ = false;
+    kirima_model_activation* activation_ = nullptr;
     struct Effect {
         std::optional<Nba> nba;
         std::uint32_t slot, element, lsb, width;

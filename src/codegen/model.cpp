@@ -45,6 +45,93 @@ struct FunctionTable {
 };
 constexpr std::size_t partSize = 192;
 
+// The serialized order need not be a topological order. Acyclic
+// control flow lets total instruction count bound every path.
+bool acyclicBlocks(const std::vector<sir::BasicBlock>& blocks, const auto& omitEdges) {
+    if (blocks.size() == 1 && blocks.front().instrs.back().op == Op::Ret) return true;
+    std::vector<std::uint32_t> incoming(blocks.size());
+    const auto edges = [&](std::uint32_t b, const auto& visit) {
+        if (omitEdges(b)) return;
+        for (const auto& o : blocks[b].instrs.back().operands)
+            if (o.kind == Operand::Kind::Block) visit(o.id);
+    };
+    for (std::uint32_t b = 0; b < incoming.size(); ++b)
+        edges(b, [&](auto dest) { ++incoming[dest]; });
+    std::vector<std::uint32_t> ready;
+    for (std::uint32_t b = 0; b < incoming.size(); ++b)
+        if (!incoming[b]) ready.push_back(b);
+    for (std::size_t i = 0; i < ready.size(); ++i)
+        edges(ready[i], [&](auto dest) {
+            if (!--incoming[dest]) ready.push_back(dest);
+        });
+    return ready.size() == blocks.size();
+}
+
+// Bound all work between scheduler entries, including the interpreted task.
+// Discard waiting edges when checking for an unbounded path. Caller SSA
+// never lives across call.task.
+bool waitingCaller(const sir::Design& d, const sir::Process& p, std::uint64_t maxSteps) {
+    if (p.kind != sir::ProcessKind::Initial || !std::ranges::all_of(p.frame, supportsWaitingField))
+        return false;
+    bool found = false;
+    std::uint64_t total = 0;
+    const auto charge = [&](std::size_t n) {
+        if (n > UINT64_MAX - total) return false;
+        total += n;
+        return !maxSteps || total <= maxSteps;
+    };
+    for (const auto& block : p.blocks) {
+        if (!block.params.empty() || !charge(block.instrs.size())) return false;
+        // SIR verification forbids SSA uses across call.task. The remaining
+        // transfers in this caller are returns; the payload holds live locals.
+        if (std::ranges::any_of(block.instrs, [](const auto& in) { return in.op == Op::Call; }))
+            return false;
+        const auto& end = block.instrs.back();
+        if (end.op == Op::Ret) continue;
+        if (end.op != Op::CallTask) return false;
+        const auto& task = d.subroutine(end.operands.front().asSubroutine());
+        if (!task.automatic || !task.mayWait || task.classRole != sir::ClassRole::None ||
+            !std::ranges::all_of(task.params, [&](const auto& arg) {
+                return arg.dir == sir::Direction::Input && arg.frameVar != sir::kNone &&
+                       scalar(arg.type) && task.frame[arg.frameVar.index()].dims.empty();
+            }))
+            return false;
+        if (!acyclicBlocks(task.blocks,
+                           [&](auto b) { return sir::isWait(task.blocks[b].instrs.back()); }))
+            return false;
+        for (const auto& segment : task.blocks) {
+            if (!charge(segment.instrs.size())) return false;
+            for (const auto& in : segment.instrs) {
+                switch (in.op) {
+                    case Op::WaitDelay:
+                        if (in.operands.front().kind != Operand::Kind::Const) return false;
+                        break;
+                    case Op::WaitEvent:
+                        if (in.operands.size() != 2 || in.operands[0].kind != Operand::Kind::Slot)
+                            return false;
+                        break;
+                    case Op::Br:
+                    case Op::BrIf:
+                    case Op::Load:
+                    case Op::Store:
+                    case Op::Nba:
+                    case Op::Fload:
+                    case Op::Fstore:
+                    case Op::Ret: break;
+                    case Op::Add:
+                    case Op::Sub:
+                    case Op::Zext:
+                    case Op::Sext:
+                    case Op::Trunc: break;
+                    default: return false;
+                }
+            }
+        }
+        found = true;
+    }
+    return found;
+}
+
 class Body {
 public:
     Body(const sir::Design& design, const auto& body, const std::vector<std::uint32_t>& slots,
@@ -76,7 +163,9 @@ public:
         };
         std::optional<BoundedLoops> loops;
         const bool hasFrame = !d_.process(id).frame.empty();
-        if (hasFrame) {
+        const bool mixed = d_.process(id).kind == sir::ProcessKind::Initial;
+        waiting_ = mixed;
+        if (hasFrame && !mixed) {
             // Keep branch checkpoints and the frame in one generated function.
             if (allowFrameLoops && std::ranges::all_of(blocks_, [](const auto& b) {
                     return b.instrs.size() <= partSize;
@@ -86,7 +175,7 @@ public:
         }
         if (blocks_.empty()) return reject("no-body");
         if (!acyclic(loops)) {
-            if (slotOwners.empty() || hasFrame) return reject("cyclic-control-flow");
+            if (mixed || slotOwners.empty() || hasFrame) return reject("cyclic-control-flow");
             loops = slotLoops(d_, id, slotOwners);
             if (!loops || !acyclic(loops)) return reject("cyclic-control-flow");
         }
@@ -148,6 +237,7 @@ public:
                     << "static void " << name(b, first)
                     << "(kirima_context* ctx,kirima_model_activation& f,kirima_status& result,W4* t"
                     << (wideWords_ ? ",uint64_t* w" : "") << bindingArg << ") {\n";
+                if (hasFrame) out_ << "  auto* locals = static_cast<W4*>(f.payload);\n";
                 for (auto i = first; i < std::min(first + partSize, ins.size() - 1); ++i)
                     if (!instruction(ins[i])) return reject("instruction", sir::opName(ins[i].op));
                 out_ << "}\n";
@@ -167,8 +257,19 @@ public:
         if (checkpoints_ && blocks_.size() > 1) emitProcessService();
         if (wideWords_) out_ << "  uint64_t w[" << wideWords_ << "];\n";
         if (!types_.empty()) out_ << "  W4 t[" << types_.size() << "];\n";
+        if (mixed) {
+            out_ << "  switch(f.continuation) {case 0: goto b0;";
+            std::set<std::uint32_t> returns;
+            for (const auto& block : blocks_)
+                if (block.instrs.back().op == Op::CallTask)
+                    returns.insert(block.instrs.back().operands.back().id);
+            for (auto target : returns)
+                out_ << "case " << target + 1 << ": f.continuation=0; goto b" << target << ";";
+            out_ << "default: return KIRIMA_ERROR;}\n";
+        }
         for (std::size_t b = 0; b < blocks_.size(); ++b) {
             const auto& ins = blocks_[b].instrs;
+            emittingBlock_ = b;
             out_ << "b" << b << ":\n";
             if (ins.size() > partSize) {
                 for (std::size_t first = 0; first < ins.size() - 1; first += partSize)
@@ -243,6 +344,8 @@ private:
     std::map<const sir::Instr*, std::size_t> siteIndices_;
     bool checkpoints_ = false;
     bool inPart_ = false;
+    std::size_t emittingBlock_ = 0;
+    bool waiting_ = false;
     sir::SlotId countedSlot_ = sir::kNone;
     const sir::Design& d_;
     const std::vector<sir::BasicBlock>& blocks_;
@@ -265,26 +368,8 @@ private:
     const ScalarFunction& function(sir::SubroutineId id);
     ScalarFunction emitFunction(sir::SubroutineId id, const sir::Subroutine& sub);
 
-    // The serialized order need not be a topological order. Acyclic
-    // control flow lets total instruction count bound every path.
     bool acyclic(const std::optional<BoundedLoops>& loops) const {
-        if (blocks_.size() == 1 && blocks_.front().instrs.back().op == Op::Ret) return true;
-        std::vector<std::uint32_t> incoming(blocks_.size());
-        const auto edges = [&](std::uint32_t b, const auto& visit) {
-            if (loops && loops->latch[b]) return;
-            for (const auto& o : blocks_[b].instrs.back().operands)
-                if (o.kind == Operand::Kind::Block) visit(o.id);
-        };
-        for (std::uint32_t b = 0; b < incoming.size(); ++b)
-            edges(b, [&](auto dest) { ++incoming[dest]; });
-        std::vector<std::uint32_t> ready;
-        for (std::uint32_t b = 0; b < incoming.size(); ++b)
-            if (!incoming[b]) ready.push_back(b);
-        for (std::size_t i = 0; i < ready.size(); ++i)
-            edges(ready[i], [&](auto dest) {
-                if (!--incoming[dest]) ready.push_back(dest);
-            });
-        return ready.size() == blocks_.size();
+        return acyclicBlocks(blocks_, [&](auto b) { return loops && loops->latch[b]; });
     }
 
     struct Projection {
@@ -877,6 +962,31 @@ private:
                      << (inPart_ ? "{result=status; return;}" : "return status;") << " }\n";
                 return true;
             }
+            case Op::CallTask: {
+                if (!waiting_) return false;
+                const auto& sub = d_.subroutine(in.operands.front().asSubroutine());
+                const auto target = in.operands.back().id;
+                out_ << "  { ";
+                if (!sub.params.empty()) {
+                    out_ << "const W4 args[]={";
+                    for (std::size_t i = 0; i < sub.params.size(); ++i) {
+                        const auto& arg = in.operands[i + 1];
+                        if (type(arg) != sub.params[i].type) return false;
+                        out_ << value(arg) << ",";
+                    }
+                    out_ << "}; ";
+                }
+                out_ << "f.continuation=" << target + 1
+                     << "; const auto* service="
+                        "static_cast<const kirima_waiting_task_api_v1*>(f.kernel->query_service("
+                        "KIRIMA_SERVICE_WAITING_TASK,KIRIMA_WAITING_TASK_VERSION)); "
+                        "auto status=service->call(ctx,f.process,"
+                     << emittingBlock_ << "," << (sub.params.empty() ? "nullptr" : "args") << ","
+                     << sub.params.size()
+                     << "); if(status!=KIRIMA_DONE) return status; f.continuation=0; goto b"
+                     << target << "; }\n";
+                return true;
+            }
             case Op::Ret: out_ << "  return KIRIMA_DONE;\n"; return true;
             case Op::Br: return jump(in, 0);
             case Op::BrIf:
@@ -1131,6 +1241,11 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
     if (options.includeOrdinary && !guards) {
         for (std::uint32_t p = 0; p < d.processes.size(); ++p) {
             const auto& proc = d.processes[p];
+            if (options.allowWaitingTasks && waitingCaller(d, proc, maxSteps)) {
+                ordinary.emplace_back(p);
+                known[p].resize(proc.numTemps);
+                continue;
+            }
             if (proc.kind == sir::ProcessKind::CombAt && !proc.triggers.empty() &&
                 proc.implicitContainers.empty() && proc.strengthTriggers.empty() &&
                 sir::processPolicy(d, proc).start == sir::ProcessStart::ArmNow &&
@@ -1199,6 +1314,8 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
         auto body = generator.emit(id, maxSteps, record(id), false, slotOwners);
         if (!body.empty()) {
             result.bodies.push_back(id);
+            if (d.process(id).kind == sir::ProcessKind::Initial)
+                result.waitingCallers.push_back(id);
             if (generator.countedSlot() != sir::kNone)
                 result.countedLoopSlots.push_back({id, generator.countedSlot()});
             if (generator.usesCheckpoints()) result.checkpointBodies.push_back(id);
@@ -1212,6 +1329,7 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
             const auto id = result.bodies[i];
             Body generator(d, d.process(id), slots, checkBounds, known[id.index()], nullptr,
                            options.approximateTwoState, functions);
+            if (d.process(id).kind == sir::ProcessKind::Initial) continue;
             if (!generator.planVariableSites(id, result.variableSites, options.checkFusion))
                 continue;
             const bool ordinaryBody = d.process(id).kind == sir::ProcessKind::CombAt &&
@@ -1239,6 +1357,7 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
             }
     std::ostringstream out;
     const bool needsProcessService = !result.checkpointBodies.empty();
+    if (!result.waitingCallers.empty()) out << "#include \"kirimasim/kernel/waiting_task_abi.h\"\n";
     if (needsProcessService) out << "#include \"kirimasim/kernel/process_abi.h\"\n";
     if (!result.countedLoopSlots.empty()) out << "#include \"kirimasim/kernel/signal_abi.h\"\n";
     if (!udpTypes.empty()) out << "#include \"kirimasim/kernel/udp.h\"\n";
@@ -1389,9 +1508,15 @@ bool equal_site(const kirima_site_binding_v1* binding, W4 v) {
             << ",nullptr},\n";
     }
     out << "};\n";
-    if (needsProcessService)
-        out << "constexpr kirima_service_requirement services[] = {"
-               "{KIRIMA_SERVICE_PROCESS,KIRIMA_PROCESS_VERSION}};\n";
+    const auto serviceCount =
+        unsigned(needsProcessService) + unsigned(!result.waitingCallers.empty());
+    if (serviceCount) {
+        out << "constexpr kirima_service_requirement services[] = {";
+        if (needsProcessService) out << "{KIRIMA_SERVICE_PROCESS,KIRIMA_PROCESS_VERSION},";
+        if (!result.waitingCallers.empty())
+            out << "{KIRIMA_SERVICE_WAITING_TASK,KIRIMA_WAITING_TASK_VERSION},";
+        out << "};\n";
+    }
     if (!siteBodies.empty()) {
         out << "constexpr kirima_site_resume_v1 site_entries[]={";
         for (auto id : result.bodies)
@@ -1408,8 +1533,8 @@ bool equal_site(const kirima_site_binding_v1* binding, W4 v) {
     out << "KIRIMA_ABI_MAJOR,KIRIMA_ABI_MINOR,{1,KIRIMA_MODEL_LAYOUT_64_V1,{";
     for (auto byte : table.key.design)
         out << static_cast<unsigned>(byte) << ",";
-    out << "}}," << result.bodies.size()
-        << (needsProcessService ? ",1,bodies,services" : ",0,bodies,nullptr");
+    out << "}}," << result.bodies.size() << "," << serviceCount
+        << (serviceCount ? ",bodies,services" : ",bodies,nullptr");
     if (result.hasFusion)
         out << "},{KIRIMA_SERVICE_FUSION,KIRIMA_FUSION_VERSION},"
                "{sizeof(fused_slots)/sizeof(*fused_slots),"

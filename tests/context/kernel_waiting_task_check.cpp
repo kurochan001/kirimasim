@@ -1,0 +1,80 @@
+// Copyright (c) 2026 The kirimasim Authors
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+#include "kirimasim/front/front.h"
+#include "kirimasim/kernel/waiting_task_abi.h"
+#include "kirimasim/vm/vm.h"
+
+namespace {
+namespace k = kirimasim::kernel;
+namespace vm = kirimasim::vm;
+enum class Fault { None, Site, Token, Count, Process };
+
+template <Fault fault> kirima_status caller(kirima_context* ctx, void* raw) {
+    auto& a = *static_cast<kirima_model_activation*>(raw);
+    if (a.continuation == 2) {
+        a.continuation = 0;
+        return KIRIMA_DONE;
+    }
+    const auto* service = static_cast<const kirima_waiting_task_api_v1*>(
+        a.kernel->query_service(KIRIMA_SERVICE_WAITING_TASK, KIRIMA_WAITING_TASK_VERSION));
+    a.continuation = fault == Fault::Token ? 1 : 2;
+    const kirima_w4 extra{};
+    return service->call(ctx, a.process + (fault == Fault::Process), fault == Fault::Site ? 1 : 0,
+                         fault == Fault::Count ? &extra : nullptr, fault == Fault::Count ? 1 : 0);
+}
+
+void dispose(kirima_context* ctx, kirima_model_activation*) {
+    auto& counts = k::fromC(ctx).counters();
+    counts.increment(counts.add("test.dispose"));
+}
+}  // namespace
+
+bool checkWaitingTask(const kirima_kernel_api& api) {
+    if (api.query_service(KIRIMA_SERVICE_WAITING_TASK, 2)) return false;
+    const auto* service = static_cast<const kirima_waiting_task_api_v1*>(
+        api.query_service(KIRIMA_SERVICE_WAITING_TASK, KIRIMA_WAITING_TASK_VERSION));
+    if (!service || service->table_bytes < sizeof(*service) || !service->call) return false;
+    const std::array<std::string, 1> files{"waiting_task.sv"};
+    const auto input = kirimasim::front::compile(files);
+    if (!input.verified || input.verified->design().processes.size() != 1) return false;
+
+    for (auto resume : {caller<Fault::Site>, caller<Fault::Token>, caller<Fault::Count>,
+                        caller<Fault::Process>}) {
+        for (bool check : {false, true}) {
+            k::Context context;
+            const kirima_model_body body{{}, resume, dispose};
+            vm::RunOptions options;
+            options.waitingCallers = {&body};
+            options.tierCheck = check;
+            const auto result = vm::run(*input.verified, context, options);
+            if (result.reason != k::EndReason::Internal || context.scheduler().time() != 0 ||
+                context.store().element(k::SlotId{0}, 0)[0] ||
+                context.counters().value(context.counters().add("test.dispose")) != 1)
+                return false;
+        }
+    }
+    const kirima_model_body body{{}, caller<Fault::None>, dispose};
+    vm::RunOptions options;
+    options.waitingCallers = {&body};
+    vm::RunResult result;
+    auto first = std::make_unique<k::Context>();
+    auto second = std::make_unique<k::Context>();
+    auto* left = first.get();
+    auto* right = second.get();
+    auto a = vm::Model::create(*input.verified, result, options, std::move(first));
+    auto b = vm::Model::create(*input.verified, result, options, std::move(second));
+    if (!a || !b || !a->advanceTo(0) || !b->advanceTo(0)) return false;
+    // Both processes have ID 0. No transfer may be started while either sleeps.
+    if (service->call(k::toC(*left), 0, 0, nullptr, 0) != KIRIMA_ERROR ||
+        service->call(k::toC(*right), 0, 0, nullptr, 0) != KIRIMA_ERROR)
+        return false;
+    left->scheduler().kill(k::ProcessId{0});
+    if (!a->advanceTo(4) || !b->advanceTo(4)) return false;
+    std::uint64_t killed = 1, completed = 0;
+    const auto slot = a->bind("top.completed");
+    if (!slot || !a->read(*slot, {&killed, 1}) || !b->read(*slot, {&completed, 1}) || killed != 0 ||
+        completed != 1)
+        return false;
+    return a->finish().reason == k::EndReason::Quiescent &&
+           b->finish().reason == k::EndReason::Quiescent;
+}
