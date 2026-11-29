@@ -1,0 +1,129 @@
+{
+ "purpose": "What kirimasim lowers when nothing reaches it, and the first diagnostic on the pinned UVM library (P5.0 proposal)",
+ "date": "2026-11-29",
+ "kirimasim": {
+  "version": "kirimasim 0.3.0 (commit b1ad0cb96a40), built with GNU 13.3.0",
+  "sha256": "53250e52dc940f5053d13aa6dac54f9250d2b760dd999e859459b789f521df8e",
+  "build": "Release, built from the 0.3.0 release commit"
+ },
+ "host": {
+  "os": "Linux",
+  "arch": "x86_64"
+ },
+ "probe_command": [
+  "<kirimasim>",
+  "<probe>.sv"
+ ],
+ "probes": [
+  {
+   "name": "v1",
+   "construct_is_in": "A property of a class that nothing uses",
+   "source": "package p;\n  class never_used;\n    int aa[never_used];\n  endclass\n  int x = 5;\nendpackage\nmodule top; import p::*; initial begin $display(\"v1 %0d\", x); $finish; end endmodule\n",
+   "exit_code": 0,
+   "stdout": "v1 5",
+   "errors": []
+  },
+  {
+   "name": "v2",
+   "construct_is_in": "A property of a class used only inside a method that is never called",
+   "source": "package p;\n  class key; endclass\n  class holder;\n    int aa[key];\n  endclass\n  class used;\n    int y = 7;\n    function void never_called(); holder h; h = new; endfunction\n  endclass\nendpackage\nmodule top; import p::*; used u; initial begin u = new; $display(\"v2 %0d\", u.y); $finish; end endmodule\n",
+   "exit_code": 0,
+   "stdout": "v2 7",
+   "errors": []
+  },
+  {
+   "name": "v3",
+   "construct_is_in": "A property of a class that is constructed",
+   "source": "package p;\n  class key; endclass\n  class used;\n    int y = 7;\n    int aa[key];\n  endclass\nendpackage\nmodule top; import p::*; used u; initial begin u = new; $display(\"v3 %0d\", u.y); $finish; end endmodule\n",
+   "exit_code": 2,
+   "stdout": "",
+   "errors": [
+    "v3.sv:5:9: error: unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   ]
+  },
+  {
+   "name": "v4",
+   "construct_is_in": "A rand property and a constraint block in a constructed class, with no call of randomize",
+   "source": "package p;\n  class used;\n    rand int r;\n    constraint c { r < 5; }\n    int y = 7;\n  endclass\nendpackage\nmodule top; import p::*; used u; initial begin u = new; $display(\"v4 %0d\", u.y); $finish; end endmodule\n",
+   "exit_code": 0,
+   "stdout": "v4 7",
+   "errors": []
+  },
+  {
+   "name": "v5",
+   "construct_is_in": "A call of randomize() inside a method that is never called",
+   "source": "package p;\n  class item; rand int r; constraint c { r < 5; } endclass\n  class used;\n    int y = 7;\n    function int never_called(); item i; i = new; return i.randomize(); endfunction\n  endclass\nendpackage\nmodule top; import p::*; used u; initial begin u = new; $display(\"v5 %0d\", u.y); $finish; end endmodule\n",
+   "exit_code": 0,
+   "stdout": "v5 7",
+   "errors": []
+  },
+  {
+   "name": "v6",
+   "construct_is_in": "A property of a class that nothing uses, which also has a static property of its own class type",
+   "source": "package p;\n  class key; endclass\n  class holder;\n    int aa[key];\n    static holder inst;\n    static function holder get(); if (inst == null) inst = new; return inst; endfunction\n  endclass\n  int x = 5;\nendpackage\nmodule top; import p::*; initial begin $display(\"v6 %0d\", x); $finish; end endmodule\n",
+   "exit_code": 2,
+   "stdout": "",
+   "errors": [
+    "v6.sv:4:9: error: unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   ]
+  },
+  {
+   "name": "v7",
+   "construct_is_in": "As v6, but the static property is an int",
+   "source": "package p;\n  class key; endclass\n  class holder;\n    int aa[key];\n    static int count;\n  endclass\n  int x = 5;\nendpackage\nmodule top; import p::*; initial begin $display(\"v7 %0d\", x); $finish; end endmodule\n",
+   "exit_code": 0,
+   "stdout": "v7 5",
+   "errors": []
+  },
+  {
+   "name": "v8",
+   "construct_is_in": "As v6, but with a static function and no static property",
+   "source": "package p;\n  class key; endclass\n  class holder;\n    int aa[key];\n    static function int f(); return 1; endfunction\n  endclass\n  int x = 5;\nendpackage\nmodule top; import p::*; initial begin $display(\"v8 %0d\", x); $finish; end endmodule\n",
+   "exit_code": 0,
+   "stdout": "v8 5",
+   "errors": []
+  },
+  {
+   "name": "v9",
+   "construct_is_in": "A local variable of a method that is never called, in a class with a static int",
+   "source": "package p;\n  class key; endclass\n  class holder;\n    static int count;\n    function void never_called(); int aa[key]; aa.delete(); endfunction\n  endclass\n  int x = 5;\nendpackage\nmodule top; import p::*; initial begin $display(\"v9 %0d\", x); $finish; end endmodule\n",
+   "exit_code": 0,
+   "stdout": "v9 5",
+   "errors": []
+  },
+  {
+   "name": "v10",
+   "construct_is_in": "A property of a class that nothing uses, derived from a class with a static int",
+   "source": "package p;\n  class key; endclass\n  class base; static int count; endclass\n  class derived extends base;\n    int aa[key];\n  endclass\n  int x = 5;\nendpackage\nmodule top; import p::*; initial begin $display(\"v10 %0d\", x); $finish; end endmodule\n",
+   "exit_code": 0,
+   "stdout": "v10 5",
+   "errors": []
+  }
+ ],
+ "uvm": {
+  "library": {
+   "repository": "https://github.com/accellera-official/uvm-core",
+   "tag": "2020.3.1",
+   "commit": "78c06547a2a0a29b3dc9dcafae62b75b2ff61544"
+  },
+  "test": "kirimasim-uvm-tests tests/u01/test_uvm_pkg_import_only_reaches_package_items.sv at ef8e125",
+  "test_sha256": "c958189b202185716f4807eefb559a1b00832760bbff902ee302cc72e3f132b9",
+  "options": [
+   "--timescale=1ns/1ps",
+   "+incdir+<uvm>/src",
+   "-DUVM_NO_DPI",
+   "<uvm>/src/uvm_pkg.sv",
+   "<test>.sv"
+  ],
+  "parse": {
+   "exit_code": 0,
+   "errors": []
+  },
+  "run": {
+   "exit_code": 2,
+   "errors": [
+    "src/base/uvm_policy.svh:51:19: error: unsupported: variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+   ]
+  }
+ }
+}
