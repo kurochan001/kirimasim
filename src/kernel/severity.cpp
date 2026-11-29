@@ -42,9 +42,10 @@ void Context::report(kirima_report_kind kind, unsigned fatalLevel, ReportSite si
     }
     // Finish allocations before publishing any effect of this report.
     std::string line(site.file.empty() ? "?" : site.file);
-    line += ":" + std::to_string(site.line) + ": " + label + ": ";
+    line.push_back(':');
+    line.append(std::to_string(site.line)).append(": ").append(label).append(": ");
     line.append(message).append(" [").append(site.scope).append(" @ ");
-    line += time::diagnosticTime(ticks, reportPrecision_) + "]";
+    line.append(time::diagnosticTime(ticks, reportPrecision_)).push_back(']');
     switch (kind) {
         case KIRIMA_REPORT_DEFAULT_ASSERT_ERROR:
         case KIRIMA_REPORT_ERROR:

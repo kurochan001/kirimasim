@@ -23,13 +23,15 @@ inline constexpr std::array<UnitName, 6> kUnits{{
 }};
 
 inline std::string diagnosticTime(std::uint64_t ticks, int precision) {
+    std::string text = std::to_string(ticks);
     for (const auto& unit : kUnits) {
         if (precision < unit.exponent) continue;
-        std::string text = std::to_string(ticks);
         if (ticks != 0) text.append(static_cast<std::size_t>(precision - unit.exponent), '0');
-        return text + std::string(unit.name);
+        text.append(unit.name);
+        return text;
     }
-    return std::to_string(ticks) + "?";
+    text.push_back('?');
+    return text;
 }
 
 }  // namespace kirimasim::time

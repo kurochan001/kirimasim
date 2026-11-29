@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdio>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "kirimasim/front/front.h"
@@ -13,11 +14,12 @@
 extern "C" int check_c_severity(const kirima_kernel_api*, kirima_context*, kirima_context*);
 
 namespace {
-std::string contents(std::FILE* f) {
-    std::rewind(f);
+std::optional<std::string> contents(std::FILE* f) {
+    if (std::fseek(f, 0, SEEK_SET) != 0) return std::nullopt;
     std::string result;
     for (int c; (c = std::fgetc(f)) != EOF;)
         result += static_cast<char>(c);
+    if (std::ferror(f)) return std::nullopt;
     return result;
 }
 }  // namespace
@@ -48,6 +50,7 @@ bool checkNativeSeverity(const kirima_kernel_api& api) {
     k::Context runtime({otherLog.get(), otherLog.get()});
     if (!runtime.scheduler().runThrough(11)) return false;
     const auto before = contents(otherLog.get());
+    if (!before) return false;
     runtime.scheduler().runtimeError("bad write", {"device.sv", "top.d", 7, 9});
     const auto& failure = runtime.reports().first;
     if (!failure || failure->time != 11 || failure->kind != KIRIMA_REPORT_RUNTIME ||
@@ -56,8 +59,9 @@ bool checkNativeSeverity(const kirima_kernel_api& api) {
         runtime.scheduler().reason() != k::EndReason::Error || contents(otherLog.get()) != before)
         return false;
     const auto& r = other.reports();
+    const auto cText = contents(cLog.get());
     return r.error == 2 && r.assertionFailures == 1 && r.first &&
            r.first->kind == KIRIMA_REPORT_ERROR && r.fatal == 0 &&
-           other.scheduler().reason() == k::EndReason::Error &&
-           contents(cLog.get()) == contents(vmLog.get());
+           other.scheduler().reason() == k::EndReason::Error && cText &&
+           cText == contents(vmLog.get());
 }
