@@ -67,7 +67,7 @@ tier 2.
 | P7 | Practical UVM and testbench performance, with final tuning of RTL work begun in P4 | Planned. P8 preparation proposed ([7a, 7b](docs/notes/p8-preparation.md#p7)) |
 | P8 | Design introspection: the design hierarchy and information about any instance, read without simulating, through `kirimasim inspect` JSON, a saved design database, VPI static objects and a Python library | Proposed, not yet approved ([plan](docs/notes/p8-design-introspection-plan.md), [preparation in P4–P7](docs/notes/p8-preparation.md)). Its first milestone can run in parallel with P4 |
 | P9 | Simulation control from Python: pause and resume, run to a time, read and write values, force and release, and breakpoints, through a control protocol on a socket with a Python library made for scripts and for Python's interactive mode; no embedded interpreter | Proposed, not yet approved ([plan](docs/notes/p9-simulation-control-plan.md)). Takes over P8's access during simulation |
-| P10 | Stable machine-readable outputs for regression tools: a result file per run, the JSON of coverage with a merge rule, and the design fingerprint. Running verification plans in parallel and writing Excel reports is the sister project [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) | M1 approved on 2026-11-29 ([proposal](docs/notes/p10-m1-proposal.md)), not implemented yet. M2 and M3 proposed, not yet approved ([plan](docs/notes/p10-regression-outputs-plan.md)) |
+| P10 | Stable machine-readable outputs for regression tools: a result file per run, the JSON of coverage with a merge rule, and the design fingerprint. Running verification plans in parallel and writing Excel reports is the sister project [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) | M1 implemented on main. Use `--result=<file>` and `--fail-on-error` ([result schema](docs/spec/CLI.md#28-the-result-file-approved-2026-11-29)). M2 and M3 proposed, not yet approved ([plan](docs/notes/p10-regression-outputs-plan.md)) |
 | P11 | Checkpoints for regression triage: save and restore a simulation, fast in-process snapshots, branches from one state with different forces, plusargs or seeds, and a per-slot state digest that finds where two runs first differ. The triage workflows are in [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) | Proposed, not yet approved ([plan](docs/notes/p11-checkpoint-triage-plan.md)). Builds on P9's pause points |
 
 The implemented virtual-interface subset is documented in [SIR_SPEC](docs/spec/SIR_SPEC.md).
@@ -264,7 +264,7 @@ comparing their totals.
 <!-- counts:begin -->
 <!-- Written by tools/readme_counts.py from docs/counts.json; do not edit by hand. -->
 
-The recorded dev run has **14,045 / 14,045 tests passing**, 0 skipped and 0 failed. It contains 1,493 unit tests, 12,176 suite cases (235 generators), 257 tool tests, 29 SIR-dump tests, 23 Context tests and 67 CLI/event-count tests.
+The recorded dev run has **14,047 / 14,047 tests passing**, 0 skipped and 0 failed. It contains 1,494 unit tests, 12,176 suite cases (235 generators), 257 tool tests, 29 SIR-dump tests, 23 Context tests and 68 CLI/event-count tests.
 <!-- counts:end -->
 
 Release has one additional default event-limit test. Full local CI checks

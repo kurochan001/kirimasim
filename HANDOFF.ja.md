@@ -20,7 +20,7 @@
 | 承認で変わったもの | [ロードマップの「2026-11-29 に承認した改訂」](docs/notes/p3-p7-roadmap-revision.ja.md#amendments-2026-11-29)、PERFORMANCE 2、TEST_SUITE（人による 145 件の照合） | 承認済み |
 | 領域の 4 つの調査 | [docs/notes/p4-region-censuses-proposal.ja.md](docs/notes/p4-region-censuses-proposal.ja.md) | 承認済み：固定した基準へのパッチ、しきい値は提案のとおり。未実装 |
 | P5.0、最小の UVM の前の棚卸し | [docs/notes/p5-uvm-inventory-proposal.ja.md](docs/notes/p5-uvm-inventory-proposal.ja.md)、[実行の記録](docs/measurements/2026-11-29/uvm-static-reach-probes.json) | 承認済み：項目 1〜3 と、P5.1 の 3 つの確認点。未実装 |
-| P10 M1、結果ファイル | [docs/notes/p10-m1-proposal.ja.md](docs/notes/p10-m1-proposal.ja.md)、CLI.md の 2.2・2.3・2.8・5 節、SCHEDULER_SPEC の 16.2 節、SYSTEM_TASKS の 10.4 節 | 承認済み、仕様書は改訂済み。未実装 |
+| P10 M1、結果ファイル | [docs/notes/p10-m1-proposal.ja.md](docs/notes/p10-m1-proposal.ja.md)、CLI.md の 2.2・2.3・2.8・5 節、SCHEDULER_SPEC の 16.2 節、SYSTEM_TASKS の 10.4 節 | main に実装済み。VM・native・保存済み SIR の受入テストは `tests/cli/run_result_tests.py` |
 | P10 と P11 の計画 | 早く終わる実行での結果ファイル、論理的な状態から取る状態のダイジェスト | 編集済み。計画は、P10 M1 を除いて提案のまま |
 
 **そのセッションが確かめていないこと。** 自分で確かめるまでは、未解決として扱ってください。

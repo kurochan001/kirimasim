@@ -660,7 +660,7 @@ Capture the executable's exit status in your build or test script:
 
 - **0**: normal `$finish`, no events left (`quiescent`), or the default
   `$stop`. A simulation-time limit also returns 0 with `--max-time-ok`.
-- **1**: `$fatal`, or `$stop` with `--stop=error`.
+- **1**: `$fatal`, `$stop` with `--stop=error`, or an otherwise successful run that reported `$error` with `--fail-on-error`.
 - **2**: invalid command line or input, unsupported constructs, or a runtime
   design error.
 - **3**: an internal kirimasim error, such as a SIR verifier failure.
@@ -671,8 +671,16 @@ Capture the executable's exit status in your build or test script:
 - **130**: SIGINT, usually Ctrl-C.
 
 For a self-check that must fail an automated run, use `$fatal`, for example
-`if (actual !== expected) $fatal(1, "mismatch");`. `$error` reports a diagnostic
-but does not by itself make the current executable return a failure status.
+`if (actual !== expected) $fatal(1, "mismatch");`. To collect several failures, report them with `$error` and run:
+
+```sh
+kirimasim --result=result.json --fail-on-error tb.sv
+```
+
+The testbench continues through `final`. One or more errors change a successful exit to code 1.
+The JSON records the first error, severity counts and the reason the simulation ended.
+Create the destination directory before starting the run.
+
 The numeric argument to `$finish` or `$stop` selects a reporting level, not
 an operating-system exit code. `$finish(2)` also requests statistics.
 

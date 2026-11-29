@@ -241,6 +241,8 @@ locate the responsible stage.
 | `--report-pulses` | Off | Report pending transitions removed by inertial delays as positioned notes |
 | `--vpi=<file>` | Off | Load explicit shared-library paths in order; repeatable. See the [first subset](notes/vpi-execution.md) |
 | `--dump-sir` | Off | Print verified SIR text to stdout instead of simulating |
+| `--result=<file>` | Off | Write JSON at exit (`kirimasim.result/1`). Replaying an unmarked `$error` from legacy SIR sets `reports.assertion_failures` to `null` |
+| `--fail-on-error` | Off | Change exit code 0 to 1 when the run reported at least one `$error` |
 | `--stats=json` | Off | Append counters as the final JSON line of stdout |
 
 Bounds warnings are emitted once per source position, with access counts at
@@ -426,8 +428,7 @@ in constant/runtime formats and eligible postponed calls. [Resolved-strength `%v
 preserves supported nets' complete strength intervals. The remaining pattern
 handle/storage forms are still unimplemented.
 
-`$error` and `$warning` report diagnostics but do not by themselves force a
-failing exit status; use `$fatal` for a self-check that must fail a run.
+Use `$fatal` to end the simulation at a failed check. With `--fail-on-error`, `$error` lets subsequent checks and `final` run and changes a successful exit to code 1. Warnings alone leave the exit code unchanged.
 The argument of `$finish` / `$stop` is a reporting level, not an OS exit code:
 0 suppresses their termination reports, 1 is the default, and 2 also requests
 counter JSON on stderr. `$exit` terminates the originating program's work;
@@ -554,7 +555,7 @@ counter contract is in [Performance](spec/PERFORMANCE.md).
 | Code | Reason / interpretation |
 | --- | --- |
 | `0` | `finish`, `quiescent`, normal `stop`, successful inspection, or `time_limit` with `--max-time-ok` |
-| `1` | `fatal`, or `stop` with `--stop=error` |
+| `1` | `fatal`, `stop` with `--stop=error`, or an otherwise successful run with `--fail-on-error` and one or more `$error` reports |
 | `2` | Invalid input/CLI, unsupported source or a design runtime error |
 | `3` | Internal compiler/runtime failure, including a verifier failure |
 | `4` | `time_limit` or `wall_time_limit` |

@@ -224,6 +224,8 @@ X以外を選ぶと版の行の直後に[規定の注記](spec/CLI.ja.md#4-kirim
 | `--report-pulses` | 無効 | 慣性遅延が取り消した保留中の変化をソース位置付きの注記として報告 |
 | `--vpi=<file>` | 無効 | 共有ライブラリを明示パスで指定順に読む。繰返し可能。[最初の範囲](notes/vpi-execution.ja.md) |
 | `--dump-sir` | 無効 | シミュレーションの代わりに検証済みSIRを標準出力へ表示 |
+| `--result=<file>` | 無効 | 終了時に実行結果の JSON を書き出す（`kirimasim.result/1`）。旧 SIR で由来不明の `$error` を実行すると `reports.assertion_failures` は `null` |
+| `--fail-on-error` | 無効 | `$error` を1件以上報告したとき、終了コード 0 を 1 にする |
 | `--stats=json` | 無効 | 標準出力の最終行にカウンタのJSONを追加 |
 
 範囲の警告はソース位置ごとに1回出し、最後にアクセス回数を表示します。読み・書き・NBAの
@@ -391,8 +393,8 @@ display・write・strobe・monitor系は、ファイル向けと`$swrite`を含�
 定数/実行時の書式と合法な遅延表示で扱います。[解決した強度の`%v`](notes/strength-format-execution.ja.md)は、
 対応するnetの完全な強度区間を保ちます。残るpatternのハンドル/格納の形は未実装です。
 
-`$error`・`$warning`は診断を出しますが、それだけで終了コードを失敗にはしません。
-自動実行を失敗させる自己検査には`$fatal`を使います。`$finish`・`$stop`の引数は報告レベルで、
+失敗した箇所でシミュレーションを終了するには `$fatal` を使います。
+`--fail-on-error` 指定時の `$error` は後続の検査と `final` を実行し、正常終了のコードを 1 にします。警告だけなら正常終了します。`$finish`・`$stop`の引数は報告レベルで、
 OSの終了コードではありません。0は終了報告を抑止、1は既定、2はstderrへのカウンタJSONも
 要求します。`$exit`は呼び出し元の起源にあるprogramの処理を終了し、program起源でなければ
 無視します。
@@ -504,7 +506,7 @@ VCD のままです。viewer 互換性と性能は未確認です（[証拠](not
 | コード | 理由・意味 |
 | --- | --- |
 | `0` | `finish`・`quiescent`・通常の`stop`、確認モードの成功、`--max-time-ok`付きの`time_limit` |
-| `1` | `fatal`、または`--stop=error`付きの`stop` |
+| `1` | `fatal`、`--stop=error` 付きの `stop`、または `--fail-on-error` を指定し `$error` を報告した場合の正常終了 |
 | `2` | 不正な入力・CLI、未対応ソース、設計の実行時エラー |
 | `3` | 検証器の失敗など、コンパイラ・ランタイム内部の失敗 |
 | `4` | `time_limit`・`wall_time_limit` |

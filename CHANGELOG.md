@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-No changes yet.
+Added `--result=<file>` for machine-readable run results and `--fail-on-error` for CI runs that should fail after reporting `$error`.
 
 ## [0.3.0] - 2026-11-27
 

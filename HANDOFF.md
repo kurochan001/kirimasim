@@ -20,7 +20,7 @@ Thirteen commits, `a8b9205d` to `4c1f6610`. All are documents; no file under `sr
 | What the approval changed | [Roadmap, "Amendments approved on 2026-11-29"](docs/notes/p3-p7-roadmap-revision.md#amendments-2026-11-29), PERFORMANCE 2, TEST_SUITE (the 145 human checks) | Approved |
 | Four censuses of regions | [docs/notes/p4-region-censuses-proposal.md](docs/notes/p4-region-censuses-proposal.md) | Approved: a patch on a pinned base, thresholds as proposed. Not implemented |
 | P5.0, the inventory before minimal UVM | [docs/notes/p5-uvm-inventory-proposal.md](docs/notes/p5-uvm-inventory-proposal.md), [record of the runs](docs/measurements/2026-11-29/uvm-static-reach-probes.json) | Approved: items 1 to 3 and P5.1's three checkpoints. Not implemented |
-| P10 M1, the result file | [docs/notes/p10-m1-proposal.md](docs/notes/p10-m1-proposal.md); CLI.md 2.2, 2.3, 2.8, 5; SCHEDULER_SPEC 16.2; SYSTEM_TASKS 10.4 | Approved, specifications amended. Not implemented |
+| P10 M1, the result file | [docs/notes/p10-m1-proposal.md](docs/notes/p10-m1-proposal.md); CLI.md 2.2, 2.3, 2.8, 5; SCHEDULER_SPEC 16.2; SYSTEM_TASKS 10.4 | Implemented on main. VM, native and saved-SIR acceptance cases are in `tests/cli/run_result_tests.py` |
 | P10 and P11 plans | Result file for runs that end early; the state digest over logical state | Edited; the plans stay proposed, except P10 M1 |
 
 **What that session did not verify.** Take these as open until you have checked them.

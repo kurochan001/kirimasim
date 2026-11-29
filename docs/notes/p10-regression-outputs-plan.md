@@ -2,7 +2,7 @@
 
 [日本語](p10-regression-outputs-plan.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-11-29. Base `6cf05546`. Status: M1 was approved on 2026-11-29 through its [proposal](p10-m1-proposal.md), which amended CLI.md, SCHEDULER_SPEC.md and SYSTEM_TASKS.md; M2 and M3 are proposed, not yet approved. Nothing is implemented yet.
+Date: 2026-11-29. Base `6cf05546`. Status: M1 was approved on 2026-11-29 through its [proposal](p10-m1-proposal.md), which amended CLI.md, SCHEDULER_SPEC.md and SYSTEM_TASKS.md; M2 and M3 are proposed, not yet approved. M1 is implemented on main.
 
 ## Purpose
 
@@ -15,18 +15,18 @@ P10 in kirimasim is small: it makes kirimasim's outputs stable and machine-reada
 - Exit codes and reasons for ending are fixed (CLI.md 5, SCHEDULER_SPEC 16.2).
 - `--stats=json` writes the event counters, with the reason for ending, as JSON at the end of standard output, after what the design printed (CLI.md 2.2). A tool must then separate it from the design's own output.
 - `--seed` fixes the seed, and the version line names it (CLI.md 2.2, 4).
-- The option that makes `$error` count towards exit code 1 is named in CLI.md 5, but its name and default are listed as not decided yet.
+- `--fail-on-error` changes a successful exit to 1 if the run reported `$error`. It is off by default.
 - ASSERTION_COVERAGE_SPEC has a section for the JSON format of coverage, not written yet.
 
 ## Milestones
 
 | Milestone | Content | Exit criteria |
 | --- | --- | --- |
-| M1 | `--result=<file>`: one JSON file per run, schema `kirimasim.result/1`. It holds the reason for ending and the exit code, the final simulation time, the seed, kirimasim's version and slang's pin, the command line, the numbers of `$info`, `$warning`, `$error` and `$fatal` reports and of assertion failures, the first error (its message, simulation time, source position and scope), wall-clock and CPU time, and the files the run wrote (waveforms, coverage). A run that ends before the simulation starts writes the file too (see below). Settle the name and default of the option that counts `$error` | For every reason of SCHEDULER_SPEC 16.2, a test ends with that reason and the file names it with the right code; for each exit code of CLI.md 5 that can end a run before the simulation starts, a test ends there and the file names the stage and the first diagnostic; the file is written also when a limit or SIGINT ends the run; apart from the echoed command line and the timing object, the file's content does not depend on the tier |
+| M1 | `--result=<file>`: one JSON file per run, schema `kirimasim.result/1`. It holds the reason for ending and the exit code, the final simulation time, the seed, kirimasim's version and slang's pin, the command line, the numbers of `$info`, `$warning`, `$error` and `$fatal` reports and of assertion failures, the first error (its message, simulation time, source position and scope), wall-clock and CPU time, and the files the run wrote (waveforms, coverage). A run that ends before the simulation starts writes the file too (see below). Use `--fail-on-error` to count `$error` towards exit code 1 | For every reason of SCHEDULER_SPEC 16.2, a test ends with that reason and the file names it with the right code; for each exit code of CLI.md 5 that can end a run before the simulation starts, a test ends there and the file names the stage and the first diagnostic; the file is written also when a limit or SIGINT ends the run; apart from the echoed command line and the timing object, the file's content does not depend on the tier |
 | M2 | The JSON format of coverage in ASSERTION_COVERAGE_SPEC, with a schema number, and the rule for merging the coverage of several runs (several seeds) | Written together with P5's coverage; merging the files of two runs gives the same result as one run that covers both, on a matrix of covergroups and assertions |
 | M3 | The design's fingerprint in the result file, from P8 M1b | The fingerprint equals the one in the saved design database for the same inputs |
 
-M1 depends on nothing else and can come early. M2 is written with P5's coverage. M3 needs P8 M1b. M1 has its own [proposal](p10-m1-proposal.md) (approved 2026-11-29), with the schema, the stages and the text for the specifications.
+M2 is written with P5's coverage. M3 needs P8 M1b. M1 has its own [proposal](p10-m1-proposal.md) (approved 2026-11-29), with the schema, the stages and the text for the specifications.
 
 ## Runs that end before the simulation starts
 
