@@ -112,3 +112,9 @@ The [review of the way forward from P4](p4-onward-review-2026-11-29.md) was appr
 - **P5.** A step P5.0 comes before P5.1. It pins uvm-core with the reviewed licence, records its diagnostics by mechanism, and answers whether DPI-C must come before minimal UVM and how unsupported constructs that a test never reaches are treated. The order of P5.1 to P5.6 is confirmed from its result. P5.1 has three checkpoints: static initialization reaches `run_test`; the phases run and an objection ends the test; one transaction passes through a FIFO or an analysis port with a stable trace. A share of the 145 human checks is due with each P5 milestone (TEST_SUITE).
 - **P6.** The parallel part starts when the share of the kernel-owned serial path, on the workload chosen for the scaling measurement, is below a threshold that a person sets once R2 has been measured. Switch-level work and embedding do not wait for it.
 - **Side milestones and approvals.** One milestone of P8 to P11 is in work at a time, in the order P10 M1, P8 M1, P8 M1b, P8 M3, then P9 once pillar 1's frames exist. Approvals are taken in the order of section 2 of the review. This fixes an order only: the plans of P8 to P11 stay proposed until each is approved.
+
+Three proposals that followed from the review were approved on the same day:
+
+- [Four censuses of regions](p4-region-censuses-proposal.md). The diagnostic build is a patch on a pinned base, so `main` ships nothing, and the thresholds for C1, C2 and C3 are those proposed.
+- [P5.0](p5-uvm-inventory-proposal.md): the link and pin of the UVM library, a ledger of blockers by stage, and a matrix for what static storage reaches. P5.1's three checkpoints are defined by tests of kirimasim-uvm-tests, and P5.1 exits at the third, one transaction through a FIFO or an analysis port.
+- [P10 M1](p10-m1-proposal.md): `--result=<file>` and `--fail-on-error` (CLI.md 2.2, 2.3 and 2.8). Its implementation is the first side milestone.
