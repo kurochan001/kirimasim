@@ -132,10 +132,9 @@ NativeBuild openModel(const fs::path& file, const sir::VerifiedDesign& verified,
     std::vector<std::vector<kirima_model_field>> fields(model.bodies.size());
     for (auto id : model.bodies) {
         const auto& frame = verified.design().process(id).frame;
-        if (!std::ranges::all_of(frame,
-                                 verified.design().process(id).kind == sir::ProcessKind::Initial
-                                     ? codegen::supportsWaitingField
-                                     : codegen::supportsLoopField))
+        if (!std::ranges::all_of(frame, std::ranges::binary_search(model.waitingCallers, id)
+                                            ? codegen::supportsWaitingField
+                                            : codegen::supportsLoopField))
             return {{}, "unrecognized native frame layout"};
         auto& rows = fields[layouts.size()];
         const auto collect = [](void* raw, const sir::FrameVar&, const sir::FrameFieldLayout& f) {

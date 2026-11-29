@@ -67,12 +67,18 @@ bool acyclicBlocks(const std::vector<sir::BasicBlock>& blocks, const auto& omitE
     return ready.size() == blocks.size();
 }
 
+// Fork children share a verified process row, but each starts at entry and
+// returns once, like an initial. A top-level general process can repeat.
+bool waitingCallerKind(const sir::Process& p) {
+    return p.kind == sir::ProcessKind::Initial ||
+           (p.kind == sir::ProcessKind::General && p.parent.kind != sir::Owner::Kind::None);
+}
+
 // Bound all work between scheduler entries, including the interpreted task.
 // Discard waiting edges when checking for an unbounded path. Caller SSA
 // never lives across call.task.
 bool waitingCaller(const sir::Design& d, const sir::Process& p, std::uint64_t maxSteps) {
-    if (p.kind != sir::ProcessKind::Initial || !std::ranges::all_of(p.frame, supportsWaitingField))
-        return false;
+    if (!waitingCallerKind(p) || !std::ranges::all_of(p.frame, supportsWaitingField)) return false;
     bool found = false;
     std::uint64_t total = 0;
     const auto charge = [&](std::size_t n) {
@@ -163,7 +169,7 @@ public:
         };
         std::optional<BoundedLoops> loops;
         const bool hasFrame = !d_.process(id).frame.empty();
-        const bool mixed = d_.process(id).kind == sir::ProcessKind::Initial;
+        const bool mixed = waitingCallerKind(d_.process(id));
         waiting_ = mixed;
         if (hasFrame && !mixed) {
             // Keep branch checkpoints and the frame in one generated function.
@@ -1314,8 +1320,7 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
         auto body = generator.emit(id, maxSteps, record(id), false, slotOwners);
         if (!body.empty()) {
             result.bodies.push_back(id);
-            if (d.process(id).kind == sir::ProcessKind::Initial)
-                result.waitingCallers.push_back(id);
+            if (waitingCallerKind(d.process(id))) result.waitingCallers.push_back(id);
             if (generator.countedSlot() != sir::kNone)
                 result.countedLoopSlots.push_back({id, generator.countedSlot()});
             if (generator.usesCheckpoints()) result.checkpointBodies.push_back(id);
@@ -1329,7 +1334,7 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
             const auto id = result.bodies[i];
             Body generator(d, d.process(id), slots, checkBounds, known[id.index()], nullptr,
                            options.approximateTwoState, functions);
-            if (d.process(id).kind == sir::ProcessKind::Initial) continue;
+            if (waitingCallerKind(d.process(id))) continue;
             if (!generator.planVariableSites(id, result.variableSites, options.checkFusion))
                 continue;
             const bool ordinaryBody = d.process(id).kind == sir::ProcessKind::CombAt &&

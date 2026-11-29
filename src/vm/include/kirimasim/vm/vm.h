@@ -68,7 +68,8 @@ struct RunOptions {
     /// Ordinary always @* processes keep their wait-first registration and
     /// re-arm individually. Entries are indexed by the verified process row.
     std::vector<kirima_resume_fn> combinationalBodies;
-    /// Verified ordinary initial callers, indexed by SIR process. Descriptors outlive the run.
+    /// Verified initial and fork-child callers, indexed by SIR process. Descriptors outlive the
+    /// run.
     std::vector<const kirima_model_body*> waitingCallers;
     std::vector<sir::SlotId> countedLoopSlots;     ///< By SIR process, or kNone.
     std::vector<sir::ProcessId> checkpointBodies;  ///< Replay their branches during tier checking.

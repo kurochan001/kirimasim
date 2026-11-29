@@ -941,11 +941,7 @@ public:
             const bool direct = start == Start::Continuous &&
                                 triggerWaits_[p].first != UINT32_MAX && scalarBodies_[p] &&
                                 blocks.size() == 1 && blocks.front().back().op == ScalarOp::Ret;
-            const auto* waiting = proc.kind == sir::ProcessKind::Initial &&
-                                          start == Start::Initial &&
-                                          p < options_.waitingCallers.size()
-                                      ? options_.waitingCallers[p]
-                                      : nullptr;
+            const auto* waiting = start == Start::Initial ? waitingCaller(f.process) : nullptr;
             const auto fn = waiting  ? &resumeBody<false, true>
                             : direct ? &resumeBody<true>
                                      : &resume;
@@ -974,11 +970,7 @@ public:
                     f.kernelId = sched_.addProcess(fn, &f, kernel::Group::Reactive);
                     break;
             }
-            if (waiting) {
-                f.ordinaryNative = waiting->resume;
-                f.mixed = std::make_unique<kirima_model_activation>(kirima_model_activation{
-                    kirima_get_kernel_api(), f.kernelId.index(), 0, f.vars.data(), nullptr});
-            }
+            if (waiting) bindWaitingCaller(f, *waiting);
             if (!options_.islands.empty()) sched_.bindPreparedWait(f.kernelId, triggerWaits_[p]);
             if (f.ordinaryNative && p < options_.countedLoopSlots.size()) {
                 const auto slot = options_.countedLoopSlots[p];
@@ -2208,11 +2200,14 @@ private:
                         c.enclosingScopes.push_back(activity.scope);
                 c.rng = rng.child();
                 c.ownRng = true;
-                c.kernelId = sched_.addChildProcess(&resume, &c, f.kernelId);
+                const auto* waiting = waitingCaller(c.process);
+                c.kernelId = sched_.addChildProcess(waiting ? &resumeBody<false, true> : &resume,
+                                                    &c, f.kernelId);
                 if (c.kernelId != kernel::kNone && sched_.tracingRace())
                     sched_.nameRaceProcess(c.kernelId, c.process.index());
                 if (c.kernelId == kernel::kNone)
                     throw StorageFailure{kernel::ActivationError::ResourceLimit};
+                if (waiting) bindWaitingCaller(c, *waiting);
             }
             for (Frame* child : storage)
                 sched_.start(child->kernelId);
@@ -3127,6 +3122,17 @@ private:
             return Exit::Ret;
         }
     };
+
+    const kirima_model_body* waitingCaller(sir::ProcessId id) const {
+        return id.index() < options_.waitingCallers.size() ? options_.waitingCallers[id.index()]
+                                                           : nullptr;
+    }
+
+    static void bindWaitingCaller(Frame& f, const kirima_model_body& body) {
+        f.ordinaryNative = body.resume;
+        f.mixed = std::make_unique<kirima_model_activation>(kirima_model_activation{
+            kirima_get_kernel_api(), f.kernelId.index(), 0, f.vars.data(), nullptr});
+    }
 
     void disposeMixed(Frame& f) {
         if (!f.mixed) return;
