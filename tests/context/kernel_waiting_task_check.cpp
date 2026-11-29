@@ -1,5 +1,7 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+#include <algorithm>
+
 #include "kirimasim/front/front.h"
 #include "kirimasim/kernel/waiting_task_abi.h"
 #include "kirimasim/vm/vm.h"
@@ -26,6 +28,40 @@ template <Fault fault> kirima_status caller(kirima_context* ctx, void* raw) {
 void dispose(kirima_context* ctx, kirima_model_activation*) {
     auto& counts = k::fromC(ctx).counters();
     counts.increment(counts.add("test.dispose"));
+}
+
+bool checkCancelledFork() {
+    const std::array<std::string, 1> files{"cancel_waiting_task.sv"};
+    const auto input = kirimasim::front::compile(files);
+    if (!input.verified) return false;
+    const auto& processes = input.design().processes;
+    const auto child = std::ranges::find_if(processes, [](const auto& p) {
+        return p.parent.kind != kirimasim::sir::Owner::Kind::None;
+    });
+    if (child == processes.end()) return false;
+    const kirima_model_body body{{}, caller<Fault::None>, dispose};
+    vm::RunOptions options;
+    options.waitingCallers.resize(processes.size());
+    options.waitingCallers[static_cast<std::size_t>(child - processes.begin())] = &body;
+    for (bool check : {false, true}) {
+        options.tierCheck = check;
+        auto context = std::make_unique<k::Context>();
+        auto& scheduler = context->scheduler();
+        auto& counters = context->counters();
+        const auto disposed = counters.add("test.dispose");
+        vm::RunResult result;
+        auto model = vm::Model::create(*input.verified, result, options, std::move(context));
+        if (!model) return false;
+        // Each previous child has passed both possible wake times. Inspect
+        // disposal during simulation, before the final Context cleanup.
+        for (std::uint64_t round = 0; round <= 8; ++round) {
+            if (!model->advanceTo(7 * round) || counters.value(disposed) != round) return false;
+        }
+        if (scheduler.waitListEntries() || model->finish().reason != k::EndReason::Quiescent ||
+            counters.value(disposed) != 8)
+            return false;
+    }
+    return true;
 }
 }  // namespace
 
@@ -76,5 +112,5 @@ bool checkWaitingTask(const kirima_kernel_api& api) {
         completed != 1)
         return false;
     return a->finish().reason == k::EndReason::Quiescent &&
-           b->finish().reason == k::EndReason::Quiescent;
+           b->finish().reason == k::EndReason::Quiescent && checkCancelledFork();
 }

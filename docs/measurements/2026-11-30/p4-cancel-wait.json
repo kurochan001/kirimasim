@@ -1,0 +1,150 @@
+{
+  "version": "kirimasim 0.3.0 (commit 691861c9c053), built with AppleClang 21.0.0.21000334",
+  "sir_sha256": "4c45a6afb628cc22400f2f483e4a499f5f9a26a21ce80c1be620f8db0bbb1caf",
+  "states": {
+    "2": {
+      "trace": [
+        "59 entered=9 resumed=1 child=0 survivor=1 q=10000101"
+      ],
+      "logical_counts": {
+        "sched.time_slots": 22,
+        "sched.time_advances": 21,
+        "sched.active_loops": 23,
+        "sched.reactive_loops": 0,
+        "sched.events.preponed": 0,
+        "sched.events.pre_active": 0,
+        "sched.events.active": 32,
+        "sched.events.inactive": 0,
+        "sched.events.pre_nba": 0,
+        "sched.events.nba": 1,
+        "sched.events.post_nba": 0,
+        "sched.events.pre_observed": 0,
+        "sched.events.observed": 0,
+        "sched.events.post_observed": 0,
+        "sched.events.reactive": 0,
+        "sched.events.re_inactive": 0,
+        "sched.events.pre_re_nba": 0,
+        "sched.events.re_nba": 0,
+        "sched.events.post_re_nba": 0,
+        "sched.events.pre_postponed": 0,
+        "sched.events.postponed": 0,
+        "proc.wakeups": 28,
+        "proc.created": 11,
+        "proc.finished": 11,
+        "proc.kept_peak": 3,
+        "slot.writes": 55,
+        "slot.changes": 42,
+        "nba.scheduled": 1,
+        "nba.slot_peak": 1,
+        "wait.subscriptions": 5,
+        "wait.monitor_evals": 0,
+        "sim.end_time": 59,
+        "sim.end_reason": "quiescent"
+      },
+      "calls": {
+        "vm": {
+          "child": {
+            "native_calls": 0,
+            "check_native_calls": 0
+          },
+          "survivor": {
+            "native_calls": 0,
+            "check_native_calls": 0
+          }
+        },
+        "native": {
+          "child": {
+            "native_calls": 8,
+            "check_native_calls": 0
+          },
+          "survivor": {
+            "native_calls": 2,
+            "check_native_calls": 0
+          }
+        },
+        "check": {
+          "child": {
+            "native_calls": 0,
+            "check_native_calls": 8
+          },
+          "survivor": {
+            "native_calls": 0,
+            "check_native_calls": 2
+          }
+        }
+      }
+    },
+    "4": {
+      "trace": [
+        "59 entered=9 resumed=1 child=0 survivor=1 q=10xz0101"
+      ],
+      "logical_counts": {
+        "sched.time_slots": 22,
+        "sched.time_advances": 21,
+        "sched.active_loops": 23,
+        "sched.reactive_loops": 0,
+        "sched.events.preponed": 0,
+        "sched.events.pre_active": 0,
+        "sched.events.active": 32,
+        "sched.events.inactive": 0,
+        "sched.events.pre_nba": 0,
+        "sched.events.nba": 1,
+        "sched.events.post_nba": 0,
+        "sched.events.pre_observed": 0,
+        "sched.events.observed": 0,
+        "sched.events.post_observed": 0,
+        "sched.events.reactive": 0,
+        "sched.events.re_inactive": 0,
+        "sched.events.pre_re_nba": 0,
+        "sched.events.re_nba": 0,
+        "sched.events.post_re_nba": 0,
+        "sched.events.pre_postponed": 0,
+        "sched.events.postponed": 0,
+        "proc.wakeups": 28,
+        "proc.created": 11,
+        "proc.finished": 11,
+        "proc.kept_peak": 3,
+        "slot.writes": 55,
+        "slot.changes": 42,
+        "nba.scheduled": 1,
+        "nba.slot_peak": 1,
+        "wait.subscriptions": 5,
+        "wait.monitor_evals": 0,
+        "sim.end_time": 59,
+        "sim.end_reason": "quiescent"
+      },
+      "calls": {
+        "vm": {
+          "child": {
+            "native_calls": 0,
+            "check_native_calls": 0
+          },
+          "survivor": {
+            "native_calls": 0,
+            "check_native_calls": 0
+          }
+        },
+        "native": {
+          "child": {
+            "native_calls": 8,
+            "check_native_calls": 0
+          },
+          "survivor": {
+            "native_calls": 2,
+            "check_native_calls": 0
+          }
+        },
+        "check": {
+          "child": {
+            "native_calls": 0,
+            "check_native_calls": 8
+          },
+          "survivor": {
+            "native_calls": 0,
+            "check_native_calls": 2
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # First implementation step for P4 suspending calls
 
-[日本語](p4-pillar1-first-slice.ja.md) · Cases 1a and 1b verified on 2026-11-30
+[日本語](p4-pillar1-first-slice.ja.md) · Cases 1a, 1b and 1c verified on 2026-11-30
 
 Start with case **1a**. A generated caller invokes a VM `automatic` task. The task suspends, resumes with its local value intact, issues an NBA, and returns to the instruction after the call. Exercise both a fixed delay and a simple edge wait. Use the VM run on the same saved SIR as the reference. [P4 acceptance cases](p3-p7-roadmap-revision.md) · [Resume functions and frames](../spec/RUNTIME_ABI.md#43-resume-functions-and-frames)
 
@@ -128,5 +128,32 @@ and the Release preset. Load averages (1/5/15 min) were
 17.81/15.55/23.97 before and after the baseline capture and
 17.81/15.55/23.97 to 16.78/15.38/23.85 for the mixed capture.
 
-Case 1c still needs the language-level named disable and `disable fork`
-tests on the mixed path.
+## Case 1c — cancellation while suspended
+
+On the same Release build (`691861c9`), a parent cancels eight consecutive
+fork children while they are inside a VM task called from generated C++.
+The test crosses two cancellation forms (named `disable group` and
+`disable fork`) with two waits (a slot edge and a fixed delay), twice each.
+After every cancellation the parent pulses the slot and lets the original
+delay deadline pass. An independent caller waiting in the same task at the
+first edge must survive. [Test circuit](../../tests/context/model/cancel_waiting_task.sv)
+
+At 59 ns, nine task invocations had started. Only the independent caller
+resumed and issued its NBA. The cancelled children entered generated code
+eight times in total and never ran their return segments. The survivor
+entered generated code twice. Its NBA produced `10xz0101` in four-state
+mode and `10000101` in two-state mode. VM, native and native with
+`--tier-check` agreed on the trace and tier-neutral counters in both modes.
+All 11 process records finished, with at most three kept at once. A separate
+ABI-host test binds a disposer to the fork-child descriptor. In execution
+and check modes it observes one disposal per round **before shutdown**,
+eight disposals in total and an empty wait list after the final round.
+[CLI replay data](../measurements/2026-11-30/p4-cancel-wait.json) · [ABI-host check](../../tests/context/kernel_waiting_task_check.cpp)
+
+```sh
+python3 tests/cli/check_p4_cancel_wait.py build/release/src/driver/kirimasim
+ctest --test-dir build/release --output-on-failure -R '^context_kernel_abi$'
+```
+
+The pillar's next acceptance work is generated ordinary-process delay loops
+and simple event waits, followed by the fixed workload measurements above.
