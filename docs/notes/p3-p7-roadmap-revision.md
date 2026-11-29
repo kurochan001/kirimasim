@@ -93,3 +93,7 @@ The [P8 plan](p8-design-introspection-plan.md) needs a few things from the earli
 The [P9 plan](p9-simulation-control-plan.md) (simulation control from Python) adds a few more items for P4–P7 in its section "Preparation in earlier phases": listing suspended tasks during a pause (P4), one meaning of `vpiStop` and `$stop` (P5), a barrier before a pause in parallel execution (P6), and no cost for pause checks without a control connection (P7).
 
 The [P11 plan](p11-checkpoint-triage-plan.md) (checkpoints for regression triage) adds: frames that can be written out and read back (P4), a class heap, synchronization objects and RNGs that can be saved, with a rule for DPI-C state (P5), snapshots only after the parallel barrier (P6), and checkpoint measurements on the UVM environments (P7).
+
+## Review of the way forward from P4 (2026-11-29, not yet approved)
+
+A [review of P4–P11](p4-onward-review-2026-11-29.md) proposes a ladder of tracked instruction counts between the P4 gate and the long-term candidates, four censuses before further Ibex-specific experiments, a rule for the case that the gate is not reached, an inventory step before P5.1, and an order for the side milestones and approvals of P8–P11. Nothing above changes until a person approves an item through its phase's proposal.
