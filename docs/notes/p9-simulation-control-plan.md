@@ -13,7 +13,7 @@ Today kirimasim has no interactive debugger. SCHEDULER_SPEC 16.2 says so, and `$
 ## Decisions
 
 1. Control goes through a protocol, not an embedded interpreter. kirimasim accepts commands on a socket; a Python library sends them. kirimasim's binary links no Python and no Tcl, and the client's Python version does not matter. This follows P8's choice not to embed an interpreter.
-2. The Python library `kirimasim.control` is the user's interface, with an interactive shell built on it. The same protocol lets other clients connect: a waveform viewer or an editor's debugger.
+2. The Python library `kirimasim.control` is the user's interface, both in scripts and interactively. No dedicated shell is planned: Python's own interactive mode, IPython and Jupyter already are interactive shells, so the library is made comfortable to use there instead (see "Interactive use"). The same protocol lets other clients connect: a waveform viewer or an editor's debugger.
 3. A pause never changes what the simulation computes. The simulation pauses only at points the scheduler already has (below); a run that pauses and resumes without writing gives the same output, waveforms and exit code as a run that does not pause. A write made during a pause has the meaning a VPI write has at that point (VPI_SPEC, SCHEDULER_SPEC 7).
 4. Meaning is decided in one place. The kernel decides where it may pause and what a command does there; the driver only carries messages; the Python library only builds and reads them. Names are resolved with P8's model and SIR's name table (P8 preparation 4a), never by a second set of rules.
 5. Running Python inside the simulator through VPI, as cocotb does, is a different use (writing testbenches in Python). It stays the goal of P5's remaining VPI ([P8 preparation 5e](p8-preparation.md#5e-cocotb-as-an-acceptance-target-of-the-remaining-vpi)) and does not depend on P9.
@@ -24,7 +24,7 @@ Today kirimasim has no interactive debugger. SCHEDULER_SPEC 16.2 says so, and `$
 | --- | --- | --- |
 | Time-slot boundary | Before the next time slot starts | The default. Every command is allowed |
 | PLI callback regions | Where SCHEDULER_SPEC 7 places `cbReadWriteSynch` and `cbReadOnlySynch` | Writes follow the rules of that region (no writes in read-only synchronization) |
-| Stop check points | Where the kernel already checks SIGINT (SCHEDULER_SPEC 16.2): before each event, and in tier 1 at each branch | Used for `$stop`, a pause request (Ctrl-C in the shell), and later for stepping statements |
+| Stop check points | Where the kernel already checks SIGINT (SCHEDULER_SPEC 16.2): before each event, and in tier 1 at each branch | Used for `$stop`, a pause request (Ctrl-C during a `run` from Python), and later for stepping statements |
 
 - Native code (tier 2) is not stopped in the middle of a fused island. A pause request is taken at the next check point that native code reaches; where P4's fallback rules apply, the island continues on the conventional path when an observer or a write needs it.
 - With `--stop=pause` (a new value of an existing option, to be added to CLI.md; "No hidden knobs"), `$stop` and `vpi_control(vpiStop)` pause and wait for commands instead of ending. Without a control connection, `pause` is an input error, as nothing could resume the run.
@@ -58,7 +58,7 @@ A read of a signal that has no storage (P8 preparation 4a) answers "not stored" 
 | M2 | The protocol and its transport: `--control=<path>`, messages, versioning, the JSON reader, CONTROL_SPEC | Malformed and out-of-order messages are refused with error values and never crash or change the simulation; permission checks pass; the CLI amendment is approved |
 | M3 | Values: reads by name, deposits, `force` and `release`, the "not stored" answer and watching (P8's M4 moves here) | Each read and write agrees with the same operation made by a VPI C plugin at the same point; tier 1 and tier 2 agree |
 | M4 | Breakpoints and waveform control | Time, value-change and `$stop` breakpoints stop at the expected time and region in a matrix over places and containers (`CLAUDE.md`, matrix tests) |
-| M5 | The Python library `kirimasim.control` and an interactive shell (`python3 -m kirimasim.control`), with completion of hierarchical names from P8's model | Example sessions run as `unittest` tests; standard library only (`socket`, `json`, `cmd`) |
+| M5 | The Python library `kirimasim.control`, made for interactive use as well as scripts (see "Interactive use") | Example scripts and example interactive sessions run as `unittest` tests, including a Ctrl-C during a `run`; standard library only (`socket`, `json`) |
 | M6 (separate proposal) | Debugging in tier 1: breakpoints on source lines and stepping by statement; an adapter for the Debug Adapter Protocol so that an editor can connect | Planned after M5; the adapter is written in Python with the standard library or needs approval for any dependency |
 
 M1 depends on P4's pause-safe frames (below). M3 needs P8's M1 (the model) and P8 preparation 4a (the name table). M5 needs M2 and P8's M3 (the Python model classes it reuses).
@@ -78,6 +78,25 @@ with kc.start(["core.sv", "tb.sv"], args=["--top=tb"]) as sim:
     sim.release("tb.u_core.s")
     sim.run()                       # to the end
 ```
+
+## Interactive use
+
+Python's interactive mode is the shell, so the library is designed for it:
+
+- Ctrl-C during a long `run` pauses the simulation and returns control, instead of ending Python: the library catches `KeyboardInterrupt`, sends `pause`, and returns the state once the simulation has paused. The library starts kirimasim in a session of its own, so that the terminal's Ctrl-C reaches Python only; kirimasim's own handling of SIGINT (SCHEDULER_SPEC 16.2: stop, run `final`, end) stays as it is for a signal sent to kirimasim itself.
+- Hierarchical names complete with Python's own completion: `sim.tb.u_core.<Tab>` walks P8's model through attributes, and `sim.get("tb.u_core.din")` takes the same names as text. Attribute access is a convenience: a name that is not a Python identifier (an escaped identifier, a generate index such as `gen[1]`) or that clashes with a method of the library is reached through `sim.get()` or `sim["..."]`.
+- Values, ports and the state show readably when evaluated, for example `din = 16'h1234 [31:16]`, in P8's value text rules.
+- `run` returns when the simulation pauses, with the reason and the time, so that a breakpoint hands control back to the prompt.
+
+```python
+>>> sim = kc.start(["core.sv", "tb.sv"], args=["--top=tb"])
+>>> sim.run(duration="100ns")
+paused at 100ns (run duration reached)
+>>> sim.tb.u_core.din
+din = 16'h1234 [31:16]
+```
+
+A small command shell in the style of other simulators' consoles (`run 100ns`, `get tb.u_core.din`) can be added later as an example on top of the library, if users ask for it; it would add no commands of its own.
 
 ## Out of scope
 
