@@ -204,6 +204,29 @@ transitions, waits, wakes and termination. Publish effects once.
 Use the existing verification path if the shadow cannot be isolated.
 The physical 2-state layout requires a separate review.
 
+### First generated caller of an interpreted waiting task (case 1a)
+
+Version 1 of service 22 (RUNTIME_ABI 4.3) covers a verified ordinary
+`initial` caller with a direct `call.task` into a VM `automatic` task.
+The first slice admits packed integral value inputs up to 64 bits, a fixed
+delay or simple slot edge, and a normal return. Eligibility covers every
+reachable caller segment, its live values and its return target. Choose
+the VM before any effect for unsupported signatures, caller control flow
+or frame lifetimes. Keep task locals and wait registration on the VM side.
+
+In `--tier-check` compare caller segments starting from identical state.
+At the call compare ordered writes/NBAs, the call site, converted input
+cells, live frame values and return token. Stop the shadow at the transfer.
+The committed VM runs the callee and registers its wait once. At return,
+compare the generated caller suffix against the VM suffix from the same
+post-task state through its next boundary, including status and the ordered
+effects. A mismatch fails the check; only the committed run publishes.
+Reference tests compare the time, local value and overlapping NBAs across
+both waits and state modes. Require real generated entries before and
+after suspension in separate normal and comparison runs. Also exercise
+wrong service version, invalid site/token or argument count, no-argument
+calls, cancellation and independent Contexts.
+
 ### Ordinary generated blocking variable stores (P4)
 
 **Scope.** Decide at each blocking store in the original instruction order.

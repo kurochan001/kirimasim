@@ -729,6 +729,62 @@ publishing any row. An overflowing design fails verification. A reference's
 cell size establishes its storage footprint. Operations that resolve its
 identity and permissions belong to the owning runtime.
 
+#### Generated caller entering a waiting VM task (service 22, version 1)
+
+```c
+#define KIRIMA_SERVICE_WAITING_TASK 22u
+#define KIRIMA_WAITING_TASK_VERSION 1u
+typedef struct kirima_waiting_task_api_v1 {
+    uint32_t table_bytes;
+    kirima_status (*call)(kirima_context* ctx, uint32_t process,
+                          uint32_t call_block, const kirima_w4* inputs,
+                          uint32_t count);
+} kirima_waiting_task_api_v1;
+```
+
+A module using this entry declares `{22, 1}` in the existing required-service
+list. The loader verifies the exact service version, table size, non-null
+entry, SIR identity and caller frame layout before the first effect. An
+unavailable service or an unsupported body selects compatible execution at
+load/bind time. ABI 0.5 and the module descriptor keep their existing layouts.
+For mixed modules the section 2 key also includes the canonical SIR digest,
+generator revision, frame layout, required service versions, state and
+execute/check mode. Context pointers and process instances are runtime data.
+
+The caller saves its live values in its activation and sets its continuation
+to one plus the verified SIR return block (zero denotes initial entry). Only
+encodable targets are eligible. `process` identifies the currently running
+kernel process in this Context. `call_block` is the block in its verified
+caller body ending in `call.task`; this terminator determines the callee,
+parameter types and return target. The host checks the running activation,
+site, token, parameter count and absence of an outstanding transfer from
+this caller. Inputs are converted once in SIR order. Each packed integral
+input of 1–64 bits occupies one width-masked `kirima_w4` in formal order,
+under the caller's state mode. For zero inputs the pointer may be null.
+The VM copies the cells into a new automatic call frame before executing
+the task. The pointer is borrowed only until that copy finishes.
+
+The Context dispatches the service to the VM which owns the process. The
+host keeps one activation per live invocation, including its continuation
+and payload. On synchronous return the service reports `KIRIMA_DONE` for
+the callee and the generated caller continues immediately. If the task
+suspends, the service and caller return `KIRIMA_WAITING` only after the VM
+registered the actual wait. On wake the host resumes the deepest frame.
+When that frame returns it runs the generated continuation in the same
+process, thread set and scheduler dispatch, with its original NBA origin.
+It consumes the saved return token once. No extra process, wake or Active
+queue entry is created by this transfer.
+
+Kill or disable unwinds affected activations and cancels their waits before
+disposal; a disposed activation cannot be resumed. Propagate
+`KIRIMA_KILLED`, `KIRIMA_ERROR` and `KIRIMA_STOP` at their existing
+boundaries. Invalid input or identity fails before the new frame is
+published. Allocation, depth limits and interruption retain the VM's
+existing diagnostic and cleanup paths. A failure after an effect never
+restarts the caller at its entry. The host calls a registered disposer
+once after the last use, including on cancellation. Neither a VM frame
+pointer nor a process from another Context is an argument to this service.
+
 ### 4.4 Errors and stopping
 
 - The boundary's functions return errors as values. The details of an error (ID, message, source position) are put in the Context, where the driver takes them out.
