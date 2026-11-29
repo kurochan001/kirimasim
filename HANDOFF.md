@@ -89,6 +89,10 @@ The P4 gate and its protocol do not change.
 - A fallback narrower than the whole island (`codegen-unsupported`), before the island 0 work. It amends CODEGEN_SPEC.
 - A key in `docs/counts.json` and support in `tools/readme_counts.py` for the number of human checks completed (TEST_SUITE, "Share per P5 milestone").
 - CHANGELOG lines for what users can see on `main` since 0.3.0 and is not listed under Unreleased: `--report-fusion`, fused evaluation of bounded islands, the equal-store bypass of service 20 and the slang pin.
+- Where the two-state work belongs on the ladder (added 2026-11-29, at the maintainer's request). Today `--state=2` retires only 1.2% fewer instructions than four-state on Ibex (503,199 against 509,467 per cycle; [P4 profile](docs/notes/p4-performance-profile.md)): its storage keeps two planes with X and Z normalized, and the kernel-side path is the same in both modes (CODEGEN_SPEC, "Two-version switching"). Write a proposal that orders the measurements; it implements nothing and approves nothing:
+  1. In four-state runs of Ibex and the CVA6 synthesis view, the share of island evaluations that take the guarded known alternate (`island.evals2` against `island.evals4`). F4's scalar locals would serve that alternate as well as `--state=2`, so this share says how much of a better two-state body the default four-state run would get.
+  2. The split of body and access instructions per scope, which section 1.2 of the review asks for before choosing among F4, F5 and F6.
+  3. From the two: where F4 and F5 stand on the rungs, and what each would need approved. F5's one-plane storage helps `--state=2` only, since four-state storage must keep its second plane; F4 helps both. F5 stays a separate approval.
 
 ### T6. The P4 work that was already planned
 
