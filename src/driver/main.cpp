@@ -1148,7 +1148,7 @@ void runJob(Job& job) {
 
 }  // namespace
 
-int main(int argc, char** argv) {
+int main(int argc, char** argv) try {
     Options options;
     RunResult report;
     if (const int code = parseArgs(argc, argv, options, report); code >= 0)
@@ -1180,4 +1180,13 @@ int main(int argc, char** argv) {
     pthread_join(thread, nullptr);
     return report.finish(job.code, options.original, options.seed,
                          job.context ? &*job.context : nullptr);
+} catch (const std::bad_alloc&) {
+    std::fputs("kirimasim: error: the memory for the run ran out\n", stderr);
+    return kExitResourceLimit;
+} catch (const std::exception& e) {
+    std::fprintf(stderr, "kirimasim: internal error: %s\n", e.what());
+    return kExitInternalError;
+} catch (...) {
+    std::fputs("kirimasim: internal error: unknown exception\n", stderr);
+    return kExitInternalError;
 }

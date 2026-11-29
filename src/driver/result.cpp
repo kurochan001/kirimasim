@@ -139,6 +139,7 @@ int RunResult::finish(int code, std::span<const std::string> args, std::uint64_t
             problem = front::InputError{std::string(end)};
             when = ticks;
         }
+        if (problem && !when) when = ticks;
     }
     if (code == 3 && problem && (!context || !context->reports().first)) kind = "internal";
     if (code == 6 && !problem) {

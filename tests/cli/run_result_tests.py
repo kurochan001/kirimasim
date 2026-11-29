@@ -177,6 +177,16 @@ def matrix(exe, root):
     p = run(flag, "--max-call-depth=18446744073709551615", "top.sv", code=2)
     assert json.loads(path.read_text())["first_error"]["kind"] == "command_line"
     assert not p.stdout
+    # Another writer owns the temporary file. Neither its bytes nor the last
+    # complete result may be overwritten by the failed attempt.
+    path.write_text("previous result")
+    temp = root / "result.json.tmp"
+    temp.write_text("other writer")
+    p = run(flag, "top.sv", code=2)
+    assert p.stdout == "ran\n" and path.read_text() == "previous result"
+    assert temp.read_text() == "other writer"
+    temp.unlink()
+
     # Rename fails at the end; keep that directory and the run's original nonzero code.
     (root / "destination").mkdir()
     for body, code in [('initial $display("ran");', 2), ('initial $fatal(1, "bad");', 1)]:
@@ -185,6 +195,10 @@ def matrix(exe, root):
         assert "cannot write result file destination" in p.stderr and not (root / "destination.tmp").exists()
         assert (root / "destination").is_dir()
     design('initial $finish(0);')
+    bare = run("--stats=json", "top.sv")
+    d, recorded = result("--stats=json", "top.sv")
+    assert bare.stdout == recorded.stdout
+    assert json.loads(recorded.stdout.splitlines()[-1])["sim.end_reason"] == d["end"]["reason"]
     one, _ = result('top.sv')
     two, _ = result('top.sv')
     del one['timing'], two['timing']
