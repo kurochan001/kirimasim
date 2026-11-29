@@ -33,8 +33,7 @@ bool registerForeign(slang::ast::Compilation& compilation, std::span<const Forei
                      std::string& error) {
     for (const auto& routine : routines) {
         if (compilation.getSystemSubroutine(routine.name)) {
-            error = "kirimasim: error: VPI registration conflicts with system routine '" +
-                    routine.name + "'\n";
+            error = "VPI registration conflicts with system routine '" + routine.name + "'";
             return false;
         }
         const slang::ast::Type* result = &compilation.getVoidType();

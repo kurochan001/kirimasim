@@ -10,6 +10,7 @@
 #include <string_view>
 #include <vector>
 
+#include "first_diagnostic.h"
 #include "lowerer.h"
 #include "query_checks.h"
 #include "slang/analysis/AnalysisManager.h"
@@ -40,7 +41,8 @@ bool setUpDriver(slang::driver::Driver& driver, std::span<const std::string> arg
     return driver.processOptions();
 }
 
-bool chooseConfigTop(slang::driver::Driver& driver, std::string& diagnostics) {
+bool chooseConfigTop(slang::driver::Driver& driver, std::string& diagnostics,
+                     std::optional<InputError>& firstError) {
     namespace syntax = slang::syntax;
     std::vector<const syntax::ConfigDeclarationSyntax*> configs;
     for (const auto& tree : driver.syntaxTrees) {
@@ -82,12 +84,14 @@ bool chooseConfigTop(slang::driver::Driver& driver, std::string& diagnostics) {
                                std::string_view ask) {
         const slang::SourceManager& sm = driver.sourceManager;
         const slang::SourceLocation sl = second.name.location();
+        const std::string message = "a second config '" + std::string(second.name.valueText()) +
+                                    "'" + std::string(why) + ", after '" +
+                                    std::string(first.name.valueText()) +
+                                    "'; name the one to use with " + std::string(ask);
+        rememberError(firstError, sm, sl, message);
         diagnostics += std::string(sm.getFileName(sl)) + ":" +
                        std::to_string(sm.getLineNumber(sl)) + ":" +
-                       std::to_string(sm.getColumnNumber(sl)) + ": error: a second config '" +
-                       std::string(second.name.valueText()) + "'" + std::string(why) + ", after '" +
-                       std::string(first.name.valueText()) + "'; name the one to use with " +
-                       std::string(ask) + "\n";
+                       std::to_string(sm.getColumnNumber(sl)) + ": error: " + message + "\n";
         return false;
     };
 
@@ -131,7 +135,12 @@ ParseResult parseAndElaborate(std::span<const std::string> files) {
     result.numFiles = files.size();
 
     slang::driver::Driver driver;
-    if (!setUpDriver(driver, files)) return result;
+    driver.diagEngine.addClient(std::make_shared<ResultDiagnosticClient>(result.firstError));
+    if (!setUpDriver(driver, files)) {
+        result.numErrors = driver.diagEngine.getNumErrors();
+        result.numWarnings = driver.diagEngine.getNumWarnings();
+        return result;
+    }
 
     // Collect diagnostics into a string instead of letting slang print them.
     driver.diagEngine.removeClient(driver.textDiagClient);
@@ -142,7 +151,7 @@ ParseResult parseAndElaborate(std::span<const std::string> files) {
     result.numSyntaxTrees = driver.syntaxTrees.size();
 
     std::string configError;
-    if (parsed && !chooseConfigTop(driver, configError)) {
+    if (parsed && !chooseConfigTop(driver, configError, result.firstError)) {
         result.numErrors = driver.diagEngine.getNumErrors() + 1;
         result.numWarnings = driver.diagEngine.getNumWarnings();
         result.diagnostics = client->getString() + configError;
@@ -158,6 +167,7 @@ ParseResult parseAndElaborate(std::span<const std::string> files) {
         if (compiled) queries = checkQueryExpressions(*compilation);
     }
 
+    if (!result.firstError) result.firstError = std::move(queries.firstError);
     result.numErrors = driver.diagEngine.getNumErrors() + queries.numErrors;
     result.numWarnings = driver.diagEngine.getNumWarnings();
     result.diagnostics = client->getString() + queries.diagnostics;

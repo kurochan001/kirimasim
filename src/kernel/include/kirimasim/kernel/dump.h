@@ -103,6 +103,9 @@ public:
 
     /// Given once, before the run starts.
     void setup(DumpSetup s);
+    [[nodiscard]] std::string_view writtenPath() const noexcept {
+        return opened_ ? std::string_view{name_} : std::string_view{};
+    }
     [[nodiscard]] bool configured() const noexcept { return configured_; }
     [[nodiscard]] std::size_t scopeCount() const noexcept { return setup_.scopes.size(); }
     [[nodiscard]] std::size_t variableCount() const noexcept { return setup_.vars.size(); }
@@ -166,7 +169,7 @@ private:
     Output& output_;
     Store& store_;
     const Files* files_;
-    bool configured_ = false;
+    bool configured_ = false, opened_ = false;
     DumpSetup setup_;
     State state_ = State::None;
     bool glitches_ = false;

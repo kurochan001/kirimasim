@@ -65,7 +65,7 @@ public:
     void setReportPrecision(int precision) { reportPrecision_ = precision; }
     const SeverityReports& reports() const { return reports_; }
     void report(kirima_report_kind kind, unsigned fatalLevel, ReportSite site,
-                std::string_view message);
+                std::string_view message, bool knownErrorOrigin = true);
     Files& files() { return files_; }
     Dump& dump() { return dump_; }
     Store& store() { return store_; }

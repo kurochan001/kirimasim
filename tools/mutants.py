@@ -1184,11 +1184,11 @@ MUTANTS = [
      "indices.push_back(d.right - static_cast<std::int64_t>(k) * step);"),
     ("front: an assert without else does not call $error", "src/front/lower_stmt.cpp",
      "               s.assertionKind == ast::AssertionKind::Assume) {\n"
-     "        emitVoid(Op::Syscall, defaultFailure(), sl);",
+     "        emitVoid(Op::Syscall, defaultFailure(), sl, sir::ErrorOrigin::DefaultAssertion);",
      "               s.assertionKind == ast::AssertionKind::Assume) {\n        (void)sl;"),
     ("front: a deferred assert without an action does not call $error", "src/front/lower_stmt.cpp",
      "        if (call == nullptr)\n"
-     "            emitVoid(Op::Syscall, defaultFailure(), sl);",
+     "            emitVoid(Op::Syscall, defaultFailure(), sl, sir::ErrorOrigin::DefaultAssertion);",
      "        if (call == nullptr)\n            (void)sl;"),
     ("front: an assert without else fails with no message", "src/front/lower_stmt.cpp",
      "    return {sir::Operand::str(\"$error\"), sir::Operand::str(b_.scope),\n"

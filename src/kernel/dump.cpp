@@ -282,6 +282,7 @@ void Dump::start(const Scheduler& s) {
         state_ = State::Done;
         return;
     }
+    opened_ = true;
     if (binary_) {
         fstWriterSetPackType(binary_->writer, FST_WR_PT_ZLIB);
         fstWriterSetFileType(binary_->writer, FST_FT_VERILOG);

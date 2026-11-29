@@ -20,10 +20,7 @@ namespace kirimasim::front {
 void Lowerer::resolveArrayNet(sir::SlotId net, const std::vector<sir::ProcessId>& drivers,
                               sir::SourceLoc where) {
     const sir::Slot shape = design_.slot(net);
-    const auto reject = [&](const std::string& reason) {
-        ++numErrors_;
-        diags_ += whereOf(where) + ": error: unsupported: " + reason + " (not implemented yet)\n";
-    };
+    const auto reject = [&](const std::string& reason) { reportUnsupportedNet(where, reason); };
     if (!sir::isIntegral(shape.type)) {
         reject("strength resolution of a nonintegral net array");
         return;

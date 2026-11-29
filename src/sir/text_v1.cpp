@@ -182,6 +182,8 @@ private:
             }
             text_ += '{';
             visitFields(entry, [&](auto name, auto member) {
+                if constexpr (std::is_same_v<decltype(member), ErrorOrigin Instr::*>)
+                    if (entry.*member == ErrorOrigin::Unknown) return;
                 text_ += name;
                 text_ += '=';
                 value(entry.*member);
@@ -423,7 +425,12 @@ private:
         if (!expect('{')) return false;
         std::uint64_t remaining = 0;
         std::size_t count = 0;
-        visitFields(entry, [&](auto, auto) { ++count; });
+        std::uint64_t optional = 0;
+        visitFields(entry, [&](auto, auto member) {
+            if constexpr (std::is_same_v<decltype(member), ErrorOrigin Instr::*>)
+                optional |= std::uint64_t{1} << count;
+            ++count;
+        });
         if (count >= 64) return fail("record schema exceeds field limit");
         remaining = (std::uint64_t{1} << count) - 1;
         while (!take('}')) {
@@ -444,7 +451,7 @@ private:
             if (!matched) return fail("unknown record field");
             if (!okay || !expect(';')) return false;
         }
-        return remaining == 0 || fail("missing record field");
+        return (remaining & ~optional) == 0 || fail("missing record field");
     }
 };
 

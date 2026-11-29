@@ -78,7 +78,8 @@ struct Unsupported {};
 /// is meant: an error at the second goes to `diagnostics`, and the result
 /// is false (UNSPECIFIED_BEHAVIOR.md N9). Called after the sources are
 /// parsed and before the compilation is made.
-bool chooseConfigTop(slang::driver::Driver& driver, std::string& diagnostics);
+bool chooseConfigTop(slang::driver::Driver& driver, std::string& diagnostics,
+                     std::optional<InputError>& firstError);
 
 /// Gives slang its command line: the files and options in `args`, always
 /// with the IEEE 1800-2023 version (CLI.md 2.1), and all of slang's work
@@ -204,6 +205,7 @@ public:
 
     sir::Design takeDesign() { return std::move(design_); }
     const std::string& diagnostics() const { return diags_; }
+    const std::optional<InputError>& firstError() const { return firstError_; }
     std::size_t numErrors() const { return numErrors_; }
     std::size_t numWarnings() const { return numWarnings_; }
 
@@ -650,7 +652,8 @@ public:
         b_.dead = false;
     }
     Val emit(sir::Op op, sir::Type t, std::vector<sir::Operand> ops, slang::SourceLocation sl);
-    void emitVoid(sir::Op op, std::vector<sir::Operand> ops, slang::SourceLocation sl);
+    void emitVoid(sir::Op op, std::vector<sir::Operand> ops, slang::SourceLocation sl,
+                  sir::ErrorOrigin origin = sir::ErrorOrigin::Unknown);
     /// Emits a terminator into the current block and marks the code after
     /// it unreachable until setBlock().
     void terminate(sir::Op op, std::vector<sir::Operand> ops, slang::SourceLocation sl);
@@ -1082,6 +1085,7 @@ private:
     std::uint32_t foreignSites_ = 0;
     std::map<const ast::Type*, sir::PatternId> patternLayouts_;
     std::string diags_;
+    std::optional<InputError> firstError_;
     std::size_t numErrors_ = 0;
     std::size_t numWarnings_ = 0;
     std::vector<slang::SourceLocation> warned_;
@@ -1385,6 +1389,7 @@ private:
     /// construct, with the static-init processes made meanwhile.
     void dropProcesses(sir::ProcessId first);
     /// "<file>:<line>:<column>" of a SIR source position.
+    void reportUnsupportedNet(sir::SourceLoc where, const std::string& reason);
     std::string whereOf(const sir::SourceLoc& l) const;
     /// The nets that need resolution (VALUE_SEMANTICS.md 5.5) get a driver
     /// slot per driver and a process that resolves them (SIR_SPEC.md 3.5).

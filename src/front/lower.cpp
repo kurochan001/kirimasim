@@ -26,6 +26,7 @@
 #include <vector>
 
 #include "driver_checks.h"
+#include "first_diagnostic.h"
 #include "foreign.h"
 #include "kirimasim/front/front.h"
 #include "kirimasim/sir/strength.h"
@@ -464,6 +465,7 @@ void Lowerer::error(slang::SourceLocation sl, std::string_view what, slang::Sour
 void Lowerer::reportError(slang::SourceLocation sl, std::string_view what,
                           slang::SourceLocation noteAt, std::string_view note) {
     ++numErrors_;
+    rememberError(firstError_, sm_, sl, what);
     const auto line = [&](slang::SourceLocation at, std::string_view kind, std::string_view text) {
         if (at.valid())
             diags_ += std::string(sm_.getFileName(at)) + ":" +
@@ -495,6 +497,7 @@ void Lowerer::warning(slang::SourceLocation sl, std::string_view what) {
 
 void Lowerer::report(slang::SourceLocation sl, std::string_view what) {
     ++numErrors_;
+    rememberError(firstError_, sm_, sl, what, true);
     if (sl.valid()) {
         diags_ += std::string(sm_.getFileName(sl)) + ":" + std::to_string(sm_.getLineNumber(sl)) +
                   ":" + std::to_string(sm_.getColumnNumber(sl)) + ": ";
@@ -567,8 +570,10 @@ Val Lowerer::emit(sir::Op op, sir::Type t, std::vector<sir::Operand> ops,
     return {sir::Operand::temp(r), t};
 }
 
-void Lowerer::emitVoid(sir::Op op, std::vector<sir::Operand> ops, slang::SourceLocation sl) {
-    block(b_.block).instrs.push_back({op, sir::voidType(), sir::kNone, std::move(ops), loc(sl)});
+void Lowerer::emitVoid(sir::Op op, std::vector<sir::Operand> ops, slang::SourceLocation sl,
+                       sir::ErrorOrigin origin) {
+    block(b_.block).instrs.push_back(
+        {op, sir::voidType(), sir::kNone, std::move(ops), loc(sl), origin});
 }
 
 void Lowerer::emitInto(sir::BlockId b, sir::Op op, std::vector<sir::Operand> ops,
@@ -1026,6 +1031,15 @@ std::string Lowerer::sourceText(slang::SourceRange r) const {
     return std::string(text.substr(o.start().offset(), o.end().offset() - o.start().offset()));
 }
 
+void Lowerer::reportUnsupportedNet(sir::SourceLoc where, const std::string& reason) {
+    ++numErrors_;
+    if (!firstError_)
+        firstError_ = InputError{
+            reason, where.file < design_.sources.size() ? design_.sources[where.file] : "",
+            where.line, where.column, true};
+    diags_ += whereOf(where) + ": error: unsupported: " + reason + " (not implemented yet)\n";
+}
+
 std::string Lowerer::whereOf(const sir::SourceLoc& l) const {
     const std::string file = l.file < design_.sources.size() ? design_.sources[l.file] : "?";
     return file + ":" + std::to_string(l.line) + ":" + std::to_string(l.column);
@@ -1266,10 +1280,9 @@ void Lowerer::resolveNets() {
         const auto through = std::find_if(ps.begin(), ps.end(),
                                           [&](sir::ProcessId p) { return netPorts_.contains(p); });
         if (through != ps.end() && (!metadata || shared || own)) {
-            ++numErrors_;
-            diags_ += whereOf(design_.process(*through).loc) +
-                      ": error: unsupported: " + "drivers of the net '" + design_.slot(net).name +
-                      "' that meet through a port (not implemented yet)\n";
+            reportUnsupportedNet(design_.process(*through).loc, "drivers of the net '" +
+                                                                    design_.slot(net).name +
+                                                                    "' that meet through a port");
             continue;
         }
         const sir::SourceLoc where = design_.process(ps.front()).loc;
@@ -1282,11 +1295,9 @@ void Lowerer::resolveNets() {
             return it != sides_.end() && !it->second.known;
         });
         if (unknownSide != ps.end()) {
-            ++numErrors_;
-            diags_ +=
-                whereOf(design_.process(*unknownSide).loc) +
-                ": error: unsupported: a three-state gate that drives this part of the net '" +
-                design_.slot(net).name + "' with other drivers (not implemented yet)\n";
+            reportUnsupportedNet(design_.process(*unknownSide).loc,
+                                 "a three-state gate that drives this part of the net '" +
+                                     design_.slot(net).name + "' with other drivers");
             continue;
         }
         const sir::Type type = design_.slot(net).type;
@@ -3136,7 +3147,12 @@ void Lowerer::lowerProcedure(const ast::ProceduralBlockSymbol& pb, const std::st
 CompileResult compile(std::span<const std::string> args, const CompileOptions& options) {
     CompileResult result;
     slang::driver::Driver driver;
-    if (!setUpDriver(driver, args)) return result;
+    driver.diagEngine.addClient(std::make_shared<ResultDiagnosticClient>(result.firstError));
+    if (!setUpDriver(driver, args)) {
+        result.numErrors = driver.diagEngine.getNumErrors();
+        result.numWarnings = driver.diagEngine.getNumWarnings();
+        return result;
+    }
 
     driver.diagEngine.removeClient(driver.textDiagClient);
     auto client = std::make_shared<slang::TextDiagnosticClient>();
@@ -3148,13 +3164,16 @@ CompileResult compile(std::span<const std::string> args, const CompileOptions& o
         return result;
     }
     std::string configError;
-    if (!chooseConfigTop(driver, configError)) {
+    if (!chooseConfigTop(driver, configError, result.firstError)) {
         result.numErrors = driver.diagEngine.getNumErrors() + 1;
         result.diagnostics = client->getString() + configError;
         return result;
     }
     std::unique_ptr<ast::Compilation> compilation = driver.createCompilation();
-    if (!registerForeign(*compilation, options.foreignRoutines, result.diagnostics)) {
+    std::string foreignError;
+    if (!registerForeign(*compilation, options.foreignRoutines, foreignError)) {
+        result.firstError.emplace(InputError{foreignError});
+        result.diagnostics = "kirimasim: error: " + foreignError + "\n";
         result.numErrors = 1;
         return result;
     }
@@ -3168,6 +3187,7 @@ CompileResult compile(std::span<const std::string> args, const CompileOptions& o
     if (result.numErrors != 0) return result;
 
     const auto drivers = checkExecutableDrivers(*compilation, *analysis, driver.diagEngine);
+    if (!result.firstError) result.firstError = drivers.firstError;
     result.numErrors += drivers.numErrors;
     result.diagnostics += drivers.diagnostics;
     if (result.numErrors != 0) {
@@ -3176,6 +3196,7 @@ CompileResult compile(std::span<const std::string> args, const CompileOptions& o
     }
 
     const auto queries = checkQueryExpressions(*compilation);
+    if (!result.firstError) result.firstError = queries.firstError;
     result.numErrors += queries.numErrors;
     result.diagnostics += queries.diagnostics;
     if (result.numErrors != 0) return result;
@@ -3189,12 +3210,14 @@ CompileResult compile(std::span<const std::string> args, const CompileOptions& o
     } catch (const Unsupported&) {
         // Declaration discovery can stop before any procedure owns a catch.
         // The diagnostic is already recorded, including a low-stack stop.
+        result.firstError = lowerer.firstError();
         result.diagnostics += lowerer.diagnostics();
         result.numWarnings += lowerer.numWarnings();
         result.numErrors += lowerer.numErrors();
         result.unsupported = true;
         return result;
     }
+    result.firstError = lowerer.firstError();
     result.diagnostics += lowerer.diagnostics();
     result.numWarnings += lowerer.numWarnings();
     if (lowerer.numErrors() != 0) {
@@ -3212,6 +3235,8 @@ CompileResult compile(std::span<const std::string> args, const CompileOptions& o
     design.foreignReflection = options.foreignEnabled || !options.foreignRoutines.empty();
     auto outcome = sir::verifyDesign(std::move(design));
     for (const sir::VerifyError& e : outcome.errors) {
+        if (!result.firstError)
+            result.firstError.emplace(InputError{"SIR verifier: " + e.where + ": " + e.message});
         result.verifyErrors +=
             "kirimasim: internal error: SIR verifier: " + e.where + ": " + e.message + "\n";
     }

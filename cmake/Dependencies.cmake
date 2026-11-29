@@ -27,10 +27,11 @@ set(SLANG_INCLUDE_INSTALL OFF CACHE BOOL "" FORCE)
 # Always the pinned dependencies of slang, never a copy that happens to be
 # installed on the machine (slang's FIND_PACKAGE_ARGS would prefer one).
 set(FETCHCONTENT_TRY_FIND_PACKAGE_MODE NEVER)
+set(KIRIMASIM_SLANG_PIN 8970e0b1e3a9a142817e62079ea3c3b22ac3def0)
 FetchContent_Declare(
     slang
     GIT_REPOSITORY https://github.com/MikePopoloski/slang.git
-    GIT_TAG 8970e0b1e3a9a142817e62079ea3c3b22ac3def0 # master, after 12.2, checked 2026-11-28
+    GIT_TAG ${KIRIMASIM_SLANG_PIN} # master, after 12.2, checked 2026-11-28
 )
 
 # GoogleTest v1.18.0 (released 2026-08-10). Used only by the unit tests.

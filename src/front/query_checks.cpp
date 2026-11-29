@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 #include "query_checks.h"
+#include "first_diagnostic.h"
 
 #include <concepts>
 #include <set>
@@ -268,11 +269,13 @@ QueryCheckResult checkQueryExpressions(ast::Compilation& compilation) {
     result.numErrors = visitor.errors.size();
     const auto& sourceManager = *compilation.getSourceManager();
     for (const auto at : visitor.errors) {
+        constexpr std::string_view message = "$bits cannot use a function call with a dynamically "
+                                             "sized return type (IEEE 1800-2023 20.6.2)";
+        rememberError(result.firstError, sourceManager, at, message);
         result.diagnostics += std::string(sourceManager.getFileName(at)) + ":" +
                               std::to_string(sourceManager.getLineNumber(at)) + ":" +
                               std::to_string(sourceManager.getColumnNumber(at)) +
-                              ": error: $bits cannot use a function call with a dynamically sized "
-                              "return type (IEEE 1800-2023 20.6.2)\n";
+                              ": error: " + std::string(message) + "\n";
     }
     return result;
 }

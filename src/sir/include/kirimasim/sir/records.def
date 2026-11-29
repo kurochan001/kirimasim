@@ -219,6 +219,7 @@ KIRIMASIM_SIR_FIELD(Instr, type, value)
 KIRIMASIM_SIR_FIELD(Instr, result, value)
 KIRIMASIM_SIR_FIELD(Instr, operands, value)
 KIRIMASIM_SIR_FIELD(Instr, loc, value)
+KIRIMASIM_SIR_FIELD(Instr, errorOrigin, value)
 
 KIRIMASIM_SIR_RECORD(Operand, "operand")
 KIRIMASIM_SIR_FIELD(Operand, kind, value)

@@ -3,6 +3,7 @@
 
 # driver: the kirimasim executable (command line, build cache, tier choice).
 # May depend on every library.
+string(SUBSTRING "${KIRIMASIM_SLANG_PIN}" 0 8 slang_pin_short)
 configure_file(build_info.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/build_info.h @ONLY)
 
 # The installed executable can build a native module on its own. Embed the
@@ -24,7 +25,7 @@ foreach(name IN ITEMS abi.h model_abi.h process_abi.h severity_abi.h io_abi.h va
 endforeach()
 configure_file(native_headers.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/native_headers.h @ONLY)
 
-add_executable(kirimasim main.cpp native_model.cpp race_files.cpp race_trace.cpp tier_report.cpp vpi_loader.cpp)
+add_executable(kirimasim main.cpp result.cpp native_model.cpp race_files.cpp race_trace.cpp tier_report.cpp vpi_loader.cpp)
 set_target_properties(kirimasim PROPERTIES ENABLE_EXPORTS ON)
 target_link_libraries(kirimasim PRIVATE ${CMAKE_DL_LIBS})
 target_include_directories(kirimasim PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)

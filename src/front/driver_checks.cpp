@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 #include "driver_checks.h"
+#include "first_diagnostic.h"
 
 #include <string>
 
@@ -32,10 +33,12 @@ DriverCheckResult checkExecutableDrivers(slang::ast::Compilation& compilation,
                 diagnostic.code != slang::diag::MultipleUWireDrivers)
                 continue;
             ++result.numErrors;
-            result.diagnostics += location(diagnostic.location) +
-                                  ": error: unsupported: conflicting source drivers are not "
-                                  "executable when diagnostics are relaxed: " +
-                                  formatter.formatMessage(diagnostic) + "\n";
+            const auto message =
+                "conflicting source drivers are not executable when diagnostics are relaxed: " +
+                formatter.formatMessage(diagnostic);
+            rememberError(result.firstError, sourceManager, diagnostic.location, message, true);
+            result.diagnostics +=
+                location(diagnostic.location) + ": error: unsupported: " + message + "\n";
             for (const auto& note : diagnostic.notes)
                 result.diagnostics +=
                     location(note.location) + ": note: " + formatter.formatMessage(note) + "\n";

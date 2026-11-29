@@ -26,6 +26,7 @@ struct FirstError {
 
 struct SeverityReports {
     std::uint64_t info = 0, warning = 0, error = 0, fatal = 0, assertionFailures = 0;
+    bool assertionFailuresKnown = true;
     std::optional<FirstError> first;
     void recordFirst(kirima_report_kind kind, ReportSite site, std::string_view message,
                      std::uint64_t time);

@@ -82,6 +82,11 @@ add_test(NAME cli/append_fifo
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/append_fifo PROPERTIES LABELS Cli SKIP_RETURN_CODE 77 TIMEOUT 60)
 
+add_test(NAME cli/result
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_result_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/result PROPERTIES LABELS Cli TIMEOUT 180)
+
 add_test(NAME cli/stop
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_stop_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>)

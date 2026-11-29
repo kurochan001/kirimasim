@@ -82,6 +82,7 @@ template <typename E> struct EnumItemText {
         return std::array{__VA_ARGS__};                                                            \
     }
 
+ENUM_ITEMS(ErrorOrigin, ENUM_VALUE(Explicit), ENUM_VALUE(DefaultAssertion))
 ENUM_ITEMS(TypeKind, ENUM_VALUE(Void), ENUM_VALUE(U2), ENUM_VALUE(S2), ENUM_VALUE(U4),
            ENUM_VALUE(S4), ENUM_VALUE(Real), ENUM_VALUE(ShortReal), ENUM_VALUE(String),
            ENUM_VALUE(Event), ENUM_VALUE(Chandle), ENUM_VALUE(Ref), ENUM_VALUE(DynArray),

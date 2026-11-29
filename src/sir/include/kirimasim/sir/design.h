@@ -389,6 +389,8 @@ struct Operand {
 // byte-sized tags together, leaving room for field IDs in the same prefix.
 static_assert(sizeof(Operand) <= sizeof(std::string) + 8 * sizeof(std::uint32_t));
 
+enum class ErrorOrigin : std::uint8_t { Unknown, Explicit, DefaultAssertion };
+
 /// One instruction. `result` is kNone for instructions without a value.
 struct Instr {
     Op op = Op::Ret;
@@ -396,6 +398,7 @@ struct Instr {
     TempId result = kNone;
     std::vector<Operand> operands;
     SourceLoc loc;
+    ErrorOrigin errorOrigin = ErrorOrigin::Unknown;
 };
 
 /// A typed parameter of a basic block (SIR_SPEC.md 5.1).

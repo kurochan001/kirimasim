@@ -53,11 +53,7 @@ void Lowerer::prepareStrengthNets() {
     const auto unknown = sir::unknownAtStart(design_);
     for (const auto& [net, where] : strengthNets_) {
         const auto& slot = design_.slot(net);
-        const auto reject = [&](const std::string& reason) {
-            ++numErrors_;
-            diags_ +=
-                whereOf(where) + ": error: unsupported: " + reason + " (not implemented yet)\n";
-        };
+        const auto reject = [&](const std::string& reason) { reportUnsupportedNet(where, reason); };
         if (!sir::isIntegral(slot.type) || !sir::isFourState(slot.type) ||
             slot.kind == sir::SlotKind::Var || slot.driverOf != sir::kNone) {
             reject("MOS strength metadata on this net domain");

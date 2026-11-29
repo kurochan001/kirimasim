@@ -6,6 +6,8 @@
 #include <cstddef>
 #include <string>
 
+#include "kirimasim/front/front.h"
+
 namespace slang::ast {
 class Compilation;
 }
@@ -14,6 +16,7 @@ namespace kirimasim::front {
 
 struct QueryCheckResult {
     std::size_t numErrors = 0;
+    std::optional<InputError> firstError;
     std::string diagnostics;
 };
 

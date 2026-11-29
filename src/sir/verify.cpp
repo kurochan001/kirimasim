@@ -1339,6 +1339,13 @@ private:
                 error(bw(b), "block does not end with a terminator");
             for (std::size_t k = 0; k < instrs.size(); ++k) {
                 const Instr& in = instrs[k];
+                if (in.errorOrigin != ErrorOrigin::Unknown &&
+                    ((in.errorOrigin != ErrorOrigin::Explicit &&
+                      in.errorOrigin != ErrorOrigin::DefaultAssertion) ||
+                     in.op != Op::Syscall || in.operands.empty() ||
+                     in.operands.front().kind != Operand::Kind::Text ||
+                     in.operands.front().text != "$error"))
+                    error(bw(b), "invalid errorOrigin on instruction", in.loc);
                 if (isTerminator(in.op) && k + 1 != instrs.size())
                     error(bw(b), std::string(opName(in.op)) + " is not the last instruction",
                           in.loc);

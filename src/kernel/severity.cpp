@@ -31,7 +31,7 @@ void Scheduler::runtimeError(std::string_view message, ReportSite site) {
 }
 
 void Context::report(kirima_report_kind kind, unsigned fatalLevel, ReportSite site,
-                     std::string_view message) {
+                     std::string_view message, bool knownErrorOrigin) {
     const auto ticks = scheduler_.time();
     const char* label = "error";
     switch (kind) {
@@ -50,6 +50,7 @@ void Context::report(kirima_report_kind kind, unsigned fatalLevel, ReportSite si
         case KIRIMA_REPORT_ERROR:
             reports_.recordFirst(KIRIMA_REPORT_ERROR, site, message, ticks);
             ++reports_.error;
+            reports_.assertionFailuresKnown &= knownErrorOrigin;
             if (kind == KIRIMA_REPORT_DEFAULT_ASSERT_ERROR) ++reports_.assertionFailures;
             break;
         case KIRIMA_REPORT_FATAL:

@@ -637,7 +637,8 @@ void Lowerer::lowerSystemTask(const ast::CallExpression& call) {
             ops.push_back(constant(sir::u2(32), n).op);
         }
         lowerFormatArgs(message, ops, sl);
-        emitVoid(Op::Syscall, std::move(ops), sl);
+        emitVoid(Op::Syscall, std::move(ops), sl,
+                 name == "$error" ? sir::ErrorOrigin::Explicit : sir::ErrorOrigin::Unknown);
         return;
     }
     if (name == "$dumpfile" && args.size() <= 1) {

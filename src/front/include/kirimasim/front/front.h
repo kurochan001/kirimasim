@@ -15,6 +15,12 @@
 
 namespace kirimasim::front {
 
+struct InputError {
+    std::string message, file;
+    std::size_t line = 0, column = 0;
+    bool unsupported = false;
+};
+
 /// Result of parsing and elaborating a set of source files.
 struct ParseResult {
     /// True when slang reported no errors.
@@ -23,6 +29,7 @@ struct ParseResult {
     std::size_t numSyntaxTrees = 0;
     std::size_t numErrors = 0;
     std::size_t numWarnings = 0;
+    std::optional<InputError> firstError;
     /// Human-readable diagnostics (file:line:column, message, source line).
     std::string diagnostics;
 };
@@ -41,6 +48,7 @@ struct CompileResult {
     bool unsupported = false;
     std::size_t numErrors = 0;
     std::size_t numWarnings = 0;
+    std::optional<InputError> firstError;
     /// slang's diagnostics and the lowering errors, in the same text form.
     std::string diagnostics;
     /// Violations found by the checks of sir::verifyDesign (an internal

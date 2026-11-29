@@ -8787,13 +8787,17 @@ private:
                 const std::optional<std::string> message =
                     formatOperands(p, in, info, info.formatStart);
                 if (!message) return false;
-                const auto kind = task == SysTask::Fatal     ? KIRIMA_REPORT_FATAL
-                                  : task == SysTask::Error   ? KIRIMA_REPORT_ERROR
+                const auto kind = task == SysTask::Fatal ? KIRIMA_REPORT_FATAL
+                                  : task == SysTask::Error
+                                      ? (in.errorOrigin == sir::ErrorOrigin::DefaultAssertion
+                                             ? KIRIMA_REPORT_DEFAULT_ASSERT_ERROR
+                                             : KIRIMA_REPORT_ERROR)
                                   : task == SysTask::Warning ? KIRIMA_REPORT_WARNING
                                                              : KIRIMA_REPORT_INFO;
                 const auto level =
                     task == SysTask::Fatal ? static_cast<unsigned>(value(ops[2]).a) : 0;
-                context_.report(kind, level, reportSite(in.loc, ops[1].text), *message);
+                context_.report(kind, level, reportSite(in.loc, ops[1].text), *message,
+                                in.errorOrigin != sir::ErrorOrigin::Unknown);
                 return true;
             }
             case SysTask::CountBits: {

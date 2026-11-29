@@ -1365,7 +1365,7 @@ void Lowerer::lowerImmediateAssertion(const ast::ImmediateAssertionStatement& s)
         lowerStatement(*s.ifFalse);
     } else if (s.assertionKind == ast::AssertionKind::Assert ||
                s.assertionKind == ast::AssertionKind::Assume) {
-        emitVoid(Op::Syscall, defaultFailure(), sl);
+        emitVoid(Op::Syscall, defaultFailure(), sl, sir::ErrorOrigin::DefaultAssertion);
     }
     --b_.actions;
     jump(join, sl);
@@ -1463,7 +1463,7 @@ void Lowerer::deferAction(const ast::Statement* action, bool final, slang::Sourc
             substitutions_[passed[i]] = emit(Op::Fload, values[i].type,
                                              {Operand::frame(static_cast<sir::FrameVarId>(i))}, sl);
         if (call == nullptr)
-            emitVoid(Op::Syscall, defaultFailure(), sl);
+            emitVoid(Op::Syscall, defaultFailure(), sl, sir::ErrorOrigin::DefaultAssertion);
         else if (call->isSystemCall())
             lowerSystemTask(*call);
         else

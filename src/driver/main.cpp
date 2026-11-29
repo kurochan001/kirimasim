@@ -49,6 +49,7 @@
 #include "native_model.h"
 #include "race_files.h"
 #include "race_trace.h"
+#include "result.h"
 #include "tier_report.h"
 #include "vpi_loader.h"
 #include <climits>
@@ -96,7 +97,8 @@ void printUsage(std::FILE* out) {
                "         --timescale=<unit>/<precision>, --max-time=<time>, --max-time-ok,\n"
                "         --max-zero-delay=<n>, --max-slot-events=<n>, --max-steps=<n>,\n"
                "         --max-scc-iter=<n>, --max-call-depth=<n>, --seed=<n>, --dump-sir[=0|1],\n"
-               "         --stats=json, --mintypmax=min|typ|max, --bounds-check=off|warn,\n"
+               "         --stats=json, --result=<file>, --mintypmax=min|typ|max, "
+               "--bounds-check=off|warn,\n"
                "         --cond-x=off|warn|error, --init-values=x|zero|one|random, --autoflush,\n"
                "         --stop=finish|ignore|error, --fail-on-error, --max-wall-time=<seconds>, "
                "--max-procs=<n>,\n"
@@ -122,6 +124,8 @@ void printVersion() {
     std::printf("%s, built with %s %s\n", versionText().c_str(), kirimasim::driver::kCompilerId,
                 kirimasim::driver::kCompilerVersion);
 }
+
+using kirimasim::driver::RunResult;
 
 enum class DumpFormat { Legacy, Canonical };
 
@@ -188,10 +192,9 @@ bool parseCount(std::string_view arg, std::string_view name, std::uint64_t& out)
 /// Reads --max-call-depth=<n> (CLI.md 2.7): a whole number above 0, as
 /// the stack of the simulation thread is sized by it (RUNTIME_ABI.md 5).
 /// False, with the line written, if it is not one.
-bool parseCallDepth(std::string_view arg, std::uint64_t& out) {
+bool parseCallDepth(std::string_view arg, std::uint64_t& out, RunResult& report) {
     if (parseCount(arg, "--max-call-depth", out) && out != 0) return true;
-    std::fprintf(stderr, "kirimasim: error: %.*s needs a whole number above 0\n",
-                 static_cast<int>(arg.size()), arg.data());
+    report.error("%.*s needs a whole number above 0", static_cast<int>(arg.size()), arg.data());
     return false;
 }
 
@@ -201,11 +204,11 @@ bool isSlangPlusOption(std::string_view arg) {
 }
 
 /// Parses the command line. Returns -1 to go on, or an exit code.
-int parseArgs(int argc, char** argv, Options& o) {
+int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
     o.executable = argv[0];
+    o.original.assign(argv + 1, argv + argc);
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg = argv[i];
-        o.original.emplace_back(arg);
         if (arg == "--version") {
             printVersion();
             return kExitOk;
@@ -226,14 +229,25 @@ int parseArgs(int argc, char** argv, Options& o) {
             if (!arg.starts_with(name) || arg.size() <= name.size() || arg[name.size()] != '=')
                 continue;
             if (!parseCount(arg, name, *field)) {
-                std::fprintf(stderr, "kirimasim: error: %s needs a whole number\n", argv[i]);
+                report.error("%s needs a whole number", argv[i]);
                 return kExitInputError;
             }
             counted = true;
         }
         if (counted) continue;
         if (arg.starts_with("--max-call-depth=")) {
-            if (!parseCallDepth(arg, o.maxCallDepth)) return kExitInputError;
+            if (!parseCallDepth(arg, o.maxCallDepth, report)) return kExitInputError;
+        } else if (arg.starts_with("--result=")) {
+            if (arg.size() == 9 || !report.path.empty()) {
+                report.error("--result needs exactly one file");
+                return kExitInputError;
+            }
+            report.path = arg.substr(9);
+            if (!report.directoryWritable()) {
+                report.error("cannot write result file %s", report.path.c_str());
+                report.path.clear();
+                return kExitInputError;
+            }
         } else if (arg == "--stats=json") {
             o.statsJson = true;
         } else if (arg == "--fail-on-error") {
@@ -249,8 +263,7 @@ int parseArgs(int argc, char** argv, Options& o) {
             else if (choice == "error")
                 o.stopAction = kirimasim::kernel::StopAction::Error;
             else {
-                std::fprintf(stderr, "kirimasim: error: %s needs finish, ignore or error\n",
-                             argv[i]);
+                report.error("%s needs finish, ignore or error", argv[i]);
                 return kExitInputError;
             }
         } else if (arg.starts_with("--max-time=")) {
@@ -258,8 +271,7 @@ int parseArgs(int argc, char** argv, Options& o) {
             // The precision is not known yet; check the form with the
             // coarsest one, which can only fail on the form.
             if (!kirimasim::sir::parseTimeTicks(o.maxTime, kirimasim::sir::kMaxTimeExponent)) {
-                std::fprintf(stderr, "kirimasim: error: %s needs a time such as 10us or 1.5ns\n",
-                             argv[i]);
+                report.error("%s needs a time such as 10us or 1.5ns", argv[i]);
                 return kExitInputError;
             }
         } else if (arg == "--max-time-ok") {
@@ -269,12 +281,12 @@ int parseArgs(int argc, char** argv, Options& o) {
         } else if (arg == "--dump-sir=1") {
             o.dumpSir = DumpFormat::Canonical;
         } else if (arg.starts_with("--dump-sir=")) {
-            std::fputs("kirimasim: error: --dump-sir needs format 0 or 1\n", stderr);
+            report.error("--dump-sir needs format 0 or 1");
             return kExitInputError;
         } else if (arg.starts_with("--load-sir=")) {
             const auto path = arg.substr(std::string_view("--load-sir=").size());
             if (path.empty() || !o.sirFile.empty()) {
-                std::fputs("kirimasim: error: --load-sir needs exactly one file\n", stderr);
+                report.error("--load-sir needs exactly one file");
                 return kExitInputError;
             }
             o.sirFile = path;
@@ -283,7 +295,7 @@ int parseArgs(int argc, char** argv, Options& o) {
             auto& value = count ? o.raceCount : o.raceSeed;
             if (!parseCount(arg, count ? "--race-check" : "--race-seed", value) ||
                 (count && !value)) {
-                std::fprintf(stderr, "kirimasim: error: invalid race option %s\n", argv[i]);
+                report.error("invalid race option %s", argv[i]);
                 return kExitInputError;
             }
         } else if (arg == "--race-nba") {
@@ -306,13 +318,13 @@ int parseArgs(int argc, char** argv, Options& o) {
             else if (choice == "all")
                 o.preserve = Options::Preserve::All;
             else {
-                std::fputs("kirimasim: error: --preserve needs none, ports or all\n", stderr);
+                report.error("--preserve needs none, ports or all");
                 return kExitInputError;
             }
         } else if (arg.starts_with("--public=")) {
             const auto pattern = arg.substr(9);
             if (pattern.empty()) {
-                std::fputs("kirimasim: error: --public needs a name pattern\n", stderr);
+                report.error("--public needs a name pattern");
                 return kExitInputError;
             }
             o.publicNames.emplace_back(pattern);
@@ -322,7 +334,7 @@ int parseArgs(int argc, char** argv, Options& o) {
             else if (arg == "--state=4")
                 o.native.approximateTwoState = false;
             else {
-                std::fputs("kirimasim: error: --state needs 2 or 4\n", stderr);
+                report.error("--state needs 2 or 4");
                 return kExitInputError;
             }
         } else if (arg.starts_with("--tier=")) {
@@ -335,7 +347,7 @@ int parseArgs(int argc, char** argv, Options& o) {
             else if (tier == "native")
                 o.native.tier = Tier::Native;
             else {
-                std::fputs("kirimasim: error: --tier needs vm, auto or native\n", stderr);
+                report.error("--tier needs vm, auto or native");
                 return kExitInputError;
             }
         } else if (arg == "--tier-check") {
@@ -343,7 +355,7 @@ int parseArgs(int argc, char** argv, Options& o) {
         } else if (arg.starts_with("--cxx=") || arg.starts_with("--cache-dir=")) {
             const auto choice = arg.substr(arg.find('=') + 1);
             if (choice.empty()) {
-                std::fprintf(stderr, "kirimasim: error: option needs a value: %s\n", argv[i]);
+                report.error("option needs a value: %s", argv[i]);
                 return kExitInputError;
             }
             if (arg.starts_with("--cxx="))
@@ -352,28 +364,27 @@ int parseArgs(int argc, char** argv, Options& o) {
                 o.native.cache = choice;
         } else if (arg.starts_with("--enable-pass=") || arg.starts_with("--disable-pass=")) {
             if (arg.substr(arg.find('=') + 1) != "islands") {
-                std::fprintf(stderr, "kirimasim: error: unknown optimization pass in %s\n",
-                             argv[i]);
+                report.error("unknown optimization pass in %s", argv[i]);
                 return kExitInputError;
             }
             o.islandSwitch = arg.starts_with("--enable-pass=");
         } else if (arg.starts_with("--report-islands=")) {
             o.islandReport = arg.substr(std::string_view("--report-islands=").size());
             if (o.islandReport.empty()) {
-                std::fputs("kirimasim: error: --report-islands needs a file\n", stderr);
+                report.error("--report-islands needs a file");
                 return kExitInputError;
             }
         } else if (arg.starts_with("--report-tier=")) {
             o.tierReport = arg.substr(std::string_view("--report-tier=").size());
             if (o.tierReport.empty()) {
-                std::fputs("kirimasim: error: --report-tier needs a file\n", stderr);
+                report.error("--report-tier needs a file");
                 return kExitInputError;
             }
             o.native.reportEmissions = true;
         } else if (arg.starts_with("--report-fusion=")) {
             o.fusionReport = arg.substr(std::string_view("--report-fusion=").size());
             if (o.fusionReport.empty()) {
-                std::fputs("kirimasim: error: --report-fusion needs a file\n", stderr);
+                report.error("--report-fusion needs a file");
                 return kExitInputError;
             }
         } else if (arg == "--report-state-opt") {
@@ -383,7 +394,7 @@ int parseArgs(int argc, char** argv, Options& o) {
         } else if (arg.starts_with("--bounds-check=")) {
             const auto choice = arg.substr(std::string_view("--bounds-check=").size());
             if (choice != "off" && choice != "warn") {
-                std::fprintf(stderr, "kirimasim: error: %s needs off or warn\n", argv[i]);
+                report.error("%s needs off or warn", argv[i]);
                 return kExitInputError;
             }
             o.boundsCheck = choice == "warn";
@@ -396,7 +407,7 @@ int parseArgs(int argc, char** argv, Options& o) {
             else if (choice == "error")
                 o.condX = kirimasim::vm::CondXMode::Error;
             else {
-                std::fprintf(stderr, "kirimasim: error: %s needs off, warn or error\n", argv[i]);
+                report.error("%s needs off, warn or error", argv[i]);
                 return kExitInputError;
             }
         } else if (arg.starts_with("--init-values=")) {
@@ -410,14 +421,13 @@ int parseArgs(int argc, char** argv, Options& o) {
             else if (choice == "random")
                 o.initValues = kirimasim::vm::InitValuesMode::Random;
             else {
-                std::fprintf(stderr, "kirimasim: error: %s needs x, zero, one or random\n",
-                             argv[i]);
+                report.error("%s needs x, zero, one or random", argv[i]);
                 return kExitInputError;
             }
         } else if (arg.starts_with("--mintypmax=")) {
             const auto choice = arg.substr(std::string_view("--mintypmax=").size());
             if (choice != "min" && choice != "typ" && choice != "max") {
-                std::fprintf(stderr, "kirimasim: error: %s needs min, typ or max\n", argv[i]);
+                report.error("%s needs min, typ or max", argv[i]);
                 return kExitInputError;
             }
             // Let slang select every min:typ:max expression consistently
@@ -429,8 +439,7 @@ int parseArgs(int argc, char** argv, Options& o) {
             const auto basename = o.waveFile.substr(o.waveFile.find_last_of('/') + 1);
             if ((!o.waveFile.ends_with(".vcd") && !o.waveFile.ends_with(".fst")) ||
                 basename == ".vcd" || basename == ".fst") {
-                std::fprintf(stderr, "kirimasim: error: %s needs a file ending in .vcd or .fst\n",
-                             argv[i]);
+                report.error("%s needs a file ending in .vcd or .fst", argv[i]);
                 return kExitInputError;
             }
         } else if (arg.starts_with("--wave-scope=")) {
@@ -440,7 +449,7 @@ int parseArgs(int argc, char** argv, Options& o) {
                 const std::size_t comma = rest.find(',');
                 const std::string_view p = rest.substr(0, comma);
                 if (p.empty()) {
-                    std::fprintf(stderr, "kirimasim: error: %s has an empty pattern\n", argv[i]);
+                    report.error("%s has an empty pattern", argv[i]);
                     return kExitInputError;
                 }
                 o.waveScopes.emplace_back(p);
@@ -457,16 +466,13 @@ int parseArgs(int argc, char** argv, Options& o) {
             std::string_view value = arg.substr(name.size() + (longDirectory ? 1 : 0));
             if (separate) {
                 if (i + 1 >= argc) {
-                    std::fprintf(stderr, "kirimasim: error: %.*s needs a value\n",
-                                 static_cast<int>(name.size()), name.data());
+                    report.error("%.*s needs a value", static_cast<int>(name.size()), name.data());
                     return kExitInputError;
                 }
                 value = argv[++i];
-                o.original.emplace_back(value);
             }
             if (value.empty() || (name == "-D" && value.front() == '=')) {
-                std::fprintf(stderr, "kirimasim: error: %.*s needs a nonempty %s\n",
-                             static_cast<int>(name.size()), name.data(),
+                report.error("%.*s needs a nonempty %s", static_cast<int>(name.size()), name.data(),
                              name == "-D" ? "macro name" : "directory");
                 return kExitInputError;
             }
@@ -474,16 +480,15 @@ int parseArgs(int argc, char** argv, Options& o) {
             if (separate) o.slangArgs.emplace_back(value);
         } else if (arg == "-f" || arg == "--top") {
             if (i + 1 >= argc) {
-                std::fprintf(stderr, "kirimasim: error: %s needs a value\n", argv[i]);
+                report.error("%s needs a value", argv[i]);
                 return kExitInputError;
             }
             o.slangArgs.emplace_back(arg);
             o.slangArgs.emplace_back(argv[++i]);
-            o.original.emplace_back(argv[i]);
         } else if (arg.starts_with("--vpi=")) {
             const auto path = arg.substr(6);
             if (path.empty()) {
-                std::fputs("kirimasim: error: --vpi needs a nonempty path\n", stderr);
+                report.error("--vpi needs a nonempty path");
                 return kExitInputError;
             }
             o.vpiFiles.emplace_back(path);
@@ -496,7 +501,7 @@ int parseArgs(int argc, char** argv, Options& o) {
             o.blockingRaceError = false;
         } else if (arg.starts_with("-W")) {
             if (arg.size() == 2) {
-                std::fputs("kirimasim: error: -W needs a warning name\n", stderr);
+                report.error("-W needs a warning name");
                 return kExitInputError;
             }
             if (arg == "-Werror" || arg == "-Wno-error") o.warningsAsErrors = arg == "-Werror";
@@ -516,7 +521,7 @@ int parseArgs(int argc, char** argv, Options& o) {
             // it stops, and how the files make compilation units (3.12.1).
             // With no number slang would take the next argument for it.
             if (arg == "--error-limit=") {
-                std::fputs("kirimasim: error: --error-limit needs a number\n", stderr);
+                report.error("--error-limit needs a number");
                 return kExitInputError;
             }
             o.slangArgs.emplace_back(arg);
@@ -528,7 +533,7 @@ int parseArgs(int argc, char** argv, Options& o) {
             else
                 o.plusargs.emplace_back(arg);
         } else if (arg.starts_with('-')) {
-            std::fprintf(stderr, "kirimasim: error: unknown option '%s'\n", argv[i]);
+            report.error("unknown option '%s'", argv[i]);
             printUsage(stderr);
             return kExitInputError;
         } else if (o.command.empty() && o.slangArgs.empty() && arg == "parse") {
@@ -538,25 +543,22 @@ int parseArgs(int argc, char** argv, Options& o) {
         }
     }
     if (!o.sirFile.empty() && (!o.slangArgs.empty() || !o.command.empty())) {
-        std::fputs(
-            "kirimasim: error: --load-sir cannot take source files, frontend options or parse\n",
-            stderr);
+        report.error("--load-sir cannot take source files, frontend options or parse");
         return kExitInputError;
     }
     if (o.dumpSir == DumpFormat::Canonical && (o.statsJson || !o.command.empty())) {
-        std::fputs("kirimasim: error: --dump-sir=1 cannot be combined with --stats=json or parse\n",
-                   stderr);
+        report.error("--dump-sir=1 cannot be combined with --stats=json or parse");
         return kExitInputError;
     }
     o.islands = o.islandSwitch.value_or(true);
     if (!o.tierReport.empty() &&
         (!o.command.empty() || o.dumpSir || o.raceCount || o.raceRecord >= 0)) {
-        std::fputs("kirimasim: error: --report-tier requires a single simulation\n", stderr);
+        report.error("--report-tier requires a single simulation");
         return kExitInputError;
     }
     if (!o.fusionReport.empty() &&
         (!o.command.empty() || o.dumpSir || o.raceCount || o.raceRecord >= 0)) {
-        std::fputs("kirimasim: error: --report-fusion requires a single simulation\n", stderr);
+        report.error("--report-fusion requires a single simulation");
         return kExitInputError;
     }
     return -1;
@@ -581,11 +583,13 @@ void configureVpi(kirimasim::kernel::Context& context, const Options& o, int pre
     argv.insert(argv.end(), o.original.begin(), o.original.end());
     context.vpi().configure(std::move(argv), versionText(), precision);
 }
-int runParse(kirimasim::kernel::Context& context, const Options& o) {
+int runParse(kirimasim::kernel::Context& context, const Options& o, RunResult& report) {
     if (!o.vpiFiles.empty()) {
+        report.stage = "elaboration";
         const auto declarations = foreignDeclarations(context);
         const auto result = kirimasim::front::compile(
             o.slangArgs, {.foreignRoutines = declarations, .foreignEnabled = true});
+        report.observe(result);
         std::fputs(result.diagnostics.c_str(), stderr);
         if (!result.verifyErrors.empty()) {
             std::fputs(result.verifyErrors.c_str(), stderr);
@@ -596,18 +600,21 @@ int runParse(kirimasim::kernel::Context& context, const Options& o) {
         const auto prepared =
             kirimasim::vm::run(*result.verified, context, {.vpiCompileOnly = true});
         if (!prepared.error.empty()) {
-            std::fprintf(stderr, "kirimasim: error: VPI: %s\n", prepared.error.c_str());
+            report.error("VPI: %s", prepared.error.c_str());
             return kExitInputError;
         }
-        return prepared.reason == kirimasim::kernel::EndReason::Quiescent ? kExitOk
-                                                                          : kExitInputError;
+        if (prepared.reason == kirimasim::kernel::EndReason::Quiescent) return kExitOk;
+        report.remember("input", kirimasim::kernel::endReasonName(prepared.reason));
+        return kExitInputError;
     }
 
     if (o.slangArgs.empty()) {
-        std::fputs("kirimasim: error: parse needs at least one file\n", stderr);
+        report.error("parse needs at least one file");
         return kExitInputError;
     }
+    report.stage = "elaboration";
     const auto result = kirimasim::front::parseAndElaborate(o.slangArgs);
+    report.observe(result);
     std::fputs(result.diagnostics.c_str(), stderr);
 
     auto& counters = context.counters();
@@ -639,10 +646,11 @@ int exitCode(kirimasim::kernel::EndReason r) {
     return 3;
 }
 
-int readDesign(const Options& o, std::optional<kirimasim::sir::VerifiedDesign>& verified) {
+int readDesign(const Options& o, std::optional<kirimasim::sir::VerifiedDesign>& verified,
+               RunResult& report) {
     std::ifstream input(o.sirFile, std::ios::binary);
     if (!input) {
-        std::fprintf(stderr, "kirimasim: error: cannot open SIR file '%s'\n", o.sirFile.c_str());
+        report.error("cannot open SIR file '%s'", o.sirFile.c_str());
         return kExitInputError;
     }
     std::string text;
@@ -651,19 +659,18 @@ int readDesign(const Options& o, std::optional<kirimasim::sir::VerifiedDesign>& 
         input.read(chunk.data(), chunk.size());
         const auto count = static_cast<std::size_t>(input.gcount());
         if (count > kirimasim::sir::kMaxTextV1Bytes - text.size()) {
-            std::fputs("kirimasim: error: SIR text size limit exceeded\n", stderr);
+            report.error("SIR text size limit exceeded");
             return kExitInputError;
         }
         text.append(chunk.data(), count);
     } while (input);
     if (input.bad() || !input.eof()) {
-        std::fprintf(stderr, "kirimasim: error: cannot read SIR file '%s'\n", o.sirFile.c_str());
+        report.error("cannot read SIR file '%s'", o.sirFile.c_str());
         return kExitInputError;
     }
     auto parsed = kirimasim::sir::parse1(text);
     for (const auto& error : parsed.errors)
-        std::fprintf(stderr, "kirimasim: error: %s: %s: %s\n", o.sirFile.c_str(),
-                     error.where.c_str(), error.message.c_str());
+        report.error("%s: %s: %s", o.sirFile.c_str(), error.where.c_str(), error.message.c_str());
     if (!parsed.verified) return kExitInputError;
     const auto& design = parsed.verified->design();
     for (const auto& [missing, option] :
@@ -674,8 +681,7 @@ int readDesign(const Options& o, std::optional<kirimasim::sir::VerifiedDesign>& 
                     "--init-values"},
           std::pair{!o.vpiFiles.empty() && !design.foreignReflection, "--vpi"}}) {
         if (missing) {
-            std::fprintf(stderr, "kirimasim: error: saved SIR lacks instrumentation for %s\n",
-                         option);
+            report.error("saved SIR lacks instrumentation for %s", option);
             return kExitInputError;
         }
     }
@@ -684,16 +690,17 @@ int readDesign(const Options& o, std::optional<kirimasim::sir::VerifiedDesign>& 
 }
 
 int prepareDesign(kirimasim::kernel::Context& context, const Options& o,
-                  std::optional<kirimasim::sir::VerifiedDesign>& verified) {
+                  std::optional<kirimasim::sir::VerifiedDesign>& verified, RunResult& report) {
     if (!o.sirFile.empty()) {
+        report.stage = "sir_load";
         if (o.preserve == Options::Preserve::Ports) {
-            std::fputs("kirimasim: error: use --preserve=ports when compiling source; saved SIR "
-                       "retains those marks\n",
-                       stderr);
+            report.error("use --preserve=ports when compiling source; saved SIR "
+                         "retains those marks");
             return kExitInputError;
         }
-        return readDesign(o, verified);
+        return readDesign(o, verified, report);
     }
+    report.stage = "elaboration";
     const auto declarations = foreignDeclarations(context);
     auto compiled = kirimasim::front::compile(
         o.slangArgs, {.foreignRoutines = declarations,
@@ -701,6 +708,7 @@ int prepareDesign(kirimasim::kernel::Context& context, const Options& o,
                       .condX = o.condX != kirimasim::vm::CondXMode::Off,
                       .initValues = o.initValues != kirimasim::vm::InitValuesMode::X,
                       .preservePorts = o.preserve == Options::Preserve::Ports});
+    report.observe(compiled);
     std::fputs(compiled.diagnostics.c_str(), stderr);
     if (!compiled.verifyErrors.empty()) {
         std::fputs(compiled.verifyErrors.c_str(), stderr);
@@ -710,9 +718,9 @@ int prepareDesign(kirimasim::kernel::Context& context, const Options& o,
     return verified ? kExitOk : kExitInputError;
 }
 
-int runDesign(kirimasim::kernel::Context& context, const Options& o) {
+int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& report) {
     if (o.slangArgs.empty() && o.sirFile.empty()) {
-        std::fputs("kirimasim: error: no input files\n", stderr);
+        report.error("no input files");
         printUsage(stderr);
         return kExitInputError;
     }
@@ -736,8 +744,9 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o) {
     }
 
     std::optional<kirimasim::sir::VerifiedDesign> verified;
-    if (const int code = prepareDesign(context, o, verified); code != kExitOk) return code;
+    if (const int code = prepareDesign(context, o, verified, report); code != kExitOk) return code;
     if (!verified) {
+        report.remember("internal", "successful input preparation returned no design");
         std::fputs("kirimasim: internal error: successful input preparation returned no design\n",
                    stderr);
         return kExitInternalError;
@@ -753,8 +762,13 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o) {
                 marked.slots[kirimasim::sir::physicalSlot(marked, name.slot).index()].flags |=
                     kirimasim::sir::kObservable;
             }
-        verified = kirimasim::sir::verifyDesign(std::move(marked)).verified;
-        if (!verified) return kExitInternalError;
+        auto checked = kirimasim::sir::verifyDesign(std::move(marked));
+        verified = std::move(checked.verified);
+        if (!verified) {
+            report.remember("internal", checked.errors.empty() ? "marked design verification failed"
+                                                               : checked.errors.front().message);
+            return kExitInternalError;
+        }
     }
     // The size of the SIR (PERFORMANCE.md 3.2).
     const kirimasim::sir::Design& d = verified->design();
@@ -774,7 +788,15 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o) {
                          d.process(race.reader).name.c_str(), location(race.read).c_str(),
                          race.edge == kirimasim::sir::Edge::Pos ? "posedge" : "negedge",
                          d.slot(race.clock).name.c_str());
-        if (error && !races.empty()) return kExitInputError;
+        if (error && !races.empty()) {
+            const auto& race = races.front();
+            report.first = kirimasim::front::InputError{
+                "blocking write to " + d.slot(race.slot).name + " and read on the same clock edge",
+                race.write.file < d.sources.size() ? d.sources[race.write.file] : "",
+                race.write.line, race.write.column};
+            report.errorKind = "input";
+            return kExitInputError;
+        }
     }
     std::uint64_t blocks = 0;
     std::uint64_t instrs = 0;
@@ -801,21 +823,21 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o) {
     kirimasim::driver::IslandModules modules;
     if (!o.dumpSir && table && o.islands &&
         (o.native.tier != kirimasim::driver::Tier::Vm || o.native.check)) {
+        report.stage = "native_build";
         const auto error = modules.prepare(*verified, *table, o.native, o.maxSteps, o.boundsCheck,
                                            !o.vpiFiles.empty());
         if (!error.empty()) {
-            std::fprintf(stderr, "kirimasim: error: %s\n", error.c_str());
+            report.error("%s", error.c_str());
             return kExitInputError;
         }
     }
     if (!o.islandReport.empty()) {
-        std::ofstream report(o.islandReport);
-        report << kirimasim::analysis::islandReport(d, table ? &*table : nullptr,
+        std::ofstream stream(o.islandReport);
+        stream << kirimasim::analysis::islandReport(d, table ? &*table : nullptr,
                                                     modules.unsupported(), iterations);
-        report.close();
-        if (!report) {
-            std::fprintf(stderr, "kirimasim: error: cannot write island report %s\n",
-                         o.islandReport.c_str());
+        stream.close();
+        if (!stream) {
+            report.error("cannot write island report %s", o.islandReport.c_str());
             return kExitInputError;
         }
     }
@@ -824,20 +846,19 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o) {
         if (!o.vpiFiles.empty()) {
             const auto prepared = kirimasim::vm::run(*verified, context, {.vpiCompileOnly = true});
             if (!prepared.error.empty()) {
-                std::fprintf(stderr, "kirimasim: error: VPI: %s\n", prepared.error.c_str());
+                report.error("VPI: %s", prepared.error.c_str());
                 return kExitInputError;
             }
         }
         if (o.dumpSir == DumpFormat::Canonical) {
             const auto text = kirimasim::sir::print1(*verified);
             if (!text) {
-                std::fputs("kirimasim: error: design cannot be represented in SIR format 1\n",
-                           stderr);
+                report.error("design cannot be represented in SIR format 1");
                 return kExitInputError;
             }
             if (std::fwrite(text->data(), 1, text->size(), stdout) != text->size() ||
                 std::fflush(stdout) != 0) {
-                std::fputs("kirimasim: error: cannot write SIR output\n", stderr);
+                report.error("cannot write SIR output");
                 return kExitInputError;
             }
         } else {
@@ -851,9 +872,8 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o) {
     if (!o.maxTime.empty()) {
         const auto ticks = kirimasim::sir::parseTimeTicks(o.maxTime, precision);
         if (!ticks) {
-            std::fprintf(stderr,
-                         "kirimasim: error: --max-time=%s is too large for the time precision %s\n",
-                         o.maxTime.c_str(), kirimasim::sir::timeExponentText(precision).c_str());
+            report.error("--max-time=%s is too large for the time precision %s", o.maxTime.c_str(),
+                         kirimasim::sir::timeExponentText(precision).c_str());
             return kExitInputError;
         }
         limits.maxTime = *ticks;
@@ -914,20 +934,22 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o) {
     RaceFile trace(nullptr, std::fclose), input(nullptr, std::fclose);
     std::optional<kirimasim::driver::RaceTrace> recorder;
     std::optional<kirimasim::driver::RaceFiles> raceFiles;
-    if ((!o.raceDirectory.empty()) != (o.raceRecord >= 0)) return kExitInputError;
-    if ((o.raceCount && o.raceRecord >= 0) || (o.racePipe && o.raceRecord < 0))
+    if ((!o.raceDirectory.empty()) != (o.raceRecord >= 0) || (o.raceCount && o.raceRecord >= 0) ||
+        (o.racePipe && o.raceRecord < 0)) {
+        report.remember("command_line", "inconsistent race replay options");
         return kExitInputError;
+    }
     kirimasim::driver::RaceInput inputState;
     if (o.raceCount || o.raceRecord >= 0) {
         trace.reset(o.raceRecord >= 0 ? fdopen(dup(o.raceRecord), "wb") : std::tmpfile());
         if (o.raceCount) input.reset(std::tmpfile());
         if (!trace || (o.raceCount && !input)) {
-            std::fputs("kirimasim: error: cannot open race recording\n", stderr);
+            report.error("cannot open race recording");
             return kExitInputError;
         }
         raceFiles.emplace(o.raceDirectory);
         if (!raceFiles->error().empty()) {
-            std::fprintf(stderr, "kirimasim: error: %s\n", raceFiles->error().c_str());
+            report.error("%s", raceFiles->error().c_str());
             return kExitInputError;
         }
         context.files().setPathResolver(&kirimasim::driver::RaceFiles::resolve, &*raceFiles);
@@ -935,8 +957,7 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o) {
         context.scheduler().setRaceHook(recorder->hook());
         context.output().setRaceScheduler(&context.scheduler());
         if (input && !kirimasim::driver::snapshotInput(stdin, input.get(), inputState)) {
-            std::fputs("kirimasim: error: cannot snapshot standard input for race exploration\n",
-                       stderr);
+            report.error("cannot snapshot standard input for race exploration");
             return kExitInputError;
         }
         if (inputState.offset < 0) context.files().recordInput(input.get());
@@ -944,14 +965,18 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o) {
         if (o.raceRecord >= 0) context.scheduler().setRaceOrder(o.raceSeed, o.raceNba);
     }
     if (!o.fusionReport.empty()) context.scheduler().enableFusionReport();
+    report.stage = "simulation";
+    report.precision = precision;
     const auto result = kirimasim::vm::run(*verified, context, run);
+    report.reason = result.reason;
+    if (result.reason == k::EndReason::Internal) report.remember("internal", result.error);
     if (!o.fusionReport.empty()) {
         const auto& scheduler = context.scheduler();
         const auto& counts = scheduler.fusionCounts();
-        std::ofstream report(o.fusionReport);
-        report << "{\"schema\":1,\"regions\":[";
+        std::ofstream stream(o.fusionReport);
+        stream << "{\"schema\":1,\"regions\":[";
         if (const auto island = scheduler.fusionRegion(); island != UINT32_MAX) {
-            report << "{\"id\":" << island << ",\"fused_calls\":" << counts.calls
+            stream << "{\"id\":" << island << ",\"fused_calls\":" << counts.calls
                    << ",\"fused_member_evals\":" << counts.members
                    << ",\"direct_writes\":" << counts.writes
                    << ",\"observer_fallbacks\":" << counts.observerFallbacks
@@ -960,23 +985,21 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o) {
                    << ",\"fallbacks\":{\"scheduling\":" << counts.schedulingFallbacks
                    << ",\"observation\":" << counts.observerFallbacks << "}}";
         }
-        report << "]}\n";
-        report.close();
-        if (!report) {
-            std::fprintf(stderr, "kirimasim: error: cannot write fusion report %s\n",
-                         o.fusionReport.c_str());
+        stream << "]}\n";
+        stream.close();
+        if (!stream) {
+            report.error("cannot write fusion report %s", o.fusionReport.c_str());
             return kExitInputError;
         }
     }
     if (!o.tierReport.empty()) {
-        std::ofstream report(o.tierReport);
-        if (report)
-            kirimasim::driver::writeTierReport(report, d, table ? &*table : nullptr, modules,
+        std::ofstream stream(o.tierReport);
+        if (stream)
+            kirimasim::driver::writeTierReport(stream, d, table ? &*table : nullptr, modules,
                                                tierCounts);
-        report.close();
-        if (!report) {
-            std::fprintf(stderr, "kirimasim: error: cannot write tier report %s\n",
-                         o.tierReport.c_str());
+        stream.close();
+        if (!stream) {
+            report.error("cannot write tier report %s", o.tierReport.c_str());
             return kExitInputError;
         }
     }
@@ -988,26 +1011,23 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o) {
         inputState.ended = context.files().inputEnded();
         context.files().recordInput(nullptr);
         if (context.files().missingReplayInput()) {
-            std::fputs(
-                "kirimasim: error: replay requires more input than the recorded pipe supplied\n",
-                stderr);
+            report.error("replay requires more input than the recorded pipe supplied");
             return kExitInternalError;
         }
         context.files().setPathResolver(nullptr, nullptr);
         if (!raceFiles || !raceFiles->error().empty()) {
-            std::fprintf(stderr, "kirimasim: error: %s\n",
-                         raceFiles ? raceFiles->error().c_str() : "missing race files");
+            report.error("%s", raceFiles ? raceFiles->error().c_str() : "missing race files");
             return kExitInternalError;
         }
         if (!recorder->flush() ||
             (input && (std::ferror(input.get()) || std::fflush(input.get())))) {
-            std::fputs("kirimasim: error: race recording failed\n", stderr);
+            report.error("race recording failed");
             return kExitInputError;
         }
         if (o.raceCount && !kirimasim::driver::exploreRaces(
                                o.executable, o.original, d, trace.get(), input.get(), o.raceCount,
                                o.raceSeed, raceFiles->baseline().string(), inputState)) {
-            std::fputs("kirimasim: error: race replay did not produce a complete trace\n", stderr);
+            report.error("race replay did not produce a complete trace");
             return kExitInternalError;
         }
     }
@@ -1065,29 +1085,23 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o) {
     return exitCode(reason);
 }
 
-int run(int argc, char** argv) {
-    Options o;
-    if (const int code = parseArgs(argc, argv, o); code >= 0) return code;
-
-    // The CLI's destinations: standard output and standard error (CLI.md 3);
-    // STDIN reads standard input (SYSTEM_TASKS.md 6.3).
-    kirimasim::kernel::Context context(kirimasim::kernel::OutputDestinations{stdout, stderr},
-                                       stdin);
+int run(kirimasim::kernel::Context& context, const Options& o, RunResult& report) {
+    if (!o.vpiFiles.empty()) report.stage = "vpi_load";
     if (const auto error = kirimasim::driver::loadVpi(context, o.vpiFiles); !error.empty()) {
-        std::fprintf(stderr, "kirimasim: error: VPI: %s\n", error.c_str());
+        report.error("VPI: %s", error.c_str());
         return context.scheduler().reason() == kirimasim::kernel::EndReason::ResourceLimit
                    ? 6
                    : kExitInputError;
     }
     context.output().setAutoFlush(o.autoFlush);
     context.scheduler().setStopAction(o.stopAction);
-    const int code = o.command == "parse" ? runParse(context, o) : runDesign(context, o);
+    int code = o.command == "parse" ? runParse(context, o, report) : runDesign(context, o, report);
     if (o.statsJson) {
         // The JSON is the last line of stdout (PERFORMANCE.md 3.1).
         if (!context.output().atLineStart()) std::fputc('\n', stdout);
         std::fputs(context.counters().toJson().c_str(), stdout);
     }
-    if (code == kExitOk && o.failOnError && context.reports().error != 0) return 1;
+    if (code == kExitOk && o.failOnError && context.reports().error != 0) code = 1;
     return code;
 }
 
@@ -1106,65 +1120,64 @@ std::size_t stackBytes(std::uint64_t depth) {
 }
 
 struct Job {
-    int argc;
-    char** argv;
+    const Options& options;
+    RunResult& report;
+    std::optional<kirimasim::kernel::Context> context;
     int code = kExitInternalError;
 };
 
 void runJob(Job& job) {
     try {
-        job.code = run(job.argc, job.argv);
+        // The CLI destinations (CLI.md 3, SYSTEM_TASKS.md 6.3).
+        job.context.emplace(kirimasim::kernel::OutputDestinations{stdout, stderr}, stdin);
+        job.code = run(*job.context, job.options, job.report);
     } catch (const std::bad_alloc&) {
-        // Memory ran out outside the run, while compiling: the same reason
-        // and code as in the run (CLI.md 2.7), not a fault of kirimasim.
         std::fputs("kirimasim: error: the memory for the run ran out\n", stderr);
         job.code = kExitResourceLimit;
+        job.report.reason = kirimasim::kernel::EndReason::ResourceLimit;
     } catch (const std::exception& e) {
         std::fprintf(stderr, "kirimasim: internal error: %s\n", e.what());
+        job.report.remember("internal", e.what());
+        job.report.reason = kirimasim::kernel::EndReason::Internal;
     } catch (...) {
         std::fputs("kirimasim: internal error: unknown exception\n", stderr);
+        job.report.remember("internal", "unknown exception");
+        job.report.reason = kirimasim::kernel::EndReason::Internal;
     }
 }
 
 }  // namespace
 
 int main(int argc, char** argv) {
-    // The thread's stack is sized by --max-call-depth, read here, before
-    // the thread that reads the other options starts.
-    std::uint64_t depth = kirimasim::vm::kDefaultCallDepth;
-    for (int i = 1; i < argc; ++i)
-        if (std::string_view(argv[i]).starts_with("--max-call-depth=") &&
-            !parseCallDepth(argv[i], depth))
-            return kExitInputError;
-    const std::size_t stack = stackBytes(depth);
-    Job job{argc, argv};
+    Options options;
+    RunResult report;
+    if (const int code = parseArgs(argc, argv, options, report); code >= 0)
+        return report.finish(code, options.original, options.seed);
+    const auto depth = options.maxCallDepth;
+    const auto stack = stackBytes(depth);
+    Job job{options, report};
     pthread_attr_t attr;
     pthread_t thread;
-    bool started = stack != 0 && pthread_attr_init(&attr) == 0;
-    started = started && pthread_attr_setstacksize(&attr, stack) == 0 &&
-              pthread_create(
-                  &thread, &attr,
-                  [](void* j) -> void* {
-                      runJob(*static_cast<Job*>(j));
-                      return nullptr;
-                  },
-                  &job) == 0;
-    if (stack != 0) pthread_attr_destroy(&attr);
-    if (!started && depth != kirimasim::vm::kDefaultCallDepth) {
-        std::fprintf(stderr,
-                     "kirimasim: error: --max-call-depth=%llu needs a larger stack than the "
-                     "system gives a thread\n",
-                     static_cast<unsigned long long>(depth));
-        return kExitInputError;
-    }
+    const bool initialized = stack != 0 && pthread_attr_init(&attr) == 0;
+    const bool started = initialized && pthread_attr_setstacksize(&attr, stack) == 0 &&
+                         pthread_create(
+                             &thread, &attr,
+                             [](void* j) -> void* {
+                                 runJob(*static_cast<Job*>(j));
+                                 return nullptr;
+                             },
+                             &job) == 0;
+    if (initialized) pthread_attr_destroy(&attr);
     if (!started) {
-        // The system's refusal, not a fault of kirimasim (RUNTIME_ABI.md 5).
-        std::fprintf(stderr,
-                     "kirimasim: error: the system gives no thread a stack of %zu MiB for the "
-                     "run\n",
-                     stack >> 20);
-        return kExitInputError;
+        if (depth != kirimasim::vm::kDefaultCallDepth)
+            report.error(
+                "--max-call-depth=%llu needs a larger stack than the system gives a thread",
+                static_cast<unsigned long long>(depth));
+        else
+            report.error("the system gives no thread a stack of %zu MiB for the run", stack >> 20);
+        return report.finish(kExitInputError, options.original, options.seed);
     }
     pthread_join(thread, nullptr);
-    return job.code;
+    return report.finish(job.code, options.original, options.seed,
+                         job.context ? &*job.context : nullptr);
 }

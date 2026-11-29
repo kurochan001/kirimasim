@@ -6,6 +6,8 @@
 #include <cstddef>
 #include <string>
 
+#include "kirimasim/front/front.h"
+
 namespace slang {
 class DiagnosticEngine;
 namespace ast {
@@ -20,6 +22,7 @@ namespace kirimasim::front {
 
 struct DriverCheckResult {
     std::size_t numErrors = 0;
+    std::optional<InputError> firstError;
     std::string diagnostics;
 };
 
