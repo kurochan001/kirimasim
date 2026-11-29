@@ -328,6 +328,34 @@ endmodule
     return failures
 
 
+def check_severity_exit(exe):
+    """Only executed $error tasks promote an otherwise successful simulation."""
+    cases = [
+        ('$error("earlier"); #2; $finish;', [], "finish", 0, 1),
+        ('assert #0 (0); #1;', [], "quiescent", 0, 1),
+        ('a: assert #0 (0); disable a; #1;', [], "quiescent", 0, 0),
+        ('$warning("warn"); $info("info");', [], "quiescent", 0, 0),
+        ('$error("earlier"); #5;', ["--max-time=2ns"], "time_limit", 4, 4),
+        ('$error("earlier"); #5;', ["--max-time=2ns", "--max-time-ok"], "time_limit", 0, 1),
+    ]
+    failures = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        source = Path(tmp) / "severity.sv"
+        for body, flags, reason, default_code, fail_code in cases:
+            source.write_text(f'module top; initial begin {body} end final $display("final"); endmodule')
+            for tier in ("vm", "native"):
+                for policy, expected in (([], default_code), (["--fail-on-error"], fail_code)):
+                    p = bounded_run.run([exe, f"--tier={tier}", "--cache-dir=cache", "--stats=json",
+                                         *flags, *policy, str(source)], cwd=tmp)
+                    lines = p.stdout.splitlines()
+                    if (p.returncode != expected or lines[:-1] != ["final"] or
+                            json.loads(lines[-1]).get("sim.end_reason") != reason):
+                        print(f"severity exit: {body} {tier} {flags} {policy}: {p.returncode}\n"
+                              f"{p.stdout}{p.stderr}", file=sys.stderr)
+                        failures += 1
+    return failures
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--kirimasim", required=True, help="path to the kirimasim executable")
@@ -417,6 +445,7 @@ endmodule''')
                 print(f"--- stdout ---\n{proc.stdout}--- stderr ---\n{proc.stderr}", file=sys.stderr)
 
     failures += check_fst_cli(args.kirimasim, reader)
+    failures += check_severity_exit(args.kirimasim)
 
     # --stats=json puts one JSON object on the last line of stdout, with the
     # end reason as text (PERFORMANCE.md 3.1).

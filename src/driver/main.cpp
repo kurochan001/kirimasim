@@ -98,7 +98,8 @@ void printUsage(std::FILE* out) {
                "         --max-scc-iter=<n>, --max-call-depth=<n>, --seed=<n>, --dump-sir[=0|1],\n"
                "         --stats=json, --mintypmax=min|typ|max, --bounds-check=off|warn,\n"
                "         --cond-x=off|warn|error, --init-values=x|zero|one|random, --autoflush,\n"
-               "         --stop=finish|ignore|error, --max-wall-time=<seconds>, --max-procs=<n>,\n"
+               "         --stop=finish|ignore|error, --fail-on-error, --max-wall-time=<seconds>, "
+               "--max-procs=<n>,\n"
                "         --race-check=<n>, --race-seed=<n>, --race-nba, --public=<pattern>,\n"
                "         --preserve=none|ports|all,\n"
                "         --tier=vm|auto|native, --tier-check, --state=2|4, --cxx=<compiler>, "
@@ -154,6 +155,7 @@ struct Options {
     std::string sirFile;
     std::string maxTime;  // as given; converted once the time precision is known
     bool maxTimeOk = false;
+    bool failOnError = false;
     std::uint64_t maxZeroDelay = 1000000;  // the defaults of CLI.md 2.6; 0: no limit
     std::uint64_t maxSlotEvents = 100000000;
     std::uint64_t maxSteps = 1000000000;
@@ -234,6 +236,8 @@ int parseArgs(int argc, char** argv, Options& o) {
             if (!parseCallDepth(arg, o.maxCallDepth)) return kExitInputError;
         } else if (arg == "--stats=json") {
             o.statsJson = true;
+        } else if (arg == "--fail-on-error") {
+            o.failOnError = true;
         } else if (arg == "--autoflush") {
             o.autoFlush = true;
         } else if (arg.starts_with("--stop=")) {
@@ -1083,6 +1087,7 @@ int run(int argc, char** argv) {
         if (!context.output().atLineStart()) std::fputc('\n', stdout);
         std::fputs(context.counters().toJson().c_str(), stdout);
     }
+    if (code == kExitOk && o.failOnError && context.reports().error != 0) return 1;
     return code;
 }
 
