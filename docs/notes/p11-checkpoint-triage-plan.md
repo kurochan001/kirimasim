@@ -21,6 +21,7 @@ The triage workflows that use these features (grouping failures, rerunning with 
 
 - All state belongs to the Context; there are no mutable globals, statics or singletons (`CLAUDE.md`, "C++ versions and prohibitions"). Saving the Context therefore saves the simulation, with the exceptions listed under "External state".
 - [P9](p9-simulation-control-plan.md) defines where a simulation may pause. Checkpoints are taken only at time-slot boundaries, where no region is in progress and every queue is in a defined state.
+- State that the kernel derives from the design and the Context at start-up is not saved; it is made again on restore: the analysis tables, the native module, the bindings of generated store sites and fused regions to a Context (RUNTIME_ABI, services 19 and 20), and observation generations. A restored Context starts with fresh bindings, as a new Context does (added 2026-11-29).
 
 ## Two kinds of snapshot
 
@@ -52,7 +53,16 @@ A branch that changes nothing gives the same output, waveforms (after the restor
 
 ## Per-slot state digest
 
-`--state-digest=<file>` writes, at time-slot boundaries, the simulation time and a SHA-256 of the saved form of the Context (the same form as a checkpoint, without external state). How often (every slot, or every N slots) is set by an option listed in CLI.md. Two runs whose digests agree up to a time have the same state up to that time; the first slot where they differ is where to look. This uses the SHA-256 that `analysis` already has.
+`--state-digest=<file>` writes, at time-slot boundaries, the simulation time and a SHA-256 of the logical state of the Context (defined below). How often (every slot, or every N slots) is set by an option listed in CLI.md. Two runs whose digests agree up to a time have the same logical state up to that time; the first slot where they differ is where to look. This uses the SHA-256 that `analysis` already has.
+
+### What the digest covers
+
+Changed on 2026-11-29 by the [review of the way forward from P4](p4-onward-review-2026-11-29.md). Before, the digest was taken over the saved form of a checkpoint without external state; that form cannot serve two of the comparisons listed under "Uses".
+
+- **Logical state only.** The digest is taken over the logical state, written in an order that depends neither on the tier nor on addresses: the values of slots in the order of SIR's slot numbers, the pending NBAs and scheduled events by time, region and order, the container and object heap in the order a checkpoint writes it, and the RNG states. The frames of suspended processes are not in it: the VM and generated code lay them out differently, so with frames the digests of tier 1 and tier 2 would differ from the first suspended process on. Frames are covered by the restore tests of M1 and M2.
+- **Signals without storage.** A signal that a fused island keeps without storage of its own ([P8 preparation 4a](p8-preparation.md#p4)) has a stored value on one tier and none on the other. The M4 proposal decides whether such a signal is given its value for the digest, or is left out on every tier with the omission recorded in the digest file, so that two files are compared only when they cover the same signals.
+- **A scope for comparing designs.** Two versions of the RTL do not have the same slots, so their digests of the whole state differ from time 0 and say nothing. `--state-digest-scope=<hierarchical path>` (repeatable; the name is a draft for CLI.md) limits the digest to the nets and variables declared under the named instances, taken by hierarchical name and not by slot number. Comparing two designs is meaningful only over a scope whose declarations are the same in both. The digest file records the scope and the number of signals it covers, and a tool refuses to compare files whose scopes differ.
+- **Cost.** Hashing the whole state at every time slot costs time in proportion to the size of the design, not to its activity. M4 measures the cost on Ibex with the interval at one slot and at N slots, and decides between the interval alone and a digest that is updated only from the slots that changed.
 
 ## Milestones
 
@@ -61,7 +71,7 @@ A branch that changes nothing gives the same output, waveforms (after the restor
 | M1 | Saving and restoring the Context in tier 1: slots, scheduler queues, NBAs, delayed events, processes and VM frames, the container and object heap, strings, RNGs, `$monitor` and `$strobe` state, files and waveform state; the checkpoint file and its identity check; `--save-at=<time>` and `--restore=<file>` | On the fixed 25 circuits, Ibex and a chosen part of the test suite, a run saved at time T and restored gives the same output, waveforms after T and exit code as a run that was not interrupted; a checkpoint of another model is refused |
 | M2 | Tier 2: suspended native frames and the state of generated islands at slot boundaries, restored into the same native model | M1's criteria also with `--tier=native` |
 | M3 | In-process snapshots and P9 commands: `snapshot`, `branch` (a new process from a snapshot, with its own control socket), `save` and `restore` | A branch that changes nothing agrees with the original; branches run at the same time do not affect each other |
-| M4 | Branch changes (deposit, `force`, plusargs, the reseeding rule) and the per-slot state digest | Identical runs give identical digests; for an injected difference, the first differing slot is the slot of the injection |
+| M4 | Branch changes (deposit, `force`, plusargs, the reseeding rule) and the per-slot state digest | Identical runs give identical digests; for an injected difference, the first differing slot is the slot of the injection; tier 1 and tier 2 give identical digests on the fixed 25 circuits and Ibex; two designs that differ only outside a scope give identical digests of that scope; the cost of the digest is measured and recorded |
 | M5 | VPI save and restart callbacks with `vpi_put_data` and `vpi_get_data`, and the DPI-C rule of P5 | A plugin's data survives a save and a restore, in a matrix over callbacks and data sizes |
 
 M1 needs P9's pause points (P9 M1) and P4's frames; M2 needs P4's native frames; M5 needs P5's VPI and DPI-C.
@@ -70,9 +80,9 @@ M1 needs P9's pause points (P9 M1) and P4's frames; M2 needs P4's native frames;
 
 | Phase | Item | Why |
 | --- | --- | --- |
-| P4 | Suspended VM and native frames (pillar 1) have a described layout with no addresses that cannot be rebased, so that they can be written out and read back | M1 and M2 save processes suspended in either tier |
+| P4 | Suspended VM and native frames (pillar 1) have a described layout with no addresses that cannot be rebased, so that they can be written out and read back. The bindings that services 19 and 20 make for a Context can be made again from the design and the Context alone (the item on rebinding that the [fixed-store note](p4-fixed-variable-w.md) leaves open before P5) | M1 and M2 save processes suspended in either tier, and a restored Context binds anew |
 | P5 | The class heap (objects, handles as indices), mailboxes, semaphores and the RNG of each process and object can be written out; the DPI-C proposal states the rule for foreign state at a checkpoint | UVM testbenches are saved with these |
-| P6 | Under parallel execution, a snapshot is taken only after every thread has stopped at the time-slot boundary (the same barrier as P9's pause) | One consistent state |
+| P6 | Under parallel execution, a snapshot is taken only after every thread has stopped at the time-slot boundary (the same barrier as P9's pause), parked where it holds no lock that the child of `fork()` needs, the allocator's among them; where that cannot be shown, an in-process snapshot is refused and a checkpoint file is used | One consistent state. Only the calling thread exists in the child, so a lock held by another thread would never be released there |
 | P7 | The time and size of a checkpoint are measured on the UVM environments of P5 and P7 | The format must hold for large testbenches |
 
 These are added to the items of [Preparing P4–P7 for P8](p8-preparation.md) and of P9, and become part of a phase only through that phase's approved proposal.
@@ -87,7 +97,7 @@ These are added to the items of [Preparing P4–P7 for P8](p8-preparation.md) an
 ## Approvals this plan needs
 
 1. This plan and the P11 row of the README's phase table.
-2. The options `--save-at`, `--restore`, `--state-digest` and the digest interval in CLI.md.
+2. The options `--save-at`, `--restore`, `--state-digest`, `--state-digest-scope` and the digest interval in CLI.md.
 3. A new specification of the checkpoint (`docs/spec/CHECKPOINT_SPEC.md` with its Japanese version): what is saved, the file's schema, the identity check, and the rules for external state and branches.
 4. The reseeding rule in SYSTEM_TASKS 13 (M4).
 5. The VPI save and restart callbacks and `vpi_put_data` and `vpi_get_data` in VPI_SPEC (M5).
