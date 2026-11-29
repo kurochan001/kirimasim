@@ -73,6 +73,8 @@
 #include "kirimasim/kernel/wide.h"
 
 static_assert(__cplusplus == 202002L, "this file must be compiled as C++20");
+// A C callback takes the global struct tag. Its C++ caller must use that same type.
+static_assert(std::is_same_v<struct kirima_w4, kirimasim::kernel::W4>);
 
 namespace {
 using kirimasim::kernel::PatternValue;

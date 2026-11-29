@@ -3,14 +3,11 @@
 
 // Four-state 64-bit words and their fast bitwise operations.
 //
-// This header is part of the kernel's public interface. Generated code reads
-// it, so it must stay compilable as C++20.
+// C models and generated C++20 share the word type across the kernel ABI.
 
 #pragma once
 
-#include <cstdint>
-
-namespace kirimasim::kernel {
+#include <stdint.h>
 
 /// 64 four-state bits. Each bit position is encoded by the pair (a, b),
 /// with the same meaning as aval/bval in VPI s_vpi_vecval and DPI
@@ -22,10 +19,17 @@ namespace kirimasim::kernel {
 ///     1   | 1 | 0
 ///     Z   | 0 | 1
 ///     X   | 1 | 1
-struct W4 {
-    std::uint64_t a;
-    std::uint64_t b;
-};
+typedef struct kirima_w4 {
+    uint64_t a;
+    uint64_t b;
+} kirima_w4;
+
+#ifdef __cplusplus
+#include <cstdint>
+
+namespace kirimasim::kernel {
+
+using W4 = ::kirima_w4;
 
 /// Bitwise AND of two four-state words.
 ///
@@ -42,3 +46,4 @@ inline W4 and4(W4 x, W4 y) {
 }
 
 }  // namespace kirimasim::kernel
+#endif

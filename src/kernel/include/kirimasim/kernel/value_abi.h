@@ -2,19 +2,14 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 /* Service 1, version 1 of kirima_kernel_api.query_service (RUNTIME_ABI 4.2).
- * C and C++ see the same POD layout. The C++ spelling preserves W4's native
- * type, so a kernel operation can directly use the caller's storage. */
+ * The shared word type lets kernel operations use the caller's storage. */
 #pragma once
 #include <stdint.h>
 
-#ifdef __cplusplus
 #include "kirimasim/kernel/w4.h"
-using kirima_w4 = kirimasim::kernel::W4;
+
+#ifdef __cplusplus
 extern "C" {
-#else
-typedef struct kirima_w4 {
-    uint64_t a, b;
-} kirima_w4;
 #endif
 
 #define KIRIMA_SERVICE_VALUE 1u
