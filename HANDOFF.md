@@ -1,0 +1,108 @@
+# Work order for Claude Code, 2026-11-29
+
+[日本語](HANDOFF.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
+
+Written on 2026-11-29 at the maintainer's request, at commit `4c1f6610`, by the session that wrote the review and the three proposals named below (Claude Fable 5.2, working in a cloud workspace without the measurement inputs). It tells the Claude Code session that continues on the maintainer's machine what is approved, what to do next and where to stop. It names no private paths, machines or people.
+
+When this file and a rule differ, the rule holds: [CLAUDE.md](CLAUDE.md), [AI_POLICY](docs/spec/AI_POLICY.md) and the specifications in `docs/spec/`. The maintainer's standing instructions in section 1 of the [handoff of 2026-11-14](docs/notes/claude-code-handoff-2026-11-14.md) still apply; three of them matter most here:
+
+- Stage files by name, and push only when the maintainer says so, after the full `python3 tools/local_ci.py` has passed on the commits to push. Attach its summary and read `gh run list`.
+- "おすすめで" approves the proposal it answers and nothing else. Never take it as approval of text for `docs/spec/`, of expected values or of anything you did not put to the maintainer.
+- A change under `docs/spec/`, or of an existing expected value, needs the maintainer's approval first and an `Approved-by` trailer; never infer one.
+
+## 1. What changed on 2026-11-29
+
+Thirteen commits, `a8b9205d` to `4c1f6610`. All are documents; no file under `src/`, `tests/` or `tools/` changed.
+
+| What | Where | State |
+| --- | --- | --- |
+| Review of P4 to P11 | [docs/notes/p4-onward-review-2026-11-29.md](docs/notes/p4-onward-review-2026-11-29.md) | Approved (its ten items). C1, C2 and C3 are not approved |
+| What the approval changed | [Roadmap, "Amendments approved on 2026-11-29"](docs/notes/p3-p7-roadmap-revision.md#amendments-2026-11-29), PERFORMANCE 2, TEST_SUITE (the 145 human checks) | Approved |
+| Four censuses of regions | [docs/notes/p4-region-censuses-proposal.md](docs/notes/p4-region-censuses-proposal.md) | Approved: a patch on a pinned base, thresholds as proposed. Not implemented |
+| P5.0, the inventory before minimal UVM | [docs/notes/p5-uvm-inventory-proposal.md](docs/notes/p5-uvm-inventory-proposal.md), [record of the runs](docs/measurements/2026-11-29/uvm-static-reach-probes.json) | Approved: items 1 to 3 and P5.1's three checkpoints. Not implemented |
+| P10 M1, the result file | [docs/notes/p10-m1-proposal.md](docs/notes/p10-m1-proposal.md); CLI.md 2.2, 2.3, 2.8, 5; SCHEDULER_SPEC 16.2; SYSTEM_TASKS 10.4 | Approved, specifications amended. Not implemented |
+| P10 and P11 plans | Result file for runs that end early; the state digest over logical state | Edited; the plans stay proposed, except P10 M1 |
+
+**What that session did not verify.** Take these as open until you have checked them.
+
+- Only the static steps of local CI ran (`check_banned`, `sir_schema_drift`, `sir_op_inventory`, `check_spdx`, `check_suite_files`, `check_global_state`, `check_expected_change`). No preset was built and no test ran.
+- The CI runs of `4da5bd3b` and `effd87cb`, the last commits that change `src/`, were replaced in the queue by later pushes. Whether a green run covers them is not confirmed.
+- The runs behind the P5.0 proposal used a build of the 0.3.0 release commit `b1ad0cb96a40`, not the head.
+- CLI.md 2.8 was written out in full from the tables of the P10 M1 proposal in the approval commit. The maintainer was asked to read it; if the implementation finds it unclear or wrong, propose an amendment and do not work around it.
+- The sister repositories were read, not changed.
+
+## 2. Before anything else
+
+1. Pull `main` and confirm that the head contains `4c1f6610`.
+2. Read `gh run list` for the head. If no green run covers `4da5bd3b` and `effd87cb`, say so before building on them.
+3. Run the full `python3 tools/local_ci.py` once on the head and report its summary. It is the baseline for everything below.
+4. Read the review, the roadmap's section of amendments, and the proposal of the task you start.
+
+## 3. Tasks
+
+Work on one task at a time. The order below is the recommended one; the maintainer chooses. At every **Stop**, report and wait.
+
+### T1. Implement P10 M1 (`--result`, `--fail-on-error`)
+
+- **Read:** the [proposal](docs/notes/p10-m1-proposal.md), CLI.md 2.2, 2.3, 2.8 and 5, SCHEDULER_SPEC 16.2, SYSTEM_TASKS 10.1 and 10.4.
+- **Stop first:** the kernel's call for a severity report is part of the kernel's boundary. Write its RUNTIME_ABI entry as a review diff and wait for approval before committing anything under `docs/spec/`.
+- **Do:**
+  1. `front` returns the first error as fields beside the text it returns today.
+  2. `kernel` gets the one place every tier calls for a severity report: it counts by severity and keeps the first error. The VM calls it; the lines on standard error stay as SYSTEM_TASKS 10.1 says.
+  3. `driver`: the two options, the stages, the writer with the atomic write, and the `--help` text.
+  4. `tests/cli/run_result_tests.py` with the cases of the proposal's table, and a unit test of the writer for code 3.
+  5. One CHANGELOG line in English and Japanese; the user and reference manuals; the P10 plan and the README's P10 row say "implemented".
+- **Done when:** every case of the table passes with the VM and with `--tier=native`; the files of the two tiers are equal apart from `timing` and `args`; no existing expected value and no PerfCount value changed; the full local CI passes.
+- **Not in scope:** M2 and M3 of the P10 plan, and counting a failing assertion that has an else.
+
+### T2. P5.0, items 1 to 3
+
+- **Read:** the [proposal](docs/notes/p5-uvm-inventory-proposal.md) and its [record](docs/measurements/2026-11-29/uvm-static-reach-probes.json); in kirimasim-uvm-tests, `docs/kirimasim-stages.md`, `third_party/uvm.lock` and `tools/run_kirimasim.py`.
+- **Do:**
+  1. Repeat the ten probes and the stage 0 run on a build of the head, and record the results beside the first record.
+  2. Write `docs/notes/p5-uvm-bringup.md` with its Japanese version: the pin by the fields of the lock file, links to the stages and short sets, how the suite is run against a local build, and the ledger of blockers by stage with its first row.
+  3. Turn the probes into a generated matrix in `tests/suite/` (place of the construct × what reaches it × kind of static member), with its generator in `tools/`, written anew, by the rules of TEST_SUITE for generators and with mutants.
+- **Stop:** the licence review is a person's. Leave its line in the note as "to be confirmed by the maintainer"; do not write that it was done.
+- **Not approved, do not start:** reporting several unsupported declarations in one run (item 4 of the proposal), and fetching the library in the nightly workflow.
+- **Next, only when the maintainer says:** the first blocker is an associative array indexed by a class handle (1800-2023 7.8.3), at `src/base/uvm_policy.svh:51:19` of the pinned library. Write a proposal first (the rule, the one place that implements it, the matrix), then stop.
+
+### T3. The census patch
+
+- **Read:** the [proposal](docs/notes/p4-region-censuses-proposal.md) and section 1.5 of the review.
+- **Do:** `tools/census/region-census.patch` against one named base commit, with a unit test per counter inside the patch; the equality checks against the unpatched build on the fixed 25; the runs on Ibex and the CVA6 synthesis view; the files under `docs/measurements/<date>/` and a note with the tables.
+- **Needs the maintainer's machine:** the saved SIR, the firmware and the reference binary of the P4 gate are prepared artifacts that are not in the repository ([P4 profile](docs/notes/p4-performance-profile.md)).
+- **Stop:** after the note. Read the results against the approved thresholds and report which of C1, C2 and C3 they call for; each rule changes only through its own proposal.
+- **Must hold:** nothing of the census reaches `main` except the patch file, the measurements and the note. A census whose run differs from the unpatched build is discarded.
+
+### T4. The tracked numbers of PERFORMANCE 2
+
+With the next Ibex series, and every one after it:
+
+- host instructions per simulated cycle beside the rungs R0 to R4 of the [review](docs/notes/p4-onward-review-2026-11-29.md#ladder);
+- for both engines, T(N) − T(1) and the ratio of the two differences, beside the approved ratio (the tools under `tools/` that time CoreMark need a run bounded to one cycle);
+- the share of island member evaluations that reach generated code on the CVA6 synthesis view, and the number of daily inputs with no generated call.
+
+The P4 gate and its protocol do not change.
+
+### T5. Proposals to write, then stop
+
+- A fallback narrower than the whole island (`codegen-unsupported`), before the island 0 work. It amends CODEGEN_SPEC.
+- A key in `docs/counts.json` and support in `tools/readme_counts.py` for the number of human checks completed (TEST_SUITE, "Share per P5 milestone").
+- CHANGELOG lines for what users can see on `main` since 0.3.0 and is not listed under Unreleased: `--report-fusion`, fused evaluation of bounded islands, the equal-store bypass of service 20 and the slang pin.
+
+### T6. The P4 work that was already planned
+
+- The four-arm comparison on island 4 (00/W/S/WS) and the island 0 step, as the [Ibex island plan](docs/notes/p4-ibex-island-plan.md) says. Afterwards the rule approved on 2026-11-29 applies: add up the measured savings on one build; below the budget, start no further Ibex-specific experiment and report to the maintainer.
+- Pillars 1 and 2 (acceptance cases 1a to 1c, 2a and 2b) start beside the speed experiments. Begin with a short plan for pillar 1 and stop for the maintainer's go.
+
+## 4. What only the maintainer can do
+
+- Read CLI.md 2.8 as it was written out.
+- Review the licence of the pinned UVM library from its `LICENSE.txt` and `NOTICE.txt`.
+- Approve the RUNTIME_ABI diff of T1, and each proposal of T2 and T5.
+- Decide when the first UVM blocker and pillars 1 and 2 start.
+- In the sister repositories: kirimasim-regress still lists the result file and the option that counts `$error` as proposed and not decided; kirimasim-uvm-tests lists associative arrays indexed by class handles under stage 2, while static storage makes them a need of stage 0.
+
+## 5. Side milestones and approvals still open
+
+One milestone of P8 to P11 at a time, in the approved order: P10 M1, P8 M1, P8 M1b, P8 M3, then P9 once pillar 1's frames exist. The plans of [P8](docs/notes/p8-design-introspection-plan.md), [P9](docs/notes/p9-simulation-control-plan.md) and [P11](docs/notes/p11-checkpoint-triage-plan.md), and M2 and M3 of [P10](docs/notes/p10-regression-outputs-plan.md), are proposed and not approved: do not implement from them.

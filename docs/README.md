@@ -98,7 +98,8 @@ then the [Development Guide](DEVELOPMENT.md) for a worked source-to-kernel
 trace and a feature implementation workflow. The
 [Architecture](ARCHITECTURE.md) describes the library boundaries, dependency
 directions and shared execution model. Repository-specific agent rules are
-in [CLAUDE.md](../CLAUDE.md).
+in [CLAUDE.md](../CLAUDE.md). The work order for the coding agent that continues
+from 2026-11-29 is [HANDOFF.md](../HANDOFF.md).
 
 Detailed contracts are grouped by the boundary being changed:
 
