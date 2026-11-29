@@ -249,7 +249,7 @@ We compared the P3 exit kirimasim build (`c6c255ef`) with [Icarus 14.0 devel (`a
 | kirimasim default VM (four-state) | 22.868 s | 2.14× |
 | kirimasim native (four-state) | 9.881 s | 4.94× |
 
-We compiled the RTL, prepared the native cache and ran each simulator once before timing. We then ran the three simulators serially in all six possible orders. All 18 timed runs used the same firmware, exited successfully at cycle 433,198 and matched all five CRCs. The November 27 times in the chart come from the original P3 exit run. [Individual times, host load, effective options and input hashes](measurements/2026-11-29/ibex-icarus14-vm-native.json)
+We compiled the RTL, prepared the native cache and ran each simulator once before timing. We then ran the three simulators serially in all six possible orders. All 18 timed runs used the same firmware, exited successfully at cycle 433,198 and matched all five CRCs. [Individual times, host load, effective options and input hashes](measurements/2026-11-29/ibex-icarus14-vm-native.json)
 
 ### Two-state Ibex/CoreMark comparison (2026-11-29)
 

@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 715" role="img" aria-labelledby="title description" xml:lang="en">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 493" role="img" aria-labelledby="title description" xml:lang="en">
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">Ibex/CoreMark simulation time</title>
-  <desc id="description">Four-state (2026-11-29) Icarus 14.0 devel (a2f4a3ac) 48.840 s, kirimasim VM (default) 22.868 s, kirimasim native 9.881 s. Two-state (2026-11-29) Verilator 5.055 devel (1 thread) 0.1035 s, Verilator 5.054 (1 thread) 0.1045 s, kirimasim VM (default) 23.302 s, kirimasim native 9.771 s. Four-state (2026-11-27 · P3 exit) Icarus 13.0 (vvp) 58.674 s, kirimasim native 10.244 s. Two-state (2026-11-27 · P3 exit) kirimasim native 9.939 s, Verilator 5.054 (1 thread) 0.1012 s.</desc>
+  <desc id="description">Four-state (2026-11-29) Icarus 14.0 devel (a2f4a3ac) 48.840 s, kirimasim VM (default) 22.868 s, kirimasim native 9.881 s. Two-state (2026-11-29) Verilator 5.055 devel (1 thread) 0.1035 s, Verilator 5.054 (1 thread) 0.1045 s, kirimasim VM (default) 23.302 s, kirimasim native 9.771 s.</desc>
   <style>
     text { font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif; fill: #152a37; }
     .heading { font-size: 25px; font-weight: 700; }
@@ -19,7 +19,7 @@
     .vm { fill: #e3eefb; stroke: #3f7cc4; }
     .native { fill: #fbe6e4; stroke: #c4473f; }
   </style>
-  <rect x="1" y="1" width="1038" height="713" rx="18" fill="#fff" stroke="#e0e8ec"/>
+  <rect x="1" y="1" width="1038" height="491" rx="18" fill="#fff" stroke="#e0e8ec"/>
   <text x="30" y="42" class="heading">Ibex/CoreMark simulation time</text>
   <text x="30" y="70" class="sub">One CoreMark iteration · 433,198 cycles · median of 6 runs · Apple M5 Max · kirimasim c6c255ef</text>
   <text x="1002" y="108" class="ratio">VM 2.14× · native 4.94× Icarus 14 speed</text>
@@ -59,44 +59,16 @@
   <text x="297" y="379" class="row">kirimasim native</text>
   <rect x="310" y="363" width="439.52" height="21" rx="3" class="native"/>
   <text x="1002" y="379" class="value">9.771 s</text>
-  <text x="1002" y="426" class="ratio">Native ran at 5.73× Icarus 13 speed (target 3.0×)</text>
-  <text x="30" y="426" class="group">Four-state</text>
-  <text x="151" y="426" class="date">2026-11-27 · P3 exit</text>
-  <path class="grid" d="M 310 436 V 496"/>
-  <path class="grid" d="M 457 436 V 496"/>
-  <path class="grid" d="M 604 436 V 496"/>
-  <path class="grid" d="M 751 436 V 496"/>
-  <path class="grid" d="M 898 436 V 496"/>
-  <text x="297" y="458" class="row">Icarus 13.0 (vvp)</text>
-  <rect x="310" y="442" width="553.96" height="21" rx="3" class="ref"/>
-  <text x="1002" y="458" class="value">58.674 s</text>
-  <text x="297" y="490" class="row">kirimasim native</text>
-  <rect x="310" y="474" width="442.54" height="21" rx="3" class="native"/>
-  <text x="1002" y="490" class="value">10.244 s</text>
-  <text x="1002" y="537" class="ratio">Native reached 1.018% of Verilator speed (target 1%)</text>
-  <text x="30" y="537" class="group">Two-state</text>
-  <text x="151" y="537" class="date">2026-11-27 · P3 exit</text>
-  <path class="grid" d="M 310 547 V 607"/>
-  <path class="grid" d="M 457 547 V 607"/>
-  <path class="grid" d="M 604 547 V 607"/>
-  <path class="grid" d="M 751 547 V 607"/>
-  <path class="grid" d="M 898 547 V 607"/>
-  <text x="297" y="569" class="row">kirimasim native</text>
-  <rect x="310" y="553" width="440.61" height="21" rx="3" class="native"/>
-  <text x="1002" y="569" class="value">9.939 s</text>
-  <text x="297" y="601" class="row">Verilator 5.054 (1 thread)</text>
-  <rect x="310" y="585" width="147.76" height="21" rx="3" class="ref"/>
-  <text x="1002" y="601" class="value">0.1012 s</text>
-  <path class="baseline" d="M 310 624 h 588"/>
-  <path class="baseline" d="M 310 624 v 6"/>
-  <text x="310" y="647" class="tick">0.01</text>
-  <path class="baseline" d="M 457 624 v 6"/>
-  <text x="457" y="647" class="tick">0.1</text>
-  <path class="baseline" d="M 604 624 v 6"/>
-  <text x="604" y="647" class="tick">1</text>
-  <path class="baseline" d="M 751 624 v 6"/>
-  <text x="751" y="647" class="tick">10</text>
-  <path class="baseline" d="M 898 624 v 6"/>
-  <text x="898" y="647" class="tick">100</text>
-  <text x="604" y="675" class="axis">Wall time in seconds · logarithmic scale · shorter is faster</text>
+  <path class="baseline" d="M 310 402 h 588"/>
+  <path class="baseline" d="M 310 402 v 6"/>
+  <text x="310" y="425" class="tick">0.01</text>
+  <path class="baseline" d="M 457 402 v 6"/>
+  <text x="457" y="425" class="tick">0.1</text>
+  <path class="baseline" d="M 604 402 v 6"/>
+  <text x="604" y="425" class="tick">1</text>
+  <path class="baseline" d="M 751 402 v 6"/>
+  <text x="751" y="425" class="tick">10</text>
+  <path class="baseline" d="M 898 402 v 6"/>
+  <text x="898" y="425" class="tick">100</text>
+  <text x="604" y="453" class="axis">Wall time in seconds · logarithmic scale · shorter is faster</text>
 </svg>
