@@ -2,7 +2,7 @@
 
 [日本語](p5-uvm-inventory-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-11-29. Base `33930e7d`. Status: proposed, not yet approved. This note implements nothing and changes nothing under `docs/spec/`, in `CLAUDE.md` or in the code. It answers the second request of the [review of the way forward from P4](p4-onward-review-2026-11-29.md#p5); P5.0 itself was approved on 2026-11-29 ([roadmap](p3-p7-roadmap-revision.md#amendments-2026-11-29)).
+Date: 2026-11-29. Base `33930e7d`. Status: **approved on 2026-11-29**: P5.0 as items 1 to 3 below, and the three checkpoints of P5.1 as defined below, with P5.1 exiting at checkpoint C. Not approved: item 4, which needs its own proposal, and fetching the library in the nightly workflow. The licence review by a person is still to be done and recorded in the bring-up note. This note implements nothing and changes nothing under `docs/spec/`, in `CLAUDE.md` or in the code. It answers the second request of the [review of the way forward from P4](p4-onward-review-2026-11-29.md#p5); P5.0 itself was approved on 2026-11-29 ([roadmap](p3-p7-roadmap-revision.md#amendments-2026-11-29)).
 
 ## Summary
 
@@ -81,7 +81,7 @@ The roadmap gives P5.1 three checkpoints. The proposal is to define each by test
 | B. The phases run and an objection ends the test | The rest of the stage 1 short set: `u09/test_common_phases_before_run_stay_at_zero_and_run_end_shares_the_final_time`, `u13/test_component_run_phase_return_does_not_end_an_objection_held_phase`, `u06/test_report_server_counts_severity_and_id`, `u05/test_object_rename_updates_identity` | All four match at both seeds |
 | C. One transaction passes through a FIFO or an analysis port | From the stage 5 short set: `u12/test_blocking_put_port_forwards_values_to_fifo`, `u12/test_tlm_fifo_blocking_get_waits_until_put`, `u12/test_tlm_analysis_fifo_write_preserves_arrival_order` | All three match at both seeds; the roadmap's measurements for P5.1 (elaboration time, peak RSS, time per transaction on a fixed seed) are taken on one of them |
 
-Stages 2 to 4 (factory, config_db, sequences) lie between B and C in the stage order. Checkpoint C does not wait for their short sets: the three tests are run as they are, and what they need from those stages shows as blockers in the ledger. Whether P5.1 exits at C or at the full short sets of stages 0 to 5 is a person's decision when P5.1 is proposed.
+Stages 2 to 4 (factory, config_db, sequences) lie between B and C in the stage order. Checkpoint C does not wait for their short sets: the three tests are run as they are, and what they need from those stages shows as blockers in the ledger. P5.1 exits at C (decided on 2026-11-29): that is what the roadmap's definition of P5.1 asks for. The short sets of stages 2 to 4 are tracked in the ledger and are not a condition of P5.1; a wider exit can still be proposed with P5.1.
 
 These runs use the suite's runner against a local build, outside kirimasim's CI. Running them in kirimasim's nightly workflow would fetch the library there, which is a new tool for the project's tests and needs approval first.
 
@@ -93,6 +93,8 @@ Nothing found here changes the approved order. Two notes for the proposals that 
 - The register layer (stage 6, 963 tests) holds the largest part of the suite and is outside P5.1.
 
 ## Approvals this proposal needs
+
+Decided on 2026-11-29: item 1 is approved. The note of item 2 is to be written, and its licence review waits for a person. Items 3 and 4 are not approved.
 
 1. This proposal: P5.0 as items 1 to 3, and the definition of the three checkpoints by the tests named.
 2. The note `docs/notes/p5-uvm-bringup.md` with the pin, and the licence review by a person recorded in it.
