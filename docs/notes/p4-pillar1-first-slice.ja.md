@@ -1,6 +1,6 @@
 # P4 の待機をまたぐ呼び出しで最初に実装する範囲
 
-[English](p4-pillar1-first-slice.md) · 2026-11-30、受入 1a を確認済み
+[English](p4-pillar1-first-slice.md) · 2026-11-30、受入 1a・1b を確認済み
 
 最初の対象は受入 **1a**。生成 C++ の呼び出し元から VM の `automatic` タスクを呼ぶ。タスクは待機をまたいでローカル値を保持し、再開後に NBA を発行して、呼び出し元の次の命令へ戻る。固定遅延と単純なエッジ待ちを各 1 件用意し、同じ保存済み SIR の VM 実行を基準にする。[P4 の受入条件](p3-p7-roadmap-revision.ja.md)・[再開関数とフレーム](../spec/RUNTIME_ABI.ja.md)
 
@@ -78,5 +78,43 @@ ctest --test-dir build/release --output-on-failure -R '^context_kernel_abi$'
 Release の CTest 全 14,048 件が通過した。AddressSanitizer でも ABI ホストの検査と
 CLI の受入テストが通過した。
 
-次の受入 1b は同じタスクへの並行呼び出しを逆順に復帰させる検証。1c では
-名前を指定した disable と `disable fork` による取り消しを混在経路で検証する。
+## 受入 1b — 同じ fork 子を 2 回並行して実行
+
+`691861c9` で、同じ `fork ... join_none` の子を 0 ns と 1 ns に起動し、
+両方から VM の同じ `automatic` タスクを呼んだ。生成 C++ の復帰位置、呼び出し元と
+タスクのローカル値は起動ごとに保持する。観測側は 3 ns に元の入力を書き換え、
+**後から入った子**を先に起こす。先に入った子は 4 ns の別のエッジで起きる。
+親が `wait fork` を抜けるのは両方が戻った後だった。既存のサービス 22・版 1 と
+fork 時に割り当てたカーネルのプロセスを使う。[テスト回路](../../tests/cli/p4_waiting_task_fork.sv)
+
+| 観測時点 | 同じ子の生成 C++ 呼び出し累計 | 完了した子 | 親が `wait fork` を通過 | 4 状態の `q` |
+| --- | ---: | ---: | --- | --- |
+| 3 ns、最初のエッジの直前 | 2 | 0 | いいえ | `00111001` |
+| 4 ns、後から入った子の復帰後 | 3 | 1 | いいえ | `01zx1010` |
+| 5 ns、先に入った子の復帰後 | 4 | 2 | はい | `10xz0101` |
+
+各タスクは復帰時に全幅の NBA を発行する。生成された呼び出し元は Active で旧値を
+読み、下位 4 ビットに重なる NBA を発行する。どちらの呼び出しも待機前に保持した
+固有の X/Z 値を復帰後に読めた。2 状態・4 状態とも VM、native、native と
+`--tier-check` で出力とスケジューリング・プロセス・スロット・待機・NBA・
+終了の全カウンタが一致した。完走時はエッジ購読 2 回、起床 13 回、NBA 発行・
+反映が各 4 回だった。子が解釈した SIR は旧 native の 64 命令から、新版では
+タスク 2 回分の 30 命令になった。生成 C++ は 4 回実行され、照合モードでも
+4 区間を検査した。親のローカル変数も読む対照ケースは全観測点で VM 経路を
+使った。ここで測ったのは動作と命令数である。[変更前](../measurements/2026-11-30/p4-fork-wait-reference.json) · [変更後](../measurements/2026-11-30/p4-fork-wait-mixed.json)
+
+Release ビルドでの再現コマンドを示す。36 条件はそれぞれ診断を付けない通常実行
+でも照合する。
+
+```sh
+python3 tests/cli/check_p4_fork_wait.py build/release/src/driver/kirimasim
+```
+
+Release の CTest は全 14,048 件が通過した。AddressSanitizer と
+UndefinedBehaviorSanitizer でもそれぞれ 36 条件が通過した。変更前後とも
+Apple M5 Max、macOS 27.2.1、AppleClang 21.0.0.21000334、Release プリセットで
+測定した。負荷平均（1/5/15 分）は変更前の採取開始・終了時とも 17.81/15.55/23.97、
+変更後の採取開始時は 17.81/15.55/23.97、終了時は 16.78/15.38/23.85 だった。
+
+次の受入 1c では、名前を指定した disable と `disable fork` による待機中の取り消しを
+混在経路で検証する。

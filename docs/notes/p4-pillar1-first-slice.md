@@ -1,6 +1,6 @@
 # First implementation step for P4 suspending calls
 
-[日本語](p4-pillar1-first-slice.ja.md) · Case 1a verified on 2026-11-30
+[日本語](p4-pillar1-first-slice.ja.md) · Cases 1a and 1b verified on 2026-11-30
 
 Start with case **1a**. A generated caller invokes a VM `automatic` task. The task suspends, resumes with its local value intact, issues an NBA, and returns to the instruction after the call. Exercise both a fixed delay and a simple edge wait. Use the VM run on the same saved SIR as the reference. [P4 acceptance cases](p3-p7-roadmap-revision.md) · [Resume functions and frames](../spec/RUNTIME_ABI.md#43-resume-functions-and-frames)
 
@@ -85,6 +85,48 @@ ctest --test-dir build/release --output-on-failure -R '^context_kernel_abi$'
 The full Release run passed all 14,048 CTest cases. The ABI host and the
 CLI acceptance replay also passed with AddressSanitizer.
 
-Case 1b still needs concurrent calls to the same task returning in reverse
-order. Case 1c still needs the language-level named disable and
-`disable fork` tests on the mixed path.
+## Case 1b — two live invocations of one fork child
+
+At `691861c9`, two instances of the same `fork ... join_none` child call one
+VM `automatic` task. Each has its own generated return token and private
+caller and task locals. The parent forks at 0 and 1 ns. At 3 ns the observer
+overwrites the original input and releases the **second** call. The first
+remains asleep until a different edge at 4 ns. The parent leaves `wait fork`
+only after both children have returned. This uses the existing service 22 v1
+and the kernel process allocated by the fork. [Test circuit](../../tests/cli/p4_waiting_task_fork.sv)
+
+| Observation | Generated entries for the child row, cumulative | Completed children | Parent passed `wait fork` | Four-state `q` |
+| --- | ---: | ---: | --- | --- |
+| 3 ns, before the first edge | 2 | 0 | No | `00111001` |
+| 4 ns, after the second child returned | 3 | 1 | No | `01zx1010` |
+| 5 ns, after the first child returned | 4 | 2 | Yes | `10xz0101` |
+
+Each returning task issues a full-width NBA. Its generated caller first
+reads the old value in Active and then issues an overlapping low-nibble NBA.
+Both invocations retain their own X/Z input across the wait. VM, native and
+native with tier checking agree on the traces and all scheduling, process,
+slot, wait, NBA and termination counters in both state modes. The full run
+records two edge subscriptions, 13 wakeups and four NBA issues and applications.
+The fork-child row interpreted 64 SIR instructions in the old native build
+and 30 in the new one. The latter are the two VM task invocations. The
+generated caller executed four times, and comparison mode checked four
+segments. A control that also reads a captured parent local took the VM
+path at all three observation points. These are functional checks and
+instruction counts. [Baseline](../measurements/2026-11-30/p4-fork-wait-reference.json) · [Mixed execution](../measurements/2026-11-30/p4-fork-wait-mixed.json)
+
+Reproduce on the Release build with the following command. Each of the 36
+conditions also runs once without diagnostics.
+
+```sh
+python3 tests/cli/check_p4_fork_wait.py build/release/src/driver/kirimasim
+```
+
+Release passed 14,048/14,048 CTest cases. AddressSanitizer and
+UndefinedBehaviorSanitizer each passed the 36-condition replay. Both
+captures used an Apple M5 Max, macOS 27.2.1, AppleClang 21.0.0.21000334
+and the Release preset. Load averages (1/5/15 min) were
+17.81/15.55/23.97 before and after the baseline capture and
+17.81/15.55/23.97 to 16.78/15.38/23.85 for the mixed capture.
+
+Case 1c still needs the language-level named disable and `disable fork`
+tests on the mixed path.

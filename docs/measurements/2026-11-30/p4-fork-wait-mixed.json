@@ -1,0 +1,439 @@
+{
+  "version": "kirimasim 0.3.0 (commit 691861c9c053), built with AppleClang 21.0.0.21000334",
+  "cases": {
+    "private": {
+      "sir_sha256": "31e9e640cacb6f53d20159b8a0dbe14c36303d7d38285387ba30a6566dfc723d",
+      "2": {
+        "overlap": {
+          "trace": [
+            "overlap 3 2 0 0 00111001"
+          ],
+          "child": {
+            "vm": {
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "vm_instructions": 28,
+              "check_vm_instructions": 0
+            },
+            "native": {
+              "native_calls": 2,
+              "check_native_calls": 0,
+              "vm_instructions": 18,
+              "check_vm_instructions": 0
+            },
+            "check": {
+              "native_calls": 0,
+              "check_native_calls": 2,
+              "vm_instructions": 18,
+              "check_vm_instructions": 10
+            }
+          },
+          "logical": {
+            "proc.wakeups": 7,
+            "proc.created": 5,
+            "proc.finished": 1,
+            "wait.subscriptions": 2,
+            "nba.scheduled": 0,
+            "sched.events.nba": 0,
+            "sim.end_time": 3
+          }
+        },
+        "first_return": {
+          "trace": [
+            "overlap 3 2 0 0 00111001",
+            "later 4 1 0 01000101 01000101 00111001 01001010"
+          ],
+          "child": {
+            "vm": {
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "vm_instructions": 46,
+              "check_vm_instructions": 0
+            },
+            "native": {
+              "native_calls": 3,
+              "check_native_calls": 0,
+              "vm_instructions": 24,
+              "check_vm_instructions": 0
+            },
+            "check": {
+              "native_calls": 0,
+              "check_native_calls": 3,
+              "vm_instructions": 24,
+              "check_vm_instructions": 22
+            }
+          },
+          "logical": {
+            "proc.wakeups": 10,
+            "proc.created": 5,
+            "proc.finished": 2,
+            "wait.subscriptions": 2,
+            "nba.scheduled": 2,
+            "sched.events.nba": 2,
+            "sim.end_time": 4
+          }
+        },
+        "joined": {
+          "trace": [
+            "overlap 3 2 0 0 00111001",
+            "later 4 1 0 01000101 01000101 00111001 01001010",
+            "earlier 5 2 1 10001010 10001010 01001010 10000101"
+          ],
+          "child": {
+            "vm": {
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "vm_instructions": 64,
+              "check_vm_instructions": 0
+            },
+            "native": {
+              "native_calls": 4,
+              "check_native_calls": 0,
+              "vm_instructions": 30,
+              "check_vm_instructions": 0
+            },
+            "check": {
+              "native_calls": 0,
+              "check_native_calls": 4,
+              "vm_instructions": 30,
+              "check_vm_instructions": 34
+            }
+          },
+          "logical": {
+            "proc.wakeups": 13,
+            "proc.created": 5,
+            "proc.finished": 5,
+            "wait.subscriptions": 2,
+            "nba.scheduled": 4,
+            "sched.events.nba": 4,
+            "sim.end_time": 5
+          }
+        }
+      },
+      "4": {
+        "overlap": {
+          "trace": [
+            "overlap 3 2 0 0 00111001"
+          ],
+          "child": {
+            "vm": {
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "vm_instructions": 28,
+              "check_vm_instructions": 0
+            },
+            "native": {
+              "native_calls": 2,
+              "check_native_calls": 0,
+              "vm_instructions": 18,
+              "check_vm_instructions": 0
+            },
+            "check": {
+              "native_calls": 0,
+              "check_native_calls": 2,
+              "vm_instructions": 18,
+              "check_vm_instructions": 10
+            }
+          },
+          "logical": {
+            "proc.wakeups": 7,
+            "proc.created": 5,
+            "proc.finished": 1,
+            "wait.subscriptions": 2,
+            "nba.scheduled": 0,
+            "sched.events.nba": 0,
+            "sim.end_time": 3
+          }
+        },
+        "first_return": {
+          "trace": [
+            "overlap 3 2 0 0 00111001",
+            "later 4 1 0 01zx0101 01zx0101 00111001 01zx1010"
+          ],
+          "child": {
+            "vm": {
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "vm_instructions": 46,
+              "check_vm_instructions": 0
+            },
+            "native": {
+              "native_calls": 3,
+              "check_native_calls": 0,
+              "vm_instructions": 24,
+              "check_vm_instructions": 0
+            },
+            "check": {
+              "native_calls": 0,
+              "check_native_calls": 3,
+              "vm_instructions": 24,
+              "check_vm_instructions": 22
+            }
+          },
+          "logical": {
+            "proc.wakeups": 10,
+            "proc.created": 5,
+            "proc.finished": 2,
+            "wait.subscriptions": 2,
+            "nba.scheduled": 2,
+            "sched.events.nba": 2,
+            "sim.end_time": 4
+          }
+        },
+        "joined": {
+          "trace": [
+            "overlap 3 2 0 0 00111001",
+            "later 4 1 0 01zx0101 01zx0101 00111001 01zx1010",
+            "earlier 5 2 1 10xz1010 10xz1010 01zx1010 10xz0101"
+          ],
+          "child": {
+            "vm": {
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "vm_instructions": 64,
+              "check_vm_instructions": 0
+            },
+            "native": {
+              "native_calls": 4,
+              "check_native_calls": 0,
+              "vm_instructions": 30,
+              "check_vm_instructions": 0
+            },
+            "check": {
+              "native_calls": 0,
+              "check_native_calls": 4,
+              "vm_instructions": 30,
+              "check_vm_instructions": 34
+            }
+          },
+          "logical": {
+            "proc.wakeups": 13,
+            "proc.created": 5,
+            "proc.finished": 5,
+            "wait.subscriptions": 2,
+            "nba.scheduled": 4,
+            "sched.events.nba": 4,
+            "sim.end_time": 5
+          }
+        }
+      }
+    },
+    "parent_capture": {
+      "sir_sha256": "b9aa53fa29a981f05d1e7ce153473dd71384c6bee8d99eea4408943f4c684873",
+      "2": {
+        "overlap": {
+          "trace": [
+            "overlap 3 2 0 0 00111001"
+          ],
+          "child": {
+            "vm": {
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "vm_instructions": 28,
+              "check_vm_instructions": 0
+            },
+            "native": {
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "vm_instructions": 28,
+              "check_vm_instructions": 0
+            },
+            "check": {
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "vm_instructions": 28,
+              "check_vm_instructions": 0
+            }
+          },
+          "logical": {
+            "proc.wakeups": 7,
+            "proc.created": 5,
+            "proc.finished": 1,
+            "wait.subscriptions": 2,
+            "nba.scheduled": 0,
+            "sched.events.nba": 0,
+            "sim.end_time": 3
+          }
+        },
+        "first_return": {
+          "trace": [
+            "overlap 3 2 0 0 00111001",
+            "later 4 1 0 01000101 01000101 00111001 01001010"
+          ],
+          "child": {
+            "vm": {
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "vm_instructions": 48,
+              "check_vm_instructions": 0
+            },
+            "native": {
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "vm_instructions": 48,
+              "check_vm_instructions": 0
+            },
+            "check": {
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "vm_instructions": 48,
+              "check_vm_instructions": 0
+            }
+          },
+          "logical": {
+            "proc.wakeups": 10,
+            "proc.created": 5,
+            "proc.finished": 2,
+            "wait.subscriptions": 2,
+            "nba.scheduled": 2,
+            "sched.events.nba": 2,
+            "sim.end_time": 4
+          }
+        },
+        "joined": {
+          "trace": [
+            "overlap 3 2 0 0 00111001",
+            "later 4 1 0 01000101 01000101 00111001 01001010",
+            "earlier 5 2 1 10001010 10001010 01001010 10000101"
+          ],
+          "child": {
+            "vm": {
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "vm_instructions": 68,
+              "check_vm_instructions": 0
+            },
+            "native": {
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "vm_instructions": 68,
+              "check_vm_instructions": 0
+            },
+            "check": {
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "vm_instructions": 68,
+              "check_vm_instructions": 0
+            }
+          },
+          "logical": {
+            "proc.wakeups": 13,
+            "proc.created": 5,
+            "proc.finished": 5,
+            "wait.subscriptions": 2,
+            "nba.scheduled": 4,
+            "sched.events.nba": 4,
+            "sim.end_time": 5
+          }
+        }
+      },
+      "4": {
+        "overlap": {
+          "trace": [
+            "overlap 3 2 0 0 00111001"
+          ],
+          "child": {
+            "vm": {
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "vm_instructions": 28,
+              "check_vm_instructions": 0
+            },
+            "native": {
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "vm_instructions": 28,
+              "check_vm_instructions": 0
+            },
+            "check": {
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "vm_instructions": 28,
+              "check_vm_instructions": 0
+            }
+          },
+          "logical": {
+            "proc.wakeups": 7,
+            "proc.created": 5,
+            "proc.finished": 1,
+            "wait.subscriptions": 2,
+            "nba.scheduled": 0,
+            "sched.events.nba": 0,
+            "sim.end_time": 3
+          }
+        },
+        "first_return": {
+          "trace": [
+            "overlap 3 2 0 0 00111001",
+            "later 4 1 0 01zx0101 01zx0101 00111001 01zx1010"
+          ],
+          "child": {
+            "vm": {
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "vm_instructions": 48,
+              "check_vm_instructions": 0
+            },
+            "native": {
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "vm_instructions": 48,
+              "check_vm_instructions": 0
+            },
+            "check": {
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "vm_instructions": 48,
+              "check_vm_instructions": 0
+            }
+          },
+          "logical": {
+            "proc.wakeups": 10,
+            "proc.created": 5,
+            "proc.finished": 2,
+            "wait.subscriptions": 2,
+            "nba.scheduled": 2,
+            "sched.events.nba": 2,
+            "sim.end_time": 4
+          }
+        },
+        "joined": {
+          "trace": [
+            "overlap 3 2 0 0 00111001",
+            "later 4 1 0 01zx0101 01zx0101 00111001 01zx1010",
+            "earlier 5 2 1 10xz1010 10xz1010 01zx1010 10xz0101"
+          ],
+          "child": {
+            "vm": {
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "vm_instructions": 68,
+              "check_vm_instructions": 0
+            },
+            "native": {
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "vm_instructions": 68,
+              "check_vm_instructions": 0
+            },
+            "check": {
+              "native_calls": 0,
+              "check_native_calls": 0,
+              "vm_instructions": 68,
+              "check_vm_instructions": 0
+            }
+          },
+          "logical": {
+            "proc.wakeups": 13,
+            "proc.created": 5,
+            "proc.finished": 5,
+            "wait.subscriptions": 2,
+            "nba.scheduled": 4,
+            "sched.events.nba": 4,
+            "sim.end_time": 5
+          }
+        }
+      }
+    }
+  }
+}
