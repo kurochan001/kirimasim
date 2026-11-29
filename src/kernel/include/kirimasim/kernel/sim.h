@@ -39,6 +39,7 @@
 #include "kirimasim/kernel/model_abi.h"
 #include "kirimasim/kernel/module_path.h"
 #include "kirimasim/kernel/nba.h"
+#include "kirimasim/kernel/severity.h"
 #include "kirimasim/kernel/store.h"
 #include "kirimasim/kernel/strength_drivers.h"
 #include "kirimasim/kernel/strength_store.h"
@@ -809,7 +810,7 @@ public:
     /// Ends the simulation with a run-time error of the design: the reason
     /// error, code 2, and final still runs (SCHEDULER_SPEC.md 16.2, CLI.md
     /// 5). The tier that found it has written its line.
-    void runtimeError() { requestEnd(EndReason::Error, 1); }
+    void runtimeError(std::string_view message = "design run-time error", ReportSite site = {});
     /// Ends the simulation at a limit on resources (CLI.md 2.7): the
     /// reason resource_limit, code 6, and final still runs (SCHEDULER_SPEC.md
     /// 16.2). The tier that reached it has written its line.

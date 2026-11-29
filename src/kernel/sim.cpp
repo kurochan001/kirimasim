@@ -1333,7 +1333,7 @@ void Scheduler::schedule(Region r, Event e, std::uint64_t delay) {
 void Scheduler::vpiSchedule(Region region, std::uint32_t id, std::uint64_t generation,
                             std::uint64_t delay) {
     if (postponed_ && delay == 0) {
-        runtimeError();
+        runtimeError("VPI event in the read-only region");
         return;
     }
     // The Pre-Active region runs once in a time slot. A callback asked for

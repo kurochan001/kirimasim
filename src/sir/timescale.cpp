@@ -3,8 +3,8 @@
 
 #include "kirimasim/sir/timescale.h"
 
+#include "../diagnostic_time.h"
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -30,18 +30,8 @@ std::optional<std::uint64_t> mulChecked(std::uint64_t a, std::uint64_t b) {
     return a * b;
 }
 
-struct UnitName {
-    std::string_view name;
-    int exponent;
-};
-constexpr std::array<UnitName, 6> kUnits{{
-    {"s", 0},
-    {"ms", -3},
-    {"us", -6},
-    {"ns", -9},
-    {"ps", -12},
-    {"fs", -15},
-}};
+using time::kUnits;
+using time::UnitName;
 
 /// n * 10 + the digit c, or nothing if it does not fit in 64 bits.
 std::optional<std::uint64_t> appendDigit(std::uint64_t n, char c) {
@@ -167,13 +157,7 @@ std::optional<std::uint64_t> parseTimeTicks(std::string_view text, int global) {
 }
 
 std::string diagnosticTime(std::uint64_t ticks, int precision) {
-    for (const auto& unit : kUnits) {
-        if (precision < unit.exponent) continue;
-        std::string text = std::to_string(ticks);
-        if (ticks != 0) text.append(static_cast<std::size_t>(precision - unit.exponent), '0');
-        return text + std::string(unit.name);
-    }
-    return std::to_string(ticks) + "?";
+    return time::diagnosticTime(ticks, precision);
 }
 
 std::string timeText(std::uint64_t ticks, int global) {

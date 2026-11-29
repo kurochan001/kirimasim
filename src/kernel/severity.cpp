@@ -1,0 +1,89 @@
+// Copyright (c) 2026 The kirimasim Authors
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+#include "kirimasim/kernel/context.h"
+
+#include "../diagnostic_time.h"
+#include "abi_boundary.h"
+#include "abi_views.h"
+#include "service_tables.h"
+
+namespace kirimasim::kernel {
+
+void SeverityReports::recordFirst(kirima_report_kind kind, ReportSite site,
+                                  std::string_view message, std::uint64_t time) {
+    if (!first)
+        first.emplace(FirstError{kind, std::string(message), std::string(site.file),
+                                 std::string(site.scope), site.line, site.column, time});
+}
+
+void Scheduler::runtimeError(std::string_view message, ReportSite site) {
+    try {
+        ctx_.reports_.recordFirst(KIRIMA_REPORT_RUNTIME, site, message, time());
+    } catch (const std::bad_alloc&) {
+        outOfMemory();
+        return;
+    } catch (const std::length_error&) {
+        outOfMemory();
+        return;
+    }
+    requestEnd(EndReason::Error, 1);
+}
+
+void Context::report(kirima_report_kind kind, unsigned fatalLevel, ReportSite site,
+                     std::string_view message) {
+    const auto ticks = scheduler_.time();
+    const char* label = "error";
+    switch (kind) {
+        case KIRIMA_REPORT_INFO: label = "info"; break;
+        case KIRIMA_REPORT_WARNING: label = "warning"; break;
+        case KIRIMA_REPORT_FATAL: label = "fatal"; break;
+        default: break;
+    }
+    // Finish allocations before publishing any effect of this report.
+    std::string line(site.file.empty() ? "?" : site.file);
+    line += ":" + std::to_string(site.line) + ": " + label + ": ";
+    line.append(message).append(" [").append(site.scope).append(" @ ");
+    line += time::diagnosticTime(ticks, reportPrecision_) + "]";
+    switch (kind) {
+        case KIRIMA_REPORT_DEFAULT_ASSERT_ERROR:
+        case KIRIMA_REPORT_ERROR:
+            reports_.recordFirst(KIRIMA_REPORT_ERROR, site, message, ticks);
+            ++reports_.error;
+            if (kind == KIRIMA_REPORT_DEFAULT_ASSERT_ERROR) ++reports_.assertionFailures;
+            break;
+        case KIRIMA_REPORT_FATAL:
+            reports_.recordFirst(kind, site, message, ticks);
+            ++reports_.fatal;
+            break;
+        case KIRIMA_REPORT_WARNING: ++reports_.warning; break;
+        case KIRIMA_REPORT_INFO: ++reports_.info; break;
+        case KIRIMA_REPORT_RUNTIME: reports_.recordFirst(kind, site, message, ticks); break;
+    }
+    output_.message(line);
+    if (kind == KIRIMA_REPORT_FATAL)
+        scheduler_.requestEnd(EndReason::Fatal, static_cast<int>(fatalLevel));
+    else if (kind == KIRIMA_REPORT_RUNTIME)
+        scheduler_.requestEnd(EndReason::Error, 1);
+}
+
+namespace {
+std::uint32_t report(kirima_context* ctx, std::uint32_t kind, std::uint32_t level,
+                     kirima_report_site site, kirima_bytes message) {
+    if (!ctx || kind > KIRIMA_REPORT_RUNTIME || level > 2 ||
+        (kind != KIRIMA_REPORT_FATAL && level != 0) || !abi::valid(site.file) ||
+        !abi::valid(site.scope) || !abi::valid(message) || (site.line && !site.file.size) ||
+        (site.column && !site.line))
+        return KIRIMA_VALUE_INVALID;
+    fromC(ctx).report(static_cast<kirima_report_kind>(kind), level,
+                      {abi::view(site.file), abi::view(site.scope), site.line, site.column},
+                      abi::view(message));
+    return KIRIMA_VALUE_OK;
+}
+}  // namespace
+const void* severityService() noexcept {
+    static constexpr kirima_severity_api_v1 api{Boundary<report>::call};
+    return &api;
+}
+
+}  // namespace kirimasim::kernel

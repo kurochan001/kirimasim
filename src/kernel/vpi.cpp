@@ -39,6 +39,15 @@ void Vpi::Impl::fail(std::string text, std::string id) {
     code = std::move(id);
     errorPending = true;
 }
+void Vpi::Impl::runtimeFailure(std::string text, const VpiObjectInfo* site) {
+    fail(std::move(text));
+    if (!stack.empty()) {
+        if (const auto* call = get(sites[stack.back()->site].handle)) site = &call->info;
+    }
+    ReportSite position{};
+    if (site) position = {site->file, site->scopeName, site->line, 0};
+    context.scheduler().runtimeError(message, position);
+}
 void Vpi::reportError(std::string message) { implementation().fail(std::move(message)); }
 void Vpi::Impl::registrationError(std::string text) {
     fail(std::move(text), "VPI-REGISTRATION");
@@ -176,8 +185,7 @@ bool Vpi::Impl::write(const VpiObjectInfo& target, const VpiValue& value, int fl
         return false;
     }
     if (context.scheduler().inPostponed()) {
-        fail("VPI write in the read-only region");
-        context.scheduler().runtimeError();
+        runtimeFailure("VPI write in the read-only region", &target);
         return false;
     }
     const auto& binding = target.binding;
@@ -392,8 +400,7 @@ VpiValue Vpi::call(std::uint32_t site, std::span<const VpiArgument> arguments) {
         const auto& data = host.routines[routine].data;
         data.calltf(data.user_data);
     } catch (...) {
-        host.fail("exception from VPI calltf");
-        context_.scheduler().runtimeError();
+        host.runtimeFailure("exception from VPI calltf");
     }
     host.stack.pop_back();
     host.stoppedCall = host.controlSerial != control && context_.scheduler().ending();
@@ -565,8 +572,7 @@ void Vpi::Impl::invoke(Callback& cb) {
                                       std::as_bytes(std::span(cb.target.name)));
         data.cb_rtn(&data);
     } catch (...) {
-        fail("exception from VPI callback");
-        context.scheduler().runtimeError();
+        runtimeFailure("exception from VPI callback", &cb.target);
     }
 }
 }  // namespace kirimasim::kernel

@@ -17,6 +17,7 @@ extern "C" int check_c_nets(const kirima_kernel_api*, kirima_context*, kirima_co
                             void (*)(kirima_context*));
 extern "C" int check_c_observation(const kirima_kernel_api*, kirima_context*, kirima_context*,
                                    void (*)(kirima_context*));
+bool checkNativeSeverity(const kirima_kernel_api& api);
 bool checkNativeForeign(const kirima_kernel_api& api);
 bool checkNativeSignalsAndTasks(const kirima_kernel_api& api);
 bool checkNativeObjectsAndEvents(const kirima_kernel_api& api);
@@ -38,6 +39,7 @@ int main(int argc, char** argv) {
         kirima_query_kernel_api(KIRIMA_ABI_MAJOR, 3) != api)
         return 1;
     if (argc != 2 || !checkLoadableModule(api, argv[1])) return 23;
+    if (!checkNativeSeverity(*api)) return 24;
     if (!checkNativeForeign(*api)) return 20;
     if (!check_c_text(api)) return 19;
     if (!check_c_value_model(api)) return 7;

@@ -15,6 +15,7 @@ const void* textService() noexcept;
 const void* foreignService() noexcept;
 const void* placeService() noexcept;
 const void* executionService() noexcept;
+const void* severityService() noexcept;
 const void* runPolicyService() noexcept;
 const void* taskService() noexcept;
 const void* signalService(std::uint32_t version) noexcept;

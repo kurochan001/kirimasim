@@ -23,6 +23,7 @@
 #include "kirimasim/kernel/managed_event.h"
 #include "kirimasim/kernel/model_references.h"
 #include "kirimasim/kernel/model_resources.h"
+#include "kirimasim/kernel/severity.h"
 #include "kirimasim/kernel/sim.h"
 #include "kirimasim/kernel/stack.h"
 #include "kirimasim/kernel/store.h"
@@ -61,6 +62,10 @@ public:
     Scheduler& scheduler() { return scheduler_; }
     [[nodiscard]] const Scheduler& scheduler() const { return scheduler_; }
     Output& output() { return output_; }
+    void setReportPrecision(int precision) { reportPrecision_ = precision; }
+    const SeverityReports& reports() const { return reports_; }
+    void report(kirima_report_kind kind, unsigned fatalLevel, ReportSite site,
+                std::string_view message);
     Files& files() { return files_; }
     Dump& dump() { return dump_; }
     Store& store() { return store_; }
@@ -88,6 +93,9 @@ public:
     StackRange& stack() { return stack_; }
 
 private:
+    friend class Scheduler;
+    SeverityReports reports_;
+    int reportPrecision_ = -9;
     Counters counters_;
     Output output_;
     Files files_;  ///< After output_, which it writes to.

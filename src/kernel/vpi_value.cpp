@@ -235,8 +235,7 @@ std::optional<std::uint64_t> Vpi::Impl::delay(p_vpi_time time, int unit) {
         static_cast<long double>(time->real) * std::pow(10.0L, unit - precision);
     const auto rounded = std::round(ticks);
     if (!std::isfinite(ticks) || rounded < 0 || rounded >= std::ldexp(1.0L, 64)) {
-        fail("VPI scaled time overflow");
-        context.scheduler().runtimeError();
+        runtimeFailure("VPI scaled time overflow");
         return std::nullopt;
     }
     return static_cast<std::uint64_t>(rounded);

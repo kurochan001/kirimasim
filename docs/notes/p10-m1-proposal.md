@@ -2,7 +2,7 @@
 
 [日本語](p10-m1-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-11-29. Base `33930e7d`. Status: **approved on 2026-11-29**, with the ten decisions as proposed. The text proposed for CLI.md, SCHEDULER_SPEC.md and SYSTEM_TASKS.md was applied with the approval. The RUNTIME_ABI entry is not approved yet: it comes with the implementation, in a review diff. Nothing is implemented yet, and `CLAUDE.md` and the code do not change with this note. It is the proposal for milestone M1 of the [P10 plan](p10-regression-outputs-plan.md); M2 and M3 of that plan stay proposed. The texts proposed for the specifications are written out in full under "Proposed specification text", so that what is approved is the wording itself.
+Date: 2026-11-29. Base `33930e7d`. Status: **approved on 2026-11-29**, with the ten decisions as proposed. The text proposed for CLI.md, SCHEDULER_SPEC.md and SYSTEM_TASKS.md was applied with the approval. The maintainer subsequently approved the severity-reporting boundary in commit `fb1b76c7`. [RUNTIME_ABI §4.2](../spec/RUNTIME_ABI.md#run-time-severity-reports-service-21-version-1) It is the proposal for milestone M1 of the [P10 plan](p10-regression-outputs-plan.md); M2 and M3 of that plan stay proposed. The texts proposed for the specifications are written out in full under "Proposed specification text", so that what is approved is the wording itself.
 
 ## Purpose
 

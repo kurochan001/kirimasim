@@ -52,6 +52,8 @@
 #include "kirimasim/kernel/scalar_task_abi.h"
 #include "kirimasim/kernel/scalar_value.h"
 #include "kirimasim/kernel/scan.h"
+#include "kirimasim/kernel/severity.h"
+#include "kirimasim/kernel/severity_abi.h"
 #include "kirimasim/kernel/signal_abi.h"
 #include "kirimasim/kernel/sim.h"
 #include "kirimasim/kernel/stack.h"

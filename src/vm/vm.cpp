@@ -389,6 +389,7 @@ public:
           events_(ctx.managedEvents()), activations_(ctx.activations()),
           references_(ctx.activations()), counters_(ctx.counters()), strengths_(ctx.strengths()),
           stack_(ctx.stack()), options_(options), defaultInitRng_{options.seed} {
+        ctx.setReportPrecision(d.timePrecision);
         const auto hasForeign = [](const auto& bodies) {
             for (const auto& body : bodies)
                 for (const auto& block : body.blocks)
@@ -2246,8 +2247,13 @@ private:
     }
     /// The same, given the process that runs.
     void designErrorIn(const sir::Process& p, const sir::Instr& in, const std::string& what) {
-        output_.message(runtimeLine(instanceOf(p), in.loc, what));
-        sched_.runtimeError();
+        context_.report(KIRIMA_REPORT_RUNTIME, 0,
+                        reportSite(in.loc, d_.instance(instanceOf(p)).scopeName), what);
+    }
+    kernel::ReportSite reportSite(sir::SourceLoc loc, std::string_view scope) const {
+        const std::string_view file =
+            loc.file < d_.sources.size() ? d_.sources[loc.file] : std::string_view{};
+        return {file, scope, loc.line, loc.column};
     }
     /// The instance whose code runs: the subroutine's, or process p's.
     sir::InstanceId instanceOf(const sir::Process& p) const {
@@ -8781,17 +8787,13 @@ private:
                 const std::optional<std::string> message =
                     formatOperands(p, in, info, info.formatStart);
                 if (!message) return false;
-                std::string line = in.loc.file < d_.sources.size() ? d_.sources[in.loc.file] : "?";
-                line += ":" + std::to_string(in.loc.line) + ": ";
-                line += info.task == SysTask::Fatal     ? "fatal"
-                        : info.task == SysTask::Error   ? "error"
-                        : info.task == SysTask::Warning ? "warning"
-                                                        : "info";
-                line += ": " + *message + " [" + ops[1].text + " @ " +
-                        sir::diagnosticTime(sched_.time(), d_.timePrecision) + "]";
-                output_.message(line);
-                if (info.task == SysTask::Fatal)
-                    sched_.requestEnd(kernel::EndReason::Fatal, static_cast<int>(value(ops[2]).a));
+                const auto kind = task == SysTask::Fatal     ? KIRIMA_REPORT_FATAL
+                                  : task == SysTask::Error   ? KIRIMA_REPORT_ERROR
+                                  : task == SysTask::Warning ? KIRIMA_REPORT_WARNING
+                                                             : KIRIMA_REPORT_INFO;
+                const auto level =
+                    task == SysTask::Fatal ? static_cast<unsigned>(value(ops[2]).a) : 0;
+                context_.report(kind, level, reportSite(in.loc, ops[1].text), *message);
                 return true;
             }
             case SysTask::CountBits: {

@@ -17,6 +17,7 @@
 #include "kirimasim/kernel/reference_abi.h"
 #include "kirimasim/kernel/run_policy_abi.h"
 #include "kirimasim/kernel/scalar_task_abi.h"
+#include "kirimasim/kernel/severity_abi.h"
 #include "kirimasim/kernel/signal_abi.h"
 #include "kirimasim/kernel/task_abi.h"
 #include "kirimasim/kernel/text_abi.h"
@@ -64,6 +65,8 @@ const void* queryService(std::uint32_t id, std::uint32_t version) noexcept {
             static constexpr kirima_site_api_v1 api{sizeof(kirima_site_api_v1)};
             return version == KIRIMA_VARIABLE_SITE_VERSION ? &api : nullptr;
         }
+        case KIRIMA_SERVICE_SEVERITY:
+            return version == KIRIMA_SEVERITY_VERSION ? severityService() : nullptr;
         case KIRIMA_SERVICE_FUSION: return version == KIRIMA_FUSION_VERSION ? &fusionApi : nullptr;
         default: return nullptr;
     }

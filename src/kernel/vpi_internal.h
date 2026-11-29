@@ -75,6 +75,7 @@ struct Vpi::Impl {
     explicit Impl(Context& c) : context(c) {}
     ~Impl();
     void fail(std::string text, std::string id = "VPI-INVALID");
+    void runtimeFailure(std::string text, const VpiObjectInfo* site = nullptr);
     void registrationError(std::string);
     vpiHandle add(Object);
     Object* get(vpiHandle);
