@@ -2,7 +2,7 @@
 
 [日本語](p4-region-censuses-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-11-29. Base `33930e7d`. Status: proposed, not yet approved. This note implements nothing and changes nothing under `docs/spec/`, in `CLAUDE.md` or in the code. It answers the first request of the [review of the way forward from P4](p4-onward-review-2026-11-29.md#rules), whose censuses were approved on 2026-11-29 as diagnostic runs.
+Date: 2026-11-29. Base `33930e7d`. Status: **approved on 2026-11-29**, with way A for the diagnostic build (a patch on a pinned base) and the thresholds of "Reading the results" as proposed. Nothing is implemented yet. This note implements nothing and changes nothing under `docs/spec/`, in `CLAUDE.md` or in the code. It answers the first request of the [review of the way forward from P4](p4-onward-review-2026-11-29.md#rules), whose censuses were approved on 2026-11-29 as diagnostic runs.
 
 ## What the censuses decide
 
@@ -81,7 +81,7 @@ This census is static, joined with counts that exist.
 
 ## The diagnostic build
 
-The review's approval says the censuses "ship nothing". The rules of the island 4 experiment apply: no runtime option, no environment variable and no hidden selector on `main`. Two ways meet them; the choice is a person's.
+The review's approval says the censuses "ship nothing". The rules of the island 4 experiment apply: no runtime option, no environment variable and no hidden selector on `main`. Two ways meet them; the choice is a person's. Way A was chosen on 2026-11-29.
 
 | | A. A patch on a pinned base (recommended) | B. A compile-time option on `main` |
 | --- | --- | --- |
@@ -130,7 +130,7 @@ The zeros stand for measured values; the member counts shown are those of the Ib
 
 ## Reading the results
 
-The thresholds below are proposed. They are the performance budget's kind of decision, so a person sets them when this proposal is approved (AI_POLICY, "What humans hold"). Each compares what a rule's change could save with the budget of the review's ladder; the kernel-side numbers are the estimates of the [review's table](p4-onward-review-2026-11-29.md#speed).
+The thresholds below were approved as proposed on 2026-11-29. They are the performance budget's kind of decision, so a person sets them (AI_POLICY, "What humans hold"). Each compares what a rule's change could save with the budget of the review's ladder; the kernel-side numbers are the estimates of the [review's table](p4-onward-review-2026-11-29.md#speed).
 
 | Rule | Write its proposal when | Close the question when | Otherwise |
 | --- | --- | --- | --- |
@@ -151,6 +151,8 @@ Why these numbers:
 3. The runs, the measurement files and the note with the tables and the reading against the thresholds.
 
 ## Approvals this proposal needs
+
+Decided on 2026-11-29: way A, and the thresholds as proposed. Item 3 does not apply.
 
 1. This proposal, with way A or way B for the diagnostic build.
 2. The thresholds of "Reading the results", as proposed or changed.
