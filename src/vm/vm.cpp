@@ -3191,6 +3191,9 @@ private:
                 vm.sched_.outOfMemory();
             } catch (const std::length_error&) {
                 vm.sched_.outOfMemory();
+            } catch (...) {
+                // The host reports a failed transfer after the generated caller returns.
+                return KIRIMA_ERROR;
             }
             return KIRIMA_STOP;
         }
@@ -3499,11 +3502,19 @@ private:
     detail::FrameValue framePlace(sir::FrameVarId fv, std::uint64_t element = 0) const {
         return framePlace(act_.body, act_.varsId, fv, element);
     }
-    void frameStatus(kernel::ActivationError error) const {
-        if (error == kernel::ActivationError::ResourceLimit)
+    void frameStatus(kernel::ActivationError error) const noexcept {
+        if (error == kernel::ActivationError::ResourceLimit) {
             sched_.resourceLimit();
-        else if (error != kernel::ActivationError::None)
-            sched_.fail("invalid VM frame storage access");
+        } else if (error != kernel::ActivationError::None) {
+            // This diagnostic can run inside a C service's exception handler.
+            try {
+                sched_.fail("invalid VM frame storage access");
+            } catch (const std::bad_alloc&) {
+                sched_.outOfMemory();
+            } catch (const std::length_error&) {
+                sched_.outOfMemory();
+            }
+        }
     }
     void readFrame(sir::FrameVarId fv, std::uint64_t element, std::span<W4> out) const {
         frameStatus(framePlace(fv, element).read(out));
