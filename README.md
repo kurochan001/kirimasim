@@ -46,6 +46,8 @@ More practical verification uses the samples in
 
 The sister project [kirimaspice](https://github.com/kurochan001/kirimaspice),
 an open-source SPICE circuit simulator, is also under development.
+Another sister project, [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress), is planned:
+it will run verification plans in parallel and write the results as Excel reports.
 
 ## Phases
 
@@ -65,6 +67,7 @@ tier 2.
 | P7 | Practical UVM and testbench performance, with final tuning of RTL work begun in P4 | Planned. P8 preparation proposed ([7a, 7b](docs/notes/p8-preparation.md#p7)) |
 | P8 | Design introspection: port widths and declared ranges and effective parameter values of any instance, read without simulating, through `kirimasim inspect` JSON, a saved design database, VPI static objects and a Python library | Proposed, not yet approved ([plan](docs/notes/p8-design-introspection-plan.md), [preparation in P4–P7](docs/notes/p8-preparation.md)). Its first milestone can run in parallel with P4 |
 | P9 | Simulation control from Python: pause and resume, run to a time, read and write values, force and release, and breakpoints, through a control protocol on a socket with a Python library and an interactive shell; no embedded interpreter | Proposed, not yet approved ([plan](docs/notes/p9-simulation-control-plan.md)). Takes over P8's access during simulation |
+| P10 | Stable machine-readable outputs for regression tools: a result file per run, the JSON of coverage with a merge rule, and the design fingerprint. Running verification plans in parallel and writing Excel reports is the sister project [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) | Proposed, not yet approved ([plan](docs/notes/p10-regression-outputs-plan.md)). M1 can come early |
 
 The implemented virtual-interface subset is documented in [SIR_SPEC](docs/spec/SIR_SPEC.md).
 Broader constrained randomization, UVM, concurrent assertions, covergroups and DPI-C remain open. VHDL and analog/mixed-signal
