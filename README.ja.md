@@ -62,6 +62,7 @@ UVM のテストには [kirimasim-uvm-tests](https://github.com/kurochan001/kiri
 | P8 | デザイン照会：デザインの階層構造や任意のインスタンスに関する情報を、シミュレーションせずに `kirimasim inspect` の JSON、保存したデザインデータベース、VPI 静的オブジェクト、Python ライブラリで読む | 提案、未承認（[計画](docs/notes/p8-design-introspection-plan.ja.md)、[P4〜P7 での準備](docs/notes/p8-preparation.ja.md)）。最初のマイルストーンは P4 と並行できる |
 | P9 | Python からのシミュレーションの制御：一時停止と再開、指定した時刻までの実行、値の読み書き、force と release、ブレークポイント。ソケット上の制御プロトコルと、スクリプトにも Python の対話モードにも使える Python ライブラリで行い、インタプリタは組み込まない | 提案、未承認（[計画](docs/notes/p9-simulation-control-plan.ja.md)）。P8 のシミュレーション中のアクセスを引き継ぐ |
 | P10 | 回帰テストのツールのための、機械が読める安定した出力：実行ごとの結果ファイル、まとめ方の規則付きのカバレッジの JSON、デザインの指紋。検証計画の並列実行と Excel の報告書は姉妹プロジェクト [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) で行う | 提案、未承認（[計画](docs/notes/p10-regression-outputs-plan.ja.md)）。M1 は早めに行える |
+| P11 | 回帰テストのトリアージのためのチェックポイント：シミュレーションの保存と復元、プロセス内の高速なスナップショット、force・plusarg・種を変えた 1 つの状態からの分岐、2 つの実行が最初に食い違う位置を見つけるスロットごとの状態のダイジェスト。トリアージの作業の流れは [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) で行う | 提案、未承認（[計画](docs/notes/p11-checkpoint-triage-plan.ja.md)）。P9 の止まれる位置の上に作る |
 
 仮想インターフェースの対応範囲は [SIR_SPEC](docs/spec/SIR_SPEC.ja.md) に記載しています。
 広い制約乱数、UVM、並行アサーション、カバレッジグループ、DPI-C は今後の対応です。

@@ -91,3 +91,5 @@ The [P8 plan](p8-design-introspection-plan.md) needs a few things from the earli
 - P7: keep the name-table check as a regression gate (7a); measure the saved database on the UVM environments (7b).
 
 The [P9 plan](p9-simulation-control-plan.md) (simulation control from Python) adds a few more items for P4–P7 in its section "Preparation in earlier phases": listing suspended tasks during a pause (P4), one meaning of `vpiStop` and `$stop` (P5), a barrier before a pause in parallel execution (P6), and no cost for pause checks without a control connection (P7).
+
+The [P11 plan](p11-checkpoint-triage-plan.md) (checkpoints for regression triage) adds: frames that can be written out and read back (P4), a class heap, synchronization objects and RNGs that can be saved, with a rule for DPI-C state (P5), snapshots only after the parallel barrier (P6), and checkpoint measurements on the UVM environments (P7).

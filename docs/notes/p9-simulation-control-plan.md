@@ -98,6 +98,10 @@ din = 16'h1234 [31:16]
 
 A small command shell in the style of other simulators' consoles (`run 100ns`, `get tb.u_core.din`) can be added later as an example on top of the library, if users ask for it; it would add no commands of its own.
 
+## Related plans
+
+[P11](p11-checkpoint-triage-plan.md) takes checkpoints and branches at the pause points defined here, and adds `snapshot`, `branch`, `save` and `restore` to this protocol.
+
 ## Out of scope
 
 - Commands compatible with any commercial tool's shell.
