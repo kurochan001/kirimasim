@@ -614,6 +614,77 @@ dispatch instructions and amortize the one-time setup/teardown over 433,198
 cycles. Verify zero ordinary resume-time service calls. Report any instructions
 and lost fast-path coverage from invalidation separately.
 
+#### Run-time severity reports (service 21, version 1)
+
+A generated body that emits a report declares (21, 1) in the required services of its module.
+The loader negotiates the pair before the first resume (4.1). Models that leave severity tasks
+to the VM need no such entry. The ABI 0.5 kernel table and module descriptor retain their
+existing layouts. The requirements in generated content participate in the section 2 cache key.
+
+```c
+#define KIRIMA_SERVICE_SEVERITY 21u
+#define KIRIMA_SEVERITY_VERSION 1u
+
+enum kirima_report_kind {
+    KIRIMA_REPORT_INFO = 0, KIRIMA_REPORT_WARNING = 1,
+    KIRIMA_REPORT_ERROR = 2, KIRIMA_REPORT_FATAL = 3,
+    KIRIMA_REPORT_DEFAULT_ASSERT_ERROR = 4, KIRIMA_REPORT_RUNTIME = 5
+};
+typedef struct kirima_report_site {
+    kirima_bytes file, scope;
+    uint32_t line, column;
+} kirima_report_site;
+typedef struct kirima_severity_api_v1 {
+    uint32_t (*report)(kirima_context*, uint32_t kind, uint32_t fatal_level,
+                       kirima_report_site site, kirima_bytes message);
+} kirima_severity_api_v1;
+```
+
+The caller evaluates the arguments once and passes the user message after SV formatting,
+without a diagnostic prefix, scope suffix or newline added by the simulator. The kernel gets
+the time in ticks from the scheduler at the call and uses the running design's precision.
+The byte views use the service 2 representation, are borrowed through return, and may
+have a null pointer only at zero length. An empty file and zero coordinates represent an
+unavailable position. Present line and column numbers start at one. A column requires a line,
+and a line requires a file. An empty scope denotes an unavailable scope.
+For a fatal report the level is its evaluated finish number (0, 1 or 2). For all other kinds
+the caller passes zero.
+
+Tier 1 calls the kernel operation directly. The C entry invokes that same operation.
+The operation preserves scheduler execution order, including reports during final blocks.
+
+- Each executed severity task adds one to its own unsigned 64-bit Context count.
+  `DEFAULT_ASSERT_ERROR` denotes the implicit failure action of an assert or assume with
+  no else. It increments both error and `assertion_failures` and prints the ordinary error
+  line. An explicit `$error` with identical text increments only error. For a deferred
+  action, count at execution in its assigned region. A queued action discarded before
+  execution contributes zero. Elaboration diagnostics and settled unique/priority
+  violations follow their own reporting paths.
+- Retain the first `ERROR`, `DEFAULT_ASSERT_ERROR` (both kind error), `FATAL` (kind fatal)
+  or design run-time error (kind runtime) in execution order. Copy its message, available
+  position and scope, and capture its time. Later errors leave the first record intact.
+  `RUNTIME` contributes zero to the severity-task counts. Kernel-originated design errors,
+  including those from VPI, use the same first-error recorder at the point of failure,
+  preserving their existing diagnostic destination and termination behavior.
+- Emit the severity line once through the Context's diagnostic output (SYSTEM_TASKS 10.1).
+  `FATAL` then requests the existing fatal end with its level. `RUNTIME` invoked by the
+  model uses the design-error diagnostic and termination of SCHEDULER_SPEC 16.2.
+  `ERROR`, `DEFAULT_ASSERT_ERROR`, `WARNING` and `INFO` return to the calling process.
+  The driver reads the Context's counts and owned first record after simulation, including
+  final blocks. CLI 2.2 and 2.8 govern exit codes and JSON. These counts are independent
+  of PerfCount and `--stats=json`. A new Context starts with zero counts and no first error.
+- The C entry returns `KIRIMA_VALUE_OK` for an accepted report, including one that requests
+  termination. A null Context, invalid kind, byte view, position or level returns
+  `KIRIMA_VALUE_INVALID` before publication. If storage for the line or retained record
+  cannot be obtained, return `KIRIMA_VALUE_RESOURCE` before output, count or termination
+  from this report. The caller takes the existing resource-limit path. No exception crosses
+  the ABI. In `--tier-check` only the committed execution publishes diagnostic effects.
+
+Verify the C entry with a calling module and the direct VM path with the same report
+sequence. Include an earlier error followed by a fatal, equal messages from explicit and
+implicit errors, a cancelled deferred action, a design error, two independent Contexts
+and invalid arguments. Check stderr, first error, counts, final execution and end reason.
+
 ### 4.3 Resume functions and frames
 
 ```c

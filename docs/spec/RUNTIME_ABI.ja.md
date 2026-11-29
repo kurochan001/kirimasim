@@ -478,6 +478,69 @@ Ibex 基準では CombAt が 24,684,622 回／433,198 サイクル、すなわ�
 配賦する。通常の resume 時のサービス呼び出しが 0 回であることを検証し、失効処理の
 命令数と、失効で直接経路を使えなくなった回数を分けて報告する。
 
+#### 実行時の重大度報告（サービス 21、版 1）
+
+報告を直接発行する生成本体はモジュールの必須サービスに (21, 1) を記載する。ローダーは最初の
+resume 前にこの組を照会する（4.1 節）。重大度タスクを VM で実行するモデルでは記載は不要である。
+ABI 0.5 のカーネル関数表とモジュール記述子は既存の配置を保つ。生成内容に含まれるサービス要件は
+2 節のキャッシュキーに反映する。
+
+```c
+#define KIRIMA_SERVICE_SEVERITY 21u
+#define KIRIMA_SEVERITY_VERSION 1u
+
+enum kirima_report_kind {
+    KIRIMA_REPORT_INFO = 0, KIRIMA_REPORT_WARNING = 1,
+    KIRIMA_REPORT_ERROR = 2, KIRIMA_REPORT_FATAL = 3,
+    KIRIMA_REPORT_DEFAULT_ASSERT_ERROR = 4, KIRIMA_REPORT_RUNTIME = 5
+};
+typedef struct kirima_report_site {
+    kirima_bytes file, scope;
+    uint32_t line, column;
+} kirima_report_site;
+typedef struct kirima_severity_api_v1 {
+    uint32_t (*report)(kirima_context*, uint32_t kind, uint32_t fatal_level,
+                       kirima_report_site site, kirima_bytes message);
+} kirima_severity_api_v1;
+```
+
+呼び出し側は引数を一度だけ評価し、SV 書式を適用した利用者のメッセージを渡す。診断の接頭辞、
+末尾のスコープ表示、シミュレータが付ける改行は含めない。カーネルは呼び出し時のスケジューラから
+時刻を tick で取得し、実行中の設計の時間精度を使う。バイト列はサービス 2 と同じ表現で、
+借用は呼び出しから戻るまでとし、長さが 0 のときだけ null を許す。位置が得られない場合はファイルを
+空、行と列を 0 とする。取得できた行と列は 1 始まりとし、列を渡すには行、行を渡すにはファイルが必要。
+スコープが得られない場合は空とする。fatal のレベルは評価済みの終了レベル（0、1、2）とし、他の種別では 0 を渡す。
+
+tier 1 はカーネルの処理を直接呼び、C の入口も同じ処理を呼ぶ。final ブロック内の報告を含め、
+スケジューラの実行順に処理する。
+
+- 実行された重大度タスクは、Context が所有する種別ごとの符号なし 64 ビット件数を 1 増やす。
+  `DEFAULT_ASSERT_ERROR` は else のない assert または assume の暗黙の失敗アクションを表す。
+  error と `assertion_failures` を各 1 増やし、通常の error 行を出す。同じ文面の明示的な
+  `$error` は error だけを増やす。遅延アクションは割り当てられたリージョンで実行された時に数える。
+  待ち行列から実行前に取り消されたアクションは 0 件とする。エラボレーションの診断と確定した
+  unique・priority 違反は各々の報告経路に従う。
+- `ERROR`、`DEFAULT_ASSERT_ERROR`（いずれも kind は error）、`FATAL`（fatal）、設計の実行時エラー
+  （runtime）のうち、実行順で最初の 1 件を保持する。メッセージ、取得できた位置とスコープを
+  複写し、その時点の時刻を記録する。その後のエラーでも最初の記録を保つ。`RUNTIME` が増やす
+  重大度タスクの件数は 0 とする。VPI を含むカーネル起点の設計実行時エラーも、発生時に
+  この最初のエラーの記録処理を通し、既存の診断の出力先と終了の扱いを保つ。
+- 重大度の行は Context の診断出力に一度だけ書く（SYSTEM_TASKS 10.1 節）。続いて `FATAL` は
+  指定レベルで既存の fatal 終了を要求する。モデルから呼ぶ `RUNTIME` は SCHEDULER_SPEC 16.2 節の
+  設計エラーの診断と終了処理を使う。`ERROR`、`DEFAULT_ASSERT_ERROR`、`WARNING`、`INFO` は実行元に戻る。
+  ドライバは final ブロックを含むシミュレーションの終了後に Context の件数と最初のエラーを読む。
+  終了コードと JSON は CLI 2.2・2.8 節に従う。件数は PerfCount および `--stats=json` と独立させる。
+  新しい Context の初期値は全件数 0、最初のエラーなしとする。
+- C の入口は、報告に伴う終了要求も含め、受理時に `KIRIMA_VALUE_OK` を返す。Context が null、
+  または種別・バイト列・位置・レベルが不正な場合は、効果を公開する前に `KIRIMA_VALUE_INVALID` を返す。
+  出力行や保持用の記録の記憶域を確保できない場合は、この報告による出力・加算・終了要求の前に
+  `KIRIMA_VALUE_RESOURCE` を返し、呼び出し側は既存の資源上限の経路に進む。例外は ABI を越えない。
+  `--tier-check` では採用した実行だけが診断の効果を公開する。
+
+C の入口を呼ぶモジュールと VM の直接呼び出しに同じ報告列を与えて検証する。先行する error に続く
+fatal、文面が同じ明示的・暗黙の error、取り消された遅延アクション、設計実行時エラー、独立した
+2 つの Context、不正引数を含める。標準エラー出力、最初のエラー、件数、final の実行、終了理由を照合する。
+
 ### 4.3 再開関数とフレーム
 
 ```c
