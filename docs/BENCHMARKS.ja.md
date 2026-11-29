@@ -231,6 +231,35 @@ RTL は OpenROAD-flow-scripts `404977691e8496126a607dba4398b91b5a770326` の `fl
 P3 の Ibex に使った RTL 37 ファイルとスナップショットの一致は
 [段階 A の記録](notes/p4-performance-profile.ja.md)を参照。
 
+<a id="ibex-coremark-replay"></a>
+
+<a id="ibex-four-state-icarus14"></a>
+
+### Ibex/CoreMark の 4 状態比較（2026-11-29）
+
+P3 完了時の kirimasim（`c6c255ef`）と [Icarus 14.0 devel（`a2f4a3ac`）](https://github.com/steveicarus/iverilog/commit/a2f4a3ac1bb7b63722787c93db3ecf60b2ea52ec) を Apple M5 Max（macOS 27.2.1 arm64）で比較しました。Icarus は 11 月 29 日に確認した上流 master を Apple Clang 21 でビルドし、同じ 37 個の RTL ファイルとテストベンチを `iverilog -g2012 -s top` でコンパイルしました。kirimasim は P3 完了時の実行ファイルと保存済み SIR を使いました。
+
+| 処理系 | 実行時間の中央値 | Icarus 14.0 devel に対する速度比 |
+| --- | ---: | ---: |
+| Icarus 14.0 devel（vvp） | 48.840 秒 | 1.00 倍 |
+| kirimasim 既定 VM（4 状態） | 22.868 秒 | 2.14 倍 |
+| kirimasim native（4 状態） | 9.881 秒 | 4.94 倍 |
+
+RTL のコンパイルと native キャッシュの準備を先に済ませ、各条件を 1 回ずつ予備実行しました。3 条件の実行順を全 6 通りに変え、1 回ずつ逐次実行しました。計時した全 18 回で同じファームウェアが 433,198 サイクルで正常終了し、5 個の CRC が一致しました。図の 11 月 27 日の値は P3 完了時の実測です。[各回の実時間、負荷、実効オプション、入力ハッシュ](measurements/2026-11-29/ibex-icarus14-vm-native.json)
+
+### Ibex/CoreMark の 2 状態比較（2026-11-29）
+
+4 状態の計測と同じ Mac、kirimasim の実行ファイル、保存済み SIR、Ibex RTL、テストベンチ、ファームウェアを使い、実行時に `--state=2` を指定しました。比較先は 11 月 29 日時点の [Verilator 開発版 5.055（`664f8840`）](https://github.com/verilator/verilator/commit/664f8840ee9f3f3f7f9e1173647231f11b03c36b) と、P3 基準版であるリリース 5.054 です。どちらのモデルも Apple Clang 21 と `--binary --timing --threads 1 -Wno-fatal --top-module top` で事前にビルドしました。
+
+| 処理系 | 実行時間の中央値 |
+| --- | ---: |
+| Verilator 5.055 devel（1 スレッド） | 0.1035 秒 |
+| Verilator 5.054（1 スレッド） | 0.1045 秒 |
+| kirimasim 既定 VM（2 状態） | 23.302 秒 |
+| kirimasim native（2 状態） | 9.771 秒 |
+
+native の速度は VM の 2.38 倍、Verilator 開発版の 1.059%、5.054 の 1.069% でした。各条件の予備実行後、VM、native、Verilator 2 版の組を全 6 通りの順序で逐次実行し、Verilator 2 版の先後もラウンドごとに交替しました。実行時間にはプロセス起動と終了を含みます。計時した全 24 回で 433,198 サイクル、正常終了、5 個の CRC の一致を確認しました。[各回の実測、実効オプション、入力ハッシュ](measurements/2026-11-29/ibex-verilator-vm-native.json)
+
 <a id="p3-coremark"></a>
 
 ## P3 開発版の Ibex・CVA6 実測（2026-11-23）

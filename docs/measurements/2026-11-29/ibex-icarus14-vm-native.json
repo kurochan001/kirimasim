@@ -1,0 +1,550 @@
+{
+  "benchmark": "Ibex/CoreMark",
+  "iterations": 1,
+  "cycles": 433198,
+  "crcs": [
+    "e9f5",
+    "e714",
+    "1fd7",
+    "8e3a",
+    "e714"
+  ],
+  "firmware_exit": 0,
+  "started": "2026-11-29T10:31:06+09:00",
+  "host": {
+    "cpu": "Apple M5 Max",
+    "logical_cpus": 18,
+    "physical_cores": 18,
+    "memory_bytes": 137438953472,
+    "os": "macOS 27.2.1",
+    "arch": "arm64"
+  },
+  "kirimasim": {
+    "commit": "c6c255ef228ebd4c45488ac40d36fa736144cd8a",
+    "version": "kirimasim 0.2.2 (commit c6c255ef228e), built with AppleClang 21.0.0.21000334",
+    "sha256": "3315fcca3ade3b911d383030ac5d1fde7cfe4474b80c0d93460b0308222f42e3",
+    "host_flags": [
+      "-O3",
+      "-DNDEBUG",
+      "-ffp-contract=off"
+    ],
+    "native_flags": [
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off"
+    ],
+    "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+    "cached_modules_sha256": {
+      "cache-4/native-v1/35d6322c6938971d401e3fc2538406b8308e5b713d41fd025891aa2a9e8fd032/model.so": "96e0ee1694107cb43c48ee23ac9bf766e3d39339e8ca97e21bfa814a4ce0fed2",
+      "cache-4/native-v1/b2737ef6c579089c2d7eb5b8952e5ab88f4772b52722138ad07a69b6b6ed5ef5/model.so": "2f7a7e0a2ca837f0e6e90f2cdd4fe74740a4081d4407d9fec957821d3354a62a"
+    }
+  },
+  "icarus": {
+    "upstream": "https://github.com/steveicarus/iverilog",
+    "commit": "a2f4a3ac1bb7b63722787c93db3ecf60b2ea52ec",
+    "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-1296-ga2f4a3ac1)",
+    "vvp": "Icarus Verilog runtime version 14.0 (devel) (s20260301-1296-ga2f4a3ac1)",
+    "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+    "build_env": {
+      "CC": "/usr/bin/clang",
+      "CXX": "/usr/bin/clang++",
+      "CFLAGS": "-O2 -g0",
+      "CXXFLAGS": "-O2 -g0"
+    },
+    "simulator_sha256": {
+      "iverilog": "01a88bff64ed7e894a5eace352ec108533180832cc09fa2097879cb08416fe45",
+      "vvp": "b0752fc223258a20b0da49321d6e9276024ba3bffa7d70d36b6c748c06d7def6"
+    },
+    "rtl_compile": [
+      "iverilog",
+      "-g2012",
+      "-s",
+      "top",
+      "-o",
+      "<image.vvp>",
+      "tb.sv",
+      "verilog/ibex_alu.v",
+      "verilog/ibex_branch_predict.v",
+      "verilog/ibex_compressed_decoder.v",
+      "verilog/ibex_controller.v",
+      "verilog/ibex_core.v",
+      "verilog/ibex_counter.v",
+      "verilog/ibex_cs_registers.v",
+      "verilog/ibex_csr.v",
+      "verilog/ibex_decoder.v",
+      "verilog/ibex_dummy_instr.v",
+      "verilog/ibex_ex_block.v",
+      "verilog/ibex_fetch_fifo.v",
+      "verilog/ibex_icache.v",
+      "verilog/ibex_id_stage.v",
+      "verilog/ibex_if_stage.v",
+      "verilog/ibex_load_store_unit.v",
+      "verilog/ibex_multdiv_fast.v",
+      "verilog/ibex_multdiv_slow.v",
+      "verilog/ibex_pmp.v",
+      "verilog/ibex_prefetch_buffer.v",
+      "verilog/ibex_register_file_ff.v",
+      "verilog/ibex_register_file_fpga.v",
+      "verilog/ibex_register_file_latch.v",
+      "verilog/ibex_wb_stage.v",
+      "verilog/prim_badbit_ram_1p.v",
+      "verilog/prim_clock_gating.v",
+      "verilog/prim_generic_clock_gating.v",
+      "verilog/prim_generic_ram_1p.v",
+      "verilog/prim_lfsr.v",
+      "verilog/prim_ram_1p.v",
+      "verilog/prim_secded_28_22_dec.v",
+      "verilog/prim_secded_28_22_enc.v",
+      "verilog/prim_secded_39_32_dec.v",
+      "verilog/prim_secded_39_32_enc.v",
+      "verilog/prim_secded_72_64_dec.v",
+      "verilog/prim_secded_72_64_enc.v",
+      "verilog/prim_xilinx_clock_gating.v"
+    ],
+    "rtl_compile_s": 0.24030379101168364,
+    "rtl_compile_warning": "ibex_cs_registers.v:981: @* found no sensitivities so it will never trigger. The archived Icarus 13.0 build emitted the same warning."
+  },
+  "input_sha256": {
+    "core.sir": "dc4dfdc46933044766fdc65714d681145ffd8e61a36858e307b901d5357071ba",
+    "ram.hex": "6af83d1f86eec882a9ef5791872d7520b82dc86367bab922d60a8277b8804e98",
+    "tb.sv": "1b21d828813b6aeb262051eae78ae68264a9e21f1c7f044ff2982b52553306a4",
+    "verilog/ibex_alu.v": "6223fe29bb1e95efd9d013e4c48a369fa413b3999776a7cf96c96eb726800d1c",
+    "verilog/ibex_branch_predict.v": "8971586a0e4a35aa54ac0aafd1fb89dda073f2d41fe870cb7dfacf5e0c7f0a04",
+    "verilog/ibex_compressed_decoder.v": "c1e331826d4743f5690424f735003fbd08753bb0a49844cc82c550ae91ebd1f1",
+    "verilog/ibex_controller.v": "b1cea2445962c356002786c18ccffa6aa1f78c28c3d7e5b8a2541e8e901c1b7e",
+    "verilog/ibex_core.v": "c560f1b8183beaab4dff90c3ecb51b8100687aeed4c4f216c71d023d84dd3587",
+    "verilog/ibex_counter.v": "d6fdc8b86e3cbbf301d9101e165fc8d82ead3d4334849e2daa39a62ec69e46d9",
+    "verilog/ibex_cs_registers.v": "6442878294d4b6334f2aff22dfeefb63e145b8c6de53aa329c02c990cddf7be4",
+    "verilog/ibex_csr.v": "46615e34ae2e96f42e51c88eeecb09549fcc6bdccd77dd00a87a5eca0332faa2",
+    "verilog/ibex_decoder.v": "28818ac350f60df087a33cac78c98e62021926a0d4071aa72da4250501ed42e0",
+    "verilog/ibex_dummy_instr.v": "f487343251423231295cb8f43894d1fbd0016c0075af9ed519481d9f2f27c188",
+    "verilog/ibex_ex_block.v": "1d6a2e7710445e28de1ab067706949768a0caa5b9e0e39c2ce0ec22a85df3e09",
+    "verilog/ibex_fetch_fifo.v": "e38eda93e4a2b5d9171960ccab80670ca3aaad46b3e6df120d910bae1af3bdd2",
+    "verilog/ibex_icache.v": "e72dc211489c13764f82c42b3b40b8a06838f10b6e498aa76774ef668c64ae9b",
+    "verilog/ibex_id_stage.v": "1e726b55448e79060628067122f02643231dc9d4799fc7c581cd5be76350572c",
+    "verilog/ibex_if_stage.v": "f872c17f504edaf2e816abeceabdca235792ee9e9b7313600d40bd0ac68444f3",
+    "verilog/ibex_load_store_unit.v": "3f3803419b3ca8c53066d039d76c451d4d65f79f73fe7d194348b360cfaa0dc0",
+    "verilog/ibex_multdiv_fast.v": "ef3b764588e4a58a3aa5000695ce046894ff6c0e35ffdcab4cfce0248a079254",
+    "verilog/ibex_multdiv_slow.v": "ac54de62ce65910e06be6f77a4596d27c830eeddf6ca07769716c6710eb27866",
+    "verilog/ibex_pmp.v": "6c80b4d22c819b3a2672a828940932055dab35ab47470f14c91baf2f44d840f8",
+    "verilog/ibex_prefetch_buffer.v": "902bf8fcb83b27022eecec75779c1247245845f18f0c72bd87906f5c75f41ed9",
+    "verilog/ibex_register_file_ff.v": "b004404053032f6764259a21ee7dd11b374339ec46d0955e0d06112d00024e6a",
+    "verilog/ibex_register_file_fpga.v": "e262416b6e83708c0f3a2806c0e196c6f83894f78fb8d3b6ecbba2b98c59c0d6",
+    "verilog/ibex_register_file_latch.v": "16c0553f5ef406caf9ef1f7bb9e0b035b6d9ae028eb075af3e1d0ff2f342f8c5",
+    "verilog/ibex_wb_stage.v": "13c5ffd02bc2e1275bab566d8f363e3ea958f89cacd99d2f180edeedaeb19d74",
+    "verilog/prim_badbit_ram_1p.v": "81672ef0eb7e9ef9cbed7f2bf174d473fa740a1006f75e55d0b420cc770ddfd3",
+    "verilog/prim_clock_gating.v": "2b03684abf70d0a4b92a5f3026ff8a306db5e367cd038957c0bc96ec5cbbefc2",
+    "verilog/prim_generic_clock_gating.v": "eed64e0c8bcd1d84993ae24e3679305a41e0b6979ea32f86084b7752b139afd1",
+    "verilog/prim_generic_ram_1p.v": "53c76911ab532a6f688b3cdf0f84a519731e27783b29bf52f1ef2ca8aa4d2453",
+    "verilog/prim_lfsr.v": "51542404f5f079b331d114b2fe9695addd8c9d6b9c1e4c99639e886bc298685d",
+    "verilog/prim_ram_1p.v": "829649a3b908d30baa2c8f095775bb6d65e5fddaacca37fb63eea6e013a483db",
+    "verilog/prim_secded_28_22_dec.v": "8e001c6d99a8eb3ad2314a75402f9368b243227a06d8fe60fb2fab868fd66de8",
+    "verilog/prim_secded_28_22_enc.v": "232b1b7258cd5e26aa9ae7d71d059cd6ef8bcde14dab4ad96f3bba1fa593fba3",
+    "verilog/prim_secded_39_32_dec.v": "72f113b744b3027e0ae733eb36c9da025d7c1dedffb3945db67e776c0df0b7a4",
+    "verilog/prim_secded_39_32_enc.v": "69ad9e034bd209a4c59cc0f1781d9811bc6d3ed66c4f7b8b1b8bee6f5b97b5f4",
+    "verilog/prim_secded_72_64_dec.v": "0725beaed91b1422799ac80691c507b5d263394812cea74e90b18a1ace9ee778",
+    "verilog/prim_secded_72_64_enc.v": "e84e46d25d268791453a7e7845fbe5eee7c72fd2fa240ebf41ddab515a117a6b",
+    "verilog/prim_xilinx_clock_gating.v": "0d913d3ef6e98f4ffa66f7e86165b4c94d0d90c5cb8fcd21ec8f4b1056373232"
+  },
+  "commands": {
+    "icarus14": [
+      "<vvp>",
+      "<image.vvp>",
+      "+image=<firmware>",
+      "+cycles=443198"
+    ],
+    "vm4": [
+      "<kirimasim>",
+      "--state=4",
+      "--max-scc-iter=65536",
+      "--load-sir=<SIR>",
+      "+image=<firmware>",
+      "+cycles=443198"
+    ],
+    "native4": [
+      "<kirimasim>",
+      "--tier=native",
+      "--state=4",
+      "--cxx=/usr/bin/c++",
+      "--max-scc-iter=65536",
+      "--cache-dir=<cache>",
+      "--load-sir=<SIR>",
+      "+image=<firmware>",
+      "+cycles=443198"
+    ]
+  },
+  "method": "Wall time to child exit using tools/coremark_profile.py run; six serial rounds covering every order; one untimed warmup per engine; standalone vvp execution and warm native cache.",
+  "load_before": [
+    5.00927734375,
+    2.9228515625,
+    2.18701171875
+  ],
+  "warmup": {
+    "icarus14": {
+      "wall_s": 48.93374204199063,
+      "load_before": [
+        5.00927734375,
+        2.9228515625,
+        2.18701171875
+      ],
+      "load_after": [
+        4.3671875,
+        3.0166015625,
+        2.255859375
+      ],
+      "instructions_retired": 1140755440522,
+      "cycles_elapsed": 212110207125
+    },
+    "vm4": {
+      "wall_s": 23.12232266701176,
+      "load_before": [
+        4.3671875,
+        3.0166015625,
+        2.255859375
+      ],
+      "load_after": [
+        3.501953125,
+        2.9189453125,
+        2.24169921875
+      ],
+      "instructions_retired": 502048890143,
+      "cycles_elapsed": 99441531500
+    },
+    "native4": {
+      "wall_s": 10.308356583002023,
+      "load_before": [
+        3.501953125,
+        2.9189453125,
+        2.24169921875
+      ],
+      "load_after": [
+        3.42431640625,
+        2.9208984375,
+        2.25048828125
+      ],
+      "instructions_retired": 220673687442,
+      "cycles_elapsed": 42559583182
+    }
+  },
+  "samples": [
+    {
+      "round": 1,
+      "mode": "icarus14",
+      "wall_s": 48.793434624996735,
+      "load_before": [
+        3.42431640625,
+        2.9208984375,
+        2.25048828125
+      ],
+      "load_after": [
+        3.009765625,
+        2.8720703125,
+        2.26904296875
+      ],
+      "instructions_retired": 1140694431572,
+      "cycles_elapsed": 211168440103
+    },
+    {
+      "round": 1,
+      "mode": "vm4",
+      "wall_s": 22.7632696669898,
+      "load_before": [
+        3.009765625,
+        2.8720703125,
+        2.26904296875
+      ],
+      "load_after": [
+        2.94287109375,
+        2.86376953125,
+        2.27880859375
+      ],
+      "instructions_retired": 502034054611,
+      "cycles_elapsed": 98134856842
+    },
+    {
+      "round": 1,
+      "mode": "native4",
+      "wall_s": 9.865104875003453,
+      "load_before": [
+        2.94287109375,
+        2.86376953125,
+        2.27880859375
+      ],
+      "load_after": [
+        2.6435546875,
+        2.8017578125,
+        2.26318359375
+      ],
+      "instructions_retired": 220679003255,
+      "cycles_elapsed": 42425051790
+    },
+    {
+      "round": 2,
+      "mode": "icarus14",
+      "wall_s": 48.83121408399893,
+      "load_before": [
+        2.6435546875,
+        2.8017578125,
+        2.26318359375
+      ],
+      "load_after": [
+        2.30126953125,
+        2.6767578125,
+        2.24609375
+      ],
+      "instructions_retired": 1140722386777,
+      "cycles_elapsed": 211560773499
+    },
+    {
+      "round": 2,
+      "mode": "native4",
+      "wall_s": 9.892478624999058,
+      "load_before": [
+        2.30126953125,
+        2.6767578125,
+        2.24609375
+      ],
+      "load_after": [
+        2.48193359375,
+        2.703125,
+        2.26025390625
+      ],
+      "instructions_retired": 220682582718,
+      "cycles_elapsed": 42539977830
+    },
+    {
+      "round": 2,
+      "mode": "vm4",
+      "wall_s": 22.89466712498688,
+      "load_before": [
+        2.48193359375,
+        2.703125,
+        2.26025390625
+      ],
+      "load_after": [
+        2.16796875,
+        2.61328125,
+        2.2392578125
+      ],
+      "instructions_retired": 502029184995,
+      "cycles_elapsed": 98717042799
+    },
+    {
+      "round": 3,
+      "mode": "vm4",
+      "wall_s": 22.966546167008346,
+      "load_before": [
+        2.16796875,
+        2.61328125,
+        2.2392578125
+      ],
+      "load_after": [
+        2.26025390625,
+        2.60546875,
+        2.2451171875
+      ],
+      "instructions_retired": 502029168706,
+      "cycles_elapsed": 99010733607
+    },
+    {
+      "round": 3,
+      "mode": "icarus14",
+      "wall_s": 49.00869679200696,
+      "load_before": [
+        2.26025390625,
+        2.60546875,
+        2.2451171875
+      ],
+      "load_after": [
+        2.39111328125,
+        2.56201171875,
+        2.248046875
+      ],
+      "instructions_retired": 1140699889804,
+      "cycles_elapsed": 212158488292
+    },
+    {
+      "round": 3,
+      "mode": "native4",
+      "wall_s": 9.869473750004545,
+      "load_before": [
+        2.39111328125,
+        2.56201171875,
+        2.248046875
+      ],
+      "load_after": [
+        2.41064453125,
+        2.5595703125,
+        2.2509765625
+      ],
+      "instructions_retired": 220677602444,
+      "cycles_elapsed": 42467412995
+    },
+    {
+      "round": 4,
+      "mode": "vm4",
+      "wall_s": 22.67547412501881,
+      "load_before": [
+        2.41064453125,
+        2.5595703125,
+        2.2509765625
+      ],
+      "load_after": [
+        2.77392578125,
+        2.63525390625,
+        2.2841796875
+      ],
+      "instructions_retired": 502028439605,
+      "cycles_elapsed": 97720601785
+    },
+    {
+      "round": 4,
+      "mode": "native4",
+      "wall_s": 9.911148000013782,
+      "load_before": [
+        2.77392578125,
+        2.63525390625,
+        2.2841796875
+      ],
+      "load_after": [
+        2.80859375,
+        2.64697265625,
+        2.2919921875
+      ],
+      "instructions_retired": 220676760879,
+      "cycles_elapsed": 42628766437
+    },
+    {
+      "round": 4,
+      "mode": "icarus14",
+      "wall_s": 48.849297874985496,
+      "load_before": [
+        2.80859375,
+        2.64697265625,
+        2.2919921875
+      ],
+      "load_after": [
+        2.5302734375,
+        2.580078125,
+        2.2841796875
+      ],
+      "instructions_retired": 1140716969780,
+      "cycles_elapsed": 211293989948
+    },
+    {
+      "round": 5,
+      "mode": "native4",
+      "wall_s": 10.01966658301535,
+      "load_before": [
+        2.5302734375,
+        2.580078125,
+        2.2841796875
+      ],
+      "load_after": [
+        2.60205078125,
+        2.59375,
+        2.2919921875
+      ],
+      "instructions_retired": 220680803048,
+      "cycles_elapsed": 43097658026
+    },
+    {
+      "round": 5,
+      "mode": "icarus14",
+      "wall_s": 48.72133991701412,
+      "load_before": [
+        2.60205078125,
+        2.59375,
+        2.2919921875
+      ],
+      "load_after": [
+        2.765625,
+        2.6259765625,
+        2.3193359375
+      ],
+      "instructions_retired": 1140709232518,
+      "cycles_elapsed": 210641460106
+    },
+    {
+      "round": 5,
+      "mode": "vm4",
+      "wall_s": 22.842234124982497,
+      "load_before": [
+        2.765625,
+        2.6259765625,
+        2.3193359375
+      ],
+      "load_after": [
+        2.56494140625,
+        2.5849609375,
+        2.3115234375
+      ],
+      "instructions_retired": 502036174109,
+      "cycles_elapsed": 98410285734
+    },
+    {
+      "round": 6,
+      "mode": "native4",
+      "wall_s": 9.826772375003202,
+      "load_before": [
+        2.56494140625,
+        2.5849609375,
+        2.3115234375
+      ],
+      "load_after": [
+        2.6376953125,
+        2.5986328125,
+        2.3193359375
+      ],
+      "instructions_retired": 220680694887,
+      "cycles_elapsed": 42229690595
+    },
+    {
+      "round": 6,
+      "mode": "vm4",
+      "wall_s": 22.949508833000436,
+      "load_before": [
+        2.6376953125,
+        2.5986328125,
+        2.3193359375
+      ],
+      "load_after": [
+        2.48046875,
+        2.56494140625,
+        2.3154296875
+      ],
+      "instructions_retired": 502039648555,
+      "cycles_elapsed": 98810860591
+    },
+    {
+      "round": 6,
+      "mode": "icarus14",
+      "wall_s": 48.94096075001289,
+      "load_before": [
+        2.48046875,
+        2.56494140625,
+        2.3154296875
+      ],
+      "load_after": [
+        2.74072265625,
+        2.6162109375,
+        2.34619140625
+      ],
+      "instructions_retired": 1140692789649,
+      "cycles_elapsed": 211289686669
+    }
+  ],
+  "medians_s": {
+    "icarus14": 48.84025597949221,
+    "vm4": 22.86845062498469,
+    "native4": 9.880976187501801
+  },
+  "completed": "2026-11-29T10:40:38+09:00",
+  "load_after": [
+    2.74072265625,
+    2.6162109375,
+    2.34619140625
+  ],
+  "validated_timed_runs": 18,
+  "native_cache_unchanged": true
+}

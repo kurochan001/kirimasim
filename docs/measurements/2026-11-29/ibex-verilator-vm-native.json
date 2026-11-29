@@ -1,0 +1,749 @@
+{
+  "benchmark": "Ibex/CoreMark",
+  "state_mode": 2,
+  "iterations": 1,
+  "cycles": 433198,
+  "firmware_exit": 0,
+  "crcs": [
+    "e9f5",
+    "e714",
+    "1fd7",
+    "8e3a",
+    "e714"
+  ],
+  "started": "2026-11-29T10:44:34+09:00",
+  "host": {
+    "cpu": "Apple M5 Max",
+    "logical_cpus": 18,
+    "physical_cores": 18,
+    "memory_bytes": 137438953472,
+    "os": "macOS 27.2.1",
+    "arch": "arm64"
+  },
+  "kirimasim": {
+    "commit": "c6c255ef228ebd4c45488ac40d36fa736144cd8a",
+    "version": "kirimasim 0.2.2 (commit c6c255ef228e), built with AppleClang 21.0.0.21000334",
+    "sha256": "3315fcca3ade3b911d383030ac5d1fde7cfe4474b80c0d93460b0308222f42e3",
+    "host_flags": [
+      "-O3",
+      "-DNDEBUG",
+      "-ffp-contract=off"
+    ],
+    "native_flags": [
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off"
+    ],
+    "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+    "cached_modules_sha256": {
+      "cache-2/native-v1/84b032b2443d99deca5e9bb23893a807cfa9be4bcbd882e709d5502a19ae28f8/model.so": "1a5e406a9af3c942e4f10a126b3f3345f3a2186cbadee4a518f618246ff9c685"
+    }
+  },
+  "verilator": {
+    "stable": {
+      "label": "Verilator 5.054 2026-11-01 rev vUNKNOWN-built20261101",
+      "upstream_commit": "bbb60a403932a9f695cb6ff001ceb73de6ad9234",
+      "ref": "v5.054",
+      "sha256": "066e18cf6f5773f3c8ed0a947ae6ca9440b0cd93bd6c75cfbd4660681d1d8a8e",
+      "rtl_build_s": 1.7536547080089804,
+      "rtl_options": [
+        "--binary",
+        "--timing",
+        "--threads",
+        "1",
+        "-Wno-fatal",
+        "--top-module",
+        "top",
+        "-j",
+        "4"
+      ],
+      "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "sources_in_order": [
+        "tb.sv",
+        "verilog/ibex_alu.v",
+        "verilog/ibex_branch_predict.v",
+        "verilog/ibex_compressed_decoder.v",
+        "verilog/ibex_controller.v",
+        "verilog/ibex_core.v",
+        "verilog/ibex_counter.v",
+        "verilog/ibex_cs_registers.v",
+        "verilog/ibex_csr.v",
+        "verilog/ibex_decoder.v",
+        "verilog/ibex_dummy_instr.v",
+        "verilog/ibex_ex_block.v",
+        "verilog/ibex_fetch_fifo.v",
+        "verilog/ibex_icache.v",
+        "verilog/ibex_id_stage.v",
+        "verilog/ibex_if_stage.v",
+        "verilog/ibex_load_store_unit.v",
+        "verilog/ibex_multdiv_fast.v",
+        "verilog/ibex_multdiv_slow.v",
+        "verilog/ibex_pmp.v",
+        "verilog/ibex_prefetch_buffer.v",
+        "verilog/ibex_register_file_ff.v",
+        "verilog/ibex_register_file_fpga.v",
+        "verilog/ibex_register_file_latch.v",
+        "verilog/ibex_wb_stage.v",
+        "verilog/prim_badbit_ram_1p.v",
+        "verilog/prim_clock_gating.v",
+        "verilog/prim_generic_clock_gating.v",
+        "verilog/prim_generic_ram_1p.v",
+        "verilog/prim_lfsr.v",
+        "verilog/prim_ram_1p.v",
+        "verilog/prim_secded_28_22_dec.v",
+        "verilog/prim_secded_28_22_enc.v",
+        "verilog/prim_secded_39_32_dec.v",
+        "verilog/prim_secded_39_32_enc.v",
+        "verilog/prim_secded_72_64_dec.v",
+        "verilog/prim_secded_72_64_enc.v",
+        "verilog/prim_xilinx_clock_gating.v"
+      ],
+      "observed_model_build_flags": [
+        "-Os",
+        "-std=gnu++20"
+      ]
+    },
+    "devel": {
+      "label": "Verilator 5.055 devel rev vUNKNOWN-built20261129-664f884",
+      "upstream_commit": "664f8840ee9f3f3f7f9e1173647231f11b03c36b",
+      "ref": "master",
+      "sha256": "724aa326a5e9dfc74676d85809140bb5d05cd5bf993e587c7465bbeed8bf47f2",
+      "rtl_build_s": 1.9654844579927158,
+      "rtl_options": [
+        "--binary",
+        "--timing",
+        "--threads",
+        "1",
+        "-Wno-fatal",
+        "--top-module",
+        "top",
+        "-j",
+        "4"
+      ],
+      "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "sources_in_order": [
+        "tb.sv",
+        "verilog/ibex_alu.v",
+        "verilog/ibex_branch_predict.v",
+        "verilog/ibex_compressed_decoder.v",
+        "verilog/ibex_controller.v",
+        "verilog/ibex_core.v",
+        "verilog/ibex_counter.v",
+        "verilog/ibex_cs_registers.v",
+        "verilog/ibex_csr.v",
+        "verilog/ibex_decoder.v",
+        "verilog/ibex_dummy_instr.v",
+        "verilog/ibex_ex_block.v",
+        "verilog/ibex_fetch_fifo.v",
+        "verilog/ibex_icache.v",
+        "verilog/ibex_id_stage.v",
+        "verilog/ibex_if_stage.v",
+        "verilog/ibex_load_store_unit.v",
+        "verilog/ibex_multdiv_fast.v",
+        "verilog/ibex_multdiv_slow.v",
+        "verilog/ibex_pmp.v",
+        "verilog/ibex_prefetch_buffer.v",
+        "verilog/ibex_register_file_ff.v",
+        "verilog/ibex_register_file_fpga.v",
+        "verilog/ibex_register_file_latch.v",
+        "verilog/ibex_wb_stage.v",
+        "verilog/prim_badbit_ram_1p.v",
+        "verilog/prim_clock_gating.v",
+        "verilog/prim_generic_clock_gating.v",
+        "verilog/prim_generic_ram_1p.v",
+        "verilog/prim_lfsr.v",
+        "verilog/prim_ram_1p.v",
+        "verilog/prim_secded_28_22_dec.v",
+        "verilog/prim_secded_28_22_enc.v",
+        "verilog/prim_secded_39_32_dec.v",
+        "verilog/prim_secded_39_32_enc.v",
+        "verilog/prim_secded_72_64_dec.v",
+        "verilog/prim_secded_72_64_enc.v",
+        "verilog/prim_xilinx_clock_gating.v"
+      ],
+      "observed_model_build_flags": [
+        "-Os",
+        "-std=gnu++20"
+      ]
+    }
+  },
+  "input_sha256": {
+    "core.sir": "dc4dfdc46933044766fdc65714d681145ffd8e61a36858e307b901d5357071ba",
+    "ram.hex": "6af83d1f86eec882a9ef5791872d7520b82dc86367bab922d60a8277b8804e98",
+    "tb.sv": "1b21d828813b6aeb262051eae78ae68264a9e21f1c7f044ff2982b52553306a4",
+    "verilog/ibex_alu.v": "6223fe29bb1e95efd9d013e4c48a369fa413b3999776a7cf96c96eb726800d1c",
+    "verilog/ibex_branch_predict.v": "8971586a0e4a35aa54ac0aafd1fb89dda073f2d41fe870cb7dfacf5e0c7f0a04",
+    "verilog/ibex_compressed_decoder.v": "c1e331826d4743f5690424f735003fbd08753bb0a49844cc82c550ae91ebd1f1",
+    "verilog/ibex_controller.v": "b1cea2445962c356002786c18ccffa6aa1f78c28c3d7e5b8a2541e8e901c1b7e",
+    "verilog/ibex_core.v": "c560f1b8183beaab4dff90c3ecb51b8100687aeed4c4f216c71d023d84dd3587",
+    "verilog/ibex_counter.v": "d6fdc8b86e3cbbf301d9101e165fc8d82ead3d4334849e2daa39a62ec69e46d9",
+    "verilog/ibex_cs_registers.v": "6442878294d4b6334f2aff22dfeefb63e145b8c6de53aa329c02c990cddf7be4",
+    "verilog/ibex_csr.v": "46615e34ae2e96f42e51c88eeecb09549fcc6bdccd77dd00a87a5eca0332faa2",
+    "verilog/ibex_decoder.v": "28818ac350f60df087a33cac78c98e62021926a0d4071aa72da4250501ed42e0",
+    "verilog/ibex_dummy_instr.v": "f487343251423231295cb8f43894d1fbd0016c0075af9ed519481d9f2f27c188",
+    "verilog/ibex_ex_block.v": "1d6a2e7710445e28de1ab067706949768a0caa5b9e0e39c2ce0ec22a85df3e09",
+    "verilog/ibex_fetch_fifo.v": "e38eda93e4a2b5d9171960ccab80670ca3aaad46b3e6df120d910bae1af3bdd2",
+    "verilog/ibex_icache.v": "e72dc211489c13764f82c42b3b40b8a06838f10b6e498aa76774ef668c64ae9b",
+    "verilog/ibex_id_stage.v": "1e726b55448e79060628067122f02643231dc9d4799fc7c581cd5be76350572c",
+    "verilog/ibex_if_stage.v": "f872c17f504edaf2e816abeceabdca235792ee9e9b7313600d40bd0ac68444f3",
+    "verilog/ibex_load_store_unit.v": "3f3803419b3ca8c53066d039d76c451d4d65f79f73fe7d194348b360cfaa0dc0",
+    "verilog/ibex_multdiv_fast.v": "ef3b764588e4a58a3aa5000695ce046894ff6c0e35ffdcab4cfce0248a079254",
+    "verilog/ibex_multdiv_slow.v": "ac54de62ce65910e06be6f77a4596d27c830eeddf6ca07769716c6710eb27866",
+    "verilog/ibex_pmp.v": "6c80b4d22c819b3a2672a828940932055dab35ab47470f14c91baf2f44d840f8",
+    "verilog/ibex_prefetch_buffer.v": "902bf8fcb83b27022eecec75779c1247245845f18f0c72bd87906f5c75f41ed9",
+    "verilog/ibex_register_file_ff.v": "b004404053032f6764259a21ee7dd11b374339ec46d0955e0d06112d00024e6a",
+    "verilog/ibex_register_file_fpga.v": "e262416b6e83708c0f3a2806c0e196c6f83894f78fb8d3b6ecbba2b98c59c0d6",
+    "verilog/ibex_register_file_latch.v": "16c0553f5ef406caf9ef1f7bb9e0b035b6d9ae028eb075af3e1d0ff2f342f8c5",
+    "verilog/ibex_wb_stage.v": "13c5ffd02bc2e1275bab566d8f363e3ea958f89cacd99d2f180edeedaeb19d74",
+    "verilog/prim_badbit_ram_1p.v": "81672ef0eb7e9ef9cbed7f2bf174d473fa740a1006f75e55d0b420cc770ddfd3",
+    "verilog/prim_clock_gating.v": "2b03684abf70d0a4b92a5f3026ff8a306db5e367cd038957c0bc96ec5cbbefc2",
+    "verilog/prim_generic_clock_gating.v": "eed64e0c8bcd1d84993ae24e3679305a41e0b6979ea32f86084b7752b139afd1",
+    "verilog/prim_generic_ram_1p.v": "53c76911ab532a6f688b3cdf0f84a519731e27783b29bf52f1ef2ca8aa4d2453",
+    "verilog/prim_lfsr.v": "51542404f5f079b331d114b2fe9695addd8c9d6b9c1e4c99639e886bc298685d",
+    "verilog/prim_ram_1p.v": "829649a3b908d30baa2c8f095775bb6d65e5fddaacca37fb63eea6e013a483db",
+    "verilog/prim_secded_28_22_dec.v": "8e001c6d99a8eb3ad2314a75402f9368b243227a06d8fe60fb2fab868fd66de8",
+    "verilog/prim_secded_28_22_enc.v": "232b1b7258cd5e26aa9ae7d71d059cd6ef8bcde14dab4ad96f3bba1fa593fba3",
+    "verilog/prim_secded_39_32_dec.v": "72f113b744b3027e0ae733eb36c9da025d7c1dedffb3945db67e776c0df0b7a4",
+    "verilog/prim_secded_39_32_enc.v": "69ad9e034bd209a4c59cc0f1781d9811bc6d3ed66c4f7b8b1b8bee6f5b97b5f4",
+    "verilog/prim_secded_72_64_dec.v": "0725beaed91b1422799ac80691c507b5d263394812cea74e90b18a1ace9ee778",
+    "verilog/prim_secded_72_64_enc.v": "e84e46d25d268791453a7e7845fbe5eee7c72fd2fa240ebf41ddab515a117a6b",
+    "verilog/prim_xilinx_clock_gating.v": "0d913d3ef6e98f4ffa66f7e86165b4c94d0d90c5cb8fcd21ec8f4b1056373232"
+  },
+  "commands": {
+    "vm2": [
+      "<kirimasim>",
+      "--state=2",
+      "--max-scc-iter=65536",
+      "--load-sir=<SIR>",
+      "+image=<firmware>",
+      "+cycles=443198"
+    ],
+    "native2": [
+      "<kirimasim>",
+      "--tier=native",
+      "--state=2",
+      "--cxx=/usr/bin/c++",
+      "--max-scc-iter=65536",
+      "--cache-dir=<cache>",
+      "--load-sir=<SIR>",
+      "+image=<firmware>",
+      "+cycles=443198"
+    ],
+    "stable": [
+      "<model-stable/Vtop>",
+      "+image=<firmware>",
+      "+cycles=443198"
+    ],
+    "devel": [
+      "<model-devel/Vtop>",
+      "+image=<firmware>",
+      "+cycles=443198"
+    ]
+  },
+  "method": "Wall time to child exit using tools/coremark_profile.py run, one warmup per configuration, then 6 serial rounds. VM, native and the Verilator pair cover all six group orders; the two references exchange positions each round. Builds excluded; archived native cache.",
+  "warmup": {
+    "vm2": {
+      "wall_s": 23.418981166993035,
+      "load_before": [
+        7.7958984375,
+        4.19189453125,
+        2.99169921875
+      ],
+      "load_after": [
+        6.5068359375,
+        4.1298828125,
+        2.99755859375
+      ],
+      "instructions_retired": 510906506876,
+      "cycles_elapsed": 100620995477
+    },
+    "native2": {
+      "wall_s": 10.046850542013999,
+      "load_before": [
+        6.5068359375,
+        4.1298828125,
+        2.99755859375
+      ],
+      "load_after": [
+        6.12744140625,
+        4.12548828125,
+        3.00927734375
+      ],
+      "instructions_retired": 217958010485,
+      "cycles_elapsed": 42329355897
+    },
+    "stable": {
+      "wall_s": 0.30763537500752136,
+      "load_before": [
+        6.12744140625,
+        4.12548828125,
+        3.00927734375
+      ],
+      "load_after": [
+        6.12744140625,
+        4.12548828125,
+        3.00927734375
+      ],
+      "instructions_retired": 2813418485,
+      "cycles_elapsed": 462734612,
+      "reference_banner": "Verilator 5.054 2026-11-01"
+    },
+    "devel": {
+      "wall_s": 0.29435970800113864,
+      "load_before": [
+        6.12744140625,
+        4.12548828125,
+        3.00927734375
+      ],
+      "load_after": [
+        5.716796875,
+        4.0732421875,
+        2.9970703125
+      ],
+      "instructions_retired": 2817360984,
+      "cycles_elapsed": 420043067,
+      "reference_banner": "Verilator 5.055 devel"
+    }
+  },
+  "samples": [
+    {
+      "round": 1,
+      "mode": "devel",
+      "wall_s": 0.10365879200980999,
+      "load_before": [
+        5.716796875,
+        4.0732421875,
+        2.9970703125
+      ],
+      "load_after": [
+        5.716796875,
+        4.0732421875,
+        2.9970703125
+      ],
+      "instructions_retired": 2816215600,
+      "cycles_elapsed": 420780736,
+      "reference_banner": "Verilator 5.055 devel"
+    },
+    {
+      "round": 1,
+      "mode": "stable",
+      "wall_s": 0.10464254100224935,
+      "load_before": [
+        5.716796875,
+        4.0732421875,
+        2.9970703125
+      ],
+      "load_after": [
+        5.716796875,
+        4.0732421875,
+        2.9970703125
+      ],
+      "instructions_retired": 2811981190,
+      "cycles_elapsed": 426970295,
+      "reference_banner": "Verilator 5.054 2026-11-01"
+    },
+    {
+      "round": 1,
+      "mode": "vm2",
+      "wall_s": 23.158856166002806,
+      "load_before": [
+        5.716796875,
+        4.0732421875,
+        2.9970703125
+      ],
+      "load_after": [
+        4.63818359375,
+        3.93701171875,
+        2.97314453125
+      ],
+      "instructions_retired": 510907478647,
+      "cycles_elapsed": 99531762788
+    },
+    {
+      "round": 1,
+      "mode": "native2",
+      "wall_s": 9.851735625008587,
+      "load_before": [
+        4.63818359375,
+        3.93701171875,
+        2.97314453125
+      ],
+      "load_after": [
+        4.232421875,
+        3.873046875,
+        2.96142578125
+      ],
+      "instructions_retired": 217957642282,
+      "cycles_elapsed": 42288874480
+    },
+    {
+      "round": 2,
+      "mode": "stable",
+      "wall_s": 0.10356074999435805,
+      "load_before": [
+        4.232421875,
+        3.873046875,
+        2.96142578125
+      ],
+      "load_after": [
+        4.232421875,
+        3.873046875,
+        2.96142578125
+      ],
+      "instructions_retired": 2812222690,
+      "cycles_elapsed": 421099533,
+      "reference_banner": "Verilator 5.054 2026-11-01"
+    },
+    {
+      "round": 2,
+      "mode": "devel",
+      "wall_s": 0.10204729199176654,
+      "load_before": [
+        4.232421875,
+        3.873046875,
+        2.96142578125
+      ],
+      "load_after": [
+        4.232421875,
+        3.873046875,
+        2.96142578125
+      ],
+      "instructions_retired": 2816594556,
+      "cycles_elapsed": 417958483,
+      "reference_banner": "Verilator 5.055 devel"
+    },
+    {
+      "round": 2,
+      "mode": "native2",
+      "wall_s": 9.859943374991417,
+      "load_before": [
+        4.232421875,
+        3.873046875,
+        2.96142578125
+      ],
+      "load_after": [
+        4.32421875,
+        3.90869140625,
+        2.98486328125
+      ],
+      "instructions_retired": 217957634492,
+      "cycles_elapsed": 42316502419
+    },
+    {
+      "round": 2,
+      "mode": "vm2",
+      "wall_s": 23.417839667003136,
+      "load_before": [
+        4.32421875,
+        3.90869140625,
+        2.98486328125
+      ],
+      "load_after": [
+        3.53466796875,
+        3.75439453125,
+        2.95556640625
+      ],
+      "instructions_retired": 510908234160,
+      "cycles_elapsed": 100672194556
+    },
+    {
+      "round": 3,
+      "mode": "vm2",
+      "wall_s": 23.228585750010097,
+      "load_before": [
+        3.53466796875,
+        3.75439453125,
+        2.95556640625
+      ],
+      "load_after": [
+        3.2587890625,
+        3.67333984375,
+        2.94384765625
+      ],
+      "instructions_retired": 510906814063,
+      "cycles_elapsed": 99830499175
+    },
+    {
+      "round": 3,
+      "mode": "devel",
+      "wall_s": 0.10288220801157877,
+      "load_before": [
+        3.2587890625,
+        3.67333984375,
+        2.94384765625
+      ],
+      "load_after": [
+        3.07763671875,
+        3.62890625,
+        2.93212890625
+      ],
+      "instructions_retired": 2816405424,
+      "cycles_elapsed": 420411949,
+      "reference_banner": "Verilator 5.055 devel"
+    },
+    {
+      "round": 3,
+      "mode": "stable",
+      "wall_s": 0.10261279201949947,
+      "load_before": [
+        3.07763671875,
+        3.62890625,
+        2.93212890625
+      ],
+      "load_after": [
+        3.07763671875,
+        3.62890625,
+        2.93212890625
+      ],
+      "instructions_retired": 2812135387,
+      "cycles_elapsed": 420236525,
+      "reference_banner": "Verilator 5.054 2026-11-01"
+    },
+    {
+      "round": 3,
+      "mode": "native2",
+      "wall_s": 9.783185792010045,
+      "load_before": [
+        3.07763671875,
+        3.62890625,
+        2.93212890625
+      ],
+      "load_after": [
+        2.9912109375,
+        3.6015625,
+        2.92626953125
+      ],
+      "instructions_retired": 217956377105,
+      "cycles_elapsed": 42009817993
+    },
+    {
+      "round": 4,
+      "mode": "vm2",
+      "wall_s": 23.45655020797858,
+      "load_before": [
+        2.9912109375,
+        3.6015625,
+        2.92626953125
+      ],
+      "load_after": [
+        3.11279296875,
+        3.59619140625,
+        2.94384765625
+      ],
+      "instructions_retired": 510908897037,
+      "cycles_elapsed": 100824683215
+    },
+    {
+      "round": 4,
+      "mode": "native2",
+      "wall_s": 9.750460249983007,
+      "load_before": [
+        3.11279296875,
+        3.59619140625,
+        2.94384765625
+      ],
+      "load_after": [
+        3.24853515625,
+        3.60888671875,
+        2.95556640625
+      ],
+      "instructions_retired": 217955497618,
+      "cycles_elapsed": 41852845477
+    },
+    {
+      "round": 4,
+      "mode": "stable",
+      "wall_s": 0.1047938329866156,
+      "load_before": [
+        3.24853515625,
+        3.60888671875,
+        2.95556640625
+      ],
+      "load_after": [
+        3.24853515625,
+        3.60888671875,
+        2.95556640625
+      ],
+      "instructions_retired": 2812405801,
+      "cycles_elapsed": 424486975,
+      "reference_banner": "Verilator 5.054 2026-11-01"
+    },
+    {
+      "round": 4,
+      "mode": "devel",
+      "wall_s": 0.10414012501132675,
+      "load_before": [
+        3.24853515625,
+        3.60888671875,
+        2.95556640625
+      ],
+      "load_after": [
+        3.24853515625,
+        3.60888671875,
+        2.95556640625
+      ],
+      "instructions_retired": 2816481472,
+      "cycles_elapsed": 422453220,
+      "reference_banner": "Verilator 5.055 devel"
+    },
+    {
+      "round": 5,
+      "mode": "native2",
+      "wall_s": 9.729026459011948,
+      "load_before": [
+        3.24853515625,
+        3.60888671875,
+        2.95556640625
+      ],
+      "load_after": [
+        3.0625,
+        3.5556640625,
+        2.94384765625
+      ],
+      "instructions_retired": 217956673517,
+      "cycles_elapsed": 41769009739
+    },
+    {
+      "round": 5,
+      "mode": "devel",
+      "wall_s": 0.10335087499697693,
+      "load_before": [
+        3.0625,
+        3.5556640625,
+        2.94384765625
+      ],
+      "load_after": [
+        3.0625,
+        3.5556640625,
+        2.94384765625
+      ],
+      "instructions_retired": 2816242171,
+      "cycles_elapsed": 420035272,
+      "reference_banner": "Verilator 5.055 devel"
+    },
+    {
+      "round": 5,
+      "mode": "stable",
+      "wall_s": 0.10428291698917747,
+      "load_before": [
+        3.0625,
+        3.5556640625,
+        2.94384765625
+      ],
+      "load_after": [
+        3.0625,
+        3.5556640625,
+        2.94384765625
+      ],
+      "instructions_retired": 2812050067,
+      "cycles_elapsed": 424475791,
+      "reference_banner": "Verilator 5.054 2026-11-01"
+    },
+    {
+      "round": 5,
+      "mode": "vm2",
+      "wall_s": 23.375078832992585,
+      "load_before": [
+        3.0625,
+        3.5556640625,
+        2.94384765625
+      ],
+      "load_after": [
+        2.70947265625,
+        3.43017578125,
+        2.91455078125
+      ],
+      "instructions_retired": 510908061929,
+      "cycles_elapsed": 100471081321
+    },
+    {
+      "round": 6,
+      "mode": "native2",
+      "wall_s": 9.759150875004707,
+      "load_before": [
+        2.70947265625,
+        3.43017578125,
+        2.91455078125
+      ],
+      "load_after": [
+        2.59326171875,
+        3.38232421875,
+        2.90380859375
+      ],
+      "instructions_retired": 217958569206,
+      "cycles_elapsed": 41889562597
+    },
+    {
+      "round": 6,
+      "mode": "vm2",
+      "wall_s": 23.17940091600758,
+      "load_before": [
+        2.59326171875,
+        3.38232421875,
+        2.90380859375
+      ],
+      "load_after": [
+        2.43603515625,
+        3.29248046875,
+        2.88232421875
+      ],
+      "instructions_retired": 510909038256,
+      "cycles_elapsed": 99631076927
+    },
+    {
+      "round": 6,
+      "mode": "stable",
+      "wall_s": 0.1051159169874154,
+      "load_before": [
+        2.43603515625,
+        3.29248046875,
+        2.88232421875
+      ],
+      "load_after": [
+        2.43603515625,
+        3.29248046875,
+        2.88232421875
+      ],
+      "instructions_retired": 2811930895,
+      "cycles_elapsed": 427586463,
+      "reference_banner": "Verilator 5.054 2026-11-01"
+    },
+    {
+      "round": 6,
+      "mode": "devel",
+      "wall_s": 0.10562087499420159,
+      "load_before": [
+        2.43603515625,
+        3.29248046875,
+        2.88232421875
+      ],
+      "load_after": [
+        2.43603515625,
+        3.29248046875,
+        2.88232421875
+      ],
+      "instructions_retired": 2816141606,
+      "cycles_elapsed": 430854349,
+      "reference_banner": "Verilator 5.055 devel"
+    }
+  ],
+  "load_before": [
+    5.716796875,
+    4.0732421875,
+    2.9970703125
+  ],
+  "completed": "2026-11-29T10:48:28+09:00",
+  "load_after": [
+    2.43603515625,
+    3.29248046875,
+    2.88232421875
+  ],
+  "native_cache_unchanged": true,
+  "medians_s": {
+    "vm2": 23.30183229150134,
+    "native2": 9.771168333507376,
+    "stable": 0.1044627289957134,
+    "devel": 0.10350483350339346
+  },
+  "validated_timed_runs": 24
+}

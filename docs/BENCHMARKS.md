@@ -235,6 +235,35 @@ The two-state result is 0.018 percentage points above the target on this host. C
 The [Stage A record](notes/p4-performance-profile.md) shows the
 snapshot verification for the 37 Ibex RTL files used in the P3 run.
 
+<a id="ibex-coremark-replay"></a>
+
+<a id="ibex-four-state-icarus14"></a>
+
+### Four-state Ibex/CoreMark comparison (2026-11-29)
+
+We compared the P3 exit kirimasim build (`c6c255ef`) with [Icarus 14.0 devel (`a2f4a3ac`)](https://github.com/steveicarus/iverilog/commit/a2f4a3ac1bb7b63722787c93db3ecf60b2ea52ec) on Apple M5 Max (macOS 27.2.1 arm64). We built the November 29 upstream master revision of Icarus with Apple Clang 21 and compiled the same 37 RTL files and testbench with `iverilog -g2012 -s top`. Kirimasim used the archived executable and saved SIR from the P3 exit run.
+
+| Simulator | Median wall time | Speed relative to Icarus 14.0 devel |
+| --- | ---: | ---: |
+| Icarus 14.0 devel (vvp) | 48.840 s | 1.00× |
+| kirimasim default VM (four-state) | 22.868 s | 2.14× |
+| kirimasim native (four-state) | 9.881 s | 4.94× |
+
+We compiled the RTL, prepared the native cache and ran each simulator once before timing. We then ran the three simulators serially in all six possible orders. All 18 timed runs used the same firmware, exited successfully at cycle 433,198 and matched all five CRCs. The November 27 times in the chart come from the original P3 exit run. [Individual times, host load, effective options and input hashes](measurements/2026-11-29/ibex-icarus14-vm-native.json)
+
+### Two-state Ibex/CoreMark comparison (2026-11-29)
+
+We used the same Mac, kirimasim executable, saved SIR, Ibex RTL, testbench and firmware as the four-state session and selected `--state=2` at run time. The references were the [November 29 Verilator 5.055 development snapshot (`664f8840`)](https://github.com/verilator/verilator/commit/664f8840ee9f3f3f7f9e1173647231f11b03c36b) and the 5.054 release used for the P3 gate. We compiled both models before timing with Apple Clang 21 and `--binary --timing --threads 1 -Wno-fatal --top-module top`.
+
+| Simulator | Median wall time |
+| --- | ---: |
+| Verilator 5.055 devel (1 thread) | 0.1035 s |
+| Verilator 5.054 (1 thread) | 0.1045 s |
+| kirimasim default VM (two-state) | 23.302 s |
+| kirimasim native (two-state) | 9.771 s |
+
+Native ran at 2.38 times VM speed, 1.059% of Verilator devel speed and 1.069% of 5.054 speed. After one warmup per configuration, we ran the VM, native and the pair of Verilator models serially in all six group orders. The two Verilator models traded places each round. Wall time covers process start to exit. All 24 timed runs exited successfully at cycle 433,198 and matched all five CRCs. [Individual samples, effective options and input hashes](measurements/2026-11-29/ibex-verilator-vm-native.json)
+
 <a id="p3-coremark"></a>
 
 ## P3 development builds on Ibex and CVA6 (2026-11-23)

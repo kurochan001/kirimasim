@@ -1,59 +1,102 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 470" role="img" aria-labelledby="title description" xml:lang="ja">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 715" role="img" aria-labelledby="title description" xml:lang="ja">
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
-  <title id="title">Ibex/CoreMark：生成 C++ と Icarus・Verilator</title>
-  <desc id="description">Ibex で CoreMark を 1 反復（433,198 サイクル）実行した実時間。Apple M5 Max、コミット c6c255ef、6 回の中央値。4 状態：Icarus 13.0 vvp 58.674 秒、kirimasim native 10.244 秒で Icarus の 5.73 倍の速さ。2 状態：kirimasim native 9.939 秒、Verilator 5.054（1 スレッド）0.1012 秒で Verilator の 1.018%。VM はこの回路では計測していない。</desc>
+  <title id="title">Ibex/CoreMark のシミュレーション時間</title>
+  <desc id="description">4 状態 (2026-11-29) Icarus 14.0 devel（a2f4a3ac） 48.840 秒, kirimasim VM（既定） 22.868 秒, kirimasim native 9.881 秒. 2 状態 (2026-11-29) Verilator 5.055 devel（1 スレッド） 0.1035 秒, Verilator 5.054（1 スレッド） 0.1045 秒, kirimasim VM（既定） 23.302 秒, kirimasim native 9.771 秒. 4 状態 (2026-11-27 · P3 完了時) Icarus 13.0 (vvp) 58.674 秒, kirimasim native 10.244 秒. 2 状態 (2026-11-27 · P3 完了時) kirimasim native 9.939 秒, Verilator 5.054（1 スレッド） 0.1012 秒.</desc>
   <style>
     text { font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif; fill: #152a37; }
-    .heading { font-size: 24px; font-weight: 700; }
-    .sub { font-size: 13px; fill: #3d5361; }
+    .heading { font-size: 25px; font-weight: 700; }
+    .sub, .date, .tick { font-size: 14px; fill: #3d5361; }
     .group { font-size: 18px; font-weight: 700; }
-    .ratio { font-size: 15px; font-weight: 650; fill: #a3322b; text-anchor: end; }
+    .ratio { font-size: 14px; font-weight: 650; text-anchor: end; fill: #94332c; }
     .row { font-size: 15px; text-anchor: end; }
-    .value { font-size: 14px; font-weight: 650; }
-    .tick { font-size: 13px; fill: #3d5361; text-anchor: middle; }
-    .axis { font-size: 13px; fill: #3d5361; text-anchor: middle; }
-    .legend { font-size: 14px; }
-    .foot { font-size: 13px; fill: #3d5361; }
-    .grid { stroke: #e0e8ec; stroke-width: 1; }
-    .baseline { stroke: #8ba0af; stroke-width: 1.2; }
-    .native { fill: #fbe6e4; stroke: #c4473f; stroke-width: 1.5; }
-    .ref { fill: #eef2f5; stroke: #8ba0af; stroke-width: 1.5; }
+    .value { font-size: 15px; font-weight: 650; text-anchor: end; font-variant-numeric: tabular-nums; }
+    .tick, .axis { text-anchor: middle; }
+    .axis { font-size: 14px; }
+    .grid { stroke: #e0e8ec; }
+    .baseline { stroke: #8ba0af; }
+    .ref { fill: #eef2f5; stroke: #8ba0af; }
+    .vm { fill: #e3eefb; stroke: #3f7cc4; }
+    .native { fill: #fbe6e4; stroke: #c4473f; }
   </style>
-  <rect x="1" y="1" width="1038" height="468" rx="18" fill="#fff" stroke="#e0e8ec"/>
-  <text x="35" y="46" class="heading">Ibex/CoreMark：生成 C++ と Icarus・Verilator</text>
-  <text x="35" y="72" class="sub">CoreMark 1 反復 · 433,198 サイクル · 6 回の中央値 · Apple M5 Max · P3 完了時の計測（c6c255ef）</text>
-  <path class="grid" d="M 330.0 104 V 346"/>
-  <text x="330.0" y="366" class="tick">0.01 秒</text>
-  <path class="grid" d="M 480.0 104 V 346"/>
-  <text x="480.0" y="366" class="tick">0.1 秒</text>
-  <path class="grid" d="M 630.0 104 V 346"/>
-  <text x="630.0" y="366" class="tick">1 秒</text>
-  <path class="grid" d="M 780.0 104 V 346"/>
-  <text x="780.0" y="366" class="tick">10 秒</text>
-  <path class="grid" d="M 930.0 104 V 346"/>
-  <text x="930.0" y="366" class="tick">100 秒</text>
-  <path class="baseline" d="M 330.0 346 H 930.0"/>
-  <text x="630.0" y="390" class="axis">実時間（対数目盛、短いほど速い）</text>
-  <text x="35" y="122" class="group">4 状態</text>
-  <text x="1005" y="122" class="ratio">native は Icarus の 5.73 倍の速さ（P3 目標 3.0 倍）</text>
-  <text x="318.0" y="157" class="row">Icarus 13.0（vvp）</text>
-  <rect x="330.0" y="138" width="565.3" height="26" rx="4" class="ref"/>
-  <text x="903.3" y="157" class="value">58.674 秒</text>
-  <text x="318.0" y="195" class="row">kirimasim --tier=native</text>
-  <rect x="330.0" y="176" width="451.6" height="26" rx="4" class="native"/>
-  <text x="789.6" y="195" class="value">10.244 秒</text>
-  <text x="35" y="244" class="group">2 状態</text>
-  <text x="1005" y="244" class="ratio">native は Verilator の 1.018% の速さ（P3 目標 1%）</text>
-  <text x="318.0" y="279" class="row">kirimasim --tier=native</text>
-  <rect x="330.0" y="260" width="449.6" height="26" rx="4" class="native"/>
-  <text x="787.6" y="279" class="value">9.939 秒</text>
-  <text x="318.0" y="317" class="row">Verilator 5.054（1 スレッド）</text>
-  <rect x="330.0" y="298" width="150.8" height="26" rx="4" class="ref"/>
-  <text x="488.8" y="317" class="value">0.1012 秒</text>
-  <rect x="35" y="408" width="22" height="14" rx="3" class="native"/>
-  <text x="65" y="420" class="legend">生成 C++（native 実行層）</text>
-  <rect x="330" y="408" width="22" height="14" rx="3" class="ref"/>
-  <text x="360" y="420" class="legend">比較先のシミュレータ</text>
-  <text x="35" y="448" class="foot">すべての処理系で同じ RTL・テストベンチ・ファームウェアを使い、CRC はすべて一致。VM はこの回路では計測していない。</text>
+  <rect x="1" y="1" width="1038" height="713" rx="18" fill="#fff" stroke="#e0e8ec"/>
+  <text x="30" y="42" class="heading">Ibex/CoreMark のシミュレーション時間</text>
+  <text x="30" y="70" class="sub">CoreMark 1 反復 · 433,198 サイクル · 6 回の中央値 · Apple M5 Max · kirimasim c6c255ef</text>
+  <text x="1002" y="108" class="ratio">Icarus 14 比　VM 2.14 倍 · native 4.94 倍</text>
+  <text x="30" y="108" class="group">4 状態</text>
+  <text x="151" y="108" class="date">2026-11-29</text>
+  <path class="grid" d="M 310 118 V 210"/>
+  <path class="grid" d="M 457 118 V 210"/>
+  <path class="grid" d="M 604 118 V 210"/>
+  <path class="grid" d="M 751 118 V 210"/>
+  <path class="grid" d="M 898 118 V 210"/>
+  <text x="297" y="140" class="row">Icarus 14.0 devel（a2f4a3ac）</text>
+  <rect x="310" y="124" width="542.25" height="21" rx="3" class="ref"/>
+  <text x="1002" y="140" class="value">48.840 秒</text>
+  <text x="297" y="172" class="row">kirimasim VM（既定）</text>
+  <rect x="310" y="156" width="493.81" height="21" rx="3" class="vm"/>
+  <text x="1002" y="172" class="value">22.868 秒</text>
+  <text x="297" y="204" class="row">kirimasim native</text>
+  <rect x="310" y="188" width="440.24" height="21" rx="3" class="native"/>
+  <text x="1002" y="204" class="value">9.881 秒</text>
+  <text x="1002" y="251" class="ratio">native は Verilator devel の 1.059% · VM の 2.38 倍</text>
+  <text x="30" y="251" class="group">2 状態</text>
+  <text x="151" y="251" class="date">2026-11-29</text>
+  <path class="grid" d="M 310 261 V 385"/>
+  <path class="grid" d="M 457 261 V 385"/>
+  <path class="grid" d="M 604 261 V 385"/>
+  <path class="grid" d="M 751 261 V 385"/>
+  <path class="grid" d="M 898 261 V 385"/>
+  <text x="297" y="283" class="row">Verilator 5.055 devel（1 スレッド）</text>
+  <rect x="310" y="267" width="149.20" height="21" rx="3" class="ref"/>
+  <text x="1002" y="283" class="value">0.1035 秒</text>
+  <text x="297" y="315" class="row">Verilator 5.054（1 スレッド）</text>
+  <rect x="310" y="299" width="149.81" height="21" rx="3" class="ref"/>
+  <text x="1002" y="315" class="value">0.1045 秒</text>
+  <text x="297" y="347" class="row">kirimasim VM（既定）</text>
+  <rect x="310" y="331" width="495.01" height="21" rx="3" class="vm"/>
+  <text x="1002" y="347" class="value">23.302 秒</text>
+  <text x="297" y="379" class="row">kirimasim native</text>
+  <rect x="310" y="363" width="439.52" height="21" rx="3" class="native"/>
+  <text x="1002" y="379" class="value">9.771 秒</text>
+  <text x="1002" y="426" class="ratio">native は Icarus 13 の 5.73 倍（目標 3.0 倍）</text>
+  <text x="30" y="426" class="group">4 状態</text>
+  <text x="151" y="426" class="date">2026-11-27 · P3 完了時</text>
+  <path class="grid" d="M 310 436 V 496"/>
+  <path class="grid" d="M 457 436 V 496"/>
+  <path class="grid" d="M 604 436 V 496"/>
+  <path class="grid" d="M 751 436 V 496"/>
+  <path class="grid" d="M 898 436 V 496"/>
+  <text x="297" y="458" class="row">Icarus 13.0 (vvp)</text>
+  <rect x="310" y="442" width="553.96" height="21" rx="3" class="ref"/>
+  <text x="1002" y="458" class="value">58.674 秒</text>
+  <text x="297" y="490" class="row">kirimasim native</text>
+  <rect x="310" y="474" width="442.54" height="21" rx="3" class="native"/>
+  <text x="1002" y="490" class="value">10.244 秒</text>
+  <text x="1002" y="537" class="ratio">native は Verilator の 1.018%（目標 1%）</text>
+  <text x="30" y="537" class="group">2 状態</text>
+  <text x="151" y="537" class="date">2026-11-27 · P3 完了時</text>
+  <path class="grid" d="M 310 547 V 607"/>
+  <path class="grid" d="M 457 547 V 607"/>
+  <path class="grid" d="M 604 547 V 607"/>
+  <path class="grid" d="M 751 547 V 607"/>
+  <path class="grid" d="M 898 547 V 607"/>
+  <text x="297" y="569" class="row">kirimasim native</text>
+  <rect x="310" y="553" width="440.61" height="21" rx="3" class="native"/>
+  <text x="1002" y="569" class="value">9.939 秒</text>
+  <text x="297" y="601" class="row">Verilator 5.054（1 スレッド）</text>
+  <rect x="310" y="585" width="147.76" height="21" rx="3" class="ref"/>
+  <text x="1002" y="601" class="value">0.1012 秒</text>
+  <path class="baseline" d="M 310 624 h 588"/>
+  <path class="baseline" d="M 310 624 v 6"/>
+  <text x="310" y="647" class="tick">0.01</text>
+  <path class="baseline" d="M 457 624 v 6"/>
+  <text x="457" y="647" class="tick">0.1</text>
+  <path class="baseline" d="M 604 624 v 6"/>
+  <text x="604" y="647" class="tick">1</text>
+  <path class="baseline" d="M 751 624 v 6"/>
+  <text x="751" y="647" class="tick">10</text>
+  <path class="baseline" d="M 898 624 v 6"/>
+  <text x="898" y="647" class="tick">100</text>
+  <text x="604" y="675" class="axis">実行時間（秒）· 対数目盛 · 短いほど高速</text>
 </svg>
