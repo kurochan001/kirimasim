@@ -26,7 +26,7 @@ P10 in kirimasim is small: it makes kirimasim's outputs stable and machine-reada
 | M2 | The JSON format of coverage in ASSERTION_COVERAGE_SPEC, with a schema number, and the rule for merging the coverage of several runs (several seeds) | Written together with P5's coverage; merging the files of two runs gives the same result as one run that covers both, on a matrix of covergroups and assertions |
 | M3 | The design's fingerprint in the result file, from P8 M1b | The fingerprint equals the one in the saved design database for the same inputs |
 
-M1 depends on nothing else and can come early. M2 is written with P5's coverage. M3 needs P8 M1b.
+M1 depends on nothing else and can come early. M2 is written with P5's coverage. M3 needs P8 M1b. M1 has its own [proposal](p10-m1-proposal.md) (2026-11-29, not yet approved), with the schema, the stages and the text proposed for the specifications.
 
 ## Runs that end before the simulation starts
 
