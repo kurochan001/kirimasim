@@ -22,11 +22,21 @@ P10 in kirimasim is small: it makes kirimasim's outputs stable and machine-reada
 
 | Milestone | Content | Exit criteria |
 | --- | --- | --- |
-| M1 | `--result=<file>`: one JSON file per run, schema `kirimasim.result/1`. It holds the reason for ending and the exit code, the final simulation time, the seed, kirimasim's version and slang's pin, the command line, the numbers of `$info`, `$warning`, `$error` and `$fatal` reports and of assertion failures, the first error (its message, simulation time, source position and scope), wall-clock and CPU time, and the files the run wrote (waveforms, coverage). Settle the name and default of the option that counts `$error` | For every reason of SCHEDULER_SPEC 16.2, a test ends with that reason and the file names it with the right code; the file is written also when a limit or SIGINT ends the run; the file's content does not depend on the tier |
+| M1 | `--result=<file>`: one JSON file per run, schema `kirimasim.result/1`. It holds the reason for ending and the exit code, the final simulation time, the seed, kirimasim's version and slang's pin, the command line, the numbers of `$info`, `$warning`, `$error` and `$fatal` reports and of assertion failures, the first error (its message, simulation time, source position and scope), wall-clock and CPU time, and the files the run wrote (waveforms, coverage). A run that ends before the simulation starts writes the file too (see below). Settle the name and default of the option that counts `$error` | For every reason of SCHEDULER_SPEC 16.2, a test ends with that reason and the file names it with the right code; for each exit code of CLI.md 5 that can end a run before the simulation starts, a test ends there and the file names the stage and the first diagnostic; the file is written also when a limit or SIGINT ends the run; apart from the echoed command line and the timing object, the file's content does not depend on the tier |
 | M2 | The JSON format of coverage in ASSERTION_COVERAGE_SPEC, with a schema number, and the rule for merging the coverage of several runs (several seeds) | Written together with P5's coverage; merging the files of two runs gives the same result as one run that covers both, on a matrix of covergroups and assertions |
 | M3 | The design's fingerprint in the result file, from P8 M1b | The fingerprint equals the one in the saved design database for the same inputs |
 
 M1 depends on nothing else and can come early. M2 is written with P5's coverage. M3 needs P8 M1b.
+
+## Runs that end before the simulation starts
+
+Added on 2026-11-29 by the [review of the way forward from P4](p4-onward-review-2026-11-29.md).
+
+The reasons of SCHEDULER_SPEC 16.2 are reasons for a simulation to end. A run can also end before the simulation starts: with exit code 2 for an error in the command line or the input, unsupported constructs included, and with code 3 for an internal error (CLI.md 5). For a regression tool these are the commonest failures, so M1 writes the result file for them too, wherever the process can still write it:
+
+- a field names the stage that ended the run: the command line, parsing and elaboration, making SIR, building the native model, or the simulation;
+- the numbers of errors and warnings of that stage, and the first error with its message and source position, are given; the fields about the simulation (final time, reason for ending) are absent;
+- an error in the command line that leaves the path of `--result` unknown writes no file.
 
 ## Rules for these outputs
 
@@ -34,6 +44,9 @@ M1 depends on nothing else and can come early. M2 is written with P5's coverage.
 - Nothing in the files depends on the test suite, on file names or on paths given to the run beyond echoing the command line.
 - Values are written the same way as in P8's JSON, so that one tool reads both with one set of rules.
 - Writing the file never changes what the design prints, the waveforms or the exit code.
+- The fields that differ between two runs of the same input, options and seed (wall-clock and CPU time, and any later field of that kind) are kept in one object of their own, so that the rest of the file can be compared as it is (added 2026-11-29).
+- The file is written under a temporary name in the same directory and renamed when it is complete, so a reader never sees part of a file. When the process ends without a file (killed by a signal, or a fault before the write), the regression tool reports that from the process's exit status; kirimasim cannot (added 2026-11-29).
+- kirimasim adds no host name and no user name to the file. Paths appear only as they were given on the command line (added 2026-11-29).
 
 ## Approvals this plan needs
 
