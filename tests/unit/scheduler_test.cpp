@@ -980,7 +980,9 @@ TEST(Scheduler, EqualNarrowWriteOnlyIncrementsTheWriteCounter) {
                 EXPECT_EQ(raceChanges, 0U);
                 const auto* words = ctx.store().element(slot, 1);
                 EXPECT_EQ(words[0], four && !approximate ? initial[0] : 5U);
-                if (four) EXPECT_EQ(words[1], approximate ? 0U : initial[1]);
+                if (four) {
+                    EXPECT_EQ(words[1], approximate ? 0U : initial[1]);
+                }
                 EXPECT_EQ(ctx.store().element(slot, 0)[0], 0U);
 
                 // X -> 1 differs only in the b plane; in two-state mode it
