@@ -298,6 +298,7 @@ P5 adds `--randomize-fail=warn|error` for failed randomization and `--assert-inc
 ```
 
 - **Counting.** `assertion_failures` counts the failures of `assert` and `assume` with no else, each of which is also counted as an `$error` (SYSTEM_TASKS.md 10.1). A failing assertion that has an else is not counted. These counts are not event counters and are not in `--stats=json` (PERFORMANCE.md 3).
+- **Replay of SIR without error origins.** In schema `kirimasim.result/1`, `reports.assertion_failures` is an integer whenever all executed `$error` calls have a recorded origin. If any executed `$error` has unknown origin (SIR_SPEC 9), emit JSON `null` for that field. An unexecuted call leaves the count exact. All severities, `first_error`, `--fail-on-error` and the process exit code retain their usual rules. Rebuilding the saved SIR from source restores an exact count.
 - **What may differ.** `timing` is the only object that differs between two runs of the same input, options and seed. Apart from `timing` and `args`, the file is the same on tier 1 and tier 2.
 - **Times.** The steps of a time are a string, because a time can exceed what a JSON number holds exactly.
 - **Stability.** Readers ignore keys they do not know. A key is never removed and its meaning never changed under the same schema number; a new key keeps the number.

@@ -898,6 +898,21 @@ subroutine storage. Reference writes consult the provenance of operand 0,
 or operand 1 for a container receiver. Both tiers derive that classification
 from the verified instruction and use the same region rule.
 
+#### Origin of a run-time error task (P10 M1)
+
+A newly lowered `syscall "$error"` carries an `errorOrigin` field on its instruction.
+Its value is `Explicit` for a source call, including a call in an assertion's else action,
+and `DefaultAssertion` for the implicit failure action of an assert or assume with no else.
+Lowering sets the field on the actual call, including calls in deferred-action wrappers.
+The operands, instruction count, time and region of execution stay the same.
+
+In format 1 the field follows the instruction's location in canonical output.
+It is optional on `syscall "$error"` so existing files can still be read.
+Absence means that the producer did not record the origin. Preserve absence on roundtrip.
+The reader and verifier reject any other value and any use on another instruction.
+The origin is part of the canonical SIR digest. An older reader without this field can
+reject a newly written file containing it. Original SV sources can always be lowered again.
+
 ## 10. Verifier
 
 The front runs the SIR verifier on every Design it makes, in every build; the VM checks some parts again on load (P2 makes these one gate; sir-v1-proposal M4). The verifier checks the following.
