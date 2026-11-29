@@ -92,6 +92,8 @@ The [P8 plan](p8-design-introspection-plan.md) needs a few things from the earli
 
 The [P9 plan](p9-simulation-control-plan.md) (simulation control from Python) adds a few more items for P4–P7 in its section "Preparation in earlier phases": listing suspended tasks during a pause (P4), one meaning of `vpiStop` and `$stop` (P5), a barrier before a pause in parallel execution (P6), and no cost for pause checks without a control connection (P7).
 
+The [P10 plan](p10-regression-outputs-plan.md) (stable outputs for regression tools) adds: the name and default of the option that makes `$error` count towards exit code 1, settled with P10 M1 before P5's testbench milestones rely on it (P5); the JSON format of coverage and its merge rule, written together with P5's coverage milestone (P5); and the design fingerprint in the result file, which waits for P8 M1b.
+
 The [P11 plan](p11-checkpoint-triage-plan.md) (checkpoints for regression triage) adds: frames that can be written out and read back (P4), a class heap, synchronization objects and RNGs that can be saved, with a rule for DPI-C state (P5), snapshots only after the parallel barrier (P6), and checkpoint measurements on the UVM environments (P7).
 
 ## Review of the way forward from P4 (2026-11-29, not yet approved)
