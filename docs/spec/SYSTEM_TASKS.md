@@ -9,6 +9,8 @@ limits.
 
 **Revision (2026-10-24):** old P2→P3, old P3→P4 and old P4→P5; new P2 (SIR v1) is inserted, with tier numbers unchanged ([mapping](../notes/phase-renumbering.md)).
 
+**Revision (2026-11-29):** 10.4 names `--fail-on-error` (CLI.md 2.2) in place of "the option that counts `$error`" (approved; [P10 M1 proposal](../notes/p10-m1-proposal.md)).
+
 **Program execution amendment (approved 2026-10-23):**
 [The approved program rules](../notes/program-execution-proposal.md) apply
 to instance identity, reactive scheduling, inherited execution origin and
@@ -477,7 +479,7 @@ The standard leaves to the implementation how a violation is reported after it i
 - `<construct>` is one of `unique case`, `unique0 case`, `priority case`, `unique if`, `unique0 if`, `priority if`.
 - `<content>` is `no item matches` (case) or `no condition is true` (if) when none applies, and `more than one item matches` (case) or `more than one condition is true` (if) when two or more apply.
 - `[<hierarchical name> @ <time>]` has the same form as 10.1 (the time in the form `@ 15000ps`). The hierarchical name is that of the instance containing the statement (inside a named block, including the block's name).
-- The severity is warning. It does not affect the exit code (the standard does not make a violation an error). The option that counts `$error` (CLI.md 6) does not count it either.
+- The severity is warning. It does not affect the exit code (the standard does not make a violation an error). `--fail-on-error` (CLI.md 2.2) does not count it either.
 - How violations are decided, and when they are pending and settled, follow SCHEDULER_SPEC.md 15.
 
 ## 11. Effect on the test suite

@@ -9,6 +9,8 @@ at the same simulation time.
 
 **Revision (2026-10-24):** old P2→P3, old P3→P4 and old P4→P5; new P2 (SIR v1) is inserted, with tier numbers unchanged ([mapping](../notes/phase-renumbering.md)).
 
+**Revision (2026-11-29):** in 16.2, the option that counts `$error` is named `--fail-on-error` and does not change the reason for ending (approved; [P10 M1 proposal](../notes/p10-m1-proposal.md)).
+
 **Clocking-input amendment (approved 2026-10-29):**
 [The approved one-step input contract](../notes/clocking-input-1step-proposal.md)
 fills the input-only portion of part 4. Capture static integral input sources
@@ -709,7 +711,7 @@ The design specification's "conditions and reasons of ending" and exit codes are
 | finish | `$finish`, `$exit`, the end of every program (an implicit `$finish`) | 0 | Yes |
 | quiescent | Events ran out (no future events either) | 0 | Yes (interpretation; see below) |
 | stop | `$stop` (there is no interactive debugger, so it prints a message and ends; `--stop` chooses otherwise, below) | 0 | Yes (rule of this document; see below) |
-| fatal | `$fatal`. With the option that counts `$error` enabled, one or more `$error` | 1 | Yes |
+| fatal | `$fatal` | 1 | Yes |
 | error | A run-time error of the design: a forbidden write or event in a region (2.2), a disable from a function of a block or task outside it (10.4), a delay that takes the time past the largest time (8) (added 2026-10-18, approved) | 2 | Yes |
 | time_limit | The time of `--max-time` was reached (0 with `--max-time-ok`) | 4 | Yes |
 | wall_time_limit | The wall-clock time of `--max-wall-time` (CLI.md 2.7) passed (approved 2026-10-19) | 4 | Yes |
@@ -717,6 +719,7 @@ The design specification's "conditions and reasons of ending" and exit codes are
 | resource_limit | One of the limits on resources of CLI.md 2.7 was reached: live processes made at run time (`--max-procs`), or the depth of nested calls of one process (`--max-call-depth`) (approved 2026-10-19), or the stack of the thread running out first (RUNTIME_ABI.md 5; added 2026-10-21, approved), or memory that could not be had (added 2026-11-12, approved) | 6 | Yes |
 | interrupted | The first SIGINT (the second ends at once without running `final`) | 130 | Yes (the first) |
 
+- **`--fail-on-error` (approved 2026-11-29):** With `--fail-on-error` (CLI.md 2.2), a run in which `$error` was reported ends with code 1 when its code would have been 0. Its reason for ending does not change, as with `--stop=error`.
 - **Run-time errors of the design (added 2026-10-18, approved):** kirimasim writes one line on standard error in the form of the severity tasks (SYSTEM_TASKS.md 10.1), `<file>:<line>: error: <text> [<hierarchical name> @ <time>]`, where the position is the statement's and the hierarchical name the instance's, and the run ends as for `$fatal`, with `final` (rule of this document). Faults of kirimasim itself stay internal (code 3). The same holds during static initialization (step 1 of 6.1): no other process starts, and `final` runs (approved 2026-10-18).
 - **Whether `final` runs when events run out:** the standard says "when ending by an explicit or implicit `$finish`". Whether ending because events ran out counts as an implicit `$finish` is not settled by the wording. kirimasim takes this as an implicit `$finish` too, and runs `final` (interpretation; approved 2026-10-14). That 38.36.3 calls `cbEndOfSimulation` both "when events run out and on `$finish`" supports this interpretation too.
 - **How `$stop` ends:** the standard makes `$stop` a suspension (20.2), and names only `$finish` as a case that runs `final` (9.2.3). kirimasim has no interactive debugger, so it ends on `$stop`, runs `final` then too, and the exit code is 0 (rule of this document). **`--stop=finish|ignore|error` (approved 2026-10-19; CLI.md 2.2):** `finish`, the default, ends as just said. `ignore` writes the line of SYSTEM_TASKS.md 10.2 and goes on, as if `$stop` returned at once. `error` ends as `finish` does with exit code 1; the reason stays stop, as `--max-time-ok` changes the code of time_limit without changing its reason.

@@ -13,6 +13,8 @@ choose options accepted by the current driver.
 
 **Revision (2026-10-24):** old P2→P3, old P3→P4 and old P4→P5; new P2 (SIR v1) is inserted, with tier numbers unchanged ([mapping](../notes/phase-renumbering.md)).
 
+**Revision (2026-11-29):** `--fail-on-error` (2.2), `--result` (2.3) and the result file (2.8) are added, the row of code 1 in 5 names the option, and the item on its name is removed from 6 (approved; [P10 M1 proposal](../notes/p10-m1-proposal.md)).
+
 Priority: P1. Status: **approved (2026-10-15)**. On 2026-10-16 the form of `--max-time` and how it stops a run (2.5) and how times are written in the line of the reason for ending (4) were added (approved). The same day, the defaults of the limits on runs that do not advance time (2.6) and slang's language version (2.1) were added (approved). On 2026-10-18, code 2 was made to cover run-time errors of the design (5; approved). The same day, the example of the version line in 4 was made the present form, without the seed (approved). On 2026-10-19, `--max-slot-events` was added to the limits of 2.6 (approved). The same day, the limits on resources (2.2, 2.7) and exit code 6 (5) were added (approved). The same day, the limit on wall-clock time was added to 2.2, 2.7 and 5 (approved). The same day, `--stop` was added to 2.2 and 5 (approved). The same day, `--race-nba` was added to the options of P2 and later (2.3; approved). The same day, `--init-values`, `--cond-x` and `--bounds-check` were added to 2.2, and the line `--init-values` writes to 4 (approved). The same day, `--autoflush` was added to 2.2 (approved). The same day, `--mintypmax`, `--report-pulses` and `--wave-glitches` were added to 2.2 (approved). The same day, `--randomize-fail` and `--assert-incomplete` were added to the options of P2 and later (2.3; approved). The same day, the last process and the latest events in the report of a limit (2.6), and a scheme of names for diagnostics (6), were added (approved). The same day, 6 was made to point to the list of names in UNSPECIFIED_BEHAVIOR.md 7.3 (approved). The same day, slang's limits on elaboration were added to 2.1 (approved). The same day, the top taken from a config in the sources was added to 2.1 (approved). On 2026-10-21, `--seed` was set by SYSTEM_TASKS.md 13, and the seed was added to the version line (2.2, 4; approved). The same day, the stop before the stack runs out was added to 2.7 (approved). The design specification's draft of the "external interface" was arranged by implementation stage, and the points it left open (where output goes, `--dump-sir`, plusargs) were added.
 
 This document sets the form of kirimasim's command line, its options, its exit codes, and the form of the messages kirimasim itself gives. The reasons for ending and the meaning of the codes follow SCHEDULER_SPEC.md 16, and the output of system tasks follows SYSTEM_TASKS.md.
@@ -113,6 +115,7 @@ portable commands should specify the value, such as `-DNAME=1`.
 | `--wave-glitches` | Record in the waveform every change within a time slot, not only the value at its end (approved 2026-10-19) | M7, with `--wave` |
 | `--mintypmax=min\|typ\|max` | Which delay of `min:typ:max` to use. Default `typ` (SCHEDULER_SPEC.md 12; approved 2026-10-19) | M7 |
 | `--report-pulses` | Report, as notes, the pulses that inertial delays remove (SCHEDULER_SPEC.md 12; approved 2026-10-19). Off by default | M7 |
+| `--fail-on-error` | A run in which `$error` was reported at least once ends with code 1 when it would have ended with code 0. The run is not cut short, `final` runs, and the reason for ending does not change. An `assert` or `assume` with no else that fails counts, as it calls `$error` (SYSTEM_TASKS.md 10.1); reports of unique, unique0 and priority violations do not (SYSTEM_TASKS.md 10.4). Off by default | P10 |
 
 Implementation status (2026-10-23): `--bounds-check=off|warn` is implemented
 in tier 1 for packed selections and fixed unpacked-array accesses, including
@@ -142,6 +145,7 @@ initialization, and does not interrupt final procedures. See the
 | `--report-islands=<file>` | After analysis, write to the file one line per process, naming its island or the reason codes that kept it out (CODEGEN_SPEC.md "Static islands"), then the number of islands, the number of members and the count per reason code. It does not change the run (approved 2026-11-14) | P3 |
 | `--report-tier=<file>` | After simulation, write a JSON Lines file with one row per SIR process, in process order. Include its ID and name, island or static exclusion reasons, its first regular code-generation rejection when attempted, and the IDs of rejecting members when a peer blocks its island. Count actual generated-body calls, VM process entries and their SIR instructions. Count VM reference entries and generated comparison calls under `--tier-check` separately. Count static initialization and resumptions, including ordinary processes. Exclude independent guard and observer callbacks from the process instruction total. A VM-only run records no generation attempt. Opt-in for a single simulation, incompatible with parsing, dumping and race exploration. | P3 |
 | `--report-fusion=<file>` | Write a versioned JSON report of fused-region execution and fallback after the run. Opt-in for a single simulation, incompatible with parsing, SIR dumping and race exploration. | P4 |
+| `--result=<file>` | Write one JSON file about the run when it ends, schema `kirimasim.result/1` (2.8). The file is written also when the run ends before the simulation starts or at a limit. It does not change what the design prints, the waveforms or, once written, the exit code | P10 |
 | `--tier=vm\|auto\|native` | Select VM execution, automatic use of generated islands, or an explicit native build. Automatic mode uses the VM if the compiler is unavailable. Native mode reports a compiler or loader failure with exit code 2. Unsupported islands use the VM in either mode. | P3 |
 | `--cxx=<executable>`, `--cache-dir=<directory>` | Select one compiler executable (default `c++`) and the directory for generated modules. The default directory is `$XDG_CACHE_HOME/kirimasim` or `$HOME/.cache/kirimasim`. | P3 |
 | `--tier-check` | With tier 2, compare every island evaluation of tier 2 with tier 1's island execution: the slots written, with their values, and the NBAs queued. A difference is reported in one line on standard error, naming the island, the member, the time and the slot, and the run ends with code 3, as an error of kirimasim itself (approved 2026-11-14) | P3 |
@@ -236,6 +240,72 @@ P5 adds `--randomize-fail=warn|error` for failed randomization and `--assert-inc
   - `kirimasim: error: the memory for the run ran out` (added 2026-11-12, approved): memory that could not be had, in the run or while compiling. It is no option's limit; the reason is resource_limit, code 6, also while compiling, where no line of the reason for ending follows.
   - The depth of calls keeps the form of a run-time error of the design, with the statement's position and the instance's hierarchical name (SCHEDULER_SPEC.md 16.2): `<file>:<line>: error: calls nested more than <n> deep (--max-call-depth=<n>) [<hierarchical name> @ <time>]`.
 
+### 2.8 The result file (approved 2026-11-29)
+
+`--result=<file>` (2.3) writes one JSON file about the run, schema `kirimasim.result/1`, so that tools read a documented file instead of the messages written for people. The grounds are in the [P10 M1 proposal](../notes/p10-m1-proposal.md).
+
+**When it is written.** Once, as the last thing kirimasim does, on every way a run ends that returns through the driver: also when the run ends before the simulation starts, at a limit, or at the first SIGINT. Nothing is written while the run goes on.
+
+**Stages.** The file names the last stage that ran. A run that ends where it was asked to (`parse`, `--dump-sir`) names the stage it reached, with exit code 0.
+
+| `stage` | What ran | Exit codes it can end with |
+| --- | --- | --- |
+| `command_line` | Reading the options | 2 |
+| `vpi_load` | Loading the files of `--vpi` | 2, 6 |
+| `sir_load` | Reading a saved SIR (`--load-sir`) | 2 |
+| `elaboration` | Parsing and elaboration by slang | 2 |
+| `lowering` | Making SIR and verifying it | 2 for an unsupported construct, 3 for an error of the verifier |
+| `native_build` | Building or loading the native module | 2 |
+| `simulation` | The run | Every code of 5 |
+
+**Fields**, written in this order:
+
+| Field | Content | Present |
+| --- | --- | --- |
+| `schema` | `kirimasim.result/1` | Always |
+| `tool` | The name, the version and commit of the version line (4), and slang's pin | Always |
+| `args` | The command line as given, in order, as the version line echoes it | Always |
+| `seed` | The value of `--seed`, 0 when not given | Always |
+| `stage` | The last stage that ran (table above) | Always |
+| `exit_code` | The code the process ends with | Always |
+| `end.reason` | A name of SCHEDULER_SPEC.md 16.2, the same as `sim.end_reason` | When `stage` is `simulation` |
+| `end.time` | The final simulation time: the steps of the design's precision as a decimal string, the precision, and the text of 4 | When `stage` is `simulation` |
+| `reports` | The calls of `$info`, `$warning`, `$error` and `$fatal` that ran, by severity, and `assertion_failures` | When `stage` is `simulation` |
+| `diagnostics` | Errors and warnings of elaboration and of making SIR | When elaboration ran |
+| `first_error` | The first error: `kind` is `error` or `fatal` for a severity task, `runtime` for a run-time error of the design, `input` for a diagnostic of slang, `unsupported` for an unsupported construct, `command_line`, `native_build`, `limit` for a limit that ended the run, or `internal`. `message`; `file`, `line` and `column` when there is a position; `scope` and `time` for errors of the run | When there was an error |
+| `files` | The waveform files of `--wave` and of `$dumpfile`, as the paths were given, and coverage files once they exist | Always, possibly empty |
+| `timing` | Wall-clock and CPU time of the process in seconds | Always |
+
+```json
+{
+  "schema": "kirimasim.result/1",
+  "tool": {"name": "kirimasim", "version": "0.3.0", "commit": "0123456789ab", "slang": "8970e0b1"},
+  "args": ["--top=tb", "--seed=7", "--result=out/r.json", "core.sv", "tb.sv", "+mode=3"],
+  "seed": 7,
+  "stage": "simulation",
+  "exit_code": 1,
+  "end": {"reason": "fatal", "time": {"steps": "120000", "precision": "1ps", "text": "120 ns"}},
+  "reports": {"info": 0, "warning": 2, "error": 1, "fatal": 1, "assertion_failures": 0},
+  "diagnostics": {"errors": 0, "warnings": 3},
+  "first_error": {
+    "kind": "fatal", "message": "checksum mismatch",
+    "file": "tb.sv", "line": 42, "scope": "tb.u_chk",
+    "time": {"steps": "120000", "precision": "1ps", "text": "120 ns"}
+  },
+  "files": {"waveforms": ["out/w.fst"], "coverage": []},
+  "timing": {"wall_s": 1.25, "cpu_s": 1.21}
+}
+```
+
+- **Counting.** `assertion_failures` counts the failures of `assert` and `assume` with no else, each of which is also counted as an `$error` (SYSTEM_TASKS.md 10.1). A failing assertion that has an else is not counted. These counts are not event counters and are not in `--stats=json` (PERFORMANCE.md 3).
+- **What may differ.** `timing` is the only object that differs between two runs of the same input, options and seed. Apart from `timing` and `args`, the file is the same on tier 1 and tier 2.
+- **Times.** The steps of a time are a string, because a time can exceed what a JSON number holds exactly.
+- **Stability.** Readers ignore keys they do not know. A key is never removed and its meaning never changed under the same schema number; a new key keeps the number.
+- **No identifiers of the machine.** kirimasim adds no host name and no user name. Paths appear as they were given.
+- **Atomic write.** The file is written as `<file>.tmp` in the same directory and renamed to `<file>` when it is complete. A path whose directory does not exist or cannot be written is an error of the command line, found before the run starts (code 2).
+- **When the file cannot be written at the end.** kirimasim writes `kirimasim: error: cannot write result file <file>` and ends with code 2, as for the other reports (2.3). When the run's own code is not 0, that code is kept.
+- **No file** is written when the command line is wrong before `--result` has been read, on the second SIGINT (SCHEDULER_SPEC.md 16.2), and when the process is killed or crashes. A reader takes a missing file as a run that kirimasim did not finish.
+
 ## 3. Where output goes
 
 - **Standard output:** only what the design prints (`$display`, `$write`, `$strobe`, `$monitor` and so on). The test suite compares standard output only (TEST_SUITE.md). The exceptions are the SIR of `--dump-sir` and the JSON of `--stats=json` (written last).
@@ -256,7 +326,7 @@ The same as the table of SCHEDULER_SPEC.md 16.2. The names of the reasons go int
 | Code | Reason | Meaning |
 | --- | --- | --- |
 | 0 | finish, quiescent, stop | `$finish`, no events left, `$stop`. time_limit with `--max-time-ok` is also 0 |
-| 1 | fatal | `$fatal`. With the option that counts `$error`, one or more `$error`. `$stop` with `--stop=error` is also 1 (the reason stays stop; approved 2026-10-19) |
+| 1 | fatal | `$fatal`. With `--fail-on-error`, one or more `$error` in a run that would have ended with code 0 (the reason stays what it was). `$stop` with `--stop=error` is also 1 (the reason stays stop; approved 2026-10-19) |
 | 2 | error | An error in the command line or the input (syntax errors and unsupported constructs included), or a run-time error of the design (SCHEDULER_SPEC.md 16.2) |
 | 3 | internal | An internal error of kirimasim (a failure of the SIR verifier and the like); never an error of the design |
 | 4 | time_limit, wall_time_limit | `--max-time` reached; `--max-wall-time` passed (2.7; approved 2026-10-19) |
@@ -269,6 +339,5 @@ The same as the table of SCHEDULER_SPEC.md 16.2. The names of the reasons go int
 
 ## 6. Not confirmed, to be written later
 
-- The name and default of the option that counts `$error`.
 - The fields of `--diag-format=json` and the scheme of diagnostic IDs (M7; together with RUNTIME_ABI.md's `kirima_status`).
 - **A scheme of names (approved 2026-10-19; fixed in M7):** kirimasim's own diagnostics are named `kirima-<words>`, in lower case with hyphens (for example `kirima-zero-time-loop`), in the form of slang's warning names. `-W<name>`, `-Wno-<name>` and `-Werror=<name>` (2.1) then take them as they take slang's, and the prefix keeps them apart from slang's. Run-time errors and limits cannot be turned off; a limit can only be raised. The names given so far, with the items they come from, are listed in UNSPECIFIED_BEHAVIOR.md 7.3.

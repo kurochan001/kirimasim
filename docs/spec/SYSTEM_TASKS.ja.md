@@ -6,6 +6,8 @@
 
 **改訂（2026-10-24）：** 旧P2→P3・旧P3→P4・旧P4→P5と付け替え、新しいP2（SIR v1）を設けました（tier番号は不変）。[対応表](../notes/phase-renumbering.ja.md)。
 
+**改訂（2026-11-29）：** 10.4 節の「`$error` を数えるオプション」を、`--fail-on-error`（CLI.md の 2.2 節）と書くようにしました（承認済み）。[P10 M1 の提案書](../notes/p10-m1-proposal.ja.md)。
+
 **program実行の修正（2026-10-23承認）：**
 [承認済みのprogramの規則](../notes/program-execution-proposal.ja.md)を、インスタンスの
 識別、reactive側の実行、実行スレッドの起源の継承、終了条件へ適用します。実装状況は別途記録します。
@@ -449,7 +451,7 @@ programのinitialを起源に持たなければ警告せず無視し、全progra
 - `<構文>` は `unique case`、`unique0 case`、`priority case`、`unique if`、`unique0 if`、`priority if` のどれか。
 - `<内容>` は、どれにも当たらないときは `no item matches`（case）か `no condition is true`（if）、2 つ以上が当たるときは `more than one item matches`（case）か `more than one condition is true`（if）。
 - `[<階層名> @ <時刻>]` は 10.1 と同じ形（時刻は `@ 15000ps` の形）。階層名は、その文を含むインスタンスの階層名（名前付きのブロックの中なら、ブロックの名前まで含む）。
-- 重さは warning にする。終了コードには影響しない（規格は違反を誤りとしていない）。`$error` を数えるオプション（CLI.md の 6 節）でも数えない。
+- 重さは warning にする。終了コードには影響しない（規格は違反を誤りとしていない）。`--fail-on-error`（CLI.md の 2.2 節）でも数えない。
 - 違反の判定と、保留と確定の時点は SCHEDULER_SPEC.md の 15 節による。
 
 ## 11. テストスイートへの影響

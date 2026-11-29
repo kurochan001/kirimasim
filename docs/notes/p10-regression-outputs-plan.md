@@ -2,7 +2,7 @@
 
 [日本語](p10-regression-outputs-plan.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-11-29. Base `6cf05546`. Status: proposed, not yet approved. Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note.
+Date: 2026-11-29. Base `6cf05546`. Status: M1 was approved on 2026-11-29 through its [proposal](p10-m1-proposal.md), which amended CLI.md, SCHEDULER_SPEC.md and SYSTEM_TASKS.md; M2 and M3 are proposed, not yet approved. Nothing is implemented yet.
 
 ## Purpose
 
@@ -26,7 +26,7 @@ P10 in kirimasim is small: it makes kirimasim's outputs stable and machine-reada
 | M2 | The JSON format of coverage in ASSERTION_COVERAGE_SPEC, with a schema number, and the rule for merging the coverage of several runs (several seeds) | Written together with P5's coverage; merging the files of two runs gives the same result as one run that covers both, on a matrix of covergroups and assertions |
 | M3 | The design's fingerprint in the result file, from P8 M1b | The fingerprint equals the one in the saved design database for the same inputs |
 
-M1 depends on nothing else and can come early. M2 is written with P5's coverage. M3 needs P8 M1b. M1 has its own [proposal](p10-m1-proposal.md) (2026-11-29, not yet approved), with the schema, the stages and the text proposed for the specifications.
+M1 depends on nothing else and can come early. M2 is written with P5's coverage. M3 needs P8 M1b. M1 has its own [proposal](p10-m1-proposal.md) (approved 2026-11-29), with the schema, the stages and the text for the specifications.
 
 ## Runs that end before the simulation starts
 
@@ -51,6 +51,6 @@ The reasons of SCHEDULER_SPEC 16.2 are reasons for a simulation to end. A run ca
 ## Approvals this plan needs
 
 1. This plan, the P10 row of the README's phase table, and the mention of kirimasim-regress as a sister project.
-2. `--result=<file>` and the name and default of the option that counts `$error`, in CLI.md (M1).
+2. `--result=<file>` and the name and default of the option that counts `$error`, in CLI.md (M1). Approved on 2026-11-29: the option is `--fail-on-error`, off by default.
 3. The JSON format of coverage and its merge rule, in ASSERTION_COVERAGE_SPEC (M2).
 4. The design fingerprint in the result file (M3).

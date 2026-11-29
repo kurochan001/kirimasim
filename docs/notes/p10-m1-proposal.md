@@ -2,7 +2,7 @@
 
 [日本語](p10-m1-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-11-29. Base `33930e7d`. Status: proposed, not yet approved. This note implements nothing and changes nothing under `docs/spec/`, in `CLAUDE.md` or in the code. It is the proposal for milestone M1 of the [P10 plan](p10-regression-outputs-plan.md), which is itself proposed and not yet approved; approving this proposal approves M1 of that plan. The texts proposed for the specifications are written out in full under "Proposed specification text", so that what is approved is the wording itself.
+Date: 2026-11-29. Base `33930e7d`. Status: **approved on 2026-11-29**, with the ten decisions as proposed. The text proposed for CLI.md, SCHEDULER_SPEC.md and SYSTEM_TASKS.md was applied with the approval. The RUNTIME_ABI entry is not approved yet: it comes with the implementation, in a review diff. Nothing is implemented yet, and `CLAUDE.md` and the code do not change with this note. It is the proposal for milestone M1 of the [P10 plan](p10-regression-outputs-plan.md); M2 and M3 of that plan stay proposed. The texts proposed for the specifications are written out in full under "Proposed specification text", so that what is approved is the wording itself.
 
 ## Purpose
 
@@ -92,7 +92,7 @@ Rules, beside those of the [plan](p10-regression-outputs-plan.md):
 
 ## Proposed specification text
 
-These are the amendments that approving this proposal approves. They are applied only in the approval commit.
+These are the amendments that approving this proposal approves. They were applied in the approval commit of 2026-11-29; section 2.8 of CLI.md holds the tables and rules in full.
 
 **CLI.md 2.2, a new row:**
 
@@ -151,7 +151,7 @@ The existing expected values do not change: without the two options nothing diff
 2. `kernel`: the severity report call with its counts and first error; the VM calls it.
 3. `driver`: `--result`, `--fail-on-error`, the stages, the writer and the atomic write.
 4. The CLI test and the unit test.
-5. The amendments above, in the approval commit, with the RUNTIME_ABI entry in the review diff.
+5. The RUNTIME_ABI entry, in a review diff with the implementation. The other amendments above were applied with the approval.
 
 ## Approvals this proposal needs
 
