@@ -10,6 +10,8 @@ record](../BENCHMARKS.md).
 
 **Revision (2026-11-26):** P3–P7 roadmap update; new P4 (mixed VM/native execution foundations) and P7 (final performance tuning) are inserted, old P4→P5 and old P5→P6, with tier numbers unchanged ([roadmap revision](../notes/p3-p7-roadmap-revision.md)).
 
+**Revision (2026-11-29):** tracked instruction rungs, a differential timing beside the P4 gate's ratio and two eligibility numbers are added to 2 (approved; [review](../notes/p4-onward-review-2026-11-29.md)).
+
 Priority: P1. Status: **approved (2026-10-15)**. The design specification's "performance goals and measurement" was summarized and rewritten, and the points it left open (the names of the counters and how they are written, the form in which PerfCount measures runs, the thresholds of the nightly measurement) were added. On 2026-10-17 the counter `proc.kept_peak` was added to 3.2 (approved). On 2026-10-18, comparing the exit code was added to 4.2 (approved). The same day, the heading of 4.1 was corrected, and 5.1 was marked as not implemented yet (approved). The same day, the premise in 5.1 that macOS runners cannot be had was corrected (approved). On 2026-10-20, 5.1 was implemented on Linux (approved). On 2026-10-30, the counter `nba.slot_peak` was added to 3.2 with the counter, as 3.2 asks.
 
 This document sets kirimasim's performance goals, its event counters, the regression test by counts (PerfCount), and the conditions of wall-clock benchmarks. The reasons for ending follow SCHEDULER_SPEC.md 16, and the form of `--stats=json` follows CLI.md.
@@ -48,6 +50,12 @@ Track the CVA6 synthesis view toward **0.30%** in 2-state and the fixed
 25 native/VM geometric mean toward **1.05×** its new quiet-host
 baseline. Include absolute VM and native times and triage any
 reproducible per-workload slowdown over 10%.
+
+**Tracking added on 2026-11-29 (approved; [review](../notes/p4-onward-review-2026-11-29.md)).** None of these changes the P4 gate or its protocol.
+
+- Every Ibex series records the host instructions retired per simulated cycle in 2-state native, beside the [tracked rungs](../notes/p4-onward-review-2026-11-29.md#ladder) R0 to R4. The rungs are tracked numbers, not gates. When a rung is missed, the changes it depends on are reviewed. A threshold on host instructions for regressions stays a separate decision.
+- Beside the approved ratio, report for both engines the difference T(N) − T(1) between the median of the full run and the median of a run bounded to one cycle, and the ratio of the two differences. The gate reads the approved ratio. If the two ratios differ by more than the spread between series, the P4 exit report shows both, and a person decides which the gate reads.
+- Record with every series the share of island member evaluations that reach generated code on the CVA6 synthesis view, and the number of daily inputs with no generated call.
 
 ## 3. Event counters
 

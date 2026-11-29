@@ -11,6 +11,8 @@ unsupported and skip results.
 
 **Revision (2026-11-26):** P3–P7 roadmap update; new P4 (mixed VM/native execution foundations) and P7 (final performance tuning) are inserted, old P4→P5 and old P5→P6, with tier numbers unchanged ([roadmap revision](../notes/p3-p7-roadmap-revision.md)).
 
+**Revision (2026-11-29):** a share of the 145 human checks is due with each P5 milestone; the total and the P5 exit criterion are unchanged (approved; [review](../notes/p4-onward-review-2026-11-29.md#human-checks)).
+
 **Phase scope amendment (approved 2026-10-23):** [P1_SCOPE](P1_SCOPE.md)
 advances the forms its [closed exit list](P1_SCOPE.md#closed-exit-list-approved-2026-11-07) names, from
 later-phase or out-of-scope work, into P1. Existing semantic rules remain; missing details need review before code.
@@ -222,6 +224,7 @@ The rate and procedure of the sampling by people in "Expected values are assumed
 - **Record:** tests checked by a person are changed to `:spec_check: human`. The results of the sampling (how many were checked, how many errors were found) go in the P5 completion report. The material used for checking copies text of the standard, so it is not published.
 - **Tests added after the list of 2026-10-16 (amended 2026-11-07):** the 131 tests of that list stay the list for people. Of the generators of both repositories, 5% are drawn with a fixed seed, weighted by the number of tests each makes, and a person checks each one's table of rules. Hand-written tests added since are not drawn. The M8 report states how many tests stay unchecked.
 - **P5 exit criterion (amended 2026-11-26):** Human reviewers must complete all 145 checks by the end of P5. The sample consists of the 131 tests listed on 2026-10-16 and the rule tables of the 14 generators selected on 2026-11-07. The [P1 M8 report](../notes/p1-m8-report.md) records how many checks were outstanding at P1 exit. The deadline moved from P1 to P2 on 2026-11-14, from P2 to old P4 on 2026-11-22, and to P5 with the P3–P7 roadmap revision on 2026-11-26.
+- **Share per P5 milestone (added 2026-11-29, approved):** the proposal of each P5 milestone names the checks it takes from the 145, chosen by the mechanisms the milestone touches, and those checks are due with that milestone. Checks that no milestone takes stay due at P5 exit. The number of checks completed is recorded in `docs/counts.json` and the README, as the other counts are. The total of 145, the P5 exit criterion above and the rule that a person does the checks do not change.
 
 ### What is added during P1
 

@@ -2,7 +2,7 @@
 
 [日本語](p4-onward-review-2026-11-29.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-11-29. Base `effd87cb`. Status: a review with proposals, not yet approved. Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note. Each proposal becomes part of a phase only when a person approves it, through that phase's own proposal.
+Date: 2026-11-29. Base `effd87cb`. Status: **approved on 2026-11-29** (the ten items of [section 7](#approvals)). The approval is recorded in the [roadmap](p3-p7-roadmap-revision.md#amendments-2026-11-29), in PERFORMANCE 2 and in TEST_SUITE; `CLAUDE.md` and the code do not change. C1, C2 and C3 are not approved: each needs its own proposal after its census. The plans of P8 to P11 stay proposed; of them, only the edits of section 5 and the order of section 2 are approved. The text below is kept as it was reviewed, so it still speaks of proposals.
 
 The review read the [P3–P7 roadmap](p3-p7-roadmap-revision.md), the [P4 performance proposal](p4-performance-proposal.md) with its [profile](p4-performance-profile.md), the [Ibex island plan](p4-ibex-island-plan.md), the [fixed-store results](p4-fixed-variable-w.md), the plans of [P8](p8-design-introspection-plan.md), [P9](p9-simulation-control-plan.md), [P10](p10-regression-outputs-plan.md) and [P11](p11-checkpoint-triage-plan.md), [Preparing P4–P7 for P8](p8-preparation.md), PERFORMANCE, CODEGEN_SPEC ("Static islands" and the P4 sections), TEST_SUITE (the P4 and P5 criteria), and the 51 commits from 0.3.0 to the base.
 
@@ -60,6 +60,8 @@ Single-thread Verilator 5.054 retired 6,491 to 6,492 instructions per cycle on t
 - **The kernel-side path alone does not reach the long-term candidates.** With all of it gone, and with everything else outside the bodies gone too, Ibex stands near 7% by instruction count. The remaining factor of about 7 to reach 50%, or 14 to reach 100%, is inside the generated bodies and their slot access. The items that work there are F4 (scalar locals), F5 (one-plane storage for `--state=2`), F6 (local intermediates) and backlog item A4 (optimization across members). F5 and F6 are "separate decisions" with no place in the order. A4 is listed for P3 in the [backlog](verilator-optimization-ideas.md); this review found no result for it under `docs/`.
 - **Of the 65,248 instructions of the ordinary CombAt bodies, about 27,224 were counted in module code itself** ([variable-site note](p4-variable-write-sites.md)); the rest are services called from the bodies. The same split is not recorded for islands 4 and 0. It decides how much of the 90,599 is arithmetic and how much is access, so it is worth recording before choosing among F4, F5 and F6.
 - **The roadmap names no number between 1.40% and 50%.** PERFORMANCE 2 says the formal P7 ratios are decided after P5 and P6 measurements. Until then nothing shows whether P5 and P6 keep the RTL path moving, or how far the approved model can go.
+
+<a id="ladder"></a>
 
 ### 1.3 A ladder to track
 
@@ -204,7 +206,11 @@ Not changed: the P8 and P9 plans. One remark on P9 for its M1 proposal: R2 of 1.
 - `CHANGELOG.md` says "No changes yet" under Unreleased, while `main` has, since 0.3.0, `--report-fusion` (CLI.md 2.3), fused evaluation of bounded islands, the equal-store bypass of service 20 and a new slang pin. Earlier releases wrote their section at the release commit, so this may be the practice; it is noted so that the next release does not miss them.
 - The fixed-store note leaves "per-site invalidation or safe rebind" open before P5. P11's restore now relies on bindings that can be made again (section 5), which gives that item a second user.
 
+<a id="approvals"></a>
+
 ## 7. Approvals this note needs
+
+All ten items were approved on 2026-11-29.
 
 1. This note, and the lines that point to it in the roadmap and the documentation guide.
 2. The ladder of 1.3 as tracked numbers, recorded with every Ibex series.

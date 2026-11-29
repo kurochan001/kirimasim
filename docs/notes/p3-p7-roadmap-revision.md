@@ -6,6 +6,8 @@ Date: 2026-11-26. Follows the earlier [phase renumbering (2026-10-24)](phase-ren
 
 The P4 performance amendment was approved on 2026-11-27. [Approval scope and design](p4-performance-proposal.md)
 
+Amendments from the review of the way forward from P4 were approved on 2026-11-29. [Approved items](#amendments-2026-11-29)
+
 ## Phase mapping
 
 | Previous | New | Scope and exit criteria |
@@ -96,6 +98,17 @@ The [P10 plan](p10-regression-outputs-plan.md) (stable outputs for regression to
 
 The [P11 plan](p11-checkpoint-triage-plan.md) (checkpoints for regression triage) adds: frames that can be written out and read back (P4), a class heap, synchronization objects and RNGs that can be saved, with a rule for DPI-C state (P5), snapshots only after the parallel barrier (P6), and checkpoint measurements on the UVM environments (P7).
 
-## Review of the way forward from P4 (2026-11-29, not yet approved)
+<a id="amendments-2026-11-29"></a>
 
-A [review of P4–P11](p4-onward-review-2026-11-29.md) proposes a ladder of tracked instruction counts between the P4 gate and the long-term candidates, four censuses before further Ibex-specific experiments, a rule for the case that the gate is not reached, an inventory step before P5.1, and an order for the side milestones and approvals of P8–P11. Nothing above changes until a person approves an item through its phase's proposal.
+## Amendments approved on 2026-11-29
+
+The [review of the way forward from P4](p4-onward-review-2026-11-29.md) was approved on 2026-11-29 (the ten items of its section 7). The approved gate, its protocol and the acceptance cases above do not change. The review holds the reasons and the details.
+
+- **P4, tracking.** Every Ibex series records host instructions per simulated cycle beside the [rungs R0 to R4](p4-onward-review-2026-11-29.md#ladder), the difference T(N) − T(1) for both engines beside the approved ratio, the share of island member evaluations that reach generated code on the CVA6 synthesis view, and the number of daily inputs with no generated call (PERFORMANCE 2).
+- **P4, censuses.** Before further Ibex-specific experiments, four censuses (closed slots, dirty density, pure members, pure copies) run as diagnostic builds on Ibex, the CVA6 synthesis view and the fixed 25. They ship nothing and change no specification. C1, C2 and C3 of the review are not approved; each needs its own proposal after its census.
+- **P4, if the gate is not reached.** After the four-arm comparison on island 4 and the island 0 step, the measured savings on one build are added up. Below the budget, no further Ibex-specific experiment starts inside P4 by default, and a person chooses between a proposal for R2 and an amendment that turns the 1.40% gate into a tracked number.
+- **P4, pillars 1 and 2.** They start beside the speed experiments. The bounded bytecode pilot is the item to defer if time is short.
+- **P4, eligibility.** The specification proposal for a fallback narrower than the whole island is written before the island 0 work.
+- **P5.** A step P5.0 comes before P5.1. It pins uvm-core with the reviewed licence, records its diagnostics by mechanism, and answers whether DPI-C must come before minimal UVM and how unsupported constructs that a test never reaches are treated. The order of P5.1 to P5.6 is confirmed from its result. P5.1 has three checkpoints: static initialization reaches `run_test`; the phases run and an objection ends the test; one transaction passes through a FIFO or an analysis port with a stable trace. A share of the 145 human checks is due with each P5 milestone (TEST_SUITE).
+- **P6.** The parallel part starts when the share of the kernel-owned serial path, on the workload chosen for the scaling measurement, is below a threshold that a person sets once R2 has been measured. Switch-level work and embedding do not wait for it.
+- **Side milestones and approvals.** One milestone of P8 to P11 is in work at a time, in the order P10 M1, P8 M1, P8 M1b, P8 M3, then P9 once pillar 1's frames exist. Approvals are taken in the order of section 2 of the review. This fixes an order only: the plans of P8 to P11 stay proposed until each is approved.
