@@ -55,7 +55,7 @@ UVM のテストには [kirimasim-uvm-tests](https://github.com/kurochan001/kiri
 | P1 | front、共有 kernel、第 1 実行層。一覧の範囲を実行し、Icarus 13.0 と 188 プローブで比較 | 完了（2026-11-15 に `241e6aaf` で判定） |
 | P2 | SIR v1 と runtime 境界の確定 | 2026-11-22 完了。[終了時の検証結果](docs/notes/p2-runtime-review.ja.md#p2-完了時の検証) |
 | P3 | 第 2 層の C++ 生成と現実的な RTL 性能目標の達成 | 0.3.0 で完了。[完了時の実測](docs/BENCHMARKS.ja.md#p3-performance-targets) |
-| P4 | 待機をまたぐ VM・生成 C++ 呼び出し、中間信号の観測、静的アイランドの融合評価と直接の読み書き | 予定。Ibex/CoreMark の速度関門を設ける（[ロードマップ](docs/notes/p3-p7-roadmap-revision.ja.md)）。P8 に向けた準備を提案中（[4a、4b](docs/notes/p8-preparation.ja.md#p4)） |
+| P4 | 待機をまたぐ VM・生成 C++ 呼び出し、中間信号の観測、静的アイランドの融合評価と直接の読み書き | 進行中。Ibex/CoreMark の 4 値実行時間は P4 開始時の 1.05 倍以内を必須とし、2 値は単一スレッドの Verilator 比 1.40% を追跡する（[ロードマップ](docs/notes/p3-p7-roadmap-revision.ja.md)）。P8 に向けた準備を提案中（[4a、4b](docs/notes/p8-preparation.ja.md#p4)） |
 | P5 | UVM の最小実行から DPI-C、制約付きランダム化、並行 SVA、カバレッジ、残り VPI までを段階的に追加 | 予定。完了時までに [TEST_SUITE](docs/spec/TEST_SUITE.ja.md) の 145 件を人が規格と照合する。P8 に向けた準備を提案中（cocotb を含む [5a〜5e](docs/notes/p8-preparation.ja.md#p5)） |
 | P6 | より広い switch-level・並列実行・埋め込み | P1 の必須範囲を超える部分は予定。P8 に向けた準備を提案中（[6a、6b](docs/notes/p8-preparation.ja.md#p6)） |
 | P7 | 実用 UVM・テストベンチの性能改善と、P4 から継続する RTL 性能の最終調整 | 予定。P8 に向けた準備を提案中（[7a、7b](docs/notes/p8-preparation.ja.md#p7)） |

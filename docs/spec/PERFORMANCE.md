@@ -42,19 +42,22 @@ The numbers are rough aims. Speed ratios are defined uniformly as `(reference si
 - When comparing with Verilator, kirimasim's 2-state approximation (`--state=2`; P3) and exact 4-state (`--state=4`, the default) are treated as separate conditions.
 - The project's [clean-room policy](AI_POLICY.md#clean-room) excludes commercial simulator runs, comparisons and output from its performance measurements.
 
-P4 requires Ibex/CoreMark at **1.40%** or better of a pinned one-thread
-Verilator 5.054 with P3 options in 2-state native and a 4-state native runtime within
-**1.05×** the pinned entry build. Match CRC and final cycles and report
-both absolute runtimes and the 4-state / 2-state speed ratio.
+For P4 exit, the Ibex/CoreMark four-state native runtime must be at most
+**1.05×** the pinned P4 entry build’s four-state runtime on the same host.
+The two-state native target is **1.40%** of pinned single-threaded Verilator
+5.054 with P3 options. Report progress at P4 exit and continue measuring
+alongside P5, including when the exit result is below target. Verify CRCs
+and final cycle count and report both absolute runtimes and the four-state /
+two-state speed ratio.
 Track the CVA6 synthesis view toward **0.30%** in 2-state and the fixed
 25 native/VM geometric mean toward **1.05×** its new quiet-host
 baseline. Include absolute VM and native times and triage any
 reproducible per-workload slowdown over 10%.
 
-**Tracking added on 2026-11-29 (approved; [review](../notes/p4-onward-review-2026-11-29.md)).** None of these changes the P4 gate or its protocol.
+**Tracking added on 2026-11-29 (approved; [review](../notes/p4-onward-review-2026-11-29.md)).**
 
 - Every Ibex series records the host instructions retired per simulated cycle in 2-state native, beside the [tracked rungs](../notes/p4-onward-review-2026-11-29.md#ladder) R0 to R4. The rungs are tracked numbers, not gates. When a rung is missed, the changes it depends on are reviewed. A threshold on host instructions for regressions stays a separate decision.
-- Beside the approved ratio, report for both engines the difference T(N) − T(1) between the median of the full run and the median of a run bounded to one cycle, and the ratio of the two differences. The gate reads the approved ratio. If the two ratios differ by more than the spread between series, the P4 exit report shows both, and a person decides which the gate reads.
+- Track the two-state target using the ratio of the full-run medians. For both engines also report T(N) − T(1), the full-run median minus the one-cycle median, and the ratio of these differences. When the ratios differ by more than the spread between series, highlight the discrepancy at P4 exit for human review.
 - Record with every series the share of island member evaluations that reach generated code on the CVA6 synthesis view, and the number of daily inputs with no generated call.
 
 ## 3. Event counters

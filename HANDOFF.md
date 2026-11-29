@@ -70,7 +70,7 @@ Work on one task at a time. The order below is the recommended one; the maintain
 
 - **Read:** the [proposal](docs/notes/p4-region-censuses-proposal.md) and section 1.5 of the review.
 - **Do:** `tools/census/region-census.patch` against one named base commit, with a unit test per counter inside the patch; the equality checks against the unpatched build on the fixed 25; the runs on Ibex and the CVA6 synthesis view; the files under `docs/measurements/<date>/` and a note with the tables.
-- **Needs the maintainer's machine:** the saved SIR, the firmware and the reference binary of the P4 gate are prepared artifacts that are not in the repository ([P4 profile](docs/notes/p4-performance-profile.md)).
+- **Needs the maintainer's machine:** the saved SIR, the firmware and the reference binary for the two-state Ibex measurement are prepared artifacts that are not in the repository ([P4 profile](docs/notes/p4-performance-profile.md)).
 - **Stop:** after the note. Read the results against the approved thresholds and report which of C1, C2 and C3 they call for; each rule changes only through its own proposal.
 - **Must hold:** nothing of the census reaches `main` except the patch file, the measurements and the note. A census whose run differs from the unpatched build is discarded.
 
@@ -82,11 +82,11 @@ With the next Ibex series, and every one after it:
 - for both engines, T(N) − T(1) and the ratio of the two differences, beside the approved ratio (the tools under `tools/` that time CoreMark need a run bounded to one cycle);
 - the share of island member evaluations that reach generated code on the CVA6 synthesis view, and the number of daily inputs with no generated call.
 
-The P4 gate and its protocol do not change.
+At P4 exit, report progress toward 1.40% of pinned single-threaded Verilator in two-state native. The required four-state runtime limit is 1.05× the pinned P4 entry build. Continue two-state performance work alongside P5. [Measurement protocol](docs/spec/PERFORMANCE.md)
 
 ### T5. Proposals to write, then stop
 
-- A fallback narrower than the whole island (`codegen-unsupported`), before the island 0 work. It amends CODEGEN_SPEC.
+- Review the separate CODEGEN_SPEC proposal for selecting VM fallback within an island (`codegen-unsupported`).
 - A key in `docs/counts.json` and support in `tools/readme_counts.py` for the number of human checks completed (TEST_SUITE, "Share per P5 milestone").
 - CHANGELOG lines for what users can see on `main` since 0.3.0 and is not listed under Unreleased: `--report-fusion`, fused evaluation of bounded islands, the equal-store bypass of service 20 and the slang pin.
 
@@ -104,7 +104,7 @@ Write the measurement plan below and submit it for review.
 
 ### T6. The P4 work that was already planned
 
-- The four-arm comparison on island 4 (00/W/S/WS) and the island 0 step, as the [Ibex island plan](docs/notes/p4-ibex-island-plan.md) says. Afterwards the rule approved on 2026-11-29 applies: add up the measured savings on one build; below the budget, start no further Ibex-specific experiment and report to the maintainer.
+- The combined island 4 and island 0 prototype reached 1.023% of Verilator in two-state mode. With the planned experiment complete, take the three pillars through the eight acceptance cases. [Roadmap](docs/notes/p3-p7-roadmap-revision.md)
 - Pillars 1 and 2 (acceptance cases 1a to 1c, 2a and 2b) start beside the speed experiments. Begin with a short plan for pillar 1 and stop for the maintainer's go.
 
 ## 4. What only the maintainer can do

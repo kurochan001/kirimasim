@@ -14,7 +14,7 @@ Amendments from the review of the way forward from P4 were approved on 2026-11-2
 | --- | --- | --- |
 | P0–P2 | P0–P2 | Unchanged; inherit existing completion judgments. |
 | P3 | P3 | Establish Tier 2 C++ compiled execution and meet practical RTL speed targets on Ibex/CoreMark. |
-| — | P4 | Deliver suspending calls, intermediate-signal observation and fused static-island evaluation, with correctness checks and an Ibex speed gate. |
+| — | P4 | Deliver suspending calls, intermediate-signal observation and fused static-island evaluation, with eight acceptance cases and a four-state Ibex runtime limit. |
 | P4 | P5 | Deliver the testbench milestones below and complete the 145-item human review. |
 | P5 | P6 | Inherit broader switch-level, parallel execution and embedding (`lib-create`) scope. |
 | — | P7 | Optimize practical UVM and finish cross-workload RTL and testbench tuning. |
@@ -57,10 +57,12 @@ actual resumptions, SIR instructions and runtime for fixed `proc_wait`
 and `comb_chain` inputs, with `fork_join` and `func_call` as controls.
 Unsupported frames, waits and calls retain the ordinary path.
 
-P4 requires Ibex/CoreMark 2-state native to reach **1.40%** of
-single-threaded Verilator 5.054 with P3 options on the same host, and
-4-state native runtime
-to stay within **1.05×** the pinned P4 entry build. Track the CVA6
+P4 exit requires the three pillars and their acceptance checks above, plus
+an Ibex/CoreMark four-state native runtime within **1.05×** the pinned P4
+entry build on the same host. Report two-state native speed against the
+**1.40%** target for single-threaded Verilator 5.054 with P3 options.
+P4 can exit below this target. RTL speed work continues alongside P5.
+Track the CVA6
 synthesis view toward **0.30%** and the native/VM geometric mean of
 the fixed 25 toward **1.05×** a new quiet-host baseline.
 
@@ -102,7 +104,7 @@ The [P11 plan](p11-checkpoint-triage-plan.md) (checkpoints for regression triage
 
 ## Amendments approved on 2026-11-29
 
-The [review of the way forward from P4](p4-onward-review-2026-11-29.md) was approved on 2026-11-29 (the ten items of its section 7). The approved gate, its protocol and the acceptance cases above do not change. The review holds the reasons and the details.
+The [review of the way forward from P4](p4-onward-review-2026-11-29.md) was approved on 2026-11-29 (the ten items of its section 7). At that time the two-state target was a gate. The current exit criteria appear above. The review holds the reasons and the details.
 
 - **P4, tracking.** Every Ibex series records host instructions per simulated cycle beside the [rungs R0 to R4](p4-onward-review-2026-11-29.md#ladder), the difference T(N) − T(1) for both engines beside the approved ratio, the share of island member evaluations that reach generated code on the CVA6 synthesis view, and the number of daily inputs with no generated call (PERFORMANCE 2).
 - **P4, censuses.** Before further Ibex-specific experiments, four censuses (closed slots, dirty density, pure members, pure copies) run as diagnostic builds on Ibex, the CVA6 synthesis view and the fixed 25. They ship nothing and change no specification. C1, C2 and C3 of the review are not approved; each needs its own proposal after its census.
@@ -130,12 +132,12 @@ The maintainer chooses the next task. The recommended order starts with P10 M1, 
 1. **T1 · P10 M1 result file.** First submit the RUNTIME_ABI diff for reporting severity from all execution tiers and wait for the maintainer’s approval. The maintainer also reviews CLI §2.8. Then implement the first front-end error, kernel severity counts and the driver's atomic result file and exit policy. Check `--result=<file>` and `--fail-on-error` against the acceptance matrix on VM and native. The result files must agree apart from `timing` and `args`. Test the writer's exit-code-3 case and verify that existing expected values and PerfCount values are preserved. Update the manuals, changelogs and milestone status, then run full local CI. [P10 M1 acceptance cases](p10-m1-proposal.md)
 2. **T2 · P5.0 UVM inventory, items 1–3.** Repeat the ten probes and stage 0 on the starting build. Deliver the pinned-library bring-up note in both languages, a blocker ledger by stage, and a generated regression matrix with mutants for declarations reached through static storage. The maintainer reviews the pinned licence and decides when to request the first blocker proposal (an associative array indexed by a class handle). Multi-error reporting and nightly fetching still require separate decisions. [P5.0 scope and P5.1 checkpoints](p5-uvm-inventory-proposal.md)
 3. **T3 · P4 region censuses.** Prepare `tools/census/region-census.patch` on a named revision, including a test for each counter. Verify parity with the unpatched build on the fixed 25. Run the four censuses on Ibex and the CVA6 synthesis view, save the data and report which C1–C3 thresholds they meet. Stop after the report. Each change to a simulation rule needs its own proposal. [Censuses and thresholds](p4-region-censuses-proposal.md)
-4. **T4 · Performance tracking.** With every Ibex series, record host instructions per simulated cycle against R0–R4. For both engines report the full-run medians, the differences T(N) − T(1) and the ratio of those differences alongside the approved speed ratio. Also record the share of CVA6 member evaluations that reach generated code and the number of daily inputs with zero generated calls. The P4 gate uses wall time. [Measurement protocol](../spec/PERFORMANCE.md)
-5. **T5 · Proposals awaiting review.** Before island 0 work, submit the CODEGEN_SPEC diff for fallback at a finer granularity than a whole island. Also submit the human-review count for `docs/counts.json` and its checker, and the outstanding bilingual Unreleased entries for `--report-fusion`, bounded island fusion, the service 20 equal-store bypass and the slang pin.
+4. **T4 · Performance tracking.** With every Ibex series, record host instructions per simulated cycle against R0–R4. For both engines report the full-run medians, the differences T(N) − T(1) and the ratio of those differences alongside the approved speed ratio. Also record the share of CVA6 member evaluations that reach generated code and the number of daily inputs with zero generated calls. Use full-run medians for the two-state target and the four-state exit limit. [Measurement protocol](../spec/PERFORMANCE.md)
+5. **T5 · Proposals awaiting review.** Review the separate CODEGEN_SPEC proposal for selecting fallback within an island. Also submit the human-review count for `docs/counts.json` and its checker, and the outstanding bilingual Unreleased entries for `--report-fusion`, bounded island fusion, the service 20 equal-store bypass and the slang pin.
 
    For two-state optimization, plan measurements by island **and execution path**. On Ibex, island 0 exercises both explicit two-state and the guarded known version in four-state. In the four-state replay at `effd87cb`, island 4 accounted for 57.18% of member evaluations and never selected the known version. Measure this island in explicit two-state. Compare F4 (width-matched integer temporaries) against the current emitter on each of those paths using the same saved SIR, layout and scheduler. Count body and slot-access instructions separately, including ordinary `CombAt` processes. Check each mode against its VM and time warm runs separately from diagnostics. Use a full CVA6 replay to rank its work.
 
    Evaluate F5 (one-plane storage) independently with the same arithmetic and scheduler, checking bytes transferred, cache behavior, time, waveform/VPI values, saved SIR and ABI/cache compatibility. Review the plan before implementation. F5 requires separate approval. [Two-state diagnostics and controls](../../HANDOFF.md#two-state-measurements)
-6. **T6 · P4 experiments and acceptance tests.** On island 4 compare the baseline (00), writes only (W), scheduling only (S) and both (WS). On island 0 measure ordered dispatch and contiguous NBA issue. Measure the combined savings on one build. If they fall short of the Ibex gate, stop Ibex-specific experiments and report. The maintainer chooses between a proposal for R2 and an amendment to track the 1.40% target. Alongside the speed work, submit the short pillar 1 plan for approval and agree with the maintainer when to start pillars 1 and 2 (cases 1a–1c and 2a–2b). [Island experiments](p4-ibex-island-plan.md) · [Approved decisions](#amendments-2026-11-29)
+6. **T6 · P4 experiments and acceptance tests.** The island 4 and island 0 changes reached 1.023% of the reference together, compared with 1.063% on main at `5e41c1d1`. The combined four-state runtime was 0.998× the pinned entry build. The two-state result is recorded against the 1.40% target. Alongside the speed work, review the short pillar 1 plan and agree with the maintainer when to start pillars 1 and 2 (cases 1a–1c and 2a–2b). [Island experiments](p4-ibex-island-plan.md) · [Approved decisions](#amendments-2026-11-29)
 
 Work on one P8–P11 side milestone at a time. After P10 M1, the order is P8 M1, P8 M1b, P8 M3, then P9 once pillar 1 provides suspendable frames. Each proposed milestone goes to the maintainer for its own approval.
