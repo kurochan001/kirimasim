@@ -40,7 +40,7 @@ Thirteen commits, `a8b9205d` to `4c1f6610`. All are documents; no file under `sr
 
 ## 3. Tasks
 
-Work on one task at a time. The order below is the recommended one; the maintainer chooses. At every **Stop**, report and wait.
+Work on one task at a time. The order below is the recommended one; the maintainer chooses. At every **Stop**, report and wait. [Tasks in the roadmap](docs/notes/p3-p7-roadmap-revision.md#next-work)
 
 ### T1. Implement P10 M1 (`--result`, `--fail-on-error`)
 
@@ -89,10 +89,18 @@ The P4 gate and its protocol do not change.
 - A fallback narrower than the whole island (`codegen-unsupported`), before the island 0 work. It amends CODEGEN_SPEC.
 - A key in `docs/counts.json` and support in `tools/readme_counts.py` for the number of human checks completed (TEST_SUITE, "Share per P5 milestone").
 - CHANGELOG lines for what users can see on `main` since 0.3.0 and is not listed under Unreleased: `--report-fusion`, fused evaluation of bounded islands, the equal-store bypass of service 20 and the slang pin.
-- Where the two-state work belongs on the ladder (added 2026-11-29, at the maintainer's request). Today `--state=2` retires only 1.2% fewer instructions than four-state on Ibex (503,199 against 509,467 per cycle; [P4 profile](docs/notes/p4-performance-profile.md)): its storage keeps two planes with X and Z normalized, and the kernel-side path is the same in both modes (CODEGEN_SPEC, "Two-version switching"). Write a proposal that orders the measurements; it implements nothing and approves nothing:
-  1. In four-state runs of Ibex and the CVA6 synthesis view, the share of island evaluations that take the guarded known alternate (`island.evals2` against `island.evals4`). F4's scalar locals would serve that alternate as well as `--state=2`, so this share says how much of a better two-state body the default four-state run would get.
-  2. The split of body and access instructions per scope, which section 1.2 of the review asks for before choosing among F4, F5 and F6.
-  3. From the two: where F4 and F5 stand on the rungs, and what each would need approved. F5's one-plane storage helps `--state=2` only, since four-state storage must keep its second plane; F4 helps both. F5 stays a separate approval.
+
+<a id="two-state-measurements"></a>
+
+#### Where two-state optimization belongs on the ladder
+
+At P4 entry, Ibex retired 1.2% fewer host instructions per simulated cycle in two-state native than in four-state native. After the fixed-range equal-store change, the medians were 472,326 and 479,135 respectively (1.42% fewer). Both builds used two planes for signals declared four-state. [P4 entry profile](docs/notes/p4-performance-profile.md) · [Fixed-range write measurements, `final_build_summary`](docs/measurements/2026-11-28/ibex-fixed-variable-w.json)
+
+Write the measurement plan below and submit it for review.
+
+1. **Measure which bodies run.** In a four-state native diagnostic replay, use `--report-state-opt` for each island's known-version selection rate and `--report-tier=<file>` for member calls to generated code and VM entries. In `--stats=json`, the global fraction `island.evals2 / (island.evals2 + island.evals4)` counts island batches. Their sizes and execution costs vary. On `effd87cb`, Ibex finished at cycle 433,198 with all five CRCs matching. The global fraction was 53.23%, yet island 4 accounted for 57.18% of all member evaluations and selected the known version in 0 of 19,386,893 batches. Island 0 selected it in 1,732,718 of 1,732,797. In the first 2,000 cycles of the CVA6 synthesis view, 28.61% of batches selected the known version and 4.15% of member evaluations reached generated code. Measure the full run before using those shares to rank CVA6 work.
+2. **Isolate F4 (width-matched integer temporaries).** Use island 0 for both explicit two-state and the guarded known version in four-state. Use island 4 for explicit two-state. For each path, compare the existing emitter with integer locals on the same saved SIR, storage layout and scheduler. Attribute executed host instructions per cycle to the body and to slot access separately for each island and for ordinary `CombAt` processes outside the islands. An earlier control replaced 76 `CombAt` temporary arrays with individual `W4` locals and produced identical machine code. Check which instructions the integer types eliminate. Time warm runs separately from diagnostics. Check each mode against its VM, including division by zero and out-of-range selects. [Generated-body control](docs/notes/p4-variable-write-sites.md)
+3. **Evaluate F5 (one-plane storage) separately.** For `--state=2`, compare physical layouts with the same arithmetic and scheduler. Measure slot bytes read and written, cache behavior and elapsed time. Check saved SIR replay, waveform and VPI values, and compatibility at the runtime ABI and native-cache boundaries. Use these results and the T6 measurements to propose a rung for each optimization. Stop for review before implementation. F5 requires separate approval. [F4 and F5 design](docs/notes/p4-performance-proposal.md)
 
 ### T6. The P4 work that was already planned
 

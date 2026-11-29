@@ -6,7 +6,7 @@ Date: 2026-11-26. Follows the earlier [phase renumbering (2026-10-24)](phase-ren
 
 The P4 performance amendment was approved on 2026-11-27. [Approval scope and design](p4-performance-proposal.md)
 
-Amendments from the review of the way forward from P4 were approved on 2026-11-29. [Approved items](#amendments-2026-11-29)
+Amendments from the review of the way forward from P4 were approved on 2026-11-29. [Approved items](#amendments-2026-11-29) · [Next tasks and decisions](#next-work)
 
 ## Phase mapping
 
@@ -118,3 +118,24 @@ Three proposals that followed from the review were approved on the same day:
 - [Four censuses of regions](p4-region-censuses-proposal.md). The diagnostic build is a patch on a pinned base, so `main` ships nothing, and the thresholds for C1, C2 and C3 are those proposed.
 - [P5.0](p5-uvm-inventory-proposal.md): the link and pin of the UVM library, a ledger of blockers by stage, and a matrix for what static storage reaches. P5.1's three checkpoints are defined by tests of kirimasim-uvm-tests, and P5.1 exits at the third, one transaction through a FIFO or an analysis port.
 - [P10 M1](p10-m1-proposal.md): `--result=<file>` and `--fail-on-error` (CLI.md 2.2, 2.3 and 2.8). Its implementation is the first side milestone.
+
+<a id="next-work"></a>
+
+## Next work from the November 29 handoff
+
+The maintainer chooses the next task. The recommended order starts with P10 M1, the P5.0 inventory and the P4 censuses. T4 applies to every new measurement series. T5 produces proposals for review, and T6 follows the dependencies below. The handoff gives the commands, test cases and decisions for each task. [Work order](../../HANDOFF.md)
+
+**Starting baseline.** Update `main`, check that it contains `4c1f6610`, and check GitHub CI for a successful run that covers both `4da5bd3b` and `effd87cb`. Report any gap. Run `python3 tools/local_ci.py` on the starting revision and record its summary before implementation.
+
+1. **T1 · P10 M1 result file.** First submit the RUNTIME_ABI diff for reporting severity from all execution tiers and wait for the maintainer’s approval. The maintainer also reviews CLI §2.8. Then implement the first front-end error, kernel severity counts and the driver's atomic result file and exit policy. Check `--result=<file>` and `--fail-on-error` against the acceptance matrix on VM and native. The result files must agree apart from `timing` and `args`. Test the writer's exit-code-3 case and verify that existing expected values and PerfCount values are preserved. Update the manuals, changelogs and milestone status, then run full local CI. [P10 M1 acceptance cases](p10-m1-proposal.md)
+2. **T2 · P5.0 UVM inventory, items 1–3.** Repeat the ten probes and stage 0 on the starting build. Deliver the pinned-library bring-up note in both languages, a blocker ledger by stage, and a generated regression matrix with mutants for declarations reached through static storage. The maintainer reviews the pinned licence and decides when to request the first blocker proposal (an associative array indexed by a class handle). Multi-error reporting and nightly fetching still require separate decisions. [P5.0 scope and P5.1 checkpoints](p5-uvm-inventory-proposal.md)
+3. **T3 · P4 region censuses.** Prepare `tools/census/region-census.patch` on a named revision, including a test for each counter. Verify parity with the unpatched build on the fixed 25. Run the four censuses on Ibex and the CVA6 synthesis view, save the data and report which C1–C3 thresholds they meet. Stop after the report. Each change to a simulation rule needs its own proposal. [Censuses and thresholds](p4-region-censuses-proposal.md)
+4. **T4 · Performance tracking.** With every Ibex series, record host instructions per simulated cycle against R0–R4. For both engines report the full-run medians, the differences T(N) − T(1) and the ratio of those differences alongside the approved speed ratio. Also record the share of CVA6 member evaluations that reach generated code and the number of daily inputs with zero generated calls. The P4 gate uses wall time. [Measurement protocol](../spec/PERFORMANCE.md)
+5. **T5 · Proposals awaiting review.** Before island 0 work, submit the CODEGEN_SPEC diff for fallback at a finer granularity than a whole island. Also submit the human-review count for `docs/counts.json` and its checker, and the outstanding bilingual Unreleased entries for `--report-fusion`, bounded island fusion, the service 20 equal-store bypass and the slang pin.
+
+   For two-state optimization, plan measurements by island **and execution path**. On Ibex, island 0 exercises both explicit two-state and the guarded known version in four-state. In the four-state replay at `effd87cb`, island 4 accounted for 57.18% of member evaluations and never selected the known version. Measure this island in explicit two-state. Compare F4 (width-matched integer temporaries) against the current emitter on each of those paths using the same saved SIR, layout and scheduler. Count body and slot-access instructions separately, including ordinary `CombAt` processes. Check each mode against its VM and time warm runs separately from diagnostics. Use a full CVA6 replay to rank its work.
+
+   Evaluate F5 (one-plane storage) independently with the same arithmetic and scheduler, checking bytes transferred, cache behavior, time, waveform/VPI values, saved SIR and ABI/cache compatibility. Review the plan before implementation. F5 requires separate approval. [Two-state diagnostics and controls](../../HANDOFF.md#two-state-measurements)
+6. **T6 · P4 experiments and acceptance tests.** On island 4 compare the baseline (00), writes only (W), scheduling only (S) and both (WS). On island 0 measure ordered dispatch and contiguous NBA issue. Measure the combined savings on one build. If they fall short of the Ibex gate, stop Ibex-specific experiments and report. The maintainer chooses between a proposal for R2 and an amendment to track the 1.40% target. Alongside the speed work, submit the short pillar 1 plan for approval and agree with the maintainer when to start pillars 1 and 2 (cases 1a–1c and 2a–2b). [Island experiments](p4-ibex-island-plan.md) · [Approved decisions](#amendments-2026-11-29)
+
+Work on one P8–P11 side milestone at a time. After P10 M1, the order is P8 M1, P8 M1b, P8 M3, then P9 once pillar 1 provides suspendable frames. Each proposed milestone goes to the maintainer for its own approval.
