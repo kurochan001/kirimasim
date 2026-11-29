@@ -330,7 +330,7 @@ Icarus Verilog 14.0 devel との比較では、既定 VM の幾何平均は 0.2.
 
 11 月 29 日の Ibex/CoreMark 1 反復では、4 状態の kirimasim VM は Icarus 14.0 devel の **2.14 倍**、native は **4.94 倍**の速さでした。2 状態の native は VM の **2.38 倍**、単一スレッドの Verilator 5.055 devel の **1.059%** の速さでした。[計測条件と各回の結果](docs/BENCHMARKS.ja.md#ibex-coremark-replay)
 
-[![Ibex/CoreMark 1 反復の実行時間。11 月 29 日の 4 状態 VM・native と Icarus 14、2 状態 VM・native と単一スレッド Verilator 5.054・5.055 devel の比較。](docs/diagrams/ibex-coremark-p3-exit.ja.svg)](docs/BENCHMARKS.ja.md#ibex-coremark-replay)
+[![Ibex/CoreMark 1 反復の実行時間。11 月 29 日の 4 状態 VM・native と Icarus 14、2 状態 VM・native と単一スレッド Verilator 5.055 devel の比較。](docs/diagrams/ibex-coremark-p3-exit.ja.svg)](docs/BENCHMARKS.ja.md#ibex-coremark-replay)
 
 ## 貢献
 

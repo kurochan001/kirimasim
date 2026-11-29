@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 493" role="img" aria-labelledby="title description" xml:lang="ja">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 461" role="img" aria-labelledby="title description" xml:lang="ja">
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">Ibex/CoreMark のシミュレーション時間</title>
-  <desc id="description">4 状態 (2026-11-29) Icarus 14.0 devel（a2f4a3ac） 48.840 秒, kirimasim VM（既定） 22.868 秒, kirimasim native 9.881 秒. 2 状態 (2026-11-29) Verilator 5.055 devel（1 スレッド） 0.1035 秒, Verilator 5.054（1 スレッド） 0.1045 秒, kirimasim VM（既定） 23.302 秒, kirimasim native 9.771 秒.</desc>
+  <desc id="description">4 状態 (2026-11-29) Icarus 14.0 devel（a2f4a3ac） 48.840 秒, kirimasim VM（既定） 22.868 秒, kirimasim native 9.881 秒. 2 状態 (2026-11-29) Verilator 5.055 devel（1 スレッド） 0.1035 秒, kirimasim VM（既定） 23.302 秒, kirimasim native 9.771 秒.</desc>
   <style>
     text { font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif; fill: #152a37; }
     .heading { font-size: 25px; font-weight: 700; }
@@ -19,7 +19,7 @@
     .vm { fill: #e3eefb; stroke: #3f7cc4; }
     .native { fill: #fbe6e4; stroke: #c4473f; }
   </style>
-  <rect x="1" y="1" width="1038" height="491" rx="18" fill="#fff" stroke="#e0e8ec"/>
+  <rect x="1" y="1" width="1038" height="459" rx="18" fill="#fff" stroke="#e0e8ec"/>
   <text x="30" y="42" class="heading">Ibex/CoreMark のシミュレーション時間</text>
   <text x="30" y="70" class="sub">CoreMark 1 反復 · 433,198 サイクル · 6 回の中央値 · Apple M5 Max · kirimasim c6c255ef</text>
   <text x="1002" y="108" class="ratio">Icarus 14 比　VM 2.14 倍 · native 4.94 倍</text>
@@ -42,33 +42,30 @@
   <text x="1002" y="251" class="ratio">native は Verilator devel の 1.059% · VM の 2.38 倍</text>
   <text x="30" y="251" class="group">2 状態</text>
   <text x="151" y="251" class="date">2026-11-29</text>
-  <path class="grid" d="M 310 261 V 385"/>
-  <path class="grid" d="M 457 261 V 385"/>
-  <path class="grid" d="M 604 261 V 385"/>
-  <path class="grid" d="M 751 261 V 385"/>
-  <path class="grid" d="M 898 261 V 385"/>
+  <path class="grid" d="M 310 261 V 353"/>
+  <path class="grid" d="M 457 261 V 353"/>
+  <path class="grid" d="M 604 261 V 353"/>
+  <path class="grid" d="M 751 261 V 353"/>
+  <path class="grid" d="M 898 261 V 353"/>
   <text x="297" y="283" class="row">Verilator 5.055 devel（1 スレッド）</text>
   <rect x="310" y="267" width="149.20" height="21" rx="3" class="ref"/>
   <text x="1002" y="283" class="value">0.1035 秒</text>
-  <text x="297" y="315" class="row">Verilator 5.054（1 スレッド）</text>
-  <rect x="310" y="299" width="149.81" height="21" rx="3" class="ref"/>
-  <text x="1002" y="315" class="value">0.1045 秒</text>
-  <text x="297" y="347" class="row">kirimasim VM（既定）</text>
-  <rect x="310" y="331" width="495.01" height="21" rx="3" class="vm"/>
-  <text x="1002" y="347" class="value">23.302 秒</text>
-  <text x="297" y="379" class="row">kirimasim native</text>
-  <rect x="310" y="363" width="439.52" height="21" rx="3" class="native"/>
-  <text x="1002" y="379" class="value">9.771 秒</text>
-  <path class="baseline" d="M 310 402 h 588"/>
-  <path class="baseline" d="M 310 402 v 6"/>
-  <text x="310" y="425" class="tick">0.01</text>
-  <path class="baseline" d="M 457 402 v 6"/>
-  <text x="457" y="425" class="tick">0.1</text>
-  <path class="baseline" d="M 604 402 v 6"/>
-  <text x="604" y="425" class="tick">1</text>
-  <path class="baseline" d="M 751 402 v 6"/>
-  <text x="751" y="425" class="tick">10</text>
-  <path class="baseline" d="M 898 402 v 6"/>
-  <text x="898" y="425" class="tick">100</text>
-  <text x="604" y="453" class="axis">実行時間（秒）· 対数目盛 · 短いほど高速</text>
+  <text x="297" y="315" class="row">kirimasim VM（既定）</text>
+  <rect x="310" y="299" width="495.01" height="21" rx="3" class="vm"/>
+  <text x="1002" y="315" class="value">23.302 秒</text>
+  <text x="297" y="347" class="row">kirimasim native</text>
+  <rect x="310" y="331" width="439.52" height="21" rx="3" class="native"/>
+  <text x="1002" y="347" class="value">9.771 秒</text>
+  <path class="baseline" d="M 310 370 h 588"/>
+  <path class="baseline" d="M 310 370 v 6"/>
+  <text x="310" y="393" class="tick">0.01</text>
+  <path class="baseline" d="M 457 370 v 6"/>
+  <text x="457" y="393" class="tick">0.1</text>
+  <path class="baseline" d="M 604 370 v 6"/>
+  <text x="604" y="393" class="tick">1</text>
+  <path class="baseline" d="M 751 370 v 6"/>
+  <text x="751" y="393" class="tick">10</text>
+  <path class="baseline" d="M 898 370 v 6"/>
+  <text x="898" y="393" class="tick">100</text>
+  <text x="604" y="421" class="axis">実行時間（秒）· 対数目盛 · 短いほど高速</text>
 </svg>

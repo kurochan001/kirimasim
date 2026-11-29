@@ -379,7 +379,7 @@ Against Icarus Verilog 14.0 devel, the default VM had a geometric mean speedup o
 
 On one Ibex/CoreMark iteration on November 29, the four-state VM ran at **2.14×** Icarus 14.0 devel speed and native at **4.94×**. In two-state mode, native ran at **2.38×** VM speed and **1.059%** of single-threaded Verilator 5.055 devel speed. [Measurement conditions and samples](docs/BENCHMARKS.md#ibex-coremark-replay)
 
-[![Ibex/CoreMark wall time for one iteration. November 29 four-state VM and native with Icarus 14, and two-state VM and native with single-threaded Verilator 5.054 and 5.055 devel.](docs/diagrams/ibex-coremark-p3-exit.svg)](docs/BENCHMARKS.md#ibex-coremark-replay)
+[![Ibex/CoreMark wall time for one iteration. November 29 four-state VM and native with Icarus 14, and two-state VM and native with single-threaded Verilator 5.055 devel.](docs/diagrams/ibex-coremark-p3-exit.svg)](docs/BENCHMARKS.md#ibex-coremark-replay)
 
 ## Contributions
 
