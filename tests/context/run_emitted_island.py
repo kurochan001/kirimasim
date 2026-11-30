@@ -253,6 +253,23 @@ endmodule
             for mode in ("grow-sites", "force-sites"):
                 subprocess.run([exe, sites, module, prefix + mode], check=True)
 
+        # A host force of an intermediate during fused runs in two Contexts.
+        fused = work / "fused.sv"
+        fused.write_text("""module top;
+  logic [3:0] a, mid, lo, side, result;
+  logic gate;
+  always_comb mid = a ^ 4'b1000;
+  always_comb lo = {2'b0, mid[1:0]};
+  always_comb side = gate ? mid : 4'bz00x;
+  always_comb result = lo ^ side;
+endmodule
+""")
+        generated = subprocess.check_output([exe, fused, "emit"])
+        assert b"fused_evaluate" in generated
+        source.write_bytes(generated)
+        build()
+        subprocess.run([exe, fused, module, "fusion-host"], check=True, timeout=60)
+
         deep = work / "deep.sv"
         deep.write_text("module top; int i, v; always_comb begin v = i;\n"
                         + "v = v + 1;\n" * 250

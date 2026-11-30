@@ -1,35 +1,46 @@
-# P4 pillars 2 and 3 against the existing tests
+# P4 pillars 2 and 3 against the tests
 
-[日本語](p4-pillars-2-3-coverage.ja.md) · 2026-12-01, a reading of the code and tests at `6703a5b0`; nothing was run for this note
+[日本語](p4-pillars-2-3-coverage.ja.md) · 2026-12-01. The first version read the code and tests at `6703a5b0`; this version adds the tests written to close the gaps and what they showed.
 
-The [P4 acceptance cases](p3-p7-roadmap-revision.md#new-p4-scope-and-acceptance-tests) 2a, 2b and 3a–3c are compared here with the tests that exist. Unless another file is named, the tests are functions of [the static-island CLI regression](../../tests/cli/run_static_islands_tests.py).
+The [P4 acceptance cases](p3-p7-roadmap-revision.md#new-p4-scope-and-acceptance-tests) 2a, 2b and 3a–3c are compared here with the tests. Unless another file is named, the tests are functions of [the static-island CLI regression](../../tests/cli/run_static_islands_tests.py). The new checks are in [`check_p4_comb_observation.py`](../../tests/cli/check_p4_comb_observation.py), which that regression runs, and in the `fusion-host` mode of [the emitted-island host](../../tests/context/emitted_island.cpp).
 
 ## How fusion is chosen today
 
-- **At binding** (`prepareCombGroup` in `src/vm/vm.cpp`) the VM declines fusion for the whole design when it has VPI, glitch waveforms, subroutines, strength nodes, module paths or foreign objects; more than one island or an SCC member; any process other than the island's `comb` members, `initial` and static initialization; an `initial` that names an intermediate; fewer than 2 or more than 64 members; or an output that is not a whole integral variable of at most 64 bits.
+- **At binding** (`prepareCombGroup` in `src/vm/vm.cpp`) the VM declines fusion for the whole design when it has VPI, glitch waveforms, subroutines, strength nodes, module paths or foreign objects; more than one island or an SCC member; any process other than the island's `comb` members, `initial` and static initialization; an `initial` that names an intermediate; fewer than 2 or more than 64 members; or an output that is not a whole integral variable of at most 64 bits. A member whose body could exceed `--max-steps` is not generated, so the region is not bound either.
 - **For each batch** (`src/kernel/sim.cpp`) the kernel returns to the ordinary path on VPI, glitch recording, live event NBAs, a held (forced) slot, clocking, a changed observation generation, monitors or module paths (`observer_fallbacks`), and on queue, phase or race conditions (`scheduling_fallbacks`). `--max-wall-time` disables fusion.
 - **Grouped NBA issue does not exist yet.** `--report-fusion` writes `nba_runs` as 0, and fused members are `comb` processes only.
 
 The specification states these conditions as categories (CODEGEN_SPEC, P4 section; SCHEDULER_SPEC; RUNTIME_ABI 4.2; CLI.md `--report-fusion`). The concrete gates above (one island, `comb` and `initial` only, the wall-time limit, any forced slot) were not found in the specification.
 
+## What the new tests showed
+
+`check_p4_comb_observation.py` runs one four-member region (a middle input, fan-out, a consumer of two bits, X and Z) on the VM, natively and natively with `--tier-check`, in both state modes. Every case compares the output, the exit code, the VCD of every signal and nine logical counters with the VM, and checks the path `--report-fusion` reports.
+
+- **Static observers of an intermediate keep the whole design on the ordinary path.** That holds for `always @(mid)`, `always @(mid iff gate)`, `always @(edge mid[3])`, `initial forever @(mid)`, an `initial` that starts waiting on an intermediate at 2 ns, and `$monitor` (a `postponed` process). The observer prints every transition, including X in four-state mode, in the VM's order.
+- **Force and release from the design, and any VPI plugin, also decline at binding.** That covers a force of an intermediate, of the last output and of the input; each force is an `override` process, not a `comb` member. A VPI plugin that prints every change of an intermediate, then forces and releases it, sees the VM's values on every path.
+- **Waveforms keep fusion.** With `$dumpvars` at time 0 or at 2 ns the region is fused, and the VCD equals the VM's: the direct stores leave the intermediates with the values an end-of-slot sample expects.
+- **Observers attached at run time fall back per batch.** `@(posedge result[0])` and `forever @(result)` started at 2 ns raise `observer_fallbacks` after fused batches. An `iff` guard is a guard subroutine, so `@(result iff gate)` declines at binding instead.
+- **The time-zero batch takes the ordinary path** (one scheduling fallback). A later batch of the same stimulus is fused. A batch in the step where a process ends also takes the ordinary path, because the ended process's notifications are pending.
+- **Termination.** `$finish` in the step that changes the input ends before the batch; `$finish` after `#0` ends after exactly one fused batch. `--max-steps` bounds one activation (CLI.md 2.6). At every limit below the first one all activations meet, the VM stops with code 5 and binding has declined the region; from that limit on, the region is fused. No step limit can end inside a fused batch.
+- **A host force during a fused run.** The `fusion-host` mode drives a fused model and a VM model through `vm::Model`, and forces and releases an intermediate through `Scheduler::vpiForce`, the entry VPI uses. While the slot is held, batches take the ordinary path and every member output equals the VM's word for word. A second fused model in another Context keeps fusing throughout. **After the release, the first Context does not fuse again:** `heldOf_` is sized at the first force and is never emptied, so the per-batch check stays true. The results are still correct; the cost is the rest of the run on the ordinary path.
+- **Cache reuse.** For `comb_chain` each state mode builds its regular and checking binaries once and reuses them, both modes fuse, and neither mode rebuilds the other's.
+
+Mutants confirm two of the checks (`tools/mutants.py`): a fused batch that ignores an observer attached at run time loses the observer's line, and a fused batch that ignores a held slot gives the host model a member output that differs from the VM.
+
 ## Acceptance cases
 
-| Case | Tests | Verdict | Gap |
+| Case | Tests | Verdict | Remaining |
 | --- | --- | --- | --- |
-| 2a observer present or absent | `combinational_group` (both state modes): outputs of vm, native and `--tier-check` equal, six counters equal; without an observer `fused_calls > 0` and `fused_member_evals > fused_calls`; with `always @(posedge mid[0])` no fused call | Partly | The observer is a non-`comb` process, so binding declines the whole design and the "observed" assertion holds on an empty region list. `mid[0]` changes once, so no X/Z transition reaches the observer. No `$monitor`, `iff`, clocking or `initial` reader of the intermediate. No `--report-fusion` case for an ineligible shape. |
-| 2b force/release or VPI on an intermediate | None with fusion. `run_vpi_tests.py` runs on the VM only. `emitted_island.cpp` "force-sites" forces a generated output through service 20, without fusion | Not covered | A force/release and a VPI read/write of an intermediate during a fused run, on native and `--tier-check`, against the VM. The per-batch held-slot check is never reached. |
-| 3a fused acyclic region | `combinational_group` (a middle input alone, fan-out, a consumer of two bits, X/Z), `fusion_repeated_writes` (repeated and equal writes, eight counters, `fused_calls > 0` on native and `--tier-check`), `fusion_check_cache` (corrupted generated code fails with a write-order or overflow message) | Mostly | Time 0 is checked only through the output; nothing states whether the first batch was fused. Only one fused region per design is possible. |
-| 3b observation and ending | `combinational_group` with an observer added at 2 ns: `observer_fallbacks` set only then, fused calls before it, counters equal | Partly | The late observer watches `result`, the last output, not an intermediate. No `iff` or `$monitor` during a fused run. No `$finish`, `--max-steps` or interrupt inside a fused batch. |
-| 3c NBAs in contiguous issue runs | `mixed_wait_order` (island and outside NBAs on one edge give the same final values on three paths; no counters), `aligned_clocked_writes` (one member), kernel NBA payload tests in `tests/unit/nba_payload_test.cpp` | Not covered | The grouped issue itself (CODEGEN_SPEC: "Group zero-delay NBA issue from clocked members only in contiguous runs") is not implemented; issue and apply order, the observation position on native tiers, overlapping slices across members and an outside NBA inside a run have no test. |
+| 2a observer present or absent | `combinational_group`; the static-observer, waveform and VPI cases of `check_p4_comb_observation.py` | Covered | `--report-fusion` shows a declined design as an empty region list; it does not name the reason. |
+| 2b force/release or VPI on an intermediate | The force and VPI cases of `check_p4_comb_observation.py`; `fusion-host` | Covered | After the first force, the Context does not fuse again (a cost, not a wrong result). |
+| 3a fused acyclic region | `combinational_group`, `fusion_repeated_writes`, `fusion_check_cache`; the time-zero cases | Covered | The time-zero batch is not fused. The specification asks to "preserve time-zero entry"; it does not say whether that batch must be fused. One fused region per design. |
+| 3b observation and ending | `combinational_group`; the attachment, `$finish` and `--max-steps` cases | Mostly | An interrupt inside a fused batch is not tested. The batch is one generated call, and the kernel takes the interrupt after it. |
+| 3c NBAs in contiguous issue runs | `mixed_wait_order`, `aligned_clocked_writes`, `tests/unit/nba_payload_test.cpp` | Not covered | Grouped NBA issue (CODEGEN_SPEC: "Group zero-delay NBA issue from clocked members only in contiguous runs") is not implemented. |
 
-Across the cases: counters and `--tier-check` are compared for 2a, 3a and 3b, but not in the tests related to 3c. SCC components are tested on all three paths (`scc_iterations`, `scc_equal_writes`) but never fused, since binding declines them. No test runs fusion in two independent Contexts. Generated-cache reuse is covered by `fusion_check_cache`, with `comb_chain` in two-state mode only.
+Across the cases: fusion in two independent Contexts is covered by `fusion-host`, and cache reuse in four-state mode by the cache case. SCC components are tested on all three paths (`scc_iterations`, `scc_equal_writes`) but never fused, since binding declines them.
 
-## What closing the cases needs
+## What remains
 
-1. 2a and 3b: an observer of an intermediate that leaves the design otherwise eligible, with X/Z transitions; `iff` and `$monitor` variants; `$finish`, `--max-steps` and an interrupt inside a fused batch; a `--report-fusion` case for each declining shape.
-2. 2b: `force`/`release` of an intermediate from an `initial`, and VPI reads and writes, on native and `--tier-check` against the VM.
-3. 3a: an assertion on the time-0 batch.
-4. 3c: implement grouped NBA issue for clocked members, then its matrix of issue order, apply order and observation position.
-5. Across the cases: fusion in two Contexts, and cache reuse in four-state mode.
-
-The tests in items 1–3 and 5 check the existing paths. Item 4 is new work, and its scope should be agreed before it starts.
+1. 3c: implement grouped NBA issue for clocked members, then its matrix of issue order, apply order and observation position. This is new work, and its scope should be agreed before it starts.
+2. 3b: an interrupt delivered during a fused batch.
+3. Optional: a reason for each declined design in `--report-fusion`, and fusing again after a release. Neither is needed for correct results.

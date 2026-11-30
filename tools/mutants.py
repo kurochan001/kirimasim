@@ -3145,6 +3145,13 @@ MUTANTS = [
      "            return (loops && loops->latch[b]) ||\n"
      "                   (waiting_ && sir::isWait(blocks_[b].instrs.back()));",
      "            return loops && loops->latch[b];"),
+    ("kernel: a fused batch runs past an observer attached at run time", "src/kernel/sim.cpp",
+     "            if (reportFusion_) ++fusionCounts_.observerFallbacks;\n            return;\n"
+     "        }\n        if (!binding.order || proc.done ||",
+     "            if (reportFusion_) ++fusionCounts_.observerFallbacks;\n"
+     "        }\n        if (!binding.order || proc.done ||"),
+    ("kernel: a fused batch writes past a held slot", "src/kernel/sim.cpp",
+     "liveNbaEvents_ || !heldOf_.empty() ||", "liveNbaEvents_ ||"),
 ]
 
 

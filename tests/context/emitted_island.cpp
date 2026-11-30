@@ -114,6 +114,93 @@ bool exerciseVariableSites(const kirimasim::sir::VerifiedDesign& design,
     return left->finish().reason == k::EndReason::Quiescent &&
            right->finish().reason == k::EndReason::Quiescent;
 }
+
+// P4 2b and independent Contexts: a host force of an intermediate during a
+// fused run. Each fused model is compared with a VM model that receives the
+// same inputs and the same force, through the kernel entry VPI uses.
+bool exerciseFusionHost(const kirimasim::sir::VerifiedDesign& design,
+                        const kirimasim::vm::RunOptions& fused,
+                        const kirimasim::vm::RunOptions& plain) {
+    namespace k = kirimasim::kernel;
+    namespace vm = kirimasim::vm;
+    struct Run {
+        k::Context* live = nullptr;
+        std::unique_ptr<vm::Model> model;
+    };
+    const auto failed = [](const char* what) {
+        std::cerr << "fusion host: " << what << '\n';
+        return false;
+    };
+    vm::RunResult result;
+    const auto make = [&](const vm::RunOptions& options) {
+        auto context = std::make_unique<k::Context>();
+        Run run{context.get(), nullptr};
+        run.live->scheduler().enableFusionReport();
+        run.model = vm::Model::create(design, result, options, std::move(context));
+        return run;
+    };
+    Run left = make(fused), right = make(fused), leftVm = make(plain), rightVm = make(plain);
+    if (!left.model || !right.model || !leftVm.model || !rightVm.model)
+        return failed("model creation");
+    const auto& m = *left.model;
+    const auto a = m.bind("top.a"), gate = m.bind("top.gate"), mid = m.bind("top.mid");
+    const std::array outputs{mid, m.bind("top.lo"), m.bind("top.side"), m.bind("top.result")};
+    if (!a || !gate || std::ranges::any_of(outputs, [](auto s) { return !s; }))
+        return failed("names");
+    if (left.live->scheduler().fusionRegion() == UINT32_MAX ||
+        right.live->scheduler().fusionRegion() == UINT32_MAX ||
+        leftVm.live->scheduler().fusionRegion() != UINT32_MAX)
+        return failed("binding");
+    using Word = std::array<std::uint64_t, 2>;  // the A and B words of one element
+    // Drive the same input into a fused model and its VM model, settle both
+    // at the time, and compare every member output word for word.
+    const auto step = [&](Run& run, Run& ref, std::uint64_t at, auto slot, Word value) {
+        if (!run.model->drive(*slot, value) || !ref.model->drive(*slot, value) ||
+            !run.model->advanceTo(at) || !ref.model->advanceTo(at))
+            return failed("drive or advance");
+        for (const auto s : outputs) {
+            Word got{}, want{};
+            if (!run.model->read(*s, got) || !ref.model->read(*s, want) || got != want)
+                return failed("a member output differs from the VM");
+        }
+        return true;
+    };
+    const Word forced{0b0101, 0};
+    const auto force = [&](Run& run, bool release) {
+        run.live->scheduler().vpiForce({k::SlotId{mid->index()}}, forced.data(), release);
+    };
+    const auto counts = [](const Run& run) { return run.live->scheduler().fusionCounts(); };
+    const Word zero{0, 0}, one{1, 0}, unknown{0b1011, 0b1010};
+    if (!step(left, leftVm, 0, a, zero) || !step(left, leftVm, 0, gate, zero) ||
+        !step(right, rightVm, 0, a, zero) || !step(right, rightVm, 0, gate, one) ||
+        !step(left, leftVm, 1, gate, one) || !step(left, leftVm, 2, a, Word{0b1011, 0}))
+        return false;
+    const auto before = counts(left);
+    if (!before.calls || before.observerFallbacks) return failed("no fused batch before the force");
+    // While a slot is held, a batch keeps the ordinary path; the other
+    // Context keeps fusing.
+    force(left, false);
+    force(leftVm, false);
+    if (!step(left, leftVm, 3, a, Word{0b0111, 0}) || !step(left, leftVm, 4, a, unknown) ||
+        !step(right, rightVm, 3, a, Word{0b0111, 0}) || !step(right, rightVm, 4, a, unknown))
+        return false;
+    Word held{};
+    if (!left.model->read(*mid, held) || held != forced) return failed("the force did not hold");
+    const auto during = counts(left), other = counts(right);
+    if (during.calls != before.calls || during.observerFallbacks < 2)
+        return failed("a batch was fused while a slot was held");
+    if (other.observerFallbacks || other.calls < 3)
+        return failed("the other Context stopped fusing");
+    force(left, true);
+    force(leftVm, true);
+    if (!step(left, leftVm, 5, a, Word{0b0110, 0}) || !step(left, leftVm, 6, gate, zero) ||
+        !step(right, rightVm, 5, gate, zero))
+        return false;
+    if (counts(right).calls <= other.calls) return failed("the other Context stopped fusing");
+    for (Run* run : {&left, &right, &leftVm, &rightVm})
+        if (run->model->finish().reason != k::EndReason::Quiescent) return failed("finish");
+    return true;
+}
 }  // namespace
 
 int main(int argc, char** argv) try {
@@ -225,6 +312,16 @@ int main(int argc, char** argv) try {
     }
     if (argc > 3 && std::string_view{argv[3]} == "host")
         return exerciseHost(verified, options) ? 0 : 1;
+    if (mode == "fusion-host") {
+        if (!model || !model->table_bytes || model->table_bytes < sizeof(kirima_fusion_module))
+            return 2;
+        const auto& extension = *reinterpret_cast<const kirima_fusion_module*>(model);
+        if (extension.service.id != KIRIMA_SERVICE_FUSION || !extension.fusion.evaluate) return 2;
+        options.combFusion = &extension.fusion;
+        vm::RunOptions plain;
+        plain.maxSteps = options.maxSteps;
+        return exerciseFusionHost(verified, options, plain) ? 0 : 1;
+    }
     const auto result = vm::run(verified, ctx, options);
     ctx.output().flush();
     std::cout << ctx.counters().toJson();
