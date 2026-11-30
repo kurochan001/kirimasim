@@ -3155,6 +3155,9 @@ MUTANTS = [
     ("codegen: a fused batch takes an interrupt only after its last member",
      "src/codegen/model.cpp", '"        if (interrupt && *interrupt) return;\\n"',
      '"        if (false && interrupt && *interrupt) return;\\n"'),
+    ("kernel: a queued run of NBAs applies only its first record", "src/kernel/sim.cpp",
+     "        if (e.following) {\n            // Expose the unexecuted suffix before writing this NBA.",
+     "        if (false) {\n            // Expose the unexecuted suffix before writing this NBA."),
 ]
 
 
