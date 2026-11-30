@@ -379,7 +379,7 @@ static selection, aliases, slot timing, glitch mode and controls. Without
 `--wave`, a source `$dumpfile("name.fst")` still writes VCD. FST `$dumplimit`
 is a soft compressed-block limit: hierarchy, a block and finalization can make
 the final file larger. Reader-based checks pass; viewer interoperability and
-performance remain unconfirmed; the proposed [P13 plan](notes/p13-waveform-viewer-plan.md)
+performance remain unconfirmed; M1 of the approved [P13 plan](notes/p13-waveform-viewer-plan.md)
 checks them with the reader of the Surfer viewer. See [waveform options](REFERENCE_MANUAL.md#waveform-options)
 and [execution evidence](notes/fst-execution.md).
 

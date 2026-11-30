@@ -36,9 +36,9 @@ Today kirimasim has no interactive debugger. SCHEDULER_SPEC 16.2 says so, and `$
 | Run | `run` (to the end), `run --for=<time>`, `run --until=<time>`, `step --slot`, `pause`, `finish` |
 | State | current time and region, why it paused, number of live processes, the last events (as the limit reports of CLI.md 2.6 already list) |
 | Design | P8's model: instances, ports, parameters, types |
-| Values | read a net or variable by name, in the formats of P8's value text rules; write it (deposit); `force` and `release` (the existing VPI net writes) |
+| Values | read a net or variable by name, in the formats of P8's value text rules; write it (deposit); `force` and `release` (the existing VPI net writes); value-change events for watched signals, sent without a request while the run goes on (for P13 M4) |
 | Breakpoints | at a time, on a value change of a named signal, with an optional value to compare, on `$stop`; list and delete |
-| Waveforms | start and stop dumping (the meaning of `$dumpon` and `$dumpoff`) |
+| Waveforms | start and stop dumping (the meaning of `$dumpon` and `$dumpoff`); flush the dump at a pause, so that a reader sees every change up to the pause time (for P13 M3) |
 
 A read of a signal that has no storage (P8 preparation 4a) answers "not stored" with the reason; watching such a signal moves its island to the conventional path from the next time slot, as P4's pillar 2 defines for observers added at run time. Commands that the current pause point does not allow are refused with an error value, and the simulation stays paused.
 
@@ -56,8 +56,8 @@ A read of a signal that has no storage (P8 preparation 4a) answers "not stored" 
 | --- | --- | --- |
 | M1 | Pause and resume in the kernel: pause points, the command queue, `run`, `step --slot`, `pause`, `finish`, state queries, and `--stop=pause` | On the fixed 25 circuits and Ibex, runs that pause at chosen time-slot boundaries and resume give the same output, waveforms and exit codes as runs without pauses, on tier 1 and tier 2 |
 | M2 | The protocol and its transport: `--control=<path>`, messages, versioning, the JSON reader, CONTROL_SPEC | Malformed and out-of-order messages are refused with error values and never crash or change the simulation; permission checks pass; the CLI amendment is approved |
-| M3 | Values: reads by name, deposits, `force` and `release`, the "not stored" answer and watching (P8's M4 moves here) | Each read and write agrees with the same operation made by a VPI C plugin at the same point; tier 1 and tier 2 agree |
-| M4 | Breakpoints and waveform control | Time, value-change and `$stop` breakpoints stop at the expected time and region in a matrix over places and containers (`CLAUDE.md`, matrix tests) |
+| M3 | Values: reads by name, deposits, `force` and `release`, the "not stored" answer and watching (P8's M4 moves here), and value-change events of watched signals (P13 M4) | Each read and write agrees with the same operation made by a VPI C plugin at the same point; tier 1 and tier 2 agree |
+| M4 | Breakpoints and waveform control, with a flush of the dump at a pause (P13 M3) | Time, value-change and `$stop` breakpoints stop at the expected time and region in a matrix over places and containers (`CLAUDE.md`, matrix tests) |
 | M5 | The Python library `kirimasim.control`, made for interactive use as well as scripts (see "Interactive use") | Example scripts and example interactive sessions run as `unittest` tests, including a Ctrl-C during a `run`; standard library only (`socket`, `json`) |
 | M6 (separate proposal) | Debugging in tier 1: breakpoints on source lines and stepping by statement; an adapter for the Debug Adapter Protocol so that an editor can connect | Planned after M5; the adapter is written in Python with the standard library or needs approval for any dependency |
 
@@ -102,7 +102,7 @@ A small command shell in the style of other simulators' consoles (`run 100ns`, `
 
 [P11](p11-checkpoint-triage-plan.md) takes checkpoints and branches at the pause points defined here, and adds `snapshot`, `branch`, `save` and `restore` to this protocol.
 
-[P13](p13-waveform-viewer-plan.md) (proposed 2026-11-30) connects the Surfer waveform viewer: it follows a run paused here (P13 M3) and serves a live view through a bridge that is a client of this protocol (P13 M4). It asks this plan for two additions, each to be decided in P9's own proposals: a waveform command that flushes the dump at a pause, and value-change events for watched signals.
+[P13](p13-waveform-viewer-plan.md) (approved 2026-11-30) connects the Surfer waveform viewer: it follows a run paused here (P13 M3) and serves a live view through a bridge that is a client of this protocol (P13 M4). The two additions it asks of this plan, a flush of the dump at a pause and value-change events for watched signals, are written above as planned items of M4 and M3 (2026-11-30, as P13 recommends), and are decided with those milestones' proposals.
 
 ## Out of scope
 

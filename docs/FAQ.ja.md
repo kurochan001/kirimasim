@@ -394,7 +394,7 @@ inoutの変換、uwire、forceを観測するidentity接続には制限が残り
 native FST は `--wave=<file>.fst` で明示的に選び、静的な対象選択・alias・slot の時刻・glitch モード・制御を共有します。
 `--wave` がないソースの `$dumpfile("name.fst")` は VCD のままです。FST の `$dumplimit` は圧縮 block 単位の
 緩い制限で、階層・block・終了処理により最終ファイルは指定サイズを超える場合があります。reader の検査は
-成功しましたが、viewer 互換性と性能は未確認です。提案中の [P13 計画](notes/p13-waveform-viewer-plan.ja.md)で、
+成功しましたが、viewer 互換性と性能は未確認です。承認済みの [P13 計画](notes/p13-waveform-viewer-plan.ja.md)の M1 で、
 ビューア Surfer の読み込みライブラリを使って確かめます。[波形指定](REFERENCE_MANUAL.ja.md#波形のオプション)と
 [実行の証拠](notes/fst-execution.ja.md)を参照してください。
 

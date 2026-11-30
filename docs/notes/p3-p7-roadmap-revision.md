@@ -10,7 +10,7 @@ Amendments from the review of the way forward from P4 were approved on 2026-11-2
 
 A plan for code coverage of the design, P12, was proposed on 2026-11-30 and is not yet approved; the maintainer chose its place in the order the same day. Functional coverage stays in P5.5. [P12 plan](p12-code-coverage-plan.md)
 
-A plan for working with the Surfer waveform viewer, P13, was proposed on 2026-11-30 and is not yet approved; its place in the order is not chosen. [P13 plan](p13-waveform-viewer-plan.md)
+A plan for working with the Surfer waveform viewer, P13, was proposed and approved on 2026-11-30, with its order: M1 right after P8 M1, M2 after P8 M3, M3 after P9 M5, M4 after M3. [P13 plan](p13-waveform-viewer-plan.md)
 
 ## Phase mapping
 
@@ -106,7 +106,7 @@ The [P11 plan](p11-checkpoint-triage-plan.md) (checkpoints for regression triage
 
 The [P12 plan](p12-code-coverage-plan.md) (code coverage of the design: lines and branches, toggles, expressions and FSMs; proposed on 2026-11-30 at the maintainer's request, not yet approved) adds: exit criteria that are measured with coverage off, and a record of observed signals that toggle coverage can join as one more observer (P4); the functional kinds, added by P5.5 and P10 M2b under the same schema number to the coverage file that P10 M2a writes with P12 M1 (P5); counts that do not depend on the number of threads (P6); and the cost of coverage measured on the UVM environments, with P12 finished before the final tuning (P7). Functional coverage (covergroups and the `cover` statements of assertions) is in the roadmap already, as P5.5. **Order, chosen by the maintainer on 2026-11-30:** P12 M1 comes after P4's exit and P8 M1, with P10 M2a; M2 right after it; M3 to M5 beside P5, finished before P7's final tuning. Not during P4, as P12 changes `vm`, `codegen` and the fused regions that P4's speed work changes; not after P5.5, as M1 needs only the file from P5.
 
-The [P13 plan](p13-waveform-viewer-plan.md) (working with the Surfer waveform viewer; proposed on 2026-11-30 at the maintainer's request, not yet approved) adds: watches added at run time on fused islands, which its live view uses, as P9 already asks (P4); and the cost of a connected viewer or bridge measured on the performance gates, with no cost when none is connected (P7). It also asks P9 for a dump flushed at a pause and for value-change events of watched signals. Its place in the order is not chosen; its M1 and M2 need nothing beyond main.
+The [P13 plan](p13-waveform-viewer-plan.md) (working with the Surfer waveform viewer; proposed at the maintainer's request and approved on 2026-11-30) adds: watches added at run time on fused islands, which its live view uses, as P9 already asks (P4); and the cost of a connected viewer or bridge measured on the performance gates, with no cost when none is connected (P7). It also asks P9 for a dump flushed at a pause and for value-change events of watched signals, now planned items of P9 M4 and M3. **Order, chosen by the maintainer on 2026-11-30:** M1 right after P8 M1, M2 after P8 M3, M3 after P9 M5, M4 after M3, one side milestone at a time; M1 comes before P8 M1b because it needs nothing beyond main.
 
 <a id="amendments-2026-11-29"></a>
 
