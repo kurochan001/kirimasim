@@ -138,6 +138,68 @@ bool waitingCaller(const sir::Design& d, const sir::Process& p, std::uint64_t ma
     return found;
 }
 
+// A body that enters its own waits: an initial, a fork branch, or a
+// top-level always whose entry runs after start (CODEGEN_SPEC, pillar 1).
+bool ownWaitKind(const sir::Process& p) {
+    return p.kind == sir::ProcessKind::Initial ||
+           (p.kind == sir::ProcessKind::General && !p.armBeforeStart);
+}
+
+bool mixedKind(const sir::Process& p) { return waitingCallerKind(p) || ownWaitKind(p); }
+
+// The steps of a constant delay. A constant with X/Z bits or set bits above
+// the first word keeps the VM, which applies kernel::delayValue to it.
+std::optional<std::uint64_t> fixedTicks(const sir::Design& d, const Operand& o) {
+    if (o.kind != Operand::Kind::Const) return {};
+    const auto& c = d.constant(o.asConst());
+    if (std::ranges::any_of(c.bWords, [](auto w) { return w != 0; }) ||
+        (c.aWords.size() > 1 &&
+         std::any_of(c.aWords.begin() + 1, c.aWords.end(), [](auto w) { return w != 0; })))
+        return {};
+    return c.aWords.empty() ? 0 : c.aWords.front();
+}
+
+// One fixed slot range with its edge: no iff, expression watch or named event.
+bool singleSlotEvent(const sir::Design& d, const sir::Instr& in) {
+    return in.operands.size() == 2 && in.operands[0].kind == Operand::Kind::Slot &&
+           d.slot(in.operands[0].asSlot()).type.kind != sir::TypeKind::Event;
+}
+
+// Every cycle passes through a wait, so each entry runs a bounded acyclic
+// segment; all instructions together stay within --max-steps. Each wait has a
+// continuation of its own, which identifies the wait from the resume token.
+bool ownWaitBody(const sir::Design& d, const sir::Process& p, std::uint64_t maxSteps) {
+    if (!ownWaitKind(p) || !std::ranges::all_of(p.frame, supportsWaitingField)) return false;
+    std::set<std::uint32_t> continuations;
+    std::uint64_t total = 0;
+    for (const auto& block : p.blocks) {
+        if (block.instrs.size() > UINT64_MAX - total) return false;
+        total += block.instrs.size();
+        if (maxSteps && total > maxSteps) return false;
+        // Scalar function calls and waiting tasks keep their own paths for now.
+        if (std::ranges::any_of(block.instrs, [](const auto& in) {
+                return in.op == Op::Call || in.op == Op::CallTask;
+            }))
+            return false;
+        const auto& end = block.instrs.back();
+        switch (end.op) {
+            case Op::Br:
+            case Op::BrIf:
+            case Op::Ret: continue;
+            case Op::WaitDelay:
+                if (!fixedTicks(d, end.operands.front())) return false;
+                break;
+            case Op::WaitEvent:
+                if (!singleSlotEvent(d, end)) return false;
+                break;
+            default: return false;
+        }
+        if (!continuations.insert(end.operands.back().id).second) return false;
+    }
+    return !continuations.empty() &&
+           acyclicBlocks(p.blocks, [&](auto b) { return sir::isWait(p.blocks[b].instrs.back()); });
+}
+
 class Body {
 public:
     Body(const sir::Design& design, const auto& body, const std::vector<std::uint32_t>& slots,
@@ -169,7 +231,7 @@ public:
         };
         std::optional<BoundedLoops> loops;
         const bool hasFrame = !d_.process(id).frame.empty();
-        const bool mixed = waitingCallerKind(d_.process(id));
+        const bool mixed = mixedKind(d_.process(id));
         waiting_ = mixed;
         if (hasFrame && !mixed) {
             // Keep branch checkpoints and the frame in one generated function.
@@ -185,7 +247,12 @@ public:
             loops = slotLoops(d_, id, slotOwners);
             if (!loops || !acyclic(loops)) return reject("cyclic-control-flow");
         }
-        checkpoints_ = loops.has_value();
+        // A body that waits takes the interrupt at each branch, as tier 1 does.
+        checkpoints_ =
+            loops.has_value() || (mixed && std::ranges::any_of(blocks_, [](const auto& block) {
+                                      const auto op = block.instrs.back().op;
+                                      return op == Op::Br || op == Op::BrIf;
+                                  }));
         if (loops && loops->slotCounter != sir::kNone &&
             std::ranges::all_of(blocks_, [&](const auto& block) {
                 return block.instrs.size() <= partSize &&
@@ -267,7 +334,7 @@ public:
             out_ << "  switch(f.continuation) {case 0: goto b0;";
             std::set<std::uint32_t> returns;
             for (const auto& block : blocks_)
-                if (block.instrs.back().op == Op::CallTask)
+                if (block.instrs.back().op == Op::CallTask || sir::isWait(block.instrs.back()))
                     returns.insert(block.instrs.back().operands.back().id);
             for (auto target : returns)
                 out_ << "case " << target + 1 << ": f.continuation=0; goto b" << target << ";";
@@ -374,8 +441,13 @@ private:
     const ScalarFunction& function(sir::SubroutineId id);
     ScalarFunction emitFunction(sir::SubroutineId id, const sir::Subroutine& sub);
 
+    // A wait ends an entry of a body that waits, so its continuation edge
+    // closes no cycle within one entry.
     bool acyclic(const std::optional<BoundedLoops>& loops) const {
-        return acyclicBlocks(blocks_, [&](auto b) { return loops && loops->latch[b]; });
+        return acyclicBlocks(blocks_, [&](auto b) {
+            return (loops && loops->latch[b]) ||
+                   (waiting_ && sir::isWait(blocks_[b].instrs.back()));
+        });
     }
 
     struct Projection {
@@ -993,6 +1065,28 @@ private:
                      << target << "; }\n";
                 return true;
             }
+            case Op::WaitDelay: {
+                const auto ticks = fixedTicks(d_, in.operands.front());
+                if (!waiting_ || !ticks) return false;
+                out_ << "  f.continuation=" << in.operands.back().id + 1
+                     << "; f.kernel->wait_delay(ctx,f.process," << *ticks
+                     << "ULL); return KIRIMA_WAITING;\n";
+                return true;
+            }
+            case Op::WaitEvent: {
+                if (!waiting_ || !singleSlotEvent(d_, in)) return false;
+                const auto& item = in.operands.front();
+                const char* edge = item.edge == sir::Edge::Pos    ? "KIRIMA_EDGE_POS"
+                                   : item.edge == sir::Edge::Neg  ? "KIRIMA_EDGE_NEG"
+                                   : item.edge == sir::Edge::Both ? "KIRIMA_EDGE_BOTH"
+                                                                  : "KIRIMA_EDGE_ANY";
+                out_ << "  { const kirima_wait_item item{{" << slots_[item.id] << "u,"
+                     << item.firstElem << "u," << item.numElems << "u," << item.lsb << "u,"
+                     << item.width << "u}," << edge
+                     << ",nullptr,nullptr}; f.continuation=" << in.operands.back().id + 1
+                     << "; f.kernel->wait_event(ctx,f.process,&item,1); return KIRIMA_WAITING; }\n";
+                return true;
+            }
             case Op::Ret: out_ << "  return KIRIMA_DONE;\n"; return true;
             case Op::Br: return jump(in, 0);
             case Op::BrIf:
@@ -1247,7 +1341,8 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
     if (options.includeOrdinary && !guards) {
         for (std::uint32_t p = 0; p < d.processes.size(); ++p) {
             const auto& proc = d.processes[p];
-            if (options.allowWaitingTasks && waitingCaller(d, proc, maxSteps)) {
+            if ((options.allowWaitingTasks && waitingCaller(d, proc, maxSteps)) ||
+                ownWaitBody(d, proc, maxSteps)) {
                 ordinary.emplace_back(p);
                 known[p].resize(proc.numTemps);
                 continue;
@@ -1320,7 +1415,14 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
         auto body = generator.emit(id, maxSteps, record(id), false, slotOwners);
         if (!body.empty()) {
             result.bodies.push_back(id);
-            if (waitingCallerKind(d.process(id))) result.waitingCallers.push_back(id);
+            if (mixedKind(d.process(id))) {
+                result.waitingCallers.push_back(id);
+                for (const auto& block : d.process(id).blocks) {
+                    const auto& end = block.instrs.back();
+                    if (end.op == Op::CallTask) result.callsWaitingTasks = true;
+                    if (end.op == Op::WaitDelay || end.op == Op::WaitEvent) result.ownWaits = true;
+                }
+            }
             if (generator.countedSlot() != sir::kNone)
                 result.countedLoopSlots.push_back({id, generator.countedSlot()});
             if (generator.usesCheckpoints()) result.checkpointBodies.push_back(id);
@@ -1334,7 +1436,7 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
             const auto id = result.bodies[i];
             Body generator(d, d.process(id), slots, checkBounds, known[id.index()], nullptr,
                            options.approximateTwoState, functions);
-            if (waitingCallerKind(d.process(id))) continue;
+            if (mixedKind(d.process(id))) continue;
             if (!generator.planVariableSites(id, result.variableSites, options.checkFusion))
                 continue;
             const bool ordinaryBody = d.process(id).kind == sir::ProcessKind::CombAt &&
@@ -1362,7 +1464,7 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
             }
     std::ostringstream out;
     const bool needsProcessService = !result.checkpointBodies.empty();
-    if (!result.waitingCallers.empty()) out << "#include \"kirimasim/kernel/waiting_task_abi.h\"\n";
+    if (result.callsWaitingTasks) out << "#include \"kirimasim/kernel/waiting_task_abi.h\"\n";
     if (needsProcessService) out << "#include \"kirimasim/kernel/process_abi.h\"\n";
     if (!result.countedLoopSlots.empty()) out << "#include \"kirimasim/kernel/signal_abi.h\"\n";
     if (!udpTypes.empty()) out << "#include \"kirimasim/kernel/udp.h\"\n";
@@ -1513,12 +1615,11 @@ bool equal_site(const kirima_site_binding_v1* binding, W4 v) {
             << ",nullptr},\n";
     }
     out << "};\n";
-    const auto serviceCount =
-        unsigned(needsProcessService) + unsigned(!result.waitingCallers.empty());
+    const auto serviceCount = unsigned(needsProcessService) + unsigned(result.callsWaitingTasks);
     if (serviceCount) {
         out << "constexpr kirima_service_requirement services[] = {";
         if (needsProcessService) out << "{KIRIMA_SERVICE_PROCESS,KIRIMA_PROCESS_VERSION},";
-        if (!result.waitingCallers.empty())
+        if (result.callsWaitingTasks)
             out << "{KIRIMA_SERVICE_WAITING_TASK,KIRIMA_WAITING_TASK_VERSION},";
         out << "};\n";
     }

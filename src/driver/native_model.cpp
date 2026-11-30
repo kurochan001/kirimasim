@@ -151,7 +151,7 @@ NativeBuild openModel(const fs::path& file, const sir::VerifiedDesign& verified,
     if (kirima_validate_module(api, descriptor, &identity, layouts.data(),
                                static_cast<std::uint32_t>(layouts.size())) != KIRIMA_MODULE_OK)
         return {{}, "native module identity or layout mismatch"};
-    if (!model.waitingCallers.empty() &&
+    if (model.callsWaitingTasks &&
         (!descriptor->services ||
          std::none_of(descriptor->services, descriptor->services + descriptor->service_count,
                       [](const auto& r) {
@@ -256,11 +256,12 @@ static NativeBuild loadNativeModel(const sir::VerifiedDesign& verified, const co
         append(std::to_string(KIRIMA_SERVICE_VARIABLE_SITE));
         append(std::to_string(KIRIMA_VARIABLE_SITE_VERSION));
     }
-    if (!model.waitingCallers.empty()) {
+    if (model.callsWaitingTasks) {
         append("waiting-task-emitter-v1");
         append(std::to_string(KIRIMA_SERVICE_WAITING_TASK));
         append(std::to_string(KIRIMA_WAITING_TASK_VERSION));
     }
+    if (model.ownWaits) append("own-wait-emitter-v1");
     if (model.hasFusion || !model.variableSites.empty() || !model.waitingCallers.empty()) {
         append("fusion-emitter-v1");
         append(hex(digest));

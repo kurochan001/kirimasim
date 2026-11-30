@@ -3127,6 +3127,24 @@ MUTANTS = [
     ("front: an omitted dimension of a dynamic array skips the body", "src/front/lower_stmt.cpp",
      "        lowerMixedForeach(f, dimension + 1, owner, sl);\n        return;\n    }",
      "        return;\n    }"),
+    ("vm: a generated wait may name a block no wait continues to", "src/vm/vm.cpp",
+     "if (token == 0 || token > sites.size() || !sites[token - 1]) {",
+     "if (token == 0 || token > sites.size()) {"),
+    ("vm: a generated wait past the largest time is not reported", "src/vm/vm.cpp",
+     "        if (sched_.takeOverflow()) {\n            designError(f, *sites[token - 1],",
+     "        if (false) {\n            designError(f, *sites[token - 1],"),
+    ("vm: a top-level always keeps its generated body unbound", "src/vm/vm.cpp",
+     "start == Start::Initial || start == Start::Always", "start == Start::Initial"),
+    ("codegen: a body that waits takes no interrupt checkpoint", "src/codegen/model.cpp",
+     "(mixed && std::ranges::any_of(blocks_, [](const auto& block) {",
+     "(false && std::ranges::any_of(blocks_, [](const auto& block) {"),
+    ("codegen: a generated posedge wait wakes on any change", "src/codegen/model.cpp",
+     "item.edge == sir::Edge::Pos    ? \"KIRIMA_EDGE_POS\"",
+     "item.edge == sir::Edge::Pos    ? \"KIRIMA_EDGE_ANY\""),
+    ("codegen: a wait's continuation closes a cycle of its body", "src/codegen/model.cpp",
+     "            return (loops && loops->latch[b]) ||\n"
+     "                   (waiting_ && sir::isWait(blocks_[b].instrs.back()));",
+     "            return loops && loops->latch[b];"),
 ]
 
 

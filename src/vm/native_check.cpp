@@ -12,6 +12,8 @@ void NativeCheck::reset(Budget budget, std::span<const kernel::W4> frame,
     callBlock_.reset();
     inputs_.clear();
     sawCall_ = false;
+    acceptWaits_ = sawWait_ = false;
+    expectedWait_ = {};
     counted_ = {};
     counted_.slot = countedSlot;
     ++countedSerial_;
@@ -162,6 +164,20 @@ void NativeCheck::expectTask(uint32_t block, uint32_t token,
     }
 }
 
+void NativeCheck::registered(const Wait& wait) {
+    if (!acceptWaits_) return;
+    // One entry registers at most one wait, after all of its effects.
+    if (waited()) wrong_ = UINT32_MAX;
+    expectedWait_ = wait;
+}
+
+void NativeCheck::shadowWait(std::uint32_t process, Wait wait) {
+    if (!wrong_ && (sawWait_ || process != process_ || cursor_ != expected_.size() ||
+                    !(wait == expectedWait_)))
+        wrong_ = UINT32_MAX;
+    sawWait_ = true;
+}
+
 kirima_status NativeCheck::evaluate(kirima_resume_fn fn, std::uint32_t process,
                                     kirima_site_resume_v1 site, uint32_t continuation) {
     process_ = process;
@@ -189,6 +205,30 @@ kirima_status NativeCheck::evaluate(kirima_resume_fn fn, std::uint32_t process,
                           std::uint64_t delay) {
         reinterpret_cast<NativeCheck*>(ctx)->record({kernel::SlotId{s}, e, l, w}, v,
                                                     Nba{kernel::ProcessId{processId}, delay});
+    };
+    // The shadow records the wait; only the committed VM registers it.
+    api.wait_delay = [](kirima_context* ctx, std::uint32_t processId, std::uint64_t ticks) {
+        auto& check = *reinterpret_cast<NativeCheck*>(ctx);
+        check.shadowWait(
+            processId,
+            {.kind = Wait::Delay, .ticks = ticks, .token = check.activation_->continuation});
+    };
+    api.wait_event = [](kirima_context* ctx, std::uint32_t processId, const kirima_wait_item* items,
+                        std::uint32_t count) {
+        auto& check = *reinterpret_cast<NativeCheck*>(ctx);
+        Wait wait{.kind = Wait::Event, .token = check.activation_->continuation};
+        if (count == 1 && items && !items[0].guard) {
+            const auto& part = items[0].part;
+            wait.slot = part.slot;
+            wait.firstElem = part.first_elem;
+            wait.numElems = part.num_elems;
+            wait.lsb = part.lsb;
+            wait.width = part.width;
+            wait.edge = items[0].edge;
+        } else {
+            wait.others = count;
+        }
+        check.shadowWait(processId, wait);
     };
     api.ending = [](kirima_context* ctx) -> int {
         const auto& trace = *reinterpret_cast<NativeCheck*>(ctx);
@@ -256,7 +296,8 @@ kirima_status NativeCheck::evaluate(kirima_resume_fn fn, std::uint32_t process,
     const auto status = site ? site(ctx, &frame, &shadowSites_) : fn(ctx, &frame);
     activation_ = nullptr;
     if (sawCall_ != callBlock_.has_value() || (sawCall_ && frame.continuation != returnToken_) ||
-        (!sawCall_ && frame.continuation != 0))
+        sawWait_ != waited() || (sawWait_ && frame.continuation != expectedWait_.token) ||
+        (!sawCall_ && !sawWait_ && frame.continuation != 0))
         wrong_ = UINT32_MAX;
     if (shadowWrites_) wrong_ = UINT32_MAX;
     if (!wrong_ && counted_.writes && (!counted_.prepared || !counted_.committed))

@@ -37,7 +37,11 @@ struct Model {
     std::vector<VariableSite> variableSites;
     std::string source;
     bool hasFusion = false;
+    /// Bodies the VM binds to a process activation: callers of a waiting task
+    /// (service 22) and bodies that enter their own waits (RUNTIME_ABI 4.3).
     std::vector<sir::ProcessId> waitingCallers;
+    bool callsWaitingTasks = false;  ///< Some body requires service 22.
+    bool ownWaits = false;           ///< Some body registers its own waits.
     std::vector<sir::ProcessId> bodies;
     std::vector<CountedLoopSlot> countedLoopSlots;
     std::vector<sir::ProcessId> checkpointBodies;  ///< Replay original SIR branch checkpoints.

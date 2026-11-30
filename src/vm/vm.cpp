@@ -748,6 +748,17 @@ public:
             for (std::uint32_t p = 0; p < options_.waitingCallers.size(); ++p)
                 if (options_.waitingCallers[p]) budgetFor(sir::ProcessId{p});
         }
+        ownWaitSites_.resize(std::min(options_.waitingCallers.size(), d_.processes.size()));
+        for (std::uint32_t p = 0; p < ownWaitSites_.size(); ++p) {
+            if (!options_.waitingCallers[p]) continue;
+            const auto& blocks = d_.process(sir::ProcessId{p}).blocks;
+            ownWaitSites_[p].assign(blocks.size(), nullptr);
+            for (const auto& block : blocks) {
+                const auto& end = block.instrs.back();
+                if (end.op == Op::WaitDelay || end.op == Op::WaitEvent)
+                    ownWaitSites_[p][end.operands.back().id] = &end;
+            }
+        }
         compileTriggerWaits();
         compileScalarBlocks();
         // The bits a driver drives are x until it first writes them
@@ -941,7 +952,9 @@ public:
             const bool direct = start == Start::Continuous &&
                                 triggerWaits_[p].first != UINT32_MAX && scalarBodies_[p] &&
                                 blocks.size() == 1 && blocks.front().back().op == ScalarOp::Ret;
-            const auto* waiting = start == Start::Initial ? waitingCaller(f.process) : nullptr;
+            const auto* waiting = start == Start::Initial || start == Start::Always
+                                      ? waitingCaller(f.process)
+                                      : nullptr;
             const auto fn = waiting  ? &resumeBody<false, true>
                             : direct ? &resumeBody<true>
                                      : &resume;
@@ -1342,6 +1355,9 @@ private:
     detail::NativeCheck* nativeCheck_ = nullptr;
     std::unique_ptr<detail::NativeCheck> idleNativeCheck_;
     std::vector<detail::NativeCheck::Budget> nativeBudgets_;
+    /// For each process with a generated body bound to its activation, the
+    /// wait each continuation block follows (RUNTIME_ABI.md 4.3).
+    std::vector<std::vector<const sir::Instr*>> ownWaitSites_;
     struct GuardWord {
         std::uint64_t offset;
         std::uint64_t mask;
@@ -3220,12 +3236,50 @@ private:
         context_.waitingTask = {&dispatch, &MixedDispatch::call};
         if (f.tierCounts) ++f.tierCounts->nativeCalls;
         const auto status = f.ordinaryNative(kernel::toC(context_), f.mixed.get());
-        if (status == KIRIMA_ERROR || (status == KIRIMA_WAITING && f.calls.empty()) ||
+        if (status == KIRIMA_WAITING && f.calls.empty()) return ownWait(f);
+        if (status == KIRIMA_ERROR ||
             (status == KIRIMA_DONE && (!f.calls.empty() || f.mixed->continuation))) {
             if (!sched_.ending()) sched_.fail("invalid waiting task transfer");
             return kernel::Status::Error;
         }
         return static_cast<kernel::Status>(status);
+    }
+
+    /// An event control the reference VM registered, for the comparison of a
+    /// generated entry that ends at its own wait.
+    void checkedEventWait(std::uint32_t token) {
+        detail::NativeCheck::Wait wait{.kind = detail::NativeCheck::Wait::Event, .token = token};
+        if (items_.size() == 1 && monitors_.empty() && namedItems_.empty() && !items_[0].guard) {
+            const auto& part = items_[0].part;
+            wait.slot = part.slot.index();
+            wait.firstElem = part.firstElem;
+            wait.numElems = part.numElems;
+            wait.lsb = part.lsb;
+            wait.width = part.width;
+            wait.edge = static_cast<std::uint32_t>(items_[0].edge);
+        } else {
+            wait.others =
+                static_cast<std::uint32_t>(items_.size() + monitors_.size() + namedItems_.size());
+        }
+        nativeCheck_->registered(wait);
+    }
+
+    /// The generated body registered its own wait and returned. Record the
+    /// block it resumes at, as the VM does, and report a delay past the
+    /// largest time at that wait (RUNTIME_ABI.md 4.3).
+    kernel::Status ownWait(Frame& f) {
+        const auto token = f.mixed->continuation;
+        const auto& sites = ownWaitSites_[f.process.index()];
+        if (token == 0 || token > sites.size() || !sites[token - 1]) {
+            if (!sched_.ending()) sched_.fail("invalid generated wait");
+            return kernel::Status::Error;
+        }
+        f.block = sir::BlockId{token - 1};
+        if (sched_.takeOverflow()) {
+            designError(f, *sites[token - 1], "the delay takes the time past the largest time");
+            return kernel::Status::Error;
+        }
+        return kernel::Status::Waiting;
     }
 
     kernel::Status checkMixed(Frame& f, uint64_t& steps) {
@@ -3234,6 +3288,7 @@ private:
             const auto block = f.block.index();
             const auto token = f.mixed->continuation;
             check.reset(nativeBudgets_[f.process.index()], f.vars);
+            check.acceptWaits();
             enter({bodyOfProcess(f.process), 0, f.varsId});
             W4 ret{};
             const auto before = steps;
@@ -3252,15 +3307,25 @@ private:
                 ++counts->checkNativeCalls;
             }
             const bool transfer = segment == Exit::Entered;
+            // A registered wait ends the entry; a delay past the largest time
+            // then makes the reference an error after that same boundary.
+            const bool waited = check.waited();
             const auto expected = transfer               ? KIRIMA_STOP
+                                  : waited               ? KIRIMA_WAITING
                                   : segment == Exit::Ret ? KIRIMA_DONE
                                                          : static_cast<kirima_status>(segment);
             const auto actual =
                 check.evaluate(f.ordinaryNative, f.kernelId.index(), nullptr, token);
-            if (actual != expected || !check.matchesFrame(f.vars, false) || check.mismatch()) {
+            if (actual != expected ||
+                !check.matchesFrame(f.vars, nativeBudgets_[f.process.index()].checkBranches) ||
+                check.mismatch()) {
                 sched_.fail("tier-check waiting caller mismatch in process " +
                             std::to_string(f.process.index()) + " block " + std::to_string(block));
                 return kernel::Status::Error;
+            }
+            if (waited) {
+                if (segment == Exit::Waiting) f.mixed->continuation = f.block.index() + 1;
+                return static_cast<kernel::Status>(segment);
             }
             if (!transfer) return static_cast<kernel::Status>(expected);
             f.mixed->continuation =
@@ -5366,6 +5431,10 @@ private:
                     noteWait(f, word.source->loc);
                     const W4 ticks = v(0);
                     sched_.waitDelay(f.kernelId, ticks.b != 0 ? 0 : ticks.a);
+                    if (nativeCheck_ && f.calls.empty())
+                        nativeCheck_->registered({.kind = detail::NativeCheck::Wait::Delay,
+                                                  .ticks = ticks.b != 0 ? 0 : ticks.a,
+                                                  .token = word.slot + 1});
                     if (sched_.takeOverflow()) {
                         designError(f, *word.source,
                                     "the delay takes the time past the largest time");
@@ -5669,6 +5738,10 @@ private:
                         noteWait(f, in.loc);
                         const std::optional<std::uint64_t> t = ticksOf(ops[0]);
                         if (t) sched_.waitDelay(f.kernelId, *t);
+                        if (t && nativeCheck_ && f.calls.empty())
+                            nativeCheck_->registered({.kind = detail::NativeCheck::Wait::Delay,
+                                                      .ticks = *t,
+                                                      .token = ops[1].id + 1});
                         if (!t || sched_.takeOverflow()) {
                             designError(f, in, "the delay takes the time past the largest time");
                             return Exit::Error;
@@ -5754,6 +5827,7 @@ private:
                         }
                         const auto status =
                             sched_.waitAnyValues(f.kernelId, items_, monitors_, namedItems_);
+                        if (nativeCheck_ && f.calls.empty()) checkedEventWait(ops.back().id + 1);
                         if (sched_.heapMonitorLimited()) {
                             reportHeapMonitorLimit(instanceOf(p), in.loc);
                             return Exit::Stop;

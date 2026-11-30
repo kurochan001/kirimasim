@@ -6,7 +6,9 @@
 
 #include "kirimasim/kernel/abi.h"
 
+#include <new>
 #include <span>
+#include <stdexcept>
 #include <vector>
 
 #include "kirimasim/kernel/context.h"
@@ -74,11 +76,29 @@ constexpr kirima_kernel_api kApi = {
         return sched(c).addProcess(fn, frame, static_cast<Group>(group)).index();
     },
     [](kirima_context* c, std::uint32_t p) { sched(c).start(ProcessId{p}); },
+    // Waits keep the VM's failure paths: generated code has no exceptions, so
+    // an allocation failure ends the run as the VM's resume would.
     [](kirima_context* c, std::uint32_t p, std::uint64_t ticks) {
-        sched(c).waitDelay(ProcessId{p}, ticks);
+        try {
+            sched(c).waitDelay(ProcessId{p}, ticks);
+        } catch (const std::bad_alloc&) {
+            sched(c).outOfMemory();
+        } catch (const std::length_error&) {
+            sched(c).outOfMemory();
+        }
     },
+    // The VM's event control registers through waitAnyValues, which also
+    // cancels the wait of an ending run and maps its own allocation failure
+    // to the resource limit (RUNTIME_ABI.md 4.3).
     [](kirima_context* c, std::uint32_t p, const kirima_wait_item* items, std::uint32_t n) {
-        sched(c).waitEvent(ProcessId{p}, itemsOf(items, n));
+        try {
+            const auto list = itemsOf(items, n);
+            static_cast<void>(sched(c).waitAnyValues(ProcessId{p}, list, {}, {}));
+        } catch (const std::bad_alloc&) {
+            sched(c).outOfMemory();
+        } catch (const std::length_error&) {
+            sched(c).outOfMemory();
+        }
     },
     [](kirima_context* c, std::uint32_t p, const kirima_monitor* m) {
         sched(c).waitMonitor(ProcessId{p}, specOf(*m));

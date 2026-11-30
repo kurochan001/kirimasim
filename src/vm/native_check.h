@@ -20,6 +20,16 @@ public:
         std::uint64_t delay;
         bool operator==(const Nba&) const = default;
     };
+    /// A wait one entry registers: a delay, or an event control whose only
+    /// item is an unguarded slot range. `others` counts anything else.
+    struct Wait {
+        enum Kind : std::uint32_t { None, Delay, Event } kind = None;
+        std::uint64_t ticks = 0;
+        std::uint32_t slot = 0, firstElem = 0, numElems = 0, lsb = 0, width = 0, edge = 0;
+        std::uint32_t others = 0;
+        std::uint32_t token = 0;  ///< One plus the continuation block.
+        bool operator==(const Wait&) const = default;
+    };
     explicit NativeCheck(kernel::Store& store) : store_(store) {}
     void reset(Budget budget, std::span<const kernel::W4> frame,
                kernel::SlotId countedSlot = kernel::kNone);
@@ -40,6 +50,11 @@ public:
     void expectTask(uint32_t block, uint32_t token,
                     const std::vector<std::vector<kernel::W4>>& args);
     std::span<const kernel::W4> taskInputs() const { return inputs_; }
+    /// The entry being checked may end at a wait of its own body.
+    void acceptWaits() { acceptWaits_ = true; }
+    /// The reference VM registered this wait; only the committed run registers.
+    void registered(const Wait& wait);
+    [[nodiscard]] bool waited() const { return expectedWait_.kind != Wait::None; }
     void endAfterEffect() {
         if (!end_) end_ = expected_.size();
     }
@@ -52,6 +67,9 @@ private:
     std::optional<uint32_t> callBlock_;
     uint32_t returnToken_ = 0;
     bool sawCall_ = false;
+    bool acceptWaits_ = false, sawWait_ = false;
+    Wait expectedWait_;
+    void shadowWait(std::uint32_t process, Wait wait);
     kirima_model_activation* activation_ = nullptr;
     struct Effect {
         std::optional<Nba> nba;

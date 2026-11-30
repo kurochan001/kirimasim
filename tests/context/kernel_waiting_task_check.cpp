@@ -30,6 +30,77 @@ void dispose(kirima_context* ctx, kirima_model_activation*) {
     counts.increment(counts.add("test.dispose"));
 }
 
+// own_wait.sv as a generated body would run it: #3 ends block 0, and the
+// continuation is one plus block 1 (RUNTIME_ABI.md 4.3). The faults name a
+// block outside the body or a block that no wait continues to. A host that
+// wrongly resumes a fault completes it, so the check fails without hanging.
+enum class Token { Good, Outside, NotWait };
+template <Token token> kirima_status ownWait(kirima_context* ctx, void* raw) {
+    auto& a = *static_cast<kirima_model_activation*>(raw);
+    if (a.continuation != 0) {
+        a.continuation = 0;
+        const std::uint64_t one[2]{1, 0};
+        a.kernel->write(ctx, 0, 0, 0, 0, one);
+        return KIRIMA_DONE;
+    }
+    a.continuation = token == Token::Outside ? 7 : token == Token::NotWait ? 1 : 2;
+    a.kernel->wait_delay(ctx, a.process, 3);
+    return KIRIMA_WAITING;
+}
+
+bool checkOwnWait() {
+    const std::array<std::string, 1> files{"own_wait.sv"};
+    const auto input = kirimasim::front::compile(files);
+    if (!input.verified || input.verified->design().processes.size() != 1) return false;
+    const auto completed = [](k::Context& context) {
+        return context.store().element(k::SlotId{0}, 0)[0];
+    };
+    const auto disposals = [](k::Context& context) {
+        return context.counters().value(context.counters().add("test.dispose"));
+    };
+    for (bool check : {false, true}) {
+        for (auto resume : {ownWait<Token::Outside>, ownWait<Token::NotWait>}) {
+            k::Context context;
+            const kirima_model_body body{{}, resume, dispose};
+            vm::RunOptions options;
+            options.waitingCallers = {&body};
+            options.tierCheck = check;
+            const auto result = vm::run(*input.verified, context, options);
+            if (result.reason != k::EndReason::Internal || context.scheduler().time() != 0 ||
+                completed(context) || disposals(context) != 1)
+                return false;
+        }
+        k::Context context;
+        const kirima_model_body body{{}, ownWait<Token::Good>, dispose};
+        vm::RunOptions options;
+        options.waitingCallers = {&body};
+        options.tierCheck = check;
+        const auto result = vm::run(*input.verified, context, options);
+        if (result.reason != k::EndReason::Quiescent || context.scheduler().time() != 3 ||
+            completed(context) != 1 || disposals(context) != 1)
+            return false;
+    }
+    // Two Contexts each hold process 0 waiting in the same generated body.
+    // Killing one cancels only its wait; the other resumes and completes.
+    const kirima_model_body body{{}, ownWait<Token::Good>, dispose};
+    vm::RunOptions options;
+    options.waitingCallers = {&body};
+    vm::RunResult result;
+    auto first = std::make_unique<k::Context>();
+    auto second = std::make_unique<k::Context>();
+    auto* left = first.get();
+    auto* right = second.get();
+    auto a = vm::Model::create(*input.verified, result, options, std::move(first));
+    auto b = vm::Model::create(*input.verified, result, options, std::move(second));
+    if (!a || !b || !a->advanceTo(0) || !b->advanceTo(0)) return false;
+    left->scheduler().kill(k::ProcessId{0});
+    if (!a->advanceTo(4) || !b->advanceTo(4) || completed(*left) || completed(*right) != 1 ||
+        left->scheduler().waitListEntries() || right->scheduler().waitListEntries())
+        return false;
+    return a->finish().reason == k::EndReason::Quiescent &&
+           b->finish().reason == k::EndReason::Quiescent;
+}
+
 bool checkCancelledFork() {
     const std::array<std::string, 1> files{"cancel_waiting_task.sv"};
     const auto input = kirimasim::front::compile(files);
@@ -112,5 +183,5 @@ bool checkWaitingTask(const kirima_kernel_api& api) {
         completed != 1)
         return false;
     return a->finish().reason == k::EndReason::Quiescent &&
-           b->finish().reason == k::EndReason::Quiescent && checkCancelledFork();
+           b->finish().reason == k::EndReason::Quiescent && checkCancelledFork() && checkOwnWait();
 }
