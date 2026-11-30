@@ -25,7 +25,7 @@ std::optional<std::string> contents(std::FILE* f) {
 }  // namespace
 bool checkNativeSeverity(const kirima_kernel_api& api) {
     namespace k = kirimasim::kernel;
-    using File = std::unique_ptr<std::FILE, decltype(&std::fclose)>;
+    using File = std::unique_ptr<std::FILE, int (*)(std::FILE*)>;
     File cLog(std::tmpfile(), std::fclose), vmLog(std::tmpfile(), std::fclose),
         otherLog(std::tmpfile(), std::fclose);
     if (!cLog || !vmLog || !otherLog) return false;
