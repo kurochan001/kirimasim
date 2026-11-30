@@ -113,8 +113,9 @@ P4 開始時の Ibex では、2 状態 native のホスト命令数は 4 状態 
 - 固定した UVM のライブラリのライセンスを、その `LICENSE.txt` と `NOTICE.txt` からレビューする。
 - T1 の RUNTIME_ABI の差分と、T2 と T5 のそれぞれの提案書を承認する。
 - 最初の UVM の止めているものへの対応と、柱 1・柱 2 をいつ始めるかを決める。
+- デザインのコードカバレッジの [P12 計画](docs/notes/p12-code-coverage-plan.ja.md)を承認し、その位置を選ぶ。P5.5 と P10 M2 の後にするか、最初のマイルストーンを P10 M2 の形式と一緒に早めるかです（2026-11-30 に追加）。
 - 姉妹リポジトリについて。kirimasim-regress は、結果ファイルと `$error` を数えるオプションを、今も「提案」「未決」としています。kirimasim-uvm-tests は、クラスのハンドルを添字にした連想配列を段階 2 に置いていますが、静的な記憶域から到達するので、段階 0 で必要になります。
 
 ## 5. 横のマイルストーンと、まだ残っている承認
 
-P8〜P11 のマイルストーンは、承認済みの順序で、一度に 1 つだけ進めます。P10 M1、P8 M1、P8 M1b、P8 M3、その後、柱 1 のフレームができてから P9 です。[P8](docs/notes/p8-design-introspection-plan.ja.md)、[P9](docs/notes/p9-simulation-control-plan.ja.md)、[P11](docs/notes/p11-checkpoint-triage-plan.ja.md) の計画と、[P10](docs/notes/p10-regression-outputs-plan.ja.md) の M2・M3 は提案で、承認されていません。これらをもとに実装してはいけません。
+P8〜P11 のマイルストーンは、承認済みの順序で、一度に 1 つだけ進めます。P10 M1、P8 M1、P8 M1b、P8 M3、その後、柱 1 のフレームができてから P9 です。[P8](docs/notes/p8-design-introspection-plan.ja.md)、[P9](docs/notes/p9-simulation-control-plan.ja.md)、[P11](docs/notes/p11-checkpoint-triage-plan.ja.md) の計画と、[P10](docs/notes/p10-regression-outputs-plan.ja.md) の M2・M3 は提案で、承認されていません。これらをもとに実装してはいけません。デザインのコードカバレッジの [P12 計画](docs/notes/p12-code-coverage-plan.ja.md)（2026-11-30 に保守者の依頼で追加）も提案で、承認されていません。承認されるまで、そのマイルストーンは上の順序に入りません。機能カバレッジは P5.5 のままで、ファイルは P10 M2 のものです。

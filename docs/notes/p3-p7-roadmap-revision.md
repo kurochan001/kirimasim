@@ -8,6 +8,8 @@ The P4 performance amendment was approved on 2026-11-27. [Approval scope and des
 
 Amendments from the review of the way forward from P4 were approved on 2026-11-29. [Approved items](#amendments-2026-11-29) · [Next tasks and decisions](#next-work)
 
+A plan for code coverage of the design, P12, was proposed on 2026-11-30 and is not yet approved. Functional coverage stays in P5.5. [P12 plan](p12-code-coverage-plan.md)
+
 ## Phase mapping
 
 | Previous | New | Scope and exit criteria |
@@ -100,6 +102,8 @@ The [P10 plan](p10-regression-outputs-plan.md) (stable outputs for regression to
 
 The [P11 plan](p11-checkpoint-triage-plan.md) (checkpoints for regression triage) adds: frames that can be written out and read back (P4), a class heap, synchronization objects and RNGs that can be saved, with a rule for DPI-C state (P5), snapshots only after the parallel barrier (P6), and checkpoint measurements on the UVM environments (P7).
 
+The [P12 plan](p12-code-coverage-plan.md) (code coverage of the design: lines and branches, toggles, expressions and FSMs; proposed on 2026-11-30 at the maintainer's request, not yet approved) adds: exit criteria that are measured with coverage off, and a record of observed signals that toggle coverage can join as one more observer (P4); a coverage model and a file, written in P5.5 and P10 M2, to which the kinds of code coverage can be added under the same schema number (P5); counts that do not depend on the number of threads (P6); and the cost of coverage measured on the UVM environments (P7). Functional coverage (covergroups and the `cover` statements of assertions) is in the roadmap already, as P5.5 with the file and merge rule of P10 M2.
+
 <a id="amendments-2026-11-29"></a>
 
 ## Amendments approved on 2026-11-29
@@ -140,4 +144,4 @@ The maintainer chooses the next task. The recommended order starts with P10 M1, 
    Evaluate F5 (one-plane storage) independently with the same arithmetic and scheduler, checking bytes transferred, cache behavior, time, waveform/VPI values, saved SIR and ABI/cache compatibility. Review the plan before implementation. F5 requires separate approval. [Two-state diagnostics and controls](../../HANDOFF.md#two-state-measurements)
 6. **T6 · P4 experiments and acceptance tests.** The island 4 and island 0 changes reached 1.023% of the reference together, compared with 1.063% on main at `5e41c1d1`. The combined four-state runtime was 0.998× the pinned entry build. The two-state result is recorded against the 1.40% target. Alongside the speed work, review the short pillar 1 plan and agree with the maintainer when to start pillars 1 and 2 (cases 1a–1c and 2a–2b). [Island experiments](p4-ibex-island-plan.md) · [Approved decisions](#amendments-2026-11-29)
 
-Work on one P8–P11 side milestone at a time. After P10 M1, the order is P8 M1, P8 M1b, P8 M3, then P9 once pillar 1 provides suspendable frames. Each proposed milestone goes to the maintainer for its own approval.
+Work on one P8–P11 side milestone at a time. After P10 M1, the order is P8 M1, P8 M1b, P8 M3, then P9 once pillar 1 provides suspendable frames. Each proposed milestone goes to the maintainer for its own approval. The milestones of [P12](p12-code-coverage-plan.md), proposed on 2026-11-30, have no place in this order until that plan is approved.

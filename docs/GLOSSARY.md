@@ -33,7 +33,7 @@ A definition does not enable an unimplemented interface.
 | frame / frame variable | The storage of a process's or a subroutine call's automatic variables |
 | W4 | The kernel's four-state 64-bit word: two planes a and b; 0 is a=0 b=0, 1 is a=1 b=0, z is a=0 b=1, x is a=1 b=1 |
 | chunk | One W4 of a value wider than 64 bits, least significant first |
-| P0 to P11 | The project's phases (see [Phases](../README.md#phases)) |
+| P0 to P12 | The project's phases (see [Phases](../README.md#phases)) |
 | <a id="ast"></a>AST | A structured representation of source syntax. Front uses slang’s syntax/semantic objects rather than rewriting source strings. |
 | <a id="sir-verifier"></a>SIR verifier | Checks typed operands, ownership, control flow and restrictions before execution; successful parsing alone does not run these checks. |
 | <a id="format-version"></a>formatVersion | Version of the text format for exchanging a verified SIR design. The current version is 1. Bare `--dump-sir` prints diagnostic format 0. |
