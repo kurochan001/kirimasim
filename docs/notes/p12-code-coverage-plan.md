@@ -2,7 +2,7 @@
 
 [日本語](p12-code-coverage-plan.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-11-30. Base `4f29ce63`. Status: proposed, not yet approved. Written at the maintainer's request of 2026-11-30, which asks for code coverage in a phase from P4 on, and for functional coverage. Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note; the amendments it needs are listed in "Approvals this plan needs" and are made only after a person approves them.
+Date: 2026-11-30. Base `4f29ce63`. Status: proposed, not yet approved, except P12's place in the order, which the maintainer chose on 2026-11-30 ("Order and dependencies"). Written at the maintainer's request of 2026-11-30, which asks for code coverage in a phase from P4 on, and for functional coverage. Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note; the amendments it needs are listed in "Approvals this plan needs" and are made only after a person approves them.
 
 ## Purpose
 
@@ -14,10 +14,10 @@ kirimasim measures and writes a file. Collecting the files of many runs, merging
 
 | Kind | What is counted | Phase | State |
 | --- | --- | --- | --- |
-| Functional coverage | Covergroups with their coverpoints, crosses and bins (IEEE 1800-2023 clause 19), and the `cover` statements of assertions (clause 16) | P5.5; `cover` of concurrent assertions needs P5.4. The file and its merge rule are P10 M2 | In the roadmap. Not implemented: the README lists covergroups as open, and the two coverage sections of ASSERTION_COVERAGE_SPEC are not written |
+| Functional coverage | Covergroups with their coverpoints, crosses and bins (IEEE 1800-2023 clause 19), and the `cover` statements of assertions (clause 16) | P5.5; `cover` of concurrent assertions needs P5.4. They are added to the file of P10 M2a as P10 M2b | In the roadmap. Not implemented: the README lists covergroups as open, and the two coverage sections of ASSERTION_COVERAGE_SPEC are not written |
 | Code coverage | Lines and branches, toggles, expressions, and FSM states and transitions of the design | P12, this plan | Proposed. Before this note it was in no phase |
 
-P5.5 is named "Coverage" in the [table of P5 milestones](p4-performance-proposal.md), and its evidence is bins, crossing, sampling and reporting, so it is functional coverage. This note does not change P5.5 or P10 M2. It adds one request to them, under "Preparation in other phases".
+P5.5 is named "Coverage" in the [table of P5 milestones](p4-performance-proposal.md), and its evidence is bins, crossing, sampling and reporting, so it is functional coverage. This note does not change what P5.5 checks. It splits P10 M2 into M2a, the file written with P12 M1, and M2b, the functional kinds written with P5.5, as the [P10 plan](p10-regression-outputs-plan.md) now says.
 
 ## What exists
 
@@ -39,7 +39,7 @@ P5.5 is named "Coverage" in the [table of P5 milestones](p4-performance-proposal
 6. **Stable names.** A point is named by its kind, the hierarchical name of its instance as [P8](p8-design-introspection-plan.md) gives it, its source position, and a number within that position. The same design gives the same names in every run, on every OS and on every tier. Merging and exclusions go by this name.
 7. **The same counts on every tier.** For the same input, options and seed, tier 1, tier 1 with islands and tier 2 give the same file, apart from the fields that P10's rules set aside. See "Counts that do not depend on the tier".
 8. **Off unless asked for.** An option names the kinds. Without it SIR has no points, and the output, the event counters and the speed of a run stay as they are today. A model built with coverage is a different model from one built without.
-9. **One file with functional coverage.** Code coverage is written to the coverage file of P10 M2, as further kinds under the same schema. When files are merged, the counts of the same point are added, and files of different designs are not merged.
+9. **One file with functional coverage.** Code coverage and functional coverage are written to one coverage file, P10 M2's, under one schema: M2a defines it with the code kinds, and M2b adds the functional kinds. When files are merged, the counts of the same point are added, and files of different designs are not merged.
 10. **No goals and no exclusions in the simulator.** kirimasim reports every point. Goals and exclusions belong to a verification plan, and the simulator holds no knowledge of one (`CLAUDE.md`, "Do not put knowledge of the test suite in the simulator"). kirimasim reads no coverage pragmas from comments.
 11. **kirimasim's own definitions.** The definition of each metric is written in kirimasim's specification, and the file names the version of the definitions. The standard has a clause on code coverage with system functions and VPI access; what it fixes about the metrics themselves was not checked for this note (see "Not confirmed"). Where the standard fixes nothing, a definition is a rule of the specification. Ideas come only from the sources that `CLAUDE.md` allows, and kirimasim's numbers are not compared with those of another simulator.
 
@@ -71,41 +71,52 @@ The coverage file must be the same on every tier, as the result file is (CLI.md 
 
 | Milestone | Content | Exit criteria |
 | --- | --- | --- |
-| M1 | Lines and branches on tier 1: the table of points in SIR, the counts in the Context, the option that turns the kinds on, the code kinds in the coverage file, and the merge rule for them | A generated matrix passes with counts derived by hand from fixed stimulus (construct × container × how a sequence ends × instances); every point is in the file, also with 0; with coverage off, `--dump-sir`, the design's output and the PerfCount values are unchanged; merging the files of two runs gives the sums of their counts |
+| M1 | Lines and branches on tier 1: the table of points in SIR, the counts in the Context, the option that turns the kinds on, the code kinds in the coverage file (written with P10 M2a), and the merge rule for them | A generated matrix passes with counts derived by hand from fixed stimulus (construct × container × how a sequence ends × instances); every point is in the file, also with 0; with coverage on, `--tier=native` and `--enable-pass=islands` are refused with exit code 2; with coverage off, `--dump-sir`, the design's output and the PerfCount values are unchanged; merging the files of two runs gives the sums of their counts |
 | M2 | The same counts on tier 1 with islands, on tier 2 and in fused regions | The files of all tiers are equal on the matrix, the fixed 25, Ibex and the CVA6 synthesis view; `--tier-check`, or a check of its kind, covers the counts; time and memory with coverage on and off are recorded for Ibex/CoreMark and the CVA6 synthesis view |
 | M3 | Toggles | The cost is measured on Ibex and the CVA6 synthesis view before the kind is promised; a matrix passes (kind of signal × width × x and z × port or internal signal × state mode); a signal that a fused island keeps without storage of its own is counted or listed as not measured, never dropped without a word |
 | M4 | Expressions | The rule is approved; a matrix over operators, widths of operands, and x and z passes on every tier |
 | M5 | FSM states and transitions | The recognition rule is approved; a matrix of the coding styles that the rule names passes, and a register outside the rule is reported as not recognized |
 | M6 | Access during a run: the system functions and the VPI access of the standard's clause on code coverage | Decided by a proposal of its own; this plan does not promise it |
 
+**Before M2 (draft).** M1 counts on tier 1 only, so until M2 a run with coverage on uses tier 1 without islands. `--tier=native` or `--enable-pass=islands` given with coverage is refused with exit code 2 and a diagnostic, as an explicit request is not ignored. Otherwise islands are off, and `--tier=auto` uses the VM, as it does when no compiler is available. M1's amendment of CLI.md fixes the rule, and M2 removes it.
+
 Lines and branches come first: they give the most for the least work. Toggles come next, and expressions and FSMs last. This is the order that kirimasim-regress asks for.
 
 ## Order and dependencies
 
+The maintainer chose this order on 2026-11-30.
+
 ```text
-P5.5 functional coverage ──► P10 M2 (file and merge rule) ──► P12 M1 (lines and branches, tier 1)
-P4 pillar 3 (fused regions) ──► P12 M2 (the same counts on every tier)
-P4 pillar 2 (observation), P8 preparation 4a (name table) ──► P12 M3 (toggles)
-P8 M1 (hierarchical names) ──► the names of points
+P4 exit (pillars 1 to 3), P8 M1 (hierarchical names) ──► P12 M1 + P10 M2a (the file, with the code kinds)
+P12 M1 ──► P12 M2 (the same counts on every tier) ──► M3 (toggles) ──► M4 (expressions) ──► M5 (FSM)
+P4 pillar 2 (observation), P8 preparation 4a (name table) ──► P12 M3
+P5.5 functional coverage ──► P10 M2b (the functional kinds, in the same file)
 P8 M1b, P10 M3 (fingerprint) ──► refusing to merge the files of different designs
-P12 M1 ──► M4 (expressions) ──► M5 (FSM)
+P12 M1 to M5 ──► P7 final tuning
 ```
 
-- **Default place.** P12 comes after P5.5 and P10 M2, whose file it shares. The approved order of the side milestones stays as it is (P8 M1, P8 M1b, P8 M3, then P9), and one side milestone is in work at a time. Where P12's milestones join that order is decided when this plan is approved.
-- **An earlier start is possible.** M1 needs nothing from P4 or P5 except the file. If code coverage of RTL is wanted before P5.5, P10 M2's format is written together with M1, with the functional kinds reserved in the schema. The maintainer chooses (approval 1).
-- M2 needs the fused regions of P4's pillar 3, and M3 needs the observation path of pillar 2.
+1. **M1 after P4's exit and P8 M1.** The first part of P10 M2, M2a, is written with it: the file, its merge rule and the code kinds, with room kept in the schema for the functional kinds. The names of points use P8 M1's hierarchical names.
+2. **M2 right after M1.** The fused regions of P4's pillar 3 exist by then.
+3. **M3 to M5 beside P5,** in that order, and finished before P7's final tuning, as P7 measures the cost of coverage on the UVM environments.
+4. **One at a time.** The approved rule that one side milestone of P8 to P11 is in work at a time extends to P12. The order of P8 M1, P8 M1b, P8 M3 and P9 does not change; P12's milestones take their places by the points above.
+
+Why this order:
+
+- **Not during P4.** P10 M1 and P8 M1 could start beside P4 because neither touches the kernel's hot path ([review, section 2](p4-onward-review-2026-11-29.md#order)). P12 puts counting into `vm`, `codegen` and the fused regions, the code that P4's speed work changes. P4's exit also fixes the observation record of pillar 2 and the fused regions of pillar 3, which M2 and M3 rely on.
+- **Not after P5.5.** M1 needs only the file from P5. Waiting for P5.5, the fifth of P5's six milestones, would make code coverage of RTL wait for UVM, DPI-C, randomization and concurrent SVA, which it does not use.
+- **The risk.** The file is fixed before covergroups run, so bins and crosses may need fields that M2a did not foresee. Under P10's rules a schema number only gains fields, so M2a is written so that M2b only adds; a change that cannot be an addition raises the number.
 
 ## Preparation in other phases
 
 Nothing below is part of a phase until that phase's own proposal is approved.
 
 - **P4.** P4's exit criteria are measured with coverage off and do not change. Pillar 2 has `analysis` record which intermediate signals are observed, and when (CODEGEN_SPEC, "Mixed VM/native execution foundations"); that record is written so that toggle coverage can be one more observer. If M2 chooses the first way above, "counted" becomes one more recorded reason for the conventional path.
-- **P5.** P5.5 and P10 M2 write the coverage model and the file so that the code kinds can be added under the same schema number: a point with a kind, a stable name and a count for each instance, a list of what is not measured, and merging by adding counts. `cover` of concurrent assertions (P5.4) belongs to functional coverage.
+- **P5.** P5.5 and P10 M2b add the functional kinds to the file of M2a without raising its schema number, and use its points with a kind, a stable name and a count for each instance, its list of what is not measured, and its merging by adding counts. `cover` of concurrent assertions (P5.4) belongs to functional coverage. P12 M3 to M5 run beside P5.
 - **P6.** In parallel execution the counts do not depend on the number of threads. A model embedded with `lib-create` can write the same file.
-- **P7.** The cost of each kind, on and off, is measured on the UVM environments with the scopes of the design selected.
+- **P7.** The cost of each kind, on and off, is measured on the UVM environments with the scopes of the design selected. P12's milestones are finished before P7's final tuning, so that the tuning keeps the path with coverage on.
 - **P8.** The instance names and the fingerprint are P8's (M1, M1b), so that a tool reads the hierarchy and the coverage with one set of names.
 - **P9.** Reading counts during a pause is a later command of the control protocol and not part of P12.
-- **P10.** M2's schema holds both kinds of coverage. The result file already names the coverage files.
+- **P10.** M2 is split in two: M2a, the file with the code kinds, is written with P12 M1, and M2b, the functional kinds, with P5.5. The result file already names the coverage files.
 - **P11.** The counts belong to the Context, so a checkpoint saves them and a branch goes on from them. Whether they enter the state digest is P11's decision; this plan proposes that they do not, as they are not state of the design.
 
 ## Rules that hold for P12
@@ -143,8 +154,8 @@ Nothing below is part of a phase until that phase's own proposal is approved.
 
 ## Approvals this plan needs
 
-1. This plan, the P12 row of the README's phase table, and P12's place: after P5.5 and P10 M2, or M1 earlier together with P10 M2's format.
-2. The coverage model and the JSON format for the code kinds, in ASSERTION_COVERAGE_SPEC or in a specification of their own (M1, with P10 M2).
+1. This plan and the P12 row of the README's phase table. P12's place was chosen by the maintainer on 2026-11-30 ("Order and dependencies").
+2. The coverage model and the JSON format for the code kinds, in ASSERTION_COVERAGE_SPEC or in a specification of their own (M1, with P10 M2a).
 3. The table of points in SIR and how counting is stated, in SIR_SPEC (M1). SIR v1 was fixed in P2, so this is an amendment of it.
 4. The option that turns coverage on and names the kinds, the option that chooses the scopes, and the name of the file, in CLI.md (M1).
 5. The runtime service through which generated code counts, in RUNTIME_ABI; counting in generated and fused regions, and what coverage adds to the identity of the native model, in CODEGEN_SPEC (M2).

@@ -2,7 +2,7 @@
 
 [日本語](p10-regression-outputs-plan.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-11-29. Base `6cf05546`. Status: M1 was approved on 2026-11-29 through its [proposal](p10-m1-proposal.md), which amended CLI.md, SCHEDULER_SPEC.md and SYSTEM_TASKS.md; M2 and M3 are proposed, not yet approved. M1 is implemented on main.
+Date: 2026-11-29. Base `6cf05546`. Status: M1 was approved on 2026-11-29 through its [proposal](p10-m1-proposal.md), which amended CLI.md, SCHEDULER_SPEC.md and SYSTEM_TASKS.md; M2 (split into M2a and M2b on 2026-11-30) and M3 are proposed, not yet approved. M1 is implemented on main.
 
 ## Purpose
 
@@ -23,10 +23,11 @@ P10 in kirimasim is small: it makes kirimasim's outputs stable and machine-reada
 | Milestone | Content | Exit criteria |
 | --- | --- | --- |
 | M1 | `--result=<file>`: one JSON file per run, schema `kirimasim.result/1`. It holds the reason for ending and the exit code, the final simulation time, the seed, kirimasim's version and slang's pin, the command line, the numbers of `$info`, `$warning`, `$error` and `$fatal` reports and of assertion failures, the first error (its message, simulation time, source position and scope), wall-clock and CPU time, and the files the run wrote (waveforms, coverage). A run that ends before the simulation starts writes the file too (see below). Use `--fail-on-error` to count `$error` towards exit code 1 | For every reason of SCHEDULER_SPEC 16.2, a test ends with that reason and the file names it with the right code; for each exit code of CLI.md 5 that can end a run before the simulation starts, a test ends there and the file names the stage and the first diagnostic; the file is written also when a limit or SIGINT ends the run; apart from the echoed command line and the timing object, the file's content does not depend on the tier |
-| M2 | The JSON format of coverage in ASSERTION_COVERAGE_SPEC, with a schema number, and the rule for merging the coverage of several runs (several seeds) | Written together with P5's coverage; merging the files of two runs gives the same result as one run that covers both, on a matrix of covergroups and assertions |
+| M2a | The JSON format of coverage in ASSERTION_COVERAGE_SPEC, with a schema number, the rule for merging the coverage of several runs (several seeds), and the kinds of code coverage of [P12](p12-code-coverage-plan.md), with room kept for the functional kinds (added 2026-11-30) | Written together with P12 M1; merging the files of two runs gives the sums of their counts, on P12 M1's matrix |
+| M2b | The functional kinds in the same file: covergroups and the `cover` statements of assertions, without raising the schema number (added 2026-11-30) | Written together with P5's coverage; merging the files of two runs gives the same result as one run that covers both, on a matrix of covergroups and assertions |
 | M3 | The design's fingerprint in the result file, from P8 M1b | The fingerprint equals the one in the saved design database for the same inputs |
 
-M2 is written with P5's coverage. The [P12 plan](p12-code-coverage-plan.md) for code coverage of the design (proposed on 2026-11-30, not yet approved) asks that M2's format lets the kinds of code coverage be added under the same schema number (added 2026-11-30). M3 needs P8 M1b. M1 has its own [proposal](p10-m1-proposal.md) (approved 2026-11-29), with the schema, the stages and the text for the specifications.
+M2 is split in two (2026-11-30, when the maintainer chose the order of P12): M2a is written with [P12](p12-code-coverage-plan.md) M1, after P4's exit, and M2b with P5's coverage. M3 needs P8 M1b. M1 has its own [proposal](p10-m1-proposal.md) (approved 2026-11-29), with the schema, the stages and the text for the specifications.
 
 ## Runs that end before the simulation starts
 
@@ -52,5 +53,5 @@ The reasons of SCHEDULER_SPEC 16.2 are reasons for a simulation to end. A run ca
 
 1. This plan, the P10 row of the README's phase table, and the mention of kirimasim-regress as a sister project.
 2. `--result=<file>` and the name and default of the option that counts `$error`, in CLI.md (M1). Approved on 2026-11-29: the option is `--fail-on-error`, off by default.
-3. The JSON format of coverage and its merge rule, in ASSERTION_COVERAGE_SPEC (M2).
+3. The JSON format of coverage and its merge rule, in ASSERTION_COVERAGE_SPEC (M2a; M2b adds the functional kinds).
 4. The design fingerprint in the result file (M3).
