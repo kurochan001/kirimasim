@@ -1,0 +1,1097 @@
+{
+  "version": "kirimasim 0.3.0 (commit 4f29ce63fc36), built with AppleClang 21.0.0.21000334",
+  "sir_sha256": "579e535bdbe16d0af7389c930960fb250c5185bad3758db33060ac9b00212bd0",
+  "candidates": [
+    "top.initial0",
+    "top.always0",
+    "top.initial1",
+    "top.always1",
+    "top.initial2"
+  ],
+  "4": {
+    "prefix": {
+      "trace": [
+        "t=1 order=xxxxxxxxxxxxxxxx q=00111001"
+      ],
+      "logical_counts": {
+        "sched.time_slots": 2,
+        "sched.time_advances": 1,
+        "sched.active_loops": 2,
+        "sched.reactive_loops": 0,
+        "sched.events.preponed": 0,
+        "sched.events.pre_active": 0,
+        "sched.events.active": 7,
+        "sched.events.inactive": 0,
+        "sched.events.pre_nba": 0,
+        "sched.events.nba": 0,
+        "sched.events.post_nba": 0,
+        "sched.events.pre_observed": 0,
+        "sched.events.observed": 0,
+        "sched.events.post_observed": 0,
+        "sched.events.reactive": 0,
+        "sched.events.re_inactive": 0,
+        "sched.events.pre_re_nba": 0,
+        "sched.events.re_nba": 0,
+        "sched.events.post_re_nba": 0,
+        "sched.events.pre_postponed": 0,
+        "sched.events.postponed": 0,
+        "proc.wakeups": 7,
+        "proc.created": 7,
+        "proc.finished": 1,
+        "proc.kept_peak": 6,
+        "slot.writes": 3,
+        "slot.changes": 3,
+        "nba.scheduled": 0,
+        "nba.slot_peak": 0,
+        "wait.subscriptions": 3,
+        "wait.monitor_evals": 0,
+        "sim.end_time": 1,
+        "sim.end_reason": "finish"
+      },
+      "process_counts": {
+        "vm": {
+          "top.initial0": {
+            "vm_entries": 1,
+            "vm_instructions": 8,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.always0": {
+            "vm_entries": 1,
+            "vm_instructions": 2,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.initial1": {
+            "vm_entries": 1,
+            "vm_instructions": 9,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.always1": {
+            "vm_entries": 1,
+            "vm_instructions": 2,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.initial2": {
+            "vm_entries": 1,
+            "vm_instructions": 3,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          }
+        },
+        "native": {
+          "top.initial0": {
+            "vm_entries": 1,
+            "vm_instructions": 8,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.always0": {
+            "vm_entries": 1,
+            "vm_instructions": 2,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.initial1": {
+            "vm_entries": 1,
+            "vm_instructions": 9,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.always1": {
+            "vm_entries": 1,
+            "vm_instructions": 2,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.initial2": {
+            "vm_entries": 1,
+            "vm_instructions": 3,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          }
+        },
+        "check": {
+          "top.initial0": {
+            "vm_entries": 1,
+            "vm_instructions": 8,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.always0": {
+            "vm_entries": 1,
+            "vm_instructions": 2,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.initial1": {
+            "vm_entries": 1,
+            "vm_instructions": 9,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.always1": {
+            "vm_entries": 1,
+            "vm_instructions": 2,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.initial2": {
+            "vm_entries": 1,
+            "vm_instructions": 3,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          }
+        }
+      }
+    },
+    "full": {
+      "trace": [
+        "t=1 order=xxxxxxxxxxxxxxxx q=00111001",
+        "t=3 order=xxxxxxxxxxx51324 q=0z1x0000",
+        "t=7 order=xxxxxx5132411234 q=0z1x0010",
+        "t=17 order=xx51324112343434 q=0z1x0010 diff=01xx0101 clk=0"
+      ],
+      "logical_counts": {
+        "sched.time_slots": 13,
+        "sched.time_advances": 12,
+        "sched.active_loops": 20,
+        "sched.reactive_loops": 0,
+        "sched.events.preponed": 0,
+        "sched.events.pre_active": 0,
+        "sched.events.active": 28,
+        "sched.events.inactive": 4,
+        "sched.events.pre_nba": 0,
+        "sched.events.nba": 8,
+        "sched.events.post_nba": 0,
+        "sched.events.pre_observed": 0,
+        "sched.events.observed": 0,
+        "sched.events.post_observed": 0,
+        "sched.events.reactive": 0,
+        "sched.events.re_inactive": 0,
+        "sched.events.pre_re_nba": 0,
+        "sched.events.re_nba": 0,
+        "sched.events.post_re_nba": 0,
+        "sched.events.pre_postponed": 0,
+        "sched.events.postponed": 0,
+        "proc.wakeups": 32,
+        "proc.created": 7,
+        "proc.finished": 4,
+        "proc.kept_peak": 6,
+        "slot.writes": 34,
+        "slot.changes": 34,
+        "nba.scheduled": 8,
+        "nba.slot_peak": 3,
+        "wait.subscriptions": 8,
+        "wait.monitor_evals": 0,
+        "sim.end_time": 17,
+        "sim.end_reason": "finish"
+      },
+      "process_counts": {
+        "vm": {
+          "top.initial0": {
+            "vm_entries": 4,
+            "vm_instructions": 68,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.always0": {
+            "vm_entries": 9,
+            "vm_instructions": 42,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.initial1": {
+            "vm_entries": 3,
+            "vm_instructions": 34,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.always1": {
+            "vm_entries": 9,
+            "vm_instructions": 46,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.initial2": {
+            "vm_entries": 2,
+            "vm_instructions": 12,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          }
+        },
+        "native": {
+          "top.initial0": {
+            "vm_entries": 4,
+            "vm_instructions": 68,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.always0": {
+            "vm_entries": 9,
+            "vm_instructions": 42,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.initial1": {
+            "vm_entries": 3,
+            "vm_instructions": 34,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.always1": {
+            "vm_entries": 9,
+            "vm_instructions": 46,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.initial2": {
+            "vm_entries": 2,
+            "vm_instructions": 12,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          }
+        },
+        "check": {
+          "top.initial0": {
+            "vm_entries": 4,
+            "vm_instructions": 68,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.always0": {
+            "vm_entries": 9,
+            "vm_instructions": 42,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.initial1": {
+            "vm_entries": 3,
+            "vm_instructions": 34,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.always1": {
+            "vm_entries": 9,
+            "vm_instructions": 46,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.initial2": {
+            "vm_entries": 2,
+            "vm_instructions": 12,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          }
+        }
+      }
+    }
+  },
+  "2": {
+    "prefix": {
+      "trace": [
+        "t=1 order=0000000000000000 q=00111001"
+      ],
+      "logical_counts": {
+        "sched.time_slots": 2,
+        "sched.time_advances": 1,
+        "sched.active_loops": 2,
+        "sched.reactive_loops": 0,
+        "sched.events.preponed": 0,
+        "sched.events.pre_active": 0,
+        "sched.events.active": 7,
+        "sched.events.inactive": 0,
+        "sched.events.pre_nba": 0,
+        "sched.events.nba": 0,
+        "sched.events.post_nba": 0,
+        "sched.events.pre_observed": 0,
+        "sched.events.observed": 0,
+        "sched.events.post_observed": 0,
+        "sched.events.reactive": 0,
+        "sched.events.re_inactive": 0,
+        "sched.events.pre_re_nba": 0,
+        "sched.events.re_nba": 0,
+        "sched.events.post_re_nba": 0,
+        "sched.events.pre_postponed": 0,
+        "sched.events.postponed": 0,
+        "proc.wakeups": 7,
+        "proc.created": 7,
+        "proc.finished": 1,
+        "proc.kept_peak": 6,
+        "slot.writes": 3,
+        "slot.changes": 3,
+        "nba.scheduled": 0,
+        "nba.slot_peak": 0,
+        "wait.subscriptions": 3,
+        "wait.monitor_evals": 0,
+        "sim.end_time": 1,
+        "sim.end_reason": "finish"
+      },
+      "process_counts": {
+        "vm": {
+          "top.initial0": {
+            "vm_entries": 1,
+            "vm_instructions": 8,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.always0": {
+            "vm_entries": 1,
+            "vm_instructions": 2,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.initial1": {
+            "vm_entries": 1,
+            "vm_instructions": 9,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.always1": {
+            "vm_entries": 1,
+            "vm_instructions": 2,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.initial2": {
+            "vm_entries": 1,
+            "vm_instructions": 3,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          }
+        },
+        "native": {
+          "top.initial0": {
+            "vm_entries": 1,
+            "vm_instructions": 8,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.always0": {
+            "vm_entries": 1,
+            "vm_instructions": 2,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.initial1": {
+            "vm_entries": 1,
+            "vm_instructions": 9,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.always1": {
+            "vm_entries": 1,
+            "vm_instructions": 2,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.initial2": {
+            "vm_entries": 1,
+            "vm_instructions": 3,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          }
+        },
+        "check": {
+          "top.initial0": {
+            "vm_entries": 1,
+            "vm_instructions": 8,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.always0": {
+            "vm_entries": 1,
+            "vm_instructions": 2,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.initial1": {
+            "vm_entries": 1,
+            "vm_instructions": 9,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.always1": {
+            "vm_entries": 1,
+            "vm_instructions": 2,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.initial2": {
+            "vm_entries": 1,
+            "vm_instructions": 3,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          }
+        }
+      }
+    },
+    "full": {
+      "trace": [
+        "t=1 order=0000000000000000 q=00111001",
+        "t=3 order=0000000000051324 q=00100000",
+        "t=7 order=0000005132411234 q=00100010",
+        "t=17 order=0051324112343434 q=00100010 diff=01110101 clk=0"
+      ],
+      "logical_counts": {
+        "sched.time_slots": 13,
+        "sched.time_advances": 12,
+        "sched.active_loops": 20,
+        "sched.reactive_loops": 0,
+        "sched.events.preponed": 0,
+        "sched.events.pre_active": 0,
+        "sched.events.active": 28,
+        "sched.events.inactive": 4,
+        "sched.events.pre_nba": 0,
+        "sched.events.nba": 8,
+        "sched.events.post_nba": 0,
+        "sched.events.pre_observed": 0,
+        "sched.events.observed": 0,
+        "sched.events.post_observed": 0,
+        "sched.events.reactive": 0,
+        "sched.events.re_inactive": 0,
+        "sched.events.pre_re_nba": 0,
+        "sched.events.re_nba": 0,
+        "sched.events.post_re_nba": 0,
+        "sched.events.pre_postponed": 0,
+        "sched.events.postponed": 0,
+        "proc.wakeups": 32,
+        "proc.created": 7,
+        "proc.finished": 4,
+        "proc.kept_peak": 6,
+        "slot.writes": 34,
+        "slot.changes": 34,
+        "nba.scheduled": 8,
+        "nba.slot_peak": 3,
+        "wait.subscriptions": 8,
+        "wait.monitor_evals": 0,
+        "sim.end_time": 17,
+        "sim.end_reason": "finish"
+      },
+      "process_counts": {
+        "vm": {
+          "top.initial0": {
+            "vm_entries": 4,
+            "vm_instructions": 68,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.always0": {
+            "vm_entries": 9,
+            "vm_instructions": 42,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.initial1": {
+            "vm_entries": 3,
+            "vm_instructions": 34,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.always1": {
+            "vm_entries": 9,
+            "vm_instructions": 46,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.initial2": {
+            "vm_entries": 2,
+            "vm_instructions": 12,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          }
+        },
+        "native": {
+          "top.initial0": {
+            "vm_entries": 4,
+            "vm_instructions": 68,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.always0": {
+            "vm_entries": 9,
+            "vm_instructions": 42,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.initial1": {
+            "vm_entries": 3,
+            "vm_instructions": 34,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.always1": {
+            "vm_entries": 9,
+            "vm_instructions": 46,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.initial2": {
+            "vm_entries": 2,
+            "vm_instructions": 12,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          }
+        },
+        "check": {
+          "top.initial0": {
+            "vm_entries": 4,
+            "vm_instructions": 68,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.always0": {
+            "vm_entries": 9,
+            "vm_instructions": 42,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.initial1": {
+            "vm_entries": 3,
+            "vm_instructions": 34,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.always1": {
+            "vm_entries": 9,
+            "vm_instructions": 46,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "delay",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          },
+          "top.initial2": {
+            "vm_entries": 2,
+            "vm_instructions": 12,
+            "native_calls": 0,
+            "check_vm_entries": 0,
+            "check_vm_instructions": 0,
+            "check_native_calls": 0,
+            "exclusions": [
+              "kind",
+              "mid-event-control"
+            ],
+            "generation": "not-attempted",
+            "rejection": null
+          }
+        }
+      }
+    }
+  },
+  "missing_native_resumptions": [
+    "top.initial0 state=4 native: 0 -> 0",
+    "top.initial0 state=4 check: 0 -> 0",
+    "top.initial0 state=4 native: 68 VM instructions",
+    "top.always0 state=4 native: 0 -> 0",
+    "top.always0 state=4 check: 0 -> 0",
+    "top.always0 state=4 native: 42 VM instructions",
+    "top.initial1 state=4 native: 0 -> 0",
+    "top.initial1 state=4 check: 0 -> 0",
+    "top.initial1 state=4 native: 34 VM instructions",
+    "top.always1 state=4 native: 0 -> 0",
+    "top.always1 state=4 check: 0 -> 0",
+    "top.always1 state=4 native: 46 VM instructions",
+    "top.initial2 state=4 native: 0 -> 0",
+    "top.initial2 state=4 check: 0 -> 0",
+    "top.initial2 state=4 native: 12 VM instructions",
+    "top.initial0 state=2 native: 0 -> 0",
+    "top.initial0 state=2 check: 0 -> 0",
+    "top.initial0 state=2 native: 68 VM instructions",
+    "top.always0 state=2 native: 0 -> 0",
+    "top.always0 state=2 check: 0 -> 0",
+    "top.always0 state=2 native: 42 VM instructions",
+    "top.initial1 state=2 native: 0 -> 0",
+    "top.initial1 state=2 check: 0 -> 0",
+    "top.initial1 state=2 native: 34 VM instructions",
+    "top.always1 state=2 native: 0 -> 0",
+    "top.always1 state=2 check: 0 -> 0",
+    "top.always1 state=2 native: 46 VM instructions",
+    "top.initial2 state=2 native: 0 -> 0",
+    "top.initial2 state=2 check: 0 -> 0",
+    "top.initial2 state=2 native: 12 VM instructions"
+  ]
+}

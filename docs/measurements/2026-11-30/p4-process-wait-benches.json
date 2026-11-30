@@ -1,0 +1,1019 @@
+{
+ "description": "P4 pillar 1: ordinary bodies that wait in generated C++. Same saved SIR (form 1) for both builds; diagnostics and timing in separate runs.",
+ "builds": {
+  "before": "Release 4f29ce63 (copied before the change)",
+  "after": "Release of 9232eedf (built from the same sources before the commit)",
+  "before_sha256": "602ad3d37ace733f55bd05b4c3424102b78d035a943d0621d290d8f8d48f8fc1",
+  "after_sha256": "5bfdb2d8ebf69a5ee4b24f3a1c962af1d2c5d0c90c94927568360a58d0014a7a"
+ },
+ "host": "Apple M5 Max, arm64, 18 logical CPUs, macOS 27.2.1, AppleClang 21.0.0.21000334",
+ "sir_sha256": {
+  "proc_wait": "8c2784f2868e08c66c5de23a8e74419d97ba2f1e9a6dc604fa603152d9cc49e3",
+  "comb_chain": "25986293839816d977fbb5a834b678ad381bd446dcae1db712b99da3ca8f0a14",
+  "fork_join": "368e3362c40e023fa9fd21946ced37bf38ea607af5342ea4dd4eccc1fc24b3fd",
+  "func_call": "615918972edcae0f24782c3efb68d8c374c9e85a2f56254861b04cce6de3941e"
+ },
+ "benches": {
+  "comb_chain": {
+   "n": 3000000,
+   "4": {
+    "result": [
+     "comb_chain n=3000000 sum=d3369c10"
+    ],
+    "logical_counts_equal_before": true,
+    "logical_counts": {
+     "nba.scheduled": 0,
+     "nba.slot_peak": 0,
+     "proc.created": 2,
+     "proc.finished": 0,
+     "proc.kept_peak": 2,
+     "proc.wakeups": 6000003,
+     "sched.active_loops": 3000002,
+     "sched.events.active": 6000003,
+     "sched.events.inactive": 0,
+     "sched.events.nba": 0,
+     "sched.events.observed": 0,
+     "sched.events.post_nba": 0,
+     "sched.events.post_observed": 0,
+     "sched.events.post_re_nba": 0,
+     "sched.events.postponed": 0,
+     "sched.events.pre_active": 0,
+     "sched.events.pre_nba": 0,
+     "sched.events.pre_observed": 0,
+     "sched.events.pre_postponed": 0,
+     "sched.events.pre_re_nba": 0,
+     "sched.events.preponed": 0,
+     "sched.events.re_inactive": 0,
+     "sched.events.re_nba": 0,
+     "sched.events.reactive": 0,
+     "sched.reactive_loops": 0,
+     "sched.time_advances": 3000001,
+     "sched.time_slots": 3000002,
+     "sim.end_reason": "finish",
+     "sim.end_time": 3000001,
+     "slot.changes": 38999925,
+     "slot.writes": 39000013,
+     "wait.monitor_evals": 0,
+     "wait.subscriptions": 54000018
+    },
+    "vm_instrs": {
+     "vm": 294000093,
+     "native_before": 96000027,
+     "native_after": 96000027,
+     "check": 294000093
+    },
+    "generated_entries": {
+     "native": 8,
+     "check": 24000008
+    },
+    "generated_processes_added": 0,
+    "rejections": {
+     "comb_chain.initial0": "instruction syscall"
+    }
+   },
+   "2": {
+    "result": [
+     "comb_chain n=3000000 sum=d3369c10"
+    ],
+    "logical_counts_equal_before": true,
+    "logical_counts": {
+     "nba.scheduled": 0,
+     "nba.slot_peak": 0,
+     "proc.created": 2,
+     "proc.finished": 0,
+     "proc.kept_peak": 2,
+     "proc.wakeups": 6000003,
+     "sched.active_loops": 3000002,
+     "sched.events.active": 6000003,
+     "sched.events.inactive": 0,
+     "sched.events.nba": 0,
+     "sched.events.observed": 0,
+     "sched.events.post_nba": 0,
+     "sched.events.post_observed": 0,
+     "sched.events.post_re_nba": 0,
+     "sched.events.postponed": 0,
+     "sched.events.pre_active": 0,
+     "sched.events.pre_nba": 0,
+     "sched.events.pre_observed": 0,
+     "sched.events.pre_postponed": 0,
+     "sched.events.pre_re_nba": 0,
+     "sched.events.preponed": 0,
+     "sched.events.re_inactive": 0,
+     "sched.events.re_nba": 0,
+     "sched.events.reactive": 0,
+     "sched.reactive_loops": 0,
+     "sched.time_advances": 3000001,
+     "sched.time_slots": 3000002,
+     "sim.end_reason": "finish",
+     "sim.end_time": 3000001,
+     "slot.changes": 38999921,
+     "slot.writes": 39000013,
+     "wait.monitor_evals": 0,
+     "wait.subscriptions": 54000018
+    },
+    "vm_instrs": {
+     "vm": 294000093,
+     "native_before": 96000027,
+     "native_after": 96000027,
+     "check": 294000093
+    },
+    "generated_entries": {
+     "native": 8,
+     "check": 24000008
+    },
+    "generated_processes_added": 0,
+    "rejections": {
+     "comb_chain.initial0": "instruction syscall"
+    }
+   }
+  },
+  "fork_join": {
+   "n": 4000000,
+   "4": {
+    "result": [
+     "fork_join n=4000000 a=4000000 b=8000002000000 c=84764928 d=13057792"
+    ],
+    "logical_counts_equal_before": true,
+    "logical_counts": {
+     "nba.scheduled": 0,
+     "nba.slot_peak": 0,
+     "proc.created": 16000001,
+     "proc.finished": 16000000,
+     "proc.kept_peak": 5,
+     "proc.wakeups": 40000001,
+     "sched.active_loops": 8000001,
+     "sched.events.active": 40000001,
+     "sched.events.inactive": 0,
+     "sched.events.nba": 0,
+     "sched.events.observed": 0,
+     "sched.events.post_nba": 0,
+     "sched.events.post_observed": 0,
+     "sched.events.post_re_nba": 0,
+     "sched.events.postponed": 0,
+     "sched.events.pre_active": 0,
+     "sched.events.pre_nba": 0,
+     "sched.events.pre_observed": 0,
+     "sched.events.pre_postponed": 0,
+     "sched.events.pre_re_nba": 0,
+     "sched.events.preponed": 0,
+     "sched.events.re_inactive": 0,
+     "sched.events.re_nba": 0,
+     "sched.events.reactive": 0,
+     "sched.reactive_loops": 0,
+     "sched.time_advances": 8000000,
+     "sched.time_slots": 8000001,
+     "sim.end_reason": "finish",
+     "sim.end_time": 8000000,
+     "slot.changes": 20000000,
+     "slot.writes": 20000006,
+     "wait.monitor_evals": 0,
+     "wait.subscriptions": 0
+    },
+    "vm_instrs": {
+     "vm": 156000026,
+     "native_before": 156000026,
+     "native_after": 116000026,
+     "check": 156000026
+    },
+    "generated_entries": {
+     "native": 8000000,
+     "check": 8000000
+    },
+    "generated_processes_added": 1,
+    "rejections": {
+     "fork_join.initial0.fork0.0": "instruction trigger"
+    }
+   },
+   "2": {
+    "result": [
+     "fork_join n=4000000 a=4000000 b=8000002000000 c=84764928 d=13057792"
+    ],
+    "logical_counts_equal_before": true,
+    "logical_counts": {
+     "nba.scheduled": 0,
+     "nba.slot_peak": 0,
+     "proc.created": 16000001,
+     "proc.finished": 16000000,
+     "proc.kept_peak": 5,
+     "proc.wakeups": 40000001,
+     "sched.active_loops": 8000001,
+     "sched.events.active": 40000001,
+     "sched.events.inactive": 0,
+     "sched.events.nba": 0,
+     "sched.events.observed": 0,
+     "sched.events.post_nba": 0,
+     "sched.events.post_observed": 0,
+     "sched.events.post_re_nba": 0,
+     "sched.events.postponed": 0,
+     "sched.events.pre_active": 0,
+     "sched.events.pre_nba": 0,
+     "sched.events.pre_observed": 0,
+     "sched.events.pre_postponed": 0,
+     "sched.events.pre_re_nba": 0,
+     "sched.events.preponed": 0,
+     "sched.events.re_inactive": 0,
+     "sched.events.re_nba": 0,
+     "sched.events.reactive": 0,
+     "sched.reactive_loops": 0,
+     "sched.time_advances": 8000000,
+     "sched.time_slots": 8000001,
+     "sim.end_reason": "finish",
+     "sim.end_time": 8000000,
+     "slot.changes": 20000000,
+     "slot.writes": 20000006,
+     "wait.monitor_evals": 0,
+     "wait.subscriptions": 0
+    },
+    "vm_instrs": {
+     "vm": 156000026,
+     "native_before": 156000026,
+     "native_after": 116000026,
+     "check": 156000026
+    },
+    "generated_entries": {
+     "native": 8000000,
+     "check": 8000000
+    },
+    "generated_processes_added": 1,
+    "rejections": {
+     "fork_join.initial0.fork0.0": "instruction trigger"
+    }
+   }
+  },
+  "func_call": {
+   "n": 1500000,
+   "4": {
+    "result": [
+     "func_call n=1500000 s=46234688 sum=-983312896"
+    ],
+    "logical_counts_equal_before": true,
+    "logical_counts": {
+     "nba.scheduled": 0,
+     "nba.slot_peak": 0,
+     "proc.created": 1,
+     "proc.finished": 0,
+     "proc.kept_peak": 1,
+     "proc.wakeups": 1,
+     "sched.active_loops": 1,
+     "sched.events.active": 1,
+     "sched.events.inactive": 0,
+     "sched.events.nba": 0,
+     "sched.events.observed": 0,
+     "sched.events.post_nba": 0,
+     "sched.events.post_observed": 0,
+     "sched.events.post_re_nba": 0,
+     "sched.events.postponed": 0,
+     "sched.events.pre_active": 0,
+     "sched.events.pre_nba": 0,
+     "sched.events.pre_observed": 0,
+     "sched.events.pre_postponed": 0,
+     "sched.events.pre_re_nba": 0,
+     "sched.events.preponed": 0,
+     "sched.events.re_inactive": 0,
+     "sched.events.re_nba": 0,
+     "sched.events.reactive": 0,
+     "sched.reactive_loops": 0,
+     "sched.time_advances": 0,
+     "sched.time_slots": 1,
+     "sim.end_reason": "finish",
+     "sim.end_time": 0,
+     "slot.changes": 4499988,
+     "slot.writes": 4500003,
+     "wait.monitor_evals": 0,
+     "wait.subscriptions": 0
+    },
+    "vm_instrs": {
+     "vm": 186000022,
+     "native_before": 186000022,
+     "native_after": 186000022,
+     "check": 186000022
+    },
+    "generated_entries": {
+     "native": 0,
+     "check": 0
+    },
+    "generated_processes_added": 0,
+    "rejections": {}
+   },
+   "2": {
+    "result": [
+     "func_call n=1500000 s=46234688 sum=-983312896"
+    ],
+    "logical_counts_equal_before": true,
+    "logical_counts": {
+     "nba.scheduled": 0,
+     "nba.slot_peak": 0,
+     "proc.created": 1,
+     "proc.finished": 0,
+     "proc.kept_peak": 1,
+     "proc.wakeups": 1,
+     "sched.active_loops": 1,
+     "sched.events.active": 1,
+     "sched.events.inactive": 0,
+     "sched.events.nba": 0,
+     "sched.events.observed": 0,
+     "sched.events.post_nba": 0,
+     "sched.events.post_observed": 0,
+     "sched.events.post_re_nba": 0,
+     "sched.events.postponed": 0,
+     "sched.events.pre_active": 0,
+     "sched.events.pre_nba": 0,
+     "sched.events.pre_observed": 0,
+     "sched.events.pre_postponed": 0,
+     "sched.events.pre_re_nba": 0,
+     "sched.events.preponed": 0,
+     "sched.events.re_inactive": 0,
+     "sched.events.re_nba": 0,
+     "sched.events.reactive": 0,
+     "sched.reactive_loops": 0,
+     "sched.time_advances": 0,
+     "sched.time_slots": 1,
+     "sim.end_reason": "finish",
+     "sim.end_time": 0,
+     "slot.changes": 4499988,
+     "slot.writes": 4500003,
+     "wait.monitor_evals": 0,
+     "wait.subscriptions": 0
+    },
+    "vm_instrs": {
+     "vm": 186000022,
+     "native_before": 186000022,
+     "native_after": 186000022,
+     "check": 186000022
+    },
+    "generated_entries": {
+     "native": 0,
+     "check": 0
+    },
+    "generated_processes_added": 0,
+    "rejections": {}
+   }
+  },
+  "proc_wait": {
+   "n": 1000000,
+   "4": {
+    "result": [
+     "proc_wait n=1000000 sum=35376317874"
+    ],
+    "logical_counts_equal_before": true,
+    "logical_counts": {
+     "nba.scheduled": 0,
+     "nba.slot_peak": 0,
+     "proc.created": 130,
+     "proc.finished": 0,
+     "proc.kept_peak": 130,
+     "proc.wakeups": 46002480,
+     "sched.active_loops": 1000002,
+     "sched.events.active": 46002480,
+     "sched.events.inactive": 0,
+     "sched.events.nba": 0,
+     "sched.events.observed": 0,
+     "sched.events.post_nba": 0,
+     "sched.events.post_observed": 0,
+     "sched.events.post_re_nba": 0,
+     "sched.events.postponed": 0,
+     "sched.events.pre_active": 0,
+     "sched.events.pre_nba": 0,
+     "sched.events.pre_observed": 0,
+     "sched.events.pre_postponed": 0,
+     "sched.events.pre_re_nba": 0,
+     "sched.events.preponed": 0,
+     "sched.events.re_inactive": 0,
+     "sched.events.re_nba": 0,
+     "sched.events.reactive": 0,
+     "sched.reactive_loops": 0,
+     "sched.time_advances": 1000001,
+     "sched.time_slots": 1000002,
+     "sim.end_reason": "finish",
+     "sim.end_time": 2000001,
+     "slot.changes": 45669081,
+     "slot.writes": 45669082,
+     "wait.monitor_evals": 0,
+     "wait.subscriptions": 0
+    },
+    "vm_instrs": {
+     "vm": 302353882,
+     "native_before": 302353882,
+     "native_after": 107668122,
+     "check": 302353882
+    },
+    "generated_entries": {
+     "native": 24335768,
+     "check": 24335768
+    },
+    "generated_processes_added": 64,
+    "rejections": {
+     "proc_wait.initial0": "instruction trigger"
+    }
+   },
+   "2": {
+    "result": [
+     "proc_wait n=1000000 sum=35376317874"
+    ],
+    "logical_counts_equal_before": true,
+    "logical_counts": {
+     "nba.scheduled": 0,
+     "nba.slot_peak": 0,
+     "proc.created": 130,
+     "proc.finished": 0,
+     "proc.kept_peak": 130,
+     "proc.wakeups": 46002480,
+     "sched.active_loops": 1000002,
+     "sched.events.active": 46002480,
+     "sched.events.inactive": 0,
+     "sched.events.nba": 0,
+     "sched.events.observed": 0,
+     "sched.events.post_nba": 0,
+     "sched.events.post_observed": 0,
+     "sched.events.post_re_nba": 0,
+     "sched.events.postponed": 0,
+     "sched.events.pre_active": 0,
+     "sched.events.pre_nba": 0,
+     "sched.events.pre_observed": 0,
+     "sched.events.pre_postponed": 0,
+     "sched.events.pre_re_nba": 0,
+     "sched.events.preponed": 0,
+     "sched.events.re_inactive": 0,
+     "sched.events.re_nba": 0,
+     "sched.events.reactive": 0,
+     "sched.reactive_loops": 0,
+     "sched.time_advances": 1000001,
+     "sched.time_slots": 1000002,
+     "sim.end_reason": "finish",
+     "sim.end_time": 2000001,
+     "slot.changes": 45669081,
+     "slot.writes": 45669082,
+     "wait.monitor_evals": 0,
+     "wait.subscriptions": 0
+    },
+    "vm_instrs": {
+     "vm": 302353882,
+     "native_before": 302353882,
+     "native_after": 107668122,
+     "check": 302353882
+    },
+    "generated_entries": {
+     "native": 24335768,
+     "check": 24335768
+    },
+    "generated_processes_added": 64,
+    "rejections": {
+     "proc_wait.initial0": "instruction trigger"
+    }
+   }
+  }
+ },
+ "timing": {
+  "method": "5 rounds, conditions alternating, own warm cache per build; simulation = median T(N) - median T(1)",
+  "load_1min": {
+   "start": 4.25341796875,
+   "end": 1.97216796875
+  },
+  "seconds": {
+   "before/proc_wait/vm/4": {
+    "simulation": 2.7341,
+    "large": [
+     2.7116,
+     2.7425,
+     2.7313,
+     2.745,
+     2.7549
+    ],
+    "small": [
+     0.0082,
+     0.0094,
+     0.0088,
+     0.0084,
+     0.0084
+    ]
+   },
+   "after/proc_wait/vm/4": {
+    "simulation": 2.7274,
+    "large": [
+     2.7364,
+     2.7546,
+     2.7357,
+     2.7223,
+     2.7654
+    ],
+    "small": [
+     0.0089,
+     0.0089,
+     0.009,
+     0.0086,
+     0.0085
+    ]
+   },
+   "before/proc_wait/vm/2": {
+    "simulation": 2.7309,
+    "large": [
+     2.7113,
+     2.7397,
+     2.7613,
+     2.7236,
+     2.7531
+    ],
+    "small": [
+     0.0084,
+     0.0091,
+     0.0088,
+     0.0092,
+     0.0086
+    ]
+   },
+   "after/proc_wait/vm/2": {
+    "simulation": 2.7536,
+    "large": [
+     2.7705,
+     2.7627,
+     2.7389,
+     2.7688,
+     2.7585
+    ],
+    "small": [
+     0.0112,
+     0.0096,
+     0.0087,
+     0.0088,
+     0.0091
+    ]
+   },
+   "before/proc_wait/native/4": {
+    "simulation": 2.7296,
+    "large": [
+     2.7259,
+     2.7602,
+     2.7595,
+     2.733,
+     2.7394
+    ],
+    "small": [
+     0.0095,
+     0.0097,
+     0.01,
+     0.0098,
+     0.0093
+    ]
+   },
+   "after/proc_wait/native/4": {
+    "simulation": 2.3408,
+    "large": [
+     2.3835,
+     2.3891,
+     2.3499,
+     2.3606,
+     2.3364
+    ],
+    "small": [
+     0.0197,
+     0.0199,
+     0.0204,
+     0.0198,
+     0.0194
+    ]
+   },
+   "before/proc_wait/native/2": {
+    "simulation": 2.7389,
+    "large": [
+     2.7403,
+     2.7487,
+     2.7503,
+     2.7265,
+     2.7631
+    ],
+    "small": [
+     0.0097,
+     0.0096,
+     0.0102,
+     0.0098,
+     0.0093
+    ]
+   },
+   "after/proc_wait/native/2": {
+    "simulation": 2.3342,
+    "large": [
+     2.3815,
+     2.3372,
+     2.3376,
+     2.3617,
+     2.3525
+    ],
+    "small": [
+     0.0186,
+     0.0184,
+     0.0183,
+     0.0187,
+     0.0181
+    ]
+   },
+   "before/comb_chain/vm/4": {
+    "simulation": 1.9366,
+    "large": [
+     1.9265,
+     1.9489,
+     1.9437,
+     1.9639,
+     1.9389
+    ],
+    "small": [
+     0.0069,
+     0.0071,
+     0.0072,
+     0.0067,
+     0.0072
+    ]
+   },
+   "after/comb_chain/vm/4": {
+    "simulation": 1.9206,
+    "large": [
+     1.9518,
+     1.9276,
+     1.9132,
+     1.909,
+     1.9438
+    ],
+    "small": [
+     0.0074,
+     0.0074,
+     0.0069,
+     0.0069,
+     0.0069
+    ]
+   },
+   "before/comb_chain/vm/2": {
+    "simulation": 1.9361,
+    "large": [
+     1.9242,
+     1.944,
+     1.943,
+     1.937,
+     1.9472
+    ],
+    "small": [
+     0.007,
+     0.0069,
+     0.0071,
+     0.0062,
+     0.0069
+    ]
+   },
+   "after/comb_chain/vm/2": {
+    "simulation": 1.9184,
+    "large": [
+     1.9272,
+     1.9284,
+     1.9148,
+     1.9207,
+     1.9255
+    ],
+    "small": [
+     0.0071,
+     0.0071,
+     0.007,
+     0.0067,
+     0.0076
+    ]
+   },
+   "before/comb_chain/native/4": {
+    "simulation": 0.7313,
+    "large": [
+     0.7567,
+     0.7511,
+     0.7548,
+     0.7481,
+     0.7677
+    ],
+    "small": [
+     0.0231,
+     0.0238,
+     0.0238,
+     0.0217,
+     0.0235
+    ]
+   },
+   "after/comb_chain/native/4": {
+    "simulation": 0.7235,
+    "large": [
+     0.748,
+     0.7475,
+     0.744,
+     0.7469,
+     0.739
+    ],
+    "small": [
+     0.0234,
+     0.0248,
+     0.0233,
+     0.0234,
+     0.0219
+    ]
+   },
+   "before/comb_chain/native/2": {
+    "simulation": 0.7264,
+    "large": [
+     0.7423,
+     0.7512,
+     0.7503,
+     0.7385,
+     0.742
+    ],
+    "small": [
+     0.0166,
+     0.017,
+     0.0159,
+     0.0151,
+     0.0154
+    ]
+   },
+   "after/comb_chain/native/2": {
+    "simulation": 0.7184,
+    "large": [
+     0.7315,
+     0.7446,
+     0.7336,
+     0.734,
+     0.7353
+    ],
+    "small": [
+     0.0147,
+     0.0159,
+     0.0153,
+     0.0157,
+     0.0168
+    ]
+   },
+   "before/fork_join/vm/4": {
+    "simulation": 2.7532,
+    "large": [
+     2.8349,
+     2.7657,
+     2.7376,
+     2.7601,
+     2.7538
+    ],
+    "small": [
+     0.0067,
+     0.0069,
+     0.0068,
+     0.007,
+     0.0064
+    ]
+   },
+   "after/fork_join/vm/4": {
+    "simulation": 2.7395,
+    "large": [
+     2.7449,
+     2.7635,
+     2.7288,
+     2.7464,
+     2.7535
+    ],
+    "small": [
+     0.0067,
+     0.0068,
+     0.0069,
+     0.0075,
+     0.007
+    ]
+   },
+   "before/fork_join/vm/2": {
+    "simulation": 2.7577,
+    "large": [
+     2.7551,
+     2.7692,
+     2.7647,
+     2.7619,
+     2.8367
+    ],
+    "small": [
+     0.0072,
+     0.0071,
+     0.007,
+     0.007,
+     0.007
+    ]
+   },
+   "after/fork_join/vm/2": {
+    "simulation": 2.7421,
+    "large": [
+     2.7492,
+     2.7541,
+     2.7445,
+     2.761,
+     2.7295
+    ],
+    "small": [
+     0.0075,
+     0.0072,
+     0.0072,
+     0.0069,
+     0.0067
+    ]
+   },
+   "before/fork_join/native/4": {
+    "simulation": 2.7477,
+    "large": [
+     2.7748,
+     2.7491,
+     2.7504,
+     2.7764,
+     2.7548
+    ],
+    "small": [
+     0.0068,
+     0.0071,
+     0.0072,
+     0.0066,
+     0.008
+    ]
+   },
+   "after/fork_join/native/4": {
+    "simulation": 2.6606,
+    "large": [
+     2.6764,
+     2.6435,
+     2.6921,
+     2.6897,
+     2.6613
+    ],
+    "small": [
+     0.0157,
+     0.0161,
+     0.0158,
+     0.0153,
+     0.0158
+    ]
+   },
+   "before/fork_join/native/2": {
+    "simulation": 2.7716,
+    "large": [
+     2.7469,
+     2.7583,
+     2.7887,
+     2.7785,
+     2.7795
+    ],
+    "small": [
+     0.0069,
+     0.007,
+     0.0069,
+     0.0074,
+     0.0069
+    ]
+   },
+   "after/fork_join/native/2": {
+    "simulation": 2.6594,
+    "large": [
+     2.6894,
+     2.6696,
+     2.6752,
+     2.6774,
+     2.6698
+    ],
+    "small": [
+     0.0157,
+     0.0156,
+     0.0159,
+     0.017,
+     0.0154
+    ]
+   },
+   "before/func_call/vm/4": {
+    "simulation": 2.2571,
+    "large": [
+     2.2575,
+     2.2728,
+     2.2641,
+     2.2749,
+     2.2473
+    ],
+    "small": [
+     0.0069,
+     0.007,
+     0.0073,
+     0.0071,
+     0.0067
+    ]
+   },
+   "after/func_call/vm/4": {
+    "simulation": 2.2826,
+    "large": [
+     2.2928,
+     2.2896,
+     2.3026,
+     2.2725,
+     2.2865
+    ],
+    "small": [
+     0.0074,
+     0.0076,
+     0.0069,
+     0.0069,
+     0.007
+    ]
+   },
+   "before/func_call/vm/2": {
+    "simulation": 2.3158,
+    "large": [
+     2.3228,
+     2.337,
+     2.2987,
+     2.3236,
+     2.2811
+    ],
+    "small": [
+     0.0072,
+     0.0068,
+     0.0069,
+     0.0067,
+     0.0075
+    ]
+   },
+   "after/func_call/vm/2": {
+    "simulation": 2.305,
+    "large": [
+     2.3388,
+     2.3121,
+     2.373,
+     2.3035,
+     2.305
+    ],
+    "small": [
+     0.0073,
+     0.0072,
+     0.0068,
+     0.0068,
+     0.0071
+    ]
+   },
+   "before/func_call/native/4": {
+    "simulation": 2.264,
+    "large": [
+     2.2798,
+     2.2694,
+     2.2707,
+     2.3513,
+     2.2436
+    ],
+    "small": [
+     0.0072,
+     0.0066,
+     0.0065,
+     0.0068,
+     0.0073
+    ]
+   },
+   "after/func_call/native/4": {
+    "simulation": 2.2911,
+    "large": [
+     2.3039,
+     2.3459,
+     2.2924,
+     2.2982,
+     2.2927
+    ],
+    "small": [
+     0.007,
+     0.0072,
+     0.0071,
+     0.0071,
+     0.0069
+    ]
+   },
+   "before/func_call/native/2": {
+    "simulation": 2.2843,
+    "large": [
+     2.2889,
+     2.2804,
+     2.3676,
+     2.291,
+     2.3003
+    ],
+    "small": [
+     0.0067,
+     0.0066,
+     0.0066,
+     0.0071,
+     0.0073
+    ]
+   },
+   "after/func_call/native/2": {
+    "simulation": 2.3171,
+    "large": [
+     2.3473,
+     2.3061,
+     2.3046,
+     2.3241,
+     2.3262
+    ],
+    "small": [
+     0.0072,
+     0.0068,
+     0.007,
+     0.007,
+     0.007
+    ]
+   }
+  }
+ }
+}

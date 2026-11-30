@@ -1,6 +1,6 @@
 # First implementation step for P4 suspending calls
 
-[日本語](p4-pillar1-first-slice.ja.md) · Cases 1a, 1b and 1c verified on 2026-11-30
+[日本語](p4-pillar1-first-slice.ja.md) · Cases 1a, 1b and 1c and generated ordinary-process waits verified on 2026-11-30
 
 Start with case **1a**. A generated caller invokes a VM `automatic` task. The task suspends, resumes with its local value intact, issues an NBA, and returns to the instruction after the call. Exercise both a fixed delay and a simple edge wait. Use the VM run on the same saved SIR as the reference. [P4 acceptance cases](p3-p7-roadmap-revision.md) · [Resume functions and frames](../spec/RUNTIME_ABI.md#43-resume-functions-and-frames)
 
@@ -155,5 +155,74 @@ python3 tests/cli/check_p4_cancel_wait.py build/release/src/driver/kirimasim
 ctest --test-dir build/release --output-on-failure -R '^context_kernel_abi$'
 ```
 
-The pillar's next acceptance work is generated ordinary-process delay loops
-and simple event waits, followed by the fixed workload measurements above.
+## Ordinary bodies that wait in generated code
+
+The rules were approved in `3992ace5` and implemented in `9232eedf` ([code generation](../spec/CODEGEN_SPEC.md),
+“Ordinary bodies that wait in generated code”; [RUNTIME_ABI 4.3](../spec/RUNTIME_ABI.md#43-resume-functions-and-frames)).
+An `initial`, a top-level `always` or a fork branch runs in generated C++
+when every cycle of its control flow passes through a constant delay or one
+fixed slot event. The body registers the wait through the base table, stores
+one plus its continuation block and returns. The host records that block as
+the resume position and later resumes the same activation. Branches take the
+interrupt checkpoint, as tier 1 does.
+
+The baseline came first. The Release build of `4f29ce63` was copied before
+any change, and each input was saved once as form-1 SIR for every run. The
+replay test has five candidates: a delay loop in an `initial` holding an X/Z
+local, `always #2`, an edge loop in an `initial`, an `always @(posedge)`
+followed by `#0`, and a change wait on a vector. Before the change all five
+stayed on the VM, and the 12 behaviour comparisons (both state modes, an
+early and a full stop, three paths) already agreed. After the change they
+still agree, and all 30 generated-entry checks pass. Each candidate enters
+generated code before and after its waits in separate normal and comparison
+runs, and runs no VM instruction in native mode. At 2 ns the overlapping
+NBAs from one process and from two processes give `0z1x0000`. The `#0`
+continuations run in Inactive (four Inactive events). The X/Z local held
+across a wait gives `diff=01xx0101`. [Test circuit](../../tests/cli/p4_process_wait.sv)
+
+A control circuit keeps a named event, an `iff` guard, two items, a variable
+delay, a level wait and a cycle without a wait on the VM, with the same
+markers on all paths. Front turns `#(1'bx)` into zero steps, so that body is
+generated. Two generated fork branches are cancelled by `disable fork` while
+they wait: each enters generated code once and never resumes. A generated
+program `initial` ends the run at 16 ns, as on the VM. A delay past the
+largest time reports the VM's design error at the same line and time on
+every path. The ABI-host check rejects a token outside the body and a block
+that no wait continues to, before time advances, with one disposal. With two
+Contexts, killing one waiting process leaves the other to complete.
+[Controls](../../tests/cli/p4_process_wait_controls.sv) · [ABI-host check](../../tests/context/kernel_waiting_task_check.cpp)
+
+The 1a–1c replays pass unchanged. On the fixed inputs, results and
+tier-independent counters equal the earlier build on all three paths in both
+state modes. Counts are for the bench counts and native runs:
+
+| Input | VM instructions before | after | Generated entries | Not generated, with reason |
+| --- | ---: | ---: | ---: | --- |
+| `proc_wait` | 302,353,882 | 107,668,122 | 24,335,768 | 64 `wait.named` loops (outside the slice); the event source, `instruction trigger` |
+| `comb_chain` | 96,000,027 | 96,000,027 | 8 (islands) | its `initial`, `instruction syscall` (`$value$plusargs`, `$display`, `$finish`) |
+| `fork_join` (control) | 156,000,026 | 116,000,026 | 8,000,000 | one branch, `instruction trigger`; parent and others wait for named events or forks |
+| `func_call` (control) | 186,000,022 | 186,000,022 | 0 | no waits |
+
+Warm timing alternated both builds over five rounds with their own caches;
+the value is median T(N) − median T(1) in seconds. The 1-minute load was
+4.25 at the start and 1.97 at the end, on 18 logical CPUs.
+
+| Input | VM, 4 / 2 state | native before, 4 / 2 | native after, 4 / 2 |
+| --- | --- | --- | --- |
+| `proc_wait` | 2.734 → 2.727 / 2.731 → 2.754 | 2.730 / 2.739 | 2.341 / 2.334 (0.858× / 0.852×) |
+| `comb_chain` | 1.937 → 1.921 / 1.936 → 1.918 | 0.731 / 0.726 | 0.723 / 0.718 |
+| `fork_join` | 2.753 → 2.740 / 2.758 → 2.742 | 2.748 / 2.772 | 2.661 / 2.659 (0.968× / 0.960×) |
+| `func_call` | 2.257 → 2.283 / 2.316 → 2.305 | 2.264 / 2.284 | 2.291 / 2.317 |
+
+Each wake still passes through the scheduler, so `proc_wait` gains about
+14%. `comb_chain` needs a tier choice per wait segment before its loop can
+run in generated code. [Reference](../measurements/2026-11-30/p4-process-wait-reference.json) ·
+[After the change](../measurements/2026-11-30/p4-process-wait-mixed.json) ·
+[Fixed inputs](../measurements/2026-11-30/p4-process-wait-benches.json)
+
+```sh
+python3 tests/cli/check_p4_process_wait.py build/release/src/driver/kirimasim
+python3 tests/cli/check_p4_process_wait.py <earlier build> --reference-only
+```
+
+Apple M5 Max, arm64, macOS 27.2.1, AppleClang 21.0.0.21000334, Release.

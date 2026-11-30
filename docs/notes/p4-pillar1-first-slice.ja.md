@@ -1,6 +1,6 @@
 # P4 の待機をまたぐ呼び出しで最初に実装する範囲
 
-[English](p4-pillar1-first-slice.md) · 2026-11-30、受入 1a・1b・1c を確認済み
+[English](p4-pillar1-first-slice.md) · 2026-11-30、受入 1a・1b・1c と通常プロセスの生成コードでの待機を確認済み
 
 最初の対象は受入 **1a**。生成 C++ の呼び出し元から VM の `automatic` タスクを呼ぶ。タスクは待機をまたいでローカル値を保持し、再開後に NBA を発行して、呼び出し元の次の命令へ戻る。固定遅延と単純なエッジ待ちを各 1 件用意し、同じ保存済み SIR の VM 実行を基準にする。[P4 の受入条件](p3-p7-roadmap-revision.ja.md)・[再開関数とフレーム](../spec/RUNTIME_ABI.ja.md)
 
@@ -139,5 +139,68 @@ python3 tests/cli/check_p4_cancel_wait.py build/release/src/driver/kirimasim
 ctest --test-dir build/release --output-on-failure -R '^context_kernel_abi$'
 ```
 
-この柱で次に検証するのは、通常プロセス内の遅延ループと単純なイベント待ちを
-生成 C++ で実行し、上記の固定回路で効果を測ることである。
+## 生成コードで待機する通常の本体
+
+規則は `3992ace5` で承認し、`9232eedf` で実装した（[コード生成の仕様](../spec/CODEGEN_SPEC.ja.md)
+「生成コードで待機する通常の本体」、[RUNTIME_ABI 4.3](../spec/RUNTIME_ABI.ja.md)）。
+制御フローのどの閉路も定数の遅延か 1 つの固定スロットのイベントを通るなら、
+`initial`、トップレベルの `always`、fork の分岐を生成 C++ で動かす。本体は
+基底の関数表で待機を登録し、継続ブロックの番号に 1 を足した値を置いて戻る。
+ホストはそのブロックを再開位置として記録し、後で同じ activation を再開する。
+分岐では第 1 層と同じく割り込みのチェックポイントを取る。
+
+先に基準を取った。変更前に `4f29ce63` の Release を複写し、各入力を形式 1 の SIR として
+一度だけ保存して全実行で使った。照合テストの対象は 5 つある。X/Z のローカル値を
+保持する `initial` の遅延ループ、`always #2`、`initial` のエッジ待ちループ、
+`#0` を続ける `always @(posedge)`、ベクタの変化待ちである。変更前は 5 つとも VM で動き、
+12 の動作照合（両状態モード、途中と最後までの停止、3 経路）は既に一致していた。
+変更後も一致し、生成コードへの入場の確認 30 件がすべて通った。各対象は通常実行と
+照合実行のそれぞれで待機の前後に生成コードに入り、native では VM 命令を実行しない。
+2 ns に同一プロセス内とプロセス間で重なる NBA は `0z1x0000` になる。`#0` の後は
+Inactive で再開する（Inactive のイベント 4 件）。待機をまたいで保持した X/Z の
+ローカル値から `diff=01xx0101` を得た。[テスト回路](../../tests/cli/p4_process_wait.sv)
+
+対照の回路では、名前付きイベント、`iff`、2 項目、変数の遅延、レベル待ち、
+待機を通らない閉路を VM に残し、全経路で同じ印を得た。`#(1'bx)` は front が
+0 ステップにするので生成対象になる。生成した fork の分岐 2 つを待機中に
+`disable fork` で取り消すと、それぞれ生成コードに 1 回入り、再開しない。
+生成した program の `initial` は VM と同じく 16 ns で実行を終える。最大時刻を
+越える遅延は、どの経路でも同じ行と時刻で VM と同じ設計エラーを報告する。
+ABI ホストの検査では、本体の外の再開位置と、待機の継続でないブロックを、
+時刻が進む前に拒否し、解放は 1 回だった。2 つの Context で一方の待機中の
+プロセスを kill しても、他方は完走する。
+[対照の回路](../../tests/cli/p4_process_wait_controls.sv) · [ABI ホストの検査](../../tests/context/kernel_waiting_task_check.cpp)
+
+受入 1a〜1c の照合は変更なく通る。固定入力では、両状態モードの 3 経路すべてで、
+結果と層に依存しないカウンタが変更前と一致した。数はベンチの回数で native 実行の値：
+
+| 入力 | 変更前の VM 命令 | 変更後 | 生成コードへの入場 | 生成しないもの（理由） |
+| --- | ---: | ---: | ---: | --- |
+| `proc_wait` | 302,353,882 | 107,668,122 | 24,335,768 | `wait.named` のループ 64 本（今回の範囲外）、イベントを起こす本体（`instruction trigger`） |
+| `comb_chain` | 96,000,027 | 96,000,027 | 8（島） | `initial`（`instruction syscall`: `$value$plusargs`、`$display`、`$finish`） |
+| `fork_join`（対照） | 156,000,026 | 116,000,026 | 8,000,000 | 分岐 1 本（`instruction trigger`）、親と他の分岐は名前付きイベントや fork を待つ |
+| `func_call`（対照） | 186,000,022 | 186,000,022 | 0 | 待機なし |
+
+実行時間は、両ビルドをそれぞれのキャッシュで 5 回ずつ交互に測った。値は
+T(N) の中央値 − T(1) の中央値（秒）。1 分の負荷平均は開始時 4.25、終了時 1.97
+（論理 CPU 18）。
+
+| 入力 | VM、4 / 2 状態 | 変更前の native、4 / 2 | 変更後の native、4 / 2 |
+| --- | --- | --- | --- |
+| `proc_wait` | 2.734 → 2.727 / 2.731 → 2.754 | 2.730 / 2.739 | 2.341 / 2.334（0.858 倍 / 0.852 倍） |
+| `comb_chain` | 1.937 → 1.921 / 1.936 → 1.918 | 0.731 / 0.726 | 0.723 / 0.718 |
+| `fork_join` | 2.753 → 2.740 / 2.758 → 2.742 | 2.748 / 2.772 | 2.661 / 2.659（0.968 倍 / 0.960 倍） |
+| `func_call` | 2.257 → 2.283 / 2.316 → 2.305 | 2.264 / 2.284 | 2.291 / 2.317 |
+
+起床のたびにスケジューラを通るので、`proc_wait` の短縮は約 14% にとどまる。
+`comb_chain` のループを生成コードで動かすには、待機の区間ごとに層を選ぶ仕組みが要る。
+[変更前](../measurements/2026-11-30/p4-process-wait-reference.json) ·
+[変更後](../measurements/2026-11-30/p4-process-wait-mixed.json) ·
+[固定入力](../measurements/2026-11-30/p4-process-wait-benches.json)
+
+```sh
+python3 tests/cli/check_p4_process_wait.py build/release/src/driver/kirimasim
+python3 tests/cli/check_p4_process_wait.py <変更前のビルド> --reference-only
+```
+
+Apple M5 Max、arm64、macOS 27.2.1、AppleClang 21.0.0.21000334、Release。
