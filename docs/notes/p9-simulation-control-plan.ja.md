@@ -10,6 +10,8 @@ P9 では、実行中のシミュレーションを対話的にもスクリプ�
 
 今の kirimasim には対話型デバッガがありません。SCHEDULER_SPEC 16.2 にそう書かれており、`$stop` は実行を終えるか、`--stop=ignore` なら続けます（`--stop=finish|ignore|error`、CLI.md 2.2）。VPI はすでに `cbStartOfSimulation`、`cbEndOfSimulation`、`cbValueChange`、`cbNextSimTime`、`cbAfterDelay`、`cbReadWriteSynch`、`cbReadOnlySynch` を呼び、`vpi_control` は `vpiStop` と `vpiFinish` を受け付けますが、どちらも実行を終えます（`src/kernel/vpi_api.cpp`）。
 
+![クライアントは所有者だけのソケットで 1 行に 1 つの JSON として命令を送り、driver がそれを Context のキューへ運び、カーネルは止まれる位置でだけ受け取る。](../diagrams/p9-control-protocol.ja.svg)
+
 ## 決定事項
 
 1. 制御は、組み込みのインタプリタではなくプロトコルを通します。kirimasim がソケットで命令を受け、Python ライブラリが命令を送ります。kirimasim の実行ファイルには Python も Tcl もリンクせず、クライアントの Python の版にも縛られません。インタプリタを組み込まないという P8 の選択に従います。

@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" role="img" aria-labelledby="title desc" xml:lang="ja">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">統合デバッグ表示：だれが何をするか</title>
+  <desc id="desc">VS Code の拡張機能は画面だけを受け持つ。Python のサービスが、デザインデータベースを開き、wellen で波形を読み、P9 で一時停止した実行と話し、Surfer のただ 1 つの WCP クライアントになる。回路図のノードは、データベースと波形と同じ識別子を持つ。</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans", "Noto Sans CJK JP", sans-serif; fill: #1e293b; }
+    .heading { font-size: 21px; font-weight: 650; }
+    .subtitle { font-size: 14px; fill: #475569; }
+    .node-title { font-size: 17px; font-weight: 650; }
+    .body { font-size: 15px; }
+    .small { font-size: 13px; }
+    .label { font-size: 13px; fill: #475569; }
+    .panel { font-size: 15px; font-weight: 650; fill: #334155; }
+    .arrow { fill: none; stroke: #475569; stroke-width: 1.6; }
+    .dashed { fill: none; stroke: #475569; stroke-width: 1.6; stroke-dasharray: 6 4; }
+  </style>
+  <rect width="960" height="540" fill="#ffffff"/>
+  <text x="24" y="30" class="heading" text-anchor="start">統合デバッグ表示：だれが何をするか</text>
+  <text x="24" y="54" class="subtitle" text-anchor="start">P14（2026-12-01 提案）：1 組の識別子が、回路図、データベース、波形を結ぶ</text>
+  <rect x="24" y="84" width="400" height="300" rx="7" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
+  <text x="40" y="108" class="panel" text-anchor="start">VS Code</text>
+  <text x="408" y="108" class="label" text-anchor="end">kirimasim-vscode（TypeScript）</text>
+  <g class="node" id="n1">
+  <rect x="40" y="122" width="368" height="66" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="224.0" y="149" class="node-title" text-anchor="middle">エディタ</text>
+  <text x="224.0" y="174" class="body" text-anchor="middle">ソースと、装飾で示す値</text>
+  </g>
+  <g class="node" id="n2">
+  <rect x="40" y="200" width="368" height="66" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="224.0" y="227" class="node-title" text-anchor="middle">回路図の Webview</text>
+  <text x="224.0" y="252" class="body" text-anchor="middle">Web Worker の elkjs と自前の SVG</text>
+  </g>
+  <g class="node" id="n3">
+  <rect x="40" y="278" width="368" height="66" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="224.0" y="305" class="node-title" text-anchor="middle">階層とドライバの一覧</text>
+  <text x="224.0" y="330" class="body" text-anchor="middle">インスタンス、ドライバ、ロード</text>
+  </g>
+  <text x="224" y="368" class="label" text-anchor="middle">画面だけを受け持つ</text>
+  <g class="node" id="n4">
+  <rect x="24" y="404" width="400" height="64" rx="7" fill="#ecfdf5" stroke="#137269" stroke-width="1.3"/>
+  <text x="224.0" y="431" class="node-title" text-anchor="middle">slang-server</text>
+  <text x="224.0" y="456" class="body" text-anchor="middle">言語機能（別の拡張機能）</text>
+  </g>
+  <g class="node" id="n5">
+  <rect x="478" y="176" width="196" height="116" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="576.0" y="203" class="node-title" text-anchor="middle">Python のサービス</text>
+  <text x="576.0" y="228" class="body" text-anchor="middle">kirimasim.debug</text>
+  <text x="576.0" y="248" class="body" text-anchor="middle">（名前は案）</text>
+  </g>
+  <path d="M 424 234 L 478 234" class="arrow"/>
+  <polygon points="478.0,234.0 468.0,229.0 468.0,239.0" fill="#475569"/>
+  <polygon points="424.0,234.0 434.0,229.0 434.0,239.0" fill="#475569"/>
+  <text x="451" y="224" class="label" text-anchor="middle">JSON</text>
+  <text x="451" y="254" class="label" text-anchor="middle">stdio</text>
+  <g class="node" id="n6">
+  <rect x="728" y="84" width="196" height="96" rx="7" fill="#fffbeb" stroke="#b7791f" stroke-width="1.3"/>
+  <text x="826.0" y="111" class="node-title" text-anchor="middle">デザインデータベース</text>
+  <text x="826.0" y="136" class="body" text-anchor="middle">P8 と P14 の表：</text>
+  <text x="826.0" y="156" class="body" text-anchor="middle">ドライバ、ロード、回路図</text>
+  </g>
+  <g class="node" id="n7">
+  <rect x="728" y="196" width="196" height="76" rx="7" fill="#fffbeb" stroke="#b7791f" stroke-width="1.3"/>
+  <text x="826.0" y="223" class="node-title" text-anchor="middle">波形ファイル</text>
+  <text x="826.0" y="248" class="body" text-anchor="middle">wellen で読む（P13）</text>
+  </g>
+  <g class="node" id="n8">
+  <rect x="728" y="288" width="196" height="76" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="826.0" y="315" class="node-title" text-anchor="middle">一時停止した実行</text>
+  <text x="826.0" y="340" class="body" text-anchor="middle">P9 のライブラリで</text>
+  </g>
+  <g class="node" id="n9">
+  <rect x="728" y="380" width="196" height="88" rx="7" fill="#ecfdf5" stroke="#137269" stroke-width="1.3"/>
+  <text x="826.0" y="407" class="node-title" text-anchor="middle">Surfer</text>
+  <text x="826.0" y="432" class="body" text-anchor="middle">WCP のホスト</text>
+  <text x="826.0" y="452" class="body" text-anchor="middle">kirimasim.viewer で</text>
+  </g>
+  <path d="M 674 196 L 700 196 L 700 132 L 728 132" class="arrow"/>
+  <polygon points="728.0,132.0 718.0,127.0 718.0,137.0" fill="#475569"/>
+  <path d="M 674 234 L 728 234" class="arrow"/>
+  <polygon points="728.0,234.0 718.0,229.0 718.0,239.0" fill="#475569"/>
+  <path d="M 674 262 L 700 262 L 700 326 L 728 326" class="arrow"/>
+  <polygon points="728.0,326.0 718.0,321.0 718.0,331.0" fill="#475569"/>
+  <polygon points="674.0,262.0 684.0,257.0 684.0,267.0" fill="#475569"/>
+  <path d="M 674 282 L 688 282 L 688 424 L 728 424" class="arrow"/>
+  <polygon points="728.0,424.0 718.0,419.0 718.0,429.0" fill="#475569"/>
+  <polygon points="674.0,282.0 684.0,277.0 684.0,287.0" fill="#475569"/>
+  <text x="24" y="494" class="label" text-anchor="start">Surfer からサービスへ：goto_declaration、add_drivers、add_loads。　サービスから Surfer へ：信号の追加と強調、set_cursor。</text>
+  <text x="24" y="514" class="label" text-anchor="start">識別子：階層パスとビット範囲（P8）、波形の名前（P13）、ソース位置（SIR）。ポートは P8 のモデルから、中の論理は SIR から作る。</text>
+</svg>

@@ -15,6 +15,8 @@ Surfer は EUPL-1.2 のオープンソースの波形ビューアです。VCD、
 
 P13 は、それぞれに必要なものの順に、これらを使います。今あるファイル（M1）。スクリプトや kirimasim-regress が波形を正しい位置で開けるようにする、Python からの WCP（M2）。P9 で一時停止した実行に追従するビューア（M3）。CDSP によるライブ表示（M4）です。
 
+![kirimasim と Surfer の 3 つのつなぎ方：波形ファイル、Python の WCP クライアント、P9 のクライアントで CDSP のサーバーでもあるブリッジ。](../diagrams/p13-surfer-links.ja.svg)
+
 ## 今あるもの
 
 - `--wave` は VCD と、libfst（MIT、固定したコミット。`THIRD_PARTY_NOTICES.md`）による FST を書きます。interface と program のスコープ、alias、絞り込み、グリッチの出力、ダンプの制御を含みます（README の「現在の状況」、[FST の実行](fst-execution.ja.md)）。

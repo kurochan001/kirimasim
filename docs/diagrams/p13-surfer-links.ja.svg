@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="500" viewBox="0 0 960 500" role="img" aria-labelledby="title desc" xml:lang="ja">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">kirimasim と Surfer をつなぐ 3 つの方法</title>
+  <desc id="desc">Surfer が開く波形ファイル（M1）、Surfer に表示を指示する Python の WCP クライアント（M2、M3）、P9 のクライアントで CDSP のサーバーでもあるライブ表示のブリッジ（M4）。kirimasim は Surfer のものを何もリンクしない。</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans", "Noto Sans CJK JP", sans-serif; fill: #1e293b; }
+    .heading { font-size: 21px; font-weight: 650; }
+    .subtitle { font-size: 14px; fill: #475569; }
+    .node-title { font-size: 17px; font-weight: 650; }
+    .body { font-size: 15px; }
+    .small { font-size: 13px; }
+    .label { font-size: 13px; fill: #475569; }
+    .panel { font-size: 15px; font-weight: 650; fill: #334155; }
+    .arrow { fill: none; stroke: #475569; stroke-width: 1.6; }
+    .dashed { fill: none; stroke: #475569; stroke-width: 1.6; stroke-dasharray: 6 4; }
+  </style>
+  <rect width="960" height="500" fill="#ffffff"/>
+  <text x="24" y="30" class="heading" text-anchor="start">kirimasim と Surfer をつなぐ 3 つの方法</text>
+  <text x="24" y="54" class="subtitle" text-anchor="start">P13（2026-11-30 承認）：kirimasim は Surfer のものを何もリンクせず、ビューアを必要としない</text>
+  <rect x="744" y="88" width="180" height="372" rx="7" fill="#ecfdf5" stroke="#137269" stroke-width="1.3"/>
+  <text x="834" y="116" class="node-title" text-anchor="middle">Surfer</text>
+  <text x="834" y="138" class="label" text-anchor="middle">波形ビューア</text>
+  <text x="834" y="156" class="label" text-anchor="middle">EUPL-1.2</text>
+  <text x="834" y="205" class="body" text-anchor="middle">ファイルを開く</text>
+  <text x="24" y="112" class="panel" text-anchor="start">kirimasim とその利用者</text>
+  <text x="290" y="112" class="panel" text-anchor="start">ファイル、クライアント、ブリッジ</text>
+  <text x="834" y="312" class="body" text-anchor="middle">WCP のホスト</text>
+  <text x="834" y="422" class="body" text-anchor="middle">CDSP のクライアント</text>
+  <g class="node" id="n1">
+  <rect x="24" y="160" width="200" height="80" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="124.0" y="187" class="node-title" text-anchor="middle">kirimasim の実行</text>
+  <text x="124.0" y="212" class="body" text-anchor="middle">--wave=&lt;file&gt;.fst</text>
+  </g>
+  <path d="M 224 200 L 290 200" class="arrow"/>
+  <polygon points="290.0,200.0 280.0,195.0 280.0,205.0" fill="#475569"/>
+  <g class="node" id="n2">
+  <rect x="290" y="160" width="240" height="80" rx="7" fill="#fffbeb" stroke="#b7791f" stroke-width="1.3"/>
+  <text x="410.0" y="187" class="node-title" text-anchor="middle">VCD か FST のファイル</text>
+  <text x="410.0" y="212" class="body" text-anchor="middle">M1：pywellen で読み戻す</text>
+  </g>
+  <path d="M 530 200 L 744 200" class="arrow"/>
+  <polygon points="744.0,200.0 734.0,195.0 734.0,205.0" fill="#475569"/>
+  <text x="637" y="190" class="label" text-anchor="middle">M1</text>
+  <g class="node" id="n3">
+  <rect x="24" y="262" width="200" height="90" rx="7" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.3"/>
+  <text x="124.0" y="289" class="node-title" text-anchor="middle">スクリプト</text>
+  <text x="124.0" y="314" class="body" text-anchor="middle">kirimasim-regress の view</text>
+  <text x="124.0" y="334" class="body" text-anchor="middle">P9 のセッション</text>
+  </g>
+  <path d="M 224 307 L 290 307" class="arrow"/>
+  <polygon points="290.0,307.0 280.0,302.0 280.0,312.0" fill="#475569"/>
+  <g class="node" id="n4">
+  <rect x="290" y="262" width="240" height="90" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="410.0" y="289" class="node-title" text-anchor="middle">kirimasim.viewer</text>
+  <text x="410.0" y="314" class="body" text-anchor="middle">WCP のクライアント（M2）</text>
+  <text x="410.0" y="334" class="body" text-anchor="middle">標準ライブラリだけ</text>
+  </g>
+  <path d="M 530 307 L 744 307" class="arrow"/>
+  <polygon points="744.0,307.0 734.0,302.0 734.0,312.0" fill="#475569"/>
+  <text x="637" y="297" class="label" text-anchor="middle">TCP 上の WCP（M2、M3）</text>
+  <text x="637" y="327" class="label" text-anchor="middle">読み込み、信号の追加、カーソル、</text>
+  <text x="637" y="344" class="label" text-anchor="middle">マーカー、読み込み直し</text>
+  <g class="node" id="n5">
+  <rect x="24" y="374" width="200" height="86" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="124.0" y="401" class="node-title" text-anchor="middle">kirimasim の実行</text>
+  <text x="124.0" y="426" class="body" text-anchor="middle">P9 で</text>
+  <text x="124.0" y="446" class="body" text-anchor="middle">一時停止と再開</text>
+  </g>
+  <path d="M 224 417 L 290 417" class="arrow"/>
+  <polygon points="290.0,417.0 280.0,412.0 280.0,422.0" fill="#475569"/>
+  <polygon points="224.0,417.0 234.0,412.0 234.0,422.0" fill="#475569"/>
+  <text x="257" y="407" class="label" text-anchor="middle">P9</text>
+  <g class="node" id="n6">
+  <rect x="290" y="374" width="240" height="86" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="410.0" y="401" class="node-title" text-anchor="middle">ブリッジ（M4）</text>
+  <text x="410.0" y="426" class="body" text-anchor="middle">P9 のクライアントで</text>
+  <text x="410.0" y="446" class="body" text-anchor="middle">CDSP のサーバー</text>
+  </g>
+  <path d="M 530 417 L 744 417" class="arrow"/>
+  <polygon points="744.0,417.0 734.0,412.0 734.0,422.0" fill="#475569"/>
+  <polygon points="530.0,417.0 540.0,412.0 540.0,422.0" fill="#475569"/>
+  <text x="637" y="407" class="label" text-anchor="middle">UDS か 127.0.0.1 上の CDSP</text>
+  <text x="637" y="437" class="label" text-anchor="middle">スコープ、項目、</text>
+  <text x="637" y="454" class="label" text-anchor="middle">query_interval、実行、一時停止</text>
+  <text x="24" y="488" class="label" text-anchor="start">CDSP が 4 値を運べるまで、X と Z は各値の横に示す（M5）。M3 では、P9 で止めた実行に Surfer が追従する。</text>
+</svg>

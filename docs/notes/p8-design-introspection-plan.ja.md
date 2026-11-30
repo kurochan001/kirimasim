@@ -27,15 +27,7 @@ P8 では、シミュレーションを実行せずに、エラボレーショ�
 
 ## 層の構成
 
-```text
- user scripts (Python)        C plugins, cocotb (M2)        CI, jq
-          |                            |                      |
- kirimasim.introspect (M3)    VPI static objects (M2)   kirimasim inspect --format=json (M1)
-          |                            |                      |
-          +------------------- introspection model (M1) ------+
-                                       |
-                        slang elaboration (InstanceSymbol, PortSymbol, ...)
-```
+![slang のエラボレーションの結果から作る 1 つの照会モデルと、その見え方である inspect、保存したデータベース、Python ライブラリ、VPI の静的オブジェクト。](../diagrams/p8-design-model.ja.svg)
 
 モデルの型には slang の型を出しません。ビルダーが slang のシンボルからモデルを作ります。`kernel` は slang に依存してはならない（`CLAUDE.md` の「ライブラリの依存の規則」）ので、こうしておけば M2 でカーネルの VPI ホストがモデルを使えます。M2 でモデルをカーネルへどう渡すか（たとえば、driver が埋めるカーネル側の表）は、M2 の提案書で決めます。
 

@@ -27,15 +27,7 @@ Users write scripts for this in Python. kirimasim does not embed Tcl or any othe
 
 ## Layers
 
-```text
- user scripts (Python)        C plugins, cocotb (M2)        CI, jq
-          |                            |                      |
- kirimasim.introspect (M3)    VPI static objects (M2)   kirimasim inspect --format=json (M1)
-          |                            |                      |
-          +------------------- introspection model (M1) ------+
-                                       |
-                        slang elaboration (InstanceSymbol, PortSymbol, ...)
-```
+![One introspection model, built from slang's elaboration; inspect, the saved database, the Python library and the VPI static objects are views of it.](../diagrams/p8-design-model.svg)
 
 The model's types do not mention slang. A builder fills them from slang's symbols. This keeps the model usable by the kernel's VPI host in M2, as `kernel` must not depend on slang (`CLAUDE.md`, "Rules of library dependencies"). How M2 hands the model to the kernel (for example, a kernel-side table that the driver fills) is decided in the M2 proposal.
 

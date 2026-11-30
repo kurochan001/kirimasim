@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="470" viewBox="0 0 960 470" role="img" aria-labelledby="title desc" xml:lang="ja">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">どこで終わっても、実行ごとに 1 つの結果ファイル</title>
+  <desc id="desc">実行は、コマンドライン、構文解析とエラボレーション、SIR の作成、ネイティブモデルのビルド、シミュレーションを通る。どこで終わっても、段階を記した kirimasim.result/1 の結果ファイルを 1 つ書き、kirimasim-regress がそれを読む。</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans", "Noto Sans CJK JP", sans-serif; fill: #1e293b; }
+    .heading { font-size: 21px; font-weight: 650; }
+    .subtitle { font-size: 14px; fill: #475569; }
+    .node-title { font-size: 17px; font-weight: 650; }
+    .body { font-size: 15px; }
+    .small { font-size: 13px; }
+    .label { font-size: 13px; fill: #475569; }
+    .panel { font-size: 15px; font-weight: 650; fill: #334155; }
+    .arrow { fill: none; stroke: #475569; stroke-width: 1.6; }
+    .dashed { fill: none; stroke: #475569; stroke-width: 1.6; stroke-dasharray: 6 4; }
+  </style>
+  <rect width="960" height="470" fill="#ffffff"/>
+  <text x="24" y="30" class="heading" text-anchor="start">どこで終わっても、実行ごとに 1 つの結果ファイル</text>
+  <text x="24" y="54" class="subtitle" text-anchor="start">P10 M1：--result=&lt;file&gt;、形式は kirimasim.result/1（CLI.md 2.8）</text>
+  <g class="node" id="n1">
+  <rect x="24" y="88" width="164" height="74" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="106.0" y="115" class="node-title" text-anchor="middle">コマンドライン</text>
+  <text x="106.0" y="140" class="body" text-anchor="middle">オプション</text>
+  </g>
+  <path d="M 188 125 L 208 125" class="arrow"/>
+  <polygon points="208.0,125.0 198.0,120.0 198.0,130.0" fill="#475569"/>
+  <path d="M 106 162 L 106 232" class="dashed"/>
+  <polygon points="106.0,232.0 101.0,222.0 111.0,222.0" fill="#475569"/>
+  <text x="114" y="202" class="label" text-anchor="start">終了コード 2 *</text>
+  <g class="node" id="n2">
+  <rect x="208" y="88" width="164" height="74" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="290.0" y="115" class="node-title" text-anchor="middle">構文解析</text>
+  <text x="290.0" y="140" class="body" text-anchor="middle">とエラボレーション</text>
+  </g>
+  <path d="M 372 125 L 392 125" class="arrow"/>
+  <polygon points="392.0,125.0 382.0,120.0 382.0,130.0" fill="#475569"/>
+  <path d="M 290 162 L 290 232" class="arrow"/>
+  <polygon points="290.0,232.0 285.0,222.0 295.0,222.0" fill="#475569"/>
+  <text x="298" y="202" class="label" text-anchor="start">終了コード 2 か 3</text>
+  <g class="node" id="n3">
+  <rect x="392" y="88" width="164" height="74" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="474.0" y="115" class="node-title" text-anchor="middle">SIR を作る</text>
+  <text x="474.0" y="140" class="body" text-anchor="middle">下ろして検証</text>
+  </g>
+  <path d="M 556 125 L 576 125" class="arrow"/>
+  <polygon points="576.0,125.0 566.0,120.0 566.0,130.0" fill="#475569"/>
+  <path d="M 474 162 L 474 232" class="arrow"/>
+  <polygon points="474.0,232.0 469.0,222.0 479.0,222.0" fill="#475569"/>
+  <text x="482" y="202" class="label" text-anchor="start">終了コード 2 か 3</text>
+  <g class="node" id="n4">
+  <rect x="576" y="88" width="164" height="74" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="658.0" y="115" class="node-title" text-anchor="middle">ネイティブモデル</text>
+  <text x="658.0" y="140" class="body" text-anchor="middle">第 2 層のビルド</text>
+  </g>
+  <path d="M 740 125 L 760 125" class="arrow"/>
+  <polygon points="760.0,125.0 750.0,120.0 750.0,130.0" fill="#475569"/>
+  <path d="M 658 162 L 658 232" class="arrow"/>
+  <polygon points="658.0,232.0 653.0,222.0 663.0,222.0" fill="#475569"/>
+  <text x="666" y="202" class="label" text-anchor="start">終了コード 2 か 3</text>
+  <g class="node" id="n5">
+  <rect x="760" y="88" width="164" height="74" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="842.0" y="115" class="node-title" text-anchor="middle">シミュレーション</text>
+  <text x="842.0" y="140" class="body" text-anchor="middle">実行</text>
+  </g>
+  <path d="M 842 162 L 842 232" class="arrow"/>
+  <polygon points="842.0,232.0 837.0,222.0 847.0,222.0" fill="#475569"/>
+  <text x="850" y="202" class="label" text-anchor="start">終わった理由</text>
+  <g class="node" id="n6">
+  <rect x="24" y="232" width="900" height="108" rx="7" fill="#fffbeb" stroke="#b7791f" stroke-width="1.3"/>
+  <text x="474.0" y="259" class="node-title" text-anchor="middle">--result=&lt;file&gt;   kirimasim.result/1</text>
+  <text x="474.0" y="284" class="small" text-anchor="middle">実行を終えた段階、終了コード、$info・$warning・$error・$fatal とアサーションの失敗の数、</text>
+  <text x="474.0" y="302" class="small" text-anchor="middle">最初のエラー（メッセージ、時刻、ソース位置、スコープ）、書いたファイル（波形、カバレッジ）、</text>
+  <text x="474.0" y="320" class="small" text-anchor="middle">同じ入力でも実行ごとに違う欄（実時間、CPU 時間）は、1 つのオブジェクトにまとめる</text>
+  </g>
+  <path d="M 474 340 L 474 380" class="arrow"/>
+  <polygon points="474.0,380.0 469.0,370.0 479.0,370.0" fill="#475569"/>
+  <g class="node" id="n7">
+  <rect x="264" y="380" width="420" height="70" rx="7" fill="#ecfdf5" stroke="#137269" stroke-width="1.3"/>
+  <text x="474.0" y="407" class="node-title" text-anchor="middle">kirimasim-regress</text>
+  <text x="474.0" y="432" class="body" text-anchor="middle">計画、並列実行、Excel の報告書、トリアージ</text>
+  </g>
+  <g class="node" id="n8">
+  <rect x="24" y="380" width="220" height="70" rx="7" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.3"/>
+  <text x="134.0" y="404" class="small" text-anchor="middle">一時的な名前で書き、</text>
+  <text x="134.0" y="422" class="small" text-anchor="middle">完成したら名前を変える</text>
+  </g>
+  <g class="node" id="n9">
+  <rect x="704" y="380" width="220" height="70" rx="7" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.3"/>
+  <text x="814.0" y="404" class="small" text-anchor="middle">* --result の場所が分から</text>
+  <text x="814.0" y="422" class="small" text-anchor="middle">ない誤りでは書かない</text>
+  </g>
+</svg>

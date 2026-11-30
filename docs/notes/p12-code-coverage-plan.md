@@ -43,6 +43,8 @@ P5.5 is named "Coverage" in the [table of P5 milestones](p4-performance-proposal
 10. **No goals and no exclusions in the simulator.** kirimasim reports every point. Goals and exclusions belong to a verification plan, and the simulator holds no knowledge of one (`CLAUDE.md`, "Do not put knowledge of the test suite in the simulator"). kirimasim reads no coverage pragmas from comments.
 11. **kirimasim's own definitions.** The definition of each metric is written in kirimasim's specification, and the file names the version of the definitions. The standard has a clause on code coverage with system functions and VPI access; what it fixes about the metrics themselves was not checked for this note (see "Not confirmed"). Where the standard fixes nothing, a definition is a rule of the specification. Ideas come only from the sources that `CLAUDE.md` allows, and kirimasim's numbers are not compared with those of another simulator.
 
+![front puts a table of points in SIR, the tiers only count, the Context holds the counts, one coverage file also takes functional coverage, and kirimasim-regress merges and reports.](../diagrams/p12-coverage-flow.svg)
+
 ## The kinds (drafts)
 
 The exact rule of each kind is written in the proposal of its milestone and approved there. The table is the starting point. The names of the kinds are drafts that follow the words of kirimasim-regress's plan.

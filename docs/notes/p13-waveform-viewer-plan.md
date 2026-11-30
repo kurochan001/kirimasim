@@ -15,6 +15,8 @@ Surfer is an open-source waveform viewer under the EUPL-1.2. It reads VCD, FST a
 
 P13 uses these in the order of what each needs: the files that exist today (M1); WCP from Python, so that a script or kirimasim-regress opens a waveform at the right place (M2); a viewer that follows a run paused through P9 (M3); and a live view through CDSP (M4).
 
+![Three links between kirimasim and Surfer: waveform files, a Python WCP client, and a bridge that is a P9 client and a CDSP server.](../diagrams/p13-surfer-links.svg)
+
 ## What exists
 
 - `--wave` writes VCD, and FST through libfst (MIT, at a pinned commit; `THIRD_PARTY_NOTICES.md`), with interface and program scopes, aliases, filters, glitch output and the dump controls (README, "Current status"; [FST execution](fst-execution.md)).

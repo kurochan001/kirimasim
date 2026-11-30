@@ -28,6 +28,16 @@ renderer, external fonts or scripts.
 - [0.2.0 and Icarus on 25 fixed workloads](simulation-speed-0.2.0-daily25.svg) shows speedup for the default four-state VM. [Per-workload timings and conditions](../BENCHMARKS.md#v020-daily25)
 - [Simulation speed on 25 workloads](simulation-speed-0.1.3-daily25.svg) plots Icarus Δ divided by kirimasim 0.1.3 Δ. The [benchmark table](../BENCHMARKS.md#v013-daily25) gives the timings, definition of Δ and measurement conditions.
 
+Figures of the plans P8 to P14 show what each plan proposes or has approved, not existing behavior; where a figure and its plan differ, the plan holds.
+
+- [One design model, several views](p8-design-model.svg): the introspection model and its outputs in the [P8 plan](../notes/p8-design-introspection-plan.md#layers).
+- [Controlling a run through a protocol](p9-control-protocol.svg): clients, the socket, the command queue and the pause points of the [P9 plan](../notes/p9-simulation-control-plan.md).
+- [One result file per run](p10-result-file.svg): the stages that write `kirimasim.result/1`, read by kirimasim-regress, in the [P10 plan](../notes/p10-regression-outputs-plan.md).
+- [Branches and the first difference](p11-checkpoint-branches.svg): branches from a checkpoint and per-slot digests in the [P11 plan](../notes/p11-checkpoint-triage-plan.md).
+- [Code coverage flow](p12-coverage-flow.svg): where points are decided and counted, and the one coverage file, in the [P12 plan](../notes/p12-code-coverage-plan.md).
+- [kirimasim and Surfer](p13-surfer-links.svg): waveform files, the WCP client and the CDSP bridge of the [P13 plan](../notes/p13-waveform-viewer-plan.md).
+- [Integrated debug view](p14-debug-architecture.svg): the VS Code extension, the Python service and what it reaches, in the [P14 plan](../notes/p14-integrated-debug-plan.md).
+
 Maintain the `.svg` and `.ja.svg` versions together. Keep the same connections,
 ownership and scope in both languages. Edit labels and coordinates directly;
 keep the root `viewBox`, arrow-line/head coordinates, accessible `title`/`desc`

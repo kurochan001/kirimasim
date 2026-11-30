@@ -25,6 +25,16 @@
 - [0.2.0 と Icarus の固定25回路比較](simulation-speed-0.2.0-daily25.ja.svg)は通常設定の4状態 VM の速度倍率を示します。[実測値と測定条件](../BENCHMARKS.ja.md#v020-daily25)
 - [25回路でのシミュレーション速度比較](simulation-speed-0.1.3-daily25.ja.svg)は、IcarusのΔをkirimasim 0.1.3のΔで割った値を示します。Δの定義と各回路の測定値・条件は[ベンチマーク表](../BENCHMARKS.ja.md#v013-daily25)にあります。
 
+P8〜P14 の計画の図は、各計画が提案している、または承認された内容を示すもので、今の動作ではありません。図と計画が食い違うときは計画に従います。
+
+- [1 つのデザインモデルと、いくつかの見え方](p8-design-model.ja.svg)：[P8 計画](../notes/p8-design-introspection-plan.ja.md#層の構成)の照会モデルとその出力。
+- [プロトコルによる実行の制御](p9-control-protocol.ja.svg)：[P9 計画](../notes/p9-simulation-control-plan.ja.md)のクライアント、ソケット、命令のキュー、止まれる位置。
+- [実行ごとに 1 つの結果ファイル](p10-result-file.ja.svg)：[P10 計画](../notes/p10-regression-outputs-plan.ja.md)の、`kirimasim.result/1` を書く段階と、それを読む kirimasim-regress。
+- [分岐と最初の違い](p11-checkpoint-branches.ja.svg)：[P11 計画](../notes/p11-checkpoint-triage-plan.ja.md)のチェックポイントからの分岐と、スロットごとのダイジェスト。
+- [コードカバレッジの流れ](p12-coverage-flow.ja.svg)：[P12 計画](../notes/p12-code-coverage-plan.ja.md)の、点を決める所と数える所、1 つのカバレッジのファイル。
+- [kirimasim と Surfer](p13-surfer-links.ja.svg)：[P13 計画](../notes/p13-waveform-viewer-plan.ja.md)の波形ファイル、WCP のクライアント、CDSP のブリッジ。
+- [統合デバッグ表示](p14-debug-architecture.ja.svg)：[P14 計画](../notes/p14-integrated-debug-plan.ja.md)の VS Code の拡張機能、Python のサービスと、そのつなぎ先。
+
 `.svg`と`.ja.svg`を一緒に保守し、接続・所有関係・範囲を合わせます。ラベルと座標を直接編集し、
 ルートの`viewBox`、矢印の線と先端の座標、アクセシビリティ用の`title`・`desc`、埋込み先の代替テキストを
 整合させてください。編集後は、日本語の代替フォントを含めて文字と線の表示を確認します。

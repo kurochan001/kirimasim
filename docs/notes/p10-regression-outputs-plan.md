@@ -10,6 +10,8 @@ Running a verification plan's tests in parallel and writing an Excel verificatio
 
 P10 in kirimasim is small: it makes kirimasim's outputs stable and machine-readable, so that such a tool reads documented files instead of parsing messages written for people.
 
+![Every stage of a run, from the command line to the simulation, ends with the same result file, which kirimasim-regress reads.](../diagrams/p10-result-file.svg)
+
 ## What exists
 
 - Exit codes and reasons for ending are fixed (CLI.md 5, SCHEDULER_SPEC 16.2).

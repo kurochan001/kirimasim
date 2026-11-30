@@ -27,6 +27,8 @@ kirimasim has or plans the layers underneath: the design database of [P8](p8-des
 | Tracing through time | From a wrong value back across clock edges to its cause | M5 |
 | State machine view | States and transitions drawn from the design, with the waveform's state sequence | Out of scope; a separate proposal |
 
+![The VS Code extension is the user interface; a Python service opens the design database, reads waveforms, talks to a paused run and is the one WCP client of Surfer.](../diagrams/p14-debug-architecture.svg)
+
 ## What exists
 
 - P8 (proposed) defines `kirimasim inspect`, a saved design database (JSON with a fingerprint of its inputs, M1b) and a Python library in `python/kirimasim/introspect/`. Drivers and loads inside a module are out of its scope.

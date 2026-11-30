@@ -10,6 +10,8 @@ P9 lets a user control a running simulation interactively and from scripts: see 
 
 Today kirimasim has no interactive debugger. SCHEDULER_SPEC 16.2 says so, and `$stop` ends the run, or with `--stop=ignore` goes on (`--stop=finish|ignore|error`, CLI.md 2.2). VPI already dispatches `cbStartOfSimulation`, `cbEndOfSimulation`, `cbValueChange`, `cbNextSimTime`, `cbAfterDelay`, `cbReadWriteSynch` and `cbReadOnlySynch`, and `vpi_control` accepts `vpiStop` and `vpiFinish`, both of which end the run (`src/kernel/vpi_api.cpp`).
 
+![Clients send commands over an owner-only socket, one JSON object per line; the driver carries them to a queue in the Context, and the kernel takes them only at pause points.](../diagrams/p9-control-protocol.svg)
+
 ## Decisions
 
 1. Control goes through a protocol, not an embedded interpreter. kirimasim accepts commands on a socket; a Python library sends them. kirimasim's binary links no Python and no Tcl, and the client's Python version does not matter. This follows P8's choice not to embed an interpreter.

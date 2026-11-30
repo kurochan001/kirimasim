@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="490" viewBox="0 0 960 490" role="img" aria-labelledby="title desc" xml:lang="ja">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">エラボレーションしたデザインの 1 つのモデルと、いくつかの見え方</title>
+  <desc id="desc">ビルダーが slang のエラボレーションの結果から 1 つの照会モデルを作る。inspect コマンド、指紋付きの保存したデータベース、Python ライブラリ、VPI の静的オブジェクトは、そのモデルの見え方で、ライブラリは指紋が合う間、保存したデータベースを使い回す。</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans", "Noto Sans CJK JP", sans-serif; fill: #1e293b; }
+    .heading { font-size: 21px; font-weight: 650; }
+    .subtitle { font-size: 14px; fill: #475569; }
+    .node-title { font-size: 17px; font-weight: 650; }
+    .body { font-size: 15px; }
+    .small { font-size: 13px; }
+    .label { font-size: 13px; fill: #475569; }
+    .panel { font-size: 15px; font-weight: 650; fill: #334155; }
+    .arrow { fill: none; stroke: #475569; stroke-width: 1.6; }
+    .dashed { fill: none; stroke: #475569; stroke-width: 1.6; stroke-dasharray: 6 4; }
+  </style>
+  <rect width="960" height="490" fill="#ffffff"/>
+  <text x="24" y="30" class="heading" text-anchor="start">エラボレーションしたデザインの 1 つのモデルと、いくつかの見え方</text>
+  <text x="24" y="54" class="subtitle" text-anchor="start">P8（提案）：どの出力も 1 つのモデルの見え方で、独自の規則を持たない</text>
+  <g class="node" id="n1">
+  <rect x="24" y="100" width="200" height="130" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="124.0" y="127" class="node-title" text-anchor="middle">kirimasim inspect</text>
+  <text x="124.0" y="152" class="body" text-anchor="middle">--format=json (M1)</text>
+  <text x="124.0" y="172" class="body" text-anchor="middle">テキストと JSON</text>
+  <text x="124.0" y="192" class="body" text-anchor="middle">CI や jq から</text>
+  </g>
+  <g class="node" id="n2">
+  <rect x="257" y="100" width="200" height="130" rx="7" fill="#fffbeb" stroke="#b7791f" stroke-width="1.3"/>
+  <text x="357.0" y="127" class="node-title" text-anchor="middle">保存したデータベース</text>
+  <text x="357.0" y="152" class="body" text-anchor="middle">--depth=all -o (M1b)</text>
+  <text x="357.0" y="172" class="body" text-anchor="middle">入力の指紋付きの JSON</text>
+  <text x="357.0" y="192" class="body" text-anchor="middle">合う間は使い回す</text>
+  </g>
+  <g class="node" id="n3">
+  <rect x="490" y="100" width="200" height="130" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="590.0" y="127" class="node-title" text-anchor="middle">kirimasim.introspect</text>
+  <text x="590.0" y="152" class="body" text-anchor="middle">Python ライブラリ（M3）</text>
+  <text x="590.0" y="172" class="body" text-anchor="middle">Design, Instance, Port</text>
+  <text x="590.0" y="192" class="body" text-anchor="middle">利用者のスクリプトから</text>
+  </g>
+  <g class="node" id="n4">
+  <rect x="723" y="100" width="200" height="130" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="823.0" y="127" class="node-title" text-anchor="middle">VPI</text>
+  <text x="823.0" y="152" class="body" text-anchor="middle">静的オブジェクト（M2）</text>
+  <text x="823.0" y="172" class="body" text-anchor="middle">C プラグインと</text>
+  <text x="823.0" y="192" class="body" text-anchor="middle">cocotb から</text>
+  </g>
+  <path d="M 457 165 L 490 165" class="arrow"/>
+  <polygon points="490.0,165.0 480.0,160.0 480.0,170.0" fill="#475569"/>
+  <path d="M 124 290 L 124 230" class="arrow"/>
+  <polygon points="124.0,230.0 119.0,240.0 129.0,240.0" fill="#475569"/>
+  <path d="M 357 290 L 357 230" class="arrow"/>
+  <polygon points="357.0,230.0 352.0,240.0 362.0,240.0" fill="#475569"/>
+  <path d="M 590 290 L 590 230" class="arrow"/>
+  <polygon points="590.0,230.0 585.0,240.0 595.0,240.0" fill="#475569"/>
+  <path d="M 823 290 L 823 230" class="arrow"/>
+  <polygon points="823.0,230.0 818.0,240.0 828.0,240.0" fill="#475569"/>
+  <g class="node" id="n5">
+  <rect x="24" y="290" width="900" height="84" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="474.0" y="317" class="node-title" text-anchor="middle">照会モデル（M1）</text>
+  <text x="474.0" y="342" class="body" text-anchor="middle">インスタンス、ポート、内側と外側の接続、範囲、上書き後のパラメータ、typespec。slang の型は出さない</text>
+  </g>
+  <path d="M 304 410 L 304 374" class="arrow"/>
+  <polygon points="304.0,374.0 299.0,384.0 309.0,384.0" fill="#475569"/>
+  <text x="314" y="398" class="label" text-anchor="start">ビルダー</text>
+  <g class="node" id="n6">
+  <rect x="24" y="410" width="560" height="60" rx="7" fill="#ecfdf5" stroke="#137269" stroke-width="1.3"/>
+  <text x="304.0" y="437" class="node-title" text-anchor="middle">slang のエラボレーション</text>
+  </g>
+  <text x="304" y="459" class="label" text-anchor="middle">InstanceSymbol, PortSymbol, ...</text>
+  <g class="node" id="n7">
+  <rect x="604" y="410" width="320" height="60" rx="7" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.3"/>
+  <text x="764.0" y="437" class="node-title" text-anchor="middle">同じ名前を使う後のフェーズ</text>
+  </g>
+  <text x="764" y="459" class="label" text-anchor="middle">P9, P12, P13, P14</text>
+</svg>

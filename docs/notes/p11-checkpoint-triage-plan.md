@@ -17,6 +17,8 @@ The triage workflows that use these features (grouping failures, rerunning with 
 - Cutting down the cause: from one checkpoint, run branches that differ in a forced or deposited value, a plusarg, or the seed of later randomization, and see which branches still fail.
 - Finding the first difference: compare the per-slot digests of a passing and a failing run (or of two RTL versions, or of tier 1 and tier 2) to find the first time slot where their states differ, then look only there.
 
+![Branches restored from a checkpoint at time T, each with one change, and the per-slot digests of a passing and a failing run that differ first at one time slot.](../diagrams/p11-checkpoint-branches.svg)
+
 ## Why it is feasible in kirimasim
 
 - All state belongs to the Context; there are no mutable globals, statics or singletons (`CLAUDE.md`, "C++ versions and prohibitions"). Saving the Context therefore saves the simulation, with the exceptions listed under "External state".
