@@ -227,6 +227,46 @@ after suspension in separate normal and comparison runs. Also exercise
 wrong service version, invalid site/token or argument count, no-argument
 calls, cancellation and independent Contexts.
 
+### Ordinary bodies that wait in generated code (pillar 1)
+
+**Scope.** A generated body may enter its own waits when its process row
+is an `initial`, a top-level `always` (kind `general`) that is not armed
+before start, or a fork branch. Admit `wait.delay` with a constant delay
+that fits in 64 bits after the SIR conversion (X or Z gives zero), and
+`wait.event` with exactly one item: a slot range at a fixed position with
+any edge, without `iff`, expression watch or named event. Every cycle of
+the control flow passes through such a wait: without the waits'
+continuation edges the blocks are acyclic, and all their instructions
+together stay within `--max-steps`. No two waits name the same
+continuation block. Frame rows, instructions and operands are those the
+ordinary generator already supports. Scope markers (disable targets),
+system tasks, named events, `wait.cond`, fork and the other transfers keep
+the whole process on the VM. A body that calls a waiting task keeps the
+rules of case 1a. Choose the VM at bind time, before any effect.
+
+**Execution.** At a wait the body stores one plus the continuation block
+as its continuation, registers that wait once through the base table
+(`wait_delay` or `wait_event`) and returns `KIRIMA_WAITING`; no effect
+follows the registration. On wake the host resumes the same activation.
+The body consumes the token and continues at that block in the same
+process, thread set and dispatch. Every branch takes the process service's
+interrupt checkpoint, as tier 1 does at its branches (RUNTIME_ABI 4.4).
+A zero delay resumes in the Inactive region, as on the VM. Kill, `disable`
+of an enclosing fork group and `disable fork` cancel the wait and dispose
+the activation once (RUNTIME_ABI 4.3).
+
+**Checking.** Under `--tier-check` compare every entry from identical
+state: ordered writes and NBAs, frame values, branch checkpoints and the
+boundary. At a wait also compare its kind, the delay in ticks or the item
+(slot, elements, bits and edge) and the continuation token. Only the
+committed VM registers the wait; the shadow records it. A mismatch fails
+the check. Acceptance replays VM, native and native with `--tier-check`
+from one saved SIR in both state modes. It requires generated entries
+before and after waits in separate normal and comparison runs, and covers
+X/Z locals held across waits, overlapping NBAs within and across
+processes, a `#0` resumption, cancellation, independent Contexts and the
+unsupported shapes above.
+
 ### Ordinary generated blocking variable stores (P4)
 
 **Scope.** Decide at each blocking store in the original instruction order.

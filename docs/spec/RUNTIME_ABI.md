@@ -785,6 +785,23 @@ restarts the caller at its entry. The host calls a registered disposer
 once after the last use, including on cancellation. Neither a VM frame
 pointer nor a process from another Context is an argument to this service.
 
+#### Generated bodies that enter their own waits (P4)
+
+A generated resume function of a mixed module may enter a wait itself:
+it calls the table's `wait_delay` or `wait_event` once, just before it
+returns `KIRIMA_WAITING` (4.2). Its continuation then holds one plus the
+SIR block at which it resumes, the encoding of the service 22 return
+token; zero denotes the entry. The host accepts `KIRIMA_WAITING` without
+an outstanding task call only with such a token of a verified wait,
+records that block as the process's resume position, and fails the run on
+any other token. Right after the return it takes the kernel's
+delay-overflow mark and, if set, reports the VM's design error at that
+wait. Under `--tier-check` the committed VM decides the position and the
+host stores the token from it. The table's `wait_event` registers through
+the same scheduler entry as the VM's event control, including the
+cancellation when the run is ending and the resource-limit path on
+allocation failure. No service, table field or descriptor changes.
+
 ### 4.4 Errors and stopping
 
 - The boundary's functions return errors as values. The details of an error (ID, message, source position) are put in the Context, where the driver takes them out.
