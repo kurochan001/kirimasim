@@ -184,7 +184,8 @@ endmodule
             assert len(new) == 1, new
             path, = new
             text = path.read_text()
-            assert text.count("{{KIRIMA_MODEL_PROCESS,") == 2
+            # The two always @* bodies and the initial's lone #1 entry.
+            assert text.count("{{KIRIMA_MODEL_PROCESS,") == 3
             assert ("const int receipt=" in text) == bool(checked)
             cached[checked] = (path, modules[path])
         assert len(modules) == 2, modules
@@ -749,7 +750,7 @@ def tier_report(exe, work):
 endmodule
 """)
     rows, _ = profile("--tier=native", ordinary)
-    generated, = (r for r in rows if r["native_calls"])
+    generated, = (r for r in rows if r["name"] == "top.always0" and r["native_calls"])
     assert generated["island"] is None and "kind" in generated["exclusions"]
     assert generated["generation"] == "available" and generated["vm_entries"] == 0
     rows, _ = profile("--tier=auto", f"--cxx={work/'missing-compiler'}", ordinary)
@@ -767,7 +768,8 @@ endmodule
 endmodule
 """)
     idle_rows, _ = profile("--tier=native", idle)
-    unused, = (r for r in idle_rows if r["generation"] == "available")
+    unused, = (r for r in idle_rows
+               if r["name"] == "top.always_ff0" and r["generation"] == "available")
     assert unused["native_calls"] == unused["vm_entries"] == 0
 
     for flags in [("parse",), ("--dump-sir=1",), ("--dump-sir",), ("--race-check=1",)]:
@@ -842,9 +844,15 @@ endmodule
     assert row["vm_entries"] == 2 and row["vm_instructions"] % 2 == 0
     steps = row["vm_instructions"] // 2
     low = (f"--max-steps={steps - 1}", "--stats=json")
-    ref, _ = execute(source, "--tier=vm", *low, code=5)
+    ref, ref_row = execute(source, "--tier=vm", *low, code=5)
     output, row = execute(source, "--tier=native", *low, code=5)
-    assert output == ref and row["rejection"] == "step-budget", row
+    # The initial's lone delay segments may run in generated code, so compare
+    # the interpreter count of the limited process, not of the design.
+    def logical(stdout):
+        *lines, stats = stdout.splitlines()
+        return lines, {k: v for k, v in json.loads(stats).items() if k != "vm.instrs"}
+    assert logical(output) == logical(ref) and row["rejection"] == "step-budget", row
+    assert row["vm_instructions"] == ref_row["vm_instructions"], (row, ref_row)
 
     unsafe = (
         text.replace("logic [31:0] i;", "logic [31:0] i, limit = 4;").replace("i < 4", "i < limit"),
@@ -905,9 +913,14 @@ endmodule
             output, got, row = execute(arg, tier, *flags)
             assert output == ref and row[field] == vm["vm_entries"], row
             assert all(got[k] == stats[k] for k in ("slot.writes", "slot.changes", "sim.end_time"))
-    ref, stats, _ = execute(source, "--tier=vm", "--max-steps=25", code=5)
+    ref, stats, ref_row = execute(source, "--tier=vm", "--max-steps=25", code=5)
     result, got, row = execute(source, "--tier=native", "--max-steps=25", code=5)
-    assert (result, got) == (ref, stats) and row["rejection"] == "step-budget", row
+    # The initial's lone delay segments may run in generated code, so compare
+    # the interpreter count of the limited process, not of the design.
+    logical = lambda s: {k: v for k, v in s.items() if k != "vm.instrs"}
+    assert (result, logical(got)) == (ref, logical(stats)), row
+    assert row["rejection"] == "step-budget", row
+    assert row["vm_instructions"] == ref_row["vm_instructions"], (row, ref_row)
 
     # An exit from inside the body, a second counter write and a nested loop
     # each invalidate the single-entry region or the counted induction.
@@ -916,9 +929,11 @@ endmodule
                  "begin " + statement + " i = i + 1; end",
                  "for (int unsigned j = 0; j < 2; j++) " + statement):
         source.write_text(text.replace(statement, body))
-        ref, stats, _ = execute(source, "--tier=vm")
+        ref, stats, ref_row = execute(source, "--tier=vm")
         output, got, row = execute(source, "--tier=native")
-        assert output == ref and stats == got and row["vm_entries"] and not row["native_calls"], row
+        assert output == ref and logical(stats) == logical(got), row
+        assert row["vm_entries"] and not row["native_calls"], row
+        assert row["vm_instructions"] == ref_row["vm_instructions"], (row, ref_row)
 
 
 def scalar_function_calls(exe, work, checkpoint_host):
@@ -982,10 +997,14 @@ endmodule
     row, = members
     assert row["vm_entries"] == 1
     low = f"--max-steps={row['vm_instructions'] - 3}"
-    ref, base, _ = execute("--tier=vm", 4, low, code=5)
+    ref, base, vm_rows = execute("--tier=vm", 4, low, code=5)
     got, stats, rows = execute("--tier=native", 4, low, code=5)
-    assert got == ref and stats == base and base["nba.scheduled"] == 1
+    # The initial's lone delay segments may run in generated code, so compare
+    # the interpreter count of the step-limited member, not of the design.
+    logical = lambda s: {k: v for k, v in s.items() if k != "vm.instrs"}
+    assert got == ref and logical(stats) == logical(base) and base["nba.scheduled"] == 1
     assert rows[0]["rejection"] == "step-budget"
+    assert rows[0]["vm_instructions"] == vm_rows[0]["vm_instructions"]
 
     # Put the calls inside a split caller. A stopped callee must return
     # through its part before the second NBA can be issued.
@@ -1027,7 +1046,10 @@ endmodule
             reference = result.stdout, warnings
         else:
             assert (result.stdout, warnings) == reference
-            assert all(json.loads(line)["native_calls"] == 0 for line in report.read_text().splitlines())
+            # The callee keeps its island caller on the VM; the initial's
+            # lone delay segments may still run in generated code.
+            rows = [json.loads(line) for line in report.read_text().splitlines()]
+            assert all(r["native_calls"] == 0 for r in rows if r["island"] is not None)
 
 
 def bounded_frame_loops(exe, work, checkpoint_host):

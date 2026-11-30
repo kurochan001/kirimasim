@@ -75,7 +75,8 @@ int main(int argc, char** argv) {
     check(model && model->service_count == 1 &&
           query(model->services[0].id, model->services[0].version));
     if (function) {
-        check(model->body_count == 1);
+        // The island member comes first; the initial's delay segments follow.
+        check(model->body_count == 2);
         const auto& body = model->bodies[0];
         for (unsigned input : {0U, 1U}) {
             Host reference;

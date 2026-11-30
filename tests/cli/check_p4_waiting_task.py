@@ -90,8 +90,10 @@ def check_two_calls(binary, directory):
                 expected = [f"1 {int(immediate)}", f"5 2 {held} {7 if copy_out else 0}"]
                 if lines != expected:
                     raise ValueError(f"{variant} {state} {mode}: expected {expected}, got {lines}")
-                rows = [json.loads(line) for line in report.read_text().splitlines()]
-                calls = sum(row["native_calls"] + row["check_native_calls"] for row in rows)
+                rows = {row["name"]: row
+                        for row in map(json.loads, report.read_text().splitlines())}
+                caller = rows["top.initial0"]
+                calls = caller["native_calls"] + caller["check_native_calls"]
                 # A synchronous call continues inside one generated invocation. The checker
                 # starts a fresh shadow segment after each call, even a synchronous one.
                 entries = 0 if mode == "vm" or copy_out else 3 - int(immediate and mode == "native")

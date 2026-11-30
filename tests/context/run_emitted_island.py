@@ -177,7 +177,8 @@ endmodule
 """)
         assert not subprocess.check_output([exe, ordinary, "islands-only"])
         emitted = subprocess.check_output([exe, ordinary, "emit"])
-        assert emitted.count(b"{{KIRIMA_MODEL_PROCESS,") == 2
+        # The two always @* bodies and the initial's lone #1 entry.
+        assert emitted.count(b"{{KIRIMA_MODEL_PROCESS,") == 3
         source.write_bytes(emitted)
         build()
         reference = evaluate(ordinary, "vm")
