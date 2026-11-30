@@ -285,6 +285,51 @@ def check_vpi(exe, work, compiler):
             assert runs[tier]["regions"] == [], (state, tier, runs[tier]["regions"])
 
 
+def check_interrupt(exe, work):
+    # SIGINT is taken at the same boundaries inside a fused batch as on the
+    # per-member path: after each member (SCHEDULER_SPEC 16.2). A compiler
+    # wrapper raises the driver's flag as the generated batch starts, so the
+    # request arrives during the first member of the first fused batch. The
+    # run ends with that member's effects published and none of the others'.
+    compiler = work / "interrupting-c++"
+    compiler.write_text(f"#!{sys.executable}\n" + """
+from pathlib import Path
+import os
+import sys
+for arg in sys.argv[1:]:
+    if arg.endswith("model.cpp"):
+        path = Path(arg)
+        text = path.read_text()
+        entry = "    const auto* interrupt = batch.interrupt;\\n"
+        raise_flag = "    if (interrupt) *const_cast<volatile sig_atomic_t*>(interrupt) = 1;\\n"
+        if text.count(entry) == 1:
+            path.write_text(text.replace(entry, entry + raise_flag))
+os.execvp("c++", ["c++", *sys.argv[1:]])
+""")
+    compiler.chmod(0o700)
+    name = "interrupt"
+    source = work / f"{name}.sv"
+    # The initial stays alive past the batch at 1 ns, so that batch is fused.
+    source.write_text(CIRCUIT.replace("WAVE", WAVE).replace("OBSERVER", "").replace(
+        "STIMULUS", "initial begin a = 4'b0000; gate = 1; #1 a = 4'b0111; #1 $finish; end"))
+    for state in (2, 4):
+        vm = simulate(exe, work, name, source, state, "--tier=vm")
+        cut = simulate(exe, work, name, source, state, "--tier=native", f"--cxx={compiler}")
+        assert vm["code"] == 0 and cut["code"] == 130, (state, vm, cut)
+        assert "interrupted at 1 ns" in cut["stderr"], cut["stderr"]
+        region, = cut["regions"]
+        assert (region["fused_calls"], region["fused_member_evals"]) == (1, 1), region
+        # The VM's waveform continues the interrupted one, which ends with the
+        # change of mid, with the changes of the three members that did not
+        # run: lo, side and result.
+        header = (work / f"{name}-{state}-tier=vm" / "wave.vcd").read_text().splitlines()
+        ids = {words[4]: words[3] for words in map(str.split, header) if words[:1] == ["$var"]}
+        full, prefix = vm["wave"].splitlines(), cut["wave"].splitlines()
+        assert full[:len(prefix)] == prefix and prefix[-1].split()[-1] == ids["mid"], (full, prefix)
+        rest = [line.split()[-1] for line in full[len(prefix):]]
+        assert sorted(rest) == sorted(ids[n] for n in ("lo", "side", "result")), (rest, ids)
+
+
 def check_cache_modes(exe, work):
     # Each state mode builds its own regular and checking binaries once and
     # reuses them, and neither mode rebuilds the other's.
@@ -322,9 +367,10 @@ def main():
             jobs.append(pool.submit(check_step_limits, exe, work))
             jobs.append(pool.submit(check_vpi, exe, work, args.cc))
             jobs.append(pool.submit(check_cache_modes, exe, work))
+            jobs.append(pool.submit(check_interrupt, exe, work))
             for job in jobs:
                 job.result()
-    print(f"comb observation: {len(CASES)} cases, step limits, VPI and cache modes agree")
+    print(f"comb observation: {len(CASES)} cases, step limits, VPI, cache modes and an interrupt agree")
 
 
 if __name__ == "__main__":

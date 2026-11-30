@@ -22,10 +22,11 @@ The specification states these conditions as categories (CODEGEN_SPEC, P4 sectio
 - **Observers attached at run time fall back per batch.** `@(posedge result[0])` and `forever @(result)` started at 2 ns raise `observer_fallbacks` after fused batches. An `iff` guard is a guard subroutine, so `@(result iff gate)` declines at binding instead.
 - **The time-zero batch takes the ordinary path** (one scheduling fallback). A later batch of the same stimulus is fused. A batch in the step where a process ends also takes the ordinary path, because the ended process's notifications are pending.
 - **Termination.** `$finish` in the step that changes the input ends before the batch; `$finish` after `#0` ends after exactly one fused batch. `--max-steps` bounds one activation (CLI.md 2.6). At every limit below the first one all activations meet, the VM stops with code 5 and binding has declined the region; from that limit on, the region is fused. No step limit can end inside a fused batch.
+- **An interrupt during a fused batch.** The generated batch checks the driver's flag after each member, the boundaries of the per-member path (SCHEDULER_SPEC 16.2). A compiler wrapper raises the flag as the first fused batch starts. The run ends with code 130 after exactly one fused member: the waveform holds that member's change, and the VM's waveform continues it with the changes of the three members that did not run.
 - **A host force during a fused run.** The `fusion-host` mode drives a fused model and a VM model through `vm::Model`, and forces and releases an intermediate through `Scheduler::vpiForce`, the entry VPI uses. While the slot is held, batches take the ordinary path and every member output equals the VM's word for word. A second fused model in another Context keeps fusing throughout. **After the release, the first Context does not fuse again:** `heldOf_` is sized at the first force and is never emptied, so the per-batch check stays true. The results are still correct; the cost is the rest of the run on the ordinary path.
 - **Cache reuse.** For `comb_chain` each state mode builds its regular and checking binaries once and reuses them, both modes fuse, and neither mode rebuilds the other's.
 
-Mutants confirm two of the checks (`tools/mutants.py`): a fused batch that ignores an observer attached at run time loses the observer's line, and a fused batch that ignores a held slot gives the host model a member output that differs from the VM.
+Mutants confirm three of the checks (`tools/mutants.py`): a fused batch that ignores an observer attached at run time loses the observer's line, a fused batch that ignores a held slot gives the host model a member output that differs from the VM, and a batch that takes the interrupt only after its last member publishes all four members.
 
 ## Acceptance cases
 
@@ -34,7 +35,7 @@ Mutants confirm two of the checks (`tools/mutants.py`): a fused batch that ignor
 | 2a observer present or absent | `combinational_group`; the static-observer, waveform and VPI cases of `check_p4_comb_observation.py` | Covered | `--report-fusion` shows a declined design as an empty region list; it does not name the reason. |
 | 2b force/release or VPI on an intermediate | The force and VPI cases of `check_p4_comb_observation.py`; `fusion-host` | Covered | After the first force, the Context does not fuse again (a cost, not a wrong result). |
 | 3a fused acyclic region | `combinational_group`, `fusion_repeated_writes`, `fusion_check_cache`; the time-zero cases | Covered | The time-zero batch is not fused. The specification asks to "preserve time-zero entry"; it does not say whether that batch must be fused. One fused region per design. |
-| 3b observation and ending | `combinational_group`; the attachment, `$finish` and `--max-steps` cases | Mostly | An interrupt inside a fused batch is not tested. The batch is one generated call, and the kernel takes the interrupt after it. |
+| 3b observation and ending | `combinational_group`; the attachment, `$finish`, `--max-steps` and interrupt cases | Covered | None found. |
 | 3c NBAs in contiguous issue runs | `mixed_wait_order`, `aligned_clocked_writes`, `tests/unit/nba_payload_test.cpp` | Not covered | Grouped NBA issue (CODEGEN_SPEC: "Group zero-delay NBA issue from clocked members only in contiguous runs") is not implemented. |
 
 Across the cases: fusion in two independent Contexts is covered by `fusion-host`, and cache reuse in four-state mode by the cache case. SCC components are tested on all three paths (`scc_iterations`, `scc_equal_writes`) but never fused, since binding declines them.
@@ -42,5 +43,4 @@ Across the cases: fusion in two independent Contexts is covered by `fusion-host`
 ## What remains
 
 1. 3c: implement grouped NBA issue for clocked members, then its matrix of issue order, apply order and observation position. This is new work, and its scope should be agreed before it starts.
-2. 3b: an interrupt delivered during a fused batch.
-3. Optional: a reason for each declined design in `--report-fusion`, and fusing again after a release. Neither is needed for correct results.
+2. Optional: a reason for each declined design in `--report-fusion`, and fusing again after a release. Neither is needed for correct results.

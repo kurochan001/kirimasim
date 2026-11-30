@@ -3152,6 +3152,9 @@ MUTANTS = [
      "        }\n        if (!binding.order || proc.done ||"),
     ("kernel: a fused batch writes past a held slot", "src/kernel/sim.cpp",
      "liveNbaEvents_ || !heldOf_.empty() ||", "liveNbaEvents_ ||"),
+    ("codegen: a fused batch takes an interrupt only after its last member",
+     "src/codegen/model.cpp", '"        if (interrupt && *interrupt) return;\\n"',
+     '"        if (false && interrupt && *interrupt) return;\\n"'),
 ]
 
 
