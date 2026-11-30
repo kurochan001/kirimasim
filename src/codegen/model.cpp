@@ -9,8 +9,10 @@
 #include "kirimasim/sir/process_policy.h"
 
 #include <algorithm>
+#include <functional>
 #include <map>
 #include <numeric>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <string_view>
@@ -165,40 +167,141 @@ bool singleSlotEvent(const sir::Design& d, const sir::Instr& in) {
            d.slot(in.operands[0].asSlot()).type.kind != sir::TypeKind::Event;
 }
 
-// Every cycle passes through a wait, so each entry runs a bounded acyclic
-// segment; all instructions together stay within --max-steps. Each wait has a
-// continuation of its own, which identifies the wait from the resume token.
-bool ownWaitBody(const sir::Design& d, const sir::Process& p, std::uint64_t maxSteps) {
-    if (!ownWaitKind(p) || !std::ranges::all_of(p.frame, supportsWaitingField)) return false;
-    std::set<std::uint32_t> continuations;
-    std::uint64_t total = 0;
-    for (const auto& block : p.blocks) {
-        if (block.instrs.size() > UINT64_MAX - total) return false;
-        total += block.instrs.size();
-        if (maxSteps && total > maxSteps) return false;
-        // Scalar function calls and waiting tasks keep their own paths for now.
-        if (std::ranges::any_of(block.instrs, [](const auto& in) {
-                return in.op == Op::Call || in.op == Op::CallTask;
-            }))
-            return false;
-        const auto& end = block.instrs.back();
-        switch (end.op) {
-            case Op::Br:
-            case Op::BrIf:
-            case Op::Ret: continue;
-            case Op::WaitDelay:
-                if (!fixedTicks(d, end.operands.front())) return false;
-                break;
-            case Op::WaitEvent:
-                if (!singleSlotEvent(d, end)) return false;
-                break;
-            default: return false;
-        }
-        if (!continuations.insert(end.operands.back().id).second) return false;
-    }
-    return !continuations.empty() &&
-           acyclicBlocks(p.blocks, [&](auto b) { return sir::isWait(p.blocks[b].instrs.back()); });
+bool admittedWait(const sir::Design& d, const sir::Instr& in) {
+    return (in.op == Op::WaitDelay && fixedTicks(d, in.operands.front())) ||
+           (in.op == Op::WaitEvent && singleSlotEvent(d, in));
 }
+
+// The entries of a body that enters its own waits (CODEGEN_SPEC, entries).
+// Token 0 is the body's entry and 1 + b the continuation block b of a wait.
+// An entry's segment holds the blocks it reaches without passing a wait; one
+// resumption runs one segment. An entry runs generated code while neither a
+// rule of its own nor a block of its segment keeps it on the VM.
+class EntryPlan {
+public:
+    // Nothing when the whole process keeps the VM: another kind of process,
+    // a frame row, a transfer, a continuation two waits share, or no wait the
+    // generated code could register.
+    static std::optional<EntryPlan> of(const sir::Design& d, const sir::Process& p) {
+        if (!ownWaitKind(p) || !std::ranges::all_of(p.frame, supportsWaitingField)) return {};
+        const auto& blocks = p.blocks;
+        EntryPlan plan;
+        plan.blocks_ = &blocks;
+        plan.blockReason_.resize(blocks.size());
+        plan.entryReason_.resize(blocks.size() + 1);
+        plan.isEntry_.assign(blocks.size() + 1, false);
+        plan.isEntry_[0] = true;
+        bool admitted = false;
+        for (std::uint32_t b = 0; b < blocks.size(); ++b) {
+            for (const auto& in : blocks[b].instrs) {
+                switch (in.op) {
+                    case Op::ScopeEnter:
+                    case Op::ScopeLeave:
+                    case Op::DisableScope:
+                    case Op::Disable:
+                    case Op::DisableFork:
+                    case Op::Fork:
+                    case Op::WaitFork:
+                    case Op::CallTask:
+                    case Op::ObjectCallTask:
+                    case Op::ObjectCallTaskDirect: return {};
+                    // A scalar function call keeps its segment on the VM.
+                    case Op::Call: plan.exclude(b, "instruction call"); break;
+                    default: break;
+                }
+            }
+            const auto& end = blocks[b].instrs.back();
+            if (!sir::isWait(end)) continue;
+            const auto next = end.operands.back().id;
+            if (plan.isEntry_[next + 1]) return {};
+            plan.isEntry_[next + 1] = true;
+            if (admittedWait(d, end)) {
+                admitted = true;
+                continue;
+            }
+            // The VM registers this wait, so its segment and its continuation
+            // run there.
+            const auto reason = std::string{"wait "} + sir::opName(end.op);
+            plan.exclude(b, reason);
+            plan.entryReason_[next + 1] = reason;
+        }
+        if (!admitted) return {};
+        plan.segments_.resize(blocks.size() + 1);
+        std::vector<bool> inSegment(blocks.size());
+        for (std::uint32_t t = 0; t < plan.isEntry_.size(); ++t) {
+            if (!plan.isEntry_[t]) continue;
+            auto& segment = plan.segments_[t];
+            std::ranges::fill(inSegment, false);
+            segment.push_back(t ? t - 1 : 0);
+            inSegment[segment.front()] = true;
+            for (std::size_t i = 0; i < segment.size(); ++i) {
+                const auto& end = blocks[segment[i]].instrs.back();
+                if (sir::isWait(end)) continue;
+                for (const auto& o : end.operands)
+                    if (o.kind == Operand::Kind::Block && !inSegment[o.id]) {
+                        inSegment[o.id] = true;
+                        segment.push_back(o.id);
+                    }
+            }
+            const auto outside = [&](auto b) {
+                return !inSegment[b] || sir::isWait(blocks[b].instrs.back());
+            };
+            if (plan.entryReason_[t].empty() && !acyclicBlocks(blocks, outside))
+                plan.entryReason_[t] = "cyclic-control-flow";
+        }
+        return plan;
+    }
+
+    // A block of this body keeps every segment that reaches it on the VM.
+    void exclude(std::uint32_t block, std::string reason) {
+        if (blockReason_[block].empty()) blockReason_[block] = std::move(reason);
+    }
+
+    // Why the entry runs on the VM, or nothing when it runs generated code.
+    std::string_view reason(std::uint32_t token) const {
+        if (!entryReason_[token].empty()) return entryReason_[token];
+        for (const auto b : segments_[token])
+            if (!blockReason_[b].empty()) return blockReason_[b];
+        return {};
+    }
+
+    // By token, whether the entry runs generated code.
+    std::vector<bool> tokens() const {
+        std::vector<bool> generated(isEntry_.size());
+        for (std::uint32_t t = 0; t < isEntry_.size(); ++t)
+            generated[t] = isEntry_[t] && reason(t).empty();
+        return generated;
+    }
+
+    // By block, whether a generated segment holds it.
+    std::vector<bool> emitted() const {
+        std::vector<bool> blocks(blocks_->size());
+        const auto generated = tokens();
+        for (std::uint32_t t = 0; t < generated.size(); ++t)
+            if (generated[t])
+                for (const auto b : segments_[t])
+                    blocks[b] = true;
+        return blocks;
+    }
+
+    bool anyGenerated() const { return std::ranges::any_of(tokens(), std::identity{}); }
+
+    // The entries kept on the VM in block order (the body's entry first).
+    std::vector<VmSegment> kept() const {
+        std::vector<VmSegment> entries;
+        for (std::uint32_t t = 0; t < isEntry_.size(); ++t)
+            if (isEntry_[t] && !reason(t).empty())
+                entries.push_back({t ? t - 1 : 0, std::string{reason(t)}});
+        return entries;
+    }
+
+private:
+    const std::vector<sir::BasicBlock>* blocks_ = nullptr;
+    std::vector<bool> isEntry_;
+    std::vector<std::vector<std::uint32_t>> segments_;
+    std::vector<std::string> blockReason_;
+    std::vector<std::string> entryReason_;
+};
 
 class Body {
 public:
@@ -213,6 +316,28 @@ public:
             for (const auto& in : block.instrs)
                 if (in.result != sir::kNone) types_[in.result.index()] = in.type;
         }
+    }
+
+    // A body that waits, generated in part (CODEGEN_SPEC, entries): emit only
+    // the blocks of generated segments and serve only the generated entries,
+    // by token. Temporaries do not cross waits (SIR_SPEC 5.1), so the other
+    // blocks' temporaries are never read here.
+    void restrict(std::vector<bool> blocks, std::vector<bool> tokens) {
+        emitted_ = std::move(blocks);
+        tokens_ = std::move(tokens);
+        for (std::size_t b = 0; b < blocks_.size(); ++b) {
+            if (emitted_[b]) continue;
+            for (const auto& param : blocks_[b].params)
+                types_[param.temp.index()] = {};
+            for (const auto& in : blocks_[b].instrs)
+                if (in.result != sir::kNone) types_[in.result.index()] = {};
+        }
+    }
+
+    // After a restricted emit failed: the blocks with an unsupported
+    // instruction, each with its reason.
+    const std::vector<std::pair<std::uint32_t, std::string>>& failedBlocks() const {
+        return failed_;
     }
 
     std::string emit(sir::ProcessId id, std::uint64_t maxSteps, BodyEmission* record,
@@ -248,11 +373,11 @@ public:
             if (!loops || !acyclic(loops)) return reject("cyclic-control-flow");
         }
         // A body that waits takes the interrupt at each branch, as tier 1 does.
-        checkpoints_ =
-            loops.has_value() || (mixed && std::ranges::any_of(blocks_, [](const auto& block) {
-                                      const auto op = block.instrs.back().op;
-                                      return op == Op::Br || op == Op::BrIf;
-                                  }));
+        checkpoints_ = loops.has_value();
+        for (std::size_t b = 0; b < blocks_.size(); ++b) {
+            const auto op = blocks_[b].instrs.back().op;
+            if (mixed && emits(b) && (op == Op::Br || op == Op::BrIf)) checkpoints_ = true;
+        }
         if (loops && loops->slotCounter != sir::kNone &&
             std::ranges::all_of(blocks_, [&](const auto& block) {
                 return block.instrs.size() <= partSize &&
@@ -266,10 +391,14 @@ public:
                        });
             }))
             countedSlot_ = loops->slotCounter;
-        if (!planPackedReads() && !planWideStorage()) return reject("temp-storage");
+        if (!planPackedReads() && !planWideStorage()) {
+            if (!emitted_.empty() && unstoredTemps()) return reject(failed_.front().second);
+            return reject("temp-storage");
+        }
         planRepeatedReads();
         std::uint64_t steps = 0;
         for (std::size_t b = 0; b < blocks_.size(); ++b) {
+            if (!emits(b)) continue;
             const auto& block = blocks_[b];
             std::uint64_t cost = block.instrs.size();
             for (const auto& in : block.instrs) {
@@ -301,10 +430,18 @@ public:
             return "part" + std::to_string(id.index()) + "_" + std::to_string(b) + "_" +
                    std::to_string(i);
         };
+        // A body generated in part records every block with an unsupported
+        // instruction, so that one more attempt leaves them all to the VM.
+        const auto unsupported = [&](std::size_t b, const sir::Instr& in) {
+            if (emitted_.empty()) return false;
+            if (failed_.empty() || failed_.back().first != b)
+                failed_.emplace_back(b, std::string{"instruction "} + sir::opName(in.op));
+            return true;
+        };
         inPart_ = true;
         for (std::size_t b = 0; b < blocks_.size(); ++b) {
             const auto& ins = blocks_[b].instrs;
-            if (ins.size() <= partSize) continue;
+            if (ins.size() <= partSize || !emits(b)) continue;
             for (std::size_t first = 0; first < ins.size() - 1; first += partSize) {
                 out_
                     << "static void " << name(b, first)
@@ -312,7 +449,11 @@ public:
                     << (wideWords_ ? ",uint64_t* w" : "") << bindingArg << ") {\n";
                 if (hasFrame) out_ << "  auto* locals = static_cast<W4*>(f.payload);\n";
                 for (auto i = first; i < std::min(first + partSize, ins.size() - 1); ++i)
-                    if (!instruction(ins[i])) return reject("instruction", sir::opName(ins[i].op));
+                    if (!instruction(ins[i])) {
+                        if (!unsupported(b, ins[i]))
+                            return reject("instruction", sir::opName(ins[i].op));
+                        break;
+                    }
                 out_ << "}\n";
             }
         }
@@ -331,16 +472,23 @@ public:
         if (wideWords_) out_ << "  uint64_t w[" << wideWords_ << "];\n";
         if (!types_.empty()) out_ << "  W4 t[" << types_.size() << "];\n";
         if (mixed) {
-            out_ << "  switch(f.continuation) {case 0: goto b0;";
+            out_ << "  switch(f.continuation) {";
             std::set<std::uint32_t> returns;
             for (const auto& block : blocks_)
                 if (block.instrs.back().op == Op::CallTask || sir::isWait(block.instrs.back()))
                     returns.insert(block.instrs.back().operands.back().id);
+            // An entry kept on the VM has no case (CODEGEN_SPEC, entries).
+            const auto serves = [&](std::uint32_t token) {
+                return tokens_.empty() || tokens_[token];
+            };
+            if (serves(0)) out_ << "case 0: goto b0;";
             for (auto target : returns)
-                out_ << "case " << target + 1 << ": f.continuation=0; goto b" << target << ";";
+                if (serves(target + 1))
+                    out_ << "case " << target + 1 << ": f.continuation=0; goto b" << target << ";";
             out_ << "default: return KIRIMA_ERROR;}\n";
         }
         for (std::size_t b = 0; b < blocks_.size(); ++b) {
+            if (!emits(b)) continue;
             const auto& ins = blocks_[b].instrs;
             emittingBlock_ = b;
             out_ << "b" << b << ":\n";
@@ -351,13 +499,17 @@ public:
                          << (wideWords_ ? ",w" : "") << binding
                          << "); if (status != KIRIMA_DONE) return status; } if "
                             "(f.kernel->ending(ctx)) return KIRIMA_STOP;\n";
-                if (!instruction(ins.back()))
+                if (!instruction(ins.back()) && !unsupported(b, ins.back()))
                     return reject("instruction", sir::opName(ins.back().op));
             } else {
                 for (const auto& in : ins)
-                    if (!instruction(in)) return reject("instruction", sir::opName(in.op));
+                    if (!instruction(in)) {
+                        if (!unsupported(b, in)) return reject("instruction", sir::opName(in.op));
+                        break;
+                    }
             }
         }
+        if (!failed_.empty()) return reject(failed_.front().second);
         out_ << "}\n";
         if (countedSlot_ != sir::kNone)
             out_ << "static kirima_status " << bodyName << "(kirima_context* ctx, void* raw"
@@ -413,6 +565,34 @@ public:
     }
 
 private:
+    std::vector<bool> emitted_;  ///< By block; empty emits every block.
+    std::vector<bool> tokens_;   ///< By token; empty serves every entry.
+    std::vector<std::pair<std::uint32_t, std::string>> failed_;
+    bool emits(std::size_t b) const { return emitted_.empty() || emitted_[b]; }
+
+    // A body generated in part leaves to the VM the blocks whose temporaries
+    // have no storage here: first those of a type other than an integral
+    // one, then those wider than a word.
+    bool unstoredTemps() {
+        for (const bool wide : {false, true}) {
+            const auto unstored = [&](sir::Type t) {
+                return t.kind != sir::TypeKind::Void && !scalar(t) && (wide || !sir::isIntegral(t));
+            };
+            for (std::size_t b = 0; b < blocks_.size(); ++b) {
+                if (!emits(b)) continue;
+                std::string reason;
+                if (std::ranges::any_of(blocks_[b].params,
+                                        [&](const auto& param) { return unstored(param.type); }))
+                    reason = "temp-storage";
+                for (const auto& in : blocks_[b].instrs)
+                    if (reason.empty() && in.result != sir::kNone && unstored(in.type))
+                        reason = std::string{"instruction "} + sir::opName(in.op);
+                if (!reason.empty()) failed_.emplace_back(b, std::move(reason));
+            }
+            if (!failed_.empty()) return true;
+        }
+        return false;
+    }
     bool checkSites_ = false;
     std::map<const sir::Instr*, std::size_t> siteIndices_;
     bool checkpoints_ = false;
@@ -445,7 +625,7 @@ private:
     // closes no cycle within one entry.
     bool acyclic(const std::optional<BoundedLoops>& loops) const {
         return acyclicBlocks(blocks_, [&](auto b) {
-            return (loops && loops->latch[b]) ||
+            return (loops && loops->latch[b]) || !emits(b) ||
                    (waiting_ && sir::isWait(blocks_[b].instrs.back()));
         });
     }
@@ -462,7 +642,9 @@ private:
         // write can invoke observers, so it invalidates even unrelated reads.
         readAlias_.resize(types_.size());
         std::iota(readAlias_.begin(), readAlias_.end(), 0U);
-        for (const auto& block : blocks_) {
+        for (std::size_t b = 0; b < blocks_.size(); ++b) {
+            if (!emits(b)) continue;
+            const auto& block = blocks_[b];
             using Key = std::tuple<std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t,
                                    sir::TypeKind, std::uint32_t>;
             std::map<Key, std::uint32_t> reads;
@@ -509,10 +691,13 @@ private:
             // Large snapshots need a negotiated frame, not unbounded stack.
             if (wideWords_ > 8192) return false;
         }
-        return wideWords_ && std::ranges::all_of(blocks_, [](const auto& block) {
-                   return std::ranges::all_of(block.params,
-                                              [](const auto& param) { return scalar(param.type); });
-               });
+        if (!wideWords_) return false;
+        for (std::size_t b = 0; b < blocks_.size(); ++b)
+            if (emits(b) && !std::ranges::all_of(blocks_[b].params, [](const auto& param) {
+                    return scalar(param.type);
+                }))
+                return false;
+        return true;
     }
 
     std::string wideTemp(std::uint32_t id) const {
@@ -611,7 +796,9 @@ private:
                                 [](auto t) { return t.kind == sir::TypeKind::Void || scalar(t); }))
             return true;
         packedReads_.resize(types_.size());
-        for (const auto& block : blocks_) {
+        for (std::size_t b = 0; b < blocks_.size(); ++b) {
+            if (!emits(b)) continue;
+            const auto& block = blocks_[b];
             for (const auto& param : block.params)
                 if (!scalar(param.type)) return false;
             for (const auto& in : block.instrs) {
@@ -1338,11 +1525,17 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
     for (const auto& row : table.members)
         known[row.process.index()].resize(d.process(row.process).numTemps);
     std::vector<sir::ProcessId> ordinary;
+    std::map<std::uint32_t, EntryPlan> entryPlans;  // Bodies that enter their own waits.
     if (options.includeOrdinary && !guards) {
         for (std::uint32_t p = 0; p < d.processes.size(); ++p) {
             const auto& proc = d.processes[p];
-            if ((options.allowWaitingTasks && waitingCaller(d, proc, maxSteps)) ||
-                ownWaitBody(d, proc, maxSteps)) {
+            if (options.allowWaitingTasks && waitingCaller(d, proc, maxSteps)) {
+                ordinary.emplace_back(p);
+                known[p].resize(proc.numTemps);
+                continue;
+            }
+            if (auto plan = EntryPlan::of(d, proc)) {
+                entryPlans.emplace(p, std::move(*plan));
                 ordinary.emplace_back(p);
                 known[p].resize(proc.numTemps);
                 continue;
@@ -1409,10 +1602,49 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
         }
     const auto slotOwners = (!ordinary.empty() && !checkBounds) ? exclusiveSlotOwners(d)
                                                                 : std::vector<sir::ProcessId>{};
+    // The blocks generated for each body that enters its own waits.
+    std::map<std::uint32_t, std::vector<bool>> emittedBlocks;
     for (auto id : ordinary) {
-        Body generator(d, d.process(id), slots, checkBounds, known[id.index()], nullptr,
-                       options.approximateTwoState, functions);
-        auto body = generator.emit(id, maxSteps, record(id), false, slotOwners);
+        std::optional<Body> generator;
+        std::string body;
+        const auto make = [&] {
+            generator.emplace(d, d.process(id), slots, checkBounds, known[id.index()], nullptr,
+                              options.approximateTwoState, functions);
+        };
+        const auto plan = entryPlans.find(id.index());
+        if (plan == entryPlans.end()) {
+            make();
+            body = generator->emit(id, maxSteps, record(id), false, slotOwners);
+        } else {
+            // Leave every segment that reaches an unsupported block to the VM
+            // and emit the rest again; each attempt leaves at least one more
+            // block out (CODEGEN_SPEC, entries).
+            auto& entries = plan->second;
+            auto* report = record(id);
+            for (;;) {
+                if (!entries.anyGenerated()) {
+                    if (report) {
+                        report->attempted = true;
+                        report->rejection = entries.kept().front().reason;
+                    }
+                    break;
+                }
+                make();
+                generator->restrict(entries.emitted(), entries.tokens());
+                body = generator->emit(id, maxSteps, report, false, slotOwners);
+                if (!body.empty() || generator->failedBlocks().empty()) break;
+                for (const auto& [block, reason] : generator->failedBlocks())
+                    entries.exclude(block, reason);
+            }
+            if (!body.empty()) {
+                if (report) {
+                    report->rejection.clear();
+                    report->vmSegments = entries.kept();
+                }
+                result.waitEntries.push_back({id, entries.tokens()});
+                emittedBlocks.emplace(id.index(), entries.emitted());
+            }
+        }
         if (!body.empty()) {
             result.bodies.push_back(id);
             if (mixedKind(d.process(id))) {
@@ -1423,9 +1655,9 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
                     if (end.op == Op::WaitDelay || end.op == Op::WaitEvent) result.ownWaits = true;
                 }
             }
-            if (generator.countedSlot() != sir::kNone)
-                result.countedLoopSlots.push_back({id, generator.countedSlot()});
-            if (generator.usesCheckpoints()) result.checkpointBodies.push_back(id);
+            if (generator->countedSlot() != sir::kNone)
+                result.countedLoopSlots.push_back({id, generator->countedSlot()});
+            if (generator->usesCheckpoints()) result.checkpointBodies.push_back(id);
             emitted.push_back(std::move(body));
         }
     }
@@ -1456,12 +1688,17 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
                             options.approximateTwoState, options.checkFusion, functions);
     result.hasFusion = !fusion.empty();
     std::set<std::uint32_t> udpTypes, called;
-    for (const auto id : result.bodies)
-        for (const auto& block : d.process(id).blocks)
-            for (const auto& ins : block.instrs) {
+    for (const auto id : result.bodies) {
+        const auto& blocks = d.process(id).blocks;
+        const auto only = emittedBlocks.find(id.index());
+        for (std::size_t b = 0; b < blocks.size(); ++b) {
+            if (only != emittedBlocks.end() && !only->second[b]) continue;
+            for (const auto& ins : blocks[b].instrs) {
                 if (ins.op == Op::Udp) udpTypes.insert(ins.operands.front().id);
                 if (ins.op == Op::Call) called.insert(ins.operands.front().id);
             }
+        }
+    }
     std::ostringstream out;
     const bool needsProcessService = !result.checkpointBodies.empty();
     if (result.callsWaitingTasks) out << "#include \"kirimasim/kernel/waiting_task_abi.h\"\n";

@@ -71,6 +71,11 @@ struct RunOptions {
     /// Verified initial and fork-child callers, indexed by SIR process. Descriptors outlive the
     /// run.
     std::vector<const kirima_model_body*> waitingCallers;
+    /// For a generated body that enters its own waits, indexed by SIR
+    /// process: by token (0 the entry, 1 + b the continuation block b),
+    /// whether that entry runs generated code. Empty runs every entry there
+    /// (CODEGEN_SPEC, entries).
+    std::vector<std::vector<bool>> generatedEntries;
     std::vector<sir::SlotId> countedLoopSlots;     ///< By SIR process, or kNone.
     std::vector<sir::ProcessId> checkpointBodies;  ///< Replay their branches during tier checking.
     bool tierCheck = false;

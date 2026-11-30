@@ -13,6 +13,8 @@ Added `--result=<file>` for machine-readable run results and `--fail-on-error` f
 
 `--tier=native` runs eligible `initial`, `always` and fork-branch bodies that wait for a constant delay or one fixed slot event in generated C++, which registers each wait and resumes after it (CODEGEN_SPEC.md, “Ordinary bodies that wait in generated code”).
 
+Such a body is now generated in part: a system task, a named-event trigger, a function call or a wait the generated code cannot register keeps only the segments between waits that reach it on the VM, and `--report-tier` lists those entries in `vm_segments` (CODEGEN_SPEC.md, “Ordinary bodies that wait in generated code”, entries).
+
 ## [0.3.0] - 2026-11-27
 
 P3 is complete. Ibex/CoreMark native execution reached 5.73× Icarus `vvp` speed in four-state mode and 1.018% of single-threaded Verilator speed in two-state mode, meeting both P3 targets. [Exit measurements](docs/BENCHMARKS.md#p3-performance-targets)

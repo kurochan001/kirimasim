@@ -3221,11 +3221,34 @@ private:
         }
     };
 
+    /// Whether the entry the activation resumes at runs generated code. A body
+    /// that enters its own waits keeps some entries on the VM; every entry of
+    /// other bodies is generated (CODEGEN_SPEC, entries).
+    bool generatedEntry(const Frame& f) const {
+        const auto p = f.process.index();
+        if (p >= options_.generatedEntries.size() || options_.generatedEntries[p].empty())
+            return true;
+        const auto& tokens = options_.generatedEntries[p];
+        const auto token = f.mixed->continuation;
+        return token < tokens.size() && tokens[token];
+    }
+
+    /// An entry kept on the VM runs its segment there from the recorded block,
+    /// in the frame the generated code shares, and passes on where the body
+    /// resumes as the next entry's token (RUNTIME_ABI.md 4.3). The body makes
+    /// no task call, so the run ends at its next wait or at its end.
+    kernel::Status resumeVmEntry(Frame& f, uint64_t& steps) {
+        const auto status = resumeVmTask(f, steps);
+        if (status == kernel::Status::Waiting) f.mixed->continuation = f.block.index() + 1;
+        return status;
+    }
+
     kernel::Status resumeMixed(Frame& f, uint64_t& steps) {
         if (!f.calls.empty()) {
             const auto task = resumeVmTask(f, steps);
             if (task != kernel::Status::Done) return task;
         }
+        if (!generatedEntry(f)) return resumeVmEntry(f, steps);
         if (options_.tierCheck) return checkMixed(f, steps);
         MixedDispatch dispatch{f, steps};
         struct Restore {

@@ -71,9 +71,15 @@ void writeTierReport(std::ostream& out, const sir::Design& design, const analysi
         const auto& c = counts[p];
         out << "],\"generation\":" << jsonString(generation)
             << ",\"rejection\":" << (rejection.empty() ? "null" : jsonString(rejection))
-            << ",\"blocking_members\":[" << blocked << "],\"vm_entries\":" << c.vmEntries
-            << ",\"vm_instructions\":" << c.vmInstructions << ",\"native_calls\":" << c.nativeCalls
-            << ",\"check_vm_entries\":" << c.checkVmEntries
+            << ",\"blocking_members\":[" << blocked << "],\"vm_segments\":[";
+        if (!emissions.empty())
+            for (std::size_t i = 0; i < emissions[p].vmSegments.size(); ++i) {
+                const auto& segment = emissions[p].vmSegments[i];
+                out << (i ? "," : "") << "{\"block\":" << segment.block
+                    << ",\"reason\":" << jsonString(segment.reason) << '}';
+            }
+        out << "],\"vm_entries\":" << c.vmEntries << ",\"vm_instructions\":" << c.vmInstructions
+            << ",\"native_calls\":" << c.nativeCalls << ",\"check_vm_entries\":" << c.checkVmEntries
             << ",\"check_vm_instructions\":" << c.checkVmInstructions
             << ",\"check_native_calls\":" << c.checkNativeCalls << "}\n";
     }

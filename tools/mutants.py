@@ -3136,15 +3136,15 @@ MUTANTS = [
     ("vm: a top-level always keeps its generated body unbound", "src/vm/vm.cpp",
      "start == Start::Initial || start == Start::Always", "start == Start::Initial"),
     ("codegen: a body that waits takes no interrupt checkpoint", "src/codegen/model.cpp",
-     "(mixed && std::ranges::any_of(blocks_, [](const auto& block) {",
-     "(false && std::ranges::any_of(blocks_, [](const auto& block) {"),
+     "if (mixed && emits(b) && (op == Op::Br || op == Op::BrIf)) checkpoints_ = true;",
+     "if (false && emits(b) && (op == Op::Br || op == Op::BrIf)) checkpoints_ = true;"),
     ("codegen: a generated posedge wait wakes on any change", "src/codegen/model.cpp",
      "item.edge == sir::Edge::Pos    ? \"KIRIMA_EDGE_POS\"",
      "item.edge == sir::Edge::Pos    ? \"KIRIMA_EDGE_ANY\""),
     ("codegen: a wait's continuation closes a cycle of its body", "src/codegen/model.cpp",
-     "            return (loops && loops->latch[b]) ||\n"
+     "            return (loops && loops->latch[b]) || !emits(b) ||\n"
      "                   (waiting_ && sir::isWait(blocks_[b].instrs.back()));",
-     "            return loops && loops->latch[b];"),
+     "            return (loops && loops->latch[b]) || !emits(b);"),
     ("kernel: a fused batch runs past an observer attached at run time", "src/kernel/sim.cpp",
      "            if (reportFusion_) ++fusionCounts_.observerFallbacks;\n            return;\n"
      "        }\n        if (!binding.order || proc.done ||",
@@ -3158,6 +3158,21 @@ MUTANTS = [
     ("kernel: a queued run of NBAs applies only its first record", "src/kernel/sim.cpp",
      "        if (e.following) {\n            // Expose the unexecuted suffix before writing this NBA.",
      "        if (false) {\n            // Expose the unexecuted suffix before writing this NBA."),
+    ("vm: an entry kept on the VM enters generated code", "src/vm/vm.cpp",
+     "if (!generatedEntry(f)) return resumeVmEntry(f, steps);",
+     "if (false) return resumeVmEntry(f, steps);"),
+    ("vm: a VM segment that waits keeps the earlier token", "src/vm/vm.cpp",
+     "        if (status == kernel::Status::Waiting) f.mixed->continuation = f.block.index() + 1;\n"
+     "        return status;",
+     "        return status;"),
+    ("codegen: the continuation of a wait the VM registers runs generated code",
+     "src/codegen/model.cpp", "            plan.entryReason_[next + 1] = reason;\n", ""),
+    ("codegen: a segment with a cycle without a wait is generated", "src/codegen/model.cpp",
+     "if (plan.entryReason_[t].empty() && !acyclicBlocks(blocks, outside))",
+     "if (false && !acyclicBlocks(blocks, outside))"),
+    ("codegen: temporaries of segments kept on the VM need storage", "src/codegen/model.cpp",
+     "                if (in.result != sir::kNone) types_[in.result.index()] = {};\n",
+     "                static_cast<void>(in);\n"),
 ]
 
 

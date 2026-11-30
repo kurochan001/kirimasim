@@ -19,9 +19,26 @@ inline bool supportsWaitingField(const sir::FrameVar& field) {
            field.captureSource == sir::kNone && field.activationScope == sir::kNone;
 }
 
+/// An entry of a body that waits, kept on the VM (CODEGEN_SPEC, entries).
+struct VmSegment {
+    std::uint32_t block = 0;  ///< The entry's first block.
+    std::string reason;
+};
+
 struct BodyEmission {
     bool attempted = false;
     std::string rejection;
+    /// For a body that waits and is generated in part, the entries kept on
+    /// the VM in block order.
+    std::vector<VmSegment> vmSegments;
+};
+
+/// For a body that enters its own waits, whether each entry runs generated
+/// code, by token: 0 is the body's entry and 1 + b the continuation block b
+/// of a wait (CODEGEN_SPEC, entries).
+struct WaitEntries {
+    sir::ProcessId process;
+    std::vector<bool> generated;
 };
 
 struct CountedLoopSlot {
@@ -40,8 +57,9 @@ struct Model {
     /// Bodies the VM binds to a process activation: callers of a waiting task
     /// (service 22) and bodies that enter their own waits (RUNTIME_ABI 4.3).
     std::vector<sir::ProcessId> waitingCallers;
-    bool callsWaitingTasks = false;  ///< Some body requires service 22.
-    bool ownWaits = false;           ///< Some body registers its own waits.
+    bool callsWaitingTasks = false;        ///< Some body requires service 22.
+    bool ownWaits = false;                 ///< Some body registers its own waits.
+    std::vector<WaitEntries> waitEntries;  ///< One per body that enters its own waits.
     std::vector<sir::ProcessId> bodies;
     std::vector<CountedLoopSlot> countedLoopSlots;
     std::vector<sir::ProcessId> checkpointBodies;  ///< Replay original SIR branch checkpoints.

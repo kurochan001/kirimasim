@@ -106,7 +106,7 @@ build/release/src/driver/kirimasim --tier=native \
 | Native exits with code 2 before simulation | Read the compiler or loader diagnostic and record `--cxx` and the cache directory. |
 | Native runs but a process has zero `native_calls` | Inspect its generation status, `rejection` and `blocking_members` in the tier report. `--report-islands` gives analysis exclusions. |
 | VM and native effects differ | Rerun with `--tier-check` in the same state mode. Preserve the failing process, slot and simulation time from the diagnostic if reported. |
-| Native output matches and execution is slow | Compare the cold run and repeated warm-cache runs. Use `vm_instructions` to identify remaining interpreter work in a separate diagnostic run. |
+| Native output matches and execution is slow | Compare the cold run and repeated warm-cache runs. Use `vm_instructions` to identify remaining interpreter work in a separate diagnostic run; for a body that waits, `vm_segments` names the entries kept on the VM and why. |
 
 [Native workflow](USER_MANUAL.md#native-workflow) · [Execution-mode validation](VALIDATION.md#compare-execution-modes)
 

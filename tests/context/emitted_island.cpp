@@ -4,6 +4,7 @@
 #include "kirimasim/codegen/model.h"
 #include "kirimasim/front/front.h"
 #include "kirimasim/kernel/model_abi.h"
+#include "kirimasim/sir/frame_layout.h"
 #include "kirimasim/sir/text_v1.h"
 #include "kirimasim/vm/vm.h"
 #include <algorithm>
@@ -262,10 +263,26 @@ int main(int argc, char** argv) try {
         const auto* module = query(api->abi_major, api->abi_minor);
         kirima_model_identity identity{1, KIRIMA_MODEL_LAYOUT_64_V1, {}};
         std::ranges::copy(table->key.design, identity.design_sha256);
+        // Bodies that wait keep their frame in the payload, as the driver lays it out.
         std::vector<kirima_model_layout> layouts;
+        std::vector<std::vector<kirima_model_field>> fields(bodyIds.size());
         layouts.reserve(bodyIds.size());
-        for (auto id : bodyIds)
-            layouts.push_back({KIRIMA_MODEL_PROCESS, id.index(), 0, 8, 0, 0, nullptr});
+        for (auto id : bodyIds) {
+            auto& rows = fields[layouts.size()];
+            const auto collect = [](void* raw, const kirimasim::sir::FrameVar&,
+                                    const kirimasim::sir::FrameFieldLayout& f) {
+                static_cast<std::vector<kirima_model_field>*>(raw)->push_back(
+                    {f.offset.value_or(UINT64_MAX), f.logicalOffset, f.size, f.elements,
+                     f.id.index(), f.chunksPerElement});
+            };
+            const auto layout =
+                kirimasim::sir::framePayloadLayout(design.process(id).frame, collect, &rows);
+            if (!layout) return nullptr;
+            layouts.push_back({KIRIMA_MODEL_PROCESS, id.index(),
+                               static_cast<std::uint32_t>(rows.size()),
+                               kirimasim::sir::kFrameCellAlignment, layout->bytes,
+                               layout->logicalBytes, rows.data()});
+        }
         return kirima_validate_module(api, module, &identity, layouts.data(),
                                       static_cast<uint32_t>(layouts.size())) == KIRIMA_MODULE_OK
                    ? module
@@ -301,9 +318,20 @@ int main(int argc, char** argv) try {
         options.islands.push_back(std::move(member));
     }
     if (model && m < emitted.bodies.size()) {
+        // Ordinary bodies follow the island members: an always @* body, or a
+        // body that waits and runs some of its entries on the VM.
         options.combinationalBodies.resize(design.processes.size());
-        for (; m < emitted.bodies.size(); ++m)
-            options.combinationalBodies[emitted.bodies[m].index()] = model->bodies[m].resume;
+        options.waitingCallers.resize(design.processes.size());
+        for (; m < emitted.bodies.size(); ++m) {
+            const auto id = emitted.bodies[m];
+            if (std::ranges::binary_search(emitted.waitingCallers, id))
+                options.waitingCallers[id.index()] = &model->bodies[m];
+            else
+                options.combinationalBodies[id.index()] = model->bodies[m].resume;
+        }
+        options.generatedEntries.resize(design.processes.size());
+        for (const auto& entries : emitted.waitEntries)
+            options.generatedEntries[entries.process.index()] = entries.generated;
     }
     if (mode.ends_with("grow-sites") || mode.ends_with("force-sites")) {
         if (!model || model->table_bytes < sizeof(kirima_site_module_v1)) return 2;

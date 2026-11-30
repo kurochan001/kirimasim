@@ -100,7 +100,7 @@ build/release/src/driver/kirimasim --tier=native \
 | native が実行前に終了コード 2 で止まる | コンパイラまたはローダーの診断を読み、`--cxx` とキャッシュの保存先を記録します。 |
 | native は実行できるが、対象の `native_calls` が 0 | レポートの生成状態・`rejection`・`blocking_members` を調べます。解析の除外理由は `--report-islands` に出ます。 |
 | VM と native の効果が異なる | 同じ状態モードで `--tier-check` を使い、診断に出たプロセス、スロット、シミュレーション時刻を保存します。 |
-| 出力は一致するが実行が遅い | 初回と、キャッシュを再利用した複数回を比べます。別の診断実行の `vm_instructions` で VM に残る処理を調べます。 |
+| 出力は一致するが実行が遅い | 初回と、キャッシュを再利用した複数回を比べます。別の診断実行の `vm_instructions` で VM に残る処理を調べます。待機する本体では、`vm_segments` が VM に残した入口点とその理由を示します。 |
 
 [native の使い方](USER_MANUAL.ja.md#native-workflow)・[実行経路の検証](VALIDATION.ja.md#compare-execution-modes)
 

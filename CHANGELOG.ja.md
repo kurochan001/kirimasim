@@ -13,6 +13,8 @@
 
 `--tier=native` は、定数の遅延か 1 つの固定スロットのイベントを待つ適格な `initial`、`always`、fork の分岐の本体を生成 C++ で動かします。生成 C++ が各待機を登録し、その後から再開します（CODEGEN_SPEC.ja.md「生成コードで待機する通常の本体」）。
 
+こうした本体を一部だけ生成できるようになりました。システムタスク、名前付きイベントの起動、関数の呼び出し、生成コードが登録できない待機は、それに届く待機間の区間だけを VM に残します。`--report-tier` はその入口点を `vm_segments` に示します（CODEGEN_SPEC.ja.md「生成コードで待機する通常の本体」の入口点）。
+
 ## [0.3.0] - 2026-11-27
 
 P3 が完了しました。Ibex/CoreMark の native 実行は、4 状態で Icarus `vvp` の 5.73 倍、2 状態で単一スレッド Verilator の 1.018% に達し、P3 の両目標を満たしました。[完了時の実測](docs/BENCHMARKS.ja.md#p3-performance-targets)

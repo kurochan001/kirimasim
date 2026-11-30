@@ -261,7 +261,7 @@ static NativeBuild loadNativeModel(const sir::VerifiedDesign& verified, const co
         append(std::to_string(KIRIMA_SERVICE_WAITING_TASK));
         append(std::to_string(KIRIMA_WAITING_TASK_VERSION));
     }
-    if (model.ownWaits) append("own-wait-emitter-v1");
+    if (model.ownWaits) append("own-wait-emitter-v2");
     if (model.hasFusion || !model.variableSites.empty() || !model.waitingCallers.empty()) {
         append("fusion-emitter-v1");
         append(hex(digest));
@@ -374,6 +374,12 @@ void IslandModules::bind(vm::RunOptions& run) const {
         if (run.countedLoopSlots.size() <= process.index())
             run.countedLoopSlots.resize(std::size_t{process.index()} + 1, sir::kNone);
         run.countedLoopSlots[process.index()] = slot;
+    }
+    // A body that enters its own waits runs its other entries on the VM.
+    for (const auto& [process, tokens] : generated_.waitEntries) {
+        if (run.generatedEntries.size() <= process.index())
+            run.generatedEntries.resize(std::size_t{process.index()} + 1);
+        run.generatedEntries[process.index()] = tokens;
     }
     for (; regular < generated_.bodies.size(); ++regular) {
         const auto process = generated_.bodies[regular].index();

@@ -1340,8 +1340,8 @@ def main():
         variable_site_checks(exe, work)
         ordinary_native(exe, work)
         for replay in ("check_p4_waiting_task.py", "check_p4_fork_wait.py", "check_p4_cancel_wait.py",
-                       "check_p4_process_wait.py", "check_p4_comb_observation.py",
-                       "check_p4_nba_issue.py"):
+                       "check_p4_process_wait.py", "check_p4_wait_segments.py",
+                       "check_p4_comb_observation.py", "check_p4_nba_issue.py"):
             subprocess.run([sys.executable, Path(__file__).with_name(replay), exe], check=True)
         approximate_state(exe, work)
         race_replays(exe, work)

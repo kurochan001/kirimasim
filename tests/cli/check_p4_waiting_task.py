@@ -99,6 +99,12 @@ def check_two_calls(binary, directory):
                 entries = 0 if mode == "vm" or copy_out else 3 - int(immediate and mode == "native")
                 if calls != entries:
                     raise ValueError(f"{variant} {mode}: expected {entries} native entries, got {calls}")
+                # The observer's entry, a lone #1, is generated; its reports keep the
+                # other entries on the VM (CODEGEN_SPEC, entries).
+                observer = rows["top.initial1"]
+                if (observer["native_calls"] + observer["check_native_calls"] != int(mode != "vm")
+                        or len(observer["vm_segments"]) != (0 if mode == "vm" else 2)):
+                    raise ValueError(f"{variant} {mode}: observer entries {observer}")
 
 
 def main():
