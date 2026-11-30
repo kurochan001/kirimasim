@@ -234,15 +234,24 @@ is an `initial`, a top-level `always` (kind `general`) that is not armed
 before start, or a fork branch. Admit `wait.delay` with a constant delay
 that fits in 64 bits after the SIR conversion (X or Z gives zero), and
 `wait.event` with exactly one item: a slot range at a fixed position with
-any edge, without `iff`, expression watch or named event. Every cycle of
-the control flow passes through such a wait: without the waits'
-continuation edges the blocks are acyclic, and all their instructions
-together stay within `--max-steps`. No two waits name the same
-continuation block. Frame rows, instructions and operands are those the
-ordinary generator already supports. Scope markers (disable targets),
-system tasks, named events, `wait.cond`, fork and the other transfers keep
-the whole process on the VM. A body that calls a waiting task keeps the
-rules of case 1a. Choose the VM at bind time, before any effect.
+any edge, without `iff`, expression watch or named event. Frame rows are
+those the ordinary generator already supports, and no two waits name the
+same continuation block. Scope markers (disable targets), `disable`,
+`disable fork`, fork, `wait.fork` and task calls keep the whole process on
+the VM. A body that calls a waiting task keeps the rules of case 1a.
+
+**Entries.** The body's entry and the continuation of each wait are its
+entries. The blocks an entry reaches without passing a wait form its
+segment, and one resumption runs exactly one segment. An entry is
+generated when it is the body's entry or follows an admitted wait, its
+segment is acyclic, the ordinary generator supports every instruction and
+operand in it, and every wait that ends it is admitted. Every other entry
+runs on the VM: a system task, a named-event trigger, a scalar function
+call, a wait that is not admitted or a cycle without a wait keeps only the
+segments that reach it on the VM. The instructions of all generated
+segments together stay within `--max-steps`. A body with at least one
+generated entry is generated. Choose the tier of each entry when the model
+is built, before any effect; it does not change during the run.
 
 **Execution.** At a wait the body stores one plus the continuation block
 as its continuation, registers that wait once through the base table
@@ -253,7 +262,14 @@ process, thread set and dispatch. Every branch takes the process service's
 interrupt checkpoint, as tier 1 does at its branches (RUNTIME_ABI 4.4).
 A zero delay resumes in the Inactive region, as on the VM. Kill, `disable`
 of an enclosing fork group and `disable fork` cancel the wait and dispose
-the activation once (RUNTIME_ABI 4.3).
+the activation once (RUNTIME_ABI 4.3). At each resumption the host runs
+the segment of the recorded entry: a generated entry through the generated
+function with that entry's token, any other entry on the VM from its
+block. Both tiers share the frame and the resume position. A VM segment
+that ends at a wait records its continuation as the VM does, and a
+generated segment may end at an admitted wait whose continuation runs on
+the VM. The generated function has no case for an entry that runs on the
+VM and returns `KIRIMA_ERROR` for its token.
 
 **Checking.** Under `--tier-check` compare every entry from identical
 state: ordered writes and NBAs, frame values, branch checkpoints and the
@@ -265,7 +281,13 @@ from one saved SIR in both state modes. It requires generated entries
 before and after waits in separate normal and comparison runs, and covers
 X/Z locals held across waits, overlapping NBAs within and across
 processes, a `#0` resumption, cancellation, independent Contexts and the
-unsupported shapes above.
+unsupported shapes above. Entries that run on the VM are not compared and
+count as VM entries. Acceptance also covers bodies whose entry, loop and
+exit segments change tier in both directions, X/Z frame values handed
+across a change of tier, a VM segment ending at an admitted wait followed
+by a generated segment and the reverse, the continuation of a wait that is
+not admitted, and the cancellation of a body that waits after a VM
+segment.
 
 ### Ordinary generated blocking variable stores (P4)
 

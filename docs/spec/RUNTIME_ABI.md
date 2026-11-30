@@ -800,7 +800,14 @@ wait. Under `--tier-check` the committed VM decides the position and the
 host stores the token from it. The table's `wait_event` registers through
 the same scheduler entry as the VM's event control, including the
 cancellation when the run is ending and the resource-limit path on
-allocation failure. No service, table field or descriptor changes.
+allocation failure. The host may run some entries of the same activation
+on the VM (CODEGEN_SPEC, entries). It calls the generated function only
+with the token of an entry the model generated, and runs every other entry
+on the VM from the recorded block; both share the frame and the resume
+position. The host takes the generated entries from the model it built
+the module from. A token the generated function returns at a verified
+wait is accepted even when its continuation runs on the VM. No service,
+table field or descriptor changes.
 
 ### 4.4 Errors and stopping
 
