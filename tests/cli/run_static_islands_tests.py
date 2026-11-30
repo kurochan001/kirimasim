@@ -1101,10 +1101,15 @@ def bounded_frame_loops(exe, work, checkpoint_host):
         assert sum(r["generation"] == "rejected" for r in rows) == 1, rows
         assert sum(r["generation"] == "blocked-by-peer" for r in rows) == 16, rows
 
-    # Preserve the exact partial evaluation when the VM stops mid-loop.
-    _, ref, _ = profile(original, 4, "--tier=vm", "--max-steps=407", code=5)
+    # Preserve the exact partial evaluation when the VM stops mid-loop. Bodies
+    # outside the island may run generated code, so vm.instrs is compared per
+    # island member; every other counter must equal the VM's.
+    _, ref, reference_rows = profile(original, 4, "--tier=vm", "--max-steps=407", code=5)
     _, stats, rows = profile(original, 4, "--tier=native", "--max-steps=407", code=5)
-    assert ref == stats and any(r["rejection"] == "step-budget" for r in rows)
+    assert {k: v for k, v in ref.items() if k != "vm.instrs"} == {
+        k: v for k, v in stats.items() if k != "vm.instrs"}
+    assert [r["vm_instructions"] for r in rows] == [r["vm_instructions"] for r in reference_rows]
+    assert any(r["rejection"] == "step-budget" for r in rows)
 
     deadline = work / "loop-deadline.sv"
     deadline.write_text(text.replace("endmodule", 'final $display("final-ran");\nendmodule'))
@@ -1114,7 +1119,7 @@ def bounded_frame_loops(exe, work, checkpoint_host):
         final, stats = result.stdout.splitlines()
         assert final == "final-ran" and json.loads(stats)["sim.end_reason"] == "wall_time_limit"
         rows = [json.loads(line) for line in report.read_text().splitlines()]
-        assert sum(r[field] > 0 for r in rows) == 17
+        assert sum(r[field] > 0 for r in rows if r["island"] is not None) == 17
 
 
 def combinational_group(exe, work):
