@@ -102,6 +102,8 @@ A small command shell in the style of other simulators' consoles (`run 100ns`, `
 
 [P11](p11-checkpoint-triage-plan.md) takes checkpoints and branches at the pause points defined here, and adds `snapshot`, `branch`, `save` and `restore` to this protocol.
 
+[P13](p13-waveform-viewer-plan.md) (proposed 2026-11-30) connects the Surfer waveform viewer: it follows a run paused here (P13 M3) and serves a live view through a bridge that is a client of this protocol (P13 M4). It asks this plan for two additions, each to be decided in P9's own proposals: a waveform command that flushes the dump at a pause, and value-change events for watched signals.
+
 ## Out of scope
 
 - Commands compatible with any commercial tool's shell.
