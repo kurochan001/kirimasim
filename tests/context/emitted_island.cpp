@@ -145,7 +145,7 @@ bool exerciseFusionHost(const kirimasim::sir::VerifiedDesign& design,
     const auto& m = *left.model;
     const auto a = m.bind("top.a"), gate = m.bind("top.gate"), mid = m.bind("top.mid");
     const std::array outputs{mid, m.bind("top.lo"), m.bind("top.side"), m.bind("top.result")};
-    if (!a || !gate || std::ranges::any_of(outputs, [](auto s) { return !s; }))
+    if (!a || !gate || !mid || std::ranges::any_of(outputs, [](auto s) { return !s; }))
         return failed("names");
     if (left.live->scheduler().fusionRegion() == UINT32_MAX ||
         right.live->scheduler().fusionRegion() == UINT32_MAX ||
