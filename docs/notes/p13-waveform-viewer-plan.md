@@ -48,6 +48,7 @@ P13 uses these in the order of what each needs: the files that exist today (M1);
 - M3 needs P9 M4 (waveform control) and P9 M5 (the Python library), and a flush of the dump at a pause (below).
 - M4 needs P9 M2 and M3, P8 M1 (the model), and value-change events for watched signals (below).
 - kirimasim-regress opens failures in Surfer through WCP for its triage (its plan, "Triage"). It writes its own small client, as it opens the waveforms of every simulator it runs, and it needs from kirimasim only what exists: the waveform files and the result file of P10 M1.
+- [P14](p14-integrated-debug-plan.md) (proposed 2026-12-01) builds schematics, tracing and value annotation in VS Code on P13's reading through wellen and on `kirimasim.viewer`, and asks M2 to receive Surfer's events `goto_declaration`, `add_drivers` and `add_loads`.
 
 ## What P13 asks of other phases
 

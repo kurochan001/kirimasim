@@ -67,7 +67,7 @@ The model's types do not mention slang. A builder fills them from slang's symbol
 ### Out of scope
 
 - Tcl, and command names compatible with any commercial tool.
-- Drivers, loads and primitives, and netlist queries beyond the port chains of M7.
+- Drivers, loads and primitives, and netlist queries beyond the port chains of M7. [P14](p14-integrated-debug-plan.md) (proposed 2026-12-01) adds drivers, loads and schematic graphs to the saved database through its own proposals.
 - Values that change during simulation, callbacks and waveforms (these are [P9](p9-simulation-control-plan.md)).
 - Class, covergroup and assertion objects.
 - Members of unpacked structs and unions in M1 (reported by name and width only; M5 adds them).
