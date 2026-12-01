@@ -14,6 +14,8 @@ A plan for working with the Surfer waveform viewer, P13, was proposed and approv
 
 A plan for schematics, tracing and an integrated debug view in VS Code, P14, was proposed on 2026-12-01 and is not yet approved; its place in the order is not chosen. [P14 plan](p14-integrated-debug-plan.md)
 
+A plan for synchronous RTL with less event work, P15, was proposed on 2026-12-02 and is not yet approved. It takes up the RTL speed work that P4 left to be measured beside P5, proposes to run beside P5, and leaves P7's targets unchanged. [P15 plan](p15-fewer-events-plan.md)
+
 The maintainer judged P4 complete on 2026-12-01, at `d7700a67`. [Exit record](p4-exit.md)
 
 The maintainer started P5 on 2026-12-02. A plan that breaks P5 into work items, with the decisions it needs, was written the same day and is not yet approved; the approved scope below does not change. [P5 plan](p5-plan.md)
