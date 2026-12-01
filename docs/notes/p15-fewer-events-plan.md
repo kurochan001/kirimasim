@@ -1,0 +1,69 @@
+# P15 plan: synchronous RTL with less event work
+
+[日本語](p15-fewer-events-plan.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
+
+Date: 2026-12-02. Base `8edb3e31`. Status: proposed, not yet approved. Written at the maintainer's request of 2026-12-02 for a plan that reduces the event processing itself, to narrow the gap to Verilator on Ibex. Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note; the amendments it needs are listed in "Approvals this plan needs" and are made only after a person approves them.
+
+## Purpose
+
+At the P4 exit, Ibex/CoreMark in two-state native mode ran at **1.083%** of single-threaded Verilator 5.054's speed: Verilator was about 92 times faster ([P4 exit](p4-exit.md#ibexcoremark-exit-measurement)). P4 left the 1.40% target as a tracked number, to be measured beside P5, and the roadmap gives P7 the "final tuning" of the RTL work begun in P4. No phase owns the work in between. P15 is that work: it makes a synchronous design reach the kernel fewer times per clock edge, and makes what remains cheaper, without changing any result.
+
+## Where the time goes
+
+- **Instructions, not compilation.** At the P4 exit kirimasim retired 471,741 host instructions per simulated cycle in two-state native mode and Verilator 6,491: 72.7 times as many (arithmetic on the [exit record](../measurements/2026-12-01/p4-exit-ibex.json)). On Ibex every island member already runs as generated C++; of the self samples of the scheduler thread, the interpreter outside the islands had 2.6% and the generated C++ 16.8% ([P4 proposal](p4-performance-proposal.md#what-the-measurements-support)). Compiling the rest would remove little. On Linux on 2026-12-01, Lyra, which builds the whole design into a program before running it, took 20.878 s with `-O3` against 16.318 s for kirimasim native in four-state mode ([measurements](../BENCHMARKS.md#ibex-coremark-linux-lyra-single-unit)).
+- **The kernel-side path.** In the attribution at `a07f2d66`, writes and notifications, wakes and enqueues, dispatch and wait re-arm, and NBA issue of the three largest scopes were 334,409 of 509,354 instructions per cycle, **65.7%** ([review of the way forward](p4-onward-review-2026-11-29.md#speed)). This is the work an event-driven scheduler does at every write and wake.
+- **Its limit.** The same review computes that removing every kernel-side instruction of those scopes, and nothing else, leaves 174,945 instructions per cycle, 3.71% of Verilator by instruction count; removing everything outside the generated bodies of those scopes leaves 90,599, 7.17%. Beyond that, the bodies and their slot access themselves have to shrink. These are bounds of arithmetic, not predictions of time.
+
+The [ladder](p4-onward-review-2026-11-29.md#ladder) approved on 2026-11-29 already tracks these steps in instructions per simulated Ibex cycle: R1 about 365,000, R2 175,000 to 90,000, R3 90,000 to 26,000, R4 13,000 or fewer. P15's milestones climb it.
+
+## Rules every milestone keeps
+
+- **Results equal the reference algorithm.** Output, waveforms, exit status and the order of every observable effect equal tier 1's on the same saved SIR (SCHEDULER_SPEC; CLAUDE.md). A faster path is used only where binding proves it equivalent, and the event path stays both the reference and the fallback.
+- **Observation keeps the event path.** Wherever a slot has an observer that the proof does not cover (a process outside the region, `iff`, `$monitor`, `$strobe`, VPI, `force`, glitch waveforms, coverage, P9's pause points), the region keeps the ordinary path at that point, as P4's pillar 2 does ([pillars 2 and 3](p4-pillars-2-3-coverage.md)).
+- **Counters keep their meaning.** `--stats=json` and PerfCount keep their logical counts (PERFORMANCE 3) unless a person approves another definition (C2 below).
+- **Every milestone is checked the same way.** VM, native and native with `--tier-check` in both state modes; the matrix of observers, interventions, time zero, termination, interrupts and independent Contexts that P4 used for 2a to 3c, extended to the new region; mutants for each new decision; Ibex, the CVA6 synthesis view and the fixed 25 measured under PERFORMANCE 5.3 with T(N) − T(1); four-state Ibex time no slower than the previous release.
+
+## Milestones
+
+| Milestone | Content | Exit criteria |
+| --- | --- | --- |
+| M0 | Evidence and proposals. Publish the report of the four censuses approved on 2026-11-29 (closed slots, dirty density, pure members, pure copies), which were measured on Ibex and CVA6 and are not yet in the repository. Record, on the P4 exit build, the split of the generated bodies' instructions between arithmetic and slot access that the review asked for. Write the specification proposals M1 and M2 need | The report and the split are recorded on Ibex, CVA6 and the fixed 25; the proposals for M1 and M2 are reviewed |
+| M1 | Wider fused regions. More than one fused region per design; regions that include clocked members, with NBA runs across members (F3 of the [P4 proposal](p4-performance-proposal.md#f3-nba-runs-at-the-original-positions)); ordinary CombAt processes admitted to regions (the eligibility change R2 depends on); a fallback narrower than the whole island where one instruction cannot be generated ([review 1.7](p4-onward-review-2026-11-29.md#beyond-ibex)) | Rung R1 on Ibex and the 1.40% target that P4 left; the share of CVA6 island evaluations that reach generated code and the number of daily inputs with no generated call, both reported |
+| M2 | One kernel entry per clock edge. Where binding proves that nothing outside a clock domain's region can run or observe in between, one generated call evaluates the domain's clocked members, commits their NBAs in issue order, and settles the combinational fan-out in level order (C1 of the review, widened to whole domains). The census found that on Ibex a process outside the region (the clock gate) wakes in every edge slot, so the domain has to take in such processes or the gain is zero | Rung R2 on Ibex; the share of edge slots and of evaluations that take the single entry, with the reasons where they do not |
+| M3 | Compact bodies. Width-matched scalar locals (F4), one-plane storage for `--state=2` (F5), local intermediates (F6), optimization across the members of a region, and storage shared by unobserved pure copies (C3) | Rung R3 on Ibex; four-state time reported beside two-state |
+| M4 | Whole active ranges. Evaluate a range without a dirty test per member where density makes it pay (C2), with the counter definition a person chooses | Rung R4 on Ibex, or a recorded reason why the remaining factor is outside the event path |
+
+## Order and dependencies
+
+- M0 needs only main and can start now, beside P5.
+- M1 needs M0's proposal for regions with clocked members and CombAt processes. M2 needs M1 and an amendment of SCHEDULER_SPEC for the single entry. M3 depends on M0's split, not on M1 or M2, and can run beside them. M4 needs M3 and the counter decision.
+- P5 changes the kernel too (UVM, DPI-C, sampling for SVA and coverage). Kernel-side milestones of P15 take turns with P5's milestones, one at a time. P7's final tuning starts from P15's results; P15 does not change P7's targets, which PERFORMANCE 2 still leaves to be set after P5 and P6.
+
+## What P15 asks of other phases
+
+- **P5:** new observers (SVA sampling, functional coverage, the remaining VPI) register as observers that the region proof sees, so that regions fall back for them instead of being disabled for the whole run.
+- **P9 and P11:** pause points and checkpoints are taken at kernel entries. With one entry per clock edge, the finest pause inside a fused domain is the edge; a pause asked inside the domain makes it take the ordinary path for that edge.
+- **P12:** code coverage counts an evaluation of a member that a fused body skips or merges. Generated coverage counters must count the same evaluations as tier 1, or a region with coverage on takes the ordinary path.
+
+## What this plan does not promise
+
+- **Verilator's speed.** Even with all of the kernel-side path and everything outside the bodies gone, Ibex stays near 7% of Verilator by instruction count (arithmetic above). M3 and M4 address the rest; whether they reach R3 or R4 is not known. The roadmap names no ratio between 1.40% and the long-term candidates, and P15 does not set one.
+- **Verilator's method.** P15 keeps the event-driven reference and its exact order. It does not read or follow Verilator's source (CLAUDE.md, clean room); any idea taken from published papers or documentation names its source in the note that uses it.
+- **Gains on every design.** Designs whose RTL mostly stays on the interpreter, such as the CVA6 synthesis view, gain first from M1's wider eligibility, not from M2.
+
+## Not confirmed
+
+- How time per instruction changes as instructions are removed: at the P4 entry pair the ratio by time was 0.80 of the ratio by instruction count ([review 1.1](p4-onward-review-2026-11-29.md#speed)).
+- How often M2's proof holds on designs other than Ibex and CVA6.
+- How much of M1's gain on CVA6 the narrower fallback brings; the review's factor of the order of 2.4 is an inference, not a measurement.
+- Whether the census results change on the P4 exit build: they were measured at `5e41c1d1`.
+
+## Approvals this plan needs
+
+1. This plan, the P15 row of the README's phase table, and P15's place beside P5.
+2. M0's publication of the census report.
+3. For M1, an amendment of CODEGEN_SPEC: more than one fused region, clocked members and ordinary CombAt processes in regions, and a fallback narrower than the whole island.
+4. For M2, an amendment of SCHEDULER_SPEC: one kernel entry per clock edge for a proven domain.
+5. For M3, the separate decisions on F5 and F6, and an amendment of CODEGEN_SPEC's rule that no slot is removed or merged (C3).
+6. For M4, the definition of the logical counters inside a range (PERFORMANCE 3, C2).
+7. Whether the rungs R1 to R4 become the exit criteria of the milestones, or stay tracked numbers as approved on 2026-11-29.
