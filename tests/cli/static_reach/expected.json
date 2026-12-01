@@ -1,0 +1,141 @@
+{
+ "cells": {
+  "static_reach_method_local_method_called_none": {
+   "column": 28,
+   "line": 8,
+   "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+  },
+  "static_reach_method_local_method_called_static_function": {
+   "column": 28,
+   "line": 9,
+   "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+  },
+  "static_reach_method_local_method_called_static_int": {
+   "column": 28,
+   "line": 9,
+   "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+  },
+  "static_reach_method_local_static_method_called_none": {
+   "column": 36,
+   "line": 9,
+   "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+  },
+  "static_reach_method_local_static_method_called_static_function": {
+   "column": 36,
+   "line": 10,
+   "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+  },
+  "static_reach_method_local_static_method_called_static_int": {
+   "column": 36,
+   "line": 10,
+   "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+  },
+  "static_reach_property_constructed_none": {
+   "column": 9,
+   "line": 8,
+   "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+  },
+  "static_reach_property_constructed_static_function": {
+   "column": 9,
+   "line": 9,
+   "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+  },
+  "static_reach_property_constructed_static_int": {
+   "column": 9,
+   "line": 9,
+   "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+  },
+  "static_reach_property_derived_constructed_none": {
+   "column": 9,
+   "line": 8,
+   "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+  },
+  "static_reach_property_derived_constructed_static_function": {
+   "column": 9,
+   "line": 9,
+   "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+  },
+  "static_reach_property_derived_constructed_static_int": {
+   "column": 9,
+   "line": 9,
+   "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+  },
+  "static_reach_property_method_called_none": {
+   "column": 9,
+   "line": 8,
+   "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+  },
+  "static_reach_property_method_called_static_function": {
+   "column": 9,
+   "line": 9,
+   "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+  },
+  "static_reach_property_method_called_static_int": {
+   "column": 9,
+   "line": 9,
+   "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+  },
+  "static_reach_property_module_handle_none": {
+   "column": 9,
+   "line": 8,
+   "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+  },
+  "static_reach_property_module_handle_static_function": {
+   "column": 9,
+   "line": 9,
+   "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+  },
+  "static_reach_property_module_handle_static_int": {
+   "column": 9,
+   "line": 9,
+   "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+  },
+  "static_reach_property_package_handle_none": {
+   "column": 9,
+   "line": 8,
+   "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+  },
+  "static_reach_property_package_handle_static_function": {
+   "column": 9,
+   "line": 9,
+   "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+  },
+  "static_reach_property_package_handle_static_int": {
+   "column": 9,
+   "line": 9,
+   "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+  },
+  "static_reach_property_static_handle_elsewhere_none": {
+   "column": 9,
+   "line": 8,
+   "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+  },
+  "static_reach_property_static_handle_elsewhere_static_function": {
+   "column": 9,
+   "line": 9,
+   "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+  },
+  "static_reach_property_static_handle_elsewhere_static_int": {
+   "column": 9,
+   "line": 9,
+   "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+  },
+  "static_reach_property_static_own_handle_none": {
+   "column": 9,
+   "line": 9,
+   "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+  },
+  "static_reach_property_static_own_handle_static_function": {
+   "column": 9,
+   "line": 10,
+   "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+  },
+  "static_reach_property_static_own_handle_static_int": {
+   "column": 9,
+   "line": 10,
+   "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+  }
+ },
+ "construct": "associative",
+ "generator": "gen_static_reach_matrix.py@1"
+}

@@ -3173,6 +3173,17 @@ MUTANTS = [
     ("codegen: temporaries of segments kept on the VM need storage", "src/codegen/model.cpp",
      "                if (in.result != sir::kNone) types_[in.result.index()] = {};\n",
      "                static_cast<void>(in);\n"),
+    ("front: lowering a class type also lowers every method body", "src/front/lower_class.cpp",
+     "             property.flags.has(ast::VariableFlags::Const), property.getInitializer() != nullptr});\n"
+     "    }\n    return id;\n}\n",
+     "             property.flags.has(ast::VariableFlags::Const), property.getInitializer() != nullptr});\n"
+     "    }\n    for (const auto& member : canonical.members())\n"
+     "        if (const auto* method = methodSymbol(member)) subroutineOf(*method, method->location);\n"
+     "    return id;\n}\n"),
+    ("front: a static property of a class-handle type gets no storage", "src/front/lower_class.cpp",
+     "            if (property.lifetime != ast::VariableLifetime::Static) continue;\n",
+     "            if (property.lifetime != ast::VariableLifetime::Static ||\n"
+     "                property.getType().getCanonicalType().isClass())\n                continue;\n"),
 ]
 
 

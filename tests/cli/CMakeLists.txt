@@ -326,3 +326,8 @@ add_test(NAME cli/static_islands
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_static_islands_tests.py
         --kirimasim $<TARGET_FILE:kirimasim> --checkpoint-host $<TARGET_FILE:kirimasim_native_loop_probe>)
 set_tests_properties(cli/static_islands PROPERTIES LABELS Cli)
+
+add_test(NAME cli/static_reach
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_static_reach_tests.py
+        $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/static_reach PROPERTIES LABELS Cli)
