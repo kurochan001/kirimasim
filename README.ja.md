@@ -61,7 +61,7 @@ UVM のテストには [kirimasim-uvm-tests](https://github.com/kurochan001/kiri
 | P3 | 第 2 層の C++ 生成と現実的な RTL 性能目標の達成 | 0.3.0 で完了。[完了時の実測](docs/BENCHMARKS.ja.md#p3-performance-targets) |
 | P4 | 待機をまたぐ VM・生成 C++ 呼び出し、中間信号の観測、静的アイランドの融合評価と直接の読み書き | 0.4.0 で完了。[完了時の記録](docs/notes/p4-exit.ja.md)。2 値は単一スレッドの Verilator 比 1.40% を P5 と並行して追跡する（[ロードマップ](docs/notes/p3-p7-roadmap-revision.ja.md)）。P8 に向けた準備を提案中（[4a、4b](docs/notes/p8-preparation.ja.md#p4)） |
 | P5 | UVM の最小実行から DPI-C、制約付きランダム化、並行 SVA、機能カバレッジ、残り VPI までを段階的に追加 | 2026-12-02 に開始し、UVM の棚卸し（P5.0）から進める（[計画](docs/notes/p5-plan.ja.md)、提案中）。完了時までに [TEST_SUITE](docs/spec/TEST_SUITE.ja.md) の 145 件を人が規格と照合する。P8 に向けた準備を提案中（cocotb を含む [5a〜5e](docs/notes/p8-preparation.ja.md#p5)） |
-| P6 | より広い switch-level・並列実行・埋め込み | P1 の必須範囲を超える部分は予定。P8 に向けた準備を提案中（[6a、6b](docs/notes/p8-preparation.ja.md#p6)） |
+| P6 | より広い switch-level・並列実行・埋め込み | P1 の必須範囲を超える部分は予定。P8 に向けた準備を提案中（[6a、6b](docs/notes/p8-preparation.ja.md#p6)）。並列の部分の計画を提案、未承認（[計画](docs/notes/p6-parallel-execution-plan.ja.md)）。2026-11-29 承認の開始条件により、P15 M2 の後に始める |
 | P7 | 実用 UVM・テストベンチの性能改善と、P4 から継続する RTL 性能の最終調整 | 予定。P8 に向けた準備を提案中（[7a、7b](docs/notes/p8-preparation.ja.md#p7)） |
 | P8 | デザイン照会：デザインの階層構造や任意のインスタンスに関する情報を、シミュレーションせずに `kirimasim inspect` の JSON、保存したデザインデータベース、VPI 静的オブジェクト、Python ライブラリで読む | 提案、未承認（[計画](docs/notes/p8-design-introspection-plan.ja.md)、[P4〜P7 での準備](docs/notes/p8-preparation.ja.md)）。最初のマイルストーンは P4 と並行できる |
 | P9 | Python からのシミュレーションの制御：一時停止と再開、指定した時刻までの実行、値の読み書き、force と release、ブレークポイント。ソケット上の制御プロトコルと、スクリプトにも Python の対話モードにも使える Python ライブラリで行い、インタプリタは組み込まない | 提案、未承認（[計画](docs/notes/p9-simulation-control-plan.ja.md)）。P8 のシミュレーション中のアクセスを引き継ぐ |

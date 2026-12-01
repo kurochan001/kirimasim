@@ -48,6 +48,7 @@ The [ladder](p4-onward-review-2026-11-29.md#ladder) approved on 2026-11-29 alrea
 
 - Not the whole of P15 before P5: P5 is the main line, which P10 M2 and P11's checkpoints of testbenches wait for ([review, section 2](p4-onward-review-2026-11-29.md#2-order-of-work-and-dependencies)), and M2, the step with the largest expected gain, depends on P5's observers. Not the whole of P15 after P5: M0, M1 and part of M3 touch code that P5's first part does not.
 - The [P5 plan](p5-plan.md#milestones) (proposed on 2026-12-02) numbers P5's milestones as above. Its section "Beside P5" keeps the RTL tracking after each milestone and leaves the two-state measurement plan for F4 and F5 to be written; that plan belongs to P15's M3. M1's narrower fallback is the CODEGEN_SPEC proposal on VM fallback within an island that the work order still lists under T5.
+- The parallel part of P6 starts after M2, which measures the rung R2 that its approved entry criterion names ([P6 plan: parallel execution](p6-parallel-execution-plan.md)).
 - P7's final tuning starts from P15's results. P15 does not change P7's targets, which PERFORMANCE 2 still leaves to be set after P5 and P6.
 
 ## What P15 asks of other phases
