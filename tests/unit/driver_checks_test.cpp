@@ -108,15 +108,7 @@ TEST(DriverChecks, DynamicArrayCompatibilityCannotOmitExecutableWriterChecks) {
                             "always_ff @(posedge clk) values[0]=1;endmodule\n");
         const std::vector<std::string> args{"--compat=all", single.file};
         const auto compiled = kirimasim::front::compile(args);
-        if (std::string_view(declaration) == "int values[int];") {
-            EXPECT_FALSE(compiled.success);
-            EXPECT_TRUE(compiled.unsupported);
-            EXPECT_TRUE(compiled.verifyErrors.empty());
-            EXPECT_NE(compiled.diagnostics.find("unsupported: variable of type 'int$[int]'"),
-                      std::string::npos);
-        } else {
-            EXPECT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
-        }
+        EXPECT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
     }
 }
 }  // namespace
