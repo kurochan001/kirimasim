@@ -56,10 +56,27 @@ For each stage, the first diagnostic that its short set meets on `main`, with th
 
 The stage table of kirimasim-uvm-tests lists associative arrays indexed by class handles under stage 2, where the library uses them in its own code; static storage makes them a need of stage 0. That is an override with a reason in that repository, not a change here.
 
+### Everything each stage meets
+
+Since one run reports every unsupported declaration it reaches ([proposal](p5-unsupported-declarations-proposal.md)), the ledger also counts the distinct places in the library that each stage's short set meets, by mechanism. A place is counted once per stage; the stages overlap. [Record of the places](../measurements/2026-12-02/uvm-unsupported-places.json)
+
+| Stage | Places | Associative arrays | `std::process` | `std::semaphore` | `std::mailbox` | Event properties of classes | Other |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 43 | 34 | 8 | 0 | 0 | 0 | 1 |
+| 1 | 88 | 41 | 41 | 1 | 0 | 4 | 1 |
+| 2 | 54 | 34 | 19 | 0 | 0 | 0 | 1 |
+| 3 | 88 | 41 | 41 | 1 | 0 | 4 | 1 |
+| 4 | 134 | 45 | 79 | 4 | 1 | 4 | 1 |
+| 5 | 98 | 45 | 41 | 1 | 6 | 4 | 1 |
+| 6 | 108 | 62 | 32 | 5 | 1 | 5 | 3 |
+| All stages | 176 | 62 | 92 | 8 | 6 | 5 | 3 |
+
+"Other" is an unpacked structure type with `string` members (`uvm_printer.svh:339`, `uvm_reg_model.svh:373`) and an element type of an associative array (`uvm_reg_map.svh:130`). The mechanisms for P5.1 are therefore, by the number of places: the `process` class (9.7), associative arrays (7.8, 7.9), the built-in semaphores and mailboxes (15.3, 15.4), events as class properties (15.5), and the two unpacked structure types.
+
 ### History
 
 None yet.
 
 ## What comes next
 
-By the approved order of the [P5 plan](p5-plan.md#work-order): the static-reach matrix (work item 5), the key for counting the human checks (work item 6), the proposal for item 4 of the P5.0 proposal (one diagnostic per unsupported declaration), and then the proposal for the first blocker, associative arrays.
+Work items 5 and 6 and item 4 of the P5.0 proposal are done. By the approved order of the [P5 plan](p5-plan.md#work-order), next is the proposal for the first blocker, associative arrays.
