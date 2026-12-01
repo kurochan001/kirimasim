@@ -39,7 +39,8 @@ Type Lowerer::associativeType(const ast::Type& type, slang::SourceLocation sl) {
     const auto& array = type.getCanonicalType().as<ast::AssociativeArrayType>();
     if (!array.indexType) unsupported(sl, "wildcard associative index");
     const auto& key = array.indexType->getCanonicalType();
-    if (key.kind != ast::SymbolKind::PackedStructType && !unpackedStruct(key))
+    if (key.kind != ast::SymbolKind::PackedStructType && !unpackedStruct(key) &&
+        !key.isIntegral() && !key.isString())
         unsupported(sl, "variable of type '" + type.toString() + "'");
     const auto element = typeOf(array.elementType, sl);
     if (!sir::isIntegral(element) && element.kind != sir::TypeKind::String)
@@ -486,12 +487,15 @@ std::optional<Val> Lowerer::lowerContainerMethod(const ast::CallExpression& call
     if (!call.isSystemCall() || call.arguments().empty()) return std::nullopt;
     const auto args = call.arguments();
     const auto& self = *methodReceiver(args[0]);
-    if (!isDynamicContainer(*self.type)) return std::nullopt;
+    const bool associative =
+        self.type->getCanonicalType().kind == ast::SymbolKind::AssociativeArrayType;
+    if (!associative && !isDynamicContainer(*self.type)) return std::nullopt;
     const std::string_view name = call.getSubroutineName();
     const auto& builtin = std::get<ast::CallExpression::SystemCallInfo>(call.subroutine);
     if (builtin.subroutine.get() !=
         builtin.scope->getCompilation().getSystemMethod(self.type->getCanonicalType().kind, name))
         return std::nullopt;
+    if (associative) return lowerAssociativeMethod(call, self, sl);
     const auto type = typeOf(*self.type, sl);
     const auto element = design_.types[type.detail.index()].value;
     if (name == "size" && args.size() == 1) {
@@ -531,5 +535,89 @@ std::optional<Val> Lowerer::lowerContainerMethod(const ast::CallExpression& call
     }
     emitVoid(op, std::move(operands), sl);
     return Val{Operand::temp(sir::TempId{0}), sir::voidType()};
+}
+
+// The built-in methods of an associative array (7.9; SIR_SPEC.md 5.8, "P5.1
+// associative arrays with integral and string keys"). A key argument is
+// converted to the key type; first, last, next and prev assign the key of
+// the entry they find to their index variable and return 1, or -1 when the
+// variable is integral and narrower than the key (7.9.8), and return 0 and
+// leave it unchanged when there is no such entry.
+Val Lowerer::lowerAssociativeMethod(const ast::CallExpression& call, const ast::Expression& self,
+                                    slang::SourceLocation sl) {
+    const auto args = call.arguments();
+    const std::string_view name = call.getSubroutineName();
+    const auto type = typeOf(*self.type, sl);
+    const auto parts = design_.typeEntry(type.detail).keyParts;
+    const auto& index = *self.type->getCanonicalType().as<ast::AssociativeArrayType>().indexType;
+    const Type result = call.type->isVoid() ? sir::voidType() : typeOf(*call.type, sl);
+    const Val none{Operand::temp(sir::TempId{0}), sir::voidType()};
+    // assoc.find with the receiver's value and the key an argument gives.
+    const auto find = [&](const ast::Expression& key) {
+        std::vector<Operand> operands{lowerExpr(self).op};
+        if (unpackedStruct(index)) {
+            for (const auto& part : associativeKey(key, sl))
+                operands.push_back(part);
+        } else
+            operands.push_back(coerce(lowerExpr(key), parts[0], sl).op);
+        return emit(Op::AssocFind, sir::s2(64), std::move(operands), sl);
+    };
+    if ((name == "num" || name == "size") && args.size() == 1)
+        return coerce(emit(Op::ContainerSize, sir::u2(64), {lowerExpr(self).op}, sl), result, sl);
+    if (name == "exists" && args.size() == 2) {
+        const auto at = find(*args[1]);
+        return coerce(emit(Op::Ge, sir::u2(1), {at.op, constant(sir::s2(64), 0).op}, sl), result,
+                      sl);
+    }
+    if (name == "delete" && args.size() <= 2) {
+        const auto receiver = containerReference(self, false, sl);
+        if (args.size() == 1) {
+            emitVoid(Op::ContainerClear, {Operand::typeRow(type.detail), receiver.op}, sl);
+            return none;
+        }
+        const auto at = find(*args[1]);
+        emitVoid(Op::AssocErase, {Operand::typeRow(type.detail), receiver.op, at.op}, sl);
+        return none;
+    }
+    const bool firstOrLast = name == "first" || name == "last";
+    if ((!firstOrLast && name != "next" && name != "prev") || args.size() != 2)
+        unsupported(sl, "associative array method '" + std::string(name) + "'");
+    if (parts.size() != 1)
+        unsupported(sl, "associative array method '" + std::string(name) +
+                            "' with an unpacked structure key");
+    const auto& target = *methodReceiver(args[1]);
+    const auto place = placeOf(target, sl);
+    const Type variable = typeOf(*target.type, sl);
+    Val array, at, found;
+    if (firstOrLast) {
+        array = lowerExpr(self);
+        const auto n = emit(Op::ContainerSize, sir::u2(64), {array.op}, sl);
+        found = emit(Op::Ne, sir::u2(1), {n.op, constant(sir::u2(64), 0).op}, sl);
+        at = name == "first" ? constant(sir::u2(64), 0)
+                             : emit(Op::Sub, sir::u2(64), {n.op, constant(sir::u2(64), 1).op}, sl);
+    } else {
+        const auto from = coerce(loadPlace(place, sl), parts[0], sl);
+        array = lowerExpr(self);
+        const auto p = emit(name == "next" ? Op::AssocNext : Op::AssocPrev, sir::s2(64),
+                            {array.op, from.op}, sl);
+        found = emit(Op::Ge, sir::u2(1), {p.op, constant(sir::s2(64), 0).op}, sl);
+        at = coerce(p, sir::u2(64), sl);
+    }
+    const bool narrower =
+        sir::isIntegral(variable) && sir::isIntegral(parts[0]) && variable.width < parts[0].width;
+    const auto assign = newBlock();
+    const auto done = newBlock();
+    const Val answer = blockParam(done, result);
+    terminate(Op::BrIf,
+              {found.op, Operand::block(assign), Operand::block(done, 1), constant(result, 0).op},
+              sl);
+    setBlock(assign);
+    const auto key = emit(Op::ContainerRead, parts[0],
+                          {array.op, Operand::str("key"), at.op, constant(sir::u2(32), 0).op}, sl);
+    storePlace(place, coerce(key, variable, sl), false, sl);
+    terminate(Op::Br,
+              {Operand::block(done, 1), constant(result, narrower ? ~std::uint64_t{0} : 1).op}, sl);
+    setBlock(done);
+    return answer;
 }
 }  // namespace kirimasim::front

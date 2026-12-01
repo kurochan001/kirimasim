@@ -4600,12 +4600,10 @@ private:
             if (!readReceiver(f, in, value(ops[1]), handle)) return false;
         } else
             handle = {value(ops[0]).a};
-        std::vector<kernel::KeyPart> parts;
+        const auto parts = keyParts(desc);
         std::size_t keyWords = 0;
-        for (const auto part : desc.keyParts) {
-            parts.push_back({part.width, sir::isSigned(part), part.kind == sir::TypeKind::String});
+        for (const auto part : desc.keyParts)
             keyWords += chunksOf(part);
-        }
         std::vector<W4> cell(keyWords + chunksOf(desc.value));
         if (!write && ops[1].kind == Operand::Kind::Text) {
             if (!heapStatus(f, in, heap_.read(ht, handle, indexOf(ops[2]), cell))) return false;
@@ -4616,13 +4614,7 @@ private:
             std::copy_n(cell.data() + offset, chunksOf(in.type), &temp(in.result));
             return true;
         }
-        std::vector<W4> key(keyWords);
-        std::size_t offset = 0;
-        for (std::size_t j = 0; j < parts.size(); ++j) {
-            const auto n = chunksOf(desc.keyParts[j]);
-            readOperand(ops[(write ? 2 : 1) + j], key.data() + offset, n);
-            offset += n;
-        }
+        const auto key = keyOperands(desc, in, write ? 2 : 1, keyWords);
         const auto result = heap_.locateKey(ht, handle, strings_, parts, key, cell);
         if (!heapStatus(f, in, result.status)) return false;
         const auto pos = result.value;
@@ -4642,6 +4634,58 @@ private:
                                       : heap_.insert(ht, handle, pos.index, cell);
         return heapStatus(f, in, status) && storeReceiver(f, in, value(ops[1]), handle);
     }
+    static std::vector<kernel::KeyPart> keyParts(const sir::TypeEntry& desc) {
+        std::vector<kernel::KeyPart> parts;
+        for (const auto part : desc.keyParts)
+            parts.push_back({part.width, sir::isSigned(part), part.kind == sir::TypeKind::String});
+        return parts;
+    }
+    // The words of the key parts, from operand `first` on, laid out as in a cell.
+    std::vector<W4> keyOperands(const sir::TypeEntry& desc, const sir::Instr& in, std::size_t first,
+                                std::size_t keyWords) {
+        std::vector<W4> key(keyWords);
+        std::size_t offset = 0;
+        for (std::size_t j = 0; j < desc.keyParts.size(); ++j) {
+            const auto n = chunksOf(desc.keyParts[j]);
+            readOperand(in.operands[first + j], key.data() + offset, n);
+            offset += n;
+        }
+        return key;
+    }
+    // assoc.find, assoc.next and assoc.prev (SIR_SPEC.md 5.8, "P5.1 associative
+    // arrays with integral and string keys"): the position of the entry with the
+    // key, of the first entry after it or of the last entry before it; -1 when
+    // there is none or the key has X or Z (with the warning of a read).
+    bool associativeLocate(Frame& f, const sir::Instr& in) {
+        const auto type = typeOf(in.operands[0]);
+        const auto& desc = d_.typeEntry(type.detail);
+        const auto ht = heapPlan().containers()[type.detail.index()];
+        const kernel::ContainerToken handle{value(in.operands[0]).a};
+        const auto parts = keyParts(desc);
+        std::size_t keyWords = 0;
+        for (const auto part : desc.keyParts)
+            keyWords += chunksOf(part);
+        const auto key = keyOperands(desc, in, 1, keyWords);
+        std::vector<W4> cell(keyWords + chunksOf(desc.value));
+        const auto result = heap_.locateKey(ht, handle, strings_, parts, key, cell);
+        if (!heapStatus(f, in, result.status)) return false;
+        const auto pos = result.value;
+        std::int64_t answer = -1;
+        if (!pos.valid) {
+            warnOnce(in, "associative array index contains X or Z");
+        } else if (in.op == Op::AssocFind) {
+            if (pos.found) answer = pos.index;
+        } else if (in.op == Op::AssocPrev) {
+            answer = pos.index - 1;
+        } else {
+            const auto size = heap_.size(ht, handle);
+            if (!heapStatus(f, in, size.status)) return false;
+            const auto next = pos.index + (pos.found ? 1 : 0);
+            if (static_cast<std::uint64_t>(next) < size.value) answer = next;
+        }
+        temp(in.result) = {static_cast<std::uint64_t>(answer), 0};
+        return true;
+    }
     bool executeContainer(Frame& f, const sir::Instr& in) {
         using kernel::ContainerToken;
         using kernel::HeapStatus;
@@ -4655,6 +4699,8 @@ private:
             if (in.op == Op::ContainerWrite &&
                 d_.typeEntry(ops[0].asType()).kind == sir::TypeEntryKind::Assoc)
                 return associativeAccess(f, in, sir::assocType(ops[0].asType()));
+            if (in.op == Op::AssocFind || in.op == Op::AssocNext || in.op == Op::AssocPrev)
+                return associativeLocate(f, in);
             const auto token = [&](std::size_t i) { return ContainerToken{value(ops[i]).a}; };
             const auto put = [&](ContainerToken t) { temp(in.result) = {t.bits, 0}; };
             if (in.op == Op::ContainerNew || in.op == Op::ContainerCopy ||
@@ -4747,7 +4793,11 @@ private:
                 status = heap_.swapValues(t.value, current, indexOf(ops[2]), indexOf(ops[3]));
             else if (in.op == Op::QueueErase)
                 status = heap_.erase(t.value, current, indexOf(ops[2]));
-            else if (in.op == Op::QueuePopFront || in.op == Op::QueuePopBack)
+            else if (in.op == Op::AssocErase) {
+                // A position that is no entry's (-1 from assoc.find) does nothing.
+                status = heap_.erase(t.value, current, indexOf(ops[2]));
+                if (status && status.warning == kernel::HeapWarning::InvalidIndex) status = {};
+            } else if (in.op == Op::QueuePopFront || in.op == Op::QueuePopBack)
                 status = heap_.pop(t.value, current, in.op == Op::QueuePopFront,
                                    {&temp(in.result), chunksOf(in.type)});
             else {

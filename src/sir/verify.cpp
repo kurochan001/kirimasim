@@ -562,7 +562,10 @@ private:
                     }
                     const auto& key = d_.patterns[t.keyLayout.index()];
                     std::vector<Type> expected;
-                    if (key.kind == PatternLayout::Kind::PackedRecord)
+                    if (key.kind == PatternLayout::Kind::PackedRecord ||
+                        key.kind == PatternLayout::Kind::Integral ||
+                        key.kind == PatternLayout::Kind::Enumeration ||
+                        key.kind == PatternLayout::Kind::String)
                         expected.push_back(key.value);
                     else if (key.kind == PatternLayout::Kind::Record) {
                         for (const auto& m : key.members)
@@ -2121,6 +2124,36 @@ private:
                 if (rt != (read ? *element : u2(64))) bad("incorrect container result type");
                 if (read && (!isValue(1) || !isIntegral(ty(1)) || ty(1).width == 0))
                     bad("element index must be integral");
+                break;
+            }
+            case Op::AssocFind:
+            case Op::AssocNext:
+            case Op::AssocPrev: {
+                // %r:s2<64> = assoc.find|next|prev <assoc value>, <key part>...
+                if (ops.empty() || !isValue(0) || ty(0).kind != TypeKind::Assoc) {
+                    bad("needs an associative array value");
+                    break;
+                }
+                const auto& assoc = d_.typeEntry(ty(0).detail);
+                if (!nOps(1 + assoc.keyParts.size())) break;
+                for (std::size_t j = 0; j < assoc.keyParts.size(); ++j)
+                    if (!isValue(1 + j) || ty(1 + j) != assoc.keyParts[j])
+                        bad("invalid associative key component");
+                if (rt != s2(64)) bad("incorrect associative position type");
+                break;
+            }
+            case Op::AssocErase: {
+                // assoc.erase !T, <receiver ref>, <position>
+                if (!nOps(3)) break;
+                if (ops[0].kind != Operand::Kind::Type ||
+                    containerValueType(d_, ops[0].asType()).kind != TypeKind::Assoc) {
+                    bad("needs an associative array type row");
+                    break;
+                }
+                if (!isValue(1) || ty(1) != refType(ops[0].asType()))
+                    bad("invalid associative receiver");
+                if (!isValue(2) || !isIntegral(ty(2)) || ty(2).width == 0)
+                    bad("element position must be integral");
                 break;
             }
             case Op::ContainerCell:

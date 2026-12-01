@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Associative arrays with integral keys (two-state and four-state, signed and unsigned, enumerations) and `string` keys, and the built-in methods `num`, `size`, `delete`, `exists`, `first`, `last`, `next` and `prev` (SIR_SPEC 5.8). Associative arrays as class properties, and class handles as keys or elements, are not supported yet.
+
 ### Changed
 
 - One run reports every unsupported declaration that class discovery reaches, each once at its place, instead of stopping at the first; a built-in class (`process`, `mailbox`, `semaphore`) is reported where the design uses it (CLI.md 5).

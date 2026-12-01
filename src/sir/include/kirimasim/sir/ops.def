@@ -56,6 +56,11 @@ KIRIMASIM_SIR_OP(QueuePushBack, "queue.push.back", None, Next, Custom, Container
 KIRIMASIM_SIR_OP(QueuePopFront, "queue.pop.front", Required, Next, Custom, ContainerReceiver, Ref1)  ///< %r = queue.pop.front !T, <receiver ref>
 KIRIMASIM_SIR_OP(QueuePopBack, "queue.pop.back", Required, Next, Custom, ContainerReceiver, Ref1)  ///< %r = queue.pop.back !T, <receiver ref>
 KIRIMASIM_SIR_OP(QueueErase, "queue.erase", None, Next, Custom, ContainerReceiver, Ref1)  ///< queue.erase !T, <receiver ref>, <index>
+// Associative arrays (SIR_SPEC.md 5.8, "P5.1 associative arrays with integral and string keys").
+KIRIMASIM_SIR_OP(AssocFind, "assoc.find", Required, Next, Custom, Other, Local)  ///< %r:s2<64> = assoc.find <assoc value>, <key part>...
+KIRIMASIM_SIR_OP(AssocNext, "assoc.next", Required, Next, Custom, Other, Local)  ///< %r:s2<64> = assoc.next <assoc value>, <key part>...
+KIRIMASIM_SIR_OP(AssocPrev, "assoc.prev", Required, Next, Custom, Other, Local)  ///< %r:s2<64> = assoc.prev <assoc value>, <key part>...
+KIRIMASIM_SIR_OP(AssocErase, "assoc.erase", None, Next, Custom, ContainerReceiver, Ref1)  ///< assoc.erase !T, <receiver ref>, <position>
 // Arithmetic (integral, real and shortreal).
 KIRIMASIM_SIR_OP(Add, "add", Required, Next, TwoValues, Other, Local)
 KIRIMASIM_SIR_OP(Sub, "sub", Required, Next, TwoValues, Other, Local)

@@ -1,0 +1,221 @@
+{
+ "cells": {
+  "xz_integer": {
+   "stdout": [
+    "exists x 0",
+    "delete x num 2",
+    "next x 0 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "prev x 0 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "exists z 0",
+    "delete z num 2",
+    "next z 0 zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz1",
+    "prev z 0 zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz1"
+   ],
+   "warnings": [
+    {
+     "column": 30,
+     "line": 12,
+     "message": "associative array index contains X or Z"
+    },
+    {
+     "column": 5,
+     "line": 13,
+     "message": "associative array index contains X or Z"
+    },
+    {
+     "column": 26,
+     "line": 15,
+     "message": "associative array index contains X or Z"
+    },
+    {
+     "column": 26,
+     "line": 17,
+     "message": "associative array index contains X or Z"
+    },
+    {
+     "column": 30,
+     "line": 19,
+     "message": "associative array index contains X or Z"
+    },
+    {
+     "column": 5,
+     "line": 20,
+     "message": "associative array index contains X or Z"
+    },
+    {
+     "column": 27,
+     "line": 22,
+     "message": "associative array index contains X or Z"
+    },
+    {
+     "column": 27,
+     "line": 24,
+     "message": "associative array index contains X or Z"
+    }
+   ]
+  },
+  "xz_logic70s": {
+   "stdout": [
+    "exists x 0",
+    "delete x num 2",
+    "next x 0 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "prev x 0 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "exists z 0",
+    "delete z num 2",
+    "next z 0 zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz1",
+    "prev z 0 zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz1"
+   ],
+   "warnings": [
+    {
+     "column": 30,
+     "line": 12,
+     "message": "associative array index contains X or Z"
+    },
+    {
+     "column": 5,
+     "line": 13,
+     "message": "associative array index contains X or Z"
+    },
+    {
+     "column": 26,
+     "line": 15,
+     "message": "associative array index contains X or Z"
+    },
+    {
+     "column": 26,
+     "line": 17,
+     "message": "associative array index contains X or Z"
+    },
+    {
+     "column": 30,
+     "line": 19,
+     "message": "associative array index contains X or Z"
+    },
+    {
+     "column": 5,
+     "line": 20,
+     "message": "associative array index contains X or Z"
+    },
+    {
+     "column": 27,
+     "line": 22,
+     "message": "associative array index contains X or Z"
+    },
+    {
+     "column": 27,
+     "line": 24,
+     "message": "associative array index contains X or Z"
+    }
+   ]
+  },
+  "xz_logic8": {
+   "stdout": [
+    "exists x 0",
+    "delete x num 2",
+    "next x 0 xxxxxxxx",
+    "prev x 0 xxxxxxxx",
+    "exists z 0",
+    "delete z num 2",
+    "next z 0 zzzzzzz1",
+    "prev z 0 zzzzzzz1"
+   ],
+   "warnings": [
+    {
+     "column": 30,
+     "line": 12,
+     "message": "associative array index contains X or Z"
+    },
+    {
+     "column": 5,
+     "line": 13,
+     "message": "associative array index contains X or Z"
+    },
+    {
+     "column": 25,
+     "line": 15,
+     "message": "associative array index contains X or Z"
+    },
+    {
+     "column": 25,
+     "line": 17,
+     "message": "associative array index contains X or Z"
+    },
+    {
+     "column": 30,
+     "line": 19,
+     "message": "associative array index contains X or Z"
+    },
+    {
+     "column": 5,
+     "line": 20,
+     "message": "associative array index contains X or Z"
+    },
+    {
+     "column": 26,
+     "line": 22,
+     "message": "associative array index contains X or Z"
+    },
+    {
+     "column": 26,
+     "line": 24,
+     "message": "associative array index contains X or Z"
+    }
+   ]
+  },
+  "xz_packed_struct": {
+   "stdout": [
+    "exists x 0",
+    "delete x num 2",
+    "next x 0 xxxxxxxx",
+    "prev x 0 xxxxxxxx",
+    "exists z 0",
+    "delete z num 2",
+    "next z 0 zzzzzzz1",
+    "prev z 0 zzzzzzz1"
+   ],
+   "warnings": [
+    {
+     "column": 30,
+     "line": 12,
+     "message": "associative array index contains X or Z"
+    },
+    {
+     "column": 5,
+     "line": 13,
+     "message": "associative array index contains X or Z"
+    },
+    {
+     "column": 26,
+     "line": 15,
+     "message": "associative array index contains X or Z"
+    },
+    {
+     "column": 26,
+     "line": 17,
+     "message": "associative array index contains X or Z"
+    },
+    {
+     "column": 30,
+     "line": 19,
+     "message": "associative array index contains X or Z"
+    },
+    {
+     "column": 5,
+     "line": 20,
+     "message": "associative array index contains X or Z"
+    },
+    {
+     "column": 27,
+     "line": 22,
+     "message": "associative array index contains X or Z"
+    },
+    {
+     "column": 27,
+     "line": 24,
+     "message": "associative array index contains X or Z"
+    }
+   ]
+  }
+ },
+ "generator": "gen_associative_methods_matrix.py@1"
+}

@@ -41,6 +41,10 @@ op QueuePushBack queue.push.back None Next Custom ContainerReceiver Ref1
 op QueuePopFront queue.pop.front Required Next Custom ContainerReceiver Ref1
 op QueuePopBack queue.pop.back Required Next Custom ContainerReceiver Ref1
 op QueueErase queue.erase None Next Custom ContainerReceiver Ref1
+op AssocFind assoc.find Required Next Custom Other Local
+op AssocNext assoc.next Required Next Custom Other Local
+op AssocPrev assoc.prev Required Next Custom Other Local
+op AssocErase assoc.erase None Next Custom ContainerReceiver Ref1
 op Add add Required Next TwoValues Other Local
 op Sub sub Required Next TwoValues Other Local
 op Mul mul Required Next TwoValues Other Local

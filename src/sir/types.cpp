@@ -189,7 +189,7 @@ bool equivalentValueTypes(const Design& d, Type a, Type b) {
     return false;
 }
 
-bool isContainerOp(Op op) { return op >= Op::ContainerNew && op <= Op::QueueErase; }
+bool isContainerOp(Op op) { return op >= Op::ContainerNew && op <= Op::AssocErase; }
 bool isObjectOp(Op op) { return op >= Op::ObjectNew && op <= Op::ObjectWeakClear; }
 
 PostponedAccess postponedAccess(const Design& design, const Instr& in) {

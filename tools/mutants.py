@@ -3191,6 +3191,16 @@ MUTANTS = [
      "            // procedures and variables do, so one run lists every one reached.\n"
      "            continue;\n",
      "            throw;\n"),
+    # P5.1 associative arrays (docs/notes/p5-associative-arrays-proposal.md).
+    ("vm: assoc.next also finds an equal key", "src/vm/vm.cpp",
+     "            const auto next = pos.index + (pos.found ? 1 : 0);\n",
+     "            const auto next = pos.index;\n"),
+    ("vm: assoc.erase removes the entry after the one found", "src/vm/vm.cpp",
+     "                // A position that is no entry's (-1 from assoc.find) does nothing.\n"
+     "                status = heap_.erase(t.value, current, indexOf(ops[2]));\n",
+     "                // A position that is no entry's (-1 from assoc.find) does nothing.\n"
+     "                status = heap_.erase(t.value, current,\n"
+     "                                     indexOf(ops[2]).transform([](auto i) { return i + 1; }));\n"),
 ]
 
 

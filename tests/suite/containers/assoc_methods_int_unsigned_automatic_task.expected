@@ -1,0 +1,31 @@
+empty num 0 size 0
+empty first 0 4294967295
+empty last 0 4294967295
+empty next 0 4294967295
+empty prev 0 4294967295
+empty exists 0
+empty delete num 0
+num 5 size 5
+exists 1 0
+first 1 0
+next 1 20
+next 65536 50
+next 2147483648 40
+next 4294967295 10
+after last 0 4294967295
+last 1 4294967295
+prev 2147483648 40
+prev 65536 50
+prev 1 20
+prev 0 30
+before first 0 0
+next between 1 65536
+prev between 1 1
+each 0 30
+each 1 20
+each 65536 50
+each 2147483648 40
+each 4294967295 10
+delete num 4 exists 0
+first after delete 1 1
+cleared num 0 last 0 1

@@ -1,0 +1,31 @@
+empty num 0 size 0
+empty first 0 'm'
+empty last 0 'm'
+empty next 0 'm'
+empty prev 0 'm'
+empty exists 0
+empty delete num 0
+num 5 size 5
+exists 1 0
+first 1 ''
+next 'a' 40
+next 'abc' 30
+next 'm' 10
+next 'zz' 50
+after last 0 'zz'
+last 1 'zz'
+prev 'm' 10
+prev 'abc' 30
+prev 'a' 40
+prev '' 20
+before first 0 ''
+next between 1 'abc'
+prev between 1 'a'
+each '' 20
+each 'a' 40
+each 'abc' 30
+each 'm' 10
+each 'zz' 50
+delete num 4 exists 0
+first after delete 1 'a'
+cleared num 0 last 0 'a'

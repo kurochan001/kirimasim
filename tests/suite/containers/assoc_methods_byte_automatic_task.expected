@@ -1,0 +1,31 @@
+empty num 0 size 0
+empty first 0 5
+empty last 0 5
+empty next 0 5
+empty prev 0 5
+empty exists 0
+empty delete num 0
+num 5 size 5
+exists 1 0
+first 1 -128
+next -100 30
+next 0 50
+next 5 10
+next 127 40
+after last 0 127
+last 1 127
+prev 5 10
+prev 0 50
+prev -100 30
+prev -128 20
+before first 0 -128
+next between 1 0
+prev between 1 -100
+each -128 20
+each -100 30
+each 0 50
+each 5 10
+each 127 40
+delete num 4 exists 0
+first after delete 1 -100
+cleared num 0 last 0 -100

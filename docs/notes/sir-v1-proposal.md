@@ -745,6 +745,11 @@ linked from SIR_SPEC's P1 execution amendments. Rechecking the historical type
 rules, all common checks and Appendix B remains P2 work. Passing the inventory
 check does not complete that review or freeze SIR v1.
 
+On 2026-12-02 four instructions were added to format 1 after `queue.erase`
+(`assoc.find`, `assoc.next`, `assoc.prev`, `assoc.erase`; 174 entries), as the
+[P5.1 associative-array proposal](p5-associative-arrays-proposal.md) allows; their
+rows name that proposal.
+
 “result only” allows allocation of kernel-interned strings or immutable values
 where needed; read/create/write effects are listed for stateful instructions.
 The suspension column describes whether this instruction suspends its caller;
@@ -794,6 +799,10 @@ separate policy change.
 | `QueuePopFront` / `queue.pop.front` | queue !T, receiver ref | ref<!T>; result = element | no | no | queue structure/cells; result/default | 5.8; 1236 |
 | `QueuePopBack` / `queue.pop.back` | queue !T, receiver ref | ref<!T>; result = element | no | no | queue structure/cells; result/default | 5.8; 1237 |
 | `QueueErase` / `queue.erase` | queue !T, receiver ref, index | ref<!T>; integral index | no | no | queue structure/cells | 5.8; 1238 |
+| `AssocFind` / `assoc.find` | associative value, key parts... | key parts equal the row's key parts; result s2<64> | no | no | result only: the entry's position, or -1 | 5.8 (P5.1); Verifier::checkInstr, [P5.1 associative arrays](p5-associative-arrays-proposal.md) |
+| `AssocNext` / `assoc.next` | associative value, key parts... | key parts equal the row's key parts; result s2<64> | no | no | result only: the position of the first entry after the key, or -1 | 5.8 (P5.1); Verifier::checkInstr, [P5.1 associative arrays](p5-associative-arrays-proposal.md) |
+| `AssocPrev` / `assoc.prev` | associative value, key parts... | key parts equal the row's key parts; result s2<64> | no | no | result only: the position of the last entry before the key, or -1 | 5.8 (P5.1); Verifier::checkInstr, [P5.1 associative arrays](p5-associative-arrays-proposal.md) |
+| `AssocErase` / `assoc.erase` | associative !T, receiver ref, position | ref<!T>; integral position | no | no | removes the entry at the position; another position does nothing | 5.8 (P5.1); Verifier::checkInstr, [P5.1 associative arrays](p5-associative-arrays-proposal.md) |
 | `Add` / `add` | x, y | same integral or real type for operands/result | no | no | result only | 5.2; 1450 |
 | `Sub` / `sub` | x, y | same integral or real type for operands/result | no | no | result only | 5.2; 1451 |
 | `Mul` / `mul` | x, y | same integral or real type for operands/result | no | no | result only | 5.2; 1452 |

@@ -1,0 +1,28 @@
+empty num 0 size 0
+empty first 0 E_FIVE
+empty last 0 E_FIVE
+empty next 0 E_FIVE
+empty prev 0 E_FIVE
+empty exists 0
+empty delete num 0
+num 4 size 4
+exists 1 0
+first 1 E_NEG
+next E_ZERO 40
+next E_FIVE 10
+next E_BIG 30
+after last 0 E_BIG
+last 1 E_BIG
+prev E_FIVE 10
+prev E_ZERO 40
+prev E_NEG 20
+before first 0 E_NEG
+next between 1 E_FIVE
+prev between 1 E_ZERO
+each E_NEG 20
+each E_ZERO 40
+each E_FIVE 10
+each E_BIG 30
+delete num 3 exists 0
+first after delete 1 E_ZERO
+cleared num 0 last 0 E_ZERO

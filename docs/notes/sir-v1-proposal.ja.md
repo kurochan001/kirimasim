@@ -591,6 +591,10 @@ ID/statusの小さなアクセサ6行もその結果です。新しいcompiler�
 承認済みclass契約も参照します。旧型規則・共通検査・付録Bの再確認はP2に残ります。
 一覧検査に通ることは、そのレビューの完了やSIR v1の凍結を意味しません。
 
+2026-12-02 に、[P5.1 の連想配列の提案](p5-associative-arrays-proposal.ja.md)が認めるとおり、
+`queue.erase` の後に 4 つの命令（`assoc.find`、`assoc.next`、`assoc.prev`、`assoc.erase`）を
+形式 1 に足しました（174 件）。その行はこの提案を挙げます。
+
 result onlyは必要な文字列internや不変値の確保を含み、状態のある操作は個別に記載します。
 待つ条件はこの命令が呼び出し元を止めるかを表します。constructorや非待機呼び出しは、
 SIRの待ち境界にならずに呼び出し先を実行できます。
@@ -639,6 +643,10 @@ SIRの待ち境界にならずに呼び出し先を実行できます。
 | `QueuePopFront` / `queue.pop.front` | queue !T, 受け手の ref | ref<!T>、結果＝要素型 | いいえ | いいえ | queue の構造・cell、結果 / 既定値 | 5.8; 1236 |
 | `QueuePopBack` / `queue.pop.back` | queue !T, 受け手の ref | ref<!T>、結果＝要素型 | いいえ | いいえ | queue の構造・cell、結果 / 既定値 | 5.8; 1237 |
 | `QueueErase` / `queue.erase` | queue !T, 受け手の ref, 添字 | ref<!T>と整数添字 | いいえ | いいえ | queue の構造・cell | 5.8; 1238 |
+| `AssocFind` / `assoc.find` | 連想配列の値, キーの部分... | キーの部分は行のキーの部分と同じ型、結果 s2<64> | いいえ | いいえ | 結果のみ：要素の位置、なければ -1 | 5.8（P5.1）; Verifier::checkInstr、[P5.1 連想配列](p5-associative-arrays-proposal.ja.md) |
+| `AssocNext` / `assoc.next` | 連想配列の値, キーの部分... | キーの部分は行のキーの部分と同じ型、結果 s2<64> | いいえ | いいえ | 結果のみ：キーより後の最初の要素の位置、なければ -1 | 5.8（P5.1）; Verifier::checkInstr、[P5.1 連想配列](p5-associative-arrays-proposal.ja.md) |
+| `AssocPrev` / `assoc.prev` | 連想配列の値, キーの部分... | キーの部分は行のキーの部分と同じ型、結果 s2<64> | いいえ | いいえ | 結果のみ：キーより前の最後の要素の位置、なければ -1 | 5.8（P5.1）; Verifier::checkInstr、[P5.1 連想配列](p5-associative-arrays-proposal.ja.md) |
+| `AssocErase` / `assoc.erase` | 連想配列 !T, 受け手の ref, 位置 | ref<!T>と整数の位置 | いいえ | いいえ | その位置の要素を消す。ほかの位置では何もしない | 5.8（P5.1）; Verifier::checkInstr、[P5.1 連想配列](p5-associative-arrays-proposal.ja.md) |
 | `Add` / `add` | x, y | operandと結果は同じ整数型または実数型 | いいえ | いいえ | 結果のみ | 5.2; 1450 |
 | `Sub` / `sub` | x, y | operandと結果は同じ整数型または実数型 | いいえ | いいえ | 結果のみ | 5.2; 1451 |
 | `Mul` / `mul` | x, y | operandと結果は同じ整数型または実数型 | いいえ | いいえ | 結果のみ | 5.2; 1452 |
