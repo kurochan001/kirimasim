@@ -9,11 +9,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Added `--result=<file>` for machine-readable run results and `--fail-on-error` for CI runs that should fail after reporting `$error`.
+No changes yet.
 
-`--tier=native` runs eligible `initial`, `always` and fork-branch bodies that wait for a constant delay or one fixed slot event in generated C++, which registers each wait and resumes after it (CODEGEN_SPEC.md, “Ordinary bodies that wait in generated code”).
+## [0.4.0] - 2026-12-01
 
-Such a body is now generated in part: a system task, a named-event trigger, a function call or a wait the generated code cannot register keeps only the segments between waits that reach it on the VM, and `--report-tier` lists those entries in `vm_segments` (CODEGEN_SPEC.md, “Ordinary bodies that wait in generated code”, entries).
+P4 is complete. In native mode, generated C++ and the VM call each other across delays and event waits, and an eligible combinational island runs as one fused generated call. Native Ibex/CoreMark took 0.978× the P4 entry build's time in four-state mode, within the 1.05× limit, and reached 1.083% of single-threaded Verilator speed in two-state mode, below the 1.40% target that is tracked alongside P5. [Exit record](docs/notes/p4-exit.md)
+
+### Added
+
+- `--result=<file>` writes one JSON file about each run, schema `kirimasim.result/1`, also when the run ends before the simulation starts or at a limit. `--fail-on-error` ends with code 1 a run that reported `$error` and would have ended with code 0 (CLI.md 2.2, 2.3, 2.8).
+- `--report-fusion=<file>` writes a JSON report of the fused regions: fused calls, member evaluations, direct writes and fallbacks by reason (CLI.md 2.3).
+
+### Changed
+
+- `--tier=native` can evaluate the dirty members of a proven acyclic combinational island of 2 to 64 members in one generated call. For now this applies when the island's `comb` members, `initial` bodies and static initialization are the design's only processes. An observer of an intermediate signal, a force or VPI keeps the ordinary path, and `--tier-check` compares each fused batch with the VM (CODEGEN_SPEC.md, “Mixed VM/native execution foundations (P4)”; RUNTIME_ABI.md 4.2, service 19).
+- Generated C++ in an `initial` body or a fork branch can call an `automatic` task that waits, with packed integral inputs of up to 64 bits. The task runs and waits on the VM, and the caller resumes in generated code when it returns, also for two live fork children of one row. `disable` and `disable fork` during the wait end the chain without leaving a wait behind (CODEGEN_SPEC.md, “First generated caller of an interpreted waiting task (case 1a)”; RUNTIME_ABI.md 4.3, service 22).
+- `--tier=native` runs eligible `initial`, `always` and fork-branch bodies that wait for a constant delay or one fixed slot event in generated C++, which registers each wait and resumes after it (CODEGEN_SPEC.md, “Ordinary bodies that wait in generated code”).
+- Such a body can be generated in part: a system task, a named-event trigger, a function call or a wait the generated code cannot register keeps only the segments between waits that reach it on the VM, and `--report-tier` lists those entries in `vm_segments` (CODEGEN_SPEC.md, “Ordinary bodies that wait in generated code”, entries).
+- A generated store to a fixed range of a variable that leaves its value unchanged skips the kernel's write path; the logical write counts stay the same (CODEGEN_SPEC.md, “Ordinary generated blocking variable stores (P4)”; RUNTIME_ABI.md service 20).
+- Update unmodified slang to `8970e0b1`. A row selected from a signed packed array whose inner range descends has that range's bounds and bits (slang #2131, reported from kirimasim; #137). slang itself now rejects some invalid wildcard comparisons and a negative `randsequence` weight, warns about some bounded-queue arguments, and no longer warns about a string constraint expression without random variables (18.3) ([validation](docs/notes/slang-8970e0b1-update.md)).
+
+### Fixed
+
+- The C kernel ABI and the C++ kernel share one four-state word type, so a generated model no longer calls the scan service through a mismatched function type, which UBSan reported on Linux (RUNTIME_ABI.md 4.2).
 
 ## [0.3.0] - 2026-11-27
 
@@ -1042,7 +1060,8 @@ remaining boundaries.
   was moved whole for each new one. With 4,000,000 children that each
   wait for a delay, the release build took 16 s and now takes 6.7 s.
 
-[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/kurochan001/kirimasim/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/kurochan001/kirimasim/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/kurochan001/kirimasim/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/kurochan001/kirimasim/compare/v0.2.0...v0.2.1

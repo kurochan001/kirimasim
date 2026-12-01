@@ -25,7 +25,7 @@ All 23 local CI checks passed at P2 exit.
 
 **P3 is complete in 0.3.0.** Native Ibex/CoreMark reached **5.73×** Icarus speed in four-state mode and **1.018%** of single-threaded Verilator speed in two-state mode. Normal simulation uses the four-state VM with static islands enabled. Use `--tier=native` to compile eligible RTL to C++ or `--disable-pass=islands` to disable islands. [P3 exit measurements](docs/BENCHMARKS.md#p3-performance-targets)
 
-**P4 is complete on `main` (2026-12-01, judged at `d7700a67`).** In native mode, generated C++ and the VM call each other across delays and event waits, and each entry of a body that waits runs on the tier that supports it. An eligible static island runs as one fused generated batch; observers, forces and VPI keep the ordinary path. Native Ibex/CoreMark took **0.978×** the P4 entry build's time in four-state mode, within the 1.05× limit, and reached **1.083%** of single-threaded Verilator speed in two-state mode, below the 1.40% target that is tracked alongside P5. [P4 exit record](docs/notes/p4-exit.md)
+**P4 is complete in 0.4.0 (judged on 2026-12-01 at `d7700a67`).** In native mode, generated C++ and the VM call each other across delays and event waits, and each entry of a body that waits runs on the tier that supports it. An eligible static island runs as one fused generated batch; observers, forces and VPI keep the ordinary path. Native Ibex/CoreMark took **0.978×** the P4 entry build's time in four-state mode, within the 1.05× limit, and reached **1.083%** of single-threaded Verilator speed in two-state mode, below the 1.40% target that is tracked alongside P5. [P4 exit record](docs/notes/p4-exit.md)
 
 The front end is the unmodified [slang](https://github.com/MikePopoloski/slang)
 parser and elaborator, pinned to one commit; the [dependency update
@@ -63,7 +63,7 @@ tier 2.
 | P1 | Front end, shared kernel and first execution tier; runs the listed scope and compares it with Icarus 13.0 on 188 probes | Complete (judged on 2026-11-15 at `241e6aaf`) |
 | P2 | Finalize SIR v1 and the runtime boundary | Complete on 2026-11-22. [Exit results](docs/notes/p2-runtime-review.md#p2-exit-checks) |
 | P3 | Tier 2 C++ generation and practical RTL performance targets | Complete in 0.3.0. [Exit measurements](docs/BENCHMARKS.md#p3-performance-targets) |
-| P4 | Suspending VM/native calls, intermediate-signal observation, and fused static-island evaluation with direct slot access | Complete on 2026-12-01. [Exit record](docs/notes/p4-exit.md). Two-state speed is tracked toward 1.40% of single-threaded Verilator alongside P5 ([roadmap](docs/notes/p3-p7-roadmap-revision.md)). P8 preparation proposed ([4a, 4b](docs/notes/p8-preparation.md#p4)) |
+| P4 | Suspending VM/native calls, intermediate-signal observation, and fused static-island evaluation with direct slot access | Complete in 0.4.0. [Exit record](docs/notes/p4-exit.md). Two-state speed is tracked toward 1.40% of single-threaded Verilator alongside P5 ([roadmap](docs/notes/p3-p7-roadmap-revision.md)). P8 preparation proposed ([4a, 4b](docs/notes/p8-preparation.md#p4)) |
 | P5 | Testbench milestones from minimal UVM through DPI-C, constrained randomization, concurrent SVA, functional coverage and remaining VPI | Planned. Completion requires human review of the 145 checks in [TEST_SUITE](docs/spec/TEST_SUITE.md). P8 preparation proposed ([5a–5e](docs/notes/p8-preparation.md#p5), including cocotb) |
 | P6 | Broader switch-level, parallel execution and embedding work | Planned beyond the subset required by P1. P8 preparation proposed ([6a, 6b](docs/notes/p8-preparation.md#p6)) |
 | P7 | Practical UVM and testbench performance, with final tuning of RTL work begun in P4 | Planned. P8 preparation proposed ([7a, 7b](docs/notes/p8-preparation.md#p7)) |
@@ -84,7 +84,7 @@ simulation are outside the current language targets.
 
 <a id="status-2026-11-01"></a>
 
-Release 0.3.0 keeps eligible counted-loop variables in generated C++ during a combinational evaluation and speeds up rearming fixed sensitivity lists. [0.3.0 release notes](https://github.com/kurochan001/kirimasim/releases/tag/v0.3.0)
+Release 0.4.0 completes P4: generated C++ and the VM call each other across waits, an eligible combinational island runs as one fused call, and `--result` writes a JSON file about each run. [0.4.0 release notes](https://github.com/kurochan001/kirimasim/releases/tag/v0.4.0)
 
 **On 2026-11-15 P1 was judged complete at commit `241e6aaf`, and 0.1.0 is the
 first release ([changelog](CHANGELOG.md)).** The measurements and the judgment are in the

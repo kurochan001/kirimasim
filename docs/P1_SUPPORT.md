@@ -789,7 +789,7 @@ denominators and the unconfirmed direct 2023 edition audit are unchanged.
 | P1 container integration | Shared heap, typed SIR/VM, automatic collection and heap waits are connected to 496 source cases; remaining language forms are listed above |
 | P2 (complete) | SIR format 1 and the shared runtime boundary in C ABI 0.5 use P1 exit commit `241e6aaf` as their baseline. [Exit results](notes/p2-runtime-review.md) |
 | P3 (complete in 0.3.0) | Tier 2 C++ generation, static-island analysis and both Ibex/CoreMark targets. [Exit results](BENCHMARKS.md#p3-performance-targets) |
-| P4 (planned) | Mixed VM/native calls across waits and observability of intermediate combinational values. [Acceptance cases](notes/p3-p7-roadmap-revision.md#new-p4-scope-and-acceptance-tests) |
+| P4 (complete in 0.4.0) | Mixed VM/native calls across waits, observability of intermediate combinational values and fused island evaluation. [Exit record](notes/p4-exit.md) |
 | Broader later-phase plans | Support beyond the closed exit list, including broader UVM, constrained randomization, covergroups, concurrent assertions/sampled-value functions, clocking, virtual interfaces, `let` and DPI-C |
 | Extensions and external interfaces to inventory | SDF, encrypted IP, legacy PLI, library maps and tool-specific extensions; compare original probes and define compatibility policy before claiming support |
 | Outside the current language targets | VHDL/mixed-language and analog/mixed-signal designs |

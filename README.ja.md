@@ -24,7 +24,7 @@ P2 完了時のローカル CI は 23 項目すべて成功しました。
 
 **0.3.0 で P3 が完了しました。** Ibex/CoreMark の native 実行は、4 状態で Icarus の **5.73 倍**、2 状態で単一スレッド Verilator の **1.018%** に達しました。通常実行は静的アイランドを有効にした 4 状態 VM です。`--tier=native` で対応する RTL を C++ にコンパイルでき、`--disable-pass=islands` で静的アイランドを無効にできます。[P3 完了時の実測](docs/BENCHMARKS.ja.md#p3-performance-targets)
 
-**2026-12-01 に P4 が完了しました（`main` の `d7700a67` で判定）。** native 実行では、生成した C++ と VM が遅延やイベント待ちをまたいで互いを呼び出し、待機する本体の入口点はそれぞれ対応できる層で動きます。条件を満たす静的アイランドは、融合した 1 回の生成コードの呼び出しで評価し、観測者、force、VPI があるときは通常の経路で評価します。Ibex/CoreMark の native 実行は、4 状態で P4 開始時のビルドの **0.978 倍**の時間（上限 1.05 倍以内）、2 状態で単一スレッド Verilator の **1.083%** の速さでした。2 状態の目標 1.40% には届いておらず、P5 と並行して追跡します。[P4 完了時の記録](docs/notes/p4-exit.ja.md)
+**0.4.0 で P4 が完了しました（2026-12-01 に `d7700a67` で判定）。** native 実行では、生成した C++ と VM が遅延やイベント待ちをまたいで互いを呼び出し、待機する本体の入口点はそれぞれ対応できる層で動きます。条件を満たす静的アイランドは、融合した 1 回の生成コードの呼び出しで評価し、観測者、force、VPI があるときは通常の経路で評価します。Ibex/CoreMark の native 実行は、4 状態で P4 開始時のビルドの **0.978 倍**の時間（上限 1.05 倍以内）、2 状態で単一スレッド Verilator の **1.083%** の速さでした。2 状態の目標 1.40% には届いておらず、P5 と並行して追跡します。[P4 完了時の記録](docs/notes/p4-exit.ja.md)
 
 フロントエンドは、改変しない [slang](https://github.com/MikePopoloski/slang) の
 パーサとエラボレータを 1 つのコミットに固定して使っています。固定版の詳細は
@@ -57,7 +57,7 @@ UVM のテストには [kirimasim-uvm-tests](https://github.com/kurochan001/kiri
 | P1 | front、共有 kernel、第 1 実行層。一覧の範囲を実行し、Icarus 13.0 と 188 プローブで比較 | 完了（2026-11-15 に `241e6aaf` で判定） |
 | P2 | SIR v1 と runtime 境界の確定 | 2026-11-22 完了。[終了時の検証結果](docs/notes/p2-runtime-review.ja.md#p2-完了時の検証) |
 | P3 | 第 2 層の C++ 生成と現実的な RTL 性能目標の達成 | 0.3.0 で完了。[完了時の実測](docs/BENCHMARKS.ja.md#p3-performance-targets) |
-| P4 | 待機をまたぐ VM・生成 C++ 呼び出し、中間信号の観測、静的アイランドの融合評価と直接の読み書き | 2026-12-01 に完了。[完了時の記録](docs/notes/p4-exit.ja.md)。2 値は単一スレッドの Verilator 比 1.40% を P5 と並行して追跡する（[ロードマップ](docs/notes/p3-p7-roadmap-revision.ja.md)）。P8 に向けた準備を提案中（[4a、4b](docs/notes/p8-preparation.ja.md#p4)） |
+| P4 | 待機をまたぐ VM・生成 C++ 呼び出し、中間信号の観測、静的アイランドの融合評価と直接の読み書き | 0.4.0 で完了。[完了時の記録](docs/notes/p4-exit.ja.md)。2 値は単一スレッドの Verilator 比 1.40% を P5 と並行して追跡する（[ロードマップ](docs/notes/p3-p7-roadmap-revision.ja.md)）。P8 に向けた準備を提案中（[4a、4b](docs/notes/p8-preparation.ja.md#p4)） |
 | P5 | UVM の最小実行から DPI-C、制約付きランダム化、並行 SVA、機能カバレッジ、残り VPI までを段階的に追加 | 予定。完了時までに [TEST_SUITE](docs/spec/TEST_SUITE.ja.md) の 145 件を人が規格と照合する。P8 に向けた準備を提案中（cocotb を含む [5a〜5e](docs/notes/p8-preparation.ja.md#p5)） |
 | P6 | より広い switch-level・並列実行・埋め込み | P1 の必須範囲を超える部分は予定。P8 に向けた準備を提案中（[6a、6b](docs/notes/p8-preparation.ja.md#p6)） |
 | P7 | 実用 UVM・テストベンチの性能改善と、P4 から継続する RTL 性能の最終調整 | 予定。P8 に向けた準備を提案中（[7a、7b](docs/notes/p8-preparation.ja.md#p7)） |
@@ -78,7 +78,7 @@ VHDL とアナログ・混合信号の実行は現在の言語対象外です。
 
 <a id="状況2026-11-01"></a>
 
-0.3.0 は、条件を満たすカウント付きループの変数を組み合わせ回路の評価中に生成 C++ 内で保持し、固定感度リストの再登録を高速化します。[0.3.0 リリースノート](https://github.com/kurochan001/kirimasim/releases/tag/v0.3.0)
+0.4.0 で P4 が完了しました。生成した C++ と VM が待機をまたいで互いを呼び出し、条件を満たす組み合わせ回路の島を融合した 1 回の呼び出しで評価し、`--result` で実行ごとの JSON ファイルを書けます。[0.4.0 リリースノート](https://github.com/kurochan001/kirimasim/releases/tag/v0.4.0)
 
 **2026-11-15 に、コミット `241e6aaf` で P1 の完了を判定しました。最初のリリースは 0.1.0 です（[変更履歴](CHANGELOG.ja.md)）。**
 測定と判定は [M8 の報告](docs/notes/p1-m8-report.ja.md)にあります。
