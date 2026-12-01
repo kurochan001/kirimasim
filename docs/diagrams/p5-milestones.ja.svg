@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="660" viewBox="0 0 960 660" role="img" aria-labelledby="title desc" xml:lang="ja">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">P5：7 つのマイルストーンで進めるテストベンチの機能</title>
+  <desc id="desc">最初に棚卸しの P5.0、続いて確認点 A、B、C のある最小の UVM、DPI-C、制約付きランダム化、並行アサーション、機能カバレッジ、残りの VPI を承認済みの順に進め、人による 145 件の照合で完了する。各マイルストーンには届けるものと、その前か途中で行う判断（黄色）を示す。どのマイルストーンとも並行して、照合の分担、RTL の速度の追跡、一度に 1 つのサイドのマイルストーンを進める。</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans", "Noto Sans CJK JP", sans-serif; fill: #1e293b; }
+    .heading { font-size: 21px; font-weight: 650; }
+    .subtitle { font-size: 14px; fill: #475569; }
+    .node-title { font-size: 16px; font-weight: 650; }
+    .body { font-size: 13px; }
+    .decision { font-size: 13px; fill: #7c4a03; }
+    .label { font-size: 13px; fill: #475569; }
+    .panel { font-size: 15px; font-weight: 650; fill: #334155; }
+    .arrow { fill: none; stroke: #475569; stroke-width: 1.6; }
+  </style>
+  <rect width="960" height="660" fill="#ffffff"/>
+  <text x="24" y="30" class="heading" text-anchor="start">P5：7 つのマイルストーンで進めるテストベンチの機能</text>
+  <text x="24" y="54" class="subtitle" text-anchor="start">承認済みの順序。各マイルストーンは専用の提案書から始める</text>
+  <g class="node" id="n0">
+  <rect x="24" y="80" width="210" height="176" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="129.0" y="107" class="node-title" text-anchor="middle">P5.0・棚卸し</text>
+  <text x="129.0" y="136" class="body" text-anchor="middle">0.4.0 で調査をやり直す</text>
+  <text x="129.0" y="157" class="body" text-anchor="middle">立ち上げノートと台帳</text>
+  <text x="129.0" y="178" class="body" text-anchor="middle">静的記憶域のマトリクス</text>
+  <rect x="32" y="210" width="194" height="36" rx="5" fill="#fffbeb" stroke="#b7791f" stroke-width="1.1"/>
+  <text x="129.0" y="233" class="decision" text-anchor="middle">uvm-core のライセンス</text>
+  </g>
+  <g class="node" id="n1">
+  <rect x="258" y="80" width="210" height="176" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="363.0" y="107" class="node-title" text-anchor="middle">P5.1・最小の UVM</text>
+  <text x="363.0" y="136" class="body" text-anchor="middle">A：初期化が run_test へ</text>
+  <text x="363.0" y="157" class="body" text-anchor="middle">B：フェーズとテストの終了</text>
+  <text x="363.0" y="178" class="body" text-anchor="middle">C：1 件が通る（完了）</text>
+  <rect x="266" y="210" width="194" height="36" rx="5" fill="#fffbeb" stroke="#b7791f" stroke-width="1.1"/>
+  <text x="363.0" y="233" class="decision" text-anchor="middle">完了時にバイトコード判断</text>
+  </g>
+  <g class="node" id="n2">
+  <rect x="492" y="80" width="210" height="176" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="597.0" y="107" class="node-title" text-anchor="middle">P5.2・DPI-C</text>
+  <text x="597.0" y="136" class="body" text-anchor="middle">インポート、エクスポート</text>
+  <text x="597.0" y="157" class="body" text-anchor="middle">オープン配列、X/Z の往復</text>
+  <text x="597.0" y="178" class="body" text-anchor="middle">待機するインポートタスク</text>
+  <rect x="500" y="210" width="194" height="36" rx="5" fill="#fffbeb" stroke="#b7791f" stroke-width="1.1"/>
+  <text x="597.0" y="233" class="decision" text-anchor="middle">ファイバー、CLI の形</text>
+  </g>
+  <g class="node" id="n3">
+  <rect x="726" y="80" width="210" height="176" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="831.0" y="107" class="node-title" text-anchor="middle">P5.3・ランダム化</text>
+  <text x="831.0" y="136" class="body" text-anchor="middle">rand、randc、制約</text>
+  <text x="831.0" y="157" class="body" text-anchor="middle">オブジェクトごとの乱数状態</text>
+  <text x="831.0" y="178" class="body" text-anchor="middle">失敗：--randomize-fail</text>
+  <rect x="734" y="210" width="194" height="36" rx="5" fill="#fffbeb" stroke="#b7791f" stroke-width="1.1"/>
+  <text x="831.0" y="233" class="decision" text-anchor="middle">制約ソルバ</text>
+  </g>
+  <g class="node" id="n4">
+  <rect x="24" y="304" width="210" height="176" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="129.0" y="331" class="node-title" text-anchor="middle">P5.4・並行 SVA</text>
+  <text x="129.0" y="360" class="body" text-anchor="middle">シーケンスとプロパティ</text>
+  <text x="129.0" y="381" class="body" text-anchor="middle">領域でのサンプリング</text>
+  <text x="129.0" y="402" class="body" text-anchor="middle">クロッキング（提案）</text>
+  <rect x="32" y="434" width="194" height="36" rx="5" fill="#fffbeb" stroke="#b7791f" stroke-width="1.1"/>
+  <text x="129.0" y="457" class="decision" text-anchor="middle">先行する部分集合（P5.1）</text>
+  </g>
+  <g class="node" id="n5">
+  <rect x="258" y="304" width="210" height="176" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="363.0" y="331" class="node-title" text-anchor="middle">P5.5・カバレッジ</text>
+  <text x="363.0" y="360" class="body" text-anchor="middle">カバーグループ、ビン、クロス</text>
+  <text x="363.0" y="381" class="body" text-anchor="middle">sample()、get_coverage()</text>
+  <text x="363.0" y="402" class="body" text-anchor="middle">カバレッジファイル（M2b）</text>
+  <rect x="266" y="434" width="194" height="36" rx="5" fill="#fffbeb" stroke="#b7791f" stroke-width="1.1"/>
+  <text x="363.0" y="457" class="decision" text-anchor="middle">P12 M1 がなければ自前で</text>
+  </g>
+  <g class="node" id="n6">
+  <rect x="492" y="304" width="210" height="176" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="597.0" y="331" class="node-title" text-anchor="middle">P5.6・残りの VPI</text>
+  <text x="597.0" y="360" class="body" text-anchor="middle">オブジェクトと反復</text>
+  <text x="597.0" y="381" class="body" text-anchor="middle">値とコールバック</text>
+  <text x="597.0" y="402" class="body" text-anchor="middle">cocotb の受入</text>
+  <rect x="500" y="434" width="194" height="36" rx="5" fill="#fffbeb" stroke="#b7791f" stroke-width="1.1"/>
+  <text x="597.0" y="457" class="decision" text-anchor="middle">P5.6 か P8 M2、CI の cocotb</text>
+  </g>
+  <g class="node" id="n7">
+  <rect x="726" y="304" width="210" height="176" rx="7" fill="#ecfdf5" stroke="#137269" stroke-width="1.3"/>
+  <text x="831.0" y="331" class="node-title" text-anchor="middle">P5 の完了</text>
+  <text x="831.0" y="360" class="body" text-anchor="middle">人による 145 件の照合</text>
+  <text x="831.0" y="381" class="body" text-anchor="middle">必須テストがすべて通る</text>
+  <text x="831.0" y="402" class="body" text-anchor="middle">完了の記録、0.5.0</text>
+  <rect x="734" y="434" width="194" height="36" rx="5" fill="#fffbeb" stroke="#b7791f" stroke-width="1.1"/>
+  <text x="831.0" y="457" class="decision" text-anchor="middle">sv-tests の Verilator 比</text>
+  </g>
+  <path d="M 234 146 L 258 146" class="arrow"/>
+  <polygon points="258.0,146.0 248.0,141.0 248.0,151.0" fill="#475569"/>
+  <path d="M 468 146 L 492 146" class="arrow"/>
+  <polygon points="492.0,146.0 482.0,141.0 482.0,151.0" fill="#475569"/>
+  <path d="M 702 146 L 726 146" class="arrow"/>
+  <polygon points="726.0,146.0 716.0,141.0 716.0,151.0" fill="#475569"/>
+  <path d="M 234 370 L 258 370" class="arrow"/>
+  <polygon points="258.0,370.0 248.0,365.0 248.0,375.0" fill="#475569"/>
+  <path d="M 468 370 L 492 370" class="arrow"/>
+  <polygon points="492.0,370.0 482.0,365.0 482.0,375.0" fill="#475569"/>
+  <path d="M 702 370 L 726 370" class="arrow"/>
+  <polygon points="726.0,370.0 716.0,365.0 716.0,375.0" fill="#475569"/>
+  <path d="M 831 256 L 831 280 L 129 280 L 129 304" class="arrow"/>
+  <polygon points="129.0,304.0 124.0,294.0 134.0,294.0" fill="#475569"/>
+  <g class="node" id="beside">
+  <rect x="24" y="506" width="912" height="88" rx="7" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.3"/>
+  <text x="40" y="530" class="panel" text-anchor="start">各マイルストーンと並行して</text>
+  <text x="40" y="556" class="body" text-anchor="start">145 件の照合の分担  ・  RTL の追跡：Ibex の 2 状態は 1.40% へ、10% を超える遅れは原因を調べる</text>
+  <text x="40" y="578" class="body" text-anchor="start">サイドのマイルストーンは一度に 1 つ：次は P8 M1、続いて P8 M1b、P8 M3、P9  ・  P12 の M3〜M5 は承認後</text>
+  </g>
+  <text x="24" y="620" class="label" text-anchor="start">青：承認済みの順序のマイルストーン。黄：その前か途中で行う判断。緑：完了。</text>
+  <text x="24" y="640" class="label" text-anchor="start">計画は提案中です。この図と P5 計画が食い違うときは、計画に従います。</text>
+</svg>

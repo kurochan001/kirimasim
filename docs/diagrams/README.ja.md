@@ -25,8 +25,9 @@
 - [0.2.0 と Icarus の固定25回路比較](simulation-speed-0.2.0-daily25.ja.svg)は通常設定の4状態 VM の速度倍率を示します。[実測値と測定条件](../BENCHMARKS.ja.md#v020-daily25)
 - [25回路でのシミュレーション速度比較](simulation-speed-0.1.3-daily25.ja.svg)は、IcarusのΔをkirimasim 0.1.3のΔで割った値を示します。Δの定義と各回路の測定値・条件は[ベンチマーク表](../BENCHMARKS.ja.md#v013-daily25)にあります。
 
-P8〜P14 の計画の図は、各計画が提案している、または承認された内容を示すもので、今の動作ではありません。図と計画が食い違うときは計画に従います。
+P5 と P8〜P14 の計画の図は、各計画が提案している、または承認された内容を示すもので、今の動作ではありません。図と計画が食い違うときは計画に従います。
 
+- [P5 のマイルストーン](p5-milestones.ja.svg)：[P5 計画](../notes/p5-plan.ja.md)の、マイルストーンの順序、それぞれが届けるもの、必要な判断、並行して進める作業。
 - [1 つのデザインモデルと、いくつかの見え方](p8-design-model.ja.svg)：[P8 計画](../notes/p8-design-introspection-plan.ja.md#層の構成)の照会モデルとその出力。
 - [プロトコルによる実行の制御](p9-control-protocol.ja.svg)：[P9 計画](../notes/p9-simulation-control-plan.ja.md)のクライアント、ソケット、命令のキュー、止まれる位置。
 - [実行ごとに 1 つの結果ファイル](p10-result-file.ja.svg)：[P10 計画](../notes/p10-regression-outputs-plan.ja.md)の、`kirimasim.result/1` を書く段階と、それを読む kirimasim-regress。

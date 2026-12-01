@@ -28,8 +28,9 @@ renderer, external fonts or scripts.
 - [0.2.0 and Icarus on 25 fixed workloads](simulation-speed-0.2.0-daily25.svg) shows speedup for the default four-state VM. [Per-workload timings and conditions](../BENCHMARKS.md#v020-daily25)
 - [Simulation speed on 25 workloads](simulation-speed-0.1.3-daily25.svg) plots Icarus Δ divided by kirimasim 0.1.3 Δ. The [benchmark table](../BENCHMARKS.md#v013-daily25) gives the timings, definition of Δ and measurement conditions.
 
-Figures of the plans P8 to P14 show what each plan proposes or has approved, not existing behavior; where a figure and its plan differ, the plan holds.
+Figures of the plans P5 and P8 to P14 show what each plan proposes or has approved, not existing behavior; where a figure and its plan differ, the plan holds.
 
+- [P5 milestones](p5-milestones.svg): the milestones of P5 in order, what each delivers, the decision each needs, and the work beside them, in the [P5 plan](../notes/p5-plan.md).
 - [One design model, several views](p8-design-model.svg): the introspection model and its outputs in the [P8 plan](../notes/p8-design-introspection-plan.md#layers).
 - [Controlling a run through a protocol](p9-control-protocol.svg): clients, the socket, the command queue and the pause points of the [P9 plan](../notes/p9-simulation-control-plan.md).
 - [One result file per run](p10-result-file.svg): the stages that write `kirimasim.result/1`, read by kirimasim-regress, in the [P10 plan](../notes/p10-regression-outputs-plan.md).

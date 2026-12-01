@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="660" viewBox="0 0 960 660" role="img" aria-labelledby="title desc" xml:lang="en">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">P5: testbench features in seven milestones</title>
+  <desc id="desc">P5.0, the inventory, comes first; then minimal UVM with checkpoints A, B and C, DPI-C, constrained randomization, concurrent assertions, functional coverage and the remaining VPI, in the approved order, then the exit with the 145 human checks. Each milestone shows what it delivers and, in amber, the decision taken before or during it. Beside every milestone run a share of the human checks, RTL speed tracking and one side milestone at a time.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans", "Noto Sans CJK JP", sans-serif; fill: #1e293b; }
+    .heading { font-size: 21px; font-weight: 650; }
+    .subtitle { font-size: 14px; fill: #475569; }
+    .node-title { font-size: 16px; font-weight: 650; }
+    .body { font-size: 13px; }
+    .decision { font-size: 13px; fill: #7c4a03; }
+    .label { font-size: 13px; fill: #475569; }
+    .panel { font-size: 15px; font-weight: 650; fill: #334155; }
+    .arrow { fill: none; stroke: #475569; stroke-width: 1.6; }
+  </style>
+  <rect width="960" height="660" fill="#ffffff"/>
+  <text x="24" y="30" class="heading" text-anchor="start">P5: testbench features in seven milestones</text>
+  <text x="24" y="54" class="subtitle" text-anchor="start">The approved order; each milestone starts with its own proposal</text>
+  <g class="node" id="n0">
+  <rect x="24" y="80" width="210" height="176" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="129.0" y="107" class="node-title" text-anchor="middle">P5.0 · Inventory</text>
+  <text x="129.0" y="136" class="body" text-anchor="middle">Probes, short sets on 0.4.0</text>
+  <text x="129.0" y="157" class="body" text-anchor="middle">Bring-up note and ledger</text>
+  <text x="129.0" y="178" class="body" text-anchor="middle">Static-reach matrix</text>
+  <rect x="32" y="210" width="194" height="36" rx="5" fill="#fffbeb" stroke="#b7791f" stroke-width="1.1"/>
+  <text x="129.0" y="233" class="decision" text-anchor="middle">Licence of uvm-core</text>
+  </g>
+  <g class="node" id="n1">
+  <rect x="258" y="80" width="210" height="176" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="363.0" y="107" class="node-title" text-anchor="middle">P5.1 · Minimal UVM</text>
+  <text x="363.0" y="136" class="body" text-anchor="middle">A: static init to run_test</text>
+  <text x="363.0" y="157" class="body" text-anchor="middle">B: phases, objection</text>
+  <text x="363.0" y="178" class="body" text-anchor="middle">C: one transaction (exit)</text>
+  <rect x="266" y="210" width="194" height="36" rx="5" fill="#fffbeb" stroke="#b7791f" stroke-width="1.1"/>
+  <text x="363.0" y="233" class="decision" text-anchor="middle">Bytecode rollout at exit</text>
+  </g>
+  <g class="node" id="n2">
+  <rect x="492" y="80" width="210" height="176" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="597.0" y="107" class="node-title" text-anchor="middle">P5.2 · DPI-C</text>
+  <text x="597.0" y="136" class="body" text-anchor="middle">Imports, exports, svdpi.h</text>
+  <text x="597.0" y="157" class="body" text-anchor="middle">Open arrays, X/Z values</text>
+  <text x="597.0" y="178" class="body" text-anchor="middle">Import tasks that wait</text>
+  <rect x="500" y="210" width="194" height="36" rx="5" fill="#fffbeb" stroke="#b7791f" stroke-width="1.1"/>
+  <text x="597.0" y="233" class="decision" text-anchor="middle">Fiber backend, CLI form</text>
+  </g>
+  <g class="node" id="n3">
+  <rect x="726" y="80" width="210" height="176" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="831.0" y="107" class="node-title" text-anchor="middle">P5.3 · Randomization</text>
+  <text x="831.0" y="136" class="body" text-anchor="middle">rand, randc, constraints</text>
+  <text x="831.0" y="157" class="body" text-anchor="middle">Random state per object</text>
+  <text x="831.0" y="178" class="body" text-anchor="middle">Failure: --randomize-fail</text>
+  <rect x="734" y="210" width="194" height="36" rx="5" fill="#fffbeb" stroke="#b7791f" stroke-width="1.1"/>
+  <text x="831.0" y="233" class="decision" text-anchor="middle">Constraint solver</text>
+  </g>
+  <g class="node" id="n4">
+  <rect x="24" y="304" width="210" height="176" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="129.0" y="331" class="node-title" text-anchor="middle">P5.4 · Concurrent SVA</text>
+  <text x="129.0" y="360" class="body" text-anchor="middle">Sequences, properties</text>
+  <text x="129.0" y="381" class="body" text-anchor="middle">Sampling in the regions</text>
+  <text x="129.0" y="402" class="body" text-anchor="middle">Clocking blocks (proposed)</text>
+  <rect x="32" y="434" width="194" height="36" rx="5" fill="#fffbeb" stroke="#b7791f" stroke-width="1.1"/>
+  <text x="129.0" y="457" class="decision" text-anchor="middle">Earlier subset? (at P5.1)</text>
+  </g>
+  <g class="node" id="n5">
+  <rect x="258" y="304" width="210" height="176" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="363.0" y="331" class="node-title" text-anchor="middle">P5.5 · Coverage</text>
+  <text x="363.0" y="360" class="body" text-anchor="middle">Covergroups, bins, crosses</text>
+  <text x="363.0" y="381" class="body" text-anchor="middle">sample(), get_coverage()</text>
+  <text x="363.0" y="402" class="body" text-anchor="middle">Coverage file (P10 M2b)</text>
+  <rect x="266" y="434" width="194" height="36" rx="5" fill="#fffbeb" stroke="#b7791f" stroke-width="1.1"/>
+  <text x="363.0" y="457" class="decision" text-anchor="middle">File if P12 M1 not ready</text>
+  </g>
+  <g class="node" id="n6">
+  <rect x="492" y="304" width="210" height="176" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="597.0" y="331" class="node-title" text-anchor="middle">P5.6 · Remaining VPI</text>
+  <text x="597.0" y="360" class="body" text-anchor="middle">Objects and iteration</text>
+  <text x="597.0" y="381" class="body" text-anchor="middle">Values and callbacks</text>
+  <text x="597.0" y="402" class="body" text-anchor="middle">cocotb acceptance</text>
+  <rect x="500" y="434" width="194" height="36" rx="5" fill="#fffbeb" stroke="#b7791f" stroke-width="1.1"/>
+  <text x="597.0" y="457" class="decision" text-anchor="middle">P5.6 or P8 M2; cocotb CI</text>
+  </g>
+  <g class="node" id="n7">
+  <rect x="726" y="304" width="210" height="176" rx="7" fill="#ecfdf5" stroke="#137269" stroke-width="1.3"/>
+  <text x="831.0" y="331" class="node-title" text-anchor="middle">P5 exit</text>
+  <text x="831.0" y="360" class="body" text-anchor="middle">All 145 human checks</text>
+  <text x="831.0" y="381" class="body" text-anchor="middle">Required tests pass</text>
+  <text x="831.0" y="402" class="body" text-anchor="middle">Exit record, 0.5.0</text>
+  <rect x="734" y="434" width="194" height="36" rx="5" fill="#fffbeb" stroke="#b7791f" stroke-width="1.1"/>
+  <text x="831.0" y="457" class="decision" text-anchor="middle">sv-tests vs Verilator</text>
+  </g>
+  <path d="M 234 146 L 258 146" class="arrow"/>
+  <polygon points="258.0,146.0 248.0,141.0 248.0,151.0" fill="#475569"/>
+  <path d="M 468 146 L 492 146" class="arrow"/>
+  <polygon points="492.0,146.0 482.0,141.0 482.0,151.0" fill="#475569"/>
+  <path d="M 702 146 L 726 146" class="arrow"/>
+  <polygon points="726.0,146.0 716.0,141.0 716.0,151.0" fill="#475569"/>
+  <path d="M 234 370 L 258 370" class="arrow"/>
+  <polygon points="258.0,370.0 248.0,365.0 248.0,375.0" fill="#475569"/>
+  <path d="M 468 370 L 492 370" class="arrow"/>
+  <polygon points="492.0,370.0 482.0,365.0 482.0,375.0" fill="#475569"/>
+  <path d="M 702 370 L 726 370" class="arrow"/>
+  <polygon points="726.0,370.0 716.0,365.0 716.0,375.0" fill="#475569"/>
+  <path d="M 831 256 L 831 280 L 129 280 L 129 304" class="arrow"/>
+  <polygon points="129.0,304.0 124.0,294.0 134.0,294.0" fill="#475569"/>
+  <g class="node" id="beside">
+  <rect x="24" y="506" width="912" height="88" rx="7" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.3"/>
+  <text x="40" y="530" class="panel" text-anchor="start">Beside every milestone</text>
+  <text x="40" y="556" class="body" text-anchor="start">A share of the 145 human checks  ·  RTL tracking: Ibex two-state toward 1.40%, slowdowns over 10% triaged</text>
+  <text x="40" y="578" class="body" text-anchor="start">One side milestone at a time: P8 M1 next, then P8 M1b, P8 M3, P9  ·  P12 M3 to M5 once P12 is approved</text>
+  </g>
+  <text x="24" y="620" class="label" text-anchor="start">Blue: milestones in the approved order. Amber: the decision taken before or during it. Green: the exit.</text>
+  <text x="24" y="640" class="label" text-anchor="start">The plan is proposed. Where this figure and the P5 plan differ, the plan holds.</text>
+</svg>
