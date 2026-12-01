@@ -288,12 +288,37 @@ native の速度は VM の 2.38 倍、Verilator 開発版の 1.059%、5.054 の 
 
 - **処理系のビルド：** Icarus は 75 秒、Verilator は 177 秒、Lyra は 823 秒かかりました。3 つを同時にビルドしたので（Icarus と Verilator は `make -j16`、Lyra は Bazel の既定の並列度）、空いた機械でそれぞれをビルドしたときの時間ではありません。
 - **Ibex のモデルのビルド：** `iverilog` は 0.05 秒、Verilator は 0.60 秒でした。Verilator が速かったのは、直前にスクリプトを 1 ラウンドだけ試したときの成果物が ccache に残っていたためと思われます。その試運転でのビルドは 7.50 秒でしたが、そのとき ccache が空だったかは未確認です。計時しない最初の native の実行は、生成 C++ のコンパイルを含めて、4 状態で 22.6 秒、2 状態で 20.7 秒でした。
-- **Lyra のビルドの失敗：** 3 つの形とも、フロントエンドで同じエラーで止まりました。`tb.sv` は `` `timescale 1us/1us `` を指定していて、37 個の RTL ファイルはどれも時間の単位を指定していません。Lyra は、RTL の設計要素ごとに「design element does not have a time scale defined but others in the design do」と報告し、20 件でエラーの上限に達して止まりました。Icarus と Verilator は、ファイルをそのまま受け付けました。kirimasim は保存済みの SIR から実行しています。今の kirimasim に同じファイルを同じ形で与えると、同じエラーを報告します。`--single-unit` か `--timescale=1us/1us` を付ければ受け付けます。P3 完了時の保存済み SIR を、どちらのオプションで作ったかは記録されていません。このセッションでは決めておいたとおり、RTL もテストベンチも Lyra のオプションも変えていません。Lyra 自身の `--single-unit` か `--timescale` オプションを使えば Lyra が Ibex をビルドして実行できるかは、未確認です。
-- **Lyra の 2 状態：** Lyra には、デザイン全体を 2 状態で動かすオプションがありません。このコミットの `lyra --help` にはそうしたオプションがなく、Lyra の [LIR の文書](https://github.com/hankhsu1996/lyra/blob/c5472293f928684386ae131c5b16182055a8e96f/docs/architecture/lir.md)も、2 状態か 4 状態かを整数型ごとの性質として扱っています。Ibex の RTL は 4 状態で宣言されているので、Lyra の行は 4 状態の行と比べることになります。今回は Lyra が Ibex をビルドできなかったので、Lyra の行はありません。
+- **Lyra のビルドの失敗：** 3 つの形とも、フロントエンドで同じエラーで止まりました。`tb.sv` は `` `timescale 1us/1us `` を指定していて、37 個の RTL ファイルはどれも時間の単位を指定していません。Lyra は、RTL の設計要素ごとに「design element does not have a time scale defined but others in the design do」と報告し、20 件でエラーの上限に達して止まりました。Icarus と Verilator は、ファイルをそのまま受け付けました。kirimasim は保存済みの SIR から実行しています。今の kirimasim に同じファイルを同じ形で与えると、同じエラーを報告します。`--single-unit` か `--timescale=1us/1us` を付ければ受け付けます。P3 完了時の保存済み SIR を、どちらのオプションで作ったかは記録されていません。このセッションでは決めておいたとおり、RTL もテストベンチも Lyra のオプションも変えていません。Lyra 自身の `--single-unit` を付ければ、Lyra は Ibex をビルドして実行できます（[2 回目のセッション](#ibex-coremark-linux-lyra-single-unit)）。`--timescale` オプションは試していません。
+- **Lyra の 2 状態：** Lyra には、デザイン全体を 2 状態で動かすオプションがありません。このコミットの `lyra --help` にはそうしたオプションがなく、Lyra の [LIR の文書](https://github.com/hankhsu1996/lyra/blob/c5472293f928684386ae131c5b16182055a8e96f/docs/architecture/lir.md)も、2 状態か 4 状態かを整数型ごとの性質として扱っています。Ibex の RTL は 4 状態で宣言されているので、下の 2 回目のセッションのように、Lyra の行は 4 状態の行と比べることになります。
 - **最大メモリ：** 記録にある vvp と Verilator のモデルの最大 RSS（約 24 MB）は、計測している Python のプロセスの大きさです。Linux はプロセスの最大値を `exec` の前後で引き継ぐので、この値は下限であって、そのプログラム自身の最大値ではありません。217 MB の Python のプロセスから同じ方法で起動した `/bin/true` も、217 MB と報告されました。
 - **測っていないこと：** 同じ機械で WSL2 を使わずに Linux を動かした場合との違い。
 
 [各回の実測、負荷、実効コマンド、失敗のメッセージ、入力ハッシュ](measurements/2026-12-01/ibex-linux-engines.json) · [計測スクリプト](measurements/2026-12-01/ibex-linux-engines.py)
+
+<a id="ibex-coremark-linux-lyra-single-unit"></a>
+
+#### 2 回目のセッション：`--single-unit` を付けた Lyra（2026-12-01）
+
+kirimasim も `--single-unit` か `--timescale` がないとこれらのファイルを読めません。そこで、Lyra のすべての形にも `--single-unit` を付けて（スクリプトの `--lyra-option=--single-unit`）、2 回目のセッションを流しました。機械、処理系、入力、方法は 1 回目と同じで、kirimasim は今回も保存済みの SIR から実行しました。セッションは日本時間 22:47〜23:53 で、計時した各回の前後の負荷は 1.00〜1.10 でした。計時した全 54 回で 433,198 サイクル、正常終了、5 個の CRC の一致を確認しました。
+
+| 処理系 | 状態 | 実行時間の中央値 | Icarus に対する速度比 | Verilator の速さに対する割合 |
+| --- | ---: | ---: | ---: | ---: |
+| Icarus 14.0 devel（vvp） | 4 | 62.903 秒 | 1.00 倍 | 0.244% |
+| kirimasim 既定 VM | 4 | 35.332 秒 | 1.78 倍 | 0.434% |
+| kirimasim native | 4 | 16.318 秒 | 3.85 倍 | 0.940% |
+| Lyra 既定（LLVM バックエンド、`-O 0`） | 4 | 24.704 秒 | 2.55 倍 | 0.621% |
+| Lyra `-O3` | 4 | 20.878 秒 | 3.01 倍 | 0.735% |
+| kirimasim 既定 VM | 2 | 35.827 秒 | 1.76 倍 | 0.428% |
+| kirimasim native | 2 | 15.880 秒 | 3.96 倍 | 0.966% |
+| Verilator 5.055 devel（1 スレッド） | 2 | 0.153 秒 | 409.98 倍 | 100% |
+
+- **4 状態での比較：** kirimasim native の時間は、Lyra 既定の 0.66 倍、Lyra `-O3` の 0.78 倍でした。kirimasim VM の時間は、Lyra 既定の 1.43 倍、Lyra `-O3` の 1.69 倍でした。Lyra は実行の前にデザインをプログラムにビルドするので、このビルドはこれらの時間に入っていません。Ibex のモデルのビルドは、既定で 2.6 秒、`-O3` で 5.2 秒でした。
+- **最適化レベル：** kirimasim は生成 C++ を `-O2` に固定してコンパイルします。一方、Lyra の行は `-O 0` と `-O3` です。kirimasim をほかのレベルにしたときの効果は、未確認です。
+- **C++ バックエンド：** 記録には Lyra の `--backend cpp` の形も入っていますが、この表には載せていません。
+- **1 回目との違い：** 両方のセッションで動かした処理系は、どれも 2 回目のほうが 0.6〜4.0% 短くかかりました。理由は未確認です。
+- **1 回目と同じ注意：** Verilator のモデルのビルドは ccache が効いて 1.0 秒でした。記録にある vvp と Verilator のモデルの最大 RSS は、起動した側のプロセスの大きさです。
+
+[各回の実測、負荷、実効コマンド、入力ハッシュ](measurements/2026-12-01/ibex-linux-engines-lyra-single-unit.json)
 
 <a id="p3-coremark"></a>
 

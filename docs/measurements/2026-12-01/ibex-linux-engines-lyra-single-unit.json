@@ -1,0 +1,1287 @@
+{
+ "benchmark": "Ibex/CoreMark",
+ "iterations": 1,
+ "cycles": 433198,
+ "crcs": [
+  "e9f5",
+  "e714",
+  "1fd7",
+  "8e3a",
+  "e714"
+ ],
+ "started": "2026-12-01T22:47:24+09:00",
+ "host": {
+  "cpu": "AMD Ryzen 9 7950X 16-Core Processor",
+  "logical_cpus": 32,
+  "memory_bytes": 118156791808,
+  "os": "Ubuntu 24.04.4 LTS",
+  "kernel": "6.18.58.1-microsoft-standard-WSL2",
+  "wsl": true,
+  "libc": "glibc 2.39",
+  "arch": "x86_64"
+ },
+ "input_sha256": {
+  "ram.hex": "6af83d1f86eec882a9ef5791872d7520b82dc86367bab922d60a8277b8804e98",
+  "tb.sv": "1b21d828813b6aeb262051eae78ae68264a9e21f1c7f044ff2982b52553306a4",
+  "verilog/ibex_alu.v": "6223fe29bb1e95efd9d013e4c48a369fa413b3999776a7cf96c96eb726800d1c",
+  "verilog/ibex_branch_predict.v": "8971586a0e4a35aa54ac0aafd1fb89dda073f2d41fe870cb7dfacf5e0c7f0a04",
+  "verilog/ibex_compressed_decoder.v": "c1e331826d4743f5690424f735003fbd08753bb0a49844cc82c550ae91ebd1f1",
+  "verilog/ibex_controller.v": "b1cea2445962c356002786c18ccffa6aa1f78c28c3d7e5b8a2541e8e901c1b7e",
+  "verilog/ibex_core.v": "c560f1b8183beaab4dff90c3ecb51b8100687aeed4c4f216c71d023d84dd3587",
+  "verilog/ibex_counter.v": "d6fdc8b86e3cbbf301d9101e165fc8d82ead3d4334849e2daa39a62ec69e46d9",
+  "verilog/ibex_cs_registers.v": "6442878294d4b6334f2aff22dfeefb63e145b8c6de53aa329c02c990cddf7be4",
+  "verilog/ibex_csr.v": "46615e34ae2e96f42e51c88eeecb09549fcc6bdccd77dd00a87a5eca0332faa2",
+  "verilog/ibex_decoder.v": "28818ac350f60df087a33cac78c98e62021926a0d4071aa72da4250501ed42e0",
+  "verilog/ibex_dummy_instr.v": "f487343251423231295cb8f43894d1fbd0016c0075af9ed519481d9f2f27c188",
+  "verilog/ibex_ex_block.v": "1d6a2e7710445e28de1ab067706949768a0caa5b9e0e39c2ce0ec22a85df3e09",
+  "verilog/ibex_fetch_fifo.v": "e38eda93e4a2b5d9171960ccab80670ca3aaad46b3e6df120d910bae1af3bdd2",
+  "verilog/ibex_icache.v": "e72dc211489c13764f82c42b3b40b8a06838f10b6e498aa76774ef668c64ae9b",
+  "verilog/ibex_id_stage.v": "1e726b55448e79060628067122f02643231dc9d4799fc7c581cd5be76350572c",
+  "verilog/ibex_if_stage.v": "f872c17f504edaf2e816abeceabdca235792ee9e9b7313600d40bd0ac68444f3",
+  "verilog/ibex_load_store_unit.v": "3f3803419b3ca8c53066d039d76c451d4d65f79f73fe7d194348b360cfaa0dc0",
+  "verilog/ibex_multdiv_fast.v": "ef3b764588e4a58a3aa5000695ce046894ff6c0e35ffdcab4cfce0248a079254",
+  "verilog/ibex_multdiv_slow.v": "ac54de62ce65910e06be6f77a4596d27c830eeddf6ca07769716c6710eb27866",
+  "verilog/ibex_pmp.v": "6c80b4d22c819b3a2672a828940932055dab35ab47470f14c91baf2f44d840f8",
+  "verilog/ibex_prefetch_buffer.v": "902bf8fcb83b27022eecec75779c1247245845f18f0c72bd87906f5c75f41ed9",
+  "verilog/ibex_register_file_ff.v": "b004404053032f6764259a21ee7dd11b374339ec46d0955e0d06112d00024e6a",
+  "verilog/ibex_register_file_fpga.v": "e262416b6e83708c0f3a2806c0e196c6f83894f78fb8d3b6ecbba2b98c59c0d6",
+  "verilog/ibex_register_file_latch.v": "16c0553f5ef406caf9ef1f7bb9e0b035b6d9ae028eb075af3e1d0ff2f342f8c5",
+  "verilog/ibex_wb_stage.v": "13c5ffd02bc2e1275bab566d8f363e3ea958f89cacd99d2f180edeedaeb19d74",
+  "verilog/prim_badbit_ram_1p.v": "81672ef0eb7e9ef9cbed7f2bf174d473fa740a1006f75e55d0b420cc770ddfd3",
+  "verilog/prim_clock_gating.v": "2b03684abf70d0a4b92a5f3026ff8a306db5e367cd038957c0bc96ec5cbbefc2",
+  "verilog/prim_generic_clock_gating.v": "eed64e0c8bcd1d84993ae24e3679305a41e0b6979ea32f86084b7752b139afd1",
+  "verilog/prim_generic_ram_1p.v": "53c76911ab532a6f688b3cdf0f84a519731e27783b29bf52f1ef2ca8aa4d2453",
+  "verilog/prim_lfsr.v": "51542404f5f079b331d114b2fe9695addd8c9d6b9c1e4c99639e886bc298685d",
+  "verilog/prim_ram_1p.v": "829649a3b908d30baa2c8f095775bb6d65e5fddaacca37fb63eea6e013a483db",
+  "verilog/prim_secded_28_22_dec.v": "8e001c6d99a8eb3ad2314a75402f9368b243227a06d8fe60fb2fab868fd66de8",
+  "verilog/prim_secded_28_22_enc.v": "232b1b7258cd5e26aa9ae7d71d059cd6ef8bcde14dab4ad96f3bba1fa593fba3",
+  "verilog/prim_secded_39_32_dec.v": "72f113b744b3027e0ae733eb36c9da025d7c1dedffb3945db67e776c0df0b7a4",
+  "verilog/prim_secded_39_32_enc.v": "69ad9e034bd209a4c59cc0f1781d9811bc6d3ed66c4f7b8b1b8bee6f5b97b5f4",
+  "verilog/prim_secded_72_64_dec.v": "0725beaed91b1422799ac80691c507b5d263394812cea74e90b18a1ace9ee778",
+  "verilog/prim_secded_72_64_enc.v": "e84e46d25d268791453a7e7845fbe5eee7c72fd2fa240ebf41ddab515a117a6b",
+  "verilog/prim_xilinx_clock_gating.v": "0d913d3ef6e98f4ffa66f7e86165b4c94d0d90c5cb8fcd21ec8f4b1056373232"
+ },
+ "builds": {
+  "icarus": 0.046436241000265,
+  "verilator": 1.0002955380000458,
+  "lyra": 2.612252339999941,
+  "lyra_O3": 5.212727051999991,
+  "lyra_cpp": 46.421618313999716
+ },
+ "failures": {},
+ "samples": {
+  "icarus": [
+   {
+    "wall_s": 63.6187148680001,
+    "user_s": 61.472876,
+    "sys_s": 0.015463999999999999,
+    "max_rss_kib": 23900,
+    "load_before": [
+     1.0732421875,
+     0.9365234375,
+     1.27001953125
+    ],
+    "load_after": [
+     1.0224609375,
+     0.951171875,
+     1.2509765625
+    ],
+    "stdout_sha256": "99be6069cbd2c5ac897bab8916e77dcfcc4bec4ce329080463fb31d6dd2d9fde"
+   },
+   {
+    "wall_s": 64.31176259699987,
+    "user_s": 62.115207,
+    "sys_s": 0.007728,
+    "max_rss_kib": 23900,
+    "load_before": [
+     1.0,
+     1.0,
+     1.1279296875
+    ],
+    "load_after": [
+     1.0,
+     1.0,
+     1.115234375
+    ],
+    "stdout_sha256": "99be6069cbd2c5ac897bab8916e77dcfcc4bec4ce329080463fb31d6dd2d9fde"
+   },
+   {
+    "wall_s": 63.07950216200061,
+    "user_s": 60.901004,
+    "sys_s": 0.0,
+    "max_rss_kib": 23900,
+    "load_before": [
+     1.0,
+     1.0,
+     1.01806640625
+    ],
+    "load_after": [
+     1.0615234375,
+     1.01513671875,
+     1.017578125
+    ],
+    "stdout_sha256": "99be6069cbd2c5ac897bab8916e77dcfcc4bec4ce329080463fb31d6dd2d9fde"
+   },
+   {
+    "wall_s": 62.613591583000016,
+    "user_s": 60.444619,
+    "sys_s": 0.003862,
+    "max_rss_kib": 23900,
+    "load_before": [
+     1.0419921875,
+     1.0234375,
+     1.01513671875
+    ],
+    "load_after": [
+     1.01220703125,
+     1.01708984375,
+     1.0087890625
+    ],
+    "stdout_sha256": "99be6069cbd2c5ac897bab8916e77dcfcc4bec4ce329080463fb31d6dd2d9fde"
+   },
+   {
+    "wall_s": 62.649474812000335,
+    "user_s": 60.410852,
+    "sys_s": 0.0038569999999999998,
+    "max_rss_kib": 23900,
+    "load_before": [
+     1.0,
+     1.0009765625,
+     1.0
+    ],
+    "load_after": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "stdout_sha256": "99be6069cbd2c5ac897bab8916e77dcfcc4bec4ce329080463fb31d6dd2d9fde"
+   },
+   {
+    "wall_s": 62.72737507900001,
+    "user_s": 60.467816,
+    "sys_s": 0.007712999999999999,
+    "max_rss_kib": 23900,
+    "load_before": [
+     1.05126953125,
+     1.0185546875,
+     1.00244140625
+    ],
+    "load_after": [
+     1.01513671875,
+     1.01220703125,
+     1.0
+    ],
+    "stdout_sha256": "99be6069cbd2c5ac897bab8916e77dcfcc4bec4ce329080463fb31d6dd2d9fde"
+   }
+  ],
+  "kirimasim_vm4": [
+   {
+    "wall_s": 35.265095314000064,
+    "user_s": 34.076434,
+    "sys_s": 0.011601,
+    "max_rss_kib": 39016,
+    "load_before": [
+     1.0224609375,
+     0.951171875,
+     1.2509765625
+    ],
+    "load_after": [
+     1.0107421875,
+     0.9580078125,
+     1.24072265625
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 35.8219818890002,
+    "user_s": 34.563457,
+    "sys_s": 0.011585,
+    "max_rss_kib": 38912,
+    "load_before": [
+     1.02734375,
+     1.0107421875,
+     1.06787109375
+    ],
+    "load_after": [
+     1.013671875,
+     1.00732421875,
+     1.064453125
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 35.22039998499986,
+    "user_s": 33.975669,
+    "sys_s": 0.003859,
+    "max_rss_kib": 38820,
+    "load_before": [
+     1.0615234375,
+     1.01513671875,
+     1.017578125
+    ],
+    "load_after": [
+     1.1005859375,
+     1.0283203125,
+     1.02001953125
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 36.1229938080005,
+    "user_s": 34.81961,
+    "sys_s": 0.003859,
+    "max_rss_kib": 38848,
+    "load_before": [
+     1.07763671875,
+     1.02685546875,
+     1.0185546875
+    ],
+    "load_after": [
+     1.0419921875,
+     1.0234375,
+     1.01513671875
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 35.21802954699979,
+    "user_s": 33.935767,
+    "sys_s": 0.015427,
+    "max_rss_kib": 38796,
+    "load_before": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "load_after": [
+     1.080078125,
+     1.0166015625,
+     1.00537109375
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 35.398366585000076,
+    "user_s": 34.128647,
+    "sys_s": 0.007715,
+    "max_rss_kib": 39144,
+    "load_before": [
+     1.0078125,
+     1.0048828125,
+     1.0
+    ],
+    "load_after": [
+     1.05126953125,
+     1.0185546875,
+     1.00244140625
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   }
+  ],
+  "kirimasim_native4": [
+   {
+    "wall_s": 16.269965583000157,
+    "user_s": 15.677611,
+    "sys_s": 0.02046,
+    "max_rss_kib": 74008,
+    "load_before": [
+     1.0107421875,
+     0.9580078125,
+     1.24072265625
+    ],
+    "load_after": [
+     1.0078125,
+     0.9609375,
+     1.236328125
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 16.50477775699983,
+    "user_s": 15.90056,
+    "sys_s": 0.022165,
+    "max_rss_kib": 73996,
+    "load_before": [
+     1.03564453125,
+     1.01220703125,
+     1.0693359375
+    ],
+    "load_after": [
+     1.02734375,
+     1.0107421875,
+     1.06787109375
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 16.196086375999585,
+    "user_s": 15.601865,
+    "sys_s": 0.020807,
+    "max_rss_kib": 74044,
+    "load_before": [
+     1.013671875,
+     1.00732421875,
+     1.064453125
+    ],
+    "load_after": [
+     1.009765625,
+     1.005859375,
+     1.06298828125
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 16.09191095799997,
+    "user_s": 15.527127,
+    "sys_s": 0.017588,
+    "max_rss_kib": 73992,
+    "load_before": [
+     1.1005859375,
+     1.0283203125,
+     1.02001953125
+    ],
+    "load_after": [
+     1.07763671875,
+     1.02685546875,
+     1.0185546875
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 16.556627986999956,
+    "user_s": 15.947481,
+    "sys_s": 0.007006999999999999,
+    "max_rss_kib": 74012,
+    "load_before": [
+     1.080078125,
+     1.0166015625,
+     1.00537109375
+    ],
+    "load_after": [
+     1.0615234375,
+     1.01513671875,
+     1.00390625
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 16.365250085000298,
+    "user_s": 15.720347,
+    "sys_s": 0.024669,
+    "max_rss_kib": 74040,
+    "load_before": [
+     1.0107421875,
+     1.00634765625,
+     1.0
+    ],
+    "load_after": [
+     1.0078125,
+     1.0048828125,
+     1.0
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   }
+  ],
+  "kirimasim_vm2": [
+   {
+    "wall_s": 36.80523443000038,
+    "user_s": 35.572069,
+    "sys_s": 0.0038659999999999996,
+    "max_rss_kib": 38772,
+    "load_before": [
+     1.0078125,
+     0.9609375,
+     1.236328125
+    ],
+    "load_after": [
+     1.00341796875,
+     0.9677734375,
+     1.22607421875
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 36.242703871999765,
+    "user_s": 34.981604,
+    "sys_s": 0.011592,
+    "max_rss_kib": 38912,
+    "load_before": [
+     1.0732421875,
+     1.01611328125,
+     1.0732421875
+    ],
+    "load_after": [
+     1.03564453125,
+     1.01220703125,
+     1.0693359375
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 35.32925974600039,
+    "user_s": 34.109406,
+    "sys_s": 0.003862,
+    "max_rss_kib": 39112,
+    "load_before": [
+     1.009765625,
+     1.005859375,
+     1.06298828125
+    ],
+    "load_after": [
+     1.00439453125,
+     1.00244140625,
+     1.0595703125
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 35.558125450999796,
+    "user_s": 34.314933,
+    "sys_s": 0.0,
+    "max_rss_kib": 38808,
+    "load_before": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "load_after": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 35.749650716999895,
+    "user_s": 34.441562,
+    "sys_s": 0.0,
+    "max_rss_kib": 38584,
+    "load_before": [
+     1.0615234375,
+     1.01513671875,
+     1.00390625
+    ],
+    "load_after": [
+     1.02978515625,
+     1.01123046875,
+     1.0
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 35.903937699999915,
+    "user_s": 34.577811,
+    "sys_s": 0.011564,
+    "max_rss_kib": 38820,
+    "load_before": [
+     1.0224609375,
+     1.009765625,
+     1.0
+    ],
+    "load_after": [
+     1.0107421875,
+     1.00634765625,
+     1.0
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   }
+  ],
+  "kirimasim_native2": [
+   {
+    "wall_s": 15.703810416000124,
+    "user_s": 15.158972,
+    "sys_s": 0.007061,
+    "max_rss_kib": 74008,
+    "load_before": [
+     1.00341796875,
+     0.9677734375,
+     1.22607421875
+    ],
+    "load_after": [
+     1.001953125,
+     0.970703125,
+     1.2216796875
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 16.129719107999335,
+    "user_s": 15.549645,
+    "sys_s": 0.018206,
+    "max_rss_kib": 73952,
+    "load_before": [
+     1.0,
+     1.0,
+     1.06884765625
+    ],
+    "load_after": [
+     1.0732421875,
+     1.01611328125,
+     1.0732421875
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 16.155866545000208,
+    "user_s": 15.580662,
+    "sys_s": 0.011283,
+    "max_rss_kib": 74060,
+    "load_before": [
+     1.00439453125,
+     1.00244140625,
+     1.0595703125
+    ],
+    "load_after": [
+     1.00244140625,
+     1.00048828125,
+     1.0576171875
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 15.845446743000139,
+    "user_s": 15.257354,
+    "sys_s": 0.015430999999999999,
+    "max_rss_kib": 74044,
+    "load_before": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "load_after": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 15.827456832999815,
+    "user_s": 15.267637,
+    "sys_s": 0.017065,
+    "max_rss_kib": 73992,
+    "load_before": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "load_after": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 15.914530861000458,
+    "user_s": 15.327911,
+    "sys_s": 0.012201,
+    "max_rss_kib": 74044,
+    "load_before": [
+     1.02978515625,
+     1.01123046875,
+     1.0
+    ],
+    "load_after": [
+     1.0224609375,
+     1.009765625,
+     1.0
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   }
+  ],
+  "verilator": [
+   {
+    "wall_s": 0.1532726850000472,
+    "user_s": 0.14746099999999998,
+    "sys_s": 0.0,
+    "max_rss_kib": 23900,
+    "load_before": [
+     1.001953125,
+     0.970703125,
+     1.2216796875
+    ],
+    "load_after": [
+     1.001953125,
+     0.970703125,
+     1.2216796875
+    ],
+    "stdout_sha256": "207e478701b94e2a30533088c4938010d66a4099614697fe4d3b6c2a75ce9683"
+   },
+   {
+    "wall_s": 0.15358604599987302,
+    "user_s": 0.14785199999999998,
+    "sys_s": 0.0,
+    "max_rss_kib": 23900,
+    "load_before": [
+     1.0,
+     1.0,
+     1.06884765625
+    ],
+    "load_after": [
+     1.0,
+     1.0,
+     1.06884765625
+    ],
+    "stdout_sha256": "72d9184c59b3c921a5832921843c9464b776e6e369c7943dace02955b67d9328"
+   },
+   {
+    "wall_s": 0.15166100900023594,
+    "user_s": 0.146171,
+    "sys_s": 0.0,
+    "max_rss_kib": 23900,
+    "load_before": [
+     1.00244140625,
+     1.00048828125,
+     1.0576171875
+    ],
+    "load_after": [
+     1.00244140625,
+     1.00048828125,
+     1.0576171875
+    ],
+    "stdout_sha256": "7d310c942a61028b7eef2660b77d71fb789277bb11099f018a6009cbf917b215"
+   },
+   {
+    "wall_s": 0.15247260100022686,
+    "user_s": 0.146567,
+    "sys_s": 0.0,
+    "max_rss_kib": 23900,
+    "load_before": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "load_after": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "stdout_sha256": "5de0b576265f94160a508c1f896dbe25ac93233f8fa9a10650119e817ffa1d63"
+   },
+   {
+    "wall_s": 0.1552055680003832,
+    "user_s": 0.145337,
+    "sys_s": 0.0038239999999999997,
+    "max_rss_kib": 23900,
+    "load_before": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "load_after": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "stdout_sha256": "5f34bb8b6cbaba3cc58fab99d9a85f1d963b5053728c949998c22182b713d37c"
+   },
+   {
+    "wall_s": 0.15791094299947872,
+    "user_s": 0.151881,
+    "sys_s": 0.0,
+    "max_rss_kib": 23900,
+    "load_before": [
+     1.0,
+     1.00927734375,
+     1.0
+    ],
+    "load_after": [
+     1.0,
+     1.00927734375,
+     1.0
+    ],
+    "stdout_sha256": "1873a1aa10ea8e609bf31a5004afc138e1ed682279d03b8d650af5f9fd654859"
+   }
+  ],
+  "lyra": [
+   {
+    "wall_s": 24.50344501699965,
+    "user_s": 23.667988,
+    "sys_s": 0.015463999999999999,
+    "max_rss_kib": 23900,
+    "load_before": [
+     1.001953125,
+     0.970703125,
+     1.2216796875
+    ],
+    "load_after": [
+     1.0,
+     0.97314453125,
+     1.21435546875
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 25.424651559999802,
+    "user_s": 24.543183,
+    "sys_s": 0.011589,
+    "max_rss_kib": 23900,
+    "load_before": [
+     1.0,
+     1.0,
+     1.0712890625
+    ],
+    "load_after": [
+     1.0,
+     1.0,
+     1.06884765625
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 24.71762285099976,
+    "user_s": 23.863209,
+    "sys_s": 0.011589,
+    "max_rss_kib": 23900,
+    "load_before": [
+     1.00244140625,
+     1.00048828125,
+     1.0576171875
+    ],
+    "load_after": [
+     1.0,
+     1.0,
+     1.05517578125
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 24.690923797999858,
+    "user_s": 23.810942,
+    "sys_s": 0.007718999999999999,
+    "max_rss_kib": 23900,
+    "load_before": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "load_after": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 24.597092633999637,
+    "user_s": 23.712809,
+    "sys_s": 0.007716,
+    "max_rss_kib": 23900,
+    "load_before": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "load_after": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 25.109495944000628,
+    "user_s": 24.200422,
+    "sys_s": 0.0038559999999999996,
+    "max_rss_kib": 23900,
+    "load_before": [
+     1.0,
+     1.01171875,
+     1.0
+    ],
+    "load_after": [
+     1.0,
+     1.00927734375,
+     1.0
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   }
+  ],
+  "lyra_O3": [
+   {
+    "wall_s": 20.921001271000023,
+    "user_s": 20.195725,
+    "sys_s": 0.015463,
+    "max_rss_kib": 23900,
+    "load_before": [
+     1.0,
+     0.97314453125,
+     1.21435546875
+    ],
+    "load_after": [
+     1.0,
+     0.9755859375,
+     1.20703125
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 21.14396017800027,
+    "user_s": 20.4131,
+    "sys_s": 0.0077269999999999995,
+    "max_rss_kib": 23900,
+    "load_before": [
+     1.00146484375,
+     1.0,
+     1.0732421875
+    ],
+    "load_after": [
+     1.0,
+     1.0,
+     1.0712890625
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 20.93086301999938,
+    "user_s": 20.197911,
+    "sys_s": 0.01159,
+    "max_rss_kib": 23900,
+    "load_before": [
+     1.0,
+     1.0,
+     1.05517578125
+    ],
+    "load_after": [
+     1.0,
+     1.0,
+     1.05322265625
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 20.687379150999732,
+    "user_s": 19.962107,
+    "sys_s": 0.007722,
+    "max_rss_kib": 23900,
+    "load_before": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "load_after": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 20.83532756400018,
+    "user_s": 20.097333,
+    "sys_s": 0.007719999999999999,
+    "max_rss_kib": 23900,
+    "load_before": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "load_after": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 20.476154226999824,
+    "user_s": 19.731561,
+    "sys_s": 0.007711999999999999,
+    "max_rss_kib": 23900,
+    "load_before": [
+     1.0,
+     1.013671875,
+     1.0
+    ],
+    "load_after": [
+     1.0,
+     1.01171875,
+     1.0
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   }
+  ],
+  "lyra_cpp": [
+   {
+    "wall_s": 363.32829865500025,
+    "user_s": 351.136944,
+    "sys_s": 0.011602,
+    "max_rss_kib": 23900,
+    "load_before": [
+     1.0,
+     0.9755859375,
+     1.20703125
+    ],
+    "load_after": [
+     1.0,
+     1.0,
+     1.1279296875
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 364.3624711120001,
+    "user_s": 352.027075,
+    "sys_s": 0.003864,
+    "max_rss_kib": 23900,
+    "load_before": [
+     1.0,
+     1.0,
+     1.115234375
+    ],
+    "load_after": [
+     1.00146484375,
+     1.0,
+     1.0732421875
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 362.5527334750004,
+    "user_s": 350.005336,
+    "sys_s": 0.003862,
+    "max_rss_kib": 23900,
+    "load_before": [
+     1.0,
+     1.0,
+     1.05322265625
+    ],
+    "load_after": [
+     1.0,
+     1.0,
+     1.01806640625
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 370.94066401800046,
+    "user_s": 357.922691,
+    "sys_s": 0.023159,
+    "max_rss_kib": 23900,
+    "load_before": [
+     1.01220703125,
+     1.01708984375,
+     1.0087890625
+    ],
+    "load_after": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 365.13566002099924,
+    "user_s": 352.169475,
+    "sys_s": 0.007717,
+    "max_rss_kib": 23900,
+    "load_before": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "load_after": [
+     1.0,
+     1.0009765625,
+     1.0
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 366.81498250300046,
+    "user_s": 353.579667,
+    "sys_s": 0.007712999999999999,
+    "max_rss_kib": 23900,
+    "load_before": [
+     1.01513671875,
+     1.01220703125,
+     1.0
+    ],
+    "load_after": [
+     1.0,
+     1.013671875,
+     1.0
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   }
+  ]
+ },
+ "warmup": {
+  "icarus": {
+   "wall_s": 63.97066309100046,
+   "user_s": 61.748158,
+   "sys_s": 0.0,
+   "max_rss_kib": 23900,
+   "load_before": [
+    0.71240234375,
+    0.3125,
+    1.533203125
+   ],
+   "load_after": [
+    0.90478515625,
+    0.4501953125,
+    1.4951171875
+   ],
+   "stdout_sha256": "99be6069cbd2c5ac897bab8916e77dcfcc4bec4ce329080463fb31d6dd2d9fde"
+  },
+  "kirimasim_vm4": {
+   "wall_s": 35.85419998500038,
+   "user_s": 34.629357,
+   "sys_s": 0.0077339999999999996,
+   "max_rss_kib": 39020,
+   "load_before": [
+    0.90478515625,
+    0.4501953125,
+    1.4951171875
+   ],
+   "load_after": [
+    1.02197265625,
+    0.529296875,
+    1.48046875
+   ],
+   "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+  },
+  "kirimasim_native4": {
+   "wall_s": 21.65916168700005,
+   "user_s": 20.584938,
+   "sys_s": 0.15109799999999998,
+   "max_rss_kib": 212188,
+   "load_before": [
+    1.02197265625,
+    0.529296875,
+    1.48046875
+   ],
+   "load_after": [
+    1.01513671875,
+    0.56103515625,
+    1.46875
+   ],
+   "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+  },
+  "kirimasim_vm2": {
+   "wall_s": 36.22994086000017,
+   "user_s": 34.969327,
+   "sys_s": 0.0038629999999999997,
+   "max_rss_kib": 38872,
+   "load_before": [
+    1.01513671875,
+    0.56103515625,
+    1.46875
+   ],
+   "load_after": [
+    1.005859375,
+    0.61767578125,
+    1.44677734375
+   ],
+   "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+  },
+  "kirimasim_native2": {
+   "wall_s": 20.516460816999825,
+   "user_s": 19.626406,
+   "sys_s": 0.104669,
+   "max_rss_kib": 223228,
+   "load_before": [
+    1.005859375,
+    0.61767578125,
+    1.44677734375
+   ],
+   "load_after": [
+    1.00390625,
+    0.64306640625,
+    1.43701171875
+   ],
+   "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+  },
+  "verilator": {
+   "wall_s": 0.154450031000124,
+   "user_s": 0.148512,
+   "sys_s": 0.0,
+   "max_rss_kib": 23900,
+   "load_before": [
+    1.00390625,
+    0.64306640625,
+    1.43701171875
+   ],
+   "load_after": [
+    1.00390625,
+    0.64306640625,
+    1.43701171875
+   ],
+   "stdout_sha256": "2d874cfa8289bbc8d9cc6ebcd566ea17603a63859b5c24c22209dbae33022e51"
+  },
+  "lyra": {
+   "wall_s": 25.154482768999515,
+   "user_s": 24.304714,
+   "sys_s": 0.007731999999999999,
+   "max_rss_kib": 23900,
+   "load_before": [
+    1.00390625,
+    0.64306640625,
+    1.43701171875
+   ],
+   "load_after": [
+    1.00146484375,
+    0.6728515625,
+    1.4248046875
+   ],
+   "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+  },
+  "lyra_O3": {
+   "wall_s": 20.986568496000473,
+   "user_s": 20.267328,
+   "sys_s": 0.015465,
+   "max_rss_kib": 23900,
+   "load_before": [
+    1.00146484375,
+    0.6728515625,
+    1.4248046875
+   ],
+   "load_after": [
+    1.0,
+    0.69482421875,
+    1.4150390625
+   ],
+   "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+  },
+  "lyra_cpp": {
+   "wall_s": 365.42420908999975,
+   "user_s": 353.212162,
+   "sys_s": 0.0,
+   "max_rss_kib": 23900,
+   "load_before": [
+    1.0,
+    0.69482421875,
+    1.4150390625
+   ],
+   "load_after": [
+    1.0732421875,
+    0.9365234375,
+    1.27001953125
+   ],
+   "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+  }
+ },
+ "versions": {
+  "kirimasim": "kirimasim 0.3.0 (commit e5337f09361a), built with Clang 23.1.6",
+  "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-1307-g837b0c0e)",
+  "vvp": "Icarus Verilog runtime version 14.0 (devel) (s20260301-1307-g837b0c0e)",
+  "verilator": "Verilator 5.055 devel rev v5.054-471-g11b0f134",
+  "lyra": "commit c5472293f928684386ae131c5b16182055a8e96f (lyra has no --version)",
+  "cxx": "Ubuntu clang version 23.1.6 (++20261108033755+c47d7823685a-1~exp1~20261108153854.96)",
+  "path_compilers": {
+   "clang++": "Ubuntu clang version 23.1.6 (++20261108033755+c47d7823685a-1~exp1~20261108153854.96)",
+   "c++": "Ubuntu clang version 20.1.8 (++20250804090239+87f0227cb601-1~exp1~20250804210352.139)",
+   "g++": "g++ (Ubuntu 15.2.0-14ubuntu1~24~ppa1) 15.2.0"
+  }
+ },
+ "executables_sha256": {
+  "kirimasim": "9a52831dd04e88e1ef300bfbcde9eec00de1d7e0b1f11ca7a275740ded8d2878",
+  "iverilog": "b98dd2786f70f2e9f708d8dc4d8d1b5dd5dc55665c39df0b31ec02ded277a2a7",
+  "vvp": "4bc03181f2dbe74b9b6eb999c6bc28d320a411bb688bf867a3edc6dee235e32b",
+  "verilator": "e9a9f5a3fd39346726da4a274554c1078cbb2d46002f072d8c358c3950b9e5c2",
+  "lyra": "01fb37568b8f04d48920e100cfeae98d95ec525888f93a1fc89ce85430223335"
+ },
+ "sir_sha256": "dc4dfdc46933044766fdc65714d681145ffd8e61a36858e307b901d5357071ba",
+ "sir_is_p3_exit": true,
+ "lyra_options": {
+  "lyra": [
+   "--single-unit"
+  ],
+  "lyra_O3": [
+   "--single-unit",
+   "-O3"
+  ],
+  "lyra_cpp": [
+   "--single-unit",
+   "--backend",
+   "cpp"
+  ]
+ },
+ "commands": {
+  "icarus": [
+   "<icarus>/bin/vvp",
+   "<work>/icarus.vvp",
+   "+image=<inputs>/ram.hex",
+   "+cycles=443198"
+  ],
+  "kirimasim_vm4": [
+   "<kirimasim>",
+   "--load-sir=<inputs>/core.sir",
+   "--max-scc-iter=65536",
+   "--state=4",
+   "+image=<inputs>/ram.hex",
+   "+cycles=443198"
+  ],
+  "kirimasim_native4": [
+   "<kirimasim>",
+   "--load-sir=<inputs>/core.sir",
+   "--max-scc-iter=65536",
+   "--tier=native",
+   "--cxx=clang++",
+   "--cache-dir=<work>/kirimasim-cache",
+   "--state=4",
+   "+image=<inputs>/ram.hex",
+   "+cycles=443198"
+  ],
+  "kirimasim_vm2": [
+   "<kirimasim>",
+   "--load-sir=<inputs>/core.sir",
+   "--max-scc-iter=65536",
+   "--state=2",
+   "+image=<inputs>/ram.hex",
+   "+cycles=443198"
+  ],
+  "kirimasim_native2": [
+   "<kirimasim>",
+   "--load-sir=<inputs>/core.sir",
+   "--max-scc-iter=65536",
+   "--tier=native",
+   "--cxx=clang++",
+   "--cache-dir=<work>/kirimasim-cache",
+   "--state=2",
+   "+image=<inputs>/ram.hex",
+   "+cycles=443198"
+  ],
+  "verilator": [
+   "<work>/verilator-obj/Vtop",
+   "+image=<inputs>/ram.hex",
+   "+cycles=443198"
+  ],
+  "lyra": [
+   "<work>/lyra",
+   "+image=<inputs>/ram.hex",
+   "+cycles=443198"
+  ],
+  "lyra_O3": [
+   "<work>/lyra_O3",
+   "+image=<inputs>/ram.hex",
+   "+cycles=443198"
+  ],
+  "lyra_cpp": [
+   "<work>/lyra_cpp",
+   "+image=<inputs>/ram.hex",
+   "+cycles=443198"
+  ]
+ },
+ "quiet_wait_s": [
+  2.86102294921875e-05,
+  3.814697265625e-05,
+  2.9325485229492188e-05,
+  2.7179718017578125e-05,
+  2.8133392333984375e-05,
+  2.6702880859375e-05
+ ],
+ "medians_s": {
+  "icarus": 62.90343862050031,
+  "kirimasim_vm4": 35.33173094950007,
+  "kirimasim_native4": 16.317607834000228,
+  "kirimasim_vm2": 35.826794208499905,
+  "kirimasim_native2": 15.879988802000298,
+  "verilator": 0.1534293654999601,
+  "lyra": 24.70427332449981,
+  "lyra_O3": 20.878164417500102,
+  "lyra_cpp": 364.74906556649967
+ },
+ "completed": "2026-12-01T23:53:38+09:00"
+}
