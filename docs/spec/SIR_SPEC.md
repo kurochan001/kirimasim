@@ -93,6 +93,7 @@ error before the destination store. [Implementation and limits](../notes/class-t
 - Results of analysis (that X never arrives, static islands and so on) are not written in SIR. `analysis` keeps them as separate tables indexed by SIR's numbers (amendment of M3b). This keeps SIR a form decided uniquely by slang's result, so that fixing an analysis does not change the text of SIR.
 - Delay values are held in steps of the whole design's time precision. `front` converts from the module's time unit (7.2; amendment of M3b). **A delay operand (of `wait.delay`, `nba.delay`, `trigger.nb` and `drive.delay`) is an integral value of any width (approved 2026-10-18):** `front` counts the steps in as many bits as they need, and a value of 2^64 steps or more takes the time past the largest time, a run-time error of the design when it runs (SCHEDULER_SPEC.md 8). A constant delay that does not fit in 64 bits is such a value, not an unsupported construct.
 - `sir::formatVersion()` returns 1. Changes to canonical bytes or their interpretation require a new integer version. Readers reject unknown versions before execution. Optional analysis tables have independent identity and invalidation rules.
+- **Adding an instruction to format 1 (approved 2026-12-02):** an instruction may be added to format 1 when no existing document changes in its bytes or its interpretation. A reader that does not know it rejects the document before execution, as it rejects any unknown instruction. The first such additions are those of 5.8, "P5.1 associative arrays with integral and string keys".
 
 ## 2. Overall structure
 
@@ -538,6 +539,19 @@ IEEE 1800-2023 7.8.4 through 7.8.7 and 12.7.3 apply to indexed assignment, looku
 Packed keys follow signed or unsigned numeric order according to their declared type. For unpacked structure keys, kirimasim chooses lexicographic order by field declaration order, using signed or unsigned numerical comparison for integral fields and unsigned byte order for strings. Length distinguishes a string from a longer string beginning with the same bytes. Foreach binds the original key value with its declared type. Break and continue use the normal loop rules. Iteration in this subset covers arrays whose key set is unchanged by the loop body.
 
 Format 1 retains the key's declared type, the element value type and the operations that construct, read and traverse keys. Unpacked field types and boundaries are recoverable after serialization, including adjacent or empty string fields. The verifier checks descriptor identity, key and result types and iterator bindings. Runtime storage belongs to the simulation context. Equality and iteration use key contents independently of the address or identifier of a source variable.
+
+#### P5.1 associative arrays with integral and string keys (approved 2026-12-02)
+
+IEEE 1800-2023 7.8.1, 7.8.2, 7.8.4 and 7.9.1 through 7.9.8 apply, as the [P5.1 associative-array proposal](../notes/p5-associative-arrays-proposal.md) gives them. Besides the structure keys above, a key may be of any integral type (two-state or four-state, signed or unsigned, including enumerations, compared by value) or `string`, with the order and validity rules above. The built-in methods `num`, `size`, `delete` with and without an index and `exists` apply to every key kind, and `first`, `last`, `next` and `prev` to every key kind but unpacked structures. `front` lowers them from `container.size`, `container.clear`, the key read of `container.read` and these instructions:
+
+| Instruction | Operands | Result and effect |
+| --- | --- | --- |
+| `assoc.find` | associative value, key parts | `s2<64>`: the position of the entry with this key, or −1 |
+| `assoc.next` | associative value, key parts | `s2<64>`: the position of the first entry whose key is greater, or −1 |
+| `assoc.prev` | associative value, key parts | `s2<64>`: the position of the last entry whose key is less, or −1 |
+| `assoc.erase` | `!T`, captured `ref<!T>`, integral position | removes the entry at the position; a position that is no entry's does nothing |
+
+The key parts have the types of the row's key parts. A key with X or Z gives −1 from the three searches, with the warning of a read: kirimasim's rule, as the standard specifies such keys only for reads (7.8.6). `exists` is 1 when `assoc.find` is not −1, and `delete(index)` erases the position `assoc.find` gives. `first`, `last`, `next` and `prev` assign the key at the position they find to the index variable and return 1, or return 0 and leave it unchanged when there is no such entry; an integral variable narrower than the key receives the truncated key and the method returns −1 (7.9.8). The verifier checks the value or `ref` type, the key parts and the result type. Bodies with these instructions stay on tier 1.
 
 ### 5.9 Typed assignment-pattern execution encoding (2026-10-24)
 
