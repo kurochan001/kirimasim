@@ -12,7 +12,8 @@ Arms: Icarus (vvp, four-state); kirimasim VM and native, four-state and
 two-state; Verilator, one thread (two-state); Lyra with its default options
 and with -O3 (and, with --lyra-cpp, its C++ backend). Lyra has no option that
 makes the whole design two-state: a type is two-state or four-state as the
-standard declares it, and Ibex's RTL is declared four-state.
+standard declares it, and Ibex's RTL is declared four-state. Each
+--lyra-option=OPT is added to every Lyra form, and the record names them.
 
 Every build is timed once and reported apart. Each arm then runs once untimed
 and checked, and then once in each of --blocks rounds, the order rotated and
@@ -25,7 +26,8 @@ messages, and the others go on. The record is rewritten after every run, so a
 session that stops early keeps what it measured.
 
   ibex-linux-engines.py --inputs DIR --work DIR --kirimasim K --iverilog I \\
-      --verilator V --lyra L --lyra-commit SHA [--sir FILE] [--lyra-cpp]
+      --verilator V --lyra L --lyra-commit SHA [--sir FILE] [--lyra-cpp] \\
+      [--lyra-option=OPT ...]
 
 Writes DIR/ibex-linux-engines.json and prints a summary in Markdown.
 """
@@ -153,6 +155,8 @@ def main():
     ap.add_argument("--sir", type=Path, help="the saved SIR of the P3 exit run, if kept")
     ap.add_argument("--cxx", default="clang++", help="the compiler for kirimasim native")
     ap.add_argument("--lyra-cpp", action="store_true", help="also time Lyra's C++ backend")
+    ap.add_argument("--lyra-option", action="append", default=[], metavar="OPT",
+                    help="an option for every Lyra form, written --lyra-option=OPT")
     ap.add_argument("--blocks", type=int, default=6)
     args = ap.parse_args()
 
@@ -222,6 +226,7 @@ def main():
 
     # Lyra: each variant built once, with nothing kept from an earlier build.
     variants = [("lyra", []), ("lyra_O3", ["-O3"])] + ([("lyra_cpp", ["--backend", "cpp"])] if args.lyra_cpp else [])
+    variants = [(name, [*args.lyra_option, *options]) for name, options in variants]
     for name, options in variants:
         program = work / name
         env = dict(os.environ, XDG_CACHE_HOME=str(work / f"{name}-cache"))
