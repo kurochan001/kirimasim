@@ -1,0 +1,719 @@
+{
+ "cells": {
+  "constructed_associative_1": [
+   {
+    "column": 9,
+    "line": 5,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   }
+  ],
+  "constructed_associative_2": [
+   {
+    "column": 9,
+    "line": 5,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   },
+   {
+    "column": 9,
+    "line": 8,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   }
+  ],
+  "constructed_associative_2_together": [
+   {
+    "column": 9,
+    "line": 5,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   },
+   {
+    "column": 9,
+    "line": 6,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   }
+  ],
+  "constructed_associative_3": [
+   {
+    "column": 9,
+    "line": 5,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   },
+   {
+    "column": 9,
+    "line": 8,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   },
+   {
+    "column": 9,
+    "line": 11,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   }
+  ],
+  "constructed_associative_3_together": [
+   {
+    "column": 9,
+    "line": 5,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   },
+   {
+    "column": 9,
+    "line": 6,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   },
+   {
+    "column": 9,
+    "line": 7,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   }
+  ],
+  "constructed_mailbox_1": [
+   {
+    "column": 13,
+    "line": 5,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   }
+  ],
+  "constructed_mailbox_2": [
+   {
+    "column": 13,
+    "line": 5,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   },
+   {
+    "column": 13,
+    "line": 8,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   }
+  ],
+  "constructed_mailbox_2_together": [
+   {
+    "column": 13,
+    "line": 5,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   },
+   {
+    "column": 13,
+    "line": 6,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   }
+  ],
+  "constructed_mailbox_3": [
+   {
+    "column": 13,
+    "line": 5,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   },
+   {
+    "column": 13,
+    "line": 8,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   },
+   {
+    "column": 13,
+    "line": 11,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   }
+  ],
+  "constructed_mailbox_3_together": [
+   {
+    "column": 13,
+    "line": 5,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   },
+   {
+    "column": 13,
+    "line": 6,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   },
+   {
+    "column": 13,
+    "line": 7,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   }
+  ],
+  "constructed_process_1": [
+   {
+    "column": 13,
+    "line": 5,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   }
+  ],
+  "constructed_process_2": [
+   {
+    "column": 13,
+    "line": 5,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   },
+   {
+    "column": 13,
+    "line": 8,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   }
+  ],
+  "constructed_process_2_together": [
+   {
+    "column": 13,
+    "line": 5,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   },
+   {
+    "column": 13,
+    "line": 6,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   }
+  ],
+  "constructed_process_3": [
+   {
+    "column": 13,
+    "line": 5,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   },
+   {
+    "column": 13,
+    "line": 8,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   },
+   {
+    "column": 13,
+    "line": 11,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   }
+  ],
+  "constructed_process_3_together": [
+   {
+    "column": 13,
+    "line": 5,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   },
+   {
+    "column": 13,
+    "line": 6,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   },
+   {
+    "column": 13,
+    "line": 7,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   }
+  ],
+  "method_local_associative_1": [
+   {
+    "column": 36,
+    "line": 5,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   }
+  ],
+  "method_local_associative_2": [
+   {
+    "column": 36,
+    "line": 5,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   },
+   {
+    "column": 36,
+    "line": 6,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   }
+  ],
+  "method_local_associative_3": [
+   {
+    "column": 36,
+    "line": 5,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   },
+   {
+    "column": 36,
+    "line": 6,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   },
+   {
+    "column": 36,
+    "line": 7,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   }
+  ],
+  "method_local_mailbox_1": [
+   {
+    "column": 40,
+    "line": 5,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   }
+  ],
+  "method_local_mailbox_2": [
+   {
+    "column": 40,
+    "line": 5,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   },
+   {
+    "column": 40,
+    "line": 6,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   }
+  ],
+  "method_local_mailbox_3": [
+   {
+    "column": 40,
+    "line": 5,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   },
+   {
+    "column": 40,
+    "line": 6,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   },
+   {
+    "column": 40,
+    "line": 7,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   }
+  ],
+  "method_local_process_1": [
+   {
+    "column": 40,
+    "line": 5,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   }
+  ],
+  "method_local_process_2": [
+   {
+    "column": 40,
+    "line": 5,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   },
+   {
+    "column": 40,
+    "line": 6,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   }
+  ],
+  "method_local_process_3": [
+   {
+    "column": 40,
+    "line": 5,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   },
+   {
+    "column": 40,
+    "line": 6,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   },
+   {
+    "column": 40,
+    "line": 7,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   }
+  ],
+  "module_variable_associative_1": [
+   {
+    "column": 7,
+    "line": 8,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   }
+  ],
+  "module_variable_associative_2": [
+   {
+    "column": 7,
+    "line": 8,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   },
+   {
+    "column": 7,
+    "line": 9,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   }
+  ],
+  "module_variable_associative_3": [
+   {
+    "column": 7,
+    "line": 8,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   },
+   {
+    "column": 7,
+    "line": 9,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   },
+   {
+    "column": 7,
+    "line": 10,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   }
+  ],
+  "module_variable_mailbox_1": [
+   {
+    "column": 11,
+    "line": 8,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   }
+  ],
+  "module_variable_mailbox_2": [
+   {
+    "column": 11,
+    "line": 8,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   },
+   {
+    "column": 11,
+    "line": 9,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   }
+  ],
+  "module_variable_mailbox_3": [
+   {
+    "column": 11,
+    "line": 8,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   },
+   {
+    "column": 11,
+    "line": 9,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   },
+   {
+    "column": 11,
+    "line": 10,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   }
+  ],
+  "module_variable_process_1": [
+   {
+    "column": 11,
+    "line": 8,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   }
+  ],
+  "module_variable_process_2": [
+   {
+    "column": 11,
+    "line": 8,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   },
+   {
+    "column": 11,
+    "line": 9,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   }
+  ],
+  "module_variable_process_3": [
+   {
+    "column": 11,
+    "line": 8,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   },
+   {
+    "column": 11,
+    "line": 9,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   },
+   {
+    "column": 11,
+    "line": 10,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   }
+  ],
+  "package_variable_associative_1": [
+   {
+    "column": 7,
+    "line": 4,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   }
+  ],
+  "package_variable_associative_2": [
+   {
+    "column": 7,
+    "line": 4,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   },
+   {
+    "column": 7,
+    "line": 5,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   }
+  ],
+  "package_variable_associative_3": [
+   {
+    "column": 7,
+    "line": 4,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   },
+   {
+    "column": 7,
+    "line": 5,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   },
+   {
+    "column": 7,
+    "line": 6,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   }
+  ],
+  "package_variable_mailbox_1": [
+   {
+    "column": 11,
+    "line": 4,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   }
+  ],
+  "package_variable_mailbox_2": [
+   {
+    "column": 11,
+    "line": 4,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   },
+   {
+    "column": 11,
+    "line": 5,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   }
+  ],
+  "package_variable_mailbox_3": [
+   {
+    "column": 11,
+    "line": 4,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   },
+   {
+    "column": 11,
+    "line": 5,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   },
+   {
+    "column": 11,
+    "line": 6,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   }
+  ],
+  "package_variable_process_1": [
+   {
+    "column": 11,
+    "line": 4,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   }
+  ],
+  "package_variable_process_2": [
+   {
+    "column": 11,
+    "line": 4,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   },
+   {
+    "column": 11,
+    "line": 5,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   }
+  ],
+  "package_variable_process_3": [
+   {
+    "column": 11,
+    "line": 4,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   },
+   {
+    "column": 11,
+    "line": 5,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   },
+   {
+    "column": 11,
+    "line": 6,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   }
+  ],
+  "static_reach_associative_1": [
+   {
+    "column": 9,
+    "line": 5,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   }
+  ],
+  "static_reach_associative_2": [
+   {
+    "column": 9,
+    "line": 5,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   },
+   {
+    "column": 9,
+    "line": 8,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   }
+  ],
+  "static_reach_associative_2_together": [
+   {
+    "column": 9,
+    "line": 5,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   },
+   {
+    "column": 9,
+    "line": 6,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   }
+  ],
+  "static_reach_associative_3": [
+   {
+    "column": 9,
+    "line": 5,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   },
+   {
+    "column": 9,
+    "line": 8,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   },
+   {
+    "column": 9,
+    "line": 11,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   }
+  ],
+  "static_reach_associative_3_together": [
+   {
+    "column": 9,
+    "line": 5,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   },
+   {
+    "column": 9,
+    "line": 6,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   },
+   {
+    "column": 9,
+    "line": 7,
+    "message": "unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   }
+  ],
+  "static_reach_mailbox_1": [
+   {
+    "column": 13,
+    "line": 5,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   }
+  ],
+  "static_reach_mailbox_2": [
+   {
+    "column": 13,
+    "line": 5,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   },
+   {
+    "column": 13,
+    "line": 8,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   }
+  ],
+  "static_reach_mailbox_2_together": [
+   {
+    "column": 13,
+    "line": 5,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   },
+   {
+    "column": 13,
+    "line": 6,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   }
+  ],
+  "static_reach_mailbox_3": [
+   {
+    "column": 13,
+    "line": 5,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   },
+   {
+    "column": 13,
+    "line": 8,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   },
+   {
+    "column": 13,
+    "line": 11,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   }
+  ],
+  "static_reach_mailbox_3_together": [
+   {
+    "column": 13,
+    "line": 5,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   },
+   {
+    "column": 13,
+    "line": 6,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   },
+   {
+    "column": 13,
+    "line": 7,
+    "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
+   }
+  ],
+  "static_reach_process_1": [
+   {
+    "column": 13,
+    "line": 5,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   }
+  ],
+  "static_reach_process_2": [
+   {
+    "column": 13,
+    "line": 5,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   },
+   {
+    "column": 13,
+    "line": 8,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   }
+  ],
+  "static_reach_process_2_together": [
+   {
+    "column": 13,
+    "line": 5,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   },
+   {
+    "column": 13,
+    "line": 6,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   }
+  ],
+  "static_reach_process_3": [
+   {
+    "column": 13,
+    "line": 5,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   },
+   {
+    "column": 13,
+    "line": 8,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   },
+   {
+    "column": 13,
+    "line": 11,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   }
+  ],
+  "static_reach_process_3_together": [
+   {
+    "column": 13,
+    "line": 5,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   },
+   {
+    "column": 13,
+    "line": 6,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   },
+   {
+    "column": 13,
+    "line": 7,
+    "message": "unsupported: type 'std::process' (not implemented yet)"
+   }
+  ]
+ },
+ "generator": "gen_unsupported_declarations_matrix.py@1"
+}

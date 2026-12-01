@@ -64,18 +64,27 @@ sir::ClassId Lowerer::classOf(const ast::Type& type) {
         if (member.kind != ast::SymbolKind::ClassProperty) continue;
         const auto& property = member.as<ast::ClassPropertySymbol>();
         if (property.lifetime == ast::VariableLifetime::Static) continue;
-        std::vector<sir::ArrayDim> dims;
-        const auto& element = arrayElement(property.getType(), dims);
-        if (hasEventLeaves(element)) unsupported(property.location, "managed event class property");
-        if (element.isVirtualInterface())
-            unsupported(property.location, "virtual interface class property");
-        const auto value = typeOf(element, property.location);
-        const auto declared = memoryDeclType(element, dims, property.location);
-        const auto index = static_cast<std::uint32_t>(design_.classes[id.index()].fields.size());
-        classFields_.emplace(&property, sir::ClassFieldId{id, index});
-        design_.classes[id.index()].fields.push_back(
-            {std::string(property.name), value, std::move(dims), declared,
-             property.flags.has(ast::VariableFlags::Const), property.getInitializer() != nullptr});
+        try {
+            std::vector<sir::ArrayDim> dims;
+            const auto& element = arrayElement(property.getType(), dims);
+            if (hasEventLeaves(element))
+                unsupported(property.location, "managed event class property");
+            if (element.isVirtualInterface())
+                unsupported(property.location, "virtual interface class property");
+            const auto value = typeOf(element, property.location);
+            const auto declared = memoryDeclType(element, dims, property.location);
+            const auto index =
+                static_cast<std::uint32_t>(design_.classes[id.index()].fields.size());
+            classFields_.emplace(&property, sir::ClassFieldId{id, index});
+            design_.classes[id.index()].fields.push_back(
+                {std::string(property.name), value, std::move(dims), declared,
+                 property.flags.has(ast::VariableFlags::Const),
+                 property.getInitializer() != nullptr});
+        } catch (const Unsupported&) {
+            // Reported at the property (CLI.md 5). Each property recovers, as
+            // procedures and variables do, so one run lists every one reached.
+            continue;
+        }
     }
     return id;
 }
@@ -86,17 +95,30 @@ void Lowerer::discoverClasses(const ast::RootSymbol& root) {
     if (!presence.found) return;
     std::set<const ast::SubroutineSymbol*> scanned, requested;
 
-    const auto discoverType = [&](const ast::Type& type, auto& self) -> void {
+    // Each discovered type is a unit of recovery (CLI.md 5): an unsupported
+    // one is reported and discovery goes on. A built-in class has no place
+    // in the source, so it is reported where the design uses it, as typeOf
+    // does; a use inside slang's own std package has no file and is left to
+    // the design's uses.
+    const auto discoverType = [&](const ast::Type& type, slang::SourceLocation sl,
+                                  auto& self) -> void {
         const auto& t = type.getCanonicalType();
         if (t.isClass()) {
-            classOf(t);
+            try {
+                if (!t.as<ast::ClassType>().getSyntax()) {
+                    if (!sl.valid() || sm_.getFileName(sl).empty()) return;
+                    unsupported(sl, "type '" + t.toString() + "'");
+                }
+                classOf(t);
+            } catch (const Unsupported&) {
+            }
             return;
         }
-        if (t.isUnpackedArray()) self(t.getArrayElementType()->getCanonicalType(), self);
+        if (t.isUnpackedArray()) self(t.getArrayElementType()->getCanonicalType(), sl, self);
         if (t.kind == ast::SymbolKind::UnpackedStructType)
             for (const auto& field : t.as<ast::UnpackedStructType>().members())
                 if (field.kind == ast::SymbolKind::Field)
-                    self(field.template as<ast::FieldSymbol>().getType(), self);
+                    self(field.template as<ast::FieldSymbol>().getType(), sl, self);
     };
     VisitRandSequenceBlocks visitCode;
     auto visitor = ast::makeVisitor([&](auto& v, const auto& node) {
@@ -113,7 +135,7 @@ void Lowerer::discoverClasses(const ast::RootSymbol& root) {
                 if (node.isUninstantiated) return;
             if constexpr (std::is_base_of_v<ast::Expression, T>) {
                 checkStack(node.sourceRange.start());
-                discoverType(*node.type, discoverType);
+                discoverType(*node.type, node.sourceRange.start(), discoverType);
             }
             if constexpr (std::is_same_v<T, ast::SubroutineSymbol>) {
                 if (!requested.contains(&node)) {
@@ -127,9 +149,9 @@ void Lowerer::discoverClasses(const ast::RootSymbol& root) {
                     return;
                 }
                 if (!scanned.insert(&node).second) return;
-                discoverType(node.getReturnType(), discoverType);
+                discoverType(node.getReturnType(), node.location, discoverType);
             } else if constexpr (std::is_base_of_v<ast::VariableSymbol, T>)
-                discoverType(node.getType(), discoverType);
+                discoverType(node.getType(), node.location, discoverType);
 
             v.visitDefault(node);
             if constexpr (std::is_same_v<T, ast::CallExpression>) {

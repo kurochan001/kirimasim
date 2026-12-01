@@ -1085,6 +1085,8 @@ private:
     std::uint32_t foreignSites_ = 0;
     std::map<const ast::Type*, sir::PatternId> patternLayouts_;
     std::string diags_;
+    /// The unsupported diagnostics already given: buffer, offset, text.
+    std::set<std::tuple<std::uint32_t, std::size_t, std::string>> reported_;
     std::optional<InputError> firstError_;
     std::size_t numErrors_ = 0;
     std::size_t numWarnings_ = 0;

@@ -496,6 +496,9 @@ void Lowerer::warning(slang::SourceLocation sl, std::string_view what) {
 }
 
 void Lowerer::report(slang::SourceLocation sl, std::string_view what) {
+    // One declaration of a parameterized class is met once for each
+    // specialization: report each place and message once.
+    if (!reported_.emplace(sl.buffer().getId(), sl.offset(), std::string(what)).second) return;
     ++numErrors_;
     rememberError(firstError_, sm_, sl, what, true);
     if (sl.valid()) {

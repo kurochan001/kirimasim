@@ -1010,3 +1010,6 @@ set_tests_properties(tools/gen_foreach_omitted_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_static_reach_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_static_reach_matrix.py --check)
 set_tests_properties(tools/gen_static_reach_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_unsupported_declarations_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_unsupported_declarations_matrix.py --check)
+set_tests_properties(tools/gen_unsupported_declarations_matrix PROPERTIES LABELS Tools)
