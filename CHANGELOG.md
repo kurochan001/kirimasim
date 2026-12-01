@@ -11,7 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Associative arrays with integral keys (two-state and four-state, signed and unsigned, enumerations) and `string` keys, and the built-in methods `num`, `size`, `delete`, `exists`, `first`, `last`, `next` and `prev` (SIR_SPEC 5.8). Associative arrays as class properties, and class handles as keys or elements, are not supported yet.
+- Associative arrays with integral keys (two-state and four-state, signed and unsigned, enumerations) and `string` keys, and the built-in methods `num`, `size`, `delete`, `exists`, `first`, `last`, `next` and `prev` (SIR_SPEC 5.8).
+- Class handles as associative-array keys and elements. Class keys iterate in the order their objects were created, null first (UNSPECIFIED_BEHAVIOR J8).
+- Element writes, `delete` and the queue methods that change a queue, on a dynamic array, queue or associative array held by a class property (`o.q.push_back(x)`, `o.aa[k] = v`, or unqualified inside a method). A `ref` argument that names a whole container held by a class property is not supported yet.
 
 ### Changed
 

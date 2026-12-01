@@ -1,0 +1,14 @@
+num 3 size 3
+exists 1 1 1 0
+exists null 0
+get 1 101
+get 2 102
+get 3 103
+forward 3 6
+backward 3 6
+foreach 3 6
+missing 1
+overwrite 104 num 3
+delete num 2 exists 0 1
+delete k3 num 1
+cleared 0 0

@@ -4409,6 +4409,20 @@ private:
             }
             return Exit::Ret;
         }
+        if (in.op == Op::ObjectRef) {
+            // The cell of a container field, as container.cell names a nested
+            // one: the receiver operations do not change (SIR_SPEC.md 5.8).
+            const auto object = get(1);
+            if (!objectStatus(f, in, object.error)) return Exit::Error;
+            const auto cell = heap_.objectCell(
+                object.value,
+                kernel::ObjectFieldId{kernel::ObjectClassId{ops[0].id}, ops[0].member});
+            if (!objectStatus(f, in, cell.error)) return Exit::Error;
+            temp(in.result) = {cell.value.cell.bits,
+                               (std::uint64_t{1} << 63) |
+                                   ((std::uint64_t{cell.value.layout.index()} + 1) << 1)};
+            return Exit::Ret;
+        }
         if (in.op == Op::ObjectInit || in.op == Op::ObjectRead || in.op == Op::ObjectWrite) {
             const auto object = in.op == Op::ObjectInit ? receiver() : get(1);
             if (!objectStatus(f, in, object.error)) return Exit::Error;
@@ -4612,7 +4626,7 @@ private:
             for (std::size_t j = 0; j < field; ++j)
                 offset += chunksOf(desc.keyParts[j]);
             std::copy_n(cell.data() + offset, chunksOf(in.type), &temp(in.result));
-            return true;
+            return objectWords(f, in, in.type, {&temp(in.result), chunksOf(in.type)}, false);
         }
         const auto key = keyOperands(desc, in, write ? 2 : 1, keyWords);
         const auto result = heap_.locateKey(ht, handle, strings_, parts, key, cell);
@@ -4626,10 +4640,18 @@ private:
         }
         if (!write) {
             std::copy_n(cell.data() + keyWords, chunksOf(in.type), &temp(in.result));
-            return true;
+            return objectWords(f, in, in.type, {&temp(in.result), chunksOf(in.type)}, false);
         }
         std::ranges::copy(key, cell.begin());
+        std::size_t offset = 0;
+        for (const auto part : desc.keyParts) {
+            if (!objectWords(f, in, part, {cell.data() + offset, chunksOf(part)}, true))
+                return false;
+            offset += chunksOf(part);
+        }
         readOperand(ops.back(), cell.data() + keyWords, chunksOf(desc.value));
+        if (!objectWords(f, in, desc.value, {cell.data() + keyWords, chunksOf(desc.value)}, true))
+            return false;
         const auto status = pos.found ? heap_.write(ht, handle, pos.index, cell)
                                       : heap_.insert(ht, handle, pos.index, cell);
         return heapStatus(f, in, status) && storeReceiver(f, in, value(ops[1]), handle);
@@ -4637,7 +4659,8 @@ private:
     static std::vector<kernel::KeyPart> keyParts(const sir::TypeEntry& desc) {
         std::vector<kernel::KeyPart> parts;
         for (const auto part : desc.keyParts)
-            parts.push_back({part.width, sir::isSigned(part), part.kind == sir::TypeKind::String});
+            parts.push_back({part.width, sir::isSigned(part), part.kind == sir::TypeKind::String,
+                             sir::isClass(part)});
         return parts;
     }
     // The words of the key parts, from operand `first` on, laid out as in a cell.

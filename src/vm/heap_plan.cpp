@@ -79,7 +79,8 @@ kernel::HeapResult<HeapPlan> HeapPlan::compile(kernel::Heap& heap, const sir::De
                 ((type.kind == sir::TypeEntryKind::Assoc) != !type.keyParts.empty()) ||
                 std::ranges::any_of(type.keyParts, [&](sir::Type field) {
                     return !supported(design, field, i) ||
-                           (!sir::isIntegral(field) && field.kind != sir::TypeKind::String);
+                           (!sir::isIntegral(field) && field.kind != sir::TypeKind::String &&
+                            !sir::isClass(field));
                 }))
                 return {{}, {Error::InvalidType}};
         }

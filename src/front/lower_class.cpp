@@ -499,6 +499,9 @@ std::optional<Lowerer::Place> Lowerer::classPlace(const ast::Expression& express
         if (symbol && findFrameVar(*symbol) == sir::FrameVarId{0}) place.frame = sir::FrameVarId{0};
     }
     const auto& field = design_.classes[id.declaring.index()].fields[id.index];
+    // A select into the container a property holds is an element of that
+    // container, whose receiver is the property (containerReference).
+    if (indices.size() > field.dims.size() && sir::isContainer(field.type)) return {};
     if (indices.size() != field.dims.size()) unsupported(sl, "whole class array property");
     for (auto it = indices.rbegin(); it != indices.rend(); ++it)
         place.indices.push_back(lowerClassReference(**it).op);

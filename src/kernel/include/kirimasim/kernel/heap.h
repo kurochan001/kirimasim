@@ -72,10 +72,17 @@ struct HeapWord {
     ObjectClassId object = kNone;
 };
 class Strings;
+/// The cell of an object field that holds one container handle, and its
+/// layout: what a receiver reference names (SIR_SPEC.md 5.8, object.ref).
+struct ObjectCell {
+    CellToken cell;
+    HeapLayoutId layout;
+};
 struct KeyPart {
     std::uint32_t width;
     bool signedIntegral;
     bool string;
+    bool object = false;  ///< A class handle, ordered by object identity, null first.
 };
 struct KeyPosition {
     std::int64_t index = 0;
@@ -162,6 +169,7 @@ public:
                                               std::uint32_t slot) const noexcept;
     ObjectResult<ObjectRef> objectRef(ObjectToken value, ObjectFieldId field,
                                       bool readonly = false) const noexcept;
+    ObjectResult<ObjectCell> objectCell(ObjectToken value, ObjectFieldId field) const noexcept;
     ObjectError readObject(ObjectRef ref, std::span<W4> output) const noexcept;
     ObjectError writeObject(ObjectRef ref, std::span<const W4> input,
                             const ObjectStage* stage = nullptr) noexcept;
@@ -219,7 +227,8 @@ public:
     /// conversion. Used before later expression side effects can replace it.
     HeapResult<ContainerToken> snapshot(ContainerToken source) noexcept;
     HeapResult<ContainerToken> fromValues(HeapTypeId type, std::span<const W4> values) noexcept;
-    /// Lower bound of a structure key in sorted cells (IEEE 7.8.4-7.8.6).
+    /// Lower bound of a key in sorted cells (IEEE 7.8.3-7.8.6). Integral parts
+    /// compare numerically, strings by bytes, class handles by object identity.
     HeapResult<KeyPosition> locateKey(HeapTypeId type, ContainerToken value, const Strings& strings,
                                       std::span<const KeyPart> parts, std::span<const W4> key,
                                       std::span<W4> cell) const noexcept;

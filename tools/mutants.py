@@ -3201,6 +3201,16 @@ MUTANTS = [
      "                // A position that is no entry's (-1 from assoc.find) does nothing.\n"
      "                status = heap_.erase(t.value, current,\n"
      "                                     indexOf(ops[2]).transform([](auto i) { return i + 1; }));\n"),
+    # P5.1 class handles and object receivers
+    # (docs/notes/p5-associative-class-handles-proposal.md).
+    ("kernel: null ordered after the other class keys", "src/kernel/associative.cpp",
+     "                if (x.value != y.value) return x.value < y.value ? -1 : 1;\n",
+     "                if (x.value != y.value)\n"
+     "                    return (x.value == 0) != (y.value == 0) ? (x.value == 0 ? 1 : -1)\n"
+     "                                                            : (x.value < y.value ? -1 : 1);\n"),
+    ("vm: object.ref names the next field", "src/vm/vm.cpp",
+     "                kernel::ObjectFieldId{kernel::ObjectClassId{ops[0].id}, ops[0].member});\n",
+     "                kernel::ObjectFieldId{kernel::ObjectClassId{ops[0].id}, ops[0].member + 1});\n"),
 ]
 
 

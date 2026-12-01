@@ -232,6 +232,7 @@ KIRIMASIM_SIR_OP(ObjectId, "object.id", Required, Next, Custom, Other, Local)  /
 KIRIMASIM_SIR_OP(ObjectSeed, "object.seed", None, Next, Custom, Other, External)  ///< object.seed <class value>, <i2<32> seed>
 KIRIMASIM_SIR_OP(ObjectRead, "object.read", Required, Next, Custom, Other, Local)  ///< %r = object.read !cN.fieldK, <receiver>, <index>...
 KIRIMASIM_SIR_OP(ObjectWrite, "object.write", None, Next, Custom, Other, External)  ///< object.write !cN.fieldK, <receiver>, <index>..., <value>
+KIRIMASIM_SIR_OP(ObjectRef, "object.ref", Required, Next, Custom, Other, Local)  ///< %r:ref<!T> = object.ref !cN.fieldK, <receiver>; the cell of a container field
 KIRIMASIM_SIR_OP(ObjectInit, "object.init", None, Next, Custom, Other, External)  ///< object.init !cN.fieldK, <flattened field values>...; implicit this
 KIRIMASIM_SIR_OP(ObjectStageBegin, "object.stage.begin", None, Next, Custom, Other, External)  ///< object.stage.begin: after direct base construction
 KIRIMASIM_SIR_OP(ObjectStageBody, "object.stage.body", None, Next, Custom, Other, External)  ///< object.stage.body: after own declaration initialization

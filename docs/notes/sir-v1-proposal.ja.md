@@ -594,6 +594,7 @@ ID/statusの小さなアクセサ6行もその結果です。新しいcompiler�
 2026-12-02 に、[P5.1 の連想配列の提案](p5-associative-arrays-proposal.ja.md)が認めるとおり、
 `queue.erase` の後に 4 つの命令（`assoc.find`、`assoc.next`、`assoc.prev`、`assoc.erase`）を
 形式 1 に足しました（174 件）。その行はこの提案を挙げます。
+続いて、[P5.1 のクラスのハンドルの提案](p5-associative-class-handles-proposal.ja.md)から、`object.write` の後に `object.ref` を足しました（175 件）。
 
 result onlyは必要な文字列internや不変値の確保を含み、状態のある操作は個別に記載します。
 待つ条件はこの命令が呼び出し元を止めるかを表します。constructorや非待機呼び出しは、
@@ -766,6 +767,7 @@ SIRの待ち境界にならずに呼び出し先を実行できます。
 | `ObjectSeed` / `object.seed` | class値, seed | 捕捉したseedはu2<32> | いいえ | いいえ | objectの乱数状態を再seed | approved class contract 9; verifyObjectInstruction (241e6aaf) |
 | `ObjectRead` / `object.read` | class field !cN.fieldK, receiver, 添字... | 互換なreceiver、次元ごとに整数添字1個、結果はfield型と完全一致 | いいえ | いいえ | propertyの読み取り / 無効添字の既定値 | approved class contract 6; verifyObjectInstruction (241e6aaf) |
 | `ObjectWrite` / `object.write` | class field !cN.fieldK, receiver, 添字..., 値 | 互換なreceiver、次元ごとに整数添字1個、値はfield型と完全一致、非const field | いいえ | いいえ | 共通object heapを通じてpropertyを更新 | approved class contract 6; verifyObjectInstruction (241e6aaf) |
+| `ObjectRef` / `object.ref` | class field !cN.fieldK, receiver | 互換なreceiver、固定の次元を持たない非constのコンテナのfield、結果ref<!T>、コンテナの受け手かload.refにだけ使う | いいえ | いいえ | 結果のみ：fieldのコンテナのセル参照 | 5.8（P5.1）; verifyObjectInstruction、[P5.1 クラスのハンドル](p5-associative-class-handles-proposal.ja.md) |
 | `ObjectInit` / `object.init` | class field !cN.fieldK, 平坦化した値... | 自身のconstructorだけ、宣言順の全field要素、field型と完全一致 | いいえ | いいえ | 暗黙のreceiverの特権的なproperty初期化 | approved class contract 3; verifyObjectInstruction (241e6aaf) |
 | `ObjectStageBegin` / `object.stage.begin` | なし | 自身のconstructor呼び出し、構築順序は別に検査 | いいえ | いいえ | 直接の基底構築後に自身のconstructor段階を開始 | approved class contract 3; verifyObjectInstruction (241e6aaf) |
 | `ObjectStageBody` / `object.stage.body` | なし | 自身のconstructor呼び出し、構築順序は別に検査 | いいえ | いいえ | 宣言初期化からconstructor本体へ進める | approved class contract 3; verifyObjectInstruction (241e6aaf) |

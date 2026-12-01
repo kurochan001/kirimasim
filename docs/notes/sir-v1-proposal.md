@@ -749,6 +749,8 @@ On 2026-12-02 four instructions were added to format 1 after `queue.erase`
 (`assoc.find`, `assoc.next`, `assoc.prev`, `assoc.erase`; 174 entries), as the
 [P5.1 associative-array proposal](p5-associative-arrays-proposal.md) allows; their
 rows name that proposal.
+`object.ref` followed after `object.write` (175 entries), from the
+[P5.1 class-handle proposal](p5-associative-class-handles-proposal.md).
 
 “result only” allows allocation of kernel-interned strings or immutable values
 where needed; read/create/write effects are listed for stateful instructions.
@@ -922,6 +924,7 @@ separate policy change.
 | `ObjectSeed` / `object.seed` | class value, seed | captured seed u2<32> | no | no | reseed object random state | approved class contract 9; verifyObjectInstruction (241e6aaf) |
 | `ObjectRead` / `object.read` | class field !cN.fieldK, receiver, indices... | compatible receiver; integral index per dimension; result exactly field type | no | no | read property / invalid-index default | approved class contract 6; verifyObjectInstruction (241e6aaf) |
 | `ObjectWrite` / `object.write` | class field !cN.fieldK, receiver, indices..., value | compatible receiver; integral index per dimension; value exactly field type; non-const field | no | no | write property through shared object heap | approved class contract 6; verifyObjectInstruction (241e6aaf) |
+| `ObjectRef` / `object.ref` | class field !cN.fieldK, receiver | compatible receiver; non-const container field without fixed dimensions; result ref<!T>; used only as a container receiver or by load.ref | no | no | result only: the cell reference of the field's container | 5.8 (P5.1); verifyObjectInstruction, [P5.1 class handles](p5-associative-class-handles-proposal.md) |
 | `ObjectInit` / `object.init` | class field !cN.fieldK, flattened values... | own constructor only; every field element in declaration order, exact field type | no | no | privileged property initialization on implicit receiver | approved class contract 3; verifyObjectInstruction (241e6aaf) |
 | `ObjectStageBegin` / `object.stage.begin` | none | own constructor invocation; construction order checked separately | no | no | begin own constructor stage after direct base construction | approved class contract 3; verifyObjectInstruction (241e6aaf) |
 | `ObjectStageBody` / `object.stage.body` | none | own constructor invocation; construction order checked separately | no | no | advance from declaration initialization to constructor body | approved class contract 3; verifyObjectInstruction (241e6aaf) |

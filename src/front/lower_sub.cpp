@@ -390,7 +390,9 @@ Val Lowerer::refOf(const ast::Expression& actual, bool isConst, slang::SourceLoc
         if (isDynamicContainer(*element->value().type))
             return containerReference(actual, isConst, sl);
     }
-    if (isDynamicContainer(*actual.type)) return containerReference(actual, isConst, sl);
+    // A whole container held by a class property is not a receiver: its
+    // reference could outlive the statement, so it stays unsupported there.
+    if (isDynamicContainer(*actual.type)) return referencePlace(placeOf(actual, sl), isConst, sl);
     // The variable a ref argument refers to: a variable, an element of an
     // unpacked array, or a member of an unpacked structure (13.5.2), with
     // the indices evaluated now (SIR_SPEC.md 8).

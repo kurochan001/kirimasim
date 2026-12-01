@@ -411,6 +411,47 @@ TEST(ClassSir, TypedAllocationViewsCopyCastsPropertiesAndContainerValuesCompose)
     }
 }
 
+// SIR_SPEC.md 5.8, object.ref: the cell of a container field, used only as
+// the receiver of container instructions or by load.ref.
+TEST(ClassSir, ObjectRefNamesAContainerFieldOnlyAsAReceiver) {
+    const auto withQueue = [](Fixture& f) {
+        TypeEntry queue;
+        queue.kind = TypeEntryKind::Queue;
+        queue.value = s4(32);
+        f.d.types.push_back(queue);
+        f.d.classes[1].fields.push_back({"items", queueType(TypeId{0})});
+        return f.emit(Op::ObjectNew, classType(ClassId{1}));
+    };
+    {
+        Fixture f;
+        const auto object = withQueue(f);
+        const auto ref = f.emit(Op::ObjectRef, refType(TypeId{0}),
+                                {Operand::classField({ClassId{1}, 3}), object});
+        f.emit(Op::QueuePushBack, voidType(),
+               {Operand::typeRow(TypeId{0}), ref, f.constant(s4(32), 1)});
+        f.emit(Op::LoadRef, queueType(TypeId{0}), {ref});
+        EXPECT_EQ(errors(f.d), "");
+    }
+    {
+        Fixture f;
+        const auto object = withQueue(f);
+        const auto ref = f.emit(Op::ObjectRef, refType(TypeId{0}),
+                                {Operand::classField({ClassId{1}, 3}), object});
+        f.emit(Op::ContainerSize, u2(64), {ref});
+        EXPECT_NE(errors(f.d).find("the result of object.ref is only a container receiver"),
+                  std::string::npos);
+    }
+    for (const std::uint32_t field : {0U, 2U}) {
+        Fixture f;
+        const auto object = withQueue(f);
+        f.emit(Op::ObjectRef, refType(TypeId{0}),
+               {Operand::classField({ClassId{1}, field}), object});
+        EXPECT_NE(errors(f.d).find("object.ref needs a variable container field"),
+                  std::string::npos)
+            << field;
+    }
+}
+
 TEST(ClassSir, NullAndTypedNullRemainDistinctCastInputsWithoutAcceptingChandleVariables) {
     for (const auto source : {ClassId{0}, ClassId{1}, ClassId{4}}) {
         Fixture f;

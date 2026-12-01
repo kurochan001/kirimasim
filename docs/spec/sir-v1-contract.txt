@@ -164,6 +164,7 @@ op ObjectId object.id Required Next Custom Other Local
 op ObjectSeed object.seed None Next Custom Other External
 op ObjectRead object.read Required Next Custom Other Local
 op ObjectWrite object.write None Next Custom Other External
+op ObjectRef object.ref Required Next Custom Other Local
 op ObjectInit object.init None Next Custom Other External
 op ObjectStageBegin object.stage.begin None Next Custom Other External
 op ObjectStageBody object.stage.body None Next Custom Other External

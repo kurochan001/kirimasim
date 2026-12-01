@@ -40,11 +40,31 @@ Type Lowerer::associativeType(const ast::Type& type, slang::SourceLocation sl) {
     if (!array.indexType) unsupported(sl, "wildcard associative index");
     const auto& key = array.indexType->getCanonicalType();
     if (key.kind != ast::SymbolKind::PackedStructType && !unpackedStruct(key) &&
-        !key.isIntegral() && !key.isString())
+        !key.isIntegral() && !key.isString() && !key.isClass())
         unsupported(sl, "variable of type '" + type.toString() + "'");
     const auto element = typeOf(array.elementType, sl);
-    if (!sir::isIntegral(element) && element.kind != sir::TypeKind::String)
+    if (!sir::isIntegral(element) && element.kind != sir::TypeKind::String &&
+        !sir::isClass(element))
         unsupported(sl, "associative element of this type");
+    if (key.isClass()) {
+        // A class key has one part, the handle, and no pattern layout: its
+        // order is that of object identity (SIR_SPEC.md 5.8, UNSPECIFIED_BEHAVIOR J8).
+        const auto part = typeOf(key, sl);
+        for (std::uint32_t n = 0; n < design_.types.size(); ++n) {
+            const auto& row = design_.types[n];
+            if (row.kind == sir::TypeEntryKind::Assoc && row.keyLayout == sir::kNone &&
+                row.keyParts == std::vector<Type>{part} && row.value == element)
+                return sir::assocType(sir::TypeId{n});
+        }
+        sir::TypeEntry row;
+        row.kind = sir::TypeEntryKind::Assoc;
+        row.name = array.indexType->toString();
+        row.value = element;
+        row.keyParts.push_back(part);
+        const auto id = sir::TypeId{static_cast<std::uint32_t>(design_.types.size())};
+        design_.types.push_back(std::move(row));
+        return sir::assocType(id);
+    }
     const auto layout = patternLayout(key, sl);
     for (std::uint32_t n = 0; n < design_.types.size(); ++n) {
         const auto& row = design_.types[n];
@@ -186,7 +206,21 @@ Val Lowerer::referencePlace(const Place& place, bool isConst, slang::SourceLocat
 }
 
 Val Lowerer::containerReference(const ast::Expression& e, bool isConst, slang::SourceLocation sl) {
-    return referencePlace(placeOf(e, sl), isConst, sl);
+    const auto place = placeOf(e, sl);
+    if (place.home == Place::Home::Object && sir::isContainer(place.type)) {
+        // The cell of the container a class property holds, for a receiver
+        // within this statement (SIR_SPEC.md 5.8, object.ref). A ref
+        // argument naming a class property stays unsupported (referencePlace).
+        if (!place.receiver) throw std::logic_error("missing class receiver in lowering");
+        if (!place.indices.empty() || place.kind != Place::Kind::Element)
+            unsupported(sl, "container receiver in an array class property");
+        const auto& field = design_.classes[place.container.object.index()].fields[place.leaf];
+        if (field.constant) unsupported(sl, "container receiver in a const class property");
+        return emit(Op::ObjectRef, sir::refType(place.type.detail),
+                    {Operand::classField({place.container.object, place.leaf}), place.receiver->op},
+                    sl);
+    }
+    return referencePlace(place, isConst, sl);
 }
 
 Val Lowerer::containerIndex(const ast::Expression& e, const Val& receiver, Type type,

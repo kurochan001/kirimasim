@@ -555,8 +555,18 @@ private:
                     if (!typeRefOk(t.element)) error(where, "element type out of range");
                     break;
                 case TypeEntryKind::Assoc: {
-                    if (t.keyLayout.index() >= d_.patterns.size() || t.keyParts.empty() ||
-                        (!isIntegral(t.value) && !isString(t.value))) {
+                    if (t.keyParts.empty() ||
+                        (!isIntegral(t.value) && !isString(t.value) && !isClass(t.value))) {
+                        error(where, "invalid associative key or element type");
+                        break;
+                    }
+                    if (t.keyParts.size() == 1 && isClass(t.keyParts[0])) {
+                        // A class key has no pattern layout (SIR_SPEC.md 5.8).
+                        checkValueType(t.keyParts[0], where);
+                        if (t.keyLayout != kNone) error(where, "a class key has no pattern layout");
+                        break;
+                    }
+                    if (t.keyLayout.index() >= d_.patterns.size()) {
                         error(where, "invalid associative key or element type");
                         break;
                     }
@@ -1441,6 +1451,17 @@ private:
             return &blocks[static_cast<std::size_t>(defBlock[o.id])]
                         .instrs[static_cast<std::size_t>(defIndex[o.id])];
         };
+        // A reference that object.ref makes is used only as the receiver of
+        // a container instruction or by load.ref (SIR_SPEC.md 5.8).
+        for (std::size_t b = 0; b < nb; ++b)
+            for (const auto& in : blocks[b].instrs)
+                for (std::size_t i = 0; i < in.operands.size(); ++i) {
+                    const auto* source = definition(in.operands[i]);
+                    if (source && source->op == Op::ObjectRef &&
+                        !((isContainerOp(in.op) && i == 1) || (in.op == Op::LoadRef && i == 0)))
+                        error(bw(b), "the result of object.ref is only a container receiver",
+                              in.loc);
+                }
         for (std::size_t b = 0; b < nb; ++b)
             for (const auto& in : blocks[b].instrs) {
                 const bool foreign = in.op == Op::Syscall && !in.operands.empty() &&
@@ -2028,6 +2049,7 @@ private:
             case Op::ObjectSeed:
             case Op::ObjectRead:
             case Op::ObjectWrite:
+            case Op::ObjectRef:
             case Op::ObjectInit:
             case Op::ObjectStageBegin:
             case Op::ObjectStageBody:

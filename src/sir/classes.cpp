@@ -552,7 +552,8 @@ std::vector<VerifyError> verifyObjectInstruction(const Design& d, const ClassVal
         if (kind == Operand::Kind::Class && (in.op != Op::ObjectCastCheck || i != 0))
             bad("class IDs are only metadata of object.cast.check");
         if (kind == Operand::Kind::ClassField &&
-            ((in.op != Op::ObjectRead && in.op != Op::ObjectWrite && in.op != Op::ObjectInit) ||
+            ((in.op != Op::ObjectRead && in.op != Op::ObjectWrite && in.op != Op::ObjectInit &&
+              in.op != Op::ObjectRef) ||
              i != 0))
             bad("field IDs are only metadata of property operations");
         if (kind == Operand::Kind::VirtualSlot &&
@@ -654,6 +655,24 @@ std::vector<VerifyError> verifyObjectInstruction(const Design& d, const ClassVal
                 if (in.op == Op::ObjectWrite && field.constant)
                     bad("ordinary writes cannot change const properties");
             }
+            break;
+        }
+        case Op::ObjectRef: {
+            // The cell of a container field without fixed dimensions, as a
+            // receiver within one process step (SIR_SPEC.md 5.8).
+            if (!metadata(0, Operand::Kind::ClassField) || ops[0].id >= d.classes.size() ||
+                ops[0].member >= d.classes[ops[0].id].fields.size()) {
+                bad("property field is out of range");
+                break;
+            }
+            const auto& field = d.classes[ops[0].id].fields[ops[0].member];
+            if (!isContainer(field.type) || !field.dims.empty() || field.constant)
+                bad("object.ref needs a variable container field without fixed dimensions");
+            else if (ops.size() != 2 || !classValue(1) ||
+                     !classes.assignable(types[1].object, ClassId{ops[0].id}))
+                bad("object.ref needs a compatible receiver");
+            else if (in.type != refType(field.type.detail))
+                bad("object.ref has the wrong result type");
             break;
         }
         case Op::ObjectStageBegin:

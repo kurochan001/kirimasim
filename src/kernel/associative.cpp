@@ -14,21 +14,39 @@ HeapResult<KeyPosition> Heap::locateKey(HeapTypeId type, ContainerToken value,
     const auto bad = HeapResult<KeyPosition>{{}, {HeapError::InvalidType}};
     if (parts.empty() || key.size() >= cell.size()) return bad;
     std::size_t offset = 0;
+    bool unknown = false;
     for (const auto& part : parts) {
-        const auto count = part.string ? 1U : wordsFor(part.width);
-        if ((!part.string && part.width == 0) || count > key.size() - offset) return bad;
+        const bool word = part.string || part.object;
+        const auto count = word ? 1U : wordsFor(part.width);
+        if ((!word && part.width == 0) || count > key.size() - offset) return bad;
+        // An X or Z bit makes an integral key invalid (7.8.6).
+        if (!word && std::any_of(key.begin() + static_cast<std::ptrdiff_t>(offset),
+                                 key.begin() + static_cast<std::ptrdiff_t>(offset + count),
+                                 [](auto w) { return w.b != 0; }))
+            unknown = true;
         offset += count;
     }
     if (offset != key.size()) return bad;
-    if (std::ranges::any_of(key, [](auto w) { return w.b != 0; })) return {};
+    if (unknown) return {};
     const auto length = size(type, value);
     if (!length) return {{}, length.status};
     if (length.value > std::numeric_limits<std::int64_t>::max())
         return {{}, {HeapError::ResourceLimit}};
+    bool stale = false;
     const auto compare = [&] {
         std::size_t start = 0;
         for (const auto& part : parts) {
-            if (part.string) {
+            if (part.object) {
+                // Identities are never reused; null has identity 0 and comes first.
+                const auto token = [&](std::uint64_t bits) {
+                    return ObjectToken{bits, bits != 0 ? this : nullptr};  // null has no owner
+                };
+                const auto x = objectId(token(cell[start].a));
+                const auto y = objectId(token(key[start].a));
+                if (x.error != ObjectError::None || y.error != ObjectError::None) stale = true;
+                if (x.value != y.value) return x.value < y.value ? -1 : 1;
+                ++start;
+            } else if (part.string) {
                 const auto cmp = strings.get(cell[start].a).compare(strings.get(key[start].a));
                 if (cmp != 0) return cmp;
                 ++start;
@@ -53,6 +71,7 @@ HeapResult<KeyPosition> Heap::locateKey(HeapTypeId type, ContainerToken value,
         const auto status = read(type, value, mid, cell);
         if (!status) return {{}, status};
         const auto cmp = compare();
+        if (stale) return bad;
         if (cmp == 0) return {{mid, true, true}, {}};
         if (cmp < 0)
             low = mid + 1;
