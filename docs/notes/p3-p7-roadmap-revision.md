@@ -20,7 +20,7 @@ A plan for the parallel part of P6 was proposed on 2026-12-02 and is not yet app
 
 The maintainer judged P4 complete on 2026-12-01, at `d7700a67`. [Exit record](p4-exit.md)
 
-The maintainer started P5 on 2026-12-02. A plan that breaks P5 into work items, with the decisions it needs, was written the same day and is not yet approved; the approved scope below does not change. [P5 plan](p5-plan.md)
+The maintainer started P5 on 2026-12-02. A plan that breaks P5 into work items, with the decisions it needs, was written and approved the same day (items 1 and 3 to 16 of its decisions, as recommended; the licence review stays with the maintainer); the approved scope below does not change. [P5 plan](p5-plan.md)
 
 ## Phase mapping
 
@@ -97,7 +97,7 @@ UVM and testbench optimization and final tuning. The earlier RTL
 targets (10× Icarus in 4-state, 0.5×–1× Verilator in 2-state) and
 UVM target (100× the CIRCT-based reference) remain long-term candidates.
 
-[Design and milestone checks](p4-performance-proposal.md) · [P5 plan: work items, specifications, decisions (proposed 2026-12-02)](p5-plan.md)
+[Design and milestone checks](p4-performance-proposal.md) · [P5 plan: work items, specifications, decisions (approved 2026-12-02)](p5-plan.md)
 
 ## Proposed preparation for P8 (2026-11-29, not yet approved)
 

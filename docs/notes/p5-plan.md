@@ -2,7 +2,7 @@
 
 [日本語](p5-plan.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-02. Base `8edb3e31` (0.4.0 and the Lyra records of 2026-12-01). Written at the maintainer's request on the day the maintainer started P5. Status: **proposed as a whole, not yet approved.** It gathers what is already approved for P5 and breaks each milestone into work items, deliverables, stops and measurements. Items marked *approved* keep their approval and their source; everything else waits for the maintainer, item by item ([decisions](#decisions)). This note changes nothing under `docs/spec/`, in `CLAUDE.md`, in the code or in the tests.
+Date: 2026-12-02. Base `8edb3e31` (0.4.0 and the Lyra records of 2026-12-01). Written at the maintainer's request on the day the maintainer started P5. Status: **approved on 2026-12-02** ([decisions](#decisions)): the plan as P5's breakdown (item 1) and items 3 to 16 as recommended. Item 2, the licence of the pinned uvm-core, is the maintainer's own task and stays open. For items 9, 11, 12 and 13 what is approved is how the choice is made; each choice comes back for approval. The text below is kept as it was reviewed, so it still speaks of proposals. It gathers what is already approved for P5 and breaks each milestone into work items, deliverables, stops and measurements. Items marked *approved* keep their approval and their source. This note changes nothing under `docs/spec/`, in `CLAUDE.md`, in the code or in the tests.
 
 ![P5 milestones in order, with what each delivers, the decision each needs, and the work beside them.](../diagrams/p5-milestones.svg)
 
@@ -321,6 +321,8 @@ The list of the 145 is kept with the private review material. The maintainer's s
 
 "おすすめで" approves the item it answers and nothing else.
 
+**Approved on 2026-12-02:** items 1 and 3 to 16, as recommended. Item 2 stays with the maintainer.
+
 | # | Decision | Recommended | Needed by |
 | --- | --- | --- | --- |
 | 1 | This plan as P5's breakdown, with its links in the roadmap, the README, the guide and the work order | Approve | Now |
@@ -362,4 +364,4 @@ In this order; stop at each **Stop**. The rules of the [work order](../../HANDOF
 
 ## Approvals this note needs
 
-The items of [section 8](#decisions). Nothing under `docs/spec/` changes with this note; each specification of [section 5](#specs) changes through the proposal of its milestone.
+The items of [section 8](#decisions): items 1 and 3 to 16 were approved on 2026-12-02, and item 2 stays open. Nothing under `docs/spec/` changes with this note; each specification of [section 5](#specs) changes through the proposal of its milestone.

@@ -111,5 +111,5 @@
   <text x="40" y="600" class="body" text-anchor="start">P15 はマイルストーンの間に（2026-12-02 の順序）：M0 は今  ・  M1 は P5.0〜P5.3 と並行  ・  M2 は P5.4〜P5.6 の観測者の設計の後</text>
   </g>
   <text x="24" y="642" class="label" text-anchor="start">青：承認済みの順序のマイルストーン。黄：その前か途中で行う判断。緑：完了。</text>
-  <text x="24" y="662" class="label" text-anchor="start">計画は提案中です。この図と P5 計画が食い違うときは、計画に従います。</text>
+  <text x="24" y="662" class="label" text-anchor="start">計画は 2026-12-02 に承認されました。この図と P5 計画が食い違うときは、計画に従います。</text>
 </svg>

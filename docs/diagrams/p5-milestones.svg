@@ -111,5 +111,5 @@
   <text x="40" y="600" class="body" text-anchor="start">P15 between milestones (order of 2026-12-02): M0 now  ·  M1 beside P5.0 to P5.3  ·  M2 after the observers of P5.4 to P5.6</text>
   </g>
   <text x="24" y="642" class="label" text-anchor="start">Blue: milestones in the approved order. Amber: the decision taken before or during it. Green: the exit.</text>
-  <text x="24" y="662" class="label" text-anchor="start">The plan is proposed. Where this figure and the P5 plan differ, the plan holds.</text>
+  <text x="24" y="662" class="label" text-anchor="start">The plan was approved on 2026-12-02. Where this figure and the P5 plan differ, the plan holds.</text>
 </svg>
