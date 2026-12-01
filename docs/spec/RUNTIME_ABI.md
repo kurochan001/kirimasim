@@ -898,6 +898,16 @@ rule above. Termination and `final` retain SCHEDULER_SPEC 16.2's deferred cleanu
 this exception adds no collection there. The container restriction above is
 extended only by the separately approved transient-value amendment below.
 
+**Containers held by objects as receivers (approved 2026-12-02):** a class
+field of container type is a heap cell holding the container's handle. SIR's
+`object.ref` names that cell with a cell reference of the kind `container.cell`
+gives, so a receiver operation changes the container the field holds as it
+changes a nested one (SIR_SPEC 5.8). The reference is a typed temporary, published
+as a root like any reference, and lives only within the process step that makes
+it. Class handles in associative keys and elements are object words of the cell
+layout, traced as the elements of queues are; class keys compare by object
+identity ([proposal](../notes/p5-associative-class-handles-proposal.md)).
+
 **Transient-value amendment (approved 2026-10-27):** the container heap and
 interned string table may additionally collect between completed VM
 instructions, including within zero-time loops and synchronous functions.

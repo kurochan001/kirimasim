@@ -261,6 +261,7 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 | J6 | `weak_reference` は、印付けの後に参照先が生き残っていなければ null にする | — | 節は未確認 | P5 | later (P5。RUNTIME_ABI.md 6) |
 | J7 | string と整数の変換は規格どおり | — | 6.16 | P1 | 仕様として有効（VALUE_SEMANTICS.md 7.4、7.6） |
 | J7 | VPI で string に書くときは遅延のモードに従う | — | 6.16、38 | P5 | 後の予定（P5） |
+| J8 | クラスを添字とする連想配列は、キーのオブジェクトが作られた順（`object.id` の識別）でキーを並べ、null を最初にする | — | 7.8.3 | P5 | 2026-12-02 承認（SIR_SPEC.md 5.8、[提案](../notes/p5-associative-class-handles-proposal.ja.md)） |
 
 ### 6.11 K：乱数と制約
 
