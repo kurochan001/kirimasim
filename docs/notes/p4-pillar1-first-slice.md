@@ -1,6 +1,6 @@
 # First implementation step for P4 suspending calls
 
-[日本語](p4-pillar1-first-slice.ja.md) · Cases 1a, 1b and 1c and generated ordinary-process waits verified on 2026-11-30
+[日本語](p4-pillar1-first-slice.ja.md) · Cases 1a, 1b and 1c and generated ordinary-process waits verified on 2026-11-30; per-entry tiers on 2026-12-01
 
 Start with case **1a**. A generated caller invokes a VM `automatic` task. The task suspends, resumes with its local value intact, issues an NBA, and returns to the instruction after the call. Exercise both a fixed delay and a simple edge wait. Use the VM run on the same saved SIR as the reference. [P4 acceptance cases](p3-p7-roadmap-revision.md) · [Resume functions and frames](../spec/RUNTIME_ABI.md#43-resume-functions-and-frames)
 
@@ -223,6 +223,72 @@ run in generated code. [Reference](../measurements/2026-11-30/p4-process-wait-re
 ```sh
 python3 tests/cli/check_p4_process_wait.py build/release/src/driver/kirimasim
 python3 tests/cli/check_p4_process_wait.py <earlier build> --reference-only
+```
+
+Apple M5 Max, arm64, macOS 27.2.1, AppleClang 21.0.0.21000334, Release.
+
+## Entries of a body that waits on different tiers
+
+The rules were approved in `85931baa` and implemented in `d7700a67`
+([code generation](../spec/CODEGEN_SPEC.md), “Ordinary bodies that wait in generated code”, entries;
+[RUNTIME_ABI 4.3](../spec/RUNTIME_ABI.md#43-resume-functions-and-frames)). The tier is now chosen per
+entry: the body's entry and each wait's continuation. An entry runs the
+segment of blocks it reaches without passing a wait. A segment that reaches
+a system task, a named-event trigger, a function call, a cycle without a
+wait or a wait the generated code cannot register runs on the VM; the others
+are generated. Temporaries never cross a wait (SIR_SPEC 5.1), so the tiers
+hand over only the frame and the resume block. Scope markers, `disable`,
+`disable fork`, fork, `wait.fork` and task calls still keep the whole
+process on the VM. `--report-tier` lists the entries kept on the VM, with
+their first block and reason, in `vm_segments`.
+
+The replay covers ten bodies on the VM, natively and natively with
+`--tier-check` in both state modes: an `initial` whose entry (a plusarg
+read) and exit (a report) stay on the VM while its loop is generated, with
+an X/Z local handed across each change of tier; an `always` whose delay is
+registered on the VM and continues in generated code, and whose edge wait is
+registered in generated code and continues on the VM; a named-event wait and
+its continuation; a trigger; a function call; a loop without a wait; wide
+temporaries in generated segments next to a string one in a VM segment; and
+two fork branches cancelled by `disable fork` while they wait after a VM
+segment. Output and tier-independent counters equal the VM's, and every
+process enters generated code and the VM exactly as often as its entries
+predict. [Test circuit](../../tests/cli/p4_wait_segments.sv) · [Replay](../../tests/cli/check_p4_wait_segments.py)
+
+Other tests named a whole design where they meant one process: an `initial`
+whose entry is a lone delay now runs that entry in generated code. Eleven
+assertions were aimed at their own process in `594de157`; three counts of
+generated bodies grew by that entry. Five new mutants and the two earlier
+ones that follow the changed code are caught. The 1a–1c and earlier pillar 1
+replays pass unchanged.
+
+On the fixed inputs, results and tier-independent counters equal the
+earlier build on all three paths in both state modes. Native runs with the
+bench counts:
+
+| Input | VM instructions before → after | Generated entries before → after | Kept on the VM (reason) |
+| --- | ---: | ---: | --- |
+| `comb_chain` | 96,000,027 → 27 | 8 → 3,000,008 | its `initial`'s entry and exit (`instruction syscall`) |
+| `fork_join` | 116,000,026 → 112,000,026 | 8,000,000 → 12,000,000 | one branch's trigger segment (`instruction trigger`) |
+| `proc_wait` | 107,668,122 → 107,668,120 | 24,335,768 → 24,335,769 | the trigger segment; the 64 `wait.named` loops end every segment at a wait the generated code does not register |
+| `func_call` (control) | 186,000,022 → 186,000,022 | 0 → 0 | no waits |
+
+Warm timing alternated both builds over five rounds with their own caches;
+the value is median T(N) − median T(1) in seconds. The 1-minute load was
+3.15 at the start and 3.26 at the end, on 18 logical CPUs.
+
+| Input | Native before, 4 / 2 | Native after, 4 / 2 |
+| --- | --- | --- |
+| `comb_chain` | 0.725 / 0.729 | 0.474 / 0.474 (0.654× / 0.650×) |
+| `fork_join` | 2.683 / 2.697 | 2.640 / 2.653 (0.984× / 0.984×) |
+| `proc_wait` | 2.339 / 2.342 | 2.342 / 2.331 |
+| `func_call` | 2.354 / 2.353 | 2.297 / 2.319 (no generated code; noise) |
+
+VM times changed by less than 1%, except `func_call` in four-state mode
+(−2.3%), whose path the change does not touch. [Fixed inputs](../measurements/2026-12-01/p4-wait-segments-benches.json)
+
+```sh
+python3 tests/cli/check_p4_wait_segments.py build/release/src/driver/kirimasim
 ```
 
 Apple M5 Max, arm64, macOS 27.2.1, AppleClang 21.0.0.21000334, Release.
