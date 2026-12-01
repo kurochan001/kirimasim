@@ -3178,10 +3178,14 @@ MUTANTS = [
      "            continue;\n        }\n    }\n    for (const auto& member : canonical.members())\n"
      "        if (const auto* method = methodSymbol(member)) subroutineOf(*method, method->location);\n"
      "    return id;\n}\n"),
-    ("front: a static property of a class-handle type gets no storage", "src/front/lower_class.cpp",
-     "            if (property.lifetime != ast::VariableLifetime::Static) continue;\n",
-     "            if (property.lifetime != ast::VariableLifetime::Static ||\n"
-     "                property.getType().getCanonicalType().isClass())\n                continue;\n"),
+    # The storage of a static class property is declared with its scope
+    # (declareScope); this is what lowers the class type of a static handle.
+    ("front: a static property of a class-handle type gets no storage", "src/front/lower.cpp",
+     "                    member.as<ast::ClassPropertySymbol>().lifetime != ast::VariableLifetime::Static)\n"
+     "                    break;\n",
+     "                    member.as<ast::ClassPropertySymbol>().lifetime != ast::VariableLifetime::Static ||\n"
+     "                    member.as<ast::ClassPropertySymbol>().getType().getCanonicalType().isClass())\n"
+     "                    break;\n"),
     ("front: an unsupported property ends the lowering of its class", "src/front/lower_class.cpp",
      "            // Reported at the property (CLI.md 5). Each property recovers, as\n"
      "            // procedures and variables do, so one run lists every one reached.\n"
