@@ -556,7 +556,8 @@ private:
                     break;
                 case TypeEntryKind::Assoc: {
                     if (t.keyParts.empty() ||
-                        (!isIntegral(t.value) && !isString(t.value) && !isClass(t.value))) {
+                        (!isIntegral(t.value) && !isString(t.value) && !isClass(t.value) &&
+                         !(isContainer(t.value) && t.value.detail.index() < i))) {
                         error(where, "invalid associative key or element type");
                         break;
                     }
@@ -2188,7 +2189,8 @@ private:
             case Op::QueuePushBack:
             case Op::QueuePopFront:
             case Op::QueuePopBack:
-            case Op::QueueErase: {
+            case Op::QueueErase:
+            case Op::AssocCell: {
                 const bool indexed = in.op == Op::ContainerCell || in.op == Op::ContainerWrite ||
                                      in.op == Op::QueueInsert || in.op == Op::QueueErase;
                 const bool writes = in.op == Op::ContainerWrite || in.op == Op::QueueInsert ||
@@ -2212,6 +2214,18 @@ private:
                             bad("incompatible associative source");
                     } else if (in.op == Op::ContainerClear) {
                         if (!nOps(2)) break;
+                    } else if (in.op == Op::AssocCell) {
+                        // The element of an entry, created when missing (SIR_SPEC.md 5.8).
+                        if (!nOps(2 + assoc.keyParts.size())) break;
+                        for (std::size_t j = 0; j < assoc.keyParts.size(); ++j)
+                            if (!isValue(2 + j) || ty(2 + j) != assoc.keyParts[j])
+                                bad("invalid associative key component");
+                        if (isClass(assoc.value))
+                            bad("class element references need the pending typed "
+                                "property/reference bridge");
+                        if (rt !=
+                            refType(isContainer(assoc.value) ? assoc.value.detail : TypeId{kNone}))
+                            bad("cell ref result must describe the element target");
                     } else {
                         bad("invalid associative array operation");
                         break;

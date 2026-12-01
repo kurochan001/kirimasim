@@ -44,6 +44,7 @@ op QueueErase queue.erase None Next Custom ContainerReceiver Ref1
 op AssocFind assoc.find Required Next Custom Other Local
 op AssocNext assoc.next Required Next Custom Other Local
 op AssocPrev assoc.prev Required Next Custom Other Local
+op AssocCell assoc.cell Required Next Custom ContainerReceiver Ref1
 op AssocErase assoc.erase None Next Custom ContainerReceiver Ref1
 op Add add Required Next TwoValues Other Local
 op Sub sub Required Next TwoValues Other Local

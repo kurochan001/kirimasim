@@ -385,9 +385,8 @@ void Lowerer::lowerReturn(const ast::Expression* e, slang::SourceLocation sl) {
 Val Lowerer::refOf(const ast::Expression& actual, bool isConst, slang::SourceLocation sl) {
     if (actual.type->isAssociativeArray()) unsupported(sl, "reference to an associative array");
     if (const auto* element = actual.as_if<ast::ElementSelectExpression>()) {
-        if (element->value().type->isAssociativeArray())
-            unsupported(sl, "reference to an associative array element");
-        if (isDynamicContainer(*element->value().type))
+        if (isDynamicContainer(*element->value().type) ||
+            element->value().type->isAssociativeArray())
             return containerReference(actual, isConst, sl);
     }
     // A whole container held by a class property is not a receiver: its

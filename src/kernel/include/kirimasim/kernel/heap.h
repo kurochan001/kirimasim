@@ -258,6 +258,10 @@ public:
     /// This is raw handle storage, not a language value assignment: callers
     /// perform copy/snapshot first. The actual destination type must match.
     HeapStatus storeNested(HeapLayoutId layout, CellToken cell, ContainerToken value) noexcept;
+    /// The same for the nested word `word` of a cell with several words, such as the
+    /// element of an associative entry after its key (SIR_SPEC.md 5.8, assoc.cell).
+    HeapStatus storeNested(HeapLayoutId layout, CellToken cell, std::size_t word,
+                           ContainerToken value) noexcept;
 
     /// Queue movement preserves retained cell tokens. Removed cells remain
     /// usable through rooted references until an exact collection frees them.

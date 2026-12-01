@@ -1019,3 +1019,6 @@ set_tests_properties(tools/gen_associative_methods_matrix PROPERTIES LABELS Tool
 add_test(NAME tools/gen_associative_class_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_associative_class_matrix.py --check)
 set_tests_properties(tools/gen_associative_class_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_associative_entry_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_associative_entry_matrix.py --check)
+set_tests_properties(tools/gen_associative_entry_matrix PROPERTIES LABELS Tools)

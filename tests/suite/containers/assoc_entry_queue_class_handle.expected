@@ -1,0 +1,7 @@
+sizes 2 3 1
+values 1 4 3 7
+missing 0 num 2
+foreach 4 15
+inner delete 2 4
+outer delete 1 0
+cleared 0

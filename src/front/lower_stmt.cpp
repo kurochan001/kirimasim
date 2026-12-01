@@ -349,7 +349,11 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
                              [](const auto& dim) { return dim.loopVar != nullptr; }))
                 return;
             if (f.arrayRef.type->isAssociativeArray()) {
-                if (f.loopDims.size() != 1) unsupported(sl, "nested associative foreach");
+                // Each dimension of an associative array of containers is
+                // dynamic; every one needs its loop variable here.
+                if (std::any_of(f.loopDims.begin(), f.loopDims.end(),
+                                [](const auto& dim) { return dim.loopVar == nullptr; }))
+                    unsupported(sl, "associative foreach with an omitted loop variable");
                 lowerDynamicForeach(f, 0, sl);
                 return;
             }
@@ -526,14 +530,24 @@ void Lowerer::lowerDynamicForeach(const ast::ForeachLoopStatement& f, std::size_
         lowerStatement(f.body);
         return;
     }
-    auto value = lowerExpr(f.arrayRef);
-    for (std::size_t d = 0; d < k; ++d) {
-        if (!sir::isContainer(value.type)) unsupported(sl, "foreach of this nested dimension");
-        const auto index = frameVarOf(*f.loopDims[d].loopVar, sl);
-        const auto current = emit(Op::Fload, frameVar(index).type, {Operand::frame(index)}, sl);
-        const auto element = design_.types[value.type.detail.index()].value;
-        value = emit(Op::ContainerRead, element, {value.op, current.op}, sl);
-    }
+    // The container of dimension k, read from the array through the current
+    // indices or keys of the outer dimensions. It is read again inside the
+    // loop, where a value from before a wait in the body cannot be used.
+    const auto dimensionValue = [&] {
+        auto value = lowerExpr(f.arrayRef);
+        for (std::size_t d = 0; d < k; ++d) {
+            if (!sir::isContainer(value.type) ||
+                (value.type.kind == sir::TypeKind::Assoc &&
+                 design_.typeEntry(value.type.detail).keyParts.size() != 1))
+                unsupported(sl, "foreach of this nested dimension");
+            const auto index = frameVarOf(*f.loopDims[d].loopVar, sl);
+            const auto current = emit(Op::Fload, frameVar(index).type, {Operand::frame(index)}, sl);
+            const auto element = design_.types[value.type.detail.index()].value;
+            value = emit(Op::ContainerRead, element, {value.op, current.op}, sl);
+        }
+        return value;
+    };
+    const auto value = dimensionValue();
     if (!sir::isContainer(value.type)) unsupported(sl, "foreach of this nested dimension");
     const auto limit = newFrameVar(sir::u2(64));
     emitVoid(Op::Fstore,
@@ -559,7 +573,7 @@ void Lowerer::lowerDynamicForeach(const ast::ForeachLoopStatement& f, std::size_
         const auto parts = design_.typeEntry(value.type.detail).keyParts;
         const auto first = unpackedStruct(iterator.getType()) ? structFrameVars(iterator, sl)
                                                               : frameVarOf(iterator, sl);
-        const auto array = lowerExpr(f.arrayRef);
+        const auto array = dimensionValue();
         for (std::uint32_t j = 0; j < parts.size(); ++j) {
             const auto part =
                 emit(Op::ContainerRead, parts[j],

@@ -624,17 +624,23 @@ HeapStatus Heap::swapValues(HeapTypeId type, ContainerToken value,
 }
 
 HeapStatus Heap::storeNested(HeapLayoutId layout, CellToken cell, ContainerToken value) noexcept {
+    const Layout* l = layoutOf(layout);
+    if (!l || l->words.size() != 1) return failure(HeapError::InvalidType);
+    return storeNested(layout, cell, 0, value);
+}
+HeapStatus Heap::storeNested(HeapLayoutId layout, CellToken cell, std::size_t word,
+                             ContainerToken value) noexcept {
     if (collecting_) return failure(HeapError::InvalidType);
     const Layout* l = layoutOf(layout);
-    if (!l || l->words.size() != 1 || l->words[0].nested == kNone)
+    if (!l || word >= l->words.size() || l->words[word].nested == kNone)
         return failure(HeapError::InvalidType);
     if (cell.bits == 0) return {};
     Cell* c = cells_.get(cell.bits);
     if (!c || c->layout != layout) return failure(HeapError::InvalidHandle);
-    if (const HeapError e = check(l->words[0].nested, value); e != HeapError::None)
+    if (const HeapError e = check(l->words[word].nested, value); e != HeapError::None)
         return failure(e);
-    const bool different = c->words[0].a != value.bits;
-    c->words[0] = {value.bits, 0};
+    const bool different = c->words[word].a != value.bits;
+    c->words[word] = {value.bits, 0};
     changed_ = true;
     if (different) recordChange(HeapRoot::cell(cell));
     return {};

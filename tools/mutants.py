@@ -3211,6 +3211,14 @@ MUTANTS = [
     ("vm: object.ref names the next field", "src/vm/vm.cpp",
      "                kernel::ObjectFieldId{kernel::ObjectClassId{ops[0].id}, ops[0].member});\n",
      "                kernel::ObjectFieldId{kernel::ObjectClassId{ops[0].id}, ops[0].member + 1});\n"),
+    # P5.1 references to associative entries
+    # (docs/notes/p5-associative-entry-references-proposal.md).
+    ("vm: assoc.cell names the key word instead of the element", "src/vm/vm.cpp",
+     "                           (std::uint64_t{keyWords} << refWordShift) | (localRef(ref) ? 1U : 0U);\n",
+     "                           (std::uint64_t{0} << refWordShift) | (localRef(ref) ? 1U : 0U);\n"),
+    ("vm: assoc.cell does not create a missing entry", "src/vm/vm.cpp",
+     "        if (!pos.found) {\n            // The element's default after the key (7.8.7).\n",
+     "        if (false) {\n            // The element's default after the key (7.8.7).\n"),
 ]
 
 

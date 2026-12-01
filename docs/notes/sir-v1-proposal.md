@@ -751,6 +751,8 @@ On 2026-12-02 four instructions were added to format 1 after `queue.erase`
 rows name that proposal.
 `object.ref` followed after `object.write` (175 entries), from the
 [P5.1 class-handle proposal](p5-associative-class-handles-proposal.md).
+`assoc.cell` followed before `assoc.erase` (176 entries), from the
+[P5.1 entry-reference proposal](p5-associative-entry-references-proposal.md).
 
 “result only” allows allocation of kernel-interned strings or immutable values
 where needed; read/create/write effects are listed for stateful instructions.
@@ -804,6 +806,7 @@ separate policy change.
 | `AssocFind` / `assoc.find` | associative value, key parts... | key parts equal the row's key parts; result s2<64> | no | no | result only: the entry's position, or -1 | 5.8 (P5.1); Verifier::checkInstr, [P5.1 associative arrays](p5-associative-arrays-proposal.md) |
 | `AssocNext` / `assoc.next` | associative value, key parts... | key parts equal the row's key parts; result s2<64> | no | no | result only: the position of the first entry after the key, or -1 | 5.8 (P5.1); Verifier::checkInstr, [P5.1 associative arrays](p5-associative-arrays-proposal.md) |
 | `AssocPrev` / `assoc.prev` | associative value, key parts... | key parts equal the row's key parts; result s2<64> | no | no | result only: the position of the last entry before the key, or -1 | 5.8 (P5.1); Verifier::checkInstr, [P5.1 associative arrays](p5-associative-arrays-proposal.md) |
+| `AssocCell` / `assoc.cell` | associative !T, receiver ref, key parts... | ref<!T>; key parts equal the row's key parts; result as container.cell's for the element; no class element | no | no | creates a missing entry with the element's default; result: the reference to its element | 5.8 (P5.1); Verifier::checkInstr, [P5.1 entry references](p5-associative-entry-references-proposal.md) |
 | `AssocErase` / `assoc.erase` | associative !T, receiver ref, position | ref<!T>; integral position | no | no | removes the entry at the position; another position does nothing | 5.8 (P5.1); Verifier::checkInstr, [P5.1 associative arrays](p5-associative-arrays-proposal.md) |
 | `Add` / `add` | x, y | same integral or real type for operands/result | no | no | result only | 5.2; 1450 |
 | `Sub` / `sub` | x, y | same integral or real type for operands/result | no | no | result only | 5.2; 1451 |

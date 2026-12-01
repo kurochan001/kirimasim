@@ -44,7 +44,7 @@ Type Lowerer::associativeType(const ast::Type& type, slang::SourceLocation sl) {
         unsupported(sl, "variable of type '" + type.toString() + "'");
     const auto element = typeOf(array.elementType, sl);
     if (!sir::isIntegral(element) && element.kind != sir::TypeKind::String &&
-        !sir::isClass(element))
+        !sir::isClass(element) && !sir::isContainer(element))
         unsupported(sl, "associative element of this type");
     if (key.isClass()) {
         // A class key has one part, the handle, and no pattern layout: its
@@ -182,11 +182,18 @@ Val Lowerer::referencePlace(const Place& place, bool isConst, slang::SourceLocat
                           : sir::refType(sir::isContainer(place.type) ? place.type.detail
                                                                       : sir::TypeId{sir::kNone});
     if (place.home == Place::Home::Heap) {
-        if (place.container.kind == sir::TypeKind::Assoc)
-            unsupported(sl, "reference to an associative array element");
         if (!place.receiver) throw std::logic_error("missing heap receiver in lowering");
         if (place.kind != Place::Kind::Element)
             unsupported(sl, "reference to a packed part of a dynamic element");
+        if (place.container.kind == sir::TypeKind::Assoc) {
+            // The element of the entry, created when missing (7.8.7; SIR_SPEC.md 5.8).
+            if (sir::isClass(place.type))
+                unsupported(sl, "reference to an associative array element of a class type");
+            std::vector<Operand> operands{Operand::typeRow(place.container.detail),
+                                          place.receiver->op};
+            operands.insert(operands.end(), place.indices.begin(), place.indices.end());
+            return emit(Op::AssocCell, type, std::move(operands), sl);
+        }
         return emit(
             Op::ContainerCell, type,
             {Operand::typeRow(place.container.detail), place.receiver->op, place.indices[0]}, sl);

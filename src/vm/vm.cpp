@@ -4552,6 +4552,13 @@ private:
     static kernel::HeapLayoutId refLayout(W4 r) {
         return kernel::HeapLayoutId{static_cast<std::uint32_t>(r.b >> 1) - 1};
     }
+    // The word of its cell where a heap reference's target starts: the element
+    // of an associative entry after its key words (SIR_SPEC.md 5.8, assoc.cell).
+    static constexpr unsigned refWordShift = 33;
+    static constexpr std::uint64_t refWordLimit = std::uint64_t{1} << 27;
+    static std::size_t refWord(W4 r) {
+        return static_cast<std::size_t>((r.b >> refWordShift) & (refWordLimit - 1));
+    }
     bool localRef(W4 r) const {
         return isHeapRef(r) ? (r.b & 1U) != 0
                             : isFrameRef(r) || d_.slot(refSlot(r)).subroutine != sir::kNone;
@@ -4568,7 +4575,7 @@ private:
     }
     kernel::HeapResult<kernel::HeapTypeId> receiverType(W4 r) const {
         if (isHeapRef(r)) {
-            const auto w = heap_.describeWord(refLayout(r), 0);
+            const auto w = heap_.describeWord(refLayout(r), refWord(r));
             return {w.value.nested, w.status};
         }
         const auto encoded = static_cast<std::uint32_t>(isFrameRef(r) ? r.b >> 1 : r.a >> 32);
@@ -4584,9 +4591,12 @@ private:
     bool readReceiver(Frame& f, const sir::Instr& in, W4 r, kernel::ContainerToken& out) {
         W4 value{};
         if (isHeapRef(r)) {
-            if (!heapStatus(f, in,
-                            heap_.readCell(refLayout(r), kernel::CellToken{r.a}, {&value, 1})))
+            std::vector<W4> words(heap_.words(refLayout(r)));
+            if (!heapStatus(f, in, heap_.readCell(refLayout(r), kernel::CellToken{r.a}, words)))
                 return false;
+            if (refWord(r) >= words.size())
+                return heapStatus(f, in, {kernel::HeapError::InvalidType});
+            value = words[refWord(r)];
         } else {
             value = isFrameRef(r) ? refWord(r, 0) : readSlot(refSlot(r), refElem(r), 0, 0);
         }
@@ -4595,8 +4605,8 @@ private:
     }
     bool storeReceiver(Frame& f, const sir::Instr& in, W4 r, kernel::ContainerToken value) {
         if (isHeapRef(r))
-            return heapStatus(f, in,
-                              heap_.storeNested(refLayout(r), kernel::CellToken{r.a}, value));
+            return heapStatus(
+                f, in, heap_.storeNested(refLayout(r), kernel::CellToken{r.a}, refWord(r), value));
         if (isFrameRef(r))
             writeRefWord(r, 0, {value.bits, 0});
         else
@@ -4709,6 +4719,57 @@ private:
         temp(in.result) = {static_cast<std::uint64_t>(answer), 0};
         return true;
     }
+    // assoc.cell (SIR_SPEC.md 5.8): a reference to the element of the entry
+    // with the key, after creating it with the element's default when it is
+    // missing (7.8.7). An X or Z key creates nothing: the warning of 7.8.6
+    // and a reference that ignores writes.
+    bool associativeCell(Frame& f, const sir::Instr& in) {
+        const auto& ops = in.operands;
+        const auto type = sir::assocType(ops[0].asType());
+        const auto& desc = d_.typeEntry(type.detail);
+        const auto ht = heapPlan().containers()[type.detail.index()];
+        const W4 ref = value(ops[1]);
+        kernel::ContainerToken handle;
+        if (!readReceiver(f, in, ref, handle)) return false;
+        const auto parts = keyParts(desc);
+        std::size_t keyWords = 0;
+        for (const auto part : desc.keyParts)
+            keyWords += chunksOf(part);
+        if (keyWords >= refWordLimit) return heapStatus(f, in, {kernel::HeapError::InvalidType});
+        const auto key = keyOperands(desc, in, 2, keyWords);
+        const auto described = heap_.describeType(ht);
+        if (!heapStatus(f, in, described.status)) return false;
+        const auto layout = described.value.element;
+        std::vector<W4> cell(heap_.words(layout));
+        const auto result = heap_.locateKey(ht, handle, strings_, parts, key, cell);
+        if (!heapStatus(f, in, result.status)) return false;
+        const auto pos = result.value;
+        const auto flags = (std::uint64_t{1} << 63) | ((std::uint64_t{layout.index()} + 1) << 1) |
+                           (std::uint64_t{keyWords} << refWordShift) | (localRef(ref) ? 1U : 0U);
+        if (!pos.valid) {
+            warnOnce(in, "associative array index contains X or Z");
+            temp(in.result) = {0, flags};
+            return true;
+        }
+        if (!pos.found) {
+            // The element's default after the key (7.8.7).
+            if (!heapStatus(f, in, heap_.readCell(layout, kernel::CellToken{}, cell))) return false;
+            std::ranges::copy(key, cell.begin());
+            std::size_t offset = 0;
+            for (const auto part : desc.keyParts) {
+                if (!objectWords(f, in, part, {cell.data() + offset, chunksOf(part)}, true))
+                    return false;
+                offset += chunksOf(part);
+            }
+            if (!heapStatus(f, in, heap_.insert(ht, handle, pos.index, cell)) ||
+                !storeReceiver(f, in, ref, handle))
+                return false;
+        }
+        const auto found = heap_.cell(ht, handle, pos.index);
+        if (!heapStatus(f, in, found.status)) return false;
+        temp(in.result) = {found.value.bits, flags};
+        return true;
+    }
     bool executeContainer(Frame& f, const sir::Instr& in) {
         using kernel::ContainerToken;
         using kernel::HeapStatus;
@@ -4724,6 +4785,7 @@ private:
                 return associativeAccess(f, in, sir::assocType(ops[0].asType()));
             if (in.op == Op::AssocFind || in.op == Op::AssocNext || in.op == Op::AssocPrev)
                 return associativeLocate(f, in);
+            if (in.op == Op::AssocCell) return associativeCell(f, in);
             const auto token = [&](std::size_t i) { return ContainerToken{value(ops[i]).a}; };
             const auto put = [&](ContainerToken t) { temp(in.result) = {t.bits, 0}; };
             if (in.op == Op::ContainerNew || in.op == Op::ContainerCopy ||
@@ -4871,10 +4933,10 @@ private:
             if (!heapStatus(f, in, heap_.readCell(layout, kernel::CellToken{ref.a}, data)))
                 return false;
             const bool whole = in.op == Op::LoadRef || in.op == Op::StoreRef;
-            std::size_t off = 0, valueAt = ops.size() - 1;
+            std::size_t off = refWord(ref), valueAt = ops.size() - 1;
             sir::Type target = load ? in.type : typeOf(ops.back());
             if (whole) {
-                if (ops.size() - (load ? 0 : 1) == 2) off = value(ops[1]).a;
+                if (ops.size() - (load ? 0 : 1) == 2) off += value(ops[1]).a;
             } else {
                 const sir::FrameVar& fv = bodyFrame(act_.body)[ops[0].asFrame().index()];
                 target = fv.target;
@@ -4884,7 +4946,7 @@ private:
                         if (load) fillDefault(&temp(in.result), in.type);
                         return true;
                     }
-                    off = std::size_t{*e} * chunksOf(target);
+                    off += std::size_t{*e} * chunksOf(target);
                 }
                 valueAt = fv.dims.size() + 1;
             }

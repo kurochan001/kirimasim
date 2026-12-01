@@ -56,6 +56,19 @@ module top;
   endtask
   initial begin check(); check(); $display("ok"); end
 endmodule""", ["index contains X or Z"]
+    # A ref actual of an entry creates a missing entry first (7.8.7).
+    yield "element_ref", """
+module top;
+  typedef struct packed {bit [7:0] id;} key_t;
+  int a[key_t];
+  key_t k;
+  task automatic bump(ref int x); x = x + 5; endtask
+  initial begin
+    k = 1; a[k] = 4; bump(a[k]); if (a[k] != 9) $fatal;
+    k = 2; bump(a[k]); if (a.num() != 2 || a[k] != 5) $fatal;
+    $display("ok");
+  end
+endmodule""", []
 
 
 def rejected_cases():
