@@ -13,19 +13,21 @@ Use several CPU cores for one simulation, with results identical to a run on one
 - **Scope.** The roadmap gives P6 "broader switch-level, parallel execution and embedding", and says that P6 measures parallel scaling ([roadmap](p3-p7-roadmap-revision.md)).
 - **When the parallel part starts (approved 2026-11-29).** When the share of the kernel-owned serial path, on the workload chosen for the scaling measurement, is below a threshold that a person sets once rung R2 has been measured. Switch-level work and embedding do not wait for it ([review, section 4](p4-onward-review-2026-11-29.md#4-p6)).
 - **What a parallel task must prove.** A fused region becomes one parallel task only after its slot writers are shown disjoint and its read dependencies, side effects and runtime observers are certified. Its outputs and its ordered NBA interval need a deterministically ordered kernel commit between dependent work. Parallel execution has a separately reviewed scheduler contract and uses Context-owned scratch and wait state ([P4 proposal](p4-performance-proposal.md), "P6").
-- **Where parallelism may go.** RUNTIME_ABI 8 (approved 2026-10-19): only static islands with no side effects run in parallel, and processes with `$display`, DPI-C, random numbers or `$finish` run on the main thread in the default order, so that results do not change with the number of threads. RUNTIME_ABI 5 (draft) limits future multithreaded execution to parallelism inside static islands, with the form of the boundary unchanged.
+- **Where parallelism may go.** RUNTIME_ABI 8 (approved 2026-10-19): only static islands with no side effects run in parallel, and processes with `$display`, DPI-C, random numbers or `$finish` run on the main thread in the default order, so that results do not change with the number of threads; UNSPECIFIED_BEHAVIOR Q1 records it against clause 4.5. RUNTIME_ABI 5 also requires that VPI and DPI-C calls be made only from the execution kernel's thread. RUNTIME_ABI 5 (draft) limits future multithreaded execution to parallelism inside static islands, with the form of the boundary unchanged.
 - **What other plans ask of P6.** P9: every thread stops at a time-slot boundary before a pause (a barrier). P11: a snapshot is taken only after that barrier, with every thread parked holding no lock that the child of `fork()` needs, or an in-process snapshot is refused. P12: coverage counts do not depend on the number of threads. P8 preparation 6a and 6b concern embedding, not this plan.
 - **Targets.** The formal ratios of P7 are set after the measurements of P5 and P6 (PERFORMANCE 2). The Verilator reference of P3 and P4 is single-threaded.
 
 ## Why it waits for P15
 
-Parallel threads can only divide the work that is not serial. On Ibex at `a07f2d66`, the kernel-side path that one thread owns (writes and notifications, wakes and enqueues, dispatch and wait re-arm, NBA issue) held 65.7% of the host instructions per cycle, and the generated bodies with their slot access 17.8% ([review 1.1](p4-onward-review-2026-11-29.md#speed)). If the share that stays serial is 65.7%, no number of threads makes the run more than 1 / 0.657 = 1.52 times faster (arithmetic, Amdahl's law), before any cost of synchronization. [P15](p15-fewer-events-plan.md) reduces that serial path; its M2 is the rung R2 that the approved entry criterion names. So the parallel part follows P15's M2.
+Parallel threads can only divide the work that is not serial. On Ibex at `a07f2d66`, the kernel-side path that one thread owns (writes and notifications, wakes and enqueues, dispatch and wait re-arm, NBA issue) held 65.7% of the host instructions per cycle, and the generated bodies with their slot access 17.8% ([review 1.1](p4-onward-review-2026-11-29.md#speed)). If the share that stays serial is 65.7%, no number of threads makes the run more than 1 / 0.657 = 1.52 times faster (arithmetic, Amdahl's law), before any cost of synchronization. That is a loose bound: under the approved rule only work inside static islands may run in parallel, and of the rest outside the three scopes (16.6%: other islands, the testbench and memory, the progression of regions), only the other islands could join. If only the generated bodies and their slot access ran in parallel, the bound would be 1 / (1 − 0.178) = 1.22 times. [P15](p15-fewer-events-plan.md) reduces that serial path; its M2 is the rung R2 that the approved entry criterion names. So the parallel part follows P15's M2.
 
 ## Rules every milestone keeps
 
 - **One result for every thread count.** The output, waveforms, exit status, order of every observable effect and the logical counters of PERFORMANCE 3 are those of the same run on one thread. Thread count is never a source of nondeterminism; race exploration keeps its own rules (SCHEDULER_SPEC 11).
 - **Serial where not proven.** A region with an observer the proof does not cover, a side effect, a shared writer or an unproven order runs on the calling thread, as P4's pillar 2 falls back to the event path.
 - **State belongs to the Context.** Worker threads, their scratch and their wait state are owned by the Context; nothing is global or static (CLAUDE.md). Two Contexts in one process run independently, each with its own workers.
+- **The kernel thread keeps the kernel.** VPI and DPI-C calls stay on the execution kernel's thread (RUNTIME_ABI 5). A generated body reaches the kernel through the base table (writes, NBA issue, interrupt checkpoints); inside a parallel task those calls go to the task's scratch for the ordered commit, or the body is not eligible. A task allocates nothing on the Context's heap, and collection happens only at a barrier (RUNTIME_ABI 6).
+- **One thread unless asked.** The default is one thread. A model embedded through `lib-create` runs on its host simulator's thread and starts no workers unless the host asks (LIB_EXPORT_SPEC, written in P6).
 - **Checked the same way as P4 and P15.** VM, native and native with `--tier-check`, in both state modes, with one thread and with several; the thread sanitizer job of CI; mutants for each new decision; measurements under PERFORMANCE 5.3.
 
 ## Milestones
@@ -37,7 +39,7 @@ Parallel threads can only divide the work that is not serial. On Ibex at `a07f2d
 | M2 | Workers and the ordered commit. A pool of worker threads owned by the Context; tasks write to their own scratch, and the calling thread commits them in the order of a single-thread run; every unproven case stays serial | Results equal for 1, 2 and the host's number of threads on the P4 and P15 matrices; the thread sanitizer job passes |
 | M3 | Parallel islands and regions. Independent islands and fused regions of one batch run on workers; a large island is split into independent ranges where the proof allows | Measured scaling on M0's workloads, with results unchanged |
 | M4 | Pause, checkpoints and coverage under threads. The barrier serves P9's pause and P11's snapshots; P12's counts are those of one thread | The tests of P9, P11 and P12 that exist by then pass with several threads |
-| M5 | Scaling report. Times for 1 to 8 threads on M0's workloads, beside the single-thread times of P15, as an input for P7's targets | A report under PERFORMANCE 5.3 |
+| M5 | Scaling report. Times for 1 to 8 threads on M0's workloads, beside the single-thread times of P15, as an input for P7's targets. Also the throughput of a regression: many one-thread runs side by side, as kirimasim-regress runs them, against fewer runs with several threads each, on the same cores | A report under PERFORMANCE 5.3, with the hosts' cores by kind and simultaneous multithreading recorded |
 
 ## Order and dependencies
 
@@ -49,6 +51,7 @@ Parallel threads can only divide the work that is not serial. On Ibex at `a07f2d
 
 - **A speedup on Ibex.** Ibex is small: about two clock edges per simulated cycle, with little work in each. Whether the work in one time slot is larger than the cost of a barrier is what M0 measures; designs with more independent logic, such as CVA6, may gain where Ibex does not.
 - **A comparison with multithreaded Verilator.** The references of P3 and P4 are single-threaded Verilator. Measuring against Verilator with several threads is a separate decision for P7's targets.
+- **Faster regressions.** A regression of many tests can already use every core by running one simulation per core (kirimasim-regress). Threads inside one run help a long single run; M5 measures which uses the cores better.
 - **Parallel testbenches.** The plan divides RTL inside static islands. Threads of a UVM testbench keep the scheduling of SCHEDULER_SPEC on one thread.
 
 ## Not confirmed
@@ -56,6 +59,14 @@ Parallel threads can only divide the work that is not serial. On Ibex at `a07f2d
 - The share of island work that is independent within one batch, on any design: no census has measured it.
 - The cost of one barrier and of the ordered commit on the measurement hosts.
 - How P15's single kernel entry per clock edge (M2) changes what can run in parallel: one entry per domain may leave fewer, larger tasks.
+- How cores of different kinds (the measurement Mac reports two performance levels, of 6 and 12 cores) and simultaneous multithreading (the Linux host has two threads per core) change the scaling; macOS offers no way to pin a thread to a core.
+
+## The rest of P6
+
+This plan covers only the parallel part. The rest of P6 has no plan yet, and each part needs its own before it starts; none of them waits for the parallel part (approved 2026-11-29):
+
+- **Switch-level modeling beyond the matrices, the remaining specify paths, pulse controls and timing checks** (P1_SCOPE), and switches at `inout` connections (UNSPECIFIED_BEHAVIOR N7).
+- **Embedding (`lib-create`).** LIB_EXPORT_SPEC has headings only; RUNTIME_ABI 7 describes the library for other simulators, with only its DPI entries visible; P8 preparation 6a and 6b ask whether it exposes the introspection model and where the saved database goes.
 
 ## Approvals this plan needs
 
