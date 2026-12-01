@@ -18,9 +18,11 @@ Every build is timed once and reported apart. Each arm then runs once untimed
 and checked, and then once in each of --blocks rounds, the order rotated and
 reversed every other round. A round starts only while the one-minute load is
 below half the logical CPUs (PERFORMANCE.md 5.3). Every timed run must print
-the five recorded CRCs and end at cycle 433,198. An arm that fails to build or
-to give that output is recorded with its stage and the end of its messages,
-and the others go on.
+the five recorded CRCs and end at cycle 433,198. A run still going after 30
+minutes is stopped. An arm that fails to build or to give that output, in the
+untimed run or in a round, is recorded with its stage and the end of its
+messages, and the others go on. The record is rewritten after every run, so a
+session that stops early keeps what it measured.
 
   ibex-linux-engines.py --inputs DIR --work DIR --kirimasim K --iverilog I \\
       --verilator V --lyra L --lyra-commit SHA [--sir FILE] [--lyra-cpp]
@@ -35,10 +37,12 @@ from pathlib import Path
 import platform
 import re
 import shutil
+import signal
 import subprocess
 import sys
+import threading
 import time
-from datetime import datetime, timezone
+from datetime import datetime
 from statistics import median
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -102,13 +106,26 @@ def run(argv, cwd, stem, cap):
     """Run a simulation once; return wall seconds and rusage, checking the output."""
     out, err = cwd / f"{stem}.stdout", cwd / f"{stem}.stderr"
     load_before = os.getloadavg()
+    expired = threading.Event()
+
+    def expire(pid):
+        expired.set()
+        os.killpg(pid, signal.SIGKILL)
+
     with out.open("w") as stdout, err.open("w") as stderr:
         started = time.perf_counter()
-        proc = subprocess.Popen(argv, cwd=cwd, stdout=stdout, stderr=stderr)
-        _, status, usage = os.wait4(proc.pid, 0)
+        proc = subprocess.Popen(argv, cwd=cwd, stdout=stdout, stderr=stderr, start_new_session=True)
+        timer = threading.Timer(TIMEOUT, expire, (proc.pid,))
+        timer.start()
+        try:
+            _, status, usage = os.wait4(proc.pid, 0)
+        finally:
+            timer.cancel()
         wall = time.perf_counter() - started
     proc.returncode = os.waitstatus_to_exitcode(status)
     text = out.read_text(errors="replace")
+    if expired.is_set():
+        raise RuntimeError(f"{stem} was stopped after {TIMEOUT} s")
     if proc.returncode != 0:
         raise RuntimeError(f"{stem} exited {proc.returncode}\n{err.read_text(errors='replace')[-2000:]}")
     check_output(text, CYCLES)
@@ -146,7 +163,7 @@ def main():
     plus = lambda cap: [f"+image={firmware}", f"+cycles={cap}"]  # noqa: E731
     files = sources(inputs)
     record = dict(benchmark="Ibex/CoreMark", iterations=1, cycles=CYCLES, crcs=list(CRCS),
-                  started=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                  started=datetime.now().astimezone().isoformat(timespec="seconds"),
                   host=host(), input_sha256=expected, builds={}, failures={}, samples={}, warmup={})
     vvp = str(Path(shutil.which(args.iverilog) or args.iverilog).with_name("vvp"))
     record["versions"] = dict(
@@ -154,7 +171,11 @@ def main():
         iverilog=first_line([args.iverilog, "-V"]), vvp=first_line([vvp, "-V"]),
         verilator=first_line([args.verilator, "--version"]),
         lyra=f"commit {args.lyra_commit} (lyra has no --version)",
-        cxx=first_line([args.cxx, "--version"]), cc=first_line(["c++", "--version"]))
+        cxx=first_line([args.cxx, "--version"]),
+        # Lyra compiles and links a design with the first clang++, then c++,
+        # on PATH. Verilator's model takes the compiler its configure chose,
+        # which is not shown here.
+        path_compilers={c: first_line([c, "--version"]) for c in ("clang++", "c++", "g++")})
     record["executables_sha256"] = {k: digest(Path(shutil.which(v) or v)) for k, v in
                                     (("kirimasim", args.kirimasim), ("iverilog", args.iverilog),
                                      ("vvp", vvp), ("verilator", args.verilator), ("lyra", args.lyra))}
@@ -221,19 +242,37 @@ def main():
             arms.pop(name)
     record["commands"] = {n: [str(a) for a in f(LIMIT)] for n, (_, f) in arms.items()}
 
+    # The record is rewritten after every run, so a session that stops early
+    # keeps what it measured.
+    out = work / "ibex-linux-engines.json"
+
+    def save():
+        partial = out.with_suffix(".tmp")
+        partial.write_text(json.dumps(record, indent=1) + "\n")
+        partial.replace(out)
+
+    save()
     names = list(arms)
     for block in range(args.blocks):
         record.setdefault("quiet_wait_s", []).append(wait_for_quiet())
         order = names[block % len(names):] + names[:block % len(names)]
         for name in (order if block % 2 == 0 else order[::-1]):
-            sample = run(arms[name][1](LIMIT), work, f"{name}-{block}", LIMIT)
-            record["samples"].setdefault(name, []).append(sample)
+            if name in record["failures"]:
+                continue
+            try:
+                sample = run(arms[name][1](LIMIT), work, f"{name}-{block}", LIMIT)
+            except (RuntimeError, ValueError, OSError) as error:
+                record["failures"][name] = dict(stage=f"timed run {block}", message=str(error)[-4000:])
+            else:
+                record["samples"].setdefault(name, []).append(sample)
+            save()
 
+    # An arm that failed in a timed round has no median.
+    names = [n for n in names if n not in record["failures"]]
     medians = {n: median(s["wall_s"] for s in record["samples"][n]) for n in names}
     record["medians_s"] = medians
-    record["completed"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    out = work / "ibex-linux-engines.json"
-    out.write_text(json.dumps(record, indent=1) + "\n")
+    record["completed"] = datetime.now().astimezone().isoformat(timespec="seconds")
+    save()
 
     icarus, verilator = medians.get("icarus"), medians.get("verilator")
     print("| Engine | States | Median wall time | Relative to Icarus | Share of Verilator speed |")
