@@ -338,7 +338,7 @@ Icarus Verilog 14.0 devel との比較では、既定 VM の幾何平均は 0.2.
 
 [![Ibex/CoreMark 1 反復の実行時間。11 月 29 日の 4 状態 VM・native と Icarus 14、2 状態 VM・native と単一スレッド Verilator 5.055 devel の比較。](docs/diagrams/ibex-coremark-p3-exit.ja.svg)](docs/BENCHMARKS.ja.md#ibex-coremark-replay)
 
-12 月 1 日に Linux（WSL2 上の AMD Ryzen 9 7950X）で測ると、`main` の `e5337f09` の 4 状態 native は Icarus 14.0 devel の **3.75 倍**、2 状態 native は単一スレッドの Verilator 5.055 devel の **0.944%** の速さでした。Lyra の `c5472293` は、既定のオプションでソースファイルを与えると、RTL ファイルに時間の単位の指定がないことをエラーとして報告し、ビルドできませんでした。保存済みの SIR から実行した kirimasim も、同じファイルを `--single-unit` か `--timescale` なしで与えると、同じエラーを報告します。[Lyra を含む Linux での計測](docs/BENCHMARKS.ja.md#ibex-coremark-linux-lyra)
+12 月 1 日に Linux（WSL2 上の AMD Ryzen 9 7950X）で測ると、`main` の `e5337f09` の 4 状態 native は Icarus 14.0 devel の **3.75 倍**、2 状態 native は単一スレッドの Verilator 5.055 devel の **0.944%** の速さでした。Lyra の `c5472293` は、kirimasim と同じく、これらのファイルに `--single-unit` が必要です。これを付けた 2 回目のセッションでは、4 状態の Lyra は既定で Icarus の **2.55 倍**、`-O3` で **3.01 倍**の速さで、kirimasim native は **3.85 倍**でした。[Lyra を含む Linux での計測](docs/BENCHMARKS.ja.md#ibex-coremark-linux-lyra)
 
 ## 貢献
 
