@@ -9,7 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-No changes yet.
+### Changed
+
+- One run reports every unsupported declaration that class discovery reaches, each once at its place, instead of stopping at the first; a built-in class (`process`, `mailbox`, `semaphore`) is reported where the design uses it (CLI.md 5).
 
 ## [0.4.0] - 2026-12-01
 
