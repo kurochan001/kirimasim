@@ -16,6 +16,8 @@ A plan for schematics, tracing and an integrated debug view in VS Code, P14, was
 
 The maintainer judged P4 complete on 2026-12-01, at `d7700a67`. [Exit record](p4-exit.md)
 
+The maintainer started P5 on 2026-12-02. A plan that breaks P5 into work items, with the decisions it needs, was written the same day and is not yet approved; the approved scope below does not change. [P5 plan](p5-plan.md)
+
 ## Phase mapping
 
 | Previous | New | Scope and exit criteria |
@@ -91,7 +93,7 @@ UVM and testbench optimization and final tuning. The earlier RTL
 targets (10× Icarus in 4-state, 0.5×–1× Verilator in 2-state) and
 UVM target (100× the CIRCT-based reference) remain long-term candidates.
 
-[Design and milestone checks](p4-performance-proposal.md)
+[Design and milestone checks](p4-performance-proposal.md) · [P5 plan: work items, specifications, decisions (proposed 2026-12-02)](p5-plan.md)
 
 ## Proposed preparation for P8 (2026-11-29, not yet approved)
 

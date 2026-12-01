@@ -27,6 +27,8 @@ All 23 local CI checks passed at P2 exit.
 
 **P4 is complete in 0.4.0 (judged on 2026-12-01 at `d7700a67`).** In native mode, generated C++ and the VM call each other across delays and event waits, and each entry of a body that waits runs on the tier that supports it. An eligible static island runs as one fused generated batch; observers, forces and VPI keep the ordinary path. Native Ibex/CoreMark took **0.978×** the P4 entry build's time in four-state mode, within the 1.05× limit, and reached **1.083%** of single-threaded Verilator speed in two-state mode, below the 1.40% target that is tracked alongside P5. [P4 exit record](docs/notes/p4-exit.md)
 
+**P5 started on 2026-12-02.** It adds the testbench features in the approved order: an inventory of what the UVM library needs (P5.0), minimal UVM, DPI-C, constrained randomization, concurrent assertions, functional coverage and the remaining VPI. [P5 plan](docs/notes/p5-plan.md)
+
 The front end is the unmodified [slang](https://github.com/MikePopoloski/slang)
 parser and elaborator, pinned to one commit; the [dependency update
 record](docs/notes/slang-8970e0b1-update.md) covers the pinned revision.
@@ -64,7 +66,7 @@ tier 2.
 | P2 | Finalize SIR v1 and the runtime boundary | Complete on 2026-11-22. [Exit results](docs/notes/p2-runtime-review.md#p2-exit-checks) |
 | P3 | Tier 2 C++ generation and practical RTL performance targets | Complete in 0.3.0. [Exit measurements](docs/BENCHMARKS.md#p3-performance-targets) |
 | P4 | Suspending VM/native calls, intermediate-signal observation, and fused static-island evaluation with direct slot access | Complete in 0.4.0. [Exit record](docs/notes/p4-exit.md). Two-state speed is tracked toward 1.40% of single-threaded Verilator alongside P5 ([roadmap](docs/notes/p3-p7-roadmap-revision.md)). P8 preparation proposed ([4a, 4b](docs/notes/p8-preparation.md#p4)) |
-| P5 | Testbench milestones from minimal UVM through DPI-C, constrained randomization, concurrent SVA, functional coverage and remaining VPI | Planned. Completion requires human review of the 145 checks in [TEST_SUITE](docs/spec/TEST_SUITE.md). P8 preparation proposed ([5a–5e](docs/notes/p8-preparation.md#p5), including cocotb) |
+| P5 | Testbench milestones from minimal UVM through DPI-C, constrained randomization, concurrent SVA, functional coverage and remaining VPI | Started on 2026-12-02 with P5.0, the UVM inventory ([plan](docs/notes/p5-plan.md), proposed). Completion requires human review of the 145 checks in [TEST_SUITE](docs/spec/TEST_SUITE.md). P8 preparation proposed ([5a–5e](docs/notes/p8-preparation.md#p5), including cocotb) |
 | P6 | Broader switch-level, parallel execution and embedding work | Planned beyond the subset required by P1. P8 preparation proposed ([6a, 6b](docs/notes/p8-preparation.md#p6)) |
 | P7 | Practical UVM and testbench performance, with final tuning of RTL work begun in P4 | Planned. P8 preparation proposed ([7a, 7b](docs/notes/p8-preparation.md#p7)) |
 | P8 | Design introspection: the design hierarchy and information about any instance, read without simulating, through `kirimasim inspect` JSON, a saved design database, VPI static objects and a Python library | Proposed, not yet approved ([plan](docs/notes/p8-design-introspection-plan.md), [preparation in P4–P7](docs/notes/p8-preparation.md)). Its first milestone can run in parallel with P4 |

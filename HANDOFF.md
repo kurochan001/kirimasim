@@ -12,6 +12,8 @@ When this file and a rule differ, the rule holds: [CLAUDE.md](CLAUDE.md), [AI_PO
 
 **2026-12-01:** the maintainer judged P4 complete. T6 and T4's report at P4 exit are in the [exit record](docs/notes/p4-exit.md); the rest of this work order is unchanged.
 
+**2026-12-02:** the maintainer started P5. The [P5 plan](docs/notes/p5-plan.md) (proposed, not yet approved) breaks P5 into work items and lists the first tasks in its [section 9](docs/notes/p5-plan.md#work-order); T2 below is its step P5.0 and comes first. T1 is done (P10 M1 is on `main`), T6 is done (P4's exit), and T5's CHANGELOG lines are in 0.4.0. The rules of this file still hold.
+
 ## 1. What changed on 2026-11-29
 
 Thirteen commits, `a8b9205d` to `4c1f6610`. All are documents; no file under `src/`, `tests/` or `tools/` changed.
