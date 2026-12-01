@@ -1,6 +1,6 @@
 # P4 exit: acceptance and the Ibex/CoreMark measurement
 
-[日本語](p4-exit.ja.md) · 2026-12-01, exit candidate `d7700a67`. This record gathers the evidence for the P4 exit conditions; whether P4 is complete is the maintainer's judgement.
+[日本語](p4-exit.ja.md) · 2026-12-01, exit candidate `d7700a67`. This record gathers the evidence for the P4 exit conditions; on it, the maintainer judged P4 complete the same day.
 
 The [approved roadmap](p3-p7-roadmap-revision.md#new-p4-scope-and-acceptance-tests) ends P4 when the three pillars' acceptance cases pass and the Ibex/CoreMark four-state native runtime is at most **1.05×** the pinned P4 entry build's on the same host. The two-state target, **1.40%** of single-threaded Verilator 5.054, is reported as progress and does not hold P4 back ([performance specification](../spec/PERFORMANCE.md)).
 

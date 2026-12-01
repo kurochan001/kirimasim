@@ -10,6 +10,8 @@ When this file and a rule differ, the rule holds: [CLAUDE.md](CLAUDE.md), [AI_PO
 - "おすすめで" approves the proposal it answers and nothing else. Never take it as approval of text for `docs/spec/`, of expected values or of anything you did not put to the maintainer.
 - A change under `docs/spec/`, or of an existing expected value, needs the maintainer's approval first and an `Approved-by` trailer; never infer one.
 
+**2026-12-01:** the maintainer judged P4 complete. T6 and T4's report at P4 exit are in the [exit record](docs/notes/p4-exit.md); the rest of this work order is unchanged.
+
 ## 1. What changed on 2026-11-29
 
 Thirteen commits, `a8b9205d` to `4c1f6610`. All are documents; no file under `src/`, `tests/` or `tools/` changed.

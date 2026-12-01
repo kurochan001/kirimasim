@@ -14,6 +14,8 @@ A plan for working with the Surfer waveform viewer, P13, was proposed and approv
 
 A plan for schematics, tracing and an integrated debug view in VS Code, P14, was proposed on 2026-12-01 and is not yet approved; its place in the order is not chosen. [P14 plan](p14-integrated-debug-plan.md)
 
+The maintainer judged P4 complete on 2026-12-01, at `d7700a67`. [Exit record](p4-exit.md)
+
 ## Phase mapping
 
 | Previous | New | Scope and exit criteria |
