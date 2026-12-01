@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="660" viewBox="0 0 960 660" role="img" aria-labelledby="title desc" xml:lang="en">
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="682" viewBox="0 0 960 682" role="img" aria-labelledby="title desc" xml:lang="en">
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">P5: testbench features in seven milestones</title>
-  <desc id="desc">P5.0, the inventory, comes first; then minimal UVM with checkpoints A, B and C, DPI-C, constrained randomization, concurrent assertions, functional coverage and the remaining VPI, in the approved order, then the exit with the 145 human checks. Each milestone shows what it delivers and, in amber, the decision taken before or during it. Beside every milestone run a share of the human checks, RTL speed tracking and one side milestone at a time.</desc>
+  <desc id="desc">P5.0, the inventory, comes first; then minimal UVM with checkpoints A, B and C, DPI-C, constrained randomization, concurrent assertions, functional coverage and the remaining VPI, in the approved order, then the exit with the 145 human checks. Each milestone shows what it delivers and, in amber, the decision taken before or during it. Beside every milestone run a share of the human checks, RTL speed tracking and one side milestone at a time, and P15's milestones go between P5's in the order chosen on 2026-12-02.</desc>
   <style>
     text { font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans", "Noto Sans CJK JP", sans-serif; fill: #1e293b; }
     .heading { font-size: 21px; font-weight: 650; }
@@ -104,11 +104,12 @@
   <path d="M 831 256 L 831 280 L 129 280 L 129 304" class="arrow"/>
   <polygon points="129.0,304.0 124.0,294.0 134.0,294.0" fill="#475569"/>
   <g class="node" id="beside">
-  <rect x="24" y="506" width="912" height="88" rx="7" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.3"/>
+  <rect x="24" y="506" width="912" height="110" rx="7" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.3"/>
   <text x="40" y="530" class="panel" text-anchor="start">Beside every milestone</text>
   <text x="40" y="556" class="body" text-anchor="start">A share of the 145 human checks  ·  RTL tracking: Ibex two-state toward 1.40%, slowdowns over 10% triaged</text>
   <text x="40" y="578" class="body" text-anchor="start">One side milestone at a time: P8 M1 next, then P8 M1b, P8 M3, P9  ·  P12 M3 to M5 once P12 is approved</text>
+  <text x="40" y="600" class="body" text-anchor="start">P15 between milestones (order of 2026-12-02): M0 now  ·  M1 beside P5.0 to P5.3  ·  M2 after the observers of P5.4 to P5.6</text>
   </g>
-  <text x="24" y="620" class="label" text-anchor="start">Blue: milestones in the approved order. Amber: the decision taken before or during it. Green: the exit.</text>
-  <text x="24" y="640" class="label" text-anchor="start">The plan is proposed. Where this figure and the P5 plan differ, the plan holds.</text>
+  <text x="24" y="642" class="label" text-anchor="start">Blue: milestones in the approved order. Amber: the decision taken before or during it. Green: the exit.</text>
+  <text x="24" y="662" class="label" text-anchor="start">The plan is proposed. Where this figure and the P5 plan differ, the plan holds.</text>
 </svg>

@@ -13,7 +13,7 @@ Date: 2026-12-02. Base `8edb3e31` (0.4.0 and the Lyra records of 2026-12-01). Wr
 - **Each milestone starts with a proposal** that names the rule (the clauses, and the section of `docs/spec/` it writes), the one place that implements it, the generated matrix, its share of the 145 checks, and the measurements. Its specification text is approved before the implementation.
 - **Specifications to write.** RANDOMIZE_SPEC has headings only; ASSERTION_COVERAGE_SPEC has no concurrent assertions and no coverage model; SCHEDULER_SPEC part 4 lacks its second half; VPI_SPEC covers the P1 subset; RUNTIME_ABI has the DPI-C policy but no interface. 33 rows of UNSPECIFIED_BEHAVIOR wait for P5.
 - **Decisions with a long lead** are prepared one milestone ahead, so that no milestone waits for one: the licence of the pinned UVM library (P5.0), the fiber backend (before P5.2), the constraint solver (before P5.3), the static VPI objects and cocotb in CI (before P5.6).
-- **Beside P5:** two-state Ibex tracking toward 1.40%, the census patch, one side milestone at a time (P8 M1 next), and P12 M3 to M5 once P12 is approved.
+- **Beside P5:** two-state Ibex tracking toward 1.40%, the census report, one side milestone at a time (P8 M1 next), P12 M3 to M5 once P12 is approved, and P15's milestones between P5's in the order chosen on 2026-12-02 ([section 7](#beside)).
 
 <a id="entry"></a>
 
@@ -26,7 +26,7 @@ Date: 2026-12-02. Base `8edb3e31` (0.4.0 and the Lyra records of 2026-12-01). Wr
 | P4 | Complete in 0.4.0, judged at `d7700a67`. Left for later: named-event waits stay on the VM, `--report-fusion` gives no reason for declining, NBA runs across fused clocked members (F3), the two-state target | [P4 exit](p4-exit.md) |
 | T1 · P10 M1 | Done: `--result=<file>` and `--fail-on-error` | CLI.md 2.2, 2.3, 2.8 |
 | T2 · P5.0 | Approved on 2026-11-29, not started | [P5.0 proposal](p5-uvm-inventory-proposal.md) |
-| T3 · Census patch | Approved, not started; needs the maintainer's machine | [Censuses](p4-region-censuses-proposal.md) |
+| T3 · Census patch | Approved. Measured on 2026-11-29 on the maintainer's machine; the patch, the measurements and the note are not on `main` yet, and [P15](p15-fewer-events-plan.md)'s M0 publishes them | [Censuses](p4-region-censuses-proposal.md) |
 | T4 · Tracked numbers | Reported at P4 exit; continues with every Ibex series | PERFORMANCE 2 |
 | T5 · Proposals | The CHANGELOG lines are in 0.4.0. Still open: the CODEGEN_SPEC proposal on fallback within an island, and the key for completed human checks in `docs/counts.json` | [Work order](../../HANDOFF.md) |
 | T6 · P4 pillars | Done | [P4 exit](p4-exit.md) |
@@ -96,7 +96,7 @@ Each milestone below gives its scope (approved), its work, the specifications it
 
 1. **Baseline.** Pull `main`, read GitHub CI for a green run on the head, run the full `python3 tools/local_ci.py` once and keep its summary.
 2. **Repeat the runs on the head.** The ten probes and the stage 0 run, then the 31 short-set tests of all seven stages, at seeds 1 and 73 with `-DUVM_NO_DPI`. Record them under `docs/measurements/<date>/`, beside the first record of 2026-11-29.
-3. **Bring-up note.** `docs/notes/p5-uvm-bringup.md` and `.ja.md`: the pin by the fields of `third_party/uvm.lock` (uvm-core, tag `2020.3.1`, commit `78c06547a2a0a29b3dc9dcafae62b75b2ff61544`, Apache-2.0 as the lock file records it, 326 files, the SHA-256 of their content), links to the stages and short sets, how the suite runs against a local build with its runner `tools/run_kirimasim.py`, and the licence line left as "to be confirmed by the maintainer".
+3. **Bring-up note.** `docs/notes/p5-uvm-bringup.md` and `.ja.md`: the pin by the fields of kirimasim-uvm-tests' `third_party/uvm.lock` (uvm-core, tag `2020.3.1`, commit `78c06547a2a0a29b3dc9dcafae62b75b2ff61544`, Apache-2.0 as the lock file records it, 326 files, the SHA-256 of their content), links to the stages and short sets, how the suite runs against a local build with its runner `tools/run_kirimasim.py`, and the licence line left as "to be confirmed by the maintainer".
 4. **Ledger of blockers by stage,** in the bring-up note: for each stage, the first diagnostic that its short set meets on the head, with the mechanism, the clause and the matrix that covers it. A row that is fixed moves to a history list.
 5. **Static-reach matrix.** A generator in `tools/` (place of the construct × what reaches it × kind of static member), written anew, with mutants and with `--check` registered in CTest. The cells that run go to `tests/suite/`. The cells where static storage reaches an unsupported construct end with code 2; that is kirimasim's own rule, so they are checked in `tests/cli/` (TEST_SUITE: diagnostics of unsupported constructs are not suite tests). The unsupported construct is a parameter of the generator's table: when it becomes supported, the table switches to another, and that change of existing expected values goes in a commit of its own.
 6. **Counting the human checks.** The key for completed checks in `docs/counts.json` and in `tools/readme_counts.py` (T5), and the share per milestone of [section 6](#human-checks), so that the count is recorded from P5.1 on.
@@ -126,7 +126,7 @@ Each milestone below gives its scope (approved), its work, the specifications it
 | B | `$cast`; locator and ordering methods with `with` on queues of handles | 8.16, 7.12 | — |
 | B | Formatting of handles and containers (`%p`), as the report server uses it | 21.2 | — |
 | C | Bounded mailboxes and their nonblocking methods; calls through a handle whose type is a type parameter; `ref` arguments that name class properties | 15.4, 8.25, 13.5.2 | H4 |
-| All | Precise mark-and-sweep GC with frames as roots, and `mem.objects` and `gc.runs` in `--stats=json`; a null reference as a run-time error with the chain of calls; weak references; virtual calls inside constructors | 8.4, 8.15 | H3, J1, J2, J4, J6 |
+| All | Precise mark-and-sweep GC with frames as roots, and `mem.objects` and `gc.runs` in `--stats=json`; a null reference as a run-time error with the chain of calls; weak references; virtual calls inside constructors | 8.4, 8.15, 8.29, 8.30 | H3, J1, J2, J4, J6 |
 
 **Tiers.** UVM code runs on the VM. `--tier=native` gives the same output, and `--report-tier` shows which processes stay on the VM.
 
@@ -150,8 +150,8 @@ Each milestone below gives its scope (approved), its work, the specifications it
 
 **Work.**
 
-1. **Loading libraries (a CLI amendment).** How a user gives shared libraries. Recommended: the switches that the standard defines for foreign libraries (`-sv_lib`, `-sv_root`, `-sv_liblist`; which annex defines them is to be confirmed), loaded in order as `--vpi` is; kirimasim does not compile C sources for the user.
-2. **`svdpi.h`.** kirimasim's own header, written anew from the definitions of the standard's C layer (Annex H), not copied, with kirimasim's extensions marked as such (K6's seed function).
+1. **Loading libraries (a CLI amendment).** How a user gives shared libraries. Recommended: the switches that the standard defines for foreign libraries (`-sv_lib`, `-sv_root`, `-sv_liblist`, and the bootstrap file that `-sv_liblist` names; Annex J, checked in IEEE 1800-2023), loaded in order as `--vpi` is; kirimasim does not compile C sources for the user.
+2. **`svdpi.h`.** kirimasim's own header, written anew from the definitions of the standard's C layer (Annex H), not copied, with kirimasim's extensions marked as such (K6's seed function). Annex I lists the standard header: C libraries compiled against another simulator's `svdpi.h` work only if kirimasim keeps the same names, types, layouts (`svLogicVecVal`, `svBitVecVal`) and signatures, so the proposal lists them and checks the layouts with separately compiled probes, as `vpi_user.h` was checked for the P1 subset.
 3. **Imports.** Functions first: the type mapping of the C layer for two-state and four-state scalars and vectors, `int`, `longint`, `real`, `string`, `chandle` (non-null at last; VALUE_SEMANTICS 7.8), packed and unpacked arrays, structures, and open arrays with their query functions; `pure` and `context` imports; scopes (`svGetScope`, `svSetScope`) and user data.
 4. **Exports.** Functions, then tasks. Only the symbols of exports become visible beyond the one symbol of RUNTIME_ABI. `$finish` inside an export, and how long four-state arguments and open arrays stay valid (M6).
 5. **Import tasks that wait.** `fiber_backend` behind its C++ interface. M5, which makes a wait inside an import task a run-time error today, changes. The current Context is right after a resume on another thread (RUNTIME_ABI 9.6), which the required test `context_resume_thread` shows. `disable` of a suspended import task follows the disable protocol of the C layer.
@@ -205,7 +205,7 @@ Each milestone below gives its scope (approved), its work, the specifications it
 
 **Specifications to amend.** ASSERTION_COVERAGE_SPEC "Assertion operators and when they are evaluated", SCHEDULER_SPEC part 4, SIR_SPEC (the form of assertions), SYSTEM_TASKS (assertion control), and UNSPECIFIED_BEHAVIOR B6, B7, D4, D10, L1, L2, L4, L5, L6 and N8.
 
-**Oracle.** The standard, through generators whose rule tables a person checks (TEST_SUITE). Which reference simulator, if any, can back these tests is not confirmed; the proposal tries Icarus 13.0 and Verilator 5.054 on a sample.
+**Oracle.** The standard, through generators whose rule tables a person checks (TEST_SUITE). The rule tables follow clause 16 and Annex F, which gives the formal semantics of sequences and properties (normative). Which reference simulator, if any, can back these tests is not confirmed; the proposal tries Icarus 13.0 and Verilator 5.054 on a sample.
 
 **Done when.** The CVA6 constructs of the inventory run; the operator matrices pass on both tiers; the measurements are recorded; the share of checks is done.
 
@@ -218,7 +218,7 @@ Each milestone below gives its scope (approved), its work, the specifications it
 **Work.**
 
 1. **Covergroups** in modules, interfaces and classes: coverpoints, automatic and explicit bins, ranges, `with`, wildcard and transition bins, `illegal_bins` and `ignore_bins`, crosses with `binsof` and `intersect`, `iff`, options and type options.
-2. **Sampling.** On a clocking event and through `sample()`, also with arguments; `start` and `stop`.
+2. **Sampling.** On a clocking event and through `sample()`, also with arguments; `start` and `stop`. A covergroup that samples on an event is one more observer through P4's observation boundary, as an assertion is in P5.4: a fused region it observes keeps the ordinary path for it, and the proposal says how the observer is registered so that [P15](p15-fewer-events-plan.md)'s region proof sees it.
 3. **Results.** `get_coverage`, `get_inst_coverage` and the coverage system functions; the `cover` statements of P5.4 counted in the same way.
 4. **The file.** The functional kinds in the coverage file of P10 M2a, under the same schema number (P10 M2b), named in the result file's `files.coverage`; merging two files gives the result of one run that covers both.
 
@@ -241,8 +241,9 @@ Each milestone below gives its scope (approved), its work, the specifications it
 3. **Callbacks.** Value change (also on array elements), the synchronization callbacks (M1: implement what is already in force), next time, after a delay, start of a time slot, end of compile (P8 preparation 5c) and end of simulation. A callback raised inside a callback is queued (M3); a write in a read-only callback fails, with a reason (A13).
 4. **Control.** `vpi_control` with `vpiStop` doing what `$stop` does, so that `--stop` decides both (P9 preparation), and `vpiFinish`.
 5. **Static objects and one elaboration.** P8 preparation 5a, 5b and 5d, as the decision below assigns them.
-6. **cocotb.** P8 preparation 5e: tests written anew over the mechanisms that cocotb uses, compared with Icarus 13.0, with the time of each recorded. The newest release this session could confirm is 2.0.1, of 2025-11-15; whether a newer one exists is not confirmed and is checked when P5.6 starts.
-7. **UVM's access to the design.** `uvm_hdl_*` through the name table and `force` (R4), and the HDL condition of kirimasim-uvm-tests.
+6. **SystemVerilog objects in the header.** kirimasim ships `vpi_user.h` for the P1 subset only. Annex M lists `sv_vpi_user.h`, the object kinds and properties of SystemVerilog; the proposal checks which of them UVM and cocotb use, and whether kirimasim ships its own `sv_vpi_user.h`, written anew and checked with probes as `vpi_user.h` was.
+7. **cocotb.** P8 preparation 5e: tests written anew over the mechanisms that cocotb uses, compared with Icarus 13.0, with the time of each recorded. The newest release this session could confirm is 2.0.1, of 2025-11-15; whether a newer one exists is not confirmed and is checked when P5.6 starts.
+8. **UVM's access to the design.** `uvm_hdl_*` through the name table and `force` (R4), and the HDL condition of kirimasim-uvm-tests.
 
 **Specifications to amend.** VPI_SPEC (the remainder), SCHEDULER_SPEC (the regions of callbacks), and UNSPECIFIED_BEHAVIOR A13, J7, M1, M2, M3 and R4.
 
@@ -305,11 +306,13 @@ The list of the 145 is kept with the private review material. The maintainer's s
 
 ## 7. Beside P5
 
-- **RTL speed.** Every Ibex series records the tracked numbers of PERFORMANCE 2 (T4). After each milestone, the fixed 25 and Ibex in four-state are run against 0.4.0, and a reproducible slowdown over 10% is triaged before the milestone closes; this applies PERFORMANCE 2's existing rule and adds no gate. The two-state measurement plan of the work order (F4, F5) is still to be written and submitted.
+- **RTL speed.** Every Ibex series records the tracked numbers of PERFORMANCE 2 (T4). After each milestone, the fixed 25 and Ibex in four-state are run against 0.4.0, and a reproducible slowdown over 10% is triaged before the milestone closes; this applies PERFORMANCE 2's existing rule and adds no gate. The two-state measurement plan of the work order (F4, F5) belongs to M3 of [P15](p15-fewer-events-plan.md).
 - **P4's leftovers.** Named-event waits run on the VM (UVM uses events a lot, which P7 measures); the reason a design declines fusion; F3. None blocks P5.
-- **The census patch (T3).** Independent of P5; it needs the maintainer's machine.
+- **The census report (T3).** Measured; publishing it is M0 of P15. Independent of P5.
+- **P15, between P5's milestones (order chosen on 2026-12-02).** [P15](p15-fewer-events-plan.md#order-and-dependencies) reduces the event work of synchronous RTL. M0 now; M1, with F4 and F6, beside P5.0 to P5.3 after P12 M2; F5 after P5.2; M2 after the observers of P5.4 to P5.6 are designed; M4 before P7's final tuning. Kernel-side milestones of P15 and P5 take turns, one at a time.
+- **P6's parallel part** ([plan](p6-parallel-execution-plan.md), proposed) starts after P15's M2. RUNTIME_ABI 8 already keeps processes with `$display`, DPI-C, random numbers or `$finish` on the main thread in the default order when islands run in parallel (approved 2026-10-19); P5.2 and P5.3 keep that rule.
 - **Side milestones, one at a time.** P10 M1 is done. Next is P8 M1, then P8 M1b, P8 M3, and then P9, whose precondition (pillar 1's frames) P4 has met. P13 M1 comes right after P8 M1 (approved), and P12 M1 after P8 M1 once P12 is approved; which of the two goes first is a decision. P12 M3 to M5 run beside P5. Each needs its plan approved first; the plans of P8, P9, P11, P12 and P14 are proposed and not approved.
-- **What the side plans ask of P5,** each through the milestone named: P8 preparation 5a to 5e (P5.6); `vpiStop` as `$stop` for P9 (P5.6); the functional kinds of the coverage file for P10 M2b (P5.5); a heap, synchronization objects and random state that can be written out (P5.1, P5.3) and the rule for DPI-C state (P5.2), for P11; the functional kinds in P12's file (P5.5).
+- **What the side plans ask of P5,** each through the milestone named: P8 preparation 5a to 5e (P5.6); `vpiStop` as `$stop` for P9 (P5.6); the functional kinds of the coverage file for P10 M2b (P5.5); a heap, synchronization objects and random state that can be written out (P5.1, P5.3) and the rule for DPI-C state (P5.2), for P11; the functional kinds in P12's file (P5.5); for P15, observers of assertions, coverage and VPI that its region proof can see, so that a region falls back where they observe instead of for the whole run (P5.4 to P5.6); for P6, a UVM environment for its first measurement (P5.1).
 - **Sister repositories.** kirimasim-uvm-tests lists associative arrays indexed by class handles under stage 2, while static storage makes them a need of stage 0 (an override with a reason, in that repository). kirimasim-tests has no simulation test that calls a method through a handle whose type is a type parameter, which the stage tables name as a candidate.
 
 <a id="decisions"></a>
@@ -355,6 +358,7 @@ In this order; stop at each **Stop**. The rules of the [work order](../../HANDOF
 - P1_SUPPORT's table says that virtual interfaces are unsupported, while the README points to an implemented subset in SIR_SPEC. To be reconciled when the P5.4 proposal describes virtual interfaces.
 - TEST_SUITE ("Not confirmed") calls "as many as Verilator or more" a P5 passing condition, while PERFORMANCE 2 places that goal at P1 M6 (decision 12).
 - kirimasim-uvm-tests now has 2817 tests; the P5.0 proposal, which read it at `ef8e125`, gave 2803.
+- UNSPECIFIED_BEHAVIOR J6 gives the clause of `weak_reference` as not confirmed; IEEE 1800-2023 has it as 8.30, "Weak references". The row changes with P5.1's GC proposal.
 
 ## Approvals this note needs
 
