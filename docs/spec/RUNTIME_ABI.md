@@ -908,6 +908,14 @@ it. Class handles in associative keys and elements are object words of the cell
 layout, traced as the elements of queues are; class keys compare by object
 identity ([proposal](../notes/p5-associative-class-handles-proposal.md)).
 
+**References into a cell (approved 2026-12-02):** a cell reference may name a word
+inside its cell where its target starts, such as the element of an associative
+entry after the key words (SIR_SPEC 5.8, `assoc.cell`). The VM keeps the word in
+the reference; every existing reference names word 0. `Heap::storeNested` gains a
+form that stores into a given nested word; the existing form keeps its
+single-word rule. A reference is still published as the root of its whole cell
+([proposal](../notes/p5-associative-entry-references-proposal.md)).
+
 **Transient-value amendment (approved 2026-10-27):** the container heap and
 interned string table may additionally collect between completed VM
 instructions, including within zero-time loops and synchronous functions.
