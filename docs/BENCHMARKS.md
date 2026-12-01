@@ -264,6 +264,41 @@ We used the same Mac, kirimasim executable, saved SIR, Ibex RTL, testbench and f
 
 Native ran at 2.38 times VM speed, 1.059% of Verilator devel speed and 1.069% of 5.054 speed. After one warmup per configuration, we ran the VM, native and the pair of Verilator models serially in all six group orders. The two Verilator models traded places each round. Wall time covers process start to exit. All 24 timed runs exited successfully at cycle 433,198 and matched all five CRCs. [Individual samples, effective options and input hashes](measurements/2026-11-29/ibex-verilator-vm-native.json)
 
+<a id="ibex-coremark-linux-lyra"></a>
+
+### Ibex/CoreMark on Linux with Lyra (2026-12-01)
+
+[Lyra](https://github.com/hankhsu1996/lyra) builds and runs only on x86-64 Linux, so it cannot join the macOS comparisons above. We timed every engine in one session on a Linux host instead, with the Ibex RTL, testbench, firmware and saved SIR of the November 29 sessions; all 40 SHA-256 values match that record. The host and the engine versions differ from the macOS sessions, so these numbers do not belong in the same table or chart as the macOS ones.
+
+- **Host:** AMD Ryzen 9 7950X (16 cores, 32 logical CPUs), 110 GiB of memory, Ubuntu 24.04.4 LTS on WSL2, kernel 6.18.58.1-microsoft-standard-WSL2, glibc 2.39.
+- **kirimasim:** `main` at `e5337f09` (0.3.0), release build (`-O3 -DNDEBUG -ffp-contract=off`) with clang 23.1.6. Native compiled the generated C++ with clang 23.1.6 (`-O2 -fno-fast-math -ffp-contract=off`).
+- **Icarus Verilog:** 14.0 devel, [`837b0c0e`](https://github.com/steveicarus/iverilog/commit/837b0c0e5b1789288edd0fa044cc4c613ad4ec3c) (master on December 1). We built it with the steps of `tools/build_icarus.sh` and GCC 15.2.0, and compiled the RTL with `iverilog -g2012 -s top`.
+- **Verilator:** 5.055 devel, [`11b0f134`](https://github.com/verilator/verilator/commit/11b0f134d500569905550548c3aafa10f3a1df72) (master on December 1), built with configure and GCC 15.2.0. The model used `--binary --timing --threads 1 --top-module top -Wno-fatal`. Verilator compiled it with `ccache g++ -Os` (GCC 15.2.0) and linked it with mold.
+- **Lyra:** [`c5472293`](https://github.com/hankhsu1996/lyra/commit/c5472293f928684386ae131c5b16182055a8e96f) (main on December 1), built with `bazel build -c opt //:lyra` through bazelisk (Bazel 8.4.0, from Lyra's `.bazelversion`). We tried three forms: the defaults (LLVM backend, `-O 0`), `-O3`, and `--backend cpp`. Lyra compiles and links a design with the first `clang++` on `PATH`, which was clang 23.1.6.
+
+[The script](measurements/2026-12-01/ibex-linux-engines.py) built each engine's model once and ran each configuration once untimed and checked, which also filled the native cache. It then ran six rounds, with every configuration once per round; the starting configuration rotated each round, and every other round ran in reverse. A round started only while the one-minute load was below 16, half the logical CPUs ([PERFORMANCE.md 5.3](spec/PERFORMANCE.md)). No other build or test ran during the session (22:12–22:31 JST), and the load was 0.98–1.11 before and after every timed run. The session ran with `/usr/lib/llvm-23/bin` first on `PATH`, so `clang++` was clang 23.1.6 for both kirimasim's `--cxx=clang++` and Lyra. `VERILATOR_ROOT` was unset, so the Verilator named above used its own files. Wall time covers process start to exit. All 36 timed runs exited successfully at cycle 433,198 and matched all five CRCs.
+
+| Engine | States | Median wall time | Relative to Icarus | Share of Verilator speed |
+| --- | ---: | ---: | ---: | ---: |
+| Icarus 14.0 devel (vvp) | 4 | 63.657 s | 1.00× | 0.242% |
+| kirimasim default VM | 4 | 36.326 s | 1.75× | 0.425% |
+| kirimasim native | 4 | 16.993 s | 3.75× | 0.908% |
+| kirimasim default VM | 2 | 36.807 s | 1.73× | 0.419% |
+| kirimasim native | 2 | 16.341 s | 3.90× | 0.944% |
+| Verilator 5.055 devel (1 thread) | 2 | 0.154 s | 412.55× | 100% |
+| Lyra: defaults, `-O3`, `--backend cpp` | 4 | failed to build | – | – |
+
+Both ratios are given for every row. Icarus runs four-state and Verilator two-state, so the like-for-like ratios are Icarus for the four-state rows and Verilator for the two-state rows. Native ran at 2.14 times VM speed in four-state mode and 2.25 times in two-state mode; two-state native took 0.962 times the four-state time.
+
+- **Building the engines:** Icarus took 75 s, Verilator 177 s and Lyra 823 s. The three built at the same time (`make -j16` for Icarus and Verilator, Bazel's default parallelism for Lyra), so these are not each one's time on an idle machine.
+- **Building the Ibex model:** `iverilog` took 0.05 s, and Verilator 0.60 s. ccache probably already held Verilator's objects from a one-round trial of the script just before, whose build took 7.50 s. Whether that trial started from an empty cache is not confirmed. The untimed first native run, which compiles the generated C++, took 22.6 s in four-state mode and 20.7 s in two-state mode.
+- **Lyra failed to build:** all three forms stopped in the front end with the same error. `tb.sv` sets `` `timescale 1us/1us ``, and none of the 37 RTL files sets a time scale. Lyra reported "design element does not have a time scale defined but others in the design do" for each RTL design element, and stopped at its error limit after 20 of them. Icarus and Verilator accepted the files as given. kirimasim ran from the saved SIR. Given the same files in the same way, its current build reports the same error, and it accepts them with `--single-unit` or `--timescale=1us/1us`. Which option produced the saved SIR of the P3 exit run is not recorded. As planned for this session, we changed neither the RTL, the testbench nor Lyra's options. Whether Lyra builds and runs Ibex with its own `--single-unit` or `--timescale` option is not confirmed.
+- **Two-state Lyra:** Lyra has no option that runs a whole design in two-state mode. `lyra --help` at this commit lists none, and Lyra's [LIR notes](https://github.com/hankhsu1996/lyra/blob/c5472293f928684386ae131c5b16182055a8e96f/docs/architecture/lir.md) record two-state or four-state as part of each integral type. Ibex's RTL is declared four-state, so a Lyra row belongs with the four-state rows. This session has no Lyra row because Lyra did not build Ibex.
+- **Peak memory:** the record's peak RSS for vvp and the Verilator model, about 24 MB, is the size of the measuring Python process. Linux keeps a process's peak across `exec`, so these values are a floor, not those programs' own peak. A `/bin/true` started the same way from a 217 MB Python process reported 217 MB.
+- **Not measured:** how WSL2 compares with Linux running directly on the same hardware.
+
+[Individual samples, loads, effective commands, failure messages and input hashes](measurements/2026-12-01/ibex-linux-engines.json) · [Measurement script](measurements/2026-12-01/ibex-linux-engines.py)
+
 <a id="p3-coremark"></a>
 
 ## P3 development builds on Ibex and CVA6 (2026-11-23)

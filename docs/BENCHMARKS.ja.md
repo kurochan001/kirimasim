@@ -260,6 +260,41 @@ RTL のコンパイルと native キャッシュの準備を先に済ませ、�
 
 native の速度は VM の 2.38 倍、Verilator 開発版の 1.059%、5.054 の 1.069% でした。各条件の予備実行後、VM、native、Verilator 2 版の組を全 6 通りの順序で逐次実行し、Verilator 2 版の先後もラウンドごとに交替しました。実行時間にはプロセス起動と終了を含みます。計時した全 24 回で 433,198 サイクル、正常終了、5 個の CRC の一致を確認しました。[各回の実測、実効オプション、入力ハッシュ](measurements/2026-11-29/ibex-verilator-vm-native.json)
 
+<a id="ibex-coremark-linux-lyra"></a>
+
+### Ibex/CoreMark の Linux での比較と Lyra（2026-12-01）
+
+[Lyra](https://github.com/hankhsu1996/lyra) は x86-64 の Linux でしかビルドも実行もできないため、上の macOS の比較には加えられません。そこで、Linux の機械で全処理系を 1 回のセッションで測りました。Ibex の RTL、テストベンチ、ファームウェア、保存済み SIR は 11 月 29 日の計測と同じもので、40 個の SHA-256 はすべてその記録と一致しました。機械も処理系の版も macOS の計測と違うので、この数値を macOS の数値と同じ表や図に入れないでください。
+
+- **機械：** AMD Ryzen 9 7950X（16 コア、論理 CPU 32）、メモリ 110 GiB、WSL2 上の Ubuntu 24.04.4 LTS、カーネル 6.18.58.1-microsoft-standard-WSL2、glibc 2.39。
+- **kirimasim：** `main` の `e5337f09`（0.3.0）。clang 23.1.6 による release ビルド（`-O3 -DNDEBUG -ffp-contract=off`）です。native は生成 C++ を clang 23.1.6（`-O2 -fno-fast-math -ffp-contract=off`）でコンパイルしました。
+- **Icarus Verilog：** 14.0 devel、[`837b0c0e`](https://github.com/steveicarus/iverilog/commit/837b0c0e5b1789288edd0fa044cc4c613ad4ec3c)（12 月 1 日の master）。`tools/build_icarus.sh` の手順と GCC 15.2.0 でビルドし、RTL を `iverilog -g2012 -s top` でコンパイルしました。
+- **Verilator：** 5.055 devel、[`11b0f134`](https://github.com/verilator/verilator/commit/11b0f134d500569905550548c3aafa10f3a1df72)（12 月 1 日の master）。configure と GCC 15.2.0 でビルドしました。モデルのオプションは `--binary --timing --threads 1 --top-module top -Wno-fatal` です。Verilator はモデルを `ccache g++ -Os`（GCC 15.2.0）でコンパイルし、mold でリンクしました。
+- **Lyra：** [`c5472293`](https://github.com/hankhsu1996/lyra/commit/c5472293f928684386ae131c5b16182055a8e96f)（12 月 1 日の main）。bazelisk 経由の `bazel build -c opt //:lyra` でビルドしました（Bazel 8.4.0。Lyra の `.bazelversion` の指定）。試した形は、既定（LLVM バックエンド、`-O 0`）、`-O3`、`--backend cpp` の 3 つです。Lyra はデザインを `PATH` 上の最初の `clang++` でコンパイルしてリンクします。今回は clang 23.1.6 でした。
+
+[計測スクリプト](measurements/2026-12-01/ibex-linux-engines.py)は、各処理系のモデルを 1 回ずつビルドし、各条件を計時せずに 1 回ずつ実行して出力を確かめました。native キャッシュもここで埋まります。その後 6 ラウンドを実行し、各ラウンドで全条件を 1 回ずつ流しました。開始する条件はラウンドごとにずらし、1 ラウンドおきに逆順にしました。各ラウンドは、1 分平均の負荷が論理 CPU の半分である 16 を下回っているときだけ始めます（[PERFORMANCE.md 5.3](spec/PERFORMANCE.ja.md)）。セッション中（日本時間 22:12〜22:31）はほかのビルドもテストも動かしておらず、計時した各回の前後の負荷は 0.98〜1.11 でした。セッションは `PATH` の先頭に `/usr/lib/llvm-23/bin` を置いて実行したので、kirimasim の `--cxx=clang++` と Lyra のどちらでも、`clang++` は clang 23.1.6 でした。`VERILATOR_ROOT` は外したので、Verilator は上に書いた版のファイルを使いました。実行時間はプロセスの起動から終了までです。計時した全 36 回で 433,198 サイクル、正常終了、5 個の CRC の一致を確認しました。
+
+| 処理系 | 状態 | 実行時間の中央値 | Icarus に対する速度比 | Verilator の速さに対する割合 |
+| --- | ---: | ---: | ---: | ---: |
+| Icarus 14.0 devel（vvp） | 4 | 63.657 秒 | 1.00 倍 | 0.242% |
+| kirimasim 既定 VM | 4 | 36.326 秒 | 1.75 倍 | 0.425% |
+| kirimasim native | 4 | 16.993 秒 | 3.75 倍 | 0.908% |
+| kirimasim 既定 VM | 2 | 36.807 秒 | 1.73 倍 | 0.419% |
+| kirimasim native | 2 | 16.341 秒 | 3.90 倍 | 0.944% |
+| Verilator 5.055 devel（1 スレッド） | 2 | 0.154 秒 | 412.55 倍 | 100% |
+| Lyra：既定、`-O3`、`--backend cpp` | 4 | ビルドに失敗 | – | – |
+
+どの行にも両方の比を載せています。Icarus は 4 状態、Verilator は 2 状態で動くので、同じ条件どうしの比は、4 状態の行では Icarus、2 状態の行では Verilator に対するものです。native の速度は、4 状態で VM の 2.14 倍、2 状態で 2.25 倍でした。2 状態の native の時間は、4 状態の 0.962 倍でした。
+
+- **処理系のビルド：** Icarus は 75 秒、Verilator は 177 秒、Lyra は 823 秒かかりました。3 つを同時にビルドしたので（Icarus と Verilator は `make -j16`、Lyra は Bazel の既定の並列度）、空いた機械でそれぞれをビルドしたときの時間ではありません。
+- **Ibex のモデルのビルド：** `iverilog` は 0.05 秒、Verilator は 0.60 秒でした。Verilator が速かったのは、直前にスクリプトを 1 ラウンドだけ試したときの成果物が ccache に残っていたためと思われます。その試運転でのビルドは 7.50 秒でしたが、そのとき ccache が空だったかは未確認です。計時しない最初の native の実行は、生成 C++ のコンパイルを含めて、4 状態で 22.6 秒、2 状態で 20.7 秒でした。
+- **Lyra のビルドの失敗：** 3 つの形とも、フロントエンドで同じエラーで止まりました。`tb.sv` は `` `timescale 1us/1us `` を指定していて、37 個の RTL ファイルはどれも時間の単位を指定していません。Lyra は、RTL の設計要素ごとに「design element does not have a time scale defined but others in the design do」と報告し、20 件でエラーの上限に達して止まりました。Icarus と Verilator は、ファイルをそのまま受け付けました。kirimasim は保存済みの SIR から実行しています。今の kirimasim に同じファイルを同じ形で与えると、同じエラーを報告します。`--single-unit` か `--timescale=1us/1us` を付ければ受け付けます。P3 完了時の保存済み SIR を、どちらのオプションで作ったかは記録されていません。このセッションでは決めておいたとおり、RTL もテストベンチも Lyra のオプションも変えていません。Lyra 自身の `--single-unit` か `--timescale` オプションを使えば Lyra が Ibex をビルドして実行できるかは、未確認です。
+- **Lyra の 2 状態：** Lyra には、デザイン全体を 2 状態で動かすオプションがありません。このコミットの `lyra --help` にはそうしたオプションがなく、Lyra の [LIR の文書](https://github.com/hankhsu1996/lyra/blob/c5472293f928684386ae131c5b16182055a8e96f/docs/architecture/lir.md)も、2 状態か 4 状態かを整数型ごとの性質として扱っています。Ibex の RTL は 4 状態で宣言されているので、Lyra の行は 4 状態の行と比べることになります。今回は Lyra が Ibex をビルドできなかったので、Lyra の行はありません。
+- **最大メモリ：** 記録にある vvp と Verilator のモデルの最大 RSS（約 24 MB）は、計測している Python のプロセスの大きさです。Linux はプロセスの最大値を `exec` の前後で引き継ぐので、この値は下限であって、そのプログラム自身の最大値ではありません。217 MB の Python のプロセスから同じ方法で起動した `/bin/true` も、217 MB と報告されました。
+- **測っていないこと：** 同じ機械で WSL2 を使わずに Linux を動かした場合との違い。
+
+[各回の実測、負荷、実効コマンド、失敗のメッセージ、入力ハッシュ](measurements/2026-12-01/ibex-linux-engines.json) · [計測スクリプト](measurements/2026-12-01/ibex-linux-engines.py)
+
 <a id="p3-coremark"></a>
 
 ## P3 開発版の Ibex・CVA6 実測（2026-11-23）

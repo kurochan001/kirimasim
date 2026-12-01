@@ -1,0 +1,912 @@
+{
+ "benchmark": "Ibex/CoreMark",
+ "iterations": 1,
+ "cycles": 433198,
+ "crcs": [
+  "e9f5",
+  "e714",
+  "1fd7",
+  "8e3a",
+  "e714"
+ ],
+ "started": "2026-12-01T22:12:19+09:00",
+ "host": {
+  "cpu": "AMD Ryzen 9 7950X 16-Core Processor",
+  "logical_cpus": 32,
+  "memory_bytes": 118156791808,
+  "os": "Ubuntu 24.04.4 LTS",
+  "kernel": "6.18.58.1-microsoft-standard-WSL2",
+  "wsl": true,
+  "libc": "glibc 2.39",
+  "arch": "x86_64"
+ },
+ "input_sha256": {
+  "ram.hex": "6af83d1f86eec882a9ef5791872d7520b82dc86367bab922d60a8277b8804e98",
+  "tb.sv": "1b21d828813b6aeb262051eae78ae68264a9e21f1c7f044ff2982b52553306a4",
+  "verilog/ibex_alu.v": "6223fe29bb1e95efd9d013e4c48a369fa413b3999776a7cf96c96eb726800d1c",
+  "verilog/ibex_branch_predict.v": "8971586a0e4a35aa54ac0aafd1fb89dda073f2d41fe870cb7dfacf5e0c7f0a04",
+  "verilog/ibex_compressed_decoder.v": "c1e331826d4743f5690424f735003fbd08753bb0a49844cc82c550ae91ebd1f1",
+  "verilog/ibex_controller.v": "b1cea2445962c356002786c18ccffa6aa1f78c28c3d7e5b8a2541e8e901c1b7e",
+  "verilog/ibex_core.v": "c560f1b8183beaab4dff90c3ecb51b8100687aeed4c4f216c71d023d84dd3587",
+  "verilog/ibex_counter.v": "d6fdc8b86e3cbbf301d9101e165fc8d82ead3d4334849e2daa39a62ec69e46d9",
+  "verilog/ibex_cs_registers.v": "6442878294d4b6334f2aff22dfeefb63e145b8c6de53aa329c02c990cddf7be4",
+  "verilog/ibex_csr.v": "46615e34ae2e96f42e51c88eeecb09549fcc6bdccd77dd00a87a5eca0332faa2",
+  "verilog/ibex_decoder.v": "28818ac350f60df087a33cac78c98e62021926a0d4071aa72da4250501ed42e0",
+  "verilog/ibex_dummy_instr.v": "f487343251423231295cb8f43894d1fbd0016c0075af9ed519481d9f2f27c188",
+  "verilog/ibex_ex_block.v": "1d6a2e7710445e28de1ab067706949768a0caa5b9e0e39c2ce0ec22a85df3e09",
+  "verilog/ibex_fetch_fifo.v": "e38eda93e4a2b5d9171960ccab80670ca3aaad46b3e6df120d910bae1af3bdd2",
+  "verilog/ibex_icache.v": "e72dc211489c13764f82c42b3b40b8a06838f10b6e498aa76774ef668c64ae9b",
+  "verilog/ibex_id_stage.v": "1e726b55448e79060628067122f02643231dc9d4799fc7c581cd5be76350572c",
+  "verilog/ibex_if_stage.v": "f872c17f504edaf2e816abeceabdca235792ee9e9b7313600d40bd0ac68444f3",
+  "verilog/ibex_load_store_unit.v": "3f3803419b3ca8c53066d039d76c451d4d65f79f73fe7d194348b360cfaa0dc0",
+  "verilog/ibex_multdiv_fast.v": "ef3b764588e4a58a3aa5000695ce046894ff6c0e35ffdcab4cfce0248a079254",
+  "verilog/ibex_multdiv_slow.v": "ac54de62ce65910e06be6f77a4596d27c830eeddf6ca07769716c6710eb27866",
+  "verilog/ibex_pmp.v": "6c80b4d22c819b3a2672a828940932055dab35ab47470f14c91baf2f44d840f8",
+  "verilog/ibex_prefetch_buffer.v": "902bf8fcb83b27022eecec75779c1247245845f18f0c72bd87906f5c75f41ed9",
+  "verilog/ibex_register_file_ff.v": "b004404053032f6764259a21ee7dd11b374339ec46d0955e0d06112d00024e6a",
+  "verilog/ibex_register_file_fpga.v": "e262416b6e83708c0f3a2806c0e196c6f83894f78fb8d3b6ecbba2b98c59c0d6",
+  "verilog/ibex_register_file_latch.v": "16c0553f5ef406caf9ef1f7bb9e0b035b6d9ae028eb075af3e1d0ff2f342f8c5",
+  "verilog/ibex_wb_stage.v": "13c5ffd02bc2e1275bab566d8f363e3ea958f89cacd99d2f180edeedaeb19d74",
+  "verilog/prim_badbit_ram_1p.v": "81672ef0eb7e9ef9cbed7f2bf174d473fa740a1006f75e55d0b420cc770ddfd3",
+  "verilog/prim_clock_gating.v": "2b03684abf70d0a4b92a5f3026ff8a306db5e367cd038957c0bc96ec5cbbefc2",
+  "verilog/prim_generic_clock_gating.v": "eed64e0c8bcd1d84993ae24e3679305a41e0b6979ea32f86084b7752b139afd1",
+  "verilog/prim_generic_ram_1p.v": "53c76911ab532a6f688b3cdf0f84a519731e27783b29bf52f1ef2ca8aa4d2453",
+  "verilog/prim_lfsr.v": "51542404f5f079b331d114b2fe9695addd8c9d6b9c1e4c99639e886bc298685d",
+  "verilog/prim_ram_1p.v": "829649a3b908d30baa2c8f095775bb6d65e5fddaacca37fb63eea6e013a483db",
+  "verilog/prim_secded_28_22_dec.v": "8e001c6d99a8eb3ad2314a75402f9368b243227a06d8fe60fb2fab868fd66de8",
+  "verilog/prim_secded_28_22_enc.v": "232b1b7258cd5e26aa9ae7d71d059cd6ef8bcde14dab4ad96f3bba1fa593fba3",
+  "verilog/prim_secded_39_32_dec.v": "72f113b744b3027e0ae733eb36c9da025d7c1dedffb3945db67e776c0df0b7a4",
+  "verilog/prim_secded_39_32_enc.v": "69ad9e034bd209a4c59cc0f1781d9811bc6d3ed66c4f7b8b1b8bee6f5b97b5f4",
+  "verilog/prim_secded_72_64_dec.v": "0725beaed91b1422799ac80691c507b5d263394812cea74e90b18a1ace9ee778",
+  "verilog/prim_secded_72_64_enc.v": "e84e46d25d268791453a7e7845fbe5eee7c72fd2fa240ebf41ddab515a117a6b",
+  "verilog/prim_xilinx_clock_gating.v": "0d913d3ef6e98f4ffa66f7e86165b4c94d0d90c5cb8fcd21ec8f4b1056373232"
+ },
+ "builds": {
+  "icarus": 0.045621234999998705,
+  "verilator": 0.6015620650000528
+ },
+ "failures": {
+  "lyra": {
+   "stage": "build",
+   "message": "lyra-build exited 1\n<inputs>/verilog/ibex_csr.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_csr (\n       ^~~~~~~~\n<inputs>/verilog/ibex_decoder.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_decoder (\n       ^~~~~~~~~~~~\n<inputs>/verilog/ibex_dummy_instr.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_dummy_instr (\n       ^~~~~~~~~~~~~~~~\n<inputs>/verilog/ibex_ex_block.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_ex_block (\n       ^~~~~~~~~~~~~\n<inputs>/verilog/ibex_fetch_fifo.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_fetch_fifo (\n       ^~~~~~~~~~~~~~~\n<inputs>/verilog/ibex_icache.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_icache (\n       ^~~~~~~~~~~\n<inputs>/verilog/ibex_id_stage.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_id_stage (\n       ^~~~~~~~~~~~~\n<inputs>/verilog/ibex_if_stage.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_if_stage (\n       ^~~~~~~~~~~~~\n<inputs>/verilog/ibex_load_store_unit.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_load_store_unit (\n       ^~~~~~~~~~~~~~~~~~~~\n<inputs>/verilog/ibex_multdiv_fast.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_multdiv_fast (\n       ^~~~~~~~~~~~~~~~~\n<inputs>/verilog/ibex_multdiv_slow.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_multdiv_slow (\n       ^~~~~~~~~~~~~~~~~\n<inputs>/verilog/ibex_pmp.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_pmp (\n       ^~~~~~~~\n<inputs>/verilog/ibex_prefetch_buffer.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_prefetch_buffer (\n       ^~~~~~~~~~~~~~~~~~~~\nfatal error: too many errors emitted, stopping now [--error-limit=]"
+  },
+  "lyra_O3": {
+   "stage": "build",
+   "message": "lyra_O3-build exited 1\n<inputs>/verilog/ibex_csr.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_csr (\n       ^~~~~~~~\n<inputs>/verilog/ibex_decoder.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_decoder (\n       ^~~~~~~~~~~~\n<inputs>/verilog/ibex_dummy_instr.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_dummy_instr (\n       ^~~~~~~~~~~~~~~~\n<inputs>/verilog/ibex_ex_block.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_ex_block (\n       ^~~~~~~~~~~~~\n<inputs>/verilog/ibex_fetch_fifo.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_fetch_fifo (\n       ^~~~~~~~~~~~~~~\n<inputs>/verilog/ibex_icache.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_icache (\n       ^~~~~~~~~~~\n<inputs>/verilog/ibex_id_stage.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_id_stage (\n       ^~~~~~~~~~~~~\n<inputs>/verilog/ibex_if_stage.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_if_stage (\n       ^~~~~~~~~~~~~\n<inputs>/verilog/ibex_load_store_unit.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_load_store_unit (\n       ^~~~~~~~~~~~~~~~~~~~\n<inputs>/verilog/ibex_multdiv_fast.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_multdiv_fast (\n       ^~~~~~~~~~~~~~~~~\n<inputs>/verilog/ibex_multdiv_slow.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_multdiv_slow (\n       ^~~~~~~~~~~~~~~~~\n<inputs>/verilog/ibex_pmp.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_pmp (\n       ^~~~~~~~\n<inputs>/verilog/ibex_prefetch_buffer.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_prefetch_buffer (\n       ^~~~~~~~~~~~~~~~~~~~\nfatal error: too many errors emitted, stopping now [--error-limit=]"
+  },
+  "lyra_cpp": {
+   "stage": "build",
+   "message": "lyra_cpp-build exited 1\n<inputs>/verilog/ibex_csr.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_csr (\n       ^~~~~~~~\n<inputs>/verilog/ibex_decoder.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_decoder (\n       ^~~~~~~~~~~~\n<inputs>/verilog/ibex_dummy_instr.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_dummy_instr (\n       ^~~~~~~~~~~~~~~~\n<inputs>/verilog/ibex_ex_block.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_ex_block (\n       ^~~~~~~~~~~~~\n<inputs>/verilog/ibex_fetch_fifo.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_fetch_fifo (\n       ^~~~~~~~~~~~~~~\n<inputs>/verilog/ibex_icache.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_icache (\n       ^~~~~~~~~~~\n<inputs>/verilog/ibex_id_stage.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_id_stage (\n       ^~~~~~~~~~~~~\n<inputs>/verilog/ibex_if_stage.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_if_stage (\n       ^~~~~~~~~~~~~\n<inputs>/verilog/ibex_load_store_unit.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_load_store_unit (\n       ^~~~~~~~~~~~~~~~~~~~\n<inputs>/verilog/ibex_multdiv_fast.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_multdiv_fast (\n       ^~~~~~~~~~~~~~~~~\n<inputs>/verilog/ibex_multdiv_slow.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_multdiv_slow (\n       ^~~~~~~~~~~~~~~~~\n<inputs>/verilog/ibex_pmp.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_pmp (\n       ^~~~~~~~\n<inputs>/verilog/ibex_prefetch_buffer.v:1:8: error: design element does not have a time scale defined but others in the design do\nmodule ibex_prefetch_buffer (\n       ^~~~~~~~~~~~~~~~~~~~\nfatal error: too many errors emitted, stopping now [--error-limit=]"
+  }
+ },
+ "samples": {
+  "icarus": [
+   {
+    "wall_s": 64.18288240300035,
+    "user_s": 62.215454,
+    "sys_s": 0.0,
+    "max_rss_kib": 24164,
+    "load_before": [
+     0.9814453125,
+     4.306640625,
+     10.93017578125
+    ],
+    "load_after": [
+     1.02734375,
+     3.67138671875,
+     10.2607421875
+    ],
+    "stdout_sha256": "99be6069cbd2c5ac897bab8916e77dcfcc4bec4ce329080463fb31d6dd2d9fde"
+   },
+   {
+    "wall_s": 63.60025451999991,
+    "user_s": 61.61652,
+    "sys_s": 0.0,
+    "max_rss_kib": 24164,
+    "load_before": [
+     1.001953125,
+     2.84423828125,
+     9.2216796875
+    ],
+    "load_after": [
+     1.04296875,
+     2.5205078125,
+     8.70947265625
+    ],
+    "stdout_sha256": "99be6069cbd2c5ac897bab8916e77dcfcc4bec4ce329080463fb31d6dd2d9fde"
+   },
+   {
+    "wall_s": 63.714686309999706,
+    "user_s": 61.719756,
+    "sys_s": 0.007751999999999999,
+    "max_rss_kib": 24164,
+    "load_before": [
+     1.00830078125,
+     1.8369140625,
+     7.34814453125
+    ],
+    "load_after": [
+     1.00048828125,
+     1.67041015625,
+     6.916015625
+    ],
+    "stdout_sha256": "99be6069cbd2c5ac897bab8916e77dcfcc4bec4ce329080463fb31d6dd2d9fde"
+   },
+   {
+    "wall_s": 63.88951067300013,
+    "user_s": 61.867117,
+    "sys_s": 0.0038729999999999997,
+    "max_rss_kib": 24164,
+    "load_before": [
+     1.11328125,
+     1.5234375,
+     6.3759765625
+    ],
+    "load_after": [
+     1.10400390625,
+     1.4345703125,
+     6.0146484375
+    ],
+    "stdout_sha256": "99be6069cbd2c5ac897bab8916e77dcfcc4bec4ce329080463fb31d6dd2d9fde"
+   },
+   {
+    "wall_s": 62.52201968300005,
+    "user_s": 60.514818,
+    "sys_s": 0.007755,
+    "max_rss_kib": 24164,
+    "load_before": [
+     1.03271484375,
+     1.3466796875,
+     5.6728515625
+    ],
+    "load_after": [
+     1.0087890625,
+     1.2763671875,
+     5.353515625
+    ],
+    "stdout_sha256": "99be6069cbd2c5ac897bab8916e77dcfcc4bec4ce329080463fb31d6dd2d9fde"
+   },
+   {
+    "wall_s": 62.81524586100022,
+    "user_s": 60.827668,
+    "sys_s": 0.0038729999999999997,
+    "max_rss_kib": 24164,
+    "load_before": [
+     1.0,
+     1.1396484375,
+     4.5390625
+    ],
+    "load_after": [
+     1.0,
+     1.109375,
+     4.296875
+    ],
+    "stdout_sha256": "99be6069cbd2c5ac897bab8916e77dcfcc4bec4ce329080463fb31d6dd2d9fde"
+   }
+  ],
+  "kirimasim_vm4": [
+   {
+    "wall_s": 36.592815126000005,
+    "user_s": 35.472601,
+    "sys_s": 0.011637,
+    "max_rss_kib": 40032,
+    "load_before": [
+     1.02734375,
+     3.67138671875,
+     10.2607421875
+    ],
+    "load_after": [
+     1.013671875,
+     3.37451171875,
+     9.91650390625
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 36.47568838699999,
+    "user_s": 35.311756,
+    "sys_s": 0.007748,
+    "max_rss_kib": 39812,
+    "load_before": [
+     1.06884765625,
+     2.21533203125,
+     8.15185546875
+    ],
+    "load_after": [
+     1.03369140625,
+     2.0615234375,
+     7.8486328125
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 36.1765541929999,
+    "user_s": 35.011249,
+    "sys_s": 0.01162,
+    "max_rss_kib": 39748,
+    "load_before": [
+     1.00048828125,
+     1.67041015625,
+     6.916015625
+    ],
+    "load_after": [
+     1.0,
+     1.5947265625,
+     6.6953125
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 36.55227714900002,
+    "user_s": 35.361604,
+    "sys_s": 0.003871,
+    "max_rss_kib": 39828,
+    "load_before": [
+     1.0,
+     1.56494140625,
+     6.603515625
+    ],
+    "load_after": [
+     1.11328125,
+     1.5234375,
+     6.3759765625
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 34.95478780400026,
+    "user_s": 33.824206,
+    "sys_s": 0.015493999999999999,
+    "max_rss_kib": 39900,
+    "load_before": [
+     1.0087890625,
+     1.2763671875,
+     5.353515625
+    ],
+    "load_after": [
+     1.00390625,
+     1.244140625,
+     5.19091796875
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 35.20757383299997,
+    "user_s": 34.043237,
+    "sys_s": 0.003868,
+    "max_rss_kib": 39772,
+    "load_before": [
+     1.0,
+     1.15869140625,
+     4.67724609375
+    ],
+    "load_after": [
+     1.0,
+     1.1396484375,
+     4.5390625
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   }
+  ],
+  "kirimasim_native4": [
+   {
+    "wall_s": 17.750911319999886,
+    "user_s": 17.177724,
+    "sys_s": 0.018017,
+    "max_rss_kib": 74040,
+    "load_before": [
+     1.013671875,
+     3.37451171875,
+     9.91650390625
+    ],
+    "load_after": [
+     1.0087890625,
+     3.2197265625,
+     9.72509765625
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 17.005854032000116,
+    "user_s": 16.459649,
+    "sys_s": 0.012839999999999999,
+    "max_rss_kib": 74052,
+    "load_before": [
+     1.08935546875,
+     2.27880859375,
+     8.26904296875
+    ],
+    "load_after": [
+     1.06884765625,
+     2.21533203125,
+     8.15185546875
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 17.602119682999728,
+    "user_s": 16.99194,
+    "sys_s": 0.02581,
+    "max_rss_kib": 74016,
+    "load_before": [
+     1.03369140625,
+     2.0615234375,
+     7.8486328125
+    ],
+    "load_after": [
+     1.025390625,
+     2.0087890625,
+     7.73828125
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 16.9792707470001,
+    "user_s": 16.406886,
+    "sys_s": 0.029641999999999998,
+    "max_rss_kib": 74044,
+    "load_before": [
+     1.0,
+     1.5947265625,
+     6.6953125
+    ],
+    "load_after": [
+     1.0,
+     1.56494140625,
+     6.603515625
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 16.039386876000208,
+    "user_s": 15.500724,
+    "sys_s": 0.016416999999999998,
+    "max_rss_kib": 74024,
+    "load_before": [
+     1.00390625,
+     1.244140625,
+     5.19091796875
+    ],
+    "load_after": [
+     1.00244140625,
+     1.23095703125,
+     5.123046875
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 16.347949328999675,
+    "user_s": 15.802262,
+    "sys_s": 0.010725,
+    "max_rss_kib": 74044,
+    "load_before": [
+     1.0,
+     1.16748046875,
+     4.73779296875
+    ],
+    "load_after": [
+     1.0,
+     1.15869140625,
+     4.67724609375
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   }
+  ],
+  "kirimasim_vm2": [
+   {
+    "wall_s": 37.23252268299984,
+    "user_s": 36.076541,
+    "sys_s": 0.003877,
+    "max_rss_kib": 38736,
+    "load_before": [
+     1.0087890625,
+     3.2197265625,
+     9.72509765625
+    ],
+    "load_after": [
+     1.00390625,
+     2.97265625,
+     9.4013671875
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 36.0809092530003,
+    "user_s": 34.95693,
+    "sys_s": 0.007754,
+    "max_rss_kib": 39928,
+    "load_before": [
+     1.02978515625,
+     2.42138671875,
+     8.54443359375
+    ],
+    "load_after": [
+     1.08935546875,
+     2.27880859375,
+     8.26904296875
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 37.87307313800011,
+    "user_s": 36.65771,
+    "sys_s": 0.0038729999999999997,
+    "max_rss_kib": 39908,
+    "load_before": [
+     1.025390625,
+     2.0087890625,
+     7.73828125
+    ],
+    "load_after": [
+     1.01123046875,
+     1.88037109375,
+     7.4521484375
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 36.38064410400011,
+    "user_s": 35.21792,
+    "sys_s": 0.011623999999999999,
+    "max_rss_kib": 39580,
+    "load_before": [
+     1.080078125,
+     1.41259765625,
+     5.93359375
+    ],
+    "load_after": [
+     1.04296875,
+     1.365234375,
+     5.74951171875
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 35.50001648600028,
+    "user_s": 34.357088,
+    "sys_s": 0.0038729999999999997,
+    "max_rss_kib": 39700,
+    "load_before": [
+     1.00244140625,
+     1.23095703125,
+     5.123046875
+    ],
+    "load_after": [
+     1.0,
+     1.20361328125,
+     4.96875
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 37.316396711999914,
+    "user_s": 36.10511,
+    "sys_s": 0.0038729999999999997,
+    "max_rss_kib": 39868,
+    "load_before": [
+     1.0,
+     1.193359375,
+     4.904296875
+    ],
+    "load_after": [
+     1.0,
+     1.16748046875,
+     4.73779296875
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   }
+  ],
+  "kirimasim_native2": [
+   {
+    "wall_s": 16.261746498999855,
+    "user_s": 15.743674,
+    "sys_s": 0.010275999999999999,
+    "max_rss_kib": 74032,
+    "load_before": [
+     1.00390625,
+     2.97265625,
+     9.4013671875
+    ],
+    "load_after": [
+     1.001953125,
+     2.84423828125,
+     9.2216796875
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 16.420951100000366,
+    "user_s": 15.881429,
+    "sys_s": 0.021606999999999998,
+    "max_rss_kib": 73992,
+    "load_before": [
+     1.04296875,
+     2.5205078125,
+     8.70947265625
+    ],
+    "load_after": [
+     1.02978515625,
+     2.42138671875,
+     8.54443359375
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 17.036800757000037,
+    "user_s": 16.4989,
+    "sys_s": 0.003372,
+    "max_rss_kib": 73996,
+    "load_before": [
+     1.01123046875,
+     1.88037109375,
+     7.4521484375
+    ],
+    "load_after": [
+     1.00830078125,
+     1.8369140625,
+     7.34814453125
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 16.740010130999963,
+    "user_s": 16.175849,
+    "sys_s": 0.024083999999999998,
+    "max_rss_kib": 74052,
+    "load_before": [
+     1.10400390625,
+     1.4345703125,
+     6.0146484375
+    ],
+    "load_after": [
+     1.080078125,
+     1.41259765625,
+     5.93359375
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 16.188522662000196,
+    "user_s": 15.656103,
+    "sys_s": 0.011457,
+    "max_rss_kib": 73992,
+    "load_before": [
+     1.04296875,
+     1.365234375,
+     5.74951171875
+    ],
+    "load_after": [
+     1.03271484375,
+     1.3466796875,
+     5.6728515625
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   },
+   {
+    "wall_s": 15.747905682000237,
+    "user_s": 15.236729,
+    "sys_s": 0.013262999999999999,
+    "max_rss_kib": 73960,
+    "load_before": [
+     1.0,
+     1.20361328125,
+     4.96875
+    ],
+    "load_after": [
+     1.0,
+     1.193359375,
+     4.904296875
+    ],
+    "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+   }
+  ],
+  "verilator": [
+   {
+    "wall_s": 0.15817403400023977,
+    "user_s": 0.14892,
+    "sys_s": 0.0038179999999999998,
+    "max_rss_kib": 24164,
+    "load_before": [
+     1.001953125,
+     2.84423828125,
+     9.2216796875
+    ],
+    "load_after": [
+     1.001953125,
+     2.84423828125,
+     9.2216796875
+    ],
+    "stdout_sha256": "89d3675b396c84c7f2f1332d7be9b9ae8c71e9c6966e9ea58fc1e87d3ea39ac4"
+   },
+   {
+    "wall_s": 0.15421406699988438,
+    "user_s": 0.145085,
+    "sys_s": 0.0038179999999999998,
+    "max_rss_kib": 24164,
+    "load_before": [
+     1.04296875,
+     2.5205078125,
+     8.70947265625
+    ],
+    "load_after": [
+     1.04296875,
+     2.5205078125,
+     8.70947265625
+    ],
+    "stdout_sha256": "09e1a482fa96fe929a451927b46065475442ce589bc52a270523e6a3841302d2"
+   },
+   {
+    "wall_s": 0.1561063889998877,
+    "user_s": 0.150663,
+    "sys_s": 0.0,
+    "max_rss_kib": 24164,
+    "load_before": [
+     1.00830078125,
+     1.8369140625,
+     7.34814453125
+    ],
+    "load_after": [
+     1.00830078125,
+     1.8369140625,
+     7.34814453125
+    ],
+    "stdout_sha256": "5d09b85cc31be9bb99496c2b09653e979a41a5a423ddf67faa156fde9c1bf462"
+   },
+   {
+    "wall_s": 0.15366889799997807,
+    "user_s": 0.148285,
+    "sys_s": 0.0,
+    "max_rss_kib": 24164,
+    "load_before": [
+     1.10400390625,
+     1.4345703125,
+     6.0146484375
+    ],
+    "load_after": [
+     1.10400390625,
+     1.4345703125,
+     6.0146484375
+    ],
+    "stdout_sha256": "c9f0813698f20c2137a70915b484c21058766b9baf4bf47e0ef3171e38b93da7"
+   },
+   {
+    "wall_s": 0.15439303599987397,
+    "user_s": 0.14871199999999998,
+    "sys_s": 0.0,
+    "max_rss_kib": 24164,
+    "load_before": [
+     1.03271484375,
+     1.3466796875,
+     5.6728515625
+    ],
+    "load_after": [
+     1.03271484375,
+     1.3466796875,
+     5.6728515625
+    ],
+    "stdout_sha256": "8557cac5edf6da7a93263dc7b04a7be994b625b56b17881081039ea0782b537d"
+   },
+   {
+    "wall_s": 0.1509855700001026,
+    "user_s": 0.145614,
+    "sys_s": 0.0,
+    "max_rss_kib": 24164,
+    "load_before": [
+     1.0,
+     1.109375,
+     4.296875
+    ],
+    "load_after": [
+     1.0,
+     1.109375,
+     4.296875
+    ],
+    "stdout_sha256": "0328083af312cc4d9d0c37e65b37e315f203e67cb54b19fb221fad471e2e0746"
+   }
+  ]
+ },
+ "warmup": {
+  "icarus": {
+   "wall_s": 64.75139959299986,
+   "user_s": 62.667741,
+   "sys_s": 0.007745999999999999,
+   "max_rss_kib": 24164,
+   "load_before": [
+    0.47998046875,
+    7.03955078125,
+    13.0595703125
+   ],
+   "load_after": [
+    0.85595703125,
+    5.86767578125,
+    12.24609375
+   ],
+   "stdout_sha256": "99be6069cbd2c5ac897bab8916e77dcfcc4bec4ce329080463fb31d6dd2d9fde"
+  },
+  "kirimasim_vm4": {
+   "wall_s": 36.87887270199985,
+   "user_s": 35.695806,
+   "sys_s": 0.015498,
+   "max_rss_kib": 39876,
+   "load_before": [
+    0.85595703125,
+    5.86767578125,
+    12.24609375
+   ],
+   "load_after": [
+    0.9208984375,
+    5.32763671875,
+    11.828125
+   ],
+   "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+  },
+  "kirimasim_native4": {
+   "wall_s": 22.611750019000056,
+   "user_s": 21.556703,
+   "sys_s": 0.176375,
+   "max_rss_kib": 212080,
+   "load_before": [
+    0.9208984375,
+    5.32763671875,
+    11.828125
+   ],
+   "load_after": [
+    0.94873046875,
+    4.97900390625,
+    11.5390625
+   ],
+   "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+  },
+  "kirimasim_vm2": {
+   "wall_s": 36.94495292900001,
+   "user_s": 35.81154,
+   "sys_s": 0.007758999999999999,
+   "max_rss_kib": 39672,
+   "load_before": [
+    0.94873046875,
+    4.97900390625,
+    11.5390625
+   ],
+   "load_after": [
+    0.97265625,
+    4.537109375,
+    11.1474609375
+   ],
+   "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+  },
+  "kirimasim_native2": {
+   "wall_s": 20.732307442000092,
+   "user_s": 19.881115,
+   "sys_s": 0.12684199999999998,
+   "max_rss_kib": 223172,
+   "load_before": [
+    0.97265625,
+    4.537109375,
+    11.1474609375
+   ],
+   "load_after": [
+    0.9814453125,
+    4.306640625,
+    10.93017578125
+   ],
+   "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+  },
+  "verilator": {
+   "wall_s": 0.15658027599965862,
+   "user_s": 0.14399099999999998,
+   "sys_s": 0.007578,
+   "max_rss_kib": 24164,
+   "load_before": [
+    0.9814453125,
+    4.306640625,
+    10.93017578125
+   ],
+   "load_after": [
+    0.9814453125,
+    4.306640625,
+    10.93017578125
+   ],
+   "stdout_sha256": "e897c19b9929683ccf5d7ea44652260a9e25785b5512f5da2a499a4624f2086c"
+  }
+ },
+ "versions": {
+  "kirimasim": "kirimasim 0.3.0 (commit e5337f09361a), built with Clang 23.1.6",
+  "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-1307-g837b0c0e)",
+  "vvp": "Icarus Verilog runtime version 14.0 (devel) (s20260301-1307-g837b0c0e)",
+  "verilator": "Verilator 5.055 devel rev v5.054-471-g11b0f134",
+  "lyra": "commit c5472293f928684386ae131c5b16182055a8e96f (lyra has no --version)",
+  "cxx": "Ubuntu clang version 23.1.6 (++20261108033755+c47d7823685a-1~exp1~20261108153854.96)",
+  "path_compilers": {
+   "clang++": "Ubuntu clang version 23.1.6 (++20261108033755+c47d7823685a-1~exp1~20261108153854.96)",
+   "c++": "Ubuntu clang version 20.1.8 (++20250804090239+87f0227cb601-1~exp1~20250804210352.139)",
+   "g++": "g++ (Ubuntu 15.2.0-14ubuntu1~24~ppa1) 15.2.0"
+  }
+ },
+ "executables_sha256": {
+  "kirimasim": "9a52831dd04e88e1ef300bfbcde9eec00de1d7e0b1f11ca7a275740ded8d2878",
+  "iverilog": "b98dd2786f70f2e9f708d8dc4d8d1b5dd5dc55665c39df0b31ec02ded277a2a7",
+  "vvp": "4bc03181f2dbe74b9b6eb999c6bc28d320a411bb688bf867a3edc6dee235e32b",
+  "verilator": "e9a9f5a3fd39346726da4a274554c1078cbb2d46002f072d8c358c3950b9e5c2",
+  "lyra": "01fb37568b8f04d48920e100cfeae98d95ec525888f93a1fc89ce85430223335"
+ },
+ "sir_sha256": "dc4dfdc46933044766fdc65714d681145ffd8e61a36858e307b901d5357071ba",
+ "sir_is_p3_exit": true,
+ "lyra_options": {
+  "lyra": [],
+  "lyra_O3": [
+   "-O3"
+  ],
+  "lyra_cpp": [
+   "--backend",
+   "cpp"
+  ]
+ },
+ "commands": {
+  "icarus": [
+   "<icarus>/bin/vvp",
+   "<work>/icarus.vvp",
+   "+image=<inputs>/ram.hex",
+   "+cycles=443198"
+  ],
+  "kirimasim_vm4": [
+   "<kirimasim>",
+   "--load-sir=<inputs>/core.sir",
+   "--max-scc-iter=65536",
+   "--state=4",
+   "+image=<inputs>/ram.hex",
+   "+cycles=443198"
+  ],
+  "kirimasim_native4": [
+   "<kirimasim>",
+   "--load-sir=<inputs>/core.sir",
+   "--max-scc-iter=65536",
+   "--tier=native",
+   "--cxx=clang++",
+   "--cache-dir=<work>/kirimasim-cache",
+   "--state=4",
+   "+image=<inputs>/ram.hex",
+   "+cycles=443198"
+  ],
+  "kirimasim_vm2": [
+   "<kirimasim>",
+   "--load-sir=<inputs>/core.sir",
+   "--max-scc-iter=65536",
+   "--state=2",
+   "+image=<inputs>/ram.hex",
+   "+cycles=443198"
+  ],
+  "kirimasim_native2": [
+   "<kirimasim>",
+   "--load-sir=<inputs>/core.sir",
+   "--max-scc-iter=65536",
+   "--tier=native",
+   "--cxx=clang++",
+   "--cache-dir=<work>/kirimasim-cache",
+   "--state=2",
+   "+image=<inputs>/ram.hex",
+   "+cycles=443198"
+  ],
+  "verilator": [
+   "<work>/verilator-obj/Vtop",
+   "+image=<inputs>/ram.hex",
+   "+cycles=443198"
+  ]
+ },
+ "quiet_wait_s": [
+  2.6941299438476562e-05,
+  2.7418136596679688e-05,
+  3.0994415283203125e-05,
+  3.0040740966796875e-05,
+  2.8848648071289062e-05,
+  2.9802322387695312e-05
+ ],
+ "medians_s": {
+  "icarus": 63.65747041499981,
+  "kirimasim_vm4": 36.326121289999946,
+  "kirimasim_native4": 16.992562389500108,
+  "kirimasim_vm2": 36.80658339349998,
+  "kirimasim_native2": 16.34134879950011,
+  "verilator": 0.15430355149987918
+ },
+ "completed": "2026-12-01T22:31:43+09:00"
+}
