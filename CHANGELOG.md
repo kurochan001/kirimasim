@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Element writes, `delete` and the queue methods that change a queue, on a dynamic array, queue or associative array held by a class property (`o.q.push_back(x)`, `o.aa[k] = v`, or unqualified inside a method). A `ref` argument that names a whole container held by a class property is not supported yet.
 - Associative arrays whose elements are dynamic arrays, queues or associative arrays, with `foreach` over every level; an entry is created when it is written through a select, changed by a method or passed to a `ref` argument (7.8.7), so `aa[k1][k2] = v`, `aa[k].push_back(x)` and `bump(aa[k])` work.
 
+- Unpacked-structure arguments of virtual methods, also when the method is called through an interface-class handle.
+
 ### Changed
 
 - One run reports every unsupported declaration that class discovery reaches, each once at its place, instead of stopping at the first; a built-in class (`process`, `mailbox`, `semaphore`) is reported where the design uses it (CLI.md 5).

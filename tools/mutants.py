@@ -3219,6 +3219,14 @@ MUTANTS = [
     ("vm: assoc.cell does not create a missing entry", "src/vm/vm.cpp",
      "        if (!pos.found) {\n            // The element's default after the key (7.8.7).\n",
      "        if (false) {\n            // The element's default after the key (7.8.7).\n"),
+    # Unpacked-structure arguments of virtual methods
+    # (tools/gen_virtual_struct_argument_matrix.py).
+    ("front: a pure virtual call takes one parameter per structure argument", "src/front/lower_sub.cpp",
+     "                count = static_cast<std::uint32_t>(leaves.size());\n",
+     "                count = 1;\n"),
+    ("front: a virtual slot lists a structure argument as one parameter", "src/front/lower_class.cpp",
+     "        if (unpackedStruct(arrayElement(argument->getType(), outer)) != nullptr) {\n",
+     "        if (false) {\n"),
 ]
 
 

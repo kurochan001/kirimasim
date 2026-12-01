@@ -1022,3 +1022,6 @@ set_tests_properties(tools/gen_associative_class_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_associative_entry_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_associative_entry_matrix.py --check)
 set_tests_properties(tools/gen_associative_entry_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_virtual_struct_argument_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_virtual_struct_argument_matrix.py --check)
+set_tests_properties(tools/gen_virtual_struct_argument_matrix PROPERTIES LABELS Tools)

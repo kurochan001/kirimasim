@@ -646,17 +646,35 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
                                     sir::classType(contract.declaring), sir::kNone,
                                     sir::FrameVarId{0}});
         signature.frame.push_back({"this", sir::classType(contract.declaring)});
-        for (const auto& parameter : contract.parameters) {
+        // One shape entry per source argument, covering its parameters: one,
+        // or one per leaf of an unpacked structure (SIR_SPEC.md 8), as the
+        // slot lists them (virtualSlotOf).
+        std::size_t next = 0;
+        for (const auto* formal : sym.getArguments()) {
+            std::uint32_t count = 1;
+            std::vector<sir::ArrayDim> outer;
+            if (unpackedStruct(arrayElement(formal->getType(), outer)) != nullptr) {
+                std::vector<Leaf> leaves;
+                structLeaves(formal->getType(), "", leaves);
+                count = static_cast<std::uint32_t>(leaves.size());
+            }
             const auto at = static_cast<std::uint32_t>(signature.params.size());
-            sir::Param argument;
-            argument.type = parameter.type;
-            argument.dir = parameter.dir;
-            argument.refStatic = parameter.refStatic;
-            argument.frameVar = sir::FrameVarId{at};
-            signature.params.push_back(std::move(argument));
-            signature.frame.push_back({"", parameter.type, parameter.declType, parameter.dims});
-            shape.emplace_back(at, 1);
+            for (std::uint32_t k = 0; k < count; ++k) {
+                if (next == contract.parameters.size())
+                    unsupported(sl, "call with this argument list");
+                const auto& parameter = contract.parameters[next++];
+                sir::Param argument;
+                argument.type = parameter.type;
+                argument.dir = parameter.dir;
+                argument.refStatic = parameter.refStatic;
+                argument.frameVar =
+                    sir::FrameVarId{static_cast<std::uint32_t>(signature.params.size())};
+                signature.params.push_back(std::move(argument));
+                signature.frame.push_back({"", parameter.type, parameter.declType, parameter.dims});
+            }
+            shape.emplace_back(at, count);
         }
+        if (next != contract.parameters.size()) unsupported(sl, "call with this argument list");
     } else {
         id = subroutineOf(sym, sl);
         callees_.of(b_).push_back(id);
