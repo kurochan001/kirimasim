@@ -2,7 +2,7 @@
 
 [日本語](p15-fewer-events-plan.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-02. Base `8edb3e31`. Status: proposed, not yet approved. Written at the maintainer's request of 2026-12-02 for a plan that reduces the event processing itself, to narrow the gap to Verilator on Ibex. Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note; the amendments it needs are listed in "Approvals this plan needs" and are made only after a person approves them.
+Date: 2026-12-02. Base `8edb3e31`. Status: proposed, not yet approved; its order was chosen by the maintainer on 2026-12-02. Written at the maintainer's request of 2026-12-02 for a plan that reduces the event processing itself, to narrow the gap to Verilator on Ibex. Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note; the amendments it needs are listed in "Approvals this plan needs" and are made only after a person approves them.
 
 ## Purpose
 
@@ -35,9 +35,19 @@ The [ladder](p4-onward-review-2026-11-29.md#ladder) approved on 2026-11-29 alrea
 
 ## Order and dependencies
 
-- M0 needs only main and can start now, beside P5.
-- M1 needs M0's proposal for regions with clocked members and CombAt processes. M2 needs M1 and an amendment of SCHEDULER_SPEC for the single entry. M3 depends on M0's split, not on M1 or M2, and can run beside them. M4 needs M3 and the counter decision.
-- P5 changes the kernel too (UVM, DPI-C, sampling for SVA and coverage). Kernel-side milestones of P15 take turns with P5's milestones, one at a time. P7's final tuning starts from P15's results; P15 does not change P7's targets, which PERFORMANCE 2 still leaves to be set after P5 and P6.
+- M0 needs only main. M1 needs M0's proposal for regions with clocked members and CombAt processes. M2 needs M1 and an amendment of SCHEDULER_SPEC for the single entry. M3 depends on M0's split, not on M1 or M2. M4 needs M3 and the counter decision.
+- **Order, chosen by the maintainer on 2026-12-02.** P5 stays the main line, and P15 does not wait for all of it. Its milestones go between P5's milestones, one at a time, where they touch different code:
+
+| When | P15 work | Why there |
+| --- | --- | --- |
+| Now | M0 | It measures and writes proposals, and touches no code that other work changes |
+| Beside the first part of P5 (P5.0 to P5.3: minimal UVM, DPI-C, constrained randomization), after P12 M2 | M1; of M3, F4 and F6 | They change code generation and fused binding; the first part of P5 works mostly in classes, the VM and the front end. P12 M1 and M2, placed on 2026-11-30 after P4's exit and P8 M1, change the same fused regions, so M1 follows them and its wider regions count coverage from the start |
+| After P5.2 (DPI-C) | Of M3, F5 | It changes the storage layout of two-state values, which DPI-C's value passing reads; its rules come first |
+| After the observers of P5.4 to P5.6 (SVA, functional coverage, VPI) are designed | M2 | Its proof that nothing outside a domain observes it then covers those observers from the start, instead of being reworked for each |
+| Before P7's final tuning | M4 | P7 starts from its result |
+
+- Not the whole of P15 before P5: P5 is the main line, which P10 M2 and P11's checkpoints of testbenches wait for ([review, section 2](p4-onward-review-2026-11-29.md#2-order-of-work-and-dependencies)), and M2, the step with the largest expected gain, depends on P5's observers. Not the whole of P15 after P5: M0, M1 and part of M3 touch code that P5's first part does not.
+- P7's final tuning starts from P15's results. P15 does not change P7's targets, which PERFORMANCE 2 still leaves to be set after P5 and P6.
 
 ## What P15 asks of other phases
 
@@ -60,7 +70,7 @@ The [ladder](p4-onward-review-2026-11-29.md#ladder) approved on 2026-11-29 alrea
 
 ## Approvals this plan needs
 
-1. This plan, the P15 row of the README's phase table, and P15's place beside P5.
+1. This plan and the P15 row of the README's phase table. Its order beside P5 was chosen on 2026-12-02 ("Order and dependencies").
 2. M0's publication of the census report.
 3. For M1, an amendment of CODEGEN_SPEC: more than one fused region, clocked members and ordinary CombAt processes in regions, and a fallback narrower than the whole island.
 4. For M2, an amendment of SCHEDULER_SPEC: one kernel entry per clock edge for a proven domain.
