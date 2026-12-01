@@ -1,0 +1,65 @@
+# P6 plan: parallel execution
+
+[日本語](p6-parallel-execution-plan.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
+
+Date: 2026-12-02. Base `4133d0df`. Status: proposed, not yet approved. Written at the maintainer's request of 2026-12-02. The maintainer asked whether speeding up a simulation with several threads should become a new phase, P16; the answer was that P6 already holds parallel execution and lacks only a plan, which this note gives. It covers the parallel part of P6; switch-level work and embedding (`lib-create`) keep their own scope. Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note; the amendments it needs are listed in "Approvals this plan needs" and are made only after a person approves them.
+
+## Purpose
+
+Use several CPU cores for one simulation, with results identical to a run on one thread: the same output, waveforms, exit status, order of every observable effect and logical counters, whatever the number of threads. A run that cannot be divided safely runs as it does today.
+
+## What is decided already
+
+- **Scope.** The roadmap gives P6 "broader switch-level, parallel execution and embedding", and says that P6 measures parallel scaling ([roadmap](p3-p7-roadmap-revision.md)).
+- **When the parallel part starts (approved 2026-11-29).** When the share of the kernel-owned serial path, on the workload chosen for the scaling measurement, is below a threshold that a person sets once rung R2 has been measured. Switch-level work and embedding do not wait for it ([review, section 4](p4-onward-review-2026-11-29.md#4-p6)).
+- **What a parallel task must prove.** A fused region becomes one parallel task only after its slot writers are shown disjoint and its read dependencies, side effects and runtime observers are certified. Its outputs and its ordered NBA interval need a deterministically ordered kernel commit between dependent work. Parallel execution has a separately reviewed scheduler contract and uses Context-owned scratch and wait state ([P4 proposal](p4-performance-proposal.md), "P6").
+- **Where parallelism may go.** RUNTIME_ABI 5 (draft) limits future multithreaded execution to parallelism inside static islands, with the form of the boundary unchanged.
+- **What other plans ask of P6.** P9: every thread stops at a time-slot boundary before a pause (a barrier). P11: a snapshot is taken only after that barrier, with every thread parked holding no lock that the child of `fork()` needs, or an in-process snapshot is refused. P12: coverage counts do not depend on the number of threads. P8 preparation 6a and 6b concern embedding, not this plan.
+- **Targets.** The formal ratios of P7 are set after the measurements of P5 and P6 (PERFORMANCE 2). The Verilator reference of P3 and P4 is single-threaded.
+
+## Why it waits for P15
+
+Parallel threads can only divide the work that is not serial. On Ibex at `a07f2d66`, the kernel-side path that one thread owns (writes and notifications, wakes and enqueues, dispatch and wait re-arm, NBA issue) held 65.7% of the host instructions per cycle, and the generated bodies with their slot access 17.8% ([review 1.1](p4-onward-review-2026-11-29.md#speed)). If the share that stays serial is 65.7%, no number of threads makes the run more than 1 / 0.657 = 1.52 times faster (arithmetic, Amdahl's law), before any cost of synchronization. [P15](p15-fewer-events-plan.md) reduces that serial path; its M2 is the rung R2 that the approved entry criterion names. So the parallel part follows P15's M2.
+
+## Rules every milestone keeps
+
+- **One result for every thread count.** The output, waveforms, exit status, order of every observable effect and the logical counters of PERFORMANCE 3 are those of the same run on one thread. Thread count is never a source of nondeterminism; race exploration keeps its own rules (SCHEDULER_SPEC 11).
+- **Serial where not proven.** A region with an observer the proof does not cover, a side effect, a shared writer or an unproven order runs on the calling thread, as P4's pillar 2 falls back to the event path.
+- **State belongs to the Context.** Worker threads, their scratch and their wait state are owned by the Context; nothing is global or static (CLAUDE.md). Two Contexts in one process run independently, each with its own workers.
+- **Checked the same way as P4 and P15.** VM, native and native with `--tier-check`, in both state modes, with one thread and with several; the thread sanitizer job of CI; mutants for each new decision; measurements under PERFORMANCE 5.3.
+
+## Milestones
+
+| Milestone | Content | Exit criteria |
+| --- | --- | --- |
+| M0 | Evidence. On Ibex, the CVA6 synthesis view, the fixed 25 and a UVM environment from P5: the share of serial kernel work, and the share of island work that is independent within one batch (no shared writer, no order between them). The bound by Amdahl's law for 2, 4 and 8 threads, and the work per time slot against the measured cost of one barrier | A report on those workloads, and a proposal for the threshold of the entry criterion |
+| M1 | The scheduler contract, as specification proposals: which tasks may run in parallel within one Active entry, how their certification is made at binding, the deterministic order of the commit, how interrupts, `$finish`, limits and errors inside a task end the run, the barrier at time-slot boundaries for P9 and P11, the counters under threads, and an option to choose the number of threads (default one) | The amendments of SCHEDULER_SPEC, RUNTIME_ABI 5 and CLI.md approved |
+| M2 | Workers and the ordered commit. A pool of worker threads owned by the Context; tasks write to their own scratch, and the calling thread commits them in the order of a single-thread run; every unproven case stays serial | Results equal for 1, 2 and the host's number of threads on the P4 and P15 matrices; the thread sanitizer job passes |
+| M3 | Parallel islands and regions. Independent islands and fused regions of one batch run on workers; a large island is split into independent ranges where the proof allows | Measured scaling on M0's workloads, with results unchanged |
+| M4 | Pause, checkpoints and coverage under threads. The barrier serves P9's pause and P11's snapshots; P12's counts are those of one thread | The tests of P9, P11 and P12 that exist by then pass with several threads |
+| M5 | Scaling report. Times for 1 to 8 threads on M0's workloads, beside the single-thread times of P15, as an input for P7's targets | A report under PERFORMANCE 5.3 |
+
+## Order and dependencies
+
+- Switch-level work and embedding, the rest of P6, do not wait for this plan (approved 2026-11-29).
+- M0 starts after P15's M2 has measured R2, as the entry criterion asks; a person then sets the threshold, and M1 to M5 start only if the measured share is below it. M1 needs M0. M2 needs M1. M3 needs M2. M4 needs M2 and the parts of P9, P11 and P12 that exist by then. M5 comes last, before P7's final tuning.
+- P15's M3 and M4 change the generated bodies that M3 divides; whichever lands second adapts to the first.
+
+## What this plan does not promise
+
+- **A speedup on Ibex.** Ibex is small: about two clock edges per simulated cycle, with little work in each. Whether the work in one time slot is larger than the cost of a barrier is what M0 measures; designs with more independent logic, such as CVA6, may gain where Ibex does not.
+- **A comparison with multithreaded Verilator.** The references of P3 and P4 are single-threaded Verilator. Measuring against Verilator with several threads is a separate decision for P7's targets.
+- **Parallel testbenches.** The plan divides RTL inside static islands. Threads of a UVM testbench keep the scheduling of SCHEDULER_SPEC on one thread.
+
+## Not confirmed
+
+- The share of island work that is independent within one batch, on any design: no census has measured it.
+- The cost of one barrier and of the ordered commit on the measurement hosts.
+- How P15's single kernel entry per clock edge (M2) changes what can run in parallel: one entry per domain may leave fewer, larger tasks.
+
+## Approvals this plan needs
+
+1. This plan, and the mention of it in the README's P6 row.
+2. After M0, the threshold of the approved entry criterion.
+3. For M1, the amendments of SCHEDULER_SPEC (parallel tasks, ordered commit, barrier), RUNTIME_ABI 5 (from draft to a contract) and CLI.md (the option for the number of threads).
+4. For M2, any change to PERFORMANCE 3 if a counter cannot keep its meaning under threads.
