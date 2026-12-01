@@ -13,7 +13,7 @@ Use several CPU cores for one simulation, with results identical to a run on one
 - **Scope.** The roadmap gives P6 "broader switch-level, parallel execution and embedding", and says that P6 measures parallel scaling ([roadmap](p3-p7-roadmap-revision.md)).
 - **When the parallel part starts (approved 2026-11-29).** When the share of the kernel-owned serial path, on the workload chosen for the scaling measurement, is below a threshold that a person sets once rung R2 has been measured. Switch-level work and embedding do not wait for it ([review, section 4](p4-onward-review-2026-11-29.md#4-p6)).
 - **What a parallel task must prove.** A fused region becomes one parallel task only after its slot writers are shown disjoint and its read dependencies, side effects and runtime observers are certified. Its outputs and its ordered NBA interval need a deterministically ordered kernel commit between dependent work. Parallel execution has a separately reviewed scheduler contract and uses Context-owned scratch and wait state ([P4 proposal](p4-performance-proposal.md), "P6").
-- **Where parallelism may go.** RUNTIME_ABI 5 (draft) limits future multithreaded execution to parallelism inside static islands, with the form of the boundary unchanged.
+- **Where parallelism may go.** RUNTIME_ABI 8 (approved 2026-10-19): only static islands with no side effects run in parallel, and processes with `$display`, DPI-C, random numbers or `$finish` run on the main thread in the default order, so that results do not change with the number of threads. RUNTIME_ABI 5 (draft) limits future multithreaded execution to parallelism inside static islands, with the form of the boundary unchanged.
 - **What other plans ask of P6.** P9: every thread stops at a time-slot boundary before a pause (a barrier). P11: a snapshot is taken only after that barrier, with every thread parked holding no lock that the child of `fork()` needs, or an in-process snapshot is refused. P12: coverage counts do not depend on the number of threads. P8 preparation 6a and 6b concern embedding, not this plan.
 - **Targets.** The formal ratios of P7 are set after the measurements of P5 and P6 (PERFORMANCE 2). The Verilator reference of P3 and P4 is single-threaded.
 
@@ -61,5 +61,5 @@ Parallel threads can only divide the work that is not serial. On Ibex at `a07f2d
 
 1. This plan, and the mention of it in the README's P6 row.
 2. After M0, the threshold of the approved entry criterion.
-3. For M1, the amendments of SCHEDULER_SPEC (parallel tasks, ordered commit, barrier), RUNTIME_ABI 5 (from draft to a contract) and CLI.md (the option for the number of threads).
+3. For M1, the amendments of SCHEDULER_SPEC (parallel tasks, ordered commit, barrier), RUNTIME_ABI 5 (from draft to a contract, consistent with the approved rule of RUNTIME_ABI 8) and CLI.md (the option for the number of threads).
 4. For M2, any change to PERFORMANCE 3 if a counter cannot keep its meaning under threads.
