@@ -1,0 +1,1086 @@
+{
+ "purpose": "P5.0 item 4: every unsupported place that the 31 short-set tests of kirimasim-uvm-tests reach, with one diagnostic per unsupported declaration (docs/notes/p5-unsupported-declarations-proposal.md)",
+ "date": "2026-12-02",
+ "kirimasim": {
+  "build": "dev build of 8d255bf1 with the change of the proposal (branch proto/p5-diag); the change is in the commit that follows this record",
+  "version": "kirimasim 0.4.0 (commit 8d255bf195b3), built with AppleClang 21.0.0.21000401"
+ },
+ "suite": {
+  "repository": "kirimasim-uvm-tests",
+  "commit": "8d22fb4c9af55388152637bad5e2fa533ddac834",
+  "options": [
+   "--timescale=1ns/1ps",
+   "+incdir+<uvm>/src",
+   "-DUVM_NO_DPI",
+   "<uvm>/src/uvm_pkg.sv",
+   "<test>.sv"
+  ]
+ },
+ "by_mechanism": {
+  "associative array": 62,
+  "std::process": 92,
+  "unsupported: managed event class property (not imp": 5,
+  "unpacked struct type": 2,
+  "std::semaphore": 8,
+  "unsupported: associative element of this type (not": 1,
+  "std::mailbox": 6
+ },
+ "places": [
+  {
+   "file": "src/base/uvm_cmdline_report.svh",
+   "line": 37,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'bit$[uvm_pkg::uvm_component]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_comparer.svh",
+   "line": 116,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_comparer::state_info_t$[uvm_pkg::uvm_object][uvm_pkg::uvm_object][uvm_pkg::uvm_recursion_policy_enum]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_comparer.svh",
+   "line": 608,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'bit$[uvm_pkg::uvm_object][uvm_pkg::uvm_object]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_component.svh",
+   "line": 1573,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_phase$[uvm_pkg::uvm_phase]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_component.svh",
+   "line": 1577,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_component.svh",
+   "line": 1585,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_component$[string]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_component.svh",
+   "line": 1586,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_component$[uvm_pkg::uvm_component]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_component.svh",
+   "line": 1603,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_tr_stream$[string][string]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_component.svh",
+   "line": 1604,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_recorder$[uvm_pkg::uvm_transaction]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_component.svh",
+   "line": 3561,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_component.svh",
+   "line": 3563,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_component.svh",
+   "line": 3564,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_component.svh",
+   "line": 3566,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_component.svh",
+   "line": 3577,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_component.svh",
+   "line": 3579,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_copier.svh",
+   "line": 70,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_policy::recursion_state_e$[uvm_pkg::uvm_object][uvm_pkg::uvm_object][uvm_pkg::uvm_recursion_policy_enum]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_event.svh",
+   "line": 52,
+   "mechanism": "unsupported: managed event class property (not imp",
+   "diagnostic": "unsupported: managed event class property (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_links.svh",
+   "line": 135,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_links.svh",
+   "line": 138,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_links.svh",
+   "line": 139,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_links.svh",
+   "line": 141,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_links.svh",
+   "line": 147,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_links.svh",
+   "line": 149,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_links.svh",
+   "line": 300,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_links.svh",
+   "line": 302,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_links.svh",
+   "line": 303,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_links.svh",
+   "line": 305,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_links.svh",
+   "line": 311,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_links.svh",
+   "line": 313,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_misc.svh",
+   "line": 96,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'int unsigned$[string]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_misc.svh",
+   "line": 97,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'int unsigned$[string]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_objection.svh",
+   "line": 51,
+   "mechanism": "unsupported: managed event class property (not imp",
+   "diagnostic": "unsupported: managed event class property (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_objection.svh",
+   "line": 52,
+   "mechanism": "unsupported: managed event class property (not imp",
+   "diagnostic": "unsupported: managed event class property (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_objection.svh",
+   "line": 53,
+   "mechanism": "unsupported: managed event class property (not imp",
+   "diagnostic": "unsupported: managed event class property (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_objection.svh",
+   "line": 83,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'int$[uvm_pkg::uvm_object]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_objection.svh",
+   "line": 84,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'int$[uvm_pkg::uvm_object]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_objection.svh",
+   "line": 85,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'time$[uvm_pkg::uvm_object]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_objection.svh",
+   "line": 86,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_objection_events$[uvm_pkg::uvm_object]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_objection.svh",
+   "line": 110,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'std::process$[uvm_pkg::uvm_object]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_objection.svh",
+   "line": 125,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_objection_context_object$[uvm_pkg::uvm_object]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_objection.svh",
+   "line": 132,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_objection_context_object$[uvm_pkg::uvm_object]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_objection.svh",
+   "line": 459,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_objection.svh",
+   "line": 460,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_objection.svh",
+   "line": 776,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_objection.svh",
+   "line": 777,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_objection.svh",
+   "line": 832,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_objection.svh",
+   "line": 842,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_packer.svh",
+   "line": 65,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_object$[int]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_phase.svh",
+   "line": 459,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_phase.svh",
+   "line": 483,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'bit$[uvm_pkg::uvm_phase]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_phase.svh",
+   "line": 484,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'bit$[uvm_pkg::uvm_phase]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_phase.svh",
+   "line": 2045,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_phase_hopper.svh",
+   "line": 477,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_phase_hopper.svh",
+   "line": 689,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_phase_hopper.svh",
+   "line": 690,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_phase_hopper.svh",
+   "line": 691,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_phase_hopper.svh",
+   "line": 732,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_policy.svh",
+   "line": 51,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_pool.svh",
+   "line": 54,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_pool::T$[uvm_pkg::uvm_pool::KEY]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_port_base.svh",
+   "line": 266,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_port_base::this_type$[string]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_port_base.svh",
+   "line": 267,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_port_base::this_type$[string]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_port_base.svh",
+   "line": 272,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_port_base::this_type$[string]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_printer.svh",
+   "line": 150,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_policy::recursion_state_e$[uvm_pkg::uvm_object][uvm_pkg::uvm_recursion_policy_enum]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_printer.svh",
+   "line": 339,
+   "mechanism": "unpacked struct type",
+   "diagnostic": "unsupported: type 'struct{int level;string name;string type_name;string size;string val;}uvm_pkg::s$6' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_process_guard_base.svh",
+   "line": 85,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_process_guard_base.svh",
+   "line": 86,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_process_guard_base.svh",
+   "line": 94,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_process_guard_base.svh",
+   "line": 102,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_process_guard_base.svh",
+   "line": 103,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_process_guard_base.svh",
+   "line": 104,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_process_guard_base.svh",
+   "line": 108,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_process_guard_base.svh",
+   "line": 109,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_process_guard_base.svh",
+   "line": 110,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_process_guard_base.svh",
+   "line": 114,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_process_guard_base.svh",
+   "line": 117,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_process_guard_base.svh",
+   "line": 118,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_process_guard_base.svh",
+   "line": 135,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_process_guard_base.svh",
+   "line": 148,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_process_guard_base.svh",
+   "line": 150,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_process_guard_base.svh",
+   "line": 152,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_recorder.svh",
+   "line": 116,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_policy::recursion_state_e$[uvm_pkg::uvm_object][uvm_pkg::uvm_recursion_policy_enum]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_recorder.svh",
+   "line": 235,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_recorder.svh",
+   "line": 256,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_recorder.svh",
+   "line": 258,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_recorder.svh",
+   "line": 262,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_recorder.svh",
+   "line": 264,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_report_handler.svh",
+   "line": 80,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_id_verbosities_array$[uvm_pkg::uvm_severity]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_report_handler.svh",
+   "line": 84,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_action$[uvm_pkg::uvm_severity]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_report_handler.svh",
+   "line": 85,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_id_actions_array$[uvm_pkg::uvm_severity]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_report_handler.svh",
+   "line": 89,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_sev_override_array$[string]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_report_handler.svh",
+   "line": 94,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::UVM_FILE$[uvm_pkg::uvm_severity]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_report_handler.svh",
+   "line": 95,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_id_file_array$[uvm_pkg::uvm_severity]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_report_message.svh",
+   "line": 560,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_report_message.svh",
+   "line": 563,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_report_message.svh",
+   "line": 565,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_report_message.svh",
+   "line": 567,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_report_message.svh",
+   "line": 571,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_report_message.svh",
+   "line": 573,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_resource_base.svh",
+   "line": 212,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_resource_types::access_t$[string]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_resource_pool.svh",
+   "line": 148,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_resource_pool::table_q_t$[string]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_resource_pool.svh",
+   "line": 149,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_resource_pool::table_q_t$[uvm_pkg::uvm_resource_base]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_resource_pool.svh",
+   "line": 560,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_resource_pool.svh",
+   "line": 562,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_resource_pool.svh",
+   "line": 563,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_resource_pool.svh",
+   "line": 567,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_resource_pool.svh",
+   "line": 568,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_root.svh",
+   "line": 494,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_tr_database.svh",
+   "line": 71,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'bit$[uvm_pkg::uvm_tr_stream]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_tr_database.svh",
+   "line": 122,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_tr_database.svh",
+   "line": 125,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_tr_database.svh",
+   "line": 127,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_tr_database.svh",
+   "line": 139,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_tr_database.svh",
+   "line": 141,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_tr_stream.svh",
+   "line": 61,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'bit$[uvm_pkg::uvm_recorder]' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_tr_stream.svh",
+   "line": 327,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_tr_stream.svh",
+   "line": 330,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_tr_stream.svh",
+   "line": 332,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_tr_stream.svh",
+   "line": 347,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/base/uvm_tr_stream.svh",
+   "line": 349,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/reg/uvm_mem.svh",
+   "line": 70,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'bit$[uvm_pkg::uvm_reg_map]' (not implemented yet)"
+  },
+  {
+   "file": "src/reg/uvm_mem.svh",
+   "line": 78,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'bit$[uvm_pkg::uvm_vreg]' (not implemented yet)"
+  },
+  {
+   "file": "src/reg/uvm_reg.svh",
+   "line": 109,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'bit$[uvm_pkg::uvm_reg_map]' (not implemented yet)"
+  },
+  {
+   "file": "src/reg/uvm_reg.svh",
+   "line": 113,
+   "mechanism": "std::semaphore",
+   "diagnostic": "unsupported: type 'std::semaphore' (not implemented yet)"
+  },
+  {
+   "file": "src/reg/uvm_reg.svh",
+   "line": 114,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/reg/uvm_reg.svh",
+   "line": 701,
+   "mechanism": "std::semaphore",
+   "diagnostic": "unsupported: type 'std::semaphore' (not implemented yet)"
+  },
+  {
+   "file": "src/reg/uvm_reg.svh",
+   "line": 707,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/reg/uvm_reg_backdoor.svh",
+   "line": 162,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'std::process$[uvm_pkg::uvm_object]' (not implemented yet)"
+  },
+  {
+   "file": "src/reg/uvm_reg_block.svh",
+   "line": 55,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_reg_block$[int unsigned]' (not implemented yet)"
+  },
+  {
+   "file": "src/reg/uvm_reg_block.svh",
+   "line": 56,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_reg$[int unsigned]' (not implemented yet)"
+  },
+  {
+   "file": "src/reg/uvm_reg_block.svh",
+   "line": 57,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_vreg$[int unsigned]' (not implemented yet)"
+  },
+  {
+   "file": "src/reg/uvm_reg_block.svh",
+   "line": 58,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_mem$[int unsigned]' (not implemented yet)"
+  },
+  {
+   "file": "src/reg/uvm_reg_block.svh",
+   "line": 59,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'bit$[uvm_pkg::uvm_reg_map]' (not implemented yet)"
+  },
+  {
+   "file": "src/reg/uvm_reg_block.svh",
+   "line": 69,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'string$[string]' (not implemented yet)"
+  },
+  {
+   "file": "src/reg/uvm_reg_block.svh",
+   "line": 78,
+   "mechanism": "unsupported: managed event class property (not imp",
+   "diagnostic": "unsupported: managed event class property (not implemented yet)"
+  },
+  {
+   "file": "src/reg/uvm_reg_field.svh",
+   "line": 65,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_reg_data_t$[string]' (not implemented yet)"
+  },
+  {
+   "file": "src/reg/uvm_reg_map.svh",
+   "line": 120,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_reg_addr_t$[uvm_pkg::uvm_reg_map]' (not implemented yet)"
+  },
+  {
+   "file": "src/reg/uvm_reg_map.svh",
+   "line": 121,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'string$[uvm_pkg::uvm_reg_map]' (not implemented yet)"
+  },
+  {
+   "file": "src/reg/uvm_reg_map.svh",
+   "line": 123,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_reg_map_info$[uvm_pkg::uvm_reg]' (not implemented yet)"
+  },
+  {
+   "file": "src/reg/uvm_reg_map.svh",
+   "line": 124,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_reg_map_info$[uvm_pkg::uvm_mem]' (not implemented yet)"
+  },
+  {
+   "file": "src/reg/uvm_reg_map.svh",
+   "line": 126,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_reg$[uvm_pkg::uvm_reg_addr_t]' (not implemented yet)"
+  },
+  {
+   "file": "src/reg/uvm_reg_map.svh",
+   "line": 129,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_reg$[uvm_pkg::uvm_reg_addr_t]' (not implemented yet)"
+  },
+  {
+   "file": "src/reg/uvm_reg_map.svh",
+   "line": 130,
+   "mechanism": "unsupported: associative element of this type (not",
+   "diagnostic": "unsupported: associative element of this type (not implemented yet)"
+  },
+  {
+   "file": "src/reg/uvm_reg_model.svh",
+   "line": 373,
+   "mechanism": "unpacked struct type",
+   "diagnostic": "unsupported: type 'struct{string path;int offset;int size;}uvm_pkg::s$7' (not implemented yet)"
+  },
+  {
+   "file": "src/reg/uvm_reg_sequence.svh",
+   "line": 477,
+   "mechanism": "std::semaphore",
+   "diagnostic": "unsupported: type 'std::semaphore' (not implemented yet)"
+  },
+  {
+   "file": "src/reg/uvm_vreg.svh",
+   "line": 91,
+   "mechanism": "std::semaphore",
+   "diagnostic": "unsupported: type 'std::semaphore' (not implemented yet)"
+  },
+  {
+   "file": "src/seq/uvm_sequence_base.svh",
+   "line": 159,
+   "mechanism": "std::semaphore",
+   "diagnostic": "unsupported: type 'std::semaphore' (not implemented yet)"
+  },
+  {
+   "file": "src/seq/uvm_sequence_base.svh",
+   "line": 168,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'int$[int]' (not implemented yet)"
+  },
+  {
+   "file": "src/seq/uvm_sequence_base.svh",
+   "line": 170,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'bit$[uvm_pkg::uvm_sequence_base]' (not implemented yet)"
+  },
+  {
+   "file": "src/seq/uvm_sequence_base.svh",
+   "line": 187,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/seq/uvm_sequence_base.svh",
+   "line": 188,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/seq/uvm_sequence_base.svh",
+   "line": 201,
+   "mechanism": "std::semaphore",
+   "diagnostic": "unsupported: type 'std::semaphore' (not implemented yet)"
+  },
+  {
+   "file": "src/seq/uvm_sequence_base.svh",
+   "line": 309,
+   "mechanism": "std::semaphore",
+   "diagnostic": "unsupported: type 'std::semaphore' (not implemented yet)"
+  },
+  {
+   "file": "src/seq/uvm_sequence_base.svh",
+   "line": 366,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/seq/uvm_sequence_base.svh",
+   "line": 422,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/seq/uvm_sequence_base.svh",
+   "line": 425,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/seq/uvm_sequence_base.svh",
+   "line": 430,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/seq/uvm_sequence_base.svh",
+   "line": 433,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/seq/uvm_sequence_base.svh",
+   "line": 487,
+   "mechanism": "std::semaphore",
+   "diagnostic": "unsupported: type 'std::semaphore' (not implemented yet)"
+  },
+  {
+   "file": "src/seq/uvm_sequence_base.svh",
+   "line": 491,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/seq/uvm_sequence_base.svh",
+   "line": 935,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/seq/uvm_sequence_base.svh",
+   "line": 972,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/seq/uvm_sequence_base.svh",
+   "line": 976,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/seq/uvm_sequence_base.svh",
+   "line": 984,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/seq/uvm_sequence_base.svh",
+   "line": 985,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/seq/uvm_sequence_base.svh",
+   "line": 986,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/seq/uvm_sequencer_base.svh",
+   "line": 68,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'bit$[int]' (not implemented yet)"
+  },
+  {
+   "file": "src/seq/uvm_sequencer_base.svh",
+   "line": 71,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_sequence_base$[int]' (not implemented yet)"
+  },
+  {
+   "file": "src/seq/uvm_sequencer_base.svh",
+   "line": 146,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'uvm_pkg::uvm_sequence_process_wrapper$[uvm_pkg::uvm_phase]' (not implemented yet)"
+  },
+  {
+   "file": "src/seq/uvm_sequencer_base.svh",
+   "line": 1523,
+   "mechanism": "std::process",
+   "diagnostic": "unsupported: type 'std::process' (not implemented yet)"
+  },
+  {
+   "file": "src/tlm1/uvm_tlm_fifos.svh",
+   "line": 65,
+   "mechanism": "std::mailbox",
+   "diagnostic": "unsupported: type 'std::mailbox#(uvm_pkg::uvm_tlm_fifo::T)' (not implemented yet)"
+  },
+  {
+   "file": "src/tlm1/uvm_tlm_fifos.svh",
+   "line": 68,
+   "mechanism": "associative array",
+   "diagnostic": "unsupported: variable of type 'bit$[std::process]' (not implemented yet)"
+  },
+  {
+   "file": "src/tlm1/uvm_tlm_fifos.svh",
+   "line": 83,
+   "mechanism": "std::mailbox",
+   "diagnostic": "unsupported: type 'std::mailbox#(uvm_pkg::uvm_tlm_fifo::T)' (not implemented yet)"
+  },
+  {
+   "file": "src/tlm1/uvm_tlm_fifos.svh",
+   "line": 103,
+   "mechanism": "std::mailbox",
+   "diagnostic": "unsupported: type 'std::mailbox#(uvm_pkg::uvm_tlm_fifo::T)' (not implemented yet)"
+  },
+  {
+   "file": "src/tlm1/uvm_tlm_fifos.svh",
+   "line": 112,
+   "mechanism": "std::mailbox",
+   "diagnostic": "unsupported: type 'std::mailbox#(uvm_pkg::uvm_tlm_fifo::T)' (not implemented yet)"
+  },
+  {
+   "file": "src/tlm1/uvm_tlm_fifos.svh",
+   "line": 150,
+   "mechanism": "std::mailbox",
+   "diagnostic": "unsupported: type 'std::mailbox#(uvm_pkg::uvm_tlm_fifo::T)' (not implemented yet)"
+  },
+  {
+   "file": "src/tlm1/uvm_tlm_fifos.svh",
+   "line": 166,
+   "mechanism": "std::mailbox",
+   "diagnostic": "unsupported: type 'std::mailbox#(uvm_pkg::uvm_tlm_fifo::T)' (not implemented yet)"
+  }
+ ]
+}
