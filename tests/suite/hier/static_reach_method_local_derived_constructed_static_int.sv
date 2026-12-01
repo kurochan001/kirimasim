@@ -1,6 +1,6 @@
 /*
 :name: static_reach_method_local_derived_constructed_static_int
-:description: an unsupported construct (associative) in a local of its methods of class target, when an object of a class derived from target is constructed; static member: static_int, which nothing reaches, costs nothing: the design runs
+:description: an unsupported construct (process) in a local of its methods of class target, when an object of a class derived from target is constructed; static member: static_int, which nothing reaches, costs nothing: the design runs
 :tags: hier class static
 :type: simulation
 :lrm: 1800-2023 6.21 8.9 8.10 26.3
@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_static_reach_matrix.py@1
+:generator: gen_static_reach_matrix.py@2
 :top_module: top
 :expected_stdout: @static_reach_method_local_derived_constructed_static_int.expected
 */
@@ -18,8 +18,8 @@ package p;
   class target;
     int y = 7;
     static int s = 1;
-    function void m(); int aa[key]; endfunction
-    static function void sm(); int aa[key]; endfunction
+    function void m(); process pr; endfunction
+    static function void sm(); process pr; endfunction
   endclass
   class derived extends target; endclass
   int x = 5;

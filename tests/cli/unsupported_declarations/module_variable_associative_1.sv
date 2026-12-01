@@ -5,6 +5,6 @@ package p;
 endpackage
 module top;
   import p::*;
-  int aa0[key];
+  int aa0[*];
   initial $display("r %0d", x);
 endmodule

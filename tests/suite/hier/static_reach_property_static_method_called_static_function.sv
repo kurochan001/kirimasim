@@ -1,6 +1,6 @@
 /*
 :name: static_reach_property_static_method_called_static_function
-:description: an unsupported construct (associative) in an instance property of class target, when a static method of target is called; static member: static_function, which nothing reaches, costs nothing: the design runs
+:description: an unsupported construct (process) in an instance property of class target, when a static method of target is called; static member: static_function, which nothing reaches, costs nothing: the design runs
 :tags: hier class static
 :type: simulation
 :lrm: 1800-2023 6.21 8.9 8.10 26.3
@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_static_reach_matrix.py@1
+:generator: gen_static_reach_matrix.py@2
 :top_module: top
 :expected_stdout: @static_reach_property_static_method_called_static_function.expected
 */
@@ -18,7 +18,7 @@ package p;
   class target;
     int y = 7;
     static function int sf(); return 1; endfunction
-    int aa[key];
+    process pr;
     function void m(); endfunction
     static function void sm(); endfunction
   endclass

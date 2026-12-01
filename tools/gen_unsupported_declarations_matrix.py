@@ -23,8 +23,9 @@ that a package variable of their type reaches; instance properties of
 classes that are constructed, each in a class of its own or all in one
 class; package variables; module variables; locals of static methods,
 each called from an initial procedure of its own), their number (one,
-two, three) and the construct (an associative array indexed by a class
-handle, a process, a mailbox). Every run ends with code 2 and exactly
+two, three) and the construct (an associative array with a wildcard
+index, a process, a mailbox; an associative array indexed by a class
+handle until P5.1 supported it on 2026-12-02). Every run ends with code 2 and exactly
 the diagnostics listed in expected.json, one at each declaration, in
 the order they are written. The cases are checked in tests/cli/ by
 tests/cli/run_unsupported_declarations_tests.py, since diagnostics of
@@ -41,12 +42,12 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "tests" / "cli" / "unsupported_declarations"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 1
+VERSION = 2
 
 # The declaration of construct i, the name it declares, and the message.
 CONSTRUCTS = {
-    "associative": ("int aa{i}[key];", "aa{i}",
-                    "unsupported: variable of type 'int$[p::key]' (not implemented yet)"),
+    "associative": ("int aa{i}[*];", "aa{i}",
+                    "unsupported: wildcard associative index (not implemented yet)"),
     "process": ("process pr{i};", "pr{i}", "unsupported: type 'std::process' (not implemented yet)"),
     "mailbox": ("mailbox mb{i};", "mb{i}",
                 "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"),

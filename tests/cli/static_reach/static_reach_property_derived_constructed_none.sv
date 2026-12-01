@@ -5,7 +5,7 @@ package p;
   class key; endclass
   class target;
     int y = 7;
-    int aa[key];
+    process pr;
     function void m(); endfunction
     static function void sm(); endfunction
   endclass

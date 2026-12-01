@@ -2,8 +2,8 @@
 package p;
   class key; endclass
   class c0;
-    int aa0[key];
-    int aa1[key];
+    int aa0[*];
+    int aa1[*];
   endclass
   int x = 5;
 endpackage

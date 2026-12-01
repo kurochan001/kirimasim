@@ -57,17 +57,18 @@ SUITE = ROOT / "tests" / "suite" / "hier"
 CLI = ROOT / "tests" / "cli" / "static_reach"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 1
+VERSION = 2
 
 # The unsupported construct: its declaration, the name it declares and the
-# diagnostic kirimasim gives for it. Associative arrays are the first
-# blocker of P5.1 (docs/notes/p5-uvm-bringup.md); when they are supported,
-# switch to a construct that stays unsupported, such as a covergroup (P5.5).
+# diagnostic kirimasim gives for it. An associative array indexed by a class
+# handle was the construct until P5.1 supported it (2026-12-02,
+# docs/notes/p5-associative-class-handles-proposal.md); the process class
+# (P5.1, checkpoint B) is the construct now. When it is supported, switch
+# to another construct that stays unsupported.
 CONSTRUCTS = {
-    "associative": ("int aa[key];", "aa",
-                    "unsupported: variable of type 'int$[p::key]' (not implemented yet)"),
+    "process": ("process pr;", "pr", "unsupported: type 'std::process' (not implemented yet)"),
 }
-CONSTRUCT = "associative"
+CONSTRUCT = "process"
 
 PLACES = ("property", "method_local")
 REACHES = ("none", "uncalled_method", "constructed", "derived_constructed", "module_handle",
@@ -170,7 +171,8 @@ def files():
                       "method_local": "    static function void sm();"
                       if reach == "static_method_called" else "    function void m();"}[place]
             line = next(i for i, l in enumerate(text, 1) if l.startswith(starts))
-            column = text[line - 1].index(f" {declared}[") + 2
+            end = "[" if "[" in CONSTRUCTS[CONSTRUCT][0] else ";"
+            column = text[line - 1].index(f" {declared}{end}") + 2
             cli[f"{name}.sv"] = "\n".join(text) + "\n"
             expected[name] = {"line": line, "column": column, "message": message}
     cli["expected.json"] = json.dumps(

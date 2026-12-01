@@ -2,10 +2,10 @@
 package p;
   class key; endclass
   class c0;
-    int aa0[key];
+    int aa0[*];
   endclass
   class c1;
-    int aa1[key];
+    int aa1[*];
   endclass
   c0 h_c0;
   c1 h_c1;

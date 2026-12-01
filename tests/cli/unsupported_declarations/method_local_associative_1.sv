@@ -2,7 +2,7 @@
 package p;
   class key; endclass
   class m;
-    static function void f0(); int aa0[key]; endfunction
+    static function void f0(); int aa0[*]; endfunction
   endclass
   int x = 5;
 endpackage
