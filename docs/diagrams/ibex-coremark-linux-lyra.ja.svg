@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 553" role="img" aria-labelledby="title description" xml:lang="ja">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">Linux での Ibex/CoreMark のシミュレーション時間（Lyra を含む）</title>
+  <desc id="description">4 状態 (2026-12-01) Icarus 14.0 devel（837b0c0e） 62.903 秒、kirimasim VM（既定） 35.332 秒、kirimasim native 16.318 秒、Lyra c5472293（既定、-O 0） 24.704 秒、Lyra c5472293（-O3） 20.878 秒. 2 状態 (2026-12-01) Verilator 5.055 devel（1 スレッド） 0.1534 秒、kirimasim VM（既定） 35.827 秒、kirimasim native 15.880 秒. Lyra には --single-unit を付けています（kirimasim もこれらのファイルに必要）。Lyra のデザインのビルド（2.6 秒、-O3 で 5.2 秒）は含みません。 Lyra には 2 状態のモードがありません。11 月 29 日の macOS の図とは機械も処理系の版も違うので、比べないでください。</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif; fill: #152a37; }
+    .heading { font-size: 25px; font-weight: 700; }
+    .sub, .date, .tick { font-size: 14px; fill: #3d5361; }
+    .group { font-size: 18px; font-weight: 700; }
+    .ratio { font-size: 14px; font-weight: 650; text-anchor: end; fill: #94332c; }
+    .row { font-size: 15px; text-anchor: end; }
+    .value { font-size: 15px; font-weight: 650; text-anchor: end; font-variant-numeric: tabular-nums; }
+    .tick, .axis { text-anchor: middle; }
+    .axis { font-size: 14px; }
+    .note { font-size: 13px; fill: #3d5361; }
+    .grid { stroke: #e0e8ec; }
+    .baseline { stroke: #8ba0af; }
+    .ref { fill: #eef2f5; stroke: #8ba0af; }
+    .vm { fill: #e3eefb; stroke: #3f7cc4; }
+    .native { fill: #fbe6e4; stroke: #c4473f; }
+    .lyra { fill: #efe8fb; stroke: #7a52c4; }
+  </style>
+  <rect x="1" y="1" width="1038" height="551" rx="18" fill="#fff" stroke="#e0e8ec"/>
+  <text x="30" y="42" class="heading">Linux での Ibex/CoreMark のシミュレーション時間（Lyra を含む）</text>
+  <text x="30" y="70" class="sub">CoreMark 1 反復 · 433,198 サイクル · 6 回の中央値 · AMD Ryzen 9 7950X（WSL2） · kirimasim e5337f09</text>
+  <text x="1002" y="108" class="ratio">Icarus 14 比　kirimasim VM 1.78 倍 · native 3.85 倍 · Lyra 2.55 倍 · Lyra -O3 3.01 倍</text>
+  <text x="30" y="108" class="group">4 状態</text>
+  <text x="151" y="108" class="date">2026-12-01</text>
+  <path class="grid" d="M 310 118 V 274"/>
+  <path class="grid" d="M 457 118 V 274"/>
+  <path class="grid" d="M 604 118 V 274"/>
+  <path class="grid" d="M 751 118 V 274"/>
+  <path class="grid" d="M 898 118 V 274"/>
+  <text x="297" y="140" class="row">Icarus 14.0 devel（837b0c0e）</text>
+  <rect x="310" y="124" width="558.41" height="21" rx="3" class="ref"/>
+  <text x="1002" y="140" class="value">62.903 秒</text>
+  <text x="297" y="172" class="row">kirimasim VM（既定）</text>
+  <rect x="310" y="156" width="521.58" height="21" rx="3" class="vm"/>
+  <text x="1002" y="172" class="value">35.332 秒</text>
+  <text x="297" y="204" class="row">kirimasim native</text>
+  <rect x="310" y="188" width="472.26" height="21" rx="3" class="native"/>
+  <text x="1002" y="204" class="value">16.318 秒</text>
+  <text x="297" y="236" class="row">Lyra c5472293（既定、-O 0）</text>
+  <rect x="310" y="220" width="498.74" height="21" rx="3" class="lyra"/>
+  <text x="1002" y="236" class="value">24.704 秒</text>
+  <text x="297" y="268" class="row">Lyra c5472293（-O3）</text>
+  <rect x="310" y="252" width="487.99" height="21" rx="3" class="lyra"/>
+  <text x="1002" y="268" class="value">20.878 秒</text>
+  <text x="1002" y="315" class="ratio">native は Verilator devel の 0.966% · VM の 2.26 倍</text>
+  <text x="30" y="315" class="group">2 状態</text>
+  <text x="151" y="315" class="date">2026-12-01</text>
+  <path class="grid" d="M 310 325 V 417"/>
+  <path class="grid" d="M 457 325 V 417"/>
+  <path class="grid" d="M 604 325 V 417"/>
+  <path class="grid" d="M 751 325 V 417"/>
+  <path class="grid" d="M 898 325 V 417"/>
+  <text x="297" y="347" class="row">Verilator 5.055 devel（1 スレッド）</text>
+  <rect x="310" y="331" width="174.33" height="21" rx="3" class="ref"/>
+  <text x="1002" y="347" class="value">0.1534 秒</text>
+  <text x="297" y="379" class="row">kirimasim VM（既定）</text>
+  <rect x="310" y="363" width="522.47" height="21" rx="3" class="vm"/>
+  <text x="1002" y="379" class="value">35.827 秒</text>
+  <text x="297" y="411" class="row">kirimasim native</text>
+  <rect x="310" y="395" width="470.52" height="21" rx="3" class="native"/>
+  <text x="1002" y="411" class="value">15.880 秒</text>
+  <path class="baseline" d="M 310 434 h 588"/>
+  <path class="baseline" d="M 310 434 v 6"/>
+  <text x="310" y="457" class="tick">0.01</text>
+  <path class="baseline" d="M 457 434 v 6"/>
+  <text x="457" y="457" class="tick">0.1</text>
+  <path class="baseline" d="M 604 434 v 6"/>
+  <text x="604" y="457" class="tick">1</text>
+  <path class="baseline" d="M 751 434 v 6"/>
+  <text x="751" y="457" class="tick">10</text>
+  <path class="baseline" d="M 898 434 v 6"/>
+  <text x="898" y="457" class="tick">100</text>
+  <text x="604" y="485" class="axis">実行時間（秒）· 対数目盛 · 短いほど高速</text>
+  <text x="30" y="511" class="note">Lyra には --single-unit を付けています（kirimasim もこれらのファイルに必要）。Lyra のデザインのビルド（2.6 秒、-O3 で 5.2 秒）は含みません。</text>
+  <text x="30" y="533" class="note">Lyra には 2 状態のモードがありません。11 月 29 日の macOS の図とは機械も処理系の版も違うので、比べないでください。</text>
+</svg>

@@ -392,6 +392,8 @@ On one Ibex/CoreMark iteration on November 29, the four-state VM ran at **2.14×
 
 On Linux (AMD Ryzen 9 7950X under WSL2) on December 1, `main` at `e5337f09` ran four-state native at **3.75×** Icarus 14.0 devel speed and two-state native at **0.944%** of single-threaded Verilator 5.055 devel speed. Lyra at `c5472293` needs `--single-unit` for these files, as kirimasim does; with it, in a second session, four-state Lyra ran at **2.55×** Icarus speed at its defaults and **3.01×** with `-O3`, against **3.85×** for kirimasim native. [Linux measurements with Lyra](docs/BENCHMARKS.md#ibex-coremark-linux-lyra)
 
+[![Ibex/CoreMark wall time for one iteration on Linux on December 1. Four-state Icarus 14, kirimasim VM and native, and Lyra at its defaults and with -O3, all Lyra forms with --single-unit; two-state single-threaded Verilator 5.055 devel and kirimasim VM and native.](docs/diagrams/ibex-coremark-linux-lyra.svg)](docs/BENCHMARKS.md#ibex-coremark-linux-lyra-single-unit)
+
 ## Contributions
 
 The project currently accepts **specification proposals and issues**, with
