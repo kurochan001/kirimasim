@@ -2,7 +2,7 @@
 
 [日本語](slang-fork-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-02. Base `0444094d`. Status: **proposed, not yet approved.** The maintainer asked on 2026-12-02 whether kirimasim may fork slang so that frontend fixes come sooner, and asked that the proposal also say what happens to a patch that upstream does not take. Until it is approved, slang stays unmodified at its pin, and nothing below is in force. This note changes no file outside itself.
+Date: 2026-12-02. Base `0444094d`. Status: **approved on 2026-12-02**, with the recommended choice of each decision ([approval](#approval)). The maintainer asked on 2026-12-02 whether kirimasim may fork slang so that frontend fixes come sooner, and asked that the proposal also say what happens to a patch that upstream does not take. The rules are in force from that date and are stated in CLAUDE.md, "Patches to slang"; no patch is applied yet ([ledger](slang-patches.md)).
 
 ## Summary
 
@@ -107,6 +107,21 @@ Records of the past (`docs/history/`, the update notes, the CHANGELOG entries al
 | 4 | Pull requests: send one for each patch after reading it, or report by issue only | Issue always; a pull request when the maintainer has read the patch. The fork removes the hurry, so reading can wait for a good time. |
 | 5 | Creating `kurochan001/slang` on GitHub | The maintainer creates it when the first patch is ready |
 | 6 | The nightly patch step and the ledger check | With the first patch |
+
+<a id="approval"></a>
+
+## Approval
+
+The maintainer approved the proposal on 2026-12-02 by answering "おすすめで" (the recommended choices) to section 4:
+
+1. The policy of section 2 is adopted.
+2. A patch without an answer is decided 90 days after it entered.
+3. At most 5 patches may stay after a decline or past their deadline.
+4. Each patch is reported by an issue; a pull request follows when the maintainer has read the patch.
+5. The maintainer creates `kurochan001/slang` when the first patch is ready.
+6. The nightly patch step and the ledger check come with the first patch.
+
+Applied the same day: the texts of section 3, except THIRD_PARTY_NOTICES and the URL in `cmake/Dependencies.cmake`, which change with the first patch; `cmake/Dependencies.cmake` got its comments and the variables `KIRIMASIM_SLANG_REPOSITORY` and `KIRIMASIM_SLANG_UPSTREAM_BASE`; the ledger was created empty.
 
 ## 5. What does not change
 

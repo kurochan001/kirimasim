@@ -17,8 +17,10 @@ Source and saved SIR enter at different points and share the same execution path
 
 ![SystemVerilog lowering and saved SIR meet at verification. The VM and generated C++ use the shared kernel.](diagrams/execution-tiers.svg)
 
-slang is used unmodified, as a library pinned to one commit. Fixes go
-upstream.
+slang is used as a library pinned to one commit. Fixes go upstream; while
+one waits there, it may be applied as a patch from the fork, under the
+[approved rules](notes/slang-fork-proposal.md). The [ledger](notes/slang-patches.md)
+lists every patch in the pinned build; none is applied now.
 
 ## Phase P2: SIR v1 before tier 2
 

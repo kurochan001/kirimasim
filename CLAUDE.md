@@ -6,7 +6,7 @@
 
 ## Purpose of the project
 
-kirimasim is an open-source SystemVerilog simulator. It takes 4 states (0, 1, X, Z) as the default and, while keeping scheduling exactly as IEEE 1800-2023 says (every region of the time slot and the reference algorithm), aims at practical speed. The front end uses slang unmodified at a pinned version; through the intermediate representation SIR, an interpreter (tier 1) and C++ generation (tier 2) run sharing one execution kernel. P1 (the first execution tier) was judged complete on 2026-11-15 at `241e6aaf`: `front` lowers a broad subset of SystemVerilog to SIR, the kernel holds a scheduler with every region, and tier 1 runs designs by interpreting SIR directly. P2 fixed SIR v1 and the runtime boundary. P3 completed tier 2 C++ generation for eligible RTL in 0.3.0. P4, complete in 0.4.0, lets generated code and the VM call each other across waits and evaluates eligible static islands fused. The README gives the status.
+kirimasim is an open-source SystemVerilog simulator. It takes 4 states (0, 1, X, Z) as the default and, while keeping scheduling exactly as IEEE 1800-2023 says (every region of the time slot and the reference algorithm), aims at practical speed. The front end uses slang at a pinned version, upstream's or upstream's with the bug-fix patches that wait for upstream ("Patches to slang" below); through the intermediate representation SIR, an interpreter (tier 1) and C++ generation (tier 2) run sharing one execution kernel. P1 (the first execution tier) was judged complete on 2026-11-15 at `241e6aaf`: `front` lowers a broad subset of SystemVerilog to SIR, the kernel holds a scheduler with every region, and tier 1 runs designs by interpreting SIR directly. P2 fixed SIR v1 and the runtime boundary. P3 completed tier 2 C++ generation for eligible RTL in 0.3.0. P4, complete in 0.4.0, lets generated code and the VM call each other across waits and evaluates eligible static islands fused. The README gives the status.
 
 ## Rules of library dependencies
 
@@ -106,6 +106,16 @@ Changes that change, remove or loosen existing expected values (existing items o
 - Take only ideas from elsewhere, and only from papers, official documentation, the discussion in issues, and design notes written by people that contain no code. Code quoted in any of these is not taken.
 - When an idea from such a source is used, the design note says where it came from: the section of `docs/spec/` that the idea goes into names the source (as SYSTEM_TASKS.md 13 names the publication of SplitMix64), and a longer note goes in `docs/notes/` as `<topic>.md` and `<topic>.ja.md`.
 - Tests are treated the same way: do not copy the reproducing code of other projects' issues, or their test suites. Write the test anew from what the bug is.
+
+## Patches to slang (approved 2026-12-02)
+
+slang is built at a pinned commit: upstream's, or upstream's with the patches of the [ledger](docs/notes/slang-patches.md) while they wait for upstream. The grounds and the details are in the [proposal](docs/notes/slang-fork-proposal.md).
+
+- **What a patch may be:** a bug fix of slang, with its ground (a clause of the standard, or a crash or hang) and a kirimasim test that fails without it. It makes slang accept input only when the standard makes that input legal, and never makes slang accept illegal input: loosening for compatibility stays in kirimasim's options listed in CLI.md. It changes no API: kirimasim's code builds against the unpatched upstream base.
+- **Upstream:** a patch enters the pin only with an upstream issue. A pull request goes upstream only after the maintainer has read the patch, under the maintainer's name, with the use of AI stated, as slang's CONTRIBUTING.md asks. Claude Code prepares patches and pull-request texts and does not send them.
+- **Where patches live:** the fork `kurochan001/slang`, with one branch `kirimasim/<base>` and one tag `kirimasim-<base>-<n>` per pin, never moved or deleted. Each patch is one commit with `Assisted-by:`, an `Upstream:` line naming the issue or pull request, and `Reviewed-by:` once the maintainer has read it. With no patch left, the pin returns to upstream.
+- **When upstream answers:** a fix that upstream merges or makes another way drops the patch at the next pin update. A patch that upstream declines, or that has no answer within 90 days, stays only if the maintainer decides so; at most 5 patches may stay that way, and a sixth reopens this policy first.
+- **Stop and ask the maintainer** before adding the first patch, before any patch enters the pin, and before each pin update.
 
 ## Write "not confirmed" for what is not known
 

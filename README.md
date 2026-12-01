@@ -29,9 +29,11 @@ All 23 local CI checks passed at P2 exit.
 
 **P5 started on 2026-12-02.** It adds the testbench features in the approved order: an inventory of what the UVM library needs (P5.0), minimal UVM, DPI-C, constrained randomization, concurrent assertions, functional coverage and the remaining VPI. [P5 plan](docs/notes/p5-plan.md)
 
-The front end is the unmodified [slang](https://github.com/MikePopoloski/slang)
+The front end is the [slang](https://github.com/MikePopoloski/slang)
 parser and elaborator, pinned to one commit; the [dependency update
 record](docs/notes/slang-8970e0b1-update.md) covers the pinned revision.
+No patch is applied: a bug fix may be patched in only while it waits for
+upstream, and the [ledger](docs/notes/slang-patches.md) lists it.
 
 X denotes an unknown value and Z denotes high impedance; the
 [value glossary](docs/GLOSSARY.md#four-state) distinguishes four-state `logic`
@@ -96,7 +98,7 @@ execution tier directly interprets SIR. It runs a broad RTL and simple-testbench
 subset, including the documented class-object subset. It is not ready for
 production projects.
 
-The front end is unmodified slang, pinned at
+The front end is slang with no patch applied ([ledger](docs/notes/slang-patches.md)), pinned at
 [`8970e0b1e3a9a142817e62079ea3c3b22ac3def0`](cmake/Dependencies.cmake),
 a development commit after 12.2. Accepted syntax can still lack executable
 lowering; unsupported forms generally stop with a source-position diagnostic.
@@ -154,7 +156,7 @@ accepted by slang alone does not count as execution support.
 
 | Area | Implemented and verified | Remaining work |
 | --- | --- | --- |
-| Front end and RTL values | Pinned, unmodified slang; [frontend limits](docs/notes/elaboration-limits-execution.md) and [compatibility modes](docs/notes/compatibility-execution.md); modules, hierarchy, packages, generate, integral/real/string values and fixed aggregates | Unsupported lowering forms, user-defined net types and other boundaries in [P1 Support](docs/P1_SUPPORT.md) |
+| Front end and RTL values | Pinned slang, no patch applied ([ledger](docs/notes/slang-patches.md)); [frontend limits](docs/notes/elaboration-limits-execution.md) and [compatibility modes](docs/notes/compatibility-execution.md); modules, hierarchy, packages, generate, integral/real/string values and fixed aggregates | Unsupported lowering forms, user-defined net types and other boundaries in [P1 Support](docs/P1_SUPPORT.md) |
 | Scheduling and processes | All time-slot regions; procedures, automatic captures, signal/expression events, NBA/event-NBA, program execution and named-fork disable within their supported subsets | Remaining [managed-event](docs/GLOSSARY.md#managed-event)/control forms, object-dependent observers and broader clocking support |
 | Dynamic containers | Shared heap, typed SIR/VM, collection, dynamic arrays, queues, supported runtime array methods and [associative arrays with structure keys](docs/spec/SIR_SPEC.md#p2-associative-arrays-with-structure-keys); [argument-only wildcard function calls](docs/notes/wildcard-function-dependencies.md) and [static integral container observers](docs/notes/implicit-container-execution.md) | Other associative-array forms, remaining implicit sensitivity and element/storage forms in the [container inventory](docs/P1_SUPPORT.md#dynamic-container-foundation) |
 | Classes | Construction, typed fields, inheritance, direct/virtual calls, waiting tasks, casts, [explicit clocked object bodies](docs/notes/class-clocked-execution.md), [comb/latch class bodies](docs/notes/class-implicit-execution.md), blocking selected property writes and non-parameterized static properties | Property references/NBA targets, object-dependent observation, parameterized static storage and the other [class boundaries](docs/P1_SUPPORT.md#class-static-properties-and-remaining-object-boundary) |

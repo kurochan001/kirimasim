@@ -320,7 +320,7 @@ Specification entries for unimplemented representations are not support claims.
 ### Hierarchy, procedures and scheduling
 
 Modules, packages, supported interfaces/modports, generate constructs,
-parameters and source configs are elaborated by the pinned, unmodified
+parameters and source configs are elaborated by the pinned
 frontend. Broad parameterized or object-based language support is not implied.
 
 Implemented execution forms include `initial`, `always`, `always_comb`,

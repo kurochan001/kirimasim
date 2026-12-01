@@ -11,7 +11,7 @@ push to `main`. This guide does not change that policy.
 The worked trace follows existing `$countones` / `$countbits` execution at
 source `91139559`, rechecked on **2026-11-04**. It demonstrates how to find the
 implementation and evidence for a feature; adding a new system-function name
-also requires support in the pinned, unmodified slang frontend.
+also requires support in the pinned slang frontend.
 
 ## Prepare a development checkout
 
@@ -45,8 +45,9 @@ the specification amendment and obtain approval before implementing it.
 Do not decide a language rule merely from another simulator's output.
 Use the standard, approved contracts and independent reference semantics.
 Read the clean-room rules in CONTRIBUTING: do not inspect Icarus or Verilator
-implementation code or copy another project's reproducer. slang is an
-unmodified dependency; report needed frontend fixes upstream.
+implementation code or copy another project's reproducer. Report needed
+frontend fixes upstream; a fix may be patched into slang only under the
+[approved rules](notes/slang-fork-proposal.md), and the [ledger](notes/slang-patches.md) lists it.
 
 The self-written [bit-query example](examples/development/bit_queries.sv)
 has an 8-bit value containing X/Z and a 65-bit value crossing a word boundary.

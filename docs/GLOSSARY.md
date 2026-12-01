@@ -15,7 +15,7 @@ A definition does not enable an unimplemented interface.
 
 | Term | Meaning |
 | --- | --- |
-| slang | The SystemVerilog front end library (parsing, elaboration, type checks) that kirimasim uses unmodified, pinned to one commit; its [compatibility profiles](notes/compatibility-execution.md) are explicit options |
+| slang | The SystemVerilog front end library (parsing, elaboration, type checks) that kirimasim uses pinned to one commit, with only the bug-fix patches of the [ledger](notes/slang-patches.md) that wait for upstream (none now); its [compatibility profiles](notes/compatibility-execution.md) are explicit options |
 | <a id="elaboration"></a>elaboration | Building the design's instance tree, parameters and types from the sources; slang does it, with [frontend evaluation limits](REFERENCE_MANUAL.md#frontend-elaboration-limits) distinct from runtime limits |
 | `front` | kirimasim's library that runs slang and lowers its result to SIR |
 | <a id="lowering"></a>lowering | Turning slang's elaborated design into SIR instructions |
