@@ -387,6 +387,8 @@ On one Ibex/CoreMark iteration on November 29, the four-state VM ran at **2.14×
 
 [![Ibex/CoreMark wall time for one iteration. November 29 four-state VM and native with Icarus 14, and two-state VM and native with single-threaded Verilator 5.055 devel.](docs/diagrams/ibex-coremark-p3-exit.svg)](docs/BENCHMARKS.md#ibex-coremark-replay)
 
+On Linux (AMD Ryzen 9 7950X under WSL2) on December 1, `main` at `e5337f09` ran four-state native at **3.75×** Icarus 14.0 devel speed and two-state native at **0.944%** of single-threaded Verilator 5.055 devel speed. Lyra at `c5472293`, given the source files with its default options, reported the RTL files' missing time scale as an error and built nothing; kirimasim, which ran from the saved SIR, reports the same error for those files unless given `--single-unit` or `--timescale`. [Linux measurement with Lyra](docs/BENCHMARKS.md#ibex-coremark-linux-lyra)
+
 ## Contributions
 
 The project currently accepts **specification proposals and issues**, with
