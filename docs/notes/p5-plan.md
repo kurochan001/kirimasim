@@ -302,6 +302,20 @@ Proposed rule for the choice, by the first clause of each test and by the rules 
 
 The list of the 145 is kept with the private review material. The maintainer's session counts it by chapter there and publishes only the number for each milestone in this table; no test name is needed here. Today 0 of 145 are done.
 
+**Counted on 2026-12-02** (P5.0 work item 6), by the first clause of each of the 131 tests and of each of the 14 generators: 44 checks fall in P5.1's chapters and 19 in P5.4's; none falls in the chapters of P5.2, P5.3, P5.5 or P5.6; the other 82 are spread as 14, 14, 14, 14, 13 and 13 over P5.1 to P5.6.
+
+| Milestone | By chapter | Spread | Due with it |
+| --- | ---: | ---: | ---: |
+| P5.1 | 44 | 14 | 58 |
+| P5.2 | 0 | 14 | 14 |
+| P5.3 | 0 | 14 | 14 |
+| P5.4 | 19 | 14 | 33 |
+| P5.5 | 0 | 13 | 13 |
+| P5.6 | 0 | 13 | 13 |
+| Total | 63 | 82 | 145 |
+
+The shares and the number done are kept in `docs/counts.json` (`human_checks`), and the README shows the number done (`tools/readme_counts.py`).
+
 <a id="beside"></a>
 
 ## 7. Beside P5

@@ -78,5 +78,17 @@
         "reason": "Confirmed Icarus wire real extension; optional for P1."
       }
     ]
+  },
+  "human_checks": {
+    "total": 145,
+    "done": 0,
+    "by_milestone": {
+      "P5.1": 58,
+      "P5.2": 14,
+      "P5.3": 14,
+      "P5.4": 33,
+      "P5.5": 13,
+      "P5.6": 13
+    }
   }
 }
