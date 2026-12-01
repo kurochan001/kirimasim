@@ -1,0 +1,65 @@
+# P5.0: bring-up of the UVM library
+
+[日本語](p5-uvm-bringup.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
+
+Date: 2026-12-02. Base `0444094d`. This is the note of item 1 and the ledger of item 2 of the [P5.0 proposal](p5-uvm-inventory-proposal.md) (approved on 2026-11-29), carried out by work items 2 to 4 of the [P5 plan](p5-plan.md#p5-0). It records the pinned library, how the UVM suite is run against a build of kirimasim, and the first blocker of each bring-up stage on `main`. It changes nothing under `docs/spec/` and no code.
+
+## The pinned library
+
+kirimasim does not bundle, fetch or link the UVM library. The suite [kirimasim-uvm-tests](https://github.com/kurochan001/kirimasim-uvm-tests) pins it in its `third_party/uvm.lock`, fetches it with `tools/fetch_uvm.py` into `third_party/uvm/<version>/` (not committed) and checks its content. The fields of the lock file, read at the suite's commit `8d22fb4c`:
+
+| Field | Value |
+| --- | --- |
+| Release | Accellera UVM 2020.3.1, for IEEE 1800.2-2020 |
+| Repository | `https://github.com/accellera-official/uvm-core` |
+| Tag and commit | `2020.3.1`, `78c06547a2a0a29b3dc9dcafae62b75b2ff61544` |
+| Licence, as the lock file records it | Apache-2.0 |
+| Files and the SHA-256 of their content | 326, `82e9ce0de0d8dfcae0fcc68a9115b5f3c79859af78443b88a4d754ffd918fb2b` |
+
+**Licence review:** to be confirmed by the maintainer, from `LICENSE.txt` and `NOTICE.txt` of the library at the pinned commit. Until then the licence above is only what the lock file records. Since kirimasim neither bundles nor links the library, `THIRD_PARTY_NOTICES.md` does not change; committing the library would change that and needs approval first.
+
+## Running the suite against a build
+
+The suite's stages, their short sets and the language features of each stage are in its [kirimasim stages](https://github.com/kurochan001/kirimasim-uvm-tests/blob/main/docs/kirimasim-stages.md) document. From a checkout of kirimasim-uvm-tests, with the library fetched:
+
+```sh
+python3 tools/fetch_uvm.py
+python3 tools/run_kirimasim.py --kirimasim <kirimasim>/build/release/src/driver/kirimasim -j 4 \
+  --json results.json $(python3 tools/kirimasim_stages.py short)
+```
+
+The runner compiles each test as `kirimasim --timescale=1ns/1ps +incdir+<uvm>/src -DUVM_NO_DPI <uvm>/src/uvm_pkg.sv <test>.sv`, compares only the lines that begin with `UT: `, and reports a run that ends with code 2 and `error: unsupported:` as unsupported. It has no option for the seed. P5.1's checkpoints must match at seeds 1 and 73 ([P5.0 proposal](p5-uvm-inventory-proposal.md#p51s-three-checkpoints)); the runs below gave the runner, as its `--kirimasim`, a two-line shell script that runs kirimasim with `--seed=1` or `--seed=73` and the runner's arguments.
+
+These runs are local. Fetching the library in kirimasim's CI needs approval first.
+
+## The runs of 2026-12-02
+
+kirimasim 0.4.0 at `4133d0df` (`src/` is unchanged up to the base), Release, macOS arm64. [Record](../measurements/2026-12-02/uvm-bringup-0.4.0.json)
+
+- **The ten static-reach probes** of the P5.0 proposal give the same exit codes, output and diagnostics as on 0.3.0 on 2026-11-29: a class or method that nothing reaches costs nothing (v1, v2, v5, v9), a constraint that is never solved costs nothing (v4), and static storage is always lowered (v6).
+- **The 31 short-set tests of the seven stages,** at seeds 1 and 73, all end with code 2 at the same declaration, `src/base/uvm_policy.svh:51:19`: `variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)`. None reaches its run-time checks.
+- **What the declaration needs.** It is an associative array of object handles indexed by a class handle (1800-2023 7.8.3). The suite's own investigation of 2026-12-02 on 0.4.0 found that an associative array is rejected in simulation also with an integral index, as a class member and at module scope (`int values[int]`), while `parse` accepts them ([kirimasim stages](https://github.com/kurochan001/kirimasim-uvm-tests/blob/main/docs/kirimasim-stages.md)). The first blocker is therefore associative arrays as a mechanism, starting with the index kinds the library declares.
+
+## Ledger of blockers by stage
+
+For each stage, the first diagnostic that its short set meets on `main`, with the mechanism, the clause and the matrix that covers it. A row whose blocker is fixed moves to the history below, and the stage gets its next blocker.
+
+| Stage | Short-set tests | First blocker on `main` | Mechanism | IEEE 1800-2023 | Matrix |
+| --- | ---: | --- | --- | --- | --- |
+| 0 · `uvm_pkg` only | 1 | `src/base/uvm_policy.svh:51:19`, unsupported variable type `uvm_object$[uvm_object_wrapper]` | Associative arrays: a class-handle index, reached through static storage | 7.8, 7.8.3, 7.9 | None yet; written with the fix |
+| 1 · minimal `run_test` | 5 | The same | The same | The same | The same |
+| 2 · factory | 5 | The same | The same | The same | The same |
+| 3 · `config_db` | 5 | The same | The same | The same | The same |
+| 4 · sequences | 5 | The same | The same | The same | The same |
+| 5 · TLM | 5 | The same | The same | The same | The same |
+| 6 · register layer | 5 | The same | The same | The same | The same |
+
+The stage table of kirimasim-uvm-tests lists associative arrays indexed by class handles under stage 2, where the library uses them in its own code; static storage makes them a need of stage 0. That is an override with a reason in that repository, not a change here.
+
+### History
+
+None yet.
+
+## What comes next
+
+By the approved order of the [P5 plan](p5-plan.md#work-order): the static-reach matrix (work item 5), the key for counting the human checks (work item 6), the proposal for item 4 of the P5.0 proposal (one diagnostic per unsupported declaration), and then the proposal for the first blocker, associative arrays.

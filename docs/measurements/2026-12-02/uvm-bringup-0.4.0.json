@@ -1,0 +1,455 @@
+{
+ "purpose": "P5.0: the ten static-reach probes and the short sets of kirimasim-uvm-tests on 0.4.0 (P5 plan, work item 2)",
+ "date": "2026-12-02",
+ "kirimasim": {
+  "version": "kirimasim 0.4.0 (commit 4133d0dffc11), built with AppleClang 21.0.0.21000334",
+  "sha256": "2a724a2da914eb647b34b9f2b5be6ca92b59ff675a41bb63fbe612526bf1e9e9",
+  "build": "Release, from main; src/ is unchanged from 4133d0df to the head 0444094d"
+ },
+ "host": {
+  "os": "Darwin",
+  "arch": "arm64",
+  "os_version": "27.2.1"
+ },
+ "probe_command": [
+  "<kirimasim>",
+  "<probe>.sv"
+ ],
+ "probes": [
+  {
+   "name": "v1",
+   "construct_is_in": "A property of a class that nothing uses",
+   "source": "package p;\n  class never_used;\n    int aa[never_used];\n  endclass\n  int x = 5;\nendpackage\nmodule top; import p::*; initial begin $display(\"v1 %0d\", x); $finish; end endmodule\n",
+   "exit_code": 0,
+   "stdout": "v1 5",
+   "errors": [],
+   "same_as_2026_11_29": true
+  },
+  {
+   "name": "v2",
+   "construct_is_in": "A property of a class used only inside a method that is never called",
+   "source": "package p;\n  class key; endclass\n  class holder;\n    int aa[key];\n  endclass\n  class used;\n    int y = 7;\n    function void never_called(); holder h; h = new; endfunction\n  endclass\nendpackage\nmodule top; import p::*; used u; initial begin u = new; $display(\"v2 %0d\", u.y); $finish; end endmodule\n",
+   "exit_code": 0,
+   "stdout": "v2 7",
+   "errors": [],
+   "same_as_2026_11_29": true
+  },
+  {
+   "name": "v3",
+   "construct_is_in": "A property of a class that is constructed",
+   "source": "package p;\n  class key; endclass\n  class used;\n    int y = 7;\n    int aa[key];\n  endclass\nendpackage\nmodule top; import p::*; used u; initial begin u = new; $display(\"v3 %0d\", u.y); $finish; end endmodule\n",
+   "exit_code": 2,
+   "stdout": "",
+   "errors": [
+    "v3.sv:5:9: error: unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   ],
+   "same_as_2026_11_29": true
+  },
+  {
+   "name": "v4",
+   "construct_is_in": "A rand property and a constraint block in a constructed class, with no call of randomize",
+   "source": "package p;\n  class used;\n    rand int r;\n    constraint c { r < 5; }\n    int y = 7;\n  endclass\nendpackage\nmodule top; import p::*; used u; initial begin u = new; $display(\"v4 %0d\", u.y); $finish; end endmodule\n",
+   "exit_code": 0,
+   "stdout": "v4 7",
+   "errors": [],
+   "same_as_2026_11_29": true
+  },
+  {
+   "name": "v5",
+   "construct_is_in": "A call of randomize() inside a method that is never called",
+   "source": "package p;\n  class item; rand int r; constraint c { r < 5; } endclass\n  class used;\n    int y = 7;\n    function int never_called(); item i; i = new; return i.randomize(); endfunction\n  endclass\nendpackage\nmodule top; import p::*; used u; initial begin u = new; $display(\"v5 %0d\", u.y); $finish; end endmodule\n",
+   "exit_code": 0,
+   "stdout": "v5 7",
+   "errors": [],
+   "same_as_2026_11_29": true
+  },
+  {
+   "name": "v6",
+   "construct_is_in": "A property of a class that nothing uses, which also has a static property of its own class type",
+   "source": "package p;\n  class key; endclass\n  class holder;\n    int aa[key];\n    static holder inst;\n    static function holder get(); if (inst == null) inst = new; return inst; endfunction\n  endclass\n  int x = 5;\nendpackage\nmodule top; import p::*; initial begin $display(\"v6 %0d\", x); $finish; end endmodule\n",
+   "exit_code": 2,
+   "stdout": "",
+   "errors": [
+    "v6.sv:4:9: error: unsupported: variable of type 'int$[p::key]' (not implemented yet)"
+   ],
+   "same_as_2026_11_29": true
+  },
+  {
+   "name": "v7",
+   "construct_is_in": "As v6, but the static property is an int",
+   "source": "package p;\n  class key; endclass\n  class holder;\n    int aa[key];\n    static int count;\n  endclass\n  int x = 5;\nendpackage\nmodule top; import p::*; initial begin $display(\"v7 %0d\", x); $finish; end endmodule\n",
+   "exit_code": 0,
+   "stdout": "v7 5",
+   "errors": [],
+   "same_as_2026_11_29": true
+  },
+  {
+   "name": "v8",
+   "construct_is_in": "As v6, but with a static function and no static property",
+   "source": "package p;\n  class key; endclass\n  class holder;\n    int aa[key];\n    static function int f(); return 1; endfunction\n  endclass\n  int x = 5;\nendpackage\nmodule top; import p::*; initial begin $display(\"v8 %0d\", x); $finish; end endmodule\n",
+   "exit_code": 0,
+   "stdout": "v8 5",
+   "errors": [],
+   "same_as_2026_11_29": true
+  },
+  {
+   "name": "v9",
+   "construct_is_in": "A local variable of a method that is never called, in a class with a static int",
+   "source": "package p;\n  class key; endclass\n  class holder;\n    static int count;\n    function void never_called(); int aa[key]; aa.delete(); endfunction\n  endclass\n  int x = 5;\nendpackage\nmodule top; import p::*; initial begin $display(\"v9 %0d\", x); $finish; end endmodule\n",
+   "exit_code": 0,
+   "stdout": "v9 5",
+   "errors": [],
+   "same_as_2026_11_29": true
+  },
+  {
+   "name": "v10",
+   "construct_is_in": "A property of a class that nothing uses, derived from a class with a static int",
+   "source": "package p;\n  class key; endclass\n  class base; static int count; endclass\n  class derived extends base;\n    int aa[key];\n  endclass\n  int x = 5;\nendpackage\nmodule top; import p::*; initial begin $display(\"v10 %0d\", x); $finish; end endmodule\n",
+   "exit_code": 0,
+   "stdout": "v10 5",
+   "errors": [],
+   "same_as_2026_11_29": true
+  }
+ ],
+ "uvm": {
+  "library": {
+   "repository": "https://github.com/accellera-official/uvm-core",
+   "tag": "2020.3.1",
+   "commit": "78c06547a2a0a29b3dc9dcafae62b75b2ff61544",
+   "license": "Apache-2.0",
+   "content_sha256": "82e9ce0de0d8dfcae0fcc68a9115b5f3c79859af78443b88a4d754ffd918fb2b",
+   "files": 326
+  },
+  "suite": {
+   "repository": "kirimasim-uvm-tests",
+   "commit": "8d22fb4c9af55388152637bad5e2fa533ddac834",
+   "runner": "tools/run_kirimasim.py",
+   "runner_sha256": "af372ea13c2f103d6bc63d3d68bfb80c59914557b8a4c9a038e13b4ae9f6cf3a",
+   "short_sets": "python3 tools/kirimasim_stages.py short"
+  },
+  "options": [
+   "--timescale=1ns/1ps",
+   "+incdir+<uvm>/src",
+   "-DUVM_NO_DPI",
+   "<uvm>/src/uvm_pkg.sv",
+   "<test>.sv"
+  ],
+  "seeds": "the runner was given a wrapper that adds --seed=1 or --seed=73",
+  "short_set_results": {
+   "1": {
+    "u01/test_uvm_pkg_import_only_reaches_package_items": {
+     "stage": 0,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u05/test_object_rename_updates_identity": {
+     "stage": 1,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u06/test_report_server_counts_severity_and_id": {
+     "stage": 1,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u09/test_common_phases_before_run_stay_at_zero_and_run_end_shares_the_final_time": {
+     "stage": 1,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u13/test_component_run_phase_return_does_not_end_an_objection_held_phase": {
+     "stage": 1,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u13/test_test_argument_selection_creates_the_registered_test_under_the_implicit_root": {
+     "stage": 1,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u05/test_object_wrapper_follows_dynamic_type": {
+     "stage": 2,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u08/test_factory_instance_override_is_scoped": {
+     "stage": 2,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u08/test_factory_type_alias_creates_original_type": {
+     "stage": 2,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u08/test_factory_type_override_replaces_previous": {
+     "stage": 2,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u08/test_object_registry_create_uses_parent_context": {
+     "stage": 2,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u13/test_component_default_automatic_config_calls_application_during_build": {
+     "stage": 3,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "uC/test_config_db_exists_checks_scope_and_field": {
+     "stage": 3,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "uC/test_config_db_omitted_type_matches_int_without_merging_string_settings": {
+     "stage": 3,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "uC/test_configuration_and_resources_remain_accessible_at_selected_positive_times": {
+     "stage": 3,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "uC/test_resource_pool_scope_collection_includes_an_unnamed_visible_resource": {
+     "stage": 3,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u14/test_sequence_lock_blocks_other_sequence_until_unlock": {
+     "stage": 4,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u14/test_sequence_start_orders_default_hooks": {
+     "stage": 4,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u15/test_sequencer_execute_item_waits_for_driver_acknowledgement": {
+     "stage": 4,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u15/test_sequencer_try_next_item_returns_null_when_no_sequence_is_ready": {
+     "stage": 4,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "uB/test_sequence_macro_do_creates_randomizes_and_sends_item": {
+     "stage": 4,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u12/test_blocking_put_port_forwards_values_to_fifo": {
+     "stage": 5,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u12/test_tlm2_blocking_socket_forwards_payload_delay_and_read_result": {
+     "stage": 5,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u12/test_tlm_analysis_fifo_write_preserves_arrival_order": {
+     "stage": 5,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u12/test_tlm_fifo_blocking_get_waits_until_put": {
+     "stage": 5,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "uB/test_tlm_analysis_imp_decl_preserves_object_handles_and_selected_input": {
+     "stage": 5,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u18/test_reg_field_hard_reset_restores_desired_and_mirror": {
+     "stage": 6,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u18/test_reg_field_set_changes_desired_without_predicting_mirror": {
+     "stage": 6,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u18/test_reg_frontdoor_read_with_auto_predict_returns_bus_data_and_updates_mirror": {
+     "stage": 6,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u18/test_reg_frontdoor_write_with_auto_predict_updates_bus_storage_and_mirror": {
+     "stage": 6,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "uE/test_hw_reset_sequence_detects_an_incorrect_storage_reset_value": {
+     "stage": 6,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    }
+   },
+   "73": {
+    "u01/test_uvm_pkg_import_only_reaches_package_items": {
+     "stage": 0,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u05/test_object_rename_updates_identity": {
+     "stage": 1,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u06/test_report_server_counts_severity_and_id": {
+     "stage": 1,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u09/test_common_phases_before_run_stay_at_zero_and_run_end_shares_the_final_time": {
+     "stage": 1,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u13/test_component_run_phase_return_does_not_end_an_objection_held_phase": {
+     "stage": 1,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u13/test_test_argument_selection_creates_the_registered_test_under_the_implicit_root": {
+     "stage": 1,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u05/test_object_wrapper_follows_dynamic_type": {
+     "stage": 2,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u08/test_factory_instance_override_is_scoped": {
+     "stage": 2,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u08/test_factory_type_alias_creates_original_type": {
+     "stage": 2,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u08/test_factory_type_override_replaces_previous": {
+     "stage": 2,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u08/test_object_registry_create_uses_parent_context": {
+     "stage": 2,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u13/test_component_default_automatic_config_calls_application_during_build": {
+     "stage": 3,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "uC/test_config_db_exists_checks_scope_and_field": {
+     "stage": 3,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "uC/test_config_db_omitted_type_matches_int_without_merging_string_settings": {
+     "stage": 3,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "uC/test_configuration_and_resources_remain_accessible_at_selected_positive_times": {
+     "stage": 3,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "uC/test_resource_pool_scope_collection_includes_an_unnamed_visible_resource": {
+     "stage": 3,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u14/test_sequence_lock_blocks_other_sequence_until_unlock": {
+     "stage": 4,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u14/test_sequence_start_orders_default_hooks": {
+     "stage": 4,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u15/test_sequencer_execute_item_waits_for_driver_acknowledgement": {
+     "stage": 4,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u15/test_sequencer_try_next_item_returns_null_when_no_sequence_is_ready": {
+     "stage": 4,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "uB/test_sequence_macro_do_creates_randomizes_and_sends_item": {
+     "stage": 4,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u12/test_blocking_put_port_forwards_values_to_fifo": {
+     "stage": 5,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u12/test_tlm2_blocking_socket_forwards_payload_delay_and_read_result": {
+     "stage": 5,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u12/test_tlm_analysis_fifo_write_preserves_arrival_order": {
+     "stage": 5,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u12/test_tlm_fifo_blocking_get_waits_until_put": {
+     "stage": 5,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "uB/test_tlm_analysis_imp_decl_preserves_object_handles_and_selected_input": {
+     "stage": 5,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u18/test_reg_field_hard_reset_restores_desired_and_mirror": {
+     "stage": 6,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u18/test_reg_field_set_changes_desired_without_predicting_mirror": {
+     "stage": 6,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u18/test_reg_frontdoor_read_with_auto_predict_returns_bus_data_and_updates_mirror": {
+     "stage": 6,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "u18/test_reg_frontdoor_write_with_auto_predict_updates_bus_storage_and_mirror": {
+     "stage": 6,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    },
+    "uE/test_hw_reset_sequence_detects_an_incorrect_storage_reset_value": {
+     "stage": 6,
+     "status": "unsupported",
+     "reason": "variable of type 'uvm_pkg::uvm_object$[uvm_pkg::uvm_object_wrapper]' (not implemented yet)"
+    }
+   }
+  }
+ }
+}
