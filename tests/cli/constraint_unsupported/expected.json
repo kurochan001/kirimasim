@@ -389,7 +389,69 @@
   "unique_unreached": {
    "errors": [],
    "stdout": "0\n"
+  },
+  "wide_expression_derived": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 7,
+     "message": "unsupported: an expression wider than 64 bits in a constraint (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "wide_expression_handle": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 7,
+     "message": "unsupported: an expression wider than 64 bits in a constraint (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "wide_expression_member": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 7,
+     "message": "unsupported: an expression wider than 64 bits in a constraint (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "wide_expression_unreached": {
+   "errors": [],
+   "stdout": "0\n"
+  },
+  "wide_variable_derived": {
+   "errors": [
+    {
+     "column": 19,
+     "line": 6,
+     "message": "unsupported: rand variable wider than 64 bits (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "wide_variable_handle": {
+   "errors": [
+    {
+     "column": 19,
+     "line": 6,
+     "message": "unsupported: rand variable wider than 64 bits (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "wide_variable_member": {
+   "errors": [
+    {
+     "column": 19,
+     "line": 6,
+     "message": "unsupported: rand variable wider than 64 bits (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "wide_variable_unreached": {
+   "errors": [],
+   "stdout": "0\n"
   }
  },
- "generator": "gen_constraint_unsupported_matrix.py@1"
+ "generator": "gen_constraint_unsupported_matrix.py@2"
 }
