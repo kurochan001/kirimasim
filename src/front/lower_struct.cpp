@@ -417,6 +417,7 @@ Lowerer::Place Lowerer::storagePlace(Storage st) {
             }
             // An element of a class type has no reference (SIR_SPEC.md 5.8):
             // the entry is written with null when it is missing.
+            if (!sibling.receiver) throw std::logic_error("missing heap receiver in lowering");
             const Val container =
                 emit(sir::Op::LoadRef, sibling.container, {sibling.receiver->op}, sl);
             std::vector<sir::Operand> find{container.op};
@@ -668,7 +669,7 @@ void Lowerer::assignAggregate(Storage dst, const ast::Type& t, const ast::Expres
     out.emplace_back(std::move(p), v);
 }
 
-void Lowerer::copyAggregate(Storage dst, Storage src, const ast::Type& t, Stores& out,
+void Lowerer::copyAggregate(Storage dst, const Storage& src, const ast::Type& t, Stores& out,
                             slang::SourceLocation sl) {
     const ast::Type& ct = t.getCanonicalType();
     if (const ast::UnpackedStructType* st = unpackedStruct(ct)) {
@@ -694,14 +695,15 @@ void Lowerer::copyAggregate(Storage dst, Storage src, const ast::Type& t, Stores
         return;
     }
     if (ct.kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
-        copyArrayStorage(std::move(dst), std::move(src), out, sl);
+        copyArrayStorage(std::move(dst), src, out, sl);
         return;
     }
     const Val v = snapshotValue(loadStorage(src, sl), sl);
     out.emplace_back(storagePlace(std::move(dst)), v);
 }
 
-void Lowerer::copyArrayStorage(Storage dst, Storage src, Stores& out, slang::SourceLocation sl) {
+void Lowerer::copyArrayStorage(Storage dst, const Storage& src, Stores& out,
+                               slang::SourceLocation sl) {
     // The prefix may contain runtime indices, evaluated once by storageOf.
     // Walk the remaining dimensions from each side's own left bound (7.6).
     const std::vector<sir::ArrayDim> td = dimsOf(storageBase(dst));

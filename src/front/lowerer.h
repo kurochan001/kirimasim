@@ -827,7 +827,7 @@ public:
     /// The constant element indices of s; reported when they are not.
     std::vector<std::int64_t> fixedIndices(const Storage& s, slang::SourceLocation sl);
     /// Copy remaining array dimensions while retaining evaluated prefixes.
-    void copyArrayStorage(Storage dst, Storage src, Stores& out, slang::SourceLocation sl);
+    void copyArrayStorage(Storage dst, const Storage& src, Stores& out, slang::SourceLocation sl);
     /// The element of an unpacked array named by base and indices, its
     /// indices evaluated in order.
     Place arrayElementPlace(const ast::Expression& base,
@@ -960,7 +960,7 @@ public:
     void assignAggregate(Storage dst, const ast::Type& t, const ast::Expression& rhs, Stores& out,
                          slang::SourceLocation sl);
     /// Copies the leaves of type t at src to those at dst.
-    void copyAggregate(Storage dst, Storage src, const ast::Type& t, Stores& out,
+    void copyAggregate(Storage dst, const Storage& src, const ast::Type& t, Stores& out,
                        slang::SourceLocation sl);
     /// The single values of the leaves of type t at s, in order (3.14).
     void storageValues(const Storage& s, const ast::Type& t, std::vector<Val>& out,

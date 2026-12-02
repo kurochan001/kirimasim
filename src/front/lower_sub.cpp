@@ -417,7 +417,7 @@ Val Lowerer::lowerProcessMethod(const ast::CallExpression& call, const ast::Subr
                                 slang::SourceLocation sl) {
     const std::string_view name = sym.name;
     const auto args = call.arguments();
-    const Val none{Operand::temp(sir::TempId{0}), sir::voidType()};
+    Val none{Operand::temp(sir::TempId{0}), sir::voidType()};
     const auto process =
         sir::classType(classOf(sym.getParentScope()->asSymbol().as<ast::ClassType>()));
     if (name == "self") return emit(Op::ProcessSelf, process, {}, sl);
@@ -461,7 +461,7 @@ Val Lowerer::lowerSyncMethod(const ast::CallExpression& call, const ast::Subrout
                              std::optional<sir::ClassId> construction, slang::SourceLocation sl) {
     const std::string_view name = sym.name;
     const auto args = call.arguments();
-    const Val none{Operand::temp(sir::TempId{0}), sir::voidType()};
+    Val none{Operand::temp(sir::TempId{0}), sir::voidType()};
     const auto& owner = sym.getParentScope()->asSymbol().as<ast::ClassType>();
     const auto cls = classOf(owner);
     const auto handleType = sir::classType(cls);

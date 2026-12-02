@@ -222,6 +222,7 @@ void Lowerer::discoverClasses(const ast::RootSymbol& root) {
                     runtimeClassUse_ = sl;
                 classOf(t);
             } catch (const Unsupported&) {
+                return;  // Reported where it was found; discovery goes on.
             }
             return;
         }

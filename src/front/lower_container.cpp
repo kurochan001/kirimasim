@@ -601,6 +601,7 @@ std::optional<Val> Lowerer::lowerContainerMethod(const ast::CallExpression& call
         const auto st = storageOf(self, sl);
         if (!st) unsupported(sl, "method of this container of unpacked structures");
         std::vector<Storage> members;
+        members.reserve(leafCount(*record));
         for (std::uint32_t k = 0; k < leafCount(*record); ++k)
             members.push_back(leafAt(*st, k));
         if (associative) return lowerAssociativeMethod(call, self, sl, &members);
@@ -667,7 +668,7 @@ Val Lowerer::lowerAssociativeMethod(const ast::CallExpression& call, const ast::
     const auto parts = design_.typeEntry(type.detail).keyParts;
     const auto& index = *self.type->getCanonicalType().as<ast::AssociativeArrayType>().indexType;
     const Type result = call.type->isVoid() ? sir::voidType() : typeOf(*call.type, sl);
-    const Val none{Operand::temp(sir::TempId{0}), sir::voidType()};
+    Val none{Operand::temp(sir::TempId{0}), sir::voidType()};
     // assoc.find with the receiver's value and the key an argument gives.
     const auto find = [&](const ast::Expression& key) {
         std::vector<Operand> operands{selfValue().op};
@@ -766,7 +767,7 @@ Val Lowerer::lowerStructQueueMethod(const ast::CallExpression& call,
                                     const std::vector<Storage>& members, slang::SourceLocation sl) {
     const auto args = call.arguments();
     const std::string_view name = call.getSubroutineName();
-    const Val none{Operand::temp(sir::TempId{0}), sir::voidType()};
+    Val none{Operand::temp(sir::TempId{0}), sir::voidType()};
     if (name == "size" && args.size() == 1)
         return coerce(
             emit(Op::ContainerSize, sir::u2(64), {loadStorage(members.front(), sl).op}, sl),
@@ -797,6 +798,7 @@ Val Lowerer::lowerStructQueueMethod(const ast::CallExpression& call,
             if (index) operands.push_back(index->op);
             emitVoid(index ? Op::QueueErase : Op::ContainerClear, std::move(operands), sl);
         } else if (name == "insert") {
+            if (!index) throw std::logic_error("insert without an index");
             operands.push_back(index->op);
             operands.push_back(snapshotValue(coerce(values[k], element, sl), sl).op);
             emitVoid(Op::QueueInsert, std::move(operands), sl);

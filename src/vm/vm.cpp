@@ -4742,6 +4742,7 @@ private:
     }
     static std::vector<kernel::KeyPart> keyParts(const sir::TypeEntry& desc) {
         std::vector<kernel::KeyPart> parts;
+        parts.reserve(desc.keyParts.size());
         for (const auto part : desc.keyParts)
             parts.push_back({part.width, sir::isSigned(part), part.kind == sir::TypeKind::String,
                              sir::isClass(part)});
