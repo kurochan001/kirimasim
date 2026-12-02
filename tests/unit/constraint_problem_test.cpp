@@ -197,6 +197,37 @@ TEST(ConstraintProblem, RowsFollowTheirWidthsSignsAndSmtLibDivision) {
     EXPECT_EQ(out[inside], 1U);  // -1 in [-2:2]
 }
 
+TEST(ConstraintProblem, VariablesNoConstraintReadsAreDrawnApartWithoutASolver) {
+    // A 64-bit and a 32-bit variable no constraint reads, and the example
+    // of 18.5.9: the rest stays exact, with no solver.
+    Builder b;
+    b.variable(64);
+    const auto a = b.variable(1);
+    b.variable(32);
+    const auto x = b.variable(2);
+    b.require(b.op(CO::Implies, 1, {a, b.op(CO::Eq, 1, {x, b.constant(2, 0)})}));
+    Rng rng{31};
+    std::uint64_t ones = 0, changes = 0, previous = 0;
+    const std::uint64_t n = 4000;
+    for (std::uint64_t i = 0; i < n; ++i) {
+        const auto c = choose(b.p, rng, nullptr);
+        ASSERT_EQ(c.status, Choice::Status::Chosen);
+        ASSERT_EQ(c.values.size(), 4U);
+        if (c.values[1] == 1) EXPECT_EQ(c.values[3], 0U);
+        ones += c.values[1];
+        changes += c.values[0] != previous;
+        previous = c.values[0];
+        EXPECT_LT(c.values[2], std::uint64_t{1} << 32);
+    }
+    expectNear(ones, n, 1.0 / 5);
+    EXPECT_GE(changes, n - 1);
+    // With more constrained bits than the bound and no solver: NoSolver.
+    Builder w;
+    const auto y = w.variable(32);
+    w.require(w.op(CO::Lt, 1, {y, w.constant(32, 7)}));
+    EXPECT_EQ(choose(w.p, rng, nullptr).status, Choice::Status::NoSolver);
+}
+
 TEST(ConstraintProblem, UniformIndicesCoverEveryValueAlike) {
     Rng rng{2026};
     std::vector<std::uint64_t> counts(3);

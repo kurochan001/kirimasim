@@ -604,4 +604,73 @@ SolverChoice chooseWithSolver(const ConstraintProblem& p, kernel::Rng& rng,
     return result;
 }
 
+Choice choose(const ConstraintProblem& p, kernel::Rng& rng, solver_adapter::Solver* solver) {
+    // The variables some item or solve-before pair reads.
+    std::vector<bool> read(p.variables.size(), false);
+    std::vector<bool> seen(p.nodes.size(), false);
+    std::vector<std::uint32_t> todo;
+    todo.reserve(p.items.size());
+    for (const auto& item : p.items)
+        todo.push_back(item.node);
+    while (!todo.empty()) {
+        const auto n = todo.back();
+        todo.pop_back();
+        if (seen[n]) continue;
+        seen[n] = true;
+        const auto& node = p.nodes[n];
+        if (node.kind == Kind::Variable) read[node.variable] = true;
+        for (const auto o : node.operands)
+            todo.push_back(o);
+    }
+    for (const auto& [first, after] : p.orders)
+        read[first] = read[after] = true;
+    // The problem of those variables alone, numbered anew.
+    ConstraintProblem bound = p;
+    std::vector<std::uint32_t> number(p.variables.size(), 0);
+    bound.variables.clear();
+    for (std::uint32_t v = 0; v < p.variables.size(); ++v)
+        if (read[v]) {
+            number[v] = static_cast<std::uint32_t>(bound.variables.size());
+            bound.variables.push_back(p.variables[v]);
+        }
+    for (auto& node : bound.nodes)
+        if (node.kind == Kind::Variable) node.variable = number[node.variable];
+    for (auto& [first, after] : bound.orders) {
+        first = number[first];
+        after = number[after];
+    }
+    Choice result;
+    std::vector<std::uint64_t> values;
+    if (randomBits(bound) <= kExactBits) {
+        const auto exact = chooseExact(bound, rng);
+        if (!exact) {
+            result.status = Choice::Status::Contradiction;
+            return result;
+        }
+        values = *exact;
+    } else if (solver == nullptr) {
+        result.status = Choice::Status::NoSolver;
+        return result;
+    } else {
+        auto solved = chooseWithSolver(bound, rng, *solver);
+        if (solved.status != SolverChoice::Status::Chosen) {
+            result.status = solved.status == SolverChoice::Status::Contradiction
+                                ? Choice::Status::Contradiction
+                                : Choice::Status::Unknown;
+            return result;
+        }
+        values = std::move(solved.values);
+    }
+    result.values.assign(p.variables.size(), 0);
+    for (std::uint32_t v = 0; v < p.variables.size(); ++v)
+        if (read[v]) result.values[v] = values[number[v]];
+    for (std::uint32_t v = 0; v < p.variables.size(); ++v) {
+        if (read[v]) continue;
+        const auto w = p.variables[v].width;
+        result.values[v] = w >= 64 ? rng.next() : uniformIndex(rng, std::uint64_t{1} << w);
+    }
+    result.status = Choice::Status::Chosen;
+    return result;
+}
+
 }  // namespace kirimasim::vm::detail
