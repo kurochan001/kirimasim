@@ -471,6 +471,7 @@ Ends every descendant of the present process (not only direct children, but also
   - A process stopped while WAITING reacts to its wait again. If the condition is already true, or the original delay has already passed, it is put in Active or Reactive of the present time.
   - It does nothing to a process that is not SUSPENDED.
 - `kill()`, `await()`, `suspend()` and `resume()` can be used only on processes made by `initial`, `always`, and forks within them (checked: 9.7).
+- **Implementation (approved 2026-12-02, [proposal](../notes/p5-process-class-proposal.md)):** kirimasim makes a process's object when `self()` first asks for it and returns that handle while the process lives; nothing observes the difference from making it with the process. Outside a process `self()` returns null (UNSPECIFIED_BEHAVIOR I9). Killing the process that runs ends it at once, as `disable` of its own outermost block does; `await()` on a process that has ended returns at once. `get_randstate()`, `set_randstate()` and `srandom()` read and set the process's generator (SYSTEM_TASKS.md 13; 18.13.3, 18.13.4), as a string of 16 lowercase hexadecimal digits (UNSPECIFIED_BEHAVIOR I10). `suspend()` and `resume()` are not implemented yet: a call gets an "unsupported" diagnostic.
 
 The states that `status()` returns, and what moves a process between them (a summary of the rules above):
 

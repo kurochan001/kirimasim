@@ -454,6 +454,7 @@ sequenceDiagram
   - WAITING の状態で止められていたプロセスは、再び待ちに反応するようにする。条件がすでに真か、元の遅延がすでに過ぎていれば、今の時刻の Active か Reactive に入れる。
   - SUSPENDED でないプロセスに対しては何もしない。
 - `kill()`、`await()`、`suspend()`、`resume()` は、`initial`、`always`、およびそれらの中の fork で作ったプロセスに対してだけ使える（規格で確認：9.7）。
+- **実装（2026-12-02 承認、[提案](../notes/p5-process-class-proposal.ja.md)）：** kirimasim は、`self()` が初めて求めたときにプロセスのオブジェクトを作り、プロセスが生きている間はそのハンドルを返す。プロセスと一緒に作るのとの違いは観測できない。プロセスの外では `self()` は null を返す（UNSPECIFIED_BEHAVIOR I9）。実行中のプロセス自身の kill は、自分の一番外側のブロックの `disable` と同じく、ただちにそれを終わらせる。終わったプロセスの `await()` はすぐに戻る。`get_randstate()`、`set_randstate()`、`srandom()` はプロセスの生成器を読み書きし（SYSTEM_TASKS.md 13、18.13.3、18.13.4）、文字列は 16 桁の小文字の 16 進数とする（UNSPECIFIED_BEHAVIOR I10）。`suspend()` と `resume()` はまだ実装しない。呼び出しには「unsupported」の診断を出す。
 
 `status()` が返す状態と、プロセスを状態の間で移すもの（上の規則のまとめ）：
 

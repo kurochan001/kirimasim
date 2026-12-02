@@ -699,6 +699,22 @@ M3b の改訂。
 根のinitialとforkの子を分けて登録し、起源・完了・`$exit` を管理する。
 [programの行列](../../tools/gen_program_execution_matrix.py)でスコープ・配置・入り方・幅を確認する。
 
+### 7.7 process クラス（2026-12-02 承認）
+
+[process クラスの提案](../notes/p5-process-class-proposal.ja.md)のとおり（SCHEDULER_SPEC 10.6）、`std::process` は実行時だけが作るフィールドなしのクラスの記述子とし、その組み込みのメソッドは次の命令とする。これらは 1 節の決まりで形式 1 に加える。
+
+| 命令 | オペランドと結果 |
+| --- | --- |
+| `process.self` | なし。結果：実行中のプロセスの process クラスのハンドル。プロセスの外では null |
+| `process.status` | ハンドル。結果 `s2<32>`：FINISHED 0、RUNNING 1、WAITING 2、SUSPENDED 3、KILLED 4（規格の列挙での位置） |
+| `process.kill` | ハンドル。プロセスとその子孫を終わらせる |
+| `process.await` | ハンドル、続きのブロック。プロセスが終わるまでの待ち |
+| `process.randstate` | ハンドル。結果 `string`：その生成器の状態 |
+| `process.randstate.set` | ハンドル、`string`。そのような文字列から状態を設定する |
+| `process.srandom` | ハンドル、整数の seed。seed の下位 32 ビットから状態を設定する |
+
+null のハンドルは実行時のエラーとする（UNSPECIFIED_BEHAVIOR J2）。検証器は、各ハンドルのオペランドが process クラスであることと結果の型を確かめる。これらの命令を含む本体は tier 1 に残る。
+
 ## 8. サブルーチン
 
 - **サブルーチンの表（M3b の改訂）：** 各行は、番号、名前、種類（関数かタスク）、寿命（static か automatic）、待ちを含みうるか、引数の並び（方向、型、置き場所。static ならスロット、automatic ならフレームの変数）、戻り値の型（関数。`void` を含む）、フレームの変数の表、基本ブロックの列を持つ。

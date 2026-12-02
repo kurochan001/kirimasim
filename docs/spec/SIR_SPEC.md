@@ -758,6 +758,22 @@ children and owns dynamic origin, completion and `$exit`. The
 [program matrix](../../tools/gen_program_execution_matrix.py) checks these
 rules across scopes, placements, entries and widths.
 
+### 7.7 The process class (approved 2026-12-02)
+
+As the [process-class proposal](../notes/p5-process-class-proposal.md) gives it (SCHEDULER_SPEC 10.6), `std::process` is a class descriptor with no fields that only the runtime constructs, and its built-in methods are these instructions, added to format 1 by the rule of section 1:
+
+| Instruction | Operands and result |
+| --- | --- |
+| `process.self` | none; result: a handle of the process class, of the process that runs, or null outside a process |
+| `process.status` | handle; result `s2<32>`: FINISHED 0, RUNNING 1, WAITING 2, SUSPENDED 3, KILLED 4, the positions in the standard's enumeration |
+| `process.kill` | handle; ends the process and its descendants |
+| `process.await` | handle, continuation block; a wait until the process ends |
+| `process.randstate` | handle; result `string`: the state of its generator |
+| `process.randstate.set` | handle, `string`; sets the state from such a string |
+| `process.srandom` | handle, an integral seed; sets the state from the seed's low 32 bits |
+
+A null handle is a run-time error (UNSPECIFIED_BEHAVIOR J2). The verifier checks that each handle operand has the process class and the result types. Bodies with these instructions stay on tier 1.
+
 ## 8. Subroutines
 
 - **Subroutine table (amendment of M3b):** each row holds a number, a name, a kind (function or task), a lifetime (static or automatic), whether it may wait, a sequence of arguments (direction, type, place: a slot if static, a frame variable if automatic), the return type (functions; `void` included), a table of frame variables, and a sequence of basic blocks.

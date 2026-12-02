@@ -251,6 +251,8 @@ The presence, number and order of evaluations of expressions with side effects a
 | I6 | An option chooses what `$stop` does | `--stop` | 20.2 | P1 | approved 2026-10-19 (SCHEDULER_SPEC.md 16.2; CLI.md 2.2) |
 | I7 | No interactive mode | — | — | P1 | in force (SCHEDULER_SPEC.md 16.2) |
 | I8 | A limit on wall-clock time, besides the limit on simulated time | Reason wall_time_limit, code 4. `--max-wall-time` | — | P1 | approved 2026-10-19 (SCHEDULER_SPEC.md 16.2; CLI.md 2.7) |
+| I9 | `process::self()` outside a process (static initializers, continuous assignments, arguments of `$strobe` and `$monitor`) returns null | — | 9.7 | P5 | approved 2026-12-02 (SCHEDULER_SPEC.md 10.6) |
+| I10 | `get_randstate()` gives the 64-bit generator state as 16 lowercase hexadecimal digits; `set_randstate()` of another string warns and changes nothing | Run-time warning | 18.13.3, 18.13.4 | P5 | approved 2026-12-02 (SCHEDULER_SPEC.md 10.6) |
 
 ### 6.10 J: classes and memory
 
