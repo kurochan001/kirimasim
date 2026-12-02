@@ -173,7 +173,7 @@ connects the existing typed renderer for supported scalars, fixed aggregates
 and dynamic arrays/queues, including literal/runtime formats and eligible
 postponed calls. Whole handle identities and the documented unsupported
 storage/observation forms remain work. General `%p` widths/flags beyond
-`%p`/`%0p` are not implemented. The semantic rules above are unchanged.
+`%p`/`%0p` are not implemented. The semantic rules above are unchanged. Queues and dynamic arrays of unpacked structures are printed (2026-12-02, [proposal](../notes/p5-struct-container-values-proposal.md)).
 
 ### 3.10 `%v`
 

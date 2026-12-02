@@ -544,6 +544,7 @@ runtimeの`$sformatf.runtime.pattern`は引数ごとに元の値のPatternId、�
 当時の日付と範囲を保ちます。
 
 `handle` の書式はクラス型の値を 1 つ持ち、オブジェクトのクラスの名前とそのクラスのオブジェクトの中での番号か、`null` を書く（SYSTEM_TASKS 3.9）。1 節の規則により形式 1 に足す（2026-12-02 承認、[提案](../notes/p5-pattern-handles-proposal.ja.md)）。
+要素が単一の値からなる `record` である `container` の配置（2026-12-02 承認、[提案](../notes/p5-struct-container-values-proposal.ja.md)）は、4.2 の葉の順にメンバのコンテナごとに 1 つの被演算子を取る。どれも同じ種類で、要素の型がその葉の型であるコンテナである。添字 `i` の要素は各メンバの `i` の要素からなる構造体で、要素の数は最初のメンバの大きさで数える。
 
 ### 5.10 front が決める設計のエラー（2026-12-02 承認）
 
