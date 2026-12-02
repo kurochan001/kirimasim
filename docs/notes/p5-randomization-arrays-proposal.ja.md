@@ -2,7 +2,7 @@
 
 [English](p5-randomization-arrays-proposal.md) · 英語版が正本で、これはその日本語版です。食い違ったときは英語版に従います。
 
-日付：2026-12-03。基準 `02bc597e`。状態：**提案、保守者の判断待ち**。最初の部分（手順 1 から 3、ブランチ `work/p53-step2`。その手順 3 の提案は[こちら](p5-randomization-execution-proposal.ja.md)）の上に積みます。
+日付：2026-12-03。基準 `02bc597e`。状態：**2026-12-03 に保守者が推奨どおり承認**。最初の部分（手順 1 から 3、ブランチ `work/p53-step2`。その手順 3 の提案は[こちら](p5-randomization-execution-proposal.ja.md)）の上に積みます。
 
 ## なぜ
 

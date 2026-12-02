@@ -2,7 +2,7 @@
 
 [日本語](p5-randomization-execution-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-03. Base: branch `work/p53-step2` (steps 2a to 2d). Status: **proposal, waiting for the maintainer**.
+Date: 2026-12-03. Base: branch `work/p53-step2` (steps 2a to 2d). Status: **approved by the maintainer on 2026-12-03**, items 1 to 16 as recommended.
 
 ## Why
 

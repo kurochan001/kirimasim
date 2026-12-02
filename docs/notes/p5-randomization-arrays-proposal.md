@@ -2,7 +2,7 @@
 
 [日本語](p5-randomization-arrays-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-03. Base `02bc597e`. Status: **proposal, waiting for the maintainer**. It builds on the first slice (steps 1 to 3, on branch `work/p53-step2`, whose step 3 proposal is [here](p5-randomization-execution-proposal.md)).
+Date: 2026-12-03. Base `02bc597e`. Status: **approved by the maintainer on 2026-12-03**, as recommended. It builds on the first slice (steps 1 to 3, on branch `work/p53-step2`, whose step 3 proposal is [here](p5-randomization-execution-proposal.md)).
 
 ## Why
 
