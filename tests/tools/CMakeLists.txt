@@ -1049,3 +1049,6 @@ set_tests_properties(tools/gen_generic_class_statics_matrix PROPERTIES LABELS To
 add_test(NAME tools/gen_associative_values_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_associative_values_matrix.py --check)
 set_tests_properties(tools/gen_associative_values_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_enum_cast_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_enum_cast_matrix.py --check)
+set_tests_properties(tools/gen_enum_cast_matrix PROPERTIES LABELS Tools)

@@ -1382,6 +1382,9 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
             if (name == "$cast" && call.arguments().size() == 2 &&
                 call.arguments()[0]->type->isClass())
                 return lowerClassCast(call, false);
+            if (name == "$cast" && call.arguments().size() == 2 &&
+                call.arguments()[0]->type->getCanonicalType().isEnum())
+                return lowerEnumCast(call);
             if (name == "$sampled" || name == "$stable" || name == "$changed")
                 return lowerSampled(call);
             const auto args = call.arguments();

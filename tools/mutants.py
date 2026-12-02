@@ -3291,6 +3291,11 @@ MUTANTS = [
     ("front: a whole associative array is no ref actual", "src/front/lower_sub.cpp",
      "    if (isDynamicContainer(*actual.type) || actual.type->isAssociativeArray())\n",
      "    if (isDynamicContainer(*actual.type))\n"),
+    # $cast to enumerated types (tools/gen_enum_cast_matrix.py).
+    ("front: an enumeration cast compares at the enumeration's own width",
+     "src/front/lower_class.cpp",
+     "    const std::uint32_t width = std::max(source.type.width, base.width) + 1;\n",
+     "    const std::uint32_t width = base.width;\n"),
 ]
 
 

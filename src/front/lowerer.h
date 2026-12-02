@@ -272,6 +272,7 @@ public:
     /// Evaluate a class-reference prefix without adding implicit sensitivity (6.3).
     Val lowerClassReference(const ast::Expression& expression);
     Val lowerClassNew(const ast::NewClassExpression& expression);
+    Val lowerEnumCast(const ast::CallExpression& call);
     Val lowerClassCast(const ast::CallExpression& call, bool required);
     /// The call of the base class's constructor, written or implied.
     void lowerBaseConstruction(const ast::ClassType& type, const ast::Type& base,

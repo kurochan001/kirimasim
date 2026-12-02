@@ -742,6 +742,40 @@ Val Lowerer::lowerClassCast(const ast::CallExpression& call, bool required) {
     return coerce(check, typeOf(*call.type, sl), sl);
 }
 
+Val Lowerer::lowerEnumCast(const ast::CallExpression& call) {
+    // $cast as a function to an enumerated type (6.24.2; VALUE_SEMANTICS.md
+    // 7.4): valid when the source's value is that of one of the items,
+    // compared as numbers, so at one bit more than the wider of the two, each
+    // extended by its own signedness; a value with X or Z is never one. The
+    // target is captured before the source, as for a class cast.
+    const auto sl = call.sourceRange.start();
+    const auto& destination = *outputPlace(call.arguments()[0]);
+    const auto target = referencePlace(placeOf(destination, sl), false, sl);
+    const auto& enumeration = destination.type->getCanonicalType().as<ast::EnumType>();
+    const sir::Type type = typeOf(*destination.type, sl);
+    const sir::Type base = typeOf(enumeration.baseType, sl);
+    const Val source = lowerExpr(*call.arguments()[1]);
+    if (!sir::isIntegral(source.type)) unsupported(sl, "$cast to an enumeration from this type");
+    const std::uint32_t width = std::max(source.type.width, base.width) + 1;
+    const sir::Type common = sir::isFourState(source.type) ? sir::u4(width) : sir::u2(width);
+    const Val value = coerce(source, common, sl);
+    std::optional<Val> valid;
+    for (const auto& item : enumeration.values()) {
+        const Val known = coerce(constantFrom(item.getValue(), base, sl), common, sl);
+        const Val same = emit(sir::Op::Ceq, sir::u2(1), {value.op, known.op}, sl);
+        valid = valid ? emit(sir::Op::Or, sir::u2(1), {valid->op, same.op}, sl) : same;
+    }
+    if (!valid) valid = constant(sir::u2(1), 0);
+    const auto success = newBlock(), done = newBlock();
+    terminate(sir::Op::BrIf, {valid->op, sir::Operand::block(success), sir::Operand::block(done)},
+              sl);
+    setBlock(success);
+    emitVoid(sir::Op::StoreRef, {target.op, coerce(source, type, sl).op}, sl);
+    terminate(sir::Op::Br, {sir::Operand::block(done)}, sl);
+    setBlock(done);
+    return coerce(*valid, typeOf(*call.type, sl), sl);
+}
+
 void Lowerer::checkClassExecutionSupport() {
     if (classTypes_.empty() || numErrors_ != 0) return;
     const auto at = classTypes_.front()->location;
