@@ -60,20 +60,35 @@ The stage table of kirimasim-uvm-tests lists associative arrays indexed by class
 
 Since one run reports every unsupported declaration it reaches ([proposal](p5-unsupported-declarations-proposal.md)), the ledger also counts the distinct places in the library that each stage's short set meets, by mechanism. A place is counted once per stage; the stages overlap.
 
-| Stage | Places | `randomize` and `rand_mode` | Containers of structures |
+| Stage | Places | `randomize` | `rand_mode` |
 | --- | ---: | ---: | ---: |
-| 0 | 7 | 5 | 2 |
-| 1 | 7 | 5 | 2 |
-| 2 | 7 | 5 | 2 |
-| 3 | 7 | 5 | 2 |
-| 4 | 8 | 6 | 2 |
-| 5 | 7 | 5 | 2 |
-| 6 | 10 | 8 | 2 |
-| All stages | 11 | 9 | 2 |
+| 0 | 5 | 5 | 0 |
+| 1 | 5 | 5 | 0 |
+| 2 | 5 | 5 | 0 |
+| 3 | 5 | 5 | 0 |
+| 4 | 6 | 6 | 0 |
+| 5 | 5 | 5 | 0 |
+| 6 | 8 | 6 | 2 |
+| All stages | 9 | 7 | 2 |
 
-Measured on 2026-12-02 after [containers of structures as subroutine arguments](p5-struct-container-arguments-proposal.md) ([record](../measurements/2026-12-02/uvm-unsupported-places-after-struct-arguments.json)). The two argument places are gone; passing them shows two more places of randomization behind them in the register layer (`uvm_mem_mam.svh:717`, `uvm_reg_field.svh:706`). The containers of structures left are `find` on a queue of structures (`uvm_factory.svh:2260`) and `%p` of a queue of structures (`uvm_queue.svh:233`).
+Measured on 2026-12-02 after [`%p` and the locator methods of containers of structures](p5-struct-container-values-proposal.md) ([record](../measurements/2026-12-02/uvm-unsupported-places-after-struct-values.json)). Every place the short sets still reach is constrained randomization, which P5.3 brings: no P5.1 mechanism is left that these sets report as unsupported. What they do when they run is the next measure of P5.1.
 
 ### History
+
+- **2026-12-02, after containers of structures as arguments:** ([record](../measurements/2026-12-02/uvm-unsupported-places-after-struct-arguments.json)):
+
+  | Stage | Places | `randomize` and `rand_mode` | Containers of structures |
+  | --- | ---: | ---: | ---: |
+  | 0 | 7 | 5 | 2 |
+  | 1 | 7 | 5 | 2 |
+  | 2 | 7 | 5 | 2 |
+  | 3 | 7 | 5 | 2 |
+  | 4 | 8 | 6 | 2 |
+  | 5 | 7 | 5 | 2 |
+  | 6 | 10 | 8 | 2 |
+  | All stages | 11 | 9 | 2 |
+
+  Measured on 2026-12-02 after [containers of structures as subroutine arguments](p5-struct-container-arguments-proposal.md) ([record](../measurements/2026-12-02/uvm-unsupported-places-after-struct-arguments.json)). The two argument places are gone; passing them shows two more places of randomization behind them in the register layer (`uvm_mem_mam.svh:717`, `uvm_reg_field.svh:706`). The containers of structures left are `find` on a queue of structures (`uvm_factory.svh:2260`) and `%p` of a queue of structures (`uvm_queue.svh:233`).
 
 - **2026-12-02, the first blocker of stage 6 fixed:** `src/reg/uvm_reg_map.svh:68:55`, a queue of unpacked structures as a `ref` argument (`order(ref uvm_reg_bus_op q[$])`; 13.5.2), fixed by [containers of structures as subroutine arguments](p5-struct-container-arguments-proposal.md), matrix `tools/gen_struct_container_argument_matrix.py`. Every stage now first meets `randomize` (P5.3).
 - **2026-12-02, after streaming:** ([record](../measurements/2026-12-02/uvm-unsupported-places-after-streaming.json)):
@@ -199,4 +214,4 @@ Measured on 2026-12-02 after [containers of structures as subroutine arguments](
 
 ## What comes next
 
-Every stage now first meets `randomize`, which waits for P5.3. Of the 11 places left, 9 are `randomize` and `rand_mode`; the P5.1 places left are `find` and `%p` of a queue of structures (2). Each is a proposal of its own, in the order of the [P5 plan](p5-plan.md#work-order).
+Every stage first meets `randomize`, and all 9 places left are `randomize` and `rand_mode`, which wait for P5.3 (the solver: [comparison and prototype](p5-solver-comparison.md)). No P5.1 place is left that the short sets report as unsupported; whether they run as UVM expects once randomization is there is the next measure.

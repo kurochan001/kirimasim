@@ -60,20 +60,35 @@ kirimasim-uvm-tests の段階の表は、クラスのハンドルを添字とす
 
 1 回の実行で、届く未対応の宣言をすべて報告するようになったので（[提案](p5-unsupported-declarations-proposal.ja.md)）、台帳には各段階の代表の組が出会うライブラリの中の箇所も、仕組みごとに数えます。箇所は段階ごとに 1 回数え、段階どうしは重なります。
 
-| 段階 | 箇所 | `randomize` と `rand_mode` | 構造体のコンテナ |
+| 段階 | 箇所 | `randomize` | `rand_mode` |
 | --- | ---: | ---: | ---: |
-| 0 | 7 | 5 | 2 |
-| 1 | 7 | 5 | 2 |
-| 2 | 7 | 5 | 2 |
-| 3 | 7 | 5 | 2 |
-| 4 | 8 | 6 | 2 |
-| 5 | 7 | 5 | 2 |
-| 6 | 10 | 8 | 2 |
-| すべての段階 | 11 | 9 | 2 |
+| 0 | 5 | 5 | 0 |
+| 1 | 5 | 5 | 0 |
+| 2 | 5 | 5 | 0 |
+| 3 | 5 | 5 | 0 |
+| 4 | 6 | 6 | 0 |
+| 5 | 5 | 5 | 0 |
+| 6 | 8 | 6 | 2 |
+| すべての段階 | 9 | 7 | 2 |
 
-2026-12-02 の[サブルーチンの引数としての構造体のコンテナ](p5-struct-container-arguments-proposal.ja.md)の後に測りました（[記録](../measurements/2026-12-02/uvm-unsupported-places-after-struct-arguments.json)）。引数の 2 か所は消えました。それを越えたことで、レジスタ層のランダム化の箇所がもう 2 つ見えました（`uvm_mem_mam.svh:717`、`uvm_reg_field.svh:706`）。残る構造体のコンテナは、構造体のキューの `find`（`uvm_factory.svh:2260`）と、構造体のキューの `%p`（`uvm_queue.svh:233`）です。
+2026-12-02 の[構造体のコンテナの `%p` とロケータメソッド](p5-struct-container-values-proposal.ja.md)の後に測りました（[記録](../measurements/2026-12-02/uvm-unsupported-places-after-struct-values.json)）。代表の組がまだ届く箇所はすべて制約付きランダム化で、それは P5.3 がもたらします：これらの組が未対応と報告する P5.1 の仕組みは残っていません。動かしたときに何をするかが、P5.1 の次の測りです。
 
 ### 履歴
+
+- **2026-12-02、引数としての構造体のコンテナの後：**（[記録](../measurements/2026-12-02/uvm-unsupported-places-after-struct-arguments.json)）：
+
+  | 段階 | 箇所 | `randomize` と `rand_mode` | 構造体のコンテナ |
+  | --- | ---: | ---: | ---: |
+  | 0 | 7 | 5 | 2 |
+  | 1 | 7 | 5 | 2 |
+  | 2 | 7 | 5 | 2 |
+  | 3 | 7 | 5 | 2 |
+  | 4 | 8 | 6 | 2 |
+  | 5 | 7 | 5 | 2 |
+  | 6 | 10 | 8 | 2 |
+  | すべての段階 | 11 | 9 | 2 |
+
+  2026-12-02 の[サブルーチンの引数としての構造体のコンテナ](p5-struct-container-arguments-proposal.ja.md)の後に測りました（[記録](../measurements/2026-12-02/uvm-unsupported-places-after-struct-arguments.json)）。引数の 2 か所は消えました。それを越えたことで、レジスタ層のランダム化の箇所がもう 2 つ見えました（`uvm_mem_mam.svh:717`、`uvm_reg_field.svh:706`）。残る構造体のコンテナは、構造体のキューの `find`（`uvm_factory.svh:2260`）と、構造体のキューの `%p`（`uvm_queue.svh:233`）です。
 
 - **2026-12-02、段階 6 の最初の障害を修正：** `src/reg/uvm_reg_map.svh:68:55`、`ref` 引数としてのアンパック構造体のキュー（`order(ref uvm_reg_bus_op q[$])`。13.5.2）。[サブルーチンの引数としての構造体のコンテナ](p5-struct-container-arguments-proposal.ja.md)で直し、マトリクスは `tools/gen_struct_container_argument_matrix.py`。どの段階も、今は最初に `randomize`（P5.3）に出会います。
 - **2026-12-02、ストリーミングの後：**（[記録](../measurements/2026-12-02/uvm-unsupported-places-after-streaming.json)）：
@@ -199,4 +214,4 @@ kirimasim-uvm-tests の段階の表は、クラスのハンドルを添字とす
 
 ## 次にすること
 
-どの段階も、今は最初に `randomize` に出会い、それは P5.3 を待ちます。残る 11 か所のうち 9 か所は `randomize` と `rand_mode` で、残る P5.1 の箇所は構造体のキューの `find` と `%p` です（2）。それぞれが [P5 計画](p5-plan.ja.md#work-order)の順序で、1 つずつの提案になります。
+どの段階も最初に `randomize` に出会い、残る 9 か所はすべて `randomize` と `rand_mode` で、P5.3 を待ちます（ソルバ：[比較と試作](p5-solver-comparison.ja.md)）。代表の組が未対応と報告する P5.1 の箇所は残っていません。ランダム化がそろったとき、UVM が期待するとおりに動くかが次の測りです。

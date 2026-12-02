@@ -1,0 +1,102 @@
+{
+ "stages": {
+  "0": {
+   "tests": 1,
+   "places": 5,
+   "exit_codes": [
+    2
+   ],
+   "first_blocker": "seq/uvm_sequencer_base.svh:1474:39: error: unsupported: system function randomize (not implemented yet)",
+   "by_kind": {
+    "unsupported: system function randomize (not implemented yet)": 5
+   }
+  },
+  "1": {
+   "tests": 5,
+   "places": 5,
+   "exit_codes": [
+    2
+   ],
+   "first_blocker": "seq/uvm_sequencer_base.svh:1474:39: error: unsupported: system function randomize (not implemented yet)",
+   "by_kind": {
+    "unsupported: system function randomize (not implemented yet)": 5
+   }
+  },
+  "2": {
+   "tests": 5,
+   "places": 5,
+   "exit_codes": [
+    2
+   ],
+   "first_blocker": "seq/uvm_sequencer_base.svh:1474:39: error: unsupported: system function randomize (not implemented yet)",
+   "by_kind": {
+    "unsupported: system function randomize (not implemented yet)": 5
+   }
+  },
+  "3": {
+   "tests": 5,
+   "places": 5,
+   "exit_codes": [
+    2
+   ],
+   "first_blocker": "seq/uvm_sequencer_base.svh:1474:39: error: unsupported: system function randomize (not implemented yet)",
+   "by_kind": {
+    "unsupported: system function randomize (not implemented yet)": 5
+   }
+  },
+  "4": {
+   "tests": 5,
+   "places": 6,
+   "exit_codes": [
+    2
+   ],
+   "first_blocker": "seq/uvm_sequencer_base.svh:1474:39: error: unsupported: system function randomize (not implemented yet)",
+   "by_kind": {
+    "unsupported: system function randomize (not implemented yet)": 6
+   }
+  },
+  "5": {
+   "tests": 5,
+   "places": 5,
+   "exit_codes": [
+    2
+   ],
+   "first_blocker": "seq/uvm_sequencer_base.svh:1474:39: error: unsupported: system function randomize (not implemented yet)",
+   "by_kind": {
+    "unsupported: system function randomize (not implemented yet)": 5
+   }
+  },
+  "6": {
+   "tests": 5,
+   "places": 8,
+   "exit_codes": [
+    2
+   ],
+   "first_blocker": "seq/uvm_sequencer_base.svh:1474:39: error: unsupported: system function randomize (not implemented yet)",
+   "by_kind": {
+    "unsupported: system function randomize (not implemented yet)": 6,
+    "unsupported: system task rand_mode (not implemented yet)": 1,
+    "unsupported: system function rand_mode (not implemented yet)": 1
+   }
+  }
+ },
+ "all": {
+  "places": 9,
+  "by_kind": {
+   "unsupported: system function randomize (not implemented yet)": 7,
+   "unsupported: system task rand_mode (not implemented yet)": 1,
+   "unsupported: system function rand_mode (not implemented yet)": 1
+  }
+ },
+ "place_list": [
+  "reg/sequences/uvm_mem_access_seq.svh:131:17: error: unsupported: system function randomize (not implemented yet)",
+  "reg/sequences/uvm_reg_mem_shared_access_seq.svh:163:15: error: unsupported: system function randomize (not implemented yet)",
+  "reg/sequences/uvm_reg_mem_shared_access_seq.svh:325:17: error: unsupported: system function randomize (not implemented yet)",
+  "reg/uvm_mem_mam.svh:717:9: error: unsupported: system function randomize (not implemented yet)",
+  "reg/uvm_reg_field.svh:699:5: error: unsupported: system task rand_mode (not implemented yet)",
+  "reg/uvm_reg_field.svh:706:17: error: unsupported: system function rand_mode (not implemented yet)",
+  "seq/uvm_sequencer_base.svh:1474:39: error: unsupported: system function randomize (not implemented yet)",
+  "seq/uvm_sequencer_param_base.svh:313:12: error: unsupported: system function randomize (not implemented yet)",
+  "tests/uB/test_sequence_macro_do_creates_randomizes_and_sends_item.sv:73:0: error: unsupported: system function randomize (not implemented yet)"
+ ]
+}
