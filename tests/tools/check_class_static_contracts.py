@@ -35,13 +35,6 @@ def main():
              'module top;initial $display("%0d",Box::data);endmodule', 'non-static class property'),
             ('class Box;int data=3;endclass\nmodule top;Box b;initial b=new;endmodule',
              None),
-            ('class Box#(int N=1);static int data=N;endclass\n'
-             'module top;initial $display("%0d",Box#(3)::data);endmodule',
-             'unsupported: static property of a parameterized class'),
-            ('package history;int calls=0;function automatic int mark();++calls;return 7;endfunction endpackage\n'
-             'class Box#(int N=1);static int data=history::mark();endclass\n'
-             'typedef Box#(3) Bound;module top;initial $display("%0d",history::calls);endmodule',
-             'unsupported: static storage of a parameterized class'),
             ('class Box;static int data=mark();static function int mark();'
              'fork #1 $display("later");join_none return 1;endfunction endclass\n'
              'module top;initial $display("unreached");endmodule', 'schedules work that runs after it returns'),
@@ -63,6 +56,17 @@ def main():
         result = run('class Box#(int N=1);static function int value();return N;endfunction endclass\n'
                      'module top;initial $display("%0d",Box#(7)::value());endmodule')
         assert result.returncode == 0 and result.stdout == '7\n', result.stdout + result.stderr
+
+        # IEEE 1800-2023 8.25 and UNSPECIFIED_BEHAVIOR J5: a specialization has
+        # static properties of its own, and an elaborated specialization's
+        # initializer runs even when nothing reads its property.
+        result = run('class Box#(int N=1);static int data=N;endclass\n'
+                     'module top;initial $display("%0d",Box#(3)::data);endmodule')
+        assert result.returncode == 0 and result.stdout == '3\n', result.stdout + result.stderr
+        result = run('package history;int calls=0;function automatic int mark();++calls;return 7;endfunction endpackage\n'
+                     'class Box#(int N=1);static int data=history::mark();endclass\n'
+                     'typedef Box#(3) Bound;module top;initial $display("%0d",history::calls);endmodule')
+        assert result.returncode == 0 and result.stdout == '1\n', result.stdout + result.stderr
 
         base = 'class Base;static int data=3;int per_object=9;endclass\n'
         for hidden in (False, True):
@@ -89,7 +93,7 @@ def main():
             if status:
                 assert 'probe.sv:1: fatal: static-fail' in result.stderr, result.stderr
 
-    print('9 class boundary cases, generic method, 2 storage identities, order warning and 2 initializer stops checked')
+    print('7 class boundary cases, generic method, 2 specializations, 2 storage identities, order warning and 2 initializer stops checked')
     return 0
 
 
