@@ -69,15 +69,25 @@ module top;
     $display("ok");
   end
 endmodule""", []
+    # An increment or compound assignment makes a missing entry first, with no
+    # warning (7.8.7); a whole assignment copies the entries (7.9.9).
+    yield "values", """
+module top;
+  typedef struct packed {bit [7:0] id;} key_t;
+  int a[key_t], b[key_t];
+  key_t k;
+  initial begin
+    k = 1; a[k]++; a[k] += 2; b = a; b[k] = 9;
+    if (a[k] != 3 || b[k] != 9 || b.num() != 1) $fatal;
+    $display("ok");
+  end
+endmodule""", []
 
 
 def rejected_cases():
     decl = "typedef struct packed {bit [7:0] id;} key_t; int a[key_t]; key_t k;"
     decl += " int b[key_t]; task automatic pass_ref(ref int x); x=1; endtask"
     for name, statement, diagnostic in [
-        ("copy", "b=a;", "whole associative array assignment"),
-        ("increment", "a[k]++;", "read-modify-write"),
-        ("compound", "a[k]+=2;", "read-modify-write"),
         ("default", "a='{default:7};", "user-defined default"),
     ]:
         yield name, f"module top; {decl} initial begin {statement} end endmodule", diagnostic
