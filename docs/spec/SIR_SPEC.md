@@ -587,6 +587,10 @@ Front now connects literal/runtime source `%p`/`%0p` for the
 the verifier checks the prefix and complete typed quartets. The existing
 [checkpoint](../notes/pattern-sir-execution.md) retains its original date and scope.
 
+### 5.10 Design errors decided by front (approved 2026-12-02)
+
+As the [dynamic streaming proposal](../notes/p5-dynamic-streaming-proposal.md) gives it, `design.error "<text>"` has no result and one string operand. It ends the run with a design error at its position, reported as other design errors are (a null handle access, a failed required `$cast`), with the text as the message. `front` emits it where the meaning of a construct makes a condition known only at run time an error, behind the branch that tests the condition; the first user is streaming with dynamically sized data (VALUE_SEMANTICS 8). It is added to format 1 by the rule of section 1. The verifier checks the one string operand. Bodies with it stay on tier 1.
+
 ## 6. Constants
 
 **Array reduction exception (approved 2026-10-25):** VALUE_SEMANTICS 7.9's
