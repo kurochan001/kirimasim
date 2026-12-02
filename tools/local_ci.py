@@ -245,10 +245,13 @@ def main() -> int:
                                      text=True, check=False).stdout.strip()
                 if sdk:
                     cmd.append(f"--extra-arg=-isysroot{sdk}")
-            # tests/fuzz/ is built by the fuzz preset only, so the dev build
-            # has no compile command for it.
+            # tests/fuzz/ is built by the fuzz preset only, and the Z3 side of
+            # solver_adapter with KIRIMASIM_WITH_Z3 only (the CI job solver-z3
+            # lints it), so the dev build has no compile command for them.
             steps.append(timed("clang-tidy",
-                               cmd + git_files("src/*.cpp", "tests/*.cpp", ":!tests/fuzz/*"),
+                               cmd + git_files("src/*.cpp", "tests/*.cpp", ":!tests/fuzz/*",
+                                               ":!src/solver_adapter/z3_*.cpp",
+                                               ":!tests/unit/solver_adapter_test.cpp"),
                                logs / "clang-tidy.log"))
 
     head = subprocess.run(["git", "rev-parse", "--short=12", "HEAD"], cwd=ROOT,

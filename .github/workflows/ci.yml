@@ -121,6 +121,13 @@ jobs:
       - name: Test
         run: ctest --preset dev -R '^SolverAdapter\.' --output-on-failure
 
+      # The files only this configuration compiles, which the lint job leaves.
+      - name: clang-tidy of the Z3 side
+        run: |
+          sudo apt-get install -y clang-tidy-23
+          git ls-files 'src/solver_adapter/z3_*.cpp' 'tests/unit/solver_adapter_test.cpp' \
+            | xargs clang-tidy-23 --experimental-custom-checks -p build/dev --quiet
+
   # The sanitizers on every push, with the runner's own compiler (GCC):
   # GCC evaluates function arguments in another order than clang, which is
   # how the nightly asan job found a reference into a table that lowering
@@ -416,11 +423,13 @@ jobs:
       # .clang-tidy (RUNTIME_ABI.md 9.3); without it, clang-tidy skips that
       # check without a word. The next step shows on a probe that this
       # clang-tidy reports what the check must.
-      # tests/fuzz/ is built by the fuzz preset only, so the dev build has no
-      # compile command for it.
+      # tests/fuzz/ is built by the fuzz preset only, and the Z3 side of
+      # solver_adapter with KIRIMASIM_WITH_Z3 only (solver-z3 lints it), so the
+      # dev build has no compile command for them.
       - name: clang-tidy
         run: >
           git ls-files 'src/*.cpp' 'tests/*.cpp' ':!tests/fuzz/*'
+          ':!src/solver_adapter/z3_*.cpp' ':!tests/unit/solver_adapter_test.cpp'
           | xargs clang-tidy-23 --experimental-custom-checks -p build/dev --quiet
 
       - name: Global state and its allowlist
