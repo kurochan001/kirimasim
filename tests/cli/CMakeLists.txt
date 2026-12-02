@@ -341,3 +341,8 @@ add_test(NAME cli/associative_xz
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_associative_xz_tests.py
         $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/associative_xz PROPERTIES LABELS Cli)
+
+add_test(NAME cli/process_class
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_process_class_tests.py
+        $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/process_class PROPERTIES LABELS Cli)

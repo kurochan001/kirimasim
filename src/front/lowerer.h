@@ -179,6 +179,9 @@ std::uint32_t leafOffset(const ast::UnpackedStructType& st, const ast::FieldSymb
 /// Whether an unpacked structure type gives some member a default value
 /// (7.2.2), itself or in a nested structure.
 bool hasMemberDefaults(const ast::Type& t);
+/// Whether a type is the built-in std::process class (SCHEDULER_SPEC.md 10.6),
+/// the one built-in class kirimasim supports (SIR_SPEC.md 7.7).
+bool isProcessClass(const ast::Type& t);
 
 /// A value: an operand (a temp or a constant) and its type.
 struct Val {
@@ -281,6 +284,8 @@ public:
     std::optional<Val> lowerArrayMethod(const ast::CallExpression& call, slang::SourceLocation sl);
     Val lowerAssociativeMethod(const ast::CallExpression& call, const ast::Expression& self,
                                slang::SourceLocation sl);
+    Val lowerProcessMethod(const ast::CallExpression& call, const ast::SubroutineSymbol& sym,
+                           slang::SourceLocation sl);
     Val containerReference(const ast::Expression& e, bool isConst, slang::SourceLocation sl);
     Val containerIndex(const ast::Expression& e, const Val& receiver, sir::Type type,
                        slang::SourceLocation sl);
@@ -1102,6 +1107,8 @@ private:
     std::map<const ast::ClassType*, sir::ClassId> classIds_;
     std::vector<const ast::ClassType*> classTypes_;
     std::map<const ast::ClassPropertySymbol*, sir::ClassFieldId> classFields_;
+    /// Where the built-in process class is first used (implicitConstructor).
+    slang::SourceLocation processClassUse_;
     std::map<const ast::SubroutineSymbol*, sir::VirtualSlotId> virtualSlots_;
     std::vector<const ast::SubroutineSymbol*> virtualMethods_;
     struct VirtualCall {

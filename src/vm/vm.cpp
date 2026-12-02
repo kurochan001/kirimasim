@@ -319,6 +319,13 @@ struct Frame {
     /// for a procedure or a fork branch.
     kernel::Rng rng;
     bool ownRng = false;
+    /// The object process.self made for it, by its identity, and whether
+    /// a kill or disable ended it (SIR_SPEC.md 7.7; SCHEDULER_SPEC.md 10.6).
+    std::uint64_t processIdentity = 0;
+    kernel::ObjectToken processObject;
+    bool killed = false;
+    /// A disable unwound it to where its body ends: it ends by disable.
+    bool endsByDisable = false;
     /// The guard of the wait.cond it waits at (SIR_SPEC.md 7.2).
     sir::SubroutineId cond{0};
     /// A guard or a watch of the event control it waits at, which the
@@ -1820,6 +1827,17 @@ private:
             tempStack_.resize(a.base + bodyTemps(a.body));
     }
     std::deque<Frame> frames_;  ///< A deque, so that frames never move.
+    /// The processes process.self has given objects for, by object identity
+    /// (SIR_SPEC.md 7.7): the frame until its record is released, and what
+    /// the process ended with. Identities are never reused.
+    struct ProcessBinding {
+        Frame* frame = nullptr;
+        bool ended = false;
+        std::int32_t status = 0;                   ///< FINISHED 0 or KILLED 4 once ended.
+        kernel::Rng rng;                           ///< The generator it ended with.
+        kernel::EventId endEvent = kernel::kNone;  ///< Triggered when it ends (await).
+    };
+    std::map<std::uint64_t, ProcessBinding> processBindings_;
     /// Released frames to reuse, frames to look at again, and the frame
     /// running now (SCHEDULER_SPEC.md 10.8).
     std::vector<Frame*> freeFrames_;
@@ -1994,9 +2012,20 @@ private:
 
     /// Bookkeeping when a process ends, normally or killed: its parent may
     /// be waiting for it at a join or wait fork.
-    void ended(Frame& c) {
+    void ended(Frame& c, bool killed = false) {
         if (c.finished) return;
         c.finished = true;
+        // Ended by disable (SCHEDULER_SPEC.md 10.6): killed, or unwound by a
+        // disable to where its body ends.
+        killed = killed || c.endsByDisable;
+        c.killed = killed;
+        if (c.processIdentity != 0) {
+            auto& binding = processBindings_[c.processIdentity];
+            binding.ended = true;
+            binding.status = killed ? 4 : 0;
+            binding.rng = rngOf(c);
+            if (binding.endEvent != kernel::kNone) sched_.trigger(binding.endEvent);
+        }
         if (c.kernelId != kernel::kNone) {
             sched_.cancelWait(c.kernelId);
             sched_.detachDisplayMonitor(c.kernelId);
@@ -2037,6 +2066,7 @@ private:
             retire(c.varsId);
         retire(f.varsId);
         if (f.joinEvent != kernel::kNone) freeJoinEvents_.push_back(f.joinEvent);
+        if (f.processIdentity != 0) processBindings_[f.processIdentity].frame = nullptr;
         sched_.releaseProcess(f.kernelId);
         f.vars = {};
         f.calls.clear();
@@ -2069,7 +2099,7 @@ private:
         while (sched_.takeEndedProgramProcess(endedProcess)) {
             for (Frame& f : frames_) {
                 if (!f.released && f.kernelId == endedProcess) {
-                    ended(f);
+                    ended(f, true);
                     break;
                 }
             }
@@ -2259,7 +2289,7 @@ private:
             if (c->released) continue;
             if (!c->finished) {
                 sched_.kill(c->kernelId);
-                ended(*c);
+                ended(*c, true);
             }
             disableFork(*c);
         }
@@ -5892,6 +5922,36 @@ private:
                         break;
                     }
                     case Op::DisableFork: disableFork(f); break;
+                    case Op::ProcessSelf:
+                    case Op::ProcessStatus:
+                    case Op::ProcessKill:
+                    case Op::ProcessRandstate:
+                    case Op::ProcessRandstateSet:
+                    case Op::ProcessSrandom: {
+                        const Exit e = processInstruction(f, in);
+                        if (e != Exit::Ret) return e;
+                        break;
+                    }
+                    case Op::ProcessAwait: {
+                        noteWait(f, in.loc);
+                        ProcessBinding* binding = processBinding(f, in, value(ops[0]));
+                        if (binding == nullptr) return Exit::Error;
+                        resumeAt(f) = ops[1].asBlock();
+                        if (binding->ended) {
+                            b = resumeAt(f);
+                            jumped = true;
+                            break;
+                        }
+                        if (binding->frame == &f) {
+                            designError(f, in,
+                                        "await of the process that runs (IEEE 1800-2023 9.7)");
+                            return Exit::Error;
+                        }
+                        if (binding->endEvent == kernel::kNone)
+                            binding->endEvent = sched_.addEvent();
+                        sched_.waitNamed(f.kernelId, binding->endEvent, false);
+                        return Exit::Waiting;
+                    }
                     case Op::WaitDelay: {
                         noteWait(f, in.loc);
                         const std::optional<std::uint64_t> t = ticksOf(ops[0]);
@@ -6508,9 +6568,150 @@ private:
             if (c->released) continue;
             if (!c->finished) {
                 sched_.kill(c->kernelId);
-                ended(*c);
+                ended(*c, true);
             }
             disableFork(*c);
+        }
+    }
+
+    /// Whether going on at block b of a process body reaches its end with
+    /// nothing else done: scope leaves and jumps, then ret. A disable that
+    /// goes on there ends the process (SCHEDULER_SPEC.md 10.6).
+    bool endsAt(BodyId body, sir::BlockId b) const {
+        const auto blocks = bodyBlocks(body);
+        for (int hops = 0; hops < 16 && b.index() < blocks.size(); ++hops) {
+            const auto& instrs = blocks[b.index()].instrs;
+            std::size_t k = 0;
+            while (k < instrs.size() && instrs[k].op == Op::ScopeLeave)
+                ++k;
+            if (k + 1 != instrs.size()) return false;
+            if (instrs[k].op == Op::Ret) return true;
+            if (instrs[k].op != Op::Br || instrs[k].operands.size() != 1) return false;
+            b = instrs[k].operands[0].asBlock();
+        }
+        return false;
+    }
+    /// The binding of a process handle, or nullptr after a run-time error
+    /// (a null handle, J2; a handle no process.self made cannot exist).
+    ProcessBinding* processBinding(Frame& f, const sir::Instr& in, W4 handle) {
+        const auto token = detail::localObject(heap_, typeOf(in.operands[0]), handle);
+        if (!objectStatus(f, in, token.error)) return nullptr;
+        const auto id = heap_.objectId(token.value);
+        if (!objectStatus(f, in, id.error)) return nullptr;
+        const auto found = processBindings_.find(id.value);
+        if (found == processBindings_.end()) {
+            designError(f, in, "a process handle that no process gave");
+            return nullptr;
+        }
+        return &found->second;
+    }
+    static std::string randstateText(std::uint64_t state) {
+        static constexpr char digits[] = "0123456789abcdef";
+        std::string text(16, '0');
+        for (std::size_t i = 0; i < 16; ++i)
+            text[15 - i] = digits[(state >> (4 * i)) & 0xF];
+        return text;
+    }
+    static std::optional<std::uint64_t> randstateValue(std::string_view text) {
+        if (text.size() != 16) return std::nullopt;
+        std::uint64_t state = 0;
+        for (const char c : text) {
+            const int digit = c >= '0' && c <= '9'   ? c - '0'
+                              : c >= 'a' && c <= 'f' ? c - 'a' + 10
+                                                     : -1;
+            if (digit < 0) return std::nullopt;
+            state = (state << 4) | static_cast<std::uint64_t>(digit);
+        }
+        return state;
+    }
+    /// process.self, status, kill and the random state (SIR_SPEC.md 7.7;
+    /// SCHEDULER_SPEC.md 10.6).
+    Exit processInstruction(Frame& f, const sir::Instr& in) {
+        const auto& ops = in.operands;
+        if (in.op == Op::ProcessSelf) {
+            const auto kind = d_.process(f.process).kind;
+            if (kind == sir::ProcessKind::StaticInit || kind == sir::ProcessKind::Cont ||
+                kind == sir::ProcessKind::Override || kind == sir::ProcessKind::Postponed) {
+                fillDefault(&temp(in.result), in.type);  // null outside a process (I9)
+                return Exit::Ret;
+            }
+            if (f.processIdentity != 0) {
+                const auto id = heap_.objectId(f.processObject);
+                if (id.error == kernel::ObjectError::None && id.value == f.processIdentity) {
+                    const auto value = detail::objectValue(heap_, in.type, f.processObject);
+                    if (!objectStatus(f, in, value.error)) return Exit::Error;
+                    temp(in.result) = value.value;
+                    return Exit::Ret;
+                }
+            }
+            // A generator of its own, so that making the object draws nothing
+            // from the process's own (SYSTEM_TASKS.md 13).
+            kernel::Rng unused;
+            auto made = heap_.newObject(kernel::ObjectClassId{in.type.object.index()}, unused);
+            if (!objectStatus(f, in, made.error)) return Exit::Error;
+            const auto token = made.value.token();
+            // The class has no fields and no base: its one construction stage
+            // completes at once, with no constructor to run.
+            auto stage =
+                heap_.beginObjectStage(token, kernel::ObjectClassId{in.type.object.index()});
+            if (!objectStatus(f, in, stage.error) ||
+                !objectStatus(f, in, heap_.beginObjectBody(stage.value)) ||
+                !objectStatus(f, in, heap_.finishObjectStage(stage.value)))
+                return Exit::Error;
+            const auto id = heap_.objectId(token);
+            if (!objectStatus(f, in, id.error)) return Exit::Error;
+            if (f.processIdentity != 0) processBindings_[f.processIdentity].frame = nullptr;
+            f.processIdentity = id.value;
+            f.processObject = token;
+            processBindings_[id.value].frame = &f;
+            const auto value = detail::objectValue(heap_, in.type, token);
+            if (!objectStatus(f, in, value.error)) return Exit::Error;
+            temp(in.result) = value.value;
+            return Exit::Ret;
+        }
+        ProcessBinding* binding = processBinding(f, in, value(ops[0]));
+        if (binding == nullptr) return Exit::Error;
+        Frame* target = binding->frame;
+        switch (in.op) {
+            case Op::ProcessStatus: {
+                const std::int32_t status = binding->ended ? binding->status : target == &f ? 1 : 2;
+                temp(in.result) = {static_cast<std::uint32_t>(status), 0};
+                return Exit::Ret;
+            }
+            case Op::ProcessKill: {
+                // The process and its descendants end before kill returns;
+                // an ended one's descendants still end (10.6).
+                if (target == nullptr) return Exit::Ret;
+                if (!target->finished) {
+                    sched_.kill(target->kernelId);
+                    ended(*target, true);
+                }
+                disableFork(*target);
+                return target == &f ? Exit::Killed : Exit::Ret;
+            }
+            case Op::ProcessRandstate: {
+                const auto state =
+                    binding->ended || target == nullptr ? binding->rng.state : rngOf(*target).state;
+                temp(in.result) = {strings_.intern(randstateText(state)), 0};
+                return Exit::Ret;
+            }
+            case Op::ProcessRandstateSet: {
+                if (binding->ended || target == nullptr) return Exit::Ret;
+                const auto state = randstateValue(strings_.get(value(ops[1]).a));
+                if (!state) {
+                    warnOnce(in, "set_randstate of a string get_randstate did not give; the state "
+                                 "is unchanged");
+                    return Exit::Ret;
+                }
+                rngOf(*target).state = *state;
+                return Exit::Ret;
+            }
+            case Op::ProcessSrandom: {
+                if (binding->ended || target == nullptr) return Exit::Ret;
+                rngOf(*target).state = value(ops[1]).a & UINT32_MAX;
+                return Exit::Ret;
+            }
+            default: return Exit::Ret;
         }
     }
 
@@ -6567,7 +6768,7 @@ private:
                 if (!sched_.flushDeferredAssertions(g.kernelId)) return Exit::Stop;
                 if (!g.finished) {
                     sched_.kill(g.kernelId);
-                    ended(g);
+                    ended(g, true);
                 }
                 disableFork(g);
                 continue;
@@ -6581,6 +6782,8 @@ private:
                 designError(f, in, "disable in a function of a block or task outside the function");
                 return Exit::Error;
             }
+            if (to.calls == 0 && to.exit != sir::kNone && endsAt(bodyOfProcess(g.process), to.exit))
+                g.endsByDisable = true;
             sched_.cancelWait(g.kernelId);
             std::optional<std::pair<VarsId, std::size_t>> storage;
             if (plan->scope) {

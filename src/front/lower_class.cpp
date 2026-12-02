@@ -38,18 +38,26 @@ const ast::SubroutineSymbol* methodSymbol(const ast::Symbol& symbol) {
 }
 }  // namespace
 
+bool isProcessClass(const ast::Type& type) {
+    const auto& t = type.getCanonicalType();
+    return t.isClass() && t.as<ast::ClassType>().getSyntax() == nullptr &&
+           t.toString() == "std::process";
+}
+
 sir::ClassId Lowerer::classOf(const ast::Type& type) {
     const auto& canonical = type.getCanonicalType().as<ast::ClassType>();
     if (auto it = classIds_.find(&canonical); it != classIds_.end()) return it->second;
     checkStack(canonical.location);
-    if (!canonical.getSyntax())
+    if (!canonical.getSyntax() && !isProcessClass(canonical))
         unsupported(canonical.location, "type '" + canonical.toString() + "'");
     const sir::ClassId id{static_cast<std::uint32_t>(classTypes_.size())};
     classIds_.emplace(&canonical, id);
     classTypes_.push_back(&canonical);
     design_.classes.emplace_back();
     design_.classes[id.index()].name = canonical.toString();
-    design_.classes[id.index()].abstract = canonical.isAbstract;
+    // slang keeps users from constructing a process; its objects come from the
+    // runtime, which an abstract descriptor would refuse (SIR_SPEC.md 7.7).
+    design_.classes[id.index()].abstract = canonical.isAbstract && !isProcessClass(canonical);
     design_.classes[id.index()].interfaceClass = canonical.isInterface;
     design_.classes[id.index()].final = canonical.isFinal;
     if (const auto* base = canonical.getBaseClass()) {
@@ -117,6 +125,9 @@ sir::ClassId Lowerer::classOf(const ast::Type& type) {
             continue;
         }
     }
+    // The process class may be met only after class discovery, which a
+    // design without classes of its own skips: its wrapper is made now.
+    if (isProcessClass(canonical)) implicitConstructor(id);
     return id;
 }
 
@@ -136,10 +147,13 @@ void Lowerer::discoverClasses(const ast::RootSymbol& root) {
         const auto& t = type.getCanonicalType();
         if (t.isClass()) {
             try {
-                if (!t.as<ast::ClassType>().getSyntax()) {
+                if (!t.as<ast::ClassType>().getSyntax() && !isProcessClass(t)) {
                     if (!sl.valid() || sm_.getFileName(sl).empty()) return;
                     unsupported(sl, "type '" + t.toString() + "'");
                 }
+                if (isProcessClass(t) && !processClassUse_.valid() && sl.valid() &&
+                    !sm_.getFileName(sl).empty())
+                    processClassUse_ = sl;
                 classOf(t);
             } catch (const Unsupported&) {
             }
@@ -293,8 +307,10 @@ void Lowerer::lowerClasses() {
         }
         if (type->isInterface) continue;
         try {
+            // The process class's built-in constructor has no body: its
+            // wrapper is the implicit one (SIR_SPEC.md 7.7).
             if (const auto* constructor = type->getConstructor();
-                constructor && declaringClass(*constructor) == type) {
+                constructor && declaringClass(*constructor) == type && !isProcessClass(*type)) {
                 const auto id = subroutineOf(*constructor, constructor->location);
                 design_.classes[i].constructor = id;
             } else
@@ -341,6 +357,10 @@ Val Lowerer::classReceiver(slang::SourceLocation sl) {
 void Lowerer::implicitConstructor(sir::ClassId id) {
     if (design_.classes[id.index()].constructor != sir::kNone) return;
     const auto* type = classTypes_[id.index()];
+    // The built-in process class has no place in the source; its wrapper,
+    // which only the runtime's objects have (SIR_SPEC.md 7.7), is placed at
+    // the class's first use.
+    const auto at = sm_.getFileName(type->location).empty() ? processClassUse_ : type->location;
     const auto savedInstance = instance_;
     instance_ = declaringInstance(*type).value_or(instance_);
     const sir::SubroutineId method{static_cast<std::uint32_t>(design_.subroutines.size())};
@@ -350,7 +370,7 @@ void Lowerer::implicitConstructor(sir::ClassId id) {
     constructor.automatic = true;
     constructor.classOwner = id;
     constructor.classRole = sir::ClassRole::Constructor;
-    constructor.loc = loc(type->location);
+    constructor.loc = loc(at);
     constructor.params = {
         {"this", sir::Direction::Input, sir::classType(id), sir::kNone, sir::FrameVarId{0}}};
     constructor.frame = {{"this", sir::classType(id)}};
@@ -365,8 +385,8 @@ void Lowerer::implicitConstructor(sir::ClassId id) {
     b_.scale = timeScaleOf(*type);
     evalSymbol_ = type;
     try {
-        beginClassConstructor(*type, type->location);
-        lowerReturn(nullptr, type->location);
+        beginClassConstructor(*type, at);
+        lowerReturn(nullptr, at);
         finishLexical();
     } catch (...) {
         b_ = std::move(saved);

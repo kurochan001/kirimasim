@@ -753,6 +753,8 @@ rows name that proposal.
 [P5.1 class-handle proposal](p5-associative-class-handles-proposal.md).
 `assoc.cell` followed before `assoc.erase` (176 entries), from the
 [P5.1 entry-reference proposal](p5-associative-entry-references-proposal.md).
+Seven `process.*` instructions followed after `object.weak.clear` (183 entries), from the
+[P5.1 process-class proposal](p5-process-class-proposal.md).
 
 “result only” allows allocation of kernel-interned strings or immutable values
 where needed; read/create/write effects are listed for stateful instructions.
@@ -940,6 +942,13 @@ separate policy change.
 | `ObjectWeakNew` / `object.weak.new` | target class value/literal null | concrete weak class result; target assignable to declared weak target | no | no | allocate weak wrapper without a strong target edge | approved class contract 8; verifyObjectInstruction (241e6aaf) |
 | `ObjectWeakLock` / `object.weak.lock` | weak class value | weak descriptor; result exactly declared target class view | no | no | promote live target, or return null | approved class contract 8; verifyObjectInstruction (241e6aaf) |
 | `ObjectWeakClear` / `object.weak.clear` | weak class value | weak descriptor | no | no | clear weak target | approved class contract 8; verifyObjectInstruction (241e6aaf) |
+| `ProcessSelf` / `process.self` | none | result: a handle of the process class | no | no | result: the running process's handle, or null outside a process | 7.7 (P5.1); Verifier::checkInstr, [P5.1 process class](p5-process-class-proposal.md) |
+| `ProcessStatus` / `process.status` | process handle | result s2<32> | no | no | result only: the state's position in the standard's enumeration | 7.7 (P5.1); Verifier::checkInstr, [P5.1 process class](p5-process-class-proposal.md) |
+| `ProcessKill` / `process.kill` | process handle | handle of the process class | no | no | ends the process and its descendants | 7.7 (P5.1); Verifier::checkInstr, [P5.1 process class](p5-process-class-proposal.md) |
+| `ProcessAwait` / `process.await` | process handle, continuation block | handle of the process class | yes | yes | waits until the process ends | 7.7 (P5.1); Verifier::checkInstr, [P5.1 process class](p5-process-class-proposal.md) |
+| `ProcessRandstate` / `process.randstate` | process handle | result string | no | no | result only: the generator state | 7.7 (P5.1); Verifier::checkInstr, [P5.1 process class](p5-process-class-proposal.md) |
+| `ProcessRandstateSet` / `process.randstate.set` | process handle, string | string operand | no | no | sets the generator state | 7.7 (P5.1); Verifier::checkInstr, [P5.1 process class](p5-process-class-proposal.md) |
+| `ProcessSrandom` / `process.srandom` | process handle, seed | i2<32> seed | no | no | sets the generator state from the seed | 7.7 (P5.1); Verifier::checkInstr, [P5.1 process class](p5-process-class-proposal.md) |
 
 ## Appendix B. Complete kernel API inventory and additions
 

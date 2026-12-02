@@ -411,6 +411,47 @@ Val Lowerer::refOf(const ast::Expression& actual, bool isConst, slang::SourceLoc
     return refTo(*st, isConst, sl);
 }
 
+// The built-in methods of std::process (SIR_SPEC.md 7.7; SCHEDULER_SPEC.md
+// 10.6): one instruction each; suspend and resume are not implemented yet.
+Val Lowerer::lowerProcessMethod(const ast::CallExpression& call, const ast::SubroutineSymbol& sym,
+                                slang::SourceLocation sl) {
+    const std::string_view name = sym.name;
+    const auto args = call.arguments();
+    const Val none{Operand::temp(sir::TempId{0}), sir::voidType()};
+    const auto process =
+        sir::classType(classOf(sym.getParentScope()->asSymbol().as<ast::ClassType>()));
+    if (name == "self") return emit(Op::ProcessSelf, process, {}, sl);
+    if (name == "suspend" || name == "resume" || !call.thisClass())
+        unsupported(sl, "process method '" + std::string(name) + "'");
+    const auto handle = coerce(lowerClassReference(*call.thisClass()), process, sl);
+    if (name == "status")
+        return coerce(emit(Op::ProcessStatus, sir::s2(32), {handle.op}, sl), typeOf(*call.type, sl),
+                      sl);
+    if (name == "kill") {
+        emitVoid(Op::ProcessKill, {handle.op}, sl);
+        return none;
+    }
+    if (name == "await") {
+        const auto cont = newBlock();
+        terminate(Op::ProcessAwait, {handle.op, Operand::block(cont)}, sl);
+        setBlock(cont);
+        return none;
+    }
+    if (name == "get_randstate")
+        return emit(Op::ProcessRandstate, sir::Type{sir::TypeKind::String, 0}, {handle.op}, sl);
+    if (name == "set_randstate" && args.size() == 1) {
+        const auto text = coerce(lowerExpr(*args[0]), sir::Type{sir::TypeKind::String, 0}, sl);
+        emitVoid(Op::ProcessRandstateSet, {handle.op, text.op}, sl);
+        return none;
+    }
+    if (name == "srandom" && args.size() == 1) {
+        emitVoid(Op::ProcessSrandom, {handle.op, coerce(lowerExpr(*args[0]), sir::u2(32), sl).op},
+                 sl);
+        return none;
+    }
+    unsupported(sl, "process method '" + std::string(name) + "'");
+}
+
 Val Lowerer::refTo(const Storage& st, bool isConst, slang::SourceLocation sl) {
     // The one place a reference is made: to a slot or frame variable, or to
     // the element its indices, evaluated already, choose; for a structure,
@@ -595,6 +636,10 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
     const slang::SourceLocation sl = call.sourceRange.start();
     const auto& sym = *std::get<0>(call.subroutine);
     if (sym.flags.has(ast::MethodFlags::BuiltIn)) {
+        if (const auto* owner = sym.getParentScope();
+            owner != nullptr && owner->asSymbol().kind == ast::SymbolKind::ClassType &&
+            isProcessClass(owner->asSymbol().as<ast::ClassType>()))
+            return lowerProcessMethod(call, sym, sl);
         if (sym.name == "srandom" && call.arguments().size() == 1) {
             const auto receiver =
                 call.thisClass() ? lowerClassReference(*call.thisClass()) : classReceiver(sl);

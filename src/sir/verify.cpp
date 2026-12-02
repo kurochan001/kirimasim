@@ -1986,7 +1986,8 @@ private:
                 in.op == Op::ObjectWeakLock || in.op == Op::Load || in.op == Op::LoadElem ||
                 in.op == Op::Fload || in.op == Op::LoadRef || in.op == Op::LoadRefElem ||
                 in.op == Op::ContainerRead || in.op == Op::QueuePopFront ||
-                in.op == Op::QueuePopBack || in.op == Op::Call || in.op == Op::Select;
+                in.op == Op::QueuePopBack || in.op == Op::Call || in.op == Op::Select ||
+                in.op == Op::ProcessSelf;
             if (!producer) bad("instruction cannot manufacture a class handle");
         }
         if (rt.kind == TypeKind::Ref && rt.object != kNone && in.op != Op::RefMake &&
@@ -2063,6 +2064,38 @@ private:
             case Op::ObjectWeakNew:
             case Op::ObjectWeakLock:
             case Op::ObjectWeakClear: break;  // Checked above with class descriptors.
+            case Op::ProcessSelf:
+            case Op::ProcessStatus:
+            case Op::ProcessKill:
+            case Op::ProcessAwait:
+            case Op::ProcessRandstate:
+            case Op::ProcessRandstateSet:
+            case Op::ProcessSrandom: {
+                // SIR_SPEC.md 7.7: handles of the built-in process class.
+                const auto processClass = [&](Type t) {
+                    return isClass(t) && t.object.index() < d_.classes.size() &&
+                           d_.classes[t.object.index()].name == "std::process";
+                };
+                if (in.op == Op::ProcessSelf) {
+                    nOps(0);
+                    if (!processClass(rt)) bad("process.self needs a result of the process class");
+                    break;
+                }
+                const bool second = in.op == Op::ProcessAwait || in.op == Op::ProcessRandstateSet ||
+                                    in.op == Op::ProcessSrandom;
+                if (!nOps(second ? 2 : 1)) break;
+                if (!isValue(0) || !processClass(ty(0))) bad("needs a handle of the process class");
+                if (in.op == Op::ProcessStatus && rt != s2(32)) bad("process.status gives s2<32>");
+                if (in.op == Op::ProcessRandstate && rt != Type{TypeKind::String, 0})
+                    bad("process.randstate gives a string");
+                if (in.op == Op::ProcessRandstateSet &&
+                    (!isValue(1) || ty(1) != Type{TypeKind::String, 0}))
+                    bad("process.randstate.set needs a string");
+                if (in.op == Op::ProcessSrandom && (!isValue(1) || ty(1) != u2(32)))
+                    bad("process.srandom needs an i2<32> seed");
+                if (in.op == Op::ProcessAwait) continuation();
+                break;
+            }
             case Op::FormatPattern: {
                 if (rt != Type{TypeKind::String, 0}) bad("pattern result must be string");
                 if (ops.size() < 2 || ops[0].kind != Operand::Kind::Pattern ||

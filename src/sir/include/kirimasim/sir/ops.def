@@ -246,3 +246,11 @@ KIRIMASIM_SIR_OP(ObjectCallTaskDirect, "object.call.task.direct", None, Wait, Cu
 KIRIMASIM_SIR_OP(ObjectWeakNew, "object.weak.new", Required, Next, Custom, Other, External)  ///< %r:class = object.weak.new <target class value>
 KIRIMASIM_SIR_OP(ObjectWeakLock, "object.weak.lock", Required, Next, Custom, Other, Local)  ///< %r:class = object.weak.lock <weak class value>
 KIRIMASIM_SIR_OP(ObjectWeakClear, "object.weak.clear", None, Next, Custom, Other, External)  ///< object.weak.clear <weak class value>
+// The process class (SIR_SPEC.md 7.7).
+KIRIMASIM_SIR_OP(ProcessSelf, "process.self", Required, Next, Custom, Other, Local)  ///< %r:class = process.self
+KIRIMASIM_SIR_OP(ProcessStatus, "process.status", Required, Next, Custom, Other, Local)  ///< %r:s2<32> = process.status <handle>
+KIRIMASIM_SIR_OP(ProcessKill, "process.kill", None, Next, Custom, Other, External)  ///< process.kill <handle>
+KIRIMASIM_SIR_OP(ProcessAwait, "process.await", None, Wait, Custom, Other, Local)  ///< process.await <handle>, bbN
+KIRIMASIM_SIR_OP(ProcessRandstate, "process.randstate", Required, Next, Custom, Other, Local)  ///< %r:string = process.randstate <handle>
+KIRIMASIM_SIR_OP(ProcessRandstateSet, "process.randstate.set", None, Next, Custom, Other, External)  ///< process.randstate.set <handle>, <string>
+KIRIMASIM_SIR_OP(ProcessSrandom, "process.srandom", None, Next, Custom, Other, External)  ///< process.srandom <handle>, <i2<32> seed>

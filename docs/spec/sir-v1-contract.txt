@@ -178,6 +178,13 @@ op ObjectCallTaskDirect object.call.task.direct None Wait Custom Other Local
 op ObjectWeakNew object.weak.new Required Next Custom Other External
 op ObjectWeakLock object.weak.lock Required Next Custom Other Local
 op ObjectWeakClear object.weak.clear None Next Custom Other External
+op ProcessSelf process.self Required Next Custom Other Local
+op ProcessStatus process.status Required Next Custom Other Local
+op ProcessKill process.kill None Next Custom Other External
+op ProcessAwait process.await None Wait Custom Other Local
+op ProcessRandstate process.randstate Required Next Custom Other Local
+op ProcessRandstateSet process.randstate.set None Next Custom Other External
+op ProcessSrandom process.srandom None Next Custom Other External
 
 # record struct tag ordered-members (~ means derived)
 # variant struct kind tag ordered-members

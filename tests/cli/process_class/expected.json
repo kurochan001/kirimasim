@@ -1,0 +1,24 @@
+{
+ "cells": {
+  "randstate_format": {
+   "stdout": [
+    "format 1",
+    "same 1"
+   ],
+   "warnings": [
+    {
+     "column": 5,
+     "line": 11,
+     "message": "set_randstate of a string get_randstate did not give; the state is unchanged"
+    }
+   ]
+  },
+  "self_static": {
+   "stdout": [
+    "null 1"
+   ],
+   "warnings": []
+  }
+ },
+ "generator": "gen_process_class_matrix.py@1"
+}

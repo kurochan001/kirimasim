@@ -2909,7 +2909,8 @@ MUTANTS = [
      "        if (name == kind) return std::string(text);\n",
      "        if (name == kind && false) return std::string(text);\n"),
     ("front: a built-in class type is reported at no place", "src/front/lower.cpp",
-     "        if (!t.as<ast::ClassType>().getSyntax()) unsupported(sl, \"type '\" + t.toString() + \"'\");\n",
+     "        if (!t.as<ast::ClassType>().getSyntax() && !isProcessClass(t))\n"
+     "            unsupported(sl, \"type '\" + t.toString() + \"'\");\n",
      "        (void)sl;\n"),
     ("front: %m writes an escaped name of a named block bare", "src/front/lower_stmt.cpp",
      '                b_.scope += "." + blockName(b.blockSymbol->name);\n',
@@ -3174,10 +3175,10 @@ MUTANTS = [
      "                if (in.result != sir::kNone) types_[in.result.index()] = {};\n",
      "                static_cast<void>(in);\n"),
     ("front: lowering a class type also lowers every method body", "src/front/lower_class.cpp",
-     "            continue;\n        }\n    }\n    return id;\n}\n",
+     "            continue;\n        }\n    }\n    // The process class may be met only after class discovery, which a\n",
      "            continue;\n        }\n    }\n    for (const auto& member : canonical.members())\n"
      "        if (const auto* method = methodSymbol(member)) subroutineOf(*method, method->location);\n"
-     "    return id;\n}\n"),
+     "    // The process class may be met only after class discovery, which a\n"),
     # The storage of a static class property is declared with its scope
     # (declareScope); this is what lowers the class type of a static handle.
     ("front: a static property of a class-handle type gets no storage", "src/front/lower.cpp",
@@ -3235,6 +3236,13 @@ MUTANTS = [
     ("front: a structure property's initializer sets only its first leaf", "src/front/lower_class.cpp",
      "            for (std::uint32_t k = 0; k < places.size(); ++k) {\n",
      "            for (std::uint32_t k = 0; k < 1; ++k) {\n"),
+    # The process class (docs/notes/p5-process-class-proposal.md).
+    ("vm: a killed process reports FINISHED", "src/vm/vm.cpp",
+     "            binding.status = killed ? 4 : 0;\n",
+     "            binding.status = 0;\n"),
+    ("vm: await returns before the process ends", "src/vm/vm.cpp",
+     "                        if (binding->ended) {\n",
+     "                        if (true) {\n"),
 ]
 
 

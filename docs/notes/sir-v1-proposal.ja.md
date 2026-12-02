@@ -596,6 +596,7 @@ ID/statusの小さなアクセサ6行もその結果です。新しいcompiler�
 形式 1 に足しました（174 件）。その行はこの提案を挙げます。
 続いて、[P5.1 のクラスのハンドルの提案](p5-associative-class-handles-proposal.ja.md)から、`object.write` の後に `object.ref` を足しました（175 件）。
 続いて、[P5.1 のエントリへの参照の提案](p5-associative-entry-references-proposal.ja.md)から、`assoc.erase` の前に `assoc.cell` を足しました（176 件）。
+続いて、[P5.1 の process クラスの提案](p5-process-class-proposal.ja.md)から、`object.weak.clear` の後に 7 つの `process.*` の命令を足しました（183 件）。
 
 result onlyは必要な文字列internや不変値の確保を含み、状態のある操作は個別に記載します。
 待つ条件はこの命令が呼び出し元を止めるかを表します。constructorや非待機呼び出しは、
@@ -782,6 +783,13 @@ SIRの待ち境界にならずに呼び出し先を実行できます。
 | `ObjectWeakNew` / `object.weak.new` | 対象class値/literal null | 具象のweak classの結果、宣言されたweak対象へ代入互換 | いいえ | いいえ | 対象への強い辺を持たないweak wrapperを確保 | approved class contract 8; verifyObjectInstruction (241e6aaf) |
 | `ObjectWeakLock` / `object.weak.lock` | weak class値 | weak記述子、結果は宣言された対象class viewと完全一致 | いいえ | いいえ | 生存する対象を昇格、またはnullを返す | approved class contract 8; verifyObjectInstruction (241e6aaf) |
 | `ObjectWeakClear` / `object.weak.clear` | weak class値 | weak記述子 | いいえ | いいえ | weakの対象を消去 | approved class contract 8; verifyObjectInstruction (241e6aaf) |
+| `ProcessSelf` / `process.self` | なし | 結果：process クラスのハンドル | いいえ | いいえ | 結果：実行中のプロセスのハンドル、プロセスの外では null | 7.7（P5.1）; Verifier::checkInstr、[P5.1 process クラス](p5-process-class-proposal.ja.md) |
+| `ProcessStatus` / `process.status` | process のハンドル | 結果 s2<32> | いいえ | いいえ | 結果のみ：規格の列挙での状態の位置 | 7.7（P5.1）; Verifier::checkInstr、[P5.1 process クラス](p5-process-class-proposal.ja.md) |
+| `ProcessKill` / `process.kill` | process のハンドル | process クラスのハンドル | いいえ | いいえ | プロセスとその子孫を終わらせる | 7.7（P5.1）; Verifier::checkInstr、[P5.1 process クラス](p5-process-class-proposal.ja.md) |
+| `ProcessAwait` / `process.await` | process のハンドル, 続きのブロック | process クラスのハンドル | はい | はい | プロセスが終わるまで待つ | 7.7（P5.1）; Verifier::checkInstr、[P5.1 process クラス](p5-process-class-proposal.ja.md) |
+| `ProcessRandstate` / `process.randstate` | process のハンドル | 結果 string | いいえ | いいえ | 結果のみ：生成器の状態 | 7.7（P5.1）; Verifier::checkInstr、[P5.1 process クラス](p5-process-class-proposal.ja.md) |
+| `ProcessRandstateSet` / `process.randstate.set` | process のハンドル, string | string のオペランド | いいえ | いいえ | 生成器の状態を設定する | 7.7（P5.1）; Verifier::checkInstr、[P5.1 process クラス](p5-process-class-proposal.ja.md) |
+| `ProcessSrandom` / `process.srandom` | process のハンドル, seed | i2<32> の seed | いいえ | いいえ | seed から生成器の状態を設定する | 7.7（P5.1）; Verifier::checkInstr、[P5.1 process クラス](p5-process-class-proposal.ja.md) |
 
 ## 付録B. カーネルAPI全件と追加案
 

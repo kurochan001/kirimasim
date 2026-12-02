@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unpacked-structure arguments of virtual methods, also when the method is called through an interface-class handle.
 - Class properties of unpacked-structure types (without array members or member defaults): members, whole values, initializers, shallow copies and arguments by value. A `ref` argument that names such a property is not supported yet.
 
+- The `process` class: `self`, `status`, `kill`, `await`, `get_randstate`, `set_randstate` and `srandom` (SCHEDULER_SPEC 10.6). `suspend` and `resume` are not supported yet.
+
 ### Changed
 
 - One run reports every unsupported declaration that class discovery reaches, each once at its place, instead of stopping at the first; a built-in class (`process`, `mailbox`, `semaphore`) is reported where the design uses it (CLI.md 5).
