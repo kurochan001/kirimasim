@@ -510,7 +510,10 @@ void Lowerer::assignStruct(Storage dst, const ast::Type& t, const ast::Expressio
 void Lowerer::assignAggregate(Storage dst, const ast::Type& t, const ast::Expression& rhs,
                               Stores& out, slang::SourceLocation sl) {
     const ast::Expression& expression = unwrapAggregate(rhs);
-    if (t.getCanonicalType().kind == ast::SymbolKind::FixedSizeUnpackedArrayType &&
+    // A structure is one element of its own: with an X condition and
+    // unequal branches it takes its type's default (11.4.11, Table 7-1).
+    const bool record = unpackedStruct(t) != nullptr;
+    if ((t.getCanonicalType().kind == ast::SymbolKind::FixedSizeUnpackedArrayType || record) &&
         expression.kind == ast::ExpressionKind::ConditionalOp) {
         const auto& conditional = expression.as<ast::ConditionalExpression>();
         if (conditional.conditions.size() != 1 || conditional.conditions[0].pattern != nullptr)
@@ -558,14 +561,16 @@ void Lowerer::assignAggregate(Storage dst, const ast::Type& t, const ast::Expres
         // bits. A differing element takes its Table 7-1 value. The stored
         // leaves are ordered by outer element, including arrays/structures
         // nested within it, so one unequal leaf defaults that whole element.
-        const auto& array = t.getCanonicalType().as<ast::FixedSizeUnpackedArrayType>();
-        const auto count = array.range.width();
+        const ast::Type& elementType =
+            record ? t : t.getCanonicalType().as<ast::FixedSizeUnpackedArrayType>().elementType;
+        const auto count =
+            record ? 1 : t.getCanonicalType().as<ast::FixedSizeUnpackedArrayType>().range.width();
         if (count == 0 || left.size() != right.size() || left.size() % count != 0)
             unsupported(sl, "conditional array branches of different shapes");
         const auto leaves = left.size() / count;
         // The type's default includes declared member defaults (7.2.2),
         // including those of nested structures and fixed arrays.
-        const auto defaultValue = array.elementType.getDefaultValue();
+        const auto defaultValue = elementType.getDefaultValue();
         std::vector<const slang::ConstantValue*> defaults;
         const auto flattenDefault = [&](const ast::Type& type, const slang::ConstantValue& value,
                                         auto& self) -> void {
@@ -582,7 +587,7 @@ void Lowerer::assignAggregate(Storage dst, const ast::Type& t, const ast::Expres
                 defaults.push_back(&value);
             }
         };
-        flattenDefault(array.elementType, defaultValue, flattenDefault);
+        flattenDefault(elementType, defaultValue, flattenDefault);
         if (defaults.size() != leaves)
             unsupported(sl, "the default value of this conditional array element");
         for (std::size_t element = 0; element < count; ++element) {

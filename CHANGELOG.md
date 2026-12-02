@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The array locator methods `find`, `find_index`, `find_first`, `find_first_index`, `find_last`, `find_last_index`, `unique` and `unique_index` on fixed arrays, dynamic arrays and queues, in the order VALUE_SEMANTICS 7.9 gives. Associative arrays are not supported yet.
 - `$cast` into a class property, as a task or a function, to a class handle or an enumeration.
 - Whole assignment of containers of unpacked structures, and `new[n](e)` of dynamic arrays of them, member container by member container.
+- The conditional operator on unpacked structures: with an X or Z condition and branches that differ, the structure type's default, member defaults included (11.4.11).
 
 ### Changed
 

@@ -3324,6 +3324,10 @@ MUTANTS = [
      "src/front/lower_assign.cpp",
      "        for (std::uint32_t k = 0; k < leafCount(*record); ++k)\n            storePlace(storagePlace(leafAt(*st, k)), values[k], false, sl);\n",
      "        for (std::uint32_t k = 0; k < 1; ++k)\n            storePlace(storagePlace(leafAt(*st, k)), values[k], false, sl);\n"),
+    # The conditional operator on unpacked structures (tools/gen_struct_conditional_matrix.py).
+    ("front: a conditional of structures is not an aggregate conditional", "src/front/lower_struct.cpp",
+     "    const bool record = unpackedStruct(t) != nullptr;\n    if ((t.getCanonicalType()",
+     "    const bool record = false;\n    if ((t.getCanonicalType()"),
 ]
 
 
