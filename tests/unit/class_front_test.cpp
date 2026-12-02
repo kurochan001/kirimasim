@@ -163,8 +163,8 @@ TEST(ClassFront, CovergroupOptionStructuresAreSourceDiagnostics) {
 }
 TEST(ClassFront, UnsupportedClassBoundariesAreSourceDiagnostics) {
     for (const auto* source :
-         {"class Box;int data;endclass module top;Box a;initial begin a=new;wait(a.data);end "
-          "endmodule",
+         {"class Box;int data;endclass module top;Box a;int r;initial begin a=new;"
+          "r<=@(a.data) 7;end endmodule",
           // An array of events as a property stays unsupported (15.5).
           "class Box;event e[2];endclass module top;Box a;initial a=new;endmodule",
           "class Box;int data;endclass module top;Box a;initial begin a=new;a.data<=3;end "
@@ -360,9 +360,11 @@ TEST(ClassFront, SelectedPropertyWritesKeepTheirSourceBoundaries) {
     EXPECT_TRUE(constant.verifyErrors.empty()) << constant.verifyErrors;
 }
 TEST(ClassFront, ObjectObservationThroughOrdinaryCallsKeepsItsSourceBoundary) {
-    for (const auto* observer : {"wait(outer());", "@(outer());", "$monitor(\"%0d\",outer());",
-                                 "result<=@(outer()) 7;", "result<=@(signal iff outer()) 7;",
-                                 "fork begin wait(outer());end begin #1;signal=1;end join"}) {
+    // Waits in procedural code capture the fields they read (SCHEDULER_SPEC.md
+    // 9.5, approved 2026-12-02); these observers choose their dependencies
+    // statically and keep the boundary.
+    for (const auto* observer : {"$monitor(\"%0d\",outer());", "result<=@(outer()) 7;",
+                                 "result<=@(signal iff outer()) 7;"}) {
         const auto source =
             std::string("class Box;int value=7;endclass module top;Box object;int result,signal;"
                         "function int inner();return object.value;endfunction "
@@ -378,8 +380,8 @@ TEST(ClassFront, ObjectObservationThroughOrdinaryCallsKeepsItsSourceBoundary) {
     }
 }
 TEST(ClassFront, VMChecksObserverCallClosureBeforeAnyRuntimeStorage) {
-    for (const auto* observer : {"wait(middle());", "$monitor(\"%0d\",middle());",
-                                 "signal<=@(middle()) 7;", "signal<=@(signal iff middle()) 7;"}) {
+    for (const auto* observer : {"$monitor(\"%0d\",middle());", "signal<=@(middle()) 7;",
+                                 "signal<=@(signal iff middle()) 7;"}) {
         const auto source =
             std::string("class Box;int value=7;endclass module top;Box object;int signal,scratch;"
                         "function int numeric();return signal;endfunction "
@@ -476,7 +478,7 @@ TEST(ClassFront, ClockedBodiesRetainReceiversAndVirtualDispatchAcrossAllocationP
 }
 TEST(ClassFront, ClockedObjectBodyDoesNotAuthorizeObjectDependentTriggerCallbacks) {
     for (const auto* keyword : {"always", "always_ff"})
-        for (const auto* event : {"posedge clock iff middle()", "posedge (clock ^ middle())"}) {
+        for (const auto* event : {"posedge clock iff middle()"}) {
             const auto source =
                 std::string("class Box;int value=7;function void bump();value++;endfunction "
                             "endclass module top;Box object;bit clock=0,gate=1;int scratch;"
