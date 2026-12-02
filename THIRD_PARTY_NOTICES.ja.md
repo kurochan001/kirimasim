@@ -55,6 +55,14 @@ GitHubの複合ライセンス表示から推測せず、固定commitの公式 `
 配布物から取得した表示を末尾に再録する。異なる版や静的リンクしたシステムライブラリも配布する場合には、
 その版の表示を保持する。
 
+## `KIRIMASIM_WITH_Z3` のときだけビルドするもの
+
+制約ソルバの P5.3 の試作（`docs/notes/p5-solver-comparison.ja.md`）は、Z3 を下のコミットで取得し、`solver_adapter` に静的にリンクします。CMake に `-DKIRIMASIM_WITH_Z3=ON` を与えたときだけビルドします。`Z3_USE_LIB_GMP` を切ってビルドするので、GMP などの LGPL のライブラリはリンクしません。ライセンスは 2026-12-02 に固定したコミットの `LICENSE.txt` から読みました。全文は下にあります。
+
+| 部品 | 版 | ライセンス | 著作権 | 取得元 |
+| --- | --- | --- | --- | --- |
+| Z3 | z3-5.3.3（`430d19e697e2ec9bad79ff210d41b4a7a5fcfa3e`） | MIT | Copyright (c) Microsoft Corporation | https://github.com/Z3Prover/z3 |
+
 ## テストだけで使うもの
 
 単体テスト（`kirimasim_unit_tests`）にだけリンクし、`kirimasim` にはリンクしません。
@@ -117,6 +125,23 @@ THE SOFTWARE.
 本ソフトウェアは現状のまま、明示・黙示のいかなる保証もなく提供します。商品性、特定目的への適合性、非侵害の保証を
 含みますが、それらに限りません。著作者・著作権者は、本ソフトウェア、その使用、その他の取扱いに起因・関連する
 契約、不法行為その他による請求、損害、その他の責任を一切負いません。
+
+### Z3
+
+z3-5.3.3 の Z3 の `LICENSE.txt` をそのまま載せます。上に独自の行を持ち、`*AS IS*` をアスタリスクで書いた MIT License です。日本語参照訳は、上の MIT License のものを見てください。
+
+```text
+Z3
+Copyright (c) Microsoft Corporation
+All rights reserved. 
+MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED *AS IS*, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
 
 ### Boost Software License 1.0
 

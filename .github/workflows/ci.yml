@@ -83,6 +83,44 @@ jobs:
         if: matrix.preset == 'release'
         run: python3 tools/check_release_flags.py
 
+  # Z3 behind solver_adapter, the P5.3 prototype (cmake/Z3Dependency.cmake):
+  # built only here until randomize() uses it and the default turns on.
+  solver-z3:
+    name: solver-z3 (linux, dev)
+    runs-on: ubuntu-24.04
+    env:
+      CC: clang-23
+      CXX: clang++-23
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Prepare FST compression dependencies
+        uses: ./.github/actions/fst-dependencies
+
+      - name: Install LLVM 23 (apt.llvm.org packages)
+        uses: ./.github/actions/install-llvm
+        with:
+          version: "23"
+
+      - name: Cache FetchContent downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            build/dev/_deps/*-src
+            build/dev/_deps/*-subbuild
+            build/dev/_deps/*-tmp
+            build/dev/CMakeFiles/fc-stamp
+          key: fetchcontent-ubuntu-24.04-clang23-z3-${{ hashFiles('cmake/*.cmake', 'cmake/*.in') }}
+
+      - name: Configure
+        run: cmake --preset dev -DKIRIMASIM_WERROR=ON -DKIRIMASIM_WITH_Z3=ON
+
+      - name: Build
+        run: cmake --build --preset dev --target kirimasim kirimasim_solver_adapter_tests
+
+      - name: Test
+        run: ctest --preset dev -R '^SolverAdapter\.' --output-on-failure
+
   # The sanitizers on every push, with the runner's own compiler (GCC):
   # GCC evaluates function arguments in another order than clang, which is
   # how the nightly asan job found a reference into a table that lowering

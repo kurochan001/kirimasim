@@ -86,6 +86,18 @@ notices were obtained from zlib's v1.2.12 README and the sourceware.org bzip2 1.
 distribution, and reproduced below. A distributor that supplies different or
 statically linked system libraries must retain those versions' own notices.
 
+## Built only with `KIRIMASIM_WITH_Z3`
+
+The P5.3 prototype of the constraint solver (`docs/notes/p5-solver-comparison.md`)
+fetches Z3 at the commit below and links it statically into `solver_adapter`,
+built only when CMake is given `-DKIRIMASIM_WITH_Z3=ON`. It is built with
+`Z3_USE_LIB_GMP` off, so no GMP or other LGPL library is linked. The license was
+read from the pinned `LICENSE.txt` on 2026-12-02; its full text is below.
+
+| Component | Version | License | Copyright | Source |
+| --- | --- | --- | --- | --- |
+| Z3 | z3-5.3.3 (`430d19e697e2ec9bad79ff210d41b4a7a5fcfa3e`) | MIT | Copyright (c) Microsoft Corporation | https://github.com/Z3Prover/z3 |
+
 ## Used only by the tests
 
 These are linked only into the unit tests (`kirimasim_unit_tests`), never
@@ -149,6 +161,24 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+```
+
+### Z3
+
+Z3's `LICENSE.txt` at z3-5.3.3, word for word. It is the MIT License with its
+own lines at the top and `*AS IS*` written with asterisks.
+
+```text
+Z3
+Copyright (c) Microsoft Corporation
+All rights reserved. 
+MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED *AS IS*, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
 ### Boost Software License 1.0

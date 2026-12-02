@@ -55,3 +55,6 @@ FetchContent_MakeAvailable(slang googletest)
 
 # FST library preparation requested 2026-10-26; waveform output remains separate.
 include(${CMAKE_CURRENT_LIST_DIR}/FstDependency.cmake)
+
+# Z3 for solver_adapter (P5.3), only with KIRIMASIM_WITH_Z3.
+include(${CMAKE_CURRENT_LIST_DIR}/Z3Dependency.cmake)

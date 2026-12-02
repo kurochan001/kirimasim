@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Streaming operators take queues, dynamic arrays and strings as operands and as targets, also through a cast to a queue type; the errors that depend on run-time sizes end the run as design errors (VALUE_SEMANTICS 8; the SIR instruction `design.error`, SIR_SPEC 5.10).
 - Queues, dynamic arrays and associative arrays of unpacked structures can be subroutine arguments of every direction, `ref` and `const ref` included, also of virtual and pure virtual methods (SIR_SPEC 8).
 - The locator methods `find`, `find_first`, `find_last` and their `_index` forms work on queues and dynamic arrays of unpacked structures, a result of structures assigned to a container of structures; `%p` prints such containers (VALUE_SEMANTICS 7.9, SYSTEM_TASKS 3.9, SIR_SPEC 5.9).
+- `-DKIRIMASIM_WITH_Z3=ON` builds `solver_adapter` with Z3 (z3-5.3.3, without GMP), the P5.3 prototype of the constraint solver; it is off by default until `randomize()` uses it.
 
 ### Changed
 

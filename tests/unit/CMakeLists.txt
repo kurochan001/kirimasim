@@ -134,3 +134,9 @@ target_include_directories(kirimasim_unit_tests PRIVATE ${PROJECT_SOURCE_DIR}/sr
 add_executable(kirimasim_analysis_tables_tests analysis_tables_test.cpp)
 target_link_libraries(kirimasim_analysis_tables_tests PRIVATE kirimasim_analysis GTest::gtest_main)
 gtest_discover_tests(kirimasim_analysis_tables_tests)
+
+if(KIRIMASIM_WITH_Z3)
+    add_executable(kirimasim_solver_adapter_tests solver_adapter_test.cpp)
+    target_link_libraries(kirimasim_solver_adapter_tests PRIVATE kirimasim_solver_adapter GTest::gtest_main)
+    gtest_discover_tests(kirimasim_solver_adapter_tests)
+endif()
