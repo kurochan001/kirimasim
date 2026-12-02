@@ -19,7 +19,10 @@ std::optional<Val> Lowerer::lowerArrayMethod(const ast::CallExpression& call,
         name == "sum" || name == "product" || name == "and" || name == "or" || name == "xor";
     const bool extrema = name == "min" || name == "max";
     const bool ordering = name == "sort" || name == "rsort" || name == "reverse";
-    if (!reduction && !extrema && !ordering) return std::nullopt;
+    const bool locator = name == "find" || name == "find_index" || name == "find_first" ||
+                         name == "find_first_index" || name == "find_last" ||
+                         name == "find_last_index" || name == "unique" || name == "unique_index";
+    if (!reduction && !extrema && !ordering && !locator) return std::nullopt;
     const auto* self = call.arguments()[0];
     if (self->kind == ast::ExpressionKind::Assignment &&
         self->as<ast::AssignmentExpression>().isLValueArg())
@@ -31,6 +34,8 @@ std::optional<Val> Lowerer::lowerArrayMethod(const ast::CallExpression& call,
         builtin.scope->getCompilation().getSystemMethod(canonical.kind, name))
         return std::nullopt;
 
+    if (locator && canonical.kind == ast::SymbolKind::AssociativeArrayType)
+        unsupported(sl, "array locator method of an associative array");
     const auto [with, item] = builtin.getIteratorInfo();
     if (ordering && with && expressionHasSideEffects(*with))
         unsupported(sl, "ordering with an effectful or unverified-pure key");
@@ -50,7 +55,7 @@ std::optional<Val> Lowerer::lowerArrayMethod(const ast::CallExpression& call,
         !(realResult && (name == "sum" || name == "product")))
         unsupported(sl, "array reduction result of this type");
     if (!reduction && name != "reverse" && !sir::isIntegral(keyType) && !realKey &&
-        keyType.kind != sir::TypeKind::String)
+        keyType.kind != sir::TypeKind::String && !(locator && sir::isClass(keyType)))
         unsupported(sl, "array method comparison key of this type");
 
     const auto indexType = sir::u2(64);
@@ -206,6 +211,112 @@ std::optional<Val> Lowerer::lowerArrayMethod(const ast::CallExpression& call,
         setBlock(take);
         push(output, emit(sir::Op::Fload, element, {sir::Operand::frame(chosen)}, sl));
         jump(done, sl);
+        setBlock(done);
+        return coerce(bufferValue(output), result, sl);
+    }
+
+    if (locator) {
+        // The array locator methods (7.12.1; VALUE_SEMANTICS.md 7.9): the
+        // receiver is captured once, as for min and max; each element's
+        // `with` value is evaluated once, from the left bound or index 0
+        // upward (from the last element down for find_last), and the search
+        // of find_first and find_last stops at the first element it takes.
+        // An element is found when its value is true in the sense of 12.4;
+        // unique keeps the first element of each distinct value, in that
+        // order (identical bits, so one X value is one value).
+        if (!dynamic) {
+            const auto captured = buffer(element);
+            forRange(zero, count, [&](const Val& index) { push(captured, read(index)); });
+            source = bufferValue(captured);
+            heapSource = true;
+        }
+        const bool indices = name.ends_with("_index");
+        const bool distinct = name.starts_with("unique");
+        const bool stop = name.starts_with("find_first") || name.starts_with("find_last");
+        const bool backward = name.starts_with("find_last");
+        const auto output = buffer(indices ? sir::s2(32) : element);
+        const auto seen = distinct ? std::optional<Val>(buffer(keyType)) : std::nullopt;
+        const auto found = newFrameVar(sir::u2(1));
+        emitVoid(sir::Op::Fstore, {sir::Operand::frame(found), constant(sir::u2(1), 0).op}, sl);
+        const auto equal = [&](const Val& a, const Val& b) {
+            return realKey ? emit(sir::Op::Eq, sir::u2(1), {a.op, b.op}, sl)
+                           : compareValues(sir::Op::Ceq, a, b, sl);
+        };
+        const auto visit = [&](const Val& index) {
+            const auto value = read(index);
+            const auto key = keyOf(value);
+            Val take;
+            if (distinct) {
+                // Whether an earlier element had this value.
+                const auto earlier = newFrameVar(sir::u2(1));
+                emitVoid(sir::Op::Fstore,
+                         {sir::Operand::frame(earlier), constant(sir::u2(1), 0).op}, sl);
+                const auto keys = bufferValue(*seen);
+                const auto n = emit(sir::Op::ContainerSize, indexType, {keys.op}, sl);
+                forRange(zero, n, [&](const Val& k) {
+                    const auto other = emit(sir::Op::ContainerRead, keyType, {keys.op, k.op}, sl);
+                    const auto same = equal(key, other);
+                    const auto old =
+                        emit(sir::Op::Fload, sir::u2(1), {sir::Operand::frame(earlier)}, sl);
+                    emitVoid(sir::Op::Fstore,
+                             {sir::Operand::frame(earlier),
+                              emit(sir::Op::Or, sir::u2(1), {old.op, same.op}, sl).op},
+                             sl);
+                });
+                const auto was =
+                    emit(sir::Op::Fload, sir::u2(1), {sir::Operand::frame(earlier)}, sl);
+                take = emit(sir::Op::Eq, sir::u2(1), {was.op, constant(sir::u2(1), 0).op}, sl);
+            } else {
+                const auto truth =
+                    emit(sir::Op::Truth, sir::isFourState(key.type) ? sir::u4(1) : sir::u2(1),
+                         {key.op}, sl);
+                take = emit(sir::Op::Ceq, sir::u2(1), {truth.op, constant(truth.type, 1).op}, sl);
+            }
+            const auto yes = newBlock(), next = newBlock();
+            terminate(sir::Op::BrIf, {take.op, sir::Operand::block(yes), sir::Operand::block(next)},
+                      sl);
+            setBlock(yes);
+            // A fixed array's index counts from its left bound (7.4.1).
+            const auto indexValue = [&] {
+                auto at = coerce(index, sir::s2(32), sl);
+                if (dynamic || (range->left == 0 && range->right >= 0)) return at;
+                const auto left = constant(sir::s2(32), static_cast<std::uint64_t>(range->left));
+                return emit(range->left <= range->right ? sir::Op::Add : sir::Op::Sub, sir::s2(32),
+                            {left.op, at.op}, sl);
+            };
+            push(output, indices ? indexValue() : value);
+            if (distinct) push(*seen, key);
+            emitVoid(sir::Op::Fstore, {sir::Operand::frame(found), constant(sir::u2(1), 1).op}, sl);
+            jump(next, sl);
+            setBlock(next);
+        };
+        // The positions in order, while nothing stops the search.
+        const auto counter = newFrameVar(indexType);
+        emitVoid(sir::Op::Fstore, {sir::Operand::frame(counter), zero.op}, sl);
+        const auto head = newBlock(), body = newBlock(), done = newBlock();
+        jump(head, sl);
+        setBlock(head);
+        const auto step = emit(sir::Op::Fload, indexType, {sir::Operand::frame(counter)}, sl);
+        Val more = emit(sir::Op::Lt, sir::u2(1), {step.op, count.op}, sl);
+        if (stop) {
+            const auto got = emit(sir::Op::Fload, sir::u2(1), {sir::Operand::frame(found)}, sl);
+            const auto none =
+                emit(sir::Op::Eq, sir::u2(1), {got.op, constant(sir::u2(1), 0).op}, sl);
+            more = emit(sir::Op::And, sir::u2(1), {more.op, none.op}, sl);
+        }
+        terminate(sir::Op::BrIf, {more.op, sir::Operand::block(body), sir::Operand::block(done)},
+                  sl);
+        setBlock(body);
+        const auto position =
+            backward ? emit(sir::Op::Sub, indexType,
+                            {emit(sir::Op::Sub, indexType, {count.op, one.op}, sl).op, step.op}, sl)
+                     : step;
+        visit(position);
+        emitVoid(
+            sir::Op::Fstore,
+            {sir::Operand::frame(counter), emit(sir::Op::Add, indexType, {step.op, one.op}, sl).op},
+            sl);
+        jump(head, sl);
         setBlock(done);
         return coerce(bufferValue(output), result, sl);
     }

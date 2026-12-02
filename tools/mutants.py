@@ -3307,6 +3307,14 @@ MUTANTS = [
     ("front: foreach over the strings of a container is refused", "src/front/lower_stmt.cpp",
      "    if (!sir::isContainer(value.type) && !string)\n",
      "    if (!sir::isContainer(value.type))\n"),
+    # Array locator methods (tools/gen_array_locators_matrix.py).
+    ("front: find_first and find_last do not stop at the element they take",
+     "src/front/lower_array.cpp",
+     "        const bool stop = name.starts_with(\"find_first\") || name.starts_with(\"find_last\");\n",
+     "        const bool stop = false;\n"),
+    ("front: unique keeps every element", "src/front/lower_array.cpp",
+     "                take = emit(sir::Op::Eq, sir::u2(1), {was.op, constant(sir::u2(1), 0).op}, sl);\n",
+     "                take = constant(sir::u2(1), 1);\n"),
 ]
 
 
