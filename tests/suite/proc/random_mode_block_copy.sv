@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_random_mode_matrix.py@1
+:generator: gen_random_mode_matrix.py@2
 :top_module: top
 :expected_stdout: @random_mode_block_copy.expected
 */
