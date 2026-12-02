@@ -330,11 +330,12 @@ TEST(ClassVmAdapter, TypedImportRejectsForeignOwnersWrongViewsStaleTokensAndNonz
     EXPECT_FALSE(v::localObject(left, s::classType(s::ClassId{1}), {a.bits, 0}));
 }
 
-TEST(ClassVmAdapter, MalformedLateDescriptorsAndManagedEventFieldsFailBeforeSchemaRegistration) {
+TEST(ClassVmAdapter, MalformedLateDescriptorsFailBeforeSchemaRegistration) {
     for (unsigned fault = 0; fault < 4; ++fault) {
         Fixture f;
         if (fault == 0) f.d.classes[4].fields = {{"bad", s::classType(s::ClassId{99})}};
-        if (fault == 1) f.d.classes[4].fields = {{"event", {s::TypeKind::Event, 0}}};
+        // A field of a type that is no storage type (Strength is SSA metadata).
+        if (fault == 1) f.d.classes[4].fields = {{"strength", {s::TypeKind::Strength, 1}}};
         if (fault == 2) f.d.types[2].value = s::queueType(s::TypeId{2});
         if (fault == 3) f.d.classes[1].base = s::ClassId{0};
         k::Heap heap;
