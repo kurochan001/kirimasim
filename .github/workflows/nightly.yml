@@ -54,6 +54,45 @@ jobs:
           build/${{ matrix.preset }}/tests/unit/kirimasim_unit_tests
           --gtest_shuffle --gtest_repeat=3 --gtest_random_seed="$(date -u +%j)"
 
+  # Z3 behind solver_adapter (P5.3) under the sanitizers on both systems,
+  # before it is turned on by default (decided 2026-12-02: "確かめてから
+  # ON", after the measurements). The build is the whole of each preset with
+  # KIRIMASIM_WITH_Z3; the tests are those of the solver and of randomization.
+  solver-z3:
+    name: solver-z3 (${{ matrix.os }}, ${{ matrix.preset }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, ubuntu-24.04]
+        preset: [asan, ubsan]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Prepare FST compression dependencies
+        uses: ./.github/actions/fst-dependencies
+
+      - name: Show tool versions
+        run: |
+          c++ --version
+          cmake --version
+
+      - name: Cache FetchContent downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            build/${{ matrix.preset }}/_deps/*-src
+            build/${{ matrix.preset }}/_deps/*-subbuild
+            build/${{ matrix.preset }}/_deps/*-tmp
+            build/${{ matrix.preset }}/CMakeFiles/fc-stamp
+          key: fetchcontent-${{ matrix.os }}-${{ matrix.preset }}-z3-${{ hashFiles('cmake/*.cmake', 'cmake/*.in') }}
+
+      - run: cmake --preset ${{ matrix.preset }} -DKIRIMASIM_WITH_Z3=ON
+      - run: cmake --build --preset ${{ matrix.preset }}
+      - run: >
+          ctest --preset ${{ matrix.preset }} --output-on-failure
+          -R '^(SolverAdapter|SolverChoice|ConstraintProblem|RandomFront)\.|random'
+
   # The tests of the tsan preset under ThreadSanitizer (RUNTIME_ABI.md 9.8),
   # front_parallel among them, as ci.yml's tsan job runs them on Linux; this
   # job runs them on macOS too. Linux uses clang 23, as ci.yml does.
