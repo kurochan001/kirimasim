@@ -908,6 +908,14 @@ it. Class handles in associative keys and elements are object words of the cell
 layout, traced as the elements of queues are; class keys compare by object
 identity ([proposal](../notes/p5-associative-class-handles-proposal.md)).
 
+**Event fields of objects (approved 2026-12-02):** an object field of event type
+is a typed event word of its cell (`HeapWord::event`). The roots of the event
+registry include the event words of every cell of the heap
+(`Heap::visitEventWords`), a superset of those that reachable objects hold, so
+an event lives at least as long as an object that holds it. Collecting the heap
+frees no event; the next collection of the event registry frees the events that
+no root names any more ([proposal](../notes/p5-event-properties-proposal.md)).
+
 **References into a cell (approved 2026-12-02):** a cell reference may name a word
 inside its cell where its target starts, such as the element of an associative
 entry after the key words (SIR_SPEC 5.8, `assoc.cell`). The VM keeps the word in
