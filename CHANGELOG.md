@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Static properties of parameterized classes: each specialization has its own, and their initializers run in the static initialization of the scope that declares the class, in the order UNSPECIFIED_BEHAVIOR J5 gives.
 - Associative arrays as whole values: assignment (the target is cleared and gets a copy of every entry), and arguments by value, `ref`, `output` and `inout`; increments, decrements and compound assignments of entries, which make a missing entry with its default and give no warning (7.8.7). Assignment patterns and parts of an element are not supported yet.
 - `$cast` as a function to an enumerated type: it assigns and returns 1 when the value is one of the items' values, compared as numbers, and otherwise returns 0 and leaves the destination unchanged (VALUE_SEMANTICS 7.4). The task form to an enumeration is not supported yet.
+- `$typename` of class types, also of specializations of parameterized classes and of type parameters bound to classes: the class's hierarchical name, with a specialization's parameter values (SYSTEM_TASKS 8).
 
 ### Changed
 

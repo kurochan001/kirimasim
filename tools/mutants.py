@@ -3296,6 +3296,10 @@ MUTANTS = [
      "src/front/lower_class.cpp",
      "    const std::uint32_t width = std::max(source.type.width, base.width) + 1;\n",
      "    const std::uint32_t width = base.width;\n"),
+    # $typename of class types (tools/gen_typename_class_matrix.py).
+    ("front: $typename names a specialization without its parameters", "src/front/type_name.cpp",
+     "            std::string name = t.getHierarchicalPath();\n",
+     "            std::string name = std::string(t.name);\n"),
 ]
 
 

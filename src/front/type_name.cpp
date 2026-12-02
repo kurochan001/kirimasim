@@ -273,6 +273,19 @@ std::string Lowerer::typeName(const ast::Type& type, slang::SourceLocation sl) {
             }
             return typeName(*e, sl) + "$" + dims;
         }
+        case ast::SymbolKind::ClassType: {
+            // f) A class by its hierarchical name: its package or the
+            // instance it is declared in, the classes around it, and for a
+            // specialization the parameter values as slang writes them; a
+            // class of a compilation unit gets "$unit::" (SYSTEM_TASKS.md 8).
+            const ast::Scope* ns = t.getParentScope();
+            while (ns != nullptr && ns->asSymbol().kind == ast::SymbolKind::ClassType)
+                ns = ns->asSymbol().getParentScope();
+            std::string name = t.getHierarchicalPath();
+            if (ns != nullptr && ns->asSymbol().kind == ast::SymbolKind::CompilationUnit)
+                return "$unit::" + name;
+            return name;
+        }
         default: unsupported(sl, "$typename of type '" + type.toString() + "'");
     }
 }
