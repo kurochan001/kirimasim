@@ -288,7 +288,9 @@ bool mayWaitIn(const ast::Statement& s, std::vector<const ast::Symbol*>& seen) {
             if (call.isSystemCall()) return false;
             const ast::SubroutineSymbol& sub = *std::get<0>(call.subroutine);
             if (sub.subroutineKind == ast::SubroutineKind::Function) return false;
-            if (sub.isVirtual()) return true;
+            // Built-in tasks (process.await, semaphore.get and blocking mailbox
+            // methods) can suspend even though slang supplies no SV body.
+            if (sub.isVirtual() || sub.flags.has(ast::MethodFlags::BuiltIn)) return true;
             if (std::find(seen.begin(), seen.end(), &sub) != seen.end()) return false;
             seen.push_back(&sub);
             return mayWaitIn(sub.getBody(), seen);
