@@ -175,7 +175,7 @@ which of those three capabilities its producer enabled.
 
 Both tiers accept `--state=4` (default) and the explicit approximation `--state=2`. `--report-state-opt` reports storage decisions and per-island evaluation counts. Race exploration uses `--race-check=<n>`, `--race-seed=<n>` and `--race-nba` (SCHEDULER_SPEC.md 11). `--public=<pattern>` and `--preserve=none|ports|all` select names or slots to retain. Apply `--preserve=ports` when compiling source so the saved design retains the marks.
 
-P5 adds `--randomize-fail=warn|error` for failed randomization and `--assert-incomplete=ignore|warn|fail` for assertion attempts still pending at the end (approved 2026-10-19).
+P5 adds `--randomize-fail=warn|error` for failed randomization and `--assert-incomplete=ignore|warn|fail` for assertion attempts still pending at the end (approved 2026-10-19). Under `--randomize-fail=error` a failed `randomize()` ends the run as a run-time error of the design (exit code 2), as `--cond-x=error` does; under the default `warn` it warns, `kirima-randomize-failed`, and returns 0 (approved 2026-12-03; RANDOMIZE_SPEC.md).
 
 ### 2.4 Plusargs
 

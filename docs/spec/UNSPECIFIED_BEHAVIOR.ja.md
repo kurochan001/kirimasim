@@ -280,10 +280,11 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 | K3 | `$random` と `$dist_*` は附属書 N のアルゴリズムの結果を出す | — | 20.14、附属書 N | P1 | 仕様として有効（SYSTEM_TASKS.md 12。2026-10-21 に書いた） |
 | K3 | 附属書 N が決めていない所：積和を 1 回の丸めにまとめない。32 ビットの外の結果は近いほうの端、NaN は 0 にする。引数の無い `$random` は Context の 1 つのシードを 0 から使う。32 ビット以上のシードの変数は下位 32 ビットを読み、x と z は 0 とする。0 以下の平均、自由度、k_stage は実行時の警告を出す | `kirima-dist-argument` | 20.14、附属書 N | P1 | 承認済み 2026-10-21（SYSTEM_TASKS.md 12） |
 | K3 | `$urandom` は kirimasim のアルゴリズムで、版をまたいで固定する。2026-10-21 から SplitMix64 | — | 18.13 | P1 | 承認済み 2026-10-19（アルゴリズムは 2026-10-21 に承認。SYSTEM_TASKS.md 13） |
-| K4 | 同じシードなら同じ解。`randc` は周期の中で重複しない。未対応の制約はエラー | `kirima-constraint-unsupported` | 18.4.2、18.5 | P5 | 承認済み 2026-12-02（RANDOMIZE_SPEC.md） |
+| K4 | 同じシードなら同じ解。`randc` は周期の中で重複しない。未対応の制約は、そのクラスのランダム化に届いた所でエラー（2026-12-03） | `kirima-constraint-unsupported` | 18.4.2、18.5 | P5 | 承認済み 2026-12-02（RANDOMIZE_SPEC.md） |
 | K5 | 矛盾すると `randomize()` は 0 を返し、変数を変えない（未確認）。関わった制約を示す | `kirima-randomize-failed`、`--randomize-fail` | 18.6.3 | P5 | 承認済み 2026-12-02（RANDOMIZE_SPEC.md） |
 | K6 | DPI-C から使える種の関数を、svdpi.h の拡張として用意する（名前は未決） | `kirima_dpi_seed()` | — | P5 | 後の予定（P5） |
-| K7 | 値の選び方：呼び出しのランダムなビットの合計が 16 以下なら、kirimasim 自身の評価で数えて合法な組み合わせから正確に一様に選ぶ。それを超えれば変数ごとに（`solve ... before` の順、次に宣言の順）、まだ完成できる値の中から一様に選び、組み合わせの上では一様でない | — | 18.5.9 | P5 | 承認済み 2026-12-02（RANDOMIZE_SPEC.md） |
+| K7 | 値の選び方：どの制約も読まない変数は、他とは別に一様に引く。残りは、そのランダムなビットの合計が 16 以下なら、kirimasim 自身の評価で数えて合法な組み合わせから正確に一様に選ぶ。それを超えれば変数ごとに（`solve ... before` の順、次に宣言の順）、範囲のランダムな下降で選ぶ（完成できる値を持つ半分を残し、両方とも持つときは乱数の 1 ビットで選び、値が 1 つになるまで続ける。その変数を名指す `dist` があれば、先にその範囲を重みで選ぶ）。ソルバには選び方が完成できるかだけを聞く。近似であり、組み合わせの上でも変数の値の上でも一様でない | — | 18.5.9 | P5 | 承認済み 2026-12-02、上限を超えたときの方法と制約のない変数は 2026-12-03（RANDOMIZE_SPEC.md） |
+| K8 | 18.3 が x を許さない制約の中の、ゼロでの除算と剰余：SMT-LIB のビットベクトルのとおりにし、kirimasim の評価とソルバを一致させる。符号なしでは `x / 0` はすべて 1、`x % 0` は `x`。符号付きでは `x / 0` は `x` が 0 以上なら -1、負なら 1 で、`x % 0` は `x` | — | 18.3、11.4.2 | P5 | 承認済み 2026-12-03（RANDOMIZE_SPEC.md） |
 
 ### 6.12 L：アサーション
 
@@ -405,7 +406,7 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 | lint の警告 | `kirima-zero-delay-loop`（A1）、`kirima-always-no-wait`、`kirima-always-no-wait-path`（A2）、`kirima-empty-sensitivity`（A3）、`kirima-const-wait`（A4）、`kirima-comb-loop`（A6）、`kirima-self-trigger`（A9）、`kirima-shared-loop-var`（A10）、`kirima-monitor-side-effect`（A13）、`kirima-race-blocking`（B3、B6）、`kirima-multi-write`（B4）、`kirima-blk-nblk-mix`（B5）、`kirima-comb-read-before-write`（B12）、`kirima-comb-nba`（C7）、`kirima-final-nba`（C8）、`kirima-comb-dynamic-read`（D4）、`kirima-casex`（E6）、`kirima-const-out-of-range`（F7）、`kirima-side-effect-in-index`（G2）、`kirima-multi-side-effect`（G4）、`kirima-fork-loop-var`（H2）、`kirima-static-init-order`（J3）、`kirima-never-match`（L6）、`kirima-unconnected-drive-var`（N10）、`kirima-delay-rounded-zero`（O2）、`kirima-latch-inferred`、`kirima-no-latch`（R1）、`kirima-nonstandard`（R4） |
 | 情報 | `kirima-comb-loop-unsplit`（A7）、`wait(0)` の `kirima-const-wait`（A4）、消したパルス（C5） |
 | 実行時の警告 | `kirima-event-missed`（D8）、`kirima-cond-x`（E1、E2）、`kirima-out-of-range`（F7）、`kirima-static-task-reentry`（H1）、`kirima-randomize-failed`（K5）、`kirima-modport-violation`（N8）、`kirima-delay-unknown`、`kirima-delay-negative`（O4）、`kirima-readmem-range`、`kirima-readmem-short`（P4）、`kirima-dump-not-preserved`（P5）、`kirima-file-not-open`、`kirima-fopen-mode`（P6）、`kirima-dist-argument`（K3）、`kirima-dumpvars-late`、`kirima-dumpfile-late`、`kirima-dump-command-line`（D3） |
-| 実行時のエラー | `kirima-readonly-write`（A13）、`kirima-ref-stale`（H4）、`kirima-dpi-not-context`（M4）、`kirima-dpi-task-wait`（M5）、`kirima-null-deref`（J2）、`kirima-time-overflow`（O3） |
+| 実行時のエラー | `kirima-readonly-write`（A13）、`kirima-ref-stale`（H4）、`kirima-dpi-not-context`（M4）、`kirima-dpi-task-wait`（M5）、`kirima-null-deref`（J2）、`kirima-time-overflow`（O3）、`kirima-constraint-unknown`、`kirima-randomize-no-solver`、`kirima-randomize-size`（RANDOMIZE_SPEC.md。2026-12-03） |
 | 実行時の致命 | `kirima-zero-time-loop`（A1、A9、A14）、`kirima-comb-not-converged`（A6）、`kirima-process-limit`（A5）、`kirima-call-depth-limit`（A15） |
 
 ## 8. テストの群
@@ -423,7 +424,7 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 | x_semantics | E1〜E4、E6、F3〜F7 | spec、iverilog | 条件の x、演算子ごとの x、範囲外、べき乗、実数の丸め | P1 |
 | side_effect | G1〜G4 | spec、choice | 短絡評価と null、添字の中の `++`、引数の順 | P1 |
 | lifetime | H1〜H6、I1〜I4 | spec | static の task の同時の呼び出し、`fork` のループ変数、disable、kill の後始末、`wait fork` | P1、P5 |
-| random | K1〜K5 | spec、choice | 同じシードで同じ列、乱数の安定性、附属書 N と照らした `$random`、矛盾した制約 | P1、P5 |
+| random | K1〜K8 | spec、choice | 同じシードで同じ列、乱数の安定性、附属書 N と照らした `$random`、矛盾した制約 | P1、P5 |
 | assertion | L1〜L6 | spec | 標本の時点、`disable iff`、未完了の試行、vacuous な成功 | P5 |
 | vpi_dpi | M1〜M6、J7 | cocotb のテスト、spec | コールバックの時点、遅延のモード、再入、`context` | P1、P5 |
 | output | P1〜P6 | iverilog、spec | 書式、`$monitor`、出力の順、`$readmemh` | P1 |

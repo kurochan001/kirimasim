@@ -11,7 +11,7 @@ this plan.
 
 **Revision (2026-11-26):** P3–P7 roadmap update; constrained randomization moves to P5 ([roadmap revision](../notes/p3-p7-roadmap-revision.md)).
 
-Priority: P5. The four sections below were written on 2026-12-02 for the first slice of P5.3.
+Priority: P5. The four sections below were written on 2026-12-02 for the first slice of P5.3; the execution of the first slice and the second slice were added on 2026-12-03.
 
 ## The constraints supported
 
@@ -20,16 +20,40 @@ Approved 2026-12-02 for the first slice ([proposal](../notes/p5-randomization-pr
 - **Random variables (18.4).** `rand` class properties of integral types (packed vectors, enumerations, packed structures), and `rand` handles of class type, whose objects are randomized with the one that holds them (18.4.1). `rand_mode` of one variable and of all of an object's (18.8); `constraint_mode` (18.9); `pre_randomize` and `post_randomize`, called around the solve through the object's class (18.6.2).
 - **Calls.** `randomize()`, which is virtual: it randomizes the object's own class with the constraints of every class in its chain (18.5, 18.6); `randomize() with {...}` (18.7); `std::randomize(v...) with {...}` of variables (18.12).
 - **Constraints (18.5).** Expressions of integral operands with SystemVerilog's widths and signedness (11.6, 11.8); `inside` of values and ranges; `dist` with `:=` and `:/`; implication `->` and `if`/`else`; `solve ... before`; `soft`. State variables, and any expression that reads no random variable, are values taken when the call starts.
-- **Not yet:** `randc`, random arrays and queues and their sizes, `foreach` and array reductions in constraints, `unique`, functions in constraints, `randomize(v...)` of a subset, `shuffle`, the broader `randcase` and `randsequence`. Such a constraint is a compile-time error at its place, `kirima-constraint-unsupported` (UNSPECIFIED_BEHAVIOR K4): a design never runs with a constraint dropped.
+- **Not yet:** `randc`, random arrays and queues and their sizes, `foreach` and array reductions in constraints, `unique`, functions in constraints, `randomize(v...)` of a subset, `shuffle`, the broader `randcase` and `randsequence`. Such a construct is a compile-time error at its place, `kirima-constraint-unsupported` (UNSPECIFIED_BEHAVIOR K4), once the randomization of its class is reached (a `randomize()` whose class chain or `rand` handles may include the class, or `v.rand_mode()` of such a variable), as kirimasim reports other constructs where it reaches them (CLI.md 5; approved 2026-12-03): a design never runs with a constraint dropped, and a class that is never randomized stops nothing. Random variables and constraint values wider than 64 bits are such constructs too (approved 2026-12-03).
 - **Value choice (UNSPECIFIED_BEHAVIOR K7).** Without `solve ... before` and `dist`, 18.5.9 gives every legal combination of the random variables the same probability. When the random bits of a call total at most 16, kirimasim enumerates the combinations with its own evaluation of the constraints and chooses one of the legal ones uniformly, with the object's generator. Beyond that it chooses variable by variable, in `solve ... before` order and then declaration order, each uniformly among the values that can still be completed: an approximation, not uniform over the combinations. Either way the choice depends on the constraints and the seed only.
 - **Failure (18.6.3; K5).** A contradiction makes the call return 0 and leave every variable unchanged; soft constraints are dropped, lowest priority first (18.5.13), before a contradiction is reported; a warning names the constraint blocks, or an error under `--randomize-fail=error` (CLI.md 2.3).
+
+## The execution of the first slice
+
+Approved 2026-12-03 ([proposal](../notes/p5-randomization-execution-proposal.md)).
+
+- **Enumerations (18.3).** A random variable of an enumeration type takes its named values only, while it is active; a value of the state of such a type may hold any value.
+- **Two-state values (18.3).** The constraints take two-state values; a value of the state with an x or z bit, taken when a call starts, is a run-time error, `kirima-constraint-unknown`, at the call. A four-state random variable gets a two-state value. Division and remainder by zero follow UNSPECIFIED_BEHAVIOR K8.
+- **Uniform draws.** A uniform choice among `n` items takes 64-bit draws of the generator and rejects those at or above the largest multiple of `n`. `randomize()` draws from the object's generator, `std::randomize` from the process's.
+- **The exact choice (K7).** Within the bound, each legal combination is weighted by the product of its `dist` items' weights (`:=` the weight, `:/` the weight over the range's size; a `dist` holds when the value is in one of its ranges, and the weights act in the choice only); `solve a before b` chooses `a` first among the values some legal combination has, every such value alike but for `a`'s own `dist` items (so 18.5.10's example gives 1/2), then the rest among the combinations with that value.
+- **Soft constraints (18.5.13).** The hard constraints first; then each soft item, from the highest priority (the inline set's, then a derived class's, then later items) down, is kept if it can be met with those kept so far. A contradiction is reported only when the hard constraints alone cannot be met.
+- **Variables no constraint reads** are independent of the rest and are drawn uniformly over their ranges after the others; K7's bound counts the bits of the other variables only.
+- **Without Z3.** A call within K7's bound needs no solver and runs in every build; a call beyond it in a build without the solver is a run-time error, `kirima-randomize-no-solver`. Z3 is turned on by default once the nightly checks pass (decided 2026-12-02).
+- **`--randomize-fail=error` (CLI.md 2.3).** A failure ends the run as a run-time error of the design (exit code 2), as `--cond-x=error` does.
+
+## The second slice: random arrays and foreach
+
+Approved 2026-12-03 ([proposal](../notes/p5-randomization-arrays-proposal.md)); being implemented.
+
+- **Random arrays (18.4).** `rand` dynamic arrays, queues and fixed-size unpacked arrays of the first slice's element types or of class handles. Every element of an integral array is a random variable; the objects of a handle array's non-null elements are randomized with the one that holds them, and the handles are never changed.
+- **Sizes (18.4).** When an active constraint reads a dynamic array's or queue's `size()`, the size is a random variable and the array is resized as 18.4 says (a dynamic array keeps its first elements, a queue grows or shrinks at its back with default values, new handles are null), then every element is randomized; otherwise the size is unchanged.
+- **Sizes first (18.5.7.1).** A call chooses in two phases: the sizes, with the constraints that read no element, each uniformly among its values those constraints allow; then, with the sizes fixed and the arrays resized, every `foreach` unrolled and the other variables chosen with all the constraints. A failure in the second phase is a failure of the call (K5).
+- **A bound on sizes.** A size whose legal values in the first phase are not bounded by at most 65536 is a run-time error, `kirima-randomize-size`, naming the array.
+- **foreach (18.5.7.1).** Over a random array or an array of the state, with loop variables in index expressions and predicates; a predicate of loop variables, sizes, constants and state values is a guard (18.5.12); any other index out of range is a run-time error.
+- **Not in it:** array reduction methods, `unique`, `randc`, associative arrays, a `foreach` over an array of the state inside another array's `foreach`.
 
 ## The two-stage boundary of the solver
 
 Approved 2026-12-02 ([proposal](../notes/p5-randomization-proposal.md)).
 
 - **In SIR.** Each class with random variables or constraints has a constraint set: its random variables and its constraint blocks, each a list of expressions in a typed table of constants, random variables, state operands and operators at fixed widths. `front` makes every width and sign explicit, so the table has no implicit conversion and names no solver. A derived class's set lists its base's. An instruction `randomize` takes the set, the object (or references to the variables for `std::randomize`) and the state values, and gives 1 or 0. SIR_SPEC gives the encoding.
-- **In the kernel.** The kernel declares a C++ interface for solving a set; `solver_adapter` implements it, with Z3 behind a bit-vector problem that answers whether an assignment of some variables can be completed. The VM gathers the set of the object's dynamic class and calls the interface. Bodies with `randomize` stay on the VM.
+- **In the kernel.** The kernel declares a C++ interface for solving a set; `solver_adapter` implements it, with Z3 behind a bit-vector problem that answers whether an assignment of some variables can be completed. The VM gathers the set of the object's dynamic class and calls the interface. Bodies with `randomize` stay on the VM. As built (approved 2026-12-03): the interface, which names no solver, is a header-only library built in every configuration, and the driver of a build with Z3 gives the VM a solver in its run options; the Context is left alone, as the driver fingerprints the kernel's public headers for generated code.
 - **Repeatability (K4).** The solver is asked only whether partial choices can be completed, and the values come from kirimasim's generators, so the same seed gives the same values on every OS and tier and with any version of the solver. The solver runs with one thread and a limit on its own steps, never on time.
 
 ## The format of the random state

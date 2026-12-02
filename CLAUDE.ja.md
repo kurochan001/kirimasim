@@ -17,10 +17,10 @@ kirimasim は、オープンソースの SystemVerilog シミュレータです�
 | `front` | slang の呼び出しと、SIR への変換 | slang、`sir` | P1 の範囲の構文を SIR に変換し、ほかは未対応として報告する |
 | `sir` | SIR の定義、検証器、テキスト形式 | なし | 定義、型の表、検証器、テキスト形式（`--dump-sir`） |
 | `analysis` | X 到達解析、静的アイランド、レベル化、可観測性 | `sir` | 静的アイランドを選び、依存順と帰還の強連結成分を求める |
-| `vm` | 第 1 層（バイトコードの生成と実行） | `sir`、`kernel` | SIR を直接解釈する（バイトコードは後で） |
+| `vm` | 第 1 層（バイトコードの生成と実行） | `sir`、`kernel`、`solver_adapter` のインタフェース | SIR を直接解釈する（バイトコードは後で） |
 | `codegen` | 第 2 層（C++ の生成とビルド） | `sir`、`analysis` | 対応する RTL の本体を C++20 に変換する |
 | `kernel` | 実行カーネル（スケジューラ、値の演算、GC、VPI、DPI-C、波形など） | libfstapi（native FSTの非公開バックエンド）。任意の依存は `solver_adapter` と `fiber_backend` に隔離し、`kernel` はその C++ のインターフェースだけを見る | すべてのイベントリージョンを持つスケジューラ、スロットの格納、4 値のワードの演算、ネットの解決、UDPの表、書式と読み取り、文字列、VCD/FST、型付きコンテナ・objectのヒープAPI、対応範囲のVPI host・net書込み、回数カウンタ、Context |
-| `solver_adapter` | 制約ソルバの差し替え口 | `sir`、採用した外部のソルバ | P5.3 の試作：Z3 で解くビットベクトルの問題。`randomize()` が使い始めるまで `-DKIRIMASIM_WITH_Z3=ON` のときだけビルドする |
+| `solver_adapter` | 制約ソルバの差し替え口 | `sir`、採用した外部のソルバ | ソルバの名前を出さないインタフェースは、どの構成でもビルドし、VM がそれを見る。その後ろの Z3 は `-DKIRIMASIM_WITH_Z3=ON` のときで、夜間の確認が通れば既定で ON にする（P5.3） |
 | `fiber_backend` | 時間を使う DPI-C の task を止めて再開するファイバー | 採用したライブラリだけ | P5 で作る |
 | `valsem` | 値の意味論の参照実装（遅いが明らかに正しい） | なし | 値演算命令、エッジ、駆動強度を考慮したネット値の解決、UDPの表、整数コンテナのセルのモデル |
 | `driver` | 実行ファイル `kirimasim` | すべて | コンパイルと実行、`parse`、`--version`、CLI.md の 2 節のうち実装済みのオプション（`--dump-sir`、`--stats=json`、実行の上限など） |

@@ -17,10 +17,10 @@ Dependencies go only in the directions of the table below. Do not add to `target
 | `front` | Calling slang, and lowering to SIR | slang, `sir` | Lowers the constructs of the P1 range to SIR, and reports the others as unsupported |
 | `sir` | SIR's definition, verifier, text form | Nothing | Definitions, type table, verifier, text form (`--dump-sir`) |
 | `analysis` | X-reachability analysis, static islands, levelization, observability | `sir` | Selects static islands and computes dependency order and feedback components |
-| `vm` | Tier 1 (making and running bytecode) | `sir`, `kernel` | Interprets SIR directly (bytecode comes later) |
+| `vm` | Tier 1 (making and running bytecode) | `sir`, `kernel`, the interface of `solver_adapter` | Interprets SIR directly (bytecode comes later) |
 | `codegen` | Tier 2 (generating and building C++) | `sir`, `analysis` | Emits C++20 for eligible RTL bodies |
 | `kernel` | Execution kernel (scheduler, value operations, GC, VPI, DPI-C, waveforms and so on) | libfstapi (private native FST backend). Optional dependencies are isolated in `solver_adapter` and `fiber_backend`, and `kernel` sees only their C++ interfaces | Scheduler with every region, slot storage, 4-state word operations, net resolution, UDP tables, formatting and scanning, strings, VCD/FST, typed container/object heap API, supported VPI host and net writes, event counters, Context |
-| `solver_adapter` | The replaceable port for constraint solvers | `sir`, the external solver adopted | P5.3 prototype: a bit-vector problem solved by Z3, built only with `-DKIRIMASIM_WITH_Z3=ON` until `randomize()` uses it |
+| `solver_adapter` | The replaceable port for constraint solvers | `sir`, the external solver adopted | An interface that names no solver, built in every configuration, which the VM sees; Z3 behind it with `-DKIRIMASIM_WITH_Z3=ON`, which is turned on by default once the nightly checks pass (P5.3) |
 | `fiber_backend` | Fibers that stop and resume time-consuming DPI-C tasks | Only the library adopted | Made in P5 |
 | `valsem` | Reference implementation of value semantics (slow but plainly correct) | Nothing | Value instructions, edges, net resolution with strengths, UDP tables, integral-container cell model |
 | `driver` | The executable `kirimasim` | Everything | Compile and run, `parse`, `--version`, and the options of CLI.md 2 implemented so far (`--dump-sir`, `--stats=json`, the run limits and others) |
