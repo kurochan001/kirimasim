@@ -171,6 +171,8 @@ Lowerer::Place Lowerer::placeOf(const ast::Expression& lhs, slang::SourceLocatio
                 const std::optional<Storage> st = storageOf(base, sl);
                 if (!st) unsupported(sl, "assignment to a part of this variable");
                 if (isArrayLeaf(*st)) unsupported(sl, "assignment to a part of an unpacked array");
+                if (!st->selects.empty())
+                    unsupported(sl, "assignment to a part of a member of a container element");
                 // A member of an element of an array of structures is an
                 // element of its slot.
                 const Place leaf = storagePlace(*st);

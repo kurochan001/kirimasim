@@ -102,6 +102,40 @@ sir::ClassId Lowerer::classOf(const ast::Type& type) {
                 unsupported(property.location, "managed event class property");
             if (element.isVirtualInterface())
                 unsupported(property.location, "virtual interface class property");
+            std::vector<ContainerLevel> levels;
+            if (const auto* record = structContainer(property.getType(), &levels)) {
+                // A container of structures: one member container per leaf
+                // (SIR_SPEC.md 4.2), each a field of its own.
+                if (property.getInitializer() != nullptr)
+                    unsupported(property.location,
+                                "initializer of a container of unpacked structures");
+                if (hasMemberDefaults(*record))
+                    unsupported(property.location,
+                                "container of unpacked structures with member defaults");
+                std::vector<Leaf> leaves;
+                structLeaves(*record, "", leaves);
+                std::vector<sir::ClassField> fields;
+                for (const Leaf& l : leaves) {
+                    std::vector<sir::ArrayDim> leafDims = l.dims;
+                    const auto& leaf = arrayElement(*l.type, leafDims);
+                    if (!leafDims.empty())
+                        unsupported(property.location,
+                                    "container of unpacked structures with array members");
+                    fields.push_back(
+                        {std::string(property.name) + l.path,
+                         wrapLevels(levels, typeOf(leaf, property.location), property.location),
+                         {},
+                         sir::kNone,
+                         property.flags.has(ast::VariableFlags::Const),
+                         false});
+                }
+                const sir::ClassFieldId first{
+                    id, static_cast<std::uint32_t>(design_.classes[id.index()].fields.size())};
+                classFields_.emplace(&property, first);
+                for (auto& field : fields)
+                    design_.classes[id.index()].fields.push_back(std::move(field));
+                continue;
+            }
             if (unpackedStruct(element) != nullptr) {
                 // One field per leaf, named <property>.<member>, as a structure
                 // in slots or frame variables has one per leaf (SIR_SPEC.md 4.2).
@@ -656,7 +690,9 @@ std::optional<Lowerer::Place> Lowerer::classPlace(const ast::Expression& express
         return storagePlace(*storage);
     }
     // A structure property is its leaves (storageOf), not one place.
-    if (unpackedStruct(property->getType()) != nullptr) return {};
+    if (unpackedStruct(property->getType()) != nullptr ||
+        structContainer(property->getType()) != nullptr)
+        return {};
     const auto id = classFields_.at(property);
     Place place;
     place.home = Place::Home::Object;

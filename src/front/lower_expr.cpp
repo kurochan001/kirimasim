@@ -1091,7 +1091,7 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
                 if (!st) unsupported(sl, "expression 'MemberAccess'");
                 if (isArrayLeaf(*st)) unsupported(sl, "an unpacked array as a value");
                 const auto firstRead = b_.reads.size();
-                const Val value = loadPlace(storagePlace(*st), sl);
+                const Val value = loadStorage(*st, sl);
                 if (!st->frame) staticPrefixRead(e, st->slot, firstRead);
                 return coerce(value, typeOf(*e.type, sl), sl);
             }

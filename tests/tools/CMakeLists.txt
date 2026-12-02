@@ -1037,6 +1037,9 @@ set_tests_properties(tools/gen_sync_objects_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_event_property_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_event_property_matrix.py --check)
 set_tests_properties(tools/gen_event_property_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_struct_container_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_struct_container_matrix.py --check)
+set_tests_properties(tools/gen_struct_container_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_virtual_aggregate_return_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_virtual_aggregate_return_matrix.py --check)
 set_tests_properties(tools/gen_virtual_aggregate_return_matrix PROPERTIES LABELS Tools)

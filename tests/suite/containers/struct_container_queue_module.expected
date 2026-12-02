@@ -1,0 +1,8 @@
+size 3 first 0 [zero] 2 0 0
+inserted 5 [five] 3 5 5 / 1 [one] 1 1 1
+written 10 [one] 1 7 1 / 4 [four] 1 4 4
+front 0 [zero] 2 0 0 size 3
+back 4 [four] 1 4 4 size 2
+deleted 10 [one] 1 7 1 size 1
+each 0 10 [one] 1 7 1
+cleared 0

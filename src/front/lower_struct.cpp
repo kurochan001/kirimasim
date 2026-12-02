@@ -16,11 +16,13 @@
 
 #include <cstdint>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "lowerer.h"
+#include "slang/ast/ASTVisitor.h"
 #include "slang/ast/expressions/ConversionExpression.h"
 #include "slang/ast/expressions/MiscExpressions.h"
 #include "slang/ast/expressions/SelectExpressions.h"
@@ -101,7 +103,7 @@ Lowerer::Storage Lowerer::nthAt(Storage s, std::int64_t k, slang::SourceLocation
 bool Lowerer::isArrayLeaf(const Storage& s) {
     // Dimensions left beyond the indices: the leaf of an element of an
     // array of structures, in a slot or behind a ref, is not an array.
-    if (s.object) return false;  // Its leaves have no dimensions (classOf).
+    if (s.object || !s.selects.empty()) return false;  // Leaves without dimensions.
     const std::size_t dims =
         s.frame ? frameVar(s.var).dims.size() : design_.slot(s.slot).dims.size();
     return dims > s.elem.size();
@@ -116,6 +118,55 @@ Lowerer::ArrayBase Lowerer::storageBase(const Storage& s) {
 std::vector<std::int64_t> Lowerer::fixedIndices(const Storage& s, slang::SourceLocation sl) {
     if (s.dynamic) unsupported(sl, "an array member of an element chosen at run time");
     return s.constIdx;
+}
+
+// The member containers of a dynamic container of structures (SIR_SPEC.md
+// 4.2), named <variable>.<member> as the slots of a structure are.
+sir::SlotId Lowerer::structContainerSlots(const ast::ValueSymbol& v, slang::SourceLocation sl) {
+    if (auto it = structSlots_.find(&v); it != structSlots_.end()) return it->second;
+    std::vector<ContainerLevel> levels;
+    const auto* record = structContainer(v.getType(), &levels);
+    if (hasMemberDefaults(*record))
+        unsupported(sl, "container of unpacked structures with member defaults");
+    std::vector<Leaf> leaves;
+    structLeaves(*record, "", leaves);
+    std::vector<sir::Type> types;
+    for (const Leaf& l : leaves) {
+        std::vector<sir::ArrayDim> dims = l.dims;
+        const auto& element = arrayElement(*l.type, dims);
+        if (!dims.empty()) unsupported(sl, "container of unpacked structures with array members");
+        types.push_back(wrapLevels(levels, typeOf(element, sl), sl));
+    }
+    const auto first = static_cast<sir::SlotId>(design_.slots.size());
+    for (std::size_t k = 0; k < leaves.size(); ++k)
+        newSlot(v, leaves[k].path, *leaves[k].type, {}, sl, false, &types[k]);
+    structSlots_.emplace(&v, first);
+    return first;
+}
+
+sir::FrameVarId Lowerer::structContainerFrameVars(const ast::VariableSymbol& v,
+                                                  slang::SourceLocation sl) {
+    if (auto it = b_.structFrames.find(&v); it != b_.structFrames.end()) return it->second;
+    std::vector<ContainerLevel> levels;
+    const auto* record = structContainer(v.getType(), &levels);
+    if (hasMemberDefaults(*record))
+        unsupported(sl, "container of unpacked structures with member defaults");
+    std::vector<Leaf> leaves;
+    structLeaves(*record, "", leaves);
+    const auto first = static_cast<sir::FrameVarId>(frameVars().size());
+    for (const Leaf& l : leaves) {
+        std::vector<sir::ArrayDim> dims = l.dims;
+        const auto& element = arrayElement(*l.type, dims);
+        if (!dims.empty()) unsupported(sl, "container of unpacked structures with array members");
+        frameVars().push_back({std::string(v.name) + l.path,
+                               wrapLevels(levels, typeOf(element, sl), sl),
+                               sir::kNone,
+                               {},
+                               {}});
+    }
+    b_.structFrames.emplace(&v, first);
+    ownFrame(v, first, static_cast<std::uint32_t>(leaves.size()));
+    return first;
 }
 
 sir::FrameVarId Lowerer::structFrameVars(const ast::VariableSymbol& v, slang::SourceLocation sl,
@@ -164,6 +215,37 @@ std::optional<Lowerer::Storage> Lowerer::storageOf(const ast::Expression& e,
         if (!base) return std::nullopt;
         return leafAt(std::move(*base), leafOffset(*unpackedStruct(*m.value().type),
                                                    m.member.as<ast::FieldSymbol>()));
+    }
+    if (e.kind == ast::ExpressionKind::ElementSelect) {
+        std::vector<ContainerLevel> levels;
+        if (structContainer(*e.as<ast::ElementSelectExpression>().value().type, &levels)) {
+            // An element of a container of structures: the same select in
+            // every member container (SIR_SPEC.md 4.2), evaluated now.
+            const auto& es = e.as<ast::ElementSelectExpression>();
+            std::optional<Storage> base = storageOf(es.value(), sl);
+            if (!base) return std::nullopt;
+            std::vector<sir::Operand> select;
+            if (levels.front().kind == ContainerLevel::Kind::Assoc)
+                select = associativeKey(es.selector(), sl);
+            else {
+                bool last = false;
+                auto visitor =
+                    ast::makeVisitor([&](auto&, const ast::UnboundedLiteral&) { last = true; },
+                                     [](auto&, const ast::ElementSelectExpression&) {});
+                es.selector().visit(visitor);
+                if (last) unsupported(sl, "'$' in a select of a container of unpacked structures");
+                select = {lowerExpr(es.selector()).op};
+            }
+            if (base->selects.empty()) {
+                base->selectsAt = sl;
+                base->family = leafCount(*structContainer(*es.value().type));
+                base->familyFirst = base->object  ? base->field.index
+                                    : base->frame ? base->var.index()
+                                                  : base->slot.index();
+            }
+            base->selects.push_back(std::move(select));
+            return base;
+        }
     }
     if (e.kind == ast::ExpressionKind::ElementSelect) {
         // An element of an array of structures: the array's leaves with one
@@ -238,7 +320,8 @@ std::optional<Lowerer::Storage> Lowerer::storageOf(const ast::Expression& e,
                                    : sym;
     if (named != nullptr && named->kind == ast::SymbolKind::ClassProperty &&
         named->as<ast::ClassPropertySymbol>().lifetime != ast::VariableLifetime::Static &&
-        unpackedStruct(named->as<ast::ClassPropertySymbol>().getType()) != nullptr) {
+        (unpackedStruct(named->as<ast::ClassPropertySymbol>().getType()) != nullptr ||
+         structContainer(named->as<ast::ClassPropertySymbol>().getType()) != nullptr)) {
         // A structure held by a class property: its leaf fields in the object
         // the expression names, or in this object inside a method.
         const auto& property = named->as<ast::ClassPropertySymbol>();
@@ -280,6 +363,11 @@ std::optional<Lowerer::Storage> Lowerer::storageOf(const ast::Expression& e,
         st.slot = structSlots(v, sl);
         return st;
     }
+    if (structContainer(v.getType()) != nullptr) {
+        if (!inSlot(*sym)) unsupported(sl, "automatic variable '" + std::string(v.name) + "' here");
+        st.slot = structContainerSlots(v, sl);
+        return st;
+    }
     if (const std::optional<sir::FrameVarId> f = findFrameVar(*sym)) {
         st.frame = true;
         st.var = *f;
@@ -293,6 +381,60 @@ std::optional<Lowerer::Storage> Lowerer::storageOf(const ast::Expression& e,
 Lowerer::Place Lowerer::storagePlace(Storage st) {
     // One single leaf: a frame variable, a whole slot, the element of an
     // array of structures, or a field of an object.
+    if (!st.selects.empty()) {
+        // The element of a member container (SIR_SPEC.md 4.2), as a write
+        // target: each select goes through the container that the previous
+        // one names, by references that create associative entries (7.8.7).
+        const auto sl = st.selectsAt;
+        const auto chain = [&](Storage member) {
+            auto selects = std::move(member.selects);
+            member.selects.clear();
+            Place p = storagePlace(std::move(member));
+            for (auto& select : selects) {
+                Place q;
+                q.kind = Place::Kind::Element;
+                q.home = Place::Home::Heap;
+                q.container = p.type;
+                q.receiver = receiverOfPlace(p, sl);
+                q.indices = std::move(select);
+                q.type = q.heapElement = design_.typeEntry(p.type.detail).value;
+                p = std::move(q);
+            }
+            return p;
+        };
+        // A write creates the associative entry in every member container,
+        // so that all of them keep the same keys.
+        const std::uint32_t own = st.object  ? st.field.index
+                                  : st.frame ? st.var.index()
+                                             : st.slot.index();
+        for (std::uint32_t k = 0; k < st.family; ++k) {
+            if (st.familyFirst + k == own) continue;
+            const Place sibling = chain(leafAt(st, st.familyFirst + k - own));
+            if (sibling.container.kind != sir::TypeKind::Assoc) continue;
+            if (!sir::isClass(sibling.type)) {
+                referencePlace(sibling, false, sl);  // assoc.cell creates it
+                continue;
+            }
+            // An element of a class type has no reference (SIR_SPEC.md 5.8):
+            // the entry is written with null when it is missing.
+            const Val container =
+                emit(sir::Op::LoadRef, sibling.container, {sibling.receiver->op}, sl);
+            std::vector<sir::Operand> find{container.op};
+            find.insert(find.end(), sibling.indices.begin(), sibling.indices.end());
+            const Val at = emit(sir::Op::AssocFind, sir::s2(64), std::move(find), sl);
+            const Val missing =
+                emit(sir::Op::Lt, sir::u2(1), {at.op, constant(sir::s2(64), 0).op}, sl);
+            const sir::BlockId make = newBlock();
+            const sir::BlockId done = newBlock();
+            terminate(sir::Op::BrIf,
+                      {missing.op, sir::Operand::block(make), sir::Operand::block(done)}, sl);
+            setBlock(make);
+            storePlace(sibling, constant(sibling.type, 0), false, sl);
+            jump(done, sl);
+            setBlock(done);
+        }
+        return chain(std::move(st));
+    }
     Place p;
     if (st.object) {
         p.home = Place::Home::Object;
@@ -343,6 +485,17 @@ void Lowerer::assignStruct(Storage dst, const ast::Type& t, const ast::Expressio
             const ast::Type& ft = st.fields[i]->getType();
             assignAggregate(leafAt(dst, off), ft, *elems[i], out, sl);
             off += leafCount(ft);
+        }
+        return;
+    }
+    // An element popped from a queue of structures (7.10.2.6).
+    if (std::vector<Val> popped; structContainerPop(r, popped, sl)) {
+        std::vector<Place> places;
+        storagePlaces(dst, t, places, sl);
+        if (places.size() != popped.size()) throw std::logic_error("popped structure shape");
+        for (std::size_t k = 0; k < places.size(); ++k) {
+            const sir::Type type = places[k].type;
+            out.emplace_back(std::move(places[k]), snapshotValue(coerce(popped[k], type, sl), sl));
         }
         return;
     }
@@ -544,7 +697,7 @@ void Lowerer::copyAggregate(Storage dst, Storage src, const ast::Type& t, Stores
         copyArrayStorage(std::move(dst), std::move(src), out, sl);
         return;
     }
-    const Val v = snapshotValue(loadPlace(storagePlace(std::move(src)), sl), sl);
+    const Val v = snapshotValue(loadStorage(src, sl), sl);
     out.emplace_back(storagePlace(std::move(dst)), v);
 }
 
@@ -558,8 +711,7 @@ void Lowerer::copyArrayStorage(Storage dst, Storage src, Stores& out, slang::Sou
         unsupported(sl, "assignment of an unpacked array of another shape");
     if (dst.elem.size() == td.size()) {
         const Place to = storagePlace(std::move(dst));
-        const Val value =
-            snapshotValue(coerce(loadPlace(storagePlace(std::move(src)), sl), to.type, sl), sl);
+        const Val value = snapshotValue(coerce(loadStorage(src, sl), to.type, sl), sl);
         out.emplace_back(to, value);
         return;
     }
@@ -590,7 +742,23 @@ void Lowerer::storageValues(const Storage& s, const ast::Type& t, std::vector<Va
         arrayValues(storageBase(s), fixedIndices(s, sl), out, sl);
         return;
     }
-    out.push_back(loadPlace(storagePlace(s), sl));
+    out.push_back(loadStorage(s, sl));
+}
+
+Val Lowerer::loadStorage(const Storage& st, slang::SourceLocation sl) {
+    if (st.selects.empty()) return loadPlace(storagePlace(st), sl);
+    // A read of a member container's element goes through values, and so
+    // creates no associative entry (SIR_SPEC.md 4.2; 7.8.6).
+    Storage member = st;
+    member.selects.clear();
+    Val v = loadPlace(storagePlace(std::move(member)), sl);
+    for (const auto& select : st.selects) {
+        std::vector<sir::Operand> operands{v.op};
+        operands.insert(operands.end(), select.begin(), select.end());
+        v = emit(sir::Op::ContainerRead, design_.typeEntry(v.type.detail).value,
+                 std::move(operands), sl);
+    }
+    return v;
 }
 
 void Lowerer::storagePlaces(const Storage& s, const ast::Type& t, std::vector<Place>& out,

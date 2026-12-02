@@ -687,7 +687,7 @@ sir::SlotId Lowerer::slotOf(const ast::ValueSymbol& v, slang::SourceLocation sl)
         owner = subroutineOf(*sub, sl);
         if (auto it = slots_.find(&v); it != slots_.end()) return it->second;
     }
-    if (structElement(v.getType()) != nullptr)
+    if (structElement(v.getType()) != nullptr || structContainer(v.getType()) != nullptr)
         unsupported(sl, "unpacked structure used as a whole here");
     const sir::SlotId id = newSlot(v, "", v.getType(), {}, sl);
     if (owner) design_.slot(id).subroutine = *owner;
@@ -813,7 +813,8 @@ sir::SlotId Lowerer::structSlots(const ast::ValueSymbol& v, slang::SourceLocatio
 
 sir::SlotId Lowerer::newSlot(const ast::ValueSymbol& v, const std::string& member,
                              const ast::Type& type, const std::vector<sir::ArrayDim>& outer,
-                             slang::SourceLocation sl, bool defaultEligible) {
+                             slang::SourceLocation sl, bool defaultEligible,
+                             const sir::Type* memberType) {
     if (v.kind == ast::SymbolKind::ClassProperty) {
         for (const ast::Scope* scope = v.getParentScope(); scope != nullptr;
              scope = scope->asSymbol().getParentScope()) {
@@ -861,7 +862,8 @@ sir::SlotId Lowerer::newSlot(const ast::ValueSymbol& v, const std::string& membe
         s.name = design_.instance(*row).scopeName + "::" + std::string(v.name);
     s.name += member;
     if (const std::uint32_t n = ++slotNames_[s.name]; n > 1) s.name += "~" + std::to_string(n);
-    s.type = typeOf(*t, sl);
+    // A member container of a container of structures has its own type.
+    s.type = memberType != nullptr ? *memberType : typeOf(*t, sl);
     s.kind = kind;
     if (initValues_ && defaultEligible && kind == sir::SlotKind::Var && sir::isFourState(s.type) &&
         isVariable(v)) {
@@ -871,7 +873,7 @@ sir::SlotId Lowerer::newSlot(const ast::ValueSymbol& v, const std::string& membe
                 ? v.as<ast::FormalArgumentSymbol>().direction == ast::ArgumentDirection::Out
                 : declaredInitializer(variable) == nullptr;
     }
-    s.declType = memoryDeclType(*t, dims, sl);
+    s.declType = memberType != nullptr ? sir::TypeId(sir::kNone) : memoryDeclType(*t, dims, sl);
     s.dims = std::move(dims);
     if (sir::elementCount(s) == 0 ||
         sir::elementCount(s) > std::numeric_limits<std::uint32_t>::max())
@@ -1782,6 +1784,14 @@ void Lowerer::declareScope(const ast::Scope& scope) {
             case ast::SymbolKind::Net: {
                 const auto& v = member.as<ast::ValueSymbol>();
                 try {
+                    if (structContainer(v.getType()) != nullptr) {
+                        // One member container each, empty at first.
+                        if (declaredInitializer(v) != nullptr)
+                            unsupported(v.location,
+                                        "initializer of a container of unpacked structures");
+                        structContainerSlots(v, v.location);
+                        break;
+                    }
                     if (structElement(v.getType()) != nullptr) {
                         // One slot per member; the initial value or the
                         // members' defaults (7.2.2) in static-init.

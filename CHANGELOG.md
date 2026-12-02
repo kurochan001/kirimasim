@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Semaphores (`new`, `put`, `get`, `try_get`, with a first-in, first-out queue) and mailboxes with a type parameter (`new`, `num`, `put`, `try_put`, `get`, `try_get`, `peek`, `try_peek`, bounded or not) (SIR_SPEC 7.8). Mailboxes without a type parameter are not supported yet.
 - Events as class properties: each object gets an event of its own, and triggering, waiting, `triggered`, assignment and shallow copies work as on any event variable (RUNTIME_ABI 6). Arrays of events and structures with events as class properties are not supported yet.
 - Virtual methods that return an unpacked structure, a fixed array or a fixed array of structures, also pure virtual methods and methods of interface classes.
+- Queues, dynamic arrays and associative arrays (with every supported key, also nested) whose elements are unpacked structures, as module variables, automatic variables and class properties: element and member reads and writes, `new[n]`, `push_front`, `push_back`, `pop_front`, `pop_back`, `insert`, `delete`, `size`, `num`, `exists`, `first`, `last`, `next`, `prev` and `foreach` (SIR_SPEC 4.2). A read of a missing associative element creates nothing and warns once for each member it reads. Members that are arrays, member defaults, initializers, whole-container assignment and such containers as arguments are not supported yet.
 
 ### Changed
 

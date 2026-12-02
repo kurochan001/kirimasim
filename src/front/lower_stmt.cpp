@@ -158,6 +158,29 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
                                                    : allXConstant(t);
                 return constant(t, 0);
             };
+            if (structContainer(v.getType()) != nullptr) {
+                // One member container each, empty at first (SIR_SPEC.md 4.2).
+                if (v.getInitializer() != nullptr)
+                    unsupported(sl, "initializer of a container of unpacked structures");
+                if (v.lifetime == ast::VariableLifetime::Static) {
+                    const sir::SlotId first = structContainerSlots(v, sl);
+                    std::vector<Leaf> leaves;
+                    structLeaves(*structContainer(v.getType()), "", leaves);
+                    for (std::uint32_t k = 0; k < leaves.size(); ++k)
+                        b_.locals.insert(
+                            sir::physicalSlot(design_, sir::SlotId{first.index() + k}));
+                    return;
+                }
+                const sir::FrameVarId first = structContainerFrameVars(v, sl);
+                std::vector<Leaf> leaves;
+                structLeaves(*structContainer(v.getType()), "", leaves);
+                for (std::uint32_t k = 0; k < leaves.size(); ++k) {
+                    const sir::FrameVarId leaf{first.index() + k};
+                    emitVoid(Op::Fstore, {Operand::frame(leaf), initial(frameVar(leaf).type).op},
+                             sl);
+                }
+                return;
+            }
             if (structElement(v.getType()) != nullptr) {
                 // One slot or frame variable per member (SIR_SPEC.md 4.2),
                 // set from the initializer or else the members' defaults
@@ -534,7 +557,14 @@ void Lowerer::lowerDynamicForeach(const ast::ForeachLoopStatement& f, std::size_
     // indices or keys of the outer dimensions. It is read again inside the
     // loop, where a value from before a wait in the body cannot be used.
     const auto dimensionValue = [&] {
-        auto value = lowerExpr(f.arrayRef);
+        // A container of structures is walked through its first member's
+        // container, which holds the same indices or keys (SIR_SPEC.md 4.2).
+        auto value = [&] {
+            if (structContainer(*f.arrayRef.type) == nullptr) return lowerExpr(f.arrayRef);
+            const auto members = storageOf(f.arrayRef, sl);
+            if (!members) unsupported(sl, "foreach of this container of unpacked structures");
+            return loadStorage(*members, sl);
+        }();
         for (std::size_t d = 0; d < k; ++d) {
             if (!sir::isContainer(value.type) ||
                 (value.type.kind == sir::TypeKind::Assoc &&

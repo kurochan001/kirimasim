@@ -181,6 +181,17 @@ std::uint32_t leafOffset(const ast::UnpackedStructType& st, const ast::FieldSymb
 bool hasMemberDefaults(const ast::Type& t);
 /// Whether a type is the built-in std::process class (SCHEDULER_SPEC.md 10.6),
 /// the one built-in class kirimasim supports (SIR_SPEC.md 7.7).
+/// One container around the structure of a dynamic container of unpacked
+/// structures, outermost first (SIR_SPEC.md 4.2).
+struct ContainerLevel {
+    enum class Kind { Queue, DynArray, Assoc } kind;
+    const ast::Type* key = nullptr;  ///< The index type of an associative array.
+    std::uint32_t bound = 0;         ///< A queue's bound; 0 for none.
+};
+/// The structure of a dynamic container of unpacked structures, with the
+/// containers around it; nullptr for any other type.
+const ast::UnpackedStructType* structContainer(const ast::Type& t,
+                                               std::vector<ContainerLevel>* levels = nullptr);
 bool isProcessClass(const ast::Type& t);
 /// std::semaphore, and the element type of a typed std::mailbox (else nullptr),
 /// built-in classes of SIR_SPEC.md 7.8; isRuntimeClass is any of the three.
@@ -289,13 +300,20 @@ public:
     std::optional<Val> lowerContainerMethod(const ast::CallExpression& call,
                                             slang::SourceLocation sl);
     std::optional<Val> lowerArrayMethod(const ast::CallExpression& call, slang::SourceLocation sl);
-    Val lowerAssociativeMethod(const ast::CallExpression& call, const ast::Expression& self,
-                               slang::SourceLocation sl);
     Val lowerProcessMethod(const ast::CallExpression& call, const ast::SubroutineSymbol& sym,
                            slang::SourceLocation sl);
     Val lowerSyncMethod(const ast::CallExpression& call, const ast::SubroutineSymbol& sym,
                         std::optional<sir::ClassId> construction, slang::SourceLocation sl);
     sir::Type queueOf(sir::Type element);
+    sir::Type containerRow(bool queue, sir::Type value, std::uint64_t capacity,
+                           std::optional<sir::FixedRow> fixed);
+    sir::Type associativeRow(const ast::Type& index, sir::Type element, slang::SourceLocation sl);
+    sir::Type wrapLevels(const std::vector<ContainerLevel>& levels, sir::Type member,
+                         slang::SourceLocation sl);
+    /// The members' values that pop_front or pop_back of a queue of structures
+    /// takes out (SIR_SPEC.md 4.2); false when the call is no such pop.
+    bool structContainerPop(const ast::Expression& e, std::vector<Val>& out,
+                            slang::SourceLocation sl);
     Val containerReference(const ast::Expression& e, bool isConst, slang::SourceLocation sl);
     Val containerIndex(const ast::Expression& e, const Val& receiver, sir::Type type,
                        slang::SourceLocation sl);
@@ -725,7 +743,12 @@ public:
     /// of dimensions `outer`.
     sir::SlotId newSlot(const ast::ValueSymbol& v, const std::string& member, const ast::Type& type,
                         const std::vector<sir::ArrayDim>& outer, slang::SourceLocation sl,
-                        bool defaultEligible = true);
+                        bool defaultEligible = true, const sir::Type* memberType = nullptr);
+    /// The slots and frame variables of a dynamic container of structures:
+    /// one member container each (SIR_SPEC.md 4.2).
+    sir::SlotId structContainerSlots(const ast::ValueSymbol& v, slang::SourceLocation sl);
+    sir::FrameVarId structContainerFrameVars(const ast::VariableSymbol& v,
+                                             slang::SourceLocation sl);
     /// The frame variables of an automatic variable of an unpacked
     /// structure type, one per leaf in order: the first one.
     sir::FrameVarId structFrameVars(const ast::VariableSymbol& v, slang::SourceLocation sl,
@@ -757,6 +780,15 @@ public:
         /// and the field of the leaf (the first leaf's for the structure).
         std::optional<Val> object;
         sir::ClassFieldId field{};
+        /// Element selects into the member containers of a dynamic
+        /// container of structures, outermost first (SIR_SPEC.md 4.2): an
+        /// index, or the key parts, each; and where they are written.
+        std::vector<std::vector<sir::Operand>> selects;
+        slang::SourceLocation selectsAt;
+        /// The member containers selected together: the first one's slot,
+        /// frame variable or field index, and how many there are.
+        std::uint32_t familyFirst = 0;
+        std::uint32_t family = 0;
     };
     /// A call of a function that returns an unpacked structure or array:
     /// the frame variables in the caller that receive its value
@@ -813,6 +845,23 @@ public:
     static bool isObjectProperty(const ast::Expression& e);
     /// The place of one leaf: a frame variable or a whole slot.
     Place storagePlace(Storage st);
+    /// The value of a leaf: through container.read values for the dynamic
+    /// selects of a container of structures, which create nothing.
+    Val loadStorage(const Storage& st, slang::SourceLocation sl);
+    /// The type a storage leaf holds, through its dynamic selects.
+    sir::Type storageType(const Storage& st);
+    /// The built-in methods of an associative array; of the member containers
+    /// of an associative array of structures when `members` is given.
+    Val lowerAssociativeMethod(const ast::CallExpression& call, const ast::Expression& self,
+                               slang::SourceLocation sl,
+                               const std::vector<Storage>* members = nullptr);
+    /// The methods of a queue or dynamic array of structures, per member.
+    Val lowerStructQueueMethod(const ast::CallExpression& call,
+                               const ast::UnpackedStructType& record,
+                               const std::vector<Storage>& members, slang::SourceLocation sl);
+    /// A reference to the container a place holds, as the receiver of a
+    /// container instruction: object.ref for a class property.
+    Val receiverOfPlace(const Place& place, slang::SourceLocation sl, bool isConst = false);
     /// An assignment with a delay or event control inside it (9.4.5).
     Val lowerDelayedAssignment(const ast::AssignmentExpression& a);
     /// Capture aggregate values before target effects (VALUE_SEMANTICS 3.1, 3.13).

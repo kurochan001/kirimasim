@@ -71,6 +71,7 @@ void Lowerer::aggregateValues(const ast::Expression& e, const ast::Type& t, std:
         out.push_back(coerce(lowerExpr(*r), typeOf(ct, sl), sl));
         return;
     }
+    if (unpackedStruct(ct) != nullptr && structContainerPop(*r, out, sl)) return;
     if (structElement(ct) != nullptr) {
         const std::optional<Storage> src = storageOf(*r, sl, true);
         if (!src || !isAggregate(*r->type)) unsupported(sl, "comparison of this structure value");
@@ -269,6 +270,26 @@ Val Lowerer::lowerAssignment(const ast::AssignmentExpression& a) {
         unsupported(sl, "whole associative array assignment");
     }
     if (a.timingControl != nullptr) return lowerDelayedAssignment(a);
+    if (const auto* record = structContainer(*a.left().type)) {
+        // d = new[n] of a dynamic array of structures: every member container
+        // made with n elements of its default (7.5.1; SIR_SPEC.md 4.2).
+        // Other whole-container values are not done yet.
+        const auto& r = a.right();
+        if (a.isCompound() || a.isNonBlocking() || r.kind != ast::ExpressionKind::NewArray ||
+            r.as<ast::NewArrayExpression>().initExpr() != nullptr)
+            unsupported(sl, "container of unpacked structures used as a whole here");
+        const auto st = storageOf(a.left(), sl);
+        if (!st) unsupported(sl, "container of unpacked structures used as a whole here");
+        const auto size =
+            coerce(lowerExpr(r.as<ast::NewArrayExpression>().sizeExpr()), sir::s4(64), sl);
+        for (std::uint32_t k = 0; k < leafCount(*record); ++k) {
+            const Storage member = leafAt(*st, k);
+            const Type row = storageType(member);
+            const auto made = emit(Op::ContainerNew, row, {size.op, constant(row, 0).op}, sl);
+            storePlace(storagePlace(member), made, false, sl);
+        }
+        return Val{Operand::temp(sir::TempId{0}), sir::voidType()};
+    }
     if (isDynamicContainer(*a.left().type)) {
         if (a.isCompound()) unsupported(sl, "compound assignment to a dynamic container value");
         const auto value = snapshotValue(lowerExpr(a.right()), sl);

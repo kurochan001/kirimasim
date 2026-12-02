@@ -1,0 +1,5 @@
+num 2 2 1
+missing 0 [] -1 0 0 num 2
+sum 43
+inner 1 2 [] -1 0 0
+outer 1 0

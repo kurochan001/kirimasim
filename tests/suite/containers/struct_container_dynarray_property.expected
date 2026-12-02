@@ -1,0 +1,7 @@
+size 3 default 0 [] -1 0 0
+written 1 [one] 1 1 1 / 0 [two] 2 0 0
+copied 1 [one] 1 1 1 / 6 [one] 1 1 1
+each 0 1 [one] 1 1 1
+each 1 6 [one] 1 1 1
+each 2 0 [two] 2 0 0
+cleared 0

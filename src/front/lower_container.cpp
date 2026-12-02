@@ -42,7 +42,13 @@ Type Lowerer::associativeType(const ast::Type& type, slang::SourceLocation sl) {
     if (key.kind != ast::SymbolKind::PackedStructType && !unpackedStruct(key) &&
         !key.isIntegral() && !key.isString() && !key.isClass())
         unsupported(sl, "variable of type '" + type.toString() + "'");
-    const auto element = typeOf(array.elementType, sl);
+    return associativeRow(*array.indexType, typeOf(array.elementType, sl), sl);
+}
+
+// The associative row of a key type and an element type: also the member
+// containers of an associative array of structures (SIR_SPEC.md 4.2).
+Type Lowerer::associativeRow(const ast::Type& index, Type element, slang::SourceLocation sl) {
+    const auto& key = index.getCanonicalType();
     if (!sir::isIntegral(element) && element.kind != sir::TypeKind::String &&
         !sir::isClass(element) && !sir::isContainer(element))
         unsupported(sl, "associative element of this type");
@@ -58,7 +64,7 @@ Type Lowerer::associativeType(const ast::Type& type, slang::SourceLocation sl) {
         }
         sir::TypeEntry row;
         row.kind = sir::TypeEntryKind::Assoc;
-        row.name = array.indexType->toString();
+        row.name = index.toString();
         row.value = element;
         row.keyParts.push_back(part);
         const auto id = sir::TypeId{static_cast<std::uint32_t>(design_.types.size())};
@@ -74,7 +80,7 @@ Type Lowerer::associativeType(const ast::Type& type, slang::SourceLocation sl) {
     }
     sir::TypeEntry row;
     row.kind = sir::TypeEntryKind::Assoc;
-    row.name = array.indexType->toString();
+    row.name = index.toString();
     row.value = element;
     row.keyLayout = layout;
     if (const auto* record = unpackedStruct(key)) {
@@ -125,6 +131,13 @@ Type Lowerer::containerType(const ast::Type& type, slang::SourceLocation sl) {
         unsupported(sl, "dynamic container element of type '" + element.toString() + "'");
     const auto bound = queue ? canonical.as<ast::QueueType>().maxBound : 0;
     const std::uint64_t capacity = bound == 0 ? 0 : std::uint64_t{bound} + 1;
+    return containerRow(queue, value, capacity, fixed);
+}
+
+// The row of a queue (with its capacity, 0 for none) or a dynamic array of
+// an element type: also the member containers of a container of structures.
+Type Lowerer::containerRow(bool queue, Type value, std::uint64_t capacity,
+                           std::optional<sir::FixedRow> fixed) {
     const auto kind = queue ? sir::TypeEntryKind::Queue : sir::TypeEntryKind::DynArray;
     for (std::uint32_t i = 0; i < design_.types.size(); ++i) {
         const auto& row = design_.types[i];
@@ -168,20 +181,46 @@ Type Lowerer::unboundedContainerType(Type type, slang::SourceLocation sl) {
 
 // An unbounded queue of an element type, as containerType makes for a
 // declared one: the messages of a mailbox (SIR_SPEC.md 7.8).
-Type Lowerer::queueOf(Type element) {
-    for (std::uint32_t i = 0; i < design_.types.size(); ++i) {
-        const auto& row = design_.types[i];
-        if (row.kind == sir::TypeEntryKind::Queue && row.value == element && row.maxElements == 0 &&
-            !row.fixedRow)
-            return sir::queueType(sir::TypeId{i});
+Type Lowerer::queueOf(Type element) { return containerRow(true, element, 0, std::nullopt); }
+
+const ast::UnpackedStructType* structContainer(const ast::Type& type,
+                                               std::vector<ContainerLevel>* levels) {
+    const ast::Type* t = &type.getCanonicalType();
+    std::vector<ContainerLevel> found;
+    for (;;) {
+        if (t->kind == ast::SymbolKind::QueueType) {
+            const auto& q = t->as<ast::QueueType>();
+            found.push_back({ContainerLevel::Kind::Queue, nullptr, q.maxBound});
+            t = &q.elementType.getCanonicalType();
+        } else if (t->kind == ast::SymbolKind::DynamicArrayType) {
+            found.push_back({ContainerLevel::Kind::DynArray, nullptr, 0});
+            t = &t->as<ast::DynamicArrayType>().elementType.getCanonicalType();
+        } else if (t->kind == ast::SymbolKind::AssociativeArrayType) {
+            const auto& a = t->as<ast::AssociativeArrayType>();
+            if (a.indexType == nullptr) return nullptr;
+            found.push_back({ContainerLevel::Kind::Assoc, a.indexType, 0});
+            t = &a.elementType.getCanonicalType();
+        } else
+            break;
     }
-    sir::TypeEntry row;
-    row.kind = sir::TypeEntryKind::Queue;
-    row.name = "$container" + std::to_string(design_.types.size());
-    row.value = element;
-    const sir::TypeId id{static_cast<std::uint32_t>(design_.types.size())};
-    design_.types.push_back(std::move(row));
-    return sir::queueType(id);
+    const auto* st = found.empty() ? nullptr : unpackedStruct(*t);
+    if (st != nullptr && levels != nullptr) *levels = std::move(found);
+    return st;
+}
+
+// A member's type in the containers around a structure, innermost first
+// (SIR_SPEC.md 4.2, dynamic containers of structures).
+Type Lowerer::wrapLevels(const std::vector<ContainerLevel>& levels, Type member,
+                         slang::SourceLocation sl) {
+    Type t = member;
+    for (auto it = levels.rbegin(); it != levels.rend(); ++it) {
+        if (it->kind == ContainerLevel::Kind::Assoc)
+            t = associativeRow(*it->key, t, sl);
+        else
+            t = containerRow(it->kind == ContainerLevel::Kind::Queue, t,
+                             it->bound == 0 ? 0 : std::uint64_t{it->bound} + 1, std::nullopt);
+    }
+    return t;
 }
 
 Val Lowerer::snapshotValue(const Val& value, slang::SourceLocation sl) {
@@ -231,7 +270,10 @@ Val Lowerer::referencePlace(const Place& place, bool isConst, slang::SourceLocat
 }
 
 Val Lowerer::containerReference(const ast::Expression& e, bool isConst, slang::SourceLocation sl) {
-    const auto place = placeOf(e, sl);
+    return receiverOfPlace(placeOf(e, sl), sl, isConst);
+}
+
+Val Lowerer::receiverOfPlace(const Place& place, slang::SourceLocation sl, bool isConst) {
     if (place.home == Place::Home::Object && sir::isContainer(place.type)) {
         // The cell of the container a class property holds, for a receiver
         // within this statement (SIR_SPEC.md 5.8, object.ref). A ref
@@ -554,6 +596,16 @@ std::optional<Val> Lowerer::lowerContainerMethod(const ast::CallExpression& call
     if (builtin.subroutine.get() !=
         builtin.scope->getCompilation().getSystemMethod(self.type->getCanonicalType().kind, name))
         return std::nullopt;
+    if (const auto* record = structContainer(*self.type)) {
+        // A container of structures: its member containers (SIR_SPEC.md 4.2).
+        const auto st = storageOf(self, sl);
+        if (!st) unsupported(sl, "method of this container of unpacked structures");
+        std::vector<Storage> members;
+        for (std::uint32_t k = 0; k < leafCount(*record); ++k)
+            members.push_back(leafAt(*st, k));
+        if (associative) return lowerAssociativeMethod(call, self, sl, &members);
+        return lowerStructQueueMethod(call, *record, members, sl);
+    }
     if (associative) return lowerAssociativeMethod(call, self, sl);
     const auto type = typeOf(*self.type, sl);
     const auto element = design_.types[type.detail.index()].value;
@@ -603,17 +655,22 @@ std::optional<Val> Lowerer::lowerContainerMethod(const ast::CallExpression& call
 // variable is integral and narrower than the key (7.9.8), and return 0 and
 // leave it unchanged when there is no such entry.
 Val Lowerer::lowerAssociativeMethod(const ast::CallExpression& call, const ast::Expression& self,
-                                    slang::SourceLocation sl) {
+                                    slang::SourceLocation sl, const std::vector<Storage>* members) {
     const auto args = call.arguments();
     const std::string_view name = call.getSubroutineName();
-    const auto type = typeOf(*self.type, sl);
+    // For a container of structures, the member containers: the first
+    // answers, and delete applies to every one (SIR_SPEC.md 4.2).
+    const auto type = members != nullptr ? storageType(members->front()) : typeOf(*self.type, sl);
+    const auto selfValue = [&] {
+        return members != nullptr ? loadStorage(members->front(), sl) : lowerExpr(self);
+    };
     const auto parts = design_.typeEntry(type.detail).keyParts;
     const auto& index = *self.type->getCanonicalType().as<ast::AssociativeArrayType>().indexType;
     const Type result = call.type->isVoid() ? sir::voidType() : typeOf(*call.type, sl);
     const Val none{Operand::temp(sir::TempId{0}), sir::voidType()};
     // assoc.find with the receiver's value and the key an argument gives.
     const auto find = [&](const ast::Expression& key) {
-        std::vector<Operand> operands{lowerExpr(self).op};
+        std::vector<Operand> operands{selfValue().op};
         if (unpackedStruct(index)) {
             for (const auto& part : associativeKey(key, sl))
                 operands.push_back(part);
@@ -622,20 +679,28 @@ Val Lowerer::lowerAssociativeMethod(const ast::CallExpression& call, const ast::
         return emit(Op::AssocFind, sir::s2(64), std::move(operands), sl);
     };
     if ((name == "num" || name == "size") && args.size() == 1)
-        return coerce(emit(Op::ContainerSize, sir::u2(64), {lowerExpr(self).op}, sl), result, sl);
+        return coerce(emit(Op::ContainerSize, sir::u2(64), {selfValue().op}, sl), result, sl);
     if (name == "exists" && args.size() == 2) {
         const auto at = find(*args[1]);
         return coerce(emit(Op::Ge, sir::u2(1), {at.op, constant(sir::s2(64), 0).op}, sl), result,
                       sl);
     }
     if (name == "delete" && args.size() <= 2) {
-        const auto receiver = containerReference(self, false, sl);
-        if (args.size() == 1) {
-            emitVoid(Op::ContainerClear, {Operand::typeRow(type.detail), receiver.op}, sl);
-            return none;
-        }
-        const auto at = find(*args[1]);
-        emitVoid(Op::AssocErase, {Operand::typeRow(type.detail), receiver.op, at.op}, sl);
+        // Every member container holds the same keys in the same order, so
+        // the entry is at the same position in each.
+        const std::optional<Val> at =
+            args.size() == 2 ? std::optional<Val>(find(*args[1])) : std::nullopt;
+        const auto erase = [&](Type row, const Val& receiver) {
+            if (at)
+                emitVoid(Op::AssocErase, {Operand::typeRow(row.detail), receiver.op, at->op}, sl);
+            else
+                emitVoid(Op::ContainerClear, {Operand::typeRow(row.detail), receiver.op}, sl);
+        };
+        if (members == nullptr)
+            erase(type, containerReference(self, false, sl));
+        else
+            for (const Storage& member : *members)
+                erase(storageType(member), receiverOfPlace(storagePlace(member), sl));
         return none;
     }
     const bool firstOrLast = name == "first" || name == "last";
@@ -649,14 +714,14 @@ Val Lowerer::lowerAssociativeMethod(const ast::CallExpression& call, const ast::
     const Type variable = typeOf(*target.type, sl);
     Val array, at, found;
     if (firstOrLast) {
-        array = lowerExpr(self);
+        array = selfValue();
         const auto n = emit(Op::ContainerSize, sir::u2(64), {array.op}, sl);
         found = emit(Op::Ne, sir::u2(1), {n.op, constant(sir::u2(64), 0).op}, sl);
         at = name == "first" ? constant(sir::u2(64), 0)
                              : emit(Op::Sub, sir::u2(64), {n.op, constant(sir::u2(64), 1).op}, sl);
     } else {
         const auto from = coerce(loadPlace(place, sl), parts[0], sl);
-        array = lowerExpr(self);
+        array = selfValue();
         const auto p = emit(name == "next" ? Op::AssocNext : Op::AssocPrev, sir::s2(64),
                             {array.op, from.op}, sl);
         found = emit(Op::Ge, sir::u2(1), {p.op, constant(sir::s2(64), 0).op}, sl);
@@ -678,5 +743,98 @@ Val Lowerer::lowerAssociativeMethod(const ast::CallExpression& call, const ast::
               {Operand::block(done, 1), constant(result, narrower ? ~std::uint64_t{0} : 1).op}, sl);
     setBlock(done);
     return answer;
+}
+
+// The type of the container a storage leaf names, without lowering anything:
+// a member container, or its element through the dynamic selects.
+Type Lowerer::storageType(const Storage& st) {
+    Type t = st.object ? design_.classes[st.field.declaring.index()].fields[st.field.index].type
+             : st.frame
+                 ? (frameVar(st.var).type.kind == sir::TypeKind::Ref ? frameVar(st.var).target
+                                                                     : frameVar(st.var).type)
+                 : design_.slot(st.slot).type;
+    for (std::size_t k = 0; k < st.selects.size(); ++k)
+        t = design_.typeEntry(t.detail).value;
+    return t;
+}
+
+// The methods of a queue or dynamic array of structures (7.5.2, 7.10.2),
+// applied to every member container (SIR_SPEC.md 4.2); size answers from the
+// first. An element argument is taken apart into its members first.
+Val Lowerer::lowerStructQueueMethod(const ast::CallExpression& call,
+                                    const ast::UnpackedStructType& record,
+                                    const std::vector<Storage>& members, slang::SourceLocation sl) {
+    const auto args = call.arguments();
+    const std::string_view name = call.getSubroutineName();
+    const Val none{Operand::temp(sir::TempId{0}), sir::voidType()};
+    if (name == "size" && args.size() == 1)
+        return coerce(
+            emit(Op::ContainerSize, sir::u2(64), {loadStorage(members.front(), sl).op}, sl),
+            typeOf(*call.type, sl), sl);
+    if (name != "delete" && name != "insert" && name != "push_front" && name != "push_back" &&
+        name != "pop_front" && name != "pop_back")
+        unsupported(sl, "dynamic container method '" + std::string(name) + "'");
+    std::vector<Val> receivers;
+    std::vector<Type> rows;
+    for (const Storage& member : members) {
+        rows.push_back(storageType(member));
+        receivers.push_back(receiverOfPlace(storagePlace(member), sl));
+    }
+    std::optional<Val> index;
+    if ((name == "delete" && args.size() == 2) || name == "insert")
+        index =
+            coerce(containerIndex(*args[1], receivers.front(), rows.front(), sl), sir::s4(32), sl);
+    std::vector<Val> values;
+    if (name == "insert" || name == "push_front" || name == "push_back") {
+        aggregateValues(*args[name == "insert" ? 2 : 1], record, values, sl);
+        if (values.size() != members.size())
+            throw std::logic_error("structure value of another shape");
+    }
+    for (std::size_t k = 0; k < members.size(); ++k) {
+        std::vector<Operand> operands{Operand::typeRow(rows[k].detail), receivers[k].op};
+        const Type element = design_.typeEntry(rows[k].detail).value;
+        if (name == "delete") {
+            if (index) operands.push_back(index->op);
+            emitVoid(index ? Op::QueueErase : Op::ContainerClear, std::move(operands), sl);
+        } else if (name == "insert") {
+            operands.push_back(index->op);
+            operands.push_back(snapshotValue(coerce(values[k], element, sl), sl).op);
+            emitVoid(Op::QueueInsert, std::move(operands), sl);
+        } else if (name == "push_front" || name == "push_back") {
+            operands.push_back(snapshotValue(coerce(values[k], element, sl), sl).op);
+            emitVoid(name == "push_front" ? Op::QueuePushFront : Op::QueuePushBack,
+                     std::move(operands), sl);
+        } else
+            emit(name == "pop_front" ? Op::QueuePopFront : Op::QueuePopBack, element,
+                 std::move(operands), sl);
+    }
+    return none;
+}
+
+bool Lowerer::structContainerPop(const ast::Expression& e, std::vector<Val>& out,
+                                 slang::SourceLocation sl) {
+    // q.pop_front() or q.pop_back() of a queue of structures, as a value: the
+    // element's members, taken out of every member container (7.10.2.6).
+    if (e.kind != ast::ExpressionKind::Call) return false;
+    const auto& call = e.as<ast::CallExpression>();
+    const std::string_view name = call.getSubroutineName();
+    if (!call.isSystemCall() || call.arguments().size() != 1 ||
+        (name != "pop_front" && name != "pop_back"))
+        return false;
+    const auto& self = *methodReceiver(call.arguments()[0]);
+    const auto* record = structContainer(*self.type);
+    if (record == nullptr || self.type->getCanonicalType().kind != ast::SymbolKind::QueueType)
+        return false;
+    const auto st = storageOf(self, sl);
+    if (!st) unsupported(sl, "method of this container of unpacked structures");
+    for (std::uint32_t k = 0; k < leafCount(*record); ++k) {
+        const Storage member = leafAt(*st, k);
+        const Type row = storageType(member);
+        const auto receiver = receiverOfPlace(storagePlace(member), sl);
+        out.push_back(emit(name == "pop_front" ? Op::QueuePopFront : Op::QueuePopBack,
+                           design_.typeEntry(row.detail).value,
+                           {Operand::typeRow(row.detail), receiver.op}, sl));
+    }
+    return true;
 }
 }  // namespace kirimasim::front
