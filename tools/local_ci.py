@@ -251,7 +251,7 @@ def main() -> int:
             steps.append(timed("clang-tidy",
                                cmd + git_files("src/*.cpp", "tests/*.cpp", ":!tests/fuzz/*",
                                                ":!src/solver_adapter/z3_*.cpp",
-                                               ":!tests/unit/solver_adapter_test.cpp"),
+                                               ":!tests/unit/solver_adapter_*test.cpp"),
                                logs / "clang-tidy.log"))
 
     head = subprocess.run(["git", "rev-parse", "--short=12", "HEAD"], cwd=ROOT,

@@ -116,16 +116,18 @@ jobs:
         run: cmake --preset dev -DKIRIMASIM_WERROR=ON -DKIRIMASIM_WITH_Z3=ON
 
       - name: Build
-        run: cmake --build --preset dev --target kirimasim kirimasim_solver_adapter_tests
+        run: >
+          cmake --build --preset dev --target kirimasim kirimasim_solver_adapter_tests
+          kirimasim_solver_adapter_choice_tests
 
       - name: Test
-        run: ctest --preset dev -R '^SolverAdapter\.' --output-on-failure
+        run: ctest --preset dev -R '^(SolverAdapter|SolverChoice)\.' --output-on-failure
 
       # The files only this configuration compiles, which the lint job leaves.
       - name: clang-tidy of the Z3 side
         run: |
           sudo apt-get install -y clang-tidy-23
-          git ls-files 'src/solver_adapter/z3_*.cpp' 'tests/unit/solver_adapter_test.cpp' \
+          git ls-files 'src/solver_adapter/z3_*.cpp' 'tests/unit/solver_adapter_*test.cpp' \
             | xargs clang-tidy-23 --experimental-custom-checks -p build/dev --quiet
 
   # The sanitizers on every push, with the runner's own compiler (GCC):
@@ -429,7 +431,7 @@ jobs:
       - name: clang-tidy
         run: >
           git ls-files 'src/*.cpp' 'tests/*.cpp' ':!tests/fuzz/*'
-          ':!src/solver_adapter/z3_*.cpp' ':!tests/unit/solver_adapter_test.cpp'
+          ':!src/solver_adapter/z3_*.cpp' ':!tests/unit/solver_adapter_*test.cpp'
           | xargs clang-tidy-23 --experimental-custom-checks -p build/dev --quiet
 
       - name: Global state and its allowlist
