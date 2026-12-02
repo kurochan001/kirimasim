@@ -1181,6 +1181,8 @@ private:
     /// Declaration visits only; never iterated to assign storage identities.
     std::set<const ast::ClassType*> declaredClassStatics_;
     std::vector<const ast::GenericClassDefSymbol*> genericClassStatics_;
+    /// The row whose static-init initializes a generic class's specializations.
+    std::map<const ast::GenericClassDefSymbol*, sir::InstanceId> genericRows_;
     /// The values of the iterators of the with clauses being lowered.
     using ArrayItem = std::variant<Val, Storage>;
     std::map<const ast::Symbol*, ArrayItem> iterators_;
@@ -1398,7 +1400,8 @@ private:
     void declareScope(const ast::Scope& scope);
     bool hasClassStatics(const ast::ClassType& type);
     bool hasGenericClassStatics(const ast::GenericClassDefSymbol& type);
-    void checkGenericClassStatics();
+    void declareSpecializationStatics(const ast::GenericClassDefSymbol& generic);
+    void declareLateSpecializationStatics();
     void declareClassStatics(const ast::ClassType& type);
     /// The nets of an alias statement share one slot (SIR_SPEC.md 3.5).
     void aliasNets(const ast::NetAliasSymbol& alias);

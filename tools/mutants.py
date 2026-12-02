@@ -544,7 +544,6 @@ MUTANTS = [
     ('class static: scalar initializer omitted', 'src/front/lower.cpp', 'if (member.kind != ast::SymbolKind::Net && declaredInitializer(v) != nullptr)', 'if (member.kind == ast::SymbolKind::Variable && declaredInitializer(v) != nullptr)'),
     ('class static: instance field initialized eagerly', 'src/front/lower.cpp', 'member.as<ast::ClassPropertySymbol>().lifetime != ast::VariableLifetime::Static)', '(member.as<ast::ClassPropertySymbol>().lifetime != ast::VariableLifetime::Static && false))'),
     ('class static: declaring class initialized twice', 'src/front/lower.cpp', '    declareScope(type);', '    declareScope(type);\n    declareScope(type);'),
-    ('class static: generic omission accepted', 'src/front/lower.cpp', '    for (const auto at : unsupported)\n', '    unsupported.clear();\n    for (const auto at : unsupported)\n'),
     ('class static: initialization order warning omitted', 'src/front/lower.cpp', 'if (!isVariable(s) || &s == &v || !inSlot(s)) return;', 'if (s.kind != ast::SymbolKind::Variable || &s == &v || !inSlot(s)) return;'),
 
     ('source passive: control sensitivity discarded', 'src/front/lower.cpp', '    // Static endpoint normalization leaves no executing process for an always-on edge.', '    if (conditional) design_.process(first).triggers.clear();\n    // Static endpoint normalization leaves no executing process for an always-on edge.'),
@@ -3277,6 +3276,12 @@ MUTANTS = [
     ("front: a virtual slot leaves out the hidden $return arguments", "src/front/lower_class.cpp",
      "    if (aggregateRet) {\n        if (hasEventLeaves(ret))\n",
      "    if (false) {\n        if (hasEventLeaves(ret))\n"),
+    # Static properties of parameterized classes
+    # (tools/gen_generic_class_statics_matrix.py).
+    ("front: the initializers of a specialization's static properties are left out",
+     "src/front/lower.cpp",
+     "        if (!declaredClassStatics_.insert(type).second) continue;\n        declareScope(*type);\n",
+     "        if (!declaredClassStatics_.insert(type).second) continue;\n        (void)type;\n"),
 ]
 
 

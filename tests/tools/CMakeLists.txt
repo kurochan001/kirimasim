@@ -1043,3 +1043,6 @@ set_tests_properties(tools/gen_struct_container_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_virtual_aggregate_return_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_virtual_aggregate_return_matrix.py --check)
 set_tests_properties(tools/gen_virtual_aggregate_return_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_generic_class_statics_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_generic_class_statics_matrix.py --check)
+set_tests_properties(tools/gen_generic_class_statics_matrix PROPERTIES LABELS Tools)

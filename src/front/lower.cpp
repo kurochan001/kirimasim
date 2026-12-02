@@ -820,7 +820,9 @@ sir::SlotId Lowerer::newSlot(const ast::ValueSymbol& v, const std::string& membe
              scope = scope->asSymbol().getParentScope()) {
             if (scope->asSymbol().kind != ast::SymbolKind::ClassType) continue;
             const auto& classType = scope->asSymbol().as<ast::ClassType>();
-            if (classType.genericClass != nullptr || classType.isUninstantiated)
+            // A specialization has static properties of its own (8.25); the
+            // generic declaration itself has none to give storage to.
+            if (classType.isUninstantiated)
                 unsupported(sl, "static property of a parameterized class");
         }
     }
@@ -1000,6 +1002,7 @@ void Lowerer::lower(const ast::RootSymbol& root) {
     lowerClasses();
     for (const ast::InstanceSymbol* top : root.topInstances)
         lowerInstance(*top);
+    declareLateSpecializationStatics();
     // The static-init processes end here: the static variables of blocks
     // inside procedures add to them while the procedures are lowered.
     for (auto& [inst, body] : staticBody_) {
@@ -1014,7 +1017,6 @@ void Lowerer::lower(const ast::RootSymbol& root) {
         b_ = std::move(saved);
     }
     checkStaticInitOrder();
-    if (numErrors_ == 0) checkGenericClassStatics();
     buildDumpTable();
     if (numErrors_ != 0) return;
     finishDesign();
@@ -1733,24 +1735,48 @@ bool Lowerer::hasGenericClassStatics(const ast::GenericClassDefSymbol& type) {
     return false;
 }
 
-void Lowerer::checkGenericClassStatics() {
-    std::set<slang::SourceLocation> unsupported;
-    std::vector<std::size_t> previous;
-    for (;;) {
-        for (std::size_t i = 0; i < genericClassStatics_.size(); ++i) {
-            const auto* type = genericClassStatics_[i];
-            if (hasGenericClassStatics(*type)) unsupported.insert(type->location);
-        }
-        std::vector<std::size_t> current;
-        current.reserve(genericClassStatics_.size());
-        for (const auto* type : genericClassStatics_)
-            current.push_back(type->numSpecializations());
-        if (current == previous) break;
-        previous = std::move(current);
+void Lowerer::declareSpecializationStatics(const ast::GenericClassDefSymbol& generic) {
+    // The specializations slang has made so far (a copy: declaring one can
+    // make more), in the order of their names, so that no hash order shows.
+    std::vector<std::pair<std::string, const ast::ClassType*>> specializations;
+    for (const ast::Type* specialization : generic.specializations()) {
+        const auto& canonical = specialization->getCanonicalType();
+        if (canonical.kind != ast::SymbolKind::ClassType) continue;
+        const auto& type = canonical.as<ast::ClassType>();
+        if (type.isUninstantiated || declaredClassStatics_.contains(&type)) continue;
+        specializations.emplace_back(type.toString(), &type);
     }
-    // One positioned diagnostic per declaration, in source-location order.
-    for (const auto at : unsupported)
-        report(at, "static storage of a parameterized class");
+    std::stable_sort(specializations.begin(), specializations.end(),
+                     [](const auto& a, const auto& b) { return a.first < b.first; });
+    for (const auto& [name, type] : specializations) {
+        if (!declaredClassStatics_.insert(type).second) continue;
+        declareScope(*type);
+    }
+}
+
+void Lowerer::declareLateSpecializationStatics() {
+    // Lowering can make specializations that were not there when their
+    // generic class was declared: their statics are initialized after the
+    // other static variables of that class's scope, until no more appear.
+    for (;;) {
+        const std::size_t before = declaredClassStatics_.size();
+        for (std::size_t i = 0; i < genericClassStatics_.size(); ++i) {
+            const auto* generic = genericClassStatics_[i];
+            const auto row = genericRows_.find(generic);
+            if (row == genericRows_.end()) continue;
+            // Into the static-init of the row that declares the class.
+            const auto savedInstance = instance_;
+            instance_ = row->second;
+            try {
+                declareSpecializationStatics(*generic);
+            } catch (const Unsupported&) {
+                instance_ = savedInstance;  // Reported at its place.
+                continue;
+            }
+            instance_ = savedInstance;
+        }
+        if (declaredClassStatics_.size() == before) break;
+    }
 }
 
 void Lowerer::declareClassStatics(const ast::ClassType& type) {
@@ -1824,9 +1850,18 @@ void Lowerer::declareScope(const ast::Scope& scope) {
             case ast::SymbolKind::ClassType:
                 declareClassStatics(member.as<ast::ClassType>());
                 break;
-            case ast::SymbolKind::GenericClassDef:
-                hasGenericClassStatics(member.as<ast::GenericClassDefSymbol>());
+            case ast::SymbolKind::GenericClassDef: {
+                // The specializations known now are initialized at the class's
+                // declaration; later ones after the scope's other statics
+                // (declareSpecializationStatics; UNSPECIFIED_BEHAVIOR J5).
+                const auto& generic = member.as<ast::GenericClassDefSymbol>();
+                if (hasGenericClassStatics(generic)) {
+                    genericRows_.try_emplace(&generic, instance_);
+                    ensureStaticInit(member, member.location);
+                    declareSpecializationStatics(generic);
+                }
                 break;
+            }
             case ast::SymbolKind::AnonymousProgram:
                 declareScope(member.as<ast::AnonymousProgramSymbol>());
                 break;
