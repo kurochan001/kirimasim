@@ -279,13 +279,14 @@ The same seed gives the same result, across versions too. Only `$random` and `$d
 | K1 | The seed is written at the start of a run | — | 18.14 | P1 | in force (CLI.md 4) |
 | K1 | For processes: the default seed `--seed`, an initialization generator for each instance and package from the seed and its hierarchical name, seeds for the procedures in the order of declaration, and for fork branches from their parent | `--seed` | 18.14.1, 18.14.2 | P1 | approved 2026-10-21 (SYSTEM_TASKS.md 13) |
 | K2 | Each procedure and fork branch has its own random state; `$urandom` elsewhere draws from the instance's initialization generator | — | 18.14.2 | P1 | approved 2026-10-21 (SYSTEM_TASKS.md 13) |
-| K2 | Each process and object has its own random state | — | 18.14.2, 18.14.3 | P5 | later (P5) |
+| K2 | Each process and object has its own random state | — | 18.14.2, 18.14.3 | P5 | approved 2026-12-02 (RANDOMIZE_SPEC.md, the format of the random state) |
 | K3 | `$random` and `$dist_*` give the results of the algorithms of Annex N | — | 20.14, Annex N | P1 | in force (SYSTEM_TASKS.md 12; written 2026-10-21) |
 | K3 | Where Annex N leaves them open: no fused multiply-add; a result outside 32 bits takes the nearest end, and a NaN 0; `$random` with no argument uses one seed of the Context, starting at 0; a seed variable of 32 bits or more is read through its low 32 bits, x and z as 0; a mean, degree of freedom or k_stage of 0 or less gives a run-time warning | `kirima-dist-argument` | 20.14, Annex N | P1 | approved 2026-10-21 (SYSTEM_TASKS.md 12) |
 | K3 | `$urandom` uses kirimasim's own algorithm, kept across versions: SplitMix64, from 2026-10-21 | — | 18.13 | P1 | approved 2026-10-19 (the algorithm approved 2026-10-21; SYSTEM_TASKS.md 13) |
-| K4 | The same seed gives the same solution; `randc` repeats nothing within its cycle; unsupported constraints are errors | `kirima-constraint-unsupported` | 18.4.2, 18.5 | P5 | later (P5) |
-| K5 | A contradiction makes `randomize()` return 0 and leave the variables (not confirmed), with the constraints involved | `kirima-randomize-failed`, `--randomize-fail` | 18.6.3 | P5 | later (P5) |
+| K4 | The same seed gives the same solution; `randc` repeats nothing within its cycle; unsupported constraints are errors | `kirima-constraint-unsupported` | 18.4.2, 18.5 | P5 | approved 2026-12-02 (RANDOMIZE_SPEC.md) |
+| K5 | A contradiction makes `randomize()` return 0 and leave the variables (not confirmed), with the constraints involved | `kirima-randomize-failed`, `--randomize-fail` | 18.6.3 | P5 | approved 2026-12-02 (RANDOMIZE_SPEC.md) |
 | K6 | A seed function for DPI-C, as an extension of svdpi.h (name not decided) | `kirima_dpi_seed()` | — | P5 | later (P5) |
+| K7 | Value choice: an exact uniform choice among the legal combinations when the random bits of a call total at most 16, counted by kirimasim's own evaluation; beyond that variable by variable (`solve ... before` order, then declaration order), each uniform among the values that can still be completed, which is not uniform over the combinations | — | 18.5.9 | P5 | approved 2026-12-02 (RANDOMIZE_SPEC.md) |
 
 ### 6.12 L: assertions
 

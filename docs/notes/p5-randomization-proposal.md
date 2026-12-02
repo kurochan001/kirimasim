@@ -2,7 +2,7 @@
 
 [日本語](p5-randomization-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-02. Base `d40251c0`. Status: **proposed**. The value choice was decided by the maintainer on 2026-12-02: option B, as recommended. The scope, the boundary and the random state wait for the maintainer.
+Date: 2026-12-02. Base `d40251c0`. Status: **approved by the maintainer on 2026-12-02**: the value choice (option B) first, then the scope, the boundary and the random state, as recommended. RANDOMIZE_SPEC's four sections and UNSPECIFIED_BEHAVIOR K2, K4, K5 and K7 now say it; SIR_SPEC gets the encoding with step 2.
 
 ## Why
 
