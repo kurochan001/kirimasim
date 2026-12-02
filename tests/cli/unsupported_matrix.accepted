@@ -29,6 +29,7 @@ output_array_slice
 port_inout_part
 process_variable
 randsequence
+semaphore_variable
 specify_path
 switch_bidirectional
 switch_mos

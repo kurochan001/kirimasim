@@ -57,21 +57,22 @@ SUITE = ROOT / "tests" / "suite" / "hier"
 CLI = ROOT / "tests" / "cli" / "static_reach"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 3
+VERSION = 4
 
 # The unsupported construct: its declaration, the name it declares and the
 # diagnostic kirimasim gives for it. An associative array indexed by a class
 # handle was the construct until P5.1 supported it (2026-12-02,
 # docs/notes/p5-associative-class-handles-proposal.md), then the process
-# class until P5.1 supported it the same day
-# (docs/notes/p5-process-class-proposal.md); the semaphore class (P5.1,
-# checkpoint B) is the construct now. When it is supported, switch to
+# class and the semaphore class until P5.1 supported them the same day
+# (docs/notes/p5-process-class-proposal.md,
+# docs/notes/p5-semaphore-mailbox-proposal.md); a mailbox without a type
+# parameter (15.4.9) is the construct now. When it is supported, switch to
 # another construct that stays unsupported.
 CONSTRUCTS = {
-    "semaphore": ("semaphore sem;", "sem",
-                  "unsupported: type 'std::semaphore' (not implemented yet)"),
+    "untyped_mailbox": ("mailbox mbx;", "mbx",
+                        "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"),
 }
-CONSTRUCT = "semaphore"
+CONSTRUCT = "untyped_mailbox"
 
 PLACES = ("property", "method_local")
 REACHES = ("none", "uncalled_method", "constructed", "derived_constructed", "module_handle",

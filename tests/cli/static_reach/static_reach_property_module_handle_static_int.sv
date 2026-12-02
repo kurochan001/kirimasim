@@ -6,7 +6,7 @@ package p;
   class target;
     int y = 7;
     static int s = 1;
-    semaphore sem;
+    mailbox mbx;
     function void m(); endfunction
     static function void sm(); endfunction
   endclass

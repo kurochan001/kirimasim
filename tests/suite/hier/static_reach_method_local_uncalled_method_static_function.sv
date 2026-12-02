@@ -1,6 +1,6 @@
 /*
 :name: static_reach_method_local_uncalled_method_static_function
-:description: an unsupported construct (semaphore) in a local of its methods of class target, when target is constructed only in a method that is never called; static member: static_function, which nothing reaches, costs nothing: the design runs
+:description: an unsupported construct (untyped_mailbox) in a local of its methods of class target, when target is constructed only in a method that is never called; static member: static_function, which nothing reaches, costs nothing: the design runs
 :tags: hier class static
 :type: simulation
 :lrm: 1800-2023 6.21 8.9 8.10 26.3
@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_static_reach_matrix.py@3
+:generator: gen_static_reach_matrix.py@4
 :top_module: top
 :expected_stdout: @static_reach_method_local_uncalled_method_static_function.expected
 */
@@ -18,8 +18,8 @@ package p;
   class target;
     int y = 7;
     static function int sf(); return 1; endfunction
-    function void m(); semaphore sem; endfunction
-    static function void sm(); semaphore sem; endfunction
+    function void m(); mailbox mbx; endfunction
+    static function void sm(); mailbox mbx; endfunction
   endclass
   class derived extends target; endclass
   class user; function void never(); target t; t = new; endfunction endclass

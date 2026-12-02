@@ -1,141 +1,141 @@
 {
  "cells": {
   "static_reach_method_local_method_called_none": {
-   "column": 34,
+   "column": 32,
    "line": 8,
-   "message": "unsupported: type 'std::semaphore' (not implemented yet)"
+   "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
   },
   "static_reach_method_local_method_called_static_function": {
-   "column": 34,
+   "column": 32,
    "line": 9,
-   "message": "unsupported: type 'std::semaphore' (not implemented yet)"
+   "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
   },
   "static_reach_method_local_method_called_static_int": {
-   "column": 34,
+   "column": 32,
    "line": 9,
-   "message": "unsupported: type 'std::semaphore' (not implemented yet)"
+   "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
   },
   "static_reach_method_local_static_method_called_none": {
-   "column": 42,
+   "column": 40,
    "line": 9,
-   "message": "unsupported: type 'std::semaphore' (not implemented yet)"
+   "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
   },
   "static_reach_method_local_static_method_called_static_function": {
-   "column": 42,
+   "column": 40,
    "line": 10,
-   "message": "unsupported: type 'std::semaphore' (not implemented yet)"
+   "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
   },
   "static_reach_method_local_static_method_called_static_int": {
-   "column": 42,
+   "column": 40,
    "line": 10,
-   "message": "unsupported: type 'std::semaphore' (not implemented yet)"
+   "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
   },
   "static_reach_property_constructed_none": {
-   "column": 15,
+   "column": 13,
    "line": 8,
-   "message": "unsupported: type 'std::semaphore' (not implemented yet)"
+   "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
   },
   "static_reach_property_constructed_static_function": {
-   "column": 15,
+   "column": 13,
    "line": 9,
-   "message": "unsupported: type 'std::semaphore' (not implemented yet)"
+   "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
   },
   "static_reach_property_constructed_static_int": {
-   "column": 15,
+   "column": 13,
    "line": 9,
-   "message": "unsupported: type 'std::semaphore' (not implemented yet)"
+   "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
   },
   "static_reach_property_derived_constructed_none": {
-   "column": 15,
+   "column": 13,
    "line": 8,
-   "message": "unsupported: type 'std::semaphore' (not implemented yet)"
+   "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
   },
   "static_reach_property_derived_constructed_static_function": {
-   "column": 15,
+   "column": 13,
    "line": 9,
-   "message": "unsupported: type 'std::semaphore' (not implemented yet)"
+   "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
   },
   "static_reach_property_derived_constructed_static_int": {
-   "column": 15,
+   "column": 13,
    "line": 9,
-   "message": "unsupported: type 'std::semaphore' (not implemented yet)"
+   "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
   },
   "static_reach_property_method_called_none": {
-   "column": 15,
+   "column": 13,
    "line": 8,
-   "message": "unsupported: type 'std::semaphore' (not implemented yet)"
+   "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
   },
   "static_reach_property_method_called_static_function": {
-   "column": 15,
+   "column": 13,
    "line": 9,
-   "message": "unsupported: type 'std::semaphore' (not implemented yet)"
+   "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
   },
   "static_reach_property_method_called_static_int": {
-   "column": 15,
+   "column": 13,
    "line": 9,
-   "message": "unsupported: type 'std::semaphore' (not implemented yet)"
+   "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
   },
   "static_reach_property_module_handle_none": {
-   "column": 15,
+   "column": 13,
    "line": 8,
-   "message": "unsupported: type 'std::semaphore' (not implemented yet)"
+   "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
   },
   "static_reach_property_module_handle_static_function": {
-   "column": 15,
+   "column": 13,
    "line": 9,
-   "message": "unsupported: type 'std::semaphore' (not implemented yet)"
+   "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
   },
   "static_reach_property_module_handle_static_int": {
-   "column": 15,
+   "column": 13,
    "line": 9,
-   "message": "unsupported: type 'std::semaphore' (not implemented yet)"
+   "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
   },
   "static_reach_property_package_handle_none": {
-   "column": 15,
+   "column": 13,
    "line": 8,
-   "message": "unsupported: type 'std::semaphore' (not implemented yet)"
+   "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
   },
   "static_reach_property_package_handle_static_function": {
-   "column": 15,
+   "column": 13,
    "line": 9,
-   "message": "unsupported: type 'std::semaphore' (not implemented yet)"
+   "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
   },
   "static_reach_property_package_handle_static_int": {
-   "column": 15,
+   "column": 13,
    "line": 9,
-   "message": "unsupported: type 'std::semaphore' (not implemented yet)"
+   "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
   },
   "static_reach_property_static_handle_elsewhere_none": {
-   "column": 15,
+   "column": 13,
    "line": 8,
-   "message": "unsupported: type 'std::semaphore' (not implemented yet)"
+   "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
   },
   "static_reach_property_static_handle_elsewhere_static_function": {
-   "column": 15,
+   "column": 13,
    "line": 9,
-   "message": "unsupported: type 'std::semaphore' (not implemented yet)"
+   "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
   },
   "static_reach_property_static_handle_elsewhere_static_int": {
-   "column": 15,
+   "column": 13,
    "line": 9,
-   "message": "unsupported: type 'std::semaphore' (not implemented yet)"
+   "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
   },
   "static_reach_property_static_own_handle_none": {
-   "column": 15,
+   "column": 13,
    "line": 9,
-   "message": "unsupported: type 'std::semaphore' (not implemented yet)"
+   "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
   },
   "static_reach_property_static_own_handle_static_function": {
-   "column": 15,
+   "column": 13,
    "line": 10,
-   "message": "unsupported: type 'std::semaphore' (not implemented yet)"
+   "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
   },
   "static_reach_property_static_own_handle_static_int": {
-   "column": 15,
+   "column": 13,
    "line": 10,
-   "message": "unsupported: type 'std::semaphore' (not implemented yet)"
+   "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
   }
  },
- "construct": "semaphore",
- "generator": "gen_static_reach_matrix.py@3"
+ "construct": "untyped_mailbox",
+ "generator": "gen_static_reach_matrix.py@4"
 }

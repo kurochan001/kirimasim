@@ -15,7 +15,7 @@ and the run ends with code 2. Each of these is a unit of recovery, so one
 run reports every unsupported construct that reaches it, each once: a
 class type met while classes are discovered, an instance property of a
 class, a module or package variable, and a procedure (a subroutine is
-lowered inside the procedure that calls it). A built-in class (semaphore,
+lowered inside the procedure that calls it). A built-in class (an untyped
 mailbox) is reported where the design uses it.
 
 The axes: the place of the declarations (instance properties of classes
@@ -24,8 +24,9 @@ classes that are constructed, each in a class of its own or all in one
 class; package variables; module variables; locals of static methods,
 each called from an initial procedure of its own), their number (one,
 two, three) and the construct (an associative array with a wildcard
-index, a semaphore, a mailbox; an associative array indexed by a class
-handle and a process until P5.1 supported them on 2026-12-02). Every run ends with code 2 and exactly
+index, a mailbox without a type parameter; an associative array indexed
+by a class handle, a process and a semaphore until P5.1 supported them
+on 2026-12-02). Every run ends with code 2 and exactly
 the diagnostics listed in expected.json, one at each declaration, in
 the order they are written. The cases are checked in tests/cli/ by
 tests/cli/run_unsupported_declarations_tests.py, since diagnostics of
@@ -42,14 +43,12 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "tests" / "cli" / "unsupported_declarations"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 3
+VERSION = 4
 
 # The declaration of construct i, the name it declares, and the message.
 CONSTRUCTS = {
     "associative": ("int aa{i}[*];", "aa{i}",
                     "unsupported: wildcard associative index (not implemented yet)"),
-    "semaphore": ("semaphore sm{i};", "sm{i}",
-                  "unsupported: type 'std::semaphore' (not implemented yet)"),
     "mailbox": ("mailbox mb{i};", "mb{i}",
                 "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"),
 }

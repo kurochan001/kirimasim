@@ -6,8 +6,8 @@ package p;
   class target;
     int y = 7;
     static int s = 1;
-    function void m(); semaphore sem; endfunction
-    static function void sm(); semaphore sem; endfunction
+    function void m(); mailbox mbx; endfunction
+    static function void sm(); mailbox mbx; endfunction
   endclass
   class derived extends target; endclass
   int x = 5;

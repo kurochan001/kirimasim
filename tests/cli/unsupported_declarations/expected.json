@@ -130,71 +130,6 @@
     "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
    }
   ],
-  "constructed_semaphore_1": [
-   {
-    "column": 15,
-    "line": 5,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   }
-  ],
-  "constructed_semaphore_2": [
-   {
-    "column": 15,
-    "line": 5,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   },
-   {
-    "column": 15,
-    "line": 8,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   }
-  ],
-  "constructed_semaphore_2_together": [
-   {
-    "column": 15,
-    "line": 5,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   },
-   {
-    "column": 15,
-    "line": 6,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   }
-  ],
-  "constructed_semaphore_3": [
-   {
-    "column": 15,
-    "line": 5,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   },
-   {
-    "column": 15,
-    "line": 8,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   },
-   {
-    "column": 15,
-    "line": 11,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   }
-  ],
-  "constructed_semaphore_3_together": [
-   {
-    "column": 15,
-    "line": 5,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   },
-   {
-    "column": 15,
-    "line": 6,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   },
-   {
-    "column": 15,
-    "line": 7,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   }
-  ],
   "method_local_associative_1": [
    {
     "column": 36,
@@ -265,42 +200,6 @@
     "column": 40,
     "line": 7,
     "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
-   }
-  ],
-  "method_local_semaphore_1": [
-   {
-    "column": 42,
-    "line": 5,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   }
-  ],
-  "method_local_semaphore_2": [
-   {
-    "column": 42,
-    "line": 5,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   },
-   {
-    "column": 42,
-    "line": 6,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   }
-  ],
-  "method_local_semaphore_3": [
-   {
-    "column": 42,
-    "line": 5,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   },
-   {
-    "column": 42,
-    "line": 6,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   },
-   {
-    "column": 42,
-    "line": 7,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    }
   ],
   "module_variable_associative_1": [
@@ -375,42 +274,6 @@
     "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
    }
   ],
-  "module_variable_semaphore_1": [
-   {
-    "column": 13,
-    "line": 8,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   }
-  ],
-  "module_variable_semaphore_2": [
-   {
-    "column": 13,
-    "line": 8,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   },
-   {
-    "column": 13,
-    "line": 9,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   }
-  ],
-  "module_variable_semaphore_3": [
-   {
-    "column": 13,
-    "line": 8,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   },
-   {
-    "column": 13,
-    "line": 9,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   },
-   {
-    "column": 13,
-    "line": 10,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   }
-  ],
   "package_variable_associative_1": [
    {
     "column": 7,
@@ -481,42 +344,6 @@
     "column": 11,
     "line": 6,
     "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
-   }
-  ],
-  "package_variable_semaphore_1": [
-   {
-    "column": 13,
-    "line": 4,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   }
-  ],
-  "package_variable_semaphore_2": [
-   {
-    "column": 13,
-    "line": 4,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   },
-   {
-    "column": 13,
-    "line": 5,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   }
-  ],
-  "package_variable_semaphore_3": [
-   {
-    "column": 13,
-    "line": 4,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   },
-   {
-    "column": 13,
-    "line": 5,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   },
-   {
-    "column": 13,
-    "line": 6,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    }
   ],
   "static_reach_associative_1": [
@@ -648,72 +475,7 @@
     "line": 7,
     "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
    }
-  ],
-  "static_reach_semaphore_1": [
-   {
-    "column": 15,
-    "line": 5,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   }
-  ],
-  "static_reach_semaphore_2": [
-   {
-    "column": 15,
-    "line": 5,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   },
-   {
-    "column": 15,
-    "line": 8,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   }
-  ],
-  "static_reach_semaphore_2_together": [
-   {
-    "column": 15,
-    "line": 5,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   },
-   {
-    "column": 15,
-    "line": 6,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   }
-  ],
-  "static_reach_semaphore_3": [
-   {
-    "column": 15,
-    "line": 5,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   },
-   {
-    "column": 15,
-    "line": 8,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   },
-   {
-    "column": 15,
-    "line": 11,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   }
-  ],
-  "static_reach_semaphore_3_together": [
-   {
-    "column": 15,
-    "line": 5,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   },
-   {
-    "column": 15,
-    "line": 6,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   },
-   {
-    "column": 15,
-    "line": 7,
-    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
-   }
   ]
  },
- "generator": "gen_unsupported_declarations_matrix.py@3"
+ "generator": "gen_unsupported_declarations_matrix.py@4"
 }
