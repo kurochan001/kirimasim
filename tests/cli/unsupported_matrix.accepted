@@ -31,5 +31,7 @@ process_variable
 randsequence
 semaphore_variable
 specify_path
+stream_into_string
 switch_bidirectional
 switch_mos
+unpack_into_string

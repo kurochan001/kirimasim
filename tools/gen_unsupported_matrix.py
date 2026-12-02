@@ -48,6 +48,7 @@ ACCEPTED = {"specify_path", "display_p", "port_inout_part", "net_port_meet_width
             "automatic_in_fork", "event_var_index", "switch_mos", "switch_bidirectional", "nonblocking_event",
             "argument_ref_struct", "argument_struct_array", "automatic_struct_array",
             "array_slice", "output_array_slice", "randsequence", "process_variable",
+            "stream_into_string", "unpack_into_string",
             "semaphore_variable"}
 # The standard output of accepted inputs that print (unsupported_matrix/<name>.expected).
 EXPECTED = {"automatic_in_fork": "5\n"}
