@@ -3339,6 +3339,10 @@ MUTANTS = [
     ("vm: a handle prints its static class", "src/vm/vm.cpp",
      "                                node.name = d_.classes[info.value.dynamicClass.index()].name;\n",
      "                                node.name = d_.classes[layout.value.object.index()].name;\n"),
+    # Equality of queues and dynamic arrays (tools/gen_container_equality_matrix.py).
+    ("front: containers of different sizes compare equal", "src/front/lower_assign.cpp",
+     "{Operand::frame(all), coerce(emit(Op::Eq, sir::u2(1), {nl.op, nr.op}, sl), result, sl).op},",
+     "{Operand::frame(all), coerce(constant(sir::u2(1), 1), result, sl).op},"),
 ]
 
 

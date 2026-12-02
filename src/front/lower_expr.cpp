@@ -1938,6 +1938,10 @@ Val Lowerer::lowerBinary(const ast::Expression& e, std::optional<Type> floatingT
          b.op == BO::CaseInequality) &&
         isAggregate(*b.left().type))
         return coerce(compareAggregates(b, sl), rt, sl);
+    if ((b.op == BO::Equality || b.op == BO::Inequality || b.op == BO::CaseEquality ||
+         b.op == BO::CaseInequality) &&
+        isDynamicContainer(*b.left().type) && isDynamicContainer(*b.right().type))
+        return coerce(compareContainers(b, sl), rt, sl);
     const auto same = [&](Op op) {
         const Val l = coerce(operand(b.left()), rt, sl);
         const Val r = coerce(operand(b.right()), rt, sl);

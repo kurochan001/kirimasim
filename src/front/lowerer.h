@@ -944,6 +944,7 @@ public:
                      slang::SourceLocation sl);
     /// ==, !=, === and !== of unpacked arrays and structures (3.14).
     Val compareAggregates(const ast::BinaryExpression& b, slang::SourceLocation sl);
+    Val compareContainers(const ast::BinaryExpression& b, slang::SourceLocation sl);
     /// a op b for a comparison op of values of any types that compare:
     /// strings, reals, or integral values at their common type. 1 bit.
     Val compareValues(sir::Op op, Val l, Val r, slang::SourceLocation sl);

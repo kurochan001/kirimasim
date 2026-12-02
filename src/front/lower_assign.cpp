@@ -131,6 +131,59 @@ Val Lowerer::compareAggregates(const ast::BinaryExpression& b, slang::SourceLoca
     return all;
 }
 
+Val Lowerer::compareContainers(const ast::BinaryExpression& b, slang::SourceLocation sl) {
+    // Queues and dynamic arrays compare as unpacked arrays do (7.4.6,
+    // VALUE_SEMANTICS.md 3.14), element by element with the same operator;
+    // two of different sizes are unequal. Both sides are evaluated, left
+    // first, and captured before the elements are read.
+    using BO = ast::BinaryOperator;
+    const bool caseEq = b.op == BO::CaseEquality || b.op == BO::CaseInequality;
+    const auto left = snapshotValue(lowerExpr(b.left()), sl);
+    const auto right = snapshotValue(lowerExpr(b.right()), sl);
+    const Type element = design_.typeEntry(left.type.detail).value;
+    const bool scalar = sir::isIntegral(element) || sir::isClass(element) ||
+                        element.kind == sir::TypeKind::String ||
+                        element.kind == sir::TypeKind::Real ||
+                        element.kind == sir::TypeKind::ShortReal;
+    if (!scalar) unsupported(sl, "comparison of containers of this element type");
+    const bool bits = sir::isIntegral(element);
+    const Type result = bits && !caseEq && sir::isFourState(element) ? sir::u4(1) : sir::u2(1);
+    const auto size = sir::u2(64);
+    const auto nl = emit(Op::ContainerSize, size, {left.op}, sl);
+    const auto nr = emit(Op::ContainerSize, size, {right.op}, sl);
+    const auto all = newFrameVar(result);
+    emitVoid(
+        Op::Fstore,
+        {Operand::frame(all), coerce(emit(Op::Eq, sir::u2(1), {nl.op, nr.op}, sl), result, sl).op},
+        sl);
+    const auto counter = newFrameVar(size);
+    emitVoid(Op::Fstore, {Operand::frame(counter), constant(size, 0).op}, sl);
+    const auto head = newBlock(), body = newBlock(), done = newBlock();
+    jump(head, sl);
+    setBlock(head);
+    const auto i = emit(Op::Fload, size, {Operand::frame(counter)}, sl);
+    const auto same = emit(Op::Eq, sir::u2(1), {nl.op, nr.op}, sl);
+    const auto inside = emit(Op::Lt, sir::u2(1), {i.op, nl.op}, sl);
+    const auto more = emit(Op::And, sir::u2(1), {same.op, inside.op}, sl);
+    terminate(Op::BrIf, {more.op, Operand::block(body), Operand::block(done)}, sl);
+    setBlock(body);
+    const auto a = emit(Op::ContainerRead, element, {left.op, i.op}, sl);
+    const auto c = emit(Op::ContainerRead, element, {right.op, i.op}, sl);
+    const auto pair = compareValues(caseEq && bits ? Op::Ceq : Op::Eq, a, c, sl);
+    const auto old = emit(Op::Fload, result, {Operand::frame(all)}, sl);
+    emitVoid(Op::Fstore,
+             {Operand::frame(all), bitOp(Op::And, old, coerce(pair, result, sl), sl).op}, sl);
+    emitVoid(Op::Fstore,
+             {Operand::frame(counter), emit(Op::Add, size, {i.op, constant(size, 1).op}, sl).op},
+             sl);
+    jump(head, sl);
+    setBlock(done);
+    Val value = emit(Op::Fload, result, {Operand::frame(all)}, sl);
+    if (b.op == BO::Inequality || b.op == BO::CaseInequality)
+        value = emit(Op::Not, value.type, {value.op}, sl);
+    return value;
+}
+
 // --- Assignments -------------------------------------------------------------
 
 Val Lowerer::lowerStreamAssignment(const ast::AssignmentExpression& a,
