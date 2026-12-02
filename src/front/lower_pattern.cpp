@@ -62,6 +62,20 @@ sir::PatternId Lowerer::patternLayout(const ast::Type& type, slang::SourceLocati
             fields(t.as<ast::PackedUnionType>());
         else
             fields(t.as<ast::PackedStructType>());
+    } else if (std::vector<ContainerLevel> levels;
+               const auto* record = structContainer(t, &levels)) {
+        // A queue or dynamic array of structures: one operand per member
+        // container, the first described by the value (SIR_SPEC.md 5.9).
+        if (levels.size() != 1 || levels.front().kind == ContainerLevel::Kind::Assoc)
+            unsupported(sl, "assignment-pattern formatting of this type");
+        std::vector<Leaf> leaves;
+        structLeaves(*record, "", leaves);
+        std::vector<sir::ArrayDim> dims = leaves.front().dims;
+        const auto& element = arrayElement(*leaves.front().type, dims);
+        if (!dims.empty()) unsupported(sl, "assignment-pattern formatting of this type");
+        row.kind = Kind::Container;
+        row.value = wrapLevels(levels, typeOf(element, sl), sl);
+        row.element = patternLayout(*record, sl);
     } else if (isDynamicContainer(t)) {
         row.kind = Kind::Container;
         row.value = typeOf(t, sl);
@@ -98,6 +112,15 @@ Lowerer::PatternArgument Lowerer::capturePatternArgument(const ast::Expression& 
                                                          bool strength) {
     const auto sl = expression.sourceRange.start();
     PatternArgument argument;
+    if (const auto* record = structContainer(*expression.type)) {
+        // Its member containers, each captured now (SIR_SPEC.md 5.9).
+        argument.layout = patternLayout(*expression.type, sl);
+        const std::optional<Storage> st = storageOf(expression, sl);
+        if (!st) unsupported(sl, "assignment-pattern formatting of this expression");
+        for (std::uint32_t k = 0; k < leafCount(*record); ++k)
+            argument.values.push_back(snapshotValue(loadStorage(leafAt(*st, k), sl), sl));
+        return argument;
+    }
     if (isAggregate(*expression.type)) {
         argument.layout = patternLayout(*expression.type, sl);
         aggregateValues(expression, *expression.type, argument.values, sl);

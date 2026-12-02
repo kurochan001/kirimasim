@@ -3417,6 +3417,16 @@ MUTANTS = [
      "                if (prm.dir == sir::Direction::Ref || prm.dir == sir::Direction::ConstRef) {\n",
      "                const Storage leaf = leafAt(*st, k);\n"
      "                if (false) {\n"),
+    # %p and the locator methods of containers of structures
+    # (tools/gen_struct_locator_matrix.py, tools/gen_struct_container_pattern_matrix.py).
+    ("front: a locator's item is bound to the first element",
+     "src/front/lower_array.cpp",
+     "    current.selects.push_back({at.op});\n",
+     "    current.selects.push_back({constant(index, 0).op});\n"),
+    ("vm: a record's leaves of a container of records all read the first member container",
+     "src/vm/vm.cpp",
+     "const auto& member = (*at.row->members)[at.row->leaf++];",
+     "const auto& member = (*at.row->members)[at.row->leaf++ % 1];"),
 ]
 
 

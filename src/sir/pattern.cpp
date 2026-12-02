@@ -30,6 +30,28 @@ bool nameOk(const std::string& s, bool escaped) {
             return false;
     return true;
 }
+// The value types of a record's single-value leaves in leaf order (SIR_SPEC.md
+// 4.2), or none when a leaf is not a single value or a container.
+std::vector<Type> recordLeaves(const Design& d, PatternId id) {
+    std::vector<Type> leaves;
+    std::vector<PatternId> stack{id};
+    // A bound on the steps, so that a cyclic layout, reported apart, ends.
+    for (std::size_t steps = 0; !stack.empty(); ++steps) {
+        if (steps > (std::size_t{1} << 20)) return {};
+        const auto at = stack.back();
+        stack.pop_back();
+        if (at.index() >= d.patterns.size()) return {};
+        const auto& p = d.patterns[at.index()];
+        if (p.kind == Kind::Record) {
+            for (auto i = p.members.rbegin(); i != p.members.rend(); ++i)
+                stack.push_back(i->layout);
+            continue;
+        }
+        if (!oneValue(p.kind) || p.kind == Kind::Container) return {};
+        leaves.push_back(p.value);
+    }
+    return leaves;
+}
 std::vector<PatternId> children(const PatternLayout& layout) {
     std::vector<PatternId> result;
     if (record(layout.kind))
@@ -95,9 +117,17 @@ PatternValidation validatePatterns(const Design& d) {
                                                                   : TypeEntryKind::DynArray;
                 if (t.kind != want) bad(i, "container descriptor kind differs");
                 if (p.element.index() < d.patterns.size() &&
-                    (!oneValue(d.patterns[p.element.index()].kind) ||
-                     d.patterns[p.element.index()].value != t.value))
+                    d.patterns[p.element.index()].kind == Kind::Record) {
+                    // A container of records: one member container per leaf,
+                    // the first described by the layout's value (SIR_SPEC.md 5.9).
+                    const auto leaves = recordLeaves(d, p.element);
+                    if (leaves.empty() || leaves.front() != t.value)
+                        bad(i, "container of records needs single-value leaves");
+                } else if (p.element.index() < d.patterns.size() &&
+                           (!oneValue(d.patterns[p.element.index()].kind) ||
+                            d.patterns[p.element.index()].value != t.value)) {
                     bad(i, "container element layout differs from element value type");
+                }
             }
         } else if (p.kind == Kind::Handle) {
             if (!isClass(p.value) || p.value.object.index() >= d.classes.size())
@@ -170,6 +200,10 @@ PatternValidation validatePatterns(const Design& d) {
             const auto id = at.id;
             const auto& p = d.patterns[id];
             PatternShape shape{oneValue(p.kind) ? 1U : 0U, 1, p.kind == Kind::Container};
+            // A container of records takes one operand per member container.
+            if (p.kind == Kind::Container && p.element.index() < d.patterns.size() &&
+                d.patterns[p.element.index()].kind == Kind::Record)
+                shape.leaves = recordLeaves(d, p.element).size();
             const auto add = [&](std::uint64_t& target, std::uint64_t value, std::uint64_t count) {
                 const auto max = std::numeric_limits<std::uint64_t>::max();
                 if (count != 0 && value > (max - target) / count) {
@@ -216,7 +250,18 @@ bool patternArguments(const Design& d, PatternId root, const std::vector<Pattern
         if (item.count == 0 || shapes[item.id.index()].leaves == 0) continue;
         if (item.count > 1) stack.push_back({item.id, item.count - 1});
         const auto& p = d.patterns[item.id.index()];
-        if (oneValue(p.kind)) {
+        if (p.kind == Kind::Container && p.element.index() < d.patterns.size() &&
+            d.patterns[p.element.index()].kind == Kind::Record) {
+            // Member containers of the layout's kind, each of its leaf's type.
+            for (const auto& leaf : recordLeaves(d, p.element)) {
+                if (next >= actual.size()) return false;
+                const auto& member = actual[next++];
+                if (member.kind != p.value.kind || member.width != 0 ||
+                    member.detail.index() >= d.types.size() ||
+                    d.types[member.detail.index()].value != leaf)
+                    return false;
+            }
+        } else if (oneValue(p.kind)) {
             if (next >= actual.size() || actual[next++] != p.value) return false;
         } else if (p.kind == Kind::Array) {
             stack.push_back({p.element, p.count});

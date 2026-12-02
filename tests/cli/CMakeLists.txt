@@ -356,3 +356,8 @@ add_test(NAME cli/display_handle
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_display_handle_tests.py
         $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/display_handle PROPERTIES LABELS Cli)
+
+add_test(NAME cli/struct_container_pattern
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_struct_container_pattern_tests.py
+        $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/struct_container_pattern PROPERTIES LABELS Cli)

@@ -353,7 +353,13 @@ Val Lowerer::lowerAssignment(const ast::AssignmentExpression& a) {
             return *from;
         };
         std::vector<Val> values;
-        if (r->kind == ast::ExpressionKind::NewArray) {
+        if (structLocatorCall(*r)) {
+            // The elements a locator method takes, member by member
+            // (VALUE_SEMANTICS.md 7.9).
+            values = structLocator(r->as<ast::CallExpression>(), *record, sl);
+            for (std::uint32_t k = 0; k < leafCount(*record); ++k)
+                values[k] = coerce(values[k], storageType(leafAt(*st, k)), sl);
+        } else if (r->kind == ast::ExpressionKind::NewArray) {
             const auto& made = r->as<ast::NewArrayExpression>();
             const auto size = coerce(lowerExpr(made.sizeExpr()), sir::s4(64), sl);
             const std::optional<Storage> from =

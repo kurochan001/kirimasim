@@ -303,6 +303,14 @@ public:
     std::optional<Val> lowerContainerMethod(const ast::CallExpression& call,
                                             slang::SourceLocation sl);
     std::optional<Val> lowerArrayMethod(const ast::CallExpression& call, slang::SourceLocation sl);
+    /// A locator method on a container of unpacked structures
+    /// (VALUE_SEMANTICS.md 7.9): for the _index forms the queue of indices,
+    /// otherwise one queue per member container of the elements taken.
+    std::vector<Val> structLocator(const ast::CallExpression& call,
+                                   const ast::UnpackedStructType& record, slang::SourceLocation sl);
+    /// Whether e is a call of a locator method on a container of structures
+    /// that gives elements (find, find_first, find_last).
+    static bool structLocatorCall(const ast::Expression& e);
     Val lowerProcessMethod(const ast::CallExpression& call, const ast::SubroutineSymbol& sym,
                            slang::SourceLocation sl);
     Val lowerSyncMethod(const ast::CallExpression& call, const ast::SubroutineSymbol& sym,

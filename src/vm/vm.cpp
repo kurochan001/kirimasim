@@ -9036,6 +9036,17 @@ private:
             std::pmr::vector<W4> raw;
             std::pmr::string name;
         };
+        // A container of records reads each record's leaves from its member
+        // containers, one per leaf in leaf order (SIR_SPEC.md 5.9).
+        struct Member {
+            kernel::HeapTypeId heapType = kernel::kNone;
+            kernel::ContainerToken token;
+        };
+        struct Row {
+            const std::pmr::vector<Member>* members;
+            std::int64_t index;
+            std::size_t leaf = 0;
+        };
         struct Work {
             Node* node;
             sir::PatternId layout;
@@ -9043,10 +9054,14 @@ private:
             bool opened = false;
             kernel::HeapTypeId heapType = kernel::kNone;
             kernel::ContainerToken token;
+            const std::pmr::vector<Member>* members = nullptr;  ///< A container of records.
+            Row* row = nullptr;  ///< A record, or a record inside one, of such a container.
         };
         try {
             auto* memory = heap_.memoryResource();
             std::pmr::deque<Node> nodes(memory);
+            std::pmr::deque<std::pmr::vector<Member>> sources(memory);
+            std::pmr::deque<Row> rows(memory);
             std::pmr::vector<Work> work(memory);
             nodes.emplace_back(memory);
             work.push_back({&nodes.back(), sir::PatternId{in.operands[0].id}});
@@ -9107,6 +9122,34 @@ private:
                             const auto actual = valueHeapType(layout.value, at.token);
                             if (!heapStatus(f, in, actual.status)) return false;
                             at.heapType = actual.value;
+                            if (d_.patterns[layout.element.index()].kind == Kind::Record) {
+                                // The other member containers follow the first.
+                                auto& members = sources.emplace_back();
+                                members.push_back({at.heapType, at.token});
+                                // The record's leaves; verified layouts have no cycles.
+                                std::size_t leaves = 0;
+                                std::pmr::vector<sir::PatternId> pending(memory);
+                                pending.push_back(layout.element);
+                                while (!pending.empty()) {
+                                    const auto id = pending.back();
+                                    pending.pop_back();
+                                    const auto& part = d_.patterns[id.index()];
+                                    if (part.kind != Kind::Record) {
+                                        ++leaves;
+                                        continue;
+                                    }
+                                    for (const auto& member : part.members)
+                                        pending.push_back(member.layout);
+                                }
+                                for (std::size_t k = 1; k < leaves; ++k) {
+                                    const auto& operand = in.operands[input++];
+                                    const kernel::ContainerToken token{chunks(operand).front().a};
+                                    const auto type = valueHeapType(typeOf(operand), token);
+                                    if (!heapStatus(f, in, type.status)) return false;
+                                    members.push_back({type.value, token});
+                                }
+                                at.members = &members;
+                            }
                             const auto size = heap_.size(at.heapType, at.token);
                             if (!heapStatus(f, in, size.status)) return false;
                             if (size.value > node.children.max_size() ||
@@ -9165,6 +9208,30 @@ private:
                     projection.members ? layout.members[index].layout : layout.element;
                 nodes.emplace_back(memory);
                 Node& child = nodes.back();
+                Row* row = nullptr;
+                if (at.members != nullptr) {
+                    // The record at this index of a container of records.
+                    rows.push_back({at.members, static_cast<std::int64_t>(index)});
+                    row = &rows.back();
+                } else if (at.row != nullptr &&
+                           d_.patterns[childLayout.index()].kind == Kind::Record) {
+                    row = at.row;  // A record inside the record: the same row.
+                } else if (at.row != nullptr) {
+                    // A leaf: the element of its member container at the row.
+                    const auto type = d_.patterns[childLayout.index()].value;
+                    const auto& member = (*at.row->members)[at.row->leaf++];
+                    child.raw.resize(chunksOf(type));
+                    if (!heapStatus(
+                            f, in,
+                            heap_.read(member.heapType, member.token, at.row->index, child.raw)))
+                        return false;
+                    if (!objectWords(f, in, type, child.raw, false)) return false;
+                }
+                if (row != nullptr || at.row != nullptr) {
+                    work.push_back(
+                        {&child, childLayout, 0, false, kernel::kNone, {}, nullptr, row});
+                    continue;
+                }
                 if (projection.packed) {
                     const auto type = d_.patterns[childLayout.index()].value;
                     child.raw.resize(chunksOf(type));
