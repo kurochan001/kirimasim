@@ -753,9 +753,17 @@ Lowerer::CastTarget Lowerer::castTarget(const ast::Expression& destination,
     // The destination of $cast, captured before the source (class contract
     // 5): a reference to it, or for a class property, which has no
     // reference, its object and field, written as an assignment writes them.
+    // An element of an associative array is captured the same way, its
+    // container and key: a reference would make its entry (7.8.7) before
+    // the cast is known to be valid, and a failed cast leaves the
+    // destination as it was (6.24.2). So is an element of a dynamic
+    // container of class handles, which has no reference (SIR_SPEC.md 5.8).
     CastTarget target;
     target.place = placeOf(destination, sl);
-    if (target.place.home != Place::Home::Object)
+    const bool entry =
+        target.place.home == Place::Home::Heap &&
+        (target.place.container.kind == sir::TypeKind::Assoc || sir::isClass(target.place.type));
+    if (target.place.home != Place::Home::Object && !entry)
         target.ref = referencePlace(target.place, false, sl);
     return target;
 }

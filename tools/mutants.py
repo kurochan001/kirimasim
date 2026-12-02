@@ -3316,8 +3316,8 @@ MUTANTS = [
      "                take = constant(sir::u2(1), 1);\n"),
     # $cast into class properties (tools/gen_cast_property_matrix.py).
     ("front: a cast into a class property takes a reference to it", "src/front/lower_class.cpp",
-     "    if (target.place.home != Place::Home::Object)\n",
-     "    if (true)\n"),
+     "    if (target.place.home != Place::Home::Object && !entry)\n",
+     "    if (!entry)\n"),
     # Whole copies of containers of structures (tools/gen_struct_container_copy_matrix.py).
     ("front: a copy of a container of structures writes only its first member",
      "src/front/lower_assign.cpp",
@@ -3369,6 +3369,13 @@ MUTANTS = [
      "src/sir/class_observation.cpp",
      "            // fields of objects included (SCHEDULER_SPEC.md 9.5).\n",
      "            observers[processes + i] = true;\n"),
+    # $cast into elements of containers (tools/gen_cast_element_matrix.py).
+    ("front: a cast into an associative element makes its entry before it is known to be valid",
+     "src/front/lower_class.cpp",
+     "        target.place.home == Place::Home::Heap &&\n"
+     "        (target.place.container.kind == sir::TypeKind::Assoc || sir::isClass(target.place.type));\n",
+     "        target.place.home == Place::Home::Heap && sir::isClass(target.place.type) &&\n"
+     "        target.place.container.kind != sir::TypeKind::Assoc;\n"),
 ]
 
 

@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A class or virtual method that lowering meets only while it fills the tables of virtual methods, as in UVM's register layer, no longer ends the run with a crash: the tables are filled until no slot is added.
+- A `$cast` that fails no longer makes the entry of an associative array element it names, and an associative array element of a class type can be its destination (6.24.2, 7.8.7).
 
 ## [0.4.0] - 2026-12-01
 
