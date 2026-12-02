@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Assigning any event variable to an event class property, which then refers to the same event (6.17, 15.5.5.1).
 - A class property of an integral, real, string or container type as the `ref` or `const ref` actual of a function, also of a method called as a function (13.5.2). Tasks are not supported yet.
 - A class handle with no format specifier in `$display`, `$write`, `$swrite` and their kin prints as `%p` prints it (SYSTEM_TASKS 3.9).
+- `wait` and event controls in procedural code (in methods, processes and fork branches) may read fields of objects, and wake when those fields change (SCHEDULER_SPEC 9.5).
 
 ### Changed
 

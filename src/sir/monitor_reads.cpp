@@ -77,7 +77,8 @@ MonitorReads monitorReads(const Design& design, Owner root,
         if (in.op == Op::FormatPattern && !in.operands.empty() &&
             in.operands[0].id < patterns.size() && patterns[in.operands[0].id].heap)
             deps.heap = true;
-        if (isContainerOp(in.op) || in.op == Op::LoadRef || in.op == Op::LoadRefElem)
+        if (isContainerOp(in.op) || in.op == Op::LoadRef || in.op == Op::LoadRefElem ||
+            in.op == Op::ObjectRead)
             deps.heap = true;
         if (in.op == Op::Builtin && builtinMethod(in.operands[0].text) == BuiltinMethod::Triggered)
             deps.events = true;

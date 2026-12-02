@@ -1097,6 +1097,9 @@ sir::SubroutineId Lowerer::waiterOf(sir::SubroutineKind kind, const ast::Express
         b_.subSymbol = saved.subSymbol;  // the variables of a waiting task are its own
         b_.frameVars = saved.frameVars;
         b_.structFrames = saved.structFrames;
+        // And its receiver, for the fields of `this` that the condition reads
+        // (SCHEDULER_SPEC.md 9.5).
+        b_.classReceiverSymbol = saved.classReceiverSymbol;
     }
     b_.scale = saved.scale;
     b_.scope = saved.scope;

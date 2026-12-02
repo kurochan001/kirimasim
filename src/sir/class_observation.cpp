@@ -115,7 +115,11 @@ bool classExecutionShapeSupported(const Design& d) {
         const auto& sub = d.subroutines[i];
         std::span<const FrameVar> frame = sub.frame;
         if (readsWaiterFrame(sub.kind)) {
-            observers[processes + i] = true;
+            // A guard or watch is an observer only as a trigger of a process
+            // or an event of a nonblocking assignment (marked above): those
+            // choose their dependencies statically. Those of waits in
+            // procedural code capture what they read on each evaluation,
+            // fields of objects included (SCHEDULER_SPEC.md 9.5).
             frame = sub.frameOf.kind == Owner::Kind::Process
                         ? std::span(d.processes[sub.frameOf.id].frame)
                         : std::span(d.subroutines[sub.frameOf.id].frame);

@@ -248,7 +248,6 @@ MUTANTS = [
     ('class clocked bodies: ordinary always bodies execute objects', 'src/sir/class_observation.cpp', 'case ProcessKind::FfPlain: break;', 'case ProcessKind::FfPlain: observers[i] = true; break;'),
     ('class clocked bodies: always_ff bodies execute objects', 'src/sir/class_observation.cpp', 'case ProcessKind::Ff:\n            case ProcessKind::FfPlain: break;', 'case ProcessKind::Ff: observers[i] = true; break;\n            case ProcessKind::FfPlain: break;'),
     ('class observers: unrelated observers remain executable', 'src/sir/class_observation.cpp', 'if (observers[i] && uses[i].object) return false;', 'if (observers[i]) return false;'),
-    ('class observers: waiter guards are roots', 'src/sir/class_observation.cpp', 'observers[processes + i] = true;', 'observers[processes + i] = false;'),
     ('class observers: monitor processes are roots', 'src/sir/class_observation.cpp', 'if (in.op == Op::Monitor) observers[in.operands[0].id] = true;', 'if (in.op == Op::Monitor) observers[in.operands[0].id] = false;'),
     ('class observers: event NBA callbacks are roots', 'src/sir/class_observation.cpp', 'if (id != kNone) observers[processes + id.index()] = true;', 'if (id != kNone) observers[processes + id.index()] = false;'),
     ('class observers: ordinary call closure is transitive', 'src/sir/class_observation.cpp', 'if (!uses[caller].object) {', 'if (false && !uses[caller].object) {'),
@@ -914,7 +913,7 @@ MUTANTS = [
     ('heap monitor: never restores the previous change hook', 'src/kernel/sim.cpp', 'ctx_.heap().setChangeHook(previousHeapHook_);', 'static_cast<void>(previousHeapHook_);'),
     ('heap monitor: captures called function private values', 'src/vm/vm.cpp', 'if (!deps.privateContainers.empty()) {', 'if (false && !deps.privateContainers.empty()) {'),
     ('heap monitor: misses heap refs read inside callees', 'src/sir/monitor_reads.cpp',
-     'if (isContainerOp(in.op) || in.op == Op::LoadRef || in.op == Op::LoadRefElem)', 'if (isContainerOp(in.op))'),
+     'if (isContainerOp(in.op) || in.op == Op::LoadRef || in.op == Op::LoadRefElem ||', 'if (isContainerOp(in.op) ||'),
     ('heap monitor: silently accepts incomplete read capture', 'src/kernel/sim.cpp', 'if (reads.error != HeapError::None) {\n        if (reads.error == HeapError::ResourceLimit)\n            heapLimit();', 'if (false && reads.error != HeapError::None) {\n        if (reads.error == HeapError::ResourceLimit)\n            heapLimit();'),
     ('heap observation: size reads lose structural dependencies', 'src/kernel/heap.cpp', '    recordRead(HeapRoot::container(value));\n    return {c ? c->cells.size() : 0, {}};', '    return {c ? c->cells.size() : 0, {}};'),
     ('heap observation: element selection loses structural dependencies', 'src/kernel/heap.cpp', '    recordRead(HeapRoot::container(value));\n    if (!c) return {};', '    if (!c) return {};'),
@@ -3356,6 +3355,20 @@ MUTANTS = [
      "src/front/lower_system.cpp",
      "        if (!hasSpec && arg->type->getCanonicalType().isClass()) {\n",
      "        if (false) {\n"),
+    # Waits on fields of objects (tools/gen_object_wait_matrix.py).
+    ("sir: an object field read is no heap dependency of a monitor",
+     "src/sir/monitor_reads.cpp",
+     "        if (isContainerOp(in.op) || in.op == Op::LoadRef || in.op == Op::LoadRefElem ||\n"
+     "            in.op == Op::ObjectRead)\n",
+     "        if (isContainerOp(in.op) || in.op == Op::LoadRef || in.op == Op::LoadRefElem)\n"),
+    ("front: the condition of a wait does not take the waiter's receiver",
+     "src/front/lower_stmt.cpp",
+     "        b_.classReceiverSymbol = saved.classReceiverSymbol;\n",
+     "        (void)saved.classReceiverSymbol;\n"),
+    ("sir: the guard of a procedural wait counts as an observer that chooses its reads statically",
+     "src/sir/class_observation.cpp",
+     "            // fields of objects included (SCHEDULER_SPEC.md 9.5).\n",
+     "            observers[processes + i] = true;\n"),
 ]
 
 
