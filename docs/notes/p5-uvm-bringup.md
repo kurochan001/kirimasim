@@ -60,20 +60,35 @@ The stage table of kirimasim-uvm-tests lists associative arrays indexed by class
 
 Since one run reports every unsupported declaration it reaches ([proposal](p5-unsupported-declarations-proposal.md)), the ledger also counts the distinct places in the library that each stage's short set meets, by mechanism. A place is counted once per stage; the stages overlap.
 
-| Stage | Places | Instance properties outside a method | `$typename` | References to class properties | `randomize` and `$cast` as functions | Other |
+| Stage | Places | Waits on instance properties | `randomize` and `rand_mode` | References to class properties and entries | Streaming | Other |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 0 | 58 | 10 | 8 | 6 | 8 | 26 |
-| 1 | 58 | 10 | 8 | 6 | 8 | 26 |
-| 2 | 58 | 10 | 8 | 6 | 8 | 26 |
-| 3 | 58 | 10 | 8 | 6 | 8 | 26 |
-| 4 | 59 | 10 | 8 | 7 | 8 | 26 |
-| 5 | 59 | 10 | 8 | 7 | 8 | 26 |
-| 6 | 59 | 10 | 8 | 6 | 8 | 27 |
-| All stages | 61 | 10 | 8 | 8 | 8 | 27 |
+| 0 | 29 | 11 | 4 | 5 | 3 | 6 |
+| 1 | 29 | 11 | 4 | 5 | 3 | 6 |
+| 2 | 29 | 11 | 4 | 5 | 3 | 6 |
+| 3 | 29 | 11 | 4 | 5 | 3 | 6 |
+| 4 | 30 | 11 | 5 | 5 | 3 | 6 |
+| 5 | 29 | 11 | 4 | 5 | 3 | 6 |
+| 6 | 31 | 11 | 5 | 5 | 3 | 7 |
+| All stages | 32 | 11 | 6 | 5 | 3 | 7 |
 
-Measured on 2026-12-02 after [associative arrays as values](p5-associative-values-proposal.md) ([record](../measurements/2026-12-02/uvm-unsupported-places-after-associative-values.json)). Of the 16 places of associative arrays one is left, the reference to an element of a class type. "Other" is 23 kinds with up to 4 places each: `foreach` over a dynamic dimension, methods of dynamic containers, containers of structures used as a whole, streaming of containers, `%p` of some types and single places.
+Measured on 2026-12-02 after the afternoon's P5.1 mechanisms ([record](../measurements/2026-12-02/uvm-unsupported-places-afternoon.json)): `$cast` to enumerations and into class properties, `$typename` of classes, `foreach` over strings, the array locator methods, `%p` of class handles, equality of queues and dynamic arrays, whole copies and conditionals of structures, time literals, event assignment into class properties, and the fix of comparing a derived with a base handle. The "instance class property outside a method" places are all waits (`wait (...)`, `@...`) on fields of objects, which need the monitors of object fields that SCHEDULER_SPEC 9.5 plans for P5. "Other" is single places: sorting with method-call keys, `%p` and `find` of a container of structures, a struct-typed `ref` queue argument, `$swrite` of a class handle, and one cast of a stream to a queue.
 
 ### History
+
+- **2026-12-02, after associative arrays as values:** the table of everything each stage met before the afternoon's mechanisms ([record](../measurements/2026-12-02/uvm-unsupported-places-after-associative-values.json)):
+
+  | Stage | Places | Instance properties outside a method | `$typename` | References to class properties | `randomize` and `$cast` as functions | Other |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+  | 0 | 58 | 10 | 8 | 6 | 8 | 26 |
+  | 1 | 58 | 10 | 8 | 6 | 8 | 26 |
+  | 2 | 58 | 10 | 8 | 6 | 8 | 26 |
+  | 3 | 58 | 10 | 8 | 6 | 8 | 26 |
+  | 4 | 59 | 10 | 8 | 7 | 8 | 26 |
+  | 5 | 59 | 10 | 8 | 7 | 8 | 26 |
+  | 6 | 59 | 10 | 8 | 6 | 8 | 27 |
+  | All stages | 61 | 10 | 8 | 8 | 8 | 27 |
+
+  Measured on 2026-12-02 after [associative arrays as values](p5-associative-values-proposal.md) ([record](../measurements/2026-12-02/uvm-unsupported-places-after-associative-values.json)). Of the 16 places of associative arrays one is left, the reference to an element of a class type. "Other" is 23 kinds with up to 4 places each: `foreach` over a dynamic dimension, methods of dynamic containers, containers of structures used as a whole, streaming of containers, `%p` of some types and single places.
 
 - **2026-12-02, after the generic-class statics:** the first blocker did not change; [associative arrays as values](p5-associative-values-proposal.md), with `gen_associative_values_matrix.py`, took 15 of the 73 places. The table before ([record](../measurements/2026-12-02/uvm-unsupported-places-after-generic-statics.json)):
 
@@ -137,4 +152,4 @@ Measured on 2026-12-02 after [associative arrays as values](p5-associative-value
 
 ## What comes next
 
-The first blocker of stages 0 to 5 is the streaming of a queue of strings, and of stage 6 a queue of structures as a `ref` argument. By the number of places the next mechanisms are level-sensitive and event waits on instance properties (10, SCHEDULER_SPEC's monitors of object fields), `$typename` of a type parameter (8), `randomize` and `$cast` as functions (8) and references to class properties (8); each is a proposal of its own, in the order of the [P5 plan](p5-plan.md#work-order).
+The first blocker of stages 0 to 5 is still the streaming of a queue of strings, and of stage 6 a queue of structures as a `ref` argument. By the number of places the next mechanisms are waits on fields of objects (11; the monitors of object fields of SCHEDULER_SPEC 9.5, which need kernel and VM work), `randomize` and `rand_mode` (6; the solver of P5's later stage), and references to class properties and to entries of a class type (5); each is a proposal of its own, in the order of the [P5 plan](p5-plan.md#work-order).
