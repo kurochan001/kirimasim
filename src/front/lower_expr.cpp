@@ -982,6 +982,18 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
             return constantFrom(
                 slang::ConstantValue(e.as<ast::UnbasedUnsizedIntegerLiteral>().getValue()),
                 typeOf(*e.type, sl), sl);
+        case ast::ExpressionKind::TimeLiteral: {
+            // A time literal is a real in the time unit of its scope,
+            // rounded to its precision (5.8); slang gives that value.
+            const std::optional<slang::ConstantValue> cv = constantValue(e);
+            if (!cv || !cv->isReal()) unsupported(sl, "expression 'TimeLiteral'");
+            const auto scale = e.as<ast::TimeLiteral>().getScale();
+            const double steps =
+                std::pow(10.0, exponentOf(scale.base) - exponentOf(scale.precision));
+            const double rounded = std::round(double(cv->real()) * steps) / steps;
+            return constantFrom(slang::ConstantValue(slang::real_t(rounded)), typeOf(*e.type, sl),
+                                sl);
+        }
         case ast::ExpressionKind::RealLiteral:
             return constantFrom(
                 slang::ConstantValue(slang::real_t(e.as<ast::RealLiteral>().getValue())),

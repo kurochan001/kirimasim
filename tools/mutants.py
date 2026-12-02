@@ -3328,6 +3328,10 @@ MUTANTS = [
     ("front: a conditional of structures is not an aggregate conditional", "src/front/lower_struct.cpp",
      "    const bool record = unpackedStruct(t) != nullptr;\n    if ((t.getCanonicalType()",
      "    const bool record = false;\n    if ((t.getCanonicalType()"),
+    # Time literals in expressions (tools/gen_time_literal_matrix.py).
+    ("front: a time literal is not rounded to the precision", "src/front/lower_expr.cpp",
+     "            const double rounded = std::round(double(cv->real()) * steps) / steps;\n",
+     "            const double rounded = double(cv->real()) + 0 * steps;\n"),
 ]
 
 

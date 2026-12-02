@@ -89,6 +89,8 @@ bool setUpDriver(slang::driver::Driver& driver, std::span<const std::string> arg
 
 /// The time unit and precision of a scope; 1ns/1ns when nothing sets them.
 sir::TimeScale timeScaleOf(const ast::Scope& scope);
+/// The exponent of a slang time value: 1ns is -9, 100ps is -10.
+int exponentOf(const slang::TimeScaleValue& v);
 /// Whether a statement may wait (unknown statements count as waiting).
 bool mayWait(const ast::Statement& s);
 /// slang stores production code under symbols, outside the statement's children.

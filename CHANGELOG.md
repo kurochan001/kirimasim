@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `$cast` into a class property, as a task or a function, to a class handle or an enumeration.
 - Whole assignment of containers of unpacked structures, and `new[n](e)` of dynamic arrays of them, member container by member container.
 - The conditional operator on unpacked structures: with an X or Z condition and branches that differ, the structure type's default, member defaults included (11.4.11).
+- Time literals (`9200s`, `1.5ns`) in expressions: a realtime value in the scope's time unit, rounded to its precision (5.8).
 
 ### Changed
 

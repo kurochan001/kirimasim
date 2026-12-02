@@ -58,8 +58,6 @@
 
 namespace kirimasim::front {
 
-namespace {
-
 /// The exponent of a slang time value: 1ns is -9, 100ps is -10.
 int exponentOf(const slang::TimeScaleValue& v) {
     const int magnitude = v.magnitude == slang::TimeScaleMagnitude::Hundred ? 2
@@ -67,6 +65,8 @@ int exponentOf(const slang::TimeScaleValue& v) {
                                                                             : 0;
     return -3 * static_cast<int>(v.unit) + magnitude;
 }
+
+namespace {
 
 /// The global time precision: the smallest precision of all design
 /// elements (3.14.3). An element without a timescale of its own takes the
