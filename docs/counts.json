@@ -13,8 +13,8 @@
     "context": 23,
     "cli": 68
   },
-  "suite_tests": 12460,
-  "generators": 245,
+  "suite_tests": 12469,
+  "generators": 246,
   "svtests": {
     "total": 344,
     "icarus_build": "14.0 devel, 04cc493",

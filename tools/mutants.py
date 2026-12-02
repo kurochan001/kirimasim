@@ -3260,6 +3260,10 @@ MUTANTS = [
     ("vm: the heap's event words are no roots of the event registry", "src/vm/vm.cpp",
      "            heap_.visitEventWords(&rootHeapEvent, this);\n",
      "            static_cast<void>(&rootHeapEvent);\n"),
+    # Virtual methods that return aggregates (tools/gen_virtual_aggregate_return_matrix.py).
+    ("front: a virtual slot leaves out the hidden $return arguments", "src/front/lower_class.cpp",
+     "    if (aggregateRet) {\n        if (hasEventLeaves(ret))\n",
+     "    if (false) {\n        if (hasEventLeaves(ret))\n"),
 ]
 
 

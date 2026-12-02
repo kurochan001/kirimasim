@@ -276,8 +276,11 @@ sir::VirtualSlotId Lowerer::virtualSlotOf(const ast::SubroutineSymbol& method) {
     slot.declaring = declaring;
     slot.kind = root->subroutineKind == ast::SubroutineKind::Task ? sir::SubroutineKind::Task
                                                                   : sir::SubroutineKind::Function;
-    slot.result = root->getReturnType().isVoid() ? sir::voidType()
-                                                 : typeOf(root->getReturnType(), root->location);
+    const auto& ret = root->getReturnType();
+    // An unpacked array or structure is returned in hidden $return output
+    // arguments (SIR_SPEC.md 8), which the slot lists after the others.
+    const bool aggregateRet = isAggregate(ret);
+    slot.result = ret.isVoid() || aggregateRet ? sir::voidType() : typeOf(ret, root->location);
     slot.mayWait = slot.kind == sir::SubroutineKind::Task;
     for (const auto* argument : root->getArguments()) {
         sir::ClassParameter parameter;
@@ -312,6 +315,24 @@ sir::VirtualSlotId Lowerer::virtualSlotOf(const ast::SubroutineSymbol& method) {
         parameter.type = typeOf(element, argument->location);
         parameter.declType = memoryDeclType(element, parameter.dims, argument->location);
         slot.parameters.push_back(std::move(parameter));
+    }
+    if (aggregateRet) {
+        if (hasEventLeaves(ret))
+            unsupported(root->location, "function returning a structure containing events");
+        std::vector<Leaf> leaves;
+        if (structElement(ret) != nullptr)
+            structLeaves(ret, "", leaves);
+        else
+            leaves.push_back({"", &ret, {}});
+        for (const Leaf& l : leaves) {
+            sir::ClassParameter leaf;
+            leaf.dir = sir::Direction::Output;
+            leaf.dims = l.dims;
+            const auto& element = arrayElement(*l.type, leaf.dims);
+            leaf.type = typeOf(element, root->location);
+            leaf.declType = memoryDeclType(element, leaf.dims, root->location);
+            slot.parameters.push_back(std::move(leaf));
+        }
     }
     const sir::VirtualSlotId id{static_cast<std::uint32_t>(design_.virtualSlots.size())};
     virtualSlots_.emplace(root, id);

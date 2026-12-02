@@ -872,6 +872,21 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
             }
             shape.emplace_back(at, count);
         }
+        // The hidden $return arguments of an aggregate result follow.
+        if (const auto at = static_cast<std::uint32_t>(signature.params.size());
+            next < contract.parameters.size() && isAggregate(sym.getReturnType())) {
+            for (; next < contract.parameters.size(); ++next) {
+                const auto& parameter = contract.parameters[next];
+                sir::Param result;
+                result.type = parameter.type;
+                result.dir = parameter.dir;
+                result.frameVar =
+                    sir::FrameVarId{static_cast<std::uint32_t>(signature.params.size())};
+                signature.params.push_back(std::move(result));
+                signature.frame.push_back({"", parameter.type, parameter.declType, parameter.dims});
+            }
+            shape.emplace_back(at, static_cast<std::uint32_t>(signature.params.size()) - at);
+        }
         if (next != contract.parameters.size()) unsupported(sl, "call with this argument list");
     } else {
         id = subroutineOf(sym, sl);
