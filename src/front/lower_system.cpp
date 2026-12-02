@@ -477,6 +477,7 @@ void Lowerer::lowerPostponed(const ast::CallExpression& call, bool monitor, bool
 void Lowerer::lowerSystemTask(const ast::CallExpression& call) {
     if (lowerForeignCall(call, call.sourceRange.start())) return;
     const slang::SourceLocation sl = call.sourceRange.start();
+    if (lowerModeMethod(call, sl)) return;
     const std::string name(call.getSubroutineName());
     const auto args = call.arguments();
     if (name == "$cast" && args.size() == 2 && args[0]->type->isClass()) {

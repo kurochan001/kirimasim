@@ -3173,10 +3173,10 @@ MUTANTS = [
      "                if (in.result != sir::kNone) types_[in.result.index()] = {};\n",
      "                static_cast<void>(in);\n"),
     ("front: lowering a class type also lowers every method body", "src/front/lower_class.cpp",
-     "            continue;\n        }\n    }\n    // The process class may be met only after class discovery, which a\n",
+     "            continue;\n        }\n    }\n    declareRandomization(canonical, id);\n",
      "            continue;\n        }\n    }\n    for (const auto& member : canonical.members())\n"
      "        if (const auto* method = methodSymbol(member)) subroutineOf(*method, method->location);\n"
-     "    // The process class may be met only after class discovery, which a\n"),
+     "    declareRandomization(canonical, id);\n"),
     # The storage of a static class property is declared with its scope
     # (declareScope); this is what lowers the class type of a static handle.
     ("front: a static property of a class-handle type gets no storage", "src/front/lower.cpp",
@@ -3436,6 +3436,23 @@ MUTANTS = [
      "src/kernel/objects.cpp",
      "        value.randomState = source->randomState;\n",
      "        value.randomState = 0;\n"),
+    # The modes of random variables and blocks (tools/gen_random_mode_matrix.py).
+    ("front: objects are made with every mode inactive",
+     "src/front/lower_random.cpp",
+     "const auto ones = emit(Op::Not, type, {constant(type, 0).op}, sl);",
+     "const auto ones = constant(type, 0);"),
+    ("front: a mode query reads the bit above the subject's",
+     "src/front/lower_random.cpp",
+     "emit(Op::Partsel, sir::u2(1), {modes.op, constant(sir::u2(32), bit).op}, sl);",
+     "emit(Op::Partsel, sir::u2(1), {modes.op, constant(sir::u2(32), (bit + 1) % type.width).op}, sl);"),
+    ("front: a hidden block keeps a mode of its own",
+     "src/front/lower_random.cpp",
+     "        if (found == nullptr || found->kind != ast::SymbolKind::ConstraintBlock) break;",
+     "        if (found != nullptr || found == nullptr) break;"),
+    ("front: a mode argument is taken as a truth value",
+     "src/front/lower_random.cpp",
+     "const auto on = coerce(lowerExpr(*args[1]), sir::u2(1), sl);",
+     "const auto on = coerce(emit(Op::Truth, sir::u2(1), {lowerExpr(*args[1]).op}, sl), sir::u2(1), sl);"),
 ]
 
 

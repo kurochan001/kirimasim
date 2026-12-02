@@ -1112,3 +1112,7 @@ set_tests_properties(tools/gen_struct_container_pattern_matrix PROPERTIES LABELS
 add_test(NAME tools/gen_object_randstate_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_object_randstate_matrix.py --check)
 set_tests_properties(tools/gen_object_randstate_matrix PROPERTIES LABELS Tools)
+
+add_test(NAME tools/gen_random_mode_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_random_mode_matrix.py --check)
+set_tests_properties(tools/gen_random_mode_matrix PROPERTIES LABELS Tools)

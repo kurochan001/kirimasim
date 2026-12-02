@@ -495,7 +495,7 @@ void Lowerer::warning(slang::SourceLocation sl, std::string_view what) {
     diags_ += '\n';
 }
 
-void Lowerer::report(slang::SourceLocation sl, std::string_view what) {
+void Lowerer::report(slang::SourceLocation sl, std::string_view what, std::string_view name) {
     // One declaration of a parameterized class is met once for each
     // specialization: report each place and message once.
     if (!reported_.emplace(sl.buffer().getId(), sl.offset(), std::string(what)).second) return;
@@ -509,7 +509,13 @@ void Lowerer::report(slang::SourceLocation sl, std::string_view what) {
     }
     diags_ += "error: unsupported: ";
     diags_ += what;
-    diags_ += " (not implemented yet)\n";
+    diags_ += " (not implemented yet)";
+    if (!name.empty()) {
+        diags_ += " [";
+        diags_ += name;
+        diags_ += ']';
+    }
+    diags_ += '\n';
 }
 
 sir::SourceLoc Lowerer::loc(slang::SourceLocation sl) {

@@ -235,7 +235,8 @@ public:
     /// Reports an unsupported construct and throws Unsupported.
     [[noreturn]] void unsupported(slang::SourceLocation sl, std::string_view what);
     /// Reports an unsupported construct without throwing.
-    void report(slang::SourceLocation sl, std::string_view what);
+    /// `name`, if any, is the diagnostic's kirima- name, printed after it.
+    void report(slang::SourceLocation sl, std::string_view what, std::string_view name = {});
     /// Reports an error in the design that slang does not find, with a note
     /// at `noteAt` if it is valid, and throws Unsupported, which drops the
     /// procedure.
@@ -281,6 +282,19 @@ public:
                                slang::SourceLocation sl);
     void beginClassConstructor(const ast::ClassType& type, slang::SourceLocation sl);
     void implicitConstructor(sir::ClassId id);
+    // Constrained randomization (RANDOMIZE_SPEC.md; SIR_SPEC.md 5.11), in lower_random.cpp.
+    /// A construct outside the first slice: kirima-constraint-unsupported
+    /// (UNSPECIFIED_BEHAVIOR.md K4), reported at its place.
+    void reportConstraintUnsupported(slang::SourceLocation sl, std::string_view what);
+    [[noreturn]] void constraintUnsupported(slang::SourceLocation sl, std::string_view what);
+    /// Whether a rand property is in the first slice; reports it otherwise.
+    void checkRandomProperty(const ast::ClassPropertySymbol& property);
+    /// The class's constraint set and hidden mode fields, after its own fields.
+    void declareRandomization(const ast::ClassType& type, sir::ClassId id);
+    /// The modes' initial all-ones values, last in a constructor's own stage.
+    void initializeModes(sir::ClassId id, slang::SourceLocation sl);
+    /// v.rand_mode(...) and c.constraint_mode(...) (18.8, 18.9); nothing for other calls.
+    std::optional<Val> lowerModeMethod(const ast::CallExpression& call, slang::SourceLocation sl);
     sir::Type associativeType(const ast::Type& type, slang::SourceLocation sl);
     std::vector<sir::Operand> associativeKey(const ast::Expression& key, slang::SourceLocation sl);
     sir::Type interfaceType(const ast::Type& type, slang::SourceLocation sl);
@@ -1228,6 +1242,9 @@ private:
     /// Where the built-in process class is first used (implicitConstructor).
     slang::SourceLocation runtimeClassUse_;
     std::map<const ast::SubroutineSymbol*, sir::VirtualSlotId> virtualSlots_;
+    /// A constraint block's class and its bit in that class's $constraint_mode.
+    std::map<const ast::ConstraintBlockSymbol*, std::pair<sir::ClassId, std::uint32_t>>
+        constraintBlocks_;
     std::vector<const ast::SubroutineSymbol*> virtualMethods_;
     struct VirtualCall {
         sir::Owner owner;

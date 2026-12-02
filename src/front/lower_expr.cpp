@@ -1353,6 +1353,7 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
             const std::string name(call.getSubroutineName());
             if (!call.isSystemCall()) return lowerCall(call);
             if (auto foreign = lowerForeignCall(call, sl)) return *foreign;
+            if (auto mode = lowerModeMethod(call, sl)) return *mode;
             if (name == "triggered" && call.arguments().size() == 1 &&
                 call.arguments()[0]->type->isEvent())
                 return lowerTriggered(*call.arguments()[0], typeOf(*e.type, sl), sl);

@@ -92,8 +92,13 @@ sir::ClassId Lowerer::classOf(const ast::Type& type) {
     for (const auto& member : canonical.members()) {
         if (member.kind != ast::SymbolKind::ClassProperty) continue;
         const auto& property = member.as<ast::ClassPropertySymbol>();
-        if (property.lifetime == ast::VariableLifetime::Static) continue;
+        if (property.lifetime == ast::VariableLifetime::Static) {
+            if (property.randMode != ast::RandMode::None)
+                reportConstraintUnsupported(property.location, "static rand variable");
+            continue;
+        }
         try {
+            if (property.randMode != ast::RandMode::None) checkRandomProperty(property);
             std::vector<sir::ArrayDim> dims;
             const auto& element = arrayElement(property.getType(), dims);
             // A scalar event property holds its own event (15.5); arrays of
@@ -175,13 +180,15 @@ sir::ClassId Lowerer::classOf(const ast::Type& type) {
             design_.classes[id.index()].fields.push_back(
                 {std::string(property.name), value, std::move(dims), declared,
                  property.flags.has(ast::VariableFlags::Const),
-                 property.getInitializer() != nullptr || value.kind == sir::TypeKind::Event});
+                 property.getInitializer() != nullptr || value.kind == sir::TypeKind::Event,
+                 property.randMode == ast::RandMode::Rand});
         } catch (const Unsupported&) {
             // Reported at the property (CLI.md 5). Each property recovers, as
             // procedures and variables do, so one run lists every one reached.
             continue;
         }
     }
+    declareRandomization(canonical, id);
     // The process class may be met only after class discovery, which a
     // design without classes of its own skips: its wrapper is made now.
     if (const auto* element = mailboxElement(canonical)) {
@@ -629,6 +636,7 @@ void Lowerer::beginClassConstructor(const ast::ClassType& type, slang::SourceLoc
                 coerce(lowerExpr(*field.getInitializer()), metadata.type, field.location).op);
         emitVoid(Op::ObjectInit, std::move(operands), field.location);
     }
+    initializeModes(owner, sl);
     emitVoid(Op::ObjectStageBody, {}, sl);
 }
 
