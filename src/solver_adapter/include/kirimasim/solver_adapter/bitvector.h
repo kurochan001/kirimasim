@@ -83,8 +83,12 @@ public:
     virtual Term apply(Operator op, std::span<const Term> operands) = 0;
     /// A condition that every solution meets.
     virtual void require(Term condition) = 0;
+    /// Whether some solution gives the variables these values and meets
+    /// these conditions too, which hold for this question only.
+    virtual Answer check(std::span<const Assignment> assumptions,
+                         std::span<const Term> conditions) = 0;
     /// Whether some solution gives the variables these values.
-    virtual Answer check(std::span<const Assignment> assumptions) = 0;
+    Answer check(std::span<const Assignment> assumptions) { return check(assumptions, {}); }
     /// The width of a term; a condition has none and gives 0.
     virtual std::uint32_t width(Term term) const = 0;
     /// Whether a call was given operands it does not take (a width that
@@ -93,10 +97,21 @@ public:
     virtual bool failed() const = 0;
 };
 
+/// What makes problems: the VM sees only this, given it by the driver of a
+/// build that has a solver (RANDOMIZE_SPEC.md, the two-stage boundary).
+class Solver {
+public:
+    virtual ~Solver() = default;
+    virtual std::unique_ptr<BitVectorProblem> problem() = 0;
+};
+
 /// The name and version of the solver behind the adapter.
 std::string solverName();
 
 /// A new empty problem, solved by Z3 with one thread and the given limits.
 std::unique_ptr<BitVectorProblem> makeProblem(const Limits& limits);
+
+/// A Solver whose problems are makeProblem's with these limits.
+std::unique_ptr<Solver> makeSolver(const Limits& limits);
 
 }  // namespace kirimasim::solver_adapter

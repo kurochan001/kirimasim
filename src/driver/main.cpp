@@ -46,6 +46,9 @@
 #include "kirimasim/sir/text_v1.h"
 #include "kirimasim/sir/timescale.h"
 #include "kirimasim/vm/vm.h"
+#if KIRIMASIM_WITH_Z3
+#include "kirimasim/solver_adapter/bitvector.h"
+#endif
 #include "native_model.h"
 #include "race_files.h"
 #include "race_trace.h"
@@ -928,6 +931,11 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
     run.waveGlitches = o.waveGlitches;
     run.boundsCheck = o.boundsCheck;
     run.randomizeFailError = o.randomizeFailError;
+#if KIRIMASIM_WITH_Z3
+    // The solver of this run (RANDOMIZE_SPEC.md, the two-stage boundary).
+    const auto solver = kirimasim::solver_adapter::makeSolver({});
+    run.solver = solver.get();
+#endif
     run.condX = o.condX;
     run.initValues = o.initValues;
     run.reportPulses = o.reportPulses;

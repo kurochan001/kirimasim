@@ -10,6 +10,7 @@
 #include "constraint_problem.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 
@@ -370,6 +371,237 @@ std::optional<std::vector<std::uint64_t>> chooseExact(const ConstraintProblem& p
         weights = std::move(nextWeights);
     }
     return decode(legal[alive[chooseWeighted(rng, weights)]]);
+}
+
+namespace {
+
+namespace sa = solver_adapter;
+
+/// The problem's nodes as the solver's terms: a bit-vector term per node,
+/// conditions of one bit made bit-vectors and back.
+class Terms {
+public:
+    Terms(const ConstraintProblem& p, sa::BitVectorProblem& s) : p_(p), s_(s) {
+        for (const auto& v : p.variables)
+            variables_.push_back(s.variable(v.width));
+        for (std::size_t i = 0; i < p.nodes.size(); ++i)
+            terms_.push_back(make(p.nodes[i]));
+    }
+    sa::Term variable(std::uint32_t v) const { return variables_[v]; }
+    sa::Term condition(std::uint32_t node) {
+        return s_.apply(sa::Operator::Equal,
+                        std::array{terms_[node], s_.constant(p_.nodes[node].width, 1)});
+    }
+    sa::Term between(std::uint32_t v, std::uint64_t lo, std::uint64_t hi) {
+        const auto w = p_.variables[v].width;
+        const auto low = s_.apply(sa::Operator::UnsignedLessEqual,
+                                  std::array{s_.constant(w, lo), variables_[v]});
+        const auto high = s_.apply(sa::Operator::UnsignedLessEqual,
+                                   std::array{variables_[v], s_.constant(w, hi)});
+        return s_.apply(sa::Operator::BoolAnd, std::array{low, high});
+    }
+
+private:
+    sa::Term bit(sa::Term condition, std::uint32_t width) {
+        return s_.apply(sa::Operator::IfThenElse,
+                        std::array{condition, s_.constant(width, 1), s_.constant(width, 0)});
+    }
+    sa::Term truth(std::uint32_t node) { return condition(node); }
+    sa::Term range(const ConstraintNode& n, std::size_t step) {
+        // inside and dist: the subject in one of the ranges (18.5.3, 18.5.4).
+        const auto& subject = p_.nodes[n.operands[0]];
+        const bool s = subject.isSigned;
+        const auto x = terms_[n.operands[0]];
+        std::optional<sa::Term> any;
+        for (std::size_t k = 1; k + step - 1 < n.operands.size(); k += step) {
+            const auto lo = terms_[n.operands[k]];
+            const auto hi = terms_[n.operands[k + 1]];
+            const auto le = s ? sa::Operator::SignedLessEqual : sa::Operator::UnsignedLessEqual;
+            const auto in =
+                s_.apply(sa::Operator::BoolAnd, std::array{s_.apply(le, std::array{lo, x}),
+                                                           s_.apply(le, std::array{x, hi})});
+            any = any ? s_.apply(sa::Operator::BoolOr, std::array{*any, in}) : in;
+        }
+        return any ? *any : s_.apply(sa::Operator::NotEqual, std::array{x, x});
+    }
+    sa::Term make(const ConstraintNode& n) {
+        using O = sa::Operator;
+        if (n.kind == Kind::Constant) return s_.constant(n.width, n.value);
+        if (n.kind == Kind::Variable) return variables_[n.variable];
+        const auto a = [&](std::size_t k) { return terms_[n.operands[k]]; };
+        const auto two = [&](O op) { return s_.apply(op, std::array{a(0), a(1)}); };
+        const bool bothSigned = n.operands.size() >= 2 && p_.nodes[n.operands[0]].isSigned &&
+                                p_.nodes[n.operands[1]].isSigned;
+        const auto less = bothSigned ? O::SignedLess : O::UnsignedLess;
+        const auto lessEqual = bothSigned ? O::SignedLessEqual : O::UnsignedLessEqual;
+        switch (n.op) {
+            case CO::Add: return two(O::Add);
+            case CO::Sub: return two(O::Sub);
+            case CO::Mul: return two(O::Mul);
+            case CO::Div: return two(n.isSigned ? O::SignedDiv : O::UnsignedDiv);
+            case CO::Mod: return two(n.isSigned ? O::SignedRem : O::UnsignedRem);
+            case CO::And: return two(O::And);
+            case CO::Or: return two(O::Or);
+            case CO::Xor: return two(O::Xor);
+            case CO::Not: return s_.apply(O::Not, std::array{a(0)});
+            case CO::Shl: return two(O::ShiftLeft);
+            case CO::Shr: return two(O::ShiftRightLogical);
+            case CO::AShr: return two(O::ShiftRightArithmetic);
+            case CO::Eq: return bit(two(O::Equal), n.width);
+            case CO::Ne: return bit(two(O::NotEqual), n.width);
+            case CO::Lt: return bit(s_.apply(less, std::array{a(0), a(1)}), n.width);
+            case CO::Le: return bit(s_.apply(lessEqual, std::array{a(0), a(1)}), n.width);
+            case CO::Gt: return bit(s_.apply(less, std::array{a(1), a(0)}), n.width);
+            case CO::Ge: return bit(s_.apply(lessEqual, std::array{a(1), a(0)}), n.width);
+            case CO::BoolAnd:
+            case CO::BoolOr:
+            case CO::Implies: {
+                const auto op = n.op == CO::BoolAnd  ? O::BoolAnd
+                                : n.op == CO::BoolOr ? O::BoolOr
+                                                     : O::Implies;
+                return bit(s_.apply(op, std::array{truth(n.operands[0]), truth(n.operands[1])}),
+                           n.width);
+            }
+            case CO::BoolNot:
+                return bit(s_.apply(O::BoolNot, std::array{truth(n.operands[0])}), n.width);
+            case CO::Conditional:
+                return s_.apply(O::IfThenElse, std::array{truth(n.operands[0]), a(1), a(2)});
+            case CO::Extract: return s_.extract(a(0), n.index + n.width - 1, n.index);
+            case CO::Concat: {
+                auto r = a(0);
+                for (std::size_t k = 1; k < n.operands.size(); ++k)
+                    r = s_.apply(O::Concat, std::array{r, a(k)});
+                return r;
+            }
+            case CO::ZeroExtend:
+            case CO::SignExtend: {
+                const auto from = p_.nodes[n.operands[0]].width;
+                return from == n.width ? a(0)
+                                       : s_.extend(a(0), n.width - from, n.op == CO::SignExtend);
+            }
+            case CO::Inside: return bit(range(n, 2), n.width);
+            case CO::Dist: return bit(range(n, 3), n.width);
+        }
+        return s_.constant(n.width, 0);
+    }
+
+    const ConstraintProblem& p_;
+    sa::BitVectorProblem& s_;
+    std::vector<sa::Term> variables_;
+    std::vector<sa::Term> terms_;
+};
+
+}  // namespace
+
+SolverChoice chooseWithSolver(const ConstraintProblem& p, kernel::Rng& rng,
+                              solver_adapter::Solver& solver) {
+    SolverChoice result;
+    auto problem = solver.problem();
+    if (!problem) return result;
+    auto& s = *problem;
+    Terms terms(p, s);
+    for (const auto& item : p.items)
+        if (!item.soft) s.require(terms.condition(item.node));
+    const auto answer = [&](sa::Answer a) {
+        return a == sa::Answer::Unknown || s.failed() ? std::optional<bool>{}
+                                                      : std::optional{a == sa::Answer::Satisfiable};
+    };
+    std::vector<sa::Assignment> chosen;
+    const auto can = [&](std::span<const sa::Term> conditions) {
+        return answer(s.check(chosen, conditions));
+    };
+    const auto first = can({});
+    if (!first) return result;
+    if (!*first) {
+        result.status = SolverChoice::Status::Contradiction;
+        return result;
+    }
+    // Soft items from the highest rank down (18.5.13).
+    std::vector<std::size_t> softs;
+    for (std::size_t i = 0; i < p.items.size(); ++i)
+        if (p.items[i].soft) softs.push_back(i);
+    std::stable_sort(softs.begin(), softs.end(), [&](std::size_t a, std::size_t b) {
+        return p.items[a].rank > p.items[b].rank;
+    });
+    std::vector<bool> kept(p.items.size(), false);
+    for (const auto i : softs) {
+        const auto c = terms.condition(p.items[i].node);
+        const auto ok = can(std::array{c});
+        if (!ok) return result;
+        if (*ok) {
+            s.require(c);
+            kept[i] = true;
+        }
+    }
+    // The order: solve before's first variables, then the rest.
+    auto order = firstVariables(p);
+    for (std::uint32_t v = 0; v < p.variables.size(); ++v)
+        if (std::find(order.begin(), order.end(), v) == order.end()) order.push_back(v);
+    result.values.assign(p.variables.size(), 0);
+    for (const auto v : order) {
+        const auto width = p.variables[v].width;
+        const std::uint64_t top = mask(width);
+        std::uint64_t lo = 0, hi = top;
+        // A dist item that names the variable alone: one of its ranges by
+        // weight, among those with a completable value (18.5.3).
+        for (std::size_t i = 0; i < p.items.size(); ++i) {
+            const auto& item = p.items[i];
+            const auto& n = p.nodes[item.node];
+            if ((item.soft && !kept[i]) || n.kind != Kind::Operation || n.op != CO::Dist ||
+                p.nodes[n.operands[0]].kind != Kind::Variable ||
+                p.nodes[n.operands[0]].variable != v)
+                continue;
+            std::vector<std::pair<std::uint64_t, std::uint64_t>> ranges;
+            std::vector<double> weights;
+            std::vector<std::uint64_t> values;
+            evaluate(p, result.values, values);  // Constants of the ranges and weights.
+            for (std::size_t k = 1, at = 0; k + 2 < n.operands.size(); k += 3, ++at) {
+                const auto a = values[n.operands[k]], b = values[n.operands[k + 1]];
+                if (less(b, a, width, p.variables[v].isSigned)) continue;
+                const auto c = terms.between(v, std::min(a, b), std::max(a, b));
+                const auto ok = can(std::array{c});
+                if (!ok) return result;
+                if (!*ok) continue;
+                const double w = static_cast<double>(values[n.operands[k + 2]]);
+                const double size = static_cast<double>(b - a) + 1;
+                const bool perRange = at < n.spread.size() && n.spread[at] == 1;
+                ranges.emplace_back(a, b);
+                weights.push_back(perRange ? w : w * size);
+            }
+            if (!ranges.empty()) {
+                const auto picked = ranges[chooseWeighted(rng, weights)];
+                lo = picked.first;
+                hi = picked.second;
+            }
+            break;
+        }
+        // A random descent over [lo, hi]: halve it, keep the halves that hold
+        // a completable value, choose between two such with one random bit,
+        // until one value is left (UNSPECIFIED_BEHAVIOR.md K7, beyond the
+        // bound: every completable value can be chosen, not each alike).
+        const auto exists = [&](std::uint64_t a, std::uint64_t b) {
+            return can(std::array{terms.between(v, a, b)});
+        };
+        std::optional<std::uint64_t> value;
+        while (lo < hi) {
+            const auto mid = lo + (hi - lo) / 2;
+            const auto left = exists(lo, mid);
+            if (!left) return result;
+            const auto right = exists(mid + 1, hi);
+            if (!right) return result;
+            if (!*left && !*right) return result;  // The solver said otherwise before.
+            const bool upper = *left && *right ? (rng.next() >> 63) != 0 : *right;
+            if (upper)
+                lo = mid + 1;
+            else
+                hi = mid;
+        }
+        value = lo;
+        result.values[v] = *value & top;
+        chosen.push_back({terms.variable(v), result.values[v]});
+    }
+    result.status = SolverChoice::Status::Chosen;
+    return result;
 }
 
 }  // namespace kirimasim::vm::detail

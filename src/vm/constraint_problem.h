@@ -16,6 +16,7 @@
 
 #include "kirimasim/kernel/urandom.h"
 #include "kirimasim/sir/design.h"
+#include "kirimasim/solver_adapter/bitvector.h"
 
 namespace kirimasim::vm::detail {
 
@@ -73,5 +74,20 @@ std::uint64_t randomBits(const ConstraintProblem& p);
 /// cannot be met (18.6.3).
 inline constexpr std::uint64_t kExactBits = 16;
 std::optional<std::vector<std::uint64_t>> chooseExact(const ConstraintProblem& p, kernel::Rng& rng);
+
+/// The choice of K7 beyond kExactBits: the soft items kept from the highest
+/// rank down while the solver says they can be met; then, in solve before
+/// order and then declaration order, each variable by a random descent over
+/// its range (over a dist item's range chosen by weight when one names it):
+/// the halves that hold a completable value kept, one random bit between
+/// two such, until one value is left. The solver is asked only whether
+/// choices can be completed.
+struct SolverChoice {
+    enum class Status : std::uint8_t { Chosen, Contradiction, Unknown };
+    Status status = Status::Unknown;
+    std::vector<std::uint64_t> values;
+};
+SolverChoice chooseWithSolver(const ConstraintProblem& p, kernel::Rng& rng,
+                              solver_adapter::Solver& solver);
 
 }  // namespace kirimasim::vm::detail

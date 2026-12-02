@@ -7062,15 +7062,26 @@ private:
             designError(f, in, error);
             return Exit::Error;
         }
-        if (detail::randomBits(problem) > detail::kExactBits) {
+        // K7: the exact choice within the bound, the solver beyond it.
+        kernel::Rng rng{rootInfo.value.randomState};
+        std::optional<std::vector<std::uint64_t>> chosen;
+        if (detail::randomBits(problem) <= detail::kExactBits) {
+            chosen = detail::chooseExact(problem, rng);
+        } else if (options_.solver == nullptr) {
             designError(f, in,
                         "randomize() of more than " + std::to_string(detail::kExactBits) +
-                            " random bits needs the constraint solver, which this build does not "
-                            "have [kirima-randomize-no-solver]");
+                            " random bits needs the constraint solver, which this build does "
+                            "not have [kirima-randomize-no-solver]");
             return Exit::Error;
+        } else {
+            auto solved = detail::chooseWithSolver(problem, rng, *options_.solver);
+            if (solved.status == detail::SolverChoice::Status::Unknown) {
+                designError(f, in, "the constraint solver could not decide this randomize()");
+                return Exit::Error;
+            }
+            if (solved.status == detail::SolverChoice::Status::Chosen)
+                chosen = std::move(solved.values);
         }
-        kernel::Rng rng{rootInfo.value.randomState};
-        const auto chosen = detail::chooseExact(problem, rng);
         if (!objectStatus(f, in, heap_.setObjectRandomState(root.value, rng.state)))
             return Exit::Error;
         if (!chosen) {

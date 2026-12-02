@@ -35,3 +35,10 @@ target_link_libraries(kirimasim PRIVATE
     kirimasim_vm
     kirimasim_codegen
     kirimasim_kernel)
+
+# The constraint solver of randomize() beyond K7's bound (P5.3), in a build
+# with KIRIMASIM_WITH_Z3.
+if(KIRIMASIM_WITH_Z3)
+    target_link_libraries(kirimasim PRIVATE kirimasim_solver_adapter)
+    target_compile_definitions(kirimasim PRIVATE KIRIMASIM_WITH_Z3=1)
+endif()

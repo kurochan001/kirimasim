@@ -20,6 +20,10 @@
 #include "kirimasim/kernel/context.h"
 #include "kirimasim/kernel/run_policy.h"
 #include "kirimasim/sir/design.h"
+
+namespace kirimasim::solver_adapter {
+class Solver;
+}
 #include "kirimasim/sir/verified.h"
 
 namespace kirimasim::vm {
@@ -104,6 +108,10 @@ struct RunOptions {
     /// --seed: the default seed of $urandom, $urandom_range and randcase
     /// (SYSTEM_TASKS.md 13.2).
     std::uint64_t seed = 0;
+    /// The constraint solver of a build that has one (RANDOMIZE_SPEC.md, the
+    /// two-stage boundary): randomize() beyond UNSPECIFIED_BEHAVIOR.md K7's
+    /// bound asks it whether partial choices can be completed. Null otherwise.
+    solver_adapter::Solver* solver = nullptr;
     /// --randomize-fail=error: a randomize() whose constraints cannot be met
     /// ends the process as a run-time error of the design, instead of the
     /// warning kirima-randomize-failed (CLI.md 2.3; UNSPECIFIED_BEHAVIOR.md K5).

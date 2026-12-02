@@ -25,7 +25,10 @@ through the object's handle, through a base class's handle of a derived
 object, with {...}). Then per variable kind: rand_mode, constraint_mode,
 and a contradiction at each place, with the warning, and with
 --randomize-fail=error, which ends the run as a run-time error of the
-design (exit code 2). All are simulation tests in tests/suite/proc/.
+design (exit code 2). Two more: a block hidden by a derived class's of
+the same name constrains nothing (18.5.2), and switching it off through a
+base class's handle switches off the one that hides it (18.9). All are
+simulation tests in tests/suite/proc/.
 """
 
 import argparse
@@ -38,7 +41,7 @@ OUT = ROOT / "tests" / "suite" / "proc"
 PREFIX = "randomize_"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 2
+VERSION = 3
 
 # The variables: declarations, and the names X and Y stand for.
 KINDS = {
@@ -190,6 +193,21 @@ def files():
         add(f"{PREFIX}{kind}_contradiction_{place}",
             f"a contradiction gives 0 and changes no {kind} variable {place_words[place]}",
             lines, expected, stderr)
+    hidden = ["class base;", "  rand bit [3:0] x;", "  rand bit [3:0] y;",
+              "  constraint c { x < y; }", "endclass", "class item extends base;",
+              "  constraint c { x > y; }", "endclass", "module top;", "  item o = new;",
+              "  base b;", "  initial begin", "    int ok, bad;", "    b = o;",
+              "    repeat (20) begin", "      if (o.randomize()) ok++;",
+              "      if (!(o.x > o.y)) bad++;", "    end"]
+    add(f"{PREFIX}hidden_block",
+        "a block hidden by a derived class's block of the same name constrains nothing",
+        hidden + ['    $display("%0d %0d", ok, bad);', "  end", "endmodule"], ["20 0"])
+    off = hidden + ["    b.c.constraint_mode(0);", "    repeat (20) if (b.randomize()) ok++;",
+                    "    if (o.c.constraint_mode() != 0) bad++;",
+                    '    $display("%0d %0d", ok, bad);', "  end", "endmodule"]
+    add(f"{PREFIX}hidden_block_mode",
+        "constraint_mode through a base class's handle switches the hiding block too",
+        off, ["40 0"])
     for place in PLACES:
         name = f"{PREFIX}contradiction_error_{place}"
         lines, _ = contradiction_source("vector", place)

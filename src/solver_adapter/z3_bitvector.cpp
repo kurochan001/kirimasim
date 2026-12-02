@@ -162,7 +162,8 @@ public:
             failed_ = true;
         }
     }
-    Answer check(std::span<const Assignment> assumptions) override {
+    Answer check(std::span<const Assignment> assumptions,
+                 std::span<const Term> conditions) override {
         if (failed_) return Answer::Unknown;
         try {
             z3::expr_vector given(context_);
@@ -170,6 +171,10 @@ public:
                 const auto w = widthOf(a.variable);
                 if (!w || *w == 0 || !variables_.at(a.variable.id)) return Answer::Unknown;
                 given.push_back(at(a.variable) == context_.bv_val(a.value, *w));
+            }
+            for (const auto c : conditions) {
+                if (widthOf(c) != std::optional<std::uint32_t>{0}) return Answer::Unknown;
+                given.push_back(at(c));
             }
             switch (solver_.check(given)) {
                 case z3::sat: return Answer::Satisfiable;
@@ -234,6 +239,21 @@ std::string solverName() {
 
 std::unique_ptr<BitVectorProblem> makeProblem(const Limits& limits) {
     return std::make_unique<Z3Problem>(limits);
+}
+
+namespace {
+class Z3Solver final : public Solver {
+public:
+    explicit Z3Solver(const Limits& limits) : limits_(limits) {}
+    std::unique_ptr<BitVectorProblem> problem() override { return makeProblem(limits_); }
+
+private:
+    Limits limits_;
+};
+}  // namespace
+
+std::unique_ptr<Solver> makeSolver(const Limits& limits) {
+    return std::make_unique<Z3Solver>(limits);
 }
 
 }  // namespace kirimasim::solver_adapter
