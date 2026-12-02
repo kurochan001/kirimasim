@@ -52,7 +52,7 @@ For each stage, the first diagnostic that its short set meets on `main`, with th
 | 3 · `config_db` | 5 | The same | The same | The same | The same |
 | 4 · sequences | 5 | The same | The same | The same | The same |
 | 5 · TLM | 5 | The same | The same | The same | The same |
-| 6 · register layer | 5 | `src/reg/uvm_reg_map.svh:68:55`, a queue of unpacked structures as a `ref` argument (`order(ref uvm_reg_bus_op q[$])`) | Containers of unpacked structures as arguments | 7.10, 13.5.2 | `gen_struct_container_matrix.py`, extended with the fix |
+| 6 · register layer | 5 | The same | The same | The same | The same |
 
 The stage table of kirimasim-uvm-tests lists associative arrays indexed by class handles under stage 2, where the library uses them in its own code; static storage makes them a need of stage 0. That is an override with a reason in that repository, not a change here.
 
@@ -62,18 +62,34 @@ Since one run reports every unsupported declaration it reaches ([proposal](p5-un
 
 | Stage | Places | `randomize` and `rand_mode` | Containers of structures |
 | --- | ---: | ---: | ---: |
-| 0 | 8 | 5 | 3 |
-| 1 | 8 | 5 | 3 |
-| 2 | 8 | 5 | 3 |
-| 3 | 8 | 5 | 3 |
-| 4 | 9 | 6 | 3 |
-| 5 | 8 | 5 | 3 |
-| 6 | 10 | 6 | 4 |
-| All stages | 11 | 7 | 4 |
+| 0 | 7 | 5 | 2 |
+| 1 | 7 | 5 | 2 |
+| 2 | 7 | 5 | 2 |
+| 3 | 7 | 5 | 2 |
+| 4 | 8 | 6 | 2 |
+| 5 | 7 | 5 | 2 |
+| 6 | 10 | 8 | 2 |
+| All stages | 11 | 9 | 2 |
 
-Measured on 2026-12-02 after [streaming of dynamically sized data](p5-dynamic-streaming-proposal.md) ([record](../measurements/2026-12-02/uvm-unsupported-places-after-streaming.json)). No streaming place is left; passing the stream cast of the register map shows one more place of a queue of structures as a `ref` argument (`uvm_reg_map.svh:1926`). Containers of structures are `find` on a queue of structures, `%p` of a queue of structures, and a queue of structures as a `ref` argument (two places); none of them is reached by an input argument of that type either, so the mechanism is containers of structures as arguments and as values of methods and `%p`.
+Measured on 2026-12-02 after [containers of structures as subroutine arguments](p5-struct-container-arguments-proposal.md) ([record](../measurements/2026-12-02/uvm-unsupported-places-after-struct-arguments.json)). The two argument places are gone; passing them shows two more places of randomization behind them in the register layer (`uvm_mem_mam.svh:717`, `uvm_reg_field.svh:706`). The containers of structures left are `find` on a queue of structures (`uvm_factory.svh:2260`) and `%p` of a queue of structures (`uvm_queue.svh:233`).
 
 ### History
+
+- **2026-12-02, the first blocker of stage 6 fixed:** `src/reg/uvm_reg_map.svh:68:55`, a queue of unpacked structures as a `ref` argument (`order(ref uvm_reg_bus_op q[$])`; 13.5.2), fixed by [containers of structures as subroutine arguments](p5-struct-container-arguments-proposal.md), matrix `tools/gen_struct_container_argument_matrix.py`. Every stage now first meets `randomize` (P5.3).
+- **2026-12-02, after streaming:** ([record](../measurements/2026-12-02/uvm-unsupported-places-after-streaming.json)):
+
+  | Stage | Places | `randomize` and `rand_mode` | Containers of structures |
+  | --- | ---: | ---: | ---: |
+  | 0 | 8 | 5 | 3 |
+  | 1 | 8 | 5 | 3 |
+  | 2 | 8 | 5 | 3 |
+  | 3 | 8 | 5 | 3 |
+  | 4 | 9 | 6 | 3 |
+  | 5 | 8 | 5 | 3 |
+  | 6 | 10 | 6 | 4 |
+  | All stages | 11 | 7 | 4 |
+
+  Measured on 2026-12-02 after [streaming of dynamically sized data](p5-dynamic-streaming-proposal.md) ([record](../measurements/2026-12-02/uvm-unsupported-places-after-streaming.json)). No streaming place is left; passing the stream cast of the register map shows one more place of a queue of structures as a `ref` argument (`uvm_reg_map.svh:1926`). Containers of structures are `find` on a queue of structures, `%p` of a queue of structures, and a queue of structures as a `ref` argument (two places); none of them is reached by an input argument of that type either, so the mechanism is containers of structures as arguments and as values of methods and `%p`.
 
 - **2026-12-02, the first blocker of stages 0 to 5 fixed:** `src/base/uvm_misc.svh:740:30`, a streaming concatenation of a queue of strings into a string (`{>>{i}}`; 11.4.14), fixed by [streaming of dynamically sized data](p5-dynamic-streaming-proposal.md), matrix `tools/gen_dynamic_stream_matrix.py`.
 - **2026-12-02, in the evening, before streaming:** ([record](../measurements/2026-12-02/uvm-unsupported-places-evening.json)):
@@ -183,4 +199,4 @@ Measured on 2026-12-02 after [streaming of dynamically sized data](p5-dynamic-st
 
 ## What comes next
 
-The first blocker of stages 0 to 5 is now `randomize` (P5.3), and of stage 6 a queue of structures as a `ref` argument. Of the 11 places left, 7 are `randomize` and `rand_mode`, which wait for P5.3; the P5.1 mechanism left is containers of unpacked structures as subroutine arguments (any direction), as values of locator methods and under `%p` (4 places). It needs each such argument to stand for the containers of its leaves, so it is a proposal of its own, in the order of the [P5 plan](p5-plan.md#work-order).
+Every stage now first meets `randomize`, which waits for P5.3. Of the 11 places left, 9 are `randomize` and `rand_mode`; the P5.1 places left are `find` and `%p` of a queue of structures (2). Each is a proposal of its own, in the order of the [P5 plan](p5-plan.md#work-order).
