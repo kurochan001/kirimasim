@@ -100,6 +100,7 @@ void printUsage(std::FILE* out) {
                "         --stats=json, --result=<file>, --mintypmax=min|typ|max, "
                "--bounds-check=off|warn,\n"
                "         --cond-x=off|warn|error, --init-values=x|zero|one|random, --autoflush,\n"
+               "         --randomize-fail=warn|error,\n"
                "         --stop=finish|ignore|error, --fail-on-error, --max-wall-time=<seconds>, "
                "--max-procs=<n>,\n"
                "         --race-check=<n>, --race-seed=<n>, --race-nba, --public=<pattern>,\n"
@@ -172,6 +173,7 @@ struct Options {
     std::vector<std::string> waveScopes;                            // --wave-scope
     bool waveGlitches = false;
     bool boundsCheck = false;
+    bool randomizeFailError = false;  // --randomize-fail (CLI.md 2.3)
     kirimasim::vm::CondXMode condX = kirimasim::vm::CondXMode::Off;
     kirimasim::vm::InitValuesMode initValues = kirimasim::vm::InitValuesMode::X;
     bool autoFlush = false;
@@ -398,6 +400,13 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
                 return kExitInputError;
             }
             o.boundsCheck = choice == "warn";
+        } else if (arg.starts_with("--randomize-fail=")) {
+            const auto choice = arg.substr(std::string_view("--randomize-fail=").size());
+            if (choice != "warn" && choice != "error") {
+                report.error("%s needs warn or error", argv[i]);
+                return kExitInputError;
+            }
+            o.randomizeFailError = choice == "error";
         } else if (arg.starts_with("--cond-x=")) {
             const auto choice = arg.substr(std::string_view("--cond-x=").size());
             if (choice == "off")
@@ -918,6 +927,7 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
     run.waveScopes = o.waveScopes;
     run.waveGlitches = o.waveGlitches;
     run.boundsCheck = o.boundsCheck;
+    run.randomizeFailError = o.randomizeFailError;
     run.condX = o.condX;
     run.initValues = o.initValues;
     run.reportPulses = o.reportPulses;

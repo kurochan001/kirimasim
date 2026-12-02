@@ -16,7 +16,7 @@ a class that is never randomized is not stopped by it.
 
 The axes: the construct (randc, static and non-integral rand variables,
 static blocks, foreach, unique, disable soft, a function call, a select at
-a random position, a power) x how the randomization reaches it
+a random position, a power, a variable or an expression wider than 64 bits) x how the randomization reaches it
 (obj.randomize() of its class, of a class derived from it, of a class
 holding it in a rand handle, or never). Two call forms outside the slice,
 randomize() of some variables and randomization through an interface
@@ -35,7 +35,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "tests" / "cli" / "constraint_unsupported"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 1
+VERSION = 2
 
 # The construct: declarations of the class holding it, with @ before the
 # place of the error, and the error's words.
@@ -57,6 +57,9 @@ CONSTRUCTS = {
     "random_select": (["rand bit [1:0] b;", "constraint c { @a[b] == 1; }"],
                       "a select at a position not fixed in a constraint"),
     "power": (["constraint c { @a ** 2 < 9; }"], "this expression in a constraint"),
+    "wide_variable": (["rand bit [64:0] @x;"], "rand variable wider than 64 bits"),
+    "wide_expression": (["bit [127:0] w;", "constraint c { @a < w; }"],
+                        "an expression wider than 64 bits in a constraint"),
 }
 REACH = ("handle", "derived", "member", "unreached")
 

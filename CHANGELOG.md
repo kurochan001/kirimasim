@@ -47,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `-DKIRIMASIM_WITH_Z3=ON` builds `solver_adapter` with Z3 (z3-5.3.3, without GMP), the P5.3 prototype of the constraint solver; it is off by default until `randomize()` uses it.
 - `get_randstate()` and `set_randstate()` work on objects as on processes, the state as 16 hexadecimal digits; every object's generator is seeded as RANDOMIZE_SPEC says (P5.3).
 - `v.rand_mode()` and `c.constraint_mode()` of `rand` class properties (integral and class handles) and constraint blocks, as state of each object (18.8, 18.9). `randc`, static and non-integral `rand` properties, static constraint blocks and constraints outside the first slice (`foreach`, `unique`, functions and others) are reported as `kirima-constraint-unsupported` where the randomization of their class is reached (P5.3).
+- `randomize()`, `randomize() with {...}`, `pre_randomize` and `post_randomize` of objects with `rand` variables of up to 16 random bits in all (P5.3, first slice; wider ones wait for the solver): the object's own class chain and its `rand` handles' objects, `inside`, `dist`, implication, `if`/`else`, `soft` and `solve ... before`; every legal combination alike as 18.5.9 says, chosen from the object's generator; a contradiction returns 0, changes nothing and warns (`kirima-randomize-failed`).
 
 ### Changed
 

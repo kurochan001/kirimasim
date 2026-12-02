@@ -4,6 +4,7 @@
 #include "kirimasim/vm/vm.h"
 #include "ordinary_reference.h"
 
+#include "constraint_problem.h"
 #include "event_temporaries.h"
 #include "event_transfers.h"
 #include "frame_layout.h"
@@ -5990,10 +5991,14 @@ private:
                         if (e != Exit::Ret) return e;
                         break;
                     }
-                    case Op::Randomize:
+                    case Op::Randomize: {
+                        const Exit e = randomizeObject(f, in);
+                        if (e != Exit::Ret) return e;
+                        break;
+                    }
                     case Op::RandomizeVars:
-                        // SIR_SPEC.md 5.11; solved from step 3 of P5.3 on.
-                        fail(p, "randomize is not executed yet");
+                        // SIR_SPEC.md 5.11; std::randomize comes later in step 3.
+                        fail(p, "std::randomize is not executed yet");
                         return Exit::Error;
                     case Op::DesignError:
                         // SIR_SPEC.md 5.10: the run ends as at other design errors.
@@ -6784,6 +6789,320 @@ private:
     }
     /// process.self, status, kill and the random state (SIR_SPEC.md 7.7;
     /// SCHEDULER_SPEC.md 10.6).
+    /// randomize (SIR_SPEC.md 5.11; RANDOMIZE_SPEC.md): the sets of the
+    /// object's dynamic class chain and of the objects of its active rand
+    /// handles, with the inline set, bound into one problem whose state is
+    /// taken now; the values chosen as UNSPECIFIED_BEHAVIOR.md K7 says,
+    /// from the object's generator, and written. When the constraints
+    /// cannot be met the result is 0 and nothing is written (K5).
+    Exit randomizeObject(Frame& f, const sir::Instr& in) {
+        const auto& ops = in.operands;
+        const auto root = detail::localObject(heap_, typeOf(ops[1]), value(ops[1]));
+        if (!objectStatus(f, in, root.error)) return Exit::Error;
+        const auto rootInfo = heap_.objectInfo(root.value);
+        if (!objectStatus(f, in, rootInfo.error)) return Exit::Error;
+        const auto words = [&](kernel::ObjectToken o, sir::ClassFieldId id, std::vector<W4>& out) {
+            const auto& field = d_.classes[id.declaring.index()].fields[id.index];
+            out.assign(chunksOf(field.type), W4{});
+            auto property = heapPlan().property(o, id);
+            if (!objectStatus(f, in, property.error)) return false;
+            return objectStatus(f, in, property.value.read({out.data(), out.size()}));
+        };
+        const auto bit = [](const std::vector<W4>& w, std::uint32_t k) {
+            return k / 64 < w.size() && ((w[k / 64].a >> (k % 64)) & 1) != 0;
+        };
+        struct Variable {
+            kernel::ObjectToken object;
+            sir::ClassFieldId field;
+        };
+        struct Block {
+            kernel::ObjectToken object;
+            std::uint64_t identity;
+            std::uint64_t depth;
+            const sir::ConstraintSet* set;
+            std::size_t block;
+        };
+        detail::ConstraintProblem problem;
+        std::vector<Variable> variables;
+        std::vector<Block> blocks;
+        std::vector<std::uint64_t> visited;
+        std::vector<kernel::ObjectToken> queue{root.value};
+        std::vector<W4> scratch;
+        // The objects: the one randomized, then those of active rand
+        // handles that are not null (18.4.1, 18.8), each once.
+        for (std::size_t q = 0; q < queue.size(); ++q) {
+            const auto o = queue[q];
+            const auto info = heap_.objectInfo(o);
+            if (!objectStatus(f, in, info.error)) return Exit::Error;
+            if (std::find(visited.begin(), visited.end(), info.value.identity) != visited.end())
+                continue;
+            visited.push_back(info.value.identity);
+            std::vector<std::uint32_t> chain;  // The base first: declaration order.
+            for (sir::ClassId c{info.value.dynamicClass.index()}; c != sir::kNone;
+                 c = d_.classes[c.index()].base)
+                chain.insert(chain.begin(), c.index());
+            for (std::size_t depth = 0; depth < chain.size(); ++depth) {
+                const auto c = chain[depth];
+                const auto setId = d_.classes[c].constraints;
+                if (setId == sir::kNone) continue;
+                const auto& set = d_.constraintSets[setId.index()];
+                std::vector<W4> modes;
+                if (!words(o, {sir::ClassId{c}, set.randModeField}, modes)) return Exit::Error;
+                for (std::uint32_t k = 0; k < set.variables.size(); ++k) {
+                    if (!bit(modes, k)) continue;  // Inactive: a value of the state.
+                    const sir::ClassFieldId id{sir::ClassId{c}, set.variables[k]};
+                    const auto type = d_.classes[c].fields[id.index].type;
+                    if (sir::isClass(type)) {
+                        if (!words(o, id, scratch)) return Exit::Error;
+                        const auto handle = detail::localObject(heap_, type, scratch[0]);
+                        if (!objectStatus(f, in, handle.error)) return Exit::Error;
+                        if (!(handle.value == kernel::ObjectToken{})) queue.push_back(handle.value);
+                        continue;
+                    }
+                    variables.push_back({o, id});
+                    problem.variables.push_back({type.width, sir::isSigned(type)});
+                }
+                std::vector<W4> blockModes;
+                if (!words(o, {sir::ClassId{c}, set.constraintModeField}, blockModes))
+                    return Exit::Error;
+                for (std::size_t b = 0; b < set.blocks.size(); ++b) {
+                    const auto& name = set.blocks[b].name;
+                    const auto declares = [&](std::size_t at) {
+                        const auto other = d_.classes[chain[at]].constraints;
+                        if (other == sir::kNone) return std::optional<std::uint32_t>{};
+                        for (const auto& blk : d_.constraintSets[other.index()].blocks)
+                            if (blk.name == name) return std::optional{blk.modeBit};
+                        return std::optional<std::uint32_t>{};
+                    };
+                    // Hidden by a block of the same name in a derived class
+                    // (18.5.2); its mode is the first declaration's.
+                    bool hidden = false;
+                    for (std::size_t at = depth + 1; at < chain.size() && !hidden; ++at)
+                        hidden = declares(at).has_value();
+                    if (hidden) continue;
+                    bool active = bit(blockModes, set.blocks[b].modeBit);
+                    for (std::size_t at = 0; at < depth; ++at)
+                        if (const auto first = declares(at)) {
+                            const auto& base =
+                                d_.constraintSets[d_.classes[chain[at]].constraints.index()];
+                            std::vector<W4> baseModes;
+                            if (!words(o, {sir::ClassId{chain[at]}, base.constraintModeField},
+                                       baseModes))
+                                return Exit::Error;
+                            active = bit(baseModes, *first);
+                            break;
+                        }
+                    if (active) blocks.push_back({o, info.value.identity, depth, &set, b});
+                }
+                // The pairs of solve before ride with the set's blocks.
+                blocks.push_back({o, info.value.identity, depth, &set, set.blocks.size()});
+            }
+        }
+        // Rows bound once for each object they are read from.
+        std::string error;
+        std::map<std::pair<std::uint64_t, std::uint32_t>, std::uint32_t> bound;
+        const auto node = [&](detail::ConstraintNode n) {
+            problem.nodes.push_back(std::move(n));
+            return static_cast<std::uint32_t>(problem.nodes.size() - 1);
+        };
+        const auto constantNode = [&](sir::Type type, std::uint64_t v) {
+            detail::ConstraintNode n;
+            n.width = type.width;
+            n.isSigned = sir::isSigned(type);
+            n.value = v;
+            return node(std::move(n));
+        };
+        const auto twoState = [&](const std::vector<W4>& w, std::uint64_t& v) {
+            if (w.empty() || w[0].b != 0) {
+                error = "a value of the state in a constraint has x or z bits (18.3) "
+                        "[kirima-constraint-unknown]";
+                return false;
+            }
+            v = w[0].a;
+            return true;
+        };
+        const auto walk = [&](kernel::ObjectToken from, const std::vector<sir::ClassFieldId>& path,
+                              kernel::ObjectToken& at) {
+            at = from;
+            for (std::size_t i = 0; i + 1 < path.size(); ++i) {
+                const auto type = d_.classes[path[i].declaring.index()].fields[path[i].index].type;
+                std::vector<W4> w;
+                if (!words(at, path[i], w)) return false;
+                const auto handle = detail::localObject(heap_, type, w[0]);
+                if (!objectStatus(f, in, handle.error)) return false;
+                if (handle.value == kernel::ObjectToken{}) {
+                    error = "a constraint reads through a rand handle that is null";
+                    return false;
+                }
+                at = handle.value;
+            }
+            return true;
+        };
+        const auto bind = [&](auto& self, kernel::ObjectToken context, std::uint64_t identity,
+                              sir::ConstraintExprId id) -> std::optional<std::uint32_t> {
+            if (const auto found = bound.find({identity, id.index()}); found != bound.end())
+                return found->second;
+            const auto& row = d_.constraintExprs[id.index()];
+            using RK = sir::ConstraintExpr::Kind;
+            if (row.type.width > 64) {
+                error = "a constraint wider than 64 bits [kirima-constraint-unsupported]";
+                return std::nullopt;
+            }
+            std::optional<std::uint32_t> made;
+            switch (row.kind) {
+                case RK::Constant: {
+                    const auto& c = d_.constants[row.constant.index()];
+                    made = constantNode(row.type, c.aWords.empty() ? 0 : c.aWords[0]);
+                    break;
+                }
+                case RK::Argument: {
+                    const W4 w = value(ops[2 + row.index]);
+                    std::uint64_t v = 0;
+                    if (!twoState({w}, v)) return std::nullopt;
+                    made = constantNode(row.type, v);
+                    break;
+                }
+                case RK::Random:
+                case RK::Field: {
+                    kernel::ObjectToken at;
+                    if (!walk(context, row.path, at)) return std::nullopt;
+                    const auto field = row.path.back();
+                    for (std::uint32_t v = 0; v < variables.size(); ++v)
+                        if (variables[v].object == at && variables[v].field == field) {
+                            detail::ConstraintNode n;
+                            n.kind = detail::ConstraintNode::Kind::Variable;
+                            n.width = row.type.width;
+                            n.isSigned = sir::isSigned(row.type);
+                            n.variable = v;
+                            made = node(std::move(n));
+                            break;
+                        }
+                    if (made) break;
+                    std::vector<W4> w;  // An inactive variable or a field: its value now.
+                    if (!words(at, field, w)) return std::nullopt;
+                    std::uint64_t v = 0;
+                    if (!twoState(w, v)) return std::nullopt;
+                    made = constantNode(row.type, v);
+                    break;
+                }
+                case RK::Slot: error = "a slot in a constraint"; return std::nullopt;
+                case RK::Operation: {
+                    detail::ConstraintNode n;
+                    n.kind = detail::ConstraintNode::Kind::Operation;
+                    n.op = row.op;
+                    n.width = row.type.width;
+                    n.isSigned = sir::isSigned(row.type);
+                    n.index = row.index;
+                    n.spread = row.spread;
+                    for (const auto operand : row.operands) {
+                        const auto o = self(self, context, identity, operand);
+                        if (!o) return std::nullopt;
+                        n.operands.push_back(*o);
+                    }
+                    made = node(std::move(n));
+                    break;
+                }
+            }
+            bound.emplace(std::make_pair(identity, id.index()), *made);
+            return made;
+        };
+        const auto addItems = [&](kernel::ObjectToken context, std::uint64_t identity,
+                                  const sir::ConstraintBlock& block, std::uint64_t level) {
+            for (const auto& item : block.items) {
+                const auto n = bind(bind, context, identity, item.expr);
+                if (!n) return false;
+                problem.items.push_back({*n, item.soft, (level << 32) | item.priority});
+            }
+            return true;
+        };
+        bool ok = true;
+        for (const auto& b : blocks) {
+            if (b.block == b.set->blocks.size()) {
+                for (const auto& order : b.set->orders) {
+                    const auto first = bind(bind, b.object, b.identity, order.before);
+                    const auto after = bind(bind, b.object, b.identity, order.after);
+                    if (!first || !after) {
+                        ok = false;
+                        break;
+                    }
+                    const auto& x = problem.nodes[*first];
+                    const auto& y = problem.nodes[*after];
+                    if (x.kind == detail::ConstraintNode::Kind::Variable &&
+                        y.kind == detail::ConstraintNode::Kind::Variable)
+                        problem.orders.push_back({x.variable, y.variable});
+                }
+            } else {
+                ok = addItems(b.object, b.identity, b.set->blocks[b.block], b.depth);
+            }
+            if (!ok) break;
+        }
+        // The inline set's items rank above every class's (18.5.13).
+        if (ok && ops[0].id != sir::kNone) {
+            const auto& inlineSet = d_.constraintSets[ops[0].id];
+            for (const auto& blk : inlineSet.blocks) {
+                ok = addItems(root.value, rootInfo.value.identity, blk, 1U << 30);
+                if (!ok) break;
+            }
+            for (const auto& order : inlineSet.orders) {
+                if (!ok) break;
+                const auto first = bind(bind, root.value, rootInfo.value.identity, order.before);
+                const auto after = bind(bind, root.value, rootInfo.value.identity, order.after);
+                if (!first || !after) {
+                    ok = false;
+                    break;
+                }
+                if (problem.nodes[*first].kind == detail::ConstraintNode::Kind::Variable &&
+                    problem.nodes[*after].kind == detail::ConstraintNode::Kind::Variable)
+                    problem.orders.push_back(
+                        {problem.nodes[*first].variable, problem.nodes[*after].variable});
+            }
+        }
+        if (!ok) {
+            if (error.empty()) return Exit::Error;  // Reported by the heap.
+            designError(f, in, error);
+            return Exit::Error;
+        }
+        if (detail::randomBits(problem) > detail::kExactBits) {
+            designError(f, in,
+                        "randomize() of more than " + std::to_string(detail::kExactBits) +
+                            " random bits needs the constraint solver, which this build does not "
+                            "have [kirima-randomize-no-solver]");
+            return Exit::Error;
+        }
+        kernel::Rng rng{rootInfo.value.randomState};
+        const auto chosen = detail::chooseExact(problem, rng);
+        if (!objectStatus(f, in, heap_.setObjectRandomState(root.value, rng.state)))
+            return Exit::Error;
+        if (!chosen) {
+            // K5: 0, every variable as it was, and a warning naming the blocks.
+            std::string names;
+            for (const auto& b : blocks) {
+                if (b.block == b.set->blocks.size()) continue;
+                if (!names.empty()) names += ", ";
+                names += d_.classes[b.set->owner.index()].name + "::" + b.set->blocks[b.block].name;
+            }
+            if (ops[0].id != sir::kNone) names += names.empty() ? "with {...}" : ", with {...}";
+            if (options_.randomizeFailError) {
+                designError(f, in,
+                            "randomize() cannot meet the constraints (" + names +
+                                ") [kirima-randomize-failed]");
+                return Exit::Error;
+            }
+            warnOnce(in, "randomize() cannot meet the constraints (" + names +
+                             "); it returns 0 and changes no variable [kirima-randomize-failed]");
+            temp(in.result) = {0, 0};
+            return Exit::Ret;
+        }
+        for (std::size_t v = 0; v < variables.size(); ++v) {
+            auto property = heapPlan().property(variables[v].object, variables[v].field);
+            if (!objectStatus(f, in, property.error)) return Exit::Error;
+            const W4 w{(*chosen)[v], 0};
+            if (!objectStatus(f, in, property.value.write({&w, 1}))) return Exit::Error;
+        }
+        temp(in.result) = {1, 0};
+        return Exit::Ret;
+    }
+
     Exit processInstruction(Frame& f, const sir::Instr& in) {
         const auto& ops = in.operands;
         if (in.op == Op::ProcessSelf) {

@@ -104,6 +104,10 @@ struct RunOptions {
     /// --seed: the default seed of $urandom, $urandom_range and randcase
     /// (SYSTEM_TASKS.md 13.2).
     std::uint64_t seed = 0;
+    /// --randomize-fail=error: a randomize() whose constraints cannot be met
+    /// ends the process as a run-time error of the design, instead of the
+    /// warning kirima-randomize-failed (CLI.md 2.3; UNSPECIFIED_BEHAVIOR.md K5).
+    bool randomizeFailError = false;
     /// --bounds-check=warn: report invalid array indices and packed
     /// selections once per source position without changing their values.
     bool boundsCheck = false;

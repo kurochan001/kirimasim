@@ -1,0 +1,210 @@
+// Copyright (c) 2026 The kirimasim Authors
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+// The evaluation of bound constraint rows and the exact choice of values
+// (UNSPECIFIED_BEHAVIOR.md K7, K8; 18.5.3, 18.5.9, 18.5.10, 18.5.13). The
+// counts of the distributions are checked against bounds of six standard
+// deviations of the binomial distribution the standard's rules give,
+// never against kirimasim's own outputs (RANDOMIZE_SPEC.md, the tests of
+// the distributions).
+
+#include <gtest/gtest.h>
+
+#include <cmath>
+#include <cstdint>
+#include <vector>
+
+#include "constraint_problem.h"
+
+namespace {
+using kirimasim::kernel::Rng;
+using namespace kirimasim::vm::detail;
+using CO = kirimasim::sir::ConstraintOp;
+using Kind = ConstraintNode::Kind;
+
+struct Builder {
+    ConstraintProblem p;
+    std::uint32_t add(ConstraintNode n) {
+        p.nodes.push_back(std::move(n));
+        return static_cast<std::uint32_t>(p.nodes.size() - 1);
+    }
+    std::uint32_t variable(std::uint32_t width, bool isSigned = false) {
+        p.variables.push_back({width, isSigned});
+        ConstraintNode n;
+        n.kind = Kind::Variable;
+        n.width = width;
+        n.isSigned = isSigned;
+        n.variable = static_cast<std::uint32_t>(p.variables.size() - 1);
+        return add(n);
+    }
+    std::uint32_t constant(std::uint32_t width, std::uint64_t value, bool isSigned = false) {
+        ConstraintNode n;
+        n.width = width;
+        n.isSigned = isSigned;
+        n.value = value;
+        return add(n);
+    }
+    std::uint32_t op(CO o, std::uint32_t width, std::vector<std::uint32_t> operands,
+                     bool isSigned = false) {
+        ConstraintNode n;
+        n.kind = Kind::Operation;
+        n.op = o;
+        n.width = width;
+        n.isSigned = isSigned;
+        n.operands = std::move(operands);
+        return add(n);
+    }
+    void require(std::uint32_t node, bool soft = false, std::uint64_t rank = 0) {
+        p.items.push_back({node, soft, rank});
+    }
+};
+
+// Bounds of six standard deviations around n*p.
+void expectNear(std::uint64_t count, std::uint64_t n, double probability) {
+    const double mean = static_cast<double>(n) * probability;
+    const double sd = std::sqrt(static_cast<double>(n) * probability * (1 - probability));
+    EXPECT_GE(static_cast<double>(count), mean - 6 * sd) << "probability " << probability;
+    EXPECT_LE(static_cast<double>(count), mean + 6 * sd) << "probability " << probability;
+}
+
+// 18.5.9 and 18.5.10's example: a 1-bit a, a 2-bit b and a -> (b == 0).
+ConstraintProblem implication(bool solveBefore) {
+    Builder b;
+    const auto a = b.variable(1);
+    const auto x = b.variable(2);
+    const auto zero = b.constant(2, 0);
+    b.require(b.op(CO::Implies, 1, {a, b.op(CO::Eq, 1, {x, zero})}));
+    if (solveBefore) b.p.orders.push_back({0, 1});
+    return b.p;
+}
+
+TEST(ConstraintProblem, EveryLegalCombinationIsAlikeWithoutSolveBefore) {
+    const auto p = implication(false);
+    Rng rng{12345};
+    std::uint64_t ones = 0;
+    const std::uint64_t n = 4000;
+    for (std::uint64_t i = 0; i < n; ++i) {
+        const auto v = chooseExact(p, rng);
+        if (!v) FAIL() << "no choice";
+        if ((*v)[0] == 1) {
+            ++ones;
+            EXPECT_EQ((*v)[1], 0U);
+        }
+    }
+    expectNear(ones, n, 1.0 / 5);
+}
+
+TEST(ConstraintProblem, SolveBeforeChoosesTheFirstVariableAmongItsValues) {
+    const auto p = implication(true);
+    Rng rng{777};
+    std::uint64_t ones = 0;
+    const std::uint64_t n = 4000;
+    for (std::uint64_t i = 0; i < n; ++i) {
+        const auto v = chooseExact(p, rng);
+        if (!v) FAIL() << "no choice";
+        ones += (*v)[0];
+    }
+    expectNear(ones, n, 1.0 / 2);
+}
+
+TEST(ConstraintProblem, DistWeightsTheValuesItHolds) {
+    // x dist {0 := 1, 1 := 3}, x a 2-bit variable: 0 with 1/4, 1 with 3/4.
+    Builder b;
+    const auto x = b.variable(2);
+    ConstraintNode dist;
+    dist.kind = Kind::Operation;
+    dist.op = CO::Dist;
+    dist.width = 1;
+    const auto zero = b.constant(2, 0), one = b.constant(2, 1);
+    const auto w1 = b.constant(32, 1), w3 = b.constant(32, 3);
+    dist.operands = {x, zero, zero, w1, one, one, w3};
+    dist.spread = {0, 0};
+    b.require(b.add(dist));
+    Rng rng{99};
+    std::uint64_t ones = 0;
+    const std::uint64_t n = 4000;
+    for (std::uint64_t i = 0; i < n; ++i) {
+        const auto v = chooseExact(b.p, rng);
+        if (!v) FAIL() << "no choice";
+        EXPECT_LE((*v)[0], 1U);
+        ones += (*v)[0];
+    }
+    expectNear(ones, n, 3.0 / 4);
+}
+
+TEST(ConstraintProblem, SoftItemsYieldToHardOnesAndToHigherRanks) {
+    Builder b;
+    const auto x = b.variable(4);
+    b.require(b.op(CO::Lt, 1, {x, b.constant(4, 8)}));
+    // soft x == 12 cannot hold with x < 8; soft x == 5 (rank 1) and soft
+    // x == 6 (rank 2) conflict: the higher rank is kept.
+    b.require(b.op(CO::Eq, 1, {x, b.constant(4, 12)}), true, 3);
+    b.require(b.op(CO::Eq, 1, {x, b.constant(4, 5)}), true, 1);
+    b.require(b.op(CO::Eq, 1, {x, b.constant(4, 6)}), true, 2);
+    Rng rng{1};
+    for (int i = 0; i < 20; ++i) {
+        const auto v = chooseExact(b.p, rng);
+        if (!v) FAIL() << "no choice";
+        EXPECT_EQ((*v)[0], 6U);
+    }
+}
+
+TEST(ConstraintProblem, AContradictionHasNoChoice) {
+    Builder b;
+    const auto x = b.variable(3);
+    b.require(b.op(CO::Lt, 1, {x, b.constant(3, 2)}));
+    b.require(b.op(CO::Gt, 1, {x, b.constant(3, 5)}));
+    Rng rng{5};
+    const auto before = rng.state;
+    EXPECT_FALSE(chooseExact(b.p, rng));
+    EXPECT_EQ(rng.state, before);  // Nothing was drawn.
+}
+
+TEST(ConstraintProblem, RowsFollowTheirWidthsSignsAndSmtLibDivision) {
+    Builder b;
+    const auto m = b.constant(4, 0xF, true);  // -1 at 4 bits
+    const auto two = b.constant(4, 2, true);
+    const auto zero = b.constant(4, 0, true);
+    const auto seven = b.constant(4, 7, true);
+    const auto lt = b.op(CO::Lt, 1, {m, two});                                  // signed: -1 < 2
+    const auto ltu = b.op(CO::Lt, 1, {b.constant(4, 0xF), b.constant(4, 2)});   // unsigned
+    const auto div0 = b.op(CO::Div, 4, {seven, zero}, true);                    // 7 / 0 = -1
+    const auto divn0 = b.op(CO::Div, 4, {m, zero}, true);                       // -1 / 0 = 1
+    const auto mod0 = b.op(CO::Mod, 4, {seven, zero}, true);                    // 7 % 0 = 7
+    const auto smod = b.op(CO::Mod, 4, {b.constant(4, 0x9, true), two}, true);  // -7 % 2 = -1
+    const auto udiv0 = b.op(CO::Div, 4, {b.constant(4, 5), b.constant(4, 0)});  // all ones
+    const auto sext = b.op(CO::SignExtend, 8, {m}, true);
+    const auto shr = b.op(CO::Shr, 4, {b.constant(4, 8), b.constant(4, 9)});
+    const auto ashr = b.op(CO::AShr, 4, {b.constant(4, 8, true), b.constant(4, 9)}, true);
+    const auto cat = b.op(CO::Concat, 8, {two, seven});
+    const auto ext = b.op(CO::Extract, 2, {cat});
+    b.p.nodes[ext].index = 3;
+    const auto inside = b.op(CO::Inside, 1, {m, b.constant(4, 0xE, true), two}, true);
+    std::vector<std::uint64_t> out;
+    evaluate(b.p, {}, out);
+    EXPECT_EQ(out[lt], 1U);
+    EXPECT_EQ(out[ltu], 0U);
+    EXPECT_EQ(out[div0], 0xFU);
+    EXPECT_EQ(out[divn0], 1U);
+    EXPECT_EQ(out[mod0], 7U);
+    EXPECT_EQ(out[smod], 0xFU);
+    EXPECT_EQ(out[udiv0], 0xFU);
+    EXPECT_EQ(out[sext], 0xFFU);
+    EXPECT_EQ(out[shr], 0U);
+    EXPECT_EQ(out[ashr], 0xFU);
+    EXPECT_EQ(out[cat], 0x27U);
+    EXPECT_EQ(out[ext], 0x0U);   // 0x27 = 0010'0111: bits 4..3 are 00.
+    EXPECT_EQ(out[inside], 1U);  // -1 in [-2:2]
+}
+
+TEST(ConstraintProblem, UniformIndicesCoverEveryValueAlike) {
+    Rng rng{2026};
+    std::vector<std::uint64_t> counts(3);
+    const std::uint64_t n = 6000;
+    for (std::uint64_t i = 0; i < n; ++i)
+        ++counts[uniformIndex(rng, 3)];
+    for (const auto c : counts)
+        expectNear(c, n, 1.0 / 3);
+}
+
+}  // namespace

@@ -50,6 +50,10 @@ bool Lowerer::randomProperty(const ast::ClassPropertySymbol& property, sir::Clas
                               "rand variable of this type in randomization");
         return false;
     }
+    if (type.isIntegral() && type.getBitWidth() > 64) {
+        noteRandomUnsupported(owner, property.location, "rand variable wider than 64 bits");
+        return false;
+    }
     return true;
 }
 
@@ -582,6 +586,7 @@ Row Lowerer::stateRow(const ast::Expression& e, ConstraintScope& scope) {
     const auto type = typeOf(*e.type, sl);
     if (!sir::isIntegral(type) || type.width == 0)
         constraintUnsupported(sl, "a value of this type in a constraint");
+    if (type.width > 64) constraintUnsupported(sl, "a value wider than 64 bits in a constraint");
     // A conversion of a value of the state is the value's row converted,
     // so that a field the conversion reads stays a field.
     if (e.kind == ast::ExpressionKind::Conversion) {
@@ -665,6 +670,8 @@ Row Lowerer::constraintRow(const ast::Expression& e, ConstraintScope& scope) {
     const auto type = typeOf(*e.type, sl);
     if (!sir::isIntegral(type) || type.width == 0)
         constraintUnsupported(sl, "an expression of this type in a constraint");
+    if (type.width > 64)
+        constraintUnsupported(sl, "an expression wider than 64 bits in a constraint");
     auto& d = design_;
     const auto truth = [&](Row r) {
         const auto t = rowType(d, r);

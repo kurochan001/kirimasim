@@ -1,0 +1,1 @@
+randomize_contradiction_error_method.sv:27: error: randomize() cannot meet the constraints (base::c) [kirima-randomize-failed] [$unit @ 0ns]

@@ -3471,6 +3471,27 @@ MUTANTS = [
      "src/front/lower_random.cpp",
      "    randomUnsupported_[owner.index()].emplace_back(sl, std::move(what));",
      "    static_cast<void>(owner);\n    reportConstraintUnsupported(sl, what);"),
+    # randomize() (tools/gen_randomize_matrix.py, tests/unit/constraint_problem_test.cpp).
+    ("vm: randomize() changes a variable whose rand_mode is off",
+     "src/vm/vm.cpp",
+     "                    if (!bit(modes, k)) continue;  // Inactive: a value of the state.",
+     "                    if (!bit(modes, k) && k > 64) continue;"),
+    ("vm: randomize() meets a block whose constraint_mode is off",
+     "src/vm/vm.cpp",
+     "                    if (active) blocks.push_back({o, info.value.identity, depth, &set, b});",
+     "                    if (active || depth < 1000) blocks.push_back({o, info.value.identity, depth, &set, b});"),
+    ("vm: constraint comparisons are unsigned",
+     "src/vm/constraint_problem.cpp",
+     "                const bool s = a.isSigned && operandNode(1).isSigned;",
+     "                const bool s = false && a.isSigned && operandNode(1).isSigned;"),
+    ("vm: dist weights are ignored",
+     "src/vm/constraint_problem.cpp",
+     "    if (same || !(total > 0) || !std::isfinite(total))",
+     "    if (same || total > 0 || !std::isfinite(total))"),
+    ("vm: solve before is ignored",
+     "src/vm/constraint_problem.cpp",
+     "    for (const auto v : firstVariables(p)) {",
+     "    for (const auto v : std::vector<std::uint32_t>(firstVariables(p).size() * 0)) {"),
 ]
 
 

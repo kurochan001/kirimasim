@@ -1,0 +1,1 @@
+randomize_contradiction_error_with.sv:38: error: randomize() cannot meet the constraints (with {...}) [kirima-randomize-failed] [top @ 0ns]

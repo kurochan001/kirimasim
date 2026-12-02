@@ -1,0 +1,1 @@
+randomize_handle_contradiction_method.sv:26:29: warning: randomize() cannot meet the constraints (base::c); it returns 0 and changes no variable [kirima-randomize-failed]
