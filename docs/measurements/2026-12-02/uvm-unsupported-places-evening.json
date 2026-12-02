@@ -1,0 +1,155 @@
+{
+ "stages": {
+  "0": {
+   "tests": 1,
+   "places": 11,
+   "exit_codes": [
+    2
+   ],
+   "first_blocker": "base/uvm_misc.svh:740:30: error: unsupported: streaming into this target (not implemented yet)",
+   "by_kind": {
+    "unsupported: system function randomize (not implemented yet)": 5,
+    "unsupported: container of unpacked structures used as a whole here (not implemented yet)": 1,
+    "unsupported: streaming into this target (not implemented yet)": 1,
+    "unsupported: automatic variable 'X' here (not implemented yet)": 1,
+    "unsupported: dynamic container value of this expression kind (not implemented yet)": 1,
+    "unsupported: unpacking this stream (not implemented yet)": 1,
+    "unsupported: streaming of a value of this type (not implemented yet)": 1
+   }
+  },
+  "1": {
+   "tests": 5,
+   "places": 11,
+   "exit_codes": [
+    2
+   ],
+   "first_blocker": "base/uvm_misc.svh:740:30: error: unsupported: streaming into this target (not implemented yet)",
+   "by_kind": {
+    "unsupported: system function randomize (not implemented yet)": 5,
+    "unsupported: container of unpacked structures used as a whole here (not implemented yet)": 1,
+    "unsupported: streaming into this target (not implemented yet)": 1,
+    "unsupported: automatic variable 'X' here (not implemented yet)": 1,
+    "unsupported: dynamic container value of this expression kind (not implemented yet)": 1,
+    "unsupported: unpacking this stream (not implemented yet)": 1,
+    "unsupported: streaming of a value of this type (not implemented yet)": 1
+   }
+  },
+  "2": {
+   "tests": 5,
+   "places": 11,
+   "exit_codes": [
+    2
+   ],
+   "first_blocker": "base/uvm_misc.svh:740:30: error: unsupported: streaming into this target (not implemented yet)",
+   "by_kind": {
+    "unsupported: system function randomize (not implemented yet)": 5,
+    "unsupported: container of unpacked structures used as a whole here (not implemented yet)": 1,
+    "unsupported: streaming into this target (not implemented yet)": 1,
+    "unsupported: automatic variable 'X' here (not implemented yet)": 1,
+    "unsupported: dynamic container value of this expression kind (not implemented yet)": 1,
+    "unsupported: unpacking this stream (not implemented yet)": 1,
+    "unsupported: streaming of a value of this type (not implemented yet)": 1
+   }
+  },
+  "3": {
+   "tests": 5,
+   "places": 11,
+   "exit_codes": [
+    2
+   ],
+   "first_blocker": "base/uvm_misc.svh:740:30: error: unsupported: streaming into this target (not implemented yet)",
+   "by_kind": {
+    "unsupported: system function randomize (not implemented yet)": 5,
+    "unsupported: container of unpacked structures used as a whole here (not implemented yet)": 1,
+    "unsupported: streaming into this target (not implemented yet)": 1,
+    "unsupported: automatic variable 'X' here (not implemented yet)": 1,
+    "unsupported: dynamic container value of this expression kind (not implemented yet)": 1,
+    "unsupported: unpacking this stream (not implemented yet)": 1,
+    "unsupported: streaming of a value of this type (not implemented yet)": 1
+   }
+  },
+  "4": {
+   "tests": 5,
+   "places": 12,
+   "exit_codes": [
+    2
+   ],
+   "first_blocker": "base/uvm_misc.svh:740:30: error: unsupported: streaming into this target (not implemented yet)",
+   "by_kind": {
+    "unsupported: system function randomize (not implemented yet)": 6,
+    "unsupported: container of unpacked structures used as a whole here (not implemented yet)": 1,
+    "unsupported: streaming into this target (not implemented yet)": 1,
+    "unsupported: automatic variable 'X' here (not implemented yet)": 1,
+    "unsupported: dynamic container value of this expression kind (not implemented yet)": 1,
+    "unsupported: unpacking this stream (not implemented yet)": 1,
+    "unsupported: streaming of a value of this type (not implemented yet)": 1
+   }
+  },
+  "5": {
+   "tests": 5,
+   "places": 11,
+   "exit_codes": [
+    2
+   ],
+   "first_blocker": "base/uvm_misc.svh:740:30: error: unsupported: streaming into this target (not implemented yet)",
+   "by_kind": {
+    "unsupported: system function randomize (not implemented yet)": 5,
+    "unsupported: container of unpacked structures used as a whole here (not implemented yet)": 1,
+    "unsupported: streaming into this target (not implemented yet)": 1,
+    "unsupported: automatic variable 'X' here (not implemented yet)": 1,
+    "unsupported: dynamic container value of this expression kind (not implemented yet)": 1,
+    "unsupported: unpacking this stream (not implemented yet)": 1,
+    "unsupported: streaming of a value of this type (not implemented yet)": 1
+   }
+  },
+  "6": {
+   "tests": 5,
+   "places": 13,
+   "exit_codes": [
+    2
+   ],
+   "first_blocker": "reg/uvm_reg_map.svh:68:55: error: unsupported: type 'struct{uvm_pkg::uvm_access_e kind;uvm_pkg::uvm_reg_addr_t addr;uvm_pkg::uvm_reg_data_t data;int n_bits;uvm_pkg::uvm_reg_byte_en_t byte_en;uvm_pkg::uvm_status_e status;}uvm_pkg::s$9' (not implemented yet)",
+   "by_kind": {
+    "unsupported: system function randomize (not implemented yet)": 5,
+    "unsupported: container of unpacked structures used as a whole here (not implemented yet)": 1,
+    "unsupported: streaming into this target (not implemented yet)": 1,
+    "unsupported: automatic variable 'X' here (not implemented yet)": 1,
+    "unsupported: system task rand_mode (not implemented yet)": 1,
+    "unsupported: dynamic container value of this expression kind (not implemented yet)": 1,
+    "unsupported: type 'X' (not implemented yet)": 1,
+    "unsupported: unpacking this stream (not implemented yet)": 1,
+    "unsupported: streaming of a value of this type (not implemented yet)": 1
+   }
+  }
+ },
+ "all": {
+  "places": 14,
+  "by_kind": {
+   "unsupported: system function randomize (not implemented yet)": 6,
+   "unsupported: automatic variable 'X' here (not implemented yet)": 1,
+   "unsupported: system task rand_mode (not implemented yet)": 1,
+   "unsupported: container of unpacked structures used as a whole here (not implemented yet)": 1,
+   "unsupported: type 'X' (not implemented yet)": 1,
+   "unsupported: streaming of a value of this type (not implemented yet)": 1,
+   "unsupported: unpacking this stream (not implemented yet)": 1,
+   "unsupported: streaming into this target (not implemented yet)": 1,
+   "unsupported: dynamic container value of this expression kind (not implemented yet)": 1
+  }
+ },
+ "place_list": [
+  "base/uvm_factory.svh:2260:3: error: unsupported: container of unpacked structures used as a whole here (not implemented yet)",
+  "base/uvm_misc.svh:740:30: error: unsupported: streaming into this target (not implemented yet)",
+  "base/uvm_queue.svh:233:29: error: unsupported: automatic variable 'queue' here (not implemented yet)",
+  "reg/sequences/uvm_mem_access_seq.svh:131:17: error: unsupported: system function randomize (not implemented yet)",
+  "reg/sequences/uvm_reg_mem_shared_access_seq.svh:163:15: error: unsupported: system function randomize (not implemented yet)",
+  "reg/sequences/uvm_reg_mem_shared_access_seq.svh:325:17: error: unsupported: system function randomize (not implemented yet)",
+  "reg/uvm_reg_field.svh:699:5: error: unsupported: system task rand_mode (not implemented yet)",
+  "reg/uvm_reg_map.svh:2160:16: error: unsupported: dynamic container value of this expression kind (not implemented yet)",
+  "reg/uvm_reg_map.svh:68:55: error: unsupported: type 'struct{uvm_pkg::uvm_access_e kind;uvm_pkg::uvm_reg_addr_t addr;uvm_pkg::uvm_reg_data_t data;int n_bits;uvm_pkg::uvm_reg_byte_en_t byte_en;uvm_pkg::uvm_status_e status;}uvm_pkg::s$9' (not implemented yet)",
+  "seq/uvm_sequencer_base.svh:1474:39: error: unsupported: system function randomize (not implemented yet)",
+  "seq/uvm_sequencer_param_base.svh:313:12: error: unsupported: system function randomize (not implemented yet)",
+  "tests/uB/test_sequence_macro_do_creates_randomizes_and_sends_item.sv:73:0: error: unsupported: system function randomize (not implemented yet)",
+  "tlm2/uvm_tlm2_generic_payload.svh:591:0: error: unsupported: unpacking this stream (not implemented yet)",
+  "tlm2/uvm_tlm2_generic_payload.svh:621:0: error: unsupported: streaming of a value of this type (not implemented yet)"
+ ]
+}

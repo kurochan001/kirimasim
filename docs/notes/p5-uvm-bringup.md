@@ -60,20 +60,35 @@ The stage table of kirimasim-uvm-tests lists associative arrays indexed by class
 
 Since one run reports every unsupported declaration it reaches ([proposal](p5-unsupported-declarations-proposal.md)), the ledger also counts the distinct places in the library that each stage's short set meets, by mechanism. A place is counted once per stage; the stages overlap.
 
-| Stage | Places | Waits on instance properties | `randomize` and `rand_mode` | References to class properties and entries | Streaming | Other |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 0 | 29 | 11 | 4 | 5 | 3 | 6 |
-| 1 | 29 | 11 | 4 | 5 | 3 | 6 |
-| 2 | 29 | 11 | 4 | 5 | 3 | 6 |
-| 3 | 29 | 11 | 4 | 5 | 3 | 6 |
-| 4 | 30 | 11 | 5 | 5 | 3 | 6 |
-| 5 | 29 | 11 | 4 | 5 | 3 | 6 |
-| 6 | 31 | 11 | 5 | 5 | 3 | 7 |
-| All stages | 32 | 11 | 6 | 5 | 3 | 7 |
+| Stage | Places | `randomize` and `rand_mode` | Streaming | Containers of structures |
+| --- | ---: | ---: | ---: | ---: |
+| 0 | 11 | 5 | 4 | 2 |
+| 1 | 11 | 5 | 4 | 2 |
+| 2 | 11 | 5 | 4 | 2 |
+| 3 | 11 | 5 | 4 | 2 |
+| 4 | 12 | 6 | 4 | 2 |
+| 5 | 11 | 5 | 4 | 2 |
+| 6 | 13 | 6 | 4 | 3 |
+| All stages | 14 | 7 | 4 | 3 |
 
-Measured on 2026-12-02 after the afternoon's P5.1 mechanisms ([record](../measurements/2026-12-02/uvm-unsupported-places-afternoon.json)): `$cast` to enumerations and into class properties, `$typename` of classes, `foreach` over strings, the array locator methods, `%p` of class handles, equality of queues and dynamic arrays, whole copies and conditionals of structures, time literals, event assignment into class properties, and the fix of comparing a derived with a base handle. The "instance class property outside a method" places are all waits (`wait (...)`, `@...`) on fields of objects, which need the monitors of object fields that SCHEDULER_SPEC 9.5 plans for P5. "Other" is single places: sorting with method-call keys, `%p` and `find` of a container of structures, a struct-typed `ref` queue argument, `$swrite` of a class handle, and one cast of a stream to a queue.
+Measured on 2026-12-02 in the evening ([record](../measurements/2026-12-02/uvm-unsupported-places-evening.json)), after [references to class properties](p5-property-ref-arguments-proposal.md), class handles that no format specifier takes ([proposal](p5-display-handles-proposal.md)), [waits on fields of objects](p5-object-field-waits-proposal.md), `$cast` into container elements (a fix), and [ordering keys that call functions](p5-ordering-keys-proposal.md). `randomize` and `rand_mode` belong to P5.3 (constrained randomization, with the solver chosen before its work item 4). Streaming is the packing of dynamically sized operands and targets (11.4.14.4, 6.24.3): a queue of strings into a string, a dynamic array of bits into and out of an integral, and a stream cast to a queue type. Containers of structures are `find` on a queue of structures, `%p` of a queue of structures, and a queue of structures as a `ref` argument.
 
 ### History
+
+- **2026-12-02, after the afternoon's mechanisms:** the table of everything each stage met before the evening's ([record](../measurements/2026-12-02/uvm-unsupported-places-afternoon.json)):
+
+  | Stage | Places | Waits on instance properties | `randomize` and `rand_mode` | References to class properties and entries | Streaming | Other |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+  | 0 | 29 | 11 | 4 | 5 | 3 | 6 |
+  | 1 | 29 | 11 | 4 | 5 | 3 | 6 |
+  | 2 | 29 | 11 | 4 | 5 | 3 | 6 |
+  | 3 | 29 | 11 | 4 | 5 | 3 | 6 |
+  | 4 | 30 | 11 | 5 | 5 | 3 | 6 |
+  | 5 | 29 | 11 | 4 | 5 | 3 | 6 |
+  | 6 | 31 | 11 | 5 | 5 | 3 | 7 |
+  | All stages | 32 | 11 | 6 | 5 | 3 | 7 |
+
+  Measured on 2026-12-02 after the afternoon's P5.1 mechanisms ([record](../measurements/2026-12-02/uvm-unsupported-places-afternoon.json)): `$cast` to enumerations and into class properties, `$typename` of classes, `foreach` over strings, the array locator methods, `%p` of class handles, equality of queues and dynamic arrays, whole copies and conditionals of structures, time literals, event assignment into class properties, and the fix of comparing a derived with a base handle. The "instance class property outside a method" places are all waits (`wait (...)`, `@...`) on fields of objects, which need the monitors of object fields that SCHEDULER_SPEC 9.5 plans for P5. "Other" is single places: sorting with method-call keys, `%p` and `find` of a container of structures, a struct-typed `ref` queue argument, `$swrite` of a class handle, and one cast of a stream to a queue.
 
 - **2026-12-02, after associative arrays as values:** the table of everything each stage met before the afternoon's mechanisms ([record](../measurements/2026-12-02/uvm-unsupported-places-after-associative-values.json)):
 
@@ -152,4 +167,4 @@ Measured on 2026-12-02 after the afternoon's P5.1 mechanisms ([record](../measur
 
 ## What comes next
 
-The first blocker of stages 0 to 5 is still the streaming of a queue of strings, and of stage 6 a queue of structures as a `ref` argument. By the number of places the next mechanisms are waits on fields of objects (11; the monitors of object fields of SCHEDULER_SPEC 9.5, which need kernel and VM work), `randomize` and `rand_mode` (6; the solver of P5's later stage), and references to class properties and to entries of a class type (5); each is a proposal of its own, in the order of the [P5 plan](p5-plan.md#work-order).
+The first blocker of stages 0 to 5 is still the streaming of a queue of strings, and of stage 6 a queue of structures as a `ref` argument. Of the 14 places left, 7 are `randomize` and `rand_mode`, which wait for P5.3; the P5.1 mechanisms left are the streaming of dynamically sized data (4; it needs a rule for the run-time errors of 11.4.14, for which SIR has no instruction yet) and containers of structures as arguments, as values of locator methods and under `%p` (3). Each is a proposal of its own, in the order of the [P5 plan](p5-plan.md#work-order).
