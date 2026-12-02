@@ -196,10 +196,12 @@ op MailboxNotify mailbox.notify None Next Custom Other External
 op DesignError design.error None Next Custom Other Local
 op ObjectRandstate object.randstate Required Next Custom Other Local
 op ObjectRandstateSet object.randstate.set None Next Custom Other External
+op Randomize randomize Required Next Custom Other External
+op RandomizeVars randomize.vars Required Next Custom Other External
 
-# record struct tag ordered-members (~ means derived)
+# record struct tag ordered-members (~ means derived, ? optional)
 # variant struct kind tag ordered-members
-record Design design timePrecision sources instances types patterns slots names constants subroutines processes numScopes dumpScopes dumpVars foreignObjects foreignArguments nbaLayouts strengthNodes strengthOrigins modulePaths strengthEdges clockingBlocks sampledInputs interfaces classes virtualSlots condXInstrumentation initValuesInstrumentation foreignReflection
+record Design design timePrecision sources instances types patterns slots names constants subroutines processes numScopes dumpScopes dumpVars foreignObjects foreignArguments nbaLayouts strengthNodes strengthOrigins modulePaths strengthEdges clockingBlocks sampledInputs interfaces classes virtualSlots ?constraintExprs ?constraintSets condXInstrumentation initValuesInstrumentation foreignReflection
 record Instance instance scopeName definition parent kind
 record TypeEntry typeEntry kind name value items fields element dims inputs sequential rows initial maxElements fixedRow keyLayout keyParts
 record InterfaceSpecialization interfaceSpecialization definition specialization instances members
@@ -238,11 +240,17 @@ record TimeScale timeScale unit precision
 record ActivationInfo activation scopes root extents inheritCaptures
 record ActivationScope activationScope parent fields
 record ImplicitContainerBinding implicitContainer slot type
-record ClassDescriptor classDescriptor name scope base interfaces fields statics constructor virtualMethods abstract interfaceClass final weakTarget loc
-record ClassField classField name type dims declType constant hasInitializer
+record ClassDescriptor classDescriptor name scope base interfaces fields statics constructor virtualMethods abstract interfaceClass final weakTarget ?constraints loc
+record ClassField classField name type dims declType constant hasInitializer ?random
 record ClassStatic classStatic name slot
 record ClassParameter classParameter dir type dims declType refStatic
 record VirtualSlot virtualSlot name declaring kind result parameters mayWait
+record ClassFieldId classFieldId declaring index
+record ConstraintExpr constraintExpr kind type constant path index slot op operands spread
+record ConstraintItem constraintItem expr soft priority
+record ConstraintBlock constraintBlock name modeBit items
+record ConstraintOrder constraintOrder before after
+record ConstraintSet constraintSet owner base randModeField constraintModeField variables references blocks orders
 record ForeignObject foreignObject name scope leafName scopeKind slot location scale left right integer scalar netWritable
 record ForeignArgument foreignArgument site argument left right scalar integer
 record StrengthRange strengthRange lo hi
@@ -271,6 +279,7 @@ variant Operand Operand::Kind::StrengthOrigin strengthOrigin id
 variant Operand Operand::Kind::StrengthEdge strengthEdge id
 variant Operand Operand::Kind::Class class id
 variant Operand Operand::Kind::VirtualSlot virtualSlot id
+variant Operand Operand::Kind::ConstraintSet constraintSet id
 variant Operand Operand::Kind::Slot slot id edge firstElem numElems lsb width
 variant Operand Operand::Kind::Frame frame id lsb width
 variant Operand Operand::Kind::Subroutine subroutine id edge

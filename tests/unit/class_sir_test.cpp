@@ -1010,3 +1010,161 @@ TEST(ClassSir, ForkCapturesRetainReceiverRightsThroughTheLexicalOwnershipGraph) 
 }
 
 }  // namespace
+
+// SIR_SPEC.md 5.11: a class with a rand field, its hidden mode fields and a
+// constraint set; the expression table, the instruction, the verifier's
+// checks and the text form (optional fields written only when set).
+namespace {
+struct RandomFixture : Fixture {
+    ConstraintExprId row(ConstraintExpr e) {
+        const ConstraintExprId id{static_cast<std::uint32_t>(d.constraintExprs.size())};
+        d.constraintExprs.push_back(std::move(e));
+        return id;
+    }
+    ConstId value(Type type, std::uint64_t v) {
+        Constant c;
+        c.type = type;
+        c.aWords = {v};
+        if (isFourState(type)) c.bWords = {0};
+        const ConstId id{static_cast<std::uint32_t>(d.constants.size())};
+        d.constants.push_back(std::move(c));
+        return id;
+    }
+    RandomFixture() : Fixture(u2(8)) {
+        auto& cls = d.classes[4];  // "Other": rand byte, then the two mode fields.
+        cls.fields = {{"count", u2(8)}, {"$rand_mode", u2(1)}, {"$constraint_mode", u2(1)}};
+        cls.fields[0].random = true;
+        ConstraintExpr count;
+        count.kind = ConstraintExpr::Kind::Random;
+        count.type = u2(8);
+        count.path = {{ClassId{4}, 0}};
+        const auto variable = row(count);
+        ConstraintExpr limit;
+        limit.kind = ConstraintExpr::Kind::Constant;
+        limit.type = u2(8);
+        limit.constant = value(u2(8), 10);
+        const auto ten = row(limit);
+        ConstraintExpr less;
+        less.kind = ConstraintExpr::Kind::Operation;
+        less.type = u2(1);
+        less.op = ConstraintOp::Lt;
+        less.operands = {variable, ten};
+        const auto condition = row(less);
+        ConstraintSet set;
+        set.owner = ClassId{4};
+        set.randModeField = 1;
+        set.constraintModeField = 2;
+        set.variables = {0};
+        set.blocks = {{"small", 0, {{condition}}}};
+        d.constraintSets.push_back(set);
+        cls.constraints = ConstraintSetId{0};
+        d.slots.push_back({"top.other", classType(ClassId{4})});
+        d.processes[0].writes.push_back({SlotId{2}});
+    }
+    void randomize(std::vector<Operand> extra = {}) {
+        const auto handle = emit(Op::Load, classType(ClassId{4}), {Operand::slot(SlotId{2})});
+        std::vector<Operand> ops{Operand::constraintSet(kNone), handle};
+        ops.insert(ops.end(), extra.begin(), extra.end());
+        emit(Op::Randomize, s2(32), std::move(ops));
+    }
+};
+}  // namespace
+
+TEST(ClassSir, ConstraintSetsVerifyAndRoundTrip) {
+    RandomFixture f;
+    f.randomize();
+    EXPECT_EQ(errors(f.d), "");
+    const auto verified = verifyDesign(std::move(f.d));
+    ASSERT_TRUE(verified.verified);
+    const auto text = print1(*verified.verified);
+    ASSERT_TRUE(text);
+    EXPECT_NE(text->find("constraintSets="), std::string::npos);
+    EXPECT_NE(text->find("random=true"), std::string::npos);
+    const auto parsed = parse1(*text);
+    ASSERT_TRUE(parsed.verified);
+    const auto& design = parsed.verified->design();
+    ASSERT_EQ(design.constraintSets.size(), 1U);
+    EXPECT_EQ(design.constraintSets[0].blocks[0].name, "small");
+    EXPECT_TRUE(design.classes[4].fields[0].random);
+    EXPECT_EQ(print1(*parsed.verified), text);
+}
+
+// Without randomization the optional fields are not written, so no
+// existing document changes (SIR_SPEC.md 1).
+TEST(ClassSir, DesignsWithoutRandomizationWriteNoConstraintFields) {
+    Fixture f;
+    const auto verified = verifyDesign(std::move(f.d));
+    ASSERT_TRUE(verified.verified);
+    const auto text = print1(*verified.verified);
+    ASSERT_TRUE(text);
+    for (const auto* field : {"constraintExprs=", "constraintSets=", "random=", "constraints="})
+        EXPECT_EQ(text->find(field), std::string::npos) << field;
+}
+
+TEST(ClassSir, ConstraintTablesRejectMalformedRows) {
+    {
+        RandomFixture f;  // An operand that is not an earlier row.
+        f.d.constraintExprs[2].operands[1] = ConstraintExprId{5};
+        EXPECT_NE(errors(f.d).find("earlier rows"), std::string::npos) << errors(f.d);
+    }
+    {
+        RandomFixture f;  // A comparison of two widths.
+        f.d.constraintExprs[1].type = u2(16);
+        f.d.constants.back().type = u2(16);
+        EXPECT_NE(errors(f.d).find("comparison"), std::string::npos) << errors(f.d);
+    }
+    {
+        RandomFixture f;  // A random variable that is not rand.
+        f.d.classes[4].fields[0].random = false;
+        f.d.constraintSets[0].variables.clear();
+        EXPECT_NE(errors(f.d).find("rand field"), std::string::npos) << errors(f.d);
+    }
+    {
+        RandomFixture f;  // A mode field one bit too wide.
+        f.d.classes[4].fields[1].type = u2(2);
+        EXPECT_NE(errors(f.d).find("mode fields"), std::string::npos) << errors(f.d);
+    }
+    {
+        RandomFixture f;  // An item that is not a condition.
+        f.d.constraintSets[0].blocks[0].items[0].expr = ConstraintExprId{0};
+        EXPECT_NE(errors(f.d).find("condition row"), std::string::npos) << errors(f.d);
+    }
+    {
+        RandomFixture f;  // A class naming another set.
+        f.d.classes[1].constraints = ConstraintSetId{0};
+        EXPECT_NE(errors(f.d).find("constraint set must name it"), std::string::npos)
+            << errors(f.d);
+    }
+}
+
+TEST(ClassSir, RandomizeNeedsAnInlineSetAClassValueAndArgumentsOfTheirTypes) {
+    {
+        RandomFixture f;  // A class set is not an inline set.
+        f.randomize();
+        auto& code = f.d.processes[0].blocks[0].instrs;
+        for (auto& in : code)
+            if (in.op == Op::Randomize) in.operands[0] = Operand::constraintSet(ConstraintSetId{0});
+        EXPECT_NE(errors(f.d).find("inline set"), std::string::npos) << errors(f.d);
+    }
+    {
+        RandomFixture f;  // An inline set reading argument 0 as a byte.
+        ConstraintExpr argument;
+        argument.kind = ConstraintExpr::Kind::Argument;
+        argument.type = u2(8);
+        const auto arg = f.row(argument);
+        ConstraintExpr equal;
+        equal.kind = ConstraintExpr::Kind::Operation;
+        equal.type = u2(1);
+        equal.op = ConstraintOp::Eq;
+        equal.operands = {ConstraintExprId{0}, arg};
+        const auto condition = f.row(equal);
+        ConstraintSet inline_;
+        inline_.blocks = {{"", 0, {{condition}}}};
+        f.d.constraintSets.push_back(inline_);
+        f.randomize({f.constant(u2(16), 3)});
+        auto& code = f.d.processes[0].blocks[0].instrs;
+        for (auto& in : code)
+            if (in.op == Op::Randomize) in.operands[0] = Operand::constraintSet(ConstraintSetId{1});
+        EXPECT_NE(errors(f.d).find("another type"), std::string::npos) << errors(f.d);
+    }
+}

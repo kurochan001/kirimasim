@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 #include "kirimasim/sir/verify.h"
+#include "kirimasim/sir/constraints.h"
 
 #include <algorithm>
 #include <array>
@@ -2103,6 +2104,52 @@ private:
                 if (waits) continuation();
                 break;
             }
+            case Op::Randomize:
+            case Op::RandomizeVars: {
+                // SIR_SPEC.md 5.11: a set, the object or the references, then
+                // the values the set's Argument rows read; result s2<32>.
+                if (rt != s2(32)) bad("gives s2<32>");
+                if (ops.empty() || ops[0].kind != Operand::Kind::ConstraintSet) {
+                    bad("needs a constraint set");
+                    break;
+                }
+                const auto setId = ConstraintSetId{ops[0].id};
+                const bool none = setId == kNone;
+                if (!none && ops[0].id >= d_.constraintSets.size()) {
+                    bad("constraint set out of range");
+                    break;
+                }
+                const ConstraintSet* set = none ? nullptr : &d_.constraintSets[ops[0].id];
+                std::size_t first = 1;
+                if (in.op == Op::Randomize) {
+                    if (set != nullptr && set->owner != kNone) bad("an inline set has no class");
+                    if (ops.size() < 2 || !isValue(1) || !isClass(ty(1))) {
+                        bad("needs a class value");
+                        break;
+                    }
+                    first = 2;
+                } else {
+                    if (set == nullptr || set->owner != kNone) {
+                        bad("needs a variable set");
+                        break;
+                    }
+                    first = 1 + set->references;
+                    if (ops.size() < first) {
+                        bad("needs a reference per variable");
+                        break;
+                    }
+                    for (std::size_t k = 1; k < first; ++k)
+                        if (!isValue(k) || ty(k).kind != TypeKind::Ref)
+                            bad("variables are references");
+                }
+                bool ok = true;
+                const auto want = randomizeArguments(d_, setId, ops.size() - first, ok);
+                if (!ok) bad("the set's arguments do not match the operands");
+                for (std::size_t k = first; k < ops.size(); ++k)
+                    if (!isValue(k) || (want[k - first] != voidType() && ty(k) != want[k - first]))
+                        bad("an argument has another type than the set reads");
+                break;
+            }
             case Op::DesignError:
                 // SIR_SPEC.md 5.10: one text operand, the message.
                 if (!nOps(1)) break;
@@ -3744,6 +3791,9 @@ private:
 
 std::vector<VerifyError> verify(const Design& design) {
     auto errors = Verifier(design).run();
+    auto constraints = verifyConstraints(design);
+    errors.insert(errors.end(), std::make_move_iterator(constraints.begin()),
+                  std::make_move_iterator(constraints.end()));
     auto activation = verifyActivationScopes(design);
     errors.insert(errors.end(), std::make_move_iterator(activation.begin()),
                   std::make_move_iterator(activation.end()));

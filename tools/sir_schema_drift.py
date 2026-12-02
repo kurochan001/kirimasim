@@ -124,7 +124,7 @@ def inventory_differences(entries: list, enum: list, names: dict, label: str) ->
 # can coexist with a top-level `type` record. Each variant tag carries its kind.
 ROW_PATTERNS = {
     "RECORD": re.compile(r'(\w+),\s*"([^"\s]+)"'),
-    "FIELD": re.compile(r"(\w+),\s*(\w+),\s*(value|derived)"),
+    "FIELD": re.compile(r"(\w+),\s*(\w+),\s*(value|derived|optional)"),
     "KIND": re.compile(r'(\w+),\s*(\w+(?:::\w+)+),\s*"([^"\s]+)"'),
     "KIND_FIELD": re.compile(r"(\w+),\s*(\w+(?:::\w+)+),\s*(\w+)"),
 }

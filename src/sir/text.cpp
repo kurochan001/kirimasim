@@ -104,6 +104,8 @@ std::string operandText(const Design& d, const Operand& o) {
         case Operand::Kind::ClassField:
             return "!c" + std::to_string(o.id) + ".field" + std::to_string(o.member);
         case Operand::Kind::VirtualSlot: return "!v" + std::to_string(o.id);
+        case Operand::Kind::ConstraintSet:
+            return o.id == kNone ? std::string("!k-") : "!k" + std::to_string(o.id);
     }
     return "?";
 }

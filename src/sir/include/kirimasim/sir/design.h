@@ -54,6 +54,10 @@ struct StrengthEdgeTag;
 using StrengthEdgeId = Id<StrengthEdgeTag>;
 struct VirtualSlotTag;
 using VirtualSlotId = Id<VirtualSlotTag>;
+struct ConstraintExprTag;
+using ConstraintExprId = Id<ConstraintExprTag>;
+struct ConstraintSetTag;
+using ConstraintSetId = Id<ConstraintSetTag>;
 struct ClassFieldId {
     ClassId declaring;
     std::uint32_t index = 0;
@@ -313,6 +317,7 @@ struct Operand {
         Class,           ///< A class descriptor (!cN).
         ClassField,      ///< A declaring class and its own field (!cN.fieldK).
         VirtualSlot,     ///< A design-wide virtual method signature (!vN).
+        ConstraintSet,   ///< A constraint set (!kN; SIR_SPEC.md 5.11).
     };
     Kind kind = Kind::Temp;
     Edge edge = Edge::Any;  ///< An item of wait.event: the edge to wait for.
@@ -379,6 +384,7 @@ struct Operand {
         return o;
     }
     static Operand virtualSlot(VirtualSlotId id) { return of(Kind::VirtualSlot, id.index()); }
+    static Operand constraintSet(ConstraintSetId id) { return of(Kind::ConstraintSet, id.index()); }
     static Operand str(std::string s) {
         Operand o = of(Kind::Text, 0);
         o.text = std::move(s);
@@ -779,6 +785,7 @@ struct ClassField {
     TypeId declType = kNone;  ///< Declared type of one element; dimensions are separate.
     bool constant = false;
     bool hasInitializer = false;
+    bool random = false;  ///< Declared `rand` (SIR_SPEC.md 5.11).
 };
 struct ClassParameter {
     Direction dir = Direction::Input;
@@ -815,7 +822,96 @@ struct ClassDescriptor {
     bool interfaceClass = false;
     bool final = false;
     ClassId weakTarget = kNone;
+    ConstraintSetId constraints = kNone;  ///< Its constraint set (SIR_SPEC.md 5.11).
     SourceLoc loc;
+};
+
+/// The operators of constraint expressions (SIR_SPEC.md 5.11), at fixed
+/// widths: comparisons and division are signed when their operands' types
+/// are. Inside's operands are the subject, then a low and a high bound per
+/// item; dist's add a weight per item, with `spread` 1 for `:/`.
+enum class ConstraintOp : std::uint8_t {
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Mod,
+    And,
+    Or,
+    Xor,
+    Not,
+    Shl,
+    Shr,
+    AShr,
+    Eq,
+    Ne,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+    BoolAnd,
+    BoolOr,
+    BoolNot,
+    Implies,
+    Conditional,
+    Extract,
+    Concat,
+    ZeroExtend,
+    SignExtend,
+    Inside,
+    Dist,
+};
+
+/// A row of the design's table of constraint expressions (SIR_SPEC.md 5.11).
+struct ConstraintExpr {
+    enum class Kind : std::uint8_t {
+        Constant,   ///< constant
+        Random,     ///< a random variable: `path` from the object, or variable `index`
+        Argument,   ///< the instruction's extra operand `index`
+        Field,      ///< a field of the object tree that is not random: `path`
+        Slot,       ///< a static variable
+        Operation,  ///< `op` over `operands`
+    };
+    Kind kind = Kind::Constant;
+    Type type;  ///< Integral; a condition is u2<1>.
+    ConstId constant = kNone;
+    std::vector<ClassFieldId> path;  ///< `rand` handle fields followed, then the field.
+    std::uint32_t index = 0;         ///< A variable or argument number; Extract's low bit.
+    SlotId slot = kNone;
+    ConstraintOp op = ConstraintOp::Add;
+    std::vector<ConstraintExprId> operands;
+    std::vector<std::uint32_t> spread;  ///< Dist: per item, 1 for `:/`, 0 for `:=`.
+};
+
+/// An item of a constraint block: a condition, soft or not; among soft
+/// items a higher priority wins (18.5.13).
+struct ConstraintItem {
+    ConstraintExprId expr = kNone;
+    bool soft = false;
+    std::uint32_t priority = 0;
+};
+struct ConstraintBlock {
+    std::string name;
+    std::uint32_t modeBit = 0;  ///< Its bit in the owner's `$constraint_mode`.
+    std::vector<ConstraintItem> items;
+};
+/// `solve before ... after`: two random-variable rows.
+struct ConstraintOrder {
+    ConstraintExprId before = kNone;
+    ConstraintExprId after = kNone;
+};
+/// The constraint set of a class, an inline `with`, or `std::randomize`.
+struct ConstraintSet {
+    ClassId owner = kNone;  ///< kNone for an inline or a variable set.
+    ConstraintSetId base = kNone;
+    /// The owner's hidden fields (field indices of the owner): one bit per
+    /// random variable it declares, one per block it declares.
+    std::uint32_t randModeField = 0;
+    std::uint32_t constraintModeField = 0;
+    std::vector<std::uint32_t> variables;  ///< The owner's random fields, in order.
+    std::uint32_t references = 0;          ///< A variable set: how many variables.
+    std::vector<ConstraintBlock> blocks;
+    std::vector<ConstraintOrder> orders;
 };
 
 /// The kind of a scope of the dump table (WAVEFORM.md 2).
@@ -919,6 +1015,8 @@ struct Design {
     std::vector<InterfaceSpecialization> interfaces;
     std::vector<ClassDescriptor> classes;
     std::vector<VirtualSlot> virtualSlots;
+    std::vector<ConstraintExpr> constraintExprs;
+    std::vector<ConstraintSet> constraintSets;
 
     /// Optional information requested from the producer when it lowered this design.
     bool condXInstrumentation = false;

@@ -962,6 +962,8 @@ separate policy change.
 | `DesignError` / `design.error` | the text of the error | none | no | no | ends the run with a design error at its position | 5.10 (P5.1); Verifier::checkInstr, [P5.1 dynamic streaming](p5-dynamic-streaming-proposal.md) |
 | `ObjectRandstate` / `object.randstate` | class value | string | no | no | the state of the object's generator, 16 lowercase hexadecimal digits | RANDOMIZE_SPEC (P5.3); checkClassInstr, [P5.3 randomization](p5-randomization-proposal.md) |
 | `ObjectRandstateSet` / `object.randstate.set` | class value, string | none | no | no | sets the state from such a string, or warns and keeps it | RANDOMIZE_SPEC (P5.3); checkClassInstr, [P5.3 randomization](p5-randomization-proposal.md) |
+| `Randomize` / `randomize` | constraint set (`!kN` or `!k-`), class value, state values | s2<32> | no | no | randomizes the object's dynamic class with the inline set; 1, or 0 leaving it | 5.11 (P5.3); Verifier::checkInstr, [P5.3 SIR](p5-randomization-sir-proposal.md) |
+| `RandomizeVars` / `randomize.vars` | variable set, references, state values | s2<32> | no | no | `std::randomize` of the referenced variables | 5.11 (P5.3); Verifier::checkInstr, [P5.3 SIR](p5-randomization-sir-proposal.md) |
 
 ## Appendix B. Complete kernel API inventory and additions
 

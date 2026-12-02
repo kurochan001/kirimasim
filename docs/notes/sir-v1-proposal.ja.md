@@ -802,6 +802,8 @@ SIRの待ち境界にならずに呼び出し先を実行できます。
 | `DesignError` / `design.error` | エラーの文言 | なし | いいえ | いいえ | その位置での設計のエラーで実行を終える | 5.10（P5.1）; Verifier::checkInstr、[P5.1 動的なストリーミング](p5-dynamic-streaming-proposal.ja.md) |
 | `ObjectRandstate` / `object.randstate` | クラスの値 | 文字列 | いいえ | いいえ | オブジェクトの生成器の状態、16 桁の小文字の 16 進 | RANDOMIZE_SPEC（P5.3）; checkClassInstr、[P5.3 ランダム化](p5-randomization-proposal.ja.md) |
 | `ObjectRandstateSet` / `object.randstate.set` | クラスの値、文字列 | なし | いいえ | いいえ | そのような文字列から状態を設定する。ほかのものなら警告して保つ | RANDOMIZE_SPEC（P5.3）; checkClassInstr、[P5.3 ランダム化](p5-randomization-proposal.ja.md) |
+| `Randomize` / `randomize` | 制約の集合（`!kN` か `!k-`）、クラスの値、状態の値 | s2<32> | いいえ | いいえ | オブジェクトの動的なクラスをその場の集合とともにランダム化する。1、または変えずに 0 | 5.11（P5.3）; Verifier::checkInstr、[P5.3 SIR](p5-randomization-sir-proposal.ja.md) |
+| `RandomizeVars` / `randomize.vars` | 変数の集合、参照、状態の値 | s2<32> | いいえ | いいえ | 参照する変数の `std::randomize` | 5.11（P5.3）; Verifier::checkInstr、[P5.3 SIR](p5-randomization-sir-proposal.ja.md) |
 
 ## 付録B. カーネルAPI全件と追加案
 

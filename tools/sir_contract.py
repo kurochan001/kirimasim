@@ -36,14 +36,14 @@ def snapshot(schema: Path) -> str:
             raise ValueError("format 1 requires seven columns for every opcode")
         lines.append("op " + " ".join(args))
 
-    lines += ["", "# record struct tag ordered-members (~ means derived)",
+    lines += ["", "# record struct tag ordered-members (~ means derived, ? optional)",
               "# variant struct kind tag ordered-members"]
     members, variants = {}, {}
     for tag, args in records((schema / "records.def").read_text(encoding="utf-8")):
         if tag == "RECORD":
             members[args[0]] = [args[1]]
         elif tag == "FIELD":
-            members[args[0]].append(("~" if args[2] == "derived" else "") + args[1])
+            members[args[0]].append({"derived": "~", "optional": "?"}.get(args[2], "") + args[1])
         elif tag == "KIND":
             variants[args[:2]] = [args[2]]
         elif tag == "KIND_FIELD":

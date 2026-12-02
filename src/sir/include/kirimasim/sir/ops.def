@@ -268,3 +268,6 @@ KIRIMASIM_SIR_OP(DesignError, "design.error", None, Next, Custom, Other, Local) 
 // The random state of an object (RANDOMIZE_SPEC.md, the format of the random state).
 KIRIMASIM_SIR_OP(ObjectRandstate, "object.randstate", Required, Next, Custom, Other, Local)  ///< %r:string = object.randstate <class value>
 KIRIMASIM_SIR_OP(ObjectRandstateSet, "object.randstate.set", None, Next, Custom, Other, External)  ///< object.randstate.set <class value>, <string>
+// Constrained randomization (SIR_SPEC.md 5.11).
+KIRIMASIM_SIR_OP(Randomize, "randomize", Required, Next, Custom, Other, External)  ///< %r:s2<32> = randomize !kN|!k-, <class value>, <state>...
+KIRIMASIM_SIR_OP(RandomizeVars, "randomize.vars", Required, Next, Custom, Other, External)  ///< %r:s2<32> = randomize.vars !kN, <ref>..., <state>...

@@ -1,0 +1,289 @@
+// Copyright (c) 2026 The kirimasim Authors
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+// Checks of the tables of constrained randomization (SIR_SPEC.md 5.11):
+// typed acyclic expression rows with the widths their operators need,
+// random-variable paths that follow rand handles to rand fields, and
+// constraint sets that agree with the class table.
+
+#include "kirimasim/sir/constraints.h"
+
+#include <string>
+
+namespace kirimasim::sir {
+namespace {
+using Kind = ConstraintExpr::Kind;
+using CO = ConstraintOp;
+
+bool condition(Type t) { return t == u2(1); }
+
+// The field a path names, through rand handle fields; null if the path
+// does not hold.
+const ClassField* follow(const Design& d, const std::vector<ClassFieldId>& path, bool randomLeaf) {
+    if (path.empty()) return nullptr;
+    const ClassField* field = nullptr;
+    for (std::size_t i = 0; i < path.size(); ++i) {
+        const auto& at = path[i];
+        if (at.declaring.index() >= d.classes.size()) return nullptr;
+        const auto& cls = d.classes[at.declaring.index()];
+        if (at.index >= cls.fields.size()) return nullptr;
+        field = &cls.fields[at.index];
+        if (i + 1 < path.size() && (!isClass(field->type) || !field->random)) return nullptr;
+    }
+    if (!field->dims.empty()) return nullptr;
+    if (randomLeaf && !field->random) return nullptr;
+    return field;
+}
+}  // namespace
+
+bool randomFieldType(Type t) { return isIntegral(t) && t.width != 0; }
+
+std::vector<VerifyError> verifyConstraints(const Design& d) {
+    std::vector<VerifyError> errors;
+    const auto& rows = d.constraintExprs;
+    const auto bad = [&](const std::string& where, const std::string& message) {
+        errors.push_back({where, message});
+    };
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+        const auto& e = rows[i];
+        const std::string where = "constraint expression " + std::to_string(i);
+        if (!isIntegral(e.type) || e.type.width == 0) bad(where, "needs an integral type");
+        for (const auto operand : e.operands)
+            if (operand.index() >= i) bad(where, "operands must be earlier rows");
+        if (e.kind != Kind::Operation && !e.operands.empty())
+            bad(where, "only an operation has operands");
+        if (e.op != CO::Dist && !e.spread.empty()) bad(where, "only dist has spreads");
+        const auto operand = [&](std::size_t k) -> const ConstraintExpr* {
+            if (k >= e.operands.size() || e.operands[k].index() >= i) return nullptr;
+            return &rows[e.operands[k].index()];
+        };
+        switch (e.kind) {
+            case Kind::Constant:
+                if (e.constant.index() >= d.constants.size() ||
+                    d.constants[e.constant.index()].type != e.type)
+                    bad(where, "a constant needs a constant of its type");
+                break;
+            case Kind::Random:
+                if (!e.path.empty()) {
+                    const auto* f = follow(d, e.path, true);
+                    if (f == nullptr || !randomFieldType(f->type) || f->type != e.type)
+                        bad(where, "a random variable needs a path to a rand field of its type");
+                }
+                break;
+            case Kind::Field: {
+                const auto* f = follow(d, e.path, false);
+                if (f == nullptr || f->type != e.type)
+                    bad(where, "a field needs a path to a field of its type");
+                break;
+            }
+            case Kind::Slot:
+                if (e.slot.index() >= d.slots.size() || d.slots[e.slot.index()].type != e.type ||
+                    !d.slots[e.slot.index()].dims.empty())
+                    bad(where, "a slot needs a scalar slot of its type");
+                break;
+            case Kind::Argument: break;  // Typed by the instruction (randomizeArguments).
+            case Kind::Operation: {
+                const auto n = e.operands.size();
+                for (std::size_t k = 0; k < n; ++k)
+                    if (operand(k) == nullptr) {
+                        bad(where, "operand out of range");
+                        break;
+                    }
+                const auto* a = operand(0);
+                const auto* b = operand(1);
+                const auto same = [&] {
+                    return n == 2 && a && b && a->type.width == b->type.width;
+                };
+                switch (e.op) {
+                    case CO::Add:
+                    case CO::Sub:
+                    case CO::Mul:
+                    case CO::Div:
+                    case CO::Mod:
+                    case CO::And:
+                    case CO::Or:
+                    case CO::Xor:
+                    case CO::Shl:
+                    case CO::Shr:
+                    case CO::AShr:
+                        if (!same() || a->type.width != e.type.width)
+                            bad(where, "operands need the result's width");
+                        break;
+                    case CO::Not:
+                        if (n != 1 || !a || a->type.width != e.type.width)
+                            bad(where, "not needs one operand of the result's width");
+                        break;
+                    case CO::Eq:
+                    case CO::Ne:
+                    case CO::Lt:
+                    case CO::Le:
+                    case CO::Gt:
+                    case CO::Ge:
+                        if (!same() || !condition(e.type))
+                            bad(where,
+                                "a comparison needs two operands of one width and gives u2<1>");
+                        break;
+                    case CO::BoolAnd:
+                    case CO::BoolOr:
+                    case CO::Implies:
+                        if (n != 2 || !a || !b || !condition(a->type) || !condition(b->type) ||
+                            !condition(e.type))
+                            bad(where, "a Boolean operator takes and gives u2<1>");
+                        break;
+                    case CO::BoolNot:
+                        if (n != 1 || !a || !condition(a->type) || !condition(e.type))
+                            bad(where, "! takes and gives u2<1>");
+                        break;
+                    case CO::Conditional:
+                        if (n != 3 || !a || !condition(a->type) || !operand(1) || !operand(2) ||
+                            operand(1)->type.width != e.type.width ||
+                            operand(2)->type.width != e.type.width)
+                            bad(where, "the conditional needs a condition and two operands of the "
+                                       "result's width");
+                        break;
+                    case CO::Extract:
+                        if (n != 1 || !a || e.index + e.type.width > a->type.width)
+                            bad(where, "a part selection must lie inside its operand");
+                        break;
+                    case CO::Concat: {
+                        std::uint64_t width = 0;
+                        for (std::size_t k = 0; k < n; ++k)
+                            if (const auto* o = operand(k)) width += o->type.width;
+                        if (n < 2 || width != e.type.width)
+                            bad(where, "a concatenation's width is its operands' sum");
+                        break;
+                    }
+                    case CO::ZeroExtend:
+                    case CO::SignExtend:
+                        if (n != 1 || !a || a->type.width > e.type.width)
+                            bad(where, "an extension widens its operand");
+                        break;
+                    case CO::Inside: {
+                        bool ok = n >= 3 && n % 2 == 1 && a && condition(e.type);
+                        for (std::size_t k = 1; ok && k < n; ++k)
+                            ok = operand(k) && operand(k)->type.width == a->type.width;
+                        if (!ok)
+                            bad(where,
+                                "inside needs a subject and bounds of its width and gives u2<1>");
+                        break;
+                    }
+                    case CO::Dist: {
+                        bool ok = n >= 4 && (n - 1) % 3 == 0 && a && condition(e.type) &&
+                                  e.spread.size() == (n - 1) / 3;
+                        for (std::size_t k = 1; ok && k < n; ++k)
+                            ok = operand(k) &&
+                                 ((k % 3 == 0) || operand(k)->type.width == a->type.width);
+                        for (const auto s : e.spread)
+                            ok = ok && s <= 1;
+                        if (!ok)
+                            bad(where,
+                                "dist needs a subject, bounds of its width and a weight per item");
+                        break;
+                    }
+                }
+                break;
+            }
+        }
+    }
+    const auto& sets = d.constraintSets;
+    for (std::size_t i = 0; i < sets.size(); ++i) {
+        const auto& s = sets[i];
+        const std::string where = "constraint set " + std::to_string(i);
+        const auto row = [&](ConstraintExprId id) {
+            return id.index() < rows.size() ? &rows[id.index()] : nullptr;
+        };
+        for (const auto& block : s.blocks)
+            for (const auto& item : block.items)
+                if (const auto* e = row(item.expr); e == nullptr || !condition(e->type))
+                    bad(where, "an item needs a condition row");
+        for (const auto& order : s.orders)
+            for (const auto id : {order.before, order.after})
+                if (const auto* e = row(id); e == nullptr || e->kind != Kind::Random)
+                    bad(where, "solve before names random-variable rows");
+        if (s.owner == kNone) {
+            if (s.base != kNone || !s.variables.empty())
+                bad(where, "an inline or variable set has no class part");
+            continue;
+        }
+        if (s.owner.index() >= d.classes.size()) {
+            bad(where, "owner out of range");
+            continue;
+        }
+        const auto& cls = d.classes[s.owner.index()];
+        if (cls.constraints != ConstraintSetId{static_cast<std::uint32_t>(i)})
+            bad(where, "the owner names another set");
+        const auto baseSet = cls.base != kNone && cls.base.index() < d.classes.size()
+                                 ? d.classes[cls.base.index()].constraints
+                                 : ConstraintSetId{kNone};
+        if (s.base != baseSet) bad(where, "the base set must be the base class's");
+        std::uint32_t declared = 0;
+        for (std::uint32_t f = 0; f < cls.fields.size(); ++f)
+            if (cls.fields[f].random) {
+                if (declared >= s.variables.size() || s.variables[declared] != f)
+                    bad(where, "the variables are the owner's rand fields in order");
+                ++declared;
+            }
+        if (declared != s.variables.size())
+            bad(where, "the variables are the owner's rand fields in order");
+        const auto mode = [&](std::uint32_t field, std::size_t bits) {
+            return field < cls.fields.size() &&
+                   cls.fields[field].type ==
+                       u2(static_cast<std::uint32_t>(std::max<std::size_t>(bits, 1))) &&
+                   cls.fields[field].dims.empty() && !cls.fields[field].random;
+        };
+        if (!mode(s.randModeField, s.variables.size()) ||
+            !mode(s.constraintModeField, s.blocks.size()))
+            bad(where, "the mode fields need one bit per variable and per block");
+        for (std::size_t b = 0; b < s.blocks.size(); ++b)
+            if (s.blocks[b].modeBit != b) bad(where, "block mode bits follow declaration order");
+    }
+    for (std::size_t c = 0; c < d.classes.size(); ++c) {
+        const auto set = d.classes[c].constraints;
+        if (set != kNone && (set.index() >= sets.size() ||
+                             sets[set.index()].owner != ClassId{static_cast<std::uint32_t>(c)}))
+            errors.push_back({"class " + std::to_string(c), "its constraint set must name it"});
+        for (const auto& f : d.classes[c].fields)
+            if (f.random && (!f.dims.empty() || (!randomFieldType(f.type) && !isClass(f.type))))
+                errors.push_back(
+                    {"class " + std::to_string(c),
+                     "a rand field must be integral or a class handle, with no dimensions"});
+    }
+    return errors;
+}
+
+std::vector<Type> randomizeArguments(const Design& d, ConstraintSetId set, std::size_t count,
+                                     bool& ok) {
+    // The types of the instruction's extra operands, as the set's Argument
+    // rows use them; ok is false when two rows disagree or one is out of range.
+    std::vector<Type> types(count, voidType());
+    ok = true;
+    if (set == kNone) return types;
+    if (set.index() >= d.constraintSets.size()) {
+        ok = false;
+        return types;
+    }
+    std::vector<bool> seen(d.constraintExprs.size(), false);
+    std::vector<ConstraintExprId> pending;
+    const auto& s = d.constraintSets[set.index()];
+    for (const auto& block : s.blocks)
+        for (const auto& item : block.items)
+            pending.push_back(item.expr);
+    while (!pending.empty()) {
+        const auto id = pending.back();
+        pending.pop_back();
+        if (id.index() >= seen.size() || seen[id.index()]) continue;
+        seen[id.index()] = true;
+        const auto& e = d.constraintExprs[id.index()];
+        if (e.kind == ConstraintExpr::Kind::Argument) {
+            if (e.index >= count || (types[e.index] != voidType() && types[e.index] != e.type))
+                ok = false;
+            else
+                types[e.index] = e.type;
+        }
+        for (const auto o : e.operands)
+            pending.push_back(o);
+    }
+    return types;
+}
+
+}  // namespace kirimasim::sir

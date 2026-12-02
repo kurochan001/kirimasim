@@ -54,6 +54,7 @@ void visitFields(const T& record, Visit visit) {
     if constexpr (std::is_same_v<T, Struct> && (!selected || !usesKindTag<T>))                     \
         visit(std::string_view{#member}, &Struct::member);
 #define KIRIMASIM_SIR_VISIT_derived(Struct, member)
+#define KIRIMASIM_SIR_VISIT_optional(Struct, member) KIRIMASIM_SIR_VISIT_value(Struct, member)
 #define KIRIMASIM_SIR_KIND(Struct, value, tag)
 #define KIRIMASIM_SIR_KIND_FIELD(Struct, value, member)                                            \
     if constexpr (std::is_same_v<T, Struct> && selected) {                                         \
@@ -64,8 +65,31 @@ void visitFields(const T& record, Visit visit) {
 #undef KIRIMASIM_SIR_FIELD
 #undef KIRIMASIM_SIR_VISIT_value
 #undef KIRIMASIM_SIR_VISIT_derived
+#undef KIRIMASIM_SIR_VISIT_optional
 #undef KIRIMASIM_SIR_KIND
 #undef KIRIMASIM_SIR_KIND_FIELD
+}
+
+/// Whether a field is written only when it differs from its default.
+template <typename T> constexpr bool optionalField(std::string_view name) {
+#define KIRIMASIM_SIR_RECORD(Struct, tag)
+#define KIRIMASIM_SIR_FIELD(Struct, member, mode) KIRIMASIM_SIR_OPTIONAL_##mode(Struct, member)
+#define KIRIMASIM_SIR_OPTIONAL_value(Struct, member)
+#define KIRIMASIM_SIR_OPTIONAL_derived(Struct, member)
+#define KIRIMASIM_SIR_OPTIONAL_optional(Struct, member)                                            \
+    if constexpr (std::is_same_v<T, Struct>)                                                       \
+        if (name == #member) return true;
+#define KIRIMASIM_SIR_KIND(Struct, value, tag)
+#define KIRIMASIM_SIR_KIND_FIELD(Struct, value, member)
+#include "kirimasim/sir/records.def"
+#undef KIRIMASIM_SIR_RECORD
+#undef KIRIMASIM_SIR_FIELD
+#undef KIRIMASIM_SIR_OPTIONAL_value
+#undef KIRIMASIM_SIR_OPTIONAL_derived
+#undef KIRIMASIM_SIR_OPTIONAL_optional
+#undef KIRIMASIM_SIR_KIND
+#undef KIRIMASIM_SIR_KIND_FIELD
+    return false;
 }
 
 template <typename E> struct EnumItemText {
@@ -82,6 +106,15 @@ template <typename E> struct EnumItemText {
         return std::array{__VA_ARGS__};                                                            \
     }
 
+ENUM_ITEMS(ConstraintExpr::Kind, ENUM_VALUE(Constant), ENUM_VALUE(Random), ENUM_VALUE(Argument),
+           ENUM_VALUE(Field), ENUM_VALUE(Slot), ENUM_VALUE(Operation))
+ENUM_ITEMS(ConstraintOp, ENUM_VALUE(Add), ENUM_VALUE(Sub), ENUM_VALUE(Mul), ENUM_VALUE(Div),
+           ENUM_VALUE(Mod), ENUM_VALUE(And), ENUM_VALUE(Or), ENUM_VALUE(Xor), ENUM_VALUE(Not),
+           ENUM_VALUE(Shl), ENUM_VALUE(Shr), ENUM_VALUE(AShr), ENUM_VALUE(Eq), ENUM_VALUE(Ne),
+           ENUM_VALUE(Lt), ENUM_VALUE(Le), ENUM_VALUE(Gt), ENUM_VALUE(Ge), ENUM_VALUE(BoolAnd),
+           ENUM_VALUE(BoolOr), ENUM_VALUE(BoolNot), ENUM_VALUE(Implies), ENUM_VALUE(Conditional),
+           ENUM_VALUE(Extract), ENUM_VALUE(Concat), ENUM_VALUE(ZeroExtend), ENUM_VALUE(SignExtend),
+           ENUM_VALUE(Inside), ENUM_VALUE(Dist))
 ENUM_ITEMS(ErrorOrigin, ENUM_VALUE(Explicit), ENUM_VALUE(DefaultAssertion))
 ENUM_ITEMS(TypeKind, ENUM_VALUE(Void), ENUM_VALUE(U2), ENUM_VALUE(S2), ENUM_VALUE(U4),
            ENUM_VALUE(S4), ENUM_VALUE(Real), ENUM_VALUE(ShortReal), ENUM_VALUE(String),

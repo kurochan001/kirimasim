@@ -5,6 +5,8 @@
 // the H1b step 2 decisions of 2026-11-08). A field's name in the text is its member name.
 //   KIRIMASIM_SIR_RECORD(Struct, "text")   a record
 //   KIRIMASIM_SIR_FIELD(Struct, member, kind)  kind: value (written) or derived (recomputed)
+// optional: written only when it differs from the default (empty, false, none), so that adding
+// it to format 1 changes no existing document (SIR_SPEC.md 1, 5.11).
 // Field order is the text order, independent of C++ layout. src/sir/records.cpp checks the
 // declarations at compile time. tools/sir_schema_drift.py compares fields with the SIR headers.
 
@@ -34,6 +36,8 @@ KIRIMASIM_SIR_FIELD(Design, sampledInputs, value)
 KIRIMASIM_SIR_FIELD(Design, interfaces, value)
 KIRIMASIM_SIR_FIELD(Design, classes, value)
 KIRIMASIM_SIR_FIELD(Design, virtualSlots, value)
+KIRIMASIM_SIR_FIELD(Design, constraintExprs, optional)
+KIRIMASIM_SIR_FIELD(Design, constraintSets, optional)
 KIRIMASIM_SIR_FIELD(Design, condXInstrumentation, value)
 KIRIMASIM_SIR_FIELD(Design, initValuesInstrumentation, value)
 KIRIMASIM_SIR_FIELD(Design, foreignReflection, value)
@@ -330,6 +334,7 @@ KIRIMASIM_SIR_FIELD(ClassDescriptor, abstract, value)
 KIRIMASIM_SIR_FIELD(ClassDescriptor, interfaceClass, value)
 KIRIMASIM_SIR_FIELD(ClassDescriptor, final, value)
 KIRIMASIM_SIR_FIELD(ClassDescriptor, weakTarget, value)
+KIRIMASIM_SIR_FIELD(ClassDescriptor, constraints, optional)
 KIRIMASIM_SIR_FIELD(ClassDescriptor, loc, value)
 
 KIRIMASIM_SIR_RECORD(ClassField, "classField")
@@ -339,6 +344,7 @@ KIRIMASIM_SIR_FIELD(ClassField, dims, value)
 KIRIMASIM_SIR_FIELD(ClassField, declType, value)
 KIRIMASIM_SIR_FIELD(ClassField, constant, value)
 KIRIMASIM_SIR_FIELD(ClassField, hasInitializer, value)
+KIRIMASIM_SIR_FIELD(ClassField, random, optional)
 
 KIRIMASIM_SIR_RECORD(ClassStatic, "classStatic")
 KIRIMASIM_SIR_FIELD(ClassStatic, name, value)
@@ -358,6 +364,45 @@ KIRIMASIM_SIR_FIELD(VirtualSlot, kind, value)
 KIRIMASIM_SIR_FIELD(VirtualSlot, result, value)
 KIRIMASIM_SIR_FIELD(VirtualSlot, parameters, value)
 KIRIMASIM_SIR_FIELD(VirtualSlot, mayWait, value)
+
+KIRIMASIM_SIR_RECORD(ClassFieldId, "classFieldId")
+KIRIMASIM_SIR_FIELD(ClassFieldId, declaring, value)
+KIRIMASIM_SIR_FIELD(ClassFieldId, index, value)
+
+KIRIMASIM_SIR_RECORD(ConstraintExpr, "constraintExpr")
+KIRIMASIM_SIR_FIELD(ConstraintExpr, kind, value)
+KIRIMASIM_SIR_FIELD(ConstraintExpr, type, value)
+KIRIMASIM_SIR_FIELD(ConstraintExpr, constant, value)
+KIRIMASIM_SIR_FIELD(ConstraintExpr, path, value)
+KIRIMASIM_SIR_FIELD(ConstraintExpr, index, value)
+KIRIMASIM_SIR_FIELD(ConstraintExpr, slot, value)
+KIRIMASIM_SIR_FIELD(ConstraintExpr, op, value)
+KIRIMASIM_SIR_FIELD(ConstraintExpr, operands, value)
+KIRIMASIM_SIR_FIELD(ConstraintExpr, spread, value)
+
+KIRIMASIM_SIR_RECORD(ConstraintItem, "constraintItem")
+KIRIMASIM_SIR_FIELD(ConstraintItem, expr, value)
+KIRIMASIM_SIR_FIELD(ConstraintItem, soft, value)
+KIRIMASIM_SIR_FIELD(ConstraintItem, priority, value)
+
+KIRIMASIM_SIR_RECORD(ConstraintBlock, "constraintBlock")
+KIRIMASIM_SIR_FIELD(ConstraintBlock, name, value)
+KIRIMASIM_SIR_FIELD(ConstraintBlock, modeBit, value)
+KIRIMASIM_SIR_FIELD(ConstraintBlock, items, value)
+
+KIRIMASIM_SIR_RECORD(ConstraintOrder, "constraintOrder")
+KIRIMASIM_SIR_FIELD(ConstraintOrder, before, value)
+KIRIMASIM_SIR_FIELD(ConstraintOrder, after, value)
+
+KIRIMASIM_SIR_RECORD(ConstraintSet, "constraintSet")
+KIRIMASIM_SIR_FIELD(ConstraintSet, owner, value)
+KIRIMASIM_SIR_FIELD(ConstraintSet, base, value)
+KIRIMASIM_SIR_FIELD(ConstraintSet, randModeField, value)
+KIRIMASIM_SIR_FIELD(ConstraintSet, constraintModeField, value)
+KIRIMASIM_SIR_FIELD(ConstraintSet, variables, value)
+KIRIMASIM_SIR_FIELD(ConstraintSet, references, value)
+KIRIMASIM_SIR_FIELD(ConstraintSet, blocks, value)
+KIRIMASIM_SIR_FIELD(ConstraintSet, orders, value)
 
 KIRIMASIM_SIR_RECORD(ForeignObject, "foreignObject")
 KIRIMASIM_SIR_FIELD(ForeignObject, name, value)
@@ -509,6 +554,8 @@ KIRIMASIM_SIR_KIND(Operand, Operand::Kind::Class, "class")
 KIRIMASIM_SIR_KIND_FIELD(Operand, Operand::Kind::Class, id)
 KIRIMASIM_SIR_KIND(Operand, Operand::Kind::VirtualSlot, "virtualSlot")
 KIRIMASIM_SIR_KIND_FIELD(Operand, Operand::Kind::VirtualSlot, id)
+KIRIMASIM_SIR_KIND(Operand, Operand::Kind::ConstraintSet, "constraintSet")
+KIRIMASIM_SIR_KIND_FIELD(Operand, Operand::Kind::ConstraintSet, id)
 KIRIMASIM_SIR_KIND(Operand, Operand::Kind::Slot, "slot")
 KIRIMASIM_SIR_KIND_FIELD(Operand, Operand::Kind::Slot, id)
 KIRIMASIM_SIR_KIND_FIELD(Operand, Operand::Kind::Slot, edge)

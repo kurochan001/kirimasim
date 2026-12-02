@@ -5990,6 +5990,11 @@ private:
                         if (e != Exit::Ret) return e;
                         break;
                     }
+                    case Op::Randomize:
+                    case Op::RandomizeVars:
+                        // SIR_SPEC.md 5.11; solved from step 3 of P5.3 on.
+                        fail(p, "randomize is not executed yet");
+                        return Exit::Error;
                     case Op::DesignError:
                         // SIR_SPEC.md 5.10: the run ends as at other design errors.
                         designError(f, in, std::string(ops[0].text));
