@@ -1210,7 +1210,7 @@ MUTANTS = [
      "if (const ast::Expression* init = f->getInitializer())",
      "if (const ast::Expression* init = nullptr)"),
     ("front: a structure copy skips array members", "src/front/lower_struct.cpp",
-     "        copyArrayStorage(std::move(dst), std::move(src), out, sl);",
+     "        copyArrayStorage(std::move(dst), src, out, sl);",
      "        (void)src;"),
     ("aggregate delayed NBA: ignores the delay", "src/front/lower_assign.cpp",
      'delay != nullptr ? std::optional{delayValue(*delay, sl)} : std::nullopt;',
