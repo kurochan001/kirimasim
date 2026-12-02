@@ -46,7 +46,7 @@ For each stage, the first diagnostic that its short set meets on `main`, with th
 
 | Stage | Short-set tests | First blocker on `main` | Mechanism | IEEE 1800-2023 | Matrix |
 | --- | ---: | --- | --- | --- | --- |
-| 0 · `uvm_pkg` only | 1 | `src/base/uvm_callback.svh:593:9`, a static property of a parameterized class (`m_inst` of `uvm_callbacks#(T, CB)`) | Static properties of parameterized classes | 8.10, 8.25 | None yet; written with the fix |
+| 0 · `uvm_pkg` only | 1 | `src/base/uvm_misc.svh:740:30`, a streaming concatenation of a queue of strings into a string (`{>>{i}}`) | Streaming of queues | 11.4.14 | None yet; written with the fix |
 | 1 · minimal `run_test` | 5 | The same | The same | The same | The same |
 | 2 · factory | 5 | The same | The same | The same | The same |
 | 3 · `config_db` | 5 | The same | The same | The same | The same |
@@ -60,20 +60,35 @@ The stage table of kirimasim-uvm-tests lists associative arrays indexed by class
 
 Since one run reports every unsupported declaration it reaches ([proposal](p5-unsupported-declarations-proposal.md)), the ledger also counts the distinct places in the library that each stage's short set meets, by mechanism. A place is counted once per stage; the stages overlap.
 
-| Stage | Places | Static properties of parameterized classes | Instance properties outside a method | `$typename` | Associative arrays as references, read-modify-write and whole | Other |
+| Stage | Places | Instance properties outside a method | `$typename` | Associative arrays as references, read-modify-write and whole | References to class properties | Other |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 0 | 91 | 35 | 10 | 8 | 12 | 26 |
-| 1 | 92 | 35 | 10 | 8 | 12 | 27 |
-| 2 | 92 | 35 | 10 | 8 | 12 | 27 |
-| 3 | 92 | 35 | 10 | 8 | 12 | 27 |
-| 4 | 93 | 35 | 9 | 8 | 14 | 27 |
-| 5 | 94 | 35 | 10 | 8 | 14 | 27 |
-| 6 | 92 | 35 | 9 | 8 | 12 | 28 |
-| All stages | 95 | 35 | 10 | 8 | 14 | 28 |
+| 0 | 66 | 10 | 8 | 13 | 5 | 30 |
+| 1 | 67 | 10 | 8 | 13 | 5 | 31 |
+| 2 | 67 | 10 | 8 | 13 | 5 | 31 |
+| 3 | 67 | 10 | 8 | 13 | 5 | 31 |
+| 4 | 69 | 9 | 8 | 15 | 6 | 31 |
+| 5 | 70 | 10 | 8 | 15 | 6 | 31 |
+| 6 | 68 | 9 | 8 | 14 | 5 | 32 |
+| All stages | 73 | 10 | 8 | 16 | 7 | 32 |
 
-Measured on 2026-12-02 after the rest of that day's P5.1 work (semaphores and mailboxes, events as class properties, [containers of unpacked structures and virtual methods that return aggregates](p5-struct-containers-proposal.md)) and the fix of the virtual tables ([record](../measurements/2026-12-02/uvm-unsupported-places-after-struct-containers.json)). Every short-set test now gets past class discovery and through lowering, and ends with code 2 and its list of places; none stops at a first blocker. The stages share almost all places, as the package's own static storage and classes come first. "Other" is 28 kinds with up to 4 places each: `$cast` and `randomize` as functions, `foreach` over a dynamic dimension, methods of dynamic containers, references to class properties, containers of structures used as a whole, `%p` of some types and single places.
+Measured on 2026-12-02 after [static properties of parameterized classes](p5-generic-class-statics-proposal.md) ([record](../measurements/2026-12-02/uvm-unsupported-places-after-generic-statics.json)). The 35 places of static properties are gone; lowering now reaches 13 places it did not reach before. "Other" is 25 kinds with up to 4 places each: `$cast` and `randomize` as functions, `foreach` over a dynamic dimension, methods of dynamic containers, containers of structures used as a whole, streaming of containers, `%p` of some types and single places.
 
 ### History
+
+- **2026-12-02, after the containers of structures: first blocker of stages 0 to 5:** `src/base/uvm_callback.svh:593:9`, a static property of a parameterized class. Fixed by the [proposal of static properties of parameterized classes](p5-generic-class-statics-proposal.md) with `gen_generic_class_statics_matrix.py`. The table of everything each stage met before ([record](../measurements/2026-12-02/uvm-unsupported-places-after-struct-containers.json)):
+
+  | Stage | Places | Static properties of parameterized classes | Instance properties outside a method | `$typename` | Associative arrays as references, read-modify-write and whole | Other |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+  | 0 | 91 | 35 | 10 | 8 | 12 | 26 |
+  | 1 | 92 | 35 | 10 | 8 | 12 | 27 |
+  | 2 | 92 | 35 | 10 | 8 | 12 | 27 |
+  | 3 | 92 | 35 | 10 | 8 | 12 | 27 |
+  | 4 | 93 | 35 | 9 | 8 | 14 | 27 |
+  | 5 | 94 | 35 | 10 | 8 | 14 | 27 |
+  | 6 | 92 | 35 | 9 | 8 | 12 | 28 |
+  | All stages | 95 | 35 | 10 | 8 | 14 | 28 |
+
+  Measured on 2026-12-02 after the rest of that day's P5.1 work (semaphores and mailboxes, events as class properties, [containers of unpacked structures and virtual methods that return aggregates](p5-struct-containers-proposal.md)) and the fix of the virtual tables ([record](../measurements/2026-12-02/uvm-unsupported-places-after-struct-containers.json)). Every short-set test now gets past class discovery and through lowering, and ends with code 2 and its list of places; none stops at a first blocker. The stages share almost all places, as the package's own static storage and classes come first. "Other" is 28 kinds with up to 4 places each: `$cast` and `randomize` as functions, `foreach` over a dynamic dimension, methods of dynamic containers, references to class properties, containers of structures used as a whole, `%p` of some types and single places.
 
 - **2026-12-02, after the semaphores, mailboxes and event properties: first blocker of every stage:** `src/base/uvm_comparer.svh:116:16`, an unpacked structure as the element of nested associative arrays. Fixed by the [proposal of containers of unpacked structures and virtual methods that return aggregates](p5-struct-containers-proposal.md) with `gen_struct_container_matrix.py` and `gen_virtual_aggregate_return_matrix.py`; the run then met a trap while the tables of virtual methods were filled, fixed in `Lowerer::lowerClasses`. The table of everything each stage met before the semaphores, mailboxes and event properties ([record](../measurements/2026-12-02/uvm-unsupported-places-after-p51.json)):
 
@@ -107,4 +122,4 @@ Measured on 2026-12-02 after the rest of that day's P5.1 work (semaphores and ma
 
 ## What comes next
 
-Static properties of parameterized classes are now the first blocker and the most frequent place (35 of 95). Then instance properties used outside a method, `$typename`, and associative arrays as references, in read-modify-write and as whole values; each is a proposal of its own, in the order of the [P5 plan](p5-plan.md#work-order).
+The first blocker of stages 0 to 5 is now the streaming of a queue of strings, and of stage 6 a queue of structures as a `ref` argument. By the number of places the next mechanisms are instance properties used outside a method (10), associative arrays as references, in read-modify-write and as whole values (16), `$typename` (8) and references to class properties (7); each is a proposal of its own, in the order of the [P5 plan](p5-plan.md#work-order).
