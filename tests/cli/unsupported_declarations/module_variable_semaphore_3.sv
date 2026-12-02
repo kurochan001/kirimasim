@@ -5,7 +5,8 @@ package p;
 endpackage
 module top;
   import p::*;
-  process pr0;
-  process pr1;
+  semaphore sm0;
+  semaphore sm1;
+  semaphore sm2;
   initial $display("r %0d", x);
 endmodule

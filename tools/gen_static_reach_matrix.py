@@ -57,18 +57,21 @@ SUITE = ROOT / "tests" / "suite" / "hier"
 CLI = ROOT / "tests" / "cli" / "static_reach"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 2
+VERSION = 3
 
 # The unsupported construct: its declaration, the name it declares and the
 # diagnostic kirimasim gives for it. An associative array indexed by a class
 # handle was the construct until P5.1 supported it (2026-12-02,
-# docs/notes/p5-associative-class-handles-proposal.md); the process class
-# (P5.1, checkpoint B) is the construct now. When it is supported, switch
-# to another construct that stays unsupported.
+# docs/notes/p5-associative-class-handles-proposal.md), then the process
+# class until P5.1 supported it the same day
+# (docs/notes/p5-process-class-proposal.md); the semaphore class (P5.1,
+# checkpoint B) is the construct now. When it is supported, switch to
+# another construct that stays unsupported.
 CONSTRUCTS = {
-    "process": ("process pr;", "pr", "unsupported: type 'std::process' (not implemented yet)"),
+    "semaphore": ("semaphore sem;", "sem",
+                  "unsupported: type 'std::semaphore' (not implemented yet)"),
 }
-CONSTRUCT = "process"
+CONSTRUCT = "semaphore"
 
 PLACES = ("property", "method_local")
 REACHES = ("none", "uncalled_method", "constructed", "derived_constructed", "module_handle",

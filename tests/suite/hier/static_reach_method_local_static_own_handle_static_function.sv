@@ -1,6 +1,6 @@
 /*
 :name: static_reach_method_local_static_own_handle_static_function
-:description: an unsupported construct (process) in a local of its methods of class target, when target has a static property of its own type; static member: static_function, which nothing reaches, costs nothing: the design runs
+:description: an unsupported construct (semaphore) in a local of its methods of class target, when target has a static property of its own type; static member: static_function, which nothing reaches, costs nothing: the design runs
 :tags: hier class static
 :type: simulation
 :lrm: 1800-2023 6.21 8.9 8.10 26.3
@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_static_reach_matrix.py@2
+:generator: gen_static_reach_matrix.py@3
 :top_module: top
 :expected_stdout: @static_reach_method_local_static_own_handle_static_function.expected
 */
@@ -19,8 +19,8 @@ package p;
     int y = 7;
     static function int sf(); return 1; endfunction
     static target own;
-    function void m(); process pr; endfunction
-    static function void sm(); process pr; endfunction
+    function void m(); semaphore sem; endfunction
+    static function void sm(); semaphore sem; endfunction
   endclass
   class derived extends target; endclass
   int x = 5;

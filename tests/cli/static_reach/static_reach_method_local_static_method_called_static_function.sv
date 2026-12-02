@@ -6,8 +6,8 @@ package p;
   class target;
     int y = 7;
     static function int sf(); return 1; endfunction
-    function void m(); process pr; endfunction
-    static function void sm(); process pr; endfunction
+    function void m(); semaphore sem; endfunction
+    static function void sm(); semaphore sem; endfunction
   endclass
   class derived extends target; endclass
   int x = 5;

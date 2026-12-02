@@ -6,7 +6,7 @@ package p;
   class target;
     int y = 7;
     static function int sf(); return 1; endfunction
-    process pr;
+    semaphore sem;
     function void m(); endfunction
     static function void sm(); endfunction
   endclass

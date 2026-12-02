@@ -130,69 +130,69 @@
     "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
    }
   ],
-  "constructed_process_1": [
+  "constructed_semaphore_1": [
    {
-    "column": 13,
+    "column": 15,
     "line": 5,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    }
   ],
-  "constructed_process_2": [
+  "constructed_semaphore_2": [
    {
-    "column": 13,
+    "column": 15,
     "line": 5,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    },
    {
-    "column": 13,
+    "column": 15,
     "line": 8,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    }
   ],
-  "constructed_process_2_together": [
+  "constructed_semaphore_2_together": [
    {
-    "column": 13,
+    "column": 15,
     "line": 5,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    },
    {
-    "column": 13,
+    "column": 15,
     "line": 6,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    }
   ],
-  "constructed_process_3": [
+  "constructed_semaphore_3": [
    {
-    "column": 13,
+    "column": 15,
     "line": 5,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    },
    {
-    "column": 13,
+    "column": 15,
     "line": 8,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    },
    {
-    "column": 13,
+    "column": 15,
     "line": 11,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    }
   ],
-  "constructed_process_3_together": [
+  "constructed_semaphore_3_together": [
    {
-    "column": 13,
+    "column": 15,
     "line": 5,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    },
    {
-    "column": 13,
+    "column": 15,
     "line": 6,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    },
    {
-    "column": 13,
+    "column": 15,
     "line": 7,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    }
   ],
   "method_local_associative_1": [
@@ -267,40 +267,40 @@
     "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
    }
   ],
-  "method_local_process_1": [
+  "method_local_semaphore_1": [
    {
-    "column": 40,
+    "column": 42,
     "line": 5,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    }
   ],
-  "method_local_process_2": [
+  "method_local_semaphore_2": [
    {
-    "column": 40,
+    "column": 42,
     "line": 5,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    },
    {
-    "column": 40,
+    "column": 42,
     "line": 6,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    }
   ],
-  "method_local_process_3": [
+  "method_local_semaphore_3": [
    {
-    "column": 40,
+    "column": 42,
     "line": 5,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    },
    {
-    "column": 40,
+    "column": 42,
     "line": 6,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    },
    {
-    "column": 40,
+    "column": 42,
     "line": 7,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    }
   ],
   "module_variable_associative_1": [
@@ -375,40 +375,40 @@
     "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
    }
   ],
-  "module_variable_process_1": [
+  "module_variable_semaphore_1": [
    {
-    "column": 11,
+    "column": 13,
     "line": 8,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    }
   ],
-  "module_variable_process_2": [
+  "module_variable_semaphore_2": [
    {
-    "column": 11,
+    "column": 13,
     "line": 8,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    },
    {
-    "column": 11,
+    "column": 13,
     "line": 9,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    }
   ],
-  "module_variable_process_3": [
+  "module_variable_semaphore_3": [
    {
-    "column": 11,
+    "column": 13,
     "line": 8,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    },
    {
-    "column": 11,
+    "column": 13,
     "line": 9,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    },
    {
-    "column": 11,
+    "column": 13,
     "line": 10,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    }
   ],
   "package_variable_associative_1": [
@@ -483,40 +483,40 @@
     "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
    }
   ],
-  "package_variable_process_1": [
+  "package_variable_semaphore_1": [
    {
-    "column": 11,
+    "column": 13,
     "line": 4,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    }
   ],
-  "package_variable_process_2": [
+  "package_variable_semaphore_2": [
    {
-    "column": 11,
+    "column": 13,
     "line": 4,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    },
    {
-    "column": 11,
+    "column": 13,
     "line": 5,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    }
   ],
-  "package_variable_process_3": [
+  "package_variable_semaphore_3": [
    {
-    "column": 11,
+    "column": 13,
     "line": 4,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    },
    {
-    "column": 11,
+    "column": 13,
     "line": 5,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    },
    {
-    "column": 11,
+    "column": 13,
     "line": 6,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    }
   ],
   "static_reach_associative_1": [
@@ -649,71 +649,71 @@
     "message": "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"
    }
   ],
-  "static_reach_process_1": [
+  "static_reach_semaphore_1": [
    {
-    "column": 13,
+    "column": 15,
     "line": 5,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    }
   ],
-  "static_reach_process_2": [
+  "static_reach_semaphore_2": [
    {
-    "column": 13,
+    "column": 15,
     "line": 5,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    },
    {
-    "column": 13,
+    "column": 15,
     "line": 8,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    }
   ],
-  "static_reach_process_2_together": [
+  "static_reach_semaphore_2_together": [
    {
-    "column": 13,
+    "column": 15,
     "line": 5,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    },
    {
-    "column": 13,
+    "column": 15,
     "line": 6,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    }
   ],
-  "static_reach_process_3": [
+  "static_reach_semaphore_3": [
    {
-    "column": 13,
+    "column": 15,
     "line": 5,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    },
    {
-    "column": 13,
+    "column": 15,
     "line": 8,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    },
    {
-    "column": 13,
+    "column": 15,
     "line": 11,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    }
   ],
-  "static_reach_process_3_together": [
+  "static_reach_semaphore_3_together": [
    {
-    "column": 13,
+    "column": 15,
     "line": 5,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    },
    {
-    "column": 13,
+    "column": 15,
     "line": 6,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    },
    {
-    "column": 13,
+    "column": 15,
     "line": 7,
-    "message": "unsupported: type 'std::process' (not implemented yet)"
+    "message": "unsupported: type 'std::semaphore' (not implemented yet)"
    }
   ]
  },
- "generator": "gen_unsupported_declarations_matrix.py@2"
+ "generator": "gen_unsupported_declarations_matrix.py@3"
 }

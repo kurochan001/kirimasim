@@ -2,11 +2,13 @@
 package p;
   class key; endclass
   class c0;
-    process pr0;
-    process pr1;
-    process pr2;
+    semaphore sm0;
+  endclass
+  class c1;
+    semaphore sm1;
   endclass
   c0 h_c0;
+  c1 h_c1;
   int x = 5;
 endpackage
 module top;

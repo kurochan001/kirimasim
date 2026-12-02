@@ -1,6 +1,6 @@
 /*
 :name: static_reach_property_uncalled_method_none
-:description: an unsupported construct (process) in an instance property of class target, when target is constructed only in a method that is never called; static member: none, which nothing reaches, costs nothing: the design runs
+:description: an unsupported construct (semaphore) in an instance property of class target, when target is constructed only in a method that is never called; static member: none, which nothing reaches, costs nothing: the design runs
 :tags: hier class static
 :type: simulation
 :lrm: 1800-2023 6.21 8.9 8.10 26.3
@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_static_reach_matrix.py@2
+:generator: gen_static_reach_matrix.py@3
 :top_module: top
 :expected_stdout: @static_reach_property_uncalled_method_none.expected
 */
@@ -17,7 +17,7 @@ package p;
   class key; endclass
   class target;
     int y = 7;
-    process pr;
+    semaphore sem;
     function void m(); endfunction
     static function void sm(); endfunction
   endclass

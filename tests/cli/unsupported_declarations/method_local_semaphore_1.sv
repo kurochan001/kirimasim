@@ -2,14 +2,12 @@
 package p;
   class key; endclass
   class m;
-    static function void f0(); process pr0; endfunction
-    static function void f1(); process pr1; endfunction
+    static function void f0(); semaphore sm0; endfunction
   endclass
   int x = 5;
 endpackage
 module top;
   import p::*;
   initial m::f0();
-  initial m::f1();
   initial $display("r %0d", x);
 endmodule

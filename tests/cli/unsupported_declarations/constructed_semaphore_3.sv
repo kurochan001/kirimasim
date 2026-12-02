@@ -2,10 +2,13 @@
 package p;
   class key; endclass
   class c0;
-    process pr0;
+    semaphore sm0;
   endclass
   class c1;
-    process pr1;
+    semaphore sm1;
+  endclass
+  class c2;
+    semaphore sm2;
   endclass
   int x = 5;
 endpackage
@@ -13,5 +16,6 @@ module top;
   import p::*;
   initial begin c0 o; o = new; end
   initial begin c1 o; o = new; end
+  initial begin c2 o; o = new; end
   initial $display("r %0d", x);
 endmodule

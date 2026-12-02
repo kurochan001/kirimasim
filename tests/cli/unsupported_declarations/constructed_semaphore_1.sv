@@ -2,8 +2,7 @@
 package p;
   class key; endclass
   class c0;
-    process pr0;
-    process pr1;
+    semaphore sm0;
   endclass
   int x = 5;
 endpackage
