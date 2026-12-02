@@ -2056,6 +2056,8 @@ private:
             case Op::ObjectCastRequired:
             case Op::ObjectId:
             case Op::ObjectSeed:
+            case Op::ObjectRandstate:
+            case Op::ObjectRandstateSet:
             case Op::ObjectRead:
             case Op::ObjectWrite:
             case Op::ObjectRef:

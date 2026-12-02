@@ -194,6 +194,8 @@ op MailboxBound mailbox.bound Required Next Custom Other Local
 op MailboxWait mailbox.wait None Wait Custom Other Local
 op MailboxNotify mailbox.notify None Next Custom Other External
 op DesignError design.error None Next Custom Other Local
+op ObjectRandstate object.randstate Required Next Custom Other Local
+op ObjectRandstateSet object.randstate.set None Next Custom Other External
 
 # record struct tag ordered-members (~ means derived)
 # variant struct kind tag ordered-members

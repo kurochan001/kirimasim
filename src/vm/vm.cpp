@@ -4591,6 +4591,19 @@ private:
                     f, in,
                     heap_.seedObject(object.value, static_cast<std::uint32_t>(value(ops[1]).a))))
                 return Exit::Error;
+        } else if (in.op == Op::ObjectRandstate) {
+            // RANDOMIZE_SPEC.md: 16 lowercase hexadecimal digits, as a process's.
+            const auto info = heap_.objectInfo(object.value);
+            if (!objectStatus(f, in, info.error)) return Exit::Error;
+            temp(in.result) = {strings_.intern(randstateText(info.value.randomState)), 0};
+        } else if (in.op == Op::ObjectRandstateSet) {
+            const auto state = randstateValue(strings_.get(value(ops[1]).a));
+            if (!state) {
+                warnOnce(in, "set_randstate of a string get_randstate did not give; the state "
+                             "is unchanged");
+            } else if (!objectStatus(f, in, heap_.setObjectRandomState(object.value, *state))) {
+                return Exit::Error;
+            }
         } else if (in.op == Op::ObjectWeakLock) {
             auto locked = heap_.lockWeakObject(object.value);
             if (!objectStatus(f, in, locked.error) || !put(locked.value.token()))

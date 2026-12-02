@@ -618,6 +618,15 @@ std::vector<VerifyError> verifyObjectInstruction(const Design& d, const ClassVal
             if (ops.size() != 2 || !classValue(0) || !raw(1) || types[1] != u2(32))
                 bad("object seed needs a class value and i2<32> seed");
             break;
+        case Op::ObjectRandstate:
+            if (ops.size() != 1 || !classValue(0) || in.type != Type{TypeKind::String, 0})
+                bad("object random state needs a class value and a string result");
+            break;
+        case Op::ObjectRandstateSet:
+            if (ops.size() != 2 || !classValue(0) || !raw(1) ||
+                types[1] != Type{TypeKind::String, 0})
+                bad("setting an object's random state needs a class value and a string");
+            break;
         case Op::ObjectRead:
         case Op::ObjectWrite:
         case Op::ObjectInit: {

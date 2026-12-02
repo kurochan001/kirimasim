@@ -168,6 +168,9 @@ public:
     ObjectResult<bool> castObject(ObjectToken value, ObjectClassId source,
                                   ObjectClassId destination, bool required = false) const noexcept;
     ObjectError seedObject(ObjectToken value, std::uint32_t seed) noexcept;
+    /// Gives an object's generator a state that get_randstate gave
+    /// (RANDOMIZE_SPEC.md, the format of the random state).
+    ObjectError setObjectRandomState(ObjectToken value, std::uint64_t state) noexcept;
     ObjectResult<std::uint32_t> virtualMethod(ObjectToken value, ObjectClassId view,
                                               std::uint32_t slot) const noexcept;
     ObjectResult<ObjectRef> objectRef(ObjectToken value, ObjectFieldId field,

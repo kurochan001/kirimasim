@@ -265,3 +265,6 @@ KIRIMASIM_SIR_OP(MailboxWait, "mailbox.wait", None, Wait, Custom, Other, Local) 
 KIRIMASIM_SIR_OP(MailboxNotify, "mailbox.notify", None, Next, Custom, Other, External)  ///< mailbox.notify <handle>
 // A design error that front decides (SIR_SPEC.md 5.10).
 KIRIMASIM_SIR_OP(DesignError, "design.error", None, Next, Custom, Other, Local)  ///< design.error "<text>": ends the run
+// The random state of an object (RANDOMIZE_SPEC.md, the format of the random state).
+KIRIMASIM_SIR_OP(ObjectRandstate, "object.randstate", Required, Next, Custom, Other, Local)  ///< %r:string = object.randstate <class value>
+KIRIMASIM_SIR_OP(ObjectRandstateSet, "object.randstate.set", None, Next, Custom, Other, External)  ///< object.randstate.set <class value>, <string>

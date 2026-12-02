@@ -190,7 +190,10 @@ bool equivalentValueTypes(const Design& d, Type a, Type b) {
 }
 
 bool isContainerOp(Op op) { return op >= Op::ContainerNew && op <= Op::AssocErase; }
-bool isObjectOp(Op op) { return op >= Op::ObjectNew && op <= Op::ObjectWeakClear; }
+bool isObjectOp(Op op) {
+    return (op >= Op::ObjectNew && op <= Op::ObjectWeakClear) || op == Op::ObjectRandstate ||
+           op == Op::ObjectRandstateSet;
+}
 
 PostponedAccess postponedAccess(const Design& design, const Instr& in) {
     const auto* info = opInfo(in.op);

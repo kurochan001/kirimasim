@@ -1,0 +1,1 @@
+object_randstate_invalid.sv:22:5: warning: set_randstate of a string get_randstate did not give; the state is unchanged

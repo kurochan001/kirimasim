@@ -3427,6 +3427,15 @@ MUTANTS = [
      "src/vm/vm.cpp",
      "const auto& member = (*at.row->members)[at.row->leaf++];",
      "const auto& member = (*at.row->members)[at.row->leaf++ % 1];"),
+    # The random state of objects (tools/gen_object_randstate_matrix.py).
+    ("vm: set_randstate of an object sets a zero state",
+     "src/vm/vm.cpp",
+     "heap_.setObjectRandomState(object.value, *state)",
+     "heap_.setObjectRandomState(object.value, 0)"),
+    ("kernel: a shallow copy does not keep the original's random state",
+     "src/kernel/objects.cpp",
+     "        value.randomState = source->randomState;\n",
+     "        value.randomState = 0;\n"),
 ]
 
 

@@ -353,6 +353,13 @@ ObjectError Heap::seedObject(ObjectToken value, std::uint32_t seed) noexcept {
     objects_.get(value.bits)->randomState = seed;
     return ObjectError::None;
 }
+ObjectError Heap::setObjectRandomState(ObjectToken value, std::uint64_t state) noexcept {
+    const auto error = checkObject(value);
+    if (error != ObjectError::None) return error;
+    if (collecting_) return ObjectError::Busy;
+    objects_.get(value.bits)->randomState = state;
+    return ObjectError::None;
+}
 ObjectResult<std::uint32_t> Heap::virtualMethod(ObjectToken value, ObjectClassId view,
                                                 std::uint32_t slot) const noexcept {
     const auto error = checkObject(value);

@@ -45,6 +45,7 @@
 - アンパック構造体のキュー、動的配列、連想配列は、`ref` と `const ref` を含むどの向きのサブルーチンの引数にもなれます。仮想メソッドと純粋仮想メソッドの引数にもなれます（SIR_SPEC 8）。
 - ロケータメソッド `find`、`find_first`、`find_last` とその `_index` の形は、アンパック構造体のキューと動的配列で動きます。構造体の結果は構造体のコンテナへ代入します。`%p` はそのようなコンテナを書きます（VALUE_SEMANTICS 7.9、SYSTEM_TASKS 3.9、SIR_SPEC 5.9）。
 - `-DKIRIMASIM_WITH_Z3=ON` で、制約ソルバの P5.3 の試作である `solver_adapter` を Z3（z3-5.3.3、GMP なし）とともにビルドします。`randomize()` が使い始めるまで既定は OFF です。
+- `get_randstate()` と `set_randstate()` は、プロセスと同じくオブジェクトでも動き、状態は 16 桁の 16 進です。どのオブジェクトの生成器も RANDOMIZE_SPEC のとおりに種を受けます（P5.3）。
 
 ### 変更
 

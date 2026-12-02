@@ -800,6 +800,8 @@ SIRの待ち境界にならずに呼び出し先を実行できます。
 | `MailboxWait` / `mailbox.wait` | メールボックスのハンドル, 続きのブロック | std::mailbox#(T) のハンドル | はい | はい | 次の mailbox.notify まで待つ | 7.8（P5.1）; Verifier::checkInstr、[P5.1 セマフォとメールボックス](p5-semaphore-mailbox-proposal.ja.md) |
 | `MailboxNotify` / `mailbox.notify` | メールボックスのハンドル | std::mailbox#(T) のハンドル | いいえ | いいえ | それを待つプロセスを起こす | 7.8（P5.1）; Verifier::checkInstr、[P5.1 セマフォとメールボックス](p5-semaphore-mailbox-proposal.ja.md) |
 | `DesignError` / `design.error` | エラーの文言 | なし | いいえ | いいえ | その位置での設計のエラーで実行を終える | 5.10（P5.1）; Verifier::checkInstr、[P5.1 動的なストリーミング](p5-dynamic-streaming-proposal.ja.md) |
+| `ObjectRandstate` / `object.randstate` | クラスの値 | 文字列 | いいえ | いいえ | オブジェクトの生成器の状態、16 桁の小文字の 16 進 | RANDOMIZE_SPEC（P5.3）; checkClassInstr、[P5.3 ランダム化](p5-randomization-proposal.ja.md) |
+| `ObjectRandstateSet` / `object.randstate.set` | クラスの値、文字列 | なし | いいえ | いいえ | そのような文字列から状態を設定する。ほかのものなら警告して保つ | RANDOMIZE_SPEC（P5.3）; checkClassInstr、[P5.3 ランダム化](p5-randomization-proposal.ja.md) |
 
 ## 付録B. カーネルAPI全件と追加案
 

@@ -846,6 +846,20 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
             emitVoid(Op::ObjectSeed, {receiver.op, seed.op}, sl);
             return {Operand::temp(sir::TempId{0}), sir::voidType()};
         }
+        // The random state of an object (RANDOMIZE_SPEC.md; 18.13.4, 18.13.5).
+        const sir::Type text{sir::TypeKind::String, 0};
+        if (sym.name == "get_randstate" && call.arguments().empty()) {
+            const auto receiver =
+                call.thisClass() ? lowerClassReference(*call.thisClass()) : classReceiver(sl);
+            return emit(Op::ObjectRandstate, text, {receiver.op}, sl);
+        }
+        if (sym.name == "set_randstate" && call.arguments().size() == 1) {
+            const auto receiver =
+                call.thisClass() ? lowerClassReference(*call.thisClass()) : classReceiver(sl);
+            const auto state = coerce(lowerExpr(*call.arguments()[0]), text, sl);
+            emitVoid(Op::ObjectRandstateSet, {receiver.op, state.op}, sl);
+            return {Operand::temp(sir::TempId{0}), sir::voidType()};
+        }
         unsupported(sl, "class built-in method '" + std::string(sym.name) + "'");
     }
     // A function that schedules work after it returns may be called only
