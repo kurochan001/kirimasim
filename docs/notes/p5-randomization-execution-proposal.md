@@ -16,7 +16,7 @@ Step 2 lowers the first slice to SIR as SIR_SPEC 5.11 gives it: rand fields, con
 
 ## To decide for step 3
 
-4. **Enumerations (18.3).** A random variable of an enumeration type takes only its named values. *Recommendation:* a set gets, per random variable of an enumeration type, an `inside` row of its named values that applies only while the variable is active (a state enumeration may hold any value, 18.3). This adds one optional field, `domains`, to the constraint set record of format 1 (SIR_SPEC 1: no existing document changes).
+4. **Enumerations (18.3).** A random variable of an enumeration type takes only its named values. *Recommendation:* a set gets, per random variable of an enumeration type, an `inside` row of its named values that applies only while the variable is active (a state enumeration may hold any value, 18.3). This adds a field, `domains`, to the constraint set record that SIR_SPEC 5.11 adds to format 1, which no existing document has.
 5. **x and z in the state (18.3).** Constraints take two-state values only; an x or z is illegal and "shall result in an error". *Recommendation:* when a value of the state taken by a call has an x or z bit, the call is a run-time error, `kirima-constraint-unknown`, naming the place of the value, and the run ends as for other run-time errors. A four-state random variable gets two-state values.
 6. **Division and modulo by zero in a constraint.** SystemVerilog gives x, which 18.3 does not allow in constraints. *Recommendation:* the rows follow SMT-LIB's bit-vectors (`bvudiv`, `bvurem`, `bvsdiv`, `bvsrem`), which the solver uses: unsigned, `x / 0` is all ones and `x % 0` is `x`; signed, `x / 0` is -1 for `x` at or above 0 and 1 below it, and `x % 0` is `x` (signed `%` has the dividend's sign); so kirimasim's own evaluation (K7) and the solver agree. A new UNSPECIFIED_BEHAVIOR item, K8.
 7. **Widths.** The prototype adapter takes variables of 1 to 64 bits. *Recommendation:* in the first slice, random variables and every row are at most 64 bits wide; a wider one is `kirima-constraint-unsupported` at its place.
@@ -30,7 +30,9 @@ Step 2 lowers the first slice to SIR as SIR_SPEC 5.11 gives it: rand fields, con
 
 14. **`--randomize-fail=error` (CLI.md 2.3).** CLI.md names the option but not what the error does. *Recommendation:* the failure ends the run as a run-time error of the design (exit code 2), as `--cond-x=error` does; under the default `warn`, the warning `kirima-randomize-failed` names the blocks and the call returns 0.
 
-15. **The variables of `std::randomize`.** `randomize.vars` takes a reference per variable, and a reference does not carry the type of what it refers to, so the VM cannot tell a variable's width when no constraint names it. *Recommendation:* the variable set records its variables' types in one more optional field of format 1, `variableTypes` (with item 4's `domains`, no existing document changes). Until it is decided, `std::randomize` stays unexecuted on the branch.
+15. **The variables of `std::randomize`.** `randomize.vars` takes a reference per variable, and a reference does not carry the type of what it refers to, so the VM cannot tell a variable's width when no constraint names it. *Recommendation:* the variable set records its variables' types in one more field of the constraint set record, `variableTypes`. A typed reference cannot carry them, as the type table has no row for a plain integral type.
+
+16. **Variables no constraint reads.** Such a variable is independent of the others, so drawing it uniformly over its range, apart from them, keeps every legal combination alike. *Recommendation:* K7's bound counts only the bits of the variables that some constraint (or `solve ... before`) reads; the others are drawn after them, one uniform draw each. Classes with many unconstrained random fields, as UVM's are, then need neither the enumeration nor the solver for those fields.
 
 ## What step 2 shows for UVM
 
@@ -38,8 +40,8 @@ With step 2, UVM's short sets reach 5 places, all outside the first slice (measu
 
 ## Specification changes
 
-SIR_SPEC 5.11 (items 1, 2, 4, 15), RANDOMIZE_SPEC (items 3, 7 to 12, 14), UNSPECIFIED_BEHAVIOR K7 (item 13), CLI.md 2.3 (item 14), UNSPECIFIED_BEHAVIOR (K8 for item 6; names `kirima-constraint-unknown` and `kirima-randomize-no-solver`), CLAUDE.md's table (item 9: the interface library).
+SIR_SPEC 5.11 (items 1, 2, 4, 15), RANDOMIZE_SPEC (items 3, 7 to 12, 14), UNSPECIFIED_BEHAVIOR K7 (items 13, 16), CLI.md 2.3 (item 14), UNSPECIFIED_BEHAVIOR (K8 for item 6; names `kirima-constraint-unknown` and `kirima-randomize-no-solver`), CLAUDE.md's table (item 9: the interface library).
 
 ## Recommendation
 
-Approve items 1 to 15 as recommended, and plan random dynamic arrays and `foreach` as the next slice.
+Approve items 1 to 16 as recommended, and plan random dynamic arrays and `foreach` as the next slice.
