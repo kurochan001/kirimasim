@@ -250,7 +250,7 @@ record ConstraintExpr constraintExpr kind type constant path index slot op opera
 record ConstraintItem constraintItem expr soft priority
 record ConstraintBlock constraintBlock name modeBit items
 record ConstraintOrder constraintOrder before after
-record ConstraintSet constraintSet owner base randModeField constraintModeField variables references blocks orders
+record ConstraintSet constraintSet owner base randModeField constraintModeField variables references blocks orders domains variableTypes
 record ForeignObject foreignObject name scope leafName scopeKind slot location scale left right integer scalar netWritable
 record ForeignArgument foreignArgument site argument left right scalar integer
 record StrengthRange strengthRange lo hi

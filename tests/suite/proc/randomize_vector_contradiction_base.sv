@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_randomize_matrix.py@3
+:generator: gen_randomize_matrix.py@4
 :top_module: top
 :expected_stdout: @randomize_vector_contradiction_base.expected
 :expected_stderr: @randomize_vector_contradiction_base.stderr
