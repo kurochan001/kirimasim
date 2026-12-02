@@ -2101,6 +2101,12 @@ private:
                 if (waits) continuation();
                 break;
             }
+            case Op::DesignError:
+                // SIR_SPEC.md 5.10: one text operand, the message.
+                if (!nOps(1)) break;
+                if (ops[0].kind != Operand::Kind::Text || ops[0].text.empty())
+                    bad("needs the text of the error");
+                break;
             case Op::ProcessSelf:
             case Op::ProcessStatus:
             case Op::ProcessKill:

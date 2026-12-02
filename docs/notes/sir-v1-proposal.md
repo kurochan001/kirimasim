@@ -959,6 +959,7 @@ separate policy change.
 | `MailboxBound` / `mailbox.bound` | mailbox handle | result s2<32> | no | no | result only: the bound | 7.8 (P5.1); Verifier::checkInstr, [P5.1 semaphores and mailboxes](p5-semaphore-mailbox-proposal.md) |
 | `MailboxWait` / `mailbox.wait` | mailbox handle, continuation block | handle of a std::mailbox#(T) | yes | yes | waits until the next mailbox.notify | 7.8 (P5.1); Verifier::checkInstr, [P5.1 semaphores and mailboxes](p5-semaphore-mailbox-proposal.md) |
 | `MailboxNotify` / `mailbox.notify` | mailbox handle | handle of a std::mailbox#(T) | no | no | wakes the processes waiting on it | 7.8 (P5.1); Verifier::checkInstr, [P5.1 semaphores and mailboxes](p5-semaphore-mailbox-proposal.md) |
+| `DesignError` / `design.error` | the text of the error | none | no | no | ends the run with a design error at its position | 5.10 (P5.1); Verifier::checkInstr, [P5.1 dynamic streaming](p5-dynamic-streaming-proposal.md) |
 
 ## Appendix B. Complete kernel API inventory and additions
 

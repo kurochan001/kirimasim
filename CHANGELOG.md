@@ -41,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A class handle with no format specifier in `$display`, `$write`, `$swrite` and their kin prints as `%p` prints it (SYSTEM_TASKS 3.9).
 - `wait` and event controls in procedural code (in methods, processes and fork branches) may read fields of objects, and wake when those fields change (SCHEDULER_SPEC 9.5).
 - `sort` and `rsort` take `with` keys that call functions and methods, such as UVM's `item.get_full_name()`: each key is evaluated once, in order, before any value moves (VALUE_SEMANTICS 7.9).
+- Streaming operators take queues, dynamic arrays and strings as operands and as targets, also through a cast to a queue type; the errors that depend on run-time sizes end the run as design errors (VALUE_SEMANTICS 8; the SIR instruction `design.error`, SIR_SPEC 5.10).
 
 ### Changed
 

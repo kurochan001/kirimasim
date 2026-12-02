@@ -1301,6 +1301,13 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
             if (isDynamicContainer(*e.type)) return lowerContainerValue(e);
             const auto& c = e.as<ast::ConversionExpression>();
             const Type want = typeOf(*e.type, sl);
+            if (c.operand().kind == ast::ExpressionKind::Streaming) {
+                // A stream with dynamically sized data, or into a string
+                // (VALUE_SEMANTICS.md 8).
+                const auto& stream = c.operand().as<ast::StreamingConcatenationExpression>();
+                if (dynamicStream(stream) || isString(want))
+                    return streamValue(streamBits(stream, sl), want, sl);
+            }
             if (isString(want) && c.operand().type->isIntegral() && !sideEffects(c.operand())) {
                 // A constant integral value as a string, string literals and
                 // their concatenations among them: its bytes without the

@@ -3385,6 +3385,24 @@ MUTANTS = [
      "src/front/lower_array.cpp",
      "fixedAggregate ? keyOf(fixedElement(index)) : keyOf(live(index));",
      "fixedAggregate ? keyOf(fixedElement(index)) : keyOf((static_cast<void>(live), read(index)));"),
+    # Streaming with dynamically sized data (tools/gen_dynamic_stream_matrix.py).
+    ("front: the first dynamically sized unpacking target is not greedy",
+     "src/front/lower_stream.cpp",
+     "            share = emit(Op::Div, index, {spare.op, constant(index, target.width).op}, sl);\n",
+     "            share = emit(Op::Div, index, {constant(index, 0).op, constant(index, target.width).op}, sl);\n"),
+    ("front: a string target drops the last partial byte of a stream",
+     "src/front/lower_stream.cpp",
+     "            {emit(Op::Add, index, {count.op, constant(index, 7).op}, sl).op, constant(index, 8).op},\n",
+     "            {emit(Op::Add, index, {count.op, constant(index, 0).op}, sl).op, constant(index, 8).op},\n"),
+    ("front: a stream wider than its fixed-size target is no error",
+     "src/front/lower_stream.cpp",
+     "        emitVoid(Op::DesignError, {Operand::str(\"stream is wider than its target\")}, sl);\n",
+     "        static_cast<void>(0);\n"),
+    ("vm: design.error does not end the run",
+     "src/vm/vm.cpp",
+     "                        designError(f, in, std::string(ops[0].text));\n"
+     "                        return Exit::Error;\n",
+     "                        break;\n"),
 ]
 
 

@@ -1,0 +1,1 @@
+dynamic_stream_error_fewer.sv:23: error: stream has fewer bits than its targets need [top @ 0ns]

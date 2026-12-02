@@ -5977,6 +5977,10 @@ private:
                         if (e != Exit::Ret) return e;
                         break;
                     }
+                    case Op::DesignError:
+                        // SIR_SPEC.md 5.10: the run ends as at other design errors.
+                        designError(f, in, std::string(ops[0].text));
+                        return Exit::Error;
                     case Op::SemaphoreNew:
                     case Op::SemaphorePut:
                     case Op::SemaphoreTryget:

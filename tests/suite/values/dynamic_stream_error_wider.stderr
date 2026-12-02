@@ -1,0 +1,1 @@
+dynamic_stream_error_wider.sv:23: error: stream is wider than its target [top @ 0ns]

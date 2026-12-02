@@ -1001,3 +1001,17 @@ TEST(VerifyMatrix, EveryCheckFires) {
 }
 
 }  // namespace
+
+// SIR_SPEC.md 5.10: design.error takes the text of the error as its one
+// operand, and nothing else.
+TEST(VerifyMatrix, DesignErrorsTakeOneText) {
+    Design ok = playground();
+    add(none(Op::DesignError, {Operand::str("stream is wider than its target")})).apply(ok);
+    EXPECT_TRUE(verify(ok).empty()) << describe(verify(ok));
+    for (const auto& operands : std::vector<std::vector<Operand>>{
+             {}, {Operand::str("")}, {Operand::str("a"), Operand::str("b")}}) {
+        Design d = playground();
+        add(none(Op::DesignError, operands)).apply(d);
+        EXPECT_FALSE(verify(d).empty()) << operands.size();
+    }
+}

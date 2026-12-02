@@ -537,6 +537,10 @@ Val Lowerer::lowerContainerValue(const ast::Expression& e) {
     }
     if (e.kind == ast::ExpressionKind::Conversion) {
         const auto& source = e.as<ast::ConversionExpression>().operand();
+        // A stream into a queue or dynamic array, or cast to such a type
+        // (VALUE_SEMANTICS.md 8).
+        if (const auto* stream = streamIn(source))
+            return streamValue(streamBits(*stream, sl), type, sl);
         if (isDynamicContainer(*source.type)) return coerce(lowerExpr(source), type, sl);
         if (const auto array = arrayTarget(source)) {
             std::vector<Place> elements;

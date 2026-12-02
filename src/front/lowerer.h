@@ -916,6 +916,40 @@ public:
                      sir::BlockId stop, slang::SourceLocation sl);
     /// The concatenation of integral places, four-state like `like`.
     Place concatPlace(std::vector<Place> parts, sir::Type like, slang::SourceLocation sl);
+    // Streaming with dynamically sized data (VALUE_SEMANTICS.md 8, approved
+    // 2026-12-02): the stream as a run-time queue of 1-bit values.
+    /// Whether a type is dynamically sized: a string, queue or dynamic or
+    /// associative array.
+    static bool dynamicallySized(const ast::Type& t);
+    /// Whether s holds a dynamically sized operand, at any depth.
+    static bool dynamicStream(const ast::StreamingConcatenationExpression& s);
+    /// The streaming concatenation that e is, through conversions, if any.
+    static const ast::StreamingConcatenationExpression* streamIn(const ast::Expression& e);
+    /// The bits of s, reordered by its operator, as a queue value.
+    Val streamBits(const ast::StreamingConcatenationExpression& s, slang::SourceLocation sl);
+    /// What a target of type `want` gets from a stream given as such bits.
+    Val streamValue(const Val& bits, sir::Type want, slang::SourceLocation sl);
+    /// Unpacking with a dynamically sized target or source (11.4.14.4).
+    void lowerDynamicUnpack(const ast::StreamingConcatenationExpression& s,
+                            const ast::Expression& rhs, slang::SourceLocation sl);
+    /// A reference to a new empty queue of 1-bit values.
+    Val bitQueue(slang::SourceLocation sl);
+    /// Appends the bits of an integral value, the most significant first.
+    void appendBits(const Val& queue, const Val& value, slang::SourceLocation sl);
+    /// Appends the bits of a stream operand (11.4.14.1).
+    void appendStreamOperand(const Val& queue, const ast::Expression& e, slang::SourceLocation sl);
+    /// The first `count` bits of a queue of bits, with blocks of `slice` bits
+    /// reordered as packing (from the right) or unpacking (from the left)
+    /// reorders them (VALUE_SEMANTICS.md 8).
+    Val reorderBits(const Val& bits, const Val& count, std::uint64_t slice, bool packing,
+                    slang::SourceLocation sl);
+    /// `count` bits of a queue of bits from `first`, as a value of `width`
+    /// bits, left-aligned and filled with zeros on the right.
+    Val bitsAt(const Val& bits, const Val& first, const Val& count, std::uint32_t width,
+               slang::SourceLocation sl);
+    /// Runs body with each index from first up to limit (u2<64> values).
+    template <class F>
+    void countUp(const Val& first, const Val& limit, F&& body, slang::SourceLocation sl);
     /// A streaming concatenation as the target of an assignment (11.4.14.3).
     void lowerUnpack(const ast::StreamingConcatenationExpression& s, const ast::Expression& rhs,
                      bool nonblocking, slang::SourceLocation sl,

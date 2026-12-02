@@ -799,6 +799,7 @@ SIRの待ち境界にならずに呼び出し先を実行できます。
 | `MailboxBound` / `mailbox.bound` | メールボックスのハンドル | 結果 s2<32> | いいえ | いいえ | 結果のみ：上限 | 7.8（P5.1）; Verifier::checkInstr、[P5.1 セマフォとメールボックス](p5-semaphore-mailbox-proposal.ja.md) |
 | `MailboxWait` / `mailbox.wait` | メールボックスのハンドル, 続きのブロック | std::mailbox#(T) のハンドル | はい | はい | 次の mailbox.notify まで待つ | 7.8（P5.1）; Verifier::checkInstr、[P5.1 セマフォとメールボックス](p5-semaphore-mailbox-proposal.ja.md) |
 | `MailboxNotify` / `mailbox.notify` | メールボックスのハンドル | std::mailbox#(T) のハンドル | いいえ | いいえ | それを待つプロセスを起こす | 7.8（P5.1）; Verifier::checkInstr、[P5.1 セマフォとメールボックス](p5-semaphore-mailbox-proposal.ja.md) |
+| `DesignError` / `design.error` | エラーの文言 | なし | いいえ | いいえ | その位置での設計のエラーで実行を終える | 5.10（P5.1）; Verifier::checkInstr、[P5.1 動的なストリーミング](p5-dynamic-streaming-proposal.ja.md) |
 
 ## 付録B. カーネルAPI全件と追加案
 

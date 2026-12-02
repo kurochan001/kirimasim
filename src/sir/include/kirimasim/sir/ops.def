@@ -263,3 +263,5 @@ KIRIMASIM_SIR_OP(MailboxNew, "mailbox.new", None, Next, Custom, Other, External)
 KIRIMASIM_SIR_OP(MailboxBound, "mailbox.bound", Required, Next, Custom, Other, Local)  ///< %r:s2<32> = mailbox.bound <handle>
 KIRIMASIM_SIR_OP(MailboxWait, "mailbox.wait", None, Wait, Custom, Other, Local)  ///< mailbox.wait <handle>, bbN
 KIRIMASIM_SIR_OP(MailboxNotify, "mailbox.notify", None, Next, Custom, Other, External)  ///< mailbox.notify <handle>
+// A design error that front decides (SIR_SPEC.md 5.10).
+KIRIMASIM_SIR_OP(DesignError, "design.error", None, Next, Custom, Other, Local)  ///< design.error "<text>": ends the run
