@@ -500,6 +500,7 @@ When a process ends by kill, disable or disable fork, all of the following are r
 - Slot subscriptions and monitor records.
 - Registrations in wait queues of named events.
 - Registrations in wait queues of semaphores and mailboxes (P5). Otherwise it would receive keys or values later.
+  Implemented (approved 2026-12-02, [proposal](../notes/p5-semaphore-mailbox-proposal.md)): a process that ends while it waits on a semaphore leaves its queue, and the semaphore serves the next waiter; one waiting on a mailbox stops waiting.
 - Events of time waits not yet reached.
 
 NBAs the process scheduled are run as they are, by the rule of 10.4.

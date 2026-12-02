@@ -774,6 +774,23 @@ As the [process-class proposal](../notes/p5-process-class-proposal.md) gives it 
 
 A null handle is a run-time error (UNSPECIFIED_BEHAVIOR J2). The verifier checks that each handle operand has the process class and the result types. Bodies with these instructions stay on tier 1.
 
+### 7.8 Semaphores and mailboxes (approved 2026-12-02)
+
+As the [semaphore and mailbox proposal](../notes/p5-semaphore-mailbox-proposal.md) gives it (15.3, 15.4; SCHEDULER_SPEC 10.7), `std::semaphore` and each `std::mailbox #(T)` are built-in class descriptors constructed through their `new`; a mailbox has one field, a queue of `T` holding its messages, which `front` changes with the queue instructions. These instructions, added to format 1 by the rule of section 1, give the rest:
+
+| Instruction | Operands and result |
+| --- | --- |
+| `semaphore.new` | handle, integral keys; sets the keys of a new semaphore |
+| `semaphore.put` | handle, integral n; returns n keys and serves waiting `get`s in order |
+| `semaphore.tryget` | handle, integral n; result `s2<32>`: 1 when n keys are there and no `get` waits (taking them), else 0 |
+| `semaphore.get` | handle, integral n, continuation block; a wait until n keys are given to it, in queue order |
+| `mailbox.new` | handle, integral bound; sets the bound of a new mailbox (0: none) |
+| `mailbox.bound` | handle; result `s2<32>`: the bound |
+| `mailbox.wait` | handle, continuation block; a wait until the next `mailbox.notify` of the mailbox |
+| `mailbox.notify` | handle; wakes the processes waiting on the mailbox |
+
+A null handle is a run-time error (UNSPECIFIED_BEHAVIOR J2). The verifier checks the classes of the handles and the result types. Untyped mailboxes stay unsupported. Bodies with these instructions stay on tier 1.
+
 ## 8. Subroutines
 
 - **Subroutine table (amendment of M3b):** each row holds a number, a name, a kind (function or task), a lifetime (static or automatic), whether it may wait, a sequence of arguments (direction, type, place: a slot if static, a frame variable if automatic), the return type (functions; `void` included), a table of frame variables, and a sequence of basic blocks.
