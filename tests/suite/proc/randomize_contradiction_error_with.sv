@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_randomize_matrix.py@2
+:generator: gen_randomize_matrix.py@3
 :top_module: top
 :args: --randomize-fail=error
 :expected_stdout: @randomize_contradiction_error_with.expected
