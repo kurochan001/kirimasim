@@ -1075,13 +1075,13 @@ TEST(ClassSir, ConstraintSetsVerifyAndRoundTrip) {
     f.randomize();
     EXPECT_EQ(errors(f.d), "");
     const auto verified = verifyDesign(std::move(f.d));
-    ASSERT_TRUE(verified.verified);
+    if (!verified.verified) FAIL() << "constraint fixture did not verify";
     const auto text = print1(*verified.verified);
-    ASSERT_TRUE(text);
+    if (!text) FAIL() << "cannot serialize constraint fixture";
     EXPECT_NE(text->find("constraintSets="), std::string::npos);
     EXPECT_NE(text->find("random=true"), std::string::npos);
     const auto parsed = parse1(*text);
-    ASSERT_TRUE(parsed.verified);
+    if (!parsed.verified) FAIL() << "cannot read back constraint fixture";
     const auto& design = parsed.verified->design();
     ASSERT_EQ(design.constraintSets.size(), 1U);
     EXPECT_EQ(design.constraintSets[0].blocks[0].name, "small");
@@ -1094,9 +1094,9 @@ TEST(ClassSir, ConstraintSetsVerifyAndRoundTrip) {
 TEST(ClassSir, DesignsWithoutRandomizationWriteNoConstraintFields) {
     Fixture f;
     const auto verified = verifyDesign(std::move(f.d));
-    ASSERT_TRUE(verified.verified);
+    if (!verified.verified) FAIL() << "constraint fixture did not verify";
     const auto text = print1(*verified.verified);
-    ASSERT_TRUE(text);
+    if (!text) FAIL() << "cannot serialize constraint fixture";
     for (const auto* field : {"constraintExprs=", "constraintSets=", "random=", "constraints="})
         EXPECT_EQ(text->find(field), std::string::npos) << field;
 }
