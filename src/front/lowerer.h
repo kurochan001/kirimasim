@@ -287,14 +287,77 @@ public:
     /// (UNSPECIFIED_BEHAVIOR.md K4), reported at its place.
     void reportConstraintUnsupported(slang::SourceLocation sl, std::string_view what);
     [[noreturn]] void constraintUnsupported(slang::SourceLocation sl, std::string_view what);
-    /// Whether a rand property is in the first slice; reports it otherwise.
-    void checkRandomProperty(const ast::ClassPropertySymbol& property);
+    /// Whether a rand property is in the first slice; notes it otherwise.
+    bool randomProperty(const ast::ClassPropertySymbol& property, sir::ClassId owner);
+    /// A construct outside the first slice in a class, reported when the
+    /// class's randomization is reached (ensureConstraintBlocks), so that
+    /// a class that is never randomized does not stop the compilation.
+    void noteRandomUnsupported(sir::ClassId owner, slang::SourceLocation sl, std::string what);
+    /// The items of a class's blocks and its state fields, once.
+    void ensureConstraintBlocks(sir::ClassId id);
+    /// How the names of a constraint resolve, and where its rows go.
+    struct ConstraintScope {
+        enum class Kind : std::uint8_t { Class, Inline, Variables } kind = Kind::Class;
+        /// Class: the class of the block; Inline: the object's static class.
+        sir::ClassId owner{sir::kNone};
+        const ast::Symbol* thisVar = nullptr;  ///< The block's `this`.
+        /// Whether a property named alone is the randomized object's: in its
+        /// class's blocks and in `randomize() with` inside its methods, not
+        /// in `obj.randomize() with`, whose object is named through thisVar.
+        bool implicitThis = true;
+        std::vector<const ast::Symbol*> variables;      ///< Variables: std::randomize's.
+        std::vector<const ast::Expression*> arguments;  ///< Inline, Variables: state operands.
+        std::vector<sir::ConstraintOrder> orders;
+        std::uint32_t softs = 0;  ///< Soft items so far, their priorities (18.5.13).
+    };
+    /// What a name in a constraint is: a field path from the randomized
+    /// object (through rand handles) or the k-th variable of std::randomize.
+    struct ConstraintName {
+        std::vector<sir::ClassFieldId> path;
+        std::optional<std::uint32_t> variable;
+        bool random = false;
+        sir::Type type;
+    };
+    std::optional<ConstraintName> constraintName(const ast::Expression& e,
+                                                 const ConstraintScope& scope);
+    bool readsRandom(const ast::Expression& e, const ConstraintScope& scope);
+    void lowerConstraint(const ast::Constraint& c, ConstraintScope& scope,
+                         std::vector<sir::ConstraintExprId>& guards,
+                         std::vector<sir::ConstraintItem>& items);
+    sir::ConstraintExprId constraintRow(const ast::Expression& e, ConstraintScope& scope);
+    sir::ConstraintExprId conditionRow(const ast::Expression& e, ConstraintScope& scope);
+    sir::ConstraintExprId stateRow(const ast::Expression& e, ConstraintScope& scope);
+    sir::ConstraintExprId distRow(const ast::Expression& e, ConstraintScope& scope);
+    sir::ConstraintExprId insideRow(const ast::Expression& e, ConstraintScope& scope);
+    sir::ConstraintExprId selectRow(const ast::Expression& e, ConstraintScope& scope);
+    sir::ConstraintExprId constantRow(sir::Type type, std::uint64_t value);
+    /// obj.randomize(), randomize() with {...} and std::randomize(v...)
+    /// (18.6, 18.7, 18.12); nothing for other calls.
+    std::optional<Val> lowerRandomize(const ast::CallExpression& call, slang::SourceLocation sl);
     /// The class's constraint set and hidden mode fields, after its own fields.
     void declareRandomization(const ast::ClassType& type, sir::ClassId id);
     /// The modes' initial all-ones values, last in a constructor's own stage.
     void initializeModes(sir::ClassId id, slang::SourceLocation sl);
     /// v.rand_mode(...) and c.constraint_mode(...) (18.8, 18.9); nothing for other calls.
     std::optional<Val> lowerModeMethod(const ast::CallExpression& call, slang::SourceLocation sl);
+    /// The virtual methods front makes for randomization (SIR_SPEC.md 5.11):
+    /// one slot per root of a class chain, implemented by every class of it.
+    enum class RandomMethod : std::uint8_t {
+        RandModeAll,        ///< obj.rand_mode(on_off) (18.8)
+        ConstraintModeAll,  ///< obj.constraint_mode(on_off) (18.9)
+        PreRandomize,       ///< pre_randomize, the rand handles', then the state (18.6.2)
+        PostRandomize,      ///< post_randomize, then the rand handles' (18.6.2)
+    };
+    sir::VirtualSlotId randomSlot(RandomMethod kind, sir::ClassId of, slang::SourceLocation sl);
+    sir::SubroutineId randomMethod(RandomMethod kind, sir::ClassId owner);
+    void lowerRandomMethodBody(RandomMethod kind, sir::ClassId owner, slang::SourceLocation sl);
+    /// The virtual call of one of them on a class value.
+    void callRandomMethod(RandomMethod kind, const Val& receiver, std::vector<sir::Operand> actuals,
+                          slang::SourceLocation sl);
+    /// obj.rand_mode(b) and obj.constraint_mode(b); nothing for other methods.
+    std::optional<Val> lowerObjectModeMethod(const ast::CallExpression& call,
+                                             const ast::SubroutineSymbol& sym,
+                                             slang::SourceLocation sl);
     sir::Type associativeType(const ast::Type& type, slang::SourceLocation sl);
     std::vector<sir::Operand> associativeKey(const ast::Expression& key, slang::SourceLocation sl);
     sir::Type interfaceType(const ast::Type& type, slang::SourceLocation sl);
@@ -1245,6 +1308,22 @@ private:
     /// A constraint block's class and its bit in that class's $constraint_mode.
     std::map<const ast::ConstraintBlockSymbol*, std::pair<sir::ClassId, std::uint32_t>>
         constraintBlocks_;
+    /// The slots of RandomMethod by (kind, root class), what each slot is,
+    /// and the implementations by (kind, class). virtualMethods_ holds null
+    /// for these slots.
+    std::map<std::pair<std::uint8_t, std::uint32_t>, sir::VirtualSlotId> randomSlots_;
+    std::map<std::uint32_t, std::pair<RandomMethod, sir::ClassId>> randomSlotKinds_;
+    std::map<std::pair<std::uint8_t, std::uint32_t>, sir::SubroutineId> randomMethods_;
+    /// A class's state fields: the expression, the `this` it names, the field.
+    struct StateField {
+        const ast::Expression* expr;
+        const ast::Symbol* thisVar;
+        std::uint32_t field;
+    };
+    std::map<std::uint32_t, std::vector<StateField>> stateFields_;
+    std::set<std::uint32_t> constraintsLowered_;
+    std::map<std::uint32_t, std::vector<std::pair<slang::SourceLocation, std::string>>>
+        randomUnsupported_;
     std::vector<const ast::SubroutineSymbol*> virtualMethods_;
     struct VirtualCall {
         sir::Owner owner;

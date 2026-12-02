@@ -140,3 +140,7 @@ if(KIRIMASIM_WITH_Z3)
     target_link_libraries(kirimasim_solver_adapter_tests PRIVATE kirimasim_solver_adapter GTest::gtest_main)
     gtest_discover_tests(kirimasim_solver_adapter_tests)
 endif()
+
+add_executable(kirimasim_random_front_tests random_front_test.cpp)
+target_link_libraries(kirimasim_random_front_tests PRIVATE kirimasim_front GTest::gtest_main)
+gtest_discover_tests(kirimasim_random_front_tests)

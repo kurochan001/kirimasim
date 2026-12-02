@@ -1,0 +1,301 @@
+// Copyright (c) 2026 The kirimasim Authors
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+// The lowering of constrained randomization to SIR (SIR_SPEC.md 5.11;
+// RANDOMIZE_SPEC.md): rand fields, constraint sets and their rows, the
+// state values a block reads, inline and variable sets, and the
+// front-made virtual methods around randomize().
+
+#include <algorithm>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <gtest/gtest.h>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <vector>
+
+#include "kirimasim/front/front.h"
+#include "kirimasim/sir/verify.h"
+
+namespace {
+namespace f = kirimasim::front;
+namespace s = kirimasim::sir;
+using Kind = s::ConstraintExpr::Kind;
+using CO = s::ConstraintOp;
+
+struct Source {
+    std::filesystem::path directory;
+    std::string file;
+    explicit Source(std::string_view text) {
+        auto pattern =
+            (std::filesystem::temp_directory_path() / "kirimasim-random-front-XXXXXX").string();
+        if (mkdtemp(pattern.data()) == nullptr) return;
+        directory = pattern;
+        const auto path = directory / "design.sv";
+        std::ofstream stream(path);
+        stream << text;
+        stream.close();
+        if (stream) file = std::filesystem::relative(std::filesystem::canonical(path)).string();
+    }
+    ~Source() {
+        if (!directory.empty()) {
+            std::error_code ignored;
+            std::filesystem::remove_all(directory, ignored);
+        }
+    }
+};
+
+f::CompileResult compile(std::string_view text) {
+    Source source(text);
+    EXPECT_FALSE(source.file.empty());
+    if (source.file.empty()) return {};
+    return f::compile(std::vector<std::string>{source.file}, f::CompileOptions{});
+}
+
+std::uint32_t classNamed(const s::Design& d, std::string_view name) {
+    for (std::uint32_t i = 0; i < d.classes.size(); ++i)
+        if (d.classes[i].name == name || d.classes[i].name.ends_with("::" + std::string(name)))
+            return i;
+    ADD_FAILURE() << "no class " << name;
+    return 0;
+}
+
+std::uint32_t fieldNamed(const s::Design& d, std::uint32_t c, std::string_view name) {
+    const auto& fields = d.classes[c].fields;
+    for (std::uint32_t i = 0; i < fields.size(); ++i)
+        if (fields[i].name == name) return i;
+    ADD_FAILURE() << "no field " << name;
+    return 0;
+}
+
+const s::ConstraintExpr& row(const s::Design& d, s::ConstraintExprId id) {
+    return d.constraintExprs[id.index()];
+}
+
+// Every row a row reaches, itself included.
+std::vector<const s::ConstraintExpr*> reached(const s::Design& d, s::ConstraintExprId id) {
+    std::vector<const s::ConstraintExpr*> out;
+    std::vector<s::ConstraintExprId> todo{id};
+    while (!todo.empty()) {
+        const auto at = todo.back();
+        todo.pop_back();
+        out.push_back(&row(d, at));
+        for (const auto o : row(d, at).operands)
+            todo.push_back(o);
+    }
+    return out;
+}
+
+bool reads(const s::Design& d, s::ConstraintExprId id, Kind kind,
+           const std::vector<s::ClassFieldId>& path) {
+    const auto rows = reached(d, id);
+    return std::any_of(rows.begin(), rows.end(), [&](const s::ConstraintExpr* r) {
+        return r->kind == kind && r->path == path;
+    });
+}
+
+TEST(RandomFront, ClassBlocksBecomeRowsOfRandomVariablesFieldsAndState) {
+    auto compiled = compile(R"(
+class item;
+  rand bit [7:0] a;
+  rand bit [7:0] b;
+  int lim = 50;
+  string tag = "small";
+  constraint c1 { a < lim; b == a + 1; }
+  constraint c2 { (tag == "small") -> a < 10; soft b > 3; soft b < 9; }
+  constraint c3 { if (a[0]) b == 1; else b != 1; solve a before b; }
+endclass
+module top;
+  item o = new;
+  initial void'(o.randomize());
+endmodule
+)");
+    ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
+    const auto& d = compiled.design();
+    const auto c = classNamed(d, "item");
+    const auto& cls = d.classes[c];
+    ASSERT_NE(cls.constraints, s::kNone);
+    const auto& set = d.constraintSets[cls.constraints.index()];
+    const s::ClassFieldId a{s::ClassId{c}, fieldNamed(d, c, "a")};
+    const s::ClassFieldId lim{s::ClassId{c}, fieldNamed(d, c, "lim")};
+    EXPECT_TRUE(cls.fields[a.index].random);
+    EXPECT_FALSE(cls.fields[lim.index].random);
+    EXPECT_EQ(set.variables, (std::vector<std::uint32_t>{a.index, a.index + 1}));
+    ASSERT_EQ(set.blocks.size(), 3U);
+    EXPECT_EQ(set.blocks[0].name, "c1");
+    EXPECT_EQ(cls.fields[set.randModeField].type, s::u2(2));
+    EXPECT_EQ(cls.fields[set.constraintModeField].type, s::u2(3));
+    // c1: a < lim reads the random a and the field lim, at 32 bits unsigned.
+    ASSERT_EQ(set.blocks[0].items.size(), 2U);
+    const auto first = set.blocks[0].items[0].expr;
+    EXPECT_EQ(row(d, first).op, CO::Lt);
+    EXPECT_EQ(d.constraintExprs[row(d, first).operands[0].index()].type, s::u2(32));
+    EXPECT_TRUE(reads(d, first, Kind::Random, {a}));
+    EXPECT_TRUE(reads(d, first, Kind::Field, {lim}));
+    // c2: the string comparison is a state value in a hidden field, the
+    // implication an Implies row; the soft items have rising priorities.
+    ASSERT_EQ(set.blocks[1].items.size(), 3U);
+    const auto implication = set.blocks[1].items[0].expr;
+    EXPECT_EQ(row(d, implication).op, CO::Implies);
+    const s::ClassFieldId state{s::ClassId{c}, fieldNamed(d, c, "$state0")};
+    EXPECT_TRUE(reads(d, implication, Kind::Field, {state}));
+    EXPECT_FALSE(set.blocks[1].items[0].soft);
+    EXPECT_TRUE(set.blocks[1].items[1].soft);
+    EXPECT_TRUE(set.blocks[1].items[2].soft);
+    EXPECT_LT(set.blocks[1].items[1].priority, set.blocks[1].items[2].priority);
+    // c3: if/else gives each branch its guard; solve before gives a pair.
+    ASSERT_EQ(set.blocks[2].items.size(), 2U);
+    EXPECT_EQ(row(d, set.blocks[2].items[0].expr).op, CO::Implies);
+    EXPECT_EQ(row(d, set.blocks[2].items[1].expr).op, CO::Implies);
+    EXPECT_EQ(row(d, row(d, set.blocks[2].items[1].expr).operands[0]).op, CO::BoolNot);
+    ASSERT_EQ(set.orders.size(), 1U);
+    EXPECT_EQ(row(d, set.orders[0].before).path, (std::vector<s::ClassFieldId>{a}));
+}
+
+TEST(RandomFront, RandHandlesGivePathsAndTheirObjectsHooks) {
+    auto compiled = compile(R"(
+class leaf;
+  rand bit [3:0] q;
+  function void pre_randomize(); endfunction
+endclass
+class item;
+  rand bit [3:0] a;
+  rand leaf h;
+  leaf plain;
+  constraint c { h.q != a; plain.q == 1 -> a == 2; }
+  function void post_randomize(); endfunction
+endclass
+module top;
+  item o = new;
+  initial void'(o.randomize());
+endmodule
+)");
+    ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
+    const auto& d = compiled.design();
+    const auto c = classNamed(d, "item");
+    const auto l = classNamed(d, "leaf");
+    const auto& set = d.constraintSets[d.classes[c].constraints.index()];
+    const s::ClassFieldId h{s::ClassId{c}, fieldNamed(d, c, "h")};
+    const s::ClassFieldId q{s::ClassId{l}, fieldNamed(d, l, "q")};
+    // h.q through the rand handle is a random variable; plain.q, through a
+    // handle that is not rand, is a value of the state.
+    EXPECT_TRUE(reads(d, set.blocks[0].items[0].expr, Kind::Random, {h, q}));
+    const s::ClassFieldId state{s::ClassId{c}, fieldNamed(d, c, "$state0")};
+    EXPECT_TRUE(reads(d, set.blocks[0].items[1].expr, Kind::Field, {state}));
+    // Each class implements the hooks; item's calls its post_randomize,
+    // leaf's its pre_randomize.
+    std::vector<std::string> names;
+    names.reserve(d.virtualSlots.size());
+    for (const auto& slot : d.virtualSlots)
+        names.push_back(slot.name);
+    EXPECT_NE(std::find(names.begin(), names.end(), "$pre_randomize_all"), names.end());
+    EXPECT_NE(std::find(names.begin(), names.end(), "$post_randomize_all"), names.end());
+    const auto implementation = [&](std::uint32_t cls, std::string_view name) {
+        for (std::uint32_t v = 0; v < d.virtualSlots.size(); ++v)
+            if (d.virtualSlots[v].name == name && d.classes[cls].virtualMethods[v] != s::kNone)
+                return d.classes[cls].virtualMethods[v];
+        return s::SubroutineId{s::kNone};
+    };
+    EXPECT_NE(implementation(c, "$pre_randomize_all"), s::kNone);
+    EXPECT_NE(implementation(l, "$pre_randomize_all"), s::kNone);
+    const auto calls = [&](s::SubroutineId sub, s::Op op) {
+        for (const auto& block : d.subroutine(sub).blocks)
+            for (const auto& in : block.instrs)
+                if (in.op == op) return true;
+        return false;
+    };
+    EXPECT_TRUE(calls(implementation(c, "$post_randomize_all"), s::Op::ObjectCallDirect));
+    EXPECT_TRUE(calls(implementation(l, "$pre_randomize_all"), s::Op::ObjectCallDirect));
+    // item's pre hook calls the rand handle's, virtually.
+    EXPECT_TRUE(calls(implementation(c, "$pre_randomize_all"), s::Op::ObjectCall));
+}
+
+TEST(RandomFront, InlineAndVariableSetsTakeTheCallersValuesAsOperands) {
+    auto compiled = compile(R"(
+class item;
+  rand bit [7:0] a;
+  int lim;
+endclass
+module top;
+  item o = new;
+  int x, y, lo = 2;
+  initial begin
+    void'(o.randomize() with { a > lo; a < lim; });
+    void'(std::randomize(x, y) with { x < y; y < lo + 10; });
+  end
+endmodule
+)");
+    ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
+    const auto& d = compiled.design();
+    const auto c = classNamed(d, "item");
+    const s::Instr* randomize = nullptr;
+    const s::Instr* vars = nullptr;
+    for (const auto& p : d.processes)
+        for (const auto& block : p.blocks)
+            for (const auto& in : block.instrs) {
+                if (in.op == s::Op::Randomize) randomize = &in;
+                if (in.op == s::Op::RandomizeVars) vars = &in;
+            }
+    ASSERT_NE(randomize, nullptr);
+    ASSERT_NE(vars, nullptr);
+    // The inline set: lo is the caller's, an extra operand; lim is the
+    // object's, a field row through the bound object.
+    const auto& inline_ = d.constraintSets[randomize->operands[0].id];
+    EXPECT_EQ(inline_.owner, s::kNone);
+    EXPECT_EQ(randomize->operands.size(), 3U);
+    ASSERT_EQ(inline_.blocks.size(), 1U);
+    ASSERT_EQ(inline_.blocks[0].items.size(), 2U);
+    const s::ClassFieldId lim{s::ClassId{c}, fieldNamed(d, c, "lim")};
+    EXPECT_TRUE(reads(d, inline_.blocks[0].items[1].expr, Kind::Field, {lim}));
+    const auto args = reached(d, inline_.blocks[0].items[0].expr);
+    EXPECT_TRUE(std::any_of(args.begin(), args.end(),
+                            [](const s::ConstraintExpr* r) { return r->kind == Kind::Argument; }));
+    // The variable set: two references, then lo + 10 as one operand.
+    const auto& set = d.constraintSets[vars->operands[0].id];
+    EXPECT_EQ(set.references, 2U);
+    EXPECT_EQ(vars->operands.size(), 4U);
+    const auto first = reached(d, set.blocks[0].items[0].expr);
+    EXPECT_TRUE(std::any_of(first.begin(), first.end(), [](const s::ConstraintExpr* r) {
+        return r->kind == Kind::Random && r->index == 1;
+    }));
+}
+
+TEST(RandomFront, OutOfSliceConstructsAreReportedOnlyWhereRandomizationIsReached) {
+    auto unused = compile(R"(
+class never;
+  randc bit [3:0] k;
+  rand real r;
+  constraint f { k < get(); }
+  function int get(); return 4; endfunction
+endclass
+module top;
+  never n = new;
+  initial $display("%0d", n.k);
+endmodule
+)");
+    EXPECT_TRUE(unused.success) << unused.diagnostics;
+    auto used = compile(R"(
+class item;
+  randc bit [3:0] k;
+  rand bit [3:0] a;
+  constraint f { a < get(); }
+  function int get(); return 4; endfunction
+endclass
+module top;
+  item o = new;
+  initial void'(o.randomize());
+endmodule
+)");
+    EXPECT_FALSE(used.success);
+    EXPECT_NE(used.diagnostics.find(":3:19: error: unsupported: randc variable (not implemented "
+                                    "yet) [kirima-constraint-unsupported]"),
+              std::string::npos)
+        << used.diagnostics;
+    EXPECT_NE(used.diagnostics.find(":5:22: error: unsupported: a function call in a constraint"),
+              std::string::npos)
+        << used.diagnostics;
+}
+
+}  // namespace

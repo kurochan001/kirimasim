@@ -94,11 +94,12 @@ sir::ClassId Lowerer::classOf(const ast::Type& type) {
         const auto& property = member.as<ast::ClassPropertySymbol>();
         if (property.lifetime == ast::VariableLifetime::Static) {
             if (property.randMode != ast::RandMode::None)
-                reportConstraintUnsupported(property.location, "static rand variable");
+                noteRandomUnsupported(id, property.location, "static rand variable");
             continue;
         }
+        const bool random =
+            property.randMode != ast::RandMode::None && randomProperty(property, id);
         try {
-            if (property.randMode != ast::RandMode::None) checkRandomProperty(property);
             std::vector<sir::ArrayDim> dims;
             const auto& element = arrayElement(property.getType(), dims);
             // A scalar event property holds its own event (15.5); arrays of
@@ -181,7 +182,7 @@ sir::ClassId Lowerer::classOf(const ast::Type& type) {
                 {std::string(property.name), value, std::move(dims), declared,
                  property.flags.has(ast::VariableFlags::Const),
                  property.getInitializer() != nullptr || value.kind == sir::TypeKind::Event,
-                 property.randMode == ast::RandMode::Rand});
+                 random});
         } catch (const Unsupported&) {
             // Reported at the property (CLI.md 5). Each property recovers, as
             // procedures and variables do, so one run lists every one reached.
@@ -457,6 +458,18 @@ void Lowerer::fillVirtualTable(std::size_t c, std::size_t from, std::size_t to) 
                                              sir::SubroutineId{sir::kNone});
     for (std::size_t v = from; v < to; ++v) {
         const auto* declaration = virtualMethods_[v];
+        if (declaration == nullptr) {
+            // A method front makes for randomization (SIR_SPEC.md 5.11):
+            // every class of the chain under its root implements it.
+            const auto [kind, root] = randomSlotKinds_.at(static_cast<std::uint32_t>(v));
+            sir::ClassId at{static_cast<std::uint32_t>(c)};
+            while (at != sir::kNone && at != root)
+                at = design_.classes[at.index()].base;
+            if (at == sir::kNone) continue;
+            const auto id = randomMethod(kind, sir::ClassId{static_cast<std::uint32_t>(c)});
+            design_.classes[c].virtualMethods[v] = id;
+            continue;
+        }
         const auto* declaring = declaringClass(*declaration);
         if (!declaring || !declaring->isAssignmentCompatible(*classTypes_[c])) continue;
         const auto* symbol = classTypes_[c]->find(declaration->name);

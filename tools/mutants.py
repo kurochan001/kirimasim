@@ -3453,6 +3453,24 @@ MUTANTS = [
      "src/front/lower_random.cpp",
      "const auto on = coerce(lowerExpr(*args[1]), sir::u2(1), sl);",
      "const auto on = coerce(emit(Op::Truth, sir::u2(1), {lowerExpr(*args[1]).op}, sl), sir::u2(1), sl);"),
+    ("front: a whole-object mode leaves the base classes' variables and blocks",
+     "src/front/lower_random.cpp",
+     "    for (sir::ClassId c = owner; c != sir::kNone; c = design_.classes[c.index()].base)",
+     "    for (sir::ClassId c = owner; c != sir::kNone; c = sir::ClassId{sir::kNone})"),
+    # Constraint sets (tests/unit/random_front_test.cpp,
+    # tools/gen_constraint_unsupported_matrix.py).
+    ("front: a block's items are dropped",
+     "src/front/lower_random.cpp",
+     "        set.blocks[found->second.second].items = std::move(items);",
+     "        set.blocks[found->second.second].items = {};"),
+    ("front: a path through a handle that is not rand names random variables",
+     "src/front/lower_random.cpp",
+     "    if (!base->path.empty() && !base->random) return {};",
+     "    if (!base->path.empty() && !base->random && base->path.empty()) return {};"),
+    ("front: randomization outside the slice is reported where it is never reached",
+     "src/front/lower_random.cpp",
+     "    randomUnsupported_[owner.index()].emplace_back(sl, std::move(what));",
+     "    static_cast<void>(owner);\n    reportConstraintUnsupported(sl, what);"),
 ]
 
 

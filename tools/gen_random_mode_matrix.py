@@ -16,6 +16,9 @@ takes it; v.rand_mode() and c.constraint_mode() give 1 or 0. Setting one
 mode leaves every other variable's and block's, and other objects'. A
 shallow copy copies the modes. A block hidden by one of the same name in
 a derived class shares its mode, through a handle of either class.
+obj.rand_mode(b) and obj.constraint_mode(b) set every variable's or
+block's mode of the object's own class chain, whatever the handle's
+class, and not those of the objects its rand handles hold.
 
 The axes: the subject (a rand vector, enumeration, packed structure or
 class handle; a constraint block; a variable a base class declares; a
@@ -24,8 +27,11 @@ this, implicitly or written; an initial procedure through a handle; an
 automatic task and function; a fork branch; a package function). Each
 test prints the mode after new and after setting 0, 1, 2 and 3, then the
 modes of the subject's neighbours, which stay 1. Two more tests per
-subject check another object and a shallow copy. All are simulation
-tests in tests/suite/proc/.
+subject check another object and a shallow copy. The whole-object forms
+are a second matrix: the method (rand_mode, constraint_mode) x where the
+call is (through the object's handle, a base class's handle, in a method
+through this implicitly or written). All are simulation tests in
+tests/suite/proc/.
 """
 
 import argparse
@@ -38,7 +44,7 @@ OUT = ROOT / "tests" / "suite" / "proc"
 PREFIX = "random_mode_"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 1
+VERSION = 2
 
 SUBJECTS = ("vector", "enum", "struct", "handle", "block", "inherited", "hidden")
 PLACES = ("method", "this", "initial", "task", "fork", "package")
@@ -140,6 +146,44 @@ def object_source(subject, kind):
     return text, expected
 
 
+OBJECT_PLACES = ("handle", "base", "implicit", "this")
+OBJECT_CLASSES = [
+    "class leaf;", "  rand bit q;", "  constraint lq { q == 1; }", "endclass",
+    "class base;", "  rand bit [7:0] a;", "  rand bit [3:0] b;", "  constraint cb { a < 10; }",
+    "  constraint shared { a > 1; }",
+    "  function void set_modes(bit variables, int v);",
+    "    if (variables) MODE_IMPLICIT(rand_mode, v); else MODE_IMPLICIT(constraint_mode, v);",
+    "  endfunction", "endclass",
+    "class derived extends base;", "  rand bit [3:0] d;", "  rand leaf h;",
+    "  constraint cd { d < 3; }", "  constraint shared { a > 2; }", "endclass"]
+
+
+def object_mode_source(method, place):
+    variables = method == "rand_mode"
+    prefix = "this." if place == "this" else ""
+    classes = [line.replace("MODE_IMPLICIT(rand_mode, v)", f"{prefix}rand_mode(v)")
+                   .replace("MODE_IMPLICIT(constraint_mode, v)", f"{prefix}constraint_mode(v)")
+               for line in OBJECT_CLASSES]
+    def set_(v):
+        if place in ("implicit", "this"):
+            return f"o.set_modes({int(variables)}, {v});"
+        return f"{'b' if place == 'base' else 'o'}.{method}({v});"
+    show = ('    $display("%0d %0d %0d %0d %0d %0d %0d %0d %0d", o.a.rand_mode(), '
+            "o.b.rand_mode(), o.d.rand_mode(), o.h.rand_mode(), o.cb.constraint_mode(), "
+            "o.cd.constraint_mode(), b.shared.constraint_mode(), o.h.q.rand_mode(), "
+            "o.h.lq.constraint_mode());")
+    text = classes + ["module top;", "  derived o = new;", "  base b;", "  initial begin",
+                      "    b = o;", "    o.h = new;"]
+    expected = []
+    for v in (0, 1, 2, 3):
+        text += [f"    {set_(v)}", show]
+        bit = v & 1
+        own = [bit] * 4 + [1] * 3 if variables else [1] * 4 + [bit] * 3
+        expected.append(" ".join(str(x) for x in own + [1, 1]))
+    text += ["  end", "endmodule"]
+    return text, expected
+
+
 def header(name, description, extra):
     return ["/*", f":name: {name}", f":description: {description}", ":tags: proc class random",
             ":type: simulation", ":lrm: 1800-2023 18.8 18.9 18.5.2", ":oracle: spec",
@@ -165,6 +209,16 @@ def files():
         name = f"{PREFIX}{subject}_{place}"
         lines, expected = source(subject, place)
         text = header(name, f"the mode of {SUBJECT_WORDS[subject]}, {PLACE_WORDS[place]}",
+                      [f":expected_stdout: @{name}.expected"]) + lines
+        out[f"{name}.sv"] = "\n".join(text) + "\n"
+        out[f"{name}.expected"] = "\n".join(expected) + "\n"
+    for method, place in itertools.product(("rand_mode", "constraint_mode"), OBJECT_PLACES):
+        name = f"{PREFIX}object_{method.split('_')[0]}_{place}"
+        lines, expected = object_mode_source(method, place)
+        where = {"handle": "through its handle", "base": "through a base class's handle",
+                 "implicit": "in a method, through this implicitly",
+                 "this": "in a method, through this written"}[place]
+        text = header(name, f"obj.{method}(b) sets the object's own class chain, {where}",
                       [f":expected_stdout: @{name}.expected"]) + lines
         out[f"{name}.sv"] = "\n".join(text) + "\n"
         out[f"{name}.expected"] = "\n".join(expected) + "\n"

@@ -46,7 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The locator methods `find`, `find_first`, `find_last` and their `_index` forms work on queues and dynamic arrays of unpacked structures, a result of structures assigned to a container of structures; `%p` prints such containers (VALUE_SEMANTICS 7.9, SYSTEM_TASKS 3.9, SIR_SPEC 5.9).
 - `-DKIRIMASIM_WITH_Z3=ON` builds `solver_adapter` with Z3 (z3-5.3.3, without GMP), the P5.3 prototype of the constraint solver; it is off by default until `randomize()` uses it.
 - `get_randstate()` and `set_randstate()` work on objects as on processes, the state as 16 hexadecimal digits; every object's generator is seeded as RANDOMIZE_SPEC says (P5.3).
-- `v.rand_mode()` and `c.constraint_mode()` of `rand` class properties (integral and class handles) and constraint blocks, as state of each object (18.8, 18.9). `randc`, static and non-integral `rand` properties and static constraint blocks are reported as `kirima-constraint-unsupported` (P5.3).
+- `v.rand_mode()` and `c.constraint_mode()` of `rand` class properties (integral and class handles) and constraint blocks, as state of each object (18.8, 18.9). `randc`, static and non-integral `rand` properties, static constraint blocks and constraints outside the first slice (`foreach`, `unique`, functions and others) are reported as `kirima-constraint-unsupported` where the randomization of their class is reached (P5.3).
 
 ### Changed
 

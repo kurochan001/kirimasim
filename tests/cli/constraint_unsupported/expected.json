@@ -1,0 +1,395 @@
+{
+ "cells": {
+  "disable_soft_derived": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 7,
+     "message": "unsupported: disable soft (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "disable_soft_handle": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 7,
+     "message": "unsupported: disable soft (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "disable_soft_member": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 7,
+     "message": "unsupported: disable soft (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "disable_soft_unreached": {
+   "errors": [],
+   "stdout": "0\n"
+  },
+  "foreach_derived": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 7,
+     "message": "unsupported: a foreach constraint (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "foreach_handle": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 7,
+     "message": "unsupported: a foreach constraint (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "foreach_member": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 7,
+     "message": "unsupported: a foreach constraint (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "foreach_unreached": {
+   "errors": [],
+   "stdout": "0\n"
+  },
+  "function_derived": {
+   "errors": [
+    {
+     "column": 22,
+     "line": 7,
+     "message": "unsupported: a function call in a constraint (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "function_handle": {
+   "errors": [
+    {
+     "column": 22,
+     "line": 7,
+     "message": "unsupported: a function call in a constraint (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "function_member": {
+   "errors": [
+    {
+     "column": 22,
+     "line": 7,
+     "message": "unsupported: a function call in a constraint (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "function_unreached": {
+   "errors": [],
+   "stdout": "0\n"
+  },
+  "interface_handle": {
+   "errors": [
+    {
+     "column": 17,
+     "line": 12,
+     "message": "unsupported: randomization through an interface class handle (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "power_derived": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 6,
+     "message": "unsupported: this expression in a constraint (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "power_handle": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 6,
+     "message": "unsupported: this expression in a constraint (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "power_member": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 6,
+     "message": "unsupported: this expression in a constraint (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "power_unreached": {
+   "errors": [],
+   "stdout": "0\n"
+  },
+  "rand_array_derived": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 6,
+     "message": "unsupported: rand variable of this type in randomization (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "rand_array_handle": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 6,
+     "message": "unsupported: rand variable of this type in randomization (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "rand_array_member": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 6,
+     "message": "unsupported: rand variable of this type in randomization (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "rand_array_unreached": {
+   "errors": [],
+   "stdout": "0\n"
+  },
+  "rand_queue_derived": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 6,
+     "message": "unsupported: rand variable of this type in randomization (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "rand_queue_handle": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 6,
+     "message": "unsupported: rand variable of this type in randomization (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "rand_queue_member": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 6,
+     "message": "unsupported: rand variable of this type in randomization (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "rand_queue_unreached": {
+   "errors": [],
+   "stdout": "0\n"
+  },
+  "rand_real_derived": {
+   "errors": [
+    {
+     "column": 13,
+     "line": 6,
+     "message": "unsupported: rand variable of this type in randomization (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "rand_real_handle": {
+   "errors": [
+    {
+     "column": 13,
+     "line": 6,
+     "message": "unsupported: rand variable of this type in randomization (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "rand_real_member": {
+   "errors": [
+    {
+     "column": 13,
+     "line": 6,
+     "message": "unsupported: rand variable of this type in randomization (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "rand_real_unreached": {
+   "errors": [],
+   "stdout": "0\n"
+  },
+  "randc_derived": {
+   "errors": [
+    {
+     "column": 19,
+     "line": 6,
+     "message": "unsupported: randc variable (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "randc_handle": {
+   "errors": [
+    {
+     "column": 19,
+     "line": 6,
+     "message": "unsupported: randc variable (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "randc_member": {
+   "errors": [
+    {
+     "column": 19,
+     "line": 6,
+     "message": "unsupported: randc variable (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "randc_unreached": {
+   "errors": [],
+   "stdout": "0\n"
+  },
+  "random_select_derived": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 7,
+     "message": "unsupported: a select at a position not fixed in a constraint (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "random_select_handle": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 7,
+     "message": "unsupported: a select at a position not fixed in a constraint (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "random_select_member": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 7,
+     "message": "unsupported: a select at a position not fixed in a constraint (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "random_select_unreached": {
+   "errors": [],
+   "stdout": "0\n"
+  },
+  "some_variables": {
+   "errors": [
+    {
+     "column": 17,
+     "line": 9,
+     "message": "unsupported: randomize() of some variables of an object (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "static_block_derived": {
+   "errors": [
+    {
+     "column": 21,
+     "line": 6,
+     "message": "unsupported: static constraint block (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "static_block_handle": {
+   "errors": [
+    {
+     "column": 21,
+     "line": 6,
+     "message": "unsupported: static constraint block (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "static_block_member": {
+   "errors": [
+    {
+     "column": 21,
+     "line": 6,
+     "message": "unsupported: static constraint block (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "static_block_unreached": {
+   "errors": [],
+   "stdout": "0\n"
+  },
+  "static_rand_derived": {
+   "errors": [
+    {
+     "column": 25,
+     "line": 6,
+     "message": "unsupported: static rand variable (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "static_rand_handle": {
+   "errors": [
+    {
+     "column": 25,
+     "line": 6,
+     "message": "unsupported: static rand variable (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "static_rand_member": {
+   "errors": [
+    {
+     "column": 25,
+     "line": 6,
+     "message": "unsupported: static rand variable (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "static_rand_unreached": {
+   "errors": [],
+   "stdout": "0\n"
+  },
+  "unique_derived": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 7,
+     "message": "unsupported: a uniqueness constraint (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "unique_handle": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 7,
+     "message": "unsupported: a uniqueness constraint (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "unique_member": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 7,
+     "message": "unsupported: a uniqueness constraint (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "unique_unreached": {
+   "errors": [],
+   "stdout": "0\n"
+  }
+ },
+ "generator": "gen_constraint_unsupported_matrix.py@1"
+}

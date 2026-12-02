@@ -839,6 +839,7 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
             if (isSemaphoreClass(type) || mailboxElement(type) != nullptr)
                 return lowerSyncMethod(call, sym, construction, sl);
         }
+        if (auto mode = lowerObjectModeMethod(call, sym, sl)) return *mode;
         if (sym.name == "srandom" && call.arguments().size() == 1) {
             const auto receiver =
                 call.thisClass() ? lowerClassReference(*call.thisClass()) : classReceiver(sl);
