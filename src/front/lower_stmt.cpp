@@ -578,10 +578,16 @@ void Lowerer::lowerDynamicForeach(const ast::ForeachLoopStatement& f, std::size_
         return value;
     };
     const auto value = dimensionValue();
-    if (!sir::isContainer(value.type)) unsupported(sl, "foreach of this nested dimension");
+    const bool string = value.type.kind == sir::TypeKind::String;
+    if (!sir::isContainer(value.type) && !string)
+        unsupported(sl, "foreach of this nested dimension");
     const auto limit = newFrameVar(sir::u2(64));
-    emitVoid(Op::Fstore,
-             {Operand::frame(limit), emit(Op::ContainerSize, sir::u2(64), {value.op}, sl).op}, sl);
+    // A string's characters number len() (12.7.3, 6.16.1).
+    const auto size =
+        string ? coerce(emit(Op::Builtin, sir::s2(32), {Operand::str("len"), value.op}, sl),
+                        sir::u2(64), sl)
+               : emit(Op::ContainerSize, sir::u2(64), {value.op}, sl);
+    emitVoid(Op::Fstore, {Operand::frame(limit), size.op}, sl);
     const bool associative = value.type.kind == sir::TypeKind::Assoc;
     const auto& iterator = *f.loopDims[k].loopVar;
     const auto index = associative ? newFrameVar(sir::u2(64)) : frameVarOf(iterator, sl);
@@ -647,7 +653,9 @@ Val Lowerer::foreachContainerAt(const ast::ForeachLoopStatement& f, std::size_t 
         type = &type->as<ast::FixedSizeUnpackedArrayType>().elementType.getCanonicalType();
         ++prefix;
     }
-    if (!isDynamicContainer(*type)) unsupported(sl, "foreach over a dynamically sized dimension");
+    // A string is a dynamic array of its characters (12.7.3).
+    if (!isDynamicContainer(*type) && !type->isString())
+        unsupported(sl, "foreach over a dynamically sized dimension");
     auto value = fixed ? loadPlace(storagePlace(*fixed), sl) : lowerExpr(f.arrayRef);
     for (std::size_t d = prefix; d < dimension; ++d) {
         if (!sir::isContainer(value.type)) unsupported(sl, "foreach of this nested dimension");
@@ -655,7 +663,8 @@ Val Lowerer::foreachContainerAt(const ast::ForeachLoopStatement& f, std::size_t 
         const auto element = design_.types[value.type.detail.index()].value;
         value = emit(Op::ContainerRead, element, {value.op, index.op}, sl);
     }
-    if (!sir::isContainer(value.type)) unsupported(sl, "foreach of this nested dimension");
+    if (!sir::isContainer(value.type) && value.type.kind != sir::TypeKind::String)
+        unsupported(sl, "foreach of this nested dimension");
     return value;
 }
 
@@ -677,9 +686,13 @@ void Lowerer::lowerMixedForeach(const ast::ForeachLoopStatement& f, std::size_t 
     if (!dim.range) {
         const auto value = foreachContainerAt(f, dimension, sl);
         limit = newFrameVar(sir::u2(64));
-        emitVoid(Op::Fstore,
-                 {Operand::frame(*limit), emit(Op::ContainerSize, sir::u2(64), {value.op}, sl).op},
-                 sl);
+        // A string's characters number len() (12.7.3, 6.16.1).
+        const auto size =
+            value.type.kind == sir::TypeKind::String
+                ? coerce(emit(Op::Builtin, sir::s2(32), {Operand::str("len"), value.op}, sl),
+                         sir::u2(64), sl)
+                : emit(Op::ContainerSize, sir::u2(64), {value.op}, sl);
+        emitVoid(Op::Fstore, {Operand::frame(*limit), size.op}, sl);
     }
     const auto index = frameVarOf(*dim.loopVar, sl);
     const auto type = frameVar(index).type;

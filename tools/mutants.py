@@ -3300,6 +3300,13 @@ MUTANTS = [
     ("front: $typename names a specialization without its parameters", "src/front/type_name.cpp",
      "            std::string name = t.getHierarchicalPath();\n",
      "            std::string name = std::string(t.name);\n"),
+    # foreach over strings (tools/gen_string_foreach_matrix.py).
+    ("front: foreach over a string variable is refused", "src/front/lower_stmt.cpp",
+     "    if (!isDynamicContainer(*type) && !type->isString())\n",
+     "    if (!isDynamicContainer(*type))\n"),
+    ("front: foreach over the strings of a container is refused", "src/front/lower_stmt.cpp",
+     "    if (!sir::isContainer(value.type) && !string)\n",
+     "    if (!sir::isContainer(value.type))\n"),
 ]
 
 
