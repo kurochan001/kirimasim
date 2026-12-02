@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Time literals (`9200s`, `1.5ns`) in expressions: a realtime value in the scope's time unit, rounded to its precision (5.8).
 - `%p` and `%0p` of class handles and of queues and dynamic arrays of them: `<class>@<number>`, the object's own class and its number among the objects of that class, or `null` (SYSTEM_TASKS 3.9).
 - `==`, `!=`, `===` and `!==` on queues and dynamic arrays, element by element; arrays of different sizes are unequal (VALUE_SEMANTICS 3.14).
+- Assigning any event variable to an event class property, which then refers to the same event (6.17, 15.5.5.1).
 
 ### Changed
 

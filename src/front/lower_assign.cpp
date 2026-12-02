@@ -320,6 +320,19 @@ Val Lowerer::lowerAssignment(const ast::AssignmentExpression& a) {
     if (a.left().type->isAssociativeArray() && isPattern(a.right()))
         unsupported(sl, "associative array assignment pattern or user-defined default");
     if (a.timingControl != nullptr) return lowerDelayedAssignment(a);
+    if (a.left().type->isEvent() && !a.isCompound() && !a.isNonBlocking()) {
+        // Assigning an event variable makes the target refer to the source's
+        // event (6.17, 15.5.5.1): a class property takes it like any other
+        // value. Rebinding other event variables keeps its boundary (the
+        // capture contract of event initialization).
+        if (isObjectProperty(a.left())) {
+            const Place target = placeOf(a.left(), sl);
+            const Val value =
+                classPlace(a.right(), sl) ? lowerExpr(a.right()) : lowerEventCopy(a.right());
+            storePlace(target, value, false, sl);
+            return value;
+        }
+    }
     if (const auto* record = structContainer(*a.left().type)) {
         // A whole container of structures, member container by member
         // container (SIR_SPEC.md 4.2): d = new[n], d = new[n](e), and a copy

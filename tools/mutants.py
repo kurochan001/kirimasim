@@ -3343,6 +3343,10 @@ MUTANTS = [
     ("front: containers of different sizes compare equal", "src/front/lower_assign.cpp",
      "{Operand::frame(all), coerce(emit(Op::Eq, sir::u2(1), {nl.op, nr.op}, sl), result, sl).op},",
      "{Operand::frame(all), coerce(constant(sir::u2(1), 1), result, sl).op},"),
+    # Event assignment (tools/gen_event_assign_matrix.py).
+    ("front: an event assignment reads its source as a plain value", "src/front/lower_assign.cpp",
+     "classPlace(a.right(), sl) ? lowerExpr(a.right()) : lowerEventCopy(a.right());",
+     "lowerExpr(a.right());"),
 ]
 
 
