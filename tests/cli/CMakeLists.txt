@@ -347,6 +347,11 @@ add_test(NAME cli/process_class
         $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/process_class PROPERTIES LABELS Cli)
 
+add_test(NAME cli/process_self_receiver
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_process_self_receiver_tests.py
+        $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/process_self_receiver PROPERTIES LABELS Cli)
+
 add_test(NAME cli/pattern_handle
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_pattern_handle_tests.py
         $<TARGET_FILE:kirimasim>)

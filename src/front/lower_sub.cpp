@@ -466,8 +466,7 @@ Val Lowerer::lowerProcessMethod(const ast::CallExpression& call, const ast::Subr
     const std::string_view name = sym.name;
     const auto args = call.arguments();
     Val none{Operand::temp(sir::TempId{0}), sir::voidType()};
-    const auto process =
-        sir::classType(classOf(sym.getParentScope()->asSymbol().as<ast::ClassType>()));
+    const auto process = typeOf(sym.getParentScope()->asSymbol().as<ast::ClassType>(), sl);
     if (name == "self") return emit(Op::ProcessSelf, process, {}, sl);
     if (name == "suspend" || name == "resume" || !call.thisClass())
         unsupported(sl, "process method '" + std::string(name) + "'");
