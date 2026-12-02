@@ -411,8 +411,10 @@ TEST(ClassSir, TypedAllocationViewsCopyCastsPropertiesAndContainerValuesCompose)
     }
 }
 
-// SIR_SPEC.md 5.8, object.ref: the cell of a container field, used only as
-// the receiver of container instructions or by load.ref.
+// SIR_SPEC.md 5.8, object.ref: the cell of a container field, used as the
+// receiver of container instructions or by load.ref, or of a scalar field
+// (as the ref actual of a function, approved 2026-12-02); not of a class
+// handle or of a field with fixed dimensions.
 TEST(ClassSir, ObjectRefNamesAContainerFieldOnlyAsAReceiver) {
     const auto withQueue = [](Fixture& f) {
         TypeEntry queue;
@@ -441,14 +443,21 @@ TEST(ClassSir, ObjectRefNamesAContainerFieldOnlyAsAReceiver) {
         EXPECT_NE(errors(f.d).find("the result of object.ref is only a container receiver"),
                   std::string::npos);
     }
-    for (const std::uint32_t field : {0U, 2U}) {
+    for (const std::uint32_t field : {1U, 2U}) {
         Fixture f;
         const auto object = withQueue(f);
         f.emit(Op::ObjectRef, refType(TypeId{0}),
                {Operand::classField({ClassId{1}, field}), object});
-        EXPECT_NE(errors(f.d).find("object.ref needs a variable container field"),
-                  std::string::npos)
+        EXPECT_NE(errors(f.d).find("object.ref needs a variable container"), std::string::npos)
             << field;
+    }
+    {
+        Fixture f;
+        const auto object = withQueue(f);
+        const auto ref = f.emit(Op::ObjectRef, refType(TypeId{kNone}),
+                                {Operand::classField({ClassId{1}, 0}), object});
+        f.emit(Op::LoadRef, f.d.classes[1].fields[0].type, {ref});
+        EXPECT_EQ(errors(f.d), "");
     }
 }
 
