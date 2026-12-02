@@ -71,7 +71,7 @@ Proposed: an exit record `docs/notes/p5-exit.md` with its Japanese version, as f
 
 ## 3. Order
 
-Approved: P5.0, then P5.1 to P5.6 in that order, then the exit. Also approved: after P5.1, a narrow SVA subset may move before DPI-C or randomization if the CVA6 diagnostics fall into a self-contained set and the observation boundary is ready.
+Approved: P5.0, then P5.1 to P5.6 in that order, then the exit. **Amended on 2026-12-02 (approved by the maintainer): P5.3 comes before P5.2.** UVM's package reaches `randomize()`, which is virtual and so needs the constraints of every derived class, the library's own included ([ledger](p5-uvm-bringup.md)); no checkpoint of P5.1 can be reached before constrained randomization. The order is P5.0, P5.1, P5.3, P5.2, then P5.4 to P5.6; P5.1's checkpoints are judged once P5.3 lets the package compile, and the solver's prototype (decision 11) moves from P5.2 to the start of P5.3. Also approved: after P5.1, a narrow SVA subset may move before DPI-C or randomization if the CVA6 diagnostics fall into a self-contained set and the observation boundary is ready.
 
 Proposed rules for moving through it:
 
@@ -184,7 +184,7 @@ Each milestone below gives its scope (approved), its work, the specifications it
 
 **Specifications to amend.** RANDOMIZE_SPEC, all four sections: the constraints supported, the two-stage boundary of the solver, the format of the random state, and the tests of the distributions (the oracle). Also SIR_SPEC (the form of constraints), SYSTEM_TASKS 13, and UNSPECIFIED_BEHAVIOR K1, K2, K4 and K5.
 
-**Decision before work item 4: the solver.** Candidates, compared during P5.2: kirimasim's own solver for the supported subset (propagation and search over bit-vectors); an SMT library behind `solver_adapter` (for example Z3, Bitwuzla or cvc5); a solver based on BDDs for the distributions. To check: the licence (no GPL or LGPL), the same result on every OS for one seed, uniformity, build time and size. None of these is confirmed here. The SMT libraries were compared on 2026-12-02, and the maintainer approved Z3 as the dependency of the P5.2 prototype ([comparison and prototype](p5-solver-comparison.md)); the choice for P5.3 is still taken from the prototype's measurements.
+**Decision before work item 4: the solver.** Candidates, compared at the start of P5.3 (P5.2 before the order was amended on 2026-12-02): kirimasim's own solver for the supported subset (propagation and search over bit-vectors); an SMT library behind `solver_adapter` (for example Z3, Bitwuzla or cvc5); a solver based on BDDs for the distributions. To check: the licence (no GPL or LGPL), the same result on every OS for one seed, uniformity, build time and size. None of these is confirmed here. The SMT libraries were compared on 2026-12-02, and the maintainer approved Z3 as the dependency of the P5.2 prototype ([comparison and prototype](p5-solver-comparison.md)); the choice for P5.3 is still taken from the prototype's measurements.
 
 **Done when.** The distribution tests of RANDOMIZE_SPEC pass with fixed seeds on Linux and macOS and on both tiers; the stage 4 short set no longer stops at randomization; the measurements are recorded; the share of checks is done.
 
@@ -349,7 +349,7 @@ The shares and the number done are kept in `docs/counts.json` (`human_checks`), 
 | 8 | Releases: 0.4.x at milestone exits, 0.5.0 at P5's exit | Approve | P5.1's exit |
 | 9 | The fiber backend | Compare during P5.1; choose before P5.2's work item 5 | P5.2 |
 | 10 | How DPI-C libraries are given | The standard's switches, shared libraries only | P5.2 |
-| 11 | The constraint solver | Compare during P5.2; choose before P5.3's work item 4. Z3 approved for the P5.2 prototype on 2026-12-02 ([comparison](p5-solver-comparison.md)) | P5.3 |
+| 11 | The constraint solver | Compare at the start of P5.3 (order amended 2026-12-02); choose before P5.3's work item 4. Z3 approved for the P5.2 prototype on 2026-12-02 ([comparison](p5-solver-comparison.md)) | P5.3 |
 | 12 | sv-tests "as many as Verilator or more" as a P5 exit condition | Measure both counts in P5.0, then decide | P5's exit |
 | 13 | cocotb in CI, and where its makefile and runner live | Decide with the P5.6 proposal | P5.6 |
 | 14 | The static VPI objects in P5.6 or in P8 M2 | Whichever starts first | P5.6 or P8 M2 |

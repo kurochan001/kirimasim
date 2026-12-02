@@ -4,6 +4,8 @@
 
 Date: 2026-12-02. Status: **the maintainer approved on 2026-12-02 adding Z3 as a dependency of the P5.2 prototype.** Whether P5.3 adopts it is still [decision 11 of the P5 plan](p5-plan.md), taken from the prototype's measurements before P5.3's work item 4.
 
+The order of P5 was amended later on 2026-12-02: P5.3 comes before P5.2, so this prototype runs at the start of P5.3 ([P5 plan, order](p5-plan.md#3-order)). Its approval and plan are unchanged.
+
 ## Why
 
 P5.3 (constrained randomization) needs a constraint solver behind `solver_adapter`, and the P5 plan compares candidates during P5.2. The plan's condition is that no GPL or LGPL library becomes a dependency. Seven of the 11 places that UVM's short sets still reach are `randomize` and `rand_mode` ([ledger](p5-uvm-bringup.md)).
