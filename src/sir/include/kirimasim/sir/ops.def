@@ -254,3 +254,12 @@ KIRIMASIM_SIR_OP(ProcessAwait, "process.await", None, Wait, Custom, Other, Local
 KIRIMASIM_SIR_OP(ProcessRandstate, "process.randstate", Required, Next, Custom, Other, Local)  ///< %r:string = process.randstate <handle>
 KIRIMASIM_SIR_OP(ProcessRandstateSet, "process.randstate.set", None, Next, Custom, Other, External)  ///< process.randstate.set <handle>, <string>
 KIRIMASIM_SIR_OP(ProcessSrandom, "process.srandom", None, Next, Custom, Other, External)  ///< process.srandom <handle>, <i2<32> seed>
+// Semaphores and mailboxes (SIR_SPEC.md 7.8).
+KIRIMASIM_SIR_OP(SemaphoreNew, "semaphore.new", None, Next, Custom, Other, External)  ///< semaphore.new <handle>, <s2<32> keys>
+KIRIMASIM_SIR_OP(SemaphorePut, "semaphore.put", None, Next, Custom, Other, External)  ///< semaphore.put <handle>, <s2<32> n>
+KIRIMASIM_SIR_OP(SemaphoreTryget, "semaphore.tryget", Required, Next, Custom, Other, External)  ///< %r:s2<32> = semaphore.tryget <handle>, <s2<32> n>
+KIRIMASIM_SIR_OP(SemaphoreGet, "semaphore.get", None, Wait, Custom, Other, External)  ///< semaphore.get <handle>, <s2<32> n>, bbN
+KIRIMASIM_SIR_OP(MailboxNew, "mailbox.new", None, Next, Custom, Other, External)  ///< mailbox.new <handle>, <s2<32> bound>
+KIRIMASIM_SIR_OP(MailboxBound, "mailbox.bound", Required, Next, Custom, Other, Local)  ///< %r:s2<32> = mailbox.bound <handle>
+KIRIMASIM_SIR_OP(MailboxWait, "mailbox.wait", None, Wait, Custom, Other, Local)  ///< mailbox.wait <handle>, bbN
+KIRIMASIM_SIR_OP(MailboxNotify, "mailbox.notify", None, Next, Custom, Other, External)  ///< mailbox.notify <handle>

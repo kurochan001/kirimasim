@@ -1,0 +1,4 @@
+try_get 0
+try_peek 0
+try_peek 1 1
+try_get 1 1 num 0

@@ -1031,3 +1031,6 @@ set_tests_properties(tools/gen_class_struct_property_matrix PROPERTIES LABELS To
 add_test(NAME tools/gen_process_class_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_process_class_matrix.py --check)
 set_tests_properties(tools/gen_process_class_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_sync_objects_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_sync_objects_matrix.py --check)
+set_tests_properties(tools/gen_sync_objects_matrix PROPERTIES LABELS Tools)

@@ -2909,7 +2909,7 @@ MUTANTS = [
      "        if (name == kind) return std::string(text);\n",
      "        if (name == kind && false) return std::string(text);\n"),
     ("front: a built-in class type is reported at no place", "src/front/lower.cpp",
-     "        if (!t.as<ast::ClassType>().getSyntax() && !isProcessClass(t))\n"
+     "        if (!t.as<ast::ClassType>().getSyntax() && !isRuntimeClass(t))\n"
      "            unsupported(sl, \"type '\" + t.toString() + \"'\");\n",
      "        (void)sl;\n"),
     ("front: %m writes an escaped name of a named block bare", "src/front/lower_stmt.cpp",
@@ -3243,6 +3243,16 @@ MUTANTS = [
     ("vm: await returns before the process ends", "src/vm/vm.cpp",
      "                        if (binding->ended) {\n",
      "                        if (true) {\n"),
+    # Semaphores and mailboxes (docs/notes/p5-semaphore-mailbox-proposal.md).
+    ("vm: a semaphore serves a later get before a waiting one", "src/vm/vm.cpp",
+     "                        if (state->waiters.empty() && state->keys >= count) {\n",
+     "                        if (state->keys >= count) {\n"),
+    ("front: a mailbox's peek removes the message", "src/front/lower_sub.cpp",
+     "            if (take) {\n                const auto receiver = emit(Op::ObjectRef,",
+     "            if (take || peek) {\n                const auto receiver = emit(Op::ObjectRef,"),
+    ("vm: a killed waiter keeps its place in a semaphore's queue", "src/vm/vm.cpp",
+     "            std::erase_if(state.waiters, [&](const SyncWaiter& w) {\n                if (w.frame != &c) return false;\n",
+     "            std::erase_if(state.waiters, [&](const SyncWaiter& w) {\n                if (true) return false;\n"),
 ]
 
 

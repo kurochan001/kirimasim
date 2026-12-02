@@ -182,6 +182,11 @@ bool hasMemberDefaults(const ast::Type& t);
 /// Whether a type is the built-in std::process class (SCHEDULER_SPEC.md 10.6),
 /// the one built-in class kirimasim supports (SIR_SPEC.md 7.7).
 bool isProcessClass(const ast::Type& t);
+/// std::semaphore, and the element type of a typed std::mailbox (else nullptr),
+/// built-in classes of SIR_SPEC.md 7.8; isRuntimeClass is any of the three.
+bool isSemaphoreClass(const ast::Type& t);
+const ast::Type* mailboxElement(const ast::Type& t);
+bool isRuntimeClass(const ast::Type& t);
 
 /// A value: an operand (a temp or a constant) and its type.
 struct Val {
@@ -286,6 +291,9 @@ public:
                                slang::SourceLocation sl);
     Val lowerProcessMethod(const ast::CallExpression& call, const ast::SubroutineSymbol& sym,
                            slang::SourceLocation sl);
+    Val lowerSyncMethod(const ast::CallExpression& call, const ast::SubroutineSymbol& sym,
+                        std::optional<sir::ClassId> construction, slang::SourceLocation sl);
+    sir::Type queueOf(sir::Type element);
     Val containerReference(const ast::Expression& e, bool isConst, slang::SourceLocation sl);
     Val containerIndex(const ast::Expression& e, const Val& receiver, sir::Type type,
                        slang::SourceLocation sl);
@@ -1108,7 +1116,7 @@ private:
     std::vector<const ast::ClassType*> classTypes_;
     std::map<const ast::ClassPropertySymbol*, sir::ClassFieldId> classFields_;
     /// Where the built-in process class is first used (implicitConstructor).
-    slang::SourceLocation processClassUse_;
+    slang::SourceLocation runtimeClassUse_;
     std::map<const ast::SubroutineSymbol*, sir::VirtualSlotId> virtualSlots_;
     std::vector<const ast::SubroutineSymbol*> virtualMethods_;
     struct VirtualCall {

@@ -20,6 +20,7 @@
 - アンパック構造体の型のクラスのプロパティ（配列のメンバとメンバの既定値を持たないもの）：メンバ、丸ごとの値、初期化子、浅い複製、値渡しの引数。そのようなプロパティを名指す `ref` の引数は、まだ対応していません。
 
 - `process` クラス：`self`、`status`、`kill`、`await`、`get_randstate`、`set_randstate`、`srandom`（SCHEDULER_SPEC 10.6）。`suspend` と `resume` は、まだ対応していません。
+- セマフォ（`new`、`put`、`get`、`try_get`。先入れ先出しの待ち行列）と型パラメータ付きのメールボックス（`new`、`num`、`put`、`try_put`、`get`、`try_get`、`peek`、`try_peek`。上限の有無とも）（SIR_SPEC 7.8）。型パラメータのないメールボックスは、まだ対応していません。
 
 ### 変更
 

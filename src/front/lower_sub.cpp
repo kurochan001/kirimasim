@@ -452,6 +452,154 @@ Val Lowerer::lowerProcessMethod(const ast::CallExpression& call, const ast::Subr
     unsupported(sl, "process method '" + std::string(name) + "'");
 }
 
+// The built-in methods of std::semaphore and std::mailbox #(T) (SIR_SPEC.md
+// 7.8): a semaphore's are instructions; a mailbox's are queue operations on
+// its message field with mailbox.wait in a loop that tests again after each
+// wake-up, and mailbox.notify after each change. Values used after a wait
+// live in frame variables (SIR_SPEC.md 5.1).
+Val Lowerer::lowerSyncMethod(const ast::CallExpression& call, const ast::SubroutineSymbol& sym,
+                             std::optional<sir::ClassId> construction, slang::SourceLocation sl) {
+    const std::string_view name = sym.name;
+    const auto args = call.arguments();
+    const Val none{Operand::temp(sir::TempId{0}), sir::voidType()};
+    const auto& owner = sym.getParentScope()->asSymbol().as<ast::ClassType>();
+    const auto cls = classOf(owner);
+    const auto handleType = sir::classType(cls);
+    const bool semaphore = isSemaphoreClass(owner);
+    const auto count = [&](std::size_t i) {
+        return i < args.size() ? coerce(lowerExpr(*args[i]), sir::s2(32), sl)
+                               : constant(sir::s2(32), semaphore && name != "new" ? 1 : 0);
+    };
+    if (construction) {
+        const auto handle = emit(Op::ObjectNew, handleType, {}, sl);
+        emitVoid(semaphore ? Op::SemaphoreNew : Op::MailboxNew, {handle.op, count(0).op}, sl);
+        return handle;
+    }
+    if (!call.thisClass()) unsupported(sl, "built-in method '" + std::string(name) + "'");
+    const auto handle = coerce(lowerClassReference(*call.thisClass()), handleType, sl);
+    const Type result = call.type->isVoid() ? sir::voidType() : typeOf(*call.type, sl);
+    if (semaphore) {
+        if (name == "put") {
+            emitVoid(Op::SemaphorePut, {handle.op, count(0).op}, sl);
+            return none;
+        }
+        if (name == "try_get")
+            return coerce(emit(Op::SemaphoreTryget, sir::s2(32), {handle.op, count(0).op}, sl),
+                          result, sl);
+        if (name == "get") {
+            const auto cont = newBlock();
+            terminate(Op::SemaphoreGet, {handle.op, count(0).op, Operand::block(cont)}, sl);
+            setBlock(cont);
+            return none;
+        }
+        unsupported(sl, "semaphore method '" + std::string(name) + "'");
+    }
+    // A mailbox: its messages are field 0, a queue of T.
+    const auto& field = design_.classes[cls.index()].fields[0];
+    const Type queue = field.type;
+    const Type element = design_.typeEntry(queue.detail).value;
+    const sir::ClassFieldId messages{cls, 0};
+    const auto keep = [&](const Val& v) {
+        const auto var = newFrameVar(v.type);
+        emitVoid(Op::Fstore, {Operand::frame(var), v.op}, sl);
+        return var;
+    };
+    const auto load = [&](sir::FrameVarId var) {
+        return emit(Op::Fload, frameVar(var).type, {Operand::frame(var)}, sl);
+    };
+    const auto size = [&](const Val& h) {
+        const auto value = emit(Op::ObjectRead, queue, {Operand::classField(messages), h.op}, sl);
+        return emit(Op::ContainerSize, sir::u2(64), {value.op}, sl);
+    };
+    // Whether a message may go in: no bound, or fewer messages than it.
+    const auto room = [&](const Val& h) {
+        const auto bound = emit(Op::MailboxBound, sir::s2(32), {h.op}, sl);
+        const auto unbounded =
+            emit(Op::Eq, sir::u2(1), {bound.op, constant(sir::s2(32), 0).op}, sl);
+        const auto below =
+            emit(Op::Lt, sir::u2(1), {size(h).op, coerce(bound, sir::u2(64), sl).op}, sl);
+        return emit(Op::Or, sir::u2(1), {unbounded.op, below.op}, sl);
+    };
+    const auto nonEmpty = [&](const Val& h) {
+        return emit(Op::Ne, sir::u2(1), {size(h).op, constant(sir::u2(64), 0).op}, sl);
+    };
+    if (name == "num") return coerce(size(handle), result, sl);
+    const bool put = name == "put" || name == "try_put";
+    const bool take = name == "get" || name == "try_get";
+    const bool peek = name == "peek" || name == "try_peek";
+    if ((!put && !take && !peek) || args.size() != 1)
+        unsupported(sl, "mailbox method '" + std::string(name) + "'");
+    const bool waits = name == "put" || name == "get" || name == "peek";
+    // What goes in, evaluated once; or the place a message goes to.
+    std::optional<sir::FrameVarId> message;
+    std::optional<sir::FrameVarId> target;
+    if (put)
+        message = keep(copyValue(lowerExpr(*args[0]), element, sl));
+    else {
+        const auto ref = refOf(*outputPlace(args[0]), false, sl);
+        target = newFrameVar(ref.type);
+        frameVar(*target).target = element;
+        emitVoid(Op::Fstore, {Operand::frame(*target), ref.op}, sl);
+    }
+    const auto held = keep(handle);
+    const auto check = newBlock();
+    const auto act = newBlock();
+    const auto done = newBlock();
+    const Val answer = waits ? none : blockParam(done, result);
+    jump(check, sl);
+    setBlock(check);
+    {
+        const auto h = load(held);
+        const auto ready = put ? room(h) : nonEmpty(h);
+        if (waits) {
+            const auto wait = newBlock();
+            terminate(Op::BrIf, {ready.op, Operand::block(act), Operand::block(wait)}, sl);
+            setBlock(wait);
+            terminate(Op::MailboxWait, {h.op, Operand::block(check)}, sl);
+        } else {
+            terminate(
+                Op::BrIf,
+                {ready.op, Operand::block(act), Operand::block(done, 1), constant(result, 0).op},
+                sl);
+        }
+    }
+    setBlock(act);
+    {
+        const auto h = load(held);
+        if (put) {
+            const auto receiver = emit(Op::ObjectRef, sir::refType(queue.detail),
+                                       {Operand::classField(messages), h.op}, sl);
+            emitVoid(Op::QueuePushBack,
+                     {Operand::typeRow(queue.detail), receiver.op, load(*message).op}, sl);
+            emitVoid(Op::MailboxNotify, {h.op}, sl);
+        } else {
+            Val value;
+            if (take) {
+                const auto receiver = emit(Op::ObjectRef, sir::refType(queue.detail),
+                                           {Operand::classField(messages), h.op}, sl);
+                value = emit(Op::QueuePopFront, element,
+                             {Operand::typeRow(queue.detail), receiver.op}, sl);
+            } else {
+                const auto all =
+                    emit(Op::ObjectRead, queue, {Operand::classField(messages), h.op}, sl);
+                value = emit(Op::ContainerRead, element, {all.op, constant(sir::s2(32), 0).op}, sl);
+            }
+            Place to;
+            to.kind = Place::Kind::Ref;
+            to.frame = *target;
+            to.type = element;
+            storePlace(to, copyValue(value, element, sl), false, sl);
+            if (take) emitVoid(Op::MailboxNotify, {h.op}, sl);
+        }
+        if (waits)
+            jump(done, sl);
+        else
+            terminate(Op::Br, {Operand::block(done, 1), constant(result, 1).op}, sl);
+    }
+    setBlock(done);
+    return answer;
+}
+
 Val Lowerer::refTo(const Storage& st, bool isConst, slang::SourceLocation sl) {
     // The one place a reference is made: to a slot or frame variable, or to
     // the element its indices, evaluated already, choose; for a structure,
@@ -637,9 +785,12 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
     const auto& sym = *std::get<0>(call.subroutine);
     if (sym.flags.has(ast::MethodFlags::BuiltIn)) {
         if (const auto* owner = sym.getParentScope();
-            owner != nullptr && owner->asSymbol().kind == ast::SymbolKind::ClassType &&
-            isProcessClass(owner->asSymbol().as<ast::ClassType>()))
-            return lowerProcessMethod(call, sym, sl);
+            owner != nullptr && owner->asSymbol().kind == ast::SymbolKind::ClassType) {
+            const auto& type = owner->asSymbol().as<ast::ClassType>();
+            if (isProcessClass(type)) return lowerProcessMethod(call, sym, sl);
+            if (isSemaphoreClass(type) || mailboxElement(type) != nullptr)
+                return lowerSyncMethod(call, sym, construction, sl);
+        }
         if (sym.name == "srandom" && call.arguments().size() == 1) {
             const auto receiver =
                 call.thisClass() ? lowerClassReference(*call.thisClass()) : classReceiver(sl);

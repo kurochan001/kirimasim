@@ -185,6 +185,14 @@ op ProcessAwait process.await None Wait Custom Other Local
 op ProcessRandstate process.randstate Required Next Custom Other Local
 op ProcessRandstateSet process.randstate.set None Next Custom Other External
 op ProcessSrandom process.srandom None Next Custom Other External
+op SemaphoreNew semaphore.new None Next Custom Other External
+op SemaphorePut semaphore.put None Next Custom Other External
+op SemaphoreTryget semaphore.tryget Required Next Custom Other External
+op SemaphoreGet semaphore.get None Wait Custom Other External
+op MailboxNew mailbox.new None Next Custom Other External
+op MailboxBound mailbox.bound Required Next Custom Other Local
+op MailboxWait mailbox.wait None Wait Custom Other Local
+op MailboxNotify mailbox.notify None Next Custom Other External
 
 # record struct tag ordered-members (~ means derived)
 # variant struct kind tag ordered-members

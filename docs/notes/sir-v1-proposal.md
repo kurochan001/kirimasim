@@ -755,6 +755,8 @@ rows name that proposal.
 [P5.1 entry-reference proposal](p5-associative-entry-references-proposal.md).
 Seven `process.*` instructions followed after `object.weak.clear` (183 entries), from the
 [P5.1 process-class proposal](p5-process-class-proposal.md).
+Eight `semaphore.*` and `mailbox.*` instructions followed after `process.srandom` (191 entries),
+from the [P5.1 semaphore and mailbox proposal](p5-semaphore-mailbox-proposal.md).
 
 “result only” allows allocation of kernel-interned strings or immutable values
 where needed; read/create/write effects are listed for stateful instructions.
@@ -949,6 +951,14 @@ separate policy change.
 | `ProcessRandstate` / `process.randstate` | process handle | result string | no | no | result only: the generator state | 7.7 (P5.1); Verifier::checkInstr, [P5.1 process class](p5-process-class-proposal.md) |
 | `ProcessRandstateSet` / `process.randstate.set` | process handle, string | string operand | no | no | sets the generator state | 7.7 (P5.1); Verifier::checkInstr, [P5.1 process class](p5-process-class-proposal.md) |
 | `ProcessSrandom` / `process.srandom` | process handle, seed | i2<32> seed | no | no | sets the generator state from the seed | 7.7 (P5.1); Verifier::checkInstr, [P5.1 process class](p5-process-class-proposal.md) |
+| `SemaphoreNew` / `semaphore.new` | semaphore handle, s2<32> keys | handle of std::semaphore | no | no | sets the keys of a new semaphore | 7.8 (P5.1); Verifier::checkInstr, [P5.1 semaphores and mailboxes](p5-semaphore-mailbox-proposal.md) |
+| `SemaphorePut` / `semaphore.put` | semaphore handle, s2<32> n | handle of std::semaphore | no | no | returns n keys; serves waiting gets in order | 7.8 (P5.1); Verifier::checkInstr, [P5.1 semaphores and mailboxes](p5-semaphore-mailbox-proposal.md) |
+| `SemaphoreTryget` / `semaphore.tryget` | semaphore handle, s2<32> n | result s2<32> | no | no | takes n keys when there and no get waits: 1, else 0 | 7.8 (P5.1); Verifier::checkInstr, [P5.1 semaphores and mailboxes](p5-semaphore-mailbox-proposal.md) |
+| `SemaphoreGet` / `semaphore.get` | semaphore handle, s2<32> n, continuation block | handle of std::semaphore | yes | yes | waits in FIFO order until n keys are given | 7.8 (P5.1); Verifier::checkInstr, [P5.1 semaphores and mailboxes](p5-semaphore-mailbox-proposal.md) |
+| `MailboxNew` / `mailbox.new` | mailbox handle, s2<32> bound | handle of a std::mailbox#(T) | no | no | sets the bound of a new mailbox | 7.8 (P5.1); Verifier::checkInstr, [P5.1 semaphores and mailboxes](p5-semaphore-mailbox-proposal.md) |
+| `MailboxBound` / `mailbox.bound` | mailbox handle | result s2<32> | no | no | result only: the bound | 7.8 (P5.1); Verifier::checkInstr, [P5.1 semaphores and mailboxes](p5-semaphore-mailbox-proposal.md) |
+| `MailboxWait` / `mailbox.wait` | mailbox handle, continuation block | handle of a std::mailbox#(T) | yes | yes | waits until the next mailbox.notify | 7.8 (P5.1); Verifier::checkInstr, [P5.1 semaphores and mailboxes](p5-semaphore-mailbox-proposal.md) |
+| `MailboxNotify` / `mailbox.notify` | mailbox handle | handle of a std::mailbox#(T) | no | no | wakes the processes waiting on it | 7.8 (P5.1); Verifier::checkInstr, [P5.1 semaphores and mailboxes](p5-semaphore-mailbox-proposal.md) |
 
 ## Appendix B. Complete kernel API inventory and additions
 

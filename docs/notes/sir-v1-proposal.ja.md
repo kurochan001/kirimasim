@@ -597,6 +597,7 @@ ID/statusの小さなアクセサ6行もその結果です。新しいcompiler�
 続いて、[P5.1 のクラスのハンドルの提案](p5-associative-class-handles-proposal.ja.md)から、`object.write` の後に `object.ref` を足しました（175 件）。
 続いて、[P5.1 のエントリへの参照の提案](p5-associative-entry-references-proposal.ja.md)から、`assoc.erase` の前に `assoc.cell` を足しました（176 件）。
 続いて、[P5.1 の process クラスの提案](p5-process-class-proposal.ja.md)から、`object.weak.clear` の後に 7 つの `process.*` の命令を足しました（183 件）。
+続いて、[P5.1 のセマフォとメールボックスの提案](p5-semaphore-mailbox-proposal.ja.md)から、`process.srandom` の後に 8 つの `semaphore.*` と `mailbox.*` の命令を足しました（191 件）。
 
 result onlyは必要な文字列internや不変値の確保を含み、状態のある操作は個別に記載します。
 待つ条件はこの命令が呼び出し元を止めるかを表します。constructorや非待機呼び出しは、
@@ -790,6 +791,14 @@ SIRの待ち境界にならずに呼び出し先を実行できます。
 | `ProcessRandstate` / `process.randstate` | process のハンドル | 結果 string | いいえ | いいえ | 結果のみ：生成器の状態 | 7.7（P5.1）; Verifier::checkInstr、[P5.1 process クラス](p5-process-class-proposal.ja.md) |
 | `ProcessRandstateSet` / `process.randstate.set` | process のハンドル, string | string のオペランド | いいえ | いいえ | 生成器の状態を設定する | 7.7（P5.1）; Verifier::checkInstr、[P5.1 process クラス](p5-process-class-proposal.ja.md) |
 | `ProcessSrandom` / `process.srandom` | process のハンドル, seed | i2<32> の seed | いいえ | いいえ | seed から生成器の状態を設定する | 7.7（P5.1）; Verifier::checkInstr、[P5.1 process クラス](p5-process-class-proposal.ja.md) |
+| `SemaphoreNew` / `semaphore.new` | セマフォのハンドル, s2<32> の鍵 | std::semaphore のハンドル | いいえ | いいえ | 新しいセマフォの鍵を設定する | 7.8（P5.1）; Verifier::checkInstr、[P5.1 セマフォとメールボックス](p5-semaphore-mailbox-proposal.ja.md) |
+| `SemaphorePut` / `semaphore.put` | セマフォのハンドル, s2<32> n | std::semaphore のハンドル | いいえ | いいえ | n 個の鍵を返し、待つ get を順に満たす | 7.8（P5.1）; Verifier::checkInstr、[P5.1 セマフォとメールボックス](p5-semaphore-mailbox-proposal.ja.md) |
+| `SemaphoreTryget` / `semaphore.tryget` | セマフォのハンドル, s2<32> n | 結果 s2<32> | いいえ | いいえ | 鍵があり待つ get がなければ取って 1、そうでなければ 0 | 7.8（P5.1）; Verifier::checkInstr、[P5.1 セマフォとメールボックス](p5-semaphore-mailbox-proposal.ja.md) |
+| `SemaphoreGet` / `semaphore.get` | セマフォのハンドル, s2<32> n, 続きのブロック | std::semaphore のハンドル | はい | はい | 先入れ先出しの順に n 個の鍵が渡されるまで待つ | 7.8（P5.1）; Verifier::checkInstr、[P5.1 セマフォとメールボックス](p5-semaphore-mailbox-proposal.ja.md) |
+| `MailboxNew` / `mailbox.new` | メールボックスのハンドル, s2<32> の上限 | std::mailbox#(T) のハンドル | いいえ | いいえ | 新しいメールボックスの上限を設定する | 7.8（P5.1）; Verifier::checkInstr、[P5.1 セマフォとメールボックス](p5-semaphore-mailbox-proposal.ja.md) |
+| `MailboxBound` / `mailbox.bound` | メールボックスのハンドル | 結果 s2<32> | いいえ | いいえ | 結果のみ：上限 | 7.8（P5.1）; Verifier::checkInstr、[P5.1 セマフォとメールボックス](p5-semaphore-mailbox-proposal.ja.md) |
+| `MailboxWait` / `mailbox.wait` | メールボックスのハンドル, 続きのブロック | std::mailbox#(T) のハンドル | はい | はい | 次の mailbox.notify まで待つ | 7.8（P5.1）; Verifier::checkInstr、[P5.1 セマフォとメールボックス](p5-semaphore-mailbox-proposal.ja.md) |
+| `MailboxNotify` / `mailbox.notify` | メールボックスのハンドル | std::mailbox#(T) のハンドル | いいえ | いいえ | それを待つプロセスを起こす | 7.8（P5.1）; Verifier::checkInstr、[P5.1 セマフォとメールボックス](p5-semaphore-mailbox-proposal.ja.md) |
 
 ## 付録B. カーネルAPI全件と追加案
 

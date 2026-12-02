@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Class properties of unpacked-structure types (without array members or member defaults): members, whole values, initializers, shallow copies and arguments by value. A `ref` argument that names such a property is not supported yet.
 
 - The `process` class: `self`, `status`, `kill`, `await`, `get_randstate`, `set_randstate` and `srandom` (SCHEDULER_SPEC 10.6). `suspend` and `resume` are not supported yet.
+- Semaphores (`new`, `put`, `get`, `try_get`, with a first-in, first-out queue) and mailboxes with a type parameter (`new`, `num`, `put`, `try_put`, `get`, `try_get`, `peek`, `try_peek`, bounded or not) (SIR_SPEC 7.8). Mailboxes without a type parameter are not supported yet.
 
 ### Changed
 

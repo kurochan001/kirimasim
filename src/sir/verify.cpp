@@ -2064,6 +2064,36 @@ private:
             case Op::ObjectWeakNew:
             case Op::ObjectWeakLock:
             case Op::ObjectWeakClear: break;  // Checked above with class descriptors.
+            case Op::SemaphoreNew:
+            case Op::SemaphorePut:
+            case Op::SemaphoreTryget:
+            case Op::SemaphoreGet:
+            case Op::MailboxNew:
+            case Op::MailboxBound:
+            case Op::MailboxWait:
+            case Op::MailboxNotify: {
+                // SIR_SPEC.md 7.8: handles of the built-in semaphore and mailbox classes.
+                const bool semaphore = in.op == Op::SemaphoreNew || in.op == Op::SemaphorePut ||
+                                       in.op == Op::SemaphoreTryget || in.op == Op::SemaphoreGet;
+                const auto ofClass = [&](Type t) {
+                    if (!isClass(t) || t.object.index() >= d_.classes.size()) return false;
+                    const auto& name = d_.classes[t.object.index()].name;
+                    return semaphore ? name == "std::semaphore"
+                                     : name.starts_with("std::mailbox#(");
+                };
+                const bool counted = in.op == Op::SemaphoreNew || in.op == Op::SemaphorePut ||
+                                     in.op == Op::SemaphoreTryget || in.op == Op::SemaphoreGet ||
+                                     in.op == Op::MailboxNew;
+                const bool waits = in.op == Op::SemaphoreGet || in.op == Op::MailboxWait;
+                if (!nOps(1 + (counted ? 1 : 0) + (waits ? 1 : 0))) break;
+                if (!isValue(0) || !ofClass(ty(0)))
+                    bad(semaphore ? "needs a semaphore handle" : "needs a mailbox handle");
+                if (counted && (!isValue(1) || ty(1) != s2(32))) bad("needs an s2<32> count");
+                if ((in.op == Op::SemaphoreTryget || in.op == Op::MailboxBound) && rt != s2(32))
+                    bad("gives s2<32>");
+                if (waits) continuation();
+                break;
+            }
             case Op::ProcessSelf:
             case Op::ProcessStatus:
             case Op::ProcessKill:

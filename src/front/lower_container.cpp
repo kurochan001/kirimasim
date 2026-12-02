@@ -166,6 +166,24 @@ Type Lowerer::unboundedContainerType(Type type, slang::SourceLocation sl) {
     return type;
 }
 
+// An unbounded queue of an element type, as containerType makes for a
+// declared one: the messages of a mailbox (SIR_SPEC.md 7.8).
+Type Lowerer::queueOf(Type element) {
+    for (std::uint32_t i = 0; i < design_.types.size(); ++i) {
+        const auto& row = design_.types[i];
+        if (row.kind == sir::TypeEntryKind::Queue && row.value == element && row.maxElements == 0 &&
+            !row.fixedRow)
+            return sir::queueType(sir::TypeId{i});
+    }
+    sir::TypeEntry row;
+    row.kind = sir::TypeEntryKind::Queue;
+    row.name = "$container" + std::to_string(design_.types.size());
+    row.value = element;
+    const sir::TypeId id{static_cast<std::uint32_t>(design_.types.size())};
+    design_.types.push_back(std::move(row));
+    return sir::queueType(id);
+}
+
 Val Lowerer::snapshotValue(const Val& value, slang::SourceLocation sl) {
     return sir::isContainer(value.type) ? emit(Op::ContainerSnapshot, value.type, {value.op}, sl)
                                         : value;

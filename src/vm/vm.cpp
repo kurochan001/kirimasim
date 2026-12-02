@@ -324,6 +324,8 @@ struct Frame {
     std::uint64_t processIdentity = 0;
     kernel::ObjectToken processObject;
     bool killed = false;
+    /// The semaphore whose queue it waits in, by identity (SIR_SPEC.md 7.8).
+    std::uint64_t semaphoreWait = 0;
     /// A disable unwound it to where its body ends: it ends by disable.
     bool endsByDisable = false;
     /// The guard of the wait.cond it waits at (SIR_SPEC.md 7.2).
@@ -1838,6 +1840,23 @@ private:
         kernel::EventId endEvent = kernel::kNone;  ///< Triggered when it ends (await).
     };
     std::map<std::uint64_t, ProcessBinding> processBindings_;
+    /// Semaphores and mailboxes by object identity (SIR_SPEC.md 7.8): a
+    /// semaphore's keys and its FIFO of waiting frames, each waiting on an
+    /// event of its own that a grant triggers; a mailbox's bound and the
+    /// event mailbox.wait waits on.
+    struct SyncWaiter {
+        Frame* frame = nullptr;
+        std::int64_t keys = 0;
+        kernel::EventId event = kernel::kNone;
+    };
+    struct SyncState {
+        std::int64_t keys = 0;
+        std::int32_t bound = 0;
+        std::deque<SyncWaiter> waiters;
+        kernel::EventId changed = kernel::kNone;
+    };
+    std::map<std::uint64_t, SyncState> syncStates_;
+    std::vector<kernel::EventId> freeSyncEvents_;
     /// Released frames to reuse, frames to look at again, and the frame
     /// running now (SCHEDULER_SPEC.md 10.8).
     std::vector<Frame*> freeFrames_;
@@ -2019,6 +2038,17 @@ private:
         // disable to where its body ends.
         killed = killed || c.endsByDisable;
         c.killed = killed;
+        if (c.semaphoreWait != 0) {
+            // It leaves the queue, and the next waiter may be served (10.7).
+            auto& state = syncStates_[c.semaphoreWait];
+            std::erase_if(state.waiters, [&](const SyncWaiter& w) {
+                if (w.frame != &c) return false;
+                freeSyncEvents_.push_back(w.event);
+                return true;
+            });
+            c.semaphoreWait = 0;
+            serveSemaphore(state);
+        }
         if (c.processIdentity != 0) {
             auto& binding = processBindings_[c.processIdentity];
             binding.ended = true;
@@ -5932,6 +5962,69 @@ private:
                         if (e != Exit::Ret) return e;
                         break;
                     }
+                    case Op::SemaphoreNew:
+                    case Op::SemaphorePut:
+                    case Op::SemaphoreTryget:
+                    case Op::MailboxNew:
+                    case Op::MailboxBound:
+                    case Op::MailboxNotify: {
+                        SyncState* state = syncState(f, in, value(ops[0]));
+                        if (state == nullptr) return Exit::Error;
+                        const auto count = static_cast<std::int32_t>(
+                            ops.size() > 1 ? static_cast<std::uint32_t>(value(ops[1]).a) : 0);
+                        if (in.op == Op::SemaphoreNew)
+                            state->keys = count;
+                        else if (in.op == Op::SemaphorePut) {
+                            state->keys += count;
+                            serveSemaphore(*state);
+                        } else if (in.op == Op::SemaphoreTryget) {
+                            // A request does not pass a waiting one (I11).
+                            const bool ok = state->waiters.empty() && state->keys >= count;
+                            if (ok) state->keys -= count;
+                            temp(in.result) = {ok ? 1U : 0U, 0};
+                        } else if (in.op == Op::MailboxNew)
+                            state->bound = count;
+                        else if (in.op == Op::MailboxBound)
+                            temp(in.result) = {static_cast<std::uint32_t>(state->bound), 0};
+                        else if (state->changed != kernel::kNone)
+                            sched_.trigger(state->changed);
+                        break;
+                    }
+                    case Op::SemaphoreGet: {
+                        noteWait(f, in.loc);
+                        SyncState* state = syncState(f, in, value(ops[0]));
+                        if (state == nullptr) return Exit::Error;
+                        const auto count =
+                            static_cast<std::int32_t>(static_cast<std::uint32_t>(value(ops[1]).a));
+                        resumeAt(f) = ops[2].asBlock();
+                        if (state->waiters.empty() && state->keys >= count) {
+                            state->keys -= count;
+                            b = resumeAt(f);
+                            jumped = true;
+                            break;
+                        }
+                        // Into the FIFO queue, until a grant triggers its event.
+                        kernel::EventId event;
+                        if (freeSyncEvents_.empty())
+                            event = sched_.addEvent();
+                        else {
+                            event = freeSyncEvents_.back();
+                            freeSyncEvents_.pop_back();
+                        }
+                        state->waiters.push_back({&f, count, event});
+                        f.semaphoreWait = syncIdentity(value(ops[0]), in);
+                        sched_.waitNamed(f.kernelId, event, false);
+                        return Exit::Waiting;
+                    }
+                    case Op::MailboxWait: {
+                        noteWait(f, in.loc);
+                        SyncState* state = syncState(f, in, value(ops[0]));
+                        if (state == nullptr) return Exit::Error;
+                        if (state->changed == kernel::kNone) state->changed = sched_.addEvent();
+                        sched_.waitNamed(f.kernelId, state->changed, false);
+                        resumeAt(f) = ops[1].asBlock();
+                        return Exit::Waiting;
+                    }
                     case Op::ProcessAwait: {
                         noteWait(f, in.loc);
                         ProcessBinding* binding = processBinding(f, in, value(ops[0]));
@@ -6590,6 +6683,34 @@ private:
             b = instrs[k].operands[0].asBlock();
         }
         return false;
+    }
+    /// The identity of a semaphore or mailbox handle (0 for an invalid one).
+    std::uint64_t syncIdentity(W4 handle, const sir::Instr& in) {
+        const auto token = detail::localObject(heap_, typeOf(in.operands[0]), handle);
+        if (token.error != kernel::ObjectError::None) return 0;
+        const auto id = heap_.objectId(token.value);
+        return id.error == kernel::ObjectError::None ? id.value : 0;
+    }
+    /// The state of a semaphore or mailbox, made when first used, or nullptr
+    /// after a run-time error (a null handle, J2).
+    SyncState* syncState(Frame& f, const sir::Instr& in, W4 handle) {
+        const auto token = detail::localObject(heap_, typeOf(in.operands[0]), handle);
+        if (!objectStatus(f, in, token.error)) return nullptr;
+        const auto id = heap_.objectId(token.value);
+        if (!objectStatus(f, in, id.error)) return nullptr;
+        return &syncStates_[id.value];
+    }
+    /// Gives keys to the waiting gets, first in, first out (15.3.3): each one
+    /// served goes on at its continuation when its event is triggered.
+    void serveSemaphore(SyncState& state) {
+        while (!state.waiters.empty() && state.waiters.front().keys <= state.keys) {
+            const SyncWaiter w = state.waiters.front();
+            state.waiters.pop_front();
+            state.keys -= w.keys;
+            w.frame->semaphoreWait = 0;
+            sched_.trigger(w.event);
+            freeSyncEvents_.push_back(w.event);
+        }
     }
     /// The binding of a process handle, or nullptr after a run-time error
     /// (a null handle, J2; a handle no process.self made cannot exist).

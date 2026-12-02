@@ -43,12 +43,32 @@ bool isProcessClass(const ast::Type& type) {
     return t.isClass() && t.as<ast::ClassType>().getSyntax() == nullptr &&
            t.toString() == "std::process";
 }
+bool isSemaphoreClass(const ast::Type& type) {
+    const auto& t = type.getCanonicalType();
+    return t.isClass() && t.as<ast::ClassType>().getSyntax() == nullptr &&
+           t.toString() == "std::semaphore";
+}
+const ast::Type* mailboxElement(const ast::Type& type) {
+    const auto& t = type.getCanonicalType();
+    if (!t.isClass() || t.as<ast::ClassType>().getSyntax() != nullptr ||
+        !t.toString().starts_with("std::mailbox#("))
+        return nullptr;
+    // A mailbox without a type parameter checks types at run time (15.4.9):
+    // not supported.
+    const auto* parameter = t.as<ast::ClassType>().find("T");
+    if (parameter == nullptr || parameter->kind != ast::SymbolKind::TypeParameter) return nullptr;
+    const auto& element = parameter->as<ast::TypeParameterSymbol>().targetType.getType();
+    return element.isUntypedType() ? nullptr : &element;
+}
+bool isRuntimeClass(const ast::Type& type) {
+    return isProcessClass(type) || isSemaphoreClass(type) || mailboxElement(type) != nullptr;
+}
 
 sir::ClassId Lowerer::classOf(const ast::Type& type) {
     const auto& canonical = type.getCanonicalType().as<ast::ClassType>();
     if (auto it = classIds_.find(&canonical); it != classIds_.end()) return it->second;
     checkStack(canonical.location);
-    if (!canonical.getSyntax() && !isProcessClass(canonical))
+    if (!canonical.getSyntax() && !isRuntimeClass(canonical))
         unsupported(canonical.location, "type '" + canonical.toString() + "'");
     const sir::ClassId id{static_cast<std::uint32_t>(classTypes_.size())};
     classIds_.emplace(&canonical, id);
@@ -57,7 +77,7 @@ sir::ClassId Lowerer::classOf(const ast::Type& type) {
     design_.classes[id.index()].name = canonical.toString();
     // slang keeps users from constructing a process; its objects come from the
     // runtime, which an abstract descriptor would refuse (SIR_SPEC.md 7.7).
-    design_.classes[id.index()].abstract = canonical.isAbstract && !isProcessClass(canonical);
+    design_.classes[id.index()].abstract = canonical.isAbstract && !isRuntimeClass(canonical);
     design_.classes[id.index()].interfaceClass = canonical.isInterface;
     design_.classes[id.index()].final = canonical.isFinal;
     if (const auto* base = canonical.getBaseClass()) {
@@ -127,7 +147,16 @@ sir::ClassId Lowerer::classOf(const ast::Type& type) {
     }
     // The process class may be met only after class discovery, which a
     // design without classes of its own skips: its wrapper is made now.
-    if (isProcessClass(canonical)) implicitConstructor(id);
+    if (const auto* element = mailboxElement(canonical)) {
+        // A mailbox holds its messages in a queue field (SIR_SPEC.md 7.8),
+        // which the collector traces as any object field.
+        // The element's type first: lowering it may add classes, and so move
+        // the descriptors that a reference taken before would point into.
+        const auto messages = queueOf(typeOf(*element, canonical.location));
+        design_.classes[id.index()].fields.push_back(
+            {"messages", messages, {}, sir::kNone, false, false});
+    }
+    if (isRuntimeClass(canonical)) implicitConstructor(id);
     return id;
 }
 
@@ -147,13 +176,13 @@ void Lowerer::discoverClasses(const ast::RootSymbol& root) {
         const auto& t = type.getCanonicalType();
         if (t.isClass()) {
             try {
-                if (!t.as<ast::ClassType>().getSyntax() && !isProcessClass(t)) {
+                if (!t.as<ast::ClassType>().getSyntax() && !isRuntimeClass(t)) {
                     if (!sl.valid() || sm_.getFileName(sl).empty()) return;
                     unsupported(sl, "type '" + t.toString() + "'");
                 }
-                if (isProcessClass(t) && !processClassUse_.valid() && sl.valid() &&
+                if (isRuntimeClass(t) && !runtimeClassUse_.valid() && sl.valid() &&
                     !sm_.getFileName(sl).empty())
-                    processClassUse_ = sl;
+                    runtimeClassUse_ = sl;
                 classOf(t);
             } catch (const Unsupported&) {
             }
@@ -310,7 +339,7 @@ void Lowerer::lowerClasses() {
             // The process class's built-in constructor has no body: its
             // wrapper is the implicit one (SIR_SPEC.md 7.7).
             if (const auto* constructor = type->getConstructor();
-                constructor && declaringClass(*constructor) == type && !isProcessClass(*type)) {
+                constructor && declaringClass(*constructor) == type && !isRuntimeClass(*type)) {
                 const auto id = subroutineOf(*constructor, constructor->location);
                 design_.classes[i].constructor = id;
             } else
@@ -360,7 +389,7 @@ void Lowerer::implicitConstructor(sir::ClassId id) {
     // The built-in process class has no place in the source; its wrapper,
     // which only the runtime's objects have (SIR_SPEC.md 7.7), is placed at
     // the class's first use.
-    const auto at = sm_.getFileName(type->location).empty() ? processClassUse_ : type->location;
+    const auto at = sm_.getFileName(type->location).empty() ? runtimeClassUse_ : type->location;
     const auto savedInstance = instance_;
     instance_ = declaringInstance(*type).value_or(instance_);
     const sir::SubroutineId method{static_cast<std::uint32_t>(design_.subroutines.size())};
