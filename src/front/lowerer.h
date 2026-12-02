@@ -273,7 +273,6 @@ public:
     Val lowerClassReference(const ast::Expression& expression);
     Val lowerClassNew(const ast::NewClassExpression& expression);
     Val lowerEnumCast(const ast::CallExpression& call);
-    [[nodiscard]] bool derivesFrom(sir::ClassId derived, sir::ClassId base) const;
     Val lowerClassCast(const ast::CallExpression& call, bool required);
     /// The call of the base class's constructor, written or implied.
     void lowerBaseConstruction(const ast::ClassType& type, const ast::Type& base,
@@ -850,6 +849,15 @@ public:
     /// The value of a leaf: through container.read values for the dynamic
     /// selects of a container of structures, which create nothing.
     Val loadStorage(const Storage& st, slang::SourceLocation sl);
+    /// The destination of a $cast, captured before its source: a reference,
+    /// or for a class property the place itself.
+    struct CastTarget {
+        Place place;
+        std::optional<Val> ref;
+    };
+    CastTarget castTarget(const ast::Expression& destination, slang::SourceLocation sl);
+    [[nodiscard]] bool derivesFrom(sir::ClassId derived, sir::ClassId base) const;
+    void storeCast(const CastTarget& target, const Val& value, slang::SourceLocation sl);
     /// The type a storage leaf holds, through its dynamic selects.
     sir::Type storageType(const Storage& st);
     /// The built-in methods of an associative array; of the member containers

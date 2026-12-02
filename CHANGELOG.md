@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `$typename` of class types, also of specializations of parameterized classes and of type parameters bound to classes: the class's hierarchical name, with a specialization's parameter values (SYSTEM_TASKS 8).
 - `foreach` over the characters of a string, also of strings held in arrays and queues (12.7.3).
 - The array locator methods `find`, `find_index`, `find_first`, `find_first_index`, `find_last`, `find_last_index`, `unique` and `unique_index` on fixed arrays, dynamic arrays and queues, in the order VALUE_SEMANTICS 7.9 gives. Associative arrays are not supported yet.
+- `$cast` into a class property, as a task or a function, to a class handle or an enumeration.
 
 ### Changed
 
@@ -38,7 +39,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A class or virtual method that lowering meets only while it fills the tables of virtual methods, as in UVM's register layer, no longer ends the run with a crash: the tables are filled until no slot is added.
-- Comparing a handle of a derived class with a handle of its base class, with the derived one on the left, no longer stops with an internal error: handles compare at the base class.
 
 ## [0.4.0] - 2026-12-01
 
