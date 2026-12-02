@@ -871,6 +871,9 @@ struct ConstraintExpr {
         Field,      ///< a field of the object tree that is not random: `path`
         Slot,       ///< a static variable
         Operation,  ///< `op` over `operands`
+        Size,       ///< the size of the array at `path` (int; RANDOMIZE_SPEC, second slice)
+        Element,    ///< array element at index operands[0]; optional state presence bit operands[1]
+        Loop,       ///< loop variable `index` of the item's loops, outermost first (int)
     };
     Kind kind = Kind::Constant;
     Type type;  ///< Integral; a condition is u2<1>.
@@ -885,10 +888,16 @@ struct ConstraintExpr {
 
 /// An item of a constraint block: a condition, soft or not; among soft
 /// items a higher priority wins (18.5.13).
+/// A foreach (18.5.7.1): the item is bound once for each index of the
+/// array at `path`, a random array or an array of the state.
+struct ConstraintLoop {
+    std::vector<ClassFieldId> path;
+};
 struct ConstraintItem {
     ConstraintExprId expr = kNone;
     bool soft = false;
     std::uint32_t priority = 0;
+    std::vector<ConstraintLoop> loops;  ///< The foreach loops around it, outermost first.
 };
 struct ConstraintBlock {
     std::string name;

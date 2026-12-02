@@ -70,6 +70,15 @@ void evaluate(const ConstraintProblem& p, std::span<const std::uint64_t> values,
             out[i] = values[n.variable] & m;
             continue;
         }
+        out[i] = evaluateNode(p, static_cast<std::uint32_t>(i), out);
+    }
+}
+
+std::uint64_t evaluateNode(const ConstraintProblem& p, std::uint32_t i,
+                           std::span<const std::uint64_t> out) {
+    const auto& n = p.nodes[i];
+    const auto m = mask(n.width);
+    {
         const auto operand = [&](std::size_t k) { return out[n.operands[k]]; };
         const auto operandNode = [&](std::size_t k) -> const ConstraintNode& {
             return p.nodes[n.operands[k]];
@@ -142,7 +151,7 @@ void evaluate(const ConstraintProblem& p, std::span<const std::uint64_t> values,
                 break;
             }
         }
-        out[i] = r & m;
+        return r & m;
     }
 }
 
@@ -160,6 +169,132 @@ std::uint64_t randomBits(const ConstraintProblem& p) {
     for (const auto& v : p.variables)
         bits += v.width;
     return bits;
+}
+
+std::uint64_t combinations(const ConstraintProblem& p) {
+    constexpr auto most = ~std::uint64_t{0};
+    std::uint64_t count = 1;
+    for (const auto& v : p.variables) {
+        const std::uint64_t values = v.limit != 0    ? v.limit
+                                     : v.width >= 64 ? most
+                                                     : std::uint64_t{1} << v.width;
+        if (values != 0 && count > most / values) return most;
+        count *= values;
+    }
+    return count;
+}
+
+// Nonnegative int sizes have 31 value bits. Restrict the domain only when
+// the active predicates prove a bound. For comparisons with constants,
+// every value between two successive comparison endpoints gives the same
+// truth values. Above the allocation bound we need only one representative
+// of each such interval to decide whether an oversized solution exists.
+void prepareSizeDomain(ConstraintProblem& p, std::uint32_t v, std::uint64_t maximum) {
+    auto& variable = p.variables[v];
+    auto upper = variable.limit - 1;
+    std::vector<bool> direct(p.nodes.size(), false);
+    std::vector<std::uint64_t> endpoints{maximum + 1};
+    bool comparisonsOnly = true;
+    for (std::size_t i = 0; i < p.nodes.size(); ++i) {
+        const auto& n = p.nodes[i];
+        if (n.kind == Kind::Variable) direct[i] = n.variable == v;
+        if (n.kind != Kind::Operation) continue;
+        if ((n.op == CO::ZeroExtend || n.op == CO::SignExtend ||
+             (n.op == CO::Extract && n.index == 0 && n.width >= 32)) &&
+            direct[n.operands[0]]) {
+            direct[i] = true;
+            continue;
+        }
+        if (std::none_of(n.operands.begin(), n.operands.end(), [&](auto o) { return direct[o]; }))
+            continue;
+        if (n.op != CO::Eq && n.op != CO::Ne && n.op != CO::Le && n.op != CO::Lt &&
+            n.op != CO::Ge && n.op != CO::Gt && n.op != CO::Inside && n.op != CO::Dist) {
+            comparisonsOnly = false;
+            continue;
+        }
+        for (const auto o : n.operands) {
+            if (direct[o]) continue;
+            const auto& value = p.nodes[o];
+            if (value.kind != Kind::Constant) {
+                comparisonsOnly = false;
+            } else if (value.value > maximum && value.value <= upper) {
+                endpoints.push_back(value.value);
+                if (value.value < upper) endpoints.push_back(value.value + 1);
+            }
+        }
+    }
+    // Bounds in a conjunction of hard requirements apply to every solution.
+    std::vector<std::uint32_t> required;
+    for (const auto& item : p.items)
+        if (!item.soft) required.push_back(item.node);
+    while (!required.empty()) {
+        const auto& n = p.nodes[required.back()];
+        required.pop_back();
+        if (n.kind != Kind::Operation) continue;
+        if (n.op == CO::BoolAnd) {
+            required.insert(required.end(), n.operands.begin(), n.operands.end());
+            continue;
+        }
+        if (n.op == CO::Inside || n.op == CO::Dist) {
+            if (!direct[n.operands.front()]) continue;
+            std::uint64_t high = 0;
+            const unsigned step = n.op == CO::Inside ? 2 : 3;
+            for (std::size_t k = 2; k < n.operands.size(); k += step) {
+                const auto& bound = p.nodes[n.operands[k]];
+                high = std::max(high, bound.kind == Kind::Constant ? bound.value : upper);
+            }
+            upper = std::min(upper, high);
+            continue;
+        }
+        if (n.operands.size() != 2) continue;
+        for (unsigned side = 0; side < 2; ++side) {
+            if (!direct[n.operands[side]]) continue;
+            const auto& bound = p.nodes[n.operands[1 - side]];
+            if (bound.kind != Kind::Constant) continue;
+            const bool strict = n.op == (side == 0 ? CO::Lt : CO::Gt);
+            if (strict || n.op == CO::Eq || n.op == (side == 0 ? CO::Le : CO::Ge))
+                upper = std::min(upper, bound.value - (strict && bound.value != 0 ? 1U : 0U));
+        }
+    }
+    variable.limit = upper + 1;
+    if (upper <= maximum || !comparisonsOnly) return;
+    std::sort(endpoints.begin(), endpoints.end());
+    endpoints.erase(std::unique(endpoints.begin(), endpoints.end()), endpoints.end());
+    endpoints.erase(std::upper_bound(endpoints.begin(), endpoints.end(), upper), endpoints.end());
+    variable.limit = maximum + 1 + endpoints.size();
+    // Keep ordinary sizes equal to their ordinal. Only oversized ordinals
+    // are decoded (and these are rejected before any resizing).
+    if (endpoints.size() == 1) return;
+    auto old = std::move(p.nodes);
+    p.nodes.clear();
+    std::vector<std::uint32_t> remap;
+    for (auto n : old) {
+        for (auto& o : n.operands)
+            o = remap[o];
+        const auto raw = static_cast<std::uint32_t>(p.nodes.size());
+        p.nodes.push_back(n);
+        auto decoded = raw;
+        if (n.kind == Kind::Variable && n.variable == v) {
+            for (std::size_t k = 1; k < endpoints.size(); ++k) {
+                const auto ordinal = static_cast<std::uint32_t>(p.nodes.size());
+                p.nodes.push_back({.width = n.width, .value = maximum + 1 + k});
+                p.nodes.push_back({.kind = Kind::Operation,
+                                   .op = CO::Eq,
+                                   .width = 1,
+                                   .operands = {raw, ordinal}});
+                p.nodes.push_back({.width = n.width, .value = endpoints[k]});
+                p.nodes.push_back({.kind = Kind::Operation,
+                                   .op = CO::Conditional,
+                                   .width = n.width,
+                                   .isSigned = n.isSigned,
+                                   .operands = {ordinal + 1, ordinal + 2, decoded}});
+                decoded = ordinal + 3;
+            }
+        }
+        remap.push_back(decoded);
+    }
+    for (auto& item : p.items)
+        item.node = remap[item.node];
 }
 
 namespace {
@@ -241,7 +376,15 @@ std::vector<std::uint32_t> firstVariables(const ConstraintProblem& p) {
     std::sort(before.begin(), before.end());
     std::vector<std::uint32_t> order;
     std::vector<bool> placed(p.variables.size(), false);
-    while (order.size() < before.size()) {
+    for (std::uint32_t v = 0; v < p.variables.size(); ++v) {
+        if (!p.variables[v].sizeFirst || p.variables.size() == 1) continue;
+        order.push_back(v);
+        placed[v] = true;
+    }
+    before.erase(std::remove_if(before.begin(), before.end(), [&](auto v) { return placed[v]; }),
+                 before.end());
+    const auto goal = order.size() + before.size();
+    while (order.size() < goal) {
         bool progress = false;
         for (const auto v : before) {
             if (placed[v]) continue;
@@ -273,13 +416,22 @@ std::vector<std::uint32_t> firstVariables(const ConstraintProblem& p) {
 
 std::optional<std::vector<std::uint64_t>> chooseExact(const ConstraintProblem& p,
                                                       kernel::Rng& rng) {
-    const auto bits = randomBits(p);
-    const std::uint64_t count = std::uint64_t{1} << bits;
+    const std::uint64_t count = combinations(p);
     const auto decode = [&](std::uint64_t combination) {
+        // Mixed radix: each variable takes as many values as it has.
         std::vector<std::uint64_t> values(p.variables.size());
         for (std::size_t i = 0; i < p.variables.size(); ++i) {
-            values[i] = combination & mask(p.variables[i].width);
-            combination = p.variables[i].width >= 64 ? 0 : combination >> p.variables[i].width;
+            const auto& v = p.variables[i];
+            const std::uint64_t radix = v.limit != 0    ? v.limit
+                                        : v.width >= 64 ? 0
+                                                        : std::uint64_t{1} << v.width;
+            if (radix == 0) {
+                values[i] = combination;
+                combination = 0;
+                continue;
+            }
+            values[i] = combination % radix;
+            combination /= radix;
         }
         return values;
     };
@@ -343,9 +495,13 @@ std::optional<std::vector<std::uint64_t>> chooseExact(const ConstraintProblem& p
     for (const auto v : firstVariables(p)) {
         std::vector<std::uint64_t> values;
         std::vector<double> valueWeights;
+        const auto& variable = p.variables[v];
+        const auto radix = variable.limit ? variable.limit : std::uint64_t{1} << variable.width;
+        std::vector<bool> seen(radix, false);
         for (std::size_t a = 0; a < alive.size(); ++a) {
             const auto x = decode(legal[alive[a]])[v];
-            if (std::find(values.begin(), values.end(), x) != values.end()) continue;
+            if (seen[x]) continue;
+            seen[x] = true;
             values.push_back(x);
             // The variable's own dist items: those whose subject is it.
             evaluate(p, decode(legal[alive[a]]), out);
@@ -500,6 +656,8 @@ SolverChoice chooseWithSolver(const ConstraintProblem& p, kernel::Rng& rng,
     if (!problem) return result;
     auto& s = *problem;
     Terms terms(p, s);
+    for (std::uint32_t v = 0; v < p.variables.size(); ++v)
+        if (p.variables[v].limit != 0) s.require(terms.between(v, 0, p.variables[v].limit - 1));
     for (const auto& item : p.items)
         if (!item.soft) s.require(terms.condition(item.node));
     const auto answer = [&](sa::Answer a) {
@@ -541,7 +699,7 @@ SolverChoice chooseWithSolver(const ConstraintProblem& p, kernel::Rng& rng,
     for (const auto v : order) {
         const auto width = p.variables[v].width;
         const std::uint64_t top = mask(width);
-        std::uint64_t lo = 0, hi = top;
+        std::uint64_t lo = 0, hi = p.variables[v].limit != 0 ? p.variables[v].limit - 1 : top;
         // A dist item that names the variable alone: one of its ranges by
         // weight, among those with a completable value (18.5.3).
         for (std::size_t i = 0; i < p.items.size(); ++i) {
@@ -604,70 +762,164 @@ SolverChoice chooseWithSolver(const ConstraintProblem& p, kernel::Rng& rng,
     return result;
 }
 
-Choice choose(const ConstraintProblem& p, kernel::Rng& rng, solver_adapter::Solver* solver) {
-    // The variables some item or solve-before pair reads.
-    std::vector<bool> read(p.variables.size(), false);
-    std::vector<bool> seen(p.nodes.size(), false);
+namespace {
+
+/// The part of a problem that some items and variables make: the nodes
+/// they reach, in order, and the variables numbered anew.
+struct Group {
+    std::vector<std::uint32_t> variables;
+    std::vector<std::size_t> items;
+    std::vector<std::pair<std::uint32_t, std::uint32_t>> orders;
+};
+
+ConstraintProblem part(const ConstraintProblem& p, const Group& g, std::vector<std::uint32_t>& node,
+                       std::vector<std::uint32_t>& variable) {
+    const auto& variables = g.variables;
+    std::vector<std::uint32_t> reached;
     std::vector<std::uint32_t> todo;
-    todo.reserve(p.items.size());
-    for (const auto& item : p.items)
-        todo.push_back(item.node);
+    todo.reserve(g.items.size());
+    for (const auto i : g.items)
+        todo.push_back(p.items[i].node);
     while (!todo.empty()) {
         const auto n = todo.back();
         todo.pop_back();
-        if (seen[n]) continue;
-        seen[n] = true;
-        const auto& node = p.nodes[n];
-        if (node.kind == Kind::Variable) read[node.variable] = true;
-        for (const auto o : node.operands)
-            todo.push_back(o);
+        if (node[n] != sir::kNone) continue;
+        node[n] = 0;
+        reached.push_back(n);
+        todo.insert(todo.end(), p.nodes[n].operands.begin(), p.nodes[n].operands.end());
     }
-    for (const auto& [first, after] : p.orders)
-        read[first] = read[after] = true;
-    // The problem of those variables alone, numbered anew.
-    ConstraintProblem bound = p;
-    std::vector<std::uint32_t> number(p.variables.size(), 0);
-    bound.variables.clear();
-    for (std::uint32_t v = 0; v < p.variables.size(); ++v)
-        if (read[v]) {
-            number[v] = static_cast<std::uint32_t>(bound.variables.size());
-            bound.variables.push_back(p.variables[v]);
+    std::sort(reached.begin(), reached.end());
+    ConstraintProblem out;
+    for (std::uint32_t k = 0; k < variables.size(); ++k) {
+        variable[variables[k]] = k;
+        out.variables.push_back(p.variables[variables[k]]);
+    }
+    for (const auto n : reached) {
+        auto copy = p.nodes[n];
+        if (copy.kind == Kind::Variable) copy.variable = variable[copy.variable];
+        for (auto& o : copy.operands)
+            o = node[o];
+        node[n] = static_cast<std::uint32_t>(out.nodes.size());
+        out.nodes.push_back(std::move(copy));
+    }
+    for (const auto i : g.items) {
+        auto item = p.items[i];
+        item.node = node[item.node];
+        out.items.push_back(item);
+    }
+    for (const auto& [first, after] : g.orders)
+        out.orders.emplace_back(variable[first], variable[after]);
+    for (const auto n : reached)
+        node[n] = sir::kNone;
+    return out;
+}
+
+}  // namespace
+
+Choice choose(const ConstraintProblem& p, kernel::Rng& rng, solver_adapter::Solver* solver,
+              std::uint64_t exactCombinations) {
+    // The variables each item reads, and groups of variables that items or
+    // solve-before pairs join: independent groups are chosen apart, which
+    // keeps every legal combination alike (K7), each exactly when it is
+    // small; variables no item reads are drawn after them.
+    std::vector<std::uint32_t> group(p.variables.size());
+    for (std::uint32_t v = 0; v < group.size(); ++v)
+        group[v] = v;
+    const auto find = [&](std::uint32_t v) {
+        while (group[v] != v)
+            v = group[v] = group[group[v]];
+        return v;
+    };
+    const auto join = [&](std::uint32_t a, std::uint32_t b) {
+        a = find(a);
+        b = find(b);
+        if (a != b) group[std::max(a, b)] = std::min(a, b);
+    };
+    std::vector<bool> read(p.variables.size(), false);
+    std::vector<std::vector<std::uint32_t>> itemVariables(p.items.size());
+    std::vector<std::size_t> seen(p.nodes.size(), p.items.size());
+    for (std::size_t i = 0; i < p.items.size(); ++i) {
+        std::vector<std::uint32_t> todo{p.items[i].node};
+        while (!todo.empty()) {
+            const auto n = todo.back();
+            todo.pop_back();
+            if (seen[n] == i) continue;
+            seen[n] = i;
+            const auto& node = p.nodes[n];
+            if (node.kind == Kind::Variable) itemVariables[i].push_back(node.variable);
+            todo.insert(todo.end(), node.operands.begin(), node.operands.end());
         }
-    for (auto& node : bound.nodes)
-        if (node.kind == Kind::Variable) node.variable = number[node.variable];
-    for (auto& [first, after] : bound.orders) {
-        first = number[first];
-        after = number[after];
+        for (const auto v : itemVariables[i]) {
+            read[v] = true;
+            join(itemVariables[i][0], v);
+        }
+    }
+    for (const auto& [first, after] : p.orders) {
+        read[first] = read[after] = true;
+        join(first, after);
     }
     Choice result;
+    // An item that reads no variable holds or not by itself.
     std::vector<std::uint64_t> values;
-    if (randomBits(bound) <= kExactBits) {
-        const auto exact = chooseExact(bound, rng);
-        if (!exact) {
-            result.status = Choice::Status::Contradiction;
-            return result;
+    {
+        bool constantItems = false;
+        for (std::size_t i = 0; i < p.items.size(); ++i)
+            constantItems = constantItems || itemVariables[i].empty();
+        if (constantItems) {
+            evaluate(p, std::vector<std::uint64_t>(p.variables.size(), 0), values);
+            for (std::size_t i = 0; i < p.items.size(); ++i)
+                if (itemVariables[i].empty() && !p.items[i].soft &&
+                    (values[p.items[i].node] & 1) == 0) {
+                    result.status = Choice::Status::Contradiction;
+                    return result;
+                }
         }
-        values = *exact;
-    } else if (solver == nullptr) {
-        result.status = Choice::Status::NoSolver;
-        return result;
-    } else {
-        auto solved = chooseWithSolver(bound, rng, *solver);
-        if (solved.status != SolverChoice::Status::Chosen) {
-            result.status = solved.status == SolverChoice::Status::Contradiction
-                                ? Choice::Status::Contradiction
-                                : Choice::Status::Unknown;
-            return result;
-        }
-        values = std::move(solved.values);
     }
     result.values.assign(p.variables.size(), 0);
+    std::vector<Group> groups(p.variables.size());
     for (std::uint32_t v = 0; v < p.variables.size(); ++v)
-        if (read[v]) result.values[v] = values[number[v]];
+        if (read[v]) groups[find(v)].variables.push_back(v);
+    for (std::size_t i = 0; i < p.items.size(); ++i)
+        if (!itemVariables[i].empty()) groups[find(itemVariables[i][0])].items.push_back(i);
+    for (const auto& order : p.orders)
+        groups[find(order.first)].orders.push_back(order);
+
+    std::vector<std::uint32_t> nodeNumbers(p.nodes.size(), sir::kNone);
+    std::vector<std::uint32_t> variableNumbers(p.variables.size());
+    for (const auto& g : groups) {
+        const auto& members = g.variables;
+        if (members.empty()) continue;
+        const auto sub = part(p, g, nodeNumbers, variableNumbers);
+        std::vector<std::uint64_t> chosen;
+        if (combinations(sub) <= exactCombinations) {
+            const auto exact = chooseExact(sub, rng);
+            if (!exact) {
+                result.status = Choice::Status::Contradiction;
+                return result;
+            }
+            chosen = *exact;
+        } else if (solver == nullptr) {
+            result.status = Choice::Status::NoSolver;
+            return result;
+        } else {
+            auto solved = chooseWithSolver(sub, rng, *solver);
+            if (solved.status != SolverChoice::Status::Chosen) {
+                result.status = solved.status == SolverChoice::Status::Contradiction
+                                    ? Choice::Status::Contradiction
+                                    : Choice::Status::Unknown;
+                return result;
+            }
+            chosen = std::move(solved.values);
+        }
+        for (std::size_t k = 0; k < members.size(); ++k)
+            result.values[members[k]] = chosen[k];
+    }
     for (std::uint32_t v = 0; v < p.variables.size(); ++v) {
         if (read[v]) continue;
-        const auto w = p.variables[v].width;
-        result.values[v] = w >= 64 ? rng.next() : uniformIndex(rng, std::uint64_t{1} << w);
+        const auto& var = p.variables[v];
+        result.values[v] = var.limit != 0    ? uniformIndex(rng, var.limit)
+                           : var.width >= 64 ? rng.next()
+                                             : uniformIndex(rng, std::uint64_t{1} << var.width);
     }
     result.status = Choice::Status::Chosen;
     return result;

@@ -295,6 +295,17 @@ public:
     void noteRandomUnsupported(sir::ClassId owner, slang::SourceLocation sl, std::string what);
     /// The items of a class's blocks and its state fields, once.
     void ensureConstraintBlocks(sir::ClassId id);
+    struct StateField {
+        const ast::Expression* expr;
+        const ast::Symbol* thisVar;
+        std::uint32_t field;
+        const ast::ForeachConstraint* loop = nullptr;
+        const ast::ElementSelectExpression* selection = nullptr;
+        std::vector<const ast::Expression*> receivers;  ///< Receivers in dereference order.
+        std::uint32_t validField = sir::kNone;
+    };
+    void captureLoopState(const StateField& state, sir::ClassId owner, const Val& object,
+                          slang::SourceLocation sl);
     /// How the names of a constraint resolve, and where its rows go.
     struct ConstraintScope {
         enum class Kind : std::uint8_t { Class, Inline, Variables } kind = Kind::Class;
@@ -308,6 +319,9 @@ public:
         std::vector<const ast::Symbol*> variables;      ///< Variables: std::randomize's.
         std::vector<const ast::Expression*> arguments;  ///< Inline, Variables: state operands.
         std::vector<sir::ConstraintOrder> orders;
+        std::vector<const ast::ForeachConstraint*> loops;
+        std::vector<sir::ConstraintLoop> loopPaths;
+        std::vector<StateField> inlineStates;
         std::uint32_t softs = 0;  ///< Soft items so far, their priorities (18.5.13).
     };
     /// What a name in a constraint is: a field path from the randomized
@@ -320,6 +334,7 @@ public:
     };
     std::optional<ConstraintName> constraintName(const ast::Expression& e,
                                                  const ConstraintScope& scope);
+    std::optional<std::uint32_t> loopRead(const ast::Expression& e, const ConstraintScope& scope);
     bool readsRandom(const ast::Expression& e, const ConstraintScope& scope);
     void lowerConstraint(const ast::Constraint& c, ConstraintScope& scope,
                          std::vector<sir::ConstraintExprId>& guards,
@@ -1319,11 +1334,6 @@ private:
     std::map<std::uint32_t, std::pair<RandomMethod, sir::ClassId>> randomSlotKinds_;
     std::map<std::pair<std::uint8_t, std::uint32_t>, sir::SubroutineId> randomMethods_;
     /// A class's state fields: the expression, the `this` it names, the field.
-    struct StateField {
-        const ast::Expression* expr;
-        const ast::Symbol* thisVar;
-        std::uint32_t field;
-    };
     std::map<std::uint32_t, std::vector<StateField>> stateFields_;
     std::set<std::uint32_t> constraintsLowered_;
     std::map<std::uint32_t, std::vector<std::pair<slang::SourceLocation, std::string>>>
@@ -1640,5 +1650,24 @@ private:
     void finishDrives();
     void lowerProcedure(const ast::ProceduralBlockSymbol& pb, const std::string& prefix);
 };
+
+template <class F>
+void Lowerer::countUp(const Val& first, const Val& limit, F&& body, slang::SourceLocation sl) {
+    const auto index = sir::u2(64);
+    const auto counter = newFrameVar(index);
+    emitVoid(sir::Op::Fstore, {sir::Operand::frame(counter), first.op}, sl);
+    const auto head = newBlock(), loop = newBlock(), done = newBlock();
+    jump(head, sl);
+    setBlock(head);
+    const auto at = emit(sir::Op::Fload, index, {sir::Operand::frame(counter)}, sl);
+    const auto more = emit(sir::Op::Lt, sir::u2(1), {at.op, limit.op}, sl);
+    terminate(sir::Op::BrIf, {more.op, sir::Operand::block(loop), sir::Operand::block(done)}, sl);
+    setBlock(loop);
+    body(at);
+    const auto next = emit(sir::Op::Add, index, {at.op, constant(index, 1).op}, sl);
+    emitVoid(sir::Op::Fstore, {sir::Operand::frame(counter), next.op}, sl);
+    jump(head, sl);
+    setBlock(done);
+}
 
 }  // namespace kirimasim::front

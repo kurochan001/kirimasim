@@ -290,25 +290,6 @@ const ast::StreamingConcatenationExpression* Lowerer::streamIn(const ast::Expres
     return nullptr;
 }
 
-template <class F>
-void Lowerer::countUp(const Val& first, const Val& limit, F&& body, slang::SourceLocation sl) {
-    const auto index = sir::u2(64);
-    const auto counter = newFrameVar(index);
-    emitVoid(Op::Fstore, {Operand::frame(counter), first.op}, sl);
-    const auto head = newBlock(), loop = newBlock(), done = newBlock();
-    jump(head, sl);
-    setBlock(head);
-    const auto at = emit(Op::Fload, index, {Operand::frame(counter)}, sl);
-    const auto more = emit(Op::Lt, sir::u2(1), {at.op, limit.op}, sl);
-    terminate(Op::BrIf, {more.op, Operand::block(loop), Operand::block(done)}, sl);
-    setBlock(loop);
-    body(at);
-    const auto next = emit(Op::Add, index, {at.op, constant(index, 1).op}, sl);
-    emitVoid(Op::Fstore, {Operand::frame(counter), next.op}, sl);
-    jump(head, sl);
-    setBlock(done);
-}
-
 Val Lowerer::bitQueue(slang::SourceLocation sl) {
     const auto type = sequenceBufferType(sir::u4(1));
     const auto frame = newFrameVar(type);

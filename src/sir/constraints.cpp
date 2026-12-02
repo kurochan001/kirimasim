@@ -8,6 +8,7 @@
 
 #include "kirimasim/sir/constraints.h"
 
+#include <optional>
 #include <string>
 
 namespace kirimasim::sir {
@@ -19,7 +20,7 @@ bool condition(Type t) { return t == u2(1); }
 
 // The field a path names, through rand handle fields; null if the path
 // does not hold.
-const ClassField* follow(const Design& d, const std::vector<ClassFieldId>& path, bool randomLeaf) {
+const ClassField* follow(const Design& d, const std::vector<ClassFieldId>& path) {
     if (path.empty()) return nullptr;
     const ClassField* field = nullptr;
     for (std::size_t i = 0; i < path.size(); ++i) {
@@ -28,13 +29,28 @@ const ClassField* follow(const Design& d, const std::vector<ClassFieldId>& path,
         const auto& cls = d.classes[at.declaring.index()];
         if (at.index >= cls.fields.size()) return nullptr;
         field = &cls.fields[at.index];
-        if (i + 1 < path.size() && (!isClass(field->type) || !field->random)) return nullptr;
+        if (i + 1 < path.size() &&
+            (!field->dims.empty() || !isClass(field->type) || !field->random))
+            return nullptr;
     }
-    if (!field->dims.empty()) return nullptr;
-    if (randomLeaf && !field->random) return nullptr;
     return field;
 }
+
+// The element type of an array a path names: a dynamic array or a queue,
+// or a field of one fixed dimension (RANDOMIZE_SPEC, the second slice).
+std::optional<Type> arrayElement(const Design& d, const std::vector<ClassFieldId>& path) {
+    const auto* field = follow(d, path);
+    if (!field) return std::nullopt;
+    if (field->dims.size() == 1) return field->type;
+    if (!field->dims.empty()) return std::nullopt;
+    if (field->type.kind != TypeKind::DynArray && field->type.kind != TypeKind::Queue)
+        return std::nullopt;
+    if (field->type.detail.index() >= d.types.size()) return std::nullopt;
+    return d.types[field->type.detail.index()].value;
+}
 }  // namespace
+
+bool randomArrayElement(Type t) { return (randomFieldType(t) && t.width <= 64) || isClass(t); }
 
 bool randomFieldType(Type t) { return isIntegral(t) && t.width != 0; }
 
@@ -50,8 +66,8 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
         if (!isIntegral(e.type) || e.type.width == 0) bad(where, "needs an integral type");
         for (const auto operand : e.operands)
             if (operand.index() >= i) bad(where, "operands must be earlier rows");
-        if (e.kind != Kind::Operation && !e.operands.empty())
-            bad(where, "only an operation has operands");
+        if (e.kind != Kind::Operation && e.kind != Kind::Element && !e.operands.empty())
+            bad(where, "only an operation and an element have operands");
         if (e.op != CO::Dist && !e.spread.empty()) bad(where, "only dist has spreads");
         const auto operand = [&](std::size_t k) -> const ConstraintExpr* {
             if (k >= e.operands.size() || e.operands[k].index() >= i) return nullptr;
@@ -65,14 +81,15 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
                 break;
             case Kind::Random:
                 if (!e.path.empty()) {
-                    const auto* f = follow(d, e.path, true);
-                    if (f == nullptr || !randomFieldType(f->type) || f->type != e.type)
+                    const auto* f = follow(d, e.path);
+                    if (f == nullptr || !f->dims.empty() || !f->random ||
+                        !randomFieldType(f->type) || f->type != e.type)
                         bad(where, "a random variable needs a path to a rand field of its type");
                 }
                 break;
             case Kind::Field: {
-                const auto* f = follow(d, e.path, false);
-                if (f == nullptr || f->type != e.type)
+                const auto* f = follow(d, e.path);
+                if (f == nullptr || !f->dims.empty() || f->type != e.type)
                     bad(where, "a field needs a path to a field of its type");
                 break;
             }
@@ -82,6 +99,26 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
                     bad(where, "a slot needs a scalar slot of its type");
                 break;
             case Kind::Argument: break;  // Typed by the instruction (randomizeArguments).
+            case Kind::Size:
+                if (!arrayElement(d, e.path) || e.type != s2(32) ||
+                    (!e.path.empty() && !d.classes[e.path.back().declaring.index()]
+                                             .fields[e.path.back().index]
+                                             .dims.empty()))
+                    bad(where, "a size needs a path to a dynamic array or a queue, and type int");
+                break;
+            case Kind::Element: {
+                const auto element = arrayElement(d, e.path);
+                const auto* index = operand(0);
+                if (!element || *element != e.type || e.operands.empty() || e.operands.size() > 2 ||
+                    index == nullptr || !isIntegral(index->type))
+                    bad(where, "an element needs a path to an array of its type and an index");
+                if (e.operands.size() == 2 && (!operand(1) || operand(1)->type != u2(1)))
+                    bad(where, "an element's presence flag must be a bit");
+                break;
+            }
+            case Kind::Loop:
+                if (e.type != s2(32)) bad(where, "a loop variable has type int");
+                break;
             case Kind::Operation: {
                 const auto n = e.operands.size();
                 for (std::size_t k = 0; k < n; ++k)
@@ -193,9 +230,25 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
             return id.index() < rows.size() ? &rows[id.index()] : nullptr;
         };
         for (const auto& block : s.blocks)
-            for (const auto& item : block.items)
+            for (const auto& item : block.items) {
                 if (const auto* e = row(item.expr); e == nullptr || !condition(e->type))
                     bad(where, "an item needs a condition row");
+                for (const auto& loop : item.loops)
+                    if (!arrayElement(d, loop.path)) bad(where, "a loop needs a path to an array");
+                // Its loop variables are those of its loops.
+                std::vector<ConstraintExprId> todo{item.expr};
+                std::vector<bool> seen(rows.size(), false);
+                while (!todo.empty()) {
+                    const auto id = todo.back();
+                    todo.pop_back();
+                    if (id.index() >= rows.size() || seen[id.index()]) continue;
+                    seen[id.index()] = true;
+                    const auto& e = rows[id.index()];
+                    if (e.kind == Kind::Loop && e.index >= item.loops.size())
+                        bad(where, "a loop variable needs a loop around its item");
+                    todo.insert(todo.end(), e.operands.begin(), e.operands.end());
+                }
+            }
         for (const auto& order : s.orders)
             for (const auto id : {order.before, order.after})
                 if (const auto* e = row(id); e == nullptr || e->kind != Kind::Random)
@@ -257,11 +310,23 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
         if (set != kNone && (set.index() >= sets.size() ||
                              sets[set.index()].owner != ClassId{static_cast<std::uint32_t>(c)}))
             errors.push_back({"class " + std::to_string(c), "its constraint set must name it"});
-        for (const auto& f : d.classes[c].fields)
-            if (f.random && (!f.dims.empty() || (!randomFieldType(f.type) && !isClass(f.type))))
-                errors.push_back(
-                    {"class " + std::to_string(c),
-                     "a rand field must be integral or a class handle, with no dimensions"});
+        for (const auto& f : d.classes[c].fields) {
+            if (!f.random) continue;
+            bool ok = false;
+            if (f.dims.size() == 1)
+                ok = randomArrayElement(f.type);
+            else if (!f.dims.empty())
+                ok = false;
+            else if (f.type.kind == TypeKind::DynArray || f.type.kind == TypeKind::Queue)
+                ok = f.type.detail.index() < d.types.size() &&
+                     randomArrayElement(d.types[f.type.detail.index()].value);
+            else
+                ok = randomFieldType(f.type) || isClass(f.type);
+            if (!ok)
+                errors.push_back({"class " + std::to_string(c),
+                                  "a rand field must be integral or a class handle, or an array "
+                                  "of one dimension of them"});
+        }
     }
     return errors;
 }

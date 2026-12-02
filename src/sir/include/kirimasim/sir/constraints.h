@@ -13,6 +13,8 @@
 namespace kirimasim::sir {
 /// Whether a type may be a random variable of the first slice.
 bool randomFieldType(Type t);
+/// An element type of a random array: integral of at most 64 bits, or a class handle.
+bool randomArrayElement(Type t);
 /// The errors of the expression table, the sets and the rand flags.
 std::vector<VerifyError> verifyConstraints(const Design& design);
 /// The types the extra operands of an instruction naming `set` must have,

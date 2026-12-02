@@ -38,6 +38,10 @@ struct ConstraintNode {
 struct ConstraintVariable {
     std::uint32_t width = 1;
     bool isSigned = false;
+    /// How many values it takes, 0 to limit - 1; 0 for all of its width's
+    /// (an array's size: 0 to 65536; RANDOMIZE_SPEC, the second slice).
+    std::uint64_t limit = 0;
+    bool sizeFirst = false;  ///< Project the size phase onto sizes before scalar witnesses.
 };
 
 struct ConstraintItem {
@@ -58,13 +62,21 @@ struct ConstraintProblem {
 /// The value of every node for the variables' values, in node order.
 void evaluate(const ConstraintProblem& p, std::span<const std::uint64_t> values,
               std::vector<std::uint64_t>& out);
+/// The value of operation node `node` from its operands' values in `out`.
+std::uint64_t evaluateNode(const ConstraintProblem& p, std::uint32_t node,
+                           std::span<const std::uint64_t> out);
 
 /// A uniform index below n (n > 0): draws, rejecting those at or above the
 /// largest multiple of n, so that no index is favoured.
 std::uint64_t uniformIndex(kernel::Rng& rng, std::uint64_t n);
 
+/// Reduce a size variable's nonnegative int domain using its active predicates.
+void prepareSizeDomain(ConstraintProblem& p, std::uint32_t variable, std::uint64_t maximum);
+
 /// The random bits of a problem: the sum of its variables' widths.
 std::uint64_t randomBits(const ConstraintProblem& p);
+/// How many combinations of values its variables have, at most 2^64 - 1.
+std::uint64_t combinations(const ConstraintProblem& p);
 
 /// The exact choice of K7 when randomBits() is at most kExactBits: every
 /// combination is evaluated; the soft items are kept from the highest rank
@@ -100,6 +112,7 @@ struct Choice {
     Status status = Status::Unknown;
     std::vector<std::uint64_t> values;
 };
-Choice choose(const ConstraintProblem& p, kernel::Rng& rng, solver_adapter::Solver* solver);
+Choice choose(const ConstraintProblem& p, kernel::Rng& rng, solver_adapter::Solver* solver,
+              std::uint64_t exactCombinations = std::uint64_t{1} << kExactBits);
 
 }  // namespace kirimasim::vm::detail

@@ -107,7 +107,8 @@ template <typename E> struct EnumItemText {
     }
 
 ENUM_ITEMS(ConstraintExpr::Kind, ENUM_VALUE(Constant), ENUM_VALUE(Random), ENUM_VALUE(Argument),
-           ENUM_VALUE(Field), ENUM_VALUE(Slot), ENUM_VALUE(Operation))
+           ENUM_VALUE(Field), ENUM_VALUE(Slot), ENUM_VALUE(Operation), ENUM_VALUE(Size),
+           ENUM_VALUE(Element), ENUM_VALUE(Loop))
 ENUM_ITEMS(ConstraintOp, ENUM_VALUE(Add), ENUM_VALUE(Sub), ENUM_VALUE(Mul), ENUM_VALUE(Div),
            ENUM_VALUE(Mod), ENUM_VALUE(And), ENUM_VALUE(Or), ENUM_VALUE(Xor), ENUM_VALUE(Not),
            ENUM_VALUE(Shl), ENUM_VALUE(Shr), ENUM_VALUE(AShr), ENUM_VALUE(Eq), ENUM_VALUE(Ne),

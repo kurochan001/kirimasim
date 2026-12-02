@@ -228,6 +228,34 @@ TEST(ConstraintProblem, VariablesNoConstraintReadsAreDrawnApartWithoutASolver) {
     EXPECT_EQ(choose(w.p, rng, nullptr).status, Choice::Status::NoSolver);
 }
 
+TEST(ConstraintProblem, IndependentGroupsWithLimitsAndSolveBefore) {
+    Builder b;
+    const auto x = b.variable(15), y = b.variable(15);
+    b.p.variables[0].limit = 3;
+    b.require(b.op(CO::Ne, 1, {x, b.constant(15, 1)}));
+    b.require(b.op(CO::Eq, 1, {y, b.constant(15, 23)}));
+    Rng rng{103};
+    const auto c = choose(b.p, rng, nullptr);
+    ASSERT_EQ(c.status, Choice::Status::Chosen);
+    ASSERT_EQ(c.values.size(), 2U);
+    EXPECT_TRUE(c.values[0] == 0 || c.values[0] == 2);
+    EXPECT_EQ(c.values[1], 23U);
+    b.p.orders.emplace_back(0, 1);
+    EXPECT_EQ(choose(b.p, rng, nullptr).status, Choice::Status::NoSolver);
+}
+
+TEST(ConstraintProblem, SizeProbePreservesIsolatedOversizeSolutions) {
+    Builder b;
+    const auto n = b.variable(32, true);
+    b.p.variables[0].limit = std::uint64_t{1} << 31;
+    b.require(b.op(CO::Eq, 1, {n, b.constant(32, 2000000000)}));
+    prepareSizeDomain(b.p, 0, 65536);
+    Rng rng{13};
+    const auto result = choose(b.p, rng, nullptr, std::uint64_t{1} << 17);
+    ASSERT_EQ(result.status, Choice::Status::Chosen);
+    EXPECT_GT(result.values[0], 65536U);
+}
+
 TEST(ConstraintProblem, UniformIndicesCoverEveryValueAlike) {
     Rng rng{2026};
     std::vector<std::uint64_t> counts(3);

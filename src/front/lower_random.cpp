@@ -26,6 +26,14 @@ namespace kirimasim::front {
 using sir::Op;
 using sir::Operand;
 
+namespace {
+bool sequenceArray(const ast::Type& type) {
+    const auto& base = type.getCanonicalType();
+    return base.kind == ast::SymbolKind::FixedSizeUnpackedArrayType ||
+           base.kind == ast::SymbolKind::DynamicArrayType || base.isQueue();
+}
+}  // namespace
+
 void Lowerer::reportConstraintUnsupported(slang::SourceLocation sl, std::string_view what) {
     report(sl, what, "kirima-constraint-unsupported");
 }
@@ -36,21 +44,19 @@ void Lowerer::constraintUnsupported(slang::SourceLocation sl, std::string_view w
 }
 
 bool Lowerer::randomProperty(const ast::ClassPropertySymbol& property, sir::ClassId owner) {
-    // The random variables of the first slice (RANDOMIZE_SPEC.md 1; 18.4):
-    // rand properties of integral types and rand class handles, each one
-    // field with no dimensions. The rest is a later slice (K4); such a
-    // property is an ordinary field until its class is randomized.
     if (property.randMode == ast::RandMode::RandC) {
         noteRandomUnsupported(owner, property.location, "randc variable");
         return false;
     }
     const auto& type = property.getType().getCanonicalType();
-    if (!type.isIntegral() && !type.isClass()) {
+    const bool array = sequenceArray(type);
+    const auto& value = array ? type.getArrayElementType()->getCanonicalType() : type;
+    if ((!value.isIntegral() && !value.isClass()) || (array && value.isEnum())) {
         noteRandomUnsupported(owner, property.location,
                               "rand variable of this type in randomization");
         return false;
     }
-    if (type.isIntegral() && type.getBitWidth() > 64) {
+    if (value.isIntegral() && value.getBitWidth() > 64) {
         noteRandomUnsupported(owner, property.location, "rand variable wider than 64 bits");
         return false;
     }
@@ -388,24 +394,63 @@ void Lowerer::lowerRandomMethodBody(RandomMethod kind, sir::ClassId owner,
         const auto set = design_.constraintSets[setId.index()];
         for (std::uint32_t k = 0; k < set.variables.size(); ++k) {
             const auto field = set.variables[k];
-            const auto handleType = design_.classes[c.index()].fields[field].type;
+            const auto member = design_.classes[c.index()].fields[field];
+            const bool dynamic = member.type.kind == sir::TypeKind::Queue ||
+                                 member.type.kind == sir::TypeKind::DynArray;
+            const auto handleType =
+                dynamic ? design_.types[member.type.detail.index()].value : member.type;
             if (!sir::isClass(handleType)) continue;
             const auto modes =
                 emit(Op::ObjectRead, design_.classes[c.index()].fields[set.randModeField].type,
                      {Operand::classField({c, set.randModeField}), self().op}, sl);
             const auto active =
                 emit(Op::Partsel, sir::u2(1), {modes.op, constant(sir::u2(32), k).op}, sl);
-            const auto handle =
-                emit(Op::ObjectRead, handleType, {Operand::classField({c, field}), self().op}, sl);
-            const auto present =
-                emit(Op::Ne, sir::u2(1), {handle.op, constant(handleType, 0).op}, sl);
-            const auto both = emit(Op::And, sir::u2(1), {active.op, present.op}, sl);
-            const auto call = newBlock(), next = newBlock();
-            terminate(Op::BrIf, {both.op, Operand::block(call), Operand::block(next)}, sl);
-            setBlock(call);
-            callRandomMethod(kind, handle, {}, sl);
-            terminate(Op::Br, {Operand::block(next)}, sl);
-            setBlock(next);
+            const auto enter = newBlock(), done = newBlock();
+            terminate(Op::BrIf, {active.op, Operand::block(enter), Operand::block(done)}, sl);
+            setBlock(enter);
+            const auto callPresent = [&](const Val& handle) {
+                const auto present =
+                    emit(Op::Ne, sir::u2(1), {handle.op, constant(handleType, 0).op}, sl);
+                const auto call = newBlock(), next = newBlock();
+                terminate(Op::BrIf, {present.op, Operand::block(call), Operand::block(next)}, sl);
+                setBlock(call);
+                callRandomMethod(kind, handle, {}, sl);
+                jump(next, sl);
+                setBlock(next);
+            };
+            const auto fieldId = Operand::classField({c, field});
+            if (dynamic) {
+                const auto array = emit(Op::ObjectRead, member.type, {fieldId, self().op}, sl);
+                const auto count = emit(Op::ContainerSize, sir::u2(64), {array.op}, sl);
+                countUp(
+                    constant(sir::u2(64), 0), count,
+                    [&](const Val& pos) {
+                        callPresent(emit(Op::ContainerRead, handleType, {array.op, pos.op}, sl));
+                    },
+                    sl);
+            } else if (!member.dims.empty()) {
+                const auto dim = member.dims.front();
+                const auto count =
+                    static_cast<std::uint64_t>(std::int64_t{std::max(dim.left, dim.right)} -
+                                               std::min(dim.left, dim.right)) +
+                    1;
+                countUp(
+                    constant(sir::u2(64), 0), constant(sir::u2(64), count),
+                    [&](const Val& pos) {
+                        const auto index =
+                            emit(dim.left <= dim.right ? Op::Add : Op::Sub, sir::s2(64),
+                                 {constant(sir::s2(64), static_cast<std::uint64_t>(dim.left)).op,
+                                  coerce(pos, sir::s2(64), sl).op},
+                                 sl);
+                        callPresent(
+                            emit(Op::ObjectRead, handleType, {fieldId, self().op, index.op}, sl));
+                    },
+                    sl);
+            } else {
+                callPresent(emit(Op::ObjectRead, handleType, {fieldId, self().op}, sl));
+            }
+            jump(done, sl);
+            setBlock(done);
         }
     }
     if (!pre) return;
@@ -419,11 +464,90 @@ void Lowerer::lowerRandomMethodBody(RandomMethod kind, sir::ClassId owner,
         for (const auto& state : states) {
             if (state.thisVar != nullptr) b_.frameVars[state.thisVar] = sir::FrameVarId{0};
             const auto type = design_.classes[c.index()].fields[state.field].type;
+            if (state.loop) {
+                captureLoopState(state, c, self(), sl);
+                continue;
+            }
             const auto value = coerce(lowerExpr(*state.expr), type, sl);
             emitVoid(Op::ObjectWrite, {Operand::classField({c, state.field}), self().op, value.op},
                      sl);
         }
     }
+}
+
+void Lowerer::captureLoopState(const StateField& state, sir::ClassId c, const Val& object,
+                               slang::SourceLocation sl) {
+    const auto type = design_.classes[c.index()].fields[state.field].type;
+    const auto& array = state.selection ? state.selection->value() : state.loop->arrayRef;
+    const auto& arrayType = array.type->getCanonicalType();
+    const auto range = arrayType.kind == ast::SymbolKind::FixedSizeUnpackedArrayType
+                           ? std::optional{arrayType.getFixedRange()}
+                           : std::nullopt;
+    const auto indexType = sir::u2(64);
+    const auto count = range ? constant(indexType, range->width())
+                             : emit(Op::ContainerSize, indexType, {lowerExpr(array).op}, sl);
+    const auto emptyQueue = [&](std::uint32_t id) {
+        const auto queue = design_.classes[c.index()].fields[id].type;
+        const auto field = Operand::classField({c, id});
+        emitVoid(Op::ObjectWrite, {field, object.op, constant(queue, 0).op}, sl);
+        return emit(Op::ObjectRef, sir::refType(queue.detail), {field, object.op}, sl);
+    };
+    const auto ref = emptyQueue(state.field);
+    const auto valid = state.receivers.empty() ? std::optional<Val>{}
+                                               : std::optional{emptyQueue(state.validField)};
+    countUp(
+        constant(indexType, 0), count,
+        [&](const Val& pos) {
+            const auto t = sir::s2(64);
+            auto actual = coerce(pos, t, sl);
+            if (range)
+                actual =
+                    emit(range->left <= range->right ? Op::Add : Op::Sub, t,
+                         {constant(t, static_cast<std::uint64_t>(range->left)).op, actual.op}, sl);
+            if (state.selection) {
+                const auto& selector = state.selection->selector();
+                substitutions_[&selector] = coerce(actual, typeOf(*selector.type, sl), sl);
+            } else {
+                const auto index = frameVarOf(*state.loop->loopDims.front().loopVar, sl);
+                emitVoid(Op::Fstore,
+                         {Operand::frame(index), coerce(actual, frameVar(index).type, sl).op}, sl);
+            }
+            try {
+                const auto push = [&](const Val& queue, const Val& value) {
+                    emitVoid(Op::QueuePushBack,
+                             {Operand::typeRow(queue.type.detail), queue.op, value.op}, sl);
+                };
+                // Snapshot only accessible values. A null in a skipped iteration must
+                // never cause a property read. Binding checks the flag if that row is used.
+                if (valid) {
+                    const auto missing = newBlock(), next = newBlock();
+                    for (const auto* receiver : state.receivers) {
+                        const auto handle = lowerExpr(*receiver);
+                        const auto present =
+                            emit(Op::Ne, sir::u2(1), {handle.op, constant(handle.type, 0).op}, sl);
+                        const auto read = newBlock();
+                        terminate(Op::BrIf,
+                                  {present.op, Operand::block(read), Operand::block(missing)}, sl);
+                        setBlock(read);
+                    }
+                    push(ref, lowerExpr(*state.expr));
+                    push(*valid, constant(sir::u2(1), 1));
+                    jump(next, sl);
+                    setBlock(missing);
+                    push(ref, constant(design_.types[type.detail.index()].value, 0));
+                    push(*valid, constant(sir::u2(1), 0));
+                    jump(next, sl);
+                    setBlock(next);
+                } else {
+                    push(ref, lowerExpr(*state.expr));
+                }
+            } catch (...) {
+                if (state.selection) substitutions_.erase(&state.selection->selector());
+                throw;
+            }
+            if (state.selection) substitutions_.erase(&state.selection->selector());
+        },
+        sl);
 }
 
 std::optional<Val> Lowerer::lowerObjectModeMethod(const ast::CallExpression& call,
@@ -555,7 +679,7 @@ std::optional<Lowerer::ConstraintName> Lowerer::constraintName(const ast::Expres
         const auto found = classFields_.find(&property);
         if (found == classFields_.end()) return {};
         const auto& field = d.classes[found->second.declaring.index()].fields[found->second.index];
-        if (!field.dims.empty()) return {};
+        if (field.dims.size() > 1) return {};
         return ConstraintName{{found->second}, std::nullopt, field.random, field.type};
     }
     if (e.kind != ast::ExpressionKind::MemberAccess) return {};
@@ -571,11 +695,22 @@ std::optional<Lowerer::ConstraintName> Lowerer::constraintName(const ast::Expres
     const auto found = classFields_.find(&property);
     if (found == classFields_.end()) return {};
     const auto& field = d.classes[found->second.declaring.index()].fields[found->second.index];
-    if (!field.dims.empty()) return {};
+    if (field.dims.size() > 1) return {};
     base->path.push_back(found->second);
     base->random = field.random;
     base->type = field.type;
     return base;
+}
+
+std::optional<std::uint32_t> Lowerer::loopRead(const ast::Expression& e,
+                                               const ConstraintScope& scope) {
+    std::optional<std::uint32_t> result;
+    auto visitor = ast::makeVisitor([&](auto&, const ast::NamedValueExpression& name) {
+        for (std::uint32_t k = 0; k < scope.loops.size(); ++k)
+            if (scope.loops[k]->loopDims.front().loopVar == &name.symbol) result = k;
+    });
+    e.visit(visitor);
+    return result;
 }
 
 bool Lowerer::readsRandom(const ast::Expression& e, const ConstraintScope& scope) {
@@ -585,7 +720,8 @@ bool Lowerer::readsRandom(const ast::Expression& e, const ConstraintScope& scope
         if constexpr (std::is_base_of_v<ast::Expression, T>) {
             if (found) return;
             if (const auto name = constraintName(node, scope);
-                name && name->random && sir::isIntegral(name->type)) {
+                name && name->random &&
+                (sir::isIntegral(name->type) || node.type->isUnpackedArray())) {
                 found = true;
                 return;
             }
@@ -631,19 +767,90 @@ Row Lowerer::stateRow(const ast::Expression& e, ConstraintScope& scope) {
             return convertRow(design_, addRow(design_, std::move(row)), type);
         }
     }
-    if (scope.kind == ConstraintScope::Kind::Class) {
+    const auto loopIndex = loopRead(e, scope);
+    if (scope.kind == ConstraintScope::Kind::Class ||
+        (loopIndex && scope.kind == ConstraintScope::Kind::Inline)) {
         // A hidden field of the block's class, which its $pre_randomize_all
         // computes (SIR_SPEC.md 5.11).
         auto& fields = design_.classes[scope.owner.index()].fields;
         const auto field = static_cast<std::uint32_t>(fields.size());
-        auto& states = stateFields_[scope.owner.index()];
+        auto& states = scope.kind == ConstraintScope::Kind::Class
+                           ? stateFields_[scope.owner.index()]
+                           : scope.inlineStates;
+        const auto* loop = loopIndex ? scope.loops[*loopIndex] : nullptr;
+        const auto storage = loop ? sequenceBufferType(type) : type;
         fields.push_back(
-            {"$state" + std::to_string(states.size()), type, {}, sir::kNone, false, false});
-        states.push_back({&e, scope.thisVar, field});
+            {(scope.kind == ConstraintScope::Kind::Class ? "$state" + std::to_string(states.size())
+                                                         : "$inline_state" + std::to_string(field)),
+             storage,
+             {},
+             sir::kNone,
+             false,
+             false});
+        // The iterated random array may grow in the size phase. Capture a
+        // state array's member by its own index and use the selector row at bind time.
+        const ast::ElementSelectExpression* selection = nullptr;
+        const auto* base = &e;
+        std::vector<const ast::Expression*> receivers;
+        while (base->kind == ast::ExpressionKind::MemberAccess) {
+            const auto& access = base->as<ast::MemberAccessExpression>();
+            base = &access.value();
+            if (access.member.kind == ast::SymbolKind::ClassProperty &&
+                access.member.as<ast::ClassPropertySymbol>().lifetime !=
+                    ast::VariableLifetime::Static)
+                receivers.push_back(base);
+        }
+        if (loop && base->kind == ast::ExpressionKind::ElementSelect) {
+            const auto& select = base->as<ast::ElementSelectExpression>();
+            if (sequenceArray(*select.value().type) && !loopRead(select.value(), scope))
+                selection = &select;
+        }
+        std::uint32_t validField = sir::kNone;
+        if (!selection) receivers.clear();
+        if (!receivers.empty()) {
+            std::reverse(receivers.begin(), receivers.end());
+            validField = static_cast<std::uint32_t>(fields.size());
+            const auto name = fields[field].name + "$valid";
+            fields.push_back({name, sequenceBufferType(sir::u2(1)), {}, sir::kNone, false, false});
+        }
+        states.push_back(
+            {&e, scope.thisVar, field, loop, selection, std::move(receivers), validField});
         sir::ConstraintExpr row;
         row.kind = RowKind::Field;
         row.type = type;
         row.path = {{scope.owner, field}};
+        if (loopIndex) {
+            row.kind = RowKind::Element;
+            Row pos;
+            if (selection) {
+                pos = constraintRow(selection->selector(), scope);
+            } else {
+                sir::ConstraintExpr index;
+                index.kind = RowKind::Loop;
+                index.type = sir::s2(32);
+                index.index = *loopIndex;
+                pos = addRow(design_, std::move(index));
+            }
+            const auto& array = selection ? selection->value() : loop->arrayRef;
+            if (array.type->getCanonicalType().kind ==
+                ast::SymbolKind::FixedSizeUnpackedArrayType) {
+                const auto range = array.type->getFixedRange();
+                pos = convertRow(design_, pos, sir::s2(64));
+                const auto left = constantRow(sir::s2(64), static_cast<std::uint64_t>(range.left));
+                pos = operation(design_, CO::Sub, sir::s2(64),
+                                range.left <= range.right ? std::vector<Row>{pos, left}
+                                                          : std::vector<Row>{left, pos});
+            }
+            row.operands = {pos};
+            if (validField != sir::kNone) {
+                sir::ConstraintExpr valid;
+                valid.kind = RowKind::Element;
+                valid.type = sir::u2(1);
+                valid.path = {{scope.owner, validField}};
+                valid.operands = {pos};
+                row.operands.push_back(addRow(design_, std::move(valid)));
+            }
+        }
         return addRow(design_, std::move(row));
     }
     sir::ConstraintExpr row;  // An extra operand of the instruction.
@@ -674,7 +881,49 @@ Row Lowerer::constraintRow(const ast::Expression& e, ConstraintScope& scope) {
     e.visit(finder);
     if (called != nullptr)
         constraintUnsupported(called->sourceRange.start(), "a function call in a constraint");
-    if (!readsRandom(e, scope)) return stateRow(e, scope);
+    const auto loop = loopRead(e, scope);
+    if (loop && namedSymbol(e) == scope.loops[*loop]->loopDims.front().loopVar) {
+        sir::ConstraintExpr row;
+        row.kind = RowKind::Loop;
+        row.type = sir::s2(32);
+        row.index = *loop;
+        return addRow(design_, std::move(row));
+    }
+    if (e.kind == ast::ExpressionKind::ElementSelect) {
+        const auto& select = e.as<ast::ElementSelectExpression>();
+        if (sequenceArray(*select.value().type) && e.type->isIntegral()) {
+            if (const auto name = constraintName(select.value(), scope);
+                name && !name->path.empty()) {
+                if (e.type->getBitWidth() > 64)
+                    constraintUnsupported(sl, "an array element wider than 64 bits");
+                sir::ConstraintExpr row;
+                row.kind = RowKind::Element;
+                row.type = typeOf(*e.type, sl);
+                row.path = name->path;
+                row.operands = {constraintRow(select.selector(), scope)};
+                return addRow(design_, std::move(row));
+            }
+        }
+    }
+    if (e.kind == ast::ExpressionKind::Call) {
+        const auto& call = e.as<ast::CallExpression>();
+        if (call.isSystemCall() && call.getSubroutineName() == "size" &&
+            call.arguments().size() == 1) {
+            const auto& array = *call.arguments().front();
+            if (array.type->isQueue() ||
+                array.type->getCanonicalType().kind == ast::SymbolKind::DynamicArrayType) {
+                if (const auto name = constraintName(array, scope); name && !name->path.empty()) {
+                    sir::ConstraintExpr row;
+                    row.kind = RowKind::Size;
+                    row.type = sir::s2(32);
+                    row.path = name->path;
+                    return addRow(design_, std::move(row));
+                }
+            }
+        }
+    }
+    if (!readsRandom(e, scope) && (!loop || e.kind == ast::ExpressionKind::MemberAccess))
+        return stateRow(e, scope);
     if (const auto name = constraintName(e, scope); name && name->random) {
         if (!sir::isIntegral(name->type) || name->type.width == 0)
             constraintUnsupported(sl, "a random variable of this type in an expression");
@@ -1016,7 +1265,7 @@ void Lowerer::lowerConstraint(const ast::Constraint& c, ConstraintScope& scope,
                                                                 : conditionRow(ec.expr, scope);
             for (auto it = guards.rbegin(); it != guards.rend(); ++it)
                 row = operation(d, CO::Implies, sir::u2(1), {*it, row});
-            items.push_back({row, ec.isSoft, ec.isSoft ? scope.softs++ : 0});
+            items.push_back({row, ec.isSoft, ec.isSoft ? scope.softs++ : 0, scope.loopPaths});
             return;
         }
         case ast::ConstraintKind::Implication: {
@@ -1055,7 +1304,21 @@ void Lowerer::lowerConstraint(const ast::Constraint& c, ConstraintScope& scope,
         }
         case ast::ConstraintKind::Uniqueness: constraintUnsupported(sl, "a uniqueness constraint");
         case ast::ConstraintKind::DisableSoft: constraintUnsupported(sl, "disable soft");
-        case ast::ConstraintKind::Foreach: constraintUnsupported(sl, "a foreach constraint");
+        case ast::ConstraintKind::Foreach: {
+            const auto& f = c.as<ast::ForeachConstraint>();
+            const auto array = constraintName(f.arrayRef, scope);
+            if (!array || array->path.empty() || !sequenceArray(*f.arrayRef.type) ||
+                f.arrayRef.type->getArrayElementType()->isUnpackedArray() ||
+                f.loopDims.size() != 1 || f.loopDims.front().loopVar == nullptr ||
+                (!scope.loops.empty() && !array->random))
+                constraintUnsupported(sl, "a foreach constraint over this array");
+            scope.loops.push_back(&f);
+            scope.loopPaths.push_back({array->path});
+            lowerConstraint(f.body, scope, guards, items);
+            scope.loopPaths.pop_back();
+            scope.loops.pop_back();
+            return;
+        }
         default: constraintUnsupported(sl, "this constraint");
     }
 }
@@ -1085,7 +1348,7 @@ void Lowerer::ensureConstraintBlocks(sir::ClassId id) {
             const auto at = std::find(vars.begin(), vars.end(), found->second.index);
             if (at == vars.end()) continue;
             const auto& field = design_.classes[id.index()].fields[found->second.index];
-            if (!sir::isIntegral(field.type)) continue;
+            if (!sir::isIntegral(field.type) || !field.dims.empty()) continue;
             sir::ConstraintExpr variable;
             variable.kind = sir::ConstraintExpr::Kind::Random;
             variable.type = field.type;
@@ -1179,6 +1442,8 @@ std::optional<Val> Lowerer::lowerRandomize(const ast::CallExpression& call,
             setId = sir::ConstraintSetId{static_cast<std::uint32_t>(d.constraintSets.size())};
             d.constraintSets.push_back(std::move(set));
             ops[0] = Operand::constraintSet(setId);
+            for (const auto& state : scope.inlineStates)
+                captureLoopState(state, owner, object, sl);
             // The caller's values, taken after pre_randomize (18.6.2).
             for (const auto* argument : scope.arguments)
                 ops.push_back(coerce(lowerExpr(*argument), typeOf(*argument->type, sl), sl).op);
