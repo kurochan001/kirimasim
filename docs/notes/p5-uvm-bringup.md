@@ -46,7 +46,7 @@ For each stage, the first diagnostic that its short set meets on `main`, with th
 
 | Stage | Short-set tests | First blocker on `main` | Mechanism | IEEE 1800-2023 | Matrix |
 | --- | ---: | --- | --- | --- | --- |
-| 0 · `uvm_pkg` only | 1 | `src/base/uvm_misc.svh:740:30`, a streaming concatenation of a queue of strings into a string (`{>>{i}}`) | Streaming of queues | 11.4.14 | None yet; written with the fix |
+| 0 · `uvm_pkg` only | 1 | `src/seq/uvm_sequencer_base.svh:1474:39`, `seq.randomize()` of the default sequence | Constrained randomization | 18.5, 18.6 | P5.3; none yet |
 | 1 · minimal `run_test` | 5 | The same | The same | The same | The same |
 | 2 · factory | 5 | The same | The same | The same | The same |
 | 3 · `config_db` | 5 | The same | The same | The same | The same |
@@ -60,20 +60,36 @@ The stage table of kirimasim-uvm-tests lists associative arrays indexed by class
 
 Since one run reports every unsupported declaration it reaches ([proposal](p5-unsupported-declarations-proposal.md)), the ledger also counts the distinct places in the library that each stage's short set meets, by mechanism. A place is counted once per stage; the stages overlap.
 
-| Stage | Places | `randomize` and `rand_mode` | Streaming | Containers of structures |
-| --- | ---: | ---: | ---: | ---: |
-| 0 | 11 | 5 | 4 | 2 |
-| 1 | 11 | 5 | 4 | 2 |
-| 2 | 11 | 5 | 4 | 2 |
-| 3 | 11 | 5 | 4 | 2 |
-| 4 | 12 | 6 | 4 | 2 |
-| 5 | 11 | 5 | 4 | 2 |
-| 6 | 13 | 6 | 4 | 3 |
-| All stages | 14 | 7 | 4 | 3 |
+| Stage | Places | `randomize` and `rand_mode` | Containers of structures |
+| --- | ---: | ---: | ---: |
+| 0 | 8 | 5 | 3 |
+| 1 | 8 | 5 | 3 |
+| 2 | 8 | 5 | 3 |
+| 3 | 8 | 5 | 3 |
+| 4 | 9 | 6 | 3 |
+| 5 | 8 | 5 | 3 |
+| 6 | 10 | 6 | 4 |
+| All stages | 11 | 7 | 4 |
 
-Measured on 2026-12-02 in the evening ([record](../measurements/2026-12-02/uvm-unsupported-places-evening.json)), after [references to class properties](p5-property-ref-arguments-proposal.md), class handles that no format specifier takes ([proposal](p5-display-handles-proposal.md)), [waits on fields of objects](p5-object-field-waits-proposal.md), `$cast` into container elements (a fix), and [ordering keys that call functions](p5-ordering-keys-proposal.md). `randomize` and `rand_mode` belong to P5.3 (constrained randomization, with the solver chosen before its work item 4). Streaming is the packing of dynamically sized operands and targets (11.4.14.4, 6.24.3): a queue of strings into a string, a dynamic array of bits into and out of an integral, and a stream cast to a queue type. Containers of structures are `find` on a queue of structures, `%p` of a queue of structures, and a queue of structures as a `ref` argument.
+Measured on 2026-12-02 after [streaming of dynamically sized data](p5-dynamic-streaming-proposal.md) ([record](../measurements/2026-12-02/uvm-unsupported-places-after-streaming.json)). No streaming place is left; passing the stream cast of the register map shows one more place of a queue of structures as a `ref` argument (`uvm_reg_map.svh:1926`). Containers of structures are `find` on a queue of structures, `%p` of a queue of structures, and a queue of structures as a `ref` argument (two places); none of them is reached by an input argument of that type either, so the mechanism is containers of structures as arguments and as values of methods and `%p`.
 
 ### History
+
+- **2026-12-02, the first blocker of stages 0 to 5 fixed:** `src/base/uvm_misc.svh:740:30`, a streaming concatenation of a queue of strings into a string (`{>>{i}}`; 11.4.14), fixed by [streaming of dynamically sized data](p5-dynamic-streaming-proposal.md), matrix `tools/gen_dynamic_stream_matrix.py`.
+- **2026-12-02, in the evening, before streaming:** ([record](../measurements/2026-12-02/uvm-unsupported-places-evening.json)):
+
+  | Stage | Places | `randomize` and `rand_mode` | Streaming | Containers of structures |
+  | --- | ---: | ---: | ---: | ---: |
+  | 0 | 11 | 5 | 4 | 2 |
+  | 1 | 11 | 5 | 4 | 2 |
+  | 2 | 11 | 5 | 4 | 2 |
+  | 3 | 11 | 5 | 4 | 2 |
+  | 4 | 12 | 6 | 4 | 2 |
+  | 5 | 11 | 5 | 4 | 2 |
+  | 6 | 13 | 6 | 4 | 3 |
+  | All stages | 14 | 7 | 4 | 3 |
+
+  Measured on 2026-12-02 in the evening ([record](../measurements/2026-12-02/uvm-unsupported-places-evening.json)), after [references to class properties](p5-property-ref-arguments-proposal.md), class handles that no format specifier takes ([proposal](p5-display-handles-proposal.md)), [waits on fields of objects](p5-object-field-waits-proposal.md), `$cast` into container elements (a fix), and [ordering keys that call functions](p5-ordering-keys-proposal.md). `randomize` and `rand_mode` belong to P5.3 (constrained randomization, with the solver chosen before its work item 4). Streaming is the packing of dynamically sized operands and targets (11.4.14.4, 6.24.3): a queue of strings into a string, a dynamic array of bits into and out of an integral, and a stream cast to a queue type. Containers of structures are `find` on a queue of structures, `%p` of a queue of structures, and a queue of structures as a `ref` argument.
 
 - **2026-12-02, after the afternoon's mechanisms:** the table of everything each stage met before the evening's ([record](../measurements/2026-12-02/uvm-unsupported-places-afternoon.json)):
 
@@ -167,4 +183,4 @@ Measured on 2026-12-02 in the evening ([record](../measurements/2026-12-02/uvm-u
 
 ## What comes next
 
-The first blocker of stages 0 to 5 is still the streaming of a queue of strings, and of stage 6 a queue of structures as a `ref` argument. Of the 14 places left, 7 are `randomize` and `rand_mode`, which wait for P5.3; the P5.1 mechanisms left are the streaming of dynamically sized data (4; it needs a rule for the run-time errors of 11.4.14, for which SIR has no instruction yet) and containers of structures as arguments, as values of locator methods and under `%p` (3). Each is a proposal of its own, in the order of the [P5 plan](p5-plan.md#work-order).
+The first blocker of stages 0 to 5 is now `randomize` (P5.3), and of stage 6 a queue of structures as a `ref` argument. Of the 11 places left, 7 are `randomize` and `rand_mode`, which wait for P5.3; the P5.1 mechanism left is containers of unpacked structures as subroutine arguments (any direction), as values of locator methods and under `%p` (4 places). It needs each such argument to stand for the containers of its leaves, so it is a proposal of its own, in the order of the [P5 plan](p5-plan.md#work-order).
