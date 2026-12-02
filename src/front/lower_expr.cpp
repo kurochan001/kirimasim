@@ -1725,7 +1725,13 @@ Val Lowerer::compareValues(Op op, Val l, Val r, slang::SourceLocation sl) {
                     {coerce(l, type, sl).op, coerce(r, type, sl).op}, sl);
     }
     if (sir::isClass(l.type) || sir::isClass(r.type)) {
-        const auto type = sir::isClass(l.type) ? l.type : r.type;
+        // Handles compare as the class both are assignable to: the base of
+        // a derived and a base class (11.4.5, 8.15), or the class of the one
+        // that is not null.
+        auto type = sir::isClass(l.type) ? l.type : r.type;
+        if (sir::isClass(l.type) && sir::isClass(r.type) &&
+            derivesFrom(l.type.object, r.type.object))
+            type = r.type;
         l = coerce(l, type, sl);
         r = coerce(r, type, sl);
         return emit(op, sir::u2(1), {l.op, r.op}, sl);

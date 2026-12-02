@@ -3315,6 +3315,10 @@ MUTANTS = [
     ("front: unique keeps every element", "src/front/lower_array.cpp",
      "                take = emit(sir::Op::Eq, sir::u2(1), {was.op, constant(sir::u2(1), 0).op}, sl);\n",
      "                take = constant(sir::u2(1), 1);\n"),
+    # Equality of handles of related classes (tools/gen_handle_compare_matrix.py).
+    ("front: handles compare at the left operand's class", "src/front/lower_expr.cpp",
+     "            derivesFrom(l.type.object, r.type.object))\n            type = r.type;\n",
+     "            derivesFrom(l.type.object, r.type.object))\n            type = l.type;\n"),
 ]
 
 

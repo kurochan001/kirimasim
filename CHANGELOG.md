@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A class or virtual method that lowering meets only while it fills the tables of virtual methods, as in UVM's register layer, no longer ends the run with a crash: the tables are filled until no slot is added.
+- Comparing a handle of a derived class with a handle of its base class, with the derived one on the left, no longer stops with an internal error: handles compare at the base class.
 
 ## [0.4.0] - 2026-12-01
 

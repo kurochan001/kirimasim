@@ -273,6 +273,7 @@ public:
     Val lowerClassReference(const ast::Expression& expression);
     Val lowerClassNew(const ast::NewClassExpression& expression);
     Val lowerEnumCast(const ast::CallExpression& call);
+    [[nodiscard]] bool derivesFrom(sir::ClassId derived, sir::ClassId base) const;
     Val lowerClassCast(const ast::CallExpression& call, bool required);
     /// The call of the base class's constructor, written or implied.
     void lowerBaseConstruction(const ast::ClassType& type, const ast::Type& base,

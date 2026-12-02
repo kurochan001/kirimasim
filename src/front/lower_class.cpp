@@ -742,6 +742,13 @@ Val Lowerer::lowerClassCast(const ast::CallExpression& call, bool required) {
     return coerce(check, typeOf(*call.type, sl), sl);
 }
 
+bool Lowerer::derivesFrom(sir::ClassId derived, sir::ClassId base) const {
+    // Whether `derived` is `base` or extends it, through the rows' bases.
+    for (auto id = derived; id != sir::kNone; id = design_.classes[id.index()].base)
+        if (id == base) return true;
+    return false;
+}
+
 Val Lowerer::lowerEnumCast(const ast::CallExpression& call) {
     // $cast as a function to an enumerated type (6.24.2; VALUE_SEMANTICS.md
     // 7.4): valid when the source's value is that of one of the items,
