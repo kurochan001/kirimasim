@@ -206,6 +206,7 @@ Approved 2026-10-17.
 - Corresponding elements, and corresponding members, are compared with the same operator of their type. Nested aggregates use the same rule.
 - `==`: 0 if any is 0. Otherwise x if any is x. 1 if all are 1. `!=` is its negation (x stays x).
 - `===`: 1 if all are 1, otherwise 0. `!==` is its negation.
+- **Queues and dynamic arrays (approved 2026-12-02, [proposal](../notes/p5-container-equality-proposal.md)):** the same rule, element by element from index 0; two of different sizes are unequal (`==` and `===` give 0), and two empty ones are equal. Both operands are evaluated, left first, and captured before their elements are read. Elements that are aggregates or containers, and associative arrays, are not supported yet.
 - Grounds: the standard makes `==` x only when x and z leave the relation undecided (checked: 11.4.5). For packed vectors, the result is 0 if some bit surely differs. For aggregates too, the relation is decided if some element or member surely differs (rule of this document; the standard does not describe x in aggregate comparison).
 - For reference (checked 2026-10-17): Icarus 13.0 and its development version do not accept unpacked structures. Verilator 5.052 is 2-state, and in comparisons without x gave the same results as this rule.
 
