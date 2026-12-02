@@ -2,7 +2,7 @@
 
 [日本語](p5-randomization-sir-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-03. Base `b9c6dc4c`. Status: **proposed**, waiting for the maintainer.
+Date: 2026-12-03. Base `b9c6dc4c`. Status: **approved by the maintainer on 2026-12-03**, as recommended below. SIR_SPEC 5.11 gives the encoding.
 
 ## Why
 
