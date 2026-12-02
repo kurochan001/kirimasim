@@ -82,6 +82,8 @@ sir::PatternId Lowerer::patternLayout(const ast::Type& type, slang::SourceLocati
             row.kind = Kind::Real;
         } else if (t.isIntegral()) {
             row.kind = Kind::Integral;
+        } else if (t.isClass()) {
+            row.kind = Kind::Handle;  // <class name>@<ordinal> (SYSTEM_TASKS.md 3.9)
         } else {
             unsupported(sl, "assignment-pattern formatting of this type");
         }

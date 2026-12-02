@@ -9022,7 +9022,7 @@ private:
         struct Node {
             explicit Node(std::pmr::memory_resource* memory)
                 : children(memory), names(memory), enumerators(memory), enumWords(memory),
-                  words(memory), raw(memory) {}
+                  words(memory), raw(memory), name(memory) {}
             View view;
             std::pmr::vector<View> children;
             std::pmr::vector<kernel::PatternName> names;
@@ -9030,6 +9030,7 @@ private:
             std::pmr::vector<std::pmr::vector<std::uint64_t>> enumWords;
             std::pmr::vector<std::uint64_t> words;
             std::pmr::vector<W4> raw;
+            std::pmr::string name;
         };
         struct Work {
             Node* node;
@@ -9079,6 +9080,22 @@ private:
                             node.view.kind = View::Kind::TaggedUnion;
                             node.view.tag = {layout.tag, layout.tagEscaped};
                             break;
+                        case Kind::Handle: {
+                            // The object's class and its ordinal among the
+                            // objects of that class (SYSTEM_TASKS.md 3.9).
+                            node.view.kind = View::Kind::Handle;
+                            const auto token =
+                                detail::localObject(heap_, layout.value, node.raw.front());
+                            if (!objectStatus(f, in, token.error)) return false;
+                            if (token.value.bits != 0) {
+                                const auto info = heap_.objectInfo(token.value);
+                                if (!objectStatus(f, in, info.error)) return false;
+                                node.name = d_.classes[info.value.dynamicClass.index()].name;
+                                node.view.ordinal = info.value.ordinal;
+                            }
+                            node.view.text = node.name;
+                            break;
+                        }
                         case Kind::Container: {
                             node.view.kind = View::Kind::Array;
                             if (!prepareHeap(f, in)) return false;
@@ -9158,6 +9175,8 @@ private:
                                     heap_.read(at.heapType, at.token,
                                                static_cast<std::int64_t>(index), child.raw)))
                         return false;
+                    // A handle element is read in the heap's form.
+                    if (!objectWords(f, in, type, child.raw, false)) return false;
                 }
                 work.push_back({&child, childLayout});
             }

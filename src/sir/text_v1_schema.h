@@ -96,7 +96,7 @@ ENUM_ITEMS(InstanceKind, ENUM_VALUE(Module), ENUM_VALUE(Package), ENUM_VALUE(Uni
 ENUM_ITEMS(PatternLayout::Kind, ENUM_VALUE(Integral), ENUM_VALUE(Real), ENUM_VALUE(String),
            ENUM_VALUE(Enumeration), ENUM_VALUE(Record), ENUM_VALUE(PackedRecord), ENUM_VALUE(Array),
            ENUM_VALUE(Union), ENUM_VALUE(PackedUnion), ENUM_VALUE(TaggedUnion),
-           ENUM_VALUE(Container))
+           ENUM_VALUE(Container), ENUM_VALUE(Handle))
 ENUM_ITEMS(FrameHome, ENUM_VALUE(Ordinary), ENUM_VALUE(Scoped), ENUM_VALUE(Capture))
 ENUM_ITEMS(ProcessKind, ENUM_VALUE(Cont), ENUM_VALUE(Comb), ENUM_VALUE(Latch), ENUM_VALUE(CombAt),
            ENUM_VALUE(Ff), ENUM_VALUE(FfPlain), ENUM_VALUE(Initial), ENUM_VALUE(Final),

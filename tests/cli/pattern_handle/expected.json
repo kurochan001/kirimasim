@@ -1,0 +1,23 @@
+{
+ "cells": {
+  "derived_display_0p": "derived@1",
+  "derived_display_p": "derived@1",
+  "derived_sformatf_p": "[derived@1]",
+  "dynamic_display_0p": "'{derived@1, null, null}",
+  "dynamic_display_p": "'{derived@1, null, null}",
+  "dynamic_sformatf_p": "['{derived@1, null, null}]",
+  "null_display_0p": "null",
+  "null_display_p": "null",
+  "null_sformatf_p": "[null]",
+  "package_display_0p": "p::item@2",
+  "package_display_p": "p::item@2",
+  "package_sformatf_p": "[p::item@2]",
+  "queue_display_0p": "'{base@1, derived@1}",
+  "queue_display_p": "'{base@1, derived@1}",
+  "queue_sformatf_p": "['{base@1, derived@1}]",
+  "unit_display_0p": "base@1",
+  "unit_display_p": "base@1",
+  "unit_sformatf_p": "[base@1]"
+ },
+ "generator": "gen_pattern_handle_matrix.py@1"
+}

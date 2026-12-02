@@ -17,7 +17,7 @@ bool packed(Kind k) { return k == Kind::PackedRecord || k == Kind::PackedUnion; 
 bool record(Kind k) { return k == Kind::Record || k == Kind::Union || packed(k); }
 bool oneValue(Kind k) {
     return k == Kind::Integral || k == Kind::Real || k == Kind::String || k == Kind::Enumeration ||
-           k == Kind::Container || packed(k);
+           k == Kind::Container || k == Kind::Handle || packed(k);
 }
 bool nameOk(const std::string& s, bool escaped) {
     if (s.empty()) return false;
@@ -99,6 +99,9 @@ PatternValidation validatePatterns(const Design& d) {
                      d.patterns[p.element.index()].value != t.value))
                     bad(i, "container element layout differs from element value type");
             }
+        } else if (p.kind == Kind::Handle) {
+            if (!isClass(p.value) || p.value.object.index() >= d.classes.size())
+                bad(i, "handle layout needs a class type");
         } else if (p.value != voidType()) {
             bad(i, "aggregate layout must not carry a scalar value type");
         }
@@ -113,7 +116,8 @@ PatternValidation validatePatterns(const Design& d) {
             case Kind::Union:
             case Kind::PackedUnion:
             case Kind::TaggedUnion:
-            case Kind::Container: break;
+            case Kind::Container:
+            case Kind::Handle: break;
             default: bad(i, "unknown layout kind"); break;
         }
         if ((p.kind == Kind::Union || p.kind == Kind::PackedUnion) && p.members.empty())

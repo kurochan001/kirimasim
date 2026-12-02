@@ -24,8 +24,12 @@ struct BodyUse {
 }  // namespace
 
 bool classExecutionShapeSupported(const Design& d) {
+    // A handle layout, and a container of them, print the object's class and
+    // ordinal (SIR_SPEC.md 5.9); other layouts over objects stay outside.
     for (const auto& pattern : d.patterns)
-        if (objectType(d, pattern.value)) return false;
+        if (pattern.kind != PatternLayout::Kind::Handle &&
+            pattern.kind != PatternLayout::Kind::Container && objectType(d, pattern.value))
+            return false;
     for (const auto& slot : d.slots)
         if (objectType(d, slot.type) && (slot.flags & kForceTarget) != 0) return false;
 

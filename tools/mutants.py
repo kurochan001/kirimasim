@@ -3332,6 +3332,13 @@ MUTANTS = [
     ("front: a time literal is not rounded to the precision", "src/front/lower_expr.cpp",
      "            const double rounded = std::round(double(cv->real()) * steps) / steps;\n",
      "            const double rounded = double(cv->real()) + 0 * steps;\n"),
+    # %p of class handles (tools/gen_pattern_handle_matrix.py).
+    ("vm: a handle's number counts every object", "src/vm/vm.cpp",
+     "                                node.view.ordinal = info.value.ordinal;\n",
+     "                                node.view.ordinal = info.value.identity;\n"),
+    ("vm: a handle prints its static class", "src/vm/vm.cpp",
+     "                                node.name = d_.classes[info.value.dynamicClass.index()].name;\n",
+     "                                node.name = d_.classes[layout.value.object.index()].name;\n"),
 ]
 
 

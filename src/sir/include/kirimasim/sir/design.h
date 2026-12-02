@@ -260,7 +260,8 @@ struct PatternLayout {
         Union,
         PackedUnion,
         TaggedUnion,
-        Container
+        Container,
+        Handle  ///< A class handle: `<class name>@<ordinal>` or null (SIR_SPEC.md 5.9).
     };
     Kind kind = Kind::Integral;
     Type value;

@@ -1073,3 +1073,6 @@ set_tests_properties(tools/gen_struct_conditional_matrix PROPERTIES LABELS Tools
 add_test(NAME tools/gen_time_literal_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_time_literal_matrix.py --check)
 set_tests_properties(tools/gen_time_literal_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_pattern_handle_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_pattern_handle_matrix.py --check)
+set_tests_properties(tools/gen_pattern_handle_matrix PROPERTIES LABELS Tools)

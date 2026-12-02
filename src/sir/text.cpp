@@ -423,6 +423,7 @@ std::string patternLayoutText(const Design& d, const PatternLayout& p) {
         case Kind::PackedUnion: out = "packed-union"; break;
         case Kind::TaggedUnion: out = "tagged-union"; break;
         case Kind::Container: out = "container"; break;
+        case Kind::Handle: out = "handle"; break;
     }
     if (p.value != voidType()) out += " " + toString(p.value);
     if (p.element != kNone) out += " !p" + std::to_string(p.element.index());
