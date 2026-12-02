@@ -35,7 +35,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "tests" / "cli" / "constraint_unsupported"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 2
+VERSION = 3
 
 # The construct: declarations of the class holding it, with @ before the
 # place of the error, and the error's words.
@@ -111,6 +111,9 @@ def files():
         name = f"{construct}_{reach}"
         out[f"{name}.sv"], table[name] = cell(source(construct, reach), CONSTRUCTS[construct][1],
                                               reach != "unreached")
+        # These second-slice declarations now execute in every reached context (18.4, 18.5.7.1).
+        if construct in ("rand_array", "rand_queue", "foreach") and reach != "unreached":
+            table[name] = {"errors": [], "stdout": ""}
     subset = ["class item;", "  rand bit [3:0] a, b;", "endclass", "module top;",
               "  item o = new;", "  initial void'(@o.randomize(a));", "endmodule"]
     out["some_variables.sv"], table["some_variables"] = cell(

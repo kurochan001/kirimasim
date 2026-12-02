@@ -32,31 +32,16 @@
    "stdout": "0\n"
   },
   "foreach_derived": {
-   "errors": [
-    {
-     "column": 18,
-     "line": 7,
-     "message": "unsupported: a foreach constraint (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "foreach_handle": {
-   "errors": [
-    {
-     "column": 18,
-     "line": 7,
-     "message": "unsupported: a foreach constraint (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "foreach_member": {
-   "errors": [
-    {
-     "column": 18,
-     "line": 7,
-     "message": "unsupported: a foreach constraint (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "foreach_unreached": {
    "errors": [],
@@ -134,62 +119,32 @@
    "stdout": "0\n"
   },
   "rand_array_derived": {
-   "errors": [
-    {
-     "column": 18,
-     "line": 6,
-     "message": "unsupported: rand variable of this type in randomization (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "rand_array_handle": {
-   "errors": [
-    {
-     "column": 18,
-     "line": 6,
-     "message": "unsupported: rand variable of this type in randomization (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "rand_array_member": {
-   "errors": [
-    {
-     "column": 18,
-     "line": 6,
-     "message": "unsupported: rand variable of this type in randomization (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "rand_array_unreached": {
    "errors": [],
    "stdout": "0\n"
   },
   "rand_queue_derived": {
-   "errors": [
-    {
-     "column": 18,
-     "line": 6,
-     "message": "unsupported: rand variable of this type in randomization (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "rand_queue_handle": {
-   "errors": [
-    {
-     "column": 18,
-     "line": 6,
-     "message": "unsupported: rand variable of this type in randomization (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "rand_queue_member": {
-   "errors": [
-    {
-     "column": 18,
-     "line": 6,
-     "message": "unsupported: rand variable of this type in randomization (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "rand_queue_unreached": {
    "errors": [],
@@ -453,5 +408,5 @@
    "stdout": "0\n"
   }
  },
- "generator": "gen_constraint_unsupported_matrix.py@2"
+ "generator": "gen_constraint_unsupported_matrix.py@3"
 }
