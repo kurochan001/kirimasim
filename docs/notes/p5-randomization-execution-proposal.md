@@ -28,14 +28,18 @@ Step 2 lowers the first slice to SIR as SIR_SPEC 5.11 gives it: rand fields, con
 
 13. **A variable beyond the bound (K7).** K7 chooses each variable "uniformly among the values that can still be completed", with about two solver questions per bit. A uniform choice among the completable values needs their count, which those questions do not give. *Recommendation:* draw a value uniformly over the variable's whole range, take it if the choices so far with it can be completed, and otherwise the next completable value above it (wrapping to the lowest), found by bisection over ranges, so each completable value is chosen with the probability of the gap below it; say so in K7, which already calls the method an approximation.
 
+14. **`--randomize-fail=error` (CLI.md 2.3).** CLI.md names the option but not what the error does. *Recommendation:* the failure ends the run as a run-time error of the design (exit code 2), as `--cond-x=error` does; under the default `warn`, the warning `kirima-randomize-failed` names the blocks and the call returns 0.
+
+15. **The variables of `std::randomize`.** `randomize.vars` takes a reference per variable, and a reference does not carry the type of what it refers to, so the VM cannot tell a variable's width when no constraint names it. *Recommendation:* the variable set records its variables' types in one more optional field of format 1, `variableTypes` (with item 4's `domains`, no existing document changes). Until it is decided, `std::randomize` stays unexecuted on the branch.
+
 ## What step 2 shows for UVM
 
 With step 2, UVM's short sets reach 5 places, all outside the first slice (measured on the branch, 2026-12-03): random dynamic arrays in `uvm_reg_item` and in TLM's `uvm_tlm_generic_payload` (4) and a `foreach` constraint in `uvm_mem_mam` (1). They are reached because a `randomize()` through a handle of `uvm_sequence_item` or of its bases may randomize any class derived from it. So the first slice alone does not let the package run; random dynamic arrays with their sizes and `foreach` (a later slice in RANDOMIZE_SPEC) come next for P5.1's checkpoints.
 
 ## Specification changes
 
-SIR_SPEC 5.11 (items 1, 2, 4), RANDOMIZE_SPEC (items 3, 7 to 12), UNSPECIFIED_BEHAVIOR K7 (item 13), UNSPECIFIED_BEHAVIOR (K8 for item 6; names `kirima-constraint-unknown` and `kirima-randomize-no-solver`), CLAUDE.md's table (item 9: the interface library).
+SIR_SPEC 5.11 (items 1, 2, 4, 15), RANDOMIZE_SPEC (items 3, 7 to 12, 14), UNSPECIFIED_BEHAVIOR K7 (item 13), CLI.md 2.3 (item 14), UNSPECIFIED_BEHAVIOR (K8 for item 6; names `kirima-constraint-unknown` and `kirima-randomize-no-solver`), CLAUDE.md's table (item 9: the interface library).
 
 ## Recommendation
 
-Approve items 1 to 13 as recommended, and plan random dynamic arrays and `foreach` as the next slice.
+Approve items 1 to 15 as recommended, and plan random dynamic arrays and `foreach` as the next slice.
