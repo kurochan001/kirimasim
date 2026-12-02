@@ -57,7 +57,9 @@ bool Lowerer::isUnpackedMember(const ast::Expression& e) {
 Lowerer::Storage Lowerer::leafAt(Storage s, std::uint32_t off) {
     // The leaves of a structure are consecutive slots, or consecutive frame
     // variables (SIR_SPEC.md 4.2): the one place a leaf's number is counted.
-    if (s.frame)
+    if (s.object)
+        s.field.index += off;
+    else if (s.frame)
         s.var = sir::FrameVarId{s.var.index() + off};
     else
         s.slot = sir::SlotId{s.slot.index() + off};
@@ -99,6 +101,7 @@ Lowerer::Storage Lowerer::nthAt(Storage s, std::int64_t k, slang::SourceLocation
 bool Lowerer::isArrayLeaf(const Storage& s) {
     // Dimensions left beyond the indices: the leaf of an element of an
     // array of structures, in a slot or behind a ref, is not an array.
+    if (s.object) return false;  // Its leaves have no dimensions (classOf).
     const std::size_t dims =
         s.frame ? frameVar(s.var).dims.size() : design_.slot(s.slot).dims.size();
     return dims > s.elem.size();
@@ -230,6 +233,25 @@ std::optional<Lowerer::Storage> Lowerer::storageOf(const ast::Expression& e,
         if (const auto* storage = std::get_if<Storage>(&item->second)) return *storage;
         return std::nullopt;
     }
+    const ast::Symbol* named = e.kind == ast::ExpressionKind::MemberAccess
+                                   ? &e.as<ast::MemberAccessExpression>().member
+                                   : sym;
+    if (named != nullptr && named->kind == ast::SymbolKind::ClassProperty &&
+        named->as<ast::ClassPropertySymbol>().lifetime != ast::VariableLifetime::Static &&
+        unpackedStruct(named->as<ast::ClassPropertySymbol>().getType()) != nullptr) {
+        // A structure held by a class property: its leaf fields in the object
+        // the expression names, or in this object inside a method.
+        const auto& property = named->as<ast::ClassPropertySymbol>();
+        const auto found = classFields_.find(&property);
+        if (found == classFields_.end()) return std::nullopt;
+        Storage st;
+        if (e.kind == ast::ExpressionKind::MemberAccess)
+            st.object = lowerClassReference(e.as<ast::MemberAccessExpression>().value());
+        else
+            st.object = classReceiver(sl);
+        st.field = found->second;
+        return st;
+    }
     if (e.kind == ast::ExpressionKind::MemberAccess) {
         const auto& member = e.as<ast::MemberAccessExpression>();
         if (member.member.kind == ast::SymbolKind::ClassProperty &&
@@ -269,9 +291,18 @@ std::optional<Lowerer::Storage> Lowerer::storageOf(const ast::Expression& e,
 }
 
 Lowerer::Place Lowerer::storagePlace(Storage st) {
-    // One single leaf: a frame variable, a whole slot, or the element of an
-    // array of structures.
+    // One single leaf: a frame variable, a whole slot, the element of an
+    // array of structures, or a field of an object.
     Place p;
+    if (st.object) {
+        p.home = Place::Home::Object;
+        p.kind = Place::Kind::Element;
+        p.container = sir::classType(st.field.declaring);
+        p.leaf = st.field.index;
+        p.receiver = st.object;
+        p.type = design_.classes[st.field.declaring.index()].fields[st.field.index].type;
+        return p;
+    }
     if (st.frame) {
         // An automatic variable, or what a ref argument refers to (SIR_SPEC.md 8).
         const sir::FrameVar& fv = frameVar(st.var);

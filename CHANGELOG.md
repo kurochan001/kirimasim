@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Associative arrays whose elements are dynamic arrays, queues or associative arrays, with `foreach` over every level; an entry is created when it is written through a select, changed by a method or passed to a `ref` argument (7.8.7), so `aa[k1][k2] = v`, `aa[k].push_back(x)` and `bump(aa[k])` work.
 
 - Unpacked-structure arguments of virtual methods, also when the method is called through an interface-class handle.
+- Class properties of unpacked-structure types (without array members or member defaults): members, whole values, initializers, shallow copies and arguments by value. A `ref` argument that names such a property is not supported yet.
 
 ### Changed
 

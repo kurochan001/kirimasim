@@ -415,7 +415,9 @@ Val Lowerer::refTo(const Storage& st, bool isConst, slang::SourceLocation sl) {
     // The one place a reference is made: to a slot or frame variable, or to
     // the element its indices, evaluated already, choose; for a structure,
     // to one of its leaves (SIR_SPEC.md 8). The call writes what it refers
-    // to, unless the argument is const.
+    // to, unless the argument is const. A leaf of a structure held by a class
+    // property is a reference to a class property, which stays unsupported.
+    if (st.object) unsupported(sl, "reference to a class property");
     std::vector<Operand> ops{st.frame ? Operand::frame(st.var) : Operand::slot(st.slot)};
     ops.insert(ops.end(), st.elem.begin(), st.elem.end());
     // A selected element can itself be a fixed array. The reference names

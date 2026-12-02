@@ -3227,6 +3227,14 @@ MUTANTS = [
     ("front: a virtual slot lists a structure argument as one parameter", "src/front/lower_class.cpp",
      "        if (unpackedStruct(arrayElement(argument->getType(), outer)) != nullptr) {\n",
      "        if (false) {\n"),
+    # Unpacked structures held by class properties
+    # (tools/gen_class_struct_property_matrix.py).
+    ("front: the leaves of a structure property share its first field", "src/front/lower_struct.cpp",
+     "    if (s.object)\n        s.field.index += off;\n",
+     "    if (s.object)\n        s.field.index += 0;\n"),
+    ("front: a structure property's initializer sets only its first leaf", "src/front/lower_class.cpp",
+     "            for (std::uint32_t k = 0; k < places.size(); ++k) {\n",
+     "            for (std::uint32_t k = 0; k < 1; ++k) {\n"),
 ]
 
 

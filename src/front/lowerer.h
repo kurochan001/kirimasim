@@ -738,6 +738,10 @@ public:
             std::int64_t count = 0;
         };
         std::optional<Slice> slice;
+        /// A structure held by a class property: the object, evaluated once,
+        /// and the field of the leaf (the first leaf's for the structure).
+        std::optional<Val> object;
+        sir::ClassFieldId field{};
     };
     /// A call of a function that returns an unpacked structure or array:
     /// the frame variables in the caller that receive its value

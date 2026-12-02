@@ -71,6 +71,37 @@ sir::ClassId Lowerer::classOf(const ast::Type& type) {
                 unsupported(property.location, "managed event class property");
             if (element.isVirtualInterface())
                 unsupported(property.location, "virtual interface class property");
+            if (unpackedStruct(element) != nullptr) {
+                // One field per leaf, named <property>.<member>, as a structure
+                // in slots or frame variables has one per leaf (SIR_SPEC.md 4.2).
+                if (!dims.empty())
+                    unsupported(property.location, "array of structures as a class property");
+                if (hasMemberDefaults(element))
+                    unsupported(property.location,
+                                "class property of a structure with member defaults");
+                std::vector<Leaf> leaves;
+                structLeaves(property.getType(), "", leaves);
+                std::vector<sir::ClassField> fields;
+                for (const Leaf& l : leaves) {
+                    std::vector<sir::ArrayDim> leafDims = l.dims;
+                    const auto& leaf = arrayElement(*l.type, leafDims);
+                    if (!leafDims.empty())
+                        unsupported(property.location,
+                                    "class property of a structure with array members");
+                    fields.push_back({std::string(property.name) + l.path,
+                                      typeOf(leaf, property.location),
+                                      {},
+                                      memoryDeclType(leaf, leafDims, property.location),
+                                      property.flags.has(ast::VariableFlags::Const),
+                                      property.getInitializer() != nullptr});
+                }
+                const sir::ClassFieldId first{
+                    id, static_cast<std::uint32_t>(design_.classes[id.index()].fields.size())};
+                classFields_.emplace(&property, first);  // The first leaf's field.
+                for (auto& field : fields)
+                    design_.classes[id.index()].fields.push_back(std::move(field));
+                continue;
+            }
             const auto value = typeOf(element, property.location);
             const auto declared = memoryDeclType(element, dims, property.location);
             const auto index =
@@ -405,6 +436,26 @@ void Lowerer::beginClassConstructor(const ast::ClassType& type, slang::SourceLoc
         const auto& field = member.as<ast::ClassPropertySymbol>();
         if (field.lifetime == ast::VariableLifetime::Static || !field.getInitializer()) continue;
         const auto id = classFields_.at(&field);
+        if (unpackedStruct(field.getType()) != nullptr) {
+            // A structure's leaves, each initialized as a field of its own.
+            const auto storage = tempStorage(field.getType(), field.location);
+            Stores stores;
+            assignAggregate(storage, field.getType(), *field.getInitializer(), stores,
+                            field.location);
+            flushStores(stores, false, field.location);
+            std::vector<Place> places;
+            storagePlaces(storage, field.getType(), places, field.location);
+            for (std::uint32_t k = 0; k < places.size(); ++k) {
+                const sir::ClassFieldId leaf{id.declaring, id.index + k};
+                const auto& metadata = design_.classes[owner.index()].fields[leaf.index];
+                emitVoid(Op::ObjectInit,
+                         {Operand::classField(leaf), coerce(loadPlace(places[k], field.location),
+                                                            metadata.type, field.location)
+                                                         .op},
+                         field.location);
+            }
+            continue;
+        }
         std::vector<Operand> operands{Operand::classField(id)};
         const auto& metadata = design_.classes[owner.index()].fields[id.index];
         if (!metadata.dims.empty()) {
@@ -502,6 +553,8 @@ std::optional<Lowerer::Place> Lowerer::classPlace(const ast::Expression& express
         if (!storage) return {};
         return storagePlace(*storage);
     }
+    // A structure property is its leaves (storageOf), not one place.
+    if (unpackedStruct(property->getType()) != nullptr) return {};
     const auto id = classFields_.at(property);
     Place place;
     place.home = Place::Home::Object;

@@ -1,0 +1,9 @@
+member 1 5
+init 2 6
+whole 1 4
+pattern 2 7
+compare 0 1
+by value 3
+out 18
+copy 18 99
+neighbours 1 3
