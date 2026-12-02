@@ -31,7 +31,8 @@ bool supported(const sir::Design& d, sir::Type type, std::size_t before) {
         return type.detail.index() < before && sir::containerValueType(d, type.detail) == type;
     return type.detail == sir::kNone &&
            (type.kind == sir::TypeKind::String || type.kind == sir::TypeKind::Chandle ||
-            type.kind == sir::TypeKind::Real || type.kind == sir::TypeKind::ShortReal);
+            type.kind == sir::TypeKind::Real || type.kind == sir::TypeKind::ShortReal ||
+            type.kind == sir::TypeKind::Event);
 }
 std::pmr::vector<kernel::HeapWord> words(sir::Type type, std::uint64_t elements,
                                          std::span<const kernel::HeapTypeId> containers,
@@ -52,6 +53,7 @@ std::pmr::vector<kernel::HeapWord> words(sir::Type type, std::uint64_t elements,
             if (sir::isContainer(type)) word.nested = containers[type.detail.index()];
             word.string = type.kind == sir::TypeKind::String;
             if (sir::isClass(type)) word.object = kernel::ObjectClassId{type.object.index()};
+            word.event = type.kind == sir::TypeKind::Event;
             output.push_back(word);
         }
     }
@@ -67,7 +69,8 @@ kernel::HeapResult<HeapPlan> HeapPlan::compile(kernel::Heap& heap, const sir::De
                                                std::pmr::memory_resource* memory) noexcept {
     try {
         // Preflight every schema entry before registering any of it. Event
-        // fields need their own managed roots and cannot be opaque handles.
+        // fields are typed event words, whose tokens the VM publishes as
+        // roots of the event registry (Heap::visitEventWords).
         if (!sir::validateClasses(design).errors.empty()) return {{}, {Error::InvalidType}};
         for (std::size_t i = 0; i < design.types.size(); ++i) {
             const auto& type = design.types[i];

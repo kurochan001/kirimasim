@@ -95,7 +95,9 @@ sir::ClassId Lowerer::classOf(const ast::Type& type) {
         try {
             std::vector<sir::ArrayDim> dims;
             const auto& element = arrayElement(property.getType(), dims);
-            if (hasEventLeaves(element))
+            // A scalar event property holds its own event (15.5); arrays of
+            // events and structures with event members stay unsupported.
+            if (hasEventLeaves(element) && !(element.getCanonicalType().isEvent() && dims.empty()))
                 unsupported(property.location, "managed event class property");
             if (element.isVirtualInterface())
                 unsupported(property.location, "virtual interface class property");
@@ -138,7 +140,7 @@ sir::ClassId Lowerer::classOf(const ast::Type& type) {
             design_.classes[id.index()].fields.push_back(
                 {std::string(property.name), value, std::move(dims), declared,
                  property.flags.has(ast::VariableFlags::Const),
-                 property.getInitializer() != nullptr});
+                 property.getInitializer() != nullptr || value.kind == sir::TypeKind::Event});
         } catch (const Unsupported&) {
             // Reported at the property (CLI.md 5). Each property recovers, as
             // procedures and variables do, so one run lists every one reached.
@@ -483,7 +485,20 @@ void Lowerer::beginClassConstructor(const ast::ClassType& type, slang::SourceLoc
     for (const auto& member : type.members()) {
         if (member.kind != ast::SymbolKind::ClassProperty) continue;
         const auto& field = member.as<ast::ClassPropertySymbol>();
-        if (field.lifetime == ast::VariableLifetime::Static || !field.getInitializer()) continue;
+        if (field.lifetime == ast::VariableLifetime::Static) continue;
+        if (!field.getInitializer()) {
+            // An event property without an initializer gets an event of its
+            // own when the object is made (15.5, 6.8).
+            if (const auto found = classFields_.find(&field);
+                found != classFields_.end() && field.getType().getCanonicalType().isEvent()) {
+                const sir::Type event{sir::TypeKind::Event, 0};
+                emitVoid(Op::ObjectInit,
+                         {Operand::classField(found->second),
+                          emit(Op::EventNew, event, {}, field.location).op},
+                         field.location);
+            }
+            continue;
+        }
         const auto id = classFields_.at(&field);
         if (unpackedStruct(field.getType()) != nullptr) {
             // A structure's leaves, each initialized as a field of its own.

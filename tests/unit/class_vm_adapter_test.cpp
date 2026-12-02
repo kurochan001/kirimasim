@@ -349,6 +349,31 @@ TEST(ClassVmAdapter, MalformedLateDescriptorsFailBeforeSchemaRegistration) {
     }
 }
 
+// RUNTIME_ABI.md 6, event fields of objects: an event field is a typed event
+// word, which the heap gives to the event registry as a root.
+TEST(ClassVmAdapter, EventFieldsAreTypedEventWordsThatTheHeapVisits) {
+    Fixture f;
+    f.d.classes[4].fields = {{"event", {s::TypeKind::Event, 0}}};
+    k::Heap heap;
+    auto plan = v::HeapPlan::compile(heap, f.d);
+    ASSERT_TRUE(plan);
+    k::Rng rng;
+    auto object = heap.newObject(k::ObjectClassId{4}, rng);
+    ASSERT_TRUE(object);
+    auto property = plan.value.property(token(object), {s::ClassId{4}, 0});
+    ASSERT_TRUE(property);
+    const std::uint64_t event = (std::uint64_t{7} << 32) | 3;
+    std::array input{W{event, 0}};
+    ASSERT_EQ(property.value.write(input), E::None);
+    std::vector<std::uint64_t> seen;
+    heap.visitEventWords(
+        [](void* raw, std::uint64_t bits) {
+            static_cast<std::vector<std::uint64_t>*>(raw)->push_back(bits);
+        },
+        &seen);
+    EXPECT_EQ(seen, std::vector<std::uint64_t>{event});
+}
+
 TEST(ClassVmAdapter, FailedClassArrayWritePublishesNoPrefixAndNoChangeNotification) {
     Fixture f;
     k::Heap heap;

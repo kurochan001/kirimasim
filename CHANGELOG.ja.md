@@ -21,6 +21,7 @@
 
 - `process` クラス：`self`、`status`、`kill`、`await`、`get_randstate`、`set_randstate`、`srandom`（SCHEDULER_SPEC 10.6）。`suspend` と `resume` は、まだ対応していません。
 - セマフォ（`new`、`put`、`get`、`try_get`。先入れ先出しの待ち行列）と型パラメータ付きのメールボックス（`new`、`num`、`put`、`try_put`、`get`、`try_get`、`peek`、`try_peek`。上限の有無とも）（SIR_SPEC 7.8）。型パラメータのないメールボックスは、まだ対応していません。
+- クラスのプロパティとしてのイベント：各オブジェクトが自分のイベントを得て、トリガ、待ち、`triggered`、代入、浅い複製が、ほかのイベントの変数と同じく働きます（RUNTIME_ABI 6）。クラスのプロパティとしてのイベントの配列とイベントを持つ構造体は、まだ対応していません。
 
 ### 変更
 

@@ -4094,6 +4094,14 @@ private:
     void rootEvent(std::uint64_t bits) {
         if ((bits >> 32) != 0) eventRoots_.push_back({bits});
     }
+    static void rootHeapEvent(void* frame, std::uint64_t bits) {
+        auto& vm = *static_cast<Interpreter*>(frame);
+        try {
+            vm.rootEvent(bits);
+        } catch (...) {
+            vm.rootPublicationFailed_ = true;
+        }
+    }
     static bool publishString(void* frame, std::uint64_t value) noexcept {
         auto& vm = *static_cast<Interpreter*>(frame);
         try {
@@ -4165,6 +4173,12 @@ private:
             for (const auto slot : eventSlots_)
                 for (std::uint64_t e = 0; e < sir::elementCount(d_.slot(slot)); ++e)
                     rootEvent(*store_.element(kernelSlot(slot), static_cast<std::uint32_t>(e)));
+        // Events held by object fields (RUNTIME_ABI.md 6): every cell's event
+        // words, a superset of those reachable objects hold.
+        if (eventsReady_ && heapReady_) {
+            heap_.visitEventWords(&rootHeapEvent, this);
+            if (rootPublicationFailed_) throw std::bad_alloc{};
+        }
         rootActivations_.clear();
         rootActivationsSeen_.assign(varSets_.size(), false);
         if (!eventsOnly && !valueTemps_.visit(&publishTemporary, this)) {

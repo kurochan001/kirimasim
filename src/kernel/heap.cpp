@@ -228,6 +228,10 @@ HeapResult<HeapLayoutId> Heap::addLayout(std::span<const HeapWord> words) noexce
             if (w.string && (w.nested != kNone || w.mask != UINT64_MAX || w.fourState ||
                              w.initial.a != 0 || w.initial.b != 0))
                 throw HeapFault{HeapError::InvalidType};
+            if (w.event &&
+                (w.string || w.object != kNone || w.nested != kNone || w.mask != UINT64_MAX ||
+                 w.fourState || w.initial.a != 0 || w.initial.b != 0))
+                throw HeapFault{HeapError::InvalidType};
             if (w.mask == 0 || ((w.initial.a | w.initial.b) & ~w.mask) != 0 ||
                 (!w.fourState && w.initial.b != 0))
                 throw HeapFault{HeapError::InvalidType};
@@ -261,6 +265,8 @@ HeapResult<HeapLayoutId> Heap::addLayout(std::span<const HeapWord> words) noexce
             }
         }
         Layout l{std::pmr::vector<HeapWord>(words.begin(), words.end(), memory_), equivalent};
+        eventWords_ = eventWords_ || std::any_of(words.begin(), words.end(),
+                                                 [](const HeapWord& w) { return w.event; });
         layouts_.push_back(std::move(l));
         return id;
     });
@@ -300,6 +306,16 @@ HeapError Heap::checkData(HeapLayoutId layout, std::span<const W4> data) const n
         }
     }
     return HeapError::None;
+}
+void Heap::visitEventWords(void (*fn)(void*, std::uint64_t), void* frame) const noexcept {
+    if (!eventWords_) return;
+    for (const auto& entry : cells_.entries) {
+        if (!entry.value) continue;
+        const auto& cell = *entry.value;
+        const auto& ws = layouts_[cell.layout.index()].words;
+        for (std::size_t i = 0; i < ws.size() && i < cell.words.size(); ++i)
+            if (ws[i].event && cell.words[i].a != 0) fn(frame, cell.words[i].a);
+    }
 }
 void Heap::defaults(HeapLayoutId layout, std::span<W4> out) const noexcept {
     const auto& ws = layouts_[layout.index()].words;

@@ -3253,6 +3253,13 @@ MUTANTS = [
     ("vm: a killed waiter keeps its place in a semaphore's queue", "src/vm/vm.cpp",
      "            std::erase_if(state.waiters, [&](const SyncWaiter& w) {\n                if (w.frame != &c) return false;\n",
      "            std::erase_if(state.waiters, [&](const SyncWaiter& w) {\n                if (true) return false;\n"),
+    # Events as class properties (docs/notes/p5-event-properties-proposal.md).
+    ("front: an object is made without an event of its own", "src/front/lower_class.cpp",
+     "                found != classFields_.end() && field.getType().getCanonicalType().isEvent()) {\n",
+     "                false && field.getType().getCanonicalType().isEvent()) {\n"),
+    ("vm: the heap's event words are no roots of the event registry", "src/vm/vm.cpp",
+     "            heap_.visitEventWords(&rootHeapEvent, this);\n",
+     "            static_cast<void>(&rootHeapEvent);\n"),
 ]
 
 

@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The `process` class: `self`, `status`, `kill`, `await`, `get_randstate`, `set_randstate` and `srandom` (SCHEDULER_SPEC 10.6). `suspend` and `resume` are not supported yet.
 - Semaphores (`new`, `put`, `get`, `try_get`, with a first-in, first-out queue) and mailboxes with a type parameter (`new`, `num`, `put`, `try_put`, `get`, `try_get`, `peek`, `try_peek`, bounded or not) (SIR_SPEC 7.8). Mailboxes without a type parameter are not supported yet.
+- Events as class properties: each object gets an event of its own, and triggering, waiting, `triggered`, assignment and shallow copies work as on any event variable (RUNTIME_ABI 6). Arrays of events and structures with events as class properties are not supported yet.
 
 ### Changed
 

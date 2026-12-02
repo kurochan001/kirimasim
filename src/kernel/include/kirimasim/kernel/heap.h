@@ -70,6 +70,9 @@ struct HeapWord {
     HeapTypeId nested = kNone;
     bool string = false;
     ObjectClassId object = kNone;
+    /// A managed event token: a root of the event registry while the cell
+    /// exists (RUNTIME_ABI.md 6, event fields of objects).
+    bool event = false;
 };
 class Strings;
 /// The cell of an object field that holds one container handle, and its
@@ -252,6 +255,10 @@ public:
         appendModelRoots_ = append;
         modelFrame_ = frame;
     }
+    /// Calls fn with each nonzero event word of every cell, live or not yet
+    /// collected: a superset of the event tokens that objects hold, which
+    /// the event registry takes as roots (RUNTIME_ABI.md 6).
+    void visitEventWords(void (*fn)(void*, std::uint64_t), void* frame) const noexcept;
     HeapStatus readCell(HeapLayoutId layout, CellToken cell, std::span<W4> out) const noexcept;
     HeapStatus writeCell(HeapLayoutId layout, CellToken cell, std::span<const W4> data) noexcept;
     /// Transport an already-owned nested value into a single-container cell.
@@ -377,6 +384,7 @@ private:
     std::pmr::vector<HeapType> types_;
     Pool<Container> containers_;
     Pool<Cell> cells_;
+    bool eventWords_ = false;  ///< Whether a registered layout has an event word.
     std::pmr::vector<Class> classes_;
     Pool<Object> objects_;
     std::uint64_t nextObjectId_ = 1, nextObjectStage_ = 1;
