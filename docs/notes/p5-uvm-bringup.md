@@ -46,7 +46,7 @@ For each stage, the first diagnostic that its short set meets on `main`, with th
 
 | Stage | Short-set tests | First blocker on `main` | Mechanism | IEEE 1800-2023 | Matrix |
 | --- | ---: | --- | --- | --- | --- |
-| 0 · `uvm_pkg` only | 1 | `src/base/uvm_policy.svh:51:19`, unsupported variable type `uvm_object$[uvm_object_wrapper]` | Associative arrays: a class-handle index, reached through static storage | 7.8, 7.8.3, 7.9 | None yet; written with the fix |
+| 0 · `uvm_pkg` only | 1 | `src/base/uvm_comparer.svh:116:16`, unsupported type: an unpacked structure as the element of nested associative arrays (`state_info_t m_recur_states[uvm_object][uvm_object][...]`) | Containers of unpacked structures | 7.2, 7.8, 7.10 | None yet; written with the fix |
 | 1 · minimal `run_test` | 5 | The same | The same | The same | The same |
 | 2 · factory | 5 | The same | The same | The same | The same |
 | 3 · `config_db` | 5 | The same | The same | The same | The same |
@@ -58,25 +58,38 @@ The stage table of kirimasim-uvm-tests lists associative arrays indexed by class
 
 ### Everything each stage meets
 
-Since one run reports every unsupported declaration it reaches ([proposal](p5-unsupported-declarations-proposal.md)), the ledger also counts the distinct places in the library that each stage's short set meets, by mechanism. A place is counted once per stage; the stages overlap. [Record of the places](../measurements/2026-12-02/uvm-unsupported-places.json)
+Since one run reports every unsupported declaration it reaches ([proposal](p5-unsupported-declarations-proposal.md)), the ledger also counts the distinct places in the library that each stage's short set meets, by mechanism. A place is counted once per stage; the stages overlap.
 
-| Stage | Places | Associative arrays | `std::process` | `std::semaphore` | `std::mailbox` | Event properties of classes | Other |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 0 | 43 | 34 | 8 | 0 | 0 | 0 | 1 |
-| 1 | 88 | 41 | 41 | 1 | 0 | 4 | 1 |
-| 2 | 54 | 34 | 19 | 0 | 0 | 0 | 1 |
-| 3 | 88 | 41 | 41 | 1 | 0 | 4 | 1 |
-| 4 | 134 | 45 | 79 | 4 | 1 | 4 | 1 |
-| 5 | 98 | 45 | 41 | 1 | 6 | 4 | 1 |
-| 6 | 108 | 62 | 32 | 5 | 1 | 5 | 3 |
-| All stages | 176 | 62 | 92 | 8 | 6 | 5 | 3 |
+| Stage | Places | `std::semaphore` | `std::mailbox` | Event properties of classes | Unpacked structures |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0 | 15 | 5 | 1 | 4 | 5 |
+| 1 | 15 | 5 | 1 | 4 | 5 |
+| 2 | 15 | 5 | 1 | 4 | 5 |
+| 3 | 16 | 5 | 1 | 5 | 5 |
+| 4 | 33 | 5 | 18 | 5 | 5 |
+| 5 | 34 | 5 | 18 | 6 | 5 |
+| 6 | 55 | 24 | 18 | 6 | 7 |
+| All stages | 56 | 24 | 18 | 7 | 7 |
 
-"Other" is an unpacked structure type with `string` members (`uvm_printer.svh:339`, `uvm_reg_model.svh:373`) and an element type of an associative array (`uvm_reg_map.svh:130`). The mechanisms for P5.1 are therefore, by the number of places: the `process` class (9.7), associative arrays (7.8, 7.9), the built-in semaphores and mailboxes (15.3, 15.4), events as class properties (15.5), and the two unpacked structure types.
+Measured on 2026-12-02 after the P5.1 work of that day (associative arrays with every key kind, class-handle keys and elements, containers held by objects, entries that hold containers; unpacked structures as class properties and as arguments of virtual methods; the `process` class) ([record](../measurements/2026-12-02/uvm-unsupported-places-after-p51.json)). Associative arrays and `std::process` no longer appear; the unpacked structures are elements of containers (queues and associative arrays) and the return value of a virtual function of a parameterized class (`uvm_queue#(T)::get`). By the number of places, P5.1 next needs the built-in semaphores and mailboxes (15.3, 15.4), events as class properties (15.5) and containers of unpacked structures.
 
 ### History
 
-None yet.
+- **2026-12-02, first blocker of every stage:** `src/base/uvm_policy.svh:51:19`, an associative array indexed by a class handle. Fixed by the three [associative-array proposals](p5-associative-arrays-proposal.md) ([class handles](p5-associative-class-handles-proposal.md), [entry references](p5-associative-entry-references-proposal.md)) with the matrices `gen_associative_methods_matrix.py`, `gen_associative_class_matrix.py` and `gen_associative_entry_matrix.py`. The table of everything each stage met before that work ([record](../measurements/2026-12-02/uvm-unsupported-places.json)):
+
+  | Stage | Places | Associative arrays | `std::process` | `std::semaphore` | `std::mailbox` | Event properties of classes | Other |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+  | 0 | 43 | 34 | 8 | 0 | 0 | 0 | 1 |
+  | 1 | 88 | 41 | 41 | 1 | 0 | 4 | 1 |
+  | 2 | 54 | 34 | 19 | 0 | 0 | 0 | 1 |
+  | 3 | 88 | 41 | 41 | 1 | 0 | 4 | 1 |
+  | 4 | 134 | 45 | 79 | 4 | 1 | 4 | 1 |
+  | 5 | 98 | 45 | 41 | 1 | 6 | 4 | 1 |
+  | 6 | 108 | 62 | 32 | 5 | 1 | 5 | 3 |
+  | All stages | 176 | 62 | 92 | 8 | 6 | 5 | 3 |
+
+  "Other" is an unpacked structure type with `string` members (`uvm_printer.svh:339`, `uvm_reg_model.svh:373`) and an element type of an associative array (`uvm_reg_map.svh:130`). The mechanisms for P5.1 are therefore, by the number of places: the `process` class (9.7), associative arrays (7.8, 7.9), the built-in semaphores and mailboxes (15.3, 15.4), events as class properties (15.5), and the two unpacked structure types.
 
 ## What comes next
 
-Work items 5 and 6 and item 4 of the P5.0 proposal are done. By the approved order of the [P5 plan](p5-plan.md#work-order), next is the proposal for the first blocker, associative arrays.
+The first blocker is now a container of unpacked structures. By the number of places the next mechanisms are the semaphores and mailboxes, events as class properties and containers of unpacked structures; each is a proposal of its own, in the order of the [P5 plan](p5-plan.md#work-order).
