@@ -162,7 +162,7 @@ kirimasim's form (rule of this document):
 - Arrays (fixed size, dynamic, queues): `'{1, 2, 3}`. Associative arrays: `'{key:value, ...}` (in key order). Empty dynamic arrays and queues: `'{}`.
 - The separator is `, ` (a comma and one space). No spaces inside the braces.
 - Integral elements are printed in decimal in the smallest width (as `%0d`; x and z are one character by the rule of 3.4). Reals as `%g`.
-- A class handle has the form `<class name>@<number>`. The number counts the objects made of that class type in order, and is the same every time for the same input (NFR-2). The class is the object's own class, named as the class table names it (a package class with its package's name), and the number counts from 1 (approved 2026-12-02, [proposal](../notes/p5-pattern-handles-proposal.md)). A chandle is `chandle@<number>`, not a hexadecimal address. Events and virtual interfaces take the same form.
+- A class handle has the form `<class name>@<number>`. The number counts the objects made of that class type in order, and is the same every time for the same input (NFR-2). The class is the object's own class, named as the class table names it (a package class with its package's name), and the number counts from 1 (approved 2026-12-02, [proposal](../notes/p5-pattern-handles-proposal.md)). A class handle that no format specifier takes is printed as `%p` prints it (rule of this document, approved 2026-12-02, [proposal](../notes/p5-display-handles-proposal.md)). A chandle is `chandle@<number>`, not a hexadecimal address. Events and virtual interfaces take the same form.
 - `%0p`: the positional form with no names (structures too: `'{1, "x"}`).
 - There is no limit on the length of the output (the standard allows a limit of 1024 characters or more).
 
