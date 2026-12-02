@@ -31,6 +31,7 @@
 - 文字列の文字を回る `foreach`。配列とキューが持つ文字列のものも（12.7.3）。
 - 配列のロケータメソッド `find`、`find_index`、`find_first`、`find_first_index`、`find_last`、`find_last_index`、`unique`、`unique_index` を、固定配列、動的配列、キューについて、VALUE_SEMANTICS 7.9 の順で。連想配列はまだ対応していません。
 - クラスのプロパティへの `$cast`。タスクと関数の形で、クラスのハンドルと列挙型へ。
+- アンパック構造体のコンテナ全体の代入と、その動的配列の `new[n](e)`。メンバのコンテナごとに。
 
 ### 変更
 

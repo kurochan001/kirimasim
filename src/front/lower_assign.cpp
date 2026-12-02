@@ -268,23 +268,44 @@ Val Lowerer::lowerAssignment(const ast::AssignmentExpression& a) {
         unsupported(sl, "associative array assignment pattern or user-defined default");
     if (a.timingControl != nullptr) return lowerDelayedAssignment(a);
     if (const auto* record = structContainer(*a.left().type)) {
-        // d = new[n] of a dynamic array of structures: every member container
-        // made with n elements of its default (7.5.1; SIR_SPEC.md 4.2).
-        // Other whole-container values are not done yet.
-        const auto& r = a.right();
-        if (a.isCompound() || a.isNonBlocking() || r.kind != ast::ExpressionKind::NewArray ||
-            r.as<ast::NewArrayExpression>().initExpr() != nullptr)
+        // A whole container of structures, member container by member
+        // container (SIR_SPEC.md 4.2): d = new[n], d = new[n](e), and a copy
+        // of another container of the same structure (7.5.1, 7.6, 7.9.9).
+        // Every value is taken before any member container is written.
+        const ast::Expression* r = &a.right();
+        while (r->kind == ast::ExpressionKind::Conversion &&
+               structContainer(*r->as<ast::ConversionExpression>().operand().type) == record)
+            r = &r->as<ast::ConversionExpression>().operand();
+        if (a.isCompound() || a.isNonBlocking())
             unsupported(sl, "container of unpacked structures used as a whole here");
         const auto st = storageOf(a.left(), sl);
         if (!st) unsupported(sl, "container of unpacked structures used as a whole here");
-        const auto size =
-            coerce(lowerExpr(r.as<ast::NewArrayExpression>().sizeExpr()), sir::s4(64), sl);
-        for (std::uint32_t k = 0; k < leafCount(*record); ++k) {
-            const Storage member = leafAt(*st, k);
-            const Type row = storageType(member);
-            const auto made = emit(Op::ContainerNew, row, {size.op, constant(row, 0).op}, sl);
-            storePlace(storagePlace(member), made, false, sl);
+        const auto sourceOf = [&](const ast::Expression& e) {
+            std::optional<Storage> from;
+            if (structContainer(*e.type) == record) from = storageOf(e, sl);
+            if (!from) unsupported(sl, "container of unpacked structures used as a whole here");
+            return *from;
+        };
+        std::vector<Val> values;
+        if (r->kind == ast::ExpressionKind::NewArray) {
+            const auto& made = r->as<ast::NewArrayExpression>();
+            const auto size = coerce(lowerExpr(made.sizeExpr()), sir::s4(64), sl);
+            const std::optional<Storage> from =
+                made.initExpr() != nullptr ? std::optional<Storage>(sourceOf(*made.initExpr()))
+                                           : std::nullopt;
+            for (std::uint32_t k = 0; k < leafCount(*record); ++k) {
+                const Type row = storageType(leafAt(*st, k));
+                const Val init =
+                    from ? snapshotValue(loadStorage(leafAt(*from, k), sl), sl) : constant(row, 0);
+                values.push_back(emit(Op::ContainerNew, row, {size.op, init.op}, sl));
+            }
+        } else {
+            const Storage from = sourceOf(*r);
+            for (std::uint32_t k = 0; k < leafCount(*record); ++k)
+                values.push_back(snapshotValue(loadStorage(leafAt(from, k), sl), sl));
         }
+        for (std::uint32_t k = 0; k < leafCount(*record); ++k)
+            storePlace(storagePlace(leafAt(*st, k)), values[k], false, sl);
         return Val{Operand::temp(sir::TempId{0}), sir::voidType()};
     }
     // A whole container: the target is cleared and gets a copy of every

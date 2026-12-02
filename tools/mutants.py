@@ -3319,6 +3319,11 @@ MUTANTS = [
     ("front: a cast into a class property takes a reference to it", "src/front/lower_class.cpp",
      "    if (target.place.home != Place::Home::Object)\n",
      "    if (true)\n"),
+    # Whole copies of containers of structures (tools/gen_struct_container_copy_matrix.py).
+    ("front: a copy of a container of structures writes only its first member",
+     "src/front/lower_assign.cpp",
+     "        for (std::uint32_t k = 0; k < leafCount(*record); ++k)\n            storePlace(storagePlace(leafAt(*st, k)), values[k], false, sl);\n",
+     "        for (std::uint32_t k = 0; k < 1; ++k)\n            storePlace(storagePlace(leafAt(*st, k)), values[k], false, sl);\n"),
 ]
 
 
