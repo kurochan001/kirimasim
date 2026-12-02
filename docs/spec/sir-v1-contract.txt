@@ -247,7 +247,8 @@ record ClassParameter classParameter dir type dims declType refStatic
 record VirtualSlot virtualSlot name declaring kind result parameters mayWait
 record ClassFieldId classFieldId declaring index
 record ConstraintExpr constraintExpr kind type constant path index slot op operands spread
-record ConstraintItem constraintItem expr soft priority
+record ConstraintItem constraintItem expr soft priority ?loops
+record ConstraintLoop constraintLoop path
 record ConstraintBlock constraintBlock name modeBit items
 record ConstraintOrder constraintOrder before after
 record ConstraintSet constraintSet owner base randModeField constraintModeField variables references blocks orders domains variableTypes
