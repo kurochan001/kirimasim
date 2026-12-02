@@ -332,6 +332,17 @@ void Lowerer::lowerFormatArgs(std::span<const ast::Expression* const> args,
                 observe(*arg, argument.values);
             continue;
         }
+        if (!hasSpec && arg->type->getCanonicalType().isClass()) {
+            // A class handle with no specifier prints as %p prints it
+            // (SYSTEM_TASKS.md 3.9).
+            const auto argument = capturePatternArgument(*arg);
+            ops.push_back(formatPatternArgument(argument, false, arg->sourceRange.start()).op);
+            if (argument.scalar)
+                observe(*arg, std::span(&*argument.scalar, 1));
+            else
+                observe(*arg, argument.values);
+            continue;
+        }
         if (hasSpec && conv == 's' && arg->kind == ast::ExpressionKind::StringLiteral &&
             arg->type->getBitWidth() > 64) {
             // Its characters, which %s prints (SYSTEM_TASKS.md 3.5); a literal

@@ -3351,6 +3351,11 @@ MUTANTS = [
     ("front: a property's reference names the object's first field", "src/front/lower_container.cpp",
      "        {Operand::classField({place->container.object, place->leaf}), place->receiver->op}, sl);\n}\n}  // namespace",
      "        {Operand::classField({place->container.object, 0}), place->receiver->op}, sl);\n}\n}  // namespace"),
+    # Class handles with no format specifier (tools/gen_display_handle_matrix.py).
+    ("front: a class handle with no specifier is not printed as %p prints it",
+     "src/front/lower_system.cpp",
+     "        if (!hasSpec && arg->type->getCanonicalType().isClass()) {\n",
+     "        if (false) {\n"),
 ]
 
 

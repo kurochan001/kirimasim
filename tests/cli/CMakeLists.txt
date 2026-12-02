@@ -351,3 +351,8 @@ add_test(NAME cli/pattern_handle
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_pattern_handle_tests.py
         $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/pattern_handle PROPERTIES LABELS Cli)
+
+add_test(NAME cli/display_handle
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_display_handle_tests.py
+        $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/display_handle PROPERTIES LABELS Cli)

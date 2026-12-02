@@ -1085,3 +1085,6 @@ set_tests_properties(tools/gen_event_assign_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_property_ref_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_property_ref_matrix.py --check)
 set_tests_properties(tools/gen_property_ref_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_display_handle_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_display_handle_matrix.py --check)
+set_tests_properties(tools/gen_display_handle_matrix PROPERTIES LABELS Tools)
