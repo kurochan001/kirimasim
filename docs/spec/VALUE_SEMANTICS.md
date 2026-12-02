@@ -509,7 +509,13 @@ is stable: only a definitely true shared relational comparison moves a value
 past its neighbour, so X/Z/NaN do not define a new total order. Capture the
 receiver binding before keys; evaluate pure `with` keys once per element,
 in increasing cardinality order, before moving values. Effectful ordering
-keys remain an explicitly diagnosed initial limitation.
+keys, calls among them, follow the same order (approved 2026-12-02,
+[proposal](../notes/p5-ordering-keys-proposal.md)): the item of each key is
+the element at its position when the key is evaluated, so a key sees what
+earlier keys did; values then move among the positions the array had at the
+start; if the keys changed the number of elements of a dynamic array or
+queue, no value moves (the standard leaves the results of such keys
+unpredictable, 7.12).
 
 Min/max return an independent unbounded queue containing zero elements for
 empty input and exactly one source element otherwise. Traverse fixed arrays
