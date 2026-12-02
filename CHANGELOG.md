@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `wait` and event controls in procedural code (in methods, processes and fork branches) may read fields of objects, and wake when those fields change (SCHEDULER_SPEC 9.5).
 - `sort` and `rsort` take `with` keys that call functions and methods, such as UVM's `item.get_full_name()`: each key is evaluated once, in order, before any value moves (VALUE_SEMANTICS 7.9).
 - Streaming operators take queues, dynamic arrays and strings as operands and as targets, also through a cast to a queue type; the errors that depend on run-time sizes end the run as design errors (VALUE_SEMANTICS 8; the SIR instruction `design.error`, SIR_SPEC 5.10).
+- Queues, dynamic arrays and associative arrays of unpacked structures can be subroutine arguments of every direction, `ref` and `const ref` included, also of virtual and pure virtual methods (SIR_SPEC 8).
 
 ### Changed
 

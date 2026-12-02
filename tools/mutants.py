@@ -3403,6 +3403,20 @@ MUTANTS = [
      "                        designError(f, in, std::string(ops[0].text));\n"
      "                        return Exit::Error;\n",
      "                        break;\n"),
+    # Containers of structures as subroutine arguments
+    # (tools/gen_struct_container_argument_matrix.py).
+    ("front: the member arguments of a call go in the wrong order",
+     "src/front/lower_sub.cpp",
+     "                const Storage leaf = leafAt(*st, k);\n"
+     "                if (prm.dir == sir::Direction::Ref || prm.dir == sir::Direction::ConstRef) {\n",
+     "                const Storage leaf = leafAt(*st, count - 1 - k);\n"
+     "                if (prm.dir == sir::Direction::Ref || prm.dir == sir::Direction::ConstRef) {\n"),
+    ("front: a ref member argument is passed as a copy",
+     "src/front/lower_sub.cpp",
+     "                const Storage leaf = leafAt(*st, k);\n"
+     "                if (prm.dir == sir::Direction::Ref || prm.dir == sir::Direction::ConstRef) {\n",
+     "                const Storage leaf = leafAt(*st, k);\n"
+     "                if (false) {\n"),
 ]
 
 

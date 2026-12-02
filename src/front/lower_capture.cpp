@@ -99,8 +99,11 @@ void Lowerer::qualifyReferenceBindings() {
     // A ref structure's binding is one per leaf (SIR_SPEC.md 8).
     for (const auto& [symbol, first] : b_.structFrames) {
         if (symbol->kind != ast::SymbolKind::FormalArgument) continue;
+        const auto& type = symbol->as<ast::FormalArgumentSymbol>().getType();
+        // A container of structures has one binding per member container.
+        const auto* record = structContainer(type);
         std::vector<Leaf> leaves;
-        structLeaves(symbol->as<ast::FormalArgumentSymbol>().getType(), "", leaves);
+        structLeaves(record != nullptr ? *record : type, "", leaves);
         for (std::uint32_t k = 0; k < leaves.size(); ++k)
             qualify(*symbol, sir::FrameVarId{first.index() + k});
     }

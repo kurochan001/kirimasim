@@ -331,6 +331,25 @@ sir::VirtualSlotId Lowerer::virtualSlotOf(const ast::SubroutineSymbol& method) {
         }
         parameter.refStatic = argument->flags.has(ast::VariableFlags::RefStatic);
         std::vector<sir::ArrayDim> outer;
+        std::vector<ContainerLevel> levels;
+        if (const auto* record = structContainer(argument->getType(), &levels)) {
+            // One parameter per member container, as the method's own are
+            // (SIR_SPEC.md 8).
+            std::vector<Leaf> leaves;
+            structLeaves(*record, "", leaves);
+            for (const Leaf& l : leaves) {
+                sir::ClassParameter leaf = parameter;
+                std::vector<sir::ArrayDim> dims = l.dims;
+                const auto& element = arrayElement(*l.type, dims);
+                if (!dims.empty())
+                    unsupported(argument->location,
+                                "container of unpacked structures with array members");
+                leaf.type =
+                    wrapLevels(levels, typeOf(element, argument->location), argument->location);
+                slot.parameters.push_back(std::move(leaf));
+            }
+            continue;
+        }
         if (unpackedStruct(arrayElement(argument->getType(), outer)) != nullptr) {
             // One parameter per leaf, as the method's own parameters are
             // (SIR_SPEC.md 8), so that overrides compare leaf by leaf.
