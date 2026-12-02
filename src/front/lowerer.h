@@ -253,6 +253,8 @@ public:
     sir::ClassId classOf(const ast::Type& type);
     void discoverClasses(const ast::RootSymbol& root);
     void lowerClasses();
+    /// Slots [from, to) of class c's table of virtual methods.
+    void fillVirtualTable(std::size_t c, std::size_t from, std::size_t to);
     void checkClassExecutionSupport();
     sir::VirtualSlotId virtualSlotOf(const ast::SubroutineSymbol& method);
     Val classReceiver(slang::SourceLocation sl);

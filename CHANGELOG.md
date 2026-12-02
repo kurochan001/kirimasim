@@ -27,6 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - One run reports every unsupported declaration that class discovery reaches, each once at its place, instead of stopping at the first; a built-in class (`process`, `mailbox`, `semaphore`) is reported where the design uses it (CLI.md 5).
 
+### Fixed
+
+- A class or virtual method that lowering meets only while it fills the tables of virtual methods, as in UVM's register layer, no longer ends the run with a crash: the tables are filled until no slot is added.
+
 ## [0.4.0] - 2026-12-01
 
 P4 is complete. In native mode, generated C++ and the VM call each other across delays and event waits, and an eligible combinational island runs as one fused generated call. Native Ibex/CoreMark took 0.978× the P4 entry build's time in four-state mode, within the 1.05× limit, and reached 1.083% of single-threaded Verilator speed in two-state mode, below the 1.40% target that is tracked alongside P5. [Exit record](docs/notes/p4-exit.md)

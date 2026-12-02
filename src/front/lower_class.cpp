@@ -6,6 +6,7 @@
 
 #include "kirimasim/sir/classes.h"
 
+#include <algorithm>
 #include <type_traits>
 
 #include "slang/ast/ASTVisitor.h"
@@ -351,24 +352,40 @@ void Lowerer::lowerClasses() {
         }
     }
     // Slots are global; a class implements each applicable declaration by
-    // slang's compile-time member binding, including inherited bodies.
-    for (std::size_t c = 0; c < classTypes_.size(); ++c) {
-        design_.classes[c].virtualMethods.resize(design_.virtualSlots.size(),
-                                                 sir::SubroutineId{sir::kNone});
-        for (std::size_t v = 0; v < virtualMethods_.size(); ++v) {
-            const auto* declaration = virtualMethods_[v];
-            const auto* declaring = declaringClass(*declaration);
-            if (!declaring || !declaring->isAssignmentCompatible(*classTypes_[c])) continue;
-            const auto* symbol = classTypes_[c]->find(declaration->name);
-            const auto* method = symbol ? methodSymbol(*symbol) : nullptr;
-            if (!method || method->flags.has(ast::MethodFlags::Pure)) continue;
-            try {
-                const auto id = subroutineOf(*method, method->location);
-                design_.classes[c].virtualMethods[v] = id;
-                design_.subroutine(id).mayWait = design_.virtualSlots[v].mayWait;
-            } catch (const Unsupported&) {
-                continue;
-            }
+    // slang's compile-time member binding, including inherited bodies. A
+    // body lowered here can name a class or a virtual method not seen
+    // before, which adds a slot; every class's table covers every slot, so
+    // the tables are filled until no class or slot is added.
+    std::vector<std::size_t> filled;
+    for (bool grew = true; grew;) {
+        for (std::size_t c = 0; c < classTypes_.size(); ++c) {
+            if (filled.size() <= c) filled.resize(c + 1, 0);
+            const std::size_t to = virtualMethods_.size();
+            fillVirtualTable(c, filled[c], to);
+            filled[c] = to;
+        }
+        grew = filled.size() != classTypes_.size() ||
+               std::any_of(filled.begin(), filled.end(),
+                           [&](std::size_t n) { return n != virtualMethods_.size(); });
+    }
+}
+
+void Lowerer::fillVirtualTable(std::size_t c, std::size_t from, std::size_t to) {
+    design_.classes[c].virtualMethods.resize(design_.virtualSlots.size(),
+                                             sir::SubroutineId{sir::kNone});
+    for (std::size_t v = from; v < to; ++v) {
+        const auto* declaration = virtualMethods_[v];
+        const auto* declaring = declaringClass(*declaration);
+        if (!declaring || !declaring->isAssignmentCompatible(*classTypes_[c])) continue;
+        const auto* symbol = classTypes_[c]->find(declaration->name);
+        const auto* method = symbol ? methodSymbol(*symbol) : nullptr;
+        if (!method || method->flags.has(ast::MethodFlags::Pure)) continue;
+        try {
+            const auto id = subroutineOf(*method, method->location);
+            design_.classes[c].virtualMethods[v] = id;
+            design_.subroutine(id).mayWait = design_.virtualSlots[v].mayWait;
+        } catch (const Unsupported&) {
+            continue;
         }
     }
 }
