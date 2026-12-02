@@ -578,6 +578,8 @@ packed shapes consume one vector, and containers one typed handle. The
 verifier checks mode, count and types. The VM builds borrowed views for the
 shared renderer, using Context resources and existing failure rules. This
 neither provides display identities nor enables an unimplemented source type.
+
+A `handle` layout holds one value of a class type and prints the object's class name and its ordinal among the objects of that class, or `null` (SYSTEM_TASKS 3.9); it is added to format 1 by the rule of section 1 (approved 2026-12-02, [proposal](../notes/p5-pattern-handles-proposal.md)).
 Front now connects literal/runtime source `%p`/`%0p` for the
 [documented typed subset](../notes/source-pattern-formatting.md). Runtime
 `$sformatf.runtime.pattern` transports original-value PatternId, raw scalar

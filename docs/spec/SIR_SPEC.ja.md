@@ -543,6 +543,8 @@ runtimeの`$sformatf.runtime.pattern`は引数ごとに元の値のPatternId、�
 完全な型付き4項目組を検査します。[従来の検証記録](../notes/pattern-sir-execution.ja.md)は
 当時の日付と範囲を保ちます。
 
+`handle` の書式はクラス型の値を 1 つ持ち、オブジェクトのクラスの名前とそのクラスのオブジェクトの中での番号か、`null` を書く（SYSTEM_TASKS 3.9）。1 節の規則により形式 1 に足す（2026-12-02 承認、[提案](../notes/p5-pattern-handles-proposal.ja.md)）。
+
 ## 6. 定数
 
 **配列の縮約の例外（2026-10-25承認）：** VALUE_SEMANTICS 7.9の空入力の値は、slangが
