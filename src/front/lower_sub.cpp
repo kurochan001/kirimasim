@@ -383,7 +383,6 @@ void Lowerer::lowerReturn(const ast::Expression* e, slang::SourceLocation sl) {
 }
 
 Val Lowerer::refOf(const ast::Expression& actual, bool isConst, slang::SourceLocation sl) {
-    if (actual.type->isAssociativeArray()) unsupported(sl, "reference to an associative array");
     if (const auto* element = actual.as_if<ast::ElementSelectExpression>()) {
         if (isDynamicContainer(*element->value().type) ||
             element->value().type->isAssociativeArray())
@@ -391,7 +390,8 @@ Val Lowerer::refOf(const ast::Expression& actual, bool isConst, slang::SourceLoc
     }
     // A whole container held by a class property is not a receiver: its
     // reference could outlive the statement, so it stays unsupported there.
-    if (isDynamicContainer(*actual.type)) return referencePlace(placeOf(actual, sl), isConst, sl);
+    if (isDynamicContainer(*actual.type) || actual.type->isAssociativeArray())
+        return referencePlace(placeOf(actual, sl), isConst, sl);
     // The variable a ref argument refers to: a variable, an element of an
     // unpacked array, or a member of an unpacked structure (13.5.2), with
     // the indices evaluated now (SIR_SPEC.md 8).

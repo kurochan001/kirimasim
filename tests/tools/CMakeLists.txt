@@ -1046,3 +1046,6 @@ set_tests_properties(tools/gen_virtual_aggregate_return_matrix PROPERTIES LABELS
 add_test(NAME tools/gen_generic_class_statics_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_generic_class_statics_matrix.py --check)
 set_tests_properties(tools/gen_generic_class_statics_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_associative_values_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_associative_values_matrix.py --check)
+set_tests_properties(tools/gen_associative_values_matrix PROPERTIES LABELS Tools)

@@ -839,4 +839,18 @@ bool Lowerer::structContainerPop(const ast::Expression& e, std::vector<Val>& out
     }
     return true;
 }
+
+void Lowerer::allocateEntry(const Place& place, slang::SourceLocation sl) {
+    // A read and a write in one statement (an increment, a compound
+    // assignment) of a missing associative entry make it first, with the
+    // element's default (7.8.7): assoc.cell, whose reference is not kept,
+    // so that the read finds the entry and the write goes through its key.
+    if (place.home != Place::Home::Heap || place.container.kind != sir::TypeKind::Assoc) return;
+    if (sir::isClass(place.heapElement))
+        unsupported(sl, "read-modify-write of an associative array element of a class type");
+    Place element = place;
+    element.kind = Place::Kind::Element;
+    element.type = place.heapElement;
+    referencePlace(element, false, sl);
+}
 }  // namespace kirimasim::front

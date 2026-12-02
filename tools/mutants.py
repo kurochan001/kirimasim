@@ -3282,6 +3282,15 @@ MUTANTS = [
      "src/front/lower.cpp",
      "        if (!declaredClassStatics_.insert(type).second) continue;\n        declareScope(*type);\n",
      "        if (!declaredClassStatics_.insert(type).second) continue;\n        (void)type;\n"),
+    # Associative arrays as whole values and in read-modify-write
+    # (tools/gen_associative_values_matrix.py).
+    ("front: a read-modify-write reads a missing associative entry before making it",
+     "src/front/lower_container.cpp",
+     "    if (place.home != Place::Home::Heap || place.container.kind != sir::TypeKind::Assoc) return;\n",
+     "    return;\n"),
+    ("front: a whole associative array is no ref actual", "src/front/lower_sub.cpp",
+     "    if (isDynamicContainer(*actual.type) || actual.type->isAssociativeArray())\n",
+     "    if (isDynamicContainer(*actual.type))\n"),
 ]
 
 

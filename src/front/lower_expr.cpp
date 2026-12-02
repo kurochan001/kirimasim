@@ -1696,8 +1696,7 @@ Val Lowerer::lowerUnary(const ast::Expression& e, std::optional<Type> floatingTy
             // The operand is read and written as one place, its indices
             // evaluated once (11.4.1, 11.4.2); a real steps by 1.0.
             const Place p = placeOf(u.operand(), sl);
-            if (p.container.kind == sir::TypeKind::Assoc)
-                unsupported(sl, "read-modify-write of an associative array element");
+            allocateEntry(p, sl);
             const Val old = coerce(loadPlace(p, sl), rt, sl);
             const Val one = coerce(constant(sir::s2(32), 1), rt, sl);
             const Val n = emit(inc ? Op::Add : Op::Sub, rt, {old.op, one.op}, sl);

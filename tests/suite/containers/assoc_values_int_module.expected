@@ -1,0 +1,8 @@
+rmw 2 15 -1 num 3 n 0
+copy 2 100 num 3 3
+assign 100 num 2 exists 0
+value 99 num 2
+deep 1 2 num 1 2
+ref 101 num 3
+output num 1 42
+inout 202

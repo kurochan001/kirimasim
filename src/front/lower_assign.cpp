@@ -264,11 +264,8 @@ Val Lowerer::lowerAssignment(const ast::AssignmentExpression& a) {
     const slang::SourceLocation sl = a.sourceRange.start();
     if (isAggregate(*a.left().type) && hasEventLeaves(*a.left().type))
         unsupported(sl, "event used as a value");
-    if (a.left().type->isAssociativeArray()) {
-        if (isPattern(a.right()))
-            unsupported(sl, "associative array assignment pattern or user-defined default");
-        unsupported(sl, "whole associative array assignment");
-    }
+    if (a.left().type->isAssociativeArray() && isPattern(a.right()))
+        unsupported(sl, "associative array assignment pattern or user-defined default");
     if (a.timingControl != nullptr) return lowerDelayedAssignment(a);
     if (const auto* record = structContainer(*a.left().type)) {
         // d = new[n] of a dynamic array of structures: every member container
@@ -290,7 +287,9 @@ Val Lowerer::lowerAssignment(const ast::AssignmentExpression& a) {
         }
         return Val{Operand::temp(sir::TempId{0}), sir::voidType()};
     }
-    if (isDynamicContainer(*a.left().type)) {
+    // A whole container: the target is cleared and gets a copy of every
+    // element or entry of the source (7.6, 7.9.9).
+    if (isDynamicContainer(*a.left().type) || a.left().type->isAssociativeArray()) {
         if (a.isCompound()) unsupported(sl, "compound assignment to a dynamic container value");
         const auto value = snapshotValue(lowerExpr(a.right()), sl);
         const auto target = placeOf(a.left(), sl);
@@ -308,8 +307,7 @@ Val Lowerer::lowerAssignment(const ast::AssignmentExpression& a) {
         // the right side as `<lvalue> op b`, the lvalue as an
         // LValueReference.
         const Place p = placeOf(a.left(), sl);
-        if (p.container.kind == sir::TypeKind::Assoc)
-            unsupported(sl, "read-modify-write of an associative array element");
+        allocateEntry(p, sl);
         b_.lvalueRefs.push_back(loadPlace(p, sl));
         const Val v = coerce(lowerExpr(a.right()), typeOf(*a.left().type, sl), sl);
         b_.lvalueRefs.pop_back();

@@ -862,6 +862,8 @@ public:
     /// A reference to the container a place holds, as the receiver of a
     /// container instruction: object.ref for a class property.
     Val receiverOfPlace(const Place& place, slang::SourceLocation sl, bool isConst = false);
+    /// Makes a missing associative entry that a read-modify-write names (7.8.7).
+    void allocateEntry(const Place& place, slang::SourceLocation sl);
     /// An assignment with a delay or event control inside it (9.4.5).
     Val lowerDelayedAssignment(const ast::AssignmentExpression& a);
     /// Capture aggregate values before target effects (VALUE_SEMANTICS 3.1, 3.13).
