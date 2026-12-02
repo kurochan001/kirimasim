@@ -34,7 +34,7 @@ The external sv-tests counts for kirimasim were measured on 2026-11-27 (Linux) a
 
 | Test set | Tests | kirimasim | Icarus Verilog | Verilator |
 | --- | --- | --- | --- | --- |
-| This repository's tests (CTest, dev configuration) | 14,839 | 14,837, 0 skipped, 2 failed | — | — |
+| This repository's tests (CTest, dev configuration) | 14,839 | 14,839, 0 skipped | — | — |
 | [sv-tests](https://github.com/chipsalliance/sv-tests) simulation tests | 344 | 256 | 213 | 321 |
 | Own test suite, P1 population | 1,466 | 1,466 | 1,274 | 1,329 |
 
