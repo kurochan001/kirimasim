@@ -3347,6 +3347,10 @@ MUTANTS = [
     ("front: an event assignment reads its source as a plain value", "src/front/lower_assign.cpp",
      "classPlace(a.right(), sl) ? lowerExpr(a.right()) : lowerEventCopy(a.right());",
      "lowerExpr(a.right());"),
+    # Class properties as ref arguments (tools/gen_property_ref_matrix.py).
+    ("front: a property's reference names the object's first field", "src/front/lower_container.cpp",
+     "        {Operand::classField({place->container.object, place->leaf}), place->receiver->op}, sl);\n}\n}  // namespace",
+     "        {Operand::classField({place->container.object, 0}), place->receiver->op}, sl);\n}\n}  // namespace"),
 ]
 
 

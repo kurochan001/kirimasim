@@ -666,12 +666,19 @@ std::vector<VerifyError> verifyObjectInstruction(const Design& d, const ClassVal
                 break;
             }
             const auto& field = d.classes[ops[0].id].fields[ops[0].member];
-            if (!isContainer(field.type) || !field.dims.empty() || field.constant)
-                bad("object.ref needs a variable container field without fixed dimensions");
+            // A container field, or an integral, real or string one as the
+            // ref actual of a function (SIR_SPEC.md 5.8).
+            const bool scalar = isIntegral(field.type) || field.type.kind == TypeKind::Real ||
+                                field.type.kind == TypeKind::ShortReal ||
+                                field.type.kind == TypeKind::String;
+            if ((!isContainer(field.type) && !scalar) || !field.dims.empty() || field.constant)
+                bad("object.ref needs a variable container, integral, real or string field "
+                    "without fixed dimensions");
             else if (ops.size() != 2 || !classValue(1) ||
                      !classes.assignable(types[1].object, ClassId{ops[0].id}))
                 bad("object.ref needs a compatible receiver");
-            else if (in.type != refType(field.type.detail))
+            else if (in.type !=
+                     refType(isContainer(field.type) ? field.type.detail : TypeId{kNone}))
                 bad("object.ref has the wrong result type");
             break;
         }

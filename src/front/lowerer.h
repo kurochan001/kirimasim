@@ -874,6 +874,8 @@ public:
     /// A reference to the container a place holds, as the receiver of a
     /// container instruction: object.ref for a class property.
     Val receiverOfPlace(const Place& place, slang::SourceLocation sl, bool isConst = false);
+    /// object.ref of a class property, as the ref actual of a function.
+    Val propertyRef(const ast::Expression& property, slang::SourceLocation sl);
     /// Makes a missing associative entry that a read-modify-write names (7.8.7).
     void allocateEntry(const Place& place, slang::SourceLocation sl);
     /// An assignment with a delay or event control inside it (9.4.5).

@@ -991,7 +991,15 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
             continue;
         }
         if (prm.dir == sir::Direction::Ref || prm.dir == sir::Direction::ConstRef) {
-            ops.push_back(refOf(*outputPlace(args[i]), prm.dir == sir::Direction::ConstRef, sl).op);
+            const auto& actual = *outputPlace(args[i]);
+            if (isObjectProperty(actual) && !isAggregate(*actual.type)) {
+                // A class property as the ref actual of a function, which
+                // ends within the step: object.ref (SIR_SPEC.md 5.8).
+                if (callWaits) unsupported(sl, "a class property as a ref argument of a task");
+                ops.push_back(propertyRef(actual, sl).op);
+                continue;
+            }
+            ops.push_back(refOf(actual, prm.dir == sir::Direction::ConstRef, sl).op);
             continue;
         }
         const sir::Subroutine& callee = signature();

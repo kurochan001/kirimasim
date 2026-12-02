@@ -853,4 +853,22 @@ void Lowerer::allocateEntry(const Place& place, slang::SourceLocation sl) {
     element.type = place.heapElement;
     referencePlace(element, false, sl);
 }
+
+Val Lowerer::propertyRef(const ast::Expression& property, slang::SourceLocation sl) {
+    // The cell of a class property without fixed dimensions, of an integral,
+    // real, string or container type (SIR_SPEC.md 5.8, object.ref).
+    const auto place = classPlace(property, sl);
+    if (!place || place->home != Place::Home::Object || place->kind != Place::Kind::Element ||
+        !place->indices.empty() || !place->receiver)
+        unsupported(sl, "reference to a class property");
+    const auto& field = design_.classes[place->container.object.index()].fields[place->leaf];
+    const Type type = field.type;
+    const bool scalar = sir::isIntegral(type) || type.kind == sir::TypeKind::Real ||
+                        type.kind == sir::TypeKind::ShortReal || type.kind == sir::TypeKind::String;
+    if ((!sir::isContainer(type) && !scalar) || field.constant || !field.dims.empty())
+        unsupported(sl, "reference to a class property of this type");
+    return emit(
+        Op::ObjectRef, sir::refType(sir::isContainer(type) ? type.detail : sir::TypeId{sir::kNone}),
+        {Operand::classField({place->container.object, place->leaf}), place->receiver->op}, sl);
+}
 }  // namespace kirimasim::front

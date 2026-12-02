@@ -385,9 +385,10 @@ ObjectResult<ObjectRef> Heap::objectRef(ObjectToken value, ObjectFieldId field,
 ObjectResult<ObjectCell> Heap::objectCell(ObjectToken value, ObjectFieldId field) const noexcept {
     const auto index = objectField(value, field);
     if (!index) return {{}, index.error};
+    // The cell of any field: a container's, for its receiver, or a scalar
+    // one's, for a reference that ends within a function call.
     const auto layout = classes_[field.declaring.index()].fields[field.index].layout;
-    const auto& words = layouts_[layout.index()].words;
-    if (words.size() != 1 || words[0].nested == kNone) return {{}, ObjectError::InvalidField};
+    if (layouts_[layout.index()].words.empty()) return {{}, ObjectError::InvalidField};
     return {{objects_.get(value.bits)->fields[index.value], layout}, ObjectError::None};
 }
 ObjectError Heap::readObject(ObjectRef ref, std::span<W4> output) const noexcept {
