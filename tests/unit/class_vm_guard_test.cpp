@@ -52,15 +52,6 @@ s::Design design() {
     d.processes.push_back(std::move(p));
     return d;
 }
-void unchanged(const k::Context& ctx) {
-    EXPECT_EQ(ctx.store().size(), 0U);
-    EXPECT_EQ(ctx.heap().stats().cells, 0U);
-    EXPECT_EQ(ctx.heap().stats().containers, 0U);
-    EXPECT_EQ(ctx.heap().objectStats().live, 0U);
-    EXPECT_EQ(ctx.heap().objectStats().entries, 0U);
-    EXPECT_EQ(ctx.strings().stats().live, 0U);
-    EXPECT_EQ(ctx.activations().stats().live, 0U);
-}
 // RUNTIME_ABI.md 6, event fields of objects: class storage of a managed event
 // is a typed event word of the heap plan, so the adapter runs the design.
 TEST(ClassVmGuard, ManagedEventClassStorageRunsAsTypedEventWords) {
