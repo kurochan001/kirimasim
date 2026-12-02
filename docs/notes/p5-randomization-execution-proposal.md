@@ -34,8 +34,6 @@ Step 2 lowers the first slice to SIR as SIR_SPEC 5.11 gives it: rand fields, con
 
 16. **Variables no constraint reads.** Such a variable is independent of the others, so drawing it uniformly over its range, apart from them, keeps every legal combination alike. *Recommendation:* K7's bound counts only the bits of the variables that some constraint (or `solve ... before`) reads; the others are drawn after them, one uniform draw each. Classes with many unconstrained random fields, as UVM's are, then need neither the enumeration nor the solver for those fields.
 
-16. **Variables no constraint reads.** Such a variable is independent of the others, so drawing it uniformly over its range, apart from them, keeps every legal combination alike. *Recommendation:* K7's bound counts only the bits of the variables that some constraint (or `solve ... before`) reads; the others are drawn after them, one uniform draw each. Classes with many unconstrained random fields, as UVM's are, then need neither the enumeration nor the solver for those fields.
-
 ## What step 2 shows for UVM
 
 With step 2, UVM's short sets reach 5 places, all outside the first slice (measured on the branch, 2026-12-03): random dynamic arrays in `uvm_reg_item` and in TLM's `uvm_tlm_generic_payload` (4) and a `foreach` constraint in `uvm_mem_mam` (1). They are reached because a `randomize()` through a handle of `uvm_sequence_item` or of its bases may randomize any class derived from it. So the first slice alone does not let the package run; random dynamic arrays with their sizes and `foreach` (a later slice in RANDOMIZE_SPEC) come next for P5.1's checkpoints.
