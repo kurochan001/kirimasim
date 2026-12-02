@@ -37,8 +37,6 @@ std::optional<Val> Lowerer::lowerArrayMethod(const ast::CallExpression& call,
     if (locator && canonical.kind == ast::SymbolKind::AssociativeArrayType)
         unsupported(sl, "array locator method of an associative array");
     const auto [with, item] = builtin.getIteratorInfo();
-    if (ordering && with && expressionHasSideEffects(*with))
-        unsupported(sl, "ordering with an effectful or unverified-pure key");
     const auto& elementType = *canonical.getArrayElementType();
     const bool fixedAggregate = ordering && isAggregate(elementType) &&
                                 canonical.kind == ast::SymbolKind::FixedSizeUnpackedArrayType;
@@ -361,12 +359,32 @@ std::optional<Val> Lowerer::lowerArrayMethod(const ast::CallExpression& call,
             swap(index, emit(sir::Op::Sub, indexType, {last.op, index.op}, sl));
         });
     } else {
+        // Each key once, in order, before any value moves; a key's item is
+        // the element at its position as the earlier keys left it
+        // (VALUE_SEMANTICS.md 7.9).
+        const auto live = [&](const Val& index) {
+            if (!dynamic) return read(index);
+            const auto now = emit(sir::Op::LoadRef, source.type, {receiver.op}, sl);
+            return emit(sir::Op::ContainerRead, element, {now.op, index.op}, sl);
+        };
         const auto keys = buffer(keyType);
         forRange(zero, count, [&](const Val& index) {
-            const auto key = fixedAggregate ? keyOf(fixedElement(index)) : keyOf(read(index));
+            const auto key = fixedAggregate ? keyOf(fixedElement(index)) : keyOf(live(index));
             push(keys, key);
         });
         const auto keyValues = bufferValue(keys);
+        // Keys that changed the number of elements move no value.
+        const auto moves = newBlock(), unmoved = newBlock();
+        if (dynamic) {
+            const auto now = emit(sir::Op::LoadRef, source.type, {receiver.op}, sl);
+            const auto size = emit(sir::Op::ContainerSize, indexType, {now.op}, sl);
+            const auto same = emit(sir::Op::Eq, sir::u2(1), {size.op, count.op}, sl);
+            terminate(sir::Op::BrIf,
+                      {same.op, sir::Operand::block(moves), sir::Operand::block(unmoved)}, sl);
+        } else {
+            jump(moves, sl);
+        }
+        setBlock(moves);
         forRange(one, count, [&](const Val& index) {
             const auto position = newFrameVar(indexType);
             emitVoid(sir::Op::Fstore, {sir::Operand::frame(position), index.op}, sl);
@@ -395,6 +413,8 @@ std::optional<Val> Lowerer::lowerArrayMethod(const ast::CallExpression& call,
             jump(head, sl);
             setBlock(done);
         });
+        jump(unmoved, sl);
+        setBlock(unmoved);
     }
     return Val{sir::Operand::temp(sir::TempId{0}), sir::voidType()};
 }

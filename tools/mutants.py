@@ -3376,6 +3376,15 @@ MUTANTS = [
      "        (target.place.container.kind == sir::TypeKind::Assoc || sir::isClass(target.place.type));\n",
      "        target.place.home == Place::Home::Heap && sir::isClass(target.place.type) &&\n"
      "        target.place.container.kind != sir::TypeKind::Assoc;\n"),
+    # Ordering keys that call functions (tools/gen_ordering_key_matrix.py).
+    ("front: keys that change the number of elements still move values",
+     "src/front/lower_array.cpp",
+     "        const auto moves = newBlock(), unmoved = newBlock();\n        if (dynamic) {\n",
+     "        const auto moves = newBlock(), unmoved = newBlock();\n        if (false) {\n"),
+    ("front: ordering keys read the array as it was at the start",
+     "src/front/lower_array.cpp",
+     "fixedAggregate ? keyOf(fixedElement(index)) : keyOf(live(index));",
+     "fixedAggregate ? keyOf(fixedElement(index)) : keyOf((static_cast<void>(live), read(index)));"),
 ]
 
 
