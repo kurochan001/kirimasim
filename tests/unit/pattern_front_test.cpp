@@ -297,11 +297,13 @@ endmodule
                  "'{'{code:-3}}|'{id:7, values:'{1, 2}, label:\"tag\"}\n");
 }
 TEST(PatternFront, UnsupportedHandlePresentationKeepsAPositionedBoundary) {
+    // A class handle prints <class>@<number> (SYSTEM_TASKS.md 3.9); a chandle
+    // keeps the positioned boundary.
     const auto result = compile(R"(
 class item;int value;endclass
 module top;
- item object;
- initial begin object=new;$display("%p",object);end
+ chandle handle;
+ initial begin handle=null;$display("%p",handle);end
 endmodule
 )");
     EXPECT_FALSE(result.success);
