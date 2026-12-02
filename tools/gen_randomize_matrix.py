@@ -27,8 +27,12 @@ and a contradiction at each place, with the warning, and with
 --randomize-fail=error, which ends the run as a run-time error of the
 design (exit code 2). Two more: a block hidden by a derived class's of
 the same name constrains nothing (18.5.2), and switching it off through a
-base class's handle switches off the one that hides it (18.9). All are
-simulation tests in tests/suite/proc/.
+base class's handle switches off the one that hides it (18.9).
+std::randomize(x, y) with {...} of module variables meets every form for
+the unsigned, signed and packed-structure kinds (18.12), and gives 0 and
+changes nothing at a contradiction; a random variable of an enumeration
+takes its named values only (18.3), through randomize() and
+std::randomize. All are simulation tests in tests/suite/proc/.
 """
 
 import argparse
@@ -41,7 +45,7 @@ OUT = ROOT / "tests" / "suite" / "proc"
 PREFIX = "randomize_"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 3
+VERSION = 4
 
 # The variables: declarations, and the names X and Y stand for.
 KINDS = {
@@ -208,6 +212,48 @@ def files():
     add(f"{PREFIX}hidden_block_mode",
         "constraint_mode through a base class's handle switches the hiding block too",
         off, ["40 0"])
+    std_decls = {"vector": ["bit [3:0] x;", "bit [3:0] y;"],
+                 "signed": ["bit signed [3:0] x;", "bit signed [3:0] y;"],
+                 "struct": ["pair_t x;", "bit [3:0] y;"]}
+    for kind, form in itertools.product(std_decls, FORMS):
+        constraint, check = FORMS[form]
+        constraint = constraint.replace("X", "x").replace("Y", "y")
+        check = check.replace("X", "x").replace("Y", "y")
+        lines = ["typedef struct packed { bit [1:0] hi; bit [1:0] lo; } pair_t;", "module top;",
+                 *("  " + d for d in std_decls[kind]), "  initial begin", "    int ok, bad;",
+                 "    repeat (20) begin",
+                 f"      if (std::randomize(x, y) with {{ {constraint} }}) ok++;",
+                 f"      if (!({check})) bad++;", "    end",
+                 '    $display("%0d %0d", ok, bad);', "  end", "endmodule"]
+        add(f"{PREFIX}std_{kind}_{form}",
+            f"std::randomize meets a {form} constraint of {kind} variables", lines, ["20 0"])
+    contradiction = ["module top;", "  bit [3:0] x, y;", "  initial begin", "    int ok;",
+                     "    x = 1;", "    y = 1;", "    ok = std::randomize(x, y) with { x > y; y > x; };",
+                     '    $display("%0d %0d", ok, x == 1 && y == 1);', "  end", "endmodule"]
+
+    def std_stderr(head, body, name):
+        row = next(i for i, l in enumerate(body, 1) if "ok = " in l)
+        column = body[row - 1].index("ok = ") + 6
+        return (f"{name}.sv:{head + row}:{column}: warning: std::randomize() cannot meet the "
+                "constraints (with {...}); it returns 0 and changes no variable "
+                "[kirima-randomize-failed]\n")
+    add(f"{PREFIX}std_contradiction",
+        "std::randomize gives 0 and changes nothing at a contradiction", contradiction, ["0 1"],
+        std_stderr)
+    enum_head = ["typedef enum bit [2:0] {RED = 1, GREEN = 4, BLUE = 6} color_t;",
+                 "class base;", "  rand color_t c;", "  rand bit [3:0] n;", "endclass",
+                 "class item extends base;", "endclass", "module top;", "  item o = new;",
+                 "  base b;", "  color_t v;", "  initial begin", "    int ok, bad;", "    b = o;",
+                 "    repeat (20) begin"]
+    enum_calls = {"handle": ("o.randomize()", "o.c"), "base": ("b.randomize()", "o.c"),
+                  "with": ("o.randomize() with { n < 5; }", "o.c"),
+                  "std": ("std::randomize(v)", "v")}
+    for place, (call, value) in enum_calls.items():
+        lines = enum_head + [f"      if ({call}) ok++;",
+                             f"      if (!({value} inside {{RED, GREEN, BLUE}})) bad++;", "    end",
+                             '    $display("%0d %0d", ok, bad);', "  end", "endmodule"]
+        add(f"{PREFIX}enum_{place}",
+            f"a random enumeration takes its named values only, {place}", lines, ["20 0"])
     for place in PLACES:
         name = f"{PREFIX}contradiction_error_{place}"
         lines, _ = contradiction_source("vector", place)

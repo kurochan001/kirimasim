@@ -200,6 +200,21 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
             for (const auto id : {order.before, order.after})
                 if (const auto* e = row(id); e == nullptr || e->kind != Kind::Random)
                     bad(where, "solve before names random-variable rows");
+        // Domains: one per random variable, each none or a condition row.
+        const auto count = s.owner == kNone ? std::size_t{s.references} : s.variables.size();
+        if (!s.domains.empty() && s.domains.size() != count)
+            bad(where, "domains need one entry per random variable");
+        for (const auto id : s.domains)
+            if (id != kNone)
+                if (const auto* e = row(id); e == nullptr || !condition(e->type))
+                    bad(where, "a domain needs a condition row");
+        if (!s.variableTypes.empty() &&
+            (s.owner != kNone || s.variableTypes.size() != s.references))
+            bad(where, "variable types belong to a variable set, one per reference");
+        for (const auto t : s.variableTypes)
+            if (!randomFieldType(t) || t.width > 64)
+                bad(where,
+                    "a variable of a variable set needs an integral type of 64 bits or less");
         if (s.owner == kNone) {
             if (s.base != kNone || !s.variables.empty())
                 bad(where, "an inline or variable set has no class part");

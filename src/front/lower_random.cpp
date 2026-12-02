@@ -510,6 +510,24 @@ Row Lowerer::constantRow(sir::Type type, std::uint64_t value) {
     return addRow(design_, std::move(row));
 }
 
+Row Lowerer::enumDomain(const ast::Type& type, Row variable, slang::SourceLocation sl) {
+    const auto& canonical = type.getCanonicalType();
+    if (!canonical.isEnum()) return Row{sir::kNone};
+    const auto t = rowType(design_, variable);
+    std::vector<Row> operands{variable};
+    for (const auto& item : canonical.as<ast::EnumType>().values()) {
+        sir::ConstraintExpr value;
+        value.kind = RowKind::Constant;
+        value.type = t;
+        value.constant = constantFrom(item.getValue(), t, sl).op.asConst();
+        const auto row = addRow(design_, std::move(value));
+        operands.push_back(row);
+        operands.push_back(row);
+    }
+    if (operands.size() < 3) return Row{sir::kNone};
+    return operation(design_, CO::Inside, sir::u2(1), std::move(operands));
+}
+
 std::optional<Lowerer::ConstraintName> Lowerer::constraintName(const ast::Expression& e,
                                                                const ConstraintScope& scope) {
     const auto& d = design_;
@@ -1052,6 +1070,34 @@ void Lowerer::ensureConstraintBlocks(sir::ClassId id) {
     const auto setId = design_.classes[id.index()].constraints;
     if (setId == sir::kNone) return;
     const auto* type = classTypes_[id.index()];
+    // The domains of the random variables of enumeration types (18.3).
+    {
+        std::vector<sir::ConstraintExprId> domains(
+            design_.constraintSets[setId.index()].variables.size(),
+            sir::ConstraintExprId{sir::kNone});
+        bool any = false;
+        for (const auto& member : type->members()) {
+            if (member.kind != ast::SymbolKind::ClassProperty) continue;
+            const auto& property = member.as<ast::ClassPropertySymbol>();
+            const auto found = classFields_.find(&property);
+            if (found == classFields_.end()) continue;
+            const auto& vars = design_.constraintSets[setId.index()].variables;
+            const auto at = std::find(vars.begin(), vars.end(), found->second.index);
+            if (at == vars.end()) continue;
+            const auto& field = design_.classes[id.index()].fields[found->second.index];
+            if (!sir::isIntegral(field.type)) continue;
+            sir::ConstraintExpr variable;
+            variable.kind = sir::ConstraintExpr::Kind::Random;
+            variable.type = field.type;
+            variable.path = {found->second};
+            const auto row = addRow(design_, std::move(variable));
+            const auto domain = enumDomain(property.getType(), row, property.location);
+            if (domain == sir::kNone) continue;
+            domains[static_cast<std::size_t>(at - vars.begin())] = domain;
+            any = true;
+        }
+        if (any) design_.constraintSets[setId.index()].domains = std::move(domains);
+    }
     const auto* eval = evalSymbol_;
     evalSymbol_ = type;
     std::uint32_t softs = 0;
@@ -1153,6 +1199,8 @@ std::optional<Val> Lowerer::lowerRandomize(const ast::CallExpression& call,
     ConstraintScope scope;
     scope.kind = ConstraintScope::Kind::Variables;
     std::vector<Operand> refs;
+    std::vector<sir::Type> types;
+    std::vector<const ast::Type*> declared;
     for (const auto* arg : args) {
         const ast::Expression* target = arg;
         if (arg->kind == ast::ExpressionKind::Assignment)
@@ -1162,7 +1210,12 @@ std::optional<Val> Lowerer::lowerRandomize(const ast::CallExpression& call,
         if (symbol == nullptr || !sir::isIntegral(type) || type.width == 0)
             constraintUnsupported(target->sourceRange.start(),
                                   "std::randomize of a variable of this kind");
+        if (type.width > 64)
+            constraintUnsupported(target->sourceRange.start(),
+                                  "std::randomize of a variable wider than 64 bits");
         scope.variables.push_back(symbol);
+        types.push_back(type);
+        declared.push_back(target->type);
         refs.push_back(referencePlace(placeOf(*target, sl), false, sl).op);
     }
     std::vector<sir::ConstraintExprId> guards;
@@ -1170,6 +1223,19 @@ std::optional<Val> Lowerer::lowerRandomize(const ast::CallExpression& call,
     if (constraints != nullptr) lowerConstraint(*constraints, scope, guards, items);
     sir::ConstraintSet set;
     set.references = static_cast<std::uint32_t>(refs.size());
+    set.variableTypes = types;
+    bool any = false;
+    std::vector<sir::ConstraintExprId> domains;
+    for (std::uint32_t k = 0; k < types.size(); ++k) {
+        sir::ConstraintExpr variable;
+        variable.kind = RowKind::Random;
+        variable.type = types[k];
+        variable.index = k;
+        const auto domain = enumDomain(*declared[k], addRow(d, std::move(variable)), sl);
+        any = any || domain != sir::kNone;
+        domains.push_back(domain);
+    }
+    if (any) set.domains = std::move(domains);
     if (constraints != nullptr) set.blocks = {{"", 0, std::move(items)}};
     set.orders = std::move(scope.orders);
     const sir::ConstraintSetId setId{static_cast<std::uint32_t>(d.constraintSets.size())};

@@ -5996,10 +5996,11 @@ private:
                         if (e != Exit::Ret) return e;
                         break;
                     }
-                    case Op::RandomizeVars:
-                        // SIR_SPEC.md 5.11; std::randomize comes later in step 3.
-                        fail(p, "std::randomize is not executed yet");
-                        return Exit::Error;
+                    case Op::RandomizeVars: {
+                        const Exit e = randomizeVariables(f, p, in);
+                        if (e != Exit::Ret) return e;
+                        break;
+                    }
                     case Op::DesignError:
                         // SIR_SPEC.md 5.10: the run ends as at other design errors.
                         designError(f, in, std::string(ops[0].text));
@@ -6825,6 +6826,12 @@ private:
         detail::ConstraintProblem problem;
         std::vector<Variable> variables;
         std::vector<Block> blocks;
+        struct Domain {
+            kernel::ObjectToken object;
+            std::uint64_t identity;
+            sir::ConstraintExprId row;
+        };
+        std::vector<Domain> domains;
         std::vector<std::uint64_t> visited;
         std::vector<kernel::ObjectToken> queue{root.value};
         std::vector<W4> scratch;
@@ -6861,6 +6868,9 @@ private:
                     }
                     variables.push_back({o, id});
                     problem.variables.push_back({type.width, sir::isSigned(type)});
+                    // An enumeration takes its named values only (18.3).
+                    if (k < set.domains.size() && set.domains[k] != sir::kNone)
+                        domains.push_back({o, info.value.identity, set.domains[k]});
                 }
                 std::vector<W4> blockModes;
                 if (!words(o, {sir::ClassId{c}, set.constraintModeField}, blockModes))
@@ -7036,6 +7046,15 @@ private:
             }
             if (!ok) break;
         }
+        for (const auto& domain : domains) {
+            if (!ok) break;
+            const auto n = bind(bind, domain.object, domain.identity, domain.row);
+            if (!n) {
+                ok = false;
+                break;
+            }
+            problem.items.push_back({*n, false, 0});
+        }
         // The inline set's items rank above every class's (18.5.13).
         if (ok && ops[0].id != sir::kNone) {
             const auto& inlineSet = d_.constraintSets[ops[0].id];
@@ -7105,6 +7124,151 @@ private:
             if (!objectStatus(f, in, property.error)) return Exit::Error;
             const W4 w{(*chosen)[v], 0};
             if (!objectStatus(f, in, property.value.write({&w, 1}))) return Exit::Error;
+        }
+        temp(in.result) = {1, 0};
+        return Exit::Ret;
+    }
+
+    /// randomize.vars (SIR_SPEC.md 5.11): std::randomize(v...) with {...}
+    /// (18.12). The referenced variables are the random ones, chosen as
+    /// randomize() chooses, from the process's generator; each is written
+    /// through its reference as a store through it is. There is no object,
+    /// and no pre_randomize or post_randomize.
+    Exit randomizeVariables(Frame& f, const sir::Process& p, const sir::Instr& in) {
+        const auto& ops = in.operands;
+        const auto& set = d_.constraintSets[ops[0].id];
+        const std::size_t first = 1 + set.references;
+        if (set.variableTypes.size() != set.references) {
+            designError(f, in, "std::randomize without the types of its variables");
+            return Exit::Error;
+        }
+        detail::ConstraintProblem problem;
+        for (const auto t : set.variableTypes)
+            problem.variables.push_back({t.width, sir::isSigned(t)});
+        std::string error;
+        std::map<std::uint32_t, std::uint32_t> bound;
+        const auto node = [&](detail::ConstraintNode n) {
+            problem.nodes.push_back(std::move(n));
+            return static_cast<std::uint32_t>(problem.nodes.size() - 1);
+        };
+        const auto bind = [&](auto& self,
+                              sir::ConstraintExprId id) -> std::optional<std::uint32_t> {
+            if (const auto found = bound.find(id.index()); found != bound.end())
+                return found->second;
+            const auto& row = d_.constraintExprs[id.index()];
+            using RK = sir::ConstraintExpr::Kind;
+            detail::ConstraintNode n;
+            n.width = row.type.width;
+            n.isSigned = sir::isSigned(row.type);
+            if (row.type.width > 64) {
+                error = "a constraint wider than 64 bits [kirima-constraint-unsupported]";
+                return std::nullopt;
+            }
+            switch (row.kind) {
+                case RK::Constant: {
+                    const auto& c = d_.constants[row.constant.index()];
+                    n.value = c.aWords.empty() ? 0 : c.aWords[0];
+                    break;
+                }
+                case RK::Argument: {
+                    const W4 w = value(ops[first + row.index]);
+                    if (w.b != 0) {
+                        error = "a value of the state in a constraint has x or z bits (18.3) "
+                                "[kirima-constraint-unknown]";
+                        return std::nullopt;
+                    }
+                    n.value = w.a;
+                    break;
+                }
+                case RK::Random:
+                    n.kind = detail::ConstraintNode::Kind::Variable;
+                    n.variable = row.index;
+                    break;
+                case RK::Operation:
+                    n.kind = detail::ConstraintNode::Kind::Operation;
+                    n.op = row.op;
+                    n.index = row.index;
+                    n.spread = row.spread;
+                    for (const auto operand : row.operands) {
+                        const auto o = self(self, operand);
+                        if (!o) return std::nullopt;
+                        n.operands.push_back(*o);
+                    }
+                    break;
+                default: error = "this row in std::randomize"; return std::nullopt;
+            }
+            const auto made = node(std::move(n));
+            bound.emplace(id.index(), made);
+            return made;
+        };
+        bool ok = true;
+        for (const auto& block : set.blocks)
+            for (const auto& item : block.items) {
+                const auto n = ok ? bind(bind, item.expr) : std::nullopt;
+                if (!n) {
+                    ok = false;
+                    break;
+                }
+                problem.items.push_back({*n, item.soft, item.priority});
+            }
+        for (const auto domain : set.domains) {
+            if (!ok || domain == sir::kNone) continue;
+            const auto n = bind(bind, domain);
+            if (!n)
+                ok = false;
+            else
+                problem.items.push_back({*n, false, 0});
+        }
+        for (const auto& order : set.orders) {
+            if (!ok) break;
+            const auto a = bind(bind, order.before), b = bind(bind, order.after);
+            if (!a || !b) {
+                ok = false;
+                break;
+            }
+            if (problem.nodes[*a].kind == detail::ConstraintNode::Kind::Variable &&
+                problem.nodes[*b].kind == detail::ConstraintNode::Kind::Variable)
+                problem.orders.push_back({problem.nodes[*a].variable, problem.nodes[*b].variable});
+        }
+        if (!ok) {
+            designError(f, in, error);
+            return Exit::Error;
+        }
+        auto choice = detail::choose(problem, rngOf(f), options_.solver);
+        if (choice.status == detail::Choice::Status::NoSolver) {
+            designError(f, in,
+                        "std::randomize() of more than " + std::to_string(detail::kExactBits) +
+                            " constrained random bits needs the constraint solver, which this "
+                            "build does not have [kirima-randomize-no-solver]");
+            return Exit::Error;
+        }
+        if (choice.status == detail::Choice::Status::Unknown) {
+            designError(f, in, "the constraint solver could not decide this std::randomize()");
+            return Exit::Error;
+        }
+        if (choice.status == detail::Choice::Status::Contradiction) {
+            if (options_.randomizeFailError) {
+                designError(f, in,
+                            "std::randomize() cannot meet the constraints (with {...}) "
+                            "[kirima-randomize-failed]");
+                return Exit::Error;
+            }
+            warnOnce(in, "std::randomize() cannot meet the constraints (with {...}); it "
+                         "returns 0 and changes no variable [kirima-randomize-failed]");
+            temp(in.result) = {0, 0};
+            return Exit::Ret;
+        }
+        // Each value written as a store through its reference is.
+        for (std::uint32_t k = 0; k < set.references; ++k) {
+            temp(in.result) = {choice.values[k], 0};
+            sir::Instr store;
+            store.op = Op::StoreRef;
+            store.type = sir::voidType();
+            store.operands = {ops[1 + k], Operand::temp(in.result)};
+            store.loc = in.loc;
+            InstrInfo info;
+            info.firstType = typeOf(ops[1 + k]);
+            if (!execute(f, p, store, info)) return Exit::Error;
         }
         temp(in.result) = {1, 0};
         return Exit::Ret;

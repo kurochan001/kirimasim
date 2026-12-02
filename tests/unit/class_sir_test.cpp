@@ -1130,6 +1130,24 @@ TEST(ClassSir, ConstraintTablesRejectMalformedRows) {
         EXPECT_NE(errors(f.d).find("condition row"), std::string::npos) << errors(f.d);
     }
     {
+        RandomFixture f;  // Domains of another count than the variables.
+        f.d.constraintSets[0].domains = {ConstraintExprId{2}, ConstraintExprId{2}};
+        EXPECT_NE(errors(f.d).find("one entry per random variable"), std::string::npos)
+            << errors(f.d);
+    }
+    {
+        RandomFixture f;  // A domain that is not a condition.
+        f.d.constraintSets[0].domains = {ConstraintExprId{0}};
+        EXPECT_NE(errors(f.d).find("domain needs a condition row"), std::string::npos)
+            << errors(f.d);
+    }
+    {
+        RandomFixture f;  // Variable types in a class's set.
+        f.d.constraintSets[0].variableTypes = {u2(8)};
+        EXPECT_NE(errors(f.d).find("variable types belong to a variable set"), std::string::npos)
+            << errors(f.d);
+    }
+    {
         RandomFixture f;  // A class naming another set.
         f.d.classes[1].constraints = ConstraintSetId{0};
         EXPECT_NE(errors(f.d).find("constraint set must name it"), std::string::npos)

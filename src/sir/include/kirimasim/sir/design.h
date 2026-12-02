@@ -912,6 +912,12 @@ struct ConstraintSet {
     std::uint32_t references = 0;          ///< A variable set: how many variables.
     std::vector<ConstraintBlock> blocks;
     std::vector<ConstraintOrder> orders;
+    /// Per random variable (of variables, or of the references), a
+    /// condition row that holds while the variable is active, or kNone: the
+    /// named values of an enumeration (18.3). Empty when there is none.
+    std::vector<ConstraintExprId> domains;
+    /// A variable set: the type of each referenced variable.
+    std::vector<Type> variableTypes;
 };
 
 /// The kind of a scope of the dump table (WAVEFORM.md 2).

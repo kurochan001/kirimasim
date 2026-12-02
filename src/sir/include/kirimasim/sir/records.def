@@ -403,6 +403,8 @@ KIRIMASIM_SIR_FIELD(ConstraintSet, variables, value)
 KIRIMASIM_SIR_FIELD(ConstraintSet, references, value)
 KIRIMASIM_SIR_FIELD(ConstraintSet, blocks, value)
 KIRIMASIM_SIR_FIELD(ConstraintSet, orders, value)
+KIRIMASIM_SIR_FIELD(ConstraintSet, domains, value)
+KIRIMASIM_SIR_FIELD(ConstraintSet, variableTypes, value)
 
 KIRIMASIM_SIR_RECORD(ForeignObject, "foreignObject")
 KIRIMASIM_SIR_FIELD(ForeignObject, name, value)

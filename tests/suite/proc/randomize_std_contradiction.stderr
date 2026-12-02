@@ -1,0 +1,1 @@
+randomize_std_contradiction.sv:23:10: warning: std::randomize() cannot meet the constraints (with {...}); it returns 0 and changes no variable [kirima-randomize-failed]

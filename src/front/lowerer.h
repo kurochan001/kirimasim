@@ -331,6 +331,10 @@ public:
     sir::ConstraintExprId insideRow(const ast::Expression& e, ConstraintScope& scope);
     sir::ConstraintExprId selectRow(const ast::Expression& e, ConstraintScope& scope);
     sir::ConstraintExprId constantRow(sir::Type type, std::uint64_t value);
+    /// The named values of an enumeration as an inside row of a random
+    /// variable's row (18.3); kNone for another type.
+    sir::ConstraintExprId enumDomain(const ast::Type& type, sir::ConstraintExprId variable,
+                                     slang::SourceLocation sl);
     /// obj.randomize(), randomize() with {...} and std::randomize(v...)
     /// (18.6, 18.7, 18.12); nothing for other calls.
     std::optional<Val> lowerRandomize(const ast::CallExpression& call, slang::SourceLocation sl);
