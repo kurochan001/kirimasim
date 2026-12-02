@@ -61,15 +61,17 @@ void unchanged(const k::Context& ctx) {
     EXPECT_EQ(ctx.strings().stats().live, 0U);
     EXPECT_EQ(ctx.activations().stats().live, 0U);
 }
-TEST(ClassVmGuard, ManagedEventClassStorageStopsBeforeRuntimeAllocationUntilConnected) {
+// RUNTIME_ABI.md 6, event fields of objects: class storage of a managed event
+// is a typed event word of the heap plan, so the adapter runs the design.
+TEST(ClassVmGuard, ManagedEventClassStorageRunsAsTypedEventWords) {
     auto d = design();
     d.classes[0].fields[0].type = {s::TypeKind::Event, 0};
     ASSERT_TRUE(s::verify(d).empty());
     k::Context context;
     const auto result = kirimasim::test::runVerified(d, context);
-    EXPECT_EQ(result.reason, k::EndReason::Internal);
-    EXPECT_NE(result.error.find("class SIR execution adapter"), std::string::npos);
-    unchanged(context);
+    EXPECT_NE(result.reason, k::EndReason::Internal) << result.error;
+    EXPECT_EQ(result.error.find("class SIR execution adapter"), std::string::npos);
+    EXPECT_EQ(context.heap().objectStats().entries, 1U);
 }
 TEST(ClassVmGuard, MalformedClassesAndMissingDescriptorsFailBeforeValuesAreInterned) {
     for (const bool missing : {false, true}) {
