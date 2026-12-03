@@ -1,0 +1,498 @@
+{
+  "kirimasim": "82056b45da299f3f1e3d12b4ee5a5501801322c0",
+  "external_suite": "2e7f084d248097f4588d5344562db880d651eacb",
+  "uvm": "2020.3.1",
+  "uvm_revision": "78c06547a2a0a29b3dc9dcafae62b75b2ff61544",
+  "os": "macOS 27.2.1",
+  "architecture": "arm64",
+  "build": "release",
+  "binary_sha256": "3facdf6337943227beb5a873f6b84b246f23ae56b5f1896627344470e6b692fc",
+  "runner": "tools/run_kirimasim.py",
+  "test_selection": "tools/kirimasim_stages.py short",
+  "defines": [
+    "UVM_NO_DPI"
+  ],
+  "timescale": "1ns/1ps",
+  "seeds": [
+    1,
+    73
+  ],
+  "tiers": [
+    "vm",
+    "native"
+  ],
+  "designs": 31,
+  "source_runs": 124,
+  "passes": 124,
+  "stages": [
+    {
+      "stage": 0,
+      "tests": [
+        {
+          "test": "u01/test_uvm_pkg_import_only_reaches_package_items",
+          "source_sha256": "c958189b202185716f4807eefb559a1b00832760bbff902ee302cc72e3f132b9",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "stage": 1,
+      "tests": [
+        {
+          "test": "u13/test_test_argument_selection_creates_the_registered_test_under_the_implicit_root",
+          "source_sha256": "dcbd0535e3eb7fefb1593c516962a89412e6d32db2bce882db154ab58cf856e2",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        },
+        {
+          "test": "u09/test_common_phases_before_run_stay_at_zero_and_run_end_shares_the_final_time",
+          "source_sha256": "bdc7a1debe2e7e56ce16144521638333b60f299b33206825fd666a6322d704a9",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        },
+        {
+          "test": "u13/test_component_run_phase_return_does_not_end_an_objection_held_phase",
+          "source_sha256": "22b9851019f1eab81061c19d38fb89f74612f5288ff451a5405aeb9ac81690ff",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        },
+        {
+          "test": "u06/test_report_server_counts_severity_and_id",
+          "source_sha256": "ace2489c7cb34ed2e7fac06243e33d8e415e0b86aac8c4d934c631581605f868",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        },
+        {
+          "test": "u05/test_object_rename_updates_identity",
+          "source_sha256": "3df561010babd3840eed2e8a63e919ca3d4003a3e1a6b9dd6747c0c74976d9d8",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "tests": [
+        {
+          "test": "u08/test_factory_type_override_replaces_previous",
+          "source_sha256": "50c490a360cad65a5968bbf91095ae119af8f5d18fb11482ad26f16ad30d34d0",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        },
+        {
+          "test": "u08/test_factory_instance_override_is_scoped",
+          "source_sha256": "33d5730d548f444b5be26a52c544d3d238161bdaf5654cf41f5027c7d5d8baab",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        },
+        {
+          "test": "u08/test_factory_type_alias_creates_original_type",
+          "source_sha256": "c1ec8b3bcf0065feafd91d7dddaebe78bb9e1f83e1612ecbd9d71f9b2b453d3f",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        },
+        {
+          "test": "u08/test_object_registry_create_uses_parent_context",
+          "source_sha256": "ad126ff890e56ddeb21c24ba56782d445f6a2ce081fe889a14e70ef2f5b22843",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        },
+        {
+          "test": "u05/test_object_wrapper_follows_dynamic_type",
+          "source_sha256": "502d66e60a52f33d30185ec691aab98b1f67c026b07e2542bfa96db13c8418ff",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "tests": [
+        {
+          "test": "uC/test_config_db_exists_checks_scope_and_field",
+          "source_sha256": "82c48329e2f6b5ae4beceb2d7b169df0c1408464c5f8258faae57d3c0cf030a1",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        },
+        {
+          "test": "uC/test_config_db_omitted_type_matches_int_without_merging_string_settings",
+          "source_sha256": "c86af9f5eee96b9d948538fb26b74feef6ea013b75bb162fcb8dc4830976a5f7",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        },
+        {
+          "test": "uC/test_resource_pool_scope_collection_includes_an_unnamed_visible_resource",
+          "source_sha256": "2eb973c854ab56e409092ee4f802801ab99ef0fe9c3317709b638ec20cd99426",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        },
+        {
+          "test": "u13/test_component_default_automatic_config_calls_application_during_build",
+          "source_sha256": "628eca815977bac66aaf9de9aa073e9f0e059fdf28f73dcaeb42e8920b04e535",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        },
+        {
+          "test": "uC/test_configuration_and_resources_remain_accessible_at_selected_positive_times",
+          "source_sha256": "3d5850d5afca8aeee950e4f98eb62f33c456bd357b7692d016c7232c7ef61619",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "stage": 4,
+      "tests": [
+        {
+          "test": "u14/test_sequence_start_orders_default_hooks",
+          "source_sha256": "6220da1b52c0792026d2e4b8e741c3aabe17c13a3b8a6f6438814e2c128b8d54",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        },
+        {
+          "test": "u15/test_sequencer_execute_item_waits_for_driver_acknowledgement",
+          "source_sha256": "69b3bb4160135ea4346f8fc926da08e72a31d88391467b7a963fd432311b71d3",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        },
+        {
+          "test": "u14/test_sequence_lock_blocks_other_sequence_until_unlock",
+          "source_sha256": "41a68bc1be8bbe9a5b936783b3102b76ba0dda8fdc1eabf86f16f4e8bc0d22b5",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        },
+        {
+          "test": "u15/test_sequencer_try_next_item_returns_null_when_no_sequence_is_ready",
+          "source_sha256": "a2c103a9d2138912f18c5bd9803064cd644f0518c4d8542203b72598c5274a6e",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        },
+        {
+          "test": "uB/test_sequence_macro_do_creates_randomizes_and_sends_item",
+          "source_sha256": "86fd7604d56097522532076a03286120fe0a84d3083ec3d59eea2cfe44003f5a",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "stage": 5,
+      "tests": [
+        {
+          "test": "u12/test_blocking_put_port_forwards_values_to_fifo",
+          "source_sha256": "64d2e2b3952bf83649091b91473a0fab27ae69a27123f445e58be5af0f1f7645",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        },
+        {
+          "test": "u12/test_tlm_fifo_blocking_get_waits_until_put",
+          "source_sha256": "d93025b2454ac02f392782874e4460b9bb5e0eaa3b52ea4721b5414b94e4a23f",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        },
+        {
+          "test": "u12/test_tlm_analysis_fifo_write_preserves_arrival_order",
+          "source_sha256": "9f3c48357dacc65d75df260ec4d656494ebf376356979f1c00c6de39f5c594c8",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        },
+        {
+          "test": "u12/test_tlm2_blocking_socket_forwards_payload_delay_and_read_result",
+          "source_sha256": "f343509bad9893aca4759b321ffad7b5f719c4389c85a21dd86242b7b3f618c7",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        },
+        {
+          "test": "uB/test_tlm_analysis_imp_decl_preserves_object_handles_and_selected_input",
+          "source_sha256": "e1c2c30b959472ccbcd9278a004d0f60c473cb3d8d1383c98fbd758e7fb56022",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "stage": 6,
+      "tests": [
+        {
+          "test": "u18/test_reg_field_set_changes_desired_without_predicting_mirror",
+          "source_sha256": "c1e09de7716c903f255f89dfef82001c81e320e4dcecf89650cb711eb5eb926b",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        },
+        {
+          "test": "u18/test_reg_field_hard_reset_restores_desired_and_mirror",
+          "source_sha256": "eeaeb1a72ea77c990d1e689e119b6c304962c79d9e782421bdec58a320a3e496",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        },
+        {
+          "test": "u18/test_reg_frontdoor_write_with_auto_predict_updates_bus_storage_and_mirror",
+          "source_sha256": "83c3b015b4f9ebf03c1b0e72d6ab3d2ec80155c25393e8b91cf2f5f95c614d52",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        },
+        {
+          "test": "u18/test_reg_frontdoor_read_with_auto_predict_returns_bus_data_and_updates_mirror",
+          "source_sha256": "2f9fdf530bb7e44e9c3027e7a4625db4a786669eb8ef1b52586ced0cce7cd5cd",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        },
+        {
+          "test": "uE/test_hw_reset_sequence_detects_an_incorrect_storage_reset_value",
+          "source_sha256": "1a782d869b7c91f48e273e5f52ca3952ee0b619ad5b3cba66cd293daf38426e3",
+          "outcomes": {
+            "vm": [
+              "pass",
+              "pass"
+            ],
+            "native": [
+              "pass",
+              "pass"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
