@@ -106,6 +106,35 @@ bool privateDirectory(const fs::path& path) {
     return lstat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode) && st.st_uid == geteuid() &&
            (st.st_mode & (S_IWGRP | S_IWOTH)) == 0;
 }
+// The cache root and its generated-code subdirectory must satisfy the same
+// ownership and mode checks on the first run as on a cache hit. Request
+// owner-only access when creating them, independently of the caller's umask.
+bool ensurePrivateDirectory(const fs::path& path) {
+    if (mkdir(path.c_str(), S_IRWXU) == 0) return true;
+    if (errno == EEXIST) return privateDirectory(path);
+    if (errno != ENOENT) return false;
+    // Create missing ancestors without changing shared or existing directories.
+    const fs::path parent =
+        path.has_filename() ? path.parent_path() : path.parent_path().parent_path();
+    if (parent.empty() || parent == path) return false;
+    std::error_code ec;
+    fs::create_directories(parent, ec);
+    if (ec) return false;
+    return mkdir(path.c_str(), S_IRWXU) == 0 || (errno == EEXIST && privateDirectory(path));
+}
+
+// The compiler creates the file in our private temporary directory. Publish
+// it with group and other write access removed, regardless of its default mode.
+bool protectCompiledModule(const fs::path& path) {
+    const int fd = open(path.c_str(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+    if (fd < 0) return false;
+    struct stat st{};
+    const bool ok = fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && st.st_uid == geteuid() &&
+                    ((st.st_mode & (S_IWGRP | S_IWOTH)) == 0 ||
+                     fchmod(fd, st.st_mode & ~(S_IWGRP | S_IWOTH)) == 0);
+    close(fd);
+    return ok;
+}
 NativeBuild openModel(const fs::path& file, const sir::VerifiedDesign& verified,
                       const codegen::Model& model, const analysis::Digest& digest) {
     struct stat st{};
@@ -226,12 +255,10 @@ static NativeBuild loadNativeModel(const sir::VerifiedDesign& verified, const co
         return {{}, "cannot query C++ compiler " + cxx, version.error == ENOENT};
     if (cache.empty()) return {{}, "no native cache directory"};
     std::error_code ec;
-    fs::create_directories(cache, ec);
-    if (ec || !privateDirectory(cache)) return {{}, "cannot use native cache " + cache.string()};
+    if (!ensurePrivateDirectory(cache)) return {{}, "cannot use native cache " + cache.string()};
     // Versioned root avoids collision with other kirimasim cache users.
     const auto root = cache / "native-v1";
-    fs::create_directory(root, ec);
-    if (ec || !privateDirectory(root)) return {{}, "cannot use native module directory"};
+    if (!ensurePrivateDirectory(root)) return {{}, "cannot use native module directory"};
     struct utsname host{};
     if (uname(&host) < 0) return {{}, "cannot determine native build target"};
     const std::vector<std::string> flags{
@@ -302,7 +329,9 @@ static NativeBuild loadNativeModel(const sir::VerifiedDesign& verified, const co
     if (compiled.error || compiled.status)
         return {{}, "native compiler failed: " + compiled.output};
     // Validate the completed temporary file before making this key visible.
-    auto opened = openModel(work.path / "model.so", verified, model, digest);
+    const auto modulePath = work.path / "model.so";
+    if (!protectCompiledModule(modulePath)) return {{}, "cannot protect compiled native module"};
+    auto opened = openModel(modulePath, verified, model, digest);
     if (!opened.module) return opened;
     fs::remove_all(work.path / "include", ec);
     fs::rename(work.path, final, ec);
