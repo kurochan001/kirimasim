@@ -1,0 +1,366 @@
+{
+  "os": "macOS 27.2.1",
+  "architecture": "arm64",
+  "before": "8ed6e30e85eacd154b8b08aede4009fecee19e81",
+  "after": "fcec8fc0ec111738bbc885bfe080a987e694599f",
+  "scope": "release binaries linked against the same non-VPI objects",
+  "binaries_sha256": {
+    "old": "c86d180ca646c71870dd8310b2b5d91e52d797d9fe8d71f4f96065077ab1b0a8",
+    "new": "79926c7fab2f3b8fb3f6ccbfc19d18b87e8cb2fabbd4f92b58c8b0861cfc21d4"
+  },
+  "source_sha256": {
+    "p5_vpi_callback_rate.c": "80bd94ea515763e934dfd76445ec026089f1d0c0f9dd4a3668a0505c4a16af35",
+    "p5_vpi_callback_rate.sv": "f3730463f8f61393605d4cb084b113abaa982981b6be1ceb7c884e07b73782e5"
+  },
+  "seed": 1,
+  "timing": "CLOCK_MONOTONIC from callback 1 to callback N",
+  "trials_per_arm": 5,
+  "warmup_callbacks": 1000,
+  "counts": [
+    1000,
+    10000,
+    100000
+  ],
+  "tiers": [
+    "vm",
+    "native"
+  ],
+  "samples": [
+    {
+      "tier": "vm",
+      "callback": "cbAfterDelay",
+      "n": 1000,
+      "old": {
+        "interval_ns": [
+          700000,
+          697000,
+          636000,
+          636000,
+          695000
+        ],
+        "median_ns": 695000,
+        "callbacks_per_second": 1437410
+      },
+      "new": {
+        "interval_ns": [
+          372000,
+          391000,
+          375000,
+          315000,
+          370000
+        ],
+        "median_ns": 372000,
+        "callbacks_per_second": 2685484
+      },
+      "speedup": 1.86828
+    },
+    {
+      "tier": "vm",
+      "callback": "cbAfterDelay",
+      "n": 10000,
+      "old": {
+        "interval_ns": [
+          58502000,
+          58312000,
+          58503000,
+          58953000,
+          58538000
+        ],
+        "median_ns": 58503000,
+        "callbacks_per_second": 170914
+      },
+      "new": {
+        "interval_ns": [
+          3140000,
+          3274000,
+          3427000,
+          3088000,
+          3053000
+        ],
+        "median_ns": 3140000,
+        "callbacks_per_second": 3184395
+      },
+      "speedup": 18.631529
+    },
+    {
+      "tier": "vm",
+      "callback": "cbAfterDelay",
+      "n": 100000,
+      "old": {
+        "interval_ns": [
+          9617354000,
+          9450559000,
+          9478482000,
+          9549093000,
+          9347198000
+        ],
+        "median_ns": 9478482000,
+        "callbacks_per_second": 10550
+      },
+      "new": {
+        "interval_ns": [
+          32767000,
+          33438000,
+          31626000,
+          31907000,
+          31290000
+        ],
+        "median_ns": 31907000,
+        "callbacks_per_second": 3134077
+      },
+      "speedup": 297.06591
+    },
+    {
+      "tier": "vm",
+      "callback": "cbValueChange",
+      "n": 1000,
+      "old": {
+        "interval_ns": [
+          315000,
+          359000,
+          343000,
+          366000,
+          368000
+        ],
+        "median_ns": 359000,
+        "callbacks_per_second": 2782730
+      },
+      "new": {
+        "interval_ns": [
+          345000,
+          296000,
+          342000,
+          369000,
+          368000
+        ],
+        "median_ns": 345000,
+        "callbacks_per_second": 2895652
+      },
+      "speedup": 1.04058
+    },
+    {
+      "tier": "vm",
+      "callback": "cbValueChange",
+      "n": 10000,
+      "old": {
+        "interval_ns": [
+          3053000,
+          3039000,
+          3015000,
+          3207000,
+          2962000
+        ],
+        "median_ns": 3039000,
+        "callbacks_per_second": 3290227
+      },
+      "new": {
+        "interval_ns": [
+          3271000,
+          3301000,
+          3008000,
+          3182000,
+          3269000
+        ],
+        "median_ns": 3269000,
+        "callbacks_per_second": 3058734
+      },
+      "speedup": 0.929642
+    },
+    {
+      "tier": "vm",
+      "callback": "cbValueChange",
+      "n": 100000,
+      "old": {
+        "interval_ns": [
+          30602000,
+          30640000,
+          30923000,
+          34422000,
+          30472000
+        ],
+        "median_ns": 30640000,
+        "callbacks_per_second": 3263675
+      },
+      "new": {
+        "interval_ns": [
+          32118000,
+          31013000,
+          31045000,
+          34171000,
+          30704000
+        ],
+        "median_ns": 31045000,
+        "callbacks_per_second": 3221098
+      },
+      "speedup": 0.986954
+    },
+    {
+      "tier": "native",
+      "callback": "cbAfterDelay",
+      "n": 1000,
+      "old": {
+        "interval_ns": [
+          612000,
+          599000,
+          650000,
+          655000,
+          656000
+        ],
+        "median_ns": 650000,
+        "callbacks_per_second": 1536923
+      },
+      "new": {
+        "interval_ns": [
+          317000,
+          297000,
+          312000,
+          309000,
+          305000
+        ],
+        "median_ns": 309000,
+        "callbacks_per_second": 3233010
+      },
+      "speedup": 2.10356
+    },
+    {
+      "tier": "native",
+      "callback": "cbAfterDelay",
+      "n": 10000,
+      "old": {
+        "interval_ns": [
+          55768000,
+          55745000,
+          55514000,
+          56067000,
+          55644000
+        ],
+        "median_ns": 55745000,
+        "callbacks_per_second": 179370
+      },
+      "new": {
+        "interval_ns": [
+          3022000,
+          3298000,
+          3209000,
+          3004000,
+          2979000
+        ],
+        "median_ns": 3022000,
+        "callbacks_per_second": 3308736
+      },
+      "speedup": 18.446393
+    },
+    {
+      "tier": "native",
+      "callback": "cbAfterDelay",
+      "n": 100000,
+      "old": {
+        "interval_ns": [
+          9406954000,
+          9435955000,
+          9410430000,
+          9456146000,
+          10692970000
+        ],
+        "median_ns": 9435955000,
+        "callbacks_per_second": 10598
+      },
+      "new": {
+        "interval_ns": [
+          32784000,
+          33243000,
+          32123000,
+          31579000,
+          31705000
+        ],
+        "median_ns": 32123000,
+        "callbacks_per_second": 3113003
+      },
+      "speedup": 293.744513
+    },
+    {
+      "tier": "native",
+      "callback": "cbValueChange",
+      "n": 1000,
+      "old": {
+        "interval_ns": [
+          354000,
+          295000,
+          342000,
+          324000,
+          292000
+        ],
+        "median_ns": 324000,
+        "callbacks_per_second": 3083333
+      },
+      "new": {
+        "interval_ns": [
+          293000,
+          292000,
+          294000,
+          348000,
+          349000
+        ],
+        "median_ns": 294000,
+        "callbacks_per_second": 3397959
+      },
+      "speedup": 1.102041
+    },
+    {
+      "tier": "native",
+      "callback": "cbValueChange",
+      "n": 10000,
+      "old": {
+        "interval_ns": [
+          3259000,
+          3292000,
+          2969000,
+          2972000,
+          3269000
+        ],
+        "median_ns": 3259000,
+        "callbacks_per_second": 3068119
+      },
+      "new": {
+        "interval_ns": [
+          2922000,
+          3193000,
+          2979000,
+          3541000,
+          3306000
+        ],
+        "median_ns": 3193000,
+        "callbacks_per_second": 3131538
+      },
+      "speedup": 1.02067
+    },
+    {
+      "tier": "native",
+      "callback": "cbValueChange",
+      "n": 100000,
+      "old": {
+        "interval_ns": [
+          32354000,
+          30588000,
+          30846000,
+          32218000,
+          30978000
+        ],
+        "median_ns": 30978000,
+        "callbacks_per_second": 3228065
+      },
+      "new": {
+        "interval_ns": [
+          30767000,
+          32415000,
+          30831000,
+          31511000,
+          30975000
+        ],
+        "median_ns": 30975000,
+        "callbacks_per_second": 3228378
+      },
+      "speedup": 1.000097
+    }
+  ]
+}
