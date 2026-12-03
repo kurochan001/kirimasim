@@ -1598,6 +1598,8 @@ private:
     /// The implicit continuous assignments of a child's port connections
     /// (4.9.6, SIR_SPEC.md 3.5).
     void lowerPorts(const ast::InstanceSymbol& child);
+    void setProgramOutputOwner(const ast::InstanceSymbol& child, const ast::PortSymbol& port,
+                               std::size_t first);
     /// The pull on an input port of `child` left unconnected where
     /// `unconnected_drive is in effect (22.9, VALUE_SEMANTICS.md 5.3); a
     /// variable port is not pulled (UNSPECIFIED_BEHAVIOR.md N10).

@@ -2159,11 +2159,7 @@ void Lowerer::lowerPorts(const ast::InstanceSymbol& child) {
                 break;
             case ast::ArgumentDirection::Ref: report(ps.location, "ref port"); break;
         }
-        // A program port is a program-scope object (24.3.2); its implicit
-        // assignment executes in that instance's reactive set as well.
-        if (design_.processes.size() > before &&
-            design_.instance(instanceIds_.at(&child)).kind == sir::InstanceKind::Program)
-            design_.processes[before].instance = instanceIds_.at(&child);
+        setProgramOutputOwner(child, ps, before);
         const auto& outer = *outputPlace(ext);
         const auto& innerType = internal->as<ast::ValueSymbol>().getType();
         const bool converting =
@@ -2176,6 +2172,16 @@ void Lowerer::lowerPorts(const ast::InstanceSymbol& child) {
                                               outputPlace(ext), loc(sl)});
         }
     }
+}
+
+// The design drives an input connection, including propagation after an NBA
+// before program initials run. A program drives its output in Reactive (4.9.6, 24.3.2).
+void Lowerer::setProgramOutputOwner(const ast::InstanceSymbol& child, const ast::PortSymbol& port,
+                                    std::size_t first) {
+    if (port.direction != ast::ArgumentDirection::Out || first >= design_.processes.size()) return;
+    const auto id = instanceIds_.at(&child);
+    if (design_.instance(id).kind == sir::InstanceKind::Program)
+        design_.processes[first].instance = id;
 }
 
 void Lowerer::lowerPortExpression(const ast::InstanceSymbol& child, const ast::PortSymbol& ps,
@@ -2206,9 +2212,7 @@ void Lowerer::lowerPortExpression(const ast::InstanceSymbol& child, const ast::P
             break;
         case ast::ArgumentDirection::Ref: report(ps.location, "ref port"); break;
     }
-    if (design_.processes.size() > before &&
-        design_.instance(instanceIds_.at(&child)).kind == sir::InstanceKind::Program)
-        design_.processes[before].instance = instanceIds_.at(&child);
+    setProgramOutputOwner(child, ps, before);
 }
 
 void Lowerer::lowerStructPort(const ast::InstanceSymbol& child, const ast::PortSymbol& ps,
@@ -2240,11 +2244,7 @@ void Lowerer::lowerStructPort(const ast::InstanceSymbol& child, const ast::PortS
         case ast::ArgumentDirection::InOut: report(ps.location, "inout port"); break;
         case ast::ArgumentDirection::Ref: report(ps.location, "ref port"); break;
     }
-    // A program port's implicit assignment runs in the program's reactive
-    // set (24.3.2), as for the other ports.
-    if (design_.processes.size() > before &&
-        design_.instance(instanceIds_.at(&child)).kind == sir::InstanceKind::Program)
-        design_.processes[before].instance = instanceIds_.at(&child);
+    setProgramOutputOwner(child, ps, before);
 }
 
 void Lowerer::pullUnconnected(const ast::InstanceSymbol& child, const ast::PortSymbol& ps) {

@@ -112,7 +112,15 @@ def main():
         if ran.returncode or len(rows) != 2:
             raise AssertionError(f"program instance metadata: {ran.returncode}\n{ran.stdout}\n{ran.stderr}")
         check_endings(simulator, tmp)
-    print(f"program CLI: 15 illegal-input checks, 2 instance identities and {len(ENDINGS)} endings checked")
+        ports = Path(__file__).with_name("program_input_region.sv").resolve()
+        for tier in ("vm", "native"):
+            ran = bounded_run.run([simulator, f"--tier={tier}", ports], cwd=tmp, timeout=30)
+            markers = ["aggregate and expression inputs settled", "selected inputs settled"]
+            if (ran.returncode or sorted(ran.stdout.splitlines()) != markers
+                    or "kirimasim: info: finish at 3 ns" not in ran.stderr):
+                raise AssertionError(f"program input propagation ({tier}): {ran.returncode}\n"
+                                     f"{ran.stdout}\n{ran.stderr}")
+    print(f"program CLI: 15 illegal-input checks, 2 instance identities, {len(ENDINGS)} endings and both input propagation tiers checked")
     return 0
 
 
