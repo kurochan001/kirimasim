@@ -2,7 +2,7 @@
 
 [日本語](p5-plan.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-02. Base `8edb3e31` (0.4.0 and the Lyra records of 2026-12-01). Written at the maintainer's request on the day the maintainer started P5. Status: **approved on 2026-12-02** ([decisions](#decisions)): the plan as P5's breakdown (item 1) and items 3 to 16 as recommended. Item 2, the licence of the pinned uvm-core, is the maintainer's own task and stays open. For items 9, 11, 12 and 13 what is approved is how the choice is made; each choice comes back for approval. The text below is kept as it was reviewed, so it still speaks of proposals. It gathers what is already approved for P5 and breaks each milestone into work items, deliverables, stops and measurements. Items marked *approved* keep their approval and their source. This note changes nothing under `docs/spec/`, in `CLAUDE.md`, in the code or in the tests.
+Date: 2026-12-02. Base `8edb3e31` (0.4.0 and the Lyra records of 2026-12-01). Written at the maintainer's request on the day the maintainer started P5. Status: **approved on 2026-12-02** ([decisions](#decisions)): the plan as P5's breakdown (item 1) and items 3 to 16 as recommended. On 2026-12-03 the maintainer approved item 2 for external testing with uvm-core 2020.3.1. For items 9, 11, 12 and 13 what is approved is how the choice is made; each choice comes back for approval. The text below is kept as it was reviewed, so it still speaks of proposals. It gathers what is already approved for P5 and breaks each milestone into work items, deliverables, stops and measurements. Items marked *approved* keep their approval and their source. This note changes nothing under `docs/spec/`, in `CLAUDE.md`, in the code or in the tests.
 
 ![P5 milestones in order, with what each delivers, the decision each needs, and the work beside them.](../diagrams/p5-milestones.svg)
 
@@ -96,7 +96,7 @@ Each milestone below gives its scope (approved), its work, the specifications it
 
 1. **Baseline.** Pull `main`, read GitHub CI for a green run on the head, run the full `python3 tools/local_ci.py` once and keep its summary.
 2. **Repeat the runs on the head.** The ten probes and the stage 0 run, then the 31 short-set tests of all seven stages, at seeds 1 and 73 with `-DUVM_NO_DPI`. Record them under `docs/measurements/<date>/`, beside the first record of 2026-11-29.
-3. **Bring-up note.** `docs/notes/p5-uvm-bringup.md` and `.ja.md`: the pin by the fields of kirimasim-uvm-tests' `third_party/uvm.lock` (uvm-core, tag `2020.3.1`, commit `78c06547a2a0a29b3dc9dcafae62b75b2ff61544`, Apache-2.0 as the lock file records it, 326 files, the SHA-256 of their content), links to the stages and short sets, how the suite runs against a local build with its runner `tools/run_kirimasim.py`, and the licence line left as "to be confirmed by the maintainer".
+3. **Bring-up note.** `docs/notes/p5-uvm-bringup.md` and `.ja.md`: the pin by the fields of kirimasim-uvm-tests' `third_party/uvm.lock` (uvm-core, tag `2020.3.1`, commit `78c06547a2a0a29b3dc9dcafae62b75b2ff61544`, Apache-2.0 as the lock file records it, 326 files, the SHA-256 of their content), links to the stages and short sets, how the suite runs against a local build with its runner `tools/run_kirimasim.py`, and the maintainer’s approval for external test use.
 4. **Ledger of blockers by stage,** in the bring-up note: for each stage, the first diagnostic that its short set meets on the head, with the mechanism, the clause and the matrix that covers it. A row that is fixed moves to a history list.
 5. **Static-reach matrix.** A generator in `tools/` (place of the construct × what reaches it × kind of static member), written anew, with mutants and with `--check` registered in CTest. The cells that run go to `tests/suite/`. The cells where static storage reaches an unsupported construct end with code 2; that is kirimasim's own rule, so they are checked in `tests/cli/` (TEST_SUITE: diagnostics of unsupported constructs are not suite tests). The unsupported construct is a parameter of the generator's table: when it becomes supported, the table switches to another, and that change of existing expected values goes in a commit of its own.
 6. **Counting the human checks.** The key for completed checks in `docs/counts.json` and in `tools/readme_counts.py` (T5), and the share per milestone of [section 6](#human-checks), so that the count is recorded from P5.1 on.
@@ -340,12 +340,12 @@ The shares and the number done are kept in `docs/counts.json` (`human_checks`), 
 
 "おすすめで" approves the item it answers and nothing else.
 
-**Approved on 2026-12-02:** items 1 and 3 to 16, as recommended. Item 2 stays with the maintainer.
+**Approved on 2026-12-02:** items 1 and 3 to 16, as recommended. The maintainer approved item 2 for external testing the next day.
 
 | # | Decision | Recommended | Needed by |
 | --- | --- | --- | --- |
 | 1 | This plan as P5's breakdown, with its links in the roadmap, the README, the guide and the work order | Approve | Now |
-| 2 | The licence of the pinned uvm-core, from its `LICENSE.txt` and `NOTICE.txt` | The maintainer reads and records it | P5.0 |
+| 2 | The licence of the pinned uvm-core, from its `LICENSE.txt` and `NOTICE.txt` | External test use approved on 2026-12-03. [Approval record](p5-uvm-bringup.md#the-pinned-library) | P5.0 |
 | 3 | When the first blocker proposal starts | Right after P5.0's note and matrix land | P5.0 |
 | 4 | Item 4 of the P5.0 proposal (one diagnostic per unsupported declaration) | Write its proposal now, with the two measurements | P5.0 |
 | 5 | The share of the 145 checks ([section 6](#human-checks)) | The rule by chapter, with the rest spread evenly | P5.0 |
@@ -368,7 +368,7 @@ The shares and the number done are kept in `docs/counts.json` (`human_checks`), 
 In this order; stop at each **Stop**. The rules of the [work order](../../HANDOFF.md) and of CLAUDE.md hold.
 
 1. Baseline: pull `main`, read `gh run list` for the head, run the full `python3 tools/local_ci.py`, and report its summary.
-2. P5.0 work items 2 to 5 (T2 of the work order). **Stop:** the licence line is for the maintainer.
+2. P5.0 work items 2 to 5 (T2 of the work order). External test use of the pin was approved under decision 2.
 3. P5.0 work item 6: the key for the count, and the table of section 6 filled with numbers. **Stop** for the approval of the share.
 4. The proposal for item 4 of the P5.0 proposal, with its two measurements. **Stop.**
 5. When the maintainer says: the proposal for the first blocker, an associative array indexed by a class handle (7.8.3, at `src/base/uvm_policy.svh:51:19`), with the rule, the one place and the matrix. **Stop.**
@@ -383,4 +383,4 @@ In this order; stop at each **Stop**. The rules of the [work order](../../HANDOF
 
 ## Approvals this note needs
 
-The items of [section 8](#decisions): items 1 and 3 to 16 were approved on 2026-12-02, and item 2 stays open. Nothing under `docs/spec/` changes with this note; each specification of [section 5](#specs) changes through the proposal of its milestone.
+The items of [section 8](#decisions): items 1 and 3 to 16 were approved on 2026-12-02, and item 2 was approved for external testing on 2026-12-03. Nothing under `docs/spec/` changes with this note; each specification of [section 5](#specs) changes through the proposal of its milestone.

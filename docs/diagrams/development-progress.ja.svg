@@ -32,7 +32,7 @@
   <path d="M24 170h632" stroke="#bdccce"/>
   <text x="26" y="196" class="id">P5.0</text>
   <text x="151" y="196" class="name">UVM の棚卸し</text>
-  <text x="654" y="196" class="status" text-anchor="end">ライセンス確認待ち</text>
+  <text x="654" y="196" class="status" text-anchor="end">外部テスト利用を承認</text>
   <path d="M24 207h632" stroke="#dce4e4"/>
   <text x="26" y="232" class="id">P5.1</text>
   <text x="151" y="232" class="name">最小 UVM</text>

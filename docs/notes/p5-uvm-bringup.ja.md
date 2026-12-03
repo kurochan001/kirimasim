@@ -16,7 +16,7 @@ kirimasim は UVM ライブラリを同梱も取得もリンクもしません�
 | ロックファイルが記録するライセンス | Apache-2.0 |
 | ファイル数と中身の SHA-256 | 326、`82e9ce0de0d8dfcae0fcc68a9115b5f3c79859af78443b88a4d754ffd918fb2b` |
 
-**ライセンスの確認：** 保守者が、固定したコミットのライブラリの `LICENSE.txt` と `NOTICE.txt` から確認する（未確認）。それまで、上のライセンスはロックファイルの記録にすぎません。kirimasim はライブラリを同梱もリンクもしないので、`THIRD_PARTY_NOTICES.md` は変わりません。ライブラリをコミットするならそれが変わり、先に承認が要ります。
+2026-12-03、保守者は Apache-2.0 の Accellera uvm-core 2020.3.1 を、現在の運用どおり外部テスト用のライブラリとして使うことを承認しました。ライブラリ本体を kirimasim に同梱する場合は別途承認が必要です。 [LICENSE.txt](https://github.com/accellera-official/uvm-core/blob/78c06547a2a0a29b3dc9dcafae62b75b2ff61544/LICENSE.txt) · [NOTICE.txt](https://github.com/accellera-official/uvm-core/blob/78c06547a2a0a29b3dc9dcafae62b75b2ff61544/NOTICE.txt)
 
 ## ビルドに対してテスト集を流す
 

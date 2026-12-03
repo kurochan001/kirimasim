@@ -16,7 +16,7 @@ kirimasim does not bundle, fetch or link the UVM library. The suite [kirimasim-u
 | Licence, as the lock file records it | Apache-2.0 |
 | Files and the SHA-256 of their content | 326, `82e9ce0de0d8dfcae0fcc68a9115b5f3c79859af78443b88a4d754ffd918fb2b` |
 
-**Licence review:** to be confirmed by the maintainer, from `LICENSE.txt` and `NOTICE.txt` of the library at the pinned commit. Until then the licence above is only what the lock file records. Since kirimasim neither bundles nor links the library, `THIRD_PARTY_NOTICES.md` does not change; committing the library would change that and needs approval first.
+On 2026-12-03 the maintainer approved Accellera uvm-core 2020.3.1 under Apache-2.0 for use as an external test library under the existing arrangement. Bundling it with kirimasim requires separate approval. [LICENSE.txt](https://github.com/accellera-official/uvm-core/blob/78c06547a2a0a29b3dc9dcafae62b75b2ff61544/LICENSE.txt) · [NOTICE.txt](https://github.com/accellera-official/uvm-core/blob/78c06547a2a0a29b3dc9dcafae62b75b2ff61544/NOTICE.txt)
 
 ## Running the suite against a build
 

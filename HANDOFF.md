@@ -12,7 +12,7 @@ When this file and a rule differ, the rule holds: [CLAUDE.md](CLAUDE.md), [AI_PO
 
 **2026-12-01:** the maintainer judged P4 complete. T6 and T4's report at P4 exit are in the [exit record](docs/notes/p4-exit.md); the rest of this work order is unchanged.
 
-**2026-12-02:** the maintainer started P5. The [P5 plan](docs/notes/p5-plan.md) (approved on 2026-12-02: items 1 and 3 to 16 of its decisions as recommended; item 2, the licence review, stays with the maintainer) breaks P5 into work items and lists the first tasks in its [section 9](docs/notes/p5-plan.md#work-order); T2 below is its step P5.0 and comes first. T1 is done (P10 M1 is on `main`), T6 is done (P4's exit), and T5's CHANGELOG lines are in 0.4.0. The rules of this file still hold.
+**2026-12-02:** the maintainer started P5. The [P5 plan](docs/notes/p5-plan.md) (approved on 2026-12-02: items 1 and 3 to 16 of its decisions as recommended, with item 2 approved for external testing the next day) breaks P5 into work items and lists the first tasks in its [section 9](docs/notes/p5-plan.md#work-order); T2 below is its step P5.0 and comes first. T1 is done (P10 M1 is on `main`), T6 is done (P4's exit), and T5's CHANGELOG lines are in 0.4.0. The rules of this file still hold.
 
 **2026-12-02:** the maintainer approved patching slang through a fork while fixes wait for upstream ([proposal](docs/notes/slang-fork-proposal.md), all decisions as recommended). CLAUDE.md, "Patches to slang", holds the rules; the [ledger](docs/notes/slang-patches.md) is empty. Stop and ask before the first patch, before a patch enters the pin, and before each pin update.
 
@@ -68,7 +68,7 @@ Work on one task at a time. The order below is the recommended one; the maintain
   1. Repeat the ten probes and the stage 0 run on a build of the head, and record the results beside the first record.
   2. Write `docs/notes/p5-uvm-bringup.md` with its Japanese version: the pin by the fields of the lock file, links to the stages and short sets, how the suite is run against a local build, and the ledger of blockers by stage with its first row.
   3. Turn the probes into a generated matrix in `tests/suite/` (place of the construct × what reaches it × kind of static member), with its generator in `tools/`, written anew, by the rules of TEST_SUITE for generators and with mutants.
-- **Stop:** the licence review is a person's. Leave its line in the note as "to be confirmed by the maintainer"; do not write that it was done.
+- The maintainer approved the pinned library for external testing on 2026-12-03. [Approval record](docs/notes/p5-uvm-bringup.md#the-pinned-library)
 - **Not approved, do not start:** reporting several unsupported declarations in one run (item 4 of the proposal), and fetching the library in the nightly workflow.
 - **Next, only when the maintainer says:** the first blocker is an associative array indexed by a class handle (1800-2023 7.8.3), at `src/base/uvm_policy.svh:51:19` of the pinned library. Write a proposal first (the rule, the one place that implements it, the matrix), then stop.
 
@@ -116,7 +116,6 @@ Write the measurement plan below and submit it for review.
 ## 4. What only the maintainer can do
 
 - Read CLI.md 2.8 as it was written out.
-- Review the licence of the pinned UVM library from its `LICENSE.txt` and `NOTICE.txt`.
 - Approve the RUNTIME_ABI diff of T1, and each proposal of T2 and T5.
 - Decide when the first UVM blocker and pillars 1 and 2 start.
 - Approve the [P12 plan](docs/notes/p12-code-coverage-plan.md) for code coverage of the design (added 2026-11-30). Its place was chosen the same day: M1 after P4's exit and P8 M1, with P10 M2a; M2 right after it; M3 to M5 beside P5, before P7's final tuning.
