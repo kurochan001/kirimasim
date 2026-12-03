@@ -130,6 +130,11 @@ TEST(ConstraintProblem, DistWeightsTheValuesItHolds) {
         ones += (*v)[0];
     }
     expectNear(ones, n, 3.0 / 4);
+
+    // With both weights zero, no value is legal (18.5.3).
+    b.p.nodes[w1].value = 0;
+    b.p.nodes[w3].value = 0;
+    EXPECT_FALSE(chooseExact(b.p, rng));
 }
 
 TEST(ConstraintProblem, SoftItemsYieldToHardOnesAndToHigherRanks) {

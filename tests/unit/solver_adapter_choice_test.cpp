@@ -131,13 +131,10 @@ TEST(SolverChoice, DistWeightsItsRangesAndSolveBeforeChoosesFirst) {
     dist.kind = Kind::Operation;
     dist.op = CO::Dist;
     dist.width = 1;
-    dist.operands = {x,
-                     b.constant(32, 0),
-                     b.constant(32, 9),
-                     b.constant(32, 1),
-                     b.constant(32, 1000000),
-                     b.constant(32, 1000009),
-                     b.constant(32, 3)};
+    const auto lowWeight = b.constant(32, 1), highWeight = b.constant(32, 3);
+    dist.operands = {x,         b.constant(32, 0),       b.constant(32, 9),
+                     lowWeight, b.constant(32, 1000000), b.constant(32, 1000009),
+                     highWeight};
     dist.spread = {1, 1};
     b.require(b.add(dist));
     Rng rng{2026};
@@ -149,6 +146,10 @@ TEST(SolverChoice, DistWeightsItsRangesAndSolveBeforeChoosesFirst) {
         high += v >= 1000000;
     }
     expectNear(high, n, 3.0 / 4);
+
+    b.p.nodes[lowWeight].value = 0;
+    b.p.nodes[highWeight].value = 0;
+    EXPECT_EQ(chooseWithSolver(b.p, rng, *solver).status, SolverChoice::Status::Contradiction);
     // 18.5.10 with a wide b: a -> (b == 0), solve a before b: a == 1 with 1/2.
     Builder s;
     const auto a = s.variable(1);

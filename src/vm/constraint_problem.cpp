@@ -144,10 +144,11 @@ std::uint64_t evaluateNode(const ConstraintProblem& p, std::uint32_t i,
                 break;
             }
             case CO::Dist: {
-                // A distribution holds when the value is in one of its
-                // ranges (18.5.3); the weights act in the choice only.
+                // A value needs a positive weight from at least one matching
+                // item, including when ranges overlap (18.5.3).
                 for (std::size_t k = 1; k + 2 < n.operands.size() && r == 0; k += 3)
-                    r = in(operand(0), operand(k), operand(k + 1), operandNode(0));
+                    r = operand(k + 2) != 0 &&
+                        in(operand(0), operand(k), operand(k + 1), operandNode(0));
                 break;
             }
         }
@@ -572,9 +573,15 @@ private:
             const auto lo = terms_[n.operands[k]];
             const auto hi = terms_[n.operands[k + 1]];
             const auto le = s ? sa::Operator::SignedLessEqual : sa::Operator::UnsignedLessEqual;
-            const auto in =
-                s_.apply(sa::Operator::BoolAnd, std::array{s_.apply(le, std::array{lo, x}),
-                                                           s_.apply(le, std::array{x, hi})});
+            auto in = s_.apply(sa::Operator::BoolAnd, std::array{s_.apply(le, std::array{lo, x}),
+                                                                 s_.apply(le, std::array{x, hi})});
+            if (n.op == CO::Dist) {
+                const auto weight = n.operands[k + 2];
+                const auto positive =
+                    s_.apply(sa::Operator::NotEqual,
+                             std::array{terms_[weight], s_.constant(p_.nodes[weight].width, 0)});
+                in = s_.apply(sa::Operator::BoolAnd, std::array{in, positive});
+            }
             any = any ? s_.apply(sa::Operator::BoolOr, std::array{*any, in}) : in;
         }
         return any ? *any : s_.apply(sa::Operator::NotEqual, std::array{x, x});
