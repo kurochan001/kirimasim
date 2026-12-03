@@ -160,6 +160,10 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
                             bad(where,
                                 "a comparison needs two operands of one width and gives u2<1>");
                         break;
+                    case CO::CheckedState:
+                        if (n != 2 || !a || !b || a->type != e.type || !condition(b->type))
+                            bad(where, "checked state needs its typed value and a u2<1> validity");
+                        break;
                     case CO::BoolAnd:
                     case CO::BoolOr:
                     case CO::Implies:

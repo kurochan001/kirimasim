@@ -115,7 +115,7 @@ ENUM_ITEMS(ConstraintOp, ENUM_VALUE(Add), ENUM_VALUE(Sub), ENUM_VALUE(Mul), ENUM
            ENUM_VALUE(Lt), ENUM_VALUE(Le), ENUM_VALUE(Gt), ENUM_VALUE(Ge), ENUM_VALUE(BoolAnd),
            ENUM_VALUE(BoolOr), ENUM_VALUE(BoolNot), ENUM_VALUE(Implies), ENUM_VALUE(Conditional),
            ENUM_VALUE(Extract), ENUM_VALUE(Concat), ENUM_VALUE(ZeroExtend), ENUM_VALUE(SignExtend),
-           ENUM_VALUE(Inside), ENUM_VALUE(Dist))
+           ENUM_VALUE(Inside), ENUM_VALUE(Dist), ENUM_VALUE(CheckedState))
 ENUM_ITEMS(ErrorOrigin, ENUM_VALUE(Explicit), ENUM_VALUE(DefaultAssertion))
 ENUM_ITEMS(TypeKind, ENUM_VALUE(Void), ENUM_VALUE(U2), ENUM_VALUE(S2), ENUM_VALUE(U4),
            ENUM_VALUE(S4), ENUM_VALUE(Real), ENUM_VALUE(ShortReal), ENUM_VALUE(String),

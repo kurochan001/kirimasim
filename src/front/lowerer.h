@@ -302,9 +302,12 @@ public:
         std::uint32_t field;
         const ast::ForeachConstraint* loop = nullptr;
         const ast::ElementSelectExpression* selection = nullptr;
-        std::vector<const ast::Expression*> receivers;  ///< Receivers in dereference order.
+        std::vector<const ast::Expression*> checks;  ///< Checked receivers and selects, inside out.
         std::uint32_t validField = sir::kNone;
     };
+    std::pair<Val, Val> captureCheckedState(const ast::Expression& expr,
+                                            std::span<const ast::Expression* const> checks,
+                                            slang::SourceLocation sl);
     void captureLoopState(const StateField& state, sir::ClassId owner, const Val& object,
                           slang::SourceLocation sl);
     /// How the names of a constraint resolve, and where its rows go.
@@ -317,14 +320,21 @@ public:
         /// class's blocks and in `randomize() with` inside its methods, not
         /// in `obj.randomize() with`, whose object is named through thisVar.
         bool implicitThis = true;
-        std::vector<const ast::Symbol*> variables;      ///< Variables: std::randomize's.
-        std::vector<const ast::Expression*> arguments;  ///< Inline, Variables: state operands.
+        std::vector<const ast::Symbol*> variables;  ///< Variables: std::randomize's.
+        struct Argument {
+            const ast::Expression* expr;
+            std::vector<const ast::Expression*> checks;
+        };
+        std::vector<Argument> arguments;  ///< Inline, Variables: state operands.
+        std::uint32_t argumentCount = 0;
         std::vector<sir::ConstraintOrder> orders;
         std::vector<const ast::ForeachConstraint*> loops;
         std::vector<sir::ConstraintLoop> loopPaths;
         std::vector<StateField> inlineStates;
         std::uint32_t softs = 0;  ///< Soft items so far, their priorities (18.5.13).
     };
+    void captureStateArguments(const ConstraintScope& scope, std::vector<sir::Operand>& operands,
+                               slang::SourceLocation sl);
     /// What a name in a constraint is: a field path from the randomized
     /// object (through rand handles) or the k-th variable of std::randomize.
     struct ConstraintName {

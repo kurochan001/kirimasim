@@ -860,6 +860,7 @@ enum class ConstraintOp : std::uint8_t {
     SignExtend,
     Inside,
     Dist,
+    CheckedState,  ///< Captured state and its one-bit validity (18.5.12).
 };
 
 /// A row of the design's table of constraint expressions (SIR_SPEC.md 5.11).

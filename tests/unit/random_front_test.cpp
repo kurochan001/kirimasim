@@ -260,6 +260,35 @@ endmodule
     EXPECT_TRUE(std::any_of(first.begin(), first.end(), [](const s::ConstraintExpr* r) {
         return r->kind == Kind::Random && r->index == 1;
     }));
+
+    // An external class property can be null. Both kinds of call snapshot
+    // its presence separately from the value, preserving both sides of ||.
+    auto guards = compile(R"(
+class column; bit filled; endclass
+class entry; rand bit flag; endclass
+module top;
+  column col;
+  entry e = new;
+  bit active;
+  initial begin
+    void'(e.randomize() with { if (col.filled || active) flag == 1; });
+    void'(std::randomize(active) with { if (col.filled || active) active == 1; });
+  end
+endmodule
+)");
+    ASSERT_TRUE(guards.success) << guards.diagnostics << guards.verifyErrors;
+    unsigned checked = 0, disjunctions = 0;
+    for (const auto& r : guards.design().constraintExprs) {
+        if (r.kind != Kind::Operation) continue;
+        if (r.op == CO::CheckedState) {
+            ASSERT_EQ(r.operands.size(), 2U);
+            EXPECT_EQ(row(guards.design(), r.operands[1]).type, s::u2(1));
+            ++checked;
+        }
+        if (r.op == CO::BoolOr) ++disjunctions;
+    }
+    EXPECT_EQ(checked, 2U);
+    EXPECT_EQ(disjunctions, 2U);
 }
 
 TEST(RandomFront, OutOfSliceConstructsAreReportedOnlyWhereRandomizationIsReached) {

@@ -1103,6 +1103,20 @@ TEST(ClassSir, DesignsWithoutRandomizationWriteNoConstraintFields) {
 
 TEST(ClassSir, ConstraintTablesRejectMalformedRows) {
     {
+        RandomFixture f;
+        ConstraintExpr snapshot;
+        snapshot.kind = ConstraintExpr::Kind::Operation;
+        snapshot.op = ConstraintOp::CheckedState;
+        snapshot.type = u2(8);
+        snapshot.operands = {ConstraintExprId{0}, ConstraintExprId{1}};
+        const auto id = f.row(snapshot);
+        EXPECT_NE(errors(f.d).find("u2<1> validity"), std::string::npos);
+        f.d.constraintExprs[id.index()].operands[1] = ConstraintExprId{2};
+        EXPECT_EQ(errors(f.d), "");
+        f.d.constraintExprs[id.index()].type = u2(2);
+        EXPECT_NE(errors(f.d).find("typed value"), std::string::npos);
+    }
+    {
         RandomFixture f;  // An operand that is not an earlier row.
         f.d.constraintExprs[2].operands[1] = ConstraintExprId{5};
         EXPECT_NE(errors(f.d).find("earlier rows"), std::string::npos) << errors(f.d);

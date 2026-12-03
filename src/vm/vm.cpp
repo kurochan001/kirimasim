@@ -4,6 +4,7 @@
 #include "kirimasim/vm/vm.h"
 #include "ordinary_reference.h"
 
+#include "constraint_guard.h"
 #include "constraint_problem.h"
 #include "event_temporaries.h"
 #include "event_transfers.h"
@@ -76,6 +77,35 @@ using kernel::W4;
 using sir::Op;
 using sir::Operand;
 using Environment = detail::ActivationEnvironment;
+
+// Track the known operands while binding. Class constraints also fold state
+// nodes in place as before; variable constraints keep their original graph.
+std::uint32_t appendConstraintNode(detail::ConstraintProblem& problem, detail::ConstraintNode n,
+                                   std::vector<bool>& isKnown, std::vector<std::uint64_t>& known,
+                                   bool fold) {
+    problem.nodes.push_back(std::move(n));
+    const auto at = static_cast<std::uint32_t>(problem.nodes.size() - 1);
+    const auto& made = problem.nodes[at];
+    bool value = made.kind == detail::ConstraintNode::Kind::Constant;
+    if (made.kind == detail::ConstraintNode::Kind::Operation) {
+        value = true;
+        for (const auto o : made.operands)
+            value = value && isKnown[o];
+    }
+    isKnown.push_back(value);
+    known.push_back(0);
+    if (value)
+        known[at] = made.kind == detail::ConstraintNode::Kind::Constant
+                        ? made.value
+                        : detail::evaluateNode(problem, at, known);
+    if (value && fold) {
+        auto& folded = problem.nodes[at];
+        folded.kind = detail::ConstraintNode::Kind::Constant;
+        folded.value = known[at];
+        folded.operands.clear();
+    }
+    return at;
+}
 struct StorageFailure {
     kernel::ActivationError error;
 };
@@ -7069,6 +7099,7 @@ private:
         // the sizes of the random arrays are its variables, and an item
         // that reads an element of one or lies in a loop is left out.
         std::string error;
+        bool invalidAccess = false, failedGuard = false;
         struct Size {
             Array array;
             std::uint32_t variable;
@@ -7107,28 +7138,7 @@ private:
                     }
                 }
             const auto node = [&](detail::ConstraintNode n) {
-                problem.nodes.push_back(std::move(n));
-                const auto at = static_cast<std::uint32_t>(problem.nodes.size() - 1);
-                const auto& made = problem.nodes[at];
-                bool value = made.kind == detail::ConstraintNode::Kind::Constant;
-                if (made.kind == detail::ConstraintNode::Kind::Operation) {
-                    value = true;
-                    for (const auto o : made.operands)
-                        value = value && isKnown[o];
-                }
-                isKnown.push_back(value);
-                known.push_back(0);
-                if (value)
-                    known[at] = made.kind == detail::ConstraintNode::Kind::Constant
-                                    ? made.value
-                                    : detail::evaluateNode(problem, at, known);
-                if (value) {
-                    auto& folded = problem.nodes[at];
-                    folded.kind = detail::ConstraintNode::Kind::Constant;
-                    folded.value = known[at];
-                    folded.operands.clear();
-                }
-                return at;
+                return appendConstraintNode(problem, std::move(n), isKnown, known, true);
             };
             const auto constantNode = [&](sir::Type type, std::uint64_t v) {
                 detail::ConstraintNode n;
@@ -7139,6 +7149,7 @@ private:
             };
             const auto twoState = [&](W4 w, std::uint64_t& v) {
                 if (w.b != 0) {
+                    invalidAccess = true;
                     error = "a value of the state in a constraint has x or z bits (18.3) "
                             "[kirima-constraint-unknown]";
                     return false;
@@ -7157,6 +7168,7 @@ private:
                     const auto handle = detail::localObject(heap_, type, w[0]);
                     if (!objectStatus(f, in, handle.error)) return false;
                     if (handle.value == kernel::ObjectToken{}) {
+                        invalidAccess = true;
                         error = "a constraint reads through a rand handle that is null";
                         return false;
                     }
@@ -7198,6 +7210,10 @@ private:
                         break;
                     }
                     case RK::Loop:
+                        if (first && row.index >= loops.size()) {
+                            leftOut = true;
+                            return {};
+                        }
                         made =
                             constantNode(row.type, static_cast<std::uint32_t>(loops.at(row.index)));
                         break;
@@ -7294,6 +7310,7 @@ private:
                         if (!sizeOf(at, info.value.identity, fieldId, n)) return std::nullopt;
                         const auto pos = position(field, i, n);
                         if (!pos) {
+                            invalidAccess = true;
                             error = "a constraint selects an element at index " +
                                     std::to_string(i) + ", outside its array (18.5.7.1)";
                             return std::nullopt;
@@ -7303,6 +7320,7 @@ private:
                                 self(self, context, identity, row.operands[1], loops);
                             if (!present) return std::nullopt;
                             if (!isKnown[*present] || known[*present] == 0) {
+                                invalidAccess = isKnown[*present];
                                 error =
                                     isKnown[*present]
                                         ? "a constraint reads through a null class handle"
@@ -7332,6 +7350,16 @@ private:
                     }
                     case RK::Slot: error = "a slot in a constraint"; return std::nullopt;
                     case RK::Operation: {
+                        if (detail::isGuardedOperation(row.op)) {
+                            const auto child = [&](sir::ConstraintExprId operand) {
+                                return self(self, context, identity, operand, loops);
+                            };
+                            made = detail::bindGuardedOperation(d_, id, child, node, isKnown, known,
+                                                                invalidAccess, leftOut, failedGuard,
+                                                                error);
+                            if (!made) return {};
+                            break;
+                        }
                         detail::ConstraintNode n;
                         n.kind = detail::ConstraintNode::Kind::Operation;
                         n.op = row.op;
@@ -7368,11 +7396,32 @@ private:
                         pending.pop_back();
                         if (!seen.insert(id.index()).second) continue;
                         const auto& row = d_.constraintExprs[id.index()];
+                        if (row.kind == sir::ConstraintExpr::Kind::Operation &&
+                            row.op == sir::ConstraintOp::Implies) {
+                            // A false guard cannot require a size from its body.
+                            // An element or loop index can first be known in phase two.
+                            leftOut = false;
+                            const auto guard = bind(bind, context, identity, row.operands[0], {});
+                            if (guard && isKnown[*guard] && known[*guard] == 0) continue;
+                            if (!guard && !invalidAccess && !leftOut) return false;
+                            if (!guard && invalidAccess) {
+                                invalidAccess = false;
+                                error.clear();
+                                continue;
+                            }
+                            leftOut = false;
+                        }
                         if (row.kind == sir::ConstraintExpr::Kind::Size) {
                             const bool iterated = std::any_of(
                                 item.loops.begin(), item.loops.end(),
                                 [&](const auto& loop) { return loop.path == row.path; });
-                            if (!iterated && !bind(bind, context, identity, id, {})) return false;
+                            if (!iterated && !bind(bind, context, identity, id, {})) {
+                                // Discovery cannot decide whether an enclosing
+                                // iterated guard will read through this receiver.
+                                if (!invalidAccess) return false;
+                                invalidAccess = false;
+                                error.clear();
+                            }
                         }
                         deferred = deferred || row.kind == sir::ConstraintExpr::Kind::Element;
                         pending.insert(pending.end(), row.operands.begin(), row.operands.end());
@@ -7398,33 +7447,12 @@ private:
                 for (;;) {
                     for (std::size_t k = 0; k < at.size(); ++k)
                         indices[k] = indexAt(*loopFields[k], at[k]);
-                    auto expr = item.expr;
-                    bool skip = false;
                     leftOut = false;
-                    for (;;) {
-                        const auto& row = d_.constraintExprs[expr.index()];
-                        if (row.kind != sir::ConstraintExpr::Kind::Operation ||
-                            row.op != sir::ConstraintOp::Implies)
-                            break;
-                        const auto guard = bind(bind, context, identity, row.operands[0], indices);
-                        if (!guard) {
-                            if (leftOut) break;
-                            return false;
-                        }
-                        if (!isKnown[*guard]) break;
-                        if ((known[*guard] & 1) == 0) {
-                            skip = true;
-                            break;
-                        }
-                        expr = row.operands[1];
-                    }
-                    if (!skip) {
-                        const auto n = bind(bind, context, identity, expr, indices);
-                        if (!n) {
-                            if (!leftOut) return false;
-                        } else {
-                            problem.items.push_back({*n, item.soft, (level << 32) | item.priority});
-                        }
+                    const auto n = bind(bind, context, identity, item.expr, indices);
+                    if (!n) {
+                        if (!leftOut) return false;
+                    } else {
+                        problem.items.push_back({*n, item.soft, (level << 32) | item.priority});
                     }
                     std::size_t k = at.size();
                     while (k > 0) {
@@ -7481,6 +7509,7 @@ private:
             return true;
         };
         const auto failed = [&]() {
+            if (failedGuard) return invalidGuardFailure(f, in, "randomize()");
             if (error.empty()) return Exit::Error;  // Reported by the heap.
             designError(f, in, error);
             return Exit::Error;
@@ -7667,6 +7696,17 @@ private:
         return Exit::Ret;
     }
 
+    Exit invalidGuardFailure(Frame& f, const sir::Instr& in, std::string_view call) {
+        const auto message = std::string(call) + " cannot evaluate a constraint guard";
+        if (options_.randomizeFailError) {
+            designError(f, in, message + " [kirima-randomize-failed]");
+            return Exit::Error;
+        }
+        warnOnce(in, message + "; it returns 0 and changes no variable [kirima-randomize-failed]");
+        temp(in.result) = {0, 0};
+        return Exit::Ret;
+    }
+
     /// randomize.vars (SIR_SPEC.md 5.11): std::randomize(v...) with {...}
     /// (18.12). The referenced variables are the random ones, chosen as
     /// randomize() chooses, from the process's generator; each is written
@@ -7685,9 +7725,11 @@ private:
             problem.variables.push_back({t.width, sir::isSigned(t)});
         std::string error;
         std::map<std::uint32_t, std::uint32_t> bound;
+        bool invalidAccess = false, failedGuard = false, deferred = false;
+        std::vector<bool> isKnown;
+        std::vector<std::uint64_t> known;
         const auto node = [&](detail::ConstraintNode n) {
-            problem.nodes.push_back(std::move(n));
-            return static_cast<std::uint32_t>(problem.nodes.size() - 1);
+            return appendConstraintNode(problem, std::move(n), isKnown, known, false);
         };
         const auto bind = [&](auto& self,
                               sir::ConstraintExprId id) -> std::optional<std::uint32_t> {
@@ -7711,6 +7753,7 @@ private:
                 case RK::Argument: {
                     const W4 w = value(ops[first + row.index]);
                     if (w.b != 0) {
+                        invalidAccess = true;
                         error = "a value of the state in a constraint has x or z bits (18.3) "
                                 "[kirima-constraint-unknown]";
                         return std::nullopt;
@@ -7723,6 +7766,16 @@ private:
                     n.variable = row.index;
                     break;
                 case RK::Operation:
+                    if (detail::isGuardedOperation(row.op)) {
+                        const auto child = [&](sir::ConstraintExprId operand) {
+                            return self(self, operand);
+                        };
+                        const auto result = detail::bindGuardedOperation(
+                            d_, id, child, node, isKnown, known, invalidAccess, deferred,
+                            failedGuard, error);
+                        if (result) bound.emplace(id.index(), *result);
+                        return result;
+                    }
                     n.kind = detail::ConstraintNode::Kind::Operation;
                     n.op = row.op;
                     n.index = row.index;
@@ -7769,6 +7822,7 @@ private:
                 problem.orders.push_back({problem.nodes[*a].variable, problem.nodes[*b].variable});
         }
         if (!ok) {
+            if (failedGuard) return invalidGuardFailure(f, in, "std::randomize()");
             designError(f, in, error);
             return Exit::Error;
         }

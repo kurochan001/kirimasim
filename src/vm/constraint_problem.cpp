@@ -134,6 +134,7 @@ std::uint64_t evaluateNode(const ConstraintProblem& p, std::uint32_t i,
                     r = (w >= 64 ? 0 : r << w) | operand(k);
                 }
                 break;
+            case CO::CheckedState:  // The binder has checked validity before solving.
             case CO::ZeroExtend: r = operand(0); break;
             case CO::SignExtend:
                 r = static_cast<std::uint64_t>(signedValue(operand(0), operandNode(0).width));
@@ -641,6 +642,7 @@ private:
                 return from == n.width ? a(0)
                                        : s_.extend(a(0), n.width - from, n.op == CO::SignExtend);
             }
+            case CO::CheckedState: return a(0);
             case CO::Inside: return bit(range(n, 2), n.width);
             case CO::Dist: return bit(range(n, 3), n.width);
         }

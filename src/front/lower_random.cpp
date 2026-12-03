@@ -32,6 +32,25 @@ bool sequenceArray(const ast::Type& type) {
     return base.kind == ast::SymbolKind::FixedSizeUnpackedArrayType ||
            base.kind == ast::SymbolKind::DynamicArrayType || base.isQueue();
 }
+// Only reads that can be invalid need a presence bit. Check inner reads
+// before evaluating the object or selector that uses their result.
+std::vector<const ast::Expression*> checkedAccesses(const ast::Expression& expr) {
+    std::vector<const ast::Expression*> checks;
+    auto visitor = ast::makeVisitor(
+        [&](auto& self, const ast::MemberAccessExpression& access) {
+            self.visitDefault(access);
+            const auto* property = access.member.as_if<ast::ClassPropertySymbol>();
+            if (property && property->lifetime != ast::VariableLifetime::Static)
+                checks.push_back(&access);
+        },
+        [&](auto& self, const ast::ElementSelectExpression& select) {
+            self.visitDefault(select);
+            if (sequenceArray(*select.value().type) || select.value().type->isIntegral())
+                checks.push_back(&select);
+        });
+    expr.visit(visitor);
+    return checks;
+}
 }  // namespace
 
 void Lowerer::reportConstraintUnsupported(slang::SourceLocation sl, std::string_view what) {
@@ -469,16 +488,92 @@ void Lowerer::lowerRandomMethodBody(RandomMethod kind, sir::ClassId owner,
                 captureLoopState(state, c, self(), sl);
                 continue;
             }
-            const auto value = coerce(lowerExpr(*state.expr), type, sl);
-            emitVoid(Op::ObjectWrite, {Operand::classField({c, state.field}), self().op, value.op},
+            const auto [value, valid] = captureCheckedState(*state.expr, state.checks, sl);
+            emitVoid(Op::ObjectWrite,
+                     {Operand::classField({c, state.field}), self().op, coerce(value, type, sl).op},
                      sl);
+            if (state.validField != sir::kNone)
+                emitVoid(Op::ObjectWrite,
+                         {Operand::classField({c, state.validField}), self().op, valid.op}, sl);
         }
+    }
+}
+
+std::pair<Val, Val> Lowerer::captureCheckedState(const ast::Expression& expr,
+                                                 std::span<const ast::Expression* const> checks,
+                                                 slang::SourceLocation sl) {
+    const auto bit = sir::u2(1);
+    if (checks.empty()) return {lowerExpr(expr), Val{}};
+    const auto missing = newBlock(), join = newBlock();
+    // Preserve bindings for an enclosing foreach. Each receiver and index is
+    // evaluated once, also when more than one access is nested.
+    struct RestoreBindings {
+        decltype(substitutions_)& bindings;
+        decltype(substitutions_) previous;
+        ~RestoreBindings() { bindings = std::move(previous); }
+    } restore{substitutions_, substitutions_};
+    const auto bind = [&](const ast::Expression& term) {
+        const auto value = lowerExpr(term);
+        substitutions_.insert_or_assign(&term, value);
+        return value;
+    };
+    const auto check = [&](const Val& condition) {
+        const auto next = newBlock();
+        terminate(Op::BrIf,
+                  {coerce(condition, bit, sl).op, Operand::block(next), Operand::block(missing)},
+                  sl);
+        setBlock(next);
+    };
+    for (const auto* access : checks) {
+        if (access->kind == ast::ExpressionKind::MemberAccess) {
+            const auto handle = bind(access->as<ast::MemberAccessExpression>().value());
+            check(emit(Op::Ne, bit, {handle.op, constant(handle.type, 0).op}, sl));
+            continue;
+        }
+        const auto& select = access->as<ast::ElementSelectExpression>();
+        const auto& array = select.value();
+        const auto& type = array.type->getCanonicalType();
+        const auto index = bind(select.selector());
+        // One extra bit preserves the order of both signed and unsigned
+        // selectors, including a negative index of a descending fixed array.
+        const auto common = sir::s2(std::max<std::uint32_t>(65, index.type.width + 1));
+        const auto position = coerce(index, common, sl);
+        if (sir::isFourState(index.type))
+            check(compareValues(Op::Ceq, index, coerce(position, index.type, sl), sl));
+        if (type.isIntegral() || type.kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
+            const auto range = type.getFixedRange();
+            const auto bound = [&](std::int32_t n) {
+                return coerce(constant(sir::s2(32), static_cast<std::uint32_t>(n)), common, sl);
+            };
+            check(compareValues(Op::Ge, position, bound(std::min(range.left, range.right)), sl));
+            check(compareValues(Op::Le, position, bound(std::max(range.left, range.right)), sl));
+        } else {
+            const auto size = emit(Op::ContainerSize, sir::u2(64), {bind(array).op}, sl);
+            check(compareValues(Op::Ge, position, constant(common, 0), sl));
+            check(compareValues(Op::Lt, position, coerce(size, common, sl), sl));
+        }
+    }
+    const auto value = lowerExpr(expr);
+    const auto saved = blockParam(join, value.type), present = blockParam(join, bit);
+    terminate(Op::Br, {Operand::block(join, 2), value.op, constant(bit, 1).op}, sl);
+    setBlock(missing);
+    terminate(Op::Br, {Operand::block(join, 2), constant(value.type, 0).op, constant(bit, 0).op},
+              sl);
+    setBlock(join);
+    return {saved, present};
+}
+
+void Lowerer::captureStateArguments(const ConstraintScope& scope, std::vector<Operand>& operands,
+                                    slang::SourceLocation sl) {
+    for (const auto& argument : scope.arguments) {
+        const auto [value, valid] = captureCheckedState(*argument.expr, argument.checks, sl);
+        operands.push_back(coerce(value, typeOf(*argument.expr->type, sl), sl).op);
+        if (!argument.checks.empty()) operands.push_back(valid.op);
     }
 }
 
 void Lowerer::captureLoopState(const StateField& state, sir::ClassId c, const Val& object,
                                slang::SourceLocation sl) {
-    const auto type = design_.classes[c.index()].fields[state.field].type;
     const auto& array = state.selection ? state.selection->value() : state.loop->arrayRef;
     const auto& arrayType = array.type->getCanonicalType();
     const auto range = arrayType.kind == ast::SymbolKind::FixedSizeUnpackedArrayType
@@ -494,8 +589,8 @@ void Lowerer::captureLoopState(const StateField& state, sir::ClassId c, const Va
         return emit(Op::ObjectRef, sir::refType(queue.detail), {field, object.op}, sl);
     };
     const auto ref = emptyQueue(state.field);
-    const auto valid = state.receivers.empty() ? std::optional<Val>{}
-                                               : std::optional{emptyQueue(state.validField)};
+    const auto valid =
+        state.checks.empty() ? std::optional<Val>{} : std::optional{emptyQueue(state.validField)};
     countUp(
         constant(indexType, 0), count,
         [&](const Val& pos) {
@@ -518,30 +613,9 @@ void Lowerer::captureLoopState(const StateField& state, sir::ClassId c, const Va
                     emitVoid(Op::QueuePushBack,
                              {Operand::typeRow(queue.type.detail), queue.op, value.op}, sl);
                 };
-                // Snapshot only accessible values. A null in a skipped iteration must
-                // never cause a property read. Binding checks the flag if that row is used.
-                if (valid) {
-                    const auto missing = newBlock(), next = newBlock();
-                    for (const auto* receiver : state.receivers) {
-                        const auto handle = lowerExpr(*receiver);
-                        const auto present =
-                            emit(Op::Ne, sir::u2(1), {handle.op, constant(handle.type, 0).op}, sl);
-                        const auto read = newBlock();
-                        terminate(Op::BrIf,
-                                  {present.op, Operand::block(read), Operand::block(missing)}, sl);
-                        setBlock(read);
-                    }
-                    push(ref, lowerExpr(*state.expr));
-                    push(*valid, constant(sir::u2(1), 1));
-                    jump(next, sl);
-                    setBlock(missing);
-                    push(ref, constant(design_.types[type.detail.index()].value, 0));
-                    push(*valid, constant(sir::u2(1), 0));
-                    jump(next, sl);
-                    setBlock(next);
-                } else {
-                    push(ref, lowerExpr(*state.expr));
-                }
+                const auto [value, present] = captureCheckedState(*state.expr, state.checks, sl);
+                push(ref, value);
+                if (valid) push(*valid, present);
             } catch (...) {
                 if (state.selection) substitutions_.erase(&state.selection->selector());
                 throw;
@@ -768,6 +842,7 @@ Row Lowerer::stateRow(const ast::Expression& e, ConstraintScope& scope) {
             return convertRow(design_, addRow(design_, std::move(row)), type);
         }
     }
+    auto checks = checkedAccesses(e);
     const auto loopIndex = loopRead(e, scope);
     if (scope.kind == ConstraintScope::Kind::Class ||
         (loopIndex && scope.kind == ConstraintScope::Kind::Inline)) {
@@ -792,30 +867,26 @@ Row Lowerer::stateRow(const ast::Expression& e, ConstraintScope& scope) {
         // state array's member by its own index and use the selector row at bind time.
         const ast::ElementSelectExpression* selection = nullptr;
         const auto* base = &e;
-        std::vector<const ast::Expression*> receivers;
-        while (base->kind == ast::ExpressionKind::MemberAccess) {
-            const auto& access = base->as<ast::MemberAccessExpression>();
-            base = &access.value();
-            if (access.member.kind == ast::SymbolKind::ClassProperty &&
-                access.member.as<ast::ClassPropertySymbol>().lifetime !=
-                    ast::VariableLifetime::Static)
-                receivers.push_back(base);
-        }
+        while (base->kind == ast::ExpressionKind::MemberAccess)
+            base = &base->as<ast::MemberAccessExpression>().value();
         if (loop && base->kind == ast::ExpressionKind::ElementSelect) {
             const auto& select = base->as<ast::ElementSelectExpression>();
             if (sequenceArray(*select.value().type) && !loopRead(select.value(), scope))
                 selection = &select;
         }
         std::uint32_t validField = sir::kNone;
-        if (!selection) receivers.clear();
-        if (!receivers.empty()) {
-            std::reverse(receivers.begin(), receivers.end());
+        if (!checks.empty()) {
             validField = static_cast<std::uint32_t>(fields.size());
             const auto name = fields[field].name + "$valid";
-            fields.push_back({name, sequenceBufferType(sir::u2(1)), {}, sir::kNone, false, false});
+            fields.push_back({name,
+                              loop ? sequenceBufferType(sir::u2(1)) : sir::u2(1),
+                              {},
+                              sir::kNone,
+                              false,
+                              false});
         }
         states.push_back(
-            {&e, scope.thisVar, field, loop, selection, std::move(receivers), validField});
+            {&e, scope.thisVar, field, loop, selection, std::move(checks), validField});
         sir::ConstraintExpr row;
         row.kind = RowKind::Field;
         row.type = type;
@@ -852,17 +923,49 @@ Row Lowerer::stateRow(const ast::Expression& e, ConstraintScope& scope) {
                 row.operands.push_back(addRow(design_, std::move(valid)));
             }
         }
-        return addRow(design_, std::move(row));
+        const auto value = addRow(design_, std::move(row));
+        if (loopIndex || validField == sir::kNone) return value;
+        sir::ConstraintExpr presence;
+        presence.kind = RowKind::Field;
+        presence.type = sir::u2(1);
+        presence.path = {{scope.owner, validField}};
+        return operation(design_, CO::CheckedState, type,
+                         {value, addRow(design_, std::move(presence))});
     }
     sir::ConstraintExpr row;  // An extra operand of the instruction.
     row.kind = RowKind::Argument;
     row.type = type;
-    row.index = static_cast<std::uint32_t>(scope.arguments.size());
-    scope.arguments.push_back(&e);
-    return addRow(design_, std::move(row));
+    row.index = scope.argumentCount++;
+    const auto value = addRow(design_, std::move(row));
+    scope.arguments.push_back({&e, std::move(checks)});
+    if (scope.arguments.back().checks.empty()) return value;
+    sir::ConstraintExpr presence;
+    presence.kind = RowKind::Argument;
+    presence.type = sir::u2(1);
+    presence.index = scope.argumentCount++;
+    return operation(design_, CO::CheckedState, type,
+                     {value, addRow(design_, std::move(presence))});
 }
 
 Row Lowerer::conditionRow(const ast::Expression& e, ConstraintScope& scope) {
+    // The guard sifter must see a decisive operand even when the other
+    // operand reads an invalid piece of state (18.5.12, Figure 18-3).
+    if (e.kind == ast::ExpressionKind::BinaryOp) {
+        const auto& binary = e.as<ast::BinaryExpression>();
+        if (binary.op == ast::BinaryOperator::LogicalAnd ||
+            binary.op == ast::BinaryOperator::LogicalOr) {
+            const auto op = binary.op == ast::BinaryOperator::LogicalAnd ? CO::BoolAnd : CO::BoolOr;
+            return operation(
+                design_, op, sir::u2(1),
+                {conditionRow(binary.left(), scope), conditionRow(binary.right(), scope)});
+        }
+    }
+    if (e.kind == ast::ExpressionKind::UnaryOp) {
+        const auto& unary = e.as<ast::UnaryExpression>();
+        if (unary.op == ast::UnaryOperator::LogicalNot)
+            return operation(design_, CO::BoolNot, sir::u2(1),
+                             {conditionRow(unary.operand(), scope)});
+    }
     const auto r = constraintRow(e, scope);
     const auto t = rowType(design_, r);
     if (t == sir::u2(1)) return r;
@@ -923,8 +1026,27 @@ Row Lowerer::constraintRow(const ast::Expression& e, ConstraintScope& scope) {
             }
         }
     }
-    if (!readsRandom(e, scope) && (!loop || e.kind == ast::ExpressionKind::MemberAccess))
-        return stateRow(e, scope);
+    if (!readsRandom(e, scope) && (!loop || e.kind == ast::ExpressionKind::MemberAccess)) {
+        // Preserve a conditional choice inside, for example, a comparison
+        // used as a guard. A snapshot of both arms would check an unused read.
+        bool conditionalRead = false;
+        if ((e.kind == ast::ExpressionKind::BinaryOp || e.kind == ast::ExpressionKind::UnaryOp ||
+             e.kind == ast::ExpressionKind::Conversion ||
+             e.kind == ast::ExpressionKind::ConditionalOp) &&
+            !checkedAccesses(e).empty()) {
+            auto findChoice = ast::makeVisitor(
+                [&](auto&, const ast::ConditionalExpression&) { conditionalRead = true; },
+                [&](auto& self, const ast::BinaryExpression& b) {
+                    if (b.op == ast::BinaryOperator::LogicalAnd ||
+                        b.op == ast::BinaryOperator::LogicalOr)
+                        conditionalRead = true;
+                    else
+                        self.visitDefault(b);
+                });
+            e.visit(findChoice);
+        }
+        if (!conditionalRead) return stateRow(e, scope);
+    }
     if (const auto name = constraintName(e, scope); name && name->random) {
         if (!sir::isIntegral(name->type) || name->type.width == 0)
             constraintUnsupported(sl, "a random variable of this type in an expression");
@@ -1446,8 +1568,7 @@ std::optional<Val> Lowerer::lowerRandomize(const ast::CallExpression& call,
             for (const auto& state : scope.inlineStates)
                 captureLoopState(state, owner, object, sl);
             // The caller's values, taken after pre_randomize (18.6.2).
-            for (const auto* argument : scope.arguments)
-                ops.push_back(coerce(lowerExpr(*argument), typeOf(*argument->type, sl), sl).op);
+            captureStateArguments(scope, ops, sl);
         }
         const auto result = emit(Op::Randomize, sir::s2(32), std::move(ops), sl);
         // post_randomize only after a success (18.6.2).
@@ -1508,8 +1629,7 @@ std::optional<Val> Lowerer::lowerRandomize(const ast::CallExpression& call,
     d.constraintSets.push_back(std::move(set));
     std::vector<Operand> ops{Operand::constraintSet(setId)};
     ops.insert(ops.end(), refs.begin(), refs.end());
-    for (const auto* argument : scope.arguments)
-        ops.push_back(coerce(lowerExpr(*argument), typeOf(*argument->type, sl), sl).op);
+    captureStateArguments(scope, ops, sl);
     return coerce(emit(Op::RandomizeVars, sir::s2(32), std::move(ops), sl), rt, sl);
 }
 
