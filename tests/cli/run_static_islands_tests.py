@@ -231,7 +231,8 @@ endmodule
                 assert output == expected and stats == vm_stats
     heap = Path(__file__).resolve().parents[1] / "context/designs/variable_site_heap.sv"
     expected = run(exe, work, "--tier=vm", "--state=2", "--stats=json", heap)
-    checked = run(exe, work, "--tier-check", "--state=2", "--stats=json", heap)
+    checked = run(exe, work, "--tier-check", "--state=2", "--stats=json",
+                  f"--cache-dir={work}/site-cache", heap)
     assert checked.stdout == expected.stdout
     assert checked.stdout.splitlines()[0] == "final 64 64"
 
