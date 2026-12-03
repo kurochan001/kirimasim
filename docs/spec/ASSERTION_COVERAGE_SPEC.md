@@ -29,4 +29,6 @@ Not written yet (to be written in the phase the priority table gives).
 
 ## The JSON format of coverage
 
-Not written yet (to be written in the phase the priority table gives).
+### Merging functional coverage (approved 2026-12-04)
+
+Merging adds hit counts for matching points of compatible designs and definition versions. A displayed score is recomputed from those sums with the original thresholds and weights. In particular two hits in different runs can satisfy one bin with a threshold of two.
