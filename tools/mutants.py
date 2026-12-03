@@ -3245,6 +3245,9 @@ MUTANTS = [
      "                        if (binding->ended) {\n",
      "                        if (true) {\n"),
     # Semaphores and mailboxes (docs/notes/p5-semaphore-mailbox-proposal.md).
+    ("vm: a negative semaphore get passes its key-count check", "src/vm/vm.cpp",
+     "                        if (count < 0) {\n                            designError(f, in, \"negative semaphore key count\");",
+     "                        if (false) {\n                            designError(f, in, \"negative semaphore key count\");"),
     ("vm: a semaphore serves a later get before a waiting one", "src/vm/vm.cpp",
      "                        if (state->waiters.empty() && state->keys >= count) {\n",
      "                        if (state->keys >= count) {\n"),

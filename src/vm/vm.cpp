@@ -6037,6 +6037,12 @@ private:
                         if (state == nullptr) return Exit::Error;
                         const auto count = static_cast<std::int32_t>(
                             ops.size() > 1 ? static_cast<std::uint32_t>(value(ops[1]).a) : 0);
+                        if ((in.op == Op::SemaphorePut || in.op == Op::SemaphoreTryget) &&
+                            count < 0) {
+                            if (in.op == Op::SemaphoreTryget) temp(in.result) = {};
+                            designError(f, in, "negative semaphore key count");
+                            return Exit::Error;
+                        }
                         if (in.op == Op::SemaphoreNew)
                             state->keys = count;
                         else if (in.op == Op::SemaphorePut) {
@@ -6061,6 +6067,10 @@ private:
                         if (state == nullptr) return Exit::Error;
                         const auto count =
                             static_cast<std::int32_t>(static_cast<std::uint32_t>(value(ops[1]).a));
+                        if (count < 0) {
+                            designError(f, in, "negative semaphore key count");
+                            return Exit::Error;
+                        }
                         resumeAt(f) = ops[2].asBlock();
                         if (state->waiters.empty() && state->keys >= count) {
                             state->keys -= count;

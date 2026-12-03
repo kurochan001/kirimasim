@@ -359,6 +359,11 @@ add_test(NAME cli/process_class
         $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/process_class PROPERTIES LABELS Cli)
 
+add_test(NAME cli/semaphore_key_count
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_semaphore_key_count_tests.py
+        $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/semaphore_key_count PROPERTIES LABELS Cli)
+
 add_test(NAME cli/process_self_receiver
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_process_self_receiver_tests.py
         $<TARGET_FILE:kirimasim>)
