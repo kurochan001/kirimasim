@@ -1,0 +1,272 @@
+{
+  "comparison": "Prototype context handoff, resume and yield",
+  "boost_version": "1.92.0",
+  "units": "ns per round trip",
+  "round_trips_per_series": 20000,
+  "series_per_process": 5,
+  "warmup_blocks": 1,
+  "timed_blocks": 5,
+  "probe_sha256": {
+    "timing.cpp": "201d57194c7f8b14dac331176e1d806214e0b299fb16d6eca78a358df0985110",
+    "fiber.cpp": "16719890ddf4c1ed034014b2fd251b85b380cab0aa7df4679929b8c1e353069b",
+    "fiber.h": "d489a6436e08f1fb4ec15662cb122b48152ab577f90af266da56b74238f1b783",
+    "switch.S": "78796e86eb640aa6f14451b69273a6accda72cfda4be4cdbca32562c991f9f8a",
+    "host.cpp": "d87882b66994bc183cf67651b68248ff8a0823a627077e4e62eda5a74c1d61aa",
+    "foreign.c": "5822697e85b6c62c746a072d2260a52fed7167e5eb8e6f649f9db3d021ed22a8",
+    "bench.py": "badec55ef7a23a4fa0f641b32174a5df13b7102a4946697e3e614323bbc2254e",
+    "handoff.cpp": "27f9af7241ec6588dc2081d7cc2fd0281a74f6ef35b9dc0eb7c7893671e6d0bd",
+    "boost-roundtrip.cpp": "401da78f56c336d147f9f9eeea203963bbf279f47a4977fc3d95b965c1713c06"
+  },
+  "platforms": [
+    {
+      "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+      "medians_ns": {
+        "own": 18.9,
+        "boost": 26.1,
+        "thread": 129.5
+      },
+      "block_medians_ns_including_warmup": [
+        {
+          "implementation": "own",
+          "block": 0,
+          "median_ns": 37.9
+        },
+        {
+          "implementation": "boost",
+          "block": 0,
+          "median_ns": 47.3
+        },
+        {
+          "implementation": "thread",
+          "block": 0,
+          "median_ns": 233.8
+        },
+        {
+          "implementation": "own",
+          "block": 1,
+          "median_ns": 28.9
+        },
+        {
+          "implementation": "thread",
+          "block": 1,
+          "median_ns": 152.3
+        },
+        {
+          "implementation": "boost",
+          "block": 1,
+          "median_ns": 31.0
+        },
+        {
+          "implementation": "thread",
+          "block": 2,
+          "median_ns": 175.9
+        },
+        {
+          "implementation": "own",
+          "block": 2,
+          "median_ns": 19.9
+        },
+        {
+          "implementation": "boost",
+          "block": 2,
+          "median_ns": 26.4
+        },
+        {
+          "implementation": "thread",
+          "block": 3,
+          "median_ns": 125.9
+        },
+        {
+          "implementation": "boost",
+          "block": 3,
+          "median_ns": 26.1
+        },
+        {
+          "implementation": "own",
+          "block": 3,
+          "median_ns": 18.9
+        },
+        {
+          "implementation": "boost",
+          "block": 4,
+          "median_ns": 26.1
+        },
+        {
+          "implementation": "thread",
+          "block": 4,
+          "median_ns": 124.0
+        },
+        {
+          "implementation": "own",
+          "block": 4,
+          "median_ns": 17.9
+        },
+        {
+          "implementation": "boost",
+          "block": 5,
+          "median_ns": 25.1
+        },
+        {
+          "implementation": "own",
+          "block": 5,
+          "median_ns": 18.8
+        },
+        {
+          "implementation": "thread",
+          "block": 5,
+          "median_ns": 129.5
+        }
+      ],
+      "own_context_probe": {
+        "release": {
+          "kernel_archive": "release",
+          "build": 0,
+          "run": 0
+        },
+        "ubsan": {
+          "kernel_archive": "ubsan",
+          "build": 0,
+          "run": 0
+        },
+        "asan": {
+          "kernel_archive": "asan",
+          "build": 0,
+          "run": 0
+        },
+        "tsan": {
+          "kernel_archive": "release",
+          "build": 0,
+          "run": 0
+        }
+      }
+    },
+    {
+      "platform": "Linux-6.8.0-147-generic-aarch64-with-glibc2.39",
+      "medians_ns": {
+        "own": 18.8,
+        "boost": 32.3,
+        "thread": 294.6
+      },
+      "block_medians_ns_including_warmup": [
+        {
+          "implementation": "own",
+          "block": 0,
+          "median_ns": 18.0
+        },
+        {
+          "implementation": "boost",
+          "block": 0,
+          "median_ns": 31.5
+        },
+        {
+          "implementation": "thread",
+          "block": 0,
+          "median_ns": 283.0
+        },
+        {
+          "implementation": "own",
+          "block": 1,
+          "median_ns": 18.1
+        },
+        {
+          "implementation": "thread",
+          "block": 1,
+          "median_ns": 292.4
+        },
+        {
+          "implementation": "boost",
+          "block": 1,
+          "median_ns": 32.1
+        },
+        {
+          "implementation": "thread",
+          "block": 2,
+          "median_ns": 357.2
+        },
+        {
+          "implementation": "own",
+          "block": 2,
+          "median_ns": 18.8
+        },
+        {
+          "implementation": "boost",
+          "block": 2,
+          "median_ns": 32.3
+        },
+        {
+          "implementation": "thread",
+          "block": 3,
+          "median_ns": 429.5
+        },
+        {
+          "implementation": "boost",
+          "block": 3,
+          "median_ns": 32.3
+        },
+        {
+          "implementation": "own",
+          "block": 3,
+          "median_ns": 18.7
+        },
+        {
+          "implementation": "boost",
+          "block": 4,
+          "median_ns": 32.3
+        },
+        {
+          "implementation": "thread",
+          "block": 4,
+          "median_ns": 294.6
+        },
+        {
+          "implementation": "own",
+          "block": 4,
+          "median_ns": 18.9
+        },
+        {
+          "implementation": "boost",
+          "block": 5,
+          "median_ns": 32.6
+        },
+        {
+          "implementation": "own",
+          "block": 5,
+          "median_ns": 18.8
+        },
+        {
+          "implementation": "thread",
+          "block": 5,
+          "median_ns": 284.8
+        }
+      ],
+      "own_context_probe": {
+        "release": {
+          "kernel_archive": "release",
+          "build": 0,
+          "run": 0
+        },
+        "ubsan": {
+          "kernel_archive": "release",
+          "build": 0,
+          "run": 0
+        },
+        "asan": {
+          "kernel_archive": "release",
+          "build": 0,
+          "run": 0
+        },
+        "tsan": {
+          "kernel_archive": "release",
+          "build": 0,
+          "run": 66
+        }
+      }
+    }
+  ],
+  "x86_64": {
+    "sysv_assembly": "cross-assembled",
+    "executed": false
+  },
+  "linux_tsan_empty_control_exit": 66,
+  "sv_context_resume_thread_executed": false
+}
