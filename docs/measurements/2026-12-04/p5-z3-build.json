@@ -1,0 +1,68 @@
+{
+  "commit": "430d19e697e2ec9bad79ff210d41b4a7a5fcfa3e",
+  "jobs": 8,
+  "preset": "Release",
+  "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+  "os": "27.2.1",
+  "cpu": "Apple M5 Max",
+  "repetitions": [
+    {
+      "repetition": 1,
+      "configure_seconds": 2.5966538329957984,
+      "compile_and_archive_seconds": 100.71449208300328,
+      "peak_process_rss_mib": 559.515625,
+      "archive_bytes": 94809032,
+      "archive_sha256": "45253cb0348e41c34c0f28f01bbe80b26878b61e7118b6ea8d8b70febe19860d"
+    },
+    {
+      "repetition": 2,
+      "configure_seconds": 2.5939157500106376,
+      "compile_and_archive_seconds": 102.38135741700535,
+      "peak_process_rss_mib": 559.375,
+      "archive_bytes": 94809032,
+      "archive_sha256": "441f1acea04867a38de51c88909536885d09030c6f872c9fb0cf2f89dae2b191"
+    },
+    {
+      "repetition": 3,
+      "configure_seconds": 2.5943175829888787,
+      "compile_and_archive_seconds": 101.57521279100911,
+      "peak_process_rss_mib": 557.296875,
+      "archive_bytes": 94809032,
+      "archive_sha256": "223ad033324b524fb1d7f60f1921369ff3dc9e87cb8974c2cb67068cf9f2e04f"
+    },
+    {
+      "repetition": 4,
+      "configure_seconds": 2.598917374998564,
+      "compile_and_archive_seconds": 103.8005850839836,
+      "peak_process_rss_mib": 559.6875,
+      "archive_bytes": 94809032,
+      "archive_sha256": "4122ab01b463029d0dc46924cffbce7747444b521142585196f40d8cfb6d4de4"
+    },
+    {
+      "repetition": 5,
+      "configure_seconds": 2.5612177079892717,
+      "compile_and_archive_seconds": 100.74634366700775,
+      "peak_process_rss_mib": 556.765625,
+      "archive_bytes": 94809032,
+      "archive_sha256": "934f62501aa47ced067a42cdd9ae1ccf8655b62566a242f3ac6a45f17058486d"
+    }
+  ],
+  "median_seconds": 101.57521279100911,
+  "median_peak_rss_mib": 559.375,
+  "generator": "Ninja",
+  "build_target": "libz3",
+  "archive": "libz3.a",
+  "fresh_build_directories": 5,
+  "z3_use_lib_gmp": false,
+  "measurement_command": [
+    "/usr/bin/time",
+    "-lp",
+    "cmake",
+    "--build",
+    "<build>",
+    "--target",
+    "libz3",
+    "--parallel",
+    "8"
+  ]
+}

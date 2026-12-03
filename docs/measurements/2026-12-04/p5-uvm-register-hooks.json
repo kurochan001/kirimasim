@@ -1,0 +1,145 @@
+{
+  "kirimasim": "82056b45da299f3f1e3d12b4ee5a5501801322c0",
+  "external_suite": "2e7f084d248097f4588d5344562db880d651eacb",
+  "uvm": "2020.3.1",
+  "uvm_revision": "78c06547a2a0a29b3dc9dcafae62b75b2ff61544",
+  "cases": {
+    "official": {
+      "file": "test_field_public_rand_value_accepts_a_writable_constraint_without_predicting_the_mirror.sv",
+      "sha256": "79589030863fcfb89fe7961dc753a49c837232f4bcd0e94e112e6049050b2b17",
+      "runs": [
+        {
+          "os": "macOS",
+          "tier": "vm",
+          "seed": 1,
+          "exit": 0,
+          "observed_sha256": "c4aedb30fc216ea6cc72cba1b7eb032c01d0d9ee7ef3fe00bc4cb58c2eff332b"
+        },
+        {
+          "os": "macOS",
+          "tier": "vm",
+          "seed": 73,
+          "exit": 0,
+          "observed_sha256": "c4aedb30fc216ea6cc72cba1b7eb032c01d0d9ee7ef3fe00bc4cb58c2eff332b"
+        },
+        {
+          "os": "macOS",
+          "tier": "native",
+          "seed": 1,
+          "exit": 0,
+          "observed_sha256": "c4aedb30fc216ea6cc72cba1b7eb032c01d0d9ee7ef3fe00bc4cb58c2eff332b"
+        },
+        {
+          "os": "macOS",
+          "tier": "native",
+          "seed": 73,
+          "exit": 0,
+          "observed_sha256": "c4aedb30fc216ea6cc72cba1b7eb032c01d0d9ee7ef3fe00bc4cb58c2eff332b"
+        },
+        {
+          "os": "Linux",
+          "tier": "vm",
+          "seed": 1,
+          "exit": 0,
+          "observed_sha256": "c4aedb30fc216ea6cc72cba1b7eb032c01d0d9ee7ef3fe00bc4cb58c2eff332b"
+        },
+        {
+          "os": "Linux",
+          "tier": "vm",
+          "seed": 73,
+          "exit": 0,
+          "observed_sha256": "c4aedb30fc216ea6cc72cba1b7eb032c01d0d9ee7ef3fe00bc4cb58c2eff332b"
+        },
+        {
+          "os": "Linux",
+          "tier": "native",
+          "seed": 1,
+          "exit": 0,
+          "observed_sha256": "c4aedb30fc216ea6cc72cba1b7eb032c01d0d9ee7ef3fe00bc4cb58c2eff332b"
+        },
+        {
+          "os": "Linux",
+          "tier": "native",
+          "seed": 73,
+          "exit": 0,
+          "observed_sha256": "c4aedb30fc216ea6cc72cba1b7eb032c01d0d9ee7ef3fe00bc4cb58c2eff332b"
+        }
+      ]
+    },
+    "companion": {
+      "file": "p5_field_hooks.sv",
+      "sha256": "f090936cb74b92288cad2cd87ee21bd6c45d77c8947921d40d60688e0829f76b",
+      "runs": [
+        {
+          "os": "macOS",
+          "tier": "vm",
+          "seed": 1,
+          "exit": 0,
+          "observed_sha256": "1829bbf4e9a398e92a7bbc48e82977d77294722ebfe238e0bc97a3a68dbd845b"
+        },
+        {
+          "os": "macOS",
+          "tier": "vm",
+          "seed": 73,
+          "exit": 0,
+          "observed_sha256": "1829bbf4e9a398e92a7bbc48e82977d77294722ebfe238e0bc97a3a68dbd845b"
+        },
+        {
+          "os": "macOS",
+          "tier": "native",
+          "seed": 1,
+          "exit": 0,
+          "observed_sha256": "1829bbf4e9a398e92a7bbc48e82977d77294722ebfe238e0bc97a3a68dbd845b"
+        },
+        {
+          "os": "macOS",
+          "tier": "native",
+          "seed": 73,
+          "exit": 0,
+          "observed_sha256": "1829bbf4e9a398e92a7bbc48e82977d77294722ebfe238e0bc97a3a68dbd845b"
+        },
+        {
+          "os": "Linux",
+          "tier": "vm",
+          "seed": 1,
+          "exit": 0,
+          "observed_sha256": "1829bbf4e9a398e92a7bbc48e82977d77294722ebfe238e0bc97a3a68dbd845b"
+        },
+        {
+          "os": "Linux",
+          "tier": "vm",
+          "seed": 73,
+          "exit": 0,
+          "observed_sha256": "1829bbf4e9a398e92a7bbc48e82977d77294722ebfe238e0bc97a3a68dbd845b"
+        },
+        {
+          "os": "Linux",
+          "tier": "native",
+          "seed": 1,
+          "exit": 0,
+          "observed_sha256": "1829bbf4e9a398e92a7bbc48e82977d77294722ebfe238e0bc97a3a68dbd845b"
+        },
+        {
+          "os": "Linux",
+          "tier": "native",
+          "seed": 73,
+          "exit": 0,
+          "observed_sha256": "1829bbf4e9a398e92a7bbc48e82977d77294722ebfe238e0bc97a3a68dbd845b"
+        }
+      ]
+    }
+  },
+  "defines": [
+    "UVM_NO_DPI"
+  ],
+  "timescale": "1ns/1ps",
+  "lowering": "--dump-sir=1",
+  "execution": "--load-sir",
+  "judges": [
+    "observed",
+    "undeclared_report",
+    "expected_output (official)",
+    "judge_run (official)"
+  ],
+  "linux_umask": "077"
+}
