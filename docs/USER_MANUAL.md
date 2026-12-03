@@ -63,8 +63,8 @@ root directory. `KIRIMASIM` is a shell variable used by this manual; kirimasim
 does not read it as a configuration setting. The absolute executable path lets
 you change working directories without changing the variable.
 
-The first configure fetches the pinned slang, GoogleTest and standalone libfst
-dependencies. Native FST output uses the already pinned libfst. See
+The first configure fetches pinned versions of slang, GoogleTest, standalone libfst
+and Z3. To build without Z3, use `cmake --preset release -DKIRIMASIM_WITH_Z3=OFF`. Native FST output uses the already pinned libfst. See
 [FST dependency setup](notes/fst-dependency-setup.md) for build details.
 
 Use `release` for ordinary runs, `dev` for debugging, or `asan` / `ubsan` for

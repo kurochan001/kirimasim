@@ -54,10 +54,7 @@ jobs:
           build/${{ matrix.preset }}/tests/unit/kirimasim_unit_tests
           --gtest_shuffle --gtest_repeat=3 --gtest_random_seed="$(date -u +%j)"
 
-  # Z3 behind solver_adapter (P5.3) under the sanitizers on both systems,
-  # before it is turned on by default (decided 2026-12-02: "確かめてから
-  # ON", after the measurements). The build is the whole of each preset with
-  # KIRIMASIM_WITH_Z3; the tests are those of the solver and of randomization.
+  # Run focused randomization and solver tests under both sanitizers on each OS.
   solver-z3:
     name: solver-z3 (${{ matrix.os }}, ${{ matrix.preset }})
     strategy:

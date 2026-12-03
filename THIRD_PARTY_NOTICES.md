@@ -86,11 +86,10 @@ notices were obtained from zlib's v1.2.12 README and the sourceware.org bzip2 1.
 distribution, and reproduced below. A distributor that supplies different or
 statically linked system libraries must retain those versions' own notices.
 
-## Built only with `KIRIMASIM_WITH_Z3`
+## Constraint solver
 
-The P5.3 prototype of the constraint solver (`docs/notes/p5-solver-comparison.md`)
-fetches Z3 at the commit below and links it statically into `solver_adapter`,
-built only when CMake is given `-DKIRIMASIM_WITH_Z3=ON`. It is built with
+The default build fetches Z3 at the commit below and links it statically into
+`solver_adapter`. To omit Z3, configure with `-DKIRIMASIM_WITH_Z3=OFF`. It is built with
 `Z3_USE_LIB_GMP` off, so no GMP or other LGPL library is linked. The license was
 read from the pinned `LICENSE.txt` on 2026-12-02; its full text is below.
 

@@ -63,7 +63,8 @@ export KIRIMASIM="$PWD/build/release/src/driver/kirimasim"
 絶対パスで保持するので、作業ディレクトリを変えても同じ変数で起動できます。
 
 初回のCMake構成時に、バージョンを固定したslang、GoogleTest、スタンドアロンの
-libfstを取得します。native FST 出力は、この固定版 libfst を使います。
+libfst、Z3 を取得します。Z3 を外す場合は `cmake --preset release -DKIRIMASIM_WITH_Z3=OFF` を使います。
+native FST 出力は、この固定版 libfst を使います。
 ビルドの詳細は[FST依存設定](notes/fst-dependency-setup.ja.md)を参照してください。
 
 通常の実行には`release`、デバッグには`dev`、サニタイザによる検査には`asan`・`ubsan`を

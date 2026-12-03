@@ -83,8 +83,7 @@ jobs:
         if: matrix.preset == 'release'
         run: python3 tools/check_release_flags.py
 
-  # Z3 behind solver_adapter, the P5.3 prototype (cmake/Z3Dependency.cmake):
-  # built only here until randomize() uses it and the default turns on.
+  # Focused tests and clang-tidy for the Z3 backend.
   solver-z3:
     name: solver-z3 (linux, dev)
     runs-on: ubuntu-24.04
@@ -123,7 +122,7 @@ jobs:
       - name: Test
         run: ctest --preset dev -R '^(SolverAdapter|SolverChoice)\.' --output-on-failure
 
-      # The files only this configuration compiles, which the lint job leaves.
+      # These files are linted here with Z3 explicitly enabled.
       - name: clang-tidy of the Z3 side
         run: |
           sudo apt-get install -y clang-tidy-23
@@ -425,9 +424,7 @@ jobs:
       # .clang-tidy (RUNTIME_ABI.md 9.3); without it, clang-tidy skips that
       # check without a word. The next step shows on a probe that this
       # clang-tidy reports what the check must.
-      # tests/fuzz/ is built by the fuzz preset only, and the Z3 side of
-      # solver_adapter with KIRIMASIM_WITH_Z3 only (solver-z3 lints it), so the
-      # dev build has no compile command for them.
+      # The fuzz preset builds tests/fuzz/. The solver-z3 job lints the Z3 files.
       - name: clang-tidy
         run: >
           git ls-files 'src/*.cpp' 'tests/*.cpp' ':!tests/fuzz/*'

@@ -255,7 +255,8 @@ GCC 13 以上、Clang 18 以上と libc++ 18 以上、Clang 19 以上と libstdc
 または Apple clang 17 以上（Xcode 26）を使います。Clang 17/18 と libstdc++ の組では slang を C++23 として
 ビルドできません。Linux・macOS に対応します。
 
-最初の構成で固定版の slang、GoogleTest、standalone libfst を取得します。
+最初の構成で固定版の slang、GoogleTest、standalone libfst、Z3 を取得します。
+制約ソルバを外すには `-DKIRIMASIM_WITH_Z3=OFF` を指定します。
 FST の依存準備には zlib/bzip2 の開発用 library も必要です（Debian/Ubuntu は `zlib1g-dev libbz2-dev`、
 macOS は Command Line Tools SDK）。Meson、GTKWave、GLib、別の LZ4 は不要です。
 設定と preset は[ユーザーマニュアル](docs/USER_MANUAL.ja.md#ビルドとバージョンの確認)にあります。
