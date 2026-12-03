@@ -427,8 +427,24 @@ void Vpi::detachBindings(void* owner) noexcept {
     for (auto& pending : impl_->pending)
         detach(pending.target.binding);
 }
+bool Vpi::endCompile() {
+    if (!impl_) return true;
+    auto& host = *impl_;
+    if (!host.compileEnded) {
+        host.compileEnded = true;
+        const auto count = host.callbacks.size();
+        for (std::uint32_t i = 0; i < count; ++i) {
+            if (host.callbacks[i]->data.reason == cbEndOfCompile) dispatch(i, 1);
+            if (context_.scheduler().ending() || host.resourceFailure ||
+                !host.registrationMessage.empty())
+                return false;
+        }
+    }
+    return !context_.scheduler().ending() && !host.resourceFailure &&
+           host.registrationMessage.empty();
+}
 void Vpi::beginRuntime() {
-    if (!impl_ || impl_->runtime) return;
+    if (!impl_ || impl_->runtime || !endCompile()) return;
     auto& h = *impl_;
     h.runtime = true;
     for (std::uint32_t i = 0; i < h.callbacks.size(); ++i) {

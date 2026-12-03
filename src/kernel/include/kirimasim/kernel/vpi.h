@@ -98,6 +98,7 @@ public:
     VpiValue call(std::uint32_t site, std::span<const VpiArgument>);
     void detachBindings(void* owner) noexcept;
     [[nodiscard]] bool lastCallStopped() const noexcept;
+    [[nodiscard]] bool endCompile();
     void beginRuntime();
     void start();
     void finish();

@@ -109,6 +109,19 @@ TEST(Vpi, EntryRestoresNestedContextsAndHasNoDefault) {
         EXPECT_STREQ(info.version, "A");
     }
     EXPECT_EQ(vpi_get_vlog_info(&info), 0);
+
+    State aCompile, bCompile;
+    ASSERT_NE(callback(a, cbEndOfCompile, aCompile), nullptr);
+    ASSERT_NE(callback(b, cbEndOfCompile, bCompile), nullptr);
+    EXPECT_TRUE(a.vpi().endCompile());
+    EXPECT_EQ(aCompile.count, 1U);
+    EXPECT_EQ(bCompile.count, 0U);
+    b.vpi().beginRuntime();
+    EXPECT_TRUE(b.vpi().endCompile());
+    a.vpi().beginRuntime();
+    EXPECT_EQ(aCompile.count, 1U);
+    EXPECT_EQ(bCompile.count, 1U);
+    EXPECT_EQ(callback(a, cbEndOfCompile, aCompile), nullptr);
 }
 TEST(Vpi, PackedBitViewsAreUnsignedWithoutChangingTheParent) {
     for (const auto width : {1U, 32U, 33U, 65U, 129U, 257U})

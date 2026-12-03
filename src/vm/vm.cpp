@@ -839,7 +839,8 @@ public:
             }
         }
         if (vpi_.enabled()) {
-            if (!prepareVpi()) return {kernel::EndReason::Error, vpi_.error()};
+            if (!prepareVpi() || !vpi_.endCompile())
+                return {kernel::EndReason::Error, vpi_.error()};
             if (options_.vpiCompileOnly) return {kernel::EndReason::Quiescent, {}};
             vpi_.beginRuntime();
         }

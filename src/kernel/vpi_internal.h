@@ -71,7 +71,7 @@ struct Vpi::Impl {
     bool errorPending = false, resourceFailure = false;
     std::vector<s_vpi_vecval> vector;
     int precision = -9;
-    bool runtime = false, finished = false, stoppedCall = false;
+    bool compileEnded = false, runtime = false, finished = false, stoppedCall = false;
     std::uint64_t controlSerial = 0;
     explicit Impl(Context& c) : context(c) {}
     ~Impl();

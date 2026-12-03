@@ -58,7 +58,8 @@ Result checked(Result failed, F function, bool clear = true) noexcept {
 }  // namespace
 extern "C" vpiHandle vpi_register_systf(const s_vpi_systf_data* data) {
     return checked<vpiHandle>(nullptr, [&](Host& h) {
-        if (h.runtime || !data || !data->tfname || data->tfname[0] != '$' || !data->calltf) {
+        if (h.runtime || h.compileEnded || !data || !data->tfname || data->tfname[0] != '$' ||
+            !data->calltf) {
             h.registrationError("invalid VPI system routine registration");
             return vpiHandle{};
         }
@@ -561,6 +562,12 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
         std::optional<std::uint64_t> ticks;
         kirimasim::kernel::Region region = kirimasim::kernel::Region::PreActive;
         switch (data->reason) {
+            case cbEndOfCompile:
+                if (h.compileEnded || h.runtime) {
+                    h.fail("end-of-compile callback registered after compilation");
+                    return vpiHandle{};
+                }
+                break;
             case cbStartOfSimulation:
             case cbEndOfSimulation:
                 if (data->reason == cbStartOfSimulation && h.runtime) {
