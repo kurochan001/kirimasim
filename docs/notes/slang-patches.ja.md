@@ -4,13 +4,13 @@
 
 2026-12-02 に承認した規則（[提案](slang-fork-proposal.ja.md)、CLAUDE.md「slang へのパッチ」）のもとで、上流を待つ間、固定した slang に当てるパッチの一覧です。ピンを更新するたびに、この台帳も最新にします。
 
-**現在（2026-12-02）：** 当てているパッチはありません。ピンは上流のリポジトリの、上流のコミット `8970e0b1e3a9a142817e62079ea3c3b22ac3def0` です（[`cmake/Dependencies.cmake`](../../cmake/Dependencies.cmake)）。
+**現在（2026-12-04）**　上流の基準 `8970e0b1e3a9a142817e62079ea3c3b22ac3def0` に修正を1件載せています。タグは [`kirimasim-8970e0b1-1`](https://github.com/kurochan001/slang/releases/tag/kirimasim-8970e0b1-1)。
 
 ## ピンに入っているパッチ
 
 | # | フォークのコミット | 根拠（規格の節かクラッシュ） | kirimasim の issue とテスト | 上流の issue とプルリクエスト | 入れた日 | 状態 | 期限（90 日） |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| — | なし | | | | | | |
+| 1 | [`1340a98f`](https://github.com/kurochan001/slang/commit/1340a98f4ff8bf99fbde96724772d7c2caace103) | §§6.22.1、8.25.1。同じ型引数のクラス特殊化で列挙型を共有する。 | [#185](https://github.com/kurochan001/kirimasim/issues/185) · [`matching_specialization`](../../tools/gen_matching_specialization_matrix.py) | [slang #2175](https://github.com/MikePopoloski/slang/issues/2175) | 2026-12-04 | 上流の対応待ち | 2027-03-04 |
 
 ## 断られた後、または期限を過ぎて残すパッチ
 

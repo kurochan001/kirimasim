@@ -20,7 +20,7 @@ Source and saved SIR enter at different points and share the same execution path
 slang is used as a library pinned to one commit. Fixes go upstream; while
 one waits there, it may be applied as a patch from the fork, under the
 [approved rules](notes/slang-fork-proposal.md). The [ledger](notes/slang-patches.md)
-lists every patch in the pinned build; none is applied now.
+lists every patch in the pinned build.
 
 ## Phase P2: SIR v1 before tier 2
 

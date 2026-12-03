@@ -272,11 +272,9 @@ perform another supported write. See the [scope and checks](notes/vpi-net-write-
 
 ### Is slang modified?
 
-Not now. Parsing and elaboration use the pinned frontend identified in the
-[README](../README.md#status-2026-11-01). A bug fix that waits for upstream may be
-applied as a patch under the [approved rules](notes/slang-fork-proposal.md); the
-[ledger](notes/slang-patches.md) lists every patch in the pinned build, and it is
-empty now. A patch never makes slang accept illegal input. A frontend source-processing
+Yes. The fork fixes the identity of a generic class specialized with matching integer types.
+The [ledger](notes/slang-patches.md) links the patch, its regression tests and its upstream issue.
+The [fork policy](notes/slang-fork-proposal.md) sets the conditions for removing the patch. A frontend source-processing
 limit is distinct from a kernel execution limit; use `parse` when narrowing
 one down. A newer upstream revision passing a case does not establish that
 the repository's pinned build passes it. Record the exact versions.

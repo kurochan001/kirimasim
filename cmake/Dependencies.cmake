@@ -20,7 +20,7 @@ include(FetchContent)
 # upstream. docs/notes/slang-patches.md lists every patch. With no patch, the
 # repository is upstream's and the pin equals the upstream base.
 #
-# Now: no patch. Upstream master after 12.2, 145 commits after e81bcd25.
+# The fork adds the matching integral type hash fix (slang issue 2175).
 # This pin includes the signed packed-array selection fix (slang issue 2131)
 # and the global time precision fix (slang issue 2141).
 # The nightly job slang-main tests the upstream default branch.
@@ -32,14 +32,14 @@ set(SLANG_INCLUDE_INSTALL OFF CACHE BOOL "" FORCE)
 # Always the pinned dependencies of slang, never a copy that happens to be
 # installed on the machine (slang's FIND_PACKAGE_ARGS would prefer one).
 set(FETCHCONTENT_TRY_FIND_PACKAGE_MODE NEVER)
-set(KIRIMASIM_SLANG_REPOSITORY https://github.com/MikePopoloski/slang.git)
+set(KIRIMASIM_SLANG_REPOSITORY https://github.com/kurochan001/slang.git)
 # The upstream commit that the pin is, or that its patches sit on.
 set(KIRIMASIM_SLANG_UPSTREAM_BASE 8970e0b1e3a9a142817e62079ea3c3b22ac3def0)
-set(KIRIMASIM_SLANG_PIN 8970e0b1e3a9a142817e62079ea3c3b22ac3def0)
+set(KIRIMASIM_SLANG_PIN 1340a98f4ff8bf99fbde96724772d7c2caace103)
 FetchContent_Declare(
     slang
     GIT_REPOSITORY ${KIRIMASIM_SLANG_REPOSITORY}
-    GIT_TAG ${KIRIMASIM_SLANG_PIN} # master, after 12.2, checked 2026-11-28
+    GIT_TAG ${KIRIMASIM_SLANG_PIN} # kirimasim-8970e0b1-1
 )
 
 # GoogleTest v1.18.0 (released 2026-08-10). Used only by the unit tests.

@@ -31,10 +31,9 @@ P2 完了時のローカル CI は 23 項目すべて成功しました。
 **2026-12-02 に P5 を開始しました。** 承認済みの順序で、テストベンチの機能を加えます。UVM ライブラリに必要なものの棚卸し（P5.0）、最小の UVM、制約付きランダム化、DPI-C、並行アサーション、機能カバレッジ、残りの VPI です。[P5 計画](docs/notes/p5-plan.ja.md)
 
 フロントエンドは [slang](https://github.com/MikePopoloski/slang) の
-パーサとエラボレータを 1 つのコミットに固定して使っています。固定版の詳細は
-[依存更新の記録](docs/notes/slang-8970e0b1-update.ja.md)にあります。
-当てているパッチはありません。バグ修正は上流を待つ間だけパッチとして当てることがあり、
-そのときは[台帳](docs/notes/slang-patches.ja.md)に載せます。
+パーサとエラボレータを kirimasim のフォークの1コミットに固定して使います。
+同じ整数型を異なる書き方で指定したときのクラス特殊化を修正しました。
+回帰テストと上流への報告は[パッチ台帳](docs/notes/slang-patches.ja.md)にあります。
 
 Xは不定、Zは高インピーダンスを表し、4値の`logic`と2値の`bit`の違いは[値の用語説明](docs/GLOSSARY.ja.md#four-state)で確認できます。
 
@@ -93,8 +92,7 @@ VHDL とアナログ・混合信号の実行は現在の言語対象外です。
 文書化した class object の範囲も含む、広い RTL・単純なテストベンチの部分集合を実行できます。
 本番プロジェクト向けの段階には達していません。
 
-フロントエンドはパッチを当てていない slang（[台帳](docs/notes/slang-patches.ja.md)）で、12.2 より後の開発コミット
-[`8970e0b1e3a9a142817e62079ea3c3b22ac3def0`](cmake/Dependencies.cmake) に固定しています。
+フロントエンドは slang の [`1340a98f`](cmake/Dependencies.cmake) に固定しています。上流の `8970e0b1` に[クラス特殊化の修正](docs/notes/slang-patches.ja.md)を載せた版です。
 構文を受理しても実行用の変換が未対応の場合があり、未対応の形は原則としてソース位置付きの診断で止まります。
 [依存更新の記録](docs/notes/slang-8970e0b1-update.ja.md)に修正、互換性の確認と残る差分を記載しています。
 
@@ -137,7 +135,7 @@ slang が構文を受理するだけでは、実行への対応に数えませ�
 
 | 分野 | 実装・検証済みの範囲 | 残る作業 |
 | --- | --- | --- |
-| フロントエンドと RTL の値 | 固定した slang（パッチなし、[台帳](docs/notes/slang-patches.ja.md)）、[フロントエンドの上限](docs/notes/elaboration-limits-execution.ja.md)・[互換モード](docs/notes/compatibility-execution.ja.md)、module・階層・package・generate、整数・real・string、固定配列・構造体 | 未対応の変換形、ユーザー定義ネット型など、[P1 対応表](docs/P1_SUPPORT.ja.md)の境界 |
+| フロントエンドと RTL の値 | 固定した slang（[台帳](docs/notes/slang-patches.ja.md)）、[フロントエンドの上限](docs/notes/elaboration-limits-execution.ja.md)・[互換モード](docs/notes/compatibility-execution.ja.md)、module・階層・package・generate、整数・real・string、固定配列・構造体 | 未対応の変換形、ユーザー定義ネット型など、[P1 対応表](docs/P1_SUPPORT.ja.md)の境界 |
 | スケジューリングとプロセス | 全時刻スロット領域、対応範囲内の手続き・automatic 捕捉・信号／式イベント・NBA/event-NBA・program・名前付き fork の disable | 残る [managed event](docs/GLOSSARY.ja.md#managed-event)／制御の形、object 依存の監視、より広い clocking |
 | 動的コンテナ | 共有 heap、型付き SIR/VM、回収、動的配列・queue、対応済みの実行時配列メソッド、[構造体をキーとする連想配列](docs/spec/SIR_SPEC.ja.md#p2-の構造体をキーとする連想配列)、[実引数だけに反応するワイルドカード関数呼出し](docs/notes/wildcard-function-dependencies.ja.md)、[静的な整数コンテナの暗黙監視](docs/notes/implicit-container-execution.ja.md) | その他の連想配列、残るコンテナの暗黙感度、[コンテナ対応表](docs/P1_SUPPORT.ja.md#動的コンテナの共通基盤)にある残る要素型・格納の形 |
 | class | 構築、型付き field、継承、直接／virtual call、待機する task、cast、[明示クロック本体の object 操作](docs/notes/class-clocked-execution.ja.md)、[comb/latch のclass操作](docs/notes/class-implicit-execution.ja.md)、プロパティへのブロッキングの選択書き込み、非 parameterized static プロパティ | プロパティの ref・NBA 代入先、object 依存の監視、parameterized static 記憶域などの[class の境界](docs/P1_SUPPORT.ja.md#クラスのstaticプロパティと残るオブジェクトの境界) |

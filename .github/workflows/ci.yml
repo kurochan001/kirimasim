@@ -67,6 +67,10 @@ jobs:
           cmake --preset ${{ matrix.preset }} ${{ env.WERROR }}
           -DKIRIMASIM_SUITE_COMPARE_EXECUTION=${{ matrix.preset == 'release' && 'ON' || 'OFF' }}
 
+      - name: Verify the slang pin and patch ledger
+        if: matrix.preset == 'dev'
+        run: python3 tools/slang_patches.py build/dev/_deps/slang-src
+
       - name: Build
         run: cmake --build --preset ${{ matrix.preset }}
 

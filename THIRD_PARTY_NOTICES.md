@@ -22,7 +22,7 @@ does not ask this of copies that are solely machine-executable object code.
 
 | Component | Version | License | Copyright | Source |
 | --- | --- | --- | --- | --- |
-| slang | master after 12.2 (`8970e0b1e3a9a142817e62079ea3c3b22ac3def0`) | MIT | Copyright (c) 2015-2026 Michael Popoloski | https://github.com/MikePopoloski/slang |
+| slang | `1340a98f4ff8bf99fbde96724772d7c2caace103` (fork of upstream `8970e0b1e3a9a142817e62079ea3c3b22ac3def0`) | MIT | Copyright (c) 2015-2026 Michael Popoloski | https://github.com/kurochan001/slang |
 | {fmt} (fetched by slang) | 12.2.1 (`208219daff58f2a7438f6931cc2ddc358acf33ef`) | MIT | Copyright (c) 2012 - present, Victor Zverovich and {fmt} contributors | https://github.com/fmtlib/fmt |
 | mimalloc (fetched by slang) | v3.7.1 (`1c842769cd1ef35f044f659804806505b58f0b48`) | MIT | Copyright (c) 2018-2025 Microsoft Corporation, Daan Leijen | https://github.com/microsoft/mimalloc |
 | toml++ (fetched by slang) | v3.5.1 (`efd80e03356af65c7d4e61c56ffb326b34f8d0f4`) | MIT | Copyright (c) Mark Gillard <mark.gillard@outlook.com.au> | https://github.com/marzer/tomlplusplus |

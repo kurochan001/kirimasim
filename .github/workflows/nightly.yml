@@ -721,5 +721,13 @@ jobs:
       - run: >
           cmake --preset dev -DFETCHCONTENT_SOURCE_DIR_SLANG="$RUNNER_TEMP/slang"
           -DKIRIMASIM_SUITE_DIAGNOSTICS=slang-main
-      - run: cmake --build --preset dev
+      - id: upstream-build
+        run: cmake --build --preset dev
       - run: ctest --preset dev --output-on-failure
+
+      - name: Replay fixes still needed on upstream
+        if: ${{ !cancelled() && steps.upstream-build.outcome == 'success' }}
+        run: |
+          python3 tools/slang_patches.py "$RUNNER_TEMP/slang-pin" --fetch --replay "$RUNNER_TEMP/slang" --build build/dev
+          cmake --build --preset dev
+          ctest --preset dev --output-on-failure

@@ -4,13 +4,13 @@
 
 The patches applied to the pinned slang while they wait for upstream, under the rules approved on 2026-12-02 ([proposal](slang-fork-proposal.md); CLAUDE.md, "Patches to slang"). Each pin update brings this ledger up to date.
 
-**Now (2026-12-02):** no patch is applied. The pin is upstream's `8970e0b1e3a9a142817e62079ea3c3b22ac3def0`, from upstream's repository ([`cmake/Dependencies.cmake`](../../cmake/Dependencies.cmake)).
+**Current pin (2026-12-04).** Upstream base `8970e0b1e3a9a142817e62079ea3c3b22ac3def0` plus one fix. Tag [`kirimasim-8970e0b1-1`](https://github.com/kurochan001/slang/releases/tag/kirimasim-8970e0b1-1).
 
 ## Patches in the pin
 
 | # | Fork commit | Ground (clause or crash) | kirimasim issue and test | Upstream issue and pull request | Entered | State | Deadline (90 days) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| — | None | | | | | | |
+| 1 | [`1340a98f`](https://github.com/kurochan001/slang/commit/1340a98f4ff8bf99fbde96724772d7c2caace103) | §§6.22.1, 8.25.1. Matching type arguments share a specialization and its nested enum. | [#185](https://github.com/kurochan001/kirimasim/issues/185) · [`matching_specialization`](../../tools/gen_matching_specialization_matrix.py) | [slang #2175](https://github.com/MikePopoloski/slang/issues/2175) | 2026-12-04 | Awaiting upstream | 2027-03-04 |
 
 ## Patches kept after a decline or past their deadline
 
