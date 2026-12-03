@@ -1110,10 +1110,22 @@ void Lowerer::finishDesign() {
             if (call.reads) readCallees_.of(body).push_back(target);
         }
     }
+    // Multiple calls and inherited virtual slots can name the same body.
+    // Keep the first occurrence so that ranges enter the SIR in the same order.
+    const auto uniqueTargets = [](auto& calls) {
+        for (auto& [caller, targets] : calls) {
+            std::set<sir::SubroutineId> seen;
+            std::erase_if(targets, [&](auto target) { return !seen.insert(target).second; });
+        }
+    };
+    uniqueTargets(callees_.bySubroutine);
+    uniqueTargets(callees_.byProcess);
+    uniqueTargets(readCallees_.bySubroutine);
+    uniqueTargets(readCallees_.byProcess);
     const auto add = [&](std::vector<sir::SlotRange>& set, const sir::SlotRange& r) {
         const sir::Slot& s = design_.slot(r.slot);
         for (const sir::SlotRange& w : set)
-            if (sir::covers(s, w, r)) return false;
+            if (w.slot == r.slot && sir::covers(s, w, r)) return false;
         set.push_back(r);
         return true;
     };
@@ -1128,18 +1140,49 @@ void Lowerer::finishDesign() {
     };
     std::map<sir::SubroutineId, std::vector<sir::SlotRange>> writes = subWrites_;
     std::map<sir::SubroutineId, std::vector<sir::SlotRange>> reads = subReads_;
-    for (bool changed = true; changed;) {
-        changed = false;
-        for (const auto& [sub, called] : callees_.bySubroutine)
-            for (const sir::SubroutineId c : called)
-                if (!later(c))
-                    for (const sir::SlotRange& r : std::vector(writes[c]))
-                        changed = add(writes[sub], r) || changed;
-        for (const auto& [sub, called] : readCallees_.bySubroutine)
-            for (const sir::SubroutineId c : called)
-                for (const sir::SlotRange& r : std::vector(reads[c]))
-                    changed = add(reads[sub], r) || changed;
-    }
+    // Only processes consume these summaries. A task body is a separate
+    // process, and reads are needed only for inferred sensitivities.
+    const auto propagate = [&](const Calls& graph, auto& ranges, bool forReads) {
+        std::set<sir::SubroutineId> needed;
+        std::vector<sir::SubroutineId> pending;
+        const auto enqueue = [&](std::span<const sir::SubroutineId> targets) {
+            for (const auto target : targets)
+                if ((forReads || !later(target)) && needed.insert(target).second)
+                    pending.push_back(target);
+        };
+        for (const auto& [proc, targets] : graph.byProcess)
+            if (!forReads || implicitLocations_.contains(proc)) enqueue(targets);
+        while (!pending.empty()) {
+            const auto sub = pending.back();
+            pending.pop_back();
+            if (const auto it = graph.bySubroutine.find(sub); it != graph.bySubroutine.end())
+                enqueue(it->second);
+        }
+
+        struct Edge {
+            sir::SubroutineId caller, callee;
+            std::size_t consumed = 0;
+        };
+        std::vector<Edge> edges;
+        for (const auto& [sub, targets] : graph.bySubroutine) {
+            if (!needed.contains(sub)) continue;
+            for (const auto target : targets)
+                if (sub != target && needed.contains(target)) edges.push_back({sub, target});
+        }
+        // Lists only grow. Process each newly appended range once per edge,
+        // in call order even across a cycle, preserving ordered SIR metadata.
+        for (bool changed = true; changed;) {
+            changed = false;
+            for (auto& edge : edges) {
+                const auto& from = ranges[edge.callee];
+                auto& to = ranges[edge.caller];
+                while (edge.consumed < from.size())
+                    changed = add(to, from[edge.consumed++]) || changed;
+            }
+        }
+    };
+    propagate(callees_, writes, false);
+    propagate(readCallees_, reads, true);
     // A process writes what the functions it calls write; always_comb and
     // always_latch are sensitive to what they read too (SCHEDULER_SPEC.md
     // 6.3, 6.4). A cont process takes them after its own writes are known as
