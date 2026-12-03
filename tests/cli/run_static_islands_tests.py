@@ -1311,43 +1311,48 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--kirimasim", type=Path, required=True)
     parser.add_argument("--checkpoint-host", type=Path)
+    parser.add_argument("--group", choices=("simulation", "native", "cache"))
     args = parser.parse_args()
     exe = args.kirimasim.resolve()
     checkpoint_host = args.checkpoint_host or exe.parents[2] / "tests/cli/kirimasim_native_loop_probe"
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        matrix(exe, work)
-        boundaries(exe, work)
-        combinational_group(exe, work)
-        fusion_check_cache(exe, work)
-        fusion_repeated_writes(exe, work)
-        counts(exe, work)
-        scc_iterations(exe, work)
-        scc_equal_writes(exe, work)
-        mixed_wait_order(exe, work)
-        blocking_race_lint(exe, work)
-        indexed_native_storage(exe, work)
-        aligned_clocked_writes(exe, work)
-        native_level_udp(exe, work)
-        packed_logic(exe, work)
-        state_report(exe, work)
-        tier_report(exe, work)
-        bounded_frame_loops(exe, work, checkpoint_host.resolve())
-        scalar_function_calls(exe, work, checkpoint_host.resolve())
-        bounded_slot_loops(exe, work)
-        branching_comb_frame_loop(exe, work)
-        preserve(exe, work)
-        native_cache(exe, work)
-        variable_site_checks(exe, work)
-        ordinary_native(exe, work)
-        for replay in ("check_p4_waiting_task.py", "check_p4_fork_wait.py", "check_p4_cancel_wait.py",
-                       "check_p4_process_wait.py", "check_p4_wait_segments.py",
-                       "check_p4_comb_observation.py", "check_p4_nba_issue.py"):
-            subprocess.run([sys.executable, Path(__file__).with_name(replay), exe], check=True)
-        approximate_state(exe, work)
-        race_replays(exe, work)
-        run(exe, work, "--enable-pass=invalid", code=2)
-        run(exe, work, "--report-islands=", code=2)
+        if args.group in (None, "simulation"):
+            matrix(exe, work)
+            boundaries(exe, work)
+            combinational_group(exe, work)
+            counts(exe, work)
+            scc_iterations(exe, work)
+            scc_equal_writes(exe, work)
+            mixed_wait_order(exe, work)
+            blocking_race_lint(exe, work)
+            aligned_clocked_writes(exe, work)
+            packed_logic(exe, work)
+            state_report(exe, work)
+            approximate_state(exe, work)
+            race_replays(exe, work)
+            run(exe, work, "--enable-pass=invalid", code=2)
+            run(exe, work, "--report-islands=", code=2)
+        if args.group in (None, "native"):
+            indexed_native_storage(exe, work)
+            native_level_udp(exe, work)
+            bounded_frame_loops(exe, work, checkpoint_host.resolve())
+            scalar_function_calls(exe, work, checkpoint_host.resolve())
+            bounded_slot_loops(exe, work)
+            branching_comb_frame_loop(exe, work)
+            ordinary_native(exe, work)
+        if args.group in (None, "cache"):
+            fusion_check_cache(exe, work)
+            fusion_repeated_writes(exe, work)
+            tier_report(exe, work)
+            preserve(exe, work)
+            native_cache(exe, work)
+            variable_site_checks(exe, work)
+        if args.group is None:
+            for replay in ("check_p4_waiting_task.py", "check_p4_fork_wait.py", "check_p4_cancel_wait.py",
+                           "check_p4_process_wait.py", "check_p4_wait_segments.py",
+                           "check_p4_comb_observation.py", "check_p4_nba_issue.py"):
+                subprocess.run([sys.executable, Path(__file__).with_name(replay), exe], check=True)
 
 
 if __name__ == "__main__":

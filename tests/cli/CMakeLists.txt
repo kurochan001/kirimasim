@@ -339,10 +339,26 @@ add_test(NAME cli/native_cache_modes
         $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/native_cache_modes PROPERTIES LABELS Cli)
 
-add_test(NAME cli/static_islands
-    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_static_islands_tests.py
-        --kirimasim $<TARGET_FILE:kirimasim> --checkpoint-host $<TARGET_FILE:kirimasim_native_loop_probe>)
-set_tests_properties(cli/static_islands PROPERTIES LABELS Cli)
+# These cases compile generated modules. Give each independent group the
+# preset timeout and its own temporary directory on both local and hosted CI.
+foreach(group IN ITEMS simulation native cache)
+    if(group STREQUAL "simulation")
+        set(island_test cli/static_islands)
+    else()
+        set(island_test cli/static_islands_${group})
+    endif()
+    add_test(NAME ${island_test}
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_static_islands_tests.py
+                --kirimasim $<TARGET_FILE:kirimasim> --checkpoint-host $<TARGET_FILE:kirimasim_native_loop_probe>
+                --group ${group})
+    set_tests_properties(${island_test} PROPERTIES LABELS Cli)
+endforeach()
+foreach(replay IN ITEMS waiting_task fork_wait cancel_wait process_wait wait_segments comb_observation nba_issue)
+    add_test(NAME cli/replay_${replay}
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/check_p4_${replay}.py
+                $<TARGET_FILE:kirimasim>)
+    set_tests_properties(cli/replay_${replay} PROPERTIES LABELS Cli)
+endforeach()
 
 add_test(NAME cli/static_reach
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_static_reach_tests.py
