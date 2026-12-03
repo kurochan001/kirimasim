@@ -315,31 +315,16 @@
    "stdout": "0\n"
   },
   "unique_derived": {
-   "errors": [
-    {
-     "column": 18,
-     "line": 7,
-     "message": "unsupported: a uniqueness constraint (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "unique_handle": {
-   "errors": [
-    {
-     "column": 18,
-     "line": 7,
-     "message": "unsupported: a uniqueness constraint (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "unique_member": {
-   "errors": [
-    {
-     "column": 18,
-     "line": 7,
-     "message": "unsupported: a uniqueness constraint (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "unique_unreached": {
    "errors": [],
@@ -408,5 +393,5 @@
    "stdout": "0\n"
   }
  },
- "generator": "gen_constraint_unsupported_matrix.py@3"
+ "generator": "gen_constraint_unsupported_matrix.py@4"
 }
