@@ -86,6 +86,44 @@ def main():
         assert re.search(r'probe\.sv:1:\d+: warning:', result.stderr), result.stderr
         assert "the initial value of 'first' reads 'Box::second'" in result.stderr, result.stderr
 
+        # J5: different concrete owners can have identical printed parameter
+        # aliases. Their expanded names determine the order of initialization.
+        names = ["pearl", "ash", "willow", "copper", "birch", "reed"]
+        definitions = "\n".join(f"class {name}; endclass" for name in names)
+        aliases = "\n".join(f"typedef owner#({name}) entry_{name};" for name in names)
+        reads = "\n".join(f'    $display("%0d", entry_{name}::value());' for name in names)
+        design = f"""package registry;
+  int serial;
+  function automatic int next_index(); return ++serial; endfunction
+  class storage #(type Owner=int, type Element=int);
+    static int position=next_index();
+  endclass
+  class owner #(type T=int);
+    typedef owner#(T) self_t;
+    typedef storage#(self_t,T) slot_t;
+    static function int value(); return slot_t::position; endfunction
+  endclass
+  {definitions}
+  {aliases}
+endpackage
+module top;
+  import registry::*;
+  initial begin
+{reads}
+  end
+endmodule"""
+        expected = [str(sorted(names).index(name) + 1) for name in names]
+        previous = None
+        for _ in range(4):
+            result = run(design)
+            assert result.returncode == 0 and result.stdout.splitlines() == expected, (
+                result.stdout, result.stderr)
+            dump = subprocess.run([binary, '--dump-sir=1', source.name], cwd=directory,
+                                  capture_output=True, text=True, timeout=15)
+            assert dump.returncode == 0, dump.stderr
+            assert previous is None or previous == dump.stdout, 'specialization SIR order changed'
+            previous = dump.stdout
+
         for stop, status in (('$fatal(1,"static-fail");', 1), ('$finish;', 0)):
             result = run('class Box;static int data=stop();static function int stop();' + stop +
                          'return 7;endfunction endclass\nmodule top;initial $display("unreached");endmodule')
@@ -93,7 +131,7 @@ def main():
             if status:
                 assert 'probe.sv:1: fatal: static-fail' in result.stderr, result.stderr
 
-    print('7 class boundary cases, generic method, 2 specializations, 2 storage identities, order warning and 2 initializer stops checked')
+    print('7 class boundary cases, generic method, 2 specializations, 2 storage identities, initializer order, order warning and 2 initializer stops checked')
     return 0
 
 

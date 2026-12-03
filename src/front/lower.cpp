@@ -1786,13 +1786,18 @@ bool Lowerer::hasGenericClassStatics(const ast::GenericClassDefSymbol& type) {
 void Lowerer::declareSpecializationStatics(const ast::GenericClassDefSymbol& generic) {
     // The specializations slang has made so far (a copy: declaring one can
     // make more), in the order of their names, so that no hash order shows.
-    std::vector<std::pair<std::string, const ast::ClassType*>> specializations;
+    // A printed type can retain a generic parameter alias (for example T)
+    // shared by multiple specializations. The hierarchical path expands the
+    // actual arguments, as it does in the static slots' names.
+    using SpecializationKey = std::pair<std::string, std::string>;
+    std::vector<std::pair<SpecializationKey, const ast::ClassType*>> specializations;
     for (const ast::Type* specialization : generic.specializations()) {
         const auto& canonical = specialization->getCanonicalType();
         if (canonical.kind != ast::SymbolKind::ClassType) continue;
         const auto& type = canonical.as<ast::ClassType>();
         if (type.isUninstantiated || declaredClassStatics_.contains(&type)) continue;
-        specializations.emplace_back(type.toString(), &type);
+        specializations.emplace_back(SpecializationKey{type.toString(), type.getHierarchicalPath()},
+                                     &type);
     }
     std::stable_sort(specializations.begin(), specializations.end(),
                      [](const auto& a, const auto& b) { return a.first < b.first; });
