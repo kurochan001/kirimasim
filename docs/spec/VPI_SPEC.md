@@ -70,3 +70,9 @@ is connected. See the [validation record](../notes/vpi-validation.md) and explic
 unsupported API/object boundaries.
 
 **Whole-net write amendment (approved 2026-11-03):** [net-write contract sections 1–8](../notes/vpi-net-write-proposal.md) govern immediate point-net deposits and whole-net force/release through verified physical capabilities. They override the initial contract's net-write rejection within that subset. The [native subset is implemented](../notes/vpi-net-write-execution.md). The direct 2023 edition audit remains unconfirmed. The exact one-assertion/two-case physical-origin count migration was separately approved and applied; all other expectation-migration rules remain.
+
+### End of compilation
+
+After successful elaboration, the host makes its reflected objects available, runs each registered system call site's `compiletf`, then delivers `cbEndOfCompile` once per live registration in registration order. At this point the callback can discover static objects and register callbacks for later simulation phases. A retained static object handle continues to designate that object during a simulation in the same Context.
+
+Source input, saved SIR and the two execution tiers use the same boundary. Successful VPI-enabled compile-only commands, including source parsing and SIR dumping, reach it and then return. A failed elaboration or call-site check returns before the boundary. The host rejects a new `cbEndOfCompile` registration once delivery has started. Removing a pending registration suppresses its call. Each Context owns its registrations and records this boundary once. IEEE 1800-2023, clauses 37 and 38.
