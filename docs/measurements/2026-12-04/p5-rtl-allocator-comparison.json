@@ -1,0 +1,85 @@
+{
+  "experiment": "v0.4.0 with only bundled static.c.o replaced, same source and compiler, Darwin malloc override disabled. Matched 4-state saved SIR, VM tier.",
+  "binaries": {
+    "entry": {
+      "sha256": "147233071941f594410613177f865effd2641e492d712e1ecdf6b45ab6d8b207",
+      "version": "kirimasim 0.4.0 (commit 407bc84e4912), built with AppleClang 21.0.0.21000401"
+    },
+    "entry_system": {
+      "sha256": "3109b404fcc58587d19856455a7a071dd9eaf2583afce5b915dae77dda90d1e1",
+      "version": "kirimasim 0.4.0 (commit 407bc84e4912), built with AppleClang 21.0.0.21000401"
+    },
+    "p5": {
+      "sha256": "3facdf6337943227beb5a873f6b84b246f23ae56b5f1896627344470e6b692fc",
+      "version": "kirimasim 0.4.0 (commit 82056b45da29), built with AppleClang 21.0.0.21000401"
+    }
+  },
+  "platform": "macOS 27.2.1 arm64",
+  "control_change": "Relink v0.4.0 after building its bundled mimalloc object with the Darwin replacement of system malloc disabled, the change used for solver shutdown at 7847213c. All other v0.4.0 objects stay the same.",
+  "method": "Use the same saved design and checked long/short outputs for each of three binaries, rotate run order across six blocks, omit the first block. Each time is the median long run minus median short run in seconds.",
+  "cases": {
+    "dyn_queue": {
+      "times": {
+        "entry": 1.966991458000848,
+        "entry_system": 2.231748666992644,
+        "p5": 2.2878344990022015
+      },
+      "old_system_vs_old_override": 1.1346000807044083,
+      "p5_vs_old_system": 1.0251308907849086
+    },
+    "func_call": {
+      "times": {
+        "entry": 2.2726768749998882,
+        "entry_system": 3.2160943749768194,
+        "p5": 3.260729708010331
+      },
+      "old_system_vs_old_override": 1.4151129051185412,
+      "p5_vs_old_system": 1.0138787385658834
+    },
+    "wide_arith": {
+      "times": {
+        "entry": 1.253419208980631,
+        "entry_system": 2.557683041988639,
+        "p5": 2.59882962401025
+      },
+      "old_system_vs_old_override": 2.0405647397639033,
+      "p5_vs_old_system": 1.0160874437317373
+    },
+    "word_boundary": {
+      "times": {
+        "entry": 2.136282750987448,
+        "entry_system": 3.599183832993731,
+        "p5": 3.658735542994691
+      },
+      "old_system_vs_old_override": 1.684788135526578,
+      "p5_vs_old_system": 1.0165458928368842
+    },
+    "wide_divide": {
+      "times": {
+        "entry": 0.05825570898014121,
+        "entry_system": 0.10448499902850017,
+        "p5": 0.10706937601207756
+      },
+      "old_system_vs_old_override": 1.7935581054230765,
+      "p5_vs_old_system": 1.0247344308523414
+    },
+    "packed_slice": {
+      "times": {
+        "entry": 0.7312422909890302,
+        "entry_system": 1.2145621660165489,
+        "p5": 1.2059436250128783
+      },
+      "old_system_vs_old_override": 1.6609572244157433,
+      "p5_vs_old_system": 0.9929039935173206
+    },
+    "fourstate_arith": {
+      "times": {
+        "entry": 0.06316879301448353,
+        "entry_system": 0.09889979098807089,
+        "p5": 0.10049495799466968
+      },
+      "old_system_vs_old_override": 1.565643196085682,
+      "p5_vs_old_system": 1.0161291241433583
+    }
+  }
+}
