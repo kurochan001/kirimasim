@@ -3485,6 +3485,11 @@ MUTANTS = [
      "src/front/lower_random.cpp",
      "    randomUnsupported_[owner.index()].emplace_back(sl, std::move(what));",
      "    static_cast<void>(owner);\n    reportConstraintUnsupported(sl, what);"),
+    ("front: unique omits comparisons between elements of one array",
+     "src/front/lower_random.cpp", "if (i == j && members[i].path.empty()) continue;",
+     "if (i == j) continue;"),
+    ("front: unique covers the full array for a slice",
+     "src/front/lower_random.cpp", "if (m.slice) {", "if (m.slice && m.path.empty()) {"),
     # randomize() (tools/gen_randomize_matrix.py, tests/unit/constraint_problem_test.cpp).
     ("vm: randomize() changes a variable whose rand_mode is off",
      "src/vm/vm.cpp",
