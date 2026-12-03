@@ -1029,6 +1029,10 @@ set_tests_properties(tools/gen_unsupported_declarations_matrix PROPERTIES LABELS
 add_test(NAME tools/gen_associative_methods_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_associative_methods_matrix.py --check)
 set_tests_properties(tools/gen_associative_methods_matrix PROPERTIES LABELS Tools)
+
+add_test(NAME tools/gen_associative_query_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_associative_query_matrix.py --check)
+set_tests_properties(tools/gen_associative_query_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_associative_class_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_associative_class_matrix.py --check)
 set_tests_properties(tools/gen_associative_class_matrix PROPERTIES LABELS Tools)

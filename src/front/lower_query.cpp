@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "slang/ast/types/AllTypes.h"
@@ -50,7 +51,18 @@ Val Lowerer::lowerArrayQuery(const ast::Expression& queried, const ast::Expressi
         // Match the front end's query evaluation: the dimension is evaluated
         // first. Only selecting dynamic dimension one evaluates the queried
         // expression. A fixed dimension or invalid index never does so.
-        const auto value = lowerExpr(queried);
+        const auto* index = queried.type->getAssociativeIndexType();
+        const bool integralKey = index != nullptr && index->isIntegral();
+        const auto value = [&] {
+            if (integralKey && structContainer(*queried.type)) {
+                // All member containers have the same keys (SIR_SPEC 4.2).
+                const auto member = storageOf(queried, sl);
+                if (!member)
+                    unsupported(sl, "array query of this container of unpacked structures");
+                return loadStorage(*member, sl);
+            }
+            return lowerExpr(queried);
+        }();
         const auto size = [&] {
             if (sir::isContainer(value.type))
                 return emit(Op::ContainerSize, sir::u2(64), {value.op}, sl);
@@ -60,6 +72,41 @@ Val Lowerer::lowerArrayQuery(const ast::Expression& queried, const ast::Expressi
             unsupported(sl, "system function " + std::string(name) + " on this argument");
         }();
         if (name == "$size") return coerce(size, result, sl);
+        if (integralKey && (name == "$right" || name == "$low" || name == "$high")) {
+            // The key type bounds $right. The allocated keys bound $low and $high (20.7).
+            const auto key = design_.typeEntry(value.type.detail).keyParts.front();
+            if (name == "$right") {
+                const auto words = sir::integralWords(key.width);
+                std::vector<std::uint64_t> maximum(words, ~std::uint64_t{0});
+                if (sir::isSigned(key)) {
+                    const auto sign = (key.width - 1U) % 64U;
+                    maximum.back() &= ~(std::uint64_t{1} << sign);
+                }
+                return coerce(
+                    constantWords(key, std::move(maximum), std::vector<std::uint64_t>(words)),
+                    result, sl);
+            }
+
+            const auto zero = constant(sir::u2(64), 0);
+            const auto present = emit(Op::Ne, sir::u2(1), {size.op, zero.op}, sl);
+            const auto read = newBlock();
+            const auto done = newBlock();
+            const auto answer = blockParam(done, result);
+            terminate(Op::BrIf,
+                      {present.op, Operand::block(read), Operand::block(done, 1),
+                       allXConstant(result).op},
+                      sl);
+            setBlock(read);
+            const auto pos = name == "$low" ? zero
+                                            : emit(Op::Sub, sir::u2(64),
+                                                   {size.op, constant(sir::u2(64), 1).op}, sl);
+            const auto found =
+                emit(Op::ContainerRead, key,
+                     {value.op, Operand::str("key"), pos.op, constant(sir::u2(32), 0).op}, sl);
+            terminate(Op::Br, {Operand::block(done, 1), coerce(found, result, sl).op}, sl);
+            setBlock(done);
+            return answer;
+        }
         if (name == "$left" || name == "$low") return constant(result, 0);
         if (name == "$increment") return constant(result, static_cast<std::uint64_t>(-1));
         const auto count = coerce(size, sir::s2(64), sl);

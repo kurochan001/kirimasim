@@ -3287,6 +3287,10 @@ MUTANTS = [
      "src/front/lower.cpp",
      "        if (!declaredClassStatics_.insert(type).second) continue;\n        declareScope(*type);\n",
      "        if (!declaredClassStatics_.insert(type).second) continue;\n        (void)type;\n"),
+    ("front: associative dimension queries exchange the two ends of the key order",
+     "src/front/lower_query.cpp",
+     '            const auto pos = name == "$low" ? zero\n',
+     '            const auto pos = name == "$high" ? zero\n'),
     # Associative arrays as whole values and in read-modify-write
     # (tools/gen_associative_values_matrix.py).
     ("front: a read-modify-write reads a missing associative entry before making it",
