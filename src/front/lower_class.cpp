@@ -403,53 +403,56 @@ sir::VirtualSlotId Lowerer::virtualSlotOf(const ast::SubroutineSymbol& method) {
     return id;
 }
 
-void Lowerer::lowerClasses() {
-    for (std::size_t i = 0; i < classTypes_.size(); ++i) {
-        const auto* type = classTypes_[i];
-        design_.classes[i].scope = declaringInstance(*type).value_or(instance_);
-        for (const auto& member : type->members()) {
-            if (member.kind != ast::SymbolKind::ClassProperty) continue;
-            const auto& property = member.as<ast::ClassPropertySymbol>();
-            if (property.lifetime != ast::VariableLifetime::Static) continue;
-            try {
-                const auto slot = structElement(property.getType())
-                                      ? structSlots(property, property.location)
-                                      : slotOf(property, property.location);
-                design_.classes[i].statics.push_back({std::string(property.name), slot});
-            } catch (const Unsupported&) {
-                continue;
-            }
-        }
-        if (type->isInterface) continue;
+void Lowerer::lowerClassMembers(std::size_t i) {
+    const auto* type = classTypes_[i];
+    design_.classes[i].scope = declaringInstance(*type).value_or(instance_);
+    for (const auto& member : type->members()) {
+        if (member.kind != ast::SymbolKind::ClassProperty) continue;
+        const auto& property = member.as<ast::ClassPropertySymbol>();
+        if (property.lifetime != ast::VariableLifetime::Static) continue;
         try {
-            // The process class's built-in constructor has no body: its
-            // wrapper is the implicit one (SIR_SPEC.md 7.7).
-            if (const auto* constructor = type->getConstructor();
-                constructor && declaringClass(*constructor) == type && !isRuntimeClass(*type)) {
-                const auto id = subroutineOf(*constructor, constructor->location);
-                design_.classes[i].constructor = id;
-            } else
-                implicitConstructor(sir::ClassId{static_cast<std::uint32_t>(i)});
+            const auto slot = structElement(property.getType())
+                                  ? structSlots(property, property.location)
+                                  : slotOf(property, property.location);
+            design_.classes[i].statics.push_back({std::string(property.name), slot});
         } catch (const Unsupported&) {
             continue;
         }
     }
+    if (type->isInterface) return;
+    try {
+        // The process class's built-in constructor has no body: its
+        // wrapper is the implicit one (SIR_SPEC.md 7.7).
+        if (const auto* constructor = type->getConstructor();
+            constructor && declaringClass(*constructor) == type && !isRuntimeClass(*type)) {
+            const auto id = subroutineOf(*constructor, constructor->location);
+            design_.classes[i].constructor = id;
+        } else
+            implicitConstructor(sir::ClassId{static_cast<std::uint32_t>(i)});
+    } catch (const Unsupported&) {
+        return;
+    }
+}
+
+void Lowerer::lowerClasses(std::vector<std::size_t>& filled) {
     // Slots are global; a class implements each applicable declaration by
     // slang's compile-time member binding, including inherited bodies. A
     // body lowered here can name a class or a virtual method not seen
     // before, which adds a slot; every class's table covers every slot, so
     // the tables are filled until no class or slot is added.
-    std::vector<std::size_t> filled;
-    for (bool grew = true; grew;) {
-        for (std::size_t c = 0; c < classTypes_.size(); ++c) {
-            if (filled.size() <= c) filled.resize(c + 1, 0);
+    while (filled.size() != classTypes_.size() || std::ranges::any_of(filled, [&](std::size_t n) {
+               return n != virtualMethods_.size();
+           })) {
+        // A virtual body can introduce a class as well as a slot. Its
+        // constructor and statics must be prepared even if nobody calls new.
+        for (std::size_t i = filled.size(); i < classTypes_.size(); ++i)
+            lowerClassMembers(i);
+        filled.resize(classTypes_.size());
+        for (std::size_t c = 0; c < filled.size(); ++c) {
             const std::size_t to = virtualMethods_.size();
             fillVirtualTable(c, filled[c], to);
             filled[c] = to;
         }
-        grew = filled.size() != classTypes_.size() ||
-               std::any_of(filled.begin(), filled.end(),
-                           [&](std::size_t n) { return n != virtualMethods_.size(); });
     }
 }
 

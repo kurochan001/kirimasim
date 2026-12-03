@@ -57,6 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Classes first reached through a virtual method or a randomization hook now get their constructors and static properties, including the constructors of their base classes.
 - Process methods can be called directly on `process::self()`, including seeding and saving or restoring the current process’s random state (IEEE 1800-2023 9.7 and 18.13).
 - Tasks that call blocking semaphore, typed mailbox or process methods now suspend and resume correctly, including through other tasks (IEEE 1800-2023 9.7, 15.3 and 15.4).
 - A class or virtual method that lowering meets only while it fills the tables of virtual methods, as in UVM's register layer, no longer ends the run with a crash: the tables are filled until no slot is added.

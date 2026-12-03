@@ -1007,10 +1007,11 @@ void Lowerer::lower(const ast::RootSymbol& root) {
         prepareModulePaths();
         if (numErrors_ != 0) return;
     }
-    lowerClasses();
+    std::vector<std::size_t> filledVirtualSlots;
+    lowerClasses(filledVirtualSlots);
     for (const ast::InstanceSymbol* top : root.topInstances)
         lowerInstance(*top);
-    declareLateSpecializationStatics();
+    declareLateSpecializationStatics(filledVirtualSlots);
     // The static-init processes end here: the static variables of blocks
     // inside procedures add to them while the procedures are lowered.
     for (auto& [inst, body] : staticBody_) {
@@ -1762,11 +1763,12 @@ void Lowerer::declareSpecializationStatics(const ast::GenericClassDefSymbol& gen
     }
 }
 
-void Lowerer::declareLateSpecializationStatics() {
+void Lowerer::declareLateSpecializationStatics(std::vector<std::size_t>& filled) {
     // Lowering can make specializations that were not there when their
     // generic class was declared: their statics are initialized after the
     // other static variables of that class's scope, until no more appear.
     for (;;) {
+        lowerClasses(filled);
         const std::size_t before = declaredClassStatics_.size();
         for (std::size_t i = 0; i < genericClassStatics_.size(); ++i) {
             const auto* generic = genericClassStatics_[i];

@@ -266,7 +266,8 @@ public:
     // Canonical class discovery precedes executable lowering.
     sir::ClassId classOf(const ast::Type& type);
     void discoverClasses(const ast::RootSymbol& root);
-    void lowerClasses();
+    void lowerClassMembers(std::size_t index);
+    void lowerClasses(std::vector<std::size_t>& filled);
     /// Slots [from, to) of class c's table of virtual methods.
     void fillVirtualTable(std::size_t c, std::size_t from, std::size_t to);
     void checkClassExecutionSupport();
@@ -1570,7 +1571,7 @@ private:
     bool hasClassStatics(const ast::ClassType& type);
     bool hasGenericClassStatics(const ast::GenericClassDefSymbol& type);
     void declareSpecializationStatics(const ast::GenericClassDefSymbol& generic);
-    void declareLateSpecializationStatics();
+    void declareLateSpecializationStatics(std::vector<std::size_t>& filled);
     void declareClassStatics(const ast::ClassType& type);
     /// The nets of an alias statement share one slot (SIR_SPEC.md 3.5).
     void aliasNets(const ast::NetAliasSymbol& alias);
