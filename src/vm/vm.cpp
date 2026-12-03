@@ -2051,7 +2051,9 @@ private:
 
     void finishProcessHandle(Frame& f) {
         if (f.processIdentity == 0) return;
-        auto& binding = processBindings_.at(f.processIdentity);
+        const auto it = processBindings_.find(f.processIdentity);
+        if (it == processBindings_.end()) return;
+        auto& binding = it->second;
         binding.ended = true;
         binding.status = f.killed ? 4 : 0;
         binding.rng = rngOf(f);
