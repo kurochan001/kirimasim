@@ -26,6 +26,13 @@ function(kirimasim_fetch_z3)
         SYSTEM
     )
     FetchContent_MakeAvailable(z3)
+
+    # Z3 opens .z3-trace in the caller's directory at process startup when
+    # _TRACE is set, even for kirimasim --version. Keep its debug assertions
+    # and sanitizer flags while disabling this optional internal log.
+    get_target_property(z3_definitions z3_internal_options INTERFACE_COMPILE_DEFINITIONS)
+    list(REMOVE_ITEM z3_definitions "_TRACE" "$<$<CONFIG:Debug>:_TRACE>")
+    set_property(TARGET z3_internal_options PROPERTY INTERFACE_COMPILE_DEFINITIONS "${z3_definitions}")
 endfunction()
 
 if(KIRIMASIM_WITH_Z3)

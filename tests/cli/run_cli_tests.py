@@ -365,6 +365,13 @@ def main() -> int:
                          "seconds (CLI.md 2.6)")
     args = ap.parse_args()
 
+    # Loading a dependency must not create a log in the caller's directory.
+    with tempfile.TemporaryDirectory() as directory:
+        version = bounded_run.run([args.kirimasim, "--version"], cwd=directory)
+        if version.returncode or list(Path(directory).iterdir()):
+            print("--version failed or created files in the working directory", file=sys.stderr)
+            return 1
+
     if args.slot_event_default:
         # The default stops the loop of processes that wake each other
         # through @(a) and @(b) (tools/gen_zero_time_loop_matrix.py).
