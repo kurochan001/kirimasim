@@ -268,6 +268,7 @@ The presence, number and order of evaluations of expressions with side effects a
 | J7 | Conversion between strings and integers as the standard says | — | 6.16 | P1 | in force (VALUE_SEMANTICS.md 7.4, 7.6) |
 | J7 | Writing a string through VPI honours the delay mode | — | 6.16, 38 | P5 | later (P5) |
 | J8 | An associative array indexed by a class orders its keys by the order in which their objects were created (the identity of `object.id`), with null first | — | 7.8.3 | P5 | approved 2026-12-02 (SIR_SPEC.md 5.8; [proposal](../notes/p5-associative-class-handles-proposal.md)) |
+| J9 | For a class-indexed associative array that changes size during `foreach`, continue with the least currently present key greater than the last visited key, in J8 order | — | 12.7.3, 7.8.3 | P5 | SIR_SPEC.md 5.8 |
 
 ### 6.11 K: random numbers and constraints
 
