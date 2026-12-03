@@ -1,0 +1,414 @@
+{
+  "environment": {
+    "build": "kirimasim 0.4.0 (commit 82056b45da29), built with AppleClang 21.0.0.21000401",
+    "sources": {
+      "stage4": {
+        "sha256": "86fd7604d56097522532076a03286120fe0a84d3083ec3d59eea2cfe44003f5a",
+        "saved_sir_sha256": "42617540ec9749a6afd48f58fb3e9d627d53d423c054cd6c8669583f3c10b899"
+      },
+      "companion": {
+        "sha256": "3dfd467c218e2a59bebf00757543d17a92fbf65be4d158d08398503fe4a58478",
+        "saved_sir_sha256": "695846a4443b6c2d374b7a624602a400b115867333f55c1a46e421da4a6f7444"
+      }
+    },
+    "uvm_suite": "2e7f084d248097f4588d5344562db880d651eacb",
+    "external_test": "test_sequence_macro_do_creates_randomizes_and_sends_item",
+    "uvm": "2020.3.1",
+    "z3_commit": "430d19e697e2ec9bad79ff210d41b4a7a5fcfa3e",
+    "z3_archive": {
+      "bytes": 94888392,
+      "sha256": "5378d1208a7df2ed13dba524e4103cf92b17e01fde5911dd906b91ebfe06a306"
+    }
+  },
+  "method": "Run the stage-4 original unchanged. The companion checks the assigned value and post_randomize count on every iteration. Use five warmed, alternating measurements per condition with saved SIR; divide 255 by the median 256-call time minus the median one-call time.",
+  "timing": {
+    "seed": 73,
+    "batch_size": 256,
+    "summary": {
+      "vm": {
+        "conditions": {
+          "stage4": {
+            "elapsed": 0.3312611670116894,
+            "peak_mib": 213.53125
+          },
+          "one": {
+            "elapsed": 0.26058349999948405,
+            "peak_mib": 207.734375
+          },
+          "many": {
+            "elapsed": 0.5271171659987886,
+            "peak_mib": 207.78125
+          }
+        },
+        "solves_per_second_incremental": 956.7271700703858
+      },
+      "native": {
+        "conditions": {
+          "stage4": {
+            "elapsed": 0.4852039160032291,
+            "peak_mib": 217.203125
+          },
+          "one": {
+            "elapsed": 0.4010647500108462,
+            "peak_mib": 211.84375
+          },
+          "many": {
+            "elapsed": 0.6677090000011958,
+            "peak_mib": 211.90625
+          }
+        },
+        "solves_per_second_incremental": 956.3303915581489
+      }
+    },
+    "samples": [
+      {
+        "iteration": 1,
+        "name": "stage4",
+        "tier": "vm",
+        "elapsed": 0.3308908330218401,
+        "peak_mib": 213.53125,
+        "load_before": 2.4541015625,
+        "load_after": 2.4541015625
+      },
+      {
+        "iteration": 1,
+        "name": "stage4",
+        "tier": "native",
+        "elapsed": 0.4852039160032291,
+        "peak_mib": 217.203125,
+        "load_before": 2.4541015625,
+        "load_after": 2.4541015625
+      },
+      {
+        "iteration": 1,
+        "name": "one",
+        "tier": "vm",
+        "elapsed": 0.26058349999948405,
+        "peak_mib": 207.734375,
+        "load_before": 2.4541015625,
+        "load_after": 2.4541015625
+      },
+      {
+        "iteration": 1,
+        "name": "one",
+        "tier": "native",
+        "elapsed": 0.4117451249912847,
+        "peak_mib": 211.84375,
+        "load_before": 2.4541015625,
+        "load_after": 2.49755859375
+      },
+      {
+        "iteration": 1,
+        "name": "many",
+        "tier": "vm",
+        "elapsed": 0.5398074160038959,
+        "peak_mib": 207.875,
+        "load_before": 2.49755859375,
+        "load_after": 2.49755859375
+      },
+      {
+        "iteration": 1,
+        "name": "many",
+        "tier": "native",
+        "elapsed": 0.6688005839823745,
+        "peak_mib": 211.9375,
+        "load_before": 2.49755859375,
+        "load_after": 2.49755859375
+      },
+      {
+        "iteration": 2,
+        "name": "many",
+        "tier": "native",
+        "elapsed": 0.660172333009541,
+        "peak_mib": 211.765625,
+        "load_before": 2.49755859375,
+        "load_after": 2.49755859375
+      },
+      {
+        "iteration": 2,
+        "name": "many",
+        "tier": "vm",
+        "elapsed": 0.5274818339967169,
+        "peak_mib": 207.75,
+        "load_before": 2.49755859375,
+        "load_after": 2.49755859375
+      },
+      {
+        "iteration": 2,
+        "name": "one",
+        "tier": "native",
+        "elapsed": 0.4010647500108462,
+        "peak_mib": 211.84375,
+        "load_before": 2.49755859375,
+        "load_after": 2.49755859375
+      },
+      {
+        "iteration": 2,
+        "name": "one",
+        "tier": "vm",
+        "elapsed": 0.267364582978189,
+        "peak_mib": 207.71875,
+        "load_before": 2.49755859375,
+        "load_after": 2.49755859375
+      },
+      {
+        "iteration": 2,
+        "name": "stage4",
+        "tier": "native",
+        "elapsed": 0.48069358299835585,
+        "peak_mib": 217.203125,
+        "load_before": 2.49755859375,
+        "load_after": 2.49755859375
+      },
+      {
+        "iteration": 2,
+        "name": "stage4",
+        "tier": "vm",
+        "elapsed": 0.3476162919832859,
+        "peak_mib": 213.53125,
+        "load_before": 2.49755859375,
+        "load_after": 2.49755859375
+      },
+      {
+        "iteration": 3,
+        "name": "stage4",
+        "tier": "vm",
+        "elapsed": 0.3305377920041792,
+        "peak_mib": 213.59375,
+        "load_before": 2.49755859375,
+        "load_after": 2.49755859375
+      },
+      {
+        "iteration": 3,
+        "name": "stage4",
+        "tier": "native",
+        "elapsed": 0.483214833016973,
+        "peak_mib": 217.1875,
+        "load_before": 2.49755859375,
+        "load_after": 2.49755859375
+      },
+      {
+        "iteration": 3,
+        "name": "one",
+        "tier": "vm",
+        "elapsed": 0.2587017079931684,
+        "peak_mib": 207.734375,
+        "load_before": 2.49755859375,
+        "load_after": 2.37744140625
+      },
+      {
+        "iteration": 3,
+        "name": "one",
+        "tier": "native",
+        "elapsed": 0.3986371670034714,
+        "peak_mib": 211.78125,
+        "load_before": 2.37744140625,
+        "load_after": 2.37744140625
+      },
+      {
+        "iteration": 3,
+        "name": "many",
+        "tier": "vm",
+        "elapsed": 0.5248044169857167,
+        "peak_mib": 207.78125,
+        "load_before": 2.37744140625,
+        "load_after": 2.37744140625
+      },
+      {
+        "iteration": 3,
+        "name": "many",
+        "tier": "native",
+        "elapsed": 0.6692965000111144,
+        "peak_mib": 211.90625,
+        "load_before": 2.37744140625,
+        "load_after": 2.37744140625
+      },
+      {
+        "iteration": 4,
+        "name": "many",
+        "tier": "native",
+        "elapsed": 0.6677090000011958,
+        "peak_mib": 211.765625,
+        "load_before": 2.37744140625,
+        "load_after": 2.37744140625
+      },
+      {
+        "iteration": 4,
+        "name": "many",
+        "tier": "vm",
+        "elapsed": 0.5271171659987886,
+        "peak_mib": 207.9375,
+        "load_before": 2.37744140625,
+        "load_after": 2.37744140625
+      },
+      {
+        "iteration": 4,
+        "name": "one",
+        "tier": "native",
+        "elapsed": 0.3945305419911165,
+        "peak_mib": 211.84375,
+        "load_before": 2.37744140625,
+        "load_after": 2.37744140625
+      },
+      {
+        "iteration": 4,
+        "name": "one",
+        "tier": "vm",
+        "elapsed": 0.2564459169807378,
+        "peak_mib": 207.734375,
+        "load_before": 2.37744140625,
+        "load_after": 2.37744140625
+      },
+      {
+        "iteration": 4,
+        "name": "stage4",
+        "tier": "native",
+        "elapsed": 0.4965301670017652,
+        "peak_mib": 217.359375,
+        "load_before": 2.37744140625,
+        "load_after": 2.37744140625
+      },
+      {
+        "iteration": 4,
+        "name": "stage4",
+        "tier": "vm",
+        "elapsed": 0.3312611670116894,
+        "peak_mib": 213.46875,
+        "load_before": 2.37744140625,
+        "load_after": 2.37744140625
+      },
+      {
+        "iteration": 5,
+        "name": "stage4",
+        "tier": "vm",
+        "elapsed": 0.33485670801019296,
+        "peak_mib": 213.5,
+        "load_before": 2.37744140625,
+        "load_after": 2.37744140625
+      },
+      {
+        "iteration": 5,
+        "name": "stage4",
+        "tier": "native",
+        "elapsed": 0.49233616699348204,
+        "peak_mib": 217.234375,
+        "load_before": 2.37744140625,
+        "load_after": 2.26708984375
+      },
+      {
+        "iteration": 5,
+        "name": "one",
+        "tier": "vm",
+        "elapsed": 0.2636744999908842,
+        "peak_mib": 207.8125,
+        "load_before": 2.26708984375,
+        "load_after": 2.26708984375
+      },
+      {
+        "iteration": 5,
+        "name": "one",
+        "tier": "native",
+        "elapsed": 0.40671850001672283,
+        "peak_mib": 211.8125,
+        "load_before": 2.26708984375,
+        "load_after": 2.26708984375
+      },
+      {
+        "iteration": 5,
+        "name": "many",
+        "tier": "vm",
+        "elapsed": 0.5248470829974394,
+        "peak_mib": 207.75,
+        "load_before": 2.26708984375,
+        "load_after": 2.26708984375
+      },
+      {
+        "iteration": 5,
+        "name": "many",
+        "tier": "native",
+        "elapsed": 0.6631320419837721,
+        "peak_mib": 211.90625,
+        "load_before": 2.26708984375,
+        "load_after": 2.26708984375
+      }
+    ]
+  },
+  "linux_source_checks": {
+    "version": "kirimasim 0.4.0 (commit 82056b45da29), built with GNU 13.3.0",
+    "runs": [
+      {
+        "condition": "official",
+        "tier": "vm",
+        "seed": 1,
+        "exit": 0,
+        "match": true,
+        "observed_sha256": "23368f200f65ca405c130dadd980671b4e5adecdadb7d64cb2c79c57d9f577df",
+        "first_error": ""
+      },
+      {
+        "condition": "official",
+        "tier": "vm",
+        "seed": 73,
+        "exit": 0,
+        "match": true,
+        "observed_sha256": "23368f200f65ca405c130dadd980671b4e5adecdadb7d64cb2c79c57d9f577df",
+        "first_error": ""
+      },
+      {
+        "condition": "companion",
+        "tier": "vm",
+        "seed": 1,
+        "exit": 0,
+        "match": true,
+        "observed_sha256": "69ddc3684a9f0f487bb96b90da2f2e08de58d6f9a3d29d1c44529860a0ea28a7",
+        "first_error": ""
+      },
+      {
+        "condition": "companion",
+        "tier": "native",
+        "seed": 1,
+        "exit": 0,
+        "match": true,
+        "observed_sha256": "69ddc3684a9f0f487bb96b90da2f2e08de58d6f9a3d29d1c44529860a0ea28a7",
+        "first_error": ""
+      },
+      {
+        "condition": "companion",
+        "tier": "vm",
+        "seed": 73,
+        "exit": 0,
+        "match": true,
+        "observed_sha256": "69ddc3684a9f0f487bb96b90da2f2e08de58d6f9a3d29d1c44529860a0ea28a7",
+        "first_error": ""
+      },
+      {
+        "condition": "companion",
+        "tier": "native",
+        "seed": 73,
+        "exit": 0,
+        "match": true,
+        "observed_sha256": "69ddc3684a9f0f487bb96b90da2f2e08de58d6f9a3d29d1c44529860a0ea28a7",
+        "first_error": ""
+      },
+      {
+        "condition": "official",
+        "tier": "native",
+        "seed": 1,
+        "exit": 0,
+        "match": true,
+        "observed_sha256": "23368f200f65ca405c130dadd980671b4e5adecdadb7d64cb2c79c57d9f577df",
+        "first_error": ""
+      },
+      {
+        "condition": "official",
+        "tier": "native",
+        "seed": 73,
+        "exit": 0,
+        "match": true,
+        "observed_sha256": "23368f200f65ca405c130dadd980671b4e5adecdadb7d64cb2c79c57d9f577df",
+        "first_error": ""
+      }
+    ]
+  },
+  "linux_cache": "For the two native stage-4 original runs, a fresh private cache and umask 077 were required by this exact build."
+}

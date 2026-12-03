@@ -1,0 +1,96 @@
+{
+  "build": "82056b45da299f3f1e3d12b4ee5a5501801322c0",
+  "platforms": [
+    {
+      "os": "Darwin",
+      "architecture": "arm64",
+      "version": "kirimasim 0.4.0 (commit 82056b45da29), built with AppleClang 21.0.0.21000401"
+    },
+    {
+      "os": "Linux",
+      "architecture": "aarch64",
+      "version": "kirimasim 0.4.0 (commit 82056b45da29), built with GNU 13.3.0"
+    }
+  ],
+  "seeds": [
+    1,
+    73
+  ],
+  "tiers": [
+    "vm",
+    "native"
+  ],
+  "runs_per_platform": 64,
+  "trace_draws_per_seed": 80,
+  "stdout_sha256_by_fixture_and_seed": {
+    "random_distribution_base_handle": {
+      "1": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "73": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "random_distribution_dist_range": {
+      "1": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "73": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "random_distribution_dist_value": {
+      "1": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "73": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "random_distribution_implication": {
+      "1": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "73": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "random_distribution_inline": {
+      "1": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "73": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "random_distribution_solve_before": {
+      "1": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "73": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "random_distribution_uniform": {
+      "1": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "73": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "random_distribution_weight_32_signed_each": {
+      "1": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "73": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "random_distribution_weight_32_signed_shared": {
+      "1": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "73": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "random_distribution_weight_32_unsigned_each": {
+      "1": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "73": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "random_distribution_weight_32_unsigned_shared": {
+      "1": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "73": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "random_distribution_weight_3_signed_each": {
+      "1": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "73": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "random_distribution_weight_3_signed_shared": {
+      "1": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "73": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "random_distribution_weight_3_unsigned_each": {
+      "1": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "73": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "random_distribution_weight_3_unsigned_shared": {
+      "1": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "73": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "trace": {
+      "1": "de6021a27baee6a107976b3196eac2ee0cc2d1d54de77464c0952a36ff8888d6",
+      "73": "1fd9e7672e384ee292e43687f84666bb77f427a00946ace074dbdf3a87283530"
+    }
+  },
+  "test_sources": {
+    "suite": "tests/suite/proc/random_distribution_*.sv",
+    "trace": "p5_distribution_trace.sv"
+  },
+  "method": "Run each original source directly at both seeds on both execution tiers, compare suite stdout to its expectations and check every trace tuple against the constraints. Hash the complete stdout for separate comparisons across tiers and platforms."
+}

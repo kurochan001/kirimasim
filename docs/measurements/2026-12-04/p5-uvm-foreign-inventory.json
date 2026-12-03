@@ -1,0 +1,314 @@
+{
+  "suite": "2e7f084d248097f4588d5344562db880d651eacb",
+  "uvm": "2020.3.1",
+  "build": "82056b45da299f3f1e3d12b4ee5a5501801322c0",
+  "test_count": 61,
+  "method": "Use the original test and its companion SystemVerilog sources with per-test defines and includes. Classify the first unsupported import separately from three tests whose required foreign command-line arguments the CLI rejects.",
+  "tests": {
+    "u18/test_memory_builtin_hdl_backdoor_tasks_read_and_write_selected_array_locations": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u18/test_memory_hdl_split_array_paths_assemble_and_deposit_the_declared_bit_slices": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u18/test_memory_physical_rom_backdoor_write_and_poke_have_distinct_access_effects": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u18/test_reg_hdl_whole_vs_split_direct_read_16_79": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u18/test_reg_hdl_whole_vs_split_direct_read_40_79": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u18/test_reg_hdl_whole_vs_split_peek_control_16_79": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u18/test_reg_hdl_whole_vs_split_peek_control_40_79": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u18/test_reg_hdl_whole_vs_split_poke_16_79": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u18/test_reg_hdl_whole_vs_split_poke_40_79": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u18/test_vreg_backdoor_hdl_field_peek_word16_85": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u18/test_vreg_backdoor_hdl_field_poke_word16_85": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u18/test_vreg_backdoor_hdl_vreg_peek_word16_85": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u18/test_vreg_backdoor_hdl_vreg_poke_word16_85": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u19/test_hdl_deposit_sets_only_the_selected_variable_and_reports_missing_paths": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u19/test_hdl_force_release_failures_keep_independent_controls": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u19/test_hdl_force_release_read_reg40": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u19/test_hdl_force_release_read_reg8": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u19/test_hdl_force_release_read_wire40": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u19/test_hdl_force_release_read_wire8": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u19/test_hdl_force_release_reg40": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u19/test_hdl_force_release_reg8": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u19/test_hdl_force_release_wire40": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u19/test_hdl_force_release_wire8": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u19/test_hdl_force_time_default_time_delegates_to_deposit_without_force_or_release": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u19/test_hdl_force_time_explicit_zero_time_delegates_to_deposit_without_force_or_release": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u19/test_hdl_force_time_reg40_distinct_targets": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u19/test_hdl_force_time_reg40_same_targets": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u19/test_hdl_force_time_reg8_distinct_targets": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u19/test_hdl_force_time_reg8_same_targets": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u19/test_hdl_force_time_wire40_distinct_targets": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u19/test_hdl_force_time_wire40_same_targets": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u19/test_hdl_force_time_wire8_distinct_targets": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u19/test_hdl_force_time_wire8_same_targets": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "u19/test_hdl_read_returns_actual_wide_storage_without_modifying_either_variable": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "uC/test_regex_config_db_scope_and_field_119": {
+      "family": "uvm_cmdline_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_dpi_get_next_arg_c' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "uC/test_regex_resource_db_scope_119": {
+      "family": "uvm_cmdline_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_dpi_get_next_arg_c' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "uE/test_hdl_path_sequence_accepts_an_accessible_default_abstraction_without_advancing_time": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "uE/test_hdl_path_sequence_uses_an_explicit_abstraction_instead_of_the_invalid_default": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "uE/test_hdl_path_sequence_uses_the_block_default_abstraction_when_the_list_is_empty": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "uE/test_hdl_path_sequence_warns_for_inaccessible_register_paths_without_storage_access": {
+      "family": "uvm_hdl_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_hdl_check_path' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "uF/test_regex_is_match_posix_and_simplified_119": {
+      "family": "uvm_cmdline_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_dpi_get_next_arg_c' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "uF/test_regex_root_find_all_119": {
+      "family": "uvm_cmdline_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_dpi_get_next_arg_c' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "uG/test_command_action_setting_is_scoped_to_the_selected_component_and_id": {
+      "family": "uvm_cmdline_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_dpi_get_next_arg_c' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "uG/test_command_configuration_sets_numeric_bases_and_strings_in_the_selected_scope": {
+      "family": "uvm_cmdline_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_dpi_get_next_arg_c' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "uG/test_command_default_sequence_runs_on_the_named_sequencer_and_phase": {
+      "family": "uvm_cmdline_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_dpi_get_next_arg_c' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "uG/test_command_factory_instance_override_precedes_the_type_override_for_its_target": {
+      "family": "uvm_cmdline_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_dpi_get_next_arg_c' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "uG/test_command_fresh_processors_populate_independent_argument_snapshots_at_construction": {
+      "family": "uvm_cmdline_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_dpi_get_next_arg_c' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "uG/test_command_initial_verbosity_applies_to_components_created_in_build": {
+      "family": "uvm_cmdline_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_dpi_get_next_arg_c' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "uG/test_command_max_quit_count_allows_a_later_user_setting": {
+      "family": "uvm_cmdline_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_dpi_get_next_arg_c' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "uG/test_command_max_quit_count_rejects_a_later_user_setting": {
+      "family": "uvm_cmdline_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_dpi_get_next_arg_c' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "uG/test_command_severity_override_changes_the_selected_report_and_preserves_controls": {
+      "family": "uvm_cmdline_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_dpi_get_next_arg_c' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "uG/test_command_testname_creates_the_first_registered_test_and_warns_for_duplicates": {
+      "family": "uvm_cmdline_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_dpi_get_next_arg_c' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "uG/test_command_timed_verbosity_updates_the_selected_id_and_component_only": {
+      "family": "uvm_cmdline_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_dpi_get_next_arg_c' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "uG/test_command_vpi_all_values_keep_empty_and_comma_suffixes_without_stale_entries": {
+      "family": "uvm_cmdline_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_dpi_get_next_arg_c' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "uG/test_command_vpi_extended_regex_matches_grouped_alternatives_and_clears_queries": {
+      "family": "uvm_cmdline_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_dpi_get_next_arg_c' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "uG/test_command_vpi_first_value_preserves_the_first_suffix_and_counts_all_matches": {
+      "family": "uvm_cmdline_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_dpi_get_next_arg_c' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "uG/test_command_vpi_plusargs_exclude_dash_arguments_and_replace_caller_contents": {
+      "family": "uvm_cmdline_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_dpi_get_next_arg_c' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": true
+    },
+    "uG/test_command_vpi_prefix_matches_replace_queues_and_clear_missing_queries": {
+      "family": "uvm_cmdline_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_dpi_get_next_arg_c' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    },
+    "uG/test_command_vpi_singleton_and_all_arguments_preserve_supplied_membership": {
+      "family": "uvm_cmdline_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_dpi_get_next_arg_c' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": true
+    },
+    "uG/test_command_vpi_uvm_arguments_accept_mixed_case_keywords_and_both_prefixes": {
+      "family": "uvm_cmdline_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_dpi_get_next_arg_c' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": true
+    },
+    "uG/test_regex_cmdline_get_arg_matches_119": {
+      "family": "uvm_cmdline_backend",
+      "first_lowering_diagnostic": "unsupported: DPI-C import 'uvm_dpi_get_next_arg_c' (not implemented yet)",
+      "dash_arguments_rejected_in_invocation": false
+    }
+  }
+}

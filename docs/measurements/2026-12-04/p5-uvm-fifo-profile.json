@@ -1,0 +1,129 @@
+{
+  "scope": "macOS sample call graph. Interpreter self counts exclude callees. Separate denominators are the samples inside Scheduler::run and the largest thread-root count per profile for elapsed sampling ticks. Short processes include only the interval after the sampler attaches.",
+  "workloads": {
+    "checkpoint": {
+      "totals": {
+        "elapsed_sample_ticks": 2011,
+        "scheduler_samples": 61,
+        "interpreter_self_in_scheduler": 31,
+        "self_percent_of_sampled_wall": 1.5415216310293387,
+        "self_percent_of_scheduler": 50.81967213114754
+      },
+      "profiles": [
+        {
+          "elapsed_sample_ticks": 165,
+          "scheduler_samples": 5,
+          "interpreter_self_in_scheduler": 3
+        },
+        {
+          "elapsed_sample_ticks": 168,
+          "scheduler_samples": 5,
+          "interpreter_self_in_scheduler": 3
+        },
+        {
+          "elapsed_sample_ticks": 167,
+          "scheduler_samples": 5,
+          "interpreter_self_in_scheduler": 3
+        },
+        {
+          "elapsed_sample_ticks": 172,
+          "scheduler_samples": 5,
+          "interpreter_self_in_scheduler": 2
+        },
+        {
+          "elapsed_sample_ticks": 168,
+          "scheduler_samples": 5,
+          "interpreter_self_in_scheduler": 2
+        },
+        {
+          "elapsed_sample_ticks": 167,
+          "scheduler_samples": 5,
+          "interpreter_self_in_scheduler": 0
+        },
+        {
+          "elapsed_sample_ticks": 169,
+          "scheduler_samples": 5,
+          "interpreter_self_in_scheduler": 2
+        },
+        {
+          "elapsed_sample_ticks": 171,
+          "scheduler_samples": 5,
+          "interpreter_self_in_scheduler": 1
+        },
+        {
+          "elapsed_sample_ticks": 168,
+          "scheduler_samples": 5,
+          "interpreter_self_in_scheduler": 4
+        },
+        {
+          "elapsed_sample_ticks": 169,
+          "scheduler_samples": 5,
+          "interpreter_self_in_scheduler": 4
+        },
+        {
+          "elapsed_sample_ticks": 167,
+          "scheduler_samples": 5,
+          "interpreter_self_in_scheduler": 5
+        },
+        {
+          "elapsed_sample_ticks": 160,
+          "scheduler_samples": 6,
+          "interpreter_self_in_scheduler": 2
+        }
+      ]
+    },
+    "transactions": {
+      "totals": {
+        "elapsed_sample_ticks": 1346,
+        "scheduler_samples": 854,
+        "interpreter_self_in_scheduler": 361,
+        "self_percent_of_sampled_wall": 26.820208023774146,
+        "self_percent_of_scheduler": 42.27166276346604
+      },
+      "profiles": [
+        {
+          "elapsed_sample_ticks": 442,
+          "scheduler_samples": 279,
+          "interpreter_self_in_scheduler": 124
+        },
+        {
+          "elapsed_sample_ticks": 455,
+          "scheduler_samples": 290,
+          "interpreter_self_in_scheduler": 120
+        },
+        {
+          "elapsed_sample_ticks": 449,
+          "scheduler_samples": 285,
+          "interpreter_self_in_scheduler": 117
+        }
+      ]
+    },
+    "checkpoint_from_source": {
+      "totals": {
+        "elapsed_sample_ticks": 23253,
+        "scheduler_samples": 3,
+        "interpreter_self_in_scheduler": 0,
+        "self_percent_of_sampled_wall": 0.0,
+        "self_percent_of_scheduler": 0.0
+      },
+      "profiles": [
+        {
+          "elapsed_sample_ticks": 7760,
+          "scheduler_samples": 1,
+          "interpreter_self_in_scheduler": 0
+        },
+        {
+          "elapsed_sample_ticks": 7755,
+          "scheduler_samples": 1,
+          "interpreter_self_in_scheduler": 0
+        },
+        {
+          "elapsed_sample_ticks": 7738,
+          "scheduler_samples": 1,
+          "interpreter_self_in_scheduler": 0
+        }
+      ]
+    }
+  },
+  "representative": "Same source, design, host and executable as p5-uvm-fifo-timing.json. The transactions workload uses 10000 checked companion write/get pairs."
+}
