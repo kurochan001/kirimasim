@@ -9,7 +9,6 @@
 # define that its CMake gives, src/util/mpz.h would choose GMP on systems
 # other than Windows. Static, so that the executable needs no libz3 at run
 # time. As a subproject Z3 builds no executable, tests or examples.
-option(KIRIMASIM_WITH_Z3 "Build solver_adapter with Z3 (P5.3)" ON)
 
 function(kirimasim_fetch_z3)
     set(BUILD_SHARED_LIBS OFF)  # Z3's own option defaults to shared libraries.

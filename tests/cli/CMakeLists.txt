@@ -1,6 +1,13 @@
 # Copyright (c) 2026 The kirimasim Authors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+if(KIRIMASIM_WITH_Z3)
+    add_test(NAME cli/solver_shutdown
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_solver_shutdown_tests.py
+                $<TARGET_FILE:kirimasim>)
+    set_tests_properties(cli/solver_shutdown PROPERTIES LABELS Cli)
+endif()
+
 add_test(NAME cli/specify_state
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_specify_state_tests.py
             --kirimasim $<TARGET_FILE:kirimasim>
