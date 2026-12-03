@@ -1034,9 +1034,9 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
         // A default is bound in the called method's scope (13.5.3).
         // An explicit actual, including one nested in a default, keeps its
         // enclosing receiver. The call target has already been evaluated.
-        const auto savedReceiver = b_.defaultReceiver;
+        const auto* savedReceiver = b_.defaultReceiver;
         slang::ScopeGuard restoreReceiver([&] { b_.defaultReceiver = savedReceiver; });
-        if (receiver && args[i] == formals[i]->getDefaultValue()) b_.defaultReceiver = receiver;
+        if (receiver && args[i] == formals[i]->getDefaultValue()) b_.defaultReceiver = &*receiver;
         const auto [first, count] = shape[i];
         const sir::Param& prm = params[first];
         const ast::Type& ft = formals[i]->getType();
