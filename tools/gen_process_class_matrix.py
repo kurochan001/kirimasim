@@ -24,6 +24,9 @@ The controller waits #1 before it acts, so the target has taken its
 handle. All are simulation tests in tests/suite/proc/ whose output
 follows from the rules.
 
+Final procedures in modules, instances, generate blocks and programs share
+one process (9.2.3). Check its handle, status and generator across bodies.
+
 kirimasim's own rules (UNSPECIFIED_BEHAVIOR I9 and I10: self() outside a
 process is null; the random state is 16 lowercase hexadecimal digits,
 and another string warns and changes nothing) are checked in
@@ -143,8 +146,71 @@ def cli_files():
     return out
 
 
-def files():
+def final_files():
+    """All final bodies execute as function calls from one process (9.2.3)."""
     out = {}
+    for place, check in itertools.product(("module", "instance", "generate", "program"),
+                                          ("identity", "state", "draw")):
+        name = f"{PREFIX}final_{place}_{check}"
+        # The first body sets up the check and the second observes it, in
+        # whichever order the implementation chooses to run the bodies.
+        code = {
+            "identity": [
+                "process current = process::self();",
+                "if (visits == 0) saved = current;",
+                'else $display("ok %0d", saved != null && saved == current &&',
+                "               current != initial_process && saved.status() == process::RUNNING);",
+            ],
+            "state": [
+                "process current = process::self();",
+                "if (visits == 0) begin",
+                "  saved = current; saved.srandom(12); first = $urandom();",
+                "  saved_state = saved.get_randstate();",
+                "end else begin",
+                "  bit same = current.get_randstate() == saved_state;",
+                "  saved.srandom(12);",
+                '  $display("ok %0d", same && first == $urandom());',
+                "end",
+            ],
+            "draw": [
+                "int unsigned continued, ignored, replay;",
+                "if (visits == 0) ignored = $urandom(12);",
+                "else begin",
+                "  continued = $urandom(); ignored = $urandom(12); replay = $urandom();",
+                '  $display("ok %0d", continued == replay);',
+                "end",
+            ],
+        }[check]
+        lines = ["package state_pkg;", "  process saved, initial_process;", "  int visits;",
+                 "  int unsigned first;", "  string saved_state;",
+                 "  function automatic void visit();"]
+        lines += ["    " + line for line in code] + ["    visits++;", "  endfunction", "endpackage"]
+        body = "final state_pkg::visit();"
+        initial = "initial state_pkg::initial_process = process::self();"
+        if place == "module":
+            lines += ["module top;", "  " + initial, "  " + body, "  " + body, "endmodule"]
+        elif place == "instance":
+            lines += [f"module leaf; {body} endmodule", "module top;", "  " + initial,
+                      "  leaf a(); leaf b();", "endmodule"]
+        elif place == "generate":
+            lines += ["module top;", "  " + initial, "  for (genvar i=0; i<2; i++) begin : g",
+                      "    " + body, "  end", "endmodule"]
+        else:
+            lines += [f"program worker; {body} endprogram", "module top;", "  " + initial,
+                      "  worker u();", "  " + body, "endmodule"]
+        header = ["/*", f":name: {name}",
+                  f":description: the final caller shares its {check} across {place} bodies",
+                  ":tags: proc process", ":type: simulation", ":lrm: 1800-2023 9.2.3 9.7 18.13",
+                  ":oracle: spec", ":spec_check: ai", ":fourstate: no", ":nondeterministic: no",
+                  f":generator: gen_process_class_matrix.py@{VERSION}", ":issue: 159",
+                  ":top_module: top", f":expected_stdout: @{name}.expected", "*/"]
+        out[f"{name}.sv"] = "\n".join(header + lines) + "\n"
+        out[f"{name}.expected"] = "ok 1\n"
+    return out
+
+
+def files():
+    out = final_files()
     for target, scenario in itertools.product(TARGETS, SCENARIOS):
         name = f"{PREFIX}{scenario}_{target}"
         lines, expected = source(target, scenario)

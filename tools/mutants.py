@@ -3239,8 +3239,8 @@ MUTANTS = [
      "            for (std::uint32_t k = 0; k < 1; ++k) {\n"),
     # The process class (docs/notes/p5-process-class-proposal.md).
     ("vm: a killed process reports FINISHED", "src/vm/vm.cpp",
-     "            binding.status = killed ? 4 : 0;\n",
-     "            binding.status = 0;\n"),
+     "        binding.status = f.killed ? 4 : 0;\n",
+     "        binding.status = 0;\n"),
     ("vm: await returns before the process ends", "src/vm/vm.cpp",
      "                        if (binding->ended) {\n",
      "                        if (true) {\n"),
@@ -3516,6 +3516,8 @@ MUTANTS = [
      "src/vm/constraint_problem.cpp",
      "    for (const auto v : firstVariables(p)) {",
      "    for (const auto v : std::vector<std::uint32_t>(firstVariables(p).size() * 0)) {"),
+    ('Final procedures share a process (9.2.3)', 'src/vm/vm.cpp',
+     'start == Start::Final ? &resumeFinal', 'start == Start::Final ? &resume'),
 ]
 
 

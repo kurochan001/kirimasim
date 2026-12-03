@@ -965,9 +965,10 @@ public:
             const auto* waiting = start == Start::Initial || start == Start::Always
                                       ? waitingCaller(f.process)
                                       : nullptr;
-            const auto fn = waiting  ? &resumeBody<false, true>
-                            : direct ? &resumeBody<true>
-                                     : &resume;
+            const auto fn = start == Start::Final ? &resumeFinal
+                            : waiting             ? &resumeBody<false, true>
+                            : direct              ? &resumeBody<true>
+                                                  : &resume;
             switch (policy[p].registration) {
                 case Reg::ProgramInitial:
                     f.kernelId = sched_.addProgramInitial(fn, &f, programs[proc.instance.index()]);
@@ -1048,6 +1049,7 @@ public:
     RunResult finalize() {
         sweepCallbackOrigins();
         sched_.runFinal(finals_);
+        if (Frame* last = std::exchange(finalCaller_, nullptr)) finishProcessHandle(*last);
         if (vpi_.enabled()) vpi_.finish();
         const auto bounds = diagnostics_.counts(kernel::SourceCheck::Bounds);
         if (bounds.positions)
@@ -1238,6 +1240,22 @@ public:
         } catch (const std::length_error&) {
             vm.sched_.outOfMemory();
         }
+    }
+
+    // All final procedures are calls from one process (9.2.3). Keep their SIR
+    // bodies and local variables separate while the caller's identity and
+    // generator travel to the next body in the scheduler's final sequence.
+    static kirima_status resumeFinal(kirima_context* ctx, void* frame) {
+        auto& next = *static_cast<Frame*>(frame);
+        auto& vm = *next.vm;
+        if (Frame* previous = std::exchange(vm.finalCaller_, &next)) {
+            next.rng = previous->rng;
+            next.processIdentity = std::exchange(previous->processIdentity, 0);
+            next.processObject = previous->processObject;
+            if (next.processIdentity != 0)
+                vm.processBindings_.at(next.processIdentity).frame = &next;
+        }
+        return resume(ctx, frame);
     }
 
     static kirima_status resume(kirima_context* ctx, void* frame) {
@@ -1636,6 +1654,7 @@ private:
     kernel::PulseHook oldPulse_{};
     kernel::IslandStateHook oldIsland_{};
     std::vector<kernel::ProcessId> finals_;
+    Frame* finalCaller_ = nullptr;  ///< Last final body, retained until the next call or exit.
     kernel::Rng defaultInitRng_;
     kernel::TimeFormat timeFormat_;
     std::string loadError_;
@@ -2030,6 +2049,15 @@ private:
 
     // --- Process control (SCHEDULER_SPEC.md 10) ---
 
+    void finishProcessHandle(Frame& f) {
+        if (f.processIdentity == 0) return;
+        auto& binding = processBindings_.at(f.processIdentity);
+        binding.ended = true;
+        binding.status = f.killed ? 4 : 0;
+        binding.rng = rngOf(f);
+        if (binding.endEvent != kernel::kNone) sched_.trigger(binding.endEvent);
+    }
+
     /// Bookkeeping when a process ends, normally or killed: its parent may
     /// be waiting for it at a join or wait fork.
     void ended(Frame& c, bool killed = false) {
@@ -2050,13 +2078,7 @@ private:
             c.semaphoreWait = 0;
             serveSemaphore(state);
         }
-        if (c.processIdentity != 0) {
-            auto& binding = processBindings_[c.processIdentity];
-            binding.ended = true;
-            binding.status = killed ? 4 : 0;
-            binding.rng = rngOf(c);
-            if (binding.endEvent != kernel::kNone) sched_.trigger(binding.endEvent);
-        }
+        if (&c != finalCaller_) finishProcessHandle(c);
         if (c.kernelId != kernel::kNone) {
             sched_.cancelWait(c.kernelId);
             sched_.detachDisplayMonitor(c.kernelId);
@@ -2084,7 +2106,7 @@ private:
     void tryRelease(Frame& f) {
         const auto release = kernel::frameRelease(
             f.released, f.finished, f.children.size(), f.reports,
-            &f == running_ || f.nativeDepth != 0,
+            &f == running_ || &f == finalCaller_ || f.nativeDepth != 0,
             [&] { return sched_.hasPending(f.kernelId) || sched_.hasCallbackOrigins(f.kernelId); });
         if (release == kernel::FrameRelease::Keep) return;
         if (release == kernel::FrameRelease::Retry) {
