@@ -1,0 +1,29 @@
+/*
+:name: random_unique_guard_block
+:description: Integral uniqueness guard block
+:tags: proc class random
+:type: simulation
+:lrm: 1800-2023 18.5.4 18.6.3
+:oracle: spec
+:spec_check: ai
+:fourstate: no
+:nondeterministic: no
+:generator: gen_random_unique_matrix.py@1
+:top_module: top
+:expected_stdout: @random_unique_guard_block.expected
+*/
+class sample;
+  rand bit a, b; bit enabled;
+  constraint distinct_values { enabled -> unique {a, b}; a == b; }
+endclass
+module top;
+  sample o = new;
+  initial begin
+    bit ok = 1;
+    repeat (8) begin
+      if (!((o.randomize()) == 1)) ok = 0;
+      if (!(o.a == o.b)) ok = 0;
+    end
+    $display("%0d", ok);
+  end
+endmodule

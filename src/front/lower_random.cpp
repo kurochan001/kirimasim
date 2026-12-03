@@ -671,6 +671,12 @@ Row operation(sir::Design& d, CO op, sir::Type type, std::vector<Row> operands,
     return addRow(d, std::move(row));
 }
 
+Row underGuards(sir::Design& d, Row predicate, std::span<const Row> guards) {
+    for (auto it = guards.rbegin(); it != guards.rend(); ++it)
+        predicate = operation(d, CO::Implies, sir::u2(1), {*it, predicate});
+    return predicate;
+}
+
 /// A row of another integral type: SystemVerilog's extension by the
 /// operand's own signedness, or truncation (11.6, 11.8). Rows never convert
 /// implicitly, so every change of width or type is a row of its own.
@@ -1371,6 +1377,84 @@ Row Lowerer::distRow(const ast::Expression& e, ConstraintScope& scope) {
     return addRow(design_, std::move(row));
 }
 
+void Lowerer::lowerUnique(std::span<const ast::Expression* const> operands, ConstraintScope& scope,
+                          std::span<const Row> guards, std::vector<sir::ConstraintItem>& items,
+                          slang::SourceLocation sl) {
+    auto& d = design_;
+    // Represent an array operand by an iteration, so its length can be
+    // chosen at run time by the size phase (18.4, 18.5.4).
+    struct Member {
+        Row scalar{sir::kNone};
+        std::vector<sir::ClassFieldId> path;
+        sir::Type type;
+        std::optional<std::pair<std::int64_t, std::int64_t>> slice;
+    };
+    std::vector<Member> members;
+    for (const auto* item : operands) {
+        Member m{};
+        if (item->type->isIntegral()) {
+            m.scalar = constraintRow(*item, scope);
+        } else {
+            const ast::Expression* array = item;
+            if (item->kind == ast::ExpressionKind::RangeSelect) {
+                const auto& selection = item->as<ast::RangeSelectExpression>();
+                const auto left = constInt(selection.left());
+                const auto right = constInt(selection.right());
+                if (!left || !right ||
+                    selection.getSelectionKind() != ast::RangeSelectionKind::Simple)
+                    constraintUnsupported(sl, "this uniqueness array slice");
+                m.slice = std::minmax(*left, *right);
+                array = &selection.value();
+            }
+            const auto name = constraintName(*array, scope);
+            const auto* element = array->type->getArrayElementType();
+            if (!sequenceArray(*array->type) || !element || !element->isIntegral() ||
+                element->getBitWidth() > 64 || !name || name->path.empty())
+                constraintUnsupported(sl, "this uniqueness array");
+            m.type = typeOf(*element, sl);
+            m.path = name->path;
+        }
+        members.push_back(std::move(m));
+    }
+
+    for (std::size_t i = 0; i < members.size(); ++i) {
+        for (std::size_t j = 0; j <= i; ++j) {
+            if (i == j && members[i].path.empty()) continue;
+            auto loops = scope.loopPaths;
+            std::vector<Row> conditions(guards.begin(), guards.end());
+            const auto memberValue = [&](const Member& m, Row& index) {
+                if (m.path.empty()) return m.scalar;
+                sir::ConstraintExpr iterator;
+                iterator.kind = RowKind::Loop;
+                iterator.type = sir::s2(32);
+                iterator.index = static_cast<std::uint32_t>(loops.size());
+                index = addRow(d, std::move(iterator));
+                loops.push_back({m.path});
+                if (m.slice) {
+                    const auto [lo, hi] = *m.slice;
+                    conditions.push_back(
+                        operation(d, CO::Inside, sir::u2(1),
+                                  {index, constantRow(sir::s2(32), static_cast<std::uint64_t>(lo)),
+                                   constantRow(sir::s2(32), static_cast<std::uint64_t>(hi))}));
+                }
+                sir::ConstraintExpr element;
+                element.kind = RowKind::Element;
+                element.type = m.type;
+                element.path = m.path;
+                element.operands = {index};
+                return addRow(d, std::move(element));
+            };
+            Row leftIndex{sir::kNone}, rightIndex{sir::kNone};
+            const auto left = memberValue(members[j], leftIndex);
+            const auto right = memberValue(members[i], rightIndex);
+            if (i == j)
+                conditions.push_back(operation(d, CO::Lt, sir::u2(1), {leftIndex, rightIndex}));
+            const Row ne = operation(d, CO::Ne, sir::u2(1), {left, right});
+            items.push_back({underGuards(d, ne, conditions), false, 0, std::move(loops)});
+        }
+    }
+}
+
 void Lowerer::lowerConstraint(const ast::Constraint& c, ConstraintScope& scope,
                               std::vector<Row>& guards, std::vector<sir::ConstraintItem>& items) {
     // Each item is one condition row; an implication's or a conditional's
@@ -1384,11 +1468,11 @@ void Lowerer::lowerConstraint(const ast::Constraint& c, ConstraintScope& scope,
             return;
         case ast::ConstraintKind::Expression: {
             const auto& ec = c.as<ast::ExpressionConstraint>();
-            Row row = ec.expr.kind == ast::ExpressionKind::Dist ? distRow(ec.expr, scope)
-                                                                : conditionRow(ec.expr, scope);
-            for (auto it = guards.rbegin(); it != guards.rend(); ++it)
-                row = operation(d, CO::Implies, sir::u2(1), {*it, row});
-            items.push_back({row, ec.isSoft, ec.isSoft ? scope.softs++ : 0, scope.loopPaths});
+            const Row row = ec.expr.kind == ast::ExpressionKind::Dist
+                                ? distRow(ec.expr, scope)
+                                : conditionRow(ec.expr, scope);
+            items.push_back({underGuards(d, row, guards), ec.isSoft, ec.isSoft ? scope.softs++ : 0,
+                             scope.loopPaths});
             return;
         }
         case ast::ConstraintKind::Implication: {
@@ -1425,7 +1509,9 @@ void Lowerer::lowerConstraint(const ast::Constraint& c, ConstraintScope& scope,
                     scope.orders.push_back({variable(*first), variable(*after)});
             return;
         }
-        case ast::ConstraintKind::Uniqueness: constraintUnsupported(sl, "a uniqueness constraint");
+        case ast::ConstraintKind::Uniqueness:
+            lowerUnique(c.as<ast::UniquenessConstraint>().items, scope, guards, items, sl);
+            return;
         case ast::ConstraintKind::DisableSoft: constraintUnsupported(sl, "disable soft");
         case ast::ConstraintKind::Foreach: {
             const auto& f = c.as<ast::ForeachConstraint>();

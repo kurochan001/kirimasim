@@ -350,6 +350,9 @@ public:
     void lowerConstraint(const ast::Constraint& c, ConstraintScope& scope,
                          std::vector<sir::ConstraintExprId>& guards,
                          std::vector<sir::ConstraintItem>& items);
+    void lowerUnique(std::span<const ast::Expression* const> operands, ConstraintScope& scope,
+                     std::span<const sir::ConstraintExprId> guards,
+                     std::vector<sir::ConstraintItem>& items, slang::SourceLocation sl);
     sir::ConstraintExprId constraintRow(const ast::Expression& e, ConstraintScope& scope);
     sir::ConstraintExprId conditionRow(const ast::Expression& e, ConstraintScope& scope);
     sir::ConstraintExprId stateRow(const ast::Expression& e, ConstraintScope& scope);
