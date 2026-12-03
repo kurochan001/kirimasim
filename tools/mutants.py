@@ -152,7 +152,7 @@ MUTANTS = [
      "    if (required) {\n        const auto cast = emit(sir::Op::ObjectCastRequired, type, {source.op}, sl);",
      "    if (required) {\n"
      "        const auto early = emit(sir::Op::ObjectCast, type, {source.op}, sl);\n"
-     "        emitVoid(sir::Op::StoreRef, {target.op, early.op}, sl);\n"
+     "        storeCast(target, early, sl);\n"
      "        const auto cast = emit(sir::Op::ObjectCastRequired, type, {source.op}, sl);"),
     ('compatibility: explicit mode is forwarded unchanged', 'src/driver/main.cpp', '// CLI.md 2.1 delegates compatibility modes to the pinned frontend.\n            o.slangArgs.emplace_back(arg);', '// CLI.md 2.1 delegates compatibility modes to the pinned frontend.\n            o.slangArgs.emplace_back("--compat=default");'),
     ('compatibility: default compilation stays strict', 'src/front/front.cpp', 'argv.push_back("--std=1800-2023");', 'argv.push_back("--std=1800-2023");\n    argv.push_back("--compat=all");'),
@@ -315,7 +315,9 @@ MUTANTS = [
     ('class front: receivers remain captured through argument effects', 'src/front/lower_sub.cpp', '    Val result{Operand::temp(sir::TempId{0}), sir::voidType()};\n    if (construction)', '    if (method && call.thisClass()) ops[1] = lowerExpr(*call.thisClass()).op;\n    Val result{Operand::temp(sir::TempId{0}), sir::voidType()};\n    if (construction)'),
     ('class front: cast destinations are captured before the source', 'src/front/lower_class.cpp', '    const auto target = castTarget(destination, sl);\n    const auto source = lowerExpr(*call.arguments()[1]);', '    const auto source = lowerExpr(*call.arguments()[1]);\n    const auto target = castTarget(destination, sl);'),
     ('class front: virtual tasks share a waiting ABI', 'src/front/lower_sub.cpp', 's.kind == sir::SubroutineKind::Task && (sym.isVirtual() || mayWait(sym.getBody()))', 's.kind == sir::SubroutineKind::Task && mayWait(sym.getBody())'),
-    ('class front: virtual suspension propagates into callers', 'src/front/lower_sub.cpp', 'if (b_.isSub) design_.subroutine(b_.sub).mayWait = true;', 'if (b_.isSub && false) design_.subroutine(b_.sub).mayWait = true;'),
+    ("class front: a virtual task call ignores the slot suspension contract", "src/front/lower_sub.cpp",
+     "const bool callWaits = dynamic ? design_.virtualSlots[slot.index()].mayWait : waits;",
+     "const bool callWaits = !dynamic && waits;"),
     ('class front: covariant returns preserve the slot ABI', 'src/front/lower_sub.cpp', 'const auto abiReturn = dynamic ? design_.virtualSlots[slot.index()].result : rt;', 'const auto abiReturn = rt;'),
     ('class front: forked methods retain the implicit receiver binding', 'src/front/lower_capture.cpp', 'next.classReceiverSymbol = b_.classReceiverSymbol;', 'next.classReceiverSymbol = nullptr;'),
     ('class front: dynamic containers admit typed object leaves', 'src/front/lower_container.cpp', 'value.kind != sir::TypeKind::Chandle && !sir::isClass(value) && !sir::isContainer(value)', 'value.kind != sir::TypeKind::Chandle && !sir::isContainer(value)'),
@@ -379,7 +381,8 @@ MUTANTS = [
     ('class VM storage: failed argument groups preserve earlier transfers', 'src/vm/object_values.cpp', '            rewind(before);\n            return error;', '            static_cast<void>(before);\n            pins_.clear();\n            return error;'),
     ('class VM storage: borrowed const refs are not object values', 'src/vm/object_values.cpp', 'parameter.dir == sir::Direction::ConstRef)', '(parameter.dir == sir::Direction::ConstRef && false))'),
     ('class VM storage: automatic fields retain their static class view', 'src/vm/activation_environment.cpp', 'field.objectView = kernel::ObjectClassId{row.type.object.index()};', 'field.objectView = kernel::ObjectClassId{0};'),
-    ('class VM storage: managed event fields cannot become opaque words', 'src/vm/heap_plan.cpp', 'type.kind == sir::TypeKind::String || type.kind == sir::TypeKind::Chandle ||', 'type.kind == sir::TypeKind::String || type.kind == sir::TypeKind::Event || type.kind == sir::TypeKind::Chandle ||'),
+    ("class VM storage: the heap stops tracing event fields", "src/vm/heap_plan.cpp",
+     "word.event = type.kind == sir::TypeKind::Event;", "word.event = false;"),
     ('class VM storage: ordinary plans leave class registration untouched', 'src/vm/heap_plan.cpp', 'if (!descriptions.empty()) {', 'if (true) {'),
     ('class SIR: declaration writes require source initializers', 'src/sir/classes.cpp', 'if (!field.hasInitializer)', 'if (false)'),
     ('class SIR: declaration initializers keep source order', 'src/sir/classes.cpp', 'if (type.fields[earlier].hasInitializer &&\n                                    !(flow.initialized[earlier] & 2))', 'if (type.fields[earlier].hasInitializer && false)'),
@@ -2534,8 +2537,8 @@ MUTANTS = [
      "        !s.as<ast::SubroutineSymbol>().flags.has(ast::MethodFlags::DPIImport))",
      "        true)"),
     ("front: a DPI-C import declared in two instances is reported twice", "src/front/lower.cpp",
-     "    if (std::find(dpiReported_.begin(), dpiReported_.end(), s.location) == dpiReported_.end()) {",
-     "    if (true) {"),
+     "    if (!reported_.emplace(sl.buffer().getId(), sl.offset(), std::string(what)).second) return;",
+     "    (void)reported_.emplace(sl.buffer().getId(), sl.offset(), std::string(what));"),
     ("front: a case on reals or strings compares integers made of them", "src/front/lower_stmt.cpp",
      "const bool byValue = !inside && (common.isFloating() || common.isString());",
      "const bool byValue = !inside && common.isString();"),

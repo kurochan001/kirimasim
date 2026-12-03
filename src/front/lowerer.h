@@ -1323,7 +1323,6 @@ private:
     std::size_t numErrors_ = 0;
     std::size_t numWarnings_ = 0;
     std::vector<slang::SourceLocation> warned_;
-    std::vector<slang::SourceLocation> dpiReported_;  // DPI-C imports reported
     std::map<std::uint32_t, std::uint32_t> fileIds_;  // slang buffer id -> SIR file number
     std::map<const ast::ClassType*, sir::ClassId> classIds_;
     std::vector<const ast::ClassType*> classTypes_;

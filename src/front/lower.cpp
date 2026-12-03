@@ -1551,11 +1551,7 @@ bool Lowerer::reportDpiImport(const ast::Symbol& s) {
     if (s.kind != ast::SymbolKind::Subroutine ||
         !s.as<ast::SubroutineSymbol>().flags.has(ast::MethodFlags::DPIImport))
         return false;
-    // One declaration is one symbol in every instance of its module.
-    if (std::find(dpiReported_.begin(), dpiReported_.end(), s.location) == dpiReported_.end()) {
-        dpiReported_.push_back(s.location);
-        report(s.location, "DPI-C import '" + std::string(s.name) + "'");
-    }
+    report(s.location, "DPI-C import '" + std::string(s.name) + "'");
     return true;
 }
 
