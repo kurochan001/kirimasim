@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="462" viewBox="0 0 680 462" role="img" aria-labelledby="title desc" xml:lang="en">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">kirimasim · Development progress</title>
+  <desc id="desc">P0 through P4 are complete. P5 is in development, with minimal UVM and constrained randomization active. P6 and P7 are planned. Human checks at P5 exit: 0 of 145 complete.</desc>
+  <style>
+    text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
+    .title { font-size: 28px; font-weight: 700; }
+    .date, .status { font-size: 15px; fill: #425661; }
+    .section { font-size: 20px; font-weight: 650; }
+    .id { font-family: "SFMono-Regular", Consolas, monospace; font-size: 15px; font-weight: 650; }
+    .name, .phase { font-size: 17px; font-weight: 600; }
+    .active { fill: #006052; }
+  </style>
+  <rect x="1" y="1" width="678" height="460" rx="12" fill="#fcfdfb" stroke="#cdd8d9"/>
+  <path d="M25 25v22" stroke="#007d69" stroke-width="4"/>
+  <text x="38" y="47" class="title">Development progress</text>
+  <text x="655" y="44" class="date" text-anchor="end">2026-12-03</text>
+  <rect x="24" y="69" width="204" height="48" rx="6" fill="#edf2f2"/>
+  <path d="M37 93l4 4 7-9" fill="none" stroke="#385866" stroke-width="2.5"/>
+  <text x="56" y="99" class="phase">P0–P4</text>
+  <text x="216" y="99" class="status" text-anchor="end">Complete</text>
+  <rect x="238" y="69" width="204" height="48" rx="6" fill="#d7f0e9"/>
+  <circle cx="256" cy="93" r="5.5" fill="#007461"/>
+  <text x="270" y="99" class="phase">P5</text>
+  <text x="430" y="99" class="status active" text-anchor="end">In progress</text>
+  <rect x="452" y="69" width="204" height="48" rx="6" fill="#f1f3f4"/>
+  <circle cx="470" cy="93" r="5.5" fill="none" stroke="#64757d" stroke-width="1.7"/>
+  <text x="484" y="99" class="phase">P6–P7</text>
+  <text x="644" y="99" class="status" text-anchor="end">Planned</text>
+  <text x="25" y="156" class="section">P5 milestones</text>
+  <path d="M24 170h632" stroke="#bdccce"/>
+  <text x="26" y="196" class="id">P5.0</text>
+  <text x="151" y="196" class="name">UVM inventory</text>
+  <text x="654" y="196" class="status" text-anchor="end">Licence review pending</text>
+  <path d="M24 207h632" stroke="#dce4e4"/>
+  <text x="26" y="232" class="id">P5.1</text>
+  <text x="151" y="232" class="name">Minimal UVM</text>
+  <text x="654" y="232" class="status active" text-anchor="end">Under test</text>
+  <path d="M24 243h632" stroke="#dce4e4"/>
+  <text x="26" y="268" class="id">P5.3</text>
+  <text x="151" y="268" class="name">Constrained randomization</text>
+  <text x="654" y="268" class="status active" text-anchor="end">Implementation and tests</text>
+  <path d="M24 279h632" stroke="#dce4e4"/>
+  <text x="26" y="304" class="id">P5.2</text>
+  <text x="151" y="304" class="name">DPI-C</text>
+  <text x="654" y="304" class="status" text-anchor="end">Next milestone</text>
+  <path d="M24 315h632" stroke="#dce4e4"/>
+  <text x="26" y="340" class="id">P5.4</text>
+  <text x="151" y="340" class="name">Concurrent assertions</text>
+  <text x="654" y="340" class="status" text-anchor="end">22 CVA6 sites inventoried</text>
+  <path d="M24 351h632" stroke="#dce4e4"/>
+  <text x="26" y="376" class="id">P5.5 / P5.6</text>
+  <text x="151" y="376" class="name">Coverage and VPI</text>
+  <text x="654" y="376" class="status" text-anchor="end">Planned</text>
+  <path d="M24 387h632" stroke="#dce4e4"/>
+  <rect x="24" y="405" width="632" height="38" rx="5" fill="#ecf1f2"/>
+  <text x="37" y="430" class="name">Human checks required for P5 exit</text>
+  <text x="643" y="430" class="phase" text-anchor="end">0 / 145</text>
+</svg>

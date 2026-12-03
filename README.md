@@ -17,6 +17,8 @@ IEEE 1800-2023 time-slot scheduling algorithm, while pursuing practical speed.
 AI assists implementation; people approve specifications, test expectations
 and reviews under the [AI policy](docs/spec/AI_POLICY.md).
 
+[![P0 through P4 are complete. P5 is in development, with minimal UVM and constrained randomization active. P6 and P7 are planned. Human checks at P5 exit: 0 of 145 complete.](docs/diagrams/development-progress.svg)](docs/notes/p5-plan.md)
+
 **P2 is complete on `main` (2026-11-22, commit `c8eb34ee`).**
 You can save a verified design in SIR format 1 and simulate it again without reading the SystemVerilog source.
 All 1,466 designs in the fixed test population met the same expectations when run from source and from saved SIR.
@@ -27,7 +29,7 @@ All 23 local CI checks passed at P2 exit.
 
 **P4 is complete in 0.4.0 (judged on 2026-12-01 at `d7700a67`).** In native mode, generated C++ and the VM call each other across delays and event waits, and each entry of a body that waits runs on the tier that supports it. An eligible static island runs as one fused generated batch; observers, forces and VPI keep the ordinary path. Native Ibex/CoreMark took **0.978×** the P4 entry build's time in four-state mode, within the 1.05× limit, and reached **1.083%** of single-threaded Verilator speed in two-state mode, below the 1.40% target that is tracked alongside P5. [P4 exit record](docs/notes/p4-exit.md)
 
-**P5 started on 2026-12-02.** It adds the testbench features in the approved order: an inventory of what the UVM library needs (P5.0), minimal UVM, DPI-C, constrained randomization, concurrent assertions, functional coverage and the remaining VPI. [P5 plan](docs/notes/p5-plan.md)
+**P5 started on 2026-12-02.** It adds the testbench features in the approved order: an inventory of what the UVM library needs (P5.0), minimal UVM, constrained randomization, DPI-C, concurrent assertions, functional coverage and the remaining VPI. [P5 plan](docs/notes/p5-plan.md)
 
 The front end is the [slang](https://github.com/MikePopoloski/slang)
 parser and elaborator, pinned to one commit; the [dependency update
