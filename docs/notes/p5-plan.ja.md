@@ -197,6 +197,11 @@ kirimasim-uvm-tests（`8d22fb4`、2026-11-30 時点で読んだもの）には�
 **作業。**
 
 1. **棚卸し（P5.1 の間に実行）。** 先頭のコミットで、CVA6 の 59 件の診断を仕組みごとに件数付きで分けます。狭い部分集合を前に移すかどうか（承認済みの選択肢）は、これで決まります。
+
+   2026-12-03 に `3e158a1b` で cv32a65x の元の RTL 165 ファイルを再計測しました。`--single-unit --top=cva6`、`VERILATOR`、`HPDCACHE_ASSERT_OFF` を指定すると構文解析に成功し、SIR 生成は終了コード 2 になりました。診断は 9 ファイルの 22 箇所で、以前のインスタンス展開後の 59 件の発生元とすべて一致します。今のフロントエンドは同じ位置・メッセージを 1 回だけ表示します。全箇所が `posedge clk_i` の `assert property` です。サンプルした述語だけのものが 4 箇所（展開後 6 件）、同一クロックの含意が 1 個のものが 14 箇所（49 件）、含意が 2 個連なるものが 4 箇所（4 件）です。`disable iff` は 16 箇所（52 件）で使われます。失敗時は `$fatal` が 10 箇所、`$error` が 6 箇所、`$error` に続く `$stop` が 2 箇所、`$warning` が 4 箇所です。述語には 4 状態の比較、`$onehot0`、`$isunknown`、`inside` があります。[ベンチマークの入力](../BENCHMARKS.ja.md#p3-coremark)
+
+   この構成に必要なプロパティは同一クロック内で判定できます。前倒しの提案には、Preponed でのサンプリング、Observed での判定、`disable iff`、Reactive での失敗時処理、融合アイランドの観測境界が必要です。前倒しの判断は P5.1 の完了時に行います。
+
 2. **領域。** SCHEDULER_SPEC 第 4 部の後半です。Preponed でのサンプリング（L1）、Observed での評価、Reactive でのアクションブロック（L5）、`disable iff` を評価する時点（L2）、終了時に保留中の試行（名前が承認済みの `--assert-incomplete`、L4）、空虚な成功を別に数えること（L6）。
 3. **シーケンスとプロパティ。** 遅延と繰り返し、`and`、`or`、`intersect`、`throughout`、`within`、`first_match`、含意、`not`、`nexttime`、`always`、`eventually`、`until`、ローカル変数、デフォルトのクロッキングとデフォルトの disable。`assert`、`assume`、`cover`、`restrict property`。並行アサーションの中のサンプル値関数（`$past`、`$rose`、`$fell`、`$stable`、`$changed`）。
 4. **アサーションの制御。** SCHEDULER_SPEC が引く 20.11 のシステムタスクと、失敗したアサーションを結果ファイルと `--fail-on-error` でどう数えるか（P10 M1 では対象外にしたもの）。

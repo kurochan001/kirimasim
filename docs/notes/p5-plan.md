@@ -197,6 +197,11 @@ Each milestone below gives its scope (approved), its work, the specifications it
 **Work.**
 
 1. **Inventory (runs during P5.1).** The 59 CVA6 diagnostics by mechanism, with counts, on the head. It decides whether a narrow subset moves earlier (the approved option).
+
+   On 2026-12-03, `3e158a1b` parsed all 165 original cv32a65x sources with `--single-unit --top=cva6`, `VERILATOR` and `HPDCACHE_ASSERT_OFF`. SIR generation exited with code 2. The 22 diagnostics match all 22 source sites of the earlier 59 elaborated occurrences in nine files. Lowering now reports a location and message once. Each site uses `assert property` on `posedge clk_i`. Four sites (six occurrences) have a sampled predicate alone, 14 (49) have one overlapped implication, and four (four) have two chained overlapped implications. Sixteen sites (52 occurrences) use `disable iff`. Failure actions are `$fatal` at ten sites, `$error` at six, `$error` followed by `$stop` at two, and `$warning` at four. The predicates include four-state comparisons, `$onehot0`, `$isunknown` and `inside`. [Benchmark inputs](../BENCHMARKS.md#p3-coremark)
+
+   This configuration needs only same-clock properties. A proposal to move them earlier still needs Preponed sampling, Observed evaluation, `disable iff`, Reactive actions and the observation boundary for fused islands. The P5.1 exit is the decision point.
+
 2. **Regions.** The second half of SCHEDULER_SPEC part 4: Preponed sampling (L1), evaluation in Observed, action blocks in Reactive (L5), when `disable iff` is evaluated (L2), attempts still pending at the end (`--assert-incomplete`, whose name is approved; L4), and vacuous successes counted apart (L6).
 3. **Sequences and properties.** Delays and repetition, `and`, `or`, `intersect`, `throughout`, `within`, `first_match`, implication, `not`, `nexttime`, `always`, `eventually`, `until`, local variables, default clocking and default disable; `assert`, `assume`, `cover` and `restrict property`; the sampled-value functions in concurrent assertions (`$past`, `$rose`, `$fell`, `$stable`, `$changed`).
 4. **Assertion control.** The system tasks of 20.11, as SCHEDULER_SPEC cites them, and how a failed assertion counts in the result file and toward `--fail-on-error` (left out of P10 M1).
