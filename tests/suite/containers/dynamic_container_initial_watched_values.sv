@@ -17,7 +17,7 @@
 `timescale 1ns/1ns
 module top;
 typedef int queue_t[$];
-function automatic int size_of(ref queue_t x); return x.size(); endfunction
+function automatic int size_of(const ref queue_t x); return x.size(); endfunction
 task automatic await_size(ref queue_t x);
   wait(size_of(x)==2); $display("size_wake %0t %0d",$time,x[1]);
 endtask

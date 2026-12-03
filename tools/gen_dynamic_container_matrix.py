@@ -227,7 +227,7 @@ $display("query %0d %0d %0d %0d %0d %0d",$size(q),$left(q),$right(q),$low(q),$hi
 q.delete(); $display("empty %0d %0d",$size(q),$right(q));''',
          'foreach 4 3\nnested_loop 6\nquery 3 0 2 0 2 -1\nempty 0 -1\n'),
         ('watched_values', 'typedef int queue_t[$];', 'static queue_t q;',
-         """function automatic int size_of(ref queue_t x); return x.size(); endfunction
+         """function automatic int size_of(const ref queue_t x); return x.size(); endfunction
 task automatic await_size(ref queue_t x);
   wait(size_of(x)==2); $display("size_wake %0t %0d",$time,x[1]);
 endtask""",
