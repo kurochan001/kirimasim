@@ -1201,6 +1201,7 @@ public:
     struct Body {
         const ast::ProceduralBlockSymbol* procedure = nullptr;
         const ast::VariableSymbol* classReceiverSymbol = nullptr;
+        std::optional<Val> defaultReceiver;  ///< this while evaluating a method argument default.
         bool classBaseEmitted = false;
         std::vector<const ast::Statement*> classPrologueDeclarations;
         sir::ProcessId proc{0};    ///< The process, unless isSub.

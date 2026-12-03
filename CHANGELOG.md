@@ -57,6 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- An omitted method argument that reads a field or calls a virtual method now uses the object receiving the call, including when the call is made through a base handle (IEEE 1800-2023 8.12, 13.5.3).
 - Classes first reached through a virtual method or a randomization hook now get their constructors and static properties, including the constructors of their base classes.
 - Process methods can be called directly on `process::self()`, including seeding and saving or restoring the current process’s random state (IEEE 1800-2023 9.7 and 18.13).
 - Tasks that call blocking semaphore, typed mailbox or process methods now suspend and resume correctly, including through other tasks (IEEE 1800-2023 9.7, 15.3 and 15.4).

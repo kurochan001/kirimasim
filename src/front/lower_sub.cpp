@@ -24,6 +24,7 @@
 #include "slang/ast/symbols/SubroutineSymbols.h"
 #include "slang/ast/types/Type.h"
 #include "slang/syntax/AllSyntax.h"
+#include "slang/util/ScopeGuard.h"
 
 namespace kirimasim::front {
 
@@ -1030,6 +1031,12 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
     };
     std::vector<MemberOut> memberOuts;
     for (std::size_t i = 0; i < args.size(); ++i) {
+        // A default is bound in the called method's scope (13.5.3).
+        // An explicit actual, including one nested in a default, keeps its
+        // enclosing receiver. The call target has already been evaluated.
+        const auto savedReceiver = b_.defaultReceiver;
+        slang::ScopeGuard restoreReceiver([&] { b_.defaultReceiver = savedReceiver; });
+        if (receiver && args[i] == formals[i]->getDefaultValue()) b_.defaultReceiver = receiver;
         const auto [first, count] = shape[i];
         const sir::Param& prm = params[first];
         const ast::Type& ft = formals[i]->getType();

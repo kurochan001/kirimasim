@@ -489,6 +489,7 @@ void Lowerer::fillVirtualTable(std::size_t c, std::size_t from, std::size_t to) 
 }
 
 Val Lowerer::classReceiver(slang::SourceLocation sl) {
+    if (b_.defaultReceiver) return *b_.defaultReceiver;
     if (b_.classReceiverSymbol) {
         if (const auto found = findFrameVar(*b_.classReceiverSymbol))
             return emit(Op::Fload, frameVar(*found).type, {Operand::frame(*found)}, sl);
@@ -744,8 +745,8 @@ std::optional<Lowerer::Place> Lowerer::classPlace(const ast::Expression& express
     place.container = sir::classType(id.declaring);
     place.leaf = id.index;
     place.receiver = object ? lowerClassReference(*object) : classReceiver(sl);
-    place.frame = object ? sir::FrameVarId{sir::kNone} : sir::FrameVarId{0};
-    if (object && b_.isSub) {
+    place.frame = !object && !b_.defaultReceiver ? sir::FrameVarId{0} : sir::FrameVarId{sir::kNone};
+    if (object && b_.isSub && !b_.defaultReceiver) {
         const auto* symbol = namedSymbol(*object);
         if (symbol && findFrameVar(*symbol) == sir::FrameVarId{0}) place.frame = sir::FrameVarId{0};
     }

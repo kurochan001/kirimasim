@@ -1015,6 +1015,8 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
         case ast::ExpressionKind::NamedValue:
         case ast::ExpressionKind::HierarchicalValue: {
             const ast::Symbol& sym = e.as<ast::ValueExpressionBase>().symbol;
+            if (b_.defaultReceiver && e.isThisHandle())
+                return coerce(*b_.defaultReceiver, typeOf(*e.type, sl), sl);
             if (sampleReads_) {
                 const auto it = sampleReads_->bindings.find(&e);
                 if (it != sampleReads_->bindings.end()) {
