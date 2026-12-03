@@ -1,0 +1,62 @@
+{
+  "external_suite": "2e7f084d248097f4588d5344562db880d651eacb",
+  "external_library": {
+    "version": "2020.3.1",
+    "revision": "78c06547a2a0a29b3dc9dcafae62b75b2ff61544"
+  },
+  "designs": 31,
+  "selection": "All seven short sets, with the sources listed in p5-uvm-short-sets.json.",
+  "tiers": [
+    "vm",
+    "native"
+  ],
+  "seeds": [
+    1,
+    73
+  ],
+  "defines": [
+    "UVM_NO_DPI"
+  ],
+  "timescale": "1ns/1ps",
+  "method": "External suite runner, one source invocation per test, tier and seed. Each listed base used the same updated src/front/lower.cpp.",
+  "updated_source_sha256": "7cebf6570ab3085896f1febbba7bc60cfcab7706623c98cd15ec44dd1964d3ae",
+  "patch_sha256": "8c0fad8264dca4dc0bfd51a544a9b50adde47699916bbe2a7cb7b9a6a86eb728",
+  "platforms": [
+    {
+      "platform": "Darwin",
+      "architecture": "arm64",
+      "base_and_compiler": "kirimasim 0.4.0 (commit 71c818322424), built with AppleClang 21.0.0.21000401",
+      "binary_sha256": "a6bef7823c45e3bb517d7bbc5f59193f33c5c8bb261c06c53cd0b2653aa93652",
+      "library_manifest_sha256": "adb22f8342a16882c02fdff06e0a0d844544bbde718b15225c63b89264af55ed",
+      "stage_passes": [
+        4,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "source_runs": 124,
+      "passed": 124
+    },
+    {
+      "platform": "Linux",
+      "architecture": "aarch64",
+      "base_and_compiler": "kirimasim 0.4.0 (commit 82056b45da29), built with GNU 13.3.0",
+      "binary_sha256": "452457d87bf40221390e4e168166462d47981f5ae48f9d67fcbc55d3fe6dced7",
+      "library_manifest_sha256": "adb22f8342a16882c02fdff06e0a0d844544bbde718b15225c63b89264af55ed",
+      "stage_passes": [
+        4,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "source_runs": 124,
+      "passed": 124
+    }
+  ]
+}

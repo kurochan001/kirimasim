@@ -9,6 +9,12 @@
 
 ## [Unreleased]（未リリース）
 
+## [0.4.1] - 2026-12-04
+
+最小 UVM テストベンチで、`run_test`、build・connect・run フェーズ、objection、FIFO または analysis port を介したトランザクション転送を確認しました。外部テスト用の Accellera uvm-core 2020.3.1 に `UVM_NO_DPI` を指定し、短縮試験31件を VM・native の両方でシード1・73で実行しました。macOS と Linux の arm64 でそれぞれ124回すべて合格しました。[試験記録](https://github.com/kurochan001/kirimasim/blob/v0.4.1/docs/measurements/2026-12-04/p5-uvm-sensitivity-platforms.json)
+
+整数のスカラー・配列に対する一意性制約と VPI の `cbEndOfCompile` に対応しました。重みがゼロの分布、ガード付き制約の評価、ノンブロッキング代入後の program 入力への伝搬、型引数の別名が同じ表示になるクラス特殊化の初期化順を修正しました。
+
 ### 追加
 
 - オブジェクトのランダム化で、64 ビット以下の整数（列挙型の要素を除く）またはクラスハンドルの 1 次元配列とキュー、大きさの制約、`foreach` 制約に対応しました（18.4、18.5.7.1）。
@@ -511,7 +517,8 @@ P2 が完了し、P3 のネイティブ実行が使えるようになりまし�
 
 - 同時に生きている process を多数作る時間が、その数の 2 乗で増えなくなりました。新しい変数の組を作るたびに、空きの一覧を丸ごと移していました。遅延を待つ子を 4,000,000 個作る場合、release build で 16 秒かかっていたものが 6.7 秒になります。
 
-[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/kurochan001/kirimasim/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/kurochan001/kirimasim/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/kurochan001/kirimasim/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/kurochan001/kirimasim/compare/v0.2.1...v0.2.2

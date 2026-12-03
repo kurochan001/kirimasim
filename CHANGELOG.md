@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-04
+
+The minimum UVM testbench reaches `run_test`, the build, connect and run phases, an objection, and transaction delivery through a FIFO or analysis port. All 31 UVM short tests passed at seeds 1 and 73 on both execution tiers, for 124 successful runs on each of macOS and Linux arm64. These external tests used Accellera uvm-core 2020.3.1 with `UVM_NO_DPI`. [Test record](https://github.com/kurochan001/kirimasim/blob/v0.4.1/docs/measurements/2026-12-04/p5-uvm-sensitivity-platforms.json)
+
+This release also adds integral uniqueness constraints on scalar and array operands and VPI `cbEndOfCompile`. It fixes zero-weight distributions, evaluation of guarded state, propagation of design-driven program inputs after a nonblocking assignment, and initialization order for parameterized classes whose parameter aliases have the same printed name.
+
 ### Added
 
 - Object randomization supports one-dimensional random arrays and queues of integral values up to 64 bits (excluding enum elements) or class handles, size constraints and `foreach` constraints (18.4, 18.5.7.1).
@@ -1115,7 +1121,8 @@ remaining boundaries.
   was moved whole for each new one. With 4,000,000 children that each
   wait for a delay, the release build took 16 s and now takes 6.7 s.
 
-[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/kurochan001/kirimasim/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/kurochan001/kirimasim/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/kurochan001/kirimasim/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/kurochan001/kirimasim/compare/v0.2.1...v0.2.2
