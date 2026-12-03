@@ -63,6 +63,7 @@ struct Vpi::Impl {
     std::vector<Site> sites;
     std::vector<Invocation*> stack;
     std::vector<std::unique_ptr<Callback>> callbacks;
+    std::vector<std::uint32_t> nextTimeCallbacks;
     std::vector<Pending> pending;
     std::vector<std::string> argv;
     std::vector<char*> argvPointers;

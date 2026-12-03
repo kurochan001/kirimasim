@@ -509,10 +509,13 @@ bool Vpi::scheduledLive(std::uint32_t id, std::uint64_t generation) const noexce
 }
 void Vpi::nextTime() {
     if (!impl_) return;
-    for (std::uint32_t i = 0; i < impl_->callbacks.size(); ++i)
-        if (impl_->callbacks[i]->live && impl_->callbacks[i]->data.reason == cbNextSimTime)
-            context_.scheduler().vpiSchedule(Region::PreActive, i, impl_->callbacks[i]->generation,
-                                             0);
+    // Only registrations since the preceding advance can still be waiting.
+    // A canceled handle remains a tombstone until this batch is consumed.
+    for (const auto id : impl_->nextTimeCallbacks) {
+        const auto& cb = *impl_->callbacks[id];
+        if (cb.live) context_.scheduler().vpiSchedule(Region::PreActive, id, cb.generation, 0);
+    }
+    impl_->nextTimeCallbacks.clear();
 }
 void Vpi::dispatch(std::uint32_t id, std::uint64_t generation) {
     if (!impl_) return;

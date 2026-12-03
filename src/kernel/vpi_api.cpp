@@ -608,6 +608,7 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
         const auto id = static_cast<std::uint32_t>(h.callbacks.size());
         cb->ordinal = id;
         h.callbacks.push_back(std::move(cb));
+        if (data->reason == cbNextSimTime) h.nextTimeCallbacks.push_back(id);
         Host::Object handle;
         handle.kind = Kind::Callback;
         handle.site = id;
