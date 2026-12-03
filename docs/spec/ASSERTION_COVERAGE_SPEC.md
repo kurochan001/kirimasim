@@ -25,10 +25,18 @@ The draft SIR records each sampled input's instance, source declaration and fixe
 
 ## The coverage model
 
-Not written yet (to be written in the phase the priority table gives).
+### First covergroup slice (IEEE 1800-2023, clause 19)
+
+Each constructed covergroup instance has its own bin counters. This slice supports module, interface and embedded class covergroups, integral coverpoints with explicit single bins and bin arrays for constant values or ranges, and a cross of two coverpoints. An instance starts enabled. A call to `stop()` suspends sampling and `start()` resumes with the accumulated counts. A call to `sample()` or an occurrence of the declared sampling event supplies one sample. A formal input of `with function sample` takes its value for that call. A false or unknown `iff` condition suppresses the affected point or cross. Each matching regular bin receives one hit. A cross counts the combinations of matching component bins only when its own condition admits the sample. The scheduler records event-based sampling as an observation of the expression inputs and clock. Both execution tiers use the same counters in the simulation Context.
+
+For `option.per_instance=1` and the default `type_option.merge_instances=0`, the covered bin count at a point or cross is the number of regular bins whose hit count has reached its own `option.at_least`. Its total is the number of regular bins. For nonzero totals, the percentage is 100 times the covered count divided by the total. A group's instance percentage is the average of its contributing point and cross percentages weighted by their `option.weight`. The optional two integer result arguments of point and cross `get_inst_coverage` receive the covered and total bin counts. This slice covers bins that each contain a value, nonempty points, and positive total weight. Type-wide aggregation, additional bin forms, assertion cover and zero-denominator cases have separate rule tables.
 
 ## The JSON format of coverage
 
+### Functional counts in the first file
+
+Use schema `kirimasim.coverage/1`. A document has the schema, the version of the coverage definitions, the identity of the elaborated design, the array of measured points and the array of unmeasured points with their reasons. For a regular functional bin the point records the kind (coverpoint bin or cross bin), the instance identity, the source point, the bin identity and its nonnegative integer hit count. Include measured bins with zero hits. Point identities distinguish multiple points at one source position and multiple instances of one type. A file writer orders points by their stable identities. Host paths, seed, scheduling tier and timestamps do not enter those identities.
+
 ### Merging functional coverage (approved 2026-12-04)
 
-Merging adds hit counts for matching points of compatible designs and definition versions. A displayed score is recomputed from those sums with the original thresholds and weights. In particular two hits in different runs can satisfy one bin with a threshold of two.
+Merging adds hit counts for matching points of compatible designs and definition versions. A displayed score is recomputed from those sums with the original thresholds and weights. In particular two hits in different runs can satisfy one bin with a threshold of two. Reject incompatible design identities, definition versions, inconsistent definitions of one bin and duplicate point identities within a file. Merging completed runs does not create a transition across their boundary. The exact design fingerprint, dynamic-instance naming, writer option, SIR records and later kinds require a following proposal before a public writer is enabled.
