@@ -54,6 +54,12 @@ Approved 2026-12-03 ([proposal](../notes/p5-randomization-arrays-proposal.md)); 
 - **foreach (18.5.7.1).** Over a random array or an array of the state, with loop variables in index expressions and predicates; a predicate of loop variables, sizes, constants and state values is a guard (18.5.12); any other index out of range is a run-time error.
 - **Not in it:** array reduction methods, `unique`, `randc`, associative arrays, a `foreach` over an array of the state inside another array's `foreach`.
 
+## Uniqueness constraints on integral values (18.5.4)
+
+For `unique { ... };`, all participating values must be pairwise different. A scalar integral variable may be an active random property, a disabled random property or an ordinary state variable. A one-dimensional fixed array, dynamic array or queue of integral elements contributes its elements. A simple constant slice contributes only the elements in its inclusive bounds. Members have equivalent types. A cyclic random variable is illegal in this clause. The first executable subset accepts up to 64 bits per member. Real operands, multidimensional unpacked arrays and other slice forms retain a positioned unsupported diagnostic. The pinned slang front end also rejects ordinary state variable operands during elaboration. A random property disabled with `rand_mode(0)` is accepted and contributes its current value.
+
+A group containing zero or one value after expanding arrays and slices succeeds. Overlapping operands include every occurrence, so a repeated variable makes the constraint unsatisfiable when active. `if`, implication and constraint modes apply to the whole item. Dynamic lengths are chosen in the existing size phase, with element comparisons applied in the value phase. Failure follows K5. Tests compare each member pair, retained values after failure and fixed-seed traces across tiers and platforms.
+
 ## The two-stage boundary of the solver
 
 Approved 2026-12-02 ([proposal](../notes/p5-randomization-proposal.md)).

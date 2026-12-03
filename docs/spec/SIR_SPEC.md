@@ -612,6 +612,8 @@ As the [proposal](../notes/p5-randomization-sir-proposal.md) gives it for RANDOM
 
 - **Guarded state (18.5.12).** A new constraint operation `CheckedState` carries the typed snapshot value and a one-bit validity operand. The front end records a failed receiver or index check without dereferencing it and preserves the logical operations of a guard. The VM binds the validity together with the value and sifts the result by RANDOMIZE_SPEC. A missing receiver on an otherwise unused path does not end the simulation while taking the snapshot. Existing format-1 rows keep their meaning; new source compilations emit the new operation where a guarded access needs it.
 
+For an integral uniqueness constraint (18.5.4), use pairwise `Ne` predicates. Array operands add the existing `ConstraintLoop` and `Element` rows. For pairs within an array, compare distinct indices once in signed index order. Constant slices restrict the index before reading the element. These forms round-trip in format 1.
+
 ## 6. Constants
 
 **Array reduction exception (approved 2026-10-25):** VALUE_SEMANTICS 7.9's
