@@ -37,6 +37,12 @@ Approved 2026-12-03 ([proposal](../notes/p5-randomization-execution-proposal.md)
 - **Without Z3.** A call within K7's bound needs no solver and runs in every build; a call beyond it in a build without the solver is a run-time error, `kirima-randomize-no-solver`. Z3 is enabled by default. Configure with `-DKIRIMASIM_WITH_Z3=OFF` to build without it.
 - **`--randomize-fail=error` (CLI.md 2.3).** A failure ends the run as a run-time error of the design (exit code 2), as `--cond-x=error` does.
 
+### Constraint guards (18.5.12)
+
+Evaluate a guard of an implication or an `if` for each active constraint item after `pre_randomize`. A leaf is true, false, an evaluation error (for example a missing receiver or an invalid index), or dependent on an active random variable. Apply Figure 18-3 recursively. A false operand decides a conjunction, and a true operand decides a disjunction, on either side. Otherwise an error takes precedence over a random operand. Negation exchanges true and false and preserves the other two results.
+
+A false guard omits its body, a true guard binds it and a random guard keeps the residual condition for the solver. A surviving error fails the call through the existing randomization failure diagnostic and preserves the random variables. Inactive blocks and omitted bodies do not report invalid accesses. The rule covers class blocks, inline blocks, `std::randomize` and each iteration of a `foreach`. Ordinary procedural reads retain their existing diagnostics.
+
 ## The second slice: random arrays and foreach
 
 Approved 2026-12-03 ([proposal](../notes/p5-randomization-arrays-proposal.md)); being implemented.

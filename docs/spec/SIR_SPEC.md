@@ -610,6 +610,8 @@ As the [proposal](../notes/p5-randomization-sir-proposal.md) gives it for RANDOM
 
 - **Random arrays (18.4, 18.5.7.1).** A random field can also be a one-dimensional unpacked array, dynamic array or queue. A `Size` row names a dynamic array or queue by its field path. An `Element` row names the array and an index row. A `Loop` row gives the signed int index of an enclosing `foreach`, numbered from the outside starting at zero. An item carries its enclosing loops in that order, each naming a one-dimensional array by path. For a loop-dependent state member in a class block, the pre-randomize method saves the values in a hidden queue in iteration order. For a state member reached through an indexed class handle, an optional second operand of its `Element` row reads a state bit recording whether every receiver was present. Binding reports a null-handle access only when a constraint reads that element.
 
+- **Guarded state (18.5.12).** A new constraint operation `CheckedState` carries the typed snapshot value and a one-bit validity operand. The front end records a failed receiver or index check without dereferencing it and preserves the logical operations of a guard. The VM binds the validity together with the value and sifts the result by RANDOMIZE_SPEC. A missing receiver on an otherwise unused path does not end the simulation while taking the snapshot. Existing format-1 rows keep their meaning; new source compilations emit the new operation where a guarded access needs it.
+
 ## 6. Constants
 
 **Array reduction exception (approved 2026-10-25):** VALUE_SEMANTICS 7.9's
