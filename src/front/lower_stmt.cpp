@@ -545,6 +545,46 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
     }
 }
 
+// J9: retain the key across the body, then search the current array for its
+// successor. The array and position passed to visit come from the same lookup.
+template <class ReadContainer, class LowerBody>
+void Lowerer::lowerClassKeyForeach(sir::FrameVarId key, Val initial, std::size_t owner,
+                                   slang::SourceLocation sl, ReadContainer readContainer,
+                                   LowerBody lowerBody) {
+    const auto loop = b_.loops.size();
+    b_.loops.push_back(Loop{.named = b_.named.size(), .lexicalDepth = b_.lexicalStack.size()});
+    b_.loops.back().breakOwner = owner;
+    const auto visit = newBlock();
+    const auto array = blockParam(visit, initial.type);
+    const auto position = blockParam(visit, sir::u2(64));
+    const auto branch = [&](Val present, Val table, Val at) {
+        terminate(Op::BrIf,
+                  {present.op, Operand::block(visit, 2), table.op, at.op,
+                   Operand::block(breakTarget(loop))},
+                  sl);
+    };
+    const auto size = emit(Op::ContainerSize, sir::u2(64), {initial.op}, sl);
+    const auto zero = constant(sir::u2(64), 0);
+    branch(emit(Op::Ne, sir::u2(1), {size.op, zero.op}, sl), initial, zero);
+    setBlock(visit);
+    const auto keyType = frameVar(key).type;
+    const auto current =
+        emit(Op::ContainerRead, keyType,
+             {array.op, Operand::str("key"), position.op, constant(sir::u2(32), 0).op}, sl);
+    emitVoid(Op::Fstore, {Operand::frame(key), current.op}, sl);
+    lowerBody();
+    if (!b_.dead) jump(continueTarget(loop), sl);
+    if (b_.loops[loop].continueTo != sir::kNone) {
+        setBlock(b_.loops[loop].continueTo);
+        const auto last = emit(Op::Fload, keyType, {Operand::frame(key)}, sl);
+        const auto table = readContainer();
+        const auto next = emit(Op::AssocNext, sir::s2(64), {table.op, last.op}, sl);
+        const auto found = emit(Op::Ge, sir::u2(1), {next.op, constant(sir::s2(64), 0).op}, sl);
+        branch(found, table, coerce(next, sir::u2(64), sl));
+    }
+    endLoop(loop);
+}
+
 // Dynamic foreach uses the same loop exits and frame indices as fixed
 // foreach. Save each dimension's entry bound across waits (12.7.3).
 void Lowerer::lowerDynamicForeach(const ast::ForeachLoopStatement& f, std::size_t k,
@@ -578,6 +618,12 @@ void Lowerer::lowerDynamicForeach(const ast::ForeachLoopStatement& f, std::size_
         return value;
     };
     const auto value = dimensionValue();
+    const auto& iterator = *f.loopDims[k].loopVar;
+    if (value.type.kind == sir::TypeKind::Assoc && iterator.getType().isClass()) {
+        lowerClassKeyForeach(frameVarOf(iterator, sl), value, b_.loops.size() - k, sl,
+                             dimensionValue, [&] { lowerDynamicForeach(f, k + 1, sl); });
+        return;
+    }
     const bool string = value.type.kind == sir::TypeKind::String;
     if (!sir::isContainer(value.type) && !string)
         unsupported(sl, "foreach of this nested dimension");
@@ -589,7 +635,6 @@ void Lowerer::lowerDynamicForeach(const ast::ForeachLoopStatement& f, std::size_
                : emit(Op::ContainerSize, sir::u2(64), {value.op}, sl);
     emitVoid(Op::Fstore, {Operand::frame(limit), size.op}, sl);
     const bool associative = value.type.kind == sir::TypeKind::Assoc;
-    const auto& iterator = *f.loopDims[k].loopVar;
     const auto index = associative ? newFrameVar(sir::u2(64)) : frameVarOf(iterator, sl);
     const auto type = frameVar(index).type;
     emitVoid(Op::Fstore, {Operand::frame(index), constant(type, 0).op}, sl);
@@ -654,7 +699,8 @@ Val Lowerer::foreachContainerAt(const ast::ForeachLoopStatement& f, std::size_t 
         ++prefix;
     }
     // A string is a dynamic array of its characters (12.7.3).
-    if (!isDynamicContainer(*type) && !type->isString())
+    const auto* assocIndex = type->getAssociativeIndexType();
+    if (!isDynamicContainer(*type) && !type->isString() && !(assocIndex && assocIndex->isClass()))
         unsupported(sl, "foreach over a dynamically sized dimension");
     auto value = fixed ? loadPlace(storagePlace(*fixed), sl) : lowerExpr(f.arrayRef);
     for (std::size_t d = prefix; d < dimension; ++d) {
@@ -685,6 +731,13 @@ void Lowerer::lowerMixedForeach(const ast::ForeachLoopStatement& f, std::size_t 
     std::optional<sir::FrameVarId> limit;
     if (!dim.range) {
         const auto value = foreachContainerAt(f, dimension, sl);
+        if (value.type.kind == sir::TypeKind::Assoc && dim.loopVar->getType().isClass()) {
+            lowerClassKeyForeach(
+                frameVarOf(*dim.loopVar, sl), value, owner, sl,
+                [&] { return foreachContainerAt(f, dimension, sl); },
+                [&] { lowerMixedForeach(f, dimension + 1, owner, sl); });
+            return;
+        }
         limit = newFrameVar(sir::u2(64));
         // A string's characters number len() (12.7.3, 6.16.1).
         const auto size =

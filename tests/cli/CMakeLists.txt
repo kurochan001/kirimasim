@@ -309,6 +309,11 @@ add_test(NAME cli/virtual_interfaces
         --kirimasim $<TARGET_FILE:kirimasim> --roundtrip $<TARGET_FILE:kirimasim_sir_roundtrip>)
 set_tests_properties(cli/virtual_interfaces PROPERTIES LABELS Cli)
 
+add_test(NAME cli/associative_class_foreach
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_class_key_foreach_tests.py
+        $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/associative_class_foreach PROPERTIES LABELS Cli)
+
 add_test(NAME cli/associative_struct_keys
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_associative_tests.py
         --kirimasim $<TARGET_FILE:kirimasim> --roundtrip $<TARGET_FILE:kirimasim_sir_roundtrip>)
