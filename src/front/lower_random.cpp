@@ -373,18 +373,19 @@ void Lowerer::lowerRandomMethodBody(RandomMethod kind, sir::ClassId owner,
         }
         return;
     }
-    // pre_randomize or post_randomize as the owner binds it (18.6.2): they
-    // are not virtual, but the owner's is the object's own class's.
+    // Slang adds a built-in placeholder to each class that omits the hook.
+    // For randomize(), the nearest user implementation on the object's
+    // class chain runs once (18.6.2). Resolve the two hooks independently.
     const bool pre = kind == RandomMethod::PreRandomize;
-    const auto* type = classTypes_[owner.index()];
-    if (const auto* hook = type->find(pre ? "pre_randomize" : "post_randomize");
-        hook != nullptr && hook->kind == ast::SymbolKind::Subroutine) {
+    for (const auto c : chain) {
+        const auto* hook = classTypes_[c.index()]->find(pre ? "pre_randomize" : "post_randomize");
+        if (!hook || hook->kind != ast::SymbolKind::Subroutine) continue;
         const auto& method = hook->as<ast::SubroutineSymbol>();
-        if (!method.flags.has(ast::MethodFlags::BuiltIn)) {
-            const auto id = subroutineOf(method, sl);
-            callees_.of(b_).push_back(id);
-            emitVoid(Op::ObjectCallDirect, {Operand::subroutine(id), self().op}, sl);
-        }
+        if (method.flags.has(ast::MethodFlags::BuiltIn)) continue;
+        const auto id = subroutineOf(method, sl);
+        callees_.of(b_).push_back(id);
+        emitVoid(Op::ObjectCallDirect, {Operand::subroutine(id), self().op}, sl);
+        break;
     }
     // Then those of the objects of the active rand handles that are not null
     // (18.4.1, 18.6.2, 18.8).
