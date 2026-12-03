@@ -213,7 +213,9 @@ TEST(ConstraintProblem, VariablesNoConstraintReadsAreDrawnApartWithoutASolver) {
         const auto c = choose(b.p, rng, nullptr);
         ASSERT_EQ(c.status, Choice::Status::Chosen);
         ASSERT_EQ(c.values.size(), 4U);
-        if (c.values[1] == 1) EXPECT_EQ(c.values[3], 0U);
+        if (c.values[1] == 1) {
+            EXPECT_EQ(c.values[3], 0U);
+        }
         ones += c.values[1];
         changes += c.values[0] != previous;
         previous = c.values[0];
