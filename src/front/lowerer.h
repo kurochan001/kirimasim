@@ -511,7 +511,7 @@ public:
     void lowerMixedForeach(const ast::ForeachLoopStatement&, std::size_t dimension,
                            std::size_t owner, slang::SourceLocation);
     template <class ReadContainer, class LowerBody>
-    void lowerClassKeyForeach(sir::FrameVarId key, Val initial, std::size_t owner,
+    void lowerClassKeyForeach(sir::FrameVarId key, const Val& initial, std::size_t owner,
                               slang::SourceLocation sl, ReadContainer readContainer,
                               LowerBody lowerBody);
     Val foreachContainerAt(const ast::ForeachLoopStatement&, std::size_t dimension,

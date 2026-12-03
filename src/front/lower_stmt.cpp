@@ -548,7 +548,7 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
 // J9: retain the key across the body, then search the current array for its
 // successor. The array and position passed to visit come from the same lookup.
 template <class ReadContainer, class LowerBody>
-void Lowerer::lowerClassKeyForeach(sir::FrameVarId key, Val initial, std::size_t owner,
+void Lowerer::lowerClassKeyForeach(sir::FrameVarId key, const Val& initial, std::size_t owner,
                                    slang::SourceLocation sl, ReadContainer readContainer,
                                    LowerBody lowerBody) {
     const auto loop = b_.loops.size();
@@ -557,7 +557,7 @@ void Lowerer::lowerClassKeyForeach(sir::FrameVarId key, Val initial, std::size_t
     const auto visit = newBlock();
     const auto array = blockParam(visit, initial.type);
     const auto position = blockParam(visit, sir::u2(64));
-    const auto branch = [&](Val present, Val table, Val at) {
+    const auto branch = [&](const Val& present, const Val& table, const Val& at) {
         terminate(Op::BrIf,
                   {present.op, Operand::block(visit, 2), table.op, at.op,
                    Operand::block(breakTarget(loop))},
