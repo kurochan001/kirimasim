@@ -1,5 +1,6 @@
 /* Copyright (c) 2026 The kirimasim Authors */
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+#include <stdint.h>
 #include <vpi_user.h>
 
 /* Independent process-local fixture state; callbacks verify their actual payload. */
@@ -21,7 +22,8 @@ static void inspect(p_vpi_value value, int expected) {
                 break;
             }
             for (int i = 0; i < (width + 31) / 32; ++i) {
-                errors += value->value.vector[i].aval != (i == 0 ? expected : 0);
+                const uint32_t word = i == 0 ? (uint32_t)expected : 0;
+                errors += (uint32_t)value->value.vector[i].aval != word;
                 errors += value->value.vector[i].bval != 0;
             }
             break;
