@@ -334,10 +334,9 @@ double distWeight(const ConstraintProblem& p, const ConstraintNode& n,
         if (less(x, lo, subject.width, subject.isSigned) ||
             less(hi, x, subject.width, subject.isSigned))
             continue;
-        const auto& wn = p.nodes[n.operands[k + 2]];
-        const auto w = wn.isSigned
-                           ? static_cast<double>(signedValue(out[n.operands[k + 2]], wn.width))
-                           : static_cast<double>(out[n.operands[k + 2]]);
+        // Row evaluation has already masked the value to the width of the
+        // expression. Distribution weights are unsigned (18.5.3).
+        const auto w = static_cast<double>(out[n.operands[k + 2]]);
         if (item < n.spread.size() && n.spread[item] == 1) {
             const auto size = subject.isSigned
                                   ? static_cast<double>(signedValue(hi, subject.width)) -

@@ -59,6 +59,21 @@ CASES = {
 }
 
 
+# Signed and unsigned state fields with identical bits must weight a range
+# identically (18.5.3). Use a narrow weight to expose sign extension too.
+for width in (3, 32):
+    raw = (1 << width) - 2
+    for signedness in ("signed", "unsigned"):
+        for operator, form in ((":=", "each"), (":/", "shared")):
+            mass = raw * (2 if operator == ":=" else 1)
+            CASES[f"weight_{width}_{signedness}_{form}"] = (
+                ["rand bit [1:0] value;", f"bit {signedness} [{width - 1}:0] weight = {width}'d{raw};"],
+                f"value dist {{[0:1] {operator} weight, 2 := 1}};",
+                "o.value < 2", mass / (mass + 1), "h.randomize()",
+                "18.5.3: weight bits specify an unsigned value at the expression width")
+
+
+
 def bounds(p):
     mean = N * p
     sd = math.sqrt(N * p * (1 - p))
