@@ -420,7 +420,7 @@ TEST(Vpi, TwoStateWritesClearUnknownBitsAndMaskPadding) {
     auto object = variable(c, 65, false);
     c.vpi().beginRuntime();
     k::Vpi::Entry enter(c);
-    std::array<s_vpi_vecval, 3> words{{{-1, -1}, {-1, 0}, {-1, 0}}};
+    std::array<s_vpi_vecval, 3> words{{{UINT32_MAX, UINT32_MAX}, {UINT32_MAX, 0}, {UINT32_MAX, 0}}};
     s_vpi_value value{};
     value.format = vpiVectorVal;
     value.value.vector = words.data();
@@ -733,7 +733,7 @@ TEST(Vpi, ReleasedVectorsRetainUnknownsHighBitsAndContextOwnedStorage) {
         k::Vpi::Entry enter(c);
         std::array<s_vpi_vecval, 5> words{};
         words[0] = {5, 12};
-        words[(width - 1) / 32].aval |= static_cast<PLI_INT32>(1U << ((width - 1) % 32));
+        words[(width - 1) / 32].aval |= 1U << ((width - 1) % 32);
         s_vpi_value input{};
         input.format = vpiVectorVal;
         input.value.vector = words.data();

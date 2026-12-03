@@ -4,6 +4,9 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <vpi_user.h>
+#ifndef VPI_VECVAL
+#error "vpi_user.h must advertise its vector word to a following DPI header"
+#endif
 
 _Static_assert(vpiSysTask == 1, "vpiSysTask");
 _Static_assert(vpiSysFunc == 2, "vpiSysFunc");
@@ -88,6 +91,11 @@ _Static_assert(vpiSystem == 4, "vpiSystem");
 _Static_assert(vpiInternal == 5, "vpiInternal");
 _Static_assert(sizeof(PLI_INT32) == 4 && (PLI_INT32)-1 < 0, "signed 32-bit PLI");
 _Static_assert(sizeof(PLI_UINT32) == 4 && (PLI_UINT32)-1 > 0, "unsigned 32-bit PLI");
+// IEEE 1800-2023 38.15 and H.7.7 use the same unsigned 32-bit pair.
+_Static_assert(_Generic(((s_vpi_vecval*)0)->aval, uint32_t: 1, default: 0), "aval word type");
+_Static_assert(_Generic(((s_vpi_vecval*)0)->bval, uint32_t: 1, default: 0), "bval word type");
+_Static_assert(offsetof(s_vpi_vecval, aval) == 0 && offsetof(s_vpi_vecval, bval) == 4,
+               "vector word order");
 #if UINTPTR_MAX == UINT64_MAX
 _Static_assert(sizeof(PLI_INT32) == 4, "sizeof_PLI_INT32");
 _Static_assert(sizeof(PLI_INT64) == 8, "sizeof_PLI_INT64");

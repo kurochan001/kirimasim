@@ -16,9 +16,12 @@ typedef uint64_t PLI_UINT64;
 typedef char PLI_BYTE8;
 typedef double PLI_REAL64;
 typedef struct kirima_vpi_opaque* vpiHandle;
+#ifndef VPI_VECVAL
+#define VPI_VECVAL
 typedef struct t_vpi_vecval {
-    PLI_INT32 aval, bval;
+    PLI_UINT32 aval, bval;
 } s_vpi_vecval, *p_vpi_vecval;
+#endif
 typedef struct t_vpi_time {
     PLI_INT32 type;
     PLI_UINT32 high, low;

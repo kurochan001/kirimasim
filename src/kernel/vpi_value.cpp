@@ -59,16 +59,14 @@ bool Vpi::Impl::convert(p_vpi_value target, const VpiValue& input,
         for (std::uint32_t i = 0; i < storage.size(); ++i) {
             const auto& w = value.words[i / 2];
             const auto shift = 32 * (i % 2);
-            storage[i] = {static_cast<std::int32_t>(w.a >> shift),
-                          static_cast<std::int32_t>(w.b >> shift)};
+            storage[i] = {static_cast<std::uint32_t>(w.a >> shift),
+                          static_cast<std::uint32_t>(w.b >> shift)};
         }
         if (value.type.width % 32) {
             const auto mask =
                 static_cast<std::uint32_t>((std::uint64_t{1} << (value.type.width % 32)) - 1);
-            storage.back().aval =
-                static_cast<std::int32_t>(static_cast<std::uint32_t>(storage.back().aval) & mask);
-            storage.back().bval =
-                static_cast<std::int32_t>(static_cast<std::uint32_t>(storage.back().bval) & mask);
+            storage.back().aval &= mask;
+            storage.back().bval &= mask;
         }
         target->value.vector = storage.data();
         return true;
@@ -141,10 +139,8 @@ std::optional<VpiValue> Vpi::Impl::decode(p_vpi_value input, VpiType type) {
             }
             for (std::uint32_t i = 0; i < (type.width - 1) / 32 + 1; ++i) {
                 const auto& w = input->value.vector[i];
-                out.words[i / 2].a |= std::uint64_t{static_cast<std::uint32_t>(w.aval)}
-                                      << (32 * (i % 2));
-                out.words[i / 2].b |= std::uint64_t{static_cast<std::uint32_t>(w.bval)}
-                                      << (32 * (i % 2));
+                out.words[i / 2].a |= std::uint64_t{w.aval} << (32 * (i % 2));
+                out.words[i / 2].b |= std::uint64_t{w.bval} << (32 * (i % 2));
             }
             break;
         }
