@@ -777,6 +777,15 @@ Amendment of M3b.
 A named program has instance kind `program`; packages and compilation units
 still contain anonymous-program declarations without an additional instance.
 Program initial procedures and continuous assignments use the reactive set.
+For an implicit input connection from a design instance into a program,
+the design instance owns the assignment. Its input value propagates in the
+active set before a program initial procedure awakened in Reactive reads
+it, including after a design NBA. For an implicit output assignment driven
+by the program, the program owns the assignment in the reactive set. Apply
+the direction rule to scalar, selected and aggregate values. Collapsed net
+connections preserve their shared identity and the resolver's region.
+This refines the program-port rule of the fixed-array port contract (4.9.6,
+23.3.3, 24.3.2).
 Dynamic subroutine calls and forks inherit their caller's thread set and
 originating program. Static initialization remains before process execution.
 The kernel counts each program's root initial procedures and owns completion,
