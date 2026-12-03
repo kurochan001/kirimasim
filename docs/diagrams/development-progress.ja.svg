@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · 開発の進捗</title>
-  <desc id="desc">P0〜P4 は完了。P5 は最小 UVM と制約付きランダム化に取り組み、P6・P7 は計画段階。P5 の人手照合は 145 件中 0 件。</desc>
+  <desc id="desc">P0〜P4 は完了。P5 は最小 UVM と制約付きランダム化に取り組み、P6・P7 は計画段階。人手照合は P6 以降に実施。145 件中 0 件が完了。</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -55,6 +55,6 @@
   <text x="654" y="376" class="status" text-anchor="end">計画</text>
   <path d="M24 387h632" stroke="#dce4e4"/>
   <rect x="24" y="405" width="632" height="38" rx="5" fill="#ecf1f2"/>
-  <text x="37" y="430" class="name">P5 完了に必要な人手照合</text>
+  <text x="37" y="430" class="name">P6 以降に行う人手照合</text>
   <text x="643" y="430" class="phase" text-anchor="end">0 / 145</text>
 </svg>

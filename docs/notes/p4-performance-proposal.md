@@ -117,7 +117,7 @@ native, VM with islands and VM without islands under the existing
 | P5.4 | Concurrent SVA and sampled-value functions. | Check region sampling, disruption by reset, pending attempts, and the covered CVA6 constructs. Inventory the 59 prior diagnostics by mechanism. Record the count cleared and runtime with assertions off/on. |
 | P5.5 | Coverage. | Check bins, crossing, sampling and reporting with fixed stimulus. Record sample throughput and RSS with coverage off/on. |
 | P5.6 | Remaining VPI. | Check callback regions, handles, dynamic force and observer invalidation against the fused boundary. Measure callbacks/s and effect on ordinary RTL. |
-| P5 exit | Existing human specification review. | Preserve the 145-item review and record its outcome separately from performance. |
+| P6 or later (amended 2026-12-03) | Existing human specification review. | Preserve the 145-item review and record its outcome separately from performance. |
 
 After P5.1, consider moving the specific blocking SVA subset before DPI or
 randomization if the CVA6 diagnostics classify into a self-contained set and

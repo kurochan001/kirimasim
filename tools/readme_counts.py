@@ -215,15 +215,15 @@ def render(c, lang):
                 f"({c['generators']} generators), {n(k['tools'])} tool tests, "
                 f"{n(k['dump_sir'])} SIR-dump tests, {n(k['context'])} Context tests "
                 f"and {n(k['cli'])} CLI/event-count tests. "
-                f"People have completed {h['done']} of the {h['total']} human checks that P5's "
-                "exit requires (TEST_SUITE.md, \"Sampling by people\").")
+                f"People have completed {h['done']} of the {h['total']} human checks scheduled for "
+                f"{h['scheduled_from']} or later (TEST_SUITE.md, \"Sampling by people\").")
     return ("<!-- tools/readme_counts.py が docs/counts.json から書く。手で直さない。 -->\n\n"
             f"記録した dev 全体は **{n(total)} 件中 {n(passed)} 件成功**、"
             f"スキップ {skipped} 件、失敗 {failed} 件です。"
             f"内訳は単体 {n(k['unit'])}、suite {n(c['suite_tests'])}（生成器 {c['generators']}）、"
             f"ツール {n(k['tools'])}、SIR 出力 {n(k['dump_sir'])}、Context {n(k['context'])}、"
             f"CLI・イベント回数 {n(k['cli'])} 件です。"
-            f"P5 の完了に要る人による照合 {h['total']} 件のうち、完了は {h['done']} 件です"
+            f"{h['scheduled_from']} 以降に行う人による照合 {h['total']} 件のうち、完了は {h['done']} 件です"
             "（TEST_SUITE.md「人の抜き取り」）。")
 
 
@@ -317,8 +317,8 @@ def main():
         ap.error("--svtests needs --os, the OS it was measured on")
     c = json.loads(DATA.read_text(encoding="utf-8"))
     problems = []
-    # The human checks of P5's exit (TEST_SUITE.md, "Share per P5 milestone"):
-    # people record them by hand; the shares must add up to the total.
+    # The P5 feature groups partition the sample carried forward to P6 or later.
+    # People record the completed count.
     h = c["human_checks"]
     if sum(h["by_milestone"].values()) != h["total"] or not 0 <= h["done"] <= h["total"]:
         problems.append(f"human_checks: shares {sum(h['by_milestone'].values())}, done "

@@ -16,7 +16,7 @@ kirimasim は、開発初期のオープンソース SystemVerilog シミュレ�
 実用的な速さを目指します。実装に AI を使い、仕様・期待値・レビューは人が承認します。
 [AI 方針](docs/spec/AI_POLICY.ja.md)を参照してください。
 
-[![P0〜P4 は完了。P5 は最小 UVM と制約付きランダム化に取り組み、P6・P7 は計画段階。P5 の人手照合は 145 件中 0 件。](docs/diagrams/development-progress.ja.svg)](docs/notes/p5-plan.ja.md)
+[![P0〜P4 は完了。P5 は最小 UVM と制約付きランダム化に取り組み、P6・P7 は計画段階。人手照合は P6 以降に実施。145 件中 0 件が完了。](docs/diagrams/development-progress.ja.svg)](docs/notes/p5-plan.ja.md)
 
 **2026-11-22 に P2 が完了しました（`main` の `c8eb34ee`）。**
 検証済みの設計を中間表現 SIR の形式 1 で保存し、SystemVerilog ソースを読み直さずにシミュレーションできます。
@@ -64,7 +64,7 @@ UVM のテストには [kirimasim-uvm-tests](https://github.com/kurochan001/kiri
 | P2 | SIR v1 と runtime 境界の確定 | 2026-11-22 完了。[終了時の検証結果](docs/notes/p2-runtime-review.ja.md#p2-完了時の検証) |
 | P3 | 第 2 層の C++ 生成と現実的な RTL 性能目標の達成 | 0.3.0 で完了。[完了時の実測](docs/BENCHMARKS.ja.md#p3-performance-targets) |
 | P4 | 待機をまたぐ VM・生成 C++ 呼び出し、中間信号の観測、静的アイランドの融合評価と直接の読み書き | 0.4.0 で完了。[完了時の記録](docs/notes/p4-exit.ja.md)。2 値は単一スレッドの Verilator 比 1.40% を P5 と並行して追跡する（[ロードマップ](docs/notes/p3-p7-roadmap-revision.ja.md)）。P8 に向けた準備を提案中（[4a、4b](docs/notes/p8-preparation.ja.md#p4)） |
-| P5 | UVM の最小実行から DPI-C、制約付きランダム化、並行 SVA、機能カバレッジ、残り VPI までを段階的に追加 | 2026-12-02 に開始し、UVM の棚卸し（P5.0）から進める（[計画](docs/notes/p5-plan.ja.md)、2026-12-02 承認）。完了時までに [TEST_SUITE](docs/spec/TEST_SUITE.ja.md) の 145 件を人が規格と照合する。P8 に向けた準備を提案中（cocotb を含む [5a〜5e](docs/notes/p8-preparation.ja.md#p5)） |
+| P5 | UVM の最小実行から DPI-C、制約付きランダム化、並行 SVA、機能カバレッジ、残り VPI までを段階的に追加 | 2026-12-02 に開始し、UVM の棚卸し（P5.0）から進める（[計画](docs/notes/p5-plan.ja.md)、2026-12-02 承認）。[TEST_SUITE](docs/spec/TEST_SUITE.ja.md) の 145 件は P6 以降に人が規格と照合する。P8 に向けた準備を提案中（cocotb を含む [5a〜5e](docs/notes/p8-preparation.ja.md#p5)） |
 | P6 | より広い switch-level・並列実行・埋め込み | P1 の必須範囲を超える部分は予定。P8 に向けた準備を提案中（[6a、6b](docs/notes/p8-preparation.ja.md#p6)）。並列の部分の計画を提案、未承認（[計画](docs/notes/p6-parallel-execution-plan.ja.md)）。2026-11-29 承認の開始条件により、P15 M2 の後に始める |
 | P7 | 実用 UVM・テストベンチの性能改善と、P4 から継続する RTL 性能の最終調整 | 予定。P8 に向けた準備を提案中（[7a、7b](docs/notes/p8-preparation.ja.md#p7)） |
 | P8 | デザイン照会：デザインの階層構造や任意のインスタンスに関する情報を、シミュレーションせずに `kirimasim inspect` の JSON、保存したデザインデータベース、VPI 静的オブジェクト、Python ライブラリで読む | 提案、未承認（[計画](docs/notes/p8-design-introspection-plan.ja.md)、[P4〜P7 での準備](docs/notes/p8-preparation.ja.md)）。最初のマイルストーンは P4 と並行できる |
@@ -204,7 +204,7 @@ class の依存の監視やプロパティの参照などの型付きの境界�
 保存した合格率・必須一覧・7 晩の fuzz 条件には成功の証拠があります。
 測定日・母集団・参照ビルドは[検証件数の記録](docs/VALIDATION_COUNTS.ja.md)に分けています。
 最終の [M8](docs/GLOSSARY.ja.md#m8) 判定では、対象版の両 OS 比較、必須テスト、直近 7 回の正式 nightly fuzz を
-照合します。人による確認 145 件の期限は P5 の完了時です。通常の CI に通るだけで P1 完了とは判定しません。
+照合します。人による確認 145 件は P6 以降に行います。通常の CI に通るだけで P1 完了とは判定しません。
 
 #### 完了条件ごとの進捗
 
@@ -222,7 +222,7 @@ class の依存の監視やプロパティの参照などの型付きの境界�
 | Icarus Verilog 13.0 と比べる固定した 188 プローブの一覧（`real_net` と `dense_udp_coverage` はソースのハッシュで対象外） | `241e6aaf` での比較、[Linux](docs/measurements/2026-11-14-wsl2/icarus13-closed-exit-linux-241e6aaf.json) と [macOS](docs/measurements/2026-11-14/icarus13-closed-exit-macos-241e6aaf.json)：一覧の検査を含めて両方で exit 0。残る 186 件に必須範囲の差はなく、参照側の不一致は同じ 25 件 | 満たす（2026-11-15 に判定） |
 | 閉じた一覧の機構が行列テストを通り、[P1 対応表](docs/P1_SUPPORT.ja.md)に説明がある | 行列テストは CI で成功。[証拠の一覧](docs/notes/p1-m8-report.ja.md#名前を挙げた機構) | 満たす（2026-11-15 に判定） |
 | 参照側の不一致 25 件それぞれの根拠の明記 | [文書にして](docs/notes/p1-reference-mismatch-grounds.ja.md) 2026-11-07 に承認 | 満たす（2026-11-15 に判定） |
-| 人の確認 145 件（[TEST_SUITE](docs/spec/TEST_SUITE.ja.md)） | P1 完了時の人による確認は 145 件中 0 件。保守者向けに AI の下見を用意した | P5 の完了条件 |
+| 人の確認 145 件（[TEST_SUITE](docs/spec/TEST_SUITE.ja.md)） | P1 完了時の人による確認は 145 件中 0 件。保守者向けに AI の下見を用意した | P6 以降に実施 |
 
 各行は独立した条件であり、言語全体を等分したものではありません。P1 の完了率は算出できません。
 M8 の判定は 2026-11-15 に、`241e6aaf` での測定（[M8 の報告](docs/notes/p1-m8-report.ja.md)にまとめたもの）で
@@ -236,7 +236,7 @@ CTest・固定母集団・機能プローブは数える単位が異なるため
 <!-- counts:begin -->
 <!-- tools/readme_counts.py が docs/counts.json から書く。手で直さない。 -->
 
-記録した dev 全体は **15,416 件中 15,416 件成功**、スキップ 0 件、失敗 0 件です。内訳は単体 1,515、suite 13,470（生成器 280）、ツール 301、SIR 出力 29、Context 23、CLI・イベント回数 78 件です。P5 の完了に要る人による照合 145 件のうち、完了は 0 件です（TEST_SUITE.md「人の抜き取り」）。
+記録した dev 全体は **15,416 件中 15,416 件成功**、スキップ 0 件、失敗 0 件です。内訳は単体 1,515、suite 13,470（生成器 280）、ツール 301、SIR 出力 29、Context 23、CLI・イベント回数 78 件です。P6 以降に行う人による照合 145 件のうち、完了は 0 件です（TEST_SUITE.md「人の抜き取り」）。
 <!-- counts:end -->
 
 releaseは既定のイベント上限の検査が1件多くなります。local CIは、pushの前に毎回

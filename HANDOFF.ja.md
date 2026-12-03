@@ -93,7 +93,7 @@ P4 完了時には、2 値 native の追跡目標（固定の単一スレッド 
 ### T5. 書いてから止まる提案書
 
 - 島内で VM に戻す単位を選ぶ CODEGEN_SPEC 案（`codegen-unsupported`）を個別にレビューします。
-- 人による照合が済んだ件数のための、`docs/counts.json` のキーと `tools/readme_counts.py` の対応（TEST_SUITE の「P5 のマイルストーンごとの割り当て」）。
+- 人による照合が済んだ件数のための、`docs/counts.json` のキーと `tools/readme_counts.py` の対応（TEST_SUITE の「人の抜き取り」）。
 - 0.3.0 以降の `main` で利用者に見えるのに、Unreleased に載っていないものの CHANGELOG の行。`--report-fusion`、大きさを限った島の融合評価、サービス 20 の同値書き込みの省略、slang のピンです。
 
 <a id="two-state-measurements"></a>

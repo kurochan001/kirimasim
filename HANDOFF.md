@@ -93,7 +93,7 @@ At P4 exit, report progress toward 1.40% of pinned single-threaded Verilator in 
 ### T5. Proposals to write, then stop
 
 - Review the separate CODEGEN_SPEC proposal for selecting VM fallback within an island (`codegen-unsupported`).
-- A key in `docs/counts.json` and support in `tools/readme_counts.py` for the number of human checks completed (TEST_SUITE, "Share per P5 milestone").
+- A key in `docs/counts.json` and support in `tools/readme_counts.py` for the number of human checks completed (TEST_SUITE, "Sampling by people").
 - CHANGELOG lines for what users can see on `main` since 0.3.0 and is not listed under Unreleased: `--report-fusion`, fused evaluation of bounded islands, the equal-store bypass of service 20 and the slang pin.
 
 <a id="two-state-measurements"></a>

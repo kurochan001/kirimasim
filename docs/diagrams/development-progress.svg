@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · Development progress</title>
-  <desc id="desc">P0 through P4 are complete. P5 is in development, with minimal UVM and constrained randomization active. P6 and P7 are planned. Human checks at P5 exit: 0 of 145 complete.</desc>
+  <desc id="desc">P0 through P4 are complete. P5 is in development, with minimal UVM and constrained randomization active. P6 and P7 are planned. Human checks in P6 or later: 0 of 145 complete.</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -55,6 +55,6 @@
   <text x="654" y="376" class="status" text-anchor="end">Planned</text>
   <path d="M24 387h632" stroke="#dce4e4"/>
   <rect x="24" y="405" width="632" height="38" rx="5" fill="#ecf1f2"/>
-  <text x="37" y="430" class="name">Human checks required for P5 exit</text>
+  <text x="37" y="430" class="name">Human checks in P6 or later</text>
   <text x="643" y="430" class="phase" text-anchor="end">0 / 145</text>
 </svg>

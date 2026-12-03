@@ -8,9 +8,9 @@ Date: 2026-12-02. Base `8edb3e31` (0.4.0 and the Lyra records of 2026-12-01). Wr
 
 ## Summary
 
-- **Goal.** P5 makes kirimasim run testbenches: the UVM library, DPI-C, constrained randomization, concurrent assertions, functional coverage and the rest of VPI, in the approved order P5.0, then P5.1 to P5.6, and it ends with all 145 human checks done.
+- **Goal.** P5 makes kirimasim run testbenches: the UVM library, DPI-C, constrained randomization, concurrent assertions, functional coverage and the rest of VPI, in the approved order P5.0, then P5.1 to P5.6.
 - **First.** P5.0 (approved, not implemented): repeat the probes on the head, write the bring-up note with the ledger of blockers, and make the static-reach matrix. Then the first blocker: an associative array indexed by a class handle.
-- **Each milestone starts with a proposal** that names the rule (the clauses, and the section of `docs/spec/` it writes), the one place that implements it, the generated matrix, its share of the 145 checks, and the measurements. Its specification text is approved before the implementation.
+- **Each milestone starts with a proposal** that names the rule (the clauses, and the section of `docs/spec/` it writes), the one place that implements it, the generated matrix and the measurements. Its specification text is approved before the implementation.
 - **Specifications to write.** RANDOMIZE_SPEC has headings only; ASSERTION_COVERAGE_SPEC has no concurrent assertions and no coverage model; SCHEDULER_SPEC part 4 lacks its second half; VPI_SPEC covers the P1 subset; RUNTIME_ABI has the DPI-C policy but no interface. 33 rows of UNSPECIFIED_BEHAVIOR wait for P5.
 - **Decisions with a long lead** are prepared one milestone ahead, so that no milestone waits for one: the licence of the pinned UVM library (P5.0), the fiber backend (before P5.2), the constraint solver (before P5.3), the static VPI objects and cocotb in CI (before P5.6).
 - **Beside P5:** two-state Ibex tracking toward 1.40%, the census report, one side milestone at a time (P8 M1 next), P12 M3 to M5 once P12 is approved, and P15's milestones between P5's in the order chosen on 2026-12-02 ([section 7](#beside)).
@@ -59,13 +59,12 @@ kirimasim-uvm-tests (read at `8d22fb4`, 2026-11-30) has 2817 tests in seven brin
 | --- | --- | --- |
 | Each milestone's evidence and measurements | [P5 milestones](p4-performance-proposal.md#p5-milestones-and-vm-work), approved 2026-11-27 | Not started |
 | P5.1 exits at checkpoint C | [P5.0 proposal](p5-uvm-inventory-proposal.md#p51s-three-checkpoints), approved 2026-11-29 | Not started |
-| All 145 human checks, with a share due at each milestone and the results in the P5 completion report | TEST_SUITE, "Sampling by people" | 0 of 145 |
 | Every required test passes, including `cb/input_sample_1step` and `context_resume_thread` | TEST_SUITE, "List of required tests" | The first passes on the VM; the second is written in P5.2 |
 | UVM: correctness, time with each feature enabled and disabled, time per transaction | PERFORMANCE 2 (measured in P5, a gate only in P7) | Not measured |
 | RTL tracking: Ibex two-state toward 1.40%, CVA6 toward 0.30%, the fixed 25 toward 1.05×; a reproducible slowdown over 10% is triaged | PERFORMANCE 2 | 1.083% at P4 exit |
 | sv-tests: "as many as Verilator or more" | TEST_SUITE ("Not confirmed") calls it a P5 passing condition; PERFORMANCE 2 lists it as a goal measured from P1 M6 | To be decided ([decision 12](#decisions)) |
 
-Proposed: an exit record `docs/notes/p5-exit.md` with its Japanese version, as for P4, holding this table with its evidence and the results of the human sampling (the counts and the errors found; the checking material stays private).
+Proposed: an exit record `docs/notes/p5-exit.md` with its Japanese version, as for P4, holding this table with its evidence.
 
 <a id="order"></a>
 
@@ -99,7 +98,7 @@ Each milestone below gives its scope (approved), its work, the specifications it
 3. **Bring-up note.** `docs/notes/p5-uvm-bringup.md` and `.ja.md`: the pin by the fields of kirimasim-uvm-tests' `third_party/uvm.lock` (uvm-core, tag `2020.3.1`, commit `78c06547a2a0a29b3dc9dcafae62b75b2ff61544`, Apache-2.0 as the lock file records it, 326 files, the SHA-256 of their content), links to the stages and short sets, how the suite runs against a local build with its runner `tools/run_kirimasim.py`, and the maintainer’s approval for external test use.
 4. **Ledger of blockers by stage,** in the bring-up note: for each stage, the first diagnostic that its short set meets on the head, with the mechanism, the clause and the matrix that covers it. A row that is fixed moves to a history list.
 5. **Static-reach matrix.** A generator in `tools/` (place of the construct × what reaches it × kind of static member), written anew, with mutants and with `--check` registered in CTest. The cells that run go to `tests/suite/`. The cells where static storage reaches an unsupported construct end with code 2; that is kirimasim's own rule, so they are checked in `tests/cli/` (TEST_SUITE: diagnostics of unsupported constructs are not suite tests). The unsupported construct is a parameter of the generator's table: when it becomes supported, the table switches to another, and that change of existing expected values goes in a commit of its own.
-6. **Counting the human checks.** The key for completed checks in `docs/counts.json` and in `tools/readme_counts.py` (T5), and the share per milestone of [section 6](#human-checks), so that the count is recorded from P5.1 on.
+6. **Counting the human checks.** The key for completed checks in `docs/counts.json` and in `tools/readme_counts.py` (T5), and the feature groups in [section 6](#human-checks) for tracking the outstanding review.
 
 **Stop.** The licence review is the maintainer's. The first blocker proposal starts only when the maintainer says.
 
@@ -134,7 +133,7 @@ Each milestone below gives its scope (approved), its work, the specifications it
 
 **Tests.** A generated matrix for each mechanism in `tests/suite/`. The checkpoint tests of kirimasim-uvm-tests run with that repository's runner against a local build, outside kirimasim's CI; fetching the library in CI needs approval first. The ledger is brought up to date with every fix.
 
-**Done when.** The three checkpoint-C tests match at seeds 1 and 73, after A and B; the ledger shows the first blocker of stages 2 to 4 (tracked, not a condition); the share of the 145 checks is done.
+**Done when.** The three checkpoint-C tests match at seeds 1 and 73, after A and B; the ledger shows the first blocker of stages 2 to 4 (tracked, not a condition).
 
 **Measurements (approved).** Elaboration time, peak RSS and time per transaction on a fixed seed, on one checkpoint-C test, under the conditions of PERFORMANCE 5. Also the self share of the VM interpreter in that run, which the bytecode decision reads.
 
@@ -164,7 +163,7 @@ Each milestone below gives its scope (approved), its work, the specifications it
 
 **Decision before work item 5: the fiber backend.** Candidates, compared during P5.1: one operating-system thread for each live waiting import task, with a strict handoff (no new dependency; RUNTIME_ABI 9.6 already asks for the right Context on another thread); Boost.Context; kirimasim's own context switch for each supported ABI. Their licences, their support on Linux x86-64 and arm64 and on macOS arm64, and their use under AddressSanitizer and ThreadSanitizer are not confirmed; the comparison checks them and measures the cost of a switch.
 
-**Done when.** Every case of the round-trip matrix passes on Linux and macOS; `context_resume_thread` passes; the DPI-C tests of kirimasim-uvm-tests pass, apart from those tracked for P5.6; the measurements are recorded; the share of checks is done.
+**Done when.** Every case of the round-trip matrix passes on Linux and macOS; `context_resume_thread` passes; the DPI-C tests of kirimasim-uvm-tests pass, apart from those tracked for P5.6; the measurements are recorded.
 
 <a id="p5-3"></a>
 
@@ -186,7 +185,7 @@ Each milestone below gives its scope (approved), its work, the specifications it
 
 **Decision before work item 4: the solver.** Candidates, compared at the start of P5.3 (P5.2 before the order was amended on 2026-12-02): kirimasim's own solver for the supported subset (propagation and search over bit-vectors); an SMT library behind `solver_adapter` (for example Z3, Bitwuzla or cvc5); a solver based on BDDs for the distributions. To check: the licence (no GPL or LGPL), the same result on every OS for one seed, uniformity, build time and size. None of these is confirmed here. The SMT libraries were compared on 2026-12-02, and the maintainer approved Z3 as the dependency of the P5.2 prototype ([comparison and prototype](p5-solver-comparison.md)); the choice for P5.3 is still taken from the prototype's measurements.
 
-**Done when.** The distribution tests of RANDOMIZE_SPEC pass with fixed seeds on Linux and macOS and on both tiers; the stage 4 short set no longer stops at randomization; the measurements are recorded; the share of checks is done.
+**Done when.** The distribution tests of RANDOMIZE_SPEC pass with fixed seeds on Linux and macOS and on both tiers; the stage 4 short set no longer stops at randomization; the measurements are recorded.
 
 <a id="p5-4"></a>
 
@@ -212,7 +211,7 @@ Each milestone below gives its scope (approved), its work, the specifications it
 
 **Oracle.** The standard, through generators whose rule tables a person checks (TEST_SUITE). The rule tables follow clause 16 and Annex F, which gives the formal semantics of sequences and properties (normative). Which reference simulator, if any, can back these tests is not confirmed; the proposal tries Icarus 13.0 and Verilator 5.054 on a sample.
 
-**Done when.** The CVA6 constructs of the inventory run; the operator matrices pass on both tiers; the measurements are recorded; the share of checks is done.
+**Done when.** The CVA6 constructs of the inventory run; the operator matrices pass on both tiers; the measurements are recorded.
 
 <a id="p5-5"></a>
 
@@ -231,7 +230,7 @@ Each milestone below gives its scope (approved), its work, the specifications it
 
 **Decision.** The file comes from P10 M2a, written with P12 M1. If P12 is not approved, or M2a is not on `main`, when P5.5 starts, P5.5 writes the file with the same schema and without the code kinds, so that P12 can add them later.
 
-**Done when.** The coverage matrices pass on both tiers; the merge rule is tested; the measurements are recorded; the share of checks is done.
+**Done when.** The coverage matrices pass on both tiers; the merge rule is tested; the measurements are recorded.
 
 <a id="p5-6"></a>
 
@@ -254,17 +253,16 @@ Each milestone below gives its scope (approved), its work, the specifications it
 
 **Decisions before P5.6.** Which of P5.6 and P8 M2 implements the static objects (recommended: whichever starts first, on the table-driven iteration, so that only one object model exists); whether cocotb is installed in CI (a new tool); whether kirimasim's makefile and runner for cocotb stay in kirimasim's repository or are proposed to cocotb.
 
-**Done when.** The VPI matrices pass, with callbacks in every region they name; the cocotb tests give the same results as on Icarus 13.0, apart from recorded exclusions; with a VPI library loaded but idle, the fixed 25 stay within the 10% triage rule; the measurements are recorded; the share of checks is done.
+**Done when.** The VPI matrices pass, with callbacks in every region they name; the cocotb tests give the same results as on Icarus 13.0, apart from recorded exclusions; with a VPI library loaded but idle, the fixed 25 stay within the 10% triage rule; the measurements are recorded.
 
 <a id="p5-exit"></a>
 
 ### P5 exit
 
-1. All 145 checks done, with the results of the sampling in the exit record.
-2. Every required test passes on Linux and macOS.
-3. The sv-tests count against Verilator, as decision 12 settles it.
-4. Each milestone's measurements gathered in one table; the UVM workloads of PERFORMANCE 2 ("the same UVM AVIPs") chosen at P5.1's exit, with their licences checked.
-5. The README, the manuals and the CHANGELOG in both languages, and release 0.5.0.
+1. Every required test passes on Linux and macOS.
+2. The sv-tests count against Verilator, as decision 12 settles it.
+3. Each milestone's measurements gathered in one table; the UVM workloads of PERFORMANCE 2 ("the same UVM AVIPs") chosen at P5.1's exit, with their licences checked.
+4. The README, the manuals and the CHANGELOG in both languages, and release 0.5.0.
 
 <a id="specs"></a>
 
@@ -291,9 +289,9 @@ The 33 rows marked "later (P5)" or "implemented in P5": A13, B6, B7, D4, D9, D10
 
 ## 6. The 145 human checks
 
-Approved (TEST_SUITE, 2026-11-29): the proposal of each milestone names the checks it takes, chosen by the mechanisms it touches; the checks that no milestone takes stay due at P5's exit; the completed count goes in `docs/counts.json` and the README.
+On 2026-12-03 the maintainer deferred all 145 checks to P6 or later. P5 and its milestones can close with these checks outstanding. The tables below preserve the original grouping by P5 feature for the reviewers. The completion deadline is open. [Sampling by people](../spec/TEST_SUITE.md)
 
-Proposed rule for the choice, by the first clause of each test and by the rules of each generator:
+Grouping used for the original count, by the first clause of each test and by the rules of each generator:
 
 | Milestone | Chapters of IEEE 1800-2023 it takes |
 | --- | --- |
@@ -303,13 +301,13 @@ Proposed rule for the choice, by the first clause of each test and by the rules 
 | P5.4 | 4 (scheduling), 14 (clocking), 16 (assertions), 24 (programs), 25 (interfaces) |
 | P5.5 | 19 (coverage) |
 | P5.6 | 36 to 38 (VPI) |
-| Spread | Everything else (values, operators and statements in chapters 5, 10 to 12, 21, 22 and 28, and the four-state and net generators), divided as evenly as possible over P5.1 to P5.6, so that nothing is left for the exit |
+| Spread | Everything else (values, operators and statements in chapters 5, 10 to 12, 21, 22 and 28, and the four-state and net generators), divided as evenly as possible over P5.1 to P5.6, to account for all 145 checks |
 
 The list of the 145 is kept with the private review material. The maintainer's session counts it by chapter there and publishes only the number for each milestone in this table; no test name is needed here. Today 0 of 145 are done.
 
 **Counted on 2026-12-02** (P5.0 work item 6), by the first clause of each of the 131 tests and of each of the 14 generators: 44 checks fall in P5.1's chapters and 19 in P5.4's; none falls in the chapters of P5.2, P5.3, P5.5 or P5.6; the other 82 are spread as 14, 14, 14, 14, 13 and 13 over P5.1 to P5.6.
 
-| Milestone | By chapter | Spread | Due with it |
+| P5 feature group | By chapter | Spread | Checks |
 | --- | ---: | ---: | ---: |
 | P5.1 | 44 | 14 | 58 |
 | P5.2 | 0 | 14 | 14 |
@@ -319,7 +317,7 @@ The list of the 145 is kept with the private review material. The maintainer's s
 | P5.6 | 0 | 13 | 13 |
 | Total | 63 | 82 | 145 |
 
-The shares and the number done are kept in `docs/counts.json` (`human_checks`), and the README shows the number done (`tools/readme_counts.py`).
+The feature groups and the number done are kept in `docs/counts.json` (`human_checks`), and the README shows the number done (`tools/readme_counts.py`).
 
 <a id="beside"></a>
 

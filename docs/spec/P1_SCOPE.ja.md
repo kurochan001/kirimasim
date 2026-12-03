@@ -73,7 +73,7 @@ IEEE 1800の値とスケジューリングの意味、4値の既定、共通カ�
 
 1. **[TEST_SUITE](TEST_SUITE.ja.md) の合格条件：** sv-tests、固定母集団、必須テスト、
    `valsem` との突き合わせ、M8 の報告。M8 の報告には、P1 完了時に人が確かめていないテストの数を記録しました。
-   TEST_SUITE の「人の抜き取り」145 件の完了は P5 の完了条件です。
+   TEST_SUITE の「人の抜き取り」145 件は P6 以降に実施します。
 2. **固定したプローブの一覧：** `tests/gates/p1_probes.txt` に 188 件を名前とソースのハッシュで
    記録し、`tools/icarus_feature_probe.py --extended --gate tests/gates/p1_probes.txt
    --require-parity` が Icarus 13.0 と比べて通ること。一覧の変更には人の承認が要ります。

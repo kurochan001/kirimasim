@@ -29,7 +29,7 @@ The maintainer started P5 on 2026-12-02. A plan that breaks P5 into work items, 
 | P0–P2 | P0–P2 | Unchanged; inherit existing completion judgments. |
 | P3 | P3 | Establish Tier 2 C++ compiled execution and meet practical RTL speed targets on Ibex/CoreMark. |
 | — | P4 | Deliver suspending calls, intermediate-signal observation and fused static-island evaluation, with eight acceptance cases and a four-state Ibex runtime limit. |
-| P4 | P5 | Deliver the testbench milestones below and complete the 145-item human review. |
+| P4 | P5 | Deliver the testbench milestones below. |
 | P5 | P6 | Inherit broader switch-level, parallel execution and embedding (`lib-create`) scope. |
 | — | P7 | Optimize practical UVM and finish cross-workload RTL and testbench tuning. |
 
@@ -85,8 +85,7 @@ the fixed 25 toward **1.05×** a new quiet-host baseline.
 Set P5 milestones in order for minimal UVM, DPI-C, constrained
 randomization, concurrent SVA, coverage and remaining VPI. Record
 correctness, enabled/disabled time, and per-transaction time or the
-matching throughput at each milestone. The 145-item review is still
-required at P5 exit. Consider an earlier, narrow SVA subset for
+matching throughput at each milestone. The 145-item human review moves to P6 or later. Consider an earlier, narrow SVA subset for
 features blocking practical RTL.
 
 Improve RTL performance from P4 onward. P5 sampling, coverage, VPI
@@ -131,7 +130,7 @@ The [review of the way forward from P4](p4-onward-review-2026-11-29.md) was appr
 - **P4, if the gate is not reached.** After the four-arm comparison on island 4 and the island 0 step, the measured savings on one build are added up. Below the budget, no further Ibex-specific experiment starts inside P4 by default, and a person chooses between a proposal for R2 and an amendment that turns the 1.40% gate into a tracked number.
 - **P4, pillars 1 and 2.** They start beside the speed experiments. The bounded bytecode pilot is the item to defer if time is short.
 - **P4, eligibility.** The specification proposal for a fallback narrower than the whole island is written before the island 0 work.
-- **P5.** A step P5.0 comes before P5.1. It pins uvm-core with the reviewed licence, records its diagnostics by mechanism, and answers whether DPI-C must come before minimal UVM and how unsupported constructs that a test never reaches are treated. The order of P5.1 to P5.6 is confirmed from its result. P5.1 has three checkpoints: static initialization reaches `run_test`; the phases run and an objection ends the test; one transaction passes through a FIFO or an analysis port with a stable trace. A share of the 145 human checks is due with each P5 milestone (TEST_SUITE).
+- **P5.** A step P5.0 comes before P5.1. It pins uvm-core with the reviewed licence, records its diagnostics by mechanism, and answers whether DPI-C must come before minimal UVM and how unsupported constructs that a test never reaches are treated. The order of P5.1 to P5.6 is confirmed from its result. P5.1 has three checkpoints: static initialization reaches `run_test`; the phases run and an objection ends the test; one transaction passes through a FIFO or an analysis port with a stable trace. The 2026-12-03 amendment moved the 145 human checks to P6 or later (TEST_SUITE).
 - **P6.** The parallel part starts when the share of the kernel-owned serial path, on the workload chosen for the scaling measurement, is below a threshold that a person sets once R2 has been measured. Switch-level work and embedding do not wait for it.
 - **Side milestones and approvals.** One milestone of P8 to P11 is in work at a time, in the order P10 M1, P8 M1, P8 M1b, P8 M3, then P9 once pillar 1's frames exist. Approvals are taken in the order of section 2 of the review. This fixes an order only: the plans of P8 to P11 stay proposed until each is approved.
 

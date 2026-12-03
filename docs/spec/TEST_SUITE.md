@@ -11,7 +11,7 @@ unsupported and skip results.
 
 **Revision (2026-11-26):** P3–P7 roadmap update; new P4 (mixed VM/native execution foundations) and P7 (final performance tuning) are inserted, old P4→P5 and old P5→P6, with tier numbers unchanged ([roadmap revision](../notes/p3-p7-roadmap-revision.md)).
 
-**Revision (2026-11-29):** a share of the 145 human checks is due with each P5 milestone; the total and the P5 exit criterion are unchanged (approved; [review](../notes/p4-onward-review-2026-11-29.md#human-checks)).
+**Revision (2026-12-03, approved).** Human sampling moves to P6 or later. This supersedes the P5 milestone deadlines approved on 2026-11-29.
 
 **Phase scope amendment (approved 2026-10-23):** [P1_SCOPE](P1_SCOPE.md)
 advances the forms its [closed exit list](P1_SCOPE.md#closed-exit-list-approved-2026-11-07) names, from
@@ -221,10 +221,10 @@ The rate and procedure of the sampling by people in "Expected values are assumed
 - **Of the rest, 5% at random:** chosen with a fixed seed; the list of chosen tests and the seed are recorded. As of 2026-10-16, 92 of the other 1830 tests in the test suite repository.
 - **When an error is found:** the sampling of that chapter rises to 20%, and every test of the same mechanism is reviewed. Corrections of expected values go, by the rules protecting expected values, in PRs separate from implementation.
 - **Rules of generators:** for tests made by a generator, a person checks the generator's table of rules (truth tables, tables of order and so on) against the clauses of the standard. One check covers every test it makes.
-- **Record:** tests checked by a person are changed to `:spec_check: human`. The results of the sampling (how many were checked, how many errors were found) go in the P5 completion report. The material used for checking copies text of the standard, so it is not published.
+- **Record:** tests checked by a person are changed to `:spec_check: human`. The results of the sampling (how many were checked, how many errors were found) are reported when the review is complete. The material used for checking copies text of the standard, so it is not published.
 - **Tests added after the list of 2026-10-16 (amended 2026-11-07):** the 131 tests of that list stay the list for people. Of the generators of both repositories, 5% are drawn with a fixed seed, weighted by the number of tests each makes, and a person checks each one's table of rules. Hand-written tests added since are not drawn. The M8 report states how many tests stay unchecked.
-- **P5 exit criterion (amended 2026-11-26):** Human reviewers must complete all 145 checks by the end of P5. The sample consists of the 131 tests listed on 2026-10-16 and the rule tables of the 14 generators selected on 2026-11-07. The [P1 M8 report](../notes/p1-m8-report.md) records how many checks were outstanding at P1 exit. The deadline moved from P1 to P2 on 2026-11-14, from P2 to old P4 on 2026-11-22, and to P5 with the P3–P7 roadmap revision on 2026-11-26.
-- **Share per P5 milestone (added 2026-11-29, approved):** the proposal of each P5 milestone names the checks it takes from the 145, chosen by the mechanisms the milestone touches, and those checks are due with that milestone. Checks that no milestone takes stay due at P5 exit. The number of checks completed is recorded in `docs/counts.json` and the README, as the other counts are. The total of 145, the P5 exit criterion above and the rule that a person does the checks do not change.
+- **Scope and timing (amended 2026-12-03).** Human reviewers will carry out all 145 checks in P6 or later. The completion deadline is open. The sample consists of the 131 tests listed on 2026-10-16 and the rule tables of the 14 generators selected on 2026-11-07. The [P1 M8 report](../notes/p1-m8-report.md) records how many checks were outstanding at P1 exit. The deadline moved from P1 to P2 on 2026-11-14, from P2 to old P4 on 2026-11-22, and to P5 with the P3–P7 roadmap revision on 2026-11-26.
+- **Progress.** Record completed human checks in `docs/counts.json` and the README. The P5 feature groups identify which tests and generator tables cover each mechanism. P5 and its milestones can close with checks outstanding.
 
 ### What is added during P1
 
@@ -269,7 +269,7 @@ Where they go and how their expected values are treated:
 ### Relation to the passing conditions
 
 - The numbers and populations of the P1 passing conditions (the section "How the P1 passing conditions are measured") do not change. The list of the population is fixed, so newly added tests do not enter the denominator of the 90%.
-- The P1 M8 report records items 1 to 6 above as progress measures only. Completing the human review is a P5 exit criterion. The P5 completion report records its results.
+- The P1 M8 report records items 1 to 6 above as progress measures only. The human review follows the schedule in “Sampling by people” above.
 
 ## P4 fusion and suspension acceptance tests
 
