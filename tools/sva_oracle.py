@@ -34,13 +34,15 @@ trace; M and N are non-negative integers; an upper bound N may be `$`):
 
   sequences   (b K)  true  (delay M N S1 S2)  (rep M N S)  (goto M N K)
               (ncons M N K)  (and S1 S2)  (or S1 S2)  (isect S1 S2)
-              (within S1 S2)  (thru K S)  (first S)
+              (within S1 S2)  (thru K S)  (first S)  (assign K)  (call K)
+              (scope M N S)
   properties  (weak S)  (strong S)  (not P)  (pand P Q)  (por P Q)
               (implies P Q)  (iff P Q)  (ovl S P)  (novl S P)  (fol S P)
               (nfol S P)  (if K P)  (ifelse K P Q)  (next N P)  (snext N P)
               (always M N P)  (salways M N P)  (event M N P)
               (sevent M N P)  (until P Q)  (suntil P Q)  (untilw P Q)
               (suntilw P Q)  (accept K P)  (reject K P)
+  top level   (detect S X)
 
 `(delay M N S1 S2)` is S1 ##[M:N] S2 and a leading delay is written with
 `true` as S1; `(rep M N S)` is S[*M:N]; `(goto M N K)` and `(ncons M N K)`
@@ -53,21 +55,100 @@ s_eventually over [M:N]; `untilw` is until_with; `accept`/`reject` are
 sync_accept_on/sync_reject_on. A program whose root is a sequence is the
 cover-sequence form.
 
+Local variables, subroutine calls and sequence methods (16.10, 16.11,
+16.13.6; F.5.4 to F.5.6, F.6.1). These words come after the front end's
+rewriting of declaration assignments (F.4.3) and named instances:
+
+- `(assign K)` is the one-tick sequence (1, v = e) of F.5.5: it matches any
+  tick and its output context is its input context updated by item K.
+  `(call K)` matches any tick, keeps the context and records a call of item
+  K (16.11). An item index K lives in the same space as predicate indices.
+  An attached list (R, v = e, f(x)) is written
+  (delay 0 0 (delay 0 0 R (assign K1)) (call K2)), that is R ##0 (1, v = e)
+  ##0 (1, f(x)) (F.3.4.2.4).
+- `(scope M N S)` is S inside an instance that declares the locals M to N:
+  for each of them, (t v; S) of F.5.4 and F.5.5. The locals are removed
+  from the context entering S, and at each end of S their outer values come
+  back (or they are absent again if they were absent).
+- `(detect S X)` declares a detector sequence S and goes on with X, which is
+  a property, a sequence or another detect. Detectors are numbered 0, 1, ...
+  from the outside in. Detector d starts an attempt at every tick of the
+  trace with an empty context and ignores `disable`; triggered(d, t) holds
+  if some attempt that started at or before t has a nonempty match that
+  ends at t (16.13.6: empty matches do not count), and matched(d, t) is
+  triggered(d, t-1), false at tick 0 (F.6.1 with one clock for both
+  sequences). Predicates read them (see evaluate()).
+
+With these, a match of a sequence is a pair (end tick, output context), a
+context being a mapping from local indices to values, compared by value. A
+sequence started at tick s with input context L0 has the pairs of the tight
+satisfaction of F.5.5. The sets sample, block and flow of F.5.4 are worked
+out from the program text over the same derived forms of F.3.4 as the end
+ticks: `or` keeps only the locals that flow out of both operands;
+intersect joins its operands' contexts on the sets D' and D'' of F.5.5, and
+`and`, within and throughout do the same through their derived forms;
+delays and the repetitions pass contexts along their derived
+concatenations; first_match keeps the contexts of the matches it keeps. A
+property gives its context unchanged to its operands, and the consequent of
+|->, |=>, #-# and #=# starts once for each distinct pair (end tick, context)
+of an antecedent match (F.5.6.1). Vacuity follows the same rules as without
+locals (F.5.6.3). At a cut T, the matches that end by T are the trace's
+own; after T every predicate occurrence is free as before and an assignment
+leaves its locals unknown, which changes no end tick after T.
+
+Calls (16.11). For an attempt that starts at tick i, item K of a `call`
+fires at tick t with context L when both of these hold:
+
+  a) a thread reaches the call at t with L: the part of its enclosing
+     top-level sequence up to the call, with the call's own tick t, is
+     tightly satisfied from that sequence's start tick and input context.
+     The top-level sequences are the sequence of `weak`/`strong` and the
+     antecedent of `ovl`, `novl`, `fol` and `nfol`, each started where and
+     with the context with which the property semantics start it (a
+     consequent once per antecedent pair).
+  b) t is not after the decision tick of any property instance that
+     encloses that sequence, the attempt and the sequence property
+     included. The decision tick of an instance is the first cut at which
+     its value is not None; an instance undecided within the trace sets no
+     bound. Two choices follow the letter of F.5.6.1, where an abort or a
+     disable at tick j hands the operand only the ticks before j: in an
+     attempt disabled at tick j and in the operand of `accept`/`reject`
+     whose abort condition holds at tick j (before the operand was
+     decided), only ticks before j count.
+
+Each distinct (K, t, L) fires once per attempt, so two contexts at the same
+tick make two calls. The operands of `if`/`ifelse` start only on the branch
+that the condition picks (16.12.6), and the operands of always, eventually
+and the until forms start at every tick of their range that is not after
+their parent's decision tick.
+
+Limits of the call rule: whether a thread can still lead to a match
+(beyond a) and b)) is not modelled. Inside intersect, `and`, within,
+throughout and first_match, the oracle applies a) to the operand that holds
+the call alone, which gives every call that an engine that prunes threads
+can make and possibly more: calls there are outside the rule. Calls inside
+detector sequences are not reported, and locals passed to a detector do not
+flow back out through triggered (16.10, F.6.1): a detector's context starts
+empty.
+
 Usage as a command: a JSON array of cases
   {"program": str, "trace": [[0/1, ...], ...], "disable": [0/1, ...] | null}
 on standard input gives a JSON array of results (see evaluate()) on standard
-output.
+output. Callables cannot come through JSON, so programs with `assign` or
+`call` need the Python interface.
 """
 
 import json
 import sys
+from types import MappingProxyType
 
-# Argument kinds: k predicate index, n non-negative integer, u non-negative
-# integer or `$`, s sequence, p property.
+# Argument kinds: k predicate index, i item index, n non-negative integer, u
+# non-negative integer or `$`, s sequence, p property, x the rest of a
+# program (a property, a sequence or a detect).
 SEQUENCE_OPS = {
     "b": "k", "true": "", "delay": "nuss", "rep": "nus", "goto": "nuk",
     "ncons": "nuk", "and": "ss", "or": "ss", "isect": "ss", "within": "ss",
-    "thru": "ks", "first": "s",
+    "thru": "ks", "first": "s", "assign": "i", "call": "i", "scope": "nns",
 }
 PROPERTY_OPS = {
     "weak": "s", "strong": "s", "not": "p", "pand": "pp", "por": "pp",
@@ -77,6 +158,8 @@ PROPERTY_OPS = {
     "until": "pp", "suntil": "pp", "untilw": "pp", "suntilw": "pp",
     "accept": "kp", "reject": "kp",
 }
+TOP_OPS = {"detect": "sx"}
+LOCAL_OPS = ("assign", "call", "scope", "detect")
 OUTCOMES = ("pass", "vacuous", "fail", "disabled", "pending")
 
 
@@ -150,7 +233,11 @@ def parse(text):
         if not item or not isinstance(item[0], str):
             raise ProgramError("an operator name must follow '('")
         op = item[0]
-        if op in SEQUENCE_OPS:
+        if op in TOP_OPS:
+            if want is not None:
+                raise ProgramError(f"{op} may only enclose the rest of the program")
+            spec, is_sequence = TOP_OPS[op], False
+        elif op in SEQUENCE_OPS:
             spec, is_sequence = SEQUENCE_OPS[op], True
         elif op in PROPERTY_OPS:
             spec, is_sequence = PROPERTY_OPS[op], False
@@ -166,12 +253,12 @@ def parse(text):
             raise ProgramError(f"{op} takes {len(spec)} operands, got {len(raw)}")
         args = []
         for kind, value in zip(spec, raw):
-            if kind in "kn":
+            if kind in "kni":
                 args.append(_number(value, False))
             elif kind == "u":
                 args.append(_number(value, True))
             else:
-                args.append(build(value, kind))
+                args.append(build(value, None if kind == "x" else kind))
         if "nu" in spec or "nn" in spec:
             lo, hi = args[0], args[1]
             if hi is not None and lo > hi:
@@ -189,15 +276,33 @@ def _walk(node):
             yield from _walk(a)
 
 
-def _predicates(node):
-    """The predicate indices that the program reads."""
+def _spec(node):
+    if node.op in TOP_OPS:
+        return TOP_OPS[node.op]
+    return (SEQUENCE_OPS if node.is_sequence else PROPERTY_OPS)[node.op]
+
+
+def _indices(node, kinds):
     out = set()
     for n in _walk(node):
-        spec = (SEQUENCE_OPS if n.is_sequence else PROPERTY_OPS)[n.op]
-        for kind, value in zip(spec, n.args):
-            if kind == "k":
+        for kind, value in zip(_spec(n), n.args):
+            if kind in kinds:
                 out.add(value)
     return out
+
+
+def _predicates(node):
+    """The predicate indices that the program reads."""
+    return _indices(node, "k")
+
+
+def _peel(root):
+    """The detector sequences of a program and the rest of it."""
+    detectors = []
+    while root.op == "detect":
+        detectors.append(root.args[0])
+        root = root.args[1]
+    return detectors, root
 
 
 def _bound(node):
@@ -208,9 +313,10 @@ def _bound(node):
     is at least the size of a nondeterministic automaton for the sequence,
     and the shortest word that a product of automata accepts is shorter
     than the product of their sizes, which covers and, intersect and within.
+    Locals do not change it: after the cut no predicate reads them.
     """
     op, a = node.op, node.args
-    if op in ("b", "true"):
+    if op in ("b", "true", "assign", "call"):
         return 2
     if op == "delay":
         return _bound(a[2]) + _bound(a[3]) + _finite(a[0], a[1]) + 2
@@ -226,6 +332,8 @@ def _bound(node):
         return _bound(a[1]) + 2
     if op == "first":
         return _bound(a[0]) + 1
+    if op == "scope":
+        return _bound(a[2])
     raise AssertionError(op)
 
 
@@ -261,6 +369,61 @@ def _at_least(e):
 def _at_most(e):
     """The ends e and earlier."""
     return (1 << (e + 2)) - 1
+
+
+def _goto_ends(lo, hi, s, horizon, holds):
+    # 16.9.2: the predicate holds at the end tick, and the number of ticks
+    # in [s, end] at which it holds is within [lo, hi]. Zero occurrences is
+    # the empty match. holds(t) gives (certainly holds, possibly holds).
+    ry = rm = _bit(s - 1) if lo == 0 else 0
+    need = max(lo, 1)
+    sure = possible = 0       # occurrences in [s, t - 1]
+    for t in range(s, horizon):
+        yes, may = holds(t)
+        if may:
+            low, high = sure + 1, possible + 1
+            if high >= need and (hi is None or low <= hi):
+                rm |= _bit(t)
+            if yes and low >= need and (hi is None or high <= hi):
+                ry |= _bit(t)
+        sure += yes
+        possible += may
+        if hi is not None and sure > hi:
+            break
+    return ry, rm
+
+
+def _ncons_ends(lo, hi, s, horizon, holds):
+    # 16.9.2: like goto, but the match may extend past the last occurrence
+    # while the predicate does not hold: the number of ticks in [s, end] at
+    # which it holds is within [lo, hi].
+    ry = rm = _bit(s - 1) if lo == 0 else 0
+    sure = possible = 0       # occurrences in [s, t]
+    for t in range(s, horizon):
+        yes, may = holds(t)
+        sure += yes
+        possible += may
+        if possible >= lo and (hi is None or sure <= hi):
+            rm |= _bit(t)
+        if sure >= lo and (hi is None or possible <= hi):
+            ry |= _bit(t)
+        if hi is not None and sure > hi:
+            break
+    return ry, rm
+
+
+def _throughout_stops(s, horizon, holds):
+    # F.3.4.2.4: the first tick from s at which the predicate does not
+    # certainly hold, and the first at which it cannot hold.
+    stop_yes = stop_may = None
+    for t in range(s, horizon):
+        sure, possible = holds(t)
+        if stop_yes is None and not sure:
+            stop_yes = t
+        if not possible:
+            stop_may = t
+            break
+    return stop_yes, stop_may
 
 
 class _Matcher:
@@ -309,9 +472,9 @@ class _Matcher:
             return (self._repeat(a[2], a[0], a[1], s, 0),
                     self._repeat(a[2], a[0], a[1], s, 1))
         if op == "goto":
-            return self._goto(a[0], a[1], a[2], s)
+            return _goto_ends(a[0], a[1], s, H, lambda t: self.holds(a[2], t))
         if op == "ncons":
-            return self._ncons(a[0], a[1], a[2], s)
+            return _ncons_ends(a[0], a[1], s, H, lambda t: self.holds(a[2], t))
         if op in ("or", "isect", "and"):
             y1, m1 = self.ends(a[0], s)
             y2, m2 = self.ends(a[1], s)
@@ -388,45 +551,6 @@ class _Matcher:
             result |= level
         return result
 
-    def _goto(self, lo, hi, k, s):
-        # 16.9.2: the predicate holds at the end tick, and the number of
-        # ticks in [s, end] at which it holds is within [lo, hi]. Zero
-        # occurrences is the empty match.
-        ry = rm = _bit(s - 1) if lo == 0 else 0
-        need = max(lo, 1)
-        sure = possible = 0       # occurrences in [s, t - 1]
-        for t in range(s, self.horizon):
-            yes, may = self.holds(k, t)
-            if may:
-                low, high = sure + 1, possible + 1
-                if high >= need and (hi is None or low <= hi):
-                    rm |= _bit(t)
-                if yes and low >= need and (hi is None or high <= hi):
-                    ry |= _bit(t)
-            sure += yes
-            possible += may
-            if hi is not None and sure > hi:
-                break
-        return ry, rm
-
-    def _ncons(self, lo, hi, k, s):
-        # 16.9.2: like goto, but the match may extend past the last
-        # occurrence while the predicate does not hold: the number of ticks
-        # in [s, end] at which it holds is within [lo, hi].
-        ry = rm = _bit(s - 1) if lo == 0 else 0
-        sure = possible = 0       # occurrences in [s, t]
-        for t in range(s, self.horizon):
-            yes, may = self.holds(k, t)
-            sure += yes
-            possible += may
-            if possible >= lo and (hi is None or sure <= hi):
-                rm |= _bit(t)
-            if sure >= lo and (hi is None or possible <= hi):
-                ry |= _bit(t)
-            if hi is not None and sure > hi:
-                break
-        return ry, rm
-
     def _within(self, inner, outer, s):
         # F.3.4.2.4: inner matches from some tick t >= s and ends no later
         # than the end of outer. As inner's ends are >= t - 1, it is enough
@@ -448,14 +572,7 @@ class _Matcher:
     def _throughout(self, k, sub, s):
         # F.3.4.2.4: the predicate holds at every tick from s to the end.
         yes, may = self.ends(sub, s)
-        stop_yes = stop_may = None
-        for t in range(s, self.horizon):
-            sure, possible = self.holds(k, t)
-            if stop_yes is None and not sure:
-                stop_yes = t
-            if not possible:
-                stop_may = t
-                break
+        stop_yes, stop_may = _throughout_stops(s, self.horizon, lambda t: self.holds(k, t))
         if stop_yes is not None:
             yes &= _at_most(stop_yes - 1)
         if stop_may is not None:
@@ -469,6 +586,687 @@ def _and_ends(x1, x2):
     if not x1 or not x2:
         return 0
     return (x2 & _at_least(_min_end(x1))) | (x1 & _at_least(_min_end(x2)))
+
+
+# ---------------------------------------------------------------- contexts
+# A context is a tuple of (local index, value) pairs sorted by index, so that
+# equal contexts compare equal. A set of matches is a frozenset of pairs
+# (end tick, context).
+
+
+class _Unknown:
+    """The value of a local assigned after the cut."""
+
+    __slots__ = ()
+
+    def __repr__(self):
+        return "?"
+
+
+_UNKNOWN = _Unknown()
+_NO_MATCHES = frozenset()
+_NO_LOCALS = frozenset()
+
+
+def _domain(ctx):
+    return frozenset(v for v, _ in ctx)
+
+
+def _restrict(ctx, keep):
+    return tuple(p for p in ctx if p[0] in keep)
+
+
+def _updated(ctx, values):
+    d = dict(ctx)
+    d.update(values)
+    return tuple(sorted(d.items()))
+
+
+def _blurred(ctx):
+    return tuple((v, _UNKNOWN) for v, _ in ctx)
+
+
+def _merge(c1, d1, c2, d2):
+    """L'|D' joined with L''|D'' (F.5.5 intersect)."""
+    out = {v: x for v, x in c1 if v in d1}
+    for v, x in c2:
+        if v not in d2:
+            continue
+        if v in out and out[v] != x:
+            # F.5.5 proves the join a function; values past the cut may be
+            # unknown on one side only, and nothing reads them.
+            if out[v] is not _UNKNOWN and x is not _UNKNOWN:
+                raise AssertionError(f"intersect operands disagree on local {v}")
+            x = _UNKNOWN
+        out[v] = x
+    return tuple(sorted(out.items()))
+
+
+def _span(lo, hi):
+    return frozenset(range(lo, hi + 1))
+
+
+class _Flow:
+    """sample, block and flow of F.5.4, over the derived forms of F.3.4.
+
+    `assigns` gives the locals that each (assign K) writes: F.5.4 needs them
+    from the program text, before any value is known.
+    """
+
+    def __init__(self, assigns):
+        self.assigns = assigns
+        self.memo = {}
+
+    def _get(self, key, compute):
+        hit = self.memo.get(key)
+        if hit is None:
+            hit = self.memo[key] = compute()
+        return hit
+
+    def sample(self, node):
+        return self._get(("sample", node.uid), lambda: self._sample(node))
+
+    def block(self, node):
+        return self._get(("block", node.uid), lambda: self._block(node))
+
+    def flow(self, x, node):
+        return self._get(("flow", node.uid, x), lambda: self._flow(x, node))
+
+    def _sample(self, node):
+        op, a = node.op, node.args
+        if op in ("b", "true", "call", "goto", "ncons"):
+            return _NO_LOCALS
+        if op == "assign":
+            return self.assigns[a[0]]
+        if op == "delay":
+            # The `true` repetitions between the operands sample nothing.
+            return self.sample(a[2]) | self.sample(a[3])
+        if op == "rep":
+            # R[*0] samples nothing; R[*m] for m > 0 samples what R does.
+            return _NO_LOCALS if a[1] == 0 else self.sample(a[2])
+        if op in ("or", "isect", "and", "within"):
+            return self.sample(a[0]) | self.sample(a[1])
+        if op == "thru":
+            return self.sample(a[1])
+        if op == "first":
+            return self.sample(a[0])
+        if op == "scope":
+            return self.sample(a[2]) - _span(a[0], a[1])
+        raise AssertionError(op)
+
+    def _block(self, node):
+        op, a = node.op, node.args
+        if op in ("b", "true", "call", "goto", "ncons", "assign"):
+            return _NO_LOCALS
+        if op == "delay":
+            # Both ##0 and ##1 (with the `true` repetitions, which block and
+            # flow nothing) give the same sets, and so does their `or`.
+            return (self.block(a[2]) - self.flow(_NO_LOCALS, a[3])) | self.block(a[3])
+        if op == "rep":
+            return _NO_LOCALS if a[1] == 0 else self.block(a[2])
+        if op == "or":
+            return self.block(a[0]) | self.block(a[1])
+        if op in ("isect", "and", "within"):
+            # `and` and within are intersects of operands that have the
+            # sample, block and flow of S1 and S2 (F.3.4.2.4).
+            return (self.block(a[0]) | self.block(a[1])
+                    | (self.sample(a[0]) & self.sample(a[1])))
+        if op == "thru":
+            # (K[*0:$]) intersect S, and K[*0:$] samples nothing.
+            return self.block(a[1])
+        if op == "first":
+            return self.block(a[0])
+        if op == "scope":
+            return self.block(a[2]) - _span(a[0], a[1])
+        raise AssertionError(op)
+
+    def _flow(self, x, node):
+        op, a = node.op, node.args
+        if op in ("b", "true", "call", "goto", "ncons"):
+            return x
+        if op == "assign":
+            return x | self.assigns[a[0]]
+        if op == "delay":
+            return self.flow(self.flow(x, a[2]), a[3])
+        if op == "rep":
+            # R[*0] passes x; R[*m] for m > 0 flows like R, since applying
+            # flow(., R) twice equals applying it once (the remark of F.5.4);
+            # an `or` with R[*0] intersects the two.
+            if a[1] == 0:
+                return x
+            once = self.flow(x, a[2])
+            return x & once if a[0] == 0 else once
+        if op == "or":
+            return self.flow(x, a[0]) & self.flow(x, a[1])
+        if op in ("isect", "and", "within"):
+            return (self.flow(x, a[0]) | self.flow(x, a[1])) - self.block(node)
+        if op == "thru":
+            return (x | self.flow(x, a[1])) - self.block(node)
+        if op == "first":
+            return self.flow(x, a[0])
+        if op == "scope":
+            v = _span(a[0], a[1])
+            return (x & v) | (self.flow(x - v, a[2]) - v)
+        raise AssertionError(op)
+
+    def parts(self, node, x):
+        """(D', D'', flow) of F.5.5 for an intersect form entered with x."""
+        return self._get(("parts", node.uid, x), lambda: self._parts(node, x))
+
+    def _parts(self, node, x):
+        block = self.block(node)
+        if node.op == "thru":
+            f1, s1 = x, _NO_LOCALS
+            f2, s2 = self.flow(x, node.args[1]), self.sample(node.args[1])
+        else:
+            r1, r2 = node.args
+            f1, s1 = self.flow(x, r1), self.sample(r1)
+            f2, s2 = self.flow(x, r2), self.sample(r2)
+        return f1 - (block | s2), f2 - (block | s1), self.flow(x, node)
+
+
+def _with_context(bits, ctx):
+    return frozenset((e, ctx) for e in _ends_of(bits))
+
+
+def _intersect(p1, p2, parts):
+    d1, d2, _ = parts
+    by_end = {}
+    for e, c in p2:
+        by_end.setdefault(e, []).append(c)
+    return frozenset((e, _merge(c1, d1, c2, d2)) for e, c1 in p1 for c2 in by_end.get(e, ()))
+
+
+def _and_pairs(p1, p2, parts):
+    # F.3.4.2.4: ((S1 ##1 1[*0:$]) intersect S2) or (S1 intersect (S2 ##1
+    # 1[*0:$])): each pair of operand matches ends at the later end and joins
+    # as an intersect; the `or` keeps the locals that flow out of `and`.
+    d1, d2, keep = parts
+    return frozenset((max(e1, e2), _restrict(_merge(c1, d1, c2, d2), keep))
+                     for e1, c1 in p1 for e2, c2 in p2)
+
+
+class _ContextMatcher:
+    """Match sets with contexts for one cut (see _Matcher).
+
+    ends() gives (yes, may), two frozensets of pairs (end tick, context),
+    for a sequence started at a tick with an input context. Nothing after
+    the cut reads a local, so the contexts of matches that end after it keep
+    their locals but not their values, and so does the input context of a
+    sequence that starts two or more ticks after it (which can only end
+    after it).
+    """
+
+    def __init__(self, src, cut, horizon):
+        self.src = src
+        self.cut = cut
+        self.horizon = horizon
+        self.memo = {}
+        self.reached = {}
+
+    def holds(self, k, t, ctx):
+        if t <= self.cut:
+            v = self.src.pred(k, t, ctx)
+            return v, v
+        return False, t < self.horizon
+
+    def ends(self, node, s, ctx):
+        if s > self.cut + 1 and ctx:
+            ctx = _blurred(ctx)
+        key = (node.uid, s, ctx)
+        hit = self.memo.get(key)
+        if hit is None:
+            hit = self._ends(node, s, ctx) if s <= self.horizon else (_NO_MATCHES, _NO_MATCHES)
+            if self.cut + 1 < self.horizon:
+                hit = tuple(frozenset((e, _blurred(c)) if e > self.cut and c else (e, c)
+                                      for e, c in pairs) for pairs in hit)
+            if self.src.check:
+                self.src.check_domains(node, ctx, hit)
+            self.memo[key] = hit
+        return hit
+
+    def _ends(self, node, s, ctx):
+        op, a = node.op, node.args
+        H = self.horizon
+        if op in ("b", "true", "assign", "call"):
+            if s >= H:
+                return _NO_MATCHES, _NO_MATCHES
+            if op == "b":
+                yes, may = self.holds(a[0], s, ctx)
+                one = frozenset([(s, ctx)])
+                return (one if yes else _NO_MATCHES), (one if may else _NO_MATCHES)
+            if op == "assign":
+                # F.5.5 (1, v = e): any one tick; v takes e's value there.
+                ctx = (self.src.assigned(a[0], s, ctx) if s <= self.cut
+                       else _updated(ctx, {v: _UNKNOWN for v in self.src.assigns[a[0]]}))
+            one = frozenset([(s, ctx)])
+            return one, one
+        if op == "delay":
+            return self._delay(a[0], a[1], a[2], a[3], s, ctx)
+        if op == "rep":
+            yes = self._repeat(a[2], a[0], a[1], s, ctx, 0)
+            may = self._repeat(a[2], a[0], a[1], s, ctx, 1)
+            if a[0] == 0 and a[1] != 0:
+                # F.3.4.2.1: S[*0:N] is an `or` with S[*0], which keeps only
+                # the locals that flow out of both (F.5.5); with a lower
+                # bound above 0 every `or` of the derived form keeps all.
+                x = _domain(ctx)
+                keep = self.src.flow.flow(x, node)
+                if keep != self.src.flow.flow(x, a[2]):
+                    yes = frozenset((e, _restrict(c, keep)) for e, c in yes)
+                    may = frozenset((e, _restrict(c, keep)) for e, c in may)
+            return yes, may
+        if op in ("goto", "ncons"):
+            # F.3.4.2.3: repetitions of Booleans; the context passes through.
+            scan = _goto_ends if op == "goto" else _ncons_ends
+            yes, may = scan(a[0], a[1], s, H, lambda t: self.holds(a[2], t, ctx))
+            return _with_context(yes, ctx), _with_context(may, ctx)
+        if op == "or":
+            # F.5.5: each operand's context, restricted to what flows out.
+            # An operand's contexts hold exactly the locals that flow out of
+            # it, so the restriction changes them only if that set is wider.
+            x = _domain(ctx)
+            keep = self.src.flow.flow(x, node)
+            yes, may = set(), set()
+            for sub in a:
+                y, m = self.ends(sub, s, ctx)
+                if self.src.flow.flow(x, sub) != keep:
+                    y = {(e, _restrict(c, keep)) for e, c in y}
+                    m = {(e, _restrict(c, keep)) for e, c in m}
+                yes |= y
+                may |= m
+            return frozenset(yes), frozenset(may)
+        if op in ("isect", "and"):
+            parts = self.src.flow.parts(node, _domain(ctx))
+            y1, m1 = self.ends(a[0], s, ctx)
+            y2, m2 = self.ends(a[1], s, ctx)
+            join = _intersect if op == "isect" else _and_pairs
+            return join(y1, y2, parts), join(m1, m2, parts)
+        if op == "within":
+            return self._within(node, s, ctx)
+        if op == "thru":
+            return self._throughout(node, s, ctx)
+        if op == "first":
+            yes, may = self.ends(a[0], s, ctx)
+            if not may:
+                return _NO_MATCHES, _NO_MATCHES
+            # As in _Matcher; F.5.5 keeps every context of the first end.
+            first_may = min(e for e, _ in may)
+            yes_out = frozenset(p for p in yes if p[0] == first_may)
+            if yes:
+                first_yes = min(e for e, _ in yes)
+                may = frozenset(p for p in may if p[0] <= first_yes)
+            return yes_out, may
+        if op == "scope":
+            # F.5.5 (t v; R) for v in M..N: R starts without them, and each
+            # end gets back their outer values, or their absence.
+            lo, hi, sub = a
+            outer = tuple(p for p in ctx if lo <= p[0] <= hi)
+            inner = tuple(p for p in ctx if not lo <= p[0] <= hi)
+            y, m = self.ends(sub, s, inner)
+
+            def restore(pairs):
+                return frozenset(
+                    (e, tuple(sorted([p for p in c if not lo <= p[0] <= hi] + list(outer))))
+                    for e, c in pairs)
+            return restore(y), restore(m)
+        raise AssertionError(op)
+
+    def _delay(self, lo, hi, s1, s2, s, ctx):
+        # As in _Matcher: S2 starts with the context of each match of S1.
+        H = self.horizon
+        y1, m1 = self.ends(s1, s, ctx)
+        ry, rm = set(), set()
+        for j, c in m1:
+            certain = (j, c) in y1
+            if lo == 0 and j >= s:
+                y2, m2 = self.ends(s2, j, c)
+                rm.update(p for p in m2 if p[0] >= j)
+                if certain:
+                    ry.update(p for p in y2 if p[0] >= j)
+            top = H - j if hi is None else min(hi, H - j)
+            for m in range(max(lo, 1), top + 1):
+                y2, m2 = self.ends(s2, j + m, c)
+                rm |= m2
+                if certain:
+                    ry |= y2
+        return frozenset(ry), frozenset(rm)
+
+    def _step(self, sub, level, which):
+        out = set()
+        for e, c in level:
+            out |= self.ends(sub, e + 1, c)[which]
+        return out
+
+    def _repeat(self, sub, lo, hi, s, ctx, which):
+        # As in _Matcher, over pairs: each iteration starts with the context
+        # at the end of the one before (F.5.5 R[*1:$]).
+        level = {(s - 1, ctx)}
+        for _ in range(lo):
+            if not level:
+                return _NO_MATCHES
+            level = self._step(sub, level, which)
+        if hi is None:
+            reached = set(level)
+            frontier = level
+            while frontier:
+                nxt = self._step(sub, frontier, which)
+                frontier = nxt - reached
+                reached |= nxt
+            return frozenset(reached)
+        result = set(level)
+        for _ in range(hi - lo):
+            nxt = self._step(sub, level, which)
+            if not nxt or nxt == level:
+                break
+            level = nxt
+            result |= level
+        return frozenset(result)
+
+    def _within(self, node, s, ctx):
+        # F.3.4.2.4: (1[*0:$] ##1 S1 ##1 1[*0:$]) intersect S2. S1 starts at
+        # any tick t >= s with the entering context and ends no later than
+        # S2; the two contexts join as an intersect.
+        inner, outer = node.args
+        d1, d2, _ = self.src.flow.parts(node, _domain(ctx))
+        out = []
+        for which, outs in enumerate(self.ends(outer, s, ctx)):
+            if not outs:
+                out.append(_NO_MATCHES)
+                continue
+            last = max(e for e, _ in outs)
+            found = {}
+            for t in range(s, min(self.horizon, last + 1) + 1):
+                for e, c in self.ends(inner, t, ctx)[which]:
+                    if e <= last:
+                        found.setdefault(e, set()).add(_restrict(c, d1))
+            early = sorted(found)
+            res = set()
+            for e2, c2 in outs:
+                for e1 in early:
+                    if e1 > e2:
+                        break
+                    res.update((e2, _merge(c1, d1, c2, d2)) for c1 in found[e1])
+            out.append(frozenset(res))
+        return out[0], out[1]
+
+    def _throughout(self, node, s, ctx):
+        # F.3.4.2.4: (K[*0:$]) intersect S; K is read with the entering
+        # context, which K[*0:$] keeps, and the contexts join as an
+        # intersect.
+        k, sub = node.args
+        yes, may = self.ends(sub, s, ctx)
+        stop_yes, stop_may = _throughout_stops(s, self.horizon,
+                                               lambda t: self.holds(k, t, ctx))
+        d1, d2, _ = self.src.flow.parts(node, _domain(ctx))
+
+        def join(pairs, stop):
+            return frozenset((e, _merge(ctx, d1, c, d2)) for e, c in pairs
+                             if stop is None or e < stop)
+        return join(yes, stop_yes), join(may, stop_may)
+
+    # Calls (16.11), on the trace only (the cut is the last tick).
+
+    def reach(self, node, s, ctx):
+        """The (K, t, context) of the calls that threads from s reach."""
+        key = (node.uid, s, ctx)
+        hit = self.reached.get(key)
+        if hit is None:
+            hit = self._reach(node, s, ctx) if s < self.horizon else _NO_MATCHES
+            self.reached[key] = hit
+        return hit
+
+    def _reach(self, node, s, ctx):
+        op, a = node.op, node.args
+        if op == "call":
+            return frozenset([(a[0], s, ctx)])
+        if op in ("b", "true", "assign", "goto", "ncons"):
+            return _NO_MATCHES
+        if op == "delay":
+            # A call in S2 is reached after a whole match of S1.
+            lo, hi, s1, s2 = a
+            out = set(self.reach(s1, s, ctx))
+            for j, c in self.ends(s1, s, ctx)[0]:
+                if lo == 0 and j >= s:
+                    out |= self.reach(s2, j, c)
+                top = self.horizon - j if hi is None else min(hi, self.horizon - j)
+                for m in range(max(lo, 1), top + 1):
+                    out |= self.reach(s2, j + m, c)
+            return frozenset(out)
+        if op == "rep":
+            # A call in iteration c + 1 (c < N) is reached after c whole
+            # iterations.
+            lo, hi, sub = a
+            out = set()
+            level = {(s - 1, ctx)}
+            seen = set(level)
+            done = 0
+            while level and (hi is None or done < hi):
+                for e, c in level:
+                    out |= self.reach(sub, e + 1, c)
+                nxt = self._step(sub, level, 0)
+                if hi is None:
+                    nxt -= seen
+                    seen |= nxt
+                elif nxt == level:
+                    break
+                level = nxt
+                done += 1
+            return frozenset(out)
+        if op in ("or", "isect", "and"):
+            return self.reach(a[0], s, ctx) | self.reach(a[1], s, ctx)
+        if op == "within":
+            out = set(self.reach(a[1], s, ctx))
+            for t in range(s, self.horizon):
+                out |= self.reach(a[0], t, ctx)
+            return frozenset(out)
+        if op == "thru":
+            return self.reach(a[1], s, ctx)
+        if op == "first":
+            return self.reach(a[0], s, ctx)
+        if op == "scope":
+            lo, hi, sub = a
+            return self.reach(sub, s, tuple(p for p in ctx if not lo <= p[0] <= hi))
+        raise AssertionError(op)
+
+
+class _Probe:
+    """The `det` argument of the callables at one tick."""
+
+    __slots__ = ("_src", "_tick")
+
+    def __init__(self, src, tick):
+        self._src = src
+        self._tick = tick
+
+    def triggered(self, d, t):
+        if t > self._tick:
+            raise ProgramError(f"triggered({d}, {t}) read at tick {self._tick}")
+        return t >= 0 and self._src.triggered(d, t)
+
+    def matched(self, d, t):
+        if t > self._tick:
+            raise ProgramError(f"matched({d}, {t}) read at tick {self._tick}")
+        return t >= 1 and self._src.triggered(d, t - 1)
+
+
+# ------------------------------------------------------- sequence backends
+# The evaluator reads sequences through one of these: real(seq, s, ctx)
+# gives the matches in the trace as pairs (end tick, context) sorted by end;
+# can_end_after(seq, s, ctx, cut) whether a match can still end after cut;
+# pred(k, t, ctx) the value of predicate k at tick t.
+
+
+class _BitSequences:
+    """Sequences without locals, read from the trace's columns."""
+
+    def __init__(self, root, rows, horizon_scale, check):
+        self.rows = rows
+        bounds = [_bound(n) for n in _walk(root) if n.is_sequence]
+        self.slack = horizon_scale * max(bounds, default=1)
+        self.real_matcher = _Matcher(rows, len(rows) - 1, len(rows))
+        self.cuts = {}
+        self.check = check
+        self.memo = {}
+
+    def pred(self, k, t, ctx):
+        return self.rows[t][k]
+
+    def real_bits(self, seq, s):
+        yes, may = self.real_matcher.ends(seq, s)
+        if yes != may:
+            raise AssertionError("a match set of the whole trace is not certain")
+        return yes
+
+    def real(self, seq, s, ctx):
+        key = (seq.uid, s)
+        hit = self.memo.get(key)
+        if hit is None:
+            hit = self.memo[key] = tuple((e, ()) for e in _ends_of(self.real_bits(seq, s)))
+        return hit
+
+    def can_end_after(self, seq, s, ctx, cut):
+        m = self.cuts.get(cut)
+        if m is None:
+            m = self.cuts[cut] = _Matcher(self.rows, cut, cut + 2 + self.slack)
+        yes, may = m.ends(seq, s)
+        if self.check:
+            known = _at_most(cut)
+            real = self.real_bits(seq, s) & known
+            if yes & known != real or may & known != real:
+                raise AssertionError("ends before the cut differ from the trace's")
+        return (may >> (cut + 2)) != 0
+
+
+class _ContextSequences:
+    """Sequences with locals, callables and detectors."""
+
+    def __init__(self, root, detectors, rows, predicates, items, assigns, horizon_scale, check):
+        self.rows = rows
+        self.n = len(rows)
+        self.detectors = detectors
+        self.predicates = predicates
+        self.items = items
+        self.assigns = assigns
+        self.check = check
+        self.flow = _Flow(assigns)
+        bounds = [_bound(n) for n in _walk(root) if n.is_sequence]
+        self.slack = horizon_scale * max(bounds, default=1)
+        self.real_matcher = _ContextMatcher(self, self.n - 1, self.n)
+        self.cuts = {}
+        self.memo = {}
+        self.cache = {}
+        self.views = {}
+        self.probes = {}
+        self.fired = {}
+        self.busy = set()
+
+    # Callables.
+
+    def view(self, ctx):
+        hit = self.views.get(ctx)
+        if hit is None:
+            if any(x is _UNKNOWN for _, x in ctx):
+                raise AssertionError("a callable would see a local assigned after the cut")
+            hit = self.views[ctx] = MappingProxyType(dict(ctx))
+        return hit
+
+    def probe(self, t):
+        hit = self.probes.get(t)
+        if hit is None:
+            hit = self.probes[t] = _Probe(self, t)
+        return hit
+
+    def pred(self, k, t, ctx):
+        f = self.predicates.get(k)
+        if f is None:
+            return bool(self.rows[t][k])
+        key = ("pred", k, t, ctx)
+        hit = self.cache.get(key)
+        if hit is None:
+            hit = self.cache[key] = bool(f(t, self.view(ctx), self.probe(t)))
+        return hit
+
+    def assigned(self, k, t, ctx):
+        key = ("assign", k, t, ctx)
+        hit = self.cache.get(key)
+        if hit is None:
+            values = self.items[k](t, self.view(ctx), self.probe(t))
+            if not isinstance(values, dict) or set(values) != self.assigns[k]:
+                raise ProgramError(f"item {k} at tick {t} returned {values!r}, not a value for "
+                                   f"each of the locals {sorted(self.assigns[k])}")
+            hit = self.cache[key] = _updated(ctx, values)
+        return hit
+
+    def record(self, k, t, ctx):
+        key = ("call", k, t, ctx)
+        if key not in self.cache:
+            self.cache[key] = self.items[k](t, self.view(ctx), self.probe(t))
+        return self.cache[key]
+
+    def records(self, found):
+        out = [[t, k, self.record(k, t, ctx)] for k, t, ctx in found]
+        out.sort(key=lambda r: (r[0], r[1], repr(r[2])))
+        return out
+
+    # Detectors (16.13.6, F.6.1): every start tick, empty context, the
+    # whole trace, nonempty matches only.
+
+    def triggered(self, d, t):
+        if not 0 <= d < len(self.detectors):
+            raise ProgramError(f"there is no detector {d}")
+        ticks = self.fired.get(d)
+        if ticks is None:
+            if d in self.busy:
+                raise ProgramError(f"detector {d} depends on itself (16.13.6)")
+            self.busy.add(d)
+            seq = self.detectors[d]
+            ends = set()
+            for s in range(self.n):
+                ends.update(e for e, _ in self.real_matcher.ends(seq, s, ())[0] if e >= s)
+            self.busy.discard(d)
+            ticks = self.fired[d] = frozenset(ends)
+        return t in ticks
+
+    # Matches.
+
+    def real(self, seq, s, ctx):
+        key = (seq.uid, s, ctx)
+        hit = self.memo.get(key)
+        if hit is None:
+            yes, may = self.real_matcher.ends(seq, s, ctx)
+            if yes != may:
+                raise AssertionError("a match set of the whole trace is not certain")
+            hit = self.memo[key] = tuple(sorted(yes, key=lambda p: (p[0], repr(p[1]))))
+        return hit
+
+    def can_end_after(self, seq, s, ctx, cut):
+        real = self.real(seq, s, ctx)
+        if real and real[-1][0] > cut and not self.check:
+            # The trace's own ticks after the cut are one way to go on.
+            return True
+        m = self.cuts.get(cut)
+        if m is None:
+            m = self.cuts[cut] = _ContextMatcher(self, cut, cut + 2 + self.slack)
+        yes, may = m.ends(seq, s, ctx)
+        if self.check:
+            real = {p for p in self.real(seq, s, ctx) if p[0] <= cut}
+            if ({p for p in yes if p[0] <= cut} != real
+                    or {p for p in may if p[0] <= cut} != real):
+                raise AssertionError("matches before the cut differ from the trace's")
+        return any(e > cut for e, _ in may)
+
+    def check_domains(self, node, ctx, hit):
+        # F.5.5: an output context has the locals that flow (F.5.4).
+        want = self.flow.flow(_domain(ctx), node)
+        for pairs in hit:
+            for e, c in pairs:
+                if _domain(c) != want:
+                    raise AssertionError(f"{node!r} from {ctx} ends at {e} with {c}, "
+                                         f"but the locals {sorted(want)} flow")
+
+    def calls(self, seq, s, ctx, bound):
+        return frozenset(x for x in self.real_matcher.reach(seq, s, ctx) if x[1] <= bound)
 
 
 # ------------------------------------------------------- three-valued logic
@@ -498,148 +1296,131 @@ def _or(a, b):
 
 
 class _Evaluator:
-    def __init__(self, root, trace, horizon_scale=1, shortcut=True, check=False):
+    def __init__(self, root, n, seqs, shortcut=True):
         self.root = root
-        self.trace = trace
-        self.n = len(trace)
-        bounds = [_bound(n) for n in _walk(root) if n.is_sequence]
-        self.slack = horizon_scale * max(bounds, default=1)
-        self.real = _Matcher(trace, self.n - 1, self.n)
-        self.cuts = {}
+        self.n = n
+        self.seqs = seqs
+        self.pred = seqs.pred
         self.values = {}
         self.decided = {}
         self.nonvacuity = {}
-        self.decisions = {}
         self.shortcut = shortcut
-        self.check = check
 
-    # Sequences.
+    # Property values. `ctx` is the context the instance starts with
+    # (F.5.6.1); without locals it is always empty.
 
-    def real_ends(self, seq, s):
-        """End ticks of the matches of seq from s in the trace."""
-        yes, may = self.real.ends(seq, s)
-        if yes != may:
-            raise AssertionError("a match set of the whole trace is not certain")
-        return yes
-
-    def can_end_after(self, seq, s, cut):
-        """Whether seq from s can still end after cut, whatever follows it."""
-        m = self.cuts.get(cut)
-        if m is None:
-            m = self.cuts[cut] = _Matcher(self.trace, cut, cut + 2 + self.slack)
-        yes, may = m.ends(seq, s)
-        if self.check:
-            known = _at_most(cut)
-            real = self.real_ends(seq, s) & known
-            if yes & known != real or may & known != real:
-                raise AssertionError("ends before the cut differ from the trace's")
-        return (may >> (cut + 2)) != 0
-
-    # Property values.
-
-    def value(self, node, i, T):
+    def value(self, node, i, T, ctx=()):
         """V(node, i, T): True, False or None (pending)."""
         if i > T:
             return None
         if self.shortcut:
-            hit = self.decided.get((node.uid, i))
+            hit = self.decided.get((node.uid, i, ctx))
             if hit is not None and hit[1] <= T:
                 return hit[0]
-        key = (node.uid, i, T)
+        key = (node.uid, i, T, ctx)
         if key in self.values:
             return self.values[key]
-        v = self._value(node, i, T)
+        v = self._value(node, i, T, ctx)
         self.values[key] = v
         if v is not None:
-            hit = self.decided.get((node.uid, i))
+            hit = self.decided.get((node.uid, i, ctx))
             if hit is None or T < hit[1]:
-                self.decided[(node.uid, i)] = (v, T)
+                self.decided[(node.uid, i, ctx)] = (v, T)
         return v
 
-    def _points(self, node, i, T):
-        """Start ticks of the consequent from the antecedent's ends up to T.
+    def _points(self, node, i, T, ctx):
+        """Starts and contexts of the consequent from the antecedent's ends up to T.
 
         For |-> and #-# an empty match of the antecedent does not count
         (16.12.7; F.5.3.1 asks for a nonempty prefix). For |=> and #=# the
         consequent starts one tick after each end, and an empty match starts
-        it at the attempt's own tick (16.12.7, 16.12.9, F.3.4.3.3).
+        it at the attempt's own tick (16.12.7, 16.12.9, F.3.4.3.3). Each
+        distinct (end, context) pair starts one consequent (F.5.6.1).
         """
-        ends = self.real_ends(node.args[0], i)
-        if node.op in ("novl", "nfol"):
-            return [j + 1 for j in _ends_of(ends) if j <= T]
-        return [j for j in _ends_of(ends) if i <= j <= T]
+        points = []
+        for j, c in self.seqs.real(node.args[0], i, ctx):
+            if j > T:
+                break
+            if node.op in ("novl", "nfol"):
+                points.append((j + 1, c))
+            elif j >= i:
+                points.append((j, c))
+        return points
 
-    def _value(self, node, i, T):
+    def _value(self, node, i, T, ctx):
         op, a = node.op, node.args
         if op in ("weak", "strong"):
             # 16.12.2, F.5.3.1: a nonempty match decides true; with none,
             # the attempt fails once no match can end later.
-            if self.real_ends(a[0], i) & _at_least(i) & _at_most(T):
+            if any(i <= e <= T for e, _ in self.seqs.real(a[0], i, ctx)):
                 return True
-            return None if self.can_end_after(a[0], i, T) else False
+            return None if self.seqs.can_end_after(a[0], i, ctx, T) else False
         if op == "not":
-            return _not(self.value(a[0], i, T))
+            return _not(self.value(a[0], i, T, ctx))
         if op == "pand":
-            return _and(self.value(a[0], i, T), self.value(a[1], i, T))
+            return _and(self.value(a[0], i, T, ctx), self.value(a[1], i, T, ctx))
         if op == "por":
-            return _or(self.value(a[0], i, T), self.value(a[1], i, T))
+            return _or(self.value(a[0], i, T, ctx), self.value(a[1], i, T, ctx))
         if op == "implies":
-            return _or(_not(self.value(a[0], i, T)), self.value(a[1], i, T))
+            return _or(_not(self.value(a[0], i, T, ctx)), self.value(a[1], i, T, ctx))
         if op == "iff":
-            v0, v1 = self.value(a[0], i, T), self.value(a[1], i, T)
+            v0, v1 = self.value(a[0], i, T, ctx), self.value(a[1], i, T, ctx)
             return None if v0 is None or v1 is None else v0 == v1
         if op in ("ovl", "novl", "fol", "nfol"):
-            vals = [self.value(a[1], p, T) for p in self._points(node, i, T)]
+            vals = [self.value(a[1], p, T, c) for p, c in self._points(node, i, T, ctx)]
             # 16.12.7: every end point's consequent holds; 16.12.9: some end
             # point's consequent holds. `decisive` settles it on its own.
             decisive = op in ("fol", "nfol")
             if decisive in vals:
                 return decisive
-            if self.can_end_after(a[0], i, T) or None in vals:
+            if self.seqs.can_end_after(a[0], i, ctx, T) or None in vals:
                 return None
             return not decisive
         if op == "if":
-            return self.value(a[1], i, T) if self.trace[i][a[0]] else True
+            return self.value(a[1], i, T, ctx) if self.pred(a[0], i, ctx) else True
         if op == "ifelse":
-            return self.value(a[1] if self.trace[i][a[0]] else a[2], i, T)
+            return self.value(a[1] if self.pred(a[0], i, ctx) else a[2], i, T, ctx)
         if op in ("next", "snext"):
-            return self.value(a[1], i + a[0], T)
+            return self.value(a[1], i + a[0], T, ctx)
         if op in ("always", "salways"):
-            return self._all(a[2], i + a[0], None if a[1] is None else i + a[1], T)
+            return self._all(a[2], i + a[0], None if a[1] is None else i + a[1], T, ctx)
         if op in ("event", "sevent"):
-            return _not(self._all(a[2], i + a[0], None if a[1] is None else i + a[1], T,
+            return _not(self._all(a[2], i + a[0], None if a[1] is None else i + a[1], T, ctx,
                                   negate=True))
         if op in ("until", "suntil"):
             # 16.12.12: U(k) = Q(k) or (P(k) and U(k + 1)).
             u = None
             for k in range(T, i - 1, -1):
-                u = _or(self.value(a[1], k, T), _and(self.value(a[0], k, T), u))
+                u = _or(self.value(a[1], k, T, ctx), _and(self.value(a[0], k, T, ctx), u))
             return u
         if op in ("untilw", "suntilw"):
             # 16.12.12: W(k) = P(k) and (Q(k) or W(k + 1)).
             w = None
             for k in range(T, i - 1, -1):
-                w = _and(self.value(a[0], k, T), _or(self.value(a[1], k, T), w))
+                w = _and(self.value(a[0], k, T, ctx), _or(self.value(a[1], k, T, ctx), w))
             return w
         if op in ("accept", "reject"):
             # 16.12.14, F.5.3.1: the abort condition at a clock tick decides
             # the attempt unless the operand was decided before that tick
             # (an abort at the tick where the operand ends takes precedence).
-            hit = next((t for t in range(i, T + 1) if self.trace[t][a[0]]), None)
+            hit = self._abort(a[0], i, T, ctx)
             if hit is None:
-                return self.value(a[1], i, T)
-            before = self.value(a[1], i, hit - 1)
+                return self.value(a[1], i, T, ctx)
+            before = self.value(a[1], i, hit - 1, ctx)
             if before is not None:
                 return before
             return op == "accept"
         raise AssertionError(op)
 
-    def _all(self, prop, lo, hi, T, negate=False):
+    def _abort(self, k, i, T, ctx):
+        return next((t for t in range(i, T + 1) if self.pred(k, t, ctx)), None)
+
+    def _all(self, prop, lo, hi, T, ctx, negate=False):
         """Kleene conjunction of prop (or its negation) over ticks [lo, hi]."""
         result = True
         last = T if hi is None else min(hi, T)
         for k in range(lo, last + 1):
-            v = self.value(prop, k, T)
+            v = self.value(prop, k, T, ctx)
             if negate:
                 v = _not(v)
             if v is False:
@@ -650,72 +1431,78 @@ class _Evaluator:
             return None
         return result
 
-    def decision(self, node, i, limit):
+    def decision(self, node, i, limit, ctx=()):
         """The first cut in [i, limit] at which the attempt is decided."""
         for t in range(i, limit + 1):
-            if self.value(node, i, t) is not None:
+            if self.value(node, i, t, ctx) is not None:
                 return t
         return None
 
     # Vacuity (16.14.8), judged at the cut d. A sub-attempt holds only if its
     # value at d is True and fails only if it is False; one that has not
-    # started by d is vacuous.
+    # started by d is vacuous. With locals, the rules are the same (F.5.6.3).
 
-    def nonvacuous(self, node, i, d):
+    def nonvacuous(self, node, i, d, ctx=()):
         if i > d:
             return False
-        key = (node.uid, i, d)
+        key = (node.uid, i, d, ctx)
         hit = self.nonvacuity.get(key)
         if hit is None:
-            hit = self.nonvacuity[key] = self._nonvacuous(node, i, d)
+            hit = self.nonvacuity[key] = self._nonvacuous(node, i, d, ctx)
         return hit
 
-    def _nonvacuous(self, node, i, d):
+    def _nonvacuous(self, node, i, d, ctx):
         op, a = node.op, node.args
-        nv, val = self.nonvacuous, self.value
+
+        def nv(n, k, c=ctx):
+            return self.nonvacuous(n, k, d, c)
+
+        def val(n, k):
+            return self.value(n, k, d, ctx)
+
         if op in ("weak", "strong"):                      # a), b), c)
             return True
         if op == "not":                                   # d)
-            return nv(a[0], i, d)
+            return nv(a[0], i)
         if op in ("pand", "por", "iff"):                  # e), f), aa)
-            return nv(a[0], i, d) or nv(a[1], i, d)
+            return nv(a[0], i) or nv(a[1], i)
         if op == "implies":                               # z)
-            return val(a[0], i, d) is True and nv(a[0], i, d) and nv(a[1], i, d)
+            return val(a[0], i) is True and nv(a[0], i) and nv(a[1], i)
         if op in ("ovl", "novl", "fol", "nfol"):          # h), j), k)
-            return any(nv(a[1], p, d) for p in self._points(node, i, d))
+            return any(nv(a[1], p, c) for p, c in self._points(node, i, d, ctx))
         if op == "if":                                    # g)
-            return bool(self.trace[i][a[0]]) and nv(a[1], i, d)
+            return bool(self.pred(a[0], i, ctx)) and nv(a[1], i)
         if op == "ifelse":                                # g)
-            return nv(a[1] if self.trace[i][a[0]] else a[2], i, d)
+            return nv(a[1] if self.pred(a[0], i, ctx) else a[2], i)
         if op in ("next", "snext"):                       # l), m), n), o)
-            return nv(a[1], i + a[0], d)
+            return nv(a[1], i + a[0])
         if op in ("always", "salways", "event", "sevent"):  # p) to u)
             lo = i + a[0]
             hi = d if a[1] is None else min(i + a[1], d)
             # always: no prior tick fails; eventually: no prior tick holds.
             stop = op in ("event", "sevent")
             for k in range(lo, hi + 1):
-                if nv(a[2], k, d):
+                if nv(a[2], k):
                     return True
-                if val(a[2], k, d) is stop:
+                if val(a[2], k) is stop:
                     return False
             return False
         if op in ("until", "suntil", "untilw", "suntilw"):  # v), w), x), y)
             either = op in ("until", "suntil")
             for k in range(i, d + 1):
-                if nv(a[0], k, d) or (either and nv(a[1], k, d)):
+                if nv(a[0], k) or (either and nv(a[1], k)):
                     return True
-                if val(a[1], k, d) is True or val(a[0], k, d) is not True:
+                if val(a[1], k) is True or val(a[0], k) is not True:
                     return False
             return False
         if op in ("accept", "reject"):                    # ad), ae)
             # The abort condition must not hold at any clock tick of the
             # attempt, which ends when the abort property is decided.
-            if not nv(a[1], i, d):
+            if not nv(a[1], i):
                 return False
-            end = self.decision(node, i, d)
+            end = self.decision(node, i, d, ctx)
             last = d if end is None else end
-            return not any(self.trace[t][a[0]] for t in range(i, last + 1))
+            return self._abort(a[0], i, last, ctx) is None
         raise AssertionError(op)
 
     # Attempts.
@@ -733,14 +1520,69 @@ class _Evaluator:
 
     def matches(self, k, disable):
         out = []
-        for e in _ends_of(self.real_ends(self.root, k) & _at_least(k)):
+        for e in sorted({e for e, _ in self.seqs.real(self.root, k, ()) if e >= k}):
             if not any(disable[k:e + 1]):
                 out.append({"start": k, "outcome": "match", "tick": e})
         return out
 
+    # Calls (16.11; see the module docstring). `bound` is the last tick at
+    # which the enclosing instances let a call fire.
 
-def _normalize(program_text, trace, disable):
-    root = parse(program_text)
+    def calls(self, i, bound):
+        found = set()
+        self._calls(self.root, i, (), bound, found, set())
+        return found
+
+    def _calls(self, node, i, ctx, bound, found, seen):
+        if i > bound:
+            return
+        key = (node.uid, i, ctx, bound)
+        if key in seen:
+            return
+        seen.add(key)
+        d = self.decision(node, i, self.n - 1, ctx)
+        if d is not None:
+            bound = min(bound, d)
+        op, a = node.op, node.args
+
+        def sub(n, k, c=ctx, b=bound):
+            self._calls(n, k, c, b, found, seen)
+
+        if op in ("weak", "strong"):
+            found |= self.seqs.calls(a[0], i, ctx, bound)
+        elif op == "not":
+            sub(a[0], i)
+        elif op in ("pand", "por", "implies", "iff"):
+            sub(a[0], i)
+            sub(a[1], i)
+        elif op in ("ovl", "novl", "fol", "nfol"):
+            found |= self.seqs.calls(a[0], i, ctx, bound)
+            for p, c in self._points(node, i, bound, ctx):
+                sub(a[1], p, c)
+        elif op == "if":
+            if self.pred(a[0], i, ctx):
+                sub(a[1], i)
+        elif op == "ifelse":
+            sub(a[1] if self.pred(a[0], i, ctx) else a[2], i)
+        elif op in ("next", "snext"):
+            sub(a[1], i + a[0])
+        elif op in ("always", "salways", "event", "sevent"):
+            last = bound if a[1] is None else min(i + a[1], bound)
+            for k in range(i + a[0], last + 1):
+                sub(a[2], k)
+        elif op in ("until", "suntil", "untilw", "suntilw"):
+            for k in range(i, bound + 1):
+                sub(a[0], k)
+                sub(a[1], k)
+        elif op in ("accept", "reject"):
+            # F.5.6.1: from an abort at tick j, the operand sees ticks before j.
+            hit = self._abort(a[0], i, bound, ctx)
+            sub(a[1], i, b=bound if hit is None else hit - 1)
+        else:
+            raise AssertionError(op)
+
+
+def _normalize(root, trace, disable):
     if not isinstance(trace, list):
         raise ProgramError("the trace must be a list of ticks")
     rows = []
@@ -749,32 +1591,94 @@ def _normalize(program_text, trace, disable):
         if not isinstance(tick, (list, tuple)) or len(tick) < width:
             raise ProgramError(f"tick {t} must be a list of at least {width} values")
         rows.append(tuple(bool(v) for v in tick))
+    return rows, _flags(disable, len(rows))
+
+
+def _flags(disable, n):
     if disable is None:
-        flags = [False] * len(rows)
-    else:
-        if len(disable) != len(rows):
-            raise ProgramError("the disable list must have one value per tick")
-        flags = [bool(v) for v in disable]
-    return root, rows, flags
+        return [False] * n
+    if len(disable) != n:
+        raise ProgramError("the disable list must have one value per tick")
+    return [bool(v) for v in disable]
 
 
-def _evaluate(program_text, trace, disable=None, horizon_scale=1, shortcut=True, check=False):
-    root, rows, flags = _normalize(program_text, trace, disable)
-    ev = _Evaluator(root, rows, horizon_scale, shortcut, check)
-    if root.is_sequence:
+def _evaluate(program_text, trace, disable=None, horizon_scale=1, shortcut=True, check=False,
+              predicates=None, items=None, assigns=None):
+    root = parse(program_text)
+    extended = (predicates is not None or items is not None or assigns is not None
+                or any(n.op in LOCAL_OPS for n in _walk(root)))
+    if not extended:
+        rows, flags = _normalize(root, trace, disable)
+        ev = _Evaluator(root, len(rows), _BitSequences(root, rows, horizon_scale, check), shortcut)
+        if root.is_sequence:
+            out = []
+            for k in range(len(rows)):
+                if not flags[k]:
+                    out.extend(ev.matches(k, flags))
+            return out
         out = []
-        for k in range(len(rows)):
-            if not flags[k]:
-                out.extend(ev.matches(k, flags))
+        for i in range(len(rows)):
+            outcome, tick = ev.attempt(i, flags)
+            out.append({"start": i, "outcome": outcome, "tick": tick})
         return out
+    return _evaluate_extended(root, trace, disable, horizon_scale, shortcut, check,
+                              predicates, items, assigns)
+
+
+def _evaluate_extended(root, trace, disable, horizon_scale, shortcut, check,
+                       predicates, items, assigns):
+    report = predicates is not None or items is not None
+    predicates = dict(predicates or {})
+    items = dict(items or {})
+    written = {}
+    for k, v in (assigns or {}).items():
+        written[k] = frozenset([v] if isinstance(v, int) else v)
+    for k in _indices(root, "i"):
+        if k not in items:
+            raise ProgramError(f"item {k} has no callable in `items`")
+    for n in _walk(root):
+        if n.op == "assign" and n.args[0] not in written:
+            raise ProgramError(f"(assign {n.args[0]}) needs the locals it writes in `assigns` "
+                               "(F.5.4 flow is decided from the program text)")
+    if not isinstance(trace, list):
+        raise ProgramError("the trace must be a list of ticks")
+    width = max((k for k in _predicates(root) if k not in predicates), default=-1) + 1
+    for t, tick in enumerate(trace):
+        if width and (not isinstance(tick, (list, tuple)) or len(tick) < width):
+            raise ProgramError(f"tick {t} must be a list of at least {width} values")
+    flags = _flags(disable, len(trace))
+    detectors, body = _peel(root)
+    seqs = _ContextSequences(body, detectors, trace, predicates, items, written,
+                             horizon_scale, check)
+    n = len(trace)
+    ev = _Evaluator(body, n, seqs, shortcut)
     out = []
-    for i in range(len(rows)):
+    if body.is_sequence:
+        for k in range(n):
+            if flags[k]:
+                continue
+            if report:
+                stop = next((t for t in range(k, n) if flags[t]), n)
+                found = seqs.calls(body, k, (), stop - 1)
+                if found:
+                    out.append({"start": k, "outcome": "calls", "tick": None,
+                                "calls": seqs.records(found)})
+            for entry in ev.matches(k, flags):
+                if report:
+                    entry["calls"] = []
+                out.append(entry)
+        return out
+    for i in range(n):
         outcome, tick = ev.attempt(i, flags)
-        out.append({"start": i, "outcome": outcome, "tick": tick})
+        entry = {"start": i, "outcome": outcome, "tick": tick}
+        if report:
+            bound = n - 1 if tick is None else tick - 1 if outcome == "disabled" else tick
+            entry["calls"] = seqs.records(ev.calls(i, bound))
+        out.append(entry)
     return out
 
 
-def evaluate(program_text, trace, disable=None):
+def evaluate(program_text, trace, disable=None, *, predicates=None, items=None, assigns=None):
     """Evaluates a program on a trace.
 
     `trace` is a list of ticks, each a list of the sampled values (booleans
@@ -788,9 +1692,41 @@ def evaluate(program_text, trace, disable=None):
     disable). For a sequence (cover sequence), the result has one entry per
     nonempty match, {"start": k, "outcome": "match", "tick": end}, ordered
     by start and then end; an attempt yields no match at or after a tick at
-    which it is disabled.
+    which it is disabled. Matches of one start and end with several
+    contexts are one entry.
+
+    Locals and calls (see the module docstring):
+
+    - `predicates`, a dict K -> callable: predicate K at tick t in context
+      L is predicates[K](t, L, det), where L is a read-only mapping {local
+      index: value} of the assigned locals and det has det.triggered(d, t2)
+      and det.matched(d, t2) for t2 <= t. Indices not in the dict read
+      column K of the trace, and a tick is then any list long enough for
+      those columns.
+    - `items`, a dict K -> callable: for (assign K), items[K](t, L, det)
+      returns a dict {local index: new value} with exactly the locals of
+      assigns[K]; for (call K), a record of the call's argument values.
+    - `assigns`, a dict K -> local index (or iterable of them): the locals
+      that (assign K) writes, which F.5.4 needs before any value is known.
+
+    A callable is called only for ticks of the trace: in the evaluation at
+    a cut, an occurrence after the cut is free and its callable is not
+    called (the matches that end by the cut are taken from the whole trace,
+    and depend only on ticks up to their end).
+
+    With `predicates` or `items` given, every entry has a key "calls" after
+    the others: a list of [tick, K, record], sorted by (tick, K,
+    repr(record)), with one element per distinct (K, tick, context) that
+    fires in the attempt (so two contexts can give equal elements). For a
+    property, an attempt's calls are on its entry. For a sequence, the
+    match entries have "calls": [], and the calls of the attempt that
+    starts at k come in one entry {"start": k, "outcome": "calls", "tick":
+    None, "calls": [...]} before its matches, present only when that list
+    is not empty; they stop before the first disabled tick from k. Calls
+    inside detector sequences are not reported.
     """
-    return _evaluate(program_text, trace, disable)
+    return _evaluate(program_text, trace, disable, predicates=predicates, items=items,
+                     assigns=assigns)
 
 
 def main():

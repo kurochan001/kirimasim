@@ -11,9 +11,15 @@ Property results are "outcome@tick" per attempt in start order ("pending"
 has no tick); cover-sequence results are (start, end) pairs.
 
 Every case is also run with a doubled look-ahead horizon, without the
-oracle's reuse of decided values and with its internal checks on, and must
-give the same answer, and a fixed-seed sweep of generated programs checks
-the same agreement.
+oracle's reuse of decided values and with its internal checks on, and with
+the predicates given as callables (the oracle's path for local variables),
+and must give the same answer; a fixed-seed sweep of generated programs
+checks the same agreement.
+
+The cases for local variables, subroutine calls and sequence methods (16.10,
+16.11, 16.13.6) give each tick as a dict of named signals; predicates and
+items are callables over that trace. Their calls are shown per attempt start
+as (tick, item, record).
 """
 
 import json
@@ -42,11 +48,24 @@ def show(result):
     return [r["outcome"] if r["tick"] is None else f"{r['outcome']}@{r['tick']}" for r in result]
 
 
+def as_callables(rows):
+    """Predicates 0 to 3 as callables reading the columns of rows."""
+    return {k: (lambda k: lambda t, L, det: rows[t][k])(k) for k in range(4)}
+
+
+def without_calls(result):
+    return [{k: v for k, v in r.items() if k != "calls"} for r in result
+            if r["outcome"] != "calls"]
+
+
 def check(name, program, rows, expected, disable=None):
     try:
         got = show(sva_oracle.evaluate(program, trace(rows), flags(disable)))
         again = show(sva_oracle._evaluate(program, trace(rows), flags(disable),
                                           horizon_scale=2, shortcut=False, check=True))
+        padded = trace([row.ljust(4, "0") for row in rows])
+        extended = show(without_calls(sva_oracle._evaluate(
+            program, padded, flags(disable), check=True, predicates=as_callables(padded))))
     except Exception as err:  # noqa: BLE001 - report and go on
         failures.append(f"{name}: {program}: raised {err!r}")
         return
@@ -54,6 +73,50 @@ def check(name, program, rows, expected, disable=None):
         failures.append(f"{name}: {program}\n  expected {list(expected)}\n  got      {got}")
     if again != got:
         failures.append(f"{name}: {program}: the checked evaluation differs\n  {again}\n  {got}")
+    if extended != got:
+        failures.append(f"{name}: {program}: the evaluation with callables differs\n"
+                        f"  {extended}\n  {got}")
+
+
+def signals(n, **columns):
+    """n ticks of named signals: a column is a string of 0/1 or a list of values."""
+    return [{name: int(v[t]) if isinstance(v, str) else v[t] for name, v in columns.items()}
+            for t in range(n)]
+
+
+def sig(ticks, name):
+    """A predicate that reads one signal."""
+    return lambda t, L, det: bool(ticks[t][name])
+
+
+def context(t, L, det):
+    """A call record: the context at the call."""
+    return tuple(sorted(L.items()))
+
+
+def check_locals(name, program, ticks, expected, calls=None, predicates=None, items=None,
+                 assigns=None, disable=None):
+    """Like check(), with callables; `calls` maps an attempt start to its calls."""
+    kwargs = {"predicates": predicates or {}, "items": items, "assigns": assigns}
+    try:
+        result = sva_oracle.evaluate(program, ticks, flags(disable), **kwargs)
+        again = sva_oracle._evaluate(program, ticks, flags(disable), horizon_scale=2,
+                                     shortcut=False, check=True, **kwargs)
+    except Exception as err:  # noqa: BLE001 - report and go on
+        failures.append(f"{name}: {program}: raised {err!r}")
+        return
+    got = show(without_calls(result))
+    fired = {}
+    for r in result:
+        if r["calls"]:
+            fired.setdefault(r["start"], []).extend(tuple(c) for c in r["calls"])
+    want = {k: [tuple(c) for c in v] for k, v in (calls or {}).items()}
+    if got != list(expected) or fired != want:
+        failures.append(f"{name}: {program}\n  expected {list(expected)} {want}\n"
+                        f"  got      {got} {fired}")
+    if again != result:
+        failures.append(f"{name}: {program}: the checked evaluation differs\n  {again}\n"
+                        f"  {result}")
 
 
 def sequences():
@@ -409,14 +472,351 @@ def free_future():
           ["100", "100", "010", "000"], ["fail@2", "fail@2", "vacuous@2", "vacuous@3"])
 
 
+def local_variables():
+    # 16.10, F.5.5, F.5.6.1: a pipeline of latency 2. Where valid holds, x
+    # takes `in`, and two ticks later `out` must be x plus one. Each attempt
+    # keeps its own x, so the overlapping attempts from 0 (x = 3) and 1
+    # (x = 5) are judged apart: out is 4 at 2 (pass) and 7 at 3, not 6
+    # (fail). From 4, x = 0 and out is 1 at 6. Without valid, the
+    # antecedent has no match: vacuous at the start.
+    tk = signals(8, valid="11001000", inp=[3, 5, 0, 0, 0, 0, 0, 0], out=[0, 0, 4, 7, 0, 0, 1, 0])
+    check_locals("pipeline", "(ovl (delay 0 0 (b 0) (assign 1)) (weak (delay 2 2 true (b 2))))",
+                 tk, ["pass@2", "fail@3", "vacuous@2", "vacuous@3", "pass@6", "vacuous@5",
+                      "vacuous@6", "vacuous@7"],
+                 predicates={0: sig(tk, "valid"), 2: lambda t, L, det: tk[t]["out"] == L[0] + 1},
+                 items={1: lambda t, L, det: {0: tk[t]["inp"]}}, assigns={1: 0})
+    # 16.10, F.3.4.3.3: the antecedent is a, then a tick with a low that
+    # stores `in` in x; from the tick after it, the consequent waits through
+    # ticks without b for a tick with b whose `out` equals x. From 0, x =
+    # in[1] = 6 and the first b, at 4, has out 6: pass. From 3, x = in[4] =
+    # 2 and the first b, at 6, has out 7: fail there, since the wait cannot
+    # go past a b. Elsewhere a is low at the start.
+    tk = signals(8, a="10010000", b="00001010", inp=[0, 6, 0, 0, 2, 0, 0, 0],
+                 out=[0, 0, 0, 0, 6, 0, 7, 0])
+    check_locals("consequent reads the antecedent's local",
+                 "(novl (delay 1 1 (b 0) (delay 0 0 (b 1) (assign 5)))"
+                 " (weak (delay 1 1 (rep 0 $ (b 2)) (b 3))))",
+                 tk, ["pass@4", "vacuous@1", "vacuous@2", "fail@6", "vacuous@4", "vacuous@5",
+                      "vacuous@6", "vacuous@7"],
+                 predicates={0: sig(tk, "a"), 1: lambda t, L, det: not tk[t]["a"],
+                             2: lambda t, L, det: not tk[t]["b"],
+                             3: lambda t, L, det: tk[t]["b"] and tk[t]["out"] == L[0]},
+                 items={5: lambda t, L, det: {0: tk[t]["inp"]}}, assigns={5: 0})
+    # 16.10, F.4.3: an instance declares x with the initial value 0 (written
+    # as a scope whose first tick assigns 0). Twice in a row, it waits for
+    # the next a, adds that tick's data to x and calls f with x; then b
+    # holds, and on the tick after, c holds with `out` equal to x. From 0:
+    # a at 0 and 2 add 1 and 2, so x = 3 at 2; b at 3, c at 4 with out 3.
+    # From 1 and 2: a at 2 and 5 add 2 and 4, x = 6; b at 6, c at 7 with
+    # out 6. From 3 to 5 the second a never comes, but the first
+    # iteration's call (x = 4 at 5) has already fired: a cover attempt has
+    # no decision, so its calls are bounded only by the trace.
+    tk = signals(8, a="10100100", b="00010010", c="00001001", data=[1, 0, 2, 0, 0, 4, 0, 0],
+                 out=[0, 0, 0, 0, 3, 0, 0, 6])
+    check_locals("accumulation in a repetition",
+                 "(scope 0 0 (delay 0 0 (assign 5) (delay 1 1 (delay 1 1 (rep 2 2"
+                 " (delay 0 0 (delay 0 0 (goto 1 1 0) (assign 6)) (call 8))) (b 1)) (b 3))))",
+                 tk, [(0, 4), (1, 7), (2, 7)],
+                 {0: [(0, 8, 1), (2, 8, 3)], 1: [(2, 8, 2), (5, 8, 6)], 2: [(2, 8, 2), (5, 8, 6)],
+                  3: [(5, 8, 4)], 4: [(5, 8, 4)], 5: [(5, 8, 4)]},
+                 predicates={0: sig(tk, "a"), 1: sig(tk, "b"),
+                             3: lambda t, L, det: tk[t]["c"] and tk[t]["out"] == L[0]},
+                 items={5: lambda t, L, det: {0: 0},
+                        6: lambda t, L, det: {0: L[0] + tk[t]["data"]},
+                        8: lambda t, L, det: L[0]},
+                 assigns={5: 0, 6: 0})
+    # 16.10: counting ticks of a. Where a rises, x = 1; each following tick
+    # with a adds one; the match ends at the first tick without a, if x is
+    # at most a limit. a rises at 1 and 6. From 1: a holds at 2 and 3 (x =
+    # 3) and falls at 4, so the match ends at 4 with the limit 3. From 6: a
+    # holds at 7 to 10 (x = 5) and falls at 11, a match only with the limit
+    # 5. Ends with fewer increments fail, as a still holds on the next tick.
+    tk = signals(12, a="011100111110")
+    for limit, expected in ((3, [(1, 4)]), (5, [(1, 4), (6, 11)])):
+        check_locals(f"counting, limit {limit}",
+                     "(delay 1 1 (delay 1 1 (delay 0 0 (b 0) (assign 5))"
+                     " (rep 0 $ (delay 0 0 (b 1) (assign 6)))) (b 2))", tk, expected,
+                     predicates={0: lambda t, L, det: tk[t]["a"] and (t == 0 or not tk[t - 1]["a"]),
+                                 1: sig(tk, "a"),
+                                 2: lambda t, L, det, m=limit: not tk[t]["a"] and L[0] <= m},
+                     items={5: lambda t, L, det: {0: 1}, 6: lambda t, L, det: {0: L[0] + 1}},
+                     assigns={5: 0, 6: 0})
+    # F.5.6.1: ((a, x = d1) or (b, x = d2)) |-> ##1 out == x. Each distinct
+    # (end, context) pair of the antecedent starts a consequent. At 0 both
+    # give x = 3, one pair, and out is 3. At 2 they give 4 and 5 and out is
+    # 4: the x = 5 consequent fails. At 4 only b, x = 6. With #-#, one
+    # holding consequent is enough (pass at 3), and no antecedent match
+    # fails.
+    tk = signals(6, a="101000", b="101010", d1=[3, 0, 4, 0, 0, 0], d2=[3, 0, 5, 0, 6, 0],
+                 out=[0, 3, 0, 4, 0, 6])
+    kwargs = {"predicates": {0: sig(tk, "a"), 1: sig(tk, "b"),
+                             2: lambda t, L, det: tk[t]["out"] == L[0]},
+              "items": {5: lambda t, L, det: {0: tk[t]["d1"]},
+                        6: lambda t, L, det: {0: tk[t]["d2"]}},
+              "assigns": {5: 0, 6: 0}}
+    antecedent = "(or (delay 0 0 (b 0) (assign 5)) (delay 0 0 (b 1) (assign 6)))"
+    check_locals("one consequent per antecedent context",
+                 f"(ovl {antecedent} (weak (delay 1 1 true (b 2))))", tk,
+                 ["pass@1", "vacuous@1", "fail@3", "vacuous@3", "pass@5", "vacuous@5"], **kwargs)
+    check_locals("followed-by over antecedent contexts",
+                 f"(fol {antecedent} (weak (delay 1 1 true (b 2))))", tk,
+                 ["pass@1", "fail@1", "pass@3", "fail@3", "pass@5", "fail@5"], **kwargs)
+
+
+def local_flow():
+    # The calls here record the context that reaches them.
+    tk = signals(4, a="1000", b="1010", data=[4, 9, 6, 0])
+    items = {5: lambda t, L, det: {0: 100}, 6: lambda t, L, det: {0: tk[t]["data"]},
+             7: lambda t, L, det: {1: tk[t]["data"]}, 8: context,
+             9: lambda t, L, det: {0: 10 * tk[t]["data"]}}
+    kwargs = {"predicates": {0: sig(tk, "a"), 1: sig(tk, "b")}, "items": items,
+              "assigns": {5: 0, 6: 0, 7: 1, 9: 0}}
+    # 16.10 b), F.5.4: x (0) is assigned before the `or` and flows out of
+    # both operands; y (1) is assigned only in the b branch and does not.
+    # From 0 both branches match: x = 4 from a, x = 100 kept by b, two
+    # contexts and two calls at 1. From 2 only b: x = 100.
+    check_locals("or: a local assigned in one branch does not flow",
+                 "(delay 1 1 (delay 0 0 (assign 5) (or (delay 0 0 (b 0) (assign 6))"
+                 " (delay 0 0 (b 1) (assign 7)))) (call 8))", tk, [(0, 1), (2, 3)],
+                 {0: [(1, 8, ((0, 100),)), (1, 8, ((0, 4),))], 2: [(3, 8, ((0, 100),))]},
+                 **kwargs)
+    # 16.10 b), F.5.4: with nothing assigned before, x from a and y from b
+    # both stay inside the `or`: both threads reach the call with the empty
+    # context, one call (16.11 fires once per distinct context).
+    check_locals("or: nothing flows",
+                 "(delay 1 1 (or (delay 0 0 (b 0) (assign 6)) (delay 0 0 (b 1) (assign 7)))"
+                 " (call 8))", tk, [(0, 1), (2, 3)], {0: [(1, 8, ())], 2: [(3, 8, ())]}, **kwargs)
+    # 16.10 c): x assigned in both branches flows, each thread with its own
+    # value: 4 and 40 from 0, 60 from 2.
+    check_locals("or: a local assigned in both branches flows",
+                 "(delay 1 1 (or (delay 0 0 (b 0) (assign 6)) (delay 0 0 (b 1) (assign 9)))"
+                 " (call 8))", tk, [(0, 1), (2, 3)],
+                 {0: [(1, 8, ((0, 4),)), (1, 8, ((0, 40),))], 2: [(3, 8, ((0, 60),))]},
+                 **kwargs)
+    # F.3.4.2.1, F.5.4: (a, x = 7) ##1 (b, y = data, g())[*0:1] ##1 (1, f()).
+    # S[*0:1] is S[*0] or S, so y, assigned only inside, does not flow out,
+    # while x, assigned before, does. Inside the iteration g sees y = 9; f
+    # fires after the empty iteration (at 1) and after the full one (at 2),
+    # both times with x alone.
+    tk = signals(4, a="1000", b="0100", data=[0, 9, 0, 0])
+    check_locals("a local assigned only inside S[*0:1] does not flow",
+                 "(delay 1 1 (delay 0 0 (b 0) (assign 5)) (delay 1 1 (rep 0 1"
+                 " (delay 0 0 (delay 0 0 (b 1) (assign 6)) (call 9))) (call 8)))", tk,
+                 [(0, 1), (0, 2)],
+                 {0: [(1, 8, ((0, 7),)), (1, 9, ((0, 7), (1, 9))), (2, 8, ((0, 7),))]},
+                 predicates={0: sig(tk, "a"), 1: sig(tk, "b")},
+                 items={5: lambda t, L, det: {0: 7}, 6: lambda t, L, det: {1: tk[t]["data"]},
+                        8: context, 9: context},
+                 assigns={5: 0, 6: 1})
+    # 16.10 d), F.5.4: (a, x = d, y = d + 1) and (b ##1 (1, x = 10 d)). x is
+    # sampled in both operands, so it is blocked; y comes only from the left
+    # and flows with its value 3. The `and` ends at 1, the call at 2.
+    tk = signals(4, a="1001", b="1000", data=[2, 3, 0, 0])
+    kwargs = {"predicates": {0: sig(tk, "a"), 1: sig(tk, "b")},
+              "items": {5: lambda t, L, det: {0: tk[t]["data"]},
+                        6: lambda t, L, det: {1: tk[t]["data"] + 1},
+                        7: lambda t, L, det: {0: 10 * tk[t]["data"]}, 8: context},
+              "assigns": {5: 0, 6: 1, 7: 0}}
+    check_locals("and: a local assigned in both operands is blocked",
+                 "(delay 1 1 (and (delay 0 0 (delay 0 0 (b 0) (assign 5)) (assign 6))"
+                 " (delay 1 1 (b 1) (assign 7))) (call 8))", tk, [(0, 2)],
+                 {0: [(2, 8, ((1, 3),))]}, **kwargs)
+    # 16.10 d), F.5.5: the same with intersect of two two-tick operands;
+    # both assign at 1, y = 4 flows and x is blocked.
+    check_locals("intersect: a local assigned in both operands is blocked",
+                 "(delay 1 1 (isect (delay 1 1 (b 0) (delay 0 0 (assign 5) (assign 6)))"
+                 " (delay 1 1 (b 1) (assign 7))) (call 8))", tk, [(0, 2)],
+                 {0: [(2, 8, ((1, 4),))]}, **kwargs)
+    # 16.10, F.5.5 (t v; R): an instance that declares its own local 0. The
+    # caller's x = 7 is hidden inside (call 10 sees no local), the instance
+    # assigns its own (call 9 sees 5), and after it the caller's 7 is back
+    # (call 8).
+    tk = signals(2, a="10", data=[5, 0])
+    kwargs = {"predicates": {0: sig(tk, "a")},
+              "items": {5: lambda t, L, det: {0: 7}, 6: lambda t, L, det: {0: tk[t]["data"]},
+                        8: context, 9: context, 10: context},
+              "assigns": {5: 0, 6: 0}}
+    check_locals("scope hides the caller's local",
+                 "(delay 1 1 (delay 0 0 (assign 5) (scope 0 0 (delay 0 0 (delay 0 0"
+                 " (delay 0 0 (b 0) (call 10)) (assign 6)) (call 9)))) (call 8))", tk, [(0, 1)],
+                 {0: [(0, 9, ((0, 5),)), (0, 10, ()), (1, 8, ((0, 7),))]}, **kwargs)
+    # 16.10: a local of the instance is not visible after it: unassigned
+    # before, absent after.
+    check_locals("scope: the instance's local does not flow out",
+                 "(delay 1 1 (scope 0 0 (delay 0 0 (b 0) (assign 6))) (call 8))", tk, [(0, 1)],
+                 {0: [(1, 8, ())]}, **kwargs)
+    # 16.10 sub_seq2(lv): a local of the caller passed to the instance as an
+    # untyped argument is the caller's own (no scope) and keeps the value
+    # assigned inside.
+    check_locals("a caller's local assigned in an instance flows out",
+                 "(delay 1 1 (delay 0 0 (b 0) (assign 6)) (call 8))", tk, [(0, 1)],
+                 {0: [(1, 8, ((0, 5),))]}, **kwargs)
+
+
+def sequence_methods():
+    # 16.13.6, F.6.1: detector 0 is a ##1 b. Its attempts from 0, 1 and 3
+    # end at 1, 2 and 4, so triggered holds there; matched is triggered one
+    # tick later (one clock): 2 and 3 (5 is past the trace).
+    tk = signals(5, a="11010", b="01101")
+    det_kwargs = {"predicates": {0: sig(tk, "a"), 1: sig(tk, "b"),
+                                 2: lambda t, L, det: det.triggered(0, t),
+                                 3: lambda t, L, det: det.matched(0, t)}}
+    check_locals("triggered", "(detect (delay 1 1 (b 0) (b 1)) (b 2))", tk,
+                 [(1, 1), (2, 2), (4, 4)], **det_kwargs)
+    check_locals("matched", "(detect (delay 1 1 (b 0) (b 1)) (b 3))", tk,
+                 [(2, 2), (3, 3)], **det_kwargs)
+    # 16.13.6: an empty match does not trigger: a[*0:1] triggers only where
+    # a holds.
+    short = signals(3, a="101")
+    check_locals("triggered ignores empty matches", "(detect (rep 0 1 (b 0)) (b 2))", short,
+                 [(0, 0), (2, 2)],
+                 predicates={0: sig(short, "a"), 2: lambda t, L, det: det.triggered(0, t)})
+    # Detectors are numbered from the outside in: 0 is a ##1 b, 1 is a.
+    # triggered(0) and not triggered(1) holds at 2 and 4. The disable at 1
+    # disables the attempt from 1 only: detector 0's attempt from 1 still
+    # ends at 2.
+    check_locals("two detectors and a disable",
+                 "(detect (delay 1 1 (b 0) (b 1)) (detect (b 0) (weak (b 2))))", tk,
+                 ["fail@0", "disabled@1", "pass@2", "fail@3", "pass@4"], disable="01000",
+                 predicates={0: sig(tk, "a"), 1: sig(tk, "b"),
+                             2: lambda t, L, det: det.triggered(0, t) and not det.triggered(1, t)})
+    # 16.13.6 (e2 of the clause, in short): detector 1 is c ##1
+    # triggered(0). c at 0 and 3 with detector 0 ending at 1 and 4.
+    tk = signals(5, a="11010", b="01101", c="10010")
+    check_locals("a detector reads another",
+                 "(detect (delay 1 1 (b 0) (b 1)) (detect (delay 1 1 (b 2) (b 3)) (b 4)))", tk,
+                 [(1, 1), (4, 4)],
+                 predicates={0: sig(tk, "a"), 1: sig(tk, "b"), 2: sig(tk, "c"),
+                             3: lambda t, L, det: det.triggered(0, t),
+                             4: lambda t, L, det: det.triggered(1, t)})
+
+
+def subroutine_calls():
+    tk = signals(6, a="100000", b="011100", c="001000")
+    tick = {8: lambda t, L, det: t}
+    kwargs = {"predicates": {0: sig(tk, "a"), 1: sig(tk, "b"), 2: sig(tk, "c")}, "items": tick}
+    calls_after_a = "(delay 1 3 (b 0) (delay 0 0 (b 1) (call 8)))"
+    # 16.11: a ##[1:3] (b, f()) as an antecedent fires f at every end
+    # point, 1, 2 and 3; the implication is decided at 3, when no end can
+    # come later.
+    check_locals("calls at every end point", f"(ovl {calls_after_a} (weak true))", tk,
+                 ["pass@3", "vacuous@1", "vacuous@2", "vacuous@3", "vacuous@4", "vacuous@5"],
+                 {0: [(1, 8, 1), (2, 8, 2), (3, 8, 3)]}, **kwargs)
+    # The same sequence as a property is decided at its first match, 1;
+    # the threads that reach the call at 2 and 3 come after that.
+    check_locals("calls stop at the decision", f"(weak {calls_after_a})", tk,
+                 ["pass@1", "fail@1", "fail@2", "fail@3", "fail@4", "fail@5"],
+                 {0: [(1, 8, 1)]}, **kwargs)
+    # F.5.6.1 disable iff: the attempt from 0 is disabled at 2, so its
+    # letters stop at 1 and only the call at 1 fires.
+    check_locals("calls stop before a disable", f"(ovl {calls_after_a} (weak true))", tk,
+                 ["disabled@2", "vacuous@1", "disabled@2", "vacuous@3", "vacuous@4",
+                  "vacuous@5"], {0: [(1, 8, 1)]}, disable="001000", **kwargs)
+    # F.5.6.1 accept_on: c at 2 aborts the undecided operand, which sees
+    # only the ticks before 2 (16.14.8 ad): vacuous).
+    check_locals("calls stop before an abort", f"(accept 2 (ovl {calls_after_a} (weak true)))",
+                 tk, ["vacuous@2", "vacuous@1", "vacuous@2", "vacuous@3", "vacuous@4",
+                      "vacuous@5"], {0: [(1, 8, 1)]}, **kwargs)
+    # 16.12.7: a ##[1:2] (b, f()) |-> c. The end at 1 starts c at 1, which
+    # fails and decides the implication at 1: the thread that reaches the
+    # call at 2 is past it. With c at 1 and 2, both calls fire.
+    tk = signals(4, a="1000", b="0110", c="0010")
+    calls_after_a = "(delay 1 2 (b 0) (delay 0 0 (b 1) (call 8)))"
+    check_locals("antecedent calls stop when the implication fails",
+                 f"(ovl {calls_after_a} (weak (b 2)))", tk,
+                 ["fail@1", "vacuous@1", "vacuous@2", "vacuous@3"], {0: [(1, 8, 1)]},
+                 predicates={0: sig(tk, "a"), 1: sig(tk, "b"), 2: sig(tk, "c")}, items=tick)
+    tk = signals(4, a="1000", b="0110", c="0110")
+    check_locals("antecedent calls while the implication holds",
+                 f"(ovl {calls_after_a} (weak (b 2)))", tk,
+                 ["pass@2", "vacuous@1", "vacuous@2", "vacuous@3"], {0: [(1, 8, 1), (2, 8, 2)]},
+                 predicates={0: sig(tk, "a"), 1: sig(tk, "b"), 2: sig(tk, "c")}, items=tick)
+    # 16.12.4: c or (a ##1 (b, f()) ##2 d). From 0, c decides the `or` at 0
+    # and the right side's call at 1 never fires. From 1, the right side
+    # reaches the call at 2 and fails at 4 (no d).
+    tk = signals(5, a="11000", b="01100", c="10000", d="00010")
+    check_locals("calls stop when a parent is decided",
+                 "(por (weak (b 2)) (weak (delay 2 2 (delay 1 1 (b 0) (delay 0 0 (b 1) (call 8)))"
+                 " (b 3))))", tk, ["pass@0", "fail@4", "fail@2", "fail@3", "fail@4"],
+                 {1: [(2, 8, 2)]},
+                 predicates={0: sig(tk, "a"), 1: sig(tk, "b"), 2: sig(tk, "c"), 3: sig(tk, "d")},
+                 items=tick)
+    # 16.12.11: always [0:2] (a, f()). Each tick of the range starts an
+    # operand, which calls f where a holds. From 0 and 1, a fails at 2 after
+    # the calls at 0 and 1. From 2, the always fails at once, so its
+    # operands at 3 and 4 never start (no call at 3). From 3, tick 3 calls
+    # and the attempt stays pending.
+    tk = signals(4, a="1101")
+    check_locals("calls of always operands", "(always 0 2 (weak (delay 0 0 (b 0) (call 8))))", tk,
+                 ["fail@2", "fail@2", "fail@2", "pending"],
+                 {0: [(0, 8, 0), (1, 8, 1)], 1: [(1, 8, 1)], 3: [(3, 8, 3)]},
+                 predicates={0: sig(tk, "a")}, items=tick)
+    # 16.11, F.5.6.1: ((a, x = d1) or (b, x = d2)) |-> ##1 (1, f(x)). From 0
+    # the two contexts (3 and 5) each fire; from 1 they are equal (4) and
+    # fire once. A record that ignores x still fires once per context.
+    tk = signals(4, a="1100", b="1100", d1=[3, 4, 0, 0], d2=[5, 4, 0, 0])
+    kwargs = {"predicates": {0: sig(tk, "a"), 1: sig(tk, "b")},
+              "items": {5: lambda t, L, det: {0: tk[t]["d1"]},
+                        6: lambda t, L, det: {0: tk[t]["d2"]},
+                        8: lambda t, L, det: L[0], 9: lambda t, L, det: "f"},
+              "assigns": {5: 0, 6: 0}}
+    antecedent = "(or (delay 0 0 (b 0) (assign 5)) (delay 0 0 (b 1) (assign 6)))"
+    check_locals("calls per context", f"(ovl {antecedent} (weak (delay 1 1 true (call 8))))", tk,
+                 ["pass@1", "pass@2", "vacuous@2", "vacuous@3"],
+                 {0: [(1, 8, 3), (1, 8, 5)], 1: [(2, 8, 4)]}, **kwargs)
+    check_locals("equal records of two contexts",
+                 f"(ovl {antecedent} (weak (delay 1 1 true (call 9))))", tk,
+                 ["pass@1", "pass@2", "vacuous@2", "vacuous@3"],
+                 {0: [(1, 9, "f"), (1, 9, "f")], 1: [(2, 9, "f")]}, **kwargs)
+    # 16.12.6: only the branch that the condition picks runs.
+    tk = signals(2, a="10", b="11")
+    check_locals("calls of the chosen branch",
+                 "(ifelse 0 (weak (delay 0 0 (b 1) (call 8))) (weak (delay 0 0 (b 1) (call 9))))",
+                 tk, ["pass@0", "pass@1"], {0: [(0, 8, 0)], 1: [(1, 9, 1)]},
+                 predicates={0: sig(tk, "a"), 1: sig(tk, "b")},
+                 items={8: lambda t, L, det: t, 9: lambda t, L, det: t})
+    # Cover sequence (a, f()) ##1 b: the call fires whenever a holds, with
+    # or without a match; the disable at 3 stops the attempt from 3.
+    tk = signals(4, a="1101", b="0010")
+    check_locals("cover sequence calls", "(delay 1 1 (delay 0 0 (b 0) (call 8)) (b 1))", tk,
+                 [(1, 2)], {0: [(0, 8, 0)], 1: [(1, 8, 1)]}, disable="0001",
+                 predicates={0: sig(tk, "a"), 1: sig(tk, "b")}, items=tick)
+
+
 def errors():
     for program in ("(b)", "(frob 1)", "(weak (not (weak (b 0))))", "(ovl (b 0) (b 1))",
-                    "(rep 3 1 (b 0))", "(salways 0 $ (weak (b 0)))", "(b 0) (b 1)", "(b 0"):
+                    "(rep 3 1 (b 0))", "(salways 0 $ (weak (b 0)))", "(b 0) (b 1)", "(b 0",
+                    "(assign)", "(scope 2 1 (b 0))", "(weak (detect (b 0) (b 1)))",
+                    "(detect (weak (b 0)) (b 1))",
+                    "(pand (detect (b 0) (weak (b 1))) (weak (b 0)))"):
         try:
             sva_oracle.parse(program)
         except sva_oracle.ProgramError:
             continue
         failures.append(f"parse accepted {program!r}")
+    tk = signals(3, a="101")
+    a = sig(tk, "a")
+    bad = [
+        # (assign K) needs its locals (F.5.4 is static) and a callable.
+        ("(delay 0 0 (b 0) (assign 5))", {"predicates": {0: a},
+                                          "items": {5: lambda t, L, d: {0: 1}}}),
+        ("(delay 0 0 (b 0) (assign 5))", {"predicates": {0: a}, "assigns": {5: 0}}),
+        ("(delay 0 0 (b 0) (call 8))", {"predicates": {0: a}}),
+        # An assignment must give exactly its locals.
+        ("(delay 0 0 (b 0) (assign 5))", {"predicates": {0: a}, "assigns": {5: 0},
+                                          "items": {5: lambda t, L, d: {1: 1}}}),
+        # 16.13.6: no circular dependency through triggered; no future reads.
+        ("(detect (b 0) (b 1))", {"predicates": {0: lambda t, L, d: d.triggered(0, t),
+                                                 1: lambda t, L, d: d.triggered(0, t)}}),
+        ("(detect (b 0) (b 1))", {"predicates": {0: a, 1: lambda t, L, d: d.triggered(0, t + 1)}}),
+        ("(detect (b 0) (b 1))", {"predicates": {0: a, 1: lambda t, L, d: d.triggered(1, t)}}),
+    ]
+    for program, kwargs in bad:
+        try:
+            sva_oracle.evaluate(program, tk, **kwargs)
+        except sva_oracle.ProgramError:
+            continue
+        failures.append(f"evaluate accepted {program!r} with {sorted(kwargs)}")
 
 
 def command_line():
@@ -435,14 +835,20 @@ def command_line():
         failures.append(f"command line: a bad program gave exit {p.returncode}")
 
 
-def _random_sequence(rng, depth):
+def _random_sequence(rng, depth, local=False):
     if depth == 0 or rng.random() < 0.3:
+        if local:
+            return rng.choice([f"(b {rng.randrange(4)})", "true", f"(call {rng.choice([20, 21])})"])
         return rng.choice([f"(b {rng.randrange(3)})", "true"])
-    op = rng.choice(["delay", "rep", "goto", "ncons", "and", "or", "isect", "within", "thru",
-                     "first"])
+    ops = ["delay", "rep", "goto", "ncons", "and", "or", "isect", "within", "thru", "first"]
+    op = rng.choice(ops + ["assign", "assign", "scope"] if local else ops)
     lo = rng.randrange(3)
     hi = rng.choice([str(lo), str(lo + 1), str(lo + 2), "$"])
-    sub = lambda: _random_sequence(rng, depth - 1)  # noqa: E731
+    sub = lambda: _random_sequence(rng, depth - 1, local)  # noqa: E731
+    if op == "assign":
+        return f"(delay 0 0 {sub()} (assign {rng.choice([10, 11, 12])}))"
+    if op == "scope":
+        return f"(scope {lo} {lo + rng.randrange(2)} {sub()})"
     if op == "delay":
         return f"(delay {lo} {hi} {sub()} {sub()})"
     if op == "rep":
@@ -456,11 +862,11 @@ def _random_sequence(rng, depth):
     return f"({op} {sub()} {sub()})"
 
 
-def _random_property(rng, depth):
-    seq = lambda: _random_sequence(rng, 2)  # noqa: E731
+def _random_property(rng, depth, local=False):
+    seq = lambda: _random_sequence(rng, 2, local)  # noqa: E731
     if depth == 0 or rng.random() < 0.25:
         return f"({rng.choice(['weak', 'strong'])} {seq()})"
-    sub = lambda: _random_property(rng, depth - 1)  # noqa: E731
+    sub = lambda: _random_property(rng, depth - 1, local)  # noqa: E731
     op = rng.choice(["not", "pand", "por", "implies", "iff", "ovl", "novl", "fol", "nfol", "if",
                      "ifelse", "next", "snext", "always", "salways", "event", "sevent", "until",
                      "suntil", "untilw", "suntilw", "accept", "reject"])
@@ -483,7 +889,12 @@ def _random_property(rng, depth):
 
 
 def sweep():
-    """Agreement of the evaluation with its checked variant on generated programs."""
+    """Agreement of the evaluation with its checked variant on generated programs.
+
+    The programs without locals also go through the oracle's path for
+    locals, with the predicates as callables, which must give the same
+    outcomes and no calls.
+    """
     rng = random.Random(20261205)
     for n in range(120):
         program = _random_property(rng, 2) if n % 3 else _random_sequence(rng, 3)
@@ -494,6 +905,37 @@ def sweep():
                                  horizon_scale=2, shortcut=False, check=True)
         if a != b:
             failures.append(f"sweep {n}: {program} {rows} {disable}: checked evaluation differs")
+        c = sva_oracle._evaluate(program, trace(rows), flags(disable), check=True,
+                                 predicates=as_callables(trace(rows)))
+        if without_calls(c) != a or any(r["calls"] for r in c):
+            failures.append(f"sweep {n}: {program} {rows} {disable}: "
+                            "the evaluation with callables differs")
+
+
+def local_sweep():
+    """The same agreement on generated programs with locals and calls.
+
+    Items 10 to 12 assign locals 0 to 2 (10 accumulates), predicate 3 reads
+    locals 0 and 2, and calls 20 and 21 record their context.
+    """
+    rng = random.Random(20261206)
+    items = {10: lambda t, L, det: {0: (t + L.get(0, 0)) % 3},
+             11: lambda t, L, det: {1: t % 2},
+             12: lambda t, L, det: {2: (L.get(1, 0) + 1) % 3},
+             20: context, 21: lambda t, L, det: (t, len(L))}
+    assigns = {10: 0, 11: 1, 12: 2}
+    for n in range(90):
+        program = _random_property(rng, 2, True) if n % 3 else _random_sequence(rng, 3, True)
+        rows = trace(["".join(rng.choice("01") for _ in range(3)) for _ in range(10)])
+        disable = "".join("1" if rng.random() < 0.1 else "0" for _ in rows)
+        predicates = as_callables(rows)
+        predicates[3] = lambda t, L, det: (L.get(0, 0) + L.get(2, 0) + t) % 2 == 0
+        kwargs = {"predicates": predicates, "items": items, "assigns": assigns}
+        a = sva_oracle._evaluate(program, rows, flags(disable), **kwargs)
+        b = sva_oracle._evaluate(program, rows, flags(disable), horizon_scale=2, shortcut=False,
+                                 check=True, **kwargs)
+        if a != b:
+            failures.append(f"local sweep {n}: {program} {disable}: checked evaluation differs")
 
 
 def main():
@@ -504,14 +946,19 @@ def main():
     aborts()
     disables()
     free_future()
+    local_variables()
+    local_flow()
+    sequence_methods()
+    subroutine_calls()
     errors()
     command_line()
     sweep()
+    local_sweep()
     if failures:
         print("\n".join(failures))
         print(f"sva_oracle: {len(failures)} failure(s)")
         return 1
-    print("sva_oracle: hand-worked cases, parse errors, command line and sweep agree")
+    print("sva_oracle: hand-worked cases, parse errors, command line and sweeps agree")
     return 0
 
 
