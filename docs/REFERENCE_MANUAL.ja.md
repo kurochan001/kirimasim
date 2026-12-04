@@ -548,7 +548,7 @@ IEEE・Icarusの全機能との同等性は未確認です。[残る機能の一
 
 ## 機能カバレッジ
 
-`option.per_instance=1` を指定した covergroup の `sample()` で、明示した整数ビンと二つの coverpoint の cross を集計できます。モジュール、インターフェース、クラス内の covergroup に対応し、`with function sample` の引数も渡せます。1 ビットの静的信号またはクラスプロパティの立上り・立下りでも採取できます。既定の `type_option.strobe=0` では同じ時刻に複数のエッジがあっても、それぞれの遷移時点の値を数えます。クロック採取の対象は 64 ビット以下の整数信号・プロパティと 1 ビットの採否条件です。
+covergroup の `sample()` で整数ビンと二つの coverpoint の cross を集計できます。明示ビンがない整数の点は既定で最大 64 ビンに分け、列挙型には各列挙子のビンを作ります。`get_inst_coverage(n, total)` はインスタンスの達成率を返し、達成ビン数と定義ビン数を引数に書き込みます。既定の非マージ設定では `型名::get_coverage(n, total)` が全インスタンスの達成率を重み付き平均し、件数を合計します。型照会は正の重みを持つ対象で使えます。モジュール、インターフェース、クラス内の covergroup に対応し、`with function sample` の引数も渡せます。1 ビットの静的信号またはクラスプロパティの立上り・立下りでも採取できます。既定の `type_option.strobe=0` では同じ時刻に複数のエッジがあっても、それぞれの遷移時点の値を数えます。クロック採取の対象は 64 ビット以下の整数信号・プロパティと 1 ビットの採否条件です。
 
 同じ設計の複数回の結果は `python3 tools/merge_coverage.py -o total.json run1.json run2.json` で合算します。同じビンのヒット数を足してから、各ビンのしきい値と coverpoint・cross の重みを使って達成率を計算します。[カバレッジ仕様](spec/ASSERTION_COVERAGE_SPEC.ja.md)
 

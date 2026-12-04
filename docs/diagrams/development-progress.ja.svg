@@ -57,7 +57,7 @@
   <path d="M24 415h632" stroke="#dce4e4"/>
   <text x="26" y="439" class="id">P5.5</text>
   <text x="95" y="439" class="name">機能カバレッジ</text>
-  <text x="654" y="439" class="status active" text-anchor="end">明示・クロック採取と合算に対応</text>
+  <text x="654" y="439" class="status active" text-anchor="end">自動ビン・型別集計・合算に対応</text>
   <path d="M24 449h632" stroke="#dce4e4"/>
   <text x="26" y="473" class="id">P5.6</text>
   <text x="95" y="473" class="name">残りの VPI</text>
