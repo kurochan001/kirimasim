@@ -188,6 +188,8 @@ Both tiers accept `--state=4` (default) and the explicit approximation `--state=
 
 P5 adds `--randomize-fail=warn|error` for failed randomization and `--assert-incomplete=ignore|warn|fail` for assertion attempts still pending at the end (approved 2026-10-19). Under `--randomize-fail=error` a failed `randomize()` ends the run as a run-time error of the design (exit code 2), as `--cond-x=error` does; under the default `warn` it warns, `kirima-randomize-failed`, and returns 0 (approved 2026-12-03; RANDOMIZE_SPEC.md).
 
+At the end of simulation, report a nonzero count of pending concurrent property attempts once on stderr. The default `ignore` reports it as information, `warn` as a warning and `fail` as an error. With `fail`, an otherwise successful run exits with code 1. Preserve an earlier nonzero exit code and the simulation end reason. The count is available as `assertion.pending`. HDL severity reports and assertion failure counts retain their own totals. Omit the summary when the count is zero.
+
 ### 2.4 Plusargs
 
 - An argument that starts with `+` and is not `+incdir+`, `+define+` or `+libext+` is a run-time plusarg. They are given, in the order written, to `$test$plusargs` and `$value$plusargs` (SYSTEM_TASKS.md 9).

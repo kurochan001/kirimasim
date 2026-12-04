@@ -297,7 +297,7 @@ The same seed gives the same result, across versions too. Only `$random` and `$d
 | L1 | Preponed samples are the values at the start of the time slot | — | 16.5.1, 4.4.2.1 | P5 | later (P5) |
 | L2 | When `disable iff` is evaluated is checked in the standard (not confirmed) | — | 16.12 | P5 | later (P5) |
 | L3 | Deferred immediate assertions and unique and priority use pending queues and flush points | — | 16.4, 12.4.2.1, 12.5.3 | P1 | in force (SCHEDULER_SPEC.md 15) |
-| L4 | Attempts not finished at the end are not failures by default, and their number is printed | `--assert-incomplete` | 16 | P5 | later (P5) |
+| L4 | Attempts not finished at the end are not failures by default, and their number is printed | `--assert-incomplete` | 16 | P5 | decided and implemented for single-clock properties |
 | L5 | Action blocks run in Reactive; the value of `$past` before the start is checked in the standard (not confirmed) | — | 16.9.3, 16.14 | P5 | later (P5) |
 | L6 | Vacuous successes are counted apart from successes | `kirima-never-match` | 16.13, 16.14 | P5 | later (P5) |
 

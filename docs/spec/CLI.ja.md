@@ -172,6 +172,8 @@ kirimasim の既定では、標準が認めるコードを拒む slang のエラ
 
 失敗した乱数化を扱う `--randomize-fail=warn|error` と、終了時に未完了のアサーション試行を扱う `--assert-incomplete=ignore|warn|fail` は P5 で追加する（2026-10-19 承認）。`--randomize-fail=error` では、失敗した `randomize()` は、`--cond-x=error` と同じく、設計の実行時のエラーとして実行を終える（終了コード 2）。既定の `warn` では警告 `kirima-randomize-failed` を出して 0 を返す（2026-12-03 承認。RANDOMIZE_SPEC.md）。
 
+実行終了時に未完了の並行プロパティがあれば、件数を標準エラーに1回出す。既定の `ignore` は情報、`warn` は警告、`fail` はエラーとして表示する。`fail` は、ほかの終了条件でコードが0になる実行をコード1にする。先に決まった非ゼロの終了コードとシミュレーションの終了理由を保つ。未完了の件数は `assertion.pending` で確認でき、HDL のメッセージ件数やアサーション失敗件数には加えない。未完了が0件のときは要約を出さない。
+
 ### 2.4 プラス引数
 
 - `+` で始まる引数のうち、`+incdir+`、`+define+`、`+libext+` でないものは、実行時のプラス引数とする。書かれた順のまま、`$test$plusargs` と `$value$plusargs` に渡す（SYSTEM_TASKS.md の 9 節）。
