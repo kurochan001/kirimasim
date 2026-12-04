@@ -46,12 +46,17 @@
 
     bool dpiCall(const sir::Process& p, const sir::Instr& in, const InstrInfo& info) {
         const auto& ops = in.operands;
+        const auto& signature = ops[2].text;
+        const bool task = signature.front() == 'T';
+        const auto name = [&] {
+            return std::string(task ? "DPI-C task '" : "DPI-C function '") + ops[1].text + "'";
+        };
         if (!info.dpi) {
-            designErrorIn(p, in, options_.dpi ? "unresolved DPI-C function '" + ops[1].text + "'"
-                                              : "DPI-C function calls are disabled in this build");
+            designErrorIn(p, in, options_.dpi ? "unresolved " + name()
+                                              : task ? "DPI-C task calls are disabled in this build"
+                                                     : "DPI-C function calls are disabled in this build");
             return false;
         }
-        const auto& signature = ops[2].text;
         std::vector<DpiValue> args(signature.size() / 2);
         // Own the source strings through copy-out. C may return an argument
         // pointer, and interning another string can relocate the kernel pool.
@@ -98,7 +103,7 @@
                     break;
                 case 'p':
                     if (word.a >= dpiHandles_.size()) {
-                        designErrorIn(p, in, "invalid chandle passed to DPI-C function '" + ops[1].text + "'");
+                        designErrorIn(p, in, "invalid chandle passed to " + name());
                         return false;
                     }
                     args[i].handle = dpiHandles_[word.a];
@@ -111,9 +116,15 @@
                                ? d_.sources[in.loc.file].c_str() : nullptr;
         kernel::DpiScopes::Entry entry(context_, info.dpiScope, file, in.loc.line);
         const DpiValue result = info.dpi->call(args);
+        if (task && result.bits != 0) {
+            context_.report(KIRIMA_REPORT_FATAL, 1,
+                            reportSite(in.loc, d_.instance(instanceOf(p)).scopeName),
+                            name() + " returned nonzero disable status for an active process");
+            return false;
+        }
         const auto invalidString = [&](char code, const DpiValue& v) {
             if (code != 's' || v.text) return false;
-            designErrorIn(p, in, "null string from DPI-C function '" + ops[1].text + "'");
+            designErrorIn(p, in, "null string from " + name());
             return true;
         };
         if (invalidString(signature.front(), result)) return false;

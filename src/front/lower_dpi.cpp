@@ -33,13 +33,13 @@ char dpiTypeCode(const ast::Type& formal) {
 }  // namespace
 
 std::string Lowerer::dpiSignature(const ast::SubroutineSymbol& sub) {
-    if (!sub.flags.has(ast::MethodFlags::DPIImport) ||
-        sub.subroutineKind != ast::SubroutineKind::Function)
-        return {};
-    const char result = dpiTypeCode(sub.getReturnType());
-    if (!result || result == 'B' || result == 'L') return {};
+    if (!sub.flags.has(ast::MethodFlags::DPIImport)) return {};
     const auto& decl = sub.getSyntax()->as<slang::syntax::DPIImportSyntax>();
     const bool canonical = decl.specString.valueText() == "DPI-C";
+    const bool task = sub.subroutineKind == ast::SubroutineKind::Task;
+    if (task && !canonical) return {};
+    const char result = task ? 'T' : dpiTypeCode(sub.getReturnType());
+    if (!result || result == 'B' || result == 'L') return {};
     std::string signature(1, result);
     for (const auto* arg : sub.getArguments()) {
         const ast::Type* element = &arg->getType().getCanonicalType();

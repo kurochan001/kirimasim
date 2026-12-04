@@ -25,6 +25,7 @@ ffi_type* abiType(char code) {
         case 'c': return std::numeric_limits<char>::is_signed ? &ffi_type_sint8 : &ffi_type_uint8;
         case 'h': return &ffi_type_sint16;
         case 'H': return &ffi_type_uint16;
+        case 'T':
         case 'i': return &ffi_type_sint32;
         case 'I': return &ffi_type_uint32;
         case 'j': return &ffi_type_sint64;
@@ -83,6 +84,7 @@ struct Cell {
             case 'h':
             case 'H': return {integer.operator()<std::uint16_t>()};
             case 'i':
+            case 'T':
             case 'I': return {integer.operator()<std::uint32_t>()};
             case 'j':
             case 'J':

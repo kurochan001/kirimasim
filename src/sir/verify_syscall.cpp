@@ -191,7 +191,7 @@ std::string_view dpiContract(const Operands& values, const Instr& in) {
         return "invalid DPI linkage name";
     const auto& sig = ops[2].text;
     if (sig.empty() || sig.size() % 2 != 1 || sig.front() == 'B' || sig.front() == 'L' ||
-        !dpiType(sig.front(), in.type))
+        !dpiType(sig.front() == 'T' ? 'v' : sig.front(), in.type))
         return "invalid DPI function signature or result";
     const auto count = sig.size() / 2;
     if (ops.size() != count + 3) {

@@ -187,6 +187,10 @@ if(KIRIMASIM_WITH_DPI)
             --kirimasim $<TARGET_FILE:kirimasim> --library $<TARGET_FILE:kirimasim_dpi_scalars>
             --fixture-cc "${CMAKE_C_COMPILER}" --fixture-cxx "${CMAKE_CXX_COMPILER}")
     set_tests_properties(cli/dpi_scalar_calls PROPERTIES LABELS Cli TIMEOUT 180)
+    add_test(NAME cli/dpi_task_calls
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_dpi_task_tests.py
+            --kirimasim $<TARGET_FILE:kirimasim> --library $<TARGET_FILE:kirimasim_dpi_scalars>)
+    set_tests_properties(cli/dpi_task_calls PROPERTIES LABELS Cli TIMEOUT 120)
     add_library(kirimasim_dpi_scopes MODULE dpi_scopes.c)
     target_include_directories(kirimasim_dpi_scopes PRIVATE ${PROJECT_SOURCE_DIR}/src/kernel/include)
     set_target_properties(kirimasim_dpi_scopes PROPERTIES PREFIX "" SUFFIX "${CMAKE_SHARED_LIBRARY_SUFFIX}")

@@ -45,6 +45,32 @@ void fill(const svOpenArrayHandle values) {
     puts("filled 4");
 }
 
+int return_status(int status) { return status; }
+
+int exercise_task(int token, const char* scope, int line_no, int width, const svLogicVecVal* data,
+                  svLogicVecVal* copy, int* count, int* value, const svOpenArrayHandle items) {
+    const char* path = NULL;
+    int line = 0;
+    const char* name = svGetNameFromScope(svGetScope());
+    if (!name || strcmp(name, scope) || !svGetCallerInfo(&path, &line) || !path || line != line_no ||
+        svDimensions(items) != 1 || *value != -token)
+        return 1;
+    for (int i = 0; i < SV_PACKED_DATA_NELEMS(width); ++i) {
+        if (copy[i].aval || copy[i].bval)
+            return 1;
+        copy[i] = data[i];
+    }
+    *count = svSize(items, 1);
+    *value = token + 17;
+    for (int i = svLow(items, 1); i <= svHigh(items, 1); ++i) {
+        int* item = svGetArrElemPtr1(items, i);
+        if (!item || *item != token + i)
+            return 1;
+        *item = token - i;
+    }
+    return 0;
+}
+
 // Identity, input, copy-out and inout are checked separately for every type.
 #define SCALAR_PROBE(name, type)                                                                   \
     type probe_##name(type x, type* out, type* inout) {                                            \
