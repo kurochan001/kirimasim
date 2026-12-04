@@ -182,31 +182,16 @@
    "stdout": "0\n"
   },
   "randc_derived": {
-   "errors": [
-    {
-     "column": 19,
-     "line": 6,
-     "message": "unsupported: randc variable (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "randc_handle": {
-   "errors": [
-    {
-     "column": 19,
-     "line": 6,
-     "message": "unsupported: randc variable (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "randc_member": {
-   "errors": [
-    {
-     "column": 19,
-     "line": 6,
-     "message": "unsupported: randc variable (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "randc_unreached": {
    "errors": [],
@@ -393,5 +378,5 @@
    "stdout": "0\n"
   }
  },
- "generator": "gen_constraint_unsupported_matrix.py@4"
+ "generator": "gen_constraint_unsupported_matrix.py@5"
 }
