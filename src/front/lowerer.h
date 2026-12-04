@@ -748,6 +748,8 @@ public:
     };
     using CoverageLayout = std::vector<CoveragePoint>;
     std::map<const ast::CovergroupType*, CoverageLayout> coverageLayouts_;
+    void automaticCoverageBins(CoveragePoint& point, const ast::CoverpointSymbol& symbol,
+                               std::uint32_t maximum);
     const CoverageLayout& coverageLayout(const ast::CovergroupType& group);
     Val lowerCoverageNew(const ast::NewCovergroupExpression& expression);
     std::optional<Val> lowerCoverageMethod(const ast::CallExpression& call);

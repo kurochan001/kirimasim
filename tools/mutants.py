@@ -3490,6 +3490,12 @@ MUTANTS = [
      "if (i == j) continue;"),
     ("front: unique covers the full array for a slice",
      "src/front/lower_random.cpp", "if (m.slice) {", "if (m.slice && m.path.empty()) {"),
+    ("coverage: automatic bins discard the remainder at the upper end",
+     "src/front/lower_coverage.cpp", "i + 1 == count ? high : next - unit",
+     "i + 1 == count && exactlyEqual(high, next - unit) ? high : next - unit"),
+    ("coverage: automatic signed bins start at zero",
+     "src/front/lower_coverage.cpp", "type.isSigned() ? unit.shl(width - 1) : SVInt(width, 0, false)",
+     "type.isSigned() ? SVInt(width, 0, true) : SVInt(width, 0, false)"),
     # Clause 19.7: same-slot transitions and four-state point guards.
     ("coverage: clocked sampling exchanges posedge and negedge",
      "src/kernel/coverage_clock.cpp", "state.positive ? isPosedge(old, level) : isNegedge(old, level)",

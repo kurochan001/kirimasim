@@ -184,6 +184,34 @@ def check_clocks(exe, work):
     assert 'coverage clock requires an edge' in result.stderr
 
 
+def check_auto_bins(exe, work):
+    # Width three has eight values. A limit of three leaves four values in
+    # the final bin. Two groups of samples cover each bin's lower boundary.
+    source = work / 'auto.sv'
+    template = """module top;
+  logic signed [2:0] datum;
+  covergroup cg;
+    option.per_instance=1;
+    cp: coverpoint datum { option.auto_bin_max=3; }
+  endgroup
+  cg g;
+  initial begin
+    g=new;
+    datum=-4; g.sample(); datum=-3; g.sample(); datum=-2; g.sample();
+    datum=2; g.sample(); datum=3; g.sample(); datum=1; g.sample();
+    datum='x; g.sample(); datum='z; g.sample();
+  end
+endmodule
+"""
+    source.write_text(template)
+    cov = work / 'auto.json'
+    run([exe, '--coverage=' + str(cov), source], work)
+    assert [p['hits'] for p in json.loads(cov.read_text())['points']] == [2, 1, 3]
+    source.write_text(template.replace('[2:0]', '[16:0]').replace('auto_bin_max=3', 'auto_bin_max=65537'))
+    result = run([exe, '--dump-sir=1', source], work, 2)
+    assert 'auto.sv:' in result.stderr and 'automatic coverage bin count outside' in result.stderr
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--kirimasim', type=Path, required=True)
@@ -191,3 +219,4 @@ if __name__ == '__main__':
     with tempfile.TemporaryDirectory(prefix='coverage files ') as tmp:
         check(exe, Path(tmp))
         check_clocks(exe, Path(tmp))
+        check_auto_bins(exe, Path(tmp))

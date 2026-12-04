@@ -9,6 +9,48 @@
 #include <unordered_set>
 
 namespace kirimasim::front {
+void Lowerer::automaticCoverageBins(CoveragePoint& point, const ast::CoverpointSymbol& symbol,
+                                    std::uint32_t maximum) {
+    constexpr std::uint32_t limit = 65536;
+    const auto& type = symbol.getType().getCanonicalType();
+    if (const auto* enumeration = type.as_if<ast::EnumType>()) {
+        for (const auto& member : enumeration->values()) {
+            const auto& value = member.getValue().integer();
+            if (value.hasUnknown())
+                unsupported(member.location, "automatic coverage of an enum with X or Z values");
+            if (point.bins.size() == limit)
+                unsupported(symbol.location, "too many automatic coverage bins");
+            point.bins.push_back({{value, value}});
+        }
+        return;
+    }
+    const auto width = type.getBitWidth();
+    const auto count = width < 32 ? std::min(maximum, std::uint32_t{1} << width) : maximum;
+    if (!count || count > limit)
+        unsupported(symbol.location, "automatic coverage bin count outside 1 to 65536");
+
+    using slang::SVInt;
+    SVInt maximumBits(width, 0, false);
+    maximumBits.setAllOnes();
+    // Divide 2**width without representing it in a source-width integer.
+    // All but the final bin have floor(2**width / count) members.
+    const auto bits = std::max<std::uint32_t>(32, width);
+    const auto last = maximumBits.extend(bits, false);
+    const SVInt divisor(bits, count, false), one(bits, 1, false);
+    auto stride = last / divisor;
+    if (exactlyEqual(last % divisor, divisor - one)) ++stride;
+    stride = stride.resize(width);
+    stride.setSigned(type.isSigned());
+    const SVInt unit(width, 1, type.isSigned());
+    auto low = type.isSigned() ? unit.shl(width - 1) : SVInt(width, 0, false);
+    const auto high = low - unit;
+    for (std::uint32_t i = 0; i < count; ++i) {
+        const auto next = low + stride;
+        point.bins.push_back({{low, i + 1 == count ? high : next - unit}});
+        low = next;
+    }
+}
+
 const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType& group) {
     if (auto it = coverageLayouts_.find(&group); it != coverageLayouts_.end()) return it->second;
     if (!group.getArguments().empty() || group.getBaseGroup())
@@ -30,13 +72,18 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
         return *n;
     };
     CoverageLayout layout;
-    const auto options = [&](CoveragePoint* point, auto list) {
+    std::uint32_t groupMax = 64;
+    const auto options = [&](CoveragePoint* point, auto list, std::uint32_t& autoMax) {
         for (const auto& opt : list) {
             const auto& e = opt.getExpression();
             const auto n = number(e.template as<ast::AssignmentExpression>().right());
             if (!opt.isTypeOption() && !point && opt.getName() == "per_instance" && n == 1)
                 continue;
             if (opt.isTypeOption() && !point && opt.getName() == "strobe" && n == 0) continue;
+            if (!opt.isTypeOption() && opt.getName() == "auto_bin_max" && n <= UINT32_MAX) {
+                autoMax = static_cast<std::uint32_t>(n);
+                continue;
+            }
             if (opt.isTypeOption() || !point || n > UINT32_MAX)
                 unsupported(e.sourceRange.start(), "this coverage option");
             if (opt.getName() == "weight")
@@ -47,20 +94,21 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                 unsupported(e.sourceRange.start(), "this coverpoint or cross option");
         }
     };
-    options(nullptr, group.getBody().options);
+    options(nullptr, group.getBody().options, groupMax);
     if (std::ranges::none_of(group.getBody().options, [](const auto& o) {
             return !o.isTypeOption() && o.getName() == "per_instance";
         }))
         unsupported(group.location, "type-wide covergroup calculation");
     for (const auto& symbol : group.getBody().members()) {
         CoveragePoint item;
+        auto pointMax = groupMax;
         item.symbol = &symbol;
         if (symbol.kind == ast::SymbolKind::Coverpoint) {
             const auto& cp = symbol.as<ast::CoverpointSymbol>();
             item.expression = &cp.getCoverageExpr();
             item.guard = cp.getIffExpr();
             if (!cp.getType().isIntegral()) unsupported(cp.location, "nonintegral coverpoint");
-            options(&item, cp.options);
+            options(&item, cp.options, pointMax);
             for (const auto& bin : cp.membersOfType<ast::CoverageBinSymbol>()) {
                 if (bin.binsKind != ast::CoverageBinSymbol::Bins || bin.isWildcard ||
                     bin.isDefault || bin.getWithExpr() || bin.getSetCoverageExpr() ||
@@ -119,7 +167,7 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                     }
                 }
             }
-            if (item.bins.empty()) unsupported(cp.location, "automatic coverage bins");
+            if (item.bins.empty()) automaticCoverageBins(item, cp, pointMax);
         } else if (symbol.kind == ast::SymbolKind::CoverCross) {
             const auto& cross = symbol.as<ast::CoverCrossSymbol>();
             if (cross.targets.size() != 2) unsupported(cross.location, "cross of this arity");
@@ -134,7 +182,7 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
             };
             item.left = index(cross.targets[0]);
             item.right = index(cross.targets[1]);
-            options(&item, cross.options);
+            options(&item, cross.options, pointMax);
             item.guard = cross.getIffExpr();
         } else
             continue;
