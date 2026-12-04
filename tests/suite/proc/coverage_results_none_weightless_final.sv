@@ -1,0 +1,36 @@
+/*
+:name: coverage_results_none_weightless_final
+:description: $get_coverage read from a final block over two covergroups, one none and one weightless
+:tags: proc coverage
+:type: simulation
+:lrm: 1800-2023 19.7.1 19.9 19.11
+:oracle: spec
+:spec_check: ai
+:fourstate: no
+:nondeterministic: no
+:generator: gen_coverage_results_matrix.py@1
+:top_module: top
+:expected_stdout: @coverage_results_none_weightless_final.expected
+*/
+module top;
+  bit [1:0] d;
+  covergroup ca;
+    p: coverpoint d { bins lo = {0}; bins hi = {1}; }
+  endgroup
+  ca ca_h;
+  covergroup cb;
+    type_option.weight = 0;
+    p: coverpoint d { bins lo = {0}; bins hi = {1}; }
+  endgroup
+  cb cb_h;
+  initial begin
+    $display("%.2f", $get_coverage());
+    ca_h = new;
+    cb_h = new;
+    d = 0;
+    cb_h.sample();
+    d = 1;
+    cb_h.sample();
+  end
+  final $display("%.2f", $get_coverage());
+endmodule

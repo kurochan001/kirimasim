@@ -11007,7 +11007,9 @@ private:
             case SysTask::CoveragePercent:
             case SysTask::CoverageCount:
             case SysTask::CoverageTypePercent:
-            case SysTask::CoverageTypeCount: return coverageCall(f, p, in, task);
+            case SysTask::CoverageTypeCount:
+            case SysTask::CoverageOverall:
+            case SysTask::CoverageDatabase: return coverageCall(f, p, in, task);
             case SysTask::DpiCall: return dpiCall(f, p, in, info, steps);
             case SysTask::ForeignCall: {
                 const auto site = static_cast<std::uint32_t>(value(ops[3]).a);

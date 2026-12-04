@@ -1462,6 +1462,11 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
                     div *= 10;
                 return sys(rt, {constant(sir::u2(64), div).op});
             }
+            // The overall coverage (19.9; ASSERTION_COVERAGE_SPEC, "Results
+            // of P5.5").
+            if (name == "$get_coverage" && args.empty())
+                return coerce(emit(Op::Syscall, real, {Operand::str("$coverage.overall")}, sl), rt,
+                              sl);
             if (among(name, kRealMath1) && args.size() == 1) return sys(rt, {arg(0, real).op});
             if (among(name, kRealMath2) && args.size() == 2)
                 return sys(rt, {arg(0, real).op, arg(1, real).op});

@@ -5,6 +5,17 @@ bool coverageCall(Frame& f, const sir::Process& process, const sir::Instr& in, S
     const auto& ops = in.operands;
     auto& coverage = context_.coverage();
     const auto arg = [&](std::size_t n) { return value(ops[n]).a; };
+    // $get_coverage and $set_coverage_db_name (ASSERTION_COVERAGE_SPEC,
+    // "Results of P5.5").
+    if (task == SysTask::CoverageOverall) {
+        if (in.result != sir::kNone)
+            temp(in.result) = {std::bit_cast<std::uint64_t>(coverage.overall()), 0};
+        return true;
+    }
+    if (task == SysTask::CoverageDatabase) {
+        coverage.setDatabase(std::string(strings_.get(arg(1))));
+        return true;
+    }
     if (task == SysTask::CoverageNew) {
         const sir::CoverageConstructorLayout layout(ops);
         const bool owned = layout.name == 2;

@@ -1,0 +1,36 @@
+/*
+:name: coverage_results_half_rewritten_initial
+:description: $get_coverage read from an initial block over two covergroups, one half and one rewritten
+:tags: proc coverage
+:type: simulation
+:lrm: 1800-2023 19.7.1 19.9 19.11
+:oracle: spec
+:spec_check: ai
+:fourstate: no
+:nondeterministic: no
+:generator: gen_coverage_results_matrix.py@1
+:top_module: top
+:expected_stdout: @coverage_results_half_rewritten_initial.expected
+*/
+module top;
+  bit [1:0] d;
+  covergroup ca;
+    p: coverpoint d { bins lo = {0}; bins hi = {1}; }
+  endgroup
+  ca ca_h;
+  covergroup cb;
+    p: coverpoint d { bins lo = {0}; bins hi = {1}; }
+  endgroup
+  cb cb_h;
+  initial begin
+    $display("%.2f", $get_coverage());
+    ca_h = new;
+    d = 0;
+    ca_h.sample();
+    cb_h = new;
+    d = 0;
+    cb_h.sample();
+    cb::type_option.weight = 2;
+    $display("%.2f", $get_coverage());
+  end
+endmodule

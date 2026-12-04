@@ -3899,6 +3899,15 @@ private:
                         if (!kind || !u32(1) || !u32(2) || !isValue(4) || ty(4) != want ||
                             (set ? in.type != voidType() : in.type != want))
                             bad("invalid coverage type option");
+                    } else if (name == "$coverage.overall") {
+                        // $get_coverage (ASSERTION_COVERAGE_SPEC, "Results of P5.5").
+                        if (ops.size() != 1 || in.type.kind != TypeKind::Real)
+                            bad("invalid overall coverage query");
+                    } else if (name == "$coverage.database") {
+                        // $set_coverage_db_name: one string, void.
+                        if (ops.size() != 2 || !isValue(1) || ty(1) != Type{TypeKind::String} ||
+                            in.type != voidType())
+                            bad("invalid coverage file name");
                     } else if (!val(1, u2(64)))
                         bad("coverage method needs an instance");
                     else if (name == "$coverage.option" || name == "$coverage.set_option") {

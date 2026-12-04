@@ -273,6 +273,53 @@ TEST(CoverageKernel, TypeScoresFollowTheWeights) {
     EXPECT_DOUBLE_EQ(scoreOf(coverage.typeScore(1, UINT32_MAX)).percentage, 0.0);
 }
 
+// 19.9, 19.11: $get_coverage weighs the type coverage of each declaration
+// with an instance by its group type weight; a zero denominator leaves a
+// declaration out, and with nothing left, or every weight 0, it is 100.
+TEST(CoverageKernel, OverallCoverageWeighsTheConstructedDeclarations) {
+    k::Coverage coverage;
+    EXPECT_DOUBLE_EQ(coverage.overall(), 100.0);
+    const auto a = typeOf(
+        coverage.define({point(2)}, {}, "top.a", k::Coverage::Declaration{0, 1, false, false}));
+    const auto b = typeOf(
+        coverage.define({point(2)}, {}, "top.b", k::Coverage::Declaration{1, 1, false, false, 3}));
+    ASSERT_NE(typeOf(coverage.define({point(2)}, {}, "top.never",
+                                     k::Coverage::Declaration{2, 1, false, false})),
+              UINT32_MAX);
+    // Declared but not constructed: no part.
+    EXPECT_DOUBLE_EQ(coverage.overall(), 100.0);
+    const auto ha = handleOf(coverage.construct(a));
+    EXPECT_DOUBLE_EQ(coverage.overall(), 0.0);
+    const std::vector<std::uint32_t> low{0}, high{1};
+    ASSERT_TRUE(coverage.sample(ha, std::vector{sampleOf(low)}).valid);
+    EXPECT_DOUBLE_EQ(coverage.overall(), 50.0);
+    const auto hb = handleOf(coverage.construct(b));
+    // (1 * 50 + 3 * 0) / 4.
+    EXPECT_DOUBLE_EQ(coverage.overall(), 12.5);
+    ASSERT_TRUE(coverage.sample(hb, std::vector{sampleOf(low)}).valid);
+    ASSERT_TRUE(coverage.sample(hb, std::vector{sampleOf(high)}).valid);
+    EXPECT_DOUBLE_EQ(coverage.overall(), 87.5);
+    // A type weight written later counts.
+    EXPECT_TRUE(coverage.setTypeOption(1, UINT32_MAX, k::CoverageTypeOption::Weight, 1));
+    EXPECT_DOUBLE_EQ(coverage.overall(), 75.0);
+    // A declaration whose items all weigh 0 has a zero denominator.
+    EXPECT_TRUE(coverage.setOption(hb, 0, k::CoverageOption::Weight, 0));
+    EXPECT_DOUBLE_EQ(coverage.overall(), 50.0);
+    EXPECT_TRUE(coverage.setTypeOption(0, UINT32_MAX, k::CoverageTypeOption::Weight, 0));
+    EXPECT_DOUBLE_EQ(coverage.overall(), 100.0);
+}
+
+// $set_coverage_db_name: the last name given, and an empty one for none.
+TEST(CoverageKernel, TheDatabaseNameIsTheLastGiven) {
+    k::Coverage coverage;
+    EXPECT_EQ(coverage.database(), "");
+    coverage.setDatabase("first.json");
+    coverage.setDatabase("second.json");
+    EXPECT_EQ(coverage.database(), "second.json");
+    coverage.setDatabase("");
+    EXPECT_EQ(coverage.database(), "");
+}
+
 // 19.8: a point stopped by its own stop() is not sampled, nor a cross of
 // it; start() samples it again.
 TEST(CoverageKernel, StoppedItemsAreNotSampled) {

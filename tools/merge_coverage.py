@@ -139,11 +139,11 @@ def read(path):
     try:
         with path.open(encoding='utf-8') as stream:
             doc = json.load(stream, object_pairs_hook=unique_members)
-        fields(doc, 'schema definitions design instances points unmeasured')
+        fields(doc, 'schema definitions design instances points unmeasured directives')
         require(doc['schema'] == SCHEMA and doc['definitions'] == VERSION, 'incompatible coverage definitions')
         require(isinstance(doc['design'], str) and re.fullmatch('[0-9a-f]{64}', doc['design']),
                 'invalid design identity')
-        require(all(type(doc[key]) is list for key in ('unmeasured', 'instances', 'points')),
+        require(all(type(doc[key]) is list for key in ('unmeasured', 'instances', 'points', 'directives')),
                 'invalid functional coverage arrays')
         instances = {}
         for row in doc['instances']:
@@ -196,20 +196,48 @@ def read(path):
             require(ordinal >= item.definition.bins and ordinal not in item.defaults,
                     'duplicate or misplaced default bin')
             item.defaults[ordinal] = uint(row['hits'], U64)
-        return doc['design'], instances
+        return doc['design'], instances, directives(doc['directives'])
     except (ValueError, RecursionError) as error:
         raise ValueError(f'{path}: {error}') from error
+
+
+# The counts of each kind of cover statement (16.14.3).
+COVER_COUNTS = {'cover-property': ('attempts', 'successes', 'vacuous'),
+                'cover-sequence': ('attempts', 'matches')}
+
+
+def directives(rows):
+    """The rows of cover statements, by name and source: kind and counts."""
+    result = {}
+    for row in rows:
+        require(type(row) is dict and row.get('kind') in COVER_COUNTS, 'invalid cover statement')
+        counts = COVER_COUNTS[row['kind']]
+        fields(row, 'kind name source ' + ' '.join(counts))
+        require(isinstance(row['name'], str) and row['name'], 'invalid cover statement name')
+        source = row['source']
+        require(type(source) is list and len(source) == 3, 'invalid cover statement source')
+        key = (row['name'], tuple(uint(n) for n in source))
+        require(key not in result, 'duplicate cover statement')
+        result[key] = (row['kind'], [uint(row[name], U64) for name in counts])
+    return result
 
 
 def merge(paths):
     design = None
     catalogs = {}
     totals = {}
+    covers = {}
     for path in paths:
-        incoming, instances = read(path)
+        incoming, instances, rows = read(path)
         if design is None:
             design = incoming
         require(design == incoming, f'{path}: incompatible design identity')
+        # The union of cover statements; one absent from a file adds zero.
+        for key, (kind, counts) in rows.items():
+            have = covers.setdefault(key, (kind, [0] * len(counts)))
+            require(have[0] == kind, f'{path}: incompatible cover statement')
+            for i, count in enumerate(counts):
+                have[1][i] = uint(have[1][i] + count, U64)
         for key, instance in instances.items():
             # Each instance has its own bins and options (19.3, 19.7).
             catalog = instance.catalog()
@@ -224,7 +252,11 @@ def merge(paths):
                 extra = totals[key].items[point].defaults
                 for ordinal, count in item.defaults.items():
                     extra[ordinal] = uint(extra[ordinal] + count, U64)
-    result = dict(schema=SCHEMA, definitions=VERSION, design=design, instances=[], points=[], unmeasured=[])
+    result = dict(schema=SCHEMA, definitions=VERSION, design=design, instances=[], points=[], unmeasured=[],
+                  directives=[])
+    for (name, source), (kind, counts) in sorted(covers.items()):
+        result['directives'].append(dict(kind=kind, name=name, source=list(source),
+                                         **dict(zip(COVER_COUNTS[kind], counts))))
     for key, instance in sorted(totals.items()):
         entry = dict(id=key, type=instance.name, items=instance.count, percentage=instance.percentage())
         if not instance.weight:

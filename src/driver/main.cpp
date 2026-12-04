@@ -1081,11 +1081,15 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
     const auto result = kirimasim::vm::run(*verified, context, run);
     report.reason = result.reason;
     if (result.reason == k::EndReason::Internal) report.remember("internal", result.error);
-    if (!o.coverageFile.empty()) {
-        const auto error =
-            kirimasim::driver::writeCoverage(o.coverageFile, *verified, context.coverage());
+    // --coverage, or else the name the design gave with $set_coverage_db_name
+    // (ASSERTION_COVERAGE_SPEC, "Results of P5.5").
+    const auto coverageFile =
+        o.coverageFile.empty() ? context.coverage().database() : o.coverageFile;
+    if (!coverageFile.empty()) {
+        const auto error = kirimasim::driver::writeCoverage(
+            coverageFile, *verified, context.coverage(), context.scheduler().coverResults());
         if (error.empty())
-            report.coveragePath = o.coverageFile;
+            report.coveragePath = coverageFile;
         else {
             report.error("%s", error.c_str());
             report.coverageWriteFailed = true;

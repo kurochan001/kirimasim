@@ -32,7 +32,8 @@ void writeIndices(std::ostream& out, const std::array<T, N>& indices) {
 }  // namespace
 
 std::string writeCoverage(const std::string& path, const sir::VerifiedDesign& design,
-                          const kernel::Coverage& coverage) {
+                          const kernel::Coverage& coverage,
+                          std::span<const kernel::CoverResult> covers) {
     const auto text = sir::print1WithSourceOrdinals(design);
     if (!text) return "cannot fingerprint the coverage design";
     std::string digest;
@@ -124,6 +125,23 @@ std::string writeCoverage(const std::string& path, const sir::VerifiedDesign& de
     writeItems(false);
     out << "],\"unmeasured\":[";
     writeItems(true);
+    // Cover statements (16.14.3; "Results of P5.5"), as the scheduler
+    // orders them.
+    out << "],\"directives\":[";
+    for (std::size_t i = 0; i < covers.size(); ++i) {
+        const auto& cover = covers[i];
+        if (i) out << ',';
+        out << "{\"kind\":\"" << (cover.sequence ? "cover-sequence" : "cover-property")
+            << "\",\"name\":" << quotedText(cover.name) << ",\"source\":";
+        writeIndices(out, cover.source);
+        out << ",\"attempts\":" << cover.counts.attempts;
+        if (cover.sequence)
+            out << ",\"matches\":" << cover.counts.successes;
+        else
+            out << ",\"successes\":" << cover.counts.successes
+                << ",\"vacuous\":" << cover.counts.vacuous;
+        out << '}';
+    }
     out << "]}\n";
     if (!out || !writeReportFile(path, std::move(out).str()))
         return "cannot write coverage file " + path;

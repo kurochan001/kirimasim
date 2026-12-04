@@ -618,7 +618,9 @@ covergroup の `sample()` で整数ビンと coverpoint の cross を集計で�
 
 covergroup は、`covergroup cg @(posedge clk iff en or done);` のように任意のイベント制御で採取できます。式のエッジ、`iff`、`or`、名前付きイベント、クロッキングブロックを使えます。イベントが起きた瞬間に、それを起こしたプロセスが `sample()` を呼んだかのように採取します。covergroup は `covergroup cg(ref int v, input int lo);` のように `input` と `ref` の引数を取れます。coverpoint とガードはどの引数も読め、ビン、`with` 節、集合の式は実引数が定数の `input` の引数を読み、構築ごとに自分のビンを配置します。`start()` と `stop()` はグループだけでなく点やクロスにも使え、`set_inst_name()` はインスタンスに名前を付けます。19.7 のオプション（`weight`、`goal`、`at_least`、`comment`、`name`、`auto_bin_max`、`detect_overlap`、`cross_num_print_missing`、`cross_retain_auto_bins`、`per_instance`、`get_inst_coverage`）は `g.option.at_least = 2;` や `g.cp.option.weight = 0;` のようにインスタンスごとに読み書きでき、型のオプション `weight`、`goal`、`comment`、`merge_instances` は `cg::cp::type_option.weight` のように使えます。`detect_overlap = 1` は値を共有する値のビンを警告します。カバレッジのファイルは各インスタンスの現在の `at_least` と `weight` を記録し、`name`、`goal`、`comment`、`cross_num_print_missing` は既定値と異なるときに記録します。`type_option.strobe = 1`、`distribute_first = 1`、ブロックのイベント（`@@`）、ほかの covergroup を拡張する covergroup には対応していません。
 
-同じ設計の複数回の結果は `python3 tools/merge_coverage.py -o total.json run1.json run2.json` で合算します。同じビンのヒット数を足してから、各ビンのしきい値と coverpoint・cross の重みを使って達成率を計算します。[カバレッジ仕様](spec/ASSERTION_COVERAGE_SPEC.ja.md)
+`$get_coverage()` は、インスタンスを持つ covergroup 宣言全体のカバレッジを、その `type_option.weight` で重み付けして返します。`$set_coverage_db_name("file.json")` は、`--coverage` を与えないときにカバレッジのファイルに名前を付けます。最後に与えた名前が使われ、空の名前ではファイルを書きません。カバレッジのファイルは、並行の `cover property` と `cover sequence` の各文も配列 `directives` に記録し、試行の数と、成功と空成功の数、またはマッチの数を持ちます。`$load_coverage_db` には対応していません。
+
+同じ設計の複数回の結果は `python3 tools/merge_coverage.py -o total.json run1.json run2.json` で合算します。同じビンのヒット数と同じ cover 文の数を足してから、各ビンのしきい値と coverpoint・cross の重みを使って達成率を計算します。[カバレッジ仕様](spec/ASSERTION_COVERAGE_SPEC.ja.md)
 
 ## コマンドの実行例
 

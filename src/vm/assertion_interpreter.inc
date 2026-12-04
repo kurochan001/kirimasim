@@ -276,6 +276,8 @@ bool bindProperty(Frame& frame, const sir::Instr& site) {
     binding.program = std::move(*nodes);
     binding.matches = program->sequence;
     binding.name = d_.processes[frame.process.index()].name;
+    binding.cover = ops[3].text == "cover";
+    binding.source = {site.loc.file, site.loc.line, site.loc.column};
     binding.disable = ops[5].kind == Operand::Kind::Subroutine;
     binding.passAction = ops[6].kind == Operand::Kind::Subroutine;
     binding.failAction = ops[7].kind == Operand::Kind::Subroutine;

@@ -866,6 +866,26 @@ CoverageScore Coverage::zeroDenominator(const Definition& type, std::uint32_t it
     return CoverageScore{0, 0, typeWeight(type, item) == 0 ? 100.0 : 0.0};
 }
 
+double Coverage::overall() const {
+    // Each declaration with an instance counts with its group type weight; a
+    // zero denominator leaves it out, and with nothing left, or every weight
+    // 0, the result is 100 (19.11).
+    double sum = 0, weights = 0;
+    for (const auto& entry : declared_) {
+        const auto declaration = entry.first;
+        const auto score = typeScore(declaration, UINT32_MAX);
+        if (!score || !score->total) continue;
+        const auto type = std::ranges::find_if(types_, [&](const Definition& t) {
+            return t.declaration && t.declaration->ordinal == declaration;
+        });
+        if (type == types_.end()) continue;
+        const auto weight = static_cast<double>(typeWeight(*type, UINT32_MAX));
+        sum += weight * score->percentage;
+        weights += weight;
+    }
+    return weights == 0 ? 100.0 : sum / weights;
+}
+
 std::optional<CoverageScore> Coverage::typeScore(std::uint32_t declaration,
                                                  std::uint32_t item) const {
     CoverageScore result;

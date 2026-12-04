@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <string>
+#include <tuple>
 #include <utility>
 
 #include "kirimasim/kernel/edge.h"
@@ -71,7 +72,14 @@ void Scheduler::removeProperty(std::uint32_t id) {
         --monitorSlot_[slot.index()];
         subscriptions_[slot.index()].changeObservers();
     }
-    state.binding = {};
+    // What names a cover statement stays for the coverage file; the
+    // callbacks go with the interpreter that bound them.
+    PropertyBinding kept;
+    kept.name = std::move(state.binding.name);
+    kept.cover = state.binding.cover;
+    kept.source = state.binding.source;
+    kept.matches = state.binding.matches;
+    state.binding = std::move(kept);
     if (state.engine) {
         state.counts.pendingAtRemoval = state.engine->live();
         state.counts.residualsPeak = state.engine->residualsPeak();
@@ -84,6 +92,16 @@ std::uint64_t Scheduler::pendingPropertyAttempts() const {
     for (const auto& property : properties_)
         pending += property.engine ? property.engine->live() : property.counts.pendingAtRemoval;
     return pending;
+}
+
+std::vector<CoverResult> Scheduler::coverResults() const {
+    std::vector<CoverResult> covers;
+    for (const auto& property : properties_)
+        if (property.binding.cover)
+            covers.push_back({property.binding.name, property.binding.source,
+                              property.binding.matches, property.counts});
+    std::ranges::sort(covers, {}, [](const CoverResult& c) { return std::tie(c.name, c.source); });
+    return covers;
 }
 
 void Scheduler::publishPropertyCounts() {

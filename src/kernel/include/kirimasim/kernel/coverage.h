@@ -271,6 +271,13 @@ public:
                        std::int32_t);
     void setTypeTextOption(std::uint32_t declaration, std::uint32_t item, CoverageTypeOption,
                            std::string);
+    /// $get_coverage (19.9, 19.11; ASSERTION_COVERAGE_SPEC, "Results of
+    /// P5.5"): the type coverage of the declarations constructed so far,
+    /// weighted by their group type weights.
+    double overall() const;
+    /// The name $set_coverage_db_name gives the coverage file; empty for none.
+    const std::string& database() const { return database_; }
+    void setDatabase(std::string name) { database_ = std::move(name); }
 
 private:
     /// The bins each tuple of a cross with bins of its own takes: `start`
@@ -346,6 +353,7 @@ private:
         typeNumbers_;
     std::map<std::tuple<std::uint32_t, std::uint32_t, CoverageTypeOption>, std::string> typeTexts_;
     std::vector<Instance> instances_;
+    std::string database_;
 };
 
 }  // namespace kirimasim::kernel

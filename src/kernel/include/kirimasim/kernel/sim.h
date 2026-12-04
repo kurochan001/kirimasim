@@ -253,7 +253,11 @@ struct PropertyBinding {
     std::vector<PropertyNode> program;
     bool matches = false, disable = false, passAction = false, failAction = false;
     std::uint32_t site = UINT32_MAX;  ///< Its assertion site, or none.
-    std::string name;                 ///< For diagnostics.
+    std::string name;                 ///< For diagnostics and the coverage file.
+    /// A cover statement (16.14.3), with the source table index, line and
+    /// column of the statement for the coverage file.
+    bool cover = false;
+    std::array<std::uint32_t, 3> source{};
     void* frame = nullptr;
     bool (*test)(void*, std::uint32_t) = nullptr;
     void (*action)(void*, bool) = nullptr;
@@ -292,6 +296,15 @@ struct PropertyCounts {
     std::uint64_t pendingAtRemoval = 0;
     /// The most distinct residuals of its live attempts after one event.
     std::uint64_t residualsPeak = 0;
+};
+/// The counts of a concurrent cover statement (16.14.3; ASSERTION_COVERAGE_SPEC,
+/// "Results of P5.5"): `sequence` for `cover sequence`, whose successes are
+/// its matches.
+struct CoverResult {
+    std::string_view name;
+    std::array<std::uint32_t, 3> source{};
+    bool sequence = false;
+    PropertyCounts counts;
 };
 struct SampleHistory {
     WaitItem clock;
@@ -403,6 +416,8 @@ public:
     std::optional<std::uint32_t> addProperty(PropertyBinding);
     void removeProperty(std::uint32_t);
     [[nodiscard]] std::uint64_t pendingPropertyAttempts() const;
+    /// The cover statements bound so far, ordered by name, then source.
+    [[nodiscard]] std::vector<CoverResult> coverResults() const;
     ClockingError addClockingBlock(WaitItem clock, EventId event,
                                    std::span<const ClockingInput> inputs) noexcept;
 

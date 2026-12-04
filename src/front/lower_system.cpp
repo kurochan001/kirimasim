@@ -553,8 +553,15 @@ void Lowerer::lowerSystemTask(const ast::CallExpression& call) {
     if (name == "$fopen" || name == "$fgets" || name == "$fgetc" || name == "$ungetc" ||
         name == "$fread" || name == "$ftell" || name == "$fseek" || name == "$rewind" ||
         name == "$feof" || name == "$ferror" || name == "$random" || name.starts_with("$dist_") ||
-        name == "$urandom" || name == "$urandom_range") {
+        name == "$urandom" || name == "$urandom_range" || name == "$get_coverage") {
         (void)lowerExpr(call);  // its value unused
+        return;
+    }
+    if (name == "$set_coverage_db_name" && args.size() == 1) {
+        // It names the coverage file (ASSERTION_COVERAGE_SPEC, "Results of
+        // P5.5"); an integral name is read as a string, as $fopen reads one.
+        const auto file = coerce(lowerExpr(*args[0]), Type{sir::TypeKind::String, 0}, sl);
+        emitVoid(Op::Syscall, {Operand::str("$coverage.database"), file.op}, sl);
         return;
     }
     if (name == "$monitoron" || name == "$monitoroff") {
