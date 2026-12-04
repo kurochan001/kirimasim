@@ -37,6 +37,26 @@ void excludeCoverageValues(std::vector<CoverageBin>& bins, std::span<const Cover
 /// order. Wildcard patterns and exact values follow, unchanged.
 std::vector<CoverageRange> mergeCoverageRanges(std::span<const CoverageRange> ranges);
 
+/// The lowest or highest value of an integral type of `width` bits, which a
+/// `$` bound of a coverage range stands for (11.4.13, 19.5.1).
+slang::SVInt coverageTypeLimit(std::uint32_t width, bool isSigned, bool highest);
+/// The value a bins element b gives a point of `width` bits (19.5.7): b cast
+/// to the point's type, or nothing when it takes no part, with a warning:
+/// when b is negative and the point unsigned, when the cast changes b under
+/// == (both signed compare as signed, otherwise both zero-extended), or when
+/// b has x or z bits and the point is two-state. A value with x or z that the
+/// cast keeps is matched by case equality (19.5.4; UNSPECIFIED_BEHAVIOR L12).
+std::optional<slang::SVInt> resolveCoverageValue(const slang::SVInt& b, std::uint32_t width,
+                                                 bool isSigned, bool fourState);
+/// The part of the range [low, high], each bound read with its own type,
+/// that the point's type holds (19.5.7): nothing when a bound has x or z or
+/// no value of the range is held, and nothing for a range whose left bound
+/// is the greater, which is empty (11.4.13). `narrowed` is set when values
+/// of the range are left out.
+std::optional<CoverageRange> resolveCoverageRange(const slang::SVInt& low, const slang::SVInt& high,
+                                                  std::uint32_t width, bool isSigned,
+                                                  bool& narrowed);
+
 /// The known values of a type of 1 to 64 bits that none of the ranges takes,
 /// in increasing order, or nothing if there are more than `limit` of them.
 std::optional<std::vector<slang::SVInt>> coverageComplement(std::span<const CoverageRange> ranges,

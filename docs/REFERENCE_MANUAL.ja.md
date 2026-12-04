@@ -612,7 +612,7 @@ covergroup の `sample()` で整数ビンと二つの coverpoint の cross を�
 
 整数の `wildcard bins` は、パターンの X・Z・? の位置で 0 または 1 に一致します。X・Z を含む標本はワイルドカードビンにヒットしません。`ignore_bins` と `illegal_bins` の値は通常ビンとクロスから除きます。採取中に禁止値が一致すると、その標本のカウンタを増やす前にビン名を報告し、終了コード 2 を返します。
 
-ビンは、点のほかのビンが宣言しない既知の値を数える `default` やその配列にできます。値を `with` 節や集合の式（どちらも展開時に評価します）から取ること、採取時に `iff` の条件を読むこと、X・Z を含む値（同じビットとだけ一致します）を書くこともできます。遷移のビンは、`=>` でつないだ標本の列を数えます。`[*m:n]`・`[->m:n]`・`[=m:n]` の繰り返し、選択肢、遷移のビンの配列、遷移の `ignore_bins` と `illegal_bins`、`default sequence` を使えます。遷移は `stop()` をまたがず、点の `iff` が退けた標本では元のまま残ります。default のビンと `default sequence` は割合に入らず、カバレッジのファイルには `coverpoint-default-bin` の行として載ります。default と遷移のビンは 64 ビット以下の coverpoint を要します。
+ビンは、点のほかのビンが宣言しない既知の値を数える `default` やその配列にできます。値を `with` 節や集合の式（どちらも展開時に評価します）から取ること、採取時に `iff` の条件を読むこと、X・Z を含む値（同じビットとだけ一致します）を書くこともできます。遷移のビンは、`=>` でつないだ標本の列を数えます。`[*m:n]`・`[->m:n]`・`[=m:n]` の繰り返し、選択肢、遷移のビンの配列、遷移の `ignore_bins` と `illegal_bins`、`default sequence` を使えます。遷移は `stop()` をまたがず、点の `iff` が退けた標本では元のまま残ります。default のビンと `default sequence` は割合に入らず、カバレッジのファイルには `coverpoint-default-bin` の行として載ります。default と遷移のビンは 64 ビット以下の coverpoint を要します。coverpoint の型が持てないビンの値（符号なしの点での負の値、型が変えてしまう値、2 値の点での X・Z を含む値）は、「(19.5.7)」で終わる警告を出してビンに加わりません。範囲は型が持つ値だけを残し、端の `$` は型の最小か最大の値を表します。
 
 同じ設計の複数回の結果は `python3 tools/merge_coverage.py -o total.json run1.json run2.json` で合算します。同じビンのヒット数を足してから、各ビンのしきい値と coverpoint・cross の重みを使って達成率を計算します。[カバレッジ仕様](spec/ASSERTION_COVERAGE_SPEC.ja.md)
 

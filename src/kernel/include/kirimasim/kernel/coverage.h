@@ -85,7 +85,7 @@ struct CoverageItem {
     std::array<std::uint32_t, 3> source{};
     std::uint32_t typeWeight = 1;
     /// The bins the kernel matches against the sampled value, which has
-    /// this width and signedness.
+    /// this width and, when a range orders it (ordered()), this signedness.
     std::uint32_t width = 0;
     bool isSigned = false;
     std::vector<std::vector<CoverageRange>> sets;
@@ -94,6 +94,8 @@ struct CoverageItem {
     std::uint32_t guards = 0;
     bool operator==(const CoverageItem&) const = default;
     bool matchesValues() const { return !transitions.empty() || !defaults.empty(); }
+    /// Whether some range of the item orders values by their numbers.
+    bool ordered() const;
     std::uint32_t countedTransitions() const;
     std::uint32_t defaultCounters() const;
 };

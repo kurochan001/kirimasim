@@ -68,8 +68,9 @@ bool Scheduler::addCoverageClock(Coverage::Handle handle, CoverageRead clock, bo
             return false;
         if (declared.matchesValues() &&
             (item.subject.width > 64 ||
-             (declared.width && (declared.width != item.subject.width ||
-                                 declared.isSigned != item.subject.isSigned))))
+             (declared.width &&
+              (declared.width != item.subject.width ||
+               (declared.ordered() && declared.isSigned != item.subject.isSigned)))))
             return false;
         for (const auto* bins : {&item.bins, &item.illegal})
             for (const auto& bin : *bins)

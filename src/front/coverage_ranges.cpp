@@ -205,4 +205,74 @@ std::optional<std::vector<SVInt>> coverageComplement(std::span<const CoverageRan
     if (!done && !visit(next, order.top())) return std::nullopt;
     return values;
 }
+namespace {
+// v resized to `width` bits: truncated, or extended by its sign if `sign`.
+SVInt resized(const SVInt& v, std::uint32_t width, bool sign) {
+    if (v.getBitWidth() > width) return v.trunc(width);
+    if (v.getBitWidth() < width) return v.extend(width, sign);
+    return v;
+}
+}  // namespace
+
+SVInt coverageTypeLimit(std::uint32_t width, bool isSigned, bool highest) {
+    if (!isSigned) {
+        SVInt v(width, 0, false);
+        if (highest) v.setAllOnes();
+        return v;
+    }
+    const auto lowest = SVInt(width, 1, true).shl(width - 1);
+    return highest ? lowest - SVInt(width, 1, true) : lowest;
+}
+
+std::optional<SVInt> resolveCoverageValue(const SVInt& b, std::uint32_t width, bool isSigned,
+                                          bool fourState) {
+    if (!b.hasUnknown() && !isSigned && b.isSigned() && b.isNegative()) return std::nullopt;
+    auto cast = resized(b, width, b.isSigned());
+    cast.setSigned(isSigned);
+    const bool both = isSigned && b.isSigned();
+    const auto common = std::max<std::uint32_t>(width, b.getBitWidth());
+    if (!exactlyEqual(resized(cast, common, both), resized(b, common, both))) return std::nullopt;
+    if (cast.hasUnknown() && !fourState) return std::nullopt;
+    return cast;
+}
+
+std::optional<CoverageRange> resolveCoverageRange(const SVInt& low, const SVInt& high,
+                                                  std::uint32_t width, bool isSigned,
+                                                  bool& narrowed) {
+    narrowed = false;
+    if (low.hasUnknown() || high.hasUnknown()) {
+        narrowed = true;
+        return std::nullopt;
+    }
+    // Every bound and the limits of the type as signed numbers wide enough
+    // to hold them all.
+    const auto common = std::max({width, low.getBitWidth(), high.getBitWidth()}) + std::uint32_t{2};
+    const auto wide = [&](const SVInt& v, bool sign) {
+        auto r = resized(v, common, sign);
+        r.setSigned(true);
+        return r;
+    };
+    auto lo = wide(low, low.isSigned()), hi = wide(high, high.isSigned());
+    // A range whose left bound is the greater is empty (11.4.13).
+    if (bool(hi < lo)) return std::nullopt;
+    const auto first = wide(coverageTypeLimit(width, isSigned, false), isSigned);
+    const auto last = wide(coverageTypeLimit(width, isSigned, true), isSigned);
+    if (bool(lo < first)) {
+        lo = first;
+        narrowed = true;
+    }
+    if (bool(hi > last)) {
+        hi = last;
+        narrowed = true;
+    }
+    if (bool(hi < lo)) {
+        narrowed = true;
+        return std::nullopt;
+    }
+    auto a = lo.trunc(width), z = hi.trunc(width);
+    a.setSigned(isSigned);
+    z.setSigned(isSigned);
+    return CoverageRange{std::move(a), std::move(z)};
+}
+
 }  // namespace kirimasim::front

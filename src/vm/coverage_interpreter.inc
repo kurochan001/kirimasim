@@ -53,6 +53,7 @@ bool coverageCall(const sir::Process& process, const sir::Instr& in, SysTask tas
                         kernel::CoverageItem::Cross{static_cast<std::uint32_t>(arg(i + 3)),
                                                     static_cast<std::uint32_t>(arg(i + 4))};
                 const auto& groups = record.groups;
+                bool ordered = false;
                 const auto ranges = [&](const sir::CoverageRangeList& list) {
                     std::vector<kernel::CoverageRange> out;
                     for (const auto& range : list) {
@@ -60,10 +61,13 @@ bool coverageCall(const sir::Process& process, const sir::Instr& in, SysTask tas
                         r.kind = static_cast<kernel::CoverageRange::Kind>(range.kind);
                         r.low = value(*range.low);
                         r.high = range.high ? value(*range.high) : r.low;
-                        if (range.kind == sir::CoverageRangeOperands::Kind::Range && !item.width) {
-                            const auto type = typeOf(*range.low);
-                            item.width = type.width;
+                        // Every bound has the width of the sampled value; an
+                        // ordered range also has its signedness.
+                        const auto type = typeOf(*range.low);
+                        if (!item.width) item.width = type.width;
+                        if (range.kind == sir::CoverageRangeOperands::Kind::Range && !ordered) {
                             item.isSigned = sir::isSigned(type);
+                            ordered = true;
                         }
                     }
                     return out;

@@ -27,6 +27,17 @@ bool coverageMatches(std::span<const CoverageRange> ranges, W4 value, unsigned w
     });
 }
 
+bool CoverageItem::ordered() const {
+    const auto any = [](const std::vector<CoverageRange>& set) {
+        return std::ranges::any_of(
+            set, [](const CoverageRange& r) { return r.kind == CoverageRange::Kind::Range; });
+    };
+    return std::ranges::any_of(sets, any) ||
+           std::ranges::any_of(defaults, [&](const CoverageDefault& d) {
+               return std::ranges::any_of(d.sets, any);
+           });
+}
+
 std::uint32_t CoverageItem::countedTransitions() const {
     return static_cast<std::uint32_t>(std::ranges::count(
         transitions, CoverageTransition::Role::Counted, &CoverageTransition::role));
@@ -74,7 +85,8 @@ std::optional<Coverage::Type> Coverage::define(std::vector<CoverageItem> items, 
         }
         for (const auto& d : item.defaults)
             if (d.guard != UINT32_MAX && d.guard >= item.guards) return {};
-        if (item.width > 64 || (!item.sets.empty() && item.width == 0)) return {};
+        if (item.width > 64 || (item.width == 0 && (!item.sets.empty() || item.ordered())))
+            return {};
         const auto counters = std::uint64_t{item.bins} + item.defaultCounters();
         if (counters > UINT32_MAX - descriptor.offsets.back()) return {};
         descriptor.offsets.push_back(descriptor.offsets.back() +
@@ -232,7 +244,8 @@ CoverageOutcome Coverage::sample(Handle h, std::span<const CoverageSample> input
         const auto& input = inputs[i];
         if (item.matchesValues() && input.enabled &&
             (input.guards.size() != item.guards || input.width == 0 || input.width > 64 ||
-             (item.width && (input.width != item.width || input.isSigned != item.isSigned))))
+             (item.width &&
+              (input.width != item.width || (item.ordered() && input.isSigned != item.isSigned)))))
             return invalid;
     }
     hitScratch_.resize(inputs.size());

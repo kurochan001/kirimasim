@@ -222,11 +222,28 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
             // Every value a bin of the point names, for its default bins.
             std::vector<CoverageRange> declared;
             std::vector<const ast::CoverageBinSymbol*> defaults;
-            const auto bound = [&](const ast::Expression& e) {
-                auto value = integer(e);
-                if (value.hasUnknown())
-                    unsupported(e.sourceRange.start(), "coverage range with an X or Z bound");
-                return value;
+            const bool fourState = pointType.isFourState();
+            // A bin value as written, before its cast to the point's type
+            // (19.5.7); '0, '1, 'x and 'z fill the point (5.7.1).
+            const auto written = [&](const ast::Expression& e) {
+                const auto& raw = e.unwrapImplicitConversions();
+                auto value = integer(raw);
+                if (raw.kind != ast::ExpressionKind::UnbasedUnsizedIntegerLiteral) return value;
+                if (!value.hasUnknown()) return integer(e);
+                const bool z = exactlyEqual(value, SVInt::createFillZ(value.getBitWidth(), false));
+                return z ? SVInt::createFillZ(width, pointSigned)
+                         : SVInt::createFillX(width, pointSigned);
+            };
+            const auto valueOf = [&](const SVInt& b, slang::SourceLocation at,
+                                     std::vector<CoverageRange>& out) {
+                if (auto v = resolveCoverageValue(b, width, pointSigned, fourState)) {
+                    // A value with x or z matches by case equality (19.5.4).
+                    const bool exact = v->hasUnknown();
+                    out.push_back({*v, *v, false, exact});
+                } else {
+                    warning(at, "a coverage bin value that the coverpoint type does not hold "
+                                "takes no part (19.5.7)");
+                }
             };
             // One entry of a value list or a transition item: a value, a
             // range, or for a wildcard bin the patterns of a value (19.5.4).
@@ -254,16 +271,25 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                     return;
                 }
                 if (!range) {
-                    auto value = integer(entry);
-                    // A value with x or z matches by case equality (19.5.4).
-                    const bool exact = value.hasUnknown();
-                    out.push_back({value, value, false, exact});
+                    valueOf(written(entry), entry.sourceRange.start(), out);
                     return;
                 }
-                auto lo = bound(range->left());
-                auto hi = bound(range->right());
-                if (bool(hi < lo)) unsupported(bin.location, "empty or unknown coverage range");
-                out.push_back({std::move(lo), std::move(hi)});
+                // A $ bound is the lowest or highest value of the point's
+                // type (11.4.13, 19.5.1).
+                const auto boundOf = [&](const ast::Expression& e, bool highest) {
+                    if (e.unwrapImplicitConversions().kind == ast::ExpressionKind::UnboundedLiteral)
+                        return coverageTypeLimit(width, pointSigned, highest);
+                    return written(e);
+                };
+                bool narrowed = false;
+                auto held = resolveCoverageRange(boundOf(range->left(), false),
+                                                 boundOf(range->right(), true), width, pointSigned,
+                                                 narrowed);
+                if (narrowed)
+                    warning(entry.sourceRange.start(),
+                            "only the values of a coverage bin range that the coverpoint type "
+                            "holds take part (19.5.7)");
+                if (held) out.push_back(std::move(*held));
             };
             // The members of ranges in order, with repeats (19.5.1).
             const auto membersOf = [&](const ast::CoverageBinSymbol& bin,
@@ -355,6 +381,14 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                     if (alternative.size() == 1 && alternative[0].max == 1)
                         declarationError(bin.location, "a transition of length 0");
                 }
+                // An item whose values all take no part matches no sample:
+                // its alternatives go, and a bin left with none is empty and
+                // has no counter (19.5.6, 19.5.7).
+                std::erase_if(alternatives, [](const std::vector<Item>& alternative) {
+                    return std::ranges::any_of(alternative,
+                                               [](const Item& s) { return s.ranges.empty(); });
+                });
+                if (alternatives.empty()) return;
                 CoveragePoint::Transition proto{marker,
                                                 regular ? std::string{} : std::string(bin.name),
                                                 guardIndex(bin.getIffExpr()),
@@ -476,15 +510,14 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                         if (!e.isInteger())
                             unsupported(set->sourceRange.start(),
                                         "nonconstant or nonintegral coverage bin set");
-                        auto raw = e.convertToInt(width, pointSigned, true).integer();
                         if (bin.isWildcard) {
+                            auto raw = e.convertToInt(width, pointSigned, true).integer();
                             bool outside = false;
                             for (auto& pattern : wildcardPatterns(std::move(raw), width,
                                                                   pointSigned, false, outside))
                                 ranges.push_back({pattern, pattern, pattern.hasUnknown()});
                         } else {
-                            const bool exact = raw.hasUnknown();
-                            ranges.push_back({raw, raw, false, exact});
+                            valueOf(e.integer(), set->sourceRange.start(), ranges);
                         }
                     };
                     if (value.isUnpacked())

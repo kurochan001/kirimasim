@@ -477,6 +477,8 @@ def forms(kind):
     if kind.four:
         f["exact"] = [Values("e", [("x", "1x0z")]), Values("k", [("v", v(3))]),
                       Trans("tx", [[([("x", "1x0z")], None), ([("v", v(0))], None)]])]
+        # A transition whose values all have x or z orders no value.
+        f["exact_trans"] = [Trans("xx", [[([("x", "1x0z")], None), ([("x", "1x0z")], None)]])]
     return f
 
 
@@ -496,6 +498,7 @@ SEEDS = {
     "trans_wildcard": [1, 13, 0, 14, 1, 15, 2, 12],
     "trans_iff": [1, 2, 1, 2, 7, 1, 2],
     "exact": ["1x0z", 0, 3, "1x0z", "1x00", 0, "xxxx", 3],
+    "exact_trans": ["1x0z", "1x0z", 0, "1x0z", "1x0z", "1x0z", "xxxx", "1x0z"],
 }
 
 
