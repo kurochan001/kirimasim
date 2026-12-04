@@ -1187,3 +1187,5 @@ preserves existing expectations and external ABI versions.
 - [Event-controlled NBA: scheduler, lifetime and SIR/kernel boundary contracts](../notes/event-nba-proposal.md).
 - [Delayed three-state side propagation: the Proposed amendments section](../notes/delayed-gate-side-proposal.md).
 - [Class identity, initialization, ownership and execution, sections 1–10](../notes/class-runtime-proposal.md).
+
+C callers pass packed input vectors by the address of the first canonical 32-bit word. Output and inout formals receive writable storage owned by the caller. The export reads all inputs and inouts before executing the SV body and writes outputs and inouts in formal order on normal return. It ignores unused high input bits and clears them on output. A null address for a required argument is a runtime error at the import call site. A null chandle value is valid. Returned strings and strings assigned through an output pointer belong to the simulation and remain readable through the enclosing C import call. Foreign code that retains one beyond that call must copy its contents. IEEE 1800-2023 35.5.5, 35.6.2 and H.8.2–H.8.10.

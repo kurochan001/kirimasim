@@ -1093,3 +1093,5 @@ Reflected value parameters carry the identifier of their elaborated constant and
 The first character `T` in a `$dpi.call` signature denotes an imported SV task. It has no SIR result. The host consumes the C integer as disable status. The argument codes and optional declaration scope are the same as for an import function. The verifier distinguishes task and function signatures sharing a C linkage name.
 
 An externally callable subroutine records three optional fields: `dpiExport` for the C name, `dpiScope` for its declaration scope, and `dpiSignature` for the C call shape. Ordinary bodies omit all three. Bodies in different scopes that share a C name agree on the C call shape. Verification rejects duplicate (scope, C name) pairs, invalid linkage names and mismatches with the body’s parameters or result.
+
+Function exports use the same scalar and packed argument codes and lowercase directions as imports. The verifier checks each direction against its SV formal, the widths of packed arguments across bodies sharing a C name, and whether each formal has scalar or packed storage. A string or chandle return uses the corresponding scalar result code.

@@ -264,8 +264,23 @@
     }
   ],
   "x86_64": {
-    "sysv_assembly": "cross-assembled",
-    "executed": false
+    "sysv_assembly": "compiled and linked for x86-64 Linux",
+    "executed": true,
+    "environment": "x86-64 Linux SysV under QEMU user-mode emulation on aarch64",
+    "compiler": "x86_64-linux-gnu-g++-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+    "emulator": "qemu-x86_64 version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20)",
+    "presets": [
+      "release",
+      "ubsan"
+    ],
+    "scenarios_per_preset": 16,
+    "resume_calls_per_preset": 48,
+    "checks": [
+      "foreign C frame and local value across two yields",
+      "A-B-A host thread sequence",
+      "restoration of thread-local entry and floating-point rounding mode"
+    ],
+    "native_hardware_run": false
   },
   "linux_tsan_empty_control_exit": 66,
   "sv_context_resume_thread_executed": false
