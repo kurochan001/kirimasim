@@ -80,7 +80,7 @@ UVM のテストには [kirimasim-uvm-tests](https://github.com/kurochan001/kiri
 デザインのコードカバレッジは P12 として提案しており、波形ビューア Surfer との連携は P13 として承認しています。回路図、トレース、VS Code での統合デバッグ表示は P14 として、イベント処理を減らした同期 RTL の実行は P15 として提案しています。
 VHDL とアナログ・混合信号の実行は現在の言語対象外です。
 
-DPI-C 関数の import は、VM・native の両方でスカラーと packed 引数を扱えます。macOS と Linux で、14種類のスカラー型、文字列の寿命、24引数の混合呼び出しに加え、1〜129ビットの配列・構造体・共用体を検証しました。使い方は[リファレンスマニュアル](docs/REFERENCE_MANUAL.ja.md#dpi-scalar-imports)にあります。
+DPI-C 関数の import は、両方の実行方式でスカラー、packed 引数、固定長配列を渡せます。macOS と Linux で open array の形状80通りを検証しました。UVM 2020.3.1 を使うときは、`--uvm-dpi` でコマンドライン取得、正規表現、HDL 信号の読み書きと force・release を有効にできます。[リファレンスマニュアル](docs/REFERENCE_MANUAL.ja.md#dpi-scalar-imports)
 
 ## 現在の状態
 

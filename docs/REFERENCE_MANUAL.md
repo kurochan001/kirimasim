@@ -306,6 +306,12 @@ A plugin loaded with `--vpi=<file>` can include `<sv_vpi_user.h>`. Use `vpi_iter
 
 Packed arrays, packed structs and packed unions can be input, output or inout arguments. On the C side, use `svBitVecVal*` for two-state values and `svLogicVecVal*` for four-state values, with `const` on inputs. The first 32-bit word holds the least significant bits. A one-bit packed array also passes by pointer. For example, `input logic [64:0] data` supplies three words to `const svLogicVecVal* data`.
 
+A fixed-size unpacked array can bind to a DPI-C open array formal such as `input int data[]`. The C function receives an `svOpenArrayHandle`. Use `svLeft(data, 1)` and `svRight(data, 1)` to discover the original index range, and `svGetArrElemPtr1(data, i)` to address a one-dimensional element by its SV index. The handle is valid for the duration of the call.
+
+A `context` function can use `svGetScope()` for its SV declaration scope and `svGetCallerInfo` for its SV call site. Place `--run-args` after the design inputs to pass application arguments, including leading `-` and `+`, to the running program.
+
+For Accellera UVM 2020.3.1, compile the UVM sources with DPI enabled and run with `--uvm-dpi`. kirimasim provides UVM argument enumeration, regular expressions and HDL access by path, including reads, writes, force and release. A symbol supplied by an explicit `-sv_lib` takes precedence.
+
 Supply the libraries at execution for both source and saved SIR. Builds configured with `-DKIRIMASIM_WITH_DPI=OFF` can parse and save scalar imports and diagnose an executed call.
 
 ## Language and execution reference

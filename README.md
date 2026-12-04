@@ -85,7 +85,7 @@ Broader constrained randomization, UVM, concurrent assertions, covergroups and D
 proposed as P12; working with the Surfer waveform viewer is approved as P13; schematics, tracing and an integrated debug view in VS Code are proposed as P14; synchronous RTL with less event work is proposed as P15. VHDL and analog/mixed-signal
 simulation are outside the current language targets.
 
-DPI-C function imports support scalar and packed arguments in both tiers. The macOS and Linux tests cover 14 scalar types, string lifetimes, a mixed 24-argument call, and packed arrays, structures and unions from 1 to 129 bits. See the [reference manual](docs/REFERENCE_MANUAL.md#dpi-scalar-imports).
+DPI-C function imports accept scalar values, packed arguments and fixed-size arrays on both tiers. Tests on macOS and Linux cover 80 open array shapes. With UVM 2020.3.1, use `--uvm-dpi` for command-line access, regular expressions and HDL reads, writes, force and release. [Reference manual](docs/REFERENCE_MANUAL.md#dpi-scalar-imports)
 
 ## Current status
 

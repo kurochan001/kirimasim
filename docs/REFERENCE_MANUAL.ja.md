@@ -286,6 +286,12 @@ X以外を選ぶと版の行の直後に[規定の注記](spec/CLI.ja.md#4-kirim
 
 packed 配列、packed struct、packed union は、input・output・inout の引数として使えます。C 側では、2 状態の値に `svBitVecVal*`、4 状態の値に `svLogicVecVal*` を使い、input は `const` にします。先頭の 32 ビットワードが値の下位ビットを表します。1 ビットの packed 配列もポインターで渡します。たとえば `input logic [64:0] data` は、C 側で `const svLogicVecVal* data` として 3 ワードを読み取れます。
 
+固定長の unpacked 配列は、たとえば `input int data[]` のような DPI-C の open array 仮引数に渡せます。C 側では `svOpenArrayHandle` を受け取り、`svLeft(data, 1)` と `svRight(data, 1)` で元の添字範囲を取得します。`svGetArrElemPtr1(data, i)` は 1 次元配列の要素を SV の添字で参照します。ハンドルの有効期間は呼び出し中です。
+
+`context` を付けると、C 関数は `svGetScope()` で import の宣言スコープ、`svGetCallerInfo` で SV の呼び出し位置を取得できます。設計入力の後に `--run-args` を置くと、それ以降の引数は先頭の `-` や `+` も含めて実行中のプログラムに渡ります。
+
+Accellera UVM 2020.3.1 を使う場合は、DPI を有効にして UVM のソースをコンパイルし、実行時に `--uvm-dpi` を指定します。kirimasim は UVM の引数列挙、正規表現、HDL パスによる読み書き・force・release を提供します。外部の `-sv_lib` が同じシンボルを定義していれば、その定義を使います。
+
 ソースと保存済み SIR のどちらでも実行時にライブラリを指定します。`-DKIRIMASIM_WITH_DPI=OFF` でビルドすると、スカラー import の構文解析と SIR の保存は利用でき、実際の呼び出しは診断されます。
 
 ## 言語と実行のリファレンス

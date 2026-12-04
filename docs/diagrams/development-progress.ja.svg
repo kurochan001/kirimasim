@@ -49,7 +49,7 @@
   <path d="M24 347h632" stroke="#dce4e4"/>
   <text x="26" y="371" class="id">P5.2</text>
   <text x="95" y="371" class="name">DPI-C</text>
-  <text x="654" y="371" class="status active" text-anchor="end">スカラー・packed 引数を両 OS で検証</text>
+  <text x="654" y="371" class="status active" text-anchor="end">固定長配列を open array として受け渡し</text>
   <path d="M24 381h632" stroke="#dce4e4"/>
   <text x="26" y="405" class="id">P5.4</text>
   <text x="95" y="405" class="name">並行アサーション</text>
