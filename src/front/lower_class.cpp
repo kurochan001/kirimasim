@@ -490,6 +490,10 @@ void Lowerer::fillVirtualTable(std::size_t c, std::size_t from, std::size_t to) 
 
 Val Lowerer::classReceiver(slang::SourceLocation sl) {
     if (b_.defaultReceiver) return *b_.defaultReceiver;
+    if (b_.coverageReceiver) {
+        const auto self = emit(Op::Syscall, sir::u2(64), {Operand::str("$coverage.self")}, sl);
+        return emit(Op::Syscall, b_.receiverType, {Operand::str("$coverage.owner"), self.op}, sl);
+    }
     if (b_.classReceiverSymbol) {
         if (const auto found = findFrameVar(*b_.classReceiverSymbol))
             return emit(Op::Fload, frameVar(*found).type, {Operand::frame(*found)}, sl);

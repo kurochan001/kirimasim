@@ -25,6 +25,9 @@ struct CoverageRange {
     bool exact = false;
 };
 
+/// Whether two range lists spell the same values in the same way.
+bool sameCoverageRanges(std::span<const CoverageRange> x, std::span<const CoverageRange> y);
+
 /// A value bin of a coverpoint and its `iff` guard, if it has one.
 struct CoverageBin {
     std::vector<CoverageRange> ranges;

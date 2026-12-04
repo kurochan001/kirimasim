@@ -31,6 +31,7 @@
 #include "kirimasim/sir/design.h"
 #include "kirimasim/sir/timescale.h"
 #include "slang/ast/Compilation.h"
+#include "slang/ast/EvalContext.h"
 #include "slang/ast/Statement.h"
 #include "slang/ast/TimingControl.h"
 #include "slang/ast/expressions/AssignmentExpressions.h"
@@ -815,14 +816,58 @@ public:
             std::vector<Box> boxes;
         };
         std::vector<CrossBin> crossBins;
+        /// cross_retain_auto_bins of a cross and detect_overlap of a point (19.7).
+        bool retainAutomatic = true, detectOverlap = false;
         bool matchesValues() const { return !transitions.empty() || !defaults.empty(); }
+    };
+    /// An instance option that a construction sets (19.7): a constant, or
+    /// an expression that new evaluates. at_least and weight are in the
+    /// layout when they are constant.
+    struct CoverageOptionInit {
+        std::uint32_t item = UINT32_MAX;  ///< UINT32_MAX: the covergroup.
+        std::string_view name;
+        const ast::Expression* expression = nullptr;  ///< Set when not constant.
+        slang::ConstantValue value;
     };
     struct CoverageLayout {
         std::vector<CoveragePoint> items;
+        std::vector<CoverageOptionInit> options;
         std::uint32_t ordinal = 0, weight = 1;
+        /// The group's type_option.weight (19.7.1).
+        std::uint32_t typeWeight = 1;
         bool mergeInstances = false, individualQueries = false;
+        /// The group or an item has a type_option.weight other than 1.
+        bool typeWeights = false;
+        /// A covergroup with constructor arguments: each construction lays
+        /// out its own bins, and the kernel matches every value bin (19.3).
+        bool perInstance = false;
     };
-    std::map<const ast::CovergroupType*, CoverageLayout> coverageLayouts_;
+    /// The constant values of the actual arguments of one construction, by
+    /// formal; a formal whose actual is not constant has none.
+    struct CoverageBinding {
+        std::vector<std::pair<const ast::ValueSymbol*, slang::ConstantValue>> values;
+        std::string key;
+        slang::SourceLocation site;
+    };
+    const CoverageBinding* coverageBinding_ = nullptr;
+    /// Gives the formals of the construction being laid out their values.
+    void bindCoverageArguments(ast::EvalContext& context) const;
+    std::map<std::pair<const ast::CovergroupType*, std::string>, CoverageLayout> coverageLayouts_;
+    std::map<const ast::CovergroupType*, CoverageLayout> coverageShapes_;
+    /// The covergroups whose declarations checkCoverageDeclaration has checked.
+    std::set<const ast::CovergroupType*> coverageChecked_;
+    std::map<const ast::CovergroupType*, std::uint32_t> coverageOrdinals_;
+    /// The first layout of a merged covergroup type with arguments.
+    std::map<const ast::CovergroupType*, const CoverageLayout*> coverageMerged_;
+    static bool sameCoverageBins(const CoverageLayout& x, const CoverageLayout& y);
+    /// detect_overlap: a warning for each pair of value bins of a point
+    /// that hold a common value (19.7).
+    void warnCoverageOverlaps(const ast::CoverpointSymbol& symbol, const CoveragePoint& point);
+    /// The items of a covergroup with arguments as every construction has
+    /// them: expressions and guards, without bins.
+    const CoverageLayout& coverageShape(const ast::CovergroupType& group);
+    /// The guards of the bins of a coverpoint or cross, in declaration order.
+    static std::vector<const ast::Expression*> coverageGuards(const ast::Symbol& item);
     void automaticCoverageBins(CoveragePoint& point, const ast::CoverpointSymbol& symbol,
                                std::uint32_t maximum);
     /// A constant integral value of a covergroup declaration.
@@ -838,12 +883,45 @@ public:
     /// The points of a cross and its bins of its own (19.6.1 to 19.6.3).
     void coverageCross(const ast::CovergroupType& group, const CoverageLayout& layout,
                        CoveragePoint& item, const ast::CoverCrossSymbol& cross);
-    const CoverageLayout& coverageLayout(const ast::CovergroupType& group);
+    const CoverageLayout& coverageLayout(const ast::CovergroupType& group,
+                                         const CoverageBinding* binding = nullptr);
     void appendCoverageRanges(std::vector<sir::Operand>& out,
                               const std::vector<CoverageRange>& ranges, sir::Type type,
                               slang::SourceLocation sl);
     Val lowerCoverageNew(const ast::NewCovergroupExpression& expression);
+    /// One sample of an instance: its guards, values and bins (19.3, 19.8).
+    void lowerCoverageSample(const ast::CovergroupType& group, const CoverageLayout& layout,
+                             const Val& handle, slang::SourceLocation sl);
+    /// The process that samples an instance at each occurrence of the
+    /// covergroup's event, when the kernel does not watch it (19.3).
+    sir::ProcessId coverageSampler(const ast::CovergroupType& group, const CoverageLayout& layout,
+                                   const ast::TimingControl& event, slang::SourceLocation sl);
     std::optional<Val> lowerCoverageMethod(const ast::CallExpression& call);
+    /// A member of the option or type_option structure of a covergroup,
+    /// coverpoint or cross (19.7, 19.10).
+    struct CoverageOptionAccess {
+        const ast::CovergroupType* group = nullptr;
+        const ast::Symbol* item = nullptr;          ///< A point or cross; none for the group.
+        const ast::Expression* instance = nullptr;  ///< The covergroup handle of an option.
+        bool type = false;
+        std::string_view member;
+        const ast::Type* valueType = nullptr;
+    };
+    static std::optional<CoverageOptionAccess> coverageOptionAccess(const ast::Expression& e);
+    Val lowerCoverageOption(const CoverageOptionAccess& access, slang::SourceLocation sl);
+    void lowerCoverageOptionInits(const ast::CovergroupType& group, const CoverageLayout& layout,
+                                  const Val& handle, slang::SourceLocation sl);
+    Val lowerCoverageOptionStore(const CoverageOptionAccess& access,
+                                 const ast::AssignmentExpression& a);
+    std::uint32_t coverageItemOrdinal(const ast::CovergroupType& group, const ast::Symbol* item,
+                                      slang::SourceLocation sl);
+    void inheritedCoverage(const ast::Expression& handle, slang::SourceLocation sl);
+    void checkTransitionLengths(const ast::CoverageBinSymbol& bin);
+    void checkCoverageDeclaration(const ast::CovergroupType& group);
+    std::optional<std::uint64_t> coverageMatches(const ast::CovergroupType& group,
+                                                 const ast::Expression* e);
+    /// The value of a type option as the declaration gives it (19.7.1).
+    Val declaredTypeOption(const CoverageOptionAccess& access);
     Val lowerCall(const ast::CallExpression& call);
     /// A ref to the actual of a ref argument (SIR_SPEC.md 8).
     Val refOf(const ast::Expression& actual, bool isConst, slang::SourceLocation sl);
@@ -1328,6 +1406,11 @@ public:
         const ast::VariableSymbol* classReceiverSymbol = nullptr;
         const Val* defaultReceiver =
             nullptr;  ///< Receiver borrowed while lowering a method default.
+        /// The sampling process of an embedded covergroup and its waiters
+        /// have no `this` formal: they find the object through the
+        /// covergroup instance they sample (19.4).
+        bool coverageReceiver = false;
+        sir::Type receiverType{};
         bool classBaseEmitted = false;
         std::vector<const ast::Statement*> classPrologueDeclarations;
         sir::ProcessId proc{0};    ///< The process, unless isSub.

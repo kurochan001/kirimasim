@@ -1,7 +1,7 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-bool coverageCall(const sir::Process& process, const sir::Instr& in, SysTask task) {
+bool coverageCall(Frame& f, const sir::Process& process, const sir::Instr& in, SysTask task) {
     const auto& ops = in.operands;
     auto& coverage = context_.coverage();
     const auto arg = [&](std::size_t n) { return value(ops[n]).a; };
@@ -58,6 +58,7 @@ bool coverageCall(const sir::Process& process, const sir::Instr& in, SysTask tas
                     for (const auto& bin : groups.crossBins)
                         cross.bins.push_back({static_cast<kernel::CoverageCrossBin::Role>(bin.role),
                                               bin.name, bin.guard, bin.boxes});
+                    cross.retainAutomatic = !groups.withoutAutomatic;
                 }
                 bool ordered = false;
                 const auto ranges = [&](const sir::CoverageRangeList& list) {
@@ -80,6 +81,11 @@ bool coverageCall(const sir::Process& process, const sir::Instr& in, SysTask tas
                 };
                 for (const auto& set : groups.sets)
                     item.sets.push_back(ranges(set));
+                for (const auto& v : groups.valueBins)
+                    item.values.push_back({v.role == sir::CoverageItemGroups::Role::Counted
+                                               ? kernel::CoverageValueBin::Role::Counted
+                                               : kernel::CoverageValueBin::Role::Illegal,
+                                           v.name, v.guard, v.set});
                 for (const auto& transition : groups.transitions) {
                     auto& t = item.transitions.emplace_back();
                     t.role = static_cast<kernel::CoverageTransition::Role>(transition.role);
@@ -107,10 +113,14 @@ bool coverageCall(const sir::Process& process, const sir::Instr& in, SysTask tas
             }
             std::optional<kernel::Coverage::Declaration> declaration;
             if (layout.typed) {
+                // Bit 0 of the flags merges the instances; bit 1 keeps the
+                // instance query individual.
+                const auto flags = layout.merged ? arg(layout.name + 3) : 0;
                 declaration = kernel::Coverage::Declaration{
                     static_cast<std::uint32_t>(arg(layout.name + 1)),
-                    static_cast<std::uint32_t>(arg(layout.name + 2)), layout.merged,
-                    layout.merged && arg(layout.name + 3) == 3};
+                    static_cast<std::uint32_t>(arg(layout.name + 2)), (flags & 1) != 0,
+                    (flags & 2) != 0,
+                    layout.merged ? static_cast<std::uint32_t>(arg(layout.name + 4)) : 1U};
             }
             constructor.type = coverage.define(std::move(items), constructor.site,
                                                ops[layout.name].text, declaration);
@@ -123,6 +133,88 @@ bool coverageCall(const sir::Process& process, const sir::Instr& in, SysTask tas
             if (owned) coverageOwners_.emplace(*handle, std::move(owner));
             temp(in.result) = {*handle, 0};
             return true;
+        }
+    } else if (task == SysTask::CoverageSelf) {
+        if (f.coverageHandle != 0) {
+            temp(in.result) = {f.coverageHandle, 0};
+            return true;
+        }
+    } else if (task == SysTask::CoverageSampler) {
+        // A process of its own, not a child of this one (19.3; 9.6). It
+        // runs here up to the wait of its sampling event, so that the event
+        // samples from the construction on, as an override process starts.
+        if (coverage.enabled(arg(1))) {
+            Frame& sampler = newFrame(ops[2].asProcess());
+            sampler.coverageHandle = arg(1);
+            sampler.kernelId = sched_.addProcess(&resume, &sampler, kernel::Group::Active);
+            if (sampler.kernelId == kernel::kNone)
+                throw StorageFailure{kernel::ActivationError::ResourceLimit};
+            if (sched_.tracingRace())
+                sched_.nameRaceProcess(sampler.kernelId, sampler.process.index());
+            const Act caller = act_;
+            enter({bodyOfProcess(sampler.process), caller.base + bodyTemps(caller.body),
+                   sampler.varsId});
+            W4 ret{0, 0};
+            std::uint64_t steps = 0;
+            const Exit armed = runBody(sampler, sir::kEntryBlock, steps, ret);
+            act_ = caller;
+            counters_.increment(cInstrs_, steps);
+            if (armed == Exit::Waiting) return true;
+            if (armed == Exit::Stop) return false;
+        }
+    } else if (task == SysTask::CoverageBind) {
+        if (coverage.enabled(arg(1)) && !coverageArguments_.contains(arg(1))) {
+            auto& stored = coverageArguments_[arg(1)];
+            for (std::size_t i = 2; i < ops.size(); ++i) {
+                const bool reference = typeOf(ops[i]).kind == sir::TypeKind::Ref;
+                const W4 v = value(ops[i]);
+                if (reference && (isFrameRef(v) || isHeapRef(v))) {
+                    fail(process, "a ref argument of a covergroup needs a static variable");
+                    return false;
+                }
+                stored.push_back({v, reference});
+            }
+            return true;
+        }
+    } else if (task == SysTask::CoverageArgument) {
+        const auto found = coverageArguments_.find(arg(1));
+        if (found != coverageArguments_.end() && arg(2) < found->second.size()) {
+            const auto& [v, reference] = found->second[arg(2)];
+            // A ref formal reads its actual when read (19.3).
+            temp(in.result) = reference ? readSlot(leafSlot(refSlot(v), 0), refElem(v), 0, 0) : v;
+            return true;
+        }
+    } else if (task == SysTask::CoverageTypeOption || task == SysTask::CoverageSetTypeOption) {
+        // Options of the declaration, kept apart from any instance (19.7.1).
+        const auto declaration = static_cast<std::uint32_t>(arg(1));
+        const auto item = static_cast<std::uint32_t>(arg(2));
+        const auto which = kernel::coverageTypeOption(ops[3].text);
+        const bool text = typeOf(ops[4]).kind == sir::TypeKind::String;
+        if (which && task == SysTask::CoverageTypeOption) {
+            if (text) {
+                const auto result = coverage.typeTextOption(declaration, item, *which,
+                                                            std::string(strings_.get(arg(4))));
+                temp(in.result) = {strings_.intern(result), 0};
+            } else {
+                const auto declared = static_cast<std::int32_t>(static_cast<std::uint32_t>(arg(4)));
+                temp(in.result) = {static_cast<std::uint32_t>(
+                                       coverage.typeOption(declaration, item, *which, declared)),
+                                   0};
+            }
+            return true;
+        }
+        if (which && text) {
+            coverage.setTypeTextOption(declaration, item, *which,
+                                       std::string(strings_.get(arg(4))));
+            return true;
+        }
+        if (which &&
+            coverage.setTypeOption(declaration, item, *which,
+                                   static_cast<std::int32_t>(static_cast<std::uint32_t>(arg(4)))))
+            return true;
+        if (which) {
+            fail(process, "a negative coverage type_option.weight");
+            return false;
         }
     } else if (task == SysTask::CoverageOwner) {
         if (const auto owner = coverageOwners_.find(arg(1)); owner != coverageOwners_.end()) {
@@ -234,6 +326,38 @@ bool coverageCall(const sir::Process& process, const sir::Instr& in, SysTask tas
             }
         }
         if (task == SysTask::CoverageEnable && coverage.enable(handle, arg(2) != 0)) return true;
+        if (task == SysTask::CoverageItemEnable &&
+            coverage.enableItem(handle, static_cast<std::uint32_t>(arg(2)), arg(3) != 0))
+            return true;
+        if (task == SysTask::CoverageOption || task == SysTask::CoverageSetOption) {
+            // An option of the instance or of one of its items (19.7).
+            const auto item = static_cast<std::uint32_t>(arg(2));
+            const auto which = kernel::coverageOption(ops[3].text);
+            if (which && task == SysTask::CoverageOption) {
+                if (in.type.kind == sir::TypeKind::String) {
+                    if (const auto* text = coverage.textOption(handle, item, *which)) {
+                        temp(in.result) = {strings_.intern(*text), 0};
+                        return true;
+                    }
+                } else if (const auto number = coverage.option(handle, item, *which)) {
+                    temp(in.result) = {static_cast<std::uint32_t>(*number), 0};
+                    return true;
+                }
+            } else if (which && typeOf(ops[4]).kind == sir::TypeKind::String) {
+                if (coverage.setTextOption(handle, item, *which, std::string(strings_.get(arg(4)))))
+                    return true;
+            } else if (which) {
+                const auto n = static_cast<std::int32_t>(static_cast<std::uint32_t>(arg(4)));
+                if (coverage.setOption(handle, item, *which, n)) return true;
+                if (coverage.enabled(handle) && (*which == kernel::CoverageOption::Weight ||
+                                                 *which == kernel::CoverageOption::AtLeast)) {
+                    fail(process, *which == kernel::CoverageOption::Weight
+                                      ? "a negative coverage weight"
+                                      : "unsupported: a coverage at_least below 1");
+                    return false;
+                }
+            }
+        }
         if (task == SysTask::CoverageSample) {
             std::vector<std::vector<std::uint32_t>> matched;
             std::vector<std::vector<std::uint8_t>> guards;

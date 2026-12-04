@@ -37,8 +37,33 @@ def uint(n, limit=U32, minimum=0):
     return n
 
 
-def fields(row, names):
-    require(type(row) is dict and row.keys() == set(names.split()), 'unexpected or missing fields')
+def fields(row, names, optional=''):
+    require(type(row) is dict and set(names.split()) <= row.keys() <= set((names + ' ' + optional).split()),
+            'unexpected or missing fields')
+
+
+def int32(n):
+    require(type(n) is int and -(1 << 31) <= n < (1 << 31), f'invalid int {n!r}')
+    return n
+
+
+def text(s):
+    require(isinstance(s, str), f'invalid text {s!r}')
+    return s
+
+
+# Options that only shape reports, written when not the defaults (19.7).
+ITEM_OPTIONS = 'goal comment cross_num_print_missing'
+DEFAULTS = dict(goal=100, comment='', cross_num_print_missing=0)
+
+
+def options(row, names):
+    return tuple((name, (text if name == 'comment' else int32)(row.get(name, DEFAULTS[name])))
+                 for name in names.split())
+
+
+def written(pairs):
+    return {name: value for name, value in pairs if value != DEFAULTS[name]}
 
 
 def identity(row):
@@ -54,6 +79,7 @@ class Definition:
     bins: int
     threshold: int
     weight: int
+    options: tuple = ()
 
     @classmethod
     def read(cls, row, empty=False):
@@ -66,7 +92,7 @@ class Definition:
         require(type(loc) is list and len(loc) == 3, 'invalid source location')
         return cls(kind, row['label'], (uint(loc[0]), uint(loc[1], minimum=1),
                    uint(loc[2], minimum=1)), uint(row['bins'], limit=0) if empty else uint(row['bins'], minimum=1),
-                   uint(row['at_least'], minimum=1), uint(row['weight']))
+                   uint(row['at_least'], minimum=1), uint(row['weight']), options(row, ITEM_OPTIONS))
 
 
 @dataclass
@@ -81,6 +107,7 @@ class Instance:
     name: str
     count: int
     weight: int
+    options: tuple = ()
     items: dict = field(default_factory=dict)
 
     def catalog(self):
@@ -92,7 +119,7 @@ class Instance:
             bins = item.definition.bins
             require(sorted(item.defaults) == list(range(bins, bins + len(item.defaults))),
                     'incomplete default bin catalog')
-        return self.name, self.weight, result
+        return self.name, self.weight, self.options, result
 
     def percentage(self):
         weighted = 0.0
@@ -121,20 +148,21 @@ def read(path):
         instances = {}
         for row in doc['instances']:
             require(type(row) is dict, 'invalid instance')
+            fields(row, 'id type items percentage', 'weight name goal comment')
             if 'weight' in row:
-                fields(row, 'id type items percentage weight')
                 uint(row['weight'], limit=0)
-            else:
-                fields(row, 'id type items percentage')
+            if 'name' in row:
+                require(text(row['name']), 'invalid instance name')
             key = identity(row['id'])
             require(key not in instances, 'duplicate instance')
             require(isinstance(row['type'], str) and row['type'], 'invalid covergroup type')
             require(type(row['percentage']) in (float, int) and 0 <= row['percentage'] <= 100,
                     'invalid instance percentage')
-            instances[key] = Instance(row['type'], uint(row['items'], minimum=1), row.get('weight', 1))
+            instances[key] = Instance(row['type'], uint(row['items'], minimum=1), row.get('weight', 1),
+                                      (('name', row.get('name', '')),) + options(row, 'goal comment'))
         defaults = []
         for row in doc['points']:
-            fields(row, 'instance point bin kind label source bins at_least weight hits')
+            fields(row, 'instance point bin kind label source bins at_least weight hits', ITEM_OPTIONS)
             key = identity(row['instance'])
             require(key in instances, 'bin of unknown instance')
             instance = instances[key]
@@ -151,7 +179,7 @@ def read(path):
             require(ordinal not in item.hits, 'duplicate bin')
             item.hits[ordinal] = uint(row['hits'], U64)
         for row in doc['unmeasured']:
-            fields(row, 'instance point kind label source bins at_least weight reason')
+            fields(row, 'instance point kind label source bins at_least weight reason', ITEM_OPTIONS)
             require(row['reason'] == 'no-bins', 'unknown unmeasured reason')
             key = identity(row['instance'])
             require(key in instances, 'item of unknown instance')
@@ -183,9 +211,9 @@ def merge(paths):
             design = incoming
         require(design == incoming, f'{path}: incompatible design identity')
         for key, instance in instances.items():
+            # Each instance has its own bins and options (19.3, 19.7).
             catalog = instance.catalog()
-            site = key[:-1]
-            require(catalogs.setdefault(site, catalog) == catalog, f'{path}: incompatible item catalog')
+            require(catalogs.setdefault(key, catalog) == catalog, f'{path}: incompatible item catalog')
             if key not in totals:
                 totals[key] = instance
                 continue
@@ -201,22 +229,26 @@ def merge(paths):
         entry = dict(id=key, type=instance.name, items=instance.count, percentage=instance.percentage())
         if not instance.weight:
             entry['weight'] = 0
+        name = dict(instance.options)['name']
+        if name:
+            entry['name'] = name
+        entry.update(written(instance.options[1:]))
         result['instances'].append(entry)
         for point, item in sorted(instance.items.items()):
             d = item.definition
             if not d.bins:
                 result['unmeasured'].append(dict(instance=key, point=point, kind=d.kind, label=d.label,
                                                  source=d.source, bins=0, at_least=d.threshold,
-                                                 weight=d.weight, reason='no-bins'))
+                                                 weight=d.weight, **written(d.options), reason='no-bins'))
             for ordinal, count in sorted(item.hits.items()):
                 result['points'].append(dict(instance=key, point=point, bin=ordinal, kind=d.kind, label=d.label,
                                              source=d.source, bins=d.bins, at_least=d.threshold,
-                                             weight=d.weight, hits=count))
+                                             weight=d.weight, **written(d.options), hits=count))
             for ordinal, count in sorted(item.defaults.items()):
                 result['points'].append(dict(instance=key, point=point, bin=ordinal,
                                              kind='coverpoint-default-bin', label=d.label,
                                              source=d.source, bins=d.bins, at_least=d.threshold,
-                                             weight=d.weight, hits=count))
+                                             weight=d.weight, **written(d.options), hits=count))
     return result
 
 

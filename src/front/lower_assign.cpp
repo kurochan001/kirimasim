@@ -319,6 +319,8 @@ Val Lowerer::lowerAssignment(const ast::AssignmentExpression& a) {
         unsupported(sl, "event used as a value");
     if (a.left().type->isAssociativeArray() && isPattern(a.right()))
         unsupported(sl, "associative array assignment pattern or user-defined default");
+    if (const auto option = coverageOptionAccess(a.left()))
+        return lowerCoverageOptionStore(*option, a);
     if (a.timingControl != nullptr) return lowerDelayedAssignment(a);
     if (a.left().type->isEvent() && !a.isCompound() && !a.isNonBlocking()) {
         // Assigning an event variable makes the target refer to the source's

@@ -162,7 +162,13 @@ def check_clocks(exe, work):
                     assert region['fused_calls'] > 0
                     assert bool(region['observer_fallbacks']) == bool(plusargs)
     base = (source_dir / 'clock_receivers.sv').read_text()
-    controls = []
+    controls = [
+        ('option.per_instance = 1;', 'option.per_instance = 1; type_option.strobe = 1;',
+         'unsupported: type_option.strobe'),
+        ('  covergroup counts @(posedge clk);',
+         '  function void tick(); endfunction\n  covergroup counts @@(begin tick);',
+         'unsupported: a block event of a covergroup (@@)'),
+    ]
     for index, (old, new, message) in enumerate(controls):
         assert base.count(old) == 1
         source = work / f'unsupported-clock-{index}.sv'

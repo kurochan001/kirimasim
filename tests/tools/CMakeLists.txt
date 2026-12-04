@@ -1165,6 +1165,14 @@ add_test(NAME tools/gen_covergroup_sampling_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_covergroup_sampling_matrix.py --check)
 set_tests_properties(tools/gen_covergroup_sampling_matrix PROPERTIES LABELS Tools)
 
+add_test(NAME tools/gen_covergroup_options_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_covergroup_options_matrix.py --check)
+set_tests_properties(tools/gen_covergroup_options_matrix PROPERTIES LABELS Tools)
+
+add_test(NAME tools/gen_covergroup_declaration_rules
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_covergroup_declaration_rules.py --check)
+set_tests_properties(tools/gen_covergroup_declaration_rules PROPERTIES LABELS Tools)
+
 add_test(NAME tools/gen_coverage_bins_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_coverage_bins_matrix.py --check)
 set_tests_properties(tools/gen_coverage_bins_matrix PROPERTIES LABELS Tools)

@@ -148,6 +148,13 @@ std::optional<std::vector<SVInt>> coverageMembers(std::span<const CoverageRange>
     return out;
 }
 
+bool sameCoverageRanges(std::span<const CoverageRange> x, std::span<const CoverageRange> y) {
+    return std::ranges::equal(x, y, [](const CoverageRange& a, const CoverageRange& b) {
+        return a.wildcard == b.wildcard && a.exact == b.exact && exactlyEqual(a.low, b.low) &&
+               exactlyEqual(a.high, b.high);
+    });
+}
+
 void excludeCoverageValues(std::vector<CoverageBin>& bins,
                            std::span<const CoverageRange> excluded) {
     if (excluded.empty()) return;

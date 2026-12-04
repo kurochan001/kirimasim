@@ -1109,6 +1109,8 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
             const auto& member = e.as<ast::MemberAccessExpression>();
             if (member.value().type->isVirtualInterface())
                 return loadPlace(interfaceMember(member, false, sl), sl);
+            if (const auto option = coverageOptionAccess(e))
+                return lowerCoverageOption(*option, sl);
             if (isUnpackedMember(e)) {
                 // A member of an unpacked structure: its own slot or frame
                 // variable (SIR_SPEC.md 4.2).

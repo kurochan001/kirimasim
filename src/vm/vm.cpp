@@ -377,6 +377,8 @@ struct Frame {
     std::uint64_t semaphoreWait = 0;
     /// A disable unwound it to where its body ends: it ends by disable.
     bool endsByDisable = false;
+    /// The covergroup instance that a sampling process samples (19.3).
+    std::uint64_t coverageHandle = 0;
     /// The guard of the wait.cond it waits at (SIR_SPEC.md 7.2).
     sir::SubroutineId cond{0};
     /// A guard or a watch of the event control it waits at, which the
@@ -1470,6 +1472,13 @@ private:
     std::map<const sir::Instr*, CoverageConstructor> coverageSites_;
     std::map<kernel::Coverage::Handle, kernel::ObjectPin> coverageOwners_;
     std::vector<kernel::Coverage::Handle> coverageWatches_;
+    /// The constructor arguments of each instance: values, and references to
+    /// static variables for ref formals (19.3).
+    struct CoverageArgument {
+        W4 value{};
+        bool reference = false;
+    };
+    std::map<kernel::Coverage::Handle, std::vector<CoverageArgument>> coverageArguments_;
     struct PropertyRuntime {
         Frame* frame;
         const sir::Instr* descriptor;
@@ -6045,6 +6054,59 @@ private:
 
     /// Runs the current body (act_) from block b until a wait, its ret, an
     /// error or the end of the simulation. A ret's value goes to `ret`.
+    /// Arms the wait of an event control for f and leaves it waiting
+    /// (SIR_SPEC.md 7.2). A covergroup's sampling process is armed by
+    /// the construction (ASSERTION_COVERAGE_SPEC, "Sampling").
+    Exit waitEvent(Frame& f, const sir::Process& p, const sir::Instr& in) {
+        const auto& ops = in.operands;
+        noteWait(f, in.loc);
+        items_.clear();
+        monitors_.clear();
+        namedItems_.clear();
+        // The kernel keeps pointers into these.
+        f.iffs.clear();
+        f.iffs.reserve(ops.size());
+        f.watches.clear();
+        f.watches.reserve(ops.size());
+        enum class LastItem { Slot, Watch, Named };
+        LastItem last = LastItem::Slot;
+        for (std::size_t i = 0; i + 1 < ops.size(); ++i) {
+            const Operand& o = ops[i];
+            if (o.kind == Operand::Kind::Subroutine &&
+                d_.subroutines[o.id].kind == sir::SubroutineKind::Watch) {
+                monitors_.push_back(watchMonitor(f, o));
+                if (sched_.ending()) return Exit::Error;
+                last = LastItem::Watch;
+            } else if (o.kind == Operand::Kind::Subroutine) {  // the item's iff
+                if (last == LastItem::Watch)
+                    withIff(f, monitors_.back(), o.asSubroutine());
+                else if (last == LastItem::Named)
+                    withIff(f, namedItems_.back(), o.asSubroutine());
+                else
+                    withIff(f, items_.back(), o.asSubroutine());
+            } else if (o.kind != Operand::Kind::Slot ||
+                       d_.slot(o.asSlot()).type.kind == sir::TypeKind::Event) {
+                namedItems_.push_back({eventValue(o)});
+                last = LastItem::Named;
+            } else {
+                kernel::WaitItem item;
+                item.part = {kernelSlot(o.asSlot()), o.firstElem, o.numElems, o.lsb, o.width};
+                item.edge = kernelEdge(o.edge);
+                items_.push_back(item);
+                last = LastItem::Slot;
+            }
+        }
+        const auto status = sched_.waitAnyValues(f.kernelId, items_, monitors_, namedItems_);
+        if (nativeCheck_ && f.calls.empty()) checkedEventWait(ops.back().id + 1);
+        if (sched_.heapMonitorLimited()) {
+            reportHeapMonitorLimit(instanceOf(p), in.loc);
+            return Exit::Stop;
+        }
+        if (!eventStatus(f, in, status)) return Exit::Error;
+        resumeAt(f) = ops.back().asBlock();
+        return Exit::Waiting;
+    }
+
     Exit runBody(Frame& f, sir::BlockId b, std::uint64_t& steps, W4& ret,
                  kernel::ManagedEventPin* eventReturn = nullptr,
                  kernel::ObjectPin* objectReturn = nullptr) {
@@ -6387,56 +6449,7 @@ private:
                     case Op::NbaEvent:
                         if (!executeNbaEvent(f, in)) return Exit::Error;
                         break;
-                    case Op::WaitEvent: {
-                        noteWait(f, in.loc);
-                        items_.clear();
-                        monitors_.clear();
-                        namedItems_.clear();
-                        // The kernel keeps pointers into these.
-                        f.iffs.clear();
-                        f.iffs.reserve(ops.size());
-                        f.watches.clear();
-                        f.watches.reserve(ops.size());
-                        enum class LastItem { Slot, Watch, Named };
-                        LastItem last = LastItem::Slot;
-                        for (std::size_t i = 0; i + 1 < ops.size(); ++i) {
-                            const Operand& o = ops[i];
-                            if (o.kind == Operand::Kind::Subroutine &&
-                                d_.subroutines[o.id].kind == sir::SubroutineKind::Watch) {
-                                monitors_.push_back(watchMonitor(f, o));
-                                if (sched_.ending()) return Exit::Error;
-                                last = LastItem::Watch;
-                            } else if (o.kind == Operand::Kind::Subroutine) {  // the item's iff
-                                if (last == LastItem::Watch)
-                                    withIff(f, monitors_.back(), o.asSubroutine());
-                                else if (last == LastItem::Named)
-                                    withIff(f, namedItems_.back(), o.asSubroutine());
-                                else
-                                    withIff(f, items_.back(), o.asSubroutine());
-                            } else if (o.kind != Operand::Kind::Slot ||
-                                       d_.slot(o.asSlot()).type.kind == sir::TypeKind::Event) {
-                                namedItems_.push_back({eventValue(o)});
-                                last = LastItem::Named;
-                            } else {
-                                kernel::WaitItem item;
-                                item.part = {kernelSlot(o.asSlot()), o.firstElem, o.numElems, o.lsb,
-                                             o.width};
-                                item.edge = kernelEdge(o.edge);
-                                items_.push_back(item);
-                                last = LastItem::Slot;
-                            }
-                        }
-                        const auto status =
-                            sched_.waitAnyValues(f.kernelId, items_, monitors_, namedItems_);
-                        if (nativeCheck_ && f.calls.empty()) checkedEventWait(ops.back().id + 1);
-                        if (sched_.heapMonitorLimited()) {
-                            reportHeapMonitorLimit(instanceOf(p), in.loc);
-                            return Exit::Stop;
-                        }
-                        if (!eventStatus(f, in, status)) return Exit::Error;
-                        resumeAt(f) = ops.back().asBlock();
-                        return Exit::Waiting;
-                    }
+                    case Op::WaitEvent: return waitEvent(f, p, in);
                     case Op::WaitCond: {
                         noteWait(f, in.loc);
                         const std::optional<bool> waits = waitCond(f, ops[0].asSubroutine(), steps);
@@ -10981,11 +10994,20 @@ private:
             case SysTask::CoverageActive:
             case SysTask::CoverageEnable:
             case SysTask::CoverageWatch:
+            case SysTask::CoverageSampler:
+            case SysTask::CoverageSelf:
+            case SysTask::CoverageBind:
+            case SysTask::CoverageArgument:
+            case SysTask::CoverageOption:
+            case SysTask::CoverageSetOption:
+            case SysTask::CoverageTypeOption:
+            case SysTask::CoverageSetTypeOption:
+            case SysTask::CoverageItemEnable:
             case SysTask::CoverageSample:
             case SysTask::CoveragePercent:
             case SysTask::CoverageCount:
             case SysTask::CoverageTypePercent:
-            case SysTask::CoverageTypeCount: return coverageCall(p, in, task);
+            case SysTask::CoverageTypeCount: return coverageCall(f, p, in, task);
             case SysTask::DpiCall: return dpiCall(f, p, in, info, steps);
             case SysTask::ForeignCall: {
                 const auto site = static_cast<std::uint32_t>(value(ops[3]).a);

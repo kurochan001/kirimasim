@@ -1979,15 +1979,31 @@ void Lowerer::lowerScope(const ast::Scope& scope, const std::string& prefix) {
                 break;
             case ast::SymbolKind::CovergroupType:
                 try {
-                    (void)coverageLayout(member.as<ast::CovergroupType>());
+                    // A covergroup with arguments lays out its bins at each
+                    // construction; its declaration has only its items.
+                    const auto& group = member.as<ast::CovergroupType>();
+                    if (group.getArguments().empty())
+                        (void)coverageLayout(group);
+                    else
+                        (void)coverageShape(group);
                 } catch (const Unsupported&) {
                     continue;  // The unsupported covergroup declaration was already diagnosed.
                 }
                 break;
+            case ast::SymbolKind::ClassType:
+                // Static fields are declared and objects need construction;
+                // its covergroups have rules that no construction decides.
+                for (const auto& group :
+                     member.as<ast::ClassType>().membersOfType<ast::CovergroupType>()) {
+                    try {
+                        checkCoverageDeclaration(group);
+                    } catch (const Unsupported&) {
+                        continue;  // already reported
+                    }
+                }
+                break;
             case ast::SymbolKind::Variable:         // declareScope made the slot
             case ast::SymbolKind::GenericClassDef:  // specialization storage checked after binding
-            case ast::SymbolKind::ClassType:        // static fields declared; objects require
-                                                    // construction
             case ast::SymbolKind::Parameter:        // constants, used where they are named
             case ast::SymbolKind::TypeParameter:
             case ast::SymbolKind::TypeAlias:

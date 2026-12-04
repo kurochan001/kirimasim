@@ -67,6 +67,12 @@ std::string writeCoverage(const std::string& path, const sir::VerifiedDesign& de
         out << ",\"type\":" << quotedText(instance.name) << ",\"items\":" << instance.items.size()
             << ",\"percentage\":" << score;
         if (!instance.weight) out << ",\"weight\":0";
+        // Options that only shape reports, when they are not the defaults
+        // (19.7): a name that the design gives, the goal and the comment.
+        const auto& group = instance.options[0];
+        if (!group.name.empty()) out << ",\"name\":" << quotedText(group.name);
+        if (group.goal != 100) out << ",\"goal\":" << group.goal;
+        if (!group.comment.empty()) out << ",\"comment\":" << quotedText(group.comment);
         out << '}';
     }
     out << "],\"points\":[";
@@ -97,8 +103,15 @@ std::string writeCoverage(const std::string& path, const sir::VerifiedDesign& de
                                                        : "coverpoint-default-bin")
                         << "\",\"label\":" << quotedText(item.label) << ",\"source\":";
                     writeIndices(out, item.source);
-                    out << ",\"bins\":" << item.bins << ",\"at_least\":" << item.threshold
-                        << ",\"weight\":" << item.weight;
+                    // The instance's own at_least and weight, as last written.
+                    const auto& options = view.options[ordinal + 1];
+                    out << ",\"bins\":" << item.bins << ",\"at_least\":" << options.atLeast
+                        << ",\"weight\":" << options.weight;
+                    if (options.goal != 100) out << ",\"goal\":" << options.goal;
+                    if (!options.comment.empty())
+                        out << ",\"comment\":" << quotedText(options.comment);
+                    if (item.cross && options.crossNumPrintMissing != 0)
+                        out << ",\"cross_num_print_missing\":" << options.crossNumPrintMissing;
                     if (empty)
                         out << ",\"reason\":\"no-bins\"";
                     else

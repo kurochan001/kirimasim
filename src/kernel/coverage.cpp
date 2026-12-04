@@ -4,13 +4,88 @@
 #include "kirimasim/kernel/coverage.h"
 
 #include <algorithm>
+#include <array>
 #include <limits>
+#include <string>
 #include <tuple>
 #include <utility>
 
 #include "kirimasim/kernel/w4ops.h"
 
 namespace kirimasim::kernel {
+
+namespace {
+
+constexpr std::array<std::pair<std::string_view, CoverageOption>, 11> kOptions{{
+    {"weight", CoverageOption::Weight},
+    {"goal", CoverageOption::Goal},
+    {"at_least", CoverageOption::AtLeast},
+    {"auto_bin_max", CoverageOption::AutoBinMax},
+    {"cross_num_print_missing", CoverageOption::CrossNumPrintMissing},
+    {"cross_retain_auto_bins", CoverageOption::CrossRetainAutoBins},
+    {"detect_overlap", CoverageOption::DetectOverlap},
+    {"per_instance", CoverageOption::PerInstance},
+    {"get_inst_coverage", CoverageOption::GetInstCoverage},
+    {"name", CoverageOption::Name},
+    {"comment", CoverageOption::Comment},
+}};
+
+constexpr std::array<std::pair<std::string_view, CoverageTypeOption>, 6> kTypeOptions{{
+    {"weight", CoverageTypeOption::Weight},
+    {"goal", CoverageTypeOption::Goal},
+    {"comment", CoverageTypeOption::Comment},
+    {"strobe", CoverageTypeOption::Strobe},
+    {"merge_instances", CoverageTypeOption::MergeInstances},
+    {"distribute_first", CoverageTypeOption::DistributeFirst},
+}};
+
+// Two layouts of one declaration have the same bins if they differ at most
+// in the options that an instance keeps for itself.
+bool sameBins(std::span<const CoverageItem> a, std::span<const CoverageItem> b) {
+    return std::ranges::equal(a, b, [](const CoverageItem& x, const CoverageItem& y) {
+        auto copy = x;
+        copy.threshold = y.threshold;
+        copy.weight = y.weight;
+        return copy == y;
+    });
+}
+
+}  // namespace
+
+std::optional<CoverageOption> coverageOption(std::string_view name) {
+    for (const auto& [text, option] : kOptions)
+        if (text == name) return option;
+    return {};
+}
+
+std::optional<CoverageTypeOption> coverageTypeOption(std::string_view name) {
+    for (const auto& [text, option] : kTypeOptions)
+        if (text == name) return option;
+    return {};
+}
+
+const std::int32_t* CoverageOptions::number(CoverageOption option) const {
+    switch (option) {
+        case CoverageOption::Weight: return &weight;
+        case CoverageOption::Goal: return &goal;
+        case CoverageOption::AtLeast: return &atLeast;
+        case CoverageOption::AutoBinMax: return &autoBinMax;
+        case CoverageOption::CrossNumPrintMissing: return &crossNumPrintMissing;
+        case CoverageOption::CrossRetainAutoBins: return &crossRetainAutoBins;
+        case CoverageOption::DetectOverlap: return &detectOverlap;
+        case CoverageOption::PerInstance: return &perInstance;
+        case CoverageOption::GetInstCoverage: return &getInstCoverage;
+        case CoverageOption::Name:
+        case CoverageOption::Comment: return nullptr;
+    }
+    return nullptr;
+}
+
+std::string* CoverageOptions::text(CoverageOption option) {
+    if (option == CoverageOption::Name) return &name;
+    if (option == CoverageOption::Comment) return &comment;
+    return nullptr;
+}
 
 bool coverageMatches(std::span<const CoverageRange> ranges, W4 value, unsigned width,
                      bool isSigned) {
@@ -36,6 +111,11 @@ bool CoverageItem::ordered() const {
            std::ranges::any_of(defaults, [&](const CoverageDefault& d) {
                return std::ranges::any_of(d.sets, any);
            });
+}
+
+std::uint32_t CoverageItem::countedValues() const {
+    return static_cast<std::uint32_t>(std::ranges::count_if(
+        values, [](const auto& v) { return v.role == CoverageValueBin::Role::Counted; }));
 }
 
 std::uint32_t CoverageItem::countedTransitions() const {
@@ -127,8 +207,9 @@ bool Coverage::buildCrossTable(const CoverageItem::Cross& cross, std::uint32_t g
         for (const auto t : members)
             pairs.emplace_back(t, counter);
     }
-    // One automatic bin for each other tuple (19.6.1).
-    for (std::uint32_t t = 0; t < tuples; ++t)
+    // One automatic bin for each other tuple (19.6.1), unless
+    // cross_retain_auto_bins is false (19.7).
+    for (std::uint32_t t = 0; t < tuples && cross.retainAutomatic; ++t)
         if (!state[t]) {
             pairs.emplace_back(t, static_cast<std::uint32_t>(table.guard.size()));
             table.guard.push_back(UINT32_MAX);
@@ -185,6 +266,12 @@ std::optional<Coverage::Type> Coverage::define(std::vector<CoverageItem> items, 
             }
         }
         if (item.countedTransitions() > item.bins) return {};
+        // Kernel-matched value bins are all the value bins of the item.
+        if (!item.values.empty() && item.countedValues() + item.countedTransitions() != item.bins)
+            return {};
+        for (const auto& v : item.values)
+            if (v.set >= item.sets.size() || (v.guard != UINT32_MAX && v.guard >= item.guards))
+                return {};
         // Every step names a set, and every guard index is below the count.
         for (const auto& transition : item.transitions) {
             if (transition.alternatives.empty() ||
@@ -208,13 +295,21 @@ std::optional<Coverage::Type> Coverage::define(std::vector<CoverageItem> items, 
     }
     // Each construction site has its own record. Constant layouts let us
     // identify a bin of a merged declaration by the same item and bin ordinal.
+    descriptor.bins = static_cast<Type>(types_.size());
     if (declaration) {
+        bool found = false;
         for (const auto& other : types_) {
             if (!other.declaration || other.declaration->ordinal != declaration->ordinal) continue;
-            if (declaration->merge != other.declaration->merge) return {};
-            if (declaration->merge &&
-                (other.items != items || other.declaration->individual != declaration->individual))
+            if (declaration->merge != other.declaration->merge ||
+                other.declaration->individual != declaration->individual ||
+                other.declaration->typeWeight != declaration->typeWeight)
                 return {};
+            const bool same = sameBins(other.items, items);
+            if (declaration->merge && !same) return {};
+            if (same && !found) {
+                descriptor.bins = other.bins;
+                found = true;
+            }
         }
     }
     descriptor.items = std::move(items);
@@ -229,12 +324,27 @@ std::optional<Coverage::Type> Coverage::define(std::vector<CoverageItem> items, 
 std::optional<Coverage::Handle> Coverage::construct(Type type) {
     if (type >= types_.size()) return {};
     auto& definition = types_[type];
-    instances_.push_back({type,
-                          std::vector<std::uint64_t>(definition.offsets.back()),
-                          true,
-                          definition.constructed,
-                          {}});
-    instances_.back().points.resize(definition.items.size());
+    Instance instance;
+    instance.type = type;
+    instance.counts.resize(definition.offsets.back());
+    instance.ordinal = definition.constructed;
+    instance.points.resize(definition.items.size());
+    instance.stopped.assign(definition.items.size(), 0);
+    // An instance starts with the options of its definition (19.7).
+    instance.options.resize(definition.items.size() + 1);
+    const auto clamp = [](std::uint32_t n) {
+        return static_cast<std::int32_t>(std::min<std::uint32_t>(n, INT32_MAX));
+    };
+    if (definition.declaration) instance.options[0].weight = clamp(definition.declaration->weight);
+    for (std::size_t i = 0; i < definition.items.size(); ++i) {
+        instance.options[i + 1].weight = clamp(definition.items[i].weight);
+        instance.options[i + 1].atLeast = clamp(definition.items[i].threshold);
+    }
+    // A unique name until option.name or set_inst_name gives one.
+    const auto number = definition.declaration ? declared_[definition.declaration->ordinal]++
+                                               : definition.constructed;
+    instance.generatedName = definition.name + "_" + std::to_string(number);
+    instances_.push_back(std::move(instance));
     ++definition.constructed;
     return static_cast<Handle>(instances_.size());
 }
@@ -248,7 +358,8 @@ std::optional<Coverage::View> Coverage::describe(Handle h) const {
                 type.name,
                 type.items,
                 instance.counts,
-                type.declaration ? type.declaration->weight : 1};
+                static_cast<std::uint32_t>(instance.options[0].weight),
+                instance.options};
 }
 
 bool Coverage::enable(Handle h, bool enabled) {
@@ -265,6 +376,89 @@ bool Coverage::enable(Handle h, bool enabled) {
 std::optional<bool> Coverage::enabled(Handle h) const {
     if (h == 0 || h > instances_.size()) return {};
     return instances_[h - 1].enabled;
+}
+
+bool Coverage::enableItem(Handle h, std::uint32_t item, bool enabled) {
+    if (h == 0 || h > instances_.size()) return false;
+    auto& instance = instances_[h - 1];
+    if (item >= instance.stopped.size()) return false;
+    // As for the covergroup, a transition does not cross stop().
+    if (!instance.stopped[item] && !enabled) instance.points[item] = PointState{};
+    instance.stopped[item] = enabled ? 0 : 1;
+    return true;
+}
+
+std::optional<std::int32_t> Coverage::option(Handle h, std::uint32_t item,
+                                             CoverageOption which) const {
+    if (h == 0 || h > instances_.size()) return {};
+    const auto& instance = instances_[h - 1];
+    const std::size_t at = item == UINT32_MAX ? 0 : std::size_t{item} + 1;
+    if (at >= instance.options.size()) return {};
+    const auto* value = instance.options[at].number(which);
+    if (!value) return {};
+    return *value;
+}
+
+const std::string* Coverage::textOption(Handle h, std::uint32_t item, CoverageOption which) const {
+    if (h == 0 || h > instances_.size()) return nullptr;
+    const auto& instance = instances_[h - 1];
+    const std::size_t at = item == UINT32_MAX ? 0 : std::size_t{item} + 1;
+    if (at >= instance.options.size()) return nullptr;
+    const auto& options = instance.options[at];
+    if (which == CoverageOption::Comment) return &options.comment;
+    if (which != CoverageOption::Name || at != 0) return nullptr;
+    return options.name.empty() ? &instance.generatedName : &options.name;
+}
+
+bool Coverage::setOption(Handle h, std::uint32_t item, CoverageOption which, std::int32_t value) {
+    if (h == 0 || h > instances_.size()) return false;
+    auto& instance = instances_[h - 1];
+    const std::size_t at = item == UINT32_MAX ? 0 : std::size_t{item} + 1;
+    if (at >= instance.options.size()) return false;
+    // A weight is nonnegative (19.7); a bin needs at least one hit.
+    if ((which == CoverageOption::Weight && value < 0) ||
+        (which == CoverageOption::AtLeast && value < 1))
+        return false;
+    auto* slot = instance.options[at].number(which);
+    if (!slot) return false;
+    *slot = value;
+    return true;
+}
+
+bool Coverage::setTextOption(Handle h, std::uint32_t item, CoverageOption which,
+                             std::string value) {
+    if (h == 0 || h > instances_.size()) return false;
+    auto& instance = instances_[h - 1];
+    const std::size_t at = item == UINT32_MAX ? 0 : std::size_t{item} + 1;
+    if (at >= instance.options.size() || (which == CoverageOption::Name && at != 0)) return false;
+    auto* slot = instance.options[at].text(which);
+    if (!slot) return false;
+    *slot = std::move(value);
+    return true;
+}
+
+std::int32_t Coverage::typeOption(std::uint32_t declaration, std::uint32_t item,
+                                  CoverageTypeOption which, std::int32_t declared) const {
+    const auto it = typeNumbers_.find({declaration, item, which});
+    return it == typeNumbers_.end() ? declared : it->second;
+}
+
+std::string Coverage::typeTextOption(std::uint32_t declaration, std::uint32_t item,
+                                     CoverageTypeOption which, const std::string& declared) const {
+    const auto it = typeTexts_.find({declaration, item, which});
+    return it == typeTexts_.end() ? declared : it->second;
+}
+
+bool Coverage::setTypeOption(std::uint32_t declaration, std::uint32_t item,
+                             CoverageTypeOption which, std::int32_t value) {
+    if (which == CoverageTypeOption::Weight && value < 0) return false;
+    typeNumbers_[{declaration, item, which}] = value;
+    return true;
+}
+
+void Coverage::setTypeTextOption(std::uint32_t declaration, std::uint32_t item,
+                                 CoverageTypeOption which, std::string value) {
+    typeTexts_[{declaration, item, which}] = std::move(value);
 }
 
 Coverage::Advance Coverage::advance(const CoverageTransition& transition,
@@ -345,6 +539,8 @@ CoverageOutcome Coverage::sample(Handle h, std::span<const CoverageSample> input
     const auto& type = types_[inst.type];
     if (inputs.size() != type.items.size()) return invalid;
     if (!inst.enabled) return {};
+    // A point or cross stopped by its own stop() is not sampled (19.8).
+    const auto active = [&](std::size_t i) { return inputs[i].enabled && !inst.stopped[i]; };
     // Validate the entire sample before any counter is updated. Each hit
     // maps to a distinct counter, including combinations of overlapping bins.
     for (std::size_t i = 0; i < inputs.size(); ++i) {
@@ -356,6 +552,7 @@ CoverageOutcome Coverage::sample(Handle h, std::span<const CoverageSample> input
             return invalid;
         for (std::size_t j = 0; j < hits.size(); ++j)
             if (hits[j] >= values || (j != 0 && hits[j - 1] >= hits[j])) return invalid;
+        if (!item.values.empty() && !hits.empty()) return invalid;
         // The sampled value has the type of the bins' bounds, if they have any.
         const auto& input = inputs[i];
         if (item.matchesValues() && input.enabled &&
@@ -373,9 +570,11 @@ CoverageOutcome Coverage::sample(Handle h, std::span<const CoverageSample> input
         const auto& input = inputs[i];
         auto& hits = hitScratch_[i];
         auto& defaults = defaultScratch_[i];
-        hits.assign(input.hits.begin(), input.hits.end());
+        hits.clear();
         defaults.clear();
-        if (!input.enabled || !item.matchesValues()) continue;
+        if (!active(i)) continue;
+        hits.assign(input.hits.begin(), input.hits.end());
+        if (!item.matchesValues()) continue;
         const auto guard = [&](std::uint32_t g) { return g == UINT32_MAX || input.guards[g] != 0; };
         const auto matches = [&](const std::vector<CoverageRange>& ranges) {
             return coverageMatches(ranges, input.value, input.width, input.isSigned);
@@ -383,6 +582,18 @@ CoverageOutcome Coverage::sample(Handle h, std::span<const CoverageSample> input
         setScratch_.resize(item.sets.size());
         for (std::size_t s = 0; s < item.sets.size(); ++s)
             setScratch_[s] = matches(item.sets[s]);
+        // Value bins first: their counters precede the transitions'.
+        std::uint32_t valueOrdinal = 0;
+        for (const auto& v : item.values) {
+            const bool hit = guard(v.guard) && setScratch_[v.set];
+            if (v.role == CoverageValueBin::Role::Counted) {
+                if (hit) hits.push_back(valueOrdinal);
+                ++valueOrdinal;
+            } else if (hit) {
+                illegal = &v.name;
+                illegalItem = i;
+            }
+        }
         auto& point = inst.points[i];
         point.live.resize(item.transitions.size());
         const auto index = ++point.index;
@@ -446,12 +657,11 @@ CoverageOutcome Coverage::sample(Handle h, std::span<const CoverageSample> input
     // when every point is sampled (19.6); each bin counts once.
     for (std::size_t i = 0; i < inputs.size(); ++i) {
         const auto& item = type.items[i];
-        if (!item.cross || !inputs[i].enabled) continue;
+        if (!item.cross || !active(i)) continue;
         auto& counters = hitScratch_[i];
         counters.clear();
         const auto& points = item.cross->points;
-        if (!std::ranges::all_of(points, [&](std::uint32_t p) { return inputs[p].enabled; }))
-            continue;
+        if (!std::ranges::all_of(points, [&](std::uint32_t p) { return active(p); })) continue;
         const auto& table = type.crosses[i];
         const auto guard = [&](std::uint32_t g) {
             return g == UINT32_MAX || inputs[i].guards[g] != 0;
@@ -493,7 +703,7 @@ CoverageOutcome Coverage::sample(Handle h, std::span<const CoverageSample> input
     if (illegal) return {true, illegal, illegalItem};
     const auto visit = [&](auto func) {
         for (std::size_t i = 0; i < inputs.size(); ++i) {
-            if (!inputs[i].enabled) continue;
+            if (!active(i)) continue;
             const auto offset = type.offsets[i];
             for (const auto bin : hitScratch_[i])
                 if (!func(inst.counts[offset + bin])) return false;
@@ -532,21 +742,26 @@ std::optional<CoverageScore> Coverage::itemScore(Handle h, std::uint32_t i) cons
     const auto& type = types_[inst.type];
     if (i >= type.items.size()) return {};
     const auto& item = type.items[i];
+    // The instance's own at_least and weight, as last written (19.7).
+    const auto& options = inst.options[i + 1];
+    const auto threshold = static_cast<std::uint64_t>(options.atLeast);
     const auto counts = hits(h).subspan(type.offsets[i], item.bins);
     const auto covered = static_cast<std::uint32_t>(
-        std::count_if(counts.begin(), counts.end(), [&](auto n) { return n >= item.threshold; }));
-    const double percentage = item.bins ? 100.0 * covered / item.bins : (item.weight ? 0.0 : 100.0);
+        std::count_if(counts.begin(), counts.end(), [&](auto n) { return n >= threshold; }));
+    const double percentage =
+        item.bins ? 100.0 * covered / item.bins : (options.weight ? 0.0 : 100.0);
     return CoverageScore{covered, item.bins, percentage};
 }
 
 std::optional<CoverageScore> Coverage::instanceScore(Handle h, std::uint32_t item) const {
     if (item != UINT32_MAX) return itemScore(h, item);
     if (h == 0 || h > instances_.size()) return {};
-    const auto& type = types_[instances_[h - 1].type];
+    const auto& inst = instances_[h - 1];
+    const auto& type = types_[inst.type];
     CoverageScore result;
     std::uint64_t weights = 0;
     for (std::size_t i = 0; i < type.items.size(); ++i) {
-        const auto weight = type.items[i].weight;
+        const auto weight = static_cast<std::uint64_t>(inst.options[i + 1].weight);
         const auto score = itemScore(h, static_cast<std::uint32_t>(i));
         if (!score) return {};
         if (!score->total) continue;
@@ -555,8 +770,7 @@ std::optional<CoverageScore> Coverage::instanceScore(Handle h, std::uint32_t ite
         result.percentage += weight * score->percentage;
         weights += weight;
     }
-    if (!weights)
-        return CoverageScore{0, 0, type.declaration && !type.declaration->weight ? 100.0 : 0.0};
+    if (!weights) return CoverageScore{0, 0, inst.options[0].weight == 0 ? 100.0 : 0.0};
     result.percentage /= static_cast<double>(weights);
     return result;
 }
@@ -569,71 +783,114 @@ std::optional<double> Coverage::groupScore(Handle h) const {
 
 std::optional<CoverageScore> Coverage::instanceQuery(Handle h, std::uint32_t item) const {
     if (h == 0 || h > instances_.size()) return {};
-    const auto& type = types_[instances_[h - 1].type];
-    if (type.declaration && type.declaration->merge && !type.declaration->individual)
-        return mergedScore(type, item);
+    const auto& instance = instances_[h - 1];
+    const auto& type = types_[instance.type];
+    if (!type.declaration) return instanceScore(h, item);
+    if (merged(type) && !type.declaration->individual) return mergedScore(instance, item);
     return instanceScore(h, item);
 }
 
-std::optional<CoverageScore> Coverage::mergedScore(const Definition& type,
+bool Coverage::merged(const Definition& type) const {
+    if (!type.declaration) return false;
+    return typeOption(type.declaration->ordinal, UINT32_MAX, CoverageTypeOption::MergeInstances,
+                      type.declaration->merge ? 1 : 0) != 0;
+}
+
+std::optional<CoverageScore> Coverage::mergedScore(const Instance& reference,
                                                    std::uint32_t item) const {
+    const auto& type = types_[reference.type];
     const bool group = item == UINT32_MAX;
     if (!type.declaration || (!group && item >= type.items.size())) return {};
     const auto declaration = type.declaration->ordinal;
+    const auto ofDeclaration = [&](const Instance& instance) {
+        const auto& other = types_[instance.type].declaration;
+        return other && other->ordinal == declaration;
+    };
+    // Instances merge bin by bin only if they have the same bins.
+    for (const auto& instance : instances_)
+        if (ofDeclaration(instance) && types_[instance.type].bins != type.bins) return {};
     const std::size_t first = group ? 0 : item;
     const std::size_t last = group ? type.items.size() : first + 1;
     CoverageScore result;
     double weights = 0;
     for (std::size_t i = first; i < last; ++i) {
         const auto& point = type.items[i];
+        const auto weight = static_cast<double>(typeWeight(type, static_cast<std::uint32_t>(i)));
         if (!point.bins) {
-            if (!group && !point.typeWeight) result.percentage = 100.0;
+            if (!group) return zeroDenominator(type, item);
             continue;
         }
+        // A merged bin is covered when its hits reach the largest at_least
+        // of the instances (19.11.1).
+        std::uint64_t threshold = 1;
+        for (const auto& instance : instances_)
+            if (ofDeclaration(instance))
+                threshold = std::max(threshold,
+                                     static_cast<std::uint64_t>(instance.options[i + 1].atLeast));
         const auto begin = type.offsets[i];
         // A query needs to know only whether a bin reached its threshold.
         // Saturation also keeps the result exact for 64-bit instance counters.
-        std::vector<std::uint32_t> totals(point.bins);
+        std::vector<std::uint64_t> totals(point.bins);
         for (const auto& instance : instances_) {
-            const auto& other = types_[instance.type].declaration;
-            if (!other || other->ordinal != declaration) continue;
-            for (std::size_t b = 0; b < totals.size(); ++b) {
-                const auto needed = point.threshold - totals[b];
-                totals[b] += static_cast<std::uint32_t>(
-                    std::min<std::uint64_t>(instance.counts[begin + b], needed));
-            }
+            if (!ofDeclaration(instance)) continue;
+            for (std::size_t b = 0; b < totals.size(); ++b)
+                totals[b] += std::min(instance.counts[begin + b], threshold - totals[b]);
         }
-        const auto covered = std::ranges::count(totals, point.threshold);
+        const auto covered = std::ranges::count(totals, threshold);
         result.covered += covered;
         result.total += point.bins;
         const double percentage = 100.0 * covered / point.bins;
         if (!group)
             return CoverageScore{static_cast<std::uint64_t>(covered), point.bins, percentage};
-        result.percentage += point.typeWeight * percentage;
-        weights += point.typeWeight;
+        result.percentage += weight * percentage;
+        weights += weight;
     }
-    if (group && !weights) return CoverageScore{};
-    if (weights) result.percentage /= weights;
+    if (!result.total || !weights) return zeroDenominator(type, item);
+    result.percentage /= weights;
     return result;
+}
+
+std::int32_t Coverage::typeWeight(const Definition& type, std::uint32_t item) const {
+    // A definition without a declaration has no type options.
+    const auto group = type.declaration ? type.declaration->typeWeight : 1U;
+    const auto declared = static_cast<std::int32_t>(std::min<std::uint32_t>(
+        item == UINT32_MAX ? group : type.items[item].typeWeight, INT32_MAX));
+    if (!type.declaration) return declared;
+    return typeOption(type.declaration->ordinal, item, CoverageTypeOption::Weight, declared);
+}
+
+CoverageScore Coverage::zeroDenominator(const Definition& type, std::uint32_t item) const {
+    // An item or group without a bin to count, or whose weights are all
+    // zero, has zero coverage, or full coverage if its own weight is zero
+    // (19.11.1, 19.11.2; 19.11 for the group). Both counts are zero.
+    return CoverageScore{0, 0, typeWeight(type, item) == 0 ? 100.0 : 0.0};
 }
 
 std::optional<CoverageScore> Coverage::typeScore(std::uint32_t declaration,
                                                  std::uint32_t item) const {
     CoverageScore result;
     double weights = 0;
+    const Definition* last = nullptr;
     for (std::size_t i = 0; i < instances_.size(); ++i) {
         const auto& type = types_[instances_[i].type];
         if (!type.declaration || type.declaration->ordinal != declaration) continue;
-        if (type.declaration->merge) return mergedScore(type, item);
+        if (merged(type)) return mergedScore(instances_[i], item);
+        if (item != UINT32_MAX && item >= type.items.size()) return {};
+        last = &type;
         const auto score = instanceScore(i + 1, item);
         if (!score) return {};
         if (!score->total) continue;
-        const auto weight = item == UINT32_MAX ? type.declaration->weight : type.items[item].weight;
+        // Each instance counts with its own option.weight (19.11.3).
+        const auto& options = instances_[i].options;
+        if (item != UINT32_MAX && item + 1 >= options.size()) return {};
+        const auto weight =
+            static_cast<double>(options[item == UINT32_MAX ? 0 : std::size_t{item} + 1].weight);
         weights += weight;
         result.covered += score->covered;
         result.total += score->total;
         result.percentage += weight * score->percentage;
     }
+    if ((!result.total || !weights) && last) return zeroDenominator(*last, item);
     if (!weights) return CoverageScore{};
     result.percentage /= weights;
     return result;

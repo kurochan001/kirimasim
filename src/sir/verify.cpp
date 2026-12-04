@@ -42,6 +42,23 @@ namespace kirimasim::sir {
 
 namespace {
 
+// A member of an option structure (19.10): 1 for an int or bit member, 2
+// for a string member, 0 for no member. Type options have their own list.
+int coverageOptionKind(std::string_view name, bool type) {
+    if (name == "comment") return 2;
+    if (type)
+        return name == "weight" || name == "goal" || name == "strobe" ||
+                       name == "merge_instances" || name == "distribute_first"
+                   ? 1
+                   : 0;
+    if (name == "name") return 2;
+    return name == "weight" || name == "goal" || name == "at_least" || name == "auto_bin_max" ||
+                   name == "cross_num_print_missing" || name == "cross_retain_auto_bins" ||
+                   name == "detect_overlap" || name == "per_instance" || name == "get_inst_coverage"
+               ? 1
+               : 0;
+}
+
 // Compare typed pointers to members only when they belong to the same record
 // and have the same type. records.def contains both type and operand rows.
 template <typename A, typename B> constexpr bool sameSchemaKey(A a, B b) {
@@ -1743,7 +1760,7 @@ private:
         return product;
     }
 
-    const char* coverageGroupsError(const CoverageItemGroups& groups) const {
+    const char* coverageGroupsError(const CoverageItemGroups& groups, std::uint32_t bins) const {
         const char* why = nullptr;
         Type subject = voidType();
         // Bounds fix the type; patterns are only checked against its width.
@@ -1755,6 +1772,8 @@ private:
                     coverageRangeType(set, subject, why);
         }
         if (why) return why;
+        if (!groups.valueBins.empty() && groups.countedValues() != bins)
+            return "kernel-matched value bins must be all the value bins of the item";
         for (const auto& d : groups.defaults) {
             if (d.kind == CoverageItemGroups::DefaultKind::Array)
                 for (const auto& set : d.sets)
@@ -3779,9 +3798,12 @@ private:
                         if (layout.typed && (!u32(nameIndex + 1) || !u32(nameIndex + 2)))
                             bad("coverage constructor needs a declaration and constant weight");
                         if (layout.merged) {
+                            // Bit 0 merges the instances; bit 1 keeps the
+                            // instance query individual.
                             const auto flags = u32(nameIndex + 3);
-                            if (flags != 1 && flags != 3)
-                                bad("invalid merged coverage query flags");
+                            if (!flags || *flags > 3) bad("invalid merged coverage query flags");
+                            if (!u32(nameIndex + 4))
+                                bad("coverage declaration needs a constant group type weight");
                         }
                         const auto operandU32 =
                             [&](const Operand& o) -> std::optional<std::uint32_t> {
@@ -3808,7 +3830,7 @@ private:
                         for (const auto& record : *records) {
                             const auto i = record.at;
                             if (layout.merged && !u32(i + 9))
-                                bad("merged coverage needs a constant item type weight");
+                                bad("coverage declaration needs a constant item type weight");
                             std::array<std::uint32_t, 8> fields{};
                             for (std::size_t j = 0; j < fields.size(); ++j) {
                                 const auto n = u32(i + 1 + j);
@@ -3824,15 +3846,17 @@ private:
                             const auto& groups = record.groups;
                             const auto counted = bins + std::uint64_t{groups.counted()};
                             if (left == UINT32_MAX && right == UINT32_MAX) {
-                                if (!groups.crossPoints.empty() || !groups.crossBins.empty())
+                                if (!groups.crossPoints.empty() || !groups.crossBins.empty() ||
+                                    groups.withoutAutomatic)
                                     bad("cross bins need a cross");
-                                else if (const auto* error = coverageGroupsError(groups))
+                                else if (const auto* error = coverageGroupsError(groups, bins))
                                     bad(error);
                                 totalBins += counted + groups.defaultCounters();
                             } else if (const auto product =
                                            crossTuples(groups, left, right, regularBins);
                                        product && bins == 0 && groups.sets.empty() &&
-                                       groups.transitions.empty() && groups.defaults.empty()) {
+                                       groups.valueBins.empty() && groups.transitions.empty() &&
+                                       groups.defaults.empty()) {
                                 // At most one counter per bin of its own and per tuple.
                                 totalBins += *product + groups.crossBins.size();
                             } else {
@@ -3846,14 +3870,53 @@ private:
                                           std::min<std::uint64_t>(counted, UINT32_MAX))}
                                     : std::nullopt);
                         }
+                    } else if (name == "$coverage.self") {
+                        // Only a sampling process reads the instance it samples.
+                        // Its guards and watches read it in its frame.
+                        const Process* sampling = body.process;
+                        if (const auto* s = body.subroutine;
+                            s && readsWaiterFrame(s->kind) &&
+                            s->frameOf.kind == Owner::Kind::Process &&
+                            s->frameOf.id < d_.processes.size())
+                            sampling = &d_.processes[s->frameOf.id];
+                        if (ops.size() != 1 || !sampling ||
+                            sampling->kind != ProcessKind::General ||
+                            sampling->parent.kind == Owner::Kind::None)
+                            bad("coverage self needs a sampling process");
                     } else if (name == "$coverage.type_percent" || name == "$coverage.type_count") {
                         const bool count = name == "$coverage.type_count";
                         if (ops.size() != (count ? 4U : 3U) || !u32(1) || !u32(2) ||
                             (count && !val(3, u2(1))))
                             bad("invalid coverage type query");
+                    } else if (name == "$coverage.type_option" ||
+                               name == "$coverage.set_type_option") {
+                        // declaration, item, member, declared or written value.
+                        const bool set = name == "$coverage.set_type_option";
+                        const int kind = ops.size() == 5 && ops[3].kind == Operand::Kind::Text
+                                             ? coverageOptionKind(ops[3].text, true)
+                                             : 0;
+                        const Type want = kind == 2 ? Type{TypeKind::String} : s2(32);
+                        if (!kind || !u32(1) || !u32(2) || !isValue(4) || ty(4) != want ||
+                            (set ? in.type != voidType() : in.type != want))
+                            bad("invalid coverage type option");
                     } else if (!val(1, u2(64)))
                         bad("coverage method needs an instance");
-                    else if (name == "$coverage.watch") {
+                    else if (name == "$coverage.option" || name == "$coverage.set_option") {
+                        // handle, item, member[, value].
+                        const bool set = name == "$coverage.set_option";
+                        const int kind =
+                            ops.size() == (set ? 5U : 4U) && ops[3].kind == Operand::Kind::Text
+                                ? coverageOptionKind(ops[3].text, false)
+                                : 0;
+                        const Type want = kind == 2 ? Type{TypeKind::String} : s2(32);
+                        if (!kind || !u32(2) ||
+                            (set ? !isValue(4) || ty(4) != want || in.type != voidType()
+                                 : in.type != want))
+                            bad("invalid coverage option");
+                    } else if (name == "$coverage.item_enable") {
+                        if (ops.size() != 4 || !u32(2) || !val(3, u2(1)))
+                            bad("coverage item enable needs an item and one bit");
+                    } else if (name == "$coverage.watch") {
                         if (const auto* why = coverageWatchError(body, in, tempType, previous))
                             bad(why);
                     } else if (name == "$coverage.sample") {
@@ -3911,6 +3974,33 @@ private:
                                 i += 3;
                             }
                         }
+                    } else if (name == "$coverage.sampler") {
+                        // A process of its own, started with the instance and
+                        // forked by nothing (ASSERTION_COVERAGE_SPEC, "Sampling").
+                        const bool ok =
+                            ops.size() == 3 && ops[2].kind == Operand::Kind::Process &&
+                            ops[2].id < d_.processes.size() &&
+                            d_.processes[ops[2].id].kind == ProcessKind::General &&
+                            d_.processes[ops[2].id].parent.kind == body.owner.kind &&
+                            d_.processes[ops[2].id].parent.id == body.owner.id &&
+                            std::ranges::none_of(
+                                d_.processes[ops[2].id].frame,
+                                [](const auto& v) { return v.home == FrameHome::Capture; });
+                        if (!ok)
+                            bad("coverage sampler needs a general child process without captures");
+                    } else if (name == "$coverage.bind") {
+                        // The actuals of the constructor's formals, in order: an
+                        // integral value of at most 64 bits, or a ref (19.3).
+                        for (std::size_t i = 2; i < ops.size(); ++i) {
+                            const auto t = ty(i);
+                            if (!(t.kind == TypeKind::Ref ||
+                                  (isIntegral(t) && t.width <= 64 && rawValue(i))))
+                                bad("coverage arguments are integral values or refs");
+                        }
+                    } else if (name == "$coverage.argument") {
+                        if (ops.size() != 3 || !u32(2) || !isIntegral(in.type) ||
+                            in.type.width > 64)
+                            bad("coverage argument needs a constant index and an integral result");
                     } else if (name == "$coverage.owner") {
                         if (ops.size() != 2 || !isClass(in.type))
                             bad("coverage owner requires a class result");

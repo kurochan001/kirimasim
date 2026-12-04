@@ -1167,6 +1167,8 @@ sir::SubroutineId Lowerer::waiterWith(sir::SubroutineKind kind, sir::Type return
         // And its receiver, for the fields of `this` that the condition reads
         // (SCHEDULER_SPEC.md 9.5).
         b_.classReceiverSymbol = saved.classReceiverSymbol;
+        b_.coverageReceiver = saved.coverageReceiver;
+        b_.receiverType = saved.receiverType;
     }
     b_.scale = saved.scale;
     b_.scope = saved.scope;

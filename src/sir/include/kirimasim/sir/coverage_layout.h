@@ -20,14 +20,15 @@ namespace kirimasim::sir {
 inline constexpr std::uint64_t kCoverageCrossTuples = std::uint64_t{1} << 20;
 
 /// An untyped constructor begins with an item label. A typed constructor
-/// has two leading constants, with a third flags constant for merged types.
+/// has two leading constants; a flagged one adds the flags and the group's
+/// type weight, and a type weight to each item.
 struct CoverageConstructorLayout {
     explicit CoverageConstructorLayout(std::span<const Operand> operands)
         : name(operands.size() > 1 && operands[1].kind != Operand::Kind::Text ? 2 : 1),
           typed(operands.size() > name + 1 && operands[name + 1].kind == Operand::Kind::Const),
           merged(typed && operands.size() > name + 3 &&
                  operands[name + 3].kind == Operand::Kind::Const),
-          firstItem(name + (typed ? 3 : 1) + (merged ? 1 : 0)), itemSize(merged ? 10 : 9) {}
+          firstItem(name + (typed ? 3 : 1) + (merged ? 2 : 0)), itemSize(merged ? 10 : 9) {}
     std::size_t name;
     bool typed;
     bool merged;
@@ -76,12 +77,24 @@ struct CoverageItemGroups {
         std::uint32_t guard = UINT32_MAX;
         std::vector<std::vector<std::vector<std::pair<std::uint32_t, std::uint32_t>>>> boxes;
     };
+    /// A value bin that the kernel matches: a covergroup with constructor
+    /// arguments has all its value bins so (counted, or illegal with a name).
+    struct ValueBin {
+        Role role = Role::Counted;
+        std::string name;
+        std::uint32_t guard = UINT32_MAX;
+        std::uint32_t set = 0;
+    };
     std::vector<CoverageRangeList> sets;
+    std::vector<ValueBin> valueBins;
     std::vector<Transition> transitions;
     std::vector<Default> defaults;
     /// The points of a cross of more than two; empty for the two fixed fields.
     std::vector<std::uint32_t> crossPoints;
     std::vector<CrossBin> crossBins;
+    /// cross_retain_auto_bins is false: a cross with bins of its own has
+    /// no automatic bins (19.7).
+    bool withoutAutomatic = false;
     std::uint32_t guards = 0;  ///< One more than the largest guard index.
     std::uint32_t counted() const {
         std::uint32_t n = 0;
@@ -97,9 +110,15 @@ struct CoverageItemGroups {
                                                   : 1;
         return n;
     }
+    std::uint32_t countedValues() const {
+        std::uint32_t n = 0;
+        for (const auto& v : valueBins)
+            n += v.role == Role::Counted;
+        return n;
+    }
     bool empty() const {
-        return sets.empty() && transitions.empty() && defaults.empty() && crossPoints.empty() &&
-               crossBins.empty();
+        return sets.empty() && valueBins.empty() && transitions.empty() && defaults.empty() &&
+               crossPoints.empty() && crossBins.empty() && !withoutAutomatic;
     }
 };
 
@@ -198,6 +217,17 @@ std::optional<std::size_t> parseCoverageItemGroups(std::span<const Operand> ops,
         bool ok = true;
         if (marker == "transition set") {
             ok = ranges(out.sets.emplace_back(), false);
+        } else if (marker == "value bin" || marker == "illegal bin") {
+            auto& v = out.valueBins.emplace_back();
+            v.role = marker == "value bin" ? Role::Counted : Role::Illegal;
+            if (v.role == Role::Illegal) {
+                ok =
+                    at < ops.size() && ops[at].kind == Operand::Kind::Text && !ops[at].text.empty();
+                if (ok) v.name = ops[at++].text;
+            }
+            const auto set = ok && guard(v.guard) ? number() : std::nullopt;
+            ok = set && *set < out.sets.size();
+            if (ok) v.set = *set;
         } else if (marker == "transition bin" || marker == "ignored transition" ||
                    marker == "illegal transition") {
             auto& t = out.transitions.emplace_back();
@@ -248,6 +278,9 @@ std::optional<std::size_t> parseCoverageItemGroups(std::span<const Operand> ops,
                 ok = point.has_value();
                 if (ok) out.crossPoints.push_back(*point);
             }
+        } else if (marker == "without automatic cross bins") {
+            ok = !out.withoutAutomatic;
+            out.withoutAutomatic = true;
         } else if (marker == "cross bin" || marker == "ignored cross" ||
                    marker == "illegal cross") {
             auto& b = out.crossBins.emplace_back();

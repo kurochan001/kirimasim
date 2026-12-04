@@ -66,6 +66,21 @@ void compress(std::span<const std::uint8_t> set, std::span<const std::uint32_t> 
 }
 }  // namespace
 
+std::optional<std::uint64_t> Lowerer::coverageMatches(const ast::CovergroupType& group,
+                                                      const ast::Expression* e) {
+    // The number of value tuples a `matches` clause asks for, or nothing for
+    // `$`, which asks for all of them (19.6.1.2).
+    if (!e) return 1;
+    if (e->unwrapImplicitConversions().kind == ast::ExpressionKind::UnboundedLiteral)
+        return std::nullopt;
+    const auto value = coverageInteger(group, *e);
+    const auto n = value.as<std::uint64_t>();
+    if (!n || *n == 0 || (value.isSigned() && value.isNegative()))
+        declarationError(e->sourceRange.start(),
+                         "a matches count must be a positive integer or $ (19.6.1.2)");
+    return n;
+}
+
 void Lowerer::coverageCross(const ast::CovergroupType& group, const CoverageLayout& layout,
                             CoveragePoint& item, const ast::CoverCrossSymbol& cross) {
     std::vector<std::uint32_t> points;
@@ -125,19 +140,7 @@ void Lowerer::coverageCross(const ast::CovergroupType& group, const CoverageLayo
     };
     using Tuples = std::vector<std::uint8_t>;
 
-    // The number of value tuples a `matches` clause asks for, or nothing for
-    // `$`, which asks for all of them (19.6.1.2).
-    const auto matches = [&](const ast::Expression* e) -> std::optional<std::uint64_t> {
-        if (!e) return 1;
-        if (e->unwrapImplicitConversions().kind == ast::ExpressionKind::UnboundedLiteral)
-            return std::nullopt;
-        const auto value = coverageInteger(group, *e);
-        const auto n = value.as<std::uint64_t>();
-        if (!n || *n == 0 || (value.isSigned() && value.isNegative()))
-            declarationError(e->sourceRange.start(),
-                             "a matches count must be a positive integer or $ (19.6.1.2)");
-        return n;
-    };
+    const auto matches = [&](const ast::Expression* e) { return coverageMatches(group, e); };
     // The distinct values of a bin, at most `limit` of them.
     const auto members = [&](std::size_t k, std::size_t b, std::size_t limit,
                              slang::SourceLocation at) {
@@ -215,7 +218,10 @@ void Lowerer::coverageCross(const ast::CovergroupType& group, const CoverageLayo
                 auto out = self(self, w.expr);
                 const auto need = matches(w.matchesExpr);
                 ast::EvalContext context(group, ast::EvalFlags::SpecparamsAllowed);
-                context.pushEmptyFrame();
+                // The iterators share the frame of the arguments: slang reads locals
+                // only from the top frame.
+                bindCoverageArguments(context);
+                if (!coverageBinding_) context.pushEmptyFrame();
                 std::vector<slang::ConstantValue*> locals(axes.size(), nullptr);
                 auto finder = ast::makeVisitor([&](auto& v, const ast::NamedValueExpression& n) {
                     if (n.symbol.kind == ast::SymbolKind::Iterator)
@@ -289,6 +295,7 @@ void Lowerer::coverageCross(const ast::CovergroupType& group, const CoverageLayo
                 const auto& s = e.as<ast::SetExprBinsSelectExpr>();
                 const auto need = matches(s.matchesExpr);
                 ast::EvalContext context(group, ast::EvalFlags::SpecparamsAllowed);
+                bindCoverageArguments(context);
                 const auto value = s.expr.eval(context);
                 const auto setAt = s.expr.sourceRange.start();
                 std::vector<slang::ConstantValue> elements;
@@ -384,8 +391,9 @@ void Lowerer::coverageCross(const ast::CovergroupType& group, const CoverageLayo
             out.name = std::string(bin->name);
         }
         if (const auto* iff = bin->getIffExpr()) {
-            out.guard = static_cast<std::uint32_t>(item.guards.size());
-            item.guards.push_back(iff);
+            const auto at = std::ranges::find(item.guards, iff);
+            out.guard = static_cast<std::uint32_t>(at - item.guards.begin());
+            if (at == item.guards.end()) item.guards.push_back(iff);
         }
         const auto set = select(select, *expr);
         if (count) compress(set, radix, out.boxes);

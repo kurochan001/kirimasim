@@ -5,10 +5,12 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -69,6 +71,19 @@ struct CoverageDefault {
     bool operator==(const CoverageDefault&) const = default;
 };
 
+/// A value bin that the kernel matches against the sampled value: the bins
+/// of a covergroup with constructor arguments, which each construction lays
+/// out (ASSERTION_COVERAGE_SPEC, "Constructor arguments"). A counted bin
+/// is the next value-bin counter; an illegal one makes a match an error.
+struct CoverageValueBin {
+    enum class Role : std::uint8_t { Counted, Illegal };
+    Role role = Role::Counted;
+    std::string name;
+    std::uint32_t guard = UINT32_MAX;
+    std::uint32_t set = 0;  ///< An index of CoverageItem::sets.
+    bool operator==(const CoverageValueBin&) const = default;
+};
+
 /// A bin of a cross (19.6.1): tuples of bins of its points, as boxes. A box
 /// takes, for each point of the cross in order, the bins whose ordinals lie
 /// in its inclusive ranges. An ignored bin removes its tuples from every bin
@@ -98,6 +113,9 @@ struct CoverageItem {
     struct Cross {
         std::vector<std::uint32_t> points;
         std::vector<CoverageCrossBin> bins;
+        /// cross_retain_auto_bins (19.7): false removes every automatic
+        /// bin of a cross with bins of its own.
+        bool retainAutomatic = true;
         bool operator==(const Cross&) const = default;
     };
     std::optional<Cross> cross;
@@ -109,11 +127,15 @@ struct CoverageItem {
     std::uint32_t width = 0;
     bool isSigned = false;
     std::vector<std::vector<CoverageRange>> sets;
+    std::vector<CoverageValueBin> values;
     std::vector<CoverageTransition> transitions;
     std::vector<CoverageDefault> defaults;
     std::uint32_t guards = 0;
     bool operator==(const CoverageItem&) const = default;
-    bool matchesValues() const { return !transitions.empty() || !defaults.empty(); }
+    bool matchesValues() const {
+        return !values.empty() || !transitions.empty() || !defaults.empty();
+    }
+    std::uint32_t countedValues() const;
     /// Whether some range of the item orders values by their numbers.
     bool ordered() const;
     std::uint32_t countedTransitions() const;
@@ -141,6 +163,48 @@ struct CoverageOutcome {
     std::size_t item = 0;  ///< The item whose illegal bin matched.
 };
 
+/// An option of 19.7 that an instance keeps for itself or an item.
+enum class CoverageOption : std::uint8_t {
+    Weight,
+    Goal,
+    AtLeast,
+    AutoBinMax,
+    CrossNumPrintMissing,
+    CrossRetainAutoBins,
+    DetectOverlap,
+    PerInstance,
+    GetInstCoverage,
+    Name,
+    Comment,
+};
+/// The option of a member of the `option` structure, by its name.
+std::optional<CoverageOption> coverageOption(std::string_view name);
+
+/// The values of an instance's options for the covergroup or one item.
+/// The counters read at_least and weight (19.11); the others are kept.
+struct CoverageOptions {
+    std::int32_t weight = 1, goal = 100, atLeast = 1, autoBinMax = 64, crossNumPrintMissing = 0;
+    std::int32_t crossRetainAutoBins = 1, detectOverlap = 0, perInstance = 0, getInstCoverage = 0;
+    std::string name, comment;
+    bool operator==(const CoverageOptions&) const = default;
+    const std::int32_t* number(CoverageOption) const;
+    std::int32_t* number(CoverageOption o) {
+        return const_cast<std::int32_t*>(static_cast<const CoverageOptions&>(*this).number(o));
+    }
+    std::string* text(CoverageOption);
+};
+
+/// A type option of 19.7.1 that a declaration keeps for itself or an item.
+enum class CoverageTypeOption : std::uint8_t {
+    Weight,
+    Goal,
+    Comment,
+    Strobe,
+    MergeInstances,
+    DistributeFirst,
+};
+std::optional<CoverageTypeOption> coverageTypeOption(std::string_view name);
+
 struct CoverageScore {
     std::uint64_t covered = 0, total = 0;
     double percentage = 0;
@@ -160,12 +224,15 @@ public:
         std::span<const CoverageItem> items;
         std::span<const std::uint64_t> hits;
         std::uint32_t weight;
+        /// The instance's options: [0] the covergroup, [1 + i] item i.
+        std::span<const CoverageOptions> options;
     };
     struct Declaration {
         std::uint32_t ordinal;
         std::uint32_t weight;
         bool merge = false;
         bool individual = false;
+        std::uint32_t typeWeight = 1;  ///< The group's type_option.weight as declared.
     };
     std::optional<Type> define(std::vector<CoverageItem>, Site site = {}, std::string name = {},
                                std::optional<Declaration> declaration = {});
@@ -174,6 +241,9 @@ public:
     std::optional<Handle> construct(Type);
     bool enable(Handle, bool);
     std::optional<bool> enabled(Handle) const;
+    /// start() and stop() of one point or cross of an instance (19.8). A
+    /// stopped point is not sampled, so a cross of it does not count.
+    bool enableItem(Handle, std::uint32_t item, bool);
     CoverageOutcome sample(Handle, std::span<const CoverageSample>);
     /// Add a completed run's counts after the caller has matched its design,
     /// instance and bin definitions. Input order is the same as hits().
@@ -185,6 +255,22 @@ public:
     std::optional<CoverageScore> instanceQuery(Handle, std::uint32_t item) const;
     std::optional<CoverageScore> typeScore(std::uint32_t declaration, std::uint32_t item) const;
     std::span<const std::uint64_t> hits(Handle) const;
+    /// An option of an instance, for item `item` or, with UINT32_MAX, the
+    /// covergroup (19.7). A write gives at_least and weight their effect on
+    /// later queries; a negative weight or at_least is refused.
+    std::optional<std::int32_t> option(Handle, std::uint32_t item, CoverageOption) const;
+    const std::string* textOption(Handle, std::uint32_t item, CoverageOption) const;
+    bool setOption(Handle, std::uint32_t item, CoverageOption, std::int32_t);
+    bool setTextOption(Handle, std::uint32_t item, CoverageOption, std::string);
+    /// A type option of a declaration (19.7.1): `declared` until written.
+    std::int32_t typeOption(std::uint32_t declaration, std::uint32_t item, CoverageTypeOption,
+                            std::int32_t declared) const;
+    std::string typeTextOption(std::uint32_t declaration, std::uint32_t item, CoverageTypeOption,
+                               const std::string& declared) const;
+    bool setTypeOption(std::uint32_t declaration, std::uint32_t item, CoverageTypeOption,
+                       std::int32_t);
+    void setTypeTextOption(std::uint32_t declaration, std::uint32_t item, CoverageTypeOption,
+                           std::string);
 
 private:
     /// The bins each tuple of a cross with bins of its own takes: `start`
@@ -200,6 +286,9 @@ private:
         Site site{};
         std::string name;
         std::uint64_t constructed = 0;
+        /// The first definition of its declaration with the same bins; the
+        /// instances of one class merge (19.11.3).
+        Type bins = 0;
         std::vector<CoverageItem> items;
         std::vector<std::uint32_t> offsets;
         std::vector<CrossTable> crosses;  ///< One per item; empty unless needed.
@@ -227,6 +316,9 @@ private:
         bool enabled = true;
         std::uint64_t ordinal = 0;
         std::vector<PointState> points;
+        std::vector<CoverageOptions> options;  ///< [0] the covergroup, [1 + i] item i.
+        std::vector<std::uint8_t> stopped;     ///< Items stopped by their own stop().
+        std::string generatedName;             ///< option.name until one is given.
     };
     struct Advance {
         bool completed = false;
@@ -240,8 +332,19 @@ private:
     std::vector<std::uint8_t> setScratch_;
     std::vector<Advance> advanceScratch_;
     std::vector<Position> positionScratch_;
-    std::optional<CoverageScore> mergedScore(const Definition&, std::uint32_t item) const;
+    std::optional<CoverageScore> mergedScore(const Instance& reference, std::uint32_t item) const;
+    /// Whether type queries of the declaration merge its instances.
+    bool merged(const Definition&) const;
+    /// The type weight of item (the group for UINT32_MAX) of a declared type.
+    std::int32_t typeWeight(const Definition&, std::uint32_t item) const;
+    CoverageScore zeroDenominator(const Definition&, std::uint32_t item) const;
     std::vector<Definition> types_;
+    std::map<std::uint32_t, std::uint64_t> declared_;  ///< Instances so far, by declaration.
+    /// Written type options, by declaration, item (UINT32_MAX: the group)
+    /// and option.
+    std::map<std::tuple<std::uint32_t, std::uint32_t, CoverageTypeOption>, std::int32_t>
+        typeNumbers_;
+    std::map<std::tuple<std::uint32_t, std::uint32_t, CoverageTypeOption>, std::string> typeTexts_;
     std::vector<Instance> instances_;
 };
 
