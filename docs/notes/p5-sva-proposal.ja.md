@@ -17,7 +17,7 @@ P5.4 は、CVA6 の構文が動き、演算子のマトリクスが両方の実�
    - プロパティ：シーケンス（`assert` と `assume` では weak、`cover` では strong。16.12.2）、`strong`、`weak`、`not`、`and`、`or`、`implies`、`iff`、`|->`、`|=>`、`#-#`、`#=#`、`if`/`else`、`case`、`nexttime`、`s_nexttime`、`always`、`s_always`、`eventually`、`s_eventually`、`until`、`s_until`、`until_with`、`s_until_with`、`sync_accept_on`、`sync_reject_on`、引数を持つ名前付きのプロパティ。
    - 指示：`assert`、`assume`（アサーションとして検査。16.14.2）、`cover property`（成功した試行ごと）、`cover sequence`（一致ごと。16.14.3）、`restrict`（シミュレーションでは検査しない。16.14.4）。
    - `default clocking` と `default disable iff`（14.12、16.15）。
-   - プロパティの中のサンプル値の関数：`$sampled`、ティック数とゲートの式を持つ `$past`、`$rose`、`$fell`、`$stable`、`$changed`（16.9.3）。プロパティのクロックで数えます。
+   - プロパティの中のサンプル値の関数：`$sampled`、ティック数とゲートの式を持つ `$past`、`$rose`、`$fell`、`$stable`、`$changed`（16.9.3）。プロパティのクロックで数えます。*2026-12-05 改訂（Claude Code、継続的な承認の下で）：* `$past` のゲートの式は P5 の外とする。その場所で診断し、P5 の完了の記録に書く。計画の設計（CVA6、UVM）はどれも使わず、サンプルの入力の履歴に各エッジで評価するゲートを要し、フォーマット 1 のレコードを変えるので、P6 のほかのクロックの作業と一緒にするのがよいため。
 2. **部分 2、ローカル変数。** シーケンスとプロパティのローカル変数、代入とサブルーチン呼び出しを持つ一致の項目（16.10、16.11）、シーケンスのメソッド `triggered` と `matched`（16.13.6）。
 3. **部分 3、制御と結果。** 20.11 のアサーションの制御のタスク（`$asserton`、`$assertoff`、`$assertkill`、`$assertcontrol` とアクションの制御）と、失敗を結果ファイルと `--fail-on-error` でどう数えるか（作業 4）。
 
