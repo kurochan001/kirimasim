@@ -18,6 +18,7 @@
 #include "kirimasim/kernel/activation.h"
 #include "kirimasim/kernel/counters.h"
 #include "kirimasim/kernel/coverage.h"
+#include "kirimasim/kernel/dpi_scopes.h"
 #include "kirimasim/kernel/dump.h"
 #include "kirimasim/kernel/files.h"
 #include "kirimasim/kernel/heap.h"
@@ -60,6 +61,7 @@ public:
     Counters& counters() { return counters_; }
     [[nodiscard]] const Counters& counters() const { return counters_; }
     Vpi& vpi() { return vpi_; }
+    DpiScopes& dpiScopes() { return dpiScopes_; }
     Coverage& coverage() { return coverage_; }
     const Coverage& coverage() const { return coverage_; }
     Scheduler& scheduler() { return scheduler_; }
@@ -120,6 +122,7 @@ private:
     ModelResources modelResources_;
     Dump dump_;  ///< After output_ and store_, which it reads and writes.
     Vpi vpi_;
+    DpiScopes dpiScopes_;
     Scheduler scheduler_;
     std::int32_t randomSeed_ = 0;
     StackRange stack_;

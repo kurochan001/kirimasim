@@ -20,4 +20,20 @@ typedef struct t_vpi_vecval {
 typedef s_vpi_vecval svLogicVecVal;
 typedef uint32_t svBitVecVal;
 #define SV_PACKED_DATA_NELEMS(w) (1 + (((w) - 1) / 32))
+
+typedef void* svScope;
+#ifdef __cplusplus
+extern "C" {
+#endif
+const char* svDpiVersion(void);
+svScope svGetScope(void);
+svScope svSetScope(svScope);
+const char* svGetNameFromScope(svScope);
+svScope svGetScopeFromName(const char* name);
+int svPutUserData(svScope, void* userKey, void* userData);
+void* svGetUserData(svScope, void* userKey);
+int svGetCallerInfo(const char** fileName, int* lineNumber);
+#ifdef __cplusplus
+}
+#endif
 #endif

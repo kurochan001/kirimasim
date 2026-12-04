@@ -3,6 +3,7 @@
 
     // Tokens keep C pointer identity local to this simulation (RUNTIME_ABI 9.6).
     std::vector<void*> dpiHandles_{nullptr};
+    bool dpiScopesInitialized_ = false;
     std::uint64_t dpiHandle(void* ptr) {
         const auto it = std::find(dpiHandles_.begin(), dpiHandles_.end(), ptr);
         if (it != dpiHandles_.end()) return static_cast<std::uint64_t>(it - dpiHandles_.begin());
@@ -43,15 +44,15 @@
         }
     };
 
-    bool dpiCall(const sir::Process& p, const sir::Instr& in, const DpiFunction* binding) {
+    bool dpiCall(const sir::Process& p, const sir::Instr& in, const InstrInfo& info) {
         const auto& ops = in.operands;
-        if (!binding) {
+        if (!info.dpi) {
             designErrorIn(p, in, options_.dpi ? "unresolved DPI-C function '" + ops[1].text + "'"
                                               : "DPI-C function calls are disabled in this build");
             return false;
         }
         const auto& signature = ops[2].text;
-        std::vector<DpiValue> args(ops.size() - 3);
+        std::vector<DpiValue> args(signature.size() / 2);
         // Own the source strings through copy-out. C may return an argument
         // pointer, and interning another string can relocate the kernel pool.
         std::vector<std::string> strings(args.size());
@@ -85,7 +86,12 @@
                 default: args[i].bits = word.a; break;
             }
         }
-        const DpiValue result = binding->call(args);
+        std::optional<kernel::DpiScopes::Entry> entry;
+        if (info.dpiScope) {
+            const char* file = in.loc.file < d_.sources.size() ? d_.sources[in.loc.file].c_str() : nullptr;
+            entry.emplace(context_, info.dpiScope, file, in.loc.line);
+        }
+        const DpiValue result = info.dpi->call(args);
         const auto invalidString = [&](char code, const DpiValue& v) {
             if (code != 's' || v.text) return false;
             designErrorIn(p, in, "null string from DPI-C function '" + ops[1].text + "'");

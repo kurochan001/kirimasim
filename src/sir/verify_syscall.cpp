@@ -189,9 +189,16 @@ std::string_view dpiContract(const Operands& values, const Instr& in) {
         !std::ranges::all_of(name, [&](char c) { return letter(c) || (c >= '0' && c <= '9'); }))
         return "invalid DPI linkage name";
     const auto& sig = ops[2].text;
-    if (sig.empty() || sig.size() % 2 != 1 || sig.size() / 2 != ops.size() - 3 ||
-        sig.front() == 'B' || sig.front() == 'L' || !dpiType(sig.front(), in.type))
+    if (sig.empty() || sig.size() % 2 != 1 || sig.front() == 'B' || sig.front() == 'L' ||
+        !dpiType(sig.front(), in.type))
         return "invalid DPI function signature or result";
+    const auto count = sig.size() / 2;
+    if (ops.size() != count + 3) {
+        const auto& scope = ops.back();
+        if (ops.size() != count + 4 || scope.kind != Operand::Kind::Text || scope.text.empty() ||
+            scope.text.find('\0') != std::string::npos)
+            return "invalid DPI arity or declaring scope";
+    }
     for (std::size_t i = 0; i < sig.size() / 2; ++i) {
         const char dir = sig[2 * i + 1], code = sig[2 * i + 2];
         const auto& op = ops[i + 3];

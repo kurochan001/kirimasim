@@ -34,7 +34,6 @@ char dpiTypeCode(const ast::Type& formal) {
 
 std::string Lowerer::dpiSignature(const ast::SubroutineSymbol& sub) {
     if (!sub.flags.has(ast::MethodFlags::DPIImport) ||
-        sub.flags.has(ast::MethodFlags::DPIContext) ||
         sub.subroutineKind != ast::SubroutineKind::Function)
         return {};
     const char result = dpiTypeCode(sub.getReturnType());
@@ -87,6 +86,13 @@ Val Lowerer::lowerDpiCall(const ast::CallExpression& call, const ast::Subroutine
             outputs.push_back({actual, type, frame});
             ops.push_back(Operand::frame(frame));
         }
+    }
+    if (sub.flags.has(ast::MethodFlags::DPIContext)) {
+        const auto& owner = sub.getParentScope()->asSymbol();
+        std::string scope = owner.getHierarchicalPath();
+        if (owner.kind == ast::SymbolKind::Package) scope = owner.name;
+        if (owner.kind == ast::SymbolKind::CompilationUnit) scope = "$unit";
+        ops.push_back(Operand::str(std::move(scope)));
     }
     Val result{Operand::temp(sir::TempId{0}), sir::voidType()};
     if (sub.getReturnType().isVoid())

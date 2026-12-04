@@ -234,7 +234,10 @@ struct InstrInfo {
         kernel::Math1Fn fn1 = nullptr;
         const DpiFunction* dpi;
     };
-    kernel::Math2Fn fn2 = nullptr;
+    union {
+        kernel::Math2Fn fn2 = nullptr;
+        svScope dpiScope;
+    };
     /// For $display and $write: the parsed format of each text operand
     /// (empty for the others).
     std::vector<std::vector<kernel::FormatPiece>> formats;
@@ -2108,6 +2111,19 @@ private:
             info.formatStart = entry->formatStart;
         }
         if (info.task == SysTask::DpiCall) {
+            info.dpiScope = nullptr;
+            if (in.operands.size() == 4 + in.operands[2].text.size() / 2) {
+                auto& scopes = context_.dpiScopes();
+                if (!dpiScopesInitialized_) {
+                    for (const auto& instance : d_.instances)
+                        scopes.declare(instance.scopeName);
+                    for (const auto& object : d_.foreignObjects)
+                        if (object.scopeKind == sir::ForeignScopeKind::Generate)
+                            scopes.declare(object.name);
+                    dpiScopesInitialized_ = true;
+                }
+                info.dpiScope = scopes.declare(in.operands.back().text);
+            }
             info.dpi = options_.dpi ? options_.dpi->bind(in.operands[1].text, in.operands[2].text)
                                     : nullptr;
             return info;
@@ -10860,7 +10876,7 @@ private:
             case SysTask::CoverageCount:
             case SysTask::CoverageTypePercent:
             case SysTask::CoverageTypeCount: return coverageCall(p, in, task);
-            case SysTask::DpiCall: return dpiCall(p, in, info.dpi);
+            case SysTask::DpiCall: return dpiCall(p, in, info);
             case SysTask::ForeignCall: {
                 const auto site = static_cast<std::uint32_t>(value(ops[3]).a);
                 auto arguments = foreignArguments(in);

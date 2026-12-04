@@ -3770,10 +3770,10 @@ private:
                             bad(std::string(message));
                         } else if (task->kind == SysTaskKind::DpiCall) {
                             DpiSignature signature{ops[2].text, {}};
-                            for (std::size_t i = 3; i < ops.size(); ++i) {
-                                const char code = signature.codes[2 * (i - 3) + 2];
+                            for (std::size_t arg = 0; arg < signature.codes.size() / 2; ++arg) {
+                                const char code = signature.codes[2 * arg + 2];
                                 if (code == 'B' || code == 'L')
-                                    signature.packedWidths.push_back(ty(i).width);
+                                    signature.packedWidths.push_back(ty(arg + 3).width);
                             }
                             const auto [it, inserted] =
                                 dpiSignatures_.try_emplace(ops[1].text, std::move(signature));

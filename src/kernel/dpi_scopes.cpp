@@ -1,0 +1,99 @@
+// Copyright (c) 2026 The kirimasim Authors
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+#include "kirimasim/kernel/dpi_scopes.h"
+#include "kirimasim/kernel/context.h"
+#include "vpi_internal.h"
+#include <limits>
+#include <stdexcept>
+#include <utility>
+
+namespace kirimasim::kernel {
+svScope DpiScopes::declare(std::string_view name) {
+    if (const auto existing = names_.find(name); existing != names_.end()) return &existing->second;
+    auto it = names_.try_emplace(std::string(name)).first;
+    it->second.name = &it->first;
+    try {
+        handles_.emplace(&it->second, &it->second);
+    } catch (...) {
+        names_.erase(it);
+        throw;
+    }
+    return &it->second;
+}
+svScope DpiScopes::lookup(std::string_view key) {
+    const auto name = names_.find(key);
+    return name == names_.end() ? nullptr : &name->second;
+}
+const char* DpiScopes::name(svScope scope) const {
+    const auto target = handles_.find(scope);
+    return target == handles_.end() ? nullptr : target->second->name->c_str();
+}
+svScope DpiScopes::select(svScope scope) {
+    if (!handles_.contains(scope)) return nullptr;
+    return std::exchange(caller_.scope, scope);
+}
+bool DpiScopes::put(svScope scope, void* key, void* value) {
+    const auto target = handles_.find(scope);
+    if (target == handles_.end() || !value) return false;
+    target->second->userData.insert_or_assign(key, value);
+    return true;
+}
+void* DpiScopes::get(svScope scope, void* key) const {
+    const auto target = handles_.find(scope);
+    if (target == handles_.end()) return nullptr;
+    const auto& data = target->second->userData;
+    const auto it = data.find(key);
+    return it == data.end() ? nullptr : it->second;
+}
+DpiScopes::Entry::Entry(Context& context, svScope scope, const char* file, std::uint32_t line)
+    : active_(context), scopes_(context.dpiScopes()), previous_(scopes_.caller_) {
+    scopes_.caller_ = {scope, file,
+                       line <= std::numeric_limits<int>::max() ? static_cast<int>(line) : 0};
+}
+DpiScopes::Entry::~Entry() { scopes_.caller_ = previous_; }
+}  // namespace kirimasim::kernel
+
+using kirimasim::kernel::vpiContext;
+
+extern "C" const char* svDpiVersion(void) { return "1800-2005"; }
+extern "C" svScope svGetScope(void) {
+    const auto ctx = vpiContext();
+    return ctx ? ctx->dpiScopes().caller().scope : nullptr;
+}
+extern "C" svScope svSetScope(svScope target) {
+    const auto ctx = vpiContext();
+    return ctx ? ctx->dpiScopes().select(target) : nullptr;
+}
+extern "C" const char* svGetNameFromScope(svScope target) {
+    const auto ctx = vpiContext();
+    return ctx ? ctx->dpiScopes().name(target) : nullptr;
+}
+extern "C" svScope svGetScopeFromName(const char* name) {
+    const auto ctx = vpiContext();
+    return ctx && name ? ctx->dpiScopes().lookup(name) : nullptr;
+}
+extern "C" int svPutUserData(svScope scope, void* key, void* value) {
+    const auto ctx = vpiContext();
+    if (!ctx) return -1;
+    try {
+        return ctx->dpiScopes().put(scope, key, value) ? 0 : -1;
+    } catch (const std::bad_alloc&) {
+        ctx->scheduler().outOfMemory();
+    } catch (const std::length_error&) {
+        ctx->scheduler().resourceLimit();
+    }
+    return -1;
+}
+extern "C" void* svGetUserData(svScope scope, void* key) {
+    const auto ctx = vpiContext();
+    return ctx ? ctx->dpiScopes().get(scope, key) : nullptr;
+}
+extern "C" int svGetCallerInfo(const char** file, int* line) {
+    const auto ctx = vpiContext();
+    if (!ctx || !file || !line) return 0;
+    const auto& caller = ctx->dpiScopes().caller();
+    if (!caller.scope || !caller.file || !caller.line) return 0;
+    *file = caller.file;
+    *line = caller.line;
+    return 1;
+}
