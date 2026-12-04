@@ -915,6 +915,8 @@ DPI-C の context import は宣言スコープに入り、呼び出しが続く�
 
 非推奨の "DPI" 宣言の packed 引数には H.14 の別の ABI が必要である。この ABI に対応するまでは、その import をソース位置付きで診断する。同じ C リンケージ名を持つ宣言には同じバージョン文字列を使用する（35.4）。
 
+固定長の unpacked 配列は、unpacked 次元を未指定にした DPI-C 仮引数に渡せる。要素にはスカラーの bit・logic、byte・shortint・int・longint、shortreal・real、固定幅の packed 整数型を使える。どの方向でも C 側はその呼び出し中に有効な不透明ハンドル `svOpenArrayHandle` を受け取る。1 から次元数までの照会は実引数の unpacked 範囲を返し、次元 0 は正規化した packed 幅を表す。C 側では各次元の最小添字をオフセット 0 とし、最後の次元が最も速く変化する。配列全体のポインターとバイト数は連続した C 格納領域を表す。要素ポインターの取得と bit・logic の標準表現によるコピーには SV の添字を使う。null ハンドルまたは範囲外の添字では空の結果を返す。output は SV の要素型の既定値から始め、復帰時に書き戻す。IEEE 1800-2023 20.7、35.5.6、H.7.6、H.8.6、H.12 を参照。
+
 ### 9.7 slang
 
 - front は、実行ごとに slang の `Driver` を新しく作り、それと一緒に `SourceManager` と `Compilation` も作る。どれも共有しない（今は `src/front/front.cpp`、`src/front/lower.cpp`）。

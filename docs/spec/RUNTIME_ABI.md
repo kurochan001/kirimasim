@@ -1156,6 +1156,8 @@ C functions supplied with `-sv_lib` can query the running tool name, version and
 
 A packed argument of a deprecated "DPI" declaration needs the distinct ABI in H.14. Using such an import produces a source diagnostic until that ABI is implemented. All declarations of one C linkage name must use the same version string (35.4).
 
+A fixed-size unpacked actual can bind to a DPI-C formal with unsized unpacked dimensions and a scalar bit/logic, byte, shortint, int, longint, shortreal, real or fixed-width packed integral element. C receives an opaque `svOpenArrayHandle` in all three directions, valid through that invocation. Queries at dimensions 1 through the rank report the actual unpacked ranges. Dimension 0 describes the normalized packed width. The last unpacked index varies fastest, with the lowest index of each dimension at its C offset zero. The whole-array pointer and byte size describe contiguous C storage. Element pointers and canonical bit/logic copy functions accept SV indices. A null handle or an out-of-range index produces an empty result. Outputs start at the SV element type's default value and copy back on return. IEEE 1800-2023 20.7, 35.5.6, H.7.6, H.8.6 and H.12.
+
 ### 9.7 slang
 
 - front makes slang's `Driver`, and with it the `SourceManager` and the `Compilation`, anew for each run, and shares none of them (now `src/front/front.cpp`, `src/front/lower.cpp`).
