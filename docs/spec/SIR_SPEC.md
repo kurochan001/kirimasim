@@ -1100,4 +1100,6 @@ An externally callable subroutine records three optional fields: `dpiExport` for
 
 Function exports use the same scalar and packed argument codes and lowercase directions as imports. The verifier checks each direction against its SV formal, the widths of packed arguments across bodies sharing a C name, and whether each formal has scalar or packed storage. A string or chandle return uses the corresponding scalar result code.
 
+A task export starts its signature with `T`. Its SV body has task kind and a void result. The synchronous form requires a body whose verified wait flag is clear. A function export cannot use `T`. Argument direction and type codes have the same meaning as in a function export.
+
 A named constraint block may carry an optional `orders` list of pairs of random-variable rows. A block's items and ordering pairs share its mode bit and inheritance rules. Inline and variable sets store their pairs on the set. In previously saved format-1 designs, class set-level pairs did not record a declaring block. Those pairs retain their original set-wide meaning. Verification rejects circular pairs within a block or a set and rejects an ordering endpoint that does not name a random variable.

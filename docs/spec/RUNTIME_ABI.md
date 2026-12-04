@@ -1164,6 +1164,8 @@ A DPI-C import declared as a task calls a C entry returning `int`. For a call th
 
 A DPI-C function export dispatches by its C linkage name and the currently selected SV declaration scope. A `context` import starts in its declaration scope and can select another instance with `svSetScope`. Each call runs the SV function synchronously in the same simulation. Nested imports and exports restore the enclosing activation and scope on return. Calling an export from an ordinary import, or selecting a scope without that export, reports a runtime error at the SV import call site. Numeric scalar inputs and return values, and void functions, use the same C representations as imports. IEEE 1800-2023 35.4, 35.5.3, 35.7 and Annex H.
 
+An exported SystemVerilog task with no timing controls may run synchronously when called by a C implementation of a `context` imported task. Its C prototype returns `int`; a normal return reports zero after copying back output and inout arguments. An imported function cannot call an exported task, including through a nested context function. An ordinary imported task cannot call any export. Check the current import before entering the SV body. The call uses the selected SV scope and the same argument representations as function exports. IEEE 1800-2023 35.8, 35.9 and H.8.
+
 ### 9.7 slang
 
 - front makes slang's `Driver`, and with it the `SourceManager` and the `Compilation`, anew for each run, and shares none of them (now `src/front/front.cpp`, `src/front/lower.cpp`).
