@@ -70,16 +70,28 @@ void subtractPattern(const SVInt& input, const SVInt& excluded, std::vector<SVIn
 }
 }  // namespace
 
-void excludeCoverageValues(std::vector<std::vector<CoverageRange>>& bins,
+void excludeCoverageValues(std::vector<CoverageBin>& bins,
                            std::span<const CoverageRange> excluded) {
     if (excluded.empty()) return;
     std::vector<SVInt> removed;
-    for (const auto& range : excluded)
-        appendPatterns(range, removed);
+    std::vector<const SVInt*> removedExact;
+    for (const auto& range : excluded) {
+        if (range.exact)
+            removedExact.push_back(&range.low);
+        else
+            appendPatterns(range, removed);
+    }
     for (auto& bin : bins) {
         std::vector<SVInt> current;
-        for (const auto& range : bin)
-            appendPatterns(range, current);
+        std::vector<CoverageRange> exact;
+        for (const auto& range : bin.ranges) {
+            if (!range.exact)
+                appendPatterns(range, current);
+            else if (std::ranges::none_of(removedExact, [&](const SVInt* value) {
+                         return exactlyEqual(*value, range.low);
+                     }))
+                exact.push_back(range);
+        }
         std::vector<SVInt> next;
         for (const auto& pattern : removed) {
             next.clear();
@@ -88,10 +100,109 @@ void excludeCoverageValues(std::vector<std::vector<CoverageRange>>& bins,
             current.swap(next);
             if (current.empty()) break;
         }
-        bin.clear();
+        bin.ranges.clear();
         for (const auto& value : current)
-            bin.push_back({value, value, value.hasUnknown()});
+            bin.ranges.push_back({value, value, value.hasUnknown()});
+        bin.ranges.insert(bin.ranges.end(), exact.begin(), exact.end());
     }
-    std::erase_if(bins, [](const auto& bin) { return bin.empty(); });
+    std::erase_if(bins, [](const auto& bin) { return bin.ranges.empty(); });
+}
+namespace {
+// Values of up to 64 bits in unsigned order: the sign bit flipped.
+struct Ordered {
+    std::uint32_t width;
+    bool isSigned;
+    std::uint64_t bias() const { return isSigned ? std::uint64_t{1} << (width - 1) : 0; }
+    std::uint64_t top() const {
+        return width >= 64 ? ~std::uint64_t{0} : (std::uint64_t{1} << width) - 1;
+    }
+    std::uint64_t key(const SVInt& v) const {
+        auto u = v;
+        u.setSigned(false);
+        return (*u.as<std::uint64_t>() ^ bias()) & top();
+    }
+    SVInt value(std::uint64_t k) const {
+        SVInt v(width, (k ^ bias()) & top(), false);
+        v.setSigned(isSigned);
+        return v;
+    }
+};
+}  // namespace
+
+std::vector<CoverageRange> mergeCoverageRanges(std::span<const CoverageRange> ranges) {
+    std::vector<CoverageRange> plain, rest;
+    for (const auto& range : ranges)
+        (range.wildcard || range.exact ? rest : plain).push_back(range);
+    if (plain.empty()) return rest;
+    const auto width = plain.front().low.getBitWidth();
+    if (width > 64) {
+        plain.insert(plain.end(), rest.begin(), rest.end());
+        return plain;
+    }
+    const Ordered order{width, plain.front().low.isSigned()};
+    std::vector<std::pair<std::uint64_t, std::uint64_t>> keys;
+    for (const auto& range : plain)
+        keys.emplace_back(order.key(range.low), order.key(range.high));
+    std::ranges::sort(keys);
+    std::vector<CoverageRange> merged;
+    auto [low, high] = keys.front();
+    for (const auto& [l, h] : keys) {
+        if (high != order.top() && l > high + 1) {
+            merged.push_back({order.value(low), order.value(high)});
+            low = l;
+        }
+        high = std::max(high, h);
+    }
+    merged.push_back({order.value(low), order.value(high)});
+    merged.insert(merged.end(), rest.begin(), rest.end());
+    return merged;
+}
+
+std::optional<std::vector<SVInt>> coverageComplement(std::span<const CoverageRange> ranges,
+                                                     std::uint32_t width, bool isSigned,
+                                                     std::size_t limit) {
+    const Ordered order{width, isSigned};
+    std::vector<std::pair<std::uint64_t, std::uint64_t>> taken;
+    std::vector<std::pair<std::uint64_t, std::uint64_t>> patterns;  // mask of known bits, bits
+    for (const auto& range : ranges) {
+        if (range.exact) continue;
+        if (!range.wildcard) {
+            taken.emplace_back(order.key(range.low), order.key(range.high));
+            continue;
+        }
+        std::uint64_t mask = 0, bits = 0;
+        for (std::uint32_t i = 0; i < width; ++i) {
+            const auto bit = range.low[static_cast<std::int32_t>(i)];
+            if (bit.isUnknown()) continue;
+            mask |= std::uint64_t{1} << i;
+            if (bool(bit)) bits |= std::uint64_t{1} << i;
+        }
+        patterns.emplace_back(mask, bits);
+    }
+    std::ranges::sort(taken);
+    std::vector<SVInt> values;
+    std::uint64_t next = 0;
+    bool done = false;
+    const auto visit = [&](std::uint64_t from, std::uint64_t to) {
+        for (auto k = from;; ++k) {
+            const auto raw = (k ^ order.bias()) & order.top();
+            if (std::ranges::none_of(patterns,
+                                     [&](const auto& p) { return (raw & p.first) == p.second; })) {
+                if (values.size() == limit) return false;
+                values.push_back(order.value(k));
+            }
+            if (k == to) return true;
+        }
+    };
+    for (const auto& [low, high] : taken) {
+        if (done) break;
+        if (low > next && !visit(next, low - 1)) return std::nullopt;
+        if (high == order.top())
+            done = true;
+        else
+            next = std::max(next, high + 1);
+    }
+    if (!done && !visit(next, order.top())) return std::nullopt;
+    return values;
 }
 }  // namespace kirimasim::front

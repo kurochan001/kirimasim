@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 #include "lowerer.h"
+#include "slang/ast/ASTVisitor.h"
 #include "slang/ast/EvalContext.h"
+#include "slang/ast/expressions/MiscExpressions.h"
 #include "slang/ast/symbols/SubroutineSymbols.h"
 
 #include <algorithm>
@@ -94,7 +96,7 @@ void Lowerer::automaticCoverageBins(CoveragePoint& point, const ast::CoverpointS
                 unsupported(member.location, "automatic coverage of an enum with X or Z values");
             if (point.bins.size() == limit)
                 unsupported(symbol.location, "too many automatic coverage bins");
-            point.bins.push_back({{value, value}});
+            point.bins.push_back({{{value, value}}});
         }
         return;
     }
@@ -120,8 +122,23 @@ void Lowerer::automaticCoverageBins(CoveragePoint& point, const ast::CoverpointS
     const auto high = low - unit;
     for (std::uint32_t i = 0; i < count; ++i) {
         const auto next = low + stride;
-        point.bins.push_back({{low, i + 1 == count ? high : next - unit}});
+        point.bins.push_back({{{low, i + 1 == count ? high : next - unit}}});
         low = next;
+    }
+}
+
+void Lowerer::appendCoverageRanges(std::vector<sir::Operand>& out,
+                                   const std::vector<CoverageRange>& ranges, sir::Type type,
+                                   slang::SourceLocation sl) {
+    out.push_back(constant(sir::u2(32), static_cast<std::uint32_t>(ranges.size())).op);
+    for (const auto& [lo, hi, wildcard, exact] : ranges) {
+        if (wildcard || exact) {
+            out.push_back(sir::Operand::str(wildcard ? "wildcard" : "exact"));
+            out.push_back(constantFrom(slang::ConstantValue(lo), sir::u4(type.width), sl).op);
+            continue;
+        }
+        out.push_back(constantFrom(slang::ConstantValue(lo), type, sl).op);
+        out.push_back(constantFrom(slang::ConstantValue(hi), type, sl).op);
     }
 }
 
@@ -197,107 +214,384 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
             item.guard = cp.getIffExpr();
             if (!cp.getType().isIntegral()) unsupported(cp.location, "nonintegral coverpoint");
             options(&item, cp.options, pointMax);
+            const auto& pointType = cp.getType();
+            const auto width = pointType.getBitWidth();
+            const bool pointSigned = pointType.isSigned();
             bool declaredBins = false;
             std::vector<CoverageRange> excluded;
-            for (const auto& bin : cp.membersOfType<ast::CoverageBinSymbol>()) {
-                if (bin.isDefault || bin.getWithExpr() || bin.getSetCoverageExpr() ||
-                    bin.getIffExpr() || !bin.getTransList().empty() || bin.getValues().empty())
-                    unsupported(bin.location, "this coverage bin form");
-                const bool regular = bin.binsKind == ast::CoverageBinSymbol::Bins;
-                declaredBins = declaredBins || regular;
-                const bool array = regular && bin.isArray;
-                std::vector<CoverageRange> ranges;
-                std::vector<slang::SVInt> members;
-                // kirimasim: unordered-ok Used only to test membership.
-                std::unordered_set<slang::SVInt> unique;
-                const auto* size = bin.getNumberOfBinsExpr();
-                const auto bound = [&](const ast::Expression& e) {
-                    auto value = integer(e);
-                    if (value.hasUnknown())
-                        unsupported(e.sourceRange.start(),
-                                    "coverage bin with an X or Z definition");
-                    return value;
-                };
-                const auto appendMember = [&](const SVInt& value) {
-                    if (!size && !unique.insert(value).second) return;
+            // Every value a bin of the point names, for its default bins.
+            std::vector<CoverageRange> declared;
+            std::vector<const ast::CoverageBinSymbol*> defaults;
+            const auto bound = [&](const ast::Expression& e) {
+                auto value = integer(e);
+                if (value.hasUnknown())
+                    unsupported(e.sourceRange.start(), "coverage range with an X or Z bound");
+                return value;
+            };
+            // One entry of a value list or a transition item: a value, a
+            // range, or for a wildcard bin the patterns of a value (19.5.4).
+            const auto entryRanges = [&](const ast::CoverageBinSymbol& bin,
+                                         const ast::Expression& entry,
+                                         std::vector<CoverageRange>& out) {
+                const auto* range = entry.as_if<ast::ValueRangeExpression>();
+                if (range && range->rangeKind != ast::ValueRangeKind::Simple)
+                    unsupported(bin.location, "coverage tolerance range");
+                if (bin.isWildcard && !range) {
+                    const auto& original = entry.unwrapImplicitConversions();
+                    const bool unbased =
+                        original.kind == ast::ExpressionKind::UnbasedUnsizedIntegerLiteral;
+                    auto raw = integer(original);
+                    if (unbased && !raw.hasUnknown()) raw = integer(entry);
+                    bool outside = false;
+                    const bool hasUnknown = raw.hasUnknown();
+                    for (auto& pattern : wildcardPatterns(std::move(raw), width, pointSigned,
+                                                          unbased && hasUnknown, outside)) {
+                        const bool wildcard = pattern.hasUnknown();
+                        out.push_back({pattern, pattern, wildcard});
+                    }
+                    if (outside)
+                        warning(bin.location, "wildcard bin values outside the coverpoint type");
+                    return;
+                }
+                if (!range) {
+                    auto value = integer(entry);
+                    // A value with x or z matches by case equality (19.5.4).
+                    const bool exact = value.hasUnknown();
+                    out.push_back({value, value, false, exact});
+                    return;
+                }
+                auto lo = bound(range->left());
+                auto hi = bound(range->right());
+                if (bool(hi < lo)) unsupported(bin.location, "empty or unknown coverage range");
+                out.push_back({std::move(lo), std::move(hi)});
+            };
+            // The members of ranges in order, with repeats (19.5.1).
+            const auto membersOf = [&](const ast::CoverageBinSymbol& bin,
+                                       const std::vector<CoverageRange>& ranges,
+                                       std::vector<SVInt>& members) {
+                const auto append = [&](const SVInt& value) {
                     if (members.size() == 65536)
                         unsupported(bin.location, "large coverage bin array");
                     members.push_back(value);
                 };
-                for (const auto* entry : bin.getValues()) {
-                    const auto* range = entry->as_if<ast::ValueRangeExpression>();
-                    if (range && range->rangeKind != ast::ValueRangeKind::Simple)
-                        unsupported(bin.location, "coverage tolerance range");
-                    if (bin.isWildcard && !range) {
-                        const auto& original = entry->unwrapImplicitConversions();
-                        const bool unbased =
-                            original.kind == ast::ExpressionKind::UnbasedUnsizedIntegerLiteral;
-                        auto raw = integer(original);
-                        if (unbased && !raw.hasUnknown()) raw = integer(*entry);
-                        bool excluded = false;
-                        const auto& type = cp.getType();
-                        const bool hasUnknown = raw.hasUnknown();
-                        const auto patterns =
-                            wildcardPatterns(std::move(raw), type.getBitWidth(), type.isSigned(),
-                                             unbased && hasUnknown, excluded);
-                        if (excluded)
-                            warning(bin.location,
-                                    "wildcard bin values outside the coverpoint type");
-                        for (const auto& pattern : patterns) {
-                            if (!array) {
-                                ranges.emplace_back(pattern, pattern, pattern.hasUnknown());
-                                continue;
-                            }
-                            if (!expandWildcardMembers(pattern, appendMember))
-                                unsupported(bin.location, "large coverage bin array");
+                for (const auto& range : ranges) {
+                    if (range.wildcard) {
+                        if (!expandWildcardMembers(range.low, append))
+                            unsupported(bin.location, "large coverage bin array");
+                    } else if (range.exact) {
+                        append(range.low);
+                    } else {
+                        for (auto value = range.low;; ++value) {
+                            append(value);
+                            if (exactlyEqual(value, range.high)) break;
                         }
-                        continue;
                     }
-                    auto lo = bound(range ? range->left() : *entry);
-                    auto hi = range ? bound(range->right()) : lo;
-                    if (range && (lo.hasUnknown() || hi.hasUnknown() || bool(hi < lo)))
-                        unsupported(bin.location, "empty or unknown coverage range");
-                    if (!array) {
-                        ranges.emplace_back(std::move(lo), std::move(hi));
-                        continue;
+                }
+            };
+            const auto guardIndex = [&](const ast::Expression* iff) {
+                if (!iff) return UINT32_MAX;
+                item.guards.push_back(iff);
+                return static_cast<std::uint32_t>(item.guards.size() - 1);
+            };
+            const auto sameRanges = [](const std::vector<CoverageRange>& x,
+                                       const std::vector<CoverageRange>& y) {
+                return std::ranges::equal(x, y, [](const auto& a, const auto& b) {
+                    return a.wildcard == b.wildcard && a.exact == b.exact &&
+                           exactlyEqual(a.low, b.low) && exactlyEqual(a.high, b.high);
+                });
+            };
+            const auto setIndex = [&](std::vector<CoverageRange> ranges) {
+                for (std::size_t s = 0; s < item.sets.size(); ++s)
+                    if (sameRanges(item.sets[s], ranges)) return static_cast<std::uint32_t>(s);
+                item.sets.push_back(std::move(ranges));
+                return static_cast<std::uint32_t>(item.sets.size() - 1);
+            };
+            // A transition bin (19.5.2): alternatives of steps, each a value
+            // set taken with a repetition.
+            const auto transitionBin = [&](const ast::CoverageBinSymbol& bin) {
+                using List = ast::CoverageBinSymbol::TransRangeList;
+                if (width > 64)
+                    unsupported(bin.location,
+                                "a default or transition bin of a coverpoint wider than 64 bits");
+                const bool regular = bin.binsKind == ast::CoverageBinSymbol::Bins;
+                const char* marker = regular ? "transition bin"
+                                     : bin.binsKind == ast::CoverageBinSymbol::IgnoreBins
+                                         ? "ignored transition"
+                                         : "illegal transition";
+                struct Item {
+                    std::vector<CoverageRange> ranges;
+                    std::uint32_t kind = 0, min = 1, max = 1;
+                };
+                std::vector<std::vector<Item>> alternatives;
+                for (const auto& set : bin.getTransList()) {
+                    auto& alternative = alternatives.emplace_back();
+                    for (const auto& list : set) {
+                        Item step;
+                        for (const auto* e : list.items)
+                            entryRanges(bin, *e, step.ranges);
+                        step.kind = list.repeatKind == List::GoTo             ? 1
+                                    : list.repeatKind == List::Nonconsecutive ? 2
+                                                                              : 0;
+                        if (list.repeatFrom) {
+                            const auto from = number(*list.repeatFrom);
+                            const auto to = list.repeatTo ? number(*list.repeatTo) : from;
+                            if (from == 0 || to < from || to > 65536)
+                                unsupported(list.repeatFrom->sourceRange.start(),
+                                            "a transition repetition of 0, reversed or above "
+                                            "65536");
+                            step.min = static_cast<std::uint32_t>(from);
+                            step.max = static_cast<std::uint32_t>(to);
+                        }
+                        // Arrays and excluded sequences are bounded (19.5.2,
+                        // 19.5.5, 19.5.6).
+                        if (step.kind != 0 && (!regular || bin.isArray))
+                            declarationError(bin.location,
+                                             regular ? "a bin array of transitions of "
+                                                       "unbounded length"
+                                                     : "an ignored or illegal transition of "
+                                                       "unbounded length");
+                        alternative.push_back(std::move(step));
                     }
-                    for (auto value = lo;; ++value) {
-                        // An open array has one bin per distinct value. A fixed
-                        // bin array partitions the declared list with duplicates.
-                        appendMember(value);
-                        if (exactlyEqual(value, hi)) break;
+                    if (alternative.size() == 1 && alternative[0].max == 1)
+                        declarationError(bin.location, "a transition of length 0");
+                }
+                CoveragePoint::Transition proto{marker,
+                                                regular ? std::string{} : std::string(bin.name),
+                                                guardIndex(bin.getIffExpr()),
+                                                {}};
+                if (!regular || !bin.isArray) {
+                    for (auto& alternative : alternatives) {
+                        auto& steps = proto.alternatives.emplace_back();
+                        for (auto& s : alternative)
+                            steps.push_back({setIndex(std::move(s.ranges)), s.kind, s.min, s.max});
                     }
+                    item.transitions.push_back(std::move(proto));
+                    return;
+                }
+                // A bin array has a bin for each sequence of values: each
+                // repetition takes any value of its item (19.5.2).
+                for (const auto& alternative : alternatives) {
+                    std::vector<std::vector<std::uint32_t>> sequences{{}};
+                    for (const auto& s : alternative) {
+                        std::vector<SVInt> values;
+                        membersOf(bin, s.ranges, values);
+                        std::vector<std::uint32_t> singles;
+                        // kirimasim: unordered-ok Used only to test membership.
+                        std::unordered_set<SVInt> seen;
+                        for (const auto& v : values)
+                            if (seen.insert(v).second)
+                                singles.push_back(setIndex({{v, v, false, v.hasUnknown()}}));
+                        std::vector<std::vector<std::uint32_t>> next;
+                        for (const auto& prefix : sequences) {
+                            std::vector<std::vector<std::uint32_t>> partial{prefix};
+                            for (std::uint32_t c = 1; c <= s.max; ++c) {
+                                std::vector<std::vector<std::uint32_t>> grown;
+                                for (const auto& p : partial)
+                                    for (const auto v : singles) {
+                                        if (grown.size() + next.size() >= 65536)
+                                            unsupported(bin.location, "large coverage bin array");
+                                        grown.push_back(p);
+                                        grown.back().push_back(v);
+                                    }
+                                partial = std::move(grown);
+                                if (c >= s.min)
+                                    next.insert(next.end(), partial.begin(), partial.end());
+                            }
+                        }
+                        sequences = std::move(next);
+                    }
+                    for (const auto& sequence : sequences) {
+                        if (item.transitions.size() >= 65536)
+                            unsupported(bin.location, "large coverage bin array");
+                        auto& t = item.transitions.emplace_back(proto);
+                        auto& steps = t.alternatives.emplace_back();
+                        for (const auto s : sequence)
+                            steps.push_back({s, 0, 1, 1});
+                    }
+                }
+            };
+            // A default bin (19.5.1) takes the known values outside the
+            // values that the point's other bins declare.
+            const auto defaultBin = [&](const ast::CoverageBinSymbol& bin) {
+                const auto guard = guardIndex(bin.getIffExpr());
+                if (bin.isDefaultSequence) {
+                    item.defaults.push_back({"default sequence", {}, guard, {}});
+                    return;
+                }
+                if (width > 64)
+                    unsupported(bin.location,
+                                "a default or transition bin of a coverpoint wider than 64 bits");
+                auto others = mergeCoverageRanges(declared);
+                if (bin.binsKind == ast::CoverageBinSymbol::IllegalBins) {
+                    item.defaults.push_back(
+                        {"illegal default", std::string(bin.name), guard, {std::move(others)}});
+                    return;
+                }
+                if (!bin.isArray) {
+                    item.defaults.push_back({"default bin", {}, guard, {std::move(others)}});
+                    return;
+                }
+                const auto values = coverageComplement(others, width, pointSigned, 65536);
+                if (!values) unsupported(bin.location, "large coverage bin array");
+                if (values->empty()) return;
+                CoveragePoint::Default out{"default bins", {}, guard, {}};
+                const auto* size = bin.getNumberOfBinsExpr();
+                const auto count =
+                    size ? std::min<std::uint64_t>(number(*size), values->size()) : values->size();
+                const auto per = values->size() / count;
+                for (std::size_t i = 0; i < count; ++i) {
+                    const auto end = i + 1 == count ? values->size() : (i + 1) * per;
+                    std::vector<CoverageRange> members;
+                    for (auto j = i * per; j < end; ++j)
+                        members.push_back({(*values)[j], (*values)[j]});
+                    out.sets.push_back(mergeCoverageRanges(members));
+                }
+                item.defaults.push_back(std::move(out));
+            };
+            for (const auto& bin : cp.membersOfType<ast::CoverageBinSymbol>()) {
+                const bool regular = bin.binsKind == ast::CoverageBinSymbol::Bins;
+                const auto* iff = bin.getIffExpr();
+                if (iff && bin.binsKind == ast::CoverageBinSymbol::IgnoreBins)
+                    unsupported(iff->sourceRange.start(), "an ignore bin with iff");
+                if (bin.isDefault) {
+                    declaredBins = true;
+                    defaults.push_back(&bin);
+                    continue;
+                }
+                if (!bin.getTransList().empty()) {
+                    declaredBins = declaredBins || regular;
+                    transitionBin(bin);
+                    continue;
+                }
+                declaredBins = declaredBins || regular;
+                const bool array = regular && bin.isArray;
+                const auto* size = bin.getNumberOfBinsExpr();
+                std::vector<CoverageRange> ranges;
+                if (const auto* set = bin.getSetCoverageExpr()) {
+                    // A set expression is evaluated at construction (19.5.1.2);
+                    // without constructor arguments that is at elaboration.
+                    ast::EvalContext context(group, ast::EvalFlags::SpecparamsAllowed);
+                    const auto value = set->eval(context);
+                    const auto element = [&](const slang::ConstantValue& e) {
+                        if (!e.isInteger())
+                            unsupported(set->sourceRange.start(),
+                                        "nonconstant or nonintegral coverage bin set");
+                        auto raw = e.convertToInt(width, pointSigned, true).integer();
+                        if (bin.isWildcard) {
+                            bool outside = false;
+                            for (auto& pattern : wildcardPatterns(std::move(raw), width,
+                                                                  pointSigned, false, outside))
+                                ranges.push_back({pattern, pattern, pattern.hasUnknown()});
+                        } else {
+                            const bool exact = raw.hasUnknown();
+                            ranges.push_back({raw, raw, false, exact});
+                        }
+                    };
+                    if (value.isUnpacked())
+                        for (const auto& e : value.elements())
+                            element(e);
+                    else if (value.isQueue())
+                        for (const auto& e : *value.queue())
+                            element(e);
+                    else
+                        unsupported(set->sourceRange.start(),
+                                    "nonconstant or nonintegral coverage bin set");
+                } else {
+                    for (const auto* entry : bin.getValues())
+                        entryRanges(bin, *entry, ranges);
+                }
+                std::vector<SVInt> members;
+                if (const auto* with = bin.getWithExpr()) {
+                    // The values that satisfy the expression, in order, as if
+                    // evaluated at construction (19.5.1.1).
+                    if (bin.getValues().empty()) {
+                        if (width > 16)
+                            unsupported(with->sourceRange.start(),
+                                        "a with clause over more than 65536 values");
+                        SVInt low(width, 0, pointSigned), high(width, 0, pointSigned);
+                        high.setAllOnes();
+                        if (pointSigned) {
+                            low = SVInt(width, 1, true).shl(width - 1);
+                            high = low - SVInt(width, 1, true);
+                        }
+                        ranges.push_back({low, high});
+                    }
+                    std::vector<SVInt> candidates;
+                    membersOf(bin, ranges, candidates);
+                    const ast::Symbol* iterator = nullptr;
+                    auto finder =
+                        ast::makeVisitor([&](auto& v, const ast::NamedValueExpression& e) {
+                            if (e.symbol.kind == ast::SymbolKind::Iterator) iterator = &e.symbol;
+                            v.visitDefault(e);
+                        });
+                    with->visit(finder);
+                    ast::EvalContext context(group, ast::EvalFlags::SpecparamsAllowed);
+                    context.pushEmptyFrame();
+                    auto* local =
+                        iterator ? context.createLocal(&iterator->as<ast::ValueSymbol>()) : nullptr;
+                    for (const auto& value : candidates) {
+                        if (local) *local = slang::ConstantValue(value);
+                        const auto keep = with->eval(context);
+                        if (!keep)
+                            unsupported(with->sourceRange.start(),
+                                        "a with clause that is not a constant function of item");
+                        if (keep.isTrue()) members.push_back(value);
+                    }
+                    ranges.clear();
+                    for (const auto& value : members)
+                        ranges.push_back({value, value, false, value.hasUnknown()});
+                } else if (array) {
+                    membersOf(bin, ranges, members);
+                }
+                if (bin.getWithExpr()) {
+                    for (const auto& value : members)
+                        if (!value.hasUnknown()) declared.push_back({value, value});
+                } else {
+                    for (const auto& range : ranges)
+                        if (!range.exact) declared.push_back(range);
                 }
                 if (!regular) {
                     excluded.insert(excluded.end(), ranges.begin(), ranges.end());
                     if (bin.binsKind == ast::CoverageBinSymbol::IllegalBins && !ranges.empty())
-                        item.illegal.push_back({std::string(bin.name), std::move(ranges)});
+                        item.illegal.push_back({std::string(bin.name), std::move(ranges), iff});
                     continue;
                 }
                 if (!array) {
-                    if (!ranges.empty()) item.bins.push_back(std::move(ranges));
-                } else if (!size) {
+                    if (!ranges.empty()) item.bins.push_back({std::move(ranges), iff});
+                    continue;
+                }
+                if (!size) {
+                    // An open array has one bin per distinct value.
+                    // kirimasim: unordered-ok Used only to test membership.
+                    std::unordered_set<SVInt> seen;
                     for (const auto& v : members)
-                        item.bins.push_back({{v, v}});
-                } else {
-                    const auto requested = number(*size);
-                    if (requested == 0) unsupported(bin.location, "zero-sized coverage bin array");
-                    // When the declaration has trailing empty bins they do not
-                    // contribute to coverage (19.5.1, 19.11.1).
-                    const auto count = std::min<std::uint64_t>(requested, members.size());
-                    if (count == 0) continue;
-                    const auto per = members.size() / count;
-                    for (std::size_t i = 0; i < count; ++i) {
-                        auto& values = item.bins.emplace_back();
-                        const auto end = i + 1 == count ? members.size() : (i + 1) * per;
-                        for (auto j = i * per; j < end; ++j)
-                            values.emplace_back(members[j], members[j]);
-                    }
+                        if (seen.insert(v).second)
+                            item.bins.push_back({{{v, v, false, v.hasUnknown()}}, iff});
+                    continue;
+                }
+                // A fixed bin array partitions the list with its repeats.
+                // Trailing empty bins do not contribute (19.5.1, 19.11.1).
+                const auto requested = number(*size);
+                if (requested == 0) unsupported(bin.location, "zero-sized coverage bin array");
+                const auto count = std::min<std::uint64_t>(requested, members.size());
+                if (count == 0) continue;
+                const auto per = members.size() / count;
+                for (std::size_t i = 0; i < count; ++i) {
+                    auto& values = item.bins.emplace_back();
+                    values.guard = iff;
+                    const auto end = i + 1 == count ? members.size() : (i + 1) * per;
+                    for (auto j = i * per; j < end; ++j)
+                        values.ranges.push_back(
+                            {members[j], members[j], false, members[j].hasUnknown()});
                 }
             }
             if (!declaredBins) automaticCoverageBins(item, cp, pointMax);
             excludeCoverageValues(item.bins, excluded);
-
+            for (const auto* bin : defaults)
+                defaultBin(*bin);
+            if (item.matchesValues() && width > 64)
+                unsupported(cp.location,
+                            "a default or transition bin of a coverpoint wider than 64 bits");
         } else if (symbol.kind == ast::SymbolKind::CoverCross) {
             const auto& cross = symbol.as<ast::CoverCrossSymbol>();
             if (cross.targets.size() != 2) unsupported(cross.location, "cross of this arity");
@@ -333,16 +627,48 @@ Val Lowerer::lowerCoverageNew(const ast::NewCovergroupExpression& e) {
     args.push_back(constant(sir::u2(32), layout.weight).op);
     if (layout.mergeInstances)
         args.push_back(constant(sir::u2(32), layout.individualQueries ? 3 : 1).op);
+    const auto sl = e.sourceRange.start();
+    const auto u32 = [&](std::uint32_t n) { return constant(sir::u2(32), n).op; };
     for (const auto& item : layout.items) {
         args.push_back(sir::Operand::str(std::string(item.symbol->name)));
         const auto source = loc(item.symbol->location);
         for (auto n :
              {source.file, source.line, source.column, static_cast<std::uint32_t>(item.bins.size()),
               item.threshold, item.weight, item.left, item.right})
-            args.push_back(constant(sir::u2(32), n).op);
-        if (layout.mergeInstances) args.push_back(constant(sir::u2(32), item.typeWeight).op);
+            args.push_back(u32(n));
+        if (layout.mergeInstances) args.push_back(u32(item.typeWeight));
+        if (!item.matchesValues() && item.sets.empty()) continue;
+        // The bins the kernel matches (SIR_SPEC, "Functional covergroup
+        // records in format 1").
+        const auto type = typeOf(*item.expression->type, sl);
+        for (const auto& set : item.sets) {
+            args.push_back(sir::Operand::str("transition set"));
+            appendCoverageRanges(args, set, type, sl);
+        }
+        for (const auto& transition : item.transitions) {
+            const std::string_view marker = transition.marker;
+            args.push_back(sir::Operand::str(std::string(marker)));
+            if (marker == "illegal transition") args.push_back(sir::Operand::str(transition.name));
+            if (marker != "ignored transition") args.push_back(u32(transition.guard));
+            args.push_back(u32(static_cast<std::uint32_t>(transition.alternatives.size())));
+            for (const auto& steps : transition.alternatives) {
+                args.push_back(u32(static_cast<std::uint32_t>(steps.size())));
+                for (const auto& step : steps)
+                    for (const auto n : {step.set, step.kind, step.min, step.max})
+                        args.push_back(u32(n));
+            }
+        }
+        for (const auto& d : item.defaults) {
+            const std::string_view marker = d.marker;
+            args.push_back(sir::Operand::str(std::string(marker)));
+            if (marker == "illegal default") args.push_back(sir::Operand::str(d.name));
+            args.push_back(u32(d.guard));
+            if (marker == "default bins")
+                args.push_back(u32(static_cast<std::uint32_t>(d.sets.size())));
+            for (const auto& set : d.sets)
+                appendCoverageRanges(args, set, type, sl);
+        }
     }
-    const auto sl = e.sourceRange.start();
     const auto handle = emit(sir::Op::Syscall, sir::u2(64), std::move(args), sl);
     const auto* timing = group.getCoverageEvent();
     if (!timing) return handle;
@@ -387,26 +713,25 @@ Val Lowerer::lowerCoverageNew(const ast::NewCovergroupExpression& e) {
         watch.push_back(item.expression ? binding(*item.expression, false, true)
                                         : constant(sir::u2(1), 0).op);
         watch.push_back(constant(sir::u2(32), item.bins.size()).op);
-        const auto addRanges = [&](const auto& bin) {
-            const auto type = typeOf(*item.expression->type, sl);
-            watch.push_back(constant(sir::u2(32), bin.size()).op);
-            for (const auto& [lo, hi, wildcard] : bin) {
-                if (wildcard) {
-                    watch.push_back(sir::Operand::str("wildcard"));
-                    watch.push_back(
-                        constantFrom(slang::ConstantValue(lo), sir::u4(type.width), sl).op);
-                    continue;
-                }
-                watch.push_back(constantFrom(slang::ConstantValue(lo), type, sl).op);
-                watch.push_back(constantFrom(slang::ConstantValue(hi), type, sl).op);
+        const auto addRanges = [&](const std::vector<CoverageRange>& ranges,
+                                   const ast::Expression* guard) {
+            if (guard) {
+                watch.push_back(sir::Operand::str("iff"));
+                watch.push_back(binding(*guard, true, true));
             }
+            appendCoverageRanges(watch, ranges, typeOf(*item.expression->type, sl), sl);
         };
         for (const auto& bin : item.bins)
-            addRanges(bin);
+            addRanges(bin.ranges, bin.guard);
         for (const auto& bin : item.illegal) {
             watch.push_back(sir::Operand::str("illegal"));
             watch.push_back(sir::Operand::str(bin.name));
-            addRanges(bin.ranges);
+            addRanges(bin.ranges, bin.guard);
+        }
+        if (!item.guards.empty()) {
+            watch.push_back(sir::Operand::str("guards"));
+            for (const auto* guard : item.guards)
+                watch.push_back(binding(*guard, true, true));
         }
     }
     emitVoid(sir::Op::Syscall, std::move(watch), sl);
@@ -518,7 +843,13 @@ std::optional<Val> Lowerer::lowerCoverageMethod(const ast::CallExpression& call)
                                       : constant(sir::u2(1), 1);
         ops.push_back(guard.op);
         if (!item.expression) continue;
-        const auto count = n + static_cast<std::uint32_t>(item.illegal.size());
+        const auto valueType = typeOf(*item.expression->type, sl);
+        const bool kernelBins = item.matchesValues();
+        const auto guards = static_cast<std::uint32_t>(item.guards.size());
+        // The match bits, then the value and the guards of the bins the
+        // kernel matches.
+        const auto count =
+            n + static_cast<std::uint32_t>(item.illegal.size()) + (kernelBins ? 1 + guards : 0);
         std::vector<sir::Operand> matches, results;
         sir::BlockId join = sir::kNone;
         if (item.guard) {
@@ -528,8 +859,9 @@ std::optional<Val> Lowerer::lowerCoverageMethod(const ast::CallExpression& call)
                                              sir::Operand::block(join, count)};
             const auto miss = constant(sir::u2(1), 0).op;
             for (std::uint32_t i = 0; i < count; ++i) {
-                branch.push_back(miss);
-                results.push_back(blockParam(join, sir::u2(1)).op);
+                const bool isValue = kernelBins && i == n + item.illegal.size();
+                branch.push_back(isValue ? constant(valueType, 0).op : miss);
+                results.push_back(blockParam(join, isValue ? valueType : sir::u2(1)).op);
             }
             terminate(sir::Op::BrIf, std::move(branch), sl);
             setBlock(eval);
@@ -537,9 +869,18 @@ std::optional<Val> Lowerer::lowerCoverageMethod(const ast::CallExpression& call)
         }
         const auto value = lowerExpr(*item.expression);
         std::optional<Val> known;
-        const auto appendMatch = [&](const auto& bin) {
+        const auto appendMatch = [&](const std::vector<CoverageRange>& ranges,
+                                     const ast::Expression* binGuard) {
             auto hit = constant(sir::u2(1), 0);
-            for (const auto& [lo, hi, wildcard] : bin) {
+            for (const auto& range : ranges) {
+                const auto& [lo, hi, wildcard, exact] = range;
+                if (exact) {
+                    const auto pattern =
+                        constantFrom(slang::ConstantValue(lo), sir::u4(value.type.width), sl);
+                    hit = bitOp(sir::Op::Or, hit, compareValues(sir::Op::Ceq, value, pattern, sl),
+                                sl);
+                    continue;
+                }
                 if (wildcard) {
                     if (!known)
                         known = compareValues(sir::Op::Ceq, value,
@@ -562,12 +903,22 @@ std::optional<Val> Lowerer::lowerCoverageMethod(const ast::CallExpression& call)
                                 sl);
                 hit = bitOp(sir::Op::Or, hit, match, sl);
             }
-            matches.push_back(coerce(hit, sir::u2(1), sl).op);
+            hit = coerce(hit, sir::u2(1), sl);
+            // A bin's iff guard keeps its count when false (19.5).
+            if (binGuard)
+                hit =
+                    bitOp(sir::Op::And, hit, coerce(lowerCondition(*binGuard), sir::u2(1), sl), sl);
+            matches.push_back(hit.op);
         };
         for (const auto& bin : item.bins)
-            appendMatch(bin);
+            appendMatch(bin.ranges, bin.guard);
         for (const auto& bin : item.illegal)
-            appendMatch(bin.ranges);
+            appendMatch(bin.ranges, bin.guard);
+        if (kernelBins) {
+            matches.push_back(value.op);
+            for (const auto* binGuard : item.guards)
+                matches.push_back(coerce(lowerCondition(*binGuard), sir::u2(1), sl).op);
+        }
         if (join != sir::kNone) {
             terminate(sir::Op::Br, std::move(matches), sl);
             setBlock(join);
@@ -578,6 +929,13 @@ std::optional<Val> Lowerer::lowerCoverageMethod(const ast::CallExpression& call)
             ops.push_back(sir::Operand::str("illegal"));
             ops.push_back(sir::Operand::str(item.illegal[i].name));
             ops.push_back(results[n + i]);
+        }
+        if (kernelBins) {
+            const auto at = n + item.illegal.size();
+            ops.push_back(sir::Operand::str("value"));
+            ops.push_back(results[at]);
+            ops.push_back(constant(sir::u2(32), guards).op);
+            ops.insert(ops.end(), results.begin() + at + 1, results.begin() + at + 1 + guards);
         }
     }
     emitVoid(sir::Op::Syscall, std::move(ops), sl);

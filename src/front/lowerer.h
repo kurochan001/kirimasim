@@ -247,6 +247,9 @@ public:
     /// procedure.
     [[noreturn]] void error(slang::SourceLocation sl, std::string_view what,
                             slang::SourceLocation noteAt = {}, std::string_view note = {});
+    /// Reports such an error once for each place and message, and throws:
+    /// for a declaration that is lowered again at each use when it fails.
+    [[noreturn]] void declarationError(slang::SourceLocation sl, std::string_view what);
     /// Reports such an error without throwing.
     void reportError(slang::SourceLocation sl, std::string_view what,
                      slang::SourceLocation noteAt = {}, std::string_view note = {});
@@ -767,11 +770,34 @@ public:
         struct IllegalBin {
             std::string name;
             std::vector<CoverageRange> ranges;
+            const ast::Expression* guard = nullptr;
         };
-        std::vector<std::vector<CoverageRange>> bins;
+        std::vector<CoverageBin> bins;
         std::vector<IllegalBin> illegal;
         std::uint32_t threshold = 1, weight = 1, typeWeight = 1;
         std::uint32_t left = UINT32_MAX, right = UINT32_MAX;
+        // The bins the kernel matches against the sampled value (SIR_SPEC,
+        // "Functional covergroup records in format 1").
+        struct Step {
+            std::uint32_t set = 0, kind = 0, min = 1, max = 1;
+        };
+        struct Transition {
+            const char* marker = "transition bin";
+            std::string name;
+            std::uint32_t guard = UINT32_MAX;
+            std::vector<std::vector<Step>> alternatives;
+        };
+        struct Default {
+            const char* marker = "default bin";
+            std::string name;
+            std::uint32_t guard = UINT32_MAX;
+            std::vector<std::vector<CoverageRange>> sets;
+        };
+        std::vector<std::vector<CoverageRange>> sets;
+        std::vector<Transition> transitions;
+        std::vector<Default> defaults;
+        std::vector<const ast::Expression*> guards;
+        bool matchesValues() const { return !transitions.empty() || !defaults.empty(); }
     };
     struct CoverageLayout {
         std::vector<CoveragePoint> items;
@@ -782,6 +808,9 @@ public:
     void automaticCoverageBins(CoveragePoint& point, const ast::CoverpointSymbol& symbol,
                                std::uint32_t maximum);
     const CoverageLayout& coverageLayout(const ast::CovergroupType& group);
+    void appendCoverageRanges(std::vector<sir::Operand>& out,
+                              const std::vector<CoverageRange>& ranges, sir::Type type,
+                              slang::SourceLocation sl);
     Val lowerCoverageNew(const ast::NewCovergroupExpression& expression);
     std::optional<Val> lowerCoverageMethod(const ast::CallExpression& call);
     Val lowerCall(const ast::CallExpression& call);

@@ -25,7 +25,20 @@ bool coverageCall(const sir::Process& process, const sir::Instr& in, SysTask tas
         auto& constructor = coverageSites_.at(&in);
         if (!constructor.type) {
             std::vector<kernel::CoverageItem> items;
-            for (std::size_t j = layout.firstItem; j < ops.size(); j += layout.itemSize) {
+            const auto u32 = [&](const Operand& o) -> std::optional<std::uint32_t> {
+                if (o.kind != Operand::Kind::Const) return {};
+                const auto v = value(o);
+                if (v.b || v.a > UINT32_MAX) return {};
+                return static_cast<std::uint32_t>(v.a);
+            };
+            const char* why = nullptr;
+            const auto records = sir::parseCoverageItems(ops, layout, u32, why);
+            if (!records) {
+                fail(process, "invalid coverage definition");
+                return false;
+            }
+            for (const auto& record : *records) {
+                const auto j = record.at;
                 kernel::CoverageItem item;
                 item.label = ops[j].text;
                 if (layout.merged) item.typeWeight = static_cast<std::uint32_t>(arg(j + 9));
@@ -39,7 +52,48 @@ bool coverageCall(const sir::Process& process, const sir::Instr& in, SysTask tas
                     item.cross =
                         kernel::CoverageItem::Cross{static_cast<std::uint32_t>(arg(i + 3)),
                                                     static_cast<std::uint32_t>(arg(i + 4))};
-                items.push_back(item);
+                const auto& groups = record.groups;
+                const auto ranges = [&](const sir::CoverageRangeList& list) {
+                    std::vector<kernel::CoverageRange> out;
+                    for (const auto& range : list) {
+                        auto& r = out.emplace_back();
+                        r.kind = static_cast<kernel::CoverageRange::Kind>(range.kind);
+                        r.low = value(*range.low);
+                        r.high = range.high ? value(*range.high) : r.low;
+                        if (range.kind == sir::CoverageRangeOperands::Kind::Range && !item.width) {
+                            const auto type = typeOf(*range.low);
+                            item.width = type.width;
+                            item.isSigned = sir::isSigned(type);
+                        }
+                    }
+                    return out;
+                };
+                for (const auto& set : groups.sets)
+                    item.sets.push_back(ranges(set));
+                for (const auto& transition : groups.transitions) {
+                    auto& t = item.transitions.emplace_back();
+                    t.role = static_cast<kernel::CoverageTransition::Role>(transition.role);
+                    t.name = transition.name;
+                    t.guard = transition.guard;
+                    for (const auto& alternative : transition.alternatives) {
+                        auto& steps = t.alternatives.emplace_back();
+                        for (const auto& step : alternative)
+                            steps.push_back({step.set,
+                                             static_cast<kernel::CoverageStep::Kind>(step.kind),
+                                             step.min, step.max});
+                    }
+                }
+                for (const auto& d : groups.defaults) {
+                    auto& out = item.defaults.emplace_back();
+                    out.kind = static_cast<kernel::CoverageDefault::Kind>(d.kind);
+                    out.name = d.name;
+                    out.guard = d.guard;
+                    for (const auto& set : d.sets)
+                        out.sets.push_back(ranges(set));
+                }
+                item.guards = groups.guards;
+                item.bins += groups.counted();
+                items.push_back(std::move(item));
             }
             std::optional<kernel::Coverage::Declaration> declaration;
             if (layout.typed) {
@@ -98,6 +152,7 @@ bool coverageCall(const sir::Process& process, const sir::Instr& in, SysTask tas
                 return false;
             }
             std::vector<kernel::ClockedCoverageItem> items;
+            const auto site = reportSite(in.loc, d_.instance(instanceOf(process)).scopeName);
             for (std::size_t i = 4; i < ops.size();) {
                 auto guard = binding(ops[i++]);
                 auto subject = binding(ops[i++]);
@@ -108,28 +163,53 @@ bool coverageCall(const sir::Process& process, const sir::Instr& in, SysTask tas
                 auto& item = items.emplace_back();
                 item.guard = *guard;
                 item.subject = *subject;
+                item.site = site;
                 const auto bins = arg(i++);
-                const auto readRanges = [&](auto& bin) {
+                bool bound = true;
+                const auto readBin = [&](kernel::ClockedCoverageItem::Bin& bin) {
+                    if (ops[i].kind == sir::Operand::Kind::Text && ops[i].text == "iff") {
+                        bin.guard = binding(ops[i + 1]);
+                        bound = bound && bin.guard.has_value();
+                        i += 2;
+                    }
                     const auto ranges = arg(i++);
                     for (std::uint32_t r = 0; r < ranges; ++r) {
-                        const auto right = value(ops[i + 1]);
-                        if (ops[i].kind == sir::Operand::Kind::Text)
-                            bin.emplace_back(right, right);
-                        else
-                            bin.emplace_back(value(ops[i]), right);
+                        auto& range = bin.ranges.emplace_back();
+                        if (ops[i].kind == sir::Operand::Kind::Text) {
+                            range.kind = ops[i].text == "exact"
+                                             ? kernel::CoverageRange::Kind::Exact
+                                             : kernel::CoverageRange::Kind::Wildcard;
+                            range.low = range.high = value(ops[i + 1]);
+                        } else {
+                            range.low = value(ops[i]);
+                            range.high = value(ops[i + 1]);
+                        }
                         i += 2;
                     }
                 };
                 for (std::uint32_t b = 0; b < bins; ++b)
-                    readRanges(item.bins.emplace_back());
-                while (i < ops.size() && ops[i].kind == sir::Operand::Kind::Text) {
+                    readBin(item.bins.emplace_back());
+                while (i < ops.size() && ops[i].kind == sir::Operand::Kind::Text &&
+                       ops[i].text == "illegal") {
                     ++i;  // Verified illegal marker.
                     auto& bin = item.illegal.emplace_back();
                     bin.name = ops[i++].text;
-                    readRanges(bin.ranges);
+                    readBin(bin);
                 }
-                if (!item.illegal.empty())
-                    item.site = reportSite(in.loc, d_.instance(instanceOf(process)).scopeName);
+                if (i < ops.size() && ops[i].kind == sir::Operand::Kind::Text &&
+                    ops[i].text == "guards") {
+                    ++i;
+                    const auto count = coverage.describe(handle)->items[items.size() - 1].guards;
+                    for (std::uint32_t g = 0; g < count; ++g) {
+                        auto read = binding(ops[i++]);
+                        bound = bound && read.has_value();
+                        if (read) item.guards.push_back(*read);
+                    }
+                }
+                if (!bound) {
+                    fail(process, "invalid clocked covergroup input binding");
+                    return false;
+                }
             }
             // Reserve the teardown entry before registering kernel observers.
             coverageWatches_.push_back(handle);
@@ -146,14 +226,29 @@ bool coverageCall(const sir::Process& process, const sir::Instr& in, SysTask tas
         if (task == SysTask::CoverageEnable && coverage.enable(handle, arg(2) != 0)) return true;
         if (task == SysTask::CoverageSample) {
             std::vector<std::vector<std::uint32_t>> matched;
+            std::vector<std::vector<std::uint8_t>> guards;
             std::vector<kernel::CoverageSample> points;
             for (std::size_t i = 2; i < ops.size();) {
                 const auto count = arg(i++);
                 const bool enabled = arg(i++) != 0;
                 auto& bins = matched.emplace_back();
+                auto& bits = guards.emplace_back();
                 for (std::uint32_t j = 0; j < count; ++j)
                     if (arg(i++) != 0) bins.push_back(j);
+                kernel::CoverageSample point;
+                point.enabled = enabled;
                 while (i < ops.size() && ops[i].kind == sir::Operand::Kind::Text) {
+                    if (ops[i].text == "value") {
+                        const auto type = typeOf(ops[i + 1]);
+                        point.value = value(ops[i + 1]);
+                        point.width = type.width;
+                        point.isSigned = sir::isSigned(type);
+                        const auto n = arg(i + 2);
+                        for (std::uint32_t g = 0; g < n; ++g)
+                            bits.push_back(arg(i + 3 + g) != 0);
+                        i += 3 + n;
+                        break;
+                    }
                     if (enabled && arg(i + 2) && coverage.enabled(handle).value_or(false)) {
                         designErrorIn(process, in,
                                       "illegal coverage bin '" + ops[i + 1].text + "' matched");
@@ -161,9 +256,19 @@ bool coverageCall(const sir::Process& process, const sir::Instr& in, SysTask tas
                     }
                     i += 3;
                 }
-                points.push_back({bins, enabled});
+                points.push_back(point);
             }
-            if (coverage.sample(handle, points)) return true;
+            for (std::size_t p = 0; p < points.size(); ++p) {
+                points[p].hits = matched[p];
+                points[p].guards = guards[p];
+            }
+            const auto outcome = coverage.sample(handle, points);
+            if (outcome.illegal) {
+                designErrorIn(process, in,
+                              "illegal coverage bin '" + *outcome.illegal + "' matched");
+                return false;
+            }
+            if (outcome.valid) return true;
         }
         const bool typeQuery =
             task == SysTask::CoverageTypePercent || task == SysTask::CoverageTypeCount;

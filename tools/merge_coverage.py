@@ -57,11 +57,14 @@ class Definition:
 
     @classmethod
     def read(cls, row, empty=False):
-        require(row['kind'] in ('coverpoint-bin', 'cross-bin'), 'unknown functional bin kind')
+        require(row['kind'] in ('coverpoint-bin', 'cross-bin', 'coverpoint-default-bin'),
+                'unknown functional bin kind')
+        # A default bin belongs to its point, outside the point's coverage.
+        kind = 'coverpoint-bin' if row['kind'] == 'coverpoint-default-bin' else row['kind']
         require(isinstance(row['label'], str), 'invalid item label')
         loc = row['source']
         require(type(loc) is list and len(loc) == 3, 'invalid source location')
-        return cls(row['kind'], row['label'], (uint(loc[0]), uint(loc[1], minimum=1),
+        return cls(kind, row['label'], (uint(loc[0]), uint(loc[1], minimum=1),
                    uint(loc[2], minimum=1)), uint(row['bins'], limit=0) if empty else uint(row['bins'], minimum=1),
                    uint(row['at_least'], minimum=1), uint(row['weight']))
 
@@ -70,6 +73,7 @@ class Definition:
 class Item:
     definition: Definition
     hits: dict = field(default_factory=dict)
+    defaults: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -81,9 +85,13 @@ class Instance:
 
     def catalog(self):
         require(len(self.items) == self.count, 'incomplete point catalog')
-        result = tuple(self.items[i].definition for i in range(self.count))
+        result = tuple((self.items[i].definition, len(self.items[i].defaults))
+                       for i in range(self.count))
         for item in self.items.values():
             require(len(item.hits) == item.definition.bins, 'incomplete bin catalog')
+            bins = item.definition.bins
+            require(sorted(item.defaults) == list(range(bins, bins + len(item.defaults))),
+                    'incomplete default bin catalog')
         return self.name, self.weight, result
 
     def percentage(self):
@@ -124,12 +132,16 @@ def read(path):
             require(type(row['percentage']) in (float, int) and 0 <= row['percentage'] <= 100,
                     'invalid instance percentage')
             instances[key] = Instance(row['type'], uint(row['items'], minimum=1), row.get('weight', 1))
+        defaults = []
         for row in doc['points']:
             fields(row, 'instance point bin kind label source bins at_least weight hits')
             key = identity(row['instance'])
             require(key in instances, 'bin of unknown instance')
             instance = instances[key]
             point = uint(row['point'], instance.count - 1)
+            if row['kind'] == 'coverpoint-default-bin':
+                defaults.append((instance, point, row))
+                continue
             definition = Definition.read(row)
             item = instance.items.get(point)
             if item is None:
@@ -147,6 +159,15 @@ def read(path):
             point = uint(row['point'], instance.count - 1)
             require(point not in instance.items, 'duplicate empty item')
             instance.items[point] = Item(Definition.read(row, empty=True))
+        for instance, point, row in defaults:
+            item = instance.items.get(point)
+            require(item is not None, 'default bin of unknown point')
+            require(item.definition == Definition.read(row, empty=item.definition.bins == 0),
+                    'inconsistent point definition')
+            ordinal = uint(row['bin'], U32)
+            require(ordinal >= item.definition.bins and ordinal not in item.defaults,
+                    'duplicate or misplaced default bin')
+            item.defaults[ordinal] = uint(row['hits'], U64)
         return doc['design'], instances
     except (ValueError, RecursionError) as error:
         raise ValueError(f'{path}: {error}') from error
@@ -172,6 +193,9 @@ def merge(paths):
                 hits = totals[key].items[point].hits
                 for ordinal, count in item.hits.items():
                     hits[ordinal] = uint(hits[ordinal] + count, U64)
+                extra = totals[key].items[point].defaults
+                for ordinal, count in item.defaults.items():
+                    extra[ordinal] = uint(extra[ordinal] + count, U64)
     result = dict(schema=SCHEMA, definitions=VERSION, design=design, instances=[], points=[], unmeasured=[])
     for key, instance in sorted(totals.items()):
         entry = dict(id=key, type=instance.name, items=instance.count, percentage=instance.percentage())
@@ -186,6 +210,11 @@ def merge(paths):
                                                  weight=d.weight, reason='no-bins'))
             for ordinal, count in sorted(item.hits.items()):
                 result['points'].append(dict(instance=key, point=point, bin=ordinal, kind=d.kind, label=d.label,
+                                             source=d.source, bins=d.bins, at_least=d.threshold,
+                                             weight=d.weight, hits=count))
+            for ordinal, count in sorted(item.defaults.items()):
+                result['points'].append(dict(instance=key, point=point, bin=ordinal,
+                                             kind='coverpoint-default-bin', label=d.label,
                                              source=d.source, bins=d.bins, at_least=d.threshold,
                                              weight=d.weight, hits=count))
     return result

@@ -43,6 +43,7 @@ bool Scheduler::addCoverageClock(Coverage::Handle handle, CoverageRead clock, bo
     state.items = std::move(items);
     state.samples.resize(state.items.size());
     state.hits.resize(state.items.size());
+    state.guardBits.resize(state.items.size());
     const auto observe = [&](const CoverageRead& input) {
         if (input.width == 0 || input.width > 64) return false;
         if (const auto* slot = std::get_if<SlotId>(&input.storage)) {
@@ -60,10 +61,23 @@ bool Scheduler::addCoverageClock(Coverage::Handle handle, CoverageRead clock, bo
     if (!observe(clock)) return false;
     for (std::size_t i = 0; i < state.items.size(); ++i) {
         const auto& item = state.items[i];
-        if (item.bins.size() != (definition->items[i].cross ? 0U : definition->items[i].bins) ||
+        const auto& declared = definition->items[i];
+        const auto values = declared.cross ? 0U : declared.bins - declared.countedTransitions();
+        if (item.bins.size() != values || item.guards.size() != declared.guards ||
             item.guard.width != 1 || !observe(item.guard) || !observe(item.subject))
             return false;
+        if (declared.matchesValues() &&
+            (item.subject.width > 64 ||
+             (declared.width && (declared.width != item.subject.width ||
+                                 declared.isSigned != item.subject.isSigned))))
+            return false;
+        for (const auto* bins : {&item.bins, &item.illegal})
+            for (const auto& bin : *bins)
+                if (bin.guard && (bin.guard->width != 1 || !observe(*bin.guard))) return false;
+        for (const auto& guard : item.guards)
+            if (guard.width != 1 || !observe(guard)) return false;
         state.hits[i].reserve(item.bins.size());
+        state.guardBits[i].resize(item.guards.size());
     }
     std::sort(state.observedSlots.begin(), state.observedSlots.end());
     state.observedSlots.erase(std::unique(state.observedSlots.begin(), state.observedSlots.end()),
@@ -123,38 +137,51 @@ void Scheduler::sampleCoverageClocks(std::span<const Coverage::Handle> clocks) {
         if (!(state.positive ? isPosedge(old, level) : isNegedge(old, level)) ||
             !coverage.enabled(handle).value_or(false))
             continue;
+        const auto isTrue = [&](const CoverageRead& read) {
+            const auto bit = readCoverage(read);
+            return bit.a == 1 && bit.b == 0;
+        };
         for (std::size_t i = 0; i < state.items.size(); ++i) {
             const auto& item = state.items[i];
-            const auto gate = readCoverage(item.guard);
-            const bool enabled = gate.a == 1 && gate.b == 0;
+            const bool enabled = isTrue(item.guard);
             auto& hits = state.hits[i];
             hits.clear();
-            if (enabled && (!item.bins.empty() || !item.illegal.empty())) {
+            auto& sample = state.samples[i];
+            sample = {};
+            sample.enabled = enabled;
+            if (enabled) {
                 const auto input = readCoverage(item.subject);
-                if (!input.b) {
-                    const auto ordered = [&](W4 left, W4 right) {
-                        return le4(left, right, item.subject.width, item.subject.isSigned).a != 0;
-                    };
-                    const auto matches = [&](const auto& ranges) {
-                        return std::any_of(ranges.begin(), ranges.end(), [&](const auto& range) {
-                            if (range.first.b) return weq4(input, range.first).a != 0;
-                            return ordered(range.first, input) && ordered(input, range.second);
-                        });
-                    };
-                    for (const auto& bin : item.illegal) {
-                        if (matches(bin.ranges)) {
-                            ctx_.report(KIRIMA_REPORT_RUNTIME, 0, item.site,
-                                        "illegal coverage bin '" + bin.name + "' matched");
-                            return;
-                        }
+                const auto matches = [&](const ClockedCoverageItem::Bin& bin) {
+                    return (!bin.guard || isTrue(*bin.guard)) &&
+                           coverageMatches(bin.ranges, input, item.subject.width,
+                                           item.subject.isSigned);
+                };
+                for (const auto& bin : item.illegal) {
+                    if (matches(bin)) {
+                        ctx_.report(KIRIMA_REPORT_RUNTIME, 0, item.site,
+                                    "illegal coverage bin '" + bin.name + "' matched");
+                        return;
                     }
-                    for (std::uint32_t b = 0; b < item.bins.size(); ++b)
-                        if (matches(item.bins[b])) hits.push_back(b);
                 }
+                for (std::uint32_t b = 0; b < item.bins.size(); ++b)
+                    if (matches(item.bins[b])) hits.push_back(b);
+                auto& bits = state.guardBits[i];
+                for (std::size_t g = 0; g < item.guards.size(); ++g)
+                    bits[g] = isTrue(item.guards[g]);
+                sample.value = input;
+                sample.width = item.subject.width;
+                sample.isSigned = item.subject.isSigned;
+                sample.guards = bits;
             }
-            state.samples[i] = {hits, enabled};
+            sample.hits = hits;
         }
-        if (!coverage.sample(handle, state.samples)) resourceLimit();
+        const auto outcome = coverage.sample(handle, state.samples);
+        if (!outcome.valid) resourceLimit();
+        if (outcome.illegal) {
+            ctx_.report(KIRIMA_REPORT_RUNTIME, 0, state.items[outcome.item].site,
+                        "illegal coverage bin '" + *outcome.illegal + "' matched");
+            return;
+        }
     }
 }
 

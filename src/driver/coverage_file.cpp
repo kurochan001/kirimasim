@@ -77,11 +77,13 @@ std::string writeCoverage(const std::string& path, const sir::VerifiedDesign& de
             std::size_t offset = 0;
             for (std::size_t ordinal = 0; ordinal < view.items.size(); ++ordinal) {
                 const auto& item = view.items[ordinal];
-                if (empty != (item.bins == 0)) {
-                    offset += item.bins;
-                    continue;
-                }
-                const auto rows = empty ? 1U : item.bins;
+                // A point's default bins follow its counted bins and stay
+                // outside its coverage (19.5.1).
+                const auto counters = item.bins + item.defaultCounters();
+                const auto begin = offset;
+                offset += counters;
+                if (empty && item.bins != 0) continue;
+                const auto rows = empty ? 1U : counters;
                 for (std::uint32_t bin = 0; bin < rows; ++bin) {
                     if (!first) out << ',';
                     first = false;
@@ -89,7 +91,10 @@ std::string writeCoverage(const std::string& path, const sir::VerifiedDesign& de
                     writeIndices(out, view.id);
                     out << ",\"point\":" << ordinal;
                     if (!empty) out << ",\"bin\":" << bin;
-                    out << ",\"kind\":\"" << (item.cross ? "cross-bin" : "coverpoint-bin")
+                    out << ",\"kind\":\""
+                        << (item.cross                 ? "cross-bin"
+                            : empty || bin < item.bins ? "coverpoint-bin"
+                                                       : "coverpoint-default-bin")
                         << "\",\"label\":" << quotedText(item.label) << ",\"source\":";
                     writeIndices(out, item.source);
                     out << ",\"bins\":" << item.bins << ",\"at_least\":" << item.threshold
@@ -97,10 +102,9 @@ std::string writeCoverage(const std::string& path, const sir::VerifiedDesign& de
                     if (empty)
                         out << ",\"reason\":\"no-bins\"";
                     else
-                        out << ",\"hits\":" << view.hits[offset + bin];
+                        out << ",\"hits\":" << view.hits[begin + bin];
                     out << '}';
                 }
-                offset += item.bins;
             }
         }
     };

@@ -232,15 +232,15 @@ struct CoverageRead {
 };
 struct ClockedCoverageItem {
     CoverageRead guard, subject;
-    // Known endpoints form an inclusive interval. A repeated four-state
-    // value with unknown bits denotes a wildcard singleton.
-    using Range = std::pair<W4, W4>;
-    std::vector<std::vector<Range>> bins;
-    struct IllegalBin {
-        std::string name;
-        std::vector<Range> ranges;
+    /// A value bin or an illegal bin, with its `iff` guard if it has one.
+    struct Bin {
+        std::string name;  ///< Only for an illegal bin.
+        std::vector<CoverageRange> ranges;
+        std::optional<CoverageRead> guard;
     };
-    std::vector<IllegalBin> illegal;
+    std::vector<Bin> bins, illegal;
+    /// The guards of the bins the kernel matches (CoverageItem::guards).
+    std::vector<CoverageRead> guards;
     ReportSite site{};
 };
 /// Module-scope property predicates read Preponed snapshots. The optional
@@ -1566,6 +1566,7 @@ private:
         std::vector<ClockedCoverageItem> items;
         std::vector<SlotId> observedSlots;
         std::vector<std::vector<std::uint32_t>> hits;
+        std::vector<std::vector<std::uint8_t>> guardBits;
         std::vector<CoverageSample> samples;
     };
     std::map<Coverage::Handle, CoverageClock> coverageClocks_;

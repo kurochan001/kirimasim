@@ -1676,6 +1676,59 @@ private:
         return t;
     }
 
+    /// The type of the values a coverpoint's bin groups compare with: one
+    /// integral type of 1 to 64 bits for every bound, wildcard pattern and
+    /// value with x or z; void when the groups name no range.
+    Type coverageRangeType(const CoverageRangeList& list, Type& subject, const char*& why) const {
+        for (const auto& range : list) {
+            const auto type =
+                range.low->id < d_.constants.size() ? d_.constants[range.low->id].type : voidType();
+            if (range.kind == CoverageRangeOperands::Kind::Range) {
+                const auto highType = d_.constants[range.high->id].type;
+                const auto lo = constIndex(*range.low);
+                const auto hi = constIndex(*range.high);
+                if (!lo || !hi || type != highType || !isIntegral(type) || type.width > 64) {
+                    why = "coverage bounds require known constants of the point type";
+                    return subject;
+                }
+                if (isSigned(type)
+                        ? *lo > *hi
+                        : static_cast<std::uint64_t>(*lo) > static_cast<std::uint64_t>(*hi)) {
+                    why = "coverage range is reversed";
+                    return subject;
+                }
+                if (subject == voidType()) subject = type;
+                if (type != subject) why = "coverage bin groups need one point type";
+            } else if (type.kind != TypeKind::U4 || type.width > 64 ||
+                       (subject != voidType() && type.width != subject.width)) {
+                why = "a coverage pattern is four-state and as wide as the point";
+            }
+        }
+        return subject;
+    }
+
+    const char* coverageGroupsError(const CoverageItemGroups& groups) const {
+        const char* why = nullptr;
+        Type subject = voidType();
+        // Bounds fix the type; patterns are only checked against its width.
+        for (int pass = 0; pass < 2 && !why; ++pass) {
+            for (const auto& set : groups.sets)
+                coverageRangeType(set, subject, why);
+            for (const auto& d : groups.defaults)
+                for (const auto& set : d.sets)
+                    coverageRangeType(set, subject, why);
+        }
+        if (why) return why;
+        for (const auto& d : groups.defaults) {
+            if (d.kind == CoverageItemGroups::DefaultKind::Array)
+                for (const auto& set : d.sets)
+                    for (const auto& range : set)
+                        if (range.kind != CoverageRangeOperands::Kind::Range)
+                            return "a default bin array holds known values";
+        }
+        return nullptr;
+    }
+
     const char* coverageWatchError(const Body& body, const Instr& in,
                                    const std::vector<Type>& temps, const Instr* constructor) const {
         const auto& ops = in.operands;
@@ -1715,10 +1768,17 @@ private:
             if (!n || *n < 0 || static_cast<std::uint64_t>(*n) > UINT32_MAX) return {};
             return static_cast<std::uint32_t>(*n);
         };
-        for (std::size_t decl = layout.firstItem; decl < definition.size();
-             decl += layout.itemSize) {
-            if (definition.size() - decl < layout.itemSize || ops.size() - cur < 3)
-                return "truncated clocked coverage item";
+        const auto operandU32 = [&](const Operand& o) -> std::optional<std::uint32_t> {
+            const auto n = constIndex(o);
+            if (!n || binding(o) != u2(32)) return {};
+            return static_cast<std::uint32_t>(*n);
+        };
+        const char* why = nullptr;
+        const auto records = parseCoverageItems(definition, layout, operandU32, why);
+        if (!records) return "clock registration must follow construction of its instance";
+        for (const auto& record : *records) {
+            const auto decl = record.at;
+            if (ops.size() - cur < 3) return "truncated clocked coverage item";
             if (binding(ops[cur++]).width != 1) return "clocked coverage guard must be one bit";
             const auto& input = ops[cur++];
             const auto subject = binding(input);
@@ -1727,14 +1787,30 @@ private:
                 return "clocked coverage bin count must match its construction item";
             if (constIndex(definition[decl + 7]) != UINT32_MAX && constIndex(input) != 0)
                 return "a clocked cross needs a zero subject";
+            Type ranges = voidType();
+            const char* rangeWhy = nullptr;
+            for (const auto& set : record.groups.sets)
+                coverageRangeType(set, ranges, rangeWhy);
+            for (const auto& d : record.groups.defaults)
+                for (const auto& set : d.sets)
+                    coverageRangeType(set, ranges, rangeWhy);
+            if (ranges != voidType() && ranges != subject)
+                return "clocked coverage bin groups need the subject type";
             const auto rangeError = [&]() -> const char* {
+                if (cur + 1 < ops.size() && ops[cur].kind == Operand::Kind::Text &&
+                    ops[cur].text == "iff") {
+                    if (binding(ops[cur + 1]).width != 1)
+                        return "clocked bin guard must be one bit";
+                    cur += 2;
+                }
                 const auto ranges = count();
                 if (!ranges || !*ranges || *ranges > (ops.size() - cur) / 2)
                     return "invalid clocked coverage bin ranges";
                 for (std::uint32_t r = 0; r < *ranges; ++r) {
                     const auto& left = ops[cur++];
                     const auto& right = ops[cur++];
-                    if (left.kind == Operand::Kind::Text && left.text == "wildcard") {
+                    if (left.kind == Operand::Kind::Text &&
+                        (left.text == "wildcard" || left.text == "exact")) {
                         if (right.kind != Operand::Kind::Const ||
                             binding(right) != u4(subject.width))
                             return "clocked wildcard bin requires a four-state pattern of the "
@@ -1755,14 +1831,25 @@ private:
             };
             for (std::uint32_t b = 0; b < *bins; ++b)
                 if (const auto* why = rangeError()) return why;
-            while (cur < ops.size() && ops[cur].kind == Operand::Kind::Text) {
-                if (ops.size() - cur < 2 || ops[cur].text != "illegal" ||
-                    ops[cur + 1].kind != Operand::Kind::Text || ops[cur + 1].text.empty() ||
-                    constIndex(definition[decl + 7]) != UINT32_MAX)
+            while (cur < ops.size() && ops[cur].kind == Operand::Kind::Text &&
+                   ops[cur].text == "illegal") {
+                if (ops.size() - cur < 2 || ops[cur + 1].kind != Operand::Kind::Text ||
+                    ops[cur + 1].text.empty() || constIndex(definition[decl + 7]) != UINT32_MAX)
                     return "invalid clocked illegal bin name or subject";
                 cur += 2;
                 if (const auto* why = rangeError()) return why;
             }
+            const auto guards = record.groups.guards;
+            if (guards) {
+                if (cur >= ops.size() || ops[cur].kind != Operand::Kind::Text ||
+                    ops[cur].text != "guards" || ops.size() - cur - 1 < guards)
+                    return "clocked coverage needs a binding for each bin guard";
+                ++cur;
+                for (std::uint32_t g = 0; g < guards; ++g)
+                    if (binding(ops[cur++]).width != 1) return "clocked bin guard must be one bit";
+            }
+            if (!record.groups.empty() && subject.width > 64)
+                return "clocked coverage bin groups need a subject of at most 64 bits";
         }
         return cur == ops.size() ? nullptr : "unexpected trailing clocked coverage item";
     }
@@ -3651,7 +3738,6 @@ private:
                     if (name == "$coverage.new") {
                         const CoverageConstructorLayout layout(ops);
                         const auto nameIndex = layout.name;
-                        const auto first = layout.firstItem;
                         if (nameIndex == 2 && (!rawValue(1) || !isClass(ty(1))))
                             bad("coverage constructor needs a class receiver");
                         if (layout.typed && (!u32(nameIndex + 1) || !u32(nameIndex + 2)))
@@ -3661,20 +3747,32 @@ private:
                             if (flags != 1 && flags != 3)
                                 bad("invalid merged coverage query flags");
                         }
-                        if (ops.size() < first + layout.itemSize ||
-                            (ops.size() - first) % layout.itemSize != 0 ||
-                            ops[nameIndex].kind != Operand::Kind::Text ||
-                            ops[nameIndex].text.empty()) {
-                            bad("coverage definition needs a group name and whole item records");
+                        const auto operandU32 =
+                            [&](const Operand& o) -> std::optional<std::uint32_t> {
+                            if (o.kind != Operand::Kind::Const || o.id >= d_.constants.size() ||
+                                d_.constants[o.id].type != u2(32))
+                                return {};
+                            const auto& c = d_.constants[o.id];
+                            if (c.aWords.size() != 1 || c.aWords[0] > UINT32_MAX) return {};
+                            return static_cast<std::uint32_t>(c.aWords[0]);
+                        };
+                        const char* why = nullptr;
+                        const auto records = ops[nameIndex].kind == Operand::Kind::Text &&
+                                                     !ops[nameIndex].text.empty()
+                                                 ? parseCoverageItems(ops, layout, operandU32, why)
+                                                 : std::nullopt;
+                        if (!records) {
+                            bad(why ? why
+                                    : "coverage definition needs a group name and whole item "
+                                      "records");
                             break;
                         }
                         std::vector<std::optional<std::uint32_t>> regularBins;
                         std::uint64_t totalBins = 0;
-                        for (std::size_t i = first; i < ops.size(); i += layout.itemSize) {
+                        for (const auto& record : *records) {
+                            const auto i = record.at;
                             if (layout.merged && !u32(i + 9))
                                 bad("merged coverage needs a constant item type weight");
-                            if (ops[i].kind != Operand::Kind::Text)
-                                bad("missing coverage item label");
                             std::array<std::uint32_t, 8> fields{};
                             for (std::size_t j = 0; j < fields.size(); ++j) {
                                 const auto n = u32(i + 1 + j);
@@ -3687,19 +3785,25 @@ private:
                                 fields;
                             if (file >= d_.sources.size() || !line || !column || !threshold)
                                 bad("invalid coverage item location or threshold");
-                            if (left == UINT32_MAX && right == UINT32_MAX)
-                                totalBins += bins;
-                            else if (left < regularBins.size() && right < regularBins.size() &&
-                                     left != right && regularBins[left] && regularBins[right] &&
-                                     bins == 0)
+                            const auto& groups = record.groups;
+                            const auto counted = bins + std::uint64_t{groups.counted()};
+                            if (left == UINT32_MAX && right == UINT32_MAX) {
+                                if (const auto* error = coverageGroupsError(groups)) bad(error);
+                                totalBins += counted + groups.defaultCounters();
+                            } else if (left < regularBins.size() && right < regularBins.size() &&
+                                       left != right && regularBins[left] && regularBins[right] &&
+                                       bins == 0 && groups.empty())
                                 totalBins +=
                                     std::uint64_t{*regularBins[left]} * *regularBins[right];
                             else
                                 bad("invalid coverage bins or cross targets");
-                            if (totalBins > UINT32_MAX)
+                            if (totalBins > UINT32_MAX || counted > UINT32_MAX)
                                 bad("coverage definition exceeds bin limit");
-                            regularBins.push_back(left == UINT32_MAX ? std::optional{bins}
-                                                                     : std::nullopt);
+                            regularBins.push_back(
+                                left == UINT32_MAX
+                                    ? std::optional{static_cast<std::uint32_t>(
+                                          std::min<std::uint64_t>(counted, UINT32_MAX))}
+                                    : std::nullopt);
                         }
                     } else if (name == "$coverage.type_percent" || name == "$coverage.type_count") {
                         const bool count = name == "$coverage.type_count";
@@ -3723,6 +3827,25 @@ private:
                             for (std::size_t j = 0; j < *count; ++j)
                                 if (!val(i++, u2(1))) bad("coverage bin match needs one bit");
                             while (i < ops.size() && ops[i].kind == Operand::Kind::Text) {
+                                if (ops[i].text == "value") {
+                                    // The sampled value and the guards of the bins
+                                    // the kernel matches.
+                                    const auto guards = u32(i + 2);
+                                    const auto valueType = i + 1 < ops.size() && rawValue(i + 1)
+                                                               ? ty(i + 1)
+                                                               : voidType();
+                                    if (!isIntegral(valueType) || valueType.width > 64 || !guards ||
+                                        *guards > ops.size() - i - 3) {
+                                        bad("invalid coverage sample value");
+                                        i = ops.size();
+                                        break;
+                                    }
+                                    for (std::uint32_t g = 0; g < *guards; ++g)
+                                        if (!val(i + 3 + g, u2(1)))
+                                            bad("coverage bin guard needs one bit");
+                                    i += 3 + *guards;
+                                    break;
+                                }
                                 if (ops.size() - i < 3 || ops[i].text != "illegal" ||
                                     ops[i + 1].kind != Operand::Kind::Text ||
                                     ops[i + 1].text.empty() || !val(i + 2, u2(1))) {

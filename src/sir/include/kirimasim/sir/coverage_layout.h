@@ -2,7 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #pragma once
 
+#include <algorithm>
+#include <cstdint>
+#include <optional>
 #include <span>
+#include <string>
+#include <string_view>
+#include <vector>
 
 #include "kirimasim/sir/design.h"
 
@@ -23,5 +29,244 @@ struct CoverageConstructorLayout {
     std::size_t firstItem;
     std::size_t itemSize;
 };
+
+/// A range of a coverage bin as a record spells it: inclusive bounds, a
+/// wildcard pattern, or a value with x or z matched by case equality.
+struct CoverageRangeOperands {
+    enum class Kind : std::uint8_t { Range, Wildcard, Exact };
+    Kind kind = Kind::Range;
+    const Operand* low = nullptr;   ///< The bound, pattern or value.
+    const Operand* high = nullptr;  ///< Only for a range.
+};
+using CoverageRangeList = std::vector<CoverageRangeOperands>;
+
+/// The extension groups after an item's fixed fields (SIR_SPEC,
+/// "Functional covergroup records in format 1"). Each starts with a text
+/// operand that contains a space, so that it cannot be an item label.
+struct CoverageItemGroups {
+    struct Step {
+        std::uint32_t set = 0, kind = 0, min = 1, max = 1;
+    };
+    enum class Role : std::uint8_t { Counted, Ignored, Illegal };
+    struct Transition {
+        Role role = Role::Counted;
+        std::string name;
+        std::uint32_t guard = UINT32_MAX;
+        std::vector<std::vector<Step>> alternatives;
+    };
+    enum class DefaultKind : std::uint8_t { Bin, Array, Illegal, Sequence };
+    struct Default {
+        DefaultKind kind = DefaultKind::Bin;
+        std::string name;
+        std::uint32_t guard = UINT32_MAX;
+        /// Bin and Illegal: one list, the values the point's other bins
+        /// declare. Array: one list per bin.
+        std::vector<CoverageRangeList> sets;
+    };
+    std::vector<CoverageRangeList> sets;
+    std::vector<Transition> transitions;
+    std::vector<Default> defaults;
+    std::uint32_t guards = 0;  ///< One more than the largest guard index.
+    std::uint32_t counted() const {
+        std::uint32_t n = 0;
+        for (const auto& t : transitions)
+            n += t.role == Role::Counted;
+        return n;
+    }
+    std::uint32_t defaultCounters() const {
+        std::uint32_t n = 0;
+        for (const auto& d : defaults)
+            n += d.kind == DefaultKind::Array     ? static_cast<std::uint32_t>(d.sets.size())
+                 : d.kind == DefaultKind::Illegal ? 0
+                                                  : 1;
+        return n;
+    }
+    bool empty() const { return sets.empty() && transitions.empty() && defaults.empty(); }
+};
+
+inline bool isCoverageGroupMarker(const Operand& op) {
+    return op.kind == Operand::Kind::Text && op.text.find(' ') != std::string::npos;
+}
+
+/// Reads a range list at ops[at]: a count, then for each range two operands.
+/// `u32` reads an unsigned 32-bit constant operand. Returns the index after
+/// the list, or nothing if it is malformed.
+template <typename U32>
+std::optional<std::size_t> parseCoverageRanges(std::span<const Operand> ops, std::size_t at,
+                                               const U32& u32, bool allowEmpty,
+                                               CoverageRangeList& out) {
+    if (at >= ops.size()) return {};
+    const auto count = u32(ops[at]);
+    if (!count || (!*count && !allowEmpty) || *count > (ops.size() - at - 1) / 2) return {};
+    ++at;
+    for (std::uint32_t r = 0; r < *count; ++r, at += 2) {
+        const auto& left = ops[at];
+        CoverageRangeOperands range;
+        range.low = &ops[at + 1];
+        if (left.kind == Operand::Kind::Text) {
+            if (left.text == "wildcard")
+                range.kind = CoverageRangeOperands::Kind::Wildcard;
+            else if (left.text == "exact")
+                range.kind = CoverageRangeOperands::Kind::Exact;
+            else
+                return {};
+        } else {
+            range.low = &left;
+            range.high = &ops[at + 1];
+        }
+        if (range.low->kind != Operand::Kind::Const ||
+            (range.high && range.high->kind != Operand::Kind::Const))
+            return {};
+        out.push_back(range);
+    }
+    return at;
+}
+
+/// Reads the extension groups at ops[at]. Returns the index of the next
+/// item label or the end, or nothing with `why` set.
+template <typename U32>
+std::optional<std::size_t> parseCoverageItemGroups(std::span<const Operand> ops, std::size_t at,
+                                                   const U32& u32, CoverageItemGroups& out,
+                                                   const char*& why) {
+    using Role = CoverageItemGroups::Role;
+    using DefaultKind = CoverageItemGroups::DefaultKind;
+    std::uint32_t largestGuard = 0;
+    bool anyGuard = false;
+    std::vector<bool> used;
+    const auto guard = [&](std::uint32_t& into) {
+        if (at >= ops.size()) return false;
+        const auto g = u32(ops[at++]);
+        if (!g) return false;
+        into = *g;
+        if (*g != UINT32_MAX) {
+            if (*g > 4096) return false;
+            if (used.size() <= *g) used.resize(*g + 1);
+            used[*g] = true;
+            anyGuard = true;
+            largestGuard = std::max(largestGuard, *g);
+        }
+        return true;
+    };
+    const auto number = [&]() -> std::optional<std::uint32_t> {
+        if (at >= ops.size()) return {};
+        return u32(ops[at++]);
+    };
+    const auto ranges = [&](CoverageRangeList& list, bool allowEmpty) {
+        const auto end = parseCoverageRanges(ops, at, u32, allowEmpty, list);
+        if (end) at = *end;
+        return end.has_value();
+    };
+    const auto alternatives = [&](CoverageItemGroups::Transition& t) {
+        const auto count = number();
+        if (!count || !*count || *count > ops.size()) return false;
+        for (std::uint32_t a = 0; a < *count; ++a) {
+            const auto steps = number();
+            if (!steps || !*steps || *steps > (ops.size() - at) / 4) return false;
+            auto& alternative = t.alternatives.emplace_back();
+            for (std::uint32_t s = 0; s < *steps; ++s) {
+                CoverageItemGroups::Step step;
+                const auto set = number(), kind = number(), min = number(), max = number();
+                if (!set || !kind || !min || !max || *kind > 2 || !*min || *min > *max)
+                    return false;
+                step = {*set, *kind, *min, *max};
+                alternative.push_back(step);
+            }
+        }
+        return true;
+    };
+    while (at < ops.size() && isCoverageGroupMarker(ops[at])) {
+        const auto marker = std::string_view(ops[at++].text);
+        bool ok = true;
+        if (marker == "transition set") {
+            ok = ranges(out.sets.emplace_back(), false);
+        } else if (marker == "transition bin" || marker == "ignored transition" ||
+                   marker == "illegal transition") {
+            auto& t = out.transitions.emplace_back();
+            t.role = marker == "transition bin"       ? Role::Counted
+                     : marker == "ignored transition" ? Role::Ignored
+                                                      : Role::Illegal;
+            if (t.role == Role::Illegal) {
+                ok =
+                    at < ops.size() && ops[at].kind == Operand::Kind::Text && !ops[at].text.empty();
+                if (ok) t.name = ops[at++].text;
+            }
+            ok = ok && (t.role == Role::Ignored || guard(t.guard)) && alternatives(t);
+            for (const auto& alternative : t.alternatives)
+                for (const auto& step : alternative)
+                    // Excluded sequences are bounded (19.5.5, 19.5.6).
+                    ok = ok && step.set < out.sets.size() &&
+                         (t.role == Role::Counted || step.kind == 0);
+            // A single step that takes one sample has no transition (19.5.2).
+            for (const auto& alternative : t.alternatives)
+                ok = ok && !(alternative.size() == 1 && alternative[0].max == 1);
+        } else if (marker == "default bin" || marker == "illegal default") {
+            auto& d = out.defaults.emplace_back();
+            d.kind = marker == "default bin" ? DefaultKind::Bin : DefaultKind::Illegal;
+            if (d.kind == DefaultKind::Illegal) {
+                ok =
+                    at < ops.size() && ops[at].kind == Operand::Kind::Text && !ops[at].text.empty();
+                if (ok) d.name = ops[at++].text;
+            }
+            ok = ok && guard(d.guard) && ranges(d.sets.emplace_back(), true);
+        } else if (marker == "default bins") {
+            auto& d = out.defaults.emplace_back();
+            d.kind = DefaultKind::Array;
+            const auto count = (ok = guard(d.guard)) ? number() : std::nullopt;
+            ok = ok && count && *count && *count <= ops.size();
+            for (std::uint32_t b = 0; ok && b < *count; ++b)
+                ok = ranges(d.sets.emplace_back(), false);
+        } else if (marker == "default sequence") {
+            auto& d = out.defaults.emplace_back();
+            d.kind = DefaultKind::Sequence;
+            ok = guard(d.guard);
+        } else {
+            ok = false;
+        }
+        if (!ok) {
+            why = "invalid coverage bin group";
+            return {};
+        }
+    }
+    out.guards = anyGuard ? largestGuard + 1 : 0;
+    for (std::uint32_t g = 0; g < out.guards; ++g)
+        if (!used[g]) {
+            why = "coverage bin guard indices must be dense";
+            return {};
+        }
+    return at;
+}
+
+/// An item of a constructor record: the index of its label and its groups.
+struct CoverageItemRecord {
+    std::size_t at = 0;
+    CoverageItemGroups groups;
+};
+
+/// Splits a constructor record into items. Returns nothing with `why` set
+/// if an item is truncated or a group is malformed.
+template <typename U32>
+std::optional<std::vector<CoverageItemRecord>>
+parseCoverageItems(std::span<const Operand> ops, const CoverageConstructorLayout& layout,
+                   const U32& u32, const char*& why) {
+    std::vector<CoverageItemRecord> items;
+    std::size_t at = layout.firstItem;
+    while (at < ops.size()) {
+        if (ops.size() - at < layout.itemSize || ops[at].kind != Operand::Kind::Text ||
+            isCoverageGroupMarker(ops[at])) {
+            why = "coverage definition needs a group name and whole item records";
+            return {};
+        }
+        auto& item = items.emplace_back();
+        item.at = at;
+        const auto end = parseCoverageItemGroups(ops, at + layout.itemSize, u32, item.groups, why);
+        if (!end) return {};
+        at = *end;
+    }
+    if (items.empty()) {
+        why = "coverage definition needs a group name and whole item records";
+        return {};
+    }
+    return items;
+}
 
 }  // namespace kirimasim::sir

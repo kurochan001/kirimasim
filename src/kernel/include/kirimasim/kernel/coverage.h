@@ -3,6 +3,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -10,11 +11,68 @@
 #include <string_view>
 #include <vector>
 
+#include "kirimasim/kernel/w4.h"
+
 namespace kirimasim::kernel {
+
+/// A range of a coverage bin (19.5): inclusive bounds of the point's type,
+/// a wildcard pattern whose x and z bits match either bit (19.5.4), or a
+/// value with x or z bits that a sample matches by case equality.
+struct CoverageRange {
+    enum class Kind : std::uint8_t { Range, Wildcard, Exact };
+    Kind kind = Kind::Range;
+    W4 low{}, high{};
+    friend bool operator==(const CoverageRange& x, const CoverageRange& y) {
+        return x.kind == y.kind && x.low.a == y.low.a && x.low.b == y.low.b &&
+               x.high.a == y.high.a && x.high.b == y.high.b;
+    }
+};
+/// Whether a sample of `width` bits lies in one of the ranges. Only an
+/// exact value with x or z matches a sample with unknown bits.
+bool coverageMatches(std::span<const CoverageRange> ranges, W4 value, unsigned width,
+                     bool isSigned);
+
+/// One step of a transition (19.5.2): a value set of the point, taken
+/// min to max times in a row (`[*]`), or as occurrences with gaps before
+/// each (`[->]`) and also after the last (`[=]`).
+struct CoverageStep {
+    enum class Kind : std::uint8_t { Consecutive, Goto, Nonconsecutive };
+    std::uint32_t set = 0;
+    Kind kind = Kind::Consecutive;
+    std::uint32_t min = 1, max = 1;
+    bool operator==(const CoverageStep&) const = default;
+};
+/// A transition bin: alternatives of steps. Ignored and illegal sequences
+/// are bounded and remove the counted sequences that contain them (19.5.5,
+/// 19.5.6); an illegal one is also a run-time error.
+struct CoverageTransition {
+    enum class Role : std::uint8_t { Counted, Ignored, Illegal };
+    Role role = Role::Counted;
+    std::string name;
+    std::uint32_t guard = UINT32_MAX;  ///< An index of CoverageSample::guards, or none.
+    std::vector<std::vector<CoverageStep>> alternatives;
+    bool operator==(const CoverageTransition&) const = default;
+};
+/// A `default` bin (19.5.1): one bin for the known values outside the
+/// point's other bins, an array of such values, an illegal default, or
+/// `default sequence` (19.5.2). Default bins do not enter coverage or
+/// crosses.
+struct CoverageDefault {
+    enum class Kind : std::uint8_t { Bin, Array, Illegal, Sequence };
+    Kind kind = Kind::Bin;
+    std::string name;
+    std::uint32_t guard = UINT32_MAX;
+    /// Bin and Illegal: the values declared by the other bins. Array: the
+    /// values of each bin.
+    std::vector<std::vector<CoverageRange>> sets;
+    bool operator==(const CoverageDefault&) const = default;
+};
 
 /// A regular coverpoint or two-way cross, in declaration order. A cross
 /// refers to two earlier coverpoints. Its bin order is left-major.
 struct CoverageItem {
+    /// The bins that enter coverage: a point's value bins, then its counted
+    /// transition bins. Its default counters follow them.
     std::uint32_t bins = 0;
     std::uint32_t threshold = 1;
     std::uint32_t weight = 1;
@@ -26,14 +84,39 @@ struct CoverageItem {
     std::string label;
     std::array<std::uint32_t, 3> source{};
     std::uint32_t typeWeight = 1;
+    /// The bins the kernel matches against the sampled value, which has
+    /// this width and signedness.
+    std::uint32_t width = 0;
+    bool isSigned = false;
+    std::vector<std::vector<CoverageRange>> sets;
+    std::vector<CoverageTransition> transitions;
+    std::vector<CoverageDefault> defaults;
+    std::uint32_t guards = 0;
     bool operator==(const CoverageItem&) const = default;
+    bool matchesValues() const { return !transitions.empty() || !defaults.empty(); }
+    std::uint32_t countedTransitions() const;
+    std::uint32_t defaultCounters() const;
 };
 
 struct CoverageSample {
-    // Bin ordinals of regular coverpoints are unique and ascending. The
-    // front evaluates each source expression once per sampling event.
+    // Bin ordinals of value bins are unique and ascending. The front
+    // evaluates each source expression once per sampling event.
     std::span<const std::uint32_t> hits;
     bool enabled = true;
+    /// For a point whose bins the kernel matches: the sampled value, its
+    /// type, and one bit per bin guard.
+    W4 value{};
+    std::uint32_t width = 0;
+    bool isSigned = false;
+    std::span<const std::uint8_t> guards;
+};
+
+/// What a sample did: nothing invalid, and perhaps the name of an illegal
+/// transition or default bin that it matched, which counts nothing.
+struct CoverageOutcome {
+    bool valid = true;
+    const std::string* illegal = nullptr;
+    std::size_t item = 0;  ///< The item whose illegal bin matched.
 };
 
 struct CoverageScore {
@@ -66,7 +149,7 @@ public:
     std::optional<Handle> construct(Type);
     bool enable(Handle, bool);
     std::optional<bool> enabled(Handle) const;
-    bool sample(Handle, std::span<const CoverageSample>);
+    CoverageOutcome sample(Handle, std::span<const CoverageSample>);
     /// Add a completed run's counts after the caller has matched its design,
     /// instance and bin definitions. Input order is the same as hits().
     bool mergeHits(Handle, std::span<const std::uint64_t> counts);
@@ -87,12 +170,39 @@ private:
         std::vector<CoverageItem> items;
         std::vector<std::uint32_t> offsets;
     };
+    /// A live attempt of a transition: in step `step` of an alternative,
+    /// after `count` occurrences, with its latest start and whether an
+    /// attempt older than the current sample reaches it.
+    struct Position {
+        std::uint32_t alternative = 0, step = 0, count = 0;
+        std::uint64_t start = 0;
+        bool old = false;
+    };
+    /// The transitions of one point since the start or the last stop().
+    struct PointState {
+        bool previous = false;
+        std::uint64_t index = 0;
+        std::uint64_t excluded = 0;  ///< 1 + the latest start of an excluded match.
+        std::vector<std::vector<Position>> live;
+    };
     struct Instance {
         Type type;
         std::vector<std::uint64_t> counts;
         bool enabled = true;
         std::uint64_t ordinal = 0;
+        std::vector<PointState> points;
     };
+    struct Advance {
+        bool completed = false;
+        std::uint64_t start = 0;
+        bool pending = false;
+    };
+    Advance advance(const CoverageTransition&, std::vector<Position>& live,
+                    std::span<const std::uint8_t> sets, std::uint64_t index);
+    std::vector<std::vector<std::uint32_t>> hitScratch_, defaultScratch_;
+    std::vector<std::uint8_t> setScratch_;
+    std::vector<Advance> advanceScratch_;
+    std::vector<Position> positionScratch_;
     std::optional<CoverageScore> mergedScore(const Definition&, std::uint32_t item) const;
     std::vector<Definition> types_;
     std::vector<Instance> instances_;

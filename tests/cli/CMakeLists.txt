@@ -24,6 +24,11 @@ add_test(NAME cli/coverage_wildcard
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/coverage_wildcard PROPERTIES LABELS Cli TIMEOUT 150)
 
+add_test(NAME cli/coverage_bin_forms
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_coverage_bin_forms.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/coverage_bin_forms PROPERTIES LABELS Cli TIMEOUT 300)
+
 add_test(NAME cli/coverage_file
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_coverage_file_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>)

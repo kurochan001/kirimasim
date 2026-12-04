@@ -22,6 +22,7 @@
 - 並行アサーションのローカル変数（16.10）：名前付きのシーケンスとプロパティで宣言する整数型のローカル（宣言の代入の有無を問わない）と `local input` の形式引数、それに代入し、代入演算子や増分・減分を適用し、void の関数・待たないタスク・システムタスクを各終点で Reactive に呼ぶ一致の項目（16.11）、プロパティのクロックのシーケンスのメソッド `triggered` と `matched`（16.13.6）。276 のセルの行列が、ローカル、呼び出し、検出器を扱うようになった独立の評価器とアクションと呼び出しの行を照らし合わせます（ASSERTION_COVERAGE_SPEC、UNSPECIFIED_BEHAVIOR L9）。
 - 20.11 のアサーションの制御のタスク：`$assertcontrol`、`$asserton`、`$assertoff`、`$assertkill`、6 つのアクションのタスク。即時・遅延・並行のアサーションと、`unique`・`unique0`・`priority` の報告に使え、種類、指令、levels、スコープかアサーションのラベルのリストで選びます。
 - 機能カバレッジ：モジュール、インタフェース、クラスの covergroup を、`sample()` またはクロックの端でサンプルします。明示のビンと自動のビンを持つ整数と列挙型の coverpoint、`wildcard` のビン、`ignore_bins`、`illegal_bins`、2 つの coverpoint のクロス、`get_inst_coverage()` と `get_coverage()`（`type_option.merge_instances` を含む）に対応します。`--coverage=<file>` は回数を JSON に書き、`tools/merge_coverage.py` はファイルを足し合わせます（ASSERTION_COVERAGE_SPEC）。
+- 19.5 の coverpoint のビン：`default` のビンとその配列、`with` 節、集合の式、ビンの `iff` の条件、X・Z を含む値、繰り返し・選択肢・配列・除外・`default sequence` を持つ遷移のビンを、両方の層で、保存した SIR からも扱います。default のビンはカバレッジのファイルに `coverpoint-default-bin` の行として載ります。136 のセルの行列が、回数と照会を 19 章の独立のモデルと照らし合わせます（ASSERTION_COVERAGE_SPEC、UNSPECIFIED_BEHAVIOR L10〜L12）。
 - VPI：`vpi_release_handle`、最上位のインスタンスとスコープの変数の反復、値の `vpiInstance`（`sv_vpi_user.h`）、モジュールと generate ブロックのエラボレーション後のパラメータ、null のハンドルでの時刻の問い合わせ（設計のいちばん細かい精度を返す）。`tools/run_cocotb_checks.py` は、cocotb 2.1.0 の下での実行を Icarus Verilog 13.0 と比べます（VPI_SPEC）。
 - 8 ビットまでの整数と列挙型のクラスのプロパティの `randc`：各回は、その周期でまだ取っていない値のうち制約が許すものから一様に選び、残りがなければ新しい周期を始めます（18.4.2、RANDOMIZE_SPEC）。
 

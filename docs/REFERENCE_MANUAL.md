@@ -666,6 +666,8 @@ With `type_option.merge_instances=1`, add the hits from each instance of the sam
 
 Integral `wildcard bins` accept either known bit at an X, Z or ? pattern position. A sample containing X or Z misses the wildcard bin. Values in `ignore_bins` and `illegal_bins` are removed from regular bins and their crosses. When an enabled sample matches an illegal bin, the simulator reports its name and exits with code 2 before updating any counter for the sample.
 
+A bin may be `default`, which counts known values that no other bin of the point declares, or an array of them; take its values from a `with` clause or a set expression, both evaluated at elaboration; read an `iff` condition when sampled; or name a value with X or Z, which matches only the same bits. Transition bins count sequences of samples joined by `=>`, with `[*m:n]`, `[->m:n]` and `[=m:n]` repetitions, alternatives, bin arrays of transitions, transition `ignore_bins` and `illegal_bins`, and `default sequence`. A transition does not continue across `stop()`, and a sample that the point's `iff` rejects leaves it as it was. Default bins and `default sequence` stay out of the percentages; the coverage file lists them as `coverpoint-default-bin` rows. Default and transition bins need a coverpoint of at most 64 bits.
+
 Combine files for the same design with `python3 tools/merge_coverage.py -o total.json run1.json run2.json`. The command adds the hits of corresponding bins, then calculates each instance's percentage using bin thresholds and coverpoint and cross weights. [Coverage specification](spec/ASSERTION_COVERAGE_SPEC.md)
 
 ## Command examples

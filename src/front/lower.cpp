@@ -478,6 +478,12 @@ void Lowerer::error(slang::SourceLocation sl, std::string_view what, slang::Sour
     throw Unsupported{};
 }
 
+void Lowerer::declarationError(slang::SourceLocation sl, std::string_view what) {
+    if (reported_.emplace(sl.buffer().getId(), sl.offset(), std::string(what)).second)
+        reportError(sl, what);
+    throw Unsupported{};
+}
+
 void Lowerer::reportError(slang::SourceLocation sl, std::string_view what,
                           slang::SourceLocation noteAt, std::string_view note) {
     ++numErrors_;
