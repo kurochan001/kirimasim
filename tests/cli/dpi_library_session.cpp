@@ -1,6 +1,8 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+#include <cstdio>
+#include <exception>
 #include <type_traits>
 
 #include "dpi_loader.h"
@@ -10,7 +12,7 @@
 
 static_assert(std::is_same_v<svLogicVecVal, s_vpi_vecval>);
 
-int main(int argc, char** argv) {
+int main(int argc, char** argv) try {
     if (argc != 2) return 1;
     const std::filesystem::path root(argv[1]);
     using kirimasim::driver::DpiLibrarySource;
@@ -30,4 +32,7 @@ int main(int argc, char** argv) {
     const std::vector<DpiLibrarySource> second{{root, "alpha"}};
     if (!libraries.load(second).empty() || value() != 1) return 4;
     return !libraries.load({}).empty() || libraries.find("common_answer") ? 5 : 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "DPI library session: %s\n", error.what());
+    return 1;
 }
