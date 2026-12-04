@@ -1138,6 +1138,16 @@ or pin its handle and reacquire the view afterward.
 - In P5, Contexts that use VPI or DPI-C are guaranteed to run one after another in a process, not at the same time.
 - Global state in the user's C code is outside what kirimasim guarantees.
 
+#### DPI-C scalar and packed values
+
+The public C header `svdpi.h` uses the C representations in IEEE 1800-2023 H.7 and H.8. The same declarations can be included from C11 and C++20. C++ callers use C linkage for imported and exported functions.
+
+- `svScalar`, `svBit` and `svLogic` are unsigned eight-bit types. The codes `sv_0`, `sv_1`, `sv_z` and `sv_x` are 0, 1, 2 and 3. A two-state scalar uses the first two codes.
+- `svBitVecVal` is an unsigned 32-bit word. `svLogicVecVal` is the same type as `s_vpi_vecval`. Its two unsigned 32-bit members `aval` and `bval` begin at byte offsets 0 and 4. Both headers share the `VPI_VECVAL` guard in either include order. Word zero carries the least significant 32 bits. `SV_PACKED_DATA_NELEMS(w)` gives the number of words for a positive packed width. VALUE_SEMANTICS section 1 defines padding at the kernel boundary.
+- A SystemVerilog `byte`, `shortint`, `int` or `longint` maps to C `char`, `short`, `int` or `long long` respectively. An unsigned declaration uses the corresponding unsigned C type. The bits of a signed byte are preserved on hosts where plain C `char` is unsigned. A `shortreal` uses `float`, a `real` uses `double`, a `chandle` uses `void *`, and a `string` uses `const char *`.
+- Scalar inputs and scalar function results cross by value. An output or inout scalar crosses by address. Packed inputs use a pointer to const canonical words. Packed outputs and inouts use writable canonical words even at width one. The SV declaration distinguishes a scalar from a packed array of the same width. An imported function can return the scalar types of H.8.9 or have a void result.
+- Each call owns its temporary canonical words and string argument storage through nested calls. On return the kernel copies string results and changed string arguments into SV storage. C retains ownership of its buffers. A returned chandle preserves C pointer identity and can be null. VM and native selections use the same boundary.
+
 ### 9.7 slang
 
 - front makes slang's `Driver`, and with it the `SourceManager` and the `Compilation`, anew for each run, and shares none of them (now `src/front/front.cpp`, `src/front/lower.cpp`).

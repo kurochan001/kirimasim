@@ -897,6 +897,16 @@ commit前に両添字・型・ハンドルを検証し、不正・同一添字�
 - P5 では、VPI か DPI-C を使う Context は、1 つのプロセスの中で順に動かすことだけを保証し、同時に動かすことは保証しない。
 - ユーザーの C のコードが持つ大域状態は、kirimasim の保証の外とする。
 
+#### DPI-C のスカラー値と packed 値
+
+公開 C ヘッダー `svdpi.h` は IEEE 1800-2023 H.7・H.8 の C 表現を使う。C11 と C++20 から同じ宣言を読み込める。C++ 側の import・export 関数には C リンケージを使う。
+
+- `svScalar`・`svBit`・`svLogic` は符号なし 8 ビット型とする。`sv_0`・`sv_1`・`sv_z`・`sv_x` の値は順に 0・1・2・3 で、2 状態のスカラーは先頭の二つを使う。
+- `svBitVecVal` は符号なし 32 ビットのワード、`svLogicVecVal` は `s_vpi_vecval` と同じ型とする。符号なし 32 ビットの `aval`・`bval` はバイトオフセット 0・4 に置く。ヘッダーをどちらから読み込んでも `VPI_VECVAL` で同じ型宣言を共有する。ワード 0 に下位 32 ビットを置く。`SV_PACKED_DATA_NELEMS(w)` は正の packed 幅に必要なワード数を返す。カーネル境界の端数ビットは VALUE_SEMANTICS 第 1 章に従う。
+- SystemVerilog の `byte`・`shortint`・`int`・`longint` には C の `char`・`short`・`int`・`long long` が順に対応し、符号なしの宣言には対応する符号なし型を使う。C の `char` が符号なしの環境でも signed byte のビット列を保つ。`shortreal` には `float`、`real` には `double`、`chandle` には `void *`、`string` には `const char *` を使う。
+- スカラーの入力と関数の戻り値は値渡し、出力と入出力はアドレス渡しとする。packed 値は幅 1 でも、入力には読み取り専用、出力・入出力には書き込み可能なワードへのポインターを渡す。同じ幅のスカラーと packed 配列は SV の宣言で区別する。import 関数の戻り値には H.8.9 のスカラー型または void を使う。
+- 呼び出しごとに、一時ワードと文字列引数の記憶域を入れ子の呼び出しが戻るまで保持する。C から戻るときに、文字列の戻り値と更新した文字列引数を SV の記憶域に複製する。C が用意したバッファーの所有権は C にある。`chandle` の戻り値は C ポインターの同一性を保ち、null も受け取れる。VM・native のどちらの指定でも同じ境界を使う。
+
 ### 9.7 slang
 
 - front は、実行ごとに slang の `Driver` を新しく作り、それと一緒に `SourceManager` と `Compilation` も作る。どれも共有しない（今は `src/front/front.cpp`、`src/front/lower.cpp`）。

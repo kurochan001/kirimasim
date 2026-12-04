@@ -133,6 +133,16 @@ initialization, and does not interrupt final procedures. See the
 [stop policy](../../tests/cli/run_stop_tests.py) and
 [wall-clock stopping](../../tests/cli/run_wall_time_tests.py).
 
+#### DPI-C shared libraries
+
+The run accepts the library switches of IEEE 1800-2023 Annex J. Each switch takes its argument in the next command-line word.
+
+- `-sv_root directory` sets the base for relative paths that follow. The initial base is the current working directory. Resolve a relative root against the working directory. An absolute library or list path keeps its own root.
+- `-sv_lib stem` names a library without its platform suffix. Append `.so` on Linux and `.dylib` on macOS. `-sv_liblist file` names a bootstrap file. Resolve its library entries against the root in force at that switch, including when the list resides in a different directory.
+- The bootstrap header is `#!SV_LIBRARIES` (J.4.1). Horizontal whitespace between `#!` and `SV_LIBRARIES` is also accepted, as in Figure J.4. The following lines each contain one indented, extensionless library path, or a comment beginning with `#` after optional blanks. Ignore blank lines and accept LF and CRLF. A malformed entry identifies the file and line.
+- Process libraries from all bootstrap files first, in list and line order, then direct library arguments in command-line order. Load one copy per file identity, including paths that are hard or symbolic links. Keep the first occurrence in that order for symbol lookup. All handles belong to the current simulation and remain valid through its callbacks and teardown.
+- A missing command-line argument is a usage error. An unreadable bootstrap file, a malformed entry or an unavailable shared library is an input error. Loading takes place for a source or saved-SIR simulation. A parse, dump or build does not execute foreign initializers.
+
 ### 2.3 Output and development
 
 | Option | Meaning | Stage |
@@ -255,6 +265,7 @@ P5 adds `--randomize-fail=warn|error` for failed randomization and `--assert-inc
 | `sir_load` | Reading a saved SIR (`--load-sir`) | 2 |
 | `elaboration` | Parsing and elaboration by slang | 2 |
 | `lowering` | Making SIR and verifying it | 2 for an unsupported construct, 3 for an error of the verifier |
+| `dpi_load` | Opening the DPI-C bootstrap lists and shared libraries for simulation | 2, 6 |
 | `native_build` | Building or loading the native module | 2 |
 | `simulation` | The run | Every code of 5 |
 
