@@ -42,12 +42,20 @@ std::string Lowerer::dpiSignature(const ast::SubroutineSymbol& sub) {
     const bool canonical = decl.specString.valueText() == "DPI-C";
     std::string signature(1, result);
     for (const auto* arg : sub.getArguments()) {
-        const char code = dpiTypeCode(arg->getType());
+        const ast::Type* element = &arg->getType().getCanonicalType();
+        bool open = false;
+        while (const auto* dim = element->as_if<ast::DPIOpenArrayType>()) {
+            if (dim->isPacked || !canonical) return {};
+            open = true;
+            element = &dim->elementType.getCanonicalType();
+        }
+        const char code = dpiTypeCode(*element);
+        if (open && (code == 's' || code == 'p')) return {};
         if (!code || code == 'v' || (!canonical && (code == 'B' || code == 'L'))) return {};
         switch (arg->direction) {
-            case ast::ArgumentDirection::In: signature += 'i'; break;
-            case ast::ArgumentDirection::Out: signature += 'o'; break;
-            case ast::ArgumentDirection::InOut: signature += 'm'; break;
+            case ast::ArgumentDirection::In: signature += open ? 'I' : 'i'; break;
+            case ast::ArgumentDirection::Out: signature += open ? 'O' : 'o'; break;
+            case ast::ArgumentDirection::InOut: signature += open ? 'M' : 'm'; break;
             default: return {};
         }
         signature += code;
@@ -68,11 +76,34 @@ Val Lowerer::lowerDpiCall(const ast::CallExpression& call, const ast::Subroutine
         const ast::Expression& actual;
         sir::Type type;
         sir::FrameVarId frame;
+        std::optional<ArrayTarget> array;
     };
     std::vector<CopyBack> outputs;
     const auto args = call.arguments();
     const auto formals = sub.getArguments();
     for (std::size_t i = 0; i < args.size(); ++i) {
+        const char direction = ops[2].text[2 * i + 1];
+        if (direction == 'I' || direction == 'O' || direction == 'M') {
+            const auto& actual = direction == 'I' ? *args[i] : *outputPlace(args[i]);
+            const auto target = arrayTarget(actual);
+            if (!target) unsupported(sl, "DPI-C open array actual without fixed unpacked storage");
+            const auto base = baseOf(*target);
+            const auto& dims = dimsOf(base);
+            const std::vector<sir::ArrayDim> shape(dims.begin() + target->indices.size(),
+                                                   dims.end());
+            const auto type = elemTypeOf(base);
+            const auto frame = newFrameVar(type);
+            frameVar(frame).dims = shape;
+            const ArrayBase temp{Place::Home::Frame, frame};
+            if (direction != 'O') {
+                Stores stores;
+                copyArray(temp, {}, base, target->indices, stores, sl);
+                flushStores(stores, false, sl);
+            }
+            if (direction != 'I') outputs.push_back({actual, type, frame, target});
+            ops.push_back(Operand::frame(frame));
+            continue;
+        }
         const auto type = typeOf(formals[i]->getType(), sl);
         if (formals[i]->direction == ast::ArgumentDirection::In) {
             ops.push_back(coerce(lowerExpr(*args[i]), type, sl).op);
@@ -83,7 +114,7 @@ Val Lowerer::lowerDpiCall(const ast::CallExpression& call, const ast::Subroutine
                 const auto input = coerce(lowerExpr(actual), type, sl);
                 emitVoid(Op::Fstore, {Operand::frame(frame), input.op}, sl);
             }
-            outputs.push_back({actual, type, frame});
+            outputs.push_back({actual, type, frame, std::nullopt});
             ops.push_back(Operand::frame(frame));
         }
     }
@@ -101,6 +132,13 @@ Val Lowerer::lowerDpiCall(const ast::CallExpression& call, const ast::Subroutine
     else
         result = emit(Op::Syscall, typeOf(sub.getReturnType(), sl), std::move(ops), sl);
     for (const auto& output : outputs) {
+        if (output.array) {
+            Stores stores;
+            copyArray(baseOf(*output.array), output.array->indices,
+                      {Place::Home::Frame, output.frame}, {}, stores, sl);
+            flushStores(stores, false, sl);
+            continue;
+        }
         const auto v = emit(Op::Fload, output.type, {Operand::frame(output.frame)}, sl);
         lowerStore(output.actual, coerce(v, typeOf(*output.actual.type, sl), sl), false, sl);
     }

@@ -112,6 +112,12 @@ public:
         std::vector<Cell> cells(args.size());
         std::vector<void*> pointers(args.size()), argv(args.size());
         for (std::size_t i = 0; i < args.size(); ++i) {
+            const char dir = signature_[2 * i + 1];
+            if (dir == 'I' || dir == 'O' || dir == 'M') {
+                cells[i].put(args[i].handle);
+                argv[i] = cells[i].bytes.data();
+                continue;
+            }
             cells[i].encode(signature_[2 * i + 2], args[i]);
             pointers[i] = cells[i].bytes.data();
             const char code = signature_[2 * i + 2];
@@ -122,7 +128,7 @@ public:
         Cell result;
         ffi_call(&cif_, FFI_FN(address_), result.bytes.data(), argv.data());
         for (std::size_t i = 0; i < args.size(); ++i) {
-            if (signature_[2 * i + 1] != 'i')
+            if (signature_[2 * i + 1] == 'm' || signature_[2 * i + 1] == 'o')
                 args[i] = cells[i].decode(signature_[2 * i + 2], false);
         }
         return result.decode(signature_.front(), true);

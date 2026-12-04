@@ -57,10 +57,30 @@
         // pointer, and interning another string can relocate the kernel pool.
         std::vector<std::string> strings(args.size());
         std::vector<DpiVector> vectors;
+        std::vector<std::optional<kernel::DpiOpenArray>> arrays;
         if (signature.find_first_of("BL") != std::string::npos) vectors.resize(args.size());
         for (std::size_t i = 0; i < args.size(); ++i) {
             const char dir = signature[2 * i + 1], code = signature[2 * i + 2];
             const auto& op = ops[i + 3];
+            if (dir == 'I' || dir == 'O' || dir == 'M') {
+                if (arrays.empty()) arrays.resize(args.size());
+                const auto& frame = bodyFrame(act_.body)[op.asFrame().index()];
+                std::vector<kernel::DpiRange> ranges;
+                for (const auto dim : frame.dims)
+                    ranges.push_back({static_cast<int>(dim.left), static_cast<int>(dim.right)});
+                const auto width = frame.type.kind == sir::TypeKind::Real ? 64U :
+                                   frame.type.kind == sir::TypeKind::ShortReal ? 32U : frame.type.width;
+                auto& array = arrays[i].emplace(code, width, std::move(ranges));
+                const auto def = sir::isFourState(frame.type) ? W4{UINT64_MAX, UINT64_MAX} : W4{};
+                std::vector<W4> words(chunksOf(frame.type), def);
+                const auto n = sir::elementCount(frame);
+                for (std::size_t j = 0; j < n; ++j) {
+                    if (dir != 'O') readFrame(op.asFrame(), j, words);
+                    array.setFromSV(j, words);
+                }
+                args[i].handle = &array;
+                continue;
+            }
             if (code == 'B' || code == 'L') {
                 const auto copy = dir == 'o' ? std::vector<W4>{} : chunks(op);
                 args[i].handle = vectors[i].prepare(code, typeOf(op).width, copy);
@@ -101,10 +121,19 @@
         }
         if (in.result != sir::kNone) temp(in.result) = dpiResult(signature.front(), result);
         for (std::size_t i = 0; i < args.size(); ++i) {
-            if (signature[2 * i + 1] == 'i') continue;
+            const char direction = signature[2 * i + 1];
+            if (direction == 'i' || direction == 'I') continue;
             const auto& op = ops[i + 3];
             const char code = signature[2 * i + 2];
-            if (code == 'B' || code == 'L')
+            if (direction == 'O' || direction == 'M') {
+                const auto& frame = bodyFrame(act_.body)[op.asFrame().index()];
+                std::vector<W4> words(chunksOf(frame.type));
+                const auto n = sir::elementCount(frame);
+                for (std::size_t j = 0; j < n; ++j) {
+                    arrays[i]->getForSV(j, words);
+                    writeFrame(op.asFrame(), j, words);
+                }
+            } else if (code == 'B' || code == 'L')
                 writeFrame(op.asFrame(), 0, vectors[i].result(typeOf(op).width));
             else
                 writeFrame(op.asFrame(), dpiResult(code, args[i]));

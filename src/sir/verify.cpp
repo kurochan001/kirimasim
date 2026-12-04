@@ -292,6 +292,7 @@ private:
     struct DpiSignature {
         std::string_view codes;
         std::vector<std::uint32_t> packedWidths;
+        std::vector<std::size_t> arrayRanks;
         bool operator==(const DpiSignature&) const = default;
     };
     std::map<std::string_view, DpiSignature> dpiSignatures_;
@@ -3769,9 +3770,13 @@ private:
                         if (!message.empty()) {
                             bad(std::string(message));
                         } else if (task->kind == SysTaskKind::DpiCall) {
-                            DpiSignature signature{ops[2].text, {}};
+                            DpiSignature signature{ops[2].text, {}, {}};
                             for (std::size_t arg = 0; arg < signature.codes.size() / 2; ++arg) {
+                                const char dir = signature.codes[2 * arg + 1];
                                 const char code = signature.codes[2 * arg + 2];
+                                if (dir == 'I' || dir == 'O' || dir == 'M')
+                                    signature.arrayRanks.push_back(
+                                        (*body.frame)[ops[arg + 3].id].dims.size());
                                 if (code == 'B' || code == 'L')
                                     signature.packedWidths.push_back(ty(arg + 3).width);
                             }

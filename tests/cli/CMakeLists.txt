@@ -198,6 +198,16 @@ if(KIRIMASIM_WITH_DPI)
         COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_dpi_host_tests.py
             --kirimasim $<TARGET_FILE:kirimasim> --library $<TARGET_FILE:kirimasim_dpi_scopes>)
     set_tests_properties(cli/dpi_host_services PROPERTIES LABELS Cli TIMEOUT 120)
+    add_library(kirimasim_dpi_arrays MODULE dpi_open_arrays.c)
+    target_include_directories(kirimasim_dpi_arrays PRIVATE ${PROJECT_SOURCE_DIR}/src/kernel/include)
+    set_target_properties(kirimasim_dpi_arrays PROPERTIES PREFIX "" SUFFIX "${CMAKE_SHARED_LIBRARY_SUFFIX}")
+    if(APPLE)
+        target_link_options(kirimasim_dpi_arrays PRIVATE LINKER:-undefined,dynamic_lookup)
+    endif()
+    add_test(NAME cli/dpi_open_arrays
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_dpi_array_tests.py
+            --kirimasim $<TARGET_FILE:kirimasim> --library $<TARGET_FILE:kirimasim_dpi_arrays>)
+    set_tests_properties(cli/dpi_open_arrays PROPERTIES LABELS Cli TIMEOUT 180)
     add_test(NAME cli/dpi_packed_calls
         COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_dpi_packed_tests.py
             --kirimasim $<TARGET_FILE:kirimasim> --library $<TARGET_FILE:kirimasim_dpi_scalars>)

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 #include "verify_syscall.h"
+#include <limits>
 
 #include <algorithm>
 #include <array>
@@ -202,7 +203,21 @@ std::string_view dpiContract(const Operands& values, const Instr& in) {
     for (std::size_t i = 0; i < sig.size() / 2; ++i) {
         const char dir = sig[2 * i + 1], code = sig[2 * i + 2];
         const auto& op = ops[i + 3];
-        if (dir == 'i') {
+        if (dir == 'I' || dir == 'O' || dir == 'M') {
+            const auto* frame = values.field(op);
+            if (!frame || frame->dims.empty() || (dir != 'I' && frame->readonly) || code == 's' ||
+                code == 'p' || code == 'v' || !dpiType(code, frame->type) || op.width || op.lsb ||
+                op.firstElem || op.numElems)
+                return "invalid DPI open array frame";
+            for (const auto dim : frame->dims) {
+                const auto low = std::min(dim.left, dim.right),
+                           high = std::max(dim.left, dim.right);
+                if (low < std::numeric_limits<int>::min() ||
+                    high > std::numeric_limits<int>::max() ||
+                    high - low >= std::numeric_limits<int>::max())
+                    return "DPI open array bounds exceed the C query range";
+            }
+        } else if (dir == 'i') {
             if (code == 'v' || !dpiType(code, values.value(op))) return "invalid DPI input type";
         } else {
             const auto* frame = values.field(op);

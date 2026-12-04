@@ -16,6 +16,7 @@
 #include "kirimasim/kernel/counters.h"
 #include "kirimasim/kernel/coverage.h"
 #include "kirimasim/kernel/disable_plan.h"
+#include "kirimasim/kernel/dpi_array.h"
 #include "kirimasim/kernel/dpi_scopes.h"
 #include "kirimasim/kernel/dump.h"
 #include "kirimasim/kernel/edge.h"

@@ -42,6 +42,7 @@
 #include "kirimasim/kernel/bits.h"
 #include "kirimasim/kernel/c_vector.h"
 #include "kirimasim/kernel/disable_plan.h"
+#include "kirimasim/kernel/dpi_array.h"
 #include "kirimasim/kernel/dump.h"
 #include "kirimasim/kernel/execution.h"
 #include "kirimasim/kernel/files.h"
