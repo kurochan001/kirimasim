@@ -385,6 +385,8 @@ extern "C" vpiHandle vpi_handle_by_index(vpiHandle handle, PLI_INT32 index) {
 }
 extern "C" PLI_INT32 vpi_get(PLI_INT32 property, vpiHandle handle) {
     return checked<PLI_INT32>(0, [&](Host& h) {
+        if (!handle && (property == vpiTimeUnit || property == vpiTimePrecision))
+            return h.precision;
         auto* object = h.get(handle);
         if (!object) return 0;
         if (object->kind == Kind::Routine || object->kind == Kind::Callback) {

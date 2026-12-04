@@ -3516,6 +3516,8 @@ MUTANTS = [
      "scale * (it->left <= it->right ? digit : n - 1 - digit)", "scale * digit"),
     ("DPI array: scalar logic copy-out loses its unknown plane", "src/kernel/dpi_array.cpp",
      "words[0] = {bits & 1, (bits >> 1) & 1};", "words[0] = {bits & 1, 0};"),
+    ("VPI time: design-wide queries use the default nanosecond tick", "src/kernel/vpi_api.cpp",
+     "            return h.precision;", "            return -9;"),
     ("DPI host: ordinary calls lose the active simulation command line", "src/driver/main.cpp",
      "if (o.vpiFiles.empty() && o.dpiFiles.empty() && !o.uvmDpi) return;", "if (o.vpiFiles.empty()) return;"),
     ("DPI host: a context import drops its reflection rows", "src/front/lower_foreign.cpp",

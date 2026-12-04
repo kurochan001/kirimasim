@@ -124,6 +124,22 @@ TEST(Vpi, EntryRestoresNestedContextsAndHasNoDefault) {
     EXPECT_EQ(bCompile.count, 1U);
     EXPECT_EQ(callback(a, cbEndOfCompile, aCompile), nullptr);
 }
+TEST(Vpi, NullTimeQueriesUseTheActiveDesignTick) {
+    Capture out;
+    k::Context a({out.file, out.file}), b({out.file, out.file});
+    a.vpi().configure({"a"}, "A", -15);
+    b.vpi().configure({"b"}, "B", -6);
+    k::Vpi::Entry outer(a);
+    EXPECT_EQ(vpi_get(vpiTimeUnit, nullptr), -15);
+    EXPECT_EQ(vpi_get(vpiTimePrecision, nullptr), -15);
+    EXPECT_EQ(vpi_chk_error(nullptr), 0);
+    {
+        k::Vpi::Entry inner(b);
+        EXPECT_EQ(vpi_get(vpiTimeUnit, nullptr), -6);
+        EXPECT_EQ(vpi_get(vpiTimePrecision, nullptr), -6);
+    }
+    EXPECT_EQ(vpi_get(vpiTimePrecision, nullptr), -15);
+}
 TEST(Vpi, CommandLineAccessDoesNotEnableSignalObservation) {
     Capture out;
     k::Context ctx({out.file, out.file});
