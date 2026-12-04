@@ -40,6 +40,7 @@
 #include <vector>
 
 #include "kirimasim/kernel/bits.h"
+#include "kirimasim/kernel/c_vector.h"
 #include "kirimasim/kernel/disable_plan.h"
 #include "kirimasim/kernel/dump.h"
 #include "kirimasim/kernel/execution.h"

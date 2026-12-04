@@ -289,7 +289,12 @@ private:
     ClassValidation classes_;
     const Design& d_;
     std::vector<VerifyError> errors_;
-    std::map<std::string_view, std::string_view> dpiSignatures_;
+    struct DpiSignature {
+        std::string_view codes;
+        std::vector<std::uint32_t> packedWidths;
+        bool operator==(const DpiSignature&) const = default;
+    };
+    std::map<std::string_view, DpiSignature> dpiSignatures_;
 
     void checkClocking() {
         std::set<SlotId> targets, events;
@@ -3764,9 +3769,15 @@ private:
                         if (!message.empty()) {
                             bad(std::string(message));
                         } else if (task->kind == SysTaskKind::DpiCall) {
+                            DpiSignature signature{ops[2].text, {}};
+                            for (std::size_t i = 3; i < ops.size(); ++i) {
+                                const char code = signature.codes[2 * (i - 3) + 2];
+                                if (code == 'B' || code == 'L')
+                                    signature.packedWidths.push_back(ty(i).width);
+                            }
                             const auto [it, inserted] =
-                                dpiSignatures_.try_emplace(ops[1].text, ops[2].text);
-                            if (!inserted && it->second != ops[2].text)
+                                dpiSignatures_.try_emplace(ops[1].text, std::move(signature));
+                            if (!inserted && it->second != signature)
                                 bad("conflicting DPI signatures for one C linkage name");
                         } else if (task->kind == SysTaskKind::ReadMem) {
                             const auto& memory = ops[2];

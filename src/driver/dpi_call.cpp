@@ -32,6 +32,8 @@ ffi_type* abiType(char code) {
         case 'f': return &ffi_type_float;
         case 'd': return &ffi_type_double;
         case 's':
+        case 'B':
+        case 'L':
         case 'p': return &ffi_type_pointer;
         default: return nullptr;
     }
@@ -62,6 +64,8 @@ struct Cell {
             case 'J':
             case 'd': put(value.bits); break;
             case 's': put(value.text); break;
+            case 'B':
+            case 'L':
             case 'p': put(value.handle); break;
         }
     }
@@ -85,6 +89,8 @@ struct Cell {
             case 'd': return {get<std::uint64_t>()};
             case 'f': return {get<std::uint32_t>()};
             case 's': return {.text = get<const char*>()};
+            case 'B':
+            case 'L':
             case 'p': return {.handle = get<void*>()};
             default: return {};
         }
@@ -108,7 +114,10 @@ public:
         for (std::size_t i = 0; i < args.size(); ++i) {
             cells[i].encode(signature_[2 * i + 2], args[i]);
             pointers[i] = cells[i].bytes.data();
-            argv[i] = signature_[2 * i + 1] == 'i' ? pointers[i] : &pointers[i];
+            const char code = signature_[2 * i + 2];
+            // Packed data always passes its first canonical word by address.
+            const bool byValue = signature_[2 * i + 1] == 'i' || code == 'B' || code == 'L';
+            argv[i] = byValue ? pointers[i] : &pointers[i];
         }
         Cell result;
         ffi_call(&cif_, FFI_FN(address_), result.bytes.data(), argv.data());

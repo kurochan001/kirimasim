@@ -20,6 +20,29 @@
         }
     }
 
+    struct DpiVector {
+        std::vector<svBitVecVal> two;
+        std::vector<svLogicVecVal> four;
+
+        void* prepare(char code, unsigned width, std::span<const W4> source) {
+            const auto count = (width - 1U) / 32U + 1U;
+            if (code == 'B') {
+                two.resize(count);
+                if (!source.empty()) kernel::toCVector<svBitVecVal>(source, width, two);
+                return two.data();
+            }
+            four.resize(count);
+            if (!source.empty()) kernel::toCVector<svLogicVecVal>(source, width, four);
+            return four.data();
+        }
+        std::vector<W4> result(unsigned width) const {
+            std::vector<W4> words(kernel::wordsFor(width));
+            if (!two.empty()) kernel::fromCVector<svBitVecVal>(two, width, words);
+            else kernel::fromCVector<svLogicVecVal>(four, width, words);
+            return words;
+        }
+    };
+
     bool dpiCall(const sir::Process& p, const sir::Instr& in, const DpiFunction* binding) {
         const auto& ops = in.operands;
         if (!binding) {
@@ -32,10 +55,17 @@
         // Own the source strings through copy-out. C may return an argument
         // pointer, and interning another string can relocate the kernel pool.
         std::vector<std::string> strings(args.size());
+        std::vector<DpiVector> vectors;
+        if (signature.find_first_of("BL") != std::string::npos) vectors.resize(args.size());
         for (std::size_t i = 0; i < args.size(); ++i) {
-            const char dir = signature[2*i + 1], code = signature[2*i + 2];
-            if (dir == 'o') continue;
+            const char dir = signature[2 * i + 1], code = signature[2 * i + 2];
             const auto& op = ops[i + 3];
+            if (code == 'B' || code == 'L') {
+                const auto copy = dir == 'o' ? std::vector<W4>{} : chunks(op);
+                args[i].handle = vectors[i].prepare(code, typeOf(op).width, copy);
+                continue;
+            }
+            if (dir == 'o') continue;
             W4 word{};
             if (dir == 'm') readFrame(op.asFrame(), 0, {&word, 1});
             else word = value(op);
@@ -63,12 +93,17 @@
         };
         if (invalidString(signature.front(), result)) return false;
         for (std::size_t i = 0; i < args.size(); ++i) {
-            if (signature[2*i + 1] != 'i' && invalidString(signature[2*i + 2], args[i])) return false;
+            if (signature[2 * i + 1] != 'i' && invalidString(signature[2 * i + 2], args[i])) return false;
         }
         if (in.result != sir::kNone) temp(in.result) = dpiResult(signature.front(), result);
         for (std::size_t i = 0; i < args.size(); ++i) {
-            if (signature[2*i + 1] != 'i')
-                writeFrame(ops[i + 3].asFrame(), dpiResult(signature[2*i + 2], args[i]));
+            if (signature[2 * i + 1] == 'i') continue;
+            const auto& op = ops[i + 3];
+            const char code = signature[2 * i + 2];
+            if (code == 'B' || code == 'L')
+                writeFrame(op.asFrame(), 0, vectors[i].result(typeOf(op).width));
+            else
+                writeFrame(op.asFrame(), dpiResult(code, args[i]));
         }
         return true;
     }

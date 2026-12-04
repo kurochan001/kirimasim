@@ -159,6 +159,8 @@ struct Operands {
 bool dpiType(char code, Type type) {
     switch (code) {
         case 'v': return type == voidType();
+        case 'B': return isIntegral(type) && !isFourState(type);
+        case 'L': return isIntegral(type) && isFourState(type);
         case 'b': return type == u2(1) || type == s2(1);
         case 'l': return type == u4(1) || type == s4(1);
         case 'c': return type == s2(8);
@@ -188,7 +190,7 @@ std::string_view dpiContract(const Operands& values, const Instr& in) {
         return "invalid DPI linkage name";
     const auto& sig = ops[2].text;
     if (sig.empty() || sig.size() % 2 != 1 || sig.size() / 2 != ops.size() - 3 ||
-        !dpiType(sig.front(), in.type))
+        sig.front() == 'B' || sig.front() == 'L' || !dpiType(sig.front(), in.type))
         return "invalid DPI function signature or result";
     for (std::size_t i = 0; i < sig.size() / 2; ++i) {
         const char dir = sig[2 * i + 1], code = sig[2 * i + 2];

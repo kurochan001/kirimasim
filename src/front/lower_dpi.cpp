@@ -8,12 +8,15 @@
 
 namespace kirimasim::front {
 namespace {
-char scalarCode(const ast::Type& formal) {
+char dpiTypeCode(const ast::Type& formal) {
     const auto& type = formal.getCanonicalType();
     if (type.isVoid()) return 'v';
     if (type.isString()) return 's';
     if (type.isCHandle()) return 'p';
     if (type.isScalar()) return type.isFourState() ? 'l' : 'b';
+    if (type.isPackedArray() || type.kind == ast::SymbolKind::PackedStructType ||
+        type.isPackedUnion())
+        return type.isFourState() ? 'L' : 'B';
     if (type.isFloating())
         return type.as<ast::FloatingType>().floatKind == ast::FloatingType::ShortReal ? 'f' : 'd';
     if (type.kind == ast::SymbolKind::PredefinedIntegerType) {
@@ -34,11 +37,11 @@ std::string Lowerer::dpiSignature(const ast::SubroutineSymbol& sub) {
         sub.flags.has(ast::MethodFlags::DPIContext) ||
         sub.subroutineKind != ast::SubroutineKind::Function)
         return {};
-    const char result = scalarCode(sub.getReturnType());
-    if (!result) return {};
+    const char result = dpiTypeCode(sub.getReturnType());
+    if (!result || result == 'B' || result == 'L') return {};
     std::string signature(1, result);
     for (const auto* arg : sub.getArguments()) {
-        const char code = scalarCode(arg->getType());
+        const char code = dpiTypeCode(arg->getType());
         if (!code || code == 'v') return {};
         switch (arg->direction) {
             case ast::ArgumentDirection::In: signature += 'i'; break;

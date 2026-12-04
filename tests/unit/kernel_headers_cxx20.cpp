@@ -10,6 +10,7 @@
 #include "kirimasim/kernel/abi.h"
 #include "kirimasim/kernel/activation.h"
 #include "kirimasim/kernel/bits.h"
+#include "kirimasim/kernel/c_vector.h"
 #include "kirimasim/kernel/container_abi.h"
 #include "kirimasim/kernel/context.h"
 #include "kirimasim/kernel/counters.h"

@@ -60,3 +60,44 @@ double mixed(int i0, double f0, int i1, double f1, int i2, double f2, int i3, do
     *accumulator += f0 - f1 + 2 * f2 - 3 * f3 + 4 * f4 - 5 * f5 + 6 * f6 - 7 * f7 + 8 * f8 - 9 * f9;
     return *out + *accumulator;
 }
+
+// Check the canonical word order and incoming padding against independent SV literals.
+// The C output deliberately sets padding in each last word (VALUE_SEMANTICS section 1).
+static unsigned state_code(unsigned bit, unsigned seed, int four) {
+    return (bit * 5u + bit / 7u + seed * 3u + (bit >> 5u)) & (four ? 3u : 1u);
+}
+static svLogicVecVal pattern_word(unsigned width, unsigned index, unsigned seed, int four,
+                                  int dirty_padding) {
+    svLogicVecVal word = {0, 0};
+    for (unsigned b = 0; b < 32; ++b) {
+        unsigned bit = index * 32u + b;
+        unsigned state = bit < width ? state_code(bit, seed, four) : (dirty_padding ? 3u : 0u);
+        word.aval |= (state & 1u) << b;
+        word.bval |= (state >> 1u) << b;
+    }
+    return word;
+}
+int verify_bits(unsigned width, unsigned seed, const svBitVecVal* input, svBitVecVal* out,
+                svBitVecVal* inout) {
+    int ok = 1;
+    for (unsigned k = 0; k < SV_PACKED_DATA_NELEMS(width); ++k) {
+        ok &= input[k] == pattern_word(width, k, seed, 0, 0).aval;
+        ok &= inout[k] == pattern_word(width, k, seed + 1u, 0, 0).aval;
+        out[k] = pattern_word(width, k, seed + 2u, 0, 1).aval;
+        inout[k] = pattern_word(width, k, seed + 3u, 0, 1).aval;
+    }
+    return ok;
+}
+int verify_logic(unsigned width, unsigned seed, const svLogicVecVal* input, svLogicVecVal* out,
+                 svLogicVecVal* inout) {
+    int ok = 1;
+    for (unsigned k = 0; k < SV_PACKED_DATA_NELEMS(width); ++k) {
+        svLogicVecVal x = pattern_word(width, k, seed, 1, 0);
+        svLogicVecVal m = pattern_word(width, k, seed + 1u, 1, 0);
+        ok &= (input[k].aval == x.aval && input[k].bval == x.bval);
+        ok &= (inout[k].aval == m.aval && inout[k].bval == m.bval);
+        out[k] = pattern_word(width, k, seed + 2u, 1, 1);
+        inout[k] = pattern_word(width, k, seed + 3u, 1, 1);
+    }
+    return ok;
+}

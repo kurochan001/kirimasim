@@ -1,6 +1,7 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "kirimasim/kernel/bits.h"
+#include "kirimasim/kernel/c_vector.h"
 #include "kirimasim/kernel/context.h"
 #include "kirimasim/kernel/format.h"
 #include "kirimasim/kernel/scan.h"
@@ -56,18 +57,7 @@ bool Vpi::Impl::convert(p_vpi_value target, const VpiValue& input,
     }
     if (target->format == vpiVectorVal) {
         storage.assign((value.type.width - 1) / 32 + 1, {});
-        for (std::uint32_t i = 0; i < storage.size(); ++i) {
-            const auto& w = value.words[i / 2];
-            const auto shift = 32 * (i % 2);
-            storage[i] = {static_cast<std::uint32_t>(w.a >> shift),
-                          static_cast<std::uint32_t>(w.b >> shift)};
-        }
-        if (value.type.width % 32) {
-            const auto mask =
-                static_cast<std::uint32_t>((std::uint64_t{1} << (value.type.width % 32)) - 1);
-            storage.back().aval &= mask;
-            storage.back().bval &= mask;
-        }
+        toCVector<s_vpi_vecval>(value.words, value.type.width, storage);
         target->value.vector = storage.data();
         return true;
     }
@@ -137,11 +127,8 @@ std::optional<VpiValue> Vpi::Impl::decode(p_vpi_value input, VpiType type) {
                 fail("missing VPI vector buffer");
                 return std::nullopt;
             }
-            for (std::uint32_t i = 0; i < (type.width - 1) / 32 + 1; ++i) {
-                const auto& w = input->value.vector[i];
-                out.words[i / 2].a |= std::uint64_t{w.aval} << (32 * (i % 2));
-                out.words[i / 2].b |= std::uint64_t{w.bval} << (32 * (i % 2));
-            }
+            fromCVector<s_vpi_vecval>({input->value.vector, (type.width - 1U) / 32U + 1U},
+                                      type.width, out.words);
             break;
         }
         case vpiRealVal:

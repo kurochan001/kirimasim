@@ -1,5 +1,6 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+#include "kirimasim/kernel/c_vector.h"
 #include "kirimasim/kernel/context.h"
 #include "kirimasim/kernel/vpi.h"
 #include <array>
@@ -427,6 +428,35 @@ TEST(Vpi, MalformedWriteCannotTouchOutsideTheSlot) {
     EXPECT_EQ(c.store().element(slot, 0)[0], 0U);
     EXPECT_EQ(vpi_chk_error(nullptr), vpiError);
 }
+TEST(CanonicalVector, PartialWordsIgnoreNonzeroPaddingInBothDirections) {
+    constexpr std::uint64_t ones = UINT64_MAX;
+    const std::array<k::W4, 2> dirty{
+        {{0xFEDCBA9876543210ULL, 0x12345678ABCDEF00ULL}, {ones, ones - 1}}};
+    std::array<svLogicVecVal, 3> logic{};
+    std::array<svBitVecVal, 3> bits{};
+    k::toCVector<svLogicVecVal>(dirty, 65, logic);
+    k::toCVector<svBitVecVal>(dirty, 65, bits);
+    EXPECT_EQ((std::array{logic[0].aval, logic[1].aval, logic[2].aval}),
+              (std::array{0x76543210U, 0xFEDCBA98U, 1U}));
+    EXPECT_EQ((std::array{logic[0].bval, logic[1].bval, logic[2].bval}),
+              (std::array{0xABCDEF00U, 0x12345678U, 0U}));
+    EXPECT_EQ(bits, (std::array{0x76543210U, 0xFEDCBA98U, 1U}));
+
+    logic.back() = {UINT32_MAX, UINT32_MAX - 1};
+    bits.back() = UINT32_MAX;
+    auto result = dirty;
+    k::fromCVector<svLogicVecVal>(logic, 65, result);
+    EXPECT_EQ(result[0].a, dirty[0].a);
+    EXPECT_EQ(result[0].b, dirty[0].b);
+    EXPECT_EQ(result[1].a, 1U);
+    EXPECT_EQ(result[1].b, 0U);
+    k::fromCVector<svBitVecVal>(bits, 65, result);
+    EXPECT_EQ(result[0].a, dirty[0].a);
+    EXPECT_EQ(result[0].b, 0U);
+    EXPECT_EQ(result[1].a, 1U);
+    EXPECT_EQ(result[1].b, 0U);
+}
+
 TEST(Vpi, TwoStateWritesClearUnknownBitsAndMaskPadding) {
     Capture out;
     k::Context c({out.file, out.file});
