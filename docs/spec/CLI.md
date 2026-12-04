@@ -145,6 +145,8 @@ The run accepts the library switches of IEEE 1800-2023 Annex J. Each switch take
 - Process libraries from all bootstrap files first, in list and line order, then direct library arguments in command-line order. Load one copy per file identity, including paths that are hard or symbolic links. Keep the first occurrence in that order for symbol lookup. All handles belong to the current simulation and remain valid through its callbacks and teardown.
 - A missing command-line argument is a usage error. An unreadable bootstrap file, a malformed entry or an unavailable shared library is an input error. Loading takes place for a source or saved-SIR simulation. A parse, dump or build does not execute foreign initializers.
 
+`--uvm-dpi` enables kirimasim's foreign functions for Accellera UVM 2020.3.1 in a DPI-enabled build. It works with source or saved SIR. Compile the user's UVM sources with DPI enabled. The command-line, regular-expression and HDL access functions have run-local state. Explicitly supplied shared libraries retain first choice for their own symbols. Other unknown imports follow the usual unresolved-symbol rules. The UVM library is supplied by the user.
+
 ### 2.3 Output and development
 
 | Option | Meaning | Stage |

@@ -368,7 +368,7 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 | R1 | `always_comb` がラッチになるときと、`always_latch` がラッチにならないときの警告 | `kirima-latch-inferred`、`kirima-no-latch` | 9.2.2.3 | P1 | 承認済み 2026-10-19 |
 | R2 | `assign` と `deassign` は `force` の下の層 | — | 10.6.1 | P1 | 仕様として有効（SCHEDULER_SPEC.md 14） |
 | R3 | 前処理の式は slang に任せる | slang の診断 | 22.6 | P1 | 仕様として有効（slang） |
-| R4 | UVM の規格外の依存：kirimasim 自身の DPI-C 関数、名前の表と `force` を通す `uvm_hdl_*`。`$psprintf` は `$sformatf` として受け付け、警告する | `kirima-nonstandard` | — | P5 | 後の予定（P5） |
+| R4 | UVM の規格外の依存：kirimasim 自身の DPI-C 関数、名前の表と `force` を通す `uvm_hdl_*`。`$psprintf` は `$sformatf` として受け付け、警告する | `kirima-nonstandard` | — | P5 | UVM 外部関数は `--uvm-dpi` で有効にする。CLI 2.2、RUNTIME_ABI 9.6 を参照 |
 | R5 | 言語の版の混在は slang に任せる（`` `begin_keywords ``） | — | 22.14 | P1 | 仕様として有効（CLI.md 2.1） |
 
 `uvm_hdl_deposit` で書いた値は、`vpiNoDelay` の書き込みと同じようにプロセスを起こします（M2。後の予定（P5））。

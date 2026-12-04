@@ -371,7 +371,7 @@ The same seed gives the same result, across versions too. Only `$random` and `$d
 | R1 | Warn when `always_comb` makes a latch, and when `always_latch` makes none | `kirima-latch-inferred`, `kirima-no-latch` | 9.2.2.3 | P1 | approved 2026-10-19 |
 | R2 | `assign` and `deassign` are a layer below `force` | — | 10.6.1 | P1 | in force (SCHEDULER_SPEC.md 14) |
 | R3 | Preprocessor expressions are left to slang | slang's diagnostics | 22.6 | P1 | in force (slang) |
-| R4 | UVM's non-standard dependencies: DPI-C functions of kirimasim's own, `uvm_hdl_*` through the name table and `force`; `$psprintf` as `$sformatf`, with a warning | `kirima-nonstandard` | — | P5 | later (P5) |
+| R4 | UVM's non-standard dependencies: DPI-C functions of kirimasim's own, `uvm_hdl_*` through the name table and `force`; `$psprintf` as `$sformatf`, with a warning | `kirima-nonstandard` | — | P5 | UVM foreign functions opt in with `--uvm-dpi`; see CLI 2.2 and RUNTIME_ABI 9.6 |
 | R5 | Mixed language versions are left to slang (`` `begin_keywords ``) | — | 22.14 | P1 | in force (CLI.md 2.1) |
 
 A value written by `uvm_hdl_deposit` wakes processes as a write by `vpiNoDelay` does (M2; later (P5)).
