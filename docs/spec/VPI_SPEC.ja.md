@@ -75,3 +75,23 @@
 ### エラボレーション後の値パラメータ
 
 VPI リフレクションを有効にすると、モジュールと generate スコープが直下の整数・実数・文字列の値パラメータと localparam を公開します。名前で検索するか、`vpiParameter` で列挙できます。`vpi_get_value` はコンパイル終了時と実行中に、上書きと localparam の依存式を反映した値を返します。整数値は幅、符号、X、Z を保ちます。実数は `vpiRealVal`、文字列は `vpiStringVal` で取得できます。`vpiLocalParam` はローカルな宣言かどうかを返します。パラメータへの書き込み、deposit、force、release はエラーになります。IEEE 1800-2023 37.28 および 38 章。
+
+### すべての領域の時刻のコールバック、読み出し専用での書き込み、制御（P5.6 スライス 1）
+
+*2026-12-05 に、P5 のおすすめの選択肢についての保守者の継続的な承認の下で承認（[P5.6 の提案](../notes/p5-vpi-proposal.ja.md)、決定 1〜3）。*
+
+**理由と領域。** 上の理由に加えて、`vpi_register_cb` は `cbAtStartOfSimTime`（Pre-Active）、`cbNBASynch`（Pre-NBA）、`cbAtEndOfSimTime`（Pre-Postponed）を受け付けます。他の時刻のコールバックと同じく、それぞれ 1 回呼んだら終わります。IEEE 1800-2023 4.4、4.5、38.36.2。
+
+**時刻。** `cbAtStartOfSimTime` と `cbAtEndOfSimTime` の時刻はシミュレーションの絶対の時刻です。`cbAfterDelay`、`cbReadWriteSynch`、`cbReadOnlySynch`、`cbNBASynch` の時刻は今の時刻からの遅延です。どちらも `vpiSimTime` の tick か、コールバックのオブジェクトのモジュール（オブジェクトがなければ最も細かい精度）の単位での `vpiScaledRealTime` で読みます。`vpiSuppressTime` と NULL の時刻はこれまでどおり誤りです。
+
+**動く位置。** Pre-NBA のコールバックは、能動の部分の Active と Inactive の領域が空になり、NBA 領域のイベントが能動になる前に動きます。タイムスロットのその位置を過ぎてから登録した遅延 0 の `cbNBASynch` は、能動の部分をもう一度動かし、同じタイムスロットの次の同じ位置で呼ばれます。Pre-Postponed のコールバックは、能動と反応の部分が空になったときに動きます。そこでの書き込みやイベントは、読み出し専用の部分の前にタイムスロットをもう一巡させます。
+
+**誤り。** 次の場合、登録は失敗して NULL を返し、`vpi_chk_error` が返す理由を設定し、コールバックは作られません。今の時刻より前の絶対の時刻。タイムスロットが始まった後の、今の時刻への `cbAtStartOfSimTime`（`cbAtStartOfSimTime` のコールバックの中で登録した場合を除く）。タイムスロットの読み出し専用の部分で登録した、今の時刻への時刻のコールバック。`cbAtStartOfSimTime` のコールバックの中で登録した今の時刻への `cbAtStartOfSimTime` は、同じ Pre-Active 領域で、すでにあるコールバックの後に呼ばれます。タイムスロットが始まる前（たとえば `cbStartOfSimulation` や `cbEndOfCompile` の中）に登録した時刻 0 のコールバックは、そのタイムスロットで動きます。
+
+**要素のコールバック。** オブジェクトがアンパック配列の要素（`vpi_handle_by_index` か `vpiMemoryWord` の反復で得たもの）である `cbValueChange` は、その要素の値が変わったときに、その要素の値とともに呼ばれます。他の要素が変わっても呼ばれません。
+
+**コールバックの中で起きるコールバック。** コールバックの中の書き込みは、P1 の契約のとおり、`vpi_put_value` が戻る前に、変えたオブジェクトの値変化のコールバックを呼びます。コールバックの中で登録した時刻のコールバックは、その領域を待ちます。
+
+**読み出し専用の部分での書き込み。** タイムスロットの読み出し専用の部分（`cbReadOnlySynch` のコールバックや、そこで呼ばれたシステムタスク・関数）で、`vpiForceFlag` と `vpiReleaseFlag` を含むどのフラグで呼んだ `vpi_put_value` も失敗します。NULL を返し、何も書かず何も予定せず、`vpi_chk_error` が理由とともに `vpiError` を返します。実行は続き、終了コードは変わりません。これは、そのような書き込みがこれまで起こしていた実行時エラーに代わるものです。
+
+**シミュレーションの制御。** `vpi_control(vpiStop, level)` は `$stop(level)` と、`vpi_control(vpiFinish, level)` は `$finish(level)` と同じことを同じ診断とともに行い、`--stop` が両方の停止を決めます（CLI.md 2）。どちらも 1 を返します。コンパイル中や他の操作では 0 を返し、理由を設定します。IEEE 1800-2023 38.4、20.2。

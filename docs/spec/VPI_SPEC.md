@@ -88,3 +88,23 @@ With a NULL handle, `vpi_get(vpiTimeUnit, NULL)` and `vpi_get(vpiTimePrecision, 
 ### Elaborated value parameters
 
 With VPI reflection enabled, a module or generate scope exposes its directly declared integral, real and string value parameters and localparams. A plugin can look them up by name or iterate over `vpiParameter`. `vpi_get_value` reads the effective value, including overrides and dependent localparam expressions, at end of compilation and during simulation. Integral reads preserve their width, signedness, X and Z. Real and string reads support `vpiRealVal` and `vpiStringVal` respectively. `vpiLocalParam` reports whether the declaration is local. A write, deposit, force or release on a parameter reports an error. IEEE 1800-2023 37.28 and clause 38.
+
+### Time callbacks in every region, read-only writes and control (P5.6 slice 1)
+
+*Approved 2026-12-05 under the maintainer's standing approval of recommended options for P5 ([P5.6 proposal](../notes/p5-vpi-proposal.md), decisions 1 to 3).*
+
+**Reasons and regions.** Besides the reasons above, `vpi_register_cb` accepts `cbAtStartOfSimTime` (Pre-Active), `cbNBASynch` (Pre-NBA) and `cbAtEndOfSimTime` (Pre-Postponed). Each is called once and then retired, as the other time callbacks are. IEEE 1800-2023 4.4, 4.5 and 38.36.2.
+
+**Their times.** The time of `cbAtStartOfSimTime` and `cbAtEndOfSimTime` is an absolute simulation time. The time of `cbAfterDelay`, `cbReadWriteSynch`, `cbReadOnlySynch` and `cbNBASynch` is a delay from the current time. Both are read in `vpiSimTime` ticks or in `vpiScaledRealTime` units of the callback object's module, or of the finest precision without an object; `vpiSuppressTime` and a NULL time are errors, as before.
+
+**Where they run.** Pre-NBA callbacks run when the Active and Inactive regions of the active part are empty, before the events of the NBA region become active. A `cbNBASynch` with delay 0 registered after that point of the time slot makes the active part run again and is called at its next such point, in the same time slot. Pre-Postponed callbacks run once the active and reactive parts are empty; a write or an event that one of them makes runs another iteration of the time slot before the read-only part.
+
+**Errors.** The registration fails, returns NULL and sets the reason that `vpi_chk_error` reports, and no callback is made, for: an absolute time earlier than the current time; a `cbAtStartOfSimTime` for the current time once the time slot has started, unless it is registered inside a `cbAtStartOfSimTime` callback; and any time callback for the current time registered in the read-only part of the time slot. A `cbAtStartOfSimTime` for the current time registered inside a `cbAtStartOfSimTime` callback is called in the same Pre-Active region, after the callbacks already there. Registered before the time slot starts (for example in `cbStartOfSimulation` or `cbEndOfCompile`), a callback for time 0 runs in that time slot.
+
+**Element callbacks.** A `cbValueChange` whose object is an element of an unpacked array, obtained through `vpi_handle_by_index` or `vpiMemoryWord` iteration, is called when that element's value changes, with that element's value. A change of another element does not call it.
+
+**Callbacks raised inside callbacks.** A write inside a callback calls the value-change callbacks of the objects it changes before `vpi_put_value` returns, as the P1 contract specifies. A time callback registered inside a callback waits for its region.
+
+**Writes in the read-only part.** `vpi_put_value` with any flag, including `vpiForceFlag` and `vpiReleaseFlag`, called in the read-only part of a time slot (a `cbReadOnlySynch` callback, or a system task or function called there) fails: it returns NULL, writes and schedules nothing, and `vpi_chk_error` reports a `vpiError` with the reason. The run continues, and its exit code does not change. This replaces the run-time error that such a write raised before.
+
+**Simulation control.** `vpi_control(vpiStop, level)` does what `$stop(level)` does and `vpi_control(vpiFinish, level)` what `$finish(level)` does, with the same diagnostics, and `--stop` decides both stops (CLI.md 2). Each returns 1; during compilation, or with another operation, it returns 0 and sets the reason. IEEE 1800-2023 38.4 and 20.2.

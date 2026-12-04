@@ -96,7 +96,7 @@
 | A12 | インスタンスの終わらない再帰と、終わらない generate ブロックは slang に任せ、slang の上限をそのまま渡す（A11 と同じ） | slang の `--max-hierarchy-depth`、`--max-generate-steps` | 27 | P1 | 承認済み 2026-10-19（CLI.md 2.1） |
 | A13 | Postponedリージョンでは何も書かない。禁止の書き込みは実行時のエラー | 実行時のエラー `kirima-readonly-write` | 4.4.2.9 | P1 | 仕様として有効（SCHEDULER_SPEC.md 2.2、16.2） |
 | A13 | `$monitor` や `$strobe` の引数から呼ばれた関数は、自分の変数（引数、automatic と static の変数）に書いてよい。ほかへの書き込みは実行時のエラー | — | 4.4.2.9、21.2.2、21.2.3 | P1 | 仕様として有効（SCHEDULER_SPEC.md 2.2） |
-| A13 | 読み出し専用のコールバックの中の `vpi_put_value` は失敗を返し、`vpi_chk_error` が理由を返す | — | 38 | P5 | 後の予定（P5） |
+| A13 | 読み出し専用のコールバックの中の `vpi_put_value` は失敗を返し、`vpi_chk_error` が理由を返す。実行は続く | — | 38 | P5 | 有効（VPI_SPEC.md の「すべての領域の時刻のコールバック」。2026-12-05） |
 | A13 | `$monitor` や `$strobe` の引数にある副作用のある関数の lint | `kirima-monitor-side-effect` | 21.2.3 | P1 | 承認済み 2026-10-19 |
 | A14 | 1 つのプロセスが待たずに実行した命令（第 1 層）を数え、上限で止める | 理由 zero_time_limit、コード 5。`--max-steps` | 9.4 | P1 | 仕様として有効（SCHEDULER_SPEC.md 16.2。CLI.md 2.6） |
 | A15 | 入れ子の呼び出しの深さに上限を置き、C++ のスタックがあふれる前に止める | 理由 resource_limit、コード 6。`--max-call-depth` | 13.4.2 | P1 | 承認済み 2026-10-19（SCHEDULER_SPEC.md 16.2。CLI.md 2.7。RUNTIME_ABI.md 5） |
@@ -313,9 +313,9 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 
 | ID | 扱い | 診断・オプション | 節 | フェーズ | 状態 |
 | --- | --- | --- | --- | --- | --- |
-| M1 | `cbReadWriteSynch` は Post-NBA で呼び、そこでの書き込みは Active 側をもう一度回す。`cbReadOnlySynch` は書き込みを許さない | — | 4.10、38 | P5 | 仕様として有効（SCHEDULER_SPEC.md 17.2、2.2）。実装は P5 |
+| M1 | `cbReadWriteSynch` は Post-NBA で呼び、そこでの書き込みは Active 側をもう一度回す。`cbReadOnlySynch` は書き込みを許さない | — | 4.10、38 | P5 | 有効（SCHEDULER_SPEC.md 17.2、2.2、VPI_SPEC.md） |
 | M2 | `vpi_put_value` の遅延のモード | — | 38 | P5 | 後の予定（P5） |
-| M3 | コールバックの中の書き込みで起きたコールバックは積み、今のコールバックが戻ってから呼ぶ | — | 38 | P5 | 後の予定（P5） |
+| M3 | コールバックの中の書き込みで起きた値変化のコールバックは、P1 の VPI の契約のとおり、書き込みが戻る前に呼ぶ。コールバックの中で登録した時刻のコールバックはその領域を待つ（2026-12-05 に改訂：以前は、積んで今のコールバックが戻ってから呼ぶとしていた） | — | 38 | P5 | 有効（VPI_SPEC.md の「すべての領域の時刻のコールバック」） |
 | M4 | `context` でない import から export や `svGetScope` を呼ぶのは実行時のエラー。`pure` の呼び出しも省かない | `kirima-dpi-not-context` | 35.5.3、附属書 H | P1 | 承認済み 2026-10-19（DPI-C の import と同じ M7） |
 | M5 | ファイバー対応環境では DPI export タスクの待機で呼び出し元のプロセスを中断する。他の環境で中断が必要な場合は import の呼び出し位置で実行時エラーとする。 | `kirima-dpi-task-wait` | 35.8–35.9 | P5 | 2026-12-04 承認。RUNTIME_ABI 9.6 参照。 |
 | M6 | export の中の `$finish`、4 値の引数と開いた配列が有効な期間 | — | 附属書 H、20.2 | P5 | later (P5。RUNTIME_ABI.md 8) |

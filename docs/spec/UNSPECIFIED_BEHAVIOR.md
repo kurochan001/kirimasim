@@ -99,7 +99,7 @@ Found at elaboration where possible, stopped at a limit at run time, and reporte
 | A12 | Endless recursion of instances, and generate blocks that do not end, are left to slang, and slang's limits are passed through (as A11) | slang's `--max-hierarchy-depth`, `--max-generate-steps` | 27 | P1 | approved 2026-10-19 (CLI.md 2.1) |
 | A13 | Nothing is written in the Postponed region; a forbidden write is a run-time error | Run-time error `kirima-readonly-write` | 4.4.2.9 | P1 | in force (SCHEDULER_SPEC.md 2.2, 16.2) |
 | A13 | A function called from the arguments of `$monitor` or `$strobe` may write its own variables (its arguments, its automatic and static variables); any other write is a run-time error | — | 4.4.2.9, 21.2.2, 21.2.3 | P1 | in force (SCHEDULER_SPEC.md 2.2) |
-| A13 | `vpi_put_value` in a read-only callback fails, and `vpi_chk_error` gives the reason | — | 38 | P5 | later (P5) |
+| A13 | `vpi_put_value` in a read-only callback fails, and `vpi_chk_error` gives the reason; the run continues | — | 38 | P5 | in force (VPI_SPEC.md, "Time callbacks in every region"; 2026-12-05) |
 | A13 | Lint for a function with side effects in the arguments of `$monitor` or `$strobe` | `kirima-monitor-side-effect` | 21.2.3 | P1 | approved 2026-10-19 |
 | A14 | The instructions one process runs without waiting are counted (tier 1), and the run stops at the limit | Reason zero_time_limit, code 5. `--max-steps` | 9.4 | P1 | in force (SCHEDULER_SPEC.md 16.2; CLI.md 2.6) |
 | A15 | The depth of nested calls has a limit, so that the run stops before the C++ stack overflows | Reason resource_limit, code 6. `--max-call-depth` | 13.4.2 | P1 | approved 2026-10-19 (SCHEDULER_SPEC.md 16.2; CLI.md 2.7; RUNTIME_ABI.md 5) |
@@ -316,9 +316,9 @@ The same seed gives the same result, across versions too. Only `$random` and `$d
 
 | ID | Handling | Diagnostics and options | Clause | Phase | Status |
 | --- | --- | --- | --- | --- | --- |
-| M1 | `cbReadWriteSynch` is called in Post-NBA, and writes there make the active side run again; `cbReadOnlySynch` allows no writes | — | 4.10, 38 | P5 | in force (SCHEDULER_SPEC.md 17.2, 2.2); implemented in P5 |
+| M1 | `cbReadWriteSynch` is called in Post-NBA, and writes there make the active side run again; `cbReadOnlySynch` allows no writes | — | 4.10, 38 | P5 | in force (SCHEDULER_SPEC.md 17.2, 2.2; VPI_SPEC.md) |
 | M2 | Delay modes of `vpi_put_value` | — | 38 | P5 | later (P5) |
-| M3 | A callback made by a write inside a callback is queued and called after the present one returns | — | 38 | P5 | later (P5) |
+| M3 | A value-change callback made by a write inside a callback is called before the write returns, as the P1 VPI contract specifies; a time callback registered inside a callback waits for its region (amended 2026-12-05: the row said queued until the present callback returns) | — | 38 | P5 | in force (VPI_SPEC.md, "Time callbacks in every region") |
 | M4 | Calling an export or `svGetScope` from an import that is not `context` is a run-time error; `pure` calls are not left out | `kirima-dpi-not-context` | 35.5.3, Annex H | P1 | approved 2026-10-19 (with DPI-C import, M7) |
 | M5 | A timed DPI task export suspends its calling process on supported fiber targets. A call requiring suspension on another target reports a run-time error at the import site. | `kirima-dpi-task-wait` | 35.8–35.9 | P5 | Approved 2026-12-04. See RUNTIME_ABI 9.6. |
 | M6 | `$finish` inside an export, and how long 4-state arguments and open arrays stay valid | — | Annex H, 20.2 | P5 | later (P5; RUNTIME_ABI.md 8) |
