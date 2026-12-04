@@ -18,6 +18,23 @@ void each(void) { puts("each"); }
 void unit_level(void) { puts("unit_level"); }
 void get(int* x) { *x = 41; }
 
+void fill(const svOpenArrayHandle values) {
+    if (svDimensions(values) != 1 || svLeft(values, 1) != 0 || svRight(values, 1) != 3)
+        return;
+    for (int i = 0; i < 4; ++i) {
+        int* cell = svGetArrElemPtr1(values, i);
+        if (!cell)
+            return;
+        *cell = 17 + i;
+    }
+    for (int i = 0; i < 4; ++i) {
+        const int* cell = svGetArrElemPtr1(values, i);
+        if (!cell || *cell != 17 + i)
+            return;
+    }
+    puts("filled 4");
+}
+
 // Identity, input, copy-out and inout are checked separately for every type.
 #define SCALAR_PROBE(name, type)                                                                   \
     type probe_##name(type x, type* out, type* inout) {                                            \

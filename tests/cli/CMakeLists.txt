@@ -178,6 +178,9 @@ if(KIRIMASIM_WITH_DPI)
     add_library(kirimasim_dpi_scalars MODULE dpi_scalars.c)
     target_include_directories(kirimasim_dpi_scalars PRIVATE ${PROJECT_SOURCE_DIR}/src/kernel/include)
     set_target_properties(kirimasim_dpi_scalars PROPERTIES PREFIX "" SUFFIX "${CMAKE_SHARED_LIBRARY_SUFFIX}")
+    if(APPLE)
+        target_link_options(kirimasim_dpi_scalars PRIVATE LINKER:-undefined,dynamic_lookup)
+    endif()
     set(dpi_fixture_args --dpi-library $<TARGET_FILE:kirimasim_dpi_scalars>)
     add_test(NAME cli/dpi_scalar_calls
         COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_dpi_scalar_tests.py
