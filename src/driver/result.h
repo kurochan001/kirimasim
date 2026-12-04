@@ -16,7 +16,11 @@
 
 namespace kirimasim::driver {
 
+bool writeReportFile(const std::string& path, const std::string& text);
+
 struct RunResult {
+    std::string coveragePath;
+    bool coverageWriteFailed = false;
     std::string path;
     std::string_view stage = "command_line";
     std::optional<std::pair<std::size_t, std::size_t>> diagnostics;

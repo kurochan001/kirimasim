@@ -1995,7 +1995,9 @@ private:
                 in.op == Op::Fload || in.op == Op::LoadRef || in.op == Op::LoadRefElem ||
                 in.op == Op::ContainerRead || in.op == Op::QueuePopFront ||
                 in.op == Op::QueuePopBack || in.op == Op::Call || in.op == Op::Select ||
-                in.op == Op::ProcessSelf;
+                in.op == Op::ProcessSelf ||
+                (in.op == Op::Syscall && !ops.empty() && ops[0].kind == Operand::Kind::Text &&
+                 ops[0].text == "$coverage.owner");
             if (!producer) bad("instruction cannot manufacture a class handle");
         }
         if (rt.kind == TypeKind::Ref && rt.object != kNone && in.op != Op::RefMake &&
@@ -3347,6 +3349,88 @@ private:
                 if (ops.empty() || ops[0].kind != Operand::Kind::Text || ops[0].text.empty() ||
                     ops[0].text[0] != '$') {
                     bad("first operand must be the system task name");
+                } else if (ops[0].text.starts_with("$coverage.")) {
+                    const auto name = ops[0].text;
+                    const auto u32 = [&](std::size_t i) -> std::optional<std::uint32_t> {
+                        if (i >= ops.size() || ops[i].kind != Operand::Kind::Const ||
+                            ops[i].id >= d_.constants.size() || ty(i) != u2(32))
+                            return {};
+                        const auto& c = d_.constants[ops[i].id];
+                        if (c.aWords.size() != 1 || c.aWords[0] > UINT32_MAX) return {};
+                        return static_cast<std::uint32_t>(c.aWords[0]);
+                    };
+                    const auto val = [&](std::size_t i, Type t) {
+                        return i < ops.size() && rawValue(i) && ty(i) == t;
+                    };
+                    if (name == "$coverage.new") {
+                        const bool owned = ops.size() > 1 && rawValue(1) && isClass(ty(1));
+                        const std::size_t nameIndex = owned ? 2 : 1;
+                        const auto first = nameIndex + 1;
+                        if (ops.size() < first + 9 || (ops.size() - first) % 9 != 0 ||
+                            ops[nameIndex].kind != Operand::Kind::Text ||
+                            ops[nameIndex].text.empty()) {
+                            bad("coverage definition needs a group name and whole item records");
+                            break;
+                        }
+                        std::vector<std::uint32_t> regularBins;
+                        std::uint64_t totalBins = 0;
+                        bool weighted = false;
+                        for (std::size_t i = first; i < ops.size(); i += 9) {
+                            if (ops[i].kind != Operand::Kind::Text)
+                                bad("missing coverage item label");
+                            std::array<std::uint32_t, 8> fields{};
+                            for (std::size_t j = 0; j < fields.size(); ++j) {
+                                const auto n = u32(i + 1 + j);
+                                if (!n)
+                                    bad("coverage definition needs constant item fields");
+                                else
+                                    fields[j] = *n;
+                            }
+                            const auto [file, line, column, bins, threshold, weight, left, right] =
+                                fields;
+                            if (file >= d_.sources.size() || !line || !column || !threshold)
+                                bad("invalid coverage item location or threshold");
+                            weighted = weighted || weight != 0;
+                            if (left == UINT32_MAX && right == UINT32_MAX && bins > 0)
+                                totalBins += bins;
+                            else if (left < regularBins.size() && right < regularBins.size() &&
+                                     left != right && regularBins[left] && regularBins[right] &&
+                                     bins == 0)
+                                totalBins += std::uint64_t{regularBins[left]} * regularBins[right];
+                            else
+                                bad("invalid coverage bins or cross targets");
+                            if (totalBins > UINT32_MAX)
+                                bad("coverage definition exceeds bin limit");
+                            regularBins.push_back(bins);
+                        }
+                        if (!weighted) bad("coverage definition needs a positive item weight");
+                    } else if (!val(1, u2(64)))
+                        bad("coverage method needs an instance");
+                    else if (name == "$coverage.sample") {
+                        if (ops.size() < 4) bad("coverage sample needs a point");
+                        for (std::size_t i = 2; i < ops.size();) {
+                            auto count = u32(i++);
+                            if (!count || i >= ops.size() || *count > ops.size() - i - 1) {
+                                bad("coverage sample length exceeds record");
+                                break;
+                            }
+                            if (!val(i++, u2(1))) bad("coverage sample needs a guard");
+                            for (std::size_t j = 0; j < *count; ++j)
+                                if (!val(i++, u2(1))) bad("coverage bin match needs one bit");
+                        }
+                    } else if (name == "$coverage.owner") {
+                        if (ops.size() != 2 || !isClass(in.type))
+                            bad("coverage owner requires a class result");
+                    } else if (name == "$coverage.active") {
+                        if (ops.size() != 2) bad("coverage active takes only its receiver");
+                    } else if (name == "$coverage.enable") {
+                        if (ops.size() != 3 || !val(2, u2(1))) bad("coverage enable needs one bit");
+                    } else if (name == "$coverage.percent" || name == "$coverage.count") {
+                        const bool count = name == "$coverage.count";
+                        if (ops.size() != (count ? 4U : 3U) || !u32(2) || (count && !val(3, u2(1))))
+                            bad("invalid coverage query");
+                    } else
+                        bad("unknown coverage operation");
                 } else if (ops[0].text == "$vpi.call") {
                     if (ops.size() < 7 || (ops.size() - 7) % 5 != 0) {
                         bad("VPI call needs a prefix and argument quintuples");

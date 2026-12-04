@@ -20,6 +20,8 @@ inline constexpr std::size_t kMaxTextV1Bytes = std::size_t{64} * 1024 * 1024;
 
 /// Produce the canonical format-1 bytes of a verified design within the format limits.
 std::optional<std::string> print1(const VerifiedDesign& design);
+/// Canonical coverage identity bytes, with only the source-name table normalized.
+std::optional<std::string> print1WithSourceOrdinals(const VerifiedDesign& design);
 VerifyOutcome parse1(std::string_view text);
 
 }  // namespace kirimasim::sir

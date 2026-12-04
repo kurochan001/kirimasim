@@ -72,15 +72,22 @@ bool classExecutionShapeSupported(const Design& d) {
                 }
                 use.object = use.object || isObjectOp(in.op) || objectType(d, in.type) ||
                              in.type.kind == TypeKind::Ref;
-                for (const auto& operand : in.operands) {
+                for (std::size_t i = 0; i < in.operands.size(); ++i) {
+                    const auto& operand = in.operands[i];
                     const auto type = operandType(operand);
                     // Untyped refs can designate an object property. Their
                     // provenance is still outside object observer support.
                     use.object = use.object || objectType(d, type) || type.kind == TypeKind::Ref;
                     if (operand.kind == Operand::Kind::Subroutine)
                         use.callees.push_back(processes + operand.id);
-                    if ((in.op == Op::Syscall || in.op == Op::Builtin || in.op == Op::Strobe) &&
-                        objectType(d, type))
+                    // The embedded covergroup retains its declaring object. This
+                    // operand is a receiver, never an item to format or observe.
+                    const bool coverageOwner = i == 1 && in.op == Op::Syscall &&
+                                               in.operands[0].kind == Operand::Kind::Text &&
+                                               in.operands[0].text == "$coverage.new" &&
+                                               isClass(type);
+                    if (!coverageOwner && objectType(d, type) &&
+                        (in.op == Op::Syscall || in.op == Op::Builtin || in.op == Op::Strobe))
                         return false;
                     if ((in.op == Op::WaitEvent || in.op == Op::WaitNamed) &&
                         (objectType(d, type) || type.kind == TypeKind::Ref))

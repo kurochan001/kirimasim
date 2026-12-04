@@ -26,7 +26,9 @@ std::string timeJson(std::uint64_t ticks, int precision) {
            ",\"text\":" + jsonText(sir::timeText(ticks, precision)) + "}";
 }
 
-bool writeResult(const std::string& path, const std::string& text) {
+}  // namespace
+
+bool writeReportFile(const std::string& path, const std::string& text) {
     const auto temp = path + ".tmp";
     // Exclusive creation also protects a simultaneous writer's file.
     auto* file = std::fopen(temp.c_str(), "wbx");
@@ -37,7 +39,6 @@ bool writeResult(const std::string& path, const std::string& text) {
     std::remove(temp.c_str());
     return false;
 }
-}  // namespace
 
 void RunResult::observe(const front::ParseResult& parsed) {
     stage = "elaboration";
@@ -164,10 +165,11 @@ int RunResult::finish(int code, std::span<const std::string> args, std::uint64_t
     if (context && !context->dump().writtenPath().empty())
         appendJsonString(out, context->dump().writtenPath());
     const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - start_;
-    out += "],\"coverage\":[]},\"timing\":{\"wall_s\":" + std::to_string(elapsed.count()) +
-           ",\"cpu_s\":" +
+    out += "],\"coverage\":[";
+    if (!coveragePath.empty()) appendJsonString(out, coveragePath);
+    out += "]},\"timing\":{\"wall_s\":" + std::to_string(elapsed.count()) + ",\"cpu_s\":" +
            std::to_string(static_cast<double>(std::clock() - cpuStart_) / CLOCKS_PER_SEC) + "}}\n";
-    if (writeResult(path, out)) return code;
+    if (writeReportFile(path, out)) return code;
     std::fprintf(stderr, "kirimasim: error: cannot write result file %s\n", path.c_str());
     return code ? code : 2;
 }

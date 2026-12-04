@@ -40,6 +40,7 @@
 #include "slang/ast/statements/MiscStatements.h"
 #include "slang/ast/symbols/BlockSymbols.h"
 #include "slang/ast/symbols/ClassSymbols.h"
+#include "slang/ast/symbols/CoverSymbols.h"
 #include "slang/ast/symbols/InstanceSymbols.h"
 #include "slang/ast/symbols/MemberSymbols.h"
 #include "slang/ast/symbols/ParameterSymbols.h"
@@ -736,6 +737,20 @@ public:
     sir::SubroutineId subroutineOf(const ast::SubroutineSymbol& sym, slang::SourceLocation sl);
     /// The subroutine that declares a symbol, if any (within its instance).
     static const ast::SubroutineSymbol* declaringSubroutine(const ast::Symbol& s);
+    struct CoveragePoint {
+        const ast::Symbol* symbol = nullptr;
+        const ast::Expression* expression = nullptr;
+        const ast::Expression* guard = nullptr;
+        using Range = std::pair<slang::SVInt, slang::SVInt>;
+        std::vector<std::vector<Range>> bins;
+        std::uint32_t threshold = 1, weight = 1;
+        std::uint32_t left = UINT32_MAX, right = UINT32_MAX;
+    };
+    using CoverageLayout = std::vector<CoveragePoint>;
+    std::map<const ast::CovergroupType*, CoverageLayout> coverageLayouts_;
+    const CoverageLayout& coverageLayout(const ast::CovergroupType& group);
+    Val lowerCoverageNew(const ast::NewCovergroupExpression& expression);
+    std::optional<Val> lowerCoverageMethod(const ast::CallExpression& call);
     Val lowerCall(const ast::CallExpression& call);
     /// A ref to the actual of a ref argument (SIR_SPEC.md 8).
     Val refOf(const ast::Expression& actual, bool isConst, slang::SourceLocation sl);

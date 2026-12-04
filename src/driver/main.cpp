@@ -37,6 +37,7 @@
 #include <pthread.h>
 
 #include "build_info.h"
+#include "coverage_file.h"
 #include "kirimasim/analysis/islands.h"
 #include "kirimasim/analysis/race.h"
 #include "kirimasim/analysis/values.h"
@@ -104,7 +105,7 @@ void printUsage(std::FILE* out) {
                "         --stats=json, --result=<file>, --mintypmax=min|typ|max, "
                "--bounds-check=off|warn,\n"
                "         --cond-x=off|warn|error, --init-values=x|zero|one|random, --autoflush,\n"
-               "         --randomize-fail=warn|error,\n"
+               "         --coverage=<file>, --randomize-fail=warn|error,\n"
                "         --stop=finish|ignore|error, --fail-on-error, --max-wall-time=<seconds>, "
                "--max-procs=<n>,\n"
                "         --race-check=<n>, --race-seed=<n>, --race-nba, --public=<pattern>,\n"
@@ -160,6 +161,7 @@ struct Options {
     std::string islandReport;
     std::string tierReport;
     std::string fusionReport;
+    std::string coverageFile;
     bool statsJson = false;
     std::optional<DumpFormat> dumpSir;
     std::string sirFile;
@@ -245,6 +247,13 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
         if (counted) continue;
         if (arg.starts_with("--max-call-depth=")) {
             if (!parseCallDepth(arg, o.maxCallDepth, report)) return kExitInputError;
+        } else if (arg.starts_with("--coverage=")) {
+            const auto path = arg.substr(11);
+            if (path.empty() || !o.coverageFile.empty()) {
+                report.error("--coverage needs one output path");
+                return kExitInputError;
+            }
+            o.coverageFile = path;
         } else if (arg.starts_with("--result=")) {
             if (arg.size() == 9 || !report.path.empty()) {
                 report.error("--result needs exactly one file");
@@ -574,6 +583,18 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
     if (o.dumpSir == DumpFormat::Canonical && (o.statsJson || !o.command.empty())) {
         report.error("--dump-sir=1 cannot be combined with --stats=json or parse");
         return kExitInputError;
+    }
+    if (!o.coverageFile.empty() && !report.path.empty()) {
+        std::error_code ec;
+        const auto coverage =
+            std::filesystem::weakly_canonical(std::filesystem::absolute(o.coverageFile), ec);
+        if (!ec &&
+            coverage ==
+                std::filesystem::weakly_canonical(std::filesystem::absolute(report.path), ec) &&
+            !ec) {
+            report.error("--coverage and --result require different output files");
+            return kExitInputError;
+        }
     }
     o.islands = o.islandSwitch.value_or(true);
     if (!o.tierReport.empty() &&
@@ -1011,6 +1032,16 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
     const auto result = kirimasim::vm::run(*verified, context, run);
     report.reason = result.reason;
     if (result.reason == k::EndReason::Internal) report.remember("internal", result.error);
+    if (!o.coverageFile.empty()) {
+        const auto error =
+            kirimasim::driver::writeCoverage(o.coverageFile, *verified, context.coverage());
+        if (error.empty())
+            report.coveragePath = o.coverageFile;
+        else {
+            report.error("%s", error.c_str());
+            report.coverageWriteFailed = true;
+        }
+    }
     if (!o.fusionReport.empty()) {
         const auto& scheduler = context.scheduler();
         const auto& counts = scheduler.fusionCounts();
@@ -1145,6 +1176,7 @@ int run(kirimasim::kernel::Context& context, const Options& o, RunResult& report
         std::fputs(context.counters().toJson().c_str(), stdout);
     }
     if (code == kExitOk && o.failOnError && context.reports().error != 0) code = 1;
+    if (code == kExitOk && report.coverageWriteFailed) code = kExitInputError;
     return code;
 }
 

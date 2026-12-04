@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 The kirimasim Authors
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+"""Check coverage files and use the public merge command on real simulator results."""
+import argparse
+from copy import deepcopy
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+SOURCE = ROOT/'tests/probes/coverage/file_merge.sv'
+
+
+def run(args, work, code=0):
+    result = subprocess.run(args, cwd=work, capture_output=True, text=True, timeout=45)
+    assert result.returncode == code, (args, result.returncode, result.stdout, result.stderr)
+    return result
+
+
+def check(exe, work):
+    source = work/'original.sv'
+    moved = work/'relocated.sv'
+    shutil.copyfile(SOURCE, source)
+    shutil.copyfile(SOURCE, moved)
+    saved = work/'saved.sir'
+    saved.write_text(run([exe, '--dump-sir=1', source], work).stdout)
+    text = saved.read_text()
+    begin = text.index(';sources=') + len(';sources=')
+    sources, length = json.JSONDecoder().raw_decode(text[begin:])
+    normalized = json.dumps([str(i) for i in range(len(sources))], separators=(',', ':'))
+    digest = hashlib.sha256((text[:begin]+normalized+text[begin+length:]).encode()).hexdigest()
+    result_file = work/'result.json'
+    cache = '--cache-dir='+str(work/'cache')
+    inputs = [source, '--load-sir='+str(saved), moved]
+
+    def simulate(name, design, tier, seed, args, expected):
+        dest = work/(name+'.json')
+        result = run([exe, cache, '--tier='+tier, f'--seed={seed}', '--coverage='+dest.name,
+                      '--result='+result_file.name, design, *args], work)
+        assert result.stdout == expected, result.stdout
+        report = json.loads(result_file.read_text())
+        assert report['stage'] == 'simulation' and report['files']['coverage'] == [dest.name], report
+        doc = json.loads(dest.read_text())
+        assert doc['design'] == digest and doc['unmeasured'] == [], doc
+        keys = [(p['instance'], p['point'], p['bin']) for p in doc['points']]
+        assert keys == sorted(keys)
+        for instance in doc['instances']:
+            rows = [row for row in doc['points'] if row['instance'] == instance['id']]
+            assert instance['items'] == 3 and len(rows) == 8
+            assert [(r['label'], r['bin']) for r in rows] == [
+                (label, i) for label, count in [('magnitude', 2), ('lane', 2), ('pairs', 4)] for i in range(count)]
+            assert all(r['source'][1] > 0 and r['source'][2] > 0 for r in rows)
+        return dest, doc
+
+    for i, design in enumerate(inputs):
+        for tier, seed in [('vm', 1), ('native', 73)]:
+            _, doc = simulate('mode', design, tier, seed, ['+extras=2'], 'primary=15.000\n')
+            if i == 0 and tier == 'vm':
+                reference = doc
+            assert doc == reference
+    assert len(reference['instances']) == 3
+    ids = [r['id'] for r in reference['instances']]
+    assert len({tuple(key[:4]) for key in ids}) == 2 and sorted(key[4] for key in ids) == [0, 0, 1]
+    single, first = simulate('single', source, 'vm', 1, [], 'primary=15.000\n')
+    both, union = simulate('both', inputs[1], 'native', 73, ['+extras=2'], 'primary=15.000\n')
+    empty, none = simulate('empty', source, 'vm', 1, ['+none'], '')
+    assert none['instances'] == none['points'] == []
+    double, repeated = simulate('double', source, 'native', 1, ['+repeats=2'], 'primary=45.000\n')
+    assert sorted(p['hits'] for p in first['points']) == [0, 0, 0, 0, 0, 1, 1, 1]
+    assert repeated['instances'][0]['percentage'] == 45.0
+    merged = work/'merged.json'
+    merge = [sys.executable, ROOT/'tools/merge_coverage.py', '-o', merged]
+    run([*merge, single, single, empty], work)
+    assert json.loads(merged.read_text()) == repeated
+    run([*merge, empty, both, single], work)
+    combination = json.loads(merged.read_text())
+    assert len(combination['instances']) == 3
+    for inst in combination['instances']:
+        key = inst['id']
+        wanted = repeated if key == first['instances'][0]['id'] else union
+        assert inst == next(r for r in wanted['instances'] if r['id'] == key)
+        assert [r for r in combination['points'] if r['instance'] == key] == [
+            r for r in wanted['points'] if r['instance'] == key]
+    previous = merged.read_bytes()
+    run([*merge, single, both, empty], work)
+    assert merged.read_bytes() == previous
+    bad = work/'bad.json'
+    for fault in ('overflow', 'negative', 'bool', 'duplicate', 'missing', 'inconsistent', 'design',
+                  'definition', 'instance', 'unmeasured', 'member'):
+        doc = deepcopy(first)
+        row = next(r for r in doc['points'] if r['hits'])
+        if fault == 'overflow':
+            row['hits'] = (1 << 64) - 1
+        elif fault == 'negative':
+            row['hits'] = -1
+        elif fault == 'bool':
+            row['hits'] = True
+        elif fault == 'duplicate':
+            doc['points'].append(row)
+        elif fault == 'missing':
+            doc['points'].pop()
+        elif fault == 'inconsistent':
+            row['weight'] += 1
+        elif fault == 'design':
+            doc['design'] = '0'*64
+        elif fault == 'definition':
+            doc['definitions'] = 'unknown'
+        elif fault == 'instance':
+            doc['instances'].append(doc['instances'][0])
+        elif fault == 'unmeasured':
+            doc['unmeasured'].append({})
+        content = json.dumps(doc)
+        if fault == 'member':
+            content = '{"points":[],'+content[1:]
+        bad.write_text(content)
+        run([*merge, single, bad], work, 2)
+        assert merged.read_bytes() == previous, fault
+    for arg in ('parse', '--dump-sir=1'):
+        unused = work/'unused.json'
+        run([exe, arg, '--coverage='+str(unused), source], work)
+        assert not unused.exists()
+    run([exe, '--coverage=missing/out', '--result='+str(result_file), source], work, 2)
+    assert json.loads(result_file.read_text())['files']['coverage'] == []
+    run([exe, '--coverage=', source], work, 2)
+    run([exe, '--coverage=one', '--coverage=two', source], work, 2)
+    run([exe, '--coverage='+str(result_file), '--result='+str(result_file), source], work, 2)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--kirimasim', type=Path, required=True)
+    exe = parser.parse_args().kirimasim.resolve()
+    with tempfile.TemporaryDirectory(prefix='coverage files ') as tmp:
+        check(exe, Path(tmp))

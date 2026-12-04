@@ -1,0 +1,155 @@
+// Copyright (c) 2026 The kirimasim Authors
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+#include "kirimasim/kernel/coverage.h"
+
+#include <algorithm>
+#include <limits>
+#include <utility>
+
+namespace kirimasim::kernel {
+
+std::optional<Coverage::Type> Coverage::define(std::vector<CoverageItem> items, Site site,
+                                               std::string name) {
+    if (items.empty() || types_.size() >= UINT32_MAX) return {};
+    Definition descriptor;
+    descriptor.offsets.push_back(0);
+    bool positiveWeight = false;
+    for (std::size_t i = 0; i < items.size(); ++i) {
+        auto& item = items[i];
+        if (item.threshold == 0) return {};
+        if (item.cross) {
+            const auto [left, right] = *item.cross;
+            if (left >= i || right >= i || left == right || items[left].cross || items[right].cross)
+                return {};
+            const auto product = std::uint64_t{items[left].bins} * items[right].bins;
+            if (product > UINT32_MAX) return {};
+            item.bins = static_cast<std::uint32_t>(product);
+        }
+        if (item.bins == 0 || item.bins > UINT32_MAX - descriptor.offsets.back()) return {};
+        descriptor.offsets.push_back(descriptor.offsets.back() + item.bins);
+        positiveWeight = positiveWeight || item.weight > 0;
+    }
+    if (!positiveWeight) return {};
+    descriptor.items = std::move(items);
+    descriptor.site = site;
+    descriptor.name = std::move(name);
+    const auto id = static_cast<Type>(types_.size());
+    types_.push_back(std::move(descriptor));
+    return id;
+}
+
+std::optional<Coverage::Handle> Coverage::construct(Type type) {
+    if (type >= types_.size()) return {};
+    auto& definition = types_[type];
+    instances_.push_back({type, std::vector<std::uint64_t>(definition.offsets.back()), true,
+                          definition.constructed});
+    ++definition.constructed;
+    return static_cast<Handle>(instances_.size());
+}
+
+std::optional<Coverage::View> Coverage::describe(Handle h) const {
+    if (h == 0 || h > instances_.size()) return {};
+    const auto& instance = instances_[h - 1];
+    const auto& type = types_[instance.type];
+    const auto& [kind, body, block, instruction] = type.site;
+    return View{
+        {kind, body, block, instruction, instance.ordinal}, type.name, type.items, instance.counts};
+}
+
+bool Coverage::enable(Handle h, bool enabled) {
+    if (h == 0 || h > instances_.size()) return false;
+    instances_[h - 1].enabled = enabled;
+    return true;
+}
+
+std::optional<bool> Coverage::enabled(Handle h) const {
+    if (h == 0 || h > instances_.size()) return {};
+    return instances_[h - 1].enabled;
+}
+
+bool Coverage::sample(Handle h, std::span<const CoverageSample> inputs) {
+    if (h == 0 || h > instances_.size()) return false;
+    auto& inst = instances_[h - 1];
+    const auto& type = types_[inst.type];
+    if (inputs.size() != type.items.size()) return false;
+    if (!inst.enabled) return true;
+    // Validate the entire sample before any counter is updated. Each hit
+    // maps to a distinct counter, including combinations of overlapping bins.
+    for (std::size_t i = 0; i < inputs.size(); ++i) {
+        const auto& item = type.items[i];
+        const auto hits = inputs[i].hits;
+        if (item.cross && !hits.empty()) return false;
+        for (std::size_t j = 0; j < hits.size(); ++j)
+            if (hits[j] >= item.bins || (j != 0 && hits[j - 1] >= hits[j])) return false;
+    }
+    const auto visit = [&](auto func) {
+        for (std::size_t i = 0; i < inputs.size(); ++i) {
+            if (!inputs[i].enabled) continue;
+            const auto& item = type.items[i];
+            const auto offset = type.offsets[i];
+            if (!item.cross) {
+                for (const auto bin : inputs[i].hits)
+                    if (!func(inst.counts[offset + bin])) return false;
+            } else {
+                const auto [left, right] = *item.cross;
+                if (!inputs[left].enabled || !inputs[right].enabled) continue;
+                for (const auto a : inputs[left].hits)
+                    for (const auto b : inputs[right].hits)
+                        if (!func(inst.counts[offset + a * type.items[right].bins + b]))
+                            return false;
+            }
+        }
+        return true;
+    };
+    if (!visit([](std::uint64_t count) { return count != UINT64_MAX; })) return false;
+    return visit([](std::uint64_t& count) {
+        ++count;
+        return true;
+    });
+}
+
+std::span<const std::uint64_t> Coverage::hits(Handle h) const {
+    if (h == 0 || h > instances_.size()) return {};
+    return instances_[h - 1].counts;
+}
+
+bool Coverage::mergeHits(Handle h, std::span<const std::uint64_t> counts) {
+    if (h == 0 || h > instances_.size()) return false;
+    auto& totals = instances_[h - 1].counts;
+    if (totals.size() != counts.size()) return false;
+    for (std::size_t i = 0; i < totals.size(); ++i)
+        if (counts[i] > std::numeric_limits<std::uint64_t>::max() - totals[i]) return false;
+    for (std::size_t i = 0; i < totals.size(); ++i)
+        totals[i] += counts[i];
+    return true;
+}
+
+std::optional<CoverageScore> Coverage::itemScore(Handle h, std::uint32_t i) const {
+    if (h == 0 || h > instances_.size()) return {};
+    const auto& inst = instances_[h - 1];
+    const auto& type = types_[inst.type];
+    if (i >= type.items.size()) return {};
+    const auto& item = type.items[i];
+    const auto counts = hits(h).subspan(type.offsets[i], item.bins);
+    const auto covered = static_cast<std::uint32_t>(
+        std::count_if(counts.begin(), counts.end(), [&](auto n) { return n >= item.threshold; }));
+    return CoverageScore{covered, item.bins, 100.0 * covered / item.bins};
+}
+
+std::optional<double> Coverage::groupScore(Handle h) const {
+    if (h == 0 || h > instances_.size()) return {};
+    const auto& type = types_[instances_[h - 1].type];
+    std::uint64_t weights = 0;
+    double total = 0;
+    for (std::size_t i = 0; i < type.items.size(); ++i) {
+        const auto weight = type.items[i].weight;
+        weights += weight;
+        const auto score = itemScore(h, static_cast<std::uint32_t>(i));
+        if (!score) return {};
+        total += weight * score->percentage;
+    }
+    return total / static_cast<double>(weights);
+}
+
+}  // namespace kirimasim::kernel

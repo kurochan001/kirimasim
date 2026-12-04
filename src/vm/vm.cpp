@@ -622,6 +622,13 @@ public:
             for (std::size_t b = 0; b < blocks.size(); ++b) {
                 for (std::size_t k = 0; k < blocks[b].instrs.size(); ++k) {
                     const sir::Instr& in = blocks[b].instrs[k];
+                    if (info_[p][b][k].task == SysTask::CoverageNew) {
+                        const auto sub = isSubBody(BodyId{p});
+                        coverageSites_.emplace(
+                            &in, CoverageConstructor{{sub ? 1U : 0U, sub ? p - processCount() : p,
+                                                      static_cast<std::uint32_t>(b),
+                                                      static_cast<std::uint32_t>(k)}});
+                    }
                     if (!in.operands.empty())
                         info_[p][b][k].firstType = typeIn(BodyId{p}, in.operands[0]);
                     info_[p][b][k].integralOnly =
@@ -1411,6 +1418,12 @@ public:
 private:
     const sir::Design& d_;
     kernel::Context& context_;
+    struct CoverageConstructor {
+        kernel::Coverage::Site site;
+        std::optional<kernel::Coverage::Type> type;
+    };
+    std::map<const sir::Instr*, CoverageConstructor> coverageSites_;
+    std::map<kernel::Coverage::Handle, kernel::ObjectPin> coverageOwners_;
     detail::NativeCheck* nativeCheck_ = nullptr;
     std::unique_ptr<detail::NativeCheck> idleNativeCheck_;
     std::vector<detail::NativeCheck::Budget> nativeBudgets_;
@@ -10704,6 +10717,8 @@ private:
 
 #include "vpi_interpreter.inc"
 
+#include "coverage_interpreter.inc"
+
     bool syscall(Frame& f, const sir::Process& p, const sir::Instr& in, const InstrInfo& info) {
         const auto& ops = in.operands;
         if (!info.task) {
@@ -10712,6 +10727,13 @@ private:
         }
         const SysTask task = *info.task;
         switch (task) {
+            case SysTask::CoverageNew:
+            case SysTask::CoverageOwner:
+            case SysTask::CoverageActive:
+            case SysTask::CoverageEnable:
+            case SysTask::CoverageSample:
+            case SysTask::CoveragePercent:
+            case SysTask::CoverageCount: return coverageCall(p, in, task);
             case SysTask::ForeignCall: {
                 const auto site = static_cast<std::uint32_t>(value(ops[3]).a);
                 auto arguments = foreignArguments(in);

@@ -142,7 +142,8 @@ bool exploreRaces(const std::string& executable, const std::vector<std::string>&
         std::vector<std::string> args{executable};
         for (const auto& arg : arguments)
             if (!arg.starts_with("--race-check=") && !arg.starts_with("--race-seed=") &&
-                !arg.starts_with("--report-islands=") && !arg.starts_with("--result="))
+                !arg.starts_with("--report-islands=") && !arg.starts_with("--result=") &&
+                !arg.starts_with("--coverage="))
                 args.push_back(arg);
         // Pick a fresh descriptor beyond every source, so a dup2 cannot clobber
         // the stream used in a later action.

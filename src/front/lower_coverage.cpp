@@ -1,0 +1,307 @@
+// Copyright (c) 2026 The kirimasim Authors
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+#include "lowerer.h"
+#include "slang/ast/EvalContext.h"
+#include "slang/ast/symbols/SubroutineSymbols.h"
+
+#include <algorithm>
+#include <unordered_set>
+
+namespace kirimasim::front {
+const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType& group) {
+    if (auto it = coverageLayouts_.find(&group); it != coverageLayouts_.end()) return it->second;
+    if (!group.getArguments().empty() || group.getBaseGroup() || group.getCoverageEvent())
+        unsupported(group.location,
+                    "covergroup constructor arguments, inheritance or sampling event");
+    // Options and bin values belong to the declaration even if its layout
+    // is first needed while lowering a constructor in another scope.
+    const auto integer = [&](const ast::Expression& expr) {
+        ast::EvalContext context(group, ast::EvalFlags::SpecparamsAllowed);
+        const auto value = expr.eval(context);
+        if (!value.isInteger())
+            unsupported(expr.sourceRange.start(), "nonconstant integral covergroup value");
+        return value.integer();
+    };
+    const auto number = [&](const ast::Expression& expr) {
+        const auto value = integer(expr);
+        const auto n = value.as<std::uint64_t>();
+        if (!n || (value.isSigned() && value.isNegative()))
+            unsupported(expr.sourceRange.start(), "unknown or negative covergroup size or option");
+        return *n;
+    };
+    CoverageLayout layout;
+    const auto options = [&](CoveragePoint* point, auto list) {
+        for (const auto& opt : list) {
+            const auto& e = opt.getExpression();
+            const auto n = number(e.template as<ast::AssignmentExpression>().right());
+            if (!opt.isTypeOption() && !point && opt.getName() == "per_instance" && n == 1)
+                continue;
+            if (opt.isTypeOption() || !point || n > UINT32_MAX)
+                unsupported(e.sourceRange.start(), "this coverage option");
+            if (opt.getName() == "weight")
+                point->weight = static_cast<std::uint32_t>(n);
+            else if (opt.getName() == "at_least" && n != 0)
+                point->threshold = static_cast<std::uint32_t>(n);
+            else
+                unsupported(e.sourceRange.start(), "this coverpoint or cross option");
+        }
+    };
+    options(nullptr, group.getBody().options);
+    if (std::ranges::none_of(group.getBody().options, [](const auto& o) {
+            return !o.isTypeOption() && o.getName() == "per_instance";
+        }))
+        unsupported(group.location, "type-wide covergroup calculation");
+    for (const auto& symbol : group.getBody().members()) {
+        CoveragePoint item;
+        item.symbol = &symbol;
+        if (symbol.kind == ast::SymbolKind::Coverpoint) {
+            const auto& cp = symbol.as<ast::CoverpointSymbol>();
+            item.expression = &cp.getCoverageExpr();
+            item.guard = cp.getIffExpr();
+            if (!cp.getType().isIntegral()) unsupported(cp.location, "nonintegral coverpoint");
+            options(&item, cp.options);
+            for (const auto& bin : cp.membersOfType<ast::CoverageBinSymbol>()) {
+                if (bin.binsKind != ast::CoverageBinSymbol::Bins || bin.isWildcard ||
+                    bin.isDefault || bin.getWithExpr() || bin.getSetCoverageExpr() ||
+                    bin.getIffExpr() || !bin.getTransList().empty() || bin.getValues().empty())
+                    unsupported(bin.location, "this coverage bin form");
+                std::vector<CoveragePoint::Range> ranges;
+                std::vector<slang::SVInt> members;
+                // kirimasim: unordered-ok Membership only; declaration order determines bin
+                // ordinals.
+                std::unordered_set<slang::SVInt> unique;
+                const auto* size = bin.getNumberOfBinsExpr();
+                const auto bound = [&](const ast::Expression& e) {
+                    auto value = integer(e);
+                    if (value.hasUnknown())
+                        unsupported(e.sourceRange.start(),
+                                    "coverage bin with an X or Z definition");
+                    return value;
+                };
+                for (const auto* entry : bin.getValues()) {
+                    const auto* range = entry->as_if<ast::ValueRangeExpression>();
+                    if (range && range->rangeKind != ast::ValueRangeKind::Simple)
+                        unsupported(bin.location, "coverage tolerance range");
+                    auto lo = bound(range ? range->left() : *entry);
+                    auto hi = range ? bound(range->right()) : lo;
+                    if (range && (lo.hasUnknown() || hi.hasUnknown() || bool(hi < lo)))
+                        unsupported(bin.location, "empty or unknown coverage range");
+                    if (!bin.isArray) {
+                        ranges.emplace_back(std::move(lo), std::move(hi));
+                        continue;
+                    }
+                    for (auto value = lo;; ++value) {
+                        // An open array has one bin per distinct value. A fixed
+                        // bin array partitions the declared list with duplicates.
+                        if (size || unique.insert(value).second) {
+                            if (members.size() >= 65536)
+                                unsupported(bin.location, "large coverage bin array");
+                            members.push_back(value);
+                        }
+                        if (exactlyEqual(value, hi)) break;
+                    }
+                }
+                if (!bin.isArray) {
+                    item.bins.push_back(std::move(ranges));
+                } else if (!size) {
+                    for (const auto& v : members)
+                        item.bins.push_back({{v, v}});
+                } else {
+                    const auto count = number(*size);
+                    if (count == 0 || count > members.size())
+                        unsupported(bin.location, "empty fixed-size coverage bins");
+                    const auto per = members.size() / count;
+                    for (std::size_t i = 0; i < count; ++i) {
+                        auto& values = item.bins.emplace_back();
+                        const auto end = i + 1 == count ? members.size() : (i + 1) * per;
+                        for (auto j = i * per; j < end; ++j)
+                            values.emplace_back(members[j], members[j]);
+                    }
+                }
+            }
+            if (item.bins.empty()) unsupported(cp.location, "automatic coverage bins");
+        } else if (symbol.kind == ast::SymbolKind::CoverCross) {
+            const auto& cross = symbol.as<ast::CoverCrossSymbol>();
+            if (cross.targets.size() != 2) unsupported(cross.location, "cross of this arity");
+            for (const auto& body : cross.membersOfType<ast::CoverCrossBodySymbol>())
+                for (const auto& bin : body.membersOfType<ast::CoverageBinSymbol>())
+                    unsupported(bin.location, "explicit cross bins");
+            const auto index = [&](const ast::Symbol* target) {
+                auto it = std::find_if(layout.begin(), layout.end(),
+                                       [&](const auto& pt) { return pt.symbol == target; });
+                if (it == layout.end()) unsupported(cross.location, "forward cross target");
+                return static_cast<std::uint32_t>(it - layout.begin());
+            };
+            item.left = index(cross.targets[0]);
+            item.right = index(cross.targets[1]);
+            options(&item, cross.options);
+            item.guard = cross.getIffExpr();
+        } else
+            continue;
+        layout.push_back(std::move(item));
+    }
+    if (layout.empty()) unsupported(group.location, "empty covergroup");
+    return coverageLayouts_.emplace(&group, std::move(layout)).first->second;
+}
+
+Val Lowerer::lowerCoverageNew(const ast::NewCovergroupExpression& e) {
+    const auto& group = e.type->getCanonicalType().as<ast::CovergroupType>();
+    const auto& layout = coverageLayout(group);
+    std::vector<sir::Operand> args{sir::Operand::str("$coverage.new")};
+    if (group.getParentScope()->asSymbol().kind == ast::SymbolKind::ClassType)
+        args.push_back(classReceiver(e.sourceRange.start()).op);
+    args.push_back(sir::Operand::str(group.getHierarchicalPath()));
+    for (const auto& item : layout) {
+        args.push_back(sir::Operand::str(std::string(item.symbol->name)));
+        const auto source = loc(item.symbol->location);
+        for (auto n :
+             {source.file, source.line, source.column, static_cast<std::uint32_t>(item.bins.size()),
+              item.threshold, item.weight, item.left, item.right})
+            args.push_back(constant(sir::u2(32), n).op);
+    }
+    return emit(sir::Op::Syscall, sir::u2(64), std::move(args), e.sourceRange.start());
+}
+
+std::optional<Val> Lowerer::lowerCoverageMethod(const ast::CallExpression& call) {
+    const auto* recv = call.thisClass();
+    if (!recv) return {};
+    const ast::Symbol* selected = nullptr;
+    if (recv->kind == ast::ExpressionKind::MemberAccess) {
+        const auto& mem = recv->as<ast::MemberAccessExpression>();
+        if (mem.member.kind == ast::SymbolKind::Coverpoint ||
+            mem.member.kind == ast::SymbolKind::CoverCross) {
+            selected = &mem.member;
+            recv = &mem.value();
+        }
+    }
+    if (!recv->type->isCovergroup()) return {};
+    const auto& group = recv->type->getCanonicalType().as<ast::CovergroupType>();
+    const auto& layout = coverageLayout(group);
+    const auto sl = call.sourceRange.start();
+    const auto handle = lowerExpr(*recv);
+    const auto name = call.getSubroutineName();
+    const auto args = call.arguments();
+    const auto formals = std::get<0>(call.subroutine)->getArguments();
+    Val none{{}, sir::voidType()};
+    if (name == "start" || name == "stop") {
+        if (selected) unsupported(sl, "point-specific coverage start or stop");
+        emitVoid(sir::Op::Syscall,
+                 {sir::Operand::str("$coverage.enable"), handle.op,
+                  constant(sir::u2(1), name == "start").op},
+                 sl);
+        return none;
+    }
+    if (name == "get_inst_coverage") {
+        std::uint32_t ordinal = UINT32_MAX;
+        if (selected) {
+            const auto iter = std::find_if(layout.begin(), layout.end(),
+                                           [&](const auto& p) { return p.symbol == selected; });
+            if (iter == layout.end()) unsupported(sl, "unbound coverage point");
+            ordinal = static_cast<std::uint32_t>(iter - layout.begin());
+        }
+        const auto item = constant(sir::u2(32), ordinal);
+        for (std::size_t i = 0; i < args.size(); ++i) {
+            if (args[i] == formals[i]->getDefaultValue()) continue;
+            if (!selected || i >= 2) unsupported(sl, "group coverage result counts");
+            auto count = emit(sir::Op::Syscall, sir::s2(32),
+                              {sir::Operand::str("$coverage.count"), handle.op, item.op,
+                               constant(sir::u2(1), i).op},
+                              sl);
+            lowerStore(*args[i], coerce(count, typeOf(*args[i]->type, sl), sl), false, sl);
+        }
+        return emit(sir::Op::Syscall, sir::Type{sir::TypeKind::Real},
+                    {sir::Operand::str("$coverage.percent"), handle.op, item.op}, sl);
+    }
+    if (name != "sample" || selected) unsupported(sl, "this coverage method");
+    std::vector<Val> actuals;
+    for (const auto* arg : args)
+        actuals.push_back(lowerExpr(*arg));
+    if (formals.size() != actuals.size()) unsupported(sl, "unbound coverage sample arguments");
+    struct Restore {
+        decltype(iterators_)& bindings;
+        decltype(iterators_) saved;
+        ~Restore() { bindings = std::move(saved); }
+    } restore{iterators_, iterators_};
+    // slang gives the method a copy of each lexical sample formal.
+    // Coverpoint expressions and iff guards refer to the original symbol.
+    for (std::size_t i = 0; i < actuals.size(); ++i) {
+        const auto* formal = group.find(formals[i]->name);
+        if (!formal || formal->kind != ast::SymbolKind::FormalArgument ||
+            !formal->as<ast::FormalArgumentSymbol>().flags.has(
+                ast::VariableFlags::CoverageSampleFormal) ||
+            formals[i]->direction != ast::ArgumentDirection::In)
+            unsupported(sl, "this covergroup sample formal");
+        iterators_.insert_or_assign(formal, actuals[i]);
+    }
+    std::optional<Val> lexicalOwner;
+    struct RestoreReceiver {
+        const Val*& binding;
+        const Val* previous;
+        ~RestoreReceiver() { binding = previous; }
+    } receiver{b_.defaultReceiver, b_.defaultReceiver};
+    if (const auto* owner = group.getParentScope()->asSymbol().as_if<ast::ClassType>()) {
+        lexicalOwner = emit(sir::Op::Syscall, sir::classType(classOf(*owner)),
+                            {sir::Operand::str("$coverage.owner"), handle.op}, sl);
+        b_.defaultReceiver = &*lexicalOwner;
+    }
+    const auto collect = newBlock();
+    const auto done = newBlock();
+    const auto active =
+        emit(sir::Op::Syscall, sir::u2(1), {sir::Operand::str("$coverage.active"), handle.op}, sl);
+    terminate(sir::Op::BrIf, {active.op, sir::Operand::block(collect), sir::Operand::block(done)},
+              sl);
+    setBlock(collect);
+    std::vector<sir::Operand> ops{sir::Operand::str("$coverage.sample"), handle.op};
+    for (const auto& item : layout) {
+        const auto n = static_cast<std::uint32_t>(item.bins.size());
+        ops.push_back(constant(sir::u2(32), n).op);
+        const auto guard = item.guard ? coerce(lowerCondition(*item.guard), sir::u2(1), sl)
+                                      : constant(sir::u2(1), 1);
+        ops.push_back(guard.op);
+        if (!item.expression) continue;
+        std::vector<sir::Operand> matches;
+        sir::BlockId join = sir::kNone;
+        if (item.guard) {
+            const auto eval = newBlock();
+            join = newBlock();
+            std::vector<sir::Operand> branch{guard.op, sir::Operand::block(eval),
+                                             sir::Operand::block(join, n)};
+            const auto miss = constant(sir::u2(1), 0).op;
+            for (std::uint32_t i = 0; i < n; ++i) {
+                branch.push_back(miss);
+                ops.push_back(blockParam(join, sir::u2(1)).op);
+            }
+            terminate(sir::Op::BrIf, std::move(branch), sl);
+            setBlock(eval);
+            matches.push_back(sir::Operand::block(join, n));
+        }
+        const auto value = lowerExpr(*item.expression);
+        for (const auto& bin : item.bins) {
+            auto hit = constant(sir::u2(1), 0);
+            for (const auto& [lo, hi] : bin) {
+                const auto lower = constantFrom(slang::ConstantValue(lo), value.type, sl);
+                const auto match =
+                    exactlyEqual(lo, hi)
+                        ? compareValues(sir::Op::Ceq, value, lower, sl)
+                        : bitOp(sir::Op::And, compareValues(sir::Op::Ge, value, lower, sl),
+                                compareValues(
+                                    sir::Op::Le, value,
+                                    constantFrom(slang::ConstantValue(hi), value.type, sl), sl),
+                                sl);
+                hit = bitOp(sir::Op::Or, hit, match, sl);
+            }
+            matches.push_back(coerce(hit, sir::u2(1), sl).op);
+        }
+        if (join != sir::kNone) {
+            terminate(sir::Op::Br, std::move(matches), sl);
+            setBlock(join);
+        } else
+            ops.insert(ops.end(), matches.begin(), matches.end());
+    }
+    emitVoid(sir::Op::Syscall, std::move(ops), sl);
+    jump(done, sl);
+    setBlock(done);
+    return none;
+}
+}  // namespace kirimasim::front

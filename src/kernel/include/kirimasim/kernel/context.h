@@ -17,6 +17,7 @@
 
 #include "kirimasim/kernel/activation.h"
 #include "kirimasim/kernel/counters.h"
+#include "kirimasim/kernel/coverage.h"
 #include "kirimasim/kernel/dump.h"
 #include "kirimasim/kernel/files.h"
 #include "kirimasim/kernel/heap.h"
@@ -59,6 +60,8 @@ public:
     Counters& counters() { return counters_; }
     [[nodiscard]] const Counters& counters() const { return counters_; }
     Vpi& vpi() { return vpi_; }
+    Coverage& coverage() { return coverage_; }
+    const Coverage& coverage() const { return coverage_; }
     Scheduler& scheduler() { return scheduler_; }
     [[nodiscard]] const Scheduler& scheduler() const { return scheduler_; }
     Output& output() { return output_; }
@@ -120,6 +123,7 @@ private:
     Scheduler scheduler_;
     std::int32_t randomSeed_ = 0;
     StackRange stack_;
+    Coverage coverage_;
 };
 
 /// The C handle of a context (abi.h), and back.

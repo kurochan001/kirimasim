@@ -47,6 +47,8 @@ std::string_view bodyLimitError(const Design& design) {
 
 class Writer {
 public:
+    explicit Writer(const std::vector<std::string>* ordinalSources = nullptr)
+        : ordinalSources_(ordinalSources) {}
     std::optional<std::string> print(const Design& design) {
         if (!bodyLimitError(design).empty()) return std::nullopt;
         text_ += header;
@@ -60,6 +62,7 @@ public:
     }
 
 private:
+    const std::vector<std::string>* ordinalSources_;
     std::string text_;
     bool representable_ = true;
     std::size_t listBytes_ = 0;
@@ -123,6 +126,17 @@ private:
             return;
         }
         listBytes_ += entries.size() * sizeof(T);
+        if constexpr (std::is_same_v<T, std::string>) {
+            if (&entries == ordinalSources_) {
+                text_ += '[';
+                for (std::size_t i = 0; i < entries.size(); ++i) {
+                    if (i) text_ += ',';
+                    value(std::to_string(i));
+                }
+                text_ += ']';
+                return;
+            }
+        }
         list(std::span<const T>(entries));
     }
 
@@ -469,6 +483,10 @@ private:
 
 std::optional<std::string> print1(const VerifiedDesign& design) {
     return Writer{}.print(design.design());
+}
+
+std::optional<std::string> print1WithSourceOrdinals(const VerifiedDesign& design) {
+    return Writer{&design.design().sources}.print(design.design());
 }
 
 VerifyOutcome parse1(std::string_view text) { return Reader(text).parse(); }

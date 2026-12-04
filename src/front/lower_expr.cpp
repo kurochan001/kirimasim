@@ -963,6 +963,8 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
             }
             unsupported(sl, "symbol used as a value");
         }
+        case ast::ExpressionKind::NewCovergroup:
+            return lowerCoverageNew(e.as<ast::NewCovergroupExpression>());
         case ast::ExpressionKind::NewClass: return lowerClassNew(e.as<ast::NewClassExpression>());
         case ast::ExpressionKind::CopyClass:
             return emit(Op::ObjectCopy, typeOf(*e.type, sl),

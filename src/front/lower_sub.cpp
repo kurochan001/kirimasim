@@ -733,6 +733,7 @@ Operand Lowerer::arrayArgument(const ast::Expression& actual, const sir::Param& 
 }
 
 Val Lowerer::lowerCall(const ast::CallExpression& call) {
+    if (auto coverage = lowerCoverageMethod(call)) return *coverage;
     const auto& sym = *std::get<0>(call.subroutine);
     const ast::Type& ret = sym.getReturnType();
     if (isAggregate(ret)) {

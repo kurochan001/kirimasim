@@ -1,0 +1,96 @@
+// Copyright (c) 2026 The kirimasim Authors
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+#include "coverage_file.h"
+#include "../json_string.h"
+#include "kirimasim/analysis/tables.h"
+#include "kirimasim/sir/text_v1.h"
+#include "result.h"
+#include <algorithm>
+#include <iomanip>
+#include <limits>
+#include <locale>
+#include <sstream>
+
+namespace kirimasim::driver {
+namespace {
+std::string quotedText(std::string_view value) {
+    std::string result;
+    appendJsonString(result, value);
+    return result;
+}
+
+template <typename T, std::size_t N>
+void writeIndices(std::ostream& out, const std::array<T, N>& indices) {
+    out << '[';
+    for (std::size_t i = 0; i < N; ++i) {
+        if (i) out << ',';
+        out << indices[i];
+    }
+    out << ']';
+}
+}  // namespace
+
+std::string writeCoverage(const std::string& path, const sir::VerifiedDesign& design,
+                          const kernel::Coverage& coverage) {
+    const auto text = sir::print1WithSourceOrdinals(design);
+    if (!text) return "cannot fingerprint the coverage design";
+    std::string digest;
+    constexpr std::string_view hex = "0123456789abcdef";
+    for (const auto byte : analysis::contentDigest(*text)) {
+        digest += hex[byte >> 4];
+        digest += hex[byte & 15];
+    }
+    struct Instance {
+        kernel::Coverage::View view;
+        double percentage;
+    };
+    std::vector<Instance> instances;
+    for (kernel::Coverage::Handle handle = 1; handle <= coverage.size(); ++handle) {
+        const auto view = coverage.describe(handle);
+        const auto score = coverage.groupScore(handle);
+        if (!view || !score) return "cannot enumerate functional coverage instance";
+        instances.push_back({*view, *score});
+    }
+    std::ranges::sort(instances, {}, [](const Instance& row) { return row.view.id; });
+
+    std::ostringstream out;
+    out.imbue(std::locale::classic());
+    out << std::setprecision(std::numeric_limits<double>::max_digits10)
+        << "{\"schema\":\"kirimasim.coverage/1\",\"definitions\":\"functional-1\",\"design\":\""
+        << digest << "\",\"instances\":[";
+    for (std::size_t i = 0; i < instances.size(); ++i) {
+        const auto& [instance, score] = instances[i];
+        if (i) out << ',';
+        out << "{\"id\":";
+        writeIndices(out, instance.id);
+        out << ",\"type\":" << quotedText(instance.name) << ",\"items\":" << instance.items.size()
+            << ",\"percentage\":" << score << '}';
+    }
+    out << "],\"points\":[";
+    bool first = true;
+    for (const auto& instance : instances) {
+        const auto& view = instance.view;
+        std::size_t offset = 0;
+        for (std::size_t ordinal = 0; ordinal < view.items.size(); ++ordinal) {
+            const auto& item = view.items[ordinal];
+            for (std::uint32_t bin = 0; bin < item.bins; ++bin) {
+                if (!first) out << ',';
+                first = false;
+                out << "{\"instance\":";
+                writeIndices(out, view.id);
+                out << ",\"point\":" << ordinal << ",\"bin\":" << bin << ",\"kind\":\""
+                    << (item.cross ? "cross-bin" : "coverpoint-bin")
+                    << "\",\"label\":" << quotedText(item.label) << ",\"source\":";
+                writeIndices(out, item.source);
+                out << ",\"bins\":" << item.bins << ",\"at_least\":" << item.threshold
+                    << ",\"weight\":" << item.weight << ",\"hits\":" << view.hits[offset++] << '}';
+            }
+        }
+    }
+    out << "],\"unmeasured\":[]}\n";
+    if (!out || !writeReportFile(path, std::move(out).str()))
+        return "cannot write coverage file " + path;
+    return {};
+}
+}  // namespace kirimasim::driver

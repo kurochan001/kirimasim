@@ -24,6 +24,7 @@ enum class Role {
     Real,
     ShortReal,
     Foreign,
+    Class,
     Integral,
     Descriptor,
     Text,
@@ -89,6 +90,7 @@ bool matches(Type t, Role role) {
         case Role::StringOrBits: return textOrBits(t);
         case Role::Integral: return isIntegral(t);
         case Role::Descriptor: return t == u4(32);
+        case Role::Class: return isClass(t);
         case Role::Foreign: return t == voidType() || isIntegral(t) || t == Type{TypeKind::Real};
         case Role::Printable: return printable(t);
         default: return false;

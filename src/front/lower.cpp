@@ -535,6 +535,7 @@ sir::SourceLoc Lowerer::loc(slang::SourceLocation sl) {
 
 sir::Type Lowerer::typeOf(const ast::Type& type, slang::SourceLocation sl) {
     const ast::Type& t = type.getCanonicalType();
+    if (t.isCovergroup()) return sir::u2(64);
     if (t.isVirtualInterface()) return interfaceType(t, sl);
     if (t.isClass()) {
         // A built-in class (process, mailbox, semaphore) has no place in
@@ -1953,6 +1954,13 @@ void Lowerer::lowerScope(const ast::Scope& scope, const std::string& prefix) {
         switch (member.kind) {
             case ast::SymbolKind::ClockingBlock:
                 lowerClocking(member.as<ast::ClockingBlockSymbol>());
+                break;
+            case ast::SymbolKind::CovergroupType:
+                try {
+                    (void)coverageLayout(member.as<ast::CovergroupType>());
+                } catch (const Unsupported&) {
+                    continue;  // The unsupported covergroup declaration was already diagnosed.
+                }
                 break;
             case ast::SymbolKind::Variable:         // declareScope made the slot
             case ast::SymbolKind::GenericClassDef:  // specialization storage checked after binding
