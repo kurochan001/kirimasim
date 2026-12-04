@@ -181,7 +181,8 @@ if(KIRIMASIM_WITH_DPI)
     set(dpi_fixture_args --dpi-library $<TARGET_FILE:kirimasim_dpi_scalars>)
     add_test(NAME cli/dpi_scalar_calls
         COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_dpi_scalar_tests.py
-            --kirimasim $<TARGET_FILE:kirimasim> --library $<TARGET_FILE:kirimasim_dpi_scalars>)
+            --kirimasim $<TARGET_FILE:kirimasim> --library $<TARGET_FILE:kirimasim_dpi_scalars>
+            --fixture-cc "${CMAKE_C_COMPILER}" --fixture-cxx "${CMAKE_CXX_COMPILER}")
     set_tests_properties(cli/dpi_scalar_calls PROPERTIES LABELS Cli TIMEOUT 180)
 endif()
 

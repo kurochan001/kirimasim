@@ -20,6 +20,10 @@ if(KIRIMASIM_SUITE_COMPARE_EXECUTION)
     set(suite_execution_options --execution-cache "${PROJECT_BINARY_DIR}/suite-native-cache"
         --execution-compiler "${CMAKE_CXX_COMPILER}")
 endif()
+set(suite_fixture_options --fixture-cc "${CMAKE_C_COMPILER}" --fixture-cxx "${CMAKE_CXX_COMPILER}")
+if(NOT KIRIMASIM_WITH_DPI)
+    list(APPEND suite_fixture_options --no-dpi-calls)
+endif()
 file(GLOB_RECURSE suite_files CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.sv)
 foreach(sv ${suite_files})
     file(RELATIVE_PATH rel ${CMAKE_CURRENT_SOURCE_DIR} ${sv})
@@ -27,7 +31,7 @@ foreach(sv ${suite_files})
     add_test(NAME suite/${test_name}
         COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/run_suite_test.py
             --kirimasim $<TARGET_FILE:kirimasim> --exit-unwritten zero
-            --diagnostic-profile ${suite_diagnostic_profile} ${suite_execution_options} ${sv})
+            --diagnostic-profile ${suite_diagnostic_profile} ${suite_execution_options} ${suite_fixture_options} ${sv})
     set_tests_properties(suite/${test_name} PROPERTIES LABELS Suite SKIP_RETURN_CODE 77)
     # The matrix of nesting 1000 and 10000 deep (gen_nesting_depth_matrix.py):
     # with the fake stacks of AddressSanitizer's check of use after return,

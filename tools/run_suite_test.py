@@ -33,8 +33,9 @@ comment) decides what is expected:
   that runs and passes fails too, until it is taken off the list. The list
   covers the tests under its own directory; any other test (the own test
   suite's, which tools/p1_population.py counts) is skipped as before. A
-  test with :dpi_c: or :vpi_c: needs C code, which kirimasim cannot load
-  yet, so it is not run and is taken as unsupported in the same way.
+  test can name the C or C++ sources of its DPI or VPI libraries with
+  :dpi_c: and :vpi_c:. The runner builds these in its temporary directory.
+  VPI registrations are available during elaboration, DPI libraries at run time.
 * Both runs are made in an empty temporary directory made for the test,
   with the test's file given by its absolute path, so that files the
   design writes do not meet those of other tests (TEST_SUITE.md).
@@ -175,6 +176,37 @@ def other_files(test: Path, meta: dict[str, str]) -> list[str]:
     return incdirs + defines + unit + sources
 
 
+def fixture_library(args, kind, value, work, cache, timeout):
+    """Compile one foreign fixture and keep it alive for every mode of this test."""
+    if not value.startswith("@") or not value[1:]:
+        raise ValueError(f":{kind}: needs @<file>")
+    source = (args.test.parent / value[1:]).resolve()
+    if not source.is_file():
+        raise ValueError(f":{kind}: fixture not found: {source}")
+    if source in cache:
+        return cache[source]
+    if source.suffix == ".c":
+        compiler, standard = args.fixture_cc, "-std=c11"
+    elif source.suffix in (".C", ".cc", ".cpp", ".cxx"):
+        compiler, standard = args.fixture_cxx, "-std=c++20"
+    else:
+        raise ValueError(f":{kind}: unsupported C or C++ source extension: {source.name}")
+    darwin = sys.platform == "darwin"
+    output = Path(work) / (f"fixture-{len(cache)}" + (".dylib" if darwin else ".so"))
+    flags = ["-bundle", "-undefined", "dynamic_lookup"] if darwin else ["-shared"]
+    include = Path(__file__).resolve().parents[1] / "src/kernel/include"
+    command = [compiler, standard, "-fPIC", *flags, "-I", str(include), str(source), "-o", str(output)]
+    try:
+        result = bounded_run.run(command, cwd=work, timeout=timeout)
+    except OSError as error:
+        raise ValueError(f":{kind}: cannot run {compiler}: {error}") from error
+    if result.returncode:
+        raise ValueError(f":{kind}: cannot compile {source.name} (exit {result.returncode})\n"
+                         f"{result.stdout}{result.stderr}")
+    cache[source] = output
+    return output
+
+
 def check_failure(args, meta, proc) -> int:
     expected_error = meta.get("expected_error")
     regex = meta.get("expected_stderr_regex")
@@ -210,6 +242,10 @@ def main() -> int:
                            help="compare VM, VM without islands and native using this cache")
     ap.add_argument("--execution-compiler", default="c++",
                     help="C++ compiler for the native comparison (default: c++)")
+    ap.add_argument("--fixture-cc", default="cc", help="C11 compiler for C fixtures")
+    ap.add_argument("--fixture-cxx", default="c++", help="C++20 compiler for C++ fixtures")
+    ap.add_argument("--no-dpi-calls", action="store_true",
+                    help="the executable was built without DPI call support")
     ap.add_argument("--skips", type=Path, default=SKIPS,
                     help="the list of allowed skips (default: tests/suite/skips.txt)")
     ap.add_argument("--exit-unwritten", choices=("unjudged", "zero"), default="unjudged",
@@ -243,13 +279,13 @@ def main() -> int:
     except ValueError as e:
         print(f"FAIL: diagnostic profile: {e}", file=sys.stderr)
         return 1
-    if "dpi_c" in meta or "vpi_c" in meta:
-        return unsupported(args, listed, covered,
-                           "needs C code (:dpi_c: or :vpi_c:), which kirimasim cannot load yet")
     timeout = int(meta["timeout"]) if "timeout" in meta else None
     try:
         with tempfile.TemporaryDirectory(prefix="kirimasim-test-") as work:
             return judge(args, meta, listed, covered, timeout, work)
+    except ValueError as e:
+        print(f"FAIL: {e}", file=sys.stderr)
+        return 1
     except subprocess.TimeoutExpired:
         print(f"FAIL: kirimasim did not finish within {timeout} s (:timeout:)", file=sys.stderr)
         return 1
@@ -314,8 +350,20 @@ def judge(args, meta: dict[str, str], listed: bool, covered: bool, timeout: int 
     # A path to kirimasim would be taken from work; a bare name is looked
     # up on PATH.
     exe = str(Path(args.kirimasim).resolve()) if "/" in args.kirimasim else args.kirimasim
-    proc = bounded_run.run([exe, "parse", *tops, *files, test], cwd=work, timeout=timeout)
-    command = [exe, *tops, *files, test, *meta.get("args", "").split()]
+    libraries = {}
+    vpi_flags = []
+    if "vpi_c" in meta:
+        vpi = fixture_library(args, "vpi_c", meta["vpi_c"], work, libraries, timeout)
+        vpi_flags = [f"--vpi={vpi}"]
+    proc = bounded_run.run([exe, "parse", *vpi_flags, *tops, *files, test], cwd=work, timeout=timeout)
+    runtime = meta.get("args", "").split()
+    if ("dpi_c" in meta and proc.returncode == 0 and
+            ("simulation" in meta.get("type", "").split() or "should_fail_because" in meta)):
+        if args.no_dpi_calls:
+            return unsupported(args, listed, covered, "DPI call support is disabled in this build")
+        library = fixture_library(args, "dpi_c", meta["dpi_c"], work, libraries, timeout)
+        runtime = ["-sv_lib", str(library.with_suffix("")), *runtime]
+    command = [exe, *vpi_flags, *tops, *files, test, *runtime]
     reference = [*command, "--tier=vm", "--enable-pass=islands"] if args.execution_cache else command
 
     if args.sir_roundtrip and ("should_fail_because" in meta or "simulation" not in
@@ -340,10 +388,9 @@ def judge(args, meta: dict[str, str], listed: bool, covered: bool, timeout: int 
         return 0
 
     if args.sir_roundtrip:
-        runtime = meta.get("args", "").split()
         instrumentation = [arg for arg in runtime
                            if arg.startswith(("--cond-x=", "--init-values=", "--vpi="))]
-        dumped = bounded_run.run([exe, "--dump-sir=1", *instrumentation, *tops, *files, test],
+        dumped = bounded_run.run([exe, "--dump-sir=1", *vpi_flags, *instrumentation, *tops, *files, test],
                                  cwd=work, timeout=timeout, text=False)
         if dumped.returncode:
             diagnostic = dumped.stderr.decode(errors="replace")
@@ -361,7 +408,7 @@ def judge(args, meta: dict[str, str], listed: bool, covered: bool, timeout: int 
                 print(f"FAIL: SIR readback differs or exited {printed.returncode}: "
                       f"{printed.stderr.decode(errors='replace')}", file=sys.stderr)
                 return 1
-            run = bounded_run.run([exe, load, *runtime], cwd=work, timeout=timeout)
+            run = bounded_run.run([exe, load, *vpi_flags, *runtime], cwd=work, timeout=timeout)
         run.stderr = dumped.stderr.decode(errors="replace") + run.stderr
     else:
         run = bounded_run.run(reference, cwd=work, timeout=timeout)

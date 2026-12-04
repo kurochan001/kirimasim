@@ -7,6 +7,7 @@ import argparse
 import itertools
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 
@@ -143,10 +144,43 @@ def test(exe, library, work):
     print(f"{len(designs)} scalar designs, {len(designs) * 4} executions, 7 malformed signatures")
 
 
+def suite_fixtures(exe, work, cc, cxx):
+    """One C++ library supplies both a C-linkage import and a VPI task."""
+    directory = work / "fixture with spaces"
+    directory.mkdir()
+    (directory / "shared.cpp").write_text(
+        '#include <vpi_user.h>\n#include <svdpi.h>\n'
+        'namespace { int square(int x) { return x*x; } }\n'
+        'extern "C" {\nint c_square(int x) { return square(x); }\n'
+        'static PLI_INT32 greet(PLI_BYTE8*) { vpi_printf("VPI says hello\\n"); return 0; }\n'
+        'static void start() { s_vpi_systf_data f{}; f.type=vpiSysTask; '
+        'f.tfname=const_cast<char*>("$fixture_greet"); f.calltf=greet; vpi_register_systf(&f); }\n'
+        'void (*vlog_startup_routines[])() = {start, nullptr};\n}\n')
+    design = work / "shared.sv"
+    design.write_text(
+        '/*\n:name: shared\n:description: use a C++ fixture for DPI and VPI\n:tags: dpi vpi\n'
+        ':type: simulation\n:lrm: 1800-2023 35.5.1.6 38.40\n:oracle: spec\n:spec_check: ai\n'
+        ':fourstate: no\n:nondeterministic: no\n:dpi_c: @fixture with spaces/shared.cpp\n'
+        ':vpi_c: @fixture with spaces/shared.cpp\n:expected_stdout: @shared.expected\n'
+        ':expected_exit: 0\n*/\nmodule top; import "DPI-C" function int c_square(int x);\n'
+        'initial begin $fixture_greet; $display("square=%0d", c_square(-7)); end endmodule\n')
+    (work / "shared.expected").write_text("VPI says hello\nsquare=49\n")
+    runner = Path(__file__).resolve().parents[2] / "tools/run_suite_test.py"
+    for flags in ([], ["--sir-roundtrip"], ["--execution-cache", work / "suite-cache",
+                                            "--execution-compiler", cxx]):
+        command = [sys.executable, runner, "--kirimasim", exe, "--fixture-cc", cc,
+                   "--fixture-cxx", cxx, *flags, design]
+        result = subprocess.run(command, cwd=work, capture_output=True, text=True, timeout=60)
+        assert not result.returncode, (flags, result.stdout, result.stderr)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--kirimasim", required=True, type=Path)
     parser.add_argument("--library", required=True, type=Path)
+    parser.add_argument("--fixture-cc", default="cc")
+    parser.add_argument("--fixture-cxx", default="c++")
     opts = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="kirimasim dpi scalars ") as directory:
         test(opts.kirimasim.resolve(), opts.library.resolve().with_suffix(""), Path(directory))
+        suite_fixtures(opts.kirimasim.resolve(), Path(directory), opts.fixture_cc, opts.fixture_cxx)

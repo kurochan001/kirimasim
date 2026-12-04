@@ -283,17 +283,41 @@ def items_test(kirimasim: str, tmp: Path) -> None:
     ]:
         expect("run_suite_test items " + name, run + [str(copy(name, test, old, new))], want_ok)
 
-    # C code: not run, and unsupported under the rule of allowed skips.
+    # Explicitly disabled DPI follows the same skip ledger as unsupported HDL.
     for name, listed, code in [("c_code_outside", None, 77), ("c_code_listed", True, 77),
                                ("c_code_not_listed", False, 1)]:
-        f = copy(name, passes, stderr, ":vpi_c: @app.c")
-        args = []
+        f = copy(name, passes, stderr, ":dpi_c: @app.c")
+        args = ["--no-dpi-calls"]
         if listed is not None:
             skips = f.parent / "skips.txt"
             skips.write_text("unique_case_violation  # a reason\n" if listed else "",
                              encoding="utf-8")
-            args = ["--skips", str(skips)]
+            args.extend(["--skips", str(skips)])
         expect_code("run_suite_test items " + name, run + args + [str(f)], code)
+
+    # C compiler failures and missing inputs are test failures even outside the ledger.
+    for key in ("dpi_c", "vpi_c"):
+        f = copy(key + "_fixture", passes, stderr, f":{key}: @app.c")
+        expect_code("missing " + key + " source", run + [str(f)], 1)
+        app = f.parent / "app.c"
+        app.write_text("#error deliberate fixture failure\n")
+        expect_code("broken " + key + " source", run + [str(f)], 1)
+
+    # The library must actually execute for the expected output to be produced.
+    vpi_source = (
+        '#include <vpi_user.h>\n'
+        'static PLI_INT32 hello(PLI_BYTE8 *data) { (void)data; vpi_printf("VPI called\\n"); return 0; }\n'
+        'static void start(void) { s_vpi_systf_data f = {0}; f.type=vpiSysTask; '
+        'f.tfname="$fixture_hello"; f.calltf=hello; vpi_register_systf(&f); }\n'
+        'void (*vlog_startup_routines[])(void) = {start, 0};\n')
+    f = copy("live_vpi", passes, stderr, ":vpi_c: @app.c")
+    (f.parent / "app.c").write_text(vpi_source)
+    # Add a final call so its position after the design's existing output is fixed.
+    f.write_text(f.read_text().replace("endmodule", "final $fixture_hello();\nendmodule", 1))
+    expected = f.with_suffix(".expected")
+    expected.write_text(expected.read_text().rstrip("\n") + "\nVPI called\n")
+    for flags in ([], ["--sir-roundtrip"], ["--execution-cache", str(tmp / "foreign-cache")]):
+        expect_code("VPI fixture " + repr(flags[:1]), run + flags + [str(f)], 0)
 
     # :files: gives a source before the test and an included file's directory.
     d = tmp / "items_files"
