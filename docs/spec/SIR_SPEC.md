@@ -1061,3 +1061,9 @@ conduction delays. Independent potential graphs are solved separately before
 the existing complete component publication. This is implementation of the
 approved MOS/switch contract, with source force/retained ports/formatting still
 incomplete; no format-1 or C ABI change is selected.
+
+### Functional covergroup records in format 1
+
+A `$coverage.new` syscall produces an unsigned 64-bit instance handle. Its operands after the syscall name are the optional class receiver, the covergroup declaration name as text, and the point and cross records in declaration order. Each record has the item label as text, followed by eight unsigned 32-bit constants: source file index, line, column, regular bin count, threshold, weight, left point index and right point index. A regular point uses the maximum unsigned 32-bit value for both point indices. A cross refers to two earlier regular points and uses their Cartesian product in left-major order. The verifier checks the static records before simulation. The instance site in the coverage file is the location of this construction instruction in the verified body, independent of instruction addresses and runtime handle values.
+
+Sampling uses `$coverage.sample` with the instance handle followed by one group of operands per item: a constant bin-match count, a one-bit sampling guard, and that many one-bit match results. A cross carries its guard and zero matches. The runtime combines the admitted component bins. The instance methods use the same handle for enabling sampling and reading counts and percentages. An embedded covergroup retains the object that supplies its member expressions.
