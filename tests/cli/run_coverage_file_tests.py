@@ -255,11 +255,15 @@ endmodule
             assert [row["percentage"] for row in doc["instances"]] == [0.0, 0.0]
             assert [row["hits"] for row in doc["points"]] == [1, 0, 1, 0]
 
-    header = re.compile(r'(text\{text="\$coverage\.new";\},text\{text="[^"]*";\},)'
-                        r'(const\{id=\d+;\},)(const\{id=\d+;\},)(const\{id=\d+;\},)')
-    # The only declaration has ordinal zero, an invalid flags value.
-    bad, count = header.subn(r"\1\2\3\2", text)
-    assert count == 2
+    header = re.compile(r'text\{text="\$coverage\.new";\},text\{text="[^"]*";\},'
+                        r'const\{id=\d+;\},const\{id=\d+;\},const\{id=(\d+);\}')
+    flags = [int(m.group(1)) for m in header.finditer(text)]
+    assert len(flags) == 2
+    # Bits 0 and 1 are the only flags: give the first constructor's flags 4.
+    constants = list(re.finditer(r'constant\{type=type\{[^}]*\};aWords=\[([0-9,]*)\];', text))
+    value = constants[flags[0]]
+    assert value.group(1) == "1"
+    bad = text[:value.start(1)] + "4" + text[value.end(1):]
     saved.write_text(bad)
     assert "invalid merged coverage query flags" in run(
         [exe, "--load-sir=" + str(saved)], work, 2).stderr
