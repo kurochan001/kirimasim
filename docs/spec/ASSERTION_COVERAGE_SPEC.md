@@ -37,6 +37,10 @@ For an instance with default or explicit zero `type_option.strobe`, each matchin
 
 For a coverpoint without explicit bins, create one regular bin per enumerator of an enumeration whose values are all known. The declaration order determines their bin ordinals. Other integral points use the smaller of the number of representable two-state values and `option.auto_bin_max` (default 64). Use the enclosing group's setting unless the point overrides it. Divide the values in ascending numerical order into consecutive bins of equal size, with the remainder in the last bin. An integral sample containing X or Z contributes no automatic bin hit. Both explicit and clocked samples use this same set of bins. Kirimasim supports up to 65,536 automatic bins in one point. IEEE 1800-2023 clauses 19.5.3 and 19.7.
 
+### Type and instance coverage queries
+
+With the default unmerged type coverage, `get_coverage` on a covergroup, point or cross returns the weighted mean of that item's percentages across the constructed instances of the declaration. The group query uses each instance's group weight. The point or cross query uses the corresponding item's weight. Both the type-qualified and instance-qualified calls select the declaration. The two optional integer outputs sum the covered and defined bin counts over the selected instances. A group counts its constituent points and crosses, including those with zero weight. The group form of `get_inst_coverage` counts just that instance's bins. A positive-weight group without any constructed instance returns zero percentage and zero counts. The implementation retains the counts with either value of `option.per_instance`. This slice supports statically declared positive group weights and unmerged type coverage. IEEE 1800-2023 clauses 19.7, 19.8 and 19.11.
+
 ## The JSON format of coverage
 
 ### Functional counts in the first file
