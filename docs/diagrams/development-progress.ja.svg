@@ -53,7 +53,7 @@
   <path d="M24 381h632" stroke="#dce4e4"/>
   <text x="26" y="405" class="id">P5.4</text>
   <text x="95" y="405" class="name">並行アサーション</text>
-  <text x="654" y="405" class="status" text-anchor="end">CVA6 のソース22箇所を分類</text>
+  <text x="654" y="405" class="status" text-anchor="end">CVA6 の59プロパティを6クロック実行</text>
   <path d="M24 415h632" stroke="#dce4e4"/>
   <text x="26" y="439" class="id">P5.5</text>
   <text x="95" y="439" class="name">機能カバレッジ</text>

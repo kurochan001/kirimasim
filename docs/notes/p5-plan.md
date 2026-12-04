@@ -201,6 +201,8 @@ Each milestone below gives its scope (approved), its work, the specifications it
 
    This configuration needs only same-clock properties. A proposal to move them earlier still needs Preponed sampling, Observed evaluation, `disable iff`, Reactive actions and the observation boundary for fused islands. The P5.1 exit is the decision point.
 
+   On 2026-12-04 all 22 sites lowered from the 165 original files. A six-clock cv32a65x testbench drove two clocks in reset and four after release. All 59 properties ran on every clock. Of 354 attempts, 50 succeeded nonvacuously, 200 succeeded vacuously, and 104 were disabled. None failed or remained open. The VM and native tiers returned identical counts from source and saved SIR.
+
 2. **Regions.** The second half of SCHEDULER_SPEC part 4: Preponed sampling (L1), evaluation in Observed, action blocks in Reactive (L5), when `disable iff` is evaluated (L2), attempts still pending at the end (`--assert-incomplete`, whose name is approved; L4), and vacuous successes counted apart (L6).
 3. **Sequences and properties.** Delays and repetition, `and`, `or`, `intersect`, `throughout`, `within`, `first_match`, implication, `not`, `nexttime`, `always`, `eventually`, `until`, local variables, default clocking and default disable; `assert`, `assume`, `cover` and `restrict property`; the sampled-value functions in concurrent assertions (`$past`, `$rose`, `$fell`, `$stable`, `$changed`).
 4. **Assertion control.** The system tasks of 20.11, as SCHEDULER_SPEC cites them, and how a failed assertion counts in the result file and toward `--fail-on-error` (left out of P10 M1).

@@ -354,8 +354,12 @@ scope’s descendants after parent scope/call exit. [always_ff expression events
 use integral typed watches and optional iff while retaining ff writer/timing
 restrictions; initial arming does not execute the body.
 
-Immediate and deferred immediate assertions are implemented in their documented
-forms. Concurrent assertions are not. See the [scheduler](spec/SCHEDULER_SPEC.md)
+In addition to immediate and deferred assertions, module-scope `assert property` and
+`cover property` accept a static one-bit positive-edge clock. Use a Boolean predicate,
+same-clock `|->` implications (including chains), or one next-clock `|=>` implication.
+Operands use Preponed samples, `disable iff` reads current values, and actions run in
+Reactive. The `assertion.*` counters in `--stats=json` report attempts, nonvacuous and
+vacuous successes, failures, disabled attempts, and attempts still open at the end. See the [scheduler](spec/SCHEDULER_SPEC.md)
 and [clocking subset](notes/clocking-input-1step-proposal.md).
 
 ### Dynamic containers, classes and nets

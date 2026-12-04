@@ -328,7 +328,11 @@ X以外を選ぶと版の行の直後に[規定の注記](spec/CLI.ja.md#4-kirim
 [always_ffの式のイベント](notes/always-ff-expression-execution.ja.md)は整数の型付きwatchと任意のiffを使い、
 ffのwriterと待機の制限を保ちます。最初の監視登録だけでは本体は実行しません。
 
-即時・遅延即時アサーションは記載した形に対応しています。並行アサーションは未対応です。
+即時・遅延即時アサーションに加え、モジュール直下の `assert property` と `cover property` に対応しています。
+静的な1ビット信号の立ち上がりで、ブール式、同じクロックで判定する `|->`（連鎖を含む）、
+次のクロックで判定する単一の `|=>` を使えます。オペランドは Preponed で採取し、
+`disable iff` は現在値を読みます。アクションは Reactive で実行します。
+`--stats=json` の `assertion.*` で評価回数、通常の成功、空虚な成功、失敗、無効化、未完了の件数を確認できます。
 [スケジューラ](spec/SCHEDULER_SPEC.ja.md)と
 [クロッキング入力の範囲](notes/clocking-input-1step-proposal.ja.md)を参照してください。
 

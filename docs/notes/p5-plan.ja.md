@@ -201,6 +201,8 @@ kirimasim-uvm-tests（`8d22fb4`、2026-11-30 時点で読んだもの）には�
 
    この構成に必要なプロパティは同一クロック内で判定できます。前倒しの提案には、Preponed でのサンプリング、Observed での判定、`disable iff`、Reactive での失敗時処理、融合アイランドの観測境界が必要です。前倒しの判断は P5.1 の完了時に行います。
 
+   2026-12-04 の検証では、元の165ファイルから22箇所すべてを変換できた。リセット中の2クロックと解除後の4クロックで、59個のプロパティを354回評価した。通常の成功50回、空虚な成功200回、無効化104回で、失敗と未完了はともに0回だった。ソースと保存済み SIR の双方で VM と native の件数が一致した。この測定は cv32a65x の6クロック試験による。
+
 2. **領域。** SCHEDULER_SPEC 第 4 部の後半です。Preponed でのサンプリング（L1）、Observed での評価、Reactive でのアクションブロック（L5）、`disable iff` を評価する時点（L2）、終了時に保留中の試行（名前が承認済みの `--assert-incomplete`、L4）、空虚な成功を別に数えること（L6）。
 3. **シーケンスとプロパティ。** 遅延と繰り返し、`and`、`or`、`intersect`、`throughout`、`within`、`first_match`、含意、`not`、`nexttime`、`always`、`eventually`、`until`、ローカル変数、デフォルトのクロッキングとデフォルトの disable。`assert`、`assume`、`cover`、`restrict property`。並行アサーションの中のサンプル値関数（`$past`、`$rose`、`$fell`、`$stable`、`$changed`）。
 4. **アサーションの制御。** SCHEDULER_SPEC が引く 20.11 のシステムタスクと、失敗したアサーションを結果ファイルと `--fail-on-error` でどう数えるか（P10 M1 では対象外にしたもの）。

@@ -53,7 +53,7 @@
   <path d="M24 381h632" stroke="#dce4e4"/>
   <text x="26" y="405" class="id">P5.4</text>
   <text x="95" y="405" class="name">Concurrent assertions</text>
-  <text x="654" y="405" class="status" text-anchor="end">22 CVA6 source sites classified</text>
+  <text x="654" y="405" class="status" text-anchor="end">59 CVA6 properties ran for six clocks</text>
   <path d="M24 415h632" stroke="#dce4e4"/>
   <text x="26" y="439" class="id">P5.5</text>
   <text x="95" y="439" class="name">Functional coverage</text>
