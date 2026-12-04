@@ -360,6 +360,7 @@ task $bitstoshortreal BitsToShortReal 2 0
 task $clog2 Clog2 2 0
 task $sformatf SFormatF 1 1
 task $sformatf.runtime SFormatRuntime 5 0
+task $assert.property AssertProperty 9 0
 task $coverage.new CoverageNew 11 0
 task $coverage.owner CoverageOwner 2 0
 task $coverage.sample CoverageSample 4 0
@@ -456,6 +457,7 @@ signature ShortRealToBits U32 Fixed ShortReal
 signature BitsToShortReal ShortReal Fixed U32
 signature Clog2 Integer Fixed Integral
 signature SFormatRuntime StringOrBits Format Text Text U64 StringOrBits
+signature AssertProperty Void Special
 signature CoverageNew U64 Special
 signature CoverageOwner Class Fixed U64
 signature CoverageSample Void Special
