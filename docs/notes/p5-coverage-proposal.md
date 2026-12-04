@@ -14,7 +14,7 @@ Work items 1 to 4 of the plan, in four slices, each with its own matrix and reco
 
 1. **Slice 1, bins (19.4, 19.5).**
    - `default` bins, which count the values no other bin of the point takes and do not enter coverage (19.5.1);
-   - bins with a `with` clause and with set expressions (19.5.1.1, 19.5.1.2), and bins with `iff`;
+   - bins with a `with` clause and with set expressions (19.5.1.1, 19.5.1.2) whose values are constant, and bins with `iff`;
    - transition bins (19.5.2): sequences of items with `=>`, items that are values or ranges, the repetitions `[*n]`, `[*m:n]`, `[->m:n]` and `[=m:n]`, bin arrays of transitions, `default sequence`, and `ignore_bins` and `illegal_bins` of transitions; a transition does not cross `stop()` or the start of the run;
    - bin values with x or z, matched with `===` (19.5.4).
 2. **Slice 2, crosses (19.6).**
@@ -23,7 +23,7 @@ Work items 1 to 4 of the plan, in four slices, each with its own matrix and reco
    - `ignore_bins` and `illegal_bins` of crosses (19.6.2, 19.6.3), and the automatic cross bins that remain.
 3. **Slice 3, sampling, methods and options (19.3, 19.7, 19.8).**
    - a sampling event of any event expression that an event control takes (edges of expressions, `iff`, `or`, named events), with inputs that are any expression of the scope or the receiver, read when the event occurs;
-   - covergroup constructor arguments, input and `ref`, read in bins, options, guards and the sampling event (19.3);
+   - covergroup constructor arguments, input and `ref`, read in bins, options, guards and the sampling event (19.3), and set expressions and `with` clauses that read variables at construction;
    - `start` and `stop` of coverpoints and crosses, and `set_inst_name`;
    - the options and type options of 19.7 and 19.7.1: `goal`, `comment`, `name`, `per_instance`, `cross_num_print_missing`, `detect_overlap` (a warning for each pair of overlapping bins), `cross_retain_auto_bins` and `strobe`; options that only shape reports are kept in the coverage file.
 4. **Slice 4, results (19.9, 19.11, P10 M2b).**
