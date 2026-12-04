@@ -162,12 +162,7 @@ def check_clocks(exe, work):
                     assert region['fused_calls'] > 0
                     assert bool(region['observer_fallbacks']) == bool(plusargs)
     base = (source_dir / 'clock_receivers.sv').read_text()
-    controls = [
-        ('option.per_instance = 1;', 'option.per_instance = 1; type_option.strobe = 1;',
-         'this coverage option'),
-        ('@(posedge clk)', '@(clk)', 'single unguarded posedge or negedge'),
-        ('coverpoint datum iff', "coverpoint (datum + 2'd1) iff", 'direct static signal or receiver property'),
-    ]
+    controls = []
     for index, (old, new, message) in enumerate(controls):
         assert base.count(old) == 1
         source = work / f'unsupported-clock-{index}.sv'

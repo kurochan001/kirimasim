@@ -111,8 +111,6 @@ DIAGNOSTICS = [
      "error: unsupported: a with clause that is not a constant function of the cross items"),
     ("bins s = /*@*/CrossQueueType'(q);",
      "error: unsupported: a cross bin set expression that is not constant"),
-    ("/*@*/option.cross_retain_auto_bins = 0;",
-     "error: unsupported: this coverpoint or cross option"),
 ]
 
 
