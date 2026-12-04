@@ -6,6 +6,16 @@ Elapsed time measures speed under the recorded conditions, while
 [PerfCount](GLOSSARY.md#perfcount) measures operation counts without establishing
 elapsed-time performance.
 
+## Functional coverage after P5.5 (2026-12-05)
+
+Apple M5 Max (18 cores), macOS arm64, Release, at `dc29fdd3`, the tree with all four slices of P5.5. The method is that of 2026-12-04: 50,000- and 500,000-iteration runs of the same saved design, and the median of five paired differences of process CPU time after one warm-up pair. Other work ran on the machine, with one-minute load averages from 46 to 51, recorded for each run.
+
+- The design of 2026-12-04, which calls `sample()` with two coverpoints and one cross, ran 10.69 and 10.85 million iterations per CPU second in the VM and native with collection off, and 1.86 and 1.87 million with it on. On 2026-12-04, before the slices, the rates on were 2.04 and 2.07 million under heavier load.
+- A covergroup sampled on a clock edge, with four value bins, two transition bins and an array of 16 transition bins over the same variable, a second point and a cross, ran 2.99 and 3.46 million clock cycles per CPU second with collection off and 1.44 and 1.51 million with it on.
+- Peak RSS stayed between 17.6 and 18.6 MiB in every configuration. The bin counts in each coverage file, 14 for the first design and 32 for the second, equal those computed from the same generator by the measuring script, and every run printed the same final word.
+
+[Individual times, RSS and build identities](measurements/2026-12-05/p5-coverage-sampling-throughput.json) · [Clock-sampled design](measurements/2026-12-05/p5_covergroup_event_sampling.sv) · [Measuring script](measurements/2026-12-05/p5_coverage_throughput.py)
+
 ## DPI-C, concurrent assertions and functional coverage (2026-12-04)
 
 Apple M5 Max (18 cores), macOS arm64, Release. Each configuration pairs a short run with a long run. Rates use the median of five paired differences after one warm-up pair. The figures below use process CPU time. Builds and tests ran concurrently, so the record also includes wall time, peak RSS and the load average for each sample.
