@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -12,7 +13,8 @@
 
 namespace slang::ast {
 class Expression;
-}
+class Symbol;
+}  // namespace slang::ast
 
 namespace kirimasim::front {
 /// An inclusive range of known values, a wildcard pattern (19.5.4), or a
@@ -27,6 +29,9 @@ struct CoverageRange {
 struct CoverageBin {
     std::vector<CoverageRange> ranges;
     const slang::ast::Expression* guard = nullptr;
+    /// The bins declaration, which binsof can name (19.6.1); none for
+    /// automatic bins.
+    const slang::ast::Symbol* symbol = nullptr;
 };
 
 /// Subtract excluded sets after bin partitioning (19.5.5, 19.5.6).
@@ -56,6 +61,16 @@ std::optional<slang::SVInt> resolveCoverageValue(const slang::SVInt& b, std::uin
 std::optional<CoverageRange> resolveCoverageRange(const slang::SVInt& low, const slang::SVInt& high,
                                                   std::uint32_t width, bool isSigned,
                                                   bool& narrowed);
+
+/// Whether some value lies in both lists of ranges of one type: a known value
+/// in a range or a wildcard pattern of each, or a value with x or z that both
+/// hold as an exact value (19.5.4).
+bool coverageRangesIntersect(std::span<const CoverageRange> x, std::span<const CoverageRange> y);
+/// The distinct values of the ranges of a type of 1 to 64 bits, known values
+/// in increasing order and then the exact values with x or z, or nothing if
+/// there are more than `limit` of them.
+std::optional<std::vector<slang::SVInt>> coverageMembers(std::span<const CoverageRange> ranges,
+                                                         std::size_t limit);
 
 /// The known values of a type of 1 to 64 bits that none of the ranges takes,
 /// in increasing order, or nothing if there are more than `limit` of them.

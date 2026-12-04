@@ -48,11 +48,17 @@ bool coverageCall(const sir::Process& process, const sir::Instr& in, SysTask tas
                 item.bins = static_cast<std::uint32_t>(arg(i));
                 item.threshold = static_cast<std::uint32_t>(arg(i + 1));
                 item.weight = static_cast<std::uint32_t>(arg(i + 2));
-                if (arg(i + 3) != UINT32_MAX)
-                    item.cross =
-                        kernel::CoverageItem::Cross{static_cast<std::uint32_t>(arg(i + 3)),
-                                                    static_cast<std::uint32_t>(arg(i + 4))};
                 const auto& groups = record.groups;
+                if (arg(i + 3) != UINT32_MAX) {
+                    auto& cross = item.cross.emplace();
+                    cross.points = groups.crossPoints;
+                    if (cross.points.empty())
+                        cross.points = {static_cast<std::uint32_t>(arg(i + 3)),
+                                        static_cast<std::uint32_t>(arg(i + 4))};
+                    for (const auto& bin : groups.crossBins)
+                        cross.bins.push_back({static_cast<kernel::CoverageCrossBin::Role>(bin.role),
+                                              bin.name, bin.guard, bin.boxes});
+                }
                 bool ordered = false;
                 const auto ranges = [&](const sir::CoverageRangeList& list) {
                     std::vector<kernel::CoverageRange> out;
@@ -242,6 +248,13 @@ bool coverageCall(const sir::Process& process, const sir::Instr& in, SysTask tas
                 kernel::CoverageSample point;
                 point.enabled = enabled;
                 while (i < ops.size() && ops[i].kind == sir::Operand::Kind::Text) {
+                    if (ops[i].text == "guards") {
+                        const auto n = arg(i + 1);
+                        for (std::uint32_t g = 0; g < n; ++g)
+                            bits.push_back(arg(i + 2 + g) != 0);
+                        i += 2 + n;
+                        break;
+                    }
                     if (ops[i].text == "value") {
                         const auto type = typeOf(ops[i + 1]);
                         point.value = value(ops[i + 1]);

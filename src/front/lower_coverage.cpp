@@ -142,19 +142,58 @@ void Lowerer::appendCoverageRanges(std::vector<sir::Operand>& out,
     }
 }
 
+SVInt Lowerer::coverageInteger(const ast::CovergroupType& group, const ast::Expression& e) {
+    ast::EvalContext context(group, ast::EvalFlags::SpecparamsAllowed);
+    const auto value = e.eval(context);
+    if (!value.isInteger())
+        unsupported(e.sourceRange.start(), "nonconstant integral covergroup value");
+    return value.integer();
+}
+
+Lowerer::CoverageLoss Lowerer::coverageEntry(const ast::CovergroupType& group,
+                                             const ast::Expression& entry, std::uint32_t width,
+                                             bool isSigned, bool fourState,
+                                             std::vector<CoverageRange>& out) {
+    // A value as written, before its cast to the point's type (19.5.7);
+    // '0, '1, 'x and 'z fill the point (5.7.1).
+    const auto written = [&](const ast::Expression& e) {
+        const auto& raw = e.unwrapImplicitConversions();
+        auto value = coverageInteger(group, raw);
+        if (raw.kind != ast::ExpressionKind::UnbasedUnsizedIntegerLiteral) return value;
+        if (!value.hasUnknown()) return coverageInteger(group, e);
+        const bool z = exactlyEqual(value, SVInt::createFillZ(value.getBitWidth(), false));
+        return z ? SVInt::createFillZ(width, isSigned) : SVInt::createFillX(width, isSigned);
+    };
+    const auto* range = entry.as_if<ast::ValueRangeExpression>();
+    if (!range) {
+        auto v = resolveCoverageValue(written(entry), width, isSigned, fourState);
+        if (!v) return CoverageLoss::Value;
+        // A value with x or z matches by case equality (19.5.4).
+        const bool exact = v->hasUnknown();
+        out.push_back({*v, *v, false, exact});
+        return CoverageLoss::None;
+    }
+    // A $ bound is the lowest or highest value of the point's type (11.4.13,
+    // 19.5.1).
+    const auto boundOf = [&](const ast::Expression& e, bool highest) {
+        if (e.unwrapImplicitConversions().kind == ast::ExpressionKind::UnboundedLiteral)
+            return coverageTypeLimit(width, isSigned, highest);
+        return written(e);
+    };
+    bool narrowed = false;
+    auto held = resolveCoverageRange(boundOf(range->left(), false), boundOf(range->right(), true),
+                                     width, isSigned, narrowed);
+    if (held) out.push_back(std::move(*held));
+    return narrowed ? CoverageLoss::Range : CoverageLoss::None;
+}
+
 const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType& group) {
     if (auto it = coverageLayouts_.find(&group); it != coverageLayouts_.end()) return it->second;
     if (!group.getArguments().empty() || group.getBaseGroup())
         unsupported(group.location, "covergroup constructor arguments or inheritance");
     // Options and bin values belong to the declaration even if its layout
     // is first needed while lowering a constructor in another scope.
-    const auto integer = [&](const ast::Expression& expr) {
-        ast::EvalContext context(group, ast::EvalFlags::SpecparamsAllowed);
-        const auto value = expr.eval(context);
-        if (!value.isInteger())
-            unsupported(expr.sourceRange.start(), "nonconstant integral covergroup value");
-        return value.integer();
-    };
+    const auto integer = [&](const ast::Expression& expr) { return coverageInteger(group, expr); };
     const auto number = [&](const ast::Expression& expr) {
         const auto value = integer(expr);
         const auto n = value.as<std::uint64_t>();
@@ -217,23 +256,15 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
             const auto& pointType = cp.getType();
             const auto width = pointType.getBitWidth();
             const bool pointSigned = pointType.isSigned();
+            item.width = width;
+            item.isSigned = pointSigned;
+            item.fourState = pointType.isFourState();
             bool declaredBins = false;
             std::vector<CoverageRange> excluded;
             // Every value a bin of the point names, for its default bins.
             std::vector<CoverageRange> declared;
             std::vector<const ast::CoverageBinSymbol*> defaults;
             const bool fourState = pointType.isFourState();
-            // A bin value as written, before its cast to the point's type
-            // (19.5.7); '0, '1, 'x and 'z fill the point (5.7.1).
-            const auto written = [&](const ast::Expression& e) {
-                const auto& raw = e.unwrapImplicitConversions();
-                auto value = integer(raw);
-                if (raw.kind != ast::ExpressionKind::UnbasedUnsizedIntegerLiteral) return value;
-                if (!value.hasUnknown()) return integer(e);
-                const bool z = exactlyEqual(value, SVInt::createFillZ(value.getBitWidth(), false));
-                return z ? SVInt::createFillZ(width, pointSigned)
-                         : SVInt::createFillX(width, pointSigned);
-            };
             const auto valueOf = [&](const SVInt& b, slang::SourceLocation at,
                                      std::vector<CoverageRange>& out) {
                 if (auto v = resolveCoverageValue(b, width, pointSigned, fourState)) {
@@ -270,26 +301,19 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                         warning(bin.location, "wildcard bin values outside the coverpoint type");
                     return;
                 }
-                if (!range) {
-                    valueOf(written(entry), entry.sourceRange.start(), out);
-                    return;
+                switch (coverageEntry(group, entry, width, pointSigned, fourState, out)) {
+                    case CoverageLoss::None: break;
+                    case CoverageLoss::Value:
+                        warning(entry.sourceRange.start(),
+                                "a coverage bin value that the coverpoint type does not hold "
+                                "takes no part (19.5.7)");
+                        break;
+                    case CoverageLoss::Range:
+                        warning(entry.sourceRange.start(),
+                                "only the values of a coverage bin range that the coverpoint "
+                                "type holds take part (19.5.7)");
+                        break;
                 }
-                // A $ bound is the lowest or highest value of the point's
-                // type (11.4.13, 19.5.1).
-                const auto boundOf = [&](const ast::Expression& e, bool highest) {
-                    if (e.unwrapImplicitConversions().kind == ast::ExpressionKind::UnboundedLiteral)
-                        return coverageTypeLimit(width, pointSigned, highest);
-                    return written(e);
-                };
-                bool narrowed = false;
-                auto held = resolveCoverageRange(boundOf(range->left(), false),
-                                                 boundOf(range->right(), true), width, pointSigned,
-                                                 narrowed);
-                if (narrowed)
-                    warning(entry.sourceRange.start(),
-                            "only the values of a coverage bin range that the coverpoint type "
-                            "holds take part (19.5.7)");
-                if (held) out.push_back(std::move(*held));
             };
             // The members of ranges in order, with repeats (19.5.1).
             const auto membersOf = [&](const ast::CoverageBinSymbol& bin,
@@ -393,6 +417,17 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                                                 regular ? std::string{} : std::string(bin.name),
                                                 guardIndex(bin.getIffExpr()),
                                                 {}};
+                proto.symbol = &bin;
+                const auto from = item.transitions.size();
+                // A cross reads the values of the last items (19.6.1).
+                const auto lastValues = [&] {
+                    for (auto t = from; t < item.transitions.size(); ++t)
+                        for (const auto& steps : item.transitions[t].alternatives) {
+                            const auto& set = item.sets[steps.back().set];
+                            auto& last = item.transitions[t].last;
+                            last.insert(last.end(), set.begin(), set.end());
+                        }
+                };
                 if (!regular || !bin.isArray) {
                     for (auto& alternative : alternatives) {
                         auto& steps = proto.alternatives.emplace_back();
@@ -400,6 +435,7 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                             steps.push_back({setIndex(std::move(s.ranges)), s.kind, s.min, s.max});
                     }
                     item.transitions.push_back(std::move(proto));
+                    lastValues();
                     return;
                 }
                 // A bin array has a bin for each sequence of values: each
@@ -443,6 +479,7 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                             steps.push_back({s, 0, 1, 1});
                     }
                 }
+                lastValues();
             };
             // A default bin (19.5.1) takes the known values outside the
             // values that the point's other bins declare.
@@ -590,7 +627,7 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                     continue;
                 }
                 if (!array) {
-                    if (!ranges.empty()) item.bins.push_back({std::move(ranges), iff});
+                    if (!ranges.empty()) item.bins.push_back({std::move(ranges), iff, &bin});
                     continue;
                 }
                 if (!size) {
@@ -599,7 +636,7 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                     std::unordered_set<SVInt> seen;
                     for (const auto& v : members)
                         if (seen.insert(v).second)
-                            item.bins.push_back({{{v, v, false, v.hasUnknown()}}, iff});
+                            item.bins.push_back({{{v, v, false, v.hasUnknown()}}, iff, &bin});
                     continue;
                 }
                 // A fixed bin array partitions the list with its repeats.
@@ -612,6 +649,7 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                 for (std::size_t i = 0; i < count; ++i) {
                     auto& values = item.bins.emplace_back();
                     values.guard = iff;
+                    values.symbol = &bin;
                     const auto end = i + 1 == count ? members.size() : (i + 1) * per;
                     for (auto j = i * per; j < end; ++j)
                         values.ranges.push_back(
@@ -627,20 +665,9 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                             "a default or transition bin of a coverpoint wider than 64 bits");
         } else if (symbol.kind == ast::SymbolKind::CoverCross) {
             const auto& cross = symbol.as<ast::CoverCrossSymbol>();
-            if (cross.targets.size() != 2) unsupported(cross.location, "cross of this arity");
-            for (const auto& body : cross.membersOfType<ast::CoverCrossBodySymbol>())
-                for (const auto& bin : body.membersOfType<ast::CoverageBinSymbol>())
-                    unsupported(bin.location, "explicit cross bins");
-            const auto index = [&](const ast::Symbol* target) {
-                auto it = std::find_if(layout.items.begin(), layout.items.end(),
-                                       [&](const auto& pt) { return pt.symbol == target; });
-                if (it == layout.items.end()) unsupported(cross.location, "forward cross target");
-                return static_cast<std::uint32_t>(it - layout.items.begin());
-            };
-            item.left = index(cross.targets[0]);
-            item.right = index(cross.targets[1]);
             options(&item, cross.options, pointMax);
             item.guard = cross.getIffExpr();
+            coverageCross(group, layout, item, cross);
         } else
             continue;
         layout.items.push_back(std::move(item));
@@ -670,6 +697,32 @@ Val Lowerer::lowerCoverageNew(const ast::NewCovergroupExpression& e) {
               item.threshold, item.weight, item.left, item.right})
             args.push_back(u32(n));
         if (layout.mergeInstances) args.push_back(u32(item.typeWeight));
+        if (item.left != UINT32_MAX) {
+            // The points of a cross of more than two, and its bins of its
+            // own as boxes of the points' bin ordinals.
+            if (!item.points.empty()) {
+                args.push_back(sir::Operand::str("cross points"));
+                args.push_back(u32(static_cast<std::uint32_t>(item.points.size())));
+                for (const auto p : item.points)
+                    args.push_back(u32(p));
+            }
+            for (const auto& bin : item.crossBins) {
+                const std::string_view marker = bin.marker;
+                args.push_back(sir::Operand::str(std::string(marker)));
+                if (marker == "illegal cross") args.push_back(sir::Operand::str(bin.name));
+                if (marker != "ignored cross") args.push_back(u32(bin.guard));
+                args.push_back(u32(static_cast<std::uint32_t>(bin.boxes.size())));
+                for (const auto& box : bin.boxes)
+                    for (const auto& ranges : box) {
+                        args.push_back(u32(static_cast<std::uint32_t>(ranges.size())));
+                        for (const auto& [lo, hi] : ranges) {
+                            args.push_back(u32(lo));
+                            args.push_back(u32(hi));
+                        }
+                    }
+            }
+            continue;
+        }
         if (!item.matchesValues() && item.sets.empty()) continue;
         // The bins the kernel matches (SIR_SPEC, "Functional covergroup
         // records in format 1").
@@ -875,7 +928,16 @@ std::optional<Val> Lowerer::lowerCoverageMethod(const ast::CallExpression& call)
         const auto guard = item.guard ? coerce(lowerCondition(*item.guard), sir::u2(1), sl)
                                       : constant(sir::u2(1), 1);
         ops.push_back(guard.op);
-        if (!item.expression) continue;
+        if (!item.expression) {
+            // The guards of a cross's bins of its own.
+            if (!item.guards.empty()) {
+                ops.push_back(sir::Operand::str("guards"));
+                ops.push_back(constant(sir::u2(32), item.guards.size()).op);
+                for (const auto* binGuard : item.guards)
+                    ops.push_back(coerce(lowerCondition(*binGuard), sir::u2(1), sl).op);
+            }
+            continue;
+        }
         const auto valueType = typeOf(*item.expression->type, sl);
         const bool kernelBins = item.matchesValues();
         const auto guards = static_cast<std::uint32_t>(item.guards.size());

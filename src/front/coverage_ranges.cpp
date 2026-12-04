@@ -70,6 +70,84 @@ void subtractPattern(const SVInt& input, const SVInt& excluded, std::vector<SVIn
 }
 }  // namespace
 
+bool coverageRangesIntersect(std::span<const CoverageRange> x, std::span<const CoverageRange> y) {
+    for (const auto& a : x)
+        for (const auto& b : y)
+            if (a.exact && b.exact && exactlyEqual(a.low, b.low)) return true;
+    std::vector<SVInt> px, py;
+    for (const auto& r : x)
+        if (!r.exact) appendPatterns(r, px);
+    for (const auto& r : y)
+        if (!r.exact) appendPatterns(r, py);
+    // Two patterns share a value unless a bit fixed in both differs.
+    const auto overlap = [](const SVInt& a, const SVInt& b) {
+        const auto width = static_cast<std::int32_t>(a.getBitWidth());
+        for (std::int32_t bit = 0; bit < width; ++bit) {
+            const auto u = a[bit], v = b[bit];
+            if (!u.isUnknown() && !v.isUnknown() && bool(u) != bool(v)) return false;
+        }
+        return true;
+    };
+    return std::ranges::any_of(px, [&](const SVInt& a) {
+        return std::ranges::any_of(py, [&](const SVInt& b) { return overlap(a, b); });
+    });
+}
+
+std::optional<std::vector<SVInt>> coverageMembers(std::span<const CoverageRange> ranges,
+                                                  std::size_t limit) {
+    std::vector<std::uint64_t> known;
+    std::vector<SVInt> unknown;
+    std::uint32_t width = 0;
+    bool isSigned = false;
+    const auto add = [&](const SVInt& v) {
+        width = v.getBitWidth();
+        isSigned = v.isSigned();
+        auto u = v;
+        u.setSigned(false);
+        known.push_back(u.as<std::uint64_t>().value_or(0));
+        if (known.size() <= 2 * limit + 64) return true;
+        std::ranges::sort(known);
+        known.erase(std::unique(known.begin(), known.end()), known.end());
+        return known.size() <= limit;
+    };
+    for (const auto& range : ranges) {
+        if (range.low.getBitWidth() > 64) return std::nullopt;
+        if (range.exact) {
+            if (std::ranges::none_of(unknown,
+                                     [&](const SVInt& v) { return exactlyEqual(v, range.low); }))
+                unknown.push_back(range.low);
+            if (unknown.size() > limit) return std::nullopt;
+            continue;
+        }
+        std::vector<SVInt> patterns;
+        appendPatterns(range, patterns);
+        for (const auto& pattern : patterns) {
+            std::vector<std::int32_t> free;
+            for (std::int32_t bit = 0; bit < static_cast<std::int32_t>(pattern.getBitWidth());
+                 ++bit)
+                if (pattern[bit].isUnknown()) free.push_back(bit);
+            if (free.size() >= 63 || (std::uint64_t{1} << free.size()) > limit) return std::nullopt;
+            for (std::uint64_t n = 0; n < (std::uint64_t{1} << free.size()); ++n) {
+                auto v = pattern;
+                for (std::size_t k = 0; k < free.size(); ++k)
+                    v.set(free[k], free[k], SVInt(slang::logic_t((n >> k) & 1U)));
+                if (!add(v)) return std::nullopt;
+            }
+        }
+    }
+    // Increasing order of the type: flipping the sign bit orders signed values.
+    const auto bias = isSigned && width ? std::uint64_t{1} << (width - 1) : 0;
+    std::ranges::sort(known, {}, [&](std::uint64_t v) { return v ^ bias; });
+    known.erase(std::unique(known.begin(), known.end()), known.end());
+    if (known.size() + unknown.size() > limit) return std::nullopt;
+    std::vector<SVInt> out;
+    out.reserve(known.size() + unknown.size());
+    for (const auto v : known)
+        out.emplace_back(width, v, isSigned);
+    out.insert(out.end(), unknown.begin(), unknown.end());
+    return out;
+}
+
 void excludeCoverageValues(std::vector<CoverageBin>& bins,
                            std::span<const CoverageRange> excluded) {
     if (excluded.empty()) return;

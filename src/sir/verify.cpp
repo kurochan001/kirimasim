@@ -1707,6 +1707,42 @@ private:
         return subject;
     }
 
+    /// The number of tuples of a cross whose points are the earlier items
+    /// with `regularBins`, or nothing if its points or the boxes of its bins
+    /// are invalid or a cross with bins of its own has too many tuples.
+    static std::optional<std::uint64_t>
+    crossTuples(const CoverageItemGroups& groups, std::uint32_t left, std::uint32_t right,
+                const std::vector<std::optional<std::uint32_t>>& regularBins) {
+        std::vector<std::uint32_t> points{left, right};
+        if (!groups.crossPoints.empty()) {
+            if (groups.crossPoints[0] != left || groups.crossPoints[1] != right) return {};
+            points = groups.crossPoints;
+        }
+        std::uint64_t product = 1;
+        std::vector<std::uint32_t> sizes;
+        sizes.reserve(points.size());
+        for (std::size_t k = 0; k < points.size(); ++k) {
+            const auto p = points[k];
+            if (p >= regularBins.size() ||
+                std::find(points.begin(), points.begin() + k, p) != points.begin() + k)
+                return {};
+            const auto& bins = regularBins[p];
+            if (!bins) return {};
+            sizes.push_back(*bins);
+            product *= *bins;
+            if (product > UINT32_MAX) return {};
+        }
+        if (!groups.crossBins.empty() && product > kCoverageCrossTuples) return {};
+        for (const auto& bin : groups.crossBins)
+            for (const auto& box : bin.boxes) {
+                if (box.size() != points.size()) return {};
+                for (std::size_t k = 0; k < box.size(); ++k)
+                    for (const auto& range : box[k])
+                        if (range.second >= sizes[k]) return {};
+            }
+        return product;
+    }
+
     const char* coverageGroupsError(const CoverageItemGroups& groups) const {
         const char* why = nullptr;
         Type subject = voidType();
@@ -3788,15 +3824,20 @@ private:
                             const auto& groups = record.groups;
                             const auto counted = bins + std::uint64_t{groups.counted()};
                             if (left == UINT32_MAX && right == UINT32_MAX) {
-                                if (const auto* error = coverageGroupsError(groups)) bad(error);
+                                if (!groups.crossPoints.empty() || !groups.crossBins.empty())
+                                    bad("cross bins need a cross");
+                                else if (const auto* error = coverageGroupsError(groups))
+                                    bad(error);
                                 totalBins += counted + groups.defaultCounters();
-                            } else if (left < regularBins.size() && right < regularBins.size() &&
-                                       left != right && regularBins[left] && regularBins[right] &&
-                                       bins == 0 && groups.empty())
-                                totalBins +=
-                                    std::uint64_t{*regularBins[left]} * *regularBins[right];
-                            else
+                            } else if (const auto product =
+                                           crossTuples(groups, left, right, regularBins);
+                                       product && bins == 0 && groups.sets.empty() &&
+                                       groups.transitions.empty() && groups.defaults.empty()) {
+                                // At most one counter per bin of its own and per tuple.
+                                totalBins += *product + groups.crossBins.size();
+                            } else {
                                 bad("invalid coverage bins or cross targets");
+                            }
                             if (totalBins > UINT32_MAX || counted > UINT32_MAX)
                                 bad("coverage definition exceeds bin limit");
                             regularBins.push_back(
@@ -3827,6 +3868,20 @@ private:
                             for (std::size_t j = 0; j < *count; ++j)
                                 if (!val(i++, u2(1))) bad("coverage bin match needs one bit");
                             while (i < ops.size() && ops[i].kind == Operand::Kind::Text) {
+                                if (ops[i].text == "guards") {
+                                    // The guards of a cross's bins.
+                                    const auto guards = u32(i + 1);
+                                    if (!guards || *guards > ops.size() - i - 2) {
+                                        bad("invalid coverage cross guards");
+                                        i = ops.size();
+                                        break;
+                                    }
+                                    for (std::uint32_t g = 0; g < *guards; ++g)
+                                        if (!val(i + 2 + g, u2(1)))
+                                            bad("coverage bin guard needs one bit");
+                                    i += 2 + *guards;
+                                    break;
+                                }
                                 if (ops[i].text == "value") {
                                     // The sampled value and the guards of the bins
                                     // the kernel matches.

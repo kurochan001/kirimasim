@@ -786,6 +786,10 @@ public:
             std::string name;
             std::uint32_t guard = UINT32_MAX;
             std::vector<std::vector<Step>> alternatives;
+            /// The bins declaration, and the values of the last items, which a
+            /// cross's binsof reads (19.6.1).
+            const ast::Symbol* symbol = nullptr;
+            std::vector<CoverageRange> last;
         };
         struct Default {
             const char* marker = "default bin";
@@ -797,6 +801,20 @@ public:
         std::vector<Transition> transitions;
         std::vector<Default> defaults;
         std::vector<const ast::Expression*> guards;
+        /// A coverpoint's type: the values its bins hold (19.5.7).
+        std::uint32_t width = 0;
+        bool isSigned = false, fourState = false;
+        /// A cross of more than two points: all of them, `left` and `right`
+        /// first. Its bins of its own, as boxes of the points' bin ordinals.
+        std::vector<std::uint32_t> points;
+        using Box = std::vector<std::vector<std::pair<std::uint32_t, std::uint32_t>>>;
+        struct CrossBin {
+            const char* marker = "cross bin";
+            std::string name;
+            std::uint32_t guard = UINT32_MAX;
+            std::vector<Box> boxes;
+        };
+        std::vector<CrossBin> crossBins;
         bool matchesValues() const { return !transitions.empty() || !defaults.empty(); }
     };
     struct CoverageLayout {
@@ -807,6 +825,19 @@ public:
     std::map<const ast::CovergroupType*, CoverageLayout> coverageLayouts_;
     void automaticCoverageBins(CoveragePoint& point, const ast::CoverpointSymbol& symbol,
                                std::uint32_t maximum);
+    /// A constant integral value of a covergroup declaration.
+    slang::SVInt coverageInteger(const ast::CovergroupType& group, const ast::Expression& e);
+    /// What part of a bin value or range a point's type does not hold (19.5.7).
+    enum class CoverageLoss : std::uint8_t { None, Value, Range };
+    /// Appends the values that a value, or a range without tolerance, of a
+    /// bins declaration or an intersect list gives a point of this type
+    /// (19.5.7; a `$` bound is a limit of the type, 11.4.13).
+    CoverageLoss coverageEntry(const ast::CovergroupType& group, const ast::Expression& entry,
+                               std::uint32_t width, bool isSigned, bool fourState,
+                               std::vector<CoverageRange>& out);
+    /// The points of a cross and its bins of its own (19.6.1 to 19.6.3).
+    void coverageCross(const ast::CovergroupType& group, const CoverageLayout& layout,
+                       CoveragePoint& item, const ast::CoverCrossSymbol& cross);
     const CoverageLayout& coverageLayout(const ast::CovergroupType& group);
     void appendCoverageRanges(std::vector<sir::Operand>& out,
                               const std::vector<CoverageRange>& ranges, sir::Type type,

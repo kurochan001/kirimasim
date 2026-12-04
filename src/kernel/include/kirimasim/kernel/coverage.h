@@ -9,6 +9,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "kirimasim/kernel/w4.h"
@@ -68,8 +69,26 @@ struct CoverageDefault {
     bool operator==(const CoverageDefault&) const = default;
 };
 
-/// A regular coverpoint or two-way cross, in declaration order. A cross
-/// refers to two earlier coverpoints. Its bin order is left-major.
+/// A bin of a cross (19.6.1): tuples of bins of its points, as boxes. A box
+/// takes, for each point of the cross in order, the bins whose ordinals lie
+/// in its inclusive ranges. An ignored bin removes its tuples from every bin
+/// of the cross (19.6.2); an illegal one also makes a sample of them a
+/// run-time error (19.6.3).
+struct CoverageCrossBin {
+    enum class Role : std::uint8_t { Counted, Ignored, Illegal };
+    using Ranges = std::vector<std::pair<std::uint32_t, std::uint32_t>>;
+    Role role = Role::Counted;
+    std::string name;
+    std::uint32_t guard = UINT32_MAX;  ///< An index of CoverageSample::guards, or none.
+    std::vector<std::vector<Ranges>> boxes;
+    bool operator==(const CoverageCrossBin&) const = default;
+};
+
+/// A regular coverpoint or a cross, in declaration order. A cross refers to
+/// two or more earlier coverpoints. Without bins of its own it has one bin
+/// per tuple of their bins, the first point most significant; with them,
+/// its counted bins in order and then one bin per tuple that none of its
+/// bins selects (ASSERTION_COVERAGE_SPEC, "Crosses of P5.5").
 struct CoverageItem {
     /// The bins that enter coverage: a point's value bins, then its counted
     /// transition bins. Its default counters follow them.
@@ -77,7 +96,8 @@ struct CoverageItem {
     std::uint32_t threshold = 1;
     std::uint32_t weight = 1;
     struct Cross {
-        std::uint32_t left, right;
+        std::vector<std::uint32_t> points;
+        std::vector<CoverageCrossBin> bins;
         bool operator==(const Cross&) const = default;
     };
     std::optional<Cross> cross;
@@ -131,6 +151,9 @@ public:
     using Type = std::uint32_t;
     using Handle = std::uint64_t;  // Zero is the null covergroup handle.
     using Site = std::array<std::uint32_t, 4>;
+    /// The most tuples of a cross with bins of its own (ASSERTION_COVERAGE_SPEC,
+    /// "Crosses of P5.5").
+    static constexpr std::uint64_t kCrossTuples = std::uint64_t{1} << 20;
     struct View {
         std::array<std::uint64_t, 5> id;
         std::string_view name;
@@ -164,6 +187,14 @@ public:
     std::span<const std::uint64_t> hits(Handle) const;
 
 private:
+    /// The bins each tuple of a cross with bins of its own takes: `start`
+    /// has one entry per tuple and one more, into `entries`, which hold a
+    /// counter, or kIllegal and the index of an illegal bin of the cross.
+    struct CrossTable {
+        static constexpr std::uint32_t kIllegal = 0x80000000U;
+        std::vector<std::uint32_t> start, entries;
+        std::vector<std::uint32_t> guard;  ///< The guard of each counter.
+    };
     struct Definition {
         std::optional<Declaration> declaration;
         Site site{};
@@ -171,7 +202,10 @@ private:
         std::uint64_t constructed = 0;
         std::vector<CoverageItem> items;
         std::vector<std::uint32_t> offsets;
+        std::vector<CrossTable> crosses;  ///< One per item; empty unless needed.
     };
+    static bool buildCrossTable(const CoverageItem::Cross& cross, std::uint32_t guards,
+                                std::span<const CoverageItem> items, CrossTable& table);
     /// A live attempt of a transition: in step `step` of an alternative,
     /// after `count` occurrences, with its latest start and whether an
     /// attempt older than the current sample reaches it.
@@ -202,6 +236,7 @@ private:
     Advance advance(const CoverageTransition&, std::vector<Position>& live,
                     std::span<const std::uint8_t> sets, std::uint64_t index);
     std::vector<std::vector<std::uint32_t>> hitScratch_, defaultScratch_;
+    std::vector<std::uint32_t> tupleScratch_;
     std::vector<std::uint8_t> setScratch_;
     std::vector<Advance> advanceScratch_;
     std::vector<Position> positionScratch_;

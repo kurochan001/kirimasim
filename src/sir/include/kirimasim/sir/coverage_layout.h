@@ -8,11 +8,16 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "kirimasim/sir/design.h"
 
 namespace kirimasim::sir {
+
+/// The most tuples of a cross with bins of its own (ASSERTION_COVERAGE_SPEC,
+/// "Crosses of P5.5"); the kernel takes the same limit.
+inline constexpr std::uint64_t kCoverageCrossTuples = std::uint64_t{1} << 20;
 
 /// An untyped constructor begins with an item label. A typed constructor
 /// has two leading constants, with a third flags constant for merged types.
@@ -63,9 +68,20 @@ struct CoverageItemGroups {
         /// declare. Array: one list per bin.
         std::vector<CoverageRangeList> sets;
     };
+    /// A bin of a cross: boxes of tuples, each with, for each point of the
+    /// cross, inclusive ranges of the point's bin ordinals.
+    struct CrossBin {
+        Role role = Role::Counted;
+        std::string name;
+        std::uint32_t guard = UINT32_MAX;
+        std::vector<std::vector<std::vector<std::pair<std::uint32_t, std::uint32_t>>>> boxes;
+    };
     std::vector<CoverageRangeList> sets;
     std::vector<Transition> transitions;
     std::vector<Default> defaults;
+    /// The points of a cross of more than two; empty for the two fixed fields.
+    std::vector<std::uint32_t> crossPoints;
+    std::vector<CrossBin> crossBins;
     std::uint32_t guards = 0;  ///< One more than the largest guard index.
     std::uint32_t counted() const {
         std::uint32_t n = 0;
@@ -81,7 +97,10 @@ struct CoverageItemGroups {
                                                   : 1;
         return n;
     }
-    bool empty() const { return sets.empty() && transitions.empty() && defaults.empty(); }
+    bool empty() const {
+        return sets.empty() && transitions.empty() && defaults.empty() && crossPoints.empty() &&
+               crossBins.empty();
+    }
 };
 
 inline bool isCoverageGroupMarker(const Operand& op) {
@@ -220,6 +239,42 @@ std::optional<std::size_t> parseCoverageItemGroups(std::span<const Operand> ops,
             auto& d = out.defaults.emplace_back();
             d.kind = DefaultKind::Sequence;
             ok = guard(d.guard);
+        } else if (marker == "cross points") {
+            const auto count = number().value_or(0);
+            ok = out.crossPoints.empty() && out.crossBins.empty() && count > 2 && count <= 64 &&
+                 count <= ops.size() - at;
+            for (std::uint32_t k = 0; ok && k < count; ++k) {
+                const auto point = number();
+                ok = point.has_value();
+                if (ok) out.crossPoints.push_back(*point);
+            }
+        } else if (marker == "cross bin" || marker == "ignored cross" ||
+                   marker == "illegal cross") {
+            auto& b = out.crossBins.emplace_back();
+            b.role = marker == "cross bin"       ? Role::Counted
+                     : marker == "ignored cross" ? Role::Ignored
+                                                 : Role::Illegal;
+            if (b.role == Role::Illegal) {
+                ok =
+                    at < ops.size() && ops[at].kind == Operand::Kind::Text && !ops[at].text.empty();
+                if (ok) b.name = ops[at++].text;
+            }
+            ok = ok && (b.role == Role::Ignored || guard(b.guard));
+            const std::size_t arity = out.crossPoints.empty() ? 2 : out.crossPoints.size();
+            const auto boxes = ok ? number().value_or(UINT32_MAX) : UINT32_MAX;
+            ok = ok && boxes <= ops.size() - at;
+            for (std::uint32_t x = 0; ok && x < boxes; ++x) {
+                auto& box = b.boxes.emplace_back(arity);
+                for (auto& list : box) {
+                    const auto ranges = number().value_or(UINT32_MAX);
+                    ok = ok && ranges <= (ops.size() - at) / 2;
+                    for (std::uint32_t r = 0; ok && r < ranges; ++r) {
+                        const auto lo = number(), hi = number();
+                        ok = lo && hi && *lo <= *hi;
+                        if (ok) list.emplace_back(*lo, *hi);
+                    }
+                }
+            }
         } else {
             ok = false;
         }

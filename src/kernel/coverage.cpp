@@ -52,6 +52,105 @@ std::uint32_t CoverageItem::defaultCounters() const {
     return static_cast<std::uint32_t>(std::min<std::uint64_t>(n, UINT32_MAX));
 }
 
+bool Coverage::buildCrossTable(const CoverageItem::Cross& cross, std::uint32_t guards,
+                               std::span<const CoverageItem> items, CrossTable& table) {
+    const auto& points = cross.points;
+    std::vector<std::uint32_t> radix;
+    radix.reserve(points.size());
+    std::uint32_t tuples = 1;
+    for (const auto p : points) {
+        radix.push_back(items[p].bins);
+        tuples *= items[p].bins;
+    }
+    // Calls f with each tuple of a box, as its index; false if the box does
+    // not fit the points.
+    const auto forEach = [&](const std::vector<CoverageCrossBin::Ranges>& box, auto f) {
+        if (box.size() != points.size()) return false;
+        for (std::size_t k = 0; k < box.size(); ++k)
+            for (const auto& [lo, hi] : box[k])
+                if (lo > hi || hi >= radix[k]) return false;
+        std::vector<std::uint32_t> values;
+        std::vector<std::size_t> range(box.size(), 0);
+        for (const auto& ranges : box) {
+            if (ranges.empty()) return true;
+            values.push_back(ranges.front().first);
+        }
+        while (true) {
+            std::uint32_t index = 0;
+            for (std::size_t k = 0; k < values.size(); ++k)
+                index = index * radix[k] + values[k];
+            f(index);
+            // The next tuple, the last point fastest.
+            std::size_t k = values.size();
+            while (k-- > 0) {
+                if (values[k] < box[k][range[k]].second) {
+                    ++values[k];
+                    break;
+                }
+                if (range[k] + 1 < box[k].size()) {
+                    values[k] = box[k][++range[k]].first;
+                    break;
+                }
+                range[k] = 0;
+                values[k] = box[k][0].first;
+            }
+            if (k == SIZE_MAX) return true;
+        }
+    };
+    enum : std::uint8_t { kSelected = 1, kIgnored = 2, kIllegal = 4 };
+    std::vector<std::uint8_t> state(tuples, 0);
+    for (const auto& bin : cross.bins) {
+        if ((bin.guard != UINT32_MAX && bin.guard >= guards) ||
+            (bin.role == CoverageCrossBin::Role::Ignored && bin.guard != UINT32_MAX) ||
+            (bin.role == CoverageCrossBin::Role::Illegal) == bin.name.empty())
+            return false;
+        const std::uint8_t mark = bin.role == CoverageCrossBin::Role::Counted   ? kSelected
+                                  : bin.role == CoverageCrossBin::Role::Ignored ? kIgnored
+                                                                                : kIllegal;
+        for (const auto& box : bin.boxes)
+            if (!forEach(box, [&](std::uint32_t t) { state[t] |= mark; })) return false;
+    }
+    // Pairs of a tuple and an entry; a counted bin takes the tuples that are
+    // neither ignored nor illegal, and an empty one has no counter (19.6.2).
+    std::vector<std::pair<std::uint32_t, std::uint32_t>> pairs;
+    std::vector<std::uint32_t> members;
+    for (const auto& bin : cross.bins) {
+        if (bin.role != CoverageCrossBin::Role::Counted) continue;
+        members.clear();
+        for (const auto& box : bin.boxes)
+            forEach(box, [&](std::uint32_t t) {
+                if (!(state[t] & (kIgnored | kIllegal))) members.push_back(t);
+            });
+        if (members.empty()) continue;
+        const auto counter = static_cast<std::uint32_t>(table.guard.size());
+        table.guard.push_back(bin.guard);
+        for (const auto t : members)
+            pairs.emplace_back(t, counter);
+    }
+    // One automatic bin for each other tuple (19.6.1).
+    for (std::uint32_t t = 0; t < tuples; ++t)
+        if (!state[t]) {
+            pairs.emplace_back(t, static_cast<std::uint32_t>(table.guard.size()));
+            table.guard.push_back(UINT32_MAX);
+        }
+    for (std::uint32_t b = 0; b < cross.bins.size(); ++b)
+        if (cross.bins[b].role == CoverageCrossBin::Role::Illegal)
+            for (const auto& box : cross.bins[b].boxes)
+                forEach(box,
+                        [&](std::uint32_t t) { pairs.emplace_back(t, CrossTable::kIllegal | b); });
+    std::ranges::sort(pairs);
+    pairs.erase(std::unique(pairs.begin(), pairs.end()), pairs.end());
+    table.start.assign(tuples + std::size_t{1}, 0);
+    table.entries.reserve(pairs.size());
+    for (const auto& [t, entry] : pairs) {
+        ++table.start[t + std::size_t{1}];
+        table.entries.push_back(entry);
+    }
+    for (std::size_t t = 0; t < tuples; ++t)
+        table.start[t + 1] += table.start[t];
+    return true;
+}
+
 std::optional<Coverage::Type> Coverage::define(std::vector<CoverageItem> items, Site site,
                                                std::string name,
                                                std::optional<Declaration> declaration) {
@@ -61,14 +160,29 @@ std::optional<Coverage::Type> Coverage::define(std::vector<CoverageItem> items, 
     for (std::size_t i = 0; i < items.size(); ++i) {
         auto& item = items[i];
         if (item.threshold == 0) return {};
+        auto& table = descriptor.crosses.emplace_back();
         if (item.cross) {
-            const auto [left, right] = *item.cross;
-            if (left >= i || right >= i || left == right || items[left].cross ||
-                items[right].cross || item.matchesValues() || !item.sets.empty())
+            const auto& points = item.cross->points;
+            if (points.size() < 2 || item.matchesValues() || !item.sets.empty()) return {};
+            std::uint64_t product = 1;
+            for (std::size_t k = 0; k < points.size(); ++k) {
+                const auto p = points[k];
+                if (p >= i || items[p].cross ||
+                    std::find(points.begin(), points.begin() + k, p) != points.begin() + k)
+                    return {};
+                product *= items[p].bins;
+                if (product > UINT32_MAX) return {};
+            }
+            if (item.cross->bins.empty()) {
+                if (item.guards) return {};
+                item.bins = static_cast<std::uint32_t>(product);
+            } else if (product > kCrossTuples ||
+                       !buildCrossTable(*item.cross, item.guards, std::span(items).first(i),
+                                        table)) {
                 return {};
-            const auto product = std::uint64_t{items[left].bins} * items[right].bins;
-            if (product > UINT32_MAX) return {};
-            item.bins = static_cast<std::uint32_t>(product);
+            } else {
+                item.bins = static_cast<std::uint32_t>(table.guard.size());
+            }
         }
         if (item.countedTransitions() > item.bins) return {};
         // Every step names a set, and every guard index is below the count.
@@ -237,7 +351,9 @@ CoverageOutcome Coverage::sample(Handle h, std::span<const CoverageSample> input
         const auto& item = type.items[i];
         const auto hits = inputs[i].hits;
         const auto values = item.bins - item.countedTransitions();
-        if (item.cross && !hits.empty()) return invalid;
+        if (item.cross &&
+            (!hits.empty() || (inputs[i].enabled && inputs[i].guards.size() != item.guards)))
+            return invalid;
         for (std::size_t j = 0; j < hits.size(); ++j)
             if (hits[j] >= values || (j != 0 && hits[j - 1] >= hits[j])) return invalid;
         // The sampled value has the type of the bins' bounds, if they have any.
@@ -326,25 +442,63 @@ CoverageOutcome Coverage::sample(Handle h, std::span<const CoverageSample> input
         }
         point.previous = true;
     }
+    // A cross takes the tuples of its points' bins that the sample hits
+    // when every point is sampled (19.6); each bin counts once.
+    for (std::size_t i = 0; i < inputs.size(); ++i) {
+        const auto& item = type.items[i];
+        if (!item.cross || !inputs[i].enabled) continue;
+        auto& counters = hitScratch_[i];
+        counters.clear();
+        const auto& points = item.cross->points;
+        if (!std::ranges::all_of(points, [&](std::uint32_t p) { return inputs[p].enabled; }))
+            continue;
+        const auto& table = type.crosses[i];
+        const auto guard = [&](std::uint32_t g) {
+            return g == UINT32_MAX || inputs[i].guards[g] != 0;
+        };
+        auto& at = tupleScratch_;
+        at.assign(points.size(), 0);
+        if (std::ranges::any_of(points, [&](std::uint32_t p) { return hitScratch_[p].empty(); }))
+            continue;
+        while (true) {
+            std::uint32_t tuple = 0;
+            for (std::size_t k = 0; k < points.size(); ++k)
+                tuple = tuple * type.items[points[k]].bins + hitScratch_[points[k]][at[k]];
+            if (table.start.empty()) {
+                counters.push_back(tuple);
+            } else {
+                for (auto e = table.start[tuple]; e < table.start[tuple + 1]; ++e) {
+                    const auto entry = table.entries[e];
+                    if (entry & CrossTable::kIllegal) {
+                        const auto& bin = item.cross->bins[entry & ~CrossTable::kIllegal];
+                        if (!illegal && guard(bin.guard)) {
+                            illegal = &bin.name;
+                            illegalItem = i;
+                        }
+                    } else if (guard(table.guard[entry])) {
+                        counters.push_back(entry);
+                    }
+                }
+            }
+            std::size_t k = points.size();
+            while (k-- > 0) {
+                if (++at[k] < hitScratch_[points[k]].size()) break;
+                at[k] = 0;
+            }
+            if (k == SIZE_MAX) break;
+        }
+        std::ranges::sort(counters);
+        counters.erase(std::unique(counters.begin(), counters.end()), counters.end());
+    }
     if (illegal) return {true, illegal, illegalItem};
     const auto visit = [&](auto func) {
         for (std::size_t i = 0; i < inputs.size(); ++i) {
             if (!inputs[i].enabled) continue;
-            const auto& item = type.items[i];
             const auto offset = type.offsets[i];
-            if (!item.cross) {
-                for (const auto bin : hitScratch_[i])
-                    if (!func(inst.counts[offset + bin])) return false;
-                for (const auto bin : defaultScratch_[i])
-                    if (!func(inst.counts[offset + bin])) return false;
-            } else {
-                const auto [left, right] = *item.cross;
-                if (!inputs[left].enabled || !inputs[right].enabled) continue;
-                for (const auto a : hitScratch_[left])
-                    for (const auto b : hitScratch_[right])
-                        if (!func(inst.counts[offset + a * type.items[right].bins + b]))
-                            return false;
-            }
+            for (const auto bin : hitScratch_[i])
+                if (!func(inst.counts[offset + bin])) return false;
+            for (const auto bin : defaultScratch_[i])
+                if (!func(inst.counts[offset + bin])) return false;
         }
         return true;
     };
