@@ -359,6 +359,7 @@ def check_severity_exit(exe):
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--kirimasim", required=True, help="path to the kirimasim executable")
+    ap.add_argument("--dpi-library", type=Path, help="scalar DPI-C test library")
     ap.add_argument("--fst-reader", help="path to the test-only FST decoder")
     ap.add_argument("--slot-event-default", action="store_true",
                     help="only run a loop to the default of --max-slot-events, which takes "
@@ -551,7 +552,17 @@ endmodule''')
     accepted = set(UNSUPPORTED_MATRIX.with_suffix(".accepted").read_text(encoding="utf-8").splitlines())
     for sv in sorted(UNSUPPORTED_MATRIX.glob("*.sv")):
         rel = str(sv.relative_to(HERE))
-        proc = bounded_run.run([args.kirimasim, rel], cwd=HERE)
+        dpi = sv.stem.startswith("dpi_") and sv.stem in accepted and sv.stem != "dpi_uncalled"
+        if dpi and not args.dpi_library:
+            # The configuration without the native call adapter still lowers imports.
+            proc = bounded_run.run([args.kirimasim, "--dump-sir=1", rel], cwd=HERE)
+            if proc.returncode or "$dpi.call" not in proc.stdout:
+                print(f"FAIL: lower {rel} without DPI library: {proc.stderr}", file=sys.stderr)
+                failures += 1
+            accepted.remove(sv.stem)
+            continue
+        flags = ["-sv_lib", str(args.dpi_library.resolve().with_suffix(""))] if dpi else []
+        proc = bounded_run.run([args.kirimasim, *flags, rel], cwd=HERE)
         diagnostics = [line for line in proc.stderr.splitlines() if not line.startswith("kirimasim: info:")]
         implemented = sv.stem in accepted
         if implemented:

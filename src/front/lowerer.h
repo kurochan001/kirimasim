@@ -1598,6 +1598,9 @@ private:
     /// Whether s is a DPI-C import, which is not implemented yet (P4,
     /// 35.5): one is reported at its declaration, once, whether it is
     /// called or not (CLI.md 5), and never lowered to a body.
+    static std::string dpiSignature(const ast::SubroutineSymbol& sub);
+    Val lowerDpiCall(const ast::CallExpression& call, const ast::SubroutineSymbol& sub,
+                     std::string signature);
     bool reportDpiImport(const ast::Symbol& s);
     /// The rows of the packages and compilation units that hold variables,
     /// nets or subroutines, in source order, with their slots and static

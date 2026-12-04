@@ -1593,7 +1593,8 @@ std::optional<sir::InstanceId> Lowerer::rowOf(const ast::Symbol& s) {
 
 bool Lowerer::reportDpiImport(const ast::Symbol& s) {
     if (s.kind != ast::SymbolKind::Subroutine ||
-        !s.as<ast::SubroutineSymbol>().flags.has(ast::MethodFlags::DPIImport))
+        !s.as<ast::SubroutineSymbol>().flags.has(ast::MethodFlags::DPIImport) ||
+        !dpiSignature(s.as<ast::SubroutineSymbol>()).empty())
         return false;
     report(s.location, "DPI-C import '" + std::string(s.name) + "'");
     return true;

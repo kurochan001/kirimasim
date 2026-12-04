@@ -58,6 +58,7 @@ KIRIMASIM_TASK_SIGNATURE(CoveragePercent, Real, Special)
 KIRIMASIM_TASK_SIGNATURE(CoverageCount, Int, Special)
 KIRIMASIM_TASK_SIGNATURE(CoverageTypePercent, Real, Special)
 KIRIMASIM_TASK_SIGNATURE(CoverageTypeCount, Int, Special)
+KIRIMASIM_TASK_SIGNATURE(DpiCall, Void, Special) // Checked against its own signature.
 KIRIMASIM_TASK_SIGNATURE(ForeignCall, Foreign, Special)
 KIRIMASIM_TASK_SIGNATURE(SFormatRuntimePattern, StringOrBits, Special)
 KIRIMASIM_TASK_SIGNATURE(SFormatRuntimeStrength, StringOrBits, Special)

@@ -20,6 +20,7 @@
 #include "kirimasim/kernel/context.h"
 #include "kirimasim/kernel/run_policy.h"
 #include "kirimasim/sir/design.h"
+#include "kirimasim/vm/dpi.h"
 
 namespace kirimasim::solver_adapter {
 class Solver;
@@ -112,6 +113,7 @@ struct RunOptions {
     /// two-stage boundary): randomize() beyond UNSPECIFIED_BEHAVIOR.md K7's
     /// bound asks it whether partial choices can be completed. Null otherwise.
     solver_adapter::Solver* solver = nullptr;
+    DpiImports* dpi = nullptr;
     /// --randomize-fail=error: a randomize() whose constraints cannot be met
     /// ends the process as a run-time error of the design, instead of the
     /// warning kirima-randomize-failed (CLI.md 2.3; UNSPECIFIED_BEHAVIOR.md K5).

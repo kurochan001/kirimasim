@@ -51,6 +51,9 @@
 #include "kirimasim/solver_adapter/bitvector.h"
 #endif
 #include "dpi_loader.h"
+#ifdef KIRIMASIM_WITH_DPI
+#include "dpi_call.h"
+#endif
 #include "native_model.h"
 #include "race_files.h"
 #include "race_trace.h"
@@ -956,6 +959,10 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
     limits.maxProcs = o.maxProcs;
     context.scheduler().setLimits(limits);
     kirimasim::vm::RunOptions run;
+#ifdef KIRIMASIM_WITH_DPI
+    kirimasim::driver::DpiCalls imports(dpi);
+    run.dpi = &imports;
+#endif
     std::vector<kirimasim::vm::ProcessTierCounts> tierCounts;
     if (!o.tierReport.empty()) {
         tierCounts.resize(d.processes.size());

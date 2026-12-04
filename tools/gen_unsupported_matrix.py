@@ -50,8 +50,18 @@ ACCEPTED = {"specify_path", "display_p", "port_inout_part", "net_port_meet_width
             "array_slice", "output_array_slice", "randsequence", "process_variable",
             "stream_into_string", "unpack_into_string",
             "semaphore_variable"}
+# Former unsupported imports that the CLI runs against its scalar C fixture.
+DPI_ACCEPTED = {"dpi_called_first", "dpi_c_name", "dpi_generate", "dpi_int_function",
+                "dpi_interface", "dpi_package", "dpi_pure", "dpi_two_instances",
+                "dpi_uncalled", "dpi_unit", "dpi_void_function"}
+ACCEPTED.update(DPI_ACCEPTED)
 # The standard output of accepted inputs that print (unsupported_matrix/<name>.expected).
-EXPECTED = {"automatic_in_fork": "5\n"}
+EXPECTED = {
+    "automatic_in_fork": "5\n", "dpi_called_first": "early\n", "dpi_c_name": "13\n",
+    "dpi_generate": "inner\n", "dpi_int_function": "2\n", "dpi_interface": "poke\n",
+    "dpi_package": "-7 -7\n", "dpi_two_instances": "each\neach\n", "dpi_uncalled": "ran\n",
+    "dpi_unit": "unit_level\n", "dpi_void_function": "41\n",
+}
 
 # The procedural containers: (name, text with {s}, takes a timing control).
 PROC = [
@@ -268,8 +278,7 @@ OTHERS += [
     for container, scope in [("top", "top"), ("generate", "top.g"), ("instance", "top.m")]
 ]
 OTHERS += [
-    # A DPI-C import (35.5): reported once at its declaration, at its name,
-    # whether it is called or not, wherever it is declared; never run.
+    # Import declarations across scopes (35.5). The scalar functions have C fixtures.
     (f"dpi_{name}", text, f"DPI-C import '{sub}'") for name, text, sub in [
         ("void_function",
          "module top;\n  import \"DPI-C\" function void «»get(output int x);\n  int v = 7;\n"

@@ -229,7 +229,10 @@ struct InstrInfo {
     std::optional<SysTask> task;    ///< A syscall of a name systasks.def has.
     std::optional<Method> method;   ///< A builtin of a method systasks.def has.
     std::uint32_t formatStart = 0;  ///< systasks.def: where a format starts.
-    kernel::Math1Fn fn1 = nullptr;
+    union {
+        kernel::Math1Fn fn1 = nullptr;
+        const DpiFunction* dpi;
+    };
     kernel::Math2Fn fn2 = nullptr;
     /// For $display and $write: the parsed format of each text operand
     /// (empty for the others).
@@ -2102,6 +2105,11 @@ private:
         if (entry) {
             info.task = entry->kind;
             info.formatStart = entry->formatStart;
+        }
+        if (info.task == SysTask::DpiCall) {
+            info.dpi = options_.dpi ? options_.dpi->bind(in.operands[1].text, in.operands[2].text)
+                                    : nullptr;
+            return info;
         }
         // The handler reads these operands by position.
         if (entry && in.operands.size() < entry->minOperands && loadError_.empty())
@@ -10824,6 +10832,7 @@ private:
         return true;
     }
 
+#include "dpi_interpreter.inc"
 #include "vpi_interpreter.inc"
 
 #include "assertion_interpreter.inc"
@@ -10850,6 +10859,7 @@ private:
             case SysTask::CoverageCount:
             case SysTask::CoverageTypePercent:
             case SysTask::CoverageTypeCount: return coverageCall(p, in, task);
+            case SysTask::DpiCall: return dpiCall(p, in, info.dpi);
             case SysTask::ForeignCall: {
                 const auto site = static_cast<std::uint32_t>(value(ops[3]).a);
                 auto arguments = foreignArguments(in);

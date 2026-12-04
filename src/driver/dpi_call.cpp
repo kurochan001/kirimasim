@@ -1,0 +1,140 @@
+// Copyright (c) 2026 The kirimasim Authors
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+#include "dpi_call.h"
+
+#include <ffi.h>
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstring>
+#include <limits>
+#include <vector>
+
+namespace kirimasim::driver {
+namespace {
+/// The SIR verifier has checked these codes before binding. The ABI uses
+/// plain char for SV byte, including on targets where plain char is unsigned.
+ffi_type* abiType(char code) {
+    switch (code) {
+        case 'v': return &ffi_type_void;
+        case 'b':
+        case 'l':
+        case 'C': return &ffi_type_uint8;
+        case 'c': return std::numeric_limits<char>::is_signed ? &ffi_type_sint8 : &ffi_type_uint8;
+        case 'h': return &ffi_type_sint16;
+        case 'H': return &ffi_type_uint16;
+        case 'i': return &ffi_type_sint32;
+        case 'I': return &ffi_type_uint32;
+        case 'j': return &ffi_type_sint64;
+        case 'J': return &ffi_type_uint64;
+        case 'f': return &ffi_type_float;
+        case 'd': return &ffi_type_double;
+        case 's':
+        case 'p': return &ffi_type_pointer;
+        default: return nullptr;
+    }
+}
+
+struct Cell {
+    alignas(std::max_align_t) std::array<std::byte, std::max({sizeof(ffi_arg), sizeof(void*),
+                                                              sizeof(std::uint64_t)})> bytes{};
+    template <typename T> void put(T value) { std::memcpy(bytes.data(), &value, sizeof(T)); }
+    template <typename T> T get() const {
+        T value;
+        std::memcpy(&value, bytes.data(), sizeof(T));
+        return value;
+    }
+
+    void encode(char code, const vm::DpiValue& value) {
+        switch (code) {
+            case 'b':
+            case 'l':
+            case 'c':
+            case 'C': put(static_cast<std::uint8_t>(value.bits)); break;
+            case 'h':
+            case 'H': put(static_cast<std::uint16_t>(value.bits)); break;
+            case 'i':
+            case 'I':
+            case 'f': put(static_cast<std::uint32_t>(value.bits)); break;
+            case 'j':
+            case 'J':
+            case 'd': put(value.bits); break;
+            case 's': put(value.text); break;
+            case 'p': put(value.handle); break;
+        }
+    }
+    vm::DpiValue decode(char code, bool result) const {
+        // libffi widens narrow integral results to a whole ffi_arg.
+        const auto integer = [this, result]<typename T>() -> std::uint64_t {
+            return result && sizeof(T) < sizeof(ffi_arg) ? static_cast<T>(get<ffi_arg>())
+                                                         : get<T>();
+        };
+        switch (code) {
+            case 'b':
+            case 'l':
+            case 'c':
+            case 'C': return {integer.operator()<std::uint8_t>()};
+            case 'h':
+            case 'H': return {integer.operator()<std::uint16_t>()};
+            case 'i':
+            case 'I': return {integer.operator()<std::uint32_t>()};
+            case 'j':
+            case 'J':
+            case 'd': return {get<std::uint64_t>()};
+            case 'f': return {get<std::uint32_t>()};
+            case 's': return {.text = get<const char*>()};
+            case 'p': return {.handle = get<void*>()};
+            default: return {};
+        }
+    }
+};
+
+class NativeCall final : public vm::DpiFunction {
+public:
+    NativeCall(void* address, std::string_view signature)
+        : address_(address), signature_(signature) {}
+    bool prepare() {
+        for (std::size_t i = 1; i < signature_.size(); i += 2)
+            types_.push_back(signature_[i] == 'i' ? abiType(signature_[i + 1]) : &ffi_type_pointer);
+        if (types_.size() > std::numeric_limits<unsigned>::max()) return false;
+        return ffi_prep_cif(&cif_, FFI_DEFAULT_ABI, static_cast<unsigned>(types_.size()),
+                            abiType(signature_.front()), types_.data()) == FFI_OK;
+    }
+    vm::DpiValue call(std::span<vm::DpiValue> args) const override {
+        std::vector<Cell> cells(args.size());
+        std::vector<void*> pointers(args.size()), argv(args.size());
+        for (std::size_t i = 0; i < args.size(); ++i) {
+            cells[i].encode(signature_[2 * i + 2], args[i]);
+            pointers[i] = cells[i].bytes.data();
+            argv[i] = signature_[2 * i + 1] == 'i' ? pointers[i] : &pointers[i];
+        }
+        Cell result;
+        ffi_call(&cif_, FFI_FN(address_), result.bytes.data(), argv.data());
+        for (std::size_t i = 0; i < args.size(); ++i) {
+            if (signature_[2 * i + 1] != 'i')
+                args[i] = cells[i].decode(signature_[2 * i + 2], false);
+        }
+        return result.decode(signature_.front(), true);
+    }
+
+private:
+    void* address_;
+    std::string signature_;
+    std::vector<ffi_type*> types_;
+    mutable ffi_cif cif_{};  // ffi_call accepts a non-const prepared interface.
+};
+}  // namespace
+
+const vm::DpiFunction* DpiCalls::bind(std::string_view name, std::string_view signature) {
+    auto [it, inserted] = bound_.try_emplace({std::string(name), std::string(signature)});
+    if (inserted) {
+        if (void* address = libraries_.find(it->first.first.c_str())) {
+            auto call = std::make_unique<NativeCall>(address, signature);
+            if (call->prepare()) it->second = std::move(call);
+        }
+    }
+    return it->second.get();
+}
+}  // namespace kirimasim::driver

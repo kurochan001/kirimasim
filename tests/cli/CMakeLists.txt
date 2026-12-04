@@ -174,8 +174,19 @@ foreach(mode run parse dump-sir)
     set_tests_properties(cli/executable_drivers_${name} PROPERTIES LABELS Cli)
 endforeach()
 
+if(KIRIMASIM_WITH_DPI)
+    add_library(kirimasim_dpi_scalars MODULE dpi_scalars.c)
+    target_include_directories(kirimasim_dpi_scalars PRIVATE ${PROJECT_SOURCE_DIR}/src/kernel/include)
+    set_target_properties(kirimasim_dpi_scalars PROPERTIES PREFIX "" SUFFIX "${CMAKE_SHARED_LIBRARY_SUFFIX}")
+    set(dpi_fixture_args --dpi-library $<TARGET_FILE:kirimasim_dpi_scalars>)
+    add_test(NAME cli/dpi_scalar_calls
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_dpi_scalar_tests.py
+            --kirimasim $<TARGET_FILE:kirimasim> --library $<TARGET_FILE:kirimasim_dpi_scalars>)
+    set_tests_properties(cli/dpi_scalar_calls PROPERTIES LABELS Cli TIMEOUT 180)
+endif()
+
 add_test(NAME cli/options
-    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/run_cli_tests.py
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/run_cli_tests.py ${dpi_fixture_args}
         --kirimasim $<TARGET_FILE:kirimasim>
         --fst-reader $<TARGET_FILE:kirimasim_fst_dependency>)
 set_tests_properties(cli/options PROPERTIES LABELS Cli)

@@ -832,6 +832,10 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
                          std::optional<sir::ClassId> construction, bool baseConstruction) {
     const slang::SourceLocation sl = call.sourceRange.start();
     const auto& sym = *std::get<0>(call.subroutine);
+    if (sym.flags.has(ast::MethodFlags::DPIImport)) {
+        if (auto signature = dpiSignature(sym); !signature.empty())
+            return lowerDpiCall(call, sym, std::move(signature));
+    }
     if (sym.flags.has(ast::MethodFlags::BuiltIn)) {
         if (const auto* owner = sym.getParentScope();
             owner != nullptr && owner->asSymbol().kind == ast::SymbolKind::ClassType) {

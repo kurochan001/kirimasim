@@ -152,6 +152,58 @@ struct Operands {
     }
 };
 
+bool dpiType(char code, Type type) {
+    switch (code) {
+        case 'v': return type == voidType();
+        case 'b': return type == u2(1) || type == s2(1);
+        case 'l': return type == u4(1) || type == s4(1);
+        case 'c': return type == s2(8);
+        case 'C': return type == u2(8);
+        case 'h': return type == s2(16);
+        case 'H': return type == u2(16);
+        case 'i': return type == s2(32);
+        case 'I': return type == u2(32);
+        case 'j': return type == s2(64);
+        case 'J': return type == u2(64);
+        case 'f': return type == Type{TypeKind::ShortReal};
+        case 'd': return type == Type{TypeKind::Real};
+        case 's': return type == Type{TypeKind::String};
+        case 'p': return type == Type{TypeKind::Chandle};
+        default: return false;
+    }
+}
+
+std::string_view dpiContract(const Operands& values, const Instr& in) {
+    const auto& ops = in.operands;
+    if (ops.size() < 3 || ops[1].kind != Operand::Kind::Text || ops[2].kind != Operand::Kind::Text)
+        return "DPI call needs a linkage name and a signature";
+    const auto& name = ops[1].text;
+    const auto letter = [](char c) {
+        return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_';
+    };
+    if (name.empty() || !letter(name.front()) ||
+        !std::ranges::all_of(name, [&](char c) { return letter(c) || (c >= '0' && c <= '9'); }))
+        return "invalid DPI linkage name";
+    const auto& sig = ops[2].text;
+    if (sig.empty() || sig.size() % 2 != 1 || sig.size() / 2 != ops.size() - 3 ||
+        !dpiType(sig.front(), in.type))
+        return "invalid DPI function signature or result";
+    for (std::size_t i = 0; i < sig.size() / 2; ++i) {
+        const char dir = sig[2 * i + 1], code = sig[2 * i + 2];
+        const auto& op = ops[i + 3];
+        if (dir == 'i') {
+            if (code == 'v' || !dpiType(code, values.value(op))) return "invalid DPI input type";
+        } else {
+            const auto* frame = values.field(op);
+            if ((dir != 'o' && dir != 'm') || !frame || !frame->dims.empty() || frame->readonly ||
+                code == 'v' || !dpiType(code, frame->type) || op.width || op.lsb || op.firstElem ||
+                op.numElems)
+                return "invalid DPI output or inout frame";
+        }
+    }
+    return {};
+}
+
 bool memoryTail(const Operands& operands, std::span<const Operand> args, bool load) {
     if (args.size() < 2) return false;
     const auto& target = args[1];
@@ -180,6 +232,7 @@ bool memoryTail(const Operands& operands, std::span<const Operand> args, bool lo
 std::string_view syscallContractError(const Design& design, std::span<const FrameVar> frame,
                                       std::span<const Type> temps, const Instr& in,
                                       SysTaskInfo task) {
+    if (task.kind == SysTaskKind::DpiCall) return dpiContract({design, frame, temps}, in);
     const auto spec = signature(task.kind);
     if (!matches(in.type, spec.result)) return "result differs from its system task signature";
     if (in.operands.size() < task.minOperands)

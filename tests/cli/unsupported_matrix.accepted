@@ -6,6 +6,17 @@ automatic_in_fork
 automatic_struct_array
 disable_fork_block
 display_p
+dpi_c_name
+dpi_called_first
+dpi_generate
+dpi_int_function
+dpi_interface
+dpi_package
+dpi_pure
+dpi_two_instances
+dpi_uncalled
+dpi_unit
+dpi_void_function
 event_named_iff
 event_var_index
 fork_declaration
