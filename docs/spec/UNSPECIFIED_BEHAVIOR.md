@@ -307,6 +307,7 @@ The same seed gives the same result, across versions too. Only `$random` and `$d
 | L11 | Default bins (19.5.1): the values outside every value the point's other bins declare, including `ignore_bins` and `illegal_bins` and the values they remove; a bin array of them follows increasing value; a point with a default bin has no automatic bins | — | 19.5.1, 19.5.3 | P5 | in force (ASSERTION_COVERAGE_SPEC.md, "Bin forms of P5.5") |
 | L12 | A bin value with x or z bits (19.5.4, 19.5.7): 19.5.4 matches it by case equality, and 19.5.7 b) 3) asks for a warning and leaves it out of the bin; in a bin that is not a wildcard bin of a four-state point, kirimasim follows 19.5.4, without a warning | — | 19.5.4, 19.5.7 | P5 | in force (ASSERTION_COVERAGE_SPEC.md, "Bin forms of P5.5") |
 | L13 | Ranges and transitions in value resolution (19.5.7): its rules are stated for single values; kirimasim reads each bound of a range with its own type, keeps the integers between the bounds that the point's type holds, and warns once for a range that loses values; a transition item that keeps no value removes the alternatives through it, and a transition bin left with none is an empty bin | — | 19.5.7 | P5 | in force (ASSERTION_COVERAGE_SPEC.md, "Value resolution of bins") |
+| L14 | Crosses with bins of their own (19.6): the order of a cross's bins is not given; kirimasim puts its counted bins first in declaration order, then the automatic bins in tuple order, the first point most significant, and a bin left with no tuple has no counter; `intersect` values are read as bin values of the point are (19.5.7), without warnings; the values of a transition bin in `binsof` and in `with` are those of its last items; `matches` counts distinct value tuples | — | 19.6.1, 19.6.1.2, 19.6.1.4 | P5 | in force (ASSERTION_COVERAGE_SPEC.md, "Crosses of P5.5") |
 
 ### 6.13 M: VPI and DPI
 
@@ -436,7 +437,7 @@ Every choice of this document is fixed by tests of the suite. Where the standard
 | side_effect | G1 to G4 | spec, choice | Short-circuiting and null, `++` in an index, the order of arguments | P1 |
 | lifetime | H1 to H6, I1 to I4 | spec | Calls of a static task at once, loop variables in `fork`, disable, cleaning up after kill, `wait fork` | P1, P5 |
 | random | K1 to K8 | spec, choice | The same sequence for the same seed, random stability, `$random` against Annex N, contradictory constraints | P1, P5 |
-| assertion | L1 to L13 | spec | When samples are taken, `disable iff`, unfinished attempts, vacuous successes, when vacuity is decided, assertion control, calls in match items, transition and default bins, bin values with x or z, ranges and transitions in value resolution | P5 |
+| assertion | L1 to L14 | spec | When samples are taken, `disable iff`, unfinished attempts, vacuous successes, when vacuity is decided, assertion control, calls in match items, transition and default bins, bin values with x or z, ranges and transitions in value resolution, the bins of crosses | P5 |
 | vpi_dpi | M1 to M6, J7 | cocotb's tests, spec | When callbacks are called, delay modes, re-entry, `context` | P1, P5 |
 | output | P1 to P6 | iverilog, spec | Formats, `$monitor`, the order of output, `$readmemh` | P1 |
 | determinism | Q1 to Q3 | checks in CI | Runs with different thread counts, two generations compared, floating-point flags | P1, P3, P6 |
