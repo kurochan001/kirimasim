@@ -15,6 +15,8 @@ Date: 2026-12-02. Base `8edb3e31` (0.4.0 and the Lyra records of 2026-12-01). Wr
 - **Decisions with a long lead** are prepared one milestone ahead, so that no milestone waits for one: the licence of the pinned UVM library (P5.0), the fiber backend (before P5.2), the constraint solver (before P5.3), the static VPI objects and cocotb in CI (before P5.6).
 - **Beside P5:** two-state Ibex tracking toward 1.40%, the census report, one side milestone at a time (P8 M1 next), P12 M3 to M5 once P12 is approved, and P15's milestones between P5's in the order chosen on 2026-12-02 ([section 7](#beside)).
 
+Implementation and verification on 2026-12-04 [Exported DPI functions and constraint ordering](p5-uvm-bringup.md#exports-and-ordering).
+
 <a id="entry"></a>
 
 ## 1. Where P5 starts

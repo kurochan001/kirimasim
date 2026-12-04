@@ -292,6 +292,8 @@ packed 配列、packed struct、packed union は、input・output・inout の引
 
 中断を伴わない import タスクには C の `int` 関数を用います。通常終了時は 0 を返します。有効な SV プロセスに対して非ゼロを返すと、呼び出し位置で fatal が発生して終了コード 1 になります。`context`、スカラー、packed 引数および固定長の open array は関数と同様に渡せます。
 
+DPI-C の `export "DPI-C" function` は C リンケージ名を提供します。C の `context` import から現在のスコープの関数を呼べます。別のインスタンスの同名関数は `svSetScope` で選択します。スカラーの戻り値、`string` と `chandle`、スカラーと packed の入力・出力・入出力引数に対応します。C は出力用領域を用意し、packed ベクトルを下位側から32ビットずつ渡します。SV から通常復帰すると仮引数の宣言順に書き戻します。
+
 Accellera UVM 2020.3.1 を使う場合は、DPI を有効にして UVM のソースをコンパイルし、実行時に `--uvm-dpi` を指定します。kirimasim は UVM の引数列挙、正規表現、HDL パスによる読み書き・force・release を提供します。外部の `-sv_lib` が同じシンボルを定義していれば、その定義を使います。
 
 ソースと保存済み SIR のどちらでも実行時にライブラリを指定します。`-DKIRIMASIM_WITH_DPI=OFF` でビルドすると、スカラー import の構文解析と SIR の保存は利用でき、実際の呼び出しは診断されます。

@@ -312,6 +312,8 @@ A `context` function can use `svGetScope()` for its SV declaration scope and `sv
 
 Implement an imported task that returns without suspending as a C function returning `int`. Return zero on normal completion. A nonzero status for an active SV process reports a fatal error at the call site and exits with code 1. Context, scalar and packed arguments, and fixed-size arrays passed to open array formals work as for imported functions.
 
+An `export "DPI-C" function` declaration exposes its C linkage name. Call it from a C context import in the current scope, or select another instance with `svSetScope`. Exports accept scalar and packed input, output and inout arguments and return scalar values, including `string` and `chandle`. The C caller supplies writable output storage and passes packed vectors in 32-bit words, least significant first. On normal return, SV writes outputs back in formal declaration order.
+
 For Accellera UVM 2020.3.1, compile the UVM sources with DPI enabled and run with `--uvm-dpi`. kirimasim provides UVM argument enumeration, regular expressions and HDL access by path, including reads, writes, force and release. A symbol supplied by an explicit `-sv_lib` takes precedence.
 
 Supply the libraries at execution for both source and saved SIR. Builds configured with `-DKIRIMASIM_WITH_DPI=OFF` can parse and save scalar imports and diagnose an executed call.

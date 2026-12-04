@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · Development progress</title>
-  <desc id="desc">P0–P4 complete. P5 is about 50% complete by estimate. Minimal UVM checkpoints A, B and C passed. With DPI enabled, 57 of 61 UVM designs passed on macOS and Linux. All 60 cocotb runs per platform agreed. P6–P7 are planned. Human checks deferred to P6 or later: 0 of 145 complete.</desc>
+  <desc id="desc">P0–P4 complete. P5 is about 50% complete by estimate. Minimal UVM checkpoints A, B and C passed. With DPI enabled, 57 of 61 UVM designs passed on macOS and Linux. All 60 cocotb runs per platform agreed. C called exported SV functions 12,192 times on each OS. P6–P7 are planned. Human checks deferred to P6 or later: 0 of 145 complete.</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -45,11 +45,11 @@
   <path d="M24 313h632" stroke="#dce4e4"/>
   <text x="26" y="337" class="id">P5.3</text>
   <text x="95" y="337" class="name">Constrained randomization</text>
-  <text x="654" y="337" class="status active" text-anchor="end">Scalar randc and unique supported</text>
+  <text x="654" y="337" class="status active" text-anchor="end">Active solve order, randc and unique</text>
   <path d="M24 347h632" stroke="#dce4e4"/>
   <text x="26" y="371" class="id">P5.2</text>
   <text x="95" y="371" class="name">DPI-C</text>
-  <text x="654" y="371" class="status active" text-anchor="end">DPI-enabled UVM passed 57 of 61 designs</text>
+  <text x="654" y="371" class="status active" text-anchor="end">C calls SV functions and receives output values</text>
   <path d="M24 381h632" stroke="#dce4e4"/>
   <text x="26" y="405" class="id">P5.4</text>
   <text x="95" y="405" class="name">Concurrent assertions</text>

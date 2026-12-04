@@ -4,6 +4,14 @@
 
 Date: 2026-12-02. Base `0444094d`. This is the note of item 1 and the ledger of item 2 of the [P5.0 proposal](p5-uvm-inventory-proposal.md) (approved on 2026-11-29), carried out by work items 2 to 4 of the [P5 plan](p5-plan.md#p5-0). It records the pinned library, how the UVM suite is run against a build of kirimasim, and the first blocker of each bring-up stage on `main`. It changes nothing under `docs/spec/` and no code.
 
+<a id="exports-and-ordering"></a>
+
+## Exported DPI functions and constraint ordering on 2026-12-04
+
+On each of macOS arm64 and Linux arm64, 61 designs ran 488 times and checked 12,192 C-to-SV function calls. The cases cover scope changes, reentry, four-state packed values including 129-bit vectors, and aliased output storage. Rerunning the 61 Accellera UVM 2020.3.1 designs reproduced all 57 passes and the same four differences on both tiers.
+
+Eight configurations of `solve before` made a total of 262,144 draws per OS. Disabling or overriding the declaring block reproduced the unordered control for each seed. The 81 cycle and acyclic runs included dynamic handle aliases and saved SIR. [Measurements and controls](../measurements/2026-12-04/p5-exports-and-ordering.json)
+
 <a id="foreign-integration"></a>
 
 ## DPI-enabled runs on 2026-12-04
