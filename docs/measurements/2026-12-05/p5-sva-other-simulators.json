@@ -1,0 +1,466 @@
+{
+ "cells": {
+  "sva_operator_prop_accept_on_seq_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": false
+   }
+  },
+  "sva_operator_prop_always_range_seq_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": false
+   }
+  },
+  "sva_operator_prop_always_seq_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": false
+   }
+  },
+  "sva_operator_prop_and_imp_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": false
+   }
+  },
+  "sva_operator_prop_eventually_seq_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": false
+   }
+  },
+  "sva_operator_prop_followed_bool_seq_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": false
+   }
+  },
+  "sva_operator_prop_if_else_seq_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": false
+   }
+  },
+  "sva_operator_prop_if_seq_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": false
+   }
+  },
+  "sva_operator_prop_iff_seq_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": false
+   }
+  },
+  "sva_operator_prop_implies_seq_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": false
+   }
+  },
+  "sva_operator_prop_nexttime_seq_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": false
+   }
+  },
+  "sva_operator_prop_nonoverlap_bool_seq_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": false
+   }
+  },
+  "sva_operator_prop_nonoverlap_followed_bool_seq_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": false
+   }
+  },
+  "sva_operator_prop_not_seq_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": false
+   }
+  },
+  "sva_operator_prop_or_imp_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": false
+   }
+  },
+  "sva_operator_prop_overlap_bool_seq_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": false
+   }
+  },
+  "sva_operator_prop_reject_on_seq_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": true
+   }
+  },
+  "sva_operator_prop_s_always_seq_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": false
+   }
+  },
+  "sva_operator_prop_s_eventually_range_seq_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": false
+   }
+  },
+  "sva_operator_prop_s_eventually_seq_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": false
+   }
+  },
+  "sva_operator_prop_s_nexttime_seq_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": false
+   }
+  },
+  "sva_operator_prop_s_until_seq_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": false
+   }
+  },
+  "sva_operator_prop_s_until_with_seq_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": false
+   }
+  },
+  "sva_operator_prop_strong_fixed_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": false
+   }
+  },
+  "sva_operator_prop_until_seq_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": false
+   }
+  },
+  "sva_operator_prop_until_with_seq_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": false
+   }
+  },
+  "sva_operator_prop_weak_fixed_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": false
+   }
+  },
+  "sva_operator_sampled_past2_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": true
+   }
+  },
+  "sva_operator_sampled_past_compare_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": false
+   }
+  },
+  "sva_operator_sampled_past_expr_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": false
+   }
+  },
+  "sva_operator_sampled_rose_fell_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": false
+   }
+  },
+  "sva_operator_sampled_stable_changed_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": false
+   }
+  },
+  "sva_operator_seq_and_bool_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": true
+   }
+  },
+  "sva_operator_seq_delay2_bool_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": false
+   }
+  },
+  "sva_operator_seq_delay_open_bool_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": false
+   }
+  },
+  "sva_operator_seq_delay_range_bool_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": false
+   }
+  },
+  "sva_operator_seq_first_match_range_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": false
+   }
+  },
+  "sva_operator_seq_fuse_bool_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": true
+   }
+  },
+  "sva_operator_seq_goto_bool_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": false
+   }
+  },
+  "sva_operator_seq_goto_exact_bool_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": false
+   }
+  },
+  "sva_operator_seq_intersect_fixed_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": false
+   }
+  },
+  "sva_operator_seq_leading_bool_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": false
+   }
+  },
+  "sva_operator_seq_leading_zero_bool_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": false
+   }
+  },
+  "sva_operator_seq_ncons_bool_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": false
+   }
+  },
+  "sva_operator_seq_or_bool_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": true
+   }
+  },
+  "sva_operator_seq_rep2_bool_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": true
+   }
+  },
+  "sva_operator_seq_rep_plus_bool_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": false
+   }
+  },
+  "sva_operator_seq_rep_range_bool_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": true
+   }
+  },
+  "sva_operator_seq_rep_star_bool_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": false
+   }
+  },
+  "sva_operator_seq_throughout_fixed_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": false
+   }
+  },
+  "sva_operator_seq_within_bool_assert": {
+   "icarus": {
+    "accepted": false
+   },
+   "verilator": {
+    "accepted": true,
+    "agrees": false
+   }
+  }
+ },
+ "note": "Icarus Verilog 13.0 rejected every cell at compilation. Of the cells Verilator accepted, the ones that differ were not investigated; in seq_delay2_bool, for example, Verilator printed no fail line for three attempts whose first Boolean was false. Neither simulator is an oracle for these tests (P5 plan, P5.4 \"Oracle\").",
+ "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+ "purpose": "Information only (P5.4 proposal, \"A sample from other simulators\"): one assert cell per operator of tools/gen_sva_operator_matrix.py, without disable iff, run on two other simulators; \"agree\" compares the pass and fail lines with the Annex F oracle.",
+ "summary": {
+  "icarus": {
+   "accepted": 0,
+   "agree": 0,
+   "cells": 51
+  },
+  "verilator": {
+   "accepted": 35,
+   "agree": 7,
+   "cells": 51
+  }
+ },
+ "tools": {
+  "icarus": "Icarus Verilog version 13.0 (stable) (v13_0)",
+  "verilator": "Verilator 5.054 2026-11-01 rev vUNKNOWN-built20261101; --binary --assert --timing -Wno-fatal"
+ }
+}

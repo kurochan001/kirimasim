@@ -6,6 +6,21 @@ Elapsed time measures speed under the recorded conditions, while
 [PerfCount](GLOSSARY.md#perfcount) measures operation counts without establishing
 elapsed-time performance.
 
+## Concurrent properties after P5.4 (2026-12-05)
+
+Apple M5 Max (18 cores), macOS arm64, Release, at `dc29fdd3`. One design ran 10,000 and 210,000 clock events of the same pseudo-random stimulus, without a property or with one of three, in five interleaved samples per tier after a warm-up run; each rate takes the median of the differences between the long and the short run. The one-minute load average was 15.1 to 15.5.
+
+| Property | VM: clock events per CPU second | VM: attempts per CPU second of assertion work | Native: clock events | Native: attempts | Peak live residuals |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| None | 2.86 million | — | 3.05 million | — | — |
+| `a \|\| b \|\| !req` | 1.41 million | 2.78 million | 1.46 million | 2.77 million | 0 |
+| `a ##[1:4] b` | 1.14 million | 1.84 million | 1.17 million | 1.90 million | 4 |
+| `req \|-> ##[1:$] ack` | 1.15 million | 1.91 million | 1.18 million | 1.92 million | 1 |
+
+"Assertion work" is the CPU time with the property minus that without it. Over the 497 cells of the operator matrix, the peak number of distinct live residuals of a property is at most 5, with a median of 2. A sample of the matrix on two other simulators, one `assert` cell per operator, is recorded as information only: Icarus Verilog 13.0 rejected all 51 at compilation, and Verilator 5.054 accepted 35, of which 7 gave the pass and fail lines of the Annex F oracle; the differences were not investigated, and neither simulator is an oracle for these tests.
+
+[Individual times and build identity](measurements/2026-12-05/p5-sva-throughput.json) · [Design](measurements/2026-12-05/p5_sva_throughput.sv) · [Measuring script](measurements/2026-12-05/p5_sva_measure.py) · [Other simulators](measurements/2026-12-05/p5-sva-other-simulators.json)
+
 ## Functional coverage after P5.5 (2026-12-05)
 
 Apple M5 Max (18 cores), macOS arm64, Release, at `dc29fdd3`, the tree with all four slices of P5.5. The method is that of 2026-12-04: 50,000- and 500,000-iteration runs of the same saved design, and the median of five paired differences of process CPU time after one warm-up pair. Other work ran on the machine, with one-minute load averages from 46 to 51, recorded for each run.
