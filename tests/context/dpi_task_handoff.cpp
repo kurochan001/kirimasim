@@ -50,6 +50,8 @@ void exercise(int seed) {
     };
     auto live = start(kept);
     auto cancelled = start(stopped);
+    cancelled->cancel();
+    check(cancelled->disableState().disabled && cancelled->disableState().calledExport);
     cancelled.reset();
     check(stopped.result == 0 && kept.result == -1 && svGetScope() == outerA);
     live->request().arguments[1] += 16;

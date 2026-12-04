@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #pragma once
 
-#include "svdpi.h"
+#include "kirimasim/kernel/dpi_scopes.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -32,6 +32,8 @@ public:
 
     /// True when C requests an export. Its arguments remain live until resume.
     bool resume(std::uint64_t reply = 0) noexcept;
+    void cancel() noexcept;
+    const DpiScopes::DisableState& disableState() const noexcept { return disable_; }
     const Request& request() const noexcept { return request_; }
 
 private:
@@ -60,6 +62,7 @@ private:
     Stack* caller_ = nullptr;
     Request request_;
     std::uint64_t reply_ = 0;
-    bool started_ = false, done_ = false, cancelling_ = false;
+    bool started_ = false, done_ = false;
+    DpiScopes::DisableState disable_;
 };
 }  // namespace kirimasim::kernel

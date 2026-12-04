@@ -15,19 +15,25 @@ class DpiScopes {
 public:
     using ExportCall = std::uint64_t (*)(void*, std::string_view, std::string_view,
                                          std::span<std::uint64_t>);
+    struct DisableState {
+        bool disabled = false;
+        bool acknowledged = false;
+        bool calledExport = false;
+    };
     struct Caller {
         svScope scope = nullptr;
         const char* file = nullptr;
         int line = 0;
         void* activation = nullptr;
         ExportCall invoke = nullptr;
+        DisableState* disable = nullptr;
     };
 
     /// Installs a declaring scope for this call and restores the enclosing caller on return.
     class Entry {
     public:
         Entry(Context&, svScope, const char* file, std::uint32_t line, void* activation = nullptr,
-              ExportCall invoke = nullptr);
+              ExportCall invoke = nullptr, DisableState* disable = nullptr);
         ~Entry();
         Entry(const Entry&) = delete;
         Entry& operator=(const Entry&) = delete;

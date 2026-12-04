@@ -314,7 +314,9 @@ Implement an imported task that returns without suspending as a C function retur
 
 An `export "DPI-C" function` declaration exposes its C linkage name. Call it from a C context import in the current scope, or select another instance with `svSetScope`. Exports accept scalar and packed input, output and inout arguments and return scalar values, including `string` and `chandle`. The C caller supplies writable output storage and passes packed vectors in 32-bit words, least significant first. On normal return, SV writes outputs back in formal declaration order.
 
-A C context import task can call an `export "DPI-C" task` in the selected scope. An SV task that returns without waiting copies back its outputs and returns integer zero to C. A call from an imported function reports a runtime error.
+A C context import task can call an `export "DPI-C" task` in the selected scope. When the SV task returns, it copies back its outputs and returns integer zero to C. The exported task may also wait, with a delay, an event control or `wait`: the C frame stays suspended with its locals while other processes run, and resumes in the calling process when the task returns. This works on macOS arm64 and on Linux x86-64 and arm64; elsewhere a call that needs to wait is a runtime error. A call from an imported function reports a runtime error.
+
+If a `disable` or `process::kill()` ends the SV code around a suspended C import, the export returns 1 to C and `svIsDisabledState()` returns 1. C must then release its resources, call no other export, and return 1 from the import task. Otherwise the run ends with a fatal error. Disabling the exported task itself returns 0 to C, and C carries on. [IEEE 1800-2023 35.9; RUNTIME_ABI 9.6](spec/RUNTIME_ABI.md)
 
 For Accellera UVM 2020.3.1, compile the UVM sources with DPI enabled and run with `--uvm-dpi`. kirimasim provides UVM argument enumeration, regular expressions and HDL access by path, including reads, writes, force and release. A symbol supplied by an explicit `-sv_lib` takes precedence.
 

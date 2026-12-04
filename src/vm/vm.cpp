@@ -401,6 +401,8 @@ struct Frame {
         std::uint64_t children = 0;             ///< The frame's births when it was called.
     };
     std::vector<TaskCall> calls;
+    // A disable that targets the exported task itself returns normally to C.
+    std::unique_ptr<PendingDpi> dpiReturn;
 
     // disable (SIR_SPEC.md 7.2, SCHEDULER_SPEC.md 10.4). Where the frame
     // stands: its task calls, and the calls run on the C++ stack (call)
@@ -2223,6 +2225,11 @@ private:
         // disable to where its body ends.
         killed = killed || c.endsByDisable;
         c.killed = killed;
+        if (killed) {
+            cancelDpi(c, c.dpiReturn);
+            for (auto call = c.calls.rbegin(); call != c.calls.rend(); ++call)
+                cancelDpi(c, call->importer);
+        }
         if (c.semaphoreWait != 0) {
             // It leaves the queue, and the next waiter may be served (10.7).
             auto& state = syncStates_[c.semaphoreWait];
@@ -3301,6 +3308,14 @@ private:
         if (early && !waitTriggers(f, p)) return kernel::Status::Stop;
         W4 ret{0, 0};
         for (;;) {
+            if (f.dpiReturn) {
+                if (f.calls.empty())
+                    enter({bodyOfProcess(f.process), 0, f.varsId});
+                else
+                    enter({f.calls.back().body, 0, f.calls.back().varsId});
+                const auto resumed = pumpDpi(f, std::move(f.dpiReturn), steps, 0);
+                if (resumed != Exit::Entered) return static_cast<kernel::Status>(resumed);
+            }
             Exit e = Exit::Ret;
             if (f.calls.empty()) {
                 enter({bodyOfProcess(f.process), 0, f.varsId});
@@ -3316,6 +3331,7 @@ private:
                 const Frame::Unwind u = *f.unwind;
                 f.unwind.reset();
                 while (f.calls.size() > u.calls) {
+                    cancelDpi(f, f.calls.back().importer);
                     retire(f.calls.back().varsId);
                     f.calls.pop_back();
                 }
@@ -8230,6 +8246,9 @@ private:
                 const auto& a = g.scopes[plan->keep];
                 storage = std::pair{a.varsId, a.activationDepth};
             }
+            if (g.dpiReturn) cancelDpi(g, g.dpiReturn);
+            if (task && to.calls < g.calls.size() && g.calls[to.calls].body == taskBody)
+                g.dpiReturn = std::move(g.calls[to.calls].importer);
             g.scopes.resize(plan->keep);
             killChildren(g, plan->children);
             if (storage) unwindValues(storage->first, storage->second);
@@ -8239,6 +8258,7 @@ private:
                 continue;
             }
             while (g.calls.size() > to.calls) {
+                cancelDpi(g, g.calls.back().importer);
                 retire(g.calls.back().varsId);
                 g.calls.pop_back();
             }

@@ -80,6 +80,8 @@ const char* svGetNameFromScope(svScope);
 svScope svGetScopeFromName(const char* name);
 int svPutUserData(svScope, void* userKey, void* userData);
 void* svGetUserData(svScope, void* userKey);
+int svIsDisabledState(void);
+void svAckDisabledState(void);
 int svGetCallerInfo(const char** fileName, int* lineNumber);
 #ifdef __cplusplus
 }

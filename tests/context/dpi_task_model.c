@@ -21,13 +21,14 @@ int dpi_task_model(int seed, int cancel) {
     uint64_t words[] = {(uint64_t)seed, (uint64_t)seed + 1};
     uint64_t reply = dpi_test_export("step", "Tiimi", words, 2);
     if (cancel) {
-        if (reply != 1 || dpi_test_export("step", "Tiimi", words, 2) != 1 ||
+        if (!svIsDisabledState() || reply != 1 || dpi_test_export("step", "Tiimi", words, 2) != 1 ||
             dpi_test_export("value", "i", NULL, 0) != 0 || svGetScope() != selected)
             return 2;
         return 0;
     }
-    if (reply != 0 || words[1] != (uint64_t)seed + 17 || svGetScope() != selected ||
-        fegetround() != FE_DOWNWARD || pthread_equal(first, dpi_host_thread()))
+    if (svIsDisabledState() || reply != 0 || words[1] != (uint64_t)seed + 17 ||
+        svGetScope() != selected || fegetround() != FE_DOWNWARD ||
+        pthread_equal(first, dpi_host_thread()))
         return 3;
     words[0] += words[1];
     if (dpi_test_export("value", "iiiii", words, 2) != words[0] + 1 || svGetScope() != selected ||

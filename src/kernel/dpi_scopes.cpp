@@ -46,11 +46,11 @@ void* DpiScopes::get(svScope scope, void* key) const {
     return it == data.end() ? nullptr : it->second;
 }
 DpiScopes::Entry::Entry(Context& context, svScope scope, const char* file, std::uint32_t line,
-                        void* activation, ExportCall invoke)
+                        void* activation, ExportCall invoke, DisableState* disable)
     : active_(context), scopes_(context.dpiScopes()), previous_(scopes_.caller_) {
-    scopes_.caller_ = {scope, file,
-                       line <= std::numeric_limits<int>::max() ? static_cast<int>(line) : 0,
-                       activation, invoke};
+    scopes_.caller_ = {
+        scope,      file,   line <= std::numeric_limits<int>::max() ? static_cast<int>(line) : 0,
+        activation, invoke, disable};
 }
 DpiScopes::Entry::~Entry() { scopes_.caller_ = previous_; }
 // Private entry used by the generated C linkage adapters. A foreign
@@ -60,6 +60,10 @@ std::uint64_t DpiScopes::invokeExport(const char* name, const char* signature, s
     const auto ctx = vpiContext();
     if (!ctx || !name || !signature || (!args && count)) return 0;
     const auto caller = ctx->dpiScopes().caller();
+    if (caller.disable && caller.disable->disabled) {
+        caller.disable->calledExport = true;
+        return signature[0] == 'T' ? 1 : 0;
+    }
     return caller.invoke ? caller.invoke(caller.activation, name, signature, {args, count}) : 0;
 }
 
@@ -108,4 +112,14 @@ extern "C" int svGetCallerInfo(const char** file, int* line) {
     *file = caller.file;
     *line = caller.line;
     return 1;
+}
+extern "C" int svIsDisabledState(void) {
+    const auto ctx = vpiContext();
+    const auto state = ctx ? ctx->dpiScopes().caller().disable : nullptr;
+    return state && state->disabled;
+}
+extern "C" void svAckDisabledState(void) {
+    const auto ctx = vpiContext();
+    if (const auto state = ctx ? ctx->dpiScopes().caller().disable : nullptr)
+        state->acknowledged = state->disabled;
 }

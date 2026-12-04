@@ -70,12 +70,16 @@ std::unique_ptr<DpiTask> DpiTask::create(Context& ctx, svScope scope, const char
     return task;
 }
 
-DpiTask::~DpiTask() {
-    if (started_ && !done_) {
+void DpiTask::cancel() noexcept {
+    if (started_ && !done_ && !caller_) {
         // Let C release its local resources before unmapping its stack.
-        cancelling_ = true;
+        disable_.disabled = true;
         resume(request_.signature.starts_with('T') ? 1 : 0);
     }
+}
+
+DpiTask::~DpiTask() {
+    cancel();
 #if defined(KIRIMA_DPI_TSAN_SWITCH)
     if (stack_.identity) __tsan_destroy_fiber(stack_.identity);
 #endif
@@ -128,7 +132,7 @@ bool DpiTask::resume(std::uint64_t reply) noexcept {
 #if defined(KIRIMA_DPI_TSAN_SWITCH)
     host.identity = __tsan_get_current_fiber();
 #endif
-    DpiScopes::Entry enter(context_, scope_, file_, line_, this, yield);
+    DpiScopes::Entry enter(context_, scope_, file_, line_, this, yield, &disable_);
     caller_ = &host;
     transfer(host, stack_, false, nullptr);
     caller_ = nullptr;
@@ -139,7 +143,6 @@ bool DpiTask::resume(std::uint64_t reply) noexcept {
 std::uint64_t DpiTask::yield(void* state, std::string_view name, std::string_view signature,
                              std::span<std::uint64_t> args) {
     auto& task = *static_cast<DpiTask*>(state);
-    if (task.cancelling_) return signature.starts_with('T') ? 1 : 0;
     task.request_ = {name, signature, args, task.context_.dpiScopes().caller().scope};
     transfer(task.stack_, *task.caller_, false, &task);
     return task.reply_;

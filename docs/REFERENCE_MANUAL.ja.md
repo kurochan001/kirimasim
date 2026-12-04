@@ -294,7 +294,9 @@ packed 配列、packed struct、packed union は、input・output・inout の引
 
 DPI-C の `export "DPI-C" function` は C リンケージ名を提供します。C の `context` import から現在のスコープの関数を呼べます。別のインスタンスの同名関数は `svSetScope` で選択します。スカラーの戻り値、`string` と `chandle`、スカラーと packed の入力・出力・入出力引数に対応します。C は出力用領域を用意し、packed ベクトルを下位側から32ビットずつ渡します。SV から通常復帰すると仮引数の宣言順に書き戻します。
 
-C の `context` インポートタスクから同じスコープの `export "DPI-C" task` を呼べます。待機しない SV タスクは、出力を書き戻して C に整数 0 を返します。インポート関数からの呼び出しは実行時エラーです。
+C の `context` インポートタスクから同じスコープの `export "DPI-C" task` を呼べます。SV タスクが戻ると、出力を書き戻して C に整数 0 を返します。export したタスクは、遅延、イベント制御、`wait` で待つこともできます。その間、C のフレームはローカル変数を保ったまま中断し、ほかのプロセスが進みます。タスクが戻ると、呼び出したプロセスの中で C が再開します。これは macOS の arm64 と Linux の x86-64・arm64 で動きます。それ以外では、待つ必要のある呼び出しは実行時エラーです。インポート関数からの呼び出しは実行時エラーです。
+
+中断中の C のインポートを囲む SV のコードが `disable` や `process::kill()` で終わると、export は C に 1 を返し、`svIsDisabledState()` は 1 を返します。C は資源を解放し、ほかの export を呼ばずに、インポートタスクから 1 を返さなければなりません。そうしないと、実行は致命的エラーで終わります。export したタスクそのものを disable したときは C に 0 が返り、C はそのまま続けられます。[IEEE 1800-2023 35.9、RUNTIME_ABI 9.6](spec/RUNTIME_ABI.ja.md)
 
 Accellera UVM 2020.3.1 を使う場合は、DPI を有効にして UVM のソースをコンパイルし、実行時に `--uvm-dpi` を指定します。kirimasim は UVM の引数列挙、正規表現、HDL パスによる読み書き・force・release を提供します。外部の `-sv_lib` が同じシンボルを定義していれば、その定義を使います。
 

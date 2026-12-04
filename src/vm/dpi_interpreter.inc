@@ -382,6 +382,22 @@
         return copyDpiResult(p, in, storage, result);
     }
 
+    void cancelDpi(Frame& f, std::unique_ptr<PendingDpi>& slot) {
+        if (!slot) return;
+        auto pending = std::move(slot);
+        pending->fiber->cancel();
+        if (pending->call.error) std::rethrow_exception(pending->call.error);
+        const auto& state = pending->fiber->disableState();
+        const auto& in = pending->site;
+        if (state.calledExport || pending->call.result.bits != 1) {
+            const auto reason = state.calledExport ? " called another export while disabled" :
+                                                     " did not return one after disable";
+            context_.report(KIRIMA_REPORT_FATAL, 1,
+                            reportSite(in.loc, d_.instance(instanceOf(d_.process(f.process))).scopeName),
+                            "DPI-C task '" + in.operands[1].text + "'" + reason);
+        }
+    }
+
     Exit pumpDpi(Frame& f, std::unique_ptr<PendingDpi> pending, std::uint64_t& steps,
                  std::uint64_t reply) {
         const auto& p = d_.process(f.process);
