@@ -133,13 +133,17 @@ void Scheduler::evaluateProperty(std::uint32_t id) {
     if (!binding.test || !state.engine) return;
     auto& counts = state.counts;
     auto& engine = *state.engine;
-    ++counts.attempts;
+    // A site that is off starts no attempt; the live ones go on (20.11).
+    const std::uint8_t site = assertionSite(binding.site);
+    const bool start = (site & kSiteOn) != 0;
+    if (!start && !engine.live()) return;
+    if (start) ++counts.attempts;
     if (binding.disable && binding.test(binding.frame, binding.predicates)) {
-        counts.disabled += 1U + engine.disableAll();
+        counts.disabled += (start ? 1U : 0U) + engine.disableAll();
         return;
     }
     propertyResolved_.clear();
-    if (!engine.step(binding.test, binding.frame, true, propertyResolved_)) {
+    if (!engine.step(binding.test, binding.frame, start, propertyResolved_)) {
         engine.disableAll();
         runtimeError("kirima-assert-limit: concurrent property " + binding.name +
                      " has more than " + std::to_string(PropertyEngine::kNodeLimit) +
@@ -154,9 +158,93 @@ void Scheduler::evaluateProperty(std::uint32_t id) {
             ++counts.vacuous;
         else
             ++counts.successes;
-        if (pass ? binding.passAction : binding.failAction)
+        // The action controls in force when the attempt is decided (L8).
+        const std::uint8_t allowed = !pass ? kSiteFail
+                                     : resolved.outcome == PropertyEngine::Outcome::Vacuous
+                                         ? kSiteVacuousPass
+                                         : kSitePass;
+        if ((pass ? binding.passAction : binding.failAction) && (site & allowed))
             schedule(Region::Reactive, {Kind::PropertyAction, Region::Reactive, id, pass}, 0);
     }
+}
+
+void Scheduler::setAssertionSites(std::vector<AssertionSite> sites,
+                                  std::vector<AssertionScope> scopes) {
+    siteStates_.assign(sites.size(), kSiteDefault);
+    sites_ = std::move(sites);
+    siteScopes_ = std::move(scopes);
+}
+
+// $assertcontrol (20.11; ASSERTION_COVERAGE_SPEC, "Assertion control"). A
+// site is reached by its types and by its place: without a list, from the
+// top scopes; with one, from each scope named (levels as $dumpvars counts
+// them, WAVEFORM.md 4) or as the site named.
+bool Scheduler::assertControl(std::uint32_t control, std::uint32_t types, std::uint32_t directives,
+                              std::uint32_t levels, std::span<const AssertionTarget> targets) {
+    const auto n = static_cast<std::uint32_t>(siteScopes_.size());
+    // The level of row r below root, or 0 when r is not inside it.
+    const auto level = [&](std::uint32_t r, std::uint32_t root) -> std::uint32_t {
+        if (root >= n) return 0;
+        std::uint32_t l = 1;
+        while (r < n && r != root) {
+            if (siteScopes_[r].module) ++l;
+            r = siteScopes_[r].parent;
+        }
+        return r == root ? l : 0;
+    };
+    const auto within = [&](std::uint32_t r, std::uint32_t root) {
+        const std::uint32_t l = level(r, root);
+        return l != 0 && (levels == 0 || l <= levels);
+    };
+    bool ok = true;
+    for (std::uint32_t s = 0; s < sites_.size(); ++s) {
+        const AssertionSite& site = sites_[s];
+        const bool report = site.directive == 0;
+        if ((site.type & types) == 0 || (!report && (site.directive & directives) == 0)) continue;
+        bool placed = false;
+        if (targets.empty()) {
+            if (site.scope >= n) {
+                placed = true;
+            } else {
+                std::uint32_t top = site.scope;
+                while (siteScopes_[top].parent < n)
+                    top = siteScopes_[top].parent;
+                placed = within(site.scope, top);
+            }
+        }
+        for (const AssertionTarget& t : targets)
+            placed = placed || (t.site ? t.id == s : site.scope < n && within(site.scope, t.id));
+        if (!placed) continue;
+        std::uint8_t& state = siteStates_[s];
+        if (control == 2) {
+            state &= static_cast<std::uint8_t>(~kSiteLocked);
+            continue;
+        }
+        if (state & kSiteLocked) continue;
+        // The action controls do not reach violation reports.
+        if (report && control >= 6) continue;
+        switch (control) {
+            case 1: state |= kSiteLocked; break;
+            case 3: state |= kSiteOn; break;
+            case 4: state &= static_cast<std::uint8_t>(~kSiteOn); break;
+            case 5: {
+                state &= static_cast<std::uint8_t>(~kSiteOn);
+                for (auto& property : properties_)
+                    if (property.binding.site == s && property.engine)
+                        property.counts.disabled += property.engine->disableAll();
+                ok = discardDeferredAssertions(std::nullopt, kNone, s) && ok;
+                break;
+            }
+            case 6: state |= kSitePass | kSiteVacuousPass; break;
+            case 7: state &= static_cast<std::uint8_t>(~(kSitePass | kSiteVacuousPass)); break;
+            case 8: state |= kSiteFail; break;
+            case 9: state &= static_cast<std::uint8_t>(~kSiteFail); break;
+            case 10: state |= kSitePass; break;
+            case 11: state &= static_cast<std::uint8_t>(~kSiteVacuousPass); break;
+            default: break;
+        }
+    }
+    return ok;
 }
 
 void Scheduler::propertyAction(std::uint32_t id, bool pass) {

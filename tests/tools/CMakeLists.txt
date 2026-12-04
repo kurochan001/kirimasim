@@ -1173,6 +1173,10 @@ add_test(NAME tools/gen_coverage_type_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_coverage_type_matrix.py --check)
 set_tests_properties(tools/gen_coverage_type_matrix PROPERTIES LABELS Tools)
 
+add_test(NAME tools/gen_assertion_control_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_assertion_control_matrix.py --check)
+set_tests_properties(tools/gen_assertion_control_matrix PROPERTIES LABELS Tools)
+
 add_test(NAME tools/gen_sva_operator_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_sva_operator_matrix.py --check)
 set_tests_properties(tools/gen_sva_operator_matrix PROPERTIES LABELS Tools)

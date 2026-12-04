@@ -400,6 +400,13 @@ Reactive. The `assertion.*` counters in `--stats=json` report attempts, nonvacuo
 vacuous successes, failures, disabled attempts, and attempts still open at the end. See the [scheduler](spec/SCHEDULER_SPEC.md)
 and [clocking subset](notes/clocking-input-1step-proposal.md).
 
+The assertion control tasks of 20.11 (`$assertcontrol`, `$asserton`, `$assertoff`,
+`$assertkill` and the six action tasks) turn assertions and the reports of `unique`,
+`unique0` and `priority` off and on, kill pending attempts, and enable or disable pass and
+fail actions, selected by assertion type, directive type, levels and a list of scopes or
+assertion labels, as [ASSERTION_COVERAGE_SPEC](spec/ASSERTION_COVERAGE_SPEC.md#assertion-control-p54-approved-2026-12-05)
+gives it. A call with an invalid value does nothing and warns.
+
 ### Dynamic containers, classes and nets
 
 Copying a class handle shares an object, whereas copying a container value creates

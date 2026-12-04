@@ -1,0 +1,4 @@
+assert_control_unique0_if_directive_mask.sv:37: warning: unique0 if violation: more than one condition is true [top.u1 @ 6ns]
+assert_control_unique0_if_directive_mask.sv:24: warning: unique0 if violation: more than one condition is true [top.u1.w @ 7ns]
+assert_control_unique0_if_directive_mask.sv:37: warning: unique0 if violation: more than one condition is true [top.u2 @ 8ns]
+assert_control_unique0_if_directive_mask.sv:24: warning: unique0 if violation: more than one condition is true [top.u2.w @ 9ns]

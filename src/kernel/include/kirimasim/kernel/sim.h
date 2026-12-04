@@ -252,11 +252,32 @@ struct PropertyBinding {
     /// The property or, with `matches`, the sequence of `cover sequence`.
     std::vector<PropertyNode> program;
     bool matches = false, disable = false, passAction = false, failAction = false;
-    std::string name;  ///< For diagnostics.
+    std::uint32_t site = UINT32_MAX;  ///< Its assertion site, or none.
+    std::string name;                 ///< For diagnostics.
     void* frame = nullptr;
     bool (*test)(void*, std::uint32_t) = nullptr;
     void (*action)(void*, bool) = nullptr;
 };
+/// A site of the assertion control tasks (20.11; ASSERTION_COVERAGE_SPEC,
+/// "Assertion control"), as SIR gives it.
+struct AssertionSite {
+    std::uint32_t type = 0;            ///< 1, 2, 4, 8, 32, 64 or 128 (Table 20-6).
+    std::uint32_t directive = 0;       ///< 1, 2 or 4 (Table 20-7); 0 for a violation report.
+    std::uint32_t scope = UINT32_MAX;  ///< A row of the dump table, or none.
+};
+/// A row of the dump table as the selection of sites by levels reads it.
+struct AssertionScope {
+    std::uint32_t parent = UINT32_MAX;
+    bool module = false;  ///< A module instance: one more level (WAVEFORM.md 4).
+};
+/// An item of the list of an assertion control task.
+struct AssertionTarget {
+    bool site = false;  ///< A site, or else a row of the dump table.
+    std::uint32_t id = 0;
+};
+/// The state of a site, as $assert.site returns it (SIR_SPEC.md 5.12).
+inline constexpr std::uint8_t kSiteOn = 1, kSitePass = 2, kSiteVacuousPass = 4, kSiteFail = 8,
+                              kSiteLocked = 16, kSiteDefault = 15;
 struct PropertyCounts {
     std::uint64_t attempts = 0, successes = 0, vacuous = 0, failures = 0, disabled = 0;
     /// Attempts still open when the property was removed at teardown.
@@ -786,14 +807,30 @@ public:
     /// when the process resumes from an event control or wait (a flush
     /// point), and confirmed when the time slot reaches the Observed
     /// region.
-    void deferReport(ProcessId p, std::string line);
+    void deferReport(ProcessId p, std::string line, std::uint32_t site = UINT32_MAX);
     /// report.call (SIR_SPEC.md 5.7): puts the call of a deferred
     /// assertion on the same queue. An Observed one (`final` false) is
     /// confirmed with the reports and runs in the Reactive region; a final
     /// one is confirmed in the Postponed region and runs there. `fn` gets
     /// `frame` and `token`, and run 0 when the call is dropped.
     void deferCall(ProcessId p, bool final, DeferredFn fn, void* frame, std::uint32_t token,
-                   std::uint32_t assertion = kNone);
+                   std::uint32_t assertion = kNone, std::uint32_t site = UINT32_MAX);
+
+    /// The assertion sites and the rows of the dump table (20.11;
+    /// ASSERTION_COVERAGE_SPEC, "Assertion control"), given before the run.
+    void setAssertionSites(std::vector<AssertionSite> sites, std::vector<AssertionScope> scopes);
+    /// The state of a site (kSiteOn and the others); a site outside the
+    /// table is in its default state.
+    std::uint8_t assertionSite(std::uint32_t site) const noexcept {
+        return site < siteStates_.size() ? siteStates_[site] : kSiteDefault;
+    }
+    /// One call of $assertcontrol with valid values: control_type 1 to 11,
+    /// the assertion and directive types, the levels, and the list (empty:
+    /// the whole design). Kill also ends the attempts and drops the queued
+    /// reports of the sites it reaches. Returns false as the report calls do.
+    [[nodiscard]] bool assertControl(std::uint32_t control, std::uint32_t types,
+                                     std::uint32_t directives, std::uint32_t levels,
+                                     std::span<const AssertionTarget> targets);
     /// A disable of p's outermost scope drops only its unconfirmed deferred
     /// assertion calls, including final ones (SCHEDULER_SPEC.md 15.3, 15.4).
     /// Unique and priority reports are kept; confirmed calls stay scheduled.
@@ -972,6 +1009,7 @@ private:
         std::uint32_t token = 0;
         bool final = false;
         std::uint32_t assertion = kNone;
+        std::uint32_t site = UINT32_MAX;  ///< For Kill (20.11).
     };
     struct Event {
         Event() = default;
@@ -1777,7 +1815,11 @@ private:
     void confirmFinals();
     void addPending(ProcessId p, PendingReport r);
     [[nodiscard]] bool discardDeferredAssertions(std::optional<ProcessId> owner,
-                                                 std::uint32_t assertion) noexcept;
+                                                 std::uint32_t assertion,
+                                                 std::uint32_t site = UINT32_MAX) noexcept;
+    std::vector<AssertionSite> sites_;
+    std::vector<AssertionScope> siteScopes_;
+    std::vector<std::uint8_t> siteStates_;
 };
 
 /// Where a Context writes (RUNTIME_ABI.md 9.3.10): the design's output,

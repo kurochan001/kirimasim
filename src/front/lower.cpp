@@ -1042,6 +1042,7 @@ void Lowerer::lower(const ast::RootSymbol& root) {
     }
     checkStaticInitOrder();
     buildDumpTable();
+    resolveAssertionSites();
     if (numErrors_ != 0) return;
     finishDesign();
     checkClassExecutionSupport();

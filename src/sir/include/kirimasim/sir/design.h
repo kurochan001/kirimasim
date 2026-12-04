@@ -965,6 +965,19 @@ enum class DumpType : std::uint8_t {
 
 /// A scope of the dump table (SIR_SPEC.md 2). The rows are in depth-first
 /// order, each after the scope around it.
+/// A site of the assertion control tasks (20.11; ASSERTION_COVERAGE_SPEC,
+/// "Assertion control"): an assertion, or a unique, unique0 or priority
+/// construct whose violation reports the tasks control.
+/// The bits of the state that $assert.site returns (SIR_SPEC.md 5.12): the
+/// site is on, its pass action runs on a nonvacuous success, on a vacuous
+/// one, and its fail action runs.
+inline constexpr std::uint64_t kSiteOn = 1, kSitePass = 2, kSiteVacuousPass = 4, kSiteFail = 8;
+struct AssertionSite {
+    std::uint32_t type = 0;       ///< 1, 2, 4, 8, 32, 64 or 128 (Table 20-6).
+    std::uint32_t directive = 0;  ///< 1, 2 or 4 (Table 20-7); 0 for a violation report.
+    std::uint32_t scope = kNone;  ///< The innermost row of the dump table holding it.
+};
+
 struct DumpScope {
     std::string name;  ///< Its own name, as a VCD writes it.
     std::string path;  ///< Its hierarchical name.
@@ -1045,6 +1058,7 @@ struct Design {
     std::vector<VirtualSlot> virtualSlots;
     std::vector<ConstraintExpr> constraintExprs;
     std::vector<ConstraintSet> constraintSets;
+    std::vector<AssertionSite> assertionSites;  ///< Indexed by the site operands.
 
     /// Optional information requested from the producer when it lowered this design.
     bool condXInstrumentation = false;

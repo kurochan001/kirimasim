@@ -373,6 +373,12 @@ followed-by、`if`/`else`、`case`、`nexttime`、`always`、`eventually`、`unt
 [スケジューラ](spec/SCHEDULER_SPEC.ja.md)と
 [クロッキング入力の範囲](notes/clocking-input-1step-proposal.ja.md)を参照してください。
 
+20.11 のアサーションの制御のタスク（`$assertcontrol`、`$asserton`、`$assertoff`、`$assertkill`、
+6 つのアクションのタスク）で、アサーションと `unique`・`unique0`・`priority` の報告をオフ・オンにし、
+保留中の試行をキルし、pass と fail のアクションを有効・無効にできます。アサーションの種類、指令の種類、
+levels、スコープかアサーションのラベルのリストで選びます（[ASSERTION_COVERAGE_SPEC](spec/ASSERTION_COVERAGE_SPEC.ja.md)）。
+無効な値の呼び出しは何もせず警告します。
+
 ### 動的コンテナ・クラス・ネット
 
 クラスハンドルのコピーは同じオブジェクトを共有し、コンテナの値のコピーは独立した要素を作るため、[コピーのFAQ](FAQ.ja.md#are-copying-a-class-handle-and-copying-an-array-the-same-operation)で違いを確認してください。

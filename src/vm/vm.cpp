@@ -1090,6 +1090,18 @@ public:
         }
         prepareCombGroup();
         dump_.setup(dumpSetup());
+        {
+            // The sites of the assertion control tasks (SIR_SPEC.md 5.12).
+            std::vector<kernel::AssertionSite> sites;
+            sites.reserve(d_.assertionSites.size());
+            for (const auto& s : d_.assertionSites)
+                sites.push_back({s.type, s.directive, s.scope});
+            std::vector<kernel::AssertionScope> scopes;
+            scopes.reserve(d_.dumpScopes.size());
+            for (const auto& s : d_.dumpScopes)
+                scopes.push_back({s.parent, s.kind == sir::DumpScopeKind::Module});
+            sched_.setAssertionSites(std::move(sites), std::move(scopes));
+        }
         // After the kernel's own counters, which the first process registers.
         cInstrs_ = counters_.add("vm.instrs");
         counters_.increment(cInstrs_, initSteps);
@@ -10066,7 +10078,11 @@ private:
             case Op::ReportCallNamed: {
                 // The kernel runs or drops it (SCHEDULER_SPEC.md 15.2).
                 Deferred d;
-                const std::size_t callee = in.op == Op::ReportCallNamed ? 2 : 1;
+                // An optional constant site follows the timing (SIR_SPEC.md 5.12).
+                const bool hasSite = ops.size() > 1 && ops[1].kind == Operand::Kind::Const;
+                const auto site =
+                    hasSite ? static_cast<std::uint32_t>(value(ops[1]).a) : UINT32_MAX;
+                const std::size_t callee = (in.op == Op::ReportCallNamed ? 2 : 1) + hasSite;
                 d.subroutine = ops[callee].asSubroutine();
                 d.site = &in;
                 for (std::size_t i = callee + 1; i < ops.size(); ++i) {
@@ -10085,7 +10101,8 @@ private:
                 }
                 ++f.reports;
                 sched_.deferCall(f.kernelId, info.textFlag, &deferredCall, &f, token,
-                                 callee == 2 ? ops[1].id : kernel::kNone);
+                                 in.op == Op::ReportCallNamed ? ops[callee - 1].id : kernel::kNone,
+                                 site);
                 return true;
             }
             case Op::ReportDefer: {
@@ -10103,7 +10120,9 @@ private:
                 line += " @ ";
                 line += sir::diagnosticTime(sched_.time(), d_.timePrecision);
                 line += ']';
-                sched_.deferReport(f.kernelId, std::move(line));
+                sched_.deferReport(f.kernelId, std::move(line),
+                                   ops.size() > 3 ? static_cast<std::uint32_t>(value(ops[3]).a)
+                                                  : UINT32_MAX);
                 return true;
             }
             case Op::Fload: set(frameVar(ops[0].asFrame())); return true;
@@ -10946,6 +10965,11 @@ private:
             case SysTask::AssertProperty:
                 fail(p, "concurrent property descriptor executed outside setup");
                 return false;
+            case SysTask::AssertSite:
+                temp(in.result) = {
+                    sched_.assertionSite(static_cast<std::uint32_t>(value(ops[1]).a)), 0};
+                return true;
+            case SysTask::AssertControl: return assertControl(in);
             case SysTask::CoverageNew:
             case SysTask::CoverageOwner:
             case SysTask::CoverageActive:

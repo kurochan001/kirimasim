@@ -1,0 +1,2 @@
+assert_control_concurrent_assume_invalid.sv:52:9: warning: $assertcontrol: control_type 12 is not a value of 1 to 11; the call has no effect
+assert_control_concurrent_assume_invalid.sv:53:9: warning: $assertcontrol: an argument is negative, too large or has x or z bits; the call has no effect

@@ -7,7 +7,11 @@ static bool evaluatePropertyGuard(void* raw, std::uint32_t predicate) {
     auto& vm = *frame.vm;
     CollectionHold hold{vm};
     const auto& operands = binding.descriptor->operands;
-    const auto index = predicate == operands.size() - 8 ? 5U : 8U + predicate;
+    // The disable guard is asked for as one past the predicates, which end
+    // before an optional constant site (SIR_SPEC.md 5.12).
+    const auto predicates =
+        operands.size() - 8 - (operands.back().kind == Operand::Kind::Const ? 1 : 0);
+    const auto index = predicate == predicates ? 5U : 8U + predicate;
     std::uint64_t steps = 0;
     const auto result = vm.guard(frame, operands[index].asSubroutine(), steps);
     vm.counters_.increment(vm.cInstrs_, steps);
@@ -120,11 +124,45 @@ static std::optional<std::vector<kernel::PropertyNode>> propertyProgram(
     return nodes;
 }
 
+// $assertcontrol (20.11; ASSERTION_COVERAGE_SPEC, "Assertion control"): a
+// value with x or z bits, a negative one or a control_type outside 1 to 11
+// has no effect and is warned of once (UNSPECIFIED_BEHAVIOR.md L8).
+bool assertControl(const sir::Instr& in) {
+    const auto& ops = in.operands;
+    std::uint32_t values[4] = {};
+    for (std::size_t i = 0; i < 4; ++i) {
+        const W4 v = value(ops[i + 1]);
+        const sir::Type t = typeOf(ops[i + 1]);
+        const std::uint64_t mask = t.width >= 64 ? ~0ULL : (1ULL << t.width) - 1;
+        const bool negative = sir::isSigned(t) && t.width > 0 && ((v.a >> (t.width - 1)) & 1);
+        if ((v.b & mask) != 0 || negative || (v.a & mask) > UINT32_MAX) {
+            warnOnce(in, "$assertcontrol: an argument is negative, too large or has x or z bits; "
+                         "the call has no effect");
+            return true;
+        }
+        values[i] = static_cast<std::uint32_t>(v.a & mask);
+    }
+    if (values[0] < 1 || values[0] > 11) {
+        warnOnce(in, "$assertcontrol: control_type " + std::to_string(values[0]) +
+                         " is not a value of 1 to 11; the call has no effect");
+        return true;
+    }
+    std::vector<kernel::AssertionTarget> targets;
+    for (std::size_t i = 5; i + 1 < ops.size(); i += 2)
+        targets.push_back(
+            {ops[i].text == "site", static_cast<std::uint32_t>(value(ops[i + 1]).a)});
+    return sched_.assertControl(values[0], values[1], values[2], values[3], targets);
+}
+
 bool bindProperty(Frame& frame, const sir::Instr& site) {
     const auto& ops = site.operands;
     kernel::PropertyBinding binding;
     binding.clock = kernelSlot(ops[1].asSlot());
-    binding.predicates = static_cast<std::uint32_t>(ops.size() - 8);
+    // An optional constant site comes last (SIR_SPEC.md 5.12).
+    const bool hasSite = ops.back().kind == Operand::Kind::Const;
+    if (hasSite) binding.site = static_cast<std::uint32_t>(value(ops.back()).a);
+    const std::size_t end = ops.size() - (hasSite ? 1 : 0);
+    binding.predicates = static_cast<std::uint32_t>(end - 8);
     const auto program = sir::parsePropertyProgram(ops[4].text, binding.predicates);
     if (!program) return false;
     auto nodes = propertyProgram(*program);
@@ -137,7 +175,7 @@ bool bindProperty(Frame& frame, const sir::Instr& site) {
     binding.failAction = ops[7].kind == Operand::Kind::Subroutine;
     binding.test = &evaluatePropertyGuard;
     binding.action = &runPropertyAction;
-    for (std::size_t i = 5; i < ops.size(); ++i) {
+    for (std::size_t i = 5; i < end; ++i) {
         if (i == 6 || i == 7 || ops[i].kind != Operand::Kind::Subroutine) continue;
         const auto& deps = depsOf(bodyOf(ops[i].asSubroutine()));
         if (deps.heap || deps.events || !deps.frames.empty() || !deps.refs.empty()) return false;

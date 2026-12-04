@@ -662,6 +662,7 @@ void Lowerer::lowerSystemTask(const ast::CallExpression& call) {
         emitVoid(Op::Syscall, std::move(ops), sl);
         return;
     }
+    if (lowerAssertControl(name, args, sl)) return;
     if (name == "$dumpvars") {
         // The levels, then each scope or variable as a row of the dump
         // table: "scope" or "var" and a constant that gets the row once

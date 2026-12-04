@@ -451,10 +451,17 @@ public:
     void lowerStatement(const ast::Statement& s);
     void lowerIf(const ast::ConditionalStatement& s);
     void lowerImmediateAssertion(const ast::ImmediateAssertionStatement& s);
+    /// A new site of the assertion control tasks, as a u2(32) constant.
+    Val assertionSite(std::uint32_t type, std::uint32_t directive, const ast::Symbol* label);
+    /// The scopes of the sites and the sites that $assertcontrol names.
+    void resolveAssertionSites();
+    bool lowerAssertControl(const std::string& name, std::span<const ast::Expression* const> args,
+                            slang::SourceLocation sl);
     /// report.call for an action of a deferred assertion, a single
     /// subroutine call, or for $error when `action` is null (SIR_SPEC.md
     /// 5.7).
-    void deferAction(const ast::Statement* action, bool final, slang::SourceLocation sl);
+    void deferAction(const ast::Statement* action, bool final, slang::SourceLocation sl,
+                     const sir::Operand& site);
     /// The $error that an assert or assume with no else calls when it
     /// fails (16.3), with its message (SYSTEM_TASKS.md 10.1).
     std::vector<sir::Operand> defaultFailure() const;
@@ -1598,6 +1605,13 @@ private:
         bool scope = false;
     };
     std::vector<DumpRef> dumpRefs_;
+    /// The scope name of each assertion site, the site of each assertion
+    /// label, and the operands of $assertcontrol that name a label.
+    std::vector<std::string> siteScopes_;
+    std::map<const ast::Symbol*, std::uint32_t> labelSites_;
+    std::vector<std::pair<sir::ConstId, const ast::Symbol*>> siteRefs_;
+    /// The label of the immediate assertion being lowered, if it has one.
+    const ast::Symbol* assertionLabel_ = nullptr;
     std::map<const ast::Symbol*, std::uint32_t> dumpScopeRows_;
     std::map<const ast::Symbol*, std::uint32_t> dumpVarRows_;
     /// For $typename: the typedefs that declare structures, unions and

@@ -122,7 +122,13 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
             const auto outerReportIdentity = b_.reportIdentity;
             if (assertionLabels_.contains(b.blockSymbol))
                 b_.reportIdentity = scopeOf(*b.blockSymbol);
+            // A labeled assertion's label names its site (20.11).
+            const auto outerLabel = std::exchange(
+                assertionLabel_, named && b.body.kind == ast::StatementKind::ImmediateAssertion
+                                     ? b.blockSymbol
+                                     : nullptr);
             lowerStatement(b.body);
+            assertionLabel_ = outerLabel;
             b_.reportIdentity = outerReportIdentity;
             popLexical(sl);
             b_.scope = outer;
@@ -1315,6 +1321,11 @@ void Lowerer::reportViolations(const std::vector<Val>& matches, ast::UniquePrior
                             : check == ast::UniquePriorityCheck::Unique0 ? "unique0"
                                                                          : "priority";
     construct += isCase ? " case" : " if";
+    // Its site for the assertion control tasks (20.11).
+    const Val site = assertionSite(check == ast::UniquePriorityCheck::Unique    ? 32
+                                   : check == ast::UniquePriorityCheck::Unique0 ? 64
+                                                                                : 128,
+                                   0, nullptr);
     Val any = matches.empty() ? constant(sir::u2(1), 0) : matches[0];
     Val multi = constant(sir::u2(1), 0);
     for (std::size_t i = 1; i < matches.size(); ++i) {
@@ -1330,7 +1341,8 @@ void Lowerer::reportViolations(const std::vector<Val>& matches, ast::UniquePrior
                   sl);
         setBlock(rep);
         emitVoid(Op::ReportDefer,
-                 {Operand::str(construct), Operand::str(content), Operand::str(b_.scope)}, sl);
+                 {Operand::str(construct), Operand::str(content), Operand::str(b_.scope), site.op},
+                 sl);
         jump(next, sl);
         setBlock(next);
     };
@@ -1435,58 +1447,73 @@ void Lowerer::lowerIf(const ast::ConditionalStatement& s) {
 
 void Lowerer::lowerImmediateAssertion(const ast::ImmediateAssertionStatement& s) {
     const slang::SourceLocation sl = s.sourceRange.start();
-    if (s.isDeferred) {
-        // The expression is evaluated now; the action goes on the process's
-        // queue of pending reports, with the values it passes (16.4,
-        // SCHEDULER_SPEC.md 15.2, SIR_SPEC.md 5.7).
-        if (b_.fromAssertion) unsupported(sl, "deferred assertion written as a module item");
-        const Val c = lowerCondition(s.cond);
-        const sir::BlockId pass = newBlock();
-        const sir::BlockId fail = newBlock();
-        const sir::BlockId join = newBlock();
-        terminate(Op::BrIf, {c.op, Operand::block(pass), Operand::block(fail)}, sl);
-        // An empty action does nothing; a missing else of assert and
-        // assume calls $error.
-        const auto acts = [](const ast::Statement* a) {
-            return a != nullptr && a->kind != ast::StatementKind::Empty;
-        };
-        // What the actions read and call is no part of an always_comb's
-        // sensitivity (SCHEDULER_SPEC.md 6.3).
-        ++b_.actions;
-        setBlock(pass);
-        if (acts(s.ifTrue)) deferAction(s.ifTrue, s.isFinal, sl);
-        jump(join, sl);
-        setBlock(fail);
-        if (acts(s.ifFalse) ||
-            (s.ifFalse == nullptr && (s.assertionKind == ast::AssertionKind::Assert ||
-                                      s.assertionKind == ast::AssertionKind::Assume)))
-            deferAction(s.ifFalse, s.isFinal, sl);
-        --b_.actions;
-        jump(join, sl);
-        setBlock(join);
-        return;
-    }
-    // The expression is a condition as in if: x, z and 0 fail (16.3). The
-    // pass statement runs on success; the fail statement on failure, or
-    // $error when an assert or assume has none. A cover has no failure.
-    const Val c = lowerCondition(s.cond);
+    if (s.isDeferred && b_.fromAssertion)
+        unsupported(sl, "deferred assertion written as a module item");
+    // Its site for the assertion control tasks (20.11), read when it runs:
+    // a site that is off evaluates nothing, and each action runs only when
+    // its control allows it (ASSERTION_COVERAGE_SPEC, "Assertion control").
+    const std::uint32_t type = !s.isDeferred ? 2 : s.isFinal ? 8 : 4;
+    const std::uint32_t directive = s.assertionKind == ast::AssertionKind::Assume   ? 4
+                                    : s.assertionKind == ast::AssertionKind::Assert ? 1
+                                                                                    : 2;
+    const Val site = assertionSite(type, directive, std::exchange(assertionLabel_, nullptr));
+    const Val state = emit(Op::Syscall, sir::u2(4), {Operand::str("$assert.site"), site.op}, sl);
+    const auto allowed = [&](std::uint64_t flag) {
+        const Val bit = emit(Op::And, sir::u2(4), {state.op, constant(sir::u2(4), flag).op}, sl);
+        return emit(Op::Ne, sir::u2(1), {bit.op, constant(sir::u2(4), 0).op}, sl);
+    };
+    const Val on = allowed(sir::kSiteOn);
+    const Val passOn = allowed(sir::kSitePass);
+    const Val failOn = allowed(sir::kSiteFail);
+    const sir::BlockId check = newBlock();
     const sir::BlockId pass = newBlock();
     const sir::BlockId fail = newBlock();
     const sir::BlockId join = newBlock();
+    terminate(Op::BrIf, {on.op, Operand::block(check), Operand::block(join)}, sl);
+    setBlock(check);
+    // The expression is a condition as in if: x, z and 0 fail (16.3).
+    const Val c = lowerCondition(s.cond);
     terminate(Op::BrIf, {c.op, Operand::block(pass), Operand::block(fail)}, sl);
+    // An empty action does nothing; a missing else of assert and assume
+    // calls $error. A cover has no failure.
+    const bool defaultError =
+        s.ifFalse == nullptr && (s.assertionKind == ast::AssertionKind::Assert ||
+                                 s.assertionKind == ast::AssertionKind::Assume);
+    const auto acts = [&](const ast::Statement* a) {
+        return a != nullptr && (!s.isDeferred || a->kind != ast::StatementKind::Empty);
+    };
+    // Runs an action when its control allows it.
+    const auto guarded = [&](const Val& control, const auto& run) {
+        const sir::BlockId go = newBlock();
+        terminate(Op::BrIf, {control.op, Operand::block(go), Operand::block(join)}, sl);
+        setBlock(go);
+        run();
+    };
     // What the action blocks read and call is no part of an always_comb's
     // sensitivity (SCHEDULER_SPEC.md 6.3).
     ++b_.actions;
     setBlock(pass);
-    if (s.ifTrue != nullptr) lowerStatement(*s.ifTrue);
+    if (acts(s.ifTrue))
+        guarded(passOn, [&] {
+            // The action of a deferred one goes on the process's queue of
+            // pending reports, with the values it passes (16.4,
+            // SCHEDULER_SPEC.md 15.2, SIR_SPEC.md 5.7).
+            if (s.isDeferred)
+                deferAction(s.ifTrue, s.isFinal, sl, site.op);
+            else
+                lowerStatement(*s.ifTrue);
+        });
     jump(join, sl);
     setBlock(fail);
-    if (s.ifFalse != nullptr) {
-        lowerStatement(*s.ifFalse);
-    } else if (s.assertionKind == ast::AssertionKind::Assert ||
-               s.assertionKind == ast::AssertionKind::Assume) {
-        emitVoid(Op::Syscall, defaultFailure(), sl, sir::ErrorOrigin::DefaultAssertion);
-    }
+    if (acts(s.ifFalse) || defaultError)
+        guarded(failOn, [&] {
+            if (s.isDeferred)
+                deferAction(s.ifFalse, s.isFinal, sl, site.op);
+            else if (s.ifFalse != nullptr)
+                lowerStatement(*s.ifFalse);
+            else
+                emitVoid(Op::Syscall, defaultFailure(), sl, sir::ErrorOrigin::DefaultAssertion);
+        });
     --b_.actions;
     jump(join, sl);
     setBlock(join);
@@ -1513,7 +1540,8 @@ std::vector<sir::Operand> Lowerer::defaultFailure() const {
             sir::Operand::str("Assertion failed")};
 }
 
-void Lowerer::deferAction(const ast::Statement* action, bool final, slang::SourceLocation sl) {
+void Lowerer::deferAction(const ast::Statement* action, bool final, slang::SourceLocation sl,
+                          const sir::Operand& site) {
     // The action is one subroutine call (16.4): a function S runs it later
     // with the values passed by value, evaluated now. Outputs, inouts and
     // refs are written and read when S runs.
@@ -1596,7 +1624,7 @@ void Lowerer::deferAction(const ast::Statement* action, bool final, slang::Sourc
     }
     substitutions_.clear();
     b_ = std::move(saved);
-    std::vector<Operand> ops{Operand::str(final ? "final" : "#0")};
+    std::vector<Operand> ops{Operand::str(final ? "final" : "#0"), site};
     if (b_.reportIdentity) ops.push_back(Operand::scope(*b_.reportIdentity));
     ops.push_back(Operand::subroutine(id));
     for (const Val& v : values)

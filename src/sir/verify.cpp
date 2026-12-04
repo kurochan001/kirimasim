@@ -920,8 +920,21 @@ private:
         }
     }
 
-    // Rule 10: the dump table (SIR_SPEC.md 2, WAVEFORM.md 2).
+    // Rule 10: the dump table (SIR_SPEC.md 2, WAVEFORM.md 2), and the
+    // assertion sites, whose scopes are its rows (SIR_SPEC.md 5.12).
     void checkDump() {
+        for (std::size_t i = 0; i < d_.assertionSites.size(); ++i) {
+            const AssertionSite& s = d_.assertionSites[i];
+            const std::string where = "assertion site " + std::to_string(i);
+            const bool report = s.type == 32 || s.type == 64 || s.type == 128;
+            const bool assertion = s.type == 1 || s.type == 2 || s.type == 4 || s.type == 8;
+            if (!report && !assertion) error(where, "type is no value of Table 20-6");
+            if (report ? s.directive != 0
+                       : s.directive != 1 && s.directive != 2 && s.directive != 4)
+                error(where, "directive does not fit the type");
+            if (s.scope != kNone && s.scope >= d_.dumpScopes.size())
+                error(where, "scope out of range");
+        }
         for (std::size_t i = 0; i < d_.dumpScopes.size(); ++i) {
             const DumpScope& s = d_.dumpScopes[i];
             const std::string where = "dump scope " + std::to_string(i);
@@ -1795,6 +1808,14 @@ private:
         const auto nOps = [&](std::size_t n) {
             if (ops.size() != n) bad("expects " + std::to_string(n) + " operands");
             return ops.size() == n;
+        };
+        // A u2(32) constant naming a row of the assertion sites (5.12).
+        const auto assertionSite = [&](const Operand& o) {
+            if (o.kind != Operand::Kind::Const || o.id >= d_.constants.size() ||
+                operandType(body, o, tempType) != u2(32))
+                return false;
+            const auto& c = d_.constants[o.id];
+            return c.aWords.size() == 1 && c.aWords[0] < d_.assertionSites.size();
         };
         const Type rt = in.type;
         const auto eventTarget = [&](std::size_t i) {
@@ -3380,7 +3401,11 @@ private:
             case Op::ReportCallNamed: {
                 // A function of input arguments, called with values of
                 // their types (SIR_SPEC.md 5.7).
-                const std::size_t callee = in.op == Op::ReportCallNamed ? 2 : 1;
+                // An optional constant site follows the timing (5.12).
+                const std::size_t site =
+                    ops.size() > 1 && ops[1].kind == Operand::Kind::Const ? 1 : 0;
+                if (site && !assertionSite(ops[1])) bad("names no assertion site");
+                const std::size_t callee = (in.op == Op::ReportCallNamed ? 2 : 1) + site;
                 const std::size_t first = callee + 1;
                 if (ops.size() < first || ops[0].kind != Operand::Kind::Text ||
                     (ops[0].text != "#0" && ops[0].text != "final") ||
@@ -3389,8 +3414,8 @@ private:
                     bad("needs \"#0\" or \"final\" and a function");
                     break;
                 }
-                if (callee == 2 &&
-                    (ops[1].kind != Operand::Kind::Scope || ops[1].id >= d_.numScopes)) {
+                if (in.op == Op::ReportCallNamed && (ops[callee - 1].kind != Operand::Kind::Scope ||
+                                                     ops[callee - 1].id >= d_.numScopes)) {
                     bad("needs a valid static assertion identity");
                     break;
                 }
@@ -3429,10 +3454,14 @@ private:
                         if (s == t) return true;
                     return false;
                 };
-                if (nOps(3) &&
-                    (ops[0].kind != Operand::Kind::Text || ops[1].kind != Operand::Kind::Text ||
-                     ops[2].kind != Operand::Kind::Text || !among(ops[0].text, kConstructs) ||
-                     !among(ops[1].text, kContents) || ops[2].text.empty()))
+                if (ops.size() == 4 && !assertionSite(ops[3])) {
+                    bad("names no assertion site");
+                } else if ((ops.size() == 4 || nOps(3)) &&
+                           (ops[0].kind != Operand::Kind::Text ||
+                            ops[1].kind != Operand::Kind::Text ||
+                            ops[2].kind != Operand::Kind::Text ||
+                            !among(ops[0].text, kConstructs) || !among(ops[1].text, kContents) ||
+                            ops[2].text.empty()))
                     bad("needs a construct and a content of SYSTEM_TASKS.md 10.4 and a scope");
                 break;
             }
@@ -3476,20 +3505,25 @@ private:
                         !d_.slots[clock.id].dims.empty() || !isIntegral(ty(1)) ||
                         ty(1).width != 1 || !word(2, "posedge"))
                         bad("concurrent property needs a whole one-bit posedge clock");
-                    if (!word(3, "cover") && !word(3, "assert"))
+                    if (!word(3, "cover") && !word(3, "assert") && !word(3, "assume"))
                         bad("invalid concurrent property kind");
+                    // An optional constant site comes last (5.12).
+                    const std::size_t end =
+                        ops.back().kind == Operand::Kind::Const ? ops.size() - 1 : ops.size();
+                    if (end != ops.size() && !assertionSite(ops.back()))
+                        bad("concurrent property names no assertion site");
                     if (ops[4].kind != Operand::Kind::Text) {
                         bad("concurrent property needs a program");
                     } else {
                         std::string why;
                         const auto program = parsePropertyProgram(
-                            ops[4].text, static_cast<std::uint32_t>(ops.size() - 8), &why);
+                            ops[4].text, static_cast<std::uint32_t>(end - 8), &why);
                         if (!program)
                             bad("invalid concurrent property program: " + why);
                         else if (program->sequence && !word(3, "cover"))
                             bad("only a cover directive takes a sequence program");
                     }
-                    for (std::size_t i = 5; i < ops.size(); ++i) {
+                    for (std::size_t i = 5; i < end; ++i) {
                         if (i < 8 && word(i, "none")) continue;
                         const auto& op = ops[i];
                         if (op.kind != Operand::Kind::Subroutine ||
@@ -3762,6 +3796,33 @@ private:
                             if (!isValue(j) || ty(j) != stringType)
                                 bad("runtime format presentations must be string values");
                     }
+                } else if (ops[0].text == "$assertcontrol") {
+                    // Four integral values, then "scope" and a row of the
+                    // dump table (kNone for none) or "site" and a site (5.12).
+                    for (std::size_t i = 1; i < 5 && i < ops.size(); ++i)
+                        if (!isValue(i) || !isIntegral(ty(i)) || ty(i).width > 64)
+                            bad("needs four integral values");
+                    for (std::size_t i = 5; i < ops.size(); i += 2) {
+                        const bool scope =
+                            ops[i].kind == Operand::Kind::Text && ops[i].text == "scope";
+                        const bool site =
+                            ops[i].kind == Operand::Kind::Text && ops[i].text == "site";
+                        const bool row =
+                            scope && i + 1 < ops.size() &&
+                            ops[i + 1].kind == Operand::Kind::Const &&
+                            ops[i + 1].id < d_.constants.size() &&
+                            d_.constants[ops[i + 1].id].aWords.size() == 1 &&
+                            (d_.constants[ops[i + 1].id].aWords[0] == kNone ||
+                             d_.constants[ops[i + 1].id].aWords[0] < d_.dumpScopes.size());
+                        if (!row && !(site && i + 1 < ops.size() && assertionSite(ops[i + 1]))) {
+                            bad("names a scope or assertion that is no row of its table");
+                            break;
+                        }
+                    }
+                    if (in.result != kNone) bad("is a task");
+                } else if (ops[0].text == "$assert.site") {
+                    if (nOps(2) && !assertionSite(ops[1])) bad("names no assertion site");
+                    if (in.result == kNone || rt != u2(4)) bad("returns the site's state as u2(4)");
                 } else if (ops[0].text == "$monitor" || ops[0].text == "$dumpvars") {
                     // Rule 7: these may not follow automatic variables (13.3.2).
                     for (const Operand& o : ops)

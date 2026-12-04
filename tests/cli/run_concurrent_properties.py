@@ -120,6 +120,28 @@ endmodule
             assert doc["reports"]["assertion_failures"] == 1 and doc["reports"]["error"] == 1
             assert doc["first_error"]["line"] == 3 and doc["first_error"]["file"] == error.name
 
+    # The assertion control tasks of 20.11 (ASSERTION_COVERAGE_SPEC, "Assertion
+    # control"): a fail action turned off runs no default $error, so nothing
+    # counts toward the result file or --fail-on-error; a site turned off
+    # starts no attempt; turned on again, the next failure counts.
+    for call, expected, failures in [("$assertcontrol(9)", (2, 1, 0, 1, 0, 0), 0),
+                                     ("$assertoff", (0, 0, 0, 0, 0, 0), 0),
+                                     ("$assertoff; #1 $asserton", (2, 1, 0, 1, 0, 0), 1),
+                                     ("$assertcontrol(8)", (2, 1, 0, 1, 0, 0), 1),
+                                     ("$assertcontrol(9, 15, 2)", (2, 1, 0, 1, 0, 0), 1)]:
+        control = work / "control.sv"
+        control.write_text(error.read_text().replace(
+            "  initial begin #1", "  initial begin " + call + "; end\n  initial begin #1"))
+        for _, args in variants(control):
+            for policy, code in [([], 0), (["--fail-on-error"], 1 if failures else 0)]:
+                result = run("--result=result.json", "--stats=json", *policy, *args, code=code)
+                counts(result, expected, [])
+                assert ("Assertion failed" in result.stderr) == bool(failures), result.stderr
+                doc = json.loads((work / "result.json").read_text())
+                assert doc["exit_code"] == code
+                assert doc["reports"]["assertion_failures"] == failures
+                assert doc["reports"]["error"] == failures
+
     for invalid in ("", "error", "FAIL"):
         result = run("--assert-incomplete=" + invalid, error, code=2)
         assert "needs ignore, warn or fail" in result.stderr

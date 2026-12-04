@@ -175,10 +175,19 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
         bindSampleReads(*disableCondition, std::nullopt, nullptr, true);
         disable = sir::Operand::subroutine(guardOf(*disableCondition, "disable", sl));
     }
+    // Its site for the assertion control tasks (20.11), whose label is the
+    // block's name.
+    const ast::Symbol* label = block && block->blockSymbol && !block->blockSymbol->name.empty()
+                                   ? block->blockSymbol
+                                   : nullptr;
+    const bool assume = kind == ast::AssertionKind::Assume;
+    const Val site = assertionSite(1, cover ? 2 : assume ? 4 : 1, label);
     std::vector<sir::Operand> operands{sir::Operand::str("$assert.property"),
                                        sir::Operand::slot(clock->slot),
                                        sir::Operand::str("posedge"),
-                                       sir::Operand::str(cover ? "cover" : "assert"),
+                                       sir::Operand::str(cover    ? "cover"
+                                                         : assume ? "assume"
+                                                                  : "assert"),
                                        sir::Operand::str(""),
                                        disable,
                                        propertyAction(assertion->ifTrue, false, sl),
@@ -420,8 +429,128 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
     };
     if (coverSequence && !isSequenceShape(*expr)) unsupported(sl, "cover sequence of a property");
     operands[4] = sir::Operand::str(lower(lower, *expr, !coverSequence));
+    operands.push_back(site.op);
     emitVoid(sir::Op::Syscall, std::move(operands), sl);
     terminate(sir::Op::Ret, {}, sl);
+    return true;
+}
+
+// The sites of the assertion control tasks (20.11; ASSERTION_COVERAGE_SPEC,
+// "Assertion control"; SIR_SPEC.md 5.12). The scope is found once the dump
+// table is made: the innermost row whose path the scope's name starts with.
+Val Lowerer::assertionSite(std::uint32_t type, std::uint32_t directive, const ast::Symbol* label) {
+    const auto site = static_cast<std::uint32_t>(design_.assertionSites.size());
+    design_.assertionSites.push_back({type, directive, sir::kNone});
+    siteScopes_.push_back(b_.scope);
+    if (label) labelSites_[label] = site;
+    return constant(sir::u2(32), site);
+}
+
+void Lowerer::resolveAssertionSites() {
+    std::map<std::string_view, std::uint32_t> rows;
+    for (std::uint32_t i = 0; i < design_.dumpScopes.size(); ++i)
+        rows.emplace(design_.dumpScopes[i].path, i);
+    for (std::size_t s = 0; s < siteScopes_.size(); ++s) {
+        std::string_view path = siteScopes_[s];
+        while (!path.empty()) {
+            if (const auto it = rows.find(path); it != rows.end()) {
+                design_.assertionSites[s].scope = it->second;
+                break;
+            }
+            const auto dot = path.rfind('.');
+            path = path.substr(0, dot == std::string_view::npos ? 0 : dot);
+        }
+    }
+    for (const auto& [constant, symbol] : siteRefs_) {
+        const auto it = labelSites_.find(symbol);
+        design_.constant(constant).aWords[0] = it == labelSites_.end() ? sir::kNone : it->second;
+    }
+}
+
+namespace {
+
+// The label of an assertion names the assertion (20.11): the block that
+// slang makes for a labeled assertion statement.
+bool assertionLabel(const ast::Symbol& s) {
+    if (s.kind != ast::SymbolKind::StatementBlock || s.getSyntax() == nullptr) return false;
+    using slang::syntax::SyntaxKind;
+    switch (s.getSyntax()->kind) {
+        case SyntaxKind::ImmediateAssertStatement:
+        case SyntaxKind::ImmediateAssumeStatement:
+        case SyntaxKind::ImmediateCoverStatement:
+        case SyntaxKind::AssertPropertyStatement:
+        case SyntaxKind::AssumePropertyStatement:
+        case SyntaxKind::CoverPropertyStatement:
+        case SyntaxKind::CoverSequenceStatement:
+        case SyntaxKind::RestrictPropertyStatement:
+        case SyntaxKind::ExpectPropertyStatement: return true;
+        default: return false;
+    }
+}
+
+}  // namespace
+
+// $assertcontrol and the tasks 20.11 defines through it: the four values,
+// then each scope as a row of the dump table, as $dumpvars names them, or
+// each assertion as its site.
+bool Lowerer::lowerAssertControl(const std::string& name,
+                                 std::span<const ast::Expression* const> args,
+                                 slang::SourceLocation sl) {
+    struct Short {
+        std::string_view name;
+        std::uint64_t control, types;
+    };
+    static constexpr Short kShort[] = {
+        {"$asserton", 3, 15},      {"$assertoff", 4, 15},           {"$assertkill", 5, 15},
+        {"$assertpasson", 6, 31},  {"$assertpassoff", 7, 31},       {"$assertfailon", 8, 31},
+        {"$assertfailoff", 9, 31}, {"$assertnonvacuouson", 10, 31}, {"$assertvacuousoff", 11, 31}};
+    const Short* form = nullptr;
+    for (const Short& s : kShort)
+        if (s.name == name) form = &s;
+    if (!form && name != "$assertcontrol") return false;
+    const auto given = [&](std::size_t i) {
+        return i < args.size() && args[i]->kind != ast::ExpressionKind::EmptyArgument;
+    };
+    const auto value = [&](std::size_t i, std::uint64_t otherwise) {
+        if (!given(i)) return constant(sir::s4(32), otherwise).op;
+        return coerce(lowerExpr(*args[i]), sir::s4(32), args[i]->sourceRange.start()).op;
+    };
+    std::vector<sir::Operand> ops{sir::Operand::str("$assertcontrol")};
+    std::size_t list = 1;
+    if (form) {
+        ops.push_back(constant(sir::s4(32), form->control).op);
+        ops.push_back(constant(sir::s4(32), form->types).op);
+        ops.push_back(constant(sir::s4(32), 7).op);
+        ops.push_back(value(0, 0));
+    } else {
+        ops.push_back(value(0, 0));
+        ops.push_back(value(1, 255));
+        ops.push_back(value(2, 7));
+        ops.push_back(value(3, 0));
+        list = 4;
+    }
+    for (std::size_t i = list; i < args.size(); ++i) {
+        const ast::Expression& e = *args[i];
+        const slang::SourceLocation at = e.sourceRange.start();
+        const ast::Symbol* s = e.kind == ast::ExpressionKind::ArbitrarySymbol
+                                   ? e.as<ast::ArbitrarySymbolExpression>().symbol.get()
+                                   : namedSymbol(e);
+        if (s == nullptr) unsupported(at, name + " of this argument");
+        const Val row = constant(sir::u2(32), sir::kNone);
+        if (assertionLabel(*s)) {
+            siteRefs_.emplace_back(row.op.asConst(), s);
+            ops.push_back(sir::Operand::str("site"));
+        } else if (s->kind == ast::SymbolKind::Instance ||
+                   s->kind == ast::SymbolKind::GenerateBlock ||
+                   (s->kind == ast::SymbolKind::StatementBlock && !s->name.empty())) {
+            dumpRefs_.push_back({row.op.asConst(), s, true});
+            ops.push_back(sir::Operand::str("scope"));
+        } else {
+            unsupported(at, name + " of an item that is no scope or assertion");
+        }
+        ops.push_back(row.op);
+    }
+    emitVoid(sir::Op::Syscall, std::move(ops), sl);
     return true;
 }
 

@@ -3834,20 +3834,24 @@ void Scheduler::addPending(ProcessId p, PendingReport r) {
     if (observed && proc.observed++ == 0) ++pendingProcesses_;
 }
 
-void Scheduler::deferReport(ProcessId p, std::string line) {
+void Scheduler::deferReport(ProcessId p, std::string line, std::uint32_t site) {
+    // A violation report site that is off adds nothing (20.11).
+    if (!(assertionSite(site) & kSiteOn)) return;
     PendingReport r;
     r.line = std::move(line);
+    r.site = site;
     addPending(p, std::move(r));
 }
 
 void Scheduler::deferCall(ProcessId p, bool final, DeferredFn fn, void* frame, std::uint32_t token,
-                          std::uint32_t assertion) {
+                          std::uint32_t assertion, std::uint32_t site) {
     PendingReport r;
     r.fn = fn;
     r.frame = frame;
     r.token = token;
     r.final = final;
     r.assertion = assertion;
+    r.site = site;
     addPending(p, std::move(r));
 }
 
@@ -3871,10 +3875,13 @@ bool Scheduler::cancelDeferredAssertions(std::uint32_t assertion) noexcept {
     return discardDeferredAssertions(std::nullopt, assertion);
 }
 
-bool Scheduler::discardDeferredAssertions(std::optional<ProcessId> owner,
-                                          std::uint32_t assertion) noexcept {
+bool Scheduler::discardDeferredAssertions(std::optional<ProcessId> owner, std::uint32_t assertion,
+                                          std::uint32_t site) noexcept {
     try {
+        // A site drops its reports of either kind (Kill, 20.11); otherwise
+        // only deferred assertion calls go.
         const auto matches = [&](const PendingReport& r) {
+            if (site != UINT32_MAX) return r.site == site;
             return r.fn != nullptr && (assertion == kNone || r.assertion == assertion);
         };
         const std::size_t first = owner ? owner->index() : 0;
@@ -3907,7 +3914,7 @@ bool Scheduler::discardDeferredAssertions(std::optional<ProcessId> owner,
         // Drop callbacks may release completed process records. All queues
         // and their counters are stable before the first callback runs.
         for (const PendingReport& r : dropped)
-            r.fn(toC(ctx_), r.frame, r.token, 0);
+            if (r.fn != nullptr) r.fn(toC(ctx_), r.frame, r.token, 0);
         return !ending_;
     } catch (const std::bad_alloc&) {
         outOfMemory();
