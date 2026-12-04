@@ -273,6 +273,7 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
                 bad(where,
                     "a variable of a variable set needs an integral type of 64 bits or less");
         if (s.owner == kNone) {
+            if (!s.cycleStorage.empty()) bad(where, "cyclic history belongs to an object set");
             if (s.base != kNone || !s.variables.empty())
                 bad(where, "an inline or variable set has no class part");
             continue;
@@ -303,6 +304,27 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
                        u2(static_cast<std::uint32_t>(std::max<std::size_t>(bits, 1))) &&
                    cls.fields[field].dims.empty() && !cls.fields[field].random;
         };
+        if (!s.cycleStorage.empty()) {
+            if (s.cycleStorage.size() != s.variables.size())
+                bad(where, "cyclic history corresponds to the declared random fields");
+            for (std::size_t k = 0; k < std::min(s.cycleStorage.size(), s.variables.size()); ++k) {
+                const auto storage = s.cycleStorage[k];
+                if (storage == kNone) continue;
+                const auto variable = s.variables[k];
+                if (variable >= cls.fields.size() || !mode(storage, 512) ||
+                    storage + 1U >= cls.fields.size() ||
+                    cls.fields[storage + 1].type != Type{TypeKind::String, 0} ||
+                    !cls.fields[storage + 1].dims.empty() || cls.fields[storage + 1].random ||
+                    cls.fields[storage + 1].name !=
+                        "$randc.constraints." + std::to_string(variable) ||
+                    !cls.fields[variable].dims.empty() ||
+                    !randomFieldType(cls.fields[variable].type) ||
+                    cls.fields[variable].type.width > 8 || storage == s.randModeField ||
+                    storage == s.constraintModeField ||
+                    cls.fields[storage].name != "$randc." + std::to_string(variable))
+                    bad(where, "invalid cyclic variable or history field");
+            }
+        }
         if (!mode(s.randModeField, s.variables.size()) ||
             !mode(s.constraintModeField, s.blocks.size()))
             bad(where, "the mode fields need one bit per variable and per block");

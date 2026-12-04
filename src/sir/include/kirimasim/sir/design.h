@@ -928,6 +928,9 @@ struct ConstraintSet {
     std::vector<ConstraintExprId> domains;
     /// A variable set: the type of each referenced variable.
     std::vector<Type> variableTypes;
+    /// An object set with cyclic fields has one entry per variable. Each entry
+    /// names the first of the bitmap and bound-constraint fields, or kNone.
+    std::vector<std::uint32_t> cycleStorage;
 };
 
 /// The kind of a scope of the dump table (WAVEFORM.md 2).

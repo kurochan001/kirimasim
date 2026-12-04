@@ -13,6 +13,7 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <string_view>
 
 namespace kirimasim::vm::detail {
 namespace {
@@ -368,6 +369,33 @@ double itemWeight(const ConstraintProblem& p, std::uint32_t node,
     }
 }
 
+void includeValue(CycleMask& mask, std::uint64_t value) {
+    mask[value / 64] |= std::uint64_t{1} << (value % 64);
+}
+
+std::uint64_t chooseCyclic(CycleHistory& history, const CycleMask& domain,
+                           const CycleMask& possible, kernel::Rng& rng) {
+    if (history.domain != domain) {
+        history.domain = domain;
+        history.used = {};
+    }
+    CycleMask candidates{};
+    for (std::size_t i = 0; i < candidates.size(); ++i)
+        candidates[i] = possible[i] & ~history.used[i];
+    if (candidates == CycleMask{}) {
+        history.used = {};
+        candidates = possible;
+    }
+    std::array<std::uint8_t, 256> values{};
+    std::size_t count = 0;
+    for (std::size_t i = 0; i < 256; ++i)
+        if (((candidates[i / 64] >> (i % 64)) & 1U) != 0)
+            values[count++] = static_cast<std::uint8_t>(i);
+    const auto value = values[uniformIndex(rng, count)];
+    includeValue(history.used, value);
+    return value;
+}
+
 /// The variables solve before chooses first, in an order that puts each
 /// before those it must precede, declaration order otherwise.
 std::vector<std::uint32_t> firstVariables(const ConstraintProblem& p) {
@@ -378,7 +406,8 @@ std::vector<std::uint32_t> firstVariables(const ConstraintProblem& p) {
     std::vector<std::uint32_t> order;
     std::vector<bool> placed(p.variables.size(), false);
     for (std::uint32_t v = 0; v < p.variables.size(); ++v) {
-        if (!p.variables[v].sizeFirst || p.variables.size() == 1) continue;
+        if (!p.variables[v].cycle && (!p.variables[v].sizeFirst || p.variables.size() == 1))
+            continue;
         order.push_back(v);
         placed[v] = true;
     }
@@ -493,7 +522,29 @@ std::optional<std::vector<std::uint64_t>> chooseExact(const ConstraintProblem& p
     // solve before: each first variable's value, every value that some
     // combination left has weighted alike but by that variable's own dist
     // items; then a combination among those with the chosen values.
+    std::vector<std::size_t> original;
+    if (std::any_of(p.variables.begin(), p.variables.end(),
+                    [](const auto& var) { return var.cycle != nullptr; }))
+        original = alive;
     for (const auto v : firstVariables(p)) {
+        if (auto* cycle = p.variables[v].cycle) {
+            CycleMask domain{}, possible{};
+            for (const auto i : original)
+                includeValue(domain, decode(legal[i])[v]);
+            for (const auto i : alive)
+                includeValue(possible, decode(legal[i])[v]);
+            const auto pick = chooseCyclic(*cycle, domain, possible, rng);
+            std::vector<std::size_t> filtered;
+            std::vector<double> filteredWeights;
+            for (std::size_t a = 0; a < alive.size(); ++a)
+                if (decode(legal[alive[a]])[v] == pick) {
+                    filtered.push_back(alive[a]);
+                    filteredWeights.push_back(weights[a]);
+                }
+            alive = std::move(filtered);
+            weights = std::move(filteredWeights);
+            continue;
+        }
         std::vector<std::uint64_t> values;
         std::vector<double> valueWeights;
         const auto& variable = p.variables[v];
@@ -708,6 +759,24 @@ SolverChoice chooseWithSolver(const ConstraintProblem& p, kernel::Rng& rng,
         const auto width = p.variables[v].width;
         const std::uint64_t top = mask(width);
         std::uint64_t lo = 0, hi = p.variables[v].limit != 0 ? p.variables[v].limit - 1 : top;
+        if (auto* cycle = p.variables[v].cycle) {
+            CycleMask domain{}, possible{};
+            for (std::uint64_t x = 0; x <= hi; ++x) {
+                const std::array test{terms.between(v, x, x)};
+                const auto legal = answer(s.check({}, test));
+                if (!legal) return result;
+                if (!*legal) continue;
+                includeValue(domain, x);
+                const auto allowed = chosen.empty() ? legal : can(test);
+                if (!allowed) return result;
+                if (*allowed) includeValue(possible, x);
+            }
+            if (possible == CycleMask{}) return result;
+            const auto x = chooseCyclic(*cycle, domain, possible, rng);
+            result.values[v] = x;
+            chosen.push_back({terms.variable(v), x});
+            continue;
+        }
         // A dist item that names the variable alone: one of its ranges by
         // weight, among those with a completable value (18.5.3).
         for (std::size_t i = 0; i < p.items.size(); ++i) {
@@ -771,6 +840,79 @@ SolverChoice chooseWithSolver(const ConstraintProblem& p, kernel::Rng& rng,
 }
 
 namespace {
+
+// Compare the bound constraints of just this connected group (18.4.2).
+// A length-prefixed encoding is exact and independent of addresses, word
+// order and the numbering of variables and nodes in unrelated groups.
+std::string cycleConstraints(const ConstraintProblem& p) {
+    std::string description;
+    const auto put = [&](std::uint64_t n) {
+        while (n >= 128) {
+            description.push_back(static_cast<char>((n & 127U) | 128U));
+            n >>= 7;
+        }
+        description.push_back(static_cast<char>(n));
+    };
+    put(p.variables.size());
+    for (const auto& v : p.variables) {
+        put(v.width);
+        put(v.isSigned);
+        put(v.limit);
+        put(v.sizeFirst);
+        put(v.cycle != nullptr);
+    }
+    put(p.nodes.size());
+    for (const auto& n : p.nodes) {
+        put(static_cast<unsigned>(n.kind));
+        put(n.width);
+        put(n.isSigned);
+        if (n.kind == Kind::Variable) {
+            put(n.variable);
+            put(n.fieldPath.size());
+            for (const auto& field : n.fieldPath) {
+                put(field.declaring.index());
+                put(field.index);
+            }
+            put(n.element);
+        } else if (n.kind == Kind::Constant) {
+            put(n.value);
+        } else {
+            put(static_cast<unsigned>(n.op));
+            put(n.index);
+            put(n.operands.size());
+            for (const auto operand : n.operands)
+                put(operand);
+            put(n.spread.size());
+            for (const auto spread : n.spread)
+                put(spread);
+        }
+    }
+    // Soft priority is relative to the other soft items in this group.
+    std::vector<std::uint64_t> ranks;
+    for (const auto& item : p.items)
+        if (item.soft) ranks.push_back(item.rank);
+    std::ranges::sort(ranks);
+    put(p.items.size());
+    for (const auto& item : p.items) {
+        put(item.node);
+        put(item.soft);
+        if (item.soft)
+            put(static_cast<std::uint64_t>(std::ranges::lower_bound(ranks, item.rank) -
+                                           ranks.begin()));
+    }
+    put(p.orders.size());
+    for (const auto& [first, after] : p.orders) {
+        put(first);
+        put(after);
+    }
+    return description;
+}
+
+void bindCycle(CycleHistory& cycle, std::string_view description) {
+    if (cycle.constraints == description) return;
+    cycle.used = {};
+    cycle.constraints = description;
+}
 
 /// The part of a problem that some items and variables make: the nodes
 /// they reach, in order, and the variables numbered anew.
@@ -898,6 +1040,11 @@ Choice choose(const ConstraintProblem& p, kernel::Rng& rng, solver_adapter::Solv
         const auto& members = g.variables;
         if (members.empty()) continue;
         const auto sub = part(p, g, nodeNumbers, variableNumbers);
+        if (std::ranges::any_of(sub.variables, [](const auto& v) { return v.cycle != nullptr; })) {
+            const auto description = cycleConstraints(sub);
+            for (const auto& v : sub.variables)
+                if (v.cycle) bindCycle(*v.cycle, description);
+        }
         std::vector<std::uint64_t> chosen;
         if (combinations(sub) <= exactCombinations) {
             const auto exact = chooseExact(sub, rng);
@@ -925,6 +1072,14 @@ Choice choose(const ConstraintProblem& p, kernel::Rng& rng, solver_adapter::Solv
     for (std::uint32_t v = 0; v < p.variables.size(); ++v) {
         if (read[v]) continue;
         const auto& var = p.variables[v];
+        if (var.cycle) {
+            bindCycle(*var.cycle, {});
+            CycleMask all{};
+            for (std::uint64_t x = 0; x < (std::uint64_t{1} << var.width); ++x)
+                includeValue(all, x);
+            result.values[v] = chooseCyclic(*var.cycle, all, all, rng);
+            continue;
+        }
         result.values[v] = var.limit != 0    ? uniformIndex(rng, var.limit)
                            : var.width >= 64 ? rng.next()
                                              : uniformIndex(rng, std::uint64_t{1} << var.width);

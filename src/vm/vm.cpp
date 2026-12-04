@@ -6970,6 +6970,7 @@ private:
             kernel::ObjectToken object;
             sir::ClassFieldId field;
             std::int64_t element = -1;  ///< The position of an array's element.
+            std::uint32_t cycleField = sir::kNone;
         };
         struct Array {
             kernel::ObjectToken object;
@@ -7066,7 +7067,9 @@ private:
                             continue;
                         }
                         if (array) continue;
-                        g.scalars.push_back({o, id, -1});
+                        g.scalars.push_back(
+                            {o, id, -1,
+                             set.cycleStorage.empty() ? sir::kNone : set.cycleStorage[k]});
                         // An enumeration takes its named values only (18.3).
                         if (k < set.domains.size() && set.domains[k] != sir::kNone)
                             g.domains.push_back({o, info.value.identity, set.domains[k]});
@@ -7246,6 +7249,7 @@ private:
                             n.width = row.type.width;
                             n.isSigned = sir::isSigned(row.type);
                             n.variable = found->second;
+                            n.fieldPath = row.path;
                             made = node(std::move(n));
                             break;
                         }
@@ -7352,6 +7356,8 @@ private:
                             n2.width = row.type.width;
                             n2.isSigned = sir::isSigned(row.type);
                             n2.variable = found->second;
+                            n2.fieldPath = row.path;
+                            n2.element = *pos;
                             made = node(std::move(n2));
                             break;
                         }
@@ -7613,8 +7619,25 @@ private:
         detail::ConstraintProblem problem;
         std::vector<Variable> variables;
         std::vector<Size> unused;
+        std::vector<detail::CycleHistory> cycles;
         if (!contradiction) {
             if (!build(false, g, problem, variables, unused)) return failed();
+            for (std::size_t v = 0; v < variables.size(); ++v) {
+                const auto& var = variables[v];
+                if (var.cycleField == sir::kNone) continue;
+                if (cycles.empty()) cycles.resize(variables.size());
+                std::vector<W4> stored;
+                if (!words(var.object, {var.field.declaring, var.cycleField}, stored))
+                    return Exit::Error;
+                for (std::size_t i = 0; i < 4; ++i) {
+                    cycles[v].used[i] = stored[i].a;
+                    cycles[v].domain[i] = stored[4 + i].a;
+                }
+                if (!words(var.object, {var.field.declaring, var.cycleField + 1}, stored))
+                    return Exit::Error;
+                cycles[v].constraints = strings_.get(stored[0].a);
+                problem.variables[v].cycle = &cycles[v];
+            }
             if (!chooseOrReport(problem, rng, std::uint64_t{1} << detail::kExactBits, chosen))
                 return Exit::Error;
         }
@@ -7705,6 +7728,25 @@ private:
                 const W4 word{token.bits, 0};
                 if (!objectStatus(f, in, property.value.write({&word, 1}))) return Exit::Error;
             }
+        }
+        for (std::size_t v = 0; v < cycles.size(); ++v) {
+            const auto& var = variables[v];
+            if (var.cycleField == sir::kNone) continue;
+            std::array<W4, 8> stored{};
+            for (std::size_t i = 0; i < 4; ++i) {
+                stored[i].a = cycles[v].used[i];
+                stored[4 + i].a = cycles[v].domain[i];
+            }
+            auto property = heapPlan().property(var.object, {var.field.declaring, var.cycleField});
+            if (!objectStatus(f, in, property.error) ||
+                !objectStatus(f, in, property.value.write(stored)))
+                return Exit::Error;
+            auto signature =
+                heapPlan().property(var.object, {var.field.declaring, var.cycleField + 1});
+            const W4 text{strings_.intern(cycles[v].constraints), 0};
+            if (!objectStatus(f, in, signature.error) ||
+                !objectStatus(f, in, signature.value.write({&text, 1})))
+                return Exit::Error;
         }
         temp(in.result) = {1, 0};
         return Exit::Ret;

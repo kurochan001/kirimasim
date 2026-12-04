@@ -8,6 +8,7 @@
 // kirimasim generator only, so it depends on the constraints and the seed.
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -33,6 +34,17 @@ struct ConstraintNode {
     std::uint32_t index = 0;              ///< Extract: the lowest bit.
     std::vector<std::uint32_t> operands;  ///< Earlier nodes.
     std::vector<std::uint32_t> spread;    ///< Dist: 1 for :/, 0 for :=.
+    /// Object-field bindings keep structurally equal constraints on different
+    /// fields distinct without depending on heap tokens or solver symbols.
+    std::span<const sir::ClassFieldId> fieldPath{};
+    std::uint64_t element = UINT64_MAX;
+};
+
+using CycleMask = std::array<std::uint64_t, 4>;
+struct CycleHistory {
+    CycleMask used{};
+    CycleMask domain{};
+    std::string constraints;
 };
 
 struct ConstraintVariable {
@@ -42,6 +54,7 @@ struct ConstraintVariable {
     /// (an array's size: 0 to 65536; RANDOMIZE_SPEC, the second slice).
     std::uint64_t limit = 0;
     bool sizeFirst = false;  ///< Project the size phase onto sizes before scalar witnesses.
+    CycleHistory* cycle = nullptr;
 };
 
 struct ConstraintItem {

@@ -63,11 +63,13 @@ void Lowerer::constraintUnsupported(slang::SourceLocation sl, std::string_view w
 }
 
 bool Lowerer::randomProperty(const ast::ClassPropertySymbol& property, sir::ClassId owner) {
-    if (property.randMode == ast::RandMode::RandC) {
-        noteRandomUnsupported(owner, property.location, "randc variable");
+    const auto& type = property.getType().getCanonicalType();
+    if (property.randMode == ast::RandMode::RandC &&
+        (!type.isIntegral() || type.getBitWidth() > 8)) {
+        noteRandomUnsupported(owner, property.location,
+                              "randc variable outside the scalar eight-bit limit");
         return false;
     }
-    const auto& type = property.getType().getCanonicalType();
     const bool array = sequenceArray(type);
     const auto& value = array ? type.getArrayElementType()->getCanonicalType() : type;
     if ((!value.isIntegral() && !value.isClass()) || (array && value.isEnum())) {
@@ -114,6 +116,22 @@ void Lowerer::declareRandomization(const ast::ClassType& type, sir::ClassId id) 
     set.base = cls.base != sir::kNone ? design_.classes[cls.base.index()].constraints
                                       : sir::ConstraintSetId{sir::kNone};
     set.variables = variables;
+    for (const auto& member : type.members()) {
+        if (member.kind != ast::SymbolKind::ClassProperty) continue;
+        const auto& property = member.as<ast::ClassPropertySymbol>();
+        if (property.randMode != ast::RandMode::RandC) continue;
+        const auto field = classFields_.find(&property);
+        if (field == classFields_.end() || field->second.declaring != id) continue;
+        const auto found = std::find(variables.begin(), variables.end(), field->second.index);
+        if (found == variables.end()) continue;
+        if (set.cycleStorage.empty()) set.cycleStorage.resize(variables.size(), sir::kNone);
+        set.cycleStorage[static_cast<std::size_t>(found - variables.begin())] =
+            static_cast<std::uint32_t>(cls.fields.size());
+        const auto suffix = std::to_string(field->second.index);
+        cls.fields.push_back({"$randc." + suffix, sir::u2(512), {}, sir::kNone});
+        cls.fields.push_back(
+            {"$randc.constraints." + suffix, sir::Type{sir::TypeKind::String, 0}, {}, sir::kNone});
+    }
     const auto bits = [](std::size_t n) {
         return sir::u2(static_cast<std::uint32_t>(std::max<std::size_t>(n, 1)));
     };
