@@ -360,6 +360,13 @@ task $bitstoshortreal BitsToShortReal 2 0
 task $clog2 Clog2 2 0
 task $sformatf SFormatF 1 1
 task $sformatf.runtime SFormatRuntime 5 0
+task $coverage.new CoverageNew 11 0
+task $coverage.owner CoverageOwner 2 0
+task $coverage.sample CoverageSample 4 0
+task $coverage.active CoverageActive 2 0
+task $coverage.enable CoverageEnable 3 0
+task $coverage.percent CoveragePercent 3 0
+task $coverage.count CoverageCount 4 0
 task $vpi.call ForeignCall 7 0
 task $sformatf.runtime.pattern SFormatRuntimePattern 5 0
 task $sformatf.runtime.strength SFormatRuntimeStrength 5 0
@@ -446,6 +453,13 @@ signature ShortRealToBits U32 Fixed ShortReal
 signature BitsToShortReal ShortReal Fixed U32
 signature Clog2 Integer Fixed Integral
 signature SFormatRuntime StringOrBits Format Text Text U64 StringOrBits
+signature CoverageNew U64 Special
+signature CoverageOwner Class Fixed U64
+signature CoverageSample Void Special
+signature CoverageActive Bit Fixed U64
+signature CoverageEnable Void Special
+signature CoveragePercent Real Special
+signature CoverageCount Int Special
 signature ForeignCall Foreign Special
 signature SFormatRuntimePattern StringOrBits Special
 signature SFormatRuntimeStrength StringOrBits Special
