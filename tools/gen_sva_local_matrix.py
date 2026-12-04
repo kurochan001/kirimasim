@@ -200,6 +200,18 @@ cell("call_contexts", "property", X0, "((a, x = 1) or (b, x = 2)) ##1 (c, note(3
 cell("call_consequent", "property", "", "a |-> ##1 (b, note(4, 0, v)) ##1 c",
      "(ovl (b 0) (weak (delay 1 1 (delay 1 1 true (delay 0 0 (b 3) (call 8))) (b 5))))",
      items={8: item(lambda r, L: (4, 0, r["v"]))})
+# One call for threads whose locals differ only in locals that no longer
+# flow: one assigned in one branch of or (F.5.5, or), and the locals of a
+# named sequence after it ends (F.5.5, its own scope).
+cell("call_or_one_branch", "property", X0, "((a, x = v) or b) ##1 (c, note(6, 0, v)) |-> d",
+     "(ovl (delay 1 1 (or (delay 0 0 (b 0) (assign 1)) (b 3)) (delay 0 0 (b 5) (call 8)))"
+     " (weak (b 6)))",
+     items={1: item(V), 8: item(lambda r, L: (6, 0, r["v"]))}, assigns={1: 0})
+cell("call_scope_ends", "property", "", "a ##[1:2] s_w ##1 (b, note(7, 0, v)) |-> c",
+     "(ovl (delay 1 1 (delay 1 2 (b 0) (scope 0 0 (delay 0 1 (delay 0 0 true (assign 1)) true)))"
+     " (delay 0 0 (b 3) (call 8))) (weak (b 5)))",
+     items={1: item(V), 8: item(lambda r, L: (7, 0, r["v"]))}, assigns={1: 0},
+     decls="  sequence s_w;\n    bit [1:0] w;\n    (1, w = v) ##[0:1] 1;\n  endsequence\n")
 
 # Named sequences as the directive's sequence.
 cell("sequence_capture", "sequence", X0, "(a, x = v) ##1 b[*1:2] ##1 (v == x)",

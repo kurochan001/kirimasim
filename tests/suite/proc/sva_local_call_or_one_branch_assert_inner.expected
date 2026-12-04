@@ -1,0 +1,48 @@
+1 note 6 0 0
+1 fail
+2 pass
+3 pass
+4 note 6 0 2
+4 fail
+5 pass
+6 note 6 0 0
+6 fail
+7 note 6 0 2
+7 pass
+8 note 6 0 2
+8 pass
+9 note 6 0 0
+9 pass
+9 pass
+11 pass
+12 pass
+13 note 6 0 2
+13 pass
+14 note 6 0 3
+14 pass
+15 pass
+16 pass
+17 note 6 0 3
+17 fail
+18 pass
+19 note 6 0 1
+19 pass
+20 note 6 0 3
+20 pass
+21 pass
+22 pass
+22 pass
+24 note 6 0 1
+24 fail
+25 note 6 0 1
+25 fail
+26 pass
+27 note 6 0 1
+27 pass
+27 pass
+29 note 6 0 0
+29 pass
+30 note 6 0 1
+30 pass
+31 note 6 0 3
+31 pass

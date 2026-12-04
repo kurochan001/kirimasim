@@ -377,6 +377,33 @@
   "successes": 17,
   "vacuous": 11
  },
+ "sva_operator_prop_eventually_late_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 1,
+  "program": "(event 0 2 (ovl (or (delay 1 1 (delay 1 1 (b 0) (b 0)) (b 0)) (delay 1 1 (b 1) (b 1))) (weak (b 1))))",
+  "successes": 18,
+  "vacuous": 13
+ },
+ "sva_operator_prop_eventually_late_assert_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 1,
+  "pending": 2,
+  "program": "(event 0 2 (ovl (or (delay 1 1 (delay 1 1 (b 0) (b 0)) (b 0)) (delay 1 1 (b 1) (b 1))) (weak (b 1))))",
+  "successes": 7,
+  "vacuous": 17
+ },
+ "sva_operator_prop_eventually_late_assert_disable_sampled": {
+  "attempts": 32,
+  "disabled": 6,
+  "failures": 0,
+  "pending": 1,
+  "program": "(event 0 2 (ovl (or (delay 1 1 (delay 1 1 (b 0) (b 0)) (b 0)) (delay 1 1 (b 1) (b 1))) (weak (b 1))))",
+  "successes": 14,
+  "vacuous": 11
+ },
  "sva_operator_prop_eventually_nimp_assert": {
   "attempts": 32,
   "disabled": 0,
@@ -2176,6 +2203,51 @@
   "program": "(sevent 0 $ (ovl (b 0) (strong (b 1))))",
   "successes": 7,
   "vacuous": 22
+ },
+ "sva_operator_prop_s_eventually_late_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 2,
+  "program": "(sevent 0 $ (ovl (or (delay 1 1 (delay 1 1 (b 0) (b 0)) (b 0)) (delay 1 1 (b 1) (b 1))) (weak (b 1))))",
+  "successes": 12,
+  "vacuous": 18
+ },
+ "sva_operator_prop_s_eventually_late_assert_disable": {
+  "attempts": 32,
+  "disabled": 4,
+  "failures": 0,
+  "pending": 1,
+  "program": "(sevent 0 $ (ovl (or (delay 1 1 (delay 1 1 (b 0) (b 0)) (b 0)) (delay 1 1 (b 1) (b 1))) (weak (b 1))))",
+  "successes": 13,
+  "vacuous": 14
+ },
+ "sva_operator_prop_s_eventually_late_assert_disable_sampled": {
+  "attempts": 32,
+  "disabled": 7,
+  "failures": 0,
+  "pending": 3,
+  "program": "(sevent 0 $ (ovl (or (delay 1 1 (delay 1 1 (b 0) (b 0)) (b 0)) (delay 1 1 (b 1) (b 1))) (weak (b 1))))",
+  "successes": 13,
+  "vacuous": 9
+ },
+ "sva_operator_prop_s_eventually_late_cover": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 3,
+  "program": "(sevent 0 $ (ovl (or (delay 1 1 (delay 1 1 (b 0) (b 0)) (b 0)) (delay 1 1 (b 1) (b 1))) (strong (b 1))))",
+  "successes": 21,
+  "vacuous": 8
+ },
+ "sva_operator_prop_s_eventually_late_cover_disable": {
+  "attempts": 32,
+  "disabled": 7,
+  "failures": 0,
+  "pending": 0,
+  "program": "(sevent 0 $ (ovl (or (delay 1 1 (delay 1 1 (b 0) (b 0)) (b 0)) (delay 1 1 (b 1) (b 1))) (strong (b 1))))",
+  "successes": 10,
+  "vacuous": 15
  },
  "sva_operator_prop_s_eventually_range_imp_assert": {
   "attempts": 32,

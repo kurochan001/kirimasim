@@ -49,6 +49,11 @@ PROP = {
     "vneg": ("not (({x} |-> ({y} ##1 {x})) and nexttime ({y} |-> {x}))",
              "(not (pand (ovl (b {X}) ({S} (delay 1 1 (b {Y}) (b {X}))))"
              " (next 1 (ovl (b {Y}) ({S} (b {X}))))))"),
+    # Holds vacuously at the event where a later instance, begun at the next
+    # event, holds nonvacuously: x x y then x x !x with !y first (16.14.8).
+    "late": ("(({x} ##1 {x} ##1 {x}) or ({y} ##1 {y})) |-> {y}",
+             "(ovl (or (delay 1 1 (delay 1 1 (b {X}) (b {X})) (b {X})) (delay 1 1 (b {Y}) (b {Y})))"
+             " ({S} (b {Y})))"),
 }
 
 # Sequence operators: name, SystemVerilog, program, operand shapes. A and B
@@ -100,8 +105,8 @@ PROP_OPS = [
     ("always", "always ({P})", "(always 0 $ {P})", ["seq", "imp", "nimp"]),
     ("always_range", "always [1:3] ({P})", "(always 1 3 {P})", ["seq", "imp", "nimp"]),
     ("s_always", "s_always [0:2] ({P})", "(salways 0 2 {P})", ["seq", "imp"]),
-    ("eventually", "eventually [0:2] ({P})", "(event 0 2 {P})", ["seq", "imp", "nimp"]),
-    ("s_eventually", "s_eventually ({P})", "(sevent 0 $ {P})", ["seq", "imp"]),
+    ("eventually", "eventually [0:2] ({P})", "(event 0 2 {P})", ["seq", "imp", "nimp", "late"]),
+    ("s_eventually", "s_eventually ({P})", "(sevent 0 $ {P})", ["seq", "imp", "late"]),
     ("s_eventually_range", "s_eventually [1:$] ({P})", "(sevent 1 $ {P})", ["seq", "imp"]),
     ("until", "({P}) until ({Q})", "(until {P} {Q})", ["seq", "imp", "nimp"]),
     ("s_until", "({P}) s_until ({Q})", "(suntil {P} {Q})", ["seq", "imp"]),
@@ -173,6 +178,10 @@ def cell(op_sv, op_prog, shape, strength):
 def trace_of(name, guarded):
     rng = random.Random(zlib.crc32(name.encode()))
     ticks = [[rng.random() < 0.55 for _ in SIGNALS] for _ in range(TICKS)]
+    if "_late_" in name:
+        # The events that the late shape is about, on a and b, at the start.
+        for t, (x, y) in enumerate([(1, 0), (1, 1), (0, 1)]):
+            ticks[t][0], ticks[t][1] = bool(x), bool(y)
     disable = [False] * TICKS
     if guarded:
         for t in rng.sample(range(4, TICKS - 2), 3):
