@@ -1,7 +1,7 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-// Independently written declarations for the approved P1 VPI subset.
+// Independently written declarations for the supported VPI subset.
 // ABI facts are checked by separately compiled, original SDK probes.
 #ifndef KIRIMASIM_VPI_USER_H
 #define KIRIMASIM_VPI_USER_H
@@ -97,6 +97,7 @@ typedef struct t_vpi_vlog_info {
 #define vpiSysTaskCall 57
 #define vpiScope 84
 #define vpiArgument 89
+#define vpiVariables 100
 #define vpiParent 81
 #define vpiLeftRange 79
 #define vpiRightRange 83
@@ -159,6 +160,7 @@ vpiHandle vpi_handle_by_name(PLI_BYTE8*, vpiHandle);
 vpiHandle vpi_handle_by_index(vpiHandle, PLI_INT32);
 vpiHandle vpi_iterate(PLI_INT32, vpiHandle);
 vpiHandle vpi_scan(vpiHandle);
+PLI_INT32 vpi_release_handle(vpiHandle);
 PLI_INT32 vpi_free_object(vpiHandle);
 PLI_INT32 vpi_get(PLI_INT32, vpiHandle);
 PLI_BYTE8* vpi_get_str(PLI_INT32, vpiHandle);

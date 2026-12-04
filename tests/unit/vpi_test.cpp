@@ -514,6 +514,33 @@ TEST(Vpi, HandlesBelongToTheOwningLiveContext) {
     EXPECT_EQ(vpi_chk_error(nullptr), vpiError);
     EXPECT_EQ(vpi_get(vpiType, second), vpiReg);
 }
+TEST(Vpi, HandleReleaseKeepsStaticAliasesAndSubscriptionsLocalToTheirContext) {
+    Capture out;
+    k::Context first({out.file, out.file}), second({out.file, out.file});
+    State observed;
+    const auto value = variable(first);
+    first.vpi().beginRuntime();
+    k::Vpi::Entry active(first);
+    auto subscription = callback(first, cbValueChange, observed, 0, value);
+    ASSERT_NE(subscription, nullptr);
+    {
+        k::Vpi::Entry other(second);
+        EXPECT_EQ(vpi_release_handle(subscription), 0);
+        EXPECT_EQ(vpi_chk_error(nullptr), vpiError);
+    }
+    EXPECT_EQ(vpi_release_handle(subscription), 1);
+    char name[] = "top.value";
+    const auto alias = vpi_handle_by_name(name, nullptr);
+    ASSERT_NE(alias, nullptr);
+    EXPECT_EQ(vpi_release_handle(value), 1);
+    put(alias, 7);
+    EXPECT_EQ(observed.count, 1U);
+    EXPECT_EQ(observed.values, (std::vector<int>{7}));
+    EXPECT_EQ(vpi_free_object(alias), 1);
+    EXPECT_EQ(vpi_release_handle(nullptr), 0);
+    EXPECT_EQ(vpi_chk_error(nullptr), vpiError);
+}
+
 struct Registering {
     vpiHandle object = nullptr, token = nullptr;
     unsigned first = 0, second = 0;

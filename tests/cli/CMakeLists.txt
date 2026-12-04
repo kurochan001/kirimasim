@@ -302,6 +302,11 @@ add_test(NAME cli/vpi_release
         --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
 set_tests_properties(cli/vpi_release PROPERTIES LABELS Cli TIMEOUT 180)
 
+add_test(NAME cli/vpi_scope_traversal
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_scope_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim> --cc "${CMAKE_C_COMPILER}" --cxx "${CMAKE_CXX_COMPILER}")
+set_tests_properties(cli/vpi_scope_traversal PROPERTIES LABELS Cli TIMEOUT 180)
+
 add_test(NAME cli/vpi_object_format
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_object_format_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>)

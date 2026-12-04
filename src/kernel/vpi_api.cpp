@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "kirimasim/kernel/context.h"
 #include "kirimasim/kernel/wide.h"
+#include "sv_vpi_user.h"
 #include "vpi_internal.h"
 #include <algorithm>
 #include <bit>
@@ -17,6 +18,25 @@
 namespace {
 using Host = kirimasim::kernel::Vpi::Impl;
 using Kind = Host::Kind;
+Host::Object* namedObject(Host& h, std::string_view name) {
+    for (const auto& object : h.objects)
+        if (object->live && object->named &&
+            (object->kind == Kind::Object || object->kind == Kind::Bound) &&
+            object->info.name == name)
+            return object.get();
+    return nullptr;
+}
+bool matchesIteration(PLI_INT32 relation, const kirimasim::kernel::VpiObjectInfo& object) {
+    if (relation == vpiInstance) return object.kind == vpiModule;
+    if (relation == vpiVariables)
+        return object.kind == vpiReg || object.kind == vpiRealVar || object.kind == vpiIntegerVar ||
+               (object.kind == vpiMemory && !object.binding.net);
+    return relation == object.kind;
+}
+void releaseIterator(Host::Object& object) {
+    object.live = false;
+    std::vector<vpiHandle>{}.swap(object.items);
+}
 Host* host() noexcept {
     auto* c = kirimasim::kernel::vpiContext();
     if (!c) return nullptr;
@@ -132,11 +152,7 @@ extern "C" vpiHandle vpi_handle_by_name(PLI_BYTE8* name, vpiHandle scope) {
             const auto prefix = h.info(scope).name;
             if (!prefix.empty()) path = prefix + "." + path;
         }
-        for (const auto& object : h.objects)
-            if (object->live && object->named &&
-                (object->kind == Kind::Object || object->kind == Kind::Bound) &&
-                object->info.name == path)
-                return reinterpret_cast<vpiHandle>(object.get());
+        if (auto* object = namedObject(h, path)) return reinterpret_cast<vpiHandle>(object);
         // Resolve declared array indices only after exact (including escaped) names.
         const auto bracket = path.rfind('[');
         if (bracket != std::string::npos && path.back() == ']') {
@@ -180,6 +196,20 @@ extern "C" vpiHandle vpi_handle(PLI_INT32 relation, vpiHandle reference) {
                     ? (info.dimensions.empty() ? info.left : info.dimensions.front().first)
                     : (info.dimensions.empty() ? info.right : info.dimensions.front().second);
             return h.add(std::move(constant));
+        }
+        if (relation == vpiInstance) {
+            if (!h.get(reference)) return vpiHandle{};
+            // Use reflected scope links, including generate and escaped identifiers.
+            // The finite bound also terminates a malformed host-supplied scope cycle.
+            std::string scope = h.info(reference).scopeName;
+            for (std::size_t i = 0; i < h.objects.size() && !scope.empty(); ++i) {
+                auto* enclosing = namedObject(h, scope);
+                if (!enclosing) break;
+                if (enclosing->info.kind == vpiModule)
+                    return reinterpret_cast<vpiHandle>(enclosing);
+                scope = enclosing->info.scopeName;
+            }
+            return vpiHandle{};
         }
         if (relation != vpiScope && relation != vpiParent) {
             h.fail("unsupported VPI handle relation");
@@ -228,6 +258,8 @@ extern "C" vpiHandle vpi_iterate(PLI_INT32 kind, vpiHandle parent) {
             iterator.items = h.sites[call->site].handles;
         } else {
             switch (kind) {
+                case vpiInstance:
+                case vpiVariables:
                 case vpiModule:
                 case vpiNet:
                 case vpiReg:
@@ -248,7 +280,7 @@ extern "C" vpiHandle vpi_iterate(PLI_INT32 kind, vpiHandle parent) {
             }
             for (std::size_t i = 0; i < h.objects.size(); ++i) {
                 const auto& o = *h.objects[i];
-                if (!o.live || o.kind != Kind::Object || o.info.kind != kind) continue;
+                if (!o.live || o.kind != Kind::Object || !matchesIteration(kind, o.info)) continue;
                 if (o.info.scopeName == ownerName)
                     iterator.items.push_back(reinterpret_cast<vpiHandle>(h.objects[i].get()));
             }
@@ -264,24 +296,21 @@ extern "C" vpiHandle vpi_scan(vpiHandle iterator) {
             return vpiHandle{};
         }
         if (object->cursor == object->items.size()) {
-            object->live = false;
-            object->items.clear();
+            releaseIterator(*object);
             return vpiHandle{};
         }
         return object->items[object->cursor++];
     });
 }
-extern "C" PLI_INT32 vpi_free_object(vpiHandle handle) {
+extern "C" PLI_INT32 vpi_release_handle(vpiHandle handle) {
     return checked<PLI_INT32>(0, [&](Host& h) {
         auto* object = h.get(handle);
         if (!object) return 0;
-        if (object->kind == Kind::Iterator) {
-            object->live = false;
-            object->items.clear();
-        }
+        if (object->kind == Kind::Iterator) releaseIterator(*object);
         return 1;
     });
 }
+extern "C" PLI_INT32 vpi_free_object(vpiHandle handle) { return vpi_release_handle(handle); }
 extern "C" vpiHandle vpi_handle_by_index(vpiHandle handle, PLI_INT32 index) {
     return checked<vpiHandle>(nullptr, [&](Host& h) {
         const auto* source = h.get(handle);
