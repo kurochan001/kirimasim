@@ -31,7 +31,7 @@ P5.5 は、カバレッジの行列が両方の層で通り、まとめ方の規
    - `--coverage` が名付けないときにカバレッジのファイルを名付ける `$set_coverage_db_name`（`--coverage` が優先）。
    - P5.4 の `cover property` と `cover sequence` の指示を、種類 `cover-property` と `cover-sequence` として試行と一致の数とともにカバレッジのファイルに入れ、回数を足してまとめる。
 
-**P5 の外（完了の記録に書く）：** real の coverpoint と許容の範囲（19.5、`type_option.real_interval`）、サンプリングのイベントのブロックのイベント `@@(begin ...)` と `@@(end ...)`、`$load_coverage_db`、基底クラスの covergroup を拡張する埋め込みの covergroup（19.4.1。オブジェクトのクラスで選ぶ構築と、2 つの名前の後ろの 1 つのインスタンスが要る）、64 ビットより広い coverpoint の `default` の bin と遷移の bin。計画の設計（UVM、kirimasim-uvm-tests、CVA6）はどれも使わない。
+**P5 の外（完了の記録に書く）：** real の coverpoint と許容の範囲（19.5、`type_option.real_interval`）、`type_option.strobe = 1` と `type_option.distribute_first = 1`（19.7.1）、構築時にコンストラクタの引数でない変数を読む bin、`with` 節、集合の式、定数でない実引数を bin が読むコンストラクタの引数とサンプリングのイベントが読むもの（2026-12-05 改訂）、サンプリングのイベントのブロックのイベント `@@(begin ...)` と `@@(end ...)`、`$load_coverage_db`、基底クラスの covergroup を拡張する埋め込みの covergroup（19.4.1。オブジェクトのクラスで選ぶ構築と、2 つの名前の後ろの 1 つのインスタンスが要る）、64 ビットより広い coverpoint の `default` の bin と遷移の bin。計画の設計（UVM、kirimasim-uvm-tests、CVA6）はどれも使わない。
 
 ## エンジン
 

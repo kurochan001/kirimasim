@@ -31,7 +31,7 @@ Work items 1 to 4 of the plan, in four slices, each with its own matrix and reco
    - `$set_coverage_db_name`, which names the coverage file when `--coverage` does not (`--coverage` wins);
    - the `cover property` and `cover sequence` directives of P5.4 in the coverage file, as the kinds `cover-property` and `cover-sequence` with their attempts and matches, merged by adding counts.
 
-**Outside P5 (recorded in the exit record):** real coverpoints and tolerance ranges (19.5, `type_option.real_interval`), the block events `@@(begin ...)` and `@@(end ...)` of a sampling event, `$load_coverage_db`, embedded covergroups that extend the covergroup of a base class (19.4.1), which need a construction chosen by the class of the object and one instance behind two names, and `default` and transition bins of coverpoints wider than 64 bits. No design of the plan uses them (UVM, the kirimasim-uvm-tests, CVA6).
+**Outside P5 (recorded in the exit record):** real coverpoints and tolerance ranges (19.5, `type_option.real_interval`), `type_option.strobe = 1` and `type_option.distribute_first = 1` (19.7.1), bins, `with` clauses and set expressions that read variables other than constructor arguments at construction, and constructor arguments that bins read without a constant actual or that a sampling event reads (amended 2026-12-05), the block events `@@(begin ...)` and `@@(end ...)` of a sampling event, `$load_coverage_db`, embedded covergroups that extend the covergroup of a base class (19.4.1), which need a construction chosen by the class of the object and one instance behind two names, and `default` and transition bins of coverpoints wider than 64 bits. No design of the plan uses them (UVM, the kirimasim-uvm-tests, CVA6).
 
 ## The engine
 
