@@ -507,6 +507,8 @@ When a process ends by kill, disable or disable fork, all of the following are r
 
 NBAs the process scheduled are run as they are, by the rule of 10.4.
 
+A timed DPI export uses the import caller’s process identity, simulation time and region. A suspension lets other runnable processes advance. Resuming the export performs SV writes in the normal region order. Disabling an enclosing activation unwinds its foreign calls from the inside out before its argument storage is released (RUNTIME_ABI 9.6).
+
 ### 10.8 Reclaiming records of ended processes (rule of this document; approved 2026-10-17)
 
 - **Records of a process:** the kernel's record (state, wait number, pending report queues) and tier 1's frame (frame variables, activities of task calls and named blocks, the list of children, events used for waits of join). Tier 2 (P3) follows the same rules.

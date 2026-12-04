@@ -80,7 +80,7 @@ def check(exe, lib, root):
                 assert r.returncode == 2 and "invalid or conflicting scoped DPI export" in r.stderr
     (root / "timed.sv").write_text('module top; export "DPI-C" task wait_one; task wait_one(); #1; endtask endmodule\n')
     r = run(exe, root, "--dump-sir=1", "timed.sv")
-    assert r.returncode != 0 and "task that can suspend" in r.stderr, r.stderr
+    assert r.returncode == 0 and 'dpiExport="wait_one"' in r.stdout, (r.stdout, r.stderr)
 
 
 if __name__ == "__main__":

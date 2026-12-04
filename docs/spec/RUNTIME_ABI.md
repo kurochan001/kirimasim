@@ -1168,6 +1168,8 @@ An exported SystemVerilog task with no timing controls may run synchronously whe
 
 DPI task suspension uses a private stack on the simulation thread. kirimasim preserves the nonvolatile registers and floating-point environment of the host ABI and switches sanitizer stacks when instrumentation is active. The initial targets are Linux x86-64 System V, Linux AArch64 and macOS arm64. Each live foreign call owns its stack until C returns. The current Context and selected DPI scope belong to the resumed call during a handoff. Returning to the caller restores its previous Context and scope. The host may resume a suspended stack on another thread after the previous handoff has completed. A stack allocation failure is a resource failure. During a normal C return, all output storage remains live until writeback completes.
 
+An exported SV task can delay or wait on an event in the calling process. Its C caller suspends with its arguments and locals live. After a normal SV return, C sees status zero and the exported outputs. On disable, C receives status one and may query `svIsDisabledState()`. A disabled imported task returns one. A disabled imported function calls `svAckDisabledState()` before returning. Calling another export while disabled, a wrong task return status, or a missing function acknowledgement is fatal. IEEE 1800-2023 35.8–35.9.
+
 ### 9.7 slang
 
 - front makes slang's `Driver`, and with it the `SourceManager` and the `Compilation`, anew for each run, and shares none of them (now `src/front/front.cpp`, `src/front/lower.cpp`).

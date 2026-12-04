@@ -198,6 +198,7 @@ op ObjectRandstate object.randstate Required Next Custom Other Local
 op ObjectRandstateSet object.randstate.set None Next Custom Other External
 op Randomize randomize Required Next Custom Other External
 op RandomizeVars randomize.vars Required Next Custom Other External
+op WaitDpi wait.dpi None Wait Custom Other External
 
 # record struct tag ordered-members (~ means derived, ? optional)
 # variant struct kind tag ordered-members

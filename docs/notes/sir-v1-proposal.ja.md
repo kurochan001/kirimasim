@@ -804,6 +804,7 @@ SIRの待ち境界にならずに呼び出し先を実行できます。
 | `ObjectRandstateSet` / `object.randstate.set` | クラスの値、文字列 | なし | いいえ | いいえ | そのような文字列から状態を設定する。ほかのものなら警告して保つ | RANDOMIZE_SPEC（P5.3）; checkClassInstr、[P5.3 ランダム化](p5-randomization-proposal.ja.md) |
 | `Randomize` / `randomize` | 制約の集合（`!kN` か `!k-`）、クラスの値、状態の値 | s2<32> | いいえ | いいえ | オブジェクトの動的なクラスをその場の集合とともにランダム化する。1、または変えずに 0 | 5.11（P5.3）; Verifier::checkInstr、[P5.3 SIR](p5-randomization-sir-proposal.ja.md) |
 | `RandomizeVars` / `randomize.vars` | 変数の集合、参照、状態の値 | s2<32> | いいえ | いいえ | 参照する変数の `std::randomize` | 5.11（P5.3）; Verifier::checkInstr、[P5.3 SIR](p5-randomization-sir-proposal.ja.md) |
+| `WaitDpi` / `wait.dpi` | DPI 呼び出しの引数、続き | context タスクのシグネチャとスコープ、引数のない続き | はい | ありえる | 外部タスク、export した SV 本体、出力の書き戻し | 7.2 と RUNTIME_ABI 9.6 |
 
 ## 付録B. カーネルAPI全件と追加案
 

@@ -309,7 +309,7 @@ The same seed gives the same result, across versions too. Only `$random` and `$d
 | M2 | Delay modes of `vpi_put_value` | — | 38 | P5 | later (P5) |
 | M3 | A callback made by a write inside a callback is queued and called after the present one returns | — | 38 | P5 | later (P5) |
 | M4 | Calling an export or `svGetScope` from an import that is not `context` is a run-time error; `pure` calls are not left out | `kirima-dpi-not-context` | 35.5.3, Annex H | P1 | approved 2026-10-19 (with DPI-C import, M7) |
-| M5 | A time wait inside a DPI-C task is a run-time error until fibers come | `kirima-dpi-task-wait` | 35.9 | P1 | approved 2026-10-19; fibers later (P5) |
+| M5 | A timed DPI task export suspends its calling process on supported fiber targets. A call requiring suspension on another target reports a run-time error at the import site. | `kirima-dpi-task-wait` | 35.8–35.9 | P5 | Approved 2026-12-04. See RUNTIME_ABI 9.6. |
 | M6 | `$finish` inside an export, and how long 4-state arguments and open arrays stay valid | — | Annex H, 20.2 | P5 | later (P5; RUNTIME_ABI.md 8) |
 
 ### 6.14 N: hierarchy and connections

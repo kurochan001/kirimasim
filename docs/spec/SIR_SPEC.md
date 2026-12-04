@@ -705,6 +705,7 @@ the [approved contract](../notes/implicit-container-observers-proposal.md#1-firs
 | `wait.named slot, cont` | Waits for a named event (`@ev`) |
 | `fork children, kind of join, cont` | Makes child processes (7.5). Acts as a wait for `join` and `join_any`, and proceeds to the continuation at once for `join_none` |
 | `wait.fork cont` | Waits until all direct children have ended |
+| `wait.dpi "$dpi.call", name, signature, actuals..., scope, continuation` | Call a context imported task in a design with a waiting task export. The signature starts with `T`. The scope and arguments follow the existing DPI call encoding. The argument-free continuation runs after normal return and copy-out. |
 | `call.task subroutine, args..., cont` | Calls a task that may wait (8). When the task returns, proceeds to the continuation |
 
 For example, this procedure becomes three basic blocks, cut at its two waits:
