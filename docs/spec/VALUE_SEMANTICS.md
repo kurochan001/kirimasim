@@ -486,7 +486,7 @@ left to right. See the [usage example](../P1_FEATURES.md) and
 
 Approved 2026-10-17.
 
-- Until DPI (P5) puts a value in, it holds only null (checked: 6.14 makes the initial value null and limits its use to assignment and comparison).
+- The initial value is null (6.14). A non-null C pointer received from a DPI-C function maps to the same chandle whenever the same pointer returns in this simulation.
 - Assignment is from another chandle or null.
 - Comparison is with `==`, `!=`, `===` and `!==` (all with the same meaning), against another chandle or null.
 - As a truth value, null is 0 and anything else 1.

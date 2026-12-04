@@ -24,6 +24,7 @@ enum class Role {
     Real,
     ShortReal,
     Foreign,
+    DpiScalar,
     Class,
     Integral,
     Descriptor,
@@ -48,6 +49,7 @@ enum class Tail {
     MinimumOnly,
     Memory,
     Special,
+    Dpi,
     DumpRows
 };
 
@@ -91,6 +93,8 @@ bool matches(Type t, Role role) {
         case Role::Integral: return isIntegral(t);
         case Role::Descriptor: return t == u4(32);
         case Role::Class: return isClass(t);
+        case Role::DpiScalar:
+            return t == voidType() || printable(t) || t == Type{TypeKind::Chandle};
         case Role::Foreign: return t == voidType() || isIntegral(t) || t == Type{TypeKind::Real};
         case Role::Printable: return printable(t);
         default: return false;
@@ -175,8 +179,6 @@ bool dpiType(char code, Type type) {
 
 std::string_view dpiContract(const Operands& values, const Instr& in) {
     const auto& ops = in.operands;
-    if (ops.size() < 3 || ops[1].kind != Operand::Kind::Text || ops[2].kind != Operand::Kind::Text)
-        return "DPI call needs a linkage name and a signature";
     const auto& name = ops[1].text;
     const auto letter = [](char c) {
         return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_';
@@ -232,7 +234,6 @@ bool memoryTail(const Operands& operands, std::span<const Operand> args, bool lo
 std::string_view syscallContractError(const Design& design, std::span<const FrameVar> frame,
                                       std::span<const Type> temps, const Instr& in,
                                       SysTaskInfo task) {
-    if (task.kind == SysTaskKind::DpiCall) return dpiContract({design, frame, temps}, in);
     const auto spec = signature(task.kind);
     if (!matches(in.type, spec.result)) return "result differs from its system task signature";
     if (in.operands.size() < task.minOperands)
@@ -245,6 +246,7 @@ std::string_view syscallContractError(const Design& design, std::span<const Fram
         if (!values.arg(args[i], spec.args[i]))
             return "operand differs from its system task signature";
     switch (spec.tail) {
+        case Tail::Dpi: return dpiContract(values, in);
         case Tail::Special:
             break;  // VPI and patterned/strength format records have dedicated checks.
         case Tail::Memory:
