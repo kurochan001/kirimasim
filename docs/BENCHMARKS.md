@@ -6,6 +6,16 @@ Elapsed time measures speed under the recorded conditions, while
 [PerfCount](GLOSSARY.md#perfcount) measures operation counts without establishing
 elapsed-time performance.
 
+## DPI-C, concurrent assertions and functional coverage (2026-12-04)
+
+Apple M5 Max (18 cores), macOS arm64, Release. Each configuration pairs a short run with a long run. Rates use the median of five paired differences after one warm-up pair. The figures below use process CPU time. Builds and tests ran concurrently, so the record also includes wall time, peak RSS and the load average for each sample.
+
+- DPI-C ran the same integer transformation 100,000 and 500,000 times. Ordinary calls reached 4.59 million calls per CPU second in the VM and 4.50 million in native. The `pure` import reached 4.65 and 4.70 million. The same arithmetic in SV reached 14.50 and 14.35 million iterations with DPI compiled out, or 13.62 and 13.48 million with an idle library loaded. Every configuration produced the same checksum.
+- CVA6 ran for 128 and 8,192 cycles with identical stimulus. Both tiers reached 12,600 cycles per CPU second without the 59 properties and 10,897 with them enabled. The one-minute load average ranged from 68 to 91.
+- Functional coverage used identical 50,000- and 500,000-iteration stimuli. The VM and native completed 9.47 and 9.27 million iterations per CPU second with sampling off, and 2.04 and 2.07 million with two coverpoints and one cross sampled. Independent integer calculations reproduced all 14 bin counts.
+
+[Individual times, RSS, outputs and build identities](measurements/2026-12-04/p5-dpi-assertion-coverage-throughput.json) · [Sampling design](measurements/2026-12-04/p5_covergroup_sampling.sv)
+
 <a id="v030-native-vm"></a>
 
 ## VM and native execution in 0.3.0 (macOS, 2026-11-27)
