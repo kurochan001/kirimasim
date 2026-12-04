@@ -65,3 +65,6 @@ include(${CMAKE_CURRENT_LIST_DIR}/FstDependency.cmake)
 
 # Z3 for solver_adapter (P5.3), only with KIRIMASIM_WITH_Z3.
 include(${CMAKE_CURRENT_LIST_DIR}/Z3Dependency.cmake)
+
+# Host call interface for DPI-C imported functions.
+include(${CMAKE_CURRENT_LIST_DIR}/DpiDependency.cmake)

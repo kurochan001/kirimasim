@@ -1148,6 +1148,8 @@ The public C header `svdpi.h` uses the C representations in IEEE 1800-2023 H.7 a
 - Scalar inputs and scalar function results cross by value. An output or inout scalar crosses by address. Packed inputs use a pointer to const canonical words. Packed outputs and inouts use writable canonical words even at width one. The SV declaration distinguishes a scalar from a packed array of the same width. An imported function can return the scalar types of H.8.9 or have a void result.
 - Each call owns its temporary canonical words and string argument storage through nested calls. On return the kernel copies string results and changed string arguments into SV storage. C retains ownership of its buffers. A returned chandle preserves C pointer identity and can be null. VM and native selections use the same boundary.
 
+An ordinary or pure scalar function import uses the first matching C linkage name in the run’s ordered library list. Executing a call to an unresolved function reports a runtime error at the call site. The VM owns each call’s argument storage and copies outputs and inouts back in declaration order. The driver uses the pinned libffi to apply the host C calling convention.
+
 ### 9.7 slang
 
 - front makes slang's `Driver`, and with it the `SourceManager` and the `Compilation`, anew for each run, and shares none of them (now `src/front/front.cpp`, `src/front/lower.cpp`).

@@ -126,6 +126,34 @@ THE SOFTWARE.
 含みますが、それらに限りません。著作者・著作権者は、本ソフトウェア、その使用、その他の取扱いに起因・関連する
 契約、不法行為その他による請求、損害、その他の責任を一切負いません。
 
+### libffi
+
+既定のビルドは libffi 3.8.2 を driver に静的にリンクします。DPI-C の関数呼び出しを外すには `-DKIRIMASIM_WITH_DPI=OFF` を指定します。 [libffi 3.8.2](https://github.com/libffi/libffi/releases/tag/v3.8.2)
+
+```text
+libffi - Copyright (c) 1996-2026  Anthony Green, Red Hat, Inc and others.
+See source files for details.
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+``Software''), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED ``AS IS'', WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
 ### Z3
 
 z3-5.3.3 の Z3 の `LICENSE.txt` をそのまま載せます。上に独自の行を持ち、`*AS IS*` をアスタリスクで書いた MIT License です。日本語参照訳は、上の MIT License のものを見てください。

@@ -42,3 +42,9 @@ if(KIRIMASIM_WITH_Z3)
     target_link_libraries(kirimasim PRIVATE kirimasim_solver_adapter)
     target_compile_definitions(kirimasim PRIVATE KIRIMASIM_WITH_Z3=1)
 endif()
+
+# libffi is private to the driver. The VM sees only the call interface.
+if(KIRIMASIM_WITH_DPI)
+    target_link_libraries(kirimasim PRIVATE kirimasim_ffi)
+    target_compile_definitions(kirimasim PRIVATE KIRIMASIM_WITH_DPI=1)
+endif()
