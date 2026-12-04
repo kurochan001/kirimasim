@@ -226,6 +226,50 @@ endmodule
     assert 'auto.sv:' in result.stderr and 'automatic coverage bin count outside' in result.stderr
 
 
+def check_merged_clocks(exe, work):
+    source = work / "merged-clock.sv"
+    source.write_text("""module top;
+  bit clk, datum;
+  covergroup cg @(posedge clk);
+    type_option.merge_instances = 1;
+    cp: coverpoint datum { option.at_least = 2; }
+  endgroup
+  cg first, second;
+  int n, total;
+  real score;
+  initial begin
+    first = new;
+    second = new;
+    #1 clk = 1;
+    #1 score = first.get_inst_coverage(n, total);
+    $display("%0d/%0d %.0f", n, total, score);
+  end
+endmodule
+""")
+    saved = work / "merged-clock.sir"
+    text = run([exe, "--dump-sir=1", source], work).stdout
+    saved.write_text(text)
+    coverage = work / "merged-clock.json"
+    for model in (source, "--load-sir=" + str(saved)):
+        for tier in ("vm", "native"):
+            result = run([exe, "--cache-dir=cache", "--tier=" + tier,
+                          "--coverage=" + str(coverage), model], work)
+            assert result.stdout == "1/2 50\n", result.stdout
+            doc = json.loads(coverage.read_text())
+            # Each instance contributed one of the two hits needed by bin zero.
+            assert [row["percentage"] for row in doc["instances"]] == [0.0, 0.0]
+            assert [row["hits"] for row in doc["points"]] == [1, 0, 1, 0]
+
+    header = re.compile(r'(text\{text="\$coverage\.new";\},text\{text="[^"]*";\},)'
+                        r'(const\{id=\d+;\},)(const\{id=\d+;\},)(const\{id=\d+;\},)')
+    # The only declaration has ordinal zero, an invalid flags value.
+    bad, count = header.subn(r"\1\2\3\2", text)
+    assert count == 2
+    saved.write_text(bad)
+    assert "invalid merged coverage query flags" in run(
+        [exe, "--load-sir=" + str(saved)], work, 2).stderr
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--kirimasim', type=Path, required=True)
@@ -234,3 +278,4 @@ if __name__ == '__main__':
         check(exe, Path(tmp))
         check_clocks(exe, Path(tmp))
         check_auto_bins(exe, Path(tmp))
+        check_merged_clocks(exe, Path(tmp))

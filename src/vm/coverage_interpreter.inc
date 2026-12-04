@@ -25,9 +25,10 @@ bool coverageCall(const sir::Process& process, const sir::Instr& in, SysTask tas
         auto& constructor = coverageSites_.at(&in);
         if (!constructor.type) {
             std::vector<kernel::CoverageItem> items;
-            for (std::size_t j = layout.firstItem; j < ops.size(); j += 9) {
+            for (std::size_t j = layout.firstItem; j < ops.size(); j += layout.itemSize) {
                 kernel::CoverageItem item;
                 item.label = ops[j].text;
+                if (layout.merged) item.typeWeight = static_cast<std::uint32_t>(arg(j + 9));
                 for (std::size_t k = 0; k < item.source.size(); ++k)
                     item.source[k] = static_cast<std::uint32_t>(arg(j + 1 + k));
                 const auto i = j + 4;
@@ -41,10 +42,12 @@ bool coverageCall(const sir::Process& process, const sir::Instr& in, SysTask tas
                 items.push_back(item);
             }
             std::optional<kernel::Coverage::Declaration> declaration;
-            if (layout.typed)
-                declaration =
-                    kernel::Coverage::Declaration{static_cast<std::uint32_t>(arg(layout.name + 1)),
-                                                  static_cast<std::uint32_t>(arg(layout.name + 2))};
+            if (layout.typed) {
+                declaration = kernel::Coverage::Declaration{
+                    static_cast<std::uint32_t>(arg(layout.name + 1)),
+                    static_cast<std::uint32_t>(arg(layout.name + 2)), layout.merged,
+                    layout.merged && arg(layout.name + 3) == 3};
+            }
             constructor.type = coverage.define(std::move(items), constructor.site,
                                                ops[layout.name].text, declaration);
             if (!constructor.type) {
@@ -149,7 +152,7 @@ bool coverageCall(const sir::Process& process, const sir::Instr& in, SysTask tas
             const auto item = static_cast<std::uint32_t>(arg(2));
             const auto score = typeQuery
                                    ? coverage.typeScore(static_cast<std::uint32_t>(handle), item)
-                                   : coverage.instanceScore(handle, item);
+                                   : coverage.instanceQuery(handle, item);
             if (score) {
                 const auto result =
                     percent ? std::bit_cast<std::uint64_t>(score->percentage)

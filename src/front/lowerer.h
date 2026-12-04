@@ -746,12 +746,13 @@ public:
         const ast::Expression* guard = nullptr;
         using Range = std::pair<slang::SVInt, slang::SVInt>;
         std::vector<std::vector<Range>> bins;
-        std::uint32_t threshold = 1, weight = 1;
+        std::uint32_t threshold = 1, weight = 1, typeWeight = 1;
         std::uint32_t left = UINT32_MAX, right = UINT32_MAX;
     };
     struct CoverageLayout {
         std::vector<CoveragePoint> items;
         std::uint32_t ordinal = 0, weight = 1;
+        bool mergeInstances = false, individualQueries = false;
     };
     std::map<const ast::CovergroupType*, CoverageLayout> coverageLayouts_;
     void automaticCoverageBins(CoveragePoint& point, const ast::CoverpointSymbol& symbol,

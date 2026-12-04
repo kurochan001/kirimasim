@@ -80,9 +80,20 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
             const auto n = number(e.template as<ast::AssignmentExpression>().right());
             if (!opt.isTypeOption() && !point && opt.getName() == "per_instance" && n <= 1)
                 continue;
-            if (opt.isTypeOption() && !point && n == 0 &&
-                (opt.getName() == "strobe" || opt.getName() == "merge_instances"))
+            if (opt.isTypeOption() && !point && opt.getName() == "strobe" && n == 0) continue;
+            if (opt.isTypeOption() && !point && opt.getName() == "merge_instances" && n <= 1) {
+                layout.mergeInstances = n != 0;
                 continue;
+            }
+            if (!opt.isTypeOption() && !point && opt.getName() == "get_inst_coverage" && n <= 1) {
+                layout.individualQueries = n != 0;
+                continue;
+            }
+            if (opt.isTypeOption() && point && opt.getName() == "weight" && layout.mergeInstances &&
+                n > 0 && n <= UINT32_MAX) {
+                point->typeWeight = static_cast<std::uint32_t>(n);
+                continue;
+            }
             if (!opt.isTypeOption() && !point && opt.getName() == "weight" && n &&
                 n <= UINT32_MAX) {
                 layout.weight = static_cast<std::uint32_t>(n);
@@ -205,6 +216,8 @@ Val Lowerer::lowerCoverageNew(const ast::NewCovergroupExpression& e) {
     args.push_back(sir::Operand::str(group.getHierarchicalPath()));
     args.push_back(constant(sir::u2(32), layout.ordinal).op);
     args.push_back(constant(sir::u2(32), layout.weight).op);
+    if (layout.mergeInstances)
+        args.push_back(constant(sir::u2(32), layout.individualQueries ? 3 : 1).op);
     for (const auto& item : layout.items) {
         args.push_back(sir::Operand::str(std::string(item.symbol->name)));
         const auto source = loc(item.symbol->location);
@@ -212,6 +225,7 @@ Val Lowerer::lowerCoverageNew(const ast::NewCovergroupExpression& e) {
              {source.file, source.line, source.column, static_cast<std::uint32_t>(item.bins.size()),
               item.threshold, item.weight, item.left, item.right})
             args.push_back(constant(sir::u2(32), n).op);
+        if (layout.mergeInstances) args.push_back(constant(sir::u2(32), item.typeWeight).op);
     }
     const auto sl = e.sourceRange.start();
     const auto handle = emit(sir::Op::Syscall, sir::u2(64), std::move(args), sl);
@@ -311,7 +325,7 @@ std::optional<Val> Lowerer::lowerCoverageMethod(const ast::CallExpression& call)
             const auto iter = std::find_if(layout.items.begin(), layout.items.end(),
                                            [&](const auto& p) { return p.symbol == selected; });
             if (iter == layout.items.end()) unsupported(sl, "unbound coverage point");
-            if (typeQuery && !iter->weight)
+            if (typeQuery && !layout.mergeInstances && !iter->weight)
                 unsupported(sl, "type query of a zero-weight coverage item");
             ordinal = static_cast<std::uint32_t>(iter - layout.items.begin());
         }

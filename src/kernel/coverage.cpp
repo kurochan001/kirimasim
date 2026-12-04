@@ -19,7 +19,7 @@ std::optional<Coverage::Type> Coverage::define(std::vector<CoverageItem> items, 
     bool positiveWeight = false;
     for (std::size_t i = 0; i < items.size(); ++i) {
         auto& item = items[i];
-        if (item.threshold == 0) return {};
+        if (item.threshold == 0 || item.typeWeight == 0) return {};
         if (item.cross) {
             const auto [left, right] = *item.cross;
             if (left >= i || right >= i || left == right || items[left].cross || items[right].cross)
@@ -31,6 +31,17 @@ std::optional<Coverage::Type> Coverage::define(std::vector<CoverageItem> items, 
         if (item.bins == 0 || item.bins > UINT32_MAX - descriptor.offsets.back()) return {};
         descriptor.offsets.push_back(descriptor.offsets.back() + item.bins);
         positiveWeight = positiveWeight || item.weight > 0;
+    }
+    // Each construction site has its own record. Constant layouts let us
+    // identify a bin of a merged declaration by the same item and bin ordinal.
+    if (declaration) {
+        for (const auto& other : types_) {
+            if (!other.declaration || other.declaration->ordinal != declaration->ordinal) continue;
+            if (declaration->merge != other.declaration->merge) return {};
+            if (declaration->merge &&
+                (other.items != items || other.declaration->individual != declaration->individual))
+                return {};
+        }
     }
     if (!positiveWeight) return {};
     descriptor.items = std::move(items);
@@ -165,6 +176,47 @@ std::optional<double> Coverage::groupScore(Handle h) const {
     return score->percentage;
 }
 
+std::optional<CoverageScore> Coverage::instanceQuery(Handle h, std::uint32_t item) const {
+    if (h == 0 || h > instances_.size()) return {};
+    const auto& type = types_[instances_[h - 1].type];
+    if (type.declaration && type.declaration->merge && !type.declaration->individual)
+        return mergedScore(type, item);
+    return instanceScore(h, item);
+}
+
+std::optional<CoverageScore> Coverage::mergedScore(const Definition& type,
+                                                   std::uint32_t item) const {
+    const bool group = item == UINT32_MAX;
+    if (!group && item >= type.items.size()) return {};
+    const std::size_t first = group ? 0 : item;
+    const std::size_t last = group ? type.items.size() : first + 1;
+    CoverageScore result;
+    double weights = 0;
+    for (std::size_t i = first; i < last; ++i) {
+        const auto& point = type.items[i];
+        const auto begin = type.offsets[i];
+        // A query needs to know only whether a bin reached its threshold.
+        // Saturation also keeps the result exact for 64-bit instance counters.
+        std::vector<std::uint32_t> totals(point.bins);
+        for (const auto& instance : instances_) {
+            const auto& other = types_[instance.type].declaration;
+            if (!other || other->ordinal != type.declaration->ordinal) continue;
+            for (std::size_t b = 0; b < totals.size(); ++b) {
+                const auto needed = point.threshold - totals[b];
+                totals[b] += static_cast<std::uint32_t>(
+                    std::min<std::uint64_t>(instance.counts[begin + b], needed));
+            }
+        }
+        const auto covered = std::ranges::count(totals, point.threshold);
+        result.covered += covered;
+        result.total += point.bins;
+        result.percentage += point.typeWeight * (100.0 * covered / point.bins);
+        weights += point.typeWeight;
+    }
+    result.percentage /= weights;
+    return result;
+}
+
 std::optional<CoverageScore> Coverage::typeScore(std::uint32_t declaration,
                                                  std::uint32_t item) const {
     CoverageScore result;
@@ -172,6 +224,7 @@ std::optional<CoverageScore> Coverage::typeScore(std::uint32_t declaration,
     for (std::size_t i = 0; i < instances_.size(); ++i) {
         const auto& type = types_[instances_[i].type];
         if (!type.declaration || type.declaration->ordinal != declaration) continue;
+        if (type.declaration->merge) return mergedScore(type, item);
         const auto score = instanceScore(i + 1, item);
         if (!score) return {};
         const auto weight = item == UINT32_MAX ? type.declaration->weight : type.items[item].weight;

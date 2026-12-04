@@ -20,10 +20,13 @@ struct CoverageItem {
     std::uint32_t weight = 1;
     struct Cross {
         std::uint32_t left, right;
+        bool operator==(const Cross&) const = default;
     };
     std::optional<Cross> cross;
     std::string label;
     std::array<std::uint32_t, 3> source{};
+    std::uint32_t typeWeight = 1;
+    bool operator==(const CoverageItem&) const = default;
 };
 
 struct CoverageSample {
@@ -52,6 +55,8 @@ public:
     struct Declaration {
         std::uint32_t ordinal;
         std::uint32_t weight;
+        bool merge = false;
+        bool individual = false;
     };
     std::optional<Type> define(std::vector<CoverageItem>, Site site = {}, std::string name = {},
                                std::optional<Declaration> declaration = {});
@@ -68,6 +73,7 @@ public:
     std::optional<double> groupScore(Handle) const;
     // UINT32_MAX selects all items of the group, including crosses.
     std::optional<CoverageScore> instanceScore(Handle, std::uint32_t item = UINT32_MAX) const;
+    std::optional<CoverageScore> instanceQuery(Handle, std::uint32_t item) const;
     std::optional<CoverageScore> typeScore(std::uint32_t declaration, std::uint32_t item) const;
     std::span<const std::uint64_t> hits(Handle) const;
 
@@ -86,6 +92,7 @@ private:
         bool enabled = true;
         std::uint64_t ordinal = 0;
     };
+    std::optional<CoverageScore> mergedScore(const Definition&, std::uint32_t item) const;
     std::vector<Definition> types_;
     std::vector<Instance> instances_;
 };

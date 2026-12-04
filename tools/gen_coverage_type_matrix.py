@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 The kirimasim Authors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""Generate unmerged covergroup type queries with counted and weighted results."""
+"""Generate covergroup type queries with counted and weighted results."""
 import argparse
 from fractions import Fraction
 from pathlib import Path
@@ -10,15 +10,17 @@ OUT = Path(__file__).resolve().parents[1] / "tests/suite/proc"
 PREFIX = "coverage_type_"
 
 
-def example(name, option, weights, threshold, shared_site):
+def example(name, option, weights, threshold, shared_site, *, merged=False, individual=False,
+            type_weights=(1, 1, 1)):
     """Compute the oracle from the fixed stimulus and bin memberships."""
+    typed = [f" type_option.weight = {w};" if merged and w != 1 else "" for w in type_weights]
     group = (f"    {option}\n" if option else "") + f"""    option.weight = 7;
     cp: coverpoint datum {{
       bins values[] = {{0, 1, 2}};
-      option.weight = {weights[0]}; option.at_least = {threshold};
+      option.weight = {weights[0]}; option.at_least = {threshold};{typed[0]}
     }}
-    lanes: coverpoint lane {{option.weight = {weights[1]};}}
-    pairs: cross cp, lanes {{option.weight = {weights[2]};}}
+    lanes: coverpoint lane {{option.weight = {weights[1]};{typed[1]}}}
+    pairs: cross cp, lanes {{option.weight = {weights[2]};{typed[2]}}}
 """
     lines = ["module top;", "  bit [1:0] datum;", "  bit lane;",
              "  covergroup measured;", group + "  endgroup",
@@ -36,12 +38,19 @@ def example(name, option, weights, threshold, shared_site):
 
     def query(expr, instances, which=None):
         scores, covered, total = [], 0, 0
-        for handle in instances:
-            hits = states[handle]
+        merged_query = merged and (individual is False or "get_inst_coverage" not in expr)
+        rows = [states[handle] for handle in instances]
+        if rows and merged_query:
+            # With merged instance queries, the receiver selects a declaration.
+            handles = ["other"] if instances[0] == "other" else ["first", "second"]
+            rows = [[[sum(states[h][i][b] for h in handles) for b in range(size)]
+                     for i, size in enumerate(sizes)]]
+        item_weights = type_weights if merged_query else weights
+        for hits in rows:
             counts = [sum(n >= cutoff for n in row) for row, cutoff in zip(hits, [threshold, 1, 1])]
             if which is None:
-                scores.append(sum(w * Fraction(n, d) for w, n, d in zip(weights, counts, sizes))
-                              / sum(weights))
+                scores.append(sum(w * Fraction(n, d) for w, n, d in zip(item_weights, counts, sizes))
+                              / sum(item_weights))
                 covered += sum(counts)
                 total += sum(sizes)
             else:
@@ -60,9 +69,12 @@ def example(name, option, weights, threshold, shared_site):
         constructor = "make()" if shared_site and handle != "other" else "new"
         lines.append(f"    {handle} = {constructor};")
         states[handle] = [[0] * size for size in sizes]
-    for handle, datum, lane in [("first", 0, 1), ("first", 0, 1), ("first", 3, 0),
-                                ("second", 1, 0), ("second", 2, 0),
-                                ("other", 1, 1), ("other", 1, 1), ("other", 2, 1)]:
+    stimulus = [("first", 0, 1), ("first", 0, 1), ("first", 3, 0),
+                ("second", 1, 0), ("second", 2, 0),
+                ("other", 1, 1), ("other", 1, 1), ("other", 2, 1)]
+    if merged:
+        stimulus.extend([("second", 0, 1), ("first", 1, 0)])
+    for handle, datum, lane in stimulus:
         lines.append(f"    datum = {datum}; lane = {lane}; {handle}.sample();")
         row = states[handle]
         row[1][lane] += 1
@@ -101,6 +113,19 @@ def main():
             for shared in (False, True):
                 name = PREFIX + f"{scope}_at{threshold}_" + ("shared" if shared else "separate")
                 source, results = example(name, options, weights, threshold, shared)
+                files[name + ".sv"] = source
+                files[name + ".expected"] = results
+    for threshold in (1, 2, 3):
+        for individual in (False, True):
+            for shared in (False, True):
+                name = PREFIX + f"merged_{threshold}_{'individual' if individual else 'type'}_" + (
+                    "shared" if shared else "distinct")
+                options = "type_option.merge_instances = 1;"
+                if individual:
+                    options += " option.get_inst_coverage = 1; option.per_instance = 1;"
+                source, results = example(name, options, (2, 3, 1), threshold, shared,
+                                          merged=True, individual=individual,
+                                          type_weights=(1, 1, 1) if shared else (4, 1, 3))
                 files[name + ".sv"] = source
                 files[name + ".expected"] = results
     stale = {p.name for p in OUT.glob(PREFIX + "*")} - files.keys()

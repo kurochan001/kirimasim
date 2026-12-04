@@ -1690,8 +1690,9 @@ private:
             if (!n || *n < 0 || static_cast<std::uint64_t>(*n) > UINT32_MAX) return {};
             return static_cast<std::uint32_t>(*n);
         };
-        for (std::size_t decl = layout.firstItem; decl < definition.size(); decl += 9) {
-            if (definition.size() - decl < 9 || ops.size() - cur < 3)
+        for (std::size_t decl = layout.firstItem; decl < definition.size();
+             decl += layout.itemSize) {
+            if (definition.size() - decl < layout.itemSize || ops.size() - cur < 3)
                 return "truncated clocked coverage item";
             if (binding(ops[cur++]).width != 1) return "clocked coverage guard must be one bit";
             const auto& input = ops[cur++];
@@ -3509,7 +3510,13 @@ private:
                         if (layout.typed &&
                             (!u32(nameIndex + 1) || !u32(nameIndex + 2).value_or(0)))
                             bad("coverage constructor needs a declaration and positive weight");
-                        if (ops.size() < first + 9 || (ops.size() - first) % 9 != 0 ||
+                        if (layout.merged) {
+                            const auto flags = u32(nameIndex + 3);
+                            if (flags != 1 && flags != 3)
+                                bad("invalid merged coverage query flags");
+                        }
+                        if (ops.size() < first + layout.itemSize ||
+                            (ops.size() - first) % layout.itemSize != 0 ||
                             ops[nameIndex].kind != Operand::Kind::Text ||
                             ops[nameIndex].text.empty()) {
                             bad("coverage definition needs a group name and whole item records");
@@ -3518,7 +3525,9 @@ private:
                         std::vector<std::uint32_t> regularBins;
                         std::uint64_t totalBins = 0;
                         bool weighted = false;
-                        for (std::size_t i = first; i < ops.size(); i += 9) {
+                        for (std::size_t i = first; i < ops.size(); i += layout.itemSize) {
+                            if (layout.merged && !u32(i + 9).value_or(0))
+                                bad("merged coverage needs a positive item type weight");
                             if (ops[i].kind != Operand::Kind::Text)
                                 bad("missing coverage item label");
                             std::array<std::uint32_t, 8> fields{};
