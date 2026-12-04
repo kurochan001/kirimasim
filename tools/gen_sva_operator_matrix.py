@@ -181,7 +181,7 @@ def trace_of(name, guarded):
 
 
 def design(name, directive, sv, ticks, disable, guarded):
-    guard = " disable iff (r)" if guarded else ""
+    guard = f" disable iff ({guarded})" if guarded else ""
     spec = f"@(posedge clk){guard} {sv}"
     if directive == "cover sequence":
         line = f'  cover sequence ({spec}) $display("%0d match", t);'
@@ -266,8 +266,14 @@ def main():
     files = {}
     counts = {}
     for base, directive, text, program, columns in cells():
-        for guarded in (False, True):
-            name = PREFIX + base + ("_disable" if guarded else "")
+        # A disable condition read through $sampled changes at the clock
+        # without a write, so attempts open then are disabled at the clock
+        # (16.12.13); the property operators take that form too.
+        forms = [("", ""), ("_disable", "r")]
+        if base.startswith("prop_") and directive == "assert property":
+            forms.append(("_disable_sampled", "$sampled(r)"))
+        for suffix, guarded in forms:
+            name = PREFIX + base + suffix
             ticks, disable = trace_of(name, guarded)
             values = [column(ticks) for column in columns]
             seen = [tick + [v[t] for v in values] for t, tick in enumerate(ticks)]
