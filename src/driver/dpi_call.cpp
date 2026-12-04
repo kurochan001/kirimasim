@@ -43,10 +43,12 @@ ffi_type* abiType(char code) {
 struct Cell {
     alignas(std::max_align_t) std::array<std::byte, std::max({sizeof(ffi_arg), sizeof(void*),
                                                               sizeof(std::uint64_t)})> bytes{};
-    template <typename T> void put(T value) { std::memcpy(bytes.data(), &value, sizeof(T)); }
+    template <typename T> void put(T value) {
+        std::memcpy(bytes.data(), static_cast<const void*>(&value), sizeof(T));
+    }
     template <typename T> T get() const {
         T value;
-        std::memcpy(&value, bytes.data(), sizeof(T));
+        std::memcpy(static_cast<void*>(&value), bytes.data(), sizeof(T));
         return value;
     }
 
@@ -68,6 +70,7 @@ struct Cell {
             case 'B':
             case 'L':
             case 'p': put(value.handle); break;
+            default: break;  // No payload for a void result.
         }
     }
     vm::DpiValue decode(char code, bool result) const {
@@ -125,7 +128,7 @@ public:
             const char code = signature_[2 * i + 2];
             // Packed data always passes its first canonical word by address.
             const bool byValue = signature_[2 * i + 1] == 'i' || code == 'B' || code == 'L';
-            argv[i] = byValue ? pointers[i] : &pointers[i];
+            argv[i] = byValue ? pointers[i] : static_cast<void*>(&pointers[i]);
         }
         Cell result;
         ffi_call(&cif_, FFI_FN(address_), result.bytes.data(), argv.data());

@@ -8,7 +8,11 @@
 using kirimasim::kernel::DpiOpenArray;
 
 void* DpiOpenArray::data() noexcept {
-    return std::visit([](auto& buffer) -> void* { return buffer.data(); }, storage_);
+    try {
+        return std::visit([](auto& buffer) -> void* { return buffer.data(); }, storage_);
+    } catch (const std::bad_variant_access&) {
+        return nullptr;
+    }
 }
 
 namespace {

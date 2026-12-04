@@ -122,7 +122,7 @@
         if (signature != body.dpiSignature || args.size() != body.params.size())
             return fail("DPI-C export signature mismatch for '" + std::string(name) + "'");
         const auto address = [&](std::size_t i) {
-            return reinterpret_cast<void*>(static_cast<std::uintptr_t>(args[i]));
+            return std::bit_cast<void*>(static_cast<std::uintptr_t>(args[i]));
         };
         std::vector<std::vector<W4>> inputs(args.size());
         bool writable = false;
@@ -149,11 +149,11 @@
             if (direction == 'm') transferDpiScalar(code, address(i), bits, false);
             DpiValue value{.bits = bits};
             if (code == 's') {
-                value.text = reinterpret_cast<const char*>(static_cast<std::uintptr_t>(bits));
+                value.text = std::bit_cast<const char*>(static_cast<std::uintptr_t>(bits));
                 if (!value.text)
                     return fail("null string passed to DPI-C export '" + std::string(name) + "'");
             } else if (code == 'p') {
-                value.handle = reinterpret_cast<void*>(static_cast<std::uintptr_t>(bits));
+                value.handle = std::bit_cast<void*>(static_cast<std::uintptr_t>(bits));
             }
             inputs[i].push_back(dpiResult(code, value));
         }
@@ -232,6 +232,7 @@
                 if (arrays.empty()) arrays.resize(args.size());
                 const auto& frame = bodyFrame(act_.body)[op.asFrame().index()];
                 std::vector<kernel::DpiRange> ranges;
+                ranges.reserve(frame.dims.size());
                 for (const auto dim : frame.dims)
                     ranges.push_back({static_cast<int>(dim.left), static_cast<int>(dim.right)});
                 const auto width = frame.type.kind == sir::TypeKind::Real ? 64U :
@@ -302,11 +303,16 @@
             const auto& op = ops[i + 3];
             const char code = signature[2 * i + 2];
             if (direction == 'O' || direction == 'M') {
+                auto& array = arrays[i];
+                if (!array) {
+                    fail(p, "missing DPI-C open-array output storage");
+                    return false;
+                }
                 const auto& frame = bodyFrame(act_.body)[op.asFrame().index()];
                 std::vector<W4> words(chunksOf(frame.type));
                 const auto n = sir::elementCount(frame);
                 for (std::size_t j = 0; j < n; ++j) {
-                    arrays[i]->getForSV(j, words);
+                    array->getForSV(j, words);
                     writeFrame(op.asFrame(), j, words);
                 }
             } else if (code == 'B' || code == 'L')

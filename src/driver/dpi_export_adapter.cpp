@@ -80,8 +80,8 @@ template<class T> T decode(std::uint64_t x) {
         std::string inputs;
         for (std::size_t i = 0; i < count; ++i) {
             if (i) {
-                prototype += ",";
-                inputs += ",";
+                prototype += ',';
+                inputs += ',';
             }
             const auto arg = "arg" + std::to_string(i);
             const auto dir = sig[2 * i + 1], code = sig[2 * i + 2];
@@ -92,9 +92,14 @@ template<class T> T decode(std::uint64_t x) {
             prototype += " " + arg;
             inputs += "encode(" + arg + ")";
         }
-        prototype += ")";
-        source += "extern \"C\" __attribute__((visibility(\"default\"))) " + prototype +
-                  " __asm__(DPIDECORATE(\"" + std::string(name) + "\"));\n" + prototype + "{\n";
+        prototype += ')';
+        source += "extern \"C\" __attribute__((visibility(\"default\"))) ";
+        source += prototype;
+        source += " __asm__(DPIDECORATE(\"";
+        source += name;
+        source += "\"));\n";
+        source += prototype;
+        source += "{\n";
         if (count) source += "std::uint64_t cells[]={" + inputs + "};\n";
         const auto dispatch = "dispatch(\"" + std::string(name) + "\",\"" + std::string(sig) +
                               "\"," + (count ? "cells" : "nullptr") + "," + std::to_string(count) +

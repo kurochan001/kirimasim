@@ -190,7 +190,8 @@ std::optional<CoverageScore> Coverage::instanceQuery(Handle h, std::uint32_t ite
 std::optional<CoverageScore> Coverage::mergedScore(const Definition& type,
                                                    std::uint32_t item) const {
     const bool group = item == UINT32_MAX;
-    if (!group && item >= type.items.size()) return {};
+    if (!type.declaration || (!group && item >= type.items.size())) return {};
+    const auto declaration = type.declaration->ordinal;
     const std::size_t first = group ? 0 : item;
     const std::size_t last = group ? type.items.size() : first + 1;
     CoverageScore result;
@@ -207,7 +208,7 @@ std::optional<CoverageScore> Coverage::mergedScore(const Definition& type,
         std::vector<std::uint32_t> totals(point.bins);
         for (const auto& instance : instances_) {
             const auto& other = types_[instance.type].declaration;
-            if (!other || other->ordinal != type.declaration->ordinal) continue;
+            if (!other || other->ordinal != declaration) continue;
             for (std::size_t b = 0; b < totals.size(); ++b) {
                 const auto needed = point.threshold - totals[b];
                 totals[b] += static_cast<std::uint32_t>(

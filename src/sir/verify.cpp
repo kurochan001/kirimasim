@@ -1739,10 +1739,11 @@ private:
             for (std::uint32_t b = 0; b < *bins; ++b)
                 if (const auto* why = rangeError()) return why;
             while (cur < ops.size() && ops[cur].kind == Operand::Kind::Text) {
-                if (ops[cur++].text != "illegal" || cur >= ops.size() ||
-                    ops[cur].kind != Operand::Kind::Text || ops[cur++].text.empty() ||
+                if (ops.size() - cur < 2 || ops[cur].text != "illegal" ||
+                    ops[cur + 1].kind != Operand::Kind::Text || ops[cur + 1].text.empty() ||
                     constIndex(definition[decl + 7]) != UINT32_MAX)
                     return "invalid clocked illegal bin name or subject";
+                cur += 2;
                 if (const auto* why = rangeError()) return why;
             }
         }
