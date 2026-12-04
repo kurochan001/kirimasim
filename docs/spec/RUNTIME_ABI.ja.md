@@ -929,6 +929,8 @@ DPI タスクの中断には、シミュレーションスレッド上の専用�
 
 export した SV タスクは呼び出し元のプロセスで遅延とイベントを待てる。その間、C の引数とローカル変数を保持する。SV が正常終了すると C は出力と戻り値 0 を受け取る。disable で終了した場合は 1 が返り、C は `svIsDisabledState()` で状態を確認できる。disable された import タスクは 1 を返し、import 関数は戻る前に `svAckDisabledState()` を呼ぶ。disable 後に別の export を呼ぶ、タスクの戻り値を誤る、関数が確認を返さない、の各違反は fatal とする。IEEE 1800-2023 35.8–35.9。
 
+export したタスクそのものの disable は、それを呼んだ import タスクの disable ではない。C は戻り値 0 を受け取り、`svIsDisabledState()` は 0 を返す。disable された export と import の出力は書き戻さない（規格はその値を未定義とする）。`$finish`、実行の上限、最後のイベントでシミュレーションが終わったときに中断したままの C のフレームは、final 手続きの実行中も中断したままとする。Context の後始末のときに、そのフレームはそれぞれ disable 状態で戻り値 1 を受け取って再開し、C は資源を解放できる。このときは disable の手順の検査をせず、出力も書き戻さない。外部のフレームが生きたままのシミュレーションの終わり方を、規格は定めていない。IEEE 1800-2023 35.9。
+
 ### 9.7 slang
 
 - front は、実行ごとに slang の `Driver` を新しく作り、それと一緒に `SourceManager` と `Compilation` も作る。どれも共有しない（今は `src/front/front.cpp`、`src/front/lower.cpp`）。

@@ -360,7 +360,7 @@ Apart from pass rates, tests that must not fail are included in the passing cond
 | Contexts | `context_churn` | Making, running and destroying a Context 100 times leaks nothing under AddressSanitizer | — (RUNTIME_ABI.md 9.3) | Exists; a P1 condition (approved 2026-10-20) |
 | Contexts | the unit tests, shuffled | The unit tests run in one process in shuffled orders, three times over, every night | — (RUNTIME_ABI.md 9.3) | Exists (the nightly sanitizer jobs); a P1 condition (approved 2026-10-20) |
 | Contexts | `front_parallel` | front and 2 to 8 Contexts run at the same time on separate threads give the results of each run alone, with no report of ThreadSanitizer | — (RUNTIME_ABI.md 9.7) | Exists; runs in CI's ThreadSanitizer job and the nightly, with no report since slang's colour flags became atomic (#32); not a P1 condition (approved 2026-10-20) |
-| Contexts | `context_resume_thread` | An import task suspended and resumed on another thread sees the right "current Context" | — (RUNTIME_ABI.md 9.6) | To be written in P5 (approved 2026-10-20) |
+| Contexts | `context_resume_thread` | An import task suspended and resumed on another thread sees the right "current Context" | — (RUNTIME_ABI.md 9.6) | Exists (P5.2, 2026-12-04): `tests/context/dpi_resume_thread.cpp` resumes a C import that waits in a timed export on a second OS thread, with two host Contexts; built on the fiber targets of RUNTIME_ABI 9.6 |
 
 The clauses marked "checked" were checked in the standard while writing VALUE_SEMANTICS.md or the tests.
 

@@ -1170,6 +1170,8 @@ DPI task suspension uses a private stack on the simulation thread. kirimasim pre
 
 An exported SV task can delay or wait on an event in the calling process. Its C caller suspends with its arguments and locals live. After a normal SV return, C sees status zero and the exported outputs. On disable, C receives status one and may query `svIsDisabledState()`. A disabled imported task returns one. A disabled imported function calls `svAckDisabledState()` before returning. Calling another export while disabled, a wrong task return status, or a missing function acknowledgement is fatal. IEEE 1800-2023 35.8–35.9.
 
+Disabling the exported task itself does not disable its importing task: C sees status zero, and `svIsDisabledState()` returns zero. No output of a disabled export or a disabled import is copied back; the standard leaves those values undefined. A C frame still suspended when the simulation ends, after `$finish`, a run limit or the last event, stays suspended while final procedures run. When the Context is torn down, each such frame resumes in the disabled state with status one, so that C can release its resources; the protocol checks of a disable do not apply then, and no output is copied. The standard does not say how a simulation ends with live foreign frames. IEEE 1800-2023 35.9.
+
 ### 9.7 slang
 
 - front makes slang's `Driver`, and with it the `SourceManager` and the `Compilation`, anew for each run, and shares none of them (now `src/front/front.cpp`, `src/front/lower.cpp`).

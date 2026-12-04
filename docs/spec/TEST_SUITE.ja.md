@@ -353,7 +353,7 @@ VM、native、`--tier-check` を同じ状態モードで比べ、最終値に加
 | Context | `context_churn` | Context を作り、動かし、壊すことを 100 回繰り返して、AddressSanitizer の下で漏れが無い | ―（RUNTIME_ABI.md の 9.3 節） | ある。P1 の条件（2026-10-20 に承認） |
 | Context | 単体テストの入れ替え | 単体テストを 1 つのプロセスで順番を入れ替えて 3 回流す（毎晩） | ―（RUNTIME_ABI.md の 9.3 節） | ある（夜間のサニタイザの job）。P1 の条件（2026-10-20 に承認） |
 | Context | `front_parallel` | front と 2〜8 個の Context を別々のスレッドで同時に動かして、結果がそれぞれを単独で動かしたときと一致し、ThreadSanitizer が何も報告しない | ―（RUNTIME_ABI.md の 9.7 節） | ある。slang の色のフラグが atomic になってからは、CI の ThreadSanitizer と夜間で走り、何も報告しない（#32）。P1 の条件にはしない（2026-10-20 に承認） |
-| Context | `context_resume_thread` | 中断した import task を別のスレッドで再開して、「今の Context」が正しい | ―（RUNTIME_ABI.md の 9.6 節） | P5 で書く（2026-10-20 に承認） |
+| Context | `context_resume_thread` | 中断した import task を別のスレッドで再開して、「今の Context」が正しい | ―（RUNTIME_ABI.md の 9.6 節） | あり（P5.2、2026-12-04）：`tests/context/dpi_resume_thread.cpp` が、時間を待つ export の中で中断した C の import を、2 つのホストの Context とともに別の OS スレッドで再開する。RUNTIME_ABI 9.6 のファイバーの対象でビルドする |
 
 「規格で確認」と書いた節は、VALUE_SEMANTICS.md を書くときか、テストを書くときに規格で確かめた。
 
