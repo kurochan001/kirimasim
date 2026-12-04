@@ -239,6 +239,7 @@ locate the responsible stage.
 | `--bounds-check=off\|warn` | `off` | Instrument invalid packed selections and fixed unpacked-array indices |
 | `--cond-x=off\|warn\|error` | `off` | Instrument X/Z in runtime `if` / `?:` conditions and `case` selectors |
 | `--report-pulses` | Off | Report pending transitions removed by inertial delays as positioned notes |
+| `-sv_root directory`, `-sv_lib stem`, `-sv_liblist file` | Current directory, no libraries | Load DPI-C shared libraries for simulation. Use extensionless library names. Bootstrap lists take precedence over direct entries. See [CLI section 2.2](spec/CLI.md#dpi-c-shared-libraries). |
 | `--vpi=<file>` | Off | Load explicit shared-library paths in order; repeatable. See the [first subset](notes/vpi-execution.md) |
 | `--dump-sir` | Off | Print verified SIR text to stdout instead of simulating |
 | `--result=<file>` | Off | Write JSON at exit (`kirimasim.result/1`). Replaying an unmarked `$error` from legacy SIR sets `reports.assertion_failures` to `null` |

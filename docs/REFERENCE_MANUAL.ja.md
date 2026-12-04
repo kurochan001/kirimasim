@@ -222,6 +222,7 @@ X以外を選ぶと版の行の直後に[規定の注記](spec/CLI.ja.md#4-kirim
 | `--bounds-check=off\|warn` | `off` | 不正なpacked選択と固定unpacked配列の添字を実行時に検査 |
 | `--cond-x=off\|warn\|error` | `off` | 実行時の`if`・`?:`条件と`case`選択式に含むX/Zを検査 |
 | `--report-pulses` | 無効 | 慣性遅延が取り消した保留中の変化をソース位置付きの注記として報告 |
+| `-sv_root directory`・`-sv_lib stem`・`-sv_liblist file` | 作業ディレクトリ、ライブラリ指定なし | シミュレーション用の DPI-C 共有ライブラリを読む。ライブラリ名の拡張子は省略する。リスト内の項目を直接指定した項目より先に読む。[CLI 2.2 節](spec/CLI.ja.md#dpi-c-の共有ライブラリ) |
 | `--vpi=<file>` | 無効 | 共有ライブラリを明示パスで指定順に読む。繰返し可能。[最初の範囲](notes/vpi-execution.ja.md) |
 | `--dump-sir` | 無効 | シミュレーションの代わりに検証済みSIRを標準出力へ表示 |
 | `--result=<file>` | 無効 | 終了時に実行結果の JSON を書き出す（`kirimasim.result/1`）。旧 SIR で由来不明の `$error` を実行すると `reports.assertion_failures` は `null` |
