@@ -276,9 +276,11 @@ X以外を選ぶと版の行の直後に[規定の注記](spec/CLI.ja.md#4-kirim
 
 <a id="dpi-scalar-imports"></a>
 
-### DPI-C スカラー関数の import
+### DPI-C 関数の import
 
 `import "DPI-C" c_name = function int read_value(input int key);` は、`-sv_lib` で指定したライブラリの C 関数 `int c_name(int key)` を呼びます。ライブラリ名は拡張子を省きます。通常の関数と `pure` 関数で、bit、logic、符号付き・符号なしの byte・shortint・int・longint、shortreal、real、string、chandle を使えます。戻り値は void にもできます。出力と入出力は C のポインター引数です。SystemVerilog は文字列をコピーし、同じ C ポインターには同じ chandle を返します。未解決の関数を呼ぶと、その位置で終了コード 2 になります。
+
+packed 配列、packed struct、packed union は、input・output・inout の引数として使えます。C 側では、2 状態の値に `svBitVecVal*`、4 状態の値に `svLogicVecVal*` を使い、input は `const` にします。先頭の 32 ビットワードが値の下位ビットを表します。1 ビットの packed 配列もポインターで渡します。たとえば `input logic [64:0] data` は、C 側で `const svLogicVecVal* data` として 3 ワードを読み取れます。
 
 ソースと保存済み SIR のどちらでも実行時にライブラリを指定します。`-DKIRIMASIM_WITH_DPI=OFF` でビルドすると、スカラー import の構文解析と SIR の保存は利用でき、実際の呼び出しは診断されます。
 

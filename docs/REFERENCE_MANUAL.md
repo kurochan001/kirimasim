@@ -296,9 +296,11 @@ unchanged when there is no match. The design must read and use the argument.
 
 <a id="dpi-scalar-imports"></a>
 
-### DPI-C scalar function imports
+### DPI-C function imports
 
 `import "DPI-C" c_name = function int read_value(input int key);` calls the C function `int c_name(int key)` in a library supplied with `-sv_lib`. Use the library name without its extension. Ordinary and `pure` functions accept bit, logic, signed and unsigned byte/shortint/int/longint, shortreal, real, string and chandle. The result can also be void. Output and inout arguments use C pointers. SystemVerilog copies string values and preserves chandle identity for the same C pointer. Calling an unresolved function reports its source location and exits with code 2.
+
+Packed arrays, packed structs and packed unions can be input, output or inout arguments. On the C side, use `svBitVecVal*` for two-state values and `svLogicVecVal*` for four-state values, with `const` on inputs. The first 32-bit word holds the least significant bits. A one-bit packed array also passes by pointer. For example, `input logic [64:0] data` supplies three words to `const svLogicVecVal* data`.
 
 Supply the libraries at execution for both source and saved SIR. Builds configured with `-DKIRIMASIM_WITH_DPI=OFF` can parse and save scalar imports and diagnose an executed call.
 

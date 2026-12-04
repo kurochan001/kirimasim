@@ -85,7 +85,7 @@ Broader constrained randomization, UVM, concurrent assertions, covergroups and D
 proposed as P12; working with the Surfer waveform viewer is approved as P13; schematics, tracing and an integrated debug view in VS Code are proposed as P14; synchronous RTL with less event work is proposed as P15. VHDL and analog/mixed-signal
 simulation are outside the current language targets.
 
-Scalar DPI-C imports support function results, outputs and inouts in both tiers. The macOS and Linux tests cover 14 scalar types, string lifetimes and a mixed 24-argument call. See the [reference manual](docs/REFERENCE_MANUAL.md#dpi-scalar-imports).
+DPI-C function imports support scalar and packed arguments in both tiers. The macOS and Linux tests cover 14 scalar types, string lifetimes, a mixed 24-argument call, and packed arrays, structures and unions from 1 to 129 bits. See the [reference manual](docs/REFERENCE_MANUAL.md#dpi-scalar-imports).
 
 ## Current status
 
