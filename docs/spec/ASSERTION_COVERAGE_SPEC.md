@@ -23,6 +23,16 @@ IEEE 1800-2023 16.5.1 and 16.9.3 define the sample and the comparison. The first
 
 The draft SIR records each sampled input's instance, source declaration and fixed packed range, typed default sample, and internal current-sample slot. A clocked input additionally records the clock range, edge and internal previous-sample slot. The verifier checks source and destination bounds, types, clock width, and ownership of the internal destinations. Format 1 preserves the records through readback. The scheduler owns sampling and history. Expressions use their ordinary typed value operations on these samples.
 
+### Module-scope single-clock properties
+
+For the first concurrent subset, accept a module-scope `assert property` or `cover property` clocked on one statically bound one-bit positive edge. Accept a Boolean sequence, an overlapped implication between Boolean sequences (including a right-associated chain), and one non-overlapped implication between Boolean sequences. A Boolean sequence matches if its four-state expression is true. Preserve ordinary expression widths and signedness, comparisons, `inside`, `$isunknown` and `$onehot0`. Diagnose other temporal forms at their source position. IEEE 1800-2023 16.5.1, 16.7, 16.12.2 and 16.12.7.
+
+At each recognized clock event, start an attempt. Use the Preponed sample for each property operand. Resolve the attempt in Observed. With `|->`, a matched antecedent starts the consequent on the same clock event. With `|=>`, it starts on the following clock event. An unmatched antecedent succeeds vacuously. Keep each pending attempt independent. Account separately for attempts, nonvacuous successes, vacuous successes, failures, disabled attempts and attempts still open at the end of a run. IEEE 1800-2023 16.12.7, 16.14.1, 16.14.3 and 16.14.8.
+
+An optional `disable iff` reads current values, including NBA updates. A true condition at the start in Observed or at any time through completion disables that attempt. A pulse between clock events cancels an open consequent even if the condition has returned to false by the next clock. A disabled attempt performs no action. IEEE 1800-2023 16.12 and 16.15.
+
+Schedule each selected action once in Reactive. Its ordinary variable reads see current values. Assertion failures execute the supplied fail action, or use the standard default error report. By default, successful assert and cover evaluations execute their supplied pass action, including vacuous successes. The separate counts retain the distinction when an assertion action control task suppresses an action. IEEE 1800-2023 16.14.1, 16.14.3 and 20.11.
+
 ## The coverage model
 
 ### First covergroup slice (IEEE 1800-2023, clause 19)

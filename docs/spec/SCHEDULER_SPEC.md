@@ -821,3 +821,5 @@ The first source bridge is [implemented](../notes/specify-execution.md). A path-
 [Net-write contract sections 1–8](../notes/vpi-net-write-proposal.md) extend the existing physical commit/publication and force ownership rules to immediate VPI whole-net operations. Point deposits retain temporary Strong-6 public snapshots until an actual driver-contribution change; force/release reuses section 14 and the physical-network contract. The initial VPI write exclusion is overridden only within this approved boundary.
 
 [Native execution and checks](../notes/vpi-net-write-execution.md) implement this amendment; the direct 2023 edition text audit remains unconfirmed.
+
+For the supported module-scope concurrent properties, register clock and disable-condition observers before procedural execution. Each matching clock transition schedules an evaluation in Observed. Sampled operands use the existing Preponed input snapshot. At a committed change of a disable-condition input, cancel active attempts if the current disable condition is true. Deliver selected action blocks in Reactive. The clock and the disable inputs are observation boundaries for fused code.
