@@ -1150,6 +1150,8 @@ The public C header `svdpi.h` uses the C representations in IEEE 1800-2023 H.7 a
 
 An ordinary or pure scalar function import uses the first matching C linkage name in the run’s ordered library list. Executing a call to an unresolved function reports a runtime error at the call site. The VM owns each call’s argument storage and copies outputs and inouts back in declaration order. The driver uses the pinned libffi to apply the host C calling convention.
 
+A context DPI-C import enters its declaring scope and records the SV call site for the duration of the call. Returning restores the previous scope and caller location. `svGetScope`, `svSetScope`, `svGetNameFromScope` and `svGetScopeFromName` use stable opaque handles owned by the active simulation Context. Unknown names and foreign handles yield null. `svGetCallerInfo` reports the SV source file and line when available. `svPutUserData` and `svGetUserData` associate a C pointer with a scope and user key for the life of that simulation. A successful put returns zero and an invalid scope or null data returns -1. The canonical vector ABI reports `1800-2005` through `svDpiVersion`. IEEE 1800-2023 H.9.3, H.10.1.3 and Annex I.
+
 ### 9.7 slang
 
 - front makes slang's `Driver`, and with it the `SourceManager` and the `Compilation`, anew for each run, and shares none of them (now `src/front/front.cpp`, `src/front/lower.cpp`).

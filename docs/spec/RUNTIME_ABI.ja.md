@@ -909,6 +909,8 @@ commit前に両添字・型・ハンドルを検証し、不正・同一添字�
 
 通常および pure のスカラー import 関数は、実行時に指定したライブラリの順で最初に見つかった C リンケージ名を使う。未解決の関数を実際に呼ぶと、その呼び出し位置で実行時エラーになる。VM は各呼び出しの引数を所有し、出力と入出力を宣言順に書き戻す。ドライバーは固定版 libffi でホストの C 呼出規約を適用する。
 
+DPI-C の context import は宣言スコープに入り、呼び出しが続く間、SV 側の呼び出し位置を記録する。復帰すると直前のスコープと呼び出し位置に戻る。`svGetScope`、`svSetScope`、`svGetNameFromScope`、`svGetScopeFromName` は現在のシミュレーション Context が所有する安定した不透明ハンドルを使う。未知の名前と別 Context のハンドルに対しては null を返す。`svGetCallerInfo` は SV のソース位置が分かるときにファイルと行を返す。`svPutUserData` と `svGetUserData` はスコープとユーザーキーに C ポインターを対応させ、そのシミュレーション中保持する。登録に成功すると 0、スコープが無効またはデータが null なら -1 を返す。標準のベクトル表現では `svDpiVersion` が `1800-2005` を返す。IEEE 1800-2023 H.9.3、H.10.1.3 と附属書 I を参照。
+
 ### 9.7 slang
 
 - front は、実行ごとに slang の `Driver` を新しく作り、それと一緒に `SourceManager` と `Compilation` も作る。どれも共有しない（今は `src/front/front.cpp`、`src/front/lower.cpp`）。
