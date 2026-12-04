@@ -159,7 +159,9 @@ TEST(SolverChoice, DistWeightsItsRangesAndSolveBeforeChoosesFirst) {
     for (std::uint64_t i = 0; i < n; ++i) {
         const auto v = choose(s.p, rng, *solver);
         ones += v[0];
-        if (v[0] == 1) EXPECT_EQ(v[1], 0U);
+        if (v[0] == 1) {
+            EXPECT_EQ(v[1], 0U);
+        }
     }
     expectNear(ones, n, 1.0 / 2);
 }
