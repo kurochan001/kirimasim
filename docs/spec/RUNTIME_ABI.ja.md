@@ -911,6 +911,10 @@ commit前に両添字・型・ハンドルを検証し、不正・同一添字�
 
 DPI-C の context import は宣言スコープに入り、呼び出しが続く間、SV 側の呼び出し位置を記録する。復帰すると直前のスコープと呼び出し位置に戻る。`svGetScope`、`svSetScope`、`svGetNameFromScope`、`svGetScopeFromName` は現在のシミュレーション Context が所有する安定した不透明ハンドルを使う。未知の名前と別 Context のハンドルに対しては null を返す。`svGetCallerInfo` は SV のソース位置が分かるときにファイルと行を返す。`svPutUserData` と `svGetUserData` はスコープとユーザーキーに C ポインターを対応させ、そのシミュレーション中保持する。登録に成功すると 0、スコープが無効またはデータが null なら -1 を返す。標準のベクトル表現では `svDpiVersion` が `1800-2005` を返す。IEEE 1800-2023 H.9.3、H.10.1.3 と附属書 I を参照。
 
+`-sv_lib` で読み込んだ C 関数は、`vpi_get_vlog_info` で実行中のツール名・バージョン・コマンドライン引数を取得できる。context import では対応済みの VPI の階層・値・コールバックの API も使える。context import を含むデザインは、VPI プラグイン用と同じ静的な階層情報を保存済み SIR にも保持する。各外部呼び出しには実行元のシミュレーション Context を渡し、SV の宣言スコープと呼び出し位置は context import に入るときに設定する。
+
+非推奨の "DPI" 宣言の packed 引数には H.14 の別の ABI が必要である。この ABI に対応するまでは、その import をソース位置付きで診断する。同じ C リンケージ名を持つ宣言には同じバージョン文字列を使用する（35.4）。
+
 ### 9.7 slang
 
 - front は、実行ごとに slang の `Driver` を新しく作り、それと一緒に `SourceManager` と `Compilation` も作る。どれも共有しない（今は `src/front/front.cpp`、`src/front/lower.cpp`）。

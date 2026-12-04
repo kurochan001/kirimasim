@@ -409,3 +409,7 @@ drivers, pulls/strength-only changes, delayed pulses and explicit #0, force
 and release, a bidirectional alias and a port-width conversion whose timing
 is unproven. Check values, visible transition order, counters and which
 execution path actually ran in each state mode against the VM.
+
+### DPI-C calls and observation
+
+Processes that call imported C functions use the VM call boundary in both tier selections. Executable context imports can observe or change reflected signals through VPI, so the existing VPI observer rules apply when their library is loaded. Loading an ordinary DPI library for scalar computation or command-line queries preserves eligibility for otherwise independent native processes and islands.

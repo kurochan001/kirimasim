@@ -1152,6 +1152,10 @@ An ordinary or pure scalar function import uses the first matching C linkage nam
 
 A context DPI-C import enters its declaring scope and records the SV call site for the duration of the call. Returning restores the previous scope and caller location. `svGetScope`, `svSetScope`, `svGetNameFromScope` and `svGetScopeFromName` use stable opaque handles owned by the active simulation Context. Unknown names and foreign handles yield null. `svGetCallerInfo` reports the SV source file and line when available. `svPutUserData` and `svGetUserData` associate a C pointer with a scope and user key for the life of that simulation. A successful put returns zero and an invalid scope or null data returns -1. The canonical vector ABI reports `1800-2005` through `svDpiVersion`. IEEE 1800-2023 H.9.3, H.10.1.3 and Annex I.
 
+C functions supplied with `-sv_lib` can query the running tool name, version and command-line arguments with `vpi_get_vlog_info`. A context import can also use the supported VPI hierarchy, value and callback services. A design containing a context import retains the same static reflection information used by a VPI plugin, including in saved SIR. Each foreign call uses the invoking simulation Context; only a context import installs an SV declaring scope and caller location.
+
+A packed argument of a deprecated "DPI" declaration needs the distinct ABI in H.14. Using such an import produces a source diagnostic until that ABI is implemented. All declarations of one C linkage name must use the same version string (35.4).
+
 ### 9.7 slang
 
 - front makes slang's `Driver`, and with it the `SourceManager` and the `Compilation`, anew for each run, and shares none of them (now `src/front/front.cpp`, `src/front/lower.cpp`).
