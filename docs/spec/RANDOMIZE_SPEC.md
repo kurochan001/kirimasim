@@ -99,3 +99,5 @@ provenance and do not claim implementation. The
 preserves existing expectations and external ABI versions.
 
 - [Class identity, initialization, ownership and execution, sections 1–10](../notes/class-runtime-proposal.md).
+
+Ordering pairs in a named constraint block apply while that block is active and visible on the object's dynamic class. An inline ordering applies only to its call. Combine the active pairs after binding their random variable identities. A circular ordering, including a variable ordered before itself, is an error. Declarations whose cycle is known at elaboration can be diagnosed there. A cycle first exposed by the active object and inline constraints is a design error at the call, before committing a value or RNG draw. IEEE 1800-2023 18.5.2, 18.5.9 and 18.9.
