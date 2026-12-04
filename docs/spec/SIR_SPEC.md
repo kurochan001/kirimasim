@@ -614,6 +614,8 @@ As the [proposal](../notes/p5-randomization-sir-proposal.md) gives it for RANDOM
 
 For an integral uniqueness constraint (18.5.4), use pairwise `Ne` predicates. Array operands add the existing `ConstraintLoop` and `Element` rows. For pairs within an array, compare distinct indices once in signed index order. Constant slices restrict the index before reading the element. These forms round-trip in format 1.
 
+A class constraint set with cyclic fields carries the optional `cycleStorage` list. Each entry is the index of the first of two hidden instance fields for the corresponding random variable, or `kNone` for an ordinary variable. The first field, `$randc.<index>`, holds two 256-bit sets of used and feasible values. Its following string field, `$randc.constraints.<index>`, preserves the full bound description of the connected constraint group for the next solve. The verifier checks both fields, their types, their association with an eligible variable and their isolation from the mode fields. An omitted list denotes an ordinary set, including saved format-1 designs from before this addition.
+
 ## 6. Constants
 
 **Array reduction exception (approved 2026-10-25):** VALUE_SEMANTICS 7.9's

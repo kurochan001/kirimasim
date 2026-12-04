@@ -60,6 +60,12 @@ For `unique { ... };`, all participating values must be pairwise different. A sc
 
 A group containing zero or one value after expanding arrays and slices succeeds. Overlapping operands include every occurrence, so a repeated variable makes the constraint unsatisfiable when active. `if`, implication and constraint modes apply to the whole item. Dynamic lengths are chosen in the existing size phase, with element comparisons applied in the value phase. Failure follows K5. Tests compare each member pair, retained values after failure and fixed-seed traces across tiers and platforms.
 
+## Cyclic instance properties (18.4.2)
+
+An integral or enumerated instance property declared `randc` may occupy up to eight packed bits. Draw two-state values, using only the named values of an enumeration. For each active cyclic property, choose uniformly among unused values that can complete the current solve. If none can complete it, begin a new permutation. Choose cyclic properties in declaration order within the connected group before choosing ordinary properties. Instance arrays, static random properties and wider cyclic fields retain their positioned diagnostics in this slice.
+
+After binding state operands and guards, a change to the constraint expressions connected to the property starts a new permutation even if the set of feasible values of that property stays the same. Track the bound expressions, participating variable types and ordering within that group. A change confined to another group preserves the cycle. Disabling a cyclic variable keeps its history until its next active solve. On a failed solve, retain its value and history. A shallow copy of the object gets its own copy of the current permutation state (8.12).
+
 ## The two-stage boundary of the solver
 
 Approved 2026-12-02 ([proposal](../notes/p5-randomization-proposal.md)).
