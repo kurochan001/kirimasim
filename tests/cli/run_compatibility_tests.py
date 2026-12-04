@@ -25,6 +25,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--kirimasim', required=True)
     parser.add_argument('--section', choices=['modes', 'drivers'], required=True)
+    parser.add_argument('--diagnostic-profile', choices=('pinned', 'slang-main'), default='pinned')
     parser.add_argument('--fail-fast', action='store_true')
     # One mode runs a third of the checks of a section, so that a slow
     # (sanitizer) build can run a section as several tests.
@@ -42,7 +43,7 @@ def main():
         shutil.copytree(fixtures, root, dirs_exist_ok=True)
 
         def check(label, source, flags, mode, transport, code, stdout='7\n', after=False,
-                  source_error=False, strict_error=False):
+                  source_error=False, strict_error=False, diagnostic=None):
             nonlocal checked
             checked += 1
             argv = [source, *flags] if after else [*flags, source]
@@ -72,6 +73,8 @@ def main():
                         problems.append('missing error diagnostic')
                     if source_error and re.search(r'[^\n]+\.sv:\d+:\d+: (?:fatal )?error:', run.stderr) is None:
                         problems.append('missing source-position error')
+                    if diagnostic and diagnostic not in run.stderr:
+                        problems.append(f'missing {diagnostic} diagnostic')
                     if strict_error and 'unsupported: conflicting source drivers' not in run.stderr:
                         problems.append('missing executable writer diagnostic')
                 if 'internal error' in run.stderr:
@@ -113,7 +116,13 @@ def main():
                 for source, stdout in cases['positives'].items():
                     for selected in (None, 'default', 'vcs', 'all'):
                         flags = [f'--compat={selected}'] if selected else []
-                        check(source + f' {selected}', source, flags, mode, 'command', 0, stdout)
+                        upstream_writer = (source == 'task_writer.sv' and
+                                           args.diagnostic_profile == 'slang-main')
+                        rejected = upstream_writer and (selected != 'all' or mode != ['parse'])
+                        strict = rejected and selected == 'all'
+                        check(source + f' {selected}', source, flags, mode, 'command',
+                              2 if rejected else 0, stdout, source_error=rejected, strict_error=strict,
+                              diagnostic='[-Wmultiple-always-assigns]' if rejected and not strict else None)
             else:
                 for transport in ('command', 'file'):
                     for case in cases['drivers']:

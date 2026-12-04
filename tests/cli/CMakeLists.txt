@@ -162,7 +162,8 @@ set_tests_properties(cli/elaboration_limits PROPERTIES LABELS Cli)
 
 add_test(NAME cli/compatibility_modes
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_compatibility_tests.py
-        --kirimasim $<TARGET_FILE:kirimasim> --section modes)
+        --kirimasim $<TARGET_FILE:kirimasim> --section modes
+        --diagnostic-profile ${KIRIMASIM_SUITE_DIAGNOSTICS})
 set_tests_properties(cli/compatibility_modes PROPERTIES LABELS Cli)
 # The drivers section starts kirimasim 1,728 times; one test for each mode
 # keeps it well inside the time limit on the sanitizer builds of CI.
@@ -247,6 +248,7 @@ endif()
 
 add_test(NAME cli/options
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/run_cli_tests.py ${dpi_fixture_args}
+        --diagnostic-profile ${KIRIMASIM_SUITE_DIAGNOSTICS}
         --kirimasim $<TARGET_FILE:kirimasim>
         --fst-reader $<TARGET_FILE:kirimasim_fst_dependency>)
 set_tests_properties(cli/options PROPERTIES LABELS Cli)

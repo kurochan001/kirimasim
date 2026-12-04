@@ -359,6 +359,7 @@ def check_severity_exit(exe):
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--kirimasim", required=True, help="path to the kirimasim executable")
+    ap.add_argument("--diagnostic-profile", choices=("pinned", "slang-main"), default="pinned")
     ap.add_argument("--dpi-library", type=Path, help="scalar DPI-C test library")
     ap.add_argument("--fst-reader", help="path to the test-only FST decoder")
     ap.add_argument("--slot-event-default", action="store_true",
@@ -664,11 +665,21 @@ endmodule''')
             print(f"FAIL: {design.stem}: exit code {proc.returncode}\n{proc.stdout}"
                   f"{proc.stderr}", file=sys.stderr)
 
-    # Other processes write through tasks what an always_comb, always_latch
-    # or always_ff writes: legal, as slang keeps it (SCHEDULER_SPEC.md 6.4;
-    # tools/gen_task_write_matrix.py). The design runs with no output.
+    # Upstream 54666003 attributes task assignments to their calling process.
+    # The pin retains the behavior documented in SCHEDULER_SPEC.md 6.4.
     proc = bounded_run.run([args.kirimasim, TASK_WRITES.name], cwd=HERE)
-    if proc.returncode != 0 or proc.stdout != "" or ": error: " in proc.stderr:
+    if args.diagnostic_profile == "slang-main":
+        errors = [line for line in proc.stderr.splitlines() if ": error: " in line]
+        driver = re.compile(r"task_write_matrix\.sv:\d+:\d+: error: variable '([^']+)' driven by "
+                            r"(always_\w+) procedure cannot be written to by any other process "
+                            r"\[-Wmultiple-always-assigns\]")
+        expected = {(f"t_{kind}_{path}", "always_" + kind) for kind in ("comb", "latch", "ff")
+                    for path in ("task", "task_function", "task_task")}
+        observed = [m.groups() for line in errors if (m := driver.fullmatch(line))]
+        valid = proc.returncode == 2 and len(errors) == len(expected) and set(observed) == expected
+    else:
+        valid = proc.returncode == 0 and ": error: " not in proc.stderr
+    if not valid or proc.stdout:
         failures += 1
         print(f"FAIL: {TASK_WRITES.stem}: exit code {proc.returncode}\n{proc.stdout}"
               f"{proc.stderr}", file=sys.stderr)

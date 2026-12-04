@@ -6,6 +6,8 @@
 
 **現在（2026-12-04）**　上流の基準 `8970e0b1e3a9a142817e62079ea3c3b22ac3def0` に修正を1件載せています。タグは [`kirimasim-8970e0b1-1`](https://github.com/kurochan001/slang/releases/tag/kirimasim-8970e0b1-1)。
 
+2026-12-03 の上流コミット `54666003` は、別プロセスがタスクを経由して `always_comb`、`always_latch`、`always_ff` の変数に書き込む場合も診断します。現行の固定版では従来どおりこの設計を受理します。上流版を試す Nightly はこの書き込みで `-Wmultiple-always-assigns` を期待します。`--compat=all` では解析のみを許容し、実行または SIR 出力ではドライバの衝突を診断します。 [slang 54666003](https://github.com/MikePopoloski/slang/commit/54666003e0fb2adb8ff65fa34798ba62a3ba6dee)
+
 ## ピンに入っているパッチ
 
 | # | フォークのコミット | 根拠（規格の節かクラッシュ） | kirimasim の issue とテスト | 上流の issue とプルリクエスト | 入れた日 | 状態 | 期限（90 日） |

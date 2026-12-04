@@ -6,6 +6,8 @@ The patches applied to the pinned slang while they wait for upstream, under the 
 
 **Current pin (2026-12-04).** Upstream base `8970e0b1e3a9a142817e62079ea3c3b22ac3def0` plus one fix. Tag [`kirimasim-8970e0b1-1`](https://github.com/kurochan001/slang/releases/tag/kirimasim-8970e0b1-1).
 
+Upstream commit `54666003` of 2026-12-03 diagnoses writes through tasks called by other processes to variables assigned by `always_comb`, `always_latch` and `always_ff`. The current pin accepts these designs. The upstream Nightly profile expects `-Wmultiple-always-assigns`. In `--compat=all`, parsing succeeds and both execution and SIR emission diagnose conflicting drivers. [slang 54666003](https://github.com/MikePopoloski/slang/commit/54666003e0fb2adb8ff65fa34798ba62a3ba6dee)
+
 ## Patches in the pin
 
 | # | Fork commit | Ground (clause or crash) | kirimasim issue and test | Upstream issue and pull request | Entered | State | Deadline (90 days) |
