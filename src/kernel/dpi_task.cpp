@@ -3,8 +3,9 @@
 #include "kirimasim/kernel/dpi_task.h"
 
 #include "kirimasim/kernel/context.h"
-#include <cstdlib>
+#include <cstddef>
 #include <new>
+#include <utility>
 
 #if defined(KIRIMASIM_DPI_FIBER)
 #include <sys/mman.h>
@@ -120,7 +121,7 @@ void DpiTask::run(void* state) noexcept {
     task.entry_(task.argument_);
     task.done_ = true;
     transfer(task.stack_, *task.caller_, true, &task);
-    std::abort();  // A finished stack is never resumed.
+    std::unreachable();  // A finished stack is never resumed.
 }
 
 bool DpiTask::resume(std::uint64_t reply) noexcept {
