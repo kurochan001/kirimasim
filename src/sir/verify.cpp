@@ -383,15 +383,16 @@ private:
                     bad("sample destination must be private typed storage owned by the instance");
             };
             destination(input.current);
-            if (const auto& clock = input.clock; clock.has_value()) {
-                destination(clock->previous);
-                for (const auto slot : clock->earlier)
+            if (input.clock.has_value()) {
+                const auto& clock = *input.clock;
+                destination(clock.previous);
+                for (const auto slot : clock.earlier)
                     destination(slot);
-                const auto& c = clock->range;
+                const auto& c = clock.range;
                 if (!validSlotRange(d_, c) || !isIntegral(d_.slot(c.slot).type) ||
                     !d_.slot(c.slot).dims.empty() || c.firstElem != 0 || c.numElems > 1 ||
                     (c.width == 0 ? d_.slot(c.slot).type.width : c.width) != 1 ||
-                    (clock->edge != Edge::Pos && clock->edge != Edge::Neg))
+                    (clock.edge != Edge::Pos && clock.edge != Edge::Neg))
                     bad("invalid one-bit history clock");
                 else
                     sources.insert(physicalSlot(d_, c.slot));
