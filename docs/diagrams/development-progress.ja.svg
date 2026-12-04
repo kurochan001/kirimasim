@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · 開発の進捗</title>
-  <desc id="desc">P0〜P4 は完了。P5 の進捗は概算で約40%。最小 UVM は A・B・C に合格し、macOS の短縮試験は DPI 無効で124件すべて合格。P6・P7 は計画段階。P6 以降に行う人手照合は145件中0件完了。</desc>
+  <desc id="desc">P0〜P4 は完了。P5 の進捗は概算で約40%。最小 UVM は A・B・C に合格し、macOS・Linux ともに DPI 無効の短縮試験124件すべて合格。P6・P7 は計画段階。P6 以降に行う人手照合は145件中0件完了。</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -45,11 +45,11 @@
   <path d="M24 313h632" stroke="#dce4e4"/>
   <text x="26" y="337" class="id">P5.3</text>
   <text x="95" y="337" class="name">制約付きランダム化</text>
-  <text x="654" y="337" class="status active" text-anchor="end">macOS・Linux で分布を検証</text>
+  <text x="654" y="337" class="status active" text-anchor="end">制約付き randc と一意性制約に対応</text>
   <path d="M24 347h632" stroke="#dce4e4"/>
   <text x="26" y="371" class="id">P5.2</text>
   <text x="95" y="371" class="name">DPI-C</text>
-  <text x="654" y="371" class="status active" text-anchor="end">SV と C のデータ受け渡しを試験中</text>
+  <text x="654" y="371" class="status active" text-anchor="end">共有ライブラリの読み込みに対応</text>
   <path d="M24 381h632" stroke="#dce4e4"/>
   <text x="26" y="405" class="id">P5.4</text>
   <text x="95" y="405" class="name">並行アサーション</text>
@@ -57,14 +57,14 @@
   <path d="M24 415h632" stroke="#dce4e4"/>
   <text x="26" y="439" class="id">P5.5</text>
   <text x="95" y="439" class="name">機能カバレッジ</text>
-  <text x="654" y="439" class="status active" text-anchor="end">サンプリングとヒット数の合算規則を承認</text>
+  <text x="654" y="439" class="status active" text-anchor="end">明示サンプルの集計とファイルの合算に対応</text>
   <path d="M24 449h632" stroke="#dce4e4"/>
   <text x="26" y="473" class="id">P5.6</text>
   <text x="95" y="473" class="name">残りの VPI</text>
-  <text x="654" y="473" class="status active" text-anchor="end">タイマー高速化を検証</text>
+  <text x="654" y="473" class="status active" text-anchor="end">コンパイル終了時のコールバックに対応</text>
   <path d="M24 483h632" stroke="#dce4e4"/>
   <rect x="24" y="499" width="632" height="60" rx="6" fill="#e5f4ef"/>
-  <text x="37" y="524" class="name active">macOS の UVM 短縮試験　124 / 124 件合格</text>
+  <text x="37" y="524" class="name active">UVM 短縮試験　macOS・Linux で各 124 / 124 件合格</text>
   <text x="37" y="546" class="status">31 設計 × 2 実行方式（VM・native）× 2 シード。UVM の DPI は無効。</text>
   <rect x="24" y="573" width="632" height="30" rx="5" fill="#ecf1f2"/>
   <text x="37" y="594" class="status">P6 以降に行う人手照合</text>

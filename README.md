@@ -17,7 +17,7 @@ IEEE 1800-2023 time-slot scheduling algorithm, while pursuing practical speed.
 AI assists implementation; people approve specifications, test expectations
 and reviews under the [AI policy](docs/spec/AI_POLICY.md).
 
-[![P0–P4 complete. P5 is about 40% complete by estimate. Minimal UVM checkpoints A, B and C passed. On macOS, all 124 short runs passed with UVM DPI disabled. P6–P7 are planned. Human checks deferred to P6 or later: 0 of 145 complete.](docs/diagrams/development-progress.svg)](docs/notes/p5-plan.md)
+[![P0–P4 complete. P5 is about 40% complete by estimate. Minimal UVM checkpoints A, B and C passed. All 124 short runs passed on both macOS and Linux with UVM DPI disabled. P6–P7 are planned. Human checks deferred to P6 or later: 0 of 145 complete.](docs/diagrams/development-progress.svg)](docs/notes/p5-plan.md)
 
 **P2 is complete on `main` (2026-11-22, commit `c8eb34ee`).**
 You can save a verified design in SIR format 1 and simulate it again without reading the SystemVerilog source.

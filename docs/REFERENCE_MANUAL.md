@@ -243,6 +243,8 @@ locate the responsible stage.
 | `--vpi=<file>` | Off | Load explicit shared-library paths in order; repeatable. See the [first subset](notes/vpi-execution.md) |
 | `--dump-sir` | Off | Print verified SIR text to stdout instead of simulating |
 | `--result=<file>` | Off | Write JSON at exit (`kirimasim.result/1`). Replaying an unmarked `$error` from legacy SIR sets `reports.assertion_failures` to `null` |
+| `--coverage=<file>` | Off | Write bin hits and per-instance percentages to JSON. The result report lists the output in `files.coverage` |
+| `--randomize-fail=warn\|error` | `warn` | Warn on a failed solve. With `error`, end simulation with exit code 2 |
 | `--fail-on-error` | Off | Change exit code 0 to 1 when the run reported at least one `$error` |
 | `--stats=json` | Off | Append counters as the final JSON line of stdout |
 
@@ -584,7 +586,7 @@ when present in detailed plans or supported by standalone slang:
 
 - Specified but unfinished options: `--log`, `--diag-format=json`.
 - Unlisted frontend aliases such as `-U` are not enabled.
-- P5 options: `--randomize-fail` and `--assert-incomplete`.
+- The planned P5 option `--assert-incomplete`.
 - Compiled-model subcommands `build`, `run <model>` and `lib-create` are
   planned interfaces, not current subcommands.
 
@@ -596,6 +598,12 @@ mechanisms still belong to P1 under [P1 Scope](spec/P1_SCOPE.md); phase labels
 do not remove those requirements. Full IEEE/Icarus feature equivalence remains
 unconfirmed; the [remaining inventory](P1_SUPPORT.md#remaining-work-and-scope)
 and [exit-criteria audit](history/P1_CRITERIA_GAPS_2026-10-28.md) give the dated evidence.
+
+## Functional coverage
+
+Call `sample()` on a covergroup with `option.per_instance=1` to count explicit integral bins and crosses of two coverpoints. Module, interface and embedded class covergroups accept explicit samples, including arguments declared by `with function sample`. Clock-event sampling is in development.
+
+Combine files for the same design with `python3 tools/merge_coverage.py -o total.json run1.json run2.json`. The command adds the hits of corresponding bins, then calculates each instance's percentage using bin thresholds and coverpoint and cross weights. [Coverage specification](spec/ASSERTION_COVERAGE_SPEC.md)
 
 ## Command examples
 

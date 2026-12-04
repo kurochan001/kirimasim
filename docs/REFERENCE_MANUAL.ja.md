@@ -226,6 +226,8 @@ X以外を選ぶと版の行の直後に[規定の注記](spec/CLI.ja.md#4-kirim
 | `--vpi=<file>` | 無効 | 共有ライブラリを明示パスで指定順に読む。繰返し可能。[最初の範囲](notes/vpi-execution.ja.md) |
 | `--dump-sir` | 無効 | シミュレーションの代わりに検証済みSIRを標準出力へ表示 |
 | `--result=<file>` | 無効 | 終了時に実行結果の JSON を書き出す（`kirimasim.result/1`）。旧 SIR で由来不明の `$error` を実行すると `reports.assertion_failures` は `null` |
+| `--coverage=<file>` | 無効 | ビンごとのヒット数とインスタンスごとの達成率を JSON に書く。出力先は実行結果の `files.coverage` に記録する |
+| `--randomize-fail=warn\|error` | `warn` | 解のない呼び出しで警告を出す。`error` はシミュレーションを終了コード 2 で終える |
 | `--fail-on-error` | 無効 | `$error` を1件以上報告したとき、終了コード 0 を 1 にする |
 | `--stats=json` | 無効 | 標準出力の最終行にカウンタのJSONを追加 |
 
@@ -533,7 +535,7 @@ OSの終了コードは別のインターフェースで、`--max-time-ok`はコ
 
 - 仕様にはあるが未完のもの：`--log`・`--diag-format=json`。
 - 一覧にない `-U` などのフロントエンドの別名は有効にはしていません。
-- P5 の予定：`--randomize-fail`・`--assert-incomplete`。
+- P5 で実装予定の `--assert-incomplete`。
 - コンパイル済みモデル向けの`build`・`run <model>`・`lib-create`は、予定のインターフェースで、
   現在のサブコマンドではありません。
 
@@ -543,6 +545,12 @@ VPIに依存するcocotb連携は使えません。Icarusが対応する必要�
 [P1の範囲](spec/P1_SCOPE.ja.md)に従って引き続きP1の対象であり、段階の分類で除外しません。
 IEEE・Icarusの全機能との同等性は未確認です。[残る機能の一覧](P1_SUPPORT.ja.md#残っている作業と対象範囲)と
 [完了条件の監査](history/P1_CRITERIA_GAPS_2026-10-28.ja.md)に日付付きの根拠があります。
+
+## 機能カバレッジ
+
+`option.per_instance=1` を指定した covergroup の `sample()` で、明示した整数ビンと二つの coverpoint の cross を集計できます。モジュール、インターフェース、クラス内の covergroup に対応し、`with function sample` の引数も渡せます。クロックイベントでの自動サンプリングは開発中です。
+
+同じ設計の複数回の結果は `python3 tools/merge_coverage.py -o total.json run1.json run2.json` で合算します。同じビンのヒット数を足してから、各ビンのしきい値と coverpoint・cross の重みを使って達成率を計算します。[カバレッジ仕様](spec/ASSERTION_COVERAGE_SPEC.ja.md)
 
 ## コマンドの実行例
 

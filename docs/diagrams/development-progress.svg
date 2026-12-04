@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · Development progress</title>
-  <desc id="desc">P0–P4 complete. P5 is about 40% complete by estimate. Minimal UVM checkpoints A, B and C passed. On macOS, all 124 short runs passed with UVM DPI disabled. P6–P7 are planned. Human checks deferred to P6 or later: 0 of 145 complete.</desc>
+  <desc id="desc">P0–P4 complete. P5 is about 40% complete by estimate. Minimal UVM checkpoints A, B and C passed. All 124 short runs passed on both macOS and Linux with UVM DPI disabled. P6–P7 are planned. Human checks deferred to P6 or later: 0 of 145 complete.</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -45,11 +45,11 @@
   <path d="M24 313h632" stroke="#dce4e4"/>
   <text x="26" y="337" class="id">P5.3</text>
   <text x="95" y="337" class="name">Constrained randomization</text>
-  <text x="654" y="337" class="status active" text-anchor="end">Distribution tested on macOS and Linux</text>
+  <text x="654" y="337" class="status active" text-anchor="end">Scalar randc and unique supported</text>
   <path d="M24 347h632" stroke="#dce4e4"/>
   <text x="26" y="371" class="id">P5.2</text>
   <text x="95" y="371" class="name">DPI-C</text>
-  <text x="654" y="371" class="status active" text-anchor="end">Testing SV–C data exchange</text>
+  <text x="654" y="371" class="status active" text-anchor="end">Shared library loading implemented</text>
   <path d="M24 381h632" stroke="#dce4e4"/>
   <text x="26" y="405" class="id">P5.4</text>
   <text x="95" y="405" class="name">Concurrent assertions</text>
@@ -57,15 +57,15 @@
   <path d="M24 415h632" stroke="#dce4e4"/>
   <text x="26" y="439" class="id">P5.5</text>
   <text x="95" y="439" class="name">Functional coverage</text>
-  <text x="654" y="439" class="status active" text-anchor="end">Sampling and count-merge rules approved</text>
+  <text x="654" y="439" class="status active" text-anchor="end">Explicit samples and bin-count merging</text>
   <path d="M24 449h632" stroke="#dce4e4"/>
   <text x="26" y="473" class="id">P5.6</text>
   <text x="95" y="473" class="name">Remaining VPI</text>
-  <text x="654" y="473" class="status active" text-anchor="end">Timer optimization verified</text>
+  <text x="654" y="473" class="status active" text-anchor="end">End-of-compilation callbacks implemented</text>
   <path d="M24 483h632" stroke="#dce4e4"/>
   <rect x="24" y="499" width="632" height="60" rx="6" fill="#e5f4ef"/>
-  <text x="37" y="524" class="name active">124 / 124 UVM short tests passed on macOS</text>
-  <text x="37" y="546" class="status">31 designs × 2 execution tiers × 2 seeds, with UVM DPI disabled.</text>
+  <text x="37" y="524" class="name active">124 / 124 UVM short runs passed on each OS</text>
+  <text x="37" y="546" class="status">macOS and Linux arm64. 31 designs × 2 tiers × 2 seeds, with UVM DPI disabled.</text>
   <rect x="24" y="573" width="632" height="30" rx="5" fill="#ecf1f2"/>
   <text x="37" y="594" class="status">Human checks deferred to P6 or later</text>
   <text x="643" y="595" class="phase" text-anchor="end">0 / 145</text>

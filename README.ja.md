@@ -16,7 +16,7 @@ kirimasim は、開発初期のオープンソース SystemVerilog シミュレ�
 実用的な速さを目指します。実装に AI を使い、仕様・期待値・レビューは人が承認します。
 [AI 方針](docs/spec/AI_POLICY.ja.md)を参照してください。
 
-[![P0〜P4 は完了。P5 の進捗は概算で約40%。最小 UVM は A・B・C に合格し、macOS の短縮試験は DPI 無効で124件すべて合格。P6・P7 は計画段階。P6 以降に行う人手照合は145件中0件完了。](docs/diagrams/development-progress.ja.svg)](docs/notes/p5-plan.ja.md)
+[![P0〜P4 は完了。P5 の進捗は概算で約40%。最小 UVM は A・B・C に合格し、macOS・Linux ともに DPI 無効の短縮試験124件すべて合格。P6・P7 は計画段階。P6 以降に行う人手照合は145件中0件完了。](docs/diagrams/development-progress.ja.svg)](docs/notes/p5-plan.ja.md)
 
 **2026-11-22 に P2 が完了しました（`main` の `c8eb34ee`）。**
 検証済みの設計を中間表現 SIR の形式 1 で保存し、SystemVerilog ソースを読み直さずにシミュレーションできます。
