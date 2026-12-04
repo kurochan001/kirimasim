@@ -5,6 +5,7 @@
 #include "kirimasim/kernel/vpi.h"
 #include "svdpi.h"
 #include <map>
+#include <span>
 #include <string_view>
 
 namespace kirimasim::kernel {
@@ -12,16 +13,21 @@ class Context;
 
 class DpiScopes {
 public:
+    using ExportCall = std::uint64_t (*)(void*, std::string_view, std::string_view,
+                                         std::span<std::uint64_t>);
     struct Caller {
         svScope scope = nullptr;
         const char* file = nullptr;
         int line = 0;
+        void* activation = nullptr;
+        ExportCall invoke = nullptr;
     };
 
     /// Installs a declaring scope for this call and restores the enclosing caller on return.
     class Entry {
     public:
-        Entry(Context&, svScope, const char* file, std::uint32_t line);
+        Entry(Context&, svScope, const char* file, std::uint32_t line, void* activation = nullptr,
+              ExportCall invoke = nullptr);
         ~Entry();
         Entry(const Entry&) = delete;
         Entry& operator=(const Entry&) = delete;
@@ -32,6 +38,8 @@ public:
         Caller previous_;
     };
 
+    static std::uint64_t invokeExport(const char* name, const char* signature, std::uint64_t* args,
+                                      std::size_t count);
     svScope declare(std::string_view);
     svScope lookup(std::string_view);
     const char* name(svScope) const;

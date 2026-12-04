@@ -4063,6 +4063,37 @@ std::vector<VerifyError> verify(const Design& design) {
     auto activation = verifyActivationScopes(design);
     errors.insert(errors.end(), std::make_move_iterator(activation.begin()),
                   std::make_move_iterator(activation.end()));
+    // A generate block belongs to its enclosing elaborated instance. Package
+    // and compilation-unit scopes already have their own instance rows.
+    std::optional<std::map<std::string_view, std::string_view>> generateParents;
+    const auto ownsScope = [&](const Subroutine& sub) {
+        if (sub.instance.index() >= design.instances.size()) return false;
+        const auto& instance = design.instances[sub.instance.index()].scopeName;
+        std::string_view scope = sub.dpiScope;
+        if (scope == instance) return true;
+        if (!generateParents) {
+            generateParents.emplace();
+            for (const auto& object : design.foreignObjects)
+                if (object.scopeKind == ForeignScopeKind::Generate)
+                    generateParents->emplace(object.name, object.scope);
+        }
+        while (scope != instance) {
+            const auto it = generateParents->find(scope);
+            if (it == generateParents->end() || it->second.size() >= scope.size()) return false;
+            scope = it->second;
+        }
+        return true;
+    };
+    std::map<std::string_view, std::string_view> exportSignatures;
+    std::set<std::pair<std::string_view, std::string_view>> exportScopes;
+    for (const auto& sub : design.subroutines) {
+        if (sub.dpiExport.empty() && sub.dpiScope.empty() && sub.dpiSignature.empty()) continue;
+        const auto [it, inserted] = exportSignatures.emplace(sub.dpiExport, sub.dpiSignature);
+        if (!validDpiExport(sub) || !ownsScope(sub) ||
+            (!inserted && it->second != sub.dpiSignature) ||
+            !exportScopes.emplace(sub.dpiScope, sub.dpiExport).second)
+            errors.push_back({"DPI exports", "invalid or conflicting scoped DPI export"});
+    }
     std::set<std::string> foreignNames;
     for (const auto& object : design.foreignObjects) {
         if (object.name.empty() || !foreignNames.insert(object.name).second)

@@ -31,6 +31,8 @@ struct NativeOptions {
     std::filesystem::path cache = defaultNativeCache();
 };
 
+std::string compileDpiAdapter(std::string_view source, const NativeOptions&, void*& library);
+
 /// Own the loaded libraries until every registered process has finished.
 class IslandModules {
 public:

@@ -956,6 +956,12 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
     if (!o.dpiFiles.empty()) {
         const auto previousStage = report.stage;
         report.stage = "dpi_load";
+#ifdef KIRIMASIM_WITH_DPI
+        if (const auto error = dpi.prepareExports(*verified, o.native); !error.empty()) {
+            report.error("DPI-C: %s", error.c_str());
+            return kExitInputError;
+        }
+#endif
         if (const auto error = dpi.load(o.dpiFiles); !error.empty()) {
             report.error("DPI-C: %s", error.c_str());
             return kExitInputError;

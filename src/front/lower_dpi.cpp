@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 #include "lowerer.h"
+#include "slang/ast/Compilation.h"
 #include "slang/ast/symbols/SubroutineSymbols.h"
 #include "slang/ast/types/AllTypes.h"
 #include "slang/syntax/AllSyntax.h"
@@ -31,6 +32,38 @@ char dpiTypeCode(const ast::Type& formal) {
     return 0;
 }
 }  // namespace
+
+void Lowerer::lowerDpiExports(const ast::RootSymbol& root) {
+    for (const auto& item : root.getCompilation().getDPIExports()) {
+        const auto& sub = *item.subroutine;
+        const auto at = item.syntax->name.location();
+        if (item.syntax->specString.valueText() != "DPI-C" ||
+            sub.subroutineKind != ast::SubroutineKind::Function)
+            unsupported(at, "this DPI export declaration");
+        const char result = dpiTypeCode(sub.getReturnType());
+        if (!result || result == 'B' || result == 'L' || result == 's' || result == 'p')
+            unsupported(at, "this DPI-C function export result");
+        std::string signature(1, result);
+        for (auto* arg : sub.getArguments()) {
+            const char code = dpiTypeCode(arg->getType());
+            if (!code || code == 'v' || code == 'L' || code == 'B' ||
+                arg->direction != ast::ArgumentDirection::In)
+                unsupported(at, "this DPI-C function export argument");
+            signature += 'i';
+            signature += code;
+        }
+        const auto id = subroutineOf(sub, at);
+        auto& body = design_.subroutine(id);
+        const auto& owner = sub.getParentScope()->asSymbol();
+        body.dpiExport = item.cIdentifier;
+        body.dpiScope = owner.kind == ast::SymbolKind::Package ? std::string(owner.name)
+                        : owner.kind == ast::SymbolKind::CompilationUnit
+                            ? "$unit"
+                            : owner.getHierarchicalPath();
+        body.dpiSignature = std::move(signature);
+        foreignEnabled_ = true;
+    }
+}
 
 std::string Lowerer::dpiSignature(const ast::SubroutineSymbol& sub) {
     if (!sub.flags.has(ast::MethodFlags::DPIImport)) return {};

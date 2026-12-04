@@ -4,6 +4,8 @@
     // Tokens keep C pointer identity local to this simulation (RUNTIME_ABI 9.6).
     std::vector<void*> dpiHandles_{nullptr};
     bool dpiScopesInitialized_ = false;
+    using DpiExportKey = std::pair<std::string_view, std::string_view>;
+    std::map<DpiExportKey, sir::SubroutineId> dpiExports_;
     std::uint64_t dpiHandle(void* ptr) {
         const auto it = std::find(dpiHandles_.begin(), dpiHandles_.end(), ptr);
         if (it != dpiHandles_.end()) return static_cast<std::uint64_t>(it - dpiHandles_.begin());
@@ -44,7 +46,79 @@
         }
     };
 
-    bool dpiCall(const sir::Process& p, const sir::Instr& in, const InstrInfo& info) {
+    struct DpiActivation {
+        Interpreter& vm;
+        Frame& frame;
+        const sir::Process& process;
+        const sir::Instr& site;
+        std::uint64_t& steps;
+        bool context;
+        bool failed = false;
+    };
+
+    static std::uint64_t invokeDpiExport(void* active, std::string_view name,
+                                         std::string_view signature, std::span<std::uint64_t> args) {
+        auto& a = *static_cast<DpiActivation*>(active);
+        if (a.failed) return 0;
+        try {
+            try {
+                return a.vm.runDpiExport(a, name, signature, args);
+            } catch (const StorageFailure& failure) {
+                a.vm.frameStatus(failure.error);
+            }
+        } catch (const std::bad_alloc&) {
+            a.vm.sched_.outOfMemory();
+        } catch (const std::length_error&) {
+            a.vm.sched_.outOfMemory();
+        }
+        a.failed = true;
+        return 0;
+    }
+
+    std::uint64_t runDpiExport(DpiActivation& a, std::string_view name,
+                               std::string_view signature, std::span<std::uint64_t> args) {
+        const auto fail = [&](const std::string& reason) {
+            designErrorIn(a.process, a.site, reason);
+            a.failed = true;
+            return std::uint64_t{0};
+        };
+        if (!a.context)
+            return fail("DPI-C export '" + std::string(name) + "' requires a context import");
+        const auto& scopes = context_.dpiScopes();
+        const char* selected = scopes.name(scopes.caller().scope);
+        const std::string_view scopeName = selected ? selected : "";
+        const auto found = dpiExports_.find({scopeName, name});
+        if (found == dpiExports_.end())
+            return fail("DPI-C export '" + std::string(name) + "' is absent from the selected scope");
+        const auto sub = found->second;
+        const auto& body = d_.subroutine(sub);
+        if (signature != body.dpiSignature || args.size() != body.params.size())
+            return fail("DPI-C export signature mismatch for '" + std::string(name) + "'");
+        std::vector<std::vector<W4>> inputs;
+        inputs.reserve(args.size());
+        for (std::size_t i = 0; i < args.size(); ++i) {
+            DpiValue value{.bits = args[i]};
+            const char code = signature[2 * i + 2];
+            if (code == 's') {
+                value.text = reinterpret_cast<const char*>(static_cast<std::uintptr_t>(args[i]));
+                if (!value.text)
+                    return fail("null string passed to DPI-C export '" + std::string(name) + "'");
+            } else if (code == 'p') {
+                value.handle = reinterpret_cast<void*>(static_cast<std::uintptr_t>(args[i]));
+            }
+            inputs.push_back({dpiResult(code, value)});
+        }
+        W4 result{};
+        if (callWith(a.frame, a.site, sub, inputs, a.steps, &result) != Exit::Ret) {
+            a.failed = true;
+            return 0;
+        }
+        if (signature.front() == 'l') return (result.a & 1U) | ((result.b & 1U) << 1U);
+        return result.a;
+    }
+
+    bool dpiCall(Frame& frame, const sir::Process& p, const sir::Instr& in, const InstrInfo& info,
+                 std::uint64_t& steps) {
         const auto& ops = in.operands;
         const auto& signature = ops[2].text;
         const bool task = signature.front() == 'T';
@@ -114,8 +188,11 @@
         }
         const char* file = info.dpiScope && in.loc.file < d_.sources.size()
                                ? d_.sources[in.loc.file].c_str() : nullptr;
-        kernel::DpiScopes::Entry entry(context_, info.dpiScope, file, in.loc.line);
+        DpiActivation activation{*this, frame, p, in, steps, info.dpiScope != nullptr};
+        kernel::DpiScopes::Entry entry(context_, info.dpiScope, file, in.loc.line,
+                                       &activation, invokeDpiExport);
         const DpiValue result = info.dpi->call(args);
+        if (activation.failed) return false;
         if (task && result.bits != 0) {
             context_.report(KIRIMA_REPORT_FATAL, 1,
                             reportSite(in.loc, d_.instance(instanceOf(p)).scopeName),

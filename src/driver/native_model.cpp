@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <cstdlib>
+#include <cstring>
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <fstream>
@@ -243,6 +244,25 @@ fs::path defaultNativeCache() {
         return fs::path(home) / ".cache/kirimasim";
     return {};
 }
+std::string compileDpiAdapter(std::string_view source, const NativeOptions& options,
+                              void*& library) {
+    if (options.cache.empty() || !ensurePrivateDirectory(options.cache))
+        return "cannot use DPI export adapter directory";
+    TemporaryDirectory work(options.cache);
+    if (work.path.empty()) return "cannot create DPI export adapter directory";
+    const auto input = work.path / "exports.cpp", file = work.path / "exports.so";
+    if (!writeFile(input, source)) return "cannot write DPI export adapter";
+    std::vector<std::string> args{options.compiler,      "-std=c++20", "-shared",      "-fPIC",
+                                  "-fvisibility=hidden", "-O2",        input.string(), "-o",
+                                  file.string()};
+    const auto compiled = invoke(std::move(args));
+    if (compiled.error || compiled.status)
+        return "cannot compile DPI export adapter with " + options.compiler + ": " +
+               (compiled.error ? std::string(strerror(compiled.error)) : compiled.output);
+    library = dlopen(file.c_str(), RTLD_NOW | RTLD_GLOBAL);
+    return library ? std::string{} : std::string(dlerror());
+}
+
 static NativeBuild loadNativeModel(const sir::VerifiedDesign& verified, const codegen::Model& model,
                                    const analysis::TableKey& analysis, const NativeOptions& options,
                                    std::string_view stateMode, std::uint64_t maxSteps, bool bounds,

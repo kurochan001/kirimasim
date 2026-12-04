@@ -773,6 +773,9 @@ struct Subroutine {
     ActivationInfo activation;
     ClassId classOwner = kNone;
     ClassRole classRole = ClassRole::None;
+    std::string dpiExport;  ///< C linkage name, when the subroutine is exported.
+    std::string dpiScope;
+    std::string dpiSignature;
 };
 
 /// Only fields declared here; inherited and hidden fields keep their owner.

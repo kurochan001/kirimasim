@@ -7,13 +7,18 @@
 #include <string>
 #include <vector>
 
+namespace kirimasim::sir {
+class VerifiedDesign;
+}
 namespace kirimasim::driver {
+struct NativeOptions;
 struct DpiLibrarySource {
     std::filesystem::path root, path;
     bool list = false;
 };
 class DpiLibraries {
 public:
+    std::string prepareExports(const sir::VerifiedDesign&, const NativeOptions&);
     std::string load(std::span<const DpiLibrarySource> sources);
     [[nodiscard]] void* find(const char* symbol) const;
 
@@ -21,6 +26,7 @@ private:
     struct Close {
         void operator()(void* library) const;
     };
+    std::unique_ptr<void, Close> adapter_;  ///< Outlives all libraries bound to the exports.
     std::vector<std::unique_ptr<void, Close>> handles_;
 };
 }  // namespace kirimasim::driver

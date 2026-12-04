@@ -9,7 +9,8 @@
 #include "kirimasim/sir/systasks.h"
 
 namespace kirimasim::sir {
+bool validDpiExport(const Subroutine& sub);
 std::string_view syscallContractError(const Design& design, std::span<const FrameVar> frame,
                                       std::span<const Type> temps, const Instr& in,
                                       SysTaskInfo task);
-}
+}  // namespace kirimasim::sir

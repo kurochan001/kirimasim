@@ -180,15 +180,18 @@ bool dpiType(char code, Type type) {
     }
 }
 
-std::string_view dpiContract(const Operands& values, const Instr& in) {
-    const auto& ops = in.operands;
-    const auto& name = ops[1].text;
+bool linkageName(std::string_view name) {
     const auto letter = [](char c) {
         return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_';
     };
-    if (name.empty() || !letter(name.front()) ||
-        !std::ranges::all_of(name, [&](char c) { return letter(c) || (c >= '0' && c <= '9'); }))
-        return "invalid DPI linkage name";
+    return !name.empty() && letter(name.front()) &&
+           std::ranges::all_of(name, [&](char c) { return letter(c) || (c >= '0' && c <= '9'); });
+}
+
+std::string_view dpiContract(const Operands& values, const Instr& in) {
+    const auto& ops = in.operands;
+    const auto& name = ops[1].text;
+    if (!linkageName(name)) return "invalid DPI linkage name";
     const auto& sig = ops[2].text;
     if (sig.empty() || sig.size() % 2 != 1 || sig.front() == 'B' || sig.front() == 'L' ||
         !dpiType(sig.front() == 'T' ? 'v' : sig.front(), in.type))
@@ -254,6 +257,24 @@ bool memoryTail(const Operands& operands, std::span<const Operand> args, bool lo
            std::ranges::all_of(tail, [&](const auto& o) { return operands.value(o) == s4(64); });
 }
 }  // namespace
+
+bool validDpiExport(const Subroutine& sub) {
+    const auto& sig = sub.dpiSignature;
+    if (!linkageName(sub.dpiExport) || sub.dpiScope.empty() ||
+        sub.dpiScope.find('\0') != std::string::npos || sub.kind != SubroutineKind::Function ||
+        sub.mayWait || sig.size() != 1 + 2 * sub.params.size() ||
+        !dpiType(sig.front(), sub.returnType) ||
+        std::string_view("BLsp").find(sig.front()) != std::string_view::npos)
+        return false;
+    for (std::size_t i = 0; i < sub.params.size(); ++i) {
+        const auto& param = sub.params[i];
+        const char code = sig[2 + 2 * i];
+        if (sig[1 + 2 * i] != 'i' || std::string_view("BLv").find(code) != std::string_view::npos ||
+            param.dir != Direction::Input || !dpiType(code, param.type))
+            return false;
+    }
+    return true;
+}
 
 std::string_view syscallContractError(const Design& design, std::span<const FrameVar> frame,
                                       std::span<const Type> temps, const Instr& in,

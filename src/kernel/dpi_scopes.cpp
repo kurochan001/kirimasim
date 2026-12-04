@@ -45,12 +45,24 @@ void* DpiScopes::get(svScope scope, void* key) const {
     const auto it = data.find(key);
     return it == data.end() ? nullptr : it->second;
 }
-DpiScopes::Entry::Entry(Context& context, svScope scope, const char* file, std::uint32_t line)
+DpiScopes::Entry::Entry(Context& context, svScope scope, const char* file, std::uint32_t line,
+                        void* activation, ExportCall invoke)
     : active_(context), scopes_(context.dpiScopes()), previous_(scopes_.caller_) {
     scopes_.caller_ = {scope, file,
-                       line <= std::numeric_limits<int>::max() ? static_cast<int>(line) : 0};
+                       line <= std::numeric_limits<int>::max() ? static_cast<int>(line) : 0,
+                       activation, invoke};
 }
 DpiScopes::Entry::~Entry() { scopes_.caller_ = previous_; }
+// Private entry used by the generated C linkage adapters. A foreign
+// callback can reenter SV only while its import activation still exists.
+std::uint64_t DpiScopes::invokeExport(const char* name, const char* signature, std::uint64_t* args,
+                                      std::size_t count) {
+    const auto ctx = vpiContext();
+    if (!ctx || !name || !signature || (!args && count)) return 0;
+    const auto caller = ctx->dpiScopes().caller();
+    return caller.invoke ? caller.invoke(caller.activation, name, signature, {args, count}) : 0;
+}
+
 }  // namespace kirimasim::kernel
 
 using kirimasim::kernel::vpiContext;

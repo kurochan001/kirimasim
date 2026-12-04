@@ -1011,6 +1011,7 @@ void Lowerer::lower(const ast::RootSymbol& root) {
     lowerClasses(filledVirtualSlots);
     for (const ast::InstanceSymbol* top : root.topInstances)
         lowerInstance(*top);
+    lowerDpiExports(root);
     declareLateSpecializationStatics(filledVirtualSlots);
     // The static-init processes end here: the static variables of blocks
     // inside procedures add to them while the procedures are lowered.
