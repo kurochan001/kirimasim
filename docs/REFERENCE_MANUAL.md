@@ -245,6 +245,7 @@ locate the responsible stage.
 | `--result=<file>` | Off | Write JSON at exit (`kirimasim.result/1`). Replaying an unmarked `$error` from legacy SIR sets `reports.assertion_failures` to `null` |
 | `--coverage=<file>` | Off | Write bin hits and per-instance percentages to JSON. The result report lists the output in `files.coverage` |
 | `--randomize-fail=warn\|error` | `warn` | Warn on a failed solve. With `error`, end simulation with exit code 2 |
+| `--assert-incomplete=ignore\|warn\|fail` | `ignore` | Report the number of open property attempts at exit. Select `warn` for a warning or `fail` to report an error and give an otherwise successful run exit code 1 |
 | `--fail-on-error` | Off | Change exit code 0 to 1 when the run reported at least one `$error` |
 | `--stats=json` | Off | Append counters as the final JSON line of stdout |
 
@@ -590,7 +591,6 @@ when present in detailed plans or supported by standalone slang:
 
 - Specified but unfinished options: `--log`, `--diag-format=json`.
 - Unlisted frontend aliases such as `-U` are not enabled.
-- The planned P5 option `--assert-incomplete`.
 - Compiled-model subcommands `build`, `run <model>` and `lib-create` are
   planned interfaces, not current subcommands.
 
