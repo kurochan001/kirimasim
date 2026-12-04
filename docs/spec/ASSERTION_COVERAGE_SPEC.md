@@ -43,6 +43,12 @@ For `option.per_instance=1` and the default `type_option.merge_instances=0`, the
 
 For an instance with default or explicit zero `type_option.strobe`, each matching clock transition samples the values at that transition (IEEE 1800-2023 clauses 19.3 and 19.7). Two transitions in the same time slot can supply two distinct samples. Registration starts at construction, using the current clock as its initial level. An instance records no hits while stopped. The clock still follows changes so that resuming starts with its actual level. The first clocked subset takes one unguarded positive or negative edge of a one-bit static signal or instance property. Integral coverpoint inputs up to 64 bits and one-bit guards can name static signals or properties of the captured receiver. The kernel treats these signal inputs as observed for the duration of the registration, including when native process fusion is enabled.
 
+### Integral wildcard value bins
+
+For a `wildcard bins` value pattern, each X, Z or ? represents a choice of 0 or 1 at that position (IEEE 1800-2023 19.5.4). A sample containing any X or Z misses that wildcard bin, including an unknown at a wildcard position. When several patterns in one named bin match a sample, increment it once. Distinct matching bins each receive a hit.
+
+An unsized bin array creates one bin per distinct expanded value. For a fixed-size bin array, partition the expanded value list using the existing distribution rule. A single wildcard bin need not enumerate its values. The existing limit of 65,536 materialized members applies to expanded bin arrays. Event sampling, explicit `sample()`, `iff`, crosses and saved SIR use the same matching rules.
+
 ### Automatic integral bins
 
 For a coverpoint without explicit bins, create one regular bin per enumerator of an enumeration whose values are all known. The declaration order determines their bin ordinals. Other integral points use the smaller of the number of representable two-state values and `option.auto_bin_max` (default 64). Use the enclosing group's setting unless the point overrides it. Divide the values in ascending numerical order into consecutive bins of equal size, with the remainder in the last bin. An integral sample containing X or Z contributes no automatic bin hit. Both explicit and clocked samples use this same set of bins. Kirimasim supports up to 65,536 automatic bins in one point. IEEE 1800-2023 clauses 19.5.3 and 19.7.
