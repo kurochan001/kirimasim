@@ -294,6 +294,14 @@ parameter. `$value$plusargs` uses the first match and leaves its destination
 unchanged when there is no match. The design must read and use the argument.
 `parse` does not simulate these calls.
 
+<a id="dpi-scalar-imports"></a>
+
+### DPI-C scalar function imports
+
+`import "DPI-C" c_name = function int read_value(input int key);` calls the C function `int c_name(int key)` in a library supplied with `-sv_lib`. Use the library name without its extension. Ordinary and `pure` functions accept bit, logic, signed and unsigned byte/shortint/int/longint, shortreal, real, string and chandle. The result can also be void. Output and inout arguments use C pointers. SystemVerilog copies string values and preserves chandle identity for the same C pointer. Calling an unresolved function reports its source location and exits with code 2.
+
+Supply the libraries at execution for both source and saved SIR. Builds configured with `-DKIRIMASIM_WITH_DPI=OFF` can parse and save scalar imports and diagnose an executed call.
+
 ## Language and execution reference
 
 The executable uses the SIR interpreter and a shared kernel. Supported

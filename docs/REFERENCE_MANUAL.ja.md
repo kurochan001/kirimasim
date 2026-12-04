@@ -274,6 +274,14 @@ X以外を選ぶと版の行の直後に[規定の注記](spec/CLI.ja.md#4-kirim
 `$value$plusargs`は最初の一致を使い、一致しなければ代入先を保ちます。デザイン自身が
 引数を読み取って使う必要があります。`parse`はこれらの呼び出しを実行しません。
 
+<a id="dpi-scalar-imports"></a>
+
+### DPI-C スカラー関数の import
+
+`import "DPI-C" c_name = function int read_value(input int key);` は、`-sv_lib` で指定したライブラリの C 関数 `int c_name(int key)` を呼びます。ライブラリ名は拡張子を省きます。通常の関数と `pure` 関数で、bit、logic、符号付き・符号なしの byte・shortint・int・longint、shortreal、real、string、chandle を使えます。戻り値は void にもできます。出力と入出力は C のポインター引数です。SystemVerilog は文字列をコピーし、同じ C ポインターには同じ chandle を返します。未解決の関数を呼ぶと、その位置で終了コード 2 になります。
+
+ソースと保存済み SIR のどちらでも実行時にライブラリを指定します。`-DKIRIMASIM_WITH_DPI=OFF` でビルドすると、スカラー import の構文解析と SIR の保存は利用でき、実際の呼び出しは診断されます。
+
 ## 言語と実行のリファレンス
 
 実行にはSIRインタプリタと共有カーネルを使います。実行できるソースの形は、
