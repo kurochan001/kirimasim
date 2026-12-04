@@ -44,6 +44,11 @@ PROP = {
     "seq": ("{x} ##1 {y}", "({S} (delay 1 1 (b {X}) (b {Y})))"),
     "imp": ("{x} |-> {y}", "(ovl (b {X}) ({S} (b {Y})))"),
     "nimp": ("{x} |=> ##[0:1] {y}", "(novl (b {X}) ({S} (delay 1 1 (rep 0 1 true) (b {Y}))))"),
+    # Fails vacuously when x is false and y false at the next event, while an
+    # instance started where x is true has begun nonvacuously (16.14.8).
+    "vneg": ("not (({x} |-> ({y} ##1 {x})) and nexttime ({y} |-> {x}))",
+             "(not (pand (ovl (b {X}) ({S} (delay 1 1 (b {Y}) (b {X}))))"
+             " (next 1 (ovl (b {Y}) ({S} (b {X}))))))"),
 }
 
 # Sequence operators: name, SystemVerilog, program, operand shapes. A and B
@@ -241,6 +246,14 @@ def cells():
                 text, program = cell(sv, prog, shape, strength)
                 tag = "cover" if directive == "cover property" else "assert"
                 yield f"prop_{op}_{shape.replace(':', '_')}_{tag}", directive, text, program, []
+    # The vacuity of a failure shows through not (16.14.8, F.5.3.3): each
+    # property operator over operands that can fail vacuously after a later
+    # instance has begun nonvacuously.
+    for op, sv, prog, _ in PROP_OPS:
+        if "{P}" in sv and "{A}" not in sv:
+            text, program = cell(sv, prog, "vneg", "weak")
+            yield f"prop_not_{op}_vneg_assert", "assert property", f"not ({text})", \
+                f"(not {program})", []
     for name, sv, program, columns in SAMPLED:
         text = sv.format(x="a", y="b", z="c", w="d")
         yield f"sampled_{name}_assert", "assert property", text, program, columns

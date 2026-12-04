@@ -701,6 +701,150 @@
   "successes": 2,
   "vacuous": 0
  },
+ "sva_operator_prop_not_accept_on_vneg_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 30,
+  "pending": 0,
+  "program": "(not (accept 2 (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0))))))))",
+  "successes": 1,
+  "vacuous": 1
+ },
+ "sva_operator_prop_not_accept_on_vneg_assert_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 21,
+  "pending": 1,
+  "program": "(not (accept 2 (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0))))))))",
+  "successes": 4,
+  "vacuous": 1
+ },
+ "sva_operator_prop_not_always_range_vneg_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 1,
+  "pending": 2,
+  "program": "(not (always 1 3 (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0))))))))",
+  "successes": 24,
+  "vacuous": 5
+ },
+ "sva_operator_prop_not_always_range_vneg_assert_disable": {
+  "attempts": 32,
+  "disabled": 10,
+  "failures": 1,
+  "pending": 2,
+  "program": "(not (always 1 3 (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0))))))))",
+  "successes": 16,
+  "vacuous": 3
+ },
+ "sva_operator_prop_not_always_vneg_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 2,
+  "program": "(not (always 0 $ (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0))))))))",
+  "successes": 23,
+  "vacuous": 7
+ },
+ "sva_operator_prop_not_always_vneg_assert_disable": {
+  "attempts": 32,
+  "disabled": 6,
+  "failures": 0,
+  "pending": 7,
+  "program": "(not (always 0 $ (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0))))))))",
+  "successes": 16,
+  "vacuous": 3
+ },
+ "sva_operator_prop_not_and_vneg_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 6,
+  "pending": 1,
+  "program": "(not (pand (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0)))))) (not (pand (ovl (b 2) (weak (delay 1 1 (b 3) (b 2)))) (next 1 (ovl (b 3) (weak (b 2))))))))",
+  "successes": 24,
+  "vacuous": 1
+ },
+ "sva_operator_prop_not_and_vneg_assert_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 7,
+  "pending": 1,
+  "program": "(not (pand (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0)))))) (not (pand (ovl (b 2) (weak (delay 1 1 (b 3) (b 2)))) (next 1 (ovl (b 3) (weak (b 2))))))))",
+  "successes": 19,
+  "vacuous": 0
+ },
+ "sva_operator_prop_not_eventually_vneg_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 22,
+  "pending": 2,
+  "program": "(not (event 0 2 (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0))))))))",
+  "successes": 8,
+  "vacuous": 0
+ },
+ "sva_operator_prop_not_eventually_vneg_assert_disable": {
+  "attempts": 32,
+  "disabled": 7,
+  "failures": 21,
+  "pending": 1,
+  "program": "(not (event 0 2 (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0))))))))",
+  "successes": 3,
+  "vacuous": 0
+ },
+ "sva_operator_prop_not_if_else_vneg_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 9,
+  "pending": 1,
+  "program": "(not (ifelse 2 (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0)))))) (not (pand (ovl (b 2) (weak (delay 1 1 (b 3) (b 2)))) (next 1 (ovl (b 3) (weak (b 2))))))))",
+  "successes": 13,
+  "vacuous": 9
+ },
+ "sva_operator_prop_not_if_else_vneg_assert_disable": {
+  "attempts": 32,
+  "disabled": 4,
+  "failures": 16,
+  "pending": 0,
+  "program": "(not (ifelse 2 (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0)))))) (not (pand (ovl (b 2) (weak (delay 1 1 (b 3) (b 2)))) (next 1 (ovl (b 3) (weak (b 2))))))))",
+  "successes": 7,
+  "vacuous": 5
+ },
+ "sva_operator_prop_not_if_vneg_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 26,
+  "pending": 1,
+  "program": "(not (if 2 (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0))))))))",
+  "successes": 2,
+  "vacuous": 3
+ },
+ "sva_operator_prop_not_if_vneg_assert_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 19,
+  "pending": 1,
+  "program": "(not (if 2 (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0))))))))",
+  "successes": 3,
+  "vacuous": 4
+ },
+ "sva_operator_prop_not_iff_vneg_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 9,
+  "pending": 1,
+  "program": "(not (iff (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0)))))) (not (pand (ovl (b 2) (weak (delay 1 1 (b 3) (b 2)))) (next 1 (ovl (b 3) (weak (b 2))))))))",
+  "successes": 22,
+  "vacuous": 0
+ },
+ "sva_operator_prop_not_iff_vneg_assert_disable": {
+  "attempts": 32,
+  "disabled": 4,
+  "failures": 14,
+  "pending": 1,
+  "program": "(not (iff (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0)))))) (not (pand (ovl (b 2) (weak (delay 1 1 (b 3) (b 2)))) (next 1 (ovl (b 3) (weak (b 2))))))))",
+  "successes": 13,
+  "vacuous": 0
+ },
  "sva_operator_prop_not_imp_assert": {
   "attempts": 32,
   "disabled": 0,
@@ -718,6 +862,42 @@
   "program": "(not (ovl (b 0) (weak (b 1))))",
   "successes": 7,
   "vacuous": 0
+ },
+ "sva_operator_prop_not_implies_vneg_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 24,
+  "pending": 1,
+  "program": "(not (implies (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0)))))) (not (pand (ovl (b 2) (weak (delay 1 1 (b 3) (b 2)))) (next 1 (ovl (b 3) (weak (b 2))))))))",
+  "successes": 5,
+  "vacuous": 2
+ },
+ "sva_operator_prop_not_implies_vneg_assert_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 18,
+  "pending": 1,
+  "program": "(not (implies (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0)))))) (not (pand (ovl (b 2) (weak (delay 1 1 (b 3) (b 2)))) (next 1 (ovl (b 3) (weak (b 2))))))))",
+  "successes": 3,
+  "vacuous": 5
+ },
+ "sva_operator_prop_not_nexttime_vneg_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 15,
+  "pending": 2,
+  "program": "(not (next 1 (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0))))))))",
+  "successes": 10,
+  "vacuous": 5
+ },
+ "sva_operator_prop_not_nexttime_vneg_assert_disable": {
+  "attempts": 32,
+  "disabled": 7,
+  "failures": 13,
+  "pending": 2,
+  "program": "(not (next 1 (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0))))))))",
+  "successes": 5,
+  "vacuous": 5
  },
  "sva_operator_prop_not_nimp_assert": {
   "attempts": 32,
@@ -737,6 +917,168 @@
   "successes": 3,
   "vacuous": 0
  },
+ "sva_operator_prop_not_not_vneg_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 13,
+  "pending": 1,
+  "program": "(not (not (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0))))))))",
+  "successes": 18,
+  "vacuous": 0
+ },
+ "sva_operator_prop_not_not_vneg_assert_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 14,
+  "pending": 0,
+  "program": "(not (not (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0))))))))",
+  "successes": 13,
+  "vacuous": 0
+ },
+ "sva_operator_prop_not_or_vneg_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 23,
+  "pending": 0,
+  "program": "(not (por (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0)))))) (not (pand (ovl (b 2) (weak (delay 1 1 (b 3) (b 2)))) (next 1 (ovl (b 3) (weak (b 2))))))))",
+  "successes": 8,
+  "vacuous": 1
+ },
+ "sva_operator_prop_not_or_vneg_assert_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 19,
+  "pending": 0,
+  "program": "(not (por (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0)))))) (not (pand (ovl (b 2) (weak (delay 1 1 (b 3) (b 2)))) (next 1 (ovl (b 3) (weak (b 2))))))))",
+  "successes": 8,
+  "vacuous": 0
+ },
+ "sva_operator_prop_not_reject_on_vneg_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 7,
+  "pending": 0,
+  "program": "(not (reject 2 (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0))))))))",
+  "successes": 1,
+  "vacuous": 24
+ },
+ "sva_operator_prop_not_reject_on_vneg_assert_disable": {
+  "attempts": 32,
+  "disabled": 4,
+  "failures": 8,
+  "pending": 1,
+  "program": "(not (reject 2 (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0))))))))",
+  "successes": 1,
+  "vacuous": 18
+ },
+ "sva_operator_prop_not_s_always_vneg_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 1,
+  "pending": 3,
+  "program": "(not (salways 0 2 (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0))))))))",
+  "successes": 24,
+  "vacuous": 4
+ },
+ "sva_operator_prop_not_s_always_vneg_assert_disable": {
+  "attempts": 32,
+  "disabled": 10,
+  "failures": 3,
+  "pending": 1,
+  "program": "(not (salways 0 2 (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0))))))))",
+  "successes": 13,
+  "vacuous": 5
+ },
+ "sva_operator_prop_not_s_eventually_range_vneg_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 30,
+  "pending": 2,
+  "program": "(not (sevent 1 $ (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0))))))))",
+  "successes": 0,
+  "vacuous": 0
+ },
+ "sva_operator_prop_not_s_eventually_range_vneg_assert_disable": {
+  "attempts": 32,
+  "disabled": 7,
+  "failures": 22,
+  "pending": 3,
+  "program": "(not (sevent 1 $ (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0))))))))",
+  "successes": 0,
+  "vacuous": 0
+ },
+ "sva_operator_prop_not_s_eventually_vneg_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 32,
+  "pending": 0,
+  "program": "(not (sevent 0 $ (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0))))))))",
+  "successes": 0,
+  "vacuous": 0
+ },
+ "sva_operator_prop_not_s_eventually_vneg_assert_disable": {
+  "attempts": 32,
+  "disabled": 7,
+  "failures": 25,
+  "pending": 0,
+  "program": "(not (sevent 0 $ (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0))))))))",
+  "successes": 0,
+  "vacuous": 0
+ },
+ "sva_operator_prop_not_s_nexttime_vneg_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 14,
+  "pending": 3,
+  "program": "(not (snext 2 (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0))))))))",
+  "successes": 7,
+  "vacuous": 8
+ },
+ "sva_operator_prop_not_s_nexttime_vneg_assert_disable": {
+  "attempts": 32,
+  "disabled": 11,
+  "failures": 11,
+  "pending": 2,
+  "program": "(not (snext 2 (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0))))))))",
+  "successes": 3,
+  "vacuous": 5
+ },
+ "sva_operator_prop_not_s_until_vneg_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 22,
+  "pending": 1,
+  "program": "(not (suntil (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0)))))) (not (pand (ovl (b 2) (weak (delay 1 1 (b 3) (b 2)))) (next 1 (ovl (b 3) (weak (b 2))))))))",
+  "successes": 8,
+  "vacuous": 1
+ },
+ "sva_operator_prop_not_s_until_vneg_assert_disable": {
+  "attempts": 32,
+  "disabled": 6,
+  "failures": 21,
+  "pending": 1,
+  "program": "(not (suntil (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0)))))) (not (pand (ovl (b 2) (weak (delay 1 1 (b 3) (b 2)))) (next 1 (ovl (b 3) (weak (b 2))))))))",
+  "successes": 3,
+  "vacuous": 1
+ },
+ "sva_operator_prop_not_s_until_with_vneg_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 11,
+  "pending": 2,
+  "program": "(not (suntilw (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0)))))) (not (pand (ovl (b 2) (weak (delay 1 1 (b 3) (b 2)))) (next 1 (ovl (b 3) (weak (b 2))))))))",
+  "successes": 12,
+  "vacuous": 7
+ },
+ "sva_operator_prop_not_s_until_with_vneg_assert_disable": {
+  "attempts": 32,
+  "disabled": 7,
+  "failures": 9,
+  "pending": 1,
+  "program": "(not (suntilw (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0)))))) (not (pand (ovl (b 2) (weak (delay 1 1 (b 3) (b 2)))) (next 1 (ovl (b 3) (weak (b 2))))))))",
+  "successes": 9,
+  "vacuous": 6
+ },
  "sva_operator_prop_not_seq_assert": {
   "attempts": 32,
   "disabled": 0,
@@ -754,6 +1096,42 @@
   "program": "(not (weak (delay 1 1 (b 0) (b 1))))",
   "successes": 16,
   "vacuous": 0
+ },
+ "sva_operator_prop_not_until_vneg_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 16,
+  "pending": 1,
+  "program": "(not (until (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0)))))) (not (pand (ovl (b 2) (weak (delay 1 1 (b 3) (b 2)))) (next 1 (ovl (b 3) (weak (b 2))))))))",
+  "successes": 14,
+  "vacuous": 1
+ },
+ "sva_operator_prop_not_until_vneg_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 23,
+  "pending": 1,
+  "program": "(not (until (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0)))))) (not (pand (ovl (b 2) (weak (delay 1 1 (b 3) (b 2)))) (next 1 (ovl (b 3) (weak (b 2))))))))",
+  "successes": 4,
+  "vacuous": 1
+ },
+ "sva_operator_prop_not_until_with_vneg_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 8,
+  "pending": 1,
+  "program": "(not (untilw (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0)))))) (not (pand (ovl (b 2) (weak (delay 1 1 (b 3) (b 2)))) (next 1 (ovl (b 3) (weak (b 2))))))))",
+  "successes": 19,
+  "vacuous": 4
+ },
+ "sva_operator_prop_not_until_with_vneg_assert_disable": {
+  "attempts": 32,
+  "disabled": 6,
+  "failures": 4,
+  "pending": 1,
+  "program": "(not (untilw (not (pand (ovl (b 0) (weak (delay 1 1 (b 1) (b 0)))) (next 1 (ovl (b 1) (weak (b 0)))))) (not (pand (ovl (b 2) (weak (delay 1 1 (b 3) (b 2)))) (next 1 (ovl (b 3) (weak (b 2))))))))",
+  "successes": 18,
+  "vacuous": 3
  },
  "sva_operator_prop_or_imp_assert": {
   "attempts": 32,
