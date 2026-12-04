@@ -37,7 +37,7 @@ ClockingError Scheduler::addClockingBlock(WaitItem clock, EventId event,
             for (const auto& in : block.inputs)
                 if (in.at.target.slot == part.slot) return ClockingError::Invalid;
     for (const auto& row : sampled_)
-        if (row.current == part.slot || (row.history && row.history->previous == part.slot))
+        if (row.current == part.slot || (row.history && row.history->holds(part.slot)))
             return ClockingError::Invalid;
     const auto widthOf = [&](SlotBits at) {
         return at.width == 0 ? store_.layout(at.slot).width : at.width;
@@ -66,9 +66,9 @@ ClockingError Scheduler::addClockingBlock(WaitItem clock, EventId event,
         for (const auto& row : sampled_) {
             if (row.source.slot == in.target.slot || row.current == in.target.slot ||
                 row.current == in.source.slot ||
-                (row.history && (row.history->previous == in.target.slot ||
-                                 row.history->previous == in.source.slot ||
-                                 row.history->clock.part.slot == in.target.slot)))
+                (row.history &&
+                 (row.history->holds(in.target.slot) || row.history->holds(in.source.slot) ||
+                  row.history->clock.part.slot == in.target.slot)))
                 return ClockingError::Invalid;
         }
     }
@@ -109,15 +109,20 @@ ClockingError Scheduler::addSampledInput(SlotBits source, SlotId current,
         source.elem >= src.elements || source.lsb >= src.width || width > src.width - source.lsb ||
         initial.size() != store_.layout(current).elemWords)
         return ClockingError::Invalid;
-    const auto writes = [&](SlotId id) {
-        return id == current || (history && id == history->previous);
-    };
+    const auto writes = [&](SlotId id) { return id == current || (history && history->holds(id)); };
     const auto collides = [&](SlotId dst) {
         return writes(dst) || dst == source.slot || (history && dst == history->clock.part.slot);
     };
     if (history) {
         const auto& clock = history->clock;
         const auto& part = clock.part;
+        for (std::size_t i = 0; i < history->earlier.size(); ++i) {
+            const auto id = history->earlier[i];
+            if (!target(id) || id == current || id == history->previous ||
+                std::ranges::find(history->earlier.begin() + static_cast<std::ptrdiff_t>(i) + 1,
+                                  history->earlier.end(), id) != history->earlier.end())
+                return ClockingError::Invalid;
+        }
         if (!target(history->previous) || history->previous == current || writes(part.slot) ||
             clock.guard || clock.guardFrame ||
             (clock.edge != Edge::Pos && clock.edge != Edge::Neg) ||
@@ -132,7 +137,8 @@ ClockingError Scheduler::addSampledInput(SlotBits source, SlotId current,
     for (const auto& row : sampled_) {
         if (writes(row.source.slot) || collides(row.current) ||
             (row.history &&
-             (writes(row.history->clock.part.slot) || collides(row.history->previous))))
+             (writes(row.history->clock.part.slot) || collides(row.history->previous) ||
+              std::ranges::any_of(row.history->earlier, collides))))
             return ClockingError::Invalid;
     }
     for (const auto& block : clocking_) {
@@ -153,7 +159,11 @@ ClockingError Scheduler::addSampledInput(SlotBits source, SlotId current,
         if (history)
             samplesByClock_[history->clock.part.slot.index()].push_back(sampled_.size() - 1);
         std::ranges::copy(initial, store_.element(current, 0));
-        if (history) std::ranges::copy(initial, store_.element(history->previous, 0));
+        if (history) {
+            std::ranges::copy(initial, store_.element(history->previous, 0));
+            for (const auto id : history->earlier)
+                std::ranges::copy(initial, store_.element(id, 0));
+        }
         return ClockingError::None;
     } catch (const std::bad_alloc&) {
         outOfMemory();
@@ -212,6 +222,16 @@ void Scheduler::sampleInputs() {
         std::size_t writes = sampled_.size();
         for (auto& row : sampled_) {
             if (row.ticked && row.history) {
+                // Shift the history by one event; every value is read before
+                // any is published.
+                const auto& earlier = row.history->earlier;
+                for (auto i = earlier.size(); i-- > 0;) {
+                    ++writes;
+                    prepareSampleChange(
+                        changes, earlier[i],
+                        {store_.element(i == 0 ? row.history->previous : earlier[i - 1], 0),
+                         row.scratch.size()});
+                }
                 ++writes;
                 prepareSampleChange(changes, row.history->previous,
                                     {store_.element(row.current, 0), row.scratch.size()});

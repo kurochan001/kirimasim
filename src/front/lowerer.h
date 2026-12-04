@@ -15,6 +15,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -493,6 +494,7 @@ public:
     bool lowerConcurrentModule(const ast::Statement& body);
     sir::Operand propertyAction(const ast::Statement* action, bool defaultFailure,
                                 slang::SourceLocation sl);
+    sir::SlotId sampleStorage(const sir::Type&, sir::InstanceId);
     const sir::SampledInput& sampledInput(const ast::ValueSymbol& source,
                                           const std::optional<sir::SampleClock>& clock,
                                           slang::SourceLocation sl);
@@ -527,6 +529,10 @@ public:
     /// A guard or a watch (kind) of the body being lowered, computing e.
     sir::SubroutineId waiterOf(sir::SubroutineKind kind, const ast::Expression& e, const char* what,
                                slang::SourceLocation sl, bool detached = false);
+    /// waiterOf with the value lowered by `value` in the new subroutine.
+    sir::SubroutineId waiterWith(sir::SubroutineKind kind, sir::Type returnType, const char* what,
+                                 slang::SourceLocation sl, bool detached,
+                                 const std::function<Val()>& value);
     /// Whether a subroutine, or one it calls, writes a slot that is not a
     /// variable or argument of a subroutine.
     bool writesOutside(sir::SubroutineId id, std::set<sir::SubroutineId>& seen) const;
@@ -1570,13 +1576,18 @@ private:
     /// Expressions that stand for values already evaluated: the arguments
     /// of a deferred assertion's action inside its function.
     std::map<const ast::Expression*, Val> substitutions_;
+    /// The sampled input row of each bound read, and which sample to read:
+    /// 0 the current one, n the one n clock events before (16.9.3).
     struct SampleReads {
-        std::map<const ast::Expression*, std::pair<sir::SlotId, sir::SlotId>> bindings;
-        bool previous = false;
+        std::map<const ast::Expression*, std::size_t> bindings;
+        unsigned depth = 0;
     };
     void bindSampleReads(const ast::Expression&, const std::optional<sir::SampleClock>&,
                          SampleReads*, bool property = false);
     const SampleReads* sampleReads_ = nullptr;
+    /// The clock of the concurrent property being lowered: sampled-value
+    /// functions in it count on that clock (16.9.3).
+    std::optional<sir::SampleClock> propertyClock_;
     std::vector<Val> queueLast_;  ///< The current queue selector's $ value.
     const ast::RootSymbol* root_ = nullptr;
     /// An argument of $dumpvars: the constant that gets its row of the dump

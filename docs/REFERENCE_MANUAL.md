@@ -383,9 +383,18 @@ scope’s descendants after parent scope/call exit. [always_ff expression events
 use integral typed watches and optional iff while retaining ff writer/timing
 restrictions; initial arming does not execute the body.
 
-In addition to immediate and deferred assertions, module-scope `assert property` and
-`cover property` accept a static one-bit positive-edge clock. Use a Boolean predicate,
-same-clock `|->` implications (including chains), or one next-clock `|=>` implication.
+In addition to immediate and deferred assertions, `assert property`, `assume property`,
+`cover property`, `cover sequence` and `restrict property` at module scope of a module,
+interface or program accept a static one-bit positive-edge clock, written in the property,
+in a named property, or given by `default clocking`; `default disable iff` applies too.
+Sequences take delays and ranges, the repetitions `[*]`, `[->]` and `[=]`, `and`, `or`,
+`intersect`, `within`, `throughout` and `first_match`; properties take `not`, `and`, `or`,
+`implies`, `iff`, the implications and followed-by operators, `if`/`else`, `case`,
+`nexttime`, `always`, `eventually`, the `until` family and `sync_accept_on`/`sync_reject_on`,
+with their strong forms; named sequences and properties take arguments. `$rose`, `$fell`,
+`$stable`, `$changed` and `$past(e, n)` in a property count on its clock, and `$past` in a procedure on its inferred clock. Local variables,
+multiple clocks, asynchronous aborts and recursive properties are diagnosed (the full list is
+in [ASSERTION_COVERAGE_SPEC](spec/ASSERTION_COVERAGE_SPEC.md)).
 Operands use Preponed samples, `disable iff` reads current values, and actions run in
 Reactive. The `assertion.*` counters in `--stats=json` report attempts, nonvacuous and
 vacuous successes, failures, disabled attempts, and attempts still open at the end. See the [scheduler](spec/SCHEDULER_SPEC.md)

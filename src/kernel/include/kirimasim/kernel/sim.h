@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <csignal>
@@ -41,6 +42,7 @@
 #include "kirimasim/kernel/model_abi.h"
 #include "kirimasim/kernel/module_path.h"
 #include "kirimasim/kernel/nba.h"
+#include "kirimasim/kernel/property_engine.h"
 #include "kirimasim/kernel/severity.h"
 #include "kirimasim/kernel/store.h"
 #include "kirimasim/kernel/strength_drivers.h"
@@ -247,18 +249,30 @@ struct PropertyBinding {
     SlotId clock;
     std::vector<SlotId> disableInputs, sampledInputs;
     std::uint32_t predicates = 0;
-    bool next = false, disable = false, passAction = false, failAction = false;
+    /// The property or, with `matches`, the sequence of `cover sequence`.
+    std::vector<PropertyNode> program;
+    bool matches = false, disable = false, passAction = false, failAction = false;
+    std::string name;  ///< For diagnostics.
     void* frame = nullptr;
     bool (*test)(void*, std::uint32_t) = nullptr;
     void (*action)(void*, bool) = nullptr;
 };
 struct PropertyCounts {
     std::uint64_t attempts = 0, successes = 0, vacuous = 0, failures = 0, disabled = 0;
-    bool pending = false;
+    /// Attempts still open when the property was removed at teardown.
+    std::uint64_t pendingAtRemoval = 0;
+    /// The most distinct residuals of its live attempts after one event.
+    std::uint64_t residualsPeak = 0;
 };
 struct SampleHistory {
     WaitItem clock;
     SlotId previous;
+    /// The samples of the clock events before `previous`, newest first; each
+    /// qualifying edge shifts them by one (`$past(e, n)`, 16.9.3).
+    std::vector<SlotId> earlier = {};
+    bool holds(SlotId id) const {
+        return id == previous || std::ranges::find(earlier, id) != earlier.end();
+    }
 };
 enum class ClockingError : std::uint8_t { None, Invalid, ResourceLimit };
 
@@ -1513,7 +1527,9 @@ private:
         PropertyCounts counts;
         std::vector<SlotId> observed;
         unsigned level = 0;
+        std::optional<PropertyEngine> engine;
     };
+    std::vector<PropertyEngine::Resolved> propertyResolved_;
     std::vector<Property> properties_;
     std::vector<std::vector<std::uint32_t>> propertiesByInput_;
     bool hasPropertyInput(SlotId slot) const {

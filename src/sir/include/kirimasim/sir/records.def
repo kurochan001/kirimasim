@@ -267,6 +267,7 @@ KIRIMASIM_SIR_RECORD(SampleClock, "sampleClock")
 KIRIMASIM_SIR_FIELD(SampleClock, range, value)
 KIRIMASIM_SIR_FIELD(SampleClock, edge, value)
 KIRIMASIM_SIR_FIELD(SampleClock, previous, value)
+KIRIMASIM_SIR_FIELD(SampleClock, earlier, optional)
 
 KIRIMASIM_SIR_RECORD(SampledInput, "sampledInput")
 KIRIMASIM_SIR_FIELD(SampledInput, instance, value)

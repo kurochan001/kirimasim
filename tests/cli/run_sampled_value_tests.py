@@ -57,6 +57,23 @@ module top;
     $display("ok");
   end
 endmodule""", None
+    # $past(e, n) counts qualifying edges as the history above does; before n
+    # edges it gives the declared value (16.9.3).
+    yield "past_depth", """
+module top;
+  bit clk;
+  int x = 7, seen[$], want[$] = '{7, 7, 7, 1, 2, 3};
+  always @(posedge clk) seen.push_back($past(x, 3));
+  initial begin
+    for (int i = 1; i <= 5; i++) begin x = i; #1 clk = 1; #1 clk = 0; end
+    x = 9; #1 x = 8; #1 clk = 1; #1;
+    if (seen != want) $fatal(1, "depth");
+    // Away from an edge: counted from the latest strictly earlier edge.
+    if ($past(x, 3, , @(posedge clk)) !== 4 || $past(x, 1, , @(negedge clk)) !== 5)
+      $fatal(1, "given clock");
+    $display("ok");
+  end
+endmodule""", None
     yield "two_clocks", """
 module top;
   bit a,b;
@@ -94,6 +111,8 @@ module top; iface link(); initial begin #1; p::a=32; link.d=13; fork link.check_
         ("$display($sampled(d++));", "effectful sampled operand"),
         ("$display($sampled(next()));", "sampled operand of this form"),
         ("$display($stable(d,@(posedge clk iff gate)));", "unguarded posedge or negedge"),
+        ("$display($past(d, 1, gate, @(posedge clk)));", "$past with a gating expression"),
+        ("$display($past(d, 1025, , @(posedge clk)));", "$past of this number of clock ticks"),
     ]:
         yield "unsupported", ("module top; int d,idx; bit clk,gate; "
                               "function int next(); return d; endfunction initial begin "

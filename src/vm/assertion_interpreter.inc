@@ -33,12 +33,105 @@ static void runPropertyAction(void* raw, bool pass) {
     vm.counters_.increment(vm.cInstrs_, steps);
 }
 
+// The verified program of a concurrent property, word for word as kernel
+// nodes (SIR_SPEC, "A module-scope concurrent property").
+static std::optional<std::vector<kernel::PropertyNode>> propertyProgram(
+    const sir::PropertyProgram& program) {
+    using W = sir::PropertyWord;
+    using O = kernel::PropertyOp;
+    std::vector<kernel::PropertyNode> nodes;
+    nodes.reserve(program.nodes.size());
+    for (const auto& n : program.nodes) {
+        kernel::PropertyNode k;
+        k.pred = n.pred;
+        k.lo = n.lo;
+        k.hi = n.hi;
+        k.left = n.left;
+        k.right = n.right;
+        switch (n.word) {
+            case W::B: k.op = O::Bool; break;
+            case W::True: k.op = O::True; break;
+            case W::Delay: k.op = O::Delay; break;
+            case W::Rep: k.op = O::Repeat; break;
+            case W::Goto: k.op = O::Goto; break;
+            case W::Ncons: k.op = O::NonConsecutive; break;
+            case W::And: k.op = O::And; break;
+            case W::Or: k.op = O::Or; break;
+            case W::Isect: k.op = O::Intersect; break;
+            case W::Within: k.op = O::Within; break;
+            case W::Thru:
+                k.op = O::Throughout;
+                k.right = n.left;
+                break;
+            case W::First: k.op = O::FirstMatch; break;
+            case W::Weak: k.op = O::Sequence; break;
+            case W::Strong:
+                k.op = O::Sequence;
+                k.strong = true;
+                break;
+            case W::Not: k.op = O::Not; break;
+            case W::Pand: k.op = O::PropAnd; break;
+            case W::Por: k.op = O::PropOr; break;
+            case W::Implies: k.op = O::Implies; break;
+            case W::Iff: k.op = O::Iff; break;
+            case W::Ovl: k.op = O::Overlapped; break;
+            case W::Novl: k.op = O::NonOverlapped; break;
+            case W::Fol: k.op = O::FollowedBy; break;
+            case W::Nfol: k.op = O::NonOverlappedFollowedBy; break;
+            case W::If: k.op = O::If; break;
+            case W::IfElse:
+                k.op = O::If;
+                k.hasRight = true;
+                break;
+            case W::Next: k.op = O::Nexttime; break;
+            case W::Snext:
+                k.op = O::Nexttime;
+                k.strong = true;
+                break;
+            case W::Always: k.op = O::Always; break;
+            case W::Salways:
+                k.op = O::Always;
+                k.strong = true;
+                break;
+            case W::Event: k.op = O::Eventually; break;
+            case W::Sevent:
+                k.op = O::Eventually;
+                k.strong = true;
+                break;
+            case W::Until: k.op = O::Until; break;
+            case W::Suntil:
+                k.op = O::Until;
+                k.strong = true;
+                break;
+            case W::Untilw:
+                k.op = O::Until;
+                k.with = true;
+                break;
+            case W::Suntilw:
+                k.op = O::Until;
+                k.with = k.strong = true;
+                break;
+            case W::Accept: k.op = O::AcceptOn; break;
+            case W::Reject: k.op = O::RejectOn; break;
+            default: return std::nullopt;
+        }
+        nodes.push_back(k);
+    }
+    return nodes;
+}
+
 bool bindProperty(Frame& frame, const sir::Instr& site) {
     const auto& ops = site.operands;
     kernel::PropertyBinding binding;
     binding.clock = kernelSlot(ops[1].asSlot());
-    binding.next = ops[4].text == "next";
     binding.predicates = static_cast<std::uint32_t>(ops.size() - 8);
+    const auto program = sir::parsePropertyProgram(ops[4].text, binding.predicates);
+    if (!program) return false;
+    auto nodes = propertyProgram(*program);
+    if (!nodes) return false;
+    binding.program = std::move(*nodes);
+    binding.matches = program->sequence;
+    binding.name = d_.processes[frame.process.index()].name;
     binding.disable = ops[5].kind == Operand::Kind::Subroutine;
     binding.passAction = ops[6].kind == Operand::Kind::Subroutine;
     binding.failAction = ops[7].kind == Operand::Kind::Subroutine;
@@ -52,8 +145,12 @@ bool bindProperty(Frame& frame, const sir::Instr& site) {
             if (i == 5)
                 binding.disableInputs.push_back(kernelSlot(read.slot));
             else {
-                const auto row =
-                    std::ranges::find(d_.sampledInputs, read.slot, &sir::SampledInput::current);
+                const auto row = std::ranges::find_if(d_.sampledInputs, [&](const auto& sample) {
+                    return sample.current == read.slot ||
+                           (sample.clock && (sample.clock->previous == read.slot ||
+                                             std::ranges::contains(sample.clock->earlier,
+                                                                   read.slot)));
+                });
                 if (row == d_.sampledInputs.end()) return false;
                 binding.sampledInputs.push_back(kernelSlot(row->source.slot));
             }

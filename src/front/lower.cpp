@@ -1997,8 +1997,10 @@ void Lowerer::lowerScope(const ast::Scope& scope, const std::string& prefix) {
             case ast::SymbolKind::InterfacePort:     // names through it reach the interface
             case ast::SymbolKind::Modport:           // a view of the interface's members (25.5)
             case ast::SymbolKind::AnonymousProgram:  // declarations retain their enclosing scope
-            case ast::SymbolKind::StatementBlock: continue;  // scopes inside procedures
-            case ast::SymbolKind::Subroutine:                // lowered when first called
+            case ast::SymbolKind::StatementBlock:    // scopes inside procedures
+            case ast::SymbolKind::Sequence:          // expanded where instanced (16.8)
+            case ast::SymbolKind::Property: continue;  // expanded where instanced (16.12)
+            case ast::SymbolKind::Subroutine:          // lowered when first called
                 reportDpiImport(member);
                 continue;
             case ast::SymbolKind::Net: {

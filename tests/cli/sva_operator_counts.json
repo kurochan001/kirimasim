@@ -1,0 +1,2852 @@
+{
+ "sva_operator_prop_accept_on_imp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 3,
+  "pending": 0,
+  "program": "(accept 2 (ovl (b 0) (weak (b 1))))",
+  "successes": 4,
+  "vacuous": 25
+ },
+ "sva_operator_prop_accept_on_imp_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 4,
+  "pending": 0,
+  "program": "(accept 2 (ovl (b 0) (weak (b 1))))",
+  "successes": 4,
+  "vacuous": 21
+ },
+ "sva_operator_prop_accept_on_nimp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 0,
+  "program": "(accept 2 (novl (b 0) (weak (delay 1 1 (rep 0 1 true) (b 1)))))",
+  "successes": 1,
+  "vacuous": 31
+ },
+ "sva_operator_prop_accept_on_nimp_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 0,
+  "pending": 0,
+  "program": "(accept 2 (novl (b 0) (weak (delay 1 1 (rep 0 1 true) (b 1)))))",
+  "successes": 0,
+  "vacuous": 29
+ },
+ "sva_operator_prop_accept_on_seq_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 4,
+  "pending": 1,
+  "program": "(accept 2 (weak (delay 1 1 (b 0) (b 1))))",
+  "successes": 3,
+  "vacuous": 24
+ },
+ "sva_operator_prop_accept_on_seq_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 11,
+  "pending": 0,
+  "program": "(accept 2 (weak (delay 1 1 (b 0) (b 1))))",
+  "successes": 1,
+  "vacuous": 17
+ },
+ "sva_operator_prop_always_imp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 32,
+  "pending": 0,
+  "program": "(always 0 $ (ovl (b 0) (weak (b 1))))",
+  "successes": 0,
+  "vacuous": 0
+ },
+ "sva_operator_prop_always_imp_assert_disable": {
+  "attempts": 32,
+  "disabled": 4,
+  "failures": 27,
+  "pending": 1,
+  "program": "(always 0 $ (ovl (b 0) (weak (b 1))))",
+  "successes": 0,
+  "vacuous": 0
+ },
+ "sva_operator_prop_always_nimp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 21,
+  "pending": 11,
+  "program": "(always 0 $ (novl (b 0) (weak (delay 1 1 (rep 0 1 true) (b 1)))))",
+  "successes": 0,
+  "vacuous": 0
+ },
+ "sva_operator_prop_always_nimp_assert_disable": {
+  "attempts": 32,
+  "disabled": 23,
+  "failures": 3,
+  "pending": 6,
+  "program": "(always 0 $ (novl (b 0) (weak (delay 1 1 (rep 0 1 true) (b 1)))))",
+  "successes": 0,
+  "vacuous": 0
+ },
+ "sva_operator_prop_always_range_imp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 9,
+  "pending": 3,
+  "program": "(always 1 3 (ovl (b 0) (weak (b 1))))",
+  "successes": 19,
+  "vacuous": 1
+ },
+ "sva_operator_prop_always_range_imp_assert_disable": {
+  "attempts": 32,
+  "disabled": 9,
+  "failures": 16,
+  "pending": 3,
+  "program": "(always 1 3 (ovl (b 0) (weak (b 1))))",
+  "successes": 4,
+  "vacuous": 0
+ },
+ "sva_operator_prop_always_range_imp_cover": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 11,
+  "pending": 2,
+  "program": "(always 1 3 (ovl (b 0) (strong (b 1))))",
+  "successes": 17,
+  "vacuous": 2
+ },
+ "sva_operator_prop_always_range_imp_cover_disable": {
+  "attempts": 32,
+  "disabled": 8,
+  "failures": 13,
+  "pending": 1,
+  "program": "(always 1 3 (ovl (b 0) (strong (b 1))))",
+  "successes": 5,
+  "vacuous": 5
+ },
+ "sva_operator_prop_always_range_nimp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 7,
+  "pending": 5,
+  "program": "(always 1 3 (novl (b 0) (weak (delay 1 1 (rep 0 1 true) (b 1)))))",
+  "successes": 13,
+  "vacuous": 7
+ },
+ "sva_operator_prop_always_range_nimp_assert_disable": {
+  "attempts": 32,
+  "disabled": 9,
+  "failures": 3,
+  "pending": 4,
+  "program": "(always 1 3 (novl (b 0) (weak (delay 1 1 (rep 0 1 true) (b 1)))))",
+  "successes": 7,
+  "vacuous": 9
+ },
+ "sva_operator_prop_always_range_nimp_cover": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 3,
+  "pending": 3,
+  "program": "(always 1 3 (novl (b 0) (strong (delay 1 1 (rep 0 1 true) (b 1)))))",
+  "successes": 21,
+  "vacuous": 5
+ },
+ "sva_operator_prop_always_range_nimp_cover_disable": {
+  "attempts": 32,
+  "disabled": 14,
+  "failures": 10,
+  "pending": 4,
+  "program": "(always 1 3 (novl (b 0) (strong (delay 1 1 (rep 0 1 true) (b 1)))))",
+  "successes": 4,
+  "vacuous": 0
+ },
+ "sva_operator_prop_always_range_seq_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 30,
+  "pending": 1,
+  "program": "(always 1 3 (weak (delay 1 1 (b 0) (b 1))))",
+  "successes": 1,
+  "vacuous": 0
+ },
+ "sva_operator_prop_always_range_seq_assert_disable": {
+  "attempts": 32,
+  "disabled": 7,
+  "failures": 21,
+  "pending": 3,
+  "program": "(always 1 3 (weak (delay 1 1 (b 0) (b 1))))",
+  "successes": 1,
+  "vacuous": 0
+ },
+ "sva_operator_prop_always_range_seq_cover": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 29,
+  "pending": 1,
+  "program": "(always 1 3 (strong (delay 1 1 (b 0) (b 1))))",
+  "successes": 2,
+  "vacuous": 0
+ },
+ "sva_operator_prop_always_range_seq_cover_disable": {
+  "attempts": 32,
+  "disabled": 9,
+  "failures": 21,
+  "pending": 2,
+  "program": "(always 1 3 (strong (delay 1 1 (b 0) (b 1))))",
+  "successes": 0,
+  "vacuous": 0
+ },
+ "sva_operator_prop_always_seq_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 31,
+  "pending": 1,
+  "program": "(always 0 $ (weak (delay 1 1 (b 0) (b 1))))",
+  "successes": 0,
+  "vacuous": 0
+ },
+ "sva_operator_prop_always_seq_assert_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 27,
+  "pending": 0,
+  "program": "(always 0 $ (weak (delay 1 1 (b 0) (b 1))))",
+  "successes": 0,
+  "vacuous": 0
+ },
+ "sva_operator_prop_and_imp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 12,
+  "pending": 0,
+  "program": "(pand (ovl (b 0) (weak (b 1))) (ovl (b 2) (weak (b 3))))",
+  "successes": 14,
+  "vacuous": 6
+ },
+ "sva_operator_prop_and_imp_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 14,
+  "pending": 0,
+  "program": "(pand (ovl (b 0) (weak (b 1))) (ovl (b 2) (weak (b 3))))",
+  "successes": 12,
+  "vacuous": 3
+ },
+ "sva_operator_prop_and_nimp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 4,
+  "pending": 2,
+  "program": "(pand (novl (b 0) (weak (delay 1 1 (rep 0 1 true) (b 1)))) (novl (b 2) (weak (delay 1 1 (rep 0 1 true) (b 3)))))",
+  "successes": 21,
+  "vacuous": 5
+ },
+ "sva_operator_prop_and_nimp_assert_disable": {
+  "attempts": 32,
+  "disabled": 6,
+  "failures": 2,
+  "pending": 1,
+  "program": "(pand (novl (b 0) (weak (delay 1 1 (rep 0 1 true) (b 1)))) (novl (b 2) (weak (delay 1 1 (rep 0 1 true) (b 3)))))",
+  "successes": 14,
+  "vacuous": 9
+ },
+ "sva_operator_prop_eventually_imp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 1,
+  "program": "(event 0 2 (ovl (b 0) (weak (b 1))))",
+  "successes": 19,
+  "vacuous": 12
+ },
+ "sva_operator_prop_eventually_imp_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 3,
+  "pending": 0,
+  "program": "(event 0 2 (ovl (b 0) (weak (b 1))))",
+  "successes": 11,
+  "vacuous": 15
+ },
+ "sva_operator_prop_eventually_nimp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 2,
+  "program": "(event 0 2 (novl (b 0) (weak (delay 1 1 (rep 0 1 true) (b 1)))))",
+  "successes": 17,
+  "vacuous": 13
+ },
+ "sva_operator_prop_eventually_nimp_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 1,
+  "pending": 2,
+  "program": "(event 0 2 (novl (b 0) (weak (delay 1 1 (rep 0 1 true) (b 1)))))",
+  "successes": 10,
+  "vacuous": 16
+ },
+ "sva_operator_prop_eventually_seq_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 10,
+  "pending": 1,
+  "program": "(event 0 2 (weak (delay 1 1 (b 0) (b 1))))",
+  "successes": 21,
+  "vacuous": 0
+ },
+ "sva_operator_prop_eventually_seq_assert_disable": {
+  "attempts": 32,
+  "disabled": 6,
+  "failures": 4,
+  "pending": 3,
+  "program": "(event 0 2 (weak (delay 1 1 (b 0) (b 1))))",
+  "successes": 19,
+  "vacuous": 0
+ },
+ "sva_operator_prop_followed_bool_seq_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 25,
+  "pending": 0,
+  "program": "(fol (b 0) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 7,
+  "vacuous": 0
+ },
+ "sva_operator_prop_followed_bool_seq_assert_disable": {
+  "attempts": 32,
+  "disabled": 4,
+  "failures": 22,
+  "pending": 1,
+  "program": "(fol (b 0) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 5,
+  "vacuous": 0
+ },
+ "sva_operator_prop_followed_fixed_imp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 24,
+  "pending": 1,
+  "program": "(fol (delay 1 1 (b 0) (b 1)) (ovl (b 2) (weak (b 3))))",
+  "successes": 4,
+  "vacuous": 3
+ },
+ "sva_operator_prop_followed_fixed_imp_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 19,
+  "pending": 0,
+  "program": "(fol (delay 1 1 (b 0) (b 1)) (ovl (b 2) (weak (b 3))))",
+  "successes": 4,
+  "vacuous": 6
+ },
+ "sva_operator_prop_followed_range_seq_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 22,
+  "pending": 3,
+  "program": "(fol (delay 1 2 (b 0) (b 1)) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 7,
+  "vacuous": 0
+ },
+ "sva_operator_prop_followed_range_seq_assert_disable": {
+  "attempts": 32,
+  "disabled": 6,
+  "failures": 23,
+  "pending": 2,
+  "program": "(fol (delay 1 2 (b 0) (b 1)) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 1,
+  "vacuous": 0
+ },
+ "sva_operator_prop_if_else_imp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 2,
+  "pending": 0,
+  "program": "(ifelse 2 (ovl (b 0) (weak (b 1))) (ovl (b 2) (weak (b 3))))",
+  "successes": 5,
+  "vacuous": 25
+ },
+ "sva_operator_prop_if_else_imp_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 3,
+  "pending": 0,
+  "program": "(ifelse 2 (ovl (b 0) (weak (b 1))) (ovl (b 2) (weak (b 3))))",
+  "successes": 6,
+  "vacuous": 20
+ },
+ "sva_operator_prop_if_else_nimp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 1,
+  "pending": 0,
+  "program": "(ifelse 2 (novl (b 0) (weak (delay 1 1 (rep 0 1 true) (b 1)))) (novl (b 2) (weak (delay 1 1 (rep 0 1 true) (b 3)))))",
+  "successes": 12,
+  "vacuous": 19
+ },
+ "sva_operator_prop_if_else_nimp_assert_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 3,
+  "pending": 1,
+  "program": "(ifelse 2 (novl (b 0) (weak (delay 1 1 (rep 0 1 true) (b 1)))) (novl (b 2) (weak (delay 1 1 (rep 0 1 true) (b 3)))))",
+  "successes": 5,
+  "vacuous": 18
+ },
+ "sva_operator_prop_if_else_seq_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 24,
+  "pending": 0,
+  "program": "(ifelse 2 (weak (delay 1 1 (b 0) (b 1))) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 8,
+  "vacuous": 0
+ },
+ "sva_operator_prop_if_else_seq_assert_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 23,
+  "pending": 0,
+  "program": "(ifelse 2 (weak (delay 1 1 (b 0) (b 1))) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 4,
+  "vacuous": 0
+ },
+ "sva_operator_prop_if_imp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 9,
+  "pending": 0,
+  "program": "(if 2 (ovl (b 0) (weak (b 1))))",
+  "successes": 1,
+  "vacuous": 22
+ },
+ "sva_operator_prop_if_imp_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 4,
+  "pending": 0,
+  "program": "(if 2 (ovl (b 0) (weak (b 1))))",
+  "successes": 6,
+  "vacuous": 19
+ },
+ "sva_operator_prop_if_seq_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 16,
+  "pending": 1,
+  "program": "(if 2 (weak (delay 1 1 (b 0) (b 1))))",
+  "successes": 1,
+  "vacuous": 14
+ },
+ "sva_operator_prop_if_seq_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 11,
+  "pending": 0,
+  "program": "(if 2 (weak (delay 1 1 (b 0) (b 1))))",
+  "successes": 6,
+  "vacuous": 12
+ },
+ "sva_operator_prop_iff_imp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 12,
+  "pending": 0,
+  "program": "(iff (ovl (b 0) (weak (b 1))) (ovl (b 2) (weak (b 3))))",
+  "successes": 16,
+  "vacuous": 4
+ },
+ "sva_operator_prop_iff_imp_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 7,
+  "pending": 0,
+  "program": "(iff (ovl (b 0) (weak (b 1))) (ovl (b 2) (weak (b 3))))",
+  "successes": 17,
+  "vacuous": 5
+ },
+ "sva_operator_prop_iff_seq_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 11,
+  "pending": 1,
+  "program": "(iff (weak (delay 1 1 (b 0) (b 1))) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 20,
+  "vacuous": 0
+ },
+ "sva_operator_prop_iff_seq_assert_disable": {
+  "attempts": 32,
+  "disabled": 6,
+  "failures": 8,
+  "pending": 1,
+  "program": "(iff (weak (delay 1 1 (b 0) (b 1))) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 17,
+  "vacuous": 0
+ },
+ "sva_operator_prop_implies_imp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 6,
+  "pending": 0,
+  "program": "(implies (ovl (b 0) (weak (b 1))) (ovl (b 2) (weak (b 3))))",
+  "successes": 2,
+  "vacuous": 24
+ },
+ "sva_operator_prop_implies_imp_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 4,
+  "pending": 0,
+  "program": "(implies (ovl (b 0) (weak (b 1))) (ovl (b 2) (weak (b 3))))",
+  "successes": 3,
+  "vacuous": 22
+ },
+ "sva_operator_prop_implies_nimp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 2,
+  "pending": 1,
+  "program": "(implies (novl (b 0) (weak (delay 1 1 (rep 0 1 true) (b 1)))) (novl (b 2) (weak (delay 1 1 (rep 0 1 true) (b 3)))))",
+  "successes": 4,
+  "vacuous": 25
+ },
+ "sva_operator_prop_implies_nimp_assert_disable": {
+  "attempts": 32,
+  "disabled": 6,
+  "failures": 0,
+  "pending": 0,
+  "program": "(implies (novl (b 0) (weak (delay 1 1 (rep 0 1 true) (b 1)))) (novl (b 2) (weak (delay 1 1 (rep 0 1 true) (b 3)))))",
+  "successes": 3,
+  "vacuous": 23
+ },
+ "sva_operator_prop_implies_seq_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 7,
+  "pending": 1,
+  "program": "(implies (weak (delay 1 1 (b 0) (b 1))) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 2,
+  "vacuous": 22
+ },
+ "sva_operator_prop_implies_seq_assert_disable": {
+  "attempts": 32,
+  "disabled": 4,
+  "failures": 6,
+  "pending": 0,
+  "program": "(implies (weak (delay 1 1 (b 0) (b 1))) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 4,
+  "vacuous": 18
+ },
+ "sva_operator_prop_nexttime_imp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 8,
+  "pending": 1,
+  "program": "(next 1 (ovl (b 0) (weak (b 1))))",
+  "successes": 8,
+  "vacuous": 15
+ },
+ "sva_operator_prop_nexttime_imp_assert_disable": {
+  "attempts": 32,
+  "disabled": 6,
+  "failures": 5,
+  "pending": 1,
+  "program": "(next 1 (ovl (b 0) (weak (b 1))))",
+  "successes": 5,
+  "vacuous": 15
+ },
+ "sva_operator_prop_nexttime_seq_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 22,
+  "pending": 2,
+  "program": "(next 1 (weak (delay 1 1 (b 0) (b 1))))",
+  "successes": 8,
+  "vacuous": 0
+ },
+ "sva_operator_prop_nexttime_seq_assert_disable": {
+  "attempts": 32,
+  "disabled": 7,
+  "failures": 20,
+  "pending": 1,
+  "program": "(next 1 (weak (delay 1 1 (b 0) (b 1))))",
+  "successes": 4,
+  "vacuous": 0
+ },
+ "sva_operator_prop_nonoverlap_bool_seq_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 15,
+  "pending": 0,
+  "program": "(novl (b 0) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 3,
+  "vacuous": 14
+ },
+ "sva_operator_prop_nonoverlap_bool_seq_assert_disable": {
+  "attempts": 32,
+  "disabled": 6,
+  "failures": 8,
+  "pending": 1,
+  "program": "(novl (b 0) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 1,
+  "vacuous": 16
+ },
+ "sva_operator_prop_nonoverlap_empty_seq_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 15,
+  "pending": 1,
+  "program": "(novl (delay 1 1 (rep 0 1 (b 0)) (b 1)) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 4,
+  "vacuous": 12
+ },
+ "sva_operator_prop_nonoverlap_empty_seq_assert_disable": {
+  "attempts": 32,
+  "disabled": 10,
+  "failures": 8,
+  "pending": 2,
+  "program": "(novl (delay 1 1 (rep 0 1 (b 0)) (b 1)) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 2,
+  "vacuous": 10
+ },
+ "sva_operator_prop_nonoverlap_fixed_imp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 2,
+  "pending": 1,
+  "program": "(novl (delay 1 1 (b 0) (b 1)) (ovl (b 2) (weak (b 3))))",
+  "successes": 1,
+  "vacuous": 28
+ },
+ "sva_operator_prop_nonoverlap_fixed_imp_assert_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 1,
+  "pending": 1,
+  "program": "(novl (delay 1 1 (b 0) (b 1)) (ovl (b 2) (weak (b 3))))",
+  "successes": 3,
+  "vacuous": 22
+ },
+ "sva_operator_prop_nonoverlap_followed_bool_seq_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 25,
+  "pending": 1,
+  "program": "(nfol (b 0) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 6,
+  "vacuous": 0
+ },
+ "sva_operator_prop_nonoverlap_followed_bool_seq_assert_disable": {
+  "attempts": 32,
+  "disabled": 6,
+  "failures": 18,
+  "pending": 2,
+  "program": "(nfol (b 0) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 6,
+  "vacuous": 0
+ },
+ "sva_operator_prop_nonoverlap_followed_empty_imp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 17,
+  "pending": 2,
+  "program": "(nfol (delay 1 1 (rep 0 1 (b 0)) (b 1)) (ovl (b 2) (weak (b 3))))",
+  "successes": 8,
+  "vacuous": 5
+ },
+ "sva_operator_prop_nonoverlap_followed_empty_imp_assert_disable": {
+  "attempts": 32,
+  "disabled": 6,
+  "failures": 14,
+  "pending": 1,
+  "program": "(nfol (delay 1 1 (rep 0 1 (b 0)) (b 1)) (ovl (b 2) (weak (b 3))))",
+  "successes": 4,
+  "vacuous": 7
+ },
+ "sva_operator_prop_nonoverlap_followed_fixed_seq_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 28,
+  "pending": 1,
+  "program": "(nfol (delay 1 1 (b 0) (b 1)) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 3,
+  "vacuous": 0
+ },
+ "sva_operator_prop_nonoverlap_followed_fixed_seq_assert_disable": {
+  "attempts": 32,
+  "disabled": 7,
+  "failures": 23,
+  "pending": 0,
+  "program": "(nfol (delay 1 1 (b 0) (b 1)) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 2,
+  "vacuous": 0
+ },
+ "sva_operator_prop_nonoverlap_maybe_seq_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 28,
+  "pending": 1,
+  "program": "(novl (rep 0 1 (b 0)) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 3,
+  "vacuous": 0
+ },
+ "sva_operator_prop_nonoverlap_maybe_seq_assert_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 24,
+  "pending": 1,
+  "program": "(novl (rep 0 1 (b 0)) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 2,
+  "vacuous": 0
+ },
+ "sva_operator_prop_not_imp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 26,
+  "pending": 0,
+  "program": "(not (ovl (b 0) (weak (b 1))))",
+  "successes": 6,
+  "vacuous": 0
+ },
+ "sva_operator_prop_not_imp_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 22,
+  "pending": 0,
+  "program": "(not (ovl (b 0) (weak (b 1))))",
+  "successes": 7,
+  "vacuous": 0
+ },
+ "sva_operator_prop_not_nimp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 30,
+  "pending": 0,
+  "program": "(not (novl (b 0) (weak (delay 1 1 (rep 0 1 true) (b 1)))))",
+  "successes": 2,
+  "vacuous": 0
+ },
+ "sva_operator_prop_not_nimp_assert_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 24,
+  "pending": 0,
+  "program": "(not (novl (b 0) (weak (delay 1 1 (rep 0 1 true) (b 1)))))",
+  "successes": 3,
+  "vacuous": 0
+ },
+ "sva_operator_prop_not_seq_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 10,
+  "pending": 1,
+  "program": "(not (weak (delay 1 1 (b 0) (b 1))))",
+  "successes": 21,
+  "vacuous": 0
+ },
+ "sva_operator_prop_not_seq_assert_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 11,
+  "pending": 0,
+  "program": "(not (weak (delay 1 1 (b 0) (b 1))))",
+  "successes": 16,
+  "vacuous": 0
+ },
+ "sva_operator_prop_or_imp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 1,
+  "pending": 0,
+  "program": "(por (ovl (b 0) (weak (b 1))) (ovl (b 2) (weak (b 3))))",
+  "successes": 22,
+  "vacuous": 9
+ },
+ "sva_operator_prop_or_imp_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 1,
+  "pending": 0,
+  "program": "(por (ovl (b 0) (weak (b 1))) (ovl (b 2) (weak (b 3))))",
+  "successes": 21,
+  "vacuous": 7
+ },
+ "sva_operator_prop_or_nimp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 1,
+  "pending": 1,
+  "program": "(por (novl (b 0) (weak (delay 1 1 (rep 0 1 true) (b 1)))) (novl (b 2) (weak (delay 1 1 (rep 0 1 true) (b 3)))))",
+  "successes": 12,
+  "vacuous": 18
+ },
+ "sva_operator_prop_or_nimp_assert_disable": {
+  "attempts": 32,
+  "disabled": 4,
+  "failures": 1,
+  "pending": 0,
+  "program": "(por (novl (b 0) (weak (delay 1 1 (rep 0 1 true) (b 1)))) (novl (b 2) (weak (delay 1 1 (rep 0 1 true) (b 3)))))",
+  "successes": 5,
+  "vacuous": 22
+ },
+ "sva_operator_prop_overlap_bool_nimp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 0,
+  "program": "(ovl (b 0) (novl (b 2) (weak (delay 1 1 (rep 0 1 true) (b 3)))))",
+  "successes": 3,
+  "vacuous": 29
+ },
+ "sva_operator_prop_overlap_bool_nimp_assert_disable": {
+  "attempts": 32,
+  "disabled": 4,
+  "failures": 1,
+  "pending": 1,
+  "program": "(ovl (b 0) (novl (b 2) (weak (delay 1 1 (rep 0 1 true) (b 3)))))",
+  "successes": 8,
+  "vacuous": 18
+ },
+ "sva_operator_prop_overlap_bool_nimp_cover": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 2,
+  "pending": 0,
+  "program": "(ovl (b 0) (novl (b 2) (strong (delay 1 1 (rep 0 1 true) (b 3)))))",
+  "successes": 9,
+  "vacuous": 21
+ },
+ "sva_operator_prop_overlap_bool_nimp_cover_disable": {
+  "attempts": 32,
+  "disabled": 4,
+  "failures": 4,
+  "pending": 0,
+  "program": "(ovl (b 0) (novl (b 2) (strong (delay 1 1 (rep 0 1 true) (b 3)))))",
+  "successes": 1,
+  "vacuous": 23
+ },
+ "sva_operator_prop_overlap_bool_seq_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 7,
+  "pending": 0,
+  "program": "(ovl (b 0) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 5,
+  "vacuous": 20
+ },
+ "sva_operator_prop_overlap_bool_seq_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 12,
+  "pending": 0,
+  "program": "(ovl (b 0) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 3,
+  "vacuous": 14
+ },
+ "sva_operator_prop_overlap_bool_seq_cover": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 10,
+  "pending": 0,
+  "program": "(ovl (b 0) (strong (delay 1 1 (b 2) (b 3))))",
+  "successes": 7,
+  "vacuous": 15
+ },
+ "sva_operator_prop_overlap_bool_seq_cover_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 14,
+  "pending": 0,
+  "program": "(ovl (b 0) (strong (delay 1 1 (b 2) (b 3))))",
+  "successes": 3,
+  "vacuous": 12
+ },
+ "sva_operator_prop_overlap_fixed_seq_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 7,
+  "pending": 0,
+  "program": "(ovl (delay 1 1 (b 0) (b 1)) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 2,
+  "vacuous": 23
+ },
+ "sva_operator_prop_overlap_fixed_seq_assert_disable": {
+  "attempts": 32,
+  "disabled": 6,
+  "failures": 5,
+  "pending": 0,
+  "program": "(ovl (delay 1 1 (b 0) (b 1)) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 2,
+  "vacuous": 19
+ },
+ "sva_operator_prop_overlap_fixed_seq_cover": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 8,
+  "pending": 0,
+  "program": "(ovl (delay 1 1 (b 0) (b 1)) (strong (delay 1 1 (b 2) (b 3))))",
+  "successes": 3,
+  "vacuous": 21
+ },
+ "sva_operator_prop_overlap_fixed_seq_cover_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 7,
+  "pending": 0,
+  "program": "(ovl (delay 1 1 (b 0) (b 1)) (strong (delay 1 1 (b 2) (b 3))))",
+  "successes": 3,
+  "vacuous": 17
+ },
+ "sva_operator_prop_overlap_maybe_seq_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 16,
+  "pending": 0,
+  "program": "(ovl (rep 0 1 (b 0)) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 7,
+  "vacuous": 9
+ },
+ "sva_operator_prop_overlap_maybe_seq_assert_disable": {
+  "attempts": 32,
+  "disabled": 4,
+  "failures": 7,
+  "pending": 1,
+  "program": "(ovl (rep 0 1 (b 0)) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 6,
+  "vacuous": 14
+ },
+ "sva_operator_prop_overlap_maybe_seq_cover": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 13,
+  "pending": 0,
+  "program": "(ovl (rep 0 1 (b 0)) (strong (delay 1 1 (b 2) (b 3))))",
+  "successes": 3,
+  "vacuous": 16
+ },
+ "sva_operator_prop_overlap_maybe_seq_cover_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 10,
+  "pending": 0,
+  "program": "(ovl (rep 0 1 (b 0)) (strong (delay 1 1 (b 2) (b 3))))",
+  "successes": 2,
+  "vacuous": 15
+ },
+ "sva_operator_prop_overlap_range_imp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 4,
+  "pending": 1,
+  "program": "(ovl (delay 1 2 (b 0) (b 1)) (ovl (b 2) (weak (b 3))))",
+  "successes": 2,
+  "vacuous": 25
+ },
+ "sva_operator_prop_overlap_range_imp_assert_disable": {
+  "attempts": 32,
+  "disabled": 6,
+  "failures": 2,
+  "pending": 1,
+  "program": "(ovl (delay 1 2 (b 0) (b 1)) (ovl (b 2) (weak (b 3))))",
+  "successes": 3,
+  "vacuous": 20
+ },
+ "sva_operator_prop_overlap_range_imp_cover": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 6,
+  "pending": 1,
+  "program": "(ovl (delay 1 2 (b 0) (b 1)) (ovl (b 2) (strong (b 3))))",
+  "successes": 3,
+  "vacuous": 22
+ },
+ "sva_operator_prop_overlap_range_imp_cover_disable": {
+  "attempts": 32,
+  "disabled": 6,
+  "failures": 2,
+  "pending": 1,
+  "program": "(ovl (delay 1 2 (b 0) (b 1)) (ovl (b 2) (strong (b 3))))",
+  "successes": 5,
+  "vacuous": 18
+ },
+ "sva_operator_prop_overlap_range_seq_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 9,
+  "pending": 1,
+  "program": "(ovl (delay 1 2 (b 0) (b 1)) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 8,
+  "vacuous": 14
+ },
+ "sva_operator_prop_overlap_range_seq_assert_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 5,
+  "pending": 0,
+  "program": "(ovl (delay 1 2 (b 0) (b 1)) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 5,
+  "vacuous": 17
+ },
+ "sva_operator_prop_overlap_range_seq_cover": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 12,
+  "pending": 2,
+  "program": "(ovl (delay 1 2 (b 0) (b 1)) (strong (delay 1 1 (b 2) (b 3))))",
+  "successes": 2,
+  "vacuous": 16
+ },
+ "sva_operator_prop_overlap_range_seq_cover_disable": {
+  "attempts": 32,
+  "disabled": 6,
+  "failures": 9,
+  "pending": 1,
+  "program": "(ovl (delay 1 2 (b 0) (b 1)) (strong (delay 1 1 (b 2) (b 3))))",
+  "successes": 2,
+  "vacuous": 14
+ },
+ "sva_operator_prop_reject_on_imp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 23,
+  "pending": 0,
+  "program": "(reject 2 (ovl (b 0) (weak (b 1))))",
+  "successes": 5,
+  "vacuous": 4
+ },
+ "sva_operator_prop_reject_on_imp_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 14,
+  "pending": 0,
+  "program": "(reject 2 (ovl (b 0) (weak (b 1))))",
+  "successes": 4,
+  "vacuous": 11
+ },
+ "sva_operator_prop_reject_on_nimp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 27,
+  "pending": 0,
+  "program": "(reject 2 (novl (b 0) (weak (delay 1 1 (rep 0 1 true) (b 1)))))",
+  "successes": 1,
+  "vacuous": 4
+ },
+ "sva_operator_prop_reject_on_nimp_assert_disable": {
+  "attempts": 32,
+  "disabled": 4,
+  "failures": 21,
+  "pending": 1,
+  "program": "(reject 2 (novl (b 0) (weak (delay 1 1 (rep 0 1 true) (b 1)))))",
+  "successes": 3,
+  "vacuous": 3
+ },
+ "sva_operator_prop_reject_on_seq_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 31,
+  "pending": 0,
+  "program": "(reject 2 (weak (delay 1 1 (b 0) (b 1))))",
+  "successes": 1,
+  "vacuous": 0
+ },
+ "sva_operator_prop_reject_on_seq_assert_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 26,
+  "pending": 0,
+  "program": "(reject 2 (weak (delay 1 1 (b 0) (b 1))))",
+  "successes": 1,
+  "vacuous": 0
+ },
+ "sva_operator_prop_s_always_imp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 13,
+  "pending": 2,
+  "program": "(salways 0 2 (ovl (b 0) (weak (b 1))))",
+  "successes": 17,
+  "vacuous": 0
+ },
+ "sva_operator_prop_s_always_imp_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 15,
+  "pending": 2,
+  "program": "(salways 0 2 (ovl (b 0) (weak (b 1))))",
+  "successes": 9,
+  "vacuous": 3
+ },
+ "sva_operator_prop_s_always_seq_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 30,
+  "pending": 2,
+  "program": "(salways 0 2 (weak (delay 1 1 (b 0) (b 1))))",
+  "successes": 0,
+  "vacuous": 0
+ },
+ "sva_operator_prop_s_always_seq_assert_disable": {
+  "attempts": 32,
+  "disabled": 4,
+  "failures": 27,
+  "pending": 1,
+  "program": "(salways 0 2 (weak (delay 1 1 (b 0) (b 1))))",
+  "successes": 0,
+  "vacuous": 0
+ },
+ "sva_operator_prop_s_eventually_imp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 0,
+  "program": "(sevent 0 $ (ovl (b 0) (weak (b 1))))",
+  "successes": 17,
+  "vacuous": 15
+ },
+ "sva_operator_prop_s_eventually_imp_assert_disable": {
+  "attempts": 32,
+  "disabled": 6,
+  "failures": 0,
+  "pending": 0,
+  "program": "(sevent 0 $ (ovl (b 0) (weak (b 1))))",
+  "successes": 11,
+  "vacuous": 15
+ },
+ "sva_operator_prop_s_eventually_imp_cover": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 0,
+  "program": "(sevent 0 $ (ovl (b 0) (strong (b 1))))",
+  "successes": 11,
+  "vacuous": 21
+ },
+ "sva_operator_prop_s_eventually_imp_cover_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 0,
+  "pending": 0,
+  "program": "(sevent 0 $ (ovl (b 0) (strong (b 1))))",
+  "successes": 7,
+  "vacuous": 22
+ },
+ "sva_operator_prop_s_eventually_range_imp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 5,
+  "program": "(sevent 1 $ (ovl (b 0) (weak (b 1))))",
+  "successes": 12,
+  "vacuous": 15
+ },
+ "sva_operator_prop_s_eventually_range_imp_assert_disable": {
+  "attempts": 32,
+  "disabled": 7,
+  "failures": 0,
+  "pending": 3,
+  "program": "(sevent 1 $ (ovl (b 0) (weak (b 1))))",
+  "successes": 9,
+  "vacuous": 13
+ },
+ "sva_operator_prop_s_eventually_range_seq_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 2,
+  "program": "(sevent 1 $ (weak (delay 1 1 (b 0) (b 1))))",
+  "successes": 30,
+  "vacuous": 0
+ },
+ "sva_operator_prop_s_eventually_range_seq_assert_disable": {
+  "attempts": 32,
+  "disabled": 13,
+  "failures": 0,
+  "pending": 4,
+  "program": "(sevent 1 $ (weak (delay 1 1 (b 0) (b 1))))",
+  "successes": 15,
+  "vacuous": 0
+ },
+ "sva_operator_prop_s_eventually_seq_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 5,
+  "program": "(sevent 0 $ (weak (delay 1 1 (b 0) (b 1))))",
+  "successes": 27,
+  "vacuous": 0
+ },
+ "sva_operator_prop_s_eventually_seq_assert_disable": {
+  "attempts": 32,
+  "disabled": 11,
+  "failures": 0,
+  "pending": 1,
+  "program": "(sevent 0 $ (weak (delay 1 1 (b 0) (b 1))))",
+  "successes": 20,
+  "vacuous": 0
+ },
+ "sva_operator_prop_s_eventually_seq_cover": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 3,
+  "program": "(sevent 0 $ (strong (delay 1 1 (b 0) (b 1))))",
+  "successes": 29,
+  "vacuous": 0
+ },
+ "sva_operator_prop_s_eventually_seq_cover_disable": {
+  "attempts": 32,
+  "disabled": 15,
+  "failures": 0,
+  "pending": 2,
+  "program": "(sevent 0 $ (strong (delay 1 1 (b 0) (b 1))))",
+  "successes": 15,
+  "vacuous": 0
+ },
+ "sva_operator_prop_s_nexttime_imp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 4,
+  "pending": 2,
+  "program": "(snext 2 (ovl (b 0) (weak (b 1))))",
+  "successes": 4,
+  "vacuous": 22
+ },
+ "sva_operator_prop_s_nexttime_imp_assert_disable": {
+  "attempts": 32,
+  "disabled": 8,
+  "failures": 6,
+  "pending": 2,
+  "program": "(snext 2 (ovl (b 0) (weak (b 1))))",
+  "successes": 3,
+  "vacuous": 13
+ },
+ "sva_operator_prop_s_nexttime_seq_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 19,
+  "pending": 2,
+  "program": "(snext 2 (weak (delay 1 1 (b 0) (b 1))))",
+  "successes": 11,
+  "vacuous": 0
+ },
+ "sva_operator_prop_s_nexttime_seq_assert_disable": {
+  "attempts": 32,
+  "disabled": 9,
+  "failures": 16,
+  "pending": 2,
+  "program": "(snext 2 (weak (delay 1 1 (b 0) (b 1))))",
+  "successes": 5,
+  "vacuous": 0
+ },
+ "sva_operator_prop_s_until_imp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 5,
+  "pending": 0,
+  "program": "(suntil (ovl (b 0) (weak (b 1))) (ovl (b 2) (weak (b 3))))",
+  "successes": 21,
+  "vacuous": 6
+ },
+ "sva_operator_prop_s_until_imp_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 2,
+  "pending": 0,
+  "program": "(suntil (ovl (b 0) (weak (b 1))) (ovl (b 2) (weak (b 3))))",
+  "successes": 19,
+  "vacuous": 8
+ },
+ "sva_operator_prop_s_until_seq_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 21,
+  "pending": 0,
+  "program": "(suntil (weak (delay 1 1 (b 0) (b 1))) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 11,
+  "vacuous": 0
+ },
+ "sva_operator_prop_s_until_seq_assert_disable": {
+  "attempts": 32,
+  "disabled": 6,
+  "failures": 15,
+  "pending": 1,
+  "program": "(suntil (weak (delay 1 1 (b 0) (b 1))) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 10,
+  "vacuous": 0
+ },
+ "sva_operator_prop_s_until_with_imp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 8,
+  "pending": 0,
+  "program": "(suntilw (ovl (b 0) (weak (b 1))) (ovl (b 2) (weak (b 3))))",
+  "successes": 14,
+  "vacuous": 10
+ },
+ "sva_operator_prop_s_until_with_imp_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 12,
+  "pending": 2,
+  "program": "(suntilw (ovl (b 0) (weak (b 1))) (ovl (b 2) (weak (b 3))))",
+  "successes": 8,
+  "vacuous": 7
+ },
+ "sva_operator_prop_s_until_with_seq_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 28,
+  "pending": 1,
+  "program": "(suntilw (weak (delay 1 1 (b 0) (b 1))) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 3,
+  "vacuous": 0
+ },
+ "sva_operator_prop_s_until_with_seq_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 27,
+  "pending": 1,
+  "program": "(suntilw (weak (delay 1 1 (b 0) (b 1))) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 1,
+  "vacuous": 0
+ },
+ "sva_operator_prop_strong_fixed_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 21,
+  "pending": 0,
+  "program": "(strong (delay 1 1 (b 0) (b 1)))",
+  "successes": 11,
+  "vacuous": 0
+ },
+ "sva_operator_prop_strong_fixed_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 19,
+  "pending": 0,
+  "program": "(strong (delay 1 1 (b 0) (b 1)))",
+  "successes": 10,
+  "vacuous": 0
+ },
+ "sva_operator_prop_strong_fixed_cover": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 25,
+  "pending": 0,
+  "program": "(strong (delay 1 1 (b 0) (b 1)))",
+  "successes": 7,
+  "vacuous": 0
+ },
+ "sva_operator_prop_strong_fixed_cover_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 21,
+  "pending": 0,
+  "program": "(strong (delay 1 1 (b 0) (b 1)))",
+  "successes": 6,
+  "vacuous": 0
+ },
+ "sva_operator_prop_strong_range_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 18,
+  "pending": 1,
+  "program": "(strong (delay 1 2 (b 0) (b 1)))",
+  "successes": 13,
+  "vacuous": 0
+ },
+ "sva_operator_prop_strong_range_assert_disable": {
+  "attempts": 32,
+  "disabled": 7,
+  "failures": 15,
+  "pending": 1,
+  "program": "(strong (delay 1 2 (b 0) (b 1)))",
+  "successes": 9,
+  "vacuous": 0
+ },
+ "sva_operator_prop_strong_range_cover": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 19,
+  "pending": 1,
+  "program": "(strong (delay 1 2 (b 0) (b 1)))",
+  "successes": 12,
+  "vacuous": 0
+ },
+ "sva_operator_prop_strong_range_cover_disable": {
+  "attempts": 32,
+  "disabled": 4,
+  "failures": 16,
+  "pending": 0,
+  "program": "(strong (delay 1 2 (b 0) (b 1)))",
+  "successes": 12,
+  "vacuous": 0
+ },
+ "sva_operator_prop_until_imp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 2,
+  "pending": 0,
+  "program": "(until (ovl (b 0) (weak (b 1))) (ovl (b 2) (weak (b 3))))",
+  "successes": 23,
+  "vacuous": 7
+ },
+ "sva_operator_prop_until_imp_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 1,
+  "pending": 0,
+  "program": "(until (ovl (b 0) (weak (b 1))) (ovl (b 2) (weak (b 3))))",
+  "successes": 22,
+  "vacuous": 6
+ },
+ "sva_operator_prop_until_imp_cover": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 3,
+  "pending": 0,
+  "program": "(until (ovl (b 0) (strong (b 1))) (ovl (b 2) (strong (b 3))))",
+  "successes": 23,
+  "vacuous": 6
+ },
+ "sva_operator_prop_until_imp_cover_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 4,
+  "pending": 0,
+  "program": "(until (ovl (b 0) (strong (b 1))) (ovl (b 2) (strong (b 3))))",
+  "successes": 22,
+  "vacuous": 3
+ },
+ "sva_operator_prop_until_nimp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 2,
+  "program": "(until (novl (b 0) (weak (delay 1 1 (rep 0 1 true) (b 1)))) (novl (b 2) (weak (delay 1 1 (rep 0 1 true) (b 3)))))",
+  "successes": 13,
+  "vacuous": 17
+ },
+ "sva_operator_prop_until_nimp_assert_disable": {
+  "attempts": 32,
+  "disabled": 7,
+  "failures": 2,
+  "pending": 1,
+  "program": "(until (novl (b 0) (weak (delay 1 1 (rep 0 1 true) (b 1)))) (novl (b 2) (weak (delay 1 1 (rep 0 1 true) (b 3)))))",
+  "successes": 10,
+  "vacuous": 12
+ },
+ "sva_operator_prop_until_nimp_cover": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 0,
+  "program": "(until (novl (b 0) (strong (delay 1 1 (rep 0 1 true) (b 1)))) (novl (b 2) (strong (delay 1 1 (rep 0 1 true) (b 3)))))",
+  "successes": 13,
+  "vacuous": 19
+ },
+ "sva_operator_prop_until_nimp_cover_disable": {
+  "attempts": 32,
+  "disabled": 4,
+  "failures": 0,
+  "pending": 0,
+  "program": "(until (novl (b 0) (strong (delay 1 1 (rep 0 1 true) (b 1)))) (novl (b 2) (strong (delay 1 1 (rep 0 1 true) (b 3)))))",
+  "successes": 12,
+  "vacuous": 16
+ },
+ "sva_operator_prop_until_seq_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 22,
+  "pending": 1,
+  "program": "(until (weak (delay 1 1 (b 0) (b 1))) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 9,
+  "vacuous": 0
+ },
+ "sva_operator_prop_until_seq_assert_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 20,
+  "pending": 1,
+  "program": "(until (weak (delay 1 1 (b 0) (b 1))) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 6,
+  "vacuous": 0
+ },
+ "sva_operator_prop_until_seq_cover": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 23,
+  "pending": 0,
+  "program": "(until (strong (delay 1 1 (b 0) (b 1))) (strong (delay 1 1 (b 2) (b 3))))",
+  "successes": 9,
+  "vacuous": 0
+ },
+ "sva_operator_prop_until_seq_cover_disable": {
+  "attempts": 32,
+  "disabled": 7,
+  "failures": 15,
+  "pending": 0,
+  "program": "(until (strong (delay 1 1 (b 0) (b 1))) (strong (delay 1 1 (b 2) (b 3))))",
+  "successes": 10,
+  "vacuous": 0
+ },
+ "sva_operator_prop_until_with_imp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 7,
+  "pending": 0,
+  "program": "(untilw (ovl (b 0) (weak (b 1))) (ovl (b 2) (weak (b 3))))",
+  "successes": 14,
+  "vacuous": 11
+ },
+ "sva_operator_prop_until_with_imp_assert_disable": {
+  "attempts": 32,
+  "disabled": 4,
+  "failures": 5,
+  "pending": 1,
+  "program": "(untilw (ovl (b 0) (weak (b 1))) (ovl (b 2) (weak (b 3))))",
+  "successes": 5,
+  "vacuous": 17
+ },
+ "sva_operator_prop_until_with_nimp_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 6,
+  "pending": 1,
+  "program": "(untilw (novl (b 0) (weak (delay 1 1 (rep 0 1 true) (b 1)))) (novl (b 2) (weak (delay 1 1 (rep 0 1 true) (b 3)))))",
+  "successes": 15,
+  "vacuous": 10
+ },
+ "sva_operator_prop_until_with_nimp_assert_disable": {
+  "attempts": 32,
+  "disabled": 8,
+  "failures": 6,
+  "pending": 1,
+  "program": "(untilw (novl (b 0) (weak (delay 1 1 (rep 0 1 true) (b 1)))) (novl (b 2) (weak (delay 1 1 (rep 0 1 true) (b 3)))))",
+  "successes": 8,
+  "vacuous": 9
+ },
+ "sva_operator_prop_until_with_seq_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 29,
+  "pending": 0,
+  "program": "(untilw (weak (delay 1 1 (b 0) (b 1))) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 3,
+  "vacuous": 0
+ },
+ "sva_operator_prop_until_with_seq_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 26,
+  "pending": 0,
+  "program": "(untilw (weak (delay 1 1 (b 0) (b 1))) (weak (delay 1 1 (b 2) (b 3))))",
+  "successes": 3,
+  "vacuous": 0
+ },
+ "sva_operator_prop_weak_fixed_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 22,
+  "pending": 1,
+  "program": "(weak (delay 1 1 (b 0) (b 1)))",
+  "successes": 9,
+  "vacuous": 0
+ },
+ "sva_operator_prop_weak_fixed_assert_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 18,
+  "pending": 0,
+  "program": "(weak (delay 1 1 (b 0) (b 1)))",
+  "successes": 9,
+  "vacuous": 0
+ },
+ "sva_operator_prop_weak_range_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 19,
+  "pending": 0,
+  "program": "(weak (delay 1 2 (b 0) (b 1)))",
+  "successes": 13,
+  "vacuous": 0
+ },
+ "sva_operator_prop_weak_range_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 14,
+  "pending": 2,
+  "program": "(weak (delay 1 2 (b 0) (b 1)))",
+  "successes": 13,
+  "vacuous": 0
+ },
+ "sva_operator_sampled_past2_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 8,
+  "pending": 0,
+  "program": "(ovl (b 0) (weak (b 4)))",
+  "successes": 12,
+  "vacuous": 12
+ },
+ "sva_operator_sampled_past2_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 8,
+  "pending": 0,
+  "program": "(ovl (b 0) (weak (b 4)))",
+  "successes": 8,
+  "vacuous": 13
+ },
+ "sva_operator_sampled_past_compare_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 6,
+  "pending": 0,
+  "program": "(novl (b 4) (weak (b 5)))",
+  "successes": 11,
+  "vacuous": 15
+ },
+ "sva_operator_sampled_past_compare_assert_disable": {
+  "attempts": 32,
+  "disabled": 4,
+  "failures": 4,
+  "pending": 0,
+  "program": "(novl (b 4) (weak (b 5)))",
+  "successes": 7,
+  "vacuous": 17
+ },
+ "sva_operator_sampled_past_expr_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 7,
+  "pending": 1,
+  "program": "(novl (b 2) (weak (b 4)))",
+  "successes": 10,
+  "vacuous": 14
+ },
+ "sva_operator_sampled_past_expr_assert_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 3,
+  "pending": 1,
+  "program": "(novl (b 2) (weak (b 4)))",
+  "successes": 8,
+  "vacuous": 15
+ },
+ "sva_operator_sampled_rose_fell_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 30,
+  "pending": 0,
+  "program": "(weak (delay 1 1 (b 4) (b 5)))",
+  "successes": 2,
+  "vacuous": 0
+ },
+ "sva_operator_sampled_rose_fell_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 26,
+  "pending": 1,
+  "program": "(weak (delay 1 1 (b 4) (b 5)))",
+  "successes": 2,
+  "vacuous": 0
+ },
+ "sva_operator_sampled_stable_changed_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 4,
+  "pending": 0,
+  "program": "(ovl (b 4) (weak (delay 1 1 (rep 0 1 true) (b 5))))",
+  "successes": 15,
+  "vacuous": 13
+ },
+ "sva_operator_sampled_stable_changed_assert_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 3,
+  "pending": 0,
+  "program": "(ovl (b 4) (weak (delay 1 1 (rep 0 1 true) (b 5))))",
+  "successes": 10,
+  "vacuous": 14
+ },
+ "sva_operator_seq_and_bool_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 24,
+  "pending": 0,
+  "program": "(weak (and (b 0) (b 2)))",
+  "successes": 8,
+  "vacuous": 0
+ },
+ "sva_operator_seq_and_bool_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 23,
+  "pending": 0,
+  "program": "(weak (and (b 0) (b 2)))",
+  "successes": 6,
+  "vacuous": 0
+ },
+ "sva_operator_seq_and_bool_cover": {
+  "attempts": 32,
+  "program": "(and (b 0) (b 2))",
+  "successes": 11
+ },
+ "sva_operator_seq_and_bool_cover_disable": {
+  "attempts": 32,
+  "program": "(and (b 0) (b 2))",
+  "successes": 7
+ },
+ "sva_operator_seq_and_empty_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 24,
+  "pending": 0,
+  "program": "(weak (and (delay 1 1 (rep 0 1 (b 0)) (b 1)) (delay 1 1 (rep 0 1 (b 2)) (b 3))))",
+  "successes": 8,
+  "vacuous": 0
+ },
+ "sva_operator_seq_and_empty_assert_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 10,
+  "pending": 0,
+  "program": "(weak (and (delay 1 1 (rep 0 1 (b 0)) (b 1)) (delay 1 1 (rep 0 1 (b 2)) (b 3))))",
+  "successes": 17,
+  "vacuous": 0
+ },
+ "sva_operator_seq_and_empty_cover": {
+  "attempts": 32,
+  "program": "(and (delay 1 1 (rep 0 1 (b 0)) (b 1)) (delay 1 1 (rep 0 1 (b 2)) (b 3)))",
+  "successes": 14
+ },
+ "sva_operator_seq_and_empty_cover_disable": {
+  "attempts": 32,
+  "program": "(and (delay 1 1 (rep 0 1 (b 0)) (b 1)) (delay 1 1 (rep 0 1 (b 2)) (b 3)))",
+  "successes": 26
+ },
+ "sva_operator_seq_and_fixed_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 31,
+  "pending": 0,
+  "program": "(weak (and (delay 1 1 (b 0) (b 1)) (delay 1 1 (b 2) (b 3))))",
+  "successes": 1,
+  "vacuous": 0
+ },
+ "sva_operator_seq_and_fixed_assert_disable": {
+  "attempts": 32,
+  "disabled": 4,
+  "failures": 24,
+  "pending": 0,
+  "program": "(weak (and (delay 1 1 (b 0) (b 1)) (delay 1 1 (b 2) (b 3))))",
+  "successes": 4,
+  "vacuous": 0
+ },
+ "sva_operator_seq_and_fixed_cover": {
+  "attempts": 32,
+  "program": "(and (delay 1 1 (b 0) (b 1)) (delay 1 1 (b 2) (b 3)))",
+  "successes": 5
+ },
+ "sva_operator_seq_and_fixed_cover_disable": {
+  "attempts": 32,
+  "program": "(and (delay 1 1 (b 0) (b 1)) (delay 1 1 (b 2) (b 3)))",
+  "successes": 2
+ },
+ "sva_operator_seq_and_range_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 21,
+  "pending": 0,
+  "program": "(weak (and (delay 1 2 (b 0) (b 1)) (delay 1 2 (b 2) (b 3))))",
+  "successes": 11,
+  "vacuous": 0
+ },
+ "sva_operator_seq_and_range_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 24,
+  "pending": 0,
+  "program": "(weak (and (delay 1 2 (b 0) (b 1)) (delay 1 2 (b 2) (b 3))))",
+  "successes": 5,
+  "vacuous": 0
+ },
+ "sva_operator_seq_and_range_cover": {
+  "attempts": 32,
+  "program": "(and (delay 1 2 (b 0) (b 1)) (delay 1 2 (b 2) (b 3)))",
+  "successes": 7
+ },
+ "sva_operator_seq_and_range_cover_disable": {
+  "attempts": 32,
+  "program": "(and (delay 1 2 (b 0) (b 1)) (delay 1 2 (b 2) (b 3)))",
+  "successes": 12
+ },
+ "sva_operator_seq_delay2_bool_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 20,
+  "pending": 1,
+  "program": "(weak (delay 2 2 (b 0) (b 2)))",
+  "successes": 11,
+  "vacuous": 0
+ },
+ "sva_operator_seq_delay2_bool_assert_disable": {
+  "attempts": 32,
+  "disabled": 6,
+  "failures": 15,
+  "pending": 2,
+  "program": "(weak (delay 2 2 (b 0) (b 2)))",
+  "successes": 9,
+  "vacuous": 0
+ },
+ "sva_operator_seq_delay2_bool_cover": {
+  "attempts": 32,
+  "program": "(delay 2 2 (b 0) (b 2))",
+  "successes": 6
+ },
+ "sva_operator_seq_delay2_bool_cover_disable": {
+  "attempts": 32,
+  "program": "(delay 2 2 (b 0) (b 2))",
+  "successes": 7
+ },
+ "sva_operator_seq_delay2_range_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 25,
+  "pending": 1,
+  "program": "(weak (delay 2 2 (delay 1 2 (b 0) (b 1)) (delay 1 2 (b 2) (b 3))))",
+  "successes": 6,
+  "vacuous": 0
+ },
+ "sva_operator_seq_delay2_range_assert_disable": {
+  "attempts": 32,
+  "disabled": 7,
+  "failures": 19,
+  "pending": 4,
+  "program": "(weak (delay 2 2 (delay 1 2 (b 0) (b 1)) (delay 1 2 (b 2) (b 3))))",
+  "successes": 2,
+  "vacuous": 0
+ },
+ "sva_operator_seq_delay2_range_cover": {
+  "attempts": 32,
+  "program": "(delay 2 2 (delay 1 2 (b 0) (b 1)) (delay 1 2 (b 2) (b 3)))",
+  "successes": 12
+ },
+ "sva_operator_seq_delay2_range_cover_disable": {
+  "attempts": 32,
+  "program": "(delay 2 2 (delay 1 2 (b 0) (b 1)) (delay 1 2 (b 2) (b 3)))",
+  "successes": 0
+ },
+ "sva_operator_seq_delay_open_bool_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 13,
+  "pending": 3,
+  "program": "(weak (delay 1 $ (b 0) (b 2)))",
+  "successes": 16,
+  "vacuous": 0
+ },
+ "sva_operator_seq_delay_open_bool_assert_disable": {
+  "attempts": 32,
+  "disabled": 7,
+  "failures": 9,
+  "pending": 1,
+  "program": "(weak (delay 1 $ (b 0) (b 2)))",
+  "successes": 15,
+  "vacuous": 0
+ },
+ "sva_operator_seq_delay_open_bool_cover": {
+  "attempts": 32,
+  "program": "(delay 1 $ (b 0) (b 2))",
+  "successes": 121
+ },
+ "sva_operator_seq_delay_open_bool_cover_disable": {
+  "attempts": 32,
+  "program": "(delay 1 $ (b 0) (b 2))",
+  "successes": 28
+ },
+ "sva_operator_seq_delay_open_fixed_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 21,
+  "pending": 0,
+  "program": "(weak (delay 1 $ (delay 1 1 (b 0) (b 1)) (delay 1 1 (b 2) (b 3))))",
+  "successes": 11,
+  "vacuous": 0
+ },
+ "sva_operator_seq_delay_open_fixed_assert_disable": {
+  "attempts": 32,
+  "disabled": 11,
+  "failures": 16,
+  "pending": 1,
+  "program": "(weak (delay 1 $ (delay 1 1 (b 0) (b 1)) (delay 1 1 (b 2) (b 3))))",
+  "successes": 4,
+  "vacuous": 0
+ },
+ "sva_operator_seq_delay_open_fixed_cover": {
+  "attempts": 32,
+  "program": "(delay 1 $ (delay 1 1 (b 0) (b 1)) (delay 1 1 (b 2) (b 3)))",
+  "successes": 18
+ },
+ "sva_operator_seq_delay_open_fixed_cover_disable": {
+  "attempts": 32,
+  "program": "(delay 1 $ (delay 1 1 (b 0) (b 1)) (delay 1 1 (b 2) (b 3)))",
+  "successes": 26
+ },
+ "sva_operator_seq_delay_range_bool_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 18,
+  "pending": 0,
+  "program": "(weak (delay 0 2 (b 0) (b 2)))",
+  "successes": 14,
+  "vacuous": 0
+ },
+ "sva_operator_seq_delay_range_bool_assert_disable": {
+  "attempts": 32,
+  "disabled": 7,
+  "failures": 13,
+  "pending": 0,
+  "program": "(weak (delay 0 2 (b 0) (b 2)))",
+  "successes": 12,
+  "vacuous": 0
+ },
+ "sva_operator_seq_delay_range_bool_cover": {
+  "attempts": 32,
+  "program": "(delay 0 2 (b 0) (b 2))",
+  "successes": 27
+ },
+ "sva_operator_seq_delay_range_bool_cover_disable": {
+  "attempts": 32,
+  "program": "(delay 0 2 (b 0) (b 2))",
+  "successes": 26
+ },
+ "sva_operator_seq_delay_range_empty_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 13,
+  "pending": 0,
+  "program": "(weak (delay 0 2 (delay 1 1 (rep 0 1 (b 0)) (b 1)) (delay 1 1 (rep 0 1 (b 2)) (b 3))))",
+  "successes": 19,
+  "vacuous": 0
+ },
+ "sva_operator_seq_delay_range_empty_assert_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 11,
+  "pending": 1,
+  "program": "(weak (delay 0 2 (delay 1 1 (rep 0 1 (b 0)) (b 1)) (delay 1 1 (rep 0 1 (b 2)) (b 3))))",
+  "successes": 15,
+  "vacuous": 0
+ },
+ "sva_operator_seq_delay_range_empty_cover": {
+  "attempts": 32,
+  "program": "(delay 0 2 (delay 1 1 (rep 0 1 (b 0)) (b 1)) (delay 1 1 (rep 0 1 (b 2)) (b 3)))",
+  "successes": 43
+ },
+ "sva_operator_seq_delay_range_empty_cover_disable": {
+  "attempts": 32,
+  "program": "(delay 0 2 (delay 1 1 (rep 0 1 (b 0)) (b 1)) (delay 1 1 (rep 0 1 (b 2)) (b 3)))",
+  "successes": 37
+ },
+ "sva_operator_seq_delay_range_fixed_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 28,
+  "pending": 0,
+  "program": "(weak (delay 0 2 (delay 1 1 (b 0) (b 1)) (delay 1 1 (b 2) (b 3))))",
+  "successes": 4,
+  "vacuous": 0
+ },
+ "sva_operator_seq_delay_range_fixed_assert_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 21,
+  "pending": 1,
+  "program": "(weak (delay 0 2 (delay 1 1 (b 0) (b 1)) (delay 1 1 (b 2) (b 3))))",
+  "successes": 5,
+  "vacuous": 0
+ },
+ "sva_operator_seq_delay_range_fixed_cover": {
+  "attempts": 32,
+  "program": "(delay 0 2 (delay 1 1 (b 0) (b 1)) (delay 1 1 (b 2) (b 3)))",
+  "successes": 2
+ },
+ "sva_operator_seq_delay_range_fixed_cover_disable": {
+  "attempts": 32,
+  "program": "(delay 0 2 (delay 1 1 (b 0) (b 1)) (delay 1 1 (b 2) (b 3)))",
+  "successes": 2
+ },
+ "sva_operator_seq_first_match_empty_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 8,
+  "pending": 0,
+  "program": "(weak (first (delay 1 1 (rep 0 1 (b 0)) (b 1))))",
+  "successes": 24,
+  "vacuous": 0
+ },
+ "sva_operator_seq_first_match_empty_assert_disable": {
+  "attempts": 32,
+  "disabled": 4,
+  "failures": 3,
+  "pending": 0,
+  "program": "(weak (first (delay 1 1 (rep 0 1 (b 0)) (b 1))))",
+  "successes": 25,
+  "vacuous": 0
+ },
+ "sva_operator_seq_first_match_empty_cover": {
+  "attempts": 32,
+  "program": "(first (delay 1 1 (rep 0 1 (b 0)) (b 1)))",
+  "successes": 21
+ },
+ "sva_operator_seq_first_match_empty_cover_disable": {
+  "attempts": 32,
+  "program": "(first (delay 1 1 (rep 0 1 (b 0)) (b 1)))",
+  "successes": 18
+ },
+ "sva_operator_seq_first_match_range_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 17,
+  "pending": 1,
+  "program": "(weak (first (delay 1 2 (b 0) (b 1))))",
+  "successes": 14,
+  "vacuous": 0
+ },
+ "sva_operator_seq_first_match_range_assert_disable": {
+  "attempts": 32,
+  "disabled": 4,
+  "failures": 16,
+  "pending": 2,
+  "program": "(weak (first (delay 1 2 (b 0) (b 1))))",
+  "successes": 10,
+  "vacuous": 0
+ },
+ "sva_operator_seq_first_match_range_cover": {
+  "attempts": 32,
+  "program": "(first (delay 1 2 (b 0) (b 1)))",
+  "successes": 14
+ },
+ "sva_operator_seq_first_match_range_cover_disable": {
+  "attempts": 32,
+  "program": "(first (delay 1 2 (b 0) (b 1)))",
+  "successes": 10
+ },
+ "sva_operator_seq_fuse_bool_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 28,
+  "pending": 0,
+  "program": "(weak (delay 0 0 (b 0) (b 2)))",
+  "successes": 4,
+  "vacuous": 0
+ },
+ "sva_operator_seq_fuse_bool_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 26,
+  "pending": 0,
+  "program": "(weak (delay 0 0 (b 0) (b 2)))",
+  "successes": 3,
+  "vacuous": 0
+ },
+ "sva_operator_seq_fuse_bool_cover": {
+  "attempts": 32,
+  "program": "(delay 0 0 (b 0) (b 2))",
+  "successes": 8
+ },
+ "sva_operator_seq_fuse_bool_cover_disable": {
+  "attempts": 32,
+  "program": "(delay 0 0 (b 0) (b 2))",
+  "successes": 8
+ },
+ "sva_operator_seq_fuse_empty_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 18,
+  "pending": 0,
+  "program": "(weak (delay 0 0 (delay 1 1 (rep 0 1 (b 0)) (b 1)) (delay 1 1 (rep 0 1 (b 2)) (b 3))))",
+  "successes": 14,
+  "vacuous": 0
+ },
+ "sva_operator_seq_fuse_empty_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 8,
+  "pending": 1,
+  "program": "(weak (delay 0 0 (delay 1 1 (rep 0 1 (b 0)) (b 1)) (delay 1 1 (rep 0 1 (b 2)) (b 3))))",
+  "successes": 20,
+  "vacuous": 0
+ },
+ "sva_operator_seq_fuse_empty_cover": {
+  "attempts": 32,
+  "program": "(delay 0 0 (delay 1 1 (rep 0 1 (b 0)) (b 1)) (delay 1 1 (rep 0 1 (b 2)) (b 3)))",
+  "successes": 20
+ },
+ "sva_operator_seq_fuse_empty_cover_disable": {
+  "attempts": 32,
+  "program": "(delay 0 0 (delay 1 1 (rep 0 1 (b 0)) (b 1)) (delay 1 1 (rep 0 1 (b 2)) (b 3)))",
+  "successes": 27
+ },
+ "sva_operator_seq_fuse_fixed_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 30,
+  "pending": 1,
+  "program": "(weak (delay 0 0 (delay 1 1 (b 0) (b 1)) (delay 1 1 (b 2) (b 3))))",
+  "successes": 1,
+  "vacuous": 0
+ },
+ "sva_operator_seq_fuse_fixed_assert_disable": {
+  "attempts": 32,
+  "disabled": 7,
+  "failures": 24,
+  "pending": 0,
+  "program": "(weak (delay 0 0 (delay 1 1 (b 0) (b 1)) (delay 1 1 (b 2) (b 3))))",
+  "successes": 1,
+  "vacuous": 0
+ },
+ "sva_operator_seq_fuse_fixed_cover": {
+  "attempts": 32,
+  "program": "(delay 0 0 (delay 1 1 (b 0) (b 1)) (delay 1 1 (b 2) (b 3)))",
+  "successes": 2
+ },
+ "sva_operator_seq_fuse_fixed_cover_disable": {
+  "attempts": 32,
+  "program": "(delay 0 0 (delay 1 1 (b 0) (b 1)) (delay 1 1 (b 2) (b 3)))",
+  "successes": 1
+ },
+ "sva_operator_seq_goto_bool_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 2,
+  "pending": 4,
+  "program": "(weak (delay 1 1 (goto 1 2 0) (b 1)))",
+  "successes": 26,
+  "vacuous": 0
+ },
+ "sva_operator_seq_goto_bool_assert_disable": {
+  "attempts": 32,
+  "disabled": 11,
+  "failures": 1,
+  "pending": 2,
+  "program": "(weak (delay 1 1 (goto 1 2 0) (b 1)))",
+  "successes": 18,
+  "vacuous": 0
+ },
+ "sva_operator_seq_goto_bool_cover": {
+  "attempts": 32,
+  "program": "(delay 1 1 (goto 1 2 0) (b 1))",
+  "successes": 18
+ },
+ "sva_operator_seq_goto_bool_cover_disable": {
+  "attempts": 32,
+  "program": "(delay 1 1 (goto 1 2 0) (b 1))",
+  "successes": 25
+ },
+ "sva_operator_seq_goto_exact_bool_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 5,
+  "program": "(weak (goto 2 2 0))",
+  "successes": 27,
+  "vacuous": 0
+ },
+ "sva_operator_seq_goto_exact_bool_assert_disable": {
+  "attempts": 32,
+  "disabled": 13,
+  "failures": 0,
+  "pending": 5,
+  "program": "(weak (goto 2 2 0))",
+  "successes": 14,
+  "vacuous": 0
+ },
+ "sva_operator_seq_goto_exact_bool_cover": {
+  "attempts": 32,
+  "program": "(goto 2 2 0)",
+  "successes": 31
+ },
+ "sva_operator_seq_goto_exact_bool_cover_disable": {
+  "attempts": 32,
+  "program": "(goto 2 2 0)",
+  "successes": 19
+ },
+ "sva_operator_seq_intersect_empty_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 24,
+  "pending": 0,
+  "program": "(weak (isect (delay 1 1 (rep 0 1 (b 0)) (b 1)) (delay 1 1 (rep 0 1 (b 2)) (b 3))))",
+  "successes": 8,
+  "vacuous": 0
+ },
+ "sva_operator_seq_intersect_empty_assert_disable": {
+  "attempts": 32,
+  "disabled": 4,
+  "failures": 15,
+  "pending": 1,
+  "program": "(weak (isect (delay 1 1 (rep 0 1 (b 0)) (b 1)) (delay 1 1 (rep 0 1 (b 2)) (b 3))))",
+  "successes": 12,
+  "vacuous": 0
+ },
+ "sva_operator_seq_intersect_empty_cover": {
+  "attempts": 32,
+  "program": "(isect (delay 1 1 (rep 0 1 (b 0)) (b 1)) (delay 1 1 (rep 0 1 (b 2)) (b 3)))",
+  "successes": 3
+ },
+ "sva_operator_seq_intersect_empty_cover_disable": {
+  "attempts": 32,
+  "program": "(isect (delay 1 1 (rep 0 1 (b 0)) (b 1)) (delay 1 1 (rep 0 1 (b 2)) (b 3)))",
+  "successes": 14
+ },
+ "sva_operator_seq_intersect_fixed_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 31,
+  "pending": 0,
+  "program": "(weak (isect (delay 1 1 (b 0) (b 1)) (delay 1 1 (b 2) (b 3))))",
+  "successes": 1,
+  "vacuous": 0
+ },
+ "sva_operator_seq_intersect_fixed_assert_disable": {
+  "attempts": 32,
+  "disabled": 4,
+  "failures": 27,
+  "pending": 0,
+  "program": "(weak (isect (delay 1 1 (b 0) (b 1)) (delay 1 1 (b 2) (b 3))))",
+  "successes": 1,
+  "vacuous": 0
+ },
+ "sva_operator_seq_intersect_fixed_cover": {
+  "attempts": 32,
+  "program": "(isect (delay 1 1 (b 0) (b 1)) (delay 1 1 (b 2) (b 3)))",
+  "successes": 6
+ },
+ "sva_operator_seq_intersect_fixed_cover_disable": {
+  "attempts": 32,
+  "program": "(isect (delay 1 1 (b 0) (b 1)) (delay 1 1 (b 2) (b 3)))",
+  "successes": 1
+ },
+ "sva_operator_seq_intersect_range_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 30,
+  "pending": 0,
+  "program": "(weak (isect (delay 1 2 (b 0) (b 1)) (delay 1 2 (b 2) (b 3))))",
+  "successes": 2,
+  "vacuous": 0
+ },
+ "sva_operator_seq_intersect_range_assert_disable": {
+  "attempts": 32,
+  "disabled": 6,
+  "failures": 24,
+  "pending": 0,
+  "program": "(weak (isect (delay 1 2 (b 0) (b 1)) (delay 1 2 (b 2) (b 3))))",
+  "successes": 2,
+  "vacuous": 0
+ },
+ "sva_operator_seq_intersect_range_cover": {
+  "attempts": 32,
+  "program": "(isect (delay 1 2 (b 0) (b 1)) (delay 1 2 (b 2) (b 3)))",
+  "successes": 3
+ },
+ "sva_operator_seq_intersect_range_cover_disable": {
+  "attempts": 32,
+  "program": "(isect (delay 1 2 (b 0) (b 1)) (delay 1 2 (b 2) (b 3)))",
+  "successes": 3
+ },
+ "sva_operator_seq_leading_bool_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 4,
+  "pending": 2,
+  "program": "(weak (delay 1 1 (rep 1 2 true) (b 0)))",
+  "successes": 26,
+  "vacuous": 0
+ },
+ "sva_operator_seq_leading_bool_assert_disable": {
+  "attempts": 32,
+  "disabled": 7,
+  "failures": 3,
+  "pending": 1,
+  "program": "(weak (delay 1 1 (rep 1 2 true) (b 0)))",
+  "successes": 21,
+  "vacuous": 0
+ },
+ "sva_operator_seq_leading_bool_cover": {
+  "attempts": 32,
+  "program": "(delay 1 1 (rep 1 2 true) (b 0))",
+  "successes": 38
+ },
+ "sva_operator_seq_leading_bool_cover_disable": {
+  "attempts": 32,
+  "program": "(delay 1 1 (rep 1 2 true) (b 0))",
+  "successes": 22
+ },
+ "sva_operator_seq_leading_range_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 9,
+  "pending": 2,
+  "program": "(weak (delay 1 1 (rep 1 2 true) (delay 1 2 (b 0) (b 1))))",
+  "successes": 21,
+  "vacuous": 0
+ },
+ "sva_operator_seq_leading_range_assert_disable": {
+  "attempts": 32,
+  "disabled": 7,
+  "failures": 4,
+  "pending": 2,
+  "program": "(weak (delay 1 1 (rep 1 2 true) (delay 1 2 (b 0) (b 1))))",
+  "successes": 19,
+  "vacuous": 0
+ },
+ "sva_operator_seq_leading_range_cover": {
+  "attempts": 32,
+  "program": "(delay 1 1 (rep 1 2 true) (delay 1 2 (b 0) (b 1)))",
+  "successes": 41
+ },
+ "sva_operator_seq_leading_range_cover_disable": {
+  "attempts": 32,
+  "program": "(delay 1 1 (rep 1 2 true) (delay 1 2 (b 0) (b 1)))",
+  "successes": 22
+ },
+ "sva_operator_seq_leading_zero_bool_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 4,
+  "pending": 0,
+  "program": "(weak (delay 1 1 (rep 0 1 true) (b 0)))",
+  "successes": 28,
+  "vacuous": 0
+ },
+ "sva_operator_seq_leading_zero_bool_assert_disable": {
+  "attempts": 32,
+  "disabled": 6,
+  "failures": 2,
+  "pending": 0,
+  "program": "(weak (delay 1 1 (rep 0 1 true) (b 0)))",
+  "successes": 24,
+  "vacuous": 0
+ },
+ "sva_operator_seq_leading_zero_bool_cover": {
+  "attempts": 32,
+  "program": "(delay 1 1 (rep 0 1 true) (b 0))",
+  "successes": 35
+ },
+ "sva_operator_seq_leading_zero_bool_cover_disable": {
+  "attempts": 32,
+  "program": "(delay 1 1 (rep 0 1 true) (b 0))",
+  "successes": 28
+ },
+ "sva_operator_seq_leading_zero_empty_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 1,
+  "pending": 2,
+  "program": "(weak (delay 1 1 (rep 0 1 true) (delay 1 1 (rep 0 1 (b 0)) (b 1))))",
+  "successes": 29,
+  "vacuous": 0
+ },
+ "sva_operator_seq_leading_zero_empty_assert_disable": {
+  "attempts": 32,
+  "disabled": 4,
+  "failures": 7,
+  "pending": 1,
+  "program": "(weak (delay 1 1 (rep 0 1 true) (delay 1 1 (rep 0 1 (b 0)) (b 1))))",
+  "successes": 20,
+  "vacuous": 0
+ },
+ "sva_operator_seq_leading_zero_empty_cover": {
+  "attempts": 32,
+  "program": "(delay 1 1 (rep 0 1 true) (delay 1 1 (rep 0 1 (b 0)) (b 1)))",
+  "successes": 48
+ },
+ "sva_operator_seq_leading_zero_empty_cover_disable": {
+  "attempts": 32,
+  "program": "(delay 1 1 (rep 0 1 true) (delay 1 1 (rep 0 1 (b 0)) (b 1)))",
+  "successes": 27
+ },
+ "sva_operator_seq_ncons_bool_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 2,
+  "pending": 4,
+  "program": "(weak (delay 1 1 (ncons 2 2 0) (b 1)))",
+  "successes": 26,
+  "vacuous": 0
+ },
+ "sva_operator_seq_ncons_bool_assert_disable": {
+  "attempts": 32,
+  "disabled": 16,
+  "failures": 2,
+  "pending": 2,
+  "program": "(weak (delay 1 1 (ncons 2 2 0) (b 1)))",
+  "successes": 12,
+  "vacuous": 0
+ },
+ "sva_operator_seq_ncons_bool_cover": {
+  "attempts": 32,
+  "program": "(delay 1 1 (ncons 2 2 0) (b 1))",
+  "successes": 20
+ },
+ "sva_operator_seq_ncons_bool_cover_disable": {
+  "attempts": 32,
+  "program": "(delay 1 1 (ncons 2 2 0) (b 1))",
+  "successes": 21
+ },
+ "sva_operator_seq_or_bool_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 6,
+  "pending": 0,
+  "program": "(weak (or (b 0) (b 2)))",
+  "successes": 26,
+  "vacuous": 0
+ },
+ "sva_operator_seq_or_bool_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 4,
+  "pending": 0,
+  "program": "(weak (or (b 0) (b 2)))",
+  "successes": 25,
+  "vacuous": 0
+ },
+ "sva_operator_seq_or_bool_cover": {
+  "attempts": 32,
+  "program": "(or (b 0) (b 2))",
+  "successes": 25
+ },
+ "sva_operator_seq_or_bool_cover_disable": {
+  "attempts": 32,
+  "program": "(or (b 0) (b 2))",
+  "successes": 24
+ },
+ "sva_operator_seq_or_empty_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 5,
+  "pending": 0,
+  "program": "(weak (or (delay 1 1 (rep 0 1 (b 0)) (b 1)) (delay 1 1 (rep 0 1 (b 2)) (b 3))))",
+  "successes": 27,
+  "vacuous": 0
+ },
+ "sva_operator_seq_or_empty_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 5,
+  "pending": 0,
+  "program": "(weak (or (delay 1 1 (rep 0 1 (b 0)) (b 1)) (delay 1 1 (rep 0 1 (b 2)) (b 3))))",
+  "successes": 24,
+  "vacuous": 0
+ },
+ "sva_operator_seq_or_empty_cover": {
+  "attempts": 32,
+  "program": "(or (delay 1 1 (rep 0 1 (b 0)) (b 1)) (delay 1 1 (rep 0 1 (b 2)) (b 3)))",
+  "successes": 42
+ },
+ "sva_operator_seq_or_empty_cover_disable": {
+  "attempts": 32,
+  "program": "(or (delay 1 1 (rep 0 1 (b 0)) (b 1)) (delay 1 1 (rep 0 1 (b 2)) (b 3)))",
+  "successes": 33
+ },
+ "sva_operator_seq_or_fixed_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 13,
+  "pending": 1,
+  "program": "(weak (or (delay 1 1 (b 0) (b 1)) (delay 1 1 (b 2) (b 3))))",
+  "successes": 18,
+  "vacuous": 0
+ },
+ "sva_operator_seq_or_fixed_assert_disable": {
+  "attempts": 32,
+  "disabled": 6,
+  "failures": 14,
+  "pending": 1,
+  "program": "(weak (or (delay 1 1 (b 0) (b 1)) (delay 1 1 (b 2) (b 3))))",
+  "successes": 11,
+  "vacuous": 0
+ },
+ "sva_operator_seq_or_fixed_cover": {
+  "attempts": 32,
+  "program": "(or (delay 1 1 (b 0) (b 1)) (delay 1 1 (b 2) (b 3)))",
+  "successes": 11
+ },
+ "sva_operator_seq_or_fixed_cover_disable": {
+  "attempts": 32,
+  "program": "(or (delay 1 1 (b 0) (b 1)) (delay 1 1 (b 2) (b 3)))",
+  "successes": 14
+ },
+ "sva_operator_seq_or_range_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 13,
+  "pending": 0,
+  "program": "(weak (or (delay 1 2 (b 0) (b 1)) (delay 1 2 (b 2) (b 3))))",
+  "successes": 19,
+  "vacuous": 0
+ },
+ "sva_operator_seq_or_range_assert_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 6,
+  "pending": 1,
+  "program": "(weak (or (delay 1 2 (b 0) (b 1)) (delay 1 2 (b 2) (b 3))))",
+  "successes": 20,
+  "vacuous": 0
+ },
+ "sva_operator_seq_or_range_cover": {
+  "attempts": 32,
+  "program": "(or (delay 1 2 (b 0) (b 1)) (delay 1 2 (b 2) (b 3)))",
+  "successes": 29
+ },
+ "sva_operator_seq_or_range_cover_disable": {
+  "attempts": 32,
+  "program": "(or (delay 1 2 (b 0) (b 1)) (delay 1 2 (b 2) (b 3)))",
+  "successes": 18
+ },
+ "sva_operator_seq_rep2_bool_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 19,
+  "pending": 0,
+  "program": "(weak (rep 2 2 (b 0)))",
+  "successes": 13,
+  "vacuous": 0
+ },
+ "sva_operator_seq_rep2_bool_assert_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 21,
+  "pending": 0,
+  "program": "(weak (rep 2 2 (b 0)))",
+  "successes": 6,
+  "vacuous": 0
+ },
+ "sva_operator_seq_rep2_bool_cover": {
+  "attempts": 32,
+  "program": "(rep 2 2 (b 0))",
+  "successes": 10
+ },
+ "sva_operator_seq_rep2_bool_cover_disable": {
+  "attempts": 32,
+  "program": "(rep 2 2 (b 0))",
+  "successes": 9
+ },
+ "sva_operator_seq_rep2_empty_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 15,
+  "pending": 0,
+  "program": "(weak (rep 2 2 (delay 1 1 (rep 0 1 (b 0)) (b 1))))",
+  "successes": 17,
+  "vacuous": 0
+ },
+ "sva_operator_seq_rep2_empty_assert_disable": {
+  "attempts": 32,
+  "disabled": 6,
+  "failures": 12,
+  "pending": 1,
+  "program": "(weak (rep 2 2 (delay 1 1 (rep 0 1 (b 0)) (b 1))))",
+  "successes": 13,
+  "vacuous": 0
+ },
+ "sva_operator_seq_rep2_empty_cover": {
+  "attempts": 32,
+  "program": "(rep 2 2 (delay 1 1 (rep 0 1 (b 0)) (b 1)))",
+  "successes": 26
+ },
+ "sva_operator_seq_rep2_empty_cover_disable": {
+  "attempts": 32,
+  "program": "(rep 2 2 (delay 1 1 (rep 0 1 (b 0)) (b 1)))",
+  "successes": 12
+ },
+ "sva_operator_seq_rep2_fixed_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 26,
+  "pending": 2,
+  "program": "(weak (rep 2 2 (delay 1 1 (b 0) (b 1))))",
+  "successes": 4,
+  "vacuous": 0
+ },
+ "sva_operator_seq_rep2_fixed_assert_disable": {
+  "attempts": 32,
+  "disabled": 6,
+  "failures": 23,
+  "pending": 2,
+  "program": "(weak (rep 2 2 (delay 1 1 (b 0) (b 1))))",
+  "successes": 1,
+  "vacuous": 0
+ },
+ "sva_operator_seq_rep2_fixed_cover": {
+  "attempts": 32,
+  "program": "(rep 2 2 (delay 1 1 (b 0) (b 1)))",
+  "successes": 1
+ },
+ "sva_operator_seq_rep2_fixed_cover_disable": {
+  "attempts": 32,
+  "program": "(rep 2 2 (delay 1 1 (b 0) (b 1)))",
+  "successes": 1
+ },
+ "sva_operator_seq_rep_plus_bool_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 17,
+  "pending": 1,
+  "program": "(weak (delay 1 1 (rep 1 $ (b 0)) (b 1)))",
+  "successes": 14,
+  "vacuous": 0
+ },
+ "sva_operator_seq_rep_plus_bool_assert_disable": {
+  "attempts": 32,
+  "disabled": 4,
+  "failures": 16,
+  "pending": 0,
+  "program": "(weak (delay 1 1 (rep 1 $ (b 0)) (b 1)))",
+  "successes": 12,
+  "vacuous": 0
+ },
+ "sva_operator_seq_rep_plus_bool_cover": {
+  "attempts": 32,
+  "program": "(delay 1 1 (rep 1 $ (b 0)) (b 1))",
+  "successes": 22
+ },
+ "sva_operator_seq_rep_plus_bool_cover_disable": {
+  "attempts": 32,
+  "program": "(delay 1 1 (rep 1 $ (b 0)) (b 1))",
+  "successes": 16
+ },
+ "sva_operator_seq_rep_plus_fixed_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 28,
+  "pending": 2,
+  "program": "(weak (delay 1 1 (rep 1 $ (delay 1 1 (b 0) (b 1))) (b 1)))",
+  "successes": 2,
+  "vacuous": 0
+ },
+ "sva_operator_seq_rep_plus_fixed_assert_disable": {
+  "attempts": 32,
+  "disabled": 7,
+  "failures": 23,
+  "pending": 0,
+  "program": "(weak (delay 1 1 (rep 1 $ (delay 1 1 (b 0) (b 1))) (b 1)))",
+  "successes": 2,
+  "vacuous": 0
+ },
+ "sva_operator_seq_rep_plus_fixed_cover": {
+  "attempts": 32,
+  "program": "(delay 1 1 (rep 1 $ (delay 1 1 (b 0) (b 1))) (b 1))",
+  "successes": 5
+ },
+ "sva_operator_seq_rep_plus_fixed_cover_disable": {
+  "attempts": 32,
+  "program": "(delay 1 1 (rep 1 $ (delay 1 1 (b 0) (b 1))) (b 1))",
+  "successes": 3
+ },
+ "sva_operator_seq_rep_range_bool_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 17,
+  "pending": 0,
+  "program": "(weak (rep 1 3 (b 0)))",
+  "successes": 15,
+  "vacuous": 0
+ },
+ "sva_operator_seq_rep_range_bool_assert_disable": {
+  "attempts": 32,
+  "disabled": 3,
+  "failures": 16,
+  "pending": 0,
+  "program": "(weak (rep 1 3 (b 0)))",
+  "successes": 13,
+  "vacuous": 0
+ },
+ "sva_operator_seq_rep_range_bool_cover": {
+  "attempts": 32,
+  "program": "(rep 1 3 (b 0))",
+  "successes": 35
+ },
+ "sva_operator_seq_rep_range_bool_cover_disable": {
+  "attempts": 32,
+  "program": "(rep 1 3 (b 0))",
+  "successes": 14
+ },
+ "sva_operator_seq_rep_range_range_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 16,
+  "pending": 0,
+  "program": "(weak (rep 1 3 (delay 1 2 (b 0) (b 1))))",
+  "successes": 16,
+  "vacuous": 0
+ },
+ "sva_operator_seq_rep_range_range_assert_disable": {
+  "attempts": 32,
+  "disabled": 6,
+  "failures": 17,
+  "pending": 1,
+  "program": "(weak (rep 1 3 (delay 1 2 (b 0) (b 1))))",
+  "successes": 8,
+  "vacuous": 0
+ },
+ "sva_operator_seq_rep_range_range_cover": {
+  "attempts": 32,
+  "program": "(rep 1 3 (delay 1 2 (b 0) (b 1)))",
+  "successes": 37
+ },
+ "sva_operator_seq_rep_range_range_cover_disable": {
+  "attempts": 32,
+  "program": "(rep 1 3 (delay 1 2 (b 0) (b 1)))",
+  "successes": 29
+ },
+ "sva_operator_seq_rep_star_bool_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 9,
+  "pending": 0,
+  "program": "(weak (delay 1 1 (rep 0 $ (b 0)) (b 1)))",
+  "successes": 23,
+  "vacuous": 0
+ },
+ "sva_operator_seq_rep_star_bool_assert_disable": {
+  "attempts": 32,
+  "disabled": 4,
+  "failures": 6,
+  "pending": 0,
+  "program": "(weak (delay 1 1 (rep 0 $ (b 0)) (b 1)))",
+  "successes": 22,
+  "vacuous": 0
+ },
+ "sva_operator_seq_rep_star_bool_cover": {
+  "attempts": 32,
+  "program": "(delay 1 1 (rep 0 $ (b 0)) (b 1))",
+  "successes": 33
+ },
+ "sva_operator_seq_rep_star_bool_cover_disable": {
+  "attempts": 32,
+  "program": "(delay 1 1 (rep 0 $ (b 0)) (b 1))",
+  "successes": 34
+ },
+ "sva_operator_seq_throughout_fixed_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 28,
+  "pending": 0,
+  "program": "(weak (thru 2 (delay 1 1 (b 2) (b 3))))",
+  "successes": 4,
+  "vacuous": 0
+ },
+ "sva_operator_seq_throughout_fixed_assert_disable": {
+  "attempts": 32,
+  "disabled": 4,
+  "failures": 24,
+  "pending": 1,
+  "program": "(weak (thru 2 (delay 1 1 (b 2) (b 3))))",
+  "successes": 3,
+  "vacuous": 0
+ },
+ "sva_operator_seq_throughout_fixed_cover": {
+  "attempts": 32,
+  "program": "(thru 2 (delay 1 1 (b 2) (b 3)))",
+  "successes": 3
+ },
+ "sva_operator_seq_throughout_fixed_cover_disable": {
+  "attempts": 32,
+  "program": "(thru 2 (delay 1 1 (b 2) (b 3)))",
+  "successes": 3
+ },
+ "sva_operator_seq_throughout_range_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 23,
+  "pending": 0,
+  "program": "(weak (thru 2 (delay 1 2 (b 2) (b 3))))",
+  "successes": 9,
+  "vacuous": 0
+ },
+ "sva_operator_seq_throughout_range_assert_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 22,
+  "pending": 1,
+  "program": "(weak (thru 2 (delay 1 2 (b 2) (b 3))))",
+  "successes": 4,
+  "vacuous": 0
+ },
+ "sva_operator_seq_throughout_range_cover": {
+  "attempts": 32,
+  "program": "(thru 2 (delay 1 2 (b 2) (b 3)))",
+  "successes": 11
+ },
+ "sva_operator_seq_throughout_range_cover_disable": {
+  "attempts": 32,
+  "program": "(thru 2 (delay 1 2 (b 2) (b 3)))",
+  "successes": 5
+ },
+ "sva_operator_seq_within_bool_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 23,
+  "pending": 0,
+  "program": "(weak (within (b 0) (delay 1 1 (delay 1 1 (b 2) (b 2)) (b 2))))",
+  "successes": 9,
+  "vacuous": 0
+ },
+ "sva_operator_seq_within_bool_assert_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 22,
+  "pending": 0,
+  "program": "(weak (within (b 0) (delay 1 1 (delay 1 1 (b 2) (b 2)) (b 2))))",
+  "successes": 5,
+  "vacuous": 0
+ },
+ "sva_operator_seq_within_bool_cover": {
+  "attempts": 32,
+  "program": "(within (b 0) (delay 1 1 (delay 1 1 (b 2) (b 2)) (b 2)))",
+  "successes": 4
+ },
+ "sva_operator_seq_within_bool_cover_disable": {
+  "attempts": 32,
+  "program": "(within (b 0) (delay 1 1 (delay 1 1 (b 2) (b 2)) (b 2)))",
+  "successes": 0
+ },
+ "sva_operator_seq_within_fixed_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 26,
+  "pending": 2,
+  "program": "(weak (within (delay 1 1 (b 0) (b 1)) (delay 1 1 (delay 1 1 (delay 1 1 (b 2) (b 3)) (b 2)) (b 2))))",
+  "successes": 4,
+  "vacuous": 0
+ },
+ "sva_operator_seq_within_fixed_assert_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 25,
+  "pending": 2,
+  "program": "(weak (within (delay 1 1 (b 0) (b 1)) (delay 1 1 (delay 1 1 (delay 1 1 (b 2) (b 3)) (b 2)) (b 2))))",
+  "successes": 0,
+  "vacuous": 0
+ },
+ "sva_operator_seq_within_fixed_cover": {
+  "attempts": 32,
+  "program": "(within (delay 1 1 (b 0) (b 1)) (delay 1 1 (delay 1 1 (delay 1 1 (b 2) (b 3)) (b 2)) (b 2)))",
+  "successes": 1
+ },
+ "sva_operator_seq_within_fixed_cover_disable": {
+  "attempts": 32,
+  "program": "(within (delay 1 1 (b 0) (b 1)) (delay 1 1 (delay 1 1 (delay 1 1 (b 2) (b 3)) (b 2)) (b 2)))",
+  "successes": 1
+ }
+}

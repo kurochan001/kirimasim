@@ -504,6 +504,9 @@ struct SampleClock {
     SlotRange range;
     Edge edge = Edge::Pos;
     SlotId previous = kNone;
+    /// The samples of the clock events before `previous`, newest first:
+    /// `$past(e, n)` reads `earlier[n - 2]` (16.9.3).
+    std::vector<SlotId> earlier;
 };
 
 struct SampledInput {

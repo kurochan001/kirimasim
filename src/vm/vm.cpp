@@ -70,6 +70,7 @@
 #include "kirimasim/sir/monitor_reads.h"
 #include "kirimasim/sir/pattern.h"
 #include "kirimasim/sir/process_policy.h"
+#include "kirimasim/sir/property_program.h"
 #include "kirimasim/sir/static_condition.h"
 #include "kirimasim/sir/strength.h"
 #include "kirimasim/sir/systasks.h"
@@ -914,6 +915,8 @@ public:
                     {{kernelSlot(r.slot), r.firstElem, r.numElems, r.lsb, r.width},
                      static_cast<kernel::Edge>(binding->edge)},
                     kernelSlot(binding->previous)};
+                for (const auto slot : binding->earlier)
+                    history->earlier.push_back(kernelSlot(slot));
             }
             const auto& initial = d_.constant(input.initial);
             std::vector<std::uint64_t> words;

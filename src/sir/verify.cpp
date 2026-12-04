@@ -28,6 +28,7 @@
 #include "kirimasim/sir/module_path.h"
 #include "kirimasim/sir/nba.h"
 #include "kirimasim/sir/pattern.h"
+#include "kirimasim/sir/property_program.h"
 #include "kirimasim/sir/static_condition.h"
 #include "kirimasim/sir/strength.h"
 #include "kirimasim/sir/systasks.h"
@@ -384,6 +385,8 @@ private:
             destination(input.current);
             if (const auto& clock = input.clock; clock.has_value()) {
                 destination(clock->previous);
+                for (const auto slot : clock->earlier)
+                    destination(slot);
                 const auto& c = clock->range;
                 if (!validSlotRange(d_, c) || !isIntegral(d_.slot(c.slot).type) ||
                     !d_.slot(c.slot).dims.empty() || c.firstElem != 0 || c.numElems > 1 ||
@@ -3472,9 +3475,19 @@ private:
                         !d_.slots[clock.id].dims.empty() || !isIntegral(ty(1)) ||
                         ty(1).width != 1 || !word(2, "posedge"))
                         bad("concurrent property needs a whole one-bit posedge clock");
-                    if ((!word(3, "cover") && !word(3, "assert")) ||
-                        (!word(4, "now") && !(word(4, "next") && ops.size() == 10)))
-                        bad("invalid concurrent property kind or timing");
+                    if (!word(3, "cover") && !word(3, "assert"))
+                        bad("invalid concurrent property kind");
+                    if (ops[4].kind != Operand::Kind::Text) {
+                        bad("concurrent property needs a program");
+                    } else {
+                        std::string why;
+                        const auto program = parsePropertyProgram(
+                            ops[4].text, static_cast<std::uint32_t>(ops.size() - 8), &why);
+                        if (!program)
+                            bad("invalid concurrent property program: " + why);
+                        else if (program->sequence && !word(3, "cover"))
+                            bad("only a cover directive takes a sequence program");
+                    }
                     for (std::size_t i = 5; i < ops.size(); ++i) {
                         if (i < 8 && word(i, "none")) continue;
                         const auto& op = ops[i];
@@ -3499,7 +3512,12 @@ private:
                                          ins.operands[0].kind != Operand::Kind::Slot ||
                                          std::ranges::none_of(
                                              d_.sampledInputs, [&](const auto& sample) {
-                                                 return sample.current == ins.operands[0].asSlot();
+                                                 const auto slot = ins.operands[0].asSlot();
+                                                 return sample.current == slot ||
+                                                        (sample.clock &&
+                                                         (sample.clock->previous == slot ||
+                                                          std::ranges::contains(
+                                                              sample.clock->earlier, slot)));
                                              })))
                                         bad("concurrent property operand needs a Preponed sampled "
                                             "input");

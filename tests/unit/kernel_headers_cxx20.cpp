@@ -49,6 +49,7 @@
 #include "kirimasim/kernel/presentation_abi.h"
 #include "kirimasim/kernel/process_abi.h"
 #include "kirimasim/kernel/process_control.h"
+#include "kirimasim/kernel/property_engine.h"
 #include "kirimasim/kernel/random.h"
 #include "kirimasim/kernel/reference_abi.h"
 #include "kirimasim/kernel/resource_abi.h"

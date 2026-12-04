@@ -357,9 +357,17 @@ Accellera UVM 2020.3.1 を使う場合は、DPI を有効にして UVM のソー
 [always_ffの式のイベント](notes/always-ff-expression-execution.ja.md)は整数の型付きwatchと任意のiffを使い、
 ffのwriterと待機の制限を保ちます。最初の監視登録だけでは本体は実行しません。
 
-即時・遅延即時アサーションに加え、モジュール直下の `assert property` と `cover property` に対応しています。
-静的な1ビット信号の立ち上がりで、ブール式、同じクロックで判定する `|->`（連鎖を含む）、
-次のクロックで判定する単一の `|=>` を使えます。オペランドは Preponed で採取し、
+即時・遅延即時アサーションに加え、モジュール、インタフェース、program の直下の `assert property`、
+`assume property`、`cover property`、`cover sequence`、`restrict property` に対応しています。
+クロックは静的な1ビット信号の立ち上がりで、プロパティの中、名前付きのプロパティの中、
+`default clocking` のいずれかで与えます。`default disable iff` も使えます。
+シーケンスでは遅延と範囲、繰り返し `[*]`、`[->]`、`[=]`、`and`、`or`、`intersect`、`within`、
+`throughout`、`first_match` を、プロパティでは `not`、`and`、`or`、`implies`、`iff`、含意と
+followed-by、`if`/`else`、`case`、`nexttime`、`always`、`eventually`、`until` の仲間、
+`sync_accept_on`/`sync_reject_on` を、それぞれの強い形とともに使えます。名前付きのシーケンスと
+プロパティは引数をとれます。プロパティの中の `$rose`、`$fell`、`$stable`、`$changed`、`$past(e, n)` は
+そのクロックで数え、手続きの中の `$past` は推定したクロックで数えます。ローカル変数、複数のクロック、非同期の中断、再帰的なプロパティは診断します
+（一覧は [ASSERTION_COVERAGE_SPEC](spec/ASSERTION_COVERAGE_SPEC.ja.md)）。オペランドは Preponed で採取し、
 `disable iff` は現在値を読みます。アクションは Reactive で実行します。
 `--stats=json` の `assertion.*` で評価回数、通常の成功、空虚な成功、失敗、無効化、未完了の件数を確認できます。
 [スケジューラ](spec/SCHEDULER_SPEC.ja.md)と

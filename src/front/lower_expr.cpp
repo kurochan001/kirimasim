@@ -1022,7 +1022,11 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
             if (sampleReads_) {
                 const auto it = sampleReads_->bindings.find(&e);
                 if (it != sampleReads_->bindings.end()) {
-                    const auto id = sampleReads_->previous ? it->second.second : it->second.first;
+                    const auto& row = design_.sampledInputs[it->second];
+                    const auto depth = sampleReads_->depth;
+                    const auto id = depth == 0   ? row.current
+                                    : depth == 1 ? row.clock->previous
+                                                 : row.clock->earlier[depth - 2];
                     noteRead({id});
                     return emit(Op::Load, design_.slot(id).type, {Operand::slot(id)}, sl);
                 }
@@ -1410,7 +1414,8 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
             if (name == "$cast" && call.arguments().size() == 2 &&
                 call.arguments()[0]->type->getCanonicalType().isEnum())
                 return lowerEnumCast(call);
-            if (name == "$sampled" || name == "$stable" || name == "$changed")
+            if (name == "$sampled" || name == "$stable" || name == "$changed" || name == "$rose" ||
+                name == "$fell" || name == "$past")
                 return lowerSampled(call);
             const auto args = call.arguments();
             const Type real{sir::TypeKind::Real, 0};

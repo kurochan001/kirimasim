@@ -1129,6 +1129,14 @@ Operand Lowerer::signalOperand(const ast::Expression& e, slang::SourceLocation s
 sir::SubroutineId Lowerer::waiterOf(sir::SubroutineKind kind, const ast::Expression& e,
                                     const char* what, slang::SourceLocation sl, bool detached) {
     const bool guard = kind == sir::SubroutineKind::Guard;
+    return waiterWith(kind, guard ? sir::u4(1) : typeOf(*e.type, sl), what, sl, detached,
+                      [&] { return guard ? lowerCondition(e) : lowerExpr(e); });
+}
+
+sir::SubroutineId Lowerer::waiterWith(sir::SubroutineKind kind, sir::Type returnType,
+                                      const char* what, slang::SourceLocation sl, bool detached,
+                                      const std::function<Val()>& value) {
+    const bool guard = kind == sir::SubroutineKind::Guard;
     const sir::Owner owner = bodyOwner();
     sir::Subroutine g;
     g.name = (b_.isSub ? design_.subroutine(b_.sub).name : proc().name) + "." + what +
@@ -1137,7 +1145,7 @@ sir::SubroutineId Lowerer::waiterOf(sir::SubroutineKind kind, const ast::Express
     g.automatic = detached;
     g.instance = b_.isSub ? design_.subroutine(b_.sub).instance : proc().instance;
     if (!detached) g.frameOf = owner;
-    g.returnType = guard ? sir::u4(1) : typeOf(*e.type, sl);
+    g.returnType = returnType;
     g.loc = loc(sl);
     g.blocks.resize(1);
     const auto id = static_cast<sir::SubroutineId>(design_.subroutines.size());
@@ -1158,8 +1166,7 @@ sir::SubroutineId Lowerer::waiterOf(sir::SubroutineKind kind, const ast::Express
     b_.scope = saved.scope;
     try {
         const sir::Type rt = design_.subroutine(id).returnType;
-        const Val v = guard ? lowerCondition(e) : lowerExpr(e);
-        terminate(Op::Ret, {coerce(v, rt, sl).op}, sl);
+        terminate(Op::Ret, {coerce(value(), rt, sl).op}, sl);
     } catch (const Unsupported&) {
         b_ = std::move(saved);
         throw;

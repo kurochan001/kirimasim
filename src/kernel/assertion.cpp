@@ -4,6 +4,7 @@
 #include "kirimasim/kernel/sim.h"
 
 #include <algorithm>
+#include <string>
 #include <utility>
 
 #include "kirimasim/kernel/edge.h"
@@ -17,10 +18,11 @@ unsigned Scheduler::propertyClockLevel(SlotId clock) const {
 
 std::optional<std::uint32_t> Scheduler::addProperty(PropertyBinding binding) {
     if (clockingSealed_ || !binding.test || !binding.predicates ||
-        (binding.next && binding.predicates != 2) ||
         ((binding.passAction || binding.failAction) && !binding.action) ||
         binding.clock.index() >= store_.size() || properties_.size() == UINT32_MAX)
         return {};
+    auto engine = PropertyEngine::compile(binding.program, binding.predicates, binding.matches);
+    if (!engine) return {};
     const auto& clock = store_.layout(binding.clock);
     if ((clock.domain != Domain::Two && clock.domain != Domain::Four) || clock.width != 1 ||
         clock.elements != 1)
@@ -48,7 +50,7 @@ std::optional<std::uint32_t> Scheduler::addProperty(PropertyBinding binding) {
     }
     const auto id = static_cast<std::uint32_t>(properties_.size());
     const auto level = propertyClockLevel(binding.clock);
-    properties_.push_back({std::move(binding), {}, std::move(observed), level});
+    properties_.push_back({std::move(binding), {}, std::move(observed), level, std::move(engine)});
     for (const auto slot : changes)
         propertiesByInput_[slot.index()].push_back(id);
     for (const auto slot : properties_.back().observed) {
@@ -68,18 +70,28 @@ void Scheduler::removeProperty(std::uint32_t id) {
         subscriptions_[slot.index()].changeObservers();
     }
     state.binding = {};
+    if (state.engine) {
+        state.counts.pendingAtRemoval = state.engine->live();
+        state.counts.residualsPeak = state.engine->residualsPeak();
+    }
+    state.engine.reset();
 }
 
 std::uint64_t Scheduler::pendingPropertyAttempts() const {
-    return std::ranges::count_if(properties_,
-                                 [](const auto& property) { return property.counts.pending; });
+    std::uint64_t pending = 0;
+    for (const auto& property : properties_)
+        pending += property.engine ? property.engine->live() : property.counts.pendingAtRemoval;
+    return pending;
 }
 
 void Scheduler::publishPropertyCounts() {
     if (properties_.empty()) return;
-    std::uint64_t attempts = 0, successes = 0, vacuous = 0, failures = 0, disabled = 0;
+    std::uint64_t attempts = 0, successes = 0, vacuous = 0, failures = 0, disabled = 0,
+                  residuals = 0;
     for (const auto& property : properties_) {
         const auto& counts = property.counts;
+        residuals = std::max<std::uint64_t>(
+            residuals, property.engine ? property.engine->residualsPeak() : counts.residualsPeak);
         attempts += counts.attempts;
         successes += counts.successes;
         vacuous += counts.vacuous;
@@ -92,17 +104,17 @@ void Scheduler::publishPropertyCounts() {
     counters_.set(counters_.add("assertion.failures"), failures);
     counters_.set(counters_.add("assertion.disabled"), disabled);
     counters_.set(counters_.add("assertion.pending"), pendingPropertyAttempts());
+    counters_.set(counters_.add("assertion.residuals_peak"), residuals);
 }
 
 void Scheduler::propertyInputChanged(SlotId slot) {
     for (const auto id : propertiesByInput_[slot.index()]) {
         auto& state = properties_[id];
         const auto& binding = state.binding;
-        if (state.counts.pending && std::ranges::binary_search(binding.disableInputs, slot) &&
-            binding.test(binding.frame, binding.predicates)) {
-            ++state.counts.disabled;
-            state.counts.pending = false;
-        }
+        if (state.engine && state.engine->live() &&
+            std::ranges::binary_search(binding.disableInputs, slot) &&
+            binding.test(binding.frame, binding.predicates))
+            state.counts.disabled += state.engine->disableAll();
         if (slot == binding.clock) {
             const auto level = propertyClockLevel(slot);
             if (isPosedge(std::exchange(state.level, level), level))
@@ -111,40 +123,40 @@ void Scheduler::propertyInputChanged(SlotId slot) {
     }
 }
 
+// One clock event of a property: a disable ends every attempt and this one
+// (16.12.13); otherwise a new attempt starts and every live attempt steps
+// (ASSERTION_COVERAGE_SPEC, "Sequences and properties"). Actions run in
+// Reactive, oldest attempt first.
 void Scheduler::evaluateProperty(std::uint32_t id) {
     auto& state = properties_[id];
     const auto& binding = state.binding;
-    if (!binding.test) return;
+    if (!binding.test || !state.engine) return;
     auto& counts = state.counts;
+    auto& engine = *state.engine;
     ++counts.attempts;
     if (binding.disable && binding.test(binding.frame, binding.predicates)) {
-        counts.disabled += 1U + static_cast<unsigned>(counts.pending);
-        counts.pending = false;
+        counts.disabled += 1U + engine.disableAll();
         return;
     }
-    const auto complete = [&](bool pass, bool vacuous) {
+    propertyResolved_.clear();
+    if (!engine.step(binding.test, binding.frame, true, propertyResolved_)) {
+        engine.disableAll();
+        runtimeError("kirima-assert-limit: concurrent property " + binding.name +
+                     " has more than " + std::to_string(PropertyEngine::kNodeLimit) +
+                     " residual nodes");
+        return;
+    }
+    for (const auto& resolved : propertyResolved_) {
+        const bool pass = resolved.outcome != PropertyEngine::Outcome::Fail;
         if (!pass)
             ++counts.failures;
-        else if (vacuous)
+        else if (resolved.outcome == PropertyEngine::Outcome::Vacuous)
             ++counts.vacuous;
         else
             ++counts.successes;
         if (pass ? binding.passAction : binding.failAction)
             schedule(Region::Reactive, {Kind::PropertyAction, Region::Reactive, id, pass}, 0);
-    };
-    const auto consequent = binding.predicates - 1;
-    if (std::exchange(counts.pending, false))
-        complete(binding.test(binding.frame, consequent), false);
-    for (std::uint32_t i = 0; i < consequent; ++i) {
-        if (!binding.test(binding.frame, i)) {
-            complete(true, true);
-            return;
-        }
     }
-    if (binding.next)
-        counts.pending = true;
-    else
-        complete(binding.test(binding.frame, consequent), false);
 }
 
 void Scheduler::propertyAction(std::uint32_t id, bool pass) {
