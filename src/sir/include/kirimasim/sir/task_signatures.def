@@ -50,6 +50,7 @@ KIRIMASIM_TASK_SIGNATURE(SFormatRuntime, StringOrBits, Format, Text, Text, U64, 
 KIRIMASIM_TASK_SIGNATURE(CoverageNew, U64, Special)
 KIRIMASIM_TASK_SIGNATURE(CoverageOwner, Class, Fixed, U64)
 KIRIMASIM_TASK_SIGNATURE(CoverageSample, Void, Special)
+KIRIMASIM_TASK_SIGNATURE(CoverageWatch, Void, Special)
 KIRIMASIM_TASK_SIGNATURE(CoverageActive, Bit, Fixed, U64)
 KIRIMASIM_TASK_SIGNATURE(CoverageEnable, Void, Special)
 KIRIMASIM_TASK_SIGNATURE(CoveragePercent, Real, Special)

@@ -1,0 +1,154 @@
+// Copyright (c) 2026 The kirimasim Authors
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+#include "kirimasim/kernel/sim.h"
+
+#include <algorithm>
+#include <utility>
+
+#include "kirimasim/kernel/context.h"
+#include "kirimasim/kernel/edge.h"
+#include "kirimasim/kernel/w4ops.h"
+
+namespace kirimasim::kernel {
+
+W4 Scheduler::readCoverage(const CoverageRead& input) {
+    if (const auto* literal = std::get_if<W4>(&input.storage)) return *literal;
+    if (const auto* slot = std::get_if<SlotId>(&input.storage)) {
+        const auto* words = store_.element(*slot, 0);
+        return {words[0], store_.layout(*slot).domain == Domain::Four ? words[1] : 0};
+    }
+    const auto cell = std::get<ObjectCell>(input.storage);
+    W4 value{};
+    // Reading a coverage input during another process's heap operation is
+    // not a language-level read of the process whose write triggered it.
+    auto& heap = ctx_.heap();
+    const auto old = heap.setReadHook({});
+    const auto ok = heap.readCell(cell.layout, cell.cell, {&value, 1});
+    heap.setReadHook(old);
+    if (!ok) resourceLimit();
+    return value;
+}
+
+bool Scheduler::addCoverageClock(Coverage::Handle handle, CoverageRead clock, bool positive,
+                                 std::vector<ClockedCoverageItem> items) {
+    const auto definition = ctx_.coverage().describe(handle);
+    if (!definition || definition->items.size() != items.size() || clock.width != 1 ||
+        std::holds_alternative<W4>(clock.storage) || coverageClocks_.contains(handle))
+        return false;
+    ensureSlotTables();
+    CoverageClock state;
+    state.clock = clock;
+    state.positive = positive;
+    state.items = std::move(items);
+    state.samples.resize(state.items.size());
+    state.hits.resize(state.items.size());
+    const auto observe = [&](const CoverageRead& input) {
+        if (input.width == 0 || input.width > 64) return false;
+        if (const auto* slot = std::get_if<SlotId>(&input.storage)) {
+            if (slot->index() >= store_.size()) return false;
+            const auto& layout = store_.layout(*slot);
+            if ((layout.domain != Domain::Four && layout.domain != Domain::Two) ||
+                layout.width != input.width || layout.elements != 1)
+                return false;
+            state.observedSlots.push_back(*slot);
+        } else if (const auto* cell = std::get_if<ObjectCell>(&input.storage)) {
+            if (!ctx_.heap().validCell(cell->layout, cell->cell)) return false;
+        }
+        return true;
+    };
+    if (!observe(clock)) return false;
+    for (std::size_t i = 0; i < state.items.size(); ++i) {
+        const auto& item = state.items[i];
+        if (item.bins.size() != (definition->items[i].cross ? 0U : definition->items[i].bins) ||
+            item.guard.width != 1 || !observe(item.guard) || !observe(item.subject))
+            return false;
+        state.hits[i].reserve(item.bins.size());
+    }
+    std::sort(state.observedSlots.begin(), state.observedSlots.end());
+    state.observedSlots.erase(std::unique(state.observedSlots.begin(), state.observedSlots.end()),
+                              state.observedSlots.end());
+    const auto level = readCoverage(clock);
+    state.level = logicOf(level.a & 1, level.b & 1);
+    std::vector<Coverage::Handle>* at = nullptr;
+    const auto* cell = std::get_if<ObjectCell>(&clock.storage);
+    if (cell)
+        at = &coverageCellClocks_[cell->cell.bits];
+    else {
+        const auto slot = std::get<SlotId>(clock.storage).index();
+        if (coverageSlotClocks_.size() <= slot) coverageSlotClocks_.resize(slot + 1);
+        at = &coverageSlotClocks_[slot];
+    }
+    at->reserve(at->size() + 1);
+    auto& registered = coverageClocks_.emplace(handle, std::move(state)).first->second;
+    at->push_back(handle);
+    for (const auto slot : registered.observedSlots) {
+        subscriptions_[slot.index()].changeObservers();
+        ++monitorSlot_[slot.index()];
+    }
+    if (cell) {
+        retainHeapHook();
+        ctx_.heap().watch(HeapRoot::cell(cell->cell), true);
+    }
+    return true;
+}
+
+void Scheduler::removeCoverageClock(Coverage::Handle handle) {
+    const auto it = coverageClocks_.find(handle);
+    if (it == coverageClocks_.end()) return;
+    const auto& state = it->second;
+    if (const auto* cell = std::get_if<ObjectCell>(&state.clock.storage)) {
+        auto at = coverageCellClocks_.find(cell->cell.bits);
+        std::erase(at->second, handle);
+        if (at->second.empty()) coverageCellClocks_.erase(at);
+        ctx_.heap().watch(HeapRoot::cell(cell->cell), false);
+        releaseHeapHook();
+    } else {
+        std::erase(coverageSlotClocks_[std::get<SlotId>(state.clock.storage).index()], handle);
+    }
+    for (const auto slot : state.observedSlots) {
+        subscriptions_[slot.index()].changeObservers();
+        --monitorSlot_[slot.index()];
+    }
+    coverageClocks_.erase(it);
+}
+
+void Scheduler::sampleCoverageClocks(std::span<const Coverage::Handle> clocks) {
+    auto& coverage = ctx_.coverage();
+    for (const auto handle : clocks) {
+        auto& state = coverageClocks_.at(handle);
+        const auto value = readCoverage(state.clock);
+        const auto level = logicOf(value.a & 1, value.b & 1);
+        const auto old = std::exchange(state.level, level);
+        if (!(state.positive ? isPosedge(old, level) : isNegedge(old, level)) ||
+            !coverage.enabled(handle).value_or(false))
+            continue;
+        for (std::size_t i = 0; i < state.items.size(); ++i) {
+            const auto& item = state.items[i];
+            const auto gate = readCoverage(item.guard);
+            const bool enabled = gate.a == 1 && gate.b == 0;
+            auto& hits = state.hits[i];
+            hits.clear();
+            if (enabled && !item.bins.empty()) {
+                const auto input = readCoverage(item.subject);
+                if (!input.b) {
+                    const auto ordered = [&](W4 left, W4 right) {
+                        return le4(left, right, item.subject.width, item.subject.isSigned).a != 0;
+                    };
+                    for (std::uint32_t b = 0; b < item.bins.size(); ++b) {
+                        if (std::any_of(item.bins[b].begin(), item.bins[b].end(),
+                                        [&](const auto& range) {
+                                            return ordered(range.first, input) &&
+                                                   ordered(input, range.second);
+                                        }))
+                            hits.push_back(b);
+                    }
+                }
+            }
+            state.samples[i] = {hits, enabled};
+        }
+        if (!coverage.sample(handle, state.samples)) resourceLimit();
+    }
+}
+
+}  // namespace kirimasim::kernel

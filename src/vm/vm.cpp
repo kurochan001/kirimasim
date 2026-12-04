@@ -666,6 +666,8 @@ public:
     }
 
     ~Interpreter() {
+        for (const auto handle : coverageWatches_)
+            sched_.removeCoverageClock(handle);
         if (hooksInstalled_) {
             vpi_.detachBindings(this);
             dropHeapWaits();
@@ -1424,6 +1426,7 @@ private:
     };
     std::map<const sir::Instr*, CoverageConstructor> coverageSites_;
     std::map<kernel::Coverage::Handle, kernel::ObjectPin> coverageOwners_;
+    std::vector<kernel::Coverage::Handle> coverageWatches_;
     detail::NativeCheck* nativeCheck_ = nullptr;
     std::unique_ptr<detail::NativeCheck> idleNativeCheck_;
     std::vector<detail::NativeCheck::Budget> nativeBudgets_;
@@ -1548,9 +1551,13 @@ private:
             if (proc.kind != sir::ProcessKind::Initial && proc.kind != sir::ProcessKind::StaticInit)
                 return;
             for (const auto& block : proc.blocks)
-                for (const auto& in : block.instrs)
+                for (const auto& in : block.instrs) {
+                    // Clock bindings take effect when the group is constructed.
+                    // That registration changes the affected slot generations.
+                    if (in.op == Op::Syscall && in.operands[0].text == "$coverage.watch") continue;
                     for (const auto& arg : in.operands)
                         if (arg.kind == Operand::Kind::Slot && intermediate[arg.id]) return;
+                }
         }
         // Ordinary resume services deferred frame releases before executing.
         // If there is such work, let it run with its normal process context.
@@ -10773,6 +10780,7 @@ private:
             case SysTask::CoverageOwner:
             case SysTask::CoverageActive:
             case SysTask::CoverageEnable:
+            case SysTask::CoverageWatch:
             case SysTask::CoverageSample:
             case SysTask::CoveragePercent:
             case SysTask::CoverageCount: return coverageCall(p, in, task);

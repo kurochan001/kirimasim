@@ -2861,7 +2861,7 @@ bool Scheduler::writeRaw(SlotId s, std::uint32_t elem, std::uint32_t lsb, std::u
         monitorSlot_[slot] != 0 ||
         (liveNbaEvents_ != 0 && slot < nbaEventSlots_.size() && !nbaEventSlots_[slot].empty()) ||
         clockWatched || (ctx_.vpi().enabled() && ctx_.vpi().watches(s));
-    if (narrow && !pathSource && (!watched || walking_ == 0)) {
+    if (narrow && !pathSource && !hasCoverageClock(s) && (!watched || walking_ == 0)) {
         counters_.increment(cWrites_);
         p[0] = now[0];
         if (four) p[1] = now[1];
@@ -2995,6 +2995,7 @@ bool Scheduler::writeObserved(SlotBits at, const std::uint64_t* value, bool watc
     // Typed binding comparisons occur at commit, including inside a walk.
     // Deferred integral notifications must not hide a transient A -> B -> A.
     if (l.domain == Domain::Handle && !slotMonitors_[slot].empty()) notifyContainerBinding(s);
+    if (hasCoverageClock(s)) sampleCoverageClocks(coverageSlotClocks_[slot]);
     if (pathSource)
         captureModulePathSources(s, elem, lsb, width, late ? lateOld.data() : old_.data(), p);
     if (ctx_.dump().glitches()) ctx_.dump().changed(s, time_);  // --wave-glitches
@@ -3212,6 +3213,10 @@ void Scheduler::changedHeap(void* frame, HeapRoot root) noexcept {
     auto& s = *static_cast<Scheduler*>(frame);
     if (s.ending_) return;
     try {
+        if (root.kind == HeapRoot::Kind::Cell && !s.coverageCellClocks_.empty()) {
+            const auto it = s.coverageCellClocks_.find(root.bits);
+            if (it != s.coverageCellClocks_.end()) s.sampleCoverageClocks(it->second);
+        }
         if (s.ctx_.heap().watched(root) || s.heapCapture_ != nullptr) {
             const auto mark = [&](DisplayMonitor& monitor) {
                 if (std::find(monitor.heapReads.begin(), monitor.heapReads.end(), root) !=

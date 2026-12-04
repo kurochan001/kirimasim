@@ -11,9 +11,8 @@
 namespace kirimasim::front {
 const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType& group) {
     if (auto it = coverageLayouts_.find(&group); it != coverageLayouts_.end()) return it->second;
-    if (!group.getArguments().empty() || group.getBaseGroup() || group.getCoverageEvent())
-        unsupported(group.location,
-                    "covergroup constructor arguments, inheritance or sampling event");
+    if (!group.getArguments().empty() || group.getBaseGroup())
+        unsupported(group.location, "covergroup constructor arguments or inheritance");
     // Options and bin values belong to the declaration even if its layout
     // is first needed while lowering a constructor in another scope.
     const auto integer = [&](const ast::Expression& expr) {
@@ -37,6 +36,7 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
             const auto n = number(e.template as<ast::AssignmentExpression>().right());
             if (!opt.isTypeOption() && !point && opt.getName() == "per_instance" && n == 1)
                 continue;
+            if (opt.isTypeOption() && !point && opt.getName() == "strobe" && n == 0) continue;
             if (opt.isTypeOption() || !point || n > UINT32_MAX)
                 unsupported(e.sourceRange.start(), "this coverage option");
             if (opt.getName() == "weight")
@@ -159,7 +159,62 @@ Val Lowerer::lowerCoverageNew(const ast::NewCovergroupExpression& e) {
               item.threshold, item.weight, item.left, item.right})
             args.push_back(constant(sir::u2(32), n).op);
     }
-    return emit(sir::Op::Syscall, sir::u2(64), std::move(args), e.sourceRange.start());
+    const auto sl = e.sourceRange.start();
+    const auto handle = emit(sir::Op::Syscall, sir::u2(64), std::move(args), sl);
+    const auto* timing = group.getCoverageEvent();
+    if (!timing) return handle;
+    const auto* event = timing->as_if<ast::SignalEventControl>();
+    if (!event || event->iffCondition ||
+        (event->edge != ast::EdgeKind::PosEdge && event->edge != ast::EdgeKind::NegEdge))
+        unsupported(group.location,
+                    "covergroup event without a single unguarded posedge or negedge");
+    const auto binding = [&](const ast::Expression& ex, bool bit, bool allowConstant) {
+        const auto pos = ex.sourceRange.start();
+        const auto type = typeOf(*ex.type, pos);
+        if (!sir::isIntegral(type) || type.width > 64 || (bit && type.width != 1))
+            unsupported(pos, "this clocked covergroup input width or type");
+        if (allowConstant) {
+            ast::EvalContext eval(group, ast::EvalFlags::SpecparamsAllowed);
+            const auto value = ex.eval(eval);
+            if (value.isInteger()) return constantFrom(value, type, pos).op;
+        }
+        const ast::Symbol* symbol = namedSymbol(ex);
+        if (const auto* member = ex.as_if<ast::MemberAccessExpression>()) {
+            const auto* object = namedSymbol(member->value());
+            if (object && object->name == "this") symbol = &member->member;
+        }
+        if (symbol && symbol->kind == ast::SymbolKind::ClassProperty) {
+            const auto found = classFields_.find(&symbol->as<ast::ClassPropertySymbol>());
+            if (found != classFields_.end()) return sir::Operand::classField(found->second);
+        }
+        if (symbol && symbol->isValue() && symbol->getParentScope() &&
+            symbol->getParentScope()->asSymbol().kind == ast::SymbolKind::InstanceBody) {
+            const auto slot = slotOf(symbol->as<ast::ValueSymbol>(), pos);
+            if (design_.slot(slot).dims.empty()) return sir::Operand::slot(slot);
+        }
+        unsupported(pos,
+                    "clocked covergroup input without a direct static signal or receiver property");
+    };
+    std::vector<sir::Operand> watch{
+        sir::Operand::str("$coverage.watch"), handle.op,
+        sir::Operand::str(event->edge == ast::EdgeKind::PosEdge ? "posedge" : "negedge"),
+        binding(event->expr, true, false)};
+    for (const auto& item : layout) {
+        watch.push_back(item.guard ? binding(*item.guard, true, true) : constant(sir::u2(1), 1).op);
+        watch.push_back(item.expression ? binding(*item.expression, false, true)
+                                        : constant(sir::u2(1), 0).op);
+        watch.push_back(constant(sir::u2(32), item.bins.size()).op);
+        for (const auto& bin : item.bins) {
+            const auto type = typeOf(*item.expression->type, sl);
+            watch.push_back(constant(sir::u2(32), bin.size()).op);
+            for (const auto& [lo, hi] : bin) {
+                watch.push_back(constantFrom(slang::ConstantValue(lo), type, sl).op);
+                watch.push_back(constantFrom(slang::ConstantValue(hi), type, sl).op);
+            }
+        }
+    }
+    emitVoid(sir::Op::Syscall, std::move(watch), sl);
+    return handle;
 }
 
 std::optional<Val> Lowerer::lowerCoverageMethod(const ast::CallExpression& call) {

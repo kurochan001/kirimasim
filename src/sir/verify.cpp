@@ -1572,7 +1572,7 @@ private:
                         error(bw(b), t + " is used after a wait", in.loc);
                     }
                 }
-                checkInstr(body, bw(b), in, tempType);
+                checkInstr(body, bw(b), in, tempType, k ? &instrs[k - 1] : nullptr);
             }
         }
     }
@@ -1595,7 +1595,8 @@ private:
     std::optional<std::int64_t> constIndex(const Operand& o) const {
         if (o.kind != Operand::Kind::Const || o.id >= d_.constants.size()) return std::nullopt;
         const Constant& c = d_.constants[o.id];
-        if (!isIntegral(c.type) || c.type.width > 64 || c.aWords.empty()) return std::nullopt;
+        if (!isIntegral(c.type) || c.type.width == 0 || c.type.width > 64 || c.aWords.empty())
+            return std::nullopt;
         for (const std::uint64_t b : c.bWords)
             if (b != 0) return std::nullopt;
         std::uint64_t v = c.aWords[0];
@@ -1648,8 +1649,78 @@ private:
         return t;
     }
 
+    const char* coverageWatchError(const Body& body, const Instr& in,
+                                   const std::vector<Type>& temps, const Instr* constructor) const {
+        const auto& ops = in.operands;
+        if (ops.size() < 7 || !constructor || constructor->op != Op::Syscall ||
+            constructor->operands.size() < 11 ||
+            constructor->operands[0].kind != Operand::Kind::Text ||
+            constructor->operands[0].text != "$coverage.new" ||
+            ops[1].kind != Operand::Kind::Temp || ops[1].asTemp() != constructor->result)
+            return "clock registration must follow construction of its instance";
+        const auto& definition = constructor->operands;
+        const bool owned = definition[1].kind != Operand::Kind::Text;
+        const auto owner = owned ? operandType(body, definition[1], temps) : voidType();
+        const auto binding = [&](const Operand& op) {
+            Type type = voidType();
+            if (op.kind == Operand::Kind::ClassField && isClass(owner) &&
+                op.id < d_.classes.size() && op.member < d_.classes[op.id].fields.size() &&
+                classes_.assignable(owner.object, ClassId{op.id})) {
+                const auto& field = d_.classes[op.id].fields[op.member];
+                if (field.dims.empty()) type = field.type;
+            } else if (op.kind == Operand::Kind::Slot && op.id < d_.slots.size() && !op.lsb &&
+                       !op.width && !op.firstElem && !op.numElems && d_.slots[op.id].dims.empty()) {
+                type = d_.slots[op.id].type;
+            } else if (op.kind == Operand::Kind::Const && op.id < d_.constants.size()) {
+                type = d_.constants[op.id].type;
+            }
+            return isIntegral(type) && type.width >= 1 && type.width <= 64 ? type : voidType();
+        };
+        if (ops[2].kind != Operand::Kind::Text ||
+            (ops[2].text != "posedge" && ops[2].text != "negedge") || binding(ops[3]).width != 1 ||
+            ops[3].kind == Operand::Kind::Const)
+            return "coverage clock requires an edge and a one-bit storage binding";
+        std::size_t cur = 4;
+        const auto count = [&]() -> std::optional<std::uint32_t> {
+            if (cur >= ops.size() || binding(ops[cur]) != u2(32)) return {};
+            const auto n = constIndex(ops[cur++]);
+            if (!n || *n < 0 || static_cast<std::uint64_t>(*n) > UINT32_MAX) return {};
+            return static_cast<std::uint32_t>(*n);
+        };
+        for (std::size_t decl = owned ? 3 : 2; decl < definition.size(); decl += 9) {
+            if (definition.size() - decl < 9 || ops.size() - cur < 3)
+                return "truncated clocked coverage item";
+            if (binding(ops[cur++]).width != 1) return "clocked coverage guard must be one bit";
+            const auto& input = ops[cur++];
+            const auto subject = binding(input);
+            const auto bins = count();
+            if (!isIntegral(subject) || !bins || constIndex(definition[decl + 4]) != *bins)
+                return "clocked coverage bin count must match its construction item";
+            if (!*bins && constIndex(input) != 0) return "a clocked cross needs a zero subject";
+            for (std::uint32_t b = 0; b < *bins; ++b) {
+                const auto ranges = count();
+                if (!ranges || !*ranges || *ranges > (ops.size() - cur) / 2)
+                    return "invalid clocked coverage bin ranges";
+                for (std::uint32_t r = 0; r < *ranges; ++r) {
+                    const auto& left = ops[cur++];
+                    const auto& right = ops[cur++];
+                    const auto lo = constIndex(left);
+                    const auto hi = constIndex(right);
+                    if (!lo || !hi || binding(left) != subject || binding(right) != subject)
+                        return "clocked coverage bounds require known constants of the subject "
+                               "type";
+                    if (isSigned(subject)
+                            ? *lo > *hi
+                            : static_cast<std::uint64_t>(*lo) > static_cast<std::uint64_t>(*hi))
+                        return "clocked coverage range is reversed";
+                }
+            }
+        }
+        return cur == ops.size() ? nullptr : "unexpected trailing clocked coverage item";
+    }
+
     void checkInstr(const Body& body, const std::string& bw, const Instr& in,
-                    const std::vector<Type>& tempType) {
+                    const std::vector<Type>& tempType, const Instr* previous) {
         const auto bad = [&](const std::string& why) {
             error(bw, std::string(opName(in.op)) + ": " + why, in.loc);
         };
@@ -1707,7 +1778,10 @@ private:
         for (const Operand& o : ops) {
             if (o.kind != Operand::Kind::ClassField && o.member != 0)
                 bad("only class field IDs carry member numbers");
-            if (!isObjectOp(in.op) &&
+            const bool coverageField =
+                o.kind == Operand::Kind::ClassField && in.op == Op::Syscall && !ops.empty() &&
+                ops[0].kind == Operand::Kind::Text && ops[0].text == "$coverage.watch";
+            if (!coverageField && !isObjectOp(in.op) &&
                 (o.kind == Operand::Kind::Class || o.kind == Operand::Kind::ClassField ||
                  o.kind == Operand::Kind::VirtualSlot))
                 bad("class metadata is not an ordinary value operand");
@@ -3406,7 +3480,10 @@ private:
                         if (!weighted) bad("coverage definition needs a positive item weight");
                     } else if (!val(1, u2(64)))
                         bad("coverage method needs an instance");
-                    else if (name == "$coverage.sample") {
+                    else if (name == "$coverage.watch") {
+                        if (const auto* why = coverageWatchError(body, in, tempType, previous))
+                            bad(why);
+                    } else if (name == "$coverage.sample") {
                         if (ops.size() < 4) bad("coverage sample needs a point");
                         for (std::size_t i = 2; i < ops.size();) {
                             auto count = u32(i++);

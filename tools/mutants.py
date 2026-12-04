@@ -3490,6 +3490,12 @@ MUTANTS = [
      "if (i == j) continue;"),
     ("front: unique covers the full array for a slice",
      "src/front/lower_random.cpp", "if (m.slice) {", "if (m.slice && m.path.empty()) {"),
+    # Clause 19.7: same-slot transitions and four-state point guards.
+    ("coverage: clocked sampling exchanges posedge and negedge",
+     "src/kernel/coverage_clock.cpp", "state.positive ? isPosedge(old, level) : isNegedge(old, level)",
+     "state.positive ? isNegedge(old, level) : isPosedge(old, level)"),
+    ("coverage: an unknown guard admits a clocked sample", "src/kernel/coverage_clock.cpp",
+     "gate.a == 1 && gate.b == 0", "gate.a == 1"),
     # randomize() (tools/gen_randomize_matrix.py, tests/unit/constraint_problem_test.cpp).
     ("vm: randomize() changes a variable whose rand_mode is off",
      "src/vm/vm.cpp",

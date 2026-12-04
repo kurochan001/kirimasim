@@ -62,6 +62,60 @@ bool coverageCall(const sir::Process& process, const sir::Instr& in, SysTask tas
         }
     } else {
         const auto handle = arg(1);
+        if (task == SysTask::CoverageWatch) {
+            const auto owner = coverageOwners_.find(handle);
+            const auto binding =
+                [&](const Operand& operand) -> std::optional<kernel::CoverageRead> {
+                kernel::CoverageRead read;
+                auto type = typeOf(operand);
+                if (operand.kind == Operand::Kind::ClassField) {
+                    if (owner == coverageOwners_.end()) return {};
+                    type = d_.classes[operand.id].fields[operand.member].type;
+                    const auto cell = heap_.objectCell(
+                        owner->second.token(), {kernel::ObjectClassId{operand.id}, operand.member});
+                    if (!cell) return {};
+                    read.storage = cell.value;
+                } else if (operand.kind == Operand::Kind::Slot) {
+                    read.storage = kernelSlot(operand.asSlot());
+                } else {
+                    read.storage = value(operand);
+                }
+                read.width = type.width;
+                read.isSigned = sir::isSigned(type);
+                return read;
+            };
+            const auto clock = binding(ops[3]);
+            if (!clock) {
+                fail(process, "invalid covergroup clock binding");
+                return false;
+            }
+            std::vector<kernel::ClockedCoverageItem> items;
+            for (std::size_t i = 4; i < ops.size();) {
+                auto guard = binding(ops[i++]);
+                auto subject = binding(ops[i++]);
+                if (!guard || !subject) {
+                    fail(process, "invalid clocked covergroup input binding");
+                    return false;
+                }
+                auto& item = items.emplace_back();
+                item.guard = *guard;
+                item.subject = *subject;
+                const auto bins = arg(i++);
+                for (std::uint32_t b = 0; b < bins; ++b) {
+                    auto& bin = item.bins.emplace_back();
+                    const auto ranges = arg(i++);
+                    for (std::uint32_t r = 0; r < ranges; ++r) {
+                        bin.emplace_back(value(ops[i]), value(ops[i + 1]));
+                        i += 2;
+                    }
+                }
+            }
+            // Reserve the teardown entry before registering kernel observers.
+            coverageWatches_.push_back(handle);
+            if (sched_.addCoverageClock(handle, *clock, ops[2].text == "posedge", std::move(items)))
+                return true;
+            coverageWatches_.pop_back();
+        }
         if (task == SysTask::CoverageActive) {
             if (const auto active = coverage.enabled(handle)) {
                 temp(in.result) = {static_cast<std::uint64_t>(*active), 0};

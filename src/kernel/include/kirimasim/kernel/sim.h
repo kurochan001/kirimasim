@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <deque>
+#include <map>
 #include <memory_resource>
 #include <optional>
 #include <span>
@@ -33,6 +34,7 @@
 #include "kirimasim/kernel/abi.h"
 #include "kirimasim/kernel/activation.h"
 #include "kirimasim/kernel/counters.h"
+#include "kirimasim/kernel/coverage.h"
 #include "kirimasim/kernel/heap.h"
 #include "kirimasim/kernel/id.h"
 #include "kirimasim/kernel/managed_event.h"
@@ -218,6 +220,18 @@ struct PreparedWait {
 struct ClockingInput {
     SlotBits source;
     SlotBits target;
+};
+/// An integral covergroup input bound at construction. A cell belongs to
+/// the embedded group receiver retained by the model.
+struct CoverageRead {
+    std::variant<W4, SlotId, ObjectCell> storage;
+    std::uint32_t width = 1;
+    bool isSigned = false;
+};
+struct ClockedCoverageItem {
+    CoverageRead guard, subject;
+    using Range = std::pair<W4, W4>;
+    std::vector<std::vector<Range>> bins;
 };
 struct SampleHistory {
     WaitItem clock;
@@ -762,6 +776,9 @@ public:
     /// monitor @P: p becomes the one monitor (21.2.3). It runs in the
     /// Postponed region of this time slot, and of every later time slot in
     /// which a bit of `parts` changes, while monitoring is on.
+    bool addCoverageClock(Coverage::Handle, CoverageRead clock, bool positive,
+                          std::vector<ClockedCoverageItem>);
+    void removeCoverageClock(Coverage::Handle);
     void setMonitor(ProcessId p, std::span<const SlotPart> parts);
     void setMonitor(ProcessId p, std::span<const SlotPart> parts, DisplayReadSpec reads);
     /// monitor @P, d: adds a file monitor printing to `to`, which runs as
@@ -1453,6 +1470,23 @@ private:
     /// the tier has not released yet (SYSTEM_TASKS.md 6.2).
     std::vector<EndedProcess> endedFileMonitors_;
     std::vector<std::uint32_t> monitorSlot_;
+    struct CoverageClock {
+        CoverageRead clock;
+        bool positive = true;
+        unsigned level = 0;
+        std::vector<ClockedCoverageItem> items;
+        std::vector<SlotId> observedSlots;
+        std::vector<std::vector<std::uint32_t>> hits;
+        std::vector<CoverageSample> samples;
+    };
+    std::map<Coverage::Handle, CoverageClock> coverageClocks_;
+    std::vector<std::vector<Coverage::Handle>> coverageSlotClocks_;
+    std::map<std::uint64_t, std::vector<Coverage::Handle>> coverageCellClocks_;
+    bool hasCoverageClock(SlotId s) const {
+        return s.index() < coverageSlotClocks_.size() && !coverageSlotClocks_[s.index()].empty();
+    }
+    W4 readCoverage(const CoverageRead& binding);
+    void sampleCoverageClocks(std::span<const Coverage::Handle> clocks);
     bool monitorOn_ = true;
     // The files of the strobes with a descriptor of this time slot (a
     // Postponed event's gen is 1 + its row; 0 for standard output), and

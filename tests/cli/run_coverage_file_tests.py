@@ -131,9 +131,63 @@ def check(exe, work):
     run([exe, '--coverage='+str(result_file), '--result='+str(result_file), source], work, 2)
 
 
+def check_clocks(exe, work):
+    source_dir = ROOT / 'tests/probes/coverage'
+    cache = '--cache-dir=' + str(work / 'clock-cache')
+    cases = [('clock_receivers', [], '75 25', [1, 1, 1, 0, 0, 0, 0, 2]),
+             ('clock_resolved', [], '100', [1, 1]),
+             ('clock_fusion', [], '0 b 0 d 0 f', []),
+             ('clock_fusion', ['+observe'], '0 b 0 d 0 f',
+              [int(i in (9, 15)) for i in range(16)])]
+    for name, plusargs, expected, hits in cases:
+        source = source_dir / (name + '.sv')
+        saved = work / (name + '.sir')
+        saved.write_text(run([exe, '--dump-sir=1', source], work).stdout)
+        reference = None
+        for model in (source, '--load-sir=' + str(saved)):
+            for tier in ('vm', 'native'):
+                cov, fusion = work / 'clock.json', work / 'fusion.json'
+                flags = [cache, '--tier=' + tier, '--coverage=' + str(cov),
+                         '--report-fusion=' + str(fusion)]
+                result = run([exe, *flags, model, *plusargs], work)
+                assert result.stdout.split() == expected.split(), (name, result.stdout)
+                doc = json.loads(cov.read_text())
+                assert [row['hits'] for row in doc['points']] == hits, (name, doc)
+                if reference is None:
+                    reference = doc
+                assert doc == reference
+                if name == 'clock_fusion' and tier == 'native':
+                    region, = json.loads(fusion.read_text())['regions']
+                    assert region['fused_calls'] > 0
+                    assert bool(region['observer_fallbacks']) == bool(plusargs)
+    base = (source_dir / 'clock_receivers.sv').read_text()
+    controls = [
+        ('option.per_instance = 1;', 'option.per_instance = 1; type_option.strobe = 1;',
+         'this coverage option'),
+        ('@(posedge clk)', '@(clk)', 'single unguarded posedge or negedge'),
+        ('coverpoint datum iff', "coverpoint (datum + 2'd1) iff", 'direct static signal or receiver property'),
+    ]
+    for index, (old, new, message) in enumerate(controls):
+        assert base.count(old) == 1
+        source = work / f'unsupported-clock-{index}.sv'
+        source.write_text(base.replace(old, new))
+        result = run([exe, '--dump-sir=1', source], work, 2)
+        assert message in result.stderr and source.name + ':' in result.stderr
+    # Reject a malformed registration in a saved design before simulation.
+    saved = work / 'clock_resolved.sir'
+    bad = work / 'bad-edge.sir'
+    text = saved.read_text()
+    marker = 'text="posedge"'
+    assert text.count(marker) == 1
+    bad.write_text(text.replace(marker, 'text="invalid"'))
+    result = run([exe, '--load-sir=' + str(bad)], work, 2)
+    assert 'coverage clock requires an edge' in result.stderr
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--kirimasim', type=Path, required=True)
     exe = parser.parse_args().kirimasim.resolve()
     with tempfile.TemporaryDirectory(prefix='coverage files ') as tmp:
         check(exe, Path(tmp))
+        check_clocks(exe, Path(tmp))
