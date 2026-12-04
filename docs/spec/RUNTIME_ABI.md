@@ -1166,6 +1166,8 @@ A DPI-C function export dispatches by its C linkage name and the currently selec
 
 An exported SystemVerilog task with no timing controls may run synchronously when called by a C implementation of a `context` imported task. Its C prototype returns `int`; a normal return reports zero after copying back output and inout arguments. An imported function cannot call an exported task, including through a nested context function. An ordinary imported task cannot call any export. Check the current import before entering the SV body. The call uses the selected SV scope and the same argument representations as function exports. IEEE 1800-2023 35.8, 35.9 and H.8.
 
+DPI task suspension uses a private stack on the simulation thread. kirimasim preserves the nonvolatile registers and floating-point environment of the host ABI and switches sanitizer stacks when instrumentation is active. The initial targets are Linux x86-64 System V, Linux AArch64 and macOS arm64. Each live foreign call owns its stack until C returns. The current Context and selected DPI scope belong to the resumed call during a handoff. Returning to the caller restores its previous Context and scope. The host may resume a suspended stack on another thread after the previous handoff has completed. A stack allocation failure is a resource failure. During a normal C return, all output storage remains live until writeback completes.
+
 ### 9.7 slang
 
 - front makes slang's `Driver`, and with it the `SourceManager` and the `Compilation`, anew for each run, and shares none of them (now `src/front/front.cpp`, `src/front/lower.cpp`).
