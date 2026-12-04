@@ -34,8 +34,8 @@ struct CoverageSample {
 };
 
 struct CoverageScore {
-    std::uint32_t covered, total;
-    double percentage;
+    std::uint64_t covered = 0, total = 0;
+    double percentage = 0;
 };
 
 class Coverage {
@@ -49,7 +49,12 @@ public:
         std::span<const CoverageItem> items;
         std::span<const std::uint64_t> hits;
     };
-    std::optional<Type> define(std::vector<CoverageItem>, Site site = {}, std::string name = {});
+    struct Declaration {
+        std::uint32_t ordinal;
+        std::uint32_t weight;
+    };
+    std::optional<Type> define(std::vector<CoverageItem>, Site site = {}, std::string name = {},
+                               std::optional<Declaration> declaration = {});
     std::size_t size() const { return instances_.size(); }
     std::optional<View> describe(Handle) const;
     std::optional<Handle> construct(Type);
@@ -61,10 +66,14 @@ public:
     bool mergeHits(Handle, std::span<const std::uint64_t> counts);
     std::optional<CoverageScore> itemScore(Handle, std::uint32_t item) const;
     std::optional<double> groupScore(Handle) const;
+    // UINT32_MAX selects all items of the group, including crosses.
+    std::optional<CoverageScore> instanceScore(Handle, std::uint32_t item = UINT32_MAX) const;
+    std::optional<CoverageScore> typeScore(std::uint32_t declaration, std::uint32_t item) const;
     std::span<const std::uint64_t> hits(Handle) const;
 
 private:
     struct Definition {
+        std::optional<Declaration> declaration;
         Site site{};
         std::string name;
         std::uint64_t constructed = 0;

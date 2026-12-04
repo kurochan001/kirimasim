@@ -10,8 +10,10 @@
 namespace kirimasim::kernel {
 
 std::optional<Coverage::Type> Coverage::define(std::vector<CoverageItem> items, Site site,
-                                               std::string name) {
-    if (items.empty() || types_.size() >= UINT32_MAX) return {};
+                                               std::string name,
+                                               std::optional<Declaration> declaration) {
+    if (items.empty() || types_.size() >= UINT32_MAX || (declaration && !declaration->weight))
+        return {};
     Definition descriptor;
     descriptor.offsets.push_back(0);
     bool positiveWeight = false;
@@ -33,6 +35,7 @@ std::optional<Coverage::Type> Coverage::define(std::vector<CoverageItem> items, 
     if (!positiveWeight) return {};
     descriptor.items = std::move(items);
     descriptor.site = site;
+    descriptor.declaration = declaration;
     descriptor.name = std::move(name);
     const auto id = static_cast<Type>(types_.size());
     types_.push_back(std::move(descriptor));
@@ -137,19 +140,48 @@ std::optional<CoverageScore> Coverage::itemScore(Handle h, std::uint32_t i) cons
     return CoverageScore{covered, item.bins, 100.0 * covered / item.bins};
 }
 
-std::optional<double> Coverage::groupScore(Handle h) const {
+std::optional<CoverageScore> Coverage::instanceScore(Handle h, std::uint32_t item) const {
+    if (item != UINT32_MAX) return itemScore(h, item);
     if (h == 0 || h > instances_.size()) return {};
     const auto& type = types_[instances_[h - 1].type];
+    CoverageScore result;
     std::uint64_t weights = 0;
-    double total = 0;
     for (std::size_t i = 0; i < type.items.size(); ++i) {
         const auto weight = type.items[i].weight;
-        weights += weight;
         const auto score = itemScore(h, static_cast<std::uint32_t>(i));
         if (!score) return {};
-        total += weight * score->percentage;
+        result.covered += score->covered;
+        result.total += score->total;
+        result.percentage += weight * score->percentage;
+        weights += weight;
     }
-    return total / static_cast<double>(weights);
+    result.percentage /= static_cast<double>(weights);
+    return result;
+}
+
+std::optional<double> Coverage::groupScore(Handle h) const {
+    const auto score = instanceScore(h);
+    if (!score) return {};
+    return score->percentage;
+}
+
+std::optional<CoverageScore> Coverage::typeScore(std::uint32_t declaration,
+                                                 std::uint32_t item) const {
+    CoverageScore result;
+    double weights = 0;
+    for (std::size_t i = 0; i < instances_.size(); ++i) {
+        const auto& type = types_[instances_[i].type];
+        if (!type.declaration || type.declaration->ordinal != declaration) continue;
+        const auto score = instanceScore(i + 1, item);
+        if (!score) return {};
+        const auto weight = item == UINT32_MAX ? type.declaration->weight : type.items[item].weight;
+        weights += weight;
+        result.covered += score->covered;
+        result.total += score->total;
+        result.percentage += weight * score->percentage;
+    }
+    if (weights != 0) result.percentage /= weights;
+    return result;
 }
 
 }  // namespace kirimasim::kernel

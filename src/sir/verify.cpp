@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "kirimasim/sir/classes.h"
+#include "kirimasim/sir/coverage_layout.h"
 #include "kirimasim/sir/frame_layout.h"
 #include "kirimasim/sir/module_path.h"
 #include "kirimasim/sir/nba.h"
@@ -1659,7 +1660,8 @@ private:
             ops[1].kind != Operand::Kind::Temp || ops[1].asTemp() != constructor->result)
             return "clock registration must follow construction of its instance";
         const auto& definition = constructor->operands;
-        const bool owned = definition[1].kind != Operand::Kind::Text;
+        const CoverageConstructorLayout layout(definition);
+        const bool owned = layout.name == 2;
         const auto owner = owned ? operandType(body, definition[1], temps) : voidType();
         const auto binding = [&](const Operand& op) {
             Type type = voidType();
@@ -1687,7 +1689,7 @@ private:
             if (!n || *n < 0 || static_cast<std::uint64_t>(*n) > UINT32_MAX) return {};
             return static_cast<std::uint32_t>(*n);
         };
-        for (std::size_t decl = owned ? 3 : 2; decl < definition.size(); decl += 9) {
+        for (std::size_t decl = layout.firstItem; decl < definition.size(); decl += 9) {
             if (definition.size() - decl < 9 || ops.size() - cur < 3)
                 return "truncated clocked coverage item";
             if (binding(ops[cur++]).width != 1) return "clocked coverage guard must be one bit";
@@ -3437,9 +3439,14 @@ private:
                         return i < ops.size() && rawValue(i) && ty(i) == t;
                     };
                     if (name == "$coverage.new") {
-                        const bool owned = ops.size() > 1 && rawValue(1) && isClass(ty(1));
-                        const std::size_t nameIndex = owned ? 2 : 1;
-                        const auto first = nameIndex + 1;
+                        const CoverageConstructorLayout layout(ops);
+                        const auto nameIndex = layout.name;
+                        const auto first = layout.firstItem;
+                        if (nameIndex == 2 && (!rawValue(1) || !isClass(ty(1))))
+                            bad("coverage constructor needs a class receiver");
+                        if (layout.typed &&
+                            (!u32(nameIndex + 1) || !u32(nameIndex + 2).value_or(0)))
+                            bad("coverage constructor needs a declaration and positive weight");
                         if (ops.size() < first + 9 || (ops.size() - first) % 9 != 0 ||
                             ops[nameIndex].kind != Operand::Kind::Text ||
                             ops[nameIndex].text.empty()) {
@@ -3478,6 +3485,11 @@ private:
                             regularBins.push_back(bins);
                         }
                         if (!weighted) bad("coverage definition needs a positive item weight");
+                    } else if (name == "$coverage.type_percent" || name == "$coverage.type_count") {
+                        const bool count = name == "$coverage.type_count";
+                        if (ops.size() != (count ? 4U : 3U) || !u32(1) || !u32(2) ||
+                            (count && !val(3, u2(1))))
+                            bad("invalid coverage type query");
                     } else if (!val(1, u2(64)))
                         bad("coverage method needs an instance");
                     else if (name == "$coverage.watch") {

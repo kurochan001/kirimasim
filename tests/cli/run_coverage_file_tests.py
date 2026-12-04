@@ -7,6 +7,7 @@ from copy import deepcopy
 import hashlib
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -173,6 +174,19 @@ def check_clocks(exe, work):
         source.write_text(base.replace(old, new))
         result = run([exe, '--dump-sir=1', source], work, 2)
         assert message in result.stderr and source.name + ':' in result.stderr
+    # Original format-1 constructors begin directly with the first item.
+    # The subsequent clock registration still belongs to that legacy instance.
+    typed = (work / 'clock_resolved.sir').read_text()
+    legacy, count = re.subn(r'(text\{text="\$coverage\.new";\},text\{text="[^"]+";\},)'
+                            r'const\{id=\d+;\},const\{id=\d+;\},', r'\1', typed)
+    assert count == 1
+    old = work / 'legacy-clock.sir'
+    old.write_text(legacy)
+    source_run = run([exe, source_dir / 'clock_resolved.sv'], work)
+    for tier in ('vm', 'native'):
+        result = run([exe, cache, '--tier=' + tier, '--load-sir=' + str(old)], work)
+        assert result.stdout == source_run.stdout
+
     # Reject a malformed registration in a saved design before simulation.
     saved = work / 'clock_resolved.sir'
     bad = work / 'bad-edge.sir'

@@ -60,6 +60,7 @@
 #include "kirimasim/kernel/w4ops.h"
 #include "kirimasim/kernel/wide.h"
 #include "kirimasim/sir/classes.h"
+#include "kirimasim/sir/coverage_layout.h"
 #include "kirimasim/sir/monitor_reads.h"
 #include "kirimasim/sir/pattern.h"
 #include "kirimasim/sir/process_policy.h"
@@ -10783,7 +10784,9 @@ private:
             case SysTask::CoverageWatch:
             case SysTask::CoverageSample:
             case SysTask::CoveragePercent:
-            case SysTask::CoverageCount: return coverageCall(p, in, task);
+            case SysTask::CoverageCount:
+            case SysTask::CoverageTypePercent:
+            case SysTask::CoverageTypeCount: return coverageCall(p, in, task);
             case SysTask::ForeignCall: {
                 const auto site = static_cast<std::uint32_t>(value(ops[3]).a);
                 auto arguments = foreignArguments(in);

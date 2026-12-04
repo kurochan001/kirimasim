@@ -1168,3 +1168,7 @@ set_tests_properties(tools/gen_covergroup_sampling_matrix PROPERTIES LABELS Tool
 add_test(NAME tools/gen_coverage_bins_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_coverage_bins_matrix.py --check)
 set_tests_properties(tools/gen_coverage_bins_matrix PROPERTIES LABELS Tools)
+
+add_test(NAME tools/gen_coverage_type_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_coverage_type_matrix.py --check)
+set_tests_properties(tools/gen_coverage_type_matrix PROPERTIES LABELS Tools)

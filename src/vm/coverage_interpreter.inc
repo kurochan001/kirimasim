@@ -6,8 +6,8 @@ bool coverageCall(const sir::Process& process, const sir::Instr& in, SysTask tas
     auto& coverage = context_.coverage();
     const auto arg = [&](std::size_t n) { return value(ops[n]).a; };
     if (task == SysTask::CoverageNew) {
-        const bool owned = ops[1].kind != Operand::Kind::Text;
-        const std::size_t nameIndex = owned ? 2 : 1;
+        const sir::CoverageConstructorLayout layout(ops);
+        const bool owned = layout.name == 2;
         kernel::ObjectPin owner;
         if (owned) {
             const auto object = detail::localObject(heap_, typeOf(ops[1]), value(ops[1]));
@@ -25,7 +25,7 @@ bool coverageCall(const sir::Process& process, const sir::Instr& in, SysTask tas
         auto& constructor = coverageSites_.at(&in);
         if (!constructor.type) {
             std::vector<kernel::CoverageItem> items;
-            for (std::size_t j = nameIndex + 1; j < ops.size(); j += 9) {
+            for (std::size_t j = layout.firstItem; j < ops.size(); j += 9) {
                 kernel::CoverageItem item;
                 item.label = ops[j].text;
                 for (std::size_t k = 0; k < item.source.size(); ++k)
@@ -40,8 +40,13 @@ bool coverageCall(const sir::Process& process, const sir::Instr& in, SysTask tas
                                                     static_cast<std::uint32_t>(arg(i + 4))};
                 items.push_back(item);
             }
-            constructor.type =
-                coverage.define(std::move(items), constructor.site, ops[nameIndex].text);
+            std::optional<kernel::Coverage::Declaration> declaration;
+            if (layout.typed)
+                declaration =
+                    kernel::Coverage::Declaration{static_cast<std::uint32_t>(arg(layout.name + 1)),
+                                                  static_cast<std::uint32_t>(arg(layout.name + 2))};
+            constructor.type = coverage.define(std::move(items), constructor.site,
+                                               ops[layout.name].text, declaration);
             if (!constructor.type) {
                 fail(process, "invalid coverage definition");
                 return false;
@@ -136,17 +141,19 @@ bool coverageCall(const sir::Process& process, const sir::Instr& in, SysTask tas
             }
             if (coverage.sample(handle, points)) return true;
         }
-        if (task == SysTask::CoverageCount || task == SysTask::CoveragePercent) {
-            const auto index = static_cast<std::uint32_t>(arg(2));
-            if (task == SysTask::CoveragePercent && index == UINT32_MAX) {
-                if (const auto score = coverage.groupScore(handle)) {
-                    temp(in.result) = {std::bit_cast<std::uint64_t>(*score), 0};
-                    return true;
-                }
-            } else if (const auto score = coverage.itemScore(handle, index)) {
-                const auto result = task == SysTask::CoveragePercent
-                                        ? std::bit_cast<std::uint64_t>(score->percentage)
-                                        : (arg(3) != 0 ? score->total : score->covered);
+        const bool typeQuery =
+            task == SysTask::CoverageTypePercent || task == SysTask::CoverageTypeCount;
+        const bool percent =
+            task == SysTask::CoveragePercent || task == SysTask::CoverageTypePercent;
+        if (typeQuery || percent || task == SysTask::CoverageCount) {
+            const auto item = static_cast<std::uint32_t>(arg(2));
+            const auto score = typeQuery
+                                   ? coverage.typeScore(static_cast<std::uint32_t>(handle), item)
+                                   : coverage.instanceScore(handle, item);
+            if (score) {
+                const auto result =
+                    percent ? std::bit_cast<std::uint64_t>(score->percentage)
+                            : static_cast<std::uint32_t>(arg(3) ? score->total : score->covered);
                 temp(in.result) = {result, 0};
                 return true;
             }

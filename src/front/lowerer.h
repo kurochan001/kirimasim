@@ -746,7 +746,10 @@ public:
         std::uint32_t threshold = 1, weight = 1;
         std::uint32_t left = UINT32_MAX, right = UINT32_MAX;
     };
-    using CoverageLayout = std::vector<CoveragePoint>;
+    struct CoverageLayout {
+        std::vector<CoveragePoint> items;
+        std::uint32_t ordinal = 0, weight = 1;
+    };
     std::map<const ast::CovergroupType*, CoverageLayout> coverageLayouts_;
     void automaticCoverageBins(CoveragePoint& point, const ast::CoverpointSymbol& symbol,
                                std::uint32_t maximum);
