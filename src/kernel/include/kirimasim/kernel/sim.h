@@ -351,6 +351,7 @@ public:
 
     std::optional<std::uint32_t> addProperty(PropertyBinding);
     void removeProperty(std::uint32_t);
+    [[nodiscard]] std::uint64_t pendingPropertyAttempts() const;
     ClockingError addClockingBlock(WaitItem clock, EventId event,
                                    std::span<const ClockingInput> inputs) noexcept;
 

@@ -70,9 +70,14 @@ void Scheduler::removeProperty(std::uint32_t id) {
     state.binding = {};
 }
 
+std::uint64_t Scheduler::pendingPropertyAttempts() const {
+    return std::ranges::count_if(properties_,
+                                 [](const auto& property) { return property.counts.pending; });
+}
+
 void Scheduler::publishPropertyCounts() {
     if (properties_.empty()) return;
-    std::uint64_t attempts = 0, successes = 0, vacuous = 0, failures = 0, disabled = 0, pending = 0;
+    std::uint64_t attempts = 0, successes = 0, vacuous = 0, failures = 0, disabled = 0;
     for (const auto& property : properties_) {
         const auto& counts = property.counts;
         attempts += counts.attempts;
@@ -80,14 +85,13 @@ void Scheduler::publishPropertyCounts() {
         vacuous += counts.vacuous;
         failures += counts.failures;
         disabled += counts.disabled;
-        pending += counts.pending;
     }
     counters_.set(counters_.add("assertion.attempts"), attempts);
     counters_.set(counters_.add("assertion.successes"), successes);
     counters_.set(counters_.add("assertion.vacuous"), vacuous);
     counters_.set(counters_.add("assertion.failures"), failures);
     counters_.set(counters_.add("assertion.disabled"), disabled);
-    counters_.set(counters_.add("assertion.pending"), pending);
+    counters_.set(counters_.add("assertion.pending"), pendingPropertyAttempts());
 }
 
 void Scheduler::propertyInputChanged(SlotId slot) {

@@ -105,7 +105,8 @@ void printUsage(std::FILE* out) {
                "         --stats=json, --result=<file>, --mintypmax=min|typ|max, "
                "--bounds-check=off|warn,\n"
                "         --cond-x=off|warn|error, --init-values=x|zero|one|random, --autoflush,\n"
-               "         --coverage=<file>, --randomize-fail=warn|error,\n"
+               "         --coverage=<file>, --randomize-fail=warn|error, "
+               "--assert-incomplete=ignore|warn|fail,\n"
                "         --stop=finish|ignore|error, --fail-on-error, --max-wall-time=<seconds>, "
                "--max-procs=<n>,\n"
                "         --race-check=<n>, --race-seed=<n>, --race-nba, --public=<pattern>,\n"
@@ -134,6 +135,8 @@ void printVersion() {
 using kirimasim::driver::RunResult;
 
 enum class DumpFormat { Legacy, Canonical };
+
+enum class IncompletePolicy { Ignore, Warn, Fail };
 
 struct Options {
     std::string command;  // "" (compile and run) or "parse"
@@ -180,6 +183,7 @@ struct Options {
     std::vector<std::string> waveScopes;                            // --wave-scope
     bool waveGlitches = false;
     bool boundsCheck = false;
+    IncompletePolicy incomplete = IncompletePolicy::Ignore;
     bool randomizeFailError = false;  // --randomize-fail (CLI.md 2.3)
     kirimasim::vm::CondXMode condX = kirimasim::vm::CondXMode::Off;
     kirimasim::vm::InitValuesMode initValues = kirimasim::vm::InitValuesMode::X;
@@ -415,6 +419,18 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
                 return kExitInputError;
             }
             o.boundsCheck = choice == "warn";
+        } else if (arg.starts_with("--assert-incomplete=")) {
+            const auto choice = arg.substr(std::string_view("--assert-incomplete=").size());
+            if (choice == "ignore")
+                o.incomplete = IncompletePolicy::Ignore;
+            else if (choice == "warn")
+                o.incomplete = IncompletePolicy::Warn;
+            else if (choice == "fail")
+                o.incomplete = IncompletePolicy::Fail;
+            else {
+                report.error("%s needs ignore, warn or fail", argv[i]);
+                return kExitInputError;
+            }
         } else if (arg.starts_with("--randomize-fail=")) {
             const auto choice = arg.substr(std::string_view("--randomize-fail=").size());
             if (choice != "warn" && choice != "error") {
@@ -1177,6 +1193,19 @@ int run(kirimasim::kernel::Context& context, const Options& o, RunResult& report
     }
     if (code == kExitOk && o.failOnError && context.reports().error != 0) code = 1;
     if (code == kExitOk && report.coverageWriteFailed) code = kExitInputError;
+    if (const auto pending = context.scheduler().pendingPropertyAttempts()) {
+        const auto message = std::to_string(pending) +
+                             (pending == 1 ? " property attempt" : " property attempts") +
+                             " still pending at end of simulation";
+        const char* level = o.incomplete == IncompletePolicy::Fail   ? "error"
+                            : o.incomplete == IncompletePolicy::Warn ? "warning"
+                                                                     : "info";
+        std::fprintf(stderr, "kirimasim: %s: %s\n", level, message.c_str());
+        if (code == kExitOk && o.incomplete == IncompletePolicy::Fail) {
+            report.remember("runtime", message);
+            code = 1;
+        }
+    }
     return code;
 }
 

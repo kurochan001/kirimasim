@@ -65,7 +65,42 @@ def check(exe, work):
 endmodule
 """)
     for _, args in variants(edges):
-        counts(run("--stats=json", *args), (4, 1, 1, 0, 1, 1), ["passes=2"])
+        for option, level, code in [(None, "info", 0), ("ignore", "info", 0),
+                                    ("warn", "warning", 0), ("fail", "error", 1)]:
+            policy = [] if option is None else ["--assert-incomplete=" + option]
+            result = run("--result=result.json", "--stats=json", "--fail-on-error",
+                         *policy, *args, code=code)
+            counts(result, (4, 1, 1, 0, 1, 1), ["passes=2"])
+            message = "1 property attempt still pending at end of simulation"
+            assert result.stderr.splitlines().count(f"kirimasim: {level}: {message}") == 1
+            doc = json.loads((work / "result.json").read_text())
+            assert doc["end"]["reason"] == "quiescent" and doc["exit_code"] == code
+            assert all(value == 0 for value in doc["reports"].values()), doc
+            if code:
+                assert doc["first_error"]["kind"] == "runtime"
+                assert doc["first_error"]["message"] == message
+            else:
+                assert "first_error" not in doc
+
+    # Two open consequents when the time limit stops execution. The limit
+    # retains its code and diagnostic, including when failure was requested.
+    limit = work / "limit.sv"
+    limit.write_text("""`timescale 1ns/1ps
+module top;
+  bit clk, req = 1;
+  a: assert property (@(posedge clk) req |=> req);
+  c: cover property (@(posedge clk) req |=> req);
+  initial begin #1 clk = 1; #5 $finish; end
+endmodule
+""")
+    for _, args in variants(limit):
+        for opts, code in [([], 4), (["--max-time-ok"], 1)]:
+            result = run("--result=result.json", "--stats=json", "--assert-incomplete=fail",
+                         "--max-time=2ns", *opts, *args, code=code)
+            counts(result, (2, 0, 0, 0, 0, 2), [])
+            assert "kirimasim: error: 2 property attempts still pending" in result.stderr
+            doc = json.loads((work / "result.json").read_text())
+            assert doc["exit_code"] == code and doc["end"]["reason"] == "time_limit"
 
     error = work / "error.sv"
     error.write_text("""module top;
@@ -76,12 +111,18 @@ endmodule
 """)
     for _, args in variants(error):
         for policy, code in [([], 0), (["--fail-on-error"], 1)]:
-            result = run("--result=result.json", "--stats=json", *policy, *args, code=code)
+            result = run("--result=result.json", "--stats=json", "--assert-incomplete=fail",
+                         *policy, *args, code=code)
+            assert "still pending at end of simulation" not in result.stderr
             counts(result, (2, 1, 0, 1, 0, 0), [])
             doc = json.loads((work / "result.json").read_text())
             assert doc["exit_code"] == code
             assert doc["reports"]["assertion_failures"] == 1 and doc["reports"]["error"] == 1
             assert doc["first_error"]["line"] == 3 and doc["first_error"]["file"] == error.name
+
+    for invalid in ("", "error", "FAIL"):
+        result = run("--assert-incomplete=" + invalid, error, code=2)
+        assert "needs ignore, warn or fail" in result.stderr
 
     # A hand-written format-1 file must obey the same Preponed boundary.
     sir = (work / "error.sir").read_text()
