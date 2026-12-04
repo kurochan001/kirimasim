@@ -35,7 +35,7 @@ void Lowerer::automaticCoverageBins(CoveragePoint& point, const ast::CoverpointS
     // Divide 2**width without representing it in a source-width integer.
     // All but the final bin have floor(2**width / count) members.
     const auto bits = std::max<std::uint32_t>(32, width);
-    const auto last = maximumBits.extend(bits, false);
+    const auto last = maximumBits.resize(bits);
     const SVInt divisor(bits, count, false), one(bits, 1, false);
     auto stride = last / divisor;
     if (exactlyEqual(last % divisor, divisor - one)) ++stride;
