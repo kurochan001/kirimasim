@@ -310,6 +310,8 @@ A fixed-size unpacked array can bind to a DPI-C open array formal such as `input
 
 A `context` function can use `svGetScope()` for its SV declaration scope and `svGetCallerInfo` for its SV call site. Place `--run-args` after the design inputs to pass application arguments, including leading `-` and `+`, to the running program.
 
+Implement an imported task that returns without suspending as a C function returning `int`. Return zero on normal completion. A nonzero status for an active SV process reports a fatal error at the call site and exits with code 1. Context, scalar and packed arguments, and fixed-size arrays passed to open array formals work as for imported functions.
+
 For Accellera UVM 2020.3.1, compile the UVM sources with DPI enabled and run with `--uvm-dpi`. kirimasim provides UVM argument enumeration, regular expressions and HDL access by path, including reads, writes, force and release. A symbol supplied by an explicit `-sv_lib` takes precedence.
 
 Supply the libraries at execution for both source and saved SIR. Builds configured with `-DKIRIMASIM_WITH_DPI=OFF` can parse and save scalar imports and diagnose an executed call.
@@ -616,12 +618,18 @@ when present in detailed plans or supported by standalone slang:
 
 Class execution is partial; associative arrays, broader randomization/UVM, concurrent
 assertions, coverage, virtual interfaces, broader clocking, specify timing,
-additional VPI object/API forms, DPI-C and other forms remain unsupported or partial. VPI-dependent
-cocotb integration is not available. Required Icarus-supported
+additional VPI object/API forms, DPI-C and other forms remain unsupported or partial. The command below compares clock and reset behavior, synchronization callbacks, parameters, memory and force/release with Icarus 13.0 through cocotb 2.1.0. Required Icarus-supported
 mechanisms still belong to P1 under [P1 Scope](spec/P1_SCOPE.md); phase labels
 do not remove those requirements. Full IEEE/Icarus feature equivalence remains
 unconfirmed; the [remaining inventory](P1_SUPPORT.md#remaining-work-and-scope)
 and [exit-criteria audit](history/P1_CRITERIA_GAPS_2026-10-28.md) give the dated evidence.
+
+Select the Python environment containing cocotb 2.1.0 and the two executables from Icarus 13.0.
+
+```sh
+python3 tools/run_cocotb_checks.py --kirimasim build/release/src/driver/kirimasim \
+  --python .venv/bin/python --iverilog /path/to/iverilog --vvp /path/to/vvp --json cocotb.json
+```
 
 ## Functional coverage
 

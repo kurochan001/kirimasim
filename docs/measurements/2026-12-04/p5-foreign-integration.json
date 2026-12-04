@@ -1,0 +1,2193 @@
+{
+  "uvm_library": {
+    "version": "2020.3.1",
+    "commit": "78c06547a2a0a29b3dc9dcafae62b75b2ff61544",
+    "suite": "fd8b170645fdc9c0f0cc4a7662ee8ea49324767d",
+    "arguments": [
+      "--uvm-dpi"
+    ],
+    "configurations": [
+      [
+        "vm",
+        "source",
+        1
+      ],
+      [
+        "native",
+        "saved",
+        73
+      ]
+    ],
+    "fixtures": [
+      {
+        "test": "u18/test_memory_builtin_hdl_backdoor_tasks_read_and_write_selected_array_locations",
+        "expected": "58c53fb445b0ff94cd7ace5ccf4d89481d32b4b3c0acdf98f0573a797e84a659",
+        "counter": false
+      },
+      {
+        "test": "u18/test_memory_hdl_split_array_paths_assemble_and_deposit_the_declared_bit_slices",
+        "expected": "f9c075dbabd8bd88cc8f0c92ea74c0b31288ad15b54a73657103762eb300aab7",
+        "counter": false
+      },
+      {
+        "test": "u18/test_memory_physical_rom_backdoor_write_and_poke_have_distinct_access_effects",
+        "expected": "0b9f658989ed3d2e19dc755709b4f466d2023bf9de10b83f0d8769dd03d8d6b7",
+        "counter": false
+      },
+      {
+        "test": "u18/test_reg_hdl_whole_vs_split_direct_read_16_79",
+        "expected": "c87a84a3f7b5ca49dbe9793fdc710bfb581b01887c47ddd5dd047a7d733c9ecc",
+        "counter": true
+      },
+      {
+        "test": "u18/test_reg_hdl_whole_vs_split_direct_read_40_79",
+        "expected": "c87a84a3f7b5ca49dbe9793fdc710bfb581b01887c47ddd5dd047a7d733c9ecc",
+        "counter": true
+      },
+      {
+        "test": "u18/test_reg_hdl_whole_vs_split_peek_control_16_79",
+        "expected": "c87a84a3f7b5ca49dbe9793fdc710bfb581b01887c47ddd5dd047a7d733c9ecc",
+        "counter": true
+      },
+      {
+        "test": "u18/test_reg_hdl_whole_vs_split_peek_control_40_79",
+        "expected": "c87a84a3f7b5ca49dbe9793fdc710bfb581b01887c47ddd5dd047a7d733c9ecc",
+        "counter": true
+      },
+      {
+        "test": "u18/test_reg_hdl_whole_vs_split_poke_16_79",
+        "expected": "6aee590ecd68757d5e5c793a68c0bb66a9a83ac71542754294cf9e3d50721e80",
+        "counter": true
+      },
+      {
+        "test": "u18/test_reg_hdl_whole_vs_split_poke_40_79",
+        "expected": "6aee590ecd68757d5e5c793a68c0bb66a9a83ac71542754294cf9e3d50721e80",
+        "counter": true
+      },
+      {
+        "test": "u18/test_vreg_backdoor_hdl_field_peek_word16_85",
+        "expected": "14cd651cdb00141adccec48fddd958b490465a6c5d0cca257bb7f3823f7bca38",
+        "counter": false
+      },
+      {
+        "test": "u18/test_vreg_backdoor_hdl_field_poke_word16_85",
+        "expected": "56be8223ec99d22f9a33c2d982c9c1a817ec6e89536170e92c002a4d68078ba8",
+        "counter": false
+      },
+      {
+        "test": "u18/test_vreg_backdoor_hdl_vreg_peek_word16_85",
+        "expected": "0ba9ecd81d960d659fc1b5f5402849c9a3e9abea340f5b4009974fddf51fda54",
+        "counter": false
+      },
+      {
+        "test": "u18/test_vreg_backdoor_hdl_vreg_poke_word16_85",
+        "expected": "23e7e6653bb2884f906f87f5e4f90d10df00a61b62065fb5b0ade3de0f1a45bd",
+        "counter": false
+      },
+      {
+        "test": "u19/test_hdl_deposit_sets_only_the_selected_variable_and_reports_missing_paths",
+        "expected": "27213eb962524b5cb0c4cdb50d19af1ed83e133736f56996270007e75d9f72f4",
+        "counter": false
+      },
+      {
+        "test": "u19/test_hdl_force_release_failures_keep_independent_controls",
+        "expected": "658aa4f34232528f1af0eff097555fa611a49fd0cbda7cf294808925744c45fd",
+        "counter": false,
+        "observed": "48195f0f361a6f0494a12d85be53010b6a2cd33c9159f53da20e4eaa276354e7",
+        "difference": "line 2 is 'UT: failure77 unmarked force 1 release 1 read 1', expected 'UT: failure77 unmarked force 0 release 0 read 0'"
+      },
+      {
+        "test": "u19/test_hdl_force_release_read_reg40",
+        "expected": "46008d6a27a9b0b716d2a6f70a6022c0859a77ffe28b15565f19a3db5eee11aa",
+        "counter": false
+      },
+      {
+        "test": "u19/test_hdl_force_release_read_reg8",
+        "expected": "46008d6a27a9b0b716d2a6f70a6022c0859a77ffe28b15565f19a3db5eee11aa",
+        "counter": false
+      },
+      {
+        "test": "u19/test_hdl_force_release_read_wire40",
+        "expected": "ed8b959ea3f1d6da20483859566adec3859cfc6bdbf9b6acb35b58b08e17f56b",
+        "counter": false
+      },
+      {
+        "test": "u19/test_hdl_force_release_read_wire8",
+        "expected": "ed8b959ea3f1d6da20483859566adec3859cfc6bdbf9b6acb35b58b08e17f56b",
+        "counter": false
+      },
+      {
+        "test": "u19/test_hdl_force_release_reg40",
+        "expected": "d71d5946b406b3d8d5c2d88d356b63edf48dd9b79af50589b1edc7591974d8c7",
+        "counter": false
+      },
+      {
+        "test": "u19/test_hdl_force_release_reg8",
+        "expected": "d71d5946b406b3d8d5c2d88d356b63edf48dd9b79af50589b1edc7591974d8c7",
+        "counter": false
+      },
+      {
+        "test": "u19/test_hdl_force_release_wire40",
+        "expected": "c8d3d766e5f7e3f6b3c5445177da927c2b8eac7365aa5e843832ef855f971656",
+        "counter": false
+      },
+      {
+        "test": "u19/test_hdl_force_release_wire8",
+        "expected": "c8d3d766e5f7e3f6b3c5445177da927c2b8eac7365aa5e843832ef855f971656",
+        "counter": false
+      },
+      {
+        "test": "u19/test_hdl_force_time_default_time_delegates_to_deposit_without_force_or_release",
+        "expected": "dd7acb7f797174c141c1ce48e3c80ca20e2caa2fbdbdef16f4aee866c6d280ef",
+        "counter": true
+      },
+      {
+        "test": "u19/test_hdl_force_time_explicit_zero_time_delegates_to_deposit_without_force_or_release",
+        "expected": "dd7acb7f797174c141c1ce48e3c80ca20e2caa2fbdbdef16f4aee866c6d280ef",
+        "counter": true
+      },
+      {
+        "test": "u19/test_hdl_force_time_reg40_distinct_targets",
+        "expected": "f54d83cf1e587035f0385a360d08d489c7a5f5c8d8f463e0dc77b4ed6184fb61",
+        "counter": false
+      },
+      {
+        "test": "u19/test_hdl_force_time_reg40_same_targets",
+        "expected": "f54d83cf1e587035f0385a360d08d489c7a5f5c8d8f463e0dc77b4ed6184fb61",
+        "counter": false
+      },
+      {
+        "test": "u19/test_hdl_force_time_reg8_distinct_targets",
+        "expected": "f54d83cf1e587035f0385a360d08d489c7a5f5c8d8f463e0dc77b4ed6184fb61",
+        "counter": false
+      },
+      {
+        "test": "u19/test_hdl_force_time_reg8_same_targets",
+        "expected": "f54d83cf1e587035f0385a360d08d489c7a5f5c8d8f463e0dc77b4ed6184fb61",
+        "counter": false
+      },
+      {
+        "test": "u19/test_hdl_force_time_wire40_distinct_targets",
+        "expected": "f54d83cf1e587035f0385a360d08d489c7a5f5c8d8f463e0dc77b4ed6184fb61",
+        "counter": false
+      },
+      {
+        "test": "u19/test_hdl_force_time_wire40_same_targets",
+        "expected": "f54d83cf1e587035f0385a360d08d489c7a5f5c8d8f463e0dc77b4ed6184fb61",
+        "counter": false
+      },
+      {
+        "test": "u19/test_hdl_force_time_wire8_distinct_targets",
+        "expected": "f54d83cf1e587035f0385a360d08d489c7a5f5c8d8f463e0dc77b4ed6184fb61",
+        "counter": false
+      },
+      {
+        "test": "u19/test_hdl_force_time_wire8_same_targets",
+        "expected": "f54d83cf1e587035f0385a360d08d489c7a5f5c8d8f463e0dc77b4ed6184fb61",
+        "counter": false
+      },
+      {
+        "test": "u19/test_hdl_read_returns_actual_wide_storage_without_modifying_either_variable",
+        "expected": "4ce0436efcad0dd678b17e2221f6ac466dd5e46e2f05acf68b7996262e655058",
+        "counter": false
+      },
+      {
+        "test": "uC/test_regex_config_db_scope_and_field_119",
+        "expected": "2f2ec68f032826e32ded73f09a27efe020200e680a94f4ed3b7aef45ad47f0fb",
+        "counter": false,
+        "observed": "9c42e3430a94a482ac480f4b69f9879d3a454752d76c417a72942dd79fb988ea",
+        "difference": "line 2 is 'UT: field digit 0 letter 0', expected 'UT: field digit 1 letter 0'"
+      },
+      {
+        "test": "uC/test_regex_resource_db_scope_119",
+        "expected": "09b75fd997bc4ee156f5e894693b9933b15d77ce36a09eba607c15d8312d612f",
+        "counter": false
+      },
+      {
+        "test": "uE/test_hdl_path_sequence_accepts_an_accessible_default_abstraction_without_advancing_time",
+        "expected": "2a7bf46f4eea69a84ec9dbffc71633ad1b3bfe44fbcbca256a96f24c7a833074",
+        "counter": true
+      },
+      {
+        "test": "uE/test_hdl_path_sequence_uses_an_explicit_abstraction_instead_of_the_invalid_default",
+        "expected": "80ceb613341b2298228964234702a04edd4ac85dcabdd6ef81240373a3190d24",
+        "counter": true
+      },
+      {
+        "test": "uE/test_hdl_path_sequence_uses_the_block_default_abstraction_when_the_list_is_empty",
+        "expected": "80ceb613341b2298228964234702a04edd4ac85dcabdd6ef81240373a3190d24",
+        "counter": true
+      },
+      {
+        "test": "uE/test_hdl_path_sequence_warns_for_inaccessible_register_paths_without_storage_access",
+        "expected": "7ad91fcba34c90784daafa68a1a2b450d2ff93c6019543437ce1686c0bd41fb3",
+        "counter": true,
+        "observed": "ab1632bb9fd510ea840bc106e1ee95bc1dd8cfa14e21bd1b7c6a5eb393b2b762",
+        "difference": "undeclared UVM_ERROR: UVM_ERROR [uvm_reg_mem_hdl_paths_seq] HDL path \"test_hdl_path_sequence_warns_for_inaccessible_register_paths_without_storage_access.absent\" for register \"blk.bad\" is not readable"
+      },
+      {
+        "test": "uF/test_regex_is_match_posix_and_simplified_119",
+        "expected": "bb5c95ccd182e56e5b9d9c48c1d85891a196a1360d541bfa387915e32e05b684",
+        "counter": false
+      },
+      {
+        "test": "uF/test_regex_root_find_all_119",
+        "expected": "448d4264247df0e342a9c8b6446c216221c7f472dd1b0db87f8e002c7b17f5a5",
+        "counter": false
+      },
+      {
+        "test": "uG/test_command_action_setting_is_scoped_to_the_selected_component_and_id",
+        "expected": "bf1b9520cebb7c2366591dee3c9809129c21f7b88b97fb6a3dbb1ce96f9b879e",
+        "counter": false
+      },
+      {
+        "test": "uG/test_command_configuration_sets_numeric_bases_and_strings_in_the_selected_scope",
+        "expected": "19d77fd75ef21683615df4b4e9c6dc9ac869b76fadfbbf1f7742bf7cff60a7af",
+        "counter": false
+      },
+      {
+        "test": "uG/test_command_default_sequence_runs_on_the_named_sequencer_and_phase",
+        "expected": "e7d2892021b7037d045865856c37567d3c8dbef7a19755f8e1b7148467a33c70",
+        "counter": false
+      },
+      {
+        "test": "uG/test_command_factory_instance_override_precedes_the_type_override_for_its_target",
+        "expected": "94276d059bc27717e947085e5717002c46bae78b13e2a50a6105ee815d708a56",
+        "counter": false
+      },
+      {
+        "test": "uG/test_command_fresh_processors_populate_independent_argument_snapshots_at_construction",
+        "expected": "637fca170111298e74d68dd5decdebcda04ca22998f045b256210a6199a82104",
+        "counter": false
+      },
+      {
+        "test": "uG/test_command_initial_verbosity_applies_to_components_created_in_build",
+        "expected": "bf82e9cd43fb2579569973fc6161e8c4b6f679409101ee747760151dbdbc0ff3",
+        "counter": false
+      },
+      {
+        "test": "uG/test_command_max_quit_count_allows_a_later_user_setting",
+        "expected": "2dd758e80f930da42e1bd6938c2a8f5bbcf95790fe313e99ef0ef81cac07999c",
+        "counter": false
+      },
+      {
+        "test": "uG/test_command_max_quit_count_rejects_a_later_user_setting",
+        "expected": "c762d45c4537da4c3b230754727958ef5c5a01a6ea9a7b820a8e008a14949a55",
+        "counter": false,
+        "observed": "b2097f0e0e806727bc64be7cae3dd132250416fc9baa40c904c28a8761f89602",
+        "difference": "line 2 is 'UT: quit after 7 warning 0', expected 'UT: quit after 7 warning 1'"
+      },
+      {
+        "test": "uG/test_command_severity_override_changes_the_selected_report_and_preserves_controls",
+        "expected": "6c49c963e72a7de23d9c5f40ed7b355b072cbe83dfb3d2ecee156d42b02ac7c6",
+        "counter": false
+      },
+      {
+        "test": "uG/test_command_testname_creates_the_first_registered_test_and_warns_for_duplicates",
+        "expected": "efffbfd7516f530d5aa2eb79b8dc4d98e5d0757b6bba07ec298728201611563b",
+        "counter": false
+      },
+      {
+        "test": "uG/test_command_timed_verbosity_updates_the_selected_id_and_component_only",
+        "expected": "08a059e037d6ef188fa7fb1f6e577f26765d0f5733299db258735c7501f168ac",
+        "counter": false
+      },
+      {
+        "test": "uG/test_command_vpi_all_values_keep_empty_and_comma_suffixes_without_stale_entries",
+        "expected": "f6b85eea892268a7ffcff56458dc0f6850980c506dcf573bbb01c028be3ce785",
+        "counter": false
+      },
+      {
+        "test": "uG/test_command_vpi_extended_regex_matches_grouped_alternatives_and_clears_queries",
+        "expected": "afb955c2f34df3790fd1991040aeece43305eef3e6cf4fa1d392f88b8f88d3bf",
+        "counter": false
+      },
+      {
+        "test": "uG/test_command_vpi_first_value_preserves_the_first_suffix_and_counts_all_matches",
+        "expected": "b906d53e998be528bbe1f17731fc3c7b9bd15b35f1204a657c39b55c5a245b02",
+        "counter": false
+      },
+      {
+        "test": "uG/test_command_vpi_plusargs_exclude_dash_arguments_and_replace_caller_contents",
+        "expected": "0505cf707dc82e6d163c8156837284f5f2957d88ebff2eeb9a74b39659221f87",
+        "counter": false
+      },
+      {
+        "test": "uG/test_command_vpi_prefix_matches_replace_queues_and_clear_missing_queries",
+        "expected": "1da876eebbfb5e29e8e5e315b672b8684bd95c27141834a5ef476896131459a7",
+        "counter": false
+      },
+      {
+        "test": "uG/test_command_vpi_singleton_and_all_arguments_preserve_supplied_membership",
+        "expected": "df8a3e5aef463c74cefc08ff0af647950b2be288ddf6c837d707d0f29ddbf7ac",
+        "counter": false
+      },
+      {
+        "test": "uG/test_command_vpi_uvm_arguments_accept_mixed_case_keywords_and_both_prefixes",
+        "expected": "7c11f53c657c1c4c294d0559c727a9299e8b31c0ea95971904e4da8f43b4fb05",
+        "counter": false
+      },
+      {
+        "test": "uG/test_regex_cmdline_get_arg_matches_119",
+        "expected": "84230285a6bc8dfd5ada1e755fa71dc45b42b36cc6129821951426109df7cba7",
+        "counter": false
+      }
+    ]
+  },
+  "cocotb": {
+    "timing_columns": [
+      "width",
+      "precision_ps",
+      "seed",
+      "simulator",
+      "input",
+      "wall_seconds"
+    ],
+    "events_per_run": 10,
+    "runs_per_system": 60,
+    "traces": [
+      {
+        "width": 7,
+        "precision_ps": 1,
+        "seed": 1,
+        "events": [
+          [
+            "parameter",
+            1,
+            "9"
+          ],
+          [
+            "start",
+            1,
+            "0000000"
+          ],
+          [
+            "select",
+            1,
+            "Z01"
+          ],
+          [
+            "propagate",
+            1,
+            "Z01XZ01"
+          ],
+          [
+            "memory",
+            2,
+            "0110101"
+          ],
+          [
+            "forced",
+            3,
+            "0110101"
+          ],
+          [
+            "released",
+            5,
+            "1001010"
+          ],
+          [
+            "rising",
+            5000,
+            "1"
+          ],
+          [
+            "falling",
+            10000,
+            "0"
+          ],
+          [
+            "after_reset",
+            15000,
+            "1"
+          ]
+        ]
+      },
+      {
+        "width": 7,
+        "precision_ps": 1,
+        "seed": 73,
+        "events": [
+          [
+            "parameter",
+            1,
+            "9"
+          ],
+          [
+            "start",
+            1,
+            "0000000"
+          ],
+          [
+            "select",
+            1,
+            "Z01"
+          ],
+          [
+            "propagate",
+            1,
+            "Z01XZ01"
+          ],
+          [
+            "memory",
+            2,
+            "0110101"
+          ],
+          [
+            "forced",
+            3,
+            "0110101"
+          ],
+          [
+            "released",
+            5,
+            "1001010"
+          ],
+          [
+            "rising",
+            5000,
+            "1"
+          ],
+          [
+            "falling",
+            10000,
+            "0"
+          ],
+          [
+            "after_reset",
+            15000,
+            "1"
+          ]
+        ]
+      },
+      {
+        "width": 7,
+        "precision_ps": 100,
+        "seed": 1,
+        "events": [
+          [
+            "parameter",
+            100,
+            "9"
+          ],
+          [
+            "start",
+            100,
+            "0000000"
+          ],
+          [
+            "select",
+            100,
+            "Z01"
+          ],
+          [
+            "propagate",
+            100,
+            "Z01XZ01"
+          ],
+          [
+            "memory",
+            200,
+            "0110101"
+          ],
+          [
+            "forced",
+            300,
+            "0110101"
+          ],
+          [
+            "released",
+            500,
+            "1001010"
+          ],
+          [
+            "rising",
+            5000,
+            "1"
+          ],
+          [
+            "falling",
+            10000,
+            "0"
+          ],
+          [
+            "after_reset",
+            15000,
+            "1"
+          ]
+        ]
+      },
+      {
+        "width": 7,
+        "precision_ps": 100,
+        "seed": 73,
+        "events": [
+          [
+            "parameter",
+            100,
+            "9"
+          ],
+          [
+            "start",
+            100,
+            "0000000"
+          ],
+          [
+            "select",
+            100,
+            "Z01"
+          ],
+          [
+            "propagate",
+            100,
+            "Z01XZ01"
+          ],
+          [
+            "memory",
+            200,
+            "0110101"
+          ],
+          [
+            "forced",
+            300,
+            "0110101"
+          ],
+          [
+            "released",
+            500,
+            "1001010"
+          ],
+          [
+            "rising",
+            5000,
+            "1"
+          ],
+          [
+            "falling",
+            10000,
+            "0"
+          ],
+          [
+            "after_reset",
+            15000,
+            "1"
+          ]
+        ]
+      },
+      {
+        "width": 33,
+        "precision_ps": 1,
+        "seed": 1,
+        "events": [
+          [
+            "parameter",
+            1,
+            "35"
+          ],
+          [
+            "start",
+            1,
+            "000000000000000000000000000000000"
+          ],
+          [
+            "select",
+            1,
+            "Z01"
+          ],
+          [
+            "propagate",
+            1,
+            "Z01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ"
+          ],
+          [
+            "memory",
+            2,
+            "011010110101101011010110101101011"
+          ],
+          [
+            "forced",
+            3,
+            "011010110101101011010110101101011"
+          ],
+          [
+            "released",
+            5,
+            "100101001010010100101001010010100"
+          ],
+          [
+            "rising",
+            5000,
+            "1"
+          ],
+          [
+            "falling",
+            10000,
+            "0"
+          ],
+          [
+            "after_reset",
+            15000,
+            "1"
+          ]
+        ]
+      },
+      {
+        "width": 33,
+        "precision_ps": 1,
+        "seed": 73,
+        "events": [
+          [
+            "parameter",
+            1,
+            "35"
+          ],
+          [
+            "start",
+            1,
+            "000000000000000000000000000000000"
+          ],
+          [
+            "select",
+            1,
+            "Z01"
+          ],
+          [
+            "propagate",
+            1,
+            "Z01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ"
+          ],
+          [
+            "memory",
+            2,
+            "011010110101101011010110101101011"
+          ],
+          [
+            "forced",
+            3,
+            "011010110101101011010110101101011"
+          ],
+          [
+            "released",
+            5,
+            "100101001010010100101001010010100"
+          ],
+          [
+            "rising",
+            5000,
+            "1"
+          ],
+          [
+            "falling",
+            10000,
+            "0"
+          ],
+          [
+            "after_reset",
+            15000,
+            "1"
+          ]
+        ]
+      },
+      {
+        "width": 33,
+        "precision_ps": 100,
+        "seed": 1,
+        "events": [
+          [
+            "parameter",
+            100,
+            "35"
+          ],
+          [
+            "start",
+            100,
+            "000000000000000000000000000000000"
+          ],
+          [
+            "select",
+            100,
+            "Z01"
+          ],
+          [
+            "propagate",
+            100,
+            "Z01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ"
+          ],
+          [
+            "memory",
+            200,
+            "011010110101101011010110101101011"
+          ],
+          [
+            "forced",
+            300,
+            "011010110101101011010110101101011"
+          ],
+          [
+            "released",
+            500,
+            "100101001010010100101001010010100"
+          ],
+          [
+            "rising",
+            5000,
+            "1"
+          ],
+          [
+            "falling",
+            10000,
+            "0"
+          ],
+          [
+            "after_reset",
+            15000,
+            "1"
+          ]
+        ]
+      },
+      {
+        "width": 33,
+        "precision_ps": 100,
+        "seed": 73,
+        "events": [
+          [
+            "parameter",
+            100,
+            "35"
+          ],
+          [
+            "start",
+            100,
+            "000000000000000000000000000000000"
+          ],
+          [
+            "select",
+            100,
+            "Z01"
+          ],
+          [
+            "propagate",
+            100,
+            "Z01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ"
+          ],
+          [
+            "memory",
+            200,
+            "011010110101101011010110101101011"
+          ],
+          [
+            "forced",
+            300,
+            "011010110101101011010110101101011"
+          ],
+          [
+            "released",
+            500,
+            "100101001010010100101001010010100"
+          ],
+          [
+            "rising",
+            5000,
+            "1"
+          ],
+          [
+            "falling",
+            10000,
+            "0"
+          ],
+          [
+            "after_reset",
+            15000,
+            "1"
+          ]
+        ]
+      },
+      {
+        "width": 65,
+        "precision_ps": 1,
+        "seed": 1,
+        "events": [
+          [
+            "parameter",
+            1,
+            "67"
+          ],
+          [
+            "start",
+            1,
+            "00000000000000000000000000000000000000000000000000000000000000000"
+          ],
+          [
+            "select",
+            1,
+            "Z01"
+          ],
+          [
+            "propagate",
+            1,
+            "Z01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ"
+          ],
+          [
+            "memory",
+            2,
+            "01101011010110101101011010110101101011010110101101011010110101101"
+          ],
+          [
+            "forced",
+            3,
+            "01101011010110101101011010110101101011010110101101011010110101101"
+          ],
+          [
+            "released",
+            5,
+            "10010100101001010010100101001010010100101001010010100101001010010"
+          ],
+          [
+            "rising",
+            5000,
+            "1"
+          ],
+          [
+            "falling",
+            10000,
+            "0"
+          ],
+          [
+            "after_reset",
+            15000,
+            "1"
+          ]
+        ]
+      },
+      {
+        "width": 65,
+        "precision_ps": 1,
+        "seed": 73,
+        "events": [
+          [
+            "parameter",
+            1,
+            "67"
+          ],
+          [
+            "start",
+            1,
+            "00000000000000000000000000000000000000000000000000000000000000000"
+          ],
+          [
+            "select",
+            1,
+            "Z01"
+          ],
+          [
+            "propagate",
+            1,
+            "Z01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ"
+          ],
+          [
+            "memory",
+            2,
+            "01101011010110101101011010110101101011010110101101011010110101101"
+          ],
+          [
+            "forced",
+            3,
+            "01101011010110101101011010110101101011010110101101011010110101101"
+          ],
+          [
+            "released",
+            5,
+            "10010100101001010010100101001010010100101001010010100101001010010"
+          ],
+          [
+            "rising",
+            5000,
+            "1"
+          ],
+          [
+            "falling",
+            10000,
+            "0"
+          ],
+          [
+            "after_reset",
+            15000,
+            "1"
+          ]
+        ]
+      },
+      {
+        "width": 65,
+        "precision_ps": 100,
+        "seed": 1,
+        "events": [
+          [
+            "parameter",
+            100,
+            "67"
+          ],
+          [
+            "start",
+            100,
+            "00000000000000000000000000000000000000000000000000000000000000000"
+          ],
+          [
+            "select",
+            100,
+            "Z01"
+          ],
+          [
+            "propagate",
+            100,
+            "Z01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ"
+          ],
+          [
+            "memory",
+            200,
+            "01101011010110101101011010110101101011010110101101011010110101101"
+          ],
+          [
+            "forced",
+            300,
+            "01101011010110101101011010110101101011010110101101011010110101101"
+          ],
+          [
+            "released",
+            500,
+            "10010100101001010010100101001010010100101001010010100101001010010"
+          ],
+          [
+            "rising",
+            5000,
+            "1"
+          ],
+          [
+            "falling",
+            10000,
+            "0"
+          ],
+          [
+            "after_reset",
+            15000,
+            "1"
+          ]
+        ]
+      },
+      {
+        "width": 65,
+        "precision_ps": 100,
+        "seed": 73,
+        "events": [
+          [
+            "parameter",
+            100,
+            "67"
+          ],
+          [
+            "start",
+            100,
+            "00000000000000000000000000000000000000000000000000000000000000000"
+          ],
+          [
+            "select",
+            100,
+            "Z01"
+          ],
+          [
+            "propagate",
+            100,
+            "Z01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ01XZ"
+          ],
+          [
+            "memory",
+            200,
+            "01101011010110101101011010110101101011010110101101011010110101101"
+          ],
+          [
+            "forced",
+            300,
+            "01101011010110101101011010110101101011010110101101011010110101101"
+          ],
+          [
+            "released",
+            500,
+            "10010100101001010010100101001010010100101001010010100101001010010"
+          ],
+          [
+            "rising",
+            5000,
+            "1"
+          ],
+          [
+            "falling",
+            10000,
+            "0"
+          ],
+          [
+            "after_reset",
+            15000,
+            "1"
+          ]
+        ]
+      }
+    ]
+  },
+  "platforms": {
+    "macOS": {
+      "uvm": {
+        "version": "kirimasim 0.4.1 (commit 52ac5db13278), built with AppleClang 21.0.0.21000401",
+        "simulator": "9b69168a87595029371224d22d78650af20dbbc96795b506cb6c799a30107c9b",
+        "libraries": {
+          "count.dylib": "f5e69e54f54ae52b5e8a4ea3ca1d59e0390eea33845c1a592f0a5c7dc48735e3"
+        },
+        "uvm": [
+          "third_party/uvm/2020.3.1/src/uvm_pkg.sv"
+        ],
+        "suite": "fd8b170645fdc9c0f0cc4a7662ee8ea49324767d",
+        "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+        "defines": []
+      },
+      "cocotb": {
+        "reference": "Icarus Verilog version 13.0 (stable) (v13_0)",
+        "version": "2.1.0",
+        "simulator": "kirimasim 0.4.1 (commit 300ceb292187), built with AppleClang 21.0.0.21000401",
+        "timings": [
+          [
+            7,
+            1,
+            1,
+            "icarus",
+            "source",
+            0.397605
+          ],
+          [
+            7,
+            1,
+            1,
+            "vm",
+            "source",
+            0.339975
+          ],
+          [
+            7,
+            1,
+            1,
+            "vm",
+            "saved",
+            0.317852
+          ],
+          [
+            7,
+            1,
+            1,
+            "native",
+            "source",
+            0.902001
+          ],
+          [
+            7,
+            1,
+            1,
+            "native",
+            "saved",
+            0.878973
+          ],
+          [
+            7,
+            1,
+            73,
+            "icarus",
+            "source",
+            0.292807
+          ],
+          [
+            7,
+            1,
+            73,
+            "vm",
+            "source",
+            0.23815
+          ],
+          [
+            7,
+            1,
+            73,
+            "vm",
+            "saved",
+            0.281742
+          ],
+          [
+            7,
+            1,
+            73,
+            "native",
+            "source",
+            0.376529
+          ],
+          [
+            7,
+            1,
+            73,
+            "native",
+            "saved",
+            0.301411
+          ],
+          [
+            7,
+            100,
+            1,
+            "icarus",
+            "source",
+            0.299562
+          ],
+          [
+            7,
+            100,
+            1,
+            "vm",
+            "source",
+            0.316507
+          ],
+          [
+            7,
+            100,
+            1,
+            "vm",
+            "saved",
+            0.257041
+          ],
+          [
+            7,
+            100,
+            1,
+            "native",
+            "source",
+            0.881329
+          ],
+          [
+            7,
+            100,
+            1,
+            "native",
+            "saved",
+            0.789742
+          ],
+          [
+            7,
+            100,
+            73,
+            "icarus",
+            "source",
+            0.355639
+          ],
+          [
+            7,
+            100,
+            73,
+            "vm",
+            "source",
+            0.296176
+          ],
+          [
+            7,
+            100,
+            73,
+            "vm",
+            "saved",
+            0.319894
+          ],
+          [
+            7,
+            100,
+            73,
+            "native",
+            "source",
+            0.337662
+          ],
+          [
+            7,
+            100,
+            73,
+            "native",
+            "saved",
+            0.311099
+          ],
+          [
+            33,
+            1,
+            1,
+            "icarus",
+            "source",
+            0.377681
+          ],
+          [
+            33,
+            1,
+            1,
+            "vm",
+            "source",
+            0.261342
+          ],
+          [
+            33,
+            1,
+            1,
+            "vm",
+            "saved",
+            0.296804
+          ],
+          [
+            33,
+            1,
+            1,
+            "native",
+            "source",
+            0.864437
+          ],
+          [
+            33,
+            1,
+            1,
+            "native",
+            "saved",
+            0.908267
+          ],
+          [
+            33,
+            1,
+            73,
+            "icarus",
+            "source",
+            0.422169
+          ],
+          [
+            33,
+            1,
+            73,
+            "vm",
+            "source",
+            0.366599
+          ],
+          [
+            33,
+            1,
+            73,
+            "vm",
+            "saved",
+            0.30398
+          ],
+          [
+            33,
+            1,
+            73,
+            "native",
+            "source",
+            0.338265
+          ],
+          [
+            33,
+            1,
+            73,
+            "native",
+            "saved",
+            0.349694
+          ],
+          [
+            33,
+            100,
+            1,
+            "icarus",
+            "source",
+            0.334166
+          ],
+          [
+            33,
+            100,
+            1,
+            "vm",
+            "source",
+            0.290774
+          ],
+          [
+            33,
+            100,
+            1,
+            "vm",
+            "saved",
+            0.308593
+          ],
+          [
+            33,
+            100,
+            1,
+            "native",
+            "source",
+            0.826742
+          ],
+          [
+            33,
+            100,
+            1,
+            "native",
+            "saved",
+            0.857963
+          ],
+          [
+            33,
+            100,
+            73,
+            "icarus",
+            "source",
+            0.373042
+          ],
+          [
+            33,
+            100,
+            73,
+            "vm",
+            "source",
+            0.312755
+          ],
+          [
+            33,
+            100,
+            73,
+            "vm",
+            "saved",
+            0.273763
+          ],
+          [
+            33,
+            100,
+            73,
+            "native",
+            "source",
+            0.314837
+          ],
+          [
+            33,
+            100,
+            73,
+            "native",
+            "saved",
+            0.316038
+          ],
+          [
+            65,
+            1,
+            1,
+            "icarus",
+            "source",
+            0.329904
+          ],
+          [
+            65,
+            1,
+            1,
+            "vm",
+            "source",
+            0.296327
+          ],
+          [
+            65,
+            1,
+            1,
+            "vm",
+            "saved",
+            0.310855
+          ],
+          [
+            65,
+            1,
+            1,
+            "native",
+            "source",
+            0.833624
+          ],
+          [
+            65,
+            1,
+            1,
+            "native",
+            "saved",
+            0.735081
+          ],
+          [
+            65,
+            1,
+            73,
+            "icarus",
+            "source",
+            0.310138
+          ],
+          [
+            65,
+            1,
+            73,
+            "vm",
+            "source",
+            0.314201
+          ],
+          [
+            65,
+            1,
+            73,
+            "vm",
+            "saved",
+            0.269305
+          ],
+          [
+            65,
+            1,
+            73,
+            "native",
+            "source",
+            0.322266
+          ],
+          [
+            65,
+            1,
+            73,
+            "native",
+            "saved",
+            0.333525
+          ],
+          [
+            65,
+            100,
+            1,
+            "icarus",
+            "source",
+            0.32827
+          ],
+          [
+            65,
+            100,
+            1,
+            "vm",
+            "source",
+            0.295255
+          ],
+          [
+            65,
+            100,
+            1,
+            "vm",
+            "saved",
+            0.270943
+          ],
+          [
+            65,
+            100,
+            1,
+            "native",
+            "source",
+            0.796039
+          ],
+          [
+            65,
+            100,
+            1,
+            "native",
+            "saved",
+            0.761989
+          ],
+          [
+            65,
+            100,
+            73,
+            "icarus",
+            "source",
+            0.314916
+          ],
+          [
+            65,
+            100,
+            73,
+            "vm",
+            "source",
+            0.240987
+          ],
+          [
+            65,
+            100,
+            73,
+            "vm",
+            "saved",
+            0.313742
+          ],
+          [
+            65,
+            100,
+            73,
+            "native",
+            "source",
+            0.249759
+          ],
+          [
+            65,
+            100,
+            73,
+            "native",
+            "saved",
+            0.273912
+          ]
+        ]
+      },
+      "parameters": {
+        "commit": "300ceb29218728d450bdf46671284ff21ffe7a84",
+        "source": "dbb9a921993a96fe6d2ad693a17f336085cea900",
+        "tests": "db07e4644fc9b1b40a4ab2bb76f2da630413d2b6",
+        "version": "kirimasim 0.4.1 (commit 300ceb292187), built with AppleClang 21.0.0.21000401",
+        "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+        "registered": 62,
+        "roundtrips": 25,
+        "runs": 200,
+        "observations": 4800,
+        "matrix_sha256": "840e81a545b582d2dcb17cc2705c9c6317d76fe044f6b130b9940a4bdfd32892"
+      },
+      "tasks": {
+        "commit": "2611fd3395044b1a026524e25aed8808ac0c25c6",
+        "source": "a32f65be0ed745064088943141d7defdc46134cc",
+        "tests": "44f6565bc665a2aba22bb1725fa9303d8bce35b6",
+        "version": "kirimasim 0.4.1 (commit 2611fd339504), built with AppleClang 21.0.0.21000401",
+        "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+        "registered": 64,
+        "roundtrips": 30,
+        "runs": 240,
+        "calls": 440,
+        "elements": 1600,
+        "matrix_sha256": "324872fdf35c87a6006bcb0e4936758e48db1b3724b15e454873e547a9ef31b0"
+      }
+    },
+    "Linux": {
+      "uvm": {
+        "version": "kirimasim 0.4.1 (commit 52ac5db13278), built with GNU 13.3.0",
+        "simulator": "4c8670ce46ae7b6ab1b61fc366f31e90e1897ba3f8351816f0945ad7ceab55ec",
+        "libraries": {
+          "count.so": "438ddb0160a8e7b967dfed82eadd12f70dc7fa9b0f59c273434f6f2de45c343a"
+        },
+        "uvm": [
+          "third_party/uvm/2020.3.1/src/uvm_pkg.sv"
+        ],
+        "suite": "fd8b170645fdc9c0f0cc4a7662ee8ea49324767d",
+        "platform": "Linux-6.8.0-147-generic-aarch64-with-glibc2.39",
+        "defines": []
+      },
+      "cocotb": {
+        "reference": "Icarus Verilog version 13.0 (stable) (v13_0)",
+        "version": "2.1.0",
+        "simulator": "kirimasim 0.4.1 (commit 300ceb292187), built with GNU 13.3.0",
+        "timings": [
+          [
+            7,
+            1,
+            1,
+            "icarus",
+            "source",
+            0.89195
+          ],
+          [
+            7,
+            1,
+            1,
+            "vm",
+            "source",
+            0.947758
+          ],
+          [
+            7,
+            1,
+            1,
+            "vm",
+            "saved",
+            0.804386
+          ],
+          [
+            7,
+            1,
+            1,
+            "native",
+            "source",
+            0.987483
+          ],
+          [
+            7,
+            1,
+            1,
+            "native",
+            "saved",
+            0.929338
+          ],
+          [
+            7,
+            1,
+            73,
+            "icarus",
+            "source",
+            1.011348
+          ],
+          [
+            7,
+            1,
+            73,
+            "vm",
+            "source",
+            0.838339
+          ],
+          [
+            7,
+            1,
+            73,
+            "vm",
+            "saved",
+            0.768141
+          ],
+          [
+            7,
+            1,
+            73,
+            "native",
+            "source",
+            0.880257
+          ],
+          [
+            7,
+            1,
+            73,
+            "native",
+            "saved",
+            0.799842
+          ],
+          [
+            7,
+            100,
+            1,
+            "icarus",
+            "source",
+            0.958561
+          ],
+          [
+            7,
+            100,
+            1,
+            "vm",
+            "source",
+            1.059601
+          ],
+          [
+            7,
+            100,
+            1,
+            "vm",
+            "saved",
+            0.816804
+          ],
+          [
+            7,
+            100,
+            1,
+            "native",
+            "source",
+            0.949559
+          ],
+          [
+            7,
+            100,
+            1,
+            "native",
+            "saved",
+            0.993405
+          ],
+          [
+            7,
+            100,
+            73,
+            "icarus",
+            "source",
+            0.9685
+          ],
+          [
+            7,
+            100,
+            73,
+            "vm",
+            "source",
+            0.864846
+          ],
+          [
+            7,
+            100,
+            73,
+            "vm",
+            "saved",
+            0.986578
+          ],
+          [
+            7,
+            100,
+            73,
+            "native",
+            "source",
+            0.991094
+          ],
+          [
+            7,
+            100,
+            73,
+            "native",
+            "saved",
+            0.816306
+          ],
+          [
+            33,
+            1,
+            1,
+            "icarus",
+            "source",
+            0.926306
+          ],
+          [
+            33,
+            1,
+            1,
+            "vm",
+            "source",
+            0.94605
+          ],
+          [
+            33,
+            1,
+            1,
+            "vm",
+            "saved",
+            0.864528
+          ],
+          [
+            33,
+            1,
+            1,
+            "native",
+            "source",
+            0.893254
+          ],
+          [
+            33,
+            1,
+            1,
+            "native",
+            "saved",
+            0.931898
+          ],
+          [
+            33,
+            1,
+            73,
+            "icarus",
+            "source",
+            0.994449
+          ],
+          [
+            33,
+            1,
+            73,
+            "vm",
+            "source",
+            0.842225
+          ],
+          [
+            33,
+            1,
+            73,
+            "vm",
+            "saved",
+            0.821499
+          ],
+          [
+            33,
+            1,
+            73,
+            "native",
+            "source",
+            0.750528
+          ],
+          [
+            33,
+            1,
+            73,
+            "native",
+            "saved",
+            0.849933
+          ],
+          [
+            33,
+            100,
+            1,
+            "icarus",
+            "source",
+            1.005053
+          ],
+          [
+            33,
+            100,
+            1,
+            "vm",
+            "source",
+            0.955117
+          ],
+          [
+            33,
+            100,
+            1,
+            "vm",
+            "saved",
+            1.05813
+          ],
+          [
+            33,
+            100,
+            1,
+            "native",
+            "source",
+            1.190533
+          ],
+          [
+            33,
+            100,
+            1,
+            "native",
+            "saved",
+            1.10661
+          ],
+          [
+            33,
+            100,
+            73,
+            "icarus",
+            "source",
+            1.006217
+          ],
+          [
+            33,
+            100,
+            73,
+            "vm",
+            "source",
+            1.102726
+          ],
+          [
+            33,
+            100,
+            73,
+            "vm",
+            "saved",
+            0.872457
+          ],
+          [
+            33,
+            100,
+            73,
+            "native",
+            "source",
+            0.898455
+          ],
+          [
+            33,
+            100,
+            73,
+            "native",
+            "saved",
+            0.84757
+          ],
+          [
+            65,
+            1,
+            1,
+            "icarus",
+            "source",
+            0.839767
+          ],
+          [
+            65,
+            1,
+            1,
+            "vm",
+            "source",
+            0.972166
+          ],
+          [
+            65,
+            1,
+            1,
+            "vm",
+            "saved",
+            1.032312
+          ],
+          [
+            65,
+            1,
+            1,
+            "native",
+            "source",
+            1.029974
+          ],
+          [
+            65,
+            1,
+            1,
+            "native",
+            "saved",
+            1.044878
+          ],
+          [
+            65,
+            1,
+            73,
+            "icarus",
+            "source",
+            0.910337
+          ],
+          [
+            65,
+            1,
+            73,
+            "vm",
+            "source",
+            0.944066
+          ],
+          [
+            65,
+            1,
+            73,
+            "vm",
+            "saved",
+            0.829085
+          ],
+          [
+            65,
+            1,
+            73,
+            "native",
+            "source",
+            0.894362
+          ],
+          [
+            65,
+            1,
+            73,
+            "native",
+            "saved",
+            0.786416
+          ],
+          [
+            65,
+            100,
+            1,
+            "icarus",
+            "source",
+            0.933287
+          ],
+          [
+            65,
+            100,
+            1,
+            "vm",
+            "source",
+            0.854874
+          ],
+          [
+            65,
+            100,
+            1,
+            "vm",
+            "saved",
+            0.909578
+          ],
+          [
+            65,
+            100,
+            1,
+            "native",
+            "source",
+            0.94584
+          ],
+          [
+            65,
+            100,
+            1,
+            "native",
+            "saved",
+            1.073251
+          ],
+          [
+            65,
+            100,
+            73,
+            "icarus",
+            "source",
+            0.832019
+          ],
+          [
+            65,
+            100,
+            73,
+            "vm",
+            "source",
+            0.868557
+          ],
+          [
+            65,
+            100,
+            73,
+            "vm",
+            "saved",
+            1.134017
+          ],
+          [
+            65,
+            100,
+            73,
+            "native",
+            "source",
+            0.93377
+          ],
+          [
+            65,
+            100,
+            73,
+            "native",
+            "saved",
+            0.747259
+          ]
+        ]
+      },
+      "parameters": {
+        "commit": "300ceb29218728d450bdf46671284ff21ffe7a84",
+        "source": "dbb9a921993a96fe6d2ad693a17f336085cea900",
+        "tests": "db07e4644fc9b1b40a4ab2bb76f2da630413d2b6",
+        "version": "kirimasim 0.4.1 (commit 300ceb292187), built with GNU 13.3.0",
+        "platform": "Linux-6.8.0-147-generic-aarch64-with-glibc2.39",
+        "registered": 62,
+        "roundtrips": 25,
+        "runs": 200,
+        "observations": 4800,
+        "matrix_sha256": "840e81a545b582d2dcb17cc2705c9c6317d76fe044f6b130b9940a4bdfd32892"
+      },
+      "tasks": {
+        "commit": "2611fd3395044b1a026524e25aed8808ac0c25c6",
+        "source": "a32f65be0ed745064088943141d7defdc46134cc",
+        "tests": "44f6565bc665a2aba22bb1725fa9303d8bce35b6",
+        "version": "kirimasim 0.4.1 (commit 2611fd339504), built with GNU 13.3.0",
+        "platform": "Linux-6.8.0-147-generic-aarch64-with-glibc2.39",
+        "registered": 64,
+        "roundtrips": 30,
+        "runs": 240,
+        "calls": 440,
+        "elements": 1600,
+        "matrix_sha256": "324872fdf35c87a6006bcb0e4936758e48db1b3724b15e454873e547a9ef31b0"
+      }
+    }
+  },
+  "mutations": {
+    "parameters": [
+      {
+        "mutant": "VPI parameter: packed parameter reads lose their unknown bits",
+        "detected": [
+          "1-3",
+          "1-12",
+          "1-19",
+          "31-3",
+          "31-6",
+          "31-12",
+          "31-19",
+          "31-26",
+          "33-3",
+          "33-6",
+          "33-12",
+          "33-19",
+          "33-26",
+          "65-3",
+          "65-6",
+          "65-12",
+          "65-19",
+          "65-26",
+          "129-3",
+          "129-6",
+          "129-12",
+          "129-19",
+          "129-26"
+        ]
+      },
+      {
+        "mutant": "VPI parameter: local declarations appear overridable",
+        "detected": [
+          "1-3",
+          "1-6",
+          "1-12",
+          "1-19",
+          "1-26",
+          "31-3",
+          "31-6",
+          "31-12",
+          "31-19",
+          "31-26",
+          "33-3",
+          "33-6",
+          "33-12",
+          "33-19",
+          "33-26",
+          "65-3",
+          "65-6",
+          "65-12",
+          "65-19",
+          "65-26",
+          "129-3",
+          "129-6",
+          "129-12",
+          "129-19",
+          "129-26"
+        ]
+      }
+    ],
+    "tasks": [
+      {
+        "mutant": "DPI task: only status one is treated as an active-process disable violation",
+        "detected": [
+          "2",
+          "3",
+          "-1"
+        ]
+      },
+      {
+        "mutant": "DPI task: context tasks omit their declaring scope",
+        "detected": [
+          "1-3",
+          "1-7",
+          "1-11",
+          "1-17",
+          "1-23",
+          "31-3",
+          "31-7",
+          "31-11",
+          "31-17",
+          "31-23",
+          "33-3",
+          "33-7",
+          "33-11",
+          "33-17",
+          "33-23",
+          "65-3",
+          "65-7",
+          "65-11",
+          "65-17",
+          "65-23",
+          "129-3",
+          "129-7",
+          "129-11",
+          "129-17",
+          "129-23"
+        ]
+      }
+    ]
+  }
+}

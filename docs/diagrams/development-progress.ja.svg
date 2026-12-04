@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · 開発の進捗</title>
-  <desc id="desc">P0〜P4 は完了。P5 の進捗は概算で約40%。最小 UVM は A・B・C に合格し、macOS・Linux ともに DPI 無効の短縮試験124件すべて合格。P6・P7 は計画段階。P6 以降に行う人手照合は145件中0件完了。</desc>
+  <desc id="desc">P0〜P4 は完了。P5 は概算で約50%。最小 UVM の A・B・C は合格。DPI 有効の UVM は macOS・Linux ともに61設計中57設計が合格。cocotb は両 OS で各60回の実行結果が一致。P6・P7 は計画段階。P6 以降の人手照合は145件中0件完了。</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -29,9 +29,9 @@
   <text x="484" y="99" class="phase">P6–P7</text>
   <text x="644" y="99" class="status" text-anchor="end">計画</text>
   <text x="25" y="150" class="name">P5 の進捗目安</text>
-  <text x="655" y="150" class="section active" text-anchor="end">約40%</text>
+  <text x="655" y="150" class="section active" text-anchor="end">約50%</text>
   <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#dce9e5"/>
-  <rect x="25" y="161" width="252" height="7" rx="3.5" fill="#007461"/>
+  <rect x="25" y="161" width="315" height="7" rx="3.5" fill="#007461"/>
   <text x="25" y="190" class="status">実装、複数 OS での検証、リリースまでを含む概算</text>
   <text x="25" y="230" class="section">P5 のマイルストーン</text>
   <path d="M24 243h632" stroke="#bdccce"/>
@@ -49,7 +49,7 @@
   <path d="M24 347h632" stroke="#dce4e4"/>
   <text x="26" y="371" class="id">P5.2</text>
   <text x="95" y="371" class="name">DPI-C</text>
-  <text x="654" y="371" class="status active" text-anchor="end">固定長配列を open array として受け渡し</text>
+  <text x="654" y="371" class="status active" text-anchor="end">DPI 有効の UVM は両 OS で 57/61 合格</text>
   <path d="M24 381h632" stroke="#dce4e4"/>
   <text x="26" y="405" class="id">P5.4</text>
   <text x="95" y="405" class="name">並行アサーション</text>
@@ -61,7 +61,7 @@
   <path d="M24 449h632" stroke="#dce4e4"/>
   <text x="26" y="473" class="id">P5.6</text>
   <text x="95" y="473" class="name">残りの VPI</text>
-  <text x="654" y="473" class="status active" text-anchor="end">コンパイル終了・階層走査・ハンドル解放</text>
+  <text x="654" y="473" class="status active" text-anchor="end">cocotb のリセット・配列・パラメータを検証</text>
   <path d="M24 483h632" stroke="#dce4e4"/>
   <rect x="24" y="499" width="632" height="60" rx="6" fill="#e5f4ef"/>
   <text x="37" y="524" class="name active">UVM 短縮試験　macOS・Linux で各 124 / 124 件合格</text>

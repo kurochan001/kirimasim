@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · Development progress</title>
-  <desc id="desc">P0–P4 complete. P5 is about 40% complete by estimate. Minimal UVM checkpoints A, B and C passed. All 124 short runs passed on both macOS and Linux with UVM DPI disabled. P6–P7 are planned. Human checks deferred to P6 or later: 0 of 145 complete.</desc>
+  <desc id="desc">P0–P4 complete. P5 is about 50% complete by estimate. Minimal UVM checkpoints A, B and C passed. With DPI enabled, 57 of 61 UVM designs passed on macOS and Linux. All 60 cocotb runs per platform agreed. P6–P7 are planned. Human checks deferred to P6 or later: 0 of 145 complete.</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -29,9 +29,9 @@
   <text x="484" y="99" class="phase">P6–P7</text>
   <text x="644" y="99" class="status" text-anchor="end">Planned</text>
   <text x="25" y="150" class="name">P5 completion estimate</text>
-  <text x="655" y="150" class="section active" text-anchor="end">About 40%</text>
+  <text x="655" y="150" class="section active" text-anchor="end">About 50%</text>
   <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#dce9e5"/>
-  <rect x="25" y="161" width="252" height="7" rx="3.5" fill="#007461"/>
+  <rect x="25" y="161" width="315" height="7" rx="3.5" fill="#007461"/>
   <text x="25" y="190" class="status">Includes implementation, cross-platform verification and release work.</text>
   <text x="25" y="230" class="section">P5 milestones</text>
   <path d="M24 243h632" stroke="#bdccce"/>
@@ -49,7 +49,7 @@
   <path d="M24 347h632" stroke="#dce4e4"/>
   <text x="26" y="371" class="id">P5.2</text>
   <text x="95" y="371" class="name">DPI-C</text>
-  <text x="654" y="371" class="status active" text-anchor="end">Fixed arrays passed through open array handles</text>
+  <text x="654" y="371" class="status active" text-anchor="end">DPI-enabled UVM passed 57 of 61 designs</text>
   <path d="M24 381h632" stroke="#dce4e4"/>
   <text x="26" y="405" class="id">P5.4</text>
   <text x="95" y="405" class="name">Concurrent assertions</text>
@@ -61,7 +61,7 @@
   <path d="M24 449h632" stroke="#dce4e4"/>
   <text x="26" y="473" class="id">P5.6</text>
   <text x="95" y="473" class="name">Remaining VPI</text>
-  <text x="654" y="473" class="status active" text-anchor="end">End-of-compile, scope traversal and handle release</text>
+  <text x="654" y="473" class="status active" text-anchor="end">cocotb reset, arrays and parameter reads</text>
   <path d="M24 483h632" stroke="#dce4e4"/>
   <rect x="24" y="499" width="632" height="60" rx="6" fill="#e5f4ef"/>
   <text x="37" y="524" class="name active">124 / 124 UVM short runs passed on each OS</text>

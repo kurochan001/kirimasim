@@ -4,6 +4,19 @@
 
 日付：2026-12-02。基準 `0444094d`。[P5.0 提案](p5-uvm-inventory-proposal.ja.md)（2026-11-29 承認）の項目 1 のノートと項目 2 の台帳で、[P5 計画](p5-plan.ja.md#p5-0)の作業 2〜4 で行いました。固定した UVM ライブラリ、kirimasim のビルドに対して UVM のテスト集を流す方法、`main` での各立ち上げ段階の最初の障害を記録します。`docs/spec/` とコードはどちらも変更しません。
 
+<a id="foreign-integration"></a>
+
+## 2026-12-04 の DPI 有効試験
+
+Accellera UVM 2020.3.1 と `--uvm-dpi` を使い、外部テスト集の HDL・コマンドライン VPI 指定61設計を実行しました。各 OS でソースからの VM 実行（seed 1）と保存 SIR からの native 実行（seed 73）がともに57/61で、同じ4設計に差が出ました。12設計では外部 HDL 呼び出しカウンタを併用しました。DPI 無効の短縮試験は別に両 OS で124/124です。
+
+- HDL の force 試験はベンダー固有の `__VforceEn` マーカーがない設計にアクセス失敗を期待します。公開された信号に対する force・release・read がいずれも成功しました。
+- config DB のフィールド名が正規表現の場合、digit を選ぶ照合が失敗します。UVM の `uvm_resource_pool.svh` はスコープの正規表現を評価する前にフィールド名を完全一致で検索します。
+- 存在しないレジスタパスの試験は warning を期待します。UVM の `uvm_reg_mem_hdl_paths_seq.svh` はパスから読み込み、UVM_ERROR を出しました。
+- 変更できない最大 quit 回数への設定要求で、UVM の `uvm_report_server.svh` は info を出し、試験が数える warning は 0 回でした。
+
+cocotb 2.1.0 では macOS arm64 と Linux arm64 でそれぞれ60回、各回10個の値・時刻を照合しました。Icarus 13.0、kirimasim の VM と native で、リセット、クロック端、メモリ、選択、パラメータ、force と release が一致しました。DPI-C タスクでは各 OS で30設計を240回実行し、440回の C 呼び出しと1,600要素を確認しました。中断と再開、export、制約・アサーション・カバレッジ・VPI の残りは P5 の完了条件に残ります。 [データと各試験の差分](../measurements/2026-12-04/p5-foreign-integration.json)
+
 ## 固定したライブラリ
 
 kirimasim は UVM ライブラリを同梱も取得もリンクもしません。テスト集 [kirimasim-uvm-tests](https://github.com/kurochan001/kirimasim-uvm-tests) が `third_party/uvm.lock` でそれを固定し、`tools/fetch_uvm.py` で `third_party/uvm/<version>/`（コミットしない）に取得して、中身を確かめます。テスト集のコミット `8d22fb4c` で読んだロックファイルの項目は次のとおりです。

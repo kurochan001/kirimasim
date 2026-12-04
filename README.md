@@ -17,7 +17,7 @@ IEEE 1800-2023 time-slot scheduling algorithm, while pursuing practical speed.
 AI assists implementation; people approve specifications, test expectations
 and reviews under the [AI policy](docs/spec/AI_POLICY.md).
 
-[![P0–P4 complete. P5 is about 40% complete by estimate. Minimal UVM checkpoints A, B and C passed. All 124 short runs passed on both macOS and Linux with UVM DPI disabled. P6–P7 are planned. Human checks deferred to P6 or later: 0 of 145 complete.](docs/diagrams/development-progress.svg)](docs/notes/p5-plan.md)
+[![P0–P4 complete. P5 is about 50% complete by estimate. Minimal UVM checkpoints A, B and C passed. With DPI enabled, 57 of 61 UVM designs passed on macOS and Linux. All 60 cocotb runs per platform agreed. P6–P7 are planned. Human checks deferred to P6 or later: 0 of 145 complete.](docs/diagrams/development-progress.svg)](docs/notes/p5-plan.md)
 
 **P2 is complete on `main` (2026-11-22, commit `c8eb34ee`).**
 You can save a verified design in SIR format 1 and simulate it again without reading the SystemVerilog source.
@@ -86,6 +86,8 @@ proposed as P12; working with the Surfer waveform viewer is approved as P13; sch
 simulation are outside the current language targets.
 
 DPI-C function imports accept scalar values, packed arguments and fixed-size arrays on both tiers. Tests on macOS and Linux cover 80 open array shapes. With UVM 2020.3.1, use `--uvm-dpi` for command-line access, regular expressions and HDL reads, writes, force and release. [Reference manual](docs/REFERENCE_MANUAL.md#dpi-scalar-imports)
+
+DPI-C tasks that return without suspending can pass packed data and open arrays and copy their outputs back to SV. With cocotb 2.1.0, all 60 runs per system agreed with Icarus 13.0 on clock, reset, memory, parameters and force/release values and times. [Verification record](docs/notes/p5-uvm-bringup.md#foreign-integration)
 
 ## Current status
 

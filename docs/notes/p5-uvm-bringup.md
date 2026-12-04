@@ -4,6 +4,19 @@
 
 Date: 2026-12-02. Base `0444094d`. This is the note of item 1 and the ledger of item 2 of the [P5.0 proposal](p5-uvm-inventory-proposal.md) (approved on 2026-11-29), carried out by work items 2 to 4 of the [P5 plan](p5-plan.md#p5-0). It records the pinned library, how the UVM suite is run against a build of kirimasim, and the first blocker of each bring-up stage on `main`. It changes nothing under `docs/spec/` and no code.
 
+<a id="foreign-integration"></a>
+
+## DPI-enabled runs on 2026-12-04
+
+Using Accellera UVM 2020.3.1 and `--uvm-dpi`, we ran the 61 external fixtures marked for the HDL or command-line VPI backend. On each OS, the VM from source (seed 1) and native from saved SIR (seed 73) each passed 57 of 61. The same four designs differed. Twelve fixtures used the external HDL call counter. The separate DPI-disabled short suite passed 124 of 124 on each OS.
+
+- The force fixture expects access to fail without a vendor-specific `__VforceEn` marker. Force, release and read all succeeded on the exposed design signal.
+- The config DB fixture missed the expected digit match for a regular expression in the field name. In `uvm_resource_pool.svh`, UVM looks up the field by exact name before matching scopes.
+- For an inaccessible register path, the fixture expects a warning. UVM's `uvm_reg_mem_hdl_paths_seq.svh` tried to read the path and emitted a UVM_ERROR.
+- When a later request cannot override the maximum quit count, UVM's `uvm_report_server.svh` reports an information message. The fixture observed zero warnings.
+
+With cocotb 2.1.0, all 60 runs on each of macOS arm64 and Linux arm64 agreed on ten values and times per run. Icarus 13.0 and kirimasim's VM and native tiers agreed on reset, clock edges, memory, selections, parameters and force/release. For imported DPI tasks, 30 designs ran 240 times on each OS, making 440 calls and checking 1,600 array elements. Task suspension and resumption, exports and the remaining constraint, assertion, coverage and VPI requirements are still open. [Per-test results and timing data](../measurements/2026-12-04/p5-foreign-integration.json)
+
 ## The pinned library
 
 kirimasim does not bundle, fetch or link the UVM library. The suite [kirimasim-uvm-tests](https://github.com/kurochan001/kirimasim-uvm-tests) pins it in its `third_party/uvm.lock`, fetches it with `tools/fetch_uvm.py` into `third_party/uvm/<version>/` (not committed) and checks its content. The fields of the lock file, read at the suite's commit `8d22fb4c`:

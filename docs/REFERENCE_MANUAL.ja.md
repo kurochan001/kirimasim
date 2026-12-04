@@ -290,6 +290,8 @@ packed 配列、packed struct、packed union は、input・output・inout の引
 
 `context` を付けると、C 関数は `svGetScope()` で import の宣言スコープ、`svGetCallerInfo` で SV の呼び出し位置を取得できます。設計入力の後に `--run-args` を置くと、それ以降の引数は先頭の `-` や `+` も含めて実行中のプログラムに渡ります。
 
+中断を伴わない import タスクには C の `int` 関数を用います。通常終了時は 0 を返します。有効な SV プロセスに対して非ゼロを返すと、呼び出し位置で fatal が発生して終了コード 1 になります。`context`、スカラー、packed 引数および固定長の open array は関数と同様に渡せます。
+
 Accellera UVM 2020.3.1 を使う場合は、DPI を有効にして UVM のソースをコンパイルし、実行時に `--uvm-dpi` を指定します。kirimasim は UVM の引数列挙、正規表現、HDL パスによる読み書き・force・release を提供します。外部の `-sv_lib` が同じシンボルを定義していれば、その定義を使います。
 
 ソースと保存済み SIR のどちらでも実行時にライブラリを指定します。`-DKIRIMASIM_WITH_DPI=OFF` でビルドすると、スカラー import の構文解析と SIR の保存は利用でき、実際の呼び出しは診断されます。
@@ -565,10 +567,17 @@ OSの終了コードは別のインターフェースで、`--max-time-ok`はコ
 
 class実行は部分対応で、連想配列、より広い乱数化・UVM、並行アサーション、coverage、
 virtual interface、より広いclocking、specifyのタイミング、VPIの追加object/API、DPI-Cなどは未対応または部分対応です。
-VPIに依存するcocotb連携は使えません。Icarusが対応する必要な機構は、
+cocotb 2.1.0 では、次のコマンドでクロック、リセット、同期コールバック、パラメータ、メモリ、force・release を Icarus 13.0 と照合できます。Icarus が対応する必要な機構は、
 [P1の範囲](spec/P1_SCOPE.ja.md)に従って引き続きP1の対象であり、段階の分類で除外しません。
 IEEE・Icarusの全機能との同等性は未確認です。[残る機能の一覧](P1_SUPPORT.ja.md#残っている作業と対象範囲)と
 [完了条件の監査](history/P1_CRITERIA_GAPS_2026-10-28.ja.md)に日付付きの根拠があります。
+
+cocotb 2.1.0 をインストールした Python と、Icarus 13.0 の `iverilog`、`vvp` を指定します。
+
+```sh
+python3 tools/run_cocotb_checks.py --kirimasim build/release/src/driver/kirimasim \
+  --python .venv/bin/python --iverilog /path/to/iverilog --vvp /path/to/vvp --json cocotb.json
+```
 
 ## 機能カバレッジ
 
