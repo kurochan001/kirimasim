@@ -277,6 +277,9 @@ jobs:
       - run: cmake --preset release
       - run: cmake --build --preset release
 
+      - name: Compare cocotb traces with Icarus 13.0
+        uses: ./.github/actions/cocotb
+
       # valsem gate: the fuzzers at 100 times their size, seeded by the date.
       - name: Fuzz against valsem and the reference scheduler
         run: |
@@ -555,6 +558,9 @@ jobs:
 
       - run: cmake --preset release
       - run: cmake --build --preset release
+
+      - name: Compare cocotb traces with Icarus 13.0
+        uses: ./.github/actions/cocotb
 
       - name: sv-tests against Icarus
         # bash runs with pipefail, so a failure of the tool fails the step even

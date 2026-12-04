@@ -1,0 +1,25 @@
+# Copyright (c) 2026 The kirimasim Authors
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+name: Compare cocotb traces
+description: Run the same cocotb test through Icarus and both kirimasim tiers
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+      with:
+        python-version: '3.13'
+    - name: Run the comparison
+      shell: bash
+      run: |
+        python -m venv build/cocotb-env
+        build/cocotb-env/bin/python -m pip install cocotb==2.1.0
+        iverilog=$(tools/build_icarus.sh --release-13)
+        python3 tools/run_cocotb_checks.py --kirimasim build/release/src/driver/kirimasim \
+          --python build/cocotb-env/bin/python --iverilog "$iverilog" --vvp "$(dirname "$iverilog")/vvp" \
+          --json build/cocotb-results.json
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: cocotb-${{ runner.os }}-${{ runner.arch }}
+        path: build/cocotb-results.json
+        if-no-files-found: error

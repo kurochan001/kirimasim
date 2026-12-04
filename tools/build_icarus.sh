@@ -6,9 +6,10 @@
 # against (TEST_SUITE.md, "Simulators compared against" and "How the P1
 # passing conditions are measured").
 #
-#   tools/build_icarus.sh [<install dir>]
+#   tools/build_icarus.sh [--release-13] [<install dir>]
 #
-# The commit is the one pinned by sv-tests. The source is fetched and built
+# By default, use the commit pinned by sv-tests. --release-13 selects the
+# stable reference used by the P5 cocotb comparison. The source is fetched and built
 # only; nothing here reads it (clean room, CLAUDE.md). The default install
 # directory is $XDG_CACHE_HOME/kirimasim/icarus-<commit> (or ~/.cache/...).
 # Prints the path of iverilog when done. Building again is skipped if the
@@ -20,6 +21,10 @@
 set -eu
 
 COMMIT=04cc493506bd4d75c861cfc9961e2a56517d7cc6
+if [ "${1:-}" = --release-13 ]; then
+    COMMIT=dfeee909ed9f20b4870dd93423156c0170c0e1ff
+    shift
+fi
 URL=https://github.com/steveicarus/iverilog.git
 
 CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/kirimasim

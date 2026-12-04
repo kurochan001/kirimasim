@@ -356,7 +356,7 @@ The feature groups and the number done are kept in `docs/counts.json` (`human_ch
 | 10 | How DPI-C libraries are given | The standard's switches, shared libraries only | P5.2 |
 | 11 | The constraint solver | Compare at the start of P5.3 (order amended 2026-12-02); choose before P5.3's work item 4. Z3 approved for the P5.2 prototype on 2026-12-02 ([comparison](p5-solver-comparison.md)) | P5.3 |
 | 12 | sv-tests "as many as Verilator or more" as a P5 exit condition | Measure both counts in P5.0, then decide | P5's exit |
-| 13 | cocotb in CI, and where its makefile and runner live | Decide with the P5.6 proposal | P5.6 |
+| 13 | cocotb in CI, and where its makefile and runner live | Keep the comparison runner in kirimasim. Linux and macOS Nightly use cocotb 2.1.0 and Icarus 13.0 and save the VM/native observations and individual run times | P5.6 |
 | 14 | The static VPI objects in P5.6 or in P8 M2 | Whichever starts first | P5.6 or P8 M2 |
 | 15 | The order of P13 M1 and P12 M1 after P8 M1 | P13 M1 first: its plan is approved and needs nothing more | After P8 M1 |
 | 16 | The UVM workloads of PERFORMANCE 2 | Choose at P5.1's exit, with their licences checked | P5.1's exit |
