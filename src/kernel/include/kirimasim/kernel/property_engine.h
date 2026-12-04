@@ -201,9 +201,9 @@ private:
     std::uint32_t seq(Kind k, std::uint32_t a, std::uint32_t b = 0);
     std::uint32_t code(Kind k, std::uint32_t a, std::uint32_t b = 0);
     std::uint32_t rep(std::uint32_t a, std::uint64_t lo, std::uint64_t hi);
-    std::uint32_t orOf(std::vector<std::uint32_t> parts, Kind kind);
-    std::uint32_t andOf(std::vector<std::uint32_t> parts);
-    std::uint32_t propOr(std::vector<std::uint32_t> parts);
+    std::uint32_t orOf(const std::vector<std::uint32_t>& parts, Kind kind);
+    std::uint32_t andOf(const std::vector<std::uint32_t>& parts);
+    std::uint32_t propOr(const std::vector<std::uint32_t>& parts);
     std::uint32_t negate(std::uint32_t n);
     std::uint32_t mark(std::uint32_t n);
     std::uint32_t truth(bool value, bool nonvacuous);

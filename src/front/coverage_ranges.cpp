@@ -119,7 +119,8 @@ struct Ordered {
     std::uint64_t key(const SVInt& v) const {
         auto u = v;
         u.setSigned(false);
-        return (*u.as<std::uint64_t>() ^ bias()) & top();
+        // The value has at most 64 bits, all known, so it has a word.
+        return (u.as<std::uint64_t>().value_or(0) ^ bias()) & top();
     }
     SVInt value(std::uint64_t k) const {
         SVInt v(width, (k ^ bias()) & top(), false);
@@ -141,6 +142,7 @@ std::vector<CoverageRange> mergeCoverageRanges(std::span<const CoverageRange> ra
     }
     const Ordered order{width, plain.front().low.isSigned()};
     std::vector<std::pair<std::uint64_t, std::uint64_t>> keys;
+    keys.reserve(plain.size());
     for (const auto& range : plain)
         keys.emplace_back(order.key(range.low), order.key(range.high));
     std::ranges::sort(keys);

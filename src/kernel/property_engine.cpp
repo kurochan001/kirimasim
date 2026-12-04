@@ -133,7 +133,7 @@ std::uint32_t PropertyEngine::isect(std::uint32_t a, std::uint32_t b, std::uint6
         forNull(other, [&](std::uint32_t e) {
             parts.push_back(eps(doneA ? merge(env, ma, e, mb) : merge(e, ma, env, mb)));
         });
-        return orOf(std::move(parts), Kind::SOr);
+        return orOf(parts, Kind::SOr);
     }
     Node n;
     n.kind = Kind::SIsect;
@@ -187,7 +187,7 @@ std::uint32_t PropertyEngine::epsPart(std::uint32_t n) {
     if (!locals_) return eps_;
     std::vector<std::uint32_t> parts;
     forNull(n, [&](std::uint32_t e) { parts.push_back(eps(e)); });
-    return orOf(std::move(parts), Kind::SOr);
+    return orOf(parts, Kind::SOr);
 }
 
 // Whether a residual can match no longer after this event.
@@ -356,7 +356,7 @@ std::uint32_t PropertyEngine::start(std::uint32_t code, std::uint32_t env) {
                 differ |= i > 0 && out != keep;
                 keep &= out;
             }
-            r = orOf(std::move(parts), Kind::SOr);
+            r = orOf(parts, Kind::SOr);
             if (differ) r = mask(keep, r);
             break;
         }
@@ -380,7 +380,7 @@ std::uint32_t PropertyEngine::start(std::uint32_t code, std::uint32_t env) {
             if (n.hi >= 1)
                 parts.push_back(
                     cat(start(n.a, env), rep(n.a, n.lo == 0 ? 0 : n.lo - 1, less1(n.hi)), true));
-            r = orOf(std::move(parts), Kind::SOr);
+            r = orOf(parts, Kind::SOr);
             const auto in = domain(env);
             if (none && (f.flow & ~in) != 0) r = mask(in & ~f.block, r);
             break;
@@ -413,9 +413,10 @@ std::uint32_t PropertyEngine::startProperty(std::uint32_t code, std::uint32_t en
         case Kind::PAnd:
         case Kind::POr: {
             std::vector<std::uint32_t> parts;
+            parts.reserve(n.list.size());
             for (const auto c : n.list)
                 parts.push_back(p(c));
-            r = n.kind == Kind::PAnd ? andOf(std::move(parts)) : propOr(std::move(parts));
+            r = n.kind == Kind::PAnd ? andOf(parts) : propOr(parts);
             break;
         }
         case Kind::PImplies:
@@ -517,7 +518,7 @@ std::uint32_t PropertyEngine::rep(std::uint32_t a, std::uint64_t lo, std::uint64
     return make(std::move(n));
 }
 
-std::uint32_t PropertyEngine::orOf(std::vector<std::uint32_t> parts, Kind kind) {
+std::uint32_t PropertyEngine::orOf(const std::vector<std::uint32_t>& parts, Kind kind) {
     std::vector<std::uint32_t> flat;
     for (const auto p : parts) {
         if (p == empty_) continue;
@@ -675,7 +676,7 @@ std::uint32_t PropertyEngine::negate(std::uint32_t n) {
 // The conjunction of decided and pending parts. A false part decides it; a
 // nonvacuous part makes the whole nonvacuous (16.14.8 f); a part still
 // pending when it is decided counts as vacuous (UNSPECIFIED_BEHAVIOR L7).
-std::uint32_t PropertyEngine::andOf(std::vector<std::uint32_t> parts) {
+std::uint32_t PropertyEngine::andOf(const std::vector<std::uint32_t>& parts) {
     bool nonvacuous = false, failed = false;
     std::vector<std::uint32_t> pending;
     for (const auto p : parts) {
@@ -708,7 +709,7 @@ std::uint32_t PropertyEngine::andOf(std::vector<std::uint32_t> parts) {
 }
 
 // The disjunction: a true part decides it (16.14.8 e).
-std::uint32_t PropertyEngine::propOr(std::vector<std::uint32_t> parts) {
+std::uint32_t PropertyEngine::propOr(const std::vector<std::uint32_t>& parts) {
     bool nonvacuous = false, held = false;
     std::vector<std::uint32_t> pending;
     for (const auto p : parts) {
@@ -770,7 +771,7 @@ std::optional<std::uint32_t> PropertyEngine::lowerSequence(std::span<const Prope
                 const auto gap = rep(true_, n.lo == 0 ? 0 : n.lo - 1, less1(n.hi));
                 parts.push_back(code(Kind::SCat, *l, code(Kind::SCat, gap, *r)));
             }
-            return orOf(std::move(parts), Kind::SOr);
+            return orOf(parts, Kind::SOr);
         }
         case PropertyOp::Repeat: {
             const auto l = child(n.left);
@@ -1115,19 +1116,20 @@ std::uint32_t PropertyEngine::deriveNode(std::uint32_t id, bool top) {
             std::vector<std::uint32_t> parts{cat(derive(n.a, top), n.b)};
             if (!n.flag)
                 forNull(n.a, [&](std::uint32_t e) { parts.push_back(derive(start(n.b, e), top)); });
-            return orOf(std::move(parts), Kind::SOr);
+            return orOf(parts, Kind::SOr);
         }
         case Kind::SFuse: {
             const auto first = derive(n.a, top);
             std::vector<std::uint32_t> parts{seq(Kind::SFuse, first, n.b)};
             forNull(first, [&](std::uint32_t e) { parts.push_back(derive(start(n.b, e), top)); });
-            return orOf(std::move(parts), Kind::SOr);
+            return orOf(parts, Kind::SOr);
         }
         case Kind::SOr: {
             std::vector<std::uint32_t> parts;
+            parts.reserve(n.list.size());
             for (const auto c : n.list)
                 parts.push_back(derive(c, top));
-            return orOf(std::move(parts), Kind::SOr);
+            return orOf(parts, Kind::SOr);
         }
         case Kind::SIsect: return isect(derive(n.a, top), derive(n.b, top), n.lo, n.hi);
         case Kind::SMask: return mask(n.lo, derive(n.a, top));
@@ -1215,16 +1217,18 @@ std::uint32_t PropertyEngine::progressNode(std::uint32_t id) {
         case Kind::PMark: r = mark(progress(n.a)); break;
         case Kind::PAnd: {
             std::vector<std::uint32_t> parts;
+            parts.reserve(n.list.size());
             for (const auto c : n.list)
                 parts.push_back(progress(c));
-            r = andOf(std::move(parts));
+            r = andOf(parts);
             break;
         }
         case Kind::POr: {
             std::vector<std::uint32_t> parts;
+            parts.reserve(n.list.size());
             for (const auto c : n.list)
                 parts.push_back(progress(c));
-            r = propOr(std::move(parts));
+            r = propOr(parts);
             break;
         }
         case Kind::PImp: {
@@ -1241,7 +1245,7 @@ std::uint32_t PropertyEngine::progressNode(std::uint32_t id) {
                 parts.push_back(make(std::move(m)));
             }
             forNull(d, [&](std::uint32_t e) { parts.push_back(progress(startProperty(n.b, e))); });
-            r = andOf(std::move(parts));
+            r = andOf(parts);
             break;
         }
         case Kind::PImplies: {

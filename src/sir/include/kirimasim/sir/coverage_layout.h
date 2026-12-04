@@ -211,9 +211,10 @@ std::optional<std::size_t> parseCoverageItemGroups(std::span<const Operand> ops,
         } else if (marker == "default bins") {
             auto& d = out.defaults.emplace_back();
             d.kind = DefaultKind::Array;
-            const auto count = (ok = guard(d.guard)) ? number() : std::nullopt;
-            ok = ok && count && *count && *count <= ops.size();
-            for (std::uint32_t b = 0; ok && b < *count; ++b)
+            ok = guard(d.guard);
+            const auto count = ok ? number().value_or(0) : 0;
+            ok = ok && count != 0 && count <= ops.size();
+            for (std::uint32_t b = 0; ok && b < count; ++b)
                 ok = ranges(d.sets.emplace_back(), false);
         } else if (marker == "default sequence") {
             auto& d = out.defaults.emplace_back();

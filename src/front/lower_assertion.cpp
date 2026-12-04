@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 #include <functional>
+#include <initializer_list>
 #include <span>
+#include <string>
+#include <string_view>
 
 #include "kirimasim/sir/property_program.h"
 #include "lowerer.h"
@@ -98,6 +101,17 @@ sir::Operand Lowerer::matchItemCall(const ast::CallExpression& call, slang::Sour
 }
 
 namespace {
+
+// A form of a property program: its parts joined by spaces, in parentheses.
+std::string programForm(std::initializer_list<std::string_view> parts) {
+    std::string out = "(";
+    for (const auto part : parts) {
+        if (out.size() > 1) out += ' ';
+        out += part;
+    }
+    out += ')';
+    return out;
+}
 
 // Whether an assertion expression is a sequence rather than a property
 // (16.9, 16.12): Booleans, concatenation, repetition, first_match and the
@@ -573,17 +587,19 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
                     // A leading ##[m:n] R is 1[*m:n] ##1 R (F.3.4.2.2), so that
                     // ##[0:n] R keeps an empty match of R.
                     if (acc.empty())
-                        acc = none ? operand
-                                   : "(delay 1 1 (rep " + range(element.delay) + " true) " +
-                                         operand + ")";
+                        acc = none
+                                  ? operand
+                                  : programForm({"delay 1 1",
+                                                 programForm({"rep", range(element.delay), "true"}),
+                                                 operand});
                     else
-                        acc = "(delay " + range(element.delay) + " " + acc + " " + operand + ")";
+                        acc = programForm({"delay", range(element.delay), acc, operand});
                 }
                 return acc;
             }
             case K::SequenceWithMatch: {
                 const auto& with = e.as<ast::SequenceWithMatchExpr>();
-                const auto inner = withItems(self(self, with.expr, false), with.matchItems);
+                auto inner = withItems(self(self, with.expr, false), with.matchItems);
                 if (!with.repetition) return inner;
                 if (with.repetition->kind != ast::SequenceRepetition::Consecutive)
                     unsupported(where(e), "goto or nonconsecutive repetition of a sequence");
@@ -689,8 +705,8 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
                 std::string tail = c.defaultCase ? self(self, *c.defaultCase, true) : std::string();
                 for (std::size_t i = c.items.size(); i-- > 0;) {
                     const auto body = self(self, *c.items[i].body, true);
-                    tail = tail.empty() ? "(if " + guards[i] + " " + body + ")"
-                                        : "(ifelse " + guards[i] + " " + body + " " + tail + ")";
+                    tail = tail.empty() ? programForm({"if", guards[i], body})
+                                        : programForm({"ifelse", guards[i], body, tail});
                 }
                 if (tail.empty()) unsupported(where(e), "an empty case property");
                 return tail;
@@ -739,8 +755,10 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
     auto program = coverSequence      ? fuse(topItems, lower(lower, *expr, false))
                    : topItems.empty() ? lower(lower, *expr, true)
                                       : pushInto(lower, pushInto, *expr, topItems);
-    for (auto it = detectors.rbegin(); it != detectors.rend(); ++it)
-        program = *it + program + ")";
+    for (auto it = detectors.rbegin(); it != detectors.rend(); ++it) {
+        program.insert(0, *it);
+        program += ')';
+    }
     operands[4] = sir::Operand::str(program);
     for (const auto local : locals)
         operands.push_back(sir::Operand::slot(local));

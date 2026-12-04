@@ -40,7 +40,7 @@ struct Imports final : vm::DpiImports, vm::DpiFunction {
 int main() try {
     const std::array<std::string, 1> files{"dpi_resume.sv"};
     auto compiled = kirimasim::front::compile(files);
-    check(compiled.verified.has_value());
+    if (!compiled.verified) std::abort();
     Imports imports;
     vm::RunOptions options;
     options.dpi = &imports;
@@ -53,7 +53,7 @@ int main() try {
     auto model = vm::Model::create(*compiled.verified, run, options, std::move(ctx));
     check(static_cast<bool>(model));
     const auto visits = model->bind("top.visits"), result = model->bind("top.result");
-    check(visits && result);
+    if (!visits || !result) std::abort();
     const auto value = [&](auto slot) {
         return simulation.store().element(k::SlotId{slot.index()}, 0)[0];
     };

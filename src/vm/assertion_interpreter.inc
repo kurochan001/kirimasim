@@ -31,13 +31,15 @@ void loadPropertyLocals(PropertyRuntime& binding, std::span<const std::uint64_t>
         std::uint64_t* p = store_.element(slot, 0);
         for (std::uint32_t k = 0; k < chunks; ++k) {
             const unsigned bits = k + 1 < chunks ? 64 : layout.width - 64 * k;
-            const std::uint64_t mask = bits >= 64 ? ~std::uint64_t{0} : (std::uint64_t{1} << bits) - 1;
+            const std::uint64_t mask =
+                bits >= 64 ? ~std::uint64_t{0} : (std::uint64_t{1} << bits) - 1;
             const bool x = !assigned && four && !store_.approximateTwoState();
-            const std::uint64_t a = assigned ? valuation[at + 2 * k] & mask : x ? mask : 0;
-            const std::uint64_t b = assigned ? valuation[at + 2 * k + 1] & mask : x ? mask : 0;
+            const std::size_t w = 2 * std::size_t{k};
+            const std::uint64_t a = assigned ? valuation[at + w] & mask : x ? mask : 0;
+            const std::uint64_t b = assigned ? valuation[at + w + 1] & mask : x ? mask : 0;
             if (four) {
-                p[2 * k] = a;
-                p[2 * k + 1] = b;
+                p[w] = a;
+                p[w + 1] = b;
             } else {
                 p[k] = a;
             }
@@ -120,8 +122,8 @@ static void runPropertyAction(void* raw, bool pass) {
 
 // The verified program of a concurrent property, word for word as kernel
 // nodes (SIR_SPEC, "A module-scope concurrent property").
-static std::optional<std::vector<kernel::PropertyNode>> propertyProgram(
-    const sir::PropertyProgram& program) {
+static std::optional<std::vector<kernel::PropertyNode>>
+propertyProgram(const sir::PropertyProgram& program) {
     using W = sir::PropertyWord;
     using O = kernel::PropertyOp;
     std::vector<kernel::PropertyNode> nodes;
@@ -234,8 +236,7 @@ bool assertControl(const sir::Instr& in) {
     }
     std::vector<kernel::AssertionTarget> targets;
     for (std::size_t i = 5; i + 1 < ops.size(); i += 2)
-        targets.push_back(
-            {ops[i].text == "site", static_cast<std::uint32_t>(value(ops[i + 1]).a)});
+        targets.push_back({ops[i].text == "site", static_cast<std::uint32_t>(value(ops[i + 1]).a)});
     return sched_.assertControl(values[0], values[1], values[2], values[3], targets);
 }
 
@@ -263,8 +264,8 @@ bool bindProperty(Frame& frame, const sir::Instr& site) {
         localSlots.push_back(slot);
         chunks.push_back(kernel::wordsFor(layout.width));
     }
-    const auto program = sir::parsePropertyProgram(
-        ops[4].text, binding.predicates, nullptr, static_cast<std::uint32_t>(localSlots.size()));
+    const auto program = sir::parsePropertyProgram(ops[4].text, binding.predicates, nullptr,
+                                                   static_cast<std::uint32_t>(localSlots.size()));
     if (!program) return false;
     // The items that call: they run as actions do, not as guards.
     std::vector<bool> calls(binding.predicates, false);
@@ -299,9 +300,9 @@ bool bindProperty(Frame& frame, const sir::Instr& site) {
             } else {
                 const auto row = std::ranges::find_if(d_.sampledInputs, [&](const auto& sample) {
                     return sample.current == read.slot ||
-                           (sample.clock && (sample.clock->previous == read.slot ||
-                                             std::ranges::contains(sample.clock->earlier,
-                                                                   read.slot)));
+                           (sample.clock &&
+                            (sample.clock->previous == read.slot ||
+                             std::ranges::contains(sample.clock->earlier, read.slot)));
                 });
                 if (row == d_.sampledInputs.end()) return false;
                 binding.sampledInputs.push_back(kernelSlot(row->source.slot));

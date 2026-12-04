@@ -228,12 +228,13 @@ Val Lowerer::lowerSampled(const ast::CallExpression& call) {
     }
     for (const auto& [read, index] : reads.bindings) {
         auto& row = design_.sampledInputs[index];
-        while (row.clock->earlier.size() + 1 < depth)
-            row.clock->earlier.push_back(
-                sampleStorage(design_.slot(row.current).type, row.instance));
+        if (!row.clock) continue;
+        auto& earlier = row.clock->earlier;
+        while (earlier.size() + 1 < depth)
+            earlier.push_back(sampleStorage(design_.slot(row.current).type, row.instance));
     }
     reads.depth = depth;
-    const auto previous = lowerExpr(expression);
+    auto previous = lowerExpr(expression);
     if (name == "$past") return previous;
     if (name == "$rose" || name == "$fell") {
         // The least significant bit changed to 1 (or 0) from any other value.

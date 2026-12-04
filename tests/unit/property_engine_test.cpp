@@ -11,6 +11,8 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstdlib>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -26,6 +28,17 @@ using kirimasim::kernel::PropertyOp;
 using kirimasim::sir::parsePropertyProgram;
 using kirimasim::sir::PropertyWord;
 
+// The value of an optional that the test has asserted: ASSERT_TRUE leaves
+// the test before an empty one is read.
+template <typename T> T& held(std::optional<T>& o) {
+    if (!o) std::abort();
+    return *o;
+}
+template <typename T> const T& held(const std::optional<T>& o) {
+    if (!o) std::abort();
+    return *o;
+}
+
 std::string why(std::string_view text, std::uint32_t predicates, std::uint32_t locals = 0) {
     std::string error;
     EXPECT_FALSE(parsePropertyProgram(text, predicates, &error, locals)) << text;
@@ -34,13 +47,13 @@ std::string why(std::string_view text, std::uint32_t predicates, std::uint32_t l
 
 TEST(PropertyProgram, TimingWordsOfTheFirstForm) {
     const auto now = parsePropertyProgram("now", 3);
-    ASSERT_TRUE(now);
-    ASSERT_EQ(now->nodes.size(), 6U);
-    EXPECT_EQ(now->nodes.back().word, PropertyWord::Ovl);
-    EXPECT_FALSE(now->sequence);
+    ASSERT_TRUE(now.has_value());
+    ASSERT_EQ(held(now).nodes.size(), 6U);
+    EXPECT_EQ(held(now).nodes.back().word, PropertyWord::Ovl);
+    EXPECT_FALSE(held(now).sequence);
     const auto next = parsePropertyProgram("next", 2);
-    ASSERT_TRUE(next);
-    EXPECT_EQ(next->nodes.back().word, PropertyWord::Novl);
+    ASSERT_TRUE(next.has_value());
+    EXPECT_EQ(held(next).nodes.back().word, PropertyWord::Novl);
     EXPECT_FALSE(parsePropertyProgram("next", 3));
     EXPECT_FALSE(parsePropertyProgram("now", 0));
 }
@@ -48,19 +61,19 @@ TEST(PropertyProgram, TimingWordsOfTheFirstForm) {
 TEST(PropertyProgram, PrefixForm) {
     const auto p =
         parsePropertyProgram("(ovl (delay 1 $ true (b 0)) (sevent 2 $ (strong (b 1))))", 2);
-    ASSERT_TRUE(p);
-    const auto& root = p->nodes.back();
+    ASSERT_TRUE(p.has_value());
+    const auto& root = held(p).nodes.back();
     EXPECT_EQ(root.word, PropertyWord::Ovl);
-    const auto& delay = p->nodes[root.left];
+    const auto& delay = held(p).nodes[root.left];
     EXPECT_EQ(delay.word, PropertyWord::Delay);
     EXPECT_EQ(delay.lo, 1U);
     EXPECT_EQ(delay.hi, kirimasim::sir::kPropertyUnbounded);
-    const auto& eventually = p->nodes[root.right];
+    const auto& eventually = held(p).nodes[root.right];
     EXPECT_EQ(eventually.word, PropertyWord::Sevent);
     EXPECT_EQ(eventually.lo, 2U);
     const auto cover = parsePropertyProgram("(first (rep 0 3 (b 0)))", 1);
-    ASSERT_TRUE(cover);
-    EXPECT_TRUE(cover->sequence);
+    ASSERT_TRUE(cover.has_value());
+    EXPECT_TRUE(held(cover).sequence);
 }
 
 TEST(PropertyProgram, Rejections) {
@@ -78,7 +91,7 @@ TEST(PropertyProgram, Rejections) {
         deep += "(not ";
     deep += "(weak (b 0))";
     for (int i = 0; i < 300; ++i)
-        deep += ")";
+        deep += ')';
     EXPECT_EQ(why(deep, 1), "property program nested too deeply");
 }
 
@@ -89,14 +102,14 @@ TEST(PropertyProgram, LocalWords) {
         "(detect 2 3 (delay 1 1 (b 0) (b 1)) (ovl (scope 0 1 (delay 0 0 (b 0) (assign 1 1)))"
         " (weak (delay 0 0 (b 2) (call 3)))))",
         4, nullptr, 4);
-    ASSERT_TRUE(p);
-    EXPECT_FALSE(p->sequence);
-    const auto& root = p->nodes.back();
+    ASSERT_TRUE(p.has_value());
+    EXPECT_FALSE(held(p).sequence);
+    const auto& root = held(p).nodes.back();
     EXPECT_EQ(root.word, PropertyWord::Detect);
     EXPECT_EQ(root.lo, 2U);
     EXPECT_EQ(root.hi, 3U);
     std::size_t assigns = 0, scopes = 0, calls = 0;
-    for (const auto& n : p->nodes) {
+    for (const auto& n : held(p).nodes) {
         if (n.word == PropertyWord::Assign) {
             ++assigns;
             EXPECT_EQ(n.pred, 1U);
@@ -115,8 +128,8 @@ TEST(PropertyProgram, LocalWords) {
     // A cover sequence under its detectors is still a sequence.
     const auto cover =
         parsePropertyProgram("(detect 0 1 (b 0) (delay 1 1 (b 1) (call 2)))", 3, nullptr, 2);
-    ASSERT_TRUE(cover);
-    EXPECT_TRUE(cover->sequence);
+    ASSERT_TRUE(cover.has_value());
+    EXPECT_TRUE(held(cover).sequence);
     EXPECT_EQ(why("(weak (delay 0 0 (b 0) (assign 0 1)))", 1, 1),
               "property program local out of range");
     EXPECT_EQ(why("(weak (scope 1 0 (b 0)))", 1, 2), "property program locals out of order");
@@ -151,27 +164,27 @@ TEST(PropertyEngine, AttemptsShareResiduals) {
         {.op = PropertyOp::Overlapped, .left = 0, .right = 4},
     };
     auto engine = PropertyEngine::compile(program, 2, false);
-    ASSERT_TRUE(engine);
+    ASSERT_TRUE(engine.has_value());
     Trace trace;
     std::vector<PropertyEngine::Resolved> out;
     for (int i = 0; i < 5000; ++i) {
         trace.ticks.push_back({true, false});
         trace.at = trace.ticks.size() - 1;
-        ASSERT_TRUE(engine->step(&Trace::test, &trace, true, out));
+        ASSERT_TRUE(held(engine).step(&Trace::test, &trace, true, out));
     }
     EXPECT_TRUE(out.empty());
-    EXPECT_EQ(engine->live(), 5000U);
-    EXPECT_LT(engine->nodes(), 64U);
+    EXPECT_EQ(held(engine).live(), 5000U);
+    EXPECT_LT(held(engine).nodes(), 64U);
     trace.ticks.push_back({false, true});
     trace.at = trace.ticks.size() - 1;
-    ASSERT_TRUE(engine->step(&Trace::test, &trace, true, out));
+    ASSERT_TRUE(held(engine).step(&Trace::test, &trace, true, out));
     ASSERT_EQ(out.size(), 5001U);
     for (std::size_t i = 0; i < out.size(); ++i) {
         EXPECT_EQ(out[i].attempt, i);  // oldest first
         EXPECT_EQ(out[i].outcome,
                   i < 5000 ? PropertyEngine::Outcome::Pass : PropertyEngine::Outcome::Vacuous);
     }
-    EXPECT_EQ(engine->live(), 0U);
+    EXPECT_EQ(held(engine).live(), 0U);
 }
 
 // a[*1:100000] ##1 b keeps one distinct residual per attempt: the limit ends
@@ -187,18 +200,18 @@ TEST(PropertyEngine, ResidualLimit) {
     };
     constexpr std::size_t limit = 512;
     auto engine = PropertyEngine::compile(program, 2, false, limit);
-    ASSERT_TRUE(engine);
+    ASSERT_TRUE(engine.has_value());
     Trace trace{{{true, false}}, 0};
     std::vector<PropertyEngine::Resolved> out;
     bool within = true;
     int steps = 0;
     for (; steps < 100000 && within; ++steps)
-        within = engine->step(&Trace::test, &trace, true, out);
+        within = held(engine).step(&Trace::test, &trace, true, out);
     EXPECT_FALSE(within);
     EXPECT_GT(steps, 16);
-    EXPECT_GT(engine->nodes(), limit);
-    EXPECT_GT(engine->disableAll(), 0U);
-    EXPECT_EQ(engine->live(), 0U);
+    EXPECT_GT(held(engine).nodes(), limit);
+    EXPECT_GT(held(engine).disableAll(), 0U);
+    EXPECT_EQ(held(engine).live(), 0U);
 }
 
 // (a ##1 b) intersect c[*3]: the lengths never meet, so the attempt fails at
@@ -214,10 +227,10 @@ TEST(PropertyEngine, ResidualThatCannotMatchFailsAtOnce) {
         {.op = PropertyOp::Sequence, .left = 5},
     };
     auto engine = PropertyEngine::compile(program, 3, false);
-    ASSERT_TRUE(engine);
+    ASSERT_TRUE(engine.has_value());
     Trace trace{{{true, true, true}}, 0};
     std::vector<PropertyEngine::Resolved> out;
-    ASSERT_TRUE(engine->step(&Trace::test, &trace, true, out));
+    ASSERT_TRUE(held(engine).step(&Trace::test, &trace, true, out));
     ASSERT_EQ(out.size(), 1U);
     EXPECT_EQ(out[0].outcome, PropertyEngine::Outcome::Fail);
 }
@@ -237,11 +250,11 @@ TEST(PropertyEngine, FirstMatchIsNotJudgedEarly) {
         {.op = PropertyOp::Sequence, .left = 6},
     };
     auto engine = PropertyEngine::compile(program, 2, false);
-    ASSERT_TRUE(engine);
+    ASSERT_TRUE(engine.has_value());
     Trace trace{{{true, false}, {false, false}, {false, true}}, 0};
     std::vector<PropertyEngine::Resolved> out;
     for (trace.at = 0; trace.at < 3; ++trace.at) {
-        ASSERT_TRUE(engine->step(&Trace::test, &trace, trace.at == 0, out));
+        ASSERT_TRUE(held(engine).step(&Trace::test, &trace, trace.at == 0, out));
         if (trace.at < 2) EXPECT_TRUE(out.empty());
     }
     ASSERT_EQ(out.size(), 1U);
@@ -293,7 +306,7 @@ TEST(PropertyEngine, ContextsShareResiduals) {
     };
     const std::uint32_t chunks[] = {1};
     auto engine = PropertyEngine::compile(program, 3, false, PropertyEngine::kNodeLimit, chunks);
-    ASSERT_TRUE(engine);
+    ASSERT_TRUE(engine.has_value());
     Locals trace;
     const auto hooks = trace.hooks();
     std::vector<PropertyEngine::Resolved> out;
@@ -302,8 +315,8 @@ TEST(PropertyEngine, ContextsShareResiduals) {
         // v repeats each value twice, so every second attempt passes.
         trace.ticks.push_back({true, false, (i / 2) % 4});
         trace.at = trace.ticks.size() - 1;
-        ASSERT_TRUE(engine->step(hooks, true, out, nullptr));
-        largest = std::max(largest, engine->nodes());
+        ASSERT_TRUE(held(engine).step(hooks, true, out, nullptr));
+        largest = std::max(largest, held(engine).nodes());
     }
     EXPECT_LT(largest, 64U);
     ASSERT_EQ(out.size(), 3999U);
@@ -330,12 +343,12 @@ TEST(PropertyEngine, CallsPerContext) {
     };
     const std::uint32_t chunks[] = {1};
     auto engine = PropertyEngine::compile(program, 7, false, PropertyEngine::kNodeLimit, chunks);
-    ASSERT_TRUE(engine);
+    ASSERT_TRUE(engine.has_value());
     Locals trace;
     trace.ticks.push_back({false, false, 0});
     std::vector<PropertyEngine::Resolved> out;
     std::vector<PropertyEngine::Call> calls;
-    ASSERT_TRUE(engine->step(trace.hooks(), true, out, &calls));
+    ASSERT_TRUE(held(engine).step(trace.hooks(), true, out, &calls));
     ASSERT_EQ(out.size(), 1U);
     EXPECT_EQ(out[0].outcome, PropertyEngine::Outcome::Pass);
     ASSERT_EQ(calls.size(), 2U);
@@ -361,15 +374,15 @@ TEST(PropertyEngine, DetectorEndPoints) {
     };
     const std::uint32_t chunks[] = {1, 1};
     auto engine = PropertyEngine::compile(program, 6, false, PropertyEngine::kNodeLimit, chunks);
-    ASSERT_TRUE(engine);
-    EXPECT_TRUE(engine->detects());
+    ASSERT_TRUE(engine.has_value());
+    EXPECT_TRUE(held(engine).detects());
     Locals trace;
     trace.ticks = {{true, false, 0}, {false, true, 0}, {false, false, 0}, {false, false, 0}};
     std::vector<PropertyEngine::Resolved> out;
     trace.at = 0;
-    ASSERT_TRUE(engine->idle(trace.hooks()));  // no attempt: the detector still starts
+    ASSERT_TRUE(held(engine).idle(trace.hooks()));  // no attempt: the detector still starts
     for (trace.at = 1; trace.at < 4; ++trace.at)
-        ASSERT_TRUE(engine->step(trace.hooks(), true, out, nullptr));
+        ASSERT_TRUE(held(engine).step(trace.hooks(), true, out, nullptr));
     ASSERT_EQ(out.size(), 3U);
     EXPECT_EQ(out[0].outcome, PropertyEngine::Outcome::Fail);  // matched at a ##1 b: not yet
     EXPECT_EQ(out[1].outcome, PropertyEngine::Outcome::Pass);  // the event after it

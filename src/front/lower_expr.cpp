@@ -1024,9 +1024,10 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
                 if (it != sampleReads_->bindings.end()) {
                     const auto& row = design_.sampledInputs[it->second];
                     const auto depth = sampleReads_->depth;
-                    const auto id = depth == 0   ? row.current
-                                    : depth == 1 ? row.clock->previous
-                                                 : row.clock->earlier[depth - 2];
+                    // A read of an earlier sample has a clock (lowerSampled).
+                    auto id = row.current;
+                    if (depth > 0 && row.clock)
+                        id = depth == 1 ? row.clock->previous : row.clock->earlier[depth - 2];
                     noteRead({id});
                     return emit(Op::Load, design_.slot(id).type, {Operand::slot(id)}, sl);
                 }

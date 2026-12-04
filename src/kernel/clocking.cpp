@@ -224,16 +224,17 @@ void Scheduler::sampleInputs() {
             if (row.ticked && row.history) {
                 // Shift the history by one event; every value is read before
                 // any is published.
-                const auto& earlier = row.history->earlier;
+                const auto& history = *row.history;
+                const auto& earlier = history.earlier;
                 for (auto i = earlier.size(); i-- > 0;) {
                     ++writes;
                     prepareSampleChange(
                         changes, earlier[i],
-                        {store_.element(i == 0 ? row.history->previous : earlier[i - 1], 0),
+                        {store_.element(i == 0 ? history.previous : earlier[i - 1], 0),
                          row.scratch.size()});
                 }
                 ++writes;
-                prepareSampleChange(changes, row.history->previous,
+                prepareSampleChange(changes, history.previous,
                                     {store_.element(row.current, 0), row.scratch.size()});
             }
             const auto stride = store_.layout(row.source.slot).domain == Domain::Four ? 2U : 1U;

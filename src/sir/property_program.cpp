@@ -111,8 +111,9 @@ private:
         const auto word = atom();
         if (unbounded && word == "$") return kPropertyUnbounded;
         std::uint64_t value = 0;
-        const auto* end = word.data() + word.size();
-        const auto [ptr, ec] = std::from_chars(word.data(), end, value);
+        const auto* begin = word.data();
+        const auto* end = begin + word.size();
+        const auto [ptr, ec] = std::from_chars(begin, end, value);
         if (word.empty() || ec != std::errc{} || ptr != end || value == kPropertyUnbounded)
             return fail("invalid bound in a property program");
         return value;
