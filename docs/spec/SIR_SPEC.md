@@ -1100,6 +1100,15 @@ The program is a text (P5.4, approved 2026-12-05). The timing words of the first
 
 The root of an `assert` program is a property; the root of a `cover` program is a property, or a sequence for `cover sequence`. The verifier parses the program and checks each predicate index, the order of each pair of bounds, the kind of each child, and that the sequence of `weak`, `strong`, `ovl` and `fol` can match nonempty (16.12.22). Programs nest at most 256 deep.
 
+**Local variables (P5.4 slice 2, 16.10, 16.11, 16.13.6).** After the predicate guards and items, the descriptor may name the property's locals, one `Slot` operand each, before the optional constant site: a whole slot of the process's instance, of an integral type with no unpacked dimension, which the front names `$local.N`. The locals are numbered from 0 in that order, at most 64; the end points of sequence methods count among them. The index `K` of a word also counts the items, which are subroutines among the guards, and `L`, `T` and `M` are local indices:
+
+- `(assign K L)` is a sequence of one clock event that matches at every event and gives local `L` the value of item `K`, a watch of the process that returns the local's type.
+- `(call K)` is a sequence of one clock event that matches at every event and calls item `K`, an argumentless automatic void function of the process that cannot wait, in Reactive, with the locals of the thread at that point loaded into their slots.
+- `(scope L L S)` is `S` in a named instance that declares the locals from the first `L` to the second: they are unassigned when it begins, and at each match they take back the values they had before it (F.5.5).
+- `(detect T M S X)` is allowed only at the root or as the last child of another `detect`. It declares a detector of the sequence `S`, begun at every clock event with no locals assigned and stepped whether the property is disabled or off, and goes on with `X`, the rest of the program. Locals `T` and `M`, one bit each, read whether `S` matched nonempty at this event and at the previous one. `S` holds no `call`.
+
+Guards, items and the arguments of calls may read the locals with `load`. The verifier checks the slots, that each guard or item has one role (a predicate, the value of one local, or a call), and the type of each assigned value and of each end point.
+
 ### DPI-C scalar function calls
 
 A `$dpi.call` syscall carries the C linkage name and a signature as text, then one operand per formal in declaration order. The signature starts with the result type, followed by a direction/type pair per argument. Directions are `i` for input, `o` for output and `m` for inout. Type codes are `v` for a void result, `b/l` for bit/logic, `c/h/i/j` for byte/shortint/int/longint (uppercase for unsigned), `f/d` for shortreal/real and `s/p` for string/chandle. An input is a value. An output or inout is a writable frame variable of the formal type. The verifier checks arity and types. Saved SIR contains the linkage name and the run resolves it against its own libraries.

@@ -302,6 +302,7 @@ The same seed gives the same result, across versions too. Only `$random` and `$d
 | L6 | Vacuous successes are counted apart from successes | `kirima-never-match` | 16.13, 16.14 | P5 | the counts in force (`assertion.vacuous`); a sequence that can never match is reported by slang's warning, and the name is not yet used |
 | L7 | An attempt is decided when its truth is, and its vacuity is that of 16.14.8 evaluated with what is known at that clock event: a part still pending neither holds nor fails, a part not yet begun is vacuous, a sequence is nonvacuous. A sequence that could not match with every later Boolean true and `first_match` taken as its operand is no match from that event | — | 16.14.8 | P5 | approved 2026-12-05, in force (ASSERTION_COVERAGE_SPEC.md, "Sequences and properties") |
 | L8 | The assertion control tasks (20.11): a site reads its state when an immediate assertion runs, when a deferred assertion queues its action, and when a concurrent attempt would start or is decided; a report already queued keeps its action; Kill counts the attempts it ends as disabled; a call with x or z bits, a negative value or a control_type outside 1 to 11 does nothing and warns | — | 20.11 | P5 | in force (ASSERTION_COVERAGE_SPEC.md, "Assertion control") |
+| L9 | Calls in match items (16.11): one per attempt for each point a thread reaches with a distinct valuation of the locals, also in operands whose other threads cannot match; at one clock event, all calls before the actions, those of the attempts in the order they began, and those of one attempt in the order of their items, then of the valuations. A local read before it is assigned gives x bits in a four-state type and 0 in a two-state one | — | 16.10, 16.11 | P5 | in force (ASSERTION_COVERAGE_SPEC.md, "Sequences and properties") |
 
 ### 6.13 M: VPI and DPI
 
@@ -431,7 +432,7 @@ Every choice of this document is fixed by tests of the suite. Where the standard
 | side_effect | G1 to G4 | spec, choice | Short-circuiting and null, `++` in an index, the order of arguments | P1 |
 | lifetime | H1 to H6, I1 to I4 | spec | Calls of a static task at once, loop variables in `fork`, disable, cleaning up after kill, `wait fork` | P1, P5 |
 | random | K1 to K8 | spec, choice | The same sequence for the same seed, random stability, `$random` against Annex N, contradictory constraints | P1, P5 |
-| assertion | L1 to L8 | spec | When samples are taken, `disable iff`, unfinished attempts, vacuous successes, when vacuity is decided, assertion control | P5 |
+| assertion | L1 to L9 | spec | When samples are taken, `disable iff`, unfinished attempts, vacuous successes, when vacuity is decided, assertion control, calls in match items | P5 |
 | vpi_dpi | M1 to M6, J7 | cocotb's tests, spec | When callbacks are called, delay modes, re-entry, `context` | P1, P5 |
 | output | P1 to P6 | iverilog, spec | Formats, `$monitor`, the order of output, `$readmemh` | P1 |
 | determinism | Q1 to Q3 | checks in CI | Runs with different thread counts, two generations compared, floating-point flags | P1, P3, P6 |
