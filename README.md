@@ -39,8 +39,10 @@ X denotes an unknown value and Z denotes high impedance; the
 [value glossary](docs/GLOSSARY.md#four-state) distinguishes four-state `logic`
 from two-state `bit`.
 
-Development began in October 2026 to support the UVM reference implementation,
-achieve practical simulation speed, and verify language mechanisms systematically.
+Development began in October 2026 out of a personal interest: to see how far AI
+can go in developing a simulator for a language defined by a rigorous standard.
+Its goals are to support the UVM reference implementation, achieve practical
+simulation speed, and verify language mechanisms systematically.
 The [development background (Qiita, Japanese)](https://qiita.com/sukimaengineer/items/c7c3db97258b201fb169)
 describes the motivation and approach to AI-assisted development.
 
