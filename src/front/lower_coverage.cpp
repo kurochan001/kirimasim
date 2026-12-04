@@ -68,8 +68,7 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                     unsupported(bin.location, "this coverage bin form");
                 std::vector<CoveragePoint::Range> ranges;
                 std::vector<slang::SVInt> members;
-                // kirimasim: unordered-ok Membership only; declaration order determines bin
-                // ordinals.
+                // kirimasim: unordered-ok Used only to test membership.
                 std::unordered_set<slang::SVInt> unique;
                 const auto* size = bin.getNumberOfBinsExpr();
                 const auto bound = [&](const ast::Expression& e) {
