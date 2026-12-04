@@ -18,6 +18,7 @@
 #include "kirimasim/kernel/disable_plan.h"
 #include "kirimasim/kernel/dpi_array.h"
 #include "kirimasim/kernel/dpi_scopes.h"
+#include "kirimasim/kernel/dpi_task.h"
 #include "kirimasim/kernel/dump.h"
 #include "kirimasim/kernel/edge.h"
 #include "kirimasim/kernel/event_abi.h"

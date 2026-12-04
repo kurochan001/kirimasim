@@ -4,6 +4,11 @@
 cmake_minimum_required(VERSION 3.28)
 
 project(kirimasim VERSION 0.4.1 LANGUAGES C CXX)
+if((APPLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64)$") OR
+   (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|aarch64|arm64)$"))
+    enable_language(ASM)
+    set(KIRIMASIM_DPI_FIBER ON)
+endif()
 
 # kirimasim is written in C++23 and uses no C++26 feature. The nightly job
 # cxx26 also builds it with -DCMAKE_CXX_STANDARD=26, to see when it can move
