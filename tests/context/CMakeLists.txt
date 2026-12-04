@@ -75,3 +75,11 @@ if(KIRIMASIM_DPI_FIBER)
     add_test(NAME context_dpi_task_handoff COMMAND kirimasim_dpi_task_handoff)
     set_tests_properties(context_dpi_task_handoff PROPERTIES LABELS Context)
 endif()
+
+if(KIRIMASIM_DPI_FIBER)
+    add_executable(kirimasim_dpi_resume_thread dpi_resume_thread.cpp dpi_resume_model.c)
+    target_link_libraries(kirimasim_dpi_resume_thread PRIVATE kirimasim_front kirimasim_vm Threads::Threads)
+    add_test(NAME context_resume_thread COMMAND kirimasim_dpi_resume_thread)
+    set_tests_properties(context_resume_thread PROPERTIES LABELS Context
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/model)
+endif()

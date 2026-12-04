@@ -62,7 +62,6 @@ void Lowerer::lowerDpiExports(const ast::RootSymbol& root) {
         }
         const auto id = subroutineOf(sub, at);
         auto& body = design_.subroutine(id);
-        if (task && body.mayWait) unsupported(at, "DPI-C export of a task that can suspend");
         const auto& owner = sub.getParentScope()->asSymbol();
         body.dpiExport = item.cIdentifier;
         body.dpiScope = owner.kind == ast::SymbolKind::Package ? std::string(owner.name)
@@ -169,7 +168,14 @@ Val Lowerer::lowerDpiCall(const ast::CallExpression& call, const ast::Subroutine
         ops.push_back(Operand::str(std::move(scope)));
     }
     Val result{Operand::temp(sir::TempId{0}), sir::voidType()};
-    if (sub.getReturnType().isVoid())
+    if (sub.subroutineKind == ast::SubroutineKind::Task &&
+        sub.flags.has(ast::MethodFlags::DPIContext) &&
+        hasWaitingDpiExport(sub.getParentScope()->getCompilation())) {
+        const auto cont = newBlock();
+        ops.push_back(Operand::block(cont));
+        terminate(Op::WaitDpi, std::move(ops), sl);
+        setBlock(cont);
+    } else if (sub.getReturnType().isVoid())
         emitVoid(Op::Syscall, std::move(ops), sl);
     else
         result = emit(Op::Syscall, typeOf(sub.getReturnType(), sl), std::move(ops), sl);

@@ -263,7 +263,7 @@ sir::TimeScale timeScaleOf(const ast::Scope& scope) {
 
 /// Whether a statement may wait (a timing control, wait, fork with join or
 /// join_any). Unknown statements count as waiting.
-bool mayWaitIn(const ast::Statement& s, std::vector<const ast::Symbol*>& seen) {
+bool mayWaitIn(const ast::Statement& s, std::vector<const ast::Symbol*>& seen, bool checkDpi) {
     switch (s.kind) {
         case ast::StatementKind::Empty:
         case ast::StatementKind::VariableDeclaration:
@@ -276,7 +276,7 @@ bool mayWaitIn(const ast::Statement& s, std::vector<const ast::Symbol*>& seen) {
         case ast::StatementKind::RandSequence: return false;
         case ast::StatementKind::RandCase:
             for (const auto& item : s.as<ast::RandCaseStatement>().items)
-                if (mayWaitIn(*item.stmt, seen)) return true;
+                if (mayWaitIn(*item.stmt, seen, checkDpi)) return true;
             return false;
         case ast::StatementKind::ExpressionStatement: {
             const ast::Expression& e = s.as<ast::ExpressionStatement>().expr;
@@ -290,60 +290,74 @@ bool mayWaitIn(const ast::Statement& s, std::vector<const ast::Symbol*>& seen) {
             if (sub.subroutineKind == ast::SubroutineKind::Function) return false;
             // Built-in tasks (process.await, semaphore.get and blocking mailbox
             // methods) can suspend even though slang supplies no SV body.
+            if (sub.flags.has(ast::MethodFlags::DPIContext))
+                return checkDpi && hasWaitingDpiExport(sub.getParentScope()->getCompilation());
             if (sub.isVirtual() || sub.flags.has(ast::MethodFlags::BuiltIn)) return true;
             if (std::find(seen.begin(), seen.end(), &sub) != seen.end()) return false;
             seen.push_back(&sub);
-            return mayWaitIn(sub.getBody(), seen);
+            return mayWaitIn(sub.getBody(), seen, checkDpi);
         }
         case ast::StatementKind::List:
             for (const ast::Statement* item : s.as<ast::StatementList>().list)
-                if (mayWaitIn(*item, seen)) return true;
+                if (mayWaitIn(*item, seen, checkDpi)) return true;
             return false;
         case ast::StatementKind::Block: {
             const auto& b = s.as<ast::BlockStatement>();
             if (b.blockKind != ast::StatementBlockKind::Sequential &&
                 b.blockKind != ast::StatementBlockKind::JoinNone)
                 return true;
-            return b.blockKind == ast::StatementBlockKind::Sequential && mayWaitIn(b.body, seen);
+            return b.blockKind == ast::StatementBlockKind::Sequential &&
+                   mayWaitIn(b.body, seen, checkDpi);
         }
         case ast::StatementKind::Conditional: {
             const auto& c = s.as<ast::ConditionalStatement>();
-            return mayWaitIn(c.ifTrue, seen) ||
-                   (c.ifFalse != nullptr && mayWaitIn(*c.ifFalse, seen));
+            return mayWaitIn(c.ifTrue, seen, checkDpi) ||
+                   (c.ifFalse != nullptr && mayWaitIn(*c.ifFalse, seen, checkDpi));
         }
         case ast::StatementKind::Case: {
             const auto& c = s.as<ast::CaseStatement>();
             for (const auto& g : c.items)
-                if (mayWaitIn(*g.stmt, seen)) return true;
-            return c.defaultCase != nullptr && mayWaitIn(*c.defaultCase, seen);
+                if (mayWaitIn(*g.stmt, seen, checkDpi)) return true;
+            return c.defaultCase != nullptr && mayWaitIn(*c.defaultCase, seen, checkDpi);
         }
         case ast::StatementKind::ForLoop:
-            return mayWaitIn(s.as<ast::ForLoopStatement>().body, seen);
+            return mayWaitIn(s.as<ast::ForLoopStatement>().body, seen, checkDpi);
         case ast::StatementKind::ForeachLoop:
-            return mayWaitIn(s.as<ast::ForeachLoopStatement>().body, seen);
+            return mayWaitIn(s.as<ast::ForeachLoopStatement>().body, seen, checkDpi);
         case ast::StatementKind::RepeatLoop:
-            return mayWaitIn(s.as<ast::RepeatLoopStatement>().body, seen);
+            return mayWaitIn(s.as<ast::RepeatLoopStatement>().body, seen, checkDpi);
         case ast::StatementKind::WhileLoop:
-            return mayWaitIn(s.as<ast::WhileLoopStatement>().body, seen);
+            return mayWaitIn(s.as<ast::WhileLoopStatement>().body, seen, checkDpi);
         case ast::StatementKind::DoWhileLoop:
-            return mayWaitIn(s.as<ast::DoWhileLoopStatement>().body, seen);
+            return mayWaitIn(s.as<ast::DoWhileLoopStatement>().body, seen, checkDpi);
         case ast::StatementKind::ForeverLoop:
-            return mayWaitIn(s.as<ast::ForeverLoopStatement>().body, seen);
+            return mayWaitIn(s.as<ast::ForeverLoopStatement>().body, seen, checkDpi);
         case ast::StatementKind::ImmediateAssertion: {
             // The action blocks of a simple assertion run here (16.3); the
             // action of a deferred one runs later, not in this thread (16.4).
             const auto& a = s.as<ast::ImmediateAssertionStatement>();
             if (a.isDeferred) return false;
-            return (a.ifTrue != nullptr && mayWaitIn(*a.ifTrue, seen)) ||
-                   (a.ifFalse != nullptr && mayWaitIn(*a.ifFalse, seen));
+            return (a.ifTrue != nullptr && mayWaitIn(*a.ifTrue, seen, checkDpi)) ||
+                   (a.ifFalse != nullptr && mayWaitIn(*a.ifFalse, seen, checkDpi));
         }
         default: return true;
     }
 }
 
+bool hasWaitingDpiExport(ast::Compilation& compilation) {
+    for (const auto& item : compilation.getDPIExports()) {
+        const auto& sub = *item.subroutine;
+        if (sub.subroutineKind != ast::SubroutineKind::Task) continue;
+        std::vector<const ast::Symbol*> seen;
+        // Look for actual SV waits without following another chain through C.
+        if (mayWaitIn(sub.getBody(), seen, false)) return true;
+    }
+    return false;
+}
+
 bool mayWait(const ast::Statement& s) {
     std::vector<const ast::Symbol*> seen;
-    return mayWaitIn(s, seen);
+    return mayWaitIn(s, seen, true);
 }
 
 const ast::Symbol* namedSymbol(const ast::Expression& e) {

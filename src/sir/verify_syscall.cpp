@@ -263,7 +263,7 @@ bool validDpiExport(const Design& design, const Subroutine& sub) {
     const bool task = sub.kind == SubroutineKind::Task;
     if (!linkageName(sub.dpiExport) || sub.dpiScope.empty() ||
         sub.dpiScope.find('\0') != std::string::npos ||
-        (!task && sub.kind != SubroutineKind::Function) || sub.mayWait ||
+        (!task && (sub.kind != SubroutineKind::Function || sub.mayWait)) ||
         sig.size() != 1 + 2 * sub.params.size() || (sig.front() == 'T') != task ||
         !dpiType(task ? 'v' : sig.front(), sub.returnType) ||
         std::string_view("BL").find(sig.front()) != std::string_view::npos)

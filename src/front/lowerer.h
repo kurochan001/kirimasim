@@ -95,6 +95,7 @@ sir::TimeScale timeScaleOf(const ast::Scope& scope);
 int exponentOf(const slang::TimeScaleValue& v);
 /// Whether a statement may wait (unknown statements count as waiting).
 bool mayWait(const ast::Statement& s);
+bool hasWaitingDpiExport(ast::Compilation& compilation);
 /// slang stores production code under symbols, outside the statement's children.
 std::vector<const ast::Statement*> randSequenceBlocks(const ast::RandSequenceStatement& sequence);
 

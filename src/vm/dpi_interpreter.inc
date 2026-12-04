@@ -24,29 +24,6 @@
         }
     }
 
-    struct DpiVector {
-        std::vector<svBitVecVal> two;
-        std::vector<svLogicVecVal> four;
-
-        void* prepare(char code, unsigned width, std::span<const W4> source) {
-            const auto count = (width - 1U) / 32U + 1U;
-            if (code == 'B') {
-                two.resize(count);
-                if (!source.empty()) kernel::toCVector<svBitVecVal>(source, width, two);
-                return two.data();
-            }
-            four.resize(count);
-            if (!source.empty()) kernel::toCVector<svLogicVecVal>(source, width, four);
-            return four.data();
-        }
-        std::vector<W4> result(unsigned width) const {
-            std::vector<W4> words(kernel::wordsFor(width));
-            if (!two.empty()) kernel::fromCVector<svBitVecVal>(two, width, words);
-            else kernel::fromCVector<svLogicVecVal>(four, width, words);
-            return words;
-        }
-    };
-
     struct DpiActivation {
         Interpreter& vm;
         Frame& frame;
@@ -56,7 +33,8 @@
         bool context;
         bool task;
         bool failed = false;
-        std::set<std::string, std::less<>> returnedStrings{};
+        std::set<std::string, std::less<>>& returnedStrings;
+        bool maySuspend = false, entered = false;
     };
 
     static std::uint64_t invokeDpiExport(void* active, std::string_view name,
@@ -158,6 +136,20 @@
             }
             inputs[i].push_back(dpiResult(code, value));
         }
+        if (body.mayWait) {
+            if (!a.maySuspend)
+                return fail("kirima-dpi-task-wait: no suspension boundary for DPI-C export '" +
+                            std::string(name) + "'");
+            auto invocation = std::make_unique<sir::Instr>();
+            invocation->op = Op::CallTask;
+            invocation->loc = a.site.loc;
+            invocation->operands = {Operand::subroutine(sub), a.site.operands.back()};
+            const auto& site = *invocation;
+            const auto entered = enterTask(a.frame, site, std::move(invocation), {}, &inputs);
+            a.entered = entered == Exit::Entered;
+            a.failed = !a.entered;
+            return 0;
+        }
         W4 result{};
         std::vector<std::vector<W4>> outputs;
         if (callWith(a.frame, a.site, sub, inputs, a.steps, &result, nullptr,
@@ -165,6 +157,21 @@
             a.failed = true;
             return 0;
         }
+        return finishDpiExport(a, body, name, signature, args, outputs, result);
+    }
+
+    std::uint64_t finishDpiExport(DpiActivation& a, const sir::Subroutine& body,
+                                  std::string_view name, std::string_view signature,
+                                  std::span<std::uint64_t> args,
+                                  std::vector<std::vector<W4>>& outputs, W4 result) {
+        const auto fail = [&](const std::string& reason) {
+            designErrorIn(a.process, a.site, reason);
+            a.failed = true;
+            return std::uint64_t{0};
+        };
+        const auto address = [&](std::size_t i) {
+            return std::bit_cast<void*>(static_cast<std::uintptr_t>(args[i]));
+        };
         const auto encodeScalar = [&](char code, W4 word) -> std::uint64_t {
             if (code == 'l') return (word.a & 1U) | ((word.b & 1U) << 1U);
             if (code == 's') {
@@ -205,23 +212,6 @@
         return returned;
     }
 
-    // The C ABI runs on the foreign stack. Dispatch each SV export on the
-    // scheduler stack, including when another import is nested in its body.
-    struct ForeignTaskCall {
-        const DpiFunction& function;
-        std::span<DpiValue> arguments;
-        DpiValue result{};
-        std::exception_ptr error{};
-        static void run(void* opaque) noexcept {
-            auto& call = *static_cast<ForeignTaskCall*>(opaque);
-            try {
-                call.result = call.function.call(call.arguments);
-            } catch (...) {
-                call.error = std::current_exception();
-            }
-        }
-    };
-
     bool callForeignTask(DpiActivation& activation, const InstrInfo& info, const char* file,
                          std::span<DpiValue> args, DpiValue& result) {
         ForeignTaskCall call{*info.dpi, args};
@@ -244,8 +234,7 @@
         return !activation.failed;
     }
 
-    bool dpiCall(Frame& frame, const sir::Process& p, const sir::Instr& in, const InstrInfo& info,
-                 std::uint64_t& steps) {
+    bool prepareDpi(const sir::Process& p, const sir::Instr& in, const InstrInfo& info, DpiArguments& storage) {
         const auto& ops = in.operands;
         const auto& signature = ops[2].text;
         const bool task = signature.front() == 'T';
@@ -258,12 +247,14 @@
                                                      : "DPI-C function calls are disabled in this build");
             return false;
         }
-        std::vector<DpiValue> args(signature.size() / 2);
+        auto& args = storage.values;
+        args.resize(signature.size() / 2);
         // Own the source strings through copy-out. C may return an argument
         // pointer, and interning another string can relocate the kernel pool.
-        std::vector<std::string> strings(args.size());
-        std::vector<DpiVector> vectors;
-        std::vector<std::optional<kernel::DpiOpenArray>> arrays;
+        auto& strings = storage.strings;
+        strings.resize(args.size());
+        auto& vectors = storage.vectors;
+        auto& arrays = storage.arrays;
         if (signature.find_first_of("BL") != std::string::npos) vectors.resize(args.size());
         for (std::size_t i = 0; i < args.size(); ++i) {
             const char dir = signature[2 * i + 1], code = signature[2 * i + 2];
@@ -314,18 +305,20 @@
                 default: args[i].bits = word.a; break;
             }
         }
-        const char* file = info.dpiScope && in.loc.file < d_.sources.size()
-                               ? d_.sources[in.loc.file].c_str() : nullptr;
-        DpiActivation activation{*this, frame, p, in, steps, info.dpiScope != nullptr, task};
-        DpiValue result;
-        if (task && info.dpiScope && hasDpiTaskExport_ && kernel::DpiTask::supported()) {
-            if (!callForeignTask(activation, info, file, args, result)) return false;
-        } else {
-            kernel::DpiScopes::Entry entry(context_, info.dpiScope, file, in.loc.line,
-                                           &activation, invokeDpiExport);
-            result = info.dpi->call(args);
-            if (activation.failed) return false;
-        }
+        return true;
+    }
+
+    bool copyDpiResult(const sir::Process& p, const sir::Instr& in, DpiArguments& storage,
+                       const DpiValue& result) {
+        const auto& ops = in.operands;
+        const auto& signature = ops[2].text;
+        const bool task = signature.front() == 'T';
+        const auto name = [&] {
+            return std::string(task ? "DPI-C task '" : "DPI-C function '") + ops[1].text + "'";
+        };
+        auto& args = storage.values;
+        auto& arrays = storage.arrays;
+        auto& vectors = storage.vectors;
         if (task && result.bits != 0) {
             context_.report(KIRIMA_REPORT_FATAL, 1,
                             reportSite(in.loc, d_.instance(instanceOf(p)).scopeName),
@@ -366,4 +359,63 @@
                 writeFrame(op.asFrame(), dpiResult(code, args[i]));
         }
         return true;
+    }
+
+    bool dpiCall(Frame& frame, const sir::Process& p, const sir::Instr& in, const InstrInfo& info,
+                 std::uint64_t& steps) {
+        DpiArguments storage;
+        if (!prepareDpi(p, in, info, storage)) return false;
+        const bool task = in.operands[2].text.starts_with('T');
+        std::set<std::string, std::less<>> returnedStrings;
+        const char* file = info.dpiScope && in.loc.file < d_.sources.size()
+                               ? d_.sources[in.loc.file].c_str() : nullptr;
+        DpiActivation activation{*this, frame, p, in, steps, info.dpiScope != nullptr, task, false, returnedStrings};
+        DpiValue result;
+        if (task && info.dpiScope && hasDpiTaskExport_ && kernel::DpiTask::supported()) {
+            if (!callForeignTask(activation, info, file, storage.values, result)) return false;
+        } else {
+            kernel::DpiScopes::Entry entry(context_, info.dpiScope, file, in.loc.line,
+                                           &activation, invokeDpiExport);
+            result = info.dpi->call(storage.values);
+            if (activation.failed) return false;
+        }
+        return copyDpiResult(p, in, storage, result);
+    }
+
+    Exit pumpDpi(Frame& f, std::unique_ptr<PendingDpi> pending, std::uint64_t& steps,
+                 std::uint64_t reply) {
+        const auto& p = d_.process(f.process);
+        const auto& in = pending->site;
+        DpiActivation active{*this, f, p, in, steps, true, true, false, pending->returnedStrings, true};
+        while (pending->fiber->resume(reply)) {
+            const auto& r = pending->fiber->request();
+            kernel::DpiScopes::Entry entry(context_, r.scope, pending->file, in.loc.line,
+                                           &active, invokeDpiExport);
+            reply = invokeDpiExport(&active, r.name, r.signature, r.arguments);
+            if (active.entered) {
+                f.calls.back().importer = std::move(pending);
+                return Exit::Entered;
+            }
+            if (active.failed) return Exit::Error;
+        }
+        if (pending->call.error) std::rethrow_exception(pending->call.error);
+        return copyDpiResult(p, in, pending->arguments, pending->call.result) ? Exit::Entered : Exit::Error;
+    }
+
+    Exit startDpi(Frame& f, const sir::Instr& in, const InstrInfo& info, std::uint64_t& steps) {
+        const auto& p = d_.process(f.process);
+        resumeAt(f) = in.operands.back().asBlock();
+        if (!kernel::DpiTask::supported() || !info.dpi)
+            return dpiCall(f, p, in, info, steps) ? Exit::Entered : Exit::Error;
+        const char* file = in.loc.file < d_.sources.size() ? d_.sources[in.loc.file].c_str() : nullptr;
+        auto pending = std::make_unique<PendingDpi>(in, *info.dpi, file);
+        if (!prepareDpi(p, in, info, pending->arguments)) return Exit::Error;
+        pending->call.arguments = pending->arguments.values;
+        pending->fiber = kernel::DpiTask::create(context_, info.dpiScope, file, in.loc.line,
+                                                  ForeignTaskCall::run, &pending->call);
+        if (!pending->fiber) {
+            sched_.outOfMemory();
+            return Exit::Error;
+        }
+        return pumpDpi(f, std::move(pending), steps, 0);
     }

@@ -3941,6 +3941,25 @@ private:
                 continuation();
                 break;
             }
+            case Op::WaitDpi: {
+                continuation();
+                if (ops.size() < 5 || ops[0].kind != Operand::Kind::Text ||
+                    ops[0].text != "$dpi.call" || ops[2].kind != Operand::Kind::Text ||
+                    !ops[2].text.starts_with('T') || ops.size() != 5 + ops[2].text.size() / 2) {
+                    bad("needs a context imported task, arguments, scope and continuation");
+                    break;
+                }
+                auto call = in;
+                call.op = Op::Syscall;
+                call.operands.pop_back();
+                const auto contract = sysTask("$dpi.call");
+                if (contract) {
+                    const auto error =
+                        syscallContractError(d_, *body.frame, tempType, call, *contract);
+                    if (!error.empty()) bad(std::string(error));
+                }
+                break;
+            }
             case Op::WaitFork:
                 nOps(1);
                 continuation();

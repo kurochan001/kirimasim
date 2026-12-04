@@ -6,6 +6,7 @@
 
 #include "constraint_guard.h"
 #include "constraint_problem.h"
+#include "dpi_call_storage.h"
 #include "event_temporaries.h"
 #include "event_transfers.h"
 #include "frame_layout.h"
@@ -80,6 +81,9 @@ namespace kirimasim::vm {
 
 namespace {
 
+using detail::DpiArguments;
+using detail::ForeignTaskCall;
+using detail::PendingDpi;
 using kernel::W4;
 using sir::Op;
 using sir::Operand;
@@ -391,7 +395,8 @@ struct Frame {
         std::vector<W4> vars;
         VarsId varsId{sir::kNone};
         sir::BlockId block{0};
-        const sir::Instr* site = nullptr;       ///< The call.task in the caller.
+        const sir::Instr* site = nullptr;  ///< The call.task in the caller.
+        std::unique_ptr<PendingDpi> importer;
         std::unique_ptr<sir::Instr> ownedSite;  ///< Resolved waiting instance call.
         std::uint64_t children = 0;             ///< The frame's births when it was called.
     };
@@ -2107,7 +2112,7 @@ private:
                 return info;
             default: break;
         }
-        if (in.op != Op::Syscall || in.operands.empty()) return info;
+        if ((in.op != Op::Syscall && in.op != Op::WaitDpi) || in.operands.empty()) return info;
         const auto entry = sir::sysTask(in.operands[0].text);
         if (entry) {
             info.task = entry->kind;
@@ -2115,7 +2120,8 @@ private:
         }
         if (info.task == SysTask::DpiCall) {
             info.dpiScope = nullptr;
-            if (in.operands.size() == 4 + in.operands[2].text.size() / 2) {
+            const auto size = in.operands.size() - (in.op == Op::WaitDpi ? 1 : 0);
+            if (size == 4 + in.operands[2].text.size() / 2) {
                 auto& scopes = context_.dpiScopes();
                 if (!dpiScopesInitialized_) {
                     for (const auto& instance : d_.instances)
@@ -2134,7 +2140,7 @@ private:
                     }
                     dpiScopesInitialized_ = true;
                 }
-                info.dpiScope = scopes.declare(in.operands.back().text);
+                info.dpiScope = scopes.declare(in.operands[size - 1].text);
             }
             info.dpi = options_.dpi ? options_.dpi->bind(in.operands[1].text, in.operands[2].text)
                                     : nullptr;
@@ -3318,7 +3324,7 @@ private:
             }
             if (e != Exit::Ret) return static_cast<kernel::Status>(e);
             if (f.calls.empty()) break;
-            if (!returnFromTask(f)) return kernel::Status::Stop;
+            if (!returnFromTask(f, steps)) return kernel::Status::Stop;
             if (stopAtCaller && f.calls.empty()) return kernel::Status::Done;
         }
         switch (p.kind) {
@@ -3599,16 +3605,34 @@ private:
 
     /// The end of a task called with call.task: outputs and inouts back to
     /// the caller's places (4.9.7), then the call is gone.
-    bool returnFromTask(Frame& f) {
+    bool returnFromTask(Frame& f, std::uint64_t& steps) {
         CollectionHold transport{*this};
         Frame::TaskCall c = std::move(f.calls.back());
         f.calls.pop_back();
         NativeRoots native{*this, f, c.varsId};
         try {
             const sir::Subroutine& s = subOf(c.body);
-            const std::vector<std::vector<W4>> outs = readOuts(c.body, s, c.varsId);
+            auto outs = readOuts(c.body, s, c.varsId);
             while (!f.scopes.empty() && f.scopes.back().calls > f.calls.size())
                 f.scopes.pop_back();
+            if (c.importer) {
+                auto pending = std::move(c.importer);
+                const auto& r = pending->fiber->request();
+                DpiActivation active{*this,         f,     d_.process(f.process),
+                                     pending->site, steps, true,
+                                     true,          false, pending->returnedStrings};
+                const auto reply =
+                    finishDpiExport(active, s, r.name, r.signature, r.arguments, outs, {});
+                native.clear();
+                retire(c.varsId);
+                c.varsId = sir::kNone;
+                if (active.failed) return false;
+                if (f.calls.empty())
+                    enter({bodyOfProcess(f.process), 0, f.varsId});
+                else
+                    enter({f.calls.back().body, 0, f.calls.back().varsId});
+                return pumpDpi(f, std::move(pending), steps, reply) == Exit::Entered;
+            }
             const bool copied = f.calls.empty()
                                     ? writeOuts(f, *c.site, s, c.site->operands, outs, f.varsId,
                                                 bodyOfProcess(f.process))
@@ -3620,7 +3644,7 @@ private:
         } catch (...) {
             native.clear();
             try {
-                retire(c.varsId);
+                if (c.varsId != sir::kNone) retire(c.varsId);
             } catch (...) {
                 sched_.resourceLimit();
             }
@@ -3632,7 +3656,8 @@ private:
     /// one; the caller goes on at the block the instruction names. Stops
     /// before publication if copy-in fails or a callback cancels the call.
     Exit enterTask(Frame& f, const sir::Instr& in, std::unique_ptr<sir::Instr> owned = {},
-                   std::optional<std::span<const W4>> inputCells = {}) {
+                   std::optional<std::span<const W4>> inputCells = {},
+                   std::vector<std::vector<W4>>* foreignInputs = nullptr) {
         CollectionHold transport{*this};
         if (tooDeep(f, in)) return Exit::Error;
         const auto& ops = in.operands;
@@ -3645,7 +3670,9 @@ private:
         c.children = f.forkState.births();
         c.vars = newVars(c.body);
         std::vector<std::vector<W4>> args;
-        if (inputCells) {
+        if (foreignInputs) {
+            args = std::move(*foreignInputs);
+        } else if (inputCells) {
             args.reserve(inputCells->size());
             for (auto cell : *inputCells)
                 args.push_back({cell});
@@ -6082,6 +6109,7 @@ private:
                             }
                         }
                         return Exit::Ret;
+                    case Op::WaitDpi: return startDpi(f, in, blockInfo[k], steps);
                     case Op::CallTask:
                         if (f.mixed && nativeCheck_ && f.calls.empty()) {
                             nativeCheck_->expectTask(
