@@ -155,6 +155,7 @@ VpiValue Vpi::Impl::read(const VpiObjectInfo& info) {
 VpiValue Vpi::Impl::read(vpiHandle handle) {
     auto* object = get(handle);
     if (!object) return {};
+    if (object->parameter) return object->parameter->value;
     if (object->kind == Kind::Constant)
         return {{32, false, true, false}, {{static_cast<std::uint64_t>(object->constant), 0}}};
     if (object->kind == Kind::Argument) {
@@ -295,6 +296,14 @@ void Vpi::configure(std::vector<std::string> argv, std::string version, int prec
 vpiHandle Vpi::object(VpiObjectInfo info) {
     Impl::Object row;
     row.info = std::move(info);
+    return implementation().add(std::move(row));
+}
+vpiHandle Vpi::parameter(VpiObjectInfo info, VpiValue value, int constantType, bool local,
+                         std::string text) {
+    Impl::Object row;
+    row.info = std::move(info);
+    row.parameter = std::make_unique<Impl::Parameter>(
+        Impl::Parameter{std::move(value), constantType, local, std::move(text)});
     return implementation().add(std::move(row));
 }
 bool Vpi::compileCall(std::uint32_t site, std::uint32_t routine, std::string scope,

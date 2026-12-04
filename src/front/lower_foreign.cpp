@@ -50,6 +50,38 @@ void Lowerer::prepareForeignNets() {
     }
 }
 
+void Lowerer::reflectParameters(const ast::Scope& scope, const std::string& name,
+                                sir::TimeScale scale) {
+    for (const auto& symbol : scope.membersOfType<ast::ParameterSymbol>()) {
+        const auto& value = symbol.getValue();
+        if (!value.isInteger() && !value.isReal() && !value.isShortReal() && !value.isString())
+            continue;
+        const auto& declared = symbol.getType();
+        const auto type = typeOf(declared, symbol.location);
+        sir::ForeignObject row;
+        row.name = symbol.getHierarchicalPath();
+        row.leafName = symbol.name;
+        row.scope = name;
+        row.scale = scale;
+        row.location = loc(symbol.location);
+        row.localParameter = symbol.isLocalParam();
+        if (value.isString() || symbol.isImplicitString({})) {
+            row.parameter = stringConstant(value.convertToStr().str()).op.asConst();
+        } else if (value.isReal() || value.isShortReal()) {
+            const double n = value.isReal() ? double(value.real()) : double(value.shortReal());
+            row.parameter = realConstant(type, n).op.asConst();
+        } else {
+            const auto shape = declarationShape(declared, type);
+            row.left = shape.left;
+            row.right = shape.right;
+            row.scalar = shape.scalar;
+            row.integer = shape.integer;
+            row.parameter = constantFrom(value, type, symbol.location).op.asConst();
+        }
+        design_.foreignObjects.push_back(std::move(row));
+    }
+}
+
 void Lowerer::buildForeignReflection() {
     if (!foreignEnabled_) return;
     design_.foreignReflection = true;
@@ -86,6 +118,13 @@ void Lowerer::buildForeignReflection() {
         if (std::none_of(design_.foreignObjects.begin(), design_.foreignObjects.end(),
                          [&](const auto& existing) { return existing.name == row.name; }))
             design_.foreignObjects.push_back(std::move(row));
+        if (symbol.kind == ast::SymbolKind::Instance) {
+            const auto& body = symbol.as<ast::InstanceSymbol>().body;
+            reflectParameters(body, scope.path, timeScaleOf(body));
+        } else if (symbol.kind == ast::SymbolKind::GenerateBlock) {
+            const auto& block = symbol.as<ast::Scope>();
+            reflectParameters(block, scope.path, timeScaleOf(block));
+        }
     }
 
     std::map<std::string, const ast::Symbol*> symbols;

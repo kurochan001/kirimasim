@@ -46,8 +46,7 @@ std::vector<kernel::VpiArgument> foreignArguments(const sir::Instr& in) {
                     b.owner = this;
                     b.first = r.a;
                     b.second = r.b;
-                    if (!isScopedRef(r))
-                        b.generation = detail::OrdinaryReference::generation(r);
+                    if (!isScopedRef(r)) b.generation = detail::OrdinaryReference::generation(r);
                     b.read = &readForeignBinding;
                     b.write = &writeForeignBinding;
                     b.rootWidth = site < vpiWidths_.size() && (i - 7) / 5 < vpiWidths_[site].size()
@@ -90,6 +89,39 @@ bool prepareVpi() {
             info.file = declaration.location.file < d_.sources.size()
                             ? d_.sources[declaration.location.file]
                             : std::string{};
+            if (declaration.parameter != sir::kNone) {
+                const auto& constant = d_.constant(declaration.parameter);
+                info.kind = vpiParameter;
+                info.left = declaration.left;
+                info.right = declaration.right;
+                info.scalar = declaration.scalar;
+                kernel::VpiValue effective;
+                int constantType = vpiBinaryConst;
+                if (constant.type.kind == sir::TypeKind::String) {
+                    const auto width = static_cast<std::uint32_t>(
+                        std::max<std::size_t>(constant.bytes.size(), 1) * 8);
+                    effective.type = {width, false, false, false};
+                    effective.words.resize(kernel::wide::chunks(width));
+                    kernel::wide::fromText(effective.words.data(), width, constant.bytes);
+                    constantType = vpiStringConst;
+                } else if (constant.type.kind == sir::TypeKind::ShortReal ||
+                           constant.type.kind == sir::TypeKind::Real) {
+                    auto bits = constant.aWords.front();
+                    if (constant.type.kind == sir::TypeKind::ShortReal)
+                        bits = std::bit_cast<std::uint64_t>(
+                            double(std::bit_cast<float>(std::uint32_t(bits))));
+                    effective.type = {64, false, true, true};
+                    effective.words.push_back({bits, 0});
+                    constantType = vpiRealConst;
+                } else {
+                    effective.type = foreignType(constant.type);
+                    effective.words = chunks(Operand::constant(declaration.parameter));
+                }
+                info.type = effective.type;
+                vpi_.parameter(std::move(info), std::move(effective), constantType,
+                               declaration.localParameter, constant.bytes);
+                continue;
+            }
             switch (declaration.scopeKind) {
                 case sir::ForeignScopeKind::Module: info.kind = vpiModule; break;
                 case sir::ForeignScopeKind::Begin: info.kind = vpiNamedBegin; break;

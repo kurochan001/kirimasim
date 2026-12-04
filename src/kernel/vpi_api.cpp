@@ -259,6 +259,7 @@ extern "C" vpiHandle vpi_iterate(PLI_INT32 kind, vpiHandle parent) {
         } else {
             switch (kind) {
                 case vpiInstance:
+                case vpiParameter:
                 case vpiVariables:
                 case vpiModule:
                 case vpiNet:
@@ -389,6 +390,10 @@ extern "C" PLI_INT32 vpi_get(PLI_INT32 property, vpiHandle handle) {
             return h.precision;
         auto* object = h.get(handle);
         if (!object) return 0;
+        if (object->parameter) {
+            if (property == vpiLocalParam) return int(object->parameter->local);
+            if (property == vpiConstType) return object->parameter->constantType;
+        }
         if (object->kind == Kind::Routine || object->kind == Kind::Callback) {
             h.fail("properties of VPI registration handles are unsupported");
             return 0;
@@ -439,6 +444,15 @@ extern "C" PLI_BYTE8* vpi_get_str(PLI_INT32 property, vpiHandle handle) {
 }
 extern "C" void vpi_get_value(vpiHandle handle, p_vpi_value value) {
     checked(0, [&](Host& h) {
+        if (value && (value->format == vpiObjTypeVal || value->format == vpiStringVal)) {
+            const auto* source = h.get(handle);
+            if (source && source->parameter && source->parameter->constantType == vpiStringConst) {
+                h.scratch = source->parameter->text;
+                value->format = vpiStringVal;
+                value->value.str = h.scratch.data();
+                return 0;
+            }
+        }
         auto input = h.read(handle);
         const auto object = !h.errorPending && value && value->format == vpiObjTypeVal
                                 ? h.info(handle)
@@ -453,6 +467,10 @@ extern "C" vpiHandle vpi_put_value(vpiHandle handle, p_vpi_value value, p_vpi_ti
     return checked<vpiHandle>(nullptr, [&](Host& h) {
         auto* object = h.get(handle);
         if (!object) return vpiHandle{};
+        if (object->parameter) {
+            h.fail("VPI parameters are read-only");
+            return vpiHandle{};
+        }
         if (object->kind == Kind::Call) {
             if (flags != vpiNoDelay) {
                 h.fail("VPI function result requires no delay");

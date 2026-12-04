@@ -11,6 +11,12 @@ namespace kirimasim::kernel {
 Context* vpiContext() noexcept;
 struct Vpi::Impl {
     enum class Kind { Object, Bound, Routine, Call, Argument, Iterator, Callback, Constant };
+    struct Parameter {
+        VpiValue value;
+        int constantType;
+        bool local;
+        std::string text;
+    };
     struct Object {
         Kind kind = Kind::Object;
         VpiObjectInfo info;
@@ -21,6 +27,7 @@ struct Vpi::Impl {
         std::vector<vpiHandle> items;
         std::size_t cursor = 0;
         std::int64_t constant = 0;
+        std::unique_ptr<Parameter> parameter;
     };
     struct Routine {
         s_vpi_systf_data data{};

@@ -989,8 +989,10 @@ struct ForeignObject {
     std::int64_t left = 0;
     std::int64_t right = 0;
     bool integer = false;
-    bool scalar = false;       ///< Declared scalar; a one-bit packed array is a vector.
-    bool netWritable = false;  ///< Verified complete public physical-net capability.
+    bool scalar = false;        ///< Declared scalar; a one-bit packed array is a vector.
+    bool netWritable = false;   ///< Verified complete public physical-net capability.
+    ConstId parameter = kNone;  ///< Effective elaboration-time value, independent of runtime slots.
+    bool localParameter = false;
 };
 /// Declaration metadata for a whole integral actual, independent of storage
 /// lifetime. Call arguments keep their existing numeric access capabilities.

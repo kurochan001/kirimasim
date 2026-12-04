@@ -423,6 +423,8 @@ KIRIMASIM_SIR_FIELD(ForeignObject, right, value)
 KIRIMASIM_SIR_FIELD(ForeignObject, integer, value)
 KIRIMASIM_SIR_FIELD(ForeignObject, scalar, value)
 KIRIMASIM_SIR_FIELD(ForeignObject, netWritable, value)
+KIRIMASIM_SIR_FIELD(ForeignObject, parameter, optional)
+KIRIMASIM_SIR_FIELD(ForeignObject, localParameter, optional)
 
 KIRIMASIM_SIR_RECORD(ForeignArgument, "foreignArgument")
 KIRIMASIM_SIR_FIELD(ForeignArgument, site, value)

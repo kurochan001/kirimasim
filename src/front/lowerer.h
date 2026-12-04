@@ -218,6 +218,7 @@ public:
     void lower(const ast::RootSymbol& root);
     void preservePortSlots();
     void buildForeignReflection();
+    void reflectParameters(const ast::Scope& scope, const std::string& name, sir::TimeScale scale);
     void prepareForeignNets();
     void setForeignRoutines(std::span<const ForeignRoutine> routines, bool enabled = false) {
         foreignEnabled_ = enabled || !routines.empty();

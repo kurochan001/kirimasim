@@ -28,12 +28,19 @@ async def follow_clock(dut):
     assert dut._name == "top"
     await Timer(tick, unit="ps")
     assert int(dut.drive.value) == 0
+    assert int(dut.leaf.WIDTH.value) == width
+    assert int(dut.leaf.COUNT.value) == width + 2
+    assert dut.leaf.LABEL.value == b"busio" and dut.leaf.SCALE.value == 1.625
+    observe("parameter", int(dut.leaf.COUNT.value))
+    assert {"clk", "leaf", "drive", "link"} <= {member._name for member in dut}
     observe("start", dut.drive.value)
     pattern = ("Z01X" * width)[:width]
     word = int(("01101" * width)[:width], 2)
     dut.drive.value = pattern
     await settle()
     assert str(dut.link.value) == pattern
+    assert str(dut.high_bits.value) == pattern[:3]
+    observe("select", dut.high_bits.value)
     observe("propagate", dut.link.value)
     await Timer(tick, unit="ps")
     dut.leaf.cells[-2].value = word
@@ -57,8 +64,14 @@ async def follow_clock(dut):
     observe("released", dut.link.value)
     await RisingEdge(dut.clk)
     observe("rising", int(dut.clk.value))
+    await ReadOnly()
+    assert int(dut.reset.value) == 1 and int(dut.sampled.value) == 0
     await NextTimeStep()
     await ValueChange(dut.clk)
     observe("falling", int(dut.clk.value))
     assert events[-2][1:] == [5000, "1"]
     assert events[-1][1:] == [10000, "0"]
+    await RisingEdge(dut.clk)
+    await ReadOnly()
+    assert int(dut.reset.value) == 0 and int(dut.sampled.value) == 1
+    observe("after_reset", int(dut.sampled.value))

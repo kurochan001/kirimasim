@@ -82,6 +82,11 @@ typedef struct t_vpi_vlog_info {
 #define vpiTimeUnit 11
 #define vpiTimePrecision 12
 #define vpiConstType 40
+#define vpiLocalParam 70
+#define vpiParameter 41
+#define vpiRealConst 2
+#define vpiBinaryConst 3
+#define vpiStringConst 6
 #define vpiScalar 17
 #define vpiVector 18
 #define vpiModule 32

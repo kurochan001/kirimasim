@@ -20,15 +20,20 @@ PROBE = Path(__file__).resolve().parents[1] / "tests/probes/cocotb"
 
 def design(width, tick):
     return f"""`timescale 1ns/{tick}ps
-module storage;
-    reg [{width-1}:0] cells[-2:-1];
+module storage #(parameter int WIDTH=4, parameter string LABEL="unset", parameter real SCALE=0.0);
+    localparam int COUNT=WIDTH+2;
+    reg [WIDTH-1:0] cells[-2:-1];
     initial begin cells[-2] = 0; cells[-1] = 0; end
 endmodule
 module top;
     reg clk;
     reg [{width-1}:0] drive;
     wire [{width-1}:0] link = drive;
-    storage leaf();
+    wire [2:0] high_bits = drive[{width-1} -: 3];
+    reg reset, sampled;
+    storage #(.WIDTH({width}), .LABEL("busio"), .SCALE(1.625)) leaf();
+    initial begin reset = 1; sampled = 0; #7 reset = 0; end
+    always @(posedge clk) sampled <= !reset;
     initial begin clk = 0; drive = 0; repeat (12) #5 clk = ~clk; end
 endmodule
 """

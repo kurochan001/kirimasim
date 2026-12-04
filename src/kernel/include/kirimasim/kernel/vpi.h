@@ -91,6 +91,7 @@ public:
     void configure(std::vector<std::string> argv, std::string version, int precision,
                    bool observe = true);
     vpiHandle object(VpiObjectInfo);
+    vpiHandle parameter(VpiObjectInfo, VpiValue, int constantType, bool local, std::string text);
     bool compileCall(std::uint32_t site, std::uint32_t routine, std::string scope,
                      std::span<const VpiArgument>, VpiType result, int unit = -9,
                      int precision = -9, std::string file = {}, std::uint32_t line = 0);

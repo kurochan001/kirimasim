@@ -4071,8 +4071,26 @@ std::vector<VerifyError> verify(const Design& design) {
             errors.push_back({"foreign objects", "reflected slot is out of range"});
         if (static_cast<unsigned>(object.scopeKind) >
                 static_cast<unsigned>(ForeignScopeKind::Generate) ||
-            ((object.slot == kNone) == (object.scopeKind == ForeignScopeKind::None)))
+            (int(object.slot != kNone) + int(object.scopeKind != ForeignScopeKind::None) +
+                 int(object.parameter != kNone) !=
+             1))
             errors.push_back({"foreign objects", "reflected scope kind does not match storage"});
+        const Constant* parameter = nullptr;
+        if (object.parameter != kNone) {
+            if (object.parameter.index() >= design.constants.size())
+                errors.push_back({"foreign objects", "parameter constant is out of range"});
+            else {
+                parameter = &design.constant(object.parameter);
+                const auto type = parameter->type;
+                if (!isIntegral(type) && type.kind != TypeKind::Real &&
+                    type.kind != TypeKind::ShortReal && type.kind != TypeKind::String)
+                    errors.push_back({"foreign objects", "unsupported parameter type"});
+                if (parameter->bytes.size() > std::uint32_t(INT32_MAX) / 8U)
+                    errors.push_back(
+                        {"foreign objects", "parameter string exceeds VPI size range"});
+            }
+        } else if (object.localParameter)
+            errors.push_back({"foreign objects", "local parameter flag requires a parameter"});
         if (object.slot != kNone && object.slot.index() < design.slots.size() &&
             !isIntegral(design.slot(object.slot).type) &&
             design.slot(object.slot).type.kind != TypeKind::Real)
@@ -4080,10 +4098,11 @@ std::vector<VerifyError> verify(const Design& design) {
         if (object.netWritable && !isWholeNetWriteSlot(design, object.slot))
             errors.push_back(
                 {"foreign objects", "net-write capability needs a whole registered public net"});
-        if (object.scalar && (object.integer || object.slot == kNone ||
-                              (object.slot.index() < design.slots.size() &&
-                               (!isIntegral(design.slot(object.slot).type) ||
-                                design.slot(object.slot).type.width != 1))))
+        const Type* valueType = parameter ? &parameter->type : nullptr;
+        if (object.slot != kNone && object.slot.index() < design.slots.size())
+            valueType = &design.slot(object.slot).type;
+        if (object.scalar &&
+            (object.integer || !valueType || !isIntegral(*valueType) || valueType->width != 1))
             errors.push_back(
                 {"foreign objects", "reflected scalar requires one-bit integral storage"});
         if (object.scale.unit < kMinTimeExponent || object.scale.unit > kMaxTimeExponent ||
