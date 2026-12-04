@@ -25,7 +25,7 @@ Vpi::Impl& Vpi::implementation() {
     if (!impl_) impl_ = std::make_unique<Impl>(context_);
     return *impl_;
 }
-bool Vpi::enabled() const noexcept { return impl_ != nullptr; }
+bool Vpi::enabled() const noexcept { return impl_ && impl_->observing; }
 Vpi::Impl::~Impl() {
     callbacks.clear();
     sites.clear();
@@ -263,6 +263,7 @@ void Vpi::ownLibrary(void* library, void (*close)(void*)) {
 bool Vpi::startup(void (**routines)()) {
     linkApi();
     auto& host = implementation();
+    host.observing = true;
     Entry entry(context_);
     try {
         for (auto* p = routines; *p; ++p)
@@ -279,8 +280,11 @@ std::vector<VpiRoutine> Vpi::routines() const {
             out.push_back(routine.description);
     return out;
 }
-void Vpi::configure(std::vector<std::string> argv, std::string version, int precision) {
+void Vpi::configure(std::vector<std::string> argv, std::string version, int precision,
+                    bool observe) {
+    const bool alreadyObserving = enabled();
     auto& host = implementation();
+    host.observing = alreadyObserving || observe;
     host.argv = std::move(argv);
     host.version = std::move(version);
     host.precision = precision;

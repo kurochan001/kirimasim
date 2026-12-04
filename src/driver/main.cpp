@@ -101,7 +101,7 @@ void printUsage(std::FILE* out) {
                "         -W<name>, -Wno-<name>, -Werror[=<name>], --compat=default|vcs|all,\n"
                "         --max-hierarchy-depth=<n>, --max-generate-steps=<n>,\n"
                "         --max-constexpr-depth=<n>, --max-constexpr-steps=<n>,\n"
-               "         --error-limit=<n>, --single-unit,\n"
+               "         --error-limit=<n>, --single-unit, --run-args [argument ...],\n"
                "         --timescale=<unit>/<precision>, --max-time=<time>, --max-time-ok,\n"
                "         --max-zero-delay=<n>, --max-slot-events=<n>, --max-steps=<n>,\n"
                "         --max-scc-iter=<n>, --max-call-depth=<n>, --seed=<n>, --dump-sir[=0|1],\n"
@@ -226,6 +226,13 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
     o.original.assign(argv + 1, argv + argc);
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg = argv[i];
+        if (arg == "--run-args") {
+            for (++i; i < argc; ++i) {
+                const std::string_view value(argv[i]);
+                if (value.starts_with('+')) o.plusargs.emplace_back(value);
+            }
+            break;
+        }
         if (arg == "--version") {
             printVersion();
             return kExitOk;
@@ -642,11 +649,13 @@ foreignDeclarations(kirimasim::kernel::Context& context) {
     }
     return out;
 }
-void configureVpi(kirimasim::kernel::Context& context, const Options& o, int precision) {
-    if (o.vpiFiles.empty()) return;
+void configureVpi(kirimasim::kernel::Context& context, const Options& o, int precision,
+                  bool reflected = false) {
+    if (o.vpiFiles.empty() && o.dpiFiles.empty()) return;
     std::vector<std::string> argv{"kirimasim"};
     argv.insert(argv.end(), o.original.begin(), o.original.end());
-    context.vpi().configure(std::move(argv), versionText(), precision);
+    context.vpi().configure(std::move(argv), versionText(), precision,
+                            reflected || !o.vpiFiles.empty());
 }
 int runParse(kirimasim::kernel::Context& context, const Options& o, RunResult& report) {
     if (!o.vpiFiles.empty()) {
@@ -882,6 +891,7 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
     counters.set(counters.add("sir.blocks"), blocks);
     counters.set(counters.add("sir.instrs"), instrs);
 
+    configureVpi(context, o, d.timePrecision, d.foreignReflection);
     std::optional<kirimasim::analysis::TableData> table;
     std::vector<kirimasim::analysis::IterationRow> iterations;
     if (o.islands || !o.islandReport.empty() || !o.tierReport.empty())
@@ -891,7 +901,7 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
         (o.native.tier != kirimasim::driver::Tier::Vm || o.native.check)) {
         report.stage = "native_build";
         const auto error = modules.prepare(*verified, *table, o.native, o.maxSteps, o.boundsCheck,
-                                           !o.vpiFiles.empty());
+                                           context.vpi().enabled());
         if (!error.empty()) {
             report.error("%s", error.c_str());
             return kExitInputError;
@@ -907,7 +917,6 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
             return kExitInputError;
         }
     }
-    configureVpi(context, o, d.timePrecision);
     if (o.dumpSir) {
         if (!o.vpiFiles.empty()) {
             const auto prepared = kirimasim::vm::run(*verified, context, {.vpiCompileOnly = true});

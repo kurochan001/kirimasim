@@ -88,7 +88,8 @@ public:
     [[nodiscard]] std::vector<VpiRoutine> routines() const;
     [[nodiscard]] std::string error() const;
     void reportError(std::string);
-    void configure(std::vector<std::string> argv, std::string version, int precision);
+    void configure(std::vector<std::string> argv, std::string version, int precision,
+                   bool observe = true);
     vpiHandle object(VpiObjectInfo);
     bool compileCall(std::uint32_t site, std::uint32_t routine, std::string scope,
                      std::span<const VpiArgument>, VpiType result, int unit = -9,

@@ -124,6 +124,25 @@ TEST(Vpi, EntryRestoresNestedContextsAndHasNoDefault) {
     EXPECT_EQ(bCompile.count, 1U);
     EXPECT_EQ(callback(a, cbEndOfCompile, aCompile), nullptr);
 }
+TEST(Vpi, CommandLineAccessDoesNotEnableSignalObservation) {
+    Capture out;
+    k::Context ctx({out.file, out.file});
+    ctx.vpi().configure({"ordinary", "-x"}, "first", -12, false);
+    EXPECT_FALSE(ctx.vpi().enabled());
+    k::Vpi::Entry entry(ctx);
+    s_vpi_vlog_info info{};
+    ASSERT_EQ(vpi_get_vlog_info(&info), 1);
+    ASSERT_EQ(info.argc, 2);
+    EXPECT_STREQ(info.argv[1], "-x");
+    EXPECT_FALSE(ctx.vpi().enabled());
+    void (*startup[])() = {nullptr};
+    ASSERT_TRUE(ctx.vpi().startup(startup));
+    EXPECT_TRUE(ctx.vpi().enabled());
+    ctx.vpi().configure({"context"}, "second", -9, false);
+    EXPECT_TRUE(ctx.vpi().enabled());
+    ASSERT_EQ(vpi_get_vlog_info(&info), 1);
+    EXPECT_STREQ(info.version, "second");
+}
 TEST(Vpi, PackedBitViewsAreUnsignedWithoutChangingTheParent) {
     for (const auto width : {1U, 32U, 33U, 65U, 129U, 257U})
         for (const bool four : {false, true})

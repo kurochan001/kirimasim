@@ -194,6 +194,10 @@ if(KIRIMASIM_WITH_DPI)
         COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_dpi_scope_tests.py
             --kirimasim $<TARGET_FILE:kirimasim> --library $<TARGET_FILE:kirimasim_dpi_scopes>)
     set_tests_properties(cli/dpi_context_scopes PROPERTIES LABELS Cli TIMEOUT 180)
+    add_test(NAME cli/dpi_host_services
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_dpi_host_tests.py
+            --kirimasim $<TARGET_FILE:kirimasim> --library $<TARGET_FILE:kirimasim_dpi_scopes>)
+    set_tests_properties(cli/dpi_host_services PROPERTIES LABELS Cli TIMEOUT 120)
     add_test(NAME cli/dpi_packed_calls
         COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_dpi_packed_tests.py
             --kirimasim $<TARGET_FILE:kirimasim> --library $<TARGET_FILE:kirimasim_dpi_scalars>)

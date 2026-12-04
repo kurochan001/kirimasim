@@ -51,6 +51,8 @@ void Lowerer::prepareForeignNets() {
 }
 
 void Lowerer::buildForeignReflection() {
+    if (!foreignEnabled_) return;
+    design_.foreignReflection = true;
     std::map<std::uint32_t, const ast::Symbol*> scopes;
     for (const auto& [symbol, row] : dumpScopeRows_)
         if (!symbol->isValue()) scopes.emplace(row, symbol);

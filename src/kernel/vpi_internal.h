@@ -70,6 +70,7 @@ struct Vpi::Impl {
     std::string version, message, code, scratch, registrationMessage;
     bool errorPending = false, resourceFailure = false;
     std::vector<s_vpi_vecval> vector;
+    bool observing = true;
     int precision = -9;
     bool compileEnded = false, runtime = false, finished = false, stoppedCall = false;
     std::uint64_t controlSerial = 0;

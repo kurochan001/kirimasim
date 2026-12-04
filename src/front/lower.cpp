@@ -1591,10 +1591,10 @@ std::optional<sir::InstanceId> Lowerer::rowOf(const ast::Symbol& s) {
 }
 
 bool Lowerer::reportDpiImport(const ast::Symbol& s) {
-    if (s.kind != ast::SymbolKind::Subroutine ||
-        !s.as<ast::SubroutineSymbol>().flags.has(ast::MethodFlags::DPIImport) ||
-        !dpiSignature(s.as<ast::SubroutineSymbol>()).empty())
-        return false;
+    const auto* sub = s.as_if<ast::SubroutineSymbol>();
+    if (!sub || !sub->flags.has(ast::MethodFlags::DPIImport)) return false;
+    if (sub->flags.has(ast::MethodFlags::DPIContext)) foreignEnabled_ = true;
+    if (!dpiSignature(*sub).empty()) return false;
     report(s.location, "DPI-C import '" + std::string(s.name) + "'");
     return true;
 }
@@ -3340,14 +3340,12 @@ CompileResult compile(std::span<const std::string> args, const CompileOptions& o
         result.unsupported = true;
         return result;
     }
-    if (options.foreignEnabled || !options.foreignRoutines.empty())
-        lowerer.buildForeignReflection();
+    lowerer.buildForeignReflection();
     // The one gate of SIR (docs/notes/verified-design.md): the verifier,
     // activation scopes and pattern layouts, reported as before.
     auto design = lowerer.takeDesign();
     design.condXInstrumentation = options.condX;
     design.initValuesInstrumentation = options.initValues;
-    design.foreignReflection = options.foreignEnabled || !options.foreignRoutines.empty();
     auto outcome = sir::verifyDesign(std::move(design));
     for (const sir::VerifyError& e : outcome.errors) {
         if (!result.firstError)

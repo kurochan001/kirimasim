@@ -86,11 +86,9 @@
                 default: args[i].bits = word.a; break;
             }
         }
-        std::optional<kernel::DpiScopes::Entry> entry;
-        if (info.dpiScope) {
-            const char* file = in.loc.file < d_.sources.size() ? d_.sources[in.loc.file].c_str() : nullptr;
-            entry.emplace(context_, info.dpiScope, file, in.loc.line);
-        }
+        const char* file = info.dpiScope && in.loc.file < d_.sources.size()
+                               ? d_.sources[in.loc.file].c_str() : nullptr;
+        kernel::DpiScopes::Entry entry(context_, info.dpiScope, file, in.loc.line);
         const DpiValue result = info.dpi->call(args);
         const auto invalidString = [&](char code, const DpiValue& v) {
             if (code != 's' || v.text) return false;

@@ -451,11 +451,10 @@ public:
         };
         // SIR's validity is checked once, by sir::verifyDesign, before a run
         // (docs/notes/verified-design.md); what follows is what this run can do.
-        if (!d.foreignObjects.empty() || hasForeign(d.processes) || hasForeign(d.subroutines)) {
-            if (!vpi_.enabled()) {
-                loadError_ = "VPI SIR has no registered host";
-                return;
-            }
+        // Reflected declarations are passive until a foreign observer is active.
+        if (!vpi_.enabled() && (hasForeign(d.processes) || hasForeign(d.subroutines))) {
+            loadError_ = "VPI SIR has no registered host";
+            return;
         }
         if (sir::hasClassMetadata(d)) {
             if (options_.initValues != InitValuesMode::X) {

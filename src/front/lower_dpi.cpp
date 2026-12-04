@@ -88,6 +88,7 @@ Val Lowerer::lowerDpiCall(const ast::CallExpression& call, const ast::Subroutine
         }
     }
     if (sub.flags.has(ast::MethodFlags::DPIContext)) {
+        foreignEnabled_ = true;
         const auto& owner = sub.getParentScope()->asSymbol();
         std::string scope = owner.getHierarchicalPath();
         if (owner.kind == ast::SymbolKind::Package) scope = owner.name;
