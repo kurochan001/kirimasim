@@ -481,6 +481,7 @@ The standard leaves to the implementation how a violation is reported after it i
 - `[<hierarchical name> @ <time>]` has the same form as 10.1 (the time in the form `@ 15000ps`). The hierarchical name is that of the instance containing the statement (inside a named block, including the block's name).
 - The severity is warning. It does not affect the exit code (the standard does not make a violation an error). `--fail-on-error` (CLI.md 2.2) does not count it either.
 - How violations are decided, and when they are pending and settled, follow SCHEDULER_SPEC.md 15.
+- The assertion control tasks of 20.11 can turn the reports of a construct off, on or kill them (ASSERTION_COVERAGE_SPEC.md, "Assertion control").
 
 ## 11. Effect on the test suite
 

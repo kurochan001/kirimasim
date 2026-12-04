@@ -51,6 +51,22 @@ The [P5.4 proposal](../notes/p5-sva-proposal.md) extends the subset above, under
 
 **Testing.** tools/gen_sva_operator_matrix.py generates the operator matrix, checked against tools/sva_oracle.py, an evaluator written from Annex F independently of the engine (TEST_SUITE, "rule tables").
 
+
+### Assertion control (P5.4, approved 2026-12-05)
+
+The system tasks of 20.11, slice 3 of the [P5.4 proposal](../notes/p5-sva-proposal.md).
+
+- **Sites.** Each immediate assertion (`assert`, `assume` or `cover`, simple, `#0` or `final`), each concurrent assertion at module scope (`assert`, `assume`, `cover property`, `cover sequence`) and each `unique`, `unique0` or `priority` `if` or `case` is a site. A site has its assertion type of Table 20-6 (concurrent 1, simple immediate 2, `#0` 4, `final` 8, `unique` 32, `unique0` 64, `priority` 128), its directive type of Table 20-7 (assert 1, cover 2, assume 4; none for a violation report), and its place: the innermost module instance, generate block or named block of the dump table (WAVEFORM 2) that holds it. A site in a class or package has no place. `restrict` is no site, as it is not checked; `expect` (16.17) is outside P5, so Expect (16) selects nothing.
+- **State.** A site starts on, with its pass action enabled for nonvacuous and for vacuous successes, its fail action enabled, and unlocked.
+- **The tasks.** `$assertcontrol(control_type[, assertion_type[, directive_type[, levels[, list]]]])`, with the defaults 255, 7 and 0, and the nine tasks that 20.11 defines through it (`$asserton`, `$assertoff` and `$assertkill` with assertion type 15; the six action tasks with 31). The four values are read when the task runs. A value with x or z bits, a negative value or a control_type outside 1 to 11 makes the call do nothing, with a warning at the call (L8).
+- **Which sites a call reaches.** Those whose type is in assertion_type and, for assertions, whose directive is in directive_type (violation reports are selected by type alone), at a place the call names: without a list, the top scopes taken with levels, and every site without a place; with a list, each scope named, taken with levels, and each assertion named by its label. Levels count as `$dumpvars` counts them (WAVEFORM 4): the scope is level 1, each module instance below adds one, other scopes go with their module, and 0 takes every level. A list item that is no module instance, generate block, named block or assertion label is diagnosed as unsupported.
+- **What a call does** to each site it reaches, unless the site is locked, which only Unlock changes: Lock (1) and Unlock (2); On (3) and Off (4); Kill (5), which turns the site off and also ends its concurrent attempts still pending, counted as disabled (`assertion.disabled`), and drops its queued reports that have not matured, of a deferred assertion or a violation; PassOn (6) and PassOff (7) both pass actions; FailOn (8) and FailOff (9) the fail action, the default `$error` included; NonvacuousOn (10) the pass action of nonvacuous successes; VacuousOff (11) that of vacuous ones. Control types 6 to 11 do not change violation reports.
+- **When a site reads its state** (L8). An immediate assertion reads it each time it runs: off, it evaluates nothing; on, it evaluates its expression and takes an action only if enabled, a success being nonvacuous. A deferred assertion queues only the action that its state then enables; a report already queued is not changed by later action tasks. A concurrent assertion that is off starts no attempt at a clock event, and its pending attempts go on; the action of a decided attempt is scheduled only if its state at that clock event enables it. A violation report is queued only if its site is on.
+- **Counts.** The counts of `--stats=json` are unchanged by the action tasks; an attempt not started is not counted. The result file counts only the `$error` calls that ran (CLI.md 2.8), so a default `$error` turned off by FailOff is not counted.
+- **Not raised:** the VPI callbacks of Table 20-8 (VPI assertion callbacks are outside P5).
+
+**Testing.** tools/gen_assertion_control_matrix.py generates the matrix (kind of site × scenario of calls, at four places of a hierarchy), whose expected counts and reports come from a model of 20.11 in the generator.
+
 ## The coverage model
 
 ### First covergroup slice (IEEE 1800-2023, clause 19)

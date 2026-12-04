@@ -202,7 +202,7 @@ op WaitDpi wait.dpi None Wait Custom Other External
 
 # record struct tag ordered-members (~ means derived, ? optional)
 # variant struct kind tag ordered-members
-record Design design timePrecision sources instances types patterns slots names constants subroutines processes numScopes dumpScopes dumpVars foreignObjects foreignArguments nbaLayouts strengthNodes strengthOrigins modulePaths strengthEdges clockingBlocks sampledInputs interfaces classes virtualSlots ?constraintExprs ?constraintSets condXInstrumentation initValuesInstrumentation foreignReflection
+record Design design timePrecision sources instances types patterns slots names constants subroutines processes numScopes dumpScopes dumpVars foreignObjects foreignArguments nbaLayouts strengthNodes strengthOrigins modulePaths strengthEdges clockingBlocks sampledInputs interfaces classes virtualSlots ?constraintExprs ?constraintSets condXInstrumentation initValuesInstrumentation foreignReflection ?assertionSites
 record Instance instance scopeName definition parent kind
 record TypeEntry typeEntry kind name value items fields element dims inputs sequential rows initial maxElements fixedRow keyLayout keyParts
 record InterfaceSpecialization interfaceSpecialization definition specialization instances members
@@ -233,6 +233,7 @@ record ClockingInput clockingInput source target
 record SampleClock sampleClock range edge previous ?earlier
 record SampledInput sampledInput instance sourceDeclaration source initial current clock
 record ClockingBlock clockingBlock clock edge event instance inputs loc
+record AssertionSite assertionSite type directive scope
 record DumpScope dumpScope name path kind parent
 record DumpVar dumpVar scope name range type width slot
 record ArrayDim dimension left right
@@ -362,6 +363,8 @@ task $clog2 Clog2 2 0
 task $sformatf SFormatF 1 1
 task $sformatf.runtime SFormatRuntime 5 0
 task $assert.property AssertProperty 9 0
+task $assertcontrol AssertControl 5 0
+task $assert.site AssertSite 2 0
 task $coverage.new CoverageNew 11 0
 task $coverage.owner CoverageOwner 2 0
 task $coverage.sample CoverageSample 4 0
@@ -460,6 +463,8 @@ signature BitsToShortReal ShortReal Fixed U32
 signature Clog2 Integer Fixed Integral
 signature SFormatRuntime StringOrBits Format Text Text U64 StringOrBits
 signature AssertProperty Void Special
+signature AssertControl Void Special
+signature AssertSite Integral Fixed U32
 signature CoverageNew U64 Special
 signature CoverageOwner Class Fixed U64
 signature CoverageSample Void Special

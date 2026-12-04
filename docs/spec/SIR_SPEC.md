@@ -616,6 +616,16 @@ For an integral uniqueness constraint (18.5.4), use pairwise `Ne` predicates. Ar
 
 A class constraint set with cyclic fields carries the optional `cycleStorage` list. Each entry is the index of the first of two hidden instance fields for the corresponding random variable, or `kNone` for an ordinary variable. The first field, `$randc.<index>`, holds two 256-bit sets of used and feasible values. Its following string field, `$randc.constraints.<index>`, preserves the full bound description of the connected constraint group for the next solve. The verifier checks both fields, their types, their association with an eligible variable and their isolation from the mode fields. An omitted list denotes an ordinary set, including saved format-1 designs from before this addition.
 
+### 5.12 Assertion sites (approved 2026-12-05)
+
+The sites of the assertion control tasks (ASSERTION_COVERAGE_SPEC, "Assertion control"), added to format 1 by the rule of section 1:
+
+- **The table.** The optional design field `assertionSites` holds records `assertionSite type directive scope`: the assertion type of Table 20-6 (1, 2, 4, 8, 32, 64 or 128), the directive type of Table 20-7 (1, 2 or 4) or 0 for a violation report (types 32 to 128), and a row of the dump table or `kNone`. Operands name a site by its index as a `u2(32)` constant.
+- **`%r:u2<4> = syscall "$assert.site", site`** gives the site's state when it runs: bit 0 on, bit 1 the pass action of a nonvacuous success enabled, bit 2 that of a vacuous success, bit 3 the fail action.
+- **`syscall "$assertcontrol", control, types, directives, levels, (kind, item)...`** runs one call of `$assertcontrol` with four integral values of at most 64 bits; each list item is `"scope"` and a row of the dump table as `$dumpvars` names it (`kNone` for a scope outside the table), or `"site"` and a site (`kNone` for an assertion without one).
+- **Optional site operands.** `report.call` and `report.call.named` may have a site constant right after the timing; `report.defer` may have one as a fourth operand; the concurrent property descriptor may end with one after its predicates. The kernel drops the queued reports of a site that Kill reaches, adds no violation report for a site that is off, and reads the descriptor's site at each clock event.
+- **Verifier.** Types and directives agree with the tables, scopes are rows of the dump table, site operands name rows of the site table.
+
 ## 6. Constants
 
 **Array reduction exception (approved 2026-10-25):** VALUE_SEMANTICS 7.9's
