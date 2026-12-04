@@ -61,7 +61,7 @@
   <path d="M24 449h632" stroke="#dce4e4"/>
   <text x="26" y="473" class="id">P5.6</text>
   <text x="95" y="473" class="name">Remaining VPI</text>
-  <text x="654" y="473" class="status active" text-anchor="end">End-of-compilation callbacks implemented</text>
+  <text x="654" y="473" class="status active" text-anchor="end">End-of-compile, scope traversal and handle release</text>
   <path d="M24 483h632" stroke="#dce4e4"/>
   <rect x="24" y="499" width="632" height="60" rx="6" fill="#e5f4ef"/>
   <text x="37" y="524" class="name active">124 / 124 UVM short runs passed on each OS</text>

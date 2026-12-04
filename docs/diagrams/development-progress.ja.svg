@@ -61,7 +61,7 @@
   <path d="M24 449h632" stroke="#dce4e4"/>
   <text x="26" y="473" class="id">P5.6</text>
   <text x="95" y="473" class="name">残りの VPI</text>
-  <text x="654" y="473" class="status active" text-anchor="end">コンパイル終了時のコールバックに対応</text>
+  <text x="654" y="473" class="status active" text-anchor="end">コンパイル終了・階層走査・ハンドル解放</text>
   <path d="M24 483h632" stroke="#dce4e4"/>
   <rect x="24" y="499" width="632" height="60" rx="6" fill="#e5f4ef"/>
   <text x="37" y="524" class="name active">UVM 短縮試験　macOS・Linux で各 124 / 124 件合格</text>

@@ -274,6 +274,10 @@ X以外を選ぶと版の行の直後に[規定の注記](spec/CLI.ja.md#4-kirim
 `$value$plusargs`は最初の一致を使い、一致しなければ代入先を保ちます。デザイン自身が
 引数を読み取って使う必要があります。`parse`はこれらの呼び出しを実行しません。
 
+### VPI でスコープを走査する
+
+`--vpi=<file>` で読み込むプラグインは `<sv_vpi_user.h>` をインクルードできます。`vpi_iterate(vpiInstance, NULL)` は最上位モジュールを、スコープを渡した `vpi_iterate(vpiVariables, scope)` は直下の公開済み変数を列挙します。`vpi_handle(vpiInstance, value)` は値を含むモジュールを返します。走査を途中で終えるときは `vpi_release_handle(iterator)` を呼びます。最後まで走査したイテレータは `vpi_scan` が NULL を返した時点で解放されます。
+
 <a id="dpi-scalar-imports"></a>
 
 ### DPI-C 関数の import

@@ -294,6 +294,10 @@ parameter. `$value$plusargs` uses the first match and leaves its destination
 unchanged when there is no match. The design must read and use the argument.
 `parse` does not simulate these calls.
 
+### Traversing VPI scopes
+
+A plugin loaded with `--vpi=<file>` can include `<sv_vpi_user.h>`. Use `vpi_iterate(vpiInstance, NULL)` to list top-level modules and `vpi_iterate(vpiVariables, scope)` to list the directly reflected variables of a scope. Use `vpi_handle(vpiInstance, value)` to find the module containing a value. Call `vpi_release_handle(iterator)` when stopping an iteration early. A full iteration releases its iterator when `vpi_scan` returns NULL.
+
 <a id="dpi-scalar-imports"></a>
 
 ### DPI-C function imports
