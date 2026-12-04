@@ -1160,6 +1160,10 @@ A fixed-size unpacked actual can bind to a DPI-C formal with unsized unpacked di
 
 With the UVM provider selected, the three `uvm_dpi_get_*` entry points enumerate the original arguments and identify the tool. The `uvm_re_*` entry points compile and execute POSIX extended regular expressions and implement UVM's simplified notation. Slash delimiters select regular expressions. Simplified patterns match the whole string, and only `*`, `+` and `?` are metacharacters. Compiled expressions and the argument cursor belong to the run. The six `uvm_hdl_*` entries for checking a path, reading, depositing, forcing, releasing and releasing with readback act on the actual reflected object. Vector transfer uses the width of the SV formal and preserves X and Z. Access failures return zero. IEEE 1800.2-2020 19.6.2 and F.3.3.1; IEEE 1800-2023 35 and 38.
 
+A DPI-C import declared as a task calls a C entry returning `int`. For a call that returns without suspending or being disabled, that result must be zero and output and inout arguments then copy back. A nonzero return while the SV process is active is a fatal disable-protocol violation at the import call site. Scalar, packed and open array arguments use the same representations as imported functions. A context task exposes its declaration scope and SV call site during the call. IEEE 1800-2023 35.9 and Annex H.
+
+A DPI-C function export dispatches by its C linkage name and the currently selected SV declaration scope. A `context` import starts in its declaration scope and can select another instance with `svSetScope`. Each call runs the SV function synchronously in the same simulation. Nested imports and exports restore the enclosing activation and scope on return. Calling an export from an ordinary import, or selecting a scope without that export, reports a runtime error at the SV import call site. Numeric scalar inputs and return values, and void functions, use the same C representations as imports. IEEE 1800-2023 35.4, 35.5.3, 35.7 and Annex H.
+
 ### 9.7 slang
 
 - front makes slang's `Driver`, and with it the `SourceManager` and the `Compilation`, anew for each run, and shares none of them (now `src/front/front.cpp`, `src/front/lower.cpp`).
@@ -1183,5 +1187,3 @@ preserves existing expectations and external ABI versions.
 - [Event-controlled NBA: scheduler, lifetime and SIR/kernel boundary contracts](../notes/event-nba-proposal.md).
 - [Delayed three-state side propagation: the Proposed amendments section](../notes/delayed-gate-side-proposal.md).
 - [Class identity, initialization, ownership and execution, sections 1–10](../notes/class-runtime-proposal.md).
-
-A DPI-C import declared as a task calls a C entry returning `int`. For a call that returns without suspending or being disabled, that result must be zero and output and inout arguments then copy back. A nonzero return while the SV process is active is a fatal disable-protocol violation at the import call site. Scalar, packed and open array arguments use the same representations as imported functions. A context task exposes its declaration scope and SV call site during the call. IEEE 1800-2023 35.9 and Annex H.

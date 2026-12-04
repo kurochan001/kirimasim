@@ -919,6 +919,10 @@ DPI-C の context import は宣言スコープに入り、呼び出しが続く�
 
 UVM 用外部関数を有効にすると、3 つの `uvm_dpi_get_*` が実際の起動引数とツール情報を返す。`uvm_re_*` は POSIX 拡張正規表現のコンパイル・実行と UVM の簡易記法を扱う。スラッシュで囲んだ文字列は正規表現として扱う。簡易記法は文字列全体と照合し、メタ文字は `*`、`+`、`?` の 3 種である。コンパイル済みの式と引数の読み取り位置は実行ごとに保持する。6 つの `uvm_hdl_*` は、実際に公開された信号を対象に、パスの確認・読み取り・deposit・force・release・release 後の読み取りを行う。ベクトル転送には SV 仮引数の幅を使い、X と Z を保持する。アクセスに失敗すると 0 を返す。IEEE 1800.2-2020 19.6.2、F.3.3.1、IEEE 1800-2023 35、38 を参照。
 
+タスクとして宣言した DPI-C import は、`int` を返す C 関数を呼びます。中断も disable も受けずに戻る場合、戻り値は 0 で、output・inout の値が SV 側へ戻ります。SV プロセスが有効な間の非ゼロの戻り値は、呼び出し位置で disable 手順違反の fatal エラーになります。スカラー、packed 引数、open array は import 関数と同じ表現を使います。`context` タスクでは呼び出し中に宣言スコープと SV の呼び出し位置を取得できます。IEEE 1800-2023 35.9 および附属書 H。
+
+DPI-C の export 関数は、C リンケージ名と現在選択されている SV 宣言スコープで本体を決定します。`context` import は宣言スコープで開始し、`svSetScope` で別のインスタンスを選べます。呼び出すたびに同じシミュレーションの SV 関数を同期的に実行します。入れ子の import や export が戻ると、呼び出し元の状態とスコープに戻ります。通常の import からの export 呼び出し、選択スコープに存在しない export の呼び出しは SV 側の呼び出し位置で実行時エラーになります。数値スカラーの入力と戻り値および void 関数は、対応する import と同じ C 表現を使います。IEEE 1800-2023 35.4、35.5.3、35.7、附属書 H。
+
 ### 9.7 slang
 
 - front は、実行ごとに slang の `Driver` を新しく作り、それと一緒に `SourceManager` と `Compilation` も作る。どれも共有しない（今は `src/front/front.cpp`、`src/front/lower.cpp`）。
@@ -940,5 +944,3 @@ UVM 用外部関数を有効にすると、3 つの `uvm_dpi_get_*` が実際の
 - [イベント制御付きNBA：スケジューラ・寿命・SIR/カーネル境界の契約](../notes/event-nba-proposal.ja.md).
 - [遅延付き三状態ゲート：修正案の節](../notes/delayed-gate-side-proposal.ja.md).
 - [クラスの識別・初期化・所有・実行、1–10節](../notes/class-runtime-proposal.ja.md).
-
-タスクとして宣言した DPI-C import は、`int` を返す C 関数を呼びます。中断も disable も受けずに戻る場合、戻り値は 0 で、output・inout の値が SV 側へ戻ります。SV プロセスが有効な間の非ゼロの戻り値は、呼び出し位置で disable 手順違反の fatal エラーになります。スカラー、packed 引数、open array は import 関数と同じ表現を使います。`context` タスクでは呼び出し中に宣言スコープと SV の呼び出し位置を取得できます。IEEE 1800-2023 35.9 および附属書 H。

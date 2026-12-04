@@ -1091,3 +1091,5 @@ An uppercase direction `I`, `O` or `M` in a DPI signature denotes an input, outp
 Reflected value parameters carry the identifier of their elaborated constant and a localparam flag in their named foreign object row. They have neither a storage slot nor a scope kind. Older format-1 rows that omit the two fields retain their original meaning.
 
 The first character `T` in a `$dpi.call` signature denotes an imported SV task. It has no SIR result. The host consumes the C integer as disable status. The argument codes and optional declaration scope are the same as for an import function. The verifier distinguishes task and function signatures sharing a C linkage name.
+
+An externally callable subroutine records three optional fields: `dpiExport` for the C name, `dpiScope` for its declaration scope, and `dpiSignature` for the C call shape. Ordinary bodies omit all three. Bodies in different scopes that share a C name agree on the C call shape. Verification rejects duplicate (scope, C name) pairs, invalid linkage names and mismatches with the body’s parameters or result.

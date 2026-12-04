@@ -360,3 +360,5 @@ The same as the table of SCHEDULER_SPEC.md 16.2. The names of the reasons go int
 
 - The fields of `--diag-format=json` and the scheme of diagnostic IDs (M7; together with RUNTIME_ABI.md's `kirima_status`).
 - **A scheme of names (approved 2026-10-19; fixed in M7):** kirimasim's own diagnostics are named `kirima-<words>`, in lower case with hyphens (for example `kirima-zero-time-loop`), in the form of slang's warning names. `-W<name>`, `-Wno-<name>` and `-Werror=<name>` (2.1) then take them as they take slang's, and the prefix keeps them apart from slang's. Run-time errors and limits cannot be turned off; a limit can only be raised. The names given so far, with the items they come from, are listed in UNSPECIFIED_BEHAVIOR.md 7.3.
+
+When running a design with DPI-C exports and an external DPI library, the driver uses the host compiler selected by `--cxx` to prepare an adapter providing the design’s C linkage names. It loads that adapter before the external libraries. Both execution tiers use those entries. Reading a design or saving SIR requires no adapter compilation. Failure to build or load the adapter is an input error at the `dpi_load` stage (exit code 2).
