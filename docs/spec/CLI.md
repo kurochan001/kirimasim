@@ -31,6 +31,8 @@ kirimasim --version | --help
 - `parse` stays as it has been since P0 (the test suite's P0 checks use it).
 - `build` and `run <model>`, which reuse a compiled model, come in P3, and `lib-create`, which makes a DPI library, in P6 (the design specification's "external interface").
 
+For a simulation from source or saved SIR, `--run-args` ends simulator and frontend option processing. Put design inputs before it. Every subsequent token is application data, including tokens beginning with a dash. A token beginning with `+` is available to the plusarg system functions with its original spelling. VPI command-line information contains the original invocation in order, including the delimiter. The usual diagnostics for an unknown option still apply before the delimiter. IEEE 1800-2023 clauses 21.6 and 38.17 (application-specific command-line information).
+
 ## 2. Options
 
 "Stage" is the order of implementation within P1 (M3a, M4, M7 and so on). Before its stage an option is not accepted (it is an error, as an unknown option).
