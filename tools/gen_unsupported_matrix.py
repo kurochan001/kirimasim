@@ -51,8 +51,8 @@ ACCEPTED = {"specify_path", "display_p", "port_inout_part", "net_port_meet_width
             "stream_into_string", "unpack_into_string",
             "semaphore_variable"}
 # Former unsupported imports that the CLI runs against its scalar C fixture.
-DPI_ACCEPTED = {"dpi_called_first", "dpi_c_name", "dpi_generate", "dpi_int_function",
-                "dpi_inout_open_array", "dpi_interface", "dpi_package", "dpi_pure", "dpi_two_instances",
+DPI_ACCEPTED = {"dpi_called_first", "dpi_c_name", "dpi_context", "dpi_generate", "dpi_int_function",
+                "dpi_inout_open_array", "dpi_interface", "dpi_package", "dpi_pure", "dpi_task", "dpi_two_instances",
                 "dpi_uncalled", "dpi_unit", "dpi_void_function"}
 ACCEPTED.update(DPI_ACCEPTED)
 # The standard output of accepted inputs that print (unsupported_matrix/<name>.expected).
@@ -60,6 +60,7 @@ EXPECTED = {
     "automatic_in_fork": "5\n", "dpi_called_first": "early\n", "dpi_c_name": "13\n",
     "dpi_generate": "inner\n", "dpi_int_function": "2\n", "dpi_interface": "poke\n",
     "dpi_inout_open_array": "filled 4\n",
+    "dpi_context": "context top\n", "dpi_task": "cycles 3\n",
     "dpi_package": "-7 -7\n", "dpi_two_instances": "each\neach\n", "dpi_uncalled": "ran\n",
     "dpi_unit": "unit_level\n", "dpi_void_function": "41\n",
 }

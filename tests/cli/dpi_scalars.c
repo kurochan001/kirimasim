@@ -18,6 +18,16 @@ void each(void) { puts("each"); }
 void unit_level(void) { puts("unit_level"); }
 void get(int* x) { *x = 41; }
 
+int wait_cycles(int n) {
+    printf("cycles %d\n", n);
+    return 0;
+}
+int ctx(void) {
+    const char* scope = svGetNameFromScope(svGetScope());
+    printf("context %s\n", scope ? scope : "<missing>");
+    return 0;
+}
+
 void fill(const svOpenArrayHandle values) {
     if (svDimensions(values) != 1 || svLeft(values, 1) != 0 || svRight(values, 1) != 3)
         return;

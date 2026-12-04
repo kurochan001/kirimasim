@@ -8,12 +8,14 @@ disable_fork_block
 display_p
 dpi_c_name
 dpi_called_first
+dpi_context
 dpi_generate
 dpi_inout_open_array
 dpi_int_function
 dpi_interface
 dpi_package
 dpi_pure
+dpi_task
 dpi_two_instances
 dpi_uncalled
 dpi_unit

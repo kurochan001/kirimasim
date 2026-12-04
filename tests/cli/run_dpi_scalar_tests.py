@@ -130,11 +130,10 @@ def test(exe, library, work):
     invalid = work / "conflicting.sir"
     invalid.write_text(mixed.replace('"mutable_string"', '"probe_int"'))
     invoke("--load-sir=" + str(invalid), "-sv_lib", library, code=2, error="conflicting DPI signatures")
-    unimplemented = work / "task.sv"
-    unimplemented.write_text('module child; import "DPI-C" task suspend(); endmodule\n'
-                             'module top; child first(); child second(); endmodule\n')
-    rejected = subprocess.run([exe, unimplemented], cwd=work, capture_output=True, text=True)
-    assert rejected.returncode == 2 and rejected.stderr.count("unsupported: DPI-C import 'suspend'") == 1
+    uncalled = work / "task.sv"
+    uncalled.write_text('module child; import "DPI-C" task suspend(); endmodule\n'
+                        'module top; child first(); child second(); endmodule\n')
+    invoke(uncalled)
     for tier in ("vm", "native"):
         invoke("--tier=" + tier, work / "int.sv", code=2, error="unresolved DPI-C function 'probe_int'")
         bad = work / "bad.sv"
