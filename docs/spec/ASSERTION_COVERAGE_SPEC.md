@@ -33,6 +33,10 @@ For `option.per_instance=1` and the default `type_option.merge_instances=0`, the
 
 For an instance with default or explicit zero `type_option.strobe`, each matching clock transition samples the values at that transition (IEEE 1800-2023 clauses 19.3 and 19.7). Two transitions in the same time slot can supply two distinct samples. Registration starts at construction, using the current clock as its initial level. An instance records no hits while stopped. The clock still follows changes so that resuming starts with its actual level. The first clocked subset takes one unguarded positive or negative edge of a one-bit static signal or instance property. Integral coverpoint inputs up to 64 bits and one-bit guards can name static signals or properties of the captured receiver. The kernel treats these signal inputs as observed for the duration of the registration, including when native process fusion is enabled.
 
+### Automatic integral bins
+
+For a coverpoint without explicit bins, create one regular bin per enumerator of an enumeration whose values are all known. The declaration order determines their bin ordinals. Other integral points use the smaller of the number of representable two-state values and `option.auto_bin_max` (default 64). Use the enclosing group's setting unless the point overrides it. Divide the values in ascending numerical order into consecutive bins of equal size, with the remainder in the last bin. An integral sample containing X or Z contributes no automatic bin hit. Both explicit and clocked samples use this same set of bins. Kirimasim supports up to 65,536 automatic bins in one point. IEEE 1800-2023 clauses 19.5.3 and 19.7.
+
 ## The JSON format of coverage
 
 ### Functional counts in the first file
