@@ -39,10 +39,12 @@ std::string Lowerer::dpiSignature(const ast::SubroutineSymbol& sub) {
         return {};
     const char result = dpiTypeCode(sub.getReturnType());
     if (!result || result == 'B' || result == 'L') return {};
+    const auto& decl = sub.getSyntax()->as<slang::syntax::DPIImportSyntax>();
+    const bool canonical = decl.specString.valueText() == "DPI-C";
     std::string signature(1, result);
     for (const auto* arg : sub.getArguments()) {
         const char code = dpiTypeCode(arg->getType());
-        if (!code || code == 'v') return {};
+        if (!code || code == 'v' || (!canonical && (code == 'B' || code == 'L'))) return {};
         switch (arg->direction) {
             case ast::ArgumentDirection::In: signature += 'i'; break;
             case ast::ArgumentDirection::Out: signature += 'o'; break;

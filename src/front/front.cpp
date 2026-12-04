@@ -164,7 +164,7 @@ ParseResult parseAndElaborate(std::span<const std::string> files) {
         driver.reportCompilation(*compilation, /* quiet */ true);
         driver.runAnalysis(*compilation);
         compiled = driver.reportDiagnostics(/* quiet */ true);
-        if (compiled) queries = checkQueryExpressions(*compilation);
+        if (compiled) queries = checkElaboratedDeclarations(*compilation);
     }
 
     if (!result.firstError) result.firstError = std::move(queries.firstError);

@@ -5,6 +5,7 @@
 #include "first_diagnostic.h"
 
 #include <concepts>
+#include <map>
 #include <set>
 #include <string>
 #include <variant>
@@ -13,6 +14,7 @@
 #include "slang/ast/Compilation.h"
 #include "slang/ast/expressions/ConversionExpression.h"
 #include "slang/ast/symbols/InstanceSymbols.h"
+#include "slang/ast/symbols/SubroutineSymbols.h"
 #include "slang/ast/types/AllTypes.h"
 #include "slang/ast/types/DeclaredType.h"
 #include "slang/syntax/AllSyntax.h"
@@ -131,9 +133,19 @@ private:
 class QueryVisitor : public ast::ASTVisitor<QueryVisitor, ast::VisitFlags::AllGood> {
 public:
     std::set<slang::SourceLocation> errors;
+    // Deduplicate declarations elaborated in several instances and retain source order.
+    std::map<slang::SourceLocation, std::pair<std::string_view, std::string_view>> dpiVersions;
 
     template <std::derived_from<ast::Symbol> Symbol> void handle(const Symbol& symbol) {
         const auto& base = static_cast<const ast::Symbol&>(symbol);
+        if constexpr (std::same_as<Symbol, ast::SubroutineSymbol>) {
+            if (symbol.flags.has(ast::MethodFlags::DPIImport)) {
+                const auto& decl = symbol.getSyntax()->template as<syntax::DPIImportSyntax>();
+                const auto id = decl.c_identifier ? decl.c_identifier.valueText() : symbol.name;
+                dpiVersions.try_emplace(decl.specString.location(), id,
+                                        decl.specString.valueText());
+            }
+        }
         const auto* declared = base.getDeclaredType();
         if (declared != nullptr && symbol.getParentScope() != nullptr) {
             const auto context = declarationContext(base, *declared, false);
@@ -262,20 +274,34 @@ private:
 
 }  // namespace
 
-QueryCheckResult checkQueryExpressions(ast::Compilation& compilation) {
+QueryCheckResult checkElaboratedDeclarations(ast::Compilation& compilation) {
     QueryVisitor visitor;
     compilation.getRoot().visit(visitor);
     QueryCheckResult result;
-    result.numErrors = visitor.errors.size();
     const auto& sourceManager = *compilation.getSourceManager();
-    for (const auto at : visitor.errors) {
-        constexpr std::string_view message = "$bits cannot use a function call with a dynamically "
-                                             "sized return type (IEEE 1800-2023 20.6.2)";
+    const auto report = [&](slang::SourceLocation at, std::string_view message) {
+        ++result.numErrors;
         rememberError(result.firstError, sourceManager, at, message);
         result.diagnostics += std::string(sourceManager.getFileName(at)) + ":" +
                               std::to_string(sourceManager.getLineNumber(at)) + ":" +
                               std::to_string(sourceManager.getColumnNumber(at)) +
                               ": error: " + std::string(message) + "\n";
+    };
+    for (const auto at : visitor.errors)
+        report(at, "$bits cannot use a function call with a dynamically sized return type "
+                   "(IEEE 1800-2023 20.6.2)");
+    for (const auto& item : compilation.getDPIExports()) {
+        const auto version = item.syntax->specString;
+        visitor.dpiVersions.try_emplace(version.location(), item.cIdentifier, version.valueText());
+    }
+    std::map<std::string_view, std::string_view> linkage;
+    for (const auto& [at, declaration] : visitor.dpiVersions) {
+        const auto [name, version] = declaration;
+        const auto [previous, first] = linkage.try_emplace(name, version);
+        if (!first && previous->second != version)
+            report(at, "conflicting DPI versions for C linkage name '" + std::string(name) +
+                           "': " + std::string(previous->second) + " and " + std::string(version) +
+                           " (IEEE 1800-2023 35.4)");
     }
     return result;
 }

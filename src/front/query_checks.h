@@ -20,8 +20,7 @@ struct QueryCheckResult {
     std::string diagnostics;
 };
 
-/// Check query-expression restrictions that the pinned front end does not
-/// diagnose. Uses the bound expression types without evaluating expressions.
-QueryCheckResult checkQueryExpressions(slang::ast::Compilation& compilation);
+/// Check bound query expressions and foreign linkage before accepting the design.
+QueryCheckResult checkElaboratedDeclarations(slang::ast::Compilation& compilation);
 
 }  // namespace kirimasim::front

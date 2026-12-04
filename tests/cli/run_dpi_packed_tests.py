@@ -92,6 +92,30 @@ def check(exe, lib, work):
         invalid.write_text(original.replace(old, new))
         run("--load-sir=" + str(invalid), code=2, error=diagnostic)
 
+    # Modern packed words and the deprecated DPI vector ABI are distinct (35.4, H.14).
+    legacy = work / "legacy.sv"
+    for version in ("DPI", "DPI-C"):
+        other = "DPI-C" if version == "DPI" else "DPI"
+        for export in (False, True):
+            second = (f'function int later(int a); return a; endfunction\n'
+                      f'export "{other}" pixel = function later;' if export else
+                      f'import "{other}" pixel = function int later(int a);')
+            first = (f'function int earlier(int a); return a; endfunction\n'
+                     f'export "{version}" pixel = function earlier;' if export else
+                     f'import "{version}" pixel = function int earlier(int a);')
+            legacy.write_text(f'package p; {first} endpackage\nmodule top; {second} endmodule\n')
+            for option in ("parse", "--dump-sir=1"):
+                run(option, legacy, code=2, error="conflicting DPI versions for C linkage name 'pixel'")
+    legacy.write_text('module top; import "DPI" function void legacy_bits(input bit [36:0] b); '
+                      'endmodule\n')
+    run("parse", legacy)
+    run("--dump-sir=1", legacy, code=2, error="unsupported")
+    legacy.write_text('module top; import "DPI" function int shared(int a); '
+                      'if (0) begin : unused import "DPI-C" shared = function int newer(int a); '
+                      'end endmodule\n')
+    run("parse", legacy)
+    run("--dump-sir=1", legacy)
+
     print(f"{len(WIDTHS) * len(SHAPES) * 2} packed designs, {runs} executions")
 
 

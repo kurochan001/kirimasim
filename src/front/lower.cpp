@@ -3310,7 +3310,7 @@ CompileResult compile(std::span<const std::string> args, const CompileOptions& o
         return result;
     }
 
-    const auto queries = checkQueryExpressions(*compilation);
+    const auto queries = checkElaboratedDeclarations(*compilation);
     if (!result.firstError) result.firstError = queries.firstError;
     result.numErrors += queries.numErrors;
     result.diagnostics += queries.diagnostics;
