@@ -9,6 +9,7 @@
 
 #include "dpi_loader.h"
 #include "kirimasim/vm/dpi.h"
+// kirimasim: banned-ok the header of the --uvm-dpi provider (CLI.md 2.2)
 #include "uvm_dpi.h"
 
 namespace kirimasim::driver {

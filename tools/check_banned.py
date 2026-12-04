@@ -93,6 +93,10 @@ SUITE_KNOWLEDGE = [
      "a file name or path test"),
     (re.compile(r'"uvm_[A-Za-z0-9_]*'), "a UVM name"),
 ]
+# The provider of --uvm-dpi (CLI.md 2.2, approved 2026-12-04) implements the C
+# entry points that UVM's own DPI-C imports name, so these files may spell
+# those names; no other file may.
+UVM_PROVIDER = {"src/driver/uvm_dpi.cpp", "src/driver/uvm_hdl.cpp"}
 SUITE_WAIVER = re.compile(r"//\s*kirimasim:\s*banned-ok\s+\S")
 # Spelled with std::, through another name of the namespace or after a
 # using-directive: the name of the container is enough.
@@ -104,6 +108,8 @@ INCLUDE = re.compile(r"\s*#\s*include\b")
 def check_all_src(path: Path, display: str) -> list[str]:
     """Test-suite knowledge and RUNTIME_ABI.md 9.3, which have the waiver."""
     patterns = SUITE_KNOWLEDGE + EVERYWHERE
+    if display in UVM_PROVIDER:
+        patterns = [p for p in patterns if p[1] != "a UVM name"]
     if not display.startswith("src/driver/"):
         patterns = patterns + OUTSIDE_DRIVER
     errors = []
