@@ -54,6 +54,7 @@
         std::uint64_t& steps;
         bool context;
         bool failed = false;
+        std::set<std::string, std::less<>> returnedStrings{};
     };
 
     static std::uint64_t invokeDpiExport(void* active, std::string_view name,
@@ -75,6 +76,29 @@
         return 0;
     }
 
+    // Scalar output and inout arguments point to C objects of their ABI size.
+    // Copy their representation without aliasing a C float, pointer or signed value.
+    static void transferDpiScalar(char code, void* address, std::uint64_t& bits, bool store) {
+        const auto transfer = [&]<typename T>() {
+            T word;
+            if (store) {
+                word = static_cast<T>(bits);
+                std::memcpy(address, &word, sizeof(word));
+            } else {
+                std::memcpy(&word, address, sizeof(word));
+                bits = word;
+            }
+        };
+        switch (code) {
+            case 'b': case 'l': case 'c': case 'C':
+                return transfer.template operator()<std::uint8_t>();
+            case 'h': case 'H': return transfer.template operator()<std::uint16_t>();
+            case 'i': case 'I': case 'f': return transfer.template operator()<std::uint32_t>();
+            case 's': case 'p': return transfer.template operator()<std::uintptr_t>();
+            default: return transfer.template operator()<std::uint64_t>();
+        }
+    }
+
     std::uint64_t runDpiExport(DpiActivation& a, std::string_view name,
                                std::string_view signature, std::span<std::uint64_t> args) {
         const auto fail = [&](const std::string& reason) {
@@ -94,27 +118,87 @@
         const auto& body = d_.subroutine(sub);
         if (signature != body.dpiSignature || args.size() != body.params.size())
             return fail("DPI-C export signature mismatch for '" + std::string(name) + "'");
-        std::vector<std::vector<W4>> inputs;
-        inputs.reserve(args.size());
+        const auto address = [&](std::size_t i) {
+            return reinterpret_cast<void*>(static_cast<std::uintptr_t>(args[i]));
+        };
+        std::vector<std::vector<W4>> inputs(args.size());
+        bool writable = false;
         for (std::size_t i = 0; i < args.size(); ++i) {
-            DpiValue value{.bits = args[i]};
-            const char code = signature[2 * i + 2];
+            const auto direction = signature[2 * i + 1], code = signature[2 * i + 2];
+            const bool packed = code == 'B' || code == 'L';
+            writable |= direction != 'i';
+            if ((packed || direction != 'i') && !address(i))
+                return fail("null argument address passed to DPI-C export '" + std::string(name) + "'");
+            if (direction == 'o') continue;
+            if (packed) {
+                const auto width = body.params[i].type.width;
+                const std::size_t count = (width - 1U) / 32U + 1U;
+                inputs[i].resize(kernel::wordsFor(width));
+                if (code == 'B')
+                    kernel::fromCVector<svBitVecVal>({static_cast<const svBitVecVal*>(address(i)), count},
+                                                     width, inputs[i]);
+                else
+                    kernel::fromCVector<svLogicVecVal>({static_cast<const svLogicVecVal*>(address(i)), count},
+                                                       width, inputs[i]);
+                continue;
+            }
+            auto bits = args[i];
+            if (direction == 'm') transferDpiScalar(code, address(i), bits, false);
+            DpiValue value{.bits = bits};
             if (code == 's') {
-                value.text = reinterpret_cast<const char*>(static_cast<std::uintptr_t>(args[i]));
+                value.text = reinterpret_cast<const char*>(static_cast<std::uintptr_t>(bits));
                 if (!value.text)
                     return fail("null string passed to DPI-C export '" + std::string(name) + "'");
             } else if (code == 'p') {
-                value.handle = reinterpret_cast<void*>(static_cast<std::uintptr_t>(args[i]));
+                value.handle = reinterpret_cast<void*>(static_cast<std::uintptr_t>(bits));
             }
-            inputs.push_back({dpiResult(code, value)});
+            inputs[i].push_back(dpiResult(code, value));
         }
         W4 result{};
-        if (callWith(a.frame, a.site, sub, inputs, a.steps, &result) != Exit::Ret) {
+        std::vector<std::vector<W4>> outputs;
+        if (callWith(a.frame, a.site, sub, inputs, a.steps, &result, nullptr,
+                     FunctionEntry::DpiExport, writable ? &outputs : nullptr) != Exit::Ret) {
             a.failed = true;
             return 0;
         }
-        if (signature.front() == 'l') return (result.a & 1U) | ((result.b & 1U) << 1U);
-        return result.a;
+        const auto encodeScalar = [&](char code, W4 word) -> std::uint64_t {
+            if (code == 'l') return (word.a & 1U) | ((word.b & 1U) << 1U);
+            if (code == 's') {
+                const auto it = a.returnedStrings.emplace(strings_.get(word.a)).first;
+                return reinterpret_cast<std::uintptr_t>(it->c_str());
+            }
+            if (code == 'p') {
+                if (word.a >= dpiHandles_.size())
+                    return fail("invalid chandle from DPI-C export '" + std::string(name) + "'");
+                return reinterpret_cast<std::uintptr_t>(dpiHandles_[word.a]);
+            }
+            return word.a;
+        };
+        // Prepare strings and validate handles before the first write to C.
+        const auto returned = encodeScalar(signature.front(), result);
+        for (std::size_t i = 0; i < outputs.size(); ++i) {
+            const auto code = signature[2 * i + 2];
+            if (!outputs[i].empty() && code != 'B' && code != 'L')
+                outputs[i][0].a = encodeScalar(code, outputs[i][0]);
+        }
+        if (a.failed) return 0;
+        for (std::size_t i = 0; i < outputs.size(); ++i) {
+            if (outputs[i].empty()) continue;
+            const auto code = signature[2 * i + 2];
+            const auto width = body.params[i].type.width;
+            if (code == 'B' || code == 'L') {
+                const std::size_t count = (width - 1U) / 32U + 1U;
+                if (code == 'B')
+                    kernel::toCVector<svBitVecVal>(outputs[i], width,
+                                                   {static_cast<svBitVecVal*>(address(i)), count});
+                else
+                    kernel::toCVector<svLogicVecVal>(outputs[i], width,
+                                                     {static_cast<svLogicVecVal*>(address(i)), count});
+            } else {
+                transferDpiScalar(code, address(i), outputs[i][0].a, true);
+            }
+        }
+        return returned;
     }
 
     bool dpiCall(Frame& frame, const sir::Process& p, const sir::Instr& in, const InstrInfo& info,

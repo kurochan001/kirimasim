@@ -10,7 +10,9 @@
 namespace kirimasim::front {
 namespace {
 char dpiTypeCode(const ast::Type& formal) {
-    const auto& type = formal.getCanonicalType();
+    const auto& canonical = formal.getCanonicalType();
+    const auto& type =
+        canonical.isEnum() ? canonical.as<ast::EnumType>().baseType.getCanonicalType() : canonical;
     if (type.isVoid()) return 'v';
     if (type.isString()) return 's';
     if (type.isCHandle()) return 'p';
@@ -26,6 +28,8 @@ char dpiTypeCode(const ast::Type& formal) {
             case ast::PredefinedIntegerType::ShortInt: return type.isSigned() ? 'h' : 'H';
             case ast::PredefinedIntegerType::Int: return type.isSigned() ? 'i' : 'I';
             case ast::PredefinedIntegerType::LongInt: return type.isSigned() ? 'j' : 'J';
+            case ast::PredefinedIntegerType::Integer:
+            case ast::PredefinedIntegerType::Time: return 'L';
             default: break;
         }
     }
@@ -41,15 +45,18 @@ void Lowerer::lowerDpiExports(const ast::RootSymbol& root) {
             sub.subroutineKind != ast::SubroutineKind::Function)
             unsupported(at, "this DPI export declaration");
         const char result = dpiTypeCode(sub.getReturnType());
-        if (!result || result == 'B' || result == 'L' || result == 's' || result == 'p')
+        if (!result || result == 'B' || result == 'L')
             unsupported(at, "this DPI-C function export result");
         std::string signature(1, result);
         for (auto* arg : sub.getArguments()) {
             const char code = dpiTypeCode(arg->getType());
-            if (!code || code == 'v' || code == 'L' || code == 'B' ||
-                arg->direction != ast::ArgumentDirection::In)
-                unsupported(at, "this DPI-C function export argument");
-            signature += 'i';
+            if (!code || code == 'v') unsupported(at, "this DPI-C function export argument");
+            switch (arg->direction) {
+                case ast::ArgumentDirection::In: signature += 'i'; break;
+                case ast::ArgumentDirection::Out: signature += 'o'; break;
+                case ast::ArgumentDirection::InOut: signature += 'm'; break;
+                default: unsupported(at, "this DPI-C function export argument direction");
+            }
             signature += code;
         }
         const auto id = subroutineOf(sub, at);

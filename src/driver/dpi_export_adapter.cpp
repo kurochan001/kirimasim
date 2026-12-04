@@ -23,6 +23,8 @@ std::string_view scalarType(char code) {
         case 'J': return "unsigned long long";
         case 'f': return "float";
         case 'd': return "double";
+        case 'B': return "std::uint32_t";
+        case 'L': return "t_vpi_vecval";
         case 's': return "const char*";
         case 'p': return "void*";
         default: return {};
@@ -42,6 +44,7 @@ std::string DpiLibraries::prepareExports(const sir::VerifiedDesign& design,
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
+struct t_vpi_vecval;
 using Dispatch = std::uint64_t (*)(const char*, const char*, std::uint64_t*, std::size_t);
 template<class T> std::uint64_t encode(T x) {
     if constexpr (std::is_pointer_v<T>) return reinterpret_cast<std::uintptr_t>(x);
@@ -50,7 +53,8 @@ template<class T> std::uint64_t encode(T x) {
     else return static_cast<std::make_unsigned_t<T>>(x);
 }
 template<class T> T decode(std::uint64_t x) {
-    if constexpr (std::is_same_v<T,float>) return std::bit_cast<float>(static_cast<std::uint32_t>(x));
+    if constexpr (std::is_pointer_v<T>) return reinterpret_cast<T>(static_cast<std::uintptr_t>(x));
+    else if constexpr (std::is_same_v<T,float>) return std::bit_cast<float>(static_cast<std::uint32_t>(x));
     else if constexpr (std::is_same_v<T,double>) return std::bit_cast<double>(x);
     else return static_cast<T>(x);
 }
@@ -79,7 +83,12 @@ template<class T> T decode(std::uint64_t x) {
                 inputs += ",";
             }
             const auto arg = "arg" + std::to_string(i);
-            prototype += std::string(scalarType(sig[2 * i + 2])) + " " + arg;
+            const auto dir = sig[2 * i + 1], code = sig[2 * i + 2];
+            const bool packed = code == 'B' || code == 'L';
+            if (packed && dir == 'i') prototype += "const ";
+            prototype += scalarType(code);
+            if (packed || dir != 'i') prototype += '*';
+            prototype += " " + arg;
             inputs += "encode(" + arg + ")";
         }
         prototype += ")";

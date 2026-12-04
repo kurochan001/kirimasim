@@ -258,20 +258,31 @@ bool memoryTail(const Operands& operands, std::span<const Operand> args, bool lo
 }
 }  // namespace
 
-bool validDpiExport(const Subroutine& sub) {
+bool validDpiExport(const Design& design, const Subroutine& sub) {
     const auto& sig = sub.dpiSignature;
     if (!linkageName(sub.dpiExport) || sub.dpiScope.empty() ||
         sub.dpiScope.find('\0') != std::string::npos || sub.kind != SubroutineKind::Function ||
         sub.mayWait || sig.size() != 1 + 2 * sub.params.size() ||
         !dpiType(sig.front(), sub.returnType) ||
-        std::string_view("BLsp").find(sig.front()) != std::string_view::npos)
+        std::string_view("BL").find(sig.front()) != std::string_view::npos)
         return false;
     for (std::size_t i = 0; i < sub.params.size(); ++i) {
         const auto& param = sub.params[i];
         const char code = sig[2 + 2 * i];
-        if (sig[1 + 2 * i] != 'i' || std::string_view("BLv").find(code) != std::string_view::npos ||
-            param.dir != Direction::Input || !dpiType(code, param.type))
+        const char direction = sig[1 + 2 * i];
+        if (!((direction == 'i' && param.dir == Direction::Input) ||
+              (direction == 'm' && param.dir == Direction::Inout) ||
+              (direction == 'o' && param.dir == Direction::Output)) ||
+            code == 'v' || !dpiType(code, param.type))
             return false;
+        if (param.frameVar != kNone) {
+            if (param.frameVar.index() >= sub.frame.size() ||
+                !sub.frame[param.frameVar.index()].dims.empty())
+                return false;
+        } else if (param.slot.index() >= design.slots.size() ||
+                   !design.slot(param.slot).dims.empty()) {
+            return false;
+        }
     }
     return true;
 }

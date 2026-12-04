@@ -23,6 +23,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <deque>
 #include <limits>
 #include <map>
@@ -1131,7 +1132,7 @@ public:
         return {reason, std::move(error)};
     }
 
-    enum class FunctionEntry { Language, NbaCallback };
+    enum class FunctionEntry { Language, NbaCallback, DpiExport };
     struct NbaInvocation {
         Frame* origin;
         sir::SubroutineId body;
@@ -8312,15 +8313,18 @@ private:
         return Exit::Ret;
     }
 
-    /// Runs function s, of input arguments only, with these values, for
-    /// frame f (a deferred assertion's call, SIR_SPEC.md 5.7).
+    /// Run a function with values supplied by the scheduler or a foreign caller.
+    /// Collect output formals before their activation is released.
     Exit callWith(Frame& f, const sir::Instr& site, sir::SubroutineId s,
                   const std::vector<std::vector<W4>>& args, std::uint64_t& steps,
                   W4* result = nullptr, std::vector<W4>* wideResult = nullptr,
-                  FunctionEntry entry = FunctionEntry::Language) {
+                  FunctionEntry entry = FunctionEntry::Language,
+                  std::vector<std::vector<W4>>* outputs = nullptr) {
         CollectionHold transport{*this};
         const sir::Subroutine& sub = d_.subroutine(s);
-        if (stack_.nearlyUsedUp()) {
+        if (entry == FunctionEntry::DpiExport) {
+            if (tooDeep(f, site)) return Exit::Error;
+        } else if (stack_.nearlyUsedUp()) {
             stackLimit(sub.instance, sub.loc);
             return Exit::Error;
         }
@@ -8358,6 +8362,7 @@ private:
                                sir::isClass(sub.returnType) ? &objectReturn : nullptr);
         transport.acquire();
         if (e == Exit::Ret) {
+            if (outputs) *outputs = readOuts(body, sub, act_.varsId);
             if (result != nullptr) *result = ret;
             if (wideResult != nullptr && chunksOf(sub.returnType) > 1)
                 *wideResult = std::move(retWide_);

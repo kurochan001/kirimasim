@@ -231,6 +231,13 @@ bool readOnlyForeignNetReference(const Body& body, const Instr& in) {
     return true;
 }
 
+struct DpiSignature {
+    std::string_view codes;
+    std::vector<std::uint32_t> packedWidths;
+    std::vector<std::size_t> arrayRanks;
+    bool operator==(const DpiSignature&) const = default;
+};
+
 class Verifier {
 public:
     explicit Verifier(const Design& d) : d_(d) {}
@@ -289,12 +296,6 @@ private:
     ClassValidation classes_;
     const Design& d_;
     std::vector<VerifyError> errors_;
-    struct DpiSignature {
-        std::string_view codes;
-        std::vector<std::uint32_t> packedWidths;
-        std::vector<std::size_t> arrayRanks;
-        bool operator==(const DpiSignature&) const = default;
-    };
     std::map<std::string_view, DpiSignature> dpiSignatures_;
 
     void checkClocking() {
@@ -4084,14 +4085,24 @@ std::vector<VerifyError> verify(const Design& design) {
         }
         return true;
     };
-    std::map<std::string_view, std::string_view> exportSignatures;
+    std::map<std::string_view, DpiSignature> exportSignatures;
     std::set<std::pair<std::string_view, std::string_view>> exportScopes;
     for (const auto& sub : design.subroutines) {
         if (sub.dpiExport.empty() && sub.dpiScope.empty() && sub.dpiSignature.empty()) continue;
-        const auto [it, inserted] = exportSignatures.emplace(sub.dpiExport, sub.dpiSignature);
-        if (!validDpiExport(sub) || !ownsScope(sub) ||
-            (!inserted && it->second != sub.dpiSignature) ||
-            !exportScopes.emplace(sub.dpiScope, sub.dpiExport).second)
+        if (!validDpiExport(design, sub) || !ownsScope(sub) ||
+            !exportScopes.emplace(sub.dpiScope, sub.dpiExport).second) {
+            errors.push_back({"DPI exports", "invalid or conflicting scoped DPI export"});
+            continue;
+        }
+        DpiSignature signature{sub.dpiSignature, {}, {}};
+        for (std::size_t i = 0; i < sub.params.size(); ++i) {
+            const auto code = signature.codes[2 * i + 2];
+            if (code == 'B' || code == 'L')
+                signature.packedWidths.push_back(sub.params[i].type.width);
+        }
+        const auto [it, inserted] =
+            exportSignatures.try_emplace(sub.dpiExport, std::move(signature));
+        if (!inserted && it->second != signature)
             errors.push_back({"DPI exports", "invalid or conflicting scoped DPI export"});
     }
     std::set<std::string> foreignNames;
