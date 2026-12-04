@@ -3855,12 +3855,10 @@ MUTANTS = [
      "return value.a == range.low.a && value.b == range.low.b;", "return value.a == range.low.a;"),
     ("coverage values: a bin iff is not read by clocked sampling", "src/kernel/coverage_clock.cpp",
      "return (!bin.guard || isTrue(*bin.guard)) &&", "return "),
-    ("coverage with: an excluded array keeps the values its with clause drops",
+    ("coverage with: a with clause keeps the values it drops in its bin's list",
      "src/front/lower_coverage.cpp",
-     "                    for (const auto& value : members)\n"
-     "                        ranges.push_back({value, value, false, value.hasUnknown()});",
-     "                    if (!array)\n                        for (const auto& value : members)\n"
-     "                            ranges.push_back({value, value, false, value.hasUnknown()});"),
+     "                    ranges.clear();\n                    for (const auto& value : members)",
+     "                    for (const auto& value : members)"),
     ("coverage defaults: an ignored value is not declared", "src/front/lower_coverage.cpp",
      "                if (!regular) {\n                    excluded.insert(",
      "                if (!regular) {\n                    declared.resize(declared.size() - ranges.size());\n"
