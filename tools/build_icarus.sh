@@ -23,6 +23,11 @@ set -eu
 COMMIT=04cc493506bd4d75c861cfc9961e2a56517d7cc6
 if [ "${1:-}" = --release-13 ]; then
     COMMIT=dfeee909ed9f20b4870dd93423156c0170c0e1ff
+    if [ "$(uname -s)" = Darwin ]; then
+        # The stable driver uses the SDK declaration of _NSGetExecutablePath.
+        CPPFLAGS="-include mach-o/dyld.h${CPPFLAGS:+ $CPPFLAGS}"
+        export CPPFLAGS
+    fi
     shift
 fi
 URL=https://github.com/steveicarus/iverilog.git
