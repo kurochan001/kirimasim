@@ -363,6 +363,7 @@ task $sformatf.runtime SFormatRuntime 5 0
 task $coverage.new CoverageNew 11 0
 task $coverage.owner CoverageOwner 2 0
 task $coverage.sample CoverageSample 4 0
+task $coverage.watch CoverageWatch 7 0
 task $coverage.active CoverageActive 2 0
 task $coverage.enable CoverageEnable 3 0
 task $coverage.percent CoveragePercent 3 0
@@ -456,6 +457,7 @@ signature SFormatRuntime StringOrBits Format Text Text U64 StringOrBits
 signature CoverageNew U64 Special
 signature CoverageOwner Class Fixed U64
 signature CoverageSample Void Special
+signature CoverageWatch Void Special
 signature CoverageActive Bit Fixed U64
 signature CoverageEnable Void Special
 signature CoveragePercent Real Special
