@@ -613,6 +613,14 @@ The standard leaves the generator of `$urandom` and the default seed to the impl
 - Details of order at the same time for `$fmonitor`, `$fstrobe`, `$fgetc` and `$ungetc`.
 - The waveform tasks (`$dumpfile` and so on) are written in WAVEFORM.md (2026-10-21).
 
+## 15. Coverage (P5.5, approved 2026-12-05)
+
+- **`$get_coverage()`** (19.9): the overall coverage of the covergroup declarations, a `real` from 0 to 100, as ASSERTION_COVERAGE_SPEC, "Results of P5.5", computes it.
+- **`$set_coverage_db_name(name)`** (19.9): names the coverage file written at the end of the run when `--coverage` names none (CLI.md, ASSERTION_COVERAGE_SPEC).
+- **`$load_coverage_db(name)`** (19.9) is unsupported and diagnosed at its place (outside P5).
+
+The methods of covergroups (`sample`, `get_coverage`, `get_inst_coverage`, `start`, `stop`, `set_inst_name`) are in ASSERTION_COVERAGE_SPEC.
+
 ## Approved P1 execution amendments (2026-10-25)
 
 The following operative contracts are normative amendments to the sections

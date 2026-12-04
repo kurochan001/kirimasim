@@ -585,6 +585,14 @@ programのinitialを起源に持たなければ警告せず無視し、全progra
 - `$fmonitor`、`$fstrobe`、`$fgetc`、`$ungetc` の、同じ時刻での順序の細部。
 - 波形のタスク（`$dumpfile` など）は、WAVEFORM.md で書いた（2026-10-21）。
 
+## 15. カバレッジ（P5.5、2026-12-05 承認）
+
+- **`$get_coverage()`**（19.9）：covergroup 宣言全体のカバレッジ。0 から 100 の `real` で、ASSERTION_COVERAGE_SPEC「P5.5 の結果」が求める。
+- **`$set_coverage_db_name(name)`**（19.9）：`--coverage` が名前を与えないとき、実行の終わりに書くカバレッジのファイルに名前を付ける（CLI.md、ASSERTION_COVERAGE_SPEC）。
+- **`$load_coverage_db(name)`**（19.9）は対応せず、その位置で診断する（P5 の外）。
+
+covergroup のメソッド（`sample`、`get_coverage`、`get_inst_coverage`、`start`、`stop`、`set_inst_name`）は ASSERTION_COVERAGE_SPEC にある。
+
 ## 承認済みのP1実行契約（2026-10-25）
 
 下記の実行契約を、各契約が列挙する節への規範的な修正とします。明示した範囲に限り、

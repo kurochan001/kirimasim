@@ -384,6 +384,8 @@ task $coverage.percent CoveragePercent 3 0
 task $coverage.count CoverageCount 4 0
 task $coverage.type_percent CoverageTypePercent 3 0
 task $coverage.type_count CoverageTypeCount 4 0
+task $coverage.overall CoverageOverall 1 0
+task $coverage.database CoverageDatabase 2 0
 task $dpi.call DpiCall 3 0
 task $vpi.call ForeignCall 7 0
 task $sformatf.runtime.pattern SFormatRuntimePattern 5 0
@@ -493,6 +495,8 @@ signature CoveragePercent Real Special
 signature CoverageCount Int Special
 signature CoverageTypePercent Real Special
 signature CoverageTypeCount Int Special
+signature CoverageOverall Real Fixed
+signature CoverageDatabase Void Fixed String
 signature DpiCall DpiScalar Dpi Text Text
 signature ForeignCall Foreign Special
 signature SFormatRuntimePattern StringOrBits Special
