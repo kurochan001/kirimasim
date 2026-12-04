@@ -12,14 +12,12 @@ namespace kirimasim::kernel {
 std::optional<Coverage::Type> Coverage::define(std::vector<CoverageItem> items, Site site,
                                                std::string name,
                                                std::optional<Declaration> declaration) {
-    if (items.empty() || types_.size() >= UINT32_MAX || (declaration && !declaration->weight))
-        return {};
+    if (items.empty() || types_.size() >= UINT32_MAX) return {};
     Definition descriptor;
     descriptor.offsets.push_back(0);
-    bool positiveWeight = false;
     for (std::size_t i = 0; i < items.size(); ++i) {
         auto& item = items[i];
-        if (item.threshold == 0 || item.typeWeight == 0) return {};
+        if (item.threshold == 0) return {};
         if (item.cross) {
             const auto [left, right] = *item.cross;
             if (left >= i || right >= i || left == right || items[left].cross || items[right].cross)
@@ -28,9 +26,8 @@ std::optional<Coverage::Type> Coverage::define(std::vector<CoverageItem> items, 
             if (product > UINT32_MAX) return {};
             item.bins = static_cast<std::uint32_t>(product);
         }
-        if (item.bins == 0 || item.bins > UINT32_MAX - descriptor.offsets.back()) return {};
+        if (item.bins > UINT32_MAX - descriptor.offsets.back()) return {};
         descriptor.offsets.push_back(descriptor.offsets.back() + item.bins);
-        positiveWeight = positiveWeight || item.weight > 0;
     }
     // Each construction site has its own record. Constant layouts let us
     // identify a bin of a merged declaration by the same item and bin ordinal.
@@ -43,7 +40,6 @@ std::optional<Coverage::Type> Coverage::define(std::vector<CoverageItem> items, 
                 return {};
         }
     }
-    if (!positiveWeight) return {};
     descriptor.items = std::move(items);
     descriptor.site = site;
     descriptor.declaration = declaration;
@@ -67,8 +63,11 @@ std::optional<Coverage::View> Coverage::describe(Handle h) const {
     const auto& instance = instances_[h - 1];
     const auto& type = types_[instance.type];
     const auto& [kind, body, block, instruction] = type.site;
-    return View{
-        {kind, body, block, instruction, instance.ordinal}, type.name, type.items, instance.counts};
+    return View{{kind, body, block, instruction, instance.ordinal},
+                type.name,
+                type.items,
+                instance.counts,
+                type.declaration ? type.declaration->weight : 1};
 }
 
 bool Coverage::enable(Handle h, bool enabled) {
@@ -148,7 +147,8 @@ std::optional<CoverageScore> Coverage::itemScore(Handle h, std::uint32_t i) cons
     const auto counts = hits(h).subspan(type.offsets[i], item.bins);
     const auto covered = static_cast<std::uint32_t>(
         std::count_if(counts.begin(), counts.end(), [&](auto n) { return n >= item.threshold; }));
-    return CoverageScore{covered, item.bins, 100.0 * covered / item.bins};
+    const double percentage = item.bins ? 100.0 * covered / item.bins : (item.weight ? 0.0 : 100.0);
+    return CoverageScore{covered, item.bins, percentage};
 }
 
 std::optional<CoverageScore> Coverage::instanceScore(Handle h, std::uint32_t item) const {
@@ -161,11 +161,14 @@ std::optional<CoverageScore> Coverage::instanceScore(Handle h, std::uint32_t ite
         const auto weight = type.items[i].weight;
         const auto score = itemScore(h, static_cast<std::uint32_t>(i));
         if (!score) return {};
+        if (!score->total) continue;
         result.covered += score->covered;
         result.total += score->total;
         result.percentage += weight * score->percentage;
         weights += weight;
     }
+    if (!weights)
+        return CoverageScore{0, 0, type.declaration && !type.declaration->weight ? 100.0 : 0.0};
     result.percentage /= static_cast<double>(weights);
     return result;
 }
@@ -194,6 +197,10 @@ std::optional<CoverageScore> Coverage::mergedScore(const Definition& type,
     double weights = 0;
     for (std::size_t i = first; i < last; ++i) {
         const auto& point = type.items[i];
+        if (!point.bins) {
+            if (!group && !point.typeWeight) result.percentage = 100.0;
+            continue;
+        }
         const auto begin = type.offsets[i];
         // A query needs to know only whether a bin reached its threshold.
         // Saturation also keeps the result exact for 64-bit instance counters.
@@ -210,10 +217,14 @@ std::optional<CoverageScore> Coverage::mergedScore(const Definition& type,
         const auto covered = std::ranges::count(totals, point.threshold);
         result.covered += covered;
         result.total += point.bins;
-        result.percentage += point.typeWeight * (100.0 * covered / point.bins);
+        const double percentage = 100.0 * covered / point.bins;
+        if (!group)
+            return CoverageScore{static_cast<std::uint64_t>(covered), point.bins, percentage};
+        result.percentage += point.typeWeight * percentage;
         weights += point.typeWeight;
     }
-    result.percentage /= weights;
+    if (group && !weights) return CoverageScore{};
+    if (weights) result.percentage /= weights;
     return result;
 }
 
@@ -227,13 +238,15 @@ std::optional<CoverageScore> Coverage::typeScore(std::uint32_t declaration,
         if (type.declaration->merge) return mergedScore(type, item);
         const auto score = instanceScore(i + 1, item);
         if (!score) return {};
+        if (!score->total) continue;
         const auto weight = item == UINT32_MAX ? type.declaration->weight : type.items[item].weight;
         weights += weight;
         result.covered += score->covered;
         result.total += score->total;
         result.percentage += weight * score->percentage;
     }
-    if (weights != 0) result.percentage /= weights;
+    if (!weights) return CoverageScore{};
+    result.percentage /= weights;
     return result;
 }
 

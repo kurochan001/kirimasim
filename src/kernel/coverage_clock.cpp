@@ -129,22 +129,27 @@ void Scheduler::sampleCoverageClocks(std::span<const Coverage::Handle> clocks) {
             const bool enabled = gate.a == 1 && gate.b == 0;
             auto& hits = state.hits[i];
             hits.clear();
-            if (enabled && !item.bins.empty()) {
+            if (enabled && (!item.bins.empty() || !item.illegal.empty())) {
                 const auto input = readCoverage(item.subject);
                 if (!input.b) {
                     const auto ordered = [&](W4 left, W4 right) {
                         return le4(left, right, item.subject.width, item.subject.isSigned).a != 0;
                     };
-                    for (std::uint32_t b = 0; b < item.bins.size(); ++b) {
-                        if (std::any_of(item.bins[b].begin(), item.bins[b].end(),
-                                        [&](const auto& range) {
-                                            if (range.first.b)
-                                                return weq4(input, range.first).a != 0;
-                                            return ordered(range.first, input) &&
-                                                   ordered(input, range.second);
-                                        }))
-                            hits.push_back(b);
+                    const auto matches = [&](const auto& ranges) {
+                        return std::any_of(ranges.begin(), ranges.end(), [&](const auto& range) {
+                            if (range.first.b) return weq4(input, range.first).a != 0;
+                            return ordered(range.first, input) && ordered(input, range.second);
+                        });
+                    };
+                    for (const auto& bin : item.illegal) {
+                        if (matches(bin.ranges)) {
+                            ctx_.report(KIRIMA_REPORT_RUNTIME, 0, item.site,
+                                        "illegal coverage bin '" + bin.name + "' matched");
+                            return;
+                        }
                     }
+                    for (std::uint32_t b = 0; b < item.bins.size(); ++b)
+                        if (matches(item.bins[b])) hits.push_back(b);
                 }
             }
             state.samples[i] = {hits, enabled};

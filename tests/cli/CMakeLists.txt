@@ -8,6 +8,11 @@ if(KIRIMASIM_WITH_Z3)
     set_tests_properties(cli/solver_shutdown PROPERTIES LABELS Cli)
 endif()
 
+add_test(NAME cli/coverage_exclusions
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_coverage_exclusion_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/coverage_exclusions PROPERTIES LABELS Cli TIMEOUT 150)
+
 add_test(NAME cli/coverage_wildcard
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_coverage_wildcard_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>)

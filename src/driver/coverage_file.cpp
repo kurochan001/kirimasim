@@ -65,30 +65,49 @@ std::string writeCoverage(const std::string& path, const sir::VerifiedDesign& de
         out << "{\"id\":";
         writeIndices(out, instance.id);
         out << ",\"type\":" << quotedText(instance.name) << ",\"items\":" << instance.items.size()
-            << ",\"percentage\":" << score << '}';
+            << ",\"percentage\":" << score;
+        if (!instance.weight) out << ",\"weight\":0";
+        out << '}';
     }
     out << "],\"points\":[";
-    bool first = true;
-    for (const auto& instance : instances) {
-        const auto& view = instance.view;
-        std::size_t offset = 0;
-        for (std::size_t ordinal = 0; ordinal < view.items.size(); ++ordinal) {
-            const auto& item = view.items[ordinal];
-            for (std::uint32_t bin = 0; bin < item.bins; ++bin) {
-                if (!first) out << ',';
-                first = false;
-                out << "{\"instance\":";
-                writeIndices(out, view.id);
-                out << ",\"point\":" << ordinal << ",\"bin\":" << bin << ",\"kind\":\""
-                    << (item.cross ? "cross-bin" : "coverpoint-bin")
-                    << "\",\"label\":" << quotedText(item.label) << ",\"source\":";
-                writeIndices(out, item.source);
-                out << ",\"bins\":" << item.bins << ",\"at_least\":" << item.threshold
-                    << ",\"weight\":" << item.weight << ",\"hits\":" << view.hits[offset++] << '}';
+    const auto writeItems = [&](bool empty) {
+        bool first = true;
+        for (const auto& instance : instances) {
+            const auto& view = instance.view;
+            std::size_t offset = 0;
+            for (std::size_t ordinal = 0; ordinal < view.items.size(); ++ordinal) {
+                const auto& item = view.items[ordinal];
+                if (empty != (item.bins == 0)) {
+                    offset += item.bins;
+                    continue;
+                }
+                const auto rows = empty ? 1U : item.bins;
+                for (std::uint32_t bin = 0; bin < rows; ++bin) {
+                    if (!first) out << ',';
+                    first = false;
+                    out << "{\"instance\":";
+                    writeIndices(out, view.id);
+                    out << ",\"point\":" << ordinal;
+                    if (!empty) out << ",\"bin\":" << bin;
+                    out << ",\"kind\":\"" << (item.cross ? "cross-bin" : "coverpoint-bin")
+                        << "\",\"label\":" << quotedText(item.label) << ",\"source\":";
+                    writeIndices(out, item.source);
+                    out << ",\"bins\":" << item.bins << ",\"at_least\":" << item.threshold
+                        << ",\"weight\":" << item.weight;
+                    if (empty)
+                        out << ",\"reason\":\"no-bins\"";
+                    else
+                        out << ",\"hits\":" << view.hits[offset + bin];
+                    out << '}';
+                }
+                offset += item.bins;
             }
         }
-    }
-    out << "],\"unmeasured\":[]}\n";
+    };
+    writeItems(false);
+    out << "],\"unmeasured\":[";
+    writeItems(true);
+    out << "]}\n";
     if (!out || !writeReportFile(path, std::move(out).str()))
         return "cannot write coverage file " + path;
     return {};

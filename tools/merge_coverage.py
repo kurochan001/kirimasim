@@ -56,13 +56,13 @@ class Definition:
     weight: int
 
     @classmethod
-    def read(cls, row):
+    def read(cls, row, empty=False):
         require(row['kind'] in ('coverpoint-bin', 'cross-bin'), 'unknown functional bin kind')
         require(isinstance(row['label'], str), 'invalid item label')
         loc = row['source']
         require(type(loc) is list and len(loc) == 3, 'invalid source location')
         return cls(row['kind'], row['label'], (uint(loc[0]), uint(loc[1], minimum=1),
-                   uint(loc[2], minimum=1)), uint(row['bins'], minimum=1),
+                   uint(loc[2], minimum=1)), uint(row['bins'], limit=0) if empty else uint(row['bins'], minimum=1),
                    uint(row['at_least'], minimum=1), uint(row['weight']))
 
 
@@ -76,15 +76,15 @@ class Item:
 class Instance:
     name: str
     count: int
+    weight: int
     items: dict = field(default_factory=dict)
 
     def catalog(self):
         require(len(self.items) == self.count, 'incomplete point catalog')
         result = tuple(self.items[i].definition for i in range(self.count))
-        require(any(x.weight for x in result), 'no positive item weight')
         for item in self.items.values():
             require(len(item.hits) == item.definition.bins, 'incomplete bin catalog')
-        return self.name, result
+        return self.name, self.weight, result
 
     def percentage(self):
         weighted = 0.0
@@ -92,10 +92,12 @@ class Instance:
         for i in range(self.count):
             item = self.items[i]
             d = item.definition
+            if not d.bins:
+                continue
             covered = sum(n >= d.threshold for n in item.hits.values())
             weighted += d.weight * (100.0 * covered / d.bins)
             weights += d.weight
-        return weighted / weights
+        return weighted / weights if weights else (0.0 if self.weight else 100.0)
 
 
 def read(path):
@@ -106,17 +108,22 @@ def read(path):
         require(doc['schema'] == SCHEMA and doc['definitions'] == VERSION, 'incompatible coverage definitions')
         require(isinstance(doc['design'], str) and re.fullmatch('[0-9a-f]{64}', doc['design']),
                 'invalid design identity')
-        require(doc['unmeasured'] == [] and type(doc['instances']) is list and type(doc['points']) is list,
+        require(all(type(doc[key]) is list for key in ('unmeasured', 'instances', 'points')),
                 'invalid functional coverage arrays')
         instances = {}
         for row in doc['instances']:
-            fields(row, 'id type items percentage')
+            require(type(row) is dict, 'invalid instance')
+            if 'weight' in row:
+                fields(row, 'id type items percentage weight')
+                uint(row['weight'], limit=0)
+            else:
+                fields(row, 'id type items percentage')
             key = identity(row['id'])
             require(key not in instances, 'duplicate instance')
             require(isinstance(row['type'], str) and row['type'], 'invalid covergroup type')
             require(type(row['percentage']) in (float, int) and 0 <= row['percentage'] <= 100,
                     'invalid instance percentage')
-            instances[key] = Instance(row['type'], uint(row['items'], minimum=1))
+            instances[key] = Instance(row['type'], uint(row['items'], minimum=1), row.get('weight', 1))
         for row in doc['points']:
             fields(row, 'instance point bin kind label source bins at_least weight hits')
             key = identity(row['instance'])
@@ -131,6 +138,15 @@ def read(path):
             ordinal = uint(row['bin'], definition.bins - 1)
             require(ordinal not in item.hits, 'duplicate bin')
             item.hits[ordinal] = uint(row['hits'], U64)
+        for row in doc['unmeasured']:
+            fields(row, 'instance point kind label source bins at_least weight reason')
+            require(row['reason'] == 'no-bins', 'unknown unmeasured reason')
+            key = identity(row['instance'])
+            require(key in instances, 'item of unknown instance')
+            instance = instances[key]
+            point = uint(row['point'], instance.count - 1)
+            require(point not in instance.items, 'duplicate empty item')
+            instance.items[point] = Item(Definition.read(row, empty=True))
         return doc['design'], instances
     except (ValueError, RecursionError) as error:
         raise ValueError(f'{path}: {error}') from error
@@ -158,10 +174,16 @@ def merge(paths):
                     hits[ordinal] = uint(hits[ordinal] + count, U64)
     result = dict(schema=SCHEMA, definitions=VERSION, design=design, instances=[], points=[], unmeasured=[])
     for key, instance in sorted(totals.items()):
-        result['instances'].append(dict(id=key, type=instance.name, items=instance.count,
-                                        percentage=instance.percentage()))
+        entry = dict(id=key, type=instance.name, items=instance.count, percentage=instance.percentage())
+        if not instance.weight:
+            entry['weight'] = 0
+        result['instances'].append(entry)
         for point, item in sorted(instance.items.items()):
             d = item.definition
+            if not d.bins:
+                result['unmeasured'].append(dict(instance=key, point=point, kind=d.kind, label=d.label,
+                                                 source=d.source, bins=0, at_least=d.threshold,
+                                                 weight=d.weight, reason='no-bins'))
             for ordinal, count in sorted(item.hits.items()):
                 result['points'].append(dict(instance=key, point=point, bin=ordinal, kind=d.kind, label=d.label,
                                              source=d.source, bins=d.bins, at_least=d.threshold,

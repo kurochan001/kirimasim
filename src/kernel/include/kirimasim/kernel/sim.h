@@ -234,6 +234,12 @@ struct ClockedCoverageItem {
     // value with unknown bits denotes a wildcard singleton.
     using Range = std::pair<W4, W4>;
     std::vector<std::vector<Range>> bins;
+    struct IllegalBin {
+        std::string name;
+        std::vector<Range> ranges;
+    };
+    std::vector<IllegalBin> illegal;
+    ReportSite site{};
 };
 /// Module-scope property predicates read Preponed snapshots. The optional
 /// disable predicate (index predicates) instead reads current storage.

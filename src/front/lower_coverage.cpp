@@ -164,12 +164,11 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                 continue;
             }
             if (opt.isTypeOption() && point && opt.getName() == "weight" && layout.mergeInstances &&
-                n > 0 && n <= UINT32_MAX) {
+                n <= UINT32_MAX) {
                 point->typeWeight = static_cast<std::uint32_t>(n);
                 continue;
             }
-            if (!opt.isTypeOption() && !point && opt.getName() == "weight" && n &&
-                n <= UINT32_MAX) {
+            if (!opt.isTypeOption() && !point && opt.getName() == "weight" && n <= UINT32_MAX) {
                 layout.weight = static_cast<std::uint32_t>(n);
                 continue;
             }
@@ -199,13 +198,15 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
             if (!cp.getType().isIntegral()) unsupported(cp.location, "nonintegral coverpoint");
             options(&item, cp.options, pointMax);
             bool declaredBins = false;
+            std::vector<CoverageRange> excluded;
             for (const auto& bin : cp.membersOfType<ast::CoverageBinSymbol>()) {
-                if (bin.binsKind != ast::CoverageBinSymbol::Bins || bin.isDefault ||
-                    bin.getWithExpr() || bin.getSetCoverageExpr() || bin.getIffExpr() ||
-                    !bin.getTransList().empty() || bin.getValues().empty())
+                if (bin.isDefault || bin.getWithExpr() || bin.getSetCoverageExpr() ||
+                    bin.getIffExpr() || !bin.getTransList().empty() || bin.getValues().empty())
                     unsupported(bin.location, "this coverage bin form");
-                declaredBins = true;
-                std::vector<CoveragePoint::Range> ranges;
+                const bool regular = bin.binsKind == ast::CoverageBinSymbol::Bins;
+                declaredBins = declaredBins || regular;
+                const bool array = regular && bin.isArray;
+                std::vector<CoverageRange> ranges;
                 std::vector<slang::SVInt> members;
                 // kirimasim: unordered-ok Used only to test membership.
                 std::unordered_set<slang::SVInt> unique;
@@ -243,7 +244,7 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                             warning(bin.location,
                                     "wildcard bin values outside the coverpoint type");
                         for (const auto& pattern : patterns) {
-                            if (!bin.isArray) {
+                            if (!array) {
                                 ranges.emplace_back(pattern, pattern, pattern.hasUnknown());
                                 continue;
                             }
@@ -256,7 +257,7 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                     auto hi = range ? bound(range->right()) : lo;
                     if (range && (lo.hasUnknown() || hi.hasUnknown() || bool(hi < lo)))
                         unsupported(bin.location, "empty or unknown coverage range");
-                    if (!bin.isArray) {
+                    if (!array) {
                         ranges.emplace_back(std::move(lo), std::move(hi));
                         continue;
                     }
@@ -267,7 +268,13 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                         if (exactlyEqual(value, hi)) break;
                     }
                 }
-                if (!bin.isArray) {
+                if (!regular) {
+                    excluded.insert(excluded.end(), ranges.begin(), ranges.end());
+                    if (bin.binsKind == ast::CoverageBinSymbol::IllegalBins && !ranges.empty())
+                        item.illegal.push_back({std::string(bin.name), std::move(ranges)});
+                    continue;
+                }
+                if (!array) {
                     if (!ranges.empty()) item.bins.push_back(std::move(ranges));
                 } else if (!size) {
                     for (const auto& v : members)
@@ -289,8 +296,8 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                 }
             }
             if (!declaredBins) automaticCoverageBins(item, cp, pointMax);
-            if (item.bins.empty())
-                unsupported(cp.location, "coverpoint with no remaining regular values");
+            excludeCoverageValues(item.bins, excluded);
+
         } else if (symbol.kind == ast::SymbolKind::CoverCross) {
             const auto& cross = symbol.as<ast::CoverCrossSymbol>();
             if (cross.targets.size() != 2) unsupported(cross.location, "cross of this arity");
@@ -380,7 +387,7 @@ Val Lowerer::lowerCoverageNew(const ast::NewCovergroupExpression& e) {
         watch.push_back(item.expression ? binding(*item.expression, false, true)
                                         : constant(sir::u2(1), 0).op);
         watch.push_back(constant(sir::u2(32), item.bins.size()).op);
-        for (const auto& bin : item.bins) {
+        const auto addRanges = [&](const auto& bin) {
             const auto type = typeOf(*item.expression->type, sl);
             watch.push_back(constant(sir::u2(32), bin.size()).op);
             for (const auto& [lo, hi, wildcard] : bin) {
@@ -393,6 +400,13 @@ Val Lowerer::lowerCoverageNew(const ast::NewCovergroupExpression& e) {
                 watch.push_back(constantFrom(slang::ConstantValue(lo), type, sl).op);
                 watch.push_back(constantFrom(slang::ConstantValue(hi), type, sl).op);
             }
+        };
+        for (const auto& bin : item.bins)
+            addRanges(bin);
+        for (const auto& bin : item.illegal) {
+            watch.push_back(sir::Operand::str("illegal"));
+            watch.push_back(sir::Operand::str(bin.name));
+            addRanges(bin.ranges);
         }
     }
     emitVoid(sir::Op::Syscall, std::move(watch), sl);
@@ -439,8 +453,6 @@ std::optional<Val> Lowerer::lowerCoverageMethod(const ast::CallExpression& call)
             const auto iter = std::find_if(layout.items.begin(), layout.items.end(),
                                            [&](const auto& p) { return p.symbol == selected; });
             if (iter == layout.items.end()) unsupported(sl, "unbound coverage point");
-            if (typeQuery && !layout.mergeInstances && !iter->weight)
-                unsupported(sl, "type query of a zero-weight coverage item");
             ordinal = static_cast<std::uint32_t>(iter - layout.items.begin());
         }
         const auto item = constant(sir::u2(32), ordinal);
@@ -506,25 +518,26 @@ std::optional<Val> Lowerer::lowerCoverageMethod(const ast::CallExpression& call)
                                       : constant(sir::u2(1), 1);
         ops.push_back(guard.op);
         if (!item.expression) continue;
-        std::vector<sir::Operand> matches;
+        const auto count = n + static_cast<std::uint32_t>(item.illegal.size());
+        std::vector<sir::Operand> matches, results;
         sir::BlockId join = sir::kNone;
         if (item.guard) {
             const auto eval = newBlock();
             join = newBlock();
             std::vector<sir::Operand> branch{guard.op, sir::Operand::block(eval),
-                                             sir::Operand::block(join, n)};
+                                             sir::Operand::block(join, count)};
             const auto miss = constant(sir::u2(1), 0).op;
-            for (std::uint32_t i = 0; i < n; ++i) {
+            for (std::uint32_t i = 0; i < count; ++i) {
                 branch.push_back(miss);
-                ops.push_back(blockParam(join, sir::u2(1)).op);
+                results.push_back(blockParam(join, sir::u2(1)).op);
             }
             terminate(sir::Op::BrIf, std::move(branch), sl);
             setBlock(eval);
-            matches.push_back(sir::Operand::block(join, n));
+            matches.push_back(sir::Operand::block(join, count));
         }
         const auto value = lowerExpr(*item.expression);
         std::optional<Val> known;
-        for (const auto& bin : item.bins) {
+        const auto appendMatch = [&](const auto& bin) {
             auto hit = constant(sir::u2(1), 0);
             for (const auto& [lo, hi, wildcard] : bin) {
                 if (wildcard) {
@@ -550,12 +563,22 @@ std::optional<Val> Lowerer::lowerCoverageMethod(const ast::CallExpression& call)
                 hit = bitOp(sir::Op::Or, hit, match, sl);
             }
             matches.push_back(coerce(hit, sir::u2(1), sl).op);
-        }
+        };
+        for (const auto& bin : item.bins)
+            appendMatch(bin);
+        for (const auto& bin : item.illegal)
+            appendMatch(bin.ranges);
         if (join != sir::kNone) {
             terminate(sir::Op::Br, std::move(matches), sl);
             setBlock(join);
         } else
-            ops.insert(ops.end(), matches.begin(), matches.end());
+            results = std::move(matches);
+        ops.insert(ops.end(), results.begin(), results.begin() + n);
+        for (std::size_t i = 0; i < item.illegal.size(); ++i) {
+            ops.push_back(sir::Operand::str("illegal"));
+            ops.push_back(sir::Operand::str(item.illegal[i].name));
+            ops.push_back(results[n + i]);
+        }
     }
     emitVoid(sir::Op::Syscall, std::move(ops), sl);
     jump(done, sl);

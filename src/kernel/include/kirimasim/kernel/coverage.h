@@ -51,6 +51,7 @@ public:
         std::string_view name;
         std::span<const CoverageItem> items;
         std::span<const std::uint64_t> hits;
+        std::uint32_t weight;
     };
     struct Declaration {
         std::uint32_t ordinal;

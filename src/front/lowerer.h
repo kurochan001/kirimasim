@@ -25,6 +25,7 @@
 #include <variant>
 #include <vector>
 
+#include "coverage_ranges.h"
 #include "kirimasim/front/front.h"
 #include "kirimasim/sir/design.h"
 #include "kirimasim/sir/timescale.h"
@@ -748,11 +749,12 @@ public:
         const ast::Symbol* symbol = nullptr;
         const ast::Expression* expression = nullptr;
         const ast::Expression* guard = nullptr;
-        struct Range {
-            slang::SVInt low, high;
-            bool wildcard = false;
+        struct IllegalBin {
+            std::string name;
+            std::vector<CoverageRange> ranges;
         };
-        std::vector<std::vector<Range>> bins;
+        std::vector<std::vector<CoverageRange>> bins;
+        std::vector<IllegalBin> illegal;
         std::uint32_t threshold = 1, weight = 1, typeWeight = 1;
         std::uint32_t left = UINT32_MAX, right = UINT32_MAX;
     };

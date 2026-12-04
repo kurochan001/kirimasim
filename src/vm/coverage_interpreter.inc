@@ -109,8 +109,7 @@ bool coverageCall(const sir::Process& process, const sir::Instr& in, SysTask tas
                 item.guard = *guard;
                 item.subject = *subject;
                 const auto bins = arg(i++);
-                for (std::uint32_t b = 0; b < bins; ++b) {
-                    auto& bin = item.bins.emplace_back();
+                const auto readRanges = [&](auto& bin) {
                     const auto ranges = arg(i++);
                     for (std::uint32_t r = 0; r < ranges; ++r) {
                         const auto right = value(ops[i + 1]);
@@ -120,7 +119,17 @@ bool coverageCall(const sir::Process& process, const sir::Instr& in, SysTask tas
                             bin.emplace_back(value(ops[i]), right);
                         i += 2;
                     }
+                };
+                for (std::uint32_t b = 0; b < bins; ++b)
+                    readRanges(item.bins.emplace_back());
+                while (i < ops.size() && ops[i].kind == sir::Operand::Kind::Text) {
+                    ++i;  // Verified illegal marker.
+                    auto& bin = item.illegal.emplace_back();
+                    bin.name = ops[i++].text;
+                    readRanges(bin.ranges);
                 }
+                if (!item.illegal.empty())
+                    item.site = reportSite(in.loc, d_.instance(instanceOf(process)).scopeName);
             }
             // Reserve the teardown entry before registering kernel observers.
             coverageWatches_.push_back(handle);
@@ -144,6 +153,14 @@ bool coverageCall(const sir::Process& process, const sir::Instr& in, SysTask tas
                 auto& bins = matched.emplace_back();
                 for (std::uint32_t j = 0; j < count; ++j)
                     if (arg(i++) != 0) bins.push_back(j);
+                while (i < ops.size() && ops[i].kind == sir::Operand::Kind::Text) {
+                    if (enabled && arg(i + 2) && coverage.enabled(handle).value_or(false)) {
+                        designErrorIn(process, in,
+                                      "illegal coverage bin '" + ops[i + 1].text + "' matched");
+                        return false;
+                    }
+                    i += 3;
+                }
                 points.push_back({bins, enabled});
             }
             if (coverage.sample(handle, points)) return true;

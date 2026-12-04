@@ -1708,8 +1708,9 @@ private:
             const auto bins = count();
             if (!isIntegral(subject) || !bins || constIndex(definition[decl + 4]) != *bins)
                 return "clocked coverage bin count must match its construction item";
-            if (!*bins && constIndex(input) != 0) return "a clocked cross needs a zero subject";
-            for (std::uint32_t b = 0; b < *bins; ++b) {
+            if (constIndex(definition[decl + 7]) != UINT32_MAX && constIndex(input) != 0)
+                return "a clocked cross needs a zero subject";
+            const auto rangeError = [&]() -> const char* {
                 const auto ranges = count();
                 if (!ranges || !*ranges || *ranges > (ops.size() - cur) / 2)
                     return "invalid clocked coverage bin ranges";
@@ -1733,6 +1734,16 @@ private:
                             : static_cast<std::uint64_t>(*lo) > static_cast<std::uint64_t>(*hi))
                         return "clocked coverage range is reversed";
                 }
+                return nullptr;
+            };
+            for (std::uint32_t b = 0; b < *bins; ++b)
+                if (const auto* why = rangeError()) return why;
+            while (cur < ops.size() && ops[cur].kind == Operand::Kind::Text) {
+                if (ops[cur++].text != "illegal" || cur >= ops.size() ||
+                    ops[cur].kind != Operand::Kind::Text || ops[cur++].text.empty() ||
+                    constIndex(definition[decl + 7]) != UINT32_MAX)
+                    return "invalid clocked illegal bin name or subject";
+                if (const auto* why = rangeError()) return why;
             }
         }
         return cur == ops.size() ? nullptr : "unexpected trailing clocked coverage item";
@@ -3522,9 +3533,8 @@ private:
                         const auto first = layout.firstItem;
                         if (nameIndex == 2 && (!rawValue(1) || !isClass(ty(1))))
                             bad("coverage constructor needs a class receiver");
-                        if (layout.typed &&
-                            (!u32(nameIndex + 1) || !u32(nameIndex + 2).value_or(0)))
-                            bad("coverage constructor needs a declaration and positive weight");
+                        if (layout.typed && (!u32(nameIndex + 1) || !u32(nameIndex + 2)))
+                            bad("coverage constructor needs a declaration and constant weight");
                         if (layout.merged) {
                             const auto flags = u32(nameIndex + 3);
                             if (flags != 1 && flags != 3)
@@ -3537,12 +3547,11 @@ private:
                             bad("coverage definition needs a group name and whole item records");
                             break;
                         }
-                        std::vector<std::uint32_t> regularBins;
+                        std::vector<std::optional<std::uint32_t>> regularBins;
                         std::uint64_t totalBins = 0;
-                        bool weighted = false;
                         for (std::size_t i = first; i < ops.size(); i += layout.itemSize) {
-                            if (layout.merged && !u32(i + 9).value_or(0))
-                                bad("merged coverage needs a positive item type weight");
+                            if (layout.merged && !u32(i + 9))
+                                bad("merged coverage needs a constant item type weight");
                             if (ops[i].kind != Operand::Kind::Text)
                                 bad("missing coverage item label");
                             std::array<std::uint32_t, 8> fields{};
@@ -3557,20 +3566,20 @@ private:
                                 fields;
                             if (file >= d_.sources.size() || !line || !column || !threshold)
                                 bad("invalid coverage item location or threshold");
-                            weighted = weighted || weight != 0;
-                            if (left == UINT32_MAX && right == UINT32_MAX && bins > 0)
+                            if (left == UINT32_MAX && right == UINT32_MAX)
                                 totalBins += bins;
                             else if (left < regularBins.size() && right < regularBins.size() &&
                                      left != right && regularBins[left] && regularBins[right] &&
                                      bins == 0)
-                                totalBins += std::uint64_t{regularBins[left]} * regularBins[right];
+                                totalBins +=
+                                    std::uint64_t{*regularBins[left]} * *regularBins[right];
                             else
                                 bad("invalid coverage bins or cross targets");
                             if (totalBins > UINT32_MAX)
                                 bad("coverage definition exceeds bin limit");
-                            regularBins.push_back(bins);
+                            regularBins.push_back(left == UINT32_MAX ? std::optional{bins}
+                                                                     : std::nullopt);
                         }
-                        if (!weighted) bad("coverage definition needs a positive item weight");
                     } else if (name == "$coverage.type_percent" || name == "$coverage.type_count") {
                         const bool count = name == "$coverage.type_count";
                         if (ops.size() != (count ? 4U : 3U) || !u32(1) || !u32(2) ||
@@ -3592,6 +3601,16 @@ private:
                             if (!val(i++, u2(1))) bad("coverage sample needs a guard");
                             for (std::size_t j = 0; j < *count; ++j)
                                 if (!val(i++, u2(1))) bad("coverage bin match needs one bit");
+                            while (i < ops.size() && ops[i].kind == Operand::Kind::Text) {
+                                if (ops.size() - i < 3 || ops[i].text != "illegal" ||
+                                    ops[i + 1].kind != Operand::Kind::Text ||
+                                    ops[i + 1].text.empty() || !val(i + 2, u2(1))) {
+                                    bad("invalid illegal bin name or match bit");
+                                    i = ops.size();
+                                    break;
+                                }
+                                i += 3;
+                            }
                         }
                     } else if (name == "$coverage.owner") {
                         if (ops.size() != 2 || !isClass(in.type))
