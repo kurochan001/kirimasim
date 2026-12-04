@@ -4,6 +4,7 @@
     // Tokens keep C pointer identity local to this simulation (RUNTIME_ABI 9.6).
     std::vector<void*> dpiHandles_{nullptr};
     bool dpiScopesInitialized_ = false;
+    bool hasDpiTaskExport_ = false;
     using DpiExportKey = std::pair<std::string_view, std::string_view>;
     std::map<DpiExportKey, sir::SubroutineId> dpiExports_;
     std::uint64_t dpiHandle(void* ptr) {
@@ -204,6 +205,45 @@
         return returned;
     }
 
+    // The C ABI runs on the foreign stack. Dispatch each SV export on the
+    // scheduler stack, including when another import is nested in its body.
+    struct ForeignTaskCall {
+        const DpiFunction& function;
+        std::span<DpiValue> arguments;
+        DpiValue result{};
+        std::exception_ptr error{};
+        static void run(void* opaque) noexcept {
+            auto& call = *static_cast<ForeignTaskCall*>(opaque);
+            try {
+                call.result = call.function.call(call.arguments);
+            } catch (...) {
+                call.error = std::current_exception();
+            }
+        }
+    };
+
+    bool callForeignTask(DpiActivation& activation, const InstrInfo& info, const char* file,
+                         std::span<DpiValue> args, DpiValue& result) {
+        ForeignTaskCall call{*info.dpi, args};
+        const auto line = activation.site.loc.line;
+        auto fiber = kernel::DpiTask::create(context_, info.dpiScope, file, line,
+                                             ForeignTaskCall::run, &call);
+        if (!fiber) {
+            sched_.outOfMemory();
+            return false;
+        }
+        std::uint64_t reply = 0;
+        while (fiber->resume(reply)) {
+            const auto& request = fiber->request();
+            kernel::DpiScopes::Entry entry(context_, request.scope, file, line,
+                                           &activation, invokeDpiExport);
+            reply = invokeDpiExport(&activation, request.name, request.signature, request.arguments);
+        }
+        if (call.error) std::rethrow_exception(call.error);
+        result = call.result;
+        return !activation.failed;
+    }
+
     bool dpiCall(Frame& frame, const sir::Process& p, const sir::Instr& in, const InstrInfo& info,
                  std::uint64_t& steps) {
         const auto& ops = in.operands;
@@ -277,10 +317,15 @@
         const char* file = info.dpiScope && in.loc.file < d_.sources.size()
                                ? d_.sources[in.loc.file].c_str() : nullptr;
         DpiActivation activation{*this, frame, p, in, steps, info.dpiScope != nullptr, task};
-        kernel::DpiScopes::Entry entry(context_, info.dpiScope, file, in.loc.line,
-                                       &activation, invokeDpiExport);
-        const DpiValue result = info.dpi->call(args);
-        if (activation.failed) return false;
+        DpiValue result;
+        if (task && info.dpiScope && hasDpiTaskExport_ && kernel::DpiTask::supported()) {
+            if (!callForeignTask(activation, info, file, args, result)) return false;
+        } else {
+            kernel::DpiScopes::Entry entry(context_, info.dpiScope, file, in.loc.line,
+                                           &activation, invokeDpiExport);
+            result = info.dpi->call(args);
+            if (activation.failed) return false;
+        }
         if (task && result.bits != 0) {
             context_.report(KIRIMA_REPORT_FATAL, 1,
                             reportSite(in.loc, d_.instance(instanceOf(p)).scopeName),

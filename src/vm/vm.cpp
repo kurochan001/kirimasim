@@ -25,6 +25,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <exception>
 #include <limits>
 #include <map>
 #include <memory>
@@ -44,6 +45,7 @@
 #include "kirimasim/kernel/c_vector.h"
 #include "kirimasim/kernel/disable_plan.h"
 #include "kirimasim/kernel/dpi_array.h"
+#include "kirimasim/kernel/dpi_task.h"
 #include "kirimasim/kernel/dump.h"
 #include "kirimasim/kernel/execution.h"
 #include "kirimasim/kernel/files.h"
@@ -2125,6 +2127,7 @@ private:
                         const auto& sub = d_.subroutines[i];
                         if (!sub.dpiExport.empty()) {
                             scopes.declare(sub.dpiScope);
+                            hasDpiTaskExport_ |= sub.kind == sir::SubroutineKind::Task;
                             dpiExports_.emplace(DpiExportKey{sub.dpiScope, sub.dpiExport},
                                                 sir::SubroutineId{i});
                         }
