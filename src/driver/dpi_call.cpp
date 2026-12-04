@@ -148,6 +148,8 @@ const vm::DpiFunction* DpiCalls::bind(std::string_view name, std::string_view si
         if (void* address = libraries_.find(it->first.first.c_str())) {
             auto call = std::make_unique<NativeCall>(address, signature);
             if (call->prepare()) it->second = std::move(call);
+        } else if (uvm_) {
+            it->second = uvm_->bind(name, signature);
         }
     }
     return it->second.get();

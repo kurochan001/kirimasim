@@ -97,7 +97,8 @@ void printUsage(std::FILE* out) {
                "options: -f <file>, -I<dir>, -I <dir>, -D<name>[=<value>], -D <name>[=<value>],\n"
                "         -y<dir>, -y <dir>, --libdir=<dir>, +incdir+<dir>,\n"
                "         +define+<name>[=<value>], +libext+<ext>, --top=<name>,\n"
-               "         --vpi=<file>, -sv_root <directory>, -sv_lib <stem>, -sv_liblist <file>,\n"
+               "         --uvm-dpi, --vpi=<file>, -sv_root <directory>, -sv_lib <stem>, "
+               "-sv_liblist <file>,\n"
                "         -W<name>, -Wno-<name>, -Werror[=<name>], --compat=default|vcs|all,\n"
                "         --max-hierarchy-depth=<n>, --max-generate-steps=<n>,\n"
                "         --max-constexpr-depth=<n>, --max-constexpr-steps=<n>,\n"
@@ -143,6 +144,7 @@ enum class IncompletePolicy { Ignore, Warn, Fail };
 
 struct Options {
     std::string command;  // "" (compile and run) or "parse"
+    bool uvmDpi = false;
     std::vector<std::string> vpiFiles;
     std::vector<kirimasim::driver::DpiLibrarySource> dpiFiles;
     std::vector<std::string> slangArgs;  // files and options handed to slang
@@ -226,6 +228,15 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
     o.original.assign(argv + 1, argv + argc);
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg = argv[i];
+        if (arg == "--uvm-dpi") {
+#ifdef KIRIMASIM_WITH_DPI
+            o.uvmDpi = true;
+            continue;
+#else
+            report.error("--uvm-dpi requires a DPI-enabled build");
+            return kExitInputError;
+#endif
+        }
         if (arg == "--run-args") {
             for (++i; i < argc; ++i) {
                 const std::string_view value(argv[i]);
@@ -651,7 +662,7 @@ foreignDeclarations(kirimasim::kernel::Context& context) {
 }
 void configureVpi(kirimasim::kernel::Context& context, const Options& o, int precision,
                   bool reflected = false) {
-    if (o.vpiFiles.empty() && o.dpiFiles.empty()) return;
+    if (o.vpiFiles.empty() && o.dpiFiles.empty() && !o.uvmDpi) return;
     std::vector<std::string> argv{"kirimasim"};
     argv.insert(argv.end(), o.original.begin(), o.original.end());
     context.vpi().configure(std::move(argv), versionText(), precision,
@@ -969,7 +980,7 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
     context.scheduler().setLimits(limits);
     kirimasim::vm::RunOptions run;
 #ifdef KIRIMASIM_WITH_DPI
-    kirimasim::driver::DpiCalls imports(dpi);
+    kirimasim::driver::DpiCalls imports(dpi, o.uvmDpi);
     run.dpi = &imports;
 #endif
     std::vector<kirimasim::vm::ProcessTierCounts> tierCounts;

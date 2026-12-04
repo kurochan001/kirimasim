@@ -45,7 +45,7 @@ endif()
 
 # libffi is private to the driver. The VM sees only the call interface.
 if(KIRIMASIM_WITH_DPI)
-    target_sources(kirimasim PRIVATE dpi_call.cpp)
+    target_sources(kirimasim PRIVATE dpi_call.cpp uvm_dpi.cpp uvm_hdl.cpp)
     target_link_libraries(kirimasim PRIVATE kirimasim_ffi)
     target_compile_definitions(kirimasim PRIVATE KIRIMASIM_WITH_DPI=1)
 endif()

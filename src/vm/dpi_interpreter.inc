@@ -83,7 +83,8 @@
             }
             if (code == 'B' || code == 'L') {
                 const auto copy = dir == 'o' ? std::vector<W4>{} : chunks(op);
-                args[i].handle = vectors[i].prepare(code, typeOf(op).width, copy);
+                args[i].width = typeOf(op).width;
+                args[i].handle = vectors[i].prepare(code, args[i].width, copy);
                 continue;
             }
             if (dir == 'o') continue;

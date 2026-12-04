@@ -13,6 +13,7 @@ struct DpiValue {
     std::uint64_t bits = 0;
     const char* text = nullptr;
     void* handle = nullptr;
+    std::uint32_t width = 0;  ///< Packed vector width when handle points to its canonical words.
 };
 
 class DpiFunction {

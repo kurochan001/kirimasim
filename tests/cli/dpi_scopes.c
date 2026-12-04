@@ -81,3 +81,5 @@ int check_signal(const char* path, int previous, int next) {
     vpi_put_value(object, &value, NULL, vpiReleaseFlag);
     return ok && !vpi_chk_error(NULL) ? 0 : 5;
 }
+
+const char* uvm_dpi_get_tool_name_c(void) { return "external provider"; }
