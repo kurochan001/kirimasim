@@ -143,7 +143,9 @@ private:
     void* address_;
     std::string signature_;
     std::vector<ffi_type*> types_;
-    mutable ffi_cif cif_{};  // ffi_call accepts a non-const prepared interface.
+    // ffi_call accepts a non-const prepared interface. Its ABI is named, as
+    // the enumeration of Linux's libffi has no zero value.
+    mutable ffi_cif cif_{.abi = FFI_DEFAULT_ABI};
 };
 }  // namespace
 
