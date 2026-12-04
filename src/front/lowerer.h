@@ -748,7 +748,10 @@ public:
         const ast::Symbol* symbol = nullptr;
         const ast::Expression* expression = nullptr;
         const ast::Expression* guard = nullptr;
-        using Range = std::pair<slang::SVInt, slang::SVInt>;
+        struct Range {
+            slang::SVInt low, high;
+            bool wildcard = false;
+        };
         std::vector<std::vector<Range>> bins;
         std::uint32_t threshold = 1, weight = 1, typeWeight = 1;
         std::uint32_t left = UINT32_MAX, right = UINT32_MAX;

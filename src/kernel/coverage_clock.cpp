@@ -138,6 +138,8 @@ void Scheduler::sampleCoverageClocks(std::span<const Coverage::Handle> clocks) {
                     for (std::uint32_t b = 0; b < item.bins.size(); ++b) {
                         if (std::any_of(item.bins[b].begin(), item.bins[b].end(),
                                         [&](const auto& range) {
+                                            if (range.first.b)
+                                                return weq4(input, range.first).a != 0;
                                             return ordered(range.first, input) &&
                                                    ordered(input, range.second);
                                         }))

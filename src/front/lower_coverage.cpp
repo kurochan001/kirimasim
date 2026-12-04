@@ -9,6 +9,80 @@
 #include <unordered_set>
 
 namespace kirimasim::front {
+namespace {
+using slang::SVInt;
+
+// Preserve the correlation between copies of a signed wildcard sign bit
+// when widening. A wildcard in the source chooses one bit before the cast.
+std::vector<SVInt> wildcardPatterns(SVInt value, slang::bitwidth_t width, bool isSigned,
+                                    bool unbased, bool& excluded) {
+    const auto bits = value.getBitWidth();
+    if (unbased) {
+        SVInt pattern(width, 0, isSigned);
+        pattern.setAllX();
+        return {std::move(pattern)};
+    }
+    const auto constrain = [&](SVInt& pattern, std::uint32_t bit, bool required) {
+        const auto i = static_cast<std::int32_t>(bit);
+        const auto current = pattern[i];
+        if (current.isUnknown()) {
+            pattern.set(i, i, SVInt(slang::logic_t(required)));
+            return true;
+        }
+        return bool(current) == required;
+    };
+    if (value.isSigned() && !isSigned) {
+        const auto sign = value[static_cast<std::int32_t>(bits - 1)];
+        excluded = sign.isUnknown() || bool(sign);
+        if (!constrain(value, bits - 1, false)) return {};
+    }
+    std::vector<SVInt> patterns;
+    const bool signedCast = value.isSigned() && isSigned;
+    const auto signBit = std::min(bits, width) - 1;
+    const bool split = signedCast && bits != width;
+    for (unsigned sign = 0; sign <= unsigned(split); ++sign) {
+        auto pattern = value;
+        if (split && !constrain(pattern, signBit, sign != 0)) continue;
+        // Equality after a narrow cast extends its result back to the
+        // original width, signed only if both operands are signed (19.5.7).
+        bool fits = true;
+        for (auto bit = width; bit < bits; ++bit) {
+            if (pattern[static_cast<std::int32_t>(bit)].isUnknown()) excluded = true;
+            if (!constrain(pattern, bit, signedCast && sign)) {
+                excluded = true;
+                fits = false;
+                break;
+            }
+        }
+        if (fits) {
+            auto converted = pattern.resize(width);
+            converted.setSigned(isSigned);
+            patterns.push_back(std::move(converted));
+        }
+    }
+    return patterns;
+}
+// Expand arrays in binary order. A scalar bin retains its mask irrespective
+// of how many values it represents.
+template <typename Append> bool expandWildcardMembers(const SVInt& pattern, const Append& append) {
+    std::vector<std::int32_t> positions;
+    for (std::uint32_t i = 0; i < pattern.getBitWidth(); ++i) {
+        const auto bit = static_cast<std::int32_t>(i);
+        if (pattern[bit].isUnknown()) positions.push_back(bit);
+    }
+    if (positions.size() > 16) return false;
+    auto value = pattern;
+    value.flattenUnknowns();
+    const auto count = std::uint32_t{1} << positions.size();
+    for (std::uint32_t index = 0; index < count; ++index) {
+        for (std::size_t j = 0; j < positions.size(); ++j)
+            value.set(positions[j], positions[j], SVInt(slang::logic_t((index >> j) & 1)));
+        append(value);
+    }
+    return true;
+}
+}  // namespace
+
 void Lowerer::automaticCoverageBins(CoveragePoint& point, const ast::CoverpointSymbol& symbol,
                                     std::uint32_t maximum) {
     constexpr std::uint32_t limit = 65536;
@@ -124,11 +198,13 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
             item.guard = cp.getIffExpr();
             if (!cp.getType().isIntegral()) unsupported(cp.location, "nonintegral coverpoint");
             options(&item, cp.options, pointMax);
+            bool declaredBins = false;
             for (const auto& bin : cp.membersOfType<ast::CoverageBinSymbol>()) {
-                if (bin.binsKind != ast::CoverageBinSymbol::Bins || bin.isWildcard ||
-                    bin.isDefault || bin.getWithExpr() || bin.getSetCoverageExpr() ||
-                    bin.getIffExpr() || !bin.getTransList().empty() || bin.getValues().empty())
+                if (bin.binsKind != ast::CoverageBinSymbol::Bins || bin.isDefault ||
+                    bin.getWithExpr() || bin.getSetCoverageExpr() || bin.getIffExpr() ||
+                    !bin.getTransList().empty() || bin.getValues().empty())
                     unsupported(bin.location, "this coverage bin form");
+                declaredBins = true;
                 std::vector<CoveragePoint::Range> ranges;
                 std::vector<slang::SVInt> members;
                 // kirimasim: unordered-ok Used only to test membership.
@@ -141,10 +217,41 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                                     "coverage bin with an X or Z definition");
                     return value;
                 };
+                const auto appendMember = [&](const SVInt& value) {
+                    if (!size && !unique.insert(value).second) return;
+                    if (members.size() == 65536)
+                        unsupported(bin.location, "large coverage bin array");
+                    members.push_back(value);
+                };
                 for (const auto* entry : bin.getValues()) {
                     const auto* range = entry->as_if<ast::ValueRangeExpression>();
                     if (range && range->rangeKind != ast::ValueRangeKind::Simple)
                         unsupported(bin.location, "coverage tolerance range");
+                    if (bin.isWildcard && !range) {
+                        const auto& original = entry->unwrapImplicitConversions();
+                        const bool unbased =
+                            original.kind == ast::ExpressionKind::UnbasedUnsizedIntegerLiteral;
+                        auto raw = integer(original);
+                        if (unbased && !raw.hasUnknown()) raw = integer(*entry);
+                        bool excluded = false;
+                        const auto& type = cp.getType();
+                        const bool hasUnknown = raw.hasUnknown();
+                        const auto patterns =
+                            wildcardPatterns(std::move(raw), type.getBitWidth(), type.isSigned(),
+                                             unbased && hasUnknown, excluded);
+                        if (excluded)
+                            warning(bin.location,
+                                    "wildcard bin values outside the coverpoint type");
+                        for (const auto& pattern : patterns) {
+                            if (!bin.isArray) {
+                                ranges.emplace_back(pattern, pattern, pattern.hasUnknown());
+                                continue;
+                            }
+                            if (!expandWildcardMembers(pattern, appendMember))
+                                unsupported(bin.location, "large coverage bin array");
+                        }
+                        continue;
+                    }
                     auto lo = bound(range ? range->left() : *entry);
                     auto hi = range ? bound(range->right()) : lo;
                     if (range && (lo.hasUnknown() || hi.hasUnknown() || bool(hi < lo)))
@@ -156,23 +263,22 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                     for (auto value = lo;; ++value) {
                         // An open array has one bin per distinct value. A fixed
                         // bin array partitions the declared list with duplicates.
-                        if (size || unique.insert(value).second) {
-                            if (members.size() >= 65536)
-                                unsupported(bin.location, "large coverage bin array");
-                            members.push_back(value);
-                        }
+                        appendMember(value);
                         if (exactlyEqual(value, hi)) break;
                     }
                 }
                 if (!bin.isArray) {
-                    item.bins.push_back(std::move(ranges));
+                    if (!ranges.empty()) item.bins.push_back(std::move(ranges));
                 } else if (!size) {
                     for (const auto& v : members)
                         item.bins.push_back({{v, v}});
                 } else {
-                    const auto count = number(*size);
-                    if (count == 0 || count > members.size())
-                        unsupported(bin.location, "empty fixed-size coverage bins");
+                    const auto requested = number(*size);
+                    if (requested == 0) unsupported(bin.location, "zero-sized coverage bin array");
+                    // When the declaration has trailing empty bins they do not
+                    // contribute to coverage (19.5.1, 19.11.1).
+                    const auto count = std::min<std::uint64_t>(requested, members.size());
+                    if (count == 0) continue;
                     const auto per = members.size() / count;
                     for (std::size_t i = 0; i < count; ++i) {
                         auto& values = item.bins.emplace_back();
@@ -182,7 +288,9 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                     }
                 }
             }
-            if (item.bins.empty()) automaticCoverageBins(item, cp, pointMax);
+            if (!declaredBins) automaticCoverageBins(item, cp, pointMax);
+            if (item.bins.empty())
+                unsupported(cp.location, "coverpoint with no remaining regular values");
         } else if (symbol.kind == ast::SymbolKind::CoverCross) {
             const auto& cross = symbol.as<ast::CoverCrossSymbol>();
             if (cross.targets.size() != 2) unsupported(cross.location, "cross of this arity");
@@ -275,7 +383,13 @@ Val Lowerer::lowerCoverageNew(const ast::NewCovergroupExpression& e) {
         for (const auto& bin : item.bins) {
             const auto type = typeOf(*item.expression->type, sl);
             watch.push_back(constant(sir::u2(32), bin.size()).op);
-            for (const auto& [lo, hi] : bin) {
+            for (const auto& [lo, hi, wildcard] : bin) {
+                if (wildcard) {
+                    watch.push_back(sir::Operand::str("wildcard"));
+                    watch.push_back(
+                        constantFrom(slang::ConstantValue(lo), sir::u4(type.width), sl).op);
+                    continue;
+                }
                 watch.push_back(constantFrom(slang::ConstantValue(lo), type, sl).op);
                 watch.push_back(constantFrom(slang::ConstantValue(hi), type, sl).op);
             }
@@ -409,9 +523,21 @@ std::optional<Val> Lowerer::lowerCoverageMethod(const ast::CallExpression& call)
             matches.push_back(sir::Operand::block(join, n));
         }
         const auto value = lowerExpr(*item.expression);
+        std::optional<Val> known;
         for (const auto& bin : item.bins) {
             auto hit = constant(sir::u2(1), 0);
-            for (const auto& [lo, hi] : bin) {
+            for (const auto& [lo, hi, wildcard] : bin) {
+                if (wildcard) {
+                    if (!known)
+                        known = compareValues(sir::Op::Ceq, value,
+                                              coerce(value, sir::u2(value.type.width), sl), sl);
+                    const auto pattern =
+                        constantFrom(slang::ConstantValue(lo), sir::u4(value.type.width), sl);
+                    const auto matchesPattern = compareValues(sir::Op::Weq, value, pattern, sl);
+                    const auto match = bitOp(sir::Op::And, *known, matchesPattern, sl);
+                    hit = bitOp(sir::Op::Or, hit, match, sl);
+                    continue;
+                }
                 const auto lower = constantFrom(slang::ConstantValue(lo), value.type, sl);
                 const auto match =
                     exactlyEqual(lo, hi)

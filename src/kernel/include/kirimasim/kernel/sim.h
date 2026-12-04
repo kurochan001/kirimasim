@@ -230,6 +230,8 @@ struct CoverageRead {
 };
 struct ClockedCoverageItem {
     CoverageRead guard, subject;
+    // Known endpoints form an inclusive interval. A repeated four-state
+    // value with unknown bits denotes a wildcard singleton.
     using Range = std::pair<W4, W4>;
     std::vector<std::vector<Range>> bins;
 };

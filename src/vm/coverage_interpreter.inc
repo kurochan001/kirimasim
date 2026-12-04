@@ -113,7 +113,11 @@ bool coverageCall(const sir::Process& process, const sir::Instr& in, SysTask tas
                     auto& bin = item.bins.emplace_back();
                     const auto ranges = arg(i++);
                     for (std::uint32_t r = 0; r < ranges; ++r) {
-                        bin.emplace_back(value(ops[i]), value(ops[i + 1]));
+                        const auto right = value(ops[i + 1]);
+                        if (ops[i].kind == sir::Operand::Kind::Text)
+                            bin.emplace_back(right, right);
+                        else
+                            bin.emplace_back(value(ops[i]), right);
                         i += 2;
                     }
                 }

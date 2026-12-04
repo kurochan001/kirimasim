@@ -1716,6 +1716,13 @@ private:
                 for (std::uint32_t r = 0; r < *ranges; ++r) {
                     const auto& left = ops[cur++];
                     const auto& right = ops[cur++];
+                    if (left.kind == Operand::Kind::Text && left.text == "wildcard") {
+                        if (right.kind != Operand::Kind::Const ||
+                            binding(right) != u4(subject.width))
+                            return "clocked wildcard bin requires a four-state pattern of the "
+                                   "subject width";
+                        continue;
+                    }
                     const auto lo = constIndex(left);
                     const auto hi = constIndex(right);
                     if (!lo || !hi || binding(left) != subject || binding(right) != subject)
