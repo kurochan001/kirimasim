@@ -294,7 +294,7 @@ endmodule
 TEST(RandomFront, OutOfSliceConstructsAreReportedOnlyWhereRandomizationIsReached) {
     auto unused = compile(R"(
 class never;
-  randc bit [3:0] k;
+  randc bit [8:0] k;
   rand real r;
   constraint f { k < get(); }
   function int get(); return 4; endfunction
@@ -307,7 +307,7 @@ endmodule
     EXPECT_TRUE(unused.success) << unused.diagnostics;
     auto used = compile(R"(
 class item;
-  randc bit [3:0] k;
+  randc bit [8:0] k;
   rand bit [3:0] a;
   constraint f { a < get(); }
   function int get(); return 4; endfunction
@@ -318,8 +318,9 @@ module top;
 endmodule
 )");
     EXPECT_FALSE(used.success);
-    EXPECT_NE(used.diagnostics.find(":3:19: error: unsupported: randc variable (not implemented "
-                                    "yet) [kirima-constraint-unsupported]"),
+    EXPECT_NE(used.diagnostics.find(":3:19: error: unsupported: randc variable outside the "
+                                    "scalar eight-bit limit (not implemented yet) "
+                                    "[kirima-constraint-unsupported]"),
               std::string::npos)
         << used.diagnostics;
     EXPECT_NE(used.diagnostics.find(":5:22: error: unsupported: a function call in a constraint"),
