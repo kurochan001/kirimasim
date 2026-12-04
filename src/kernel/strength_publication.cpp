@@ -76,9 +76,12 @@ StrengthPublication Scheduler::publishStrengths(std::span<const StrengthUpdate> 
         lateChanges_.reserve(lateChanges_.size() + notices.size());
         storage.commit(plan);
         committed = true;
-        for (const auto& element : plan.elements)
-            if (element.before != element.after && hasCoverageClock(element.slot))
+        for (const auto& element : plan.elements) {
+            if (element.before == element.after) continue;
+            if (hasPropertyInput(element.slot)) propertyInputChanged(element.slot);
+            if (hasCoverageClock(element.slot))
                 sampleCoverageClocks(coverageSlotClocks_[element.slot.index()]);
+        }
         for (const auto& part : plan.parts) {
             if (!part.valueChanged) continue;
             const auto& element = plan.elements[part.element];

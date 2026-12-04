@@ -3111,6 +3111,7 @@ void Lowerer::lowerProcedure(const ast::ProceduralBlockSymbol& pb, const std::st
             }
             case ast::ProceduralBlockKind::Always:
             case ast::ProceduralBlockKind::AlwaysFF: {
+                if (b_.fromAssertion && lowerConcurrentModule(bodyStmt)) break;
                 const bool ff = pb.procedureKind == ast::ProceduralBlockKind::AlwaysFF;
                 // A leading event control on fixed signals followed by a
                 // statement that never waits: ff-plain (or ff), with the

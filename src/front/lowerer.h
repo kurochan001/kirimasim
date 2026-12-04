@@ -484,6 +484,9 @@ public:
     /// randcase (18.16, SYSTEM_TASKS.md 13.3).
     void lowerRandCase(const ast::RandCaseStatement& s);
     Val lowerSampled(const ast::CallExpression& call);
+    bool lowerConcurrentModule(const ast::Statement& body);
+    sir::Operand propertyAction(const ast::Statement* action, bool defaultFailure,
+                                slang::SourceLocation sl);
     const sir::SampledInput& sampledInput(const ast::ValueSymbol& source,
                                           const std::optional<sir::SampleClock>& clock,
                                           slang::SourceLocation sl);
@@ -1560,6 +1563,8 @@ private:
         std::map<const ast::Expression*, std::pair<sir::SlotId, sir::SlotId>> bindings;
         bool previous = false;
     };
+    void bindSampleReads(const ast::Expression&, const std::optional<sir::SampleClock>&,
+                         SampleReads*, bool property = false);
     const SampleReads* sampleReads_ = nullptr;
     std::vector<Val> queueLast_;  ///< The current queue selector's $ value.
     const ast::RootSymbol* root_ = nullptr;

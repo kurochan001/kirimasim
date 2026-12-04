@@ -1,0 +1,68 @@
+// Copyright (c) 2026 The kirimasim Authors
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+#pragma once
+
+#include "kirimasim/sir/design.h"
+
+namespace kirimasim::sir {
+// Side-effect-free operations on static packed storage and integral values.
+inline bool staticIntegralConditionOp(Op op) {
+    switch (op) {
+        case Op::Load:
+        case Op::LoadElem:
+        case Op::Neg:
+        case Op::Add:
+        case Op::Sub:
+        case Op::Mul:
+        case Op::Div:
+        case Op::Mod:
+        case Op::Pow:
+        case Op::Lt:
+        case Op::Le:
+        case Op::Gt:
+        case Op::Ge:
+        case Op::Eq:
+        case Op::Ne:
+        case Op::Ceq:
+        case Op::Cne:
+        case Op::Weq:
+        case Op::Wne:
+        case Op::Lnot:
+        case Op::Land:
+        case Op::Lor:
+        case Op::Limp:
+        case Op::Leqv:
+        case Op::Truth:
+        case Op::And:
+        case Op::Or:
+        case Op::Xor:
+        case Op::Xnor:
+        case Op::Not:
+        case Op::Rand:
+        case Op::Rnand:
+        case Op::Ror:
+        case Op::Rnor:
+        case Op::Rxor:
+        case Op::Rxnor:
+        case Op::Shl:
+        case Op::Shr:
+        case Op::Ashr:
+        case Op::Select:
+        case Op::Bitsel:
+        case Op::Partsel:
+        case Op::IdxPartsel:
+        case Op::Concat:
+        case Op::Repl:
+        case Op::Zext:
+        case Op::Sext:
+        case Op::Trunc:
+        case Op::To2:
+        case Op::To4:
+        case Op::CondX:
+        case Op::Br:
+        case Op::BrIf:
+        case Op::Ret: return true;
+        default: return false;
+    }
+}
+}  // namespace kirimasim::sir

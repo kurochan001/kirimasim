@@ -64,6 +64,7 @@
 #include "kirimasim/sir/monitor_reads.h"
 #include "kirimasim/sir/pattern.h"
 #include "kirimasim/sir/process_policy.h"
+#include "kirimasim/sir/static_condition.h"
 #include "kirimasim/sir/strength.h"
 #include "kirimasim/sir/systasks.h"
 #include "kirimasim/sir/timescale.h"
@@ -667,6 +668,8 @@ public:
     }
 
     ~Interpreter() {
+        for (const auto& property : propertyBindings_)
+            if (property.id) sched_.removeProperty(*property.id);
         for (const auto handle : coverageWatches_)
             sched_.removeCoverageClock(handle);
         if (hooksInstalled_) {
@@ -1034,6 +1037,13 @@ public:
                 case Reg::Reactive:
                     f.kernelId = sched_.addProcess(fn, &f, kernel::Group::Reactive);
                     break;
+            }
+            if (proc.kind == sir::ProcessKind::Initial && !proc.blocks[0].instrs.empty() &&
+                info_[p][0][0].task == SysTask::AssertProperty &&
+                proc.blocks[0].instrs[0].op == Op::Syscall) {
+                if (!bindProperty(f, proc.blocks[0].instrs[0]))
+                    return {kernel::EndReason::Internal, "concurrent property registration failed"};
+                continue;
             }
             if (waiting) bindWaitingCaller(f, *waiting);
             if (!options_.islands.empty()) sched_.bindPreparedWait(f.kernelId, triggerWaits_[p]);
@@ -1428,6 +1438,12 @@ private:
     std::map<const sir::Instr*, CoverageConstructor> coverageSites_;
     std::map<kernel::Coverage::Handle, kernel::ObjectPin> coverageOwners_;
     std::vector<kernel::Coverage::Handle> coverageWatches_;
+    struct PropertyRuntime {
+        Frame* frame;
+        const sir::Instr* descriptor;
+        std::optional<std::uint32_t> id;
+    };
+    std::deque<PropertyRuntime> propertyBindings_;
     detail::NativeCheck* nativeCheck_ = nullptr;
     std::unique_ptr<detail::NativeCheck> idleNativeCheck_;
     std::vector<detail::NativeCheck::Budget> nativeBudgets_;
@@ -1490,11 +1506,49 @@ private:
         counters_.watchVariableSites(&siteBinding_.generation);
     }
 
+    // Property predicates have already registered their sampled and disable
+    // inputs. A property action can be transparent to this island only when
+    // its statically named storage is disjoint from the intermediate slots.
+    bool propertyRoutinesAllowFusion(const std::vector<bool>& intermediate) const {
+        if (d_.subroutines.empty()) return true;
+        std::vector<bool> seen(d_.subroutines.size());
+        for (const auto& binding : propertyBindings_) {
+            const auto& ops = binding.descriptor->operands;
+            for (std::size_t i = 5; i < ops.size(); ++i) {
+                const auto& ref = ops[i];
+                if (ref.kind != Operand::Kind::Subroutine) continue;
+                seen[ref.id] = true;
+                if (i != 6 && i != 7) continue;
+                for (const auto& block : d_.subroutines[ref.id].blocks) {
+                    for (const auto& ins : block.instrs) {
+                        // The implicit failure action reports a fixed message.
+                        if (ins.op == Op::Syscall && !ins.operands.empty() &&
+                            ins.operands.front().text == "$error" &&
+                            ins.errorOrigin == sir::ErrorOrigin::DefaultAssertion &&
+                            std::ranges::all_of(ins.operands, [](const auto& arg) {
+                                return arg.kind == Operand::Kind::Text;
+                            }))
+                            continue;
+                        if (ins.op != Op::Store && !sir::staticIntegralConditionOp(ins.op))
+                            return false;
+                        for (const auto& arg : ins.operands) {
+                            if (arg.kind == Operand::Kind::Slot &&
+                                intermediate[sir::physicalSlot(d_, arg.asSlot()).index()])
+                                return false;
+                        }
+                    }
+                }
+            }
+        }
+        // Keep the existing restrictions for ordinary subroutines.
+        return std::ranges::find(seen, false) == seen.end();
+    }
+
     void prepareCombGroup() {
         const auto& rows = options_.islands;
         if (rows.size() < 2 || rows.size() > 64 || !rows.front().native || vpi_.enabled() ||
             options_.waveGlitches || d_.foreignReflection || !d_.foreignObjects.empty() ||
-            !d_.subroutines.empty() || !d_.strengthNodes.empty() || !d_.modulePaths.empty())
+            !d_.strengthNodes.empty() || !d_.modulePaths.empty())
             return;
         std::vector<kernel::Scheduler::CombMember> members;
         std::vector<bool> internalRead(d_.slots.size());
@@ -1533,7 +1587,7 @@ private:
                 }
             }
             for (const auto& t : row.triggers)
-                internalRead[t.range.slot.index()] = true;
+                internalRead[sir::physicalSlot(d_, t.range.slot).index()] = true;
             members.push_back({f.kernelId, kernelSlot(output),
                                options_.tierCheck ? nullptr : &evaluateComb, f.process.index(),
                                writeSites});
@@ -1543,9 +1597,10 @@ private:
         // body names them, including a wait installed later in the simulation.
         std::vector<bool> intermediate(d_.slots.size());
         for (const auto& row : rows) {
-            const auto s = d_.process(row.process).writes.front().slot.index();
-            intermediate[s] = internalRead[s];
+            const auto slot = sir::physicalSlot(d_, d_.process(row.process).writes.front().slot);
+            intermediate[slot.index()] = internalRead[slot.index()];
         }
+        if (!propertyRoutinesAllowFusion(intermediate)) return;
         for (const auto& proc : d_.processes) {
             if (proc.parent.kind != sir::Owner::Kind::None) return;
             if (proc.kind == sir::ProcessKind::Comb) continue;
@@ -1555,9 +1610,13 @@ private:
                 for (const auto& in : block.instrs) {
                     // Clock bindings take effect when the group is constructed.
                     // That registration changes the affected slot generations.
-                    if (in.op == Op::Syscall && in.operands[0].text == "$coverage.watch") continue;
+                    if (in.op == Op::Syscall && (in.operands[0].text == "$coverage.watch" ||
+                                                 in.operands[0].text == "$assert.property"))
+                        continue;
                     for (const auto& arg : in.operands)
-                        if (arg.kind == Operand::Kind::Slot && intermediate[arg.id]) return;
+                        if (arg.kind == Operand::Kind::Slot &&
+                            intermediate[sir::physicalSlot(d_, arg.asSlot()).index()])
+                            return;
                 }
         }
         // Ordinary resume services deferred frame releases before executing.
@@ -10767,6 +10826,7 @@ private:
 
 #include "vpi_interpreter.inc"
 
+#include "assertion_interpreter.inc"
 #include "coverage_interpreter.inc"
 
     bool syscall(Frame& f, const sir::Process& p, const sir::Instr& in, const InstrInfo& info) {
@@ -10777,6 +10837,9 @@ private:
         }
         const SysTask task = *info.task;
         switch (task) {
+            case SysTask::AssertProperty:
+                fail(p, "concurrent property descriptor executed outside setup");
+                return false;
             case SysTask::CoverageNew:
             case SysTask::CoverageOwner:
             case SysTask::CoverageActive:

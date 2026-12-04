@@ -28,6 +28,7 @@
 #include "kirimasim/sir/module_path.h"
 #include "kirimasim/sir/nba.h"
 #include "kirimasim/sir/pattern.h"
+#include "kirimasim/sir/static_condition.h"
 #include "kirimasim/sir/strength.h"
 #include "kirimasim/sir/systasks.h"
 #include "kirimasim/sir/text.h"
@@ -3425,6 +3426,67 @@ private:
                 if (ops.empty() || ops[0].kind != Operand::Kind::Text || ops[0].text.empty() ||
                     ops[0].text[0] != '$') {
                     bad("first operand must be the system task name");
+                } else if (ops[0].text == "$assert.property") {
+                    const auto* p = body.process;
+                    if (ops.size() < 9 || !p || p->kind != ProcessKind::Initial ||
+                        p->blocks.size() != 1 || p->blocks[0].instrs.size() != 2 ||
+                        &p->blocks[0].instrs[0] != &in || p->blocks[0].instrs[1].op != Op::Ret ||
+                        p->parent.kind != Owner::Kind::None) {
+                        bad("concurrent property needs a dedicated static initial process");
+                        break;
+                    }
+                    const auto word = [&](std::size_t i, std::string_view text) {
+                        return ops[i].kind == Operand::Kind::Text && ops[i].text == text;
+                    };
+                    const auto& clock = ops[1];
+                    if (clock.kind != Operand::Kind::Slot || clock.id >= d_.slots.size() ||
+                        clock.lsb || clock.width || clock.firstElem || clock.numElems ||
+                        !d_.slots[clock.id].dims.empty() || !isIntegral(ty(1)) ||
+                        ty(1).width != 1 || !word(2, "posedge"))
+                        bad("concurrent property needs a whole one-bit posedge clock");
+                    if ((!word(3, "cover") && !word(3, "assert")) ||
+                        (!word(4, "now") && !(word(4, "next") && ops.size() == 10)))
+                        bad("invalid concurrent property kind or timing");
+                    for (std::size_t i = 5; i < ops.size(); ++i) {
+                        if (i < 8 && word(i, "none")) continue;
+                        const auto& op = ops[i];
+                        if (op.kind != Operand::Kind::Subroutine ||
+                            op.id >= d_.subroutines.size()) {
+                            bad("concurrent property requires a declared guard or action");
+                            continue;
+                        }
+                        if (i != 6 && i != 7) {
+                            checkGuard(body, op, bad);
+                            for (const auto& block : d_.subroutines[op.id].blocks) {
+                                for (const auto& ins : block.instrs) {
+                                    const bool countBits =
+                                        ins.op == Op::Syscall && !ins.operands.empty() &&
+                                        ins.operands.front().kind == Operand::Kind::Text &&
+                                        ins.operands.front().text == "$countbits";
+                                    if (!staticIntegralConditionOp(ins.op) && !countBits)
+                                        bad("concurrent property guard must be a pure integral "
+                                            "expression");
+                                    if (i >= 8 && (ins.op == Op::Load || ins.op == Op::LoadElem) &&
+                                        (ins.operands.empty() ||
+                                         ins.operands[0].kind != Operand::Kind::Slot ||
+                                         std::ranges::none_of(
+                                             d_.sampledInputs, [&](const auto& sample) {
+                                                 return sample.current == ins.operands[0].asSlot();
+                                             })))
+                                        bad("concurrent property operand needs a Preponed sampled "
+                                            "input");
+                                }
+                            }
+                            continue;
+                        }
+                        const auto& fn = d_.subroutines[op.id];
+                        if (fn.kind != SubroutineKind::Function ||
+                            fn.frameOf.kind != Owner::Kind::None || fn.returnType != voidType() ||
+                            !fn.params.empty() || !fn.automatic ||
+                            fn.classRole != ClassRole::None || fn.mayWait ||
+                            fn.instance != p->instance || (i == 7 && word(3, "cover")))
+                            bad("invalid concurrent property action");
+                    }
                 } else if (ops[0].text.starts_with("$coverage.")) {
                     const auto name = ops[0].text;
                     const auto u32 = [&](std::size_t i) -> std::optional<std::uint32_t> {

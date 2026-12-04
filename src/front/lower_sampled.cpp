@@ -96,11 +96,9 @@ const sir::SampledInput& Lowerer::sampledInput(const ast::ValueSymbol& source,
     return design_.sampledInputs.back();
 }
 
-Val Lowerer::lowerSampled(const ast::CallExpression& call) {
-    const auto sl = call.sourceRange.start();
-    const auto& expression = *call.arguments()[0];
-    const auto clock = sampleClock(call);
-    SampleReads reads;
+void Lowerer::bindSampleReads(const ast::Expression& expression,
+                              const std::optional<sir::SampleClock>& clock, SampleReads* reads,
+                              bool property) {
     auto check = ast::makeVisitor([&](auto& v, const auto& node) {
         if constexpr (std::is_base_of_v<ast::Expression, std::remove_cvref_t<decltype(node)>>) {
             const ast::Expression& e = node;
@@ -120,8 +118,9 @@ Val Lowerer::lowerSampled(const ast::CallExpression& call) {
                          sym.kind != ast::SymbolKind::FormalArgument) ||
                         !inSlot(sym) || findFrameVar(sym))
                         unsupported(at, "sampled operand without static packed storage");
+                    if (!reads) break;
                     const auto& row = sampledInput(sym.template as<ast::ValueSymbol>(), clock, at);
-                    reads.bindings.emplace(
+                    reads->bindings.emplace(
                         &e, std::pair{row.current,
                                       row.clock ? row.clock->previous : sir::SlotId{sir::kNone}});
                     break;
@@ -135,6 +134,15 @@ Val Lowerer::lowerSampled(const ast::CallExpression& call) {
                     if (!constInt(range.left()) || !constInt(range.right()))
                         unsupported(at, "runtime selection in a sampled operand");
                     break;
+                }
+                case ast::ExpressionKind::Call: {
+                    const auto& called = e.template as<ast::CallExpression>();
+                    if (property && called.isSystemCall() &&
+                        (called.getSubroutineName() == "$isunknown" ||
+                         called.getSubroutineName() == "$onehot0" ||
+                         called.getSubroutineName() == "$onehot"))
+                        break;
+                    unsupported(at, "sampled operand of this form");
                 }
                 case ast::ExpressionKind::UnaryOp:
                     if (expressionHasSideEffects(e)) unsupported(at, "effectful sampled operand");
@@ -155,6 +163,14 @@ Val Lowerer::lowerSampled(const ast::CallExpression& call) {
         v.visitDefault(node);
     });
     expression.visit(check);
+}
+
+Val Lowerer::lowerSampled(const ast::CallExpression& call) {
+    const auto sl = call.sourceRange.start();
+    const auto& expression = *call.arguments()[0];
+    const auto clock = sampleClock(call);
+    SampleReads reads;
+    bindSampleReads(expression, clock, &reads);
     struct RestoreReads {
         const SampleReads*& context;
         const SampleReads* saved;

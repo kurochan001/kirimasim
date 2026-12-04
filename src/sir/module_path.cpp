@@ -2,73 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 #include "kirimasim/sir/module_path.h"
+#include "kirimasim/sir/static_condition.h"
 
 #include <algorithm>
 #include <set>
 #include <tuple>
 
 namespace kirimasim::sir {
-namespace {
-bool pathConditionOp(Op op) {
-    switch (op) {
-        case Op::Load:
-        case Op::LoadElem:
-        case Op::Neg:
-        case Op::Add:
-        case Op::Sub:
-        case Op::Mul:
-        case Op::Div:
-        case Op::Mod:
-        case Op::Pow:
-        case Op::Lt:
-        case Op::Le:
-        case Op::Gt:
-        case Op::Ge:
-        case Op::Eq:
-        case Op::Ne:
-        case Op::Ceq:
-        case Op::Cne:
-        case Op::Weq:
-        case Op::Wne:
-        case Op::Lnot:
-        case Op::Land:
-        case Op::Lor:
-        case Op::Limp:
-        case Op::Leqv:
-        case Op::Truth:
-        case Op::And:
-        case Op::Or:
-        case Op::Xor:
-        case Op::Xnor:
-        case Op::Not:
-        case Op::Rand:
-        case Op::Rnand:
-        case Op::Ror:
-        case Op::Rnor:
-        case Op::Rxor:
-        case Op::Rxnor:
-        case Op::Shl:
-        case Op::Shr:
-        case Op::Ashr:
-        case Op::Select:
-        case Op::Bitsel:
-        case Op::Partsel:
-        case Op::IdxPartsel:
-        case Op::Concat:
-        case Op::Repl:
-        case Op::Zext:
-        case Op::Sext:
-        case Op::Trunc:
-        case Op::To2:
-        case Op::To4:
-        case Op::CondX:
-        case Op::Br:
-        case Op::BrIf:
-        case Op::Ret: return true;
-        default: return false;
-    }
-}
-}  // namespace
 std::optional<ModulePathDelays>
 normalizeModulePathDelays(std::span<const std::optional<std::uint64_t>> values) {
     ModulePathDelays d{};
@@ -119,7 +59,7 @@ std::vector<VerifyError> verifyModulePaths(const Design& d) {
             for (const auto& param : block.params)
                 if (!isIntegral(param.type)) bad("path condition needs integral block values");
             for (const auto& in : block.instrs) {
-                if (!pathConditionOp(in.op) ||
+                if (!staticIntegralConditionOp(in.op) ||
                     (in.type.kind != TypeKind::Void && !isIntegral(in.type)))
                     bad("effectful or nonintegral path-condition instruction");
                 for (std::size_t n = 0; n < in.operands.size(); ++n) {

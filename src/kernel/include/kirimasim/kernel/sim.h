@@ -233,6 +233,21 @@ struct ClockedCoverageItem {
     using Range = std::pair<W4, W4>;
     std::vector<std::vector<Range>> bins;
 };
+/// Module-scope property predicates read Preponed snapshots. The optional
+/// disable predicate (index predicates) instead reads current storage.
+struct PropertyBinding {
+    SlotId clock;
+    std::vector<SlotId> disableInputs, sampledInputs;
+    std::uint32_t predicates = 0;
+    bool next = false, disable = false, passAction = false, failAction = false;
+    void* frame = nullptr;
+    bool (*test)(void*, std::uint32_t) = nullptr;
+    void (*action)(void*, bool) = nullptr;
+};
+struct PropertyCounts {
+    std::uint64_t attempts = 0, successes = 0, vacuous = 0, failures = 0, disabled = 0;
+    bool pending = false;
+};
 struct SampleHistory {
     WaitItem clock;
     SlotId previous;
@@ -334,6 +349,8 @@ public:
     Scheduler(Context& ctx, Store& store, Counters& counters);
     ~Scheduler();
 
+    std::optional<std::uint32_t> addProperty(PropertyBinding);
+    void removeProperty(std::uint32_t);
     ClockingError addClockingBlock(WaitItem clock, EventId event,
                                    std::span<const ClockingInput> inputs) noexcept;
 
@@ -906,6 +923,8 @@ private:
         StrengthResolve,
         StrengthEdge,
         ClockingPublish,
+        PropertyEvaluate,
+        PropertyAction,
         Postponed,
         Deferred,
         Vpi
@@ -1480,6 +1499,23 @@ private:
         std::vector<CoverageSample> samples;
     };
     std::map<Coverage::Handle, CoverageClock> coverageClocks_;
+    struct Property {
+        PropertyBinding binding;
+        PropertyCounts counts;
+        std::vector<SlotId> observed;
+        unsigned level = 0;
+    };
+    std::vector<Property> properties_;
+    std::vector<std::vector<std::uint32_t>> propertiesByInput_;
+    bool hasPropertyInput(SlotId slot) const {
+        return slot.index() < propertiesByInput_.size() &&
+               !propertiesByInput_[slot.index()].empty();
+    }
+    void publishPropertyCounts();
+    unsigned propertyClockLevel(SlotId) const;
+    void propertyInputChanged(SlotId);
+    void evaluateProperty(std::uint32_t);
+    void propertyAction(std::uint32_t, bool);
     std::vector<std::vector<Coverage::Handle>> coverageSlotClocks_;
     std::map<std::uint64_t, std::vector<Coverage::Handle>> coverageCellClocks_;
     bool hasCoverageClock(SlotId s) const {

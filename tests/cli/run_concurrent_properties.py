@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 The kirimasim Authors
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+"""Concurrent property attempts, result reporting, and native observation boundaries."""
+
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+PROBE = Path(__file__).resolve().parents[1] / "probes/assertions/property_observer.sv"
+COUNTERS = ("attempts", "successes", "vacuous", "failures", "disabled", "pending")
+
+
+def check(exe, work):
+    def run(*args, code=0):
+        result = subprocess.run([exe, *args], cwd=work, capture_output=True, text=True, timeout=60)
+        assert result.returncode == code, (args, result.returncode, result.stdout, result.stderr)
+        return result
+
+    def variants(source, *flags):
+        saved = work / (source.stem + ".sir")
+        saved.write_text(run("--dump-sir=1", *flags, source).stdout)
+        for model in [(*flags, source), ("--load-sir=" + str(saved),)]:
+            for tier in ("vm", "native"):
+                yield tier, ("--tier=" + tier, "--cache-dir=cache", *model)
+
+    def counts(result, expected, output):
+        lines = result.stdout.splitlines()
+        assert lines[:-1] == output, lines
+        stats = json.loads(lines[-1])
+        actual = tuple(stats["assertion." + name] for name in COUNTERS)
+        assert actual == expected and actual[0] == sum(actual[1:]), actual
+
+    for macro in ("", "OBSERVE_INTERMEDIATE", "OBSERVE_SAMPLE", "OBSERVE_DISABLE"):
+        defines = ["-D" + macro] if macro else []
+        for tier, args in variants(PROBE, *defines):
+            result = run("--stats=json", "--report-fusion=fusion.json", *args)
+            counts(result, (3, 3, 0, 0, 0, 0), ["0", "b", "0", "d", "0", "f", "passes=3"])
+            if tier == "native":
+                region, = json.loads((work / "fusion.json").read_text())["regions"]
+                assert (region["fused_calls"] > 0) == (not macro), (macro, region)
+                assert (region["observer_fallbacks"] > 0) == bool(macro), (macro, region)
+
+    edges = work / "edges.sv"
+    edges.write_text("""module top;
+  logic clk = 0;
+  bit req = 1, ack = 1, rst;
+  int passed;
+  a: assert property (@(posedge clk) disable iff (rst) req |=> ack) passed++;
+  initial begin
+    #1 clk = 1'bx;
+    #1 clk = 1;
+    #1 begin rst = 1; rst = 0; end
+    #1 req = 0;
+    #1 clk = 0;
+    #1 clk = 1;
+    #1 req = 1;
+    #1 clk = 0;
+    #1 clk = 1;
+    #1 $display("passes=%0d", passed);
+  end
+endmodule
+""")
+    for _, args in variants(edges):
+        counts(run("--stats=json", *args), (4, 1, 1, 0, 1, 1), ["passes=2"])
+
+    error = work / "error.sv"
+    error.write_text("""module top;
+  bit clk, ok;
+  a: assert property (@(posedge clk) ok);
+  initial begin #1 clk = 1; #1 clk = 0; ok = 1; #1 clk = 1; end
+endmodule
+""")
+    for _, args in variants(error):
+        for policy, code in [([], 0), (["--fail-on-error"], 1)]:
+            result = run("--result=result.json", "--stats=json", *policy, *args, code=code)
+            counts(result, (2, 1, 0, 1, 0, 0), [])
+            doc = json.loads((work / "result.json").read_text())
+            assert doc["exit_code"] == code
+            assert doc["reports"]["assertion_failures"] == 1 and doc["reports"]["error"] == 1
+            assert doc["first_error"]["line"] == 3 and doc["first_error"]["file"] == error.name
+
+    # A hand-written format-1 file must obey the same Preponed boundary.
+    sir = (work / "error.sir").read_text()
+    sample = re.search(r"sampledInput\{[^}]+?source=range\{slot=(\d+);[^}]+\};"
+                       r"initial=\d+;current=(\d+);", sir)
+    assert sample
+    slot = "slot{id=" + sample[2] + ";"
+    assert sir.count(slot) == 1
+    bad = work / "live-input.sir"
+    bad.write_text(sir.replace(slot, "slot{id=" + sample[1] + ";"))
+    result = run("--load-sir=" + str(bad), code=2)
+    assert "Preponed sampled input" in result.stderr, result.stderr
+
+    for expr, diagnostic in [("@(negedge clk) ok", "concurrent property clock"),
+                             ("@(posedge clk) ok ##1 ok", "temporal sequence")]:
+        bad = work / "unsupported.sv"
+        bad.write_text(error.read_text().replace("@(posedge clk) ok", expr))
+        result = run("--dump-sir=1", bad, code=2)
+        assert bad.name + ":3:" in result.stderr and diagnostic in result.stderr, result.stderr
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as directory:
+        check(Path(sys.argv[1]).resolve(), Path(directory))

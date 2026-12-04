@@ -1680,6 +1680,7 @@ EndReason Scheduler::run() {
     cancelNbaEvents();
     cancelCapturedNbas();
     if (ending_) cancelManagedEventOperations();
+    publishPropertyCounts();
     counters_.set(cEndTime_, time_);
     counters_.setText(cEndReason_, endReasonName(reason()));
     return reason();
@@ -2121,6 +2122,8 @@ void Scheduler::execute(const Event& e) {
         case Kind::StrengthResolve: resolveStrengthComponent(e.id); return;
         case Kind::StrengthEdge: deliverStrengthEdge(e.id, e.gen); return;
         case Kind::ClockingPublish: publishClocking(e.id); return;
+        case Kind::PropertyEvaluate: evaluateProperty(e.id); return;
+        case Kind::PropertyAction: propertyAction(e.id, e.gen != 0); return;
         case Kind::Drive: {
             DelayedDriver& d = drivers_[e.id];
             if (!d.pending || d.gen != e.gen) return;  // dropped
@@ -2861,7 +2864,8 @@ bool Scheduler::writeRaw(SlotId s, std::uint32_t elem, std::uint32_t lsb, std::u
         monitorSlot_[slot] != 0 ||
         (liveNbaEvents_ != 0 && slot < nbaEventSlots_.size() && !nbaEventSlots_[slot].empty()) ||
         clockWatched || (ctx_.vpi().enabled() && ctx_.vpi().watches(s));
-    if (narrow && !pathSource && !hasCoverageClock(s) && (!watched || walking_ == 0)) {
+    if (narrow && !pathSource && !hasCoverageClock(s) && !hasPropertyInput(s) &&
+        (!watched || walking_ == 0)) {
         counters_.increment(cWrites_);
         p[0] = now[0];
         if (four) p[1] = now[1];
@@ -2995,6 +2999,7 @@ bool Scheduler::writeObserved(SlotBits at, const std::uint64_t* value, bool watc
     // Typed binding comparisons occur at commit, including inside a walk.
     // Deferred integral notifications must not hide a transient A -> B -> A.
     if (l.domain == Domain::Handle && !slotMonitors_[slot].empty()) notifyContainerBinding(s);
+    if (hasPropertyInput(s)) propertyInputChanged(s);
     if (hasCoverageClock(s)) sampleCoverageClocks(coverageSlotClocks_[slot]);
     if (pathSource)
         captureModulePathSources(s, elem, lsb, width, late ? lateOld.data() : old_.data(), p);
