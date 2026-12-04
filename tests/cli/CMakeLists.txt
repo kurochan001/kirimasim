@@ -260,6 +260,17 @@ add_test(NAME cli/ref_nba_selection
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/ref_nba_selection PROPERTIES LABELS Cli)
 
+add_executable(kirimasim_dpi_library_session dpi_library_session.cpp
+    ${PROJECT_SOURCE_DIR}/src/driver/dpi_loader.cpp)
+target_include_directories(kirimasim_dpi_library_session PRIVATE
+    ${PROJECT_SOURCE_DIR}/src/driver ${PROJECT_SOURCE_DIR}/src/kernel/include)
+target_link_libraries(kirimasim_dpi_library_session PRIVATE ${CMAKE_DL_LIBS})
+add_test(NAME cli/dpi_libraries
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_dpi_library_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim> --session $<TARGET_FILE:kirimasim_dpi_library_session>
+        --cc ${CMAKE_C_COMPILER})
+set_tests_properties(cli/dpi_libraries PROPERTIES LABELS Cli TIMEOUT 180)
+
 add_test(NAME cli/vpi
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_tests.py
         --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})

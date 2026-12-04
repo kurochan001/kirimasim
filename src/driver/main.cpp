@@ -49,6 +49,7 @@
 #if KIRIMASIM_WITH_Z3
 #include "kirimasim/solver_adapter/bitvector.h"
 #endif
+#include "dpi_loader.h"
 #include "native_model.h"
 #include "race_files.h"
 #include "race_trace.h"
@@ -92,7 +93,7 @@ void printUsage(std::FILE* out) {
                "options: -f <file>, -I<dir>, -I <dir>, -D<name>[=<value>], -D <name>[=<value>],\n"
                "         -y<dir>, -y <dir>, --libdir=<dir>, +incdir+<dir>,\n"
                "         +define+<name>[=<value>], +libext+<ext>, --top=<name>,\n"
-               "         --vpi=<file>,\n"
+               "         --vpi=<file>, -sv_root <directory>, -sv_lib <stem>, -sv_liblist <file>,\n"
                "         -W<name>, -Wno-<name>, -Werror[=<name>], --compat=default|vcs|all,\n"
                "         --max-hierarchy-depth=<n>, --max-generate-steps=<n>,\n"
                "         --max-constexpr-depth=<n>, --max-constexpr-steps=<n>,\n"
@@ -136,6 +137,7 @@ enum class DumpFormat { Legacy, Canonical };
 struct Options {
     std::string command;  // "" (compile and run) or "parse"
     std::vector<std::string> vpiFiles;
+    std::vector<kirimasim::driver::DpiLibrarySource> dpiFiles;
     std::vector<std::string> slangArgs;  // files and options handed to slang
     std::vector<std::string> plusargs;   // run-time plusargs, in order
     std::vector<std::string> original;   // the arguments as given, for the version line
@@ -211,6 +213,7 @@ bool isSlangPlusOption(std::string_view arg) {
 /// Parses the command line. Returns -1 to go on, or an exit code.
 int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
     o.executable = argv[0];
+    std::filesystem::path dpiRoot = ".";
     o.original.assign(argv + 1, argv + argc);
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg = argv[i];
@@ -497,6 +500,16 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
             }
             o.slangArgs.emplace_back(arg);
             o.slangArgs.emplace_back(argv[++i]);
+        } else if (arg == "-sv_lib" || arg == "-sv_root" || arg == "-sv_liblist") {
+            if (i + 1 == argc || !*argv[i + 1]) {
+                report.error("%s needs a nonempty path", argv[i]);
+                return kExitInputError;
+            }
+            const char* value = argv[++i];
+            if (arg == "-sv_root")
+                dpiRoot = value;
+            else
+                o.dpiFiles.push_back({dpiRoot, value, arg == "-sv_liblist"});
         } else if (arg.starts_with("--vpi=")) {
             const auto path = arg.substr(6);
             if (path.empty()) {
@@ -730,7 +743,8 @@ int prepareDesign(kirimasim::kernel::Context& context, const Options& o,
     return verified ? kExitOk : kExitInputError;
 }
 
-int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& report) {
+int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& report,
+              kirimasim::driver::DpiLibraries& dpi) {
     if (o.slangArgs.empty() && o.sirFile.empty()) {
         report.error("no input files");
         printUsage(stderr);
@@ -879,6 +893,15 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
         return kExitOk;
     }
 
+    if (!o.dpiFiles.empty()) {
+        const auto previousStage = report.stage;
+        report.stage = "dpi_load";
+        if (const auto error = dpi.load(o.dpiFiles); !error.empty()) {
+            report.error("DPI-C: %s", error.c_str());
+            return kExitInputError;
+        }
+        report.stage = previousStage;
+    }
     const int precision = verified->design().timePrecision;
     kirimasim::kernel::Limits limits;
     if (!o.maxTime.empty()) {
@@ -1103,7 +1126,8 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
     return exitCode(reason);
 }
 
-int run(kirimasim::kernel::Context& context, const Options& o, RunResult& report) {
+int run(kirimasim::kernel::Context& context, const Options& o, RunResult& report,
+        kirimasim::driver::DpiLibraries& dpi) {
     if (!o.vpiFiles.empty()) report.stage = "vpi_load";
     if (const auto error = kirimasim::driver::loadVpi(context, o.vpiFiles); !error.empty()) {
         report.error("VPI: %s", error.c_str());
@@ -1113,7 +1137,8 @@ int run(kirimasim::kernel::Context& context, const Options& o, RunResult& report
     }
     context.output().setAutoFlush(o.autoFlush);
     context.scheduler().setStopAction(o.stopAction);
-    int code = o.command == "parse" ? runParse(context, o, report) : runDesign(context, o, report);
+    int code =
+        o.command == "parse" ? runParse(context, o, report) : runDesign(context, o, report, dpi);
     if (o.statsJson) {
         // The JSON is the last line of stdout (PERFORMANCE.md 3.1).
         if (!context.output().atLineStart()) std::fputc('\n', stdout);
@@ -1140,6 +1165,7 @@ std::size_t stackBytes(std::uint64_t depth) {
 struct Job {
     const Options& options;
     RunResult& report;
+    kirimasim::driver::DpiLibraries dpi;
     std::optional<kirimasim::kernel::Context> context;
     int code = kExitInternalError;
 };
@@ -1148,7 +1174,7 @@ void runJob(Job& job) {
     try {
         // The CLI destinations (CLI.md 3, SYSTEM_TASKS.md 6.3).
         job.context.emplace(kirimasim::kernel::OutputDestinations{stdout, stderr}, stdin);
-        job.code = run(*job.context, job.options, job.report);
+        job.code = run(*job.context, job.options, job.report, job.dpi);
     } catch (const std::bad_alloc&) {
         std::fputs("kirimasim: error: the memory for the run ran out\n", stderr);
         job.code = kExitResourceLimit;
