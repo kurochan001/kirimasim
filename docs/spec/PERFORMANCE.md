@@ -97,9 +97,10 @@ reproducible per-workload slowdown over 10%.
 | `island.evals2`, `island.evals4` | Evaluations of static islands (2-state and 4-state versions) | P3 |
 | `island.count`, `island.members`, `island.member_evals` | Static islands made by analysis; processes in them; evaluations of their members (approved 2026-11-14; CODEGEN_SPEC.md "Static islands") | P3 |
 | `mem.objects`, `gc.runs` | Objects the kernel allocated, and runs of the GC | P5 |
+| `assertion.attempts`, `assertion.successes`, `assertion.vacuous`, `assertion.failures`, `assertion.disabled`, `assertion.pending` | For designs with concurrent properties, the attempts started, nonvacuous successes, vacuous successes, failures, disabled attempts and attempts still pending at the end of the run. Counts include assert and cover properties and are independent of the execution tier. | P5 |
 
 - `vm.instrs` changes when the way tier 1's bytecode is made changes. A change that lowers it is welcome; a change that raises it states the reason in its commit (4.3).
-- Only counts that do not depend on the tier (`sched.*`, `proc.*`, `slot.*`, `nba.*`, `wait.*`, `sim.*`) may be compared across tiers. `vm.instrs` and `island.*` are counts of one tier.
+- Only counts that do not depend on the tier (`sched.*`, `proc.*`, `slot.*`, `nba.*`, `wait.*`, `sim.*`, `assertion.*`) may be compared across tiers. `vm.instrs` and `island.*` are counts of one tier.
 
 Fused execution preserves tier-neutral logical counters and PerfCount.
 `island.member_evals`, `slot.writes`, `slot.changes`, `nba.scheduled`,
