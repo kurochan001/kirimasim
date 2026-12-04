@@ -27,26 +27,50 @@ bb0:
 
 process @0 "top.initial0" kind=initial inst=0 {  ; 0:6:3
 bb0:
-  %t0 = load s2<32> %s0  ; 0:7:16
-  %t1 = eq i2<1> %t0, const s2<32> 32'h00000000  ; 0:7:16
-  br.if %t1, bb1, bb2  ; 0:7:5
+  %t0 = syscall i2<4> "$assert.site", const i2<32> 32'h00000000  ; 0:7:5
+  %t1 = and i2<4> %t0, const i2<4> 4'h1  ; 0:7:5
+  %t2 = ne i2<1> %t1, const i2<4> 4'h0  ; 0:7:5
+  %t3 = and i2<4> %t0, const i2<4> 4'h2  ; 0:7:5
+  %t4 = ne i2<1> %t3, const i2<4> 4'h0  ; 0:7:5
+  %t5 = and i2<4> %t0, const i2<4> 4'h8  ; 0:7:5
+  %t6 = ne i2<1> %t5, const i2<4> 4'h0  ; 0:7:5
+  br.if %t2, bb1, bb4  ; 0:7:5
 bb1:
-  %t2 = load s2<32> %s0  ; 0:7:42
-  %t3 = add s2<32> %t2, const s2<32> 32'h00000001  ; 0:7:42
-  report.call "#0", @0, %t3  ; 0:7:5
-  br bb3  ; 0:7:5
+  %t7 = load s2<32> %s0  ; 0:7:16
+  %t8 = eq i2<1> %t7, const s2<32> 32'h00000000  ; 0:7:16
+  br.if %t8, bb2, bb3  ; 0:7:5
 bb2:
-  report.call "#0", @1  ; 0:7:5
-  br bb3  ; 0:7:5
+  br.if %t4, bb5, bb4  ; 0:7:5
 bb3:
-  %t4 = load s2<32> %s0  ; 0:8:19
-  %t5 = ne i2<1> %t4, const s2<32> 32'h00000000  ; 0:8:19
-  br.if %t5, bb4, bb5  ; 0:8:5
+  br.if %t6, bb6, bb4  ; 0:7:5
 bb4:
-  br bb6  ; 0:8:5
+  %t11 = syscall i2<4> "$assert.site", const i2<32> 32'h00000001  ; 0:8:5
+  %t12 = and i2<4> %t11, const i2<4> 4'h1  ; 0:8:5
+  %t13 = ne i2<1> %t12, const i2<4> 4'h0  ; 0:8:5
+  %t14 = and i2<4> %t11, const i2<4> 4'h2  ; 0:8:5
+  %t15 = ne i2<1> %t14, const i2<4> 4'h0  ; 0:8:5
+  %t16 = and i2<4> %t11, const i2<4> 4'h8  ; 0:8:5
+  %t17 = ne i2<1> %t16, const i2<4> 4'h0  ; 0:8:5
+  br.if %t13, bb7, bb10  ; 0:8:5
 bb5:
-  report.call "final", @2  ; 0:8:5
-  br bb6  ; 0:8:5
+  %t9 = load s2<32> %s0  ; 0:7:42
+  %t10 = add s2<32> %t9, const s2<32> 32'h00000001  ; 0:7:42
+  report.call "#0", const i2<32> 32'h00000000, @0, %t10  ; 0:7:5
+  br bb4  ; 0:7:5
 bb6:
+  report.call "#0", const i2<32> 32'h00000000, @1  ; 0:7:5
+  br bb4  ; 0:7:5
+bb7:
+  %t18 = load s2<32> %s0  ; 0:8:19
+  %t19 = ne i2<1> %t18, const s2<32> 32'h00000000  ; 0:8:19
+  br.if %t19, bb8, bb9  ; 0:8:5
+bb8:
+  br bb10  ; 0:8:5
+bb9:
+  br.if %t17, bb11, bb10  ; 0:8:5
+bb10:
   ret  ; 0:6:3
+bb11:
+  report.call "final", const i2<32> 32'h00000001, @2  ; 0:8:5
+  br bb10  ; 0:8:5
 }
