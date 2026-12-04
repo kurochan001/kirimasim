@@ -1181,6 +1181,10 @@ add_test(NAME tools/gen_sva_operator_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_sva_operator_matrix.py --check)
 set_tests_properties(tools/gen_sva_operator_matrix PROPERTIES LABELS Tools)
 
+add_test(NAME tools/gen_sva_local_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_sva_local_matrix.py --check)
+set_tests_properties(tools/gen_sva_local_matrix PROPERTIES LABELS Tools)
+
 add_test(NAME tools/gen_concurrent_property_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_concurrent_property_matrix.py --check)
 set_tests_properties(tools/gen_concurrent_property_matrix PROPERTIES LABELS Tools)

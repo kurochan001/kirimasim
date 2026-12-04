@@ -1,0 +1,38 @@
+1 fail
+1 fail
+3 note 5 2 0
+4 fail
+4 fail
+5 fail
+6 fail
+7 fail
+7 fail
+8 fail
+9 fail
+11 note 5 0 0
+12 note 5 0 2
+12 fail
+13 note 5 2 3
+13 pass
+13 fail
+14 fail
+14 fail
+16 fail
+16 fail
+17 fail
+19 note 5 3 3
+20 fail
+20 fail
+21 fail
+21 fail
+22 fail
+24 note 5 0 2
+24 fail
+25 fail
+26 fail
+26 fail
+27 fail
+28 fail
+30 fail
+30 fail
+31 fail

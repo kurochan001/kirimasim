@@ -1,0 +1,36 @@
+1 pass
+2 pass
+3 note 2 1 0
+3 pass
+4 note 2 2 3
+5 pass
+5 pass
+5 pass
+10 pass
+11 note 2 1 2
+12 note 2 2 2
+12 note 2 1 2
+12 pass
+13 note 2 3 2
+13 note 2 2 2
+13 fail
+13 fail
+13 pass
+14 pass
+15 pass
+17 pass
+18 pass
+19 pass
+21 pass
+22 pass
+22 pass
+23 pass
+24 pass
+26 note 2 1 2
+27 pass
+27 pass
+28 note 2 1 0
+29 pass
+29 pass
+29 pass
+31 note 2 1 3
