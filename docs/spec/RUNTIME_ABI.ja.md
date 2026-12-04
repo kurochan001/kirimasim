@@ -940,3 +940,5 @@ UVM 用外部関数を有効にすると、3 つの `uvm_dpi_get_*` が実際の
 - [イベント制御付きNBA：スケジューラ・寿命・SIR/カーネル境界の契約](../notes/event-nba-proposal.ja.md).
 - [遅延付き三状態ゲート：修正案の節](../notes/delayed-gate-side-proposal.ja.md).
 - [クラスの識別・初期化・所有・実行、1–10節](../notes/class-runtime-proposal.ja.md).
+
+タスクとして宣言した DPI-C import は、`int` を返す C 関数を呼びます。中断も disable も受けずに戻る場合、戻り値は 0 で、output・inout の値が SV 側へ戻ります。SV プロセスが有効な間の非ゼロの戻り値は、呼び出し位置で disable 手順違反の fatal エラーになります。スカラー、packed 引数、open array は import 関数と同じ表現を使います。`context` タスクでは呼び出し中に宣言スコープと SV の呼び出し位置を取得できます。IEEE 1800-2023 35.9 および附属書 H。

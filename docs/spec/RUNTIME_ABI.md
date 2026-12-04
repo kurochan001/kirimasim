@@ -1183,3 +1183,5 @@ preserves existing expectations and external ABI versions.
 - [Event-controlled NBA: scheduler, lifetime and SIR/kernel boundary contracts](../notes/event-nba-proposal.md).
 - [Delayed three-state side propagation: the Proposed amendments section](../notes/delayed-gate-side-proposal.md).
 - [Class identity, initialization, ownership and execution, sections 1–10](../notes/class-runtime-proposal.md).
+
+A DPI-C import declared as a task calls a C entry returning `int`. For a call that returns without suspending or being disabled, that result must be zero and output and inout arguments then copy back. A nonzero return while the SV process is active is a fatal disable-protocol violation at the import call site. Scalar, packed and open array arguments use the same representations as imported functions. A context task exposes its declaration scope and SV call site during the call. IEEE 1800-2023 35.9 and Annex H.
