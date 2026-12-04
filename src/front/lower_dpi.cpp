@@ -41,26 +41,28 @@ void Lowerer::lowerDpiExports(const ast::RootSymbol& root) {
     for (const auto& item : root.getCompilation().getDPIExports()) {
         const auto& sub = *item.subroutine;
         const auto at = item.syntax->name.location();
+        const bool task = sub.subroutineKind == ast::SubroutineKind::Task;
         if (item.syntax->specString.valueText() != "DPI-C" ||
-            sub.subroutineKind != ast::SubroutineKind::Function)
+            (!task && sub.subroutineKind != ast::SubroutineKind::Function))
             unsupported(at, "this DPI export declaration");
-        const char result = dpiTypeCode(sub.getReturnType());
+        const char result = task ? 'T' : dpiTypeCode(sub.getReturnType());
         if (!result || result == 'B' || result == 'L')
             unsupported(at, "this DPI-C function export result");
         std::string signature(1, result);
         for (auto* arg : sub.getArguments()) {
             const char code = dpiTypeCode(arg->getType());
-            if (!code || code == 'v') unsupported(at, "this DPI-C function export argument");
+            if (!code || code == 'v') unsupported(at, "this DPI-C export argument");
             switch (arg->direction) {
                 case ast::ArgumentDirection::In: signature += 'i'; break;
                 case ast::ArgumentDirection::Out: signature += 'o'; break;
                 case ast::ArgumentDirection::InOut: signature += 'm'; break;
-                default: unsupported(at, "this DPI-C function export argument direction");
+                default: unsupported(at, "this DPI-C export argument direction");
             }
             signature += code;
         }
         const auto id = subroutineOf(sub, at);
         auto& body = design_.subroutine(id);
+        if (task && body.mayWait) unsupported(at, "DPI-C export of a task that can suspend");
         const auto& owner = sub.getParentScope()->asSymbol();
         body.dpiExport = item.cIdentifier;
         body.dpiScope = owner.kind == ast::SymbolKind::Package ? std::string(owner.name)

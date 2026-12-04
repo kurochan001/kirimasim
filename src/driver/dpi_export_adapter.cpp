@@ -17,6 +17,7 @@ std::string_view scalarType(char code) {
         case 'c': return "char";
         case 'h': return "short";
         case 'H': return "unsigned short";
+        case 'T':
         case 'i': return "int";
         case 'I': return "unsigned int";
         case 'j': return "long long";

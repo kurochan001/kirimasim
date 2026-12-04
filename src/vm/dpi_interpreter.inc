@@ -53,6 +53,7 @@
         const sir::Instr& site;
         std::uint64_t& steps;
         bool context;
+        bool task;
         bool failed = false;
         std::set<std::string, std::less<>> returnedStrings{};
     };
@@ -108,6 +109,8 @@
         };
         if (!a.context)
             return fail("DPI-C export '" + std::string(name) + "' requires a context import");
+        if (signature.front() == 'T' && !a.task)
+            return fail("DPI-C exported task '" + std::string(name) + "' requires a context task import");
         const auto& scopes = context_.dpiScopes();
         const char* selected = scopes.name(scopes.caller().scope);
         const std::string_view scopeName = selected ? selected : "";
@@ -175,7 +178,7 @@
             return word.a;
         };
         // Prepare strings and validate handles before the first write to C.
-        const auto returned = encodeScalar(signature.front(), result);
+        const auto returned = signature.front() == 'T' ? 0 : encodeScalar(signature.front(), result);
         for (std::size_t i = 0; i < outputs.size(); ++i) {
             const auto code = signature[2 * i + 2];
             if (!outputs[i].empty() && code != 'B' && code != 'L')
@@ -272,7 +275,7 @@
         }
         const char* file = info.dpiScope && in.loc.file < d_.sources.size()
                                ? d_.sources[in.loc.file].c_str() : nullptr;
-        DpiActivation activation{*this, frame, p, in, steps, info.dpiScope != nullptr};
+        DpiActivation activation{*this, frame, p, in, steps, info.dpiScope != nullptr, task};
         kernel::DpiScopes::Entry entry(context_, info.dpiScope, file, in.loc.line,
                                        &activation, invokeDpiExport);
         const DpiValue result = info.dpi->call(args);

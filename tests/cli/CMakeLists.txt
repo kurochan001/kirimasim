@@ -240,6 +240,16 @@ if(KIRIMASIM_WITH_DPI)
         COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_dpi_export_value_tests.py
             --kirimasim $<TARGET_FILE:kirimasim> --library $<TARGET_FILE:kirimasim_dpi_export_values>)
     set_tests_properties(cli/dpi_export_values PROPERTIES LABELS Cli TIMEOUT 150)
+    add_library(kirimasim_dpi_export_tasks MODULE dpi_export_tasks.c)
+    target_include_directories(kirimasim_dpi_export_tasks PRIVATE ${PROJECT_SOURCE_DIR}/src/kernel/include)
+    set_target_properties(kirimasim_dpi_export_tasks PROPERTIES PREFIX "" SUFFIX "${CMAKE_SHARED_LIBRARY_SUFFIX}")
+    if(APPLE)
+        target_link_options(kirimasim_dpi_export_tasks PRIVATE LINKER:-undefined,dynamic_lookup)
+    endif()
+    add_test(NAME cli/dpi_export_tasks
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_dpi_export_task_tests.py
+            --kirimasim $<TARGET_FILE:kirimasim> --library $<TARGET_FILE:kirimasim_dpi_export_tasks>)
+    set_tests_properties(cli/dpi_export_tasks PROPERTIES LABELS Cli TIMEOUT 150)
     add_library(kirimasim_dpi_arrays MODULE dpi_open_arrays.c)
     target_include_directories(kirimasim_dpi_arrays PRIVATE ${PROJECT_SOURCE_DIR}/src/kernel/include)
     set_target_properties(kirimasim_dpi_arrays PROPERTIES PREFIX "" SUFFIX "${CMAKE_SHARED_LIBRARY_SUFFIX}")

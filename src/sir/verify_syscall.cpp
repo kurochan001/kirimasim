@@ -260,10 +260,12 @@ bool memoryTail(const Operands& operands, std::span<const Operand> args, bool lo
 
 bool validDpiExport(const Design& design, const Subroutine& sub) {
     const auto& sig = sub.dpiSignature;
+    const bool task = sub.kind == SubroutineKind::Task;
     if (!linkageName(sub.dpiExport) || sub.dpiScope.empty() ||
-        sub.dpiScope.find('\0') != std::string::npos || sub.kind != SubroutineKind::Function ||
-        sub.mayWait || sig.size() != 1 + 2 * sub.params.size() ||
-        !dpiType(sig.front(), sub.returnType) ||
+        sub.dpiScope.find('\0') != std::string::npos ||
+        (!task && sub.kind != SubroutineKind::Function) || sub.mayWait ||
+        sig.size() != 1 + 2 * sub.params.size() || (sig.front() == 'T') != task ||
+        !dpiType(task ? 'v' : sig.front(), sub.returnType) ||
         std::string_view("BL").find(sig.front()) != std::string_view::npos)
         return false;
     for (std::size_t i = 0; i < sub.params.size(); ++i) {
