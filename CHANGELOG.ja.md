@@ -9,6 +9,22 @@
 
 ## [Unreleased]（未リリース）
 
+### 追加
+
+- DPI-C の共有ライブラリ：IEEE 1800-2023 の附属書 J のスイッチ `-sv_root`、`-sv_lib`、`-sv_liblist` で、ソースからの実行と保存した SIR からの実行にライブラリを読み込みます（CLI.md 2.2）。ドライバは libffi 3.8.2 を通して外部の関数を呼び出します。`-DKIRIMASIM_WITH_DPI=OFF` で構成すると、libffi なしでビルドします。
+- DPI-C の関数のインポート（通常、`pure`、`context`）：スカラーの型（`bit`、`logic`、整数の型、`shortreal`、`real`、`string`、`chandle`）と void の戻り値、`svBitVecVal` または `svLogicVecVal` の語で渡すパックド配列・構造体・共用体、オープン配列の仮引数に `svOpenArrayHandle` として結び付く固定長のアンパックド配列、`svGetScope`、`svSetScope`、`svGetCallerInfo`（RUNTIME_ABI 9.6）。
+- 中断せずに戻る DPI-C のタスクのインポート。動作中のプロセスに 0 でない状態を返すと、呼び出し位置での致命的エラーになります（35.9）。
+- DPI-C のエクスポート：あらゆる向きのスカラーとパックドの引数、`string` と `chandle` を含むスカラーの戻り値を持つ `export "DPI-C"` の関数を、C の context インポートから、それが選んだスコープで呼び出せます。待たずに戻るエクスポートのタスクを、C の context インポートのタスクから呼び出せます。
+- `--uvm-dpi` は、DPI 付きでコンパイルした Accellera UVM 2020.3.1 の外部関数（コマンドラインの引数、正規表現、パスによる HDL へのアクセスと force・release）を提供します。`--run-args` は、その後の語を実行中のプログラムに渡します。
+- 並行アサーションの最初の範囲：静的な 1 ビットの立ち上がりクロックで動く、モジュールのスコープの `assert property` と `cover property`。真偽値の述語、同じクロックの `|->` の連鎖、次のクロックへの `|=>` を 1 つ使えます。被演算子は Preponed でサンプルし、`disable iff` は現在の値を読み、アクションは Reactive で実行します。`--stats=json` は試行とその結果を `assertion.*` で数え、`--assert-incomplete=ignore|warn|fail` は終了時に残っている試行を報告します（ASSERTION_COVERAGE_SPEC）。
+- 機能カバレッジ：モジュール、インタフェース、クラスの covergroup を、`sample()` またはクロックの端でサンプルします。明示のビンと自動のビンを持つ整数と列挙型の coverpoint、`wildcard` のビン、`ignore_bins`、`illegal_bins`、2 つの coverpoint のクロス、`get_inst_coverage()` と `get_coverage()`（`type_option.merge_instances` を含む）に対応します。`--coverage=<file>` は回数を JSON に書き、`tools/merge_coverage.py` はファイルを足し合わせます（ASSERTION_COVERAGE_SPEC）。
+- VPI：`vpi_release_handle`、最上位のインスタンスとスコープの変数の反復、値の `vpiInstance`（`sv_vpi_user.h`）、モジュールと generate ブロックのエラボレーション後のパラメータ、null のハンドルでの時刻の問い合わせ（設計のいちばん細かい精度を返す）。`tools/run_cocotb_checks.py` は、cocotb 2.1.0 の下での実行を Icarus Verilog 13.0 と比べます（VPI_SPEC）。
+- 8 ビットまでの整数と列挙型のクラスのプロパティの `randc`：各回は、その周期でまだ取っていない値のうち制約が許すものから一様に選び、残りがなければ新しい周期を始めます（18.4.2、RANDOMIZE_SPEC）。
+
+### 変更
+
+- 名前付きの制約ブロックの `solve ... before` は、そのブロックが有効な間だけ、その場の制約のものはその呼び出しにだけ効きます。循環する順序はエラーです。slang の `constraint-solve-cycle` の診断は既定でエラーになり、オブジェクトの有効な制約とその場の制約で初めてできる循環は、値も乱数の消費も確定する前の、呼び出しでの設計のエラーです（18.5.9、18.9、RANDOMIZE_SPEC）。
+
 ## [0.4.1] - 2026-12-04
 
 最小 UVM テストベンチで、`run_test`、build・connect・run フェーズ、objection、FIFO または analysis port を介したトランザクション転送を確認しました。外部テスト用の Accellera uvm-core 2020.3.1 に `UVM_NO_DPI` を指定し、短縮試験31件を VM・native の両方でシード1・73で実行しました。macOS と Linux の arm64 でそれぞれ124回すべて合格しました。[試験記録](https://github.com/kurochan001/kirimasim/blob/v0.4.1/docs/measurements/2026-12-04/p5-uvm-sensitivity-platforms.json)

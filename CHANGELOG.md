@@ -9,6 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- DPI-C shared libraries: the switches of IEEE 1800-2023 Annex J, `-sv_root`, `-sv_lib` and `-sv_liblist`, load libraries for runs from source and from saved SIR (CLI.md 2.2). The driver calls foreign functions through libffi 3.8.2; configure with `-DKIRIMASIM_WITH_DPI=OFF` to build without it.
+- DPI-C function imports, ordinary, `pure` and `context`: the scalar types (`bit`, `logic`, the integer types, `shortreal`, `real`, `string`, `chandle`) and void results; packed arrays, structures and unions as `svBitVecVal` or `svLogicVecVal` words; fixed-size unpacked arrays bound to open-array formals as an `svOpenArrayHandle`; `svGetScope`, `svSetScope` and `svGetCallerInfo` (RUNTIME_ABI 9.6).
+- DPI-C task imports that return without suspending. A nonzero status returned to an active process is a fatal error at the call site (35.9).
+- DPI-C exports: `export "DPI-C"` functions with scalar and packed arguments of every direction and scalar results, `string` and `chandle` included, called from a C context import in the scope it selects; exported tasks that return without waiting, called from C context import tasks.
+- `--uvm-dpi` provides the foreign functions of Accellera UVM 2020.3.1 compiled with DPI: command-line arguments, regular expressions, and HDL access by path with force and release. `--run-args` passes the words after it to the running program.
+- Concurrent assertions, first slice: module-scope `assert property` and `cover property` on a static one-bit positive-edge clock, with Boolean predicates, same-clock `|->` chains and one next-clock `|=>`. Operands are sampled in Preponed, `disable iff` reads current values, and actions run in Reactive. `--stats=json` counts attempts and their outcomes under `assertion.*`, and `--assert-incomplete=ignore|warn|fail` reports attempts still open at the end (ASSERTION_COVERAGE_SPEC).
+- Functional coverage: covergroups in modules, interfaces and classes, sampled by `sample()` or at a clock edge; integral and enumeration coverpoints with explicit and automatic bins, `wildcard` bins, `ignore_bins` and `illegal_bins`; crosses of two coverpoints; `get_inst_coverage()` and `get_coverage()`, with `type_option.merge_instances`. `--coverage=<file>` writes the counts as JSON, and `tools/merge_coverage.py` adds files together (ASSERTION_COVERAGE_SPEC).
+- VPI: `vpi_release_handle`, iteration over top-level instances and over the variables of a scope, `vpiInstance` of a value (`sv_vpi_user.h`), the elaborated parameters of modules and generate blocks, and time queries with a null handle, which give the design's finest precision. `tools/run_cocotb_checks.py` compares runs under cocotb 2.1.0 with Icarus Verilog 13.0 (VPI_SPEC).
+- `randc` on integral and enumerated class properties of up to 8 bits: each draw chooses uniformly among the values the cycle has not yet taken that the constraints allow, and a new cycle begins when none is left (18.4.2, RANDOMIZE_SPEC).
+
+### Changed
+
+- A `solve ... before` pair in a named constraint block applies only while that block is active, and an inline pair only to its call. A circular ordering is an error: slang's `constraint-solve-cycle` diagnostic is an error by default, and a cycle first formed by the object's active and inline constraints is a design error at the call, before any value or random draw is committed (18.5.9, 18.9, RANDOMIZE_SPEC).
+
 ## [0.4.1] - 2026-12-04
 
 The minimum UVM testbench reaches `run_test`, the build, connect and run phases, an objection, and transaction delivery through a FIFO or analysis port. All 31 UVM short tests passed at seeds 1 and 73 on both execution tiers, for 124 successful runs on each of macOS and Linux arm64. These external tests used Accellera uvm-core 2020.3.1 with `UVM_NO_DPI`. [Test record](https://github.com/kurochan001/kirimasim/blob/v0.4.1/docs/measurements/2026-12-04/p5-uvm-sensitivity-platforms.json)
