@@ -16,7 +16,7 @@ kirimasim は、開発初期のオープンソース SystemVerilog シミュレ�
 実用的な速さを目指します。実装に AI を使い、仕様・期待値・レビューは人が承認します。
 [AI 方針](docs/spec/AI_POLICY.ja.md)を参照してください。
 
-[![P0〜P4 は完了。P5 は概算で約50%。最小 UVM の A・B・C は合格。DPI 有効の UVM は macOS・Linux ともに61設計中57設計が合格。cocotb は両 OS で各60回の実行結果が一致。C から SV への関数呼び出しを両 OS で各12,192回検証。P6・P7 は計画段階。P6 以降の人手照合は145件中0件完了。](docs/diagrams/development-progress.ja.svg)](docs/notes/p5-plan.ja.md)
+[![P0〜P4 は完了。P5 は概算で約50%。最小 UVM の A・B・C は合格。DPI 有効の UVM は macOS・Linux ともに61設計中57設計が合格。cocotb は両 OS で各60回の実行結果が一致。同期 DPI エクスポートタスクと、ワイルドカード・無視・禁止ビンを両 OS で検証。P6・P7 は計画段階。P6 以降の人手照合は145件中0件完了。](docs/diagrams/development-progress.ja.svg)](docs/notes/p5-plan.ja.md)
 
 **2026-11-22 に P2 が完了しました（`main` の `c8eb34ee`）。**
 検証済みの設計を中間表現 SIR の形式 1 で保存し、SystemVerilog ソースを読み直さずにシミュレーションできます。
@@ -85,6 +85,8 @@ DPI-C 関数の import は、両方の実行方式でスカラー、packed 引�
 中断を伴わない DPI-C タスクは、packed データと open array を渡し、出力を SV に書き戻せます。cocotb 2.1.0 ではクロック、リセット、メモリ、パラメータ、force・release を検証しました。macOS と Linux でそれぞれ60回実行し、Icarus 13.0 と同じ値・時刻を観測しました。[検証記録](docs/notes/p5-uvm-bringup.ja.md#foreign-integration)
 
 DPI-C の関数 export により、C から現在の SV スコープにある関数を呼び、スカラーや packed 引数の結果を受け取れます。制約付きランダム化では、有効な制約ブロックの `solve before` を適用し、循環順序を診断します。 [検証記録](docs/notes/p5-uvm-bringup.ja.md#exports-and-ordering)
+
+C の `context` インポートタスクから、待機しない SV タスクを呼び出せます。機能カバレッジでは `wildcard bins`、`ignore_bins`、`illegal_bins` に対応し、除外後に空になったビンを達成率の分母から外します。 [検証記録](docs/notes/p5-uvm-bringup.ja.md#coverage-and-export-tasks)
 
 ## 現在の状態
 

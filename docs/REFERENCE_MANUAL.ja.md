@@ -294,6 +294,8 @@ packed 配列、packed struct、packed union は、input・output・inout の引
 
 DPI-C の `export "DPI-C" function` は C リンケージ名を提供します。C の `context` import から現在のスコープの関数を呼べます。別のインスタンスの同名関数は `svSetScope` で選択します。スカラーの戻り値、`string` と `chandle`、スカラーと packed の入力・出力・入出力引数に対応します。C は出力用領域を用意し、packed ベクトルを下位側から32ビットずつ渡します。SV から通常復帰すると仮引数の宣言順に書き戻します。
 
+C の `context` インポートタスクから同じスコープの `export "DPI-C" task` を呼べます。待機しない SV タスクは、出力を書き戻して C に整数 0 を返します。インポート関数からの呼び出しは実行時エラーです。
+
 Accellera UVM 2020.3.1 を使う場合は、DPI を有効にして UVM のソースをコンパイルし、実行時に `--uvm-dpi` を指定します。kirimasim は UVM の引数列挙、正規表現、HDL パスによる読み書き・force・release を提供します。外部の `-sv_lib` が同じシンボルを定義していれば、その定義を使います。
 
 ソースと保存済み SIR のどちらでも実行時にライブラリを指定します。`-DKIRIMASIM_WITH_DPI=OFF` でビルドすると、スカラー import の構文解析と SIR の保存は利用でき、実際の呼び出しは診断されます。
@@ -583,9 +585,11 @@ python3 tools/run_cocotb_checks.py --kirimasim build/release/src/driver/kirimasi
 
 ## 機能カバレッジ
 
-covergroup の `sample()` で整数ビンと二つの coverpoint の cross を集計できます。明示ビンがない整数の点は既定で最大 64 ビンに分け、列挙型には各列挙子のビンを作ります。`get_inst_coverage(n, total)` はインスタンスの達成率を返し、達成ビン数と定義ビン数を引数に書き込みます。既定の非マージ設定では `型名::get_coverage(n, total)` が全インスタンスの達成率を重み付き平均し、件数を合計します。型照会は正の重みを持つ対象で使えます。
+covergroup の `sample()` で整数ビンと二つの coverpoint の cross を集計できます。明示ビンがない整数の点は既定で最大 64 ビンに分け、列挙型には各列挙子のビンを作ります。`get_inst_coverage(n, total)` はインスタンスの達成率を返し、達成ビン数と定義ビン数を引数に書き込みます。既定の非マージ設定では `型名::get_coverage(n, total)` が全インスタンスの達成率を重み付き平均し、件数を合計します。
 
 `type_option.merge_instances=1` を指定すると、同じ型の各インスタンスが同じビンに記録したヒット数を合計し、しきい値に達したビンを1件として数えます。たとえば、しきい値が2のビンに2つのインスタンスが1回ずつヒットすると、型の集計ではそのビンが達成済みになります。個別の達成率を取得するには `option.get_inst_coverage=1` を指定します。モジュール、インターフェース、クラス内の covergroup に対応し、`with function sample` の引数も渡せます。1 ビットの静的信号またはクラスプロパティの立上り・立下りでも採取できます。既定の `type_option.strobe=0` では同じ時刻に複数のエッジがあっても、それぞれの遷移時点の値を数えます。クロック採取の対象は 64 ビット以下の整数信号・プロパティと 1 ビットの採否条件です。
+
+整数の `wildcard bins` は、パターンの X・Z・? の位置で 0 または 1 に一致します。X・Z を含む標本はワイルドカードビンにヒットしません。`ignore_bins` と `illegal_bins` の値は通常ビンとクロスから除きます。採取中に禁止値が一致すると、その標本のカウンタを増やす前にビン名を報告し、終了コード 2 を返します。
 
 同じ設計の複数回の結果は `python3 tools/merge_coverage.py -o total.json run1.json run2.json` で合算します。同じビンのヒット数を足してから、各ビンのしきい値と coverpoint・cross の重みを使って達成率を計算します。[カバレッジ仕様](spec/ASSERTION_COVERAGE_SPEC.ja.md)
 

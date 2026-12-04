@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · 開発の進捗</title>
-  <desc id="desc">P0〜P4 は完了。P5 は概算で約50%。最小 UVM の A・B・C は合格。DPI 有効の UVM は macOS・Linux ともに61設計中57設計が合格。cocotb は両 OS で各60回の実行結果が一致。C から SV への関数呼び出しを両 OS で各12,192回検証。P6・P7 は計画段階。P6 以降の人手照合は145件中0件完了。</desc>
+  <desc id="desc">P0〜P4 は完了。P5 は概算で約50%。最小 UVM の A・B・C は合格。DPI 有効の UVM は macOS・Linux ともに61設計中57設計が合格。cocotb は両 OS で各60回の実行結果が一致。同期 DPI エクスポートタスクと、ワイルドカード・無視・禁止ビンを両 OS で検証。P6・P7 は計画段階。P6 以降の人手照合は145件中0件完了。</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -49,7 +49,7 @@
   <path d="M24 347h632" stroke="#dce4e4"/>
   <text x="26" y="371" class="id">P5.2</text>
   <text x="95" y="371" class="name">DPI-C</text>
-  <text x="654" y="371" class="status active" text-anchor="end">C から SV 関数を呼び出し、出力を書き戻し</text>
+  <text x="654" y="371" class="status active" text-anchor="end">同期 SV タスクと関数を C から呼び出し</text>
   <path d="M24 381h632" stroke="#dce4e4"/>
   <text x="26" y="405" class="id">P5.4</text>
   <text x="95" y="405" class="name">並行アサーション</text>
@@ -57,7 +57,7 @@
   <path d="M24 415h632" stroke="#dce4e4"/>
   <text x="26" y="439" class="id">P5.5</text>
   <text x="95" y="439" class="name">機能カバレッジ</text>
-  <text x="654" y="439" class="status active" text-anchor="end">自動ビン・型別集計・合算に対応</text>
+  <text x="654" y="439" class="status active" text-anchor="end">ワイルドカード・無視・禁止ビンに対応</text>
   <path d="M24 449h632" stroke="#dce4e4"/>
   <text x="26" y="473" class="id">P5.6</text>
   <text x="95" y="473" class="name">残りの VPI</text>

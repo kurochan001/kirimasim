@@ -17,7 +17,7 @@ IEEE 1800-2023 time-slot scheduling algorithm, while pursuing practical speed.
 AI assists implementation; people approve specifications, test expectations
 and reviews under the [AI policy](docs/spec/AI_POLICY.md).
 
-[![P0–P4 complete. P5 is about 50% complete by estimate. Minimal UVM checkpoints A, B and C passed. With DPI enabled, 57 of 61 UVM designs passed on macOS and Linux. All 60 cocotb runs per platform agreed. C called exported SV functions 12,192 times on each OS. P6–P7 are planned. Human checks deferred to P6 or later: 0 of 145 complete.](docs/diagrams/development-progress.svg)](docs/notes/p5-plan.md)
+[![P0–P4 complete. P5 is about 50% complete by estimate. Minimal UVM checkpoints A, B and C passed. With DPI enabled, 57 of 61 UVM designs passed on macOS and Linux. All 60 cocotb runs per platform agreed. Both platforms passed synchronous exported-task and wildcard, ignored and illegal coverage-bin checks. P6–P7 are planned. Human checks deferred to P6 or later: 0 of 145 complete.](docs/diagrams/development-progress.svg)](docs/notes/p5-plan.md)
 
 **P2 is complete on `main` (2026-11-22, commit `c8eb34ee`).**
 You can save a verified design in SIR format 1 and simulate it again without reading the SystemVerilog source.
@@ -90,6 +90,8 @@ DPI-C function imports accept scalar values, packed arguments and fixed-size arr
 DPI-C tasks that return without suspending can pass packed data and open arrays and copy their outputs back to SV. With cocotb 2.1.0, all 60 runs per system agreed with Icarus 13.0 on clock, reset, memory, parameters and force/release values and times. [Verification record](docs/notes/p5-uvm-bringup.md#foreign-integration)
 
 C can call an exported SystemVerilog function in the selected scope and receive scalar and packed outputs. Randomization applies `solve before` from active constraint blocks and diagnoses circular ordering. [Verification record](docs/notes/p5-uvm-bringup.md#exports-and-ordering)
+
+A C context import task can call an SV task that returns without waiting. Functional coverage supports `wildcard bins`, `ignore_bins` and `illegal_bins` and excludes empty bins from the coverage denominator. [Verification record](docs/notes/p5-uvm-bringup.md#coverage-and-export-tasks)
 
 ## Current status
 

@@ -1,0 +1,270 @@
+{
+  "coverage-wildcard": {
+    "platforms": {
+      "macOS": {
+        "commit": "ac71c86e6dd12fb4ace8ce20eb7f3a53ac26b025",
+        "source": "5ccb376f9c56d6a6d9e2cdbaf67da567a1c60b7f",
+        "tests": "c9a9ae251fd318821579d6c193540da33b94e3db",
+        "version": "kirimasim 0.4.1 (commit ac71c86e6dd1), built with AppleClang 21.0.0.21000401",
+        "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+        "registered": 51,
+        "roundtrips": 52,
+        "runs": 416,
+        "samples": 5824,
+        "bin_counts": 13312,
+        "matrix_sha256": "5b8d84f4532d724345ca56f1ed8516b48e418a4048c262e7cdcb938324463824"
+      },
+      "Linux": {
+        "commit": "ac71c86e6dd12fb4ace8ce20eb7f3a53ac26b025",
+        "source": "5ccb376f9c56d6a6d9e2cdbaf67da567a1c60b7f",
+        "tests": "c9a9ae251fd318821579d6c193540da33b94e3db",
+        "version": "kirimasim 0.4.1 (commit ac71c86e6dd1), built with GNU 13.3.0",
+        "platform": "Linux-6.8.0-147-generic-aarch64-with-glibc2.39",
+        "registered": 51,
+        "roundtrips": 52,
+        "runs": 416,
+        "samples": 5824,
+        "bin_counts": 13312,
+        "matrix_sha256": "5b8d84f4532d724345ca56f1ed8516b48e418a4048c262e7cdcb938324463824"
+      }
+    },
+    "reference": {
+      "reference": "Verilator 5.054 2026-11-01 rev vUNKNOWN-built20261101",
+      "rows": [
+        {
+          "value": 145,
+          "hits": 2,
+          "percentage": 100
+        },
+        {
+          "value": 147,
+          "hits": 1,
+          "percentage": 50
+        },
+        {
+          "value": 149,
+          "hits": 1,
+          "percentage": 50
+        },
+        {
+          "value": 151,
+          "hits": 0,
+          "percentage": 0
+        },
+        {
+          "value": 177,
+          "hits": 2,
+          "percentage": 100
+        },
+        {
+          "value": 191,
+          "hits": 0,
+          "percentage": 0
+        },
+        {
+          "value": 193,
+          "hits": 0,
+          "percentage": 0
+        },
+        {
+          "value": 16,
+          "hits": 0,
+          "percentage": 0
+        }
+      ],
+      "observations": 24
+    },
+    "mutations": [
+      {
+        "change": "wildcard coverage: explicit samples admit unknown bits at wildcard positions",
+        "detected_cases": 8
+      },
+      {
+        "change": "wildcard coverage: clocked samples compare wildcard patterns as ordinary numbers",
+        "detected_cases": 8
+      }
+    ]
+  },
+  "coverage-exclusions": {
+    "platforms": {
+      "macOS": {
+        "commit": "a76c237e2eaf006dbcd8f85a16569dbffed2f81e",
+        "source": "a673e10b7bc22bca7afd7a099570b124f7ff2d73",
+        "tests": "0a0127becd9cd6d3001d190f7337e06af4a06195",
+        "version": "kirimasim 0.4.1 (commit a76c237e2eaf), built with AppleClang 21.0.0.21000401",
+        "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+        "registered": 52,
+        "roundtrips": 78,
+        "runs": 1872,
+        "samples": 25792,
+        "bin_counts": 23712,
+        "illegal_samples": 1248,
+        "matrix_sha256": "837915f81a5a96c8bbe9688174b58b53c22bafed4653f978ce4f8044c5bb8389"
+      },
+      "Linux": {
+        "commit": "a76c237e2eaf006dbcd8f85a16569dbffed2f81e",
+        "source": "a673e10b7bc22bca7afd7a099570b124f7ff2d73",
+        "tests": "0a0127becd9cd6d3001d190f7337e06af4a06195",
+        "version": "kirimasim 0.4.1 (commit a76c237e2eaf), built with GNU 13.3.0",
+        "platform": "Linux-6.8.0-147-generic-aarch64-with-glibc2.39",
+        "registered": 52,
+        "roundtrips": 78,
+        "runs": 1872,
+        "samples": 25792,
+        "bin_counts": 23712,
+        "illegal_samples": 1248,
+        "matrix_sha256": "837915f81a5a96c8bbe9688174b58b53c22bafed4653f978ce4f8044c5bb8389"
+      }
+    },
+    "reference": {
+      "reference": "Verilator 5.054 2026-11-01 rev vUNKNOWN-built20261101",
+      "inputs": 8,
+      "observations": 24
+    },
+    "mutations": [
+      {
+        "change": "coverage exclusions: ignored and illegal values remain in regular bins",
+        "detected_cases": 32
+      },
+      {
+        "change": "coverage exclusions: explicit sampling ignores a matching illegal bin",
+        "detected_cases": 8
+      }
+    ]
+  },
+  "dpi-export-tasks": {
+    "platforms": {
+      "macOS": {
+        "commit": "b29f7515b6544be11ba3d6f8bd28ebed4e21d392",
+        "source": "6a2bb170084758a716b630a34118035be08f7dfd",
+        "tests": "2928872b1aa48ea0a98c73a2fceeba476407bb29",
+        "version": "kirimasim 0.4.1 (commit b29f7515b654), built with AppleClang 21.0.0.21000401",
+        "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+        "registered": 67,
+        "roundtrips": 32,
+        "runs": 256,
+        "export_calls": 1536,
+        "matrix_sha256": "ef603525975a43ef147d4bc06ec1b88130b09b39abddfb25f3abd7ef50e256f4"
+      },
+      "Linux": {
+        "commit": "b29f7515b6544be11ba3d6f8bd28ebed4e21d392",
+        "source": "6a2bb170084758a716b630a34118035be08f7dfd",
+        "tests": "2928872b1aa48ea0a98c73a2fceeba476407bb29",
+        "version": "kirimasim 0.4.1 (commit b29f7515b654), built with GNU 13.3.0",
+        "platform": "Linux-6.8.0-147-generic-aarch64-with-glibc2.39",
+        "registered": 67,
+        "roundtrips": 32,
+        "runs": 256,
+        "export_calls": 1536,
+        "matrix_sha256": "ef603525975a43ef147d4bc06ec1b88130b09b39abddfb25f3abd7ef50e256f4"
+      }
+    },
+    "reference": {
+      "reference": "Verilator 5.054 2026-11-01 rev vUNKNOWN-built20261101",
+      "reference_task_result": "void",
+      "observations": 18,
+      "rows": [
+        {
+          "token": -17,
+          "mode": "verilator",
+          "outcome": "row 1 -23 1"
+        },
+        {
+          "token": -17,
+          "mode": "vm-source",
+          "outcome": "row 1 -23 1"
+        },
+        {
+          "token": -17,
+          "mode": "native-saved",
+          "outcome": "row 1 -23 1"
+        },
+        {
+          "token": -1,
+          "mode": "verilator",
+          "outcome": "row 1 9 1"
+        },
+        {
+          "token": -1,
+          "mode": "vm-source",
+          "outcome": "row 1 9 1"
+        },
+        {
+          "token": -1,
+          "mode": "native-saved",
+          "outcome": "row 1 9 1"
+        },
+        {
+          "token": 0,
+          "mode": "verilator",
+          "outcome": "row 1 11 1"
+        },
+        {
+          "token": 0,
+          "mode": "vm-source",
+          "outcome": "row 1 11 1"
+        },
+        {
+          "token": 0,
+          "mode": "native-saved",
+          "outcome": "row 1 11 1"
+        },
+        {
+          "token": 1,
+          "mode": "verilator",
+          "outcome": "row 1 13 1"
+        },
+        {
+          "token": 1,
+          "mode": "vm-source",
+          "outcome": "row 1 13 1"
+        },
+        {
+          "token": 1,
+          "mode": "native-saved",
+          "outcome": "row 1 13 1"
+        },
+        {
+          "token": 13,
+          "mode": "verilator",
+          "outcome": "row 1 37 1"
+        },
+        {
+          "token": 13,
+          "mode": "vm-source",
+          "outcome": "row 1 37 1"
+        },
+        {
+          "token": 13,
+          "mode": "native-saved",
+          "outcome": "row 1 37 1"
+        },
+        {
+          "token": 31,
+          "mode": "verilator",
+          "outcome": "row 1 73 1"
+        },
+        {
+          "token": 31,
+          "mode": "vm-source",
+          "outcome": "row 1 73 1"
+        },
+        {
+          "token": 31,
+          "mode": "native-saved",
+          "outcome": "row 1 73 1"
+        }
+      ]
+    },
+    "mutations": [
+      {
+        "change": "DPI exported tasks: a context function may enter an exported task",
+        "detected_cases": 16
+      },
+      {
+        "change": "DPI exported tasks: a normal return reports disable",
+        "detected_cases": 16
+      }
+    ]
+  }
+}

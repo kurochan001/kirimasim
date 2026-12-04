@@ -17,6 +17,8 @@
 
 2026-12-04 の実装・検証記録 [DPI-C 関数の export と制約の順序](p5-uvm-bringup.ja.md#exports-and-ordering).
 
+[カバレッジの除外値と DPI-C の同期エクスポートタスク](p5-uvm-bringup.ja.md#coverage-and-export-tasks)
+
 <a id="entry"></a>
 
 ## 1. P5 の出発点

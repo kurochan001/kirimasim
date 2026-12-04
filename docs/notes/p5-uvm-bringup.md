@@ -4,6 +4,14 @@
 
 Date: 2026-12-02. Base `0444094d`. This is the note of item 1 and the ledger of item 2 of the [P5.0 proposal](p5-uvm-inventory-proposal.md) (approved on 2026-11-29), carried out by work items 2 to 4 of the [P5 plan](p5-plan.md#p5-0). It records the pinned library, how the UVM suite is run against a build of kirimasim, and the first blocker of each bring-up stage on `main`. It changes nothing under `docs/spec/` and no code.
 
+<a id="coverage-and-export-tasks"></a>
+
+## Coverage exclusions and synchronous exported tasks
+
+On each of macOS arm64 and Linux arm64, 52 wildcard designs ran 416 times and 78 exclusion and signed-range designs ran 1,872 times. For each of 1,248 illegal samples, all group counters matched the snapshot taken before the sample. Source and saved SIR agreed across both tiers.
+
+The DPI matrix ran 32 designs 256 times per OS. Its 1,536 calls from C into synchronous SV tasks and functions checked scope restoration, output writeback and normal task status. Eighteen observations agreed with Verilator 5.054 on outputs and side effects. That tool’s generated header declares a void export-task return, so both kirimasim tiers checked the C integer status separately. [Measurements](../measurements/2026-12-04/p5-coverage-and-export-tasks.json)
+
 <a id="exports-and-ordering"></a>
 
 ## Exported DPI functions and constraint ordering on 2026-12-04

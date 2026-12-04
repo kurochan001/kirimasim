@@ -17,6 +17,8 @@ Date: 2026-12-02. Base `8edb3e31` (0.4.0 and the Lyra records of 2026-12-01). Wr
 
 Implementation and verification on 2026-12-04 [Exported DPI functions and constraint ordering](p5-uvm-bringup.md#exports-and-ordering).
 
+[Coverage exclusions and synchronous exported tasks](p5-uvm-bringup.md#coverage-and-export-tasks)
+
 <a id="entry"></a>
 
 ## 1. Where P5 starts

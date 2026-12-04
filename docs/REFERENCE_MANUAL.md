@@ -314,6 +314,8 @@ Implement an imported task that returns without suspending as a C function retur
 
 An `export "DPI-C" function` declaration exposes its C linkage name. Call it from a C context import in the current scope, or select another instance with `svSetScope`. Exports accept scalar and packed input, output and inout arguments and return scalar values, including `string` and `chandle`. The C caller supplies writable output storage and passes packed vectors in 32-bit words, least significant first. On normal return, SV writes outputs back in formal declaration order.
 
+A C context import task can call an `export "DPI-C" task` in the selected scope. An SV task that returns without waiting copies back its outputs and returns integer zero to C. A call from an imported function reports a runtime error.
+
 For Accellera UVM 2020.3.1, compile the UVM sources with DPI enabled and run with `--uvm-dpi`. kirimasim provides UVM argument enumeration, regular expressions and HDL access by path, including reads, writes, force and release. A symbol supplied by an explicit `-sv_lib` takes precedence.
 
 Supply the libraries at execution for both source and saved SIR. Builds configured with `-DKIRIMASIM_WITH_DPI=OFF` can parse and save scalar imports and diagnose an executed call.
@@ -638,6 +640,8 @@ python3 tools/run_cocotb_checks.py --kirimasim build/release/src/driver/kirimasi
 Call `sample()` to count integral bins and crosses of two coverpoints. An integral point without explicit bins uses up to 64 bins by default, or one per enumerator for an enum. `get_inst_coverage(n, total)` returns the instance percentage and writes covered and defined bin counts. With the default unmerged calculation, `group_type::get_coverage(n, total)` returns a weighted mean across instances and adds their counts. Type queries accept positive-weight items.
 
 With `type_option.merge_instances=1`, add the hits from each instance of the same type before comparing each bin with its threshold. For example, if two instances each hit a bin once and the threshold is two, the bin is covered in the type score. Set `option.get_inst_coverage=1` to obtain individual instance scores. Module, interface and embedded class covergroups accept explicit samples, including arguments declared by `with function sample`. A group can also sample at either edge of a one-bit static signal or class property. With the default `type_option.strobe=0`, each transition samples its own values, including multiple edges at the same simulation time. Clocked sampling accepts integral signal or property inputs up to 64 bits and one-bit guards.
+
+Integral `wildcard bins` accept either known bit at an X, Z or ? pattern position. A sample containing X or Z misses the wildcard bin. Values in `ignore_bins` and `illegal_bins` are removed from regular bins and their crosses. When an enabled sample matches an illegal bin, the simulator reports its name and exits with code 2 before updating any counter for the sample.
 
 Combine files for the same design with `python3 tools/merge_coverage.py -o total.json run1.json run2.json`. The command adds the hits of corresponding bins, then calculates each instance's percentage using bin thresholds and coverpoint and cross weights. [Coverage specification](spec/ASSERTION_COVERAGE_SPEC.md)
 
