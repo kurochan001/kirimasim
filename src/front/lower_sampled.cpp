@@ -126,9 +126,11 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                 case ast::ExpressionKind::NamedValue:
                 case ast::ExpressionKind::HierarchicalValue: {
                     const auto& sym = e.template as<ast::ValueExpressionBase>().symbol;
+                    // Local variables of a property are not sampled (16.10).
                     if (sym.kind == ast::SymbolKind::Parameter ||
                         sym.kind == ast::SymbolKind::Specparam ||
-                        sym.kind == ast::SymbolKind::EnumValue)
+                        sym.kind == ast::SymbolKind::EnumValue ||
+                        (property && assertionLocals_.contains(&sym)))
                         break;
                     if ((sym.kind != ast::SymbolKind::Variable &&
                          sym.kind != ast::SymbolKind::Net &&
@@ -157,6 +159,12 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                     if (property && called.isSystemCall() &&
                         (name == "$isunknown" || name == "$onehot0" || name == "$onehot"))
                         break;
+                    // End points of sequences are current values (16.13.6);
+                    // the simulation time is that of the match.
+                    if (property && (sequenceMethods_.contains(&e) ||
+                                     (called.isSystemCall() && called.arguments().empty() &&
+                                      (name == "$time" || name == "$stime"))))
+                        return;
                     // A sampled-value function binds its own reads when it is
                     // lowered (lowerSampled), on the property's clock.
                     if (property && propertyClock_ && called.isSystemCall() &&
@@ -180,6 +188,12 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                 case ast::ExpressionKind::ValueRange:
                 case ast::ExpressionKind::Concatenation:
                 case ast::ExpressionKind::Replication: break;
+                // The format of a call of a match item, and the target of
+                // the assignment operator of one (16.10, 16.11).
+                case ast::ExpressionKind::StringLiteral:
+                case ast::ExpressionKind::LValueReference:
+                    if (property) break;
+                    unsupported(at, "sampled operand of this form");
                 default: unsupported(at, "sampled operand of this form");
             }
         }

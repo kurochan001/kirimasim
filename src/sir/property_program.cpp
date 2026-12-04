@@ -13,8 +13,9 @@ namespace {
 
 using W = PropertyWord;
 
-// The arguments of each word: 'k' a predicate, 'n' a bound, '$' a bound that
-// may be unbounded, 's' a sequence, 'p' a property.
+// The arguments of each word: 'k' a predicate or item, 'l' a local, 'n' a
+// bound, '$' a bound that may be unbounded, 's' a sequence, 'p' a property,
+// 'x' what may be at the top: a sequence, a property or a detector.
 struct Shape {
     std::string_view name;
     W word;
@@ -32,6 +33,9 @@ constexpr std::array kShapes{
     Shape{"within", W::Within, "ss"},
     Shape{"thru", W::Thru, "ks"},
     Shape{"first", W::First, "s"},
+    Shape{"assign", W::Assign, "kl"},
+    Shape{"call", W::Call, "k"},
+    Shape{"scope", W::Scope, "lls"},
     Shape{"weak", W::Weak, "s"},
     Shape{"strong", W::Strong, "s"},
     Shape{"not", W::Not, "p"},
@@ -57,6 +61,7 @@ constexpr std::array kShapes{
     Shape{"suntilw", W::Suntilw, "pp"},
     Shape{"accept", W::Accept, "kp"},
     Shape{"reject", W::Reject, "kp"},
+    Shape{"detect", W::Detect, "llsx"},
 };
 
 // Deep enough for any program a design writes; bounds the recursion.
@@ -64,8 +69,8 @@ constexpr unsigned kMaxDepth = 256;
 
 class Parser {
 public:
-    Parser(std::string_view text, std::uint32_t predicates)
-        : text_(text), predicates_(predicates) {}
+    Parser(std::string_view text, std::uint32_t predicates, std::uint32_t locals)
+        : text_(text), predicates_(predicates), locals_(locals) {}
 
     std::optional<PropertyProgram> run(std::string* error) {
         PropertyProgram program;
@@ -77,7 +82,10 @@ public:
             if (error) *error = error_;
             return std::nullopt;
         }
-        program.sequence = isSequenceWord(program.nodes.back().word);
+        auto top = program.nodes.size() - 1;
+        while (program.nodes[top].word == W::Detect)
+            top = program.nodes[top].right;
+        program.sequence = isSequenceWord(program.nodes[top].word);
         return program;
     }
 
@@ -126,7 +134,7 @@ private:
                 if (s.name == name) shape = &s;
             if (!shape) return fail("unknown word in a property program");
             n.word = shape->word;
-            bool firstChild = true;
+            bool firstChild = true, firstLocal = true;
             const auto args = shape->args;
             for (std::size_t i = 0; i < args.size(); ++i) {
                 const char arg = args[i];
@@ -135,6 +143,12 @@ private:
                     if (!k) return std::nullopt;
                     if (*k >= predicates_) return fail("property program predicate out of range");
                     n.pred = static_cast<std::uint32_t>(*k);
+                } else if (arg == 'l') {
+                    const auto v = number(false);
+                    if (!v) return std::nullopt;
+                    if (*v >= locals_) return fail("property program local out of range");
+                    (firstLocal ? n.lo : n.hi) = *v;
+                    firstLocal = false;
                 } else if (arg == 'n' && i + 1 < args.size() &&
                            (args[i + 1] == 'n' || args[i + 1] == '$')) {
                     // A range: lo, then hi ('$' allows unbounded).
@@ -163,8 +177,11 @@ private:
         }
         if (want == 's' && !isSequenceWord(n.word))
             return fail("property program needs a sequence here");
-        if (want == 'p' && isSequenceWord(n.word))
+        if (want == 'p' && (isSequenceWord(n.word) || n.word == W::Detect))
             return fail("property program needs a property here");
+        if (n.word == W::Detect && want != 0 && want != 'x')
+            return fail("a detector is only at the top of a property program");
+        if (n.word == W::Scope && n.lo > n.hi) return fail("property program locals out of order");
         if ((n.word == W::Weak || n.word == W::Strong) && onlyEmpty(program, n.left))
             return fail("a sequence property must admit a nonempty match");
         if ((n.word == W::Ovl || n.word == W::Fol) && onlyEmpty(program, n.left))
@@ -178,7 +195,10 @@ private:
         const auto& n = p.nodes[i];
         switch (n.word) {
             case W::B:
-            case W::True: return false;
+            case W::True:
+            case W::Assign:
+            case W::Call: return false;
+            case W::Scope: return onlyEmpty(p, n.left);
             case W::Rep: return n.hi == 0 || onlyEmpty(p, n.left);
             case W::Goto:
             case W::Ncons: return n.hi == 0;
@@ -194,17 +214,17 @@ private:
     }
 
     std::string_view text_;
-    std::uint32_t predicates_;
+    std::uint32_t predicates_, locals_;
     std::size_t at_ = 0;
     std::string error_;
 };
 
 }  // namespace
 
-bool isSequenceWord(PropertyWord word) { return word <= PropertyWord::First; }
+bool isSequenceWord(PropertyWord word) { return word <= PropertyWord::Scope; }
 
 std::optional<PropertyProgram> parsePropertyProgram(std::string_view text, std::uint32_t predicates,
-                                                    std::string* error) {
+                                                    std::string* error, std::uint32_t locals) {
     // The timing words of the first form: a chain of overlapped implications
     // over the predicates in order, or one nonoverlapped implication.
     if (text == "now" || text == "next") {
@@ -226,7 +246,7 @@ std::optional<PropertyProgram> parsePropertyProgram(std::string_view text, std::
         }
         return program;
     }
-    return Parser(text, predicates).run(error);
+    return Parser(text, predicates, locals).run(error);
 }
 
 }  // namespace kirimasim::sir

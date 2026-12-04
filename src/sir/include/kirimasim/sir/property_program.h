@@ -26,6 +26,9 @@ enum class PropertyWord : std::uint8_t {
     Within,
     Thru,
     First,
+    Assign,
+    Call,
+    Scope,
     Weak,
     Strong,
     Not,
@@ -51,12 +54,18 @@ enum class PropertyWord : std::uint8_t {
     Suntilw,
     Accept,
     Reject,
+    Detect,
 };
 
 inline constexpr std::uint64_t kPropertyUnbounded = UINT64_MAX;
+/// The most local variables, with the end points of sequence methods, that
+/// one property program names (SIR_SPEC, "A module-scope concurrent
+/// property").
+inline constexpr std::uint32_t kPropertyMaxLocals = 64;
 
 /// One node; children are indices of earlier nodes, and the last node is the
-/// root. `pred` is a predicate guard index; `lo` and `hi` are bounds.
+/// root. `pred` is a predicate guard or item index; `lo` and `hi` are bounds
+/// or local indices.
 struct PropertyProgramNode {
     PropertyWord word = PropertyWord::True;
     std::uint32_t pred = 0;
@@ -71,10 +80,11 @@ struct PropertyProgram {
 
 bool isSequenceWord(PropertyWord);
 
-/// Parses the program operand of `$assert.property` over `predicates` guards:
-/// the timing words `now` and `next` or a program text. On failure returns
-/// nullopt and sets `error`.
+/// Parses the program operand of `$assert.property` over `predicates` guards
+/// and items and `locals` local variables: the timing words `now` and `next`
+/// or a program text. On failure returns nullopt and sets `error`.
 std::optional<PropertyProgram> parsePropertyProgram(std::string_view text, std::uint32_t predicates,
-                                                    std::string* error = nullptr);
+                                                    std::string* error = nullptr,
+                                                    std::uint32_t locals = 0);
 
 }  // namespace kirimasim::sir

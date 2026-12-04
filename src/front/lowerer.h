@@ -501,6 +501,7 @@ public:
     bool lowerConcurrentModule(const ast::Statement& body);
     sir::Operand propertyAction(const ast::Statement* action, bool defaultFailure,
                                 slang::SourceLocation sl);
+    sir::Operand matchItemCall(const ast::CallExpression& call, slang::SourceLocation sl);
     sir::SlotId sampleStorage(const sir::Type&, sir::InstanceId);
     const sir::SampledInput& sampledInput(const ast::ValueSymbol& source,
                                           const std::optional<sir::SampleClock>& clock,
@@ -1595,6 +1596,11 @@ private:
     /// The clock of the concurrent property being lowered: sampled-value
     /// functions in it count on that clock (16.9.3).
     std::optional<sir::SampleClock> propertyClock_;
+    /// The hidden slots of the local variables of the property being
+    /// lowered (16.10), and of the end points of its sequence methods
+    /// (16.13.6), which its guards and items read unsampled.
+    std::map<const ast::Symbol*, sir::SlotId> assertionLocals_;
+    std::map<const ast::Expression*, sir::SlotId> sequenceMethods_;
     std::vector<Val> queueLast_;  ///< The current queue selector's $ value.
     const ast::RootSymbol* root_ = nullptr;
     /// An argument of $dumpvars: the constant that gets its row of the dump

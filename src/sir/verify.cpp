@@ -3507,23 +3507,79 @@ private:
                         bad("concurrent property needs a whole one-bit posedge clock");
                     if (!word(3, "cover") && !word(3, "assert") && !word(3, "assume"))
                         bad("invalid concurrent property kind");
-                    // An optional constant site comes last (5.12).
+                    // Guards and items, then the slots of the local variables
+                    // (16.10), then an optional constant site (5.12).
                     const std::size_t end =
                         ops.back().kind == Operand::Kind::Const ? ops.size() - 1 : ops.size();
                     if (end != ops.size() && !assertionSite(ops.back()))
                         bad("concurrent property names no assertion site");
+                    std::size_t localsAt = 8;
+                    while (localsAt < end && ops[localsAt].kind == Operand::Kind::Subroutine)
+                        ++localsAt;
+                    const auto subroutines = static_cast<std::uint32_t>(localsAt - 8);
+                    std::vector<SlotId> locals;
+                    for (std::size_t i = localsAt; i < end; ++i) {
+                        const auto& op = ops[i];
+                        if (op.kind != Operand::Kind::Slot || op.id >= d_.slots.size() || op.lsb ||
+                            op.width || op.firstElem || op.numElems ||
+                            !d_.slots[op.id].dims.empty() || !isIntegral(d_.slots[op.id].type) ||
+                            d_.slots[op.id].subroutine != kNone) {
+                            bad("concurrent property local must be a whole integral slot");
+                            continue;
+                        }
+                        locals.push_back(op.asSlot());
+                    }
+                    if (locals.size() > kPropertyMaxLocals)
+                        bad("concurrent property has too many local variables");
+                    // What each guard or item is to the program: 1 a predicate,
+                    // 2 the value of a local, 3 a call (16.11).
+                    std::vector<std::uint8_t> role(subroutines, 0);
+                    std::vector<std::uint32_t> assigned(subroutines, 0);
                     if (ops[4].kind != Operand::Kind::Text) {
                         bad("concurrent property needs a program");
                     } else {
                         std::string why;
-                        const auto program = parsePropertyProgram(
-                            ops[4].text, static_cast<std::uint32_t>(end - 8), &why);
-                        if (!program)
+                        const auto program =
+                            parsePropertyProgram(ops[4].text, subroutines, &why,
+                                                 static_cast<std::uint32_t>(locals.size()));
+                        if (!program) {
                             bad("invalid concurrent property program: " + why);
-                        else if (program->sequence && !word(3, "cover"))
-                            bad("only a cover directive takes a sequence program");
+                        } else {
+                            if (program->sequence && !word(3, "cover"))
+                                bad("only a cover directive takes a sequence program");
+                            for (const auto& n : program->nodes) {
+                                std::uint8_t r = 0;
+                                switch (n.word) {
+                                    case PropertyWord::B:
+                                    case PropertyWord::Goto:
+                                    case PropertyWord::Ncons:
+                                    case PropertyWord::Thru:
+                                    case PropertyWord::If:
+                                    case PropertyWord::IfElse:
+                                    case PropertyWord::Accept:
+                                    case PropertyWord::Reject: r = 1; break;
+                                    case PropertyWord::Assign:
+                                        r = 2;
+                                        if (role[n.pred] == 2 && assigned[n.pred] != n.lo)
+                                            bad("a concurrent property item assigns two locals");
+                                        assigned[n.pred] = static_cast<std::uint32_t>(n.lo);
+                                        break;
+                                    case PropertyWord::Call: r = 3; break;
+                                    case PropertyWord::Detect:
+                                        if (d_.slot(locals[n.lo]).type.width != 1 ||
+                                            d_.slot(locals[n.hi]).type.width != 1)
+                                            bad("a sequence method's end point is one bit");
+                                        break;
+                                    default: break;
+                                }
+                                if (r == 0) continue;
+                                if (role[n.pred] != 0 && role[n.pred] != r)
+                                    bad("a concurrent property guard or item has two roles");
+                                role[n.pred] = r;
+                            }
+                        }
                     }
-                    for (std::size_t i = 5; i < end; ++i) {
+                    for (std::size_t i = 5; i < localsAt; ++i) {
                         if (i < 8 && word(i, "none")) continue;
                         const auto& op = ops[i];
                         if (op.kind != Operand::Kind::Subroutine ||
@@ -3531,8 +3587,16 @@ private:
                             bad("concurrent property requires a declared guard or action");
                             continue;
                         }
-                        if (i != 6 && i != 7) {
-                            checkGuard(body, op, bad);
+                        const std::uint8_t r = i >= 8 ? role[i - 8] : 0;
+                        if (i != 6 && i != 7 && r != 3) {
+                            if (r == 2) {
+                                checkWaiter(body, op, SubroutineKind::Watch, bad);
+                                if (d_.subroutines[op.id].returnType !=
+                                    d_.slot(locals[assigned[i - 8]]).type)
+                                    bad("a concurrent property item has the type of its local");
+                            } else {
+                                checkGuard(body, op, bad);
+                            }
                             for (const auto& block : d_.subroutines[op.id].blocks) {
                                 for (const auto& ins : block.instrs) {
                                     const bool countBits =
@@ -3545,17 +3609,19 @@ private:
                                     if (i >= 8 && (ins.op == Op::Load || ins.op == Op::LoadElem) &&
                                         (ins.operands.empty() ||
                                          ins.operands[0].kind != Operand::Kind::Slot ||
-                                         std::ranges::none_of(
-                                             d_.sampledInputs, [&](const auto& sample) {
-                                                 const auto slot = ins.operands[0].asSlot();
-                                                 return sample.current == slot ||
-                                                        (sample.clock &&
-                                                         (sample.clock->previous == slot ||
-                                                          std::ranges::contains(
-                                                              sample.clock->earlier, slot)));
-                                             })))
+                                         (!std::ranges::contains(locals,
+                                                                 ins.operands[0].asSlot()) &&
+                                          std::ranges::none_of(
+                                              d_.sampledInputs, [&](const auto& sample) {
+                                                  const auto slot = ins.operands[0].asSlot();
+                                                  return sample.current == slot ||
+                                                         (sample.clock &&
+                                                          (sample.clock->previous == slot ||
+                                                           std::ranges::contains(
+                                                               sample.clock->earlier, slot)));
+                                              }))))
                                         bad("concurrent property operand needs a Preponed sampled "
-                                            "input");
+                                            "input or a local variable");
                                 }
                             }
                             continue;
@@ -3566,7 +3632,8 @@ private:
                             !fn.params.empty() || !fn.automatic ||
                             fn.classRole != ClassRole::None || fn.mayWait ||
                             fn.instance != p->instance || (i == 7 && word(3, "cover")))
-                            bad("invalid concurrent property action");
+                            bad(r == 3 ? "invalid concurrent property call item"
+                                       : "invalid concurrent property action");
                     }
                 } else if (ops[0].text.starts_with("$coverage.")) {
                     const auto name = ops[0].text;

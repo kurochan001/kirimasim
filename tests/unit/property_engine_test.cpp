@@ -4,11 +4,14 @@
 // The property program grammar (SIR_SPEC, "A module-scope concurrent
 // property") and the limits of the kernel's engine of attempts
 // (ASSERTION_COVERAGE_SPEC, "Sequences and properties"). The operators
-// themselves are checked by the operator matrix against the Annex F oracle
-// (tools/gen_sva_operator_matrix.py).
+// themselves are checked by the operator matrix and the matrix of local
+// variables against the Annex F oracle (tools/gen_sva_operator_matrix.py,
+// tools/gen_sva_local_matrix.py).
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -23,9 +26,9 @@ using kirimasim::kernel::PropertyOp;
 using kirimasim::sir::parsePropertyProgram;
 using kirimasim::sir::PropertyWord;
 
-std::string why(std::string_view text, std::uint32_t predicates) {
+std::string why(std::string_view text, std::uint32_t predicates, std::uint32_t locals = 0) {
     std::string error;
-    EXPECT_FALSE(parsePropertyProgram(text, predicates, &error)) << text;
+    EXPECT_FALSE(parsePropertyProgram(text, predicates, &error, locals)) << text;
     return error;
 }
 
@@ -77,6 +80,50 @@ TEST(PropertyProgram, Rejections) {
     for (int i = 0; i < 300; ++i)
         deep += ")";
     EXPECT_EQ(why(deep, 1), "property program nested too deeply");
+}
+
+// The words of local variables (16.10, 16.11, 16.13.6): an index after
+// `assign`, `scope` and `detect` is a local.
+TEST(PropertyProgram, LocalWords) {
+    const auto p = parsePropertyProgram(
+        "(detect 2 3 (delay 1 1 (b 0) (b 1)) (ovl (scope 0 1 (delay 0 0 (b 0) (assign 1 1)))"
+        " (weak (delay 0 0 (b 2) (call 3)))))",
+        4, nullptr, 4);
+    ASSERT_TRUE(p);
+    EXPECT_FALSE(p->sequence);
+    const auto& root = p->nodes.back();
+    EXPECT_EQ(root.word, PropertyWord::Detect);
+    EXPECT_EQ(root.lo, 2U);
+    EXPECT_EQ(root.hi, 3U);
+    std::size_t assigns = 0, scopes = 0, calls = 0;
+    for (const auto& n : p->nodes) {
+        if (n.word == PropertyWord::Assign) {
+            ++assigns;
+            EXPECT_EQ(n.pred, 1U);
+            EXPECT_EQ(n.lo, 1U);
+        }
+        if (n.word == PropertyWord::Scope) {
+            ++scopes;
+            EXPECT_EQ(n.lo, 0U);
+            EXPECT_EQ(n.hi, 1U);
+        }
+        calls += n.word == PropertyWord::Call;
+    }
+    EXPECT_EQ(assigns, 1U);
+    EXPECT_EQ(scopes, 1U);
+    EXPECT_EQ(calls, 1U);
+    // A cover sequence under its detectors is still a sequence.
+    const auto cover =
+        parsePropertyProgram("(detect 0 1 (b 0) (delay 1 1 (b 1) (call 2)))", 3, nullptr, 2);
+    ASSERT_TRUE(cover);
+    EXPECT_TRUE(cover->sequence);
+    EXPECT_EQ(why("(weak (delay 0 0 (b 0) (assign 0 1)))", 1, 1),
+              "property program local out of range");
+    EXPECT_EQ(why("(weak (scope 1 0 (b 0)))", 1, 2), "property program locals out of order");
+    EXPECT_EQ(why("(not (detect 0 1 (b 0) (weak (b 0))))", 1, 2),
+              "property program needs a property here");
+    EXPECT_EQ(why("(weak (scope 0 0 (rep 0 0 (b 0))))", 1, 1),
+              "a sequence property must admit a nonempty match");
 }
 
 struct Trace {
@@ -201,6 +248,134 @@ TEST(PropertyEngine, FirstMatchIsNotJudgedEarly) {
     EXPECT_EQ(out[0].outcome, PropertyEngine::Outcome::Pass);
 }
 
+// A trace of a, b and a two-bit v; local 0 is x, one chunk.
+struct Locals {
+    struct Tick {
+        bool a, b;
+        std::uint64_t v;
+    };
+    std::vector<Tick> ticks;
+    std::size_t at = 0;
+    static bool test(void* raw, std::uint32_t pred) {
+        auto& l = *static_cast<Locals*>(raw);
+        return pred == 0 ? l.ticks[l.at].a : l.ticks[l.at].b;
+    }
+    // With locals every predicate comes here. Predicate 2 is v == x, with x
+    // at words 1 (a) and 2 (b) of the valuation; predicate 5 reads local 1.
+    static bool testIn(void* raw, std::uint32_t pred, std::span<const std::uint64_t> valuation) {
+        auto& l = *static_cast<Locals*>(raw);
+        if (pred < 2) return test(raw, pred);
+        if (pred == 5) return valuation[3] == 1;
+        return (valuation[0] & 1) != 0 && valuation[2] == 0 && valuation[1] == l.ticks[l.at].v;
+    }
+    // Item 1 is v, items 3 and 4 the constants 1 and 2.
+    static void apply(void* raw, std::uint32_t item, std::span<const std::uint64_t>,
+                      std::span<std::uint64_t> out) {
+        auto& l = *static_cast<Locals*>(raw);
+        out[0] = item == 1 ? l.ticks[l.at].v : item - 2;
+        out[1] = 0;
+    }
+    PropertyEngine::Hooks hooks() { return {&test, &testIn, &apply, this}; }
+};
+
+// (a, x = v) |-> ##1 (v == x): attempts with the same value of x share one
+// residual, so the graph stays small however many attempts are live.
+TEST(PropertyEngine, ContextsShareResiduals) {
+    const std::vector<PropertyNode> program{
+        {.op = PropertyOp::Bool, .pred = 0},
+        {.op = PropertyOp::Assign, .pred = 1, .lo = 0},
+        {.op = PropertyOp::Delay, .left = 0, .right = 1},
+        {.op = PropertyOp::True},
+        {.op = PropertyOp::Bool, .pred = 2},
+        {.op = PropertyOp::Delay, .left = 3, .right = 4, .lo = 1, .hi = 1},
+        {.op = PropertyOp::Sequence, .left = 5},
+        {.op = PropertyOp::Overlapped, .left = 2, .right = 6},
+    };
+    const std::uint32_t chunks[] = {1};
+    auto engine = PropertyEngine::compile(program, 3, false, PropertyEngine::kNodeLimit, chunks);
+    ASSERT_TRUE(engine);
+    Locals trace;
+    const auto hooks = trace.hooks();
+    std::vector<PropertyEngine::Resolved> out;
+    std::size_t largest = 0;
+    for (std::uint64_t i = 0; i < 4000; ++i) {
+        // v repeats each value twice, so every second attempt passes.
+        trace.ticks.push_back({true, false, (i / 2) % 4});
+        trace.at = trace.ticks.size() - 1;
+        ASSERT_TRUE(engine->step(hooks, true, out, nullptr));
+        largest = std::max(largest, engine->nodes());
+    }
+    EXPECT_LT(largest, 64U);
+    ASSERT_EQ(out.size(), 3999U);
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        EXPECT_EQ(out[i].attempt, i);
+        EXPECT_EQ(out[i].outcome,
+                  i % 2 == 0 ? PropertyEngine::Outcome::Pass : PropertyEngine::Outcome::Fail);
+    }
+}
+
+// ((1, x = 2) or (1, x = 1)) ##0 (1, call 6): one call per context, in the
+// order of the values (UNSPECIFIED L9), each with its valuation.
+TEST(PropertyEngine, CallsPerContext) {
+    const std::vector<PropertyNode> program{
+        {.op = PropertyOp::True},
+        {.op = PropertyOp::Assign, .pred = 4, .lo = 0},
+        {.op = PropertyOp::Delay, .left = 0, .right = 1},
+        {.op = PropertyOp::Assign, .pred = 3, .lo = 0},
+        {.op = PropertyOp::Delay, .left = 0, .right = 3},
+        {.op = PropertyOp::Or, .left = 2, .right = 4},
+        {.op = PropertyOp::Call, .pred = 6},
+        {.op = PropertyOp::Delay, .left = 5, .right = 6},
+        {.op = PropertyOp::Sequence, .left = 7},
+    };
+    const std::uint32_t chunks[] = {1};
+    auto engine = PropertyEngine::compile(program, 7, false, PropertyEngine::kNodeLimit, chunks);
+    ASSERT_TRUE(engine);
+    Locals trace;
+    trace.ticks.push_back({false, false, 0});
+    std::vector<PropertyEngine::Resolved> out;
+    std::vector<PropertyEngine::Call> calls;
+    ASSERT_TRUE(engine->step(trace.hooks(), true, out, &calls));
+    ASSERT_EQ(out.size(), 1U);
+    EXPECT_EQ(out[0].outcome, PropertyEngine::Outcome::Pass);
+    ASSERT_EQ(calls.size(), 2U);
+    for (std::size_t i = 0; i < 2; ++i) {
+        EXPECT_EQ(calls[i].attempt, 0U);
+        EXPECT_EQ(calls[i].item, 6U);
+        ASSERT_EQ(calls[i].valuation.size(), 3U);
+        EXPECT_EQ(calls[i].valuation[0], 1U);
+        EXPECT_EQ(calls[i].valuation[1], i + 1);
+    }
+}
+
+// The detector of a ##1 b: local 0 holds triggered, local 1 matched (the
+// previous event's). It steps on events that start no attempt too.
+TEST(PropertyEngine, DetectorEndPoints) {
+    const std::vector<PropertyNode> program{
+        {.op = PropertyOp::Bool, .pred = 0},
+        {.op = PropertyOp::Bool, .pred = 1},
+        {.op = PropertyOp::Delay, .left = 0, .right = 1, .lo = 1, .hi = 1},
+        {.op = PropertyOp::Bool, .pred = 5},
+        {.op = PropertyOp::Sequence, .left = 3},
+        {.op = PropertyOp::Detect, .left = 2, .right = 4, .lo = 0, .hi = 1},
+    };
+    const std::uint32_t chunks[] = {1, 1};
+    auto engine = PropertyEngine::compile(program, 6, false, PropertyEngine::kNodeLimit, chunks);
+    ASSERT_TRUE(engine);
+    EXPECT_TRUE(engine->detects());
+    Locals trace;
+    trace.ticks = {{true, false, 0}, {false, true, 0}, {false, false, 0}, {false, false, 0}};
+    std::vector<PropertyEngine::Resolved> out;
+    trace.at = 0;
+    ASSERT_TRUE(engine->idle(trace.hooks()));  // no attempt: the detector still starts
+    for (trace.at = 1; trace.at < 4; ++trace.at)
+        ASSERT_TRUE(engine->step(trace.hooks(), true, out, nullptr));
+    ASSERT_EQ(out.size(), 3U);
+    EXPECT_EQ(out[0].outcome, PropertyEngine::Outcome::Fail);  // matched at a ##1 b: not yet
+    EXPECT_EQ(out[1].outcome, PropertyEngine::Outcome::Pass);  // the event after it
+    EXPECT_EQ(out[2].outcome, PropertyEngine::Outcome::Fail);
+}
+
 TEST(PropertyEngine, MalformedPrograms) {
     const std::vector<PropertyNode> forward{{.op = PropertyOp::Sequence, .left = 0}};
     EXPECT_FALSE(PropertyEngine::compile(forward, 1, false));
@@ -208,6 +383,24 @@ TEST(PropertyEngine, MalformedPrograms) {
                                               {.op = PropertyOp::Sequence, .left = 0}};
     EXPECT_FALSE(PropertyEngine::compile(predicate, 1, false));
     EXPECT_FALSE(PropertyEngine::compile({}, 1, false));
+    // A local out of range, a detector's end points that are not distinct
+    // one-chunk locals, and a call in a detector.
+    const std::uint32_t chunks[] = {1, 2};
+    const std::vector<PropertyNode> local{{.op = PropertyOp::Assign, .pred = 0, .lo = 2},
+                                          {.op = PropertyOp::Sequence, .left = 0}};
+    EXPECT_FALSE(PropertyEngine::compile(local, 1, false, PropertyEngine::kNodeLimit, chunks));
+    const std::vector<PropertyNode> wide{
+        {.op = PropertyOp::Bool, .pred = 0},
+        {.op = PropertyOp::Sequence, .left = 0},
+        {.op = PropertyOp::Detect, .left = 0, .right = 1, .lo = 0, .hi = 1}};
+    EXPECT_FALSE(PropertyEngine::compile(wide, 1, false, PropertyEngine::kNodeLimit, chunks));
+    const std::vector<PropertyNode> called{
+        {.op = PropertyOp::Call, .pred = 0},
+        {.op = PropertyOp::Bool, .pred = 0},
+        {.op = PropertyOp::Sequence, .left = 1},
+        {.op = PropertyOp::Detect, .left = 0, .right = 2, .lo = 0, .hi = 2}};
+    const std::uint32_t three[] = {1, 1, 1};
+    EXPECT_FALSE(PropertyEngine::compile(called, 1, false, PropertyEngine::kNodeLimit, three));
 }
 
 }  // namespace

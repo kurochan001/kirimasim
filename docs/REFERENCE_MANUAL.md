@@ -392,8 +392,13 @@ Sequences take delays and ranges, the repetitions `[*]`, `[->]` and `[=]`, `and`
 `implies`, `iff`, the implications and followed-by operators, `if`/`else`, `case`,
 `nexttime`, `always`, `eventually`, the `until` family and `sync_accept_on`/`sync_reject_on`,
 with their strong forms; named sequences and properties take arguments. `$rose`, `$fell`,
-`$stable`, `$changed` and `$past(e, n)` in a property count on its clock, and `$past` in a procedure on its inferred clock. Local variables,
-multiple clocks, asynchronous aborts and recursive properties are diagnosed (the full list is
+`$stable`, `$changed` and `$past(e, n)` in a property count on its clock, and `$past` in a procedure on its inferred clock.
+Named sequences and properties may declare integral local variables, with or without an
+initial value, and take `local input` arguments; match items assign them (`(a, x = d)`,
+`n += d`, `n++`) and call void functions, tasks that do not wait and system tasks, which run
+in Reactive at each end point. `triggered` and `matched` read the end points of a named
+sequence on the same clock. Output and `ref` local arguments, multiple clocks, asynchronous
+aborts and recursive properties are diagnosed (the full list is
 in [ASSERTION_COVERAGE_SPEC](spec/ASSERTION_COVERAGE_SPEC.md)).
 Operands use Preponed samples, `disable iff` reads current values, and actions run in
 Reactive. The `assertion.*` counters in `--stats=json` report attempts, nonvacuous and

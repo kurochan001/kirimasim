@@ -547,6 +547,11 @@ add_test(NAME cli/concurrent_properties
         $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/concurrent_properties PROPERTIES LABELS Cli)
 
+add_test(NAME cli/sva_local_diagnostics
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_sva_local_diagnostics.py
+        $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/sva_local_diagnostics PROPERTIES LABELS Cli)
+
 add_test(NAME cli/constraint_order
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_constraint_order_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>)

@@ -7,15 +7,96 @@ static bool evaluatePropertyGuard(void* raw, std::uint32_t predicate) {
     auto& vm = *frame.vm;
     CollectionHold hold{vm};
     const auto& operands = binding.descriptor->operands;
-    // The disable guard is asked for as one past the predicates, which end
-    // before an optional constant site (SIR_SPEC.md 5.12).
-    const auto predicates =
-        operands.size() - 8 - (operands.back().kind == Operand::Kind::Const ? 1 : 0);
-    const auto index = predicate == predicates ? 5U : 8U + predicate;
+    // The disable guard is asked for as one past the predicates.
+    const auto index = predicate == binding.subroutines ? 5U : 8U + predicate;
     std::uint64_t steps = 0;
     const auto result = vm.guard(frame, operands[index].asSubroutine(), steps);
     vm.counters_.increment(vm.cInstrs_, steps);
     return result.value_or(false);
+}
+
+// The local variables of a property live in hidden slots that only its
+// guards and items read. Before one runs, the slots take the valuation of
+// its thread; an unassigned local reads as the default of its type.
+void loadPropertyLocals(PropertyRuntime& binding, std::span<const std::uint64_t> valuation) {
+    if (std::ranges::equal(binding.loaded, valuation)) return;
+    binding.loaded.assign(valuation.begin(), valuation.end());
+    std::size_t at = 1;
+    for (std::size_t i = 0; i < binding.locals.size(); ++i) {
+        const auto slot = binding.locals[i];
+        const auto& layout = store_.layout(slot);
+        const auto chunks = binding.chunks[i];
+        const bool assigned = ((valuation[0] >> i) & 1) != 0;
+        const bool four = layout.domain == kernel::Domain::Four;
+        std::uint64_t* p = store_.element(slot, 0);
+        for (std::uint32_t k = 0; k < chunks; ++k) {
+            const unsigned bits = k + 1 < chunks ? 64 : layout.width - 64 * k;
+            const std::uint64_t mask = bits >= 64 ? ~std::uint64_t{0} : (std::uint64_t{1} << bits) - 1;
+            const bool x = !assigned && four && !store_.approximateTwoState();
+            const std::uint64_t a = assigned ? valuation[at + 2 * k] & mask : x ? mask : 0;
+            const std::uint64_t b = assigned ? valuation[at + 2 * k + 1] & mask : x ? mask : 0;
+            if (four) {
+                p[2 * k] = a;
+                p[2 * k + 1] = b;
+            } else {
+                p[k] = a;
+            }
+        }
+        at += 2 * std::size_t{chunks};
+    }
+}
+
+static bool evaluatePropertyGuardIn(void* raw, std::uint32_t predicate,
+                                    std::span<const std::uint64_t> valuation) {
+    auto& binding = *static_cast<PropertyRuntime*>(raw);
+    binding.frame->vm->loadPropertyLocals(binding, valuation);
+    return evaluatePropertyGuard(raw, predicate);
+}
+
+// (1, v = e): the value of e under the valuation, in v's chunks.
+static void applyPropertyItem(void* raw, std::uint32_t item,
+                              std::span<const std::uint64_t> valuation,
+                              std::span<std::uint64_t> value) {
+    auto& binding = *static_cast<PropertyRuntime*>(raw);
+    auto& frame = *binding.frame;
+    auto& vm = *frame.vm;
+    CollectionHold hold{vm};
+    vm.loadPropertyLocals(binding, valuation);
+    const auto g = binding.descriptor->operands[8 + item].asSubroutine();
+    std::uint64_t steps = 0;
+    W4 ret{0, 0};
+    if (vm.runWaiter(frame, g, steps, ret)) {
+        const auto chunks = value.size() / 2;
+        const W4* words = chunks > 1 ? vm.retWide_.data() : &ret;
+        for (std::size_t k = 0; k < chunks; ++k) {
+            value[2 * k] = words[k].a;
+            value[2 * k + 1] = words[k].b;
+        }
+    }
+    vm.counters_.increment(vm.cInstrs_, steps);
+}
+
+// A subroutine call of a match item, in the Reactive region, its arguments
+// read with the valuation of its end point (16.11).
+static void runPropertyCall(void* raw, std::uint32_t item,
+                            std::span<const std::uint64_t> valuation) {
+    auto& binding = *static_cast<PropertyRuntime*>(raw);
+    auto& frame = *binding.frame;
+    auto& vm = *frame.vm;
+    std::uint64_t steps = 0;
+    const auto& site = *binding.descriptor;
+    CollectionHold hold{vm};
+    try {
+        vm.loadPropertyLocals(binding, valuation);
+        vm.callWith(frame, site, site.operands[8 + item].asSubroutine(), {}, steps);
+    } catch (const StorageFailure& failure) {
+        vm.frameStatus(failure.error);
+    } catch (const std::bad_alloc&) {
+        vm.sched_.outOfMemory();
+    } catch (const std::length_error&) {
+        vm.sched_.outOfMemory();
+    }
+    vm.counters_.increment(vm.cInstrs_, steps);
 }
 
 static void runPropertyAction(void* raw, bool pass) {
@@ -117,6 +198,10 @@ static std::optional<std::vector<kernel::PropertyNode>> propertyProgram(
                 break;
             case W::Accept: k.op = O::AcceptOn; break;
             case W::Reject: k.op = O::RejectOn; break;
+            case W::Assign: k.op = O::Assign; break;
+            case W::Call: k.op = O::Call; break;
+            case W::Scope: k.op = O::Scope; break;
+            case W::Detect: k.op = O::Detect; break;
             default: return std::nullopt;
         }
         nodes.push_back(k);
@@ -158,13 +243,33 @@ bool bindProperty(Frame& frame, const sir::Instr& site) {
     const auto& ops = site.operands;
     kernel::PropertyBinding binding;
     binding.clock = kernelSlot(ops[1].asSlot());
-    // An optional constant site comes last (SIR_SPEC.md 5.12).
+    // Guards and items, then the slots of the local variables, then an
+    // optional constant site (SIR_SPEC.md 5.12).
     const bool hasSite = ops.back().kind == Operand::Kind::Const;
     if (hasSite) binding.site = static_cast<std::uint32_t>(value(ops.back()).a);
     const std::size_t end = ops.size() - (hasSite ? 1 : 0);
-    binding.predicates = static_cast<std::uint32_t>(end - 8);
-    const auto program = sir::parsePropertyProgram(ops[4].text, binding.predicates);
+    std::size_t locals = 8;
+    while (locals < end && ops[locals].kind == Operand::Kind::Subroutine)
+        ++locals;
+    binding.predicates = static_cast<std::uint32_t>(locals - 8);
+    std::vector<kernel::SlotId> localSlots;
+    std::vector<std::uint32_t> chunks;
+    for (std::size_t i = locals; i < end; ++i) {
+        if (ops[i].kind != Operand::Kind::Slot) return false;
+        const auto slot = kernelSlot(ops[i].asSlot());
+        const auto& layout = store_.layout(slot);
+        if (layout.domain != kernel::Domain::Two && layout.domain != kernel::Domain::Four)
+            return false;
+        localSlots.push_back(slot);
+        chunks.push_back(kernel::wordsFor(layout.width));
+    }
+    const auto program = sir::parsePropertyProgram(
+        ops[4].text, binding.predicates, nullptr, static_cast<std::uint32_t>(localSlots.size()));
     if (!program) return false;
+    // The items that call: they run as actions do, not as guards.
+    std::vector<bool> calls(binding.predicates, false);
+    for (const auto& n : program->nodes)
+        if (n.word == sir::PropertyWord::Call) calls[n.pred] = true;
     auto nodes = propertyProgram(*program);
     if (!nodes) return false;
     binding.program = std::move(*nodes);
@@ -175,14 +280,23 @@ bool bindProperty(Frame& frame, const sir::Instr& site) {
     binding.failAction = ops[7].kind == Operand::Kind::Subroutine;
     binding.test = &evaluatePropertyGuard;
     binding.action = &runPropertyAction;
-    for (std::size_t i = 5; i < end; ++i) {
+    binding.call = &runPropertyCall;
+    if (!localSlots.empty()) {
+        binding.localChunks = chunks;
+        binding.testIn = &evaluatePropertyGuardIn;
+        binding.apply = &applyPropertyItem;
+    }
+    for (std::size_t i = 5; i < locals; ++i) {
         if (i == 6 || i == 7 || ops[i].kind != Operand::Kind::Subroutine) continue;
+        if (i >= 8 && calls[i - 8]) continue;
         const auto& deps = depsOf(bodyOf(ops[i].asSubroutine()));
         if (deps.heap || deps.events || !deps.frames.empty() || !deps.refs.empty()) return false;
         for (const auto& read : deps.reads) {
             if (i == 5)
                 binding.disableInputs.push_back(kernelSlot(read.slot));
-            else {
+            else if (std::ranges::contains(localSlots, kernelSlot(read.slot))) {
+                continue;
+            } else {
                 const auto row = std::ranges::find_if(d_.sampledInputs, [&](const auto& sample) {
                     return sample.current == read.slot ||
                            (sample.clock && (sample.clock->previous == read.slot ||
@@ -194,7 +308,8 @@ bool bindProperty(Frame& frame, const sir::Instr& site) {
             }
         }
     }
-    auto& runtime = propertyBindings_.emplace_back(PropertyRuntime{&frame, &site, {}});
+    auto& runtime = propertyBindings_.emplace_back(PropertyRuntime{
+        &frame, &site, {}, binding.predicates, std::move(localSlots), std::move(chunks), {}});
     binding.frame = &runtime;
     runtime.id = sched_.addProperty(std::move(binding));
     return runtime.id.has_value();

@@ -44,6 +44,11 @@ enum class PropertyOp : std::uint8_t {
     Until,                    ///< left until right; `with` for until_with
     AcceptOn,                 ///< sync_accept_on(pred) left
     RejectOn,                 ///< sync_reject_on(pred) left
+    // Local variables (16.10, 16.11, 16.13.6; F.5.4, F.5.5).
+    Assign,  ///< (1, local lo = item pred): a sequence of length one
+    Call,    ///< (1, call pred): a sequence of length one that calls
+    Scope,   ///< locals lo to hi declared around the sequence left
+    Detect,  ///< the detector of sequence left, its end points in locals lo and hi; then right
 };
 
 inline constexpr std::uint64_t kPropertyUnbounded = UINT64_MAX;
@@ -65,6 +70,10 @@ struct PropertyNode {
 /// An attempt is a residual property, rewritten with the sampled values of
 /// each event (ASSERTION_COVERAGE_SPEC, "Sequences and properties").
 /// Attempts that reach the same residual share it.
+///
+/// With local variables, a residual carries the local variable contexts of
+/// its threads (F.5.5): a valuation is a word whose bit i says that local i
+/// is assigned, then each local's chunks as a and b words.
 class PropertyEngine {
 public:
     enum class Outcome : std::uint8_t { Pass, Vacuous, Fail };
@@ -73,22 +82,53 @@ public:
         Outcome outcome = Outcome::Pass;
     };
     using Test = bool (*)(void*, std::uint32_t);
+    /// A predicate under a valuation.
+    using TestIn = bool (*)(void*, std::uint32_t, std::span<const std::uint64_t>);
+    /// The value of an assignment item under a valuation, in the chunks of
+    /// its local.
+    using Apply = void (*)(void*, std::uint32_t, std::span<const std::uint64_t>,
+                           std::span<std::uint64_t>);
+    struct Hooks {
+        Test test = nullptr;
+        TestIn testIn = nullptr;
+        Apply apply = nullptr;
+        void* context = nullptr;
+    };
+    /// A subroutine call of a match item that an attempt reached at this
+    /// event, with the valuation its arguments read (16.11).
+    struct Call {
+        std::uint64_t attempt = 0;
+        std::uint32_t item = 0;
+        std::vector<std::uint64_t> valuation;
+    };
 
     static constexpr std::size_t kNodeLimit = 65536;
+    static constexpr std::uint32_t kMaxLocals = 64;
 
     /// Nullopt when the program is malformed. With `matches`, the root is a
     /// sequence whose every match resolves as a pass (`cover sequence`).
     /// `nodeLimit` bounds the live residual nodes (kNodeLimit in a run).
+    /// `localChunks` gives the 64-bit chunks of each local variable.
     static std::optional<PropertyEngine> compile(std::span<const PropertyNode> program,
                                                  std::uint32_t predicates, bool matches,
-                                                 std::size_t nodeLimit = kNodeLimit);
+                                                 std::size_t nodeLimit = kNodeLimit,
+                                                 std::span<const std::uint32_t> localChunks = {});
 
     /// One clock event: starts an attempt if `start`, steps every live
     /// attempt with the predicates `test` gives, and appends what resolves,
     /// oldest attempt first. False when the live residuals pass the limit.
-    bool step(Test test, void* context, bool start, std::vector<Resolved>& out);
+    bool step(Test test, void* context, bool start, std::vector<Resolved>& out) {
+        return step(Hooks{test, nullptr, nullptr, context}, start, out, nullptr);
+    }
+    /// The same with local variables; appends the calls the attempts reach,
+    /// oldest attempt first.
+    bool step(const Hooks& hooks, bool start, std::vector<Resolved>& out, std::vector<Call>* calls);
+    /// A clock event at which no attempt steps: only the detectors of the
+    /// sequence methods do (16.13.6).
+    bool idle(const Hooks& hooks);
     /// Ends every live attempt; returns how many there were.
     std::size_t disableAll();
+    bool detects() const { return !detectors_.empty(); }
     std::size_t live() const { return attempts_.size(); }
     /// The most distinct residuals the live attempts held after one event.
     std::size_t residualsPeak() const { return residualsPeak_; }
@@ -128,12 +168,19 @@ private:
         PThen,
         PElse,
         PUntilStep,
+        SItem,   ///< pred an item; lo its local, or flag for a call
+        SMask,   ///< a with its contexts restricted to the locals lo
+        SScope,  ///< code: the locals lo declared around a
+        SExit,   ///< a begun in a scope of the locals lo, entered with env
     };
     struct Node {
         Kind kind = Kind::SEmpty;
         std::uint32_t a = 0, b = 0, pred = 0;
-        bool flag = false;  ///< SBool: negated; PIf: has else; PUntil: with; PThen: held guard
-        std::uint64_t lo = 0, hi = 0;
+        /// SBool: negated; PIf: has else; PUntil: with; PThen: held guard;
+        /// SCat: a must match nonempty; SItem: a call.
+        bool flag = false;
+        std::uint64_t lo = 0, hi = 0;  ///< SIsect: the masks of a and b
+        std::uint32_t env = 0;         ///< The context of a begun leaf
         std::vector<std::uint32_t> list;
         bool operator<(const Node& o) const;
     };
@@ -141,9 +188,18 @@ private:
         std::uint64_t serial = 0;
         std::uint32_t node = 0;
     };
+    struct Flow {
+        std::uint64_t flow = 0, block = 0, sample = 0;
+    };
+    struct Detector {
+        std::uint32_t code = 0, residual = 0, triggered = 0, matched = 0;
+        bool now = false, before = false;
+    };
+    using Effect = std::pair<std::uint32_t, std::uint32_t>;  ///< env, item
 
     std::uint32_t make(Node n);
     std::uint32_t seq(Kind k, std::uint32_t a, std::uint32_t b = 0);
+    std::uint32_t code(Kind k, std::uint32_t a, std::uint32_t b = 0);
     std::uint32_t rep(std::uint32_t a, std::uint64_t lo, std::uint64_t hi);
     std::uint32_t orOf(std::vector<std::uint32_t> parts, Kind kind);
     std::uint32_t andOf(std::vector<std::uint32_t> parts);
@@ -151,6 +207,30 @@ private:
     std::uint32_t negate(std::uint32_t n);
     std::uint32_t mark(std::uint32_t n);
     std::uint32_t truth(bool value, bool nonvacuous);
+    std::uint32_t cat(std::uint32_t a, std::uint32_t b, bool nonempty = false);
+    std::uint32_t isect(std::uint32_t a, std::uint32_t b, std::uint64_t ma, std::uint64_t mb);
+    std::uint32_t eps(std::uint32_t env);
+    std::uint32_t mask(std::uint64_t keep, std::uint32_t a);
+    std::uint32_t scoped(std::uint64_t locals, std::uint32_t env, std::uint32_t a);
+    std::uint32_t epsPart(std::uint32_t n);
+    bool finished(std::uint32_t n) const;
+    template <typename F> void forNull(std::uint32_t n, F&& f);
+    std::vector<std::uint32_t> nullEnvs(std::uint32_t n);
+    std::uint32_t start(std::uint32_t code, std::uint32_t env);
+    std::uint32_t startProperty(std::uint32_t code, std::uint32_t env);
+    Flow flowOf(std::uint32_t code);
+    std::uint64_t flowFrom(std::uint64_t in, std::uint32_t code);
+    std::uint32_t intern(std::vector<std::uint64_t> words);
+    std::uint64_t domain(std::uint32_t env) const { return envs_[env][0]; }
+    std::uint32_t narrow(std::uint32_t env, std::uint64_t keep);
+    std::uint32_t merge(std::uint32_t x, std::uint64_t mx, std::uint32_t y, std::uint64_t my);
+    std::uint32_t assign(std::uint32_t item, std::uint32_t local, std::uint32_t env);
+    const std::vector<std::uint64_t>& valuation(std::uint32_t env);
+    void note(std::uint32_t n);
+    void keepEffects(std::uint32_t n, std::vector<Effect>&& mine);
+    void begin(const Hooks& hooks);
+    std::uint32_t deriveNode(std::uint32_t n, bool top);
+    std::uint32_t progressNode(std::uint32_t n);
     bool nullable(std::uint32_t n) const;
     bool isConst(std::uint32_t n) const;
     bool isTrue(std::uint32_t n) const;
@@ -162,7 +242,7 @@ private:
     std::uint32_t untilStep(std::uint32_t q, std::uint32_t p, std::uint32_t rest, bool with);
     std::optional<std::uint32_t> lowerSequence(std::span<const PropertyNode> p, std::uint32_t i);
     std::optional<std::uint32_t> lowerProperty(std::span<const PropertyNode> p, std::uint32_t i);
-    bool value(std::uint32_t pred);
+    bool value(std::uint32_t pred, std::uint32_t env = 0);
     std::uint32_t derive(std::uint32_t n, bool top = false);
     bool viable(std::uint32_t n);
     std::uint32_t progress(std::uint32_t n);
@@ -177,14 +257,31 @@ private:
     std::uint32_t root_ = 0;
     std::uint32_t predicates_ = 0;
     bool matches_ = false;
+    bool locals_ = false, calls_ = false, inDetector_ = false;
+    std::vector<std::uint32_t> chunks_, offsets_;
+    std::vector<std::vector<std::uint64_t>> envs_;
+    std::map<std::vector<std::uint64_t>, std::uint32_t> envIds_;
+    std::vector<Detector> detectors_;
+    std::uint64_t statusLocals_ = 0;
+    std::vector<std::uint32_t> zero_{0};
+    // Until the next collection: begun code, flows and contexts of matches.
+    std::map<std::pair<std::uint32_t, std::uint32_t>, std::uint32_t> started_;
+    std::vector<Flow> flows_;
+    std::vector<std::uint8_t> flowKnown_;
+    std::vector<std::vector<std::uint32_t>> nulls_;
+    std::vector<std::uint8_t> nullsKnown_;
     std::vector<Attempt> attempts_;
     std::uint64_t serial_ = 0;
     std::size_t collectAt_ = 4096;
     std::size_t nodeLimit_ = kNodeLimit;
     // Per clock event.
-    Test test_ = nullptr;
-    void* context_ = nullptr;
+    Hooks hooks_;
     std::vector<std::int8_t> values_;
+    std::map<std::pair<std::uint32_t, std::uint32_t>, bool> valuesIn_;
+    std::vector<std::uint64_t> valuation_;
+    std::vector<std::vector<Effect>> effects_;
+    std::vector<std::uint64_t> effectsAt_;
+    std::vector<Effect>* collecting_ = nullptr;
     std::vector<std::uint32_t> derived_, progressed_;
     std::vector<std::uint64_t> derivedAt_, progressedAt_, knownAt_;
     std::vector<std::uint8_t> known_;

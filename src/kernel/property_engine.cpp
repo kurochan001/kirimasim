@@ -15,16 +15,24 @@ namespace kirimasim::kernel {
 // progression to a residual or to one of four constants, true or false,
 // each vacuous or not (16.14.8, F.5.3.3). ASSERTION_COVERAGE_SPEC,
 // "Sequences and properties", gives the rules.
+//
+// With local variables (16.10, F.5.4, F.5.5), the program is code, and a
+// residual is code begun with a context: start() gives the leaves it reaches
+// that context, while what follows a concatenation stays code until its left
+// part matches, and then begins with the context of that match. The matches
+// of a residual have contexts (nullEnvs). Contexts are interned; context 0
+// assigns no local. Without local variables start() changes nothing.
 
 namespace {
 constexpr std::uint32_t kNone = UINT32_MAX;
 constexpr std::uint64_t kInf = kPropertyUnbounded;
 std::uint64_t less1(std::uint64_t v) { return v == kInf ? kInf : v - 1; }
+std::uint64_t bit(std::uint64_t i) { return std::uint64_t{1} << i; }
 }  // namespace
 
 bool PropertyEngine::Node::operator<(const Node& o) const {
-    return std::tie(kind, a, b, pred, flag, lo, hi, list) <
-           std::tie(o.kind, o.a, o.b, o.pred, o.flag, o.lo, o.hi, o.list);
+    return std::tie(kind, a, b, pred, flag, lo, hi, env, list) <
+           std::tie(o.kind, o.a, o.b, o.pred, o.flag, o.lo, o.hi, o.env, o.list);
 }
 
 std::uint32_t PropertyEngine::make(Node n) {
@@ -33,12 +41,15 @@ std::uint32_t PropertyEngine::make(Node n) {
     bool null = false;
     switch (n.kind) {
         case Kind::SEps: null = true; break;
-        case Kind::SCat: null = nullable_[n.a] && nullable_[n.b]; break;
+        case Kind::SCat: null = !n.flag && nullable_[n.a] && nullable_[n.b]; break;
         case Kind::SOr:
             null = std::ranges::any_of(n.list, [&](auto c) { return bool{nullable_[c]}; });
             break;
         case Kind::SIsect: null = nullable_[n.a] && nullable_[n.b]; break;
-        case Kind::SFirst: null = nullable_[n.a]; break;
+        case Kind::SFirst:
+        case Kind::SMask:
+        case Kind::SScope:
+        case Kind::SExit: null = nullable_[n.a]; break;
         case Kind::SRep: null = n.lo == 0 || nullable_[n.a]; break;
         default: break;
     }
@@ -48,20 +59,38 @@ std::uint32_t PropertyEngine::make(Node n) {
     return id;
 }
 
+// A begun sequence: the simplifications keep its matches and their contexts.
 std::uint32_t PropertyEngine::seq(Kind k, std::uint32_t a, std::uint32_t b) {
     switch (k) {
+        case Kind::SCat: return cat(a, b);
+        case Kind::SIsect: return isect(a, b, 0, 0);
+        case Kind::SFuse:
+            if (a == empty_ || b == empty_ || nodes_[a].kind == Kind::SEps) return empty_;
+            break;
+        case Kind::SFirst:
+            if (a == empty_ || nodes_[a].kind == Kind::SEps) return a;
+            break;
+        default: break;
+    }
+    Node n;
+    n.kind = k;
+    n.a = a;
+    n.b = b;
+    return make(std::move(n));
+}
+
+// A sequence of code: begun only by start().
+std::uint32_t PropertyEngine::code(Kind k, std::uint32_t a, std::uint32_t b) {
+    if (!locals_) return seq(k, a, b);
+    switch (k) {
         case Kind::SCat:
+            if (a == eps_) return b;
+            [[fallthrough]];
+        case Kind::SIsect:
             if (a == empty_ || b == empty_) return empty_;
-            if (a == eps_) return b;  // a matched before this event: b starts now
             break;
         case Kind::SFuse:
             if (a == empty_ || a == eps_ || b == empty_) return empty_;
-            break;
-        case Kind::SIsect:
-            if (a == empty_ || b == empty_) return empty_;
-            if (a == b) return a;
-            if (a == eps_) return nullable_[b] ? eps_ : empty_;
-            if (b == eps_) return nullable_[a] ? eps_ : empty_;
             break;
         case Kind::SFirst:
             if (a == empty_ || a == eps_) return a;
@@ -73,6 +102,408 @@ std::uint32_t PropertyEngine::seq(Kind k, std::uint32_t a, std::uint32_t b) {
     n.a = a;
     n.b = b;
     return make(std::move(n));
+}
+
+// a then b (##1): b is code, begun with the context of each match of a.
+// `nonempty`: the empty matches of a are not matches here.
+std::uint32_t PropertyEngine::cat(std::uint32_t a, std::uint32_t b, bool nonempty) {
+    if (a == empty_ || b == empty_) return empty_;
+    // a matched before this event: b starts now.
+    if (nodes_[a].kind == Kind::SEps) return nonempty ? empty_ : start(b, nodes_[a].env);
+    Node n;
+    n.kind = Kind::SCat;
+    n.a = a;
+    n.b = b;
+    n.flag = nonempty;
+    return make(std::move(n));
+}
+
+// a intersect b, whose contexts keep the locals ma of a and mb of b (F.5.5).
+std::uint32_t PropertyEngine::isect(std::uint32_t a, std::uint32_t b, std::uint64_t ma,
+                                    std::uint64_t mb) {
+    if (a == empty_ || b == empty_) return empty_;
+    if (!locals_ && a == b) return a;
+    const bool doneA = nodes_[a].kind == Kind::SEps, doneB = nodes_[b].kind == Kind::SEps;
+    if (doneA || doneB) {
+        const auto other = doneA ? b : a;
+        if (!nullable_[other]) return empty_;
+        if (!locals_) return eps_;
+        const auto env = nodes_[doneA ? a : b].env;
+        std::vector<std::uint32_t> parts;
+        forNull(other, [&](std::uint32_t e) {
+            parts.push_back(eps(doneA ? merge(env, ma, e, mb) : merge(e, ma, env, mb)));
+        });
+        return orOf(std::move(parts), Kind::SOr);
+    }
+    Node n;
+    n.kind = Kind::SIsect;
+    n.a = a;
+    n.b = b;
+    n.lo = ma;
+    n.hi = mb;
+    return make(std::move(n));
+}
+
+std::uint32_t PropertyEngine::eps(std::uint32_t env) {
+    if (env == 0) return eps_;
+    Node n;
+    n.kind = Kind::SEps;
+    n.env = env;
+    return make(std::move(n));
+}
+
+// a with the contexts of its matches restricted to the locals `keep`.
+std::uint32_t PropertyEngine::mask(std::uint64_t keep, std::uint32_t a) {
+    if (a == empty_) return a;
+    const Node n = nodes_[a];
+    if (n.kind == Kind::SEps) return eps(narrow(n.env, keep));
+    if (n.kind == Kind::SMask) {
+        keep &= n.lo;
+        a = n.a;
+    }
+    Node m;
+    m.kind = Kind::SMask;
+    m.lo = keep;
+    m.a = a;
+    return make(std::move(m));
+}
+
+// a, begun in a scope of `locals` entered with context env: at each match
+// the locals take back their values in env (F.5.5, ( t v; R )).
+std::uint32_t PropertyEngine::scoped(std::uint64_t locals, std::uint32_t env, std::uint32_t a) {
+    if (a == empty_) return a;
+    if (nodes_[a].kind == Kind::SEps) return eps(merge(env, locals, nodes_[a].env, ~locals));
+    Node m;
+    m.kind = Kind::SExit;
+    m.lo = locals;
+    m.env = env;
+    m.a = a;
+    return make(std::move(m));
+}
+
+// The matches of a nullable residual, as residuals that match now only.
+std::uint32_t PropertyEngine::epsPart(std::uint32_t n) {
+    if (!nullable_[n]) return empty_;
+    if (!locals_) return eps_;
+    std::vector<std::uint32_t> parts;
+    forNull(n, [&](std::uint32_t e) { parts.push_back(eps(e)); });
+    return orOf(std::move(parts), Kind::SOr);
+}
+
+// Whether a residual can match no longer after this event.
+// A mask or a scope over such a residual is one too: they change the
+// contexts of its matches, not when they come.
+bool PropertyEngine::finished(std::uint32_t n) const {
+    const Node& node = nodes_[n];
+    if (n == empty_) return true;
+    switch (node.kind) {
+        case Kind::SEps: return true;
+        case Kind::SOr: return std::ranges::all_of(node.list, [&](auto c) { return finished(c); });
+        case Kind::SMask:
+        case Kind::SExit: return finished(node.a);
+        default: return false;
+    }
+}
+
+template <typename F> void PropertyEngine::forNull(std::uint32_t n, F&& f) {
+    if (!nullable_[n]) return;
+    if (!locals_) {
+        f(std::uint32_t{0});
+        return;
+    }
+    for (const auto e : nullEnvs(n))
+        f(e);
+}
+
+// The contexts of the matches of a begun residual now.
+std::vector<std::uint32_t> PropertyEngine::nullEnvs(std::uint32_t id) {
+    if (!nullable_[id]) return {};
+    if (!locals_) return zero_;
+    if (id < nullsKnown_.size() && nullsKnown_[id] != 0) return nulls_[id];
+    const Node n = nodes_[id];
+    std::vector<std::uint32_t> out;
+    switch (n.kind) {
+        case Kind::SEps: out.push_back(n.env); break;
+        case Kind::SCat:
+            for (const auto e : nullEnvs(n.a))
+                for (const auto f : nullEnvs(start(n.b, e)))
+                    out.push_back(f);
+            break;
+        case Kind::SOr:
+            for (const auto c : n.list)
+                for (const auto f : nullEnvs(c))
+                    out.push_back(f);
+            break;
+        case Kind::SMask:
+            for (const auto f : nullEnvs(n.a))
+                out.push_back(narrow(f, n.lo));
+            break;
+        case Kind::SExit:
+            for (const auto f : nullEnvs(n.a))
+                out.push_back(merge(n.env, n.lo, f, ~n.lo));
+            break;
+        case Kind::SIsect: {
+            const auto xs = nullEnvs(n.a), ys = nullEnvs(n.b);
+            for (const auto x : xs)
+                for (const auto y : ys)
+                    out.push_back(merge(x, n.lo, y, n.hi));
+            break;
+        }
+        case Kind::SFirst: out = nullEnvs(n.a); break;
+        default: break;
+    }
+    std::ranges::sort(out);
+    out.erase(std::unique(out.begin(), out.end()), out.end());
+    if (nullsKnown_.size() <= id) {
+        nullsKnown_.resize(nodes_.size(), 0);
+        nulls_.resize(nodes_.size());
+    }
+    nullsKnown_[id] = 1;
+    nulls_[id] = out;
+    return out;
+}
+
+// sample, block and flow({}, R) of code R as masks of locals (F.5.4). Then
+// flow(X, R) is (X | flow({}, R)) - block(R), by the remark of F.5.4.
+PropertyEngine::Flow PropertyEngine::flowOf(std::uint32_t id) {
+    if (id < flowKnown_.size() && flowKnown_[id] != 0) return flows_[id];
+    const Node n = nodes_[id];
+    Flow f;
+    switch (n.kind) {
+        case Kind::SItem:
+            if (!n.flag) f = {bit(n.lo), 0, bit(n.lo)};
+            break;
+        case Kind::SCat:
+        case Kind::SFuse: {
+            const Flow x = flowOf(n.a), y = flowOf(n.b);
+            f.sample = x.sample | y.sample;
+            f.block = (x.block & ~y.flow) | y.block;
+            f.flow = (x.flow | y.flow) & ~y.block;
+            break;
+        }
+        case Kind::SOr:
+            f.flow = ~std::uint64_t{0};
+            for (const auto c : n.list) {
+                const Flow x = flowOf(c);
+                f.sample |= x.sample;
+                f.block |= x.block;
+                f.flow &= x.flow;
+            }
+            break;
+        case Kind::SIsect: {
+            const Flow x = flowOf(n.a), y = flowOf(n.b);
+            f.sample = x.sample | y.sample;
+            f.block = x.block | y.block | (x.sample & y.sample);
+            f.flow = (x.flow | y.flow) & ~f.block;
+            break;
+        }
+        case Kind::SFirst: f = flowOf(n.a); break;
+        case Kind::SRep:
+            f = flowOf(n.a);
+            if (n.lo == 0) f.flow = 0;  // R[*0] or R[*1:n]
+            break;
+        case Kind::SScope:
+            f = flowOf(n.a);
+            f.sample &= ~n.lo;
+            f.block &= ~n.lo;
+            f.flow &= ~n.lo;
+            break;
+        default: break;
+    }
+    if (flowKnown_.size() <= id) {
+        flowKnown_.resize(nodes_.size(), 0);
+        flows_.resize(nodes_.size());
+    }
+    flowKnown_[id] = 1;
+    flows_[id] = f;
+    return f;
+}
+
+std::uint64_t PropertyEngine::flowFrom(std::uint64_t in, std::uint32_t code) {
+    const Flow f = flowOf(code);
+    return (in | f.flow) & ~f.block;
+}
+
+// Code begun with context env.
+std::uint32_t PropertyEngine::start(std::uint32_t code, std::uint32_t env) {
+    if (!locals_) return code;
+    const auto key = std::pair{code, env};
+    if (const auto found = started_.find(key); found != started_.end()) return found->second;
+    const Node n = nodes_[code];
+    std::uint32_t r = code;
+    switch (n.kind) {
+        case Kind::SEps: r = eps(env); break;
+        case Kind::SBool:
+        case Kind::STrue:
+        case Kind::SItem: {
+            Node m = n;
+            m.env = env;
+            r = make(std::move(m));
+            break;
+        }
+        case Kind::SCat: r = cat(start(n.a, env), n.b, n.flag); break;
+        case Kind::SFuse: r = seq(Kind::SFuse, start(n.a, env), n.b); break;
+        case Kind::SOr: {
+            // The contexts leave with the locals that flow out of every
+            // branch (F.5.5, or).
+            const auto in = domain(env);
+            std::vector<std::uint32_t> parts;
+            std::uint64_t keep = ~std::uint64_t{0};
+            bool differ = false;
+            for (std::size_t i = 0; i < n.list.size(); ++i) {
+                parts.push_back(start(n.list[i], env));
+                const auto out = flowFrom(in, n.list[i]);
+                differ |= i > 0 && out != keep;
+                keep &= out;
+            }
+            r = orOf(std::move(parts), Kind::SOr);
+            if (differ) r = mask(keep, r);
+            break;
+        }
+        case Kind::SIsect: {
+            const auto in = domain(env);
+            const Flow x = flowOf(n.a), y = flowOf(n.b);
+            const auto block = x.block | y.block | (x.sample & y.sample);
+            r = isect(start(n.a, env), start(n.b, env), flowFrom(in, n.a) & ~(block | y.sample),
+                      flowFrom(in, n.b) & ~(block | x.sample));
+            break;
+        }
+        case Kind::SFirst: r = seq(Kind::SFirst, start(n.a, env)); break;
+        case Kind::SRep: {
+            // Nonempty iterations of R; with none, or with empty ones only,
+            // the context leaves without the locals R blocks, and every
+            // match leaves with the locals of that case (F.5.4, R[*0]).
+            const Flow f = flowOf(n.a);
+            const bool none = n.lo == 0 || nullable_[n.a];
+            std::vector<std::uint32_t> parts;
+            if (none) parts.push_back(eps(narrow(env, ~f.block)));
+            if (n.hi >= 1)
+                parts.push_back(
+                    cat(start(n.a, env), rep(n.a, n.lo == 0 ? 0 : n.lo - 1, less1(n.hi)), true));
+            r = orOf(std::move(parts), Kind::SOr);
+            const auto in = domain(env);
+            if (none && (f.flow & ~in) != 0) r = mask(in & ~f.block, r);
+            break;
+        }
+        case Kind::SScope: r = scoped(n.lo, env, start(n.a, narrow(env, ~n.lo))); break;
+        default: break;  // SEmpty
+    }
+    started_.emplace(key, r);
+    return r;
+}
+
+// Property code begun with context env: its operands all have env, and the
+// consequent of an implication begins with each match of its antecedent.
+std::uint32_t PropertyEngine::startProperty(std::uint32_t code, std::uint32_t env) {
+    if (!locals_ || isConst(code)) return code;
+    const auto key = std::pair{code, env};
+    if (const auto found = started_.find(key); found != started_.end()) return found->second;
+    const Node n = nodes_[code];
+    const auto p = [&](std::uint32_t c) { return startProperty(c, env); };
+    Node m = n;
+    std::uint32_t r = code;
+    switch (n.kind) {
+        case Kind::PSeq:
+        case Kind::PImp:
+            m.a = start(n.a, env);
+            r = make(std::move(m));
+            break;
+        case Kind::PNot: r = negate(p(n.a)); break;
+        case Kind::PMark: r = mark(p(n.a)); break;
+        case Kind::PAnd:
+        case Kind::POr: {
+            std::vector<std::uint32_t> parts;
+            for (const auto c : n.list)
+                parts.push_back(p(c));
+            r = n.kind == Kind::PAnd ? andOf(std::move(parts)) : propOr(std::move(parts));
+            break;
+        }
+        case Kind::PImplies:
+        case Kind::PIff:
+        case Kind::PUntil:
+            m.a = p(n.a);
+            m.b = p(n.b);
+            r = make(std::move(m));
+            break;
+        case Kind::PIf:
+            m.env = env;
+            m.a = p(n.a);
+            m.b = p(n.b);
+            r = make(std::move(m));
+            break;
+        case Kind::PShift:
+        case Kind::PAlways:
+        case Kind::PEventually:
+            m.a = p(n.a);
+            r = make(std::move(m));
+            break;
+        case Kind::PAccept:
+        case Kind::PReject:
+            m.env = env;
+            m.a = p(n.a);
+            r = make(std::move(m));
+            break;
+        default: break;
+    }
+    started_.emplace(key, r);
+    return r;
+}
+
+std::uint32_t PropertyEngine::intern(std::vector<std::uint64_t> words) {
+    if (const auto found = envIds_.find(words); found != envIds_.end()) return found->second;
+    const auto id = static_cast<std::uint32_t>(envs_.size());
+    envs_.push_back(words);
+    envIds_.emplace(std::move(words), id);
+    return id;
+}
+
+// env without the locals outside `keep`.
+std::uint32_t PropertyEngine::narrow(std::uint32_t env, std::uint64_t keep) {
+    const auto drop = domain(env) & ~keep;
+    if (drop == 0) return env;
+    auto words = envs_[env];
+    words[0] &= keep;
+    for (std::uint32_t i = 0; i < chunks_.size(); ++i)
+        if ((drop & bit(i)) != 0) std::fill_n(words.begin() + offsets_[i], 2 * chunks_[i], 0);
+    return intern(std::move(words));
+}
+
+// The locals mx of x and, of the rest, the locals my of y.
+std::uint32_t PropertyEngine::merge(std::uint32_t x, std::uint64_t mx, std::uint32_t y,
+                                    std::uint64_t my) {
+    const auto fromX = domain(x) & mx, fromY = domain(y) & my & ~fromX;
+    if (fromY == 0 && fromX == domain(x)) return x;
+    std::vector<std::uint64_t> words(envs_[x].size(), 0);
+    words[0] = fromX | fromY;
+    for (std::uint32_t i = 0; i < chunks_.size(); ++i) {
+        const auto* from = (fromX & bit(i)) != 0   ? &envs_[x]
+                           : (fromY & bit(i)) != 0 ? &envs_[y]
+                                                   : nullptr;
+        if (from)
+            std::copy_n(from->begin() + offsets_[i], 2 * chunks_[i], words.begin() + offsets_[i]);
+    }
+    return intern(std::move(words));
+}
+
+// (1, v = e): env with local v the item's value under env.
+std::uint32_t PropertyEngine::assign(std::uint32_t item, std::uint32_t local, std::uint32_t env) {
+    auto words = envs_[env];
+    std::vector<std::uint64_t> value(2 * std::size_t{chunks_[local]}, 0);
+    hooks_.apply(hooks_.context, item, valuation(env), value);
+    std::ranges::copy(value, words.begin() + offsets_[local]);
+    words[0] |= bit(local);
+    return intern(std::move(words));
+}
+
+// The valuation a guard reads: env, with the end points of the detectors.
+const std::vector<std::uint64_t>& PropertyEngine::valuation(std::uint32_t env) {
+    valuation_ = envs_[env];
+    for (const auto& d : detectors_) {
+        valuation_[offsets_[d.triggered]] = d.now ? 1 : 0;
+        valuation_[offsets_[d.matched]] = d.before ? 1 : 0;
+    }
+    valuation_[0] |= statusLocals_;
+    return valuation_;
 }
 
 std::uint32_t PropertyEngine::rep(std::uint32_t a, std::uint64_t lo, std::uint64_t hi) {
@@ -334,10 +765,10 @@ std::optional<std::uint32_t> PropertyEngine::lowerSequence(std::span<const Prope
             if (!l || !r || !ranged) return {};
             // r ##[m:n] s is r ##1 1[*m-1:n-1] ##1 s; ##0 is fusion (16.9.2.1).
             std::vector<std::uint32_t> parts;
-            if (n.lo == 0) parts.push_back(seq(Kind::SFuse, *l, *r));
+            if (n.lo == 0) parts.push_back(code(Kind::SFuse, *l, *r));
             if (n.hi >= 1) {
                 const auto gap = rep(true_, n.lo == 0 ? 0 : n.lo - 1, less1(n.hi));
-                parts.push_back(seq(Kind::SCat, *l, seq(Kind::SCat, gap, *r)));
+                parts.push_back(code(Kind::SCat, *l, code(Kind::SCat, gap, *r)));
             }
             return orOf(std::move(parts), Kind::SOr);
         }
@@ -352,16 +783,16 @@ std::optional<std::uint32_t> PropertyEngine::lowerSequence(std::span<const Prope
             const auto b = boolean(false), notB = boolean(true);
             if (!b || !notB) return {};
             // b[->m:n] is (!b[*0:$] ##1 b)[*m:n]; b[=m:n] adds ##1 !b[*0:$].
-            const auto go = rep(seq(Kind::SCat, rep(*notB, 0, kInf), *b), n.lo, n.hi);
+            const auto go = rep(code(Kind::SCat, rep(*notB, 0, kInf), *b), n.lo, n.hi);
             if (n.op == PropertyOp::Goto) return go;
-            return seq(Kind::SCat, go, rep(*notB, 0, kInf));
+            return code(Kind::SCat, go, rep(*notB, 0, kInf));
         }
         case PropertyOp::And: {
             const auto l = child(n.left), r = child(n.right);
             if (!l || !r) return {};
             // The composite ends at the later of the two ends (16.9.5).
-            return orOf({seq(Kind::SIsect, seq(Kind::SCat, *l, anyTail()), *r),
-                         seq(Kind::SIsect, *l, seq(Kind::SCat, *r, anyTail()))},
+            return orOf({code(Kind::SIsect, code(Kind::SCat, *l, anyTail()), *r),
+                         code(Kind::SIsect, *l, code(Kind::SCat, *r, anyTail()))},
                         Kind::SOr);
         }
         case PropertyOp::Or: {
@@ -372,23 +803,47 @@ std::optional<std::uint32_t> PropertyEngine::lowerSequence(std::span<const Prope
         case PropertyOp::Intersect: {
             const auto l = child(n.left), r = child(n.right);
             if (!l || !r) return {};
-            return seq(Kind::SIsect, *l, *r);
+            return code(Kind::SIsect, *l, *r);
         }
         case PropertyOp::Within: {
             const auto l = child(n.left), r = child(n.right);
             if (!l || !r) return {};
-            return seq(Kind::SIsect, seq(Kind::SCat, anyTail(), seq(Kind::SCat, *l, anyTail())),
-                       *r);
+            return code(Kind::SIsect, code(Kind::SCat, anyTail(), code(Kind::SCat, *l, anyTail())),
+                        *r);
         }
         case PropertyOp::Throughout: {
             const auto b = boolean(false), r = child(n.right);
             if (!b || !r) return {};
-            return seq(Kind::SIsect, rep(*b, 0, kInf), *r);
+            return code(Kind::SIsect, rep(*b, 0, kInf), *r);
         }
         case PropertyOp::FirstMatch: {
             const auto l = child(n.left);
             if (!l) return {};
-            return seq(Kind::SFirst, *l);
+            return code(Kind::SFirst, *l);
+        }
+        case PropertyOp::Assign:
+        case PropertyOp::Call: {
+            const bool call = n.op == PropertyOp::Call;
+            if (n.pred >= predicates_ || (call && inDetector_)) return {};
+            calls_ |= call;
+            Node m;
+            m.kind = Kind::SItem;
+            m.pred = n.pred;
+            m.flag = call;
+            m.lo = call ? 0 : n.lo;
+            return make(std::move(m));
+        }
+        case PropertyOp::Scope: {
+            const auto l = child(n.left);
+            if (!l) return {};
+            std::uint64_t locals = 0;
+            for (auto v = n.lo; v <= n.hi; ++v)
+                locals |= bit(v);
+            Node m;
+            m.kind = Kind::SScope;
+            m.lo = locals;
+            m.a = *l;
+            return make(std::move(m));
         }
         default: return {};
     }
@@ -452,7 +907,7 @@ std::optional<std::uint32_t> PropertyEngine::lowerProperty(std::span<const Prope
             // s |=> p is (s ##1 1) |-> p; s #-# p is not (s |-> not p) (F.3.4.3).
             const bool next =
                 n.op == PropertyOp::NonOverlapped || n.op == PropertyOp::NonOverlappedFollowedBy;
-            if (next) s = seq(Kind::SCat, *s, true_);
+            if (next) s = code(Kind::SCat, *s, true_);
             const bool follows =
                 n.op == PropertyOp::FollowedBy || n.op == PropertyOp::NonOverlappedFollowedBy;
             if (!follows) return unary(Kind::PImp, *s, *q);
@@ -512,12 +967,40 @@ std::optional<std::uint32_t> PropertyEngine::lowerProperty(std::span<const Prope
 
 std::optional<PropertyEngine> PropertyEngine::compile(std::span<const PropertyNode> program,
                                                       std::uint32_t predicates, bool matches,
-                                                      std::size_t nodeLimit) {
-    if (program.empty() || program.size() >= kNone) return {};
+                                                      std::size_t nodeLimit,
+                                                      std::span<const std::uint32_t> localChunks) {
+    if (program.empty() || program.size() >= kNone || localChunks.size() > kMaxLocals) return {};
+    const auto locals = static_cast<std::uint32_t>(localChunks.size());
+    // The end points of the detectors are read, never assigned or scoped.
+    std::uint64_t status = 0;
+    for (const auto& n : program)
+        if (n.op == PropertyOp::Detect) {
+            if (n.lo >= locals || n.hi >= locals || n.lo == n.hi || localChunks[n.lo] != 1 ||
+                localChunks[n.hi] != 1 || (status & (bit(n.lo) | bit(n.hi))) != 0)
+                return {};
+            status |= bit(n.lo) | bit(n.hi);
+        }
+    for (const auto& n : program) {
+        if (n.op == PropertyOp::Assign && (n.lo >= locals || (status & bit(n.lo)) != 0)) return {};
+        if (n.op == PropertyOp::Scope && (n.lo > n.hi || n.hi >= locals ||
+                                          (status & ((bit(n.hi) - bit(n.lo)) | bit(n.hi))) != 0))
+            return {};
+    }
     PropertyEngine e;
     e.nodeLimit_ = nodeLimit;
     e.predicates_ = predicates;
     e.matches_ = matches;
+    e.locals_ = locals != 0;
+    e.statusLocals_ = status;
+    std::size_t words = 1;
+    for (const auto c : localChunks) {
+        if (c == 0 || c > (std::size_t{1} << 24)) return {};
+        e.chunks_.push_back(c);
+        e.offsets_.push_back(static_cast<std::uint32_t>(words));
+        words += 2 * std::size_t{c};
+    }
+    e.envs_.emplace_back(words, 0);
+    e.envIds_.emplace(e.envs_[0], 0);
     const auto constant = [&](Kind k) {
         Node n;
         n.kind = k;
@@ -530,69 +1013,73 @@ std::optional<PropertyEngine> PropertyEngine::compile(std::span<const PropertyNo
     e.trueN_ = constant(Kind::TrueN);
     e.falseV_ = constant(Kind::FalseV);
     e.falseN_ = constant(Kind::FalseN);
-    const auto root = static_cast<std::uint32_t>(program.size() - 1);
+    // The detectors of the sequence methods, outermost first, then the root.
+    auto root = static_cast<std::uint32_t>(program.size() - 1);
+    while (program[root].op == PropertyOp::Detect) {
+        const auto& d = program[root];
+        if (d.left >= root || d.right >= root) return {};
+        e.inDetector_ = true;
+        const auto detector = e.lowerSequence(program, d.left);
+        e.inDetector_ = false;
+        if (!detector) return {};
+        e.detectors_.push_back({*detector, e.empty_, static_cast<std::uint32_t>(d.lo),
+                                static_cast<std::uint32_t>(d.hi)});
+        root = d.right;
+    }
     const auto lowered = matches ? e.lowerSequence(program, root) : e.lowerProperty(program, root);
     if (!lowered) return {};
-    e.root_ = *lowered;
+    e.root_ = matches ? e.start(*lowered, 0) : e.startProperty(*lowered, 0);
     e.scheduleCollect();
     return e;
 }
 
-bool PropertyEngine::value(std::uint32_t pred) {
-    auto& v = values_[pred];
-    if (v < 0) v = test_(context_, pred) ? 1 : 0;
-    return v != 0;
+bool PropertyEngine::value(std::uint32_t pred, std::uint32_t env) {
+    if (!locals_) {
+        auto& v = values_[pred];
+        if (v < 0) v = hooks_.test(hooks_.context, pred) ? 1 : 0;
+        return v != 0;
+    }
+    const auto key = std::pair{pred, env};
+    if (const auto found = valuesIn_.find(key); found != valuesIn_.end()) return found->second;
+    const bool v = hooks_.testIn(hooks_.context, pred, valuation(env));
+    valuesIn_.emplace(key, v);
+    return v;
+}
+
+// The calls a derivation or progression reaches, kept per residual for the
+// event so that each attempt that reaches a residual makes them (16.11).
+void PropertyEngine::note(std::uint32_t n) {
+    if (collecting_ && n < effectsAt_.size() && effectsAt_[n] == event_)
+        collecting_->insert(collecting_->end(), effects_[n].begin(), effects_[n].end());
+}
+void PropertyEngine::keepEffects(std::uint32_t n, std::vector<Effect>&& mine) {
+    if (mine.empty()) return;
+    std::ranges::sort(mine);
+    mine.erase(std::unique(mine.begin(), mine.end()), mine.end());
+    if (effectsAt_.size() <= n) {
+        effectsAt_.resize(nodes_.size(), UINT64_MAX);
+        effects_.resize(nodes_.size());
+    }
+    effectsAt_[n] = event_;
+    effects_[n] = std::move(mine);
+    note(n);
 }
 
 // `top`: the derivative with every Boolean true and first_match dropped,
 // used only to judge whether a residual can still match (viable).
 std::uint32_t PropertyEngine::derive(std::uint32_t id, bool top) {
-    if (top ? id < topDerived_.size() && topDerived_[id] != kNone
-            : id < derivedAt_.size() && derivedAt_[id] == event_)
-        return top ? topDerived_[id] : derived_[id];
-    const Node n = nodes_[id];  // copy: make() may grow nodes_
-    std::uint32_t r = empty_;
-    switch (n.kind) {
-        case Kind::SBool: r = top || value(n.pred) != n.flag ? eps_ : empty_; break;
-        case Kind::STrue: r = eps_; break;
-        case Kind::SCat: {
-            std::vector<std::uint32_t> parts{seq(Kind::SCat, derive(n.a, top), n.b)};
-            if (nullable_[n.a]) parts.push_back(derive(n.b, top));
-            r = orOf(std::move(parts), Kind::SOr);
-            break;
-        }
-        case Kind::SFuse: {
-            const auto first = derive(n.a, top);
-            std::vector<std::uint32_t> parts{seq(Kind::SFuse, first, n.b)};
-            if (nullable_[first]) parts.push_back(derive(n.b, top));
-            r = orOf(std::move(parts), Kind::SOr);
-            break;
-        }
-        case Kind::SOr: {
-            std::vector<std::uint32_t> parts;
-            for (const auto c : n.list)
-                parts.push_back(derive(c, top));
-            r = orOf(std::move(parts), Kind::SOr);
-            break;
-        }
-        case Kind::SIsect: r = seq(Kind::SIsect, derive(n.a, top), derive(n.b, top)); break;
-        case Kind::SFirst: {
-            if (top) {
-                r = derive(n.a, true);
-                break;
-            }
-            // An operand that has matched has its first match: nothing follows.
-            if (nullable_[n.a]) break;
-            const auto d = derive(n.a);
-            r = nullable_[d] ? eps_ : seq(Kind::SFirst, d);
-            break;
-        }
-        case Kind::SRep:
-            r = seq(Kind::SCat, derive(n.a, top), rep(n.a, n.lo ? n.lo - 1 : 0, less1(n.hi)));
-            break;
-        default: r = empty_; break;  // SEmpty, SEps
-    }
     if (top) {
+        if (id < topDerived_.size() && topDerived_[id] != kNone) return topDerived_[id];
+    } else if (id < derivedAt_.size() && derivedAt_[id] == event_) {
+        if (calls_) note(id);
+        return derived_[id];
+    }
+    auto* outer = collecting_;
+    std::vector<Effect> mine;
+    collecting_ = calls_ && !top ? &mine : nullptr;
+    auto r = deriveNode(id, top);
+    if (top) {
+        collecting_ = outer;
         if (topDerived_.size() <= id) topDerived_.resize(nodes_.size(), kNone);
         topDerived_[id] = r;
         return r;
@@ -600,13 +1087,61 @@ std::uint32_t PropertyEngine::derive(std::uint32_t id, bool top) {
     // A residual that can match on no continuation is no match now
     // (ASSERTION_COVERAGE_SPEC, "Sequences and properties").
     if (r != empty_ && !viable(r)) r = empty_;
+    collecting_ = outer;
     if (derivedAt_.size() <= id) {
         derivedAt_.resize(nodes_.size(), UINT64_MAX);
         derived_.resize(nodes_.size());
     }
     derivedAt_[id] = event_;
     derived_[id] = r;
+    if (calls_) keepEffects(id, std::move(mine));
     return r;
+}
+
+std::uint32_t PropertyEngine::deriveNode(std::uint32_t id, bool top) {
+    const Node n = nodes_[id];  // copy: make() may grow nodes_
+    switch (n.kind) {
+        case Kind::SBool: return top || value(n.pred, n.env) != n.flag ? eps(n.env) : empty_;
+        case Kind::STrue: return eps(n.env);
+        case Kind::SItem:
+            // A call is made when its thread reaches it (16.11).
+            if (top) return eps(n.env);
+            if (n.flag) {
+                if (collecting_) collecting_->emplace_back(n.env, n.pred);
+                return eps(n.env);
+            }
+            return eps(assign(n.pred, static_cast<std::uint32_t>(n.lo), n.env));
+        case Kind::SCat: {
+            std::vector<std::uint32_t> parts{cat(derive(n.a, top), n.b)};
+            if (!n.flag)
+                forNull(n.a, [&](std::uint32_t e) { parts.push_back(derive(start(n.b, e), top)); });
+            return orOf(std::move(parts), Kind::SOr);
+        }
+        case Kind::SFuse: {
+            const auto first = derive(n.a, top);
+            std::vector<std::uint32_t> parts{seq(Kind::SFuse, first, n.b)};
+            forNull(first, [&](std::uint32_t e) { parts.push_back(derive(start(n.b, e), top)); });
+            return orOf(std::move(parts), Kind::SOr);
+        }
+        case Kind::SOr: {
+            std::vector<std::uint32_t> parts;
+            for (const auto c : n.list)
+                parts.push_back(derive(c, top));
+            return orOf(std::move(parts), Kind::SOr);
+        }
+        case Kind::SIsect: return isect(derive(n.a, top), derive(n.b, top), n.lo, n.hi);
+        case Kind::SMask: return mask(n.lo, derive(n.a, top));
+        case Kind::SExit: return scoped(n.lo, n.env, derive(n.a, top));
+        case Kind::SFirst: {
+            if (top) return derive(n.a, true);
+            // An operand that has matched has its first match: nothing follows.
+            if (nullable_[n.a]) return empty_;
+            const auto d = derive(n.a);
+            return nullable_[d] ? epsPart(d) : seq(Kind::SFirst, d);
+        }
+        case Kind::SRep: return cat(derive(n.a, top), rep(n.a, n.lo ? n.lo - 1 : 0, less1(n.hi)));
+        default: return empty_;  // SEmpty, SEps
+    }
 }
 
 // Whether a residual sequence can still match, judged with every later
@@ -639,7 +1174,26 @@ bool PropertyEngine::viable(std::uint32_t id) {
 
 std::uint32_t PropertyEngine::progress(std::uint32_t id) {
     if (isConst(id)) return id;
-    if (id < progressedAt_.size() && progressedAt_[id] == event_) return progressed_[id];
+    if (id < progressedAt_.size() && progressedAt_[id] == event_) {
+        if (calls_) note(id);
+        return progressed_[id];
+    }
+    auto* outer = collecting_;
+    std::vector<Effect> mine;
+    if (calls_) collecting_ = &mine;
+    const auto r = progressNode(id);
+    collecting_ = outer;
+    if (progressedAt_.size() <= id) {
+        progressedAt_.resize(nodes_.size(), UINT64_MAX);
+        progressed_.resize(nodes_.size());
+    }
+    progressedAt_[id] = event_;
+    progressed_[id] = r;
+    if (calls_) keepEffects(id, std::move(mine));
+    return r;
+}
+
+std::uint32_t PropertyEngine::progressNode(std::uint32_t id) {
     const Node n = nodes_[id];
     std::uint32_t r = id;
     switch (n.kind) {
@@ -676,16 +1230,17 @@ std::uint32_t PropertyEngine::progress(std::uint32_t id) {
         case Kind::PImp: {
             // Each end point of the antecedent starts the consequent at this
             // event; an empty match is no end point (16.12.7).
+            // The consequent begins with the context of each match.
             const auto d = derive(n.a);
             std::vector<std::uint32_t> parts;
-            if (d != empty_ && d != eps_) {
+            if (!finished(d)) {
                 Node m;
                 m.kind = Kind::PImp;
                 m.a = d;
                 m.b = n.b;
                 parts.push_back(make(std::move(m)));
             }
-            if (nullable_[d]) parts.push_back(progress(n.b));
+            forNull(d, [&](std::uint32_t e) { parts.push_back(progress(startProperty(n.b, e))); });
             r = andOf(std::move(parts));
             break;
         }
@@ -720,7 +1275,7 @@ std::uint32_t PropertyEngine::progress(std::uint32_t id) {
         }
         case Kind::PIf:
             // Without an else, a false condition is a vacuous success (16.14.8 g).
-            r = value(n.pred) ? progress(n.a) : n.flag ? progress(n.b) : trueV_;
+            r = value(n.pred, n.env) ? progress(n.a) : n.flag ? progress(n.b) : trueV_;
             break;
         case Kind::PShift:
             if (n.lo <= 1)
@@ -765,7 +1320,7 @@ std::uint32_t PropertyEngine::progress(std::uint32_t id) {
             break;
         case Kind::PAccept:
         case Kind::PReject: {
-            if (value(n.pred)) {
+            if (value(n.pred, n.env)) {
                 r = n.kind == Kind::PAccept ? trueV_ : falseV_;
                 break;
             }
@@ -778,25 +1333,35 @@ std::uint32_t PropertyEngine::progress(std::uint32_t id) {
             m.kind = n.kind;
             m.a = p;
             m.pred = n.pred;
+            m.env = n.env;
             r = make(std::move(m));
             break;
         }
         default: break;
     }
-    if (progressedAt_.size() <= id) {
-        progressedAt_.resize(nodes_.size(), UINT64_MAX);
-        progressed_.resize(nodes_.size());
-    }
-    progressedAt_[id] = event_;
-    progressed_[id] = r;
     return r;
 }
 
-bool PropertyEngine::step(Test test, void* context, bool start, std::vector<Resolved>& out) {
-    test_ = test;
-    context_ = context;
+// The detectors of the sequence methods step at every clock event, before
+// the attempts read them: each is 1[*0:$] ##1 s with an empty context, and
+// a match that ends at this event is an end point (16.13.6, F.6.1).
+void PropertyEngine::begin(const Hooks& hooks) {
+    hooks_ = hooks;
     values_.assign(predicates_, -1);
+    valuesIn_.clear();
     ++event_;
+    collecting_ = nullptr;
+    for (auto& d : detectors_) {
+        const auto r = derive(orOf({d.residual, start(d.code, 0)}, Kind::SOr));
+        d.before = d.now;
+        d.now = nullable_[r];
+        d.residual = finished(r) ? empty_ : r;
+    }
+}
+
+bool PropertyEngine::step(const Hooks& hooks, bool start, std::vector<Resolved>& out,
+                          std::vector<Call>* calls) {
+    begin(hooks);
     if (start) attempts_.push_back({serial_++, root_});
     std::size_t kept = 0, distinct = 0;
     const auto keep = [&](std::uint64_t serial, std::uint32_t node) {
@@ -807,25 +1372,48 @@ bool PropertyEngine::step(Test test, void* context, bool start, std::vector<Reso
         }
         attempts_[kept++] = {serial, node};
     };
-    for (auto& a : attempts_) {
+    std::vector<Effect> mine;
+    for (std::size_t i = 0; i < attempts_.size(); ++i) {
+        const auto [serial, node] = attempts_[i];
+        mine.clear();
+        collecting_ = calls_ && calls ? &mine : nullptr;
+        std::optional<Outcome> outcome;
+        std::uint32_t next = kNone;
         if (matches_) {
-            const auto d = derive(a.node);
-            if (nullable_[d]) out.push_back({a.serial, Outcome::Pass});
-            if (d == empty_ || d == eps_) continue;
-            keep(a.serial, d);
-            continue;
+            const auto d = derive(node);
+            if (nullable_[d]) outcome = Outcome::Pass;
+            if (!finished(d)) next = d;
+        } else {
+            const auto r = progress(node);
+            if (isConst(r))
+                outcome = !isTrue(r)    ? Outcome::Fail
+                          : r == trueN_ ? Outcome::Pass
+                                        : Outcome::Vacuous;
+            else
+                next = r;
         }
-        const auto r = progress(a.node);
-        if (isConst(r)) {
-            out.push_back({a.serial, !isTrue(r)    ? Outcome::Fail
-                                     : r == trueN_ ? Outcome::Pass
-                                                   : Outcome::Vacuous});
-            continue;
-        }
-        keep(a.serial, r);
+        collecting_ = nullptr;
+        // Calls in the order of their items, and for each, of the values of
+        // their contexts (UNSPECIFIED.md L9), whatever order they were
+        // interned in.
+        std::ranges::sort(mine, [&](const Effect& x, const Effect& y) {
+            if (x.second != y.second) return x.second < y.second;
+            return envs_[x.first] < envs_[y.first];
+        });
+        mine.erase(std::unique(mine.begin(), mine.end()), mine.end());
+        for (const auto& [env, item] : mine)
+            calls->push_back({serial, item, valuation(env)});
+        if (outcome) out.push_back({serial, *outcome});
+        if (next != kNone) keep(serial, next);
     }
     attempts_.resize(kept);
     residualsPeak_ = std::max(residualsPeak_, distinct);
+    if (nodes_.size() >= collectAt_) collect();
+    return nodes_.size() <= nodeLimit_;
+}
+
+bool PropertyEngine::idle(const Hooks& hooks) {
+    begin(hooks);
     if (nodes_.size() >= collectAt_) collect();
     return nodes_.size() <= nodeLimit_;
 }
@@ -843,12 +1431,19 @@ void PropertyEngine::collect() {
     std::vector<std::uint32_t> stack{root_, empty_, eps_, true_, trueV_, trueN_, falseV_, falseN_};
     for (const auto& a : attempts_)
         stack.push_back(a.node);
+    for (const auto& d : detectors_) {
+        stack.push_back(d.code);
+        stack.push_back(d.residual);
+    }
+    std::vector<bool> liveEnv(envs_.size(), false);
+    liveEnv[0] = true;
     while (!stack.empty()) {
         const auto id = stack.back();
         stack.pop_back();
         if (live[id]) continue;
         live[id] = true;
         const auto& n = nodes_[id];
+        liveEnv[n.env] = true;
         switch (n.kind) {
             case Kind::SCat:
             case Kind::SFuse:
@@ -872,7 +1467,10 @@ void PropertyEngine::collect() {
             case Kind::PEventually:
             case Kind::PAccept:
             case Kind::PReject:
-            case Kind::PMark: stack.push_back(n.a); break;
+            case Kind::PMark:
+            case Kind::SMask:
+            case Kind::SScope:
+            case Kind::SExit: stack.push_back(n.a); break;
             case Kind::SOr:
             case Kind::PAnd:
             case Kind::POr:
@@ -880,6 +1478,13 @@ void PropertyEngine::collect() {
             default: break;
         }
     }
+    // The contexts the live nodes hold, in their order.
+    std::vector<std::uint32_t> envNumber(envs_.size(), kNone);
+    std::vector<std::vector<std::uint64_t>> oldEnvs = std::move(envs_);
+    envs_.clear();
+    envIds_.clear();
+    for (std::uint32_t e = 0; e < oldEnvs.size(); ++e)
+        if (liveEnv[e]) envNumber[e] = intern(std::move(oldEnvs[e]));
     std::vector<std::uint32_t> renumber(nodes_.size(), kNone);
     std::vector<Node> old = std::move(nodes_);
     nodes_.clear();
@@ -888,6 +1493,7 @@ void PropertyEngine::collect() {
     for (std::uint32_t id = 0; id < old.size(); ++id) {
         if (!live[id]) continue;
         Node n = std::move(old[id]);
+        n.env = envNumber[n.env];
         const auto map = [&](std::uint32_t& c) { c = renumber[c]; };
         switch (n.kind) {
             case Kind::SCat:
@@ -912,7 +1518,10 @@ void PropertyEngine::collect() {
             case Kind::PEventually:
             case Kind::PAccept:
             case Kind::PReject:
-            case Kind::PMark: map(n.a); break;
+            case Kind::PMark:
+            case Kind::SMask:
+            case Kind::SScope:
+            case Kind::SExit: map(n.a); break;
             case Kind::SOr:
             case Kind::PAnd:
             case Kind::POr:
@@ -928,6 +1537,18 @@ void PropertyEngine::collect() {
         *c = renumber[*c];
     for (auto& a : attempts_)
         a.node = renumber[a.node];
+    for (auto& d : detectors_) {
+        d.code = renumber[d.code];
+        d.residual = renumber[d.residual];
+    }
+    started_.clear();
+    flows_.clear();
+    flowKnown_.clear();
+    nulls_.clear();
+    nullsKnown_.clear();
+    effects_.clear();
+    effectsAt_.clear();
+    valuesIn_.clear();
     derived_.clear();
     derivedAt_.clear();
     progressed_.clear();

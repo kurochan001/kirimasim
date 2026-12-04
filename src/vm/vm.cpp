@@ -1474,6 +1474,12 @@ private:
         Frame* frame;
         const sir::Instr* descriptor;
         std::optional<std::uint32_t> id;
+        std::uint32_t subroutines = 0;  ///< Guards and items, from operand 8.
+        /// The slots of the local variables, their chunks, and the
+        /// valuation they hold now.
+        std::vector<kernel::SlotId> locals;
+        std::vector<std::uint32_t> chunks;
+        std::vector<std::uint64_t> loaded;
     };
     std::deque<PropertyRuntime> propertyBindings_;
     detail::NativeCheck* nativeCheck_ = nullptr;

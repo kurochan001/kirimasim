@@ -4,13 +4,16 @@
 #include <functional>
 #include <span>
 
+#include "kirimasim/sir/property_program.h"
 #include "lowerer.h"
+#include "slang/ast/ASTVisitor.h"
 #include "slang/ast/Compilation.h"
 #include "slang/ast/TimingControl.h"
 #include "slang/ast/expressions/AssertionExpr.h"
 #include "slang/ast/expressions/MiscExpressions.h"
 #include "slang/ast/statements/MiscStatements.h"
 #include "slang/ast/symbols/MemberSymbols.h"
+#include "slang/ast/symbols/VariableSymbols.h"
 #include "slang/syntax/SyntaxNode.h"
 
 namespace kirimasim::front {
@@ -42,6 +45,49 @@ sir::Operand Lowerer::propertyAction(const ast::Statement* action, bool defaultE
             lowerStatement(*action);
         else
             emitVoid(sir::Op::Syscall, defaultFailure(), sl, sir::ErrorOrigin::DefaultAssertion);
+        if (!b_.dead) terminate(sir::Op::Ret, {}, sl);
+    } catch (const Unsupported&) {
+        b_ = std::move(saved);
+        throw;
+    }
+    b_ = std::move(saved);
+    return sir::Operand::subroutine(id);
+}
+
+// A subroutine call of a sequence match item (16.11): a function of the
+// property's process that makes the call, run in the Reactive region with
+// the valuation of its end point. Arguments pass by value.
+sir::Operand Lowerer::matchItemCall(const ast::CallExpression& call, slang::SourceLocation sl) {
+    if (!call.isSystemCall()) {
+        const ast::SubroutineSymbol& sub = *std::get<0>(call.subroutine);
+        for (const auto* arg : sub.getArguments())
+            if (arg->direction != ast::ArgumentDirection::In)
+                unsupported(sl, "a match item call with an argument that is not an input");
+        if (sub.subroutineKind == ast::SubroutineKind::Task && mayWait(sub.getBody()))
+            unsupported(sl, "a match item call of a task that may wait");
+    }
+    sir::Subroutine fn;
+    fn.name = proc().name + ".item" + std::to_string(b_.deferred++);
+    fn.kind = sir::SubroutineKind::Function;
+    fn.automatic = true;
+    fn.instance = proc().instance;
+    fn.returnType = sir::voidType();
+    fn.loc = loc(sl);
+    fn.blocks.resize(1);
+    const auto id = static_cast<sir::SubroutineId>(design_.subroutines.size());
+    design_.subroutines.push_back(std::move(fn));
+    callees_.of(b_).push_back(id);
+    Body saved = std::move(b_);
+    b_ = Body{};
+    b_.isSub = true;
+    b_.sub = id;
+    b_.scale = saved.scale;
+    b_.scope = saved.scope;
+    try {
+        if (call.isSystemCall())
+            lowerSystemTask(call);
+        else
+            lowerCall(call);
         if (!b_.dead) terminate(sir::Op::Ret, {}, sl);
     } catch (const Unsupported&) {
         b_ = std::move(saved);
@@ -127,6 +173,9 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
     const ast::AssertionExpr* expr = &assertion->propertySpec;
     const ast::TimingControl* clocking = nullptr;
     const ast::Expression* disableCondition = nullptr;
+    // Named properties around the clock or disable whose locals the property
+    // declares (16.10).
+    std::vector<const ast::AssertionInstanceExpression*> peeled;
     for (;;) {
         if (const auto* clocked = expr->as_if<ast::ClockingAssertionExpr>()) {
             if (clocking) unsupported(where(*expr), "a multiply clocked property");
@@ -144,7 +193,8 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
             if (bodyKind != ast::AssertionExprKind::Clocking &&
                 bodyKind != ast::AssertionExprKind::DisableIff)
                 break;
-            if (!inst.localVars.empty()) unsupported(where(*expr), "assertion local variables");
+            if (inst.isRecursiveProperty) unsupported(where(*expr), "a recursive property");
+            if (!inst.localVars.empty()) peeled.push_back(&inst);
             expr = &inst.body;
         } else {
             break;
@@ -167,9 +217,13 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
         unsupported(sl, "a concurrent property clock without a static one-bit slot");
     propertyClock_ = sir::SampleClock{sir::physicalRange(design_, *clock), sir::Edge::Pos};
     struct ClearClock {
-        std::optional<sir::SampleClock>& clock;
-        ~ClearClock() { clock.reset(); }
-    } clearClock{propertyClock_};
+        Lowerer& lowerer;
+        ~ClearClock() {
+            lowerer.propertyClock_.reset();
+            lowerer.assertionLocals_.clear();
+            lowerer.sequenceMethods_.clear();
+        }
+    } clearClock{*this};
     auto disable = sir::Operand::str("none");
     if (disableCondition) {
         bindSampleReads(*disableCondition, std::nullopt, nullptr, true);
@@ -193,9 +247,36 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
                                        propertyAction(assertion->ifTrue, false, sl),
                                        propertyAction(assertion->ifFalse, !cover, sl)};
 
-    // Each Boolean leaf is a predicate guard over Preponed samples (16.5.1).
+    // The hidden slots of the local variables (16.10) and of the end points
+    // of sequence methods (16.13.6), after the guards and items.
+    std::vector<sir::SlotId> locals;
+    const auto newLocal = [&](const sir::Type& type, const ast::Symbol* var) {
+        if (locals.size() >= sir::kPropertyMaxLocals)
+            unsupported(sl, "more than " + std::to_string(sir::kPropertyMaxLocals) +
+                                " local variables and sequence methods in one property");
+        const auto id = static_cast<sir::SlotId>(design_.slots.size());
+        sir::Slot storage;
+        storage.name = "$local." + std::to_string(id.index());
+        storage.type = type;
+        storage.instance = instance_;
+        design_.slots.push_back(std::move(storage));
+        if (var) assertionLocals_[var] = id;
+        locals.push_back(id);
+        return static_cast<std::uint32_t>(locals.size() - 1);
+    };
+    // The detectors of the sequence methods, those they read first.
+    std::vector<std::string> detectors;
+    std::function<void(const ast::Expression&)> detectMethods;
+    bool inDetector = false;
+
+    // Each Boolean leaf is a predicate guard over Preponed samples (16.5.1);
+    // an item of a local variable is a guard of its value.
     const auto guardOver = [&](std::span<const ast::Expression* const> reads,
-                               slang::SourceLocation at, const std::function<Val()>& value) {
+                               slang::SourceLocation at, const std::function<Val()>& value,
+                               sir::Type type = sir::u4(1),
+                               sir::SubroutineKind kind = sir::SubroutineKind::Guard) {
+        for (const auto* e : reads)
+            detectMethods(*e);
         SampleReads bound;
         for (const auto* e : reads)
             bindSampleReads(*e, std::nullopt, &bound, true);
@@ -204,8 +285,8 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
             const SampleReads* saved;
             ~Restore() { context = saved; }
         } restore{sampleReads_, std::exchange(sampleReads_, &bound)};
-        operands.push_back(sir::Operand::subroutine(
-            waiterWith(sir::SubroutineKind::Guard, sir::u4(1), "property", at, false, value)));
+        operands.push_back(
+            sir::Operand::subroutine(waiterWith(kind, type, "property", at, false, value)));
         return std::to_string(operands.size() - 9);
     };
     const auto predicate = [&](const ast::Expression& e) {
@@ -257,6 +338,203 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
     };
     const char* strength = cover ? "strong" : "weak";  // 16.12.2
 
+    // Local variables (16.10, F.4.3). An item (1, v = e) is a sequence of
+    // length one; items attached to a sequence follow it fused (##0).
+    const auto fuse = [](const std::string& a, const std::string& b) {
+        return a.empty() ? b : "(delay 0 0 " + a + " " + b + ")";
+    };
+    const auto localIndex = [&](const ast::Expression& target, slang::SourceLocation at) {
+        const auto* sym = target.kind == ast::ExpressionKind::NamedValue
+                              ? &target.as<ast::ValueExpressionBase>().symbol
+                              : nullptr;
+        const auto it = sym ? assertionLocals_.find(sym) : assertionLocals_.end();
+        if (it == assertionLocals_.end())
+            unsupported(at, "a match item that assigns anything but a whole local variable");
+        return static_cast<std::uint32_t>(std::ranges::find(locals, it->second) - locals.begin());
+    };
+    const auto assignWord = [&](std::uint32_t local, std::span<const ast::Expression* const> reads,
+                                slang::SourceLocation at, const std::function<Val()>& value) {
+        const auto k = guardOver(reads, at, value, design_.slot(locals[local]).type,
+                                 sir::SubroutineKind::Watch);
+        return "(assign " + k + " " + std::to_string(local) + ")";
+    };
+    const auto initItem = [&](std::uint32_t local, const ast::Expression& value) {
+        const ast::Expression* const reads[] = {&value};
+        const auto at = value.sourceRange.start();
+        const auto type = design_.slot(locals[local]).type;
+        return assignWord(local, reads, at, [&] { return coerce(lowerExpr(value), type, at); });
+    };
+    // A match item: an assignment, an increment or decrement of a local, or
+    // a subroutine call (16.10, 16.11).
+    const auto matchItem = [&](const ast::Expression& item) -> std::string {
+        const auto at = item.sourceRange.start();
+        if (const auto* a = item.as_if<ast::AssignmentExpression>()) {
+            if (a->isNonBlocking() || a->timingControl)
+                unsupported(at, "a match item that is not a blocking assignment");
+            const auto local = localIndex(a->left(), at);
+            const auto type = design_.slot(locals[local]).type;
+            const ast::Expression* const reads[] = {&a->right()};
+            return assignWord(local, reads, at, [&] {
+                if (!a->isCompound()) return coerce(lowerExpr(a->right()), type, at);
+                // slang gives the right side of v op= e as <v> op e.
+                b_.lvalueRefs.push_back(lowerExpr(a->left()));
+                const Val v = coerce(lowerExpr(a->right()), type, at);
+                b_.lvalueRefs.pop_back();
+                return v;
+            });
+        }
+        if (const auto* u = item.as_if<ast::UnaryExpression>()) {
+            using U = ast::UnaryOperator;
+            const bool up = u->op == U::Preincrement || u->op == U::Postincrement;
+            if (up || u->op == U::Predecrement || u->op == U::Postdecrement) {
+                const auto local = localIndex(u->operand(), at);
+                const auto type = design_.slot(locals[local]).type;
+                const ast::Expression* const reads[] = {&u->operand()};
+                return assignWord(local, reads, at, [&] {
+                    const Val v = coerce(lowerExpr(u->operand()), type, at);
+                    return emit(up ? sir::Op::Add : sir::Op::Sub, type,
+                                {v.op, constant(type, 1).op}, at);
+                });
+            }
+        }
+        if (const auto* call = item.as_if<ast::CallExpression>()) {
+            if (inDetector)
+                unsupported(at, "a subroutine call in a sequence whose end point is read");
+            SampleReads bound;
+            for (const auto* arg : call->arguments()) {
+                detectMethods(*arg);
+                bindSampleReads(*arg, std::nullopt, &bound, true);
+            }
+            struct Restore {
+                const SampleReads*& context;
+                const SampleReads* saved;
+                ~Restore() { context = saved; }
+            } restore{sampleReads_, std::exchange(sampleReads_, &bound)};
+            operands.push_back(matchItemCall(*call, at));
+            return "(call " + std::to_string(operands.size() - 9) + ")";
+        }
+        unsupported(at, "this sequence match item");
+    };
+    const auto withItems = [&](std::string sequence,
+                               std::span<const ast::Expression* const> items) {
+        for (const auto* item : items)
+            sequence = fuse(sequence, matchItem(*item));
+        return sequence;
+    };
+    // The locals of a named instance, consecutive, and the items of its
+    // local formal arguments and declaration assignments, in that order
+    // (F.4.1, F.4.3).
+    struct InstanceLocals {
+        std::size_t first = 0, end = 0;
+        std::string items;
+    };
+    const auto instanceLocals = [&](const ast::AssertionInstanceExpression& inst) {
+        const auto at = inst.sourceRange.start();
+        InstanceLocals out;
+        out.first = locals.size();
+        std::vector<std::pair<std::uint32_t, const ast::Expression*>> inits;
+        const auto declare = [&](const ast::LocalAssertionVarSymbol& var) {
+            const auto& type = var.getType();
+            if (!type.isIntegral()) unsupported(at, "an assertion local variable of this type");
+            return newLocal(typeOf(type, at), &var);
+        };
+        for (const auto* var : inst.localVars) {
+            if (!var->formalPort) continue;
+            if (var->formalPort->direction != ast::ArgumentDirection::In)
+                unsupported(at, "an output or inout local variable argument");
+            const ast::Expression* actual = nullptr;
+            for (const auto& [formal, arg] : inst.arguments)
+                if (formal == var->formalPort)
+                    if (const auto* e = std::get_if<const ast::Expression*>(&arg)) actual = *e;
+            if (!actual) unsupported(at, "a local variable argument without a value");
+            inits.emplace_back(declare(*var), actual);
+        }
+        for (const auto* var : inst.localVars) {
+            if (var->formalPort) continue;
+            const auto local = declare(*var);
+            if (const auto* init = var->getInitializer()) inits.emplace_back(local, init);
+        }
+        out.end = locals.size();
+        for (const auto& [local, value] : inits)
+            out.items = fuse(out.items, initItem(local, *value));
+        return out;
+    };
+    const auto admitsEmpty = [](const ast::AssertionExpr& s) {
+        return s.checkNondegeneracy().status.has(ast::NondegeneracyStatus::AdmitsEmpty);
+    };
+    // Declaration assignments of a property pushed down to where they run
+    // (F.4.3, push).
+    const auto pushInto = [&](const auto& self, const auto& push, const ast::AssertionExpr& e,
+                              const std::string& items) -> std::string {
+        if (items.empty()) return self(self, e, true);
+        if (isSequenceShape(e))
+            return std::string("(") + strength + " " + fuse(items, self(self, e, false)) + ")";
+        using K = ast::AssertionExprKind;
+        using B = ast::BinaryAssertionOperator;
+        switch (e.kind) {
+            case K::Clocking: {
+                const auto& nested = e.as<ast::ClockingAssertionExpr>();
+                sameClock(nested);
+                return push(self, push, nested.expr, items);
+            }
+            case K::Simple: {
+                const auto& simple = e.as<ast::SimpleAssertionExpr>();
+                const auto* inst = simple.expr.as_if<ast::AssertionInstanceExpression>();
+                if (!inst || simple.repetition || inst->isRecursiveProperty) break;
+                const auto more = instanceLocals(*inst);
+                return push(self, push, inst->body, fuse(items, more.items));
+            }
+            case K::Binary: {
+                const auto& b = e.as<ast::BinaryAssertionExpr>();
+                switch (b.op) {
+                    case B::OverlappedImplication:
+                        return "(ovl " + fuse(items, self(self, b.left, false)) + " " +
+                               self(self, b.right, true) + ")";
+                    case B::NonOverlappedImplication:
+                        if (admitsEmpty(b.left)) break;
+                        return "(novl " + fuse(items, self(self, b.left, false)) + " " +
+                               self(self, b.right, true) + ")";
+                    case B::And:
+                    case B::Or:
+                        return std::string(b.op == B::And ? "(pand " : "(por ") +
+                               push(self, push, b.left, items) + " " +
+                               push(self, push, b.right, items) + ")";
+                    default: break;
+                }
+                break;
+            }
+            case K::Unary: {
+                const auto& unary = e.as<ast::UnaryAssertionExpr>();
+                if (unary.op == ast::UnaryAssertionOperator::Not)
+                    return "(not " + push(self, push, unary.expr, items) + ")";
+                break;
+            }
+            case K::Conditional: return "(ovl " + items + " " + self(self, e, true) + ")";
+            default: break;
+        }
+        unsupported(where(e), "a local variable declaration assignment in this property form");
+    };
+
+    // A named instance (F.4.1). With local variables, a sequence instance
+    // scopes them and begins with its items; a property instance declares
+    // them once per attempt and pushes its items down (F.4.3).
+    const auto instanceText = [&](const auto& self, const ast::AssertionInstanceExpression& inst,
+                                  bool property) -> std::string {
+        if (inst.isRecursiveProperty) unsupported(inst.sourceRange.start(), "a recursive property");
+        if (inst.localVars.empty()) return self(self, inst.body, property);
+        const auto own = instanceLocals(inst);
+        if (!isSequenceShape(inst.body)) return pushInto(self, pushInto, inst.body, own.items);
+        auto body = self(self, inst.body, false);
+        if (!own.items.empty()) {
+            body = fuse(own.items, body);
+            if (admitsEmpty(inst.body)) body = "(or " + body + " (rep 0 0 true))";
+        }
+        if (own.end > own.first)
+            body = "(scope " + std::to_string(own.first) + " " + std::to_string(own.end - 1) + " " +
+                   body + ")";
+        return property ? std::string("(") + strength + " " + body + ")" : body;
+    };
+
     // The program in prefix form, one word per operator (16.9, 16.12).
     // GCC 13 has no explicit object parameter: the lambda takes itself.
     const auto lower = [&](const auto& self, const ast::AssertionExpr& e,
@@ -271,17 +549,14 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
             case K::Simple: {
                 const auto& simple = e.as<ast::SimpleAssertionExpr>();
                 const auto* inst = simple.expr.as_if<ast::AssertionInstanceExpression>();
-                if (inst && (!inst->localVars.empty() || inst->isRecursiveProperty))
-                    unsupported(where(e), inst->isRecursiveProperty ? "a recursive property"
-                                                                    : "assertion local variables");
                 if (!simple.repetition) {
-                    if (inst) return self(self, inst->body, property);
+                    if (inst) return instanceText(self, *inst, property);
                     return "(b " + predicate(simple.expr) + ")";
                 }
                 const auto& rep = *simple.repetition;
                 if (rep.kind == ast::SequenceRepetition::Consecutive) {
-                    const auto operand =
-                        inst ? self(self, inst->body, false) : "(b " + predicate(simple.expr) + ")";
+                    const auto operand = inst ? instanceText(self, *inst, false)
+                                              : "(b " + predicate(simple.expr) + ")";
                     return "(rep " + range(rep.range) + " " + operand + ")";
                 }
                 if (inst) unsupported(where(e), "goto or nonconsecutive repetition of a sequence");
@@ -308,8 +583,7 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
             }
             case K::SequenceWithMatch: {
                 const auto& with = e.as<ast::SequenceWithMatchExpr>();
-                if (!with.matchItems.empty()) unsupported(where(e), "sequence match items");
-                const auto inner = self(self, with.expr, false);
+                const auto inner = withItems(self(self, with.expr, false), with.matchItems);
                 if (!with.repetition) return inner;
                 if (with.repetition->kind != ast::SequenceRepetition::Consecutive)
                     unsupported(where(e), "goto or nonconsecutive repetition of a sequence");
@@ -317,8 +591,7 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
             }
             case K::FirstMatch: {
                 const auto& first = e.as<ast::FirstMatchAssertionExpr>();
-                if (!first.matchItems.empty()) unsupported(where(e), "sequence match items");
-                return "(first " + self(self, first.seq, false) + ")";
+                return "(first " + withItems(self(self, first.seq, false), first.matchItems) + ")";
             }
             case K::Clocking: {
                 const auto& nested = e.as<ast::ClockingAssertionExpr>();
@@ -427,8 +700,50 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
         }
         unsupported(where(e), "this property form");
     };
+    // A sequence method reads the end points of a detector of its sequence,
+    // lowered before the guard that reads it (16.13.6).
+    detectMethods = [&](const ast::Expression& root) {
+        std::vector<const ast::CallExpression*> found;
+        auto visitor = ast::makeVisitor([&](auto& v, const ast::CallExpression& call) {
+            const auto name = call.getSubroutineName();
+            if (call.isSystemCall() && (name == "triggered" || name == "matched"))
+                found.push_back(&call);
+            else
+                v.visitDefault(call);
+        });
+        root.visit(visitor);
+        for (const auto* call : found) {
+            if (sequenceMethods_.contains(call)) continue;
+            const auto at = call->sourceRange.start();
+            const auto* inst =
+                call->arguments().empty()
+                    ? nullptr
+                    : call->arguments()[0]->as_if<ast::AssertionInstanceExpression>();
+            if (!inst) unsupported(at, "a sequence method of this operand");
+            const bool outer = std::exchange(inDetector, true);
+            const auto sequence = instanceText(lower, *inst, false);
+            inDetector = outer;
+            const auto triggered = newLocal(sir::u2(1), nullptr);
+            const auto matched = newLocal(sir::u2(1), nullptr);
+            sequenceMethods_[call] =
+                locals[call->getSubroutineName() == "triggered" ? triggered : matched];
+            detectors.push_back("(detect " + std::to_string(triggered) + " " +
+                                std::to_string(matched) + " " + sequence + " ");
+        }
+    };
     if (coverSequence && !isSequenceShape(*expr)) unsupported(sl, "cover sequence of a property");
-    operands[4] = sir::Operand::str(lower(lower, *expr, !coverSequence));
+    // The locals of the named properties around the clock or disable.
+    std::string topItems;
+    for (const auto* inst : peeled)
+        topItems = fuse(topItems, instanceLocals(*inst).items);
+    auto program = coverSequence      ? fuse(topItems, lower(lower, *expr, false))
+                   : topItems.empty() ? lower(lower, *expr, true)
+                                      : pushInto(lower, pushInto, *expr, topItems);
+    for (auto it = detectors.rbegin(); it != detectors.rend(); ++it)
+        program = *it + program + ")";
+    operands[4] = sir::Operand::str(program);
+    for (const auto local : locals)
+        operands.push_back(sir::Operand::slot(local));
     operands.push_back(site.op);
     emitVoid(sir::Op::Syscall, std::move(operands), sl);
     terminate(sir::Op::Ret, {}, sl);

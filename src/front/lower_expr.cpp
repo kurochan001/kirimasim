@@ -1031,6 +1031,12 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
                     return emit(Op::Load, design_.slot(id).type, {Operand::slot(id)}, sl);
                 }
             }
+            // A local variable of a concurrent assertion (16.10).
+            if (const auto it = assertionLocals_.find(&sym); it != assertionLocals_.end()) {
+                noteRead({it->second});
+                return emit(Op::Load, design_.slot(it->second).type, {Operand::slot(it->second)},
+                            sl);
+            }
             // The item of an array method's with clause, bound by the method.
             if (const auto it = iterators_.find(&sym); it != iterators_.end()) {
                 if (const auto* value = std::get_if<Val>(&it->second)) return *value;
@@ -1357,6 +1363,13 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
             return coerce(b_.lvalueRefs.back(), typeOf(*e.type, sl), sl);
         case ast::ExpressionKind::Call: {
             const auto& call = e.as<ast::CallExpression>();
+            // An end point of a sequence (16.13.6), as its detector keeps it.
+            if (const auto it = sequenceMethods_.find(&e); it != sequenceMethods_.end()) {
+                noteRead({it->second});
+                return coerce(
+                    emit(Op::Load, design_.slot(it->second).type, {Operand::slot(it->second)}, sl),
+                    typeOf(*e.type, sl), sl);
+            }
             if (const auto container = lowerContainerMethod(call, sl)) return *container;
             const std::string name(call.getSubroutineName());
             if (!call.isSystemCall()) return lowerCall(call);

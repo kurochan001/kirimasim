@@ -257,6 +257,14 @@ struct PropertyBinding {
     void* frame = nullptr;
     bool (*test)(void*, std::uint32_t) = nullptr;
     void (*action)(void*, bool) = nullptr;
+    /// With local variables (16.10): the 64-bit chunks of each, and the
+    /// predicates and assignment items under a valuation of them.
+    std::vector<std::uint32_t> localChunks;
+    PropertyEngine::TestIn testIn = nullptr;
+    PropertyEngine::Apply apply = nullptr;
+    /// A subroutine call of a match item, run in the Reactive region with
+    /// the valuation of its end point (16.11).
+    void (*call)(void*, std::uint32_t, std::span<const std::uint64_t>) = nullptr;
 };
 /// A site of the assertion control tasks (20.11; ASSERTION_COVERAGE_SPEC,
 /// "Assertion control"), as SIR gives it.
@@ -985,6 +993,7 @@ private:
         ClockingPublish,
         PropertyEvaluate,
         PropertyAction,
+        PropertyCall,
         Postponed,
         Deferred,
         Vpi
@@ -1568,6 +1577,13 @@ private:
         std::optional<PropertyEngine> engine;
     };
     std::vector<PropertyEngine::Resolved> propertyResolved_;
+    std::vector<PropertyEngine::Call> propertyCalls_;
+    struct PendingPropertyCall {
+        std::uint32_t property = 0, item = 0;
+        std::vector<std::uint64_t> valuation;
+    };
+    std::vector<PendingPropertyCall> pendingPropertyCalls_;
+    std::vector<std::uint32_t> freePropertyCalls_;
     std::vector<Property> properties_;
     std::vector<std::vector<std::uint32_t>> propertiesByInput_;
     bool hasPropertyInput(SlotId slot) const {
@@ -1579,6 +1595,7 @@ private:
     void propertyInputChanged(SlotId);
     void evaluateProperty(std::uint32_t);
     void propertyAction(std::uint32_t, bool);
+    void propertyCall(std::uint32_t);
     std::vector<std::vector<Coverage::Handle>> coverageSlotClocks_;
     std::map<std::uint64_t, std::vector<Coverage::Handle>> coverageCellClocks_;
     bool hasCoverageClock(SlotId s) const {

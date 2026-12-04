@@ -366,7 +366,12 @@ ffのwriterと待機の制限を保ちます。最初の監視登録だけでは
 followed-by、`if`/`else`、`case`、`nexttime`、`always`、`eventually`、`until` の仲間、
 `sync_accept_on`/`sync_reject_on` を、それぞれの強い形とともに使えます。名前付きのシーケンスと
 プロパティは引数をとれます。プロパティの中の `$rose`、`$fell`、`$stable`、`$changed`、`$past(e, n)` は
-そのクロックで数え、手続きの中の `$past` は推定したクロックで数えます。ローカル変数、複数のクロック、非同期の中断、再帰的なプロパティは診断します
+そのクロックで数え、手続きの中の `$past` は推定したクロックで数えます。
+名前付きのシーケンスとプロパティは整数型のローカル変数を（初期値の有無を問わず）宣言でき、
+`local input` の引数をとれます。一致の項目でそれに代入し（`(a, x = d)`、`n += d`、`n++`）、
+void の関数、待たないタスク、システムタスクを呼べます。呼び出しは各終点で Reactive に実行します。
+`triggered` と `matched` で同じクロックの名前付きのシーケンスの終点を読めます。output や `ref` の
+ローカルの引数、複数のクロック、非同期の中断、再帰的なプロパティは診断します
 （一覧は [ASSERTION_COVERAGE_SPEC](spec/ASSERTION_COVERAGE_SPEC.ja.md)）。オペランドは Preponed で採取し、
 `disable iff` は現在値を読みます。アクションは Reactive で実行します。
 `--stats=json` の `assertion.*` で評価回数、通常の成功、空虚な成功、失敗、無効化、未完了の件数を確認できます。

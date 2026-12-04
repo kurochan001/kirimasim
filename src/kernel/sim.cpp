@@ -2124,6 +2124,7 @@ void Scheduler::execute(const Event& e) {
         case Kind::ClockingPublish: publishClocking(e.id); return;
         case Kind::PropertyEvaluate: evaluateProperty(e.id); return;
         case Kind::PropertyAction: propertyAction(e.id, e.gen != 0); return;
+        case Kind::PropertyCall: propertyCall(e.id); return;
         case Kind::Drive: {
             DelayedDriver& d = drivers_[e.id];
             if (!d.pending || d.gen != e.gen) return;  // dropped

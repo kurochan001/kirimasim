@@ -19,9 +19,11 @@ unsigned Scheduler::propertyClockLevel(SlotId clock) const {
 std::optional<std::uint32_t> Scheduler::addProperty(PropertyBinding binding) {
     if (clockingSealed_ || !binding.test || !binding.predicates ||
         ((binding.passAction || binding.failAction) && !binding.action) ||
+        (!binding.localChunks.empty() && (!binding.testIn || !binding.apply)) ||
         binding.clock.index() >= store_.size() || properties_.size() == UINT32_MAX)
         return {};
-    auto engine = PropertyEngine::compile(binding.program, binding.predicates, binding.matches);
+    auto engine = PropertyEngine::compile(binding.program, binding.predicates, binding.matches,
+                                          PropertyEngine::kNodeLimit, binding.localChunks);
     if (!engine) return {};
     const auto& clock = store_.layout(binding.clock);
     if ((clock.domain != Domain::Two && clock.domain != Domain::Four) || clock.width != 1 ||
@@ -125,30 +127,52 @@ void Scheduler::propertyInputChanged(SlotId slot) {
 
 // One clock event of a property: a disable ends every attempt and this one
 // (16.12.13); otherwise a new attempt starts and every live attempt steps
-// (ASSERTION_COVERAGE_SPEC, "Sequences and properties"). Actions run in
-// Reactive, oldest attempt first.
+// (ASSERTION_COVERAGE_SPEC, "Sequences and properties"). The detectors of
+// sequence methods step at every event (16.13.6). Calls of match items and
+// then actions run in Reactive, oldest attempt first (16.11).
 void Scheduler::evaluateProperty(std::uint32_t id) {
     auto& state = properties_[id];
     const auto& binding = state.binding;
     if (!binding.test || !state.engine) return;
     auto& counts = state.counts;
     auto& engine = *state.engine;
-    // A site that is off starts no attempt; the live ones go on (20.11).
-    const std::uint8_t site = assertionSite(binding.site);
-    const bool start = (site & kSiteOn) != 0;
-    if (!start && !engine.live()) return;
-    if (start) ++counts.attempts;
-    if (binding.disable && binding.test(binding.frame, binding.predicates)) {
-        counts.disabled += (start ? 1U : 0U) + engine.disableAll();
-        return;
-    }
-    propertyResolved_.clear();
-    if (!engine.step(binding.test, binding.frame, start, propertyResolved_)) {
+    const PropertyEngine::Hooks hooks{binding.test, binding.testIn, binding.apply, binding.frame};
+    const auto overLimit = [&] {
         engine.disableAll();
         runtimeError("kirima-assert-limit: concurrent property " + binding.name +
                      " has more than " + std::to_string(PropertyEngine::kNodeLimit) +
                      " residual nodes");
+    };
+    // A site that is off starts no attempt; the live ones go on (20.11).
+    const std::uint8_t site = assertionSite(binding.site);
+    const bool start = (site & kSiteOn) != 0;
+    if (!start && !engine.live()) {
+        if (engine.detects() && !engine.idle(hooks)) overLimit();
         return;
+    }
+    if (start) ++counts.attempts;
+    if (binding.disable && binding.test(binding.frame, binding.predicates)) {
+        counts.disabled += (start ? 1U : 0U) + engine.disableAll();
+        if (engine.detects() && !engine.idle(hooks)) overLimit();
+        return;
+    }
+    propertyResolved_.clear();
+    propertyCalls_.clear();
+    if (!engine.step(hooks, start, propertyResolved_, &propertyCalls_)) {
+        overLimit();
+        return;
+    }
+    for (auto& call : propertyCalls_) {
+        std::uint32_t slot = 0;
+        if (!freePropertyCalls_.empty()) {
+            slot = freePropertyCalls_.back();
+            freePropertyCalls_.pop_back();
+        } else {
+            slot = static_cast<std::uint32_t>(pendingPropertyCalls_.size());
+            pendingPropertyCalls_.emplace_back();
+        }
+        pendingPropertyCalls_[slot] = {id, call.item, std::move(call.valuation)};
+        schedule(Region::Reactive, {Kind::PropertyCall, Region::Reactive, slot}, 0);
     }
     for (const auto& resolved : propertyResolved_) {
         const bool pass = resolved.outcome != PropertyEngine::Outcome::Fail;
@@ -250,6 +274,14 @@ bool Scheduler::assertControl(std::uint32_t control, std::uint32_t types, std::u
 void Scheduler::propertyAction(std::uint32_t id, bool pass) {
     const auto& binding = properties_[id].binding;
     if (binding.action) binding.action(binding.frame, pass);
+}
+
+void Scheduler::propertyCall(std::uint32_t slot) {
+    const PendingPropertyCall call = std::move(pendingPropertyCalls_[slot]);
+    pendingPropertyCalls_[slot] = {};
+    freePropertyCalls_.push_back(slot);
+    const auto& binding = properties_[call.property].binding;
+    if (binding.call) binding.call(binding.frame, call.item, call.valuation);
 }
 
 }  // namespace kirimasim::kernel
