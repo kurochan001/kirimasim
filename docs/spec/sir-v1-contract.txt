@@ -368,6 +368,8 @@ task $coverage.active CoverageActive 2 0
 task $coverage.enable CoverageEnable 3 0
 task $coverage.percent CoveragePercent 3 0
 task $coverage.count CoverageCount 4 0
+task $coverage.type_percent CoverageTypePercent 3 0
+task $coverage.type_count CoverageTypeCount 4 0
 task $vpi.call ForeignCall 7 0
 task $sformatf.runtime.pattern SFormatRuntimePattern 5 0
 task $sformatf.runtime.strength SFormatRuntimeStrength 5 0
@@ -462,6 +464,8 @@ signature CoverageActive Bit Fixed U64
 signature CoverageEnable Void Special
 signature CoveragePercent Real Special
 signature CoverageCount Int Special
+signature CoverageTypePercent Real Special
+signature CoverageTypeCount Int Special
 signature ForeignCall Foreign Special
 signature SFormatRuntimePattern StringOrBits Special
 signature SFormatRuntimeStrength StringOrBits Special
