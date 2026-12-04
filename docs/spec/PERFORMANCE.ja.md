@@ -94,6 +94,7 @@ CVA6 合成ビューの 2 値 **0.30%** と固定 25 回路の native/VM 幾何�
 | `island.count`、`island.members`、`island.member_evals` | 解析が作った静的アイランドの数、その中のプロセスの数、メンバーの評価の回数（2026-11-14 に承認。CODEGEN_SPEC.md の「静的アイランド」） | P3 |
 | `mem.objects`、`gc.runs` | kernel が確保したオブジェクトの数と、GC の実行の回数 | P5 |
 | `assertion.attempts`, `assertion.successes`, `assertion.vacuous`, `assertion.failures`, `assertion.disabled`, `assertion.pending` | 並行プロパティを含むデザインで、開始した評価、非空虚な成功、空虚な成功、失敗、無効化、実行終了時に未完了の評価を数える。assert と cover の両プロパティを含み、実行層に依存しない。 | P5 |
+| `assertion.residuals_peak` | 1 つのプロパティの生きている試行が、1 回のクロックのイベントの後に持っていた異なる残りの最大数（ASSERTION_COVERAGE_SPEC「シーケンスとプロパティ」）。全プロパティでの最大。実行層に依存しない。 | P5 |
 
 - `vm.instrs` は、第 1 層のバイトコードの作り方を変えると変わる。下がる変更は歓迎し、上がる変更は理由をコミットに書く（4.3）。
 - 層をまたいで比べてよいのは、層によらない回数（`sched.*`、`proc.*`、`slot.*`、`nba.*`、`wait.*`、`sim.*`、`assertion.*`）だけ。`vm.instrs` と `island.*` は層ごとの回数。

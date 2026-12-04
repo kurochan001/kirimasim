@@ -291,12 +291,13 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 
 | ID | 扱い | 診断・オプション | 節 | フェーズ | 状態 |
 | --- | --- | --- | --- | --- | --- |
-| L1 | Preponed の標本はタイムスロットの始めの値 | — | 16.5.1、4.4.2.1 | P5 | 後の予定（P5） |
-| L2 | `disable iff` を評価する時点は規格で確かめる（未確認） | — | 16.12 | P5 | 後の予定（P5） |
+| L1 | Preponed の標本はタイムスロットの始めの値 | — | 16.5.1、4.4.2.1 | P5 | 仕様として有効（ASSERTION_COVERAGE_SPEC.md「P2 の手続きのサンプル値の関数」と「シーケンスとプロパティ」） |
+| L2 | `disable iff` は現在値を、各クロックのイベントとオペランドが変わるたびに読み、保留中のすべての試行を無効にする | — | 16.12、16.15 | P5 | 仕様として有効（ASSERTION_COVERAGE_SPEC.md「モジュールで宣言する単一クロックのプロパティ」） |
 | L3 | 遅延即時アサーションと unique、priority は、保留の列と flush point を使う | — | 16.4、12.4.2.1、12.5.3 | P1 | 仕様として有効（SCHEDULER_SPEC.md 15） |
 | L4 | 終わりに未完了の試行は、既定では失敗に数えず、件数を出す | `--assert-incomplete` | 16 | P5 | 判断済み、単一クロックのプロパティで実装済み |
-| L5 | action block は Reactive で実行する。始まる前の `$past` の値は規格で確かめる（未確認） | — | 16.9.3、16.14 | P5 | 後の予定（P5） |
-| L6 | vacuous な成功を、成功と分けて数える | `kirima-never-match` | 16.13、16.14 | P5 | 後の予定（P5） |
+| L5 | action block は Reactive で実行する。最初のクロックのイベントより前は、`$past` とほかのサンプル値の関数は既定のサンプル（宣言の初期値か型の既定値）を使う | — | 16.9.3、16.14 | P5 | 仕様として有効（ASSERTION_COVERAGE_SPEC.md） |
+| L6 | vacuous な成功を、成功と分けて数える | `kirima-never-match` | 16.13、16.14 | P5 | 数え方は有効（`assertion.vacuous`）。決して一致しないシーケンスは slang の警告が報告し、この名前はまだ使わない |
+| L7 | 試行は真偽が決まったときに決まり、空虚さはそのクロックのイベントで分かっていることで 16.14.8 を評価したもの：まだ保留の部分は成り立ちも失敗もしない、まだ始まっていない部分は空虚、シーケンスは空虚でない。以後の真偽式をすべて真とし `first_match` をその被演算子とみなしても一致し得ないシーケンスは、そのイベントから不一致とする | — | 16.14.8 | P5 | 2026-12-05 承認、仕様として有効（ASSERTION_COVERAGE_SPEC.md「シーケンスとプロパティ」） |
 
 ### 6.13 M：VPI と DPI
 
@@ -426,7 +427,7 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 | side_effect | G1〜G4 | spec、choice | 短絡評価と null、添字の中の `++`、引数の順 | P1 |
 | lifetime | H1〜H6、I1〜I4 | spec | static の task の同時の呼び出し、`fork` のループ変数、disable、kill の後始末、`wait fork` | P1、P5 |
 | random | K1〜K8 | spec、choice | 同じシードで同じ列、乱数の安定性、附属書 N と照らした `$random`、矛盾した制約 | P1、P5 |
-| assertion | L1〜L6 | spec | 標本の時点、`disable iff`、未完了の試行、vacuous な成功 | P5 |
+| assertion | L1〜L7 | spec | 標本の時点、`disable iff`、未完了の試行、vacuous な成功、空虚さを決める時点 | P5 |
 | vpi_dpi | M1〜M6、J7 | cocotb のテスト、spec | コールバックの時点、遅延のモード、再入、`context` | P1、P5 |
 | output | P1〜P6 | iverilog、spec | 書式、`$monitor`、出力の順、`$readmemh` | P1 |
 | determinism | Q1〜Q3 | CI の検査 | スレッド数を変えた実行、2 回の生成の比較、浮動小数点のフラグ | P1、P3、P6 |

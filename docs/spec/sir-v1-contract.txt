@@ -230,7 +230,7 @@ record Type type kind width detail object readOnlyRef
 record SourceLoc loc file line column
 record SlotRange range slot firstElem numElems lsb width
 record ClockingInput clockingInput source target
-record SampleClock sampleClock range edge previous
+record SampleClock sampleClock range edge previous ?earlier
 record SampledInput sampledInput instance sourceDeclaration source initial current clock
 record ClockingBlock clockingBlock clock edge event instance inputs loc
 record DumpScope dumpScope name path kind parent

@@ -98,6 +98,7 @@ reproducible per-workload slowdown over 10%.
 | `island.count`, `island.members`, `island.member_evals` | Static islands made by analysis; processes in them; evaluations of their members (approved 2026-11-14; CODEGEN_SPEC.md "Static islands") | P3 |
 | `mem.objects`, `gc.runs` | Objects the kernel allocated, and runs of the GC | P5 |
 | `assertion.attempts`, `assertion.successes`, `assertion.vacuous`, `assertion.failures`, `assertion.disabled`, `assertion.pending` | For designs with concurrent properties, the attempts started, nonvacuous successes, vacuous successes, failures, disabled attempts and attempts still pending at the end of the run. Counts include assert and cover properties and are independent of the execution tier. | P5 |
+| `assertion.residuals_peak` | The most distinct residuals that the live attempts of one property held after one clock event (ASSERTION_COVERAGE_SPEC, "Sequences and properties"), the largest over the properties. Independent of the execution tier. | P5 |
 
 - `vm.instrs` changes when the way tier 1's bytecode is made changes. A change that lowers it is welcome; a change that raises it states the reason in its commit (4.3).
 - Only counts that do not depend on the tier (`sched.*`, `proc.*`, `slot.*`, `nba.*`, `wait.*`, `sim.*`, `assertion.*`) may be compared across tiers. `vm.instrs` and `island.*` are counts of one tier.
