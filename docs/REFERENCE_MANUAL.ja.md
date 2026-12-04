@@ -548,7 +548,7 @@ IEEE・Icarusの全機能との同等性は未確認です。[残る機能の一
 
 ## 機能カバレッジ
 
-`option.per_instance=1` を指定した covergroup の `sample()` で、明示した整数ビンと二つの coverpoint の cross を集計できます。モジュール、インターフェース、クラス内の covergroup に対応し、`with function sample` の引数も渡せます。クロックイベントでの自動サンプリングは開発中です。
+`option.per_instance=1` を指定した covergroup の `sample()` で、明示した整数ビンと二つの coverpoint の cross を集計できます。モジュール、インターフェース、クラス内の covergroup に対応し、`with function sample` の引数も渡せます。1 ビットの静的信号またはクラスプロパティの立上り・立下りでも採取できます。既定の `type_option.strobe=0` では同じ時刻に複数のエッジがあっても、それぞれの遷移時点の値を数えます。クロック採取の対象は 64 ビット以下の整数信号・プロパティと 1 ビットの採否条件です。
 
 同じ設計の複数回の結果は `python3 tools/merge_coverage.py -o total.json run1.json run2.json` で合算します。同じビンのヒット数を足してから、各ビンのしきい値と coverpoint・cross の重みを使って達成率を計算します。[カバレッジ仕様](spec/ASSERTION_COVERAGE_SPEC.ja.md)
 

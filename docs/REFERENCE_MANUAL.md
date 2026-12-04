@@ -601,7 +601,7 @@ and [exit-criteria audit](history/P1_CRITERIA_GAPS_2026-10-28.md) give the dated
 
 ## Functional coverage
 
-Call `sample()` on a covergroup with `option.per_instance=1` to count explicit integral bins and crosses of two coverpoints. Module, interface and embedded class covergroups accept explicit samples, including arguments declared by `with function sample`. Clock-event sampling is in development.
+Call `sample()` on a covergroup with `option.per_instance=1` to count explicit integral bins and crosses of two coverpoints. Module, interface and embedded class covergroups accept explicit samples, including arguments declared by `with function sample`. A group can also sample at either edge of a one-bit static signal or class property. With the default `type_option.strobe=0`, each transition samples its own values, including multiple edges at the same simulation time. Clocked sampling accepts integral signal or property inputs up to 64 bits and one-bit guards.
 
 Combine files for the same design with `python3 tools/merge_coverage.py -o total.json run1.json run2.json`. The command adds the hits of corresponding bins, then calculates each instance's percentage using bin thresholds and coverpoint and cross weights. [Coverage specification](spec/ASSERTION_COVERAGE_SPEC.md)
 

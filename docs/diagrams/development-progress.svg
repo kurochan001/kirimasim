@@ -57,7 +57,7 @@
   <path d="M24 415h632" stroke="#dce4e4"/>
   <text x="26" y="439" class="id">P5.5</text>
   <text x="95" y="439" class="name">Functional coverage</text>
-  <text x="654" y="439" class="status active" text-anchor="end">Explicit samples and bin-count merging</text>
+  <text x="654" y="439" class="status active" text-anchor="end">Clocked samples and bin-count merging</text>
   <path d="M24 449h632" stroke="#dce4e4"/>
   <text x="26" y="473" class="id">P5.6</text>
   <text x="95" y="473" class="name">Remaining VPI</text>
