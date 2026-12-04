@@ -615,10 +615,19 @@ TEST(Vpi, NewSubscriberDoesNotJoinTheCurrentNotificationBatch) {
     EXPECT_EQ(state.second, 1U);
 }
 PLI_INT32 readonlyWrite(p_cb_data cb) {
-    put(cb->obj, 9);
+    s_vpi_value value{};
+    value.format = vpiIntVal;
+    value.value.integer = 9;
+    // VPI_SPEC.md, "Time callbacks in every region": the write fails with a
+    // reason and the run goes on (UNSPECIFIED_BEHAVIOR A13).
+    const auto* returned = vpi_put_value(cb->obj, &value, nullptr, vpiNoDelay);
+    s_vpi_error_info error{};
+    const auto level = vpi_chk_error(&error);
+    *reinterpret_cast<int*>(cb->user_data) =
+        returned == nullptr && level == vpiError && error.message != nullptr ? 1 : -1;
     return 0;
 }
-TEST(Vpi, ReadOnlyCallbackWritesPreserveTheExistingRuntimeError) {
+TEST(Vpi, ReadOnlyCallbackWritesFailAndTheRunContinues) {
     Capture out;
     k::Context c({out.file, out.file});
     auto object = variable(c);
@@ -631,8 +640,11 @@ TEST(Vpi, ReadOnlyCallbackWritesPreserveTheExistingRuntimeError) {
     cb.obj = object;
     cb.time = &time;
     cb.cb_rtn = &readonlyWrite;
+    int failed = 0;
+    cb.user_data = reinterpret_cast<char*>(&failed);
     ASSERT_NE(vpi_register_cb(&cb), nullptr);
-    EXPECT_EQ(c.scheduler().run(), k::EndReason::Error);
+    EXPECT_EQ(c.scheduler().run(), k::EndReason::Quiescent);
+    EXPECT_EQ(failed, 1);
     EXPECT_EQ(get(object), 0);
 }
 TEST(Vpi, DeclaredAscendingPackedAndNegativeMemoryIndicesArePreserved) {

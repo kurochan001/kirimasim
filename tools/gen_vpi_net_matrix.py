@@ -91,8 +91,8 @@ def cases():
                  'module top;wire n=0;initial begin #1;$net_bad_release(n);$net_op(n,0,6);end endmodule\n',
                  'bad-release error=3 format=999 payload=123 now=1\n'+op(6,'0'),category='expected-api-rejection')
     yield record('readonly_phase',
-                 'module top;wire n=0;initial begin #1;$net_readonly(n);#1;$display("unreached");end endmodule\n',
-                 'readonly error=3 now=0\n',category='expected-runtime-error',status=2)
+                 'module top;wire n=0;initial begin #1;$net_readonly(n);#1;$display("continued %b",n);end endmodule\n',
+                 'readonly error=3 now=0\ncontinued 0\n',category='expected-api-rejection')
     for kind,options in [('parse',('parse',)),('dump',('--dump-sir',)),('run',())]:
         yield record('compile_phase_'+kind,'module top;wire n=0;initial begin $net_compile(n);#1;$display("after %b",n);end endmodule\n',
                      'compile error=3\n'+('runtime\nafter 0\n' if kind=='run' else ''),
