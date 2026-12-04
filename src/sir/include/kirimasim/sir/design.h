@@ -903,15 +903,16 @@ struct ConstraintItem {
     std::uint32_t priority = 0;
     std::vector<ConstraintLoop> loops;  ///< The foreach loops around it, outermost first.
 };
-struct ConstraintBlock {
-    std::string name;
-    std::uint32_t modeBit = 0;  ///< Its bit in the owner's `$constraint_mode`.
-    std::vector<ConstraintItem> items;
-};
 /// `solve before ... after`: two random-variable rows.
 struct ConstraintOrder {
     ConstraintExprId before = kNone;
     ConstraintExprId after = kNone;
+};
+struct ConstraintBlock {
+    std::string name;
+    std::uint32_t modeBit = 0;  ///< Its bit in the owner's `$constraint_mode`.
+    std::vector<ConstraintItem> items;
+    std::vector<ConstraintOrder> orders;  ///< Active with this block (18.9).
 };
 /// The constraint set of a class, an inline `with`, or `std::randomize`.
 struct ConstraintSet {

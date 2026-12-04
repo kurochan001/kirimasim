@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <string>
 
+#include "kirimasim/sir/constraints.h"
 #include "lower_expr_helpers.h"
 #include "lowerer.h"
 #include "slang/ast/ASTVisitor.h"
@@ -1473,6 +1474,14 @@ void Lowerer::lowerUnique(std::span<const ast::Expression* const> operands, Cons
     }
 }
 
+void Lowerer::lowerConstraintBlock(const ast::Constraint& c, ConstraintScope& scope,
+                                   std::vector<sir::ConstraintItem>& items) {
+    std::vector<Row> guards;
+    lowerConstraint(c, scope, guards, items);
+    const auto message = sir::constraintOrderError(design_, scope.orders);
+    if (!message.empty()) error(scope.orderLocation, message);
+}
+
 void Lowerer::lowerConstraint(const ast::Constraint& c, ConstraintScope& scope,
                               std::vector<Row>& guards, std::vector<sir::ConstraintItem>& items) {
     // Each item is one condition row; an implication's or a conditional's
@@ -1515,6 +1524,7 @@ void Lowerer::lowerConstraint(const ast::Constraint& c, ConstraintScope& scope,
         }
         case ast::ConstraintKind::SolveBefore: {
             const auto& sb = c.as<ast::SolveBeforeConstraint>();
+            scope.orderLocation = sl;
             if (!guards.empty()) constraintUnsupported(sl, "solve before under a condition");
             const auto variable = [&](const ast::Expression& v) {
                 const auto r = constraintRow(v, scope);
@@ -1601,17 +1611,17 @@ void Lowerer::ensureConstraintBlocks(sir::ClassId id) {
         scope.owner = id;
         scope.thisVar = block.thisVar;
         scope.softs = softs;
-        std::vector<Row> guards;
         std::vector<sir::ConstraintItem> items;
         try {
-            lowerConstraint(block.getConstraints(), scope, guards, items);
+            lowerConstraintBlock(block.getConstraints(), scope, items);
         } catch (const Unsupported&) {
             continue;  // Reported at its place; the other blocks go on.
         }
         softs = scope.softs;
         auto& set = design_.constraintSets[setId.index()];
-        set.blocks[found->second.second].items = std::move(items);
-        set.orders.insert(set.orders.end(), scope.orders.begin(), scope.orders.end());
+        auto& lowered = set.blocks[found->second.second];
+        lowered.items = std::move(items);
+        lowered.orders = std::move(scope.orders);
     }
     evalSymbol_ = eval;
 }
@@ -1660,9 +1670,8 @@ std::optional<Val> Lowerer::lowerRandomize(const ast::CallExpression& call,
             scope.owner = owner;
             scope.thisVar = extra->thisVar;
             scope.implicitThis = extra->thisVar == nullptr;
-            std::vector<sir::ConstraintExprId> guards;
             std::vector<sir::ConstraintItem> items;
-            lowerConstraint(*constraints, scope, guards, items);
+            lowerConstraintBlock(*constraints, scope, items);
             sir::ConstraintSet set;
             set.blocks = {{"", 0, std::move(items)}};
             set.orders = std::move(scope.orders);
@@ -1709,9 +1718,8 @@ std::optional<Val> Lowerer::lowerRandomize(const ast::CallExpression& call,
         declared.push_back(target->type);
         refs.push_back(referencePlace(placeOf(*target, sl), false, sl).op);
     }
-    std::vector<sir::ConstraintExprId> guards;
     std::vector<sir::ConstraintItem> items;
-    if (constraints != nullptr) lowerConstraint(*constraints, scope, guards, items);
+    if (constraints != nullptr) lowerConstraintBlock(*constraints, scope, items);
     sir::ConstraintSet set;
     set.references = static_cast<std::uint32_t>(refs.size());
     set.variableTypes = types;

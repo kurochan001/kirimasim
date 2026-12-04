@@ -107,6 +107,26 @@ TEST(ConstraintProblem, SolveBeforeChoosesTheFirstVariableAmongItsValues) {
     expectNear(ones, n, 1.0 / 2);
 }
 
+TEST(ConstraintProblem, CircularOrderingConsumesNeitherRandomBitsNorCycleHistory) {
+    for (const auto width : {2U, 33U}) {
+        Builder b;
+        b.variable(2);
+        b.variable(width);
+        b.p.orders = {{0, 1}, {1, 0}};
+        CycleHistory history;
+        history.used[0] = 1;
+        history.constraints = "previous";
+        b.p.variables[0].cycle = &history;
+        Rng rng{781};
+        const auto result = choose(b.p, rng, nullptr);
+        EXPECT_EQ(result.status, Choice::Status::CircularOrder);
+        EXPECT_TRUE(result.values.empty());
+        EXPECT_EQ(rng.state, 781U);
+        EXPECT_EQ(history.used[0], 1U);
+        EXPECT_EQ(history.constraints, "previous");
+    }
+}
+
 TEST(ConstraintProblem, DistWeightsTheValuesItHolds) {
     // x dist {0 := 1, 1 := 3}, x a 2-bit variable: 0 with 1/4, 1 with 3/4.
     Builder b;

@@ -395,6 +395,7 @@ KIRIMASIM_SIR_RECORD(ConstraintBlock, "constraintBlock")
 KIRIMASIM_SIR_FIELD(ConstraintBlock, name, value)
 KIRIMASIM_SIR_FIELD(ConstraintBlock, modeBit, value)
 KIRIMASIM_SIR_FIELD(ConstraintBlock, items, value)
+KIRIMASIM_SIR_FIELD(ConstraintBlock, orders, optional)
 
 KIRIMASIM_SIR_RECORD(ConstraintOrder, "constraintOrder")
 KIRIMASIM_SIR_FIELD(ConstraintOrder, before, value)

@@ -7207,8 +7207,10 @@ private:
                             }
                         if (active) g.blocks.push_back({o, info.value.identity, depth, &set, b});
                     }
-                    // The pairs of solve before ride with the set's blocks.
-                    g.blocks.push_back({o, info.value.identity, depth, &set, set.blocks.size()});
+                    // Older format-1 class sets have no block ownership for these pairs.
+                    if (!set.orders.empty())
+                        g.blocks.push_back(
+                            {o, info.value.identity, depth, &set, set.blocks.size()});
                 }
             }
             return true;
@@ -7606,7 +7608,9 @@ private:
                     if (!addOrders(b.object, b.identity, b.set->orders)) return false;
                     continue;
                 }
-                for (const auto& item : b.set->blocks[b.block].items)
+                const auto& block = b.set->blocks[b.block];
+                if (!addOrders(b.object, b.identity, block.orders)) return false;
+                for (const auto& item : block.items)
                     if (!addItem(b.object, b.identity, item, b.depth)) return false;
             }
             for (const auto& domain : g.domains) {
@@ -7639,6 +7643,10 @@ private:
                                         std::uint64_t exact,
                                         std::optional<std::vector<std::uint64_t>>& chosen) {
             auto choice = detail::choose(problem, rng, options_.solver, exact);
+            if (choice.status == detail::Choice::Status::CircularOrder) {
+                designError(f, in, "circular solve-before ordering in randomize()");
+                return false;
+            }
             if (choice.status == detail::Choice::Status::NoSolver) {
                 designError(f, in,
                             "randomize() of more than " + std::to_string(detail::kExactBits) +
@@ -7984,6 +7992,10 @@ private:
             return Exit::Error;
         }
         auto choice = detail::choose(problem, rngOf(f), options_.solver);
+        if (choice.status == detail::Choice::Status::CircularOrder) {
+            designError(f, in, "circular solve-before ordering in std::randomize()");
+            return Exit::Error;
+        }
         if (choice.status == detail::Choice::Status::NoSolver) {
             designError(f, in,
                         "std::randomize() of more than " + std::to_string(detail::kExactBits) +

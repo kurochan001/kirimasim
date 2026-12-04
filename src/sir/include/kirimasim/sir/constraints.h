@@ -5,6 +5,10 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "kirimasim/sir/design.h"
@@ -15,6 +19,11 @@ namespace kirimasim::sir {
 bool randomFieldType(Type t);
 /// An element type of a random array: integral of at most 64 bits, or a class handle.
 bool randomArrayElement(Type t);
+/// The endpoints are numbered variable identities. Every active ordering must be acyclic (18.5.9).
+bool validConstraintOrdering(std::size_t variables,
+                             std::span<const std::pair<std::uint32_t, std::uint32_t>> edges);
+/// Check a declaration by variable path or reference index, independent of expression-row IDs.
+std::string_view constraintOrderError(const Design&, std::span<const ConstraintOrder>);
 /// The errors of the expression table, the sets and the rand flags.
 std::vector<VerifyError> verifyConstraints(const Design& design);
 /// The types the extra operands of an instruction naming `set` must have,

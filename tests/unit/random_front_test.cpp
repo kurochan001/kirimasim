@@ -145,13 +145,17 @@ endmodule
     EXPECT_TRUE(set.blocks[1].items[1].soft);
     EXPECT_TRUE(set.blocks[1].items[2].soft);
     EXPECT_LT(set.blocks[1].items[1].priority, set.blocks[1].items[2].priority);
-    // c3: if/else gives each branch its guard; solve before gives a pair.
+    // c3: if/else gives each branch its guard; solve before gives a pair of
+    // the block, active only while the block is (18.9), and none of the set.
     ASSERT_EQ(set.blocks[2].items.size(), 2U);
     EXPECT_EQ(row(d, set.blocks[2].items[0].expr).op, CO::Implies);
     EXPECT_EQ(row(d, set.blocks[2].items[1].expr).op, CO::Implies);
     EXPECT_EQ(row(d, row(d, set.blocks[2].items[1].expr).operands[0]).op, CO::BoolNot);
-    ASSERT_EQ(set.orders.size(), 1U);
-    EXPECT_EQ(row(d, set.orders[0].before).path, (std::vector<s::ClassFieldId>{a}));
+    EXPECT_TRUE(set.orders.empty());
+    EXPECT_TRUE(set.blocks[0].orders.empty());
+    EXPECT_TRUE(set.blocks[1].orders.empty());
+    ASSERT_EQ(set.blocks[2].orders.size(), 1U);
+    EXPECT_EQ(row(d, set.blocks[2].orders[0].before).path, (std::vector<s::ClassFieldId>{a}));
 }
 
 TEST(RandomFront, RandHandlesGivePathsAndTheirObjectsHooks) {

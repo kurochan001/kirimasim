@@ -330,6 +330,7 @@ public:
         std::vector<Argument> arguments;  ///< Inline, Variables: state operands.
         std::uint32_t argumentCount = 0;
         std::vector<sir::ConstraintOrder> orders;
+        slang::SourceLocation orderLocation;
         std::vector<const ast::ForeachConstraint*> loops;
         std::vector<sir::ConstraintLoop> loopPaths;
         std::vector<StateField> inlineStates;
@@ -349,6 +350,8 @@ public:
                                                  const ConstraintScope& scope);
     std::optional<std::uint32_t> loopRead(const ast::Expression& e, const ConstraintScope& scope);
     bool readsRandom(const ast::Expression& e, const ConstraintScope& scope);
+    void lowerConstraintBlock(const ast::Constraint&, ConstraintScope&,
+                              std::vector<sir::ConstraintItem>&);
     void lowerConstraint(const ast::Constraint& c, ConstraintScope& scope,
                          std::vector<sir::ConstraintExprId>& guards,
                          std::vector<sir::ConstraintItem>& items);

@@ -121,7 +121,7 @@ SolverChoice chooseWithSolver(const ConstraintProblem& p, kernel::Rng& rng,
 /// at most kExactBits, with the solver beyond. NoSolver when the solver
 /// is needed and there is none.
 struct Choice {
-    enum class Status : std::uint8_t { Chosen, Contradiction, Unknown, NoSolver };
+    enum class Status : std::uint8_t { Chosen, Contradiction, Unknown, NoSolver, CircularOrder };
     Status status = Status::Unknown;
     std::vector<std::uint64_t> values;
 };

@@ -8,6 +8,7 @@
 
 #include "kirimasim/sir/constraints.h"
 
+#include <map>
 #include <optional>
 #include <string>
 
@@ -53,6 +54,53 @@ std::optional<Type> arrayElement(const Design& d, const std::vector<ClassFieldId
 bool randomArrayElement(Type t) { return (randomFieldType(t) && t.width <= 64) || isClass(t); }
 
 bool randomFieldType(Type t) { return isIntegral(t) && t.width != 0; }
+
+bool validConstraintOrdering(std::size_t variables,
+                             std::span<const std::pair<std::uint32_t, std::uint32_t>> edges) {
+    if (edges.empty()) return true;
+    std::vector<std::size_t> incoming(variables);
+    std::vector<std::vector<std::uint32_t>> successors(variables);
+    for (const auto& [before, after] : edges) {
+        if (before >= variables || after >= variables) return false;
+        ++incoming[after];
+        successors[before].push_back(after);
+    }
+    std::vector<std::uint32_t> ready;
+    for (std::size_t i = 0; i < variables; ++i)
+        if (!incoming[i]) ready.push_back(static_cast<std::uint32_t>(i));
+    for (std::size_t i = 0; i < ready.size(); ++i)
+        for (const auto next : successors[ready[i]])
+            if (--incoming[next] == 0) ready.push_back(next);
+    return ready.size() == variables;
+}
+
+std::string_view constraintOrderError(const Design& d, std::span<const ConstraintOrder> orders) {
+    if (orders.empty()) return {};
+    // Distinct expression rows can name the same variable. Member paths
+    // retain every declaring class and field, including their receiver.
+    using Path = std::vector<std::pair<std::uint32_t, std::uint32_t>>;
+    std::map<std::pair<Path, std::uint32_t>, std::uint32_t> ids;
+    const auto variable = [&](const ConstraintExpr& expr) {
+        Path path;
+        for (const auto field : expr.path)
+            path.emplace_back(field.declaring.index(), field.index);
+        const auto index = path.empty() ? expr.index : 0;
+        return ids.try_emplace(std::make_pair(std::move(path), index), ids.size()).first->second;
+    };
+    std::vector<std::pair<std::uint32_t, std::uint32_t>> edges;
+    for (const auto& order : orders) {
+        if (order.before.index() >= d.constraintExprs.size() ||
+            order.after.index() >= d.constraintExprs.size())
+            return "solve before names random-variable rows";
+        const auto& before = d.constraintExprs[order.before.index()];
+        const auto& after = d.constraintExprs[order.after.index()];
+        if (before.kind != Kind::Random || after.kind != Kind::Random)
+            return "solve before names random-variable rows";
+        edges.emplace_back(variable(before), variable(after));
+    }
+    if (!validConstraintOrdering(ids.size(), edges)) return "circular solve-before ordering";
+    return {};
+}
 
 std::vector<VerifyError> verifyConstraints(const Design& d) {
     std::vector<VerifyError> errors;
@@ -253,10 +301,16 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
                     todo.insert(todo.end(), e.operands.begin(), e.operands.end());
                 }
             }
-        for (const auto& order : s.orders)
-            for (const auto id : {order.before, order.after})
-                if (const auto* e = row(id); e == nullptr || e->kind != Kind::Random)
-                    bad(where, "solve before names random-variable rows");
+        const auto checkOrders = [&](const auto& orders) {
+            const auto message = constraintOrderError(d, orders);
+            if (!message.empty()) bad(where, std::string(message));
+        };
+        checkOrders(s.orders);
+        for (const auto& block : s.blocks) {
+            if (s.owner == kNone && !block.orders.empty())
+                bad(where, "block ordering needs a declaring class");
+            checkOrders(block.orders);
+        }
         // Domains: one per random variable, each none or a condition row.
         const auto count = s.owner == kNone ? std::size_t{s.references} : s.variables.size();
         if (!s.domains.empty() && s.domains.size() != count)

@@ -8,6 +8,7 @@
 // evaluation and the solver agree.
 
 #include "constraint_problem.h"
+#include "kirimasim/sir/constraints.h"
 
 #include <algorithm>
 #include <array>
@@ -398,7 +399,7 @@ std::uint64_t chooseCyclic(CycleHistory& history, const CycleMask& domain,
 
 /// The variables solve before chooses first, in an order that puts each
 /// before those it must precede, declaration order otherwise.
-std::vector<std::uint32_t> firstVariables(const ConstraintProblem& p) {
+std::optional<std::vector<std::uint32_t>> firstVariables(const ConstraintProblem& p) {
     std::vector<std::uint32_t> before;
     for (const auto& [first, after] : p.orders)
         if (std::find(before.begin(), before.end(), first) == before.end()) before.push_back(first);
@@ -429,15 +430,7 @@ std::vector<std::uint32_t> firstVariables(const ConstraintProblem& p) {
             progress = true;
             break;
         }
-        if (!progress) {
-            // A cycle (18.5.10 makes it an error; slang reports it): the
-            // rest in declaration order.
-            for (const auto v : before)
-                if (!placed[v]) {
-                    placed[v] = true;
-                    order.push_back(v);
-                }
-        }
+        if (!progress) return std::nullopt;
     }
     return order;
 }
@@ -526,7 +519,9 @@ std::optional<std::vector<std::uint64_t>> chooseExact(const ConstraintProblem& p
     if (std::any_of(p.variables.begin(), p.variables.end(),
                     [](const auto& var) { return var.cycle != nullptr; }))
         original = alive;
-    for (const auto v : firstVariables(p)) {
+    const auto first = firstVariables(p);
+    if (!first) return std::nullopt;
+    for (const auto v : *first) {
         if (auto* cycle = p.variables[v].cycle) {
             CycleMask domain{}, possible{};
             for (const auto i : original)
@@ -751,7 +746,9 @@ SolverChoice chooseWithSolver(const ConstraintProblem& p, kernel::Rng& rng,
         }
     }
     // The order: solve before's first variables, then the rest.
-    auto order = firstVariables(p);
+    auto firstInOrder = firstVariables(p);
+    if (!firstInOrder) return result;
+    auto& order = *firstInOrder;
     for (std::uint32_t v = 0; v < p.variables.size(); ++v)
         if (std::find(order.begin(), order.end(), v) == order.end()) order.push_back(v);
     result.values.assign(p.variables.size(), 0);
@@ -968,6 +965,8 @@ ConstraintProblem part(const ConstraintProblem& p, const Group& g, std::vector<s
 
 Choice choose(const ConstraintProblem& p, kernel::Rng& rng, solver_adapter::Solver* solver,
               std::uint64_t exactCombinations) {
+    if (!sir::validConstraintOrdering(p.variables.size(), p.orders))
+        return {Choice::Status::CircularOrder, {}};
     // The variables each item reads, and groups of variables that items or
     // solve-before pairs join: independent groups are chosen apart, which
     // keeps every legal combination alike (K7), each exactly when it is

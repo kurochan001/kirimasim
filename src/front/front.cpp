@@ -26,7 +26,8 @@ bool setUpDriver(slang::driver::Driver& driver, std::span<const std::string> arg
     driver.addStandardArgs();
     std::vector<const char*> argv;
     argv.push_back("kirimasim");
-    argv.push_back("--std=1800-2023");  // always IEEE 1800-2023 (CLI.md 2.1)
+    argv.push_back("--std=1800-2023");                 // always IEEE 1800-2023 (CLI.md 2.1)
+    argv.push_back("-Werror=constraint-solve-cycle");  // IEEE 1800-2023 18.5.9
     // slang's errors on code the standard allows are warnings (CLI.md 2.1),
     // before the user's options, so that -Werror=<name> wins.
     for (const char* allowed : {"-Wno-error=index-oob", "-Wno-error=range-oob",
