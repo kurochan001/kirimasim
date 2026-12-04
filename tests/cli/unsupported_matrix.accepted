@@ -44,6 +44,7 @@ port_inout_part
 process_variable
 randsequence
 semaphore_variable
+sequence_declaration
 specify_path
 stream_into_string
 switch_bidirectional

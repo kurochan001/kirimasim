@@ -49,7 +49,7 @@ ACCEPTED = {"specify_path", "display_p", "port_inout_part", "net_port_meet_width
             "argument_ref_struct", "argument_struct_array", "automatic_struct_array",
             "array_slice", "output_array_slice", "randsequence", "process_variable",
             "stream_into_string", "unpack_into_string",
-            "semaphore_variable"}
+            "semaphore_variable", "sequence_declaration"}
 # Former unsupported imports that the CLI runs against its scalar C fixture.
 DPI_ACCEPTED = {"dpi_called_first", "dpi_c_name", "dpi_context", "dpi_generate", "dpi_int_function",
                 "dpi_inout_open_array", "dpi_interface", "dpi_package", "dpi_pure", "dpi_task", "dpi_two_instances",

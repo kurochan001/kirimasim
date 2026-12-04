@@ -168,9 +168,6 @@ unsupported_matrix/sdf_annotate.sv:27:7: error: unsupported: system task $sdf_an
 unsupported_matrix/sdf_annotate.sv:32:7: error: unsupported: system task $sdf_annotate (not implemented yet)
 unsupported_matrix/sdf_annotate.sv:5:5: error: unsupported: system task $sdf_annotate (not implemented yet)
 unsupported_matrix/sdf_annotate.sv:8:5: error: unsupported: system task $sdf_annotate (not implemented yet)
-unsupported_matrix/sequence_declaration.sv:12:14: error: unsupported: sequence declaration (not implemented yet)
-unsupported_matrix/sequence_declaration.sv:4:12: error: unsupported: sequence declaration (not implemented yet)
-unsupported_matrix/sequence_declaration.sv:9:12: error: unsupported: sequence declaration (not implemented yet)
 unsupported_matrix/sformat_const_too_many.sv:11:23: error: too many arguments for the format
 unsupported_matrix/sformat_const_too_many.sv:14:23: error: too many arguments for the format
 unsupported_matrix/sformat_const_too_many.sv:17:23: error: too many arguments for the format

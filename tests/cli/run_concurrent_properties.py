@@ -137,7 +137,7 @@ endmodule
     assert "Preponed sampled input" in result.stderr, result.stderr
 
     for expr, diagnostic in [("@(negedge clk) ok", "concurrent property clock"),
-                             ("@(posedge clk) ok ##1 ok", "temporal sequence")]:
+                             ("@(posedge clk) ok ##1 @(negedge clk) ok", "multiply clocked property")]:
         bad = work / "unsupported.sv"
         bad.write_text(error.read_text().replace("@(posedge clk) ok", expr))
         result = run("--dump-sir=1", bad, code=2)
