@@ -149,3 +149,15 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 **`sv_vpi_user.h`。** kirimasim は `vpi_user.h` の隣に `sv_vpi_user.h` を同梱します。これは `vpi_user.h` を取り込み、上記の型（`vpiLongIntVar`、`vpiShortIntVar`、`vpiIntVar`、`vpiShortRealVar`、`vpiByteVar`、`vpiEnumVar`、`vpiBitVar`、`vpiLogicVar`、`vpiArrayVar`、`vpiVarBit`）の Annex M の番号を、新たに書き起こして定義し、コンパイル時に規格の番号と照合します。`vpi_user.h` には、Annex K の番号で `vpiTimeVar`、`vpiNetArray`、`vpiRange`、`vpiRegArray`、`vpiBit`、`vpiInternalScope` を加えます。kirimasim が実装しない Annex M の名前は、`vpi_user.h` と同じく定義しません。
 
 **SIR。** 名前を持つ foreign object 行と foreign argument 行に、変数の宣言した型を表す省略可能なフィールドを加えます（SIR_SPEC）。それを持たない行は、従来の形式 1 の行と同じく、従来の意味（`integer` の行は `vpiIntegerVar`、それ以外は `vpiLogicVar`）を保ちます。
+
+### モジュールパス、タイミングチェックとその遅延（P6 の M7）
+
+*2026-12-06、推奨どおりの選択に対するメンテナーの常設の承認のもとで承認（[M7 の提案](../notes/p6-vpi-delays-proposal.ja.md)の 2〜4 節。規則の全体はそこにあります）。この節と提案が異なるときは、この節に従います。M7 の実装を待ちます。それまで、これらのオブジェクトとルーチンはありません。*
+
+**オブジェクト。** VPI ライブラリを読み込むと、各モジュールインスタンスは `vpi_iterate(vpiModPath, instance)` でパスの宣言を、`vpi_iterate(vpiTchk, instance)` でタイミングチェックを、ソースの順に与えます（37.39、37.40）。1 つの `vpiModPath` のオブジェクトは、書いたとおりの 1 つの宣言を表し、その端子をすべて持ちます。`vpiModPathIn`、`vpiModPathOut`、`vpiModDataPathIn` は、型 `vpiPathTerm` の端子を反復します。`vpiTchk` は、`vpiTchkRefTerm` と `vpiTchkDataTerm` で型 `vpiTchkTerm` の端子を、`vpiTchkNotifier` で通知の変数を与えます。端子は `vpiExpr` で、それが指すネット、またはその 1 ビットを与えます。プロパティは提案の 2 節のとおりです。パスの型、極性、データの極性、`vpiModPathHasIfNone`（`ifnone` で宣言したパスで 1）、パスの端子の方向とエッジ、チェックの型とその端子のエッジです。式を与える関係（`vpiCondition`、`vpiDelay`、チェックの `vpiExpr` の反復）、部分選択の端子、インタフェースの中の specify ブロックは、理由を付けて失敗します。
+
+**`vpi_get_delays` と `vpi_put_delays`**（38.10、38.32）は、モジュールパスとタイミングチェックに使えます。`time_type` は、オブジェクトのモジュールの時間単位の `vpiScaledRealTime` か、全体の精度の刻みの `vpiSimTime` です。パスは 1、2、3、6、12 個の遅延を取ります。*n* 個読むと 30.5.1 の順の 12 の遷移の最初の *n* 個になり、*n* 個書くと、*n* 個の値を持つ宣言と同じように 12 個を設定し、宣言の端子のすべての組に入れます。`pulsere_flag` を付けると、各遅延に reject と error の限界が刻みで付きます。百分率は、それ以上の最小の整数の刻みとして読みます。遅延だけを書くと、限界は時間として保ちます。チェックは限界の数だけ値を取ります（1 つ。`$setuphold`、`$recrem`、`$fullskew`、`$nochange` は 2 つで、`$nochange` の 2 つはオフセットです）。値は、O11 と O14 が変える前の、ソースに書いたとおりに読みます。書き込みは、実行が書いたとおりに使う値、つまり負でない値と、`$nochange` の開始のオフセットならどの値も受け付けます。`mtm_flag`、`append_flag`、`vpiSuppressTime`、`cbReadOnlySynch` での書き込み、O14 が遅延した信号を解いたチェックへの書き込み（`--negative-timing-checks=on`）は、理由を付けて失敗します。確かめることはすべて、何かを書いたり変えたりする前に確かめます。書いたものは、その後に予定するパスの遷移と、その後にチェックが評価するイベントに効きます（UNSPECIFIED_BEHAVIOR の M7）。
+
+**`vpi_user.h`** に、`s_vpi_delay`、`p_vpi_delay`、2 つのルーチン、M7 が実装する附属書 K の番号を加えます。slice 3 と同じく新しく書き起こし、コンパイル時に規格と照合します。
+
+**M7 の外：** プリミティブのオブジェクトとその遅延、モジュール間のパス（M6 の SDF とともに来ます）、式、`min:typ:max` の値、`append_flag`。
