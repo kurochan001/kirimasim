@@ -122,6 +122,7 @@ Write the measurement plan below and submit it for review.
 - Approve the [P14 plan](docs/notes/p14-integrated-debug-plan.md) for schematics, tracing and an integrated debug view in VS Code (added 2026-12-01), choose its place in the order, and decide its approvals: a new repository kirimasim-vscode, elkjs under the EPL-2.0 for the extension only, `introspect` depending on `sir`, and pywellen for the Python service.
 - Approve the [P15 plan](docs/notes/p15-fewer-events-plan.md) for synchronous RTL with less event work (added 2026-12-02; its order was chosen the same day), and whether the ladder's rungs become its exit criteria.
 - Approve the [P6 plan for parallel execution](docs/notes/p6-parallel-execution-plan.md) (added 2026-12-02), which keeps multithreading in P6 and starts it after P15 M2; after its M0, set the threshold of the entry criterion approved on 2026-11-29.
+- Approve the [P6 plan for switch-level modeling, module paths and timing checks](docs/notes/p6-timing-plan.md) (added 2026-12-05), the scope it adds to P6 (`trireg`, net delays, SDF, VPI for paths and checks; each can be left out) and its acceptance workload.
 - In the sister repositories: kirimasim-regress still lists the result file and the option that counts `$error` as proposed and not decided; kirimasim-uvm-tests lists associative arrays indexed by class handles under stage 2, while static storage makes them a need of stage 0.
 
 ## 5. Side milestones and approvals still open

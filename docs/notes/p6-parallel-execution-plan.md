@@ -63,7 +63,7 @@ Parallel threads can only divide the work that is not serial. On Ibex at `a07f2d
 
 ## The rest of P6
 
-This plan covers only the parallel part. The rest of P6 has no plan yet, and each part needs its own before it starts; none of them waits for the parallel part (approved 2026-11-29):
+This plan covers only the parallel part. The first item below has a plan proposed on 2026-12-05 and not yet approved ([P6 plan: switch-level modeling, module paths and timing checks](p6-timing-plan.md)); embedding has none yet. Each part needs its own plan before it starts; none of them waits for the parallel part (approved 2026-11-29):
 
 - **Switch-level modeling beyond the matrices, the remaining specify paths, pulse controls and timing checks** (P1_SCOPE), and switches at `inout` connections (UNSPECIFIED_BEHAVIOR N7).
 - **Embedding (`lib-create`).** LIB_EXPORT_SPEC has headings only; RUNTIME_ABI 7 describes the library for other simulators, with only its DPI entries visible; P8 preparation 6a and 6b ask whether it exposes the introspection model and where the saved database goes.
