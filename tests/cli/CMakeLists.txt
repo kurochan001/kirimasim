@@ -74,6 +74,8 @@ set_tests_properties(cli/specify_p6 PROPERTIES LABELS Cli TIMEOUT 600)
 
 # P6 M3 (approved 2026-12-05): the timing checks evaluated, their reports,
 # --timing-violations and the forms not supported, on the VM and native.
+# P6 M4 (approved 2026-12-06): negative timing checks, by
+# tools/gen_negative_timing_matrix.py.
 add_test(NAME cli/timing_checks
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_timing_checks_tests.py
             --kirimasim $<TARGET_FILE:kirimasim>)

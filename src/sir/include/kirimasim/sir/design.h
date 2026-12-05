@@ -743,6 +743,13 @@ struct TimingCheck {
     std::uint8_t timecheckEnable = 0;
     SlotRange notifier{kNone, 0, 0, 0, 0};  ///< A one-bit variable, or none.
     SourceLoc loc;
+    /// The delays of the delayed signals that the reference and data
+    /// terminals name, in global ticks, so that a report gives the original
+    /// times and limits (P6 M4, 31.9.1); 0 without negative timing checks.
+    /// A terminal whose bits have different delays has the smallest.
+    /// `$width` and `$period` have equal ones.
+    std::uint64_t referenceDelay = 0;
+    std::uint64_t dataDelay = 0;
 };
 
 /// Static passive connectivity and its one control/delay owner (contract 3/6/7).

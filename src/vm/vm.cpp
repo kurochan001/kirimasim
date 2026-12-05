@@ -10866,6 +10866,8 @@ private:
                 spec.hasNotifier = true;
                 spec.notifier = {kernelSlot(n.slot), n.firstElem, n.lsb, 1};
             }
+            spec.referenceDelay = check.referenceDelay;
+            spec.dataDelay = check.dataDelay;
             checks.push_back(spec);
         }
         return sched_.configureTimingChecks(
@@ -10925,9 +10927,10 @@ private:
                         at(v.dataTime) + ", limit " + time(v.limit);
                 break;
             case sir::TimingCheckKind::NoChange:
+                // The offsets in the original terms (31.9.1; TimingViolation).
                 line += ", reference " + ref + " at " + at(v.referenceTime) + ", data " + data +
-                        " at " + at(v.dataTime) + ", start " + time(check.limits[0]) + ", end " +
-                        time(check.limits[1]);
+                        " at " + at(v.dataTime) + ", start " + time(check.limits[0] - v.shift) +
+                        ", end " + time(check.limits[1] + v.shift);
                 break;
             default:
                 if (!v.expired)

@@ -265,7 +265,7 @@ record StrengthEdge strengthEdge first second kind owner delayed loc
 record ModulePath modulePath instance source destination functional origin functionalOwner connection edge delays loc enable condition group sourceDeclaration destinationDeclaration
 record NetDelay netDelay net undelayed origin relay delays loc
 record TimingCheckEvent timingCheckEvent terminal declaration edges condition enable text
-record TimingCheck timingCheck instance kind reference data limits threshold eventBased remainActive timestampCondition timestampEnable timecheckCondition timecheckEnable notifier loc
+record TimingCheck timingCheck instance kind reference data limits threshold eventBased remainActive timestampCondition timestampEnable timecheckCondition timecheckEnable notifier loc ?referenceDelay ?dataDelay
 record NbaLayout nbaLayout values events targets
 record NbaSlotEvent nbaSlotEvent part edge guard
 record NbaNamedEvent nbaNamedEvent value guard

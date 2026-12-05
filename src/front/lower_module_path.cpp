@@ -227,6 +227,10 @@ void Lowerer::prepareModulePaths() {
     const auto savedInstance = instance_;
     const auto savedScale = b_.scale;
     const auto savedEval = evalSymbol_;
+    // The checks of each instance, in the order of its first specify block:
+    // the delays of negative timing checks belong to the instance (31.9.1).
+    std::vector<std::vector<PendingTimingCheck>> checks;
+    std::map<sir::InstanceId, std::size_t> checksOf;
     for (const auto& [block, instance] : specifyBlocks_) {
         instance_ = instance;
         const auto& cell = instanceSyms_[instance.index()]->as<ast::InstanceSymbol>();
@@ -243,7 +247,11 @@ void Lowerer::prepareModulePaths() {
                 // copies (lowerDelayedSignals) either way.
                 if (timingChecks_) {
                     try {
-                        lowerTimingCheck(member.as<ast::SystemTimingCheckSymbol>(), instance, cell);
+                        auto row = lowerTimingCheck(member.as<ast::SystemTimingCheckSymbol>(),
+                                                    instance, cell);
+                        const auto [at, inserted] = checksOf.try_emplace(instance, checks.size());
+                        if (inserted) checks.emplace_back();
+                        checks[at->second].push_back(std::move(row));
                     } catch (const Unsupported&) {
                         continue;  // Reported at its place.
                     }
@@ -406,6 +414,14 @@ void Lowerer::prepareModulePaths() {
             } catch (const Unsupported&) {
                 continue;
             }
+        }
+    }
+    for (auto& group : checks) {
+        instance_ = group.front().row.instance;
+        try {
+            finishTimingChecks(group);
+        } catch (const Unsupported&) {
+            continue;  // Reported at its place.
         }
     }
     instance_ = savedInstance;

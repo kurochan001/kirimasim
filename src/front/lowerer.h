@@ -215,9 +215,11 @@ struct Val {
 class Lowerer {
 public:
     Lowerer(const slang::SourceManager& sm, slang::analysis::AnalysisManager& analysis,
-            int precision, bool condX = false, bool initValues = false, bool timingChecks = true)
+            int precision, bool condX = false, bool initValues = false, bool timingChecks = true,
+            bool negativeTimingChecks = false)
         : sm_(sm), analysis_(analysis), precision_(precision), condX_(condX),
-          initValues_(initValues), timingChecks_(timingChecks) {}
+          initValues_(initValues), timingChecks_(timingChecks),
+          negativeTimingChecks_(negativeTimingChecks) {}
 
     void lower(const ast::RootSymbol& root);
     void preservePortSlots();
@@ -1535,6 +1537,7 @@ private:
     bool initValues_;
     /// --timing-checks (CLI.md 2.2): until P6 M3, `on` reports each check.
     bool timingChecks_;
+    bool negativeTimingChecks_;  ///< --negative-timing-checks=on (31.9, P6 M4)
     /// The stack of the thread front runs on, read when front starts;
     /// each step of the recursion over the syntax checks what is left
     /// (RUNTIME_ABI.md 5; checkStack).
@@ -1738,10 +1741,41 @@ private:
     void delayNets();
     /// The origins of the net-delay rows, once the relays have theirs.
     void finishNetDelays();
-    /// One row of design_.timingChecks for a check of instance `instance`
-    /// (P6 M3).
-    void lowerTimingCheck(const ast::SystemTimingCheckSymbol&, sir::InstanceId instance,
-                          const ast::InstanceSymbol& cell);
+    /// A row of design_.timingChecks before the delays of negative timing
+    /// checks: the nets of its terminals, and its limits as written (with
+    /// --negative-timing-checks=on, those of $setuphold and $recrem may be
+    /// negative).
+    struct PendingTimingCheck {
+        sir::TimingCheck row;
+        const ast::SystemTimingCheckSymbol* symbol = nullptr;
+        const ast::ValueSymbol* reference = nullptr;
+        const ast::ValueSymbol* data = nullptr;
+    };
+    /// The row of a check of instance `instance` (P6 M3).
+    PendingTimingCheck lowerTimingCheck(const ast::SystemTimingCheckSymbol&,
+                                        sir::InstanceId instance, const ast::InstanceSymbol& cell);
+    /// Adds the rows of one instance's checks to the design, after
+    /// planNegativeTimingChecks with --negative-timing-checks=on.
+    void finishTimingChecks(std::vector<PendingTimingCheck>& checks);
+    /// A timing-check limit in global ticks after selection, scaling and
+    /// rounding (30.5.1, 3.14.1); `negative` says that the constant was
+    /// below 0, and the result is then its magnitude.
+    std::int64_t timingLimit(const ast::Expression& expr, bool& negative);
+
+    // Negative timing checks (P6 M4, 31.9; UNSPECIFIED_BEHAVIOR O14).
+    /// A bit of a net that a timing check reads, counted from its least
+    /// significant bit.
+    using SignalBit = std::pair<const ast::ValueSymbol*, std::uint32_t>;
+    /// The delayed signal of a net with delayed bits: the private net whose
+    /// bits repeat the original's after their delays (Lowerer::
+    /// planNegativeTimingChecks makes it and the processes that drive it).
+    std::map<const ast::ValueSymbol*, sir::SlotId> delayedSignals_;
+    /// With --negative-timing-checks=on, for the checks of one instance: the
+    /// delays of the bits of the terminals of its $setuphold and $recrem,
+    /// the inconsistency procedure with its warnings, the delayed signals,
+    /// and each check's terminals and limits moved onto them (the one place
+    /// of 31.9.1).
+    void planNegativeTimingChecks(std::vector<PendingTimingCheck>& checks);
     /// A terminal named in a timing check: a net or variable, whole or
     /// with a constant select. kind 0 is whole, 1 a bit, 2 a range, 3 an
     /// indexed range up and 4 one down.

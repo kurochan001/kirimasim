@@ -94,6 +94,12 @@ struct TimingCheckSpec {
     std::uint8_t timecheckEnable = 0;
     bool hasNotifier = false;
     SlotBits notifier{};  ///< One bit of a variable.
+    /// The delays of the delayed signals that the terminals name, in ticks
+    /// (31.9.1, P6 M4); the limits are then the adjusted ones. Reports give
+    /// the original times and limits. 0 for the skew checks; `$width` and
+    /// `$period` have equal ones.
+    std::uint64_t referenceDelay = 0;
+    std::uint64_t dataDelay = 0;
 };
 
 /// The part of `$setuphold` or `$recrem` a violation names, or the whole.
@@ -103,7 +109,11 @@ enum class TimingPart : std::uint8_t { Whole, Setup, Hold, Removal, Recovery };
 /// events: for `$width` and `$period` the first and the second edge, for
 /// `$nochange` the leading edge and the data. `expired` marks a skew window
 /// that closed at `dataTime` (or `referenceTime`, when `dataFirst`) without
-/// its timecheck event.
+/// its timecheck event. With delayed signals (31.9.1) the times are those
+/// of the original events and `limit` is in their terms; `shift` is the
+/// reference's delay less the data's, by which an adjusted limit for data
+/// before the reference exceeds the original and one for data after it
+/// falls short of it.
 struct TimingViolation {
     std::uint32_t check = 0;
     TimingPart part = TimingPart::Whole;
@@ -112,6 +122,7 @@ struct TimingViolation {
     bool expired = false;
     bool dataFirst = false;
     std::int64_t limit = 0;
+    std::int64_t shift = 0;
 };
 
 /// Called for each violation, before the notifier toggles. The observer

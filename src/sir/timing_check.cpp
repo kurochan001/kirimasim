@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 // The verifier of the timing-check rows (P6 M3, SIR_SPEC.md 5).
+#include <cstdint>
 #include <string>
 
 #include "kirimasim/sir/module_path.h"
@@ -69,7 +70,15 @@ std::vector<VerifyError> verifyTimingChecks(const Design& d) {
             if (enable == 0 || enable > 15)
                 bad(std::string(role) + " condition without enabling values");
         };
-        const auto event = [&](const TimingCheckEvent& e, std::string_view role) {
+        const bool skew = check.kind == TimingCheckKind::Skew ||
+                          check.kind == TimingCheckKind::TimeSkew ||
+                          check.kind == TimingCheckKind::FullSkew;
+        // With negative timing checks (P6 M4, 31.9.1), a terminal of a check
+        // other than the skew checks may name the delayed signal of its
+        // declaration: a private net of the instance as wide as the
+        // declaration's storage. A terminal with a delay names one.
+        const auto event = [&](const TimingCheckEvent& e, std::string_view role,
+                               std::uint64_t delay) {
             const auto at = e.terminal;
             if (at.slot.index() >= d.slots.size()) {
                 bad(std::string(role) + " terminal out of range");
@@ -95,14 +104,25 @@ std::vector<VerifyError> verifyTimingChecks(const Design& d) {
                 while (root.index() < d.slots.size() && d.slot(root).viewOf != kNone &&
                        depth++ < d.slots.size())
                     root = d.slot(root).viewOf;
-                local = local && depth <= d.slots.size() && root == at.slot;
+                bool delayed = false;
+                if (local && depth <= d.slots.size() && root != at.slot) {
+                    delayed = !skew && slot.instance == check.instance &&
+                              slot.kind == SlotKind::Wire && root.index() < d.slots.size() &&
+                              slot.type == d.slot(root).type;
+                    if (!delayed)
+                        bad(std::string(role) + " terminal is neither its declaration's storage "
+                                                "nor a delayed signal of it");
+                }
+                local = local && depth <= d.slots.size();
+                if (local && delay != 0 && !delayed)
+                    bad(std::string(role) + " delay without a delayed signal");
             }
             if (!local) bad(std::string(role) + " terminal needs a local net declaration");
             if (e.edges > 63) bad(std::string(role) + " edges outside the transitions of 31.5");
             condition(e.condition, e.enable, role);
             if (e.text.empty()) bad(std::string(role) + " event without its text");
         };
-        event(check.reference, "reference");
+        event(check.reference, "reference", check.referenceDelay);
         condition(check.timestampCondition, check.timestampEnable, "timestamp");
         condition(check.timecheckCondition, check.timecheckEnable, "timecheck");
         if ((check.timestampCondition != kNone || check.timecheckCondition != kNone) &&
@@ -114,9 +134,14 @@ std::vector<VerifyError> verifyTimingChecks(const Design& d) {
             if (check.data.terminal.slot != kNone || check.data.condition != kNone)
                 bad("single-signal timing check with a data event");
             if (check.reference.edges == 0) bad("timing check needs an edge (31.4.4, 31.4.5)");
+            if (check.dataDelay != check.referenceDelay)
+                bad("single-signal timing check whose two delays differ");
         } else {
-            event(check.data, "data");
+            event(check.data, "data", check.dataDelay);
         }
+        if (check.referenceDelay > static_cast<std::uint64_t>(INT64_MAX) ||
+            check.dataDelay > static_cast<std::uint64_t>(INT64_MAX))
+            bad("delay of a delayed signal past the largest time");
         if (check.kind == TimingCheckKind::Width &&
             (check.reference.edges & reversedTimingEdges(check.reference.edges)) != 0)
             bad("$width edge whose opposite edge overlaps it");

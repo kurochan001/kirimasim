@@ -40,6 +40,8 @@ kind is 'pair', or 'expired' for a skew window that closed without its
 timecheck event (then 'expired-data' when data opened it).
 """
 
+import itertools
+
 ALL_EDGES = frozenset({'01', '0x', '10', '1x', 'x0', 'x1'})
 POSEDGE = frozenset({'01', '0x', 'x1'})
 NEGEDGE = frozenset({'10', '1x', 'x0'})
@@ -295,3 +297,197 @@ def notifier_after(initial, count):
     for _ in range(count):
         value = {'0': '1', '1': '0', 'x': '1', 'z': 'z'}[value]
     return value
+
+
+# Negative timing checks (P6 M4): docs/notes/p6-negative-limits-proposal.md
+# sections 3 to 6, approved 2026-12-06 (UNSPECIFIED_BEHAVIOR.md O14). A
+# check of the functions below also names its signals: 'ref' and 'data', a
+# signal name or a list of the names of the bits of a vector terminal. The
+# delays are found by a search over a bounded grid, not by the longest
+# paths that src/front/lower_timing_check.cpp computes.
+
+SKEWS = ('skew', 'timeskew', 'fullskew')
+# The index of the limit for data before the reference (B) and of the one
+# for data after it (A), or None (31.9.1; O9).
+ROLES = {'setup': (0, None), 'removal': (0, None), 'hold': (None, 0), 'recovery': (None, 0),
+         'setuphold': (0, 1), 'nochange': (0, 1), 'recrem': (1, 0)}
+
+
+def bits_of(signal):
+    return list(signal) if isinstance(signal, (list, tuple)) else [signal]
+
+
+def before_after(check):
+    """B and A of $setuphold or $recrem."""
+    b, a = ROLES[check['kind']]
+    return check['limits'][b], check['limits'][a]
+
+
+def constraining(check):
+    """A $setuphold or $recrem with a negative limit (31.9.1)."""
+    return check['kind'] in ('setuphold', 'recrem') and min(check['limits']) < 0
+
+
+def narrow(check):
+    """A window narrower than two units: it adds no constraint and never reports."""
+    return constraining(check) and sum(before_after(check)) < 2
+
+
+def _meets(check, d):
+    b, a = before_after(check)
+    return all(d[r] - d[x] >= 1 - b and d[x] - d[r] >= 1 - a
+               for r in bits_of(check['ref']) for x in bits_of(check['data']))
+
+
+def _tuples(total, count, bound):
+    """Every tuple of `count` values in 0..bound whose sum is `total`."""
+    if count == 0:
+        if total == 0:
+            yield ()
+        return
+    for first in range(min(total, bound) + 1):
+        for rest in _tuples(total - first, count - 1, bound):
+            yield (first,) + rest
+
+
+def _search(checks, signals, bound):
+    """The solution in 0..bound for each signal with the smallest sum, or
+    None, found by trying the tuples in the order of their sums. A least
+    solution is least in every signal, so it is the one of smallest sum;
+    none within the bound means none at all, as the least solution is
+    within the sum of the constraints' positive weights."""
+    for total in range(bound * len(signals) + 1):
+        for values in _tuples(total, len(signals), bound):
+            d = dict(zip(signals, values))
+            if all(_meets(c, d) for c in checks):
+                return d
+    return None
+
+
+def _closed_form(checks, signals):
+    """The least solution from the longest paths between every pair of
+    signals (Floyd-Warshall): d(v) is the larger of 0 and the longest path
+    into v; a positive cycle means none."""
+    low = float('-inf')
+    weight = {(u, v): (0 if u == v else low) for u in signals for v in signals}
+    for c in checks:
+        b, a = before_after(c)
+        for r in bits_of(c['ref']):
+            for x in bits_of(c['data']):
+                weight[x, r] = max(weight[x, r], 1 - b)  # d(r) >= d(x) + 1 - B
+                weight[r, x] = max(weight[r, x], 1 - a)  # d(x) >= d(r) + 1 - A
+    for k in signals:
+        for u in signals:
+            for v in signals:
+                if weight[u, k] + weight[k, v] > weight[u, v]:
+                    weight[u, v] = weight[u, k] + weight[k, v]
+    if any(weight[v, v] > 0 for v in signals):
+        return None
+    return {v: max(0, max(weight[u, v] for u in signals)) for v in signals}
+
+
+def _least(checks, signals):
+    """The least delays of joined checks, or None. Small groups are also
+    searched over the grid, and the two methods must agree."""
+    found = _closed_form(checks, signals)
+    bound = sum(max(0, 1 - x) for c in checks for x in before_after(c))
+    if len(signals) <= 3 and bound <= 40:
+        assert _search(checks, signals, bound) == found, (checks, found)
+    return found
+
+
+def negative_delays(checks):
+    """(delays, checks, warnings) after section 3 and the inconsistency
+    procedure of section 5: delays maps each signal with a delay; checks
+    are copies with the limits that the procedure set to 0; warnings are
+    (index of the check, index of the limit) in the order given."""
+    checks = [dict(c) for c in checks]
+    skipped = [narrow(c) for c in checks]
+    warnings = []
+    while True:
+        active = [i for i, c in enumerate(checks) if constraining(c) and not skipped[i]]
+        # The joined checks: those that share signals, directly or not.
+        groups = []
+        for i in active:
+            signals = set(bits_of(checks[i]['ref'])) | set(bits_of(checks[i]['data']))
+            joined = [g for g in groups if g[1] & signals]
+            members, names = {i}, set(signals)
+            for g in joined:
+                groups.remove(g)
+                members |= g[0]
+                names |= g[1]
+            groups.append((members, names))
+        delays, again = {}, False
+        for members, names in groups:
+            group = [checks[i] for i in sorted(members)]
+            found = _least(group, sorted(names))
+            if found is not None:
+                delays.update({s: v for s, v in found.items() if v})
+                continue
+            # The most negative limit, the first in source order on a tie.
+            _, i, k = min((checks[i]['limits'][k], i, k) for i in sorted(members)
+                          for k in (0, 1) if checks[i]['limits'][k] < 0)
+            limits = list(checks[i]['limits'])
+            limits[k] = 0
+            checks[i]['limits'] = tuple(limits)
+            warnings.append((i, k))
+            again = True
+        if not again:
+            return delays, checks, warnings
+
+
+def on_delayed(check, delays):
+    """Section 4: (the check on the delayed signals, the reference's and
+    the data's delay as reports use them, the indices of the limits that a
+    shift made 0 or less). A narrow window never reports: its limits are 0."""
+    kind = check['kind']
+    if narrow(check):
+        return {**check, 'limits': (0, 0)}, 0, 0, []
+    if kind in SKEWS:
+        return check, 0, 0, []
+    refs = bits_of(check['ref'])
+    datas = bits_of(check['data']) if kind not in ('width', 'period') else refs
+    dr = min(delays.get(s, 0) for s in refs)
+    dd = min(delays.get(s, 0) for s in datas)
+    limits, clamped = list(check['limits']), []
+    for role, index in enumerate(ROLES.get(kind, (None, None))):
+        if index is None:
+            continue
+        values = []
+        for r in refs:
+            for x in datas:
+                shift = delays.get(r, 0) - delays.get(x, 0)
+                values.append((limits[index] + (shift if role == 0 else -shift), shift))
+        low = min(v for v, _ in values)
+        if low <= 0 and any(s != 0 and v <= 0 for v, s in values):
+            limits[index] = 0
+            clamped.append(index)
+        else:
+            limits[index] = low
+    return {**check, 'limits': tuple(limits)}, dr, dd, clamped
+
+
+def original_limit(check, adjusted, part, dr, dd):
+    """The limit that a report names, in the original terms (section 4)."""
+    kind = check['kind']
+    first, second = adjusted['limits']
+    if kind == 'setuphold':
+        before, value = part == 'setup', first if part == 'setup' else second
+    elif kind == 'recrem':
+        before, value = part == 'removal', second if part == 'removal' else first
+    else:
+        before, value = kind in ('setup', 'removal'), first
+        if kind not in ('setup', 'removal', 'hold', 'recovery'):
+            return value
+    return value - (dr - dd) if before else value + (dr - dd)
+
+
+def delayed_violations(check, events, delays, end_time):
+    """The violations of a check whose signals are delayed: each event moves
+    by its signal's delay, the check runs with its adjusted limits, and the
+    report gives the original times (section 4). Returns (violations, the
+    check on the delayed signals, dr, dd)."""
+    adjusted, dr, dd, _ = on_delayed(check, delays)
+    moved = [(e[0] + (dr if e[1] == 'ref' else dd),) + tuple(e[1:]) for e in events]
+    found = violations(adjusted, moved, end_time)
+    return [(part, rt - dr, dt - dd, how) for part, rt, dt, how in found], adjusted, dr, dd

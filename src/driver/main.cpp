@@ -12,8 +12,8 @@
 // --max-time-ok, --max-zero-delay, --max-slot-events,
 // --max-steps, --max-scc-iter, --max-call-depth, --seed, --dump-sir,
 // --stats=json, --mintypmax, --bounds-check, --cond-x, --autoflush, --stop,
-// --max-wall-time, --wave, --wave-scope, --wave-glitches and
-// --timing-checks. Exit codes
+// --max-wall-time, --wave, --wave-scope, --wave-glitches,
+// --timing-checks and --negative-timing-checks. Exit codes
 // are those of CLI.md 5.
 
 #include <algorithm>
@@ -109,7 +109,7 @@ void printUsage(std::FILE* out) {
                "         --max-scc-iter=<n>, --max-call-depth=<n>, --seed=<n>, --dump-sir[=0|1],\n"
                "         --stats=json, --result=<file>, --mintypmax=min|typ|max, "
                "--timing-checks=on|off,\n"
-               "         --bounds-check=off|warn,\n"
+               "         --negative-timing-checks=on|off, --bounds-check=off|warn,\n"
                "         --cond-x=off|warn|error, --init-values=x|zero|one|random, --autoflush,\n"
                "         --coverage=<file>, --randomize-fail=warn|error, "
                "--assert-incomplete=ignore|warn|fail,\n"
@@ -198,6 +198,7 @@ struct Options {
     bool autoFlush = false;
     bool reportPulses = false;
     bool timingChecks = true;           // --timing-checks (CLI.md 2.2)
+    bool negativeTimingChecks = false;  // --negative-timing-checks (CLI.md 2.2)
     bool timingViolationsFail = false;  // --timing-violations (CLI.md 2.2)
     kirimasim::kernel::StopAction stopAction = kirimasim::kernel::StopAction::Finish;
 };
@@ -513,6 +514,13 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
                 return kExitInputError;
             }
             o.timingChecks = choice == "on";
+        } else if (arg.starts_with("--negative-timing-checks=")) {
+            const auto choice = arg.substr(std::string_view("--negative-timing-checks=").size());
+            if (choice != "on" && choice != "off") {
+                report.error("%s needs on or off", argv[i]);
+                return kExitInputError;
+            }
+            o.negativeTimingChecks = choice == "on";
         } else if (arg.starts_with("--wave=")) {
             // Explicit format selection (approved FST contract 1).
             o.waveFile = arg.substr(std::string_view("--wave=").size());
@@ -691,10 +699,11 @@ int runParse(kirimasim::kernel::Context& context, const Options& o, RunResult& r
     if (!o.vpiFiles.empty()) {
         report.stage = "elaboration";
         const auto declarations = foreignDeclarations(context);
-        const auto result =
-            kirimasim::front::compile(o.slangArgs, {.foreignRoutines = declarations,
-                                                    .foreignEnabled = true,
-                                                    .timingChecks = o.timingChecks});
+        const auto result = kirimasim::front::compile(
+            o.slangArgs, {.foreignRoutines = declarations,
+                          .foreignEnabled = true,
+                          .timingChecks = o.timingChecks,
+                          .negativeTimingChecks = o.negativeTimingChecks});
         report.observe(result);
         std::fputs(result.diagnostics.c_str(), stderr);
         if (!result.verifyErrors.empty()) {
@@ -814,7 +823,8 @@ int prepareDesign(kirimasim::kernel::Context& context, const Options& o,
                       .condX = o.condX != kirimasim::vm::CondXMode::Off,
                       .initValues = o.initValues != kirimasim::vm::InitValuesMode::X,
                       .preservePorts = o.preserve == Options::Preserve::Ports,
-                      .timingChecks = o.timingChecks});
+                      .timingChecks = o.timingChecks,
+                      .negativeTimingChecks = o.negativeTimingChecks});
     report.observe(compiled);
     std::fputs(compiled.diagnostics.c_str(), stderr);
     if (!compiled.verifyErrors.empty()) {

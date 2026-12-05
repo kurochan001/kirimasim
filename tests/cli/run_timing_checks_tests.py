@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 The kirimasim Authors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""Run the P6 M3 timing-check evaluation matrix on the VM and on native code.
+"""Run the P6 M3 and M4 timing-check matrices on the VM and on native code.
 
-tools/gen_timing_check_eval_matrix.py gives each case: its source, its
-flags, and what the run must give, from tools/timing_check_reference.py
-and the approved texts (docs/notes/p6-timing-checks-proposal.md, CLI.md
-2.2). Each case runs with --tier=vm and with --tier=native.
+tools/gen_timing_check_eval_matrix.py (M3) and
+tools/gen_negative_timing_matrix.py (M4, negative timing checks) give each
+case: its source, its flags, and what the run must give, from
+tools/timing_check_reference.py and the approved texts
+(docs/notes/p6-timing-checks-proposal.md,
+docs/notes/p6-negative-limits-proposal.md, CLI.md 2.2). Each case runs
+with --tier=vm and with --tier=native.
 """
 import argparse
 import hashlib
@@ -18,6 +21,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
 import bounded_run  # noqa: E402
+import gen_negative_timing_matrix  # noqa: E402
 import gen_timing_check_eval_matrix  # noqa: E402
 
 TIERS = ('vm', 'native')
@@ -79,6 +83,11 @@ def judge(case, ran, directory):
             return f'end count {end}, expected {count}'
         if not count and end:
             return f'end count {end} without violations'
+    if 'expected_warnings' in case:
+        # Exactly these warnings of negative timing checks.
+        got = sorted(line for line in lines if 'kirima-negative-timing-limit' in line)
+        if got != sorted(case['expected_warnings']):
+            return f'negative-limit warnings {got[:6]}, expected {case["expected_warnings"][:6]}'
     for expected in case.get('stderr_lines', []):
         if expected not in lines:
             return f'no stderr line {expected!r}'
@@ -98,7 +107,7 @@ def main():
     parser.add_argument('--case', action='append')
     args = parser.parse_args()
     binary = str(args.kirimasim.resolve())
-    every = list(gen_timing_check_eval_matrix.cases())
+    every = [*gen_timing_check_eval_matrix.cases(), *gen_negative_timing_matrix.cases()]
     assert len({c['name'] for c in every}) == len(every)
     selected = [c for c in every if not args.case or c['name'] in args.case]
     assert selected and (not args.case or set(args.case) == {c['name'] for c in selected})
@@ -123,7 +132,7 @@ def main():
     if failures:
         raise AssertionError('\n'.join(failures))
     scenarios = sum(c.get('scenarios', 1) for c in selected)
-    print(f'P6 M3: {len(records)} runs passed ({len(selected)} cases, {scenarios} scenarios, '
+    print(f'P6 M3/M4: {len(records)} runs passed ({len(selected)} cases, {scenarios} scenarios, '
           f'on {len(TIERS)} tiers)')
 
 

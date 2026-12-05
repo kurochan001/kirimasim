@@ -77,9 +77,13 @@ struct CompileOptions {
     bool initValues = false;
     bool preservePorts = false;
     /// --timing-checks (CLI.md 2.2). Off: no timing check is evaluated, and
-    /// the delayed signals are copies (31.9.4). On: until P6 M3, each check
-    /// is reported as not implemented yet.
+    /// the delayed signals are copies (31.9.4). On: the checks are evaluated
+    /// (P6 M3).
     bool timingChecks = true;
+    /// --negative-timing-checks (CLI.md 2.2). On, with the checks on:
+    /// negative limits of $setuphold and $recrem delay the signals of their
+    /// terminals (31.9, P6 M4). Off: they are used as 0.
+    bool negativeTimingChecks = false;
 };
 /// Parses and elaborates with slang, then lowers the design to SIR and runs
 /// the verifier. `args` are slang command-line arguments: files and options

@@ -223,6 +223,7 @@ X以外を選ぶと版の行の直後に[規定の注記](spec/CLI.ja.md#4-kirim
 | `--cond-x=off\|warn\|error` | `off` | 実行時の`if`・`?:`条件と`case`選択式に含むX/Zを検査 |
 | `--report-pulses` | 無効 | 慣性遅延が取り消した保留中の変化をソース位置付きの注記として報告 |
 | `--timing-checks=on\|off` | `on` | `off` はタイミングチェックなしで実行する。チェックを評価せず、通知変数も書かず、`$setuphold` と `$recrem` の遅延信号は元の信号に従う。`on` ではチェックを評価し、違反ごとに報告する（[P6 M3](notes/p6-timing-checks-execution.ja.md)）。[CLI 2.2 節](spec/CLI.ja.md) |
+| `--negative-timing-checks=on\|off` | `off` | `on` では `$setuphold` と `$recrem` の負の制限値に遅延信号を与える。端子の各ビットを負の制限値が求める最小の量だけ遅らせ、チェックは遅延信号の上で走る（[P6 M4](notes/p6-negative-limits-execution.ja.md)）。`off` は負の制限値を 0 として使い、このオプションを名指す警告を出す。`--timing-checks=off` が優先する。[CLI 2.2 節](spec/CLI.ja.md) |
 | `--timing-violations=warn\|fail` | `warn` | タイミング違反ごとに警告を出す。`fail` ではエラーとして出し、成功するはずの実行を終了コード 1 で終える。[CLI 2.2 節](spec/CLI.ja.md) |
 | `-sv_root directory`・`-sv_lib stem`・`-sv_liblist file` | 作業ディレクトリ、ライブラリ指定なし | シミュレーション用の DPI-C 共有ライブラリを読む。ライブラリ名の拡張子は省略する。リスト内の項目を直接指定した項目より先に読む。[CLI 2.2 節](spec/CLI.ja.md#dpi-c-の共有ライブラリ) |
 | `--vpi=<file>` | 無効 | 共有ライブラリを明示パスで指定順に読む。繰返し可能。[最初の範囲](notes/vpi-execution.ja.md) |
@@ -414,7 +415,7 @@ levels、スコープかアサーションのラベルのリストで選びま�
 [スカラーパス](notes/specify-execution.ja.md)と[単純な`if`・`ifnone`](notes/specify-state-execution.ja.md)は
 共有スケジューラで実行します。条件付きのエッジ依存パス、それと並ぶ`ifnone`、`edge`キーワードも同じです（[P6 M1a](notes/p6-checks-off-execution.ja.md)）。
 同じ入力と出力の無条件の単純パスと並ぶ`ifnone`はエラーです（IEEE 1800-2023 30.4.4.4）。GF180のセルモデルのように`===`や`!==`で書いたパス条件は表30-1の外で、
-`-Wno-error=specify-condition-expr`で受け付けます。31.3と31.4の12のタイミングチェックが動き、違反ごとに報告します（[P6 M3](notes/p6-timing-checks-execution.ja.md)）。`--timing-checks=off`で止められます。遅延信号は、負の制限値に対応するまで元の信号の写しです（31.9.4）。
+`-Wno-error=specify-condition-expr`で受け付けます。31.3と31.4の12のタイミングチェックが動き、違反ごとに報告します（[P6 M3](notes/p6-timing-checks-execution.ja.md)）。`--timing-checks=off`で止められます。遅延信号は元の信号の写しです（31.9.4）。`--negative-timing-checks=on` では、`$setuphold` と `$recrem` の負の制限値が遅延を与えます（31.9、[P6 M4](notes/p6-negative-limits-execution.ja.md)）。
 あらゆる形のモジュールパスが動きます（[P6 M1](notes/p6-module-paths-execution.ja.md)）：ベクタと選択の端子、`inout`・インタフェースのポート・変数の終点、セルの中のあらゆるドライバ、2回宣言したパス。ネットに宣言した遅延（28.16）も動きます。
 受動path、明示的なpulse control、SDFは残作業です。密な33入力UDPのプローブは[固定版slang `e81bcd25`](notes/slang-e81bcd25-update.ja.md)で通っています。
 

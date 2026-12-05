@@ -529,6 +529,8 @@ KIRIMASIM_SIR_FIELD(TimingCheck, timecheckCondition, value)
 KIRIMASIM_SIR_FIELD(TimingCheck, timecheckEnable, value)
 KIRIMASIM_SIR_FIELD(TimingCheck, notifier, value)
 KIRIMASIM_SIR_FIELD(TimingCheck, loc, value)
+KIRIMASIM_SIR_FIELD(TimingCheck, referenceDelay, optional)
+KIRIMASIM_SIR_FIELD(TimingCheck, dataDelay, optional)
 
 KIRIMASIM_SIR_RECORD(NbaLayout, "nbaLayout")
 KIRIMASIM_SIR_FIELD(NbaLayout, values, value)

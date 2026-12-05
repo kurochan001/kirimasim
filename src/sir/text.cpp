@@ -664,6 +664,9 @@ std::string toText(const Design& d) {
             out += " timecheck-condition=@" + std::to_string(check.timecheckCondition.index()) +
                    "/" + std::to_string(check.timecheckEnable);
         if (check.notifier.slot != kNone) out += " notifier=" + slotRef(check.notifier);
+        if (check.referenceDelay != 0 || check.dataDelay != 0)
+            out += " delays=(" + std::to_string(check.referenceDelay) + "," +
+                   std::to_string(check.dataDelay) + ")";
         out += locText(check.loc) + "\n";
     }
     for (const NameEntry& n : d.names) {

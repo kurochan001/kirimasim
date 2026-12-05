@@ -121,6 +121,14 @@ bool Scheduler::configureTimingChecks(std::span<const TimingCheckSpec> checks,
                     n.elem >= layout.elements || n.lsb >= layout.width)
                     return false;
             }
+            const bool skew = spec.kind == TimingCheckKind::Skew ||
+                              spec.kind == TimingCheckKind::TimeSkew ||
+                              spec.kind == TimingCheckKind::FullSkew;
+            if (spec.referenceDelay > static_cast<std::uint64_t>(INT64_MAX) ||
+                spec.dataDelay > static_cast<std::uint64_t>(INT64_MAX) ||
+                (skew && (spec.referenceDelay != 0 || spec.dataDelay != 0)) ||
+                (single && spec.referenceDelay != spec.dataDelay))
+                return false;
             TimingCheckState state;
             state.spec = spec;
             staged.push_back(state);
@@ -565,10 +573,35 @@ void Scheduler::timingTimer(std::uint32_t index, std::uint64_t generation) noexc
     timingViolation(index, v);
 }
 
-void Scheduler::timingViolation(std::uint32_t index, const TimingViolation& violation) noexcept {
+void Scheduler::timingViolation(std::uint32_t index, const TimingViolation& delayed) noexcept {
     ++timingViolations_;
-    if (timingHook_.fn != nullptr) timingHook_.fn(timingHook_.frame, violation);
     const auto& spec = timingChecks_[index].spec;
+    // A check on delayed signals reports the original events, each at its
+    // delayed time less its signal's delay, and the limit in their terms
+    // (31.9.1, UNSPECIFIED_BEHAVIOR O14).
+    TimingViolation violation = delayed;
+    violation.referenceTime -= std::min(violation.referenceTime, spec.referenceDelay);
+    violation.dataTime -= std::min(violation.dataTime, spec.dataDelay);
+    violation.shift =
+        static_cast<std::int64_t>(spec.referenceDelay) - static_cast<std::int64_t>(spec.dataDelay);
+    bool before = false, after = false;
+    switch (violation.part) {
+        case TimingPart::Setup:
+        case TimingPart::Removal: before = true; break;
+        case TimingPart::Hold:
+        case TimingPart::Recovery: after = true; break;
+        case TimingPart::Whole:
+            before = spec.kind == TimingCheckKind::Setup || spec.kind == TimingCheckKind::Removal ||
+                     spec.kind == TimingCheckKind::NoChange;
+            after = spec.kind == TimingCheckKind::Hold || spec.kind == TimingCheckKind::Recovery;
+            break;
+    }
+    std::int64_t limit = 0;
+    if (before && !__builtin_sub_overflow(violation.limit, violation.shift, &limit))
+        violation.limit = limit;
+    if (after && !__builtin_add_overflow(violation.limit, violation.shift, &limit))
+        violation.limit = limit;
+    if (timingHook_.fn != nullptr) timingHook_.fn(timingHook_.frame, violation);
     if (!spec.hasNotifier || ending_) return;
     // 0 becomes 1, 1 becomes 0, x becomes 1 and z stays z (31.6, O10).
     const auto& n = spec.notifier;

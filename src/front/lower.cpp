@@ -3037,11 +3037,14 @@ void Lowerer::lowerCont(const std::string& name, slang::SourceLocation sl,
 }
 
 void Lowerer::lowerDelayedSignals(const ast::SpecifyBlockSymbol& block, const std::string& prefix) {
-    // 31.9.4: without negative limits (P6 M4), and with the checks off, the
-    // delayed reference and data signals are copies of the originals. The
-    // copy is a continuous assignment with no delay and strong strength
+    // 31.9.4: without negative limits, and with the checks off, the delayed
+    // reference and data signals are copies of the originals. The copy is a
+    // continuous assignment with no delay and strong strength
     // (UNSPECIFIED_BEHAVIOR O7), made once for each pair: 31.9.1 gives a
-    // signal one delayed signal, which several checks may name.
+    // signal one delayed signal, which several checks may name. With
+    // negative timing checks, an original with a delayed bit is read from
+    // its delayed signal (planNegativeTimingChecks), so the copy repeats it
+    // after its delays (O14).
     for (const auto& member : block.members()) {
         if (member.kind != ast::SymbolKind::SystemTimingCheck) continue;
         const auto& check = member.as<ast::SystemTimingCheckSymbol>();
@@ -3072,10 +3075,25 @@ void Lowerer::lowerDelayedSignals(const ast::SpecifyBlockSymbol& block, const st
                         unsupported(sl, "delayed timing-check signal named for two signals");
                     continue;  // the copy of this pair is made
                 }
+                const auto signal =
+                    from->symbol->kind == ast::SymbolKind::Net
+                        ? delayedSignals_.find(&from->symbol->as<ast::ValueSymbol>())
+                        : delayedSignals_.end();
                 lowerCont(processName(prefix, "assign"), sl, check, [&] {
                     const Place target = placeOf(*delayed, sl);
                     const sir::Type t = typeOf(*delayed->type, sl);
-                    storePlace(target, coerce(lowerExpr(*original), t, sl), false, sl);
+                    if (signal == delayedSignals_.end()) {
+                        storePlace(target, coerce(lowerExpr(*original), t, sl), false, sl);
+                        return;
+                    }
+                    const auto bits = specifyTerminal(*original, "timing-check terminal").bits;
+                    const auto& type = design_.slot(signal->second).type;
+                    Val value = emit(sir::Op::Load, type, {sir::Operand::slot(signal->second)}, sl);
+                    noteRead({signal->second, 0, 0, 0, 0});
+                    if (bits.width != type.width)
+                        value = emit(sir::Op::Partsel, sir::u4(bits.width),
+                                     {value.op, constant(sir::u2(32), bits.lsb).op}, sl);
+                    storePlace(target, coerce(value, t, sl), false, sl);
                 });
             } catch (const Unsupported&) {
                 continue;  // reported
@@ -3495,7 +3513,8 @@ CompileResult compile(std::span<const std::string> args, const CompileOptions& o
     if (result.numErrors != 0) return result;
 
     Lowerer lowerer(*compilation->getSourceManager(), *analysis, globalPrecision(*compilation),
-                    options.condX, options.initValues, options.timingChecks);
+                    options.condX, options.initValues, options.timingChecks,
+                    options.negativeTimingChecks);
     lowerer.setForeignRoutines(options.foreignRoutines, options.foreignEnabled);
     try {
         lowerer.lower(compilation->getRoot());
