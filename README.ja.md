@@ -37,8 +37,9 @@ P2 完了時のローカル CI は 23 項目すべて成功しました。
 
 Xは不定、Zは高インピーダンスを表し、4値の`logic`と2値の`bit`の違いは[値の用語説明](docs/GLOSSARY.ja.md#four-state)で確認できます。
 
-kirimasim は、UVM の参照実装をそのまま動かすこと、実用的な速さ、
-言語の仕組みごとの体系的な検証を目指して、2026 年 10 月に開発を始めました。
+kirimasim は、きちんとした規格がある言語のシミュレータの開発が AI でどこまでできるかを試したい、
+という個人的な興味から、2026 年 10 月に開発を始めました。
+UVM の参照実装をそのまま動かすこと、実用的な速さ、言語の仕組みごとの体系的な検証を目指しています。
 開発の動機と AI を使った開発の方針は[開発の背景（Qiita）](https://qiita.com/sukimaengineer/items/c7c3db97258b201fb169)にまとめています。
 
 基本的な言語機能のテストには [kirimasim-tests](https://github.com/kurochan001/kirimasim-tests)、
