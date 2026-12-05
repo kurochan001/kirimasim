@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 The kirimasim Authors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""A reference for one trireg net and its drivers (P6 M5, step 1).
+"""A reference for trireg nets: one with its drivers (P6 M5, step 1), and
+capacitive networks of nets joined by switches (step 2).
 
 Approved 2026-12-06: docs/notes/p6-charge-storage-proposal.md sections 2
-and 4, UNSPECIFIED_BEHAVIOR.md O16, VALUE_SEMANTICS.md 5.7. It is written
-from those texts and from VALUE_SEMANTICS.md 5.2 to 5.4 (ranges, drivers'
-signals, resolution) and O13 (delays declared on nets), and shares no code
-with the kernel or with valsem.
+to 4, UNSPECIFIED_BEHAVIOR.md O16, VALUE_SEMANTICS.md 5.7. It is written
+from those texts, from VALUE_SEMANTICS.md 5.2 to 5.4 (ranges, drivers'
+signals, resolution), O13 (delays declared on nets), the meaning of a
+network in docs/notes/mos-switch-proposal.md section 3 (worlds, the
+strongest contribution of each point of a root) and IEEE 1800-2023 28.13
+and 28.14 (Table 28-8), and shares no code with the kernel or with valsem.
 
 A signal is a range (lo, hi) on the line from -7 to +7 of
 VALUE_SEMANTICS.md 5.2; (0, 0) is z.
@@ -232,3 +235,270 @@ class Wire:
 
     def advance(self, until):
         pass
+
+
+# --- Capacitive networks (step 2) -------------------------------------------
+
+# Table 28-8 by strength 0 to 7: what a resistive device passes on.
+REDUCED = (0, 1, 1, 2, 2, 3, 5, 5)
+
+
+def carry(resistive, point):
+    """One point through a switch: Table 28-8 through a resistive one
+    (28.14); through another, unchanged but supply becomes strong (28.13)."""
+    magnitude = REDUCED[abs(point)] if resistive else min(abs(point), 6)
+    return magnitude if point >= 0 else -magnitude
+
+
+def mos(kind, data, control):
+    """The output of nmos, pmos, rnmos or rpmos (28.7, 28.13, 28.14): the
+    data's range carried when the control turns it on, z when it turns it
+    off, and either of the two when the control is x or z."""
+    resistive = kind.startswith('r')
+    passed = (carry(resistive, data[0]), carry(resistive, data[1]))
+    on = '0' if kind.endswith('pmos') else '1'
+    if control == on:
+        return passed
+    if control in 'xz':
+        return (min(passed[0], 0), max(passed[1], 0))
+    return Z
+
+
+def conducts(kind, control):
+    """'on', 'off' or 'x' for a bidirectional switch (28.8)."""
+    if kind in ('tran', 'rtran'):
+        return 'on'
+    if control in 'xz':
+        return 'x'
+    return 'on' if control == ('0' if kind.endswith('0') else '1') else 'off'
+
+
+def bufif1(data, enable, s0=6, s1=6):
+    """A bufif1's output (28.6, Table 28-5), as ranges: its data's signal
+    when enabled, z when not, and either of the two for an x or z enable."""
+    value = 'x' if data in 'xz' else data
+    on = signal(value, s0, s1)
+    if enable == '1':
+        return on
+    if enable == '0':
+        return Z
+    return (min(on[0], 0), max(on[1], 0))
+
+
+def reach(count, joined, source, point, allowed):
+    """The strongest contribution of one point at `source` at each node,
+    through the switches that conduct, (a, b, resistive); None where it
+    does not reach. Nodes outside `allowed` neither take nor pass it."""
+    best = [None] * count
+    best[source] = point
+    frontier = [source]
+    while frontier:
+        here = frontier.pop()
+        for a, b, resistive in joined:
+            for x, y in ((a, b), (b, a)):
+                if x != here or not allowed[y]:
+                    continue
+                passed = carry(resistive, best[here])
+                if best[y] is None or abs(passed) > abs(best[y]):
+                    best[y] = passed
+                    frontier.append(y)
+    return best
+
+
+def outcome(choices):
+    """VALUE_SEMANTICS.md 5.4 at one node: one set of points per origin; for
+    each choice of one point from each set the strongest wins, equal ones on
+    both sides give x over both; the hull of every outcome."""
+    low, high = None, None
+    for pick in itertools.product(*choices):
+        strongest = max((abs(p) for p in pick), default=0)
+        sides = {p for p in pick if abs(p) == strongest} or {0}
+        lo, hi = (-strongest, strongest) if len(sides) == 2 else (next(iter(sides)),) * 2
+        low = lo if low is None else min(low, lo)
+        high = hi if high is None else max(high, hi)
+    return Z if low is None else (low, high)
+
+
+def hull(a, b):
+    return (min(a[0], b[0]), max(a[1], b[1]))
+
+
+class Network:
+    """Nets joined by bidirectional switches, with drivers and MOS switches
+    whose inputs may be nets of the network (O16, proposal section 3).
+
+    Nodes are wires or trireg bits. Each change of a register is one change:
+    the devices are evaluated, each component of nets whose origins or
+    switches changed is resolved once with the stored values from before,
+    and then the devices that read the new values, and so on until nothing
+    changes. Resolving a component, in each world of its uncertain switches:
+    the drivers' range at each node; then the charge of each trireg node
+    whose range may be z, routed only among such nodes; the value is the
+    drivers' range with that charge (with_charge). The result is the hull
+    over the worlds; each trireg stores its value's four states, and its
+    decay starts when its drivers turn off in every world.
+    """
+
+    def __init__(self):
+        self.kinds, self.sizes, self.decays = [], [], []
+        self.switches = []  # (a, b, kind, control register or None)
+        self.devices = []  # (node, function of registers and values)
+        self.changes = []  # per node: (time, range)
+
+    def node(self, kind, size=None, decay=None):
+        self.kinds.append(kind)
+        self.sizes.append(size)
+        self.decays.append(decay)
+        self.changes.append([])
+        return len(self.kinds) - 1
+
+    def switch(self, a, b, kind, control=None):
+        self.switches.append((a, b, kind, control))
+
+    def device(self, node, function):
+        self.devices.append((node, function))
+
+    def _component(self, node):
+        seen, frontier = {node}, [node]
+        while frontier:
+            here = frontier.pop()
+            for a, b, _, _ in self.switches:
+                for x, y in ((a, b), (b, a)):
+                    if x == here and y not in seen:
+                        seen.add(y)
+                        frontier.append(y)
+        return sorted(seen)
+
+    def _roots(self):
+        return [(node, function(self.regs, self.values)) for node, function in self.devices]
+
+    def _states(self):
+        return [conducts(kind, None if control is None else self.regs[control])
+                for _, _, kind, control in self.switches]
+
+    def _solve(self, nodes, roots, states):
+        count = len(self.kinds)
+        inside = set(nodes)
+        everywhere = [True] * count
+        uncertain = [i for i, s in enumerate(states)
+                     if s == 'x' and self.switches[i][0] in inside]
+        value = {n: None for n in nodes}
+        physical = {n: Z for n in nodes}
+        for world in itertools.product((False, True), repeat=len(uncertain)):
+            on = {i for i, s in enumerate(states) if s == 'on'} | {
+                i for i, w in zip(uncertain, world) if w}
+            joined = [(a, b, kind.startswith('r')) for i, (a, b, kind, _) in
+                      enumerate(self.switches) if i in on and a in inside]
+            choices = {n: [] for n in nodes}
+            for node, (lo, hi) in roots:
+                if node not in inside or (lo, hi) == Z:
+                    continue
+                arrivals = {n: set() for n in nodes}
+                for point in range(lo, hi + 1):
+                    best = reach(count, joined, node, point, everywhere)
+                    for n in nodes:
+                        arrivals[n].add(best[n] or 0)
+                for n in nodes:
+                    choices[n].append(arrivals[n])
+            drivers = {n: outcome(choices[n]) for n in nodes}
+            open_ = [n in inside and may_be_z(drivers[n]) for n in range(count)]
+            held = {n: [] for n in nodes}
+            for n in nodes:
+                if self.kinds[n] != 'trireg' or not open_[n] or self.stored[n] == 'z':
+                    continue
+                lo, hi = charge(self.stored[n], self.sizes[n])
+                arrivals = {m: set() for m in nodes}
+                for point in range(lo, hi + 1):
+                    best = reach(count, joined, n, point, open_)
+                    for m in nodes:
+                        arrivals[m].add(best[m] or 0)
+                for m in nodes:
+                    held[m].append(arrivals[m])
+            for n in nodes:
+                here = with_charge(drivers[n], outcome(held[n]))
+                value[n] = here if value[n] is None else hull(value[n], here)
+                physical[n] = hull(physical[n], drivers[n])
+        return value, physical
+
+    def _resolve(self, now, nodes, roots, states):
+        value, physical = self._solve(nodes, roots, states)
+        for n in nodes:
+            if self.kinds[n] == 'trireg':
+                self.stored[n] = logic(value[n])
+                driven = physical[n] != Z
+                if driven:
+                    self.deadline[n] = None
+                elif (self.was_driven[n] and self.deadline[n] is None
+                      and self.decays[n] is not None and self.stored[n] in '01'):
+                    self.deadline[n] = now + self.decays[n]
+                self.was_driven[n] = driven
+            if value[n] != self.values[n]:
+                self.values[n] = value[n]
+                self.changes[n].append((now, value[n]))
+
+    def _settle(self, now, dirty):
+        """Resolve the components of the dirty nodes once, then follow the
+        devices until nothing changes."""
+        roots, states = self._roots(), self._states()
+        while True:
+            done = set()
+            for n in sorted(dirty):
+                if n in done:
+                    continue
+                component = self._component(n)
+                done.update(component)
+                self._resolve(now, component, roots, states)
+            new_roots, new_states = self._roots(), self._states()
+            dirty = {node for (node, r), (_, old) in zip(new_roots, roots) if r != old}
+            for i, (a, _, _, _) in enumerate(self.switches):
+                if new_states[i] != states[i]:
+                    dirty.add(a)
+            roots, states = new_roots, new_states
+            if not dirty:
+                self.roots, self.states = roots, states
+                return
+
+    def start(self, regs):
+        """Time 0: every net starts as x (its size for a trireg) and stores
+        x; every component is resolved."""
+        self.regs = dict(regs)
+        self.values = [(-s, s) if k == 'trireg' else (-6, 6)
+                       for k, s in zip(self.kinds, self.sizes)]
+        self.first = list(self.values)
+        self.stored = ['x' if k == 'trireg' else None for k in self.kinds]
+        self.was_driven = [False] * len(self.kinds)
+        self.deadline = [None] * len(self.kinds)
+        self._settle(0, set(range(len(self.kinds))))
+
+    def advance(self, until):
+        """The decays that fall due before `until` (28.16.2.1 a)."""
+        while True:
+            due = [(d, n) for n, d in enumerate(self.deadline) if d is not None and d < until]
+            if not due:
+                return
+            now, n = min(due)
+            self.deadline[n] = None
+            self.stored[n] = 'x'
+            self._settle(now, {n})
+
+    def set(self, now, reg, value):
+        """A register changes at `now`."""
+        self.advance(now)
+        self.regs[reg] = value
+        roots, states = self._roots(), self._states()
+        dirty = {node for (node, r), (_, old) in zip(roots, self.roots) if r != old}
+        dirty |= {self.switches[i][0] for i in range(len(states)) if states[i] != self.states[i]}
+        if dirty:
+            self._settle(now, dirty)
+
+    def view(self, node):
+        """An object sample_lines in the generators can read."""
+        network = self
+
+        class View:
+            first = network.first[node]
+            changes = network.changes[node]
+
+            def advance(self, until):
+                network.advance(until)
+        return View()

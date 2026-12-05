@@ -11,7 +11,7 @@ Date: 2026-12-06. This records step 1 of the [approved proposal](p6-charge-stora
 - **The other delays** delay the net as O13 delays a net: to 1 the rise delay, to 0 the fall delay, to x and z the smaller.
 - **Forces.** A force on a `trireg` with no declared delay drives its node: it is shown, stored, held after the release, and a decay starts at the release. On a `trireg` with a declared delay the force is on the net after the delay (O13), and the held charge does not change.
 - **Ports** (23.3.3.7). Table 23-1's `trireg` row and column apply to collapsed ports, and the dominating `trireg` gives the net its size; when both sides are `trireg`, the external one dominates.
-- **Charge shared through switches** runs too: the kernel's network solver, shared with the passive switches, takes the charge of capacitive `trireg` bits as sources in each world. The random cross-check below covers it; its matrix, with Figures 6-1 and 28-26, comes with step 2.
+- **Charge shared through switches** runs too: the kernel's network solver, shared with the passive switches, takes the charge of capacitive `trireg` bits as sources in each world. The random cross-check below covers it; its matrix came with step 2 (below).
 - **A net declaration assignment** (`trireg (pull0, pull1) t = 1'b0;`) is a driver with its strengths.
 - **Warning** `kirima-directive-ignored` for `` `default_decay_time `` and `` `default_trireg_strength `` (Annex E, informative), which are not applied. slang keeps them in the syntax tree, so the front finds them.
 - **Still unsupported:** a `trireg` with a delay joined by a switch (step 5) and a `trireg` joined through part of a port (step 4). An `alias` of a `trireg` and a net of another type is slang's error (10.11).
@@ -41,11 +41,22 @@ Date: 2026-12-06. This records step 1 of the [approved proposal](p6-charge-stora
 - Unit tests: three `ChargeNetwork` tests, the kernel against `valsem::resolveCharged` on 400 random networks of wires, a wand, a uwire and `trireg` nodes of every size joined by switches on, off and uncertain, through seven resolutions each with the stored values carried; the times of a decay, its cancelling and its end; and the charges the kernel refuses. One `ChargeSir` test of the fields and the rows the verifier refuses.
 - `tools/mutants.py` gains 17 mutants, and two existing mutants were moved onto the rewritten code. Each was caught when it was added.
 
+## Step 2: capacitive networks
+
+Date: 2026-12-06. Step 2 adds the matrix of capacitive networks (section 3 of the proposal). It ran with no change to the implementation: step 1's solver already took charge as sources in each world.
+
+- `tools/gen_charge_network_matrix.py`, run by `cli/charge` with step 1's matrix: 34 cases and 9,322 expected lines.
+  - Joining device × shape: `tran`, `rtran`, `tranif1`, `tranif0`, `rtranif1`, `rtranif0`, `nmos`, `pmos`, `rnmos` and `rpmos`; two `trireg` nets joined directly, through a wire, or through a third `trireg` of medium size that nothing drives. Each case has a network for each of the nine pairs of sizes, each `trireg` with its own `bufif1`, through one stimulus that changes one register at a time: it stores different values on the two sides, joins and separates them with controls of 0, 1 and x, drives one side through the join, and drives x.
+  - Four designs written anew after Figures 6-1, 6-2, 6-3 and 28-26: the same kinds of connection and events, with other names, times and observation. Figure 28-26's design adds a second `nmos` that passes the held charge on to a small `trireg`.
+- The expected values come from `tools/charge_reference.py`'s new `Network`, written from O16, section 3 of the proposal, the meaning of a network in `docs/notes/mos-switch-proposal.md` section 3 and Table 28-8. It shares no code with the kernel or valsem. Its results for Figures 6-2 and 6-3 were checked by hand against what 6.6.4.1 states.
+- What the matrix shows: through a resistive switch a large charge arrives as medium and wins over a small one but ties with a medium one, giving x (`21X` where a small `trireg` holding 1 is joined, in one world only, to a large one holding 0); a MOS switch carries a held charge one way and drives the other side at the charge's strength, so a large `trireg` gives a medium 1 through `rnmos`; a control of x gives the hull of the joined and the separated values, and the stored value is its four states, x where the two differ.
+- No new mutant: the matrix tests no new code. Step 1's mutants of the charge pass are caught by the unit tests already.
+
 ## Other simulators
 
 - Icarus 13.0 and 14.0 (devel, `ca6b8d3`) are no reference: both report `sorry: trireg nets not supported`. How other simulators show L and H with a charge, or a decay under a rise or fall delay, is not confirmed.
 
 ## Not yet done
 
-- Step 2, the matrix of capacitive networks (Figures 6-1 and 28-26); step 3, `alias` of parts and the errors of switch terminals; step 4, inout connections not collapsed; step 5, nets with a delay in a network.
+- Step 3, `alias` of parts and the errors of switch terminals; step 4, inout connections not collapsed; step 5, nets with a delay in a network.
 - VPI does not report the type of a net, so it gives nothing of `trireg`.

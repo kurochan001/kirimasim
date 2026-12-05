@@ -5,7 +5,9 @@
 
 tools/gen_charge_matrix.py: trireg nets alone, their decay, the delays
 declared on them, forces, the ports of Table 23-1 and the forms that wait
-for later steps. Each case runs with --tier=vm and with --tier=native, and
+for later steps. tools/gen_charge_network_matrix.py: capacitive networks
+joined by each kind of switch, and designs written anew after the figures
+of 6.6.4 and 28.16.2.2. Each case runs with --tier=vm and with --tier=native, and
 both must give the expected result; run_specify_p6_tests.judge() judges it.
 """
 import argparse
@@ -19,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bounded_run  # noqa: E402
 import gen_charge_matrix  # noqa: E402
+import gen_charge_network_matrix  # noqa: E402
 from run_specify_p6_tests import judge  # noqa: E402
 
 TIERS = ('vm', 'native')
@@ -31,7 +34,7 @@ def main():
     parser.add_argument('--case', action='append')
     args = parser.parse_args()
     binary = str(args.kirimasim.resolve())
-    every = list(gen_charge_matrix.cases())
+    every = list(gen_charge_matrix.cases()) + list(gen_charge_network_matrix.cases())
     assert len({c['name'] for c in every}) == len(every)
     selected = [c for c in every if not args.case or c['name'] in args.case]
     assert selected and (not args.case or set(args.case) == {c['name'] for c in selected})

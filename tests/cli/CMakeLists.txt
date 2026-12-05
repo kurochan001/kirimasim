@@ -75,7 +75,8 @@ add_test(NAME cli/specify_p6
 set_tests_properties(cli/specify_p6 PROPERTIES LABELS Cli TIMEOUT 600)
 
 # P6 M5 (approved 2026-12-06): trireg nets, their charge, decay and
-# delays, by tools/gen_charge_matrix.py, on the VM and native.
+# delays, by tools/gen_charge_matrix.py, and capacitive networks, by
+# tools/gen_charge_network_matrix.py, on the VM and native.
 add_test(NAME cli/charge
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_charge_tests.py
             --kirimasim $<TARGET_FILE:kirimasim>)
