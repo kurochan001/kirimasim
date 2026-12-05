@@ -2,15 +2,17 @@
 # Copyright (c) 2026 The kirimasim Authors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """A reference for trireg nets: one with its drivers (P6 M5, step 1), and
-capacitive networks of nets joined by switches (step 2).
+capacitive networks of nets joined by switches (step 2), by alias (step 3)
+and by inout connections (step 4).
 
 Approved 2026-12-06: docs/notes/p6-charge-storage-proposal.md sections 2
 to 4, UNSPECIFIED_BEHAVIOR.md O16, VALUE_SEMANTICS.md 5.7. It is written
 from those texts, from VALUE_SEMANTICS.md 5.2 to 5.4 (ranges, drivers'
 signals, resolution), O13 (delays declared on nets), the meaning of a
 network in docs/notes/mos-switch-proposal.md section 3 (worlds, the
-strongest contribution of each point of a root) and IEEE 1800-2023 28.13
-and 28.14 (Table 28-8), and shares no code with the kernel or with valsem.
+strongest contribution of each point of a root) and section 5 (a forced
+wire bit), and IEEE 1800-2023 28.13 and 28.14 (Table 28-8), and shares no
+code with the kernel or with valsem.
 
 A signal is a range (lo, hi) on the line from -7 to +7 of
 VALUE_SEMANTICS.md 5.2; (0, 0) is z.
@@ -351,6 +353,7 @@ class Network:
         self.switches = []  # (a, b, kind, control register or None)
         self.devices = []  # (node, function of registers and values)
         self.changes = []  # per node: (time, range)
+        self.forced = {}  # wire node -> the value forced on it
 
     def node(self, kind, size=None, decay=None):
         self.kinds.append(kind)
@@ -377,7 +380,13 @@ class Network:
         return sorted(seen)
 
     def _roots(self):
-        return [(node, function(self.regs, self.values)) for node, function in self.devices]
+        """The devices' signals, then one force root for each node. A forced
+        wire bit has no other root: its devices are left out, and the force
+        is a root at strong (MOS/port contract 5)."""
+        devices = [(node, Z if node in self.forced else function(self.regs, self.values))
+                   for node, function in self.devices]
+        return devices + [(node, signal(self.forced[node]) if node in self.forced else Z)
+                          for node in range(len(self.kinds))]
 
     def _states(self):
         return [conducts(kind, None if control is None else self.regs[control])
@@ -425,6 +434,10 @@ class Network:
                 here = with_charge(drivers[n], outcome(held[n]))
                 value[n] = here if value[n] is None else hull(value[n], here)
                 physical[n] = hull(physical[n], drivers[n])
+        # The forced bit's own value is its force, whatever arrives there.
+        for n in nodes:
+            if n in self.forced:
+                value[n] = signal(self.forced[n])
         return value, physical
 
     def _resolve(self, now, nodes, roots, states):
@@ -497,6 +510,19 @@ class Network:
         dirty |= {self.switches[i][0] for i in range(len(states)) if states[i] != self.states[i]}
         if dirty:
             self._settle(now, dirty)
+
+    def force(self, now, node, value):
+        """force on a wire bit at `now`; a later force replaces it."""
+        assert self.kinds[node] == 'wire'
+        self.advance(now)
+        self.forced[node] = value
+        self._settle(now, {node})
+
+    def release(self, now, node):
+        """release of a wire bit: its drivers resolve it again."""
+        self.advance(now)
+        del self.forced[node]
+        self._settle(now, {node})
 
     def view(self, node):
         """An object sample_lines in the generators can read."""

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 The kirimasim Authors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""Matrices of nets joined bit by bit (P6 M5, step 3): alias statements.
+"""Matrices of nets joined bit by bit (P6 M5): alias statements (step 3)
+and inout connections that are not collapsed (step 4).
 
 Approved 2026-12-06: docs/notes/p6-charge-storage-proposal.md sections 6
 and 7. The members of an alias are the same physical bits (10.11): whole
@@ -14,8 +15,18 @@ The matrix is the spelling of the members (SPELLINGS) x the drivers
 block, or a module that the top instantiates. Each design prints the %v of
 every bit of every net before and after its drivers change. Then come
 cases with trireg nets of different sizes, the forms that stay
-unsupported and the errors of switch terminals (section 7). The expected
-lines come from tools/charge_reference.py, never from simulator output.
+unsupported and the errors of switch terminals (section 7).
+
+Section 5 and N7, for inout connections: each bit of the port is joined
+to its bit of the connection from the least significant end, whatever the
+widths and signedness, and the wider side's other bits stay unjoined; a
+port expression joins the bits it names; a forced bit publishes its force
+and passes it on as a strong root (MOS/port contract 5). That matrix is
+the shapes of the port and its connection (INOUTS) x the drivers
+(INOUT_DRIVERS: inside only, outside only, every net at its own strength,
+values with z, and a bit forced outside to x or inside to z, then released) x the same
+containers, which hold the instance. The expected lines come from
+tools/charge_reference.py, never from simulator output.
 """
 
 import argparse
@@ -38,6 +49,14 @@ NETS = {
     'u': ('wire [1:0] u[2];', 2, False, 2),
     'v': ('wire [1:0] v[0:1];', 2, False, 2),
     'w': ('wire [1:0] w[4];', 2, False, 4),
+    # The nets of the module `leaf`, whose port is inout.
+    'p2': ('wire [1:0] p2;', 2, False, None),
+    'p4': ('wire [3:0] p4;', 4, False, None),
+    'ps': ('wire signed [3:0] ps;', 4, False, None),
+    'pe': ('wire [0:3] pe;', 4, True, None),
+    'x': ('wire [1:0] x;', 2, False, None),
+    'y': ('wire [1:0] y;', 2, False, None),
+    'x4': ('wire [3:0] x4;', 4, False, None),
 }
 
 
@@ -91,6 +110,25 @@ SPELLINGS = {
     'array_element': [[element('u', 0), element('v', 1)]],
     'array_slice': [[('w[1:2]', element('w', 1)[1] + element('w', 2)[1]), whole('u')]],
 }
+# Each inout connection: (the port of `leaf`, its connection). A port that
+# is one whole net is declared by that net; any other is a port expression,
+# `.p(...)` (23.2.2.1).
+INOUTS = {
+    'narrow_port': (whole('p2'), whole('a')),
+    'wide_port': (whole('p4'), whole('c')),
+    'signed_port': (whole('ps'), whole('a')),
+    'signed_outer': (whole('p4'), whole('s')),
+    'part': (whole('p2'), part('a', 3, 1)),
+    'concat': (whole('p4'), concat(whole('c'), bit('d', 0))),
+    # A whole net of one type on both sides is collapsed (SIR_SPEC.md 3.5).
+    'ascending': (whole('pe'), concat(whole('c'), whole('d'))),
+    'array_element': (whole('p2'), element('u', 1)),
+    'port_concat': (concat(whole('x'), whole('y')), whole('a')),
+    'port_concat_select': (concat(bit('x4', 3), whole('y')), part('a', 2, 0)),
+    'port_select': (part('x4', 2, 1), whole('c')),
+    'port_select_wide': (part('x4', 3, 1), whole('c')),
+}
+INOUT_DRIVERS = ('inside', 'outside', 'strengths', 'z_bits', 'force_outside', 'force_inside')
 STRENGTHS = (('strong0', 'strong1', 6, 6), ('weak0', 'weak1', 3, 3), ('pull0', 'pull1', 5, 5),
              ('supply0', 'supply1', 7, 7), ('strong0', 'weak1', 6, 3))
 DRIVERS = ('one', 'all', 'strengths', 'z_bits')
@@ -124,6 +162,11 @@ def drivers(kind, names, seed):
                 'strengths', 'z_bits') else STRENGTHS[0]
             result.append((net, e, strength, first, later))
     return result
+
+
+def leaf_nets(port):
+    """The nets of `leaf` that its port names, in order."""
+    return list(dict.fromkeys(net for net, _, _ in port[1]))
 
 
 def target(net, e):
@@ -197,14 +240,138 @@ def design(spelling, kind, container):
     later = ''.join(f"    r{number} = {NETS[net][1]}'b{value};\n"
                     for number, (net, _, _, _, value) in enumerate(driven))
     body += f'  initial begin\n    #2;\n{later}  end\n'
+    return wrap(body, container), expected
+
+
+def wrap(body, container):
+    """The source with `body` in the top module, in a generate block of it,
+    or in a module that the top instantiates."""
     if container == 'top':
-        source = 'module top;\n' + body + 'endmodule\n'
-    elif container == 'generate':
+        return 'module top;\n' + body + 'endmodule\n'
+    if container == 'generate':
         inner = ''.join('  ' + line + '\n' for line in body.splitlines())
-        source = 'module top;\n  if (1) begin : g\n' + inner + '  end\nendmodule\n'
-    else:
-        source = 'module part;\n' + body + 'endmodule\n\nmodule top;\n  part p();\nendmodule\n'
-    return source, expected
+        return 'module top;\n  if (1) begin : g\n' + inner + '  end\nendmodule\n'
+    return 'module part;\n' + body + 'endmodule\n\nmodule top;\n  part p();\nendmodule\n'
+
+
+def bit_text(net, e, place):
+    """The bit-select of the bit at `place` of element `e` of a net."""
+    _, width, ascending, elements = NETS[net]
+    index = width - 1 - place if ascending else place
+    return f'{net}[{e}][{index}]' if elements else f'{net}[{index}]'
+
+
+def inout_drivers(kind, inner, outer, seed):
+    """(net, element, strength, first value, later value, inside) of each
+    driver: one continuous assignment for each net or element, each net at
+    its own strength."""
+    rng = random.Random(seed)
+    result = []
+    count = 0
+    for inside, names in ((True, inner), (False, outer)):
+        for net in names:
+            _, width, _, elements = NETS[net]
+            for e in range(elements or 1):
+                alphabet = '01z' if kind == 'z_bits' else '01'
+                first = ''.join(rng.choice(alphabet) for _ in range(width))
+                later = ''.join(rng.choice(alphabet) for _ in range(width))
+                strength = STRENGTHS[count % len(STRENGTHS)]
+                count += 1
+                if (kind, inside) not in (('inside', False), ('outside', True)):
+                    result.append((net, e, strength, first, later, inside))
+    return result
+
+
+def inout_design(shape, kind, container):
+    """`leaf` has an inout port, `shape` of INOUTS, and the container
+    instantiates it as `m`. Every bit of every net on both sides is printed
+    at 1 and 3, and at 5 when a bit is forced at 2 and released at 4."""
+    port, outer = INOUTS[shape]
+    inner_names = leaf_nets(port)
+    outer_names = nets_of([[outer]])
+    driven = inout_drivers(kind, inner_names, outer_names, f'inout/{shape}/{kind}')
+    network = ref.Network()
+    node = {}
+    for net in inner_names + outer_names:
+        _, width, _, elements = NETS[net]
+        for e in range(elements or 1):
+            for b in range(width):
+                node[(net, e, b)] = network.node('wire')
+    # An identity edge for each pair of bits, from the least significant
+    # end; zip stops at the narrower side.
+    pairs = list(zip(port[1], outer[1]))
+    for x, y in pairs:
+        network.switch(node[x], node[y], 'alias')
+    regs = {}
+    for number, (net, e, (_, _, s0, s1), first, _, _) in enumerate(driven):
+        width = NETS[net][1]
+        for b in range(width):
+            key = f'r{number}_{b}'
+            regs[key] = first[width - 1 - b]
+            network.device(node[(net, e, b)],
+                           lambda r, v, key=key, s0=s0, s1=s1: ref.signal(r[key], s0, s1))
+    network.start(regs)
+    for number, (net, e, _, _, later, _) in enumerate(driven):
+        width = NETS[net][1]
+        for b in range(width):
+            network.set(2, f'r{number}_{b}', later[width - 1 - b])
+    forced = None
+    if kind == 'force_outside':
+        forced = (pairs[0][1], bit_text(*pairs[0][1]), 'x')
+    elif kind == 'force_inside':
+        forced = (pairs[-1][0], 'm.' + bit_text(*pairs[-1][0]), 'z')
+    times = (1, 3) if forced is None else (1, 3, 5)
+    if forced is not None:
+        network.force(2, node[forced[0]], forced[2])
+        network.release(4, node[forced[0]])
+    expected = []
+    shown = [(net, '') for net in outer_names] + [(net, 'm.') for net in inner_names]
+    for net, prefix in shown:
+        for text, _, e, b in labels(net):
+            changes = network.changes[node[(net, e, b)]]
+            for when in times:
+                value = network.first[node[(net, e, b)]]
+                for at, range_ in changes:
+                    if at <= when:
+                        value = range_
+                expected.append(f'{prefix}{text} {when} {ref.show(value)}')
+    # The module with the inout port, and its drivers.
+    name, _ = port
+    whole_port = name in NETS and len(port[1]) == NETS[name][1]
+    leaf = f'module leaf({name if whole_port else ".p(" + name + ")"});\n'
+    leaf += ''.join(f'  inout {NETS[net][0]}\n' for net in inner_names)
+    later = ''
+    for number, (net, e, (s0, s1, _, _), first, value, inside) in enumerate(driven):
+        if inside:
+            width = NETS[net][1]
+            leaf += f"  reg [{width - 1}:0] r{number} = {width}'b{first};\n"
+            leaf += f'  assign ({s0}, {s1}) {target(net, e)} = r{number};\n'
+            later += f"    r{number} = {width}'b{value};\n"
+    if later:
+        leaf += f'  initial begin\n    #2;\n{later}  end\n'
+    leaf += 'endmodule\n'
+    body = ''.join(f'  {NETS[net][0]}\n' for net in outer_names)
+    later = ''
+    for number, (net, e, (s0, s1, _, _), first, value, inside) in enumerate(driven):
+        if not inside:
+            width = NETS[net][1]
+            body += f"  reg [{width - 1}:0] r{number} = {width}'b{first};\n"
+            body += f'  assign ({s0}, {s1}) {target(net, e)} = r{number};\n'
+            later += f"    r{number} = {width}'b{value};\n"
+    body += f'  leaf m({outer[0]});\n'
+    body += '  initial begin\n'
+    for when in times:
+        body += '    #1;\n' if when == 1 else '    #2;\n'
+        for net, prefix in shown:
+            for text, expr, _, _ in labels(net):
+                body += f'    $display("{prefix}{text} %0d %v", $time, {prefix}{expr});\n'
+    body += '  end\n'
+    if later:
+        body += f'  initial begin\n    #2;\n{later}  end\n'
+    if forced is not None:
+        body += (f"  initial begin\n    #2 force {forced[1]} = 1'b{forced[2]};\n"
+                 f'    #2 release {forced[1]};\n  end\n')
+    return wrap(body, container) + '\n' + leaf, expected
 
 
 def charged():
@@ -250,6 +417,62 @@ def charged():
     return source + '  end\nendmodule\n', expected
 
 
+def charged_inout():
+    """trireg nets joined through parts of inout ports: a trireg bit keeps
+    its own node (proposal section 2), whose charge reaches the port's wire
+    when both are open, and a pull of the port's tri0 is still a root."""
+    network = ref.Network()
+    a = network.node('trireg', 1)
+    b = network.node('wire')
+    t = [network.node('trireg', 4) for _ in range(2)]
+    z = network.node('wire')
+    tc = [network.node('trireg', 2) for _ in range(2)]
+    q = {name: [network.node('wire') for _ in range(2)] for name in ('u', 'v', 'w')}
+    kq = network.node('wire')
+    # A trireg port: its bits are the inner side of the joins.
+    nq = [network.node('trireg', 2) for _ in range(2)]
+    e = [network.node('wire') for _ in range(3)]
+    for (x, y) in ((q['u'][0], b), (q['u'][1], a), (q['v'][0], z), (q['v'][1], t[1]),
+                   (q['w'][0], t[0]), (kq, tc[0]), (nq[0], e[0]), (nq[1], e[1])):
+        network.switch(x, y, 'alias')
+    network.device(e[0], lambda r, v: ref.bufif1('1', r['en']))
+    network.device(e[1], lambda r, v: ref.bufif1('0', r['en']))
+    for name in q:
+        network.device(q[name][0], lambda r, v: ref.bufif1('1', r['en']))
+        network.device(q[name][1], lambda r, v: ref.bufif1('0', r['en']))
+    # tri0 nets: an implicit pull0 (VALUE_SEMANTICS.md 5.5).
+    network.device(z, lambda r, v: ref.signal('0', 5, 5))
+    network.device(kq, lambda r, v: ref.signal('0', 5, 5))
+    network.start({'en': '1'})
+    network.set(10, 'en', '0')
+    source = ('module p(inout [1:0] q, input en);\n'
+              "  bufif1 g0(q[0], 1'b1, en), g1(q[1], 1'b0, en);\nendmodule\n\n"
+              'module pt(inout tri0 q);\nendmodule\n\n'
+              'module pc(inout trireg [1:0] q);\nendmodule\n\n'
+              'module top;\n  reg en = 1;\n  trireg (small) a;\n  wire b;\n'
+              '  trireg (large) [1:0] t;\n  tri0 z;\n  trireg [1:0] tc;\n  wire [2:0] e;\n'
+              '  p u({a, b}, en), v({t[1], z}, en), w(t[0], en);\n  pt k(tc[0]);\n'
+              '  pc n(e[1:0]);\n'
+              "  bufif1 g4(e[0], 1'b1, en), g5(e[1], 1'b0, en);\n"
+              '  initial #10 en = 0;\n  initial begin\n')
+    names = [('a', a), ('b', b), ('t[0]', t[0]), ('t[1]', t[1]), ('z', z), ('tc[0]', tc[0]),
+             ('tc[1]', tc[1])] + [(f'{name}.q[{i}]', q[name][i]) for name in q
+                                  for i in range(2)] + [('k.q', kq)] + [
+                                      (f'n.q[{i}]', nq[i]) for i in range(2)] + [
+                                      (f'e[{i}]', e[i]) for i in range(3)]
+    expected = []
+    for when in (5, 15):
+        source += f'    #{5 if when == 5 else 10};\n'
+        for text, n in names:
+            source += f'    $display("{text} %0d %v", $time, {text});\n'
+            value = network.first[n]
+            for at, range_ in network.changes[n]:
+                if at <= when:
+                    value = range_
+            expected.append(f'{text} {when} {ref.show(value)}')
+    return source + '  end\nendmodule\n', expected
+
+
 def unsupported():
     """(name, source, message): forms that stay unsupported."""
     yield ('forced_part', "module top;\n  wire [1:0] a, b;\n  alias a[0] = b[1];\n"
@@ -258,6 +481,15 @@ def unsupported():
            'an alias of parts of uwire nets')
     yield ('shapes', 'module top;\n  wire [1:0] u[2];\n  wire [3:0] w;\n  alias u = w;\nendmodule\n',
            'an alias of arrays of nets of different shapes')
+    # Arrays of nets that an inout port does not collapse have no step of
+    # M5 (proposal section 5).
+    yield ('inout_array_slice', 'module leaf(inout wire [1:0] p [0:1]);\nendmodule\n\n'
+           'module top;\n  wire [1:0] w [0:3];\n  leaf m(w[1:2]);\nendmodule\n', 'inout port')
+    # A multi-port with a part that is not inout has directed parts, which
+    # M5 does not take.
+    yield ('multiport_mixed', 'module leaf(.p({x, y}));\n  inout wire x;\n  input wire y;\n'
+           'endmodule\n\nmodule top;\n  wire [1:0] w;\n  leaf m(w);\nendmodule\n',
+           "module member 'MultiPort'")
 
 
 def errors():
@@ -285,6 +517,14 @@ def cases():
                        'expected_lines': expected}
     source, expected = charged()
     yield {'name': 'join_alias_trireg', 'source': source, 'expected_lines': expected}
+    for shape in INOUTS:
+        for kind in INOUT_DRIVERS:
+            for container in CONTAINERS:
+                source, expected = inout_design(shape, kind, container)
+                yield {'name': f'join_inout_{shape}_{kind}_{container}', 'source': source,
+                       'expected_lines': expected}
+    source, expected = charged_inout()
+    yield {'name': 'join_inout_trireg', 'source': source, 'expected_lines': expected}
     for name, source, message in unsupported():
         yield {'name': 'join_unsupported_' + name, 'source': source, 'expected_stdout': '',
                'expected_exit': 2, 'diagnostic': 'unsupported: ' + message}

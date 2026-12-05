@@ -195,66 +195,92 @@ void Lowerer::connectPartialNetPorts() {
     }
     struct Candidate {
         const NetPortCandidate* port;
-        std::vector<sir::SlotRange> bits;
+        /// (inner bit, outer bit), from the least significant bit.
+        std::vector<std::pair<sir::SlotRange, sir::SlotRange>> pairs;
         bool active = false;
     };
     std::vector<Candidate> candidates;
     for (const auto& port : netPortCandidates_) {
+        // An inout connection joins bits whatever the types of its two sides
+        // (23.3.3, N7); slang binds it as the left side of an assignment, so
+        // it comes with no conversion. lowerPorts gives a directed port here
+        // only when its two sides have one type (its `converting`).
+        const bool inout = port.inout != nullptr;
+        const ast::Expression* outerExpr = port.outer;
         // A net with a delay of its own (O13) keeps its port as a continuous
         // assignment (staticNetBits finds no bits of it); one joined both
-        // ways, by an inout port, is P6 M5.
-        const auto* outer = namedSymbol(*port.outer);
+        // ways, by an inout port, is P6 M5 step 5.
+        const auto* outer = namedSymbol(*outerExpr);
         const bool delayedOuter = outer != nullptr && outer->kind == ast::SymbolKind::Net &&
                                   outer->as<ast::NetSymbol>().getDelay() != nullptr &&
                                   outer->as<ast::NetSymbol>().getInitializer() == nullptr;
         const auto reject = [&] {
-            if (port.inout != nullptr)
+            if (inout)
                 report(port.inout->location,
                        delayedOuter ? "inout port of a net with a delay" : "inout port");
         };
-        const auto inner = sir::physicalSlot(design_, port.inner);
-        const auto& slot = design_.slot(inner);
         const auto eligibleKind = [](sir::SlotKind kind) {
             return kind != sir::SlotKind::Var && kind != sir::SlotKind::Uwire;
         };
-        // Uwire root-count legality and force-observable views keep their
-        // existing boundaries. Other kinds share the per-bit merge rule.
-        if (!slot.dims.empty() || !sir::isIntegral(slot.type) || !sir::isFourState(slot.type) ||
-            !eligibleKind(slot.kind) || forced.contains(inner)) {
+        std::vector<sir::SlotRange> innerBits;
+        if (port.innerExpr != nullptr) {
+            auto bits = staticNetBits(*port.innerExpr);
+            if (!bits) {
+                reject();
+                continue;
+            }
+            innerBits = std::move(*bits);
+        } else {
+            const auto inner = sir::physicalSlot(design_, port.inner);
+            const auto& slot = design_.slot(inner);
+            // Uwire root-count legality and the force-observable views of
+            // directed ports keep their existing boundaries. Other kinds
+            // share the per-bit merge rule.
+            if (!slot.dims.empty() || !sir::isIntegral(slot.type) || !sir::isFourState(slot.type) ||
+                !eligibleKind(slot.kind) || (!inout && forced.contains(inner))) {
+                reject();
+                continue;
+            }
+            for (std::uint32_t bit = 0; bit < slot.type.width; ++bit)
+                innerBits.push_back({inner, 0, 1, bit, 1});
+        }
+        // A forced bit of an inout connection publishes its force and passes
+        // the force on as a strong root (MOS/port contract 5), as the nets
+        // of a switch do.
+        const auto refused = [&](const sir::SlotRange& at) {
+            return !eligibleKind(design_.slot(at.slot).kind) ||
+                   (!inout && forced.contains(at.slot));
+        };
+        auto bits = staticNetBits(*outerExpr);
+        if (!bits || (!inout && bits->size() != innerBits.size()) ||
+            std::ranges::any_of(*bits, refused) || std::ranges::any_of(innerBits, refused)) {
             reject();
             continue;
         }
-        const auto& type = *port.outer->type;
-        if (!type.isIntegral() || type.getBitWidth() != slot.type.width ||
-            type.isSigned() != sir::isSigned(slot.type) ||
-            type.isFourState() != sir::isFourState(slot.type)) {
-            reject();
-            continue;
-        }
-        auto bits = staticNetBits(*port.outer);
-        if (!bits || bits->size() != slot.type.width ||
-            std::ranges::any_of(*bits, [&](const auto& at) {
-                return !eligibleKind(design_.slot(at.slot).kind) || forced.contains(at.slot);
-            })) {
-            reject();
-            continue;
-        }
-        candidates.push_back({&port, std::move(*bits)});
+        // Bits pair from the least significant end; the wider side's bits
+        // with no partner stay unjoined (23.3.3.8 ends there, N7).
+        Candidate candidate{&port, {}};
+        const auto paired = std::min(innerBits.size(), bits->size());
+        candidate.pairs.reserve(paired);
+        for (std::size_t bit = 0; bit < paired; ++bit)
+            candidate.pairs.emplace_back(innerBits[bit], (*bits)[bit]);
+        candidates.push_back(std::move(candidate));
     }
     bool changed;
     do {
         changed = false;
         for (auto& candidate : candidates) {
             if (candidate.active) continue;
-            const auto inner = sir::physicalSlot(design_, candidate.port->inner);
-            if (candidate.port->inout == nullptr && !needs.contains(inner) &&
-                std::ranges::none_of(candidate.bits,
-                                     [&](const auto& at) { return needs.contains(at.slot); }))
+            if (candidate.port->inout == nullptr &&
+                std::ranges::none_of(candidate.pairs, [&](const auto& pair) {
+                    return needs.contains(pair.first.slot) || needs.contains(pair.second.slot);
+                }))
                 continue;
             candidate.active = true;
-            needs.insert(inner);
-            for (const auto& at : candidate.bits)
-                needs.insert(at.slot);
+            for (const auto& [inner, outer] : candidate.pairs) {
+                needs.insert(inner.slot);
+                needs.insert(outer.slot);
+            }
             changed = true;
         }
     } while (changed);
@@ -287,23 +313,26 @@ void Lowerer::connectPartialNetPorts() {
         return root;
     };
     // One identity join of two bits: the inner or first one's kind meets
-    // the outer or second one's (Table 23-1).
+    // the outer or second one's (Table 23-1). A trireg bit keeps its own
+    // node when its connection is not collapsed (P6 M5 proposal section 2):
+    // it takes no part in the merge, and the merged kind does not reach it.
     const auto unite = [&](NetBit first, NetBit second) {
         const auto a = find(node(first));
         const auto b = find(node(second));
         if (a == b) return;
-        kinds[b] = mergeNetKinds(kinds[a], kinds[b]);
+        if (kinds[b] == sir::SlotKind::Trireg)
+            kinds[b] = kinds[a];
+        else if (kinds[a] != sir::SlotKind::Trireg)
+            kinds[b] = mergeNetKinds(kinds[a], kinds[b]);
         parents[a] = b;
     };
     std::set<sir::ProcessId> carriers;
     for (const auto& candidate : candidates) {
         if (!candidate.active) continue;
         if (candidate.port->carrier != sir::kNone) carriers.insert(candidate.port->carrier);
-        const auto inner = sir::physicalSlot(design_, candidate.port->inner);
-        for (std::uint32_t bit = 0; bit < candidate.bits.size(); ++bit) {
-            const auto& outer = candidate.bits[bit];
-            unite({inner, 0, bit}, {outer.slot, outer.firstElem, outer.lsb});
-        }
+        for (const auto& [inner, outer] : candidate.pairs)
+            unite({inner.slot, inner.firstElem, inner.lsb},
+                  {outer.slot, outer.firstElem, outer.lsb});
     }
     for (const AliasJoin* join : aliases)
         if (std::ranges::find(forcedAliases, join->loc) == forcedAliases.end())
@@ -319,14 +348,27 @@ void Lowerer::connectPartialNetPorts() {
                 sir::overlaps(design_.slot(slot), range, {slot, element, 1, bit, 1}))
                 written[find(i)] = true;
     }
+    // The root owns the component's implicit drivers (pulls and supplies),
+    // unless it is a trireg bit, whose node is its own: then the first other
+    // bit does.
+    const auto ownKind = [&](std::size_t i) { return design_.slot(std::get<0>(keys[i])).kind; };
+    std::vector<std::size_t> owners(keys.size());
+    for (std::size_t i = 0; i < keys.size(); ++i)
+        owners[i] = i;
     for (std::size_t i = 0; i < keys.size(); ++i) {
         const auto root = find(i);
-        portBits_.emplace(keys[i], PortBit{kinds[root], i == root, written[root]});
+        if (owners[root] == root && ownKind(root) == sir::SlotKind::Trireg &&
+            ownKind(i) != sir::SlotKind::Trireg)
+            owners[root] = i;
+    }
+    for (std::size_t i = 0; i < keys.size(); ++i) {
+        const auto root = find(i);
+        const auto kind = ownKind(i) == sir::SlotKind::Trireg ? sir::SlotKind::Trireg : kinds[root];
+        portBits_.emplace(keys[i], PortBit{kind, i == owners[root], written[root]});
     }
     for (const auto& candidate : candidates) {
         if (!candidate.active) continue;
         const auto& port = *candidate.port;
-        const auto inner = sir::physicalSlot(design_, port.inner);
         if (port.carrier != sir::kNone) {
             auto& carrier = design_.process(port.carrier);
             carrier.numTemps = 0;
@@ -339,17 +381,14 @@ void Lowerer::connectPartialNetPorts() {
                 {sir::Op::Ret, sir::voidType(), sir::kNone, {}, port.loc});
             netPorts_.erase(port.carrier);
         }
-        strengthNets_.try_emplace(inner, port.loc);
-        for (std::uint32_t bit = 0; bit < candidate.bits.size(); ++bit) {
-            const auto& outer = candidate.bits[bit];
+        for (const auto& [inner, outer] : candidate.pairs) {
+            strengthNets_.try_emplace(inner.slot, port.loc);
             strengthNets_.try_emplace(outer.slot, port.loc);
-            if (outer.slot == inner && outer.lsb == bit) continue;
-            passiveConnections_.push_back({{inner, 0, 1, bit, 1},
-                                           outer,
-                                           sir::StrengthEdgeKind::Identity,
-                                           sir::ProcessId{sir::kNone},
-                                           false,
-                                           port.loc});
+            if (inner.slot == outer.slot && inner.firstElem == outer.firstElem &&
+                inner.lsb == outer.lsb)
+                continue;
+            passiveConnections_.push_back({inner, outer, sir::StrengthEdgeKind::Identity,
+                                           sir::ProcessId{sir::kNone}, false, port.loc});
         }
     }
     for (const AliasJoin* join : aliases) {

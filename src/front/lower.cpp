@@ -2372,6 +2372,18 @@ void Lowerer::lowerScope(const ast::Scope& scope, const std::string& prefix) {
                      member.as<ast::GenerateBlockArraySymbol>().entries)
                     if (!g->isUninstantiated) lowerScope(*g, g->getHierarchicalPath());
                 continue;
+            case ast::SymbolKind::MultiPort:
+                // slang connects each part of a multi-port, ".p({a, b})", as
+                // a port of its own. Inout parts are joined bit by bit (P6
+                // M5 step 4, lowerPorts); parts of other directions are not
+                // supported yet.
+                if (std::ranges::all_of(member.as<ast::MultiPortSymbol>().ports,
+                                        [](const ast::PortSymbol* part) {
+                                            return part->direction == ast::ArgumentDirection::InOut;
+                                        }))
+                    continue;
+                report(member.location, kindWords("module member", ast::toString(member.kind)));
+                continue;
             default:
                 report(member.location, kindWords("module member", ast::toString(member.kind)));
         }
@@ -2400,6 +2412,19 @@ void Lowerer::lowerPorts(const ast::InstanceSymbol& child) {
             // expression also represents an explicit .port(), which must
             // stay unconnected even when the port has a default (23.3.2.2).
             pullUnconnected(child, ps);
+            continue;
+        }
+        // An inout port declared by a port expression, ".p(v[5:2])", joins
+        // the bits it names to the connection's (23.2.2.1, 23.3.3), as an
+        // inout port of a whole net does. slang gives each part of a
+        // multi-port, ".p({a, b[1]})", a connection of its own, with the
+        // bits of the connection from the right end.
+        if (const ast::Expression* inner = ps.getInternalExpr();
+            ps.direction == ast::ArgumentDirection::InOut && inner != nullptr &&
+            inner->kind != ast::ExpressionKind::NamedValue) {
+            netPortCandidates_.push_back({sir::ProcessId{sir::kNone}, sir::SlotId{sir::kNone},
+                                          outputPlace(ext), loc(ext->sourceRange.start()), &ps,
+                                          inner});
             continue;
         }
         const ast::Symbol* internal = ps.internalSymbol;
@@ -2542,8 +2567,8 @@ void Lowerer::lowerPortExpression(const ast::InstanceSymbol& child, const ast::P
             });
             break;
         case ast::ArgumentDirection::InOut:
-            report(ps.location, "inout port with a port expression");
-            break;
+            // lowerPorts joins inout port expressions bit by bit.
+            throw std::logic_error("an inout port expression is joined by its bits");
         case ast::ArgumentDirection::Ref: report(ps.location, "ref port"); break;
     }
     setProgramOutputOwner(child, ps, before);

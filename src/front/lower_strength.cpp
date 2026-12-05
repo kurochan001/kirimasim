@@ -175,13 +175,11 @@ void Lowerer::finishStrengthNets() {
         for (std::uint32_t e = 0; e < sir::elementCount(slot); ++e)
             for (std::uint32_t bit = 0; bit < slot.type.width; ++bit) {
                 const auto view = portBits_.find({net, e, bit});
-                auto kind = view == portBits_.end() ? slot.kind : view->second.kind;
-                // P6 M5: a bit holds charge only as a bit of a trireg net; a
-                // trireg joined through part of a port waits for M5's step 4.
-                if ((kind == sir::SlotKind::Trireg) != (slot.kind == sir::SlotKind::Trireg)) {
-                    reportUnsupportedNet(where, "a trireg joined through part of a port");
-                    kind = slot.kind;
-                }
+                const auto kind = view == portBits_.end() ? slot.kind : view->second.kind;
+                // P6 M5: a bit holds charge only as a bit of a trireg net,
+                // which keeps its own node (connectPartialNetPorts).
+                if ((kind == sir::SlotKind::Trireg) != (slot.kind == sir::SlotKind::Trireg))
+                    throw std::logic_error("a trireg bit keeps its own node");
                 const bool pull = kind == sir::SlotKind::Tri0 || kind == sir::SlotKind::Tri1;
                 const bool supply =
                     kind == sir::SlotKind::Supply0 || kind == sir::SlotKind::Supply1;

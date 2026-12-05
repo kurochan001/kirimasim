@@ -1619,6 +1619,9 @@ private:
         const ast::Expression* outer = nullptr;
         sir::SourceLoc loc;
         const ast::PortSymbol* inout = nullptr;  ///< No directed value carrier.
+        /// An inout port declared by a port expression (23.2.2.1): its bits,
+        /// in place of the whole slot `inner`.
+        const ast::Expression* innerExpr = nullptr;
     };
     std::vector<NetPortCandidate> netPortCandidates_;
     using NetBit = std::tuple<sir::SlotId, std::uint32_t, std::uint32_t>;

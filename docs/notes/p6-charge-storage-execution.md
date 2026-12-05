@@ -72,12 +72,39 @@ Date: 2026-12-06. Step 3 implements sections 6 and 7 of the proposal. The expect
 - Unit test `ChargeSir.AliasJoinedTriregBitsStartAtTheirSizes`: the start values in SIR of `trireg` bits that an `alias` joins and nothing writes. A run cannot show them, as the kernel resolves every component before anything reads it.
 - `tools/mutants.py` gains six mutants, and the one of an `alias` of a part moved to the `uwire` refusal. Each was caught when it was added.
 
+## Step 4: `inout` connections
+
+Date: 2026-12-06. Step 4 implements section 5 of the proposal, and the part of section 2 about a `trireg` whose connection is not collapsed. The expectation changes went first in a commit of their own:
+
+- `tests/unit/partial_inout_port_test.cpp`: the three mappings that were rejected (a wider connection, a forced bit, different signedness) run, in the new test `UnequalSignedAndForcedMappingsJoinFromTheLsb`; the rejections keep a select that is not constant and gain a slice on an inout array port.
+- `tests/unit/converting_port_test.cpp`: `ExplicitPartialInoutRetainsItsDiagnostic` becomes `ExplicitWiderInoutJoinsItsLowBits`.
+- `tools/gen_charge_matrix.py`: `part_port`, a `trireg` joined through part of a port, leaves the unsupported cases.
+
+What changed:
+
+- **What runs:** an inout connection that is not collapsed joins each bit of the port to its bit of the connection by an identity edge, from the least significant end, whatever the widths and the signedness; the wider side's other bits stay unjoined (N7). The connection may be a whole net, a part, a concatenation or an element of an array of nets; the port may be a whole net or a port expression, `.p(x[2:1])` or `.p({x, y})`. A forced bit, outside or inside, publishes its force and passes it on as a strong root (MOS/port contract 5), as the nets of a switch do.
+- **`trireg`:** a `trireg` bit whose connection is not collapsed keeps its own node. It takes no part in the merge of Table 23-1 bit by bit, and the kind the other bits merge to does not reach it. Its charge reaches the bits joined to it when they are open, and the pull of a `tri0` still wins over it. The implicit drivers of the other bits belong to a bit that is not a `trireg`'s. This holds for every port whose connection is joined bit by bit, input and output too.
+- **Still unsupported:** an array of nets that an inout port does not collapse (a slice on an array port), a multi-port with a part that is not inout (reported as before), and nets with a delay (step 5).
+- **Where:** `Lowerer::lowerPorts` takes an inout port expression as a candidate; `Lowerer::connectPartialNetPorts` pairs the bits (`Candidate::pairs`), accepts forced bits of inout connections, keeps `trireg` bits out of the merge (its `unite`) and gives the implicit drivers to a bit that is not a `trireg`'s; `Lowerer::lowerScope` passes over a multi-port whose parts are all inout. `Lowerer::finishStrengthNets` now treats a `trireg` bit of another kind as an internal error. The kernel, the VM and SIR are unchanged.
+- **Found:** slang binds an inout connection as the left side of an assignment, so the connection reaches the candidates with no conversion whatever the widths. slang gives each part of a multi-port a connection of its own, with the bits of the connection from the right end, so the parts reach `Lowerer::lowerPorts` as ports. A whole net on each side with the same width and signedness is collapsed whatever the direction of its range, so the matrix's ascending port meets a concatenation.
+
+### Tests
+
+- `tools/gen_net_join_matrix.py`, `cli/net_join`: 219 new cases, 3,650 expected lines.
+  - The shape of the port and its connection (12: a narrower port, a wider port, a signed port, a signed connection, a part, a concatenation, an ascending port on a concatenation, an element of an array of nets, a multi-port, a multi-port with a bit-select, a port expression of a part, a wider port expression) × drivers (6: inside only, outside only, every net at its own strength with supply among them, values with z, a bit of the connection forced to x and a bit of the port forced to z, each released later) × container (3). Each design prints every bit on both sides at 1 and 3, and at 5 when a bit is forced.
+  - `trireg` nets joined through parts of inout ports on either side, with a `tri0` port net.
+  - The two forms that stay unsupported.
+- The matrix now has 407 cases and 6,888 expected lines. `tools/charge_reference.py` gained the force and release of a wire bit (MOS/port contract 5) for it.
+- `tools/mutants.py` gains nine mutants, and two of the partial inout ports follow the new code. Each was caught when it was added. The mutant that accepted a directed partial port whose sides differ in signedness is dropped: `Lowerer::lowerPorts` keeps such ports as converting carriers and never gives them to `connectPartialNetPorts`, so that check, now removed, could not change a result; the inout case with different signedness, which caught the mutant before, now runs.
+
 ## Other simulators
 
 - Icarus 13.0 and 14.0 (devel, `ca6b8d3`) are no reference: both report `sorry: trireg nets not supported`. How other simulators show L and H with a charge, or a decay under a rise or fall delay, is not confirmed.
+- Step 4, checked on 2026-12-06 with Icarus 13.0: of the 72 inout designs of the matrix whose container is the top module, 64 print the same lines, and Icarus pairs the bits from the least significant end with a warning. Six of the others print `%v` of an element of an array of nets, which Icarus 13.0 does not do (`sorry: Format 10 not implemented`). In the last two, a bit of the port is forced and the two sides differ only in signedness: Icarus shows the force on both sides, as of one collapsed net, which 23.3.3.7 allows; kirimasim collapses only nets of the same width and signedness (SIR_SPEC.md 3.5) and shows a force where it is (SCHEDULER_SPEC.md 14.4).
 
 ## Not yet done
 
-- Step 4, inout connections not collapsed; step 5, nets with a delay in a network.
+- Step 5, nets with a delay in a network.
+- An array of nets that an inout port does not collapse, and a multi-port with a part that is not inout. No step of M5 takes them.
 - In an `alias`: a forced net among members joined bit by bit, parts of `uwire` nets, and arrays of different shapes. No step of M5 takes them.
 - VPI does not report the type of a net, so it gives nothing of `trireg`.
