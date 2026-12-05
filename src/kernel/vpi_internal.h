@@ -81,6 +81,7 @@ struct Vpi::Impl {
     int precision = -9;
     bool compileEnded = false, runtime = false, finished = false, stoppedCall = false;
     std::uint64_t controlSerial = 0;
+    int startCallbacks = 0;  ///< cbAtStartOfSimTime callbacks running now
     explicit Impl(Context& c) : context(c) {}
     ~Impl();
     void fail(std::string text, std::string id = "VPI-INVALID");
@@ -98,6 +99,8 @@ struct Vpi::Impl {
     std::optional<VpiValue> decode(p_vpi_value, VpiType);
     bool timeFormat(p_vpi_time);
     std::optional<std::uint64_t> delay(p_vpi_time, int unit);
+    std::optional<std::uint64_t> callbackDelay(int reason, p_vpi_time, int unit);
+    static std::optional<Region> callbackRegion(int reason) noexcept;
     void invoke(Callback&);
 };
 }  // namespace kirimasim::kernel

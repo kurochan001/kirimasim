@@ -1611,6 +1611,7 @@ bool Scheduler::advance(const std::uint64_t* horizon) {
         return false;
     }
     time_ = next;
+    slotBegun_ = false;
     counters_.increment(cTimeAdvances_);
 
     if (hostTime) {
@@ -1808,6 +1809,7 @@ bool Scheduler::moveFirst(Region first, Region last, Region to) {
 }
 
 void Scheduler::runSlot() {
+    slotBegun_ = true;
     if (!clocking_.empty()) sampleClocking();
     if (!sampled_.empty()) sampleInputs();
     counters_.increment(cTimeSlots_);

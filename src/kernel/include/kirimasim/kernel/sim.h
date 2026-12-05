@@ -945,6 +945,10 @@ public:
     /// Whether the Postponed region of the time slot is running, where
     /// nothing may be written or scheduled (SCHEDULER_SPEC.md 2.2).
     [[nodiscard]] bool inPostponed() const { return postponed_; }
+    /// The time slot of the current time has begun: a VPI start-of-time-slot
+    /// callback for it can no longer run (VPI_SPEC.md, "Time callbacks in
+    /// every region").
+    [[nodiscard]] bool slotBegun() const noexcept { return slotBegun_; }
     /// Whether something scheduled since the last call had a delay that took
     /// the time past 64 bits, and was dropped (SCHEDULER_SPEC.md 8): the
     /// tier reports it as a run-time error at its instruction.
@@ -1648,6 +1652,7 @@ private:
     std::string error_;
     bool postponed_ = false;      ///< The Postponed region is running (2.2).
     bool preActiveDone_ = false;  ///< The Pre-Active region of the time slot has run.
+    bool slotBegun_ = false;      ///< runSlot has begun at the current time.
     bool overflow_ = false;       ///< A delay went past the largest time (8).
     std::string endNote_;
     bool memoryRanOut_ = false;            ///< outOfMemory() ended the run.

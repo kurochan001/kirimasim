@@ -141,6 +141,7 @@ typedef struct t_vpi_vlog_info {
 #define vpiReleaseFlag 6
 #define vpiReturnEvent 4096
 #define cbValueChange 1
+#define cbAtStartOfSimTime 5
 #define cbReadWriteSynch 6
 #define cbReadOnlySynch 7
 #define cbNextSimTime 8
@@ -148,6 +149,8 @@ typedef struct t_vpi_vlog_info {
 #define cbStartOfSimulation 11
 #define cbEndOfSimulation 12
 #define cbEndOfCompile 10
+#define cbNBASynch 30
+#define cbAtEndOfSimTime 31
 #define vpiStop 66
 #define vpiFinish 67
 #define vpiCompile 1

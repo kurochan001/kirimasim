@@ -486,6 +486,12 @@ extern "C" vpiHandle vpi_put_value(vpiHandle handle, p_vpi_value value, p_vpi_ti
             h.fail("VPI function result outside invocation");
             return vpiHandle{};
         }
+        if (h.context.scheduler().inPostponed()) {
+            // Any flag: nothing is written or scheduled, and the run goes on
+            // (VPI_SPEC.md, "Writes in the read-only part").
+            h.fail("VPI write in the read-only region");
+            return vpiHandle{};
+        }
         auto target = h.info(handle);
         auto decoded =
             flags == vpiReleaseFlag
@@ -644,16 +650,14 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
                 if (!h.timeFormat(data->time)) return vpiHandle{};
                 break;
             case cbAfterDelay:
+            case cbAtStartOfSimTime:
+            case cbNBASynch:
             case cbReadWriteSynch:
+            case cbAtEndOfSimTime:
             case cbReadOnlySynch:
-                if (data->reason == cbReadWriteSynch) region = kirimasim::kernel::Region::PostNba;
-                if (data->reason == cbReadOnlySynch) region = kirimasim::kernel::Region::Postponed;
-                ticks = h.delay(data->time, cb->target.unit);
+                region = *Host::callbackRegion(data->reason);
+                ticks = h.callbackDelay(data->reason, data->time, cb->target.unit);
                 if (!ticks) return vpiHandle{};
-                if (h.context.scheduler().inPostponed() && *ticks == 0) {
-                    h.fail("same-slot VPI callback from read-only region");
-                    return vpiHandle{};
-                }
                 break;
             default: h.fail("unsupported VPI callback reason"); return vpiHandle{};
         }

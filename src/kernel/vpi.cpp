@@ -186,7 +186,7 @@ bool Vpi::Impl::write(const VpiObjectInfo& target, const VpiValue& value, int fl
         return false;
     }
     if (context.scheduler().inPostponed()) {
-        runtimeFailure("VPI write in the read-only region", &target);
+        fail("VPI write in the read-only region");
         return false;
     }
     const auto& binding = target.binding;
@@ -464,15 +464,10 @@ void Vpi::beginRuntime() {
         auto& cb = *h.callbacks[i];
         if (!cb.live) continue;
         if (cb.globalTime) cb.target.unit = h.precision;
-        Region region = Region::PreActive;
-        switch (cb.data.reason) {
-            case cbAfterDelay: break;
-            case cbReadWriteSynch: region = Region::PostNba; break;
-            case cbReadOnlySynch: region = Region::Postponed; break;
-            default: continue;
-        }
-        const auto ticks = h.delay(&cb.time, cb.target.unit);
-        if (ticks) context_.scheduler().vpiSchedule(region, i, cb.generation, *ticks);
+        const auto region = Impl::callbackRegion(cb.data.reason);
+        if (!region) continue;
+        const auto ticks = h.callbackDelay(cb.data.reason, &cb.time, cb.target.unit);
+        if (ticks) context_.scheduler().vpiSchedule(*region, i, cb.generation, *ticks);
     }
 }
 void Vpi::start() {
@@ -598,6 +593,9 @@ void Vpi::Impl::invoke(Callback& cb) {
         data.value = &value;
     }
     Entry entry(context);
+    // A start-of-time-slot callback may ask for another in its own region.
+    const int starting = data.reason == cbAtStartOfSimTime ? 1 : 0;
+    startCallbacks += starting;
     try {
         context.scheduler().raceEvent(RaceKind::Callback, cb.ordinal,
                                       static_cast<std::uint32_t>(data.reason),
@@ -606,5 +604,6 @@ void Vpi::Impl::invoke(Callback& cb) {
     } catch (...) {
         runtimeFailure("exception from VPI callback", &cb.target);
     }
+    startCallbacks -= starting;
 }
 }  // namespace kirimasim::kernel

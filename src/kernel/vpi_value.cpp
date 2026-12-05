@@ -223,4 +223,42 @@ std::optional<std::uint64_t> Vpi::Impl::delay(p_vpi_time time, int unit) {
     }
     return static_cast<std::uint64_t>(rounded);
 }
+// The region of each time callback (VPI_SPEC.md, "Time callbacks in every
+// region"; IEEE 1800-2023 4.4 and 38.36.2).
+std::optional<Region> Vpi::Impl::callbackRegion(int reason) noexcept {
+    switch (reason) {
+        case cbAfterDelay:
+        case cbAtStartOfSimTime: return Region::PreActive;
+        case cbNBASynch: return Region::PreNba;
+        case cbReadWriteSynch: return Region::PostNba;
+        case cbAtEndOfSimTime: return Region::PrePostponed;
+        case cbReadOnlySynch: return Region::Postponed;
+        default: return std::nullopt;
+    }
+}
+// The delay from now of a time callback, or nothing with the reason set.
+// Start and end of a time slot take an absolute time, the others a delay;
+// the one place that decides which callbacks can no longer run.
+std::optional<std::uint64_t> Vpi::Impl::callbackDelay(int reason, p_vpi_time time, int unit) {
+    auto ticks = delay(time, unit);
+    if (!ticks) return std::nullopt;
+    const auto& scheduler = context.scheduler();
+    if (reason == cbAtStartOfSimTime || reason == cbAtEndOfSimTime) {
+        if (*ticks < scheduler.time()) {
+            fail("VPI callback time earlier than the current time");
+            return std::nullopt;
+        }
+        *ticks -= scheduler.time();
+    }
+    if (*ticks != 0) return ticks;
+    if (scheduler.inPostponed()) {
+        fail("same-slot VPI callback from read-only region");
+        return std::nullopt;
+    }
+    if (reason == cbAtStartOfSimTime && scheduler.slotBegun() && startCallbacks == 0) {
+        fail("start-of-time-slot VPI callback after the time slot began");
+        return std::nullopt;
+    }
+    return ticks;
+}
 }  // namespace kirimasim::kernel

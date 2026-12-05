@@ -28,10 +28,12 @@
 - 19.3 と 19.7 から 19.9 の covergroup のサンプリング、引数、オプション：任意のイベント制御（エッジ、`iff`、`or`、名前付きイベント、クロッキングブロック）のサンプリングのイベントを、起きた瞬間に採取します。`input` と `ref` のコンストラクタ引数を、ビン、オプション、coverpoint、ガードが読み、ビンは構築ごとに配置します。点とクロスの `start()`・`stop()`、`set_inst_name()`、インスタンスと型のオプション（設計から読み書きでき、照会とカバレッジのファイルが使います）、`detect_overlap` の警告、`cross_retain_auto_bins` を扱います。20 通りの行列がサンプリングとオプションをモデルと突き合わせ、不正な 48 の宣言は構築の有無にかかわらず拒否します（ASSERTION_COVERAGE_SPEC、UNSPECIFIED_BEHAVIOR L15、L16）。
 - 19.9 と 16.14.3 のカバレッジの結果：実行の中で構築した covergroup 宣言全体のカバレッジを型の重みで重み付けして返す `$get_coverage()`、`--coverage` がないときにカバレッジのファイルに名前を付ける `$set_coverage_db_name()`、並行の `cover property` と `cover sequence` の試行・成功・空成功・マッチの数を、カバレッジのファイルの新しい配列 `directives` に書くこと（`tools/merge_coverage.py` が足し合わせます）。112 通りの行列が `$get_coverage` をモデルと突き合わせます（ASSERTION_COVERAGE_SPEC、SYSTEM_TASKS 15、UNSPECIFIED_BEHAVIOR L17）。
 - VPI：`vpi_release_handle`、最上位のインスタンスとスコープの変数の反復、値の `vpiInstance`（`sv_vpi_user.h`）、モジュールと generate ブロックのエラボレーション後のパラメータ、null のハンドルでの時刻の問い合わせ（設計のいちばん細かい精度を返す）。`tools/run_cocotb_checks.py` は、cocotb 2.1.0 の下での実行を Icarus Verilog 13.0 と比べます（VPI_SPEC）。
+- すべての領域の VPI の時刻のコールバック：絶対時刻の `cbAtStartOfSimTime`（Pre-Active）と `cbAtEndOfSimTime`（Pre-Postponed）、遅延の後の `cbNBASynch`（Pre-NBA）。過去の時刻や、始まったタイムスロットへの開始のコールバック（そのようなコールバックの中からを除く）は、理由とともに拒みます。アンパック配列の要素への `cbValueChange` は、その要素についてだけ呼ばれます。`vpi_control(vpiStop)` は `$stop` と同じく `--stop` に従います。259 通りの行列が、領域のモデルと比べて確かめます（VPI_SPEC、P5.6 スライス 1）。
 - 8 ビットまでの整数と列挙型のクラスのプロパティの `randc`：各回は、その周期でまだ取っていない値のうち制約が許すものから一様に選び、残りがなければ新しい周期を始めます（18.4.2、RANDOMIZE_SPEC）。
 
 ### 変更
 
+- VPI：タイムスロットの読み出し専用の部分での設計のオブジェクトへの `vpi_put_value` は、`vpi_chk_error` が返す理由とともに失敗し、実行は続くようになりました。これまでは実行時エラーで実行を終えていました（VPI_SPEC、UNSPECIFIED_BEHAVIOR A13）。
 - 名前付きの制約ブロックの `solve ... before` は、そのブロックが有効な間だけ、その場の制約のものはその呼び出しにだけ効きます。循環する順序はエラーです。slang の `constraint-solve-cycle` の診断は既定でエラーになり、オブジェクトの有効な制約とその場の制約で初めてできる循環は、値も乱数の消費も確定する前の、呼び出しでの設計のエラーです（18.5.9、18.9、RANDOMIZE_SPEC）。
 
 ## [0.4.1] - 2026-12-04

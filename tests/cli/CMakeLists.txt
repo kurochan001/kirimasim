@@ -447,6 +447,11 @@ add_test(NAME cli/vpi_next_time
         --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
 set_tests_properties(cli/vpi_next_time PROPERTIES LABELS Cli TIMEOUT 180)
 
+add_test(NAME cli/vpi_time_callbacks
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_time_callback_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
+set_tests_properties(cli/vpi_time_callbacks PROPERTIES LABELS Cli TIMEOUT 600)
+
 add_test(NAME cli/vpi_net
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_net_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>
