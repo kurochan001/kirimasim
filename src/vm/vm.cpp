@@ -8612,9 +8612,10 @@ private:
             paths.reserve(d_.modulePaths.size());
             for (const auto& path : d_.modulePaths) {
                 const auto& source = path.source;
-                const auto edge = path.edge == sir::Edge::Pos   ? kernel::ModulePathEdge::Pos
-                                  : path.edge == sir::Edge::Neg ? kernel::ModulePathEdge::Neg
-                                                                : kernel::ModulePathEdge::Any;
+                const auto edge = path.edge == sir::Edge::Pos    ? kernel::ModulePathEdge::Pos
+                                  : path.edge == sir::Edge::Neg  ? kernel::ModulePathEdge::Neg
+                                  : path.edge == sir::Edge::Both ? kernel::ModulePathEdge::Both
+                                                                 : kernel::ModulePathEdge::Any;
                 kernel::ModulePathSpec spec{
                     {kernelSlot(source.slot), source.firstElem, source.lsb, 1},
                     path.origin.index(),

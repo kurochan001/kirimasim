@@ -215,9 +215,9 @@ struct Val {
 class Lowerer {
 public:
     Lowerer(const slang::SourceManager& sm, slang::analysis::AnalysisManager& analysis,
-            int precision, bool condX = false, bool initValues = false)
+            int precision, bool condX = false, bool initValues = false, bool timingChecks = true)
         : sm_(sm), analysis_(analysis), precision_(precision), condX_(condX),
-          initValues_(initValues) {}
+          initValues_(initValues), timingChecks_(timingChecks) {}
 
     void lower(const ast::RootSymbol& root);
     void preservePortSlots();
@@ -1529,6 +1529,8 @@ private:
     int precision_;
     bool condX_;
     bool initValues_;
+    /// --timing-checks (CLI.md 2.2): until P6 M3, `on` reports each check.
+    bool timingChecks_;
     /// The stack of the thread front runs on, read when front starts;
     /// each step of the recursion over the syntax checks what is left
     /// (RUNTIME_ABI.md 5; checkStack).
@@ -1700,6 +1702,21 @@ private:
     sir::SubroutineId modulePathCondition(const ast::Expression&, slang::SourceLocation);
     void checkModulePathDrivers();
     void finishModulePaths();
+    /// A terminal named in a timing check: a net or variable, whole or
+    /// with a constant select. kind 0 is whole, 1 a bit, 2 a range, 3 an
+    /// indexed range up and 4 one down.
+    struct TerminalKey {
+        const ast::Symbol* symbol = nullptr;
+        std::int64_t left = 0, right = 0;
+        int kind = 0;
+        auto operator<=>(const TerminalKey&) const = default;
+    };
+    std::optional<TerminalKey> terminalKey(const ast::Expression& e);
+    /// The delayed signal of each copy made so far, and its original.
+    std::map<TerminalKey, TerminalKey> delayedCopies_;
+    /// The delayed signals of $setuphold and $recrem as zero-delay copies
+    /// of their originals, one per pair (31.9.4, UNSPECIFIED_BEHAVIOR O7).
+    void lowerDelayedSignals(const ast::SpecifyBlockSymbol& block, const std::string& prefix);
     void addStrengthSideValidity(sir::ProcessId process, sir::SlotId driver);
     /// The type-table rows of the UDP tables made so far.
     std::map<const ast::PrimitiveSymbol*, sir::TypeId> udpTables_;

@@ -239,6 +239,7 @@ locate the responsible stage.
 | `--bounds-check=off\|warn` | `off` | Instrument invalid packed selections and fixed unpacked-array indices |
 | `--cond-x=off\|warn\|error` | `off` | Instrument X/Z in runtime `if` / `?:` conditions and `case` selectors |
 | `--report-pulses` | Off | Report pending transitions removed by inertial delays as positioned notes |
+| `--timing-checks=on\|off` | `on` | `off` runs without timing checks: none is evaluated, no notifier is written, and the delayed signals of `$setuphold` and `$recrem` follow their originals. Until the checks are implemented, `on` reports each timing check as unsupported. See [CLI section 2.2](spec/CLI.md) |
 | `-sv_root directory`, `-sv_lib stem`, `-sv_liblist file` | Current directory, no libraries | Load DPI-C shared libraries for simulation. Use extensionless library names. Bootstrap lists take precedence over direct entries. See [CLI section 2.2](spec/CLI.md#dpi-c-shared-libraries). |
 | `--vpi=<file>` | Off | Load explicit shared-library paths in order; repeatable. See the [first subset](notes/vpi-execution.md) |
 | `--dump-sir` | Off | Print verified SIR text to stdout instead of simulating |
@@ -445,8 +446,14 @@ through static bit/part/concat mappings, including fixed-array elements
 Broader port/alias/force forms, charge storage, unconnected UDP ports and
 the remaining specify paths/timing checks stay limited or unsupported.
 [Scalar paths](notes/specify-execution.md), including [simple `if`/`ifnone`](notes/specify-state-execution.md),
-execute through the shared scheduler. Vector/conditional edge-sensitive/passive paths,
-explicit pulse controls, SDF and timing checks remain work. The dense 33-input UDP probe passes with [slang `e81bcd25`](notes/slang-e81bcd25-update.md).
+execute through the shared scheduler, and so do edge-sensitive paths with a condition,
+an `ifnone` beside them, and the `edge` keyword ([P6 M1a](notes/p6-checks-off-execution.md)).
+An `ifnone` beside an unconditional simple path for the same input and output is an
+error (IEEE 1800-2023 30.4.4.4). Path conditions written with `===` or `!==`, as in
+the GF180 cell models, are outside Table 30-1; `-Wno-error=specify-condition-expr`
+accepts them. Timing checks run only with `--timing-checks=off`, which turns them
+off and keeps their delayed signals as copies (31.9.4). Vector/passive paths,
+explicit pulse controls, SDF and the timing checks themselves remain work. The dense 33-input UDP probe passes with [slang `e81bcd25`](notes/slang-e81bcd25-update.md).
 
 ## System tasks, functions and methods
 

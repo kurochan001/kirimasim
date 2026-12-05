@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-No changes yet.
+- `--timing-checks=on|off` (CLI.md 2.2): `off` runs designs with timing checks without evaluating them, and drives the delayed signals of `$setuphold` and `$recrem` as copies of their originals (IEEE 1800-2023 31.9.4), so that cell libraries such as IHP sg13g2 run. `on`, the default, reports each timing check as unsupported until the checks are implemented.
+- Module paths: edge-sensitive paths with a condition, an `ifnone` beside them, and the `edge` keyword run on both tiers (30.4.3, 30.4.4.3, 30.4.4.4). An `ifnone` beside an unconditional simple path for the same input and output is now reported as the error that 30.4.4.4 makes it, not as unsupported.
 
 ## [0.5.0] - 2026-12-05
 

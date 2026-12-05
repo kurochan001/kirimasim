@@ -65,7 +65,7 @@ StrengthError Scheduler::configureModulePaths(std::span<const ModulePathSpec> pa
                 at.lsb >= layout.width)
                 return StrengthError::InvalidTarget;
             if (path.edge != ModulePathEdge::Any && path.edge != ModulePathEdge::Pos &&
-                path.edge != ModulePathEdge::Neg)
+                path.edge != ModulePathEdge::Neg && path.edge != ModulePathEdge::Both)
                 return StrengthError::InvalidValue;
             if (path.enable != ModulePathEnable::Always &&
                 path.enable != ModulePathEnable::Condition &&
@@ -79,7 +79,10 @@ StrengthError Scheduler::configureModulePaths(std::span<const ModulePathSpec> pa
                     path.group != kNoModulePathCondition)
                     return StrengthError::InvalidTarget;
             } else {
-                if (path.edge != ModulePathEdge::Any || path.group == kNoModulePathCondition)
+                // A conditional path may be edge-sensitive (30.4.4.3); the
+                // fallback is a simple path (30.4.4.4).
+                if ((path.enable == ModulePathEnable::IfNone && path.edge != ModulePathEdge::Any) ||
+                    path.group == kNoModulePathCondition)
                     return StrengthError::InvalidTarget;
                 if (path.sourceIdentity == kNoModulePathCondition)
                     return StrengthError::InvalidTarget;
@@ -144,9 +147,10 @@ StrengthError Scheduler::configureModulePaths(std::span<const ModulePathSpec> pa
                 if (samePair && !samePhysical) return StrengthError::InvalidTarget;
                 const bool legacySamePair =
                     samePhysical && other.spec.sourceIdentity == kNoModulePathCondition;
+                // 30.4.4.4: the paths that correspond to a fallback are
+                // conditional, simple or edge-sensitive.
                 if ((samePair || legacySamePair) && path.spec.enable == ModulePathEnable::IfNone &&
-                    (other.spec.enable == ModulePathEnable::Always ||
-                     other.spec.edge != ModulePathEdge::Any))
+                    other.spec.enable == ModulePathEnable::Always)
                     return StrengthError::InvalidTarget;
             }
         }
@@ -202,9 +206,14 @@ void Scheduler::captureModulePathSources(SlotId slot, std::uint32_t elem, std::u
         const auto to = logicOf((now[word] >> bit) & 1U, (now[word + 1] >> bit) & 1U);
         if (from == to) continue;
         path.time = time_;
-        path.eligible =
-            path.spec.edge == ModulePathEdge::Any ||
-            (path.spec.edge == ModulePathEdge::Pos ? isPosedge(from, to) : isNegedge(from, to));
+        switch (path.spec.edge) {
+            case ModulePathEdge::Any: path.eligible = true; break;
+            case ModulePathEdge::Pos: path.eligible = isPosedge(from, to); break;
+            case ModulePathEdge::Neg: path.eligible = isNegedge(from, to); break;
+            case ModulePathEdge::Both:
+                path.eligible = isPosedge(from, to) || isNegedge(from, to);
+                break;
+        }
     }
 }
 

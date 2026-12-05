@@ -134,7 +134,8 @@ std::vector<VerifyError> verifyModulePaths(const Design& d) {
         if (path.instance.index() >= d.instances.size() ||
             d.instance(path.instance).kind != InstanceKind::Module)
             bad("module path needs a module instance");
-        if (path.edge != Edge::Any && path.edge != Edge::Pos && path.edge != Edge::Neg)
+        if (path.edge != Edge::Any && path.edge != Edge::Pos && path.edge != Edge::Neg &&
+            path.edge != Edge::Both)
             bad("invalid module-path edge");
         if (!seen.emplace(path.origin, path.source.slot, path.source.firstElem, path.source.lsb,
                           path.edge, path.enable, path.condition, path.sourceDeclaration,
@@ -168,8 +169,11 @@ std::vector<VerifyError> verifyModulePaths(const Design& d) {
             if (path.condition != kNone || path.group != UINT32_MAX)
                 bad("unconditional path has condition/group metadata");
         } else {
-            if (path.edge != Edge::Any || path.group == UINT32_MAX)
-                bad("conditional/fallback path needs a simple path and group");
+            // A conditional path may be edge-sensitive (30.4.4.3); the
+            // fallback is a simple path (30.4.4.4).
+            if (path.group == UINT32_MAX) bad("conditional/fallback path needs a group");
+            if (path.enable == ModulePathEnable::IfNone && path.edge != Edge::Any)
+                bad("fallback path needs a simple path");
             if (path.sourceDeclaration == kNone)
                 bad("conditional/fallback path needs local declaration identities");
             if (path.enable == ModulePathEnable::Condition) {
@@ -189,8 +193,8 @@ std::vector<VerifyError> verifyModulePaths(const Design& d) {
                     other.sourceDeclaration == kNone && other.instance == path.instance &&
                     other.origin == path.origin && other.source == path.source;
                 if ((samePair || legacySamePair) && path.enable == ModulePathEnable::IfNone &&
-                    (other.enable == ModulePathEnable::Always || other.edge != Edge::Any))
-                    bad("fallback overlaps an unconditional or edge-sensitive path");
+                    other.enable == ModulePathEnable::Always)
+                    bad("fallback overlaps an unconditional path");
             }
         }
         if (!scalar(path.source) || !scalar(path.destination) || !scalar(path.functional)) {

@@ -3,6 +3,7 @@
 
 // Typed, scalar first bridge of the approved specify contract §§1–8.
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <optional>
 #include <type_traits>
@@ -130,6 +131,34 @@ void Lowerer::prescanModulePaths(const ast::InstanceSymbol& instance, sir::Insta
             specifyBlocks_.emplace_back(&member.as<ast::SpecifyBlockSymbol>(), id);
 }
 
+std::optional<Lowerer::TerminalKey> Lowerer::terminalKey(const ast::Expression& e) {
+    const auto integer = [&](const ast::Expression& x) -> std::optional<std::int64_t> {
+        const auto cv = constantValue(x);
+        if (!cv || !cv->isInteger() || cv->integer().hasUnknown()) return std::nullopt;
+        return cv->integer().as<std::int64_t>();
+    };
+    if (const auto* symbol = namedSymbol(e)) return TerminalKey{symbol, 0, 0, 0};
+    if (e.kind == ast::ExpressionKind::ElementSelect) {
+        const auto& select = e.as<ast::ElementSelectExpression>();
+        const auto* symbol = namedSymbol(select.value());
+        const auto index = integer(select.selector());
+        if (symbol == nullptr || !index) return std::nullopt;
+        return TerminalKey{symbol, *index, *index, 1};
+    }
+    if (e.kind == ast::ExpressionKind::RangeSelect) {
+        const auto& select = e.as<ast::RangeSelectExpression>();
+        const auto* symbol = namedSymbol(select.value());
+        const auto left = integer(select.left()), right = integer(select.right());
+        if (symbol == nullptr || !left || !right) return std::nullopt;
+        const auto kind = select.getSelectionKind();
+        return TerminalKey{symbol, *left, *right,
+                           kind == ast::RangeSelectionKind::Simple      ? 2
+                           : kind == ast::RangeSelectionKind::IndexedUp ? 3
+                                                                        : 4};
+    }
+    return std::nullopt;
+}
+
 void Lowerer::prepareModulePaths() {
     const auto savedInstance = instance_;
     const auto savedScale = b_.scale;
@@ -144,8 +173,22 @@ void Lowerer::prepareModulePaths() {
                 !member.as<ast::SpecparamSymbol>().isPathPulse &&
                 !member.name.starts_with("PATHPULSE$"))
                 continue;
+            if (member.kind == ast::SymbolKind::SystemTimingCheck) {
+                // With --timing-checks=off no check is evaluated and no
+                // notifier written (31.9.4); its delayed signals are still
+                // copies (lowerDelayedSignals). Checks run from P6 M3.
+                if (timingChecks_) {
+                    std::string name{
+                        ast::toString(member.as<ast::SystemTimingCheckSymbol>().timingCheckKind)};
+                    std::ranges::transform(name, name.begin(), [](unsigned char c) {
+                        return static_cast<char>(std::tolower(c));
+                    });
+                    report(member.location, "timing check $" + name + " with --timing-checks=on");
+                }
+                continue;
+            }
             if (member.kind != ast::SymbolKind::TimingPath) {
-                report(member.location, "specify pulse control or timing check");
+                report(member.location, "specify pulse control");
                 continue;
             }
             const auto& path = member.as<ast::TimingPathSymbol>();
@@ -156,9 +199,11 @@ void Lowerer::prepareModulePaths() {
                 const auto enable = condition != nullptr    ? sir::ModulePathEnable::Condition
                                     : path.isStateDependent ? sir::ModulePathEnable::IfNone
                                                             : sir::ModulePathEnable::Always;
-                if (enable != sir::ModulePathEnable::Always &&
+                // A conditional path may be edge-sensitive (30.4.4.3); slang
+                // rejects an edge-sensitive ifnone (30.4.4.4).
+                if (enable == sir::ModulePathEnable::IfNone &&
                     path.edgeIdentifier != ast::EdgeKind::None)
-                    unsupported(path.location, "edge-sensitive state-dependent specify path");
+                    unsupported(path.location, "edge-sensitive ifnone specify path");
                 const auto terminal = [&](const ast::Expression& expr, bool output) {
                     const auto* symbol = namedSymbol(expr);
                     if (expr.kind != ast::ExpressionKind::NamedValue || symbol == nullptr ||
@@ -219,6 +264,8 @@ void Lowerer::prepareModulePaths() {
                     edge = sir::Edge::Pos;
                 else if (path.edgeIdentifier == ast::EdgeKind::NegEdge)
                     edge = sir::Edge::Neg;
+                else if (path.edgeIdentifier == ast::EdgeKind::BothEdges)
+                    edge = sir::Edge::Both;  // posedge or negedge (30.4.3, 9.4.2)
                 else if (path.edgeIdentifier != ast::EdgeKind::None)
                     unsupported(path.location, "specify path edge qualifier");
                 // getEdgeSourceExpr and polarity are annotations. Do not
@@ -339,15 +386,25 @@ void Lowerer::finishModulePaths() {
                            other.destinationDeclaration == row.destinationDeclaration;
                 }))
                 unsupported(at, "duplicate scalar specify path binding");
-            if (std::ranges::any_of(modulePaths_, [&](const auto& other) {
-                    return row.enable == sir::ModulePathEnable::IfNone &&
-                           other.row.instance == row.instance &&
-                           other.row.sourceDeclaration == row.sourceDeclaration &&
-                           other.row.destinationDeclaration == row.destinationDeclaration &&
-                           (other.row.enable == sir::ModulePathEnable::Always ||
-                            other.row.edge != sir::Edge::Any);
-                }))
-                unsupported(at, "specify fallback with an unconditional or edge-sensitive path");
+            // 30.4.4.4: the paths that correspond to ifnone are conditional,
+            // simple or edge-sensitive. An unconditional simple path beside
+            // it is illegal; an unconditional edge-sensitive one has no
+            // reading decided yet.
+            const auto unconditional = [&](bool edgeSensitive) {
+                return row.enable == sir::ModulePathEnable::IfNone &&
+                       std::ranges::any_of(modulePaths_, [&](const auto& other) {
+                           return other.row.instance == row.instance &&
+                                  other.row.sourceDeclaration == row.sourceDeclaration &&
+                                  other.row.destinationDeclaration == row.destinationDeclaration &&
+                                  other.row.enable == sir::ModulePathEnable::Always &&
+                                  (other.row.edge != sir::Edge::Any) == edgeSensitive;
+                       });
+            };
+            if (unconditional(false))
+                declarationError(at, "ifnone path with an unconditional simple path for the same "
+                                     "input and output (IEEE 1800-2023 30.4.4.4)");
+            if (unconditional(true))
+                unsupported(at, "specify ifnone path beside an unconditional edge-sensitive path");
             design_.modulePaths.push_back(row);
         } catch (const Unsupported&) {
             continue;

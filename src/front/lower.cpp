@@ -2096,8 +2096,9 @@ void Lowerer::lowerScope(const ast::Scope& scope, const std::string& prefix) {
                 continue;
             case ast::SymbolKind::SpecifyBlock: {
                 // Static paths were captured before ports and private
-                // functional drivers were rewritten. An unsupported block
-                // has already stopped lowering as a whole.
+                // functional drivers were rewritten (prepareModulePaths).
+                // The delayed signals of the timing checks are driven here.
+                lowerDelayedSignals(member.as<ast::SpecifyBlockSymbol>(), prefix);
                 continue;
             }
             case ast::SymbolKind::Instance: {
@@ -2989,6 +2990,54 @@ void Lowerer::lowerCont(const std::string& name, slang::SourceLocation sl,
     triggerOnReads(sl);
 }
 
+void Lowerer::lowerDelayedSignals(const ast::SpecifyBlockSymbol& block, const std::string& prefix) {
+    // 31.9.4: without negative limits (P6 M4), and with the checks off, the
+    // delayed reference and data signals are copies of the originals. The
+    // copy is a continuous assignment with no delay and strong strength
+    // (UNSPECIFIED_BEHAVIOR O7), made once for each pair: 31.9.1 gives a
+    // signal one delayed signal, which several checks may name.
+    for (const auto& member : block.members()) {
+        if (member.kind != ast::SymbolKind::SystemTimingCheck) continue;
+        const auto& check = member.as<ast::SystemTimingCheckSymbol>();
+        if (check.timingCheckKind != ast::SystemTimingCheckKind::SetupHold &&
+            check.timingCheckKind != ast::SystemTimingCheckKind::RecRem)
+            continue;
+        // The delayed reference and data are the 8th and 9th arguments, of
+        // the 1st and 2nd (31.3.3, 31.4.3).
+        const auto args = check.getArguments();
+        for (std::size_t i = 7; i < 9 && i < args.size(); ++i) {
+            const ast::Expression* delayed = args[i].expr;
+            const ast::Expression* original = args[i - 7].expr;
+            if (delayed == nullptr || original == nullptr) continue;  // M4 makes these
+            // slang binds the delayed signal as an output argument.
+            if (delayed->kind == ast::ExpressionKind::Assignment)
+                delayed = &delayed->as<ast::AssignmentExpression>().left();
+            const auto sl = delayed->sourceRange.start();
+            try {
+                const auto to = terminalKey(*delayed), from = terminalKey(*original);
+                if (!to || !from)
+                    unsupported(sl, "delayed timing-check signal other than a signal or a "
+                                    "constant select of one");
+                if (to->symbol->kind != ast::SymbolKind::Net)
+                    unsupported(sl, "delayed timing-check signal that is not a net");
+                const auto [at, inserted] = delayedCopies_.try_emplace(*to, *from);
+                if (!inserted) {
+                    if (at->second != *from)
+                        unsupported(sl, "delayed timing-check signal named for two signals");
+                    continue;  // the copy of this pair is made
+                }
+                lowerCont(processName(prefix, "assign"), sl, check, [&] {
+                    const Place target = placeOf(*delayed, sl);
+                    const sir::Type t = typeOf(*delayed->type, sl);
+                    storePlace(target, coerce(lowerExpr(*original), t, sl), false, sl);
+                });
+            } catch (const Unsupported&) {
+                continue;  // reported
+            }
+        }
+    }
+}
+
 void Lowerer::clockingNetDriver(const ast::ClockingBlockSymbol& block,
                                 const ast::Expression& target, sir::SlotId implicit,
                                 std::uint32_t width, slang::SourceLocation sl) {
@@ -3400,7 +3449,7 @@ CompileResult compile(std::span<const std::string> args, const CompileOptions& o
     if (result.numErrors != 0) return result;
 
     Lowerer lowerer(*compilation->getSourceManager(), *analysis, globalPrecision(*compilation),
-                    options.condX, options.initValues);
+                    options.condX, options.initValues, options.timingChecks);
     lowerer.setForeignRoutines(options.foreignRoutines, options.foreignEnabled);
     try {
         lowerer.lower(compilation->getRoot());

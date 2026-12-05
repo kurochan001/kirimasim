@@ -603,9 +603,10 @@ std::string toText(const Design& d) {
                " functional=" + slotRef(path.functional) + " writer=@" +
                std::to_string(path.functionalOwner.index()) + " origin=!d" +
                std::to_string(path.origin.index()) + " edge=" +
-               (path.edge == Edge::Pos   ? "pos"
-                : path.edge == Edge::Neg ? "neg"
-                                         : "any") +
+               (path.edge == Edge::Pos    ? "pos"
+                : path.edge == Edge::Neg  ? "neg"
+                : path.edge == Edge::Both ? "both"
+                                          : "any") +
                " delays=[";
         for (std::size_t k = 0; k < path.delays.size(); ++k) {
             if (k != 0) out += ',';

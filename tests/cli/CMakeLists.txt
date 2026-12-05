@@ -65,6 +65,13 @@ add_test(NAME cli/specify_state
             --fst-reader $<TARGET_FILE:kirimasim_fst_dependency>)
 set_tests_properties(cli/specify_state PROPERTIES LABELS Cli)
 
+# P6 M1a and M3a (approved 2026-12-05): conditional edge-sensitive paths,
+# ifnone, --timing-checks and the delayed signals, on the VM and native.
+add_test(NAME cli/specify_p6
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_specify_p6_tests.py
+            --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/specify_p6 PROPERTIES LABELS Cli TIMEOUT 600)
+
 add_test(NAME cli/relaxed_warnings
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_relaxed_warning_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>)

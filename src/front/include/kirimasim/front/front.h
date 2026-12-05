@@ -76,6 +76,10 @@ struct CompileOptions {
     /// Mark source-default storage and declarations for --init-values.
     bool initValues = false;
     bool preservePorts = false;
+    /// --timing-checks (CLI.md 2.2). Off: no timing check is evaluated, and
+    /// the delayed signals are copies (31.9.4). On: until P6 M3, each check
+    /// is reported as not implemented yet.
+    bool timingChecks = true;
 };
 /// Parses and elaborates with slang, then lowers the design to SIR and runs
 /// the verifier. `args` are slang command-line arguments: files and options

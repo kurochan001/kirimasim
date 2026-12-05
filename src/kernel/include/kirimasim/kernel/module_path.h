@@ -23,7 +23,8 @@ std::optional<ModulePathDelays> modulePathDelays(std::span<const std::uint64_t> 
 std::optional<std::uint64_t> modulePathDelay(const ModulePathDelays& delays, unsigned from,
                                              unsigned to) noexcept;
 
-enum class ModulePathEdge : std::uint8_t { Any, Pos, Neg };
+/// Any change, posedge, negedge, or `edge` (either of the two, 9.4.2).
+enum class ModulePathEdge : std::uint8_t { Any, Pos, Neg, Both };
 enum class ModulePathEnable : std::uint8_t { Always, Condition, IfNone };
 inline constexpr std::uint32_t kNoModulePathCondition = UINT32_MAX;
 /// A static read-only evaluator; false propagates an existing execution error.

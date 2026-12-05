@@ -222,6 +222,7 @@ X以外を選ぶと版の行の直後に[規定の注記](spec/CLI.ja.md#4-kirim
 | `--bounds-check=off\|warn` | `off` | 不正なpacked選択と固定unpacked配列の添字を実行時に検査 |
 | `--cond-x=off\|warn\|error` | `off` | 実行時の`if`・`?:`条件と`case`選択式に含むX/Zを検査 |
 | `--report-pulses` | 無効 | 慣性遅延が取り消した保留中の変化をソース位置付きの注記として報告 |
+| `--timing-checks=on\|off` | `on` | `off` はタイミングチェックなしで実行する。チェックを評価せず、通知変数も書かず、`$setuphold` と `$recrem` の遅延信号は元の信号に従う。チェックを実装するまでは、`on` ではタイミングチェックを未対応として報告する。[CLI 2.2 節](spec/CLI.ja.md) |
 | `-sv_root directory`・`-sv_lib stem`・`-sv_liblist file` | 作業ディレクトリ、ライブラリ指定なし | シミュレーション用の DPI-C 共有ライブラリを読む。ライブラリ名の拡張子は省略する。リスト内の項目を直接指定した項目より先に読む。[CLI 2.2 節](spec/CLI.ja.md#dpi-c-の共有ライブラリ) |
 | `--vpi=<file>` | 無効 | 共有ライブラリを明示パスで指定順に読む。繰返し可能。[最初の範囲](notes/vpi-execution.ja.md) |
 | `--dump-sir` | 無効 | シミュレーションの代わりに検証済みSIRを標準出力へ表示 |
@@ -410,7 +411,10 @@ levels、スコープかアサーションのラベルのリストで選びま�
 （[範囲](notes/array-element-port-execution.ja.md)）。より広いport・alias・force、電荷保持、UDPの未接続ポート、
 残るspecifyパス・タイミングチェックは、制限付きまたは未対応です。
 [スカラーパス](notes/specify-execution.ja.md)と[単純な`if`・`ifnone`](notes/specify-state-execution.ja.md)は
-共有スケジューラで実行します。vector・条件付きエッジ依存・受動path、明示的なpulse control、SDF、timing checkは残作業です。密な33入力UDPのプローブは[固定版slang `e81bcd25`](notes/slang-e81bcd25-update.ja.md)で通っています。
+共有スケジューラで実行します。条件付きのエッジ依存パス、それと並ぶ`ifnone`、`edge`キーワードも同じです（[P6 M1a](notes/p6-checks-off-execution.ja.md)）。
+同じ入力と出力の無条件の単純パスと並ぶ`ifnone`はエラーです（IEEE 1800-2023 30.4.4.4）。GF180のセルモデルのように`===`や`!==`で書いたパス条件は表30-1の外で、
+`-Wno-error=specify-condition-expr`で受け付けます。タイミングチェックは`--timing-checks=off`のときだけ実行でき、チェックを止め、遅延信号を元の信号の写しにします（31.9.4）。
+vector・受動path、明示的なpulse control、SDF、タイミングチェックそのものは残作業です。密な33入力UDPのプローブは[固定版slang `e81bcd25`](notes/slang-e81bcd25-update.ja.md)で通っています。
 
 ## システムタスク・関数・メソッド
 

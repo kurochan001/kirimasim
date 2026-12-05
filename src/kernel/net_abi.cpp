@@ -125,7 +125,7 @@ U32 paths(kirima_context* c, const kirima_path* src, U32 n, kirima_path_evaluato
     std::vector<ModulePathSpec> values;
     values.reserve(n);
     for (const auto& p : std::span(src, n)) {
-        if (p.edge > KIRIMA_EDGE_NEG || p.enable > KIRIMA_PATH_IFNONE || (p.overflow_mask >> 12))
+        if (p.edge > KIRIMA_EDGE_BOTH || p.enable > KIRIMA_PATH_IFNONE || (p.overflow_mask >> 12))
             return KIRIMA_NET_VALUE;
         ModulePathSpec s;
         s.source = abi::bits(p.source);
