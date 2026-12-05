@@ -2,7 +2,7 @@
 
 [日本語](p6-timing-checks-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-05. Base `49fda527`. Status: **approved on 2026-12-05**, all six items of section 11. This is the specification proposal for M3 of the [P6 timing plan](p6-timing-plan.md). The amended order puts it after M3a and M1a ([record](p6-checks-off-execution.md)). The clauses are 31.2 to 31.8 of IEEE 1800-2023, with 31.9.4 and 9.4.2. They are paraphrased here, never quoted.
+Date: 2026-12-05. Base `49fda527`. Status: **approved on 2026-12-05**, all six items of section 11; section 4 amended the same day with the timestamp and timecheck conditions of 31.9.2. This is the specification proposal for M3 of the [P6 timing plan](p6-timing-plan.md). The amended order puts it after M3a and M1a ([record](p6-checks-off-execution.md)). The clauses are 31.2 to 31.8 of IEEE 1800-2023, with 31.9.4 and 9.4.2. They are paraphrased here, never quoted.
 
 ## 1. What it adds
 
@@ -133,6 +133,11 @@ ts is the time of the timestamp event, tc the time of the timecheck event, and L
     - For `!==`, this follows the clause and not the operator, so `x !== 1` does not enable.
   - With `==` and `!=`, an x or z on the signal enables it.
   - A disabled event records no timestamp and checks nothing (31.2). The exceptions are in section 3.2.
+- **The timestamp and timecheck conditions of `$setuphold` and `$recrem`** (31.9.2; amended 2026-12-05: the first version did not name them, and 126 of the 128 `$setuphold` of sky130 and all 22 of its `$recrem` have them).
+  - They are read as the conditions of 31.7.
+  - In each part, the event that comes first is the timestamp event and the other the timecheck event: with non-negative limits, data then reference for setup and removal, reference then data for hold and recovery. The timestamp condition enables the first, the timecheck condition the second.
+  - An event with its own `&&&` condition is enabled only when both enable it.
+  - With negative limits (M4), which event comes first follows the delayed signals.
 
 ## 5. Notifiers
 
