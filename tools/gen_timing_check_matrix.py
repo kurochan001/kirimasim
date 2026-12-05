@@ -2,10 +2,11 @@
 # Copyright (c) 2026 The kirimasim Authors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-"""Matrix of timing checks under --timing-checks (P6 M3a).
+"""Matrix of timing checks under --timing-checks (P6 M3a, M3).
 
 Approved 2026-12-05: docs/notes/p6-checks-off-proposal.md sections 2 to 4,
-CLI.md 2.2 (--timing-checks) and UNSPECIFIED_BEHAVIOR O7. The matrix is
+CLI.md 2.2 (--timing-checks) and UNSPECIFIED_BEHAVIOR O7; for the checks
+on, docs/notes/p6-timing-checks-proposal.md and O8 to O11. The matrix is
 check (all twelve of 31.3 and 31.4, with their optional forms) x delayed
 arguments (none, reference, data, both, with selects) x option (on, off).
 The runner runs each case on each tier.
@@ -14,13 +15,16 @@ The expected results come from the clauses, never from simulator output:
 with the checks off no check is evaluated and no notifier is written
 (31.9.4), so a notifier keeps its initial x; the delayed signals are
 copies of their originals (31.9.4), updated in the same time slot as a
-continuous assignment (O7). With the checks on, each check is a
-positioned error until P6 M3 evaluates them.
+continuous assignment (O7), with the checks on as well until P6 M4. With
+the checks on, each check runs, and its notifier toggles once for each
+violation that tools/timing_check_reference.py finds (31.6, O10).
 """
 
 import argparse
 import json
 from pathlib import Path
+
+import timing_check_reference as ref
 
 # Each check in one well-formed call, with a stimulus that violates it:
 # the notifier would be written if the check ran (31.6).
@@ -47,6 +51,46 @@ FORMS = {
     'mintypmax': '$hold(posedge clk, d, 2:4:6, notifier);',
     'no_notifier': '$setup(d, posedge clk, 4);',
 }
+
+
+# What each check of CHECKS and FORMS is to the reference: the kind, the
+# limits, and the signal and edges of each event (posedge, or None for any
+# change). The condition of 'condition' is true throughout.
+REFERENCE = {
+    'setup': ('setup', (4, 0), ('clk', ref.POSEDGE), ('d', None)),
+    'hold': ('hold', (4, 0), ('clk', ref.POSEDGE), ('d', None)),
+    'setuphold': ('setuphold', (4, 4), ('clk', ref.POSEDGE), ('d', None)),
+    'recovery': ('recovery', (4, 0), ('d', ref.POSEDGE), ('clk', ref.POSEDGE)),
+    'removal': ('removal', (4, 0), ('d', ref.POSEDGE), ('clk', ref.POSEDGE)),
+    'recrem': ('recrem', (4, 4), ('d', ref.POSEDGE), ('clk', ref.POSEDGE)),
+    'skew': ('skew', (0, 0), ('clk', ref.POSEDGE), ('d', ref.POSEDGE)),
+    'timeskew': ('timeskew', (0, 0), ('clk', ref.POSEDGE), ('d', ref.POSEDGE)),
+    'fullskew': ('fullskew', (0, 0), ('clk', ref.POSEDGE), ('d', ref.POSEDGE)),
+    'period': ('period', (50, 0), ('clk', ref.POSEDGE), None),
+    'width': ('width', (50, 0), ('clk', ref.POSEDGE), None),
+    'nochange': ('nochange', (0, 0), ('clk', ref.POSEDGE), ('d', None)),
+    'condition': ('setuphold', (4, 4), ('clk', ref.POSEDGE), ('d', None)),
+    'edge_control': ('width', (50, 0), ('clk', frozenset({'01', 'x1'})), None),
+    'specparam': ('setup', (4, 0), ('clk', ref.POSEDGE), ('d', None)),
+    'mintypmax': ('hold', (4, 0), ('clk', ref.POSEDGE), ('d', None)),
+    'no_notifier': ('setup', (4, 0), ('clk', ref.POSEDGE), ('d', None)),
+}
+# The stimulus of check_cell: each signal from x at time 0 (9.4.2).
+WAVES = {'clk': [(0, 'x', '0'), (21, '0', '1'), (23, '1', '0')],
+         'd': [(0, 'x', '0'), (20, '0', '1'), (22, '1', '0')]}
+
+
+def on_notifier(name):
+    """The notifier check_cell prints with the checks on."""
+    kind, limits, (ref_signal, ref_edges), data = REFERENCE[name]
+    check = {'kind': kind, 'limits': limits, 'ref_edges': ref_edges,
+             'data_edges': data[1] if data else None}
+    events = [(t, 'ref', a, b, True, '1') for t, a, b in WAVES[ref_signal]]
+    if data:
+        events += [(t, 'data', a, b, True, '1') for t, a, b in WAVES[data[0]]]
+    events.sort(key=lambda e: e[0])
+    found = ref.violations(check, events, end_time=53)
+    return 'x' if name == 'no_notifier' else ref.notifier_after('x', len(found))
 
 
 def check_cell(body):
@@ -139,12 +183,10 @@ def unsupported():
 def cases():
     for name, body in {**CHECKS, **FORMS}.items():
         source = check_cell(body)
-        stem = body.split('$', 1)[1].split('(', 1)[0]
         yield {'name': f'check_{name}_off', 'source': source, 'flags': ['--timing-checks=off'],
                'expected_stdout': 'q 0 notifier x\n'}
         yield {'name': f'check_{name}_on', 'source': source, 'flags': [],
-               'expected_stdout': '', 'expected_exit': 2,
-               'diagnostic': f'timing check ${stem} with --timing-checks=on'}
+               'expected_stdout': f'q 0 notifier {on_notifier(name)}\n'}
     for check in ('setuphold', 'recrem'):
         for delayed in DELAYED:
             source, reference, data = delayed_cell(check, delayed)
@@ -152,8 +194,7 @@ def cases():
                    'flags': ['--timing-checks=off'],
                    'expected_stdout': delayed_expected(reference, data)}
             yield {'name': f'delayed_{check}_{delayed}_on', 'source': source, 'flags': [],
-                   'expected_stdout': '', 'expected_exit': 2,
-                   'diagnostic': f'timing check ${check} with --timing-checks=on'}
+                   'expected_stdout': delayed_expected(reference, data)}
     source, expected = shared_and_isolated()
     yield {'name': 'delayed_shared_off', 'source': source, 'flags': ['--timing-checks=off'],
            'expected_stdout': expected}
@@ -163,15 +204,10 @@ def cases():
                'diagnostic': message}
     # --dump-sir lowers as a run does (CLI.md 2.2).
     source = check_cell(CHECKS['setuphold'])
-    yield {'name': 'dump_sir_on', 'source': source, 'flags': ['--dump-sir'], 'expected_exit': 2,
-           'expected_stdout': '', 'diagnostic': 'timing check $setuphold with --timing-checks=on'}
+    yield {'name': 'dump_sir_on', 'source': source, 'flags': ['--dump-sir'],
+           'expected_stdout': None}
     yield {'name': 'dump_sir_off', 'source': source, 'flags': ['--dump-sir', '--timing-checks=off'],
            'expected_stdout': None}
-    # The error says how to run without the checks (p6-checks-off-proposal 2).
-    yield {'name': 'check_on_note', 'source': check_cell(CHECKS['setup']), 'flags': [],
-           'expected_stdout': '', 'expected_exit': 2,
-           'diagnostic': 'timing check $setup with --timing-checks=on',
-           'note': '--timing-checks=off runs the design without timing checks'}
 
 
 def main():

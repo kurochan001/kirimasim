@@ -138,15 +138,12 @@ def rejections():
         'three_state_driver': (cell('(a=>q)=3;', "bufif1 gate(q,a,1'b1);"), 'nonordinary or external functional driver'),
         'mos_driver': (cell('(a=>q)=3;', "nmos gate(q,a,1'b1);"), 'exactly one ordinary functional driver'),
         'passive': (cell('(a=>q)=3;', 'wire w;assign q=a;tran link(q,w);'), 'passive connectivity'),
-        # Pulse controls come with P6 M2. A timing check is not run until P6
-        # M3, and is reported under the default --timing-checks=on (CLI.md
-        # 2.2, approved 2026-12-05).
+        # Pulse controls come with P6 M2. Timing checks run from P6 M3
+        # (tests/cli/run_timing_checks_tests.py).
         'pulse_style': (cell('(a=>q)=3;pulsestyle_ondetect q;'), 'specify pulse control'),
         'showcancelled': (cell('(a=>q)=3;showcancelled q;'), 'specify pulse control'),
         'pathpulse': (cell('(a=>q)=3;specparam PATHPULSE$=1;'), 'specify pulse control'),
         'pathpulse_pair': (cell('(a=>q)=3;specparam PATHPULSE$=(1,2);'), 'specify pulse control'),
-        'timing_check': (cell('(a=>q)=3;$setup(a,posedge a,2);'),
-                         'timing check $setup with --timing-checks=on'),
         'external_driver': (cell('(a=>q)=3;'), 'exactly one ordinary functional driver'),
     }
     for name, (source, reason) in examples.items():
