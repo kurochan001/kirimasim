@@ -201,9 +201,10 @@ TEST(NetWrites, InvalidUnregisteredPartialAndWrongShapesPreserveState) {
         EXPECT_EQ(ctx.scheduler().writeNet({plain}, value(1, 1), kind).error, E::InvalidTarget);
         // A deposit may name some bits of the net, force and release only all
         // of them (VPI_SPEC.md, "Bits of a net"); bits beyond the net fail.
-        if (kind != K::Deposit)
+        if (kind != K::Deposit) {
             EXPECT_EQ(ctx.scheduler().writeNet({slot, 0, 1, 32}, value(33, 1), kind).error,
                       E::InvalidTarget);
+        }
         EXPECT_EQ(ctx.scheduler().writeNet({slot, 0, 1, 33}, value(33, 1), kind).error,
                   E::InvalidTarget);
         EXPECT_EQ(ctx.scheduler().writeNet({slot, 0, 34, 0}, value(33, 1), kind).error,

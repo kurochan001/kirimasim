@@ -738,7 +738,9 @@ TEST(VpiFront, DeclaredVariableTypesMustFitTheirStorage) {
     if (!parsed.verified) FAIL() << "the design cannot be read back";
     for (const auto& [name, kind] : expected)
         for (const auto& object : parsed.verified->design().foreignObjects)
-            if (object.name == name) EXPECT_EQ(object.variable, kind) << name;
+            if (object.name == name) {
+                EXPECT_EQ(object.variable, kind) << name;
+            }
     const auto misfits = std::vector<std::pair<std::string, V>>{
         {"top.y", V::ShortInt}, {"top.i", V::LongInt}, {"top.i", V::Integer},
         {"top.t", V::Int},      {"top.r", V::Logic},   {"top.l", V::Real},

@@ -255,7 +255,9 @@ TEST(PropertyEngine, FirstMatchIsNotJudgedEarly) {
     std::vector<PropertyEngine::Resolved> out;
     for (trace.at = 0; trace.at < 3; ++trace.at) {
         ASSERT_TRUE(held(engine).step(&Trace::test, &trace, trace.at == 0, out));
-        if (trace.at < 2) EXPECT_TRUE(out.empty());
+        if (trace.at < 2) {
+            EXPECT_TRUE(out.empty());
+        }
     }
     ASSERT_EQ(out.size(), 1U);
     EXPECT_EQ(out[0].outcome, PropertyEngine::Outcome::Pass);
