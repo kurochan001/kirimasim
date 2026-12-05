@@ -16,7 +16,7 @@ def design(width, depth):
         typ = "leaf" if i == 0 else f"layer{i - 1}"
         lines.append(f"module layer{i}; {typ} dut(); endmodule")
     lines += ["module top;", f"{'leaf' if depth == 0 else 'layer'+str(depth-1)} tree();",
-              f"typedef logic [{width+32}:0] data_t;", "int status;", "data_t data;", "int count;", "bit [7:0] flags;",
+              f"typedef logic [{width+32}:0] data_t;", "int status;", "data_t data;", "int count;", "bit [7:0] flags;", "int wakes;", "always @(count) wakes++;",
               'localparam string target = "$root.top.tree' + suffix + '.cells[-3]";',
               'import "DPI-C" function string uvm_dpi_get_next_arg_c(int init);',
               'import "DPI-C" function string uvm_dpi_get_tool_name_c();',
@@ -54,7 +54,10 @@ def design(width, depth):
               '  uvm_re_free(h);',
               '  if (!uvm_hdl_check_path(target) || uvm_hdl_check_path("top.absent")) $fatal;',
               # Variables of the two-state types (VPI_SPEC.md, "Objects and iteration").
-              '  status=uvm_hdl_deposit("top.count",7); if (!status || count!=7) $fatal(1,"int");',
+              # A deposit wakes the processes that wait on the variable, as a
+              # vpi_put_value with vpiNoDelay does (UNSPECIFIED_BEHAVIOR R4).
+              '  #1 status=uvm_hdl_deposit("top.count",7); if (!status || count!=7) $fatal(1,"int");',
+              '  #1 if (wakes!=1) $fatal(1,"deposit wakes %0d", wakes);',
               '  count=-3; status=uvm_hdl_read("top.count",data);',
               '  if (!status || data!==data_t\'(32\'hfffffffd)) $fatal(1,"int read");',
               '  status=uvm_hdl_deposit("top.flags",8\'h5a); if (!status || flags!=8\'h5a) $fatal(1,"bit");']
