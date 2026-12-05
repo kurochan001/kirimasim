@@ -58,11 +58,14 @@ bool Vpi::Impl::convert(p_vpi_value target, const VpiValue& input, ValueStorage&
         return false;
     }
     if (target->format == vpiSuppressVal) return true;
+    // The closest format of the object's type (38.15): integers read as
+    // vpiIntVal and time variables as vpiTimeVal.
     if (target->format == vpiObjTypeVal)
-        target->format = input.type.real                ? vpiRealVal
-                         : object.kind == vpiIntegerVar ? vpiIntVal
-                         : object.scalar                ? vpiScalarVal
-                                                        : vpiVectorVal;
+        target->format = input.type.real                                            ? vpiRealVal
+                         : object.kind == vpiIntegerVar || object.kind == vpiIntVar ? vpiIntVal
+                         : object.kind == vpiTimeVar                                ? vpiTimeVal
+                         : object.scalar                                            ? vpiScalarVal
+                                                                                    : vpiVectorVal;
     if (input.words.empty()) {
         fail("VPI object has no readable value");
         return false;

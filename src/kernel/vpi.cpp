@@ -99,18 +99,19 @@ VpiObjectInfo Vpi::Impl::info(vpiHandle handle) {
                 }
         result.type = arg->value.type;
         result.binding = arg->binding;
+        // An element of an array argument has its element type; any other
+        // argument the type of its object (VPI_SPEC.md, "Objects and
+        // iteration").
         if (!result.dimensions.empty()) {
+            result.kind = elementType(result);
             result.dimensions.clear();
-            result.kind = vpiMemoryWord;
         }
-
         if (!arg->name.empty()) result.name = arg->name;
-        if (result.kind != vpiMemoryWord)
-            result.kind = arg->name.empty()              ? vpiConstant
-                          : arg->value.type.real         ? vpiRealVar
-                          : arg->binding.net             ? vpiNet
-                          : result.kind == vpiIntegerVar ? vpiIntegerVar
-                                                         : vpiReg;
+        result.kind = arg->name.empty()           ? vpiConstant
+                      : arg->binding.net          ? vpiNet
+                      : variableType(result.kind) ? result.kind
+                      : arg->value.type.real      ? vpiRealVar
+                                                  : vpiReg;
     }
     return result;
 }
@@ -371,7 +372,10 @@ bool Vpi::compileCall(std::uint32_t site, std::uint32_t routine, std::string sco
             arg.info.left = shape.left;
             arg.info.right = shape.right;
             arg.info.scalar = shape.scalar;
-            if (shape.integer) arg.info.kind = vpiIntegerVar;
+            if (shape.kind != 0)
+                arg.info.kind = shape.kind;
+            else if (shape.integer)
+                arg.info.kind = vpiIntegerVar;
         }
         arg.info.unit = unit;
         arg.info.precision = precision;

@@ -4,6 +4,8 @@
 #include "kirimasim/kernel/context.h"
 #include "kirimasim/sir/strength.h"
 #include "kirimasim/sir/text.h"
+#include "kirimasim/sir/text_v1.h"
+#include "kirimasim/sir/verified.h"
 #include "kirimasim/sir/verify.h"
 #include "kirimasim/vm/vm.h"
 #include "verified_run.h"
@@ -618,6 +620,57 @@ TEST(VpiFront, DeclaredScalarMetadataDoesNotCollapseOneBitVectors) {
     for (const auto& error : errors)
         diagnosed |= error.message == "reflected scalar requires one-bit integral storage";
     EXPECT_TRUE(diagnosed);
+}
+
+// The declared type of a reflected variable fits its storage (SIR_SPEC, the
+// foreign object rows): each row below is changed to one that does not fit,
+// and the verifier names it.
+TEST(VpiFront, DeclaredVariableTypesMustFitTheirStorage) {
+    Capture out;
+    k::Context context({out.file, out.file});
+    Calls calls;
+    const auto routines = registration(context, calls);
+    Source source("module top;byte y;int i;time t;real r;logic [3:0] l;wire w;bit [31:0] b;"
+                  "initial $test_vpi();endmodule\n");
+    auto compiled = compile(source, routines);
+    ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
+    using V = s::ForeignVariableKind;
+    const auto expected = std::vector<std::pair<std::string, V>>{
+        {"top.y", V::Byte}, {"top.i", V::Int},   {"top.t", V::Time},
+        {"top.r", V::Real}, {"top.l", V::Logic}, {"top.w", V::None}};
+    for (const auto& [name, kind] : expected) {
+        bool found = false;
+        for (const auto& object : compiled.design().foreignObjects)
+            if (object.name == name) {
+                found = true;
+                EXPECT_EQ(object.variable, kind) << name;
+            }
+        EXPECT_TRUE(found) << name;
+    }
+    // The field survives the interchange form (SIR_SPEC, format 1).
+    auto checked = s::verifyDesign(compiled.design());
+    if (!checked.verified) FAIL() << "the design does not verify";
+    const auto printed = s::print1(*checked.verified);
+    if (!printed) FAIL() << "the design cannot be printed";
+    const auto parsed = s::parse1(*printed);
+    if (!parsed.verified) FAIL() << "the design cannot be read back";
+    for (const auto& [name, kind] : expected)
+        for (const auto& object : parsed.verified->design().foreignObjects)
+            if (object.name == name) EXPECT_EQ(object.variable, kind) << name;
+    const auto misfits = std::vector<std::pair<std::string, V>>{
+        {"top.y", V::ShortInt}, {"top.i", V::LongInt}, {"top.i", V::Integer},
+        {"top.t", V::Int},      {"top.r", V::Logic},   {"top.l", V::Real},
+        {"top.l", V::Int},      {"top.w", V::Logic},   {"top.l", static_cast<V>(99)},
+        {"top.b", V::Int}};
+    for (const auto& [name, kind] : misfits) {
+        auto design = compiled.design();
+        for (auto& object : design.foreignObjects)
+            if (object.name == name) object.variable = kind;
+        bool diagnosed = false;
+        for (const auto& error : s::verify(design))
+            diagnosed |= error.message == "declared variable type does not fit storage";
+        EXPECT_TRUE(diagnosed) << name << " " << static_cast<int>(kind);
+    }
 }
 
 // A force and a release from VPI act on a variable as the statements do

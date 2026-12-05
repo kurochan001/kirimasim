@@ -10,7 +10,37 @@ namespace {
 struct DeclarationShape {
     std::int64_t left = 0, right = 0;
     bool scalar = false, integer = false;
+    sir::ForeignVariableKind variable = sir::ForeignVariableKind::None;
 };
+// The declared data type that gives a variable its VPI type (37.17, Annex
+// M; VPI_SPEC.md, "Objects and iteration"). Packed structures, unions and
+// arrays of more than one dimension are the logic or bit vector they are
+// stored as until their members are reflected.
+sir::ForeignVariableKind variableKind(const ast::Type& type) {
+    using V = sir::ForeignVariableKind;
+    switch (type.kind) {
+        case ast::SymbolKind::PredefinedIntegerType:
+            switch (type.as<ast::PredefinedIntegerType>().integerKind) {
+                case ast::PredefinedIntegerType::Byte: return V::Byte;
+                case ast::PredefinedIntegerType::ShortInt: return V::ShortInt;
+                case ast::PredefinedIntegerType::Int: return V::Int;
+                case ast::PredefinedIntegerType::LongInt: return V::LongInt;
+                case ast::PredefinedIntegerType::Integer: return V::Integer;
+                case ast::PredefinedIntegerType::Time: return V::Time;
+            }
+            return V::None;
+        case ast::SymbolKind::FloatingType:
+            return type.as<ast::FloatingType>().floatKind == ast::FloatingType::ShortReal
+                       ? V::ShortReal
+                       : V::Real;
+        case ast::SymbolKind::EnumType: return V::Enum;
+        case ast::SymbolKind::ScalarType:
+        case ast::SymbolKind::PackedArrayType:
+        case ast::SymbolKind::PackedStructType:
+        case ast::SymbolKind::PackedUnionType: return type.isFourState() ? V::Logic : V::Bit;
+        default: return V::None;
+    }
+}
 DeclarationShape declarationShape(const ast::Type& source, sir::Type value) {
     DeclarationShape shape;
     shape.left = value.kind == sir::TypeKind::Real ? 63 : value.width - 1;
@@ -28,6 +58,7 @@ DeclarationShape declarationShape(const ast::Type& source, sir::Type value) {
         shape.integer =
             kind == ast::PredefinedIntegerType::Int || kind == ast::PredefinedIntegerType::Integer;
     }
+    shape.variable = variableKind(*type);
     return shape;
 }
 }  // namespace
@@ -151,6 +182,7 @@ void Lowerer::buildForeignReflection() {
         row.right = shape.right;
         row.scalar = shape.scalar;
         row.integer = shape.integer;
+        if (slot.kind == sir::SlotKind::Var) row.variable = shape.variable;
         design_.foreignObjects.push_back(std::move(row));
     }
 }
@@ -246,7 +278,7 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
                     if (span == value.type.width - 1)
                         design_.foreignArguments.push_back(
                             {site, static_cast<std::uint32_t>((operands.size() - 7) / 5),
-                             shape.left, shape.right, shape.scalar, shape.integer});
+                             shape.left, shape.right, shape.scalar, shape.integer, shape.variable});
                 }
             }
         } else

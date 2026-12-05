@@ -442,6 +442,15 @@ std::string patternLayoutText(const Design& d, const PatternLayout& p) {
     return out;
 }
 
+namespace {
+std::string variableText(ForeignVariableKind kind) {
+    static constexpr std::array<const char*, 12> names{"",         "logic", "bit",       "byte",
+                                                       "shortint", "int",   "longint",   "integer",
+                                                       "time",     "real",  "shortreal", "enum"};
+    const auto i = static_cast<std::size_t>(kind);
+    return i == 0 || i >= names.size() ? std::string{} : std::string(" var ") + names[i];
+}
+}  // namespace
 std::string toText(const Design& d) {
     std::string out = "; sir format 0\n";
     out += "precision " + timeExponentText(d.timePrecision) + "\n";
@@ -460,6 +469,7 @@ std::string toText(const Design& d) {
             (object.integer  ? " integer"
              : object.scalar ? " scalar"
                              : " vector") +
+            variableText(object.variable) +
             (object.parameter == kNone
                  ? ""
                  : " parameter #c" + std::to_string(object.parameter.index())) +
@@ -469,9 +479,10 @@ std::string toText(const Design& d) {
         out += "foreign.argument site " + std::to_string(argument.site) + " index " +
                std::to_string(argument.argument) + " bounds " + std::to_string(argument.left) +
                ":" + std::to_string(argument.right) +
-               (argument.integer  ? " integer\n"
-                : argument.scalar ? " scalar\n"
-                                  : " vector\n");
+               (argument.integer  ? " integer"
+                : argument.scalar ? " scalar"
+                                  : " vector") +
+               variableText(argument.variable) + "\n";
     for (std::size_t i = 0; i < d.instances.size(); ++i) {
         const Instance& inst = d.instances[i];
         out += "instance " + std::to_string(i) + " " + quoted(inst.scopeName) +

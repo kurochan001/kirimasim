@@ -254,8 +254,8 @@ record ConstraintLoop constraintLoop path
 record ConstraintBlock constraintBlock name modeBit items ?orders
 record ConstraintOrder constraintOrder before after
 record ConstraintSet constraintSet owner base randModeField constraintModeField variables references blocks orders domains variableTypes ?cycleStorage
-record ForeignObject foreignObject name scope leafName scopeKind slot location scale left right integer scalar netWritable ?parameter ?localParameter
-record ForeignArgument foreignArgument site argument left right scalar integer
+record ForeignObject foreignObject name scope leafName scopeKind slot location scale left right integer scalar netWritable ?parameter ?localParameter ?variable
+record ForeignArgument foreignArgument site argument left right scalar integer ?variable
 record StrengthRange strengthRange lo hi
 record StrengthNode strengthNode target kind component initial loc
 record StrengthOrigin strengthOrigin node owner initial kind loc

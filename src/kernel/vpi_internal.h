@@ -3,6 +3,7 @@
 #pragma once
 #include "kirimasim/kernel/strength_store.h"
 #include "kirimasim/kernel/vpi.h"
+#include "sv_vpi_user.h"
 #include <deque>
 #include <optional>
 #include <string_view>
@@ -10,6 +11,29 @@
 
 namespace kirimasim::kernel {
 Context* vpiContext() noexcept;
+/// A type of variable that a declaration gives (VPI_SPEC.md, "Objects and
+/// iteration"); arrays, nets, bits and scopes are not.
+constexpr bool variableType(int kind) noexcept {
+    switch (kind) {
+        case vpiReg:
+        case vpiBitVar:
+        case vpiByteVar:
+        case vpiShortIntVar:
+        case vpiIntVar:
+        case vpiLongIntVar:
+        case vpiIntegerVar:
+        case vpiTimeVar:
+        case vpiRealVar:
+        case vpiShortRealVar:
+        case vpiEnumVar: return true;
+        default: return false;
+    }
+}
+/// The type of an element of an array: the declared one, else vpiNet or
+/// vpiLogicVar.
+constexpr int elementType(const VpiObjectInfo& array) noexcept {
+    return array.elementKind != 0 ? array.elementKind : array.binding.net ? vpiNet : vpiReg;
+}
 struct Vpi::Impl {
     enum class Kind { Object, Bound, Routine, Call, Argument, Iterator, Callback, Constant, Event };
     struct Parameter {

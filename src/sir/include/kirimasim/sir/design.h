@@ -998,6 +998,22 @@ struct DumpVar {
 
 /// Optional static reflection metadata, emitted only for foreign interfaces.
 enum class ForeignScopeKind : std::uint8_t { None, Module, Begin, Fork, Task, Function, Generate };
+/// The declared data type of a reflected variable, which gives its VPI type
+/// (VPI_SPEC.md, "Objects and iteration"); None keeps the older meaning.
+enum class ForeignVariableKind : std::uint8_t {
+    None,
+    Logic,
+    Bit,
+    Byte,
+    ShortInt,
+    Int,
+    LongInt,
+    Integer,
+    Time,
+    Real,
+    ShortReal,
+    Enum,
+};
 struct ForeignObject {
     std::string name;
     std::string scope;
@@ -1013,6 +1029,7 @@ struct ForeignObject {
     bool netWritable = false;   ///< Verified complete public physical-net capability.
     ConstId parameter = kNone;  ///< Effective elaboration-time value, independent of runtime slots.
     bool localParameter = false;
+    ForeignVariableKind variable = ForeignVariableKind::None;
 };
 /// Declaration metadata for a whole integral actual, independent of storage
 /// lifetime. Call arguments keep their existing numeric access capabilities.
@@ -1023,6 +1040,7 @@ struct ForeignArgument {
     std::int64_t right = 0;
     bool scalar = false;
     bool integer = false;
+    ForeignVariableKind variable = ForeignVariableKind::None;
 };
 /// The SIR of one design.
 struct Design {

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "uvm_hdl.h"
+#include "sv_vpi_user.h"
 #include "vpi_user.h"
 #include <algorithm>
 #include <string_view>
@@ -9,11 +10,20 @@
 namespace kirimasim::driver {
 namespace {
 int dataWidth(vpiHandle object) {
+    // The integral nets and variables, by their types (VPI_SPEC.md,
+    // "Objects and iteration"), and their bits.
     switch (vpi_get(vpiType, object)) {
         case vpiReg:
         case vpiNet:
         case vpiMemoryWord:
         case vpiIntegerVar:
+        case vpiBitVar:
+        case vpiByteVar:
+        case vpiShortIntVar:
+        case vpiIntVar:
+        case vpiLongIntVar:
+        case vpiTimeVar:
+        case vpiEnumVar:
         case vpiRegBit:
         case vpiNetBit: return vpi_get(vpiSize, object);
         default: return 0;

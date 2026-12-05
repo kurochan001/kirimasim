@@ -16,7 +16,7 @@ def design(width, depth):
         typ = "leaf" if i == 0 else f"layer{i - 1}"
         lines.append(f"module layer{i}; {typ} dut(); endmodule")
     lines += ["module top;", f"{'leaf' if depth == 0 else 'layer'+str(depth-1)} tree();",
-              f"typedef logic [{width+32}:0] data_t;", "int status;", "data_t data;",
+              f"typedef logic [{width+32}:0] data_t;", "int status;", "data_t data;", "int count;", "bit [7:0] flags;",
               'localparam string target = "$root.top.tree' + suffix + '.cells[-3]";',
               'import "DPI-C" function string uvm_dpi_get_next_arg_c(int init);',
               'import "DPI-C" function string uvm_dpi_get_tool_name_c();',
@@ -52,7 +52,12 @@ def design(width, depth):
               '  actual=uvm_re_deglobbed("pin*",1); h=uvm_re_comp(actual,0);',
               '  if (h==null || uvm_re_exec(h,"pin3") || !uvm_re_exec(h,"xpin3")) $fatal;',
               '  uvm_re_free(h);',
-              '  if (!uvm_hdl_check_path(target) || uvm_hdl_check_path("top.absent")) $fatal;']
+              '  if (!uvm_hdl_check_path(target) || uvm_hdl_check_path("top.absent")) $fatal;',
+              # Variables of the two-state types (VPI_SPEC.md, "Objects and iteration").
+              '  status=uvm_hdl_deposit("top.count",7); if (!status || count!=7) $fatal(1,"int");',
+              '  count=-3; status=uvm_hdl_read("top.count",data);',
+              '  if (!status || data!==data_t\'(32\'hfffffffd)) $fatal(1,"int read");',
+              '  status=uvm_hdl_deposit("top.flags",8\'h5a); if (!status || flags!=8\'h5a) $fatal(1,"bit");']
     path = "tree" + suffix + ".cells[-3]"
     a = str(width) + "'b" + "".join("zx10"[(i + i // 5) % 4] for i in range(width))
     b = str(width) + "'b" + "".join("01zx"[(i + i // 3) % 4] for i in range(width))

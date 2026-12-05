@@ -9,4 +9,15 @@
 #define vpiLogicVar vpiReg
 #define vpiLogicNet vpiNet
 #define vpiInstance 745
+/* The types of variables and their arrays and bits (VPI_SPEC.md, "Objects
+   and iteration"). */
+#define vpiLongIntVar 610
+#define vpiShortIntVar 611
+#define vpiIntVar 612
+#define vpiShortRealVar 613
+#define vpiByteVar 614
+#define vpiEnumVar 617
+#define vpiBitVar 620
+#define vpiArrayVar vpiRegArray
+#define vpiVarBit vpiRegBit
 #endif

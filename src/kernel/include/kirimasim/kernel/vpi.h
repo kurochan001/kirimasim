@@ -40,6 +40,7 @@ struct VpiBinding {
 struct VpiDeclaration {
     std::int64_t left = 0, right = 0;
     bool scalar = false, integer = false;
+    int kind = 0;  ///< VPI type of the declared variable; 0 derives it from `integer`.
 };
 struct VpiArgument {
     VpiValue value;
@@ -59,6 +60,7 @@ struct VpiObjectInfo {
     std::int64_t index = 0;
     bool indexed = false;
     bool scalar = false;  ///< Declaration metadata, independent of packed width.
+    int elementKind = 0;  ///< VPI type of an array's elements; 0 for vpiReg or vpiNet.
 };
 struct VpiRoutine {
     std::string name;

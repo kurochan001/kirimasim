@@ -41,6 +41,30 @@
 namespace kirimasim::sir {
 
 namespace {
+// The declared type of a reflected variable fits its storage (SIR_SPEC,
+// the foreign object rows; VPI_SPEC.md, "Objects and iteration").
+bool variableFits(ForeignVariableKind kind, const Type& type, bool integer) {
+    using K = ForeignVariableKind;
+    if (kind == K::None) return true;
+    if (kind > K::Enum || (kind == K::Int || kind == K::Integer) != integer) return false;
+    if (kind == K::Real || kind == K::ShortReal)
+        return type.kind == TypeKind::Real || type.kind == TypeKind::ShortReal;
+    if (!isIntegral(type) || type.width == 0) return false;
+    // logic, integer and time are four-state; bit, byte, shortint, int and
+    // longint two-state; an enumeration takes either.
+    if (kind != K::Enum &&
+        isFourState(type) != (kind == K::Logic || kind == K::Integer || kind == K::Time))
+        return false;
+    switch (kind) {
+        case K::Byte: return type.width == 8;
+        case K::ShortInt: return type.width == 16;
+        case K::Int:
+        case K::Integer: return type.width == 32;
+        case K::LongInt:
+        case K::Time: return type.width == 64;
+        default: return true;
+    }
+}
 
 // A member of an option structure (19.10): 1 for an int or bit member, 2
 // for a string member, 0 for no member. Type options have their own list.
@@ -4082,7 +4106,8 @@ private:
                                                         [](auto w) { return w != 0; }) ||
                                     (declaration.scalar &&
                                      (declaration.integer || ty(i).width != 1)) ||
-                                    (declaration.integer && ty(i).width != 32))
+                                    (declaration.integer && ty(i).width != 32) ||
+                                    !variableFits(declaration.variable, ty(i), declaration.integer))
                                     bad("invalid VPI argument declaration metadata");
                             }
                     }
@@ -4617,6 +4642,10 @@ std::vector<VerifyError> verify(const Design& design) {
             (object.integer || !valueType || !isIntegral(*valueType) || valueType->width != 1))
             errors.push_back(
                 {"foreign objects", "reflected scalar requires one-bit integral storage"});
+        if (object.variable != ForeignVariableKind::None &&
+            (!valueType || object.slot == kNone || design.slot(object.slot).kind != SlotKind::Var ||
+             !variableFits(object.variable, *valueType, object.integer)))
+            errors.push_back({"foreign objects", "declared variable type does not fit storage"});
         if (object.scale.unit < kMinTimeExponent || object.scale.unit > kMaxTimeExponent ||
             object.scale.precision < kMinTimeExponent || object.scale.precision > object.scale.unit)
             errors.push_back({"foreign objects", "invalid reflected time scale"});

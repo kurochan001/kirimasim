@@ -62,6 +62,26 @@ std::vector<kernel::VpiArgument> foreignArguments(const sir::Instr& in) {
     }
     return arguments;
 }
+// The VPI type of a declared variable (VPI_SPEC.md, "Objects and
+// iteration"); a row without a declared type keeps the older reading.
+static int variableType(sir::ForeignVariableKind kind, bool integer, bool real) {
+    using V = sir::ForeignVariableKind;
+    switch (kind) {
+        case V::Logic: return vpiLogicVar;
+        case V::Bit: return vpiBitVar;
+        case V::Byte: return vpiByteVar;
+        case V::ShortInt: return vpiShortIntVar;
+        case V::Int: return vpiIntVar;
+        case V::LongInt: return vpiLongIntVar;
+        case V::Integer: return vpiIntegerVar;
+        case V::Time: return vpiTimeVar;
+        case V::Real: return vpiRealVar;
+        case V::ShortReal: return vpiShortRealVar;
+        case V::Enum: return vpiEnumVar;
+        case V::None: break;
+    }
+    return real ? vpiRealVar : integer ? vpiIntegerVar : vpiReg;
+}
 bool prepareVpi() {
     for (const auto& instance : d_.instances) {
         if (std::any_of(
@@ -141,11 +161,10 @@ bool prepareVpi() {
         info.scopeName = info.parentName = declaration.scope;
         info.type = foreignType(slot.type);
         info.scalar = declaration.scalar;
-        info.kind = !slot.dims.empty()                ? vpiMemory
-                    : slot.kind != sir::SlotKind::Var ? vpiNet
-                    : info.type.real                  ? vpiRealVar
-                    : declaration.integer             ? vpiIntegerVar
-                                                      : vpiReg;
+        const bool net = slot.kind != sir::SlotKind::Var;
+        info.elementKind =
+            net ? vpiNet : variableType(declaration.variable, declaration.integer, info.type.real);
+        info.kind = slot.dims.empty() ? info.elementKind : net ? vpiNetArray : vpiArrayVar;
         info.file = declaration.location.file < d_.sources.size()
                         ? d_.sources[declaration.location.file]
                         : std::string{};
@@ -194,9 +213,13 @@ bool prepareVpi() {
                     arg.available = false;
                     for (const auto& declaration : d_.foreignArguments)
                         if (declaration.site == site && declaration.argument == (i - 7) / 5)
-                            arg.declaration =
-                                kernel::VpiDeclaration{declaration.left, declaration.right,
-                                                       declaration.scalar, declaration.integer};
+                            arg.declaration = kernel::VpiDeclaration{
+                                declaration.left, declaration.right, declaration.scalar,
+                                declaration.integer,
+                                declaration.variable == sir::ForeignVariableKind::None
+                                    ? 0
+                                    : variableType(declaration.variable, declaration.integer,
+                                                   false)};
                     if (ops[i].kind == Operand::Kind::Const) {
                         arg.value.words = chunks(ops[i]);
                         arg.available = true;

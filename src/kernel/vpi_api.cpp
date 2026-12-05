@@ -26,13 +26,59 @@ Host::Object* namedObject(Host& h, std::string_view name) {
             return object.get();
     return nullptr;
 }
-bool matchesIteration(PLI_INT32 relation, const kirimasim::kernel::VpiObjectInfo& object) {
-    if (relation == vpiInstance) return object.kind == vpiModule;
-    if (relation == vpiVariables)
-        return object.kind == vpiReg || object.kind == vpiRealVar || object.kind == vpiIntegerVar ||
-               (object.kind == vpiMemory && !object.binding.net);
-    return relation == object.kind;
+using kirimasim::kernel::VpiObjectInfo;
+constexpr bool scopeType(int kind) noexcept {
+    return kind == vpiModule || kind == vpiGenScope || kind == vpiNamedBegin ||
+           kind == vpiNamedFork || kind == vpiTask || kind == vpiFunction;
 }
+bool array(const VpiObjectInfo& o) noexcept { return !o.dimensions.empty(); }
+bool variableArray(const VpiObjectInfo& o) noexcept { return array(o) && !o.binding.net; }
+// The rows of the iteration table whose parent is a scope or NULL: the
+// relation and which children it gives (VPI_SPEC.md, "Objects and
+// iteration"). The other parents are vectors, arrays and calls.
+struct ScopeRow {
+    PLI_INT32 relation;
+    bool top;  ///< Also from NULL, the top level.
+    bool (*gives)(PLI_INT32 relation, const VpiObjectInfo&);
+};
+bool sameType(PLI_INT32 relation, const VpiObjectInfo& o) {
+    return o.kind == relation && !array(o);
+}
+constexpr std::array<ScopeRow, 25> scopeRows{{
+    {vpiModule, true, [](PLI_INT32, const VpiObjectInfo& o) { return o.kind == vpiModule; }},
+    {vpiInstance, true, [](PLI_INT32, const VpiObjectInfo& o) { return o.kind == vpiModule; }},
+    {vpiGenScope, false, sameType},
+    {vpiNamedBegin, false, sameType},
+    {vpiNamedFork, false, sameType},
+    {vpiTask, false, sameType},
+    {vpiFunction, false, sameType},
+    {vpiInternalScope, false, [](PLI_INT32, const VpiObjectInfo& o) { return scopeType(o.kind); }},
+    {vpiNet, false, sameType},
+    {vpiNetArray, false,
+     [](PLI_INT32, const VpiObjectInfo& o) { return array(o) && o.binding.net; }},
+    {vpiReg, false, sameType},
+    {vpiBitVar, false, sameType},
+    {vpiByteVar, false, sameType},
+    {vpiShortIntVar, false, sameType},
+    {vpiIntVar, false, sameType},
+    {vpiLongIntVar, false, sameType},
+    {vpiIntegerVar, false, sameType},
+    {vpiTimeVar, false, sameType},
+    {vpiRealVar, false, sameType},
+    {vpiShortRealVar, false, sameType},
+    {vpiEnumVar, false, sameType},
+    {vpiRegArray, false, [](PLI_INT32, const VpiObjectInfo& o) { return variableArray(o); }},
+    {vpiMemory, false,
+     [](PLI_INT32, const VpiObjectInfo& o) {
+         return variableArray(o) && o.dimensions.size() == 1 &&
+                kirimasim::kernel::elementType(o) == vpiReg;
+     }},
+    {vpiVariables, false,
+     [](PLI_INT32, const VpiObjectInfo& o) {
+         return variableArray(o) || (!array(o) && kirimasim::kernel::variableType(o.kind));
+     }},
+    {vpiParameter, false, sameType},
+}};
 void releaseIterator(Host::Object& object) {
     object.live = false;
     std::vector<vpiHandle>{}.swap(object.items);
@@ -233,15 +279,65 @@ extern "C" vpiHandle vpi_handle(PLI_INT32 relation, vpiHandle reference) {
     });
 }
 extern "C" vpiHandle vpi_iterate(PLI_INT32 kind, vpiHandle parent) {
+    // One table of (parent, relation) to what it gives (VPI_SPEC.md,
+    // "Objects and iteration"); a pair outside it fails with a reason.
     return checked<vpiHandle>(nullptr, [&](Host& h) {
         Host::Object iterator;
         iterator.kind = Kind::Iterator;
         iterator.info.kind = vpiIterator;
-        if (kind == vpiMemoryWord) {
-            if (!h.get(parent)) return vpiHandle{};
-            const auto info = h.info(parent);
+        const auto* source = parent ? h.get(parent) : nullptr;
+        if (parent && !source) return vpiHandle{};
+        const auto info = parent ? h.info(parent) : VpiObjectInfo{};
+        const auto unsupported = [&] {
+            h.fail("unsupported VPI iteration for this parent");
+            return vpiHandle{};
+        };
+        if (kind == vpiArgument) {
+            if (!source || source->kind != Kind::Call) {
+                h.fail("VPI arguments need a call handle");
+                return vpiHandle{};
+            }
+            iterator.items = h.sites[source->site].handles;
+        } else if (kind == vpiRange) {
+            // The packed range of a vector, or the unpacked ranges of an
+            // array from the leftmost; a scalar has none.
+            if (!source || scopeType(info.kind) || info.kind == vpiParameter ||
+                (source->kind != Kind::Object && source->kind != Kind::Bound &&
+                 source->kind != Kind::Argument))
+                return unsupported();
+            std::vector<std::pair<std::int64_t, std::int64_t>> ranges = info.dimensions;
+            if (ranges.empty() && !info.scalar && !info.type.real && info.type.width > 0)
+                ranges.emplace_back(info.left, info.right);
+            for (const auto& [left, right] : ranges) {
+                Host::Object range;
+                range.kind = Kind::Bound;
+                range.named = false;
+                range.parent = parent;
+                range.info.kind = vpiRange;
+                range.info.left = left;
+                range.info.right = right;
+                range.info.scopeName = info.scopeName;
+                iterator.items.push_back(h.add(std::move(range)));
+            }
+        } else if (kind == vpiBit) {
+            // The bits of a vector net or variable from the left bound.
+            if (!source || array(info) || scopeType(info.kind) || info.kind == vpiParameter ||
+                info.type.real || info.kind == vpiRange)
+                return unsupported();
+            if (!info.scalar && info.type.width > 0)
+                for (auto i = info.left;; i += info.left <= info.right ? 1 : -1) {
+                    const auto bit = vpi_handle_by_index(parent, static_cast<PLI_INT32>(i));
+                    if (!bit) return vpiHandle{};
+                    iterator.items.push_back(bit);
+                    if (i == info.right) break;
+                }
+        } else if (kind == vpiMemoryWord || (array(info) && (kind == vpiReg || kind == vpiNet))) {
+            // The elements of an array of one unpacked dimension.
+            if (!source || !array(info) || (kind == vpiReg && info.binding.net) ||
+                (kind == vpiNet && !info.binding.net))
+                return unsupported();
             if (info.dimensions.size() != 1) {
-                h.fail("memory-word iteration requires a one-dimensional memory");
+                h.fail("element iteration requires one unpacked dimension");
                 return vpiHandle{};
             }
             const auto [left, right] = info.dimensions.front();
@@ -249,40 +345,15 @@ extern "C" vpiHandle vpi_iterate(PLI_INT32 kind, vpiHandle parent) {
                 iterator.items.push_back(vpi_handle_by_index(parent, static_cast<PLI_INT32>(i)));
                 if (i == right) break;
             }
-        } else if (kind == vpiArgument) {
-            auto* call = h.get(parent);
-            if (!call || call->kind != Kind::Call) {
-                h.fail("VPI arguments need a call handle");
-                return vpiHandle{};
-            }
-            iterator.items = h.sites[call->site].handles;
         } else {
-            switch (kind) {
-                case vpiInstance:
-                case vpiParameter:
-                case vpiVariables:
-                case vpiModule:
-                case vpiNet:
-                case vpiReg:
-                case vpiIntegerVar:
-                case vpiRealVar:
-                case vpiMemory:
-                case vpiNamedBegin:
-                case vpiNamedFork:
-                case vpiTask:
-                case vpiFunction:
-                case vpiGenScope: break;
-                default: h.fail("unsupported VPI iterator kind"); return vpiHandle{};
-            }
-            std::string ownerName;
-            if (parent) {
-                if (!h.get(parent)) return vpiHandle{};
-                ownerName = h.info(parent).name;
-            }
+            const auto row = std::ranges::find(scopeRows, kind, &ScopeRow::relation);
+            if (row == scopeRows.end() || (!source && !row->top) ||
+                (source && !scopeType(info.kind)))
+                return unsupported();
             for (std::size_t i = 0; i < h.objects.size(); ++i) {
                 const auto& o = *h.objects[i];
-                if (!o.live || o.kind != Kind::Object || !matchesIteration(kind, o.info)) continue;
-                if (o.info.scopeName == ownerName)
+                if (o.live && o.kind == Kind::Object && o.info.scopeName == info.name &&
+                    row->gives(kind, o.info))
                     iterator.items.push_back(reinterpret_cast<vpiHandle>(h.objects[i].get()));
             }
         }
@@ -369,9 +440,12 @@ extern "C" vpiHandle vpi_handle_by_index(vpiHandle handle, PLI_INT32 index) {
                       1;
         info.binding.slot.elem +=
             static_cast<std::uint32_t>((left <= right ? index - left : left - index) * stride);
+        // An element has its element type, a subarray the array's type
+        // (VPI_SPEC.md, "Arrays and their elements").
+        const int element = kirimasim::kernel::elementType(info);
         info.dimensions.erase(info.dimensions.begin());
         info.binding.netWritable = false;
-        info.kind = info.dimensions.empty() ? vpiMemoryWord : vpiMemory;
+        if (info.dimensions.empty()) info.kind = element;
         info.parentName = info.name;
         info.name += "[" + std::to_string(index) + "]";
         info.index = index;
@@ -416,6 +490,8 @@ extern "C" PLI_INT32 vpi_get(PLI_INT32 property, vpiHandle handle) {
         switch (property) {
             case vpiType: return info.kind;
             case vpiSize: {
+                if (info.kind == vpiRange)
+                    return static_cast<int>(std::abs(info.left - info.right) + 1);
                 if (!info.dimensions.empty()) {
                     const auto [l, r] = info.dimensions.front();
                     return static_cast<int>(std::abs(l - r) + 1);

@@ -3,6 +3,7 @@
 // Independently observed public SDK ABI facts, 2026-11-01; no SDK dependency.
 #include <stddef.h>
 #include <stdint.h>
+#include <sv_vpi_user.h>
 #include <vpi_user.h>
 #ifndef VPI_VECVAL
 #error "vpi_user.h must advertise its vector word to a following DPI header"
@@ -52,6 +53,22 @@ _Static_assert(vpiIndex == 78, "vpiIndex");
 _Static_assert(vpiIterator == 27, "vpiIterator");
 _Static_assert(vpiNetBit == 37, "vpiNetBit");
 _Static_assert(vpiRegBit == 49, "vpiRegBit");
+_Static_assert(vpiTimeVar == 63, "vpiTimeVar");
+_Static_assert(vpiBit == 90, "vpiBit");
+_Static_assert(vpiInternalScope == 92, "vpiInternalScope");
+_Static_assert(vpiNetArray == 114, "vpiNetArray");
+_Static_assert(vpiRange == 115, "vpiRange");
+_Static_assert(vpiRegArray == 116, "vpiRegArray");
+_Static_assert(vpiLongIntVar == 610, "vpiLongIntVar");
+_Static_assert(vpiShortIntVar == 611, "vpiShortIntVar");
+_Static_assert(vpiIntVar == 612, "vpiIntVar");
+_Static_assert(vpiShortRealVar == 613, "vpiShortRealVar");
+_Static_assert(vpiByteVar == 614, "vpiByteVar");
+_Static_assert(vpiEnumVar == 617, "vpiEnumVar");
+_Static_assert(vpiBitVar == 620, "vpiBitVar");
+_Static_assert(vpiArrayVar == vpiRegArray, "vpiArrayVar");
+_Static_assert(vpiVarBit == vpiRegBit, "vpiVarBit");
+_Static_assert(vpiLogicVar == vpiReg, "vpiLogicVar");
 _Static_assert(vpiBinStrVal == 1, "vpiBinStrVal");
 _Static_assert(vpiOctStrVal == 2, "vpiOctStrVal");
 _Static_assert(vpiDecStrVal == 3, "vpiDecStrVal");

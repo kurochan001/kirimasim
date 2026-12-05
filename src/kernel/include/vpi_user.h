@@ -120,6 +120,14 @@ typedef struct t_vpi_vlog_info {
 #define vpiIterator 27
 #define vpiNetBit 37
 #define vpiRegBit 49
+/* Objects and relations of P5.6 slice 3 (VPI_SPEC.md, "Objects and
+   iteration"), numbered as Annex K numbers them. */
+#define vpiTimeVar 63
+#define vpiBit 90
+#define vpiInternalScope 92
+#define vpiNetArray 114
+#define vpiRange 115
+#define vpiRegArray 116
 #define vpiSchedEvent 53
 #define vpiScheduled 46
 #define vpiSupplyDrive 0x80
