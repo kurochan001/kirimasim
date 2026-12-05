@@ -680,38 +680,23 @@ void Lowerer::finishModulePaths() {
                 }
             if (row.origin == sir::kNone)
                 unsupported(at, "specify destination without its original physical origin");
-            // Duplicate paths are diagnosed before the typed verifier. A
-            // source error never turns into an internal malformed-IR report.
-            if (std::ranges::any_of(design_.modulePaths, [&](const auto& other) {
-                    return other.origin == row.origin && other.source == row.source &&
-                           other.destination == row.destination &&
-                           other.connection == row.connection && other.edge == row.edge &&
-                           other.enable == row.enable && other.condition == row.condition &&
-                           other.sourceDeclaration == row.sourceDeclaration &&
-                           other.destinationDeclaration == row.destinationDeclaration;
+            // A path declared twice is two paths (O12). 30.4.4.4: the
+            // paths that correspond to ifnone are conditional, simple or
+            // edge-sensitive. An unconditional simple path beside it is
+            // illegal; an unconditional edge-sensitive one does not turn it
+            // off (O12).
+            if (row.enable == sir::ModulePathEnable::IfNone &&
+                std::ranges::any_of(modulePaths_, [&](const auto& other) {
+                    return other.row.instance == row.instance &&
+                           other.row.sourceDeclaration == row.sourceDeclaration &&
+                           other.row.destinationDeclaration == row.destinationDeclaration &&
+                           other.row.source == row.source &&
+                           other.row.destination == row.destination &&
+                           other.row.enable == sir::ModulePathEnable::Always &&
+                           other.row.edge == sir::Edge::Any;
                 }))
-                unsupported(at, "duplicate scalar specify path binding");
-            // 30.4.4.4: the paths that correspond to ifnone are conditional,
-            // simple or edge-sensitive. An unconditional simple path beside
-            // it is illegal; an unconditional edge-sensitive one has no
-            // reading decided yet.
-            const auto unconditional = [&](bool edgeSensitive) {
-                return row.enable == sir::ModulePathEnable::IfNone &&
-                       std::ranges::any_of(modulePaths_, [&](const auto& other) {
-                           return other.row.instance == row.instance &&
-                                  other.row.sourceDeclaration == row.sourceDeclaration &&
-                                  other.row.destinationDeclaration == row.destinationDeclaration &&
-                                  other.row.source == row.source &&
-                                  other.row.destination == row.destination &&
-                                  other.row.enable == sir::ModulePathEnable::Always &&
-                                  (other.row.edge != sir::Edge::Any) == edgeSensitive;
-                       });
-            };
-            if (unconditional(false))
                 declarationError(at, "ifnone path with an unconditional simple path for the same "
                                      "input and output (IEEE 1800-2023 30.4.4.4)");
-            if (unconditional(true))
-                unsupported(at, "specify ifnone path beside an unconditional edge-sensitive path");
             design_.modulePaths.push_back(row);
         } catch (const Unsupported&) {
             continue;

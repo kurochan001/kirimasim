@@ -115,10 +115,11 @@ StrengthError Scheduler::configureModulePaths(std::span<const ModulePathSpec> pa
                               p.spec.sourceIdentity,
                               p.spec.destinationIdentity};
         };
-        std::sort(staged.begin(), staged.end(),
-                  [&](const auto& a, const auto& b) { return key(a) < key(b); });
+        // A path declared twice is two paths (O12): rows with equal keys
+        // stay, in the order given.
+        std::stable_sort(staged.begin(), staged.end(),
+                         [&](const auto& a, const auto& b) { return key(a) < key(b); });
         for (std::uint32_t i = 0; i < staged.size(); ++i) {
-            if (i != 0 && key(staged[i - 1]) == key(staged[i])) return StrengthError::InvalidTarget;
             auto& span = origins[staged[i].spec.origin];
             if (span.count++ == 0) span.first = i;
             order.push_back(i);
@@ -147,9 +148,12 @@ StrengthError Scheduler::configureModulePaths(std::span<const ModulePathSpec> pa
                 const bool legacySamePair =
                     samePhysical && other.spec.sourceIdentity == kNoModulePathCondition;
                 // 30.4.4.4: the paths that correspond to a fallback are
-                // conditional, simple or edge-sensitive.
+                // conditional, simple or edge-sensitive. An unconditional
+                // simple path may not stand beside it; an unconditional
+                // edge-sensitive one may, and does not turn it off (O12).
                 if ((samePair || legacySamePair) && path.spec.enable == ModulePathEnable::IfNone &&
-                    other.spec.enable == ModulePathEnable::Always)
+                    other.spec.enable == ModulePathEnable::Always &&
+                    other.spec.edge == ModulePathEdge::Any)
                     return StrengthError::InvalidTarget;
             }
         }

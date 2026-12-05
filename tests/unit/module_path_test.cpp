@@ -346,6 +346,23 @@ TEST(ModulePaths, RegistrationRejectsMalformedRowsAtomicallyAndOwnsInput) {
         EXPECT_EQ(c.notices, (std::vector<std::pair<std::uint64_t, R>>{{7, range(1)}}));
     }
 }
+TEST(ModulePaths, PathDeclaredTwiceIsTwoPathsAndTheSmallestDelayWins) {
+    // O12: rows with equal keys are two paths; when both apply, the
+    // smallest delay wins (30.5.3), whichever row comes first.
+    for (bool reversed : {false, true}) {
+        Cell c;
+        std::array<k::ModulePathSpec, 2> paths{{{c.source, 0, k::ModulePathEdge::Any, delay(7)},
+                                                {c.source, 0, k::ModulePathEdge::Any, delay(3)}}};
+        if (reversed) std::swap(paths[0], paths[1]);
+        ASSERT_EQ(c.ctx.scheduler().configureModulePaths(paths), E::None);
+        ASSERT_EQ(c.ctx.scheduler().startStrengthDrivers(), E::None);
+        Script script{c, {{10, Act::A, 1}, {10, Act::Drive, 1}}};
+        script.start();
+        EXPECT_EQ(c.ctx.scheduler().run(), k::EndReason::Quiescent);
+        ASSERT_EQ(c.notices.size(), 1U);
+        EXPECT_EQ(c.notices[0].first, 13U);
+    }
+}
 TEST(ModulePaths, WideSourceChangesUseSelectedBitAndIgnoreOtherBitsAndElements) {
     Cell c(0, 193, 2, 130);
     c.start(7);
@@ -599,6 +616,26 @@ TEST(ModulePathConditions, FunctionalArrivalReadsCurrentConditionAndUsesAbsolute
             EXPECT_EQ(cell.notices[0].first, after ? 30U : 26U);
             EXPECT_EQ(conditions.calls[0], 1U);
         }
+}
+TEST(ModulePathConditions, FallbackBesideUnconditionalEdgePathStaysOn) {
+    // O12, 30.4.4.4: an unconditional edge-sensitive path for the same
+    // terminals does not turn the fallback off. A rising source makes both
+    // apply and 3 wins; a falling one only the fallback, 7.
+    Cell cell;
+    auto edge = fallback(cell, 0, 3);
+    edge.enable = k::ModulePathEnable::Always;
+    edge.edge = k::ModulePathEdge::Pos;
+    edge.group = k::kNoModulePathCondition;
+    const std::array paths{edge, fallback(cell, 0, 7)};
+    auto& scheduler = cell.ctx.scheduler();
+    ASSERT_EQ(scheduler.configureModulePaths(paths), E::None);
+    ASSERT_EQ(scheduler.startStrengthDrivers(), E::None);
+    Script script{cell,
+                  {{10, Act::A, 1}, {10, Act::Drive, 1}, {20, Act::A, 0}, {20, Act::Drive, 0}}};
+    script.start();
+    EXPECT_EQ(scheduler.run(), k::EndReason::Quiescent);
+    EXPECT_EQ(cell.notices,
+              (std::vector<std::pair<std::uint64_t, R>>{{13, range(1)}, {27, range(0)}}));
 }
 TEST(ModulePathConditions, IdenticalPendingAndCancellationDoNotReevaluateOrRetime) {
     Cell cell;

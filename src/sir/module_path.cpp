@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <map>
 #include <ranges>
-#include <set>
 #include <tuple>
 
 namespace kirimasim::sir {
@@ -66,10 +65,6 @@ std::vector<ModulePathBit> modulePathBits(const ModulePath& path) {
 
 std::vector<VerifyError> verifyModulePaths(const Design& d) {
     std::vector<VerifyError> errors;
-    std::set<std::tuple<StrengthOriginId, SlotId, std::uint32_t, std::uint32_t, std::uint32_t,
-                        std::uint32_t, ModulePathConnection, Edge, ModulePathEnable, SubroutineId,
-                        SlotId, SlotId>>
-        seen;
     // The terminals as written: their declarations and the bits they name.
     const auto pairKey = [](const ModulePath& p) {
         return std::tuple{p.instance,         p.sourceDeclaration,      p.source.lsb,
@@ -177,12 +172,6 @@ std::vector<VerifyError> verifyModulePaths(const Design& d) {
         if (path.connection != ModulePathConnection::Parallel &&
             path.connection != ModulePathConnection::Full)
             bad("invalid module-path connection");
-        if (!seen.emplace(path.origin, path.source.slot, path.source.firstElem, path.source.lsb,
-                          path.source.width, path.destination.width, path.connection, path.edge,
-                          path.enable, path.condition, path.sourceDeclaration,
-                          path.destinationDeclaration)
-                 .second)
-            bad("duplicate module-path binding");
         // A variable destination is a variable's port (O12).
         const bool variable = path.destination.slot.index() < d.slots.size() &&
                               d.slot(path.destination.slot).kind == SlotKind::Var;
@@ -239,9 +228,11 @@ std::vector<VerifyError> verifyModulePaths(const Design& d) {
                 const bool legacySamePair =
                     other.sourceDeclaration == kNone && other.instance == path.instance &&
                     other.origin == path.origin && other.source == path.source;
+                // An unconditional edge-sensitive path may stand beside
+                // the fallback (O12); a simple one may not (30.4.4.4).
                 if ((samePair || legacySamePair) && path.enable == ModulePathEnable::IfNone &&
-                    other.enable == ModulePathEnable::Always)
-                    bad("fallback overlaps an unconditional path");
+                    other.enable == ModulePathEnable::Always && other.edge == Edge::Any)
+                    bad("fallback overlaps an unconditional simple path");
             }
         }
         if (!terminal(path.source) || !terminal(path.destination) || !terminal(path.functional)) {

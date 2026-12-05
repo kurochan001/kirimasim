@@ -12,6 +12,8 @@ terminals named through an interface port, with or without a modport
 (ACCESSES below); the interface's own drivers are outside the cell. Step 4:
 output variables, delayed where their value leaves the cell through the
 port (VARIABLE_KINDS below); inside the cell the variable is undelayed.
+Step 5: paths declared twice, and ifnone beside an unconditional
+edge-sensitive path (TWICE below).
 
 The matrix is kind of driver inside the cell x number of delays (1, 2, 3, 6,
 12) x driver outside the cell (none, pullup, pulldown). Each kind is one
@@ -570,6 +572,74 @@ def variable_separate():
            '1 StX StX\n4 St0 StX\n14 St1 St1\n')
 
 
+# Step 5 (section 5 of the proposal, O12): a path declared twice is two
+# paths, and of the paths that apply the smallest delay wins (30.5.3). An
+# ifnone path ignores an unconditional edge-sensitive path for the same
+# terminals; with no conditional path it acts as a simple path (30.4.4.4),
+# so the reference takes it as one. The source starts unknown and becomes 0
+# at time 0, the cell's input going from x to 0: a negedge (9.4.2).
+# form: [(edge, delays key)], the paths as declared, in order.
+TWICE = {
+    'simple': [('', 'a'), ('', 'b')],
+    'simple_same': [('', 'a'), ('', 'a')],
+    'edge': [('posedge ', 'a'), ('posedge ', 'b'), ('negedge ', 'en')],
+    'ifnone_edge': [('posedge ', 'a'), ('ifnone', 'b')],
+    'ifnone_edge_twice': [('posedge ', 'a'), ('ifnone', 'b'), ('posedge ', 'en'),
+                          ('ifnone', 'a')],
+}
+TWICE_CHANGES = [(0, 'a', '0')] + [c for c in BASIC + UNKNOWN if c[1] == 'a']
+EDGE_NAMES = {'': 'any', 'ifnone': 'any', 'posedge ': 'posedge', 'negedge ': 'negedge'}
+
+
+def twice_design(form):
+    modules = ['`timescale 1ns/1ns']
+    body = ['module top;', "  reg a = 1'b0;"]
+    lines = []
+    for k, (count, delays) in enumerate(DELAYS.items()):
+        text = ''
+        for edge, key in TWICE[form]:
+            written = ', '.join(map(str, delays[key]))
+            text += (f'    ifnone (a => q) = ({written});\n' if edge == 'ifnone'
+                     else f'    ({edge}a => q) = ({written});\n')
+        modules.append(f'module cell_{count}(input a, output q);\n  assign q = a;\n'
+                       f'  specify\n{text}  endspecify\nendmodule')
+        name = f'{form}_{count}'
+        body.append(f'  wire q{k}; cell_{count} u{k}(a, q{k});')
+        body.append(f'  always @(q{k}) $display("{name} %0t %b", $time, q{k});')
+        paths = [{'source': 'a', 'edge': EDGE_NAMES[edge],
+                  'delays': reference.table(delays[key])} for edge, key in TWICE[form]]
+        out = reference.run({'a': 'x'}, TWICE_CHANGES, lambda v: buffer(v['a']), paths)
+        now = 'x'
+        for time, value in out:
+            if value != now:
+                lines.append(f'{name} {time} {value}')
+                now = value
+    script, now = [], 0
+    for time, source, value in TWICE_CHANGES[1:]:
+        script.append(f"    #{time - now} {source} = 1'b{value};")
+        now = time
+    body += ['  initial begin', *script, f'    #{END - now} $display("done");', '  end',
+             'endmodule']
+    lines.append('done')
+    return '\n'.join(modules + body) + '\n', lines
+
+
+def twice_separate():
+    """An ifnone path beside an unconditional edge-sensitive path and a
+    conditional one: the condition, not the edge-sensitive path, turns the
+    ifnone path off (30.4.4.4). en is 0 until 50."""
+    yield ('ifnone_edge_conditional',
+           '`timescale 1ns/1ns\n'
+           'module path_cell(input a, en, output q); assign q = a;\n'
+           '  specify (posedge a => q) = 3; if (en) (a => q) = 7; ifnone (a => q) = 5;\n'
+           '  endspecify\nendmodule\n'
+           "module top; reg a = 1'b0, en = 1'b0; wire q; path_cell u(a, en, q);\n"
+           '  always @(q) $display("%0t %b", $time, q);\n'
+           "  initial begin #20 a = 1'b1; #20 a = 1'b0; #10 en = 1'b1; #10 a = 1'b1;\n"
+           "    #20 a = 1'b0; #20 $display(\"done\"); end\nendmodule\n",
+           '5 0\n23 1\n45 0\n63 1\n87 0\ndone\n')
+
+
 # Section 7: forms that slang accepts and the standard does not.
 SELECT_ERROR = 'module path terminal with a select that is not constant (IEEE 1800-2023 30.4.2)'
 EDGE_ERROR = 'parallel edge-sensitive module path to more than one bit (IEEE 1800-2023 30.4.3)'
@@ -625,6 +695,11 @@ def cases():
         yield {'name': 'variable_' + kind, 'source': source, 'expected_lines': lines}
     for name, source, stdout in variable_separate():
         yield {'name': name, 'source': source, 'expected_stdout': stdout}
+    for form in TWICE:
+        source, lines = twice_design(form)
+        yield {'name': 'twice_' + form, 'source': source, 'expected_lines': lines}
+    for name, source, stdout in twice_separate():
+        yield {'name': 'twice_' + name, 'source': source, 'expected_stdout': stdout}
 
 
 def main():
