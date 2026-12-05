@@ -35,6 +35,9 @@ control declarations, SDF or timing checks. Reject these combinations with
 positioned unsupported diagnostics. They remain subsequent P1 work where
 required; this is not another P1 exception. Scalar execution does not establish
 complete specify coverage. Specparam-only blocks keep their existing behavior.
+(Amended 2026-12-05: P6 M1, by its [proposal](p6-module-paths-proposal.md), admits the
+terminal and driver forms that this paragraph excludes. Passive connectivity at a destination,
+pulse controls and SDF stay with P6 M5, M2 and M6.)
 
 ## 2. Delay normalization and four-state transitions
 

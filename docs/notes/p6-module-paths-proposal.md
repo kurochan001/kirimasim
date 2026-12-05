@@ -2,7 +2,7 @@
 
 [日本語](p6-module-paths-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-05. Base `fe59a46d`. Status: **proposed**, waiting for the approvals of section 11. This is the specification proposal for the rest of M1 of the [P6 timing plan](p6-timing-plan.md). M1a ran first ([record](p6-checks-off-execution.md)), and M3 after it ([record](p6-timing-checks-execution.md)). The clauses are 30.3 to 30.6 of IEEE 1800-2023, with 28.16 and 10.3.3. They are paraphrased here, never quoted. Nothing in `docs/spec/` or the code changes with this note.
+Date: 2026-12-05. Base `fe59a46d`. Status: **approved on 2026-12-05**, all eight items of section 11. This is the specification proposal for the rest of M1 of the [P6 timing plan](p6-timing-plan.md). M1a ran first ([record](p6-checks-off-execution.md)), and M3 after it ([record](p6-timing-checks-execution.md)). The clauses are 30.3 to 30.6 of IEEE 1800-2023, with 28.16 and 10.3.3. They are paraphrased here, never quoted. Nothing in `docs/spec/` or the code changes with this note.
 
 ## 1. What it adds
 
