@@ -144,9 +144,9 @@ def admitted_drivers():
 
 
 def admitted_vectors():
-    # P6 M1 (approved 2026-12-05, UNSPECIFIED_BEHAVIOR.md O12): vector and
-    # select terminals. These two cells were rejections before; they keep
-    # their names and cells, and run with vector tops.
+    # P6 M1 (approved 2026-12-05, UNSPECIFIED_BEHAVIOR.md O12): vector,
+    # select and inout terminals. These cells were rejections before; they
+    # keep their names and cells, and run with tops that drive them.
     stimulus = ('initial begin #20;a=2\'b01;#1;$display("early %b",q);#3;$display("late %b",q);'
                 'end\nendmodule\n')
     examples = {
@@ -161,6 +161,13 @@ def admitted_vectors():
     }
     for name, (source, top, expected) in examples.items():
         yield 'reject_' + name, source + top + stimulus, expected, 'typ'
+    # An inout source's events are its net's changes (O12): the top drives
+    # the net, and the change of a at 20 reaches q at 23.
+    yield ('reject_inout',
+           cell('(a=>q)=3;', ports='inout wire a,output wire q') +
+           'module top;logic d=0;wire a,q;assign a=d;cell_under_test u(a,q);\n'
+           'initial begin #20;d=1;#1;$display("early %b",q);#3;$display("late %b",q);end\n'
+           'endmodule\n', 'early 0\nlate 1\n', 'typ')
 
 
 def approved_state_paths():
@@ -176,7 +183,6 @@ def rejections():
     common_top = 'module top;logic a=0;wire q;cell_under_test u(a,q);endmodule\n'
     examples = {
         'output_variable': (cell('(a=>q)=3;', ports='input wire a,output var logic q', functional='always_comb q=a;'), 'specify terminal other than a scalar port net'),
-        'inout': (cell('(a=>q)=3;', ports='inout wire a,output wire q'), 'required input/output net direction'),
         'passive': (cell('(a=>q)=3;', 'wire w;assign q=a;tran link(q,w);'), 'passive connectivity'),
         # Pulse controls come with P6 M2. Timing checks run from P6 M3
         # (tests/cli/run_timing_checks_tests.py).
@@ -187,7 +193,6 @@ def rejections():
     }
     for name, (source, reason) in examples.items():
         top = common_top
-        if name == 'inout': top = top.replace('logic a=0;', 'wire a;')
         yield name, source+top, reason
 
 
