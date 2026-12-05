@@ -2,7 +2,7 @@
 
 [日本語](p6-checks-off-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-05. Base `7350d55e`. Status: proposed, not yet approved. This is the first specification proposal of M0 of the [P6 timing plan](p6-timing-plan.md), for the two steps that the [cell-library survey](p6-cell-library-survey.md) puts first. With both, the IHP sg13g2 library runs with its timing checks turned off. Nothing in `docs/spec/` or the code changes with this note. The amendments are listed in section 7, and are made only after a person approves them.
+Date: 2026-12-05. Base `7350d55e`. Status: **approved on 2026-12-05**, all five items of section 7. This is the first specification proposal of M0 of the [P6 timing plan](p6-timing-plan.md), for the two steps that the [cell-library survey](p6-cell-library-survey.md) puts first. With both, the IHP sg13g2 library runs with its timing checks turned off. Nothing in `docs/spec/` or the code changes with this note. The amendments are listed in section 7, and are made only after a person approves them.
 
 ## 1. What it adds
 

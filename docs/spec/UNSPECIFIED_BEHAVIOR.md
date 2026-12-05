@@ -350,6 +350,8 @@ The same seed gives the same result, across versions too. Only `$random` and `$d
 | O4 | x, z and negative delays | — | 9.4.1 | P1 | in force (SCHEDULER_SPEC.md 8) |
 | O4 | A run-time warning, once per place, for a delay with x or z, and for a negative one | `kirima-delay-unknown`, `kirima-delay-negative` | 9.4.1 | P1 | approved 2026-10-19 |
 | O5 | `#1step` is one step of the smallest precision | — | 14.4 | P1 | in force (SCHEDULER_SPEC.md 1) |
+| O6 | Readings of module paths that the standard leaves open: the paths are filtered by their enables before the most recent eligible change is taken (30.5.3); with no eligible path the output changes at functional arrival; the least significant bit of a wide condition is taken before x and z count as true, so `2'bx0` disables (30.4.4.1); a change that does not match the edge of a conditional edge-sensitive path whose condition is enabled does not make that condition 0, so neither that path nor the `ifnone` path applies (30.4.4.4) | — | 30.4.4, 30.5.3 | P6 | approved 2026-12-05 ([2023 check](../notes/p6-specify-2023-check.md), [proposal](../notes/p6-checks-off-proposal.md)); the first three in force (the specify contracts), the last with P6 M1a |
+| O7 | The delayed signals of `$setuphold` and `$recrem`, when they are copies of their originals (31.9.4: without negative limits, or with the checks off): a continuous assignment with zero delay, updated in the Active region of the original's change, driving with strong strength whatever the original's strength | `--timing-checks` | 31.9.4 | P6 | approved 2026-12-05 ([proposal](../notes/p6-checks-off-proposal.md)); with P6 M3a |
 
 ### 6.16 P: files and display
 
@@ -399,6 +401,7 @@ The meaning, default and stage of each option are in CLI.md. None changes the re
 | `--max-procs`, `--max-call-depth`, `--max-wall-time` | A5, A15, I8 | CLI.md 2.7 | approved 2026-10-19 |
 | `--stop`, `--init-values`, `--cond-x`, `--bounds-check`, `--autoflush`, `--mintypmax`, `--report-pulses`, `--wave-glitches` | I6, E9, E1, E2, F7, P3, C5, D3 | CLI.md 2.2 | approved 2026-10-19 |
 | `--max-hierarchy-depth`, `--max-generate-steps`, `--max-constexpr-depth`, `--max-constexpr-steps` (slang's) | A11, A12 | CLI.md 2.1 | approved 2026-10-19 |
+| `--timing-checks` | O7 | CLI.md 2.2 | approved 2026-12-05 |
 | `--race-nba`, `--randomize-fail`, `--assert-incomplete` | B1, K5, L4 | CLI.md 2.3 (options of P3 and later) | approved 2026-10-19 (P2 and later) |
 
 ### 7.2 Reasons for ending

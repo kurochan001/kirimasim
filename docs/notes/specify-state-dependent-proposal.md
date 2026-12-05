@@ -28,8 +28,9 @@ source/destination pairs before grouping conditions.
 Conditions may read integral constants/specparams and static integral variables
 or nets local to the defining module, including constant bit/part selections.
 Preserve pinned slang's legal module-path expression checks. Lower accepted
-bitwise/logical/equality/concatenation/replication/conditional operations with
-the existing value rules; the outer path-enable conversion is specified below.
+bitwise/reduction/logical/equality/concatenation/replication/conditional operations with
+the existing value rules (reduction added 2026-12-05 after the [2023 check](p6-specify-2023-check.md),
+item 7: Table 30-1 lists them, and they were already implemented); the outer path-enable conversion is specified below.
 Reject unimplemented condition representations with a positioned source error.
 No effectful calls, automatic storage, class/container handles, runtime-selected
 storage or hierarchical reads are added to the condition evaluator.

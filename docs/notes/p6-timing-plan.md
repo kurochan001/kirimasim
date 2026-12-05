@@ -83,6 +83,7 @@ Each runs with the same results on both tiers. Today a model with a single timin
 - M1, M3 and M5 need their M0 proposals but not one another, and they touch different code: module paths, a new check mechanism and strength networks.
 - M2 needs M1. M4 needs M3, and M1 for outputs moved later than their path delay. M6 needs M1 to M4. M7 needs M1 and M3, and P8 M2's static objects if P8 is approved first. M8 comes last.
 - One milestone is in work at a time unless the maintainer chooses otherwise. M3's option that turns the checks off may come before M1, because it lets cell-library models run at once with today's scalar paths.
+- **Amended 2026-12-05** (approved, after the [cell-library survey](p6-cell-library-survey.md)): M3a (every check form accepted, `--timing-checks=on|off`, delayed signals as copies) and M1a (conditional edge-sensitive paths, `ifnone` beside them, the `edge` keyword) come first, by the [first proposal](p6-checks-off-proposal.md). Then M3, the rest of M1, M4, M2, M5, M6, M7 and M8. IHP's sg13g2 is the first candidate for M8 (item 3 of the approvals, in part).
 - **P15** changes fused binding and generated bodies. This plan changes specify and strength lowering and the kernel's path and network code. Where both touch one file, whichever lands second adapts.
 - **P11** saves the state that this plan adds when its CHECKPOINT_SPEC is written.
 - **The parallel part of P6** keeps paths and checks on the kernel's thread unless its M1 decides otherwise.

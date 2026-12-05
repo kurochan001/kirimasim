@@ -347,6 +347,8 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 | O4 | x、z、負の遅延 | — | 9.4.1 | P1 | 仕様として有効（SCHEDULER_SPEC.md 8） |
 | O4 | x や z を含む遅延と、負の遅延について、箇所ごとに 1 回の実行時の警告 | `kirima-delay-unknown`、`kirima-delay-negative` | 9.4.1 | P1 | 承認済み 2026-10-19 |
 | O5 | `#1step` は最小の精度の 1 単位 | — | 14.4 | P1 | 仕様として有効（SCHEDULER_SPEC.md 1） |
+| O6 | 規格が決めていないモジュールパスの読み方：最も新しい有効な変化を選ぶ前に、有効化でパスを絞る（30.5.3）。有効なパスがなければ、出力は機能的な到着の時刻に変わる。幅のある条件は、x と z を真と数える前に最下位ビットを取るので、`2'bx0` は無効になる（30.4.4.1）。条件が有効な条件付きのエッジ依存パスで、エッジに合わない変化はその条件を 0 にしないので、そのパスも `ifnone` のパスも使わない（30.4.4.4） | — | 30.4.4、30.5.3 | P6 | 承認済み 2026-12-05（[2023 年版との照合](../notes/p6-specify-2023-check.ja.md)、[提案](../notes/p6-checks-off-proposal.ja.md)）。初めの 3 つは仕様として有効（specify の契約）、最後は P6 の M1a から |
+| O7 | `$setuphold` と `$recrem` の遅延信号が元の信号の写しになるとき（31.9.4：負の制限がないとき、またはチェックを止めたとき）：遅延 0 の継続的代入とし、元の信号が変わったタイムスロットの Active 領域で更新し、元の信号の強度にかかわらず strong で駆動する | `--timing-checks` | 31.9.4 | P6 | 承認済み 2026-12-05（[提案](../notes/p6-checks-off-proposal.ja.md)）。P6 の M3a から |
 
 ### 6.16 P：ファイルと表示
 
@@ -395,6 +397,7 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 | `--max-scc-iter`、`--max-zero-delay`、`--max-slot-events`、`--max-steps` | A1、A6、A9、A14 | CLI.md 2.6 | 仕様として有効 |
 | `--max-procs`、`--max-call-depth`、`--max-wall-time` | A5、A15、I8 | CLI.md 2.7 | 承認済み 2026-10-19 |
 | `--stop`、`--init-values`、`--cond-x`、`--bounds-check`、`--autoflush`、`--mintypmax`、`--report-pulses`、`--wave-glitches` | I6、E9、E1、E2、F7、P3、C5、D3 | CLI.md 2.2 | 承認済み 2026-10-19 |
+| `--timing-checks` | O7 | CLI.md 2.2 | 承認済み 2026-12-05 |
 | `--max-hierarchy-depth`、`--max-generate-steps`、`--max-constexpr-depth`、`--max-constexpr-steps`（slang のもの） | A11、A12 | CLI.md 2.1 | 承認済み 2026-10-19 |
 | `--race-nba`、`--randomize-fail`、`--assert-incomplete` | B1、K5、L4 | CLI.md 2.3（P3 以降のオプション） | 承認済み 2026-10-19（P2 以降） |
 

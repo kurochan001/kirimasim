@@ -23,7 +23,10 @@ strength. An output can be driven from internal state updated by a procedure,
 through that single continuous assignment. Existing distributed delays on that
 functional path participate as described in section 3. Instances in hierarchies
 and generate scopes retain separate state. Specparams, parameter overrides,
-constant real/integral delays and `--mintypmax` are included.
+constant real/integral delays and `--mintypmax` are included. (Amended 2026-12-05 after the
+[2023 check](p6-specify-2023-check.md), item 1: "parameter overrides" means a specparam whose
+value comes from a parameter, which is legal. A parameter written directly in a delay is outside
+Table 6-11 and 30.5; slang's default warning `-Wspecify-param` stays as slang reports it.)
 
 The first source bridge does not admit vector terminals/bit selects, output
 variables, inout/passive paths, multiple physical drivers at a destination,

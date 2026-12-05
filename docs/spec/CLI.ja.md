@@ -104,6 +104,7 @@ kirimasim の既定では、標準が認めるコードを拒む slang のエラ
 | `--wave-glitches` | タイムスロットの終わりの値だけでなく、その中のすべての変化を波形に記録する（2026-10-19 に承認） | M7。`--wave` と同じ |
 | `--mintypmax=min\|typ\|max` | `min:typ:max` の遅延のどれを使うか。既定は `typ`（SCHEDULER_SPEC.md の 12 節。2026-10-19 に承認） | M7 |
 | `--report-pulses` | 慣性の遅延が消したパルスを情報として知らせる（SCHEDULER_SPEC.md の 12 節。2026-10-19 に承認）。既定は無効 | M7 |
+| `--timing-checks=on\|off` | 31.3 と 31.4 のタイミングチェックを実行するか。`off`：チェックを評価せず、通知変数も書かない。`$setuphold` と `$recrem` の遅延信号は元の信号の写しになる（31.9.4）。`on`（既定）：P6 の M3 がチェックを評価するまでは、タイミングチェックごとに、このオプションを挙げる位置付きのエラーにする（[提案](../notes/p6-checks-off-proposal.ja.md)。2026-12-05 に承認） | P6 |
 | `--fail-on-error` | `$error` が 1 回以上報告された実行は、コード 0 で終わるはずだったときにコード 1 で終わる。実行を途中で打ち切らず、`final` は動き、終了の理由は変わらない。else のない `assert`・`assume` の失敗は、`$error` を呼ぶので数える（SYSTEM_TASKS.md の 10.1 節）。unique・unique0・priority の違反の報告は数えない（SYSTEM_TASKS.md の 10.4 節）。既定は無効 | P10 |
 
 実装状況（2026-10-23）：第 1 層は、packed 値の選択と固定長の unpacked 配列の

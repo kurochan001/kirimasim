@@ -20,7 +20,7 @@ module instance、スカラー4値の入力net、スカラーの`wire`/`tri`出�
 既存の組み合わせ論理プリミティブです。手続きで更新する内部状態から、1つの連続代入で
 出力を駆動する形も含めます。その機能経路に既存の分布遅延がある場合は3節に従います。
 階層・generate内のinstanceは状態を分離します。specparam、parameterの上書き、
-定数の実数/整数遅延、`--mintypmax`も含めます。
+定数の実数/整数遅延、`--mintypmax`も含めます。（2026-12-05 に[2023 年版との照合](p6-specify-2023-check.ja.md)の項目 1 を受けて改訂：「parameterの上書き」は、parameterから値を得るspecparamを指し、これは合法です。遅延に直接書いたparameterは表 6-11 と 30.5 の外で、slang の既定の警告 `-Wspecify-param` は slang が報告するとおりに残します。）
 
 最初のソース接続では、ベクトル端子/bit選択、出力変数、inout/受動経路、出力先の複数の
 物理ドライバ、三状態/MOS/UDPの出力ドライバ、状態依存の`if`/`ifnone`、pulse制御宣言、
