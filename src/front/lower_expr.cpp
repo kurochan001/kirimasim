@@ -1364,319 +1364,312 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
             // The target of the assignment operator being lowered.
             if (b_.lvalueRefs.empty()) unsupported(sl, "expression 'LValueReference'");
             return coerce(b_.lvalueRefs.back(), typeOf(*e.type, sl), sl);
-        case ast::ExpressionKind::Call: {
-            const auto& call = e.as<ast::CallExpression>();
-            // An end point of a sequence (16.13.6), as its detector keeps it.
-            if (const auto it = sequenceMethods_.find(&e); it != sequenceMethods_.end()) {
-                noteRead({it->second});
-                return coerce(
-                    emit(Op::Load, design_.slot(it->second).type, {Operand::slot(it->second)}, sl),
-                    typeOf(*e.type, sl), sl);
-            }
-            if (const auto container = lowerContainerMethod(call, sl)) return *container;
-            const std::string name(call.getSubroutineName());
-            if (!call.isSystemCall()) return lowerCall(call);
-            if (auto foreign = lowerForeignCall(call, sl)) return *foreign;
-            if (auto mode = lowerModeMethod(call, sl)) return *mode;
-            if (auto random = lowerRandomize(call, sl)) return *random;
-            if (name == "triggered" && call.arguments().size() == 1 &&
-                call.arguments()[0]->type->isEvent())
-                return lowerTriggered(*call.arguments()[0], typeOf(*e.type, sl), sl);
-            if ((name == "$signed" || name == "$unsigned") && call.arguments().size() == 1)
-                return coerce(lowerExpr(*call.arguments()[0]), typeOf(*e.type, sl), sl);
-            if (name == "$time" || name == "$stime") {
-                // $time is in the caller's time unit (SYSTEM_TASKS.md 5.1):
-                // the VM divides the tick count by 10^(unit - precision).
-                // $stime is its low 32 bits.
-                const int shift = timeScale().unit - precision();
-                if (shift < 0 || shift > 19) unsupported(sl, name + " with this time unit");
-                std::uint64_t div = 1;
-                for (int i = 0; i < shift; ++i)
-                    div *= 10;
-                const Val d = constant(sir::u2(64), div);
-                const Val t = emit(Op::Syscall, sir::u4(64), {Operand::str("$time"), d.op}, sl);
-                return name == "$time" ? t : coerce(t, typeOf(*e.type, sl), sl);
-            }
-            if ((name == "$timeunit" || name == "$timeprecision") && call.arguments().size() <= 1) {
-                // The exponent of the unit or precision of the caller's design
-                // element, of the instance named, of the compilation unit for
-                // $unit, or of the simulation for $root, which is the global
-                // precision (SYSTEM_TASKS.md 5.2, 20.4.1).
-                const bool unit = name == "$timeunit";
-                sir::TimeScale ts = timeScale();
-                if (call.arguments().size() == 1) {
-                    const ast::Expression& a = *call.arguments()[0];
-                    const ast::Symbol* at =
-                        a.kind == ast::ExpressionKind::ArbitrarySymbol
-                            ? a.as<ast::ArbitrarySymbolExpression>().symbol.get()
-                            : nullptr;
-                    if (at != nullptr && at->kind == ast::SymbolKind::Instance)
-                        ts = timeScaleOf(at->as<ast::InstanceSymbol>().body);
-                    else if (at != nullptr && at->kind == ast::SymbolKind::CompilationUnit)
-                        ts = timeScaleOf(at->as<ast::CompilationUnitSymbol>());
-                    else if (at != nullptr && at->kind == ast::SymbolKind::Root)
-                        ts = {precision(), precision()};
-                    else
-                        unsupported(sl, name + " of this argument");
-                }
-                const int x = unit ? ts.unit : ts.precision;
-                return coerce(
-                    constant(sir::s2(32), static_cast<std::uint64_t>(static_cast<std::int64_t>(x))),
-                    typeOf(*e.type, sl), sl);
-            }
-            if (name == "$cast" && call.arguments().size() == 2 &&
-                call.arguments()[0]->type->isClass())
-                return lowerClassCast(call, false);
-            if (name == "$cast" && call.arguments().size() == 2 &&
-                call.arguments()[0]->type->getCanonicalType().isEnum())
-                return lowerEnumCast(call);
-            if (name == "$sampled" || name == "$stable" || name == "$changed" || name == "$rose" ||
-                name == "$fell" || name == "$past")
-                return lowerSampled(call);
-            const auto args = call.arguments();
-            const Type real{sir::TypeKind::Real, 0};
-            const auto arg = [&](std::size_t i, Type t) {
-                return coerce(lowerExpr(*args[i]), t, sl);
-            };
-            const auto sys = [&](Type rt, std::vector<Operand> ops) {
-                ops.insert(ops.begin(), Operand::str(name));
-                return emit(Op::Syscall, rt, std::move(ops), sl);
-            };
-            const Type rt = typeOf(*e.type, sl);
-            // Conversions (20.5): $itor and $rtoi are real and integer
-            // conversions, but $rtoi truncates instead of rounding.
-            if (name == "$itor" && args.size() == 1) return coerce(lowerExpr(*args[0]), rt, sl);
-            if (name == "$rtoi" && args.size() == 1) return sys(rt, {arg(0, real).op});
-            if (name == "$realtobits" && args.size() == 1) return sys(rt, {arg(0, real).op});
-            if (name == "$bitstoreal" && args.size() == 1) return sys(rt, {arg(0, sir::u2(64)).op});
-            if (name == "$shortrealtobits" && args.size() == 1)
-                return sys(rt, {arg(0, Type{sir::TypeKind::ShortReal, 0}).op});
-            if (name == "$bitstoshortreal" && args.size() == 1)
-                return sys(rt, {arg(0, sir::u2(32)).op});
-            if (name == "$realtime") {
-                // In the caller's time unit, as a real (SYSTEM_TASKS.md 5.1).
-                const int shift = timeScale().unit - precision();
-                if (shift < 0 || shift > 19) unsupported(sl, "$realtime with this time unit");
-                std::uint64_t div = 1;
-                for (int i = 0; i < shift; ++i)
-                    div *= 10;
-                return sys(rt, {constant(sir::u2(64), div).op});
-            }
-            // The overall coverage (19.9; ASSERTION_COVERAGE_SPEC, "Results
-            // of P5.5").
-            if (name == "$get_coverage" && args.empty())
-                return coerce(emit(Op::Syscall, real, {Operand::str("$coverage.overall")}, sl), rt,
-                              sl);
-            if (among(name, kRealMath1) && args.size() == 1) return sys(rt, {arg(0, real).op});
-            if (among(name, kRealMath2) && args.size() == 2)
-                return sys(rt, {arg(0, real).op, arg(1, real).op});
-            if (name == "$typename" && args.size() == 1)
-                return coerce(stringConstant(typeName(*args[0]->type, sl)), rt, sl);
-            if (name == "$clog2" && args.size() == 1) {
-                const Val v = lowerExpr(*args[0]);
-                if (!sir::isIntegral(v.type)) unsupported(sl, "$clog2 of this type");
-                return sys(rt, {v.op});
-            }
-            if (name == "$bits" || name == "$isunbounded" || name == "$left" || name == "$right" ||
-                name == "$low" || name == "$high" || name == "$increment" || name == "$size" ||
-                name == "$dimensions" || name == "$unpacked_dimensions") {
-                // The queries of 20.6 and 20.7 on a fixed type are constants
-                // (SYSTEM_TASKS.md 8). Dynamic dimension queries use container.size.
-                // The queried value is not evaluated; an explicit dimension
-                // argument is a runtime expression even when its value folds.
-                if (const std::optional<slang::ConstantValue> cv = runtimeConstantValue(e))
-                    return constantFrom(*cv, rt, sl);
-                // $bits of an expression slang does not evaluate (a
-                // hierarchical name) still comes from its fixed type alone;
-                // the expression is not evaluated (20.6.2).
-                const auto& c = e.as<ast::CallExpression>();
-                if (name == "$bits" && c.arguments().size() == 1 &&
-                    c.arguments()[0]->type->isFixedSize())
-                    return constant(rt, c.arguments()[0]->type->getBitstreamWidth());
-                if (name != "$bits" && name != "$isunbounded")
-                    return lowerArrayQuery(*args[0], args.size() == 2 ? args[1] : nullptr, name, rt,
-                                           sl);
-                unsupported(sl, "system function " + name + " on this argument");
-            }
-            if (name == "$countbits" || name == "$countones" || name == "$onehot" ||
-                name == "$onehot0" || name == "$isunknown") {
-                // 20.9: $countbits counts the bits of the expression that
-                // have one of the values of the control bits (the LSB of
-                // each); the others are defined by it (SYSTEM_TASKS.md 8).
-                if (args.empty()) unsupported(sl, "system function " + name);
-                const Val v = bitstreamOf(*args[0], sl);
-                if (!sir::isIntegral(v.type)) unsupported(sl, name + " of this type");
-                std::vector<Operand> ops{Operand::str("$countbits"), v.op};
-                const auto control = [&](std::uint64_t a, std::uint64_t b) {
-                    ops.push_back(constant(sir::u4(1), a, b).op);
-                };
-                if (name == "$countbits") {
-                    for (std::size_t i = 1; i < args.size(); ++i) {
-                        Val c = lowerExpr(*args[i]);
-                        if (!sir::isIntegral(c.type)) unsupported(sl, "control bit of this type");
-                        c = coerce(c, integral(sir::isFourState(c.type), false, c.type.width), sl);
-                        ops.push_back(coerce(c, sir::u4(1), sl).op);  // its LSB
-                    }
-                } else if (name == "$isunknown") {
-                    control(0, 1);  // 'z
-                    control(1, 1);  // 'x
-                } else {
-                    control(1, 0);  // '1
-                }
-                const Val n = emit(Op::Syscall, sir::s2(32), std::move(ops), sl);
-                if (name == "$countbits" || name == "$countones") return coerce(n, rt, sl);
-                const Op cmp = name == "$onehot" ? Op::Eq : name == "$onehot0" ? Op::Le : Op::Ne;
-                const Val k = constant(sir::s2(32), name == "$isunknown" ? 0 : 1);
-                return coerce(emit(cmp, sir::u2(1), {n.op, k.op}, sl), rt, sl);
-            }
-            if (name == "$sscanf" || name == "$fscanf" || name == "$value$plusargs")
-                return lowerScanCall(call, rt, sl);
-            if (name == "$fopen" && !args.empty() && args.size() <= 2) {
-                // An mcd, or an fd with a type (SYSTEM_TASKS.md 6.1); an
-                // integral name or type is read as a string.
-                std::vector<Operand> ops;
-                ops.reserve(args.size());
-                for (std::size_t i = 0; i < args.size(); ++i)
-                    ops.push_back(arg(i, Type{sir::TypeKind::String, 0}).op);
-                return coerce(sys(sir::s2(32), std::move(ops)), rt, sl);
-            }
-            // File input (SYSTEM_TASKS.md 6.3, 6.4). An output argument goes
-            // to a frame variable of its target's type, which the syscall
-            // writes and front copies to the target (SIR_SPEC.md 8).
-            const auto outTarget = [](const ast::Expression* t) {
-                if (t->kind == ast::ExpressionKind::Assignment &&
-                    t->as<ast::AssignmentExpression>().isLValueArg())
-                    t = &t->as<ast::AssignmentExpression>().left();
-                return t;
-            };
-            // Copies frame variable f to target t when the count n is above 0.
-            const auto storeIfRead = [&](const ast::Expression& t, sir::FrameVarId f,
-                                         const Val& n) {
-                const Val read = emit(Op::Gt, sir::u2(1), {n.op, constant(sir::s2(32), 0).op}, sl);
-                const sir::BlockId store = newBlock();
-                const sir::BlockId next = newBlock();
-                terminate(Op::BrIf, {read.op, Operand::block(store), Operand::block(next)}, sl);
-                setBlock(store);
-                lowerStore(t, emit(Op::Fload, frameVar(f).type, {Operand::frame(f)}, sl), false,
-                           sl);
-                terminate(Op::Br, {Operand::block(next)}, sl);
-                setBlock(next);
-            };
-            if ((name == "$fgets" || name == "$ferror") && args.size() == 2) {
-                // $fgets(line, fd) assigns when it read something; $ferror(fd,
-                // str) always, an empty text when there is no error. A
-                // string or an integral target.
-                const bool gets = name == "$fgets";
-                const ast::Expression* t = outTarget(args[gets ? 0 : 1]);
-                const ast::Type& tt = t->type->getCanonicalType();
-                if (!tt.isString() && !tt.isIntegral())
-                    unsupported(sl, name + " into a target of this type");
-                const sir::FrameVarId f = newFrameVar(typeOf(tt, sl));
-                const Val d = lowerDescriptor(*args[gets ? 1 : 0], sl);
-                const Val n =
-                    sys(sir::s2(32), gets ? std::vector<Operand>{Operand::frame(f), d.op}
-                                          : std::vector<Operand>{d.op, Operand::frame(f)});
-                if (gets)
-                    storeIfRead(*t, f, n);
-                else
-                    lowerStore(*t, emit(Op::Fload, frameVar(f).type, {Operand::frame(f)}, sl),
-                               false, sl);
-                return coerce(n, rt, sl);
-            }
-            if (name == "$fread" && args.size() >= 2 &&
-                args[0]->type->getCanonicalType().isIntegral()) {
-                // Integral destinations ignore start/count (21.3.4.4), but
-                // value arguments are evaluated once, left to right. Copy-in
-                // reads the actual now; a written output finds its target
-                // again at copyback, as SIR_SPEC.md 8 requires.
-                const ast::Expression* t = outTarget(args[0]);
-                const Type tt = typeOf(*t->type, sl);
-                const sir::FrameVarId f = newFrameVar(tt);
-                emitVoid(Op::Fstore, {Operand::frame(f), coerce(lowerExpr(*t), tt, sl).op}, sl);
-                const auto descriptor = lowerDescriptor(*args[1], sl);
-                for (std::size_t i = 2; i < args.size(); ++i)
-                    if (args[i]->kind != ast::ExpressionKind::EmptyArgument) lowerExpr(*args[i]);
-                const Val n = sys(sir::s2(32), {Operand::frame(f), descriptor.op});
-                storeIfRead(*t, f, n);
-                return coerce(n, rt, sl);
-            }
-            if (name == "$fread" && args.size() >= 2) return lowerFreadMemory(call, rt, sl);
-            if ((name == "$fgetc" || name == "$ftell" || name == "$feof" || name == "$rewind") &&
-                args.size() == 1)
-                return coerce(sys(sir::s2(32), {lowerDescriptor(*args[0], sl).op}), rt, sl);
-            if (name == "$ungetc" && args.size() == 2) {
-                const Val c = coerce(lowerExpr(*args[0]), sir::u2(8), sl);
-                return coerce(sys(sir::s2(32), {c.op, lowerDescriptor(*args[1], sl).op}), rt, sl);
-            }
-            if (name == "$urandom" && args.size() <= 1) {
-                // The next random number of the process's generator; a seed
-                // starts it again first (SYSTEM_TASKS.md 13.3).
-                std::vector<Operand> ops;
-                if (!args.empty()) ops.push_back(coerce(lowerExpr(*args[0]), sir::u2(32), sl).op);
-                return coerce(sys(sir::u2(32), std::move(ops)), rt, sl);
-            }
-            if (name == "$urandom_range" && (args.size() == 1 || args.size() == 2)) {
-                const Val maxval = coerce(lowerExpr(*args[0]), sir::u2(32), sl);
-                const Val minval = args.size() == 2 ? coerce(lowerExpr(*args[1]), sir::u2(32), sl)
-                                                    : constant(sir::u2(32), 0);
-                return coerce(sys(sir::u2(32), {maxval.op, minval.op}), rt, sl);
-            }
-            if ((name == "$random" && args.size() <= 1) ||
-                (name.starts_with("$dist_") && !args.empty())) {
-                // $random([seed]) and $dist_*(seed, arguments...): the seed
-                // variable's low 32 bits, x and z as 0, go to a frame
-                // variable that the syscall updates; the variable gets it
-                // back, sign-extended, when it changed. $random alone uses
-                // the Context's seed (SYSTEM_TASKS.md 12.3).
-                // The arguments after the seed, as 32-bit integers.
-                const auto call32 = [&](std::vector<Operand> ops) {
-                    for (std::size_t i = 1; i < args.size(); ++i)
-                        ops.push_back(coerce(lowerExpr(*args[i]), sir::s2(32), sl).op);
-                    return sys(sir::s2(32), std::move(ops));
-                };
-                if (args.empty()) return coerce(call32({}), rt, sl);
-                // slang gives $random its seed converted to int.
-                const ast::Expression* seed = &outTarget(args[0])->unwrapImplicitConversions();
-                if (seed->kind != ast::ExpressionKind::NamedValue &&
-                    seed->kind != ast::ExpressionKind::HierarchicalValue &&
-                    seed->kind != ast::ExpressionKind::ElementSelect &&
-                    seed->kind != ast::ExpressionKind::RangeSelect &&
-                    seed->kind != ast::ExpressionKind::MemberAccess)
-                    error(sl, "the seed of " + name + " is to be a variable (20.14.1)");
-                if (!seed->type->isIntegral() || seed->type->getBitWidth() < 32)
-                    unsupported(sl, name + " with a seed variable narrower than 32 bits");
-                const sir::FrameVarId f = newFrameVar(sir::s2(32));
-                const Val before = coerce(lowerExpr(*seed), sir::s2(32), sl);
-                emitVoid(Op::Fstore, {Operand::frame(f), before.op}, sl);
-                const Val r = call32({Operand::frame(f)});
-                const Val after = emit(Op::Fload, sir::s2(32), {Operand::frame(f)}, sl);
-                const Val changed = emit(Op::Ne, sir::u2(1), {after.op, before.op}, sl);
-                const sir::BlockId store = newBlock();
-                const sir::BlockId next = newBlock();
-                terminate(Op::BrIf, {changed.op, Operand::block(store), Operand::block(next)}, sl);
-                setBlock(store);
-                lowerStore(*seed, coerce(after, typeOf(*seed->type, sl), sl), false, sl);
-                terminate(Op::Br, {Operand::block(next)}, sl);
-                setBlock(next);
-                return coerce(r, rt, sl);
-            }
-            if (name == "$fseek" && args.size() == 3) {
-                const Val d = lowerDescriptor(*args[0], sl);
-                const Val offset = coerce(lowerExpr(*args[1]), integral(true, true, 32), sl);
-                const Val from = coerce(lowerExpr(*args[2]), integral(true, true, 32), sl);
-                return coerce(sys(sir::s2(32), {d.op, offset.op, from.op}), rt, sl);
-            }
-            if (name == "$test$plusargs" && args.size() == 1) {
-                // An integral argument is read as a string (21.6).
-                const Val str = coerce(lowerExpr(*args[0]), Type{sir::TypeKind::String, 0}, sl);
-                return coerce(sys(sir::u2(1), {str.op}), rt, sl);
-            }
-            if (std::optional<Val> v = lowerStringCall(call, sl)) return *v;
-            if (std::optional<Val> v = lowerEnumCall(call, sl)) return *v;
-            unsupported(sl, "system function " + name);
-        }
+        case ast::ExpressionKind::Call: return lowerCallExpression(e, sl);
         default: unsupported(sl, kindWords("expression", ast::toString(e.kind)));
     }
+}
+
+// The calls of lowerExpr, in a function of its own. lowerExpr recurses once
+// per level of a nested expression, and the locals of these many forms would
+// otherwise be in every level's frame: with AddressSanitizer, which gives each
+// local its own slot, that frame grew to about 49 KB, and expressions nested
+// as deep as slang accepts no longer fit in the front's stack (RUNTIME_ABI.md 5).
+[[gnu::noinline]] Val Lowerer::lowerCallExpression(const ast::Expression& e,
+                                                   const slang::SourceLocation sl) {
+    const auto& call = e.as<ast::CallExpression>();
+    // An end point of a sequence (16.13.6), as its detector keeps it.
+    if (const auto it = sequenceMethods_.find(&e); it != sequenceMethods_.end()) {
+        noteRead({it->second});
+        return coerce(
+            emit(Op::Load, design_.slot(it->second).type, {Operand::slot(it->second)}, sl),
+            typeOf(*e.type, sl), sl);
+    }
+    if (const auto container = lowerContainerMethod(call, sl)) return *container;
+    const std::string name(call.getSubroutineName());
+    if (!call.isSystemCall()) return lowerCall(call);
+    if (auto foreign = lowerForeignCall(call, sl)) return *foreign;
+    if (auto mode = lowerModeMethod(call, sl)) return *mode;
+    if (auto random = lowerRandomize(call, sl)) return *random;
+    if (name == "triggered" && call.arguments().size() == 1 && call.arguments()[0]->type->isEvent())
+        return lowerTriggered(*call.arguments()[0], typeOf(*e.type, sl), sl);
+    if ((name == "$signed" || name == "$unsigned") && call.arguments().size() == 1)
+        return coerce(lowerExpr(*call.arguments()[0]), typeOf(*e.type, sl), sl);
+    if (name == "$time" || name == "$stime") {
+        // $time is in the caller's time unit (SYSTEM_TASKS.md 5.1):
+        // the VM divides the tick count by 10^(unit - precision).
+        // $stime is its low 32 bits.
+        const int shift = timeScale().unit - precision();
+        if (shift < 0 || shift > 19) unsupported(sl, name + " with this time unit");
+        std::uint64_t div = 1;
+        for (int i = 0; i < shift; ++i)
+            div *= 10;
+        const Val d = constant(sir::u2(64), div);
+        const Val t = emit(Op::Syscall, sir::u4(64), {Operand::str("$time"), d.op}, sl);
+        return name == "$time" ? t : coerce(t, typeOf(*e.type, sl), sl);
+    }
+    if ((name == "$timeunit" || name == "$timeprecision") && call.arguments().size() <= 1) {
+        // The exponent of the unit or precision of the caller's design
+        // element, of the instance named, of the compilation unit for
+        // $unit, or of the simulation for $root, which is the global
+        // precision (SYSTEM_TASKS.md 5.2, 20.4.1).
+        const bool unit = name == "$timeunit";
+        sir::TimeScale ts = timeScale();
+        if (call.arguments().size() == 1) {
+            const ast::Expression& a = *call.arguments()[0];
+            const ast::Symbol* at = a.kind == ast::ExpressionKind::ArbitrarySymbol
+                                        ? a.as<ast::ArbitrarySymbolExpression>().symbol.get()
+                                        : nullptr;
+            if (at != nullptr && at->kind == ast::SymbolKind::Instance)
+                ts = timeScaleOf(at->as<ast::InstanceSymbol>().body);
+            else if (at != nullptr && at->kind == ast::SymbolKind::CompilationUnit)
+                ts = timeScaleOf(at->as<ast::CompilationUnitSymbol>());
+            else if (at != nullptr && at->kind == ast::SymbolKind::Root)
+                ts = {precision(), precision()};
+            else
+                unsupported(sl, name + " of this argument");
+        }
+        const int x = unit ? ts.unit : ts.precision;
+        return coerce(
+            constant(sir::s2(32), static_cast<std::uint64_t>(static_cast<std::int64_t>(x))),
+            typeOf(*e.type, sl), sl);
+    }
+    if (name == "$cast" && call.arguments().size() == 2 && call.arguments()[0]->type->isClass())
+        return lowerClassCast(call, false);
+    if (name == "$cast" && call.arguments().size() == 2 &&
+        call.arguments()[0]->type->getCanonicalType().isEnum())
+        return lowerEnumCast(call);
+    if (name == "$sampled" || name == "$stable" || name == "$changed" || name == "$rose" ||
+        name == "$fell" || name == "$past")
+        return lowerSampled(call);
+    const auto args = call.arguments();
+    const Type real{sir::TypeKind::Real, 0};
+    const auto arg = [&](std::size_t i, Type t) { return coerce(lowerExpr(*args[i]), t, sl); };
+    const auto sys = [&](Type rt, std::vector<Operand> ops) {
+        ops.insert(ops.begin(), Operand::str(name));
+        return emit(Op::Syscall, rt, std::move(ops), sl);
+    };
+    const Type rt = typeOf(*e.type, sl);
+    // Conversions (20.5): $itor and $rtoi are real and integer
+    // conversions, but $rtoi truncates instead of rounding.
+    if (name == "$itor" && args.size() == 1) return coerce(lowerExpr(*args[0]), rt, sl);
+    if (name == "$rtoi" && args.size() == 1) return sys(rt, {arg(0, real).op});
+    if (name == "$realtobits" && args.size() == 1) return sys(rt, {arg(0, real).op});
+    if (name == "$bitstoreal" && args.size() == 1) return sys(rt, {arg(0, sir::u2(64)).op});
+    if (name == "$shortrealtobits" && args.size() == 1)
+        return sys(rt, {arg(0, Type{sir::TypeKind::ShortReal, 0}).op});
+    if (name == "$bitstoshortreal" && args.size() == 1) return sys(rt, {arg(0, sir::u2(32)).op});
+    if (name == "$realtime") {
+        // In the caller's time unit, as a real (SYSTEM_TASKS.md 5.1).
+        const int shift = timeScale().unit - precision();
+        if (shift < 0 || shift > 19) unsupported(sl, "$realtime with this time unit");
+        std::uint64_t div = 1;
+        for (int i = 0; i < shift; ++i)
+            div *= 10;
+        return sys(rt, {constant(sir::u2(64), div).op});
+    }
+    // The overall coverage (19.9; ASSERTION_COVERAGE_SPEC, "Results
+    // of P5.5").
+    if (name == "$get_coverage" && args.empty())
+        return coerce(emit(Op::Syscall, real, {Operand::str("$coverage.overall")}, sl), rt, sl);
+    if (among(name, kRealMath1) && args.size() == 1) return sys(rt, {arg(0, real).op});
+    if (among(name, kRealMath2) && args.size() == 2)
+        return sys(rt, {arg(0, real).op, arg(1, real).op});
+    if (name == "$typename" && args.size() == 1)
+        return coerce(stringConstant(typeName(*args[0]->type, sl)), rt, sl);
+    if (name == "$clog2" && args.size() == 1) {
+        const Val v = lowerExpr(*args[0]);
+        if (!sir::isIntegral(v.type)) unsupported(sl, "$clog2 of this type");
+        return sys(rt, {v.op});
+    }
+    if (name == "$bits" || name == "$isunbounded" || name == "$left" || name == "$right" ||
+        name == "$low" || name == "$high" || name == "$increment" || name == "$size" ||
+        name == "$dimensions" || name == "$unpacked_dimensions") {
+        // The queries of 20.6 and 20.7 on a fixed type are constants
+        // (SYSTEM_TASKS.md 8). Dynamic dimension queries use container.size.
+        // The queried value is not evaluated; an explicit dimension
+        // argument is a runtime expression even when its value folds.
+        if (const std::optional<slang::ConstantValue> cv = runtimeConstantValue(e))
+            return constantFrom(*cv, rt, sl);
+        // $bits of an expression slang does not evaluate (a
+        // hierarchical name) still comes from its fixed type alone;
+        // the expression is not evaluated (20.6.2).
+        const auto& c = e.as<ast::CallExpression>();
+        if (name == "$bits" && c.arguments().size() == 1 && c.arguments()[0]->type->isFixedSize())
+            return constant(rt, c.arguments()[0]->type->getBitstreamWidth());
+        if (name != "$bits" && name != "$isunbounded")
+            return lowerArrayQuery(*args[0], args.size() == 2 ? args[1] : nullptr, name, rt, sl);
+        unsupported(sl, "system function " + name + " on this argument");
+    }
+    if (name == "$countbits" || name == "$countones" || name == "$onehot" || name == "$onehot0" ||
+        name == "$isunknown") {
+        // 20.9: $countbits counts the bits of the expression that
+        // have one of the values of the control bits (the LSB of
+        // each); the others are defined by it (SYSTEM_TASKS.md 8).
+        if (args.empty()) unsupported(sl, "system function " + name);
+        const Val v = bitstreamOf(*args[0], sl);
+        if (!sir::isIntegral(v.type)) unsupported(sl, name + " of this type");
+        std::vector<Operand> ops{Operand::str("$countbits"), v.op};
+        const auto control = [&](std::uint64_t a, std::uint64_t b) {
+            ops.push_back(constant(sir::u4(1), a, b).op);
+        };
+        if (name == "$countbits") {
+            for (std::size_t i = 1; i < args.size(); ++i) {
+                Val c = lowerExpr(*args[i]);
+                if (!sir::isIntegral(c.type)) unsupported(sl, "control bit of this type");
+                c = coerce(c, integral(sir::isFourState(c.type), false, c.type.width), sl);
+                ops.push_back(coerce(c, sir::u4(1), sl).op);  // its LSB
+            }
+        } else if (name == "$isunknown") {
+            control(0, 1);  // 'z
+            control(1, 1);  // 'x
+        } else {
+            control(1, 0);  // '1
+        }
+        const Val n = emit(Op::Syscall, sir::s2(32), std::move(ops), sl);
+        if (name == "$countbits" || name == "$countones") return coerce(n, rt, sl);
+        const Op cmp = name == "$onehot" ? Op::Eq : name == "$onehot0" ? Op::Le : Op::Ne;
+        const Val k = constant(sir::s2(32), name == "$isunknown" ? 0 : 1);
+        return coerce(emit(cmp, sir::u2(1), {n.op, k.op}, sl), rt, sl);
+    }
+    if (name == "$sscanf" || name == "$fscanf" || name == "$value$plusargs")
+        return lowerScanCall(call, rt, sl);
+    if (name == "$fopen" && !args.empty() && args.size() <= 2) {
+        // An mcd, or an fd with a type (SYSTEM_TASKS.md 6.1); an
+        // integral name or type is read as a string.
+        std::vector<Operand> ops;
+        ops.reserve(args.size());
+        for (std::size_t i = 0; i < args.size(); ++i)
+            ops.push_back(arg(i, Type{sir::TypeKind::String, 0}).op);
+        return coerce(sys(sir::s2(32), std::move(ops)), rt, sl);
+    }
+    // File input (SYSTEM_TASKS.md 6.3, 6.4). An output argument goes
+    // to a frame variable of its target's type, which the syscall
+    // writes and front copies to the target (SIR_SPEC.md 8).
+    const auto outTarget = [](const ast::Expression* t) {
+        if (t->kind == ast::ExpressionKind::Assignment &&
+            t->as<ast::AssignmentExpression>().isLValueArg())
+            t = &t->as<ast::AssignmentExpression>().left();
+        return t;
+    };
+    // Copies frame variable f to target t when the count n is above 0.
+    const auto storeIfRead = [&](const ast::Expression& t, sir::FrameVarId f, const Val& n) {
+        const Val read = emit(Op::Gt, sir::u2(1), {n.op, constant(sir::s2(32), 0).op}, sl);
+        const sir::BlockId store = newBlock();
+        const sir::BlockId next = newBlock();
+        terminate(Op::BrIf, {read.op, Operand::block(store), Operand::block(next)}, sl);
+        setBlock(store);
+        lowerStore(t, emit(Op::Fload, frameVar(f).type, {Operand::frame(f)}, sl), false, sl);
+        terminate(Op::Br, {Operand::block(next)}, sl);
+        setBlock(next);
+    };
+    if ((name == "$fgets" || name == "$ferror") && args.size() == 2) {
+        // $fgets(line, fd) assigns when it read something; $ferror(fd,
+        // str) always, an empty text when there is no error. A
+        // string or an integral target.
+        const bool gets = name == "$fgets";
+        const ast::Expression* t = outTarget(args[gets ? 0 : 1]);
+        const ast::Type& tt = t->type->getCanonicalType();
+        if (!tt.isString() && !tt.isIntegral())
+            unsupported(sl, name + " into a target of this type");
+        const sir::FrameVarId f = newFrameVar(typeOf(tt, sl));
+        const Val d = lowerDescriptor(*args[gets ? 1 : 0], sl);
+        const Val n = sys(sir::s2(32), gets ? std::vector<Operand>{Operand::frame(f), d.op}
+                                            : std::vector<Operand>{d.op, Operand::frame(f)});
+        if (gets)
+            storeIfRead(*t, f, n);
+        else
+            lowerStore(*t, emit(Op::Fload, frameVar(f).type, {Operand::frame(f)}, sl), false, sl);
+        return coerce(n, rt, sl);
+    }
+    if (name == "$fread" && args.size() >= 2 && args[0]->type->getCanonicalType().isIntegral()) {
+        // Integral destinations ignore start/count (21.3.4.4), but
+        // value arguments are evaluated once, left to right. Copy-in
+        // reads the actual now; a written output finds its target
+        // again at copyback, as SIR_SPEC.md 8 requires.
+        const ast::Expression* t = outTarget(args[0]);
+        const Type tt = typeOf(*t->type, sl);
+        const sir::FrameVarId f = newFrameVar(tt);
+        emitVoid(Op::Fstore, {Operand::frame(f), coerce(lowerExpr(*t), tt, sl).op}, sl);
+        const auto descriptor = lowerDescriptor(*args[1], sl);
+        for (std::size_t i = 2; i < args.size(); ++i)
+            if (args[i]->kind != ast::ExpressionKind::EmptyArgument) lowerExpr(*args[i]);
+        const Val n = sys(sir::s2(32), {Operand::frame(f), descriptor.op});
+        storeIfRead(*t, f, n);
+        return coerce(n, rt, sl);
+    }
+    if (name == "$fread" && args.size() >= 2) return lowerFreadMemory(call, rt, sl);
+    if ((name == "$fgetc" || name == "$ftell" || name == "$feof" || name == "$rewind") &&
+        args.size() == 1)
+        return coerce(sys(sir::s2(32), {lowerDescriptor(*args[0], sl).op}), rt, sl);
+    if (name == "$ungetc" && args.size() == 2) {
+        const Val c = coerce(lowerExpr(*args[0]), sir::u2(8), sl);
+        return coerce(sys(sir::s2(32), {c.op, lowerDescriptor(*args[1], sl).op}), rt, sl);
+    }
+    if (name == "$urandom" && args.size() <= 1) {
+        // The next random number of the process's generator; a seed
+        // starts it again first (SYSTEM_TASKS.md 13.3).
+        std::vector<Operand> ops;
+        if (!args.empty()) ops.push_back(coerce(lowerExpr(*args[0]), sir::u2(32), sl).op);
+        return coerce(sys(sir::u2(32), std::move(ops)), rt, sl);
+    }
+    if (name == "$urandom_range" && (args.size() == 1 || args.size() == 2)) {
+        const Val maxval = coerce(lowerExpr(*args[0]), sir::u2(32), sl);
+        const Val minval = args.size() == 2 ? coerce(lowerExpr(*args[1]), sir::u2(32), sl)
+                                            : constant(sir::u2(32), 0);
+        return coerce(sys(sir::u2(32), {maxval.op, minval.op}), rt, sl);
+    }
+    if ((name == "$random" && args.size() <= 1) || (name.starts_with("$dist_") && !args.empty())) {
+        // $random([seed]) and $dist_*(seed, arguments...): the seed
+        // variable's low 32 bits, x and z as 0, go to a frame
+        // variable that the syscall updates; the variable gets it
+        // back, sign-extended, when it changed. $random alone uses
+        // the Context's seed (SYSTEM_TASKS.md 12.3).
+        // The arguments after the seed, as 32-bit integers.
+        const auto call32 = [&](std::vector<Operand> ops) {
+            for (std::size_t i = 1; i < args.size(); ++i)
+                ops.push_back(coerce(lowerExpr(*args[i]), sir::s2(32), sl).op);
+            return sys(sir::s2(32), std::move(ops));
+        };
+        if (args.empty()) return coerce(call32({}), rt, sl);
+        // slang gives $random its seed converted to int.
+        const ast::Expression* seed = &outTarget(args[0])->unwrapImplicitConversions();
+        if (seed->kind != ast::ExpressionKind::NamedValue &&
+            seed->kind != ast::ExpressionKind::HierarchicalValue &&
+            seed->kind != ast::ExpressionKind::ElementSelect &&
+            seed->kind != ast::ExpressionKind::RangeSelect &&
+            seed->kind != ast::ExpressionKind::MemberAccess)
+            error(sl, "the seed of " + name + " is to be a variable (20.14.1)");
+        if (!seed->type->isIntegral() || seed->type->getBitWidth() < 32)
+            unsupported(sl, name + " with a seed variable narrower than 32 bits");
+        const sir::FrameVarId f = newFrameVar(sir::s2(32));
+        const Val before = coerce(lowerExpr(*seed), sir::s2(32), sl);
+        emitVoid(Op::Fstore, {Operand::frame(f), before.op}, sl);
+        const Val r = call32({Operand::frame(f)});
+        const Val after = emit(Op::Fload, sir::s2(32), {Operand::frame(f)}, sl);
+        const Val changed = emit(Op::Ne, sir::u2(1), {after.op, before.op}, sl);
+        const sir::BlockId store = newBlock();
+        const sir::BlockId next = newBlock();
+        terminate(Op::BrIf, {changed.op, Operand::block(store), Operand::block(next)}, sl);
+        setBlock(store);
+        lowerStore(*seed, coerce(after, typeOf(*seed->type, sl), sl), false, sl);
+        terminate(Op::Br, {Operand::block(next)}, sl);
+        setBlock(next);
+        return coerce(r, rt, sl);
+    }
+    if (name == "$fseek" && args.size() == 3) {
+        const Val d = lowerDescriptor(*args[0], sl);
+        const Val offset = coerce(lowerExpr(*args[1]), integral(true, true, 32), sl);
+        const Val from = coerce(lowerExpr(*args[2]), integral(true, true, 32), sl);
+        return coerce(sys(sir::s2(32), {d.op, offset.op, from.op}), rt, sl);
+    }
+    if (name == "$test$plusargs" && args.size() == 1) {
+        // An integral argument is read as a string (21.6).
+        const Val str = coerce(lowerExpr(*args[0]), Type{sir::TypeKind::String, 0}, sl);
+        return coerce(sys(sir::u2(1), {str.op}), rt, sl);
+    }
+    if (std::optional<Val> v = lowerStringCall(call, sl)) return *v;
+    if (std::optional<Val> v = lowerEnumCall(call, sl)) return *v;
+    unsupported(sl, "system function " + name);
 }
 
 Val Lowerer::lowerFloatingExpr(const ast::Expression& expression, Type type) {
