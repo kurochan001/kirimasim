@@ -246,7 +246,7 @@ Rewritten and approved 2026-10-16.
 ### 5.1 Scope in P1
 
 - Covered: drive strengths of continuous assignments and net declaration assignments (10.3.4), output strengths of built-in gates and user-defined primitives (28.3.2, chapter 29; 5.8, 5.9), `pullup` and `pulldown` (28.10), strengths of `tri0`, `tri1`, `supply0` and `supply1` (28.15), resolution of `wand`, `triand`, `wor` and `trior` (6.6.3, 28.12.4).
-- The [closed P1 scope](P1_SCOPE.md) covers the specified MOS and bidirectional switch subsets. Broader switch modeling and strength reduction (28.7 to 28.9, 28.13, 28.14) are P6 work. `trireg` (5.7) and user-defined nettypes (6.6.7) are outside this strength subset.
+- The [closed P1 scope](P1_SCOPE.md) covers the specified MOS and bidirectional switch subsets. Broader switch modeling and strength reduction (28.7 to 28.9, 28.13, 28.14) are P6 work. `trireg` (5.7) and user-defined nettypes (6.6.7) are outside this strength subset; P6 M5 adds `trireg` (5.7).
 - Display with `%v` follows SYSTEM_TASKS.md 3.10 and approved MOS/switch contract 8 (complete captured intervals).
 
 ### 5.2 The strength scale and signals
@@ -373,6 +373,8 @@ When a driver's value changes, the net's value is computed again and updated in 
 ### 5.7 `trireg`
 
 Holding and decay of charge are a mechanism separate from 4-state resolution, so it is out of scope for now, and reported as an unsupported construct if used (a rule of the design specification).
+
+P6 M5 (approved 2026-12-06, [proposal](../notes/p6-charge-storage-proposal.md) sections 2 to 4, UNSPECIFIED_BEHAVIOR.md O16): each bit of a `trireg` is a node of the strength network with a size, its charge strength (small 1, medium 2, large 4 on the scale of 5.2), and a stored value, x at first. When its drivers give it a range other than z it is driven and takes that range; when they give z it is capacitive and takes the charge that reaches it, its own stored value at its size when alone; with L or H it takes the hull of the two without the z end. After each resolution the stored value is the 4-state value of the new value. A capacitive `trireg` is a source of its charge in groups of conducting nodes that have no driver, through switches as 28.13 and Table 28-8 say. The third delay of a `trireg` is its decay time: the stored 0 or 1 becomes x that long after its drivers all turn off, unless they turn on before. Table 23-1's `trireg` row and column apply to collapsed ports. Until M5 is implemented, `trireg` stays unsupported.
 
 ### 5.8 Built-in gates
 
