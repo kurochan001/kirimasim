@@ -572,6 +572,8 @@ public:
 
     // Expressions (lower_expr.cpp and the files listed at the top).
     Val lowerExpr(const ast::Expression& e);
+    /// The `Call` case of lowerExpr, kept out of its frame.
+    Val lowerCallExpression(const ast::Expression& e, slang::SourceLocation sl);
     /// Array queries retain declared ranges; only a selected dynamic first dimension reads storage.
     Val lowerArrayQuery(const ast::Expression& queried, const ast::Expression* dimension,
                         std::string_view name, sir::Type result, slang::SourceLocation sl);
