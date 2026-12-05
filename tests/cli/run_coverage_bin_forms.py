@@ -78,6 +78,18 @@ def check(exe, work):
                             capture_output=True, text=True)
     assert result.returncode, result.stdout
 
+    # Stopping the coverpoint ends its transitions as stopping the group does.
+    stops = forms.point_stop_cells()
+    expected = forms.expectations(stops)
+    source = work / "point_stop.sv"
+    source.write_text(forms.design(stops))
+    for tier in ("--tier=vm", "--tier=native"):
+        result = run(exe, work, tier, "--coverage=point_stop.json", source.name)
+        assert result.stdout.splitlines() == [expected[c.name]["line"] for c in stops], result.stdout
+        got = counts(work / "point_stop.json")
+        for c in stops:
+            assert got[c.name] == {k: expected[c.name][k] for k in ("hits", "defaults")}, (tier, c.name)
+
     for cell in forms.error_cells():
         e = forms.expectations([cell])[cell.name]
         assert e["error"] == "bad", (cell.name, e)

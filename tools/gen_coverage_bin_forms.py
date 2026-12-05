@@ -512,6 +512,7 @@ class Cell:
     clocked: bool
     guarded: bool
     samples: list  # (bits, point guard, bin guard)
+    stop_point: bool = False  # stop() and start() of the coverpoint, not of the group
 
     def expected(self):
         hits, defaults, error = count(self.kind, self.bins, self.samples)
@@ -576,6 +577,24 @@ def error_cells():
     return out
 
 
+def point_stop_cells():
+    """Runs that stop and start the coverpoint itself (19.8): as for the
+    group, a transition does not continue across the stop."""
+    kind = Kind(False, True)
+    v = kind.value
+    bins = [Values("a", [("r", v(0), v(15))]),
+            Trans("t", [[([("v", v(1))], None), ([("v", v(2))], None)]]),
+            Trans("r", [[([("v", v(3))], ("*", 2, 2))]])]
+    values = [1, "stop", 5, "start", 2, 3, "stop", "start", 3, 1, 2, 3, 3]
+    out = []
+    for clocked in (False, True):
+        samples = [(x, True, True) if isinstance(x, str) else (kind.bits(v(x)), True, True)
+                   for x in values]
+        out.append(Cell(f"point_stop_{'clk' if clocked else 'call'}", kind, "logic [3:0]",
+                        "point_stop", bins, clocked, False, samples, stop_point=True))
+    return out
+
+
 def design(selected):
     lines = ["module top;"]
     for c in selected:
@@ -597,7 +616,7 @@ def design(selected):
     for c in selected:
         for bits, point, binguard in c.samples:
             if bits in ("stop", "start"):
-                lines.append(f"    h_{c.name}.{bits}();")
+                lines.append(f"    h_{c.name}.{'cp.' if c.stop_point else ''}{bits}();")
                 continue
             step = f"clk_{c.name} = 1; #1 clk_{c.name} = 0;" if c.clocked else f"h_{c.name}.sample();"
             lines.append(f"    v_{c.name} = 4'b{bits}; pg_{c.name} = {int(point)}; "

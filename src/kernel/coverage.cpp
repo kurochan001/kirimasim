@@ -654,14 +654,14 @@ CoverageOutcome Coverage::sample(Handle h, std::span<const CoverageSample> input
         point.previous = true;
     }
     // A cross takes the tuples of its points' bins that the sample hits
-    // when every point is sampled (19.6); each bin counts once.
+    // when every point is sampled (19.6); each bin counts once. A point that
+    // is not sampled has no hits above, so it gives the cross no tuple.
     for (std::size_t i = 0; i < inputs.size(); ++i) {
         const auto& item = type.items[i];
         if (!item.cross || !active(i)) continue;
         auto& counters = hitScratch_[i];
         counters.clear();
         const auto& points = item.cross->points;
-        if (!std::ranges::all_of(points, [&](std::uint32_t p) { return active(p); })) continue;
         const auto& table = type.crosses[i];
         const auto guard = [&](std::uint32_t g) {
             return g == UINT32_MAX || inputs[i].guards[g] != 0;
