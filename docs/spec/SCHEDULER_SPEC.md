@@ -337,7 +337,7 @@ Unlike `always_comb` (6.3), a variable written within the block is in the sensit
 - `ev.triggered` is true if the event was triggered in the present time slot, and stays true until time advances. It is false for a null event (checked: 15.5.3). `wait (ev.triggered)` wakes **within the same time slot** whether the `wait` or the trigger ran first. A trigger of an earlier time slot does not wake it.
 - When `triggered` goes back from 1 to 0 at the end of the time, that change does not cause waits to be evaluated again (checked: 15.5.3).
 - Changing the index into an array of events does not trigger anything (checked: 15.5.1).
-- `wait_order`, merging of events and comparison are written in P5 (15.5.4 to 15.5.5 of the standard).
+- `wait_order`, merging of events and comparison (15.5.4 to 15.5.5 of the standard) were planned for P5 and move past it: on 2026-12-05 `wait_order` and an event used as a value are still reported as unsupported (UNSPECIFIED_BEHAVIOR D9; [P5 exit](../notes/p5-exit.md#left-for-later)).
 
 ### 9.5 Representation in kirimasim (rule of this document)
 

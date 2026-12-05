@@ -164,7 +164,7 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 | D8 | `triggered` はタイムスロットの終わりまで真 | — | 15.5.1、15.5.3 | P1 | 仕様として有効（SCHEDULER_SPEC.md 9.4） |
 | D8 | 同じタイムスロットですでに起動したイベントを `@e` で待ち始めたときの実行時の警告（`wait (e.triggered)` を勧める）。その起動で起きたプロセスが待ち直すときは出さない | `kirima-event-missed` | 15.5.1 | P1 | 承認済み 2026-10-19 |
 | D9 | `->>` は NBAリージョンで起動する | — | 15.5.2 | P1 | 仕様として有効（SCHEDULER_SPEC.md 9.4） |
-| D9 | 同じ時刻に複数のイベントが起きたときの `wait_order` は、起動した順に従う | — | 15.5.4 | P5 | 後の予定（P5） |
+| D9 | 同じ時刻に複数のイベントが起きたときの `wait_order` は、起動した順に従う | — | 15.5.4 | P5 | 後の予定（P5 の後。`wait_order` はまだ下ろさない。[P5 の終わり](../notes/p5-exit.ja.md#left-for-later)） |
 | D10 | 連続代入の中の仮想インタフェースのメンバは slang のエラー。それを挙げるイベント制御は手続き文として動く。暗黙の感度は D4 に従う。kirimasim は診断を足さない | — | 25.9 | P5 | 承認済み 2026-12-05（[P5.4 の提案](../notes/p5-clocking-vif-proposal.ja.md)） |
 
 `kirima-event-missed` は、`-> e` と `@e` が同じ時刻に起き、既定の順序で `-> e` が先だった典型的な競合に出します。正しいコードに出ることがあるかは、実設計で確かめます（未確認）。
@@ -228,8 +228,8 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 | H1 | 前の呼び出しが待っている間に static の task がもう一度呼ばれたとき、task ごとに 1 回の実行時の警告 | `kirima-static-task-reentry` | 13.3.2 | P1 | 承認済み 2026-10-19 |
 | H2 | `fork` の中のループ変数は規格どおり | — | 9.3.2 | P1 | 仕様として有効（SCHEDULER_SPEC.md 10.2） |
 | H2 | `join_none` や `join_any` の本体が、親が変えるループ変数を automatic の写しを通さずに読むときの警告 | `kirima-fork-loop-var` | 9.3.2 | P1 | 承認済み 2026-10-19 |
-| H3 | 子が参照する親のフレームは、子が終わるまで残す（フレームを GC の根にする） | — | 6.21、9.3.2 | P5 | later (P5。RUNTIME_ABI.md 8) |
-| H4 | 待ちの間に、キューや動的配列の要素が消えたり移ったりした `ref` を通す読み書きは、実行時のエラー（未確認） | `kirima-ref-stale` | 13.5.2 | P5 | 後の予定（P5） |
+| H3 | 子が参照する親のフレームは、子が終わるまで残す（フレームを GC の根にする） | — | 6.21、9.3.2 | P5 | 仕様として有効（RUNTIME_ABI.md 8。P5 の終わりに確認） |
+| H4 | サブルーチンの実行中に、動的配列、キュー、連想配列の要素が取り除かれたり、配列の大きさが変わったり配列が消されたりしても、その要素への `ref` はその要素を保つ。それを通す読み書きはその要素に届き、配列からは見えない（古くなった参照。P5 の終わりに改めた：この行は実行時のエラーとしていたが、13.5.2 はそれを許さない） | — | 13.5.2 | P5 | 仕様として有効（RUNTIME_ABI.md 6） |
 | H5 | 関数の中の時間制御はエラー。互換のための例外は無い | slang の診断 | 13.4 | P1 | 仕様として有効（slang） |
 | H6 | disable で終わった task は output と inout の引数を書き戻さない | — | 9.6.2 | P1 | 仕様として有効（SCHEDULER_SPEC.md 10.4） |
 
@@ -239,7 +239,7 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 | --- | --- | --- | --- | --- | --- |
 | I1 | 名前で task を disable すると、その実行中のすべての呼び出しを終える | — | 9.6.2 | P1 | 仕様として有効（SCHEDULER_SPEC.md 10.4） |
 | I2 | kill したプロセスを購読、監視レコード、イベントの待ちから外す | — | 9.7 | P1 | 仕様として有効（SCHEDULER_SPEC.md 10.7） |
-| I2 | semaphore と mailbox の待ちからも外す | — | 15.3、15.4 | P5 | later (P5。SCHEDULER_SPEC.md 10.7) |
+| I2 | semaphore と mailbox の待ちからも外す | — | 15.3、15.4 | P5 | 仕様として有効（SCHEDULER_SPEC.md 10.7） |
 | I3 | `wait fork` は直接の子を待つ。`disable fork` はすべての子孫を終える | — | 9.6.1、9.6.3 | P1 | 仕様として有効（SCHEDULER_SPEC.md 10.3、10.5） |
 | I4 | `suspend` と `resume` | — | 9.7 | P5 | 仕様として有効（SCHEDULER_SPEC.md 10.6）。実装は P5 |
 | I5 | `final` は、2 回目の SIGINT と内部エラーを除くすべての終わり方で実行する | — | 9.2.3 | P1 | 仕様として有効（SCHEDULER_SPEC.md 16.2） |
@@ -256,12 +256,12 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 
 | ID | 扱い | 診断・オプション | 節 | フェーズ | 状態 |
 | --- | --- | --- | --- | --- | --- |
-| J1 | 正確なマーク・スイープの GC | `--stats=json` に GC の回数と停止の時間 | 8.29 | P5 | later (P5。RUNTIME_ABI.md 6) |
-| J2 | null の参照は実行時のエラー（理由 error、コード 2）で、SystemVerilog の呼び出しの列を出す | `kirima-null-deref` | 8.4 | P5 | 理由とコードは 仕様として有効（SCHEDULER_SPEC.md 16.2）。残りは 後の予定（P5） |
+| J1 | 正確なマーク・スイープの GC | `--stats=json` に GC の回数と停止の時間 | 8.29 | P5 | 回収は仕様として有効（RUNTIME_ABI.md 6）。`--stats=json` の回数と時間は後の予定（P5 の後。[P5 の終わり](../notes/p5-exit.ja.md#left-for-later)） |
+| J2 | null の参照は実行時のエラー（理由 error、コード 2）で、SystemVerilog の呼び出しの列を出す | `kirima-null-deref` | 8.4 | P5 | 理由とコードは 仕様として有効（SCHEDULER_SPEC.md 16.2）。呼び出しの列と名前は後の予定（P5 の後。[P5 の終わり](../notes/p5-exit.ja.md#left-for-later)） |
 | J3 | static の初期化子は、スコープの中の宣言の順に評価し、パッケージとコンパイル単位をソースの順で先にする。初期値を入れる前の static 変数を読むおそれのある初期値には警告を出す | `kirima-static-init-order` | 6.8、8.9、26.3 | P1 | 仕様として有効（SCHEDULER_SPEC.md 3、6.1。SIR_SPEC.md 7.1）。警告の細目は 承認済み 2026-10-19 |
-| J4 | コンストラクタの中の仮想メソッドの呼び出しがどのメソッドに届くかは、規格で確かめて固定する（未確認） | slang の診断 | 8.15 | P5 | 後の予定（P5） |
+| J4 | コンストラクタの中の仮想メソッドの呼び出しがどのメソッドに届くかは、規格で確かめて固定する（未確認） | slang の診断 | 8.7、8.20 | P5 | 後の予定（P5 の後）：2026-12-05 には、その呼び出しは派生クラスの上書きに届き、それは自分のプロパティの既定値を読んだ。規則とそのテストはまだない（[P5 の終わり](../notes/p5-exit.ja.md#left-for-later)） |
 | J5 | パラメータ付きクラスの特殊化は slang に従い、それぞれがそれ自身の static プロパティを持つ。その初期化子は、ジェネリックなクラスを宣言するスコープの `static-init` で走る：スコープの宣言を下ろすときにある特殊化のものはクラスの宣言の位置で特殊化の名前の順に、後の特殊化のものはスコープのほかの初期化子の後に、回りごとに、それぞれ名前の順に初期化する。パラメータの別名によって特殊化の表示名が同じになる場合は、実際の型引数を展開した階層名の順で決める | — | 8.25、6.21 | P5 | 2026-12-02 承認（SIR_SPEC.md 4.2、7.1。[提案](../notes/p5-generic-class-statics-proposal.ja.md)） |
-| J6 | `weak_reference` は、印付けの後に参照先が生き残っていなければ null にする | — | 節は未確認 | P5 | later (P5。RUNTIME_ABI.md 6) |
+| J6 | `weak_reference` は、印付けの後に参照先が生き残っていなければ null にする | — | 8.30 | P5 | カーネルでは仕様として有効（RUNTIME_ABI.md 6）。`std::weak_reference` をまだ下ろさない `front` は後の予定（P5 の後。[P5 の終わり](../notes/p5-exit.ja.md#left-for-later)） |
 | J7 | string と整数の変換は規格どおり | — | 6.16 | P1 | 仕様として有効（VALUE_SEMANTICS.md 7.4、7.6） |
 | J7 | VPI で string に書くときは遅延のモードに従う | — | 6.16、38 | P5 | 仕様として有効（VPI_SPEC.md「値、遅延モード、予定されたイベント」） |
 | J8 | クラスを添字とする連想配列は、キーのオブジェクトが作られた順（`object.id` の識別）でキーを並べ、null を最初にする | — | 7.8.3 | P5 | 2026-12-02 承認（SIR_SPEC.md 5.8、[提案](../notes/p5-associative-class-handles-proposal.ja.md)） |
@@ -273,7 +273,7 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 
 | ID | 扱い | 診断・オプション | 節 | フェーズ | 状態 |
 | --- | --- | --- | --- | --- | --- |
-| K1 | シードの配り方（全体のシード、プロセスとオブジェクトを作る順、階層名）を RANDOMIZE_SPEC.md で固定し、版をまたいで変えない。変えるときは主版を上げる | — | 18.14、18.14.1 | P5 | 後の予定（P5） |
+| K1 | シードの配り方（全体のシード、プロセスとオブジェクトを作る順、階層名）を RANDOMIZE_SPEC.md で固定し、版をまたいで変えない。変えるときは主版を上げる | — | 18.14、18.14.1 | P5 | 仕様として有効（SYSTEM_TASKS.md 13.2、RANDOMIZE_SPEC.md の乱数の状態の形式） |
 | K1 | 実行の冒頭にシードを書く | — | 18.14 | P1 | 仕様として有効（CLI.md 4） |
 | K1 | プロセスについて：既定のシード `--seed`、インスタンスとパッケージごとに種と階層名から作る初期化のジェネレータ、宣言の順の手続きへの種、親からの fork の枝への種 | `--seed` | 18.14.1、18.14.2 | P1 | 承認済み 2026-10-21（SYSTEM_TASKS.md 13） |
 | K2 | 手続きと fork の枝はそれぞれ乱数の状態を持つ。その他の場所の `$urandom` はインスタンスの初期化のジェネレータから取る | — | 18.14.2 | P1 | 承認済み 2026-10-21（SYSTEM_TASKS.md 13） |
@@ -283,7 +283,7 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 | K3 | `$urandom` は kirimasim のアルゴリズムで、版をまたいで固定する。2026-10-21 から SplitMix64 | — | 18.13 | P1 | 承認済み 2026-10-19（アルゴリズムは 2026-10-21 に承認。SYSTEM_TASKS.md 13） |
 | K4 | 同じシードなら同じ解。`randc` は周期の中で重複しない。未対応の制約は、そのクラスのランダム化に届いた所でエラー（2026-12-03） | `kirima-constraint-unsupported` | 18.4.2、18.5 | P5 | 承認済み 2026-12-02（RANDOMIZE_SPEC.md） |
 | K5 | 矛盾すると `randomize()` は 0 を返し、変数を変えない（未確認）。関わった制約を示す | `kirima-randomize-failed`、`--randomize-fail` | 18.6.3 | P5 | 承認済み 2026-12-02（RANDOMIZE_SPEC.md） |
-| K6 | DPI-C から使える種の関数を、svdpi.h の拡張として用意する（名前は未決） | `kirima_dpi_seed()` | — | P5 | 後の予定（P5） |
+| K6 | DPI-C から使える種の関数を、svdpi.h の拡張として用意する（名前は未決） | `kirima_dpi_seed()` | — | P5 | 後の予定（P5 の後。[P5 の終わり](../notes/p5-exit.ja.md#left-for-later)） |
 | K7 | 値の選び方：どの制約も読まない変数は、他とは別に一様に引く。制約の項目または `solve ... before` を共有する変数を推移的に同じ組にまとめ、独立な組ごとに選ぶ。各組のランダムなビットの合計が 16 以下なら（大きさを決める第 1 段だけは候補の組み合わせが 2^17 以下なら）、kirimasim 自身の評価で数えて合法な組み合わせから正確に一様に選ぶ。それを超えれば変数ごとに（`solve ... before` の順、次に宣言の順）、範囲のランダムな下降で選ぶ（完成できる値を持つ半分を残し、両方とも持つときは乱数の 1 ビットで選び、値が 1 つになるまで続ける。その変数を名指す `dist` があれば、先にその範囲を重みで選ぶ）。ソルバには選び方が完成できるかだけを聞く。近似であり、組み合わせの上でも変数の値の上でも一様でない | — | 18.5.9 | P5 | 承認済み 2026-12-02、上限を超えたときの方法と制約のない変数は 2026-12-03（RANDOMIZE_SPEC.md） |
 | K8 | 18.3 が x を許さない制約の中の、ゼロでの除算と剰余：SMT-LIB のビットベクトルのとおりにし、kirimasim の評価とソルバを一致させる。符号なしでは `x / 0` はすべて 1、`x % 0` は `x`。符号付きでは `x / 0` は `x` が 0 以上なら -1、負なら 1 で、`x % 0` は `x` | — | 18.3、11.4.2 | P5 | 承認済み 2026-12-03（RANDOMIZE_SPEC.md） |
 
@@ -318,7 +318,7 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 | M3 | コールバックの中の書き込みで起きた値変化のコールバックは、P1 の VPI の契約のとおり、書き込みが戻る前に呼ぶ。コールバックの中で登録した時刻のコールバックはその領域を待つ（2026-12-05 に改訂：以前は、積んで今のコールバックが戻ってから呼ぶとしていた） | — | 38 | P5 | 有効（VPI_SPEC.md の「すべての領域の時刻のコールバック」） |
 | M4 | `context` でない import から export や `svGetScope` を呼ぶのは実行時のエラー。`pure` の呼び出しも省かない | `kirima-dpi-not-context` | 35.5.3、附属書 H | P1 | 承認済み 2026-10-19（DPI-C の import と同じ M7） |
 | M5 | ファイバー対応環境では DPI export タスクの待機で呼び出し元のプロセスを中断する。他の環境で中断が必要な場合は import の呼び出し位置で実行時エラーとする。 | `kirima-dpi-task-wait` | 35.8–35.9 | P5 | 2026-12-04 承認。RUNTIME_ABI 9.6 参照。 |
-| M6 | export の中の `$finish`、4 値の引数と開いた配列が有効な期間 | — | 附属書 H、20.2 | P5 | later (P5。RUNTIME_ABI.md 8) |
+| M6 | export の中の `$finish`、4 値の引数と開いた配列が有効な期間 | — | 附属書 H、20.2 | P5 | 仕様として有効（RUNTIME_ABI.md 8、9.6） |
 
 ### 6.14 N：階層と接続
 
@@ -382,7 +382,7 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 | R4 | UVM の規格外の依存：kirimasim 自身の DPI-C 関数、名前の表と `force` を通す `uvm_hdl_*`。`$psprintf` は `$sformatf` として受け付け、警告する | `kirima-nonstandard` | — | P5 | UVM 外部関数は `--uvm-dpi` で有効にする。CLI 2.2、RUNTIME_ABI 9.6 を参照 |
 | R5 | 言語の版の混在は slang に任せる（`` `begin_keywords ``） | — | 22.14 | P1 | 仕様として有効（CLI.md 2.1） |
 
-`uvm_hdl_deposit` で書いた値は、`vpiNoDelay` の書き込みと同じようにプロセスを起こします（M2。後の予定（P5））。
+`uvm_hdl_deposit` で書いた値は、`vpiNoDelay` の書き込みと同じようにプロセスを起こします（M2。仕様として有効：VPI_SPEC.md の「値、遅延モード、予定されたイベント」）。
 
 ## 7. オプション、終了の理由、診断の一覧
 
@@ -418,7 +418,7 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 | lint の警告 | `kirima-zero-delay-loop`（A1）、`kirima-always-no-wait`、`kirima-always-no-wait-path`（A2）、`kirima-empty-sensitivity`（A3）、`kirima-const-wait`（A4）、`kirima-comb-loop`（A6）、`kirima-self-trigger`（A9）、`kirima-shared-loop-var`（A10）、`kirima-monitor-side-effect`（A13）、`kirima-race-blocking`（B3、B6）、`kirima-multi-write`（B4）、`kirima-blk-nblk-mix`（B5）、`kirima-comb-read-before-write`（B12）、`kirima-comb-nba`（C7）、`kirima-final-nba`（C8）、`kirima-comb-dynamic-read`（D4）、`kirima-casex`（E6）、`kirima-const-out-of-range`（F7）、`kirima-side-effect-in-index`（G2）、`kirima-multi-side-effect`（G4）、`kirima-fork-loop-var`（H2）、`kirima-static-init-order`（J3）、`kirima-never-match`（L6）、`kirima-unconnected-drive-var`（N10）、`kirima-delay-rounded-zero`（O2）、`kirima-latch-inferred`、`kirima-no-latch`（R1）、`kirima-nonstandard`（R4） |
 | 情報 | `kirima-comb-loop-unsplit`（A7）、`wait(0)` の `kirima-const-wait`（A4）、消したパルス（C5） |
 | 実行時の警告 | `kirima-event-missed`（D8）、`kirima-cond-x`（E1、E2）、`kirima-out-of-range`（F7）、`kirima-static-task-reentry`（H1）、`kirima-randomize-failed`（K5）、`kirima-delay-unknown`、`kirima-delay-negative`（O4）、`kirima-readmem-range`、`kirima-readmem-short`（P4）、`kirima-dump-not-preserved`（P5）、`kirima-file-not-open`、`kirima-fopen-mode`（P6）、`kirima-dist-argument`（K3）、`kirima-dumpvars-late`、`kirima-dumpfile-late`、`kirima-dump-command-line`（D3） |
-| 実行時のエラー | `kirima-readonly-write`（A13）、`kirima-ref-stale`（H4）、`kirima-dpi-not-context`（M4）、`kirima-dpi-task-wait`（M5）、`kirima-null-deref`（J2）、`kirima-time-overflow`（O3）、`kirima-constraint-unknown`、`kirima-randomize-no-solver`、`kirima-randomize-size`（RANDOMIZE_SPEC.md。2026-12-03） |
+| 実行時のエラー | `kirima-readonly-write`（A13）、`kirima-dpi-not-context`（M4）、`kirima-dpi-task-wait`（M5）、`kirima-null-deref`（J2）、`kirima-time-overflow`（O3）、`kirima-constraint-unknown`、`kirima-randomize-no-solver`、`kirima-randomize-size`（RANDOMIZE_SPEC.md。2026-12-03） |
 | 実行時の致命 | `kirima-zero-time-loop`（A1、A9、A14）、`kirima-comb-not-converged`（A6）、`kirima-process-limit`（A5）、`kirima-call-depth-limit`（A15） |
 
 ## 8. テストの群

@@ -167,7 +167,7 @@ The cooperative running of B2 is also what tier 2 and future parallelism rest on
 | D8 | `triggered` stays true to the end of the time slot | — | 15.5.1, 15.5.3 | P1 | in force (SCHEDULER_SPEC.md 9.4) |
 | D8 | A run-time warning when `@e` starts to wait on an event already triggered in the same time slot (suggesting `wait (e.triggered)`); not given when the process woken by that trigger waits again | `kirima-event-missed` | 15.5.1 | P1 | approved 2026-10-19 |
 | D9 | `->>` triggers in the NBA region | — | 15.5.2 | P1 | in force (SCHEDULER_SPEC.md 9.4) |
-| D9 | `wait_order` with several events at one time follows the order they were triggered | — | 15.5.4 | P5 | later (P5) |
+| D9 | `wait_order` with several events at one time follows the order they were triggered | — | 15.5.4 | P5 | later (after P5: `wait_order` is not lowered yet; [P5 exit](../notes/p5-exit.md#left-for-later)) |
 | D10 | A member of a virtual interface in a continuous assignment is slang's error; an event control that names one is a procedural statement and runs; implicit lists follow D4. kirimasim adds no diagnostic | — | 25.9 | P5 | approved 2026-12-05 ([P5.4 proposal](../notes/p5-clocking-vif-proposal.md)) |
 
 `kirima-event-missed` is given for the typical race where `-> e` and `@e` happen at the same time and the default order put `-> e` first. Whether correct code ever gets it is to be checked on real designs (not confirmed).
@@ -231,8 +231,8 @@ The presence, number and order of evaluations of expressions with side effects a
 | H1 | A run-time warning, once per task, when a static task is called again while an earlier call waits | `kirima-static-task-reentry` | 13.3.2 | P1 | approved 2026-10-19 |
 | H2 | Loop variables inside `fork` as the standard says | — | 9.3.2 | P1 | in force (SCHEDULER_SPEC.md 10.2) |
 | H2 | Warn when the body of `join_none` or `join_any` reads a loop variable its parent changes, not through an automatic copy | `kirima-fork-loop-var` | 9.3.2 | P1 | approved 2026-10-19 |
-| H3 | A parent's frame that a child refers to is kept until the child ends (frames are GC roots) | — | 6.21, 9.3.2 | P5 | later (P5; RUNTIME_ABI.md 8) |
-| H4 | Reading or writing through a `ref` whose element of a queue or dynamic array was removed or moved during a wait is a run-time error (not confirmed) | `kirima-ref-stale` | 13.5.2 | P5 | later (P5) |
+| H3 | A parent's frame that a child refers to is kept until the child ends (frames are GC roots) | — | 6.21, 9.3.2 | P5 | in force (RUNTIME_ABI.md 8; checked at the P5 exit) |
+| H4 | A `ref` to an element of a dynamic array, queue or associative array that is removed, or whose array is resized or deleted, while the subroutine runs keeps that element: reads and writes through it reach the element and are not seen in the array (outdated references; amended at the P5 exit: the row said a run-time error, which 13.5.2 does not allow) | — | 13.5.2 | P5 | in force (RUNTIME_ABI.md 6) |
 | H5 | A timing control inside a function is an error, with no compatibility exception | slang's diagnostic | 13.4 | P1 | in force (slang) |
 | H6 | A disabled task does not copy back its output and inout arguments | — | 9.6.2 | P1 | in force (SCHEDULER_SPEC.md 10.4) |
 
@@ -242,7 +242,7 @@ The presence, number and order of evaluations of expressions with side effects a
 | --- | --- | --- | --- | --- | --- |
 | I1 | Disabling a task by name ends every running call of it | — | 9.6.2 | P1 | in force (SCHEDULER_SPEC.md 10.4) |
 | I2 | A killed process is removed from subscriptions, monitor records and event waits | — | 9.7 | P1 | in force (SCHEDULER_SPEC.md 10.7) |
-| I2 | And from the waits of semaphores and mailboxes | — | 15.3, 15.4 | P5 | later (P5; SCHEDULER_SPEC.md 10.7) |
+| I2 | And from the waits of semaphores and mailboxes | — | 15.3, 15.4 | P5 | in force (SCHEDULER_SPEC.md 10.7) |
 | I3 | `wait fork` waits for direct children; `disable fork` ends every descendant | — | 9.6.1, 9.6.3 | P1 | in force (SCHEDULER_SPEC.md 10.3, 10.5) |
 | I4 | `suspend` and `resume` | — | 9.7 | P5 | in force (SCHEDULER_SPEC.md 10.6); implemented in P5 |
 | I5 | `final` runs on every ending but the second SIGINT and an internal error | — | 9.2.3 | P1 | in force (SCHEDULER_SPEC.md 16.2) |
@@ -259,12 +259,12 @@ The presence, number and order of evaluations of expressions with side effects a
 
 | ID | Handling | Diagnostics and options | Clause | Phase | Status |
 | --- | --- | --- | --- | --- | --- |
-| J1 | Precise mark-and-sweep GC | GC counts and pause times in `--stats=json` | 8.29 | P5 | later (P5; RUNTIME_ABI.md 6) |
-| J2 | A null reference is a run-time error (reason error, code 2), with the chain of SystemVerilog calls | `kirima-null-deref` | 8.4 | P5 | in force for the reason and code (SCHEDULER_SPEC.md 16.2); later (P5) for the rest |
+| J1 | Precise mark-and-sweep GC | GC counts and pause times in `--stats=json` | 8.29 | P5 | in force for the collector (RUNTIME_ABI.md 6); later (after P5) for the counts and times in `--stats=json` ([P5 exit](../notes/p5-exit.md#left-for-later)) |
+| J2 | A null reference is a run-time error (reason error, code 2), with the chain of SystemVerilog calls | `kirima-null-deref` | 8.4 | P5 | in force for the reason and code (SCHEDULER_SPEC.md 16.2); later (after P5) for the chain of calls and the name ([P5 exit](../notes/p5-exit.md#left-for-later)) |
 | J3 | Static initializers are evaluated in declaration order within a scope, packages and compilation units first in source order; an initial value that may read a static variable before it is set gets a warning | `kirima-static-init-order` | 6.8, 8.9, 26.3 | P1 | in force (SCHEDULER_SPEC.md 3, 6.1; SIR_SPEC.md 7.1); the warning's details approved 2026-10-19 |
-| J4 | Which method a virtual call inside a constructor reaches is checked in the standard and fixed (not confirmed) | slang's diagnostics | 8.15 | P5 | later (P5) |
+| J4 | Which method a virtual call inside a constructor reaches is checked in the standard and fixed (not confirmed) | slang's diagnostics | 8.7, 8.20 | P5 | later (after P5): on 2026-12-05 such a call reached the derived class's override, which read its own property's default; the rule and its test are not written ([P5 exit](../notes/p5-exit.md#left-for-later)) |
 | J5 | Specializations of parameterized classes follow slang, and each has static properties of its own. Their initializers run in the `static-init` of the scope that declares the generic class: those of the specializations that exist when the scope's declarations are lowered at the class's declaration, in the order of the specializations' names; those of later specializations after the scope's other initializers, in rounds, each in name order. When two printed specialization names use the same parameter aliases, break the tie by their hierarchical paths with the actual type arguments expanded | — | 8.25, 6.21 | P5 | approved 2026-12-02 (SIR_SPEC.md 4.2, 7.1; [proposal](../notes/p5-generic-class-statics-proposal.md)) |
-| J6 | `weak_reference` becomes null after marking if its object did not survive | — | the clause is not confirmed | P5 | later (P5; RUNTIME_ABI.md 6) |
+| J6 | `weak_reference` becomes null after marking if its object did not survive | — | 8.30 | P5 | in force in the kernel (RUNTIME_ABI.md 6); later (after P5) for `front`, which does not lower `std::weak_reference` yet ([P5 exit](../notes/p5-exit.md#left-for-later)) |
 | J7 | Conversion between strings and integers as the standard says | — | 6.16 | P1 | in force (VALUE_SEMANTICS.md 7.4, 7.6) |
 | J7 | Writing a string through VPI honours the delay mode | — | 6.16, 38 | P5 | in force (VPI_SPEC.md, "Values, delay modes and scheduled events") |
 | J8 | An associative array indexed by a class orders its keys by the order in which their objects were created (the identity of `object.id`), with null first | — | 7.8.3 | P5 | approved 2026-12-02 (SIR_SPEC.md 5.8; [proposal](../notes/p5-associative-class-handles-proposal.md)) |
@@ -276,7 +276,7 @@ The same seed gives the same result, across versions too. Only `$random` and `$d
 
 | ID | Handling | Diagnostics and options | Clause | Phase | Status |
 | --- | --- | --- | --- | --- | --- |
-| K1 | How seeds are given out (the global seed, the order processes and objects are made, hierarchical names) is fixed in RANDOMIZE_SPEC.md and kept across versions; a change raises the major version | — | 18.14, 18.14.1 | P5 | later (P5) |
+| K1 | How seeds are given out (the global seed, the order processes and objects are made, hierarchical names) is fixed in RANDOMIZE_SPEC.md and kept across versions; a change raises the major version | — | 18.14, 18.14.1 | P5 | in force (SYSTEM_TASKS.md 13.2; RANDOMIZE_SPEC.md, the format of the random state) |
 | K1 | The seed is written at the start of a run | — | 18.14 | P1 | in force (CLI.md 4) |
 | K1 | For processes: the default seed `--seed`, an initialization generator for each instance and package from the seed and its hierarchical name, seeds for the procedures in the order of declaration, and for fork branches from their parent | `--seed` | 18.14.1, 18.14.2 | P1 | approved 2026-10-21 (SYSTEM_TASKS.md 13) |
 | K2 | Each procedure and fork branch has its own random state; `$urandom` elsewhere draws from the instance's initialization generator | — | 18.14.2 | P1 | approved 2026-10-21 (SYSTEM_TASKS.md 13) |
@@ -286,7 +286,7 @@ The same seed gives the same result, across versions too. Only `$random` and `$d
 | K3 | `$urandom` uses kirimasim's own algorithm, kept across versions: SplitMix64, from 2026-10-21 | — | 18.13 | P1 | approved 2026-10-19 (the algorithm approved 2026-10-21; SYSTEM_TASKS.md 13) |
 | K4 | The same seed gives the same solution; `randc` repeats nothing within its cycle; unsupported constraints are errors where the randomization of their class is reached (2026-12-03) | `kirima-constraint-unsupported` | 18.4.2, 18.5 | P5 | approved 2026-12-02 (RANDOMIZE_SPEC.md) |
 | K5 | A contradiction makes `randomize()` return 0 and leave the variables (not confirmed), with the constraints involved | `kirima-randomize-failed`, `--randomize-fail` | 18.6.3 | P5 | approved 2026-12-02 (RANDOMIZE_SPEC.md) |
-| K6 | A seed function for DPI-C, as an extension of svdpi.h (name not decided) | `kirima_dpi_seed()` | — | P5 | later (P5) |
+| K6 | A seed function for DPI-C, as an extension of svdpi.h (name not decided) | `kirima_dpi_seed()` | — | P5 | later (after P5; [P5 exit](../notes/p5-exit.md#left-for-later)) |
 | K7 | Value choice: the variables no constraint reads are drawn uniformly and apart from the rest; the rest in independent groups, joining variables transitively across constraint items and `solve ... before` pairs, with an exact uniform choice among a group's legal combinations when it has at most 16 random bits (or, in the size phase only, at most 2^17 candidate combinations), counted by kirimasim's own evaluation; beyond that variable by variable (`solve ... before` order, then declaration order), each by a random descent over its range (halves that hold a completable value kept, one random bit between two such, until one value is left; a range of a `dist` naming the variable chosen by weight first), with the solver asked only whether choices can be completed: an approximation, not uniform over the combinations nor over a variable's values | — | 18.5.9 | P5 | approved 2026-12-02, the method beyond the bound and the free variables 2026-12-03 (RANDOMIZE_SPEC.md) |
 | K8 | Division and remainder by zero in a constraint, where 18.3 allows no x: as SMT-LIB's bit-vectors, so kirimasim's evaluation and the solver agree; unsigned `x / 0` is all ones and `x % 0` is `x`; signed `x / 0` is -1 for `x` at or above 0 and 1 below it, and `x % 0` is `x` | — | 18.3, 11.4.2 | P5 | approved 2026-12-03 (RANDOMIZE_SPEC.md) |
 
@@ -321,7 +321,7 @@ The same seed gives the same result, across versions too. Only `$random` and `$d
 | M3 | A value-change callback made by a write inside a callback is called before the write returns, as the P1 VPI contract specifies; a time callback registered inside a callback waits for its region (amended 2026-12-05: the row said queued until the present callback returns) | — | 38 | P5 | in force (VPI_SPEC.md, "Time callbacks in every region") |
 | M4 | Calling an export or `svGetScope` from an import that is not `context` is a run-time error; `pure` calls are not left out | `kirima-dpi-not-context` | 35.5.3, Annex H | P1 | approved 2026-10-19 (with DPI-C import, M7) |
 | M5 | A timed DPI task export suspends its calling process on supported fiber targets. A call requiring suspension on another target reports a run-time error at the import site. | `kirima-dpi-task-wait` | 35.8–35.9 | P5 | Approved 2026-12-04. See RUNTIME_ABI 9.6. |
-| M6 | `$finish` inside an export, and how long 4-state arguments and open arrays stay valid | — | Annex H, 20.2 | P5 | later (P5; RUNTIME_ABI.md 8) |
+| M6 | `$finish` inside an export, and how long 4-state arguments and open arrays stay valid | — | Annex H, 20.2 | P5 | in force (RUNTIME_ABI.md 8, 9.6) |
 
 ### 6.14 N: hierarchy and connections
 
@@ -385,7 +385,7 @@ The same seed gives the same result, across versions too. Only `$random` and `$d
 | R4 | UVM's non-standard dependencies: DPI-C functions of kirimasim's own, `uvm_hdl_*` through the name table and `force`; `$psprintf` as `$sformatf`, with a warning | `kirima-nonstandard` | — | P5 | UVM foreign functions opt in with `--uvm-dpi`; see CLI 2.2 and RUNTIME_ABI 9.6 |
 | R5 | Mixed language versions are left to slang (`` `begin_keywords ``) | — | 22.14 | P1 | in force (CLI.md 2.1) |
 
-A value written by `uvm_hdl_deposit` wakes processes as a write by `vpiNoDelay` does (M2; later (P5)).
+A value written by `uvm_hdl_deposit` wakes processes as a write by `vpiNoDelay` does (M2; in force: VPI_SPEC.md, "Values, delay modes and scheduled events").
 
 ## 7. Options, reasons for ending and diagnostics
 
@@ -421,7 +421,7 @@ Names as in 4. The status of each follows its row in 6; the names themselves are
 | Lint warning | `kirima-zero-delay-loop` (A1), `kirima-always-no-wait`, `kirima-always-no-wait-path` (A2), `kirima-empty-sensitivity` (A3), `kirima-const-wait` (A4), `kirima-comb-loop` (A6), `kirima-self-trigger` (A9), `kirima-shared-loop-var` (A10), `kirima-monitor-side-effect` (A13), `kirima-race-blocking` (B3, B6), `kirima-multi-write` (B4), `kirima-blk-nblk-mix` (B5), `kirima-comb-read-before-write` (B12), `kirima-comb-nba` (C7), `kirima-final-nba` (C8), `kirima-comb-dynamic-read` (D4), `kirima-casex` (E6), `kirima-const-out-of-range` (F7), `kirima-side-effect-in-index` (G2), `kirima-multi-side-effect` (G4), `kirima-fork-loop-var` (H2), `kirima-static-init-order` (J3), `kirima-never-match` (L6), `kirima-unconnected-drive-var` (N10), `kirima-delay-rounded-zero` (O2), `kirima-latch-inferred`, `kirima-no-latch` (R1), `kirima-nonstandard` (R4) |
 | Note | `kirima-comb-loop-unsplit` (A7), `kirima-const-wait` for `wait(0)` (A4), removed pulses (C5) |
 | Run-time warning | `kirima-event-missed` (D8), `kirima-cond-x` (E1, E2), `kirima-out-of-range` (F7), `kirima-static-task-reentry` (H1), `kirima-randomize-failed` (K5), `kirima-delay-unknown`, `kirima-delay-negative` (O4), `kirima-readmem-range`, `kirima-readmem-short` (P4), `kirima-dump-not-preserved` (P5), `kirima-file-not-open`, `kirima-fopen-mode` (P6), `kirima-dist-argument` (K3), `kirima-dumpvars-late`, `kirima-dumpfile-late`, `kirima-dump-command-line` (D3) |
-| Run-time error | `kirima-readonly-write` (A13), `kirima-ref-stale` (H4), `kirima-dpi-not-context` (M4), `kirima-dpi-task-wait` (M5), `kirima-null-deref` (J2), `kirima-time-overflow` (O3), `kirima-constraint-unknown`, `kirima-randomize-no-solver`, `kirima-randomize-size` (RANDOMIZE_SPEC.md; 2026-12-03) |
+| Run-time error | `kirima-readonly-write` (A13), `kirima-dpi-not-context` (M4), `kirima-dpi-task-wait` (M5), `kirima-null-deref` (J2), `kirima-time-overflow` (O3), `kirima-constraint-unknown`, `kirima-randomize-no-solver`, `kirima-randomize-size` (RANDOMIZE_SPEC.md; 2026-12-03) |
 | Run-time fatal | `kirima-zero-time-loop` (A1, A9, A14), `kirima-comb-not-converged` (A6), `kirima-process-limit` (A5), `kirima-call-depth-limit` (A15) |
 
 ## 8. Test groups

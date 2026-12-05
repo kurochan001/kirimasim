@@ -1,0 +1,841 @@
+{
+ "purpose": "P5 exit, decision 12: sv-tests simulation tests on kirimasim, Icarus and Verilator",
+ "kirimasim": "7ce341c4594c6a759d12b42c4d6b5460181362ff",
+ "kirimasim_note": "Release build of the working tree that became 7ce341c4; its --version line names 98f09318",
+ "icarus": "Icarus Verilog version 14.0 (devel) (04cc493)",
+ "verilator": "5.054",
+ "sv_tests": "15490e95fd978ada1c1dc59b7c4b53a7edb23b78",
+ "platform": "macOS 27.2.1 arm64",
+ "selection": "tools/svtests.py simulation subset (TEST_SUITE, \"As many as Icarus or more on sv-tests\")",
+ "invocation": "kirimasim as TEST_SUITE gives it, with the defines of each test only; Verilator as sv-tests' Verilator runner, which adds -DUVM_NO_DPI to every test",
+ "totals": {
+  "tests": 344,
+  "kirimasim": 283,
+  "icarus": 210,
+  "verilator": 321
+ },
+ "overlap": {
+  "both": 273,
+  "kirimasim_only": 10,
+  "verilator_only": 48,
+  "neither": 13
+ },
+ "chapters": {
+  "5": {
+   "tests": 1,
+   "kirimasim": 1,
+   "icarus": 1,
+   "verilator": 1
+  },
+  "6": {
+   "tests": 16,
+   "kirimasim": 16,
+   "icarus": 11,
+   "verilator": 14
+  },
+  "7": {
+   "tests": 91,
+   "kirimasim": 85,
+   "icarus": 44,
+   "verilator": 89
+  },
+  "8": {
+   "tests": 15,
+   "kirimasim": 14,
+   "icarus": 12,
+   "verilator": 11
+  },
+  "9": {
+   "tests": 6,
+   "kirimasim": 5,
+   "icarus": 4,
+   "verilator": 6
+  },
+  "10": {
+   "tests": 3,
+   "kirimasim": 3,
+   "icarus": 3,
+   "verilator": 3
+  },
+  "11": {
+   "tests": 51,
+   "kirimasim": 49,
+   "icarus": 37,
+   "verilator": 48
+  },
+  "12": {
+   "tests": 2,
+   "kirimasim": 2,
+   "icarus": 2,
+   "verilator": 2
+  },
+  "13": {
+   "tests": 14,
+   "kirimasim": 14,
+   "icarus": 13,
+   "verilator": 14
+  },
+  "14": {
+   "tests": 1,
+   "kirimasim": 1,
+   "icarus": 1,
+   "verilator": 1
+  },
+  "15": {
+   "tests": 2,
+   "kirimasim": 2,
+   "icarus": 0,
+   "verilator": 2
+  },
+  "16": {
+   "tests": 6,
+   "kirimasim": 3,
+   "icarus": 3,
+   "verilator": 5
+  },
+  "18": {
+   "tests": 22,
+   "kirimasim": 13,
+   "icarus": 8,
+   "verilator": 22
+  },
+  "20": {
+   "tests": 38,
+   "kirimasim": 37,
+   "icarus": 34,
+   "verilator": 37
+  },
+  "21": {
+   "tests": 27,
+   "kirimasim": 26,
+   "icarus": 25,
+   "verilator": 26
+  },
+  "22": {
+   "tests": 6,
+   "kirimasim": 6,
+   "icarus": 6,
+   "verilator": 6
+  },
+  "23": {
+   "tests": 1,
+   "kirimasim": 1,
+   "icarus": 1,
+   "verilator": 1
+  },
+  "24": {
+   "tests": 1,
+   "kirimasim": 1,
+   "icarus": 1,
+   "verilator": 1
+  },
+  "26": {
+   "tests": 1,
+   "kirimasim": 1,
+   "icarus": 1,
+   "verilator": 1
+  },
+  "uvm": {
+   "tests": 37,
+   "kirimasim": 0,
+   "icarus": 0,
+   "verilator": 28
+  },
+  "uvm-random": {
+   "tests": 3,
+   "kirimasim": 3,
+   "icarus": 3,
+   "verilator": 3
+  }
+ },
+ "disagreements": [
+  {
+   "test": "tests/chapter-11/11.4.14.4--dynamic_array_stream-sim.sv",
+   "chapter": "11",
+   "kirimasim": true,
+   "verilator": false,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/chapter-11/11.4.5--equality-op.sv",
+   "chapter": "11",
+   "kirimasim": true,
+   "verilator": false,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/chapter-11/11.9--tagged_union_member_access_inv.sv",
+   "chapter": "11",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": true
+  },
+  {
+   "test": "tests/chapter-16/16.10--property-local-var-fail.sv",
+   "chapter": "16",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/chapter-16/16.10--property-local-var-uvm.sv",
+   "chapter": "uvm",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/chapter-16/16.10--sequence-local-var-fail.sv",
+   "chapter": "16",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/chapter-16/16.10--sequence-local-var.sv",
+   "chapter": "16",
+   "kirimasim": true,
+   "verilator": false,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/chapter-16/16.12--property-interface-prec-uvm.sv",
+   "chapter": "uvm",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/chapter-16/16.12--property-interface-uvm.sv",
+   "chapter": "uvm",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/chapter-16/16.12--property-prec-uvm.sv",
+   "chapter": "uvm",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/chapter-16/16.12--property-uvm.sv",
+   "chapter": "uvm",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/chapter-16/16.14--assume-property-uvm.sv",
+   "chapter": "uvm",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/chapter-16/16.15--property-disable-iff-fail.sv",
+   "chapter": "16",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/chapter-16/16.15--property-iff-uvm.sv",
+   "chapter": "uvm",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/chapter-16/16.2--assert-final-uvm.sv",
+   "chapter": "uvm",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/chapter-16/16.2--assert-uvm.sv",
+   "chapter": "uvm",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/chapter-16/16.2--assert0-uvm.sv",
+   "chapter": "uvm",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/chapter-16/16.2--assume-uvm.sv",
+   "chapter": "uvm",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/chapter-16/16.7--sequence-or-uvm.sv",
+   "chapter": "uvm",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/chapter-16/16.9--sequence-changed-uvm.sv",
+   "chapter": "uvm",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/chapter-16/16.9--sequence-fell-uvm.sv",
+   "chapter": "uvm",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/chapter-16/16.9--sequence-past-uvm.sv",
+   "chapter": "uvm",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": true
+  },
+  {
+   "test": "tests/chapter-16/16.9--sequence-rose-uvm.sv",
+   "chapter": "uvm",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/chapter-16/16.9--sequence-stable-uvm.sv",
+   "chapter": "uvm",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/chapter-18/18.17.1--random-production-weights_0.sv",
+   "chapter": "18",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": true
+  },
+  {
+   "test": "tests/chapter-18/18.17.2--if-else-production-statements_2.sv",
+   "chapter": "18",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": true
+  },
+  {
+   "test": "tests/chapter-18/18.17.3--case-production-statements_0.sv",
+   "chapter": "18",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": true
+  },
+  {
+   "test": "tests/chapter-18/18.17.4--repeat-production-statements_0.sv",
+   "chapter": "18",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": true
+  },
+  {
+   "test": "tests/chapter-18/18.17.5--interleaving-productions-rand-join_0.sv",
+   "chapter": "18",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": true
+  },
+  {
+   "test": "tests/chapter-18/18.17.5--interleaving-productions-rand-join_2.sv",
+   "chapter": "18",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": true
+  },
+  {
+   "test": "tests/chapter-18/18.17.6--aborting-productions-break-and-return_0.sv",
+   "chapter": "18",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": true
+  },
+  {
+   "test": "tests/chapter-18/18.17.6--aborting-productions-break-and-return_2.sv",
+   "chapter": "18",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": true
+  },
+  {
+   "test": "tests/chapter-18/18.17.7--value-passing-between-productions_0.sv",
+   "chapter": "18",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": true
+  },
+  {
+   "test": "tests/chapter-21/21.3--ungetc.sv",
+   "chapter": "21",
+   "kirimasim": true,
+   "verilator": false,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/chapter-21/21.7--dumpports.sv",
+   "chapter": "21",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": true
+  },
+  {
+   "test": "tests/chapter-6/6.5--variable_mixed_assignments.sv",
+   "chapter": "6",
+   "kirimasim": true,
+   "verilator": false,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/chapter-6/6.5--variable_multiple_assignments.sv",
+   "chapter": "6",
+   "kirimasim": true,
+   "verilator": false,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/chapter-7/arrays/associative/literals.sv",
+   "chapter": "7",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": true
+  },
+  {
+   "test": "tests/chapter-7/arrays/unpacked/index.sv",
+   "chapter": "7",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": true
+  },
+  {
+   "test": "tests/chapter-7/arrays/unpacked/ordering-methods/shuffle.sv",
+   "chapter": "7",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": true
+  },
+  {
+   "test": "tests/chapter-7/unions/unpacked/basic.sv",
+   "chapter": "7",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": true
+  },
+  {
+   "test": "tests/chapter-8/8.25.1--parametrized_class_invalid_scope_resolution.sv",
+   "chapter": "8",
+   "kirimasim": true,
+   "verilator": false,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/chapter-8/8.26.6.1--name_conflict_unresolved.sv",
+   "chapter": "8",
+   "kirimasim": true,
+   "verilator": false,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/chapter-8/8.26.6.2--parameter_type_conflict_unresolved.sv",
+   "chapter": "8",
+   "kirimasim": true,
+   "verilator": false,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/chapter-8/8.26.6.3--diamond_relationship_parametrized.sv",
+   "chapter": "8",
+   "kirimasim": true,
+   "verilator": false,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/chapter-8/8.5--parameters.sv",
+   "chapter": "8",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": true
+  },
+  {
+   "test": "tests/chapter-9/9.4.2.4--event_sequence.sv",
+   "chapter": "9",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": true
+  },
+  {
+   "test": "tests/testbenches/uvm_agent_active.sv",
+   "chapter": "uvm",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/testbenches/uvm_agent_env.sv",
+   "chapter": "uvm",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/testbenches/uvm_agent_passive.sv",
+   "chapter": "uvm",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/testbenches/uvm_driver_sequencer_env.sv",
+   "chapter": "uvm",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/testbenches/uvm_monitor_env.sv",
+   "chapter": "uvm",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/testbenches/uvm_resource_db_read_by_name.sv",
+   "chapter": "uvm",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/testbenches/uvm_scoreboard_env.sv",
+   "chapter": "uvm",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/testbenches/uvm_scoreboard_monitor_agent_env.sv",
+   "chapter": "uvm",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/testbenches/uvm_scoreboard_monitor_env.sv",
+   "chapter": "uvm",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/testbenches/uvm_sequence.sv",
+   "chapter": "uvm",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": false
+  },
+  {
+   "test": "tests/testbenches/uvm_test_run_test.sv",
+   "chapter": "uvm",
+   "kirimasim": false,
+   "verilator": true,
+   "kirimasim_unsupported": false
+  }
+ ],
+ "with_uvm_no_dpi": {
+  "invocation": "The same, with +define+UVM_NO_DPI also given to kirimasim, as Verilator gets it; only the 37 tests tagged uvm were run again",
+  "totals": {
+   "tests": 344,
+   "kirimasim": 316,
+   "icarus": 210,
+   "verilator": 321
+  },
+  "overlap": {
+   "both": 300,
+   "kirimasim_only": 16,
+   "verilator_only": 21,
+   "neither": 7
+  },
+  "uvm_chapter": {
+   "tests": 37,
+   "kirimasim": 33,
+   "icarus": 0,
+   "verilator": 28
+  },
+  "disagreements": [
+   {
+    "test": "tests/chapter-11/11.4.14.4--dynamic_array_stream-sim.sv",
+    "chapter": "11",
+    "kirimasim": true,
+    "verilator": false,
+    "kirimasim_unsupported": false
+   },
+   {
+    "test": "tests/chapter-11/11.4.5--equality-op.sv",
+    "chapter": "11",
+    "kirimasim": true,
+    "verilator": false,
+    "kirimasim_unsupported": false
+   },
+   {
+    "test": "tests/chapter-11/11.9--tagged_union_member_access_inv.sv",
+    "chapter": "11",
+    "kirimasim": false,
+    "verilator": true,
+    "kirimasim_unsupported": true
+   },
+   {
+    "test": "tests/chapter-16/16.10--property-local-var-fail.sv",
+    "chapter": "16",
+    "kirimasim": false,
+    "verilator": true,
+    "kirimasim_unsupported": false
+   },
+   {
+    "test": "tests/chapter-16/16.10--sequence-local-var-fail.sv",
+    "chapter": "16",
+    "kirimasim": false,
+    "verilator": true,
+    "kirimasim_unsupported": false
+   },
+   {
+    "test": "tests/chapter-16/16.10--sequence-local-var-uvm.sv",
+    "chapter": "uvm",
+    "kirimasim": true,
+    "verilator": false,
+    "kirimasim_unsupported": false
+   },
+   {
+    "test": "tests/chapter-16/16.10--sequence-local-var.sv",
+    "chapter": "16",
+    "kirimasim": true,
+    "verilator": false,
+    "kirimasim_unsupported": false
+   },
+   {
+    "test": "tests/chapter-16/16.11--sequence-subroutine-uvm.sv",
+    "chapter": "uvm",
+    "kirimasim": true,
+    "verilator": false,
+    "kirimasim_unsupported": false
+   },
+   {
+    "test": "tests/chapter-16/16.15--property-disable-iff-fail.sv",
+    "chapter": "16",
+    "kirimasim": false,
+    "verilator": true,
+    "kirimasim_unsupported": false
+   },
+   {
+    "test": "tests/chapter-16/16.7--sequence-and-range-uvm.sv",
+    "chapter": "uvm",
+    "kirimasim": true,
+    "verilator": false,
+    "kirimasim_unsupported": false
+   },
+   {
+    "test": "tests/chapter-16/16.7--sequence-intersect-uvm.sv",
+    "chapter": "uvm",
+    "kirimasim": true,
+    "verilator": false,
+    "kirimasim_unsupported": false
+   },
+   {
+    "test": "tests/chapter-16/16.7--sequence-throughout-uvm.sv",
+    "chapter": "uvm",
+    "kirimasim": true,
+    "verilator": false,
+    "kirimasim_unsupported": false
+   },
+   {
+    "test": "tests/chapter-16/16.7--sequence-uvm.sv",
+    "chapter": "uvm",
+    "kirimasim": true,
+    "verilator": false,
+    "kirimasim_unsupported": false
+   },
+   {
+    "test": "tests/chapter-16/16.9--sequence-past-uvm.sv",
+    "chapter": "uvm",
+    "kirimasim": false,
+    "verilator": true,
+    "kirimasim_unsupported": true
+   },
+   {
+    "test": "tests/chapter-18/18.17.1--random-production-weights_0.sv",
+    "chapter": "18",
+    "kirimasim": false,
+    "verilator": true,
+    "kirimasim_unsupported": true
+   },
+   {
+    "test": "tests/chapter-18/18.17.2--if-else-production-statements_2.sv",
+    "chapter": "18",
+    "kirimasim": false,
+    "verilator": true,
+    "kirimasim_unsupported": true
+   },
+   {
+    "test": "tests/chapter-18/18.17.3--case-production-statements_0.sv",
+    "chapter": "18",
+    "kirimasim": false,
+    "verilator": true,
+    "kirimasim_unsupported": true
+   },
+   {
+    "test": "tests/chapter-18/18.17.4--repeat-production-statements_0.sv",
+    "chapter": "18",
+    "kirimasim": false,
+    "verilator": true,
+    "kirimasim_unsupported": true
+   },
+   {
+    "test": "tests/chapter-18/18.17.5--interleaving-productions-rand-join_0.sv",
+    "chapter": "18",
+    "kirimasim": false,
+    "verilator": true,
+    "kirimasim_unsupported": true
+   },
+   {
+    "test": "tests/chapter-18/18.17.5--interleaving-productions-rand-join_2.sv",
+    "chapter": "18",
+    "kirimasim": false,
+    "verilator": true,
+    "kirimasim_unsupported": true
+   },
+   {
+    "test": "tests/chapter-18/18.17.6--aborting-productions-break-and-return_0.sv",
+    "chapter": "18",
+    "kirimasim": false,
+    "verilator": true,
+    "kirimasim_unsupported": true
+   },
+   {
+    "test": "tests/chapter-18/18.17.6--aborting-productions-break-and-return_2.sv",
+    "chapter": "18",
+    "kirimasim": false,
+    "verilator": true,
+    "kirimasim_unsupported": true
+   },
+   {
+    "test": "tests/chapter-18/18.17.7--value-passing-between-productions_0.sv",
+    "chapter": "18",
+    "kirimasim": false,
+    "verilator": true,
+    "kirimasim_unsupported": true
+   },
+   {
+    "test": "tests/chapter-21/21.3--ungetc.sv",
+    "chapter": "21",
+    "kirimasim": true,
+    "verilator": false,
+    "kirimasim_unsupported": false
+   },
+   {
+    "test": "tests/chapter-21/21.7--dumpports.sv",
+    "chapter": "21",
+    "kirimasim": false,
+    "verilator": true,
+    "kirimasim_unsupported": true
+   },
+   {
+    "test": "tests/chapter-6/6.5--variable_mixed_assignments.sv",
+    "chapter": "6",
+    "kirimasim": true,
+    "verilator": false,
+    "kirimasim_unsupported": false
+   },
+   {
+    "test": "tests/chapter-6/6.5--variable_multiple_assignments.sv",
+    "chapter": "6",
+    "kirimasim": true,
+    "verilator": false,
+    "kirimasim_unsupported": false
+   },
+   {
+    "test": "tests/chapter-7/arrays/associative/literals.sv",
+    "chapter": "7",
+    "kirimasim": false,
+    "verilator": true,
+    "kirimasim_unsupported": true
+   },
+   {
+    "test": "tests/chapter-7/arrays/unpacked/index.sv",
+    "chapter": "7",
+    "kirimasim": false,
+    "verilator": true,
+    "kirimasim_unsupported": true
+   },
+   {
+    "test": "tests/chapter-7/arrays/unpacked/ordering-methods/shuffle.sv",
+    "chapter": "7",
+    "kirimasim": false,
+    "verilator": true,
+    "kirimasim_unsupported": true
+   },
+   {
+    "test": "tests/chapter-7/unions/unpacked/basic.sv",
+    "chapter": "7",
+    "kirimasim": false,
+    "verilator": true,
+    "kirimasim_unsupported": true
+   },
+   {
+    "test": "tests/chapter-8/8.25.1--parametrized_class_invalid_scope_resolution.sv",
+    "chapter": "8",
+    "kirimasim": true,
+    "verilator": false,
+    "kirimasim_unsupported": false
+   },
+   {
+    "test": "tests/chapter-8/8.26.6.1--name_conflict_unresolved.sv",
+    "chapter": "8",
+    "kirimasim": true,
+    "verilator": false,
+    "kirimasim_unsupported": false
+   },
+   {
+    "test": "tests/chapter-8/8.26.6.2--parameter_type_conflict_unresolved.sv",
+    "chapter": "8",
+    "kirimasim": true,
+    "verilator": false,
+    "kirimasim_unsupported": false
+   },
+   {
+    "test": "tests/chapter-8/8.26.6.3--diamond_relationship_parametrized.sv",
+    "chapter": "8",
+    "kirimasim": true,
+    "verilator": false,
+    "kirimasim_unsupported": false
+   },
+   {
+    "test": "tests/chapter-8/8.5--parameters.sv",
+    "chapter": "8",
+    "kirimasim": false,
+    "verilator": true,
+    "kirimasim_unsupported": true
+   },
+   {
+    "test": "tests/chapter-9/9.4.2.4--event_sequence.sv",
+    "chapter": "9",
+    "kirimasim": false,
+    "verilator": true,
+    "kirimasim_unsupported": true
+   }
+  ]
+ }
+}

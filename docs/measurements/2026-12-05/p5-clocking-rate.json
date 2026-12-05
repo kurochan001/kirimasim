@@ -1,0 +1,38 @@
+{
+ "purpose": "P5.4: drives and samples per CPU second of a clocking block of eight outputs and eight inputs (p5_clocking_rate.sv), on both tiers",
+ "note": "The binary was built from the working tree that became 7ce341c4 (revision); its --version line names 98f09318, the commit before it. Other work ran on the machine; CPU time is user plus system time of each run, so compilation and start-up cancel in the difference.",
+ "version": "kirimasim 0.4.1 (commit 98f09318308b), built with AppleClang 21.0.0.21000401",
+ "revision": "7ce341c4594c6a759d12b42c4d6b5460181362ff",
+ "machine": "arm64",
+ "system": "Darwin",
+ "cycles": 200000,
+ "operations_per_cycle": 16,
+ "samples": 5,
+ "output": [
+  "acc=9cd91abc o7=9cd91ac3"
+ ],
+ "tiers": {
+  "vm": {
+   "cpu_seconds": [
+    0.462715,
+    0.46314599999999984,
+    0.4639380000000001,
+    0.4666449999999998,
+    0.480191
+   ],
+   "median_cpu_seconds": 0.4639380000000001,
+   "operations_per_cpu_second": 6897473
+  },
+  "native": {
+   "cpu_seconds": [
+    1.008247,
+    0.4322090000000002,
+    0.4227969999999997,
+    0.4483999999999994,
+    0.43806899999999976
+   ],
+   "median_cpu_seconds": 0.43806899999999976,
+   "operations_per_cpu_second": 7304785
+  }
+ }
+}
