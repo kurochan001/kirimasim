@@ -1704,6 +1704,10 @@ private:
     sir::SubroutineId modulePathCondition(const ast::Expression&, slang::SourceLocation);
     void checkModulePathDrivers();
     void finishModulePaths();
+    /// One row of design_.timingChecks for a check of instance `instance`
+    /// (P6 M3).
+    void lowerTimingCheck(const ast::SystemTimingCheckSymbol&, sir::InstanceId instance,
+                          const ast::InstanceSymbol& cell);
     /// A terminal named in a timing check: a net or variable, whole or
     /// with a constant select. kind 0 is whole, 1 a bit, 2 a range, 3 an
     /// indexed range up and 4 one down.

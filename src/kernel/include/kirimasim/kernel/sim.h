@@ -47,6 +47,7 @@
 #include "kirimasim/kernel/store.h"
 #include "kirimasim/kernel/strength_drivers.h"
 #include "kirimasim/kernel/strength_store.h"
+#include "kirimasim/kernel/timing_check.h"
 #include "kirimasim/kernel/urandom.h"
 
 namespace kirimasim::kernel {
@@ -711,6 +712,15 @@ public:
     /// Disarm a tier evaluator before its owner is destroyed. Pending owned
     /// publications retain their values and need no evaluator to complete.
     void detachModulePathEvaluator(void* owner) noexcept;
+    /// Bind the timing checks before the run begins (P6 M3). The evaluator
+    /// reads the checks' conditions, the hook sees each violation. Returns
+    /// false when a row is malformed or memory runs out.
+    bool configureTimingChecks(std::span<const TimingCheckSpec> checks,
+                               ModulePathEvaluator evaluator, TimingViolationHook hook) noexcept;
+    /// Disarm the evaluator and the hook before their owner is destroyed.
+    void detachTimingChecks(void* owner) noexcept;
+    bool timingChecksConfigured() const noexcept { return !timingChecks_.empty(); }
+    std::uint64_t timingViolations() const noexcept { return timingViolations_; }
     /// Scalar full-range inertial state. Same pending range retains its due
     /// time; a different result cancels it; committed reversion schedules none.
     /// A new result uses its projected destination delay, including same-value
@@ -1043,7 +1053,8 @@ private:
         PropertyCall,
         Postponed,
         Deferred,
-        Vpi
+        Vpi,
+        TimingTimer
     };
     template <typename State, typename Value>
     StrengthError setStrengthState(State& state, Value value, std::uint32_t component,
@@ -1715,6 +1726,59 @@ private:
                !propertiesByInput_[slot.index()].empty();
     }
     void publishPropertyCounts();
+
+    // Timing checks (timing_check.cpp).
+    struct TimingRole {
+        std::uint64_t last = 0, prev = 0;  ///< The latest event, and the one before its slot.
+        bool hasLast = false, hasPrev = false;
+        bool unreported = false;  ///< A timecheck event at `unreportedAt` that did not violate.
+        std::uint64_t unreportedAt = 0;
+    };
+    struct TimingCheckState {
+        TimingCheckSpec spec;
+        TimingRole reference, data;
+        bool stamped = false;  ///< `$width` and `$period`: the edge at `stamp`.
+        std::uint64_t stamp = 0;
+        bool active = false;  ///< Skew checks: a window opened at `window`.
+        bool timer = false;   ///< The window's timer is scheduled.
+        bool windowData = false;
+        std::uint64_t window = 0;
+        std::uint64_t generation = 0;
+        bool open = false;  ///< `$nochange`: the level since `leading`.
+        std::uint64_t leading = 0;
+        bool closing = false;
+        std::uint64_t closeAt = 0;
+    };
+    struct TimingEvent {
+        std::uint32_t check = 0;
+        bool reference = true;
+        std::uint8_t transition = 0;
+    };
+    std::pmr::vector<TimingCheckState> timingChecks_;
+    std::pmr::vector<PathSpan> timingSources_;
+    std::pmr::vector<std::uint32_t> timingSourceOrder_;  ///< check * 2 + (data ? 1 : 0)
+    std::pmr::vector<TimingEvent> timingPending_;
+    ModulePathEvaluator timingEvaluator_;
+    TimingViolationHook timingHook_;
+    std::uint64_t timingViolations_ = 0;
+    std::uint64_t timingTimers_ = 0;       ///< Scheduled timers not yet run or dropped.
+    std::uint64_t timingStaleTimers_ = 0;  ///< Of those, the timers of closed windows.
+    void closeTimingWindow(TimingCheckState& c) noexcept;
+    void scheduleTimingTimer(std::uint32_t check, std::uint64_t delay);
+    void dropStaleTimingTimers();
+    bool onlyTimingTimers() const noexcept;
+    static bool timingLatestBefore(const TimingRole& role, std::uint64_t now,
+                                   std::uint64_t& at) noexcept;
+    static void timingStamp(TimingRole& role, std::uint64_t now) noexcept;
+    void captureTimingChecks(SlotId slot, std::uint32_t elem, std::uint32_t lsb,
+                             std::uint32_t width, const std::uint64_t* old,
+                             const std::uint64_t* now) noexcept;
+    void runTimingChecks() noexcept;
+    void timingTimer(std::uint32_t check, std::uint64_t generation) noexcept;
+    void timingEvent(std::uint32_t check, bool reference, std::uint8_t transition, bool enabled,
+                     bool checkEnabled);
+    void timingViolation(std::uint32_t check, const TimingViolation& violation) noexcept;
+    void publishTimingCounts();
     unsigned propertyClockLevel(SlotId) const;
     void propertyInputChanged(SlotId);
     void evaluateProperty(std::uint32_t);

@@ -67,6 +67,7 @@
 #include "kirimasim/kernel/wide.h"
 #include "kirimasim/sir/classes.h"
 #include "kirimasim/sir/coverage_layout.h"
+#include "kirimasim/sir/module_path.h"
 #include "kirimasim/sir/monitor_reads.h"
 #include "kirimasim/sir/pattern.h"
 #include "kirimasim/sir/process_policy.h"
@@ -709,6 +710,7 @@ public:
             counters_.watchVariableSites(nullptr);
         }
         sched_.detachModulePathEvaluator(this);
+        sched_.detachTimingChecks(this);
     }
 
     RunResult run() {
@@ -872,6 +874,10 @@ public:
                 }
             }
         }
+        // Before any write starts the scheduler: the strength network's
+        // first publication, or a VPI callback at the end of compilation.
+        if (!initializeTimingChecks())
+            return {kernel::EndReason::Internal, "timing-check registration failed"};
         if (vpi_.enabled()) {
             if (!prepareVpi() || !vpi_.endCompile())
                 return {kernel::EndReason::Error, vpi_.error()};
@@ -1289,6 +1295,38 @@ public:
         vm.counters_.increment(vm.cInstrs_, steps);
     }
 
+    /// A timing check's condition, read in the Pre-Postponed region where
+    /// no process runs (UNSPECIFIED_BEHAVIOR.md O8): the scratch frame then
+    /// names the first process for cancellation and diagnostics only.
+    static bool evalTimingCondition(void* raw, std::uint32_t id, W4& out) noexcept {
+        auto& vm = *static_cast<Interpreter*>(raw);
+        if (vm.running_ != nullptr) return evalModulePath(raw, id, out);
+        if (vm.frames_.empty()) return false;
+        CollectionHold callback{vm};
+        Frame scratch;
+        scratch.vm = &vm;
+        scratch.process = vm.frames_.front().process;
+        scratch.kernelId = vm.frames_.front().kernelId;
+        std::uint64_t steps = 0;
+        bool ok = false;
+        const Act caller = vm.act_;
+        try {
+            ok = vm.runWaiter(scratch, sir::SubroutineId{id}, steps, out);
+        } catch (const std::bad_alloc&) {
+            vm.sched_.outOfMemory();
+        } catch (const std::length_error&) {
+            vm.sched_.outOfMemory();
+        } catch (...) {
+            if (!vm.sched_.ending()) {
+                vm.callbackError_ = "unexpected exception in timing-check condition callback";
+                vm.sched_.requestEnd(kernel::EndReason::Internal, 1);
+            }
+        }
+        vm.act_ = caller;
+        vm.counters_.increment(vm.cInstrs_, steps);
+        return ok;
+    }
+
     /// Evaluate verified static SIR without borrowing a user activation.
     static bool evalModulePath(void* raw, std::uint32_t id, W4& out) noexcept {
         auto& vm = *static_cast<Interpreter*>(raw);
@@ -1612,7 +1650,7 @@ private:
         const auto& rows = options_.islands;
         if (rows.size() < 2 || rows.size() > 64 || !rows.front().native || vpi_.enabled() ||
             options_.waveGlitches || d_.foreignReflection || !d_.foreignObjects.empty() ||
-            !d_.strengthNodes.empty() || !d_.modulePaths.empty())
+            !d_.strengthNodes.empty() || !d_.modulePaths.empty() || !d_.timingChecks.empty())
             return;
         std::vector<kernel::Scheduler::CombMember> members;
         std::vector<bool> internalRead(d_.slots.size());
@@ -10769,6 +10807,124 @@ private:
             });
         if (!text) fail(p, "a format specifier has no argument");
         return text;
+    }
+
+    /// The timing checks of the design, bound before the run (P6 M3).
+    bool initializeTimingChecks() {
+        if (d_.timingChecks.empty()) return true;
+        const auto event = [&](const sir::TimingCheckEvent& e) {
+            kernel::TimingCheckEventSpec spec;
+            const auto& at = e.terminal;
+            spec.terminal = {kernelSlot(at.slot), at.firstElem, at.lsb, at.width};
+            spec.edges = e.edges;
+            if (e.condition != sir::kNone) {
+                spec.condition = e.condition.index();
+                spec.enable = e.enable;
+            }
+            return spec;
+        };
+        std::vector<kernel::TimingCheckSpec> checks;
+        checks.reserve(d_.timingChecks.size());
+        for (const auto& check : d_.timingChecks) {
+            kernel::TimingCheckSpec spec;
+            spec.kind = static_cast<kernel::TimingCheckKind>(check.kind);
+            spec.reference = event(check.reference);
+            if (check.data.terminal.slot != sir::kNone) spec.data = event(check.data);
+            spec.limits[0] = check.limits[0];
+            spec.limits[1] = check.limits[1];
+            spec.threshold = check.threshold;
+            spec.eventBased = check.eventBased;
+            spec.remainActive = check.remainActive;
+            if (check.timestampCondition != sir::kNone) {
+                spec.timestampCondition = check.timestampCondition.index();
+                spec.timestampEnable = check.timestampEnable;
+            }
+            if (check.timecheckCondition != sir::kNone) {
+                spec.timecheckCondition = check.timecheckCondition.index();
+                spec.timecheckEnable = check.timecheckEnable;
+            }
+            if (check.notifier.slot != sir::kNone) {
+                const auto& n = check.notifier;
+                spec.hasNotifier = true;
+                spec.notifier = {kernelSlot(n.slot), n.firstElem, n.lsb, 1};
+            }
+            checks.push_back(spec);
+        }
+        return sched_.configureTimingChecks(
+            checks, {&evalTimingCondition, this, static_cast<std::uint32_t>(d_.subroutines.size())},
+            {&reportTimingViolation, this});
+    }
+
+    /// One line per violation, at the check's position (CLI.md 2.2,
+    /// --timing-violations; UNSPECIFIED_BEHAVIOR.md O9).
+    static void reportTimingViolation(void* frame, const kernel::TimingViolation& v) noexcept {
+        auto& vm = *static_cast<Interpreter*>(frame);
+        try {
+            vm.output_.message(vm.timingViolationText(v));
+        } catch (const std::bad_alloc&) {
+            vm.sched_.outOfMemory();
+        } catch (const std::length_error&) {
+            vm.sched_.outOfMemory();
+        } catch (...) {
+            if (!vm.sched_.ending()) {
+                vm.callbackError_ = "unexpected exception in timing-violation report";
+                vm.sched_.requestEnd(kernel::EndReason::Internal, 1);
+            }
+        }
+    }
+
+    std::string timingViolationText(const kernel::TimingViolation& v) const {
+        const auto& check = d_.timingChecks[v.check];
+        const auto time = [&](std::int64_t ticks) {
+            return ticks < 0 ? "-" + sir::timeText(0 - static_cast<std::uint64_t>(ticks),
+                                                   d_.timePrecision)
+                             : sir::timeText(static_cast<std::uint64_t>(ticks), d_.timePrecision);
+        };
+        const auto at = [&](std::uint64_t ticks) { return sir::timeText(ticks, d_.timePrecision); };
+        const auto& loc = check.loc;
+        std::string line = loc.file < d_.sources.size() ? d_.sources[loc.file] : "?";
+        line += ":" + std::to_string(loc.line) + ":" + std::to_string(loc.column) + ": ";
+        line += options_.timingViolationsFail ? "error" : "warning";
+        line += ": timing violation in " + d_.instance(check.instance).scopeName + ": ";
+        line += sir::timingCheckName(check.kind);
+        switch (v.part) {
+            case kernel::TimingPart::Whole: break;
+            case kernel::TimingPart::Setup: line += " setup"; break;
+            case kernel::TimingPart::Hold: line += " hold"; break;
+            case kernel::TimingPart::Removal: line += " removal"; break;
+            case kernel::TimingPart::Recovery: line += " recovery"; break;
+        }
+        const auto& ref = check.reference.text;
+        const auto& data = check.data.text;
+        switch (check.kind) {
+            case sir::TimingCheckKind::Width:
+                line += ", reference " + ref + " at " + at(v.referenceTime) +
+                        ", opposite edge at " + at(v.dataTime) + ", limit " + time(v.limit);
+                if (check.threshold != 0) line += ", threshold " + at(check.threshold);
+                break;
+            case sir::TimingCheckKind::Period:
+                line += ", reference " + ref + " at " + at(v.referenceTime) + ", next edge at " +
+                        at(v.dataTime) + ", limit " + time(v.limit);
+                break;
+            case sir::TimingCheckKind::NoChange:
+                line += ", reference " + ref + " at " + at(v.referenceTime) + ", data " + data +
+                        " at " + at(v.dataTime) + ", start " + time(check.limits[0]) + ", end " +
+                        time(check.limits[1]);
+                break;
+            default:
+                if (!v.expired)
+                    line += ", reference " + ref + " at " + at(v.referenceTime) + ", data " + data +
+                            " at " + at(v.dataTime);
+                else if (v.dataFirst)
+                    line += ", data " + data + " at " + at(v.dataTime) + ", no reference " + ref +
+                            " by " + at(v.referenceTime);
+                else
+                    line += ", reference " + ref + " at " + at(v.referenceTime) + ", no data " +
+                            data + " by " + at(v.dataTime);
+                line += ", limit " + time(v.limit);
+                break;
+        }
+        return line + " [kirima-timing-violation]";
     }
 
     static void capturePulse(void* frame, kernel::PulseKind, std::uint32_t,

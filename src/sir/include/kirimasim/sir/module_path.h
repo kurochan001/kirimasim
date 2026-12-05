@@ -12,4 +12,9 @@ using ModulePathDelays = std::array<std::optional<std::uint64_t>, 12>;
 std::optional<ModulePathDelays>
 normalizeModulePathDelays(std::span<const std::optional<std::uint64_t>> values);
 std::vector<VerifyError> verifyModulePaths(const Design& design);
+/// `$setup` and the others, as a report names a timing check.
+std::string_view timingCheckName(TimingCheckKind kind);
+/// The opposite edge of `$width` and `$nochange`: each transition reversed.
+std::uint8_t reversedTimingEdges(std::uint8_t edges);
+std::vector<VerifyError> verifyTimingChecks(const Design& design);
 }  // namespace kirimasim::sir

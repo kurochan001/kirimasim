@@ -72,6 +72,13 @@ add_test(NAME cli/specify_p6
             --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/specify_p6 PROPERTIES LABELS Cli TIMEOUT 600)
 
+# P6 M3 (approved 2026-12-05): the timing checks evaluated, their reports,
+# --timing-violations and the forms not supported, on the VM and native.
+add_test(NAME cli/timing_checks
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_timing_checks_tests.py
+            --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/timing_checks PROPERTIES LABELS Cli TIMEOUT 900)
+
 add_test(NAME cli/relaxed_warnings
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_relaxed_warning_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>)

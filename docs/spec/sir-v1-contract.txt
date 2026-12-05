@@ -203,7 +203,7 @@ op ClockingDrive clocking.drive None Next Custom Other External
 
 # record struct tag ordered-members (~ means derived, ? optional)
 # variant struct kind tag ordered-members
-record Design design timePrecision sources instances types patterns slots names constants subroutines processes numScopes dumpScopes dumpVars foreignObjects foreignArguments nbaLayouts strengthNodes strengthOrigins modulePaths strengthEdges clockingBlocks sampledInputs interfaces classes virtualSlots ?constraintExprs ?constraintSets condXInstrumentation initValuesInstrumentation foreignReflection ?assertionSites
+record Design design timePrecision sources instances types patterns slots names constants subroutines processes numScopes dumpScopes dumpVars foreignObjects foreignArguments nbaLayouts strengthNodes strengthOrigins modulePaths ?timingChecks strengthEdges clockingBlocks sampledInputs interfaces classes virtualSlots ?constraintExprs ?constraintSets condXInstrumentation initValuesInstrumentation foreignReflection ?assertionSites
 record Instance instance scopeName definition parent kind
 record TypeEntry typeEntry kind name value items fields element dims inputs sequential rows initial maxElements fixedRow keyLayout keyParts
 record InterfaceSpecialization interfaceSpecialization definition specialization instances members
@@ -263,6 +263,8 @@ record StrengthNode strengthNode target kind component initial loc
 record StrengthOrigin strengthOrigin node owner initial kind loc
 record StrengthEdge strengthEdge first second kind owner delayed loc
 record ModulePath modulePath instance source destination functional origin functionalOwner edge delays loc enable condition group sourceDeclaration destinationDeclaration
+record TimingCheckEvent timingCheckEvent terminal declaration edges condition enable text
+record TimingCheck timingCheck instance kind reference data limits threshold eventBased remainActive timestampCondition timestampEnable timecheckCondition timecheckEnable notifier loc
 record NbaLayout nbaLayout values events targets
 record NbaSlotEvent nbaSlotEvent part edge guard
 record NbaNamedEvent nbaNamedEvent value guard

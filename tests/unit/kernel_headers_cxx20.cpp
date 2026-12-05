@@ -71,6 +71,7 @@
 #include "kirimasim/kernel/strings.h"
 #include "kirimasim/kernel/task_abi.h"
 #include "kirimasim/kernel/text_abi.h"
+#include "kirimasim/kernel/timing_check.h"
 #include "kirimasim/kernel/udp.h"
 #include "kirimasim/kernel/urandom.h"
 #include "kirimasim/kernel/value_abi.h"

@@ -87,6 +87,8 @@ StrengthPublication Scheduler::publishStrengths(std::span<const StrengthUpdate> 
             const auto& element = plan.elements[part.element];
             captureModulePathSources(part.at.slot, part.at.elem, part.at.lsb, part.at.width,
                                      element.before.data(), element.after.data());
+            captureTimingChecks(part.at.slot, part.at.elem, part.at.lsb, part.at.width,
+                                element.before.data(), element.after.data());
         }
         for (const auto& part : plan.parts) {
             counters_.increment(cWrites_);

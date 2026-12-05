@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- `--timing-checks=on|off` (CLI.md 2.2): `off` runs designs with timing checks without evaluating them, and drives the delayed signals of `$setuphold` and `$recrem` as copies of their originals (IEEE 1800-2023 31.9.4), so that cell libraries such as IHP sg13g2 run. `on`, the default, reports each timing check as unsupported until the checks are implemented.
+- `--timing-checks=on|off` (CLI.md 2.2): `off` runs designs with timing checks without evaluating them, and drives the delayed signals of `$setuphold` and `$recrem` as copies of their originals (IEEE 1800-2023 31.9.4), so that cell libraries such as IHP sg13g2 run.
+- Timing checks: the twelve checks of IEEE 1800-2023 31.3 and 31.4 run under `--timing-checks=on`, the default, on both tiers, with conditions, edge-control specifiers, vector terminals and the timestamp and timecheck conditions of 31.9.2. Each violation is a positioned report, `[kirima-timing-violation]`, and toggles the check's notifier (31.6); the end of the run gives the count. `--timing-violations=fail` makes the reports errors and the exit code 1 (CLI.md 2.2). `--stats=json` counts them as `timing.violations`, and `--result` as `reports.timing_violations`. Negative limits count as 0 until negative timing checks are supported.
 - Module paths: edge-sensitive paths with a condition, an `ifnone` beside them, and the `edge` keyword run on both tiers (30.4.3, 30.4.4.3, 30.4.4.4). An `ifnone` beside an unconditional simple path for the same input and output is now reported as the error that 30.4.4.4 makes it, not as unsupported.
 
 ## [0.5.0] - 2026-12-05

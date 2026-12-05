@@ -1911,9 +1911,10 @@ KnownModel emitKnownModel(const sir::VerifiedDesign& verified, const analysis::T
                           std::uint64_t maxSteps, bool checkBounds, bool checkFusion) {
     const auto& d = verified.design();
     // Foreign calls and synchronous guard/watch/path callbacks may write a
-    // value between two ordinary instructions in the same island evaluation.
+    // value between two ordinary instructions in the same island evaluation;
+    // a timing check's terminal commits its changes through the kernel.
     if (d.foreignReflection || !d.foreignObjects.empty() || !d.strengthNodes.empty() ||
-        !d.modulePaths.empty() ||
+        !d.modulePaths.empty() || !d.timingChecks.empty() ||
         std::ranges::any_of(d.processes, [](const auto& p) { return p.netResolver; }) ||
         std::ranges::any_of(d.subroutines, [](const auto& sub) {
             return sir::readsWaiterFrame(sub.kind) ||

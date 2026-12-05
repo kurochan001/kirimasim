@@ -118,7 +118,11 @@ int RunResult::finish(int code, std::span<const std::string> args, std::uint64_t
                ",\"warning\":" + std::to_string(r.warning) +
                ",\"error\":" + std::to_string(r.error) + ",\"fatal\":" + std::to_string(r.fatal) +
                ",\"assertion_failures\":" +
-               (r.assertionFailuresKnown ? std::to_string(r.assertionFailures) : "null") + "}";
+               (r.assertionFailuresKnown ? std::to_string(r.assertionFailures) : "null");
+        // Only for a design with timing checks (CLI.md 4, P6 M3).
+        if (scheduler.timingChecksConfigured())
+            out += ",\"timing_violations\":" + std::to_string(scheduler.timingViolations());
+        out += '}';
         if (r.first) {
             const auto& e = *r.first;
             kind = e.kind == KIRIMA_REPORT_FATAL   ? "fatal"

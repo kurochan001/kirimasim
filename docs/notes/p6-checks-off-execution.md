@@ -8,7 +8,7 @@ Date: 2026-12-05. This note records the implementation of the [approved proposal
 
 - **`--timing-checks=on|off`** (CLI.md 2.2).
   - **`off`:** every timing check of 31.3 and 31.4 is accepted, in every form, and none is evaluated. No notifier is written.
-  - **`on`, the default:** each timing check is reported as unsupported, at its position, and the message names the option. A note on the next line says that `--timing-checks=off` runs the design without timing checks, as the proposal (section 2) gives. P6 M3 makes the checks run.
+  - **`on`, the default:** each timing check is reported as unsupported, at its position, and the message names the option. A note on the next line says that `--timing-checks=off` runs the design without timing checks, as the proposal (section 2) gives. P6 M3 makes the checks run ([record](p6-timing-checks-execution.md)); this error is gone since then.
   - The delayed signals of `$setuphold` and `$recrem` are copies of their originals (31.9.4, UNSPECIFIED_BEHAVIOR O7). There is one copy per pair of delayed signal and original. It is made by `Lowerer::lowerDelayedSignals`, through the same `lowerCont` as an `assign`.
   - These are reported as unsupported: a delayed signal named for two originals, a variable as a delayed signal, and a select that is not constant. A check without delayed arguments makes no implicit delayed signal; that comes with M4.
 - **Module paths.**

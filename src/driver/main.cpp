@@ -113,6 +113,7 @@ void printUsage(std::FILE* out) {
                "         --cond-x=off|warn|error, --init-values=x|zero|one|random, --autoflush,\n"
                "         --coverage=<file>, --randomize-fail=warn|error, "
                "--assert-incomplete=ignore|warn|fail,\n"
+               "         --timing-violations=warn|fail,\n"
                "         --stop=finish|ignore|error, --fail-on-error, --max-wall-time=<seconds>, "
                "--max-procs=<n>,\n"
                "         --race-check=<n>, --race-seed=<n>, --race-nba, --public=<pattern>,\n"
@@ -196,7 +197,8 @@ struct Options {
     kirimasim::vm::InitValuesMode initValues = kirimasim::vm::InitValuesMode::X;
     bool autoFlush = false;
     bool reportPulses = false;
-    bool timingChecks = true;  // --timing-checks (CLI.md 2.2)
+    bool timingChecks = true;           // --timing-checks (CLI.md 2.2)
+    bool timingViolationsFail = false;  // --timing-violations (CLI.md 2.2)
     kirimasim::kernel::StopAction stopAction = kirimasim::kernel::StopAction::Finish;
 };
 
@@ -455,6 +457,13 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
                 report.error("%s needs ignore, warn or fail", argv[i]);
                 return kExitInputError;
             }
+        } else if (arg.starts_with("--timing-violations=")) {
+            const auto choice = arg.substr(std::string_view("--timing-violations=").size());
+            if (choice != "warn" && choice != "fail") {
+                report.error("%s needs warn or fail", argv[i]);
+                return kExitInputError;
+            }
+            o.timingViolationsFail = choice == "fail";
         } else if (arg.starts_with("--randomize-fail=")) {
             const auto choice = arg.substr(std::string_view("--randomize-fail=").size());
             if (choice != "warn" && choice != "error") {
@@ -1045,6 +1054,7 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
     run.condX = o.condX;
     run.initValues = o.initValues;
     run.reportPulses = o.reportPulses;
+    run.timingViolationsFail = o.timingViolationsFail;
     run.seed = o.seed;
     // SIGINT stops the run from here on; before, while compiling, it ends
     // kirimasim as the system does by default (SCHEDULER_SPEC.md 16.2).
@@ -1252,6 +1262,18 @@ int run(kirimasim::kernel::Context& context, const Options& o, RunResult& report
                                                                      : "info";
         std::fprintf(stderr, "kirimasim: %s: %s\n", level, message.c_str());
         if (code == kExitOk && o.incomplete == IncompletePolicy::Fail) {
+            report.remember("runtime", message);
+            code = 1;
+        }
+    }
+    // The count of the timing violations, once at the end (CLI.md 2.2,
+    // --timing-violations).
+    if (const auto violations = context.scheduler().timingViolations(); violations != 0) {
+        const auto message = std::to_string(violations) +
+                             (violations == 1 ? " timing violation" : " timing violations");
+        std::fprintf(stderr, "kirimasim: %s: %s\n", o.timingViolationsFail ? "error" : "warning",
+                     message.c_str());
+        if (code == kExitOk && o.timingViolationsFail) {
             report.remember("runtime", message);
             code = 1;
         }

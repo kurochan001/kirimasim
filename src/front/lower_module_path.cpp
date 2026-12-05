@@ -176,15 +176,13 @@ void Lowerer::prepareModulePaths() {
             if (member.kind == ast::SymbolKind::SystemTimingCheck) {
                 // With --timing-checks=off no check is evaluated and no
                 // notifier written (31.9.4); its delayed signals are still
-                // copies (lowerDelayedSignals). Checks run from P6 M3.
+                // copies (lowerDelayedSignals) either way.
                 if (timingChecks_) {
-                    std::string name{
-                        ast::toString(member.as<ast::SystemTimingCheckSymbol>().timingCheckKind)};
-                    std::ranges::transform(name, name.begin(), [](unsigned char c) {
-                        return static_cast<char>(std::tolower(c));
-                    });
-                    report(member.location, "timing check $" + name + " with --timing-checks=on",
-                           {}, "--timing-checks=off runs the design without timing checks");
+                    try {
+                        lowerTimingCheck(member.as<ast::SystemTimingCheckSymbol>(), instance, cell);
+                    } catch (const Unsupported&) {
+                        continue;  // Reported at its place.
+                    }
                 }
                 continue;
             }

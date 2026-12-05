@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 #include "kirimasim/sir/text.h"
+#include "kirimasim/sir/module_path.h"
 #include "kirimasim/sir/pattern.h"
 #include "kirimasim/sir/strength.h"
 
@@ -622,6 +623,35 @@ std::string toText(const Design& d) {
                         ? " ifnone"
                         : " condition=@" + std::to_string(path.condition.index()));
         out += locText(path.loc) + "\n";
+    }
+    for (std::size_t i = 0; i < d.timingChecks.size(); ++i) {
+        const auto& check = d.timingChecks[i];
+        const auto event = [&](std::string_view role, const TimingCheckEvent& e) {
+            std::string text = std::string(" ") + std::string(role) + "=" + slotRef(e.terminal);
+            if (e.edges != 0) text += " " + std::string(role) + "-edges=" + std::to_string(e.edges);
+            if (e.condition != kNone)
+                text += " " + std::string(role) + "-condition=@" +
+                        std::to_string(e.condition.index()) + "/" + std::to_string(e.enable);
+            return text + " " + std::string(role) + "-text=" + quoted(e.text);
+        };
+        out += "timing-check !c" + std::to_string(i) +
+               " inst=" + std::to_string(check.instance.index()) +
+               " kind=" + std::string(timingCheckName(check.kind)) +
+               event("reference", check.reference);
+        if (check.data.terminal.slot != kNone) out += event("data", check.data);
+        out += " limits=(" + std::to_string(check.limits[0]) + "," +
+               std::to_string(check.limits[1]) + ")";
+        if (check.threshold != 0) out += " threshold=" + std::to_string(check.threshold);
+        if (check.eventBased) out += " event-based";
+        if (check.remainActive) out += " remain-active";
+        if (check.timestampCondition != kNone)
+            out += " timestamp-condition=@" + std::to_string(check.timestampCondition.index()) +
+                   "/" + std::to_string(check.timestampEnable);
+        if (check.timecheckCondition != kNone)
+            out += " timecheck-condition=@" + std::to_string(check.timecheckCondition.index()) +
+                   "/" + std::to_string(check.timecheckEnable);
+        if (check.notifier.slot != kNone) out += " notifier=" + slotRef(check.notifier);
+        out += locText(check.loc) + "\n";
     }
     for (const NameEntry& n : d.names) {
         if (n.slot.index() < d.slots.size() && n.path == d.slot(n.slot).name) continue;

@@ -129,6 +129,9 @@ struct RunOptions {
     InitValuesMode initValues = InitValuesMode::X;
     /// --report-pulses: note every pending update removed by inertial delay.
     bool reportPulses = false;
+    /// --timing-violations=fail: print timing violations as errors (CLI.md
+    /// 2.2); the driver decides the exit code.
+    bool timingViolationsFail = false;
     /// Optional zero-initialized row per SIR process, owned by the caller for
     /// the lifetime of the simulation. Forked instances add to their source row.
     std::span<ProcessTierCounts> tierCounts;

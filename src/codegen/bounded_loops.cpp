@@ -207,7 +207,8 @@ std::vector<sir::ProcessId> exclusiveSlotOwners(const sir::Design& d) {
     if (d.foreignReflection || !d.foreignObjects.empty() || !d.foreignArguments.empty() ||
         !d.nbaLayouts.empty() || !d.clockingBlocks.empty() || !d.sampledInputs.empty() ||
         !d.interfaces.empty() || !d.classes.empty() || !d.strengthNodes.empty() ||
-        !d.strengthOrigins.empty() || !d.strengthEdges.empty() || !d.modulePaths.empty())
+        !d.strengthOrigins.empty() || !d.strengthEdges.empty() || !d.modulePaths.empty() ||
+        !d.timingChecks.empty())
         return {};
     std::vector<sir::ProcessId> owners(d.slots.size(), sir::kNone);
     std::vector<bool> shared(d.slots.size());

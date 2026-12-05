@@ -665,6 +665,60 @@ struct ModulePath {
     SlotId destinationDeclaration = kNone;
 };
 
+/// The timing checks of 31.3 and 31.4 (P6 M3, SIR_SPEC.md 5).
+enum class TimingCheckKind : std::uint8_t {
+    Setup,
+    Hold,
+    SetupHold,
+    Removal,
+    Recovery,
+    RecRem,
+    Skew,
+    TimeSkew,
+    FullSkew,
+    Period,
+    Width,
+    NoChange
+};
+/// The transitions of 31.5 an event matches, as bits; z counts as x.
+inline constexpr std::uint8_t kTimingEdge01 = 1, kTimingEdge0x = 2, kTimingEdge10 = 4,
+                              kTimingEdge1x = 8, kTimingEdgeX0 = 16, kTimingEdgeX1 = 32;
+inline constexpr std::uint8_t kTimingPosedge = kTimingEdge01 | kTimingEdge0x | kTimingEdgeX1;
+inline constexpr std::uint8_t kTimingNegedge = kTimingEdge10 | kTimingEdge1x | kTimingEdgeX0;
+/// One event of a timing check: its terminal, the transitions it matches
+/// (0: any change of any bit) and its `&&&` condition (31.7). `enable`
+/// holds the values of the condition's least significant bit that enable
+/// the event, as bits 0, 1, 2 (z) and 3 (x); with no condition it is 0.
+struct TimingCheckEvent {
+    SlotRange terminal{kNone, 0, 0, 0, 0};  ///< Physical storage.
+    SlotId declaration = kNone;             ///< The local declaration.
+    std::uint8_t edges = 0;
+    SubroutineId condition = kNone;  ///< A path-condition evaluator.
+    std::uint8_t enable = 0;
+    std::string text;  ///< As a report names it, for example `posedge CLK`.
+};
+/// One timing check of one instance. `limits` are selected, scaled and
+/// rounded global ticks: the one or two limits in the order of the
+/// check's arguments, or `$nochange`'s start and end offsets.
+struct TimingCheck {
+    InstanceId instance{0};
+    TimingCheckKind kind = TimingCheckKind::Setup;
+    TimingCheckEvent reference;
+    TimingCheckEvent data;  ///< None for `$width` and `$period`.
+    std::array<std::int64_t, 2> limits{};
+    std::uint64_t threshold = 0;
+    bool eventBased = false;
+    bool remainActive = false;
+    /// The timestamp and timecheck conditions of `$setuphold` and `$recrem`
+    /// (31.9.2), with their enabling values as an event's; none: kNone, 0.
+    SubroutineId timestampCondition = kNone;
+    std::uint8_t timestampEnable = 0;
+    SubroutineId timecheckCondition = kNone;
+    std::uint8_t timecheckEnable = 0;
+    SlotRange notifier{kNone, 0, 0, 0, 0};  ///< A one-bit variable, or none.
+    SourceLoc loc;
+};
+
 /// Static passive connectivity and its one control/delay owner (contract 3/6/7).
 /// Unconditional/identity edges have no owner; conditional edges start off.
 enum class StrengthEdgeKind : std::uint8_t {
@@ -1082,6 +1136,7 @@ struct Design {
     std::vector<StrengthNode> strengthNodes;
     std::vector<StrengthOrigin> strengthOrigins;
     std::vector<ModulePath> modulePaths;
+    std::vector<TimingCheck> timingChecks;
     std::vector<StrengthEdge> strengthEdges;
     std::vector<ClockingBlock> clockingBlocks;
     std::vector<SampledInput> sampledInputs;

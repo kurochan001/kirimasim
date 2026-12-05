@@ -1571,6 +1571,7 @@ bool Scheduler::advance(const std::uint64_t* horizon) {
         if (!checkProcesses() || !checkSubscriptions() || !checkNbaHeapActivations()) return false;
     }
     const bool vpiEnabled = ctx_.vpi().enabled();
+    if (timingStaleTimers_ != 0) dropStaleTimingTimers();
     // A canceled VPI event is no longer an event and must not make a time
     // slot of its own (SCHEDULER_SPEC.md 3: time advances to the next time
     // with events). Only a cancellation leaves one in the queues, so they
@@ -1608,6 +1609,9 @@ bool Scheduler::advance(const std::uint64_t* horizon) {
         next = heap_[0].time;
         found = true;
     }
+    // A skew check's open window does not keep the run going: when only
+    // timers are left, the run ends and the windows report nothing (O9).
+    if (found && horizon == nullptr && onlyTimingTimers()) found = false;
     const bool hostTime = horizon && (!found || next > *horizon);
     if (hostTime) {
         if (time_ == *horizon) return false;
@@ -1692,6 +1696,7 @@ EndReason Scheduler::run() {
     cancelCapturedNbas();
     if (ending_) cancelManagedEventOperations();
     publishPropertyCounts();
+    publishTimingCounts();
     counters_.set(cEndTime_, time_);
     counters_.setText(cEndReason_, endReasonName(reason()));
     return reason();
@@ -1832,9 +1837,11 @@ void Scheduler::runSlot() {
     runIfOccupied(Region::Preponed);
     runIfOccupied(Region::PreActive);
     preActiveDone_ = true;
-    // A pending report counts as an event of the Observed region (15.3).
-    while (!ending_ &&
-           (anyEvents(Region::Active, Region::PrePostponed) || pendingProcesses_ != 0)) {
+    // A pending report counts as an event of the Observed region (15.3), and
+    // a recorded change of a timing check's terminal as one of the
+    // Pre-Postponed region (UNSPECIFIED_BEHAVIOR.md O8).
+    while (!ending_ && (anyEvents(Region::Active, Region::PrePostponed) || pendingProcesses_ != 0 ||
+                        !timingPending_.empty())) {
         while (!ending_ &&
                (anyEvents(Region::Active, Region::PostObserved) || pendingProcesses_ != 0)) {
             counters_.increment(cActiveLoops_);
@@ -1851,8 +1858,15 @@ void Scheduler::runSlot() {
             runRegion(Region::Reactive);
             if (!ending_) moveFirst(Region::ReInactive, Region::PostReNba, Region::Reactive);
         }
-        if (!ending_ && !anyEvents(Region::Active, Region::PostReNba))
+        if (!ending_ && !anyEvents(Region::Active, Region::PostReNba)) {
+            // The checks see the settled values of the slot; a notifier they
+            // write runs the regions again (4.4.3.9).
+            if (!timingPending_.empty()) {
+                runTimingChecks();
+                continue;
+            }
             runIfOccupied(Region::PrePostponed);
+        }
     }
     if (!ending_) {
         // The final assertions, then the file monitors in the order made
@@ -2062,6 +2076,7 @@ void Scheduler::execute(const Event& e) {
             return;
         }
         case Kind::Island: evaluateIsland(e.id); return;
+        case Kind::TimingTimer: timingTimer(e.id, e.gen); return;
         case Kind::Resume: {
             const auto& proc = processes_[e.id];
             if (proc.done || proc.gen != e.gen) return;
@@ -2898,7 +2913,10 @@ bool Scheduler::writeRaw(SlotId s, std::uint32_t elem, std::uint32_t lsb, std::u
         return true;
     }
     const auto slot = s.index();
-    const bool pathSource = slot < modulePathSources_.size() && modulePathSources_[slot].count != 0;
+    // A source of a module path or a terminal of a timing check.
+    const bool pathSource =
+        (slot < modulePathSources_.size() && modulePathSources_[slot].count != 0) ||
+        (slot < timingSources_.size() && timingSources_[slot].count != 0);
     const bool clockWatched = (!clocking_.empty() || !samplesByClock_.empty()) && hasClocking(s);
     const bool watched =
         pathSource || !subscriptions_[slot].empty() || !slotMonitors_[slot].empty() ||
@@ -3042,8 +3060,11 @@ bool Scheduler::writeObserved(SlotBits at, const std::uint64_t* value, bool watc
     if (l.domain == Domain::Handle && !slotMonitors_[slot].empty()) notifyContainerBinding(s);
     if (hasPropertyInput(s)) propertyInputChanged(s);
     if (hasCoverageClock(s)) sampleCoverageClocks(coverageSlotClocks_[slot]);
-    if (pathSource)
-        captureModulePathSources(s, elem, lsb, width, late ? lateOld.data() : old_.data(), p);
+    if (pathSource) {
+        const auto* before = late ? lateOld.data() : old_.data();
+        captureModulePathSources(s, elem, lsb, width, before, p);
+        captureTimingChecks(s, elem, lsb, width, before, p);
+    }
     if (ctx_.dump().glitches()) ctx_.dump().changed(s, time_);  // --wave-glitches
     if (late) {
         LateChange change;

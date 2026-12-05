@@ -200,7 +200,13 @@ MUTANTS = [
     ('scalar module path: distributed and path delays use maximum', 'src/kernel/module_path.cpp', 'const auto deadline = eligible ? std::max(time_, sourceTime + *delay) : time_;', 'const auto deadline = eligible ? time_ + *delay : time_;'),
     ('scalar module path: zero publication is Active', 'src/kernel/module_path.cpp', 'schedule(Region::Active, {Kind::StrengthDrive, Region::Active, origin, generation},', 'schedule(Region::Inactive, {Kind::StrengthDrive, Region::Inactive, origin, generation},'),
     ('scalar module path: stale generation cannot publish replacement', 'src/kernel/strength_drivers.cpp', 'if (!state.hasPending || state.generation != generation) return;', 'if (!state.hasPending) return;\n    static_cast<void>(generation);'),
-    ('scalar module path: source clocks do not require other subscribers', 'src/kernel/sim.cpp', 'if (pathSource)\n        captureModulePathSources', 'if (false && pathSource)\n        captureModulePathSources'),
+    ('scalar module path: source clocks do not require other subscribers', 'src/kernel/sim.cpp', 'captureModulePathSources(s, elem, lsb, width, before, p);', 'static_cast<void>(0);'),
+
+    ('timing check: terminal changes are captured at commit', 'src/kernel/sim.cpp', 'captureTimingChecks(s, elem, lsb, width, before, p);', 'static_cast<void>(0);'),
+    ('timing check: reference events go first in a pass', 'src/kernel/timing_check.cpp', 'return a.reference && !b.reference;', 'return !a.reference && b.reference;'),
+    ('timing check: a setup window is open at its limit', 'src/kernel/timing_check.cpp', 't - ts < static_cast<std::uint64_t>(limit)) {', 't - ts <= static_cast<std::uint64_t>(limit)) {'),
+    ('timing check: the timestamp condition enables the first event', 'src/kernel/timing_check.cpp', '*on && *stamp,', '*on && *check,'),
+    ('timing check: an x notifier becomes 1', 'src/kernel/timing_check.cpp', '{logic == 1 ? 0U : 1U, 0U}', '{logic == 0 ? 1U : 0U, 0U}'),
     ('scalar module path: strength publication clocks logic changes', 'src/kernel/strength_publication.cpp', 'if (!part.valueChanged) continue;\n            const auto& element = plan.elements[part.element];', 'if (true) continue;\n            const auto& element = plan.elements[part.element];'),
     ('scalar module path: forced destination retains functional arrivals', 'src/kernel/module_path.cpp', 'if (state.committed == value) {', 'if (state.committed == value || ctx_.strengthDrivers().forces_[ctx_.strengthDrivers().origins_[origin].node]) {'),
 
