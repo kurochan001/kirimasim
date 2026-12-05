@@ -8683,6 +8683,14 @@ private:
             error = sched_.configureModulePaths(
                 paths, {&evalModulePath, this, static_cast<std::uint32_t>(d_.subroutines.size())});
         }
+        if (error == kernel::StrengthError::None && !d_.netDelays.empty()) {
+            // One kernel row per bit: the relay's origins follow one another.
+            std::vector<kernel::NetDelaySpec> delays;
+            for (const auto& row : d_.netDelays)
+                for (std::uint32_t bit = 0; bit < d_.slot(row.net).type.width; ++bit)
+                    delays.push_back({row.origin.index() + bit, row.delays});
+            error = sched_.configureNetDelays(delays);
+        }
         if (error == kernel::StrengthError::None) error = sched_.startStrengthDrivers();
         if (error == kernel::StrengthError::None) return true;
         if (error == kernel::StrengthError::ResourceLimit)

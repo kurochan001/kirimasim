@@ -65,6 +65,26 @@ def table(delays):
     return known
 
 
+def net_table(delays):
+    """The twelve transition delays of a net's delay or a gate's (28.16,
+    Table 28-9) from its 1, 2 or 3 values: to 1 the rise delay, to 0 the fall
+    delay, to z the turn-off delay (with two values, the smaller of the two),
+    and to x the smallest. A net delay (O13) uses it with run() and one path
+    from every source, so that the delay counts from the change that makes
+    the resolved value."""
+    if len(delays) == 1:
+        rise = fall = off = delays[0]
+    elif len(delays) == 2:
+        rise, fall = delays
+        off = min(rise, fall)
+    elif len(delays) == 3:
+        rise, fall, off = delays
+    else:
+        raise ValueError(f'{len(delays)} delays')
+    to = {'1': rise, '0': fall, 'z': off, 'x': min(rise, fall, off)}
+    return {change: to[change[1]] for change in ORDER}
+
+
 def logic(value):
     """The four-state value of a published value."""
     return 'x' if value in 'LH' else value

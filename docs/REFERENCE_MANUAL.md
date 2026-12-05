@@ -445,7 +445,7 @@ terminal forms. Eligible same-kind four-state input/output net ports preserve ph
 through static bit/part/concat mappings, including fixed-array elements
 ([scope](notes/array-element-port-execution.md)).
 Broader port/alias/force forms, charge storage, unconnected UDP ports and
-the remaining specify paths/timing checks stay limited or unsupported.
+the remaining specify forms stay limited or unsupported.
 [Scalar paths](notes/specify-execution.md), including [simple `if`/`ifnone`](notes/specify-state-execution.md),
 execute through the shared scheduler, and so do edge-sensitive paths with a condition,
 an `ifnone` beside them, and the `edge` keyword ([P6 M1a](notes/p6-checks-off-execution.md)).
@@ -455,7 +455,10 @@ the GF180 cell models, are outside Table 30-1; `-Wno-error=specify-condition-exp
 accepts them. The twelve timing checks of 31.3 and 31.4 run, and report each
 violation ([P6 M3](notes/p6-timing-checks-execution.md)); `--timing-checks=off` turns
 them off. Their delayed signals are copies of their originals until negative limits
-are supported (31.9.4). Vector/passive paths, explicit pulse controls and SDF remain work. The dense 33-input UDP probe passes with [slang `e81bcd25`](notes/slang-e81bcd25-update.md).
+are supported (31.9.4). Module paths of every form run ([P6 M1](notes/p6-module-paths-execution.md)):
+vector and select terminals, `inout`, interface-port and variable destinations, any drivers
+inside the cell, and paths declared twice; so do delays declared on nets (28.16). Passive
+paths, explicit pulse controls and SDF remain work. The dense 33-input UDP probe passes with [slang `e81bcd25`](notes/slang-e81bcd25-update.md).
 
 ## System tasks, functions and methods
 

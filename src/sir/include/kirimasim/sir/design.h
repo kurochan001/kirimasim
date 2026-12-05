@@ -675,6 +675,22 @@ struct ModulePath {
     SlotId destinationDeclaration = kNone;
 };
 
+/// A delay declared on a net (P6 M1, UNSPECIFIED_BEHAVIOR.md O13, SIR_SPEC.md
+/// 5). The net's drivers drive the private net `undelayed` instead; `relay`
+/// publishes that net's resolved value bit by bit, from the least
+/// significant, through consecutive origins from `origin` on the net, and
+/// the kernel delays each publication by the rise, fall and turn-off delays
+/// (28.16), selected, rounded and scaled. No value is a delay past the
+/// largest time.
+struct NetDelay {
+    SlotId net;
+    SlotId undelayed;
+    StrengthOriginId origin = kNone;
+    ProcessId relay = kNone;
+    std::array<std::optional<std::uint64_t>, 3> delays{};
+    SourceLoc loc;
+};
+
 /// The timing checks of 31.3 and 31.4 (P6 M3, SIR_SPEC.md 5).
 enum class TimingCheckKind : std::uint8_t {
     Setup,
@@ -1147,6 +1163,7 @@ struct Design {
     std::vector<StrengthOrigin> strengthOrigins;
     std::vector<ModulePath> modulePaths;
     std::vector<TimingCheck> timingChecks;
+    std::vector<NetDelay> netDelays;
     std::vector<StrengthEdge> strengthEdges;
     std::vector<ClockingBlock> clockingBlocks;
     std::vector<SampledInput> sampledInputs;

@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <map>
 #include <ranges>
+#include <set>
 #include <tuple>
 
 namespace kirimasim::sir {
@@ -61,6 +62,78 @@ std::vector<ModulePathBit> modulePathBits(const ModulePath& path) {
                 bits.push_back({source(i), origin});
     }
     return bits;
+}
+
+std::vector<VerifyError> verifyNetDelays(const Design& d) {
+    std::vector<VerifyError> errors;
+    std::set<SlotId> seen;
+    for (std::size_t i = 0; i < d.netDelays.size(); ++i) {
+        const auto& row = d.netDelays[i];
+        const auto bad = [&](const std::string& message) {
+            errors.push_back({"net-delay !n" + std::to_string(i), message, row.loc});
+        };
+        if (row.net.index() >= d.slots.size()) {
+            bad("net-delay net is out of range");
+            continue;
+        }
+        const auto& net = d.slots[row.net.index()];
+        if (net.kind == SlotKind::Var || net.viewOf != kNone || !net.dims.empty() ||
+            !isIntegral(net.type) || !isFourState(net.type) || net.type.width == 0 ||
+            (net.flags & kNeedsStrength) == 0)
+            bad("net-delay needs a whole physical four-state strength net");
+        if (!seen.insert(row.net).second) bad("net with two net-delay rows");
+        if (row.undelayed.index() >= d.slots.size() || row.undelayed == row.net ||
+            !seen.insert(row.undelayed).second) {
+            bad("net-delay needs a private net of its own for its drivers");
+            continue;
+        }
+        const auto& undelayed = d.slots[row.undelayed.index()];
+        if (undelayed.kind == SlotKind::Var || undelayed.viewOf != kNone ||
+            !undelayed.dims.empty() || undelayed.type != net.type ||
+            (undelayed.flags & kNeedsStrength) == 0)
+            bad("net-delay private net does not match its net");
+        if (row.relay.index() >= d.processes.size() ||
+            d.processes[row.relay.index()].kind != ProcessKind::Cont) {
+            bad("net-delay relay is not a continuous process");
+            continue;
+        }
+        // The nodes of the net, bit by bit.
+        std::vector<std::uint32_t> nodes(net.type.width, UINT32_MAX);
+        for (std::uint32_t n = 0; n < d.strengthNodes.size(); ++n) {
+            const auto& at = d.strengthNodes[n].target;
+            if (at.slot == row.net && at.firstElem == 0 && at.lsb < nodes.size()) nodes[at.lsb] = n;
+        }
+        if (std::ranges::find(nodes, UINT32_MAX) != nodes.end()) {
+            bad("net-delay net has no strength node for each bit");
+            continue;
+        }
+        const auto onNet = [&](std::uint32_t node) {
+            return std::ranges::find(nodes, node) != nodes.end();
+        };
+        // 28.16 for a net joined by a switch is P6 M5.
+        for (const auto& edge : d.strengthEdges)
+            if (onNet(edge.first) || onNet(edge.second)) bad("net with a delay joined by a switch");
+        if (row.origin.index() > d.strengthOrigins.size() ||
+            d.strengthOrigins.size() - row.origin.index() < net.type.width) {
+            bad("net-delay origins are out of range");
+            continue;
+        }
+        for (std::uint32_t bit = 0; bit < net.type.width; ++bit) {
+            const auto& origin = d.strengthOrigins[row.origin.index() + bit];
+            if (origin.kind != StrengthOriginKind::Process || origin.owner != row.relay ||
+                origin.node != nodes[bit])
+                bad("net-delay origin is not the relay's driver of its bit");
+        }
+        // Every process driver of the net is the relay: the delay applies
+        // to the resolved value of all of them (28.16).
+        for (std::uint32_t o = 0; o < d.strengthOrigins.size(); ++o) {
+            const auto& origin = d.strengthOrigins[o];
+            if (origin.kind == StrengthOriginKind::Process && onNet(origin.node) &&
+                (o < row.origin.index() || o - row.origin.index() >= net.type.width))
+                bad("net with a delay has a driver other than its relay");
+        }
+    }
+    return errors;
 }
 
 std::vector<VerifyError> verifyModulePaths(const Design& d) {
@@ -352,8 +425,17 @@ std::vector<VerifyError> verifyModulePaths(const Design& d) {
                                   other.owner == path.functionalOwner;
                        });
             };
+            // A delay declared on the destination (O13): the relay drives
+            // the private net of the net's drivers instead.
+            const auto undelayed = [&] {
+                return std::ranges::any_of(d.netDelays, [&](const auto& row) {
+                    auto inside = bit;
+                    inside.slot = row.undelayed;
+                    return row.net == path.destination.slot && node.target == inside;
+                });
+            };
             if (variable ? !privatePort()
-                         : node.target != bit &&
+                         : node.target != bit && !undelayed() &&
                                std::ranges::none_of(d.modulePaths, [&](const auto& outer) {
                                    auto inside = bit;
                                    inside.slot = outer.functional.slot;

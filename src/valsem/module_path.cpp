@@ -56,4 +56,19 @@ std::optional<std::uint64_t> modulePathDelay(std::span<const std::uint64_t> valu
     }
     return answer;
 }
+std::optional<std::uint64_t> netDelay(std::span<const std::uint64_t> values, Logic from, Logic to) {
+    const auto n = values.size();
+    if (n < 1 || n > 3) return std::nullopt;
+    if (from == to) return 0;
+    // Table 28-9, row by row: the "from" value does not change the choice.
+    const auto rise = values[0];
+    const auto fall = n == 1 ? values[0] : values[1];
+    switch (to) {
+        case Logic::One: return rise;
+        case Logic::Zero: return fall;
+        case Logic::Z: return n == 3 ? values[2] : std::min(rise, fall);
+        case Logic::X: return n == 3 ? std::min({rise, fall, values[2]}) : std::min(rise, fall);
+    }
+    return std::nullopt;
+}
 }  // namespace kirimasim::valsem

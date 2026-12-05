@@ -712,6 +712,12 @@ public:
     /// Disarm a tier evaluator before its owner is destroyed. Pending owned
     /// publications retain their values and need no evaluator to complete.
     void detachModulePathEvaluator(void* owner) noexcept;
+    /// Bind net delays (O13) before starting the physical driver bank. Copies
+    /// and validates all rows atomically; an origin takes at most one net
+    /// delay and no module path. A bound origin is updated through
+    /// driveStrength, which delays it as a continuous assignment's delayed
+    /// update is (10.3.3); it cannot also use driveStrengthDelayed.
+    StrengthError configureNetDelays(std::span<const NetDelaySpec> delays) noexcept;
     /// Bind the timing checks before the run begins (P6 M3). The evaluator
     /// reads the checks' conditions, the hook sees each violation. Returns
     /// false when a row is malformed or memory runs out.
@@ -1355,6 +1361,10 @@ private:
                                   std::uint32_t width, const std::uint64_t* old,
                                   const std::uint64_t* now) noexcept;
     StrengthError driveModulePath(std::uint32_t origin, StrengthRange value) noexcept;
+    /// Per origin, the index of its net delay in netDelays_, or UINT32_MAX.
+    std::pmr::vector<std::uint32_t> netDelayOrigins_;
+    std::pmr::vector<NetDelaySpec> netDelays_;
+    StrengthError driveNetDelay(std::uint32_t origin, StrengthRange value) noexcept;
 
     std::vector<Process> processes_;
     /// Released places to reuse, and the number of records kept (10.8).

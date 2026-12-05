@@ -150,6 +150,123 @@ TEST(ModulePathValues, AllAritiesAndAllTransitionsMatchIndependentEndpointRefere
         EXPECT_FALSE(k::modulePathDelays(std::span(values).first(n)));
 }
 
+// The kernel takes rise, fall and turn-off, as the front end selects them
+// from one, two or three values (28.16): one is all three, and with two the
+// turn-off delay is the smaller.
+std::array<std::optional<std::uint64_t>, 3> netDelays(std::span<const std::uint64_t> values) {
+    const auto rise = values[0];
+    const auto fall = values.size() == 1 ? rise : values[1];
+    return {rise, fall, values.size() == 3 ? values[2] : std::min(rise, fall)};
+}
+
+TEST(NetDelayValues, AllAritiesAndAllTransitionsMatchIndependentTableReference) {
+    constexpr std::array<std::uint64_t, 3> values{17, 5, 13};
+    for (unsigned n : {1, 2, 3}) {
+        const auto input = std::span(values).first(n);
+        for (unsigned from = 0; from < 4; ++from)
+            for (unsigned to = 0; to < 4; ++to) {
+                SCOPED_TRACE(::testing::Message() << n << ':' << from << "->" << to);
+                EXPECT_EQ(
+                    k::netDelay(netDelays(input), from, to),
+                    v::netDelay(input, static_cast<v::Logic>(from), static_cast<v::Logic>(to)));
+            }
+    }
+    // No value is a delay beyond any other: into x takes the smallest given.
+    EXPECT_EQ(k::netDelay({std::nullopt, 4, std::nullopt}, 0, 3), std::optional<std::uint64_t>{4});
+    EXPECT_FALSE(k::netDelay({std::nullopt, 4, 6}, 0, 1));
+    EXPECT_FALSE(v::netDelay({}, v::Logic::Zero, v::Logic::One));
+}
+
+TEST(NetDelays, RegistrationIsAtomicAndExclusiveWithModulePaths) {
+    {
+        Cell c;
+        const k::NetDelaySpec row{0, {5, 9, 11}};
+        EXPECT_EQ(c.ctx.scheduler().configureNetDelays({}), E::InvalidShape);
+        const k::NetDelaySpec outside{1, {5, 9, 11}};
+        EXPECT_EQ(c.ctx.scheduler().configureNetDelays({&outside, 1}), E::InvalidTarget);
+        const std::array twice{row, row};
+        EXPECT_EQ(c.ctx.scheduler().configureNetDelays(twice), E::InvalidTarget);
+        ASSERT_EQ(c.ctx.scheduler().configureNetDelays({&row, 1}), E::None);
+        // Once only, and an origin with a net delay takes no module path.
+        EXPECT_EQ(c.ctx.scheduler().configureNetDelays({&row, 1}), E::InvalidTarget);
+        const k::ModulePathSpec path{c.source, 0, k::ModulePathEdge::Any, delay(3)};
+        EXPECT_EQ(c.ctx.scheduler().configureModulePaths({&path, 1}), E::InvalidTarget);
+        ASSERT_EQ(c.ctx.scheduler().startStrengthDrivers(), E::None);
+        EXPECT_EQ(c.ctx.scheduler().driveStrengthDelayed(0, range(1), 1, 1, 1), E::InvalidTarget);
+    }
+    {
+        Cell c;
+        const k::ModulePathSpec path{c.source, 0, k::ModulePathEdge::Any, delay(3)};
+        ASSERT_EQ(c.ctx.scheduler().configureModulePaths({&path, 1}), E::None);
+        const k::NetDelaySpec row{0, {5, 9, 11}};
+        EXPECT_EQ(c.ctx.scheduler().configureNetDelays({&row, 1}), E::InvalidTarget);
+    }
+    {
+        Cell c;
+        ASSERT_EQ(c.ctx.scheduler().startStrengthDrivers(), E::None);
+        const k::NetDelaySpec row{0, {5, 9, 11}};
+        EXPECT_EQ(c.ctx.scheduler().configureNetDelays({&row, 1}), E::InvalidTarget);
+    }
+}
+
+TEST(NetDelays, PulsesFilterAsAContinuousAssignmentsDelayedUpdate) {
+    // 10.3.3 (O13): the pending value kept, cancelled by the current value,
+    // or replaced with a new deadline; the delay by the new value (28.16).
+    Cell c;
+    const k::NetDelaySpec row{0, {5, 9, 11}};
+    ASSERT_EQ(c.ctx.scheduler().configureNetDelays({&row, 1}), E::None);
+    ASSERT_EQ(c.ctx.scheduler().startStrengthDrivers(), E::None);
+    Script script{c,
+                  {{10, Act::Drive, 1},
+                   {20, Act::Drive, 0},
+                   {22, Act::Drive, 1},
+                   {30, Act::Drive, 0},
+                   {31, Act::Drive, 0},
+                   {50, Act::Drive, 2},
+                   {52, Act::Drive, 3},
+                   {70, Act::Check, 3}}};
+    script.start();
+    EXPECT_EQ(c.ctx.scheduler().run(), k::EndReason::Quiescent);
+    EXPECT_EQ(c.notices, (std::vector<std::pair<std::uint64_t, R>>{
+                             {15, range(1)}, {39, range(0)}, {57, range(3)}}));
+}
+
+TEST(NetDelays, ChangeOfStrengthAloneTakesNoDelay) {
+    for (bool same : {true, false}) {
+        Cell c(1);
+        const k::NetDelaySpec row{0, {5, 9, 11}};
+        ASSERT_EQ(c.ctx.scheduler().configureNetDelays({&row, 1}), E::None);
+        ASSERT_EQ(c.ctx.scheduler().startStrengthDrivers(), E::None);
+        const R pull{5, 5};
+        ASSERT_EQ(c.ctx.scheduler().driveStrength(0, same ? pull : range(0)), E::None);
+        EXPECT_EQ(c.ctx.scheduler().run(), k::EndReason::Quiescent);
+        ASSERT_EQ(c.notices.size(), 1U);
+        EXPECT_EQ(c.notices[0],
+                  (std::pair{same ? std::uint64_t{0} : std::uint64_t{9}, same ? pull : range(0)}));
+    }
+}
+
+TEST(NetDelays, DelayPastTheLargestTimeFailsOnlyWhenItIsNeeded) {
+    Cell c(1);
+    const k::NetDelaySpec row{0, {std::nullopt, 9, 11}};
+    ASSERT_EQ(c.ctx.scheduler().configureNetDelays({&row, 1}), E::None);
+    ASSERT_EQ(c.ctx.scheduler().startStrengthDrivers(), E::None);
+    auto& s = c.ctx.scheduler();
+    EXPECT_EQ(s.driveStrength(0, range(1)), E::None);
+    ASSERT_EQ(s.driveStrength(0, range(0)), E::None);
+    // Back to the current value cancels without a delay; to 1 from 0 needs
+    // the rise delay, past the largest time.
+    EXPECT_EQ(s.driveStrength(0, range(1)), E::None);
+    EXPECT_EQ(s.driveStrength(0, range(0)), E::None);
+    EXPECT_EQ(s.driveStrength(0, range(0)), E::None);
+    EXPECT_FALSE(s.takeOverflow());
+    EXPECT_EQ(s.run(), k::EndReason::Quiescent);
+    ASSERT_EQ(c.notices.size(), 1U);
+    EXPECT_EQ(c.notices[0], (std::pair{std::uint64_t{9}, range(0)}));
+    EXPECT_EQ(s.driveStrength(0, range(1)), E::InvalidValue);
+    EXPECT_TRUE(s.takeOverflow());
+}
+
 class ModulePathTransition : public ::testing::TestWithParam<unsigned> {};
 TEST_P(ModulePathTransition, PublishesCompleteOriginAtSelectedAbsoluteDeadline) {
     constexpr std::array<std::uint64_t, 12> values{17, 5, 13, 7, 19, 11, 3, 23, 2, 29, 31, 37};

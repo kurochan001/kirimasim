@@ -166,6 +166,12 @@ bool namesNet(const ast::Expression& e) {
 /// An identity port must not contain a value conversion (MOS/port contract 4).
 /// Implicit representation-preserving wrappers are transparent; explicit
 /// casts and width/sign/state changes remain directional assignments.
+// A delay given with a net declaration assignment is the assignment's
+// (10.3.3); one given without applies to the net's resolved value (28.16).
+bool netHasOwnDelay(const ast::NetSymbol& n) {
+    return n.getDelay() != nullptr && n.getInitializer() == nullptr;
+}
+
 bool sameIntegralType(const ast::Type& a, const ast::Type& b) {
     return a.isIntegral() && b.isIntegral() && a.getBitWidth() == b.getBitWidth() &&
            a.isSigned() == b.isSigned() && a.isFourState() == b.isFourState();
@@ -863,14 +869,12 @@ sir::SlotId Lowerer::newSlot(const ast::ValueSymbol& v, const std::string& membe
     // 3.12.1) belongs to its row, one in the design (SIR_SPEC.md 3.3).
     const std::optional<sir::InstanceId> row = rowOf(v);
     sir::SlotKind kind = sir::SlotKind::Var;
+    const ast::NetSymbol* delayed = nullptr;
     if (v.kind == ast::SymbolKind::Net) {
         const auto& n = v.as<ast::NetSymbol>();
         const std::optional<sir::SlotKind> k = netKindOf(n);
         if (!k) unsupported(sl, "net of kind '" + std::string(n.netType.name) + "'");
-        // A delay given with an assignment is the assignment's (10.3.3);
-        // one for every driver of the net is not done yet.
-        if (n.getDelay() != nullptr && n.getInitializer() == nullptr)
-            unsupported(sl, "net with a delay");
+        if (netHasOwnDelay(n)) delayed = &n;
         kind = *k;
     }
     const ast::Type* t = &type.getCanonicalType();
@@ -913,6 +917,8 @@ sir::SlotId Lowerer::newSlot(const ast::ValueSymbol& v, const std::string& membe
     if (sir::elementCount(s) == 0 ||
         sir::elementCount(s) > std::numeric_limits<std::uint32_t>::max())
         unsupported(sl, "a fixed array beyond the SIR element-address range");
+    if (delayed != nullptr && (!s.dims.empty() || !member.empty()))
+        unsupported(sl, "net of an unpacked type with a delay");
     s.instance = row.value_or(instance_);
     // A variable or argument of the subroutine being lowered belongs to it.
     if (b_.isSub) {
@@ -933,6 +939,7 @@ sir::SlotId Lowerer::newSlot(const ast::ValueSymbol& v, const std::string& membe
     const auto id = static_cast<sir::SlotId>(design_.slots.size());
     design_.names.push_back({s.name, id});
     design_.slots.push_back(std::move(s));
+    if (delayed != nullptr) delayedNets_.push_back({id, delayed});
     return id;
 }
 
@@ -1060,12 +1067,14 @@ void Lowerer::lower(const ast::RootSymbol& root) {
     if (numErrors_ != 0) return;
     connectPartialNetPorts();
     checkModulePathDrivers();
+    delayNets();
     if (numErrors_ != 0) return;
     prepareForeignNets();
     prepareStrengthNets();
     if (numErrors_ != 0) return;
     resolveNets();
     finishStrengthNets();
+    finishNetDelays();
     finishModulePaths();
     finishDrives();
 }
@@ -1398,9 +1407,13 @@ void Lowerer::resolveNets() {
         const auto through = std::find_if(ps.begin(), ps.end(),
                                           [&](sir::ProcessId p) { return netPorts_.contains(p); });
         if (through != ps.end() && (!metadata || shared || own)) {
-            reportUnsupportedNet(design_.process(*through).loc, "drivers of the net '" +
-                                                                    design_.slot(net).name +
-                                                                    "' that meet through a port");
+            // The drivers of a net with a delay meet on its private net
+            // (delayNets); the diagnostic names the net.
+            auto name = design_.slot(net).name;
+            for (const auto& row : design_.netDelays)
+                if (row.undelayed == net) name = design_.slot(row.net).name;
+            reportUnsupportedNet(design_.process(*through).loc,
+                                 "drivers of the net '" + name + "' that meet through a port");
             continue;
         }
         const sir::SourceLoc where = design_.process(ps.front()).loc;
@@ -1713,6 +1726,9 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
             continue;
         const ast::Symbol* os = namedSymbol(*outer);
         if (os == nullptr || os->kind != ast::SymbolKind::Net) continue;
+        // A net with a delay of its own stays a net of its own: the port is
+        // a continuous assignment to it or from it (23.3.3, 28.16).
+        if (netHasOwnDelay(os->as<ast::NetSymbol>())) continue;
         const std::optional<sir::SlotKind> innerKind = netKindOf(inner);
         if (!innerKind || inner.getDelay() != nullptr || slots_.contains(&inner)) continue;
         const slang::SourceLocation sl = outer->sourceRange.start();
@@ -1773,6 +1789,11 @@ void Lowerer::aliasNets(const ast::NetAliasSymbol& alias) {
         const auto& n = s->as<ast::NetSymbol>();
         if (n.getType().getCanonicalType().isUnpackedArray()) {
             report(sl, "an alias of an array of nets");
+            return;
+        }
+        // Nets joined both ways, as by a switch: P6 M5 (O13).
+        if (netHasOwnDelay(n)) {
+            report(sl, "an alias of a net with a delay");
             return;
         }
         if (const auto it = slots_.find(&n); it != slots_.end()) {
@@ -2956,8 +2977,16 @@ void Lowerer::lowerUdp(const ast::PrimitiveInstanceSymbol& g, const std::string&
 }
 
 std::array<Val, 3> Lowerer::delaysOf(const ast::TimingControl& t, slang::SourceLocation sl) {
-    // Nothing is a delay past the largest time, larger than any other.
-    std::optional<std::uint64_t> d[3] = {0, 0, 0};
+    const auto d = delayTicks3(t, sl);
+    return {delayConstant(d[0]), delayConstant(d[1]), delayConstant(d[2])};
+}
+
+std::array<std::optional<std::uint64_t>, 3> Lowerer::delayTicks3(const ast::TimingControl& t,
+                                                                 slang::SourceLocation sl) {
+    // The rise, fall and turn-off delays of a delay3 (28.16): one value is
+    // all three, and with two the turn-off delay is the smaller. Nothing is
+    // a delay past the largest time, larger than any other.
+    std::array<std::optional<std::uint64_t>, 3> d{0, 0, 0};
     const auto smaller = [](std::optional<std::uint64_t> a, std::optional<std::uint64_t> b) {
         return !a ? b : !b ? a : std::min(a, b);
     };
@@ -2971,7 +3000,7 @@ std::array<Val, 3> Lowerer::delaysOf(const ast::TimingControl& t, slang::SourceL
     } else {
         unsupported(sl, "this delay");
     }
-    return {delayConstant(d[0]), delayConstant(d[1]), delayConstant(d[2])};
+    return d;
 }
 
 template <typename F>

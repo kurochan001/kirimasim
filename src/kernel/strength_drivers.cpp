@@ -10,6 +10,8 @@
 #include <tuple>
 
 #include "kirimasim/kernel/context.h"
+#include "kirimasim/kernel/edge.h"
+#include "kirimasim/kernel/module_path.h"
 
 namespace kirimasim::kernel {
 namespace {
@@ -382,6 +384,8 @@ StrengthError Scheduler::driveStrength(std::uint32_t origin, StrengthRange value
     if (!validRange(value)) return StrengthError::InvalidValue;
     if (origin < modulePathOrigins_.size() && modulePathOrigins_[origin].count != 0)
         return driveModulePath(origin, value);
+    if (origin < netDelayOrigins_.size() && netDelayOrigins_[origin] != UINT32_MAX)
+        return driveNetDelay(origin, value);
     auto& row = bank.origins_[origin];
     return setStrengthState(row.state, value, bank.nodes_[row.node].spec.component,
                             PulseKind::StrengthDrive, origin);
@@ -392,7 +396,8 @@ StrengthError Scheduler::driveStrengthDelayed(std::uint32_t origin, StrengthRang
     auto& bank = ctx_.strengthDrivers();
     if (!bank.started_ || origin >= bank.origins_.size()) return StrengthError::InvalidTarget;
     if (!validRange(value)) return StrengthError::InvalidValue;
-    if (origin < modulePathOrigins_.size() && modulePathOrigins_[origin].count != 0)
+    if ((origin < modulePathOrigins_.size() && modulePathOrigins_[origin].count != 0) ||
+        (origin < netDelayOrigins_.size() && netDelayOrigins_[origin] != UINT32_MAX))
         return StrengthError::InvalidTarget;
     const auto projected = strengthValue(value);
     const auto delay = projected.b ? (projected.a ? std::min({rise, fall, off}) : off)
@@ -400,6 +405,25 @@ StrengthError Scheduler::driveStrengthDelayed(std::uint32_t origin, StrengthRang
     return delayStrengthState(bank.origins_[origin].state, value, delay, Kind::StrengthDrive,
                               origin);
 }
+StrengthError Scheduler::driveNetDelay(std::uint32_t origin, StrengthRange value) noexcept {
+    // O13: the delay is selected from the bit's transition from its current
+    // value (Table 28-9), and the update is filtered and scheduled as a
+    // continuous assignment's delayed update is (10.3.3).
+    auto& state = ctx_.strengthDrivers().origins_[origin].state;
+    const auto before = strengthValue(state.committed), after = strengthValue(value);
+    const auto delay = netDelay(netDelays_[netDelayOrigins_[origin]].delays,
+                                logicOf(before.a, before.b), logicOf(after.a, after.b));
+    // Only a delay that passes the largest time is missing. A value that
+    // cancels the pending one keeps the current logic value, so it takes
+    // delay 0; one that keeps the pending value was scheduled with the same
+    // delay, so it was accepted before.
+    if (!delay) {
+        overflow_ = true;
+        return StrengthError::InvalidValue;
+    }
+    return delayStrengthState(state, value, *delay, Kind::StrengthDrive, origin);
+}
+
 void Scheduler::deliverStrengthDrive(std::uint32_t origin, std::uint64_t generation) noexcept {
     auto& bank = ctx_.strengthDrivers();
     auto& row = bank.origins_[origin];

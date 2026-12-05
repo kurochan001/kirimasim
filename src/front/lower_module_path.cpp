@@ -568,6 +568,131 @@ void Lowerer::checkModulePathDrivers() {
     }
 }
 
+void Lowerer::delayNets() {
+    // P6 M1 (UNSPECIFIED_BEHAVIOR.md O13): a delay declared on a net applies
+    // to each bit of its value after its drivers are resolved (28.16). The
+    // drivers, wherever they are, drive a private net instead: continuous
+    // assignments, ports, gates, devices and the relays of module paths, so
+    // that a path's published value is one of them. A relay publishes that
+    // net's resolved value, strengths and all, as the net's one driver, and
+    // the kernel delays each bit of it (net-delay rows). A force stays on
+    // the net (Override processes are not drivers).
+    for (const auto& [declared, symbol] : delayedNets_) {
+        const auto net = sir::physicalSlot(design_, declared);
+        const auto at = symbol->location;
+        const auto where = loc(at);
+        try {
+            if (std::ranges::any_of(design_.netDelays,
+                                    [&](const auto& row) { return row.net == net; }))
+                continue;
+            if (std::ranges::any_of(passiveConnections_, [&](const auto& edge) {
+                    return edge.first.slot == net || edge.second.slot == net;
+                }))
+                unsupported(at, "net with a delay joined by a switch");
+            // The delay is a constant of the net's scope, at its time scale.
+            const auto savedScale = b_.scale;
+            const auto* savedSymbol = evalSymbol_;
+            b_.scale = timeScaleOf(*symbol->getParentScope());
+            evalSymbol_ = symbol;
+            std::array<std::optional<std::uint64_t>, 3> delays{};
+            try {
+                delays = delayTicks3(*symbol->getDelay(), at);
+            } catch (const Unsupported&) {
+                b_.scale = savedScale;
+                evalSymbol_ = savedSymbol;
+                throw;
+            }
+            b_.scale = savedScale;
+            evalSymbol_ = savedSymbol;
+            std::vector<sir::ProcessId> writers, devices, relays;
+            for (std::uint32_t i = 0; i < design_.processes.size(); ++i) {
+                const auto& process = design_.processes[i];
+                if (process.kind == sir::ProcessKind::Override ||
+                    std::ranges::none_of(process.writes, [&](const auto& w) {
+                        return sir::physicalSlot(design_, w.slot) == net;
+                    }))
+                    continue;
+                if (process.kind != sir::ProcessKind::Cont ||
+                    process.parent.kind != sir::Owner::Kind::None)
+                    unsupported(at, "net with a delay written by a procedure");
+                writers.push_back(sir::ProcessId{i});
+            }
+            for (const auto& [id, output] : mosOutputs_)
+                if (output.target.slot == net) devices.push_back(id);
+            for (const auto& [id, relay] : pathRelays_)
+                if (relay.target == net) relays.push_back(id);
+            // With no driver, the net has nothing to delay.
+            if (writers.empty() && devices.empty() && relays.empty()) continue;
+            sir::Slot inside;
+            inside.name = design_.slot(net).name + ".$undelayed";
+            inside.type = design_.slot(net).type;
+            inside.kind = design_.slot(net).kind;
+            inside.instance = design_.slot(net).instance;
+            const auto undelayed = sir::SlotId{static_cast<std::uint32_t>(design_.slots.size())};
+            design_.slots.push_back(std::move(inside));
+            for (const auto id : writers) {
+                auto& process = design_.process(id);
+                for (auto& block : process.blocks)
+                    for (auto& in : block.instrs)
+                        if (sir::writesSlot(in.op) && !in.operands.empty() &&
+                            in.operands[0].kind == sir::Operand::Kind::Slot &&
+                            in.operands[0].asSlot() != sir::kNone &&
+                            sir::physicalSlot(design_, in.operands[0].asSlot()) == net)
+                            in.operands[0].id = undelayed.index();
+                for (auto& w : process.writes)
+                    if (sir::physicalSlot(design_, w.slot) == net) w.slot = undelayed;
+            }
+            for (const auto id : devices)
+                mosOutputs_.at(id).target.slot = undelayed;
+            for (const auto id : relays)
+                pathRelays_.at(id).target = undelayed;
+            sir::Process relay;
+            relay.name = design_.slot(net).name + ".$netdelay";
+            relay.kind = sir::ProcessKind::Cont;
+            relay.instance = design_.slot(net).instance;
+            relay.loc = where;
+            relay.blocks.resize(1);
+            relay.strengthTriggers.push_back({undelayed, 0, 0, 0, 0});
+            // One publication per bit, from the least significant; their
+            // origins follow one another (finishStrengthNets).
+            auto& code = relay.blocks[0].instrs;
+            for (std::uint32_t bit = 0; bit < design_.slot(net).type.width; ++bit) {
+                const auto value = sir::TempId{relay.numTemps++};
+                code.push_back({sir::Op::StrengthLoad,
+                                sir::strengthType(1),
+                                value,
+                                {sir::Operand::slot(undelayed, bit, 1)},
+                                where});
+                code.push_back(
+                    {sir::Op::StrengthDrive,
+                     sir::voidType(),
+                     sir::kNone,
+                     {sir::Operand::strengthOrigin(sir::kNone), sir::Operand::temp(value)},
+                     where});
+            }
+            code.push_back({sir::Op::Ret, sir::voidType(), sir::kNone, {}, where});
+            const auto id = sir::ProcessId{static_cast<std::uint32_t>(design_.processes.size())};
+            design_.processes.push_back(std::move(relay));
+            pathRelays_[id] = {undelayed, net, where};
+            strengthNets_.try_emplace(undelayed, where);
+            strengthNets_.try_emplace(net, where);
+            design_.netDelays.push_back({net, undelayed, sir::kNone, id, delays, where});
+        } catch (const Unsupported&) {
+            continue;
+        }
+    }
+}
+
+void Lowerer::finishNetDelays() {
+    // A relay's origins follow one another from its first (finishStrengthNets).
+    for (auto& row : design_.netDelays)
+        for (std::uint32_t i = 0; i < design_.strengthOrigins.size(); ++i)
+            if (design_.strengthOrigins[i].owner == row.relay) {
+                row.origin = sir::StrengthOriginId{i};
+                break;
+            }
+}
+
 void Lowerer::delayVariablePort(sir::InstanceId cell, sir::SlotId variable,
                                 const std::vector<std::size_t>& members, slang::SourceLocation at,
                                 sir::SourceLoc where) {

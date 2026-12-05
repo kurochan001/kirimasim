@@ -625,6 +625,18 @@ std::string toText(const Design& d) {
                         : " condition=@" + std::to_string(path.condition.index()));
         out += locText(path.loc) + "\n";
     }
+    for (std::size_t i = 0; i < d.netDelays.size(); ++i) {
+        const auto& row = d.netDelays[i];
+        out += "net-delay !n" + std::to_string(i) + " net=%s" + std::to_string(row.net.index()) +
+               " undelayed=%s" + std::to_string(row.undelayed.index()) + " relay=@" +
+               std::to_string(row.relay.index()) + " origin=!d" +
+               std::to_string(row.origin.index()) + " delays=[";
+        for (std::size_t k = 0; k < row.delays.size(); ++k) {
+            if (k != 0) out += ',';
+            out += row.delays[k] ? std::to_string(*row.delays[k]) : "overflow";
+        }
+        out += ']' + locText(row.loc) + "\n";
+    }
     for (std::size_t i = 0; i < d.timingChecks.size(); ++i) {
         const auto& check = d.timingChecks[i];
         const auto event = [&](std::string_view role, const TimingCheckEvent& e) {

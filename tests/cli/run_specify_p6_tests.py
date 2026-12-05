@@ -7,7 +7,8 @@ tools/gen_specify_edge_matrix.py: conditional edge-sensitive paths and
 ifnone. tools/gen_module_path_matrix.py: destinations and the drivers inside
 and outside their cells, vector and select terminals, and the errors of
 section 7 of the M1 proposal. tools/gen_timing_check_matrix.py: --timing-checks
-and the delayed signals. Each case runs with --tier=vm and with --tier=native, and both must
+and the delayed signals. tools/gen_net_delay_matrix.py: delays declared on
+nets. Each case runs with --tier=vm and with --tier=native, and both must
 give the expected result.
 """
 import argparse
@@ -21,6 +22,7 @@ import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
 import bounded_run  # noqa: E402
 import gen_module_path_matrix  # noqa: E402
+import gen_net_delay_matrix  # noqa: E402
 import gen_specify_edge_matrix  # noqa: E402
 import gen_timing_check_matrix  # noqa: E402
 
@@ -65,7 +67,7 @@ def main():
     args = parser.parse_args()
     binary = str(args.kirimasim.resolve())
     every = [*gen_specify_edge_matrix.cases(), *gen_module_path_matrix.cases(),
-             *gen_timing_check_matrix.cases()]
+             *gen_net_delay_matrix.cases(), *gen_timing_check_matrix.cases()]
     assert len({c['name'] for c in every}) == len(every)
     selected = [c for c in every if not args.case or c['name'] in args.case]
     assert selected and (not args.case or set(args.case) == {c['name'] for c in selected})

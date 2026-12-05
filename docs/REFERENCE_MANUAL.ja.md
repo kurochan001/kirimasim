@@ -410,12 +410,13 @@ levels、スコープかアサーションのラベルのリストで選びま�
 6種の受動スイッチは、記載した端子の形で実行できます。静的なinput/outputの部分ポートには
 固定配列要素とそのbit/part/連結を含め、対象となる同種の4値ネットで物理的な強度を保持します
 （[範囲](notes/array-element-port-execution.ja.md)）。より広いport・alias・force、電荷保持、UDPの未接続ポート、
-残るspecifyパス・タイミングチェックは、制限付きまたは未対応です。
+残るspecifyの形は、制限付きまたは未対応です。
 [スカラーパス](notes/specify-execution.ja.md)と[単純な`if`・`ifnone`](notes/specify-state-execution.ja.md)は
 共有スケジューラで実行します。条件付きのエッジ依存パス、それと並ぶ`ifnone`、`edge`キーワードも同じです（[P6 M1a](notes/p6-checks-off-execution.ja.md)）。
 同じ入力と出力の無条件の単純パスと並ぶ`ifnone`はエラーです（IEEE 1800-2023 30.4.4.4）。GF180のセルモデルのように`===`や`!==`で書いたパス条件は表30-1の外で、
 `-Wno-error=specify-condition-expr`で受け付けます。31.3と31.4の12のタイミングチェックが動き、違反ごとに報告します（[P6 M3](notes/p6-timing-checks-execution.ja.md)）。`--timing-checks=off`で止められます。遅延信号は、負の制限値に対応するまで元の信号の写しです（31.9.4）。
-vector・受動path、明示的なpulse control、SDFは残作業です。密な33入力UDPのプローブは[固定版slang `e81bcd25`](notes/slang-e81bcd25-update.ja.md)で通っています。
+あらゆる形のモジュールパスが動きます（[P6 M1](notes/p6-module-paths-execution.ja.md)）：ベクタと選択の端子、`inout`・インタフェースのポート・変数の終点、セルの中のあらゆるドライバ、2回宣言したパス。ネットに宣言した遅延（28.16）も動きます。
+受動path、明示的なpulse control、SDFは残作業です。密な33入力UDPのプローブは[固定版slang `e81bcd25`](notes/slang-e81bcd25-update.ja.md)で通っています。
 
 ## システムタスク・関数・メソッド
 

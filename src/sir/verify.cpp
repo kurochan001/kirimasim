@@ -297,6 +297,8 @@ public:
         checkStrengthNetwork();
         const auto pathErrors = verifyModulePaths(d_);
         errors_.insert(errors_.end(), pathErrors.begin(), pathErrors.end());
+        const auto delayErrors = verifyNetDelays(d_);
+        errors_.insert(errors_.end(), delayErrors.begin(), delayErrors.end());
         const auto checkErrors = verifyTimingChecks(d_);
         errors_.insert(errors_.end(), checkErrors.begin(), checkErrors.end());
         checkNames();

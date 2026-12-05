@@ -111,6 +111,67 @@ struct Model {
         d.modulePaths = {path};
     }
 };
+// P6 M1 (O13): the same relay publishes the drivers of top.q, resolved on
+// the private net top.$cell1, through a net delay instead of a path.
+s::Design netDelayModel() {
+    Model m;
+    m.d.modulePaths.clear();
+    m.d.netDelays = {
+        {s::SlotId{1}, s::SlotId{2}, s::StrengthOriginId{0}, s::ProcessId{1}, {5, 9, 11}, loc}};
+    return std::move(m.d);
+}
+TEST(NetDelaySir, VerifiedRowPrintsAndDelaysThroughSharedKernel) {
+    auto d = netDelayModel();
+    for (const auto& error : s::verify(d))
+        ADD_FAILURE() << error.where << ": " << error.message;
+    ASSERT_TRUE(s::verify(d).empty());
+    const auto text = s::toText(d);
+    EXPECT_NE(text.find("net-delay !n0 net=%s1 undelayed=%s2 relay=@1 origin=!d0 delays=[5,9,11]"),
+              std::string::npos);
+    k::Context ctx;
+    const auto result = kirimasim::test::runVerified(d, ctx);
+    EXPECT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
+    // From x to 1: the rise delay (28.16).
+    EXPECT_EQ(ctx.scheduler().time(), 5U);
+    EXPECT_EQ(ctx.store().element(k::SlotId{1}, 0)[0] & 1U, 1U);
+    EXPECT_EQ(ctx.store().element(k::SlotId{1}, 0)[1] & 1U, 0U);
+}
+TEST(NetDelaySir, MalformedRowsFailBeforeRuntimeAllocation) {
+    for (unsigned mode = 0; mode < 12; ++mode) {
+        SCOPED_TRACE(mode);
+        auto d = netDelayModel();
+        auto& row = d.netDelays[0];
+        switch (mode) {
+            case 0: row.net = s::SlotId{99}; break;
+            case 1: d.slots[1].dims = {{0, 1}}; break;
+            case 2: d.slots[1].flags = 0; break;
+            case 3: d.netDelays.push_back(row); break;
+            case 4: row.undelayed = row.net; break;
+            case 5: row.undelayed = s::SlotId{0}; break;
+            case 6: row.relay = s::ProcessId{9}; break;
+            case 7: row.origin = s::StrengthOriginId{9}; break;
+            // The origin of the private net, not of the net.
+            case 8: row.origin = s::StrengthOriginId{1}; break;
+            case 9: row.relay = s::ProcessId{3}; break;
+            // A driver of the net beside the relay.
+            case 10:
+                d.strengthOrigins.push_back(
+                    {0, s::ProcessId{3}, {-6, 6}, s::StrengthOriginKind::Process, loc});
+                d.processes[3].strengthWrites.push_back(s::StrengthOriginId{2});
+                break;
+            // Joined by a switch: P6 M5.
+            case 11:
+                d.strengthEdges.push_back(
+                    {0, 1, s::StrengthEdgeKind::Identity, s::kNone, false, loc});
+                break;
+            default: FAIL();
+        }
+        ASSERT_FALSE(s::verify(d).empty());
+        const auto outcome = s::verifyDesign(std::move(d));
+        EXPECT_FALSE(outcome.verified.has_value());
+        EXPECT_FALSE(outcome.errors.empty());
+    }
+}
 TEST(ModulePathSir, NormalizationMatchesIndependentEndpointReferenceIncludingOverflow) {
     constexpr std::array<std::uint64_t, 12> input{17, 5, 13, 7, 19, 11, 3, 23, 2, 29, 31, 37};
     for (unsigned n : {1, 2, 3, 6, 12}) {

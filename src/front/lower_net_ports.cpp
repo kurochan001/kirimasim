@@ -184,8 +184,17 @@ void Lowerer::connectPartialNetPorts() {
     };
     std::vector<Candidate> candidates;
     for (const auto& port : netPortCandidates_) {
+        // A net with a delay of its own (O13) keeps its port as a continuous
+        // assignment (staticNetBits finds no bits of it); one joined both
+        // ways, by an inout port, is P6 M5.
+        const auto* outer = namedSymbol(*port.outer);
+        const bool delayedOuter = outer != nullptr && outer->kind == ast::SymbolKind::Net &&
+                                  outer->as<ast::NetSymbol>().getDelay() != nullptr &&
+                                  outer->as<ast::NetSymbol>().getInitializer() == nullptr;
         const auto reject = [&] {
-            if (port.inout != nullptr) report(port.inout->location, "inout port");
+            if (port.inout != nullptr)
+                report(port.inout->location,
+                       delayedOuter ? "inout port of a net with a delay" : "inout port");
         };
         const auto inner = sir::physicalSlot(design_, port.inner);
         const auto& slot = design_.slot(inner);

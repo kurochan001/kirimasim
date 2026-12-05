@@ -99,6 +99,7 @@ Date: 2026-12-05. Base `fe59a46d`. Status: **approved on 2026-12-05**, all eight
 - **Values.** min:typ:max follows `--mintypmax`. Specparams and parameters, rounding at the module's precision, and x, z or negative values follow the rules of the other delays.
 - **`force` and `release`** follow the existing net-force model: a force takes effect at once, a pending delayed update continues, and a release reads the current delayed value.
 - **Still unsupported:** `trireg` (charge decay, 28.16.2: M5), and nets joined by switches (M5). User-defined nettypes are not supported in kirimasim.
+- **Ports** (amended 2026-12-06, during the implementation). A port between a net with a delay of its own and another net is a continuous assignment to it or from it (23.3.3), not a merge of the two: the other side keeps its own value. Joined both ways, as by a switch, they stay for M5: drivers that meet the net through a port (an output port coerced to `inout`, 23.3.3.2), an `inout` port of it and an `alias` of it are unsupported. So is a net of an unpacked type with a delay.
 - The standard does not say how a net delay meets several drivers, pulses or strengths, so the rules above are readings (O13).
 
 ## 7. Diagnostics
@@ -223,5 +224,5 @@ Each step has its own tests, on both tiers:
   - a bit-select terminal: it warns that it applies the path to the whole vector, and then rejects the widths;
   - `ifnone` beside an edge-sensitive path: it reports a syntax error;
   - a path through an interface port: it reports a syntax error in the port declarations;
-  - net delays: it says that they are not supported.
+  - net delays: it says that they are not supported. Icarus 14.0 (devel, `ca6b8d3`) says the same (2026-12-06).
   - For those forms, the expected values come from the clauses alone.

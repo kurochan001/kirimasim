@@ -1727,6 +1727,17 @@ private:
                            const std::vector<std::size_t>& members, slang::SourceLocation at,
                            sir::SourceLoc where);
     void finishModulePaths();
+    /// Nets declared with a delay of their own (28.16; P6 M1, O13).
+    struct DelayedNet {
+        sir::SlotId slot;
+        const ast::NetSymbol* symbol = nullptr;
+    };
+    std::vector<DelayedNet> delayedNets_;
+    /// The drivers of each delayed net drive a private net, and a relay
+    /// publishes its resolved value through a net-delay row.
+    void delayNets();
+    /// The origins of the net-delay rows, once the relays have theirs.
+    void finishNetDelays();
     /// One row of design_.timingChecks for a check of instance `instance`
     /// (P6 M3).
     void lowerTimingCheck(const ast::SystemTimingCheckSymbol&, sir::InstanceId instance,
@@ -1965,6 +1976,9 @@ private:
     /// or UDP in ticks: one delay for all, two with the lesser for
     /// turn-off, or three (10.3.3, 28.16).
     std::array<Val, 3> delaysOf(const ast::TimingControl& t, slang::SourceLocation sl);
+    /// The ticks of a delay3: rise, fall and turn-off (28.16, 10.3.3).
+    std::array<std::optional<std::uint64_t>, 3> delayTicks3(const ast::TimingControl& t,
+                                                            slang::SourceLocation sl);
     /// Makes the process wait on what its body read, not on what the
     /// subroutines it calls read inside: the operands of a continuous
     /// assignment (10.3.2) and the implicit sensitivity of @* (9.4.2.2,

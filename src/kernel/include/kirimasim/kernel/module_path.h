@@ -33,6 +33,20 @@ struct ModulePathEvaluator {
     void* user = nullptr;
     std::uint32_t count = 0;
 };
+/// A delay declared on a net (P6 M1, UNSPECIFIED_BEHAVIOR.md O13): its
+/// rise, fall and turn-off delays (28.16), already selected, rounded and
+/// scaled, for one bit of the net. `origin` is the relay's driver of that
+/// bit, which publishes the resolved value of the net's drivers. No value
+/// is a delay beyond UINT64_MAX ticks.
+struct NetDelaySpec {
+    std::uint32_t origin = 0;
+    std::array<std::optional<std::uint64_t>, 3> delays{};
+};
+/// Table 28-9: a transition to 1 takes the rise delay, to 0 the fall delay,
+/// to z the turn-off delay and to x the smallest. Logic encoding is 0,1,Z=2,
+/// X=3; equal logic values (a change of strength alone) take none.
+std::optional<std::uint64_t> netDelay(const std::array<std::optional<std::uint64_t>, 3>& delays,
+                                      unsigned from, unsigned to) noexcept;
 /// Fast implementation of the independent valsem path-enable rule.
 inline bool modulePathEnabled(W4 value) noexcept { return ((value.a | value.b) & 1U) != 0; }
 struct ModulePathSpec {

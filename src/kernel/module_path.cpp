@@ -40,6 +40,45 @@ std::optional<std::uint64_t> modulePathDelay(const ModulePathDelays& d, unsigned
     return d[index[from][to]];
 }
 
+std::optional<std::uint64_t> netDelay(const std::array<std::optional<std::uint64_t>, 3>& delays,
+                                      unsigned from, unsigned to) noexcept {
+    if (from >= 4 || to >= 4 || from == to) return 0;
+    if (to == 3) {
+        // Into x: the smallest; no value is larger than any other.
+        std::optional<std::uint64_t> least;
+        for (const auto& d : delays)
+            if (d && (!least || *d < *least)) least = d;
+        return least;
+    }
+    return delays[to == 1 ? 0 : to == 0 ? 1 : 2];
+}
+
+StrengthError Scheduler::configureNetDelays(std::span<const NetDelaySpec> delays) noexcept {
+    const auto& bank = ctx_.strengthDrivers();
+    if (begun_ || !netDelays_.empty() || !bank.configured_ || bank.started_)
+        return StrengthError::InvalidTarget;
+    if (delays.empty() || delays.size() >= UINT32_MAX) return StrengthError::InvalidShape;
+    try {
+        const auto memory = ctx_.heap().memoryResource();
+        std::pmr::vector<std::uint32_t> origins(bank.origins_.size(), UINT32_MAX, memory);
+        std::pmr::vector<NetDelaySpec> staged(delays.begin(), delays.end(), memory);
+        for (std::uint32_t i = 0; i < staged.size(); ++i) {
+            const auto origin = staged[i].origin;
+            if (origin >= origins.size() || origins[origin] != UINT32_MAX ||
+                (origin < modulePathOrigins_.size() && modulePathOrigins_[origin].count != 0))
+                return StrengthError::InvalidTarget;
+            origins[origin] = i;
+        }
+        netDelayOrigins_.swap(origins);
+        netDelays_.swap(staged);
+        return StrengthError::None;
+    } catch (const std::bad_alloc&) {
+        return StrengthError::ResourceLimit;
+    } catch (const std::length_error&) {
+        return StrengthError::ResourceLimit;
+    }
+}
+
 StrengthError Scheduler::configureModulePaths(std::span<const ModulePathSpec> paths,
                                               ModulePathEvaluator evaluator) noexcept {
     const auto& bank = ctx_.strengthDrivers();
@@ -58,7 +97,9 @@ StrengthError Scheduler::configureModulePaths(std::span<const ModulePathSpec> pa
             paths, [](const auto& path) { return path.enable == ModulePathEnable::Condition; })));
         for (const auto& path : paths) {
             const auto& at = path.source;
-            if (at.slot.index() >= store_.size() || path.origin >= origins.size())
+            if (at.slot.index() >= store_.size() || path.origin >= origins.size() ||
+                (path.origin < netDelayOrigins_.size() &&
+                 netDelayOrigins_[path.origin] != UINT32_MAX))
                 return StrengthError::InvalidTarget;
             const auto& layout = store_.layout(at.slot);
             if (layout.domain != Domain::Four || at.width != 1 || at.elem >= layout.elements ||
