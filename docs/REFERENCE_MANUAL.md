@@ -374,9 +374,11 @@ and the global finest precision determine scheduling and rounding;
 
 The supported concurrency subset includes `fork` / `join` / `join_any` /
 `join_none`, `wait fork`, `disable fork`, named events and supported named
-block/task disable. Input-only clocking blocks with default or explicit
-`#1step` and `@(cb)` are implemented for eligible static integral storage;
-other skews and output/inout clockvars remain unsupported.
+block/task disable. Clocking blocks on static integral storage take
+`@(cb)`, inputs with `#1step`, `#0` and `#d` skews, outputs and inouts with
+`#d` skews, and synchronous drives with an intra-assignment `##n` to
+variables and nets (SCHEDULER_SPEC, "Approved clocking blocks"); edge skews
+and a `#1step` output skew remain unsupported.
 
 [Named-fork disable](notes/named-fork-disable-execution.md) retains the target
 scope’s descendants after parent scope/call exit. [always_ff expression events](notes/always-ff-expression-execution.md)

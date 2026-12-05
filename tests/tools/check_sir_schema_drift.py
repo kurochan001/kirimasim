@@ -352,13 +352,17 @@ def main() -> int:
         ("Type", "type", ("kind", "width", "detail", "object", "readOnlyRef")),
         ("SourceLoc", "loc", ("file", "line", "column")),
         ("SlotRange", "range", ("slot", "firstElem", "numElems", "lsb", "width")),
-        ("ClockingInput", "clockingInput", ("source", "target")),
-        ("ClockingBlock", "clockingBlock", ("clock", "edge", "event", "instance", "inputs", "loc")),
+        ("ClockingInput", "clockingInput", ("source", "target", ("skew", "optional"))),
+        ("ClockingOutput", "clockingOutput", ("target", "skew", "loc")),
+        ("ClockingBlock", "clockingBlock",
+         ("clock", "edge", "event", "instance", "inputs", ("outputs", "optional"), "loc")),
     ):
         actual = [line for line in definitions if
                   line.startswith((f"KIRIMASIM_SIR_RECORD({struct},", f"KIRIMASIM_SIR_FIELD({struct},"))]
+        # A field is required ("value") unless it is named with its kind.
+        kinds = [field if isinstance(field, tuple) else (field, "value") for field in fields]
         expected = [f'KIRIMASIM_SIR_RECORD({struct}, "{tag}")',
-                    *(f"KIRIMASIM_SIR_FIELD({struct}, {field}, value)" for field in fields)]
+                    *(f"KIRIMASIM_SIR_FIELD({struct}, {field}, {kind})" for field, kind in kinds)]
         if actual != expected:
             failures.append(f"interchange schema differs for {struct}: {actual}")
     real = run(ROOT)

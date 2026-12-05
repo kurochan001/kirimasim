@@ -342,7 +342,7 @@ private:
 
     void checkClocking() {
         std::set<SlotId> targets, events;
-        std::set<SlotId> sources;
+        std::set<SlotId> sources, outputs;
         for (const auto& block : d_.clockingBlocks) {
             const auto bad = [&](const char* message) {
                 error("clocking block", message, block.loc);
@@ -385,6 +385,20 @@ private:
                     dst.viewOf != kNone || dst.driverOf != kNone || dst.subroutine != kNone ||
                     dst.instance != block.instance || !targets.insert(in.target).second)
                     bad("clockvar must be distinct typed variable storage owned by the instance");
+            }
+            for (const auto& out : block.outputs) {
+                const auto& r = out.target;
+                if (!validSlotRange(d_, r)) {
+                    error("clocking block", "invalid clocking output storage", out.loc);
+                    continue;
+                }
+                const auto& t = d_.slot(r.slot);
+                if (!isIntegral(t.type) || !t.dims.empty() || t.kind != SlotKind::Var ||
+                    t.subroutine != kNone || t.viewOf != kNone || t.driverOf != kNone ||
+                    r.firstElem != 0 || r.numElems > 1)
+                    error("clocking block",
+                          "clocking output must be static integral variable storage", out.loc);
+                outputs.insert(physicalSlot(d_, r.slot));
             }
         }
         for (const auto& input : d_.sampledInputs) {
@@ -440,6 +454,9 @@ private:
             }
         }
         targets.insert(events.begin(), events.end());
+        for (const auto output : outputs)
+            if (targets.contains(output))
+                error("clocking block", "a clocking output cannot be a clockvar or a sample");
         for (const auto target : targets) {
             if (sources.contains(target))
                 error("clocking block", "clockvar cannot be a sampling source");
@@ -2456,6 +2473,42 @@ private:
                 for (std::size_t k = first; k < ops.size(); ++k)
                     if (!isValue(k) || (want[k - first] != voidType() && ty(k) != want[k - first]))
                         bad("an argument has another type than the set reads");
+                break;
+            }
+            case Op::ClockingDrive: {
+                // SIR_SPEC.md 5.13: the block's event slot, a u2(32)
+                // constant naming its output, the value of the selected
+                // bits, a u2(64) cycle count and, for a select, the
+                // position of its low bit in the output.
+                if (ops.size() != 4 && ops.size() != 5) {
+                    bad("needs a block, an output, a value, a cycle count and a position");
+                    break;
+                }
+                const ClockingBlock* block = nullptr;
+                if (ops[0].kind == Operand::Kind::Slot && ops[0].lsb == 0 && ops[0].width == 0 &&
+                    ops[0].firstElem == 0 && ops[0].numElems == 0)
+                    for (const auto& b : d_.clockingBlocks)
+                        if (b.event.index() == ops[0].id) block = &b;
+                const auto& c = ops[1];
+                if (block == nullptr || c.kind != Operand::Kind::Const ||
+                    c.id >= d_.constants.size() || ty(1) != u2(32) ||
+                    d_.constants[c.id].aWords.size() != 1 ||
+                    d_.constants[c.id].aWords[0] >= block->outputs.size()) {
+                    bad("needs the event slot of a clocking block and the number of its output");
+                    break;
+                }
+                const auto& target = block->outputs[d_.constants[c.id].aWords[0]].target;
+                if (!validSlotRange(d_, target)) break;  // Reported with the block.
+                const Type t = d_.slot(target.slot).type;
+                const auto width = target.width == 0 ? t.width : target.width;
+                const Type v = ty(2);
+                if (!isValue(2) || !isIntegral(v) || !sameDomain(v, t) || v.width > width ||
+                    (ops.size() == 4 && v.width != width))
+                    bad("value must be integral, in the output's domain and as wide as the "
+                        "output or its select");
+                if (!isValue(3) || ty(3) != u2(64)) bad("the cycle count must be u2(64)");
+                if (ops.size() == 5 && (!isValue(4) || !isIntegral(ty(4))))
+                    bad("the position must be integral");
                 break;
             }
             case Op::DesignError:

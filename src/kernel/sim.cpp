@@ -2124,6 +2124,7 @@ void Scheduler::execute(const Event& e) {
         case Kind::StrengthResolve: resolveStrengthComponent(e.id); return;
         case Kind::StrengthEdge: deliverStrengthEdge(e.id, e.gen); return;
         case Kind::ClockingPublish: publishClocking(e.id); return;
+        case Kind::ClockingDrive: applyClocking(e.id); return;
         case Kind::PropertyEvaluate: evaluateProperty(e.id); return;
         case Kind::PropertyAction: propertyAction(e.id, e.gen != 0); return;
         case Kind::PropertyCall: propertyCall(e.id); return;

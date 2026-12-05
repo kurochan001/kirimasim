@@ -1623,9 +1623,20 @@ private:
         std::size_t>
         sampleBindings_;
     std::set<sir::SlotId> clockvars_;
+    /// Each output or inout clockvar: its block's event slot and its number
+    /// among the block's outputs (SIR_SPEC.md 5.13).
+    std::map<const ast::Symbol*, std::pair<sir::SlotId, std::uint32_t>> clockingOutputs_;
     void declareClocking(const ast::ClockingBlockSymbol&);
     void lowerClocking(const ast::ClockingBlockSymbol&);
     std::optional<sir::SlotId> clockingEvent(const ast::Expression&) const;
+    /// The output or inout clockvar a write names, through selects.
+    static const ast::ClockVarSymbol* drivenClockvar(const ast::Expression&);
+    /// The continuous driver, of strength (strong0, strong1), of net `target`
+    /// from the private variable `implicit` of a clocking output (14.16).
+    void clockingNetDriver(const ast::ClockingBlockSymbol& block, const ast::Expression& target,
+                           sir::SlotId implicit, std::uint32_t width, slang::SourceLocation sl);
+    /// A synchronous drive `cb.x <= [##n] e` (14.16).
+    Val lowerClockingDrive(const ast::AssignmentExpression&, const ast::ClockVarSymbol&);
     void connectPartialNetPorts();
     /// The side computation of a three-state gate (SIR_SPEC.md 3.5):
     /// instructions [first, first + count) of its process's entry block,

@@ -320,6 +320,7 @@ Val Lowerer::lowerAssignment(const ast::AssignmentExpression& a) {
         unsupported(sl, "associative array assignment pattern or user-defined default");
     if (const auto option = coverageOptionAccess(a.left()))
         return lowerCoverageOptionStore(*option, a);
+    if (const auto* clockvar = drivenClockvar(a.left())) return lowerClockingDrive(a, *clockvar);
     if (a.timingControl != nullptr) return lowerDelayedAssignment(a);
     if (a.left().type->isEvent() && !a.isCompound() && !a.isNonBlocking()) {
         // Assigning an event variable makes the target refer to the source's

@@ -521,15 +521,29 @@ struct SampledInput {
 struct ClockingInput {
     SlotRange source;
     SlotId target{0};
+    /// The input skew in ticks; none for #1step (SCHEDULER_SPEC, "Approved
+    /// clocking blocks (2026-12-05)").
+    std::optional<std::uint64_t> skew;
 };
-/// Static input-only clocking, with Preponed (#1step) sampling and
-/// atomic Observed publication. See the approved clocking-input proposal.
+/// An output or the output half of an inout: the variable a synchronous
+/// drive updates (for a net, a private variable that drives it), and the
+/// output skew in ticks.
+struct ClockingOutput {
+    SlotRange target;
+    std::uint64_t skew = 0;
+    SourceLoc loc;
+};
+/// Static clocking: inputs sampled at their skews and published together
+/// in Observed, and outputs that synchronous drives (clocking.drive)
+/// update in Re-NBA. See the approved clocking-input proposal and the P5.4
+/// clocking amendment.
 struct ClockingBlock {
     SlotRange clock;
     Edge edge = Edge::Any;
     SlotId event{0};
     InstanceId instance{0};
     std::vector<ClockingInput> inputs;
+    std::vector<ClockingOutput> outputs;
     SourceLoc loc;
 };
 

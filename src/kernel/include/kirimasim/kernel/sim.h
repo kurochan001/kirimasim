@@ -217,11 +217,22 @@ struct PreparedWait {
     std::uint32_t count = 0;
 };
 
-/// Approved input-only, one-step clocking contract. Sources are sampled once
-/// before each time slot; publication precedes delivery of the named event.
+/// A clocking input (the approved one-step contract and the P5.4 clocking
+/// amendment). Without a skew the source is sampled before each time slot
+/// (#1step); a skew of 0 samples it when the event is published, and one
+/// of d ticks gives its value at the end of the latest time step at or
+/// before d ticks before the event. Publication precedes delivery of the
+/// named event.
 struct ClockingInput {
     SlotBits source;
     SlotBits target;
+    std::optional<std::uint64_t> skew;
+};
+/// A clocking output: the variable that synchronous drives update in the
+/// Re-NBA region of the maturing event's time step plus the skew in ticks.
+struct ClockingOutput {
+    SlotBits target;
+    std::uint64_t skew = 0;
 };
 /// An integral covergroup input bound at construction. A cell belongs to
 /// the embedded group receiver retained by the model.
@@ -419,7 +430,16 @@ public:
     /// The cover statements bound so far, ordered by name, then source.
     [[nodiscard]] std::vector<CoverResult> coverResults() const;
     ClockingError addClockingBlock(WaitItem clock, EventId event,
-                                   std::span<const ClockingInput> inputs) noexcept;
+                                   std::span<const ClockingInput> inputs,
+                                   std::span<const ClockingOutput> outputs = {}) noexcept;
+    /// A synchronous drive of output `output` of block `block` (in the order
+    /// of registration): `value` gives `width` bits for the output's bits
+    /// from `position` on, and `cycles` is its cycle count (SCHEDULER_SPEC,
+    /// "Approved clocking blocks (2026-12-05)"). Bits past the output are
+    /// dropped. Returns Invalid for an unknown block or output.
+    ClockingError driveClocking(std::uint32_t block, std::uint32_t output, std::uint32_t position,
+                                std::uint32_t width, std::span<const W4> value,
+                                std::uint64_t cycles) noexcept;
 
     ClockingError addSampledInput(SlotBits source, SlotId current,
                                   std::span<const std::uint64_t> initial,
@@ -1014,6 +1034,7 @@ private:
         StrengthResolve,
         StrengthEdge,
         ClockingPublish,
+        ClockingDrive,
         PropertyEvaluate,
         PropertyAction,
         PropertyCall,
@@ -1367,12 +1388,79 @@ private:
         struct Input {
             ClockingInput at;
             std::pmr::vector<std::uint64_t> sample;
+            /// For a skew of d ticks: the value after static initialization,
+            /// and the value at the end of each time step where it changed,
+            /// back to d ticks before the current time.
+            std::pmr::vector<std::uint64_t> initial;
+            std::pmr::vector<std::pair<std::uint64_t, std::pmr::vector<std::uint64_t>>> history;
         };
         WaitItem clock;
         EventId event;
         std::pmr::vector<Input> inputs;
+        std::pmr::vector<ClockingOutput> outputs;
+        std::uint64_t count = 0;  ///< Clocking events published so far.
+        std::uint64_t last = 0;   ///< The time of the latest one, if count > 0.
     };
     std::pmr::vector<ClockingState> clocking_;
+    /// One drive's bits: its order of execution, position and value words.
+    struct ClockingBits {
+        ClockingBits(std::uint64_t executed, std::uint32_t at, std::uint32_t bits,
+                     std::pmr::vector<std::uint64_t> words) noexcept
+            : order(executed), position(at), width(bits), value(std::move(words)) {}
+        ClockingBits(const ClockingBits&) = delete;
+        ClockingBits& operator=(const ClockingBits&) = delete;
+        ClockingBits(ClockingBits&&) noexcept = default;
+        ClockingBits& operator=(ClockingBits&& other) noexcept {
+            order = other.order;
+            position = other.position;
+            width = other.width;
+            // Every record uses this Scheduler's one heap resource.
+            value.swap(other.value);
+            return *this;
+        }
+        ~ClockingBits() = default;
+        std::uint64_t order = 0;
+        std::uint32_t position = 0;
+        std::uint32_t width = 0;
+        std::pmr::vector<std::uint64_t> value;
+    };
+    /// A drive waiting for its maturing event.
+    struct ClockingPending {
+        std::uint32_t block = 0;
+        std::uint32_t output = 0;
+        std::uint64_t matures = 0;
+        ClockingBits bits;
+    };
+    /// The drives of one output due in one Re-NBA region, applied as one
+    /// update in the order they executed.
+    struct ClockingUpdate {
+        explicit ClockingUpdate(std::pmr::memory_resource* memory) : drives(memory) {}
+        ClockingUpdate(const ClockingUpdate&) = delete;
+        ClockingUpdate& operator=(const ClockingUpdate&) = delete;
+        ClockingUpdate(ClockingUpdate&&) noexcept = default;
+        ClockingUpdate& operator=(ClockingUpdate&& other) noexcept {
+            block = other.block;
+            output = other.output;
+            time = other.time;
+            open = other.open;
+            // Every record uses this Scheduler's one heap resource.
+            drives.swap(other.drives);
+            return *this;
+        }
+        ~ClockingUpdate() = default;
+        std::uint32_t block = 0;
+        std::uint32_t output = 0;
+        std::uint64_t time = 0;
+        bool open = false;
+        std::pmr::vector<ClockingBits> drives;
+    };
+    std::pmr::vector<ClockingPending> clockingPending_;
+    std::pmr::vector<ClockingUpdate> clockingUpdates_;
+    std::uint64_t clockingOrder_ = 0;
+    std::uint64_t clockingLastSlot_ = 0;
+    bool clockingSlotSeen_ = false;
+    void matureClocking(std::uint32_t block, std::uint32_t output, ClockingBits bits);
+    void applyClocking(std::uint32_t update) noexcept;
     struct SampleState {
         SlotBits source;
         SlotId current;

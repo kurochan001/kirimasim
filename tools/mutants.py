@@ -4278,6 +4278,31 @@ MUTANTS = [
      "src/front/lower_foreign.cpp", "return strengths_.contains(write.first);", "return false;"),
     ("Held net write: a resolved net stays on the strength network", "src/front/lower_foreign.cpp",
      "return resolvedNet(net, writes) ||", "return false ||"),
+    # Clocking block outputs and skews (SCHEDULER_SPEC, "Approved clocking
+    # blocks (2026-12-05)"; suite cb/cbm_*, unit ClockingDrive, cli/clocking).
+    ("Clocking drive: only a drive after its time step's event is coincident",
+     "src/kernel/clocking.cpp", "const bool coincident = k > 0 && b.last == time_;",
+     "const bool coincident = k > 0;"),
+    ("Clocking drive: the update waits for the output skew", "src/kernel/clocking.cpp",
+     "schedule(Region::ReNba, {Kind::ClockingDrive, Region::ReNba, index}, skew);",
+     "schedule(Region::ReNba, {Kind::ClockingDrive, Region::ReNba, index}, 0);"),
+    ("Clocking drive: drives due together change the output once", "src/kernel/clocking.cpp",
+     "if (u.open && u.block == block && u.output == output && u.time == due) {",
+     "if (false) {"),
+    ("Clocking input: #d reads the end of the time step d ticks before", "src/kernel/clocking.cpp",
+     "if (when <= time_ - d) value = &words;", "if (when < time_ - d) value = &words;"),
+    ("Clocking input: #0 reads the source when the event is published", "src/kernel/clocking.cpp",
+     "if (in.at.skew && *in.at.skew == 0) {", "if (false) {"),
+    ("Clocking drive: an x or z position writes nothing", "src/vm/vm.cpp",
+     "                            if (!pos) break;  // An x or z position writes nothing.\n"
+     "                            position = *pos;",
+     "                            position = pos ? *pos : 0;"),
+    ("Clocking output: a net is all z before its first update", "src/front/lower_clocking.cpp",
+     "constantWords(sir::u4(width), zeros, ones).op}", "constantWords(sir::u4(width), zeros, zeros).op}"),
+    ("Clocking drive: a count with x or z bits is an error", "src/front/lower_clocking.cpp",
+     "if (!fine && sir::isFourState(n.type)) {", "if (false) {"),
+    ("Clocking drive: a count below zero is an error", "src/front/lower_clocking.cpp",
+     "if (!fine && sir::isSigned(n.type)) {", "if (false) {"),
 ]
 
 

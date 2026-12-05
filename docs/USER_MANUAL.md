@@ -775,8 +775,9 @@ defaults, task index and runtime outcomes in one place.
 The 2026-10-29 extension supports input-only clocking blocks with default or
 explicit `#1step` and `@(cb)`, and strength-preserving static partial
 input/output net ports. See [P1 support](P1_SUPPORT.md) for the exact subset;
-other clocking skews, output/inout clockvars and broader partial-port forms
-remain unsupported. This extension is newer than the manual's source baseline.
+broader partial-port forms remain unsupported. This extension is newer than
+the manual's source baseline. P5.4 adds `#0` and `#d` skews, outputs, inouts
+and synchronous drives (see the [Reference Manual](REFERENCE_MANUAL.md)).
 
 - [P1 support](P1_SUPPORT.md): implemented forms and remaining restrictions.
 - [P1 examples](P1_FEATURES.md): additional runnable language examples.

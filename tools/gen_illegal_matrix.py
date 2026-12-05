@@ -76,6 +76,22 @@ CASES = [
      "a disable statement names a function",
      "module top;\n  function void f(); endfunction\n  initial disable f;\nendmodule",
      (3, 19), "disable statement must specify a task or block name"),
+    ("clockvar_blocking_write", "clocking", "14.16",
+     "a clocking output is written by an assignment other than a synchronous drive",
+     "module top;\n  bit clk;\n  int d;\n  clocking cb @(posedge clk);\n    output o = d;\n"
+     "  endclocking\n  initial cb.o = 1;\nendmodule",
+     (7, 16), "clocking signal 'o' can only be written via a synchronous drive (with the '<=' "
+     "operator)"),
+    ("clockvar_output_read", "clocking", "14.3",
+     "a clocking output is read",
+     "module top;\n  bit clk;\n  int d, e;\n  clocking cb @(posedge clk);\n    output o = d;\n"
+     "  endclocking\n  initial e = cb.o;\nendmodule",
+     (7, 15), "cannot read from output clocking signal 'o'"),
+    ("clockvar_drive_delay", "clocking", "14.16",
+     "a synchronous drive has an intra-assignment delay",
+     "module top;\n  bit clk;\n  int d;\n  clocking cb @(posedge clk);\n    output o = d;\n"
+     "  endclocking\n  initial cb.o <= #1 d;\nendmodule",
+     (7, 19), "clocking signals cannot be driven with a timing control other than a cycle delay"),
     ("always_comb_delay", "procedure", "9.2.2.2.1",
      "an always_comb procedure contains a delay control",
      "module top;\n  logic a;\n  always_comb begin\n    #1 a = 1;\n  end\nendmodule",

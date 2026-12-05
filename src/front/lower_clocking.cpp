@@ -9,17 +9,6 @@ namespace kirimasim::front {
 
 void Lowerer::declareClocking(const ast::ClockingBlockSymbol& block) {
     if (block.isGlobal) unsupported(block.location, "global clocking block");
-    for (const auto& member : block.members()) {
-        if (member.kind != ast::SymbolKind::ClockVar)
-            unsupported(member.location, "this clocking block member");
-        const auto& var = member.as<ast::ClockVarSymbol>();
-        if (var.direction != ast::ArgumentDirection::In)
-            unsupported(var.location, "output or inout clocking variable");
-        if (!var.getType().isIntegral() || var.getType().isUnpackedArray())
-            unsupported(var.location, "nonintegral clocking input");
-        clockvars_.insert(
-            slotOf(var, var.location));  // The source is sampled, not initialized here.
-    }
     sir::Slot event;
     event.name = block.getHierarchicalPath() + ".$event";
     event.type = {sir::TypeKind::Event, 0};
@@ -27,6 +16,23 @@ void Lowerer::declareClocking(const ast::ClockingBlockSymbol& block) {
     const auto id = sir::SlotId{static_cast<std::uint32_t>(design_.slots.size())};
     design_.names.push_back({event.name, id});
     design_.slots.push_back(std::move(event));
+    std::uint32_t outputs = 0;
+    for (const auto& member : block.members()) {
+        if (member.kind != ast::SymbolKind::ClockVar)
+            unsupported(member.location, "this clocking block member");
+        const auto& var = member.as<ast::ClockVarSymbol>();
+        if (!var.getType().isIntegral() || var.getType().isUnpackedArray())
+            unsupported(var.location, var.direction == ast::ArgumentDirection::In
+                                          ? "nonintegral clocking input"
+                                          : "nonintegral clocking output");
+        // Outputs are numbered in declaration order; an inout is an input
+        // and an output with one name (14.3).
+        if (var.direction == ast::ArgumentDirection::Out ||
+            var.direction == ast::ArgumentDirection::InOut)
+            clockingOutputs_.emplace(&var, std::pair{id, outputs++});
+        clockvars_.insert(
+            slotOf(var, var.location));  // The source is sampled, not initialized here.
+    }
     clockingEvents_.emplace(&block, id);
 }
 
@@ -50,10 +56,25 @@ void Lowerer::lowerClocking(const ast::ClockingBlockSymbol& block) {
         part.numElems = 0;   // Scalar SIR ranges use no unpacked-element selector.
         return part;
     };
-    const auto oneStep = [&](ast::ClockingSkew skew, slang::SourceLocation at) {
-        if (skew.edge != ast::EdgeKind::None ||
-            (skew.delay != nullptr && skew.delay->kind != ast::TimingControlKind::OneStepDelay))
-            unsupported(at, "clocking input skew other than #1step");
+    // A skew in ticks of the design precision, from the block's time unit
+    // and rounded as delays are; none for #1step (14.3, 14.4). Without one
+    // an input takes #1step and an output #0.
+    const auto skewOf = [&](ast::ClockingSkew skew, bool input,
+                            slang::SourceLocation at) -> std::optional<std::uint64_t> {
+        if (skew.edge != ast::EdgeKind::None) unsupported(at, "edge clocking skew");
+        if (skew.delay == nullptr) return input ? std::nullopt : std::optional<std::uint64_t>(0);
+        if (skew.delay->kind == ast::TimingControlKind::OneStepDelay) {
+            if (!input) unsupported(at, "#1step output skew");
+            return std::nullopt;
+        }
+        if (skew.delay->kind != ast::TimingControlKind::Delay)
+            unsupported(at, "this clocking skew");
+        const auto saved = b_.scale;
+        b_.scale = timeScaleOf(*block.getParentScope());
+        const auto ticks = delayTicks(skew.delay->as<ast::DelayControl>().expr, at);
+        b_.scale = saved;
+        if (!ticks) unsupported(at, "clocking skew past the largest time");
+        return ticks;
     };
     const ast::TimingControl* timing = &block.getEvent();
     if (timing->kind == ast::TimingControlKind::EventList) {
@@ -78,13 +99,138 @@ void Lowerer::lowerClocking(const ast::ClockingBlockSymbol& block) {
     }
     for (const auto& member : block.members()) {
         const auto& var = member.as<ast::ClockVarSymbol>();
-        oneStep(var.inputSkew.hasValue() ? var.inputSkew : block.getDefaultInputSkew(),
-                var.location);
         const auto* source = var.getInitializer();
-        if (source == nullptr) unsupported(var.location, "clocking input without a source");
-        result.inputs.push_back({range(*source), slots_.at(&var)});
+        if (source == nullptr) unsupported(var.location, "clockvar without a signal");
+        const auto sl = var.location;
+        if (var.direction == ast::ArgumentDirection::In ||
+            var.direction == ast::ArgumentDirection::InOut)
+            result.inputs.push_back(
+                {range(*source), slots_.at(&var),
+                 skewOf(var.inputSkew.hasValue() ? var.inputSkew : block.getDefaultInputSkew(),
+                        true, sl)});
+        if (var.direction != ast::ArgumentDirection::Out &&
+            var.direction != ast::ArgumentDirection::InOut)
+            continue;
+        // An output always has a skew: none written is #0.
+        const auto skew =
+            skewOf(var.outputSkew.hasValue() ? var.outputSkew : block.getDefaultOutputSkew(), false,
+                   sl)
+                .value_or(0);
+        auto target = range(*source);
+        if (design_.slot(target.slot).kind == sir::SlotKind::Var) {
+            result.outputs.push_back({target, skew, loc(sl)});
+            continue;
+        }
+        // A net is driven, with strength (strong0, strong1), from a private
+        // variable of the block that is all z until the first update
+        // (14.16).
+        const auto width = target.width == 0 ? design_.slot(target.slot).type.width : target.width;
+        sir::Slot drive;
+        drive.name = block.getHierarchicalPath() + "." + std::string(var.name) + ".$drive";
+        drive.type = sir::u4(width);
+        drive.instance = instance_;
+        const auto implicit = sir::SlotId{static_cast<std::uint32_t>(design_.slots.size())};
+        design_.slots.push_back(std::move(drive));
+        ensureStaticInit(block, sl);
+        Body saved = std::move(b_);
+        b_ = std::move(staticBody_[instance_]);
+        std::vector<std::uint64_t> zeros((width + 63) / 64, 0), ones((width + 63) / 64, 0);
+        for (std::uint32_t bit = 0; bit < width; ++bit)
+            ones[bit / 64] |= std::uint64_t{1} << (bit % 64);
+        emitVoid(sir::Op::Store,
+                 {sir::Operand::slot(implicit), constantWords(sir::u4(width), zeros, ones).op}, sl);
+        noteWrite({implicit, 0, 0, 0, 0});
+        staticBody_[instance_] = std::move(b_);
+        b_ = std::move(saved);
+        clockingNetDriver(block, *source, implicit, width, sl);
+        result.outputs.push_back({{implicit, 0, 0, 0, 0}, skew, loc(sl)});
     }
     design_.clockingBlocks.push_back(std::move(result));
+}
+
+const ast::ClockVarSymbol* Lowerer::drivenClockvar(const ast::Expression& e) {
+    const ast::Expression* x = &e;
+    while (true) {
+        if (x->kind == ast::ExpressionKind::ElementSelect)
+            x = &x->as<ast::ElementSelectExpression>().value();
+        else if (x->kind == ast::ExpressionKind::RangeSelect)
+            x = &x->as<ast::RangeSelectExpression>().value();
+        else if (x->kind == ast::ExpressionKind::MemberAccess)
+            x = &x->as<ast::MemberAccessExpression>().value();
+        else
+            break;
+    }
+    const auto* symbol = x->getSymbolReference();
+    if (symbol == nullptr || symbol->kind != ast::SymbolKind::ClockVar) return nullptr;
+    return &symbol->as<ast::ClockVarSymbol>();
+}
+
+Val Lowerer::lowerClockingDrive(const ast::AssignmentExpression& a,
+                                const ast::ClockVarSymbol& var) {
+    // The right side, the selects and the cycle count are evaluated when
+    // the drive executes; the kernel decides when it matures and updates
+    // the output (14.16; SCHEDULER_SPEC, "Approved clocking blocks
+    // (2026-12-05)").
+    const slang::SourceLocation sl = a.sourceRange.start();
+    const auto found = clockingOutputs_.find(&var);
+    if (found == clockingOutputs_.end() || !a.isNonBlocking() || a.isCompound())
+        unsupported(sl, "this write of a clockvar");
+    const auto [event, output] = found->second;
+    const Place p = placeOf(a.left(), sl);
+    if (p.home != Place::Home::Slot || p.slot != slots_.at(&var) || p.windowWidth != 0 ||
+        (p.kind != Place::Kind::Slot && p.kind != Place::Kind::Bits))
+        unsupported(sl, "this select of a clockvar");
+    const Val value = coerce(lowerExpr(a.right()), p.type, sl);
+    Val cycles = constant(sir::u2(64), 0);
+    if (a.timingControl != nullptr) {
+        if (a.timingControl->kind != ast::TimingControlKind::CycleDelay)
+            unsupported(sl, "this timing control on a synchronous drive");
+        const auto& count = a.timingControl->as<ast::CycleDelayControl>().expr;
+        const Val n = lowerExpr(count);
+        if (!sir::isIntegral(n.type)) unsupported(sl, "cycle count of this type");
+        // A constant count that is known and not below zero needs no check.
+        const auto known = constantValue(count);
+        const bool fine = known && known->isInteger() && !known->integer().hasUnknown() &&
+                          !(known->integer().isSigned() && known->integer().isNegative());
+        // A count with x or z bits, or below zero, ends the run (B7).
+        std::optional<Val> bad;
+        if (!fine && sir::isFourState(n.type)) {
+            const Val unknown = emit(sir::Op::Syscall, sir::s2(32),
+                                     {sir::Operand::str("$countbits"), n.op,
+                                      constant(sir::u4(1), 0, 1).op, constant(sir::u4(1), 1, 1).op},
+                                     sl);
+            bad = emit(sir::Op::Ne, sir::u2(1), {unknown.op, constant(sir::s2(32), 0).op}, sl);
+        }
+        if (!fine && sir::isSigned(n.type)) {
+            // The comparison is in the count's domain; an x result needs no
+            // care, as the test above has already caught its x or z bits.
+            const bool four = sir::isFourState(n.type);
+            Val negative = emit(sir::Op::Lt, four ? sir::u4(1) : sir::u2(1),
+                                {n.op, constant(n.type, 0).op}, sl);
+            if (four) negative = coerce(negative, sir::u2(1), sl);
+            bad = bad ? emit(sir::Op::Or, sir::u2(1), {bad->op, negative.op}, sl) : negative;
+        }
+        if (bad) {
+            const auto error = newBlock(), fine = newBlock();
+            terminate(sir::Op::BrIf,
+                      {bad->op, sir::Operand::block(error), sir::Operand::block(fine)}, sl);
+            setBlock(error);
+            emitVoid(sir::Op::DesignError,
+                     {sir::Operand::str("cycle count of a synchronous drive has x or z bits or "
+                                        "is below zero")},
+                     sl);
+            jump(fine, sl);
+            setBlock(fine);
+        }
+        cycles = coerce(n, sir::u2(64), sl);
+    }
+    std::vector<sir::Operand> ops{sir::Operand::slot(event), constant(sir::u2(32), output).op,
+                                  value.op, cycles.op};
+    if (p.kind == Place::Kind::Bits)
+        ops.push_back(p.pos ? p.pos->op
+                            : constant(sir::s2(64), static_cast<std::uint64_t>(p.lsb)).op);
+    emitVoid(sir::Op::ClockingDrive, std::move(ops), sl);
+    return value;
 }
 
 std::optional<sir::SlotId> Lowerer::clockingEvent(const ast::Expression& expr) const {

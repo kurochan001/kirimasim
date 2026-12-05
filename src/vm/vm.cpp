@@ -987,19 +987,29 @@ public:
             ended(f);
             sched_.ended(f.kernelId);
         }
+        clockingOfEvent_.assign(d_.slots.size(), UINT32_MAX);
         for (const auto& block : d_.clockingBlocks) {
+            clockingOfEvent_[block.event.index()] =
+                static_cast<std::uint32_t>(&block - d_.clockingBlocks.data());
             const auto& c = block.clock;
             kernel::WaitItem clock{{kernelSlot(c.slot), c.firstElem, c.numElems, c.lsb, c.width},
                                    static_cast<kernel::Edge>(block.edge)};
             std::vector<kernel::ClockingInput> inputs;
             for (const auto& in : block.inputs) {
                 const auto& s = in.source;
-                inputs.push_back(
-                    {{kernelSlot(s.slot), s.firstElem, s.lsb, s.width}, {kernelSlot(in.target)}});
+                inputs.push_back({{kernelSlot(s.slot), s.firstElem, s.lsb, s.width},
+                                  {kernelSlot(in.target)},
+                                  in.skew});
+            }
+            std::vector<kernel::ClockingOutput> outputs;
+            for (const auto& out : block.outputs) {
+                const auto& t = out.target;
+                outputs.push_back({{kernelSlot(t.slot), t.firstElem, t.lsb, t.width}, out.skew});
             }
             const auto event = kernel::EventId{
                 static_cast<std::uint32_t>(*store_.element(kernelSlot(block.event), 0) - 1)};
-            if (sched_.addClockingBlock(clock, event, inputs) != kernel::ClockingError::None)
+            if (sched_.addClockingBlock(clock, event, inputs, outputs) !=
+                kernel::ClockingError::None)
                 return {sched_.ending() ? sched_.reason() : kernel::EndReason::Internal,
                         "clocking block registration failed"};
         }
@@ -1923,6 +1933,8 @@ private:
     using Layout = detail::FrameLayout;
     std::vector<Layout> layouts_;              ///< By body.
     std::vector<kernel::SlotId> kernelSlots_;  ///< By SIR slot: the store's number.
+    /// By SIR slot: the clocking block whose event it is (clocking.drive).
+    std::vector<std::uint32_t> clockingOfEvent_;
     std::vector<kernel::UdpTable> udpTables_;  ///< By type-table row.
     /// The initialization generator of each row of the instance table
     /// (SYSTEM_TASKS.md 13.2).
@@ -6311,6 +6323,37 @@ private:
                         // SIR_SPEC.md 5.10: the run ends as at other design errors.
                         designError(f, in, std::string(ops[0].text));
                         return Exit::Error;
+                    case Op::ClockingDrive: {
+                        // SIR_SPEC.md 5.13: the kernel decides when the
+                        // drive matures and updates the output.
+                        std::vector<W4> bits = chunks(ops[2]);
+                        std::int64_t width = typeOf(ops[2]).width;
+                        std::int64_t position = 0;
+                        if (ops.size() == 5) {
+                            const auto pos = indexOf(ops[4]);
+                            if (!pos) break;  // An x or z position writes nothing.
+                            position = *pos;
+                        }
+                        if (position < 0) {
+                            // Only the bits from the output's bit 0 on.
+                            if (-position >= width) break;
+                            std::vector<W4> rest(
+                                kernel::wide::chunks(static_cast<std::uint32_t>(width + position)));
+                            kernel::wide::bits(
+                                rest.data(), static_cast<std::uint32_t>(width + position),
+                                bits.data(), static_cast<std::uint32_t>(width), -position);
+                            bits = std::move(rest);
+                            width += position;
+                            position = 0;
+                        }
+                        if (position > UINT32_MAX) break;
+                        static_cast<void>(sched_.driveClocking(
+                            clockingOfEvent_[ops[0].id],
+                            static_cast<std::uint32_t>(value(ops[1]).a),
+                            static_cast<std::uint32_t>(position), static_cast<std::uint32_t>(width),
+                            bits, value(ops[3]).a));
+                        break;
+                    }
                     case Op::SemaphoreNew:
                     case Op::SemaphorePut:
                     case Op::SemaphoreTryget:

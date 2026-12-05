@@ -350,8 +350,9 @@ Accellera UVM 2020.3.1 を使う場合は、DPI を有効にして UVM のソー
 
 対応する並行処理には`fork`・`join`・`join_any`・`join_none`、`wait fork`、`disable fork`、
 名前付きイベント、対応する名前付きblock/taskのdisableがあります。静的な整数記憶域を使う
-対象では、既定または明示した`#1step`と`@(cb)`を持つ入力専用clocking blockを実装しています。
-ほかのスキューとoutput/inoutのclockvarは未対応です。
+クロッキングブロックでは、`@(cb)`、`#1step`・`#0`・`#d`のスキューを持つ入力、`#d`のスキューを持つ
+出力とinout、代入内の`##n`を持つ変数とネットへの同期駆動を実装しています（SCHEDULER_SPEC
+「承認済みのクロッキングブロック」）。エッジのスキューと出力の`#1step`スキューは未対応です。
 
 [名前付きforkのdisable](notes/named-fork-disable-execution.ja.md)は、親がscopeや呼び出しを抜けた後の子孫も対象にします。
 [always_ffの式のイベント](notes/always-ff-expression-execution.ja.md)は整数の型付きwatchと任意のiffを使い、

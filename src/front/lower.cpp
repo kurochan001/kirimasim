@@ -2989,6 +2989,21 @@ void Lowerer::lowerCont(const std::string& name, slang::SourceLocation sl,
     triggerOnReads(sl);
 }
 
+void Lowerer::clockingNetDriver(const ast::ClockingBlockSymbol& block,
+                                const ast::Expression& target, sir::SlotId implicit,
+                                std::uint32_t width, slang::SourceLocation sl) {
+    lowerCont(
+        block.getHierarchicalPath() + ".$drive", sl, block,
+        [&] {
+            const Val value =
+                emit(sir::Op::Load, sir::u4(width), {sir::Operand::slot(implicit)}, sl);
+            noteRead({implicit, 0, 0, 0, 0});
+            const Place p = placeOf(target, sl);
+            storePlace(p, coerce(value, p.type, sl), false, sl);
+        },
+        {6, 6}, nullptr);
+}
+
 void Lowerer::triggerOnReads(slang::SourceLocation sl) {
     implicitLocations_[b_.proc] = sl;
     for (sir::SlotRange r : b_.reads) {

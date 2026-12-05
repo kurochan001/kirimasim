@@ -255,6 +255,110 @@ s::Design clockingDesign() {
     d.clockingBlocks.push_back(block);
     return d;
 }
+// Synchronous drives in the kernel (SCHEDULER_SPEC, "Approved clocking
+// blocks (2026-12-05)"): maturity at event k + n when coincident and at
+// k + max(n, 1) otherwise, the update in Re-NBA at the event's time plus
+// the skew, and drives due together merged in execution order.
+struct DriveRig {
+    k::Context c;
+    k::SlotId clock, v, w;
+    k::EventId event;
+    k::ProcessId clocker, driver, checker;
+    unsigned clockPhase = 0, drivePhase = 0, checkPhase = 0;
+    std::vector<std::pair<std::uint64_t, std::uint64_t>> seen;  // (time, v | w << 8)
+    DriveRig()
+        : clock(c.store().add(k::Domain::Two, 1, 1, k::Init::Zero)),
+          v(c.store().add(k::Domain::Four, 8, 1, k::Init::Zero)),
+          w(c.store().add(k::Domain::Four, 8, 1, k::Init::Zero)), event(c.scheduler().addEvent()) {
+        clocker = c.scheduler().addProcess(tick, this, k::Group::Active);
+        driver = c.scheduler().addProcess(drive, this, k::Group::Active);
+        checker = c.scheduler().addProcess(check, this, k::Group::Active);
+    }
+    k::ClockingError drive(std::uint32_t output, std::uint32_t position, std::uint32_t width,
+                           std::uint64_t value, std::uint64_t cycles) {
+        const std::array<k::W4, 1> word{k::W4{value, 0}};
+        return c.scheduler().driveClocking(0, output, position, width, word, cycles);
+    }
+    // The clock rises at 10, 30 and 50.
+    static kirima_status tick(kirima_context*, void* raw) {
+        auto& r = *static_cast<DriveRig*>(raw);
+        if (r.clockPhase == 6) return KIRIMA_DONE;
+        const std::uint64_t level = r.clockPhase % 2;
+        r.c.scheduler().write({r.clock}, &level);
+        ++r.clockPhase;
+        r.c.scheduler().waitDelay(r.clocker, 10);
+        return KIRIMA_WAITING;
+    }
+    static kirima_status drive(kirima_context*, void* raw) {
+        auto& r = *static_cast<DriveRig*>(raw);
+        switch (r.drivePhase++) {
+            case 0: break;  // Start: wait for the first event.
+            case 1:         // 10, event 1: due now (12) and at event 2 (32).
+                EXPECT_EQ(r.drive(0, 0, 8, 0xa1, 0), k::ClockingError::None);
+                EXPECT_EQ(r.drive(0, 0, 8, 0x5c, 1), k::ClockingError::None);
+                break;
+            case 2:  // 30, event 2: two parts and a whole value, due at event 3 (52).
+                EXPECT_EQ(r.drive(0, 0, 4, 0x3, 1), k::ClockingError::None);
+                EXPECT_EQ(r.drive(0, 4, 4, 0x7, 1), k::ClockingError::None);
+                EXPECT_EQ(r.drive(0, 2, 8, 0xff, 1), k::ClockingError::None);  // Bits 7:2 only.
+                r.c.scheduler().waitDelay(r.driver, 10);
+                return KIRIMA_WAITING;
+            case 3:  // 40, no event in this time step: ##0 waits for event 3 (50).
+                EXPECT_EQ(r.drive(1, 0, 8, 0x11, 0), k::ClockingError::None);
+                EXPECT_EQ(r.drive(1, 8, 1, 1, 0), k::ClockingError::None);  // Past the output.
+                return KIRIMA_DONE;
+            default: return KIRIMA_DONE;
+        }
+        r.c.scheduler().waitNamed(r.driver, r.event);
+        return KIRIMA_WAITING;
+    }
+    // Reads v and w at 11, 13, 31, 33, 49, 51 and 53.
+    static kirima_status check(kirima_context*, void* raw) {
+        auto& r = *static_cast<DriveRig*>(raw);
+        static constexpr std::array<std::uint64_t, 8> at{11, 13, 31, 33, 49, 51, 53, 0};
+        if (r.checkPhase != 0) {
+            const auto now = r.c.scheduler().time();
+            r.seen.emplace_back(now,
+                                *r.c.store().element(r.v, 0) | (*r.c.store().element(r.w, 0) << 8));
+        }
+        if (at[r.checkPhase] == 0) return KIRIMA_DONE;
+        const auto now = r.c.scheduler().time();
+        r.c.scheduler().waitDelay(r.checker, at[r.checkPhase++] - now);
+        return KIRIMA_WAITING;
+    }
+};
+TEST(ClockingDrive, MaturityMergingAndSkew) {
+    DriveRig r;
+    const std::array outputs{k::ClockingOutput{{r.v}, 2}, k::ClockingOutput{{r.w}, 0}};
+    ASSERT_EQ(r.c.scheduler().addClockingBlock({{r.clock}, k::Edge::Pos}, r.event, {}, outputs),
+              k::ClockingError::None);
+    r.c.scheduler().start(r.clocker);
+    r.c.scheduler().start(r.driver);
+    r.c.scheduler().start(r.checker);
+    r.c.scheduler().run();
+    // 0x73 merged with 0xff on bits 7:2 gives 0xff with bits 1:0 = 11.
+    const std::vector<std::pair<std::uint64_t, std::uint64_t>> want{
+        {11, 0},    {13, 0xa1},          {31, 0xa1},         {33, 0x5c},
+        {49, 0x5c}, {51, 0x5c | 0x1100}, {53, 0xff | 0x1100}};
+    EXPECT_EQ(r.seen, want);
+}
+TEST(ClockingDrive, InvalidDrivesChangeNothing) {
+    DriveRig r;
+    const std::array outputs{k::ClockingOutput{{r.v}, 0}};
+    ASSERT_EQ(r.c.scheduler().addClockingBlock({{r.clock}, k::Edge::Pos}, r.event, {}, outputs),
+              k::ClockingError::None);
+    const std::array<k::W4, 1> word{k::W4{1, 0}};
+    auto& sched = r.c.scheduler();
+    EXPECT_EQ(sched.driveClocking(1, 0, 0, 8, word, 0), k::ClockingError::Invalid);
+    EXPECT_EQ(sched.driveClocking(0, 1, 0, 8, word, 0), k::ClockingError::Invalid);
+    EXPECT_EQ(sched.driveClocking(0, 0, 0, 0, word, 0), k::ClockingError::Invalid);
+    EXPECT_EQ(sched.driveClocking(0, 0, 0, 65, word, 0), k::ClockingError::Invalid);
+    // An output that is not static integral variable storage is refused.
+    const auto clockEvent = sched.addEvent();
+    const std::array clockTarget{k::ClockingOutput{{r.clock}, 0}};
+    EXPECT_EQ(sched.addClockingBlock({{r.clock}, k::Edge::Pos}, clockEvent, {}, clockTarget),
+              k::ClockingError::Invalid);
+}
 TEST(ClockingSir, VerifiesBoundsTypesOwnershipAndReadOnlyDestinations) {
     auto good = clockingDesign();
     good.slots.push_back({"top.alternate", s::s4(32)});

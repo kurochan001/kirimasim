@@ -14,7 +14,8 @@
 namespace kirimasim::kernel {
 
 ClockingError Scheduler::addClockingBlock(WaitItem clock, EventId event,
-                                          std::span<const ClockingInput> inputs) noexcept {
+                                          std::span<const ClockingInput> inputs,
+                                          std::span<const ClockingOutput> outputs) noexcept {
     // Registration belongs to setup, after static initialization, before run.
     const auto valid = [&](SlotBits at) {
         if (at.slot.index() >= store_.size()) return false;
@@ -72,15 +73,37 @@ ClockingError Scheduler::addClockingBlock(WaitItem clock, EventId event,
                 return ClockingError::Invalid;
         }
     }
+    // An output is a whole static variable or a part of one that no input,
+    // clock or sample writes or reads as its clockvar.
+    for (const auto& out : outputs) {
+        const auto& at = out.target;
+        if (!valid(at) || at.elem != 0 || store_.layout(at.slot).elements != 1 ||
+            at.slot == part.slot)
+            return ClockingError::Invalid;
+        for (const auto& in : inputs)
+            if (in.target.slot == at.slot) return ClockingError::Invalid;
+        for (const auto& block : clocking_)
+            for (const auto& other : block.inputs)
+                if (other.at.target.slot == at.slot) return ClockingError::Invalid;
+        for (const auto& row : sampled_)
+            if (row.current == at.slot || (row.history && row.history->holds(at.slot)))
+                return ClockingError::Invalid;
+    }
     try {
         auto* memory = ctx_.heap().memoryResource();
-        ClockingState state{clock, event, std::pmr::vector<ClockingState::Input>(memory)};
+        ClockingState state{
+            clock, event, std::pmr::vector<ClockingState::Input>(memory),
+            std::pmr::vector<ClockingOutput>(outputs.begin(), outputs.end(), memory)};
         state.inputs.reserve(inputs.size());
         for (const auto& in : inputs) {
             std::pmr::vector<std::uint64_t> sample(memory);
             const auto stride = store_.layout(in.source.slot).domain == Domain::Four ? 2U : 1U;
             sample.resize(std::size_t{wordsFor(widthOf(in.source))} * stride);
-            state.inputs.push_back({in, std::move(sample)});
+            ClockingState::Input input{
+                in, std::move(sample), std::pmr::vector<std::uint64_t>(memory),
+                std::pmr::vector<std::pair<std::uint64_t, std::pmr::vector<std::uint64_t>>>(
+                    memory)};
+            state.inputs.push_back(std::move(input));
         }
         // Only the final move publishes registration; failures leave no watcher.
         clocking_.push_back(std::move(state));
@@ -263,16 +286,49 @@ void Scheduler::sampleClocking() noexcept {
     if (clocking_.empty() || (clockingSampled_ && clockingSampleTime_ == time_)) return;
     clockingSampled_ = true;
     clockingSampleTime_ = time_;
-    for (auto& block : clocking_)
-        for (auto& in : block.inputs) {
-            const auto& src = in.at.source;
-            const auto& l = store_.layout(src.slot);
-            const auto width = src.width == 0 ? l.width : src.width;
-            const unsigned stride = l.domain == Domain::Four ? 2U : 1U;
-            for (unsigned plane = 0; plane < stride; ++plane)
-                copyBits(in.sample.data() + plane, stride, 0,
-                         store_.element(src.slot, src.elem) + plane, stride, src.lsb, width);
-        }
+    try {
+        for (auto& block : clocking_)
+            for (auto& in : block.inputs) {
+                const auto& src = in.at.source;
+                const auto& l = store_.layout(src.slot);
+                const auto width = src.width == 0 ? l.width : src.width;
+                const unsigned stride = l.domain == Domain::Four ? 2U : 1U;
+                for (unsigned plane = 0; plane < stride; ++plane)
+                    copyBits(in.sample.data() + plane, stride, 0,
+                             store_.element(src.slot, src.elem) + plane, stride, src.lsb, width);
+                const auto d = in.at.skew.value_or(0);  // None: #1step.
+                if (d == 0) continue;
+                // An input of d ticks: before the first time slot the
+                // sample is the value after static initialization, and
+                // afterwards the value at the end of the previous time step
+                // (SCHEDULER_SPEC, "Approved clocking blocks (2026-12-05)").
+                if (!clockingSlotSeen_) {
+                    in.initial.assign(in.sample.begin(), in.sample.end());
+                    continue;
+                }
+                const auto& latest = in.history.empty() ? in.initial : in.history.back().second;
+                if (!std::ranges::equal(latest, in.sample))
+                    in.history.emplace_back(
+                        clockingLastSlot_,
+                        std::pmr::vector<std::uint64_t>(in.sample.begin(), in.sample.end(),
+                                                        ctx_.heap().memoryResource()));
+                // Events from now on look back to time_ - d at the earliest.
+                if (time_ >= d) {
+                    std::size_t keep = 0;
+                    while (keep + 1 < in.history.size() && in.history[keep + 1].first <= time_ - d)
+                        ++keep;
+                    if (keep > 0 && in.history[keep].first <= time_ - d)
+                        in.history.erase(in.history.begin(),
+                                         in.history.begin() + static_cast<std::ptrdiff_t>(keep));
+                }
+            }
+    } catch (const std::bad_alloc&) {
+        outOfMemory();
+    } catch (const std::length_error&) {
+        resourceLimit();
+    }
+    clockingSlotSeen_ = true;
+    clockingLastSlot_ = time_;
 }
 
 void Scheduler::publishClocking(std::uint32_t id) noexcept {
@@ -286,18 +342,153 @@ void Scheduler::publishClocking(std::uint32_t id) noexcept {
     };
     try {
         ensureSlotTables();
+        auto& block = clocking_[id];
+        // The event is counted when it is published (SCHEDULER_SPEC,
+        // "Approved clocking blocks (2026-12-05)").
+        ++block.count;
+        block.last = time_;
         std::pmr::vector<LateChange> notices(ctx_.heap().memoryResource());
-        notices.reserve(clocking_[id].inputs.size());
+        notices.reserve(block.inputs.size());
         // Prepare every notification before any destination changes.
-        for (const auto& in : clocking_[id].inputs)
+        for (auto& in : block.inputs) {
+            if (in.at.skew && *in.at.skew == 0) {
+                // #0: the value of the source now.
+                const auto& src = in.at.source;
+                const auto& l = store_.layout(src.slot);
+                const auto width = src.width == 0 ? l.width : src.width;
+                const unsigned stride = l.domain == Domain::Four ? 2U : 1U;
+                for (unsigned plane = 0; plane < stride; ++plane)
+                    copyBits(in.sample.data() + plane, stride, 0,
+                             store_.element(src.slot, src.elem) + plane, stride, src.lsb, width);
+            } else if (in.at.skew) {
+                // #d: the value at the end of the latest time step at or
+                // before d ticks ago, or after static initialization.
+                const auto d = *in.at.skew;
+                const std::pmr::vector<std::uint64_t>* value = &in.initial;
+                if (time_ >= d)
+                    for (const auto& [when, words] : in.history)
+                        if (when <= time_ - d) value = &words;
+                if (value->size() == in.sample.size()) std::ranges::copy(*value, in.sample.begin());
+            }
             prepareSampleChange(notices, in.at.target.slot, in.sample);
-        publishSampleChanges(notices, clocking_[id].inputs.size());
-        if (!ending_) trigger(clocking_[id].event);
+        }
+        publishSampleChanges(notices, block.inputs.size());
+        // Drives that mature at this event, in the order they executed.
+        for (auto& pending : clockingPending_)
+            if (pending.block == id && pending.matures == block.count) {
+                matureClocking(pending.block, pending.output, std::move(pending.bits));
+                pending.block = UINT32_MAX;
+            }
+        std::erase_if(clockingPending_,
+                      [](const ClockingPending& p) { return p.block == UINT32_MAX; });
+        if (!ending_) trigger(block.event);
         return;
     } catch (const std::bad_alloc&) {
         limited();
     } catch (const std::length_error&) {
         limited();
+    }
+}
+
+ClockingError Scheduler::driveClocking(std::uint32_t block, std::uint32_t output,
+                                       std::uint32_t position, std::uint32_t width,
+                                       std::span<const W4> value, std::uint64_t cycles) noexcept {
+    if (block >= clocking_.size() || output >= clocking_[block].outputs.size() || width == 0 ||
+        value.size() < wordsFor(width))
+        return ClockingError::Invalid;
+    auto& b = clocking_[block];
+    const auto& target = b.outputs[output].target;
+    const auto& l = store_.layout(target.slot);
+    const auto bits = target.width == 0 ? l.width : target.width;
+    // Bits past the output are dropped, as for a write of a select.
+    if (position >= bits) return ClockingError::None;
+    width = std::min(width, bits - position);
+    try {
+        const unsigned stride = l.domain == Domain::Four ? 2U : 1U;
+        ClockingBits drive{++clockingOrder_, position, width,
+                           std::pmr::vector<std::uint64_t>(std::size_t{wordsFor(width)} * stride,
+                                                           ctx_.heap().memoryResource())};
+        for (std::uint32_t w = 0; w < wordsFor(width); ++w) {
+            drive.value[std::size_t{w} * stride] = value[w].a;
+            if (stride == 2) drive.value[std::size_t{w} * 2 + 1] = value[w].b;
+        }
+        // A drive coincident with its event (the block's event has occurred
+        // in this time step) matures at event k + n, any other at event
+        // k + max(n, 1) (SCHEDULER_SPEC, "Approved clocking blocks
+        // (2026-12-05)"; IEEE 1800-2023 14.16).
+        const auto k = b.count;
+        const bool coincident = k > 0 && b.last == time_;
+        const auto n = coincident ? cycles : std::max<std::uint64_t>(cycles, 1);
+        const auto matures = n > UINT64_MAX - k ? UINT64_MAX : k + n;
+        if (matures == k)
+            matureClocking(block, output, std::move(drive));
+        else
+            clockingPending_.push_back({block, output, matures, std::move(drive)});
+        return ClockingError::None;
+    } catch (const std::bad_alloc&) {
+        outOfMemory();
+    } catch (const std::length_error&) {
+        resourceLimit();
+    }
+    return ClockingError::ResourceLimit;
+}
+
+void Scheduler::matureClocking(std::uint32_t block, std::uint32_t output, ClockingBits bits) {
+    // The update comes in the Re-NBA region of this time step plus the
+    // output skew; drives of one output due in the same region merge.
+    const auto skew = clocking_[block].outputs[output].skew;
+    if (skew > UINT64_MAX - time_) {
+        overflow_ = true;
+        return;
+    }
+    const auto due = time_ + skew;
+    for (auto& u : clockingUpdates_)
+        if (u.open && u.block == block && u.output == output && u.time == due) {
+            u.drives.push_back(std::move(bits));
+            return;
+        }
+    std::uint32_t index = 0;
+    while (index < clockingUpdates_.size() && clockingUpdates_[index].open)
+        ++index;
+    if (index == clockingUpdates_.size())
+        clockingUpdates_.emplace_back(ctx_.heap().memoryResource());
+    auto& u = clockingUpdates_[index];
+    u.block = block;
+    u.output = output;
+    u.time = due;
+    u.open = true;
+    u.drives.clear();
+    u.drives.push_back(std::move(bits));
+    schedule(Region::ReNba, {Kind::ClockingDrive, Region::ReNba, index}, skew);
+}
+
+void Scheduler::applyClocking(std::uint32_t update) noexcept {
+    if (update >= clockingUpdates_.size() || !clockingUpdates_[update].open) return;
+    auto& u = clockingUpdates_[update];
+    u.open = false;
+    const auto& target = clocking_[u.block].outputs[u.output].target;
+    const auto& l = store_.layout(target.slot);
+    const auto width = target.width == 0 ? l.width : target.width;
+    const unsigned stride = l.domain == Domain::Four ? 2U : 1U;
+    try {
+        // The target's bits now, with each drive's bits over them in the
+        // order the drives executed; the target changes once (14.16.2).
+        std::pmr::vector<std::uint64_t> now(std::size_t{wordsFor(width)} * stride,
+                                            ctx_.heap().memoryResource());
+        for (unsigned plane = 0; plane < stride; ++plane)
+            copyBits(now.data() + plane, stride, 0,
+                     store_.element(target.slot, target.elem) + plane, stride, target.lsb, width);
+        std::ranges::stable_sort(u.drives, {}, &ClockingBits::order);
+        for (const auto& d : u.drives)
+            for (unsigned plane = 0; plane < stride; ++plane)
+                copyBits(now.data() + plane, stride, d.position, d.value.data() + plane, stride, 0,
+                         d.width);
+        u.drives.clear();
+        static_cast<void>(write({target.slot, target.elem, target.lsb, width}, now.data()));
+    } catch (const std::bad_alloc&) {
+        outOfMemory();
+    } catch (const std::length_error&) {
+        resourceLimit();
     }
 }
 
