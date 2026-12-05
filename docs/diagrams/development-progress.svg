@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="680" height="620" viewBox="0 0 680 620" role="img" aria-labelledby="title desc" xml:lang="en">
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="584" viewBox="0 0 680 584" role="img" aria-labelledby="title desc" xml:lang="en">
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · Development progress</title>
-  <desc id="desc">P0–P5 complete; P5 was judged complete on 2026-12-05 and released in 0.5.0. Minimal UVM checkpoints A, B and C passed, and 124 of 124 UVM short runs passed on each of macOS and Linux arm64. With DPI enabled, 57 of 61 UVM designs passed. All 60 cocotb runs per platform agreed with Icarus 13.0. The 59 CVA6 properties ran on both tiers. P6–P7 are planned. Human checks deferred to P6 or later: 0 of 145 complete.</desc>
+  <desc id="desc">P0–P5 complete; P5 was judged complete on 2026-12-05 and released in 0.5.0. Minimal UVM checkpoints A, B and C passed, and 124 of 124 UVM short runs passed on each of macOS and Linux arm64. With DPI enabled, 57 of 61 UVM designs passed. All 60 cocotb runs per platform agreed with Icarus 13.0. The 59 CVA6 properties ran on both tiers. P6–P7 are planned.</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -12,7 +12,7 @@
     .name, .phase { font-size: 17px; font-weight: 600; }
     .active { fill: #006052; }
   </style>
-  <rect x="1" y="1" width="678" height="618" rx="12" fill="#fcfdfb" stroke="#cdd8d9"/>
+  <rect x="1" y="1" width="678" height="582" rx="12" fill="#fcfdfb" stroke="#cdd8d9"/>
   <path d="M25 25v22" stroke="#007d69" stroke-width="4"/>
   <text x="38" y="47" class="title">Development progress</text>
   <text x="655" y="44" class="date" text-anchor="end">2026-12-05</text>
@@ -66,7 +66,4 @@
   <rect x="24" y="499" width="632" height="60" rx="6" fill="#e5f4ef"/>
   <text x="37" y="524" class="name active">124 / 124 UVM short runs passed on each OS</text>
   <text x="37" y="546" class="status">macOS and Linux arm64. 31 designs × 2 tiers × 2 seeds, with UVM DPI disabled.</text>
-  <rect x="24" y="573" width="632" height="30" rx="5" fill="#ecf1f2"/>
-  <text x="37" y="594" class="status">Human checks deferred to P6 or later</text>
-  <text x="643" y="595" class="phase" text-anchor="end">0 / 145</text>
 </svg>
