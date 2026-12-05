@@ -15,13 +15,16 @@ tasks it calls, and in the expressions of its immediate assertions. What
 the body of a called task reads is no part of the sensitivity, nor what
 the action blocks of its assertions read, in the block or in a function
 it calls, nor what a function called from an action block reads
-(9.2.2.2.1, 16.3; SCHEDULER_SPEC.md 6.3). always_latch has the same
-sensitivity (9.2.2.3).
+(9.2.2.2.1, 16.3; SCHEDULER_SPEC.md 6.3). A reference to a class object,
+the handle included, and a method call of one add nothing, apart from what
+the arguments of the call read (9.2.2.2.1; UNSPECIFIED_BEHAVIOR D4).
+always_latch has the same sensitivity (9.2.2.3).
 
 The axes: the block (always_comb, always_latch); where it reads v (the
 places above). Each test changes v once, after the block ran at time 0,
 and prints how many times it ran: 2 if v is in the sensitivity, 1 if
-not.
+not. The cells of class objects change the property, or the handle,
+instead of v where the place says so.
 
 The expected outputs follow from the rules above, computed below.
 """
@@ -39,9 +42,12 @@ PREFIX = "comb_sensitivity_"
 VERSION = 1
 
 F = ["function automatic logic [7:0] f(logic [7:0] x);", "  return x + v;", "endfunction"]
+CLASS = ["class C;", "  logic [7:0] v = 8'd0;",
+         "  function logic [7:0] get(logic [7:0] x);", "    return x + v;", "  endfunction",
+         "endclass"]
 # (name, the items of the module before the block, the statements of the
 # block after runs++, whether v is in the sensitivity, what the
-# description calls the place, the clauses)
+# description calls the place, the clauses[, the change at time 1])
 PLACES = [
     ("block", [], ["y = a + v;"], True, "in the block", ["9.2.2.2.1"]),
     ("function", F, ["y = f(a);"], True, "in a function it calls", ["9.2.2.2.1"]),
@@ -76,6 +82,15 @@ PLACES = [
                          "  return x;", "endfunction"],
      ["y = h(a);"], False, "in an action block of an assertion in a function it calls",
      ["9.2.2.2.1", "16.3"]),
+    ("class_property", CLASS + ["C h = new;"], ["y = a + h.v;"], False,
+     "through a class handle, and the property changes", ["9.2.2.2.1", "8.4"], "h.v = 8'd3;"),
+    ("class_handle", CLASS + ["C h = new, k = new;"], ["y = a + h.v;"], False,
+     "through a class handle, and the handle changes", ["9.2.2.2.1", "8.4"], "begin k.v = 8'd3; h = k; end"),
+    ("class_method", CLASS + ["C h = new;"], ["y = h.get(a);"], False,
+     "in a method of a class object it calls, and the property changes", ["9.2.2.2.1", "8.10"],
+     "h.v = 8'd3;"),
+    ("class_method_argument", CLASS + ["C h = new;"], ["y = h.get(v);"], True,
+     "in an argument of a method of a class object it calls", ["9.2.2.2.1", "8.10"]),
 ]
 BLOCKS = ["always_comb", "always_latch"]
 
@@ -104,12 +119,13 @@ def header(name, description, lrm):
 
 
 def case(block, place):
-    pname, items, stmts, sensitive, where, clauses = place
+    pname, items, stmts, sensitive, where, clauses = place[:6]
+    change = place[6] if len(place) > 6 else "v = 8'd3;"
     name = f"{PREFIX}{block}_{pname}"
     lines = ["module top;", "  logic [7:0] a = 8'd1, v = 8'd0, y;", "  int runs;"]
     lines += [f"  {x}" for x in items]
     lines += [f"  {block} begin", "    runs++;"] + [f"    {x}" for x in stmts] + ["  end"]
-    lines += ["  initial begin", "    #1 v = 8'd3;", "    #1 $display(\"runs=%0d\", runs);", "  end",
+    lines += ["  initial begin", f"    #1 {change}", "    #1 $display(\"runs=%0d\", runs);", "  end",
               "endmodule"]
     lrm = clauses + (["9.2.2.3"] if block == "always_latch" else [])
     description = (f"{block} reads v {where}: a change of v runs it again"

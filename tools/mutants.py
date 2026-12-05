@@ -4258,6 +4258,10 @@ MUTANTS = [
      "value.kind != sir::TypeKind::VirtualInterface &&", "true &&"),
     ("$typename: a virtual interface type starts with virtual", "src/front/type_name.cpp",
      'return "virtual " + t.toString();', "return t.toString();"),
+    # A reference to a class object adds nothing to the sensitivity of
+    # always_comb (9.2.2.2.1; suite proc/comb_sensitivity_*_class_*).
+    ("Comb sensitivity: a class handle adds nothing", "src/front/lower.cpp",
+     "if (comb && objectReference(s.type)) continue;", "if (false) continue;"),
 ]
 
 

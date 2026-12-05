@@ -1236,12 +1236,27 @@ void Lowerer::finishDesign() {
                 pending.insert(pending.end(), nested->second.begin(), nested->second.end());
         }
     }
+    // A class handle, or a container of them: a reference to class objects,
+    // which adds nothing to the implicit sensitivity of always_comb
+    // (9.2.2.2.1; UNSPECIFIED_BEHAVIOR D4).
+    const auto objectReference = [&](sir::Type type) {
+        for (std::size_t depth = 0; depth <= design_.types.size(); ++depth) {
+            if (sir::isClass(type)) return true;
+            if (!sir::isContainer(type) || type.detail.index() >= design_.types.size())
+                return false;
+            type = design_.types[type.detail.index()].value;
+        }
+        return false;
+    };
     // The implicit sensitivity: what the block reads, less what it writes
     // (9.2.2.2.1, SCHEDULER_SPEC.md 6.3).
     for (const auto& [p, procReads] : combReads_) {
         sir::Process& proc = design_.process(p);
+        const bool comb =
+            proc.kind == sir::ProcessKind::Comb || proc.kind == sir::ProcessKind::Latch;
         for (const sir::SlotRange& r : procReads) {
             const sir::Slot& s = design_.slot(r.slot);
+            if (comb && objectReference(s.type)) continue;
             // Variables declared by this block or a called function, and
             // function arguments, are not part of its sensitivity either.
             const bool privateSubroutine =
