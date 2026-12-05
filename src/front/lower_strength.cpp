@@ -120,18 +120,25 @@ void Lowerer::finishStrengthNets() {
     const auto unknown = sir::unknownAtStart(design_);
     std::map<sir::SlotId, std::uint32_t> firstNode;
     std::uint32_t component = 0;
-    // A module-path relay starts as the drivers inside its cell do, as
-    // prepareStrengthNets found them: a written destination keeps its X
-    // startup until the path first publishes (specify contract 2).
-    std::map<sir::ProcessId, Range> relayStart;
-    std::map<sir::SlotId, Range> relayTargets;
-    for (const auto& [relay, inside] : pathRelays_) {
-        // Devices alone leave the private net at z until they first
-        // evaluate; the destination is still written, so it starts at X.
-        auto start = strengthInitial_.at(inside).front();
-        if (start == Range{}) start = {-6, 6};
-        relayStart[relay] = start;
-        relayTargets[mosOutputs_.at(relay).target.slot] = start;
+    // A module-path relay starts as the drivers inside its cell do, bit by
+    // bit, as prepareStrengthNets found them: a written destination keeps
+    // its X startup until the path first publishes (specify contract 2).
+    std::map<sir::ProcessId, std::vector<Range>> relayStart;
+    std::map<sir::SlotId, std::vector<std::vector<Range>>> relayTargets;
+    for (const auto& [relay, at] : pathRelays_) {
+        auto start = strengthInitial_.at(at.inside);
+        // Devices and nested relays alone leave a bit of the private net at
+        // z until they first publish; the bit is still written, so it
+        // starts at X.
+        for (const auto& [id, output] : mosOutputs_)
+            if (output.target.slot == at.inside && start[output.target.lsb] == Range{})
+                start[output.target.lsb] = {-6, 6};
+        for (const auto& [id, inner] : pathRelays_)
+            if (inner.target == at.inside)
+                for (auto& bit : start)
+                    if (bit == Range{}) bit = {-6, 6};
+        relayTargets[at.target].push_back(start);
+        relayStart[relay] = std::move(start);
     }
     for (const auto& [net, where] : strengthNets_) {
         auto& slot = design_.slot(net);
@@ -139,15 +146,17 @@ void Lowerer::finishStrengthNets() {
         auto& initial = strengthInitial_[net];
         if (!newlyResolvedStrengthNets_.contains(net))
             initial = initialRanges(design_, net, unknown);
-        if (const auto relay = relayTargets.find(net); relay != relayTargets.end()) {
-            // The relay is one more driver of the scalar destination.
-            auto& point = initial.front();
-            if (point == Range{})
-                point = relay->second;
-            else if (relay->second != Range{})
-                point = {std::min(point.lo, relay->second.lo),
-                         std::max(point.hi, relay->second.hi)};
-        }
+        if (const auto relays = relayTargets.find(net); relays != relayTargets.end())
+            // Each relay is one more driver of each bit of the destination.
+            for (const auto& start : relays->second)
+                for (std::size_t bit = 0; bit < start.size(); ++bit) {
+                    auto& point = initial[bit];
+                    if (point == Range{})
+                        point = start[bit];
+                    else if (start[bit] != Range{})
+                        point = {std::min(point.lo, start[bit].lo),
+                                 std::max(point.hi, start[bit].hi)};
+                }
         firstNode[net] = static_cast<std::uint32_t>(design_.strengthNodes.size());
         for (std::uint32_t e = 0; e < sir::elementCount(slot); ++e)
             for (std::uint32_t bit = 0; bit < slot.type.width; ++bit) {
@@ -223,13 +232,23 @@ void Lowerer::finishStrengthNets() {
         return sir::Operand::strengthOrigin(id);
     };
     for (const auto& [id, output] : mosOutputs_) {
-        const auto start = relayStart.find(id);
-        const auto root = origin(id, output.target,
-                                 start == relayStart.end() ? Range{} : start->second, output.loc);
+        const auto root = origin(id, output.target, Range{}, output.loc);
         for (auto& block : design_.process(id).blocks)
             for (auto& in : block.instrs)
                 if (in.op == sir::Op::StrengthDrive || in.op == sir::Op::StrengthDriveDelay)
                     in.operands[0] = root;
+    }
+    // A relay's publications, in order, are its bits from the least
+    // significant, and their origins follow one another.
+    for (const auto& [id, at] : pathRelays_) {
+        const auto& start = relayStart.at(id);
+        std::uint32_t bit = 0;
+        for (auto& block : design_.process(id).blocks)
+            for (auto& in : block.instrs)
+                if (in.op == sir::Op::StrengthDrive) {
+                    in.operands[0] = origin(id, {at.target, 0, 1, bit, 1}, start[bit], at.loc);
+                    ++bit;
+                }
     }
     for (const auto& [net, where] : strengthNets_) {
         const auto found = netResolvers_.find(net);

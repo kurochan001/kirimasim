@@ -185,6 +185,12 @@ MUTANTS = [
     ('scalar module path: VPI sees committed strength publications', 'src/kernel/strength_publication.cpp', 'ctx_.vpi().watches(part.at.slot) ||', '(false && ctx_.vpi().watches(part.at.slot)) ||'),
     ('scalar module path: foreign net references cannot escape into writes', 'src/sir/verify.cpp', 'if (i == 0 && readOnlyForeignNetReference(body, in)) readOnly = true;', 'if (i == 0 && in.op == Op::RefMake) readOnly = readOnlyForeignNetReference(body, in) || true;'),
 
+    ('vector module path: => pairs bits from the right end', 'src/sir/module_path.cpp', 'bits.push_back({source(k), origin});', 'bits.push_back({source(path.source.width - 1 - k), origin});'),
+    ('vector module path: an edge is detected on the rightmost source bit alone', 'src/sir/module_path.cpp', 'if (path.edge != Edge::Any)\n', 'if (false)\n'),
+    ('vector module path: a row starts at its first destination bit', 'src/front/lower_module_path.cpp', 'row.origin = sir::StrengthOriginId{i + row.functional.lsb};', 'row.origin = sir::StrengthOriginId{i};'),
+    ('vector module path: selects count from the least significant bit', 'src/front/lower_module_path.cpp', '    return {&net, sir::SlotRange{slot, 0, 1, lsb, bits}, declaration};', '    return {&net, sir::SlotRange{slot, 0, 1, width - lsb - bits, bits}, declaration};'),
+    ('vector module path: a select that is not constant is an error', 'src/front/lower_module_path.cpp', 'return constantValue(x).has_value();', 'return true || constantValue(x).has_value();'),
+    ('vector module path: a parallel edge-sensitive path ends at one bit', 'src/front/lower_module_path.cpp', 'if (!full && path.edgeIdentifier != ast::EdgeKind::None)', 'if (false)'),
     ('state module path: X and Z LSBs enable conditions', 'src/kernel/include/kirimasim/kernel/module_path.h', 'return ((value.a | value.b) & 1U) != 0;', 'return (value.a & ~value.b & 1U) != 0;'),
     ('state module path: fallback is suppressed by any enabled condition', 'src/kernel/module_path.cpp', 'if (enabled) continue;', 'static_cast<void>(enabled);'),
     ('state module path: conditions refresh at each changed functional arrival', 'src/kernel/module_path.cpp', 'if (index != kNoModulePathCondition) modulePathConditions_[index].evaluated = false;', 'if (index != kNoModulePathCondition) static_cast<void>(index);'),
@@ -192,7 +198,7 @@ MUTANTS = [
     ('state module path: VM preserves distinct condition evaluator identities', 'src/vm/vm.cpp', 'spec.condition = path.condition.index();', 'spec.condition = path.condition == sir::kNone ? UINT32_MAX : 0U;'),
     ('state module path: condition evaluators cannot own frames or parameters', 'src/sir/module_path.cpp', '!condition.params.empty() || !condition.frame.empty() ||', '(false && !condition.params.empty()) || (false && !condition.frame.empty()) ||'),
 
-    ('state module path: source declaration identity survives port collapse', 'src/vm/vm.cpp', 'spec.sourceIdentity = path.sourceDeclaration.index();', 'spec.sourceIdentity = source.slot.index();'),
+    ('state module path: source declaration identity survives port collapse', 'src/vm/vm.cpp', 'spec.sourceIdentity = terminal(path.sourceDeclaration, path.source);', 'spec.sourceIdentity = terminal(path.source.slot, path.source);'),
 
     ('scalar module path: X departure selects latest endpoint', 'src/kernel/module_path.cpp', 'd[7] = std::max(d[0], d[3]);', 'd[7] = std::min(d[0], d[3]);'),
     ('scalar module path: latest eligible source wins', 'src/kernel/module_path.cpp', 'if (!eligible || path.time > sourceTime) {', 'if (!eligible || path.time < sourceTime) {'),
@@ -597,7 +603,7 @@ MUTANTS = [
     ('source MOS: imported sides omitted', 'src/front/lower_strength.cpp', 'make.push_back(mask);', 'static_cast<void>(mask);'),
     ('source MOS: unused side suppresses initial X', 'src/front/lower_strength.cpp', '{initialized, mask, constant(sir::u2(2), 3).op}', '{initialized, mask, constant(sir::u2(2), 0).op}'),
     ('source MOS: side validity commits at registration', 'src/front/lower_strength.cpp', '    if (!delayed)\n', '    delayed = false;\n    if (!delayed)\n'),
-    ('source MOS: new device starts X', 'src/front/lower_strength.cpp', 'start == relayStart.end() ? Range{} : start->second', 'start == relayStart.end() ? Range{-6, 6} : start->second'),
+    ('source MOS: new device starts X', 'src/front/lower_strength.cpp', 'origin(id, output.target, Range{}, output.loc)', 'origin(id, output.target, Range{-6, 6}, output.loc)'),
     ('source MOS: captured delays zero', 'src/front/lower.cpp', 'propagation.push_back(load(slot));', 'propagation.push_back((static_cast<void>(slot), constant(sir::u2(64), 0).op));'),
     ('activation VM: scoped arrays resolve the first element', 'src/vm/vm.cpp', 'return {activations_, sched_, binding.value, static_cast<std::uint32_t>(element),\n                    width};', 'return {activations_, sched_, binding.value, 0, width};'),
     ('activation VM: returned owners retain executing leases', 'src/vm/vm.cpp', 'if (auto* environment = environmentOf(id)) environment->finish();', 'if (auto* environment = environmentOf(id); environment != nullptr && false) environment->finish();'),

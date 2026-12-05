@@ -1685,9 +1685,16 @@ private:
     std::vector<PassiveConnection> passiveConnections_;
     void lowerPassive(const ast::PrimitiveInstanceSymbol&, const std::string& prefix);
     std::map<sir::ProcessId, MosOutput> mosOutputs_;
-    /// The relays of module-path destinations (P6 M1): each publishes the
-    /// private net of the drivers inside its cell.
-    std::map<sir::ProcessId, sir::SlotId> pathRelays_;
+    /// The relays of module-path destinations (P6 M1): each publishes every
+    /// bit of the private net of the drivers inside its cell (`inside`) as
+    /// one driver of that bit of `target`, the destination or, when the cell
+    /// is nested in another that delays it too, the outer private net.
+    struct PathRelay {
+        sir::SlotId inside;
+        sir::SlotId target;
+        sir::SourceLoc loc;
+    };
+    std::map<sir::ProcessId, PathRelay> pathRelays_;
     std::map<sir::SlotId, sir::SourceLoc> strengthNets_;
     std::map<sir::SlotId, sir::ProcessId> netResolvers_;
     std::set<sir::SlotId> newlyResolvedStrengthNets_;
@@ -1723,6 +1730,18 @@ private:
         auto operator<=>(const TerminalKey&) const = default;
     };
     std::optional<TerminalKey> terminalKey(const ast::Expression& e);
+    /// A terminal of a specify block in the current instance: a four-state
+    /// integral net, whole or a constant select of a simple vector (30.4.2,
+    /// 31.8). `bits` are the bits it names in its physical net, from the
+    /// least significant, which is the rightmost as written; `declaration`
+    /// is its local declaration (modulePathDeclaration). `what` names the
+    /// terminal in the reports of unsupported forms.
+    struct SpecifyTerminal {
+        const ast::NetSymbol* net = nullptr;
+        sir::SlotRange bits;
+        sir::SlotId declaration;
+    };
+    SpecifyTerminal specifyTerminal(const ast::Expression& e, std::string_view what);
     /// The delayed signal of each copy made so far, and its original.
     std::map<TerminalKey, TerminalKey> delayedCopies_;
     /// The delayed signals of $setuphold and $recrem as zero-delay copies

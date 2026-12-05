@@ -12,7 +12,10 @@ where the kernel keeps state between events.
 
 The model of one destination bit:
 - each source has timed changes; a path records the time of its source's
-  latest change, and whether that change matched the path's edge;
+  latest change, and whether that change matched the path's edge. A path
+  from a vector source (a list of bit names, the rightmost first) counts a
+  change of any of its bits, and an edge-sensitive one only the changes of
+  its rightmost bit (30.4.3, 30.5.3);
 - the functional value is a function of the sources; it arrives when they
   change (no distributed delay);
 - when the functional value changes, the eligible paths whose source changed
@@ -84,9 +87,11 @@ def run(initial, changes, function, paths, start='x'):
     """The published changes of one destination bit, as (time, value) pairs.
 
     initial: the sources' values at time 0, a dict of name to '0', '1', 'x'
-    or 'z'. changes: (time, name, value) with distinct times that differ from
-    every deadline. function: the functional value from a dict of source
-    values. paths: dicts with 'source', 'edge' and 'delays' (a table()).
+    or 'z'. changes: (time, name, value); the changes at one time are one
+    event that changes those sources together, as one assignment to a
+    vector does, and no time meets a deadline. function: the functional value from a dict of source
+    values. paths: dicts with 'source' (a name, or a list of bit names from
+    the rightmost), 'edge' and 'delays' (a table()).
     start: the destination before its first publication (contract 2).
     """
     values = dict(initial)
@@ -128,17 +133,22 @@ def run(initial, changes, function, paths, start='x'):
     functional = function(values)
     drive(0, functional)
     settle(0)
+    events = {}
     for time, name, value in sorted(changes):
+        events.setdefault(time, []).append((name, value))
+    for time, event in sorted(events.items()):
         settle(time - 1)
         if pending is not None and pending[1] == time:
             raise ValueError(f'a change at {time} meets a deadline')
-        before = values[name]
-        if before == value:
-            continue
-        values[name] = value
-        for i, path in enumerate(paths):
-            if path['source'] == name:
-                clocks[i] = (time, matches(path['edge'], before + value))
+        for name, value in event:
+            before = values[name]
+            if before == value:
+                continue
+            values[name] = value
+            for i, path in enumerate(paths):
+                bits = path['source'] if isinstance(path['source'], list) else [path['source']]
+                if name in (bits if path['edge'] == 'any' else bits[:1]):
+                    clocks[i] = (time, matches(path['edge'], before + value))
         now = function(values)
         if now != functional:
             functional = now

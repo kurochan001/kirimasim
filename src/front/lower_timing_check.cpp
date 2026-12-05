@@ -79,46 +79,10 @@ void Lowerer::lowerTimingCheck(const ast::SystemTimingCheckSymbol& check, sir::I
     const bool single = kind == Kind::Width || kind == Kind::Period;
 
     // A terminal: a net of the instance, whole or a constant select of a
-    // one-dimensional packed vector (31.8). Its local declaration is kept
-    // as module paths keep theirs.
+    // one-dimensional packed vector (31.8), as module paths read theirs.
     const auto terminal = [&](const ast::Expression& expr) {
-        const auto at = expr.sourceRange.start();
-        const auto key = terminalKey(expr);
-        if (!key || key->symbol->kind != ast::SymbolKind::Net)
-            unsupported(at, "timing-check terminal other than a net or a constant select of one");
-        const auto& net = key->symbol->as<ast::NetSymbol>();
-        const auto& type = net.getType();
-        if (!type.isIntegral() || !type.isFourState())
-            unsupported(at, "timing-check terminal that is not a four-state integral net");
-        if (!slots_.contains(&net) || declaringInstance(net) != instance_)
-            unsupported(at, "timing-check terminal outside its module");
-        const auto declaration = modulePathDeclaration(net);
-        const auto slot = sir::physicalSlot(design_, declaration);
-        const auto width = static_cast<std::uint32_t>(type.getBitWidth());
-        std::uint32_t lsb = 0, bits = width;
-        if (key->kind != 0) {
-            if (!type.isPredefinedInteger() && !type.isSimpleBitVector())
-                unsupported(at, "select of a timing-check terminal that is not a simple vector");
-            const auto range = type.getFixedRange();
-            std::int64_t low = key->left, high = key->right;
-            if (key->kind == 1) {
-                high = low;
-            } else if (key->kind == 3) {
-                high = key->left + key->right - 1;
-            } else if (key->kind == 4) {
-                low = key->left - key->right + 1;
-                high = key->left;
-            }
-            if (low > high) std::swap(low, high);
-            if (!range.containsPoint(static_cast<std::int32_t>(low)) ||
-                !range.containsPoint(static_cast<std::int32_t>(high)))
-                unsupported(at, "select of a timing-check terminal outside its range");
-            const auto a = range.translateIndex(static_cast<std::int32_t>(low));
-            const auto b = range.translateIndex(static_cast<std::int32_t>(high));
-            lsb = static_cast<std::uint32_t>(std::min(a, b));
-            bits = static_cast<std::uint32_t>(std::max(a, b) - std::min(a, b) + 1);
-        }
-        return std::pair{sir::SlotRange{slot, 0, 1, lsb, bits}, declaration};
+        const auto found = specifyTerminal(expr, "timing-check terminal");
+        return std::pair{found.bits, found.declaration};
     };
 
     // 6.10 declares implicit nets in no argument of a timing check but a

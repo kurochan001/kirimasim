@@ -5,6 +5,7 @@
 #include "kirimasim/sir/static_condition.h"
 
 #include <algorithm>
+#include <map>
 #include <set>
 #include <tuple>
 
@@ -41,13 +42,38 @@ bool insideInstance(const Design& design, InstanceId inner, InstanceId outer) {
     return false;
 }
 
+std::vector<ModulePathBit> modulePathBits(const ModulePath& path) {
+    std::vector<ModulePathBit> bits;
+    const auto source = [&](std::uint32_t k) {
+        auto at = path.source;
+        at.lsb += k;
+        at.width = 1;
+        return at;
+    };
+    for (std::uint32_t k = 0; k < path.destination.width; ++k) {
+        const StrengthOriginId origin{path.origin.index() + k};
+        if (path.edge != Edge::Any)
+            bits.push_back({source(0), origin});
+        else if (path.connection == ModulePathConnection::Parallel)
+            bits.push_back({source(k), origin});
+        else
+            for (std::uint32_t i = 0; i < path.source.width; ++i)
+                bits.push_back({source(i), origin});
+    }
+    return bits;
+}
+
 std::vector<VerifyError> verifyModulePaths(const Design& d) {
     std::vector<VerifyError> errors;
-    std::set<std::tuple<StrengthOriginId, SlotId, std::uint32_t, std::uint32_t, Edge,
-                        ModulePathEnable, SubroutineId, SlotId, SlotId>>
+    std::set<std::tuple<StrengthOriginId, SlotId, std::uint32_t, std::uint32_t, std::uint32_t,
+                        std::uint32_t, ModulePathConnection, Edge, ModulePathEnable, SubroutineId,
+                        SlotId, SlotId>>
         seen;
+    // The terminals as written: their declarations and the bits they name.
     const auto pairKey = [](const ModulePath& p) {
-        return std::tuple{p.instance, p.origin, p.sourceDeclaration, p.destinationDeclaration};
+        return std::tuple{p.instance,         p.sourceDeclaration,      p.source.lsb,
+                          p.source.width,     p.destinationDeclaration, p.destination.lsb,
+                          p.destination.width};
     };
     for (std::size_t i = 0; i < d.subroutines.size(); ++i) {
         const auto& condition = d.subroutines[i];
@@ -126,12 +152,12 @@ std::vector<VerifyError> verifyModulePaths(const Design& d) {
                     }
         if (ready.size() != condition.blocks.size()) bad("cyclic path-condition control flow");
     }
-    const auto scalar = [&](SlotRange at) {
+    const auto terminal = [&](SlotRange at) {
         if (at.slot.index() >= d.slots.size()) return false;
         const auto& slot = d.slot(at.slot);
-        return at.numElems == 1 && at.width == 1 && at.firstElem < elementCount(slot) &&
-               at.lsb < slot.type.width && isIntegral(slot.type) && isFourState(slot.type) &&
-               slot.viewOf == kNone;
+        return at.numElems == 1 && at.width != 0 && at.firstElem < elementCount(slot) &&
+               at.lsb < slot.type.width && at.width <= slot.type.width - at.lsb &&
+               isIntegral(slot.type) && isFourState(slot.type) && slot.viewOf == kNone;
     };
     for (std::size_t i = 0; i < d.modulePaths.size(); ++i) {
         const auto& path = d.modulePaths[i];
@@ -146,8 +172,12 @@ std::vector<VerifyError> verifyModulePaths(const Design& d) {
         if (path.edge != Edge::Any && path.edge != Edge::Pos && path.edge != Edge::Neg &&
             path.edge != Edge::Both)
             bad("invalid module-path edge");
+        if (path.connection != ModulePathConnection::Parallel &&
+            path.connection != ModulePathConnection::Full)
+            bad("invalid module-path connection");
         if (!seen.emplace(path.origin, path.source.slot, path.source.firstElem, path.source.lsb,
-                          path.edge, path.enable, path.condition, path.sourceDeclaration,
+                          path.source.width, path.destination.width, path.connection, path.edge,
+                          path.enable, path.condition, path.sourceDeclaration,
                           path.destinationDeclaration)
                  .second)
             bad("duplicate module-path binding");
@@ -156,7 +186,8 @@ std::vector<VerifyError> verifyModulePaths(const Design& d) {
             const auto& local = d.slot(id);
             if (local.instance != path.instance || local.kind == SlotKind::Var ||
                 local.driverOf != kNone || local.subroutine != kNone || !isIntegral(local.type) ||
-                !isFourState(local.type))
+                !isFourState(local.type) || physical.slot.index() >= d.slots.size() ||
+                local.type.width != d.slot(physical.slot).type.width)
                 return false;
             auto root = id;
             std::size_t depth = 0;
@@ -206,10 +237,16 @@ std::vector<VerifyError> verifyModulePaths(const Design& d) {
                     bad("fallback overlaps an unconditional path");
             }
         }
-        if (!scalar(path.source) || !scalar(path.destination) || !scalar(path.functional)) {
-            bad("module path needs normalized scalar four-state terminals and functional result");
+        if (!terminal(path.source) || !terminal(path.destination) || !terminal(path.functional)) {
+            bad("module path needs four-state terminal ranges and a functional range");
             continue;
         }
+        // 30.4.5: a parallel connection pairs equal widths; 30.4.3: an
+        // edge-sensitive one has a one-bit destination.
+        if (path.connection == ModulePathConnection::Parallel &&
+            (path.source.width != path.destination.width ||
+             (path.edge != Edge::Any && path.destination.width != 1)))
+            bad("parallel module path needs equal widths, and one bit when edge-sensitive");
         const auto& source = d.slot(path.source.slot);
         const auto& destination = d.slot(path.destination.slot);
         const auto& functional = d.slot(path.functional.slot);
@@ -219,57 +256,84 @@ std::vector<VerifyError> verifyModulePaths(const Design& d) {
             destination.driverOf != kNone)
             bad("module-path destination must be a public wire or tri");
         // P6 M1 (O12): the drivers inside the cell drive a private net, and
-        // a relay publishes its resolved value as the path's origin.
+        // a relay publishes its resolved value bit by bit as the path's
+        // origins.
         if (functional.kind != SlotKind::Wire || functional.driverOf != kNone ||
             functional.type != destination.type || functional.instance != path.instance ||
             (functional.flags & kNeedsStrength) == 0 || path.functional.firstElem != 0 ||
-            path.functional.lsb != 0 || elementCount(functional) != 1 ||
+            path.functional.lsb != path.destination.lsb ||
+            path.functional.width != path.destination.width || elementCount(functional) != 1 ||
             path.functional.slot == path.destination.slot)
             bad("module path needs the private net of the drivers inside its cell");
-        if (path.origin.index() >= d.strengthOrigins.size()) {
-            bad("module-path origin out of range");
-            continue;
-        }
-        const auto& origin = d.strengthOrigins[path.origin.index()];
-        if (origin.kind != StrengthOriginKind::Process || origin.owner != path.functionalOwner ||
-            origin.owner.index() >= d.processes.size() || origin.node >= d.strengthNodes.size()) {
+        if (path.functionalOwner.index() >= d.processes.size()) {
             bad("module path needs the origin of its relay");
             continue;
         }
-        // The relay drives the destination, or, in a cell nested in another
-        // that delays the same destination, the outer cell's private net.
-        const auto& node = d.strengthNodes[origin.node];
-        if (node.target != path.destination &&
-            std::ranges::none_of(d.modulePaths, [&](const auto& outer) {
-                return outer.destination == path.destination && outer.instance != path.instance &&
-                       insideInstance(d, path.instance, outer.instance) &&
-                       node.target == outer.functional;
-            }))
-            bad("module-path destination disagrees with origin");
-        const auto nodeCount = std::ranges::count_if(
-            d.strengthNodes, [&](const auto& n) { return n.component == node.component; });
-        if (nodeCount != 1 || std::ranges::any_of(d.strengthEdges, [&](const auto& e) {
-                return e.first == origin.node || e.second == origin.node;
-            }))
-            bad("module-path destination requires no passive connectivity");
         const auto& relay = d.process(path.functionalOwner);
         if (relay.kind != ProcessKind::Cont || relay.parent.kind != Owner::Kind::None ||
             relay.instance != path.instance || !relay.writes.empty())
             bad("module path needs a static relay in its cell");
-        unsigned loads = 0, publications = 0;
+        // What each publication of the relay publishes.
+        std::map<std::uint32_t, SlotRange> loaded;
+        std::map<std::uint32_t, std::vector<std::optional<SlotRange>>> published;
         for (const auto& block : relay.blocks)
             for (const auto& in : block.instrs) {
-                if (in.op == Op::StrengthLoad && !in.operands.empty() &&
-                    in.operands[0].kind == Operand::Kind::Slot &&
-                    in.operands[0].asSlot() == path.functional.slot)
-                    ++loads;
-                if (in.op == Op::StrengthDrive && !in.operands.empty() &&
-                    in.operands[0].kind == Operand::Kind::StrengthOrigin &&
-                    in.operands[0].id == path.origin.index())
-                    ++publications;
+                if (in.op == Op::StrengthLoad && in.result != kNone && !in.operands.empty() &&
+                    in.operands[0].kind == Operand::Kind::Slot)
+                    loaded[in.result.index()] = {in.operands[0].asSlot(), 0, 1, in.operands[0].lsb,
+                                                 in.operands[0].width};
+                if (in.op == Op::StrengthDrive && in.operands.size() == 2 &&
+                    in.operands[0].kind == Operand::Kind::StrengthOrigin) {
+                    const auto value = in.operands[1].kind == Operand::Kind::Temp
+                                           ? loaded.find(in.operands[1].id)
+                                           : loaded.end();
+                    published[in.operands[0].id].push_back(
+                        value == loaded.end() ? std::nullopt : std::optional{value->second});
+                }
             }
-        if (loads != 1 || publications != 1)
-            bad("module-path relay must publish its private net once");
+        for (std::uint32_t k = 0; k < path.destination.width; ++k) {
+            const auto id = std::uint64_t{path.origin.index()} + k;
+            if (path.origin == kNone || id >= d.strengthOrigins.size()) {
+                bad("module-path origin out of range");
+                break;
+            }
+            const auto& origin = d.strengthOrigins[id];
+            if (origin.kind != StrengthOriginKind::Process ||
+                origin.owner != path.functionalOwner || origin.node >= d.strengthNodes.size()) {
+                bad("module path needs the origin of its relay");
+                break;
+            }
+            // The relay drives the destination bit, or, in a cell nested in
+            // another that delays the same destination, the outer cell's
+            // private net.
+            auto bit = path.destination;
+            bit.lsb += k;
+            bit.width = 1;
+            const auto& node = d.strengthNodes[origin.node];
+            if (node.target != bit && std::ranges::none_of(d.modulePaths, [&](const auto& outer) {
+                    auto inside = bit;
+                    inside.slot = outer.functional.slot;
+                    return outer.destination.slot == path.destination.slot &&
+                           outer.instance != path.instance &&
+                           insideInstance(d, path.instance, outer.instance) &&
+                           node.target == inside;
+                }))
+                bad("module-path destination disagrees with origin");
+            const auto joined = [&](std::uint32_t n) {
+                return n < d.strengthNodes.size() && d.strengthNodes[n].component == node.component;
+            };
+            if (std::ranges::any_of(d.strengthEdges, [&](const auto& e) {
+                    return joined(e.first) || joined(e.second);
+                }))
+                bad("module-path destination requires no passive connectivity");
+            auto from = path.functional;
+            from.lsb += k;
+            from.width = 1;
+            const auto drive = published.find(static_cast<std::uint32_t>(id));
+            if (drive == published.end() || drive->second.size() != 1 ||
+                drive->second.front() != std::optional{from})
+                bad("module-path relay must publish each bit of its private net once");
+        }
         // Every driver of the private net is inside the cell.
         for (const auto& process : d.processes)
             for (const auto& w : process.writes)

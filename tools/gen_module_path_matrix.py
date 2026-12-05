@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 The kirimasim Authors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""Matrix of module-path destinations and their drivers (P6 M1).
+"""Matrices of module paths of every form (P6 M1).
 
-Approved 2026-12-05: docs/notes/p6-module-paths-proposal.md sections 2 and 9,
-UNSPECIFIED_BEHAVIOR.md O12. Step 1 of section 12: the drivers of a
+Approved 2026-12-05: docs/notes/p6-module-paths-proposal.md sections 2, 3
+and 9, UNSPECIFIED_BEHAVIOR.md O12. Step 1 of section 12: the drivers of a
 destination inside its cell are resolved together and delayed as one driver;
-drivers outside the cell are not delayed.
+drivers outside the cell are not delayed. Step 2: vector and select
+terminals (vectors() below).
 
 The matrix is kind of driver inside the cell x number of delays (1, 2, 3, 6,
 12) x driver outside the cell (none, pullup, pulldown). Each kind is one
@@ -200,7 +201,144 @@ def separate():
            'endmodule\n', '0 0\n20 1\ndone\n')
 
 
+# Step 2: one path per cell between 4-bit terminals, as physical bit ranges
+# (lsb, width): connection, source, destination, edge. The cell's
+# functional value is q = a ^ rotl(a, 1), so that every destination bit
+# changes with two source bits and the bit pairing shows in the deadlines.
+VECTOR_PATHS = [
+    ('=>', (0, 4), (0, 4), 'any'),
+    ('=>', (1, 2), (0, 2), 'any'),
+    ('=>', (3, 1), (2, 1), 'any'),
+    ('=>', (0, 2), (2, 2), 'any'),
+    ('*>', (0, 4), (0, 4), 'any'),
+    ('*>', (1, 2), (3, 1), 'any'),
+    ('*>', (2, 1), (0, 3), 'any'),
+    ('*>', (0, 4), (1, 2), 'any'),
+    ('*>', (0, 4), (0, 4), 'posedge'),
+    ('*>', (1, 2), (2, 2), 'posedge'),
+    ('=>', (2, 1), (0, 1), 'posedge'),
+    ('*>', (1, 3), (0, 2), 'negedge'),
+]
+# Changes in pairs one tick apart, twenty ticks between pairs; the delays
+# stay between 3 and 8, so no change meets a deadline.
+VECTOR_CHANGES = [(20, 0, '1'), (21, 2, '1'), (40, 1, '1'), (41, 0, '0'), (60, 3, '1'),
+                  (61, 1, '0'), (80, 2, '0'), (81, 3, '0'), (100, 0, 'x'), (101, 1, '1'),
+                  (120, 0, '1'), (121, 2, '1'), (140, 1, '0'), (141, 3, '1'), (160, 2, 'x'),
+                  (161, 0, '0'), (180, 2, '0'), (181, 1, '1')]
+VECTOR_END = 200
+
+
+def xor(a, b):
+    return 'x' if 'x' in (a, b) else str(int(a) ^ int(b))
+
+
+def spell(name, lsb, width, kind, ascending):
+    """A terminal over bits lsb..lsb+width-1 of a 4-bit net declared [3:0],
+    or [0:3] when ascending, in one of the spellings of 30.4.2."""
+    def index(bit):
+        return 3 - bit if ascending else bit
+    if kind == 'whole':
+        return name
+    if kind == 'bit':
+        return f'{name}[{index(lsb)}]'
+    left, right = index(lsb + width - 1), index(lsb)
+    if kind == 'part':
+        return f'{name}[{left}:{right}]'
+    if kind == 'up':
+        return f'{name}[{min(left, right)}+:{width}]'
+    return f'{name}[{max(left, right)}-:{width}]'
+
+
+def spellings(width):
+    if width == 4:
+        return ['whole', 'part', 'up', 'down']
+    return ['bit', 'part', 'up'] if width == 1 else ['part', 'up', 'down']
+
+
+def vectors():
+    for ascending in (False, True):
+        modules, body, lines = ['`timescale 1ns/1ns'], ['module top;', "  reg [3:0] a = 4'b0000;"], []
+        k = 0
+        for n, (connection, source, destination, edge) in enumerate(VECTOR_PATHS):
+            rise, fall = 3 + n % 4, 5 + (3 * n) % 4
+            for s in range(3):
+                src = spellings(source[1])[s % len(spellings(source[1]))]
+                dst = spellings(destination[1])[(s + 1) % len(spellings(destination[1]))]
+                declared = '[0:3]' if ascending else '[3:0]'
+                qualifier = '' if edge == 'any' else edge + ' '
+                modules.append(
+                    f'module vcell_{k}(input wire {declared} a, output wire {declared} q);\n'
+                    '  assign q = a ^ ((a << 1) | (a >> 3));\n'
+                    f'  specify ({qualifier}{spell("a", *source, src, ascending)} {connection} '
+                    f'{spell("q", *destination, dst, ascending)}) = ({rise}, {fall}); endspecify\n'
+                    'endmodule')
+                name = f'v{k}'
+                body.append(f'  wire [3:0] q{k}; vcell_{k} u{k}(a, q{k});')
+                for bit in range(4):
+                    body.append(f'  always @(q{k}[{bit}]) if ($time > 0) '
+                                f'$display("{name} {bit} %0t %b", $time, q{k}[{bit}]);')
+                    paths = []
+                    if destination[0] <= bit < destination[0] + destination[1]:
+                        offset = bit - destination[0]
+                        bits = [f'a{source[0] + i}' for i in range(source[1])]
+                        if edge == 'any' and connection == '=>':
+                            bits = [bits[offset]]
+                        paths.append({'source': bits, 'edge': edge,
+                                      'delays': reference.table((rise, fall))})
+                    # The cell's input net starts at x and takes the top's
+                    # 0 at time 0: a negedge of every bit (9.4.2).
+                    out = reference.run({f'a{i}': 'x' for i in range(4)},
+                                        [(0, f'a{i}', '0') for i in range(4)] +
+                                        [(t, f'a{b}', v) for t, b, v in VECTOR_CHANGES],
+                                        lambda v, b=bit: xor(v[f'a{b}'], v[f'a{(b - 1) % 4}']),
+                                        paths)
+                    now = 'x'
+                    for time, value in out:
+                        value = reference.logic(value)
+                        if time > 0 and value != now:
+                            lines.append(f'{name} {bit} {time} {value}')
+                        now = value
+                k += 1
+        script, now = [], 0
+        for time, bit, value in VECTOR_CHANGES:
+            script.append(f"    #{time - now} a[{bit}] = 1'b{value};")
+            now = time
+        body += ['  initial begin', *script, f'    #{VECTOR_END - now} $display("done");', '  end',
+                 'endmodule']
+        lines.append('done')
+        yield ('vectors_' + ('ascending' if ascending else 'descending'),
+               '\n'.join(modules + body) + '\n', lines)
+
+
+# Section 7: forms that slang accepts and the standard does not.
+SELECT_ERROR = 'module path terminal with a select that is not constant (IEEE 1800-2023 30.4.2)'
+EDGE_ERROR = 'parallel edge-sensitive module path to more than one bit (IEEE 1800-2023 30.4.3)'
+ERRORS = {
+    # A.7.3: the select of a terminal is a constant range expression.
+    'select_source': ('(a[i] *> q) = 3;', SELECT_ERROR),
+    'select_destination': ('(a *> q[i]) = 3;', SELECT_ERROR),
+    'select_indexed_base': ('(a[i -: 1] *> q) = 3;', SELECT_ERROR),
+    # 30.4.3: a parallel edge-sensitive path ends at a scalar or a bit-select.
+    'parallel_edge_vector': ('(posedge a => q) = 3;', EDGE_ERROR),
+    'parallel_edge_part': ('(negedge a[1:0] => q[1:0]) = 3;', EDGE_ERROR),
+}
+
+
+def errors():
+    for name, (path, diagnostic) in ERRORS.items():
+        yield name, ('`timescale 1ns/1ns\n'
+                     'module path_cell(input wire [1:0] a, input wire [0:0] i, output wire [1:0] q);\n'
+                     f'  assign q = a;\n  specify {path} endspecify\nendmodule\n'
+                     "module top; reg [1:0] a = 0; reg [0:0] i = 0; wire [1:0] q;\n"
+                     '  path_cell u(a, i, q);\nendmodule\n'), diagnostic
+
+
 def cases():
+    for name, source, lines in vectors():
+        yield {'name': name, 'source': source, 'expected_lines': lines}
+    for name, source, diagnostic in errors():
+        yield {'name': 'error_' + name, 'source': source, 'expected_exit': 2,
+               'diagnostic': diagnostic}
     for kind in KINDS:
         source, lines = design(kind)
         yield {'name': 'drivers_' + kind, 'source': source, 'expected_lines': lines}

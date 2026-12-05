@@ -645,9 +645,18 @@ struct StrengthOrigin {
     SourceLoc loc;
 };
 
-/// One normalized scalar module-path connection (approved specify contract).
-/// No delay value means at least 2^64 global ticks, checked when selected.
+/// One pair of module-path terminals as written (P6 M1, SIR_SPEC.md 5):
+/// source and destination ranges of any width, connected bit by bit from
+/// their right ends (`=>`) or every bit with every bit (`*>`). An edge is
+/// detected on the source's least significant bit, which is the rightmost
+/// bit as written (30.4.3). The drivers inside the cell resolve on the
+/// private net `functional`, of the destination's width and bits; the
+/// relay `functionalOwner` publishes each of its bits as one origin, and
+/// those of the destination bits are `origin` and the ones after it, from
+/// the right end. No delay value means at least 2^64 global ticks, checked
+/// when selected.
 enum class ModulePathEnable : std::uint8_t { Always, Condition, IfNone };
+enum class ModulePathConnection : std::uint8_t { Parallel, Full };
 struct ModulePath {
     InstanceId instance{0};
     SlotRange source;
@@ -655,6 +664,7 @@ struct ModulePath {
     SlotRange functional;
     StrengthOriginId origin = kNone;
     ProcessId functionalOwner = kNone;
+    ModulePathConnection connection = ModulePathConnection::Parallel;
     Edge edge = Edge::Any;
     std::array<std::optional<std::uint64_t>, 12> delays{};
     SourceLoc loc;

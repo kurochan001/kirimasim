@@ -614,6 +614,7 @@ std::string toText(const Design& d) {
             out += path.delays[k] ? std::to_string(*path.delays[k]) : "overflow";
         }
         out += ']';
+        if (path.connection == ModulePathConnection::Full) out += " full";
         if (path.sourceDeclaration != kNone)
             out += " declarations=(%s" + std::to_string(path.sourceDeclaration.index()) + ",%s" +
                    std::to_string(path.destinationDeclaration.index()) + ')';

@@ -8648,17 +8648,22 @@ private:
         if (error == kernel::StrengthError::None && !d_.modulePaths.empty()) {
             std::vector<kernel::ModulePathSpec> paths;
             paths.reserve(d_.modulePaths.size());
+            // A terminal as written: its declaration and the bits it names.
+            std::map<std::tuple<std::uint32_t, std::uint32_t, std::uint32_t>, std::uint32_t>
+                terminals;
+            const auto terminal = [&](sir::SlotId declaration, const sir::SlotRange& at) {
+                if (declaration == sir::kNone) return kernel::kNoModulePathCondition;
+                return terminals
+                    .try_emplace({declaration.index(), at.lsb, at.width},
+                                 static_cast<std::uint32_t>(terminals.size()))
+                    .first->second;
+            };
             for (const auto& path : d_.modulePaths) {
-                const auto& source = path.source;
                 const auto edge = path.edge == sir::Edge::Pos    ? kernel::ModulePathEdge::Pos
                                   : path.edge == sir::Edge::Neg  ? kernel::ModulePathEdge::Neg
                                   : path.edge == sir::Edge::Both ? kernel::ModulePathEdge::Both
                                                                  : kernel::ModulePathEdge::Any;
-                kernel::ModulePathSpec spec{
-                    {kernelSlot(source.slot), source.firstElem, source.lsb, 1},
-                    path.origin.index(),
-                    edge,
-                    path.delays};
+                kernel::ModulePathSpec spec{{}, 0, edge, path.delays};
                 spec.enable = path.enable == sir::ModulePathEnable::Condition
                                   ? kernel::ModulePathEnable::Condition
                               : path.enable == sir::ModulePathEnable::IfNone
@@ -8666,9 +8671,14 @@ private:
                                   : kernel::ModulePathEnable::Always;
                 spec.condition = path.condition.index();
                 spec.group = path.group;
-                spec.sourceIdentity = path.sourceDeclaration.index();
-                spec.destinationIdentity = path.destinationDeclaration.index();
-                paths.push_back(spec);
+                spec.sourceIdentity = terminal(path.sourceDeclaration, path.source);
+                spec.destinationIdentity = terminal(path.destinationDeclaration, path.destination);
+                for (const auto& bit : sir::modulePathBits(path)) {
+                    spec.source = {kernelSlot(bit.source.slot), bit.source.firstElem,
+                                   bit.source.lsb, 1};
+                    spec.origin = bit.origin.index();
+                    paths.push_back(spec);
+                }
             }
             error = sched_.configureModulePaths(
                 paths, {&evalModulePath, this, static_cast<std::uint32_t>(d_.subroutines.size())});

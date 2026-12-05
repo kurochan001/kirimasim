@@ -95,10 +95,11 @@ StrengthError Scheduler::configureModulePaths(std::span<const ModulePathSpec> pa
                 }
             }
             // The path's origin is one driver of its node; the drivers
-            // outside the cell are others (P6 M1, O12).
+            // outside the cell are others, and the other bits of a vector
+            // net share its component (P6 M1, O12). No switch joins it.
             const auto& node = bank.nodes_[bank.origins_[path.origin].node];
             const auto& component = bank.components_[node.spec.component];
-            if (component.count != 1 || component.edgeCount != 0 ||
+            if (component.edgeCount != 0 ||
                 (node.spec.kind != NetKind::Wire && node.spec.kind != NetKind::Tri))
                 return StrengthError::InvalidTarget;
             staged.push_back({path, 0, path.edge == ModulePathEdge::Any});
@@ -122,8 +123,10 @@ StrengthError Scheduler::configureModulePaths(std::span<const ModulePathSpec> pa
             if (span.count++ == 0) span.first = i;
             order.push_back(i);
         }
+        // An identity names a terminal as written, one or more bits of one
+        // declaration (P6 M1): its rows share a slot and an element.
         const auto pairKey = [](const ModulePathSpec& p) {
-            return std::tuple{p.origin, p.sourceIdentity, p.destinationIdentity};
+            return std::tuple{p.sourceIdentity, p.destinationIdentity};
         };
         for (const auto& path : staged) {
             if (path.spec.enable == ModulePathEnable::Always) continue;
@@ -133,20 +136,14 @@ StrengthError Scheduler::configureModulePaths(std::span<const ModulePathSpec> pa
                                           path.spec.source.slot == other.spec.source.slot &&
                                           path.spec.source.elem == other.spec.source.elem &&
                                           path.spec.source.lsb == other.spec.source.lsb;
-                if (other.spec.sourceIdentity != kNoModulePathCondition) {
-                    if (path.spec.sourceIdentity == other.spec.sourceIdentity &&
-                        (path.spec.source.slot != other.spec.source.slot ||
-                         path.spec.source.elem != other.spec.source.elem ||
-                         path.spec.source.lsb != other.spec.source.lsb))
-                        return StrengthError::InvalidTarget;
-                    if (path.spec.destinationIdentity == other.spec.destinationIdentity &&
-                        path.spec.origin != other.spec.origin)
-                        return StrengthError::InvalidTarget;
-                }
+                if (other.spec.sourceIdentity != kNoModulePathCondition &&
+                    path.spec.sourceIdentity == other.spec.sourceIdentity &&
+                    (path.spec.source.slot != other.spec.source.slot ||
+                     path.spec.source.elem != other.spec.source.elem))
+                    return StrengthError::InvalidTarget;
                 if (other.spec.enable != ModulePathEnable::Always &&
                     (path.spec.group == other.spec.group) != samePair)
                     return StrengthError::InvalidTarget;
-                if (samePair && !samePhysical) return StrengthError::InvalidTarget;
                 const bool legacySamePair =
                     samePhysical && other.spec.sourceIdentity == kNoModulePathCondition;
                 // 30.4.4.4: the paths that correspond to a fallback are

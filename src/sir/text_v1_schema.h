@@ -138,6 +138,7 @@ ENUM_ITEMS(ProcessKind, ENUM_VALUE(Cont), ENUM_VALUE(Comb), ENUM_VALUE(Latch), E
 ENUM_ITEMS(Edge, ENUM_VALUE(Any), ENUM_VALUE(Pos), ENUM_VALUE(Neg), ENUM_VALUE(Both))
 ENUM_ITEMS(StrengthOriginKind, ENUM_VALUE(Process), ENUM_VALUE(Pull), ENUM_VALUE(Supply))
 ENUM_ITEMS(ModulePathEnable, ENUM_VALUE(Always), ENUM_VALUE(Condition), ENUM_VALUE(IfNone))
+ENUM_ITEMS(ModulePathConnection, ENUM_VALUE(Parallel), ENUM_VALUE(Full))
 ENUM_ITEMS(TimingCheckKind, ENUM_VALUE(Setup), ENUM_VALUE(Hold), ENUM_VALUE(SetupHold),
            ENUM_VALUE(Removal), ENUM_VALUE(Recovery), ENUM_VALUE(RecRem), ENUM_VALUE(Skew),
            ENUM_VALUE(TimeSkew), ENUM_VALUE(FullSkew), ENUM_VALUE(Period), ENUM_VALUE(Width),

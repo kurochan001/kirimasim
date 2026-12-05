@@ -5,7 +5,8 @@
 
 tools/gen_specify_edge_matrix.py: conditional edge-sensitive paths and
 ifnone. tools/gen_module_path_matrix.py: destinations and the drivers inside
-and outside their cells. tools/gen_timing_check_matrix.py: --timing-checks
+and outside their cells, vector and select terminals, and the errors of
+section 7 of the M1 proposal. tools/gen_timing_check_matrix.py: --timing-checks
 and the delayed signals. Each case runs with --tier=vm and with --tier=native, and both must
 give the expected result.
 """

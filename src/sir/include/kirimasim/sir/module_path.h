@@ -15,6 +15,18 @@ std::vector<VerifyError> verifyModulePaths(const Design& design);
 /// Whether `inner` is `outer` or one of its descendants: a driver in it is
 /// inside the cell that `outer` is (P6 M1; UNSPECIFIED_BEHAVIOR.md O12).
 bool insideInstance(const Design& design, InstanceId inner, InstanceId outer);
+
+/// One source bit of a module path and the origin of one destination bit.
+struct ModulePathBit {
+    SlotRange source;  ///< One bit.
+    StrengthOriginId origin = kNone;
+};
+/// The bit pairs of a row (O12): `=>` pairs the bits counted from the right
+/// end of each terminal, `*>` every source bit with every destination bit
+/// (30.4.5); an edge-sensitive row takes its events from the source's
+/// rightmost bit alone (30.4.3). The one place that pairs bits, for every
+/// tier.
+std::vector<ModulePathBit> modulePathBits(const ModulePath& path);
 /// `$setup` and the others, as a report names a timing check.
 std::string_view timingCheckName(TimingCheckKind kind);
 /// The opposite edge of `$width` and `$nochange`: each transition reversed.

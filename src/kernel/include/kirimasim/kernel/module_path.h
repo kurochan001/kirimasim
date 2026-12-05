@@ -36,14 +36,15 @@ struct ModulePathEvaluator {
 /// Fast implementation of the independent valsem path-enable rule.
 inline bool modulePathEnabled(W4 value) noexcept { return ((value.a | value.b) & 1U) != 0; }
 struct ModulePathSpec {
-    SlotBits source;           ///< A scalar selection in a four-state slot.
-    std::uint32_t origin = 0;  ///< The original single physical destination driver.
+    SlotBits source;           ///< One bit of a four-state slot.
+    std::uint32_t origin = 0;  ///< The relay's driver of one destination bit (O12).
     ModulePathEdge edge = ModulePathEdge::Any;
     ModulePathDelays delays{};
     ModulePathEnable enable = ModulePathEnable::Always;
     std::uint32_t condition = kNoModulePathCondition;
     std::uint32_t group = kNoModulePathCondition;
-    /// Logical declarations remain distinct when ports share physical storage.
+    /// The terminals as written, distinct when ports share physical storage;
+    /// one names a declaration's bits, and its rows share a slot and element.
     std::uint32_t sourceIdentity = kNoModulePathCondition;
     std::uint32_t destinationIdentity = kNoModulePathCondition;
 };

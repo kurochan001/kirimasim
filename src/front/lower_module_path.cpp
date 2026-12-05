@@ -159,6 +159,49 @@ std::optional<Lowerer::TerminalKey> Lowerer::terminalKey(const ast::Expression& 
     return std::nullopt;
 }
 
+Lowerer::SpecifyTerminal Lowerer::specifyTerminal(const ast::Expression& expr,
+                                                  std::string_view what) {
+    const auto at = expr.sourceRange.start();
+    const std::string name{what};
+    const auto key = terminalKey(expr);
+    if (!key || key->symbol->kind != ast::SymbolKind::Net)
+        unsupported(at, name + " other than a net or a constant select of one");
+    const auto& net = key->symbol->as<ast::NetSymbol>();
+    const auto& type = net.getType();
+    if (!type.isIntegral() || !type.isFourState())
+        unsupported(at, name + " that is not a four-state integral net");
+    if (!slots_.contains(&net) || declaringInstance(net) != instance_)
+        unsupported(at, name + " outside its module");
+    const auto declaration = modulePathDeclaration(net);
+    const auto slot = sir::physicalSlot(design_, declaration);
+    const auto width = static_cast<std::uint32_t>(type.getBitWidth());
+    std::uint32_t lsb = 0, bits = width;
+    if (key->kind != 0) {
+        if (!type.isPredefinedInteger() && !type.isSimpleBitVector())
+            unsupported(at, "select of a " + name + " that is not a simple vector");
+        const auto range = type.getFixedRange();
+        std::int64_t low = key->left, high = key->right;
+        if (key->kind == 1) {
+            high = low;
+        } else if (key->kind == 3) {
+            high = key->left + key->right - 1;
+        } else if (key->kind == 4) {
+            low = key->left - key->right + 1;
+            high = key->left;
+        }
+        if (low > high) std::swap(low, high);
+        if (low < INT32_MIN || high > INT32_MAX ||
+            !range.containsPoint(static_cast<std::int32_t>(low)) ||
+            !range.containsPoint(static_cast<std::int32_t>(high)))
+            unsupported(at, "select of a " + name + " outside its range");
+        const auto a = range.translateIndex(static_cast<std::int32_t>(low));
+        const auto b = range.translateIndex(static_cast<std::int32_t>(high));
+        lsb = static_cast<std::uint32_t>(std::min(a, b));
+        bits = static_cast<std::uint32_t>(std::max(a, b) - std::min(a, b) + 1);
+    }
+    return {&net, sir::SlotRange{slot, 0, 1, lsb, bits}, declaration};
+}
+
 void Lowerer::prepareModulePaths() {
     const auto savedInstance = instance_;
     const auto savedScale = b_.scale;
@@ -204,15 +247,35 @@ void Lowerer::prepareModulePaths() {
                     path.edgeIdentifier != ast::EdgeKind::None)
                     unsupported(path.location, "edge-sensitive ifnone specify path");
                 const auto terminal = [&](const ast::Expression& expr, bool output) {
-                    const auto* symbol = namedSymbol(expr);
-                    if (expr.kind != ast::ExpressionKind::NamedValue || symbol == nullptr ||
+                    // 30.4.2, A.7.3: a select in a terminal is a constant
+                    // range expression. slang accepts any.
+                    const auto constant = [&](const ast::Expression& x) {
+                        return constantValue(x).has_value();
+                    };
+                    const ast::Expression* named = &expr;
+                    if (expr.kind == ast::ExpressionKind::ElementSelect) {
+                        const auto& select = expr.as<ast::ElementSelectExpression>();
+                        named = &select.value();
+                        if (!constant(select.selector()))
+                            declarationError(select.selector().sourceRange.start(),
+                                             "module path terminal with a select that is not "
+                                             "constant (IEEE 1800-2023 30.4.2)");
+                    } else if (expr.kind == ast::ExpressionKind::RangeSelect) {
+                        const auto& select = expr.as<ast::RangeSelectExpression>();
+                        named = &select.value();
+                        for (const auto* bound : {&select.left(), &select.right()})
+                            if (!constant(*bound))
+                                declarationError(bound->sourceRange.start(),
+                                                 "module path terminal with a select that is "
+                                                 "not constant (IEEE 1800-2023 30.4.2)");
+                    }
+                    const auto* symbol = namedSymbol(*named);
+                    if (named->kind != ast::ExpressionKind::NamedValue || symbol == nullptr ||
                         symbol->kind != ast::SymbolKind::Net)
                         unsupported(expr.sourceRange.start(),
                                     "specify terminal other than a scalar port net");
-                    const auto& net = symbol->as<ast::NetSymbol>();
-                    if (!net.getType().isScalar() || !net.getType().isFourState())
-                        unsupported(expr.sourceRange.start(),
-                                    "vector or non-four-state specify terminal");
+                    const auto found = specifyTerminal(expr, "specify terminal");
+                    const auto& net = *found.net;
                     const auto direction =
                         output ? ast::ArgumentDirection::Out : ast::ArgumentDirection::In;
                     bool port = false;
@@ -226,14 +289,15 @@ void Lowerer::prepareModulePaths() {
                         unsupported(
                             expr.sourceRange.start(),
                             "specify terminal without the required input/output net direction");
-                    const auto declaration = modulePathDeclaration(net);
-                    const auto slot = sir::physicalSlot(design_, declaration);
-                    const auto& physical = design_.slot(slot);
+                    const auto& physical = design_.slot(found.bits.slot);
                     if (output && physical.kind != sir::SlotKind::Wire &&
                         physical.kind != sir::SlotKind::Tri)
                         unsupported(expr.sourceRange.start(),
                                     "specify destination other than wire or tri");
-                    return std::pair{sir::SlotRange{slot, 0, 1, 0, 1}, declaration};
+                    if (output && sir::elementCount(physical) != 1)
+                        unsupported(expr.sourceRange.start(),
+                                    "specify destination of an unpacked array");
+                    return std::pair{found.bits, found.declaration};
                 };
                 std::vector<std::pair<sir::SlotRange, sir::SlotId>> inputs, outputs;
                 for (const auto* expr : path.getInputs())
@@ -242,6 +306,16 @@ void Lowerer::prepareModulePaths() {
                     outputs.push_back(terminal(*expr, true));
                 if (inputs.empty() || outputs.empty())
                     unsupported(path.location, "empty specify path");
+                const bool full =
+                    path.connectionKind == ast::TimingPathSymbol::ConnectionKind::Full;
+                // 30.4.3: the destination of a parallel edge-sensitive path
+                // is a scalar or a bit-select. slang accepts a wider one.
+                if (!full && path.edgeIdentifier != ast::EdgeKind::None)
+                    for (std::size_t i = 0; i < outputs.size(); ++i)
+                        if (outputs[i].first.width != 1)
+                            declarationError(path.getOutputs()[i]->sourceRange.start(),
+                                             "parallel edge-sensitive module path to more than "
+                                             "one bit (IEEE 1800-2023 30.4.3)");
                 std::vector<std::optional<std::uint64_t>> selected;
                 for (const auto* expr : path.getDelays()) {
                     const auto cv = constantValue(*expr);
@@ -280,6 +354,8 @@ void Lowerer::prepareModulePaths() {
                         row.destination = destination;
                         row.sourceDeclaration = sourceDeclaration;
                         row.destinationDeclaration = destinationDeclaration;
+                        row.connection = full ? sir::ModulePathConnection::Full
+                                              : sir::ModulePathConnection::Parallel;
                         row.edge = edge;
                         row.delays = delays.value_or(sir::ModulePathDelays{});
                         row.loc = loc(path.location);
@@ -296,12 +372,19 @@ void Lowerer::prepareModulePaths() {
     instance_ = savedInstance;
     b_.scale = savedScale;
     evalSymbol_ = savedEval;
-    std::map<std::tuple<sir::InstanceId, sir::SlotId, sir::SlotId>, std::uint32_t> groups;
+    // An ifnone group is one pair of terminals as written (O12): the
+    // declarations and the bits they name.
+    std::map<std::tuple<sir::InstanceId, sir::SlotId, std::uint32_t, std::uint32_t, sir::SlotId,
+                        std::uint32_t, std::uint32_t>,
+             std::uint32_t>
+        groups;
     for (auto& pending : modulePaths_) {
         auto& row = pending.row;
         if (row.enable == sir::ModulePathEnable::Always) continue;
         const auto key =
-            std::tuple{row.instance, row.sourceDeclaration, row.destinationDeclaration};
+            std::tuple{row.instance,         row.sourceDeclaration,      row.source.lsb,
+                       row.source.width,     row.destinationDeclaration, row.destination.lsb,
+                       row.destination.width};
         const auto [at, inserted] =
             groups.try_emplace(key, static_cast<std::uint32_t>(groups.size()));
         (void)inserted;
@@ -358,14 +441,19 @@ void Lowerer::checkModulePathDrivers() {
                                     "driving it inside its cell");
                 writers.push_back(sir::ProcessId{i});
             }
-            std::vector<sir::ProcessId> devices;
+            std::vector<sir::ProcessId> devices, relays;
             for (const auto& [id, output] : mosOutputs_)
                 if (output.target.slot == net &&
                     sir::insideInstance(design_, design_.process(id).instance, cell))
                     devices.push_back(id);
+            // A nested cell's relay is a driver inside this one.
+            for (const auto& [id, relay] : pathRelays_)
+                if (relay.target == net &&
+                    sir::insideInstance(design_, design_.process(id).instance, cell))
+                    relays.push_back(id);
             // With no driver inside the cell, the paths have nothing to
             // delay; they stay out of the design.
-            if (writers.empty() && devices.empty()) {
+            if (writers.empty() && devices.empty() && relays.empty()) {
                 for (const auto i : members)
                     modulePaths_[i].row.functionalOwner = sir::kNone;
                 continue;
@@ -391,11 +479,10 @@ void Lowerer::checkModulePathDrivers() {
                 for (auto& w : process.writes)
                     if (sir::physicalSlot(design_, w.slot) == net) w.slot = privateNet;
             }
-            // A nested cell's relay is among them: it now publishes inside
-            // this cell.
             for (const auto id : devices)
                 mosOutputs_.at(id).target.slot = privateNet;
-            const sir::SlotRange bit{privateNet, 0, 1, 0, 1};
+            for (const auto id : relays)
+                pathRelays_.at(id).target = privateNet;
             sir::Process relay;
             relay.name = design_.instance(cell).scopeName + ".$relay" + suffix;
             relay.kind = sir::ProcessKind::Cont;
@@ -403,28 +490,34 @@ void Lowerer::checkModulePathDrivers() {
             relay.loc = where;
             relay.blocks.resize(1);
             relay.strengthTriggers.push_back({privateNet, 0, 0, 0, 0});
+            // One publication per bit, from the least significant; their
+            // origins follow one another (finishStrengthNets).
             auto& code = relay.blocks[0].instrs;
-            const auto value = sir::TempId{relay.numTemps++};
-            code.push_back({sir::Op::StrengthLoad,
-                            sir::strengthType(1),
-                            value,
-                            {sir::Operand::slot(privateNet, 0, 1)},
-                            where});
-            code.push_back({sir::Op::StrengthDrive,
-                            sir::voidType(),
-                            sir::kNone,
-                            {sir::Operand::strengthOrigin(sir::kNone), sir::Operand::temp(value)},
-                            where});
+            for (std::uint32_t bit = 0; bit < design_.slot(net).type.width; ++bit) {
+                const auto value = sir::TempId{relay.numTemps++};
+                code.push_back({sir::Op::StrengthLoad,
+                                sir::strengthType(1),
+                                value,
+                                {sir::Operand::slot(privateNet, bit, 1)},
+                                where});
+                code.push_back(
+                    {sir::Op::StrengthDrive,
+                     sir::voidType(),
+                     sir::kNone,
+                     {sir::Operand::strengthOrigin(sir::kNone), sir::Operand::temp(value)},
+                     where});
+            }
             code.push_back({sir::Op::Ret, sir::voidType(), sir::kNone, {}, where});
             const auto id = sir::ProcessId{static_cast<std::uint32_t>(design_.processes.size())};
             design_.processes.push_back(std::move(relay));
-            mosOutputs_[id] = {{net, 0, 1, 0, 1}, where};
-            pathRelays_[id] = privateNet;
+            pathRelays_[id] = {privateNet, net, where};
             strengthNets_.try_emplace(privateNet, where);
             strengthNets_.try_emplace(net, where);
             for (const auto i : members) {
-                modulePaths_[i].row.functional = bit;
-                modulePaths_[i].row.functionalOwner = id;
+                auto& row = modulePaths_[i].row;
+                row.functional = row.destination;
+                row.functional.slot = privateNet;
+                row.functionalOwner = id;
             }
         } catch (const Unsupported&) {
             continue;
@@ -439,17 +532,22 @@ void Lowerer::finishModulePaths() {
         const auto at = pending.symbol->location;
         try {
             if (row.functionalOwner == sir::kNone) continue;
+            // The relay's origins are one per bit of its private net, from
+            // the least significant.
             for (std::uint32_t i = 0; i < design_.strengthOrigins.size(); ++i)
-                if (design_.strengthOrigins[i].owner == row.functionalOwner)
-                    row.origin = sir::StrengthOriginId{i};
+                if (design_.strengthOrigins[i].owner == row.functionalOwner) {
+                    row.origin = sir::StrengthOriginId{i + row.functional.lsb};
+                    break;
+                }
             if (row.origin == sir::kNone)
                 unsupported(at, "specify destination without its original physical origin");
             // Duplicate paths are diagnosed before the typed verifier. A
             // source error never turns into an internal malformed-IR report.
             if (std::ranges::any_of(design_.modulePaths, [&](const auto& other) {
                     return other.origin == row.origin && other.source == row.source &&
-                           other.edge == row.edge && other.enable == row.enable &&
-                           other.condition == row.condition &&
+                           other.destination == row.destination &&
+                           other.connection == row.connection && other.edge == row.edge &&
+                           other.enable == row.enable && other.condition == row.condition &&
                            other.sourceDeclaration == row.sourceDeclaration &&
                            other.destinationDeclaration == row.destinationDeclaration;
                 }))
@@ -464,6 +562,8 @@ void Lowerer::finishModulePaths() {
                            return other.row.instance == row.instance &&
                                   other.row.sourceDeclaration == row.sourceDeclaration &&
                                   other.row.destinationDeclaration == row.destinationDeclaration &&
+                                  other.row.source == row.source &&
+                                  other.row.destination == row.destination &&
                                   other.row.enable == sir::ModulePathEnable::Always &&
                                   (other.row.edge != sir::Edge::Any) == edgeSensitive;
                        });
