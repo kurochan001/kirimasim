@@ -6,6 +6,25 @@ Elapsed time measures speed under the recorded conditions, while
 [PerfCount](GLOSSARY.md#perfcount) measures operation counts without establishing
 elapsed-time performance.
 
+## VPI after P5.6 (2026-12-05)
+
+Apple M5 Max (18 cores), macOS arm64, Release. The fixed 25 ran from saved SIR on both tiers with and without `--vpi` of a library that registers nothing after start-up, in five samples per case and tier with the order of the two runs alternating. Each ratio is the median of the CPU-time differences between the configured count and one iteration, with the library over without it; every pair printed the same output. P5.6 asks that the fixed 25 stay within the 10% triage rule of PERFORMANCE 2 with such a library loaded.
+
+| Build | VM geometric mean | VM largest | Native geometric mean | Native largest | Cases above 1.10, VM / native |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `e329c2dc`, before the change of net writes | 2.09 | 44.9 | 2.44 | 49.0 | 11 / 13 |
+| `238547db`, plain nets written through held storage | 1.25 | 2.75 | 1.42 | 4.21 | 9 / 11 |
+| `050539af`, queues cleaned only after a cancellation | 1.05 | 2.57 | 1.16 | 2.97 | 1 / 7 |
+
+The last build is the working tree of `238547db` with the change of `050539af` and the clocking sources of `af19a225`, which the fixed 25 do not use; one-minute load averages were 3.7 to 12.2. The triage of what is still above 10%:
+
+- **`resolved_bus`** (2.57 in the VM, 2.68 native; 0.08 s without the library). With a VPI library loaded, a net with several drivers keeps its drivers on the strength network so that VPI can read and write them (VPI_SPEC, held net-write amendment); the run makes 40% more slot writes and 34% more VM instructions. It follows from the specification and stays.
+- **Native `comb_chain` (2.97), `nba_shift` (2.42), `clock_domains` (1.29), `fifo_stream` and `proc_wait` (1.17), `mem_rw` (1.12).** With a VPI library loaded, the native tier compiles static islands only and leaves ordinary processes, frame loops and scalar functions to the VM, so that every write takes the path that VPI callbacks observe (CODEGEN_SPEC, "Two-version switching"). Generated code that reports its writes to VPI would remove the cost; it is left for after P5.
+
+Callback rates were measured on 2026-12-04 before and after `fcec8fc0`, which visits only the pending next-time observers when time advances: chains of `cbAfterDelay` ran 2.7 to 3.3 million callbacks per second on both tiers at 1,000, 10,000 and 100,000 callbacks, where the earlier build fell from 1.4 million to 10,600 per second as the count grew (18 and 297 times slower at 10,000 and 100,000); `cbValueChange` stayed at about 3 million per second.
+
+[Idle runs after the queue change](measurements/2026-12-05/p5-vpi-idle.json) · [at `238547db`](measurements/2026-12-05/p5-vpi-idle-238547db.json) · [at `e329c2dc`](measurements/2026-12-05/p5-vpi-idle-e329c2dc.json) · [Idle library](measurements/2026-12-05/p5_vpi_idle.c) · [Measuring script](measurements/2026-12-05/p5_vpi_idle_measure.py) · [Callback rates](measurements/2026-12-04/p5-vpi-callback-rate.json)
+
 ## Concurrent properties after P5.4 (2026-12-05)
 
 Apple M5 Max (18 cores), macOS arm64, Release, at `dc29fdd3`. One design ran 10,000 and 210,000 clock events of the same pseudo-random stimulus, without a property or with one of three, in five interleaved samples per tier after a warm-up run; each rate takes the median of the differences between the long and the short run. The one-minute load average was 15.1 to 15.5.
