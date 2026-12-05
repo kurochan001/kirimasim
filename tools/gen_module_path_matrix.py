@@ -7,7 +7,9 @@ Approved 2026-12-05: docs/notes/p6-module-paths-proposal.md sections 2, 3
 and 9, UNSPECIFIED_BEHAVIOR.md O12. Step 1 of section 12: the drivers of a
 destination inside its cell are resolved together and delayed as one driver;
 drivers outside the cell are not delayed. Step 2: vector and select
-terminals (vectors() below).
+terminals (vectors() below). Step 3: inout destinations and sources, and
+terminals named through an interface port, with or without a modport
+(ACCESSES below); the interface's own drivers are outside the cell.
 
 The matrix is kind of driver inside the cell x number of delays (1, 2, 3, 6,
 12) x driver outside the cell (none, pullup, pulldown). Each kind is one
@@ -22,6 +24,7 @@ assignments, 28.12 strength resolution), and the outside pull from 28.10 and
 import argparse
 import json
 from pathlib import Path
+import re
 
 import module_path_reference as reference
 
@@ -116,6 +119,23 @@ KINDS = {
 }
 
 
+# How the cell reaches its terminals (section 4 of the proposal): ports as
+# 30.4.2 names them, an inout destination, and the nets of an interface
+# instance through an interface port (an inout) or a modport. With an
+# interface port, the outside pull is the interface's own driver; with a
+# modport, a pull primitive in the top.
+ACCESSES = ('ports', 'inout', 'interface', 'modport')
+INTERFACE = ('interface bus #(parameter int PULL = 0);\n  wire a, en, b, q;\n'
+             "  if (PULL == 1) begin : up assign (pull0, pull1) q = 1'b1; end\n"
+             "  else if (PULL == 2) begin : down assign (pull0, pull1) q = 1'b0; end\n"
+             '  modport leaf(input a, en, b, output q);\nendinterface')
+
+
+def through_port(text):
+    """The cell's text with its terminals named through the port p."""
+    return re.sub(r'\b(a|en|b|q)\b', r'p.\1', text)
+
+
 def seen(published, outside):
     """The four-state value of the net: the cell's strong driver and a pull."""
     if outside == 'none' or published in '01x':
@@ -142,26 +162,40 @@ def expected(kind, count, outside):
     return lines
 
 
-def design(kind):
+def design(kind, access='ports'):
     driver, extra, _, unknown, pulls = KINDS[kind]
     modules = ['`timescale 1ns/1ns', extra.rstrip('\n')] if extra else ['`timescale 1ns/1ns']
-    for count, delays in DELAYS.items():
+    counts = DELAYS if access == 'ports' else (1, 6)
+    via = access in ('interface', 'modport')
+    if via:
+        modules.append(INTERFACE)
+    header = {'ports': 'input a, en, b, output q', 'inout': 'input a, en, b, inout q',
+              'interface': 'bus p', 'modport': 'bus.leaf p'}[access]
+    for count in counts:
+        delays = DELAYS[count]
         paths = ''.join(f'    ({s} => q) = ({", ".join(map(str, delays[s]))});\n'
                         for s in ('a', 'en', 'b'))
-        modules.append(f'module cell_{count}(input a, en, b, output q);\n  {driver}\n'
-                       f'  specify\n{paths}  endspecify\nendmodule')
+        text = f'  {driver}\n  specify\n{paths}  endspecify\n'
+        modules.append(f'module cell_{count}({header});\n' + (through_port(text) if via else text) +
+                       'endmodule')
     body = ['module top;', "  reg a = 1'b0, en = 1'b1, b = 1'b0;"]
     lines = []
     k = 0
-    for count in DELAYS:
+    for count in counts:
         for outside, primitive in OUTSIDE.items():
             if outside != 'none' and not pulls:
                 continue
             name = f'{kind}_{count}_{outside}'
-            body.append(f'  wire q{k}; cell_{count} u{k}(a, en, b, q{k});')
-            if primitive:
-                body.append(f'  {primitive} p{k}(q{k});')
-            body.append(f'  always @(q{k}) $display("{name} %0t %b", $time, q{k});')
+            q = f'bi{k}.q' if via else f'q{k}'
+            if via:
+                pull = list(OUTSIDE).index(outside) if access == 'interface' else 0
+                body.append(f'  bus #({pull}) bi{k}(); assign bi{k}.a = a; assign bi{k}.en = en; '
+                            f'assign bi{k}.b = b; cell_{count} u{k}(bi{k});')
+            else:
+                body.append(f'  wire q{k}; cell_{count} u{k}(a, en, b, q{k});')
+            if primitive and access != 'interface':
+                body.append(f'  {primitive} p{k}({q});')
+            body.append(f'  always @({q}) $display("{name} %0t %b", $time, {q});')
             lines += [f'{name} {time} {value}' for time, value in expected(kind, count, outside)]
             k += 1
     script, now = [], 0
@@ -199,6 +233,45 @@ def separate():
            '  always @(q) $display("%0t %b", $time, q);\n'
            "  initial begin #10 a = 1'b1; #10 d = 1'b1; #10 $display(\"done\"); end\n"
            'endmodule\n', '0 0\n20 1\ndone\n')
+    # An inout source: its events are its net's changes, whichever side
+    # drives them (O12). Driven outside, then inside the cell; the inside
+    # driver of a net that is no path's destination is not delayed.
+    yield ('inout_source_outside',
+           '`timescale 1ns/1ns\nmodule io_cell(inout io, output q); assign q = io;\n'
+           '  specify (io => q) = 3; endspecify endmodule\n'
+           "module top; reg d = 1'b0; wire io, q; assign io = d; io_cell u(io, q);\n"
+           '  always @(q) $display("%0t %b", $time, q);\n'
+           "  initial begin #10 d = 1'b1; #10 $display(\"done\"); end\nendmodule\n",
+           '3 0\n13 1\ndone\n')
+    yield ('inout_source_inside',
+           '`timescale 1ns/1ns\nmodule io_cell(input a, inout io, output q);\n'
+           '  assign io = a; assign q = io;\n  specify (io => q) = 3; endspecify endmodule\n'
+           "module top; reg a = 1'b0; wire io, q; assign (weak0, weak1) io = 1'b1;\n"
+           '  io_cell u(a, io, q);\n  always @(q) $display("%0t %b", $time, q);\n'
+           "  initial begin #10 a = 1'b1; #10 $display(\"done\"); end\nendmodule\n",
+           '3 0\n13 1\ndone\n')
+    # An inout that is the destination of one path and the source of
+    # another: the second path sees the first one's publication.
+    yield ('inout_both',
+           '`timescale 1ns/1ns\nmodule io_cell(input a, inout io, output q);\n'
+           '  assign io = a; assign q = ~io;\n'
+           '  specify (a => io) = 3; (io => q) = 4; endspecify endmodule\n'
+           "module top; reg a = 1'b0; wire io, q; io_cell u(a, io, q);\n"
+           '  always @(io) $display("%0t io %b", $time, io);\n'
+           '  always @(q) $display("%0t q %b", $time, q);\n'
+           "  initial begin #10 a = 1'b1; #10 $display(\"done\"); end\nendmodule\n",
+           '3 io 0\n7 q 1\n13 io 1\n17 q 0\ndone\n')
+    # Bits of interface nets through a port: `=>` from the right ends, `*>`
+    # from d[3] to both bits of q[3:2].
+    yield ('interface_vector',
+           '`timescale 1ns/1ns\ninterface vbus; wire [3:0] d, q; endinterface\n'
+           'module v_cell(vbus p); assign p.q = ~p.d;\n'
+           '  specify (p.d[1:0] => p.q[1:0]) = 3; (p.d[3] *> p.q[3:2]) = 5; endspecify\n'
+           'endmodule\n'
+           "module top; reg [3:0] d = 4'b0000; vbus bi(); assign bi.d = d; v_cell u(bi);\n"
+           '  always @(bi.q) if ($time > 5) $display("%0t %b", $time, bi.q);\n'
+           "  initial begin #10 d = 4'b0001; #10 d = 4'b1001; #10 $display(\"done\"); end\n"
+           'endmodule\n', '13 1110\n25 0110\ndone\n')
 
 
 # Step 2: one path per cell between 4-bit terminals, as physical bit ranges
@@ -324,6 +397,17 @@ ERRORS = {
 }
 
 
+# A variable of an interface as a destination stays unsupported (section 1
+# of the proposal, with no milestone).
+UNSUPPORTED = {
+    'interface_variable': ('`timescale 1ns/1ns\ninterface vbus; wire a; logic q; endinterface\n'
+                           'module v_cell(vbus p); assign p.q = p.a;\n'
+                           '  specify (p.a => p.q) = 3; endspecify endmodule\n'
+                           'module top; vbus bi(); v_cell u(bi); endmodule\n',
+                           'specify terminal other than a scalar port net'),
+}
+
+
 def errors():
     for name, (path, diagnostic) in ERRORS.items():
         yield name, ('`timescale 1ns/1ns\n'
@@ -339,9 +423,14 @@ def cases():
     for name, source, diagnostic in errors():
         yield {'name': 'error_' + name, 'source': source, 'expected_exit': 2,
                'diagnostic': diagnostic}
-    for kind in KINDS:
-        source, lines = design(kind)
-        yield {'name': 'drivers_' + kind, 'source': source, 'expected_lines': lines}
+    for name, (source, diagnostic) in UNSUPPORTED.items():
+        yield {'name': 'unsupported_' + name, 'source': source, 'expected_exit': 2,
+               'diagnostic': diagnostic}
+    for access in ACCESSES:
+        for kind in KINDS:
+            source, lines = design(kind, access)
+            prefix = 'drivers_' if access == 'ports' else f'drivers_{access}_'
+            yield {'name': prefix + kind, 'source': source, 'expected_lines': lines}
     for name, source, stdout in separate():
         yield {'name': 'drivers_' + name, 'source': source, 'expected_stdout': stdout}
 

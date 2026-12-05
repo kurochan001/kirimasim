@@ -1735,13 +1735,17 @@ private:
     /// 31.8). `bits` are the bits it names in its physical net, from the
     /// least significant, which is the rightmost as written; `declaration`
     /// is its local declaration (modulePathDeclaration). `what` names the
-    /// terminal in the reports of unsupported forms.
+    /// terminal in the reports of unsupported forms. With `interfacePorts`,
+    /// the net may be a member of the interface instance that a port of the
+    /// current instance connects (P6 M1, O12).
     struct SpecifyTerminal {
         const ast::NetSymbol* net = nullptr;
         sir::SlotRange bits;
         sir::SlotId declaration;
+        bool throughInterfacePort = false;
     };
-    SpecifyTerminal specifyTerminal(const ast::Expression& e, std::string_view what);
+    SpecifyTerminal specifyTerminal(const ast::Expression& e, std::string_view what,
+                                    bool interfacePorts = false);
     /// The delayed signal of each copy made so far, and its original.
     std::map<TerminalKey, TerminalKey> delayedCopies_;
     /// The delayed signals of $setuphold and $recrem as zero-delay copies

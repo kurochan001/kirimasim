@@ -160,7 +160,7 @@ std::optional<Lowerer::TerminalKey> Lowerer::terminalKey(const ast::Expression& 
 }
 
 Lowerer::SpecifyTerminal Lowerer::specifyTerminal(const ast::Expression& expr,
-                                                  std::string_view what) {
+                                                  std::string_view what, bool interfacePorts) {
     const auto at = expr.sourceRange.start();
     const std::string name{what};
     const auto key = terminalKey(expr);
@@ -170,7 +170,21 @@ Lowerer::SpecifyTerminal Lowerer::specifyTerminal(const ast::Expression& expr,
     const auto& type = net.getType();
     if (!type.isIntegral() || !type.isFourState())
         unsupported(at, name + " that is not a four-state integral net");
-    if (!slots_.contains(&net) || declaringInstance(net) != instance_)
+    // A member of an interface instance, named through a port of this
+    // instance (`p.data`, with or without a modport; 25.4, 25.5).
+    const ast::Expression* value = &expr;
+    if (expr.kind == ast::ExpressionKind::ElementSelect)
+        value = &expr.as<ast::ElementSelectExpression>().value();
+    else if (expr.kind == ast::ExpressionKind::RangeSelect)
+        value = &expr.as<ast::RangeSelectExpression>().value();
+    const bool viaPort =
+        interfacePorts &&
+        ((value->kind == ast::ExpressionKind::HierarchicalValue &&
+          value->as<ast::HierarchicalValueExpression>().ref.isViaIfacePort()) ||
+         ((value->kind == ast::ExpressionKind::NamedValue ||
+           value->kind == ast::ExpressionKind::HierarchicalValue) &&
+          value->as<ast::ValueExpressionBase>().symbol.kind == ast::SymbolKind::ModportPort));
+    if (!slots_.contains(&net) || (declaringInstance(net) != instance_ && !viaPort))
         unsupported(at, name + " outside its module");
     const auto declaration = modulePathDeclaration(net);
     const auto slot = sir::physicalSlot(design_, declaration);
@@ -199,7 +213,7 @@ Lowerer::SpecifyTerminal Lowerer::specifyTerminal(const ast::Expression& expr,
         lsb = static_cast<std::uint32_t>(std::min(a, b));
         bits = static_cast<std::uint32_t>(std::max(a, b) - std::min(a, b) + 1);
     }
-    return {&net, sir::SlotRange{slot, 0, 1, lsb, bits}, declaration};
+    return {&net, sir::SlotRange{slot, 0, 1, lsb, bits}, declaration, viaPort};
 }
 
 void Lowerer::prepareModulePaths() {
@@ -270,20 +284,22 @@ void Lowerer::prepareModulePaths() {
                                                  "not constant (IEEE 1800-2023 30.4.2)");
                     }
                     const auto* symbol = namedSymbol(*named);
-                    if (named->kind != ast::ExpressionKind::NamedValue || symbol == nullptr ||
-                        symbol->kind != ast::SymbolKind::Net)
+                    if (symbol == nullptr || symbol->kind != ast::SymbolKind::Net)
                         unsupported(expr.sourceRange.start(),
                                     "specify terminal other than a scalar port net");
-                    const auto found = specifyTerminal(expr, "specify terminal");
-                    const auto& net = *found.net;
+                    const auto found = specifyTerminal(expr, "specify terminal", true);
+                    // 30.4.2: a source is an input or inout port, a
+                    // destination an output or inout port. slang checks the
+                    // modport's direction; an interface port is inout.
                     const auto direction =
                         output ? ast::ArgumentDirection::Out : ast::ArgumentDirection::In;
-                    bool port = false;
+                    bool port = found.throughInterfacePort;
                     for (const auto* p : cell.body.getPortList())
                         if (p->kind == ast::SymbolKind::Port) {
                             const auto& ps = p->as<ast::PortSymbol>();
-                            port =
-                                port || (ps.internalSymbol == symbol && ps.direction == direction);
+                            port = port || (ps.internalSymbol == symbol &&
+                                            (ps.direction == direction ||
+                                             ps.direction == ast::ArgumentDirection::InOut));
                         }
                     if (!port)
                         unsupported(
