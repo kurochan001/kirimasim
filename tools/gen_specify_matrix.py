@@ -53,10 +53,10 @@ def contextual(context):
 
 
 def programs():
-    # These are exactly the admitted scalar cases with independently written
-    # traces. Excluded vector/conditional forms have rejection checks below.
+    # These are exactly the admitted cases with independently written traces;
+    # vectors run since P6 M1. Excluded conditional forms are checked apart.
     for case in cases():
-        if case['expected_stdout'] is None or case['name'].startswith('vector_') or case['area'] in ('state_dependent', 'condition_semantics'):
+        if case['expected_stdout'] is None or case['area'] in ('state_dependent', 'condition_semantics'):
             continue
         yield 'table_'+case['name'], case['source'], case['expected_stdout'], case['mtm']
     for context in CONTEXTS:
@@ -117,6 +117,7 @@ initial begin #20;a=1;#1;$display("early %b%b",g[1].q,g[0].q);#3;$display("middl
         yield name, source, expected, 'typ'
     yield from approved_state_paths()
     yield from admitted_drivers()
+    yield from admitted_vectors()
 
 
 def admitted_drivers():
@@ -142,6 +143,26 @@ def admitted_drivers():
         yield 'reject_' + name, source + top + outside + stimulus, expected, 'typ'
 
 
+def admitted_vectors():
+    # P6 M1 (approved 2026-12-05, UNSPECIFIED_BEHAVIOR.md O12): vector and
+    # select terminals. These two cells were rejections before; they keep
+    # their names and cells, and run with vector tops.
+    stimulus = ('initial begin #20;a=2\'b01;#1;$display("early %b",q);#3;$display("late %b",q);'
+                'end\nendmodule\n')
+    examples = {
+        # (a=>q) pairs a[0] with q[0] and a[1] with q[1] (30.4.5).
+        'vector': (cell('(a=>q)=3;', ports='input wire[1:0] a,output wire[1:0] q'),
+                   'module top;logic[1:0] a=0;wire[1:0] q;cell_under_test u(a,q);\n',
+                   'early 00\nlate 01\n'),
+        'select': (cell('(a[0]=>q)=3;', ports='input wire[1:0] a,output wire q',
+                        functional='assign q=a[0];'),
+                   'module top;logic[1:0] a=0;wire q;cell_under_test u(a,q);\n',
+                   'early 0\nlate 1\n'),
+    }
+    for name, (source, top, expected) in examples.items():
+        yield 'reject_' + name, source + top + stimulus, expected, 'typ'
+
+
 def approved_state_paths():
     # Exact two-case migration approved separately on 2026-11-03. Keep
     # historical source names/bytes; these execute rather than expect rejection.
@@ -154,8 +175,6 @@ def approved_state_paths():
 def rejections():
     common_top = 'module top;logic a=0;wire q;cell_under_test u(a,q);endmodule\n'
     examples = {
-        'vector': (cell('(a=>q)=3;', ports='input wire[1:0] a,output wire[1:0] q'), 'vector or non-four-state specify terminal'),
-        'select': (cell('(a[0]=>q)=3;', ports='input wire[1:0] a,output wire q', functional='assign q=a[0];'), 'specify terminal other than a scalar port net'),
         'output_variable': (cell('(a=>q)=3;', ports='input wire a,output var logic q', functional='always_comb q=a;'), 'specify terminal other than a scalar port net'),
         'inout': (cell('(a=>q)=3;', ports='inout wire a,output wire q'), 'required input/output net direction'),
         'passive': (cell('(a=>q)=3;', 'wire w;assign q=a;tran link(q,w);'), 'passive connectivity'),
