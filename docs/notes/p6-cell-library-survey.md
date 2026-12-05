@@ -24,6 +24,8 @@ Date: 2026-12-05. Base `c4cac053`. Part (2) and (3) of M0 of the [P6 timing plan
 | … edge-sensitive, with a data source (`+:`, `-:`, `:`) | 75 | 204 | 52 |
 | … edge-sensitive with a condition | 0 | 48 | 10 |
 | … with `===` or `!==` in the condition | 0 | 1,602 | 0 |
+| … `ifnone` written on an edge-sensitive path | 0 | 120 | 0 |
+| … `ifnone` (simple) whose pair also has conditional edge-sensitive paths | 0 | 0 | 8 |
 | Timing checks, all with a notifier | 232 | 1,926 | 108 |
 | … `$setuphold` with delayed signals (nine arguments) | 128 | 0 | 55 |
 | … `$recrem` with delayed signals | 22 | 0 | 14 |
@@ -47,6 +49,7 @@ Observed 2026-12-05 with a dev build of `ea4c35ed`.
 - **gf180**, `dffrnq_1` with its functional module:
   - slang rejects the four path conditions written with `===`, because Table 30-1 of 1800-2023 does not list `===` or `!==` among the operators of a path condition. Icarus accepts them.
   - With slang's existing `-Wno-error=specify-condition-expr` (CLI.md, `-W<name>`), the rule becomes a warning and kirimasim lowers those conditions.
+  - 120 statements in 36 files (the cells addf, addh, mux2, mux4, sdffq, sdffrnq, sdffrsnq, sdffsnq, xnor2, xnor3, xor2 and xor3) write `ifnone` on an edge-sensitive path, with a comment between the two. 30.4.4.4 allows `ifnone` only on simple paths. slang rejects it with an error that has no warning name, so no option relaxes it, and Icarus 13.0 reports it as not supported. These cells run on neither tool, and kirimasim keeps slang's rejection.
   - The UDP names that the repository's cells use do not match its `models` directory, so the library as its build distributes it was not run.
 - **sky130:**
   - The repository's `*.specify.v` files do not match the names in the behavioral models. For example `AWAKE` is `awake` there, and `RESETB_delayed` is `RESET_B_delayed`. The two cannot be compiled together as they stand.
@@ -55,7 +58,7 @@ Observed 2026-12-05 with a dev build of `ea4c35ed`.
 ## Findings for the plan
 
 1. **Delayed signals are needed even with the checks off.** The flip-flops of sky130 and sg13g2 read their data and clock only through the delayed signals that `$setuphold` and `$recrem` create. Without those signals, the flip-flops see z. So the option of M3 that turns the checks off must still drive each delayed signal as a copy of its original, as 31.9.4 says, and the delayed-signal arguments must be accepted from the start. That part of M4 moves forward.
-2. **Edge-sensitive paths with a condition** (gf180 48, sg13g2 10) are in M1, and two of the three libraries need them.
+2. **Edge-sensitive paths with a condition** (gf180 48, sg13g2 10) are in M1, and two of the three libraries need them. So is a simple `ifnone` whose pair also has conditional edge-sensitive paths (sg13g2, 8), which 30.4.4.4 allows.
 3. **`===` in path conditions** (gf180, 1,602) is outside Table 30-1. kirimasim keeps slang's rejection as the default, and the existing `-Wno-error=specify-condition-expr` already relaxes it. No new option is needed. The reference manual should say so when M1 documents paths.
 4. **Every check has a notifier, and the sequential UDPs take it as an input.** M3's notifier writes therefore reach UDP state. In the sg13g2 flip-flop's UDP (`ihp_dff_r`), any change of the notifier makes the stored value x.
 5. **Not used by these libraries:** pulse controls, negative limits, edge-control specifiers, the skew and no-change checks, `trireg`, switches and delays declared on nets. They stay in the plan, because the standard and other designs use them, but they can come after what the libraries need.
@@ -78,7 +81,7 @@ With M3a and M1a, the sg13g2 library runs with the checks off. Then:
 9. M7;
 10. M8.
 
-sg13g2 is the first candidate for M8: it is one file, it changed in 2026, and Icarus 13.0 runs it without timing checks. The candidate still needs the maintainer's approval (item 3 of the plan's approvals).
+sg13g2 is the first candidate for M8: it is one file, it changed in 2026, and Icarus 13.0 runs it without timing checks. gf180 is a weaker candidate, because 36 of its files do not compile under slang or Icarus. The candidate still needs the maintainer's approval (item 3 of the plan's approvals).
 
 ## Not confirmed
 
