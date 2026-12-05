@@ -831,6 +831,8 @@ The first source bridge is [implemented](../notes/specify-execution.md). A path-
 
 P6 M1 (approved 2026-12-05, [proposal](../notes/p6-module-paths-proposal.md) sections 2 to 6) extends this to every form of module path. A destination's drivers inside the cell are resolved first, and the path publishes their combined value as one driver, with the same deadlines, pulse filtering, regions and force continuation. It adds delays declared on nets: each bit of a net's resolved value is delayed by Table 28-9 and filtered as the delayed update of a continuous assignment is, and its update is scheduled as such an update is; a change of strength alone takes no delay (O13). Implemented 2026-12-06 ([record](../notes/p6-module-paths-execution.md)).
 
+P6 M4 (approved 2026-12-06, [proposal](../notes/p6-negative-limits-proposal.md) section 6): with `--negative-timing-checks=on`, a delayed signal with delay d repeats each change of its original d later, in the same order and with no pulse filtering: the change at t is a nonblocking update of a private variable due at t + d, and the delayed signal copies that variable as the zero-delay copies of O7 do. The timing checks read the delayed signals under the rules of O8, unchanged.
+
 ## Approved VPI whole-net write integration (2026-11-03)
 
 [Net-write contract sections 1–8](../notes/vpi-net-write-proposal.md) extend the existing physical commit/publication and force ownership rules to immediate VPI whole-net operations. Point deposits retain temporary Strong-6 public snapshots until an actual driver-contribution change; force/release reuses section 14 and the physical-network contract. The initial VPI write exclusion is overridden only within this approved boundary.
