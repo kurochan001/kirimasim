@@ -329,10 +329,8 @@ def unsupported():
     # Step 5: a net with a delay in a network.
     yield ('switch_delay', 'module top; trireg #(1, 2, 3) a; wire b; tran t(a, b); '
            "assign b = 1'b1; endmodule\n", 'net with a delay joined by a switch')
-    # Step 4: an inout connection that is not collapsed.
-    yield ('part_port', 'module p(inout [1:0] q); endmodule\n'
-           "module top; trireg a; wire b; p u({a, b}); assign b = 1'b1; endmodule\n",
-           'a trireg joined through part of a port')
+    # A trireg joined through part of a port runs since step 4: it keeps its
+    # own node (gen_net_join_matrix.py, join_inout_trireg).
 
 
 def cases():

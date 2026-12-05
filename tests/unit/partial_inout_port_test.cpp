@@ -184,6 +184,47 @@ endmodule
     noCarrier(c.design());
     run(c.design(), "xxx x x\n111 1 1\nzzz z z\n");
 }
+// P6 M5 step 4 (N7, 23.3.3): an inout connection that is not collapsed
+// joins its bits from the least significant end whatever the widths and
+// signedness of its sides; the wider side's other bits stay unjoined, and a
+// forced bit publishes its force and passes it on as a strong root (MOS/port
+// contract 5).
+TEST(PartialInoutPort, UnequalSignedAndForcedMappingsJoinFromTheLsb) {
+    struct Case {
+        const char* source;
+        const char* output;
+    };
+    for (const auto& item : {Case{R"(
+module leaf(inout wire [1:0] p); assign (weak1,weak0) p=2'b01; endmodule
+module top; wire [2:0] w; assign (pull1,pull0) w[2:1]=2'b11; leaf u(w);
+initial #1 $display("%v %v %v %v %v",w[2],w[1],w[0],u.p[1],u.p[0]);
+endmodule
+)",
+                                  "Pu1 Pu1 We1 Pu1 We1\n"},
+                             Case{R"(
+module leaf(inout wire p); assign (weak1,weak0) p=0; endmodule
+module top; wire [2:0] w; leaf u(w[1]);
+initial begin
+#1 $display("%v %v",w[1],u.p);
+force w[1]=1; #1 $display("%v %v",w[1],u.p);
+release w[1]; #1 $display("%v %v",w[1],u.p);
+end
+endmodule
+)",
+                                  "We0 We0\nSt1 St1\nWe0 We0\n"},
+                             Case{R"(
+module leaf(inout wire signed [1:0] p); assign (weak1,weak0) p=-2'sd1; endmodule
+module top; wire [2:0] w; leaf u(w[1:0]);
+initial #1 $display("%v %v %v",w[2],w[1],w[0]);
+endmodule
+)",
+                                  "HiZ We1 We1\n"}}) {
+        const auto c = compile(item.source);
+        ASSERT_TRUE(c.success) << c.diagnostics << c.verifyErrors;
+        noCarrier(c.design());
+        run(c.design(), item.output);
+    }
+}
 TEST(PartialInoutPort, InvalidMappingsRetainPositionedRejection) {
     struct Case {
         const char* source;
@@ -191,23 +232,15 @@ TEST(PartialInoutPort, InvalidMappingsRetainPositionedRejection) {
     };
     for (const auto& item :
          {Case{R"(
-module leaf(inout wire [1:0] p); endmodule
-module top; wire [2:0] w; leaf u(w); endmodule
-)",
-               "unsupported: inout port"},
-          Case{R"(
 module leaf(inout wire p); endmodule
 module top; wire [2:0] w; int i=1; leaf u(w[i]); endmodule
 )",
                "reference to non-constant variable 'i' is not allowed in a constant expression"},
+          // Arrays of nets joined by an inout port that does not collapse
+          // them have no M5 step (proposal section 5).
           Case{R"(
-module leaf(inout wire p); endmodule
-module top; wire [2:0] w; leaf u(w[1]); initial force w[1]=1; endmodule
-)",
-               "unsupported: inout port"},
-          Case{R"(
-module leaf(inout wire signed [1:0] p); endmodule
-module top; wire [2:0] w; leaf u(w[1:0]); endmodule
+module leaf(inout wire [1:0] p [0:1]); endmodule
+module top; wire [1:0] w [0:3]; leaf u(w[1:2]); endmodule
 )",
                "unsupported: inout port"}}) {
         const auto c = compile(item.source);

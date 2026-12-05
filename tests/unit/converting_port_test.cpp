@@ -168,12 +168,17 @@ module top; wire [2:0] w; leaf u(w); endmodule
             << c.diagnostics;
     }
 }
-TEST(ConvertingPort, ExplicitPartialInoutRetainsItsDiagnostic) {
+// An inout connection converts nothing: it joins the port's bits to the
+// connection's from the least significant end, and the connection's other
+// bits stay unjoined (P6 M5 step 4, N7, 23.3.3).
+TEST(ConvertingPort, ExplicitWiderInoutJoinsItsLowBits) {
     const auto c = compile(R"(
-module leaf(inout wire [1:0] p); endmodule
-module top; wire [2:0] w; leaf u(w[2:0]); endmodule
+module leaf(inout wire [1:0] p); assign (weak1,weak0) p=2'b10; endmodule
+module top; wire [2:0] w; leaf u(w[2:0]); initial #1 $display("%b %b",w,u.p); endmodule
 )");
-    EXPECT_FALSE(c.success);
-    EXPECT_NE(c.diagnostics.find("unsupported: inout port"), std::string::npos) << c.diagnostics;
+    ASSERT_TRUE(c.success) << c.diagnostics << c.verifyErrors;
+    for (const auto& p : c.design().processes)
+        EXPECT_FALSE(p.name.ends_with(".$port.p")) << p.name;
+    run(c.design(), "z10 10\n");
 }
 }  // namespace
