@@ -502,17 +502,22 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
                 const auto& b = e.as<ast::BinaryAssertionExpr>();
                 switch (b.op) {
                     case B::OverlappedImplication:
-                        return "(ovl " + fuse(items, self(self, b.left, false)) + " " +
-                               self(self, b.right, true) + ")";
-                    case B::NonOverlappedImplication:
-                        if (admitsEmpty(b.left)) break;
-                        return "(novl " + fuse(items, self(self, b.left, false)) + " " +
-                               self(self, b.right, true) + ")";
+                    case B::NonOverlappedImplication: {
+                        const bool overlapped = b.op == B::OverlappedImplication;
+                        if (!overlapped && admitsEmpty(b.left)) break;
+                        // Operands in source order: they number guards and
+                        // locals (SIR_SPEC 1, NFR-6), and the operands of + are
+                        // unsequenced.
+                        const auto left = fuse(items, self(self, b.left, false));
+                        const auto right = self(self, b.right, true);
+                        return (overlapped ? "(ovl " : "(novl ") + left + " " + right + ")";
+                    }
                     case B::And:
-                    case B::Or:
-                        return std::string(b.op == B::And ? "(pand " : "(por ") +
-                               push(self, push, b.left, items) + " " +
-                               push(self, push, b.right, items) + ")";
+                    case B::Or: {
+                        const auto left = push(self, push, b.left, items);
+                        const auto right = push(self, push, b.right, items);
+                        return (b.op == B::And ? "(pand " : "(por ") + left + " " + right + ")";
+                    }
                     default: break;
                 }
                 break;
@@ -650,8 +655,10 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
             case K::Binary: {
                 const auto& binary = e.as<ast::BinaryAssertionExpr>();
                 const auto words = [&](const char* word, bool leftProperty, bool rightProperty) {
-                    return std::string("(") + word + " " + self(self, binary.left, leftProperty) +
-                           " " + self(self, binary.right, rightProperty) + ")";
+                    // Left before right, as in pushInto.
+                    const auto left = self(self, binary.left, leftProperty);
+                    const auto right = self(self, binary.right, rightProperty);
+                    return std::string("(") + word + " " + left + " " + right + ")";
                 };
                 switch (binary.op) {
                     case B::And:
@@ -665,8 +672,8 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
                         if (!left || left->repetition ||
                             left->expr.kind == ast::ExpressionKind::AssertionInstance)
                             unsupported(where(e), "throughout without a Boolean condition");
-                        return "(thru " + predicate(left->expr) + " " +
-                               self(self, binary.right, false) + ")";
+                        const auto guard = predicate(left->expr);
+                        return "(thru " + guard + " " + self(self, binary.right, false) + ")";
                     }
                     case B::Iff: return words("iff", true, true);
                     case B::Implies: return words("implies", true, true);
@@ -684,16 +691,17 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
             case K::Abort: {
                 const auto& abort = e.as<ast::AbortAssertionExpr>();
                 if (!abort.isSync) unsupported(where(e), "asynchronous accept_on or reject_on");
+                const auto guard = predicate(abort.condition);
                 return std::string(abort.action == ast::AbortAssertionExpr::Accept ? "(accept "
                                                                                    : "(reject ") +
-                       predicate(abort.condition) + " " + self(self, abort.expr, true) + ")";
+                       guard + " " + self(self, abort.expr, true) + ")";
             }
             case K::Conditional: {
                 const auto& cond = e.as<ast::ConditionalAssertionExpr>();
                 const auto k = predicate(cond.condition);
                 if (!cond.elseExpr) return "(if " + k + " " + self(self, cond.ifExpr, true) + ")";
-                return "(ifelse " + k + " " + self(self, cond.ifExpr, true) + " " +
-                       self(self, *cond.elseExpr, true) + ")";
+                const auto then = self(self, cond.ifExpr, true);
+                return "(ifelse " + k + " " + then + " " + self(self, *cond.elseExpr, true) + ")";
             }
             case K::Case: {
                 // Nested if-else in the order of the items; without a

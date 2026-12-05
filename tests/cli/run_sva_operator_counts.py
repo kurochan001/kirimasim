@@ -9,9 +9,12 @@ successes, vacuous successes, failures, disabled and pending attempts
 (16.14.3, 16.14.8; UNSPECIFIED_BEHAVIOR L4 and L7). The suite test compares
 the action lines; this runs every cell with --stats=json on the VM, every
 fourth also on the native tier and from saved SIR, and compares the
-counters."""
+counters. It also dumps each cell's SIR and checks that the program numbers
+its guards in the order the operands appear in the source, as SIR_SPEC 1
+(NFR-6) requires on every compiler that builds kirimasim."""
 import argparse
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -20,6 +23,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SUITE = ROOT / "tests/suite/proc"
 COUNTS = Path(__file__).resolve().parent / "sva_operator_counts.json"
+# A program in prefix form, and the guard numbers in it: after b, accept,
+# reject, thru, if and ifelse, and after the range of ncons and goto.
+PROGRAM = re.compile(r'"(\((?:[a-z]+) [^"]*\))"')
+GUARD = re.compile(r'\((?:b|accept|reject|thru|if|ifelse) (\d+)|\((?:ncons|goto) \d+ (?:\d+|\$) (\d+)')
+
+
+def guards_in_order(sir):
+    """The first program whose guards are not numbered left to right, or None."""
+    for program in PROGRAM.findall(sir):
+        numbers = [int(a or b) for a, b in GUARD.findall(program)]
+        if numbers != sorted(set(numbers)):
+            return program
+    return None
 
 
 def counters(command, cwd):
@@ -45,16 +61,20 @@ def main():
         for index, (name, want) in enumerate(sorted(expected.items())):
             source = SUITE / f"{name}.sv"
             modes = [("vm", [args.kirimasim, "--stats=json", str(source)])]
+            dump = subprocess.run([args.kirimasim, "--dump-sir=1", str(source)], cwd=work,
+                                  capture_output=True, timeout=120)
+            if dump.returncode != 0:
+                print(f"{name}: SIR dump exited {dump.returncode}")
+                failures += 1
+                continue
+            disorder = guards_in_order(dump.stdout.decode())
+            if disorder:
+                print(f"{name}: guards not in source order: {disorder}")
+                failures += 1
             if index % 4 == 0:
                 modes.append(("native", [args.kirimasim, "--tier=native", "--stats=json",
                                          str(source)]))
                 saved = Path(work) / f"{name}.sir"
-                dump = subprocess.run([args.kirimasim, "--dump-sir=1", str(source)], cwd=work,
-                                      capture_output=True, timeout=120)
-                if dump.returncode != 0:
-                    print(f"{name}: SIR dump exited {dump.returncode}")
-                    failures += 1
-                    continue
                 saved.write_bytes(dump.stdout)
                 modes.append(("saved SIR", [args.kirimasim, f"--load-sir={saved}",
                                             "--stats=json"]))

@@ -4330,6 +4330,11 @@ MUTANTS = [
     ("Clocking through a handle: the event of the instance held", "src/front/lower_interface.cpp",
      "{sir::Operand::slot(events[static_cast<std::size_t>(at)]),",
      "{sir::Operand::slot(events.front()),"),
+    ("Assertion operands: guards are numbered in source order", "src/front/lower_assertion.cpp",
+     "const auto left = self(self, binary.left, leftProperty);\n"
+     "                    const auto right = self(self, binary.right, rightProperty);",
+     "const auto right = self(self, binary.right, rightProperty);\n"
+     "                    const auto left = self(self, binary.left, leftProperty);"),
     ("Pattern of a virtual interface: the instance's place counts from 1", "src/vm/vm.cpp",
      "node.view.ordinal = i + 1;", "node.view.ordinal = i;"),
     ("Clocking through a handle: the drive goes to the instance held",
