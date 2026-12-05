@@ -116,6 +116,30 @@ initial begin #20;a=1;#1;$display("early %b%b",g[1].q,g[0].q);#3;$display("middl
     for name, (source, expected) in directed.items():
         yield name, source, expected, 'typ'
     yield from approved_state_paths()
+    yield from admitted_drivers()
+
+
+def admitted_drivers():
+    # P6 M1 (approved 2026-12-05, UNSPECIFIED_BEHAVIOR.md O12): the drivers
+    # of a destination inside its cell are resolved together and delayed as
+    # one driver, and a driver outside the cell is not delayed. These four
+    # cells were rejections before; they keep their names and cells, and run.
+    stimulus = ('initial begin #20;a=1;#1;$display("early %b",q);#3;$display("late %b",q);end\n'
+                'endmodule\n')
+    top = 'module top;logic a=0;wire q;cell_under_test u(a,q);\n'
+    examples = {
+        # 0 and 1 at the same strength resolve to x, at every time.
+        'multiple_internal_drivers': (cell('(a=>q)=3;', 'assign q=a;assign q=~a;'), '',
+                                      'early x\nlate x\n'),
+        'three_state_driver': (cell('(a=>q)=3;', "bufif1 gate(q,a,1'b1);"), '',
+                               'early 0\nlate 1\n'),
+        'mos_driver': (cell('(a=>q)=3;', "nmos gate(q,a,1'b1);"), '', 'early 0\nlate 1\n'),
+        # The cell's assign q=a is delayed; the 0 outside is not, and meets
+        # the delayed 1 as x.
+        'external_driver': (cell('(a=>q)=3;'), 'assign q=0;\n', 'early 0\nlate x\n'),
+    }
+    for name, (source, outside, expected) in examples.items():
+        yield 'reject_' + name, source + top + outside + stimulus, expected, 'typ'
 
 
 def approved_state_paths():
@@ -134,9 +158,6 @@ def rejections():
         'select': (cell('(a[0]=>q)=3;', ports='input wire[1:0] a,output wire q', functional='assign q=a[0];'), 'specify terminal other than a scalar port net'),
         'output_variable': (cell('(a=>q)=3;', ports='input wire a,output var logic q', functional='always_comb q=a;'), 'specify terminal other than a scalar port net'),
         'inout': (cell('(a=>q)=3;', ports='inout wire a,output wire q'), 'required input/output net direction'),
-        'multiple_internal_drivers': (cell('(a=>q)=3;', 'assign q=a;assign q=~a;'), 'exactly one ordinary functional driver'),
-        'three_state_driver': (cell('(a=>q)=3;', "bufif1 gate(q,a,1'b1);"), 'nonordinary or external functional driver'),
-        'mos_driver': (cell('(a=>q)=3;', "nmos gate(q,a,1'b1);"), 'exactly one ordinary functional driver'),
         'passive': (cell('(a=>q)=3;', 'wire w;assign q=a;tran link(q,w);'), 'passive connectivity'),
         # Pulse controls come with P6 M2. Timing checks run from P6 M3
         # (tests/cli/run_timing_checks_tests.py).
@@ -144,11 +165,9 @@ def rejections():
         'showcancelled': (cell('(a=>q)=3;showcancelled q;'), 'specify pulse control'),
         'pathpulse': (cell('(a=>q)=3;specparam PATHPULSE$=1;'), 'specify pulse control'),
         'pathpulse_pair': (cell('(a=>q)=3;specparam PATHPULSE$=(1,2);'), 'specify pulse control'),
-        'external_driver': (cell('(a=>q)=3;'), 'exactly one ordinary functional driver'),
     }
     for name, (source, reason) in examples.items():
         top = common_top
-        if name == 'external_driver': top = top.replace('endmodule', 'assign q=0;endmodule')
         if name == 'inout': top = top.replace('logic a=0;', 'wire a;')
         yield name, source+top, reason
 
