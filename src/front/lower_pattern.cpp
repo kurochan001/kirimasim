@@ -98,6 +98,8 @@ sir::PatternId Lowerer::patternLayout(const ast::Type& type, slang::SourceLocati
             row.kind = Kind::Integral;
         } else if (t.isClass()) {
             row.kind = Kind::Handle;  // <class name>@<ordinal> (SYSTEM_TASKS.md 3.9)
+        } else if (t.isVirtualInterface()) {
+            row.kind = Kind::Handle;  // <interface name>@<instance> (SYSTEM_TASKS.md 3.9)
         } else {
             unsupported(sl, "assignment-pattern formatting of this type");
         }

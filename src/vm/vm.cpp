@@ -10518,6 +10518,19 @@ private:
                             // The object's class and its ordinal among the
                             // objects of that class (SYSTEM_TASKS.md 3.9).
                             node.view.kind = View::Kind::Handle;
+                            if (layout.value.kind == sir::TypeKind::VirtualInterface) {
+                                // A virtual interface: the interface and the
+                                // instance's place among its instances.
+                                const auto& iface = d_.interfaces[layout.value.detail.index()];
+                                const auto identity = node.raw.front().a;
+                                for (std::size_t i = 0; i < iface.instances.size(); ++i)
+                                    if (std::uint64_t{iface.instances[i].index()} + 1 == identity) {
+                                        node.name = iface.definition;
+                                        node.view.ordinal = i + 1;
+                                    }
+                                node.view.text = node.name;
+                                break;
+                            }
                             const auto token =
                                 detail::localObject(heap_, layout.value, node.raw.front());
                             if (!objectStatus(f, in, token.error)) return false;

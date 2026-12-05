@@ -4330,6 +4330,8 @@ MUTANTS = [
     ("Clocking through a handle: the event of the instance held", "src/front/lower_interface.cpp",
      "{sir::Operand::slot(events[static_cast<std::size_t>(at)]),",
      "{sir::Operand::slot(events.front()),"),
+    ("Pattern of a virtual interface: the instance's place counts from 1", "src/vm/vm.cpp",
+     "node.view.ordinal = i + 1;", "node.view.ordinal = i;"),
     ("Clocking through a handle: the drive goes to the instance held",
      "src/front/lower_interface.cpp",
      "const auto [event, index] = clockingOutputSlots_.at(slot);",

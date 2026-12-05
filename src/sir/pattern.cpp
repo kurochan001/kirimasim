@@ -130,8 +130,10 @@ PatternValidation validatePatterns(const Design& d) {
                 }
             }
         } else if (p.kind == Kind::Handle) {
-            if (!isClass(p.value) || p.value.object.index() >= d.classes.size())
-                bad(i, "handle layout needs a class type");
+            const bool object = isClass(p.value) && p.value.object.index() < d.classes.size();
+            const bool iface = p.value.kind == TypeKind::VirtualInterface &&
+                               p.value.detail.index() < d.interfaces.size();
+            if (!object && !iface) bad(i, "handle layout needs a class or virtual interface type");
         } else if (p.value != voidType()) {
             bad(i, "aggregate layout must not carry a scalar value type");
         }
