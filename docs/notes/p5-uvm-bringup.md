@@ -33,6 +33,16 @@ Using Accellera UVM 2020.3.1 and `--uvm-dpi`, we ran the 61 external fixtures ma
 
 With cocotb 2.1.0, all 60 runs on each of macOS arm64 and Linux arm64 agreed on ten values and times per run. Icarus 13.0 and kirimasim's VM and native tiers agreed on reset, clock edges, memory, selections, parameters and force/release. For imported DPI tasks, 30 designs ran 240 times on each OS, making 440 calls and checking 1,600 array elements. Task suspension and resumption, exports and the remaining constraint, assertion, coverage and VPI requirements are still open. [Per-test results and timing data](../measurements/2026-12-04/p5-foreign-integration.json)
 
+<a id="rtl-tests"></a>
+
+## RTL tests and short sets on 2026-12-05
+
+kirimasim `4fb733d7` (Release, macOS 27.2.1 arm64), kirimasim-uvm-tests `761b6441`, UVM 2020.3.1 with `UVM_NO_DPI`, seeds 1 and 73, the VM and the native tier from source. [Record](../measurements/2026-12-05/p5-uvm-rtl-and-short-sets.json)
+
+- **The 14 RTL tests** keep a virtual interface in a class property and drive the design through it. Before P5.4's [virtual interfaces and clocking blocks](p5-clocking-vif-proposal.md), each stopped at that property. After slice 3, each stopped at `src/base/uvm_resource.svh:93`, where `uvm_resource#(T)::m_value_as_string` formats a value with `%p` and `T` is a virtual interface; SYSTEM_TASKS 3.9 now gives that form (`bus@2`). Now 12 of the 14 match at both seeds on both tiers.
+- **The other two** print the same lines in all four runs, and kirimasim-uvm-tests already lists both among its [known differences](https://github.com/kurochan001/kirimasim-uvm-tests/blob/main/docs/known-differences.md), with the lines kirimasim prints. In `test_rtl_field_frontdoor_write_preserves_unmodeled_byte`, the pinned `uvm_reg_map` also enables the low byte when it shifts a field of the high byte, so the write has mask 3 and clears the unmodeled byte (cause: the library). In `test_rtl_hw_reset_sequence_reads_the_register_file_through_the_adapter_134`, the pinned `uvm_reg_hw_reset_seq` does not read a register whose only field is volatile, so it reads three registers, not four (cause: an interpretation of 1800.2-2020 E.1; Verilator 5.052 and 5.054 read three as well, as that list records).
+- **The 31 short-set tests** match at both seeds on both tiers, 124 of 124 runs, as on 2026-12-04.
+
 ## The pinned library
 
 kirimasim does not bundle, fetch or link the UVM library. The suite [kirimasim-uvm-tests](https://github.com/kurochan001/kirimasim-uvm-tests) pins it in its `third_party/uvm.lock`, fetches it with `tools/fetch_uvm.py` into `third_party/uvm/<version>/` (not committed) and checks its content. The fields of the lock file, read at the suite's commit `8d22fb4c`:
@@ -75,13 +85,13 @@ For each stage, the first diagnostic that its short set meets on `main`, with th
 
 | Stage | Short-set tests | First blocker on `main` | Mechanism | IEEE 1800-2023 | Matrix |
 | --- | ---: | --- | --- | --- | --- |
-| 0 · `uvm_pkg` only | 1 | `src/seq/uvm_sequencer_base.svh:1474:39`, `seq.randomize()` of the default sequence | Constrained randomization | 18.5, 18.6 | P5.3; none yet |
-| 1 · minimal `run_test` | 5 | The same | The same | The same | The same |
-| 2 · factory | 5 | The same | The same | The same | The same |
-| 3 · `config_db` | 5 | The same | The same | The same | The same |
-| 4 · sequences | 5 | The same | The same | The same | The same |
-| 5 · TLM | 5 | The same | The same | The same | The same |
-| 6 · register layer | 5 | The same | The same | The same | The same |
+| 0 · `uvm_pkg` only | 1 | None: every short-set test matches ([2026-12-05](#rtl-tests)) | | | |
+| 1 · minimal `run_test` | 5 | The same | | | |
+| 2 · factory | 5 | The same | | | |
+| 3 · `config_db` | 5 | The same | | | |
+| 4 · sequences | 5 | The same | | | |
+| 5 · TLM | 5 | The same | | | |
+| 6 · register layer | 5 | The same | | | |
 
 The stage table of kirimasim-uvm-tests lists associative arrays indexed by class handles under stage 2, where the library uses them in its own code; static storage makes them a need of stage 0. That is an override with a reason in that repository, not a change here.
 
@@ -103,6 +113,8 @@ Since one run reports every unsupported declaration it reaches ([proposal](p5-un
 Measured on 2026-12-02 after [`%p` and the locator methods of containers of structures](p5-struct-container-values-proposal.md) ([record](../measurements/2026-12-02/uvm-unsupported-places-after-struct-values.json)). Every place the short sets still reach is constrained randomization, which P5.3 brings: no P5.1 mechanism is left that these sets report as unsupported. What they do when they run is the next measure of P5.1.
 
 ### History
+
+- **2026-12-04, first blocker of every stage:** `src/seq/uvm_sequencer_base.svh:1474:39`, `seq.randomize()` of the default sequence (18.5, 18.6). Fixed by P5.3, constrained randomization ([proposal](p5-randomization-proposal.md)); the short sets then matched, 124 of 124 runs ([record](../measurements/2026-12-04/p5-uvm-short-sets.json)).
 
 - **2026-12-02, after containers of structures as arguments:** ([record](../measurements/2026-12-02/uvm-unsupported-places-after-struct-arguments.json)):
 
@@ -243,4 +255,4 @@ Measured on 2026-12-02 after [`%p` and the locator methods of containers of stru
 
 ## What comes next
 
-Every stage first meets `randomize`, and all 9 places left are `randomize` and `rand_mode`, which wait for P5.3 (the solver: [comparison and prototype](p5-solver-comparison.md)). No P5.1 place is left that the short sets report as unsupported; whether they run as UVM expects once randomization is there is the next measure.
+No stage meets a blocker: the 31 short-set tests and 12 of the 14 RTL tests match at both seeds on both tiers, and the other two RTL tests print what the pinned library computes ([2026-12-05](#rtl-tests)). The tests of kirimasim-uvm-tests beyond the short sets and the RTL tests are not run here as a whole; that run, and the UVM workloads of PERFORMANCE 2, come with the P5 exit.

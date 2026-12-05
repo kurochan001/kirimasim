@@ -33,6 +33,16 @@ Accellera UVM 2020.3.1 と `--uvm-dpi` を使い、外部テスト集の HDL・�
 
 cocotb 2.1.0 では macOS arm64 と Linux arm64 でそれぞれ60回、各回10個の値・時刻を照合しました。Icarus 13.0、kirimasim の VM と native で、リセット、クロック端、メモリ、選択、パラメータ、force と release が一致しました。DPI-C タスクでは各 OS で30設計を240回実行し、440回の C 呼び出しと1,600要素を確認しました。中断と再開、export、制約・アサーション・カバレッジ・VPI の残りは P5 の完了条件に残ります。 [データと各試験の差分](../measurements/2026-12-04/p5-foreign-integration.json)
 
+<a id="rtl-tests"></a>
+
+## 2026-12-05 の RTL テストと代表の組
+
+kirimasim `4fb733d7`（Release、macOS 27.2.1 arm64）、kirimasim-uvm-tests `761b6441`、UVM 2020.3.1 を `UVM_NO_DPI` で、シード 1 と 73、VM と native 層でソースから。[記録](../measurements/2026-12-05/p5-uvm-rtl-and-short-sets.json)
+
+- **14 本の RTL テスト**は、仮想インタフェースをクラスのプロパティに持ち、それを通して設計を動かします。P5.4 の[仮想インタフェースとクロッキングブロック](p5-clocking-vif-proposal.ja.md)の前は、どれもそのプロパティで止まっていました。スライス 3 の後は、どれも `src/base/uvm_resource.svh:93` で止まりました。そこでは `uvm_resource#(T)::m_value_as_string` が値を `%p` で書き、`T` は仮想インタフェースです。その形は SYSTEM_TASKS 3.9 が決めました（`bus@2`）。いまは 14 本のうち 12 本が、両方のシード、両方の層で一致します。
+- **残る 2 本**は 4 回の実行のどれでも同じ行を書き、kirimasim-uvm-tests はその 2 本をどちらも、kirimasim が書く行のまま、[既知の違い](https://github.com/kurochan001/kirimasim-uvm-tests/blob/main/docs/known-differences.ja.md)に挙げています。`test_rtl_field_frontdoor_write_preserves_unmodeled_byte` では、固定版の `uvm_reg_map` が上位バイトのフィールドをずらすときに下位バイトも有効にするので、書き込みのマスクは 3 になり、モデルにないバイトを消します（原因：ライブラリ）。`test_rtl_hw_reset_sequence_reads_the_register_file_through_the_adapter_134` では、固定版の `uvm_reg_hw_reset_seq` は、ただ一つのフィールドが volatile のレジスタを読まないので、読むのは 4 つでなく 3 つです（原因：1800.2-2020 E.1 の解釈。その一覧の記録では Verilator 5.052 と 5.054 も 3 つ読みます）。
+- **代表の組の 31 本**は、両方のシード、両方の層で一致します。2026-12-04 と同じく 124 回のうち 124 回です。
+
 ## 固定したライブラリ
 
 kirimasim は UVM ライブラリを同梱も取得もリンクもしません。テスト集 [kirimasim-uvm-tests](https://github.com/kurochan001/kirimasim-uvm-tests) が `third_party/uvm.lock` でそれを固定し、`tools/fetch_uvm.py` で `third_party/uvm/<version>/`（コミットしない）に取得して、中身を確かめます。テスト集のコミット `8d22fb4c` で読んだロックファイルの項目は次のとおりです。
@@ -75,13 +85,13 @@ kirimasim 0.4.0 の `4133d0df`（基準まで `src/` は変わっていない）
 
 | 段階 | 代表の組のテスト | `main` での最初の障害 | 仕組み | IEEE 1800-2023 | マトリクス |
 | --- | ---: | --- | --- | --- | --- |
-| 0・`uvm_pkg` だけ | 1 | `src/seq/uvm_sequencer_base.svh:1474:39`、既定のシーケンスの `seq.randomize()` | 制約付きランダム化 | 18.5、18.6 | P5.3。まだない |
-| 1・最小の `run_test` | 5 | 同じ | 同じ | 同じ | 同じ |
-| 2・ファクトリ | 5 | 同じ | 同じ | 同じ | 同じ |
-| 3・`config_db` | 5 | 同じ | 同じ | 同じ | 同じ |
-| 4・シーケンス | 5 | 同じ | 同じ | 同じ | 同じ |
-| 5・TLM | 5 | 同じ | 同じ | 同じ | 同じ |
-| 6・レジスタ層 | 5 | 同じ | 同じ | 同じ | 同じ |
+| 0・`uvm_pkg` だけ | 1 | ない：代表の組のテストはすべて一致（[2026-12-05](#rtl-tests)） | | | |
+| 1・最小の `run_test` | 5 | 同じ | | | |
+| 2・ファクトリ | 5 | 同じ | | | |
+| 3・`config_db` | 5 | 同じ | | | |
+| 4・シーケンス | 5 | 同じ | | | |
+| 5・TLM | 5 | 同じ | | | |
+| 6・レジスタ層 | 5 | 同じ | | | |
 
 kirimasim-uvm-tests の段階の表は、クラスのハンドルを添字とする連想配列を、ライブラリが自分のコードで使う段階 2 に置いています。静的な記憶域がそれを段階 0 で必要なものにします。これはそのリポジトリでの理由付きの上書きで、ここでの変更ではありません。
 
@@ -103,6 +113,8 @@ kirimasim-uvm-tests の段階の表は、クラスのハンドルを添字とす
 2026-12-02 の[構造体のコンテナの `%p` とロケータメソッド](p5-struct-container-values-proposal.ja.md)の後に測りました（[記録](../measurements/2026-12-02/uvm-unsupported-places-after-struct-values.json)）。代表の組がまだ届く箇所はすべて制約付きランダム化で、それは P5.3 がもたらします：これらの組が未対応と報告する P5.1 の仕組みは残っていません。動かしたときに何をするかが、P5.1 の次の測りです。
 
 ### 履歴
+
+- **2026-12-04、すべての段階の最初の障害：** `src/seq/uvm_sequencer_base.svh:1474:39`、既定のシーケンスの `seq.randomize()`（18.5、18.6）。P5.3 の制約付きランダム化（[提案](p5-randomization-proposal.ja.md)）で直りました。その後、代表の組は 124 回のうち 124 回一致しました（[記録](../measurements/2026-12-04/p5-uvm-short-sets.json)）。
 
 - **2026-12-02、引数としての構造体のコンテナの後：**（[記録](../measurements/2026-12-02/uvm-unsupported-places-after-struct-arguments.json)）：
 
@@ -243,4 +255,4 @@ kirimasim-uvm-tests の段階の表は、クラスのハンドルを添字とす
 
 ## 次にすること
 
-どの段階も最初に `randomize` に出会い、残る 9 か所はすべて `randomize` と `rand_mode` で、P5.3 を待ちます（ソルバ：[比較と試作](p5-solver-comparison.ja.md)）。代表の組が未対応と報告する P5.1 の箇所は残っていません。ランダム化がそろったとき、UVM が期待するとおりに動くかが次の測りです。
+障害に出会う段階はありません。代表の組の 31 本と RTL テスト 14 本のうち 12 本が、両方のシード、両方の層で一致し、残る RTL テスト 2 本は固定版のライブラリが計算するとおりに書きます（[2026-12-05](#rtl-tests)）。代表の組と RTL テストのほかの kirimasim-uvm-tests のテストは、ここでは全体としては流していません。その実行と PERFORMANCE 2 の UVM の負荷は、P5 の終わりとともに扱います。
