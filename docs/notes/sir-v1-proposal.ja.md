@@ -805,6 +805,7 @@ SIRの待ち境界にならずに呼び出し先を実行できます。
 | `Randomize` / `randomize` | 制約の集合（`!kN` か `!k-`）、クラスの値、状態の値 | s2<32> | いいえ | いいえ | オブジェクトの動的なクラスをその場の集合とともにランダム化する。1、または変えずに 0 | 5.11（P5.3）; Verifier::checkInstr、[P5.3 SIR](p5-randomization-sir-proposal.ja.md) |
 | `RandomizeVars` / `randomize.vars` | 変数の集合、参照、状態の値 | s2<32> | いいえ | いいえ | 参照する変数の `std::randomize` | 5.11（P5.3）; Verifier::checkInstr、[P5.3 SIR](p5-randomization-sir-proposal.ja.md) |
 | `WaitDpi` / `wait.dpi` | DPI 呼び出しの引数、続き | context タスクのシグネチャとスコープ、引数のない続き | はい | ありえる | 外部タスク、export した SV 本体、出力の書き戻し | 7.2 と RUNTIME_ABI 9.6 |
+| `ClockingDrive` / `clocking.drive` | ブロックのイベントのスロット、出力の番号、値、回数[、位置] | 出力のドメインの整数の値、u2<32> の番号、u2<64> の回数 | いいえ | いいえ | 同期駆動。カーネルが Re-NBA で出力を更新する | 5.13（P5.4）; Verifier::checkInstr、[P5.4 クロッキングブロック](p5-clocking-vif-proposal.ja.md) |
 
 ## 付録B. カーネルAPI全件と追加案
 

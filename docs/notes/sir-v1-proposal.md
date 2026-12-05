@@ -965,6 +965,7 @@ separate policy change.
 | `Randomize` / `randomize` | constraint set (`!kN` or `!k-`), class value, state values | s2<32> | no | no | randomizes the object's dynamic class with the inline set; 1, or 0 leaving it | 5.11 (P5.3); Verifier::checkInstr, [P5.3 SIR](p5-randomization-sir-proposal.md) |
 | `RandomizeVars` / `randomize.vars` | variable set, references, state values | s2<32> | no | no | `std::randomize` of the referenced variables | 5.11 (P5.3); Verifier::checkInstr, [P5.3 SIR](p5-randomization-sir-proposal.md) |
 | `WaitDpi` / `wait.dpi` | DPI call operands, continuation | context task signature and scope, argument-free continuation | yes | may | foreign task, exported SV body, copy-out | 7.2 and RUNTIME_ABI 9.6 |
+| `ClockingDrive` / `clocking.drive` | block's event slot, output index, value, cycles[, position] | value integral in the output's domain; u2<32> index, u2<64> cycles | no | no | a synchronous drive; the kernel updates the output in Re-NBA | 5.13 (P5.4); Verifier::checkInstr, [P5.4 clocking blocks](p5-clocking-vif-proposal.md) |
 
 ## Appendix B. Complete kernel API inventory and additions
 

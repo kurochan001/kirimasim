@@ -199,6 +199,7 @@ op ObjectRandstateSet object.randstate.set None Next Custom Other External
 op Randomize randomize Required Next Custom Other External
 op RandomizeVars randomize.vars Required Next Custom Other External
 op WaitDpi wait.dpi None Wait Custom Other External
+op ClockingDrive clocking.drive None Next Custom Other External
 
 # record struct tag ordered-members (~ means derived, ? optional)
 # variant struct kind tag ordered-members
@@ -229,10 +230,11 @@ record Operand operand kind id lsb width firstElem numElems count edge text memb
 record Type type kind width detail object readOnlyRef
 record SourceLoc loc file line column
 record SlotRange range slot firstElem numElems lsb width
-record ClockingInput clockingInput source target
+record ClockingInput clockingInput source target ?skew
+record ClockingOutput clockingOutput target skew loc
 record SampleClock sampleClock range edge previous ?earlier
 record SampledInput sampledInput instance sourceDeclaration source initial current clock
-record ClockingBlock clockingBlock clock edge event instance inputs loc
+record ClockingBlock clockingBlock clock edge event instance inputs ?outputs loc
 record AssertionSite assertionSite type directive scope
 record DumpScope dumpScope name path kind parent
 record DumpVar dumpVar scope name range type width slot
