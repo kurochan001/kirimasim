@@ -607,8 +607,9 @@ TEST(VpiFront, DeclaredScalarMetadataDoesNotCollapseOneBitVectors) {
     EXPECT_EQ(design.slot(scalar->slot).type.width, 1U);
     EXPECT_EQ(design.slot(vector->slot).type.width, 1U);
     const auto text = s::toText(design);
-    EXPECT_NE(text.find(" scalar\n"), std::string::npos);
-    EXPECT_NE(text.find(" vector\n"), std::string::npos);
+    // The shape, then the declared type of the variable (SIR_SPEC).
+    EXPECT_NE(text.find(" scalar var logic\n"), std::string::npos);
+    EXPECT_NE(text.find(" vector var logic\n"), std::string::npos);
     auto wide = find("top.wide");
     ASSERT_NE(wide, nullptr);
     wide->scalar = true;

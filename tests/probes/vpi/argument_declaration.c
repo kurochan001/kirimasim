@@ -1,5 +1,6 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+#include <sv_vpi_user.h>
 #include <vpi_user.h>
 
 static vpiHandle saved_bit, saved_parent;
@@ -30,7 +31,6 @@ static PLI_INT32 inspect(PLI_BYTE8* mode) {
     int is_scalar = integer(vpi_scan(iterator)), is_integer = integer(vpi_scan(iterator));
     int is_signed = integer(vpi_scan(iterator)), width = integer(vpi_scan(iterator));
     int four = integer(vpi_scan(iterator));
-    (void)four;
     while (vpi_scan(iterator)) {
     }
     int errors = vpi_get(vpiSize, object) != width;
@@ -38,7 +38,10 @@ static PLI_INT32 inspect(PLI_BYTE8* mode) {
     errors += integer(vpi_handle(vpiRightRange, object)) != right;
     errors += vpi_get(vpiScalar, object) != is_scalar;
     errors += vpi_get(vpiVector, object) != !is_scalar;
-    errors += vpi_get(vpiType, object) != (is_integer ? vpiIntegerVar : vpiReg);
+    /* The type of the declared variable (VPI_SPEC.md, "Objects and iteration"). */
+    const int type =
+        is_integer ? (four ? vpiIntegerVar : vpiIntVar) : (four ? vpiLogicVar : vpiBitVar);
+    errors += vpi_get(vpiType, object) != type;
     errors += vpi_get(vpiSigned, object) != is_signed;
     if (*mode == 'c') {
         if (errors)
