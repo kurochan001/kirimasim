@@ -2,7 +2,7 @@
 
 [日本語](p6-timing-checks-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-05. Base `49fda527`. Status: **approved on 2026-12-05**, all six items of section 11; section 4 amended the same day with the timestamp and timecheck conditions of 31.9.2. This is the specification proposal for M3 of the [P6 timing plan](p6-timing-plan.md). The amended order puts it after M3a and M1a ([record](p6-checks-off-execution.md)). The clauses are 31.2 to 31.8 of IEEE 1800-2023, with 31.9.4 and 9.4.2. They are paraphrased here, never quoted.
+Date: 2026-12-05. Base `49fda527`. Status: **approved on 2026-12-05**, all six items of section 11; section 4 amended the same day with the timestamp and timecheck conditions of 31.9.2, and with undeclared names in events and conditions. This is the specification proposal for M3 of the [P6 timing plan](p6-timing-plan.md). The amended order puts it after M3a and M1a ([record](p6-checks-off-execution.md)). The clauses are 31.2 to 31.8 of IEEE 1800-2023, with 31.9.4 and 9.4.2. They are paraphrased here, never quoted.
 
 ## 1. What it adds
 
@@ -138,6 +138,11 @@ ts is the time of the timestamp event, tc the time of the timecheck event, and L
   - In each part, the event that comes first is the timestamp event and the other the timecheck event: with non-negative limits, data then reference for setup and removal, reference then data for hold and recovery. The timestamp condition enables the first, the timecheck condition the second.
   - An event with its own `&&&` condition is enabled only when both enable it.
   - With negative limits (M4), which event comes first follows the delayed signals.
+- **Undeclared names** (amended 2026-12-05, after M3 was implemented).
+  - 6.10 lists where an undeclared name declares an implicit net, and no argument of a timing check is among them. 31.9.4 lets a delayed signal be created by naming it.
+  - slang makes an implicit net for an undeclared name in an event or a condition too, on purpose, for other tools' sake.
+  - With the checks on, such a name is an error at its position. Otherwise a misspelled condition or terminal turns its check off unseen: the implicit net stays z. The cell models of sky130's repository do exactly that, as their specify files and models use different names.
+  - A delayed signal may stay undeclared. With the checks off, the checks are not read, so the design runs.
 
 ## 5. Notifiers
 
