@@ -1042,7 +1042,16 @@ private:
     bool takeStrengthInterrupt() noexcept;
     bool solvePassiveStrengthComponent(std::uint32_t component) noexcept;
     bool solvePassiveStrengthIsland(std::uint32_t island) noexcept;
+    /// P6 M5: route one root's range from `source` through the conducting
+    /// edges of the island's current world into `states`, entering only
+    /// the nodes `open_` marks when `charge` is set.
+    bool routeStrengthRoot(std::uint32_t island, std::uint32_t source, StrengthRange range,
+                           bool charge, std::uint32_t* states) noexcept;
     bool computeStrengthComponent(std::uint32_t component) noexcept;
+    /// P6 M5: after a committed publication, trireg nodes take their new
+    /// held values and start or cancel their decays.
+    void commitStrengthCharges(std::uint32_t component) noexcept;
+    void deliverStrengthDecay(std::uint32_t node, std::uint64_t generation) noexcept;
     void resolveStrengthComponent(std::uint32_t component) noexcept;
     StrengthError queueStrengthComponent(std::uint32_t component, Group group) noexcept;
     /// Show: a released held variable shows its value (id: the slot, gen:
@@ -1062,6 +1071,7 @@ private:
         StrengthDrive,
         StrengthResolve,
         StrengthEdge,
+        StrengthDecay,
         ClockingPublish,
         ClockingDrive,
         PropertyEvaluate,

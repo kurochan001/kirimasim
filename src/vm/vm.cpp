@@ -285,7 +285,7 @@ std::optional<kernel::NetKind> netKindOf(std::string_view name) {
         {"wor", kernel::NetKind::Wor},         {"trior", kernel::NetKind::Trior},
         {"tri0", kernel::NetKind::Tri0},       {"tri1", kernel::NetKind::Tri1},
         {"supply0", kernel::NetKind::Supply0}, {"supply1", kernel::NetKind::Supply1},
-        {"uwire", kernel::NetKind::Uwire}};
+        {"uwire", kernel::NetKind::Uwire},     {"trireg", kernel::NetKind::Trireg}};
     for (const auto& [n, k] : kKinds)
         if (n == name) return k;
     return std::nullopt;
@@ -8614,8 +8614,12 @@ private:
                 sched_.fail("invalid strength net kind");
                 return false;
             }
-            nodes.push_back(
-                {{kernelSlot(at.slot), at.firstElem, at.lsb, 1}, *kind, node.component});
+            // P6 M5: a trireg node takes its net's charge and decay time.
+            nodes.push_back({{kernelSlot(at.slot), at.firstElem, at.lsb, 1},
+                             *kind,
+                             node.component,
+                             slot.charge,
+                             slot.decay});
         }
         for (std::uint32_t i = 0; i < initial.size(); ++i) {
             if (initial[i].empty()) continue;
@@ -8694,9 +8698,20 @@ private:
         if (error == kernel::StrengthError::None && !d_.netDelays.empty()) {
             // One kernel row per bit: the relay's origins follow one another.
             std::vector<kernel::NetDelaySpec> delays;
+            // P6 M5: the trireg node of each bit that holds charge before
+            // the delay.
+            std::map<std::pair<std::uint32_t, std::uint32_t>, std::uint32_t> held;
+            for (std::uint32_t n = 0; n < d_.strengthNodes.size(); ++n) {
+                const auto& node = d_.strengthNodes[n];
+                if (node.kind == sir::SlotKind::Trireg && node.target.firstElem == 0)
+                    held[{node.target.slot.index(), node.target.lsb}] = n;
+            }
             for (const auto& row : d_.netDelays)
-                for (std::uint32_t bit = 0; bit < d_.slot(row.net).type.width; ++bit)
-                    delays.push_back({row.origin.index() + bit, row.delays});
+                for (std::uint32_t bit = 0; bit < d_.slot(row.net).type.width; ++bit) {
+                    const auto it = held.find({row.undelayed.index(), bit});
+                    delays.push_back({row.origin.index() + bit, row.delays,
+                                      it == held.end() ? std::nullopt : std::optional{it->second}});
+                }
             error = sched_.configureNetDelays(delays);
         }
         if (error == kernel::StrengthError::None) error = sched_.startStrengthDrivers();

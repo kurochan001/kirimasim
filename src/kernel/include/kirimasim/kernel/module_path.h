@@ -41,6 +41,9 @@ struct ModulePathEvaluator {
 struct NetDelaySpec {
     std::uint32_t origin = 0;
     std::array<std::optional<std::uint64_t>, 3> delays{};
+    /// P6 M5 (28.16.2, O16): the trireg node that holds this bit's charge
+    /// before the delay; its decay to x is published without a delay.
+    std::optional<std::uint32_t> held;
 };
 /// Table 28-9: a transition to 1 takes the rise delay, to 0 the fall delay,
 /// to z the turn-off delay and to x the smallest. Logic encoding is 0,1,Z=2,

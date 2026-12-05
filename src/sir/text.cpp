@@ -569,6 +569,8 @@ std::string toText(const Design& d) {
             out += ']';
         }
         if (s.defaultInit) out += " default-init";
+        if (s.charge != 0) out += " charge=" + std::to_string(s.charge);
+        if (s.decay) out += " decay=" + std::to_string(*s.decay);
         out += slotFlags(s.flags) + "\n";
     }
     for (std::size_t i = 0; i < d.strengthNodes.size(); ++i) {

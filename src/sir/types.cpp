@@ -111,6 +111,7 @@ InitValue initialValue(SlotKind k) {
         case SlotKind::Supply0: return InitValue::Zero;
         case SlotKind::Tri1:
         case SlotKind::Supply1: return InitValue::One;
+        case SlotKind::Trireg: return InitValue::X;  // 6.7.1, at its charge strength
         default: return InitValue::Z;
     }
 }
@@ -270,6 +271,7 @@ const char* kindName(SlotKind k) {
         case SlotKind::Supply0: return "supply0";
         case SlotKind::Supply1: return "supply1";
         case SlotKind::Uwire: return "uwire";
+        case SlotKind::Trireg: return "trireg";
     }
     return "?";
 }

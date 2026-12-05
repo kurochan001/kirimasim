@@ -844,7 +844,7 @@ private:
         const auto coreKind = [](SlotKind kind) {
             return kind == SlotKind::Wire || kind == SlotKind::Tri || kind == SlotKind::Wand ||
                    kind == SlotKind::Triand || kind == SlotKind::Wor || kind == SlotKind::Trior ||
-                   kind == SlotKind::Uwire;
+                   kind == SlotKind::Uwire || kind == SlotKind::Trireg;
         };
         std::set<std::tuple<SlotId, std::uint32_t, std::uint32_t>> targets;
         std::vector<std::uint64_t> covered(d_.slots.size());
@@ -874,10 +874,13 @@ private:
             if (at.firstElem >= elementCount(slot) || at.lsb >= slot.type.width ||
                 at.numElems != 1 || at.width != 1 || slot.viewOf != kNone ||
                 slot.driverOf != kNone || slot.kind == SlotKind::Var ||
-                static_cast<unsigned>(slot.kind) > static_cast<unsigned>(SlotKind::Uwire) ||
+                static_cast<unsigned>(slot.kind) > static_cast<unsigned>(SlotKind::Trireg) ||
                 !isFourState(slot.type) || !isIntegral(slot.type) ||
                 (slot.flags & kNeedsStrength) == 0)
                 error(where, "needs an eligible normalized physical net bit", node.loc);
+            // P6 M5: a trireg bit is a trireg node, and only a trireg bit is.
+            if ((node.kind == SlotKind::Trireg) != (slot.kind == SlotKind::Trireg))
+                error(where, "a trireg node needs a trireg net bit", node.loc);
             if (!targets.emplace(at.slot, at.firstElem, at.lsb).second)
                 error(where, "duplicate physical node target", node.loc);
             ++covered[at.slot.index()];
@@ -887,6 +890,15 @@ private:
                 if (!components[c]) error("strength network", "component IDs must be dense");
         for (std::size_t i = 0; i < d_.slots.size(); ++i) {
             const auto& slot = d_.slots[i];
+            // P6 M5 (VALUE_SEMANTICS.md 5.7): only a trireg holds charge, and
+            // it always does, as a strength net.
+            const bool trireg = slot.kind == SlotKind::Trireg;
+            if (trireg != (slot.charge != 0) || (slot.decay && !trireg) ||
+                (trireg && ((slot.charge != 1 && slot.charge != 2 && slot.charge != 4) ||
+                            (slot.flags & kNeedsStrength) == 0)))
+                error("slot %s" + std::to_string(i),
+                      "a trireg needs a charge of 1, 2 or 4 and strength nodes, and only a "
+                      "trireg has a charge or a decay time");
             if ((slot.flags & kNeedsStrength) == 0) continue;
             const auto expected = std::uint64_t{slot.type.width} * elementCount(slot);
             if (slot.viewOf != kNone || slot.driverOf != kNone || slot.kind == SlotKind::Var ||

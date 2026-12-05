@@ -55,6 +55,8 @@
 #include "slang/diagnostics/TextDiagnosticClient.h"
 #include "slang/driver/Driver.h"
 #include "slang/numeric/Time.h"
+#include "slang/syntax/AllSyntax.h"
+#include "slang/syntax/SyntaxTree.h"
 
 namespace kirimasim::front {
 
@@ -102,8 +104,7 @@ sir::Edge edgeOf(ast::EdgeKind k) {
 }
 
 /// The SIR kind of a net (SIR_SPEC.md 3.1), or nullopt for the kinds not
-/// supported yet: trireg (VALUE_SEMANTICS.md 5), interconnect and
-/// user-defined nettypes.
+/// supported yet: interconnect and user-defined nettypes.
 std::optional<sir::SlotKind> netKindOf(const ast::NetSymbol& n) {
     switch (n.netType.netKind) {
         case ast::NetType::Wire: return sir::SlotKind::Wire;
@@ -117,8 +118,22 @@ std::optional<sir::SlotKind> netKindOf(const ast::NetSymbol& n) {
         case ast::NetType::Supply0: return sir::SlotKind::Supply0;
         case ast::NetType::Supply1: return sir::SlotKind::Supply1;
         case ast::NetType::UWire: return sir::SlotKind::Uwire;
+        case ast::NetType::TriReg: return sir::SlotKind::Trireg;
         default: return std::nullopt;
     }
+}
+
+/// The charge strength of a trireg net on the scale of VALUE_SEMANTICS.md
+/// 5.2: small 1, medium 2 (the default) and large 4 (6.6.4, 28.15.2).
+std::uint8_t triregCharge(const ast::NetSymbol& n) {
+    const auto charge = n.getChargeStrength();
+    if (!charge) return 2;
+    switch (*charge) {
+        case ast::ChargeStrength::Small: return 1;
+        case ast::ChargeStrength::Medium: return 2;
+        case ast::ChargeStrength::Large: return 4;
+    }
+    return 2;
 }
 
 /// The strengths of a drive strength specification for 1 and for 0, from
@@ -239,6 +254,7 @@ sir::SlotKind mergeNetKinds(sir::SlotKind internal, sir::SlotKind external) {
             case K::Uwire: return 5;
             case K::Supply0: return 6;
             case K::Supply1: return 7;
+            case K::Trireg: return 8;
             case K::Var: break;
         }
         return 0;
@@ -246,14 +262,15 @@ sir::SlotKind mergeNetKinds(sir::SlotKind internal, sir::SlotKind external) {
     // Rows internal, columns external, in the order of group(): E external,
     // I internal; e and i are the same with a warning of the table.
     static constexpr const char* kTable[] = {
-        "EEEEEEEE",  // wire, tri
-        "IEeeeeEE",  // wand, triand
-        "IeEeeeEE",  // wor, trior
-        "IeeEeeEE",  // tri0
-        "IeeeEeEE",  // tri1
-        "IiiiiEEE",  // uwire
-        "IIIIIIEe",  // supply0
-        "IIIIIIeE",  // supply1
+        "EEEEEEEEE",  // wire, tri
+        "IEeeeeEEe",  // wand, triand
+        "IeEeeeEEe",  // wor, trior
+        "IeeEeeEEI",  // tri0
+        "IeeeEeEEI",  // tri1
+        "IiiiiEEEi",  // uwire
+        "IIIIIIEeI",  // supply0
+        "IIIIIIeEI",  // supply1
+        "IeeEEeEEE",  // trireg (P6 M5)
     };
     const char c = kTable[group(internal)][group(external)];
     return c == 'E' || c == 'e' ? external : internal;
@@ -920,6 +937,7 @@ sir::SlotId Lowerer::newSlot(const ast::ValueSymbol& v, const std::string& membe
     if (delayed != nullptr && (!s.dims.empty() || !member.empty()))
         unsupported(sl, "net of an unpacked type with a delay");
     s.instance = row.value_or(instance_);
+    if (s.kind == sir::SlotKind::Trireg) s.charge = triregCharge(v.as<ast::NetSymbol>());
     // A variable or argument of the subroutine being lowered belongs to it.
     if (b_.isSub) {
         for (const ast::Scope* sc = v.getParentScope(); sc != nullptr;
@@ -938,8 +956,12 @@ sir::SlotId Lowerer::newSlot(const ast::ValueSymbol& v, const std::string& membe
     }
     const auto id = static_cast<sir::SlotId>(design_.slots.size());
     design_.names.push_back({s.name, id});
+    const bool trireg = s.kind == sir::SlotKind::Trireg;
     design_.slots.push_back(std::move(s));
     if (delayed != nullptr) delayedNets_.push_back({id, delayed});
+    // P6 M5 (VALUE_SEMANTICS.md 5.7): a trireg holds its value, so it is a
+    // strength net even with one driver or none.
+    if (trireg) strengthNets_.try_emplace(id, loc(sl));
     return id;
 }
 
@@ -1011,9 +1033,45 @@ Val Lowerer::lowerTimingExpr(const ast::Expression& e) {
 
 // --- Modules and procedures --------------------------------------------------
 
+namespace {
+/// The directives of Annex E that kirimasim does not apply (O16). slang
+/// allows them only outside design elements, and keeps them as trivia
+/// before the next token there: before a member of a compilation unit or
+/// before its end.
+std::vector<std::pair<slang::SourceLocation, std::string_view>>
+ignoredDirectives(const ast::Compilation& compilation) {
+    std::vector<std::pair<slang::SourceLocation, std::string_view>> found;
+    const auto look = [&](slang::parsing::Token token) {
+        for (const auto& trivia : token.trivia()) {
+            if (trivia.kind != slang::parsing::TriviaKind::Directive) continue;
+            const auto* directive = trivia.syntax();
+            if (directive == nullptr) continue;
+            if (directive->kind == slang::syntax::SyntaxKind::DefaultDecayTimeDirective)
+                found.emplace_back(directive->sourceRange().start(), "default_decay_time");
+            else if (directive->kind == slang::syntax::SyntaxKind::DefaultTriregStrengthDirective)
+                found.emplace_back(directive->sourceRange().start(), "default_trireg_strength");
+        }
+    };
+    for (const auto& tree : compilation.getSyntaxTrees()) {
+        if (tree->root().kind != slang::syntax::SyntaxKind::CompilationUnit) continue;
+        const auto& unit = tree->root().as<slang::syntax::CompilationUnitSyntax>();
+        for (const auto* member : unit.members)
+            look(member->getFirstToken());
+        look(unit.endOfFile);
+    }
+    return found;
+}
+}  // namespace
+
 void Lowerer::lower(const ast::RootSymbol& root) {
     design_.timePrecision = precision_;
     root_ = &root;
+    // P6 M5 (UNSPECIFIED_BEHAVIOR.md O16): Annex E is informative; its
+    // charge directives are not applied.
+    for (const auto& [at, name] : ignoredDirectives(root.getCompilation()))
+        warning(at, "`" + std::string(name) +
+                        " is not applied; a trireg takes its charge strength and decay time "
+                        "from its declaration (IEEE 1800-2023 Annex E) [kirima-directive-ignored]");
     scanDisables(root);
     // Anonymous programs hold items that only programs use (24.6).
     for (const ast::CompilationUnitSymbol* unit : root.compilationUnits) {
@@ -1753,7 +1811,16 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
             }
             if (!sameShape) continue;
             // slang gives the warnings of table 23-1 (-Wnet-inconsistent).
-            design_.slot(root).kind = mergeNetKinds(*innerKind, design_.slot(root).kind);
+            const auto outerKind = design_.slot(root).kind;
+            design_.slot(root).kind = mergeNetKinds(*innerKind, outerKind);
+            // P6 M5: a trireg that dominates gives the merged net its charge,
+            // the external one when both are triregs (23.3.3.7).
+            if (design_.slot(root).kind != sir::SlotKind::Trireg)
+                design_.slot(root).charge = 0;
+            else if (outerKind != sir::SlotKind::Trireg)
+                design_.slot(root).charge = triregCharge(inner);
+            if (design_.slot(root).kind == sir::SlotKind::Trireg)
+                strengthNets_.try_emplace(root, loc(sl));
             sir::SlotId view = s;
             if (!sameBounds) {
                 view = newSlot(inner, "", inner.getType(), {}, sl);

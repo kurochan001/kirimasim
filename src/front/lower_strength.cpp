@@ -37,7 +37,12 @@ Range initialPoint(sir::SlotKind kind) {
 std::vector<Range> initialRanges(const sir::Design& design, sir::SlotId id,
                                  const std::vector<sir::SlotRange>& unknown) {
     const auto& slot = design.slot(id);
-    std::vector<Range> result(sir::elementCount(slot) * slot.type.width, initialPoint(slot.kind));
+    // P6 M5: a trireg starts as x at its charge strength (6.7.1).
+    const auto start =
+        slot.kind == sir::SlotKind::Trireg
+            ? Range{static_cast<std::int8_t>(-slot.charge), static_cast<std::int8_t>(slot.charge)}
+            : initialPoint(slot.kind);
+    std::vector<Range> result(sir::elementCount(slot) * slot.type.width, start);
     for (const auto& w : unknown) {
         if (sir::physicalSlot(design, w.slot) != id) continue;
         for (std::uint32_t e = 0; e < sir::elementCount(slot); ++e)
@@ -132,15 +137,20 @@ void Lowerer::finishStrengthNets() {
                          ? std::vector<Range>(design_.slot(at.inside).type.width, Range{-6, 6})
                          : strengthInitial_.at(at.inside);
         // Devices and nested relays alone leave a bit of the private net at
-        // z until they first publish; the bit is still written, so it
-        // starts at X.
+        // its unwritten value (z, or a trireg's x at its size) until they
+        // first publish; the bit is still written, so it starts at X.
+        const auto& inside = design_.slot(at.inside);
+        const auto unwritten = inside.kind == sir::SlotKind::Trireg
+                                   ? Range{static_cast<std::int8_t>(-inside.charge),
+                                           static_cast<std::int8_t>(inside.charge)}
+                                   : Range{};
         for (const auto& [id, output] : mosOutputs_)
-            if (output.target.slot == at.inside && start[output.target.lsb] == Range{})
+            if (output.target.slot == at.inside && start[output.target.lsb] == unwritten)
                 start[output.target.lsb] = {-6, 6};
         for (const auto& [id, inner] : pathRelays_)
             if (inner.target == at.inside)
                 for (auto& bit : start)
-                    if (bit == Range{}) bit = {-6, 6};
+                    if (bit == unwritten) bit = {-6, 6};
         relayTargets[at.target].push_back(start);
         relayStart[relay] = std::move(start);
     }
@@ -165,7 +175,13 @@ void Lowerer::finishStrengthNets() {
         for (std::uint32_t e = 0; e < sir::elementCount(slot); ++e)
             for (std::uint32_t bit = 0; bit < slot.type.width; ++bit) {
                 const auto view = portBits_.find({net, e, bit});
-                const auto kind = view == portBits_.end() ? slot.kind : view->second.kind;
+                auto kind = view == portBits_.end() ? slot.kind : view->second.kind;
+                // P6 M5: a bit holds charge only as a bit of a trireg net; a
+                // trireg joined through part of a port waits for M5's step 4.
+                if ((kind == sir::SlotKind::Trireg) != (slot.kind == sir::SlotKind::Trireg)) {
+                    reportUnsupportedNet(where, "a trireg joined through part of a port");
+                    kind = slot.kind;
+                }
                 const bool pull = kind == sir::SlotKind::Tri0 || kind == sir::SlotKind::Tri1;
                 const bool supply =
                     kind == sir::SlotKind::Supply0 || kind == sir::SlotKind::Supply1;

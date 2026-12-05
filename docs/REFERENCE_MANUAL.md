@@ -448,7 +448,9 @@ gates, UDPs, six directed MOS and six passive switch kinds execute on documented
 terminal forms. Eligible same-kind four-state input/output net ports preserve physical strengths
 through static bit/part/concat mappings, including fixed-array elements
 ([scope](notes/array-element-port-execution.md)).
-Broader port/alias/force forms, charge storage, unconnected UDP ports and
+`trireg` nets hold charge, decay and share charge through switches
+([P6 M5](notes/p6-charge-storage-execution.md)).
+Broader port/alias/force forms, unconnected UDP ports and
 the remaining specify forms stay limited or unsupported.
 [Scalar paths](notes/specify-execution.md), including [simple `if`/`ifnone`](notes/specify-state-execution.md),
 execute through the shared scheduler, and so do edge-sensitive paths with a condition,

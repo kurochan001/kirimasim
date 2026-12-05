@@ -124,7 +124,8 @@ ENUM_ITEMS(TypeKind, ENUM_VALUE(Void), ENUM_VALUE(U2), ENUM_VALUE(S2), ENUM_VALU
            ENUM_VALUE(VirtualInterface))
 ENUM_ITEMS(SlotKind, ENUM_VALUE(Var), ENUM_VALUE(Wire), ENUM_VALUE(Tri), ENUM_VALUE(Wand),
            ENUM_VALUE(Triand), ENUM_VALUE(Wor), ENUM_VALUE(Trior), ENUM_VALUE(Tri0),
-           ENUM_VALUE(Tri1), ENUM_VALUE(Supply0), ENUM_VALUE(Supply1), ENUM_VALUE(Uwire))
+           ENUM_VALUE(Tri1), ENUM_VALUE(Supply0), ENUM_VALUE(Supply1), ENUM_VALUE(Uwire),
+           ENUM_VALUE(Trireg))
 ENUM_ITEMS(InstanceKind, ENUM_VALUE(Module), ENUM_VALUE(Package), ENUM_VALUE(Unit),
            ENUM_VALUE(Program))
 ENUM_ITEMS(PatternLayout::Kind, ENUM_VALUE(Integral), ENUM_VALUE(Real), ENUM_VALUE(String),

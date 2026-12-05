@@ -68,6 +68,10 @@ StrengthError Scheduler::configureNetDelays(std::span<const NetDelaySpec> delays
             if (origin >= origins.size() || origins[origin] != UINT32_MAX ||
                 (origin < modulePathOrigins_.size() && modulePathOrigins_[origin].count != 0))
                 return StrengthError::InvalidTarget;
+            const auto held = staged[i].held;
+            if (held &&
+                (*held >= bank.nodes_.size() || bank.nodes_[*held].spec.kind != NetKind::Trireg))
+                return StrengthError::InvalidTarget;
             origins[origin] = i;
         }
         netDelayOrigins_.swap(origins);

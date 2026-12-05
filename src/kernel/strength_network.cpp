@@ -131,15 +131,99 @@ bool Scheduler::solvePassiveStrengthComponent(std::uint32_t component) noexcept 
     return true;
 }
 
+bool Scheduler::routeStrengthRoot(std::uint32_t island, std::uint32_t source, StrengthRange range,
+                                  bool charge, std::uint32_t* states) noexcept {
+    auto& bank = ctx_.strengthDrivers();
+    const auto& part = bank.islands_[island];
+    // One eight-entry magnitude map per destination, rebuilt for this root
+    // and this fixed graph. Queue membership is bounded by the node count;
+    // route improvements are finite.
+    for (std::uint32_t k = 0; k < part.count; ++k) {
+        const auto n = bank.islandNodes_[part.first + k];
+        std::fill_n(bank.routes_.begin() + std::size_t{n} * 8, 8, 0);
+        bank.inQueue_[n] = 0;
+    }
+    for (std::uint8_t rank = 1; rank <= 7; ++rank)
+        bank.routes_[std::size_t{source} * 8 + rank] = rank;
+    std::size_t head = 0, tail = 1 % bank.queue_.size(), queued = 1;
+    bank.queue_[0] = source;
+    bank.inQueue_[source] = 1;
+    while (queued != 0) {
+        if (takeStrengthInterrupt()) return false;
+        const auto from = bank.queue_[head];
+        head = (head + 1) % bank.queue_.size();
+        --queued;
+        bank.inQueue_[from] = 0;
+        for (auto at = bank.adjacencyOffsets_[from];
+             at < bank.adjacencyOffsets_[std::size_t{from} + 1]; ++at) {
+            if (takeStrengthInterrupt()) return false;
+            const auto e = bank.adjacency_[at];
+            const auto& edge = bank.edges_[e];
+            if (edge.state.committed == StrengthConduction::Off ||
+                (edge.state.committed == StrengthConduction::Uncertain && bank.choices_[e] == 0))
+                continue;
+            const auto to = edge.spec.first == from ? edge.spec.second : edge.spec.first;
+            // P6 M5 (O16): charge moves only among nodes nothing may drive.
+            if (charge && bank.open_[to] == 0) continue;
+            bool changed = false;
+            for (std::uint8_t rank = 1; rank <= 7; ++rank) {
+                const auto carried = bank.routes_[std::size_t{from} * 8 + rank];
+                const auto mapped = transferStrengthPoint(edge.spec.transfer, carried);
+                if (!mapped) {
+                    requestEnd(EndReason::Internal, 1);
+                    return false;
+                }
+                const auto value = static_cast<std::uint8_t>(*mapped);
+                auto& best = bank.routes_[std::size_t{to} * 8 + rank];
+                if (value > best) {
+                    best = value;
+                    changed = true;
+                }
+            }
+            if (changed && bank.inQueue_[to] == 0) {
+                bank.queue_[tail] = to;
+                tail = (tail + 1) % bank.queue_.size();
+                ++queued;
+                bank.inQueue_[to] = 1;
+            }
+        }
+    }
+    for (std::uint32_t k = 0; k < part.count; ++k) {
+        if (takeStrengthInterrupt()) return false;
+        const auto n = bank.islandNodes_[part.first + k];
+        const auto before = states[n];
+        std::uint32_t combined = 0;
+        // Keep exact point images: do not fill holes by taking an
+        // origin/path hull before resolution in this fixed world.
+        for (int point = -7; point <= 7; ++point) {
+            if (point < range.lo || point > range.hi) continue;
+            const auto rank = static_cast<unsigned>(point < 0 ? -point : point);
+            const int mapped = bank.routes_[std::size_t{n} * 8 + rank];
+            const int value = point < 0 ? -mapped : mapped;
+            combined |= detail::addRange(before, value, value);
+        }
+        states[n] = combined;
+    }
+    return true;
+}
+
 bool Scheduler::solvePassiveStrengthIsland(std::uint32_t island) noexcept {
     auto& bank = ctx_.strengthDrivers();
     const auto& part = bank.islands_[island];
-    bool nonzero = false;
+    const auto trireg = [&](std::uint32_t n) {
+        return bank.charged_ && bank.nodes_[n].spec.kind == NetKind::Trireg;
+    };
+    bool nonzero = false, charged = false;
     for (std::uint32_t j = 0; j < part.count; ++j) {
         if (takeStrengthInterrupt()) return false;
         const auto n = bank.islandNodes_[part.first + j];
         bank.values_[n] = {7, -7};  // accumulator, never exposed before completion.
         const auto& node = bank.nodes_[n];
+        if (trireg(n)) {
+            charged = true;
+            bank.charges_[n].driven = false;
+            if (!bank.forces_[n] && bank.charges_[n].stored != 3) nonzero = true;
+        }
         if (bank.forces_[n])
             nonzero = nonzero || *bank.forces_[n] != StrengthRange{};
         else
@@ -149,7 +233,8 @@ bool Scheduler::solvePassiveStrengthIsland(std::uint32_t island) noexcept {
             }
     }
     if (!nonzero) {
-        // With no nonzero root, every possible graph is floating, even a ring.
+        // With no nonzero root or charge, every possible graph is floating,
+        // even a ring.
         for (std::uint32_t j = 0; j < part.count; ++j)
             bank.values_[bank.islandNodes_[part.first + j]] = {};
         return true;
@@ -174,81 +259,45 @@ bool Scheduler::solvePassiveStrengthIsland(std::uint32_t island) noexcept {
                     forced ? *forced
                            : bank.origins_[bank.order_[originNode.first + r]].state.committed;
                 if (range == StrengthRange{}) continue;
-                // One eight-entry magnitude map per destination, rebuilt for
-                // this physical origin and this fixed graph. Queue membership
-                // is bounded by the node count; route improvements are finite.
-                for (std::uint32_t k = 0; k < part.count; ++k) {
-                    const auto n = bank.islandNodes_[part.first + k];
-                    std::fill_n(bank.routes_.begin() + std::size_t{n} * 8, 8, 0);
-                    bank.inQueue_[n] = 0;
-                }
-                for (std::uint8_t rank = 1; rank <= 7; ++rank)
-                    bank.routes_[std::size_t{source} * 8 + rank] = rank;
-                std::size_t head = 0, tail = 1 % bank.queue_.size(), queued = 1;
-                bank.queue_[0] = source;
-                bank.inQueue_[source] = 1;
-                while (queued != 0) {
-                    if (takeStrengthInterrupt()) return false;
-                    const auto from = bank.queue_[head];
-                    head = (head + 1) % bank.queue_.size();
-                    --queued;
-                    bank.inQueue_[from] = 0;
-                    for (auto at = bank.adjacencyOffsets_[from];
-                         at < bank.adjacencyOffsets_[std::size_t{from} + 1]; ++at) {
-                        if (takeStrengthInterrupt()) return false;
-                        const auto e = bank.adjacency_[at];
-                        const auto& edge = bank.edges_[e];
-                        if (edge.state.committed == StrengthConduction::Off ||
-                            (edge.state.committed == StrengthConduction::Uncertain &&
-                             bank.choices_[e] == 0))
-                            continue;
-                        const auto to =
-                            edge.spec.first == from ? edge.spec.second : edge.spec.first;
-                        bool changed = false;
-                        for (std::uint8_t rank = 1; rank <= 7; ++rank) {
-                            const auto carried = bank.routes_[std::size_t{from} * 8 + rank];
-                            const auto mapped = transferStrengthPoint(edge.spec.transfer, carried);
-                            if (!mapped) {
-                                requestEnd(EndReason::Internal, 1);
-                                return false;
-                            }
-                            const auto value = static_cast<std::uint8_t>(*mapped);
-                            auto& best = bank.routes_[std::size_t{to} * 8 + rank];
-                            if (value > best) {
-                                best = value;
-                                changed = true;
-                            }
-                        }
-                        if (changed && bank.inQueue_[to] == 0) {
-                            bank.queue_[tail] = to;
-                            tail = (tail + 1) % bank.queue_.size();
-                            ++queued;
-                            bank.inQueue_[to] = 1;
-                        }
-                    }
-                }
-                for (std::uint32_t k = 0; k < part.count; ++k) {
-                    if (takeStrengthInterrupt()) return false;
-                    const auto n = bank.islandNodes_[part.first + k];
-                    const auto states = bank.states_[n];
-                    std::uint32_t combined = 0;
-                    // Keep exact point images: do not fill holes by taking an
-                    // origin/path hull before resolution in this fixed world.
-                    for (int point = -7; point <= 7; ++point) {
-                        if (point < range.lo || point > range.hi) continue;
-                        const auto rank = static_cast<unsigned>(point < 0 ? -point : point);
-                        const int mapped = bank.routes_[std::size_t{n} * 8 + rank];
-                        const int value = point < 0 ? -mapped : mapped;
-                        combined |= detail::addRange(states, value, value);
-                    }
-                    bank.states_[n] = combined;
-                }
+                if (!routeStrengthRoot(island, source, range, false, bank.states_.data()))
+                    return false;
+            }
+        }
+        if (charged) {
+            // P6 M5 (O16): the drivers' range of each node in this world, then
+            // the charge of the trireg nodes that nothing may drive.
+            for (std::uint32_t j = 0; j < part.count; ++j) {
+                const auto n = bank.islandNodes_[part.first + j];
+                const auto physical =
+                    detail::finishRange(bank.nodes_[n].spec.kind, bank.states_[n]);
+                bank.physical_[n] = physical;
+                bank.open_[n] = detail::mayBeZ(physical) ? 1 : 0;
+                bank.chargeStates_[n] = detail::stateBit(0, 1);
+                if (trireg(n) && (physical != StrengthRange{} || bank.forces_[n]))
+                    bank.charges_[n].driven = true;
+            }
+            for (std::uint32_t j = 0; j < part.count; ++j) {
+                const auto n = bank.islandNodes_[part.first + j];
+                if (!trireg(n) || bank.open_[n] == 0 || bank.forces_[n]) continue;
+                const auto range =
+                    detail::chargeRange(bank.charges_[n].stored, bank.nodes_[n].spec.charge);
+                if (range == StrengthRange{}) continue;
+                if (!routeStrengthRoot(island, n, range, true, bank.chargeStates_.data()))
+                    return false;
             }
         }
         for (std::uint32_t j = 0; j < part.count; ++j) {
             if (takeStrengthInterrupt()) return false;
             const auto n = bank.islandNodes_[part.first + j];
-            const auto value = detail::finishRange(bank.nodes_[n].spec.kind, bank.states_[n]);
+            const auto kind = bank.nodes_[n].spec.kind;
+            auto value = charged ? bank.physical_[n] : detail::finishRange(kind, bank.states_[n]);
+            if (charged && !bank.forces_[n]) {
+                // Uwire ownership belongs to the drivers; charge resolves there
+                // as on a wire.
+                const auto charge = detail::finishRange(
+                    kind == NetKind::Uwire ? NetKind::Wire : kind, bank.chargeStates_[n]);
+                value = detail::withCharge(value, charge);
+            }
             bank.values_[n].lo = std::min(bank.values_[n].lo, value.lo);
             bank.values_[n].hi = std::max(bank.values_[n].hi, value.hi);
         }

@@ -92,6 +92,7 @@ enum class SlotKind : std::uint8_t {
     Supply0,
     Supply1,
     Uwire,
+    Trireg,  ///< P6 M5: holds charge (VALUE_SEMANTICS.md 5.7).
 };
 
 /// Slot flags (SIR_SPEC.md 3.1).
@@ -137,6 +138,12 @@ struct Slot {
     /// Eligible source variable storage with no declared initializer.
     /// Emitted only when nonstandard initialization is requested.
     bool defaultInit = false;
+    /// A `trireg` net (P6 M5, VALUE_SEMANTICS.md 5.7): its charge strength
+    /// on the scale of 5.2 (small 1, medium 2, large 4), and its decay time
+    /// in global ticks, absent for a net that holds its charge forever.
+    /// Zero and absent for every other slot.
+    std::uint8_t charge = 0;
+    std::optional<std::uint64_t> decay;
 };
 
 /// A row of the name table: a hierarchical name and the slot it denotes.

@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 
 #include "kirimasim/kernel/w4.h"
@@ -30,6 +31,7 @@ enum class NetKind : std::uint8_t {
     Supply0,
     Supply1,
     Uwire,
+    Trireg,  ///< P6 M5: resolves as tri, and holds charge (VALUE_SEMANTICS.md 5.7).
 };
 
 /// One bit's complete strength interval (VALUE_SEMANTICS.md 5.2):
@@ -130,6 +132,35 @@ inline StrengthRange finishRange(NetKind kind, std::uint32_t states) noexcept {
     return {static_cast<std::int8_t>(lo), static_cast<std::int8_t>(hi)};
 }
 
+/// P6 M5 (VALUE_SEMANTICS.md 5.7): the range of a held value at a size.
+inline StrengthRange chargeRange(std::uint8_t stored, std::uint8_t size) noexcept {
+    const auto s = static_cast<std::int8_t>(size);
+    switch (stored) {
+        case 0: return {static_cast<std::int8_t>(-s), static_cast<std::int8_t>(-s)};
+        case 1: return {s, s};
+        case 2: return {static_cast<std::int8_t>(-s), s};
+        default: return {};
+    }
+}
+/// 0, 1, x as 2 and z as 3.
+inline std::uint8_t heldCode(StrengthRange value) noexcept {
+    const auto v = strengthValue(value);
+    if (v.b == 0) return static_cast<std::uint8_t>(v.a & 1U);
+    return (v.a & 1U) != 0 ? 2 : 3;
+}
+inline bool mayBeZ(StrengthRange r) noexcept {
+    return r.lo <= 0 && r.hi >= 0 && (r.lo == 0 || r.hi == 0);
+}
+/// UNSPECIFIED_BEHAVIOR.md O16: the drivers' range where it cannot be z,
+/// the charge where it is z, and where it is L or H the hull of its driven
+/// end and the charge, when some charge reaches.
+inline StrengthRange withCharge(StrengthRange physical, StrengthRange charge) noexcept {
+    if (physical == StrengthRange{}) return charge;
+    if (!mayBeZ(physical) || charge == StrengthRange{}) return physical;
+    const StrengthRange driven =
+        physical.hi == 0 ? StrengthRange{physical.lo, -1} : StrengthRange{1, physical.hi};
+    return {std::min(driven.lo, charge.lo), std::max(driven.hi, charge.hi)};
+}
 }  // namespace detail
 
 /// Resolve valid strength intervals directly (5.4), including ambiguous

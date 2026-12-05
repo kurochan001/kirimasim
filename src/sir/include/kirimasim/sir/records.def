@@ -136,6 +136,8 @@ KIRIMASIM_SIR_FIELD(Slot, offset, derived)
 KIRIMASIM_SIR_FIELD(Slot, viewOf, value)
 KIRIMASIM_SIR_FIELD(Slot, driverElements, value)
 KIRIMASIM_SIR_FIELD(Slot, defaultInit, value)
+KIRIMASIM_SIR_FIELD(Slot, charge, optional)
+KIRIMASIM_SIR_FIELD(Slot, decay, optional)
 
 KIRIMASIM_SIR_RECORD(NameEntry, "nameEntry")
 KIRIMASIM_SIR_FIELD(NameEntry, path, value)

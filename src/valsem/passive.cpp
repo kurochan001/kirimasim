@@ -27,7 +27,8 @@ bool core(NetKind kind) {
         case NetKind::Triand:
         case NetKind::Wor:
         case NetKind::Trior:
-        case NetKind::Uwire: return true;
+        case NetKind::Uwire:
+        case NetKind::Trireg: return true;
         default: return false;
     }
 }
@@ -165,5 +166,106 @@ std::optional<std::vector<Signal>> resolvePassive(std::span<const NetKind> kinds
     for (std::size_t n = 0; n < kinds.size(); ++n)
         if (isForced(n)) result[n] = *forceSignal(n);
     return result;
+}
+
+namespace {
+bool mayBeZ(Signal s) {
+    return (s.lo == 0 && s.hi == 0) || (s.lo < 0 && s.hi == 0) || (s.lo == 0 && s.hi > 0);
+}
+Logic logicOf(Signal s) {
+    if (s.lo == 0 && s.hi == 0) return Logic::Z;
+    if (s.hi < 0) return Logic::Zero;
+    if (s.lo > 0) return Logic::One;
+    return Logic::X;
+}
+std::optional<Signal> chargeSignal(const Charge& c) {
+    const int s = c.size;
+    switch (c.stored) {
+        case Logic::Zero: return Signal{-s, -s};
+        case Logic::One: return Signal{s, s};
+        case Logic::X: return Signal{-s, s};
+        case Logic::Z: return std::nullopt;
+    }
+    return std::nullopt;
+}
+}  // namespace
+
+std::optional<ChargedNetwork> resolveCharged(std::span<const NetKind> kinds,
+                                             std::span<const Charge> charges,
+                                             std::span<const PassiveRoot> roots,
+                                             std::span<const PassiveEdge> edges,
+                                             std::span<const std::optional<Logic>> forced) {
+    if (!charges.empty() && charges.size() != kinds.size()) return std::nullopt;
+    for (std::size_t n = 0; n < charges.size(); ++n) {
+        const auto size = charges[n].size;
+        if ((size != 0) != (kinds[n] == NetKind::Trireg) ||
+            (size != 0 && size != 1 && size != 2 && size != 4))
+            return std::nullopt;
+    }
+    if (std::ranges::any_of(kinds, [](NetKind k) { return k == NetKind::Trireg; }) &&
+        charges.empty())
+        return std::nullopt;
+    ChargedNetwork out{std::vector<Signal>(kinds.size(), {8, -8}),
+                       std::vector<Logic>(kinds.size(), Logic::Z), std::vector<bool>(kinds.size())};
+    std::vector<PassiveEdge> fixed(edges.begin(), edges.end());
+    std::vector<bool> world(edges.size());
+    bool more = true;
+    while (more) {
+        for (std::size_t e = 0; e < edges.size(); ++e)
+            if (edges[e].state == Conduction::Uncertain)
+                fixed[e].state = world[e] ? Conduction::On : Conduction::Off;
+        const auto physical = resolvePassive(kinds, roots, fixed, forced);
+        if (!physical) return std::nullopt;
+        // Charge moves only among nodes that nothing may drive.
+        // A forced node is driven: it holds the forced value, adds no charge
+        // and shows its force, while charge may still pass through it, as
+        // remote roots do (approved MOS/switch contract 5).
+        const auto isForced = [&](std::size_t n) { return !forced.empty() && forced[n]; };
+        std::vector<PassiveRoot> sources;
+        for (std::size_t n = 0; n < charges.size(); ++n) {
+            if (charges[n].size == 0 || isForced(n) || !mayBeZ((*physical)[n])) continue;
+            if (const auto signal = chargeSignal(charges[n]))
+                sources.push_back({static_cast<std::uint32_t>(n), *signal});
+        }
+        std::vector<PassiveEdge> open;
+        for (const auto& edge : fixed)
+            if (mayBeZ((*physical)[edge.first]) && mayBeZ((*physical)[edge.second]))
+                open.push_back(edge);
+        // Uwire ownership is a property of the drivers, checked above; the
+        // charge pass resolves the uwire nodes it reaches as wires.
+        std::vector<NetKind> chargeKinds(kinds.begin(), kinds.end());
+        for (auto& kind : chargeKinds)
+            if (kind == NetKind::Uwire) kind = NetKind::Wire;
+        const auto charge = resolvePassive(chargeKinds, sources, open);
+        if (!charge) return std::nullopt;
+        for (std::size_t n = 0; n < kinds.size(); ++n) {
+            const auto p = (*physical)[n];
+            const auto c = (*charge)[n];
+            Signal value = p;
+            if (isForced(n))
+                value = p;
+            else if (p.lo == 0 && p.hi == 0)
+                value = c;
+            else if (mayBeZ(p) && !(c.lo == 0 && c.hi == 0)) {
+                const Signal driven = p.hi == 0 ? Signal{p.lo, -1} : Signal{1, p.hi};
+                value = {std::min(driven.lo, c.lo), std::max(driven.hi, c.hi)};
+            }
+            out.values[n].lo = std::min(out.values[n].lo, value.lo);
+            out.values[n].hi = std::max(out.values[n].hi, value.hi);
+            if (isForced(n) || !(p.lo == 0 && p.hi == 0)) out.driven[n] = true;
+        }
+        more = false;
+        for (std::size_t e = 0; e < edges.size(); ++e) {
+            if (edges[e].state != Conduction::Uncertain) continue;
+            world[e] = !world[e];
+            if (world[e]) {
+                more = true;
+                break;
+            }
+        }
+    }
+    for (std::size_t n = 0; n < kinds.size(); ++n)
+        out.stored[n] = charges.empty() || charges[n].size == 0 ? Logic::Z : logicOf(out.values[n]);
+    return out;
 }
 }  // namespace kirimasim::valsem

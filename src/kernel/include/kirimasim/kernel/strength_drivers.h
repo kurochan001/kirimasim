@@ -20,6 +20,11 @@ struct StrengthNodeSpec {
     SlotBits at;  ///< One normalized scalar bit, width exactly one.
     NetKind kind = NetKind::Wire;
     std::uint32_t component = 0;  ///< Dense IDs, starting at zero.
+    /// A trireg node (P6 M5, VALUE_SEMANTICS.md 5.7): its size on the scale
+    /// of 5.2 (1, 2 or 4), and its decay time in ticks, absent when it holds
+    /// its charge forever. Zero and absent for every other kind.
+    std::uint8_t charge = 0;
+    std::optional<std::uint64_t> decay;
 };
 struct StrengthOriginSpec {
     std::uint32_t node = 0;
@@ -65,7 +70,8 @@ public:
           componentEdges_(memory), adjacencyOffsets_(memory), adjacency_(memory), routes_(memory),
           inQueue_(memory), queue_(memory), choices_(memory), states_(memory), islands_(memory),
           islandNodes_(memory), islandEdges_(memory), forces_(memory), savedForces_(memory),
-          forceSeen_(memory), forceComponents_(memory), deposits_(memory), savedDeposits_(memory) {}
+          forceSeen_(memory), forceComponents_(memory), deposits_(memory), savedDeposits_(memory),
+          charges_(memory), physical_(memory), chargeStates_(memory), open_(memory) {}
     StrengthDrivers(const StrengthDrivers&) = delete;
     StrengthDrivers& operator=(const StrengthDrivers&) = delete;
     [[nodiscard]] bool configured() const noexcept { return configured_; }
@@ -80,6 +86,10 @@ public:
 
     [[nodiscard]] std::size_t edgeCount() const noexcept { return edges_.size(); }
     [[nodiscard]] std::optional<StrengthEdgeState> edge(std::uint32_t id) const noexcept;
+    /// The value a trireg node holds (P6 M5); nothing for other nodes.
+    [[nodiscard]] std::optional<W4> stored(std::uint32_t node) const noexcept;
+    /// Whether a trireg node's charge is decaying.
+    [[nodiscard]] bool decaying(std::uint32_t node) const noexcept;
 
 private:
     friend class Scheduler;
@@ -94,6 +104,15 @@ private:
     struct Edge {
         StrengthEdgeSpec spec;
         StrengthEdgeState state;
+    };
+    /// The charge of a trireg node (P6 M5): the value it holds (0, 1, x as
+    /// 2, z as 3), the value its last resolution computed, whether a driver
+    /// reached it then and at the commit before, and its decay.
+    struct Charge {
+        std::uint8_t stored = 2, next = 2;
+        bool driven = false, wasDriven = false, decayPending = false;
+        std::uint64_t decayGeneration = 0;
+        std::uint64_t decayedAt = UINT64_MAX;  ///< The time of its last decay.
     };
     struct Component {
         std::uint32_t first = 0, count = 0;
@@ -123,6 +142,13 @@ private:
     std::pmr::vector<std::optional<StrengthRange>> forces_, savedForces_;
     std::pmr::vector<std::uint8_t> forceSeen_, forceComponents_;
     std::pmr::vector<std::optional<StrengthRange>> deposits_, savedDeposits_;
+    /// P6 M5: one row per node, used only for trireg nodes; the drivers'
+    /// range and the charge states of one world; the nodes charge may enter.
+    std::pmr::vector<Charge> charges_;
+    std::pmr::vector<StrengthRange> physical_;
+    std::pmr::vector<std::uint32_t> chargeStates_;
+    std::pmr::vector<std::uint8_t> open_;
+    bool charged_ = false;  ///< Some node is a trireg.
     std::uint32_t depositedNodes_ = 0;
     bool configured_ = false, started_ = false, forcing_ = false;
     void setDeposit(std::uint32_t node, std::optional<StrengthRange> value) noexcept;

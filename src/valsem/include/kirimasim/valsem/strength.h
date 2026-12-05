@@ -31,6 +31,7 @@ enum class NetKind : std::uint8_t {
     Supply0,
     Supply1,
     Uwire,
+    Trireg,  ///< P6 M5: resolves as tri, and holds charge (VALUE_SEMANTICS.md 5.7).
 };
 
 /// The signal of one bit (5.2): the range [lo, hi] on the line from -7 to

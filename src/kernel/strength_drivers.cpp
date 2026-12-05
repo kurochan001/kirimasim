@@ -29,11 +29,23 @@ bool explicitRoots(NetKind kind) noexcept {
         case NetKind::Triand:
         case NetKind::Wor:
         case NetKind::Trior:
-        case NetKind::Uwire: return true;
+        case NetKind::Uwire:
+        case NetKind::Trireg: return true;
         default: return false;
     }
 }
 }  // namespace
+
+std::optional<W4> StrengthDrivers::stored(std::uint32_t node) const noexcept {
+    if (node >= nodes_.size() || nodes_[node].spec.kind != NetKind::Trireg) return std::nullopt;
+    const auto code = charges_[node].stored;
+    return W4{static_cast<std::uint64_t>(code == 1 || code == 2 ? 1U : 0U),
+              static_cast<std::uint64_t>(code >= 2 ? 1U : 0U)};
+}
+bool StrengthDrivers::decaying(std::uint32_t node) const noexcept {
+    return node < nodes_.size() && nodes_[node].spec.kind == NetKind::Trireg &&
+           charges_[node].decayPending;
+}
 
 std::optional<W4> StrengthDrivers::forced(std::uint32_t node) const noexcept {
     if (node >= forces_.size()) return std::nullopt;
@@ -91,6 +103,11 @@ StrengthError StrengthDrivers::configure(const StrengthStorage& storage,
             if (node.at.width != 1 || storage.read(node.at, {&initial, 1}) != StrengthError::None)
                 return StrengthError::InvalidTarget;
             if (!explicitRoots(node.kind)) return StrengthError::InvalidValue;
+            const bool trireg = node.kind == NetKind::Trireg;
+            if (trireg != (node.charge != 0) || (node.decay && !trireg) ||
+                (trireg && node.charge != 1 && node.charge != 2 && node.charge != 4))
+                return StrengthError::InvalidValue;
+            staged.charged_ = staged.charged_ || trireg;
             if (node.component >= nodes.size()) return StrengthError::InvalidShape;
             maxComponent = std::max(maxComponent, node.component);
             staged.nodes_.push_back({node});
@@ -142,6 +159,12 @@ StrengthError StrengthDrivers::configure(const StrengthStorage& storage,
         }
         const auto edgeError = staged.configureEdges(edges);
         if (edgeError != StrengthError::None) return edgeError;
+        if (staged.charged_) {
+            staged.charges_.resize(nodes.size());
+            staged.physical_.resize(nodes.size());
+            staged.chargeStates_.resize(nodes.size());
+            staged.open_.resize(nodes.size());
+        }
         nodes_.swap(staged.nodes_);
         origins_.swap(staged.origins_);
         order_.swap(staged.order_);
@@ -167,6 +190,11 @@ StrengthError StrengthDrivers::configure(const StrengthStorage& storage,
         savedForces_.swap(staged.savedForces_);
         forceSeen_.swap(staged.forceSeen_);
         forceComponents_.swap(staged.forceComponents_);
+        charges_.swap(staged.charges_);
+        physical_.swap(staged.physical_);
+        chargeStates_.swap(staged.chargeStates_);
+        open_.swap(staged.open_);
+        charged_ = staged.charged_;
         configured_ = true;
         return StrengthError::None;
     } catch (const std::bad_alloc&) {
@@ -283,6 +311,9 @@ Scheduler::setStrengthForces(std::span<const StrengthForceUpdate> updates) noexc
     if (!publication.committed) {
         rollback();
         publication.changed = false;
+    } else {
+        for (std::uint32_t component = 0; component < bank.components_.size(); ++component)
+            if (bank.forceComponents_[component] != 0) commitStrengthCharges(component);
     }
     return publication;
 }
@@ -409,10 +440,14 @@ StrengthError Scheduler::driveNetDelay(std::uint32_t origin, StrengthRange value
     // O13: the delay is selected from the bit's transition from its current
     // value (Table 28-9), and the update is filtered and scheduled as a
     // continuous assignment's delayed update is (10.3.3).
-    auto& state = ctx_.strengthDrivers().origins_[origin].state;
+    auto& bank = ctx_.strengthDrivers();
+    auto& state = bank.origins_[origin].state;
+    const auto& spec = netDelays_[netDelayOrigins_[origin]];
     const auto before = strengthValue(state.committed), after = strengthValue(value);
-    const auto delay = netDelay(netDelays_[netDelayOrigins_[origin]].delays,
-                                logicOf(before.a, before.b), logicOf(after.a, after.b));
+    auto delay = netDelay(spec.delays, logicOf(before.a, before.b), logicOf(after.a, after.b));
+    // P6 M5 (O16): a trireg's decay publishes x at the decay time, without
+    // its rise or fall delay.
+    if (spec.held && bank.charges_[*spec.held].decayedAt == time_) delay = 0;
     // Only a delay that passes the largest time is missing. A value that
     // cancels the pending one keeps the current logic value, so it takes
     // delay 0; one that keeps the pending value was scheduled with the same
@@ -509,9 +544,85 @@ bool Scheduler::computeStrengthComponent(std::uint32_t component) noexcept {
                 states = detail::addRange(states, range.lo, range.hi);
             }
             bank.values_[n] = detail::finishRange(node.spec.kind, states);
+            if (node.spec.kind == NetKind::Trireg) {
+                // P6 M5 (O16): alone, a trireg node's charge is its own.
+                auto& charge = bank.charges_[n];
+                charge.driven = bank.values_[n] != StrengthRange{};
+                bank.values_[n] = detail::withCharge(
+                    bank.values_[n], detail::chargeRange(charge.stored, node.spec.charge));
+            }
+        }
+    }
+    if (bank.charged_) {
+        // A force or a deposit is a driver: the trireg node holds it.
+        for (std::uint32_t j = 0; j < part.count; ++j) {
+            const auto n = bank.componentNodes_[part.first + j];
+            if (bank.nodes_[n].spec.kind != NetKind::Trireg) continue;
+            auto& charge = bank.charges_[n];
+            if (bank.forces_[n] || bank.deposits_[n]) charge.driven = true;
+            charge.next = detail::heldCode(bank.values_[n]);
         }
     }
     return true;
+}
+
+void Scheduler::commitStrengthCharges(std::uint32_t component) noexcept {
+    auto& bank = ctx_.strengthDrivers();
+    if (!bank.charged_) return;
+    const auto& part = bank.components_[component];
+    for (std::uint32_t j = 0; j < part.count; ++j) {
+        const auto n = bank.componentNodes_[part.first + j];
+        const auto& node = bank.nodes_[n];
+        if (node.spec.kind != NetKind::Trireg) continue;
+        auto& charge = bank.charges_[n];
+        charge.stored = charge.next;
+        if (charge.driven) {
+            // 28.16.2.1 b): a driver turned on ends the decay.
+            if (charge.decayPending) {
+                charge.decayPending = false;
+                ++charge.decayGeneration;
+            }
+        } else if (charge.wasDriven && !charge.decayPending && node.spec.decay &&
+                   charge.stored <= 1) {
+            // 28.16.2.1: the decay starts when the drivers turn off. Charge
+            // sharing during it does not restart it (O16).
+            const auto delay = *node.spec.decay;
+            if (delay > std::numeric_limits<std::uint64_t>::max() - time_ ||
+                charge.decayGeneration == UINT64_MAX) {
+                overflow_ = true;
+                return;
+            }
+            try {
+                begin();
+                const auto generation = charge.decayGeneration + 1;
+                const auto region = delay == 0 ? Region::Inactive : Region::Active;
+                schedule(region, {Kind::StrengthDecay, region, n, generation}, delay);
+                charge.decayGeneration = generation;
+                charge.decayPending = true;
+            } catch (const std::bad_alloc&) {
+                outOfMemory();
+                return;
+            } catch (const std::length_error&) {
+                outOfMemory();
+                return;
+            }
+        }
+        charge.wasDriven = charge.driven;
+    }
+}
+
+void Scheduler::deliverStrengthDecay(std::uint32_t node, std::uint64_t generation) noexcept {
+    auto& bank = ctx_.strengthDrivers();
+    auto& charge = bank.charges_[node];
+    if (!charge.decayPending || charge.decayGeneration != generation) return;
+    charge.decayPending = false;
+    if (charge.stored > 1) return;
+    // 28.16.2.1 a): the held 0 or 1 becomes x; the network shows it now.
+    charge.stored = 2;
+    charge.decayedAt = time_;
+    const auto error = queueStrengthComponent(bank.nodes_[node].spec.component, Group::Active);
+    if (error != StrengthError::None && error != StrengthError::ResourceLimit)
+        requestEnd(EndReason::Internal, 1);
 }
 
 void Scheduler::resolveStrengthComponent(std::uint32_t component) noexcept {
@@ -533,5 +644,6 @@ void Scheduler::resolveStrengthComponent(std::uint32_t component) noexcept {
     const auto result = publishStrengths(std::span(bank.updates_).first(used));
     if (result.error != StrengthError::None && result.error != StrengthError::ResourceLimit)
         requestEnd(EndReason::Internal, 1);
+    if (result.committed) commitStrengthCharges(component);
 }
 }  // namespace kirimasim::kernel

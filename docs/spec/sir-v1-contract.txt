@@ -215,7 +215,7 @@ record UdpRow udpRow inputs state output
 record PatternLayout patternLayout kind value enumerators members element count tag tagEscaped
 record PatternEnumerator patternEnumerator name value escaped
 record PatternMember patternMember name layout escaped lsb
-record Slot slot name type kind dims flags instance subroutine declType driverOf strength1 strength0 ~offset viewOf driverElements defaultInit
+record Slot slot name type kind dims flags instance subroutine declType driverOf strength1 strength0 ~offset viewOf driverElements defaultInit ?charge ?decay
 record NameEntry nameEntry path slot
 record Constant constant type aWords bWords bytes
 record Subroutine subroutine name kind automatic mayWait instance params returnType frame blocks numTemps frameOf loc activation classOwner classRole ?dpiExport ?dpiScope ?dpiSignature

@@ -802,6 +802,22 @@ void Lowerer::delayNets() {
             }
             b_.scale = savedScale;
             evalSymbol_ = savedSymbol;
+            // P6 M5 (28.16.2): the third delay of a trireg is its decay time,
+            // given only with all three; the others delay its transitions to
+            // 1 and 0, and the smaller its transitions to x.
+            std::optional<std::uint64_t> decay;
+            const bool trireg = design_.slot(net).kind == sir::SlotKind::Trireg;
+            if (trireg) {
+                const auto& control = *symbol->getDelay();
+                if (control.kind == ast::TimingControlKind::Delay3 &&
+                    control.as<ast::Delay3Control>().expr3 != nullptr) {
+                    decay = delays[2];
+                    if (!decay) unsupported(at, "a decay time past the largest time");
+                }
+                delays[2] = !delays[0]   ? delays[1]
+                            : !delays[1] ? delays[0]
+                                         : std::min(delays[0], delays[1]);
+            }
             std::vector<sir::ProcessId> writers, devices, relays;
             for (std::uint32_t i = 0; i < design_.processes.size(); ++i) {
                 const auto& process = design_.processes[i];
@@ -826,6 +842,9 @@ void Lowerer::delayNets() {
             inside.type = design_.slot(net).type;
             inside.kind = design_.slot(net).kind;
             inside.instance = design_.slot(net).instance;
+            // The charge is held before the delay: the net shows it after.
+            inside.charge = design_.slot(net).charge;
+            inside.decay = decay;
             const auto undelayed = sir::SlotId{static_cast<std::uint32_t>(design_.slots.size())};
             design_.slots.push_back(std::move(inside));
             for (const auto id : writers) {
