@@ -315,6 +315,39 @@ vpiHandle Vpi::parameter(VpiObjectInfo info, VpiValue value, int constantType, b
         Impl::Parameter{std::move(value), constantType, local, std::move(text)});
     return implementation().add(std::move(row));
 }
+vpiHandle Vpi::timingObject(VpiTimingObject object) {
+    auto& h = implementation();
+    // The object is reached through its instance; it has no name (37.39,
+    // 37.40). Its terms are reached through it.
+    Impl::Object owner;
+    owner.info = object.info;
+    owner.named = false;
+    owner.timing = std::make_unique<Impl::Timing>();
+    const auto handle = h.add(std::move(owner));
+    auto& timing = *h.get(handle)->timing;
+    const auto term = [&](const VpiTerm& written, int type) {
+        Impl::Object made;
+        made.kind = Impl::Kind::Bound;
+        made.named = false;
+        made.parent = handle;
+        made.info.kind = type;
+        made.info.scopeName = object.info.scopeName;
+        made.info.file = object.info.file;
+        made.info.line = object.info.line;
+        made.timing = std::make_unique<Impl::Timing>();
+        made.timing->term = written;
+        return h.add(std::move(made));
+    };
+    for (const auto& input : object.inputs)
+        timing.inputs.push_back(term(input, vpiPathTerm));
+    for (const auto& output : object.outputs)
+        timing.outputs.push_back(term(output, vpiPathTerm));
+    const int type = object.info.kind == vpiTchk ? vpiTchkTerm : vpiPathTerm;
+    if (object.data) timing.data.push_back(term(*object.data, type));
+    if (object.reference) timing.reference = term(*object.reference, vpiTchkTerm);
+    timing.object = std::move(object);
+    return handle;
+}
 bool Vpi::compileCall(std::uint32_t site, std::uint32_t routine, std::string scope,
                       std::span<const VpiArgument> arguments, VpiType result, int unit,
                       int precision, std::string file, std::uint32_t line) {

@@ -82,6 +82,137 @@ static int variableType(sir::ForeignVariableKind kind, bool integer, bool real) 
     }
     return real ? vpiRealVar : integer ? vpiIntegerVar : vpiReg;
 }
+// P6 M7: the path declarations and timing checks of each instance, with
+// their terms (VPI_SPEC.md, "Module paths, timing checks and their delays").
+bool prepareVpiTiming() {
+    const auto scaleOf = [&](const std::string& scope) {
+        for (const auto& row : d_.foreignObjects)
+            if (row.slot == sir::kNone && row.name == scope) return row.scale;
+        return sir::TimeScale{d_.timePrecision, d_.timePrecision};
+    };
+    const auto place = [&](kernel::VpiObjectInfo& info, sir::InstanceId instance,
+                           const sir::SourceLoc& at) {
+        info.scopeName = info.parentName = d_.instances[instance.index()].scopeName;
+        info.file = at.file < d_.sources.size() ? d_.sources[at.file] : std::string{};
+        info.line = at.line;
+        const auto scale = scaleOf(info.scopeName);
+        info.unit = scale.unit;
+        info.precision = scale.precision;
+    };
+    // A terminal names the reflected object of its declaration, the one in
+    // its own instance when ports share the storage.
+    const auto term = [&](const sir::WrittenTerminal& written, const std::string& scope) {
+        kernel::VpiTerm made;
+        made.select = written.select == sir::TerminalSelect::Bit    ? kernel::VpiTermSelect::Bit
+                      : written.select == sir::TerminalSelect::Part ? kernel::VpiTermSelect::Part
+                      : written.select == sir::TerminalSelect::Expression
+                          ? kernel::VpiTermSelect::Expression
+                          : kernel::VpiTermSelect::Whole;
+        made.index = written.index;
+        made.direction = written.direction == sir::TerminalDirection::Input    ? vpiInput
+                         : written.direction == sir::TerminalDirection::Output ? vpiOutput
+                         : written.direction == sir::TerminalDirection::InOut  ? vpiInout
+                                                                               : vpiNoDirection;
+        made.edge = vpiNoEdge;
+        const sir::ForeignObject* found = nullptr;
+        if (written.select != sir::TerminalSelect::Expression)
+            for (const auto& row : d_.foreignObjects)
+                if (row.slot == written.declaration && (found == nullptr || row.scope == scope))
+                    found = &row;
+        if (found != nullptr) made.object = found->name;
+        return made;
+    };
+    const auto polarity = [](sir::PathPolarity p) {
+        return p == sir::PathPolarity::Positive   ? vpiPositive
+               : p == sir::PathPolarity::Negative ? vpiNegative
+                                                  : vpiUnknown;
+    };
+    // The kernel rows of each declaration: one per pair of bits of each of
+    // its rows, in the order the rows were configured.
+    std::vector<std::vector<std::uint32_t>> rowsOf(d_.pathDeclarations.size());
+    std::uint32_t kernelRow = 0;
+    for (const auto& path : d_.modulePaths) {
+        const auto bits = static_cast<std::uint32_t>(sir::modulePathBits(path).size());
+        if (path.declaration < rowsOf.size())
+            for (std::uint32_t k = 0; k < bits; ++k)
+                rowsOf[path.declaration].push_back(kernelRow + k);
+        kernelRow += bits;
+    }
+    for (std::size_t i = 0; i < d_.pathDeclarations.size(); ++i) {
+        const auto& declared = d_.pathDeclarations[i];
+        kernel::VpiTimingObject object;
+        object.info.kind = vpiModPath;
+        place(object.info, declared.instance, declared.loc);
+        object.pathType =
+            declared.connection == sir::ModulePathConnection::Full ? vpiPathFull : vpiPathParallel;
+        object.polarity = polarity(declared.polarity);
+        object.dataPolarity = polarity(declared.dataPolarity);
+        object.ifNone = declared.enable == sir::ModulePathEnable::IfNone;
+        const int edge = declared.edge == sir::Edge::Pos    ? vpiPosedge
+                         : declared.edge == sir::Edge::Neg  ? vpiNegedge
+                         : declared.edge == sir::Edge::Both ? vpiAnyEdge
+                                                            : vpiNoEdge;
+        for (const auto& input : declared.inputs) {
+            object.inputs.push_back(term(input, object.info.scopeName));
+            object.inputs.back().edge = edge;
+        }
+        for (const auto& output : declared.outputs)
+            object.outputs.push_back(term(output, object.info.scopeName));
+        if (declared.data) object.data = term(*declared.data, object.info.scopeName);
+        object.rows = std::move(rowsOf[i]);
+        vpi_.timingObject(std::move(object));
+    }
+    // The transitions of an event as the bits of vpiEdge (31.5).
+    const auto edges = [](std::uint8_t bits) {
+        int made = vpiNoEdge;
+        if ((bits & sir::kTimingEdge01) != 0) made |= vpiEdge01;
+        if ((bits & sir::kTimingEdge0x) != 0) made |= vpiEdge0x;
+        if ((bits & sir::kTimingEdge10) != 0) made |= vpiEdge10;
+        if ((bits & sir::kTimingEdge1x) != 0) made |= vpiEdge1x;
+        if ((bits & sir::kTimingEdgeX0) != 0) made |= vpiEdgex0;
+        if ((bits & sir::kTimingEdgeX1) != 0) made |= vpiEdgex1;
+        return made;
+    };
+    for (std::uint32_t i = 0; i < d_.timingChecks.size(); ++i) {
+        const auto& check = d_.timingChecks[i];
+        if (!check.written) continue;
+        kernel::VpiTimingObject object;
+        object.info.kind = vpiTchk;
+        place(object.info, check.instance, check.loc);
+        using K = sir::TimingCheckKind;
+        switch (check.kind) {
+            case K::Setup: object.checkType = vpiSetup; break;
+            case K::Hold: object.checkType = vpiHold; break;
+            case K::SetupHold: object.checkType = vpiSetupHold; break;
+            case K::Removal: object.checkType = vpiRemoval; break;
+            case K::Recovery: object.checkType = vpiRecovery; break;
+            case K::RecRem: object.checkType = vpiRecrem; break;
+            case K::Skew: object.checkType = vpiSkew; break;
+            case K::TimeSkew: object.checkType = vpiTimeskew; break;
+            case K::FullSkew: object.checkType = vpiFullskew; break;
+            case K::Period: object.checkType = vpiPeriod; break;
+            case K::Width: object.checkType = vpiWidth; break;
+            case K::NoChange: object.checkType = vpiNoChange; break;
+        }
+        const auto& written = *check.written;
+        object.reference = term(written.reference, object.info.scopeName);
+        object.reference->edge = edges(check.reference.edges);
+        if (written.data) {
+            object.data = term(*written.data, object.info.scopeName);
+            object.data->edge = edges(check.data.edges);
+        }
+        if (written.notifier)
+            object.notifier = term(*written.notifier, object.info.scopeName).object;
+        object.rows = {i};
+        object.limits = written.limits;
+        object.limitCount = check.kind == K::SetupHold || check.kind == K::RecRem ||
+                                    check.kind == K::FullSkew || check.kind == K::NoChange
+                                ? 2
+                                : 1;
+        vpi_.timingObject(std::move(object));
+    }
+    return true;
+}
 bool prepareVpi() {
     for (const auto& instance : d_.instances) {
         if (std::any_of(
@@ -183,6 +314,7 @@ bool prepareVpi() {
             info.dimensions.emplace_back(dim.left, dim.right);
         vpi_.object(std::move(info));
     }
+    if (!prepareVpiTiming()) return false;
     const auto routines = vpi_.routines();
     for (std::uint32_t b = 0; b < info_.size(); ++b) {
         const BodyId body{b};

@@ -162,6 +162,24 @@ std::vector<VerifyError> verifyTimingChecks(const Design& d) {
         if ((check.eventBased || check.remainActive) && check.kind != TimingCheckKind::TimeSkew &&
             check.kind != TimingCheckKind::FullSkew)
             bad("flags of a timing check other than $timeskew and $fullskew");
+        // P6 M7: with reflection on, the limits and terminals as written.
+        if (check.written.has_value() != d.foreignReflection) {
+            bad("timing-check limits as written with reflection, and only then");
+        } else if (const auto& written = check.written) {
+            const auto names = [&](const std::optional<WrittenTerminal>& t, SlotId id) {
+                return t ? id != kNone && t->declaration == id &&
+                               t->select != TerminalSelect::Expression &&
+                               t->direction == TerminalDirection::None &&
+                               writtenTerminalValid(d, *t, check.instance)
+                         : id == kNone;
+            };
+            if (!names(written->reference, check.reference.declaration) ||
+                !names(written->data, single ? SlotId{kNone} : check.data.declaration) ||
+                !names(written->notifier, check.notifier.slot))
+                bad("timing-check terminals as written disagree with its events");
+            if (!two && written->limits[1] != 0)
+                bad("second limit as written of a one-limit timing check");
+        }
         if (check.notifier.slot != kNone) {
             const auto at = check.notifier;
             if (at.slot.index() >= d.slots.size()) {

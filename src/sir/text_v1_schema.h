@@ -141,6 +141,11 @@ ENUM_ITEMS(StrengthOriginKind, ENUM_VALUE(Process), ENUM_VALUE(Pull), ENUM_VALUE
 ENUM_ITEMS(ModulePathEnable, ENUM_VALUE(Always), ENUM_VALUE(Condition), ENUM_VALUE(IfNone))
 ENUM_ITEMS(ModulePathConnection, ENUM_VALUE(Parallel), ENUM_VALUE(Full))
 ENUM_ITEMS(ModulePathPulseLimits, ENUM_VALUE(Percent), ENUM_VALUE(Ticks))
+ENUM_ITEMS(TerminalSelect, ENUM_VALUE(Whole), ENUM_VALUE(Bit), ENUM_VALUE(Part),
+           ENUM_VALUE(Expression))
+ENUM_ITEMS(TerminalDirection, ENUM_VALUE(None), ENUM_VALUE(Input), ENUM_VALUE(Output),
+           ENUM_VALUE(InOut))
+ENUM_ITEMS(PathPolarity, ENUM_VALUE(Unknown), ENUM_VALUE(Positive), ENUM_VALUE(Negative))
 ENUM_ITEMS(TimingCheckKind, ENUM_VALUE(Setup), ENUM_VALUE(Hold), ENUM_VALUE(SetupHold),
            ENUM_VALUE(Removal), ENUM_VALUE(Recovery), ENUM_VALUE(RecRem), ENUM_VALUE(Skew),
            ENUM_VALUE(TimeSkew), ENUM_VALUE(FullSkew), ENUM_VALUE(Period), ENUM_VALUE(Width),

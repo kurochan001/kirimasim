@@ -213,11 +213,11 @@ struct Source {
     }
 };
 
-s::Design lowered(std::string_view text, bool negative = true) {
+s::Design lowered(std::string_view text, bool negative = true, bool reflected = false) {
     Source source(text);
     EXPECT_FALSE(source.directory.empty());
     const std::vector<std::string> args{(source.directory / "design.sv").string()};
-    auto result = f::compile(args, {.negativeTimingChecks = negative});
+    auto result = f::compile(args, {.foreignEnabled = reflected, .negativeTimingChecks = negative});
     EXPECT_TRUE(result.success) << result.diagnostics << result.verifyErrors;
     if (!result.verified) return {};
     return std::move(*result.verified).release();
@@ -284,6 +284,60 @@ TEST(TimingCheckDelays, VerifierRefusesRowsWithoutTheirDelayedSignal) {
             case 5: hold.dataDelay = std::numeric_limits<std::uint64_t>::max(); break;
             // A delayed signal of another type than its original.
             case 6: d.slots[hold.reference.terminal.slot.index()].type = s::u4(2); break;
+            default: FAIL();
+        }
+        const auto errors = s::verifyTimingChecks(d);
+        EXPECT_EQ(errors.empty(), mode == 0);
+    }
+}
+
+// P6 M7 (VPI_SPEC.md, "Module paths, timing checks and their delays"): with
+// reflection on, each row keeps its limits and terminals as written, before
+// O11 and O14 change them; without it, the rows are those of M4.
+TEST(TimingCheckWritten, RowsKeepTheLimitsAndTerminalsAsWritten) {
+    const auto d = lowered(kCell, true, true);
+    ASSERT_EQ(d.timingChecks.size(), 3U);
+    const auto& hold = d.timingChecks[0].written;
+    const auto& skew = d.timingChecks[1].written;
+    const auto& width = d.timingChecks[2].written;
+    if (!hold || !hold->data || !hold->notifier || !skew || !width)
+        FAIL() << "the checks keep no limits and terminals as written";
+    EXPECT_EQ(hold->limits[0], -4);
+    EXPECT_EQ(hold->limits[1], 9);
+    EXPECT_EQ(d.timingChecks[0].limits[0], 1);
+    EXPECT_EQ(hold->reference.declaration, d.timingChecks[0].reference.declaration);
+    EXPECT_EQ(hold->data->declaration, d.timingChecks[0].data.declaration);
+    EXPECT_EQ(hold->notifier->declaration, d.timingChecks[0].notifier.slot);
+    EXPECT_EQ(skew->limits[0], 3);
+    EXPECT_EQ(skew->limits[1], 0);
+    // $width: the threshold is no limit, and there is no data terminal.
+    EXPECT_EQ(width->limits[0], 7);
+    EXPECT_EQ(width->limits[1], 0);
+    EXPECT_FALSE(width->data.has_value());
+    EXPECT_NE(s::toText(d).find(" written=(-4,9) written-reference="), std::string::npos);
+    for (const auto& check : lowered(kCell, true, false).timingChecks)
+        EXPECT_FALSE(check.written.has_value());
+}
+
+TEST(TimingCheckWritten, VerifierRefusesRowsThatDisagree) {
+    for (unsigned mode = 0; mode < 6; ++mode) {
+        SCOPED_TRACE(mode);
+        auto d = lowered(kCell, true, true);
+        ASSERT_EQ(d.timingChecks.size(), 3U);
+        auto& hold = d.timingChecks[0].written;
+        auto& skew = d.timingChecks[1].written;
+        if (!hold || !hold->data || !skew) FAIL() << "the checks keep nothing as written";
+        switch (mode) {
+            case 0:
+                break;  // as lowered: valid
+            // Limits as written only with reflection, and always with it.
+            case 1: d.foreignReflection = false; break;
+            case 2: hold.reset(); break;
+            // The terminals name the events' declarations and the notifier.
+            case 3: hold->reference = *hold->data; break;
+            case 4: hold->notifier.reset(); break;
+            // A one-limit check has no second limit.
+            case 5: skew->limits[1] = 2; break;
             default: FAIL();
         }
         const auto errors = s::verifyTimingChecks(d);

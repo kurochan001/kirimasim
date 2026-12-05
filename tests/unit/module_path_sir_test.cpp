@@ -10,6 +10,7 @@
 
 #include "kirimasim/sir/module_path.h"
 #include "kirimasim/sir/text.h"
+#include "kirimasim/sir/text_v1.h"
 #include "kirimasim/sir/verified.h"
 #include "kirimasim/valsem/module_path.h"
 #include "kirimasim/vm/vm.h"
@@ -346,6 +347,136 @@ TEST(ModulePathSir, MalformedPulseLimitsAndDisagreeingFlagsFail) {
     m.d.modulePaths.push_back(m.d.modulePaths[0]);
     for (const auto& error : s::verify(m.d))
         ADD_FAILURE() << error.where << ": " << error.message;
+}
+// P6 M7 (SIR_SPEC.md 6): with reflection on, each row names its path
+// declaration, which names the ports as written.
+Model reflected() {
+    Model m;
+    m.d.foreignReflection = true;
+    auto& p = m.d.modulePaths[0];
+    p.sourceDeclaration = s::SlotId{0};
+    p.destinationDeclaration = s::SlotId{1};
+    p.declaration = 0;
+    s::PathDeclaration declared;
+    declared.loc = loc;
+    declared.inputs = {{s::SlotId{0}, s::TerminalSelect::Whole, 0, s::TerminalDirection::Input}};
+    declared.outputs = {{s::SlotId{1}, s::TerminalSelect::Whole, 0, s::TerminalDirection::Output}};
+    m.d.pathDeclarations = {declared};
+    return m;
+}
+TEST(ModulePathSir, PathDeclarationsPrintVerifyAndSurviveFormat1) {
+    auto m = reflected();
+    for (const auto& error : s::verify(m.d))
+        ADD_FAILURE() << error.where << ": " << error.message;
+    const auto text = s::toText(m.d);
+    EXPECT_NE(text.find("path-declaration !q0 inst=0"), std::string::npos);
+    EXPECT_NE(text.find(" declaration=!q0"), std::string::npos);
+    const auto verified = s::verifyDesign(m.d);
+    if (!verified.verified) FAIL() << "the declaration does not verify";
+    const auto saved = s::print1(*verified.verified);
+    if (!saved) FAIL() << "cannot save the declaration";
+    const auto read = s::parse1(*saved);
+    if (!read.verified) FAIL() << "cannot read the declaration back";
+    const auto& design = read.verified->design();
+    ASSERT_EQ(design.pathDeclarations.size(), 1U);
+    EXPECT_EQ(design.pathDeclarations[0].inputs, m.d.pathDeclarations[0].inputs);
+    EXPECT_EQ(design.pathDeclarations[0].outputs, m.d.pathDeclarations[0].outputs);
+    EXPECT_EQ(design.modulePaths[0].declaration, 0U);
+    EXPECT_EQ(s::print1(*read.verified), saved);
+    // Without reflection a format-1 document has neither field.
+    const auto plain = s::verifyDesign(Model{}.d);
+    if (!plain.verified) FAIL() << "the model does not verify";
+    const auto plainText = s::print1(*plain.verified);
+    if (!plainText) FAIL() << "cannot save the model";
+    EXPECT_EQ(plainText->find("pathDeclaration"), std::string::npos);
+}
+TEST(ModulePathSir, MalformedPathDeclarationsFail) {
+    const auto input = s::TerminalDirection::Input;
+    const auto output = s::TerminalDirection::Output;
+    for (unsigned mode = 0; mode < 13; ++mode) {
+        SCOPED_TRACE(mode);
+        auto m = reflected();
+        auto& p = m.d.modulePaths[0];
+        auto& declared = m.d.pathDeclarations[0];
+        std::string message;
+        switch (mode) {
+            case 0:
+                m.d.foreignReflection = false;
+                message = "path declaration rows without reflection";
+                break;
+            case 1:
+                p.declaration = UINT32_MAX;
+                message = "module-path declaration row with reflection, and only then";
+                break;
+            case 2:
+                p.declaration = 5;
+                message = "module-path declaration row out of range";
+                break;
+            case 3:
+                declared.connection = s::ModulePathConnection::Full;
+                message = "module-path row disagrees with its declaration row";
+                break;
+            // The row's destination is not among the declaration's outputs.
+            case 4:
+                declared.outputs = {{s::SlotId{0}, s::TerminalSelect::Whole, 0, output}};
+                message = "module-path row disagrees with its declaration row";
+                break;
+            // 30.4.2: sources are input or inout ports, destinations output
+            // or inout ports, and neither is an expression.
+            case 5:
+                declared.inputs[0].direction = output;
+                message = "invalid path declaration input";
+                break;
+            case 6:
+                declared.outputs[0].direction = input;
+                message = "invalid path declaration output";
+                break;
+            case 7:
+                declared.inputs[0] = {s::kNone, s::TerminalSelect::Expression, 0, input};
+                message = "invalid path declaration input";
+                break;
+            case 8:
+                declared.inputs[0].declaration = s::SlotId{99};
+                message = "invalid path declaration input";
+                break;
+            // 30.4.3: a data source belongs to an edge-sensitive path, and a
+            // data polarity to a data source.
+            case 9:
+                declared.data = s::WrittenTerminal{s::SlotId{0}};
+                message = "invalid path declaration data source";
+                break;
+            case 10:
+                declared.dataPolarity = s::PathPolarity::Positive;
+                message = "data polarity without a data source";
+                break;
+            case 11:
+                declared.inputs.clear();
+                message = "path declaration needs inputs and outputs";
+                break;
+            // A data source has its port's direction; an expression none.
+            case 12:
+                p.edge = declared.edge = s::Edge::Pos;
+                declared.data =
+                    s::WrittenTerminal{s::kNone, s::TerminalSelect::Expression, 0, input};
+                message = "invalid path declaration data source";
+                break;
+            default: FAIL() << "unknown malformed declaration";
+        }
+        EXPECT_TRUE(hasError(m.d, message));
+        EXPECT_FALSE(s::verifyDesign(std::move(m.d)).verified.has_value());
+    }
+    // An edge-sensitive path's data source: a net with or without a port's
+    // direction, or an expression without one.
+    for (const auto& data : {s::WrittenTerminal{s::SlotId{0}, s::TerminalSelect::Whole, 0, input},
+                             s::WrittenTerminal{s::SlotId{0}},
+                             s::WrittenTerminal{s::kNone, s::TerminalSelect::Expression}}) {
+        auto m = reflected();
+        m.d.modulePaths[0].edge = m.d.pathDeclarations[0].edge = s::Edge::Pos;
+        m.d.pathDeclarations[0].data = data;
+        m.d.pathDeclarations[0].dataPolarity = s::PathPolarity::Negative;
+        for (const auto& error : s::verify(m.d))
+            ADD_FAILURE() << error.where << ": " << error.message;
+    }
 }
 void withCondition(Model& model, unsigned logic = 1) {
     auto& d = model.d;

@@ -227,6 +227,23 @@ Lowerer::SpecifyTerminal Lowerer::specifyTerminal(const ast::Expression& expr,
     return {&net, sir::SlotRange{slot, 0, 1, lsb, bits}, declaration, viaPort};
 }
 
+sir::WrittenTerminal Lowerer::writtenTerminal(const ast::Expression& e, sir::SlotId declaration) {
+    sir::WrittenTerminal written;
+    const auto key = terminalKey(e);
+    if (!key || declaration == sir::kNone) {
+        written.select = sir::TerminalSelect::Expression;
+        return written;
+    }
+    written.declaration = declaration;
+    if (key->kind == 1) {
+        written.select = sir::TerminalSelect::Bit;
+        written.index = key->left;
+    } else if (key->kind != 0) {
+        written.select = sir::TerminalSelect::Part;
+    }
+    return written;
+}
+
 std::uint64_t Lowerer::pulseLimitTicks(const slang::ConstantValue& value,
                                        slang::SourceLocation at) {
     std::optional<std::uint64_t> ticks;
@@ -364,6 +381,8 @@ void Lowerer::prepareModulePaths() {
         evalSymbol_ = blocks.front();
         controlsOf.emplace(instance, pulseControls(blocks));
     }
+    // P6 M7: the path declarations whose data source names a net.
+    std::vector<std::pair<std::size_t, const ast::ValueSymbol*>> dataSources;
     // The checks of each instance, in the order of its first specify block:
     // the delays of negative timing checks belong to the instance (31.9.1).
     std::vector<std::vector<PendingTimingCheck>> checks;
@@ -412,6 +431,8 @@ void Lowerer::prepareModulePaths() {
                 if (enable == sir::ModulePathEnable::IfNone &&
                     path.edgeIdentifier != ast::EdgeKind::None)
                     unsupported(path.location, "edge-sensitive ifnone specify path");
+                // P6 M7: the terminals as written, for VPI.
+                std::vector<sir::WrittenTerminal> writtenInputs, writtenOutputs;
                 const auto terminal = [&](const ast::Expression& expr, bool output) {
                     // 30.4.2, A.7.3: a select in a terminal is a constant
                     // range expression. slang accepts any.
@@ -454,6 +475,8 @@ void Lowerer::prepareModulePaths() {
                     const auto direction =
                         output ? ast::ArgumentDirection::Out : ast::ArgumentDirection::In;
                     bool port = found.throughInterfacePort;
+                    auto written = writtenTerminal(expr, found.declaration);
+                    written.direction = sir::TerminalDirection::InOut;
                     for (const auto* p : cell.body.getPortList())
                         if (p->kind == ast::SymbolKind::Port) {
                             const auto& ps = p->as<ast::PortSymbol>();
@@ -462,9 +485,15 @@ void Lowerer::prepareModulePaths() {
                             if (variable && inner != nullptr &&
                                 inner->kind != ast::ExpressionKind::NamedValue)
                                 continue;
-                            port = port || (ps.internalSymbol == symbol &&
-                                            (ps.direction == direction ||
-                                             ps.direction == ast::ArgumentDirection::InOut));
+                            if (port || ps.internalSymbol != symbol ||
+                                (ps.direction != direction &&
+                                 ps.direction != ast::ArgumentDirection::InOut))
+                                continue;
+                            port = true;
+                            written.direction = ps.direction == ast::ArgumentDirection::InOut
+                                                    ? sir::TerminalDirection::InOut
+                                                : output ? sir::TerminalDirection::Output
+                                                         : sir::TerminalDirection::Input;
                         }
                     if (!port)
                         unsupported(
@@ -478,6 +507,7 @@ void Lowerer::prepareModulePaths() {
                     if (output && sir::elementCount(physical) != 1)
                         unsupported(expr.sourceRange.start(),
                                     "specify destination of an unpacked array");
+                    (output ? writtenOutputs : writtenInputs).push_back(written);
                     return std::pair{found.bits, found.declaration};
                 };
                 std::vector<std::pair<sir::SlotRange, sir::SlotId>> inputs, outputs;
@@ -555,6 +585,61 @@ void Lowerer::prepareModulePaths() {
                         }
                         return value.value_or(false);
                     };
+                // P6 M7: the declaration as written, which its rows name.
+                const auto polarity = [](ast::TimingPathSymbol::Polarity p) {
+                    return p == ast::TimingPathSymbol::Polarity::Positive
+                               ? sir::PathPolarity::Positive
+                           : p == ast::TimingPathSymbol::Polarity::Negative
+                               ? sir::PathPolarity::Negative
+                               : sir::PathPolarity::Unknown;
+                };
+                sir::PathDeclaration declared;
+                declared.instance = instance;
+                declared.loc = loc(path.location);
+                declared.connection =
+                    full ? sir::ModulePathConnection::Full : sir::ModulePathConnection::Parallel;
+                declared.enable = enable;
+                declared.edge = edge;
+                declared.polarity = polarity(path.polarity);
+                declared.inputs = std::move(writtenInputs);
+                declared.outputs = std::move(writtenOutputs);
+                // The data source of an edge-sensitive path (30.4.3): a net
+                // of the instance, named once every view of a declaration
+                // is made (below), or an expression.
+                if (const auto* source = path.getEdgeSourceExpr()) {
+                    const ast::ValueSymbol* named = nullptr;
+                    if (const auto key = terminalKey(*source);
+                        key && key->symbol->kind == ast::SymbolKind::Net) {
+                        const auto& net = key->symbol->as<ast::ValueSymbol>();
+                        if (slots_.contains(&net) && declaringInstance(net) == instance_)
+                            named = &net;
+                    }
+                    declared.data = writtenTerminal(
+                        *source, named != nullptr ? slots_.at(named) : sir::SlotId{sir::kNone});
+                    // Its direction is that of the port it names, if any
+                    // (VPI_SPEC.md, "Module paths, timing checks and their
+                    // delays"); a net that is no port has none.
+                    if (named != nullptr)
+                        for (const auto* p : cell.body.getPortList())
+                            if (p->kind == ast::SymbolKind::Port &&
+                                p->as<ast::PortSymbol>().internalSymbol == named)
+                                switch (p->as<ast::PortSymbol>().direction) {
+                                    case ast::ArgumentDirection::In:
+                                        declared.data->direction = sir::TerminalDirection::Input;
+                                        break;
+                                    case ast::ArgumentDirection::Out:
+                                        declared.data->direction = sir::TerminalDirection::Output;
+                                        break;
+                                    case ast::ArgumentDirection::InOut:
+                                        declared.data->direction = sir::TerminalDirection::InOut;
+                                        break;
+                                    default: break;
+                                }
+                    declared.dataPolarity = polarity(path.edgePolarity);
+                    if (named != nullptr) dataSources.emplace_back(pathDeclarations_.size(), named);
+                }
+                const auto declaration = static_cast<std::uint32_t>(pathDeclarations_.size());
+                pathDeclarations_.push_back(std::move(declared));
                 std::vector<std::pair<bool, bool>> flags;
                 flags.reserve(outputs.size());
                 for (const auto& [destination, declaration] : outputs)
@@ -587,6 +672,7 @@ void Lowerer::prepareModulePaths() {
                         }
                         row.onDetect = flags[o].first;
                         row.showCancelled = flags[o].second;
+                        row.declaration = declaration;
                         modulePaths_.push_back({row, &path});
                         // A variable keeps its procedural storage; its port's
                         // private net carries the strength (O12).
@@ -606,6 +692,11 @@ void Lowerer::prepareModulePaths() {
             continue;  // Reported at its place.
         }
     }
+    // A data source names its net by the slot that names it once every view
+    // of a declaration is made: a later terminal or condition may have made
+    // one (modulePathDeclaration).
+    for (const auto& [declaration, net] : dataSources)
+        pathDeclarations_[declaration].data->declaration = slots_.at(net);
     instance_ = savedInstance;
     b_.scale = savedScale;
     evalSymbol_ = savedEval;

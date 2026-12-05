@@ -12,6 +12,10 @@ using ModulePathDelays = std::array<std::optional<std::uint64_t>, 12>;
 std::optional<ModulePathDelays>
 normalizeModulePathDelays(std::span<const std::optional<std::uint64_t>> values);
 std::vector<VerifyError> verifyModulePaths(const Design& design);
+/// P6 M7: a terminal as written names a declaration of `instance` with a
+/// selection, or an expression with none (SIR_SPEC.md 6).
+bool writtenTerminalValid(const Design& design, const WrittenTerminal& terminal,
+                          InstanceId instance);
 /// The `net-delay` rows (P6 M1, O13): each names a whole physical four-state
 /// net, once, with no switch joining it, and the relay that owns every
 /// process driver of the net, one per bit in order from `origin`.

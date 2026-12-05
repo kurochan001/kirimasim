@@ -598,6 +598,49 @@ std::string toText(const Design& d) {
                " owner=" + (edge.owner == kNone ? "-" : "@" + std::to_string(edge.owner.index())) +
                (edge.delayed ? " delayed" : "") + locText(edge.loc) + "\n";
     }
+    // P6 M7: a terminal as written, for VPI (SIR_SPEC.md 6).
+    const auto written = [](const WrittenTerminal& t) {
+        std::string text = t.select == TerminalSelect::Expression
+                               ? std::string("expression")
+                               : "%s" + std::to_string(t.declaration.index());
+        if (t.select == TerminalSelect::Bit) text += "[" + std::to_string(t.index) + "]";
+        if (t.select == TerminalSelect::Part) text += "[part]";
+        switch (t.direction) {
+            case TerminalDirection::Input: text += ":in"; break;
+            case TerminalDirection::Output: text += ":out"; break;
+            case TerminalDirection::InOut: text += ":inout"; break;
+            case TerminalDirection::None: break;
+        }
+        return text;
+    };
+    const auto writtenList = [&](const std::vector<WrittenTerminal>& terminals) {
+        std::string text = "(";
+        for (std::size_t k = 0; k < terminals.size(); ++k)
+            text += (k != 0 ? "," : "") + written(terminals[k]);
+        return text + ")";
+    };
+    const auto polarityText = [](PathPolarity p) {
+        return p == PathPolarity::Positive ? "+" : p == PathPolarity::Negative ? "-" : "?";
+    };
+    for (std::size_t i = 0; i < d.pathDeclarations.size(); ++i) {
+        const auto& path = d.pathDeclarations[i];
+        out += "path-declaration !q" + std::to_string(i) +
+               " inst=" + std::to_string(path.instance.index()) +
+               " inputs=" + writtenList(path.inputs) + " outputs=" + writtenList(path.outputs) +
+               " polarity=" + polarityText(path.polarity);
+        if (path.data)
+            out += " data=" + written(*path.data) +
+                   " data-polarity=" + polarityText(path.dataPolarity);
+        if (path.connection == ModulePathConnection::Full) out += " full";
+        out += path.edge == Edge::Pos    ? " edge=pos"
+               : path.edge == Edge::Neg  ? " edge=neg"
+               : path.edge == Edge::Both ? " edge=both"
+                                         : "";
+        out += path.enable == ModulePathEnable::IfNone      ? " ifnone"
+               : path.enable == ModulePathEnable::Condition ? " conditional"
+                                                            : "";
+        out += locText(path.loc) + "\n";
+    }
     for (std::size_t i = 0; i < d.modulePaths.size(); ++i) {
         const auto& path = d.modulePaths[i];
         out += "module-path !p" + std::to_string(i) +
@@ -631,6 +674,8 @@ std::string toText(const Design& d) {
                    (path.enable == ModulePathEnable::IfNone
                         ? " ifnone"
                         : " condition=@" + std::to_string(path.condition.index()));
+        if (path.declaration != UINT32_MAX)
+            out += " declaration=!q" + std::to_string(path.declaration);
         out += locText(path.loc) + "\n";
     }
     for (std::size_t i = 0; i < d.netDelays.size(); ++i) {
@@ -675,6 +720,12 @@ std::string toText(const Design& d) {
         if (check.referenceDelay != 0 || check.dataDelay != 0)
             out += " delays=(" + std::to_string(check.referenceDelay) + "," +
                    std::to_string(check.dataDelay) + ")";
+        if (const auto& w = check.written) {
+            out += " written=(" + std::to_string(w->limits[0]) + "," +
+                   std::to_string(w->limits[1]) + ") written-reference=" + written(w->reference);
+            if (w->data) out += " written-data=" + written(*w->data);
+            if (w->notifier) out += " written-notifier=" + written(*w->notifier);
+        }
         out += locText(check.loc) + "\n";
     }
     for (const NameEntry& n : d.names) {

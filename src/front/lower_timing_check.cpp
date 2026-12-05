@@ -293,17 +293,23 @@ Lowerer::PendingTimingCheck Lowerer::lowerTimingCheck(const ast::SystemTimingChe
     const auto* second = single ? nullptr : arg(1);
     if (first == nullptr || (!single && second == nullptr))
         unsupported(sl, name + " without its events");
+    // P6 M7: the terminals and limits as written, for VPI.
+    sir::WrittenTimingCheck written;
     if (kind == Kind::Setup) {
         row.data = event(*first);  // $setup(data, reference, limit) (31.3.1)
         pending.data = net;
+        written.data = writtenTerminal(*first->expr, row.data.declaration);
         row.reference = event(*second);
         pending.reference = net;
+        written.reference = writtenTerminal(*second->expr, row.reference.declaration);
     } else {
         row.reference = event(*first);
         pending.reference = net;
+        written.reference = writtenTerminal(*first->expr, row.reference.declaration);
         if (!single) {
             row.data = event(*second);
             pending.data = net;
+            written.data = writtenTerminal(*second->expr, row.data.declaration);
         }
     }
     std::size_t notifier = 3;
@@ -383,7 +389,27 @@ Lowerer::PendingTimingCheck Lowerer::lowerTimingCheck(const ast::SystemTimingChe
             design_.slot(slot).viewOf != sir::kNone)
             unsupported(at, "notifier other than a static variable");
         row.notifier = {slot, 0, 1, 0, 1};
+        written.notifier = sir::WrittenTerminal{slot};
     }
+    // The limits in the order of the arguments, as written: before O11
+    // makes a negative one 0 and O14 adjusts them (VPI_SPEC.md, P6 M7).
+    const auto asWritten = [&](std::size_t i) -> std::int64_t {
+        const auto* a = arg(i);
+        if (a == nullptr) return 0;
+        bool negative = false;
+        const auto value = limit(*a->expr, negative);
+        return negative ? -value : value;
+    };
+    switch (kind) {
+        case Kind::Period:
+        case Kind::Width: written.limits = {asWritten(1), 0}; break;
+        case Kind::SetupHold:
+        case Kind::RecRem:
+        case Kind::FullSkew:
+        case Kind::NoChange: written.limits = {asWritten(2), asWritten(3)}; break;
+        default: written.limits = {asWritten(2), 0}; break;
+    }
+    row.written = written;
     return pending;
 }
 

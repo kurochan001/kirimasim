@@ -5,6 +5,7 @@
 #include "kirimasim/kernel/store.h"
 #include "kirimasim/kernel/w4.h"
 #include "vpi_user.h"
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -62,6 +63,32 @@ struct VpiObjectInfo {
     bool scalar = false;  ///< Declaration metadata, independent of packed width.
     int elementKind = 0;  ///< VPI type of an array's elements; 0 for vpiReg or vpiNet.
 };
+/// P6 M7 (VPI_SPEC.md, "Module paths, timing checks and their delays"): a
+/// terminal as written: the full name of the object it names and the bits.
+enum class VpiTermSelect : std::uint8_t { Whole, Bit, Part, Expression };
+struct VpiTerm {
+    std::string object;  ///< The full name of the net or variable it names.
+    VpiTermSelect select = VpiTermSelect::Whole;
+    std::int64_t index = 0;  ///< The index of a bit-select.
+    int direction = 0;       ///< A path term's vpiInput, vpiOutput or vpiInout.
+    int edge = 0;            ///< vpiNoEdge, or the bits of vpiEdge01 to vpiEdgex0.
+};
+/// A path declaration (vpiModPath) or a timing check (vpiTchk) of one
+/// module instance: `info` holds its type, its instance as `scopeName`, its
+/// position and its time scale.
+struct VpiTimingObject {
+    VpiObjectInfo info;
+    int pathType = 0, polarity = 0, dataPolarity = 0;  ///< A path's properties.
+    bool ifNone = false;
+    std::vector<VpiTerm> inputs, outputs;  ///< A path's terms.
+    std::optional<VpiTerm> data;           ///< A path's data source, or a check's data term.
+    int checkType = 0;                     ///< A check's vpiTchkType.
+    std::optional<VpiTerm> reference;      ///< A check's reference term.
+    std::string notifier;                  ///< A check's notifier variable; empty with none.
+    std::vector<std::uint32_t> rows;       ///< Kernel module path rows, or the check's index.
+    std::array<std::int64_t, 2> limits{};  ///< A check's limits as written.
+    unsigned limitCount = 0;
+};
 struct VpiRoutine {
     std::string name;
     VpiType result;
@@ -94,6 +121,8 @@ public:
                    bool observe = true);
     vpiHandle object(VpiObjectInfo);
     vpiHandle parameter(VpiObjectInfo, VpiValue, int constantType, bool local, std::string text);
+    /// A path declaration or a timing check, with its terms (P6 M7).
+    vpiHandle timingObject(VpiTimingObject);
     bool compileCall(std::uint32_t site, std::uint32_t routine, std::string scope,
                      std::span<const VpiArgument>, VpiType result, int unit = -9,
                      int precision = -9, std::string file = {}, std::uint32_t line = 0);

@@ -138,8 +138,72 @@ std::vector<VerifyError> verifyNetDelays(const Design& d) {
     return errors;
 }
 
+bool writtenTerminalValid(const Design& d, const WrittenTerminal& terminal, InstanceId instance) {
+    if (terminal.direction > TerminalDirection::InOut) return false;
+    if (terminal.select == TerminalSelect::Expression) return terminal.declaration == kNone;
+    if (terminal.select > TerminalSelect::Expression ||
+        terminal.declaration.index() >= d.slots.size())
+        return false;
+    const auto& slot = d.slot(terminal.declaration);
+    return slot.instance == instance && slot.subroutine == kNone && isIntegral(slot.type);
+}
+
 std::vector<VerifyError> verifyModulePaths(const Design& d) {
     std::vector<VerifyError> errors;
+    // P6 M7: the path declarations, made with reflection on (SIR_SPEC.md 6).
+    if (!d.foreignReflection && !d.pathDeclarations.empty())
+        errors.push_back({"path declarations", "path declaration rows without reflection", {}});
+    for (std::size_t i = 0; i < d.pathDeclarations.size(); ++i) {
+        const auto& written = d.pathDeclarations[i];
+        const auto bad = [&](const std::string& message) {
+            errors.push_back({"path declaration !q" + std::to_string(i), message, written.loc});
+        };
+        if (written.loc.line == 0 || written.loc.column == 0 ||
+            written.loc.file >= d.sources.size())
+            bad("invalid source location");
+        if (written.instance.index() >= d.instances.size() ||
+            d.instance(written.instance).kind != InstanceKind::Module) {
+            bad("path declaration needs a module instance");
+            continue;
+        }
+        if (written.connection > ModulePathConnection::Full ||
+            written.enable > ModulePathEnable::IfNone || written.edge > Edge::Both ||
+            written.polarity > PathPolarity::Negative ||
+            written.dataPolarity > PathPolarity::Negative)
+            bad("invalid path declaration kind");
+        if (written.inputs.empty() || written.outputs.empty())
+            bad("path declaration needs inputs and outputs");
+        // 30.4.2: a source is an input or inout port, a destination an
+        // output or inout port.
+        for (const auto& input : written.inputs)
+            if (!writtenTerminalValid(d, input, written.instance) ||
+                input.select == TerminalSelect::Expression ||
+                (input.direction != TerminalDirection::Input &&
+                 input.direction != TerminalDirection::InOut))
+                bad("invalid path declaration input");
+        for (const auto& output : written.outputs)
+            if (!writtenTerminalValid(d, output, written.instance) ||
+                output.select == TerminalSelect::Expression ||
+                (output.direction != TerminalDirection::Output &&
+                 output.direction != TerminalDirection::InOut))
+                bad("invalid path declaration output");
+        // A data source belongs to an edge-sensitive path (30.4.3). It is
+        // no terminal: it names its net by the slot that names it, which
+        // the net a port connects may share, and has its port's direction;
+        // an expression has none.
+        if (const auto& data = written.data;
+            data && (written.edge == Edge::Any || data->direction > TerminalDirection::InOut ||
+                     (data->select == TerminalSelect::Expression &&
+                      data->direction != TerminalDirection::None) ||
+                     (data->select == TerminalSelect::Expression
+                          ? data->declaration != kNone
+                          : data->select > TerminalSelect::Expression ||
+                                data->declaration.index() >= d.slots.size() ||
+                                !isIntegral(d.slot(data->declaration).type))))
+            bad("invalid path declaration data source");
+        if (!written.data && written.dataPolarity != PathPolarity::Unknown)
+            bad("data polarity without a data source");
+    }
     // The terminals as written: their declarations and the bits they name.
     const auto pairKey = [](const ModulePath& p) {
         return std::tuple{p.instance,         p.sourceDeclaration,      p.source.lsb,
@@ -298,6 +362,24 @@ std::vector<VerifyError> verifyModulePaths(const Design& d) {
         if (path.enable != ModulePathEnable::Always && path.enable != ModulePathEnable::Condition &&
             path.enable != ModulePathEnable::IfNone)
             bad("invalid module-path enable kind");
+        // P6 M7: with reflection on, each row names its path declaration,
+        // which agrees with it and names its terminals' declarations.
+        if ((path.declaration != UINT32_MAX) != d.foreignReflection) {
+            bad("module-path declaration row with reflection, and only then");
+        } else if (path.declaration != UINT32_MAX) {
+            const auto names = [](const std::vector<WrittenTerminal>& terminals, SlotId id) {
+                return std::ranges::any_of(
+                    terminals, [&](const WrittenTerminal& t) { return t.declaration == id; });
+            };
+            if (path.declaration >= d.pathDeclarations.size())
+                bad("module-path declaration row out of range");
+            else if (const auto& written = d.pathDeclarations[path.declaration];
+                     written.instance != path.instance || written.connection != path.connection ||
+                     written.enable != path.enable || written.edge != path.edge ||
+                     !names(written.inputs, path.sourceDeclaration) ||
+                     !names(written.outputs, path.destinationDeclaration))
+                bad("module-path row disagrees with its declaration row");
+        }
         if (path.enable == ModulePathEnable::Always) {
             if (path.condition != kNone || path.group != UINT32_MAX)
                 bad("unconditional path has condition/group metadata");

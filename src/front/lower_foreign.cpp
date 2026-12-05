@@ -128,8 +128,16 @@ void Lowerer::reflectParameters(const ast::Scope& scope, const std::string& name
 }
 
 void Lowerer::buildForeignReflection() {
-    if (!foreignEnabled_) return;
+    if (!foreignEnabled_) {
+        // P6 M7: the paths and checks as written exist only with reflection.
+        for (auto& path : design_.modulePaths)
+            path.declaration = UINT32_MAX;
+        for (auto& check : design_.timingChecks)
+            check.written.reset();
+        return;
+    }
     design_.foreignReflection = true;
+    design_.pathDeclarations = std::move(pathDeclarations_);
     std::map<std::uint32_t, const ast::Symbol*> scopes;
     for (const auto& [symbol, row] : dumpScopeRows_)
         if (!symbol->isValue()) scopes.emplace(row, symbol);

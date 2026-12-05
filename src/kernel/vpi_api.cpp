@@ -44,7 +44,7 @@ struct ScopeRow {
 bool sameType(PLI_INT32 relation, const VpiObjectInfo& o) {
     return o.kind == relation && !array(o);
 }
-constexpr std::array<ScopeRow, 25> scopeRows{{
+constexpr std::array<ScopeRow, 27> scopeRows{{
     {vpiModule, true, [](PLI_INT32, const VpiObjectInfo& o) { return o.kind == vpiModule; }},
     {vpiInstance, true, [](PLI_INT32, const VpiObjectInfo& o) { return o.kind == vpiModule; }},
     {vpiGenScope, false, sameType},
@@ -78,7 +78,79 @@ constexpr std::array<ScopeRow, 25> scopeRows{{
          return variableArray(o) || (!array(o) && kirimasim::kernel::variableType(o.kind));
      }},
     {vpiParameter, false, sameType},
+    // P6 M7: of a module instance only (VPI_SPEC.md, "Module paths, timing
+    // checks and their delays").
+    {vpiModPath, false, sameType},
+    {vpiTchk, false, sameType},
 }};
+// P6 M7 (37.39, 37.40; VPI_SPEC.md, "Module paths, timing checks and their
+// delays"): the relations and properties of a path, a check and their
+// terms. Relations that give expressions, and any other, fail.
+vpiHandle timingHandle(Host& h, PLI_INT32 relation, const Host::Object& object) {
+    const auto& timing = *object.timing;
+    const int type = object.info.kind;
+    if ((type == vpiModPath || type == vpiTchk) &&
+        (relation == vpiModule || relation == vpiInstance)) {
+        auto* instance = namedObject(h, object.info.scopeName);
+        return instance ? reinterpret_cast<vpiHandle>(instance) : vpiHandle{};
+    }
+    if ((type == vpiPathTerm && relation == vpiModPath) ||
+        (type == vpiTchkTerm && relation == vpiTchk))
+        return object.parent;
+    if (type == vpiTchk && relation == vpiTchkRefTerm) return timing.reference;
+    if (type == vpiTchk && relation == vpiTchkDataTerm)
+        return timing.data.empty() ? vpiHandle{} : timing.data.front();
+    if (type == vpiTchk && relation == vpiTchkNotifier) {
+        if (timing.object.notifier.empty()) return vpiHandle{};
+        auto* notifier = namedObject(h, timing.object.notifier);
+        if (!notifier) h.fail("the notifier of this timing check is not reflected");
+        return notifier ? reinterpret_cast<vpiHandle>(notifier) : vpiHandle{};
+    }
+    if ((type == vpiPathTerm || type == vpiTchkTerm) && relation == vpiExpr) {
+        const auto& term = timing.term;
+        using kirimasim::kernel::VpiTermSelect;
+        if (term.select == VpiTermSelect::Part) {
+            h.fail("a part-select terminal has no VPI object (part-selects are outside VPI)");
+            return vpiHandle{};
+        }
+        if (term.select == VpiTermSelect::Expression) {
+            h.fail("an expression has no VPI object (expressions are not reflected)");
+            return vpiHandle{};
+        }
+        auto* named = namedObject(h, term.object);
+        if (!named) {
+            h.fail("the object of this terminal is not reflected");
+            return vpiHandle{};
+        }
+        const auto handle = reinterpret_cast<vpiHandle>(named);
+        return term.select == VpiTermSelect::Bit
+                   ? vpi_handle_by_index(handle, static_cast<PLI_INT32>(term.index))
+                   : handle;
+    }
+    h.fail("unsupported VPI handle relation");
+    return vpiHandle{};
+}
+PLI_INT32 timingProperty(Host& h, PLI_INT32 property, const Host::Object& object) {
+    const auto& timing = *object.timing;
+    const int type = object.info.kind;
+    if (property == vpiType) return type;
+    if (property == vpiLineNo) return static_cast<PLI_INT32>(object.info.line);
+    if (type == vpiModPath) {
+        switch (property) {
+            case vpiPathType: return timing.object.pathType;
+            case vpiPolarity: return timing.object.polarity;
+            case vpiDataPolarity: return timing.object.dataPolarity;
+            case vpiModPathHasIfNone: return PLI_INT32(timing.object.ifNone);
+            default: break;
+        }
+    }
+    if (type == vpiTchk && property == vpiTchkType) return timing.object.checkType;
+    if (type == vpiPathTerm && property == vpiDirection) return timing.term.direction;
+    if ((type == vpiPathTerm || type == vpiTchkTerm) && property == vpiEdge)
+        return timing.term.edge;
+    h.fail("unsupported VPI property");
+    return 0;
+}
 void releaseIterator(Host::Object& object) {
     object.live = false;
     std::vector<vpiHandle>{}.swap(object.items);
@@ -225,6 +297,11 @@ extern "C" vpiHandle vpi_handle(PLI_INT32 relation, vpiHandle reference) {
             }
             return h.sites[h.stack.back()->site].handle;
         }
+        if (reference) {
+            const auto* object = h.get(reference);
+            if (!object) return vpiHandle{};
+            if (object->timing) return timingHandle(h, relation, *object);
+        }
         if (relation == vpiLeftRange || relation == vpiRightRange || relation == vpiIndex) {
             if (!h.get(reference)) return vpiHandle{};
             const auto info = h.info(reference);
@@ -292,7 +369,19 @@ extern "C" vpiHandle vpi_iterate(PLI_INT32 kind, vpiHandle parent) {
             h.fail("unsupported VPI iteration for this parent");
             return vpiHandle{};
         };
-        if (kind == vpiArgument) {
+        if (source && source->timing) {
+            // The terms of a path (37.39); nothing else iterates from a
+            // path, a check or a term.
+            const auto& timing = *source->timing;
+            if (info.kind == vpiModPath && kind == vpiModPathIn)
+                iterator.items = timing.inputs;
+            else if (info.kind == vpiModPath && kind == vpiModPathOut)
+                iterator.items = timing.outputs;
+            else if (info.kind == vpiModPath && kind == vpiModDataPathIn)
+                iterator.items = timing.data;
+            else
+                return unsupported();
+        } else if (kind == vpiArgument) {
             if (!source || source->kind != Kind::Call) {
                 h.fail("VPI arguments need a call handle");
                 return vpiHandle{};
@@ -348,7 +437,8 @@ extern "C" vpiHandle vpi_iterate(PLI_INT32 kind, vpiHandle parent) {
         } else {
             const auto row = std::ranges::find(scopeRows, kind, &ScopeRow::relation);
             if (row == scopeRows.end() || (!source && !row->top) ||
-                (source && !scopeType(info.kind)))
+                (source && !scopeType(info.kind)) ||
+                ((kind == vpiModPath || kind == vpiTchk) && info.kind != vpiModule))
                 return unsupported();
             for (std::size_t i = 0; i < h.objects.size(); ++i) {
                 const auto& o = *h.objects[i];
@@ -486,6 +576,7 @@ extern "C" PLI_INT32 vpi_get(PLI_INT32 property, vpiHandle handle) {
             h.fail("unsupported property of a scheduled VPI event");
             return 0;
         }
+        if (object->timing) return timingProperty(h, property, *object);
         const auto info = h.info(handle);
         switch (property) {
             case vpiType: return info.kind;
@@ -515,6 +606,17 @@ extern "C" PLI_BYTE8* vpi_get_str(PLI_INT32 property, vpiHandle handle) {
         if (object->kind == Kind::Routine || object->kind == Kind::Callback ||
             object->kind == Kind::Event) {
             h.fail("properties of VPI registration handles are unsupported");
+            return static_cast<char*>(nullptr);
+        }
+        if (object->timing) {
+            // A path, a check and their terms have a position but no name.
+            if (property == vpiFile) {
+                h.scratch = object->info.file;
+                return h.scratch.data();
+            }
+            h.fail(property == vpiName || property == vpiFullName
+                       ? "this VPI object has no name"
+                       : "unsupported VPI string property");
             return static_cast<char*>(nullptr);
         }
         const auto info = h.info(handle);
@@ -579,6 +681,10 @@ extern "C" vpiHandle vpi_put_value(vpiHandle handle, p_vpi_value value, p_vpi_ti
         // vpiReturnEvent is a bit added to the mode (IEEE 1800-2023 38.34).
         const bool returnEvent = (flags & vpiReturnEvent) != 0;
         const PLI_INT32 mode = flags & ~vpiReturnEvent;
+        if (object->timing) {
+            h.fail("this VPI object has no value");
+            return vpiHandle{};
+        }
         if (object->kind == Kind::Event) {
             if (mode != vpiCancelEvent) {
                 h.fail("a scheduled VPI event takes only vpiCancelEvent");

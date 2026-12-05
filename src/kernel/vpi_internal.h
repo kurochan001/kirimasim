@@ -42,6 +42,14 @@ struct Vpi::Impl {
         bool local;
         std::string text;
     };
+    /// A path declaration or a timing check with the handles of its terms,
+    /// or one term (P6 M7).
+    struct Timing {
+        VpiTimingObject object;
+        std::vector<vpiHandle> inputs, outputs, data;
+        vpiHandle reference = nullptr;
+        VpiTerm term;
+    };
     struct Object {
         Kind kind = Kind::Object;
         VpiObjectInfo info;
@@ -53,6 +61,7 @@ struct Vpi::Impl {
         std::size_t cursor = 0;
         std::int64_t constant = 0;
         std::unique_ptr<Parameter> parameter;
+        std::unique_ptr<Timing> timing;
     };
     struct Routine {
         s_vpi_systf_data data{};

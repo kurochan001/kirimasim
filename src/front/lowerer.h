@@ -1830,6 +1830,11 @@ private:
     };
     SpecifyTerminal specifyTerminal(const ast::Expression& e, std::string_view what,
                                     bool interfacePorts = false, bool variables = false);
+    /// P6 M7: a terminal as written, for VPI: `declaration` with the select
+    /// of `e`, or an expression (SIR_SPEC.md 6).
+    sir::WrittenTerminal writtenTerminal(const ast::Expression& e, sir::SlotId declaration);
+    /// P6 M7: the path declarations, kept for reflection (buildForeignReflection).
+    std::vector<sir::PathDeclaration> pathDeclarations_;
     /// The delayed signal of each copy made so far, and its original.
     std::map<TerminalKey, TerminalKey> delayedCopies_;
     /// The delayed signals of $setuphold and $recrem as zero-delay copies

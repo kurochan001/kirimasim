@@ -693,6 +693,36 @@ struct ModulePath {
     std::uint64_t pulseError = 100;
     bool onDetect = false;
     bool showCancelled = false;
+    /// P6 M7: the path declaration it came from, with reflection on.
+    std::uint32_t declaration = UINT32_MAX;
+};
+
+/// P6 M7 (SIR_SPEC.md 6, VPI_SPEC.md): a terminal of a path declaration or a
+/// timing check as written, for VPI: the declaration it names, and the bits:
+/// all of them, one by its index, a part, or an expression that names none.
+enum class TerminalSelect : std::uint8_t { Whole, Bit, Part, Expression };
+enum class TerminalDirection : std::uint8_t { None, Input, Output, InOut };
+struct WrittenTerminal {
+    SlotId declaration = kNone;
+    TerminalSelect select = TerminalSelect::Whole;
+    std::int64_t index = 0;                                 ///< The index of a bit-select.
+    TerminalDirection direction = TerminalDirection::None;  ///< Of the port it names.
+    bool operator==(const WrittenTerminal&) const = default;
+};
+enum class PathPolarity : std::uint8_t { Unknown, Positive, Negative };
+/// One path declaration of one instance, made with reflection on; its
+/// `module-path` rows name it.
+struct PathDeclaration {
+    InstanceId instance{0};
+    SourceLoc loc;
+    ModulePathConnection connection = ModulePathConnection::Parallel;
+    ModulePathEnable enable = ModulePathEnable::Always;
+    Edge edge = Edge::Any;
+    PathPolarity polarity = PathPolarity::Unknown;
+    PathPolarity dataPolarity = PathPolarity::Unknown;
+    std::vector<WrittenTerminal> inputs;
+    std::vector<WrittenTerminal> outputs;
+    std::optional<WrittenTerminal> data;  ///< The data source of an edge-sensitive path.
 };
 
 /// A delay declared on a net (P6 M1, UNSPECIFIED_BEHAVIOR.md O13, SIR_SPEC.md
@@ -743,6 +773,15 @@ struct TimingCheckEvent {
     std::uint8_t enable = 0;
     std::string text;  ///< As a report names it, for example `posedge CLK`.
 };
+/// P6 M7, with reflection on: a timing check's limits as written, selected
+/// and scaled, before O11 and O14 change them, and its terminals as written.
+struct WrittenTimingCheck {
+    std::array<std::int64_t, 2> limits{};
+    WrittenTerminal reference;
+    std::optional<WrittenTerminal> data;
+    std::optional<WrittenTerminal> notifier;
+    bool operator==(const WrittenTimingCheck&) const = default;
+};
 /// One timing check of one instance. `limits` are selected, scaled and
 /// rounded global ticks: the one or two limits in the order of the
 /// check's arguments, or `$nochange`'s start and end offsets.
@@ -770,6 +809,8 @@ struct TimingCheck {
     /// `$width` and `$period` have equal ones.
     std::uint64_t referenceDelay = 0;
     std::uint64_t dataDelay = 0;
+    /// P6 M7, with reflection on: the check as written.
+    std::optional<WrittenTimingCheck> written;
 };
 
 /// Static passive connectivity and its one control/delay owner (contract 3/6/7).
@@ -1189,6 +1230,7 @@ struct Design {
     std::vector<StrengthNode> strengthNodes;
     std::vector<StrengthOrigin> strengthOrigins;
     std::vector<ModulePath> modulePaths;
+    std::vector<PathDeclaration> pathDeclarations;  ///< P6 M7, with reflection on.
     std::vector<TimingCheck> timingChecks;
     std::vector<NetDelay> netDelays;
     std::vector<StrengthEdge> strengthEdges;
