@@ -27,6 +27,10 @@ typedef struct t_vpi_time {
     PLI_UINT32 high, low;
     double real;
 } s_vpi_time, *p_vpi_time;
+typedef struct t_vpi_strengthval {
+    PLI_INT32 logic;
+    PLI_INT32 s0, s1;
+} s_vpi_strengthval, *p_vpi_strengthval;
 typedef struct t_vpi_value {
     PLI_INT32 format;
     union {
@@ -35,6 +39,7 @@ typedef struct t_vpi_value {
         double real;
         p_vpi_time time;
         p_vpi_vecval vector;
+        p_vpi_strengthval strength;
         void* misc;
     } value;
 } s_vpi_value, *p_vpi_value;
@@ -115,6 +120,16 @@ typedef struct t_vpi_vlog_info {
 #define vpiIterator 27
 #define vpiNetBit 37
 #define vpiRegBit 49
+#define vpiSchedEvent 53
+#define vpiScheduled 46
+#define vpiSupplyDrive 0x80
+#define vpiStrongDrive 0x40
+#define vpiPullDrive 0x20
+#define vpiWeakDrive 0x08
+#define vpiLargeCharge 0x10
+#define vpiMediumCharge 0x04
+#define vpiSmallCharge 0x02
+#define vpiHiZ 0x01
 #define vpiBinStrVal 1
 #define vpiOctStrVal 2
 #define vpiDecStrVal 3
@@ -124,7 +139,14 @@ typedef struct t_vpi_vlog_info {
 #define vpiRealVal 7
 #define vpiStringVal 8
 #define vpiVectorVal 9
+#define vpiStrengthVal 10
+#define vpiTimeVal 11
 #define vpiSuppressVal 13
+#define vpiShortIntVal 14
+#define vpiLongIntVal 15
+#define vpiShortRealVal 16
+#define vpiRawTwoStateVal 17
+#define vpiRawFourStateVal 18
 #define vpiObjTypeVal 12
 #define vpi0 0
 #define vpi1 1
@@ -139,6 +161,7 @@ typedef struct t_vpi_vlog_info {
 #define vpiPureTransportDelay 4
 #define vpiForceFlag 5
 #define vpiReleaseFlag 6
+#define vpiCancelEvent 7
 #define vpiReturnEvent 4096
 #define cbValueChange 1
 #define cbAtStartOfSimTime 5

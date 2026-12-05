@@ -176,6 +176,22 @@ TEST(NetWrites, PassiveForceUsesTheExistingNetworkAndRejectsDepositsWithoutMutat
                                                                                 : R{-5, -5}}));
     }
 }
+TEST(NetWrites, DepositOnSomeBitsKeepsTheOthers) {
+    // VPI_SPEC.md, "Bits of a net": a deposit on bits 1 and 2 of a net
+    // driven strong 0 replaces only those bits; force and release take all.
+    k::Context ctx;
+    const auto slot = point(ctx, 4);
+    const auto result = ctx.scheduler().writeNet({slot, 0, 1, 2}, value(2, 1), K::Deposit);
+    ASSERT_EQ(result.error, E::None);
+    EXPECT_TRUE(result.committed);
+    EXPECT_EQ(ranges(ctx, slot, 4), (std::vector<R>{{-6, -6}, {6, 6}, {6, 6}, {-6, -6}}));
+    EXPECT_EQ(ctx.scheduler().writeNet({slot, 0, 1, 2}, value(65, 1), K::Deposit).error,
+              E::InvalidShape);
+    for (const auto kind : {K::Force, K::Release})
+        EXPECT_EQ(ctx.scheduler().writeNet({slot, 0, 1, 2}, value(2, 0), kind).error,
+                  E::InvalidTarget);
+    EXPECT_EQ(ranges(ctx, slot, 4), (std::vector<R>{{-6, -6}, {6, 6}, {6, 6}, {-6, -6}}));
+}
 TEST(NetWrites, InvalidUnregisteredPartialAndWrongShapesPreserveState) {
     k::Context ctx;
     const auto slot = point(ctx, 33);

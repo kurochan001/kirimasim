@@ -308,6 +308,8 @@ extern "C" PLI_INT32 vpi_release_handle(vpiHandle handle) {
         auto* object = h.get(handle);
         if (!object) return 0;
         if (object->kind == Kind::Iterator) releaseIterator(*object);
+        // The handle goes; the write it names stays scheduled (38.34).
+        if (object->kind == Kind::Event) object->live = false;
         return 1;
     });
 }
@@ -342,7 +344,9 @@ extern "C" vpiHandle vpi_handle_by_index(vpiHandle handle, PLI_INT32 index) {
             info.binding.slot.lsb += static_cast<std::uint32_t>(
                 info.left >= info.right ? index - info.right : info.right - index);
             info.binding.slot.width = 1;
-            info.binding.netWritable = false;
+            // A bit of a writable net takes deposits (VPI_SPEC.md, "Bits of a
+            // net"); a bit of anything else stays as it was.
+            if (!info.binding.net) info.binding.netWritable = false;
             info.type.width = 1;
             // A packed bit selection is unsigned even when its parent is signed.
             info.type.signedValue = false;
@@ -398,6 +402,16 @@ extern "C" PLI_INT32 vpi_get(PLI_INT32 property, vpiHandle handle) {
             h.fail("properties of VPI registration handles are unsupported");
             return 0;
         }
+        if (object->kind == Kind::Event) {
+            // VPI_SPEC.md, "Scheduled events".
+            if (property == vpiType) return vpiSchedEvent;
+            if (property == vpiScheduled)
+                return int(object->site < h.pending.size() && h.pending[object->site].live &&
+                           h.pending[object->site].generation ==
+                               static_cast<std::uint64_t>(object->constant));
+            h.fail("unsupported property of a scheduled VPI event");
+            return 0;
+        }
         const auto info = h.info(handle);
         switch (property) {
             case vpiType: return info.kind;
@@ -422,7 +436,8 @@ extern "C" PLI_BYTE8* vpi_get_str(PLI_INT32 property, vpiHandle handle) {
     return checked<PLI_BYTE8*>(nullptr, [&](Host& h) {
         auto* object = h.get(handle);
         if (!object) return static_cast<char*>(nullptr);
-        if (object->kind == Kind::Routine || object->kind == Kind::Callback) {
+        if (object->kind == Kind::Routine || object->kind == Kind::Callback ||
+            object->kind == Kind::Event) {
             h.fail("properties of VPI registration handles are unsupported");
             return static_cast<char*>(nullptr);
         }
@@ -454,25 +469,67 @@ extern "C" void vpi_get_value(vpiHandle handle, p_vpi_value value) {
             }
         }
         auto input = h.read(handle);
-        const auto object = !h.errorPending && value && value->format == vpiObjTypeVal
-                                ? h.info(handle)
-                                : kirimasim::kernel::VpiObjectInfo{};
-        if ((h.errorPending || !h.convert(value, input, h.vector, h.scratch, object)) && value)
+        // The object's kind picks vpiObjTypeVal's format, and its binding
+        // the strengths of a net.
+        const auto object =
+            !h.errorPending && value &&
+                    (value->format == vpiObjTypeVal || value->format == vpiStrengthVal)
+                ? h.info(handle)
+                : kirimasim::kernel::VpiObjectInfo{};
+        if ((h.errorPending || !h.convert(value, input, h.values, object)) && value)
             value->format = vpiSuppressVal;
         return 0;
     });
 }
+namespace {
+// Two delayed writes are on the same object when they name the same
+// declaration, element and bits (VPI_SPEC.md, "Delay modes").
+bool sameObject(const kirimasim::kernel::VpiObjectInfo& a,
+                const kirimasim::kernel::VpiObjectInfo& b) {
+    return a.binding.isSlot == b.binding.isSlot &&
+           (a.binding.isSlot
+                ? a.binding.slot.slot == b.binding.slot.slot
+                : a.binding.owner == b.binding.owner && a.binding.first == b.binding.first &&
+                      a.binding.second == b.binding.second) &&
+           a.binding.slot.elem == b.binding.slot.elem && a.binding.slot.lsb == b.binding.slot.lsb &&
+           a.type == b.type;
+}
+}  // namespace
 extern "C" vpiHandle vpi_put_value(vpiHandle handle, p_vpi_value value, p_vpi_time time,
                                    PLI_INT32 flags) {
     return checked<vpiHandle>(nullptr, [&](Host& h) {
         auto* object = h.get(handle);
         if (!object) return vpiHandle{};
+        // vpiReturnEvent is a bit added to the mode (IEEE 1800-2023 38.34).
+        const bool returnEvent = (flags & vpiReturnEvent) != 0;
+        const PLI_INT32 mode = flags & ~vpiReturnEvent;
+        if (object->kind == Kind::Event) {
+            if (mode != vpiCancelEvent) {
+                h.fail("a scheduled VPI event takes only vpiCancelEvent");
+                return vpiHandle{};
+            }
+            // Not an error once the write has happened; the handle is freed
+            // either way (VPI_SPEC.md, "Scheduled events").
+            if (object->site < h.pending.size()) {
+                auto& p = h.pending[object->site];
+                if (p.live && p.generation == static_cast<std::uint64_t>(object->constant)) {
+                    p.live = false;
+                    ++p.generation;
+                }
+            }
+            object->live = false;
+            return vpiHandle{};
+        }
+        if (mode == vpiCancelEvent) {
+            h.fail("vpiCancelEvent needs a vpiSchedEvent handle");
+            return vpiHandle{};
+        }
         if (object->parameter) {
             h.fail("VPI parameters are read-only");
             return vpiHandle{};
         }
         if (object->kind == Kind::Call) {
-            if (flags != vpiNoDelay) {
+            if (mode != vpiNoDelay) {
                 h.fail("VPI function result requires no delay");
                 return vpiHandle{};
             }
@@ -494,41 +551,43 @@ extern "C" vpiHandle vpi_put_value(vpiHandle handle, p_vpi_value value, p_vpi_ti
         }
         auto target = h.info(handle);
         auto decoded =
-            flags == vpiReleaseFlag
+            mode == vpiReleaseFlag
                 ? std::optional{kirimasim::kernel::VpiValue{
                       target.type, std::vector<kirimasim::kernel::W4>(
                                        kirimasim::kernel::wide::chunks(target.type.width))}}
                 : h.decode(value, target.type);
         if (!decoded) return vpiHandle{};
-        if (flags == vpiReleaseFlag && target.binding.net && value) {
+        if (mode == vpiReleaseFlag && target.binding.net && value) {
             // Validate the requested output format without modifying caller storage.
             auto checkedValue = *value;
             const auto current = h.read(target);
-            std::vector<s_vpi_vecval> probeVector;
-            std::string probeText;
-            if (h.errorPending ||
-                !h.convert(&checkedValue, current, probeVector, probeText, target))
+            Host::ValueStorage probe;
+            if (h.errorPending || !h.convert(&checkedValue, current, probe, target))
                 return vpiHandle{};
         }
-        if (flags == vpiInertialDelay || flags == vpiTransportDelay ||
-            flags == vpiPureTransportDelay) {
-            if (!h.runtime || !target.binding.writable || target.binding.net) {
+        if (mode == vpiInertialDelay || mode == vpiTransportDelay ||
+            mode == vpiPureTransportDelay) {
+            const auto& b = target.binding;
+            const bool net = b.net && b.netWritable && b.isSlot &&
+                             (target.kind == vpiNet || target.kind == vpiNetBit);
+            if (!h.runtime || !(net || (!b.net && b.writable))) {
                 h.fail("unsupported delayed VPI target or phase");
                 return vpiHandle{};
             }
             const auto ticks = h.delay(time, target.unit);
             if (!ticks) return vpiHandle{};
-            if (flags == vpiInertialDelay)
+            const auto now = h.context.scheduler().time();
+            if (*ticks > UINT64_MAX - now) {
+                h.fail("VPI write time beyond the largest time");
+                return vpiHandle{};
+            }
+            const auto due = now + *ticks;
+            // Inertial removes every pending write on the object, transport
+            // those due later than this one, pure transport none (38.34).
+            if (mode != vpiPureTransportDelay)
                 for (auto& p : h.pending)
-                    if (p.live && p.target.binding.isSlot == target.binding.isSlot &&
-                        (target.binding.isSlot
-                             ? p.target.binding.slot.slot == target.binding.slot.slot
-                             : p.target.binding.owner == target.binding.owner &&
-                                   p.target.binding.first == target.binding.first &&
-                                   p.target.binding.second == target.binding.second) &&
-                        p.target.binding.slot.elem == target.binding.slot.elem &&
-                        p.target.binding.slot.lsb == target.binding.slot.lsb &&
-                        p.target.type == target.type) {
+                    if (p.live && sameObject(p.target, target) &&
+                        (mode == vpiInertialDelay || p.due > due)) {
                         p.live = false;
                         ++p.generation;
                     }
@@ -538,15 +597,22 @@ extern "C" vpiHandle vpi_put_value(vpiHandle handle, p_vpi_value value, p_vpi_ti
                 return vpiHandle{};
             }
             const auto id = static_cast<std::uint32_t>(h.pending.size());
-            h.pending.push_back({std::move(target), std::move(*decoded)});
+            h.pending.push_back({std::move(target), std::move(*decoded), due});
             h.context.scheduler().vpiSchedule(kirimasim::kernel::Region::Active, id + 0x80000000U,
                                               1, *ticks);
-            return vpiHandle{};
+            if (!returnEvent) return vpiHandle{};
+            Host::Object event;
+            event.kind = Kind::Event;
+            event.named = false;
+            event.site = id;
+            event.constant = static_cast<std::int64_t>(h.pending[id].generation);
+            event.info.kind = vpiSchedEvent;
+            return h.add(std::move(event));
         }
-        if (h.write(target, *decoded, flags) && flags == vpiReleaseFlag && value) {
+        if (h.write(target, *decoded, mode) && mode == vpiReleaseFlag && value) {
             // 38.34 returns the released value in the caller's requested format.
             const auto released = h.read(target);
-            if (h.errorPending || !h.convert(value, released, h.vector, h.scratch, target))
+            if (h.errorPending || !h.convert(value, released, h.values, target))
                 value->format = vpiSuppressVal;
         }
         return vpiHandle{};
@@ -587,6 +653,8 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
                 case vpiRealVal:
                 case vpiStringVal:
                 case vpiVectorVal:
+                case vpiStrengthVal:
+                case vpiTimeVal:
                 case vpiObjTypeVal:
                 case vpiSuppressVal: break;
                 default: h.fail("unsupported VPI callback value format"); return vpiHandle{};
@@ -642,6 +710,29 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
                 }
                 cb->last = h.read(data->obj);
                 if (h.errorPending) return vpiHandle{};
+                if (data->value && data->value->format == vpiStrengthVal) {
+                    // A strength callback is for a scalar, and on a net of the
+                    // strength network it follows every change of strength
+                    // (38.36.1; VPI_SPEC.md, "Strength values").
+                    if (cb->target.type.width != 1) {
+                        h.fail("strength value callback requires a scalar object");
+                        return vpiHandle{};
+                    }
+                    auto at = cb->target.binding.slot;
+                    at.width = 1;
+                    auto& strengths = h.context.strengths();
+                    if (cb->target.binding.net && strengths.registered(at.slot)) {
+                        const auto watched =
+                            strengths.subscribe(at, &Host::strengthNotice, cb.get());
+                        if (watched.error != kirimasim::kernel::StrengthError::None) {
+                            h.fail("strength value callback target cannot be watched");
+                            return vpiHandle{};
+                        }
+                        cb->watch = watched.token;
+                        cb->host = &h;
+                    }
+                    h.strengths(cb->target, cb->last, cb->strengths);
+                }
                 break;
             case cbNextSimTime:
                 // P1 VPI contract 4: observe the next actual time slot. The
@@ -688,6 +779,7 @@ extern "C" PLI_INT32 vpi_remove_cb(vpiHandle handle) {
         if (!cb.live) return 0;
         cb.live = false;
         ++cb.generation;
+        if (cb.watch) h.context.strengths().cancel(*std::exchange(cb.watch, std::nullopt));
         return 1;
     });
 }

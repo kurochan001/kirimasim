@@ -105,6 +105,7 @@ StrengthPublication Scheduler::publishStrengths(std::span<const StrengthUpdate> 
         // All internal snapshots are finished before ordinary callback reentry.
         storage.publishing_ = false;
         endWalk();
+        if (ctx_.vpi().enabled()) ctx_.vpi().strengthsPublished();
         return {StrengthError::None, true, changed};
     } catch (const std::bad_alloc&) {
         return limited();

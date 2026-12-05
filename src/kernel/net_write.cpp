@@ -23,21 +23,28 @@ StrengthPublication Scheduler::writeNet(SlotBits target, std::span<const W4> val
     if (bank.forcing_ || ctx_.strengths().publishing_) return {StrengthError::Reentrant};
     const auto layout = store_.layout(target.slot);
     if (layout.domain != Domain::Four || layout.elements != 1 || target.elem != 0 ||
-        target.lsb != 0 || (target.width != 0 && target.width != layout.width) ||
         layout.width > bank.nodes_.size())
         return {StrengthError::InvalidTarget};
-    target.width = layout.width;
+    // A deposit may name some bits of the net; force and release take all
+    // of them (VPI_SPEC.md, "Bits of a net").
+    const std::uint32_t width = target.width == 0 ? layout.width : target.width;
+    if (target.lsb > layout.width || width > layout.width - target.lsb ||
+        (kind != NetWriteKind::Deposit && width != layout.width))
+        return {StrengthError::InvalidTarget};
+    target.width = width;
     if (kind != NetWriteKind::Release && value.size() != (target.width - 1) / 64 + 1)
         return {StrengthError::InvalidShape};
     const auto savedWalking = walking_;
     const auto savedDraining = draining_;
     try {
-        std::vector<std::uint32_t> nodes(target.width, UINT32_MAX);
+        // Every bit of the declaration is a node of one component: a
+        // verified whole physical net, whichever of its bits are written.
+        std::vector<std::uint32_t> all(layout.width, UINT32_MAX);
         std::optional<std::uint32_t> component;
         for (std::uint32_t n = 0; n < bank.nodes_.size(); ++n) {
             const auto& at = bank.nodes_[n].spec.at;
             if (at.slot == target.slot && at.elem == 0) {
-                if (at.lsb >= target.width || nodes[at.lsb] != UINT32_MAX)
+                if (at.lsb >= layout.width || all[at.lsb] != UINT32_MAX)
                     return {StrengthError::InvalidTarget};
                 const auto owner = bank.nodes_[n].spec.component;
                 if (component && *component != owner) return {StrengthError::InvalidTarget};
@@ -45,11 +52,12 @@ StrengthPublication Scheduler::writeNet(SlotBits target, std::span<const W4> val
                 if (kind == NetWriteKind::Deposit &&
                     bank.components_[bank.nodes_[n].spec.component].edgeCount != 0)
                     return {StrengthError::UnsupportedHold};
-                nodes[at.lsb] = n;
+                all[at.lsb] = n;
             }
         }
-        if (std::ranges::find(nodes, UINT32_MAX) != nodes.end())
-            return {StrengthError::InvalidTarget};
+        if (std::ranges::find(all, UINT32_MAX) != all.end()) return {StrengthError::InvalidTarget};
+        const std::vector<std::uint32_t> nodes(all.begin() + target.lsb,
+                                               all.begin() + target.lsb + target.width);
         if (takeStrengthInterrupt())
             return {reason_ == EndReason::ResourceLimit ? StrengthError::ResourceLimit
                                                         : StrengthError::Interrupted};

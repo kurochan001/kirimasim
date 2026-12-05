@@ -1,6 +1,7 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #pragma once
+#include "kirimasim/kernel/strength_store.h"
 #include "kirimasim/kernel/vpi.h"
 #include <deque>
 #include <optional>
@@ -10,7 +11,7 @@
 namespace kirimasim::kernel {
 Context* vpiContext() noexcept;
 struct Vpi::Impl {
-    enum class Kind { Object, Bound, Routine, Call, Argument, Iterator, Callback, Constant };
+    enum class Kind { Object, Bound, Routine, Call, Argument, Iterator, Callback, Constant, Event };
     struct Parameter {
         VpiValue value;
         int constantType;
@@ -45,6 +46,14 @@ struct Vpi::Impl {
         std::span<const VpiArgument> arguments;
         VpiValue result;
     };
+    /// What a value returned through s_vpi_value points to, valid until the
+    /// next conversion into the same storage (IEEE 1800-2023 38.15).
+    struct ValueStorage {
+        std::vector<s_vpi_vecval> vector;
+        std::string text;
+        s_vpi_time time{};
+        std::vector<s_vpi_strengthval> strengths;
+    };
     struct Callback {
         std::uint32_t ordinal = 0;
         s_cb_data data{};
@@ -52,14 +61,21 @@ struct Vpi::Impl {
         s_vpi_value value{};
         VpiObjectInfo target;
         VpiValue last;
-        std::vector<s_vpi_vecval> vector;
-        std::string text;
+        ValueStorage storage;
         bool live = true, globalTime = false;
         std::uint64_t generation = 1;
+        // A vpiStrengthVal value-change callback on a net of the strength
+        // network: its watch, the strengths it last reported, and whether a
+        // publication changed them since.
+        Impl* host = nullptr;
+        std::optional<StrengthWatchToken> watch;
+        std::vector<StrengthRange> strengths;
+        bool strengthDue = false;
     };
     struct Pending {
         VpiObjectInfo target;
         VpiValue value;
+        std::uint64_t due = 0;  ///< the time the write is for
         bool live = true;
         std::uint64_t generation = 1;
     };
@@ -76,7 +92,8 @@ struct Vpi::Impl {
     std::vector<char*> argvPointers;
     std::string version, message, code, scratch, registrationMessage;
     bool errorPending = false, resourceFailure = false;
-    std::vector<s_vpi_vecval> vector;
+    ValueStorage values;
+    std::vector<std::uint32_t> strengthDue;
     bool observing = true;
     int precision = -9;
     bool compileEnded = false, runtime = false, finished = false, stoppedCall = false;
@@ -94,8 +111,10 @@ struct Vpi::Impl {
     VpiValue read(vpiHandle);
     VpiValue read(const VpiObjectInfo&);
     bool write(const VpiObjectInfo&, const VpiValue&, int flag);
-    bool convert(p_vpi_value, const VpiValue&, std::vector<s_vpi_vecval>&, std::string&,
-                 const VpiObjectInfo&);
+    bool convert(p_vpi_value, const VpiValue&, ValueStorage&, const VpiObjectInfo&);
+    void strengths(const VpiObjectInfo&, const VpiValue&, std::vector<StrengthRange>&);
+    static void strengthNotice(void* frame, SlotBits, std::span<const StrengthRange>,
+                               std::span<const StrengthRange>) noexcept;
     std::optional<VpiValue> decode(p_vpi_value, VpiType);
     bool timeFormat(p_vpi_time);
     std::optional<std::uint64_t> delay(p_vpi_time, int unit);

@@ -106,6 +106,10 @@ public:
     void finish();
     [[nodiscard]] bool watches(SlotId) const noexcept;
     void changed(SlotId, std::uint32_t element, const std::uint64_t* words);
+    /// After a strength publication: the vpiStrengthVal value-change
+    /// callbacks whose net's strengths it changed (VPI_SPEC.md, "Strength
+    /// values").
+    void strengthsPublished();
     void nextTime();
     [[nodiscard]] bool scheduledLive(std::uint32_t, std::uint64_t) const noexcept;
     void dispatch(std::uint32_t id, std::uint64_t generation);

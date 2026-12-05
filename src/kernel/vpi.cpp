@@ -191,8 +191,16 @@ bool Vpi::Impl::write(const VpiObjectInfo& target, const VpiValue& value, int fl
     }
     const auto& binding = target.binding;
     if (binding.net) {
-        if (!binding.netWritable || !binding.isSlot || target.kind != vpiNet || target.indexed) {
+        // A bit of a writable net takes a deposit, not a force or a release
+        // (VPI_SPEC.md, "Bits of a net").
+        const bool bit = target.kind == vpiNetBit;
+        if (!binding.netWritable || !binding.isSlot || (target.kind != vpiNet && !bit) ||
+            (target.indexed && !bit)) {
             fail("VPI net write requires a verified whole physical declaration");
+            return false;
+        }
+        if (bit && flag != vpiNoDelay) {
+            fail("VPI force and release of a net bit are unsupported");
             return false;
         }
         const auto kind = flag == vpiNoDelay     ? NetWriteKind::Deposit
@@ -498,8 +506,10 @@ void Vpi::changed(SlotId slot, std::uint32_t element, const std::uint64_t* words
     const auto count = host.callbacks.size();
     for (std::size_t i = 0; i < count; ++i) {
         auto& cb = *host.callbacks[i];
+        // A watched strength callback hears of the change from its watch.
         if (!cb.live || cb.data.reason != cbValueChange || !cb.target.binding.isSlot ||
-            cb.target.binding.slot.slot != slot || cb.target.binding.slot.elem != element)
+            cb.target.binding.slot.slot != slot || cb.target.binding.slot.elem != element ||
+            cb.watch)
             continue;
         auto value = host.read(cb.target);
         const auto& layout = context_.store().layout(slot);
@@ -517,6 +527,35 @@ void Vpi::changed(SlotId slot, std::uint32_t element, const std::uint64_t* words
         if (std::equal(value.words.begin(), value.words.end(), cb.last.words.begin(),
                        cb.last.words.end(), [](W4 a, W4 b) { return a.a == b.a && a.b == b.b; }))
             continue;
+        cb.last = std::move(value);
+        host.invoke(cb);
+    }
+}
+void Vpi::Impl::strengthNotice(void* frame, SlotBits, std::span<const StrengthRange>,
+                               std::span<const StrengthRange>) noexcept {
+    auto& cb = *static_cast<Callback*>(frame);
+    if (!cb.live || cb.strengthDue || cb.host == nullptr) return;
+    try {
+        cb.host->strengthDue.push_back(cb.ordinal);
+        cb.strengthDue = true;
+    } catch (...) {
+        cb.host->resourceFailure = true;
+    }
+}
+void Vpi::strengthsPublished() {
+    if (!impl_ || impl_->strengthDue.empty()) return;
+    auto& host = *impl_;
+    // Called once the publication has ended, so a callback may write nets.
+    const auto due = std::exchange(host.strengthDue, {});
+    for (const auto id : due) {
+        auto& cb = *host.callbacks[id];
+        cb.strengthDue = false;
+        if (!cb.live) continue;
+        auto value = host.read(cb.target);
+        std::vector<StrengthRange> now;
+        host.strengths(cb.target, value, now);
+        if (now == cb.strengths) continue;
+        cb.strengths = std::move(now);
         cb.last = std::move(value);
         host.invoke(cb);
     }
@@ -587,7 +626,7 @@ void Vpi::Impl::invoke(Callback& cb) {
     if (data.value) {
         if (value.format != vpiSuppressVal) {
             const auto snapshot = cb.data.reason == cbValueChange ? cb.last : read(cb.target);
-            if (errorPending || !convert(&value, snapshot, cb.vector, cb.text, cb.target))
+            if (errorPending || !convert(&value, snapshot, cb.storage, cb.target))
                 value.format = vpiSuppressVal;
         }
         data.value = &value;

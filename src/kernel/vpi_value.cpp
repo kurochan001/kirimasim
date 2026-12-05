@@ -13,8 +13,45 @@
 #include <limits>
 
 namespace kirimasim::kernel {
-bool Vpi::Impl::convert(p_vpi_value target, const VpiValue& input,
-                        std::vector<s_vpi_vecval>& storage, std::string& text,
+namespace {
+// The strength of one bit's range as s_vpi_strengthval reads it: the
+// four-state value, the code of the range's 0 end and of its 1 end, each
+// 1 << level (Annex K: vpiHiZ 0x01 for level 0 to vpiSupplyDrive 0x80 for
+// 7), and 0 for a side the range does not reach (VPI_SPEC.md, "Strength
+// values"; the readings of Icarus Verilog 13.0 on the cases probed).
+s_vpi_strengthval strengthOf(StrengthRange range) {
+    const auto bit = strengthValue(range);
+    const PLI_INT32 logic = bit.b ? (bit.a ? vpiX : vpiZ) : (bit.a ? vpi1 : vpi0);
+    const auto code = [](int level) { return PLI_INT32{1} << level; };
+    return {logic,
+            range.lo < 0    ? code(-range.lo)
+            : range.lo == 0 ? vpiHiZ
+                            : 0,
+            range.hi > 0    ? code(range.hi)
+            : range.hi == 0 ? vpiHiZ
+                            : 0};
+}
+}  // namespace
+// The strength range of each bit: from the strength network for a net in
+// it, else strong for 0, 1 and x and highz for z, as a variable reads.
+void Vpi::Impl::strengths(const VpiObjectInfo& object, const VpiValue& value,
+                          std::vector<StrengthRange>& out) {
+    const auto width = value.type.width;
+    out.assign(width, StrengthRange{});
+    auto at = object.binding.slot;
+    at.width = width;
+    if (object.binding.net && object.binding.isSlot && context.strengths().registered(at.slot) &&
+        context.strengths().read(at, out) == StrengthError::None)
+        return;
+    constexpr std::int8_t strong = 6;
+    for (std::uint32_t bit = 0; bit < width && bit / 64 < value.words.size(); ++bit) {
+        const auto a = (value.words[bit / 64].a >> (bit % 64)) & 1U;
+        const auto b = (value.words[bit / 64].b >> (bit % 64)) & 1U;
+        out[bit] = b ? (a ? StrengthRange{-strong, strong} : StrengthRange{})
+                     : (a ? StrengthRange{strong, strong} : StrengthRange{-strong, -strong});
+    }
+}
+bool Vpi::Impl::convert(p_vpi_value target, const VpiValue& input, ValueStorage& storage,
                         const VpiObjectInfo& object) {
     if (!target) {
         fail("missing VPI value output");
@@ -29,6 +66,32 @@ bool Vpi::Impl::convert(p_vpi_value target, const VpiValue& input,
     if (input.words.empty()) {
         fail("VPI object has no readable value");
         return false;
+    }
+    if (target->format == vpiStrengthVal) {
+        if (input.type.real) {
+            fail("VPI strength value of a real object");
+            return false;
+        }
+        std::vector<StrengthRange> ranges;
+        strengths(object, input, ranges);
+        storage.strengths.clear();
+        for (const auto range : ranges)
+            storage.strengths.push_back(strengthOf(range));
+        target->value.strength = storage.strengths.data();
+        return true;
+    }
+    if (target->format == vpiTimeVal) {
+        // The value as two 32-bit integers, x and z bits as 0, as
+        // vpiIntVal reads them (VPI_SPEC.md, "Time values").
+        if (input.type.real || input.type.width > 64) {
+            fail("VPI time value of a real object or one wider than 64 bits");
+            return false;
+        }
+        const auto bits = input.words[0].a & ~input.words[0].b;
+        storage.time = {vpiSimTime, static_cast<PLI_UINT32>(bits >> 32),
+                        static_cast<PLI_UINT32>(bits), 0.0};
+        target->value.time = &storage.time;
+        return true;
     }
     if (target->format == vpiRealVal) {
         target->value.real = input.type.real ? std::bit_cast<double>(input.words[0].a)
@@ -56,14 +119,14 @@ bool Vpi::Impl::convert(p_vpi_value target, const VpiValue& input,
         return true;
     }
     if (target->format == vpiVectorVal) {
-        storage.assign((value.type.width - 1) / 32 + 1, {});
-        toCVector<s_vpi_vecval>(value.words, value.type.width, storage);
-        target->value.vector = storage.data();
+        storage.vector.assign((value.type.width - 1) / 32 + 1, {});
+        toCVector<s_vpi_vecval>(value.words, value.type.width, storage.vector);
+        target->value.vector = storage.vector.data();
         return true;
     }
     if (target->format == vpiStringVal) {
-        text = wide::toText(value.words.data(), value.type.width);
-        target->value.str = text.data();
+        storage.text = wide::toText(value.words.data(), value.type.width);
+        target->value.str = storage.text.data();
         return true;
     }
     char conversion = 0;
@@ -83,8 +146,8 @@ bool Vpi::Impl::convert(p_vpi_value target, const VpiValue& input,
     FormatSpec spec;
     spec.conv = conversion;
     spec.width = conversion == 'd' ? 0 : -1;
-    text = formatInt({words.data(), value.type.width, true, value.type.signedValue}, spec);
-    target->value.str = text.data();
+    storage.text = formatInt({words.data(), value.type.width, true, value.type.signedValue}, spec);
+    target->value.str = storage.text.data();
     return true;
 }
 std::optional<VpiValue> Vpi::Impl::decode(p_vpi_value input, VpiType type) {
@@ -93,6 +156,23 @@ std::optional<VpiValue> Vpi::Impl::decode(p_vpi_value input, VpiType type) {
         return std::nullopt;
     }
     VpiValue out{type, std::vector<W4>(wide::chunks(type.width))};
+    if (input->format == vpiStrengthVal) {
+        fail("VPI strength writes are unsupported");
+        return std::nullopt;
+    }
+    if (input->format == vpiTimeVal) {
+        // A vpiSimTime number cut to the object's width (VPI_SPEC.md,
+        // "Time values").
+        if (type.real || type.width > 64 || !input->value.time ||
+            input->value.time->type != vpiSimTime) {
+            fail(
+                "VPI time value needs a vpiSimTime time and an integral object of 64 bits or less");
+            return std::nullopt;
+        }
+        out.words[0].a = (std::uint64_t{input->value.time->high} << 32) | input->value.time->low;
+        out.words[0].a &= mask(type.width);
+        return out;
+    }
     if (type.real) {
         if (input->format == vpiRealVal)
             out.words[0].a = std::bit_cast<std::uint64_t>(input->value.real);
