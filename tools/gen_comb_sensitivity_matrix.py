@@ -91,6 +91,12 @@ PLACES = [
      "h.v = 8'd3;"),
     ("class_method_argument", CLASS + ["C h = new;"], ["y = h.get(v);"], True,
      "in an argument of a method of a class object it calls", ["9.2.2.2.1", "8.10"]),
+    ("class_handle_value", CLASS + ["C h = new, k = new;"], ["y = (h == k) ? 8'd1 : a;"], False,
+     "as the value of a class handle, and the handle changes", ["9.2.2.2.1", "8.4"], "h = k;"),
+    ("class_handle_other", CLASS + ["C h = new, k = new;"],
+     ["y = h.get(a) + ((k != null) ? 8'd0 : 8'd1);"], False,
+     "as the value of another class handle, and that handle changes", ["9.2.2.2.1", "8.4"],
+     "k = null;"),
 ]
 BLOCKS = ["always_comb", "always_latch"]
 
