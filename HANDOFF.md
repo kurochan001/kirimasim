@@ -16,6 +16,8 @@ When this file and a rule differ, the rule holds: [CLAUDE.md](CLAUDE.md), [AI_PO
 
 **2026-12-02:** the maintainer approved patching slang through a fork while fixes wait for upstream ([proposal](docs/notes/slang-fork-proposal.md), all decisions as recommended). CLAUDE.md, "Patches to slang", holds the rules; the [ledger](docs/notes/slang-patches.md) is empty. Stop and ask before the first patch, before a patch enters the pin, and before each pin update.
 
+**2026-12-05:** the maintainer judged P5 complete, for 0.5.0 ([exit record](docs/notes/p5-exit.md)), and approved the [P6 plan for switch-level modeling, module paths and timing checks](docs/notes/p6-timing-plan.md) with all four additions to P6's scope (`trireg` and net delays, SDF, VPI for paths and checks). Its M0 comes next: the 2023 check of the specify contracts, the survey of open cell libraries and the proposals. The plan's items 3 to 5 come back for approval with M0.
+
 ## 1. What changed on 2026-11-29
 
 Thirteen commits, `a8b9205d` to `4c1f6610`. All are documents; no file under `src/`, `tests/` or `tools/` changed.
@@ -122,7 +124,6 @@ Write the measurement plan below and submit it for review.
 - Approve the [P14 plan](docs/notes/p14-integrated-debug-plan.md) for schematics, tracing and an integrated debug view in VS Code (added 2026-12-01), choose its place in the order, and decide its approvals: a new repository kirimasim-vscode, elkjs under the EPL-2.0 for the extension only, `introspect` depending on `sir`, and pywellen for the Python service.
 - Approve the [P15 plan](docs/notes/p15-fewer-events-plan.md) for synchronous RTL with less event work (added 2026-12-02; its order was chosen the same day), and whether the ladder's rungs become its exit criteria.
 - Approve the [P6 plan for parallel execution](docs/notes/p6-parallel-execution-plan.md) (added 2026-12-02), which keeps multithreading in P6 and starts it after P15 M2; after its M0, set the threshold of the entry criterion approved on 2026-11-29.
-- Approve the [P6 plan for switch-level modeling, module paths and timing checks](docs/notes/p6-timing-plan.md) (added 2026-12-05), the scope it adds to P6 (`trireg`, net delays, SDF, VPI for paths and checks; each can be left out) and its acceptance workload.
 - In the sister repositories: kirimasim-regress still lists the result file and the option that counts `$error` as proposed and not decided; kirimasim-uvm-tests lists associative arrays indexed by class handles under stage 2, while static storage makes them a need of stage 0.
 
 ## 5. Side milestones and approvals still open

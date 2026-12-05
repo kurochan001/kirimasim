@@ -18,7 +18,7 @@ A plan for synchronous RTL with less event work, P15, was proposed on 2026-12-02
 
 A plan for the parallel part of P6 was proposed on 2026-12-02 and is not yet approved. It keeps parallel execution in P6 instead of a new phase, and starts after P15's M2 by the entry criterion approved on 2026-11-29. [P6 plan: parallel execution](p6-parallel-execution-plan.md)
 
-A plan for switch-level modeling, module paths and timing checks, the part of P6 that does not wait, was proposed on 2026-12-05 and is not yet approved. [P6 plan: switch-level modeling, module paths and timing checks](p6-timing-plan.md)
+A plan for switch-level modeling, module paths and timing checks, the part of P6 that does not wait, was written and approved on 2026-12-05. It adds `trireg`, net delays, SDF back-annotation and VPI for paths and checks to P6. [P6 plan: switch-level modeling, module paths and timing checks](p6-timing-plan.md)
 
 The maintainer judged P4 complete on 2026-12-01, at `d7700a67`. [Exit record](p4-exit.md)
 

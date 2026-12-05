@@ -2,7 +2,7 @@
 
 [日本語](p6-timing-plan.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-05. Base `ea4c35ed`. Status: proposed, not yet approved. Written at the maintainer's request of 2026-12-05, who chose to start P6 with this part. Embedding (`lib-create`) keeps its own scope, and the parallel part waits for P15's M2 ([P6 plan: parallel execution](p6-parallel-execution-plan.md)). Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note. The amendments it needs are listed in "Approvals this plan needs", and are made only after a person approves them.
+Date: 2026-12-05. Base `ea4c35ed`. Status: **approved on 2026-12-05** ([approvals](#approvals-this-plan-needs)): the plan (item 1) and all four additions of item 2. Items 3 to 5 come back for approval with M0. Written at the maintainer's request of 2026-12-05, who chose to start P6 with this part. Embedding (`lib-create`) keeps its own scope, and the parallel part waits for P15's M2 ([P6 plan: parallel execution](p6-parallel-execution-plan.md)). Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note. The amendments it needs are listed in "Approvals this plan needs", and are made only after a person approves them.
 
 ## Purpose
 
@@ -107,6 +107,8 @@ Each runs with the same results on both tiers. Today a model with a single timin
 - The cost of a timing check per event on a large netlist.
 
 ## Approvals this plan needs
+
+**Approved on 2026-12-05:** items 1 and 2, with all four additions. Items 3 to 5 come back with M0.
 
 1. This plan, and its mention in the README's P6 row, the roadmap, the documentation guide and the work order.
 2. What it adds to P6's row, each of which can be left out on its own:
