@@ -363,7 +363,41 @@ TEST(VpiFront, WholeNetCapabilitiesPreservePhysicalAliasesAndExecute) {
     EXPECT_FALSE(variable->netWritable);
     EXPECT_EQ(s::physicalSlot(compiled.design(), net->slot),
               s::physicalSlot(compiled.design(), alias->slot));
+    // One driver of strong strength: held storage, not the strength network
+    // (VPI_SPEC.md, held net-write amendment).
+    EXPECT_TRUE(s::isHeldNetWriteSlot(compiled.design(), net->slot));
+    EXPECT_FALSE(s::isWholeNetWriteSlot(compiled.design(), net->slot));
+    const auto result = kirimasim::test::runVerified(compiled.design(), context);
+    EXPECT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
+    EXPECT_EQ(calls.run, 1U);
+    EXPECT_EQ(out.text(), "7\n");
+}
+TEST(VpiFront, WholeNetCapabilitiesOfStrengthNetsPreservePhysicalAliasesAndExecute) {
+    Capture out;
+    k::Context context({out.file, out.file});
+    Calls calls;
+    const auto routines = registration(context, calls);
+    Source source("module leaf(input wire[32:0]a,output wire[32:0]n);assign (weak0,weak1) n=a;"
+                  "endmodule module top;logic[32:0]a=0;wire[32:0]n;leaf u(a,n);"
+                  "initial begin #1;$display(\"%0d\",$test_vpi(n));end endmodule\n");
+    auto compiled = compile(source, routines);
+    ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
+    ASSERT_TRUE(s::verify(compiled.design()).empty());
+    const s::ForeignObject* net = nullptr;
+    const s::ForeignObject* alias = nullptr;
+    for (const auto& row : compiled.design().foreignObjects) {
+        if (row.name == "top.n") net = &row;
+        if (row.name == "top.u.n") alias = &row;
+    }
+    ASSERT_NE(net, nullptr);
+    ASSERT_NE(alias, nullptr);
+    EXPECT_TRUE(net->netWritable);
+    EXPECT_TRUE(alias->netWritable);
+    EXPECT_EQ(s::physicalSlot(compiled.design(), net->slot),
+              s::physicalSlot(compiled.design(), alias->slot));
+    // A driver of weak strength keeps the net on the strength network.
     EXPECT_TRUE(s::isWholeNetWriteSlot(compiled.design(), net->slot));
+    EXPECT_FALSE(s::isHeldNetWriteSlot(compiled.design(), net->slot));
     const auto result = kirimasim::test::runVerified(compiled.design(), context);
     EXPECT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
     EXPECT_EQ(calls.run, 1U);
@@ -374,7 +408,9 @@ TEST(VpiFront, MalformedWholeNetCapabilitiesFailBeforeRuntimeAllocation) {
     k::Context compileContext({out.file, out.file});
     Calls compileCalls;
     const auto routines = registration(compileContext, compileCalls);
-    Source source("module top;logic[32:0]a=0;wire[32:0]n=a;"
+    // A driver of weak strength keeps the net on the strength network
+    // (VPI_SPEC.md, held net-write amendment).
+    Source source("module top;logic[32:0]a=0;wire (weak0,weak1)[32:0]n=a;"
                   "initial #1 $display(\"%0d\",$test_vpi(n));endmodule\n");
     auto compiled = compile(source, routines);
     ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
@@ -426,6 +462,52 @@ TEST(VpiFront, MalformedWholeNetCapabilitiesFailBeforeRuntimeAllocation) {
         }
         EXPECT_FALSE(s::verify(design).empty());
         // The gate keeps this Design from any run (docs/notes/verified-design.md).
+        const auto outcome = s::verifyDesign(std::move(design));
+        EXPECT_FALSE(outcome.verified.has_value());
+        EXPECT_FALSE(outcome.errors.empty());
+    }
+}
+TEST(VpiFront, MalformedHeldNetCapabilitiesFailBeforeRuntimeAllocation) {
+    // A net outside the strength network is net-writable only while one
+    // driver or none writes it, with no pull or supply of its own
+    // (VPI_SPEC.md, held net-write amendment; sir::isHeldNetWriteSlot).
+    Capture out;
+    k::Context compileContext({out.file, out.file});
+    Calls compileCalls;
+    const auto routines = registration(compileContext, compileCalls);
+    Source source("module top;logic[32:0]a=0;wire[32:0]n=a;"
+                  "initial #1 $display(\"%0d\",$test_vpi(n));endmodule\n");
+    auto compiled = compile(source, routines);
+    ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
+    ASSERT_TRUE(s::verify(compiled.design()).empty());
+    for (unsigned fault = 0; fault < 9; ++fault) {
+        SCOPED_TRACE(fault);
+        auto design = compiled.design();
+        auto object = std::find_if(design.foreignObjects.begin(), design.foreignObjects.end(),
+                                   [](const auto& row) { return row.name == "top.n"; });
+        ASSERT_NE(object, design.foreignObjects.end());
+        ASSERT_TRUE(object->netWritable);
+        const auto root = s::physicalSlot(design, object->slot);
+        ASSERT_TRUE(s::isHeldNetWriteSlot(design, root));
+        auto variable = std::find_if(design.slots.begin(), design.slots.end(),
+                                     [](const auto& row) { return row.name == "top.a"; });
+        ASSERT_NE(variable, design.slots.end());
+        switch (fault) {
+            case 0:
+                object->slot =
+                    s::SlotId{static_cast<std::uint32_t>(variable - design.slots.begin())};
+                break;
+            case 1: design.slot(root).flags |= s::kMultiDriver; break;
+            case 2: design.slot(root).flags |= s::kNeedsStrength; break;
+            case 3: design.slot(root).kind = s::SlotKind::Tri1; break;
+            case 4: design.slot(root).kind = s::SlotKind::Supply0; break;
+            case 5: design.slot(root).dims.push_back({1, 0}); break;
+            case 6: design.slot(root).type = s::u2(33); break;
+            case 7: design.slot(root).subroutine = s::SubroutineId{UINT32_MAX - 1}; break;
+            case 8: object->slot = s::SlotId{UINT32_MAX - 1}; break;
+            default: FAIL();
+        }
+        EXPECT_FALSE(s::verify(design).empty());
         const auto outcome = s::verifyDesign(std::move(design));
         EXPECT_FALSE(outcome.verified.has_value());
         EXPECT_FALSE(outcome.errors.empty());
