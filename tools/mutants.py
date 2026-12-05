@@ -728,8 +728,8 @@ MUTANTS = [
      "emit(Op::Gt, sir::u2(1),\n                   {emit(Op::Fload, i64, {Operand::frame(left)}, sl).op, constant(i64, 0).op}, sl)",
      "emit(Op::Ge, sir::u2(1),\n                   {emit(Op::Fload, i64, {Operand::frame(left)}, sl).op, constant(i64, 0).op}, sl)"),
     ("front: aggregate bit query bypasses streaming conversion", "src/front/lower_expr.cpp",
-     'const Val v = bitstreamOf(*args[0], sl);\n                if (!sir::isIntegral(v.type)) unsupported(sl, name + " of this type");',
-     'const Val v = lowerExpr(*args[0]);\n                if (!sir::isIntegral(v.type)) unsupported(sl, name + " of this type");'),
+     'const Val v = bitstreamOf(*args[0], sl);\n        if (!sir::isIntegral(v.type)) unsupported(sl, name + " of this type");',
+     'const Val v = lowerExpr(*args[0]);\n        if (!sir::isIntegral(v.type)) unsupported(sl, name + " of this type");'),
     ("kernel: killed display callback retains its heap subscriptions", "src/kernel/sim.cpp",
      "    detachDisplayMonitor(p);\n    freeMonitor(p);",
      "    freeMonitor(p);"),
@@ -1329,8 +1329,8 @@ MUTANTS = [
      "if (member.kind == ast::SymbolKind::Specparam &&",
      "if (false && member.kind == ast::SymbolKind::Specparam &&"),
     ("front: $bits of a hierarchical name is unsupported", "src/front/lower_expr.cpp",
-     "                if (name == \"$bits\" && c.arguments().size() == 1 &&",
-     "                if (false && c.arguments().size() == 1 &&"),
+     "        if (name == \"$bits\" && c.arguments().size() == 1 &&",
+     "        if (false && c.arguments().size() == 1 &&"),
     ("sir: a driver starts at z", "src/sir/types.cpp",
      "        if (p.kind != ProcessKind::Cont) continue;\n        for (const SlotRange& w : p.writes)",
      "        continue;\n        for (const SlotRange& w : p.writes)"),
@@ -2518,10 +2518,10 @@ MUTANTS = [
     ("driver: --top does not take the next argument", "src/driver/main.cpp",
      '} else if (arg == "-f" || arg == "--top") {', '} else if (arg == "-f") {'),
     ("front: $signed and $unsigned keep the operand's signedness", "src/front/lower_expr.cpp",
-     "                return coerce(lowerExpr(*call.arguments()[0]), typeOf(*e.type, sl), sl);\n"
-     "            if (name == \"$time\" || name == \"$stime\") {",
-     "                return lowerExpr(*call.arguments()[0]);\n"
-     "            if (name == \"$time\" || name == \"$stime\") {"),
+     "        return coerce(lowerExpr(*call.arguments()[0]), typeOf(*e.type, sl), sl);\n"
+     "    if (name == \"$time\" || name == \"$stime\") {",
+     "        return lowerExpr(*call.arguments()[0]);\n"
+     "    if (name == \"$time\" || name == \"$stime\") {"),
     ("vm: $clog2 misses a 1 in a lower chunk", "src/vm/vm.cpp",
      "                                } else {\n                                    below = true;\n"
      "                                }\n",
@@ -2797,29 +2797,29 @@ MUTANTS = [
      "const auto low = static_cast<unsigned>((bytes.size() - 1 - k) * 8);",
      "const auto low = static_cast<unsigned>(k * 8);"),
     ("scalar fread: rejects ignored range arguments", "src/front/lower_expr.cpp",
-     'if (name == "$fread" && args.size() >= 2 &&\n',
-     'if (name == "$fread" && args.size() == 2 &&\n'),
+     'if (name == "$fread" && args.size() >= 2 && args[0]',
+     'if (name == "$fread" && args.size() == 2 && args[0]'),
     ("scalar fread: skips ignored argument side effects", "src/front/lower_expr.cpp",
      'if (args[i]->kind != ast::ExpressionKind::EmptyArgument) lowerExpr(*args[i]);',
      'if (args[i]->kind != ast::ExpressionKind::EmptyArgument) static_cast<void>(args[i]);'),
     ("scalar fread: reverses ignored argument evaluation", "src/front/lower_expr.cpp",
      'for (std::size_t i = 2; i < args.size(); ++i)\n'
-     '                    if (args[i]->kind != ast::ExpressionKind::EmptyArgument) lowerExpr(*args[i]);',
+     '            if (args[i]->kind != ast::ExpressionKind::EmptyArgument) lowerExpr(*args[i]);',
      'for (std::size_t i = args.size(); i-- > 2;)\n'
-     '                    if (args[i]->kind != ast::ExpressionKind::EmptyArgument) lowerExpr(*args[i]);'),
+     '            if (args[i]->kind != ast::ExpressionKind::EmptyArgument) lowerExpr(*args[i]);'),
     ("scalar fread: evaluates the copy-in selector twice", "src/front/lower_expr.cpp",
      'emitVoid(Op::Fstore, {Operand::frame(f), coerce(lowerExpr(*t), tt, sl).op}, sl);',
      'static_cast<void>(lowerExpr(*t));\n'
      '                emitVoid(Op::Fstore, {Operand::frame(f), coerce(lowerExpr(*t), tt, sl).op}, sl);'),
     ("scalar fread: copies in after optional arguments", "src/front/lower_expr.cpp",
-     '                emitVoid(Op::Fstore, {Operand::frame(f), coerce(lowerExpr(*t), tt, sl).op}, sl);\n'
-     '                const auto descriptor = lowerDescriptor(*args[1], sl);\n'
-     '                for (std::size_t i = 2; i < args.size(); ++i)\n'
-     '                    if (args[i]->kind != ast::ExpressionKind::EmptyArgument) lowerExpr(*args[i]);',
-     '                const auto descriptor = lowerDescriptor(*args[1], sl);\n'
-     '                for (std::size_t i = 2; i < args.size(); ++i)\n'
-     '                    if (args[i]->kind != ast::ExpressionKind::EmptyArgument) lowerExpr(*args[i]);\n'
-     '                emitVoid(Op::Fstore, {Operand::frame(f), coerce(lowerExpr(*t), tt, sl).op}, sl);'),
+     '        emitVoid(Op::Fstore, {Operand::frame(f), coerce(lowerExpr(*t), tt, sl).op}, sl);\n'
+     '        const auto descriptor = lowerDescriptor(*args[1], sl);\n'
+     '        for (std::size_t i = 2; i < args.size(); ++i)\n'
+     '            if (args[i]->kind != ast::ExpressionKind::EmptyArgument) lowerExpr(*args[i]);',
+     '        const auto descriptor = lowerDescriptor(*args[1], sl);\n'
+     '        for (std::size_t i = 2; i < args.size(); ++i)\n'
+     '            if (args[i]->kind != ast::ExpressionKind::EmptyArgument) lowerExpr(*args[i]);\n'
+     '        emitVoid(Op::Fstore, {Operand::frame(f), coerce(lowerExpr(*t), tt, sl).op}, sl);'),
     ("scalar fread: clears unfilled old bits", "src/front/lower_expr.cpp",
      'emitVoid(Op::Fstore, {Operand::frame(f), coerce(lowerExpr(*t), tt, sl).op}, sl);',
      'emitVoid(Op::Fstore, {Operand::frame(f), constant(tt, 0).op}, sl);'),
@@ -2970,7 +2970,7 @@ MUTANTS = [
      "                if (r.bad != kernel::DistArgument::None)\n",
      "                if (r.bad != kernel::DistArgument::None && name.empty())\n"),
     ("front: the seed is not written back", "src/front/lower_expr.cpp",
-     "                lowerStore(*seed, coerce(after, typeOf(*seed->type, sl), sl), false, sl);\n",
+     "        lowerStore(*seed, coerce(after, typeOf(*seed->type, sl), sl), false, sl);\n",
      ""),
     ("vm: every $fmonitor call shares the frame of its statement", "src/vm/vm.cpp",
      "Frame& m = newFrame(ops[0].asProcess());\n                            m.kernelId = sched_.addProcess(&resume, &m, kernel::Group::Active);",
