@@ -15,6 +15,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <numeric>
 #include <optional>
 #include <set>
 #include <span>
@@ -1838,56 +1839,202 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
     }
 }
 
+namespace {
+/// The nets an alias member names: whole, selected or in a concatenation.
+void aliasMemberNets(const ast::Expression& e, std::vector<const ast::NetSymbol*>& nets) {
+    switch (e.kind) {
+        case ast::ExpressionKind::Concatenation:
+            for (const ast::Expression* operand : e.as<ast::ConcatenationExpression>().operands())
+                aliasMemberNets(*operand, nets);
+            return;
+        case ast::ExpressionKind::ElementSelect:
+            aliasMemberNets(e.as<ast::ElementSelectExpression>().value(), nets);
+            return;
+        case ast::ExpressionKind::RangeSelect:
+            aliasMemberNets(e.as<ast::RangeSelectExpression>().value(), nets);
+            return;
+        case ast::ExpressionKind::Conversion:
+            aliasMemberNets(e.as<ast::ConversionExpression>().operand(), nets);
+            return;
+        default:
+            if (const ast::Symbol* s = e.getSymbolReference();
+                s != nullptr && s->kind == ast::SymbolKind::Net)
+                nets.push_back(&s->as<ast::NetSymbol>());
+    }
+}
+}  // namespace
+
 void Lowerer::aliasNets(const ast::NetAliasSymbol& alias) {
-    // alias makes whole nets of one type one net (10.11): they share the
-    // first one's slot, like nets merged through a port (SIR_SPEC.md 3.5).
-    // slang rejects nets of different kinds or widths and anything but
-    // nets.
+    // The members of an alias are the same physical bits (10.11). Whole
+    // nets of one type, kind and charge share the first one's slot, like
+    // nets merged through a port (SIR_SPEC.md 3.5). Other members, parts,
+    // concatenations, arrays of nets and nets that are already apart, are
+    // joined bit by bit by identity edges, which
+    // Lowerer::connectPartialNetPorts adds as it adds those of inout ports
+    // (P6 M5, proposal section 6). slang rejects members of different net
+    // types or sizes and a bit aliased to itself or twice.
     const slang::SourceLocation sl = alias.location;
     const std::span<const ast::Expression* const> refs = alias.getNetReferences();
-    std::optional<sir::SlotId> shared;
-    std::vector<const ast::NetSymbol*> nets;
+    std::vector<const ast::NetSymbol*> named;
     for (const ast::Expression* e : refs) {
-        const ast::Symbol* s = namedSymbol(*e);
-        if (s == nullptr || s->kind != ast::SymbolKind::Net) {
-            report(sl, "an alias of a part or a concatenation of nets");
-            return;
-        }
-        const auto& n = s->as<ast::NetSymbol>();
-        if (n.getType().getCanonicalType().isUnpackedArray()) {
-            report(sl, "an alias of an array of nets");
-            return;
-        }
-        // Nets joined both ways, as by a switch: P6 M5 (O13).
-        if (netHasOwnDelay(n)) {
+        named.clear();
+        aliasMemberNets(*e, named);
+        // Nets joined both ways, as by a switch: P6 M5 step 5 (O16).
+        if (std::ranges::any_of(named, [](const auto* n) { return netHasOwnDelay(*n); })) {
             report(sl, "an alias of a net with a delay");
             return;
         }
-        if (const auto it = slots_.find(&n); it != slots_.end()) {
-            if (shared && *shared != it->second) {
-                report(sl, "an alias of nets that other aliases or ports joined apart");
-                return;
-            }
-            shared = it->second;
-        }
-        nets.push_back(&n);
     }
-    if (nets.empty()) return;
     try {
-        const sir::SlotId s = shared ? *shared : slotOf(*nets.front(), sl);
-        for (const ast::NetSymbol* n : nets) {
-            if (slots_.contains(n)) continue;
-            if (typeOf(n->getType(), sl) != design_.slot(s).type ||
-                netKindOf(*n) != design_.slot(s).kind) {
-                report(sl, "an alias of nets of different types or kinds");
+        std::vector<const ast::NetSymbol*> nets;
+        std::optional<sir::SlotId> shared;
+        bool whole = true;
+        for (const ast::Expression* e : refs) {
+            const ast::Symbol* s = namedSymbol(*e);
+            if (s == nullptr || s->kind != ast::SymbolKind::Net ||
+                s->as<ast::NetSymbol>().getType().getCanonicalType().isUnpackedArray()) {
+                whole = false;
+                break;
+            }
+            const auto& n = s->as<ast::NetSymbol>();
+            if (const auto it = slots_.find(&n); it != slots_.end()) {
+                if (shared && *shared != it->second) whole = false;
+                shared = it->second;
+            }
+            nets.push_back(&n);
+        }
+        if (whole && !nets.empty()) {
+            const sir::SlotId s = shared ? *shared : slotOf(*nets.front(), sl);
+            const auto& slot = design_.slot(s);
+            for (const ast::NetSymbol* n : nets)
+                if (!slots_.contains(n) &&
+                    (typeOf(n->getType(), sl) != slot.type || netKindOf(*n) != slot.kind ||
+                     (slot.kind == sir::SlotKind::Trireg && triregCharge(*n) != slot.charge)))
+                    whole = false;
+            if (whole) {
+                for (const ast::NetSymbol* n : nets) {
+                    if (slots_.contains(n)) continue;
+                    slots_.emplace(n, s);
+                    design_.names.push_back({n->getHierarchicalPath(), s});
+                }
                 return;
             }
-            slots_.emplace(n, s);
-            design_.names.push_back({n->getHierarchicalPath(), s});
         }
+        // Arrays of nets are joined element by element when they have one
+        // shape (proposal section 6); how the elements of other shapes would
+        // overlay is not set.
+        const auto shapeOf = [](const ast::Expression& e) {
+            std::vector<std::uint64_t> shape;
+            const ast::Type* type = &e.type->getCanonicalType();
+            while (type->isUnpackedArray()) {
+                shape.push_back(type->getFixedRange().width());
+                type = &type->getArrayElementType()->getCanonicalType();
+            }
+            if (!shape.empty()) shape.push_back(type->getBitWidth());
+            return shape;
+        };
+        const auto shape = shapeOf(*refs.front());
+        if (std::ranges::any_of(refs, [&](const auto* e) {
+                const auto other = shapeOf(*e);
+                return (!shape.empty() || !other.empty()) && other != shape;
+            })) {
+            report(sl, "an alias of arrays of nets of different shapes");
+            return;
+        }
+        std::vector<std::vector<sir::SlotRange>> members;
+        for (const ast::Expression* e : refs) {
+            named.clear();
+            aliasMemberNets(*e, named);
+            for (const ast::NetSymbol* n : named)
+                slotOf(*n, sl);
+            auto bits = aliasBits(*e);
+            if (!bits) {
+                report(sl, "an alias of a member that names no fixed bits of nets");
+                return;
+            }
+            if (std::ranges::any_of(*bits, [&](const auto& at) {
+                    return design_.slot(at.slot).kind == sir::SlotKind::Uwire;
+                })) {
+                report(sl, "an alias of parts of uwire nets");
+                return;
+            }
+            if (!members.empty() && bits->size() != members.front().size())
+                throw std::logic_error("slang checks that alias members have one size");
+            members.push_back(std::move(*bits));
+        }
+        for (std::size_t m = 1; m < members.size(); ++m)
+            for (std::size_t bit = 0; bit < members[m].size(); ++bit)
+                aliasJoins_.push_back({members.front()[bit], members[m][bit], sl});
     } catch (const Unsupported&) {
         return;  // already reported
     }
+}
+
+std::optional<std::pair<sir::SlotId, std::vector<std::uint32_t>>>
+Lowerer::aliasElements(const ast::Expression& e) {
+    // The elements an unpacked member names, by their declaration-order
+    // ordinals, from the left bound of each dimension: a whole array of
+    // nets, an element of it that is itself an array, or a slice (7.4.6).
+    if (e.kind == ast::ExpressionKind::ElementSelect ||
+        e.kind == ast::ExpressionKind::RangeSelect) {
+        const ast::Expression& value = e.kind == ast::ExpressionKind::ElementSelect
+                                           ? e.as<ast::ElementSelectExpression>().value()
+                                           : e.as<ast::RangeSelectExpression>().value();
+        if (!value.type->getCanonicalType().isUnpackedArray()) return std::nullopt;
+        auto base = aliasElements(value);
+        if (!base) return std::nullopt;
+        const auto range = value.type->getFixedRange();
+        const auto width = static_cast<std::uint64_t>(range.width());
+        if (width == 0 || base->second.size() % width != 0) return std::nullopt;
+        const auto chunk = base->second.size() / width;
+        std::optional<std::int64_t> first, last;
+        if (e.kind == ast::ExpressionKind::ElementSelect) {
+            first = last = constInt(e.as<ast::ElementSelectExpression>().selector());
+        } else {
+            const auto& select = e.as<ast::RangeSelectExpression>();
+            if (select.getSelectionKind() != ast::RangeSelectionKind::Simple) return std::nullopt;
+            first = constInt(select.left());
+            last = constInt(select.right());
+        }
+        if (!first || !last || *first < range.lower() || *first > range.upper() ||
+            *last < range.lower() || *last > range.upper())
+            return std::nullopt;
+        const auto position = [&](std::int64_t index) {
+            return static_cast<std::uint64_t>(range.left <= range.right ? index - range.left
+                                                                        : range.left - index);
+        };
+        const auto from = std::min(position(*first), position(*last));
+        const auto to = std::max(position(*first), position(*last));
+        std::vector<std::uint32_t> result(
+            base->second.begin() + static_cast<std::ptrdiff_t>(from * chunk),
+            base->second.begin() + static_cast<std::ptrdiff_t>((to + 1) * chunk));
+        return std::pair{base->first, std::move(result)};
+    }
+    const ast::Symbol* s = namedSymbol(e);
+    if (s == nullptr || s->kind != ast::SymbolKind::Net) return std::nullopt;
+    const auto found = slots_.find(s);
+    if (found == slots_.end()) return std::nullopt;
+    const auto slot = sir::physicalSlot(design_, found->second);
+    std::vector<std::uint32_t> all(sir::elementCount(design_.slot(slot)));
+    std::iota(all.begin(), all.end(), 0U);
+    return std::pair{slot, std::move(all)};
+}
+
+std::optional<std::vector<sir::SlotRange>> Lowerer::aliasBits(const ast::Expression& e) {
+    // An unpacked member: its elements in order (7.6 matches arrays element
+    // by element), each from its least significant bit.
+    if (e.type->getCanonicalType().isUnpackedArray()) {
+        const auto elements = aliasElements(e);
+        if (!elements) return std::nullopt;
+        const auto& storage = design_.slot(elements->first);
+        if (!sir::isIntegral(storage.type) || !sir::isFourState(storage.type)) return std::nullopt;
+        std::vector<sir::SlotRange> result;
+        for (const auto element : elements->second)
+            for (std::uint32_t bit = 0; bit < storage.type.width; ++bit)
+                result.push_back({elements->first, element, 1, bit, 1});
+        return result;
+    }
+    return staticNetBits(e);
 }
 
 bool Lowerer::hasClassStatics(const ast::ClassType& type) {
@@ -2664,8 +2811,13 @@ void Lowerer::lowerPassive(const ast::PrimitiveInstanceSymbol& g, const std::str
             if (at.type.width != 1) {
                 slang::SmallVector<slang::ConstantRange> dims;
                 g.getArrayDimensions(dims);
+                // 28.8 takes a scalar net or a bit-select as a terminal of
+                // a bidirectional switch; a vector belongs to an array of
+                // instances (28.3.6). P6 M5, proposal section 7.
                 if (dims.empty() || dims.size() != g.arrayPath.size())
-                    unsupported(sl, "a vector passive terminal without a matching primitive array");
+                    error(sl,
+                          "a terminal of a bidirectional switch is one bit unless the switch is "
+                          "an array of instances (28.8, 28.3.6)");
                 std::uint64_t count = 1, position = 0;
                 for (std::size_t i = 0; i < dims.size(); ++i) {
                     const auto width = static_cast<std::uint64_t>(dims[i].width());
@@ -2678,9 +2830,11 @@ void Lowerer::lowerPassive(const ast::PrimitiveInstanceSymbol& g, const std::str
                         static_cast<std::uint64_t>(index > right ? index - right : right - index);
                     position = position * width + bit;
                 }
+                // 28.3.6: one bit for all the instances, or one for each.
+                // Each instance of the array finds it; it is reported once.
                 if (count != at.type.width)
-                    unsupported(sl,
-                                "a passive terminal width that does not match its primitive array");
+                    declarationError(sl, "a terminal of an array of switch instances has one bit, "
+                                         "or one bit for each instance (28.3.6)");
                 // Bit positions are relative to the right edge of the actual,
                 // including concatenations, selections and ascending instance bounds.
                 while (at.kind == Place::Kind::Concat) {

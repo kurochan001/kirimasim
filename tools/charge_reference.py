@@ -265,8 +265,9 @@ def mos(kind, data, control):
 
 
 def conducts(kind, control):
-    """'on', 'off' or 'x' for a bidirectional switch (28.8)."""
-    if kind in ('tran', 'rtran'):
+    """'on', 'off' or 'x' for a bidirectional switch (28.8), or for 'alias',
+    the bits an alias joins (10.11), which are always the same."""
+    if kind in ('tran', 'rtran', 'alias'):
         return 'on'
     if control in 'xz':
         return 'x'
@@ -285,20 +286,26 @@ def bufif1(data, enable, s0=6, s1=6):
     return (min(on[0], 0), max(on[1], 0))
 
 
+def through(kind, point):
+    """One point across a join: unchanged across the bits an alias joins,
+    which are one physical net (10.11); else through a switch (carry)."""
+    return point if kind == 'alias' else carry(kind.startswith('r'), point)
+
+
 def reach(count, joined, source, point, allowed):
     """The strongest contribution of one point at `source` at each node,
-    through the switches that conduct, (a, b, resistive); None where it
-    does not reach. Nodes outside `allowed` neither take nor pass it."""
+    through the joins that conduct, (a, b, kind); None where it does not
+    reach. Nodes outside `allowed` neither take nor pass it."""
     best = [None] * count
     best[source] = point
     frontier = [source]
     while frontier:
         here = frontier.pop()
-        for a, b, resistive in joined:
+        for a, b, kind in joined:
             for x, y in ((a, b), (b, a)):
                 if x != here or not allowed[y]:
                     continue
-                passed = carry(resistive, best[here])
+                passed = through(kind, best[here])
                 if best[y] is None or abs(passed) > abs(best[y]):
                     best[y] = passed
                     frontier.append(y)
@@ -387,7 +394,7 @@ class Network:
         for world in itertools.product((False, True), repeat=len(uncertain)):
             on = {i for i, s in enumerate(states) if s == 'on'} | {
                 i for i, w in zip(uncertain, world) if w}
-            joined = [(a, b, kind.startswith('r')) for i, (a, b, kind, _) in
+            joined = [(a, b, kind) for i, (a, b, kind, _) in
                       enumerate(self.switches) if i in on and a in inside]
             choices = {n: [] for n in nodes}
             for node, (lo, hi) in roots:

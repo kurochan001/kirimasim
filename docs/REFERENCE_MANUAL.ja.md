@@ -413,7 +413,7 @@ levels、スコープかアサーションのラベルのリストで選びま�
 通常の解決net、wired net、pull、駆動強度を扱い、ゲート、UDP、6種の方向付きMOSと
 6種の受動スイッチは、記載した端子の形で実行できます。静的なinput/outputの部分ポートには
 固定配列要素とそのbit/part/連結を含め、対象となる同種の4値ネットで物理的な強度を保持します
-（[範囲](notes/array-element-port-execution.ja.md)）。`trireg` のネットは電荷を保ち、減衰し、スイッチを通して電荷を共有します
+（[範囲](notes/array-element-port-execution.ja.md)）。`trireg` のネットは電荷を保ち、減衰し、スイッチを通して電荷を共有します。`alias` は、ネットの部分、連結、配列をビットごとにつなぎます
 （[P6 M5](notes/p6-charge-storage-execution.ja.md)）。より広いport・alias・force、UDPの未接続ポート、
 残るspecifyの形は、制限付きまたは未対応です。
 [スカラーパス](notes/specify-execution.ja.md)と[単純な`if`・`ifnone`](notes/specify-state-execution.ja.md)は

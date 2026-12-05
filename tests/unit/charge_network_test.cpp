@@ -305,4 +305,24 @@ TEST(ChargeSir, TriregRowsPrintAndMalformedOnesAreRefused) {
                          "a trireg node needs a trireg net bit"));
     EXPECT_TRUE(s::verify(design).empty());
 }
+
+// P6 M5 step 3: trireg bits joined by an alias and written by nothing start
+// as x at their own sizes (6.7.1), not at strong.
+TEST(ChargeSir, AliasJoinedTriregBitsStartAtTheirSizes) {
+    const Source source(
+        "module top;\n  trireg (large) x;\n  trireg [1:0] y;\n  alias x = y[0];\nendmodule\n");
+    ASSERT_FALSE(source.file.empty());
+    const auto result = front::compile(std::vector<std::string>{source.file});
+    ASSERT_TRUE(result.success) << result.diagnostics;
+    const auto& design = result.design();
+    std::vector<std::pair<std::string, s::StrengthRange>> starts;
+    starts.reserve(design.strengthNodes.size());
+    for (const auto& node : design.strengthNodes)
+        starts.emplace_back(design.slot(node.target.slot).name + "[" +
+                                std::to_string(node.target.lsb) + "]",
+                            node.initial);
+    const std::vector<std::pair<std::string, s::StrengthRange>> expected{
+        {"top.x[0]", {-4, 4}}, {"top.y[0]", {-2, 2}}, {"top.y[1]", {-2, 2}}};
+    EXPECT_EQ(starts, expected);
+}
 }  // namespace

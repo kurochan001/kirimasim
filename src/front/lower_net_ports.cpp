@@ -145,7 +145,7 @@ std::optional<std::vector<sir::SlotRange>> Lowerer::staticNetBits(const ast::Exp
 }
 
 void Lowerer::connectPartialNetPorts() {
-    if (netPortCandidates_.empty()) return;
+    if (netPortCandidates_.empty() && aliasJoins_.empty()) return;
     std::map<sir::SlotId, std::vector<std::pair<sir::ProcessId, sir::SlotRange>>> writes;
     for (std::uint32_t i = 0; i < design_.processes.size(); ++i) {
         const auto& process = design_.processes[i];
@@ -177,6 +177,22 @@ void Lowerer::connectPartialNetPorts() {
     for (std::uint32_t s = 0; s < design_.slots.size(); ++s)
         if ((design_.slots[s].flags & sir::kForceTarget) != 0)
             forced.insert(sir::physicalSlot(design_, sir::SlotId{s}));
+    // The bits that alias statements join are the same physical bits
+    // (10.11). A force on one of them would override the drivers of all of
+    // them, which an identity edge does not do (MOS/port contract 5), so a
+    // forced net joined by parts stays unsupported.
+    std::vector<const AliasJoin*> aliases;
+    std::vector<slang::SourceLocation> forcedAliases;
+    for (const auto& join : aliasJoins_) {
+        if (forced.contains(join.first.slot) || forced.contains(join.second.slot)) {
+            if (std::ranges::find(forcedAliases, join.loc) == forcedAliases.end()) {
+                forcedAliases.push_back(join.loc);
+                report(join.loc, "an alias of parts of a forced net");
+            }
+            continue;
+        }
+        aliases.push_back(&join);
+    }
     struct Candidate {
         const NetPortCandidate* port;
         std::vector<sir::SlotRange> bits;
@@ -270,6 +286,15 @@ void Lowerer::connectPartialNetPorts() {
         }
         return root;
     };
+    // One identity join of two bits: the inner or first one's kind meets
+    // the outer or second one's (Table 23-1).
+    const auto unite = [&](NetBit first, NetBit second) {
+        const auto a = find(node(first));
+        const auto b = find(node(second));
+        if (a == b) return;
+        kinds[b] = mergeNetKinds(kinds[a], kinds[b]);
+        parents[a] = b;
+    };
     std::set<sir::ProcessId> carriers;
     for (const auto& candidate : candidates) {
         if (!candidate.active) continue;
@@ -277,13 +302,13 @@ void Lowerer::connectPartialNetPorts() {
         const auto inner = sir::physicalSlot(design_, candidate.port->inner);
         for (std::uint32_t bit = 0; bit < candidate.bits.size(); ++bit) {
             const auto& outer = candidate.bits[bit];
-            const auto a = find(node({inner, 0, bit}));
-            const auto b = find(node({outer.slot, outer.firstElem, outer.lsb}));
-            if (a == b) continue;
-            kinds[b] = mergeNetKinds(kinds[a], kinds[b]);
-            parents[a] = b;
+            unite({inner, 0, bit}, {outer.slot, outer.firstElem, outer.lsb});
         }
     }
+    for (const AliasJoin* join : aliases)
+        if (std::ranges::find(forcedAliases, join->loc) == forcedAliases.end())
+            unite({join->first.slot, join->first.firstElem, join->first.lsb},
+                  {join->second.slot, join->second.firstElem, join->second.lsb});
     std::vector<bool> written(keys.size(), false);
     for (std::size_t i = 0; i < keys.size(); ++i) {
         const auto [slot, element, bit] = keys[i];
@@ -326,6 +351,21 @@ void Lowerer::connectPartialNetPorts() {
                                            false,
                                            port.loc});
         }
+    }
+    for (const AliasJoin* join : aliases) {
+        if (std::ranges::find(forcedAliases, join->loc) != forcedAliases.end()) continue;
+        const auto where = loc(join->loc);
+        strengthNets_.try_emplace(join->first.slot, where);
+        strengthNets_.try_emplace(join->second.slot, where);
+        if (join->first.slot == join->second.slot &&
+            join->first.firstElem == join->second.firstElem && join->first.lsb == join->second.lsb)
+            continue;
+        PassiveConnection edge;
+        edge.first = join->first;
+        edge.second = join->second;
+        edge.kind = sir::StrengthEdgeKind::Identity;
+        edge.loc = where;
+        passiveConnections_.push_back(edge);
     }
 }
 

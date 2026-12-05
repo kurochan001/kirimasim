@@ -82,6 +82,14 @@ add_test(NAME cli/charge
             --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/charge PROPERTIES LABELS Cli TIMEOUT 900)
 
+# P6 M5 step 3 (approved 2026-12-06): alias statements of parts,
+# concatenations and arrays of nets, and the errors of switch terminals, by
+# tools/gen_net_join_matrix.py, on the VM and native.
+add_test(NAME cli/net_join
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_net_join_tests.py
+            --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/net_join PROPERTIES LABELS Cli TIMEOUT 900)
+
 # P6 M3 (approved 2026-12-05): the timing checks evaluated, their reports,
 # --timing-violations and the forms not supported, on the VM and native.
 # P6 M4 (approved 2026-12-06): negative timing checks, by

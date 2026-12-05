@@ -52,11 +52,32 @@ Date: 2026-12-06. Step 2 adds the matrix of capacitive networks (section 3 of th
 - What the matrix shows: through a resistive switch a large charge arrives as medium and wins over a small one but ties with a medium one, giving x (`21X` where a small `trireg` holding 1 is joined, in one world only, to a large one holding 0); a MOS switch carries a held charge one way and drives the other side at the charge's strength, so a large `trireg` gives a medium 1 through `rnmos`; a control of x gives the hull of the joined and the separated values, and the stored value is its four states, x where the two differ.
 - No new mutant: the matrix tests no new code. Step 1's mutants of the charge pass are caught by the unit tests already.
 
+## Step 3: `alias` and switch terminals
+
+Date: 2026-12-06. Step 3 implements sections 6 and 7 of the proposal. The expectation change went first in a commit of its own: the four `alias_*` inputs of `tools/gen_unsupported_matrix.py` (a part, an array, different signedness, nets joined apart) move to the accepted inputs and must run silently.
+
+- **What runs:** the members of an `alias` are the same physical bits (10.11). Whole nets of one type, kind and charge size still share one slot. Every other member is joined bit by bit by identity edges, which do not change strength (a supply driver stays supply): parts and indexed parts, bit-selects, concatenations, arrays of nets of one shape (whole, an element that is itself an array, or a slice), nets of different signedness, `trireg` nets of different sizes, and nets that other aliases joined apart. Bits pair from the least significant bit; arrays pair element by element from their left bounds. Every name of a bit reads the resolution of all the drivers of all its names, and joined `trireg` bits share charge as one node, so the larger size shows.
+- **Errors (section 7):** a vector terminal of a single bidirectional switch (28.8, 28.3.6), and a terminal of an array of switch instances that has neither one bit nor one bit for each instance (28.3.6), reported once for the array. slang itself reports the second for `rtran`, `rtranif0` and `rtranif1` ("cannot connect"); for `tran`, `tranif0` and `tranif1` kirimasim does.
+- **Still unsupported:** a forced net among members joined bit by bit, as an identity edge does not make a force override the drivers of every name of the bit (MOS/port contract 5 makes a force a strong root, which another strong driver ties); parts of `uwire` nets; arrays of different shapes, whose overlay the proposal does not set; and an `alias` of a net with a delay (step 5).
+- **Where:** `Lowerer::aliasNets` shares the slot or records the joins, with `Lowerer::aliasBits` and `Lowerer::aliasElements`; `Lowerer::connectPartialNetPorts` refuses forced nets, merges the kinds of joined bits through the same one place as inout ports' identity edges (its `unite`), and adds the identity edges; `Lowerer::finishStrengthNets` starts a joined `trireg` bit that nothing writes as x at its own size; `Lowerer::lowerPassive` reports the terminal errors. The kernel, the VM and SIR are unchanged: identity edges are P1's.
+- **Found:** in step 1 an `alias` of whole `trireg` nets of different sizes shared the first one's slot and size; such nets are now joined bit by bit, so the larger size shows on both.
+
+### Tests
+
+- `tools/gen_net_join_matrix.py`, run by `cli/net_join` on both tiers: 188 cases and 3,238 expected lines.
+  - Spelling of the members (15: part, indexed part, bits, concatenation with a whole net, concatenations on both sides, three members, two statements that share bits, overlapping statements, signedness, nets joined apart, an ascending range, two bits of one net, whole arrays, array elements, an array slice) × drivers (4: one name driven, every name driven strong, every name at a different strength with supply among them, values with z bits) × container (3: the module, a generate block, a module that the top instantiates). Each design prints the `%v` of every bit of every net before and after its drivers change.
+  - `trireg` nets of different sizes joined by parts and as whole nets, and a joined pair that nothing drives.
+  - The three forms that stay unsupported, and the terminal errors for `tran`, `tranif0` and `tranif1`.
+- The expected values come from `tools/charge_reference.py`'s `Network`, with the bits an alias joins as one unchanged join. It shares no code with the kernel or valsem.
+- Unit test `ChargeSir.AliasJoinedTriregBitsStartAtTheirSizes`: the start values in SIR of `trireg` bits that an `alias` joins and nothing writes. A run cannot show them, as the kernel resolves every component before anything reads it.
+- `tools/mutants.py` gains six mutants, and the one of an `alias` of a part moved to the `uwire` refusal. Each was caught when it was added.
+
 ## Other simulators
 
 - Icarus 13.0 and 14.0 (devel, `ca6b8d3`) are no reference: both report `sorry: trireg nets not supported`. How other simulators show L and H with a charge, or a decay under a rise or fall delay, is not confirmed.
 
 ## Not yet done
 
-- Step 3, `alias` of parts and the errors of switch terminals; step 4, inout connections not collapsed; step 5, nets with a delay in a network.
+- Step 4, inout connections not collapsed; step 5, nets with a delay in a network.
+- In an `alias`: a forced net among members joined bit by bit, parts of `uwire` nets, and arrays of different shapes. No step of M5 takes them.
 - VPI does not report the type of a net, so it gives nothing of `trireg`.

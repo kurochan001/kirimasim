@@ -1691,6 +1691,13 @@ private:
         sir::SourceLoc loc;
     };
     std::vector<PassiveConnection> passiveConnections_;
+    /// The bits that alias statements join one to one (aliasNets), by the
+    /// place of the statement.
+    struct AliasJoin {
+        sir::SlotRange first, second;
+        slang::SourceLocation loc;
+    };
+    std::vector<AliasJoin> aliasJoins_;
     void lowerPassive(const ast::PrimitiveInstanceSymbol&, const std::string& prefix);
     std::map<sir::ProcessId, MosOutput> mosOutputs_;
     /// The relays of module-path destinations (P6 M1): each publishes every
@@ -1975,6 +1982,10 @@ private:
     void declareClassStatics(const ast::ClassType& type);
     /// The nets of an alias statement share one slot (SIR_SPEC.md 3.5).
     void aliasNets(const ast::NetAliasSymbol& alias);
+    /// The bits an alias member names, from its least significant bit.
+    std::optional<std::vector<sir::SlotRange>> aliasBits(const ast::Expression&);
+    std::optional<std::pair<sir::SlotId, std::vector<std::uint32_t>>>
+    aliasElements(const ast::Expression&);
     void lowerInstance(const ast::InstanceSymbol& inst);
     void lowerScope(const ast::Scope& scope, const std::string& prefix);
     /// The implicit continuous assignments of a child's port connections

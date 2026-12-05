@@ -448,7 +448,8 @@ gates, UDPs, six directed MOS and six passive switch kinds execute on documented
 terminal forms. Eligible same-kind four-state input/output net ports preserve physical strengths
 through static bit/part/concat mappings, including fixed-array elements
 ([scope](notes/array-element-port-execution.md)).
-`trireg` nets hold charge, decay and share charge through switches
+`trireg` nets hold charge, decay and share charge through switches, and `alias`
+joins parts, concatenations and arrays of nets bit by bit
 ([P6 M5](notes/p6-charge-storage-execution.md)).
 Broader port/alias/force forms, unconnected UDP ports and
 the remaining specify forms stay limited or unsupported.

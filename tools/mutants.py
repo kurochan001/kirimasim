@@ -274,6 +274,13 @@ MUTANTS = [
     ('charge: the Annex E directives are reported', 'src/front/lower.cpp', 'found.emplace_back(directive->sourceRange().start(), "default_decay_time");', 'static_cast<void>(0);'),
     ('charge: only a trireg slot has a charge (verifier)', 'src/sir/verify.cpp', 'if (trireg != (slot.charge != 0) || (slot.decay && !trireg) ||', 'if ((slot.decay && !trireg) ||'),
     ('charge: a trireg node is a trireg bit (verifier)', 'src/sir/verify.cpp', 'if ((node.kind == SlotKind::Trireg) != (slot.kind == SlotKind::Trireg))', 'if (false)'),
+    # P6 M5 step 3: alias statements joined bit by bit (10.11).
+    ('join: alias members are joined bit by bit', 'src/front/lower.cpp', 'aliasJoins_.push_back({members.front()[bit], members[m][bit], sl});', 'static_cast<void>(bit);'),
+    ('join: whole triregs of different sizes do not share a slot', 'src/front/lower.cpp', '(slot.kind == sir::SlotKind::Trireg && triregCharge(*n) != slot.charge)))', 'false))'),
+    ('join: a forced second member keeps the alias unsupported', 'src/front/lower_net_ports.cpp', 'if (forced.contains(join.first.slot) || forced.contains(join.second.slot)) {', 'if (forced.contains(join.first.slot)) {'),
+    ('join: arrays of different shapes are refused', 'src/front/lower.cpp', 'return (!shape.empty() || !other.empty()) && other != shape;', 'return false;'),
+    ('join: a slice of an array starts at its lower position', 'src/front/lower.cpp', 'const auto from = std::min(position(*first), position(*last));', 'const auto from = std::max(position(*first), position(*last));'),
+    ('join: joined trireg bits start at their own size', 'src/front/lower_strength.cpp', 'if (view != portBits_.end() && kind == sir::SlotKind::Trireg &&', 'if (false &&'),
     ('state module path: X and Z LSBs enable conditions', 'src/kernel/include/kirimasim/kernel/module_path.h', 'return ((value.a | value.b) & 1U) != 0;', 'return (value.a & ~value.b & 1U) != 0;'),
     ('state module path: fallback is suppressed by any enabled condition', 'src/kernel/module_path.cpp', 'modulePathConditions_[member.conditionIndex].enabled)\n                    return false;', 'modulePathConditions_[member.conditionIndex].enabled)\n                    continue;'),
     ('state module path: conditions refresh at each changed functional arrival', 'src/kernel/module_path.cpp', 'if (index != kNoModulePathCondition) modulePathConditions_[index].evaluated = false;', 'if (index != kNoModulePathCondition) static_cast<void>(index);'),
@@ -2105,8 +2112,8 @@ MUTANTS = [
      "    if (conns.size() != prim.ports.size()) {\n"
      "        report(g.location, \"a UDP instance with an unconnected port\");",
      "    if (conns.size() != prim.ports.size()) {\n        (void)g;"),
-    ("front: an alias of a part is left out silently", "src/front/lower.cpp",
-     "report(sl, \"an alias of a part or a concatenation of nets\");", "(void)sl;"),
+    ("front: an alias of parts of uwire nets is left out silently", "src/front/lower.cpp",
+     "report(sl, \"an alias of parts of uwire nets\");", "(void)sl;"),
     # The unknown-primitive fallback has no negative control: all 26 gate
     # kinds registered by pinned slang now have explicit lowering paths.
     # Removing that fallback diagnostic changes no accepted input.

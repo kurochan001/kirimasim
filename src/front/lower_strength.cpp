@@ -189,6 +189,12 @@ void Lowerer::finishStrengthNets() {
                 if (view != portBits_.end() && kind != sir::SlotKind::Wire &&
                     kind != sir::SlotKind::Tri)
                     published = view->second.written ? Range{-6, 6} : initialPoint(kind);
+                // A trireg bit that nothing writes starts as x at its own
+                // size (6.7.1), wherever its identity edges reach.
+                if (view != portBits_.end() && kind == sir::SlotKind::Trireg &&
+                    !view->second.written)
+                    published = {static_cast<std::int8_t>(-slot.charge),
+                                 static_cast<std::int8_t>(slot.charge)};
                 const auto node = static_cast<std::uint32_t>(design_.strengthNodes.size());
                 design_.strengthNodes.push_back({{net, e, 1, bit, 1},
                                                  pull || supply ? sir::SlotKind::Wire : kind,
