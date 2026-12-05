@@ -46,16 +46,24 @@ simulation speed, and verify language mechanisms systematically.
 The [development background (Qiita, Japanese)](https://qiita.com/sukimaengineer/items/c7c3db97258b201fb169)
 describes the motivation and approach to AI-assisted development.
 
-For basic language tests, we use
-[kirimasim-tests](https://github.com/kurochan001/kirimasim-tests), and for UVM tests,
-[kirimasim-uvm-tests](https://github.com/kurochan001/kirimasim-uvm-tests).
-More practical verification uses the samples in
-[lsi-verification-method](https://github.com/kurochan001/lsi-verification-method).
+## Related repositories
 
-The sister project [kirimaspice](https://github.com/kurochan001/kirimaspice),
-an open-source SPICE circuit simulator, is also under development.
-Another sister project, [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress), is planned:
-it will run verification plans in parallel and write the results as Excel reports.
+kirimasim works with these public repositories. Its tests and examples live in
+their own repositories. Two projects build on it: kirimasim-regress runs
+verification plans on it, and kirimasim-ams joins it to kirimaspice, the sister
+SPICE simulator, for mixed-signal simulation.
+
+![kirimasim builds its front end from kurochan001/slang, a fork of upstream slang at a pinned tag. kirimasim runs the tests of kirimasim-tests and kirimasim-uvm-tests and the examples of lsi-verification-handbook. kirimasim-regress runs verification plans on kirimasim. kirimasim loads kirimasim-ams with --vpi, and kirimasim-ams calls the C API of kirimaspice.](docs/diagrams/related-repositories.svg)
+
+| Repository | What it is | How it relates to kirimasim |
+| --- | --- | --- |
+| [kurochan001/slang](https://github.com/kurochan001/slang) | A fork of [slang](https://github.com/MikePopoloski/slang), the SystemVerilog compiler | kirimasim builds its front end from a pinned tag of the fork. The fork carries bug fixes of slang while they wait for upstream ([ledger](docs/notes/slang-patches.md)) |
+| [kirimasim-tests](https://github.com/kurochan001/kirimasim-tests) | Conformance tests of IEEE 1800-2023 for simulators | The tests of the basic language. The nightly job runs a pinned commit of it |
+| [kirimasim-uvm-tests](https://github.com/kurochan001/kirimasim-uvm-tests) | Conformance tests of IEEE 1800.2-2020 (UVM) for simulators | The tests of UVM. Its short set gave the UVM results of the P5 exit |
+| [lsi-verification-handbook](https://github.com/kurochan001/lsi-verification-handbook) | A handbook of LSI verification, from specification to sign-off, with runnable RTL examples | Its examples check kirimasim on more practical verification |
+| [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) | Regression testing from a verification plan: it runs the plan's tests with kirimasim or Icarus Verilog and writes the results as Excel reports. Under development | kirimasim's result file (P10) is meant to be read by it |
+| [kirimasim-ams](https://github.com/kurochan001/kirimasim-ams) | A VPI bridge for mixed-signal simulation between a digital simulator and a kirimaspice transient session. A SystemVerilog signal drives each D/A input, and a variable receives each A/D result | kirimasim loads it with `--vpi`, and it is built with kirimasim's VPI headers. The same plugin runs in Icarus Verilog 13.0 |
+| [kirimaspice](https://github.com/kurochan001/kirimaspice) | The sister project: an open-source SPICE circuit simulator | kirimasim-ams calls its C API |
 
 ## Phases
 

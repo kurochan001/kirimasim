@@ -6,6 +6,8 @@
 保守します。テキスト・線・図形と、内蔵のスタイル・白い背景を使い、Mermaidの描画器、
 外部フォント、スクリプトなしで表示できます。
 
+- [関連リポジトリ](related-repositories.ja.svg)：kirimasim が使うものと kirimasim を使うもの。
+  [README](../../README.ja.md#関連リポジトリ)
 - [不具合調査の段階](debugging-stages.ja.svg)：[不具合調査ガイド](../DEBUGGING.ja.md)の
   検査と、失敗した段階に応じた診断の分岐。
 - [VPIの起動順序](vpi-lifecycle.ja.svg)：[VPI実行ノート](../notes/vpi-execution.ja.md)の

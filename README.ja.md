@@ -42,14 +42,23 @@ kirimasim は、きちんとした規格がある言語のシミュレータの�
 UVM の参照実装をそのまま動かすこと、実用的な速さ、言語の仕組みごとの体系的な検証を目指しています。
 開発の動機と AI を使った開発の方針は[開発の背景（Qiita）](https://qiita.com/sukimaengineer/items/c7c3db97258b201fb169)にまとめています。
 
-基本的な言語機能のテストには [kirimasim-tests](https://github.com/kurochan001/kirimasim-tests)、
-UVM のテストには [kirimasim-uvm-tests](https://github.com/kurochan001/kirimasim-uvm-tests) を使います。
-より実用的な検証は [lsi-verification-method](https://github.com/kurochan001/lsi-verification-method) のサンプルで行います。
+## 関連リポジトリ
 
-姉妹プロジェクトとして、オープンソースの SPICE 回路シミュレータ
-[kirimaspice](https://github.com/kurochan001/kirimaspice)も開発中です。
-検証計画を並列に実行して結果を Excel の報告書にまとめる姉妹プロジェクト
-[kirimasim-regress](https://github.com/kurochan001/kirimasim-regress)も計画中です。
+kirimasim は、次の公開リポジトリと組み合わせて使います。テストと例は、それぞれのリポジトリにあります。
+kirimasim の上に作られたプロジェクトが 2 つあります。kirimasim-regress は kirimasim で検証計画を実行します。
+kirimasim-ams は、kirimasim と姉妹プロジェクトの SPICE シミュレータ kirimaspice をつないで、デジタル・アナログ混在のシミュレーションをします。
+
+![kirimasim は、上流の slang のフォーク kurochan001/slang を固定したタグでフロントエンドに使います。kirimasim は kirimasim-tests と kirimasim-uvm-tests のテストと、lsi-verification-handbook の例を実行します。kirimasim-regress は kirimasim で検証計画を実行します。kirimasim は kirimasim-ams を --vpi で読み込み、kirimasim-ams は kirimaspice の C API を呼びます。](docs/diagrams/related-repositories.ja.svg)
+
+| リポジトリ | 内容 | kirimasim との関係 |
+| --- | --- | --- |
+| [kurochan001/slang](https://github.com/kurochan001/slang) | SystemVerilog コンパイラ [slang](https://github.com/MikePopoloski/slang) のフォークです | kirimasim は、このフォークの固定したタグからフロントエンドを作ります。フォークには、上流での取り込みを待つ slang のバグ修正が入っています（[台帳](docs/notes/slang-patches.ja.md)） |
+| [kirimasim-tests](https://github.com/kurochan001/kirimasim-tests) | シミュレータ向けの IEEE 1800-2023 の適合テストです | 基本的な言語機能のテストです。夜間ジョブが、固定したコミットを実行します |
+| [kirimasim-uvm-tests](https://github.com/kurochan001/kirimasim-uvm-tests) | シミュレータ向けの IEEE 1800.2-2020（UVM）の適合テストです | UVM のテストです。P5 の完了判定の UVM の結果は、この短いセットで出しました |
+| [lsi-verification-handbook](https://github.com/kurochan001/lsi-verification-handbook) | 仕様からサインオフまでの LSI 検証の手引きで、動かせる RTL の例が付いています | その例で、より実用的な検証に kirimasim が使えるかを確かめます |
+| [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) | 検証計画による回帰テストです。計画のテストを kirimasim か Icarus Verilog で実行し、結果を Excel の報告書にまとめます。開発中です | kirimasim の結果ファイル（P10）は、これが読むためのものです |
+| [kirimasim-ams](https://github.com/kurochan001/kirimasim-ams) | デジタルシミュレータと kirimaspice の過渡解析セッションをつなぐ、デジタル・アナログ混在シミュレーションの VPI ブリッジです。各 D/A 入力を SystemVerilog の信号で駆動し、各 A/D の結果を変数で受け取ります | kirimasim が `--vpi` で読み込みます。kirimasim の VPI ヘッダでビルドします。同じプラグインが Icarus Verilog 13.0 でも動きます |
+| [kirimaspice](https://github.com/kurochan001/kirimaspice) | 姉妹プロジェクトの、オープンソースの SPICE 回路シミュレータです | kirimasim-ams がその C API を呼びます |
 
 <a id="段階"></a>
 
