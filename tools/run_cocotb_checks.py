@@ -16,6 +16,8 @@ import time
 import xml.etree.ElementTree as ET
 
 PROBE = Path(__file__).resolve().parents[1] / "tests/probes/cocotb"
+# Each module of tests/probes/cocotb and its one test, run in its own simulation.
+MODULES = (("clock_access", "follow_clock"), ("objects_access", "types_and_arrays"))
 
 
 def design(width, tick):
@@ -34,6 +36,16 @@ module top;
     storage #(.WIDTH({width}), .LABEL("busio"), .SCALE(1.625)) leaf();
     initial begin reset = 1; sampled = 0; #7 reset = 0; end
     always @(posedge clk) sampled <= !reset;
+    int count;
+    bit [7:0] flags;
+    byte tiny;
+    real ratio;
+    enum {{IDLE, BUSY, DONE}} state;
+    logic [5:0] words [1:3];
+    if (1) begin : g
+        logic [1:0] inner;
+    end
+    initial begin count = 5; flags = 8'h81; tiny = -2; ratio = 0.5; state = BUSY; words[1] = 1; g.inner = 1; end
     initial begin clk = 0; drive = 0; repeat (12) #5 clk = ~clk; end
 endmodule
 """
@@ -53,7 +65,7 @@ def capture(args, cwd, env=None):
     return result.stdout
 
 
-def run_test(command_line, env, directory):
+def run_test(command_line, env, directory, test):
     directory.mkdir()
     trace = directory / "trace.json"
     junit = directory / "results.xml"
@@ -62,10 +74,10 @@ def run_test(command_line, env, directory):
                      dict(env, KIRIMASIM_TEST_TRACE=str(trace), COCOTB_RESULTS_FILE=str(junit)))
     elapsed = time.monotonic() - started
     cases = ET.parse(junit).findall(".//testcase") if junit.is_file() else []
-    if len(cases) != 1 or cases[0].get("name") != "follow_clock" or any(
+    if len(cases) != 1 or cases[0].get("name") != test or any(
         cases[0].find(tag) is not None for tag in ("failure", "error", "skipped")
     ):
-        raise RuntimeError(f"cocotb did not pass follow_clock\n{output}")
+        raise RuntimeError(f"cocotb did not pass {test}\n{output}")
     return json.loads(trace.read_text()), elapsed
 
 
@@ -85,7 +97,7 @@ def compare(args, root):
     plugin = config("--lib-name-path", "vpi", "icarus")
     bench_env = dict(os.environ, PYGPI_PYTHON_BIN=python, PYTHONPATH=str(PROBE),
                      GPI_USERS=config("--libpython") + ";" + config("--pygpi-entry-point"),
-                     COCOTB_TEST_MODULES="clock_access", COCOTB_TOPLEVEL="top",
+                     COCOTB_TOPLEVEL="top",
                      TOPLEVEL_LANG="verilog", COCOTB_ANSI_OUTPUT="0",
                      GPI_LOG_LEVEL="ERROR", COCOTB_LOG_LEVEL="WARNING")
     samples = []
@@ -101,21 +113,23 @@ def compare(args, root):
         load = "--load-sir=" + str(saved)
         if capture([exe, "--dump-sir=1", load], work) != saved.read_text():
             raise ValueError("the reflected design changed after a SIR round trip")
-        for seed in (1, 73):
+        for (module, test), seed in itertools.product(MODULES, (1, 73)):
             env["COCOTB_RANDOM_SEED"] = str(seed)
-            events, seconds = run_test([runtime, "-m", plugin, str(vvp)], env, work / f"ref{seed}")
-            samples.append(dict(width=width, tick_ps=tick, seed=seed, simulator="icarus",
-                                events=events, seconds=seconds))
+            env["COCOTB_TEST_MODULES"] = module
+            events, seconds = run_test([runtime, "-m", plugin, str(vvp)], env,
+                                       work / f"{module}-ref{seed}", test)
+            samples.append(dict(width=width, tick_ps=tick, seed=seed, test=test,
+                                simulator="icarus", events=events, seconds=seconds))
             for tier, mode in itertools.product(("vm", "native"), ("source", "saved")):
                 flags = ["--top=top", str(src)] if mode == "source" else [load]
                 actual, seconds = run_test(
                     [*prefix, "--tier=" + tier, "--seed=" + str(seed), *flags], env,
-                    work / f"{tier}-{mode}-{seed}")
+                    work / f"{module}-{tier}-{mode}-{seed}", test)
                 if events != actual:
-                    raise ValueError(f"{tier} {mode} seed {seed}, {width} bits at {tick} ps\n"
+                    raise ValueError(f"{test}: {tier} {mode} seed {seed}, {width} bits at {tick} ps\n"
                                      f"Icarus {events}\nkirimasim {actual}")
-                samples.append(dict(width=width, tick_ps=tick, seed=seed, simulator=tier,
-                                    input=mode, events=actual, seconds=seconds))
+                samples.append(dict(width=width, tick_ps=tick, seed=seed, test=test,
+                                    simulator=tier, input=mode, events=actual, seconds=seconds))
     return dict(cocotb=version, reference=ref_version,
                 simulator=capture([exe, "--version"], root).strip(), samples=samples)
 
