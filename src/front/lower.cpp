@@ -517,18 +517,18 @@ void Lowerer::warning(slang::SourceLocation sl, std::string_view what) {
     diags_ += '\n';
 }
 
-void Lowerer::report(slang::SourceLocation sl, std::string_view what, std::string_view name) {
+void Lowerer::report(slang::SourceLocation sl, std::string_view what, std::string_view name,
+                     std::string_view note) {
     // One declaration of a parameterized class is met once for each
     // specialization: report each place and message once.
     if (!reported_.emplace(sl.buffer().getId(), sl.offset(), std::string(what)).second) return;
     ++numErrors_;
     rememberError(firstError_, sm_, sl, what, true);
-    if (sl.valid()) {
-        diags_ += std::string(sm_.getFileName(sl)) + ":" + std::to_string(sm_.getLineNumber(sl)) +
-                  ":" + std::to_string(sm_.getColumnNumber(sl)) + ": ";
-    } else {
-        diags_ += "kirimasim: ";
-    }
+    const std::string at = sl.valid() ? std::string(sm_.getFileName(sl)) + ":" +
+                                            std::to_string(sm_.getLineNumber(sl)) + ":" +
+                                            std::to_string(sm_.getColumnNumber(sl)) + ": "
+                                      : std::string("kirimasim: ");
+    diags_ += at;
     diags_ += "error: unsupported: ";
     diags_ += what;
     diags_ += " (not implemented yet)";
@@ -537,6 +537,11 @@ void Lowerer::report(slang::SourceLocation sl, std::string_view what, std::strin
         diags_ += name;
         diags_ += ']';
     }
+    diags_ += '\n';
+    if (note.empty()) return;
+    diags_ += at;
+    diags_ += "note: ";
+    diags_ += note;
     diags_ += '\n';
 }
 

@@ -242,7 +242,9 @@ public:
     [[noreturn]] void unsupported(slang::SourceLocation sl, std::string_view what);
     /// Reports an unsupported construct without throwing.
     /// `name`, if any, is the diagnostic's kirima- name, printed after it.
-    void report(slang::SourceLocation sl, std::string_view what, std::string_view name = {});
+    /// `note`, if any, follows on a line of its own at the same place.
+    void report(slang::SourceLocation sl, std::string_view what, std::string_view name = {},
+                std::string_view note = {});
     /// Reports an error in the design that slang does not find, with a note
     /// at `noteAt` if it is valid, and throws Unsupported, which drops the
     /// procedure.

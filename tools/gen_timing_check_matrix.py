@@ -167,6 +167,11 @@ def cases():
            'expected_stdout': '', 'diagnostic': 'timing check $setuphold with --timing-checks=on'}
     yield {'name': 'dump_sir_off', 'source': source, 'flags': ['--dump-sir', '--timing-checks=off'],
            'expected_stdout': None}
+    # The error says how to run without the checks (p6-checks-off-proposal 2).
+    yield {'name': 'check_on_note', 'source': check_cell(CHECKS['setup']), 'flags': [],
+           'expected_stdout': '', 'expected_exit': 2,
+           'diagnostic': 'timing check $setup with --timing-checks=on',
+           'note': '--timing-checks=off runs the design without timing checks'}
 
 
 def main():

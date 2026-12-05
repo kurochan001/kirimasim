@@ -183,7 +183,8 @@ void Lowerer::prepareModulePaths() {
                     std::ranges::transform(name, name.begin(), [](unsigned char c) {
                         return static_cast<char>(std::tolower(c));
                     });
-                    report(member.location, "timing check $" + name + " with --timing-checks=on");
+                    report(member.location, "timing check $" + name + " with --timing-checks=on",
+                           {}, "--timing-checks=off runs the design without timing checks");
                 }
                 continue;
             }

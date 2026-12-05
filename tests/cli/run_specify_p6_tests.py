@@ -39,6 +39,10 @@ def judge(case, ran, path):
             return f'no diagnostic {diagnostic!r}'
         if not re.search(re.escape(path.name) + r':\d+:\d+: error:', ran.stderr):
             return 'the error has no position'
+    note = case.get('note')
+    if note is not None and not re.search(
+            re.escape(path.name) + r':\d+:\d+: note: ' + re.escape(note), ran.stderr):
+        return f'no note {note!r} with a position'
     if 'expected_lines' in case:
         # Instances that change in one time slot print in no set order.
         if sorted(ran.stdout.splitlines()) != sorted(case['expected_lines']):
