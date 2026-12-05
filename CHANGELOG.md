@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - VPI: `vpi_put_value` on an object of the design in the read-only part of a time slot now fails with a reason that `vpi_chk_error` gives, and the run goes on; it used to end the run with a run-time error (VPI_SPEC, UNSPECIFIED_BEHAVIOR A13).
 - A `solve ... before` pair in a named constraint block applies only while that block is active, and an inline pair only to its call. A circular ordering is an error: slang's `constraint-solve-cycle` diagnostic is an error by default, and a cycle first formed by the object's active and inline constraints is a design error at the call, before any value or random draw is committed (18.5.9, 18.9, RANDOMIZE_SPEC).
+- With a VPI library or a DPI-C context import loaded, a net that one driver or none writes, at strong strength and with no pull or supply of its own, takes `vpi_put_value` deposits, force and release through the storage that HDL `force` uses, and is no longer moved onto the strength network; with an idle VPI library the fixed 25 ran up to 49 times slower than without it (VPI_SPEC, held net-write amendment). Deposits, force and release keep their meaning, and nets with shared bits, pulls, supplies or drive strengths keep the strength network.
 
 ### Fixed
 

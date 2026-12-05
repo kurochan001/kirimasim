@@ -472,6 +472,10 @@ add_test(NAME cli/vpi_net
         --kirimasim $<TARGET_FILE:kirimasim>
         --fst-reader $<TARGET_FILE:kirimasim_fst_dependency> --cc ${CMAKE_C_COMPILER})
 set_tests_properties(cli/vpi_net PROPERTIES LABELS Cli TIMEOUT 180)
+add_test(NAME cli/vpi_net_native
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_net_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER} --tier=native)
+set_tests_properties(cli/vpi_net_native PROPERTIES LABELS Cli TIMEOUT 1800)
 
 add_test(NAME cli/randsequence
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_randsequence_tests.py

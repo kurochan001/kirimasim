@@ -890,6 +890,12 @@ public:
             for (std::uint32_t e = 0; e < n; ++e)
                 *store_.element(kernelSlot(s), e) = kernel::eventHandle(sched_.addEvent());
         }
+        // The nets VPI may write through held storage (VPI_SPEC.md, held
+        // net-write amendment).
+        if (d_.foreignReflection)
+            for (std::uint32_t i = 0; i < d_.slots.size(); ++i)
+                if (sir::isHeldNetWriteSlot(d_, sir::SlotId{i}))
+                    sched_.noteHeldNet(kernelSlot(sir::physicalSlot(d_, sir::SlotId{i})));
         // The slots assign and force may hold (SCHEDULER_SPEC.md 14.4). A
         // net, or a variable that a continuous assignment drives, gets its
         // drivers' value back when released; what a function the assignment

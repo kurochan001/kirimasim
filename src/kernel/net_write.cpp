@@ -3,6 +3,7 @@
 
 // Approved whole-net contract 2-6: physical capabilities, temporary public
 // deposits and the same force ownership used by HDL statements.
+#include "kirimasim/kernel/bits.h"
 #include "kirimasim/kernel/context.h"
 
 #include <algorithm>
@@ -17,6 +18,9 @@ StrengthPublication Scheduler::writeNet(SlotBits target, std::span<const W4> val
     if (kind != NetWriteKind::Deposit && kind != NetWriteKind::Force &&
         kind != NetWriteKind::Release)
         return {StrengthError::InvalidValue};
+    if (target.slot.index() < heldNets_.size() && heldNets_[target.slot.index()] &&
+        target.slot.index() < store_.size() && !ctx_.strengths().registered(target.slot))
+        return writeHeldNet(target, value, kind);
     if (!bank.started_ || target.slot.index() >= store_.size() ||
         !ctx_.strengths().registered(target.slot))
         return {StrengthError::InvalidTarget};
@@ -125,5 +129,62 @@ StrengthPublication Scheduler::writeNet(SlotBits target, std::span<const W4> val
     draining_ = savedDraining;
     if (savedWalking == 0 && !savedDraining) lateChanges_.clear();
     return {StrengthError::ResourceLimit};
+}
+
+// A net outside the strength network: one driver or none writes it, so
+// held storage keeps the drivers' value apart from a deposit or a force,
+// as for HDL force (VPI_SPEC.md, held net-write amendment; SCHEDULER_SPEC.md
+// 14). The binding's capability was verified with the design.
+StrengthPublication Scheduler::writeHeldNet(SlotBits target, std::span<const W4> value,
+                                            NetWriteKind kind) noexcept {
+    const auto layout = store_.layout(target.slot);
+    if (layout.domain != Domain::Four || layout.elements != 1 || target.elem != 0)
+        return {StrengthError::InvalidTarget};
+    const std::uint32_t width = target.width == 0 ? layout.width : target.width;
+    if (target.lsb > layout.width || width > layout.width - target.lsb ||
+        (kind != NetWriteKind::Deposit && width != layout.width))
+        return {StrengthError::InvalidTarget};
+    if (kind != NetWriteKind::Release && value.size() != (width - 1) / 64 + 1)
+        return {StrengthError::InvalidShape};
+    const auto s = target.slot.index();
+    if (s < heldOf_.size() && heldOf_[s] != kNotHeld && !held_[heldOf_[s]].net)
+        return {StrengthError::InvalidTarget};
+    try {
+        markHeld(target.slot, true, false);
+        std::vector<std::uint64_t> words(std::size_t{2} * wordsFor(width), 0);
+        if (kind != NetWriteKind::Release)
+            for (std::size_t w = 0; w < value.size(); ++w) {
+                words[2 * w] = value[w].a;
+                words[2 * w + 1] = value[w].b;
+            }
+        constexpr ProcessId owner{UINT32_MAX - 1};
+        const SlotPart whole{target.slot, 0, 1, 0, layout.width};
+        if (kind == NetWriteKind::Deposit) {
+            // The deposit replaces the bits it names that no force holds,
+            // until a driver's write changes the net (net-write contract 3).
+            Held& h = held_[heldOf_[s]];
+            for (std::uint32_t i = 0; i < width; ++i) {
+                const auto bit = target.lsb + i;
+                if (h.owner[1][bit] != kNoHolder) continue;
+                h.owner[0][bit] = kDepositHolder;
+                for (unsigned plane = 0; plane < 2; ++plane)
+                    copyBits(h.value[0].data() + plane, 2, bit, words.data() + plane, 2, i, 1);
+                h.deposited = true;
+            }
+            showHeld(target.slot, 0, target.lsb, width);
+        } else if (kind == NetWriteKind::Force) {
+            hold(Hold::Force, owner, whole);
+            writeHeld(Hold::Force, owner, {target.slot, 0, 0, layout.width}, words.data());
+        } else {
+            release(Hold::Force, whole);
+        }
+    } catch (const std::bad_alloc&) {
+        outOfMemory();
+        return {StrengthError::ResourceLimit};
+    } catch (const std::length_error&) {
+        outOfMemory();
+        return {StrengthError::ResourceLimit};
+    }
+    return {StrengthError::None, true, true};
 }
 }  // namespace kirimasim::kernel

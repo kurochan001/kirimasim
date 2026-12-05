@@ -61,6 +61,28 @@ bool isWholeNetWriteSlot(const Design& d, SlotId id) {
     return covered == root.type.width;
 }
 
+bool isHeldNetWriteSlot(const Design& d, SlotId id) {
+    if (id.index() >= d.slots.size()) return false;
+    const auto& slot = d.slot(id);
+    const auto rootId = physicalSlot(d, id);
+    if (rootId.index() >= d.slots.size()) return false;
+    const auto& root = d.slot(rootId);
+    // A pull or supply of its own needs the strength network (VALUE_SEMANTICS.md 5.5).
+    const auto plain = [](SlotKind kind) {
+        return kind != SlotKind::Var && kind != SlotKind::Tri0 && kind != SlotKind::Tri1 &&
+               kind != SlotKind::Supply0 && kind != SlotKind::Supply1;
+    };
+    return plain(slot.kind) && plain(root.kind) && slot.driverOf == kNone &&
+           root.driverOf == kNone && slot.subroutine == kNone && root.subroutine == kNone &&
+           slot.dims.empty() && root.dims.empty() && isIntegral(slot.type) &&
+           isFourState(slot.type) && slot.type.width == root.type.width &&
+           (root.flags & (kNeedsStrength | kMultiDriver)) == 0;
+}
+
+bool isNetWriteSlot(const Design& d, SlotId id) {
+    return isWholeNetWriteSlot(d, id) || isHeldNetWriteSlot(d, id);
+}
+
 std::optional<StrengthLoadShape> strengthLoadShape(const Design& d, const Instr& in) {
     if (in.op != Op::StrengthLoad || in.type.kind != TypeKind::Strength || in.type.width == 0 ||
         in.operands.empty())

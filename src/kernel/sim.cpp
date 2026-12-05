@@ -2601,10 +2601,32 @@ bool Scheduler::write(SlotBits at, const std::uint64_t* value) {
         width = l.width;
     }
     const unsigned stride = l.domain == Domain::Four ? 2 : 1;
-    std::uint64_t* base = held_[heldOf_[s.index()]].base.data() + std::uint64_t{elem} * l.elemWords;
+    Held& h = held_[heldOf_[s.index()]];
+    std::uint64_t* base = h.base.data() + std::uint64_t{elem} * l.elemWords;
+    // A driver's write that changes a bit of a deposited net ends the
+    // deposit, and the net shows its drivers again (VPI_SPEC.md, held
+    // net-write amendment; net-write contract 3).
+    bool ended = false;
+    if (h.net && h.deposited) {
+        for (std::uint32_t i = 0; i < width && !ended; ++i)
+            for (unsigned k = 0; k < stride && !ended; ++k)
+                ended = ((base[std::size_t{(lsb + i) / 64} * stride + k] >> ((lsb + i) % 64)) &
+                         1U) != ((value[std::size_t{i / 64} * stride + k] >> (i % 64)) & 1U);
+        if (ended) {
+            const auto first = h.owner[0].begin() + std::int64_t{elem} * l.width;
+            std::fill(first, first + l.width, kNoHolder);
+            h.deposited =
+                std::ranges::any_of(h.owner[0], [](ProcessId p) { return p != kNoHolder; });
+        }
+    }
     for (unsigned k = 0; k < stride; ++k)
         copyBits(base + k, stride, lsb, value + k, stride, 0, width);
-    return showHeld(s, elem, lsb, width);
+    return ended ? showHeld(s, elem, 0, l.width) : showHeld(s, elem, lsb, width);
+}
+
+void Scheduler::noteHeldNet(SlotId s) {
+    if (heldNets_.size() <= s.index()) heldNets_.resize(std::size_t{s.index()} + 1, false);
+    heldNets_[s.index()] = true;
 }
 
 void Scheduler::noteDriven(SlotId s) {
@@ -2648,8 +2670,13 @@ void Scheduler::hold(Hold level, ProcessId owner, const SlotPart& part) {
     const std::uint32_t width = part.width == 0 ? l.width : part.width;
     std::vector<ProcessId>& who = h.owner[static_cast<int>(level)];
     for (std::uint32_t e = part.firstElem; e < part.firstElem + n; ++e)
-        for (std::uint32_t i = lsb; i < lsb + width; ++i)
+        for (std::uint32_t i = lsb; i < lsb + width; ++i) {
             who[std::uint64_t{e} * l.width + i] = owner;
+            // A force on a net takes the place of the deposits under it,
+            // with no effect after release (net-write contract 3).
+            if (level == Hold::Force && h.net && h.deposited)
+                h.owner[0][std::uint64_t{e} * l.width + i] = kNoHolder;
+        }
 }
 
 void Scheduler::writeHeld(Hold level, ProcessId owner, SlotBits at, const std::uint64_t* value) {

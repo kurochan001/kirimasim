@@ -1343,31 +1343,44 @@ void Lowerer::finishDrives() {
     }
 }
 
-void Lowerer::resolveNets() {
-    // The drivers of each net: the cont processes that write it (a
-    // continuous assignment, a net declaration assignment or a port).
-    // Two drivers of a uwire never get here: slang's analysis rejects them
+std::map<sir::SlotId, Lowerer::NetWrites> Lowerer::netDrivers() const {
+    // A continuous assignment, a net declaration assignment or a port. Two
+    // drivers of a uwire never get here: slang's analysis rejects them
     // (6.6.2).
-    std::map<sir::SlotId, std::vector<std::pair<sir::ProcessId, sir::SlotRange>>> drivers;
+    std::map<sir::SlotId, NetWrites> drivers;
     for (std::uint32_t i = 0; i < design_.processes.size(); ++i) {
         const sir::ProcessId p{i};
         if (design_.process(p).kind != sir::ProcessKind::Cont) continue;
         for (const sir::SlotRange& w : design_.process(p).writes)
             if (design_.slot(w.slot).kind != sir::SlotKind::Var) drivers[w.slot].push_back({p, w});
     }
-    for (const auto& [net, writes] : drivers) {
+    return drivers;
+}
+
+bool Lowerer::resolvedNet(sir::SlotId net, const NetWrites& writes) const {
+    // Where drivers write separate bits, each bit has the value of its one
+    // driver either way.
+    const sir::SlotKind kind = design_.slot(net).kind;
+    if (kind == sir::SlotKind::Tri0 || kind == sir::SlotKind::Tri1 ||
+        kind == sir::SlotKind::Supply0 || kind == sir::SlotKind::Supply1)
+        return true;
+    for (std::size_t i = 0; i < writes.size(); ++i)
+        for (std::size_t j = i + 1; j < writes.size(); ++j)
+            if (writes[i].first != writes[j].first &&
+                sir::overlaps(design_.slot(net), writes[i].second, writes[j].second))
+                return true;
+    return false;
+}
+
+void Lowerer::resolveNets() {
+    for (const auto& [net, writes] : netDrivers()) {
         // Only nets with bits that several drivers write, or with a driver
         // and their own pull or supply, are resolved (VALUE_SEMANTICS.md
-        // 5.5). Where drivers write separate bits, each bit has the value
-        // of its one driver either way.
+        // 5.5).
         const sir::SlotKind kind = design_.slot(net).kind;
         const bool own = kind == sir::SlotKind::Tri0 || kind == sir::SlotKind::Tri1 ||
                          kind == sir::SlotKind::Supply0 || kind == sir::SlotKind::Supply1;
-        bool shared = false;
-        for (std::size_t i = 0; i < writes.size() && !shared; ++i)
-            for (std::size_t j = i + 1; j < writes.size() && !shared; ++j)
-                shared = writes[i].first != writes[j].first &&
-                         sir::overlaps(design_.slot(net), writes[i].second, writes[j].second);
+        const bool shared = !own && resolvedNet(net, writes);
         const bool metadata = strengthNets_.contains(net);
         if (!shared && !own && !metadata) continue;
         if (!shared && !own && metadata) newlyResolvedStrengthNets_.insert(net);

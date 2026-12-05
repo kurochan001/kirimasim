@@ -24,4 +24,10 @@ bool hasStrengthNetwork(const Design& design);
 bool isStrengthNet(const Design& design, SlotId slot);
 /// Static capability shape; complete physical registration is verified separately.
 bool isWholeNetWriteSlot(const Design& design, SlotId slot);
+/// A whole net outside the strength network that one driver or none
+/// writes: VPI writes reach it through held storage (VPI_SPEC.md, held
+/// net-write amendment).
+bool isHeldNetWriteSlot(const Design& design, SlotId slot);
+/// Either capability: a net that VPI may deposit, force and release.
+bool isNetWriteSlot(const Design& design, SlotId slot);
 }  // namespace kirimasim::sir

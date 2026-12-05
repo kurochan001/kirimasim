@@ -102,7 +102,7 @@ MUTANTS = [
     ('net writes: failed publication restores deposit metadata', 'src/kernel/net_write.cpp', 'bank.setDeposit(nodes[bit], before[bit]);', 'static_cast<void>(before[bit]);'),
     ('net writes: one changed bit invalidates the whole vector', 'src/kernel/strength_drivers.cpp', 'if (bank.nodes_[n].spec.at.slot == target.slot &&\n                    bank.nodes_[n].spec.at.elem == target.elem)', 'if (n == bank.origins_[id].node && bank.nodes_[n].spec.at.slot == target.slot &&\n                    bank.nodes_[n].spec.at.elem == target.elem)'),
     ('net writes: selected bits do not gain whole declaration access', 'src/front/lower_foreign.cpp', 'kind == "net" && expression == root && design_.slot(place.slot).dims.empty()', 'kind == "net" && design_.slot(place.slot).dims.empty()'),
-    ('net writes: reflection capabilities are checked', 'src/sir/verify.cpp', 'if (object.netWritable && !isWholeNetWriteSlot(design, object.slot))', 'if (false && object.netWritable && !isWholeNetWriteSlot(design, object.slot))'),
+    ('net writes: reflection capabilities are checked', 'src/sir/verify.cpp', 'if (object.netWritable && !isNetWriteSlot(design, object.slot))', 'if (false && object.netWritable && !isNetWriteSlot(design, object.slot))'),
     ('net writes: physical registration is not a write capability', 'src/kernel/vpi.cpp', 'if (!binding.netWritable || !binding.isSlot || (target.kind != vpiNet && !bit) ||', 'if (!binding.isSlot || (target.kind != vpiNet && !bit) ||'),
     ('net writes: release validates output before changing force', 'src/kernel/vpi_api.cpp', 'if (mode == vpiReleaseFlag && target.binding.net && value) {', 'if (false && mode == vpiReleaseFlag && target.binding.net && value) {'),
     ('net writes: ordinary notifications permit completed publication reentry', 'src/kernel/strength_publication.cpp', '        storage.publishing_ = false;\n        endWalk();', '        endWalk();\n        storage.publishing_ = false;'),
@@ -4262,6 +4262,22 @@ MUTANTS = [
     # always_comb (9.2.2.2.1; suite proc/comb_sensitivity_*_class_*).
     ("Comb sensitivity: a class handle adds nothing", "src/front/lower.cpp",
      "if (comb && objectReference(s.type)) continue;", "if (false) continue;"),
+    # A net outside the strength network takes VPI writes through held
+    # storage (VPI_SPEC.md, held net-write amendment; cli/vpi_net and
+    # unit HeldNetWrites).
+    ("Held net write: a changed driver value ends the deposit", "src/kernel/sim.cpp",
+     "    if (h.net && h.deposited) {\n", "    if (false) {\n"),
+    ("Held net write: a force takes the place of the deposits under it", "src/kernel/sim.cpp",
+     "if (level == Hold::Force && h.net && h.deposited)", "if (false)"),
+    ("Held net write: a deposit does not reach bits under a force", "src/kernel/net_write.cpp",
+     "if (h.owner[1][bit] != kNoHolder) continue;", "static_cast<void>(bit);"),
+    ("Held net write: only a noted net is written", "src/kernel/net_write.cpp",
+     "    if (target.slot.index() < heldNets_.size() && heldNets_[target.slot.index()] &&\n",
+     "    if (true &&\n"),
+    ("Held net write: a net with a weak driver stays on the strength network",
+     "src/front/lower_foreign.cpp", "return strengths_.contains(write.first);", "return false;"),
+    ("Held net write: a resolved net stays on the strength network", "src/front/lower_foreign.cpp",
+     "return resolvedNet(net, writes) ||", "return false ||"),
 ]
 
 

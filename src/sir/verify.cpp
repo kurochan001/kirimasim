@@ -1589,7 +1589,7 @@ private:
                                               d_.constants[offset.id].bWords,
                                               [](auto word) { return word == 0; });
                         if (base.kind != Operand::Kind::Slot ||
-                            !isWholeNetWriteSlot(d_, base.asSlot()) || !zero ||
+                            !isNetWriteSlot(d_, base.asSlot()) || !zero ||
                             source->operands.size() != 2 ||
                             source->operands.back().text != "foreign" ||
                             storage.width != value.width || !isFourState(value))
@@ -4642,9 +4642,9 @@ std::vector<VerifyError> verify(const Design& design) {
             !isIntegral(design.slot(object.slot).type) &&
             design.slot(object.slot).type.kind != TypeKind::Real)
             errors.push_back({"foreign objects", "reflected value requires numeric storage"});
-        if (object.netWritable && !isWholeNetWriteSlot(design, object.slot))
-            errors.push_back(
-                {"foreign objects", "net-write capability needs a whole registered public net"});
+        if (object.netWritable && !isNetWriteSlot(design, object.slot))
+            errors.push_back({"foreign objects",
+                              "net-write capability needs a whole public net, registered or held"});
         const Type* valueType = parameter ? &parameter->type : nullptr;
         if (object.slot != kNone && object.slot.index() < design.slots.size())
             valueType = &design.slot(object.slot).type;

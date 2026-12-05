@@ -5,6 +5,7 @@
 #include <array>
 #include <memory_resource>
 #include <new>
+#include <string>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -259,5 +260,91 @@ TEST(NetWrites, PublicationAllocationFailuresDoNotCommitDepositsForcesOrOwnershi
         }
     EXPECT_GT(failures, 0U);
     EXPECT_GT(successes, 0U);
+}
+// VPI_SPEC.md, held net-write amendment: a net outside the strength network
+// keeps its drivers' value in held storage; contract 3 and 4 hold as above.
+k::SlotId held(k::Context& ctx, std::uint32_t width) {
+    const auto slot = ctx.store().add(k::Domain::Four, width, 1, k::Init::Z);
+    ctx.scheduler().noteHeldNet(slot);
+    return slot;
+}
+// A driver's write of every bit at one logic level.
+void drive(k::Context& ctx, k::SlotId slot, std::uint32_t width, unsigned logic) {
+    std::vector<std::uint64_t> words;
+    for (const auto w : value(width, logic)) {
+        words.push_back(w.a);
+        words.push_back(w.b);
+    }
+    static_cast<void>(ctx.scheduler().write({slot, 0, 0, width}, words.data()));
+}
+// The bits of the net, least significant first, as 0, 1, x and z.
+std::string bits(k::Context& ctx, k::SlotId slot, std::uint32_t width) {
+    const auto* words = ctx.store().element(slot, 0);
+    std::string out;
+    for (std::uint32_t bit = 0; bit < width; ++bit) {
+        const auto a = (words[2 * (bit / 64)] >> (bit % 64)) & 1U;
+        const auto b = (words[2 * (bit / 64) + 1] >> (bit % 64)) & 1U;
+        out += "01zx"[a + 2 * b];
+    }
+    return out;
+}
+TEST(HeldNetWrites, OnlyAChangedDriverValueEndsTheDeposit) {
+    for (const auto width : {1U, 33U, 65U}) {
+        k::Context ctx;
+        const auto slot = held(ctx, width);
+        drive(ctx, slot, width, 0);
+        ASSERT_EQ(ctx.scheduler().writeNet({slot}, value(width, 1), K::Deposit).error, E::None);
+        EXPECT_EQ(bits(ctx, slot, width), std::string(width, '1'));
+        // An identical contribution keeps the deposit (contract 3).
+        drive(ctx, slot, width, 0);
+        EXPECT_EQ(bits(ctx, slot, width), std::string(width, '1'));
+        // One changed bit ends it for the whole net.
+        std::vector<std::uint64_t> one(std::size_t{2} * ((width - 1) / 64 + 1), 0);
+        one[2 * ((width - 1) / 64)] = std::uint64_t{1} << ((width - 1) % 64);
+        static_cast<void>(ctx.scheduler().write({slot, 0, 0, width}, one.data()));
+        EXPECT_EQ(bits(ctx, slot, width), std::string(width - 1, '0') + "1");
+        drive(ctx, slot, width, 2);
+        EXPECT_EQ(bits(ctx, slot, width), std::string(width, 'z'));
+    }
+}
+TEST(HeldNetWrites, ForceTakesPrecedenceAndReleaseShowsTheDrivers) {
+    k::Context ctx;
+    const auto slot = held(ctx, 4);
+    drive(ctx, slot, 4, 0);
+    ASSERT_EQ(ctx.scheduler().writeNet({slot}, value(4, 1), K::Deposit).error, E::None);
+    ASSERT_EQ(ctx.scheduler().writeNet({slot}, value(4, 3), K::Force).error, E::None);
+    EXPECT_EQ(bits(ctx, slot, 4), "xxxx");
+    // A deposit under force has no effect, now or after release.
+    ASSERT_EQ(ctx.scheduler().writeNet({slot, 0, 1, 2}, value(2, 1), K::Deposit).error, E::None);
+    drive(ctx, slot, 4, 0);
+    EXPECT_EQ(bits(ctx, slot, 4), "xxxx");
+    ASSERT_EQ(ctx.scheduler().writeNet({slot}, {}, K::Release).error, E::None);
+    EXPECT_EQ(bits(ctx, slot, 4), "0000");
+    drive(ctx, slot, 4, 1);
+    EXPECT_EQ(bits(ctx, slot, 4), "1111");
+}
+TEST(HeldNetWrites, DepositOnSomeBitsAndUndrivenNets) {
+    k::Context ctx;
+    const auto slot = held(ctx, 4);
+    drive(ctx, slot, 4, 0);
+    ASSERT_EQ(ctx.scheduler().writeNet({slot, 0, 1, 2}, value(2, 1), K::Deposit).error, E::None);
+    EXPECT_EQ(bits(ctx, slot, 4), "0110");
+    drive(ctx, slot, 4, 0);
+    EXPECT_EQ(bits(ctx, slot, 4), "0110");
+    // Force and release take the whole net.
+    for (const auto kind : {K::Force, K::Release})
+        EXPECT_EQ(ctx.scheduler().writeNet({slot, 0, 1, 2}, value(2, 0), kind).error,
+                  E::InvalidTarget);
+    EXPECT_EQ(ctx.scheduler().writeNet({slot, 0, 1, 2}, value(65, 1), K::Deposit).error,
+              E::InvalidShape);
+    EXPECT_EQ(bits(ctx, slot, 4), "0110");
+    // An undriven net keeps a deposit until another write replaces it.
+    const auto undriven = held(ctx, 2);
+    EXPECT_EQ(bits(ctx, undriven, 2), "zz");
+    ASSERT_EQ(ctx.scheduler().writeNet({undriven}, value(2, 1), K::Deposit).error, E::None);
+    EXPECT_EQ(bits(ctx, undriven, 2), "11");
+    ASSERT_EQ(ctx.scheduler().writeNet({undriven, 0, 0, 1}, value(1, 0), K::Deposit).error,
+              E::None);
+    EXPECT_EQ(bits(ctx, undriven, 2), "01");
 }
 }  // namespace

@@ -64,6 +64,20 @@ DeclarationShape declarationShape(const ast::Type& source, sir::Type value) {
 }  // namespace
 void Lowerer::prepareForeignNets() {
     if (!foreignEnabled_) return;
+    // A net that one driver or none writes, with no pull or supply of its
+    // own and no driver of another strength than (strong0, strong1), takes
+    // VPI writes through held storage (sir::isHeldNetWriteSlot) and reads
+    // as strong. The others need the strength network: a deposit lasts
+    // until a driver's contribution changes, and vpiStrengthVal reads the
+    // drivers' strengths (VPI_SPEC.md, held net-write amendment).
+    const auto drivers = netDrivers();
+    const auto resolved = [&](sir::SlotId net) {
+        const auto found = drivers.find(net);
+        const auto& writes = found != drivers.end() ? found->second : NetWrites{};
+        return resolvedNet(net, writes) || std::ranges::any_of(writes, [&](const auto& write) {
+                   return strengths_.contains(write.first);
+               });
+    };
     // Source-name order only discovers declarations; numeric physical slots
     // still determine network IDs. No runtime name lookup is introduced.
     std::map<std::string, std::pair<sir::SlotId, sir::SourceLoc>> declarations;
@@ -76,7 +90,7 @@ void Lowerer::prepareForeignNets() {
         const auto root = sir::physicalSlot(design_, declaration.first);
         const auto& slot = design_.slot(root);
         if (slot.kind != sir::SlotKind::Var && slot.driverOf == sir::kNone && slot.dims.empty() &&
-            sir::isIntegral(slot.type) && sir::isFourState(slot.type))
+            sir::isIntegral(slot.type) && sir::isFourState(slot.type) && resolved(root))
             strengthNets_.try_emplace(root, declaration.second);
     }
 }
@@ -174,7 +188,7 @@ void Lowerer::buildForeignReflection() {
         row.leafName = symbol.name;
         row.scope = symbol.getParentScope()->asSymbol().getHierarchicalPath();
         row.slot = name.slot;
-        row.netWritable = sir::isWholeNetWriteSlot(design_, name.slot);
+        row.netWritable = sir::isNetWriteSlot(design_, name.slot);
         row.location = loc(symbol.location);
         row.scale = timeScaleOf(*symbol.getParentScope());
         const auto shape = declarationShape(symbol.getType(), slot.type);

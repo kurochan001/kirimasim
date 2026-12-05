@@ -1893,6 +1893,12 @@ private:
     /// The nets that need resolution (VALUE_SEMANTICS.md 5.5) get a driver
     /// slot per driver and a process that resolves them (SIR_SPEC.md 3.5).
     void resolveNets();
+    using NetWrites = std::vector<std::pair<sir::ProcessId, sir::SlotRange>>;
+    /// The drivers of each net: the cont processes that write it.
+    std::map<sir::SlotId, NetWrites> netDrivers() const;
+    /// Whether the drivers of a net are resolved: several of them write a
+    /// bit, or the net has a pull or supply of its own (VALUE_SEMANTICS.md 5.5).
+    bool resolvedNet(sir::SlotId net, const NetWrites& writes) const;
     void resolveArrayNet(sir::SlotId net, const std::vector<sir::ProcessId>& drivers,
                          sir::SourceLoc where);
     /// After every body is lowered: the write sets and the always_comb

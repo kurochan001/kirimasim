@@ -39,6 +39,7 @@
 
 - VPI：タイムスロットの読み出し専用の部分での設計のオブジェクトへの `vpi_put_value` は、`vpi_chk_error` が返す理由とともに失敗し、実行は続くようになりました。これまでは実行時エラーで実行を終えていました（VPI_SPEC、UNSPECIFIED_BEHAVIOR A13）。
 - 名前付きの制約ブロックの `solve ... before` は、そのブロックが有効な間だけ、その場の制約のものはその呼び出しにだけ効きます。循環する順序はエラーです。slang の `constraint-solve-cycle` の診断は既定でエラーになり、オブジェクトの有効な制約とその場の制約で初めてできる循環は、値も乱数の消費も確定する前の、呼び出しでの設計のエラーです（18.5.9、18.9、RANDOMIZE_SPEC）。
+- VPIライブラリかDPI-Cのcontext importを読み込んだ時、1つのドライバだけが書く、またはドライバのないnetで、強度がstrongで、自身のpullやsupplyを持たないものは、`vpi_put_value`のdeposit、force、releaseをHDLの`force`と同じ記憶域で受け、強度ネットワークへ移さなくなりました。何もしないVPIライブラリを読み込むと、固定25本が読み込まない時の最大49倍遅くなっていました（VPI_SPEC、held を使うnet書込みの改定）。deposit、force、releaseの意味は変わらず、ビットを共有するnet、pull、supply、駆動強度を持つnetは強度ネットワークのままです。
 
 ### 修正
 

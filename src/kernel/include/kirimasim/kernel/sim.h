@@ -731,6 +731,10 @@ public:
     /// which marks its target when it comes, releases it as the procedural
     /// release of such a variable does (SCHEDULER_SPEC.md 14.4).
     void noteDriven(SlotId s);
+    /// A whole net outside the strength network that VPI may write through
+    /// held storage (VPI_SPEC.md, held net-write amendment). writeNet
+    /// refuses any other unregistered slot.
+    void noteHeldNet(SlotId s);
     /// Process `owner` holds the bits of `part` at `level` from now on,
     /// taking them from any other holder at that level. The value changes
     /// when the owner writes it.
@@ -1250,6 +1254,9 @@ private:
         bool strength = false;
         bool net = false;
         bool driven = false;
+        /// A net's level Assign holds VPI deposits, which a driver's write
+        /// that changes the net ends (VPI_SPEC.md, held net-write amendment).
+        bool deposited = false;
         std::vector<std::uint64_t> base;
         std::vector<std::uint64_t> value[2];
         std::vector<ProcessId> owner[2];
@@ -1272,6 +1279,10 @@ private:
     std::vector<DelayedDriver> drivers_;
     static constexpr std::uint32_t kNotHeld = UINT32_MAX;
     static constexpr ProcessId kNoHolder = kNone;
+    /// The holder of a deposited bit of a net; UINT32_MAX - 1 is VPI's force.
+    static constexpr ProcessId kDepositHolder{UINT32_MAX - 2};
+    StrengthPublication writeHeldNet(SlotBits target, std::span<const W4> value,
+                                     NetWriteKind kind) noexcept;
 
     static constexpr std::uint64_t kWheel = 256;
 
@@ -1537,7 +1548,8 @@ private:
     bool draining_ = false;              ///< lateChanges_ is being announced.
     std::vector<std::uint32_t> heldOf_;  ///< By slot: its row in held_; empty if none is marked.
     std::vector<Held> held_;
-    std::vector<bool> driven_;  ///< By slot: a continuous assignment drives it; empty if none.
+    std::vector<bool> driven_;    ///< By slot: a continuous assignment drives it; empty if none.
+    std::vector<bool> heldNets_;  ///< By slot: noteHeldNet; empty if none.
     std::vector<std::uint64_t> shown_;    ///< Scratch: a held part's value.
     std::vector<std::uint64_t> scratch_;  ///< Scratch: a monitor's new value.
     // A process that shows parts when they change: the $monitor, or a
