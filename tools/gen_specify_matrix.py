@@ -191,12 +191,14 @@ def rejections():
     common_top = 'module top;logic a=0;wire q;cell_under_test u(a,q);endmodule\n'
     examples = {
         'passive': (cell('(a=>q)=3;', 'wire w;assign q=a;tran link(q,w);'), 'passive connectivity'),
-        # Pulse controls come with P6 M2. Timing checks run from P6 M3
+        # Pulse controls run from P6 M2 (tools/gen_pulse_control_matrix.py),
+        # where a style or showcancelled declaration after a path to its
+        # output is an error (30.7.4). Timing checks run from P6 M3
         # (tests/cli/run_timing_checks_tests.py).
-        'pulse_style': (cell('(a=>q)=3;pulsestyle_ondetect q;'), 'specify pulse control'),
-        'showcancelled': (cell('(a=>q)=3;showcancelled q;'), 'specify pulse control'),
-        'pathpulse': (cell('(a=>q)=3;specparam PATHPULSE$=1;'), 'specify pulse control'),
-        'pathpulse_pair': (cell('(a=>q)=3;specparam PATHPULSE$=(1,2);'), 'specify pulse control'),
+        'pulse_style': (cell('(a=>q)=3;pulsestyle_ondetect q;'),
+                        'pulsestyle_ondetect of an output after a module path declaration to it'),
+        'showcancelled': (cell('(a=>q)=3;showcancelled q;'),
+                          'showcancelled of an output after a module path declaration to it'),
     }
     for name, (source, reason) in examples.items():
         top = common_top
