@@ -145,7 +145,7 @@ def admitted_drivers():
 
 def admitted_vectors():
     # P6 M1 (approved 2026-12-05, UNSPECIFIED_BEHAVIOR.md O12): vector,
-    # select and inout terminals. These cells were rejections before; they
+    # select, inout and output-variable terminals. These cells were rejections before; they
     # keep their names and cells, and run with tops that drive them.
     stimulus = ('initial begin #20;a=2\'b01;#1;$display("early %b",q);#3;$display("late %b",q);'
                 'end\nendmodule\n')
@@ -168,6 +168,14 @@ def admitted_vectors():
            'module top;logic d=0;wire a,q;assign a=d;cell_under_test u(a,q);\n'
            'initial begin #20;d=1;#1;$display("early %b",q);#3;$display("late %b",q);end\n'
            'endmodule\n', 'early 0\nlate 1\n', 'typ')
+    # An output variable is delayed where its value leaves the cell (O12):
+    # the change of a at 20 reaches the net q at 23.
+    yield ('reject_output_variable',
+           cell('(a=>q)=3;', ports='input wire a,output var logic q',
+                functional='always_comb q=a;') +
+           'module top;logic a=0;wire q;cell_under_test u(a,q);\n'
+           'initial begin #20;a=1;#1;$display("early %b",q);#3;$display("late %b",q);end\n'
+           'endmodule\n', 'early 0\nlate 1\n', 'typ')
 
 
 def approved_state_paths():
@@ -182,7 +190,6 @@ def approved_state_paths():
 def rejections():
     common_top = 'module top;logic a=0;wire q;cell_under_test u(a,q);endmodule\n'
     examples = {
-        'output_variable': (cell('(a=>q)=3;', ports='input wire a,output var logic q', functional='always_comb q=a;'), 'specify terminal other than a scalar port net'),
         'passive': (cell('(a=>q)=3;', 'wire w;assign q=a;tran link(q,w);'), 'passive connectivity'),
         # Pulse controls come with P6 M2. Timing checks run from P6 M3
         # (tests/cli/run_timing_checks_tests.py).
