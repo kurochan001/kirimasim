@@ -13,6 +13,7 @@ Date: 2026-12-05. This note records the implementation of the [approved proposal
   - The counter `timing.violations` of `--stats=json` and the key `reports.timing_violations` of `--result` hold the count. The key is written only for a design with timing checks.
   - `--timing-checks=off` is unchanged from M3a: no check is evaluated and no notifier written.
 - **The timestamp and timecheck conditions of `$setuphold` and `$recrem`** (31.9.2). The first version of the proposal did not name them. The amendment of the same day reads them as the conditions of 31.7, and in each part they enable the event that comes first and the one that comes second (proposal section 4, O9).
+- **Undeclared names in events and conditions** are errors with the checks on (6.10; proposal section 4, amended after the implementation). slang makes an implicit net for them on purpose; it stays z and turns the check off unseen. Delayed signals may stay undeclared (31.9.4).
 - **Where the rules live.**
   - Lowering: `Lowerer::lowerTimingCheck` (`src/front/lower_timing_check.cpp`). It selects and scales the limits, reads the forms of the conditions, and reports the forms that are not supported.
   - SIR: the `timing-check` rows and their verifier, `verifyTimingChecks` (`src/sir/timing_check.cpp`).
@@ -34,7 +35,7 @@ Date: 2026-12-05. This note records the implementation of the [approved proposal
 
 ## Tests
 
-`cli/timing_checks` runs `tools/gen_timing_check_eval_matrix.py` on `--tier=vm` and on `--tier=native`: 26 cases, 890 scenarios and 52 runs. The expected values come from `tools/timing_check_reference.py`. It writes the tables of the proposal again, and shares no code with the kernel: a stability check is "the latest timestamp before each timecheck event" over the whole list of events, not a state machine.
+`cli/timing_checks` runs `tools/gen_timing_check_eval_matrix.py` on `--tier=vm` and on `--tier=native`: 34 cases, 898 scenarios and 68 runs. The expected values come from `tools/timing_check_reference.py`. It writes the tables of the proposal again, and shares no code with the kernel: a stability check is "the latest timestamp before each timecheck event" over the whole list of events, not a state machine.
 
 - **The matrix families:**
   - the order and distance of the events against the limits, with same-time events from one process, after `#0`, and from another process;
@@ -51,6 +52,7 @@ Date: 2026-12-05. This note records the implementation of the [approved proposal
   - a bad value of `--timing-violations`;
   - negative limits;
   - the forms reported as unsupported;
+  - undeclared names in each kind of event and condition, with the checks on and off, and undeclared delayed signals;
   - a cell with a module path and a check;
   - a window still open at `$finish`;
   - a UDP flip-flop that reads its notifier.
@@ -68,10 +70,10 @@ Run outside the repository, as in M3a. The libraries are not copied into it.
   - 126 of its 128 `$setuphold` and all 22 of its `$recrem` have the conditions of 31.9.2.
   - As the [survey](p6-cell-library-survey.md) found, the repository's specify files and its behavioral models use different names. In a copy of `dfrtp`, four names were renamed by hand (for example `AWAKE` to `awake`), and its limits were made nonzero.
   - The stimulus that broke each check once gave 5 reports, on both tiers. A setup violation while the reset held `cond0` false gave none, as the condition says.
+  - With the names as they are, `AWAKE`, `COND0` and `COND1` become implicit nets that stay z, so the checks would never report; they are now errors at their positions. `RESETB_delayed`, a delayed signal, may stay undeclared (31.9.4), and leaves the model's `RESET_B_delayed` undriven.
   - Whether the library that the PDK's build assembles runs as it stands is not confirmed.
 
 ## Not yet
 
 - Negative limits and the delayed signals that follow from them (M4). Until then, delayed signals are copies of their originals.
 - The per-bit mode of 31.8 for vector terminals is not offered (proposal section 4).
-- slang makes an implicit net for an undeclared name in a timing-check event or condition, such as a misspelled condition signal. 6.10 does not list these places. This is a candidate for a report to slang; nothing has been posted.

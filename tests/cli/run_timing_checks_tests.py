@@ -35,6 +35,11 @@ def judge(case, ran, directory):
     if diagnostic is not None:
         if not re.search(r':\d+:\d+: error: unsupported: ' + re.escape(diagnostic), ran.stderr):
             return f'no positioned diagnostic {diagnostic!r}'
+    if 'error' in case:
+        line, column, message = case['error']
+        file = case.get('file', case['name'] + '.sv')
+        if f'{file}:{line}:{column}: error: {message}' not in ran.stderr.splitlines():
+            return f'no error {message!r} at {line}:{column}'
     stdout = ran.stdout
     if 'stats' in case:
         last = stdout.rstrip('\n').splitlines()[-1] if stdout.strip() else '{}'

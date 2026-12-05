@@ -20,7 +20,9 @@ code is built once for them. The matrix is:
 * the notifier's start value (0, 1, x, z, none) and the count of
   violations (31.6);
 * the width of vector terminals and constant selects (31.8);
-* the skew checks' flags and dormancy, and $nochange's offsets.
+* the skew checks' flags and dormancy, and $nochange's offsets;
+* undeclared names in events and conditions, an error (6.10), and in
+  delayed signals, which may be undeclared (31.9.4).
 
 The expected violations and notifier values come from
 tools/timing_check_reference.py, which reads the tables alone; never from
@@ -608,6 +610,38 @@ def separate():
         'module top; reg clk = 0, d = 0; checked u(clk, d); endmodule\n')
     yield {'name': 'unsupported_wide_notifier', 'source': wide, 'flags': [], 'expected_exit': 2,
            'diagnostic': 'notifier wider than one bit'}
+    # An undeclared name in an event or a condition is an error, as 6.10
+    # declares no implicit net there; a delayed signal may be undeclared
+    # (31.9.4), and with the checks off nothing is read.
+    undeclared = {
+        'reference': ('$setup(d, posedge clkk, 4, notifier);', 'clkk', 'an event'),
+        'data': ('$hold(posedge clk, dd, 4, notifier);', 'dd', 'an event'),
+        'condition': ('$setup(d, posedge clk &&& enabled, 4, notifier);', 'enabled', 'a condition'),
+        'comparison': ("$setup(d &&& (en === 1'b1), posedge clk, 4, notifier);", 'en',
+                       'a condition'),
+        'timestamp': ('$setuphold(posedge clk, d, 4, 4, notifier, stamp_ok, );', 'stamp_ok',
+                      'a condition'),
+        'timecheck': ('$recrem(posedge clk, d, 4, 4, notifier, , check_ok);', 'check_ok',
+                      'a condition'),
+    }
+    for name, (body, missing, role) in undeclared.items():
+        source = cell(body) + 'module top; reg clk = 0, d = 0; checked u(clk, d); endmodule\n'
+        yield {'name': 'undeclared_' + name, 'source': source, 'flags': [], 'expected_exit': 2,
+               'error': (5, 5 + body.index(missing),
+                         f"undeclared name '{missing}' in {role} of a timing check, where no "
+                         'implicit net is declared (IEEE 1800-2023 6.10)')}
+        if name == 'condition':
+            yield {'name': 'undeclared_condition_off', 'source': source,
+                   'flags': ['--timing-checks=off'], 'expected_exit': 0, 'expected_stdout': ''}
+    delayed = cell('$setuphold(posedge clk, d, 4, 4, notifier, , , dclk, dd);') + (
+        'module top; reg clk = 0, d = 0; checked u(clk, d);\n'
+        '  initial begin #18 d = 1; #2 clk = 1; #5 $display("dd %b notifier %b", u.dd, u.notifier);'
+        ' end\nendmodule\n')
+    yield {'name': 'undeclared_delayed', 'source': delayed, 'flags': [], 'expected_exit': 0,
+           'expected_stdout': 'dd 1 notifier 1\n',
+           'expected_violations': [
+               'timing violation in top.u: $setuphold setup, reference posedge clk at 20 ns, '
+               'data d at 18 ns, limit 4 ns [kirima-timing-violation]']}
     source, lines = flip_flop()
     yield {'name': 'udp_flip_flop', 'source': source, 'flags': [], 'expected_exit': 0,
            'expected_lines': lines}

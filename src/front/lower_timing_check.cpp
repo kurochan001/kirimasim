@@ -12,9 +12,12 @@
 #include "kirimasim/sir/module_path.h"
 #include "kirimasim/sir/timescale.h"
 #include "lowerer.h"
+#include "slang/ast/ASTVisitor.h"
 #include "slang/ast/expressions/AssignmentExpressions.h"
+#include "slang/ast/expressions/MiscExpressions.h"
 #include "slang/ast/expressions/OperatorExpressions.h"
 #include "slang/ast/expressions/SelectExpressions.h"
+#include "slang/ast/symbols/VariableSymbols.h"
 
 namespace kirimasim::front {
 namespace {
@@ -117,11 +120,32 @@ void Lowerer::lowerTimingCheck(const ast::SystemTimingCheckSymbol& check, sir::I
         return std::pair{sir::SlotRange{slot, 0, 1, lsb, bits}, declaration};
     };
 
+    // 6.10 declares implicit nets in no argument of a timing check but a
+    // delayed signal (31.9.4). slang makes one for an undeclared name in an
+    // event or a condition too, for other tools' sake; here that name is an
+    // error, so that a misspelled name does not turn a check off unseen.
+    const auto declared = [&](const ast::Expression& expr, std::string_view role) {
+        const ast::NamedValueExpression* found = nullptr;
+        auto visitor = ast::makeVisitor([&](auto&, const ast::NamedValueExpression& named) {
+            if (found == nullptr && named.symbol.kind == ast::SymbolKind::Net &&
+                named.symbol.as<ast::NetSymbol>().isImplicit)
+                found = &named;
+        });
+        expr.visit(visitor);
+        if (found != nullptr)
+            declarationError(found->sourceRange.start(),
+                             "undeclared name '" + std::string(found->symbol.name) + "' in " +
+                                 std::string(role) +
+                                 " of a timing check, where no implicit net is declared "
+                                 "(IEEE 1800-2023 6.10)");
+    };
+
     // A condition: the forms of 31.7, read on the least significant bit.
     // The plain form, `~`, `===` and `!==` enable on a known true
     // comparison; `==` and `!=` also on x or z (O9). The timestamp and
     // timecheck conditions of 31.9.2 are read the same way.
     const auto condition = [&](const ast::Expression& written) {
+        declared(written, "a condition");
         const ast::Expression* expr = &written;
         std::uint8_t enable = kEnable1;
         const auto scalar = [&](const ast::Expression& x) -> std::optional<bool> {
@@ -173,6 +197,7 @@ void Lowerer::lowerTimingCheck(const ast::SystemTimingCheckSymbol& check, sir::I
     // An event: its terminal, edges (31.5) and condition (31.7).
     const auto event = [&](const ast::SystemTimingCheckSymbol::Arg& a) {
         sir::TimingCheckEvent e;
+        declared(*a.expr, "an event");
         std::tie(e.terminal, e.declaration) = terminal(*a.expr);
         std::string text;
         switch (a.edge) {
