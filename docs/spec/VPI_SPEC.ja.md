@@ -118,13 +118,13 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 
 **スライス 3 の範囲。** 提案は、cocotb と UVM が届くオブジェクトをまず確かめるよう求めています。cocotb 2.1.0 の VPI 層（BSD ライセンスの GPI のソース、2026-12-05 に読んだもの）は、スコープの関係を反復してオブジェクトを見つけ、範囲を `vpiRange`、または `vpiLeftRange` と `vpiRightRange` で読み、ベクトルと配列を `vpi_handle_by_index` で添字付けし、ハンドルを 37 章と Annex M の型で分けます。ポート、部分選択、typespec は使いません。UVM は kirimasim の `uvm_hdl` ルーチン（`--uvm-dpi`）を通して設計に届き、それらは名前、サイズ、値、force、release を使います。そのためスライス 3 は、オブジェクトに型を与え、cocotb が使う範囲と反復の関係を加え、`sv_vpi_user.h` を同梱します。ポート、部分選択、`vpi_handle_by_multi_index`、文字列の変数、構造体と共用体のメンバー、typespec、インターフェースとパッケージのスコープは P5 の範囲外で、終了記録に載せます。
 
-**変数の型。** 変数は、宣言したデータ型が与える型を持ちます（37.17、Annex M）。`logic` と `reg` は `vpiLogicVar`（`vpiReg` と同じ番号）、`bit` は `vpiBitVar`、`byte` は `vpiByteVar`、`shortint` は `vpiShortIntVar`、`int` は `vpiIntVar`、`longint` は `vpiLongIntVar`、`integer` は `vpiIntegerVar`、`time` は `vpiTimeVar`、`real` と `realtime` は `vpiRealVar`、`shortreal` は `vpiShortRealVar`、列挙は `vpiEnumVar` です。packed 構造体、packed 共用体、2 次元以上の packed 配列は、メンバーと次元が反映される（P5 の範囲外）まで、格納されているベクトルの型、`vpiLogicVar`（2 状態なら `vpiBitVar`）のままです。タスクと関数の引数も同じ規則に従います。ネットはデータ型にかかわらず `vpiNet` です。`vpiScalar`、`vpiVector`、`vpiSize`、`vpiSigned` の意味は変わりません。
+**変数の型。** 変数は、宣言したデータ型が与える型を持ちます（37.17、Annex M）。`logic` と `reg` は `vpiLogicVar`（`vpiReg` と同じ番号）、`bit` は `vpiBitVar`、`byte` は `vpiByteVar`、`shortint` は `vpiShortIntVar`、`int` は `vpiIntVar`、`longint` は `vpiLongIntVar`、`integer` は `vpiIntegerVar`、`time` は `vpiTimeVar`、`real` と `realtime` は `vpiRealVar`、`shortreal` は `vpiShortRealVar`、列挙は `vpiEnumVar` です。packed 構造体、packed 共用体、2 次元以上の packed 配列は、メンバーと次元が反映される（P5 の範囲外）まで、格納されているベクトルの型、`vpiLogicVar`（2 状態なら `vpiBitVar`）のままです。タスクと関数の引数も同じ規則に従います。`shortreal` の変数はまだ反映されず、`shortreal` の引数は、このスライスの前と同じく設計のコンパイル時に拒否されます。それらの反映は P5 の範囲外で、終了記録に挙げます。ネットはデータ型にかかわらず `vpiNet` です。`vpiScalar`、`vpiVector`、`vpiSize`、`vpiSigned` の意味は変わりません。
 
 **配列とその要素。** 変数の unpacked 配列は型 `vpiArrayVar`（`vpiRegArray` と同じ番号）を、ネットの unpacked 配列は `vpiNetArray` を持ちます（36.12.1、C.4.3）。`vpiMemory` は関係としてだけ残ります。`vpi_handle_by_index` や反復から得た要素は、要素型の変数の型（上記）か `vpiNet` を持ちます。`vpiMemoryWord` は関係としてだけ残ります。
 
 **範囲。** `vpi_iterate(vpiRange, object)` は、ベクトルの packed 次元の範囲、または配列の unpacked 次元の範囲を左から、型 `vpiRange` のオブジェクトとして返します。`vpi_handle(vpiLeftRange, range)` と `vpi_handle(vpiRightRange, range)` はその境界を定数として、`vpi_get(vpiSize, range)` は添字の数を返します。スカラーには範囲がなく、呼び出しはエラーなしに NULL を返します。オブジェクト自身への `vpiLeftRange` と `vpiRightRange` の意味は変わりません。
 
-**反復。** `vpi_iterate(relation, parent)` は、親の種類と関係の組を一つの表で引き、その行が示すオブジェクトを反映の行の順に返します。表にない組は理由とともに失敗し、表にあって返すものがない組はエラーなしに NULL を返します。スコープとは、モジュールのインスタンス、generate スコープ、名前付きの `begin` と `fork` のブロック、タスク、関数のことです。表は次のとおりです。
+**反復。** `vpi_iterate(relation, parent)` は、親の種類と関係の組を一つの表で引き、その行が示すオブジェクトを反映の行の順に返します。表にない組は理由とともに失敗し、表にあって返すものがない組はエラーなしに NULL を返します。スコープとは、モジュールのインスタンス、generate スコープ、名前付きの `begin` と `fork` のブロック、タスク、関数のことです。タスクと関数は、設計がそれを呼び、かつ波形のスコープと同じく（WAVEFORM.md 2）静的変数を持つか、登録されたシステムタスク・関数の呼び出しを含むときに反映の行を持ちます。kirimasim は呼ばれるサブルーチンだけを lowering し、そのような行のないものはどの関係も返しません。宣言されたすべてのサブルーチンの反映は P5 の範囲外で、終了記録に挙げます。表は次のとおりです。
 
 | 親 | 関係 | 返すもの |
 | --- | --- | --- |

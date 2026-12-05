@@ -1073,7 +1073,7 @@ DPI シグネチャの大文字の方向 `I`、`O`、`M` は、順に open array
 
 リフレクションの対象になる値パラメータは、名前を持つ foreign object 行に、エラボレーション後の定数 ID と localparam フラグを記録します。ストレージスロットとスコープ種別は持ちません。この 2 フィールドを省いた従来の形式 1 の行は、従来の意味で読み取ります。
 
-変数の名前を持つ foreign object 行と foreign argument 行は、変数の宣言した型を `logic`、`bit`、`byte`、`shortint`、`int`、`longint`、`integer`、`time`、`real`、`shortreal`、`enum` のいずれかとして持てます（VPI_SPEC「オブジェクトと反復」）。テキスト形式は形の後に `var <型>` と書きます。検証器は、`real` と `shortreal` が実数のスロット型に、その他が整数のスロット型に伴うこと、`byte`、`shortint`、`int`、`longint`、`integer`、`time` の幅がそれぞれ 8、16、32、64、32、64 であることを確かめます。このフィールドを持たない行は従来の意味を保ちます。
+変数の名前を持つ foreign object 行と foreign argument 行は、変数の宣言した型を `logic`、`bit`、`byte`、`shortint`、`int`、`longint`、`integer`、`time`、`real`、`shortreal`、`enum` のいずれかとして持てます（VPI_SPEC「オブジェクトと反復」）。テキスト形式は形の後に `var <型>` と書きます。検証器は、`real` と `shortreal` が実数のスロット型に、その他が整数のスロット型（`logic`、`integer`、`time` は 4 状態、`bit`、`byte`、`shortint`、`int`、`longint` は 2 状態）に伴うこと、`byte`、`shortint`、`int`、`longint`、`integer`、`time` の幅がそれぞれ 8、16、32、64、32、64 であることを確かめます。このフィールドを持たない行は従来の意味を保ちます。
 
 `$dpi.call` のシグネチャの先頭の `T` は import した SV タスクを示します。SIR の結果値はなく、C の整数の戻り値はホストが disable の状態として扱います。引数コードと省略可能な宣言スコープは import 関数と共通です。検証器は同じ C リンケージ名を使うタスクと関数のシグネチャを区別します。
 
