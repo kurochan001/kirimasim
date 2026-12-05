@@ -325,12 +325,12 @@ def warned():
 
 
 def unsupported():
-    """(name, source, message): what waits for later steps of M5."""
-    # Step 5: a net with a delay in a network.
-    yield ('switch_delay', 'module top; trireg #(1, 2, 3) a; wire b; tran t(a, b); '
-           "assign b = 1'b1; endmodule\n", 'net with a delay joined by a switch')
-    # A trireg joined through part of a port runs since step 4: it keeps its
-    # own node (gen_net_join_matrix.py, join_inout_trireg).
+    """(name, source, message): what waits for later steps of M5. None is
+    left: a trireg joined through part of a port runs since step 4, as it
+    keeps its own node (gen_net_join_matrix.py, join_inout_trireg), and a
+    trireg with a delay joined by a switch since step 5
+    (gen_net_delay_matrix.py)."""
+    return iter(())
 
 
 def cases():

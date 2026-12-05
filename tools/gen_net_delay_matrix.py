@@ -308,14 +308,10 @@ def hand():
 
 
 def unsupported():
-    """(name, source, message): nets joined both ways stay for P6 M5, and
-    a net of an unpacked type with a delay is not supported."""
-    yield ('switch', 'module top; wire #5 n; wire m; tran t(n, m); endmodule\n',
-           'net with a delay joined by a switch')
-    yield ('alias', 'module top; wire #5 n; wire m; alias n = m; endmodule\n',
-           'an alias of a net with a delay')
-    yield ('inout_port', 'module io(inout wire p); endmodule\n'
-           'module top; wire #5 n; io u(n); endmodule\n', 'inout port of a net with a delay')
+    """(name, source, message): a net of an unpacked type with a delay is
+    not supported, nor drivers that meet a net with a delay through a
+    directed port. Nets with a delay joined by a switch, an alias or an
+    inout connection run since P6 M5 step 5 (network_design())."""
     yield ('unpacked', "module top; wire #5 n [0:1]; assign n[0] = 1'b1; endmodule\n",
            'net of an unpacked type with a delay')
     # Drivers that meet through a port resolve on one net with their own
