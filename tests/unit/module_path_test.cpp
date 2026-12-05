@@ -679,7 +679,9 @@ TEST(ModulePathConditions, InvalidGroupsAndEvaluatorsLeaveRegistrationRetryable)
             case 1: evaluator.count = 0; break;
             case 2: paths[0].condition = 2; break;
             case 3: paths[0].group = k::kNoModulePathCondition; break;
-            case 4: paths[0].edge = k::ModulePathEdge::Pos; break;
+            // A conditional path may be edge-sensitive (30.4.4.3); the
+            // fallback may not (30.4.4.4).
+            case 4: paths[1].edge = k::ModulePathEdge::Pos; break;
             case 5: paths[1].group = 1; break;
             case 6: paths[1].condition = 0; break;
             case 7: paths.push_back(paths[1]); break;

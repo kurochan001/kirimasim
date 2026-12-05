@@ -145,7 +145,9 @@ TEST(ModulePathSir, MalformedOwnershipAndBindingsFailBeforeAllocatingRuntimeSlot
             case 10: p.functionalOwner = s::ProcessId{9}; break;
             case 11: p.functionalOwner = s::ProcessId{2}; break;
             case 12: p.instance = s::InstanceId{9}; break;
-            case 13: p.edge = s::Edge::Both; break;
+            // `edge` (Both) is legal on a path (30.4.3); a value outside the
+            // enumeration is not.
+            case 13: p.edge = static_cast<s::Edge>(4); break;
             case 14: p.loc = {}; break;
             case 15: m.d.modulePaths.push_back(p); break;
             case 16: m.d.strengthOrigins.push_back(m.d.strengthOrigins[0]); break;
@@ -254,7 +256,9 @@ TEST(ModulePathSirConditions, MalformedEvaluatorAndGroupMetadataFailsBeforeRunti
                 break;
             case 12: condition.blocks[0].instrs[0].operands[0] = O::frame(s::FrameVarId{0}); break;
             case 13: path.group = UINT32_MAX; break;
-            case 14: path.edge = s::Edge::Pos; break;
+            // A conditional path may be edge-sensitive (30.4.4.3); the
+            // fallback may not (30.4.4.4).
+            case 14: d.modulePaths[1].edge = s::Edge::Pos; break;
             case 15: d.modulePaths[1].group = 18; break;
             case 16: d.modulePaths[1].condition = s::SubroutineId{0}; break;
             case 17: d.modulePaths.push_back(d.modulePaths[1]); break;

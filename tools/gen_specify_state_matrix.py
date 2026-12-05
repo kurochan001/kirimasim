@@ -148,8 +148,9 @@ endmodule
 
 def rejections():
     common = 'module top;logic a=0,b=0;wire q;cell_under_test u(a,b,q);endmodule\n'
+    # A conditional edge-sensitive path is legal (30.4.4.3) and runs from P6
+    # M1a (approved 2026-12-05); gen_specify_edge_matrix.py covers it.
     for name, path, declarations, reason in (
-        ('edge', 'if(b)(posedge a=>(q:a))=3;', '', 'edge-sensitive state-dependent specify path'),
         ('runtime_select', 'if(bits[b])(a=>q)=3;', 'wire [1:0] bits={a,b};',
          'runtime selection in a specify condition'),
         ('foreign', 'if(top.flag)(a=>q)=3;', '',
