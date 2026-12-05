@@ -266,7 +266,7 @@ The presence, number and order of evaluations of expressions with side effects a
 | J5 | Specializations of parameterized classes follow slang, and each has static properties of its own. Their initializers run in the `static-init` of the scope that declares the generic class: those of the specializations that exist when the scope's declarations are lowered at the class's declaration, in the order of the specializations' names; those of later specializations after the scope's other initializers, in rounds, each in name order. When two printed specialization names use the same parameter aliases, break the tie by their hierarchical paths with the actual type arguments expanded | — | 8.25, 6.21 | P5 | approved 2026-12-02 (SIR_SPEC.md 4.2, 7.1; [proposal](../notes/p5-generic-class-statics-proposal.md)) |
 | J6 | `weak_reference` becomes null after marking if its object did not survive | — | the clause is not confirmed | P5 | later (P5; RUNTIME_ABI.md 6) |
 | J7 | Conversion between strings and integers as the standard says | — | 6.16 | P1 | in force (VALUE_SEMANTICS.md 7.4, 7.6) |
-| J7 | Writing a string through VPI honours the delay mode | — | 6.16, 38 | P5 | later (P5) |
+| J7 | Writing a string through VPI honours the delay mode | — | 6.16, 38 | P5 | in force (VPI_SPEC.md, "Values, delay modes and scheduled events") |
 | J8 | An associative array indexed by a class orders its keys by the order in which their objects were created (the identity of `object.id`), with null first | — | 7.8.3 | P5 | approved 2026-12-02 (SIR_SPEC.md 5.8; [proposal](../notes/p5-associative-class-handles-proposal.md)) |
 | J9 | For a class-indexed associative array that changes size during `foreach`, continue with the least currently present key greater than the last visited key, in J8 order | — | 12.7.3, 7.8.3 | P5 | SIR_SPEC.md 5.8 |
 
@@ -317,7 +317,7 @@ The same seed gives the same result, across versions too. Only `$random` and `$d
 | ID | Handling | Diagnostics and options | Clause | Phase | Status |
 | --- | --- | --- | --- | --- | --- |
 | M1 | `cbReadWriteSynch` is called in Post-NBA, and writes there make the active side run again; `cbReadOnlySynch` allows no writes | — | 4.10, 38 | P5 | in force (SCHEDULER_SPEC.md 17.2, 2.2; VPI_SPEC.md) |
-| M2 | Delay modes of `vpi_put_value` | — | 38 | P5 | later (P5) |
+| M2 | Delay modes of `vpi_put_value` | — | 38 | P5 | in force (VPI_SPEC.md, "Values, delay modes and scheduled events") |
 | M3 | A value-change callback made by a write inside a callback is called before the write returns, as the P1 VPI contract specifies; a time callback registered inside a callback waits for its region (amended 2026-12-05: the row said queued until the present callback returns) | — | 38 | P5 | in force (VPI_SPEC.md, "Time callbacks in every region") |
 | M4 | Calling an export or `svGetScope` from an import that is not `context` is a run-time error; `pure` calls are not left out | `kirima-dpi-not-context` | 35.5.3, Annex H | P1 | approved 2026-10-19 (with DPI-C import, M7) |
 | M5 | A timed DPI task export suspends its calling process on supported fiber targets. A call requiring suspension on another target reports a run-time error at the import site. | `kirima-dpi-task-wait` | 35.8–35.9 | P5 | Approved 2026-12-04. See RUNTIME_ABI 9.6. |
