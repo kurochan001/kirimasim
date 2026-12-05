@@ -78,7 +78,11 @@ def cases():
                      'reentry calls=2 errors=0 now=0\n'+op(6,'0'*width))
         yield record(f'ignored_time_{width}',source+'initial begin #1;$net_ignored_time(n);end endmodule\n',
                      'time mode=1 error=0 now=1\ntime mode=5 error=0 now=0\ntime mode=6 error=0 now=0\n')
-        for flag in (1,5,6):
+        # A deposit on a bit of a writable net is taken; force and release
+        # of a bit stay refused (VPI_SPEC.md, "Bits of a net").
+        yield record(f'index_deposit_{width}',source+'initial begin #1;$net_index(n,0,1);end endmodule\n',
+                     'indexed error=0 now=1\n')
+        for flag in (5,6):
             yield record(f'index_rejection_{width}_{flag}',source+f'initial begin #1;$net_index(n,0,{flag});end endmodule\n',
                          'indexed error=3 now=0\n',category='expected-api-rejection')
         for flag in (2,3,4,999):
