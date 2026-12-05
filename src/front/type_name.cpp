@@ -286,6 +286,11 @@ std::string Lowerer::typeName(const ast::Type& type, slang::SourceLocation sl) {
                 return "$unit::" + name;
             return name;
         }
+        case ast::SymbolKind::VirtualInterfaceType:
+            // g) A virtual interface type: `virtual`, then the interface, its
+            // parameter values and the modport as slang writes them
+            // (SYSTEM_TASKS.md 8).
+            return "virtual " + t.toString();
         default: unsupported(sl, "$typename of type '" + type.toString() + "'");
     }
 }

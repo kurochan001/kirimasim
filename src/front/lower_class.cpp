@@ -106,8 +106,6 @@ sir::ClassId Lowerer::classOf(const ast::Type& type) {
             // events and structures with event members stay unsupported.
             if (hasEventLeaves(element) && !(element.getCanonicalType().isEvent() && dims.empty()))
                 unsupported(property.location, "managed event class property");
-            if (element.isVirtualInterface())
-                unsupported(property.location, "virtual interface class property");
             std::vector<ContainerLevel> levels;
             if (const auto* record = structContainer(property.getType(), &levels)) {
                 // A container of structures: one member container per leaf

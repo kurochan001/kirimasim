@@ -32,11 +32,16 @@
 - VPI の値と遅延モード：`vpiInertialDelay`、`vpiTransportDelay`、`vpiPureTransportDelay` での `vpi_put_value` は、IEEE 1800-2023 38.34 のとおりに待っている書き込みを取り除き、`vpiReturnEvent` を付けると `vpiSchedEvent` のハンドルを返します。そのハンドルには `vpiScheduled`、`vpiCancelEvent`、`vpi_release_handle` が使えます。`vpiTimeVal` は 64 ビットまでの整数のオブジェクトを読み書きし、`vpiStrengthVal` はネットの各ビットの強度を読みます。スカラーのネットへの `vpiStrengthVal` の `cbValueChange` は、強度が変わるたびに呼ばれます。`vpi_handle_by_index` から得た書き込み可能なネットのビット選択は、遅延の有無にかかわらずデポジットを受け付けます。117 通りの行列が確かめます（VPI_SPEC、P5.6 スライス 2）。
 - VPI のオブジェクトと反復：変数は宣言されたデータ型の型（`vpiIntVar`、`vpiBitVar`、`vpiLogicVar`、`vpiTimeVar`、`vpiEnumVar` ほか IEEE 1800-2023 Annex M の型）を持ち、アンパック配列は `vpiArrayVar` か `vpiNetArray` です。`vpiObjTypeVal` は `int` を `vpiIntVal`、`time` を `vpiTimeVal` で読みます。`vpi_iterate` は一つの表に従い、スコープのスコープ、ネット、型ごとの変数、配列、メモリ、パラメータ、ベクタのビットと範囲、配列の範囲と要素、最上位のインスタンスを返します。`vpiRange` のオブジェクトは境界と大きさを返します。kirimasim は `sv_vpi_user.h` を同梱します。システムタスクの引数を含め、10 個の設計と 204 回の呼び出しの行列が確かめます（VPI_SPEC、P5.6 スライス 3）。
 - 8 ビットまでの整数と列挙型のクラスのプロパティの `randc`：各回は、その周期でまだ取っていない値のうち制約が許すものから一様に選び、残りがなければ新しい周期を始めます（18.4.2、RANDOMIZE_SPEC）。
+- 仮想インタフェース：クラスプロパティ（`uvm_config_db#(virtual bus_if)` のようなクラスの型パラメータを含む）、配列、キュー、連想配列、引数の中のハンドル、modport を選んだハンドル、整数、実数、文字列、イベントの型のメンバ、代入内遅延のあるものもないものもノンブロッキング代入、インタフェースのタスクと関数の呼び出し、名前付きイベントの待ちとトリガ。各アクセスは、それが始まる時にハンドルが持つインスタンスを使います。`$typename` は型を modport まで含めて `virtual bus_if#(...)` と名付けます。276 の設計の行列で確かめています（IEEE 1800-2023 25.9、SIR_SPEC 3.2.3、P5.4 のスライス 1）。
 
 ### 変更
 
 - VPI：タイムスロットの読み出し専用の部分での設計のオブジェクトへの `vpi_put_value` は、`vpi_chk_error` が返す理由とともに失敗し、実行は続くようになりました。これまでは実行時エラーで実行を終えていました（VPI_SPEC、UNSPECIFIED_BEHAVIOR A13）。
 - 名前付きの制約ブロックの `solve ... before` は、そのブロックが有効な間だけ、その場の制約のものはその呼び出しにだけ効きます。循環する順序はエラーです。slang の `constraint-solve-cycle` の診断は既定でエラーになり、オブジェクトの有効な制約とその場の制約で初めてできる循環は、値も乱数の消費も確定する前の、呼び出しでの設計のエラーです（18.5.9、18.9、RANDOMIZE_SPEC）。
+
+### 修正
+
+- 仮想インタフェースを通すインタフェースのタスクや関数の呼び出しが、何も駆動しないインタフェースの写しに対して動き、誤った値を返すか、いつまでも待っていました。ハンドルが持つインスタンスに対して動くようにしました（25.9）。
 
 ## [0.4.1] - 2026-12-04
 

@@ -1,0 +1,7 @@
+virtual px#(W=12)
+virtual px#(W=4)
+virtual px#(W=4).m
+same 1
+other 0
+modport 0
+virtual px#(W=4)

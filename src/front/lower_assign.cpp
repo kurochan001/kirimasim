@@ -308,7 +308,6 @@ Val Lowerer::lowerDelayedAssignment(const ast::AssignmentExpression& a) {
     lowerTiming(t);
     const Val later = emit(Op::Fload, v.type, {Operand::frame(f)}, sl);
     const auto target = placeOf(a.left(), sl);
-    if (target.virtualMember) unsupported(sl, "deferred update through a virtual interface");
     storePlace(target, later, false, sl);
     return later;
 }

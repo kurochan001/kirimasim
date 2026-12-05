@@ -29,6 +29,8 @@ bool supported(const sir::Design& d, sir::Type type, std::size_t before) {
     if (type.object != sir::kNone) return false;
     if (sir::isContainer(type))
         return type.detail.index() < before && sir::containerValueType(d, type.detail) == type;
+    if (type.kind == sir::TypeKind::VirtualInterface)
+        return type.detail.index() < d.interfaces.size();
     return type.detail == sir::kNone &&
            (type.kind == sir::TypeKind::String || type.kind == sir::TypeKind::Chandle ||
             type.kind == sir::TypeKind::Real || type.kind == sir::TypeKind::ShortReal ||

@@ -32,11 +32,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - VPI values and delay modes: `vpi_put_value` with `vpiInertialDelay`, `vpiTransportDelay` and `vpiPureTransportDelay` removes pending writes as IEEE 1800-2023 38.34 says, and with `vpiReturnEvent` returns a `vpiSchedEvent` handle that `vpiScheduled`, `vpiCancelEvent` and `vpi_release_handle` work on. `vpiTimeVal` reads and writes integral objects of up to 64 bits, `vpiStrengthVal` reads the strength of each bit of a net, and a `cbValueChange` with `vpiStrengthVal` on a scalar net is called on every change of strength. A bit-select of a writable net from `vpi_handle_by_index` takes a deposit, with or without a delay. A 117-case matrix checks them (VPI_SPEC, P5.6 slice 2).
 - VPI objects and iteration: a variable has the type of its declared data type (`vpiIntVar`, `vpiBitVar`, `vpiLogicVar`, `vpiTimeVar`, `vpiEnumVar` and the others of IEEE 1800-2023 Annex M), an unpacked array is `vpiArrayVar` or `vpiNetArray`, and `vpiObjTypeVal` reads `int` as `vpiIntVal` and `time` as `vpiTimeVal`. `vpi_iterate` follows one table: the scopes, nets, variables of each type, arrays, memories and parameters of a scope, the bits and ranges of a vector, the ranges and elements of an array, and the top-level instances; `vpiRange` objects give their bounds and size. kirimasim ships `sv_vpi_user.h`. A matrix of 10 designs and 204 calls checks them, with the arguments of system tasks (VPI_SPEC, P5.6 slice 3).
 - `randc` on integral and enumerated class properties of up to 8 bits: each draw chooses uniformly among the values the cycle has not yet taken that the constraints allow, and a new cycle begins when none is left (18.4.2, RANDOMIZE_SPEC).
+- Virtual interfaces: handles in class properties (including a class's type parameter, as in `uvm_config_db#(virtual bus_if)`), in arrays, queues and associative arrays, and in arguments; handles that select a modport; members of any integral, real, string or event type; nonblocking assignments with or without an intra-assignment delay; calls of the interface's tasks and functions; waits on and triggers of its named events. Each access uses the instance that the handle holds when it starts, and `$typename` names the type as `virtual bus_if#(...)` with its modport. A matrix of 276 designs checks them (IEEE 1800-2023 25.9; SIR_SPEC 3.2.3; P5.4 slice 1).
 
 ### Changed
 
 - VPI: `vpi_put_value` on an object of the design in the read-only part of a time slot now fails with a reason that `vpi_chk_error` gives, and the run goes on; it used to end the run with a run-time error (VPI_SPEC, UNSPECIFIED_BEHAVIOR A13).
 - A `solve ... before` pair in a named constraint block applies only while that block is active, and an inline pair only to its call. A circular ordering is an error: slang's `constraint-solve-cycle` diagnostic is an error by default, and a cycle first formed by the object's active and inline constraints is a design error at the call, before any value or random draw is committed (18.5.9, 18.9, RANDOMIZE_SPEC).
+
+### Fixed
+
+- A call of an interface's task or function through a virtual interface ran against a copy of the interface that nothing drove, so it returned a wrong value or waited forever; it now goes to the instance the handle holds (25.9).
 
 ## [0.4.1] - 2026-12-04
 

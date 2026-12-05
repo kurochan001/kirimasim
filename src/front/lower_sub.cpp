@@ -831,7 +831,14 @@ Val Lowerer::lowerEventCopy(const ast::Expression& e) {
 Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
                          std::optional<sir::ClassId> construction, bool baseConstruction) {
     const slang::SourceLocation sl = call.sourceRange.start();
-    const auto& sym = *std::get<0>(call.subroutine);
+    // A call through a virtual interface goes to the subroutine of the
+    // instance the handle holds (25.9; SIR_SPEC.md 3.2.3): slang binds the
+    // one of the interface's type, which belongs to no instance.
+    const auto* const callee = std::exchange(interfaceCallee_, nullptr);
+    if (callee == nullptr && !construction && call.thisClass() != nullptr &&
+        call.thisClass()->type->isVirtualInterface())
+        return lowerInterfaceCall(call, retTo);
+    const auto& sym = callee != nullptr ? *callee : *std::get<0>(call.subroutine);
     if (sym.flags.has(ast::MethodFlags::DPIImport)) {
         if (auto signature = dpiSignature(sym); !signature.empty())
             return lowerDpiCall(call, sym, std::move(signature));
@@ -896,7 +903,7 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
     std::optional<Val> receiver;
     if (method)
         receiver = call.thisClass() ? lowerClassReference(*call.thisClass()) : classReceiver(sl);
-    else if (!construction && call.thisClass())
+    else if (!construction && call.thisClass() && callee == nullptr)
         static_cast<void>(lowerClassReference(*call.thisClass()));
     const bool pure = method && sym.flags.has(ast::MethodFlags::Pure);
     std::optional<sir::Subroutine> interfaceSignature;

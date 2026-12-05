@@ -451,8 +451,12 @@ Val Lowerer::loadPlace(const Place& p, slang::SourceLocation sl) {
 
 void Lowerer::storePlace(const Place& p, const Val& v, bool nonblocking, slang::SourceLocation sl,
                          std::optional<Val> delay, EventNbaCapture* event) {
-    if (p.virtualMember && (nonblocking || delay || event))
-        unsupported(sl, "deferred update through a virtual interface");
+    if (p.virtualMember && (nonblocking || delay || event)) {
+        if (event != nullptr || !p.virtualHandle)
+            unsupported(sl, "event-controlled update through a virtual interface");
+        storeVirtual(p, v, nonblocking, sl, std::move(delay));
+        return;
+    }
     if (p.home == Place::Home::Object) {
         if (!p.receiver) throw std::logic_error("missing class receiver in lowering");
         if (nonblocking || delay || event)

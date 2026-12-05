@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 The kirimasim Authors
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+"""Run the virtual interface matrix on the native tier and from saved SIR.
+
+tools/gen_vif_matrix.py writes one suite test per cell with its expected
+output, and the suite runs each on the VM from source. This runs every
+fourth cell, and every cell of the handle changed while the access is
+pending, on the native tier and from saved SIR, and compares the output
+with the same expected file (P5.4 slice 1; SIR_SPEC 3.2.3)."""
+import argparse
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SUITE = ROOT / "tests/suite/hier"
+
+
+def output(command, cwd):
+    run = subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=300)
+    if run.returncode != 0:
+        return None, f"exit {run.returncode}: {run.stderr.strip()[-400:]}"
+    lines = [line for line in run.stdout.splitlines()
+             if not line.startswith("kirimasim:") and "$finish" not in line]
+    return "\n".join(lines) + "\n", None
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--kirimasim", required=True)
+    args = parser.parse_args()
+    sources = sorted(SUITE.glob("vif_*.sv"))
+    chosen = [s for i, s in enumerate(sources) if i % 4 == 0 or s.stem.endswith("_switch")]
+    failures = 0
+    with tempfile.TemporaryDirectory() as work:
+        cache = Path(work) / "cache"
+        for source in chosen:
+            want = source.with_suffix(".expected").read_text()
+            saved = Path(work) / f"{source.stem}.sir"
+            dump = subprocess.run([args.kirimasim, "--dump-sir=1", str(source)], cwd=work,
+                                  capture_output=True, timeout=120)
+            if dump.returncode != 0:
+                print(f"{source.stem}: SIR dump exited {dump.returncode}")
+                failures += 1
+                continue
+            saved.write_bytes(dump.stdout)
+            modes = (("native", [args.kirimasim, "--tier=native", f"--cache-dir={cache}",
+                                 str(source)]),
+                     ("saved SIR", [args.kirimasim, f"--load-sir={saved}"]))
+            for mode, command in modes:
+                got, error = output(command, work)
+                if error or got != want:
+                    print(f"{source.stem} ({mode}): {error or repr(got)}")
+                    failures += 1
+    print(f"{len(chosen)} of {len(sources)} cells, {failures} mismatches")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

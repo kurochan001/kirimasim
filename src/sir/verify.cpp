@@ -533,8 +533,14 @@ private:
                     error("virtual interface", "invalid or duplicate concrete instance");
             std::set<std::string> members;
             for (const auto& m : iface.members) {
-                if (!isIntegral(m.type) || m.type.width == 0 || m.name.empty() ||
-                    !members.insert(m.name).second || m.slots.size() != iface.instances.size()) {
+                // Members of the types a static reference supports in one
+                // slot (SIR_SPEC.md 3.2.3).
+                const bool shape =
+                    (isIntegral(m.type) && m.type.width != 0) || m.type.kind == TypeKind::Real ||
+                    m.type.kind == TypeKind::ShortReal || m.type.kind == TypeKind::String ||
+                    m.type.kind == TypeKind::Event;
+                if (!shape || m.name.empty() || !members.insert(m.name).second ||
+                    m.slots.size() != iface.instances.size()) {
                     error("virtual interface", "invalid member shape");
                     continue;
                 }
@@ -613,6 +619,8 @@ private:
                 case TypeEntryKind::Assoc: {
                     if (t.keyParts.empty() ||
                         (!isIntegral(t.value) && !isString(t.value) && !isClass(t.value) &&
+                         !(t.value.kind == TypeKind::VirtualInterface &&
+                           t.value.detail.index() < d_.interfaces.size()) &&
                          !(isContainer(t.value) && t.value.detail.index() < i))) {
                         error(where, "invalid associative key or element type");
                         break;
@@ -665,7 +673,9 @@ private:
                     const Type e = t.value;
                     const bool scalar = (isIntegral(e) && e.width != 0) || isReal(e) ||
                                         e.kind == TypeKind::String || e.kind == TypeKind::Chandle ||
-                                        isClass(e);
+                                        isClass(e) ||
+                                        (e.kind == TypeKind::VirtualInterface &&
+                                         e.detail.index() < d_.interfaces.size());
                     if ((!scalar && !containerElement(e)) || (!isIntegral(e) && e.width != 0))
                         error(where, "container element must be an implemented value type");
                     if (isContainer(e) && e.detail.index() >= i)

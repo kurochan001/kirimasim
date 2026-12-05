@@ -30,7 +30,11 @@ Result<kernel::ActivationField> fieldOf(const sir::FrameVar& row) {
             case sir::TypeKind::Real: field.kind = kernel::ActivationKind::Real; break;
             case sir::TypeKind::ShortReal: field.kind = kernel::ActivationKind::ShortReal; break;
             case sir::TypeKind::String: field.kind = kernel::ActivationKind::String; break;
-            case sir::TypeKind::Chandle: field.kind = kernel::ActivationKind::Chandle; break;
+            // A virtual interface handle is an untraced identity, as a chandle is.
+            case sir::TypeKind::Chandle:
+            case sir::TypeKind::VirtualInterface:
+                field.kind = kernel::ActivationKind::Chandle;
+                break;
             case sir::TypeKind::Class:
                 if (row.type.width != 0 || row.type.detail != sir::kNone ||
                     row.type.object == sir::kNone || row.type.readOnlyRef)

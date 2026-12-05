@@ -37,6 +37,8 @@ bool valueType(const Design& d, Type type) {
     if (isClass(type)) return type.detail == kNone && type.object.index() < d.classes.size();
     if (type.object != kNone) return false;
     if (isContainer(type)) return containerValueType(d, type.detail) == type;
+    // A virtual interface handle is a plain identity, as in a slot (3.2.3).
+    if (type.kind == TypeKind::VirtualInterface) return type.detail.index() < d.interfaces.size();
     if (type.detail != kNone) return false;
     return type.kind == TypeKind::Real || type.kind == TypeKind::ShortReal ||
            type.kind == TypeKind::String || type.kind == TypeKind::Event ||

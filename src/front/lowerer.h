@@ -670,6 +670,10 @@ public:
         std::optional<Val> receiver;        ///< Heap: captured container-variable binding.
         sir::Type container;                ///< Heap: the container descriptor.
         bool virtualMember = false;
+        /// A member through a virtual interface: the handle, and the
+        /// member's slot in each instance it may hold (identity, slot).
+        std::optional<Val> virtualHandle;
+        std::vector<std::pair<std::uint64_t, sir::SlotId>> virtualSlots;
         sir::Type heapElement;  ///< Heap: original value before a packed select.
         /// The frame variable, or ref argument, that an Element or Bits
         /// place of home Frame or Ref lives in.
@@ -677,6 +681,18 @@ public:
     };
     Place interfaceMember(const ast::MemberAccessExpression& member, bool writable,
                           slang::SourceLocation sl);
+    /// Branch on a virtual interface handle over the instances bound to its
+    /// type: `each(identity, instance)` runs in the branch of each one, and
+    /// a null handle (or one of no instance) is the fatal error of 25.9.
+    template <typename Each>
+    void dispatchInterface(const Val& handle, slang::SourceLocation sl, Each&& each);
+    /// A deferred update through a virtual interface: the static update of
+    /// the instance the handle holds now (SIR_SPEC.md 3.2.3).
+    void storeVirtual(const Place& p, const Val& v, bool nonblocking, slang::SourceLocation sl,
+                      std::optional<Val> delay);
+    /// Set while lowering the call of one instance's subroutine in place of
+    /// the symbol that slang bound (lowerInterfaceCall).
+    const ast::SubroutineSymbol* interfaceCallee_ = nullptr;
     std::optional<Place> classPlace(const ast::Expression& expression, slang::SourceLocation sl);
     Place placeOf(const ast::Expression& lhs, slang::SourceLocation sl);
     Val referencePlace(const Place& place, bool isConst, slang::SourceLocation sl);
@@ -1109,6 +1125,8 @@ public:
     /// unpacked structure or array type, made now.
     Storage tempStorage(const ast::Type& t, slang::SourceLocation sl);
     /// The call itself; `ret` receives an aggregate return value.
+    /// A call of an interface's task or function through a handle.
+    Val lowerInterfaceCall(const ast::CallExpression& call, const Storage* retTo);
     Val lowerCallTo(const ast::CallExpression& call, const Storage* ret,
                     std::optional<sir::ClassId> construction = {}, bool baseConstruction = false);
     /// A statement of a function that schedules work to run after the

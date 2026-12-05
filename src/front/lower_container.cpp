@@ -50,7 +50,8 @@ Type Lowerer::associativeType(const ast::Type& type, slang::SourceLocation sl) {
 Type Lowerer::associativeRow(const ast::Type& index, Type element, slang::SourceLocation sl) {
     const auto& key = index.getCanonicalType();
     if (!sir::isIntegral(element) && element.kind != sir::TypeKind::String &&
-        !sir::isClass(element) && !sir::isContainer(element))
+        element.kind != sir::TypeKind::VirtualInterface && !sir::isClass(element) &&
+        !sir::isContainer(element))
         unsupported(sl, "associative element of this type");
     if (key.isClass()) {
         // A class key has one part, the handle, and no pattern layout: its
@@ -127,7 +128,8 @@ Type Lowerer::containerType(const ast::Type& type, slang::SourceLocation sl) {
         value = typeOf(element, sl);
     if (!sir::isIntegral(value) && value.kind != sir::TypeKind::Real &&
         value.kind != sir::TypeKind::ShortReal && value.kind != sir::TypeKind::String &&
-        value.kind != sir::TypeKind::Chandle && !sir::isClass(value) && !sir::isContainer(value))
+        value.kind != sir::TypeKind::Chandle && value.kind != sir::TypeKind::VirtualInterface &&
+        !sir::isClass(value) && !sir::isContainer(value))
         unsupported(sl, "dynamic container element of type '" + element.toString() + "'");
     const auto bound = queue ? canonical.as<ast::QueueType>().maxBound : 0;
     const std::uint64_t capacity = bound == 0 ? 0 : std::uint64_t{bound} + 1;

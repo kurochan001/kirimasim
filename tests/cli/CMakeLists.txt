@@ -14,6 +14,11 @@ add_test(NAME cli/sva_operator_counts
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/sva_operator_counts PROPERTIES LABELS Cli TIMEOUT 600)
 
+add_test(NAME cli/vif_matrix_tiers
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vif_matrix_tiers.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/vif_matrix_tiers PROPERTIES LABELS Cli TIMEOUT 900)
+
 add_test(NAME cli/coverage_exclusions
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_coverage_exclusion_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>)
