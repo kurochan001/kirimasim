@@ -94,9 +94,11 @@ StrengthError Scheduler::configureModulePaths(std::span<const ModulePathSpec> pa
                     return StrengthError::InvalidTarget;
                 }
             }
+            // The path's origin is one driver of its node; the drivers
+            // outside the cell are others (P6 M1, O12).
             const auto& node = bank.nodes_[bank.origins_[path.origin].node];
             const auto& component = bank.components_[node.spec.component];
-            if (node.count != 1 || component.count != 1 || component.edgeCount != 0 ||
+            if (component.count != 1 || component.edgeCount != 0 ||
                 (node.spec.kind != NetKind::Wire && node.spec.kind != NetKind::Tri))
                 return StrengthError::InvalidTarget;
             staged.push_back({path, 0, path.edge == ModulePathEdge::Any});

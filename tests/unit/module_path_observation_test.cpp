@@ -186,10 +186,11 @@ endmodule
     EXPECT_EQ(observations.changes,
               (std::vector<std::pair<std::uint64_t, unsigned>>{{24, 1}, {24, 1}}));
     EXPECT_EQ(output.text(), "early 0 We0 0 We0\nlate 1 We1 1 We1\n");
-    // Only the path's destination is on the strength network; the other
-    // nets take VPI writes through held storage (VPI_SPEC.md, held
-    // net-write amendment).
-    EXPECT_EQ(ctx.strengthDrivers().originCount(), 1U);
+    // Only the path's destination and the private net of the drivers inside
+    // its cell (P6 M1, O12) are on the strength network; the other nets take
+    // VPI writes through held storage (VPI_SPEC.md, held net-write
+    // amendment).
+    EXPECT_EQ(ctx.strengthDrivers().originCount(), 2U);
     unsigned qOrigins = 0;
     for (const auto& origin : compiled.design().strengthOrigins)
         if (compiled.design().strengthNodes[origin.node].target.slot ==

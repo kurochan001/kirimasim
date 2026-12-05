@@ -120,12 +120,34 @@ void Lowerer::finishStrengthNets() {
     const auto unknown = sir::unknownAtStart(design_);
     std::map<sir::SlotId, std::uint32_t> firstNode;
     std::uint32_t component = 0;
+    // A module-path relay starts as the drivers inside its cell do, as
+    // prepareStrengthNets found them: a written destination keeps its X
+    // startup until the path first publishes (specify contract 2).
+    std::map<sir::ProcessId, Range> relayStart;
+    std::map<sir::SlotId, Range> relayTargets;
+    for (const auto& [relay, inside] : pathRelays_) {
+        // Devices alone leave the private net at z until they first
+        // evaluate; the destination is still written, so it starts at X.
+        auto start = strengthInitial_.at(inside).front();
+        if (start == Range{}) start = {-6, 6};
+        relayStart[relay] = start;
+        relayTargets[mosOutputs_.at(relay).target.slot] = start;
+    }
     for (const auto& [net, where] : strengthNets_) {
         auto& slot = design_.slot(net);
         slot.flags |= sir::kNeedsStrength;
-        const auto& initial = newlyResolvedStrengthNets_.contains(net)
-                                  ? strengthInitial_.at(net)
-                                  : (strengthInitial_[net] = initialRanges(design_, net, unknown));
+        auto& initial = strengthInitial_[net];
+        if (!newlyResolvedStrengthNets_.contains(net))
+            initial = initialRanges(design_, net, unknown);
+        if (const auto relay = relayTargets.find(net); relay != relayTargets.end()) {
+            // The relay is one more driver of the scalar destination.
+            auto& point = initial.front();
+            if (point == Range{})
+                point = relay->second;
+            else if (relay->second != Range{})
+                point = {std::min(point.lo, relay->second.lo),
+                         std::max(point.hi, relay->second.hi)};
+        }
         firstNode[net] = static_cast<std::uint32_t>(design_.strengthNodes.size());
         for (std::uint32_t e = 0; e < sir::elementCount(slot); ++e)
             for (std::uint32_t bit = 0; bit < slot.type.width; ++bit) {
@@ -201,7 +223,9 @@ void Lowerer::finishStrengthNets() {
         return sir::Operand::strengthOrigin(id);
     };
     for (const auto& [id, output] : mosOutputs_) {
-        const auto root = origin(id, output.target, {}, output.loc);
+        const auto start = relayStart.find(id);
+        const auto root = origin(id, output.target,
+                                 start == relayStart.end() ? Range{} : start->second, output.loc);
         for (auto& block : design_.process(id).blocks)
             for (auto& in : block.instrs)
                 if (in.op == sir::Op::StrengthDrive || in.op == sir::Op::StrengthDriveDelay)

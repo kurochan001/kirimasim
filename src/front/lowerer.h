@@ -1685,6 +1685,9 @@ private:
     std::vector<PassiveConnection> passiveConnections_;
     void lowerPassive(const ast::PrimitiveInstanceSymbol&, const std::string& prefix);
     std::map<sir::ProcessId, MosOutput> mosOutputs_;
+    /// The relays of module-path destinations (P6 M1): each publishes the
+    /// private net of the drivers inside its cell.
+    std::map<sir::ProcessId, sir::SlotId> pathRelays_;
     std::map<sir::SlotId, sir::SourceLoc> strengthNets_;
     std::map<sir::SlotId, sir::ProcessId> netResolvers_;
     std::set<sir::SlotId> newlyResolvedStrengthNets_;

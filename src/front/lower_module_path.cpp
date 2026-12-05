@@ -310,40 +310,122 @@ void Lowerer::prepareModulePaths() {
 }
 
 void Lowerer::checkModulePathDrivers() {
-    for (auto& pending : modulePaths_) {
-        auto& path = pending.row;
-        const auto at = pending.symbol->location;
+    // P6 M1 (UNSPECIFIED_BEHAVIOR.md O12): the drivers of a destination
+    // inside its cell, in the module that declares the paths or its child
+    // instances, drive a private net instead. A relay publishes that net's
+    // resolved value, strengths and all, as one driver of the destination,
+    // and the paths delay that driver. Drivers outside the cell stay on the
+    // destination, undelayed. Deeper cells go first, so that a nested cell's
+    // relay is a driver inside the cell around it.
+    const auto depth = [&](sir::InstanceId id) {
+        std::size_t n = 0;
+        for (auto at = design_.instance(id).parent; at != sir::kNone;
+             at = design_.instance(at).parent)
+            ++n;
+        return n;
+    };
+    std::map<std::tuple<std::size_t, std::uint32_t, std::uint32_t>, std::vector<std::size_t>>
+        groups;
+    for (std::size_t i = 0; i < modulePaths_.size(); ++i) {
+        const auto& row = modulePaths_[i].row;
+        const auto net = sir::physicalSlot(design_, row.destination.slot);
+        groups[{SIZE_MAX - depth(row.instance), row.instance.index(), net.index()}].push_back(i);
+    }
+    for (const auto& [key, members] : groups) {
+        const auto cell = sir::InstanceId{std::get<1>(key)};
+        const auto net = sir::SlotId{std::get<2>(key)};
+        const auto& first = modulePaths_[members.front()];
+        const auto at = first.symbol->location;
+        const auto where = first.row.loc;
         try {
-            std::vector<sir::ProcessId> writers;
-            for (std::uint32_t i = 0; i < design_.processes.size(); ++i) {
-                const auto& p = design_.processes[i];
-                if (p.kind == sir::ProcessKind::Override) continue;
-                if (std::ranges::any_of(p.writes, [&](const auto& w) {
-                        return sir::physicalSlot(design_, w.slot) == path.destination.slot;
-                    }))
-                    writers.push_back(sir::ProcessId{i});
-            }
-            if (writers.size() != 1)
-                unsupported(at,
-                            "specify destination without exactly one ordinary functional driver");
-            const auto writer = writers[0];
-            const auto& process = design_.process(writer);
-            if (process.kind != sir::ProcessKind::Cont || process.instance != path.instance ||
-                process.parent.kind != sir::Owner::Kind::None || netPorts_.contains(writer) ||
-                sides_.contains(writer) || mosOutputs_.contains(writer))
-                unsupported(at,
-                            "specify destination with a nonordinary or external functional driver");
-            for (const auto& block : process.blocks)
-                for (const auto& in : block.instrs)
-                    if (in.op == sir::Op::Udp || in.op == sir::Op::UdpSeq)
-                        unsupported(at, "specify destination with a UDP functional driver");
             if (std::ranges::any_of(passiveConnections_, [&](const auto& edge) {
-                    return edge.first.slot == path.destination.slot ||
-                           edge.second.slot == path.destination.slot;
+                    return edge.first.slot == net || edge.second.slot == net;
                 }))
                 unsupported(at, "specify destination with passive connectivity");
-            path.functionalOwner = writer;
-            strengthNets_.try_emplace(path.destination.slot, path.loc);
+            std::vector<sir::ProcessId> writers;
+            for (std::uint32_t i = 0; i < design_.processes.size(); ++i) {
+                const auto& process = design_.processes[i];
+                if (process.kind == sir::ProcessKind::Override ||
+                    !sir::insideInstance(design_, process.instance, cell) ||
+                    std::ranges::none_of(process.writes, [&](const auto& w) {
+                        return sir::physicalSlot(design_, w.slot) == net;
+                    }))
+                    continue;
+                if (process.kind != sir::ProcessKind::Cont ||
+                    process.parent.kind != sir::Owner::Kind::None ||
+                    netPorts_.contains(sir::ProcessId{i}))
+                    unsupported(at, "specify destination with a port connection or procedure "
+                                    "driving it inside its cell");
+                writers.push_back(sir::ProcessId{i});
+            }
+            std::vector<sir::ProcessId> devices;
+            for (const auto& [id, output] : mosOutputs_)
+                if (output.target.slot == net &&
+                    sir::insideInstance(design_, design_.process(id).instance, cell))
+                    devices.push_back(id);
+            // With no driver inside the cell, the paths have nothing to
+            // delay; they stay out of the design.
+            if (writers.empty() && devices.empty()) {
+                for (const auto i : members)
+                    modulePaths_[i].row.functionalOwner = sir::kNone;
+                continue;
+            }
+            sir::Slot inside;
+            // Unique per cell and net: a nested cell can delay the same net.
+            const auto suffix = std::to_string(net.index());
+            inside.name = design_.instance(cell).scopeName + ".$cell" + suffix;
+            inside.type = design_.slot(net).type;
+            inside.kind = sir::SlotKind::Wire;
+            inside.instance = cell;
+            const auto privateNet = sir::SlotId{static_cast<std::uint32_t>(design_.slots.size())};
+            design_.slots.push_back(std::move(inside));
+            for (const auto id : writers) {
+                auto& process = design_.process(id);
+                for (auto& block : process.blocks)
+                    for (auto& in : block.instrs)
+                        if (sir::writesSlot(in.op) && !in.operands.empty() &&
+                            in.operands[0].kind == sir::Operand::Kind::Slot &&
+                            in.operands[0].asSlot() != sir::kNone &&
+                            sir::physicalSlot(design_, in.operands[0].asSlot()) == net)
+                            in.operands[0].id = privateNet.index();
+                for (auto& w : process.writes)
+                    if (sir::physicalSlot(design_, w.slot) == net) w.slot = privateNet;
+            }
+            // A nested cell's relay is among them: it now publishes inside
+            // this cell.
+            for (const auto id : devices)
+                mosOutputs_.at(id).target.slot = privateNet;
+            const sir::SlotRange bit{privateNet, 0, 1, 0, 1};
+            sir::Process relay;
+            relay.name = design_.instance(cell).scopeName + ".$relay" + suffix;
+            relay.kind = sir::ProcessKind::Cont;
+            relay.instance = cell;
+            relay.loc = where;
+            relay.blocks.resize(1);
+            relay.strengthTriggers.push_back({privateNet, 0, 0, 0, 0});
+            auto& code = relay.blocks[0].instrs;
+            const auto value = sir::TempId{relay.numTemps++};
+            code.push_back({sir::Op::StrengthLoad,
+                            sir::strengthType(1),
+                            value,
+                            {sir::Operand::slot(privateNet, 0, 1)},
+                            where});
+            code.push_back({sir::Op::StrengthDrive,
+                            sir::voidType(),
+                            sir::kNone,
+                            {sir::Operand::strengthOrigin(sir::kNone), sir::Operand::temp(value)},
+                            where});
+            code.push_back({sir::Op::Ret, sir::voidType(), sir::kNone, {}, where});
+            const auto id = sir::ProcessId{static_cast<std::uint32_t>(design_.processes.size())};
+            design_.processes.push_back(std::move(relay));
+            mosOutputs_[id] = {{net, 0, 1, 0, 1}, where};
+            pathRelays_[id] = privateNet;
+            strengthNets_.try_emplace(privateNet, where);
+            strengthNets_.try_emplace(net, where);
+            for (const auto i : members) {
+                modulePaths_[i].row.functional = bit;
+                modulePaths_[i].row.functionalOwner = id;
+            }
         } catch (const Unsupported&) {
             continue;
         }
@@ -356,23 +438,10 @@ void Lowerer::finishModulePaths() {
         auto row = pending.row;
         const auto at = pending.symbol->location;
         try {
-            const auto& writer = design_.process(row.functionalOwner);
-            bool foundFunctional = false;
-            for (const auto& w : writer.writes)
-                if (design_.slot(w.slot).driverOf == row.destination.slot) {
-                    row.functional = {w.slot, 0, 1, 0, 1};
-                    foundFunctional = true;
-                }
-            if (!foundFunctional)
-                unsupported(at, "specify functional contribution without private storage");
-            for (std::uint32_t i = 0; i < design_.strengthOrigins.size(); ++i) {
-                const auto& origin = design_.strengthOrigins[i];
-                if (design_.strengthNodes[origin.node].target == row.destination) {
-                    if (row.origin != sir::kNone)
-                        unsupported(at, "specify destination with multiple physical origins");
+            if (row.functionalOwner == sir::kNone) continue;
+            for (std::uint32_t i = 0; i < design_.strengthOrigins.size(); ++i)
+                if (design_.strengthOrigins[i].owner == row.functionalOwner)
                     row.origin = sir::StrengthOriginId{i};
-                }
-            }
             if (row.origin == sir::kNone)
                 unsupported(at, "specify destination without its original physical origin");
             // Duplicate paths are diagnosed before the typed verifier. A

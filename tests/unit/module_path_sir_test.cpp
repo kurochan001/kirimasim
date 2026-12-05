@@ -24,15 +24,21 @@ struct Model {
     Model() {
         d.sources = {"module_path.sv"};
         d.instances = {{"top", "top", s::kNone}};
+        // P6 M1 (O12): the drivers inside the cell drive the private net
+        // top.$cell1, and the relay @1 publishes it as the path's origin !d0.
         d.slots = {{"top.a", s::u4(1), s::SlotKind::Wire},
                    {"top.q", s::u4(1), s::SlotKind::Wire},
-                   {"top.q.$driver0", s::u4(1), s::SlotKind::Wire}};
-        d.slots[1].flags = s::kNeedsStrength | s::kMultiDriver;
-        d.slots[2].driverOf = s::SlotId{1};
-        d.strengthNodes = {{{s::SlotId{1}, 0, 1, 0, 1}, s::SlotKind::Wire, 0, {-6, 6}, loc}};
-        d.strengthOrigins = {{0, s::ProcessId{1}, {-6, 6}, s::StrengthOriginKind::Process, loc}};
+                   {"top.$cell1", s::u4(1), s::SlotKind::Wire},
+                   {"top.$cell1.$driver0", s::u4(1), s::SlotKind::Wire}};
+        d.slots[1].flags = s::kNeedsStrength;
+        d.slots[2].flags = s::kNeedsStrength | s::kMultiDriver;
+        d.slots[3].driverOf = s::SlotId{2};
+        d.strengthNodes = {{{s::SlotId{1}, 0, 1, 0, 1}, s::SlotKind::Wire, 0, {-6, 6}, loc},
+                           {{s::SlotId{2}, 0, 1, 0, 1}, s::SlotKind::Wire, 1, {-6, 6}, loc}};
+        d.strengthOrigins = {{0, s::ProcessId{1}, {-6, 6}, s::StrengthOriginKind::Process, loc},
+                             {1, s::ProcessId{3}, {-6, 6}, s::StrengthOriginKind::Process, loc}};
         d.constants = {{s::u2(3), {6}}, {s::u4(1), {1}, {0}}};
-        d.processes.resize(3);
+        d.processes.resize(4);
         for (unsigned p = 0; p < d.processes.size(); ++p) {
             auto& process = d.processes[p];
             process.name = "top.p" + std::to_string(p);
@@ -41,7 +47,7 @@ struct Model {
             process.blocks.resize(1);
         }
         auto& writer = d.processes[0];
-        writer.writes = writer.drives = {{s::SlotId{2}}};
+        writer.writes = writer.drives = {{s::SlotId{3}}};
         writer.triggers = {{{s::SlotId{0}}, s::Edge::Any}};
         writer.numTemps = 1;
         writer.blocks[0].instrs = {
@@ -49,16 +55,32 @@ struct Model {
             {s::Op::Store,
              s::voidType(),
              s::kNone,
-             {O::slot(s::SlotId{2}), O::temp(s::TempId{0})},
+             {O::slot(s::SlotId{3}), O::temp(s::TempId{0})},
              loc},
             {s::Op::Ret, s::voidType(), s::kNone, {}, loc}};
-        auto& publisher = d.processes[1];
+        auto& relay = d.processes[1];
+        relay.strengthWrites = {s::StrengthOriginId{0}};
+        relay.strengthTriggers = {{s::SlotId{2}}};
+        relay.numTemps = 1;
+        relay.blocks[0].instrs = {
+            {s::Op::StrengthLoad,
+             s::strengthType(1),
+             s::TempId{0},
+             {O::slot(s::SlotId{2}, 0, 1)},
+             loc},
+            {s::Op::StrengthDrive,
+             s::voidType(),
+             s::kNone,
+             {O::strengthOrigin(s::StrengthOriginId{0}), O::temp(s::TempId{0})},
+             loc},
+            {s::Op::Ret, s::voidType(), s::kNone, {}, loc}};
+        auto& publisher = d.processes[3];
         publisher.netResolver = true;
-        publisher.strengthWrites = {s::StrengthOriginId{0}};
-        publisher.triggers = {{{s::SlotId{2}}, s::Edge::Any}};
+        publisher.strengthWrites = {s::StrengthOriginId{1}};
+        publisher.triggers = {{{s::SlotId{3}}, s::Edge::Any}};
         publisher.numTemps = 2;
         publisher.blocks[0].instrs = {
-            {s::Op::Load, s::u4(1), s::TempId{0}, {O::slot(s::SlotId{2})}, loc},
+            {s::Op::Load, s::u4(1), s::TempId{0}, {O::slot(s::SlotId{3})}, loc},
             {s::Op::StrengthMake,
              s::strengthType(1),
              s::TempId{1},
@@ -67,7 +89,7 @@ struct Model {
             {s::Op::StrengthDrive,
              s::voidType(),
              s::kNone,
-             {O::strengthOrigin(s::StrengthOriginId{0}), O::temp(s::TempId{1})},
+             {O::strengthOrigin(s::StrengthOriginId{1}), O::temp(s::TempId{1})},
              loc},
             {s::Op::Ret, s::voidType(), s::kNone, {}, loc}};
         auto& source = d.processes[2];
@@ -83,7 +105,7 @@ struct Model {
         path.destination = {s::SlotId{1}, 0, 1, 0, 1};
         path.functional = {s::SlotId{2}, 0, 1, 0, 1};
         path.origin = s::StrengthOriginId{0};
-        path.functionalOwner = s::ProcessId{0};
+        path.functionalOwner = s::ProcessId{1};
         path.delays.fill(7);
         path.loc = loc;
         d.modulePaths = {path};
@@ -120,7 +142,8 @@ TEST(ModulePathSir, VerifiedRowsPrintDeterministicallyAndExecuteThroughSharedKer
     const auto result = kirimasim::test::runVerified(m.d, ctx);
     EXPECT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
     EXPECT_EQ(ctx.scheduler().time(), 7U);
-    ASSERT_EQ(ctx.strengthDrivers().originCount(), 1U);
+    // The relay's origin on top.q, and the writer's on the private net.
+    ASSERT_EQ(ctx.strengthDrivers().originCount(), 2U);
     const auto state = ctx.strengthDrivers().origin(0);
     ASSERT_TRUE(state.has_value());
     EXPECT_EQ(state.value_or(k::StrengthOriginState{}).committed, (k::StrengthRange{6, 6}));
@@ -152,7 +175,7 @@ TEST(ModulePathSir, MalformedOwnershipAndBindingsFailBeforeAllocatingRuntimeSlot
             case 15: m.d.modulePaths.push_back(p); break;
             case 16: m.d.strengthOrigins.push_back(m.d.strengthOrigins[0]); break;
             case 17: m.d.strengthEdges.push_back({0, 0, s::StrengthEdgeKind::Identity}); break;
-            case 18: m.d.processes[1].netResolver = false; break;
+            case 18: m.d.processes[1].writes = {{s::SlotId{0}}}; break;
             case 19:
                 m.d.processes[1].blocks[0].instrs[0].operands[0] = O::slot(s::SlotId{0});
                 break;
@@ -161,7 +184,7 @@ TEST(ModulePathSir, MalformedOwnershipAndBindingsFailBeforeAllocatingRuntimeSlot
                 m.d.strengthNodes.clear();
                 m.d.strengthOrigins.clear();
                 break;
-            case 22: m.d.processes[1].blocks[0].instrs[2].op = s::Op::StrengthDriveDelay; break;
+            case 22: m.d.processes[1].blocks[0].instrs[1].op = s::Op::StrengthDriveDelay; break;
             default: FAIL() << "unknown malformed row";
         }
         SCOPED_TRACE(mode);
@@ -279,7 +302,7 @@ TEST(ModulePathSirConditions, MalformedEvaluatorAndGroupMetadataFailsBeforeRunti
             case 22:
             case 23:
             case 24: {
-                auto slot = s::SlotId{2};
+                auto slot = s::SlotId{3};
                 if (mode != 22) {
                     slot = s::SlotId{0};
                     if (mode == 23)
@@ -317,10 +340,10 @@ TEST(ModulePathSirConditions, MalformedEvaluatorAndGroupMetadataFailsBeforeRunti
                 break;
             case 28:
                 d.slots.push_back({"top.alias", s::u4(1), s::SlotKind::Wire});
-                d.slots.back().viewOf = s::SlotId{2};
+                d.slots.back().viewOf = s::SlotId{3};
                 condition.numTemps = 1;
                 condition.blocks[0].instrs = {
-                    {s::Op::Load, s::u4(1), s::TempId{0}, {O::slot(s::SlotId{3})}, loc},
+                    {s::Op::Load, s::u4(1), s::TempId{0}, {O::slot(s::SlotId{4})}, loc},
                     {s::Op::Ret, s::voidType(), s::kNone, {O::temp(s::TempId{0})}, loc}};
                 break;
             case 29:
@@ -352,13 +375,15 @@ TEST(ModulePathSirConditions, ScalarLocalNetViewReadsTheSamePhysicalPublicStorag
     auto& condition = d.subroutines[0];
     condition.numTemps = 1;
     condition.blocks[0].instrs = {
-        {s::Op::Load, s::u4(1), s::TempId{0}, {O::slot(s::SlotId{3})}, loc},
+        {s::Op::Load, s::u4(1), s::TempId{0}, {O::slot(s::SlotId{4})}, loc},
         {s::Op::Ret, s::voidType(), s::kNone, {O::temp(s::TempId{0})}, loc}};
     ASSERT_TRUE(s::verify(d).empty());
     k::Context context;
     const auto result = kirimasim::test::runVerified(d, context);
     EXPECT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
-    EXPECT_EQ(context.store().size(), 3U);
+    // The view takes no storage of its own: a, q, the private net and its
+    // driver are the four slots.
+    EXPECT_EQ(context.store().size(), 4U);
     EXPECT_EQ(context.scheduler().time(), 9U);
 }
 TEST(ModulePathSirConditions, DeclarationAliasesRemainDistinctThroughVmConfiguration) {
@@ -379,9 +404,9 @@ TEST(ModulePathSirConditions, DeclarationAliasesRemainDistinctThroughVmConfigura
         second.group = 18;
         second.delays.fill(11);
         if (aliasDestination)
-            second.destinationDeclaration = s::SlotId{3};
+            second.destinationDeclaration = s::SlotId{4};
         else
-            second.sourceDeclaration = s::SlotId{3};
+            second.sourceDeclaration = s::SlotId{4};
         auto otherFallback = second;
         otherFallback.enable = s::ModulePathEnable::IfNone;
         otherFallback.condition = s::kNone;

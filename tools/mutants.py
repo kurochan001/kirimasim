@@ -597,7 +597,7 @@ MUTANTS = [
     ('source MOS: imported sides omitted', 'src/front/lower_strength.cpp', 'make.push_back(mask);', 'static_cast<void>(mask);'),
     ('source MOS: unused side suppresses initial X', 'src/front/lower_strength.cpp', '{initialized, mask, constant(sir::u2(2), 3).op}', '{initialized, mask, constant(sir::u2(2), 0).op}'),
     ('source MOS: side validity commits at registration', 'src/front/lower_strength.cpp', '    if (!delayed)\n', '    delayed = false;\n    if (!delayed)\n'),
-    ('source MOS: new device starts X', 'src/front/lower_strength.cpp', 'origin(id, output.target, {}, output.loc)', 'origin(id, output.target, {-6, 6}, output.loc)'),
+    ('source MOS: new device starts X', 'src/front/lower_strength.cpp', 'start == relayStart.end() ? Range{} : start->second', 'start == relayStart.end() ? Range{-6, 6} : start->second'),
     ('source MOS: captured delays zero', 'src/front/lower.cpp', 'propagation.push_back(load(slot));', 'propagation.push_back((static_cast<void>(slot), constant(sir::u2(64), 0).op));'),
     ('activation VM: scoped arrays resolve the first element', 'src/vm/vm.cpp', 'return {activations_, sched_, binding.value, static_cast<std::uint32_t>(element),\n                    width};', 'return {activations_, sched_, binding.value, 0, width};'),
     ('activation VM: returned owners retain executing leases', 'src/vm/vm.cpp', 'if (auto* environment = environmentOf(id)) environment->finish();', 'if (auto* environment = environmentOf(id); environment != nullptr && false) environment->finish();'),

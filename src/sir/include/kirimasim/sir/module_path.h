@@ -12,6 +12,9 @@ using ModulePathDelays = std::array<std::optional<std::uint64_t>, 12>;
 std::optional<ModulePathDelays>
 normalizeModulePathDelays(std::span<const std::optional<std::uint64_t>> values);
 std::vector<VerifyError> verifyModulePaths(const Design& design);
+/// Whether `inner` is `outer` or one of its descendants: a driver in it is
+/// inside the cell that `outer` is (P6 M1; UNSPECIFIED_BEHAVIOR.md O12).
+bool insideInstance(const Design& design, InstanceId inner, InstanceId outer);
 /// `$setup` and the others, as a report names a timing check.
 std::string_view timingCheckName(TimingCheckKind kind);
 /// The opposite edge of `$width` and `$nochange`: each transition reversed.

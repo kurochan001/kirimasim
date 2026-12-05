@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 The kirimasim Authors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""Run the P6 M1a and M3a matrices on the VM and on native code.
+"""Run the P6 M1, M1a and M3a matrices on the VM and on native code.
 
 tools/gen_specify_edge_matrix.py: conditional edge-sensitive paths and
-ifnone. tools/gen_timing_check_matrix.py: --timing-checks and the delayed
-signals. Each case runs with --tier=vm and with --tier=native, and both must
+ifnone. tools/gen_module_path_matrix.py: destinations and the drivers inside
+and outside their cells. tools/gen_timing_check_matrix.py: --timing-checks
+and the delayed signals. Each case runs with --tier=vm and with --tier=native, and both must
 give the expected result.
 """
 import argparse
@@ -18,6 +19,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
 import bounded_run  # noqa: E402
+import gen_module_path_matrix  # noqa: E402
 import gen_specify_edge_matrix  # noqa: E402
 import gen_timing_check_matrix  # noqa: E402
 
@@ -61,7 +63,8 @@ def main():
     parser.add_argument('--case', action='append')
     args = parser.parse_args()
     binary = str(args.kirimasim.resolve())
-    every = [*gen_specify_edge_matrix.cases(), *gen_timing_check_matrix.cases()]
+    every = [*gen_specify_edge_matrix.cases(), *gen_module_path_matrix.cases(),
+             *gen_timing_check_matrix.cases()]
     assert len({c['name'] for c in every}) == len(every)
     selected = [c for c in every if not args.case or c['name'] in args.case]
     assert selected and (not args.case or set(args.case) == {c['name'] for c in selected})
@@ -85,7 +88,7 @@ def main():
         args.report.write_text(json.dumps(records, indent=2) + '\n')
     if failures:
         raise AssertionError('\n'.join(failures))
-    print(f'P6 M1a/M3a: {len(records)} runs passed ({len(selected)} cases on {len(TIERS)} tiers)')
+    print(f'P6 M1/M1a/M3a: {len(records)} runs passed ({len(selected)} cases on {len(TIERS)} tiers)')
 
 
 if __name__ == '__main__':

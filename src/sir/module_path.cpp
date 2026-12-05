@@ -32,6 +32,15 @@ normalizeModulePathDelays(std::span<const std::optional<std::uint64_t>> values) 
     return d;
 }
 
+bool insideInstance(const Design& design, InstanceId inner, InstanceId outer) {
+    // A parent comes before its children (the verifier's rule 9), so the
+    // walk up ends.
+    for (auto at = inner; at != kNone && at.index() < design.instances.size();
+         at = design.instances[at.index()].parent)
+        if (at == outer) return true;
+    return false;
+}
+
 std::vector<VerifyError> verifyModulePaths(const Design& d) {
     std::vector<VerifyError> errors;
     std::set<std::tuple<StrengthOriginId, SlotId, std::uint32_t, std::uint32_t, Edge,
@@ -209,70 +218,70 @@ std::vector<VerifyError> verifyModulePaths(const Design& d) {
         if ((destination.kind != SlotKind::Wire && destination.kind != SlotKind::Tri) ||
             destination.driverOf != kNone)
             bad("module-path destination must be a public wire or tri");
-        if (functional.driverOf != path.destination.slot || functional.type != destination.type ||
-            path.functional.firstElem != path.destination.firstElem ||
-            path.functional.lsb != path.destination.lsb ||
-            elementCount(functional) != elementCount(destination))
-            bad("module path needs its private original functional contribution");
+        // P6 M1 (O12): the drivers inside the cell drive a private net, and
+        // a relay publishes its resolved value as the path's origin.
+        if (functional.kind != SlotKind::Wire || functional.driverOf != kNone ||
+            functional.type != destination.type || functional.instance != path.instance ||
+            (functional.flags & kNeedsStrength) == 0 || path.functional.firstElem != 0 ||
+            path.functional.lsb != 0 || elementCount(functional) != 1 ||
+            path.functional.slot == path.destination.slot)
+            bad("module path needs the private net of the drivers inside its cell");
         if (path.origin.index() >= d.strengthOrigins.size()) {
             bad("module-path origin out of range");
             continue;
         }
         const auto& origin = d.strengthOrigins[path.origin.index()];
-        if (origin.kind != StrengthOriginKind::Process ||
+        if (origin.kind != StrengthOriginKind::Process || origin.owner != path.functionalOwner ||
             origin.owner.index() >= d.processes.size() || origin.node >= d.strengthNodes.size()) {
-            bad("module path needs an original process origin");
+            bad("module path needs the origin of its relay");
             continue;
         }
+        // The relay drives the destination, or, in a cell nested in another
+        // that delays the same destination, the outer cell's private net.
         const auto& node = d.strengthNodes[origin.node];
-        if (node.target != path.destination) bad("module-path destination disagrees with origin");
+        if (node.target != path.destination &&
+            std::ranges::none_of(d.modulePaths, [&](const auto& outer) {
+                return outer.destination == path.destination && outer.instance != path.instance &&
+                       insideInstance(d, path.instance, outer.instance) &&
+                       node.target == outer.functional;
+            }))
+            bad("module-path destination disagrees with origin");
         const auto nodeCount = std::ranges::count_if(
             d.strengthNodes, [&](const auto& n) { return n.component == node.component; });
-        const auto rootCount = std::ranges::count_if(
-            d.strengthOrigins, [&](const auto& r) { return r.node == origin.node; });
-        if (nodeCount != 1 || rootCount != 1 ||
-            std::ranges::any_of(d.strengthEdges, [&](const auto& e) {
+        if (nodeCount != 1 || std::ranges::any_of(d.strengthEdges, [&](const auto& e) {
                 return e.first == origin.node || e.second == origin.node;
             }))
-            bad("module-path destination requires one physical origin without passive "
-                "connectivity");
-        const auto& publisher = d.process(origin.owner);
-        bool readsFunctional = false;
-        unsigned publications = 0;
-        for (const auto& block : publisher.blocks)
+            bad("module-path destination requires no passive connectivity");
+        const auto& relay = d.process(path.functionalOwner);
+        if (relay.kind != ProcessKind::Cont || relay.parent.kind != Owner::Kind::None ||
+            relay.instance != path.instance || !relay.writes.empty())
+            bad("module path needs a static relay in its cell");
+        unsigned loads = 0, publications = 0;
+        for (const auto& block : relay.blocks)
             for (const auto& in : block.instrs) {
-                if (in.op == Op::Load && !in.operands.empty() &&
+                if (in.op == Op::StrengthLoad && !in.operands.empty() &&
                     in.operands[0].kind == Operand::Kind::Slot &&
                     in.operands[0].asSlot() == path.functional.slot)
-                    readsFunctional = true;
-                if ((in.op == Op::StrengthDrive || in.op == Op::StrengthDriveDelay) &&
-                    !in.operands.empty() && in.operands[0].kind == Operand::Kind::StrengthOrigin &&
-                    in.operands[0].id == path.origin.index()) {
+                    ++loads;
+                if (in.op == Op::StrengthDrive && !in.operands.empty() &&
+                    in.operands[0].kind == Operand::Kind::StrengthOrigin &&
+                    in.operands[0].id == path.origin.index())
                     ++publications;
-                    if (in.op != Op::StrengthDrive)
-                        bad("module-path distributed delay must precede the physical publication");
-                }
             }
-        if (!publisher.netResolver || !readsFunctional || publications != 1)
-            bad("module path needs its single original functional publisher");
-        if (path.functionalOwner.index() >= d.processes.size()) {
-            bad("module-path functional owner out of range");
-            continue;
-        }
-        const auto& writer = d.process(path.functionalOwner);
-        if (writer.kind != ProcessKind::Cont || writer.netResolver ||
-            writer.parent.kind != Owner::Kind::None || writer.instance != path.instance)
-            bad("module path needs a static functional driver inside its module");
-        unsigned writers = 0;
-        for (std::size_t p = 0; p < d.processes.size(); ++p)
-            for (const auto& w : d.processes[p].writes)
-                if (w.slot == path.functional.slot && overlaps(functional, w, path.functional)) {
-                    ++writers;
-                    if (p != path.functionalOwner.index())
-                        bad("foreign module-path functional writer");
-                    break;
-                }
-        if (writers != 1) bad("module path needs one functional writer");
+        if (loads != 1 || publications != 1)
+            bad("module-path relay must publish its private net once");
+        // Every driver of the private net is inside the cell.
+        for (const auto& process : d.processes)
+            for (const auto& w : process.writes)
+                if (w.slot == path.functional.slot &&
+                    !insideInstance(d, process.instance, path.instance))
+                    bad("module-path private net driven from outside its cell");
+        for (const auto& root : d.strengthOrigins)
+            if (root.node < d.strengthNodes.size() &&
+                d.strengthNodes[root.node].target.slot == path.functional.slot &&
+                root.owner.index() < d.processes.size() &&
+                !insideInstance(d, d.process(root.owner).instance, path.instance))
+                bad("module-path private net driven from outside its cell");
     }
     return errors;
 }
