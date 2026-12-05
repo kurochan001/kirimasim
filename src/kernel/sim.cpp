@@ -1386,6 +1386,9 @@ void Scheduler::pushFuture(const Future& f) {
         ++wheelCount_;
         return;
     }
+    pushHeap(f);
+}
+void Scheduler::pushHeap(const Future& f) {
     // 4-ary heap: the children of i are 4i+1 .. 4i+4.
     heap_.push_back(f);
     std::size_t i = heap_.size() - 1;
@@ -1568,7 +1571,11 @@ bool Scheduler::advance(const std::uint64_t* horizon) {
         if (!checkProcesses() || !checkSubscriptions() || !checkNbaHeapActivations()) return false;
     }
     const bool vpiEnabled = ctx_.vpi().enabled();
-    if (vpiEnabled) {
+    // A canceled VPI event is no longer an event and must not make a time
+    // slot of its own (SCHEDULER_SPEC.md 3: time advances to the next time
+    // with events). Only a cancellation leaves one in the queues, so they
+    // are searched only after one.
+    if (vpiEnabled && std::exchange(vpiStale_, false)) {
         const auto stale = [&](const Future& event) {
             return event.event.kind == Kind::Vpi &&
                    !ctx_.vpi().scheduledLive(event.event.id, event.event.gen);
@@ -1576,10 +1583,12 @@ bool Scheduler::advance(const std::uint64_t* horizon) {
         for (auto& bucket : wheel_)
             wheelCount_ -= std::erase_if(bucket, stale);
         if (std::any_of(heap_.begin(), heap_.end(), stale)) {
+            // The survivors stay in the heap: moving one into the wheel
+            // would put it after wheel events scheduled later.
             auto previous = std::move(heap_);
             heap_.clear();
             for (const auto& event : previous)
-                if (!stale(event)) pushFuture(event);
+                if (!stale(event)) pushHeap(event);
         }
     }
 
@@ -1619,14 +1628,15 @@ bool Scheduler::advance(const std::uint64_t* horizon) {
         return true;
     }
     auto& bucket = wheel_[next % kWheel];
-    if (!vpiEnabled && (heap_.empty() || heap_[0].time != next)) {
-        // Each region sees wheel events in their original scheduling order.
-        // Keep sorting when canceled VPI events can move heap entries back
-        // into the wheel, or when both queues have events at this time.
+    if (heap_.empty() || heap_[0].time != next) {
+        // Each region sees wheel events in their original scheduling order:
+        // a bucket holds them in that order. Sort only when the heap has
+        // events at this time too.
         for (const Future& f : bucket)
             if (f.time == next) enqueueRegion(f.region, f.event);
         wheelCount_ -= bucket.size();
         bucket.clear();
+        if (vpiEnabled) ctx_.vpi().nextTime();
         return true;
     }
 

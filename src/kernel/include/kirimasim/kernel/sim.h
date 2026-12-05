@@ -447,6 +447,9 @@ public:
 
     /// Internal VPI work is not a user process or fork child.
     void vpiSchedule(Region, std::uint32_t id, std::uint64_t generation, std::uint64_t delay);
+    /// A scheduled VPI event was canceled: the next advance removes the
+    /// events that are no longer live before it chooses the next time.
+    void vpiCanceled() noexcept { vpiStale_ = true; }
     void vpiForce(SlotBits, const std::uint64_t* value, bool release);
     bool vpiCallbackPoint(Region, bool cleanup = false);
     [[nodiscard]] Region executingRegion() const noexcept { return executingRegion_; }
@@ -1359,6 +1362,7 @@ private:
     std::uint32_t occupiedRegions_ = 0;
     std::vector<std::vector<Future>> wheel_ = std::vector<std::vector<Future>>(kWheel);
     std::uint64_t wheelCount_ = 0;
+    bool vpiStale_ = false;
     std::vector<Future> heap_;  ///< 4-ary min-heap by (time, region, seq).
     std::vector<Future> due_;   ///< Scratch: the events due at one advance.
     std::uint64_t seq_ = 0;
@@ -1857,6 +1861,7 @@ private:
     }
     void schedule(Region r, Event e, std::uint64_t delay);
     void pushFuture(const Future& f);
+    void pushHeap(const Future& f);
     [[nodiscard]] bool futureEmpty() const { return wheelCount_ == 0 && heap_.empty(); }
     bool advance(const std::uint64_t* horizon);
     void dispatchThrough(const std::uint64_t* horizon);

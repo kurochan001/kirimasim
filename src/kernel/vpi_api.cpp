@@ -591,6 +591,7 @@ extern "C" vpiHandle vpi_put_value(vpiHandle handle, p_vpi_value value, p_vpi_ti
                 if (p.live && p.generation == static_cast<std::uint64_t>(object->constant)) {
                     p.live = false;
                     ++p.generation;
+                    h.context.scheduler().vpiCanceled();
                 }
             }
             object->live = false;
@@ -666,6 +667,7 @@ extern "C" vpiHandle vpi_put_value(vpiHandle handle, p_vpi_value value, p_vpi_ti
                         (mode == vpiInertialDelay || p.due > due)) {
                         p.live = false;
                         ++p.generation;
+                        h.context.scheduler().vpiCanceled();
                     }
             if (h.pending.size() >= 0x80000000U) {
                 h.fail("VPI pending identifiers exhausted");
@@ -855,6 +857,7 @@ extern "C" PLI_INT32 vpi_remove_cb(vpiHandle handle) {
         if (!cb.live) return 0;
         cb.live = false;
         ++cb.generation;
+        h.context.scheduler().vpiCanceled();
         if (cb.watch) h.context.strengths().cancel(*std::exchange(cb.watch, std::nullopt));
         return 1;
     });

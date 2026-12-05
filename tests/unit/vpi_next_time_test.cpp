@@ -228,4 +228,163 @@ TEST(VpiNextTime, CancellationAndQuiescenceNeverCreateATimeSlot) {
             EXPECT_EQ(state.calls, 0U);
         }
 }
+
+// A canceled event is no longer an event and makes no time slot of its
+// own (SCHEDULER_SPEC.md 3), whether it waits in the near queue (17) or
+// the far one (100000), whether it is canceled before the run or by a
+// callback at time 5, and whichever of the three ways cancels it. A live
+// timer one tick after it must still run, after the queues are cleaned.
+enum class Way { RemoveCallback, CancelEvent, Inertial };
+struct Cancel {
+    Way way = Way::RemoveCallback;
+    vpiHandle handle = nullptr;
+    vpiHandle object = nullptr;
+    unsigned calls = 0;
+};
+void cancelNow(Cancel& c) {
+    switch (c.way) {
+        case Way::RemoveCallback: EXPECT_EQ(vpi_remove_cb(c.handle), 1); break;
+        case Way::CancelEvent: vpi_put_value(c.handle, nullptr, nullptr, vpiCancelEvent); break;
+        case Way::Inertial: {
+            // An inertial write removes every pending write on the object.
+            s_vpi_value value{};
+            value.format = vpiIntVal;
+            value.value.integer = 3;
+            s_vpi_time time{};
+            time.type = vpiSimTime;
+            time.low = 1;
+            vpi_put_value(c.object, &value, &time, vpiInertialDelay);
+            break;
+        }
+    }
+}
+PLI_INT32 cancelFromCallback(p_cb_data data) {
+    auto& c = *reinterpret_cast<Cancel*>(data->user_data);
+    ++c.calls;
+    cancelNow(c);
+    return 0;
+}
+
+TEST(VpiNextTime, CanceledEventsNeverCreateATimeSlot) {
+    for (const auto way : {Way::RemoveCallback, Way::CancelEvent, Way::Inertial})
+        for (const std::uint32_t far : {17U, 100000U})
+            for (const bool fromCallback : {false, true})
+                for (const bool keep : {false, true}) {
+                    SCOPED_TRACE(testing::Message()
+                                 << "way " << static_cast<int>(way) << " far " << far
+                                 << " callback " << fromCallback << " keep " << keep);
+                    Capture out;
+                    k::Context context({out.file, out.file});
+                    context.vpi().configure({"test"}, "test", -9);
+                    const auto slot = context.store().add(k::Domain::Four, 32, 1, k::Init::Zero);
+                    k::VpiObjectInfo info;
+                    info.name = "top.value";
+                    info.scopeName = "top";
+                    info.parentName = "top";
+                    info.left = 31;
+                    info.type = {32, true, true, false};
+                    info.binding.isSlot = true;
+                    info.binding.writable = true;
+                    info.binding.slot = {slot, 0, 0, 32};
+                    const auto object = context.vpi().object(std::move(info));
+                    context.vpi().beginRuntime();
+                    k::Vpi::Entry enter(context);
+                    State canceled, kept;
+                    Cancel c;
+                    c.way = way;
+                    c.object = object;
+                    s_vpi_time time{};
+                    time.type = vpiSimTime;
+                    time.low = far;
+                    if (way == Way::RemoveCallback) {
+                        c.handle = add(cbAfterDelay, &time, canceled);
+                    } else {
+                        s_vpi_value value{};
+                        value.format = vpiIntVal;
+                        value.value.integer = 9;
+                        c.handle = vpi_put_value(object, &value, &time,
+                                                 vpiTransportDelay | vpiReturnEvent);
+                    }
+                    ASSERT_NE(c.handle, nullptr);
+                    if (keep) timer(far + 1, kept);
+                    if (fromCallback) {
+                        s_vpi_time at{};
+                        at.type = vpiSimTime;
+                        at.low = 5;
+                        s_cb_data data{};
+                        data.reason = cbAfterDelay;
+                        data.cb_rtn = &cancelFromCallback;
+                        data.user_data = reinterpret_cast<char*>(&c);
+                        data.time = &at;
+                        ASSERT_NE(vpi_register_cb(&data), nullptr);
+                    } else {
+                        cancelNow(c);
+                    }
+                    EXPECT_EQ(context.scheduler().run(), k::EndReason::Quiescent);
+                    const std::uint64_t canceledAt = fromCallback ? 5 : 0;
+                    const std::uint64_t last =
+                        keep ? far + 1 : canceledAt + (way == Way::Inertial ? 1 : 0);
+                    EXPECT_EQ(context.scheduler().time(), last);
+                    EXPECT_EQ(canceled.calls, 0U);
+                    EXPECT_EQ(kept.calls, keep ? 1U : 0U);
+                    EXPECT_EQ(c.calls, fromCallback ? 1U : 0U);
+                    s_vpi_value value{};
+                    value.format = vpiIntVal;
+                    vpi_get_value(object, &value);
+                    EXPECT_EQ(value.value.integer, way == Way::Inertial ? 3 : 0);
+                }
+}
+
+// Cleaning the queues keeps a surviving timer in its place: a timer that
+// waited in the far queue still runs before one scheduled later for the
+// same time (SCHEDULER_SPEC.md: events of a region run in the order they
+// were scheduled).
+struct Order {
+    std::vector<int> ran;
+    vpiHandle removed = nullptr;
+};
+struct Tagged {
+    Order* order = nullptr;
+    int tag = 0;
+};
+vpiHandle tagged(std::uint32_t ticks, Tagged& t, PLI_INT32 (*routine)(p_cb_data)) {
+    s_vpi_time time{};
+    time.type = vpiSimTime;
+    time.low = ticks;
+    s_cb_data data{};
+    data.reason = cbAfterDelay;
+    data.cb_rtn = routine;
+    data.user_data = reinterpret_cast<char*>(&t);
+    data.time = &time;
+    return vpi_register_cb(&data);
+}
+PLI_INT32 noteTag(p_cb_data data) {
+    const auto& t = *reinterpret_cast<Tagged*>(data->user_data);
+    t.order->ran.push_back(t.tag);
+    return 0;
+}
+PLI_INT32 scheduleAndRemove(p_cb_data data) {
+    auto& t = *reinterpret_cast<Tagged*>(data->user_data);
+    // At 100: a second timer for 300, now near, then a cancellation.
+    EXPECT_NE(tagged(200, t, &noteTag), nullptr);
+    EXPECT_EQ(vpi_remove_cb(t.order->removed), 1);
+    return 0;
+}
+
+TEST(VpiNextTime, CleaningKeepsTheOrderOfSurvivingTimers) {
+    Capture out;
+    k::Context context({out.file, out.file});
+    context.vpi().configure({"test"}, "test", -9);
+    context.vpi().beginRuntime();
+    k::Vpi::Entry enter(context);
+    Order order;
+    Tagged first{&order, 1}, second{&order, 2}, gone{&order, 3};
+    ASSERT_NE(tagged(300, first, &noteTag), nullptr);
+    order.removed = tagged(1000, gone, &noteTag);
+    ASSERT_NE(order.removed, nullptr);
+    ASSERT_NE(tagged(100, second, &scheduleAndRemove), nullptr);
+    EXPECT_EQ(context.scheduler().run(), k::EndReason::Quiescent);
+    EXPECT_EQ(order.ran, (std::vector<int>{1, 2}));
+    EXPECT_EQ(context.scheduler().time(), 300U);
+}
 }  // namespace

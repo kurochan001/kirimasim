@@ -4114,7 +4114,9 @@ MUTANTS = [
      "return int(object->site < h.pending.size() && h.pending[object->site].live &&",
      "return int(object->site < h.pending.size() &&"),
     ("VPI events: cancel removes the write", "src/kernel/vpi_api.cpp",
-     "                    p.live = false;\n                    ++p.generation;\n                }\n            }\n            object->live = false;",
+     "                    p.live = false;\n                    ++p.generation;\n"
+     "                    h.context.scheduler().vpiCanceled();\n                }\n            }\n"
+     "            object->live = false;",
      "                }\n            }\n            object->live = false;"),
     ("VPI events: release leaves the write scheduled", "src/kernel/vpi_api.cpp",
      "if (object->kind == Kind::Event) object->live = false;",
@@ -4278,6 +4280,15 @@ MUTANTS = [
      "src/front/lower_foreign.cpp", "return strengths_.contains(write.first);", "return false;"),
     ("Held net write: a resolved net stays on the strength network", "src/front/lower_foreign.cpp",
      "return resolvedNet(net, writes) ||", "return false ||"),
+    # A canceled VPI event makes no time slot; the queues are cleaned after
+    # a cancellation only (SCHEDULER_SPEC.md 3; unit
+    # VpiNextTime.CanceledEventsNeverCreateATimeSlot and
+    # VpiNextTime.CleaningKeepsTheOrderOfSurvivingTimers).
+    ("VPI cancellation: a removed callback marks the queues", "src/kernel/vpi_api.cpp",
+     "        ++cb.generation;\n        h.context.scheduler().vpiCanceled();\n",
+     "        ++cb.generation;\n"),
+    ("VPI cancellation: a surviving far event stays in the heap", "src/kernel/sim.cpp",
+     "if (!stale(event)) pushHeap(event);", "if (!stale(event)) pushFuture(event);"),
     # Clocking block outputs and skews (SCHEDULER_SPEC, "Approved clocking
     # blocks (2026-12-05)"; suite cb/cbm_*, unit ClockingDrive, cli/clocking).
     ("Clocking drive: only a drive after its time step's event is coincident",
