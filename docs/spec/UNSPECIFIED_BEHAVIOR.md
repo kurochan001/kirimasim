@@ -120,8 +120,8 @@ The order is set by sections 2 and 3. Code that relies on it is reported by lint
 | B4 | Warn when two ordinary `always` write the same bits | `kirima-multi-write` | 9.2.2.1 | P1 | approved 2026-10-19 |
 | B5 | Blocking and nonblocking assignments to the same bits of one variable run as written, with a warning | `kirima-blk-nblk-mix` | 10.4 | P1 | approved 2026-10-19 |
 | B6 | A test bench and a design driving at the same time run in the default order; `kirima-race-blocking` covers module `initial`s too | `kirima-race-blocking` | 14, 24 | P1 | approved 2026-10-19 |
-| B6 | `program` and clocking blocks as the standard says | — | 14, 24 | P5 | later (P5) |
-| B7 | The regions of clocking block skews | — | 14.4, 14.13, 14.16 | P5 | later (P5; SCHEDULER_SPEC.md part 4) |
+| B6 | `program` and clocking blocks as the standard says | — | 14, 24 | P5 | approved 2026-12-05 ([P5.4 proposal](../notes/p5-clocking-vif-proposal.md); SCHEDULER_SPEC.md, "Approved clocking blocks") |
+| B7 | The regions of clocking block skews: inputs `#1step` at the end of the previous time step, `#0` in Observed, `#d` at the end of the time step d ticks before the event; outputs in the Re-NBA region of the event's time step plus the skew. A skew written above zero that rounds to zero ticks acts as `#0`, and a `##` count with x or z bits or below zero ends the run with a design run-time error | — | 14.4, 14.11, 14.13, 14.16 | P5 | approved 2026-12-05 (SCHEDULER_SPEC.md, "Approved clocking blocks") |
 | B8 | Initial values in declarations make no events and no edges | — | 6.8 | P1 | in force (SCHEDULER_SPEC.md 6.1) |
 | B9 | `always_comb` and `always_latch` start last at time 0 | — | 9.2.2.2.2 | P1 | in force (SCHEDULER_SPEC.md 6.1) |
 | B10 | Initial values of nets: bits with no driver are z (or the value of the net type), bits with a driver are x until it first writes | — | 6.6, 10.3 | P1 | in force (VALUE_SEMANTICS.md 5.3, 5.4) |
@@ -160,7 +160,7 @@ The cooperative running of B2 is also what tier 2 and future parallelism rest on
 | D3 | Waveforms record the value at the end of each time slot; an option records every change | `--wave-glitches` | 4.7 | P1 | approved 2026-10-19 (CLI.md 2.2, WAVEFORM.md 4) |
 | D3 | A `$dumpvars` at a later time than the first, and a `$dumpfile` after dumping started, are ignored with a run-time warning; with `--wave`, the design's `$dumpfile` and `$dumpvars` are ignored with a run-time warning | `kirima-dumpvars-late`, `kirima-dumpfile-late`, `kirima-dump-command-line` | 21.7.1 | P1 | approved 2026-10-21 (WAVEFORM.md 4, 5) |
 | D4 | The sensitivity of `always_comb` follows called functions, package variables and hierarchical references | — | 9.2.2.2.1 | P1 | in force (SCHEDULER_SPEC.md 6.3) |
-| D4 | Reads not known statically (through handles or virtual interfaces) are left out of the sensitivity, with a warning | `kirima-comb-dynamic-read` | 9.2.2.2.1 | P5 | later (P5) |
+| D4 | A read through a virtual interface adds the handle and that member in every instance of the type; a read through a class handle adds nothing (9.2.2.2.1). The warning comes with the other lint warnings, after P5 | `kirima-comb-dynamic-read` | 9.2.2.2.1, 25.9 | P5 | approved 2026-12-05 (SCHEDULER_SPEC.md 6.3) |
 | D5 | Longest static prefixes: `a[i]` with a variable `i` subscribes to all of `a` and to `i`; a constant index to its bit range | — | 11.5.3 | P1 | in force (SCHEDULER_SPEC.md 6.3, 9.5) |
 | D6 | The differences of `always @*` and `always_comb` | — | 9.2.2.2.2 | P1 | in force (SCHEDULER_SPEC.md 6.2, 6.3, 9.2) |
 | D7 | `iff` is evaluated when the edge is found; compound expressions use monitor records | — | 9.4.2.1, 9.4.2.3 | P1 | in force (SCHEDULER_SPEC.md 9.1, 9.5) |
@@ -168,7 +168,7 @@ The cooperative running of B2 is also what tier 2 and future parallelism rest on
 | D8 | A run-time warning when `@e` starts to wait on an event already triggered in the same time slot (suggesting `wait (e.triggered)`); not given when the process woken by that trigger waits again | `kirima-event-missed` | 15.5.1 | P1 | approved 2026-10-19 |
 | D9 | `->>` triggers in the NBA region | — | 15.5.2 | P1 | in force (SCHEDULER_SPEC.md 9.4) |
 | D9 | `wait_order` with several events at one time follows the order they were triggered | — | 15.5.4 | P5 | later (P5) |
-| D10 | A virtual interface in a sensitivity list, where the standard forbids it, is an error (not confirmed) | `kirima-vif-in-sensitivity` | 25.9 | P5 | later (P5) |
+| D10 | A member of a virtual interface in a continuous assignment is slang's error; an event control that names one is a procedural statement and runs; implicit lists follow D4. kirimasim adds no diagnostic | — | 25.9 | P5 | approved 2026-12-05 ([P5.4 proposal](../notes/p5-clocking-vif-proposal.md)) |
 
 `kirima-event-missed` is given for the typical race where `-> e` and `@e` happen at the same time and the default order put `-> e` first. Whether correct code ever gets it is to be checked on real designs (not confirmed).
 
@@ -335,7 +335,7 @@ The same seed gives the same result, across versions too. Only `$random` and `$d
 | N5 | `defparam` is left to slang | slang's diagnostics | 23.10 | P1 | in force (slang) |
 | N6 | Unnamed generate blocks take the names slang gives (`genblk`); VPI and waveforms use them too | — | 27.6, 23.11 | P1 | in force (SIR_SPEC.md 1) |
 | N7 | `inout` connections are resolution points | — | 23.3.3, 28 | P1 | in force (VALUE_SEMANTICS.md 5.3); switches later (P6) |
-| N8 | A modport direction broken through a virtual interface and not found at elaboration is a run-time warning (not confirmed) | `kirima-modport-violation` | 25.5, 25.9 | P5 | later (P5) |
+| N8 | slang checks modport directions through a virtual interface from the handle's type at elaboration; nothing is left for run time | — | 25.5, 25.9 | P5 | approved 2026-12-05 ([P5.4 proposal](../notes/p5-clocking-vif-proposal.md)) |
 | N9 | Without `--top`, one top config in the sources (one that no other config uses, 33.4.2) gives the top; with more than one, the standard does not say which is meant, so it is an error that asks for `--top`. `--top=<module>` takes the one top config whose design statement names the module; when two or more do, an error asks for `--top=<config>:config` | `--top` | 33.5.4 | P1 | approved 2026-10-19, amended 2026-11-14 (CLI.md 2.1) |
 | N10 | An unconnected variable input port under `` `unconnected_drive `` is not pulled: it keeps the initial value of its type (23.3.3.2), with a lint warning. 22.9 speaks of all unconnected input ports, but 23.3.3.2 sets the value of an unconnected variable input port, and a pull is a driver with a strength, which a variable does not have | `kirima-unconnected-drive-var` | 22.9, 23.3.3.2 | P1 | approved 2026-10-19 (VALUE_SEMANTICS.md 5.3) |
 
@@ -417,10 +417,10 @@ Names as in 4. The status of each follows its row in 6; the names themselves are
 
 | Kind | Names (items) |
 | --- | --- |
-| Elaboration error | `kirima-vif-in-sensitivity` (D10), `kirima-constraint-unsupported` (K4). Several writers of `always_comb` and the like, and several drivers of a `uwire`, are slang's (B4, E8) |
+| Elaboration error | `kirima-constraint-unsupported` (K4). Several writers of `always_comb` and the like, and several drivers of a `uwire`, are slang's (B4, E8) |
 | Lint warning | `kirima-zero-delay-loop` (A1), `kirima-always-no-wait`, `kirima-always-no-wait-path` (A2), `kirima-empty-sensitivity` (A3), `kirima-const-wait` (A4), `kirima-comb-loop` (A6), `kirima-self-trigger` (A9), `kirima-shared-loop-var` (A10), `kirima-monitor-side-effect` (A13), `kirima-race-blocking` (B3, B6), `kirima-multi-write` (B4), `kirima-blk-nblk-mix` (B5), `kirima-comb-read-before-write` (B12), `kirima-comb-nba` (C7), `kirima-final-nba` (C8), `kirima-comb-dynamic-read` (D4), `kirima-casex` (E6), `kirima-const-out-of-range` (F7), `kirima-side-effect-in-index` (G2), `kirima-multi-side-effect` (G4), `kirima-fork-loop-var` (H2), `kirima-static-init-order` (J3), `kirima-never-match` (L6), `kirima-unconnected-drive-var` (N10), `kirima-delay-rounded-zero` (O2), `kirima-latch-inferred`, `kirima-no-latch` (R1), `kirima-nonstandard` (R4) |
 | Note | `kirima-comb-loop-unsplit` (A7), `kirima-const-wait` for `wait(0)` (A4), removed pulses (C5) |
-| Run-time warning | `kirima-event-missed` (D8), `kirima-cond-x` (E1, E2), `kirima-out-of-range` (F7), `kirima-static-task-reentry` (H1), `kirima-randomize-failed` (K5), `kirima-modport-violation` (N8), `kirima-delay-unknown`, `kirima-delay-negative` (O4), `kirima-readmem-range`, `kirima-readmem-short` (P4), `kirima-dump-not-preserved` (P5), `kirima-file-not-open`, `kirima-fopen-mode` (P6), `kirima-dist-argument` (K3), `kirima-dumpvars-late`, `kirima-dumpfile-late`, `kirima-dump-command-line` (D3) |
+| Run-time warning | `kirima-event-missed` (D8), `kirima-cond-x` (E1, E2), `kirima-out-of-range` (F7), `kirima-static-task-reentry` (H1), `kirima-randomize-failed` (K5), `kirima-delay-unknown`, `kirima-delay-negative` (O4), `kirima-readmem-range`, `kirima-readmem-short` (P4), `kirima-dump-not-preserved` (P5), `kirima-file-not-open`, `kirima-fopen-mode` (P6), `kirima-dist-argument` (K3), `kirima-dumpvars-late`, `kirima-dumpfile-late`, `kirima-dump-command-line` (D3) |
 | Run-time error | `kirima-readonly-write` (A13), `kirima-ref-stale` (H4), `kirima-dpi-not-context` (M4), `kirima-dpi-task-wait` (M5), `kirima-null-deref` (J2), `kirima-time-overflow` (O3), `kirima-constraint-unknown`, `kirima-randomize-no-solver`, `kirima-randomize-size` (RANDOMIZE_SPEC.md; 2026-12-03) |
 | Run-time fatal | `kirima-zero-time-loop` (A1, A9, A14), `kirima-comb-not-converged` (A6), `kirima-process-limit` (A5), `kirima-call-depth-limit` (A15) |
 

@@ -117,8 +117,8 @@
 | B4 | 一般の `always` 2 つが同じビットに書くときの警告 | `kirima-multi-write` | 9.2.2.1 | P1 | 承認済み 2026-10-19 |
 | B5 | 1 つの変数の同じビットへのブロッキング代入と NBA は書いたとおり実行し、警告を出す | `kirima-blk-nblk-mix` | 10.4 | P1 | 承認済み 2026-10-19 |
 | B6 | テストベンチと設計が同じ時刻に駆動するときは既定の順序で実行する。`kirima-race-blocking` はモジュールの `initial` にも働く | `kirima-race-blocking` | 14、24 | P1 | 承認済み 2026-10-19 |
-| B6 | `program` とクロッキングブロックは規格どおり | — | 14、24 | P5 | 後の予定（P5） |
-| B7 | クロッキングブロックの skew の領域 | — | 14.4、14.13、14.16 | P5 | later (P5。SCHEDULER_SPEC.md の第 4 部) |
+| B6 | `program` とクロッキングブロックは規格どおり | — | 14、24 | P5 | 承認済み 2026-12-05（[P5.4 の提案](../notes/p5-clocking-vif-proposal.ja.md)。SCHEDULER_SPEC.md の「承認済みのクロッキングブロック」） |
+| B7 | クロッキングブロックのスキューの領域：入力の `#1step` は直前のタイムステップの終わり、`#0` は Observed、`#d` はイベントの d ティック前のタイムステップの終わり。出力はイベントのタイムステップにスキューを足した時刻の Re-NBA 領域。0 より大きく書かれても 0 ティックに丸まるスキューは `#0` として働き、x か z のビットを含むか 0 より小さい `##` の回数は設計の実行時エラーで実行を終える | — | 14.4、14.11、14.13、14.16 | P5 | 承認済み 2026-12-05（SCHEDULER_SPEC.md の「承認済みのクロッキングブロック」） |
 | B8 | 宣言の初期値はイベントも辺も作らない | — | 6.8 | P1 | 仕様として有効（SCHEDULER_SPEC.md 6.1） |
 | B9 | `always_comb` と `always_latch` は時刻 0 の最後に起動する | — | 9.2.2.2.2 | P1 | 仕様として有効（SCHEDULER_SPEC.md 6.1） |
 | B10 | ネットの初期値：駆動の無いビットは z（またはネットの種類の値）、駆動のあるビットは最初に書くまで x | — | 6.6、10.3 | P1 | 仕様として有効（VALUE_SEMANTICS.md 5.3、5.4） |
@@ -157,7 +157,7 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 | D3 | 波形は各タイムスロットの終わりの値を記録する。オプションですべての変化を記録する | `--wave-glitches` | 4.7 | P1 | 承認済み 2026-10-19（CLI.md 2.2、WAVEFORM.md 4） |
 | D3 | 最初より後の時刻の `$dumpvars` と、書き始めた後の `$dumpfile` は、実行時の警告を出して無視する。`--wave` のときは、設計の `$dumpfile` と `$dumpvars` を、実行時の警告を出して無視する | `kirima-dumpvars-late`、`kirima-dumpfile-late`、`kirima-dump-command-line` | 21.7.1 | P1 | 承認済み 2026-10-21（WAVEFORM.md 4、5） |
 | D4 | `always_comb` の感度は、呼ぶ関数、パッケージの変数、階層参照をたどる | — | 9.2.2.2.1 | P1 | 仕様として有効（SCHEDULER_SPEC.md 6.3） |
-| D4 | 静的に決まらない読み出し（ハンドルや仮想インタフェースを通すもの）は感度に入れず、警告を出す | `kirima-comb-dynamic-read` | 9.2.2.2.1 | P5 | 後の予定（P5） |
+| D4 | 仮想インタフェースを通す読み出しは、ハンドルと、その型のすべてのインスタンスのそのメンバを感度に足す。クラスのハンドルを通す読み出しは何も足さない（9.2.2.2.1）。警告はほかの lint の警告とともに P5 のあとで出す | `kirima-comb-dynamic-read` | 9.2.2.2.1、25.9 | P5 | 承認済み 2026-12-05（SCHEDULER_SPEC.md 6.3） |
 | D5 | 最長の静的な接頭辞：変数の添字の `a[i]` は `a` 全体と `i` を購読し、定数の添字はそのビット範囲を購読する | — | 11.5.3 | P1 | 仕様として有効（SCHEDULER_SPEC.md 6.3、9.5） |
 | D6 | `always @*` と `always_comb` の違い | — | 9.2.2.2.2 | P1 | 仕様として有効（SCHEDULER_SPEC.md 6.2、6.3、9.2） |
 | D7 | `iff` は辺を見つけた時点で評価する。複合式は監視レコードを使う | — | 9.4.2.1、9.4.2.3 | P1 | 仕様として有効（SCHEDULER_SPEC.md 9.1、9.5） |
@@ -165,7 +165,7 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 | D8 | 同じタイムスロットですでに起動したイベントを `@e` で待ち始めたときの実行時の警告（`wait (e.triggered)` を勧める）。その起動で起きたプロセスが待ち直すときは出さない | `kirima-event-missed` | 15.5.1 | P1 | 承認済み 2026-10-19 |
 | D9 | `->>` は NBAリージョンで起動する | — | 15.5.2 | P1 | 仕様として有効（SCHEDULER_SPEC.md 9.4） |
 | D9 | 同じ時刻に複数のイベントが起きたときの `wait_order` は、起動した順に従う | — | 15.5.4 | P5 | 後の予定（P5） |
-| D10 | 規格が禁じる所で仮想インタフェースを感度に使うのはエラー（未確認） | `kirima-vif-in-sensitivity` | 25.9 | P5 | 後の予定（P5） |
+| D10 | 連続代入の中の仮想インタフェースのメンバは slang のエラー。それを挙げるイベント制御は手続き文として動く。暗黙の感度は D4 に従う。kirimasim は診断を足さない | — | 25.9 | P5 | 承認済み 2026-12-05（[P5.4 の提案](../notes/p5-clocking-vif-proposal.ja.md)） |
 
 `kirima-event-missed` は、`-> e` と `@e` が同じ時刻に起き、既定の順序で `-> e` が先だった典型的な競合に出します。正しいコードに出ることがあるかは、実設計で確かめます（未確認）。
 
@@ -332,7 +332,7 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 | N5 | `defparam` は slang に任せる | slang の診断 | 23.10 | P1 | 仕様として有効（slang） |
 | N6 | 名前の無い generate のブロックは slang が付ける名前（`genblk`）を使い、VPI と波形でも使う | — | 27.6、23.11 | P1 | 仕様として有効（SIR_SPEC.md 1） |
 | N7 | `inout` の接続は解決の節点 | — | 23.3.3、28 | P1 | 仕様として有効（VALUE_SEMANTICS.md 5.3）。スイッチは 後の予定（P6） |
-| N8 | 仮想インタフェースを通す modport の方向の違反で、エラボレーションで見つからないものは実行時の警告（未確認） | `kirima-modport-violation` | 25.5、25.9 | P5 | 後の予定（P5） |
+| N8 | 仮想インタフェースを通す modport の方向は、slang がエラボレーションでハンドルの型から調べる。実行時に調べるものは残らない | — | 25.5、25.9 | P5 | 承認済み 2026-12-05（[P5.4 の提案](../notes/p5-clocking-vif-proposal.ja.md)） |
 | N9 | `--top` が無いとき、ソースにトップの config（ほかの config が使わないもの、33.4.2）が 1 つならそれがトップを決める。2 つ以上なら、どれを指すかを規格は言わないので、`--top` を求めるエラーにする。`--top=<モジュール>` は、design 文でそのモジュールを名指すトップの config がただ 1 つならそれを使い、2 つ以上なら `--top=<config>:config` を求めるエラーにする | `--top` | 33.5.4 | P1 | 承認済み 2026-10-19、2026-11-14 に改訂（CLI.md 2.1） |
 | N10 | `` `unconnected_drive `` の下の未接続の変数の入力ポートは pull せず、型の初期値のままにして（23.3.3.2）、lint の警告を出す。22.9 はすべての未接続の入力ポートと言うが、23.3.3.2 は未接続の変数の入力ポートの値を決めており、pull は強度を持つドライバで、変数は強度を持たない | `kirima-unconnected-drive-var` | 22.9、23.3.3.2 | P1 | 承認済み 2026-10-19（VALUE_SEMANTICS.md 5.3） |
 
@@ -414,10 +414,10 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 
 | 種類 | 名前（項目） |
 | --- | --- |
-| エラボレーションのエラー | `kirima-vif-in-sensitivity`（D10）、`kirima-constraint-unsupported`（K4）。`always_comb` などの複数の書き手と `uwire` の多重駆動は slang の診断（B4、E8） |
+| エラボレーションのエラー | `kirima-constraint-unsupported`（K4）。`always_comb` などの複数の書き手と `uwire` の多重駆動は slang の診断（B4、E8） |
 | lint の警告 | `kirima-zero-delay-loop`（A1）、`kirima-always-no-wait`、`kirima-always-no-wait-path`（A2）、`kirima-empty-sensitivity`（A3）、`kirima-const-wait`（A4）、`kirima-comb-loop`（A6）、`kirima-self-trigger`（A9）、`kirima-shared-loop-var`（A10）、`kirima-monitor-side-effect`（A13）、`kirima-race-blocking`（B3、B6）、`kirima-multi-write`（B4）、`kirima-blk-nblk-mix`（B5）、`kirima-comb-read-before-write`（B12）、`kirima-comb-nba`（C7）、`kirima-final-nba`（C8）、`kirima-comb-dynamic-read`（D4）、`kirima-casex`（E6）、`kirima-const-out-of-range`（F7）、`kirima-side-effect-in-index`（G2）、`kirima-multi-side-effect`（G4）、`kirima-fork-loop-var`（H2）、`kirima-static-init-order`（J3）、`kirima-never-match`（L6）、`kirima-unconnected-drive-var`（N10）、`kirima-delay-rounded-zero`（O2）、`kirima-latch-inferred`、`kirima-no-latch`（R1）、`kirima-nonstandard`（R4） |
 | 情報 | `kirima-comb-loop-unsplit`（A7）、`wait(0)` の `kirima-const-wait`（A4）、消したパルス（C5） |
-| 実行時の警告 | `kirima-event-missed`（D8）、`kirima-cond-x`（E1、E2）、`kirima-out-of-range`（F7）、`kirima-static-task-reentry`（H1）、`kirima-randomize-failed`（K5）、`kirima-modport-violation`（N8）、`kirima-delay-unknown`、`kirima-delay-negative`（O4）、`kirima-readmem-range`、`kirima-readmem-short`（P4）、`kirima-dump-not-preserved`（P5）、`kirima-file-not-open`、`kirima-fopen-mode`（P6）、`kirima-dist-argument`（K3）、`kirima-dumpvars-late`、`kirima-dumpfile-late`、`kirima-dump-command-line`（D3） |
+| 実行時の警告 | `kirima-event-missed`（D8）、`kirima-cond-x`（E1、E2）、`kirima-out-of-range`（F7）、`kirima-static-task-reentry`（H1）、`kirima-randomize-failed`（K5）、`kirima-delay-unknown`、`kirima-delay-negative`（O4）、`kirima-readmem-range`、`kirima-readmem-short`（P4）、`kirima-dump-not-preserved`（P5）、`kirima-file-not-open`、`kirima-fopen-mode`（P6）、`kirima-dist-argument`（K3）、`kirima-dumpvars-late`、`kirima-dumpfile-late`、`kirima-dump-command-line`（D3） |
 | 実行時のエラー | `kirima-readonly-write`（A13）、`kirima-ref-stale`（H4）、`kirima-dpi-not-context`（M4）、`kirima-dpi-task-wait`（M5）、`kirima-null-deref`（J2）、`kirima-time-overflow`（O3）、`kirima-constraint-unknown`、`kirima-randomize-no-solver`、`kirima-randomize-size`（RANDOMIZE_SPEC.md。2026-12-03） |
 | 実行時の致命 | `kirima-zero-time-loop`（A1、A9、A14）、`kirima-comb-not-converged`（A6）、`kirima-process-limit`（A5）、`kirima-call-depth-limit`（A15） |
 

@@ -23,6 +23,13 @@ group and origin. Output/inout clockvars, other skews and other clocking
 features remain outside this subset. This amendment takes precedence over
 older statements that all clocking support is unwritten.
 
+**Clocking amendment (approved 2026-12-05):**
+[The P5.4 proposal](../notes/p5-clocking-vif-proposal.md) adds outputs,
+inouts, other skews, synchronous drives, cycle delays, default clocking for
+`##` and clocking blocks through virtual interfaces. Its rules are in
+"Approved clocking blocks (2026-12-05)" at the end of this document and take
+precedence over the list of what the clocking-input amendment leaves out.
+
 **Program execution amendment (approved 2026-10-23):**
 [The approved program rules](../notes/program-execution-proposal.md) apply
 to instance identity, reactive scheduling, inherited execution origin and
@@ -50,7 +57,7 @@ It is long, so it is written in these parts.
 | Part 1 | Time slots and regions, the reference algorithm, orders that are set, assignments and events, starting procedures, the regions of PLI callbacks (1 to 7) | Approved |
 | Part 2 | Waits and notification (delays, event controls, `wait`, named events, monitor records), process control (fork, disable, the process class) (8 to 11) | Approved |
 | Part 3 | Continuous assignments and their delays, details of NBA, procedural continuous assignments (assign, force and so on) (12 to 14; procedural delays and intra-assignment delays are in 8) | Approved |
-| Part 4 | Violations of unique and priority, and deferred immediate assertions (15; approved). The regions of concurrent assertions, clocking blocks, program (written in P5; not written yet) | First half approved |
+| Part 4 | Violations of unique and priority, and deferred immediate assertions (15; approved). The regions of concurrent assertions, clocking blocks, program (written in P5 as the amendments at the top and the end) | First half approved; second half approved as amendments |
 | Part 5 | Conditions and limits of ending, VPI time callbacks (16 to 17) | Approved |
 
 ## 1. Time and time slots
@@ -245,6 +252,7 @@ Other rules (checked: 9.2.2.2.1):
 
 - Calls of functions across hierarchy, package functions and static functions of classes are looked into like ordinary functions.
 - References to class objects and calls of methods add only their argument expressions to the sensitivity.
+- A read through a virtual interface adds the handle and that member in every instance of the interface's type (UNSPECIFIED_BEHAVIOR D4; approved 2026-12-05).
 - Task calls add their arguments to the sensitivity, but their bodies are not looked into.
 - Expressions of immediate assertions within the block (and within the functions called) are added to the sensitivity, like `if` conditions. Expressions within action blocks of assertions are not.
 
@@ -785,7 +793,7 @@ The following points were applied to the design specification (v0.6) with a huma
 
 ## 19. Not confirmed, to be written later
 
-- The second half of part 4 (the regions of concurrent assertions, clocking blocks, program; written in P5).
+- What part 4 leaves outside P5: edge skews, global clocking, and clocking events other than one signal event without `iff` ("Approved clocking blocks (2026-12-05)").
 - Check when `cbReadWriteSynch` of 17.2 is called, with cocotb's tests.
 - unique and priority with `case ... inside`.
 - Compare this document's rules of 10.4 and 10.7 (NBAs and arguments on disable) with Icarus 13.0's results.
@@ -828,3 +836,16 @@ The first source bridge is [implemented](../notes/specify-execution.md). A path-
 [Native execution and checks](../notes/vpi-net-write-execution.md) implement this amendment; the direct 2023 edition text audit remains unconfirmed.
 
 For the supported module-scope concurrent properties, register clock and disable-condition observers before procedural execution. Each matching clock transition schedules an evaluation in Observed. Sampled operands use the existing Preponed input snapshot. At a committed change of a disable-condition input, cancel active attempts if the current disable condition is true. Deliver selected action blocks in Reactive. The clock and the disable inputs are observation boundaries for fused code.
+
+## Approved clocking blocks (2026-12-05)
+
+[The P5.4 clocking and virtual interface proposal](../notes/p5-clocking-vif-proposal.md) completes the clocking part of part 4 for the forms it lists; the [input contract](../notes/clocking-input-1step-proposal.md) keeps its rules for `#1step` inputs and for publication (checked: IEEE 1800-2023 14.3, 14.4, 14.10, 14.11, 14.12, 14.13, 14.16).
+
+- **Counting.** Each block counts its clocking events. An event is counted when the kernel publishes it in Observed, before the block's event is triggered.
+- **Inputs.** `#1step`: the snapshot taken before the time step. `#0`: the value of the source when the event is published in Observed; a later pass of Observed without a new event does not sample again. `#d` (d ticks above 0): the value of the source at the end of the latest time step at or before d ticks before the event, and before time d the value after static initialization at time zero. The kernel keeps, per such input, the end-of-step values where they changed, back to d ticks. All inputs of one block are published together, as before.
+- **Drives.** A synchronous drive evaluates its right side, its selects and its cycle count n when it executes. With k the block's count at that moment, it matures at event k + n if the block's event has already occurred in the current time step, and at event k + max(n, 1) otherwise. When it matures (at once, when that is event k), its update is scheduled in the Re-NBA region of the time step of the event plus the output skew. Drives of one output due in the same Re-NBA region merge their selected bits in execution order and are applied as one update; each pass of Re-NBA applies what is due then.
+- **Targets.** A variable is written by the update. A net is driven through a continuous driver of strength (strong0, strong1) from an implicit variable of the block, all z before its first update; the update writes that variable.
+- **Inout.** An inout is an input and an output with one name; a drive does not change the sampled value.
+- **Cycle delays.** `##n` uses the scope's default clocking. n is evaluated once. For n = 0 the process goes on if the block's event has already occurred in the current time step, and otherwise waits for it; for n of 1 or more it waits for n of the block's events. A count with x or z bits, or below zero, ends the run with a design run-time error (16.2). Waiters resume as `@(cb)` waiters do.
+- **Skews** are constant and rounded to the design precision as delays are (1). A skew written above zero that rounds to zero ticks acts as `#0`. Edge skews, global clocking, and clocking events other than one signal event without `iff`, are outside this amendment.
+- **Through a virtual interface,** an event control, a read or a drive uses the block of the instance the handle holds when the statement executes (SIR_SPEC 3.2.3).
