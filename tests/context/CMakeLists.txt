@@ -83,3 +83,12 @@ if(KIRIMASIM_DPI_FIBER)
     set_tests_properties(context_resume_thread PROPERTIES LABELS Context
         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/model)
 endif()
+
+# Every executable of the Context tests, which the tsan preset builds and
+# runs; a new test adds its executable here.
+add_custom_target(kirimasim_context_all)
+add_dependencies(kirimasim_context_all kirimasim_context_tests kirimasim_stack_tests
+    kirimasim_abi_host kirimasim_emitted_island)
+if(KIRIMASIM_DPI_FIBER)
+    add_dependencies(kirimasim_context_all kirimasim_dpi_task_handoff kirimasim_dpi_resume_thread)
+endif()
