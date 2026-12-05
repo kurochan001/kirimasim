@@ -283,8 +283,9 @@ std::string bits(k::Context& ctx, k::SlotId slot, std::uint32_t width) {
     const auto* words = ctx.store().element(slot, 0);
     std::string out;
     for (std::uint32_t bit = 0; bit < width; ++bit) {
-        const auto a = (words[2 * (bit / 64)] >> (bit % 64)) & 1U;
-        const auto b = (words[2 * (bit / 64) + 1] >> (bit % 64)) & 1U;
+        const auto word = std::size_t{2} * (bit / 64);
+        const auto a = (words[word] >> (bit % 64)) & 1U;
+        const auto b = (words[word + 1] >> (bit % 64)) & 1U;
         out += "01zx"[a + 2 * b];
     }
     return out;
@@ -301,7 +302,7 @@ TEST(HeldNetWrites, OnlyAChangedDriverValueEndsTheDeposit) {
         EXPECT_EQ(bits(ctx, slot, width), std::string(width, '1'));
         // One changed bit ends it for the whole net.
         std::vector<std::uint64_t> one(std::size_t{2} * ((width - 1) / 64 + 1), 0);
-        one[2 * ((width - 1) / 64)] = std::uint64_t{1} << ((width - 1) % 64);
+        one[std::size_t{2} * ((width - 1) / 64)] = std::uint64_t{1} << ((width - 1) % 64);
         static_cast<void>(ctx.scheduler().write({slot, 0, 0, width}, one.data()));
         EXPECT_EQ(bits(ctx, slot, width), std::string(width - 1, '0') + "1");
         drive(ctx, slot, width, 2);
