@@ -672,10 +672,9 @@ endmodule
     EXPECT_EQ(output.text(), "8 1\n8 1\n22 2\n");
 }
 TEST(ClassFront, ImplicitClassBodiesRetainUnsupportedObjectObserverBoundaries) {
-    for (const auto* process :
-         {"always_comb observed=(object==null);", "always @* observed=object.value;",
-          "function int read_object();return object.value;endfunction wire driven=read_object();",
-          "always_comb observed=object.read_value(other);"}) {
+    for (const auto* process : {"always @* observed=object.value;",
+                                "function int read_object();return object.value;endfunction wire "
+                                "driven=read_object();"}) {
         const auto source =
             std::string(
                 "class Box;int value=7;function int read_value(Box n);return n.value;endfunction "
@@ -685,6 +684,36 @@ TEST(ClassFront, ImplicitClassBodiesRetainUnsupportedObjectObserverBoundaries) {
         EXPECT_FALSE(compiled.success) << process;
         EXPECT_TRUE(compiled.unsupported) << compiled.diagnostics << compiled.verifyErrors;
         EXPECT_TRUE(compiled.verifyErrors.empty()) << compiled.verifyErrors;
+    }
+}
+TEST(ClassFront, AlwaysCombClassReferencesAddNothing) {
+    // A reference to a class object, the handle included, and a method call
+    // of one add only what the call's arguments read (9.2.2.2.1;
+    // SCHEDULER_SPEC.md 6.3; UNSPECIFIED_BEHAVIOR D4).
+    for (const auto& [process, reads] :
+         {std::pair{"always_comb observed=(object==null);", ""},
+          std::pair{"always_comb observed=object.read_value(other);", ""},
+          std::pair{"always_comb observed=object.read_value(other)+input_value;", "input_value"},
+          std::pair{"always_latch if (object!=null) observed=input_value;", "input_value"}}) {
+        const auto source =
+            std::string(
+                "class Box;int value=7;function int read_value(Box n);return n.value;endfunction "
+                "endclass module top;Box object=new,other=new;int input_value,observed;") +
+            process + "endmodule";
+        const auto compiled = compile(source);
+        ASSERT_TRUE(compiled.success) << process << compiled.diagnostics << compiled.verifyErrors;
+        const auto& design = compiled.design();
+        unsigned found = 0;
+        for (const auto& p : design.processes)
+            if (p.kind == s::ProcessKind::Comb || p.kind == s::ProcessKind::Latch) {
+                ++found;
+                std::string names;
+                for (const auto& trigger : p.triggers)
+                    names += design.slot(trigger.range.slot).name;
+                const std::string expected = *reads ? std::string("top.") + reads : "";
+                EXPECT_EQ(names, expected) << process;
+            }
+        EXPECT_EQ(found, 1U) << process;
     }
 }
 TEST(ClassFront, VMRejectsForgedImplicitClassHandleTriggersBeforeStorage) {
