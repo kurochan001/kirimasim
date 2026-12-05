@@ -199,7 +199,9 @@ Val Lowerer::lowerInterfaceCall(const ast::CallExpression& call, const Storage* 
     const ast::Type& ret = sym.getReturnType();
     const bool value = !ret.isVoid() && !isAggregate(ret) && retTo == nullptr;
     const sir::Type type = value ? typeOf(ret, sl) : sir::voidType();
-    const auto result = value ? std::optional(newFrameVar(type)) : std::nullopt;
+    // A plain Id with kNone, not std::optional: GCC 13 at -O1 warns that the
+    // optional's payload may be read uninitialized inside the lambda.
+    const sir::FrameVarId result = value ? newFrameVar(type) : sir::FrameVarId{sir::kNone};
     dispatchInterface(handle, sl, [&](std::uint64_t, sir::InstanceId instance) {
         const auto& body = instanceSyms_[instance.index()]->as<ast::InstanceSymbol>().body;
         const auto* found = body.find(sym.name);
@@ -207,10 +209,10 @@ Val Lowerer::lowerInterfaceCall(const ast::CallExpression& call, const Storage* 
             unsupported(sl, "call of this subroutine through a virtual interface");
         interfaceCallee_ = &found->as<ast::SubroutineSymbol>();
         const Val r = lowerCallTo(call, retTo);
-        if (result)
-            emitVoid(sir::Op::Fstore, {sir::Operand::frame(*result), coerce(r, type, sl).op}, sl);
+        if (value)
+            emitVoid(sir::Op::Fstore, {sir::Operand::frame(result), coerce(r, type, sl).op}, sl);
     });
-    if (result) return emit(sir::Op::Fload, type, {sir::Operand::frame(*result)}, sl);
+    if (value) return emit(sir::Op::Fload, type, {sir::Operand::frame(result)}, sl);
     return {sir::Operand::temp(sir::TempId{0}), sir::voidType()};
 }
 }  // namespace kirimasim::front
