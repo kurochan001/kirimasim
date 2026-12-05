@@ -99,6 +99,19 @@ struct CoverageCrossBin {
     bool operator==(const CoverageCrossBin&) const = default;
 };
 
+/// The coverpoints and bins of a cross. It is declared outside
+/// CoverageItem: a nested class with default member initializers is not
+/// default constructible inside its enclosing class, and libstdc++ 13 fixes
+/// that answer for std::optional<CoverageItem::Cross>, so emplace() fails.
+struct CoverageCross {
+    std::vector<std::uint32_t> points;
+    std::vector<CoverageCrossBin> bins;
+    /// cross_retain_auto_bins (19.7): false removes every automatic bin of a
+    /// cross with bins of its own.
+    bool retainAutomatic = true;
+    bool operator==(const CoverageCross&) const = default;
+};
+
 /// A regular coverpoint or a cross, in declaration order. A cross refers to
 /// two or more earlier coverpoints. Without bins of its own it has one bin
 /// per tuple of their bins, the first point most significant; with them,
@@ -110,14 +123,7 @@ struct CoverageItem {
     std::uint32_t bins = 0;
     std::uint32_t threshold = 1;
     std::uint32_t weight = 1;
-    struct Cross {
-        std::vector<std::uint32_t> points;
-        std::vector<CoverageCrossBin> bins;
-        /// cross_retain_auto_bins (19.7): false removes every automatic
-        /// bin of a cross with bins of its own.
-        bool retainAutomatic = true;
-        bool operator==(const Cross&) const = default;
-    };
+    using Cross = CoverageCross;
     std::optional<Cross> cross;
     std::string label;
     std::array<std::uint32_t, 3> source{};
