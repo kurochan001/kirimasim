@@ -46,9 +46,10 @@ def main():
                 failures += 1
                 continue
             saved.write_bytes(dump.stdout)
+            # Each design ends by 20 ns; the bound ends a run that hangs.
             modes = (("native", [args.kirimasim, "--tier=native", f"--cache-dir={cache}",
-                                 str(source)]),
-                     ("saved SIR", [args.kirimasim, f"--load-sir={saved}"]))
+                                 "--max-time=1us", str(source)]),
+                     ("saved SIR", [args.kirimasim, "--max-time=1us", f"--load-sir={saved}"]))
             for mode, command in modes:
                 got, error = output(command, work)
                 if error or got != want:
