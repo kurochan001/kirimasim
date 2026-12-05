@@ -16,7 +16,7 @@ and step-by-step workflow.
 For an existing simulator workflow, use the [Porting Guide](PORTING.md).
 The [Documentation Guide](README.md) maps the remaining documents by purpose.
 
-Version 0.4.0 defaults to the tier 1 four-state VM with static islands enabled. Use `--tier=native` to execute eligible RTL as generated C++. Both tiers use the shared kernel. Check the supported forms before using kirimasim on a production design. [P1 support inventory](P1_SUPPORT.md)
+Version 0.5.0 defaults to the tier 1 four-state VM with static islands enabled. Use `--tier=native` to execute eligible RTL as generated C++. Both tiers use the shared kernel. Check the supported forms before using kirimasim on a production design. [P1 support inventory](P1_SUPPORT.md)
 
 ## Contents
 
@@ -243,9 +243,10 @@ eligible generated effects with the VM. [Native options](REFERENCE_MANUAL.md#p3-
 Repeat `--vpi=<file>` to load explicit paths in order. See the
 [first subset and plugin build instructions](notes/vpi-execution.md). With this
 option, `parse` and `--dump-sir` also lower SIR and execute compiletf checks,
-without calltf or simulation callbacks. [Whole-net writes](notes/vpi-net-write-execution.md)
-include immediate point-net deposits and registered-net force/release; selected/delayed
-net writes and passive deposits remain unsupported. Full VPI, cocotb and DPI-C remain work.
+without calltf or simulation callbacks. Since 0.5.0, VPI also covers the objects,
+values, delay modes and callbacks that cocotb uses, and `-sv_lib` loads DPI-C libraries;
+see the [reference manual](REFERENCE_MANUAL.md#dpi-c-function-imports), [VPI_SPEC](spec/VPI_SPEC.md)
+and the forms left for later in the [P5 exit record](notes/p5-exit.md#left-for-later).
 
 ### Try the latest execution subsets
 

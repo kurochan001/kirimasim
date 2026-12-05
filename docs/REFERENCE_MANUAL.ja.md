@@ -2,7 +2,7 @@
 
 [English](REFERENCE_MANUAL.md) · 日英で食い違う場合は英語版を正本とします。
 
-0.4.0 のコマンドラインと実行時の動作を説明します。検証済みの言語機能は[P1の対応一覧](P1_SUPPORT.ja.md)を参照してください。
+0.5.0 のコマンドラインと実行時の動作を説明します。検証済みの言語機能は[P1の対応一覧](P1_SUPPORT.ja.md)を参照してください。
 導入手順と最初の実行は[ユーザーマニュアル](USER_MANUAL.ja.md)を参照してください。
 
 以下のオプション表は、この版が受理するインターフェースを示します。詳細仕様書には
@@ -594,8 +594,7 @@ OSの終了コードは別のインターフェースで、`--max-time-ok`はコ
 - コンパイル済みモデル向けの`build`・`run <model>`・`lib-create`は、予定のインターフェースで、
   現在のサブコマンドではありません。
 
-class実行は部分対応で、連想配列、より広い乱数化・UVM、並行アサーション、coverage、
-virtual interface、より広いclocking、specifyのタイミング、VPIの追加object/API、DPI-Cなどは未対応または部分対応です。
+specifyのタイミングと、[P5 終了の記録](notes/p5-exit.ja.md#left-for-later)が後回しにした形は未対応で、kirimasim は未対応として報告します。
 cocotb 2.1.0 では、次のコマンドでクロック、リセット、同期コールバック、パラメータ、メモリ、force・release を Icarus 13.0 と照合できます。Icarus が対応する必要な機構は、
 [P1の範囲](spec/P1_SCOPE.ja.md)に従って引き続きP1の対象であり、段階の分類で除外しません。
 IEEE・Icarusの全機能との同等性は未確認です。[残る機能の一覧](P1_SUPPORT.ja.md#残っている作業と対象範囲)と

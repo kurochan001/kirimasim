@@ -225,18 +225,20 @@ and applied, with unfiltered dev passing 12,140/12,140.
 
 ### Does it run UVM?
 
-Execution of the full UVM testbench remains open in 0.4.0. With the November 19 slang pin, the dev frontend reads the UVM package in sv-tests. Executing it needs broader class, constraint and synchronization support, planned for P5. [Pin validation](notes/slang-e81bcd25-update.md)
+Yes, from 0.5.0, with the limits that the [P5 exit record](notes/p5-exit.md#left-for-later) lists. With Accellera UVM 2020.3.1 compiled with `-DUVM_NO_DPI`, the 31 short-set tests of kirimasim-uvm-tests match at seeds 1 and 73 on both tiers, on macOS and Linux arm64. To compile UVM with its DPI-C, run with `--uvm-dpi`, which provides the library's command-line, regular-expression and HDL-access functions ([reference manual](REFERENCE_MANUAL.md#dpi-c-function-imports)). [UVM bring-up](notes/p5-uvm-bringup.md)
 
 ### Does it support VPI, DPI-C or cocotb?
 
-The [first VPI execution subset](notes/vpi-execution.md) is available through
-`--vpi=<file>`: registered tasks and integer/sized/real functions, static numeric
-reflection, variable writes/force/release and supported callbacks run in tier 1.
-[Whole-net writes](notes/vpi-net-write-execution.md) support immediate point-net
-deposits and registered-net force/release. `parse` and `--dump-sir` execute compiletf
-but not calltf. Selected/delayed net writes, passive deposits, full VPI, unlisted
-APIs and cocotb integration remain unfinished; DPI-C is unimplemented.
-Extensions beyond the first VPI subset are assigned to P5 in the [closed P1 scope](spec/P1_SCOPE.md).
+Yes, from 0.5.0. `--vpi=<file>` loads VPI libraries, which can include kirimasim's
+`vpi_user.h` and `sv_vpi_user.h`: objects and iteration with the types of Annex M,
+values with the delay modes of `vpi_put_value`, force and release, and callbacks in
+every region of a time slot ([VPI_SPEC](spec/VPI_SPEC.md)). `parse` and `--dump-sir`
+execute compiletf but not calltf. `-sv_lib`, `-sv_root` and `-sv_liblist` load DPI-C
+libraries: function and task imports, tasks that wait included, and exports
+([reference manual](REFERENCE_MANUAL.md#dpi-c-function-imports)). cocotb 2.1.0 tests run
+against kirimasim through `tools/run_cocotb_checks.py`, which compares them with
+Icarus 13.0 ([reference manual](REFERENCE_MANUAL.md#unimplemented-interfaces)). The forms
+left for later are in the [P5 exit record](notes/p5-exit.md#left-for-later).
 
 [Next-time callbacks](notes/vpi-next-time-callback.md) observe the next actual time
 slot, including when registered from a read-only callback; their descriptor selects
@@ -290,7 +292,7 @@ This is the target contract, not a claim that every standard feature is implemen
 
 ### Is there a two-state mode for speed?
 
-Version 0.4.0 accepts `--state=2` for two-state approximation in either tier. X and Z can affect real designs, including reset and edge behavior. Use the default `--state=4` when checking four-state results. See [value types](spec/VALUE_SEMANTICS.md#12-4-state-and-2-state-types).
+Version 0.5.0 accepts `--state=2` for two-state approximation in either tier. X and Z can affect real designs, including reset and edge behavior. Use the default `--state=4` when checking four-state results. See [value types](spec/VALUE_SEMANTICS.md#12-4-state-and-2-state-types).
 
 ### Can I replace unknown initial values without changing explicit initializers?
 

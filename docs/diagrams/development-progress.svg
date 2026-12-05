@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · Development progress</title>
-  <desc id="desc">P0–P4 complete. P5 is about 50% complete by estimate. Minimal UVM checkpoints A, B and C passed. With DPI enabled, 57 of 61 UVM designs passed on macOS and Linux. All 60 cocotb runs per platform agreed. Both platforms passed synchronous exported-task and wildcard, ignored and illegal coverage-bin checks. P6–P7 are planned. Human checks deferred to P6 or later: 0 of 145 complete.</desc>
+  <desc id="desc">P0–P5 complete; P5 was judged complete on 2026-12-05 and released in 0.5.0. Minimal UVM checkpoints A, B and C passed, and 124 of 124 UVM short runs passed on each of macOS and Linux arm64. With DPI enabled, 57 of 61 UVM designs passed. All 60 cocotb runs per platform agreed with Icarus 13.0. The 59 CVA6 properties ran on both tiers. P6–P7 are planned. Human checks deferred to P6 or later: 0 of 145 complete.</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -15,29 +15,29 @@
   <rect x="1" y="1" width="678" height="618" rx="12" fill="#fcfdfb" stroke="#cdd8d9"/>
   <path d="M25 25v22" stroke="#007d69" stroke-width="4"/>
   <text x="38" y="47" class="title">Development progress</text>
-  <text x="655" y="44" class="date" text-anchor="end">2026-12-04</text>
+  <text x="655" y="44" class="date" text-anchor="end">2026-12-05</text>
   <rect x="24" y="69" width="204" height="48" rx="6" fill="#edf2f2"/>
   <path d="M37 93l4 4 7-9" fill="none" stroke="#385866" stroke-width="2.5"/>
   <text x="56" y="99" class="phase">P0–P4</text>
   <text x="216" y="99" class="status" text-anchor="end">Complete</text>
   <rect x="238" y="69" width="204" height="48" rx="6" fill="#d7f0e9"/>
-  <circle cx="256" cy="93" r="5.5" fill="#007461"/>
+  <path d="M251 93l4 4 7-9" fill="none" stroke="#006052" stroke-width="2.5"/>
   <text x="270" y="99" class="phase">P5</text>
-  <text x="430" y="99" class="status active" text-anchor="end">In progress</text>
+  <text x="430" y="99" class="status active" text-anchor="end">Complete</text>
   <rect x="452" y="69" width="204" height="48" rx="6" fill="#f1f3f4"/>
   <circle cx="470" cy="93" r="5.5" fill="none" stroke="#64757d" stroke-width="1.7"/>
   <text x="484" y="99" class="phase">P6–P7</text>
   <text x="644" y="99" class="status" text-anchor="end">Planned</text>
-  <text x="25" y="150" class="name">P5 completion estimate</text>
-  <text x="655" y="150" class="section active" text-anchor="end">About 50%</text>
+  <text x="25" y="150" class="name">P5 completion</text>
+  <text x="655" y="150" class="section active" text-anchor="end">Complete</text>
   <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#dce9e5"/>
-  <rect x="25" y="161" width="315" height="7" rx="3.5" fill="#007461"/>
-  <text x="25" y="190" class="status">Includes implementation, cross-platform verification and release work.</text>
+  <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#007461"/>
+  <text x="25" y="190" class="status">Judged on 2026-12-05 from the exit record, and released as 0.5.0.</text>
   <text x="25" y="230" class="section">P5 milestones</text>
   <path d="M24 243h632" stroke="#bdccce"/>
   <text x="26" y="269" class="id">P5.0</text>
   <text x="95" y="269" class="name">UVM inventory</text>
-  <text x="654" y="269" class="status" text-anchor="end">Inventory published</text>
+  <text x="654" y="269" class="status" text-anchor="end">No blocker left in the ledger</text>
   <path d="M24 279h632" stroke="#dce4e4"/>
   <text x="26" y="303" class="id">P5.1</text>
   <text x="95" y="303" class="name">Minimal UVM</text>
@@ -45,23 +45,23 @@
   <path d="M24 313h632" stroke="#dce4e4"/>
   <text x="26" y="337" class="id">P5.3</text>
   <text x="95" y="337" class="name">Constrained randomization</text>
-  <text x="654" y="337" class="status active" text-anchor="end">Active solve order, randc and unique</text>
+  <text x="654" y="337" class="status active" text-anchor="end">Distributions match on both OS and tiers</text>
   <path d="M24 347h632" stroke="#dce4e4"/>
   <text x="26" y="371" class="id">P5.2</text>
   <text x="95" y="371" class="name">DPI-C</text>
-  <text x="654" y="371" class="status active" text-anchor="end">C calls SV functions and synchronous tasks</text>
+  <text x="654" y="371" class="status active" text-anchor="end">Imports, exports and tasks that wait</text>
   <path d="M24 381h632" stroke="#dce4e4"/>
   <text x="26" y="405" class="id">P5.4</text>
   <text x="95" y="405" class="name">Concurrent assertions</text>
-  <text x="654" y="405" class="status" text-anchor="end">59 CVA6 properties ran for six clocks</text>
+  <text x="654" y="405" class="status" text-anchor="end">59 CVA6 properties ran on both tiers</text>
   <path d="M24 415h632" stroke="#dce4e4"/>
   <text x="26" y="439" class="id">P5.5</text>
   <text x="95" y="439" class="name">Functional coverage</text>
-  <text x="654" y="439" class="status active" text-anchor="end">Wildcard, ignored and illegal bins</text>
+  <text x="654" y="439" class="status active" text-anchor="end">Bins, crosses and the merge rule</text>
   <path d="M24 449h632" stroke="#dce4e4"/>
   <text x="26" y="473" class="id">P5.6</text>
   <text x="95" y="473" class="name">Remaining VPI</text>
-  <text x="654" y="473" class="status active" text-anchor="end">cocotb reset, arrays and parameter reads</text>
+  <text x="654" y="473" class="status active" text-anchor="end">60 cocotb runs agree with Icarus 13.0</text>
   <path d="M24 483h632" stroke="#dce4e4"/>
   <rect x="24" y="499" width="632" height="60" rx="6" fill="#e5f4ef"/>
   <text x="37" y="524" class="name active">124 / 124 UVM short runs passed on each OS</text>

@@ -17,7 +17,7 @@ IEEE 1800-2023 time-slot scheduling algorithm, while pursuing practical speed.
 AI assists implementation; people approve specifications, test expectations
 and reviews under the [AI policy](docs/spec/AI_POLICY.md).
 
-[![P0–P4 complete. P5 is about 50% complete by estimate. Minimal UVM checkpoints A, B and C passed. With DPI enabled, 57 of 61 UVM designs passed on macOS and Linux. All 60 cocotb runs per platform agreed. Both platforms passed synchronous exported-task and wildcard, ignored and illegal coverage-bin checks. P6–P7 are planned. Human checks deferred to P6 or later: 0 of 145 complete.](docs/diagrams/development-progress.svg)](docs/notes/p5-plan.md)
+[![P0–P5 complete; P5 was judged complete on 2026-12-05 and released in 0.5.0. Minimal UVM checkpoints A, B and C passed, and 124 of 124 UVM short runs passed on each of macOS and Linux arm64. With DPI enabled, 57 of 61 UVM designs passed. All 60 cocotb runs per platform agreed with Icarus 13.0. The 59 CVA6 properties ran on both tiers. P6–P7 are planned. Human checks deferred to P6 or later: 0 of 145 complete.](docs/diagrams/development-progress.svg)](docs/notes/p5-exit.md)
 
 **P2 is complete on `main` (2026-11-22, commit `c8eb34ee`).**
 You can save a verified design in SIR format 1 and simulate it again without reading the SystemVerilog source.
@@ -29,7 +29,7 @@ All 23 local CI checks passed at P2 exit.
 
 **P4 is complete in 0.4.0 (judged on 2026-12-01 at `d7700a67`).** In native mode, generated C++ and the VM call each other across delays and event waits, and each entry of a body that waits runs on the tier that supports it. An eligible static island runs as one fused generated batch; observers, forces and VPI keep the ordinary path. Native Ibex/CoreMark took **0.978×** the P4 entry build's time in four-state mode, within the 1.05× limit, and reached **1.083%** of single-threaded Verilator speed in two-state mode, below the 1.40% target that is tracked alongside P5. [P4 exit record](docs/notes/p4-exit.md)
 
-**P5 started on 2026-12-02.** It adds the testbench features in the approved order: an inventory of what the UVM library needs (P5.0), minimal UVM, constrained randomization, DPI-C, concurrent assertions, functional coverage and the remaining VPI. [P5 plan](docs/notes/p5-plan.md)
+**P5 is complete in 0.5.0 (judged on 2026-12-05 at `7ce341c4`).** kirimasim runs testbenches: the Accellera UVM 2020.3.1 library, whose 31 short-set tests of kirimasim-uvm-tests match at seeds 1 and 73 on both tiers on macOS and Linux arm64; DPI-C imports and exports, with import tasks that wait; constrained randomization, solved by Z3; concurrent assertions on one clock; clocking blocks and virtual interfaces; functional coverage with a coverage file that merges; and the VPI that cocotb 2.1.0 uses. [P5 exit record](docs/notes/p5-exit.md) · [P5 plan](docs/notes/p5-plan.md)
 
 The front end is the [slang](https://github.com/MikePopoloski/slang)
 parser and elaborator, pinned to a commit of the kirimasim fork. The fork fixes how matching
@@ -68,7 +68,7 @@ tier 2.
 | P2 | Finalize SIR v1 and the runtime boundary | Complete on 2026-11-22. [Exit results](docs/notes/p2-runtime-review.md#p2-exit-checks) |
 | P3 | Tier 2 C++ generation and practical RTL performance targets | Complete in 0.3.0. [Exit measurements](docs/BENCHMARKS.md#p3-performance-targets) |
 | P4 | Suspending VM/native calls, intermediate-signal observation, and fused static-island evaluation with direct slot access | Complete in 0.4.0. [Exit record](docs/notes/p4-exit.md). Two-state speed is tracked toward 1.40% of single-threaded Verilator alongside P5 ([roadmap](docs/notes/p3-p7-roadmap-revision.md)). P8 preparation proposed ([4a, 4b](docs/notes/p8-preparation.md#p4)) |
-| P5 | Testbench milestones from minimal UVM through DPI-C, constrained randomization, concurrent SVA, functional coverage and remaining VPI | Started on 2026-12-02 with P5.0, the UVM inventory ([plan](docs/notes/p5-plan.md), approved on 2026-12-02). The 145 human checks in [TEST_SUITE](docs/spec/TEST_SUITE.md) move to P6 or later. P8 preparation proposed ([5a–5e](docs/notes/p8-preparation.md#p5), including cocotb) |
+| P5 | Testbench milestones from minimal UVM through DPI-C, constrained randomization, concurrent SVA, functional coverage and remaining VPI | Complete in 0.5.0. [Exit record](docs/notes/p5-exit.md), with the forms left for later. The 145 human checks in [TEST_SUITE](docs/spec/TEST_SUITE.md) move to P6 or later. P8 preparation proposed ([5a–5e](docs/notes/p8-preparation.md#p5), including cocotb) |
 | P6 | Broader switch-level, parallel execution and embedding work | Planned beyond the subset required by P1. P8 preparation proposed ([6a, 6b](docs/notes/p8-preparation.md#p6)). Plan for the parallel part proposed, not yet approved ([plan](docs/notes/p6-parallel-execution-plan.md)); it starts after P15 M2, by the entry criterion approved on 2026-11-29 |
 | P7 | Practical UVM and testbench performance, with final tuning of RTL work begun in P4 | Planned. P8 preparation proposed ([7a, 7b](docs/notes/p8-preparation.md#p7)) |
 | P8 | Design introspection: the design hierarchy and information about any instance, read without simulating, through `kirimasim inspect` JSON, a saved design database, VPI static objects and a Python library | Proposed, not yet approved ([plan](docs/notes/p8-design-introspection-plan.md), [preparation in P4–P7](docs/notes/p8-preparation.md)). Its first milestone can run in parallel with P4 |
@@ -97,7 +97,7 @@ A C context import task can call an SV task that returns without waiting. Functi
 
 <a id="status-2026-11-01"></a>
 
-Release 0.4.0 completes P4: generated C++ and the VM call each other across waits, an eligible combinational island runs as one fused call, and `--result` writes a JSON file about each run. [0.4.0 release notes](https://github.com/kurochan001/kirimasim/releases/tag/v0.4.0)
+Release 0.5.0 completes P5: UVM, DPI-C, constrained randomization, concurrent assertions, clocking blocks and virtual interfaces, functional coverage and the VPI that cocotb uses. [0.5.0 release notes](https://github.com/kurochan001/kirimasim/releases/tag/v0.5.0)
 
 **On 2026-11-15 P1 was judged complete at commit `241e6aaf`, and 0.1.0 is the
 first release ([changelog](CHANGELOG.md)).** The measurements and the judgment are in the

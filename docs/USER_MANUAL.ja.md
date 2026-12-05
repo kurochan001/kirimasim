@@ -15,7 +15,7 @@ counter、bit query、メモリ、強度、VCD/FSTの小規模な例を`kirimasi
 既存シミュレータの実行手順を移す場合は[移行ガイド](PORTING.ja.md)を参照してください。
 ほかの資料は[ドキュメント案内](README.ja.md)から目的別に探せます。
 
-0.4.0 は既定で、静的アイランドを有効にした第1層の4状態 VM で実行します。`--tier=native`で対応するRTLを生成したC++で実行できます。実プロジェクトへの適用時は、使う構文の範囲を確認してください。[P1の対応一覧](P1_SUPPORT.ja.md)
+0.5.0 は既定で、静的アイランドを有効にした第1層の4状態 VM で実行します。`--tier=native`で対応するRTLを生成したC++で実行できます。実プロジェクトへの適用時は、使う構文の範囲を確認してください。[P1の対応一覧](P1_SUPPORT.ja.md)
 
 ## 目次
 
@@ -239,9 +239,10 @@ find build/native-example/cache -name model.cpp -print
 `--vpi=<file>`は繰返し可能で、明示したパスを指定順に読みます。
 [最初の対応範囲とpluginのビルド](notes/vpi-execution.ja.md)を参照してください。
 このオプション付きの`parse`・`--dump-sir`は、SIRの変換とcompiletfまで実行し、calltfや
-シミュレーションcallbackは呼びません。[net全体の書込み](notes/vpi-net-write-execution.ja.md)は、
-point netの即時depositと登録netのforce/releaseに対応します。部分・遅延書込みと受動depositは未対応で、
-VPI全体・cocotb・DPI-Cは残作業です。
+シミュレーションcallbackは呼びません。0.5.0 からは、cocotb が使うオブジェクト、値、遅延モード、
+コールバックにも VPI が対応し、`-sv_lib` で DPI-C のライブラリを読み込めます。
+[リファレンスマニュアル](REFERENCE_MANUAL.ja.md)、[VPI_SPEC](spec/VPI_SPEC.ja.md)、
+[P5 終了の記録](notes/p5-exit.ja.md#left-for-later)の後回しにした形を参照してください。
 
 ### 最近の実行範囲を試す
 

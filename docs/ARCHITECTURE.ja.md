@@ -6,7 +6,7 @@
 
 これは短い概要です。詳細な仕様は [docs/spec/](spec/) にあります。
 
-P1は `241e6aaf` で完了と判定しました。記載したP1の範囲は第1層のインタプリタと共有カーネルで実行し、0.3.0 では第 2 層の C++ 生成と Ibex/CoreMark の両目標がそろい、P3 が完了しました。0.4.0 では、待機をまたぐ生成 C++ と VM の呼び出しと島の融合評価がそろい、P4 が完了しました。[P1 完了報告](notes/p1-m8-report.ja.md)・[P3 完了時の実測](BENCHMARKS.ja.md#p3-performance-targets)・[P4 完了時の記録](notes/p4-exit.ja.md)
+P1は `241e6aaf` で完了と判定しました。記載したP1の範囲は第1層のインタプリタと共有カーネルで実行し、0.3.0 では第 2 層の C++ 生成と Ibex/CoreMark の両目標がそろい、P3 が完了しました。0.4.0 では、待機をまたぐ生成 C++ と VM の呼び出しと島の融合評価がそろい、P4 が完了しました。0.5.0 では、テストベンチの機能がそろい、P5 が完了しました。[P1 完了報告](notes/p1-m8-report.ja.md)・[P3 完了時の実測](BENCHMARKS.ja.md#p3-performance-targets)・[P4 完了時の記録](notes/p4-exit.ja.md)・[P5 終了の記録](notes/p5-exit.ja.md)
 
 P4 では、VM と生成 C++ のフレームをまたいで待機する呼び出しと、中間信号の観測条件に従う組み合わせ回路の評価基盤を整える予定です。[P4 の範囲と受入テスト](notes/p3-p7-roadmap-revision.ja.md)
 

@@ -790,7 +790,8 @@ denominators and the unconfirmed direct 2023 edition audit are unchanged.
 | P2 (complete) | SIR format 1 and the shared runtime boundary in C ABI 0.5 use P1 exit commit `241e6aaf` as their baseline. [Exit results](notes/p2-runtime-review.md) |
 | P3 (complete in 0.3.0) | Tier 2 C++ generation, static-island analysis and both Ibex/CoreMark targets. [Exit results](BENCHMARKS.md#p3-performance-targets) |
 | P4 (complete in 0.4.0) | Mixed VM/native calls across waits, observability of intermediate combinational values and fused island evaluation. [Exit record](notes/p4-exit.md) |
-| Broader later-phase plans | Support beyond the closed exit list, including broader UVM, constrained randomization, covergroups, concurrent assertions/sampled-value functions, clocking, virtual interfaces, `let` and DPI-C |
+| P5 (complete in 0.5.0) | UVM, DPI-C, constrained randomization, concurrent assertions and sampled-value functions, clocking blocks, virtual interfaces, functional coverage and the VPI that cocotb uses. [Exit record](notes/p5-exit.md) |
+| Broader later-phase plans | Support beyond the closed exit list and P5: the forms the [P5 exit record](notes/p5-exit.md#left-for-later) leaves for later, and `let` |
 | Extensions and external interfaces to inventory | SDF, encrypted IP, legacy PLI, library maps and tool-specific extensions; compare original probes and define compatibility policy before claiming support |
 | Outside the current language targets | VHDL/mixed-language and analog/mixed-signal designs |
 

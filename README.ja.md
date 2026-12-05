@@ -16,7 +16,7 @@ kirimasim は、開発初期のオープンソース SystemVerilog シミュレ�
 実用的な速さを目指します。実装に AI を使い、仕様・期待値・レビューは人が承認します。
 [AI 方針](docs/spec/AI_POLICY.ja.md)を参照してください。
 
-[![P0〜P4 は完了。P5 は概算で約50%。最小 UVM の A・B・C は合格。DPI 有効の UVM は macOS・Linux ともに61設計中57設計が合格。cocotb は両 OS で各60回の実行結果が一致。同期 DPI エクスポートタスクと、ワイルドカード・無視・禁止ビンを両 OS で検証。P6・P7 は計画段階。P6 以降の人手照合は145件中0件完了。](docs/diagrams/development-progress.ja.svg)](docs/notes/p5-plan.ja.md)
+[![P0〜P5 は完了。P5 は 2026-12-05 に完了と判定され、0.5.0 で公開。最小 UVM の A・B・C は合格し、UVM 短縮試験は macOS・Linux arm64 で各124回中124回合格。DPI 有効の UVM は61設計中57設計が合格。cocotb は両 OS で各60回が Icarus 13.0 と一致。CVA6 の59プロパティは両方式で動作。P6・P7 は計画段階。P6 以降の人手照合は145件中0件完了。](docs/diagrams/development-progress.ja.svg)](docs/notes/p5-exit.ja.md)
 
 **2026-11-22 に P2 が完了しました（`main` の `c8eb34ee`）。**
 検証済みの設計を中間表現 SIR の形式 1 で保存し、SystemVerilog ソースを読み直さずにシミュレーションできます。
@@ -28,7 +28,7 @@ P2 完了時のローカル CI は 23 項目すべて成功しました。
 
 **0.4.0 で P4 が完了しました（2026-12-01 に `d7700a67` で判定）。** native 実行では、生成した C++ と VM が遅延やイベント待ちをまたいで互いを呼び出し、待機する本体の入口点はそれぞれ対応できる層で動きます。条件を満たす静的アイランドは、融合した 1 回の生成コードの呼び出しで評価し、観測者、force、VPI があるときは通常の経路で評価します。Ibex/CoreMark の native 実行は、4 状態で P4 開始時のビルドの **0.978 倍**の時間（上限 1.05 倍以内）、2 状態で単一スレッド Verilator の **1.083%** の速さでした。2 状態の目標 1.40% には届いておらず、P5 と並行して追跡します。[P4 完了時の記録](docs/notes/p4-exit.ja.md)
 
-**2026-12-02 に P5 を開始しました。** 承認済みの順序で、テストベンチの機能を加えます。UVM ライブラリに必要なものの棚卸し（P5.0）、最小の UVM、制約付きランダム化、DPI-C、並行アサーション、機能カバレッジ、残りの VPI です。[P5 計画](docs/notes/p5-plan.ja.md)
+**0.5.0 で P5 が完了しました（2026-12-05 に `7ce341c4` で判定）。** kirimasim でテストベンチが動きます。Accellera UVM 2020.3.1 のライブラリ（kirimasim-uvm-tests の短いセット 31 件が、macOS と Linux arm64 の両方の層で、シード 1 と 73 で一致）、待機するインポートタスクを含む DPI-C のインポートとエクスポート、Z3 で解く制約付きランダム化、1 つのクロックの並行アサーション、クロッキングブロックと仮想インタフェース、併合できるカバレッジファイルを持つ機能カバレッジ、cocotb 2.1.0 が使う VPI です。[P5 終了の記録](docs/notes/p5-exit.ja.md)・[P5 計画](docs/notes/p5-plan.ja.md)
 
 フロントエンドは [slang](https://github.com/MikePopoloski/slang) の
 パーサとエラボレータを kirimasim のフォークの1コミットに固定して使います。
@@ -63,7 +63,7 @@ UVM のテストには [kirimasim-uvm-tests](https://github.com/kurochan001/kiri
 | P2 | SIR v1 と runtime 境界の確定 | 2026-11-22 完了。[終了時の検証結果](docs/notes/p2-runtime-review.ja.md#p2-完了時の検証) |
 | P3 | 第 2 層の C++ 生成と現実的な RTL 性能目標の達成 | 0.3.0 で完了。[完了時の実測](docs/BENCHMARKS.ja.md#p3-performance-targets) |
 | P4 | 待機をまたぐ VM・生成 C++ 呼び出し、中間信号の観測、静的アイランドの融合評価と直接の読み書き | 0.4.0 で完了。[完了時の記録](docs/notes/p4-exit.ja.md)。2 値は単一スレッドの Verilator 比 1.40% を P5 と並行して追跡する（[ロードマップ](docs/notes/p3-p7-roadmap-revision.ja.md)）。P8 に向けた準備を提案中（[4a、4b](docs/notes/p8-preparation.ja.md#p4)） |
-| P5 | UVM の最小実行から DPI-C、制約付きランダム化、並行 SVA、機能カバレッジ、残り VPI までを段階的に追加 | 2026-12-02 に開始し、UVM の棚卸し（P5.0）から進める（[計画](docs/notes/p5-plan.ja.md)、2026-12-02 承認）。[TEST_SUITE](docs/spec/TEST_SUITE.ja.md) の 145 件は P6 以降に人が規格と照合する。P8 に向けた準備を提案中（cocotb を含む [5a〜5e](docs/notes/p8-preparation.ja.md#p5)） |
+| P5 | UVM の最小実行から DPI-C、制約付きランダム化、並行 SVA、機能カバレッジ、残り VPI までを段階的に追加 | 0.5.0 で完了。[終了の記録](docs/notes/p5-exit.ja.md)に、後回しにした形も載せた。[TEST_SUITE](docs/spec/TEST_SUITE.ja.md) の 145 件は P6 以降に人が規格と照合する。P8 に向けた準備を提案中（cocotb を含む [5a〜5e](docs/notes/p8-preparation.ja.md#p5)） |
 | P6 | より広い switch-level・並列実行・埋め込み | P1 の必須範囲を超える部分は予定。P8 に向けた準備を提案中（[6a、6b](docs/notes/p8-preparation.ja.md#p6)）。並列の部分の計画を提案、未承認（[計画](docs/notes/p6-parallel-execution-plan.ja.md)）。2026-11-29 承認の開始条件により、P15 M2 の後に始める |
 | P7 | 実用 UVM・テストベンチの性能改善と、P4 から継続する RTL 性能の最終調整 | 予定。P8 に向けた準備を提案中（[7a、7b](docs/notes/p8-preparation.ja.md#p7)） |
 | P8 | デザイン照会：デザインの階層構造や任意のインスタンスに関する情報を、シミュレーションせずに `kirimasim inspect` の JSON、保存したデザインデータベース、VPI 静的オブジェクト、Python ライブラリで読む | 提案、未承認（[計画](docs/notes/p8-design-introspection-plan.ja.md)、[P4〜P7 での準備](docs/notes/p8-preparation.ja.md)）。最初のマイルストーンは P4 と並行できる |
@@ -92,7 +92,7 @@ C の `context` インポートタスクから、待機しない SV タスクを
 
 <a id="状況2026-11-01"></a>
 
-0.4.0 で P4 が完了しました。生成した C++ と VM が待機をまたいで互いを呼び出し、条件を満たす組み合わせ回路の島を融合した 1 回の呼び出しで評価し、`--result` で実行ごとの JSON ファイルを書けます。[0.4.0 リリースノート](https://github.com/kurochan001/kirimasim/releases/tag/v0.4.0)
+0.5.0 で P5 が完了しました。UVM、DPI-C、制約付きランダム化、並行アサーション、クロッキングブロックと仮想インタフェース、機能カバレッジ、cocotb が使う VPI が加わりました。[0.5.0 リリースノート](https://github.com/kurochan001/kirimasim/releases/tag/v0.5.0)
 
 **2026-11-15 に、コミット `241e6aaf` で P1 の完了を判定しました。最初のリリースは 0.1.0 です（[変更履歴](CHANGELOG.ja.md)）。**
 測定と判定は [M8 の報告](docs/notes/p1-m8-report.ja.md)にあります。

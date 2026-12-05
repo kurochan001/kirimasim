@@ -227,19 +227,20 @@ scalar実引数の変更時に現在のcontainerを読み、関数本体内だ�
 
 ### UVM は動きますか？
 
-0.4.0 では UVM テストベンチ全体の実行は未対応です。11月19日のslang更新によりdevビルドでもsv-testsのUVMパッケージを読み込めます。実行に必要な、より広いクラス・制約・同期機能はP5の計画です。[固定版の検証](notes/slang-e81bcd25-update.ja.md)
+0.5.0 から動きます。ただし [P5 終了の記録](notes/p5-exit.ja.md#left-for-later)が挙げる制限があります。`-DUVM_NO_DPI` でコンパイルした Accellera UVM 2020.3.1 では、kirimasim-uvm-tests の短いセット 31 件が、macOS と Linux arm64 の両方の層で、シード 1 と 73 で一致します。UVM を DPI-C つきでコンパイルするときは `--uvm-dpi` を付けて実行してください。ライブラリのコマンドライン、正規表現、HDL へのアクセスの関数を kirimasim が提供します（[リファレンスマニュアル](REFERENCE_MANUAL.ja.md)）。[UVM の立ち上げ](notes/p5-uvm-bringup.ja.md)
 
 <a id="does-it-support-vpi-dpi-c-or-cocotb"></a>
 
 ### VPI・DPI-C・cocotb は使えますか？
 
-`--vpi=<file>`で、[最初のVPI実行範囲](notes/vpi-execution.ja.md)を使えます。
-登録task・整数/sized/real関数、静的な数値reflection、変数の書込み・force/release、
-対応callbackを第1層へ接続しました。`parse`と`--dump-sir`はcompiletfまで実行し、calltfは呼びません。
-[net全体の書込み](notes/vpi-net-write-execution.ja.md)では、point netの即時depositと登録netの
-force/releaseに対応します。netの部分・遅延書込み、受動接続のdeposit、VPI全体、未掲載API、
-cocotb連携は未完です。DPI-Cも未実装です。
-最初のVPI対応範囲を超える機能は、[P1の完了一覧](spec/P1_SCOPE.ja.md)でP5に割り当てています。
+0.5.0 から使えます。`--vpi=<file>` で VPI のライブラリを読み込みます。ライブラリは kirimasim の
+`vpi_user.h` と `sv_vpi_user.h` を使えます。Annex M の型を持つオブジェクトと反復、
+`vpi_put_value` の遅延モードを含む値の読み書き、force と release、タイムスロットのすべての領域の
+コールバックに対応します（[VPI_SPEC](spec/VPI_SPEC.ja.md)）。`parse`と`--dump-sir`はcompiletfまで実行し、calltfは呼びません。
+`-sv_lib`、`-sv_root`、`-sv_liblist` で DPI-C のライブラリを読み込み、関数とタスク（待つタスクを含む）の
+インポートとエクスポートを使えます（[リファレンスマニュアル](REFERENCE_MANUAL.ja.md)）。cocotb 2.1.0 のテストは
+`tools/run_cocotb_checks.py` で kirimasim に対して実行し、Icarus 13.0 と照合できます。
+後回しにした形は [P5 終了の記録](notes/p5-exit.ja.md#left-for-later)にあります。
 
 [次時刻のコールバック](notes/vpi-next-time-callback.ja.md)は、読み取り専用のコールバックから登録した場合も次の実際のタイムスロットを観測し、記述子は返す形式を選ぶもので、数値の値は無視します。
 
@@ -298,7 +299,7 @@ IEEE 1800-2023を目標とし、slangを`--std=1800-2023`で動かします。�
 
 ### 速くするために 2 値モードにできますか？
 
-0.4.0 では、どちらの実行層でも `--state=2` で 2 状態近似を選べます。X/Z はリセットやエッジの動作に影響します。4 状態の結果を確かめるときは既定の `--state=4` を使ってください。
+0.5.0 では、どちらの実行層でも `--state=2` で 2 状態近似を選べます。X/Z はリセットやエッジの動作に影響します。4 状態の結果を確かめるときは既定の `--state=4` を使ってください。
 [値の型](spec/VALUE_SEMANTICS.ja.md#12-4-値の型と-2-値の型)を参照してください。
 
 <a id="can-i-replace-unknown-initial-values-without-changing-explicit-initializers"></a>

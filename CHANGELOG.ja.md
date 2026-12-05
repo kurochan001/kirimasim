@@ -9,6 +9,12 @@
 
 ## [Unreleased]（未リリース）
 
+まだ変更はありません。
+
+## [0.5.0] - 2026-12-05
+
+P5 が完了しました。kirimasim でテストベンチが動きます。`--uvm-dpi` による DPI-C つき、またはなしの Accellera UVM 2020.3.1 のライブラリ、待機するインポートタスクを含む DPI-C のインポートとエクスポート、Z3 で解く制約付きランダム化、1 つのクロックの並行アサーションとサンプル値の関数、クロッキングブロックと仮想インタフェース、併合できるカバレッジファイルを持つ機能カバレッジ、cocotb 2.1.0 が使う VPI です。kirimasim-uvm-tests の UVM 短縮試験 31 件は macOS と Linux arm64 の両方の層でシード 1・73 で一致し、macOS ではその RTL テスト 14 件中 12 件が一致しました。残る 2 件は、固定したライブラリが計算するとおりに出力します。[P5 終了の記録](https://github.com/kurochan001/kirimasim/blob/v0.5.0/docs/notes/p5-exit.ja.md)
+
 ### 追加
 
 - DPI-C の共有ライブラリ：IEEE 1800-2023 の附属書 J のスイッチ `-sv_root`、`-sv_lib`、`-sv_liblist` で、ソースからの実行と保存した SIR からの実行にライブラリを読み込みます（CLI.md 2.2）。ドライバは libffi 3.8.2 を通して外部の関数を呼び出します。`-DKIRIMASIM_WITH_DPI=OFF` で構成すると、libffi なしでビルドします。
@@ -558,7 +564,8 @@ P2 が完了し、P3 のネイティブ実行が使えるようになりまし�
 
 - 同時に生きている process を多数作る時間が、その数の 2 乗で増えなくなりました。新しい変数の組を作るたびに、空きの一覧を丸ごと移していました。遅延を待つ子を 4,000,000 個作る場合、release build で 16 秒かかっていたものが 6.7 秒になります。
 
-[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/kurochan001/kirimasim/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/kurochan001/kirimasim/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/kurochan001/kirimasim/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/kurochan001/kirimasim/compare/v0.2.2...v0.3.0

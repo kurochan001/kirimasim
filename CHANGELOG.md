@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+No changes yet.
+
+## [0.5.0] - 2026-12-05
+
+P5 is complete. kirimasim runs testbenches: the Accellera UVM 2020.3.1 library, with its DPI-C through `--uvm-dpi` or without it; DPI-C imports and exports, with import tasks that wait; constrained randomization, solved by Z3; concurrent assertions and sampled-value functions on one clock; clocking blocks and virtual interfaces; functional coverage, with a coverage file that merges; and the VPI that cocotb 2.1.0 uses. The 31 UVM short-set tests of kirimasim-uvm-tests match at seeds 1 and 73 on both tiers on macOS and Linux arm64, and on macOS 12 of its 14 RTL tests match; the other two print what the pinned library computes. [P5 exit record](https://github.com/kurochan001/kirimasim/blob/v0.5.0/docs/notes/p5-exit.md)
+
 ### Added
 
 - DPI-C shared libraries: the switches of IEEE 1800-2023 Annex J, `-sv_root`, `-sv_lib` and `-sv_liblist`, load libraries for runs from source and from saved SIR (CLI.md 2.2). The driver calls foreign functions through libffi 3.8.2; configure with `-DKIRIMASIM_WITH_DPI=OFF` to build without it.
@@ -1162,7 +1168,8 @@ remaining boundaries.
   was moved whole for each new one. With 4,000,000 children that each
   wait for a delay, the release build took 16 s and now takes 6.7 s.
 
-[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/kurochan001/kirimasim/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/kurochan001/kirimasim/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/kurochan001/kirimasim/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/kurochan001/kirimasim/compare/v0.2.2...v0.3.0
