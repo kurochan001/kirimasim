@@ -564,8 +564,8 @@ def separate():
         '    #30 $display("notifier %b", u.notifier); end\nendmodule\n')
     yield {'name': 'negative_setuphold', 'source': negative, 'flags': [], 'expected_exit': 0,
            'expected_stdout': 'notifier 1\n',
-           'stderr_patterns': [r':5:32: warning: negative limit of \$setuphold used as 0 until '
-                               r'negative timing checks are supported \[kirima-negative-timing-limit\]'],
+           'stderr_patterns': [r':5:32: warning: negative limit of \$setuphold used as 0; '
+                               r'--negative-timing-checks=on uses it \[kirima-negative-timing-limit\]'],
            'expected_violations': [
                'timing violation in top.u: $setuphold hold, reference posedge clk at 21 ns, '
                'data d at 22 ns, limit 4 ns [kirima-timing-violation]']}
