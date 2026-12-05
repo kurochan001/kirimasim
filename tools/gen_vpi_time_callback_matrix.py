@@ -215,7 +215,7 @@ def startup_case():
 
 
 # vpi_put_value flags: no delay, the three delays, force and release.
-FLAGS = {'nodelay': 0, 'inertial': 1, 'transport': 2, 'pure_transport': 3, 'force': 5, 'release': 6}
+FLAGS = {'nodelay': 1, 'inertial': 2, 'transport': 3, 'pure_transport': 4, 'force': 5, 'release': 6}
 
 
 def write_cases():
