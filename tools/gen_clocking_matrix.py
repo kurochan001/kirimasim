@@ -28,6 +28,20 @@ that event's time step plus the output skew, and the drives due in one
 region merge in the order they executed. Inputs sample as 14.13 says. No
 other simulator's output is used.
 
+Cycle delays (P5.4 slice 3; 14.11, 14.12): ##0, ##1 and ##2 of the
+default clocking, executed just after the block's event, between events or
+in the time step of an event, x the region that changes the clock x
+container x where the statement is (an initial procedure, a task it calls,
+a fork branch); counts held in variables of four kinds. Synchronous events
+(14.15, 9.4.2): @(cb.d) and @(posedge cb.d) follow the sampled value, also
+through a virtual interface. Clocking blocks through a virtual interface
+(25.9, 14.3): where the handle lives (module variable, class property,
+argument) x access (event control, read, drive, drive with ##1, drive of a
+bit) x modport (none, one that names the block) x instances (one, the
+second of two, and the handle changed while the access is pending), which
+uses the block of the instance the handle holds when the statement
+executes (SCHEDULER_SPEC, "Approved clocking blocks (2026-12-05)").
+
 The clock rises at 5, 15, 25, ... ns; the run ends at 60 ns.
 """
 import argparse
@@ -274,6 +288,192 @@ endmodule
         '14.3 14.16.1', text, lines
 
 
+def resumes(t0, coincident, n):
+    """When ##n executed at t0 goes on: at once for ##0 after the event of
+    t0's time step, else at the n-th later event, the event of t0's time
+    step counting when it has not occurred yet (14.11)."""
+    k = sum(1 for e in EDGES if e < t0 or (e == t0 and coincident))
+    return t0 if n == 0 and coincident else EDGES[k + max(n, 1) - 1]
+
+
+def in_container(container, declarations, statements):
+    """The top-level text and the instance line of a container that runs
+    `statements` in an initial procedure."""
+    if container == 'module':
+        return '', declarations + f'  initial begin\n    {statements}\n  end\n'
+    if container == 'interface':
+        return ('interface ifc(input logic clk);\n' + declarations +
+                f'  initial begin\n    {statements}\n  end\nendinterface\n', '  ifc i(clk);\n')
+    return ('program prg(input logic clk);\n' + declarations +
+            f'  initial begin\n    {statements}\n    #100;\n  end\nendprogram\n',
+            '  prg p(clk);\n')
+
+
+def cycle_design(when, n, clock, container, place):
+    name = f'{PREFIX}cyc_{when}{n}_{place}_{clock}_{container}'
+    gen, program = clock_code(clock)
+    pre = {'after': '', 'between': '#3 ', 'step': '#10 '}[when]
+    t0 = {'after': 5, 'between': 8, 'step': 15}[when]
+    # In the time step of an event, a module or interface runs before the
+    # event, and a program after it, as for drives.
+    coincident = {'after': True, 'between': False, 'step': container == 'program'}[when]
+    show = '$display("%0t", $time);'
+    delay = {'initial': f'##{n};', 'task': 'cycles();', 'fork': f'fork ##{n}; join'}[place]
+    task = f'  task cycles(); ##{n}; endtask\n' if place == 'task' else ''
+    statements = f'@(cb); {pre}{delay} {show} ##1; {show}'
+    block = '  default clocking cb @(posedge clk);\n  endclocking\n'
+    outer, top_extra = in_container(container, block + task, statements)
+    text = (f'{program}{outer}module top;\n  logic clk = 0;\n{gen}{top_extra}'
+            '  initial #60 $finish;\nendmodule\n')
+    first = resumes(t0, coincident, n)
+    second = resumes(first, True, 1)
+    return (name, 'A cycle delay waits for events of the default clocking (14.11)',
+            '14.11 14.12', text, [str(first), str(second)])
+
+
+def cycle_count_design(kind, n, container):
+    name = f'{PREFIX}cyc_count_{kind}{n}_{container}'
+    show = '$display("%0t", $time);'
+    statements = f'@(cb); #3 ##(n); {show} ##(n); {show}'
+    declarations = ('  default clocking cb @(posedge clk);\n  endclocking\n' +
+                    f'  {COUNT_TYPES[kind]} n = {n};\n')
+    outer, top_extra = in_container(container, declarations, statements)
+    text = (f'{outer}module top;\n  logic clk = 0;\n  initial forever #5 clk = ~clk;\n'
+            f'{top_extra}  initial #60 $finish;\nendmodule\n')
+    first = resumes(8, False, n)
+    second = resumes(first, True, n)
+    return (name, 'The count of a cycle delay is evaluated when it executes (14.11)',
+            '14.11', text, [str(first), str(second)])
+
+
+def sync_event_design(skew, edge, container):
+    """@(cb.d) or @(posedge cb.d) after the first event: the sampled value
+    changes at events only (14.13, 14.15)."""
+    name = f'{PREFIX}sync_{edge}_{skew}_{container}'
+    written = '' if INPUT_SKEWS[skew] is None else f'#{INPUT_SKEWS[skew]} '
+    qualifier = 'posedge ' if edge == 'posedge' else ''
+    if container == 'handle':
+        watcher = (f'v = i; @(v.cb); forever @({qualifier}v.cb.d) '
+                   '$display("%0t d=%0d", $time, v.cb.d);')
+    else:
+        watcher = f'@(cb); forever @({qualifier}cb.d) $display("%0t d=%0d", $time, cb.d);'
+    block = '  clocking cb @(posedge clk);\n' + f'    input {written}d = SRC;\n' + \
+        '  endclocking\n'
+    outer, top_extra = '', ''
+    if container == 'module':
+        top_extra = block.replace('SRC', 's') + f'  initial begin\n    {watcher}\n  end\n'
+    elif container in ('interface', 'handle'):
+        outer = 'interface ifc(input logic clk, input logic [7:0] s);\n' + \
+            block.replace('SRC', 's')
+        if container == 'interface':
+            outer += f'  initial begin\n    {watcher}\n  end\n'
+        outer += 'endinterface\n'
+        top_extra = '  ifc i(clk, s);\n'
+        if container == 'handle':
+            top_extra += f'  virtual ifc v;\n  initial begin\n    {watcher}\n  end\n'
+    else:
+        outer = ('program prg(input logic clk);\n' + block.replace('SRC', 'top.s') +
+                 f'  initial begin\n    {watcher}\n  end\nendprogram\n')
+        top_extra = '  prg p(clk);\n'
+    text = (f'{outer}module top;\n  logic clk = 0;\n  logic [7:0] s = 0;\n'
+            f'  initial forever #5 clk = ~clk;\n{top_extra}  initial begin\n'
+            f'    {SOURCE_CODE}\n  end\n  initial #60 $finish;\nendmodule\n')
+    initial = 'x' if container in ('interface', 'handle') else 0
+    samples = [sample(INPUT_SKEWS[skew], e, initial) for e in EDGES]
+    lines = []
+    for before, now, e in zip(samples, samples[1:], EDGES[1:]):
+        if edge == 'any' and now != before:
+            lines.append(f'{e} d={now}')
+        if edge == 'posedge' and before & 1 == 0 and now & 1 == 1:
+            lines.append(f'{e} d={now}')
+    return (name, 'An event control on a clockvar follows its sampled value (14.15)',
+            '14.13 14.15 9.4.2', text, lines)
+
+
+# Two instances of the interface: a's clock rises at 5, 15, 25, ...; b's at
+# 3, 9, 15, 21, ... Each samples its own q (14.13, #1step): a's q is 11
+# until 7 and 12 after; b's is 22 until 4 and 23 after.
+HANDLE_EDGES = {'a': [5 + 10 * k for k in range(6)], 'b': [3 + 6 * k for k in range(10)]}
+HANDLE_Q = {'a': [(0, 0x11), (7, 0x12)], 'b': [(0, 0x22), (4, 0x23)]}
+HANDLE_INTERFACE = '''interface ifc(input logic clk, input logic [7:0] q);
+  logic [7:0] o = 0;
+  clocking cb @(posedge clk);
+    input q;
+    output o;
+  endclocking
+  modport tb(clocking cb);
+  always @(o) $display("%0t %m o=%h", $time, o);
+endinterface
+'''
+HANDLE_TOP = '''module top;
+  logic ca = 0, cb = 0;
+  logic [7:0] qa = 8'h11, qb = 8'h22;
+  initial forever #5 ca = ~ca;
+  initial begin #3 cb = 1; forever #3 cb = ~cb; end
+  initial begin #4 qb = 8'h23; #3 qa = 8'h12; end
+  ifc a(ca, qa);
+  ifc b(cb, qb);
+'''
+
+
+def handle_q(instance, edge):
+    value = 0
+    for when, v in HANDLE_Q[instance]:
+        if when < edge:
+            value = v
+    return value
+
+
+def handle_design(place, access, modport, instances):
+    name = f'{PREFIX}vif_{access}_{place}_{modport}_{instances}'
+    # The instance the handle holds when the access starts; 'switch'
+    # changes the handle to b while the access is pending.
+    inst = 'b' if instances == 'two' else 'a'
+    vtype = 'virtual ifc.tb' if modport == 'tb' else 'virtual ifc'
+    h = 'x' if place == 'argument' else 'v'
+    show_q = f'$display("%0t q=%h", $time, {h}.cb.q);'
+    body = {
+        'event': f'@({h}.cb); $display("%0t", $time); @({h}.cb); $display("%0t", $time);',
+        'read': f'@({h}.cb); {show_q} @({h}.cb); {show_q}',
+        'drive': f"@({h}.cb); {h}.cb.o <= 8'h5a;",
+        'drive_cycle': f"@({h}.cb); {h}.cb.o <= ##1 8'h5a;",
+        'drive_bit': f"@({h}.cb); {h}.cb.o[1] <= 1'b1;",
+    }[access]
+    if place == 'module':
+        runner = f'  {vtype} v;\n  initial begin\n    v = {inst};\n    {body}\n  end\n'
+    elif place == 'class':
+        runner = (f'  class C;\n    {vtype} v;\n    task run();\n      {body}\n    endtask\n'
+                  f'  endclass\n  C c = new;\n  initial begin\n    c.v = {inst};\n'
+                  '    c.run();\n  end\n')
+    else:
+        runner = (f'  task automatic run({vtype} x);\n    {body}\n  endtask\n'
+                  f'  {vtype} v;\n  initial begin\n    v = {inst};\n    run(v);\n  end\n')
+    switch = ''
+    if instances == 'switch':
+        # While the event control or the drive is pending, the handle moves
+        # to b; the pending access keeps a's block, and a later one uses b's.
+        holder = 'c.v' if place == 'class' else 'v'
+        switch = f'  initial #{1 if access == "event" else 6} {holder} = b;\n'
+    text = HANDLE_INTERFACE + HANDLE_TOP + runner + switch + '  initial #60 $finish;\nendmodule\n'
+    edges = HANDLE_EDGES[inst]
+    if access == 'event':
+        lines = [str(edges[0]), str(edges[1])]
+        if instances == 'switch' and place != 'argument':
+            # The second event control starts after the handle moved: it
+            # waits for b's next event. An argument is a copy of the handle.
+            lines[1] = str(next(e for e in HANDLE_EDGES['b'] if e > edges[0]))
+    elif access == 'read':
+        lines = [f'{e} q={handle_q(inst, e):02x}' for e in edges[:2]]
+    else:
+        # The drive runs just after the first event and goes to the block
+        # of the instance held then; ##1 matures at the next event (14.16).
+        due = edges[1] if access == 'drive_cycle' else edges[0]
+        value = 0x02 if access == 'drive_bit' else 0x5a
+        lines = [f'{due} top.{inst} o={value:02x}']
+    return (name, 'A clocking block through a virtual interface is the one of the instance '
+            'the handle holds (25.9)', '25.9 14.3 14.16', text, lines)
+
+
 def cells():
     for skew in INPUT_SKEWS:
         for clock in CLOCKS:
@@ -312,6 +512,33 @@ def cells():
                 yield output_design('count_' + kind, n, 'var', '0', 'active', container)
     for container in CONTAINERS:
         yield inout_design(container)
+    for container in CONTAINERS:
+        for place in ('initial', 'task', 'fork'):
+            for n in (0, 1, 2):
+                for when in ('after', 'step'):
+                    for clock in CLOCKS:
+                        # The statement and the clock in one region would race.
+                        if when == 'step' and (
+                                (container != 'program' and clock == 'active') or
+                                (container == 'program' and clock == 'reactive')):
+                            continue
+                        yield cycle_design(when, n, clock, container, place)
+                yield cycle_design('between', n, 'active', container, place)
+    for kind in COUNT_TYPES:
+        for n in (0, 2):
+            for container in CONTAINERS:
+                yield cycle_count_design(kind, n, container)
+    for skew in ('1step', '0'):
+        for edge in ('any', 'posedge'):
+            for container in CONTAINERS + ('handle',):
+                yield sync_event_design(skew, edge, container)
+    for place in ('module', 'class', 'argument'):
+        for access in ('event', 'read', 'drive', 'drive_cycle', 'drive_bit'):
+            for modport in ('none', 'tb'):
+                for instances in ('one', 'two', 'switch'):
+                    if instances == 'switch' and access not in ('event', 'drive_cycle'):
+                        continue
+                    yield handle_design(place, access, modport, instances)
 
 
 def source(name, description, lrm, text):

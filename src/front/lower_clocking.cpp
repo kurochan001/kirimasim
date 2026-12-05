@@ -27,11 +27,13 @@ void Lowerer::declareClocking(const ast::ClockingBlockSymbol& block) {
                                           : "nonintegral clocking output");
         // Outputs are numbered in declaration order; an inout is an input
         // and an output with one name (14.3).
+        const auto slot = slotOf(var, var.location);  // Sampled, not initialized here.
         if (var.direction == ast::ArgumentDirection::Out ||
-            var.direction == ast::ArgumentDirection::InOut)
+            var.direction == ast::ArgumentDirection::InOut) {
+            clockingOutputSlots_.emplace(slot, std::pair{id, outputs});
             clockingOutputs_.emplace(&var, std::pair{id, outputs++});
-        clockvars_.insert(
-            slotOf(var, var.location));  // The source is sampled, not initialized here.
+        }
+        clockvars_.insert(slot);
     }
     clockingEvents_.emplace(&block, id);
 }
@@ -155,10 +157,16 @@ const ast::ClockVarSymbol* Lowerer::drivenClockvar(const ast::Expression& e) {
             x = &x->as<ast::ElementSelectExpression>().value();
         else if (x->kind == ast::ExpressionKind::RangeSelect)
             x = &x->as<ast::RangeSelectExpression>().value();
-        else if (x->kind == ast::ExpressionKind::MemberAccess)
-            x = &x->as<ast::MemberAccessExpression>().value();
-        else
+        else if (x->kind == ast::ExpressionKind::MemberAccess) {
+            // Through a virtual interface, slang names the clockvar as the
+            // member of the handle.
+            const auto& member = x->as<ast::MemberAccessExpression>();
+            if (member.member.kind == ast::SymbolKind::ClockVar)
+                return &member.member.as<ast::ClockVarSymbol>();
+            x = &member.value();
+        } else {
             break;
+        }
     }
     const auto* symbol = x->getSymbolReference();
     if (symbol == nullptr || symbol->kind != ast::SymbolKind::ClockVar) return nullptr;
@@ -172,65 +180,119 @@ Val Lowerer::lowerClockingDrive(const ast::AssignmentExpression& a,
     // the output (14.16; SCHEDULER_SPEC, "Approved clocking blocks
     // (2026-12-05)").
     const slang::SourceLocation sl = a.sourceRange.start();
-    const auto found = clockingOutputs_.find(&var);
-    if (found == clockingOutputs_.end() || !a.isNonBlocking() || a.isCompound())
+    const bool output = var.direction == ast::ArgumentDirection::Out ||
+                        var.direction == ast::ArgumentDirection::InOut;
+    if (!output || !a.isNonBlocking() || a.isCompound())
         unsupported(sl, "this write of a clockvar");
-    const auto [event, output] = found->second;
+    // Through a virtual interface the place is a reference to the clockvar
+    // of the instance the handle holds, with the same selects; the drive
+    // goes to that instance's block.
     const Place p = placeOf(a.left(), sl);
-    if (p.home != Place::Home::Slot || p.slot != slots_.at(&var) || p.windowWidth != 0 ||
-        (p.kind != Place::Kind::Slot && p.kind != Place::Kind::Bits))
+    if (p.virtualMember ? (!p.virtualHandle || p.windowWidth != 0 ||
+                           (p.kind != Place::Kind::Ref && p.kind != Place::Kind::Bits))
+                        : (p.home != Place::Home::Slot || !clockingOutputs_.contains(&var) ||
+                           p.slot != slots_.at(&var) || p.windowWidth != 0 ||
+                           (p.kind != Place::Kind::Slot && p.kind != Place::Kind::Bits)))
         unsupported(sl, "this select of a clockvar");
     const Val value = coerce(lowerExpr(a.right()), p.type, sl);
     Val cycles = constant(sir::u2(64), 0);
     if (a.timingControl != nullptr) {
         if (a.timingControl->kind != ast::TimingControlKind::CycleDelay)
             unsupported(sl, "this timing control on a synchronous drive");
-        const auto& count = a.timingControl->as<ast::CycleDelayControl>().expr;
-        const Val n = lowerExpr(count);
-        if (!sir::isIntegral(n.type)) unsupported(sl, "cycle count of this type");
-        // A constant count that is known and not below zero needs no check.
-        const auto known = constantValue(count);
-        const bool fine = known && known->isInteger() && !known->integer().hasUnknown() &&
-                          !(known->integer().isSigned() && known->integer().isNegative());
-        // A count with x or z bits, or below zero, ends the run (B7).
-        std::optional<Val> bad;
-        if (!fine && sir::isFourState(n.type)) {
-            const Val unknown = emit(sir::Op::Syscall, sir::s2(32),
-                                     {sir::Operand::str("$countbits"), n.op,
-                                      constant(sir::u4(1), 0, 1).op, constant(sir::u4(1), 1, 1).op},
-                                     sl);
-            bad = emit(sir::Op::Ne, sir::u2(1), {unknown.op, constant(sir::s2(32), 0).op}, sl);
-        }
-        if (!fine && sir::isSigned(n.type)) {
-            // The comparison is in the count's domain; an x result needs no
-            // care, as the test above has already caught its x or z bits.
-            const bool four = sir::isFourState(n.type);
-            Val negative = emit(sir::Op::Lt, four ? sir::u4(1) : sir::u2(1),
-                                {n.op, constant(n.type, 0).op}, sl);
-            if (four) negative = coerce(negative, sir::u2(1), sl);
-            bad = bad ? emit(sir::Op::Or, sir::u2(1), {bad->op, negative.op}, sl) : negative;
-        }
-        if (bad) {
-            const auto error = newBlock(), fine = newBlock();
-            terminate(sir::Op::BrIf,
-                      {bad->op, sir::Operand::block(error), sir::Operand::block(fine)}, sl);
-            setBlock(error);
-            emitVoid(sir::Op::DesignError,
-                     {sir::Operand::str("cycle count of a synchronous drive has x or z bits or "
-                                        "is below zero")},
-                     sl);
-            jump(fine, sl);
-            setBlock(fine);
-        }
-        cycles = coerce(n, sir::u2(64), sl);
+        cycles =
+            cycleCount(a.timingControl->as<ast::CycleDelayControl>().expr,
+                       "cycle count of a synchronous drive has x or z bits or is below zero", sl);
     }
-    std::vector<sir::Operand> ops{sir::Operand::slot(event), constant(sir::u2(32), output).op,
-                                  value.op, cycles.op};
+    std::vector<sir::Operand> operands{value.op, cycles.op};
     if (p.kind == Place::Kind::Bits)
-        ops.push_back(p.pos ? p.pos->op
-                            : constant(sir::s2(64), static_cast<std::uint64_t>(p.lsb)).op);
-    emitVoid(sir::Op::ClockingDrive, std::move(ops), sl);
+        operands.push_back(p.pos ? p.pos->op
+                                 : constant(sir::s2(64), static_cast<std::uint64_t>(p.lsb)).op);
+    if (p.virtualMember) {
+        driveVirtualClocking(p, operands, sl);
+        return value;
+    }
+    const auto [event, index] = clockingOutputs_.at(&var);
+    operands.insert(operands.begin(), {sir::Operand::slot(event), constant(sir::u2(32), index).op});
+    emitVoid(sir::Op::ClockingDrive, std::move(operands), sl);
     return value;
+}
+
+Val Lowerer::cycleCount(const ast::Expression& count, std::string_view error,
+                        slang::SourceLocation sl) {
+    const Val n = lowerExpr(count);
+    if (!sir::isIntegral(n.type)) unsupported(sl, "cycle count of this type");
+    // A constant count that is known and not below zero needs no check.
+    const auto known = constantValue(count);
+    const bool fine = known && known->isInteger() && !known->integer().hasUnknown() &&
+                      !(known->integer().isSigned() && known->integer().isNegative());
+    // A count with x or z bits, or below zero, ends the run (B7).
+    std::optional<Val> bad;
+    if (!fine && sir::isFourState(n.type)) {
+        const Val unknown = emit(sir::Op::Syscall, sir::s2(32),
+                                 {sir::Operand::str("$countbits"), n.op,
+                                  constant(sir::u4(1), 0, 1).op, constant(sir::u4(1), 1, 1).op},
+                                 sl);
+        bad = emit(sir::Op::Ne, sir::u2(1), {unknown.op, constant(sir::s2(32), 0).op}, sl);
+    }
+    if (!fine && sir::isSigned(n.type)) {
+        // The comparison is in the count's domain; an x result needs no
+        // care, as the test above has already caught its x or z bits.
+        const bool four = sir::isFourState(n.type);
+        Val negative =
+            emit(sir::Op::Lt, four ? sir::u4(1) : sir::u2(1), {n.op, constant(n.type, 0).op}, sl);
+        if (four) negative = coerce(negative, sir::u2(1), sl);
+        bad = bad ? emit(sir::Op::Or, sir::u2(1), {bad->op, negative.op}, sl) : negative;
+    }
+    if (bad) {
+        const auto failed = newBlock(), next = newBlock();
+        terminate(sir::Op::BrIf, {bad->op, sir::Operand::block(failed), sir::Operand::block(next)},
+                  sl);
+        setBlock(failed);
+        emitVoid(sir::Op::DesignError, {sir::Operand::str(std::string(error))}, sl);
+        jump(next, sl);
+        setBlock(next);
+    }
+    return coerce(n, sir::u2(64), sl);
+}
+
+void Lowerer::lowerCycleDelay(const ast::CycleDelayControl& delay, slang::SourceLocation sl) {
+    // ##n waits for events of the default clocking of its scope (14.12),
+    // the same events @(cb) waits for (SCHEDULER_SPEC, "Approved clocking
+    // blocks (2026-12-05)"). n is evaluated once; ##0 goes on if the
+    // block's event has occurred in this time step (its trigger is still
+    // visible), and waits for it otherwise; ##n with n >= 1 waits for n
+    // events (14.11).
+    const auto* scope = evalSymbol_ ? evalSymbol_->getParentScope() : nullptr;
+    const auto* block = scope ? scope->getCompilation().getDefaultClocking(*scope) : nullptr;
+    const auto found = block ? clockingEvents_.find(block) : clockingEvents_.end();
+    if (found == clockingEvents_.end()) unsupported(sl, "cycle delay without a default clocking");
+    const sir::SlotId event = found->second;
+    const Val n =
+        cycleCount(delay.expr, "count of a cycle delay has x or z bits or is below zero", sl);
+    const sir::FrameVarId remaining = newFrameVar(n.type);
+    emitVoid(sir::Op::Fstore, {sir::Operand::frame(remaining), n.op}, sl);
+    const auto zero = newBlock(), once = newBlock(), test = newBlock(), wait = newBlock(),
+               done = newBlock();
+    const Val none = emit(sir::Op::Eq, sir::u2(1), {n.op, constant(n.type, 0).op}, sl);
+    terminate(sir::Op::BrIf, {none.op, sir::Operand::block(zero), sir::Operand::block(test)}, sl);
+    setBlock(zero);
+    const sir::Type eventType{sir::TypeKind::Event, 0};
+    const Val handle = emit(sir::Op::Load, eventType, {sir::Operand::slot(event)}, sl);
+    const Val occurred =
+        emit(sir::Op::Builtin, sir::u2(1), {sir::Operand::str("triggered"), handle.op}, sl);
+    terminate(sir::Op::BrIf, {occurred.op, sir::Operand::block(done), sir::Operand::block(once)},
+              sl);
+    setBlock(once);
+    terminate(sir::Op::WaitNamed, {sir::Operand::slot(event), sir::Operand::block(done)}, sl);
+    setBlock(test);
+    const Val left = emit(sir::Op::Fload, n.type, {sir::Operand::frame(remaining)}, sl);
+    const Val more = emit(sir::Op::Ne, sir::u2(1), {left.op, constant(n.type, 0).op}, sl);
+    terminate(sir::Op::BrIf, {more.op, sir::Operand::block(wait), sir::Operand::block(done)}, sl);
+    setBlock(wait);
+    const Val next = emit(sir::Op::Sub, n.type, {left.op, constant(n.type, 1).op}, sl);
+    emitVoid(sir::Op::Fstore, {sir::Operand::frame(remaining), next.op}, sl);
+    terminate(sir::Op::WaitNamed, {sir::Operand::slot(event), sir::Operand::block(test)}, sl);
+    setBlock(done);
 }
 
 std::optional<sir::SlotId> Lowerer::clockingEvent(const ast::Expression& expr) const {

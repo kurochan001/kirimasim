@@ -61,6 +61,48 @@ endmodule
         assert result.returncode == 2, (declaration, result.stderr)
         assert re.search(r"clocking\.sv:7: error: cycle count of a synchronous drive has x or z "
                          r"bits or is below zero", result.stderr), (declaration, result.stderr)
+        # The same rule for ##n as a statement (14.11; P5.4 slice 3), also in
+        # a task: nothing after it runs.
+        for statement in ("##(n);", "wait_cycles();"):
+            source.write_text(f"""module top;
+bit clk; {declaration}
+initial forever #5 clk = ~clk;
+default clocking cb @(posedge clk);
+endclocking
+task wait_cycles(); ##(n); endtask
+initial begin @(cb); {statement} $display("after"); #30 $finish; end
+endmodule
+""", encoding="utf-8")
+            result = subprocess.run([binary, str(source)], text=True, capture_output=True,
+                                    timeout=30)
+            assert result.returncode == 2, (declaration, statement, result.stderr)
+            line = 6 if statement == "wait_cycles();" else 7
+            assert re.search(rf"clocking\.sv:{line}: error: count of a cycle delay has x or z "
+                             r"bits or is below zero", result.stderr), (declaration, result.stderr)
+            assert "after" not in result.stdout, (declaration, statement, result.stdout)
+
+
+def check_handle_forms(binary, source):
+    # Through a virtual interface, the event of a clocking block is waited
+    # for alone, without iff or other events (SCHEDULER_SPEC, "Approved
+    # clocking blocks (2026-12-05)": other forms stay outside P5). An edge
+    # is illegal, and slang reports it.
+    for control in ("@(v.cb or clk)", "@(v.cb iff clk)"):
+        source.write_text(f"""interface ifc(input bit clk);
+logic [7:0] o;
+clocking cb @(posedge clk); output o; endclocking
+endinterface
+module top;
+bit clk; ifc i(clk); virtual ifc v;
+initial begin v = i; {control}; end
+endmodule
+""", encoding="utf-8")
+        result = subprocess.run([binary, str(source)], text=True, capture_output=True, timeout=30)
+        assert result.returncode == 2, (control, result.stderr)
+        assert re.search(r"clocking\.sv:7:\d+: error: unsupported: this event control on a "
+                         r"clocking block through a virtual interface", result.stderr), \
+            (control, result.stderr)
+        assert not result.stdout, (control, result.stdout)
 
 
 def main():
@@ -85,6 +127,7 @@ def main():
         binary = str(args.kirimasim.resolve())
         check_sampled_source(binary, source)
         check_bad_counts(binary, source)
+        check_handle_forms(binary, source)
         for body, diagnostic in cases:
             source.write_text("module top;\nbit clk; int d, index; logic [7:0] data; real r;\n"
                               "clocking cb @(posedge clk);\n" + body +
@@ -95,8 +138,8 @@ def main():
             pattern = r"clocking\.sv:4:\d+: error: unsupported: " + re.escape(diagnostic)
             assert re.search(pattern, result.stderr), (body, result.stderr)
             assert not result.stdout, (body, result.stdout)
-    print(f"2 clocking sample sources, {len(BAD_COUNTS)} bad cycle counts and {len(cases)} "
-          "clocking diagnostics passed")
+    print(f"2 clocking sample sources, {3 * len(BAD_COUNTS)} bad cycle counts, 2 forms "
+          f"through a handle and {len(cases)} clocking diagnostics passed")
 
 
 if __name__ == "__main__":

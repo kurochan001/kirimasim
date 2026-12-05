@@ -4314,6 +4314,26 @@ MUTANTS = [
      "if (!fine && sir::isFourState(n.type)) {", "if (false) {"),
     ("Clocking drive: a count below zero is an error", "src/front/lower_clocking.cpp",
      "if (!fine && sir::isSigned(n.type)) {", "if (false) {"),
+    # Cycle delays and clocking blocks through a handle (P5.4 slice 3; suite
+    # cb/cbm_cyc_*, cbm_vif_*, cbm_sync_*; cli/clocking).
+    ("Cycle delay: ##0 goes on after the event of its time step", "src/front/lower_clocking.cpp",
+     "terminate(sir::Op::BrIf, {occurred.op, sir::Operand::block(done), "
+     "sir::Operand::block(once)},",
+     "terminate(sir::Op::BrIf, {occurred.op, sir::Operand::block(once), "
+     "sir::Operand::block(once)},"),
+    ("Cycle delay: ##n waits for n events", "src/front/lower_clocking.cpp",
+     "const Val next = emit(sir::Op::Sub, n.type, {left.op, constant(n.type, 1).op}, sl);",
+     "const Val next = emit(sir::Op::Sub, n.type, {left.op, constant(n.type, 2).op}, sl);"),
+    ("Cycle delay: ##0 waits when the event has not occurred", "src/front/lower_clocking.cpp",
+     "terminate(sir::Op::WaitNamed, {sir::Operand::slot(event), sir::Operand::block(done)}, sl);",
+     "jump(done, sl);"),
+    ("Clocking through a handle: the event of the instance held", "src/front/lower_interface.cpp",
+     "{sir::Operand::slot(events[static_cast<std::size_t>(at)]),",
+     "{sir::Operand::slot(events.front()),"),
+    ("Clocking through a handle: the drive goes to the instance held",
+     "src/front/lower_interface.cpp",
+     "const auto [event, index] = clockingOutputSlots_.at(slot);",
+     "const auto [event, index] = clockingOutputSlots_.begin()->second;"),
 ]
 
 

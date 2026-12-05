@@ -5,9 +5,11 @@
 
 tools/gen_clocking_matrix.py writes one suite test per cell with its
 expected output, and the suite runs each on the VM from source. This runs
-every eighth cell, every inout cell and about a quarter of the cells whose
-output is a net on the native tier and from saved SIR, and compares the
-output with the same expected file (P5.4 slice 2; SIR_SPEC 5.13)."""
+every eighth cell, every inout cell, about a quarter of the cells whose
+output is a net, about a quarter of the cells through a virtual interface
+and every one of them whose handle changes while an access is pending on
+the native tier and from saved SIR, and compares the output with the same
+expected file (P5.4 slices 2 and 3; SIR_SPEC 5.13)."""
 import argparse
 import subprocess
 import sys
@@ -34,7 +36,8 @@ def main():
     sources = sorted(SUITE.glob("cbm_*.sv"))
     chosen = [s for i, s in enumerate(sources)
               if i % 8 == 0 or s.stem.startswith("cbm_inout") or
-              ("_net_" in s.stem and i % 4 == 1)]
+              ("_net_" in s.stem and i % 4 == 1) or
+              (s.stem.startswith("cbm_vif_") and (i % 4 == 2 or s.stem.endswith("_switch")))]
     failures = 0
     with tempfile.TemporaryDirectory() as work:
         cache = Path(work) / "cache"

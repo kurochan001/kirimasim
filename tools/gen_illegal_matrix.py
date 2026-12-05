@@ -92,6 +92,16 @@ CASES = [
      "module top;\n  bit clk;\n  int d;\n  clocking cb @(posedge clk);\n    output o = d;\n"
      "  endclocking\n  initial cb.o <= #1 d;\nendmodule",
      (7, 19), "clocking signals cannot be driven with a timing control other than a cycle delay"),
+    ("cycle_delay_no_default", "clocking", "14.11",
+     "a cycle delay statement in a scope without a default clocking",
+     "module top;\n  bit clk;\n  initial ##1;\nendmodule",
+     (3, 11), "cycle delay cannot be used because no default clocking has been specified"),
+    ("clocking_event_edge_handle", "clocking", "14.15",
+     "an edge on the event of a clocking block reached through a virtual interface",
+     "interface ifc(input bit clk);\n  logic [7:0] o;\n  clocking cb @(posedge clk);\n"
+     "    output o;\n  endclocking\nendinterface\nmodule top;\n  bit clk;\n  ifc i(clk);\n"
+     "  virtual ifc v = i;\n  initial @(posedge v.cb);\nendmodule",
+     (11, 21), "cannot specify an edge when waiting on a clocking item"),
     ("always_comb_delay", "procedure", "9.2.2.2.1",
      "an always_comb procedure contains a delay control",
      "module top;\n  logic a;\n  always_comb begin\n    #1 a = 1;\n  end\nendmodule",

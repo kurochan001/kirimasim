@@ -242,7 +242,10 @@ Lowerer::Place Lowerer::placeOf(const ast::Expression& lhs, slang::SourceLocatio
         }
         case ast::ExpressionKind::MemberAccess: {
             const auto& member = lhs.as<ast::MemberAccessExpression>();
-            if (member.value().type->isVirtualInterface()) return interfaceMember(member, true, sl);
+            // A clockvar is driven, not written (14.16): its reference is
+            // read only.
+            if (member.value().type->isVirtualInterface())
+                return interfaceMember(member, member.member.kind != ast::SymbolKind::ClockVar, sl);
             if (isUnpackedMember(lhs)) {
                 // A member of an unpacked structure: its own slot or frame
                 // variable (SIR_SPEC.md 4.2).

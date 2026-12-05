@@ -1826,6 +1826,9 @@ void Lowerer::lowerTiming(const ast::TimingControl& t) {
             setBlock(done);
             return;
         }
+        case ast::TimingControlKind::CycleDelay:
+            lowerCycleDelay(t.as<ast::CycleDelayControl>(), sl);
+            return;
         case ast::TimingControlKind::Delay: {
             const Val ticks = delayValue(t.as<ast::DelayControl>().expr, sl);
             const sir::BlockId cont = newBlock();
@@ -1846,6 +1849,17 @@ void Lowerer::lowerTiming(const ast::TimingControl& t) {
                 if (i->kind != ast::TimingControlKind::SignalEvent)
                     unsupported(sl, "this event control");
                 const auto& se = i->as<ast::SignalEventControl>();
+                if (const auto* m = se.expr.as_if<ast::MemberAccessExpression>();
+                    m && m->value().type->isVirtualInterface() &&
+                    (m->member.kind == ast::SymbolKind::ClockingBlock ||
+                     m->member.kind == ast::SymbolKind::ModportClocking)) {
+                    if (items.size() != 1 || se.iffCondition != nullptr ||
+                        se.edge != ast::EdgeKind::None)
+                        unsupported(sl, "this event control on a clocking block through a "
+                                        "virtual interface");
+                    waitVirtualClocking(*m, sl);
+                    return;
+                }
                 Operand o;
                 const auto cb = clockingEvent(se.expr);
                 if (cb || se.expr.type->isEvent()) {

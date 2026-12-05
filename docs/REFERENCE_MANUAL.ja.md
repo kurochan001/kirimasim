@@ -352,7 +352,10 @@ Accellera UVM 2020.3.1 を使う場合は、DPI を有効にして UVM のソー
 名前付きイベント、対応する名前付きblock/taskのdisableがあります。静的な整数記憶域を使う
 クロッキングブロックでは、`@(cb)`、`#1step`・`#0`・`#d`のスキューを持つ入力、`#d`のスキューを持つ
 出力とinout、代入内の`##n`を持つ変数とネットへの同期駆動を実装しています（SCHEDULER_SPEC
-「承認済みのクロッキングブロック」）。エッジのスキューと出力の`#1step`スキューは未対応です。
+「承認済みのクロッキングブロック」）。文としての`##n`は、そのスコープの`default clocking`の
+イベントを待ちます。仮想インタフェースを通した`@(v.cb)`、`v.cb.x`の読み出し、`v.cb.x`への駆動は、
+ハンドルが持つインスタンスのブロックを使います（modport がブロックを名指す場合も同じです）。
+エッジのスキューと出力の`#1step`スキューは未対応です。
 
 [名前付きforkのdisable](notes/named-fork-disable-execution.ja.md)は、親がscopeや呼び出しを抜けた後の子孫も対象にします。
 [always_ffの式のイベント](notes/always-ff-expression-execution.ja.md)は整数の型付きwatchと任意のiffを使い、

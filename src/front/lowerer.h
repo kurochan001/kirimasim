@@ -1637,6 +1637,20 @@ private:
                            sir::SlotId implicit, std::uint32_t width, slang::SourceLocation sl);
     /// A synchronous drive `cb.x <= [##n] e` (14.16).
     Val lowerClockingDrive(const ast::AssignmentExpression&, const ast::ClockVarSymbol&);
+    /// The count of `##n`, evaluated once, as u2<64>; a count with x or z
+    /// bits or below zero ends the run with `error` (B7).
+    Val cycleCount(const ast::Expression& count, std::string_view error, slang::SourceLocation sl);
+    /// `##n` as a statement or a statement's timing control (14.11, 14.12).
+    void lowerCycleDelay(const ast::CycleDelayControl&, slang::SourceLocation sl);
+    /// `@(v.cb)`: the block of the instance the handle holds (14.3, 25.9).
+    void waitVirtualClocking(const ast::MemberAccessExpression&, slang::SourceLocation sl);
+    /// A synchronous drive through a handle: clocking.drive with these
+    /// operands after the event and the output of the instance's block.
+    void driveVirtualClocking(const Place& p, const std::vector<sir::Operand>& operands,
+                              slang::SourceLocation sl);
+    /// Each output or inout clockvar slot: its block's event slot and its
+    /// number among the block's outputs, for drives through a handle.
+    std::map<sir::SlotId, std::pair<sir::SlotId, std::uint32_t>> clockingOutputSlots_;
     void connectPartialNetPorts();
     /// The side computation of a three-state gate (SIR_SPEC.md 3.5):
     /// instructions [first, first + count) of its process's entry block,

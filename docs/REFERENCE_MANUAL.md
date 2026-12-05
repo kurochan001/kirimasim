@@ -377,8 +377,11 @@ The supported concurrency subset includes `fork` / `join` / `join_any` /
 block/task disable. Clocking blocks on static integral storage take
 `@(cb)`, inputs with `#1step`, `#0` and `#d` skews, outputs and inouts with
 `#d` skews, and synchronous drives with an intra-assignment `##n` to
-variables and nets (SCHEDULER_SPEC, "Approved clocking blocks"); edge skews
-and a `#1step` output skew remain unsupported.
+variables and nets (SCHEDULER_SPEC, "Approved clocking blocks"). `##n` as a
+statement waits for events of the scope's `default clocking`; through a
+virtual interface, `@(v.cb)`, reads of `v.cb.x` and drives of `v.cb.x` use
+the block of the instance the handle holds, also when a modport names the
+block. Edge skews and a `#1step` output skew remain unsupported.
 
 [Named-fork disable](notes/named-fork-disable-execution.md) retains the target
 scope’s descendants after parent scope/call exit. [always_ff expression events](notes/always-ff-expression-execution.md)

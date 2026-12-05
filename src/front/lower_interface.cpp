@@ -74,18 +74,30 @@ Lowerer::Place Lowerer::interfaceMember(const ast::MemberAccessExpression& membe
     const ast::Symbol* target = &member.member;
     if (const auto* port = target->as_if<ast::ModportPortSymbol>()) target = port->internalSymbol;
     const auto& type = *member.type;
+    // A clockvar is a member of its block, which is a member of the
+    // interface (14.3); slang names the clockvar itself.
+    const bool clockvar = target != nullptr && target->kind == ast::SymbolKind::ClockVar;
     if (target == nullptr ||
-        (target->kind != ast::SymbolKind::Variable && target->kind != ast::SymbolKind::Net) ||
+        (target->kind != ast::SymbolKind::Variable && target->kind != ast::SymbolKind::Net &&
+         !clockvar) ||
         !(type.isIntegral() || type.isFloating() || type.isString() || type.isEvent()))
         unsupported(sl, "virtual interface member of this type");
+    const std::string_view block = clockvar ? target->getParentScope()->asSymbol().name : "";
+    const std::string name =
+        clockvar ? std::string(block) + "." + std::string(target->name) : std::string(target->name);
     const auto receiver = lowerExpr(member.value());
     auto& iface = design_.interfaces.at(receiver.type.detail.index());
-    auto it = std::ranges::find(iface.members, target->name, &sir::InterfaceMember::name);
+    auto it = std::ranges::find(iface.members, name, &sir::InterfaceMember::name);
     if (it == iface.members.end()) {
-        sir::InterfaceMember m{std::string(target->name), typeOf(type, sl), {}};
+        sir::InterfaceMember m{name, typeOf(type, sl), {}};
         for (const auto id : iface.instances) {
             const auto& body = instanceSyms_[id.index()]->as<ast::InstanceSymbol>().body;
-            const auto* decl = body.find(m.name);
+            const ast::Symbol* decl = nullptr;
+            if (!clockvar)
+                decl = body.find(m.name);
+            else if (const auto* b = body.find(block);
+                     b && b->kind == ast::SymbolKind::ClockingBlock)
+                decl = b->as<ast::ClockingBlockSymbol>().find(target->name);
             if (!decl || !decl->isValue()) unsupported(sl, "unbound virtual interface member");
             m.slots.push_back(slotOf(decl->as<ast::ValueSymbol>(), sl));
         }
@@ -112,6 +124,52 @@ Lowerer::Place Lowerer::interfaceMember(const ast::MemberAccessExpression& membe
         emitVoid(sir::Op::Fstore, {sir::Operand::frame(p.frame), ref.op}, sl);
     });
     return p;
+}
+
+void Lowerer::waitVirtualClocking(const ast::MemberAccessExpression& member,
+                                  slang::SourceLocation sl) {
+    // @(v.cb) waits for the event of the block of the instance the handle
+    // holds when the statement executes (SCHEDULER_SPEC, "Approved clocking
+    // blocks (2026-12-05)"); a modport may name the block (25.5).
+    const ast::Symbol* named = &member.member;
+    if (const auto* port = named->as_if<ast::ModportClockingSymbol>()) named = port->target;
+    if (named == nullptr || named->kind != ast::SymbolKind::ClockingBlock)
+        unsupported(sl, "this event through a virtual interface");
+    const auto receiver = lowerExpr(member.value());
+    const auto& iface = design_.interfaces.at(receiver.type.detail.index());
+    std::vector<sir::SlotId> events;
+    for (const auto id : iface.instances) {
+        const auto& body = instanceSyms_[id.index()]->as<ast::InstanceSymbol>().body;
+        const auto* block = body.find(named->name);
+        const auto found = block ? clockingEvents_.find(block) : clockingEvents_.end();
+        if (found == clockingEvents_.end()) unsupported(sl, "unbound virtual interface member");
+        events.push_back(found->second);
+    }
+    dispatchInterface(receiver, sl, [&](std::uint64_t, sir::InstanceId instance) {
+        const auto at = std::ranges::find(iface.instances, instance) - iface.instances.begin();
+        const auto resumed = newBlock();
+        terminate(sir::Op::WaitNamed,
+                  {sir::Operand::slot(events[static_cast<std::size_t>(at)]),
+                   sir::Operand::block(resumed)},
+                  sl);
+        setBlock(resumed);
+    });
+}
+
+void Lowerer::driveVirtualClocking(const Place& p, const std::vector<sir::Operand>& operands,
+                                   slang::SourceLocation sl) {
+    // The drive goes to the block of the instance the handle holds now,
+    // with the value, count and position already evaluated (14.16).
+    if (!p.virtualHandle) unsupported(sl, "this select of a clockvar");
+    dispatchInterface(*p.virtualHandle, sl, [&](std::uint64_t identity, sir::InstanceId) {
+        const auto slot = std::ranges::find(p.virtualSlots, identity,
+                                            &std::pair<std::uint64_t, sir::SlotId>::first)
+                              ->second;
+        const auto [event, index] = clockingOutputSlots_.at(slot);
+        std::vector<sir::Operand> ops{sir::Operand::slot(event), constant(sir::u2(32), index).op};
+        ops.insert(ops.end(), operands.begin(), operands.end());
+        emitVoid(sir::Op::ClockingDrive, std::move(ops), sl);
+    });
 }
 
 void Lowerer::storeVirtual(const Place& p, const Val& v, bool nonblocking, slang::SourceLocation sl,
