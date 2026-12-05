@@ -365,6 +365,19 @@ jobs:
           python3 tools/readme_counts.py check --svtests build/svtests/results.json --os linux \
             --population build/p1_population.out
 
+      # The results the check above read, so that tools/readme_counts.py
+      # update can take them when the counts move.
+      - name: Keep the sv-tests results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: svtests-linux
+          path: |
+            build/svtests/results.json
+            build/p1_population.out
+          if-no-files-found: ignore
+          retention-days: 30
+
       # Every test of the suite's latest main, so that tests added after the
       # population was chosen run too. Reported only: not a gate, and the
       # gate figure in the line it prints does not apply. Failures are shown
@@ -578,6 +591,18 @@ jobs:
 
       - name: README counts
         run: python3 tools/readme_counts.py check --svtests build/svtests/results.json --os macos
+
+      # The results the check above read, so that tools/readme_counts.py
+      # update can take them when the counts move.
+      - name: Keep the sv-tests results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: svtests-macos
+          path: |
+            build/svtests/results.json
+          if-no-files-found: ignore
+          retention-days: 30
 
   # Wall-clock benchmarks (PERFORMANCE.md 5.1): the build time of
   # kirimasim and tools/bench.py on bench/, compared by
