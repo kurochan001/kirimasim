@@ -160,15 +160,19 @@ std::optional<Lowerer::TerminalKey> Lowerer::terminalKey(const ast::Expression& 
 }
 
 Lowerer::SpecifyTerminal Lowerer::specifyTerminal(const ast::Expression& expr,
-                                                  std::string_view what, bool interfacePorts) {
+                                                  std::string_view what, bool interfacePorts,
+                                                  bool variables) {
     const auto at = expr.sourceRange.start();
     const std::string name{what};
     const auto key = terminalKey(expr);
-    if (!key || key->symbol->kind != ast::SymbolKind::Net)
+    if (!key || (key->symbol->kind != ast::SymbolKind::Net &&
+                 (!variables || key->symbol->kind != ast::SymbolKind::Variable)))
         unsupported(at, name + " other than a net or a constant select of one");
-    const auto& net = key->symbol->as<ast::NetSymbol>();
+    const auto& net = key->symbol->as<ast::ValueSymbol>();
     const auto& type = net.getType();
-    if (!type.isIntegral() || !type.isFourState())
+    // A two-state variable's port carries its value as a four-state net.
+    if (!type.isIntegral() ||
+        (!type.isFourState() && key->symbol->kind != ast::SymbolKind::Variable))
         unsupported(at, name + " that is not a four-state integral net");
     // A member of an interface instance, named through a port of this
     // instance (`p.data`, with or without a modport; 25.4, 25.5).
@@ -186,7 +190,10 @@ Lowerer::SpecifyTerminal Lowerer::specifyTerminal(const ast::Expression& expr,
           value->as<ast::ValueExpressionBase>().symbol.kind == ast::SymbolKind::ModportPort));
     if (!slots_.contains(&net) || (declaringInstance(net) != instance_ && !viaPort))
         unsupported(at, name + " outside its module");
-    const auto declaration = modulePathDeclaration(net);
+    // A variable is never merged with another declaration: its own slot is
+    // its identity.
+    const auto declaration =
+        net.kind == ast::SymbolKind::Variable ? slots_.at(&net) : modulePathDeclaration(net);
     const auto slot = sir::physicalSlot(design_, declaration);
     const auto width = static_cast<std::uint32_t>(type.getBitWidth());
     std::uint32_t lsb = 0, bits = width;
@@ -284,10 +291,18 @@ void Lowerer::prepareModulePaths() {
                                                  "not constant (IEEE 1800-2023 30.4.2)");
                     }
                     const auto* symbol = namedSymbol(*named);
-                    if (symbol == nullptr || symbol->kind != ast::SymbolKind::Net)
+                    // An output variable is delayed where its value leaves
+                    // through its port (O12); a variable of an interface
+                    // stays unsupported.
+                    const bool variable =
+                        output && symbol != nullptr && symbol->kind == ast::SymbolKind::Variable;
+                    if (symbol == nullptr || (symbol->kind != ast::SymbolKind::Net && !variable))
                         unsupported(expr.sourceRange.start(),
                                     "specify terminal other than a scalar port net");
-                    const auto found = specifyTerminal(expr, "specify terminal", true);
+                    const auto found = specifyTerminal(expr, "specify terminal", true, variable);
+                    if (variable && found.throughInterfacePort)
+                        unsupported(expr.sourceRange.start(),
+                                    "specify terminal other than a scalar port net");
                     // 30.4.2: a source is an input or inout port, a
                     // destination an output or inout port. slang checks the
                     // modport's direction; an interface port is inout.
@@ -297,6 +312,11 @@ void Lowerer::prepareModulePaths() {
                     for (const auto* p : cell.body.getPortList())
                         if (p->kind == ast::SymbolKind::Port) {
                             const auto& ps = p->as<ast::PortSymbol>();
+                            // A variable leaves through a port that names it.
+                            const auto* inner = ps.getInternalExpr();
+                            if (variable && inner != nullptr &&
+                                inner->kind != ast::ExpressionKind::NamedValue)
+                                continue;
                             port = port || (ps.internalSymbol == symbol &&
                                             (ps.direction == direction ||
                                              ps.direction == ast::ArgumentDirection::InOut));
@@ -307,7 +327,7 @@ void Lowerer::prepareModulePaths() {
                             "specify terminal without the required input/output net direction");
                     const auto& physical = design_.slot(found.bits.slot);
                     if (output && physical.kind != sir::SlotKind::Wire &&
-                        physical.kind != sir::SlotKind::Tri)
+                        physical.kind != sir::SlotKind::Tri && !variable)
                         unsupported(expr.sourceRange.start(),
                                     "specify destination other than wire or tri");
                     if (output && sir::elementCount(physical) != 1)
@@ -378,7 +398,10 @@ void Lowerer::prepareModulePaths() {
                         row.enable = enable;
                         row.condition = evaluator;
                         modulePaths_.push_back({row, &path});
-                        strengthNets_.try_emplace(destination.slot, row.loc);
+                        // A variable keeps its procedural storage; its port's
+                        // private net carries the strength (O12).
+                        if (design_.slot(destination.slot).kind != sir::SlotKind::Var)
+                            strengthNets_.try_emplace(destination.slot, row.loc);
                     }
             } catch (const Unsupported&) {
                 continue;
@@ -437,6 +460,10 @@ void Lowerer::checkModulePathDrivers() {
         const auto at = first.symbol->location;
         const auto where = first.row.loc;
         try {
+            if (design_.slot(net).kind == sir::SlotKind::Var) {
+                delayVariablePort(cell, net, members, at, where);
+                continue;
+            }
             if (std::ranges::any_of(passiveConnections_, [&](const auto& edge) {
                     return edge.first.slot == net || edge.second.slot == net;
                 }))
@@ -538,6 +565,102 @@ void Lowerer::checkModulePathDrivers() {
         } catch (const Unsupported&) {
             continue;
         }
+    }
+}
+
+void Lowerer::delayVariablePort(sir::InstanceId cell, sir::SlotId variable,
+                                const std::vector<std::size_t>& members, slang::SourceLocation at,
+                                sir::SourceLoc where) {
+    // P6 M1 (O12): an output variable keeps its procedural meaning, and the
+    // paths delay it where its value leaves the cell. A relay reads the
+    // variable bit by bit and publishes it with strong strength, as a port
+    // connection from a variable drives (23.3.3), on a private net; the
+    // port copies that net out instead of the variable. A port with nothing
+    // connected has nothing to delay.
+    const auto ports = outputVariablePorts_.find(variable);
+    if (ports == outputVariablePorts_.end()) {
+        for (const auto i : members)
+            modulePaths_[i].row.functionalOwner = sir::kNone;
+        return;
+    }
+    const auto type = design_.slot(variable).type;
+    const auto netType = sir::isFourState(type) ? type : sir::otherDomain(type);
+    sir::Slot outside;
+    outside.name = design_.instance(cell).scopeName + ".$port" + std::to_string(variable.index());
+    outside.type = netType;
+    outside.kind = sir::SlotKind::Wire;
+    outside.instance = cell;
+    const auto privateNet = sir::SlotId{static_cast<std::uint32_t>(design_.slots.size())};
+    design_.slots.push_back(std::move(outside));
+    sir::Process relay;
+    relay.name = design_.instance(cell).scopeName + ".$relay" + std::to_string(variable.index());
+    relay.kind = sir::ProcessKind::Cont;
+    relay.instance = cell;
+    relay.loc = where;
+    relay.blocks.resize(1);
+    relay.triggers.push_back({{variable, 0, 0, 0, 0}, sir::Edge::Any});
+    const auto strong = constant(sir::u2(3), 6).op;
+    auto& code = relay.blocks[0].instrs;
+    for (std::uint32_t bit = 0; bit < type.width; ++bit) {
+        auto value = sir::TempId{relay.numTemps++};
+        const auto bitType = sir::isFourState(type) ? sir::u4(1) : sir::u2(1);
+        code.push_back(
+            {sir::Op::Load, bitType, value, {sir::Operand::slot(variable, bit, 1)}, where});
+        if (!sir::isFourState(type)) {
+            const auto wide = sir::TempId{relay.numTemps++};
+            code.push_back({sir::Op::To4, sir::u4(1), wide, {sir::Operand::temp(value)}, where});
+            value = wide;
+        }
+        const auto made = sir::TempId{relay.numTemps++};
+        code.push_back({sir::Op::StrengthMake,
+                        sir::strengthType(1),
+                        made,
+                        {sir::Operand::temp(value), strong, strong},
+                        where});
+        code.push_back({sir::Op::StrengthDrive,
+                        sir::voidType(),
+                        sir::kNone,
+                        {sir::Operand::strengthOrigin(sir::kNone), sir::Operand::temp(made)},
+                        where});
+    }
+    code.push_back({sir::Op::Ret, sir::voidType(), sir::kNone, {}, where});
+    const auto id = sir::ProcessId{static_cast<std::uint32_t>(design_.processes.size())};
+    design_.processes.push_back(std::move(relay));
+    // The port loads the private net in place of the variable. A two-state
+    // variable's port was lowered to widen the variable into four states at
+    // once (the Out connection of lowerPortConnections): the private net is
+    // that widened value.
+    for (const auto port : ports->second) {
+        auto& process = design_.process(port);
+        for (auto& block : process.blocks) {
+            auto& code = block.instrs;
+            for (std::size_t i = 0; i < code.size(); ++i) {
+                auto& in = code[i];
+                if (in.op != sir::Op::Load || in.operands.size() != 1 ||
+                    in.operands[0].kind != sir::Operand::Kind::Slot ||
+                    in.operands[0].asSlot() != variable)
+                    continue;
+                in.operands[0].id = privateNet.index();
+                if (sir::isFourState(type)) continue;
+                const auto& widen = code.at(i + 1);
+                if (widen.op != sir::Op::To4 || widen.operands.size() != 1 ||
+                    widen.operands[0].kind != sir::Operand::Kind::Temp ||
+                    widen.operands[0].id != in.result.index())
+                    unsupported(at, "this connection of a delayed two-state variable");
+                in.result = widen.result;
+                in.type = netType;
+                code.erase(code.begin() + static_cast<std::ptrdiff_t>(i) + 1);
+            }
+        }
+        for (auto& trigger : process.triggers)
+            if (trigger.range.slot == variable) trigger.range.slot = privateNet;
+    }
+    pathRelays_[id] = {variable, privateNet, where, true};
+    strengthNets_.try_emplace(privateNet, where);
+    for (const auto i : members) {
+        auto& row = modulePaths_[i].row;
+        row.functional = row.destination;
+        row.functionalOwner = id;
     }
 }
 

@@ -2228,11 +2228,23 @@ void Lowerer::lowerPorts(const ast::InstanceSymbol& child) {
                         return;
                     }
                     const ast::Expression& place = *outputPlace(ext);
-                    const Val v =
-                        emit(sir::Op::Load, design_.slot(s).type, {sir::Operand::slot(s)}, sl);
+                    Val v = emit(sir::Op::Load, design_.slot(s).type, {sir::Operand::slot(s)}, sl);
                     noteRead({s, 0, 0, 0, 0});
+                    // A module path delays the variable where it leaves
+                    // through this port, and the delayed value has four
+                    // states (O12): it starts unknown (specify contract 2).
+                    // delayVariablePort loads it here.
+                    if (!sir::isFourState(v.type) &&
+                        std::ranges::any_of(modulePaths_, [&](const auto& path) {
+                            return path.row.destination.slot == s;
+                        }))
+                        v = emit(sir::Op::To4, sir::otherDomain(v.type), {v.op}, sl);
                     lowerStore(place, coerce(v, typeOf(*place.type, sl), sl), false, sl);
                 });
+                if (internal->kind == ast::SymbolKind::Variable && design_.slot(s).dims.empty() &&
+                    design_.processes.size() == before + 1)
+                    outputVariablePorts_[s].push_back(
+                        sir::ProcessId{static_cast<std::uint32_t>(before)});
                 break;
             case ast::ArgumentDirection::InOut:
                 // Retained static net bits use identity without inventing

@@ -126,7 +126,11 @@ void Lowerer::finishStrengthNets() {
     std::map<sir::ProcessId, std::vector<Range>> relayStart;
     std::map<sir::SlotId, std::vector<std::vector<Range>>> relayTargets;
     for (const auto& [relay, at] : pathRelays_) {
-        auto start = strengthInitial_.at(at.inside);
+        // A variable's relay starts unknown at strong strength, as the
+        // variable does until it is first written.
+        auto start = at.variable
+                         ? std::vector<Range>(design_.slot(at.inside).type.width, Range{-6, 6})
+                         : strengthInitial_.at(at.inside);
         // Devices and nested relays alone leave a bit of the private net at
         // z until they first publish; the bit is still written, so it
         // starts at X.

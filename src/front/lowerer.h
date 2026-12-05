@@ -1605,6 +1605,10 @@ private:
     std::map<sir::ProcessId, std::pair<std::uint8_t, std::uint8_t>> strengths_;
     /// The cont processes of port connections between nets.
     std::set<sir::ProcessId> netPorts_;
+    /// The processes that copy an output variable out through its port, by
+    /// the variable's slot (23.3.3): where a module path delays a variable
+    /// destination (P6 M1, O12).
+    std::map<sir::SlotId, std::vector<sir::ProcessId>> outputVariablePorts_;
     struct NetPortCandidate {
         sir::ProcessId carrier;
         sir::SlotId inner;
@@ -1689,10 +1693,14 @@ private:
     /// bit of the private net of the drivers inside its cell (`inside`) as
     /// one driver of that bit of `target`, the destination or, when the cell
     /// is nested in another that delays it too, the outer private net.
+    /// For a variable destination, `inside` is the variable, read as its
+    /// value with strong strength, and `target` the private net that its
+    /// port copies out.
     struct PathRelay {
         sir::SlotId inside;
         sir::SlotId target;
         sir::SourceLoc loc;
+        bool variable = false;
     };
     std::map<sir::ProcessId, PathRelay> pathRelays_;
     std::map<sir::SlotId, sir::SourceLoc> strengthNets_;
@@ -1715,6 +1723,9 @@ private:
     void prepareModulePaths();
     sir::SubroutineId modulePathCondition(const ast::Expression&, slang::SourceLocation);
     void checkModulePathDrivers();
+    void delayVariablePort(sir::InstanceId cell, sir::SlotId variable,
+                           const std::vector<std::size_t>& members, slang::SourceLocation at,
+                           sir::SourceLoc where);
     void finishModulePaths();
     /// One row of design_.timingChecks for a check of instance `instance`
     /// (P6 M3).
@@ -1737,15 +1748,16 @@ private:
     /// is its local declaration (modulePathDeclaration). `what` names the
     /// terminal in the reports of unsupported forms. With `interfacePorts`,
     /// the net may be a member of the interface instance that a port of the
-    /// current instance connects (P6 M1, O12).
+    /// current instance connects; with `variables`, the terminal may be a
+    /// variable (P6 M1, O12).
     struct SpecifyTerminal {
-        const ast::NetSymbol* net = nullptr;
+        const ast::ValueSymbol* symbol = nullptr;
         sir::SlotRange bits;
         sir::SlotId declaration;
         bool throughInterfacePort = false;
     };
     SpecifyTerminal specifyTerminal(const ast::Expression& e, std::string_view what,
-                                    bool interfacePorts = false);
+                                    bool interfacePorts = false, bool variables = false);
     /// The delayed signal of each copy made so far, and its original.
     std::map<TerminalKey, TerminalKey> delayedCopies_;
     /// The delayed signals of $setuphold and $recrem as zero-delay copies

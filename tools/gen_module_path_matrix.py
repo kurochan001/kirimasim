@@ -9,7 +9,9 @@ destination inside its cell are resolved together and delayed as one driver;
 drivers outside the cell are not delayed. Step 2: vector and select
 terminals (vectors() below). Step 3: inout destinations and sources, and
 terminals named through an interface port, with or without a modport
-(ACCESSES below); the interface's own drivers are outside the cell.
+(ACCESSES below); the interface's own drivers are outside the cell. Step 4:
+output variables, delayed where their value leaves the cell through the
+port (VARIABLE_KINDS below); inside the cell the variable is undelayed.
 
 The matrix is kind of driver inside the cell x number of delays (1, 2, 3, 6,
 12) x driver outside the cell (none, pullup, pulldown). Each kind is one
@@ -383,6 +385,191 @@ def vectors():
                '\n'.join(modules + body) + '\n', lines)
 
 
+# Step 4 (section 4 of the proposal, O12): the cell's output is a variable
+# that a procedure or a continuous assignment writes. The value leaves the
+# cell through its port with strong strength, as a port connection from a
+# variable drives (23.3.3), to a net beside an outside pull, or to a
+# four-state or a two-state variable. The delayed value has four states,
+# whatever the variable's type: it is unknown until its first publication
+# (specify contract 2); a two-state variable outside converts it (6.11.2).
+def choose(condition, a, b):
+    """11.4.11, Table 11-20: an unknown condition merges the operands."""
+    if condition == '1':
+        return a
+    if condition == '0':
+        return b
+    return a if a == b and a in '01' else 'x'
+
+
+def either(a, b):
+    """11.4.2: the logical or of two four-state bits."""
+    if '1' in (a, b):
+        return '1'
+    return '0' if a == b == '0' else 'x'
+
+
+def enabled():
+    """always_latch with `if (en) q = a;`: an unknown condition is false (12.4)."""
+    state = {'q': 'x'}
+
+    def function(values):
+        if values['en'] == '1':
+            state['q'] = values['a']
+        return state['q']
+    return function
+
+
+def flip_flop():
+    """always @(posedge en) q <= a; posedge as 9.4.2 lists it."""
+    state = {'q': 'x', 'en': '0'}
+
+    def function(values):
+        before, state['en'] = state['en'], values['en']
+        if before + values['en'] in reference.POSEDGE:
+            state['q'] = values['a']
+        return state['q']
+    return function
+
+
+# name: (type of q, its writer, function factory)
+VARIABLE_KINDS = {
+    'comb': ('logic', 'always_comb q = a;', lambda: lambda v: v['a']),
+    'comb_nand': ('logic', 'always_comb q = ~(a & en);',
+                  lambda: lambda v: nand(v['a'], v['en'])),
+    'comb_mux': ('logic', 'always_comb q = en ? a : b;',
+                 lambda: lambda v: choose(v['en'], v['a'], v['b'])),
+    'comb_three_state': ('logic', "always_comb q = en ? a : 1'bz;",
+                         lambda: lambda v: choose(v['en'], v['a'], 'z')),
+    'latch': ('logic', 'always_latch if (en) q = a;', enabled),
+    'assign': ('logic', 'assign q = a | b;', lambda: lambda v: either(v['a'], v['b'])),
+    'two_state': ('bit', 'always_comb q = a & en;',
+                  lambda: lambda v: '1' if v['a'] == v['en'] == '1' else '0'),
+    'flip_flop': ('logic', 'always @(posedge en) q <= a;', flip_flop),
+}
+# The flip-flop's clock starts at 0, and rises from 0, x and to x.
+FLIP_FLOP_CHANGES = [(20, 'a', '1'), (40, 'en', '1'), (60, 'en', '0'), (80, 'a', '0'),
+                     (81, 'a', '1'), (100, 'en', '1'), (120, 'en', '0'), (140, 'a', '0'),
+                     (160, 'en', '1'), (180, 'en', '0'), (200, 'en', 'x'), (220, 'en', '0'),
+                     (240, 'a', 'x'), (260, 'en', '1'), (280, 'en', '0'), (300, 'a', '1'),
+                     (320, 'en', 'x'), (340, 'en', '1')]
+VARIABLE_DESTINATIONS = ('none', 'pullup', 'pulldown', 'variable', 'bit')
+
+
+def variable_design(kind):
+    declaration, writer, factory = VARIABLE_KINDS[kind]
+    edge = kind == 'flip_flop'
+    initial = {'a': '0', 'en': '0' if edge else '1', 'b': '0'}
+    changes = FLIP_FLOP_CHANGES if edge else BASIC + UNKNOWN
+    modules = ['`timescale 1ns/1ns']
+    for count, delays in DELAYS.items():
+        if edge:
+            paths = f'    (posedge en => (q +: a)) = ({", ".join(map(str, delays["en"]))});\n'
+        else:
+            paths = ''.join(f'    ({s} => q) = ({", ".join(map(str, delays[s]))});\n'
+                            for s in ('a', 'en', 'b'))
+        modules.append(f'module cell_{count}(input a, en, b, output {declaration} q);\n'
+                       f'  {writer}\n  specify\n{paths}  endspecify\nendmodule')
+    body = ['module top;', f"  reg a = 1'b0, en = 1'b{initial['en']}, b = 1'b0;"]
+    lines = []
+    k = 0
+    for count, delays in DELAYS.items():
+        if edge:
+            paths = [{'source': 'en', 'edge': 'posedge', 'delays': reference.table(delays['en'])}]
+        else:
+            paths = [{'source': s, 'edge': 'any', 'delays': reference.table(delays[s])}
+                     for s in ('a', 'en', 'b')]
+        out = reference.run(dict(initial), changes, factory(), paths)
+        for outside in VARIABLE_DESTINATIONS:
+            name = f'{kind}_{count}_{outside}'
+            if outside in ('variable', 'bit'):
+                body.append(f'  {"logic" if outside == "variable" else "bit"} q{k}; '
+                            f'cell_{count} u{k}(a, en, b, q{k});')
+            else:
+                body.append(f'  wire q{k}; cell_{count} u{k}(a, en, b, q{k});')
+                if OUTSIDE[outside]:
+                    body.append(f'  {OUTSIDE[outside]} p{k}(q{k});')
+            body.append(f'  always @(q{k}) if ($time > 0) '
+                        f'$display("{name} %0t %b", $time, q{k});')
+
+            def see(value):
+                if outside == 'bit':
+                    return value if value in '01' else '0'
+                return seen(value, 'none' if outside == 'variable' else outside)
+            now = see('x')
+            for time, value in out:
+                value = see(value)
+                if value != now:
+                    lines.append(f'{name} {time} {value}')
+                    now = value
+            k += 1
+    script, now = [], 0
+    for time, source, value in changes:
+        script.append(f"    #{time - now} {source} = 1'b{value};")
+        now = time
+    body += ['  initial begin', *script, f'    #{END - now} $display("done");', '  end',
+             'endmodule']
+    lines.append('done')
+    return '\n'.join(modules + body) + '\n', lines
+
+
+def variable_separate():
+    """Step 4 cases with expectations written from the clauses by hand."""
+    # Inside the cell the variable keeps its procedural meaning (10.4.1):
+    # the net r that it drives and a hierarchical reference see it at
+    # once; the port publishes it 3 later. With nothing connected to the
+    # port there is nothing to delay.
+    cell = ('`timescale 1ns/1ns\n'
+            'module var_cell(input a, output logic q, output r); always_comb q = ~a;\n'
+            '  assign r = q;\n  specify (a => q) = 3; endspecify endmodule\n')
+    show = '$display("%0t q=%b r=%b u.q=%b", $time, q, r, u.q)'
+    yield ('variable_inside',
+           cell + "module top; reg a = 1'b0; wire q, r; var_cell u(a, q, r);\n"
+           f"  initial begin #1 {show}; #3 {show}; #6 a = 1'b1; #1 {show}; #3 {show}; end\n"
+           'endmodule\n',
+           '1 q=x r=1 u.q=1\n4 q=1 r=1 u.q=1\n11 q=1 r=0 u.q=0\n14 q=0 r=0 u.q=0\n')
+    show = '$display("%0t r=%b u.q=%b", $time, r, u.q)'
+    yield ('variable_unconnected',
+           cell + "module top; reg a = 1'b0; wire r; var_cell u(a, , r);\n"
+           f"  initial begin #1 {show}; #9 a = 1'b1; #1 {show}; end\nendmodule\n",
+           '1 r=1 u.q=1\n11 r=0 u.q=0\n')
+    # A variable cell in a cell whose destination is a net or a variable:
+    # the outer cell publishes the inner one's value no earlier than its
+    # arrival and no earlier than its own path's deadline (contract 3).
+    for outer_type in ('wire', 'logic'):
+        for inner, outer, times in ((5, 3, (5, 15)), (2, 6, (6, 16))):
+            yield (f'variable_nested_{outer_type}_{inner}_{outer}',
+                   '`timescale 1ns/1ns\n'
+                   'module inner_cell(input a, output logic q); always_comb q = ~a;\n'
+                   f'  specify (a => q) = {inner}; endspecify endmodule\n'
+                   f'module outer_cell(input a, output {outer_type} q); inner_cell i(a, q);\n'
+                   f'  specify (a => q) = {outer}; endspecify endmodule\n'
+                   "module top; reg a = 1'b0; wire q; outer_cell u(a, q);\n"
+                   '  always @(q) $display("%0t %b", $time, q);\n'
+                   "  initial begin #10 a = 1'b1; #20 $display(\"done\"); end\nendmodule\n",
+                   f'{times[0]} 1\n{times[1]} 0\ndone\n')
+    # Bits of a vector variable: bit 1 has no path and leaves at once.
+    yield ('variable_vector',
+           '`timescale 1ns/1ns\n'
+           'module vec_cell(input a, output logic [2:0] q); always_comb q = {a, ~a, a};\n'
+           '  specify (a => q[0]) = 3; (a => q[2]) = 5; endspecify endmodule\n'
+           "module top; reg a = 1'b0; wire [2:0] v; vec_cell u(a, v);\n"
+           '  always @(v) if ($time > 0) $display("%0t %b", $time, v);\n'
+           "  initial begin #10 a = 1'b1; #10 a = 1'b0; #10 $display(\"done\"); end\n"
+           'endmodule\n',
+           '3 x10\n5 010\n10 000\n13 001\n15 101\n20 111\n23 110\n25 010\ndone\n')
+    # The port drives the net with strong strength (28.12): a weak driver
+    # outside loses to it, a strong one of the other value makes x.
+    show = '$display("%0t %v %v", $time, q1, q2)'
+    yield ('variable_strength',
+           '`timescale 1ns/1ns\n'
+           'module var_cell(input a, output logic q); always_comb q = a;\n'
+           '  specify (a => q) = 3; endspecify endmodule\n'
+           "module top; reg a = 1'b0; wire q1, q2; var_cell u1(a, q1); var_cell u2(a, q2);\n"
+           "  assign (weak0, weak1) q1 = 1'b1; assign q2 = 1'b1;\n"
+           f"  initial begin #1 {show}; #3 {show}; #6 a = 1'b1; #4 {show}; end\nendmodule\n",
+           '1 StX StX\n4 St0 StX\n14 St1 St1\n')
+
+
 # Section 7: forms that slang accepts and the standard does not.
 SELECT_ERROR = 'module path terminal with a select that is not constant (IEEE 1800-2023 30.4.2)'
 EDGE_ERROR = 'parallel edge-sensitive module path to more than one bit (IEEE 1800-2023 30.4.3)'
@@ -433,6 +620,11 @@ def cases():
             yield {'name': prefix + kind, 'source': source, 'expected_lines': lines}
     for name, source, stdout in separate():
         yield {'name': 'drivers_' + name, 'source': source, 'expected_stdout': stdout}
+    for kind in VARIABLE_KINDS:
+        source, lines = variable_design(kind)
+        yield {'name': 'variable_' + kind, 'source': source, 'expected_lines': lines}
+    for name, source, stdout in variable_separate():
+        yield {'name': name, 'source': source, 'expected_stdout': stdout}
 
 
 def main():
