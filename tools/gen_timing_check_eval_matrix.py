@@ -633,6 +633,20 @@ def separate():
         if name == 'condition':
             yield {'name': 'undeclared_condition_off', 'source': source,
                    'flags': ['--timing-checks=off'], 'expected_exit': 0, 'expected_stdout': ''}
+    # A net that 6.10 declares implicitly, at a gate's terminal, may be read
+    # by a condition: the gf180 cells do that.
+    gate = ('`timescale 1ns/1ns\nmodule checked(input wire clk, d, rn);\n  reg notifier;\n'
+            '  and g(enable_rn, rn, d);\n  specify\n'
+            "    $setup(d, posedge clk &&& (enable_rn === 1'b1), 4, notifier);\n"
+            '  endspecify\nendmodule\n'
+            'module top; reg clk = 0, d = 0, rn = 1; checked u(clk, d, rn);\n'
+            '  initial begin #18 d = 1; #2 clk = 1; #5 $display("notifier %b", u.notifier); end\n'
+            'endmodule\n')
+    yield {'name': 'implicit_from_gate', 'source': gate, 'flags': [], 'expected_exit': 0,
+           'expected_stdout': 'notifier 1\n',
+           'expected_violations': [
+               'timing violation in top.u: $setup, reference posedge clk at 20 ns, data d at '
+               '18 ns, limit 4 ns [kirima-timing-violation]']}
     delayed = cell('$setuphold(posedge clk, d, 4, 4, notifier, , , dclk, dd);') + (
         'module top; reg clk = 0, d = 0; checked u(clk, d);\n'
         '  initial begin #18 d = 1; #2 clk = 1; #5 $display("dd %b notifier %b", u.dd, u.notifier);'

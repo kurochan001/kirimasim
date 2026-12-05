@@ -18,6 +18,7 @@
 #include "slang/ast/expressions/OperatorExpressions.h"
 #include "slang/ast/expressions/SelectExpressions.h"
 #include "slang/ast/symbols/VariableSymbols.h"
+#include "slang/syntax/SyntaxNode.h"
 
 namespace kirimasim::front {
 namespace {
@@ -123,12 +124,20 @@ void Lowerer::lowerTimingCheck(const ast::SystemTimingCheckSymbol& check, sir::I
     // 6.10 declares implicit nets in no argument of a timing check but a
     // delayed signal (31.9.4). slang makes one for an undeclared name in an
     // event or a condition too, for other tools' sake; here that name is an
-    // error, so that a misspelled name does not turn a check off unseen.
+    // error, so that a misspelled name does not turn a check off unseen. An
+    // implicit net that 6.10 does declare, at a gate's terminal for example,
+    // has its declaring syntax outside every specify block, and stays legal.
+    const auto madeHere = [](const ast::NetSymbol& net) {
+        if (!net.isImplicit) return false;
+        for (const auto* node = net.getSyntax(); node != nullptr; node = node->parent)
+            if (node->kind == slang::syntax::SyntaxKind::SpecifyBlock) return true;
+        return false;
+    };
     const auto declared = [&](const ast::Expression& expr, std::string_view role) {
         const ast::NamedValueExpression* found = nullptr;
         auto visitor = ast::makeVisitor([&](auto&, const ast::NamedValueExpression& named) {
             if (found == nullptr && named.symbol.kind == ast::SymbolKind::Net &&
-                named.symbol.as<ast::NetSymbol>().isImplicit)
+                madeHere(named.symbol.as<ast::NetSymbol>()))
                 found = &named;
         });
         expr.visit(visitor);
