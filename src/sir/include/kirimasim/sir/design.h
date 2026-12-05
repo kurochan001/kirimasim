@@ -655,8 +655,16 @@ struct StrengthOrigin {
 /// those of the destination bits are `origin` and the ones after it, from
 /// the right end. No delay value means at least 2^64 global ticks, checked
 /// when selected.
+///
+/// Pulse control (P6 M2, 30.7, UNSPECIFIED_BEHAVIOR.md O15): the reject and
+/// error limits of each transition delay are percentages of it (the
+/// options, 100 and 100 by default) or ticks (a PATHPULSE$, scaled and
+/// rounded as delays are); `onDetect` and `showCancelled` are the style and
+/// the showcancelled setting of the destination's bits, with the options
+/// folded in. The rows of one destination bit agree on both flags.
 enum class ModulePathEnable : std::uint8_t { Always, Condition, IfNone };
 enum class ModulePathConnection : std::uint8_t { Parallel, Full };
+enum class ModulePathPulseLimits : std::uint8_t { Percent, Ticks };
 struct ModulePath {
     InstanceId instance{0};
     SlotRange source;
@@ -673,6 +681,11 @@ struct ModulePath {
     std::uint32_t group = UINT32_MAX;
     SlotId sourceDeclaration = kNone;
     SlotId destinationDeclaration = kNone;
+    ModulePathPulseLimits pulseLimits = ModulePathPulseLimits::Percent;
+    std::uint64_t pulseReject = 100;
+    std::uint64_t pulseError = 100;
+    bool onDetect = false;
+    bool showCancelled = false;
 };
 
 /// A delay declared on a net (P6 M1, UNSPECIFIED_BEHAVIOR.md O13, SIR_SPEC.md

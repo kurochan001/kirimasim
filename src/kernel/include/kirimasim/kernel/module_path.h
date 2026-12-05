@@ -47,6 +47,22 @@ struct NetDelaySpec {
 /// X=3; equal logic values (a change of strength alone) take none.
 std::optional<std::uint64_t> netDelay(const std::array<std::optional<std::uint64_t>, 3>& delays,
                                       unsigned from, unsigned to) noexcept;
+/// Pulse control (P6 M2, 30.7, UNSPECIFIED_BEHAVIOR.md O15): the reject and
+/// error limits of a path's transition delays, as percentages of each delay
+/// or as ticks.
+enum class ModulePathPulseLimits : std::uint8_t { Percent, Ticks };
+/// Whether a pulse of `width` ticks is narrower than a limit: `limit` ticks,
+/// or `limit` percent of `delay` (at most 100), compared without rounding.
+constexpr bool pulseBelow(ModulePathPulseLimits kind, std::uint64_t width, std::uint64_t limit,
+                          std::uint64_t delay) noexcept {
+    if (kind == ModulePathPulseLimits::Ticks) return width < limit;
+    // 100 * width < limit * delay, without overflow: with delay = 100q + r,
+    // limit * q is at most the delay.
+    const std::uint64_t base = limit * (delay / 100);
+    if (width < base) return true;
+    const std::uint64_t rest = width - base;
+    return rest < 100 && 100 * rest < limit * (delay % 100);
+}
 /// Fast implementation of the independent valsem path-enable rule.
 inline bool modulePathEnabled(W4 value) noexcept { return ((value.a | value.b) & 1U) != 0; }
 struct ModulePathSpec {
@@ -61,5 +77,13 @@ struct ModulePathSpec {
     /// one names a declaration's bits, and its rows share a slot and element.
     std::uint32_t sourceIdentity = kNoModulePathCondition;
     std::uint32_t destinationIdentity = kNoModulePathCondition;
+    /// P6 M2: the limits of this path's transitions, and the style and
+    /// showcancelled setting of its destination bit, which every path of
+    /// that bit shares.
+    ModulePathPulseLimits pulseLimits = ModulePathPulseLimits::Percent;
+    std::uint64_t pulseReject = 100;
+    std::uint64_t pulseError = 100;
+    bool onDetect = false;
+    bool showCancelled = false;
 };
 }  // namespace kirimasim::kernel

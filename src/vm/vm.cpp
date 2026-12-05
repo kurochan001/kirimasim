@@ -1872,8 +1872,9 @@ private:
     kernel::TimeFormat timeFormat_;
     std::string loadError_;
     const char* callbackError_ = nullptr;
-    bool pulseNotePending_ = false;
-    std::uint64_t pulseNoteTime_ = 0;
+    /// The pulses removed or changed during the current instruction, for
+    /// --report-pulses.
+    std::vector<std::pair<kernel::PulseKind, std::uint64_t>> pulseNotes_;
     std::vector<W4> consts_;
     std::vector<std::uint32_t> constOff_;  ///< By constant: its first chunk in consts_.
     /// By body and temp: where the temp's chunks start above the body's
@@ -8673,6 +8674,13 @@ private:
                 spec.group = path.group;
                 spec.sourceIdentity = terminal(path.sourceDeclaration, path.source);
                 spec.destinationIdentity = terminal(path.destinationDeclaration, path.destination);
+                spec.pulseLimits = path.pulseLimits == sir::ModulePathPulseLimits::Ticks
+                                       ? kernel::ModulePathPulseLimits::Ticks
+                                       : kernel::ModulePathPulseLimits::Percent;
+                spec.pulseReject = path.pulseReject;
+                spec.pulseError = path.pulseError;
+                spec.onDetect = path.onDetect;
+                spec.showCancelled = path.showCancelled;
                 for (const auto& bit : sir::modulePathBits(path)) {
                     spec.source = {kernelSlot(bit.source.slot), bit.source.firstElem,
                                    bit.source.lsb, 1};
@@ -10948,22 +10956,51 @@ private:
         return line + " [kirima-timing-violation]";
     }
 
-    static void capturePulse(void* frame, kernel::PulseKind, std::uint32_t,
+    static void capturePulse(void* frame, kernel::PulseKind kind, std::uint32_t,
                              std::uint64_t time) noexcept {
         auto& vm = *static_cast<Interpreter*>(frame);
-        vm.pulseNotePending_ = true;
-        vm.pulseNoteTime_ = time;
+        // Other delays give one note for each instruction, as before M2.
+        const auto pathOutcome = [](kernel::PulseKind k) {
+            return k == kernel::PulseKind::ModulePathRejected ||
+                   k == kernel::PulseKind::ModulePathCancelled ||
+                   k == kernel::PulseKind::ModulePathFiltered ||
+                   k == kernel::PulseKind::ModulePathShown;
+        };
+        if (!pathOutcome(kind))
+            for (auto& note : vm.pulseNotes_)
+                if (!pathOutcome(note.first)) {
+                    note = {kind, time};
+                    return;
+                }
+        try {
+            vm.pulseNotes_.emplace_back(kind, time);
+        } catch (const std::bad_alloc&) {
+            vm.sched_.outOfMemory();
+        } catch (const std::length_error&) {
+            vm.sched_.outOfMemory();
+        }
     }
 
     void reportPulse(const sir::Instr& in) {
-        if (!pulseNotePending_) return;
-        pulseNotePending_ = false;
-        std::string line = in.loc.file < d_.sources.size() ? d_.sources[in.loc.file] : "?";
-        line += ":" + std::to_string(in.loc.line) + ":" + std::to_string(in.loc.column);
-        line += ": note: inertial delay removed a pulse at ";
-        line += sir::timeText(pulseNoteTime_, d_.timePrecision);
-        line += " (--report-pulses)";
-        output_.message(line);
+        if (pulseNotes_.empty()) return;
+        std::string at = in.loc.file < d_.sources.size() ? d_.sources[in.loc.file] : "?";
+        at += ":" + std::to_string(in.loc.line) + ":" + std::to_string(in.loc.column);
+        for (const auto& [kind, time] : pulseNotes_) {
+            // P6 M2 (proposal section 6): the outcomes at a module path
+            // output have names of their own.
+            const char* what = kind == kernel::PulseKind::ModulePathRejected
+                                   ? "module path rejected a pulse at "
+                               : kind == kernel::PulseKind::ModulePathCancelled
+                                   ? "module path cancelled a pulse at "
+                               : kind == kernel::PulseKind::ModulePathFiltered
+                                   ? "module path filtered a pulse to x at "
+                               : kind == kernel::PulseKind::ModulePathShown
+                                   ? "module path showed a cancelled pulse as x at "
+                                   : "inertial delay removed a pulse at ";
+            output_.message(at + ": note: " + what + sir::timeText(time, d_.timePrecision) +
+                            " (--report-pulses)");
+        }
+        pulseNotes_.clear();
     }
 
     /// A run-time warning at in's place, given once for each place

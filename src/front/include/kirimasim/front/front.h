@@ -6,6 +6,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
@@ -68,6 +69,15 @@ struct ForeignRoutine {
     sir::Type result;
 };
 
+/// Pulse control at module path outputs (P6 M2, CLI.md 2.2, 30.7).
+struct PulseOptions {
+    std::uint8_t reject = 100;  ///< --pulse-reject: percent of each delay.
+    std::uint8_t error = 100;   ///< --pulse-error: percent of each delay.
+    /// --pulse-style and --show-cancelled, when given: they override the
+    /// declarations of every module path output.
+    std::optional<bool> onDetect;
+    std::optional<bool> showCancelled;
+};
 struct CompileOptions {
     std::span<const ForeignRoutine> foreignRoutines;
     bool foreignEnabled = false;
@@ -84,6 +94,7 @@ struct CompileOptions {
     /// negative limits of $setuphold and $recrem delay the signals of their
     /// terminals (31.9, P6 M4). Off: they are used as 0.
     bool negativeTimingChecks = false;
+    PulseOptions pulses;
 };
 /// Parses and elaborates with slang, then lowers the design to SIR and runs
 /// the verifier. `args` are slang command-line arguments: files and options

@@ -13,7 +13,8 @@
 // --max-steps, --max-scc-iter, --max-call-depth, --seed, --dump-sir,
 // --stats=json, --mintypmax, --bounds-check, --cond-x, --autoflush, --stop,
 // --max-wall-time, --wave, --wave-scope, --wave-glitches,
-// --timing-checks and --negative-timing-checks. Exit codes
+// --timing-checks, --negative-timing-checks, --pulse-reject, --pulse-error,
+// --pulse-style and --show-cancelled. Exit codes
 // are those of CLI.md 5.
 
 #include <algorithm>
@@ -109,7 +110,9 @@ void printUsage(std::FILE* out) {
                "         --max-scc-iter=<n>, --max-call-depth=<n>, --seed=<n>, --dump-sir[=0|1],\n"
                "         --stats=json, --result=<file>, --mintypmax=min|typ|max, "
                "--timing-checks=on|off,\n"
-               "         --negative-timing-checks=on|off, --bounds-check=off|warn,\n"
+               "         --negative-timing-checks=on|off, --pulse-reject=<percent>,\n"
+               "         --pulse-error=<percent>, --pulse-style=on-event|on-detect,\n"
+               "         --show-cancelled=on|off, --bounds-check=off|warn,\n"
                "         --cond-x=off|warn|error, --init-values=x|zero|one|random, --autoflush,\n"
                "         --coverage=<file>, --randomize-fail=warn|error, "
                "--assert-incomplete=ignore|warn|fail,\n"
@@ -197,9 +200,10 @@ struct Options {
     kirimasim::vm::InitValuesMode initValues = kirimasim::vm::InitValuesMode::X;
     bool autoFlush = false;
     bool reportPulses = false;
-    bool timingChecks = true;           // --timing-checks (CLI.md 2.2)
-    bool negativeTimingChecks = false;  // --negative-timing-checks (CLI.md 2.2)
-    bool timingViolationsFail = false;  // --timing-violations (CLI.md 2.2)
+    bool timingChecks = true;               // --timing-checks (CLI.md 2.2)
+    bool negativeTimingChecks = false;      // --negative-timing-checks (CLI.md 2.2)
+    kirimasim::front::PulseOptions pulses;  // --pulse-* and --show-cancelled (CLI.md 2.2)
+    bool timingViolationsFail = false;      // --timing-violations (CLI.md 2.2)
     kirimasim::kernel::StopAction stopAction = kirimasim::kernel::StopAction::Finish;
 };
 
@@ -521,6 +525,30 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
                 return kExitInputError;
             }
             o.negativeTimingChecks = choice == "on";
+        } else if (arg.starts_with("--pulse-reject=") || arg.starts_with("--pulse-error=")) {
+            // 30.7.2: an integer percentage from 0 to 100.
+            const bool reject = arg.starts_with("--pulse-reject=");
+            std::uint64_t percent = 0;
+            if (!parseCount(arg, reject ? "--pulse-reject" : "--pulse-error", percent) ||
+                percent > 100) {
+                report.error("%s needs a whole number from 0 to 100", argv[i]);
+                return kExitInputError;
+            }
+            (reject ? o.pulses.reject : o.pulses.error) = static_cast<std::uint8_t>(percent);
+        } else if (arg.starts_with("--pulse-style=")) {
+            const auto choice = arg.substr(std::string_view("--pulse-style=").size());
+            if (choice != "on-event" && choice != "on-detect") {
+                report.error("%s needs on-event or on-detect", argv[i]);
+                return kExitInputError;
+            }
+            o.pulses.onDetect = choice == "on-detect";
+        } else if (arg.starts_with("--show-cancelled=")) {
+            const auto choice = arg.substr(std::string_view("--show-cancelled=").size());
+            if (choice != "on" && choice != "off") {
+                report.error("%s needs on or off", argv[i]);
+                return kExitInputError;
+            }
+            o.pulses.showCancelled = choice == "on";
         } else if (arg.starts_with("--wave=")) {
             // Explicit format selection (approved FST contract 1).
             o.waveFile = arg.substr(std::string_view("--wave=").size());
@@ -640,6 +668,11 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
             o.slangArgs.emplace_back(arg);
         }
     }
+    // 30.7.2: an error limit below the reject limit is an error.
+    if (o.pulses.error < o.pulses.reject) {
+        report.error("--pulse-error needs a percentage no smaller than --pulse-reject");
+        return kExitInputError;
+    }
     if (!o.sirFile.empty() && (!o.slangArgs.empty() || !o.command.empty())) {
         report.error("--load-sir cannot take source files, frontend options or parse");
         return kExitInputError;
@@ -699,11 +732,12 @@ int runParse(kirimasim::kernel::Context& context, const Options& o, RunResult& r
     if (!o.vpiFiles.empty()) {
         report.stage = "elaboration";
         const auto declarations = foreignDeclarations(context);
-        const auto result = kirimasim::front::compile(
-            o.slangArgs, {.foreignRoutines = declarations,
-                          .foreignEnabled = true,
-                          .timingChecks = o.timingChecks,
-                          .negativeTimingChecks = o.negativeTimingChecks});
+        const auto result =
+            kirimasim::front::compile(o.slangArgs, {.foreignRoutines = declarations,
+                                                    .foreignEnabled = true,
+                                                    .timingChecks = o.timingChecks,
+                                                    .negativeTimingChecks = o.negativeTimingChecks,
+                                                    .pulses = o.pulses});
         report.observe(result);
         std::fputs(result.diagnostics.c_str(), stderr);
         if (!result.verifyErrors.empty()) {
@@ -824,7 +858,8 @@ int prepareDesign(kirimasim::kernel::Context& context, const Options& o,
                       .initValues = o.initValues != kirimasim::vm::InitValuesMode::X,
                       .preservePorts = o.preserve == Options::Preserve::Ports,
                       .timingChecks = o.timingChecks,
-                      .negativeTimingChecks = o.negativeTimingChecks});
+                      .negativeTimingChecks = o.negativeTimingChecks,
+                      .pulses = o.pulses});
     report.observe(compiled);
     std::fputs(compiled.diagnostics.c_str(), stderr);
     if (!compiled.verifyErrors.empty()) {

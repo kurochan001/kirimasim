@@ -615,6 +615,12 @@ std::string toText(const Design& d) {
         }
         out += ']';
         if (path.connection == ModulePathConnection::Full) out += " full";
+        const bool percent = path.pulseLimits == ModulePathPulseLimits::Percent;
+        if (!percent || path.pulseReject != 100 || path.pulseError != 100)
+            out += " pulse=(" + std::to_string(path.pulseReject) + (percent ? "%," : ",") +
+                   std::to_string(path.pulseError) + (percent ? "%)" : ")");
+        if (path.onDetect) out += " on-detect";
+        if (path.showCancelled) out += " showcancelled";
         if (path.sourceDeclaration != kNone)
             out += " declarations=(%s" + std::to_string(path.sourceDeclaration.index()) + ",%s" +
                    std::to_string(path.destinationDeclaration.index()) + ')';

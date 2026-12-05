@@ -126,7 +126,17 @@ struct SafePointHook {
     void (*fn)(void*) noexcept = nullptr;
     void* frame = nullptr;
 };
-enum class PulseKind : std::uint8_t { Drive, StrengthDrive, StrengthEdge };
+/// The ModulePath kinds are the outcomes of a pulse at a module path output
+/// (P6 M2, UNSPECIFIED_BEHAVIOR.md O15); their ids are origins.
+enum class PulseKind : std::uint8_t {
+    Drive,
+    StrengthDrive,
+    StrengthEdge,
+    ModulePathRejected,
+    ModulePathCancelled,
+    ModulePathFiltered,
+    ModulePathShown,
+};
 /// A successful inertial cancellation, reported synchronously after mutation.
 /// IDs belong to the corresponding delayed-driver, origin or edge table.
 /// The observer must not throw, reenter or mutate this scheduler or its Context.
@@ -1346,6 +1356,12 @@ private:
         std::uint64_t time = 0;
         bool eligible = false;
         std::uint32_t conditionIndex = kNoModulePathCondition;
+        std::uint32_t order = 0;  ///< Its place among the specs as given.
+    };
+    /// A transition that a module-path origin has scheduled (P6 M2, O15).
+    struct PathTransition {
+        std::uint64_t time = 0;
+        StrengthRange value;
     };
     struct ModulePathCondition {
         std::uint32_t id = 0;
@@ -1356,11 +1372,20 @@ private:
     ModulePathEvaluator modulePathEvaluator_;
     std::pmr::vector<PathSpan> modulePathOrigins_, modulePathSources_;
     std::pmr::vector<std::uint32_t> modulePathSourceOrder_;
+    /// Per origin: the time of the first scheduled transition, which waits
+    /// in the origin's strength state, and the ones after it. Only limits
+    /// below the delay leave more than one.
+    std::pmr::vector<std::uint64_t> modulePathHeadTimes_;
+    std::pmr::vector<std::pmr::vector<PathTransition>> modulePathLater_;
+    std::pmr::vector<PathTransition> modulePathScratch_;
+    std::pmr::vector<PulseKind> modulePathOutcomes_;
     bool modulePathsConfigured_ = false;
     void captureModulePathSources(SlotId slot, std::uint32_t elem, std::uint32_t lsb,
                                   std::uint32_t width, const std::uint64_t* old,
                                   const std::uint64_t* now) noexcept;
     StrengthError driveModulePath(std::uint32_t origin, StrengthRange value) noexcept;
+    /// After a module-path origin commits, schedule its next transition.
+    void nextModulePathTransition(std::uint32_t origin) noexcept;
     /// Per origin, the index of its net delay in netDelays_, or UINT32_MAX.
     std::pmr::vector<std::uint32_t> netDelayOrigins_;
     std::pmr::vector<NetDelaySpec> netDelays_;

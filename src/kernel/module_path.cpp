@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <limits>
 #include <new>
+#include <optional>
 #include <stdexcept>
 #include <tuple>
 
@@ -115,6 +116,13 @@ StrengthError Scheduler::configureModulePaths(std::span<const ModulePathSpec> pa
             if ((path.sourceIdentity == kNoModulePathCondition) !=
                 (path.destinationIdentity == kNoModulePathCondition))
                 return StrengthError::InvalidTarget;
+            // P6 M2 (30.7, 30.7.2): the error limit is never below the
+            // reject limit, and percentages run from 0 to 100.
+            if ((path.pulseLimits != ModulePathPulseLimits::Percent &&
+                 path.pulseLimits != ModulePathPulseLimits::Ticks) ||
+                path.pulseError < path.pulseReject ||
+                (path.pulseLimits == ModulePathPulseLimits::Percent && path.pulseError > 100))
+                return StrengthError::InvalidValue;
             if (path.enable == ModulePathEnable::Always) {
                 if (path.condition != kNoModulePathCondition ||
                     path.group != kNoModulePathCondition)
@@ -143,7 +151,8 @@ StrengthError Scheduler::configureModulePaths(std::span<const ModulePathSpec> pa
             if (component.edgeCount != 0 ||
                 (node.spec.kind != NetKind::Wire && node.spec.kind != NetKind::Tri))
                 return StrengthError::InvalidTarget;
-            staged.push_back({path, 0, path.edge == ModulePathEdge::Any});
+            staged.push_back({path, 0, path.edge == ModulePathEdge::Any, kNoModulePathCondition,
+                              static_cast<std::uint32_t>(staged.size())});
         }
         const auto key = [](const ModulePathState& p) {
             return std::tuple{p.spec.origin,
@@ -164,6 +173,12 @@ StrengthError Scheduler::configureModulePaths(std::span<const ModulePathSpec> pa
             auto& span = origins[staged[i].spec.origin];
             if (span.count++ == 0) span.first = i;
             order.push_back(i);
+            // The paths of one destination bit share its style and its
+            // showcancelled setting (O15).
+            const auto& first = staged[span.first].spec;
+            if (first.onDetect != staged[i].spec.onDetect ||
+                first.showCancelled != staged[i].spec.showCancelled)
+                return StrengthError::InvalidValue;
         }
         // An identity names a terminal as written, one or more bits of one
         // declaration (P6 M1): its rows share a slot and an element.
@@ -216,8 +231,13 @@ StrengthError Scheduler::configureModulePaths(std::span<const ModulePathSpec> pa
             auto& span = sources[staged[order[i]].spec.source.slot.index()];
             if (span.count++ == 0) span.first = i;
         }
+        std::pmr::vector<std::uint64_t> headTimes(origins.size(), 0, memory);
+        std::pmr::vector<std::pmr::vector<PathTransition>> later(memory);
+        later.resize(origins.size());
         modulePaths_.swap(staged);
         modulePathOrigins_.swap(origins);
+        modulePathHeadTimes_.swap(headTimes);
+        modulePathLater_.swap(later);
         modulePathSources_.swap(sources);
         modulePathSourceOrder_.swap(order);
         modulePathConditions_.swap(conditions);
@@ -261,93 +281,243 @@ void Scheduler::captureModulePathSources(SlotId slot, std::uint32_t elem, std::u
     }
 }
 
+namespace {
+/// The x that hides two values: their strength ranges joined (O15).
+constexpr StrengthRange spanOf(StrengthRange a, StrengthRange b) noexcept {
+    return {std::min(a.lo, b.lo), std::max(a.hi, b.hi)};
+}
+}  // namespace
+
+// P6 M2 (30.7, UNSPECIFIED_BEHAVIOR.md O15, docs/notes/
+// p6-pulse-control-proposal.md section 4): the one place where a module
+// path output's pulses are rejected, filtered to x, passed, cancelled or
+// shown, for both tiers. The procedure runs on a copy of the scheduled
+// transitions, so that nothing changes until every step that can fail has
+// passed. Under the default limits (100% of the delay), at most one
+// transition is pending, and the procedure does what the scalar contract's
+// section 4 says.
 StrengthError Scheduler::driveModulePath(std::uint32_t origin, StrengthRange value) noexcept {
     auto& state = ctx_.strengthDrivers().origins_[origin].state;
-    if (state.hasPending && state.pending == value) return StrengthError::None;
-    if (!state.hasPending && state.committed == value) return StrengthError::None;
+    auto& later = modulePathLater_[origin];
+    const auto lastScheduled = !state.hasPending ? state.committed
+                               : later.empty()   ? state.pending
+                                                 : later.back().value;
+    if (value == lastScheduled) return StrengthError::None;
     if (state.generation == UINT64_MAX) {
         resourceLimit();
         return StrengthError::ResourceLimit;
     }
-    const bool removed = state.hasPending;
-    if (state.committed == value) {
-        state.hasPending = false;
-        ++state.generation;
-        if (removed) pulseRemoved(PulseKind::StrengthDrive, origin);
-        return StrengthError::None;
-    }
-    const auto before = strengthValue(state.committed), after = strengthValue(value);
-    const auto from = logicOf(before.a, before.b), to = logicOf(after.a, after.b);
-    bool eligible = false;
-    std::uint64_t sourceTime = 0;
-    std::optional<std::uint64_t> delay = 0;
     const auto span = modulePathOrigins_[origin];
-    // Snapshot each evaluator once for this selection, never on a source event.
-    for (std::uint32_t i = 0; i < span.count; ++i) {
-        const auto index = modulePaths_[span.first + i].conditionIndex;
-        if (index != kNoModulePathCondition) modulePathConditions_[index].evaluated = false;
-    }
-    for (std::uint32_t i = 0; i < span.count; ++i) {
-        const auto index = modulePaths_[span.first + i].conditionIndex;
-        if (index == kNoModulePathCondition) continue;
-        auto& condition = modulePathConditions_[index];
-        if (condition.evaluated) continue;
-        W4 value{};
-        if (modulePathEvaluator_.read == nullptr ||
-            !modulePathEvaluator_.read(modulePathEvaluator_.user, condition.id, value)) {
-            if (!ending_) {
-                try {
-                    fail("module-path condition evaluation failed");
-                } catch (const std::bad_alloc&) {
-                    outOfMemory();
-                } catch (const std::length_error&) {
-                    outOfMemory();
-                }
-            }
-            return StrengthError::InvalidValue;
+    // Snapshot each evaluator once for this selection, never on a source
+    // event, and only when a path is selected.
+    bool snapshot = false;
+    const auto evaluate = [&] {
+        if (snapshot) return true;
+        snapshot = true;
+        for (std::uint32_t i = 0; i < span.count; ++i) {
+            const auto index = modulePaths_[span.first + i].conditionIndex;
+            if (index != kNoModulePathCondition) modulePathConditions_[index].evaluated = false;
         }
-        condition.enabled = modulePathEnabled(value);
-        condition.evaluated = true;
+        for (std::uint32_t i = 0; i < span.count; ++i) {
+            const auto index = modulePaths_[span.first + i].conditionIndex;
+            if (index == kNoModulePathCondition) continue;
+            auto& condition = modulePathConditions_[index];
+            if (condition.evaluated) continue;
+            W4 read{};
+            if (modulePathEvaluator_.read == nullptr ||
+                !modulePathEvaluator_.read(modulePathEvaluator_.user, condition.id, read)) {
+                if (!ending_) {
+                    try {
+                        fail("module-path condition evaluation failed");
+                    } catch (const std::bad_alloc&) {
+                        outOfMemory();
+                    } catch (const std::length_error&) {
+                        outOfMemory();
+                    }
+                }
+                return false;
+            }
+            condition.enabled = modulePathEnabled(read);
+            condition.evaluated = true;
+        }
+        return true;
+    };
+    // Full inertial filtering: every path's reject limit is its delay and
+    // negative pulses are hidden, so a pulse is always removed (contract
+    // section 4) and no path need be selected to decide it.
+    bool inertial = !modulePaths_[span.first].spec.showCancelled;
+    for (std::uint32_t i = 0; i < span.count && inertial; ++i) {
+        const auto& limits = modulePaths_[span.first + i].spec;
+        inertial =
+            limits.pulseLimits == ModulePathPulseLimits::Percent && limits.pulseReject == 100;
     }
-    for (std::uint32_t i = 0; i < span.count; ++i) {
-        const auto& path = modulePaths_[span.first + i];
-        if (!path.eligible) continue;
-        if (path.spec.enable == ModulePathEnable::Condition &&
-            !modulePathConditions_[path.conditionIndex].enabled)
-            continue;
-        if (path.spec.enable == ModulePathEnable::IfNone) {
-            bool enabled = false;
+    const auto enabled = [&](const ModulePathState& path) {
+        if (!path.eligible) return false;
+        if (path.spec.enable == ModulePathEnable::Condition)
+            return modulePathConditions_[path.conditionIndex].enabled;
+        if (path.spec.enable == ModulePathEnable::IfNone)
             for (std::uint32_t j = 0; j < span.count; ++j) {
                 const auto& member = modulePaths_[span.first + j];
                 if (member.spec.group == path.spec.group &&
-                    member.spec.enable == ModulePathEnable::Condition)
-                    enabled = enabled || modulePathConditions_[member.conditionIndex].enabled;
+                    member.spec.enable == ModulePathEnable::Condition &&
+                    modulePathConditions_[member.conditionIndex].enabled)
+                    return false;
             }
-            if (enabled) continue;
+        return true;
+    };
+    // The transition from `before` to `value`: the path of the latest source
+    // event, then of the smallest delay, the first as given on a tie (30.5,
+    // O15), and its deadline. False when the deadline passes the largest time.
+    struct Choice {
+        const ModulePathState* path = nullptr;
+        std::uint64_t delay = 0, deadline = 0;
+    };
+    const auto choose = [&](StrengthRange before, Choice& out) {
+        if (!evaluate()) return false;
+        const auto from4 = strengthValue(before), to4 = strengthValue(value);
+        const auto from = logicOf(from4.a, from4.b), to = logicOf(to4.a, to4.b);
+        const ModulePathState* chosen = nullptr;
+        std::optional<std::uint64_t> delay = 0;
+        for (std::uint32_t i = 0; i < span.count; ++i) {
+            const auto& path = modulePaths_[span.first + i];
+            if (!enabled(path)) continue;
+            const auto selected = modulePathDelay(path.spec.delays, from, to);
+            if (chosen == nullptr || path.time > chosen->time ||
+                (path.time == chosen->time &&
+                 ((selected && (!delay || *selected < *delay)) ||
+                  (selected == delay && path.order < chosen->order)))) {
+                chosen = &path;
+                delay = selected;
+            }
         }
-        const auto selected = modulePathDelay(path.spec.delays, from, to);
-        if (!eligible || path.time > sourceTime) {
-            eligible = true;
-            sourceTime = path.time;
-            delay = selected;
-        } else if (path.time == sourceTime) {
-            if (selected && (!delay || *selected < *delay)) delay = selected;
+        out = {chosen, 0, time_};
+        if (chosen == nullptr) return true;
+        if (!delay || *delay > UINT64_MAX - chosen->time) {
+            overflow_ = true;
+            out.path = nullptr;
+            return false;
         }
-    }
-    if (eligible && (!delay || *delay > UINT64_MAX - sourceTime)) {
-        overflow_ = true;
-        return StrengthError::InvalidValue;
-    }
-    const auto deadline = eligible ? std::max(time_, sourceTime + *delay) : time_;
+        out.delay = *delay;
+        out.deadline = std::max(time_, chosen->time + *delay);
+        return true;
+    };
+    const auto& style = modulePaths_[span.first].spec;
     try {
-        begin();
-        const auto generation = state.generation + 1;
-        schedule(Region::Active, {Kind::StrengthDrive, Region::Active, origin, generation},
-                 deadline - time_);
-        state.pending = value;
-        state.generation = generation;
-        state.hasPending = true;
-        if (removed) pulseRemoved(PulseKind::StrengthDrive, origin);
+        auto& list = modulePathScratch_;
+        auto& outcomes = modulePathOutcomes_;
+        list.clear();
+        outcomes.clear();
+        if (state.hasPending) {
+            list.push_back({modulePathHeadTimes_[origin], state.pending});
+            list.insert(list.end(), later.begin(), later.end());
+        }
+        // Every value the scheduled transitions from `at` on hide, with the
+        // value before them.
+        const auto hidden = [&](std::size_t at) {
+            auto x = at == 0 ? state.committed : list[at - 1].value;
+            for (auto i = at; i < list.size(); ++i)
+                x = spanOf(x, list[i].value);
+            return x;
+        };
+        for (;;) {
+            const auto last = list.empty() ? state.committed : list.back().value;
+            if (value == last) break;
+            Choice choice;
+            if (list.empty()) {
+                if (!choose(last, choice)) return StrengthError::InvalidValue;
+                list.push_back({choice.deadline, value});
+                break;
+            }
+            const auto lastLogic = strengthValue(last), valueLogic = strengthValue(value);
+            // A change of strength alone is not an edge of a pulse.
+            if (logicOf(lastLogic.a, lastLogic.b) == logicOf(valueLogic.a, valueLogic.b)) {
+                list.pop_back();
+                outcomes.push_back(PulseKind::ModulePathRejected);
+                continue;
+            }
+            const auto lastTime = list.back().time;
+            if (inertial) {
+                // Removed whatever its width; a path is selected only for the
+                // note that names the outcome.
+                auto kind = PulseKind::ModulePathRejected;
+                if (pulseHook_.fn != nullptr) {
+                    if (!choose(last, choice)) return StrengthError::InvalidValue;
+                    if (choice.deadline <= lastTime) kind = PulseKind::ModulePathCancelled;
+                }
+                list.pop_back();
+                outcomes.push_back(kind);
+                continue;
+            }
+            if (!choose(last, choice)) return StrengthError::InvalidValue;
+            if (choice.deadline <= lastTime) {
+                // A negative pulse (30.7.4.2).
+                const auto end = lastTime;
+                const auto begin = style.onDetect ? time_ : choice.deadline;
+                if (!style.showCancelled || begin == end) {
+                    list.pop_back();
+                    outcomes.push_back(PulseKind::ModulePathCancelled);
+                    continue;
+                }
+                auto keep = list.size();
+                while (keep > 0 && list[keep - 1].time >= choice.deadline)
+                    --keep;
+                if (style.onDetect) keep = 0;
+                const auto x = hidden(keep);
+                list.resize(keep);
+                list.push_back({begin, x});
+                list.push_back({end, value});
+                outcomes.push_back(PulseKind::ModulePathShown);
+                break;
+            }
+            // A pulse of positive width: the path is eligible, as an
+            // undelayed change cannot come after a pending transition.
+            const auto width = choice.deadline - lastTime;
+            const auto& limits = choice.path->spec;
+            if (pulseBelow(limits.pulseLimits, width, limits.pulseReject, choice.delay)) {
+                list.pop_back();
+                outcomes.push_back(PulseKind::ModulePathRejected);
+                continue;
+            }
+            if (pulseBelow(limits.pulseLimits, width, limits.pulseError, choice.delay)) {
+                // Filtered to x (30.7.4.1).
+                if (style.onDetect) {
+                    const auto x = hidden(0);
+                    list.clear();
+                    list.push_back({time_, x});
+                } else {
+                    list.back().value = hidden(list.size() - 1);
+                }
+                list.push_back({choice.deadline, value});
+                outcomes.push_back(PulseKind::ModulePathFiltered);
+                break;
+            }
+            list.push_back({choice.deadline, value});
+            break;
+        }
+        if (list.empty()) {
+            if (state.hasPending) ++state.generation;
+            state.hasPending = false;
+            later.clear();
+        } else {
+            later.reserve(list.size() - 1);
+            const auto& head = list.front();
+            const bool same = state.hasPending && modulePathHeadTimes_[origin] == head.time &&
+                              state.pending == head.value;
+            auto generation = state.generation;
+            if (!same) {
+                begin();
+                ++generation;
+                schedule(Region::Active, {Kind::StrengthDrive, Region::Active, origin, generation},
+                         head.time - time_);
+            }
+            state.pending = head.value;
+            state.generation = generation;
+            state.hasPending = true;
+            modulePathHeadTimes_[origin] = head.time;
+            later.assign(list.begin() + 1, list.end());
+        }
+        for (const auto kind : outcomes)
+            pulseRemoved(kind, origin);
         return StrengthError::None;
     } catch (const std::bad_alloc&) {
         outOfMemory();
@@ -356,5 +526,33 @@ StrengthError Scheduler::driveModulePath(std::uint32_t origin, StrengthRange val
         outOfMemory();
         return StrengthError::ResourceLimit;
     }
+}
+
+void Scheduler::nextModulePathTransition(std::uint32_t origin) noexcept {
+    if (origin >= modulePathLater_.size()) return;
+    auto& later = modulePathLater_[origin];
+    auto& state = ctx_.strengthDrivers().origins_[origin].state;
+    if (later.empty() || state.hasPending) return;
+    if (state.generation == UINT64_MAX) {
+        resourceLimit();
+        return;
+    }
+    const auto next = later.front();
+    try {
+        schedule(Region::Active,
+                 {Kind::StrengthDrive, Region::Active, origin, state.generation + 1},
+                 next.time - time_);
+    } catch (const std::bad_alloc&) {
+        outOfMemory();
+        return;
+    } catch (const std::length_error&) {
+        outOfMemory();
+        return;
+    }
+    later.erase(later.begin());
+    state.pending = next.value;
+    ++state.generation;
+    state.hasPending = true;
+    modulePathHeadTimes_[origin] = next.time;
 }
 }  // namespace kirimasim::kernel

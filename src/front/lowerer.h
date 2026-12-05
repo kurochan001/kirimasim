@@ -216,10 +216,10 @@ class Lowerer {
 public:
     Lowerer(const slang::SourceManager& sm, slang::analysis::AnalysisManager& analysis,
             int precision, bool condX = false, bool initValues = false, bool timingChecks = true,
-            bool negativeTimingChecks = false)
+            bool negativeTimingChecks = false, PulseOptions pulses = {})
         : sm_(sm), analysis_(analysis), precision_(precision), condX_(condX),
           initValues_(initValues), timingChecks_(timingChecks),
-          negativeTimingChecks_(negativeTimingChecks) {}
+          negativeTimingChecks_(negativeTimingChecks), pulses_(pulses) {}
 
     void lower(const ast::RootSymbol& root);
     void preservePortSlots();
@@ -1538,6 +1538,7 @@ private:
     /// --timing-checks (CLI.md 2.2): until P6 M3, `on` reports each check.
     bool timingChecks_;
     bool negativeTimingChecks_;  ///< --negative-timing-checks=on (31.9, P6 M4)
+    PulseOptions pulses_;        ///< The pulse options (30.7, P6 M2)
     /// The stack of the thread front runs on, read when front starts;
     /// each step of the recursion over the syntax checks what is left
     /// (RUNTIME_ABI.md 5; checkStack).
@@ -1724,6 +1725,22 @@ private:
     sir::SlotId modulePathDeclaration(const ast::ValueSymbol&);
     void prescanModulePaths(const ast::InstanceSymbol&, sir::InstanceId);
     void prepareModulePaths();
+    /// P6 M2 (30.7, UNSPECIFIED_BEHAVIOR.md O15): the pulse controls of one
+    /// instance's module, from all of its specify blocks.
+    struct PulseControls {
+        /// PATHPULSE$ without a path: (reject, error) in ticks.
+        std::optional<std::pair<std::uint64_t, std::uint64_t>> module;
+        /// PATHPULSE$<input>$<output>, by its terminals' symbols.
+        std::map<std::pair<const ast::Symbol*, const ast::Symbol*>,
+                 std::pair<std::uint64_t, std::uint64_t>>
+            paths;
+        /// The declared style and showcancelled setting of destination bits.
+        std::map<std::pair<sir::SlotId, std::uint32_t>, bool> onDetect, showCancelled;
+    };
+    PulseControls pulseControls(std::span<const ast::SpecifyBlockSymbol* const> blocks);
+    /// A PATHPULSE$ limit in ticks: scaled and rounded as a path delay; a
+    /// negative value, or one with x or z, is 0.
+    std::uint64_t pulseLimitTicks(const slang::ConstantValue& value, slang::SourceLocation at);
     sir::SubroutineId modulePathCondition(const ast::Expression&, slang::SourceLocation);
     void checkModulePathDrivers();
     void delayVariablePort(sir::InstanceId cell, sir::SlotId variable,

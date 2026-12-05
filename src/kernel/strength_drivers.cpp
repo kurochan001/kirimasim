@@ -427,8 +427,12 @@ StrengthError Scheduler::driveNetDelay(std::uint32_t origin, StrengthRange value
 void Scheduler::deliverStrengthDrive(std::uint32_t origin, std::uint64_t generation) noexcept {
     auto& bank = ctx_.strengthDrivers();
     auto& row = bank.origins_[origin];
+    const bool current = row.state.hasPending && row.state.generation == generation;
     commitStrengthState(row.state, bank.nodes_[row.node].spec.component, generation,
                         PulseKind::StrengthDrive, origin);
+    // P6 M2 (O15): a module path output with limits below its delay may have
+    // more transitions scheduled.
+    if (current && !row.state.hasPending) nextModulePathTransition(origin);
 }
 
 StrengthError Scheduler::setStrengthEdge(std::uint32_t edge, StrengthConduction value) noexcept {

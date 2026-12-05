@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 The kirimasim Authors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""A plain reference for module paths (P6 M1).
+"""A plain reference for module paths (P6 M1) and their pulse control (P6 M2).
 
 Written from IEEE 1800-2023 clause 30 (Tables 30-2 and 30-3, 30.4.3, 30.5.3,
 30.6), 9.4.2, the scalar contract (docs/notes/specify-p1-proposal.md) and the
@@ -21,8 +21,17 @@ The model of one destination bit:
 - when the functional value changes, the eligible paths whose source changed
   most recently give the delay, the smallest for the transition from the
   published value; with no eligible path, the change publishes at once;
-- a change back to the published value cancels a pending one; a change to
-  the pending value keeps its deadline; any other replaces it.
+- the destination keeps its scheduled transitions in time order, and a new
+  value forms a pulse with the last of them (P6 M2, docs/notes/
+  p6-pulse-control-proposal.md section 4, UNSPECIFIED_BEHAVIOR.md O15): a
+  pulse narrower than the reject limit, or a negative one without
+  showcancelled, removes the last transition and the value is tried again
+  against the one before; one narrower than the error limit is filtered to
+  x, on-event or on-detect; a shown negative pulse is x until the latest
+  removed transition. Under the default limits (100% of the delay) at most
+  one transition is pending, and a change back to the published value
+  cancels it, a change to the pending value keeps its deadline, and any
+  other replaces it (the scalar contract, section 4).
 
 Values are '0', '1', 'x', 'z', and 'L' and 'H' for the ranges of 7.3.1 that
 a three-state driver gives with an unknown control: their logic value is x.
@@ -90,6 +99,26 @@ def logic(value):
     return 'x' if value in 'LH' else value
 
 
+# The strength ranges of the values, from the strongest 0 (-1) through z (0)
+# to the strongest 1 (1), all from drivers of one strength.
+RANGE = {'0': (-1, -1), '1': (1, 1), 'z': (0, 0), 'x': (-1, 1), 'L': (-1, 0), 'H': (0, 1)}
+
+
+def span(values):
+    """The x that hides these values: the range from the lowest to the highest
+    of their strengths (O15)."""
+    lo = min(RANGE[v][0] for v in values)
+    hi = max(RANGE[v][1] for v in values)
+    return {v: k for k, v in RANGE.items()}[(lo, hi)]
+
+
+def below(width, limit, delay):
+    """Whether a pulse of this width is narrower than a limit: ('percent', P)
+    of the delay, compared without rounding, or ('ticks', n)."""
+    kind, value = limit
+    return 100 * width < value * delay if kind == 'percent' else width < value
+
+
 def matches(edge, change):
     """Whether a change of the source makes a path with this edge eligible."""
     if edge == 'any':
@@ -103,7 +132,8 @@ def matches(edge, change):
     raise ValueError(edge)
 
 
-def run(initial, changes, function, paths, start='x'):
+def run(initial, changes, function, paths, start='x', percent=(100, 100), on_detect=False,
+        show_cancelled=False, outcomes=None):
     """The published changes of one destination bit, as (time, value) pairs.
 
     initial: the sources' values at time 0, a dict of name to '0', '1', 'x'
@@ -111,8 +141,14 @@ def run(initial, changes, function, paths, start='x'):
     event that changes those sources together, as one assignment to a
     vector does, and no time meets a deadline. function: the functional value from a dict of source
     values. paths: dicts with 'source' (a name, or a list of bit names from
-    the rightmost), 'edge' and 'delays' (a table()).
+    the rightmost), 'edge' and 'delays' (a table()), and
+    optionally 'pulse', the (reject, error) limits of a PATHPULSE$ in ticks.
     start: the destination before its first publication (contract 2).
+    percent: the limits of the paths without 'pulse', as percentages of the
+    delay (--pulse-reject, --pulse-error). on_detect, show_cancelled: the
+    output's style and showcancelled setting. outcomes: a list that receives
+    (time, outcome) for each pulse: 'rejected', 'cancelled', 'filtered' or
+    'shown'.
     """
     values = dict(initial)
     # Contract 3: the path clocks start at epoch zero. A path with no edge
@@ -120,35 +156,90 @@ def run(initial, changes, function, paths, start='x'):
     # edge-sensitive one has seen no edge.
     clocks = [(0, p['edge'] == 'any') for p in paths]
     published = start
-    pending = None  # (value, deadline)
+    pending = []  # [deadline, value], in time order
     out = []
+    noted = outcomes if outcomes is not None else []
 
     def settle(until):
-        nonlocal published, pending
-        if pending is not None and pending[1] <= until:
-            published = pending[0]
-            out.append((pending[1], published))
-            pending = None
+        nonlocal published
+        while pending and pending[0][0] <= until:
+            deadline, published = pending.pop(0)
+            out.append((deadline, published))
 
-    def drive(now, value):
-        nonlocal pending
-        if pending is not None and pending[0] == value:
-            return
-        if pending is None and published == value:
-            return
-        if published == value:
-            pending = None
-            return
-        change = logic(published) + logic(value)
+    def select(now, before, value):
+        """The deadline of the transition and the path that gives its delay:
+        the latest source event, then the smallest delay, the first path on a
+        tie (30.5, O15)."""
+        change = logic(before) + logic(value)
         best = None
         for (when, eligible), path in zip(clocks, paths):
             if not eligible:
                 continue
             delay = 0 if change[0] == change[1] else path['delays'][change]
             if best is None or when > best[0] or (when == best[0] and delay < best[1]):
-                best = (when, delay)
-        deadline = now if best is None else max(now, best[0] + best[1])
-        pending = (value, deadline)
+                best = (when, delay, path)
+        if best is None:
+            return now, None, 0
+        return max(now, best[0] + best[1]), best[2], best[1]
+
+    def drive(now, value):
+        nonlocal pending
+        while True:
+            last_time, last = pending[-1] if pending else (None, published)
+            if value == last:
+                return
+            deadline, path, delay = select(now, last, value)
+            if not pending:
+                pending.append([deadline, value])
+                return
+            if logic(value) == logic(last):
+                # A change of strength alone is not an edge of a pulse.
+                pending.pop()
+                noted.append((now, 'rejected'))
+                continue
+            width = deadline - last_time
+            if width <= 0:
+                if not show_cancelled:
+                    pending.pop()
+                    noted.append((now, 'cancelled'))
+                    continue
+                later = [p for p in pending if p[0] >= deadline]
+                end = max(p[0] for p in later)
+                if on_detect:
+                    hidden = [published] + [p[1] for p in pending]
+                    keep, begin = [], now
+                else:
+                    keep = [p for p in pending if p[0] < deadline]
+                    hidden = [keep[-1][1] if keep else published] + [p[1] for p in later]
+                    begin = deadline
+                if begin == end:
+                    # An x of zero length is not published.
+                    pending.pop()
+                    noted.append((now, 'cancelled'))
+                    continue
+                pending = keep + [[begin, span(hidden)], [end, value]]
+                noted.append((now, 'shown'))
+                return
+            if path is not None and 'pulse' in path:
+                reject, error = ('ticks', path['pulse'][0]), ('ticks', path['pulse'][1])
+            else:
+                reject, error = ('percent', percent[0]), ('percent', percent[1])
+            if below(width, reject, delay):
+                pending.pop()
+                noted.append((now, 'rejected'))
+                continue
+            if below(width, error, delay):
+                if on_detect:
+                    hidden = [published] + [p[1] for p in pending]
+                    pending = [[now, span(hidden)], [deadline, value]]
+                else:
+                    before = pending[-2][1] if len(pending) > 1 else published
+                    pending[-1][1] = span([before, last])
+                    pending.append([deadline, value])
+                noted.append((now, 'filtered'))
+                return
+            pending.append([deadline, value])
+            return
 
     functional = function(values)
     drive(0, functional)
@@ -158,7 +249,7 @@ def run(initial, changes, function, paths, start='x'):
         events.setdefault(time, []).append((name, value))
     for time, event in sorted(events.items()):
         settle(time - 1)
-        if pending is not None and pending[1] == time:
+        if any(p[0] == time for p in pending):
             raise ValueError(f'a change at {time} meets a deadline')
         for name, value in event:
             before = values[name]

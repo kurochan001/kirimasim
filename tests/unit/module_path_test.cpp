@@ -3,7 +3,9 @@
 
 // Independently authored checks of the approved specify contract §§2–6.
 #include <array>
+#include <cstdint>
 #include <exception>
+#include <limits>
 #include <memory_resource>
 #include <new>
 #include <utility>
@@ -974,6 +976,193 @@ TEST(ModulePathConditions, AliasedPhysicalTerminalsKeepDeclarationGroupsIndepend
         ASSERT_EQ(cell.notices.size(), 1U);
         EXPECT_EQ(cell.notices[0].first, 27U);
         EXPECT_EQ(conditions.calls, (std::array<unsigned, 2>{1, 1}));
+    }
+}
+
+// P6 M2 (docs/notes/p6-pulse-control-proposal.md section 4, O15): pulse
+// control at a module path output, with the expected changes worked out
+// from the section by hand.
+using Notices = std::vector<std::pair<std::uint64_t, R>>;
+using Outcome = std::pair<k::PulseKind, std::uint64_t>;
+struct Outcomes {
+    std::vector<Outcome> seen;
+    static void record(void* raw, k::PulseKind kind, std::uint32_t, std::uint64_t time) noexcept {
+        try {
+            static_cast<Outcomes*>(raw)->seen.emplace_back(kind, time);
+        } catch (...) {
+            // No allocation exception can cross a native observer callback.
+            std::terminate();
+        }
+    }
+};
+// A rise (01) of `rise` and a fall (10, the second in the kernel's order)
+// of `fall`; the tests use no other transition.
+k::ModulePathDelays riseFall(std::uint64_t rise, std::uint64_t fall) {
+    auto d = delay(rise);
+    d[1] = fall;
+    return d;
+}
+k::ModulePathSpec limited(const Cell& c, k::ModulePathDelays delays, k::ModulePathPulseLimits kind,
+                          std::uint64_t reject, std::uint64_t error) {
+    k::ModulePathSpec spec{c.source, 0, k::ModulePathEdge::Any, delays};
+    spec.pulseLimits = kind;
+    spec.pulseReject = reject;
+    spec.pulseError = error;
+    return spec;
+}
+// Each change of the source drives the cell's functional value at once. The
+// source starts at 0: a cell that starts at 1 first sets it to 1, which
+// leaves the output as it is.
+std::vector<Step> pulses(std::initializer_list<std::pair<std::uint64_t, unsigned>> changes) {
+    std::vector<Step> steps;
+    for (const auto& [time, value] : changes) {
+        steps.push_back({time, Act::A, value});
+        steps.push_back({time, Act::Drive, value});
+    }
+    return steps;
+}
+Outcomes runPulses(Cell& c, std::vector<k::ModulePathSpec> paths, std::vector<Step> steps) {
+    Outcomes outcomes;
+    c.ctx.scheduler().setPulseHook({&Outcomes::record, &outcomes});
+    EXPECT_EQ(c.ctx.scheduler().configureModulePaths(paths), E::None);
+    EXPECT_EQ(c.ctx.scheduler().startStrengthDrivers(), E::None);
+    Script script{c, std::move(steps)};
+    script.start();
+    EXPECT_EQ(c.ctx.scheduler().run(), k::EndReason::Quiescent);
+    return outcomes;
+}
+
+TEST(ModulePathPulses, TickLimitsRejectFilterAndPass) {
+    // PATHPULSE$ = (2, 5) at a delay of 10: widths 1, 3 and 6.
+    Cell c;
+    const auto outcomes =
+        runPulses(c, {limited(c, delay(10), k::ModulePathPulseLimits::Ticks, 2, 5)},
+                  pulses({{20, 1}, {21, 0}, {41, 1}, {44, 0}, {64, 1}, {70, 0}}));
+    // The filtered pulse is x from its leading edge to its trailing one,
+    // spanning the strong 0 before it and its strong 1.
+    EXPECT_EQ(c.notices, (Notices{{51, range(3)}, {54, range(0)}, {74, range(1)}, {80, range(0)}}));
+    EXPECT_EQ(outcomes.seen, (std::vector<Outcome>{{k::PulseKind::ModulePathRejected, 21},
+                                                   {k::PulseKind::ModulePathFiltered, 44}}));
+}
+TEST(ModulePathPulses, PercentLimitsCompareWithoutRounding) {
+    // 50% of a delay of 5 is 2.5: a pulse of 2 is rejected, one of 3 passes.
+    Cell c;
+    const auto outcomes =
+        runPulses(c, {limited(c, delay(5), k::ModulePathPulseLimits::Percent, 50, 50)},
+                  pulses({{20, 1}, {22, 0}, {40, 1}, {43, 0}}));
+    EXPECT_EQ(c.notices, (Notices{{45, range(1)}, {48, range(0)}}));
+    EXPECT_EQ(outcomes.seen, (std::vector<Outcome>{{k::PulseKind::ModulePathRejected, 22}}));
+    // Checked at run time, so that a mistake in the comparison still builds
+    // (tools/mutants.py).
+    constexpr auto most = std::numeric_limits<std::uint64_t>::max();
+    constexpr auto percent = k::ModulePathPulseLimits::Percent;
+    EXPECT_TRUE(k::pulseBelow(percent, 2, 50, 5));
+    EXPECT_FALSE(k::pulseBelow(percent, 3, 50, 5));
+    // Half of the largest delay is ...807.5: no product overflows.
+    EXPECT_TRUE(k::pulseBelow(percent, 9223372036854775807U, 50, most));
+    EXPECT_FALSE(k::pulseBelow(percent, 9223372036854775808U, 50, most));
+    EXPECT_TRUE(k::pulseBelow(percent, most - 1, 100, most));
+    EXPECT_FALSE(k::pulseBelow(percent, most, 100, most));
+    EXPECT_FALSE(k::pulseBelow(percent, 0, 0, most));
+    EXPECT_TRUE(k::pulseBelow(k::ModulePathPulseLimits::Ticks, 4, 5, 1));
+    EXPECT_FALSE(k::pulseBelow(k::ModulePathPulseLimits::Ticks, 5, 5, 1));
+}
+TEST(ModulePathPulses, NegativePulseIsHiddenOrShownOnEventOrOnDetect) {
+    // Figure 30-7: a fall of 6 at 10, then a rise of 4 at 11, due at 15
+    // before the fall at 16.
+    struct Row {
+        bool show, onDetect;
+        Notices notices;
+        k::PulseKind kind;
+    };
+    for (const auto& row :
+         {Row{false, false, {}, k::PulseKind::ModulePathCancelled},
+          Row{true, false, {{15, range(3)}, {16, range(1)}}, k::PulseKind::ModulePathShown},
+          Row{true, true, {{11, range(3)}, {16, range(1)}}, k::PulseKind::ModulePathShown}}) {
+        SCOPED_TRACE(row.show * 2 + row.onDetect);
+        Cell c(1);
+        auto spec = limited(c, riseFall(4, 6), k::ModulePathPulseLimits::Percent, 100, 100);
+        spec.showCancelled = row.show;
+        spec.onDetect = row.onDetect;
+        const auto outcomes = runPulses(c, {spec}, pulses({{1, 1}, {10, 0}, {11, 1}}));
+        EXPECT_EQ(c.notices, row.notices);
+        EXPECT_EQ(outcomes.seen, (std::vector<Outcome>{{row.kind, 11}}));
+    }
+}
+TEST(ModulePathPulses, ZeroLengthXIsNotPublished) {
+    // A fall at 10 due at 16 and a rise at 12 due at 16: on-event the x
+    // would begin and end at 16, so the pulse is cancelled; on-detect it
+    // runs from 12 to 16.
+    for (const bool onDetect : {false, true}) {
+        SCOPED_TRACE(onDetect);
+        Cell c(1);
+        auto spec = limited(c, riseFall(4, 6), k::ModulePathPulseLimits::Percent, 100, 100);
+        spec.showCancelled = true;
+        spec.onDetect = onDetect;
+        const auto outcomes = runPulses(c, {spec}, pulses({{1, 1}, {10, 0}, {12, 1}}));
+        EXPECT_EQ(c.notices, (onDetect ? Notices{{12, range(3)}, {16, range(1)}} : Notices{}));
+        EXPECT_EQ(outcomes.seen,
+                  (std::vector<Outcome>{
+                      {onDetect ? k::PulseKind::ModulePathShown : k::PulseKind::ModulePathCancelled,
+                       12}}));
+    }
+}
+TEST(ModulePathPulses, OnDetectHidesEveryPendingTransition) {
+    // Reject 0% and error 20% of 10: a rise due at 30 and a fall due at 33
+    // are both pending when a rise at 24, due at 34, makes a pulse of 1.
+    Cell c;
+    auto spec = limited(c, delay(10), k::ModulePathPulseLimits::Percent, 0, 20);
+    spec.onDetect = true;
+    const auto outcomes = runPulses(c, {spec}, pulses({{20, 1}, {23, 0}, {24, 1}}));
+    EXPECT_EQ(c.notices, (Notices{{24, range(3)}, {34, range(1)}}));
+    EXPECT_EQ(outcomes.seen, (std::vector<Outcome>{{k::PulseKind::ModulePathFiltered, 24}}));
+}
+TEST(ModulePathPulses, LimitsComeFromTheSelectedPathAndTheFirstOnATie) {
+    // Two paths from one source with one delay: a tie that the first path
+    // given wins, so its limits decide a pulse of 3.
+    for (const bool filterFirst : {true, false}) {
+        SCOPED_TRACE(filterFirst);
+        Cell c;
+        const auto filter = limited(c, delay(10), k::ModulePathPulseLimits::Ticks, 2, 5);
+        const auto reject = limited(c, delay(10), k::ModulePathPulseLimits::Ticks, 4, 8);
+        const auto outcomes =
+            runPulses(c, filterFirst ? std::vector{filter, reject} : std::vector{reject, filter},
+                      pulses({{20, 1}, {23, 0}}));
+        EXPECT_EQ(c.notices, (filterFirst ? Notices{{30, range(3)}, {33, range(0)}} : Notices{}));
+        EXPECT_EQ(outcomes.seen,
+                  (std::vector<Outcome>{{filterFirst ? k::PulseKind::ModulePathFiltered
+                                                     : k::PulseKind::ModulePathRejected,
+                                         23}}));
+    }
+}
+TEST(ModulePathPulses, RegistrationRejectsBadLimitsAndDisagreeingFlagsAtomically) {
+    for (unsigned mode = 0; mode < 6; ++mode) {
+        SCOPED_TRACE(mode);
+        Cell c;
+        const auto valid = limited(c, delay(10), k::ModulePathPulseLimits::Ticks, 200, 300);
+        std::vector paths{valid, valid};
+        switch (mode) {
+            case 0: paths[0].pulseLimits = static_cast<k::ModulePathPulseLimits>(9); break;
+            case 1: paths[0].pulseReject = 301; break;
+            case 2:
+                paths[0].pulseLimits = k::ModulePathPulseLimits::Percent;
+                paths[0].pulseReject = 50;
+                paths[0].pulseError = 101;
+                break;
+            case 3:
+                paths[0].pulseLimits = k::ModulePathPulseLimits::Percent;
+                paths[0].pulseReject = 60;
+                paths[0].pulseError = 40;
+                break;
+            case 4: paths[1].showCancelled = true; break;
+            case 5: paths[1].onDetect = true; break;
+            default: FAIL() << "unknown invalid-limit case";
+        }
+        EXPECT_EQ(c.ctx.scheduler().configureModulePaths(paths), E::InvalidValue);
+        // Nothing was kept: the valid rows still register, and tick limits
+        // may pass 100.
+        const std::vector good{valid, valid};
+        EXPECT_EQ(c.ctx.scheduler().configureModulePaths(good), E::None);
     }
 }
 }  // namespace

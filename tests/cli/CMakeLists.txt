@@ -67,6 +67,8 @@ set_tests_properties(cli/specify_state PROPERTIES LABELS Cli)
 
 # P6 M1a and M3a (approved 2026-12-05): conditional edge-sensitive paths,
 # ifnone, --timing-checks and the delayed signals, on the VM and native.
+# P6 M1 (approved 2026-12-05) and M2 (approved 2026-12-06): module paths of
+# every form, net delays and pulse control at module path outputs.
 add_test(NAME cli/specify_p6
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_specify_p6_tests.py
             --kirimasim $<TARGET_FILE:kirimasim>)

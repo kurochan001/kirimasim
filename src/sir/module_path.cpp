@@ -9,6 +9,7 @@
 #include <ranges>
 #include <set>
 #include <tuple>
+#include <utility>
 
 namespace kirimasim::sir {
 std::optional<ModulePathDelays>
@@ -229,11 +230,33 @@ std::vector<VerifyError> verifyModulePaths(const Design& d) {
                isIntegral(slot.type) && (isFourState(slot.type) || slot.kind == SlotKind::Var) &&
                slot.viewOf == kNone;
     };
+    // P6 M2 (O15): the style and showcancelled setting of each destination
+    // bit, from its first row.
+    std::map<std::tuple<SlotId, std::uint32_t, std::uint32_t>, std::pair<bool, bool>> pulseFlags;
     for (std::size_t i = 0; i < d.modulePaths.size(); ++i) {
         const auto& path = d.modulePaths[i];
         const auto bad = [&](const std::string& message) {
             errors.push_back({"module path !p" + std::to_string(i), message, path.loc});
         };
+        // 30.7: the error limit is never below the reject limit; 30.7.2:
+        // percentages run from 0 to 100.
+        if (path.pulseLimits != ModulePathPulseLimits::Percent &&
+            path.pulseLimits != ModulePathPulseLimits::Ticks)
+            bad("invalid module-path pulse limits");
+        else if (path.pulseError < path.pulseReject ||
+                 (path.pulseLimits == ModulePathPulseLimits::Percent && path.pulseError > 100))
+            bad("module-path pulse limits out of order or past 100%");
+        for (std::uint32_t k = 0; k < path.destination.width; ++k) {
+            const auto [at, inserted] =
+                pulseFlags.try_emplace(std::tuple{path.destination.slot, path.destination.firstElem,
+                                                  path.destination.lsb + k},
+                                       path.onDetect, path.showCancelled);
+            if (!inserted && at->second != std::pair{path.onDetect, path.showCancelled}) {
+                bad("module paths to one destination bit disagree on its pulse style or "
+                    "showcancelled setting");
+                break;
+            }
+        }
         if (path.loc.line == 0 || path.loc.column == 0 || path.loc.file >= d.sources.size())
             bad("invalid source location");
         if (path.instance.index() >= d.instances.size() ||

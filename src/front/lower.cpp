@@ -3514,7 +3514,7 @@ CompileResult compile(std::span<const std::string> args, const CompileOptions& o
 
     Lowerer lowerer(*compilation->getSourceManager(), *analysis, globalPrecision(*compilation),
                     options.condX, options.initValues, options.timingChecks,
-                    options.negativeTimingChecks);
+                    options.negativeTimingChecks, options.pulses);
     lowerer.setForeignRoutines(options.foreignRoutines, options.foreignEnabled);
     try {
         lowerer.lower(compilation->getRoot());

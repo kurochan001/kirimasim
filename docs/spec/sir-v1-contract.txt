@@ -262,7 +262,7 @@ record StrengthRange strengthRange lo hi
 record StrengthNode strengthNode target kind component initial loc
 record StrengthOrigin strengthOrigin node owner initial kind loc
 record StrengthEdge strengthEdge first second kind owner delayed loc
-record ModulePath modulePath instance source destination functional origin functionalOwner connection edge delays loc enable condition group sourceDeclaration destinationDeclaration
+record ModulePath modulePath instance source destination functional origin functionalOwner connection edge delays loc enable condition group sourceDeclaration destinationDeclaration ?pulseLimits ?pulseReject ?pulseError ?onDetect ?showCancelled
 record NetDelay netDelay net undelayed origin relay delays loc
 record TimingCheckEvent timingCheckEvent terminal declaration edges condition enable text
 record TimingCheck timingCheck instance kind reference data limits threshold eventBased remainActive timestampCondition timestampEnable timecheckCondition timecheckEnable notifier loc ?referenceDelay ?dataDelay

@@ -258,6 +258,83 @@ TEST(ModulePathSir, MalformedOwnershipAndBindingsFailBeforeAllocatingRuntimeSlot
         EXPECT_FALSE(outcome.errors.empty());
     }
 }
+bool hasError(const s::Design& d, const std::string& message) {
+    for (const auto& error : s::verify(d))
+        if (error.message == message) return true;
+    return false;
+}
+TEST(ModulePathSir, PulseControlFieldsPrintVerifyAndRun) {
+    // P6 M2 (docs/notes/p6-pulse-control-proposal.md section 7): the fields
+    // print only when they are not the default.
+    Model m;
+    auto& p = m.d.modulePaths[0];
+    EXPECT_EQ(s::toText(m.d).find(" pulse="), std::string::npos);
+    p.pulseReject = 50;
+    ASSERT_TRUE(s::verify(m.d).empty());
+    EXPECT_NE(s::toText(m.d).find("delays=[7,7,7,7,7,7,7,7,7,7,7,7] pulse=(50%,100%)"),
+              std::string::npos);
+    p.pulseLimits = s::ModulePathPulseLimits::Ticks;
+    p.pulseReject = 2;
+    p.pulseError = 500;
+    p.onDetect = p.showCancelled = true;
+    ASSERT_TRUE(s::verify(m.d).empty());
+    EXPECT_NE(s::toText(m.d).find(" pulse=(2,500) on-detect showcancelled"), std::string::npos);
+    // The single change of the source passes whatever the limits.
+    k::Context ctx;
+    const auto result = kirimasim::test::runVerified(m.d, ctx);
+    EXPECT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
+    EXPECT_EQ(ctx.scheduler().time(), 7U);
+    EXPECT_EQ(ctx.store().element(k::SlotId{1}, 0)[0] & 1U, 1U);
+}
+TEST(ModulePathSir, MalformedPulseLimitsAndDisagreeingFlagsFail) {
+    const std::string order = "module-path pulse limits out of order or past 100%";
+    for (unsigned mode = 0; mode < 6; ++mode) {
+        SCOPED_TRACE(mode);
+        Model m;
+        auto& p = m.d.modulePaths[0];
+        std::string message = order;
+        switch (mode) {
+            case 0:
+                p.pulseLimits = static_cast<s::ModulePathPulseLimits>(9);
+                message = "invalid module-path pulse limits";
+                break;
+            case 1:
+                p.pulseReject = 60;
+                p.pulseError = 40;
+                break;
+            case 2: p.pulseError = 101; break;
+            case 3:
+                p.pulseLimits = s::ModulePathPulseLimits::Ticks;
+                p.pulseReject = 5;
+                p.pulseError = 2;
+                break;
+            // A path declared twice is two rows to one bit (O12): they share
+            // its style and its showcancelled setting (O15).
+            case 4:
+                m.d.modulePaths.push_back(p);
+                m.d.modulePaths.back().showCancelled = true;
+                message = "module paths to one destination bit disagree on its pulse style or "
+                          "showcancelled setting";
+                break;
+            case 5:
+                m.d.modulePaths.push_back(p);
+                m.d.modulePaths.back().onDetect = true;
+                message = "module paths to one destination bit disagree on its pulse style or "
+                          "showcancelled setting";
+                break;
+            default: FAIL() << "unknown malformed limits";
+        }
+        EXPECT_TRUE(hasError(m.d, message));
+        EXPECT_FALSE(s::verifyDesign(std::move(m.d)).verified.has_value());
+    }
+    // Tick limits may pass 100, and rows declared twice that agree verify.
+    Model m;
+    m.d.modulePaths[0].pulseLimits = s::ModulePathPulseLimits::Ticks;
+    m.d.modulePaths[0].pulseReject = m.d.modulePaths[0].pulseError = 1000;
+    m.d.modulePaths.push_back(m.d.modulePaths[0]);
+    for (const auto& error : s::verify(m.d))
+        ADD_FAILURE() << error.where << ": " << error.message;
+}
 void withCondition(Model& model, unsigned logic = 1) {
     auto& d = model.d;
     d.constants.push_back({s::u4(1), {logic & 1U}, {logic >> 1}});

@@ -238,9 +238,12 @@ locate the responsible stage.
 | --- | --- | --- |
 | `--bounds-check=off\|warn` | `off` | Instrument invalid packed selections and fixed unpacked-array indices |
 | `--cond-x=off\|warn\|error` | `off` | Instrument X/Z in runtime `if` / `?:` conditions and `case` selectors |
-| `--report-pulses` | Off | Report pending transitions removed by inertial delays as positioned notes |
+| `--report-pulses` | Off | Report pending transitions removed by inertial delays, and each pulse that a module path output rejects, cancels, filters to x or shows as x, as positioned notes |
 | `--timing-checks=on\|off` | `on` | `off` runs without timing checks: none is evaluated, no notifier is written, and the delayed signals of `$setuphold` and `$recrem` follow their originals. `on` evaluates the checks and reports each violation ([P6 M3](notes/p6-timing-checks-execution.md)). See [CLI section 2.2](spec/CLI.md) |
 | `--negative-timing-checks=on\|off` | `off` | `on` gives the negative limits of `$setuphold` and `$recrem` their delayed signals: each bit of their terminals is delayed by the least amount that the negative limits need, and the checks run on the delayed signals ([P6 M4](notes/p6-negative-limits-execution.md)). `off` uses negative limits as 0, with a warning that names this option. `--timing-checks=off` wins. See [CLI section 2.2](spec/CLI.md) |
+| `--pulse-reject=<percent>`, `--pulse-error=<percent>` | `100`, `100` | The reject and error limits of each module path transition delay without a `PATHPULSE$`, as percentages of the delay: a narrower pulse is removed, or filtered to x. An error percentage below the reject percentage is an error ([P6 M2](notes/p6-pulse-control-execution.md)). See [CLI section 2.2](spec/CLI.md) |
+| `--pulse-style=on-event\|on-detect` | The declarations | Every module path output filters pulses to x in this style, over its `pulsestyle_onevent` and `pulsestyle_ondetect` declarations. See [CLI section 2.2](spec/CLI.md) |
+| `--show-cancelled=on\|off` | The declarations | Every module path output shows negative pulses as x, or cancels them, over its `showcancelled` and `noshowcancelled` declarations. See [CLI section 2.2](spec/CLI.md) |
 | `--timing-violations=warn\|fail` | `warn` | Report each timing violation as a warning, or with `fail` as an error that makes an otherwise successful run end with exit code 1. See [CLI section 2.2](spec/CLI.md) |
 | `-sv_root directory`, `-sv_lib stem`, `-sv_liblist file` | Current directory, no libraries | Load DPI-C shared libraries for simulation. Use extensionless library names. Bootstrap lists take precedence over direct entries. See [CLI section 2.2](spec/CLI.md#dpi-c-shared-libraries). |
 | `--vpi=<file>` | Off | Load explicit shared-library paths in order; repeatable. See the [first subset](notes/vpi-execution.md) |
@@ -459,8 +462,10 @@ them off. Their delayed signals are copies of their originals (31.9.4), unless
 `--negative-timing-checks=on` gives negative limits of `$setuphold` and `$recrem` their
 delays (31.9, [P6 M4](notes/p6-negative-limits-execution.md)). Module paths of every form run ([P6 M1](notes/p6-module-paths-execution.md)):
 vector and select terminals, `inout`, interface-port and variable destinations, any drivers
-inside the cell, and paths declared twice; so do delays declared on nets (28.16). Passive
-paths, explicit pulse controls and SDF remain work. The dense 33-input UDP probe passes with [slang `e81bcd25`](notes/slang-e81bcd25-update.md).
+inside the cell, and paths declared twice; so do delays declared on nets (28.16). Pulse
+control runs at module path outputs: `PATHPULSE$`, the pulse styles, `showcancelled` and
+the options above (30.7, [P6 M2](notes/p6-pulse-control-execution.md)). Passive paths and
+SDF remain work. The dense 33-input UDP probe passes with [slang `e81bcd25`](notes/slang-e81bcd25-update.md).
 
 ## System tasks, functions and methods
 

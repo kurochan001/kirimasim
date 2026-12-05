@@ -5,8 +5,12 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <map>
 #include <optional>
+#include <set>
+#include <string>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "kirimasim/sir/module_path.h"
@@ -223,10 +227,143 @@ Lowerer::SpecifyTerminal Lowerer::specifyTerminal(const ast::Expression& expr,
     return {&net, sir::SlotRange{slot, 0, 1, lsb, bits}, declaration, viaPort};
 }
 
+std::uint64_t Lowerer::pulseLimitTicks(const slang::ConstantValue& value,
+                                       slang::SourceLocation at) {
+    std::optional<std::uint64_t> ticks;
+    if (value.isInteger()) {
+        const auto& v = value.integer();
+        if (v.hasUnknown() || (v.isSigned() && v.isNegative())) return 0;
+        if (v.getActiveBits() <= 64)
+            ticks = sir::delayTicks(v.as<std::uint64_t>().value_or(0), timeScale(), precision());
+    } else if (value.isReal() || value.isShortReal()) {
+        const double r = value.isReal() ? double(value.real()) : double(value.shortReal());
+        // NaN and the infinities are x (VALUE_SEMANTICS.md 7.4).
+        if (std::isnan(r) || std::isinf(r) || r < 0) return 0;
+        ticks = sir::delayTicksReal(r, timeScale(), precision());
+    } else {
+        unsupported(at, "PATHPULSE$ limit of this type");
+    }
+    if (!ticks) unsupported(at, "PATHPULSE$ limit past the largest time");
+    return *ticks;
+}
+
+Lowerer::PulseControls
+Lowerer::pulseControls(std::span<const ast::SpecifyBlockSymbol* const> blocks) {
+    PulseControls out;
+    // The outputs of the path declarations so far, and the first input and
+    // first output of each declaration (30.7.1, 30.7.4).
+    std::set<const ast::Symbol*> pathOutputs;
+    std::set<std::pair<const ast::Symbol*, const ast::Symbol*>> firstPairs;
+    std::vector<std::pair<std::pair<const ast::Symbol*, const ast::Symbol*>, slang::SourceLocation>>
+        named;
+    for (const auto* block : blocks)
+        for (const auto& member : block->members()) {
+            if (member.kind == ast::SymbolKind::TimingPath) {
+                const auto& path = member.as<ast::TimingPathSymbol>();
+                const auto inputs = path.getInputs();
+                const auto outputs = path.getOutputs();
+                for (const auto* expr : outputs)
+                    if (const auto* symbol = expr->getSymbolReference()) pathOutputs.insert(symbol);
+                if (!inputs.empty() && !outputs.empty())
+                    firstPairs.emplace(inputs.front()->getSymbolReference(),
+                                       outputs.front()->getSymbolReference());
+                continue;
+            }
+            if (member.kind == ast::SymbolKind::Specparam) {
+                const auto& param = member.as<ast::SpecparamSymbol>();
+                if (!param.isPathPulse) continue;
+                try {
+                    const auto reject =
+                        pulseLimitTicks(param.getPulseRejectLimit(), param.location);
+                    const auto error = pulseLimitTicks(param.getPulseErrorLimit(), param.location);
+                    if (error < reject)
+                        declarationError(param.location,
+                                         "PATHPULSE$ with an error limit below its reject limit "
+                                         "(IEEE 1800-2023 30.7)");
+                    // The specparams of all specify blocks share the
+                    // module's scope, where slang reports a second one of a
+                    // name: each of these is declared once.
+                    if (param.name == "PATHPULSE$") {
+                        out.module = {reject, error};
+                        continue;
+                    }
+                    const auto* source = param.getPathSource();
+                    const auto* destination = param.getPathDest();
+                    if (source == nullptr || destination == nullptr) continue;  // slang reports it
+                    out.paths.insert_or_assign({source, destination}, std::pair{reject, error});
+                    named.push_back({{source, destination}, param.location});
+                } catch (const Unsupported&) {
+                    continue;  // Reported at its place.
+                }
+                continue;
+            }
+            if (member.kind != ast::SymbolKind::PulseStyle) continue;
+            const auto& style = member.as<ast::PulseStyleSymbol>();
+            const auto kind = style.pulseStyleKind;
+            const bool cancelled = kind == ast::PulseStyleKind::ShowCancelled ||
+                                   kind == ast::PulseStyleKind::NoShowCancelled;
+            const bool on =
+                kind == ast::PulseStyleKind::OnDetect || kind == ast::PulseStyleKind::ShowCancelled;
+            const std::string keyword =
+                kind == ast::PulseStyleKind::OnEvent         ? "pulsestyle_onevent"
+                : kind == ast::PulseStyleKind::OnDetect      ? "pulsestyle_ondetect"
+                : kind == ast::PulseStyleKind::ShowCancelled ? "showcancelled"
+                                                             : "noshowcancelled";
+            auto& declared = cancelled ? out.showCancelled : out.onDetect;
+            for (const auto* terminal : style.getTerminals())
+                try {
+                    // 30.7.4.1, 30.7.4.2: an output may not appear in these
+                    // declarations after a module path declaration names
+                    // it. slang warns (invalid-pulsestyle); the standard
+                    // calls it an error.
+                    const auto* symbol = terminal->getSymbolReference();
+                    if (symbol != nullptr && pathOutputs.contains(symbol))
+                        declarationError(terminal->sourceRange.start(),
+                                         keyword +
+                                             " of an output after a module path declaration to "
+                                             "it (IEEE 1800-2023 30.7.4)");
+                    const bool variable =
+                        symbol != nullptr && symbol->kind == ast::SymbolKind::Variable;
+                    const auto found =
+                        specifyTerminal(*terminal, "pulse style output", true, variable);
+                    bool again = false;
+                    for (std::uint32_t k = 0; k < found.bits.width; ++k)
+                        again =
+                            !declared.insert_or_assign({found.bits.slot, found.bits.lsb + k}, on)
+                                 .second ||
+                            again;
+                    if (again)
+                        warning(terminal->sourceRange.start(),
+                                std::string("a second ") +
+                                    (cancelled ? "showcancelled" : "pulse style") +
+                                    " declaration for this output; this one applies "
+                                    "[kirima-pulse-style-redeclared]");
+                } catch (const Unsupported&) {
+                    continue;  // Reported at its place.
+                }
+        }
+    for (const auto& [key, at] : named)
+        if (!firstPairs.contains(key))
+            warning(at, "PATHPULSE$ names no module path declaration by its first input and first "
+                        "output; ignored (IEEE 1800-2023 30.7.1) [kirima-pathpulse-ignored]");
+    return out;
+}
+
 void Lowerer::prepareModulePaths() {
     const auto savedInstance = instance_;
     const auto savedScale = b_.scale;
     const auto savedEval = evalSymbol_;
+    // P6 M2: the pulse controls of each instance, from all of its blocks.
+    std::map<sir::InstanceId, std::vector<const ast::SpecifyBlockSymbol*>> blocksOf;
+    for (const auto& [block, instance] : specifyBlocks_)
+        blocksOf[instance].push_back(block);
+    std::map<sir::InstanceId, PulseControls> controlsOf;
+    for (const auto& [instance, blocks] : blocksOf) {
+        instance_ = instance;
+        b_.scale = timeScaleOf(instanceSyms_[instance.index()]->as<ast::InstanceSymbol>().body);
+        evalSymbol_ = blocks.front();
+        controlsOf.emplace(instance, pulseControls(blocks));
+    }
     // The checks of each instance, in the order of its first specify block:
     // the delays of negative timing checks belong to the instance (31.9.1).
     std::vector<std::vector<PendingTimingCheck>> checks;
@@ -237,9 +374,9 @@ void Lowerer::prepareModulePaths() {
         b_.scale = timeScaleOf(cell.body);
         evalSymbol_ = block;
         for (const auto& member : block->members()) {
-            if (member.kind == ast::SymbolKind::Specparam &&
-                !member.as<ast::SpecparamSymbol>().isPathPulse &&
-                !member.name.starts_with("PATHPULSE$"))
+            // Specparams and pulse styles: pulseControls.
+            if (member.kind == ast::SymbolKind::Specparam ||
+                member.kind == ast::SymbolKind::PulseStyle)
                 continue;
             if (member.kind == ast::SymbolKind::SystemTimingCheck) {
                 // With --timing-checks=off no check is evaluated and no
@@ -259,7 +396,7 @@ void Lowerer::prepareModulePaths() {
                 continue;
             }
             if (member.kind != ast::SymbolKind::TimingPath) {
-                report(member.location, "specify pulse control");
+                report(member.location, "specify block item of this kind");
                 continue;
             }
             const auto& path = member.as<ast::TimingPathSymbol>();
@@ -390,8 +527,43 @@ void Lowerer::prepareModulePaths() {
                 const auto evaluator = condition != nullptr
                                            ? modulePathCondition(*condition, path.location)
                                            : sir::SubroutineId{sir::kNone};
+                // P6 M2 (30.7.1, 30.7.2, O15): the PATHPULSE$ that names
+                // this declaration by its first input and first output, then
+                // the module's, then the options' percentages.
+                const auto& controls = controlsOf.at(instance);
+                auto limits = controls.module;
+                if (const auto named =
+                        controls.paths.find({path.getInputs().front()->getSymbolReference(),
+                                             path.getOutputs().front()->getSymbolReference()});
+                    named != controls.paths.end())
+                    limits = named->second;
+                // The style and showcancelled setting of each destination,
+                // alike on all of its bits; the options override them.
+                const auto flag =
+                    [&](const std::map<std::pair<sir::SlotId, std::uint32_t>, bool>& declared,
+                        std::optional<bool> option, const sir::SlotRange& bits) {
+                        if (option) return *option;
+                        std::optional<bool> value;
+                        for (std::uint32_t k = 0; k < bits.width; ++k) {
+                            const auto at = declared.find({bits.slot, bits.lsb + k});
+                            const bool v = at != declared.end() && at->second;
+                            if (value && *value != v)
+                                unsupported(path.location,
+                                            "pulse style or showcancelled declared for part of a "
+                                            "module path destination");
+                            value = v;
+                        }
+                        return value.value_or(false);
+                    };
+                std::vector<std::pair<bool, bool>> flags;
+                flags.reserve(outputs.size());
+                for (const auto& [destination, declaration] : outputs)
+                    flags.emplace_back(
+                        flag(controls.onDetect, pulses_.onDetect, destination),
+                        flag(controls.showCancelled, pulses_.showCancelled, destination));
                 for (const auto& [source, sourceDeclaration] : inputs)
-                    for (const auto& [destination, destinationDeclaration] : outputs) {
+                    for (std::size_t o = 0; o < outputs.size(); ++o) {
+                        const auto& [destination, destinationDeclaration] = outputs[o];
                         sir::ModulePath row;
                         row.instance = instance;
                         row.source = source;
@@ -405,6 +577,16 @@ void Lowerer::prepareModulePaths() {
                         row.loc = loc(path.location);
                         row.enable = enable;
                         row.condition = evaluator;
+                        if (limits) {
+                            row.pulseLimits = sir::ModulePathPulseLimits::Ticks;
+                            row.pulseReject = limits->first;
+                            row.pulseError = limits->second;
+                        } else {
+                            row.pulseReject = pulses_.reject;
+                            row.pulseError = pulses_.error;
+                        }
+                        row.onDetect = flags[o].first;
+                        row.showCancelled = flags[o].second;
                         modulePaths_.push_back({row, &path});
                         // A variable keeps its procedural storage; its port's
                         // private net carries the strength (O12).
