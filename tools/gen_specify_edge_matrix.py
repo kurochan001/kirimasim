@@ -132,12 +132,26 @@ def two_sources(condition):
 
 
 def errors():
-    """(name, path, message): 30.4.4.4 and the form not yet supported."""
+    """(name, path, message): 30.4.4.4."""
     yield ('ifnone_with_unconditional', '(a => q) = 3;\n  ifnone (a => q) = 5;',
            'ifnone path with an unconditional simple path for the same input and output '
            '(IEEE 1800-2023 30.4.4.4)')
-    yield ('ifnone_with_unconditional_edge', '(posedge a => q) = 3;\n  ifnone (a => q) = 5;',
-           'specify ifnone path beside an unconditional edge-sensitive path')
+
+
+def unconditional_edge():
+    """P6 M1 (O12): an unconditional edge-sensitive path does not turn the
+    ifnone path off, and with no conditional path the ifnone path acts as an
+    unconditional simple path (30.4.4.4). At time 0 the cell's input goes
+    from x to 0, no posedge: only the ifnone path applies (x to 0, 5). A
+    rising a makes both apply, and 3 is the smaller (30.5.3); a falling a
+    only the ifnone path."""
+    source = ('`timescale 1ns/1ns\nmodule one(input wire a, output wire q);\n'
+              '  assign q = a;\n  specify\n  (posedge a => q) = 3;\n  ifnone (a => q) = 5;\n'
+              '  endspecify\nendmodule\n'
+              'module top; reg a = 0; wire q; one u(a, q);\n'
+              '  always @(q) if ($time > 0) $display("%0t %b", $time, q);\n'
+              '  initial begin #20 a = 1; #20 a = 0; #20 $display("done"); end\nendmodule\n')
+    return source, '5 0\n23 1\n45 0\ndone\n'
 
 
 def error_source(path):
@@ -156,6 +170,10 @@ def cases():
     for name, path, message in errors():
         yield {'name': 'edge_error_' + name, 'source': error_source(path),
                'expected_stdout': '', 'expected_exit': 2, 'diagnostic': message}
+    # Was a rejection before P6 M1; it keeps its name.
+    source, stdout = unconditional_edge()
+    yield {'name': 'edge_error_ifnone_with_unconditional_edge', 'source': source,
+           'expected_stdout': stdout}
 
 
 def main():

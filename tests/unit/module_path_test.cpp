@@ -331,7 +331,7 @@ TEST(ModulePaths, RegistrationRejectsMalformedRowsAtomicallyAndOwnsInput) {
             case 5: paths[0].source.width = 2; break;
             case 6: paths[0].origin = 1; break;
             case 7: paths[0].edge = static_cast<k::ModulePathEdge>(99); break;
-            case 8: paths.push_back(valid); break;
+            case 8: paths[0].enable = static_cast<k::ModulePathEnable>(99); break;
             default: FAIL() << "unknown invalid-row case";
         }
         EXPECT_NE(c.ctx.scheduler().configureModulePaths(paths), E::None);
@@ -684,9 +684,15 @@ TEST(ModulePathConditions, InvalidGroupsAndEvaluatorsLeaveRegistrationRetryable)
             case 4: paths[1].edge = k::ModulePathEdge::Pos; break;
             case 5: paths[1].group = 1; break;
             case 6: paths[1].condition = 0; break;
-            case 7: paths.push_back(paths[1]); break;
+            case 7: paths[1].sourceIdentity = k::kNoModulePathCondition; break;
             case 8: paths.push_back({cell.source, 0, k::ModulePathEdge::Any, delay(3)}); break;
-            case 9: paths.push_back({cell.source, 0, k::ModulePathEdge::Pos, delay(3)}); break;
+            // An unconditional simple path for the same terminals as the
+            // fallback; an edge-sensitive one may stand beside it (O12).
+            case 9:
+                paths.push_back({cell.source, 0, k::ModulePathEdge::Any, delay(3)});
+                paths.back().sourceIdentity = paths[1].sourceIdentity;
+                paths.back().destinationIdentity = paths[1].destinationIdentity;
+                break;
             case 10: paths[1].source = {cell.b, 0, 0, 1}; break;
             case 11: paths[0].enable = static_cast<k::ModulePathEnable>(99); break;
             case 12: paths[0].enable = k::ModulePathEnable::Always; break;

@@ -172,7 +172,9 @@ TEST(ModulePathSir, MalformedOwnershipAndBindingsFailBeforeAllocatingRuntimeSlot
             // enumeration is not.
             case 13: p.edge = static_cast<s::Edge>(4); break;
             case 14: p.loc = {}; break;
-            case 15: m.d.modulePaths.push_back(p); break;
+            // A path declared twice is two paths (O12); a connection
+            // outside the enumeration is malformed.
+            case 15: p.connection = static_cast<s::ModulePathConnection>(9); break;
             case 16: m.d.strengthOrigins.push_back(m.d.strengthOrigins[0]); break;
             case 17: m.d.strengthEdges.push_back({0, 0, s::StrengthEdgeKind::Identity}); break;
             case 18: m.d.processes[1].writes = {{s::SlotId{0}}}; break;
@@ -284,7 +286,7 @@ TEST(ModulePathSirConditions, MalformedEvaluatorAndGroupMetadataFailsBeforeRunti
             case 14: d.modulePaths[1].edge = s::Edge::Pos; break;
             case 15: d.modulePaths[1].group = 18; break;
             case 16: d.modulePaths[1].condition = s::SubroutineId{0}; break;
-            case 17: d.modulePaths.push_back(d.modulePaths[1]); break;
+            case 17: d.modulePaths[1].sourceDeclaration = s::kNone; break;
             case 18: {
                 auto unconditional = path;
                 unconditional.enable = s::ModulePathEnable::Always;
