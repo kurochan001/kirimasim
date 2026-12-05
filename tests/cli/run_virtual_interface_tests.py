@@ -31,14 +31,20 @@ def main():
                 ("null", f"""module top; link a(); virtual link v;
                   initial begin {bits} tmp; tmp=v.d; $display("unreachable"); end endmodule""",
                  1, "null virtual interface"),
+                # Updates through a handle and handles in class properties
+                # (P5.4 slice 1; SIR_SPEC 3.2.3).
                 ("nba", """module top; link a(); virtual link v;
-                  initial begin v=a; v.d<='1; end endmodule""", 2, "deferred update"),
+                  initial begin v=a; v.d<='1; #1 if (a.d!=='1) $fatal;
+                    $display("ok"); end endmodule""", 0, ""),
                 ("property", """module top; link a(); class holder; virtual link v; endclass
-                  holder h; initial h=new; endmodule""", 2, "virtual interface class property"),
+                  holder h; initial begin h=new; h.v=a; h.v.d='1; if (a.d!=='1) $fatal;
+                    $display("ok"); end endmodule""", 0, ""),
                 ("delayed_target", """module top; link a(); virtual link v;
-                  initial begin v=a; v.d = #1 '1; end endmodule""", 2, "deferred update"),
+                  initial begin v=a; v.d = #1 '1; if ($time!=1 || a.d!=='1) $fatal;
+                    $display("ok"); end endmodule""", 0, ""),
                 ("delayed_concat", """module top; link a(); virtual link v; bit b;
-                  initial begin v=a; {b, v.d[0]} = #1 3; end endmodule""", 2, "deferred update"),
+                  initial begin v=a; a.d='0; {b, v.d[0]} = #1 3;
+                    if (b!==1 || a.d[0]!==1) $fatal; $display("ok"); end endmodule""", 0, ""),
                 ("delayed_read", f"""module top; link a(); virtual link v; {bits} result;
                   initial begin v=a; #1 v.d='1; result = #1 v.d;
                     if(result!=='1) $fatal; $display("ok"); end endmodule""", 0, ""),
