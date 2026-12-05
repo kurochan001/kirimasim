@@ -1148,6 +1148,8 @@ An uppercase direction `I`, `O` or `M` in a DPI signature denotes an input, outp
 
 Reflected value parameters carry the identifier of their elaborated constant and a localparam flag in their named foreign object row. They have neither a storage slot nor a scope kind. Older format-1 rows that omit the two fields retain their original meaning.
 
+A named foreign object row of a variable, and a foreign argument row, may carry the declared type of the variable as one of `logic`, `bit`, `byte`, `shortint`, `int`, `longint`, `integer`, `time`, `real`, `shortreal` and `enum` (VPI_SPEC, "Objects and iteration"). The text form writes it as `var <type>` after the shape. The verifier checks that `real` and `shortreal` go with a real slot type and the others with an integral one, and that `byte`, `shortint`, `int`, `longint`, `integer` and `time` have widths of 8, 16, 32, 64, 32 and 64. A row without the field keeps its original meaning.
+
 The first character `T` in a `$dpi.call` signature denotes an imported SV task. It has no SIR result. The host consumes the C integer as disable status. The argument codes and optional declaration scope are the same as for an import function. The verifier distinguishes task and function signatures sharing a C linkage name.
 
 An externally callable subroutine records three optional fields: `dpiExport` for the C name, `dpiScope` for its declaration scope, and `dpiSignature` for the C call shape. Ordinary bodies omit all three. Bodies in different scopes that share a C name agree on the C call shape. Verification rejects duplicate (scope, C name) pairs, invalid linkage names and mismatches with the body’s parameters or result.

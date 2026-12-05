@@ -110,4 +110,40 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 
 **予定されたイベント。** 三つの遅延モードのどれかに `vpiReturnEvent` を加えると、`vpi_put_value` は予定した書き込みを指す `vpiSchedEvent` 型のハンドルを返します。遅延なし、force、release では NULL を返し、エラーではありません（38.34）。`vpi_get(vpiScheduled, event)` は書き込みが待っている間 1 で、起きたか取り除かれた後は 0 です。`vpi_put_value(event, NULL, NULL, vpiCancelEvent)` は書き込みがまだ待っていれば取り除き、待っていなくてもエラーではなく、ハンドルを解放します。その後ハンドルを使うと失敗します。取り消した書き込みが予定されたときに取り除いた書き込みは、取り除かれたままです。`vpi_release_handle` はハンドルを解放し、書き込みは予定されたまま残します。他のオブジェクトへの `vpiCancelEvent` と、`vpiSchedEvent` への他のフラグは、理由とともに失敗します。
 
-**ネットのビット。** 宣言全体が VPI の書き込みを受け付けるネットのビット選択（`vpiNetBit`）への、遅延なしまたは遅延モードでの `vpi_put_value` は、そのビットをデポジットします。その値は、ネットのドライバが変わるまでそのビットの解決された値に代わり（ネット全体のデポジットと同じく。38.34、物理ネットワークの契約）、他のビットは解決された値のままです。ビット選択の force と release は、これまでどおり理由とともに失敗します。部分選択は、スライス 3 が加えたときに同じ規則に従います。これは `vpi_handle_by_index` から得たビット選択のハンドルに当てはまります。システムタスクの引数に書いた選択は、スライス 3 が選択に独自の型を与えるまで、そのオブジェクトの型（ネットでは `vpiNet`）を持ちます。それまでネットでは読み出し専用のままで、書き込みは理由とともに失敗します（変数ではこれまでどおり書き込まれます）。
+**ネットのビット。** 宣言全体が VPI の書き込みを受け付けるネットのビット選択（`vpiNetBit`）への、遅延なしまたは遅延モードでの `vpi_put_value` は、そのビットをデポジットします。その値は、ネットのドライバが変わるまでそのビットの解決された値に代わり（ネット全体のデポジットと同じく。38.34、物理ネットワークの契約）、他のビットは解決された値のままです。ビット選択の force と release は、これまでどおり理由とともに失敗します。これは `vpi_handle_by_index` から得たビット選択のハンドルに当てはまります。システムタスクの引数に書いた選択は、そのオブジェクトの型（ネットでは `vpiNet`）を持ち、ネットでは読み出し専用で、書き込みは理由とともに失敗します（変数ではこれまでどおり書き込まれます）。部分選択と、引数に書いた選択に独自の型を与えることは、P5 の範囲外です（スライス 3）。
+
+### オブジェクトと反復（P5.6 スライス 3）
+
+*2026-12-05、P5 の推奨案に対するメンテナーの包括承認のもとで承認（[P5.6 の提案](../notes/p5-vpi-proposal.ja.md)、スライス 3）。この節と提案が異なるときは、この節に従います。*
+
+**スライス 3 の範囲。** 提案は、cocotb と UVM が届くオブジェクトをまず確かめるよう求めています。cocotb 2.1.0 の VPI 層（BSD ライセンスの GPI のソース、2026-12-05 に読んだもの）は、スコープの関係を反復してオブジェクトを見つけ、範囲を `vpiRange`、または `vpiLeftRange` と `vpiRightRange` で読み、ベクトルと配列を `vpi_handle_by_index` で添字付けし、ハンドルを 37 章と Annex M の型で分けます。ポート、部分選択、typespec は使いません。UVM は kirimasim の `uvm_hdl` ルーチン（`--uvm-dpi`）を通して設計に届き、それらは名前、サイズ、値、force、release を使います。そのためスライス 3 は、オブジェクトに型を与え、cocotb が使う範囲と反復の関係を加え、`sv_vpi_user.h` を同梱します。ポート、部分選択、`vpi_handle_by_multi_index`、文字列の変数、構造体と共用体のメンバー、typespec、インターフェースとパッケージのスコープは P5 の範囲外で、終了記録に載せます。
+
+**変数の型。** 変数は、宣言したデータ型が与える型を持ちます（37.17、Annex M）。`logic` と `reg` は `vpiLogicVar`（`vpiReg` と同じ番号）、`bit` は `vpiBitVar`、`byte` は `vpiByteVar`、`shortint` は `vpiShortIntVar`、`int` は `vpiIntVar`、`longint` は `vpiLongIntVar`、`integer` は `vpiIntegerVar`、`time` は `vpiTimeVar`、`real` と `realtime` は `vpiRealVar`、`shortreal` は `vpiShortRealVar`、列挙は `vpiEnumVar` です。packed 構造体、packed 共用体、2 次元以上の packed 配列は、メンバーと次元が反映される（P5 の範囲外）まで、格納されているベクトルの型、`vpiLogicVar`（2 状態なら `vpiBitVar`）のままです。タスクと関数の引数も同じ規則に従います。ネットはデータ型にかかわらず `vpiNet` です。`vpiScalar`、`vpiVector`、`vpiSize`、`vpiSigned` の意味は変わりません。
+
+**配列とその要素。** 変数の unpacked 配列は型 `vpiArrayVar`（`vpiRegArray` と同じ番号）を、ネットの unpacked 配列は `vpiNetArray` を持ちます（36.12.1、C.4.3）。`vpiMemory` は関係としてだけ残ります。`vpi_handle_by_index` や反復から得た要素は、要素型の変数の型（上記）か `vpiNet` を持ちます。`vpiMemoryWord` は関係としてだけ残ります。
+
+**範囲。** `vpi_iterate(vpiRange, object)` は、ベクトルの packed 次元の範囲、または配列の unpacked 次元の範囲を左から、型 `vpiRange` のオブジェクトとして返します。`vpi_handle(vpiLeftRange, range)` と `vpi_handle(vpiRightRange, range)` はその境界を定数として、`vpi_get(vpiSize, range)` は添字の数を返します。スカラーには範囲がなく、呼び出しはエラーなしに NULL を返します。オブジェクト自身への `vpiLeftRange` と `vpiRightRange` の意味は変わりません。
+
+**反復。** `vpi_iterate(relation, parent)` は、親の種類と関係の組を一つの表で引き、その行が示すオブジェクトを反映の行の順に返します。表にない組は理由とともに失敗し、表にあって返すものがない組はエラーなしに NULL を返します。スコープとは、モジュールのインスタンス、generate スコープ、名前付きの `begin` と `fork` のブロック、タスク、関数のことです。表は次のとおりです。
+
+| 親 | 関係 | 返すもの |
+| --- | --- | --- |
+| NULL | `vpiModule`、`vpiInstance` | 最上位のインスタンス |
+| スコープ | `vpiModule`、`vpiGenScope`、`vpiNamedBegin`、`vpiNamedFork`、`vpiTask`、`vpiFunction` | 直下にあるその型のスコープ |
+| スコープ | `vpiInternalScope` | 直下にあるすべてのスコープ |
+| スコープ | `vpiNet` | 配列でないネット |
+| スコープ | `vpiNetArray` | ネットの配列 |
+| スコープ | `vpiReg` | 型が `vpiLogicVar` で配列でない変数 |
+| スコープ | 上記の他の変数の型の一つ | その型で配列でない変数 |
+| スコープ | `vpiRegArray`（`vpiArrayVar`） | 変数の配列 |
+| スコープ | `vpiMemory` | unpacked 次元が一つで、要素の型が `vpiLogicVar` の変数の配列（37.20） |
+| スコープ | `vpiVariables` | すべての変数と変数の配列 |
+| スコープ | `vpiParameter` | パラメータ |
+| ベクトルのネットか変数 | `vpiBit` | 左の境界から順のビット。型は `vpiNetBit` か `vpiVarBit`（`vpiRegBit` と同じ番号） |
+| ベクトルか配列 | `vpiRange` | その範囲（上記） |
+| unpacked 次元が一つの配列 | `vpiMemoryWord`。変数の配列では `vpiReg`、ネットの配列では `vpiNet` も | 左の境界から順の要素 |
+| システムタスク・関数の呼び出し | `vpiArgument` | その引数 |
+
+**`sv_vpi_user.h`。** kirimasim は `vpi_user.h` の隣に `sv_vpi_user.h` を同梱します。これは `vpi_user.h` を取り込み、上記の型（`vpiLongIntVar`、`vpiShortIntVar`、`vpiIntVar`、`vpiShortRealVar`、`vpiByteVar`、`vpiEnumVar`、`vpiBitVar`、`vpiLogicVar`、`vpiArrayVar`、`vpiVarBit`）の Annex M の番号を、新たに書き起こして定義し、コンパイル時に規格の番号と照合します。`vpi_user.h` には、Annex K の番号で `vpiTimeVar`、`vpiNetArray`、`vpiRange`、`vpiRegArray`、`vpiBit`、`vpiInternalScope` を加えます。kirimasim が実装しない Annex M の名前は、`vpi_user.h` と同じく定義しません。
+
+**SIR。** 名前を持つ foreign object 行と foreign argument 行に、変数の宣言した型を表す省略可能なフィールドを加えます（SIR_SPEC）。それを持たない行は、従来の形式 1 の行と同じく、従来の意味（`integer` の行は `vpiIntegerVar`、それ以外は `vpiLogicVar`）を保ちます。

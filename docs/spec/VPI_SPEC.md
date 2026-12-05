@@ -123,4 +123,40 @@ With VPI reflection enabled, a module or generate scope exposes its directly dec
 
 **Scheduled events.** With `vpiReturnEvent` added to one of the three delay modes, `vpi_put_value` returns a handle of type `vpiSchedEvent` for the write it scheduled; with no delay, force or release it returns NULL and is not an error (38.34). `vpi_get(vpiScheduled, event)` is 1 while the write is pending and 0 once it has happened or been removed. `vpi_put_value(event, NULL, NULL, vpiCancelEvent)` removes the write if it is still pending, is not an error if it is not, and frees the handle; later use of the handle fails. Writes that the cancelled one removed when it was scheduled stay removed. `vpi_release_handle` frees the handle and leaves the write scheduled. `vpiCancelEvent` on any other object, and any other flag on a `vpiSchedEvent`, fail with a reason.
 
-**Bits of a net.** `vpi_put_value` with no delay or a delay mode on a bit-select (`vpiNetBit`) of a net whose whole declaration accepts VPI writes deposits that bit: its value replaces the resolved value of that bit until a driver of the net changes, as a whole-net deposit does (38.34; the physical-network contract), and the other bits keep their resolved values. Force and release of a bit-select fail with a reason, as before. Part-selects follow the same rule once slice 3 adds them. This applies to a bit-select handle from `vpi_handle_by_index`. A select written as an argument of a system task still has the type of its object, `vpiNet` for a net, until slice 3 gives selects their own types; for a net it stays read-only until then, and writing it fails with a reason (for a variable it is written, as before).
+**Bits of a net.** `vpi_put_value` with no delay or a delay mode on a bit-select (`vpiNetBit`) of a net whose whole declaration accepts VPI writes deposits that bit: its value replaces the resolved value of that bit until a driver of the net changes, as a whole-net deposit does (38.34; the physical-network contract), and the other bits keep their resolved values. Force and release of a bit-select fail with a reason, as before. This applies to a bit-select handle from `vpi_handle_by_index`. A select written as an argument of a system task has the type of its object, `vpiNet` for a net, and for a net it is read-only: writing it fails with a reason (for a variable it is written, as before). Part-selects, and selects of their own type as arguments, are outside P5 (slice 3).
+
+### Objects and iteration (P5.6 slice 3)
+
+*Approved 2026-12-05 under the maintainer's standing approval of recommended options for P5 ([P5.6 proposal](../notes/p5-vpi-proposal.md), slice 3). Where this section and the proposal differ, this section holds.*
+
+**What slice 3 covers.** The proposal asks first which objects cocotb and UVM reach. The VPI layer of cocotb 2.1.0 (its GPI sources, BSD-licensed, read on 2026-12-05) finds objects by iterating the relations of a scope, reads ranges through `vpiRange` or through `vpiLeftRange` and `vpiRightRange`, indexes vectors and arrays with `vpi_handle_by_index`, and sorts handles by the types of clause 37 and Annex M; it uses no port, part-select or typespec. UVM reaches the design through kirimasim's `uvm_hdl` routines (`--uvm-dpi`), which use names, sizes, values, force and release. Slice 3 therefore gives objects their types, adds the ranges and the iteration relations that cocotb uses, and ships `sv_vpi_user.h`. Ports, part-selects, `vpi_handle_by_multi_index`, string variables, the members of structures and unions, typespecs, and interface and package scopes are outside P5 and are listed in the exit record.
+
+**Types of variables.** A variable has the type that its declared data type gives (37.17, Annex M): `logic` and `reg` give `vpiLogicVar` (the number of `vpiReg`), `bit` `vpiBitVar`, `byte` `vpiByteVar`, `shortint` `vpiShortIntVar`, `int` `vpiIntVar`, `longint` `vpiLongIntVar`, `integer` `vpiIntegerVar`, `time` `vpiTimeVar`, `real` and `realtime` `vpiRealVar`, `shortreal` `vpiShortRealVar`, and an enumeration `vpiEnumVar`. A packed structure, a packed union and a packed array of more than one dimension keep the type of the vector they are stored as, `vpiLogicVar` or, when two-state, `vpiBitVar`, until their members and dimensions are reflected (outside P5). The argument of a task or a function follows the same rule. A net is `vpiNet` whatever its data type. `vpiScalar`, `vpiVector`, `vpiSize` and `vpiSigned` keep their meaning.
+
+**Arrays and their elements.** An unpacked array of variables has the type `vpiArrayVar` (the number of `vpiRegArray`), and one of nets `vpiNetArray` (36.12.1, C.4.3); `vpiMemory` stays only as a relation. An element from `vpi_handle_by_index` or from an iteration has the type of a variable of the element type, as above, or `vpiNet`; `vpiMemoryWord` stays only as a relation.
+
+**Ranges.** `vpi_iterate(vpiRange, object)` gives the range of the packed dimension of a vector, or the ranges of the unpacked dimensions of an array from the leftmost, as objects of type `vpiRange`. `vpi_handle(vpiLeftRange, range)` and `vpi_handle(vpiRightRange, range)` give its bounds as constants, and `vpi_get(vpiSize, range)` its number of indices. A scalar has no range: the call returns NULL without an error. `vpiLeftRange` and `vpiRightRange` on the object itself keep their meaning.
+
+**Iteration.** `vpi_iterate(relation, parent)` looks the pair of the parent's class and the relation up in one table, and gives the objects that the row names, in the order of their reflection rows. A pair that is not in the table fails with a reason; a pair in it with nothing to give returns NULL without an error. A scope is a module instance, a generate scope, a named `begin` or `fork` block, a task or a function. The table:
+
+| Parent | Relation | Gives |
+| --- | --- | --- |
+| NULL | `vpiModule`, `vpiInstance` | The top-level instances |
+| A scope | `vpiModule`, `vpiGenScope`, `vpiNamedBegin`, `vpiNamedFork`, `vpiTask`, `vpiFunction` | The scopes of that type directly inside it |
+| A scope | `vpiInternalScope` | Every scope directly inside it |
+| A scope | `vpiNet` | Its nets that are not arrays |
+| A scope | `vpiNetArray` | Its net arrays |
+| A scope | `vpiReg` | Its variables of type `vpiLogicVar` that are not arrays |
+| A scope | One of the other types of variables above | Its variables of that type that are not arrays |
+| A scope | `vpiRegArray` (`vpiArrayVar`) | Its variable arrays |
+| A scope | `vpiMemory` | Its variable arrays of one unpacked dimension whose elements are of type `vpiLogicVar` (37.20) |
+| A scope | `vpiVariables` | All its variables and variable arrays |
+| A scope | `vpiParameter` | Its parameters |
+| A vector net or variable | `vpiBit` | Its bits from the left bound, of type `vpiNetBit` or `vpiVarBit` (the number of `vpiRegBit`) |
+| A vector or an array | `vpiRange` | Its ranges, as above |
+| An array of one unpacked dimension | `vpiMemoryWord`; also `vpiReg` for a variable array and `vpiNet` for a net array | Its elements from the left bound |
+| A call of a system task or function | `vpiArgument` | Its arguments |
+
+**`sv_vpi_user.h`.** kirimasim ships `sv_vpi_user.h` beside `vpi_user.h`. It includes `vpi_user.h` and defines the numbers of Annex M for the types above (`vpiLongIntVar`, `vpiShortIntVar`, `vpiIntVar`, `vpiShortRealVar`, `vpiByteVar`, `vpiEnumVar`, `vpiBitVar`, `vpiLogicVar`, `vpiArrayVar` and `vpiVarBit`), written anew and checked at compile time against the numbers of the standard. `vpi_user.h` gains `vpiTimeVar`, `vpiNetArray`, `vpiRange`, `vpiRegArray`, `vpiBit` and `vpiInternalScope` with the numbers of Annex K. Names of Annex M that kirimasim does not implement are not defined, as for `vpi_user.h`.
+
+**SIR.** The named foreign object rows and the foreign argument rows gain an optional field for the declared type of a variable (SIR_SPEC). A row without it keeps its meaning, `vpiIntegerVar` for an `integer` row and `vpiLogicVar` otherwise, as older format-1 rows do.
