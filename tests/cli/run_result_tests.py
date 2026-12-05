@@ -129,7 +129,7 @@ def matrix(exe, root):
             d, _ = result(*flags, mode, 'top.sv')
             assert d['stage'] == stage and 'end' not in d and 'reports' not in d, d
         for body, stage, kind in [("initial = ;", "elaboration", "input"),
-                                  ("trireg n; assign n = 1;", "lowering", "unsupported")]:
+                                  ("interconnect n;", "lowering", "unsupported")]:
             design(body)
             d, _ = result(*flags, 'top.sv', code=2)
             assert d['stage'] == stage and d['diagnostics']['errors'] > 0, d
