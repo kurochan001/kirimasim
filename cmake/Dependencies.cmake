@@ -16,11 +16,6 @@
 include(FetchContent)
 
 option(KIRIMASIM_WITH_Z3 "Build solver_adapter with Z3 (P5.3)" ON)
-if(APPLE AND KIRIMASIM_WITH_Z3)
-    # Z3's static destructors can allocate Darwin TLS after mimalloc has
-    # shut down its process-wide malloc zone. Leave system malloc in place.
-    set(MI_OVERRIDE OFF)
-endif()
 
 # Where slang comes from (approved 2026-12-02, docs/notes/slang-fork-proposal.md):
 # upstream, or the fork kurochan001/slang while bug-fix patches wait for

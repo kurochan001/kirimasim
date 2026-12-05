@@ -1320,6 +1320,10 @@ int main(int argc, char** argv) try {
         return report.finish(kExitInputError, options.original, options.seed);
     }
     pthread_join(thread, nullptr);
+#if KIRIMASIM_WITH_Z3
+    // The run's Solver and every problem ended with the thread.
+    kirimasim::solver_adapter::releaseProcessMemory();
+#endif
     return report.finish(job.code, options.original, options.seed,
                          job.context ? &*job.context : nullptr);
 } catch (const std::bad_alloc&) {

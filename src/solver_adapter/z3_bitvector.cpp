@@ -256,4 +256,10 @@ std::unique_ptr<Solver> makeSolver(const Limits& limits) {
     return std::make_unique<Z3Solver>(limits);
 }
 
+// Z3 frees the tables it keeps for the process (its memory finalizers).
+// Freeing them touches a thread-local counter; in Z3's static destructors
+// that first touch makes Darwin allocate thread-local storage after
+// mimalloc, which replaces malloc there, has ended.
+void releaseProcessMemory() { Z3_finalize_memory(); }
+
 }  // namespace kirimasim::solver_adapter

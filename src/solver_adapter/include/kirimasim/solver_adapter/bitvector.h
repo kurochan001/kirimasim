@@ -114,4 +114,11 @@ std::unique_ptr<BitVectorProblem> makeProblem(const Limits& limits);
 /// A Solver whose problems are makeProblem's with these limits.
 std::unique_ptr<Solver> makeSolver(const Limits& limits);
 
+/// Gives back the memory the solver keeps for the whole process. Call it
+/// once, when no problem or Solver is alive and none will be made again,
+/// before the process ends: the solver then frees its tables while the
+/// allocator still runs, not in its static destructors after the allocator
+/// that replaces malloc has ended.
+void releaseProcessMemory();
+
 }  // namespace kirimasim::solver_adapter

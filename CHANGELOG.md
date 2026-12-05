@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A call of an interface's task or function through a virtual interface ran against a copy of the interface that nothing drove, so it returned a wrong value or waited forever; it now goes to the instance the handle holds (25.9).
+- macOS builds with Z3 (the default) replaced malloc with the system's since 0.4.1, which made RTL runs that allocate much up to about twice as slow as 0.4.0 (`wide_arith` of the fixed 25 took 2.08 times as long). mimalloc replaces malloc again, and kirimasim frees Z3's process-wide memory when the run ends, before mimalloc does, which is what the change avoided.
 
 ## [0.4.1] - 2026-12-04
 
