@@ -44,16 +44,16 @@ def skips_test(kirimasim: str, tmp: Path) -> None:
     is judged now"): an unsupported test skips only when listed, and a
     listed test that passes fails."""
     run = [sys.executable, str(TOOLS / "run_suite_test.py"), "--kirimasim", kirimasim]
-    # Input-only clocking now runs. Keep an independently unsupported output
+    # Clocking outputs now run. Keep an independently unsupported edge skew
     # fixture so these controls still test skip handling, with unchanged codes.
     unsupported_dir = tmp / "unsupported_clocking"
     unsupported_dir.mkdir()
     unsupported = unsupported_dir / "unsupported_clocking"
     unsupported.with_suffix(".sv").write_text(
-        "/*\n:name: unsupported_clocking\n:description: unsupported output clockvar\n"
+        "/*\n:name: unsupported_clocking\n:description: unsupported edge clocking skew\n"
         ":tags: clocking\n:type: simulation\n:lrm: 1800-2023 14.4\n:oracle: spec\n:spec_check: ai\n"
         ":fourstate: no\n:nondeterministic: no\n:expected_stdout: unused\n*/\n"
-        "module top; bit clk; int d; clocking cb @(posedge clk); output d; "
+        "module top; bit clk; int d; clocking cb @(posedge clk); input posedge d; "
         "endclocking endmodule\n", encoding="utf-8")
     for name, test, listed, code in [
         ("unsupported_listed", None, True, 77),

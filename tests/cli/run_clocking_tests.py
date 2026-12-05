@@ -44,10 +44,6 @@ def main():
     parser.add_argument("--kirimasim", required=True, type=Path)
     args = parser.parse_args()
     cases = [
-        ("default input #0; input d;", "clocking input skew other than #1step"),
-        ("input #2 d;", "clocking input skew other than #1step"),
-        ("output d;", "output or inout clocking variable"),
-        ("inout d;", "output or inout clocking variable"),
         ("input selected = data[index];", "clocking source without static packed storage"),
         ("input selected = d + 1;", "clocking source without static packed storage"),
         ("input selected = {data[1],data[3]};", "noncontiguous clocking source"),
