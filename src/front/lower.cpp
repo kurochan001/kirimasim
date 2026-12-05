@@ -1876,23 +1876,17 @@ void Lowerer::aliasNets(const ast::NetAliasSymbol& alias) {
     const slang::SourceLocation sl = alias.location;
     const std::span<const ast::Expression* const> refs = alias.getNetReferences();
     std::vector<const ast::NetSymbol*> named;
-    for (const ast::Expression* e : refs) {
-        named.clear();
-        aliasMemberNets(*e, named);
-        // Nets joined both ways, as by a switch: P6 M5 step 5 (O16).
-        if (std::ranges::any_of(named, [](const auto* n) { return netHasOwnDelay(*n); })) {
-            report(sl, "an alias of a net with a delay");
-            return;
-        }
-    }
     try {
         std::vector<const ast::NetSymbol*> nets;
         std::optional<sir::SlotId> shared;
         bool whole = true;
         for (const ast::Expression* e : refs) {
+            // A net with a delay of its own keeps its own slot: its readers
+            // see its delayed value, and the other members do not (O16).
             const ast::Symbol* s = namedSymbol(*e);
             if (s == nullptr || s->kind != ast::SymbolKind::Net ||
-                s->as<ast::NetSymbol>().getType().getCanonicalType().isUnpackedArray()) {
+                s->as<ast::NetSymbol>().getType().getCanonicalType().isUnpackedArray() ||
+                netHasOwnDelay(s->as<ast::NetSymbol>())) {
                 whole = false;
                 break;
             }
@@ -2509,8 +2503,8 @@ void Lowerer::lowerPorts(const ast::InstanceSymbol& child) {
             case ast::ArgumentDirection::InOut:
                 // Retained static net bits use identity without inventing
                 // either direction of value assignment (MOS/port contract 4).
-                if (internal->kind == ast::SymbolKind::Net &&
-                    internal->as<ast::NetSymbol>().getDelay() == nullptr)
+                // A net with a delay is joined by its private net (delayNets).
+                if (internal->kind == ast::SymbolKind::Net)
                     netPortCandidates_.push_back(
                         {sir::ProcessId{sir::kNone}, s, outputPlace(ext), loc(sl), &ps});
                 else

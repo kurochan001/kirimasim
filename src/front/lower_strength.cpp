@@ -136,9 +136,10 @@ void Lowerer::finishStrengthNets() {
         auto start = at.variable
                          ? std::vector<Range>(design_.slot(at.inside).type.width, Range{-6, 6})
                          : strengthInitial_.at(at.inside);
-        // Devices and nested relays alone leave a bit of the private net at
-        // its unwritten value (z, or a trireg's x at its size) until they
-        // first publish; the bit is still written, so it starts at X.
+        // Devices, nested relays and a network (P6 M5, O16) alone leave a
+        // bit of the private net at its unwritten value (z, or a trireg's x
+        // at its size) until they first publish or the network is first
+        // solved; the bit is still written, so it starts at X.
         const auto& inside = design_.slot(at.inside);
         const auto unwritten = inside.kind == sir::SlotKind::Trireg
                                    ? Range{static_cast<std::int8_t>(-inside.charge),
@@ -151,6 +152,9 @@ void Lowerer::finishStrengthNets() {
             if (inner.target == at.inside)
                 for (auto& bit : start)
                     if (bit == unwritten) bit = {-6, 6};
+        for (const auto& edge : passiveConnections_)
+            for (const auto& end : {edge.first, edge.second})
+                if (end.slot == at.inside && start[end.lsb] == unwritten) start[end.lsb] = {-6, 6};
         relayTargets[at.target].push_back(start);
         relayStart[relay] = std::move(start);
     }

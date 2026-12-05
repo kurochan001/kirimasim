@@ -56,7 +56,6 @@ std::optional<std::vector<sir::SlotRange>> Lowerer::staticNetBits(const ast::Exp
             (netsOnly && symbol->kind != ast::SymbolKind::Net) ||
             symbol->kind == ast::SymbolKind::ClockVar)
             return std::nullopt;
-        if (netsOnly && symbol->as<ast::NetSymbol>().getDelay() != nullptr) return std::nullopt;
         const auto found = slots_.find(symbol);
         if (found == slots_.end()) return std::nullopt;
         const auto& view = design_.slot(found->second);
@@ -131,7 +130,6 @@ std::optional<std::vector<sir::SlotRange>> Lowerer::staticNetBits(const ast::Exp
         (netsOnly && symbol->kind != ast::SymbolKind::Net) ||
         symbol->kind == ast::SymbolKind::ClockVar)
         return std::nullopt;
-    if (netsOnly && symbol->as<ast::NetSymbol>().getDelay() != nullptr) return std::nullopt;
     const auto found = slots_.find(symbol);
     if (found == slots_.end()) return std::nullopt;
     const auto slot = sir::physicalSlot(design_, found->second);
@@ -173,10 +171,16 @@ void Lowerer::connectPartialNetPorts() {
             kind == sir::SlotKind::Supply0 || kind == sir::SlotKind::Supply1)
             needs.insert(sir::physicalSlot(design_, sir::SlotId{s}));
     }
+    // A net with a delay of its own is joined by its private net
+    // (delayNets), which a force on the net does not reach (O16).
+    std::set<sir::SlotId> delayed;
+    for (const auto& net : delayedNets_)
+        delayed.insert(sir::physicalSlot(design_, net.slot));
     std::set<sir::SlotId> forced;
     for (std::uint32_t s = 0; s < design_.slots.size(); ++s)
-        if ((design_.slots[s].flags & sir::kForceTarget) != 0)
-            forced.insert(sir::physicalSlot(design_, sir::SlotId{s}));
+        if (const auto at = sir::physicalSlot(design_, sir::SlotId{s});
+            (design_.slots[s].flags & sir::kForceTarget) != 0 && !delayed.contains(at))
+            forced.insert(at);
     // The bits that alias statements join are the same physical bits
     // (10.11). A force on one of them would override the drivers of all of
     // them, which an identity edge does not do (MOS/port contract 5), so a
@@ -207,17 +211,8 @@ void Lowerer::connectPartialNetPorts() {
         // only when its two sides have one type (its `converting`).
         const bool inout = port.inout != nullptr;
         const ast::Expression* outerExpr = port.outer;
-        // A net with a delay of its own (O13) keeps its port as a continuous
-        // assignment (staticNetBits finds no bits of it); one joined both
-        // ways, by an inout port, is P6 M5 step 5.
-        const auto* outer = namedSymbol(*outerExpr);
-        const bool delayedOuter = outer != nullptr && outer->kind == ast::SymbolKind::Net &&
-                                  outer->as<ast::NetSymbol>().getDelay() != nullptr &&
-                                  outer->as<ast::NetSymbol>().getInitializer() == nullptr;
         const auto reject = [&] {
-            if (inout)
-                report(port.inout->location,
-                       delayedOuter ? "inout port of a net with a delay" : "inout port");
+            if (inout) report(port.inout->location, "inout port");
         };
         const auto eligibleKind = [](sir::SlotKind kind) {
             return kind != sir::SlotKind::Var && kind != sir::SlotKind::Uwire;
@@ -246,10 +241,12 @@ void Lowerer::connectPartialNetPorts() {
         }
         // A forced bit of an inout connection publishes its force and passes
         // the force on as a strong root (MOS/port contract 5), as the nets
-        // of a switch do.
+        // of a switch do. A directed port to or from a net with a delay of
+        // its own is a continuous assignment (O13); an inout connection
+        // joins the net's private net (delayNets, O16).
         const auto refused = [&](const sir::SlotRange& at) {
             return !eligibleKind(design_.slot(at.slot).kind) ||
-                   (!inout && forced.contains(at.slot));
+                   (!inout && (forced.contains(at.slot) || delayed.contains(at.slot)));
         };
         auto bits = staticNetBits(*outerExpr);
         if (!bits || (!inout && bits->size() != innerBits.size()) ||

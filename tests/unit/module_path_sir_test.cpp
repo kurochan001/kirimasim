@@ -1,7 +1,9 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+#include <algorithm>
 #include <array>
+#include <string>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -136,6 +138,16 @@ TEST(NetDelaySir, VerifiedRowPrintsAndDelaysThroughSharedKernel) {
     EXPECT_EQ(ctx.store().element(k::SlotId{1}, 0)[0] & 1U, 1U);
     EXPECT_EQ(ctx.store().element(k::SlotId{1}, 0)[1] & 1U, 0U);
 }
+// P6 M5 (O16): a network joins the private net of a net with a delay,
+// never the net that its readers see.
+TEST(NetDelaySir, AStrengthEdgeOnTheNetItselfIsRejected) {
+    auto d = netDelayModel();
+    d.strengthEdges.push_back({0, 1, s::StrengthEdgeKind::Identity, s::kNone, false, loc});
+    const auto errors = s::verify(d);
+    EXPECT_TRUE(std::ranges::any_of(errors, [](const auto& error) {
+        return error.message.find("net with a delay joined by a switch") != std::string::npos;
+    }));
+}
 TEST(NetDelaySir, MalformedRowsFailBeforeRuntimeAllocation) {
     for (unsigned mode = 0; mode < 12; ++mode) {
         SCOPED_TRACE(mode);
@@ -159,7 +171,7 @@ TEST(NetDelaySir, MalformedRowsFailBeforeRuntimeAllocation) {
                     {0, s::ProcessId{3}, {-6, 6}, s::StrengthOriginKind::Process, loc});
                 d.processes[3].strengthWrites.push_back(s::StrengthOriginId{2});
                 break;
-            // Joined by a switch: P6 M5.
+            // A strength edge on the net itself (P6 M5, O16).
             case 11:
                 d.strengthEdges.push_back(
                     {0, 1, s::StrengthEdgeKind::Identity, s::kNone, false, loc});

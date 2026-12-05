@@ -111,7 +111,8 @@ std::vector<VerifyError> verifyNetDelays(const Design& d) {
         const auto onNet = [&](std::uint32_t node) {
             return std::ranges::find(nodes, node) != nodes.end();
         };
-        // 28.16 for a net joined by a switch is P6 M5.
+        // A network joins the undelayed net, never the net its readers see
+        // (P6 M5, O16).
         for (const auto& edge : d.strengthEdges)
             if (onNet(edge.first) || onNet(edge.second)) bad("net with a delay joined by a switch");
         if (row.origin.index() > d.strengthOrigins.size() ||

@@ -775,6 +775,11 @@ void Lowerer::delayNets() {
     // net's resolved value, strengths and all, as the net's one driver, and
     // the kernel delays each bit of it (net-delay rows). A force stays on
     // the net (Override processes are not drivers).
+    //
+    // P6 M5 (proposal section 8, O16): a network of switches, alias and
+    // inout connections is solved from undelayed values, so the net's place
+    // in it is the private net too. The readers of the net see the delayed
+    // value, and the network does not, nor a force on the net.
     for (const auto& [declared, symbol] : delayedNets_) {
         const auto net = sir::physicalSlot(design_, declared);
         const auto at = symbol->location;
@@ -783,10 +788,6 @@ void Lowerer::delayNets() {
             if (std::ranges::any_of(design_.netDelays,
                                     [&](const auto& row) { return row.net == net; }))
                 continue;
-            if (std::ranges::any_of(passiveConnections_, [&](const auto& edge) {
-                    return edge.first.slot == net || edge.second.slot == net;
-                }))
-                unsupported(at, "net with a delay joined by a switch");
             // The delay is a constant of the net's scope, at its time scale.
             const auto savedScale = b_.scale;
             const auto* savedSymbol = evalSymbol_;
@@ -835,8 +836,11 @@ void Lowerer::delayNets() {
                 if (output.target.slot == net) devices.push_back(id);
             for (const auto& [id, relay] : pathRelays_)
                 if (relay.target == net) relays.push_back(id);
-            // With no driver, the net has nothing to delay.
-            if (writers.empty() && devices.empty() && relays.empty()) continue;
+            // With no driver and no join, the net has nothing to delay.
+            const bool joined = std::ranges::any_of(passiveConnections_, [&](const auto& edge) {
+                return edge.first.slot == net || edge.second.slot == net;
+            });
+            if (writers.empty() && devices.empty() && relays.empty() && !joined) continue;
             sir::Slot inside;
             inside.name = design_.slot(net).name + ".$undelayed";
             inside.type = design_.slot(net).type;
@@ -863,6 +867,17 @@ void Lowerer::delayNets() {
                 mosOutputs_.at(id).target.slot = undelayed;
             for (const auto id : relays)
                 pathRelays_.at(id).target = undelayed;
+            for (auto& edge : passiveConnections_)
+                for (auto* end : {&edge.first, &edge.second})
+                    if (end->slot == net) end->slot = undelayed;
+            // The kinds its bits took where they are joined (Table 23-1,
+            // connectPartialNetPorts) are the private net's.
+            for (auto it = portBits_.lower_bound({net, 0, 0});
+                 it != portBits_.end() && std::get<0>(it->first) == net;) {
+                portBits_.emplace(NetBit{undelayed, std::get<1>(it->first), std::get<2>(it->first)},
+                                  it->second);
+                it = portBits_.erase(it);
+            }
             sir::Process relay;
             relay.name = design_.slot(net).name + ".$netdelay";
             relay.kind = sir::ProcessKind::Cont;

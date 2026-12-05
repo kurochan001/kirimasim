@@ -97,6 +97,30 @@ What changed:
 - The matrix now has 407 cases and 6,888 expected lines. `tools/charge_reference.py` gained the force and release of a wire bit (MOS/port contract 5) for it.
 - `tools/mutants.py` gains nine mutants, and two of the partial inout ports follow the new code. Each was caught when it was added. The mutant that accepted a directed partial port whose sides differ in signedness is dropped: `Lowerer::lowerPorts` keeps such ports as converting carriers and never gives them to `connectPartialNetPorts`, so that check, now removed, could not change a result; the inout case with different signedness, which caught the mutant before, now runs.
 
+## Step 5: nets with a delay in a network
+
+Date: 2026-12-06. Step 5 implements section 8 of the proposal. The expectation changes went first in a commit of their own: in `tools/gen_net_delay_matrix.py` the unsupported cases `switch`, `alias` and `inout_port` leave, and in `tools/gen_charge_matrix.py` the case `switch_delay`, a `trireg` with a delay joined by a switch, leaves; the forms now run in the matrix below.
+
+What changed:
+
+- **What runs:** a net with a delay of its own (O13) joined by a switch, an `alias` or an inout connection, on either side. The network is solved from undelayed values: the net's place in it is the private net that its drivers drive (P6 M1), and its readers see the value after its delay, as they do when it is alone. A `trireg` with delays keeps its stored value on the undelayed side, its decay publishes x without the rise or fall delay as before, and charge shared through the network reaches the net at once, as a change of strength alone. The kinds that the bits of such a net take where they are joined (Table 23-1) are the private net's.
+- **Two readings, added to O16 under the standing approval:** a force on such a net stays on the net, as in M1, and does not reach the network, so the other nets keep their drivers' values; and a bit of the private net that the network joins starts unknown, as a bit with a driver does, until its first delayed value (specify contract 2), so a net that the network leaves at z at time 0 goes from x to z after its turn-off delay. Because a force on such a net does not reach the network, an `alias` of a forced net with a delay runs, unlike other forced nets joined bit by bit.
+- **Still unsupported:** drivers that meet a net with a delay through an input or output port (a port to or from such a net stays a continuous assignment, O13), and a net of an unpacked type with a delay. Neither has a milestone.
+- **Where:** `Lowerer::delayNets` makes the private net for a net that is joined even with no driver of its own, and moves the ends of the network's edges and the joined kinds (`portBits_`) from the net to it. `Lowerer::connectPartialNetPorts` and `Lowerer::aliasNets` take the bits of such nets (`Lowerer::staticNetBits` no longer leaves them out); `connectPartialNetPorts` still refuses them to directed ports, and leaves them out of its forced nets; `aliasNets` gives such a member its own slot; `Lowerer::lowerPorts` gives an inout port net with a delay to the candidates. `Lowerer::finishStrengthNets` starts a joined bit of a private net at X, beside devices and nested relays. The kernel, the VM and SIR are unchanged; the SIR verifier's check that no strength edge touches a net with a delay keeps holding, as the edges touch the private net.
+- **Other entries through the same places:** the relays of module paths, gates, MOS devices and continuous assignments already drive the private net (M1); a switch, an `alias` and an inout connection all reach the network through `passiveConnections_`, so the one move covers the three, in a module, a generate block or an instance.
+
+### Tests
+
+- `tools/gen_net_delay_matrix.py`, run by `cli/specify_p6` on both tiers: 12 new designs with 288 variants and 5,836 expected lines, and 6 cases written by hand.
+  - The join (6: `tran`, `rtran`, `tranif1` with a control that changes, `alias`, a whole inout port and a part of one through a concatenation) × the net with the delay (3: the first, the second, both with different delays) × the net the driver is on (2) × a pull on the other net or none (2) × the driver (2: a gate and a MOS switch) × the container (2: the top module and a generate block). The sources take the changes of M1's matrices with x. The expected values come from `tools/charge_reference.py`, which solves the network from undelayed values, and `tools/module_path_reference.py`, which delays them.
+  - By hand: a force on a net with a delay in a network; a `trireg` with delays and a decay; charge shared to a net with a delay and a `trireg` with delays; an `alias` of a forced net with a delay; the kinds of joined bits, with a `tri0` port; one bit of a vector joined.
+- `tools/mutants.py` gains ten mutants, and one of the inout joins and one of the partial inout ports follow the new code; the mutant that named a net with a delay in the inout diagnostic is dropped with the diagnostic. Each is caught. The one on the SIR verifier's check survived at first, as the existing test of malformed rows looks only for some error; the new unit test `NetDelaySir.AStrengthEdgeOnTheNetItselfIsRejected` looks for that check's message.
+- Icarus 13.0 and 14.0 (devel) do not run net delays (`sorry: net delays not supported`, as in M1), so no other simulator was compared.
+
+### The end of M5
+
+With step 5, the five steps of the proposal are done. The plan's exit criterion for M5 holds: the matrices pass on both tiers (`cli/charge`, `cli/net_join`, the network cases of `cli/specify_p6`), VALUE_SEMANTICS.md 5.7 and UNSPECIFIED_BEHAVIOR.md E7, N7 and O16 are amended and in force. Whether M5 is complete is for the maintainer to judge.
+
 ## Other simulators
 
 - Icarus 13.0 and 14.0 (devel, `ca6b8d3`) are no reference: both report `sorry: trireg nets not supported`. How other simulators show L and H with a charge, or a decay under a rise or fall delay, is not confirmed.
@@ -104,7 +128,7 @@ What changed:
 
 ## Not yet done
 
-- Step 5, nets with a delay in a network.
+- Drivers that meet a net with a delay through an input or output port, and nets of an unpacked type with a delay. No step of M5 takes them.
 - An array of nets that an inout port does not collapse, and a multi-port with a part that is not inout. No step of M5 takes them.
-- In an `alias`: a forced net among members joined bit by bit, parts of `uwire` nets, and arrays of different shapes. No step of M5 takes them.
+- In an `alias`: a forced net without a delay of its own among members joined bit by bit, parts of `uwire` nets, and arrays of different shapes. No step of M5 takes them.
 - VPI does not report the type of a net, so it gives nothing of `trireg`.

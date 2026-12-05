@@ -450,8 +450,9 @@ through static bit/part/concat mappings, including fixed-array elements
 ([scope](notes/array-element-port-execution.md)).
 `trireg` nets hold charge, decay and share charge through switches, and `alias`
 joins parts, concatenations and arrays of nets bit by bit, as an inout connection
-that is not collapsed joins its bits from the least significant end
-([P6 M5](notes/p6-charge-storage-execution.md)).
+that is not collapsed joins its bits from the least significant end; a net with a
+delay of its own takes part in such networks with its undelayed value, and only its
+readers see the delayed one ([P6 M5](notes/p6-charge-storage-execution.md)).
 Broader port/alias/force forms, unconnected UDP ports and
 the remaining specify forms stay limited or unsupported.
 [Scalar paths](notes/specify-execution.md), including [simple `if`/`ifnone`](notes/specify-state-execution.md),

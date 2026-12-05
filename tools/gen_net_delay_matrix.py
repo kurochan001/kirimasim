@@ -19,6 +19,16 @@ come from tools/module_path_reference.py (net_table() and run()), never
 from simulator output. Icarus Verilog 13.0 and 14.0 (devel) do not run net
 delays ("sorry: net delays not supported"), so no other simulator was
 compared.
+
+P6 M5 step 5 (approved 2026-12-06: docs/notes/p6-charge-storage-proposal.md
+section 8, UNSPECIFIED_BEHAVIOR.md O16) adds nets with a delay in a
+network: the way two nets are joined (JOINS) x the net that has the delay
+(the first, the second or both) x the net the driver is on x a pull on the
+other net x the kind of driver (a gate or a MOS switch) x the container
+(the top module or a generate block). The network is solved from
+undelayed values by tools/charge_reference.py, and a net with a delay
+shows its value after its delay, as published() delays a driver's value;
+the other net shows it at once.
 """
 
 import argparse
@@ -26,6 +36,7 @@ import json
 from pathlib import Path
 import re
 
+import charge_reference as charge
 import gen_module_path_matrix as paths
 import module_path_reference as reference
 
@@ -237,6 +248,123 @@ def chain_design(kind):
     return '\n'.join(modules + body) + '\n', expected + ['done']
 
 
+# How the two nets of a network are joined: (the join in charge_reference,
+# the control of a switch). An inout connection and an alias join bits as
+# one physical net (10.11, 23.3.3, N7).
+JOINS = {'tran': ('tran', None), 'rtran': ('rtran', None), 'tranif1': ('tranif1', 'b'),
+         'alias': ('alias', None), 'inout_port': ('alias', None), 'inout_part': ('alias', None)}
+DELAY2 = (3, 7)
+# The delays of (the first net, the second net).
+SIDES = {'first': (DELAY3, None), 'second': (None, DELAY3), 'both': (DELAY3, DELAY2)}
+DRIVERS = {'gate': 'bufif1', 'mos': 'nmos'}
+CONTAINERS = ('top', 'generate')
+
+
+def char(r):
+    """A range of charge_reference as a published value of
+    module_path_reference: 0, 1, x, z, L or H."""
+    lo, hi = r
+    if r == charge.Z:
+        return 'z'
+    if lo > 0 or hi < 0:
+        return '1' if lo > 0 else '0'
+    if lo == 0 or hi == 0:
+        return 'H' if lo == 0 else 'L'
+    return 'x'
+
+
+def network_value(join, driven, pull, regs):
+    """The undelayed values of the two nets (0 the first, 1 the second)
+    from the sources' values. The driver gives its data when its control
+    is 1 (bufif1 and nmos agree, as the data is never z); the pull is on
+    the other net."""
+    kind, control = JOINS[join]
+    network = charge.Network()
+    nodes = (network.node('wire'), network.node('wire'))
+    network.switch(nodes[0], nodes[1], kind, control)
+    network.device(nodes[driven], lambda r, v: charge.bufif1(r['a'], r['en']))
+    if pull:
+        network.device(nodes[1 - driven], lambda r, v: charge.signal('1', 5, 5))
+    network.start(regs)
+    return [char(network.values[n]) for n in nodes]
+
+
+def at_once(function, changes):
+    """The changes of a net with no delay of its own, from x; those at time
+    0 are not printed (the readers start then too)."""
+    values, out = dict(INITIAL), [(0, function(INITIAL))]
+    for time, source, value in changes:
+        values[source] = value
+        out.append((time, function(values)))
+    return out
+
+
+def network_design(join, container):
+    """Every side, driver net, pull and kind of driver of one join."""
+    modules = ['`timescale 1ns/1ns']
+    items, shows, expected = [], [], []
+    k = 0
+    for side, delays in SIDES.items():
+        for driven in (0, 1):
+            for pull in (False, True):
+                for driver, primitive in DRIVERS.items():
+                    name = f'{join}_{side}_{"first" if driven == 0 else "second"}' + \
+                           f'_{"pull" if pull else "none"}_{driver}'
+                    first, second = f'n{k}', f'm{k}'
+                    decl = [f'wire {delay_text(d)} ' if d else 'wire ' for d in delays]
+                    on = (first, second)[driven]
+                    pulled = (first, second)[1 - driven]
+                    if join in ('inout_port', 'inout_part'):
+                        # The second net is the port net of a child.
+                        width, bit = ('', '') if join == 'inout_port' else (' [1:0]', '[0]')
+                        inner = [f'module io{k}(p, a, en);', '  inout p; input a, en;',
+                                 f'  {decl[1].replace("wire ", "wire" + width + " ", 1)}p;']
+                        if driven == 1:
+                            inner.append(f'  {primitive} g(p{bit}, a, en);')
+                        if pull and driven == 0:
+                            inner.append(f'  pullup u(p{bit});')
+                        modules += inner + ['endmodule']
+                        items.append(f'{decl[0]}{first};')
+                        outer = first if join == 'inout_port' else f'{{x{k}, {first}}}'
+                        if join == 'inout_part':
+                            items.append(f'wire x{k};')
+                        items.append(f'io{k} u{k}({outer}, a, en);')
+                        second = f'u{k}.p{bit}'
+                        on, pulled = (first, second)[driven], (first, second)[1 - driven]
+                        if driven == 0:
+                            items.append(f'{primitive} g{k}({first}, a, en);')
+                        if pull and driven == 1:
+                            items.append(f'pullup p{k}({first});')
+                    else:
+                        items.append(f'{decl[0]}{first}; {decl[1]}{second};')
+                        control = ', b' if JOINS[join][1] else ''
+                        items.append(f'alias {first} = {second};' if join == 'alias' else
+                                     f'{join} t{k}({first}, {second}{control});')
+                        items.append(f'{primitive} g{k}({on}, a, en);')
+                        if pull:
+                            items.append(f'pullup p{k}({pulled});')
+                    for index, (net, label) in enumerate(((first, 'first'), (second, 'second'))):
+                        shows.append(f'always @({net}) if ($time > 0) '
+                                     f'$display("{name} {label} %0t %b", $time, {net});')
+                        function = (lambda v, j=join, d=driven, p=pull, i=index:
+                                    network_value(j, d, p, v)[i])
+                        changes = changes_for(True)
+                        if delays[index]:
+                            out = published(function, changes, delays[index])
+                            expected += lines(f'{name} {label}', out)
+                        else:
+                            expected += [line for line in lines(f'{name} {label}',
+                                                                at_once(function, changes))
+                                         if line.split()[2] != '0']
+                    k += 1
+    body = items + shows
+    if container == 'generate':
+        body = ['if (1) begin : gen'] + ['  ' + line for line in body] + ['end']
+    top = ['module top;', "  reg a = 1'b0, en = 1'b1, b = 1'b0;", *['  ' + line for line in body],
+           *script(changes_for(True))]
+    return '\n'.join(modules + top) + '\n', expected + ['done']
+
+
 def hand():
     """(name, source, stdout, flags), the expectations written by hand."""
     # A force takes effect at once and the delayed update continues; a
@@ -305,6 +433,70 @@ def hand():
            '230 p 1\ndone\n', ['--mintypmax=min'])
     yield ('values_max', values, '0 x 0\n26 r 0\n30 m 0\n30 p 0\n200 x 1\n226 r 1\n230 m 1\n'
            '230 p 1\ndone\n', ['--mintypmax=max'])
+    # P6 M5 step 5 (O16): a force on a net with a delay in a network stays
+    # on the net; the network, solved from undelayed values, does not see
+    # it. n: 0 at 9, 1 at 25, forced 0 at 30; m lets go at 40, so the
+    # undelayed n is z then (due at 51, under the force); the release at 60
+    # reads the delayed z. m shows only its drivers.
+    yield ('network_force',
+           '`timescale 1ns/1ns\nmodule top;\n  reg a = 0, en = 1;\n'
+           '  wire #(5, 9, 11) n; wire m; tran t(n, m); bufif1 g(m, a, en);\n'
+           '  always @(n) if ($time > 0) $display("n %0t %v", $time, n);\n'
+           '  always @(m) if ($time > 0) $display("m %0t %v", $time, m);\n'
+           '  initial begin #20 a = 1; #10 force n = 0; #10 en = 0; #20 release n;\n'
+           '    #20 $display("done"); end\nendmodule\n',
+           'n 9 St0\nm 20 St1\nn 25 St1\nn 30 St0\nm 40 HiZ\nn 60 HiZ\ndone\n', [])
+    # A trireg with delays keeps its charge on the undelayed side: when m's
+    # driver turns off at 40, t's charge holds both nets at 1 (a change of
+    # strength alone, at once), and its decay, from 40, publishes x at 90
+    # without the delays; m, cut off at 70, has no driver.
+    yield ('network_trireg',
+           '`timescale 1ns/1ns\nmodule top;\n  reg a = 0, en = 1, b = 1;\n'
+           '  trireg (medium) #(5, 9, 50) t; wire m; tranif1 s(t, m, b); bufif1 g(m, a, en);\n'
+           '  always @(t) if ($time > 0) $display("t %0t %v", $time, t);\n'
+           '  always @(m) if ($time > 0) $display("m %0t %v", $time, m);\n'
+           '  initial begin #20 a = 1; #20 en = 0; #25 $display("65 %v %v", t, m); #5 b = 0;\n'
+           '    #50 $display("done"); end\nendmodule\n',
+           't 9 St0\nm 20 St1\nt 25 St1\n65 Me1 Me1\nm 70 HiZ\nt 90 MeX\ndone\n', [])
+    # Charge shared through a network reaches a net with a delay and a
+    # trireg with delays at once, as a change of strength alone.
+    yield ('network_charge',
+           '`timescale 1ns/1ns\nmodule top;\n  reg a = 0, en = 1;\n'
+           '  wire m; trireg (small) #(4, 6) t; wire #(3, 7) w;\n'
+           '  tran s(t, m); tran r(w, m); bufif1 g(w, a, en);\n'
+           '  always @(t) if ($time > 0) $display("t %0t %v", $time, t);\n'
+           '  always @(w) if ($time > 0) $display("w %0t %v", $time, w);\n'
+           '  always @(m) if ($time > 0) $display("m %0t %v", $time, m);\n'
+           '  initial begin #20 a = 1; #20 en = 0; #1 $display("41 %v %v %v", t, w, m);\n'
+           '    #19 $display("done"); end\nendmodule\n',
+           't 6 St0\nw 7 St0\nm 20 St1\nw 23 St1\nt 24 St1\n41 Sm1 Sm1 Sm1\ndone\n', [])
+    # An alias of a net with a delay: the force on n does not reach m, and
+    # the release reads n's delayed value.
+    yield ('network_alias_force',
+           '`timescale 1ns/1ns\nmodule top;\n  reg a = 0;\n'
+           '  wire #(5, 9, 11) n; wire m; alias n = m; assign m = a;\n'
+           '  always @(n) if ($time > 0) $display("n %0t %v", $time, n);\n'
+           '  always @(m) if ($time > 0) $display("m %0t %v", $time, m);\n'
+           '  initial begin #20 a = 1; #10 force n = 0; #20 release n; #10 a = 0;\n'
+           '    #20 $display("done"); end\nendmodule\n',
+           'n 9 St0\nm 20 St1\nn 25 St1\nn 30 St0\nn 50 St1\nm 60 St0\nn 69 St0\ndone\n', [])
+    # The kind a joined bit takes (Table 23-1) is its private net's: the
+    # tri0 port's pull is in the network, and n shows it after its delay,
+    # starting unknown as a bit with a driver does.
+    yield ('network_kinds',
+           '`timescale 1ns/1ns\nmodule io(inout tri0 p);\nendmodule\nmodule top;\n'
+           '  wire #(5, 9, 11) n; io u(n);\n'
+           '  initial begin #1 $display("%0t %v %v", $time, n, u.p);\n'
+           '    #9 $display("%0t %v %v", $time, n, u.p); end\nendmodule\n',
+           '1 StX Pu0\n10 Pu0 Pu0\n', [])
+    # Bit by bit: v[1] is joined, v[0] driven; each takes its own delay.
+    yield ('network_vector',
+           '`timescale 1ns/1ns\nmodule top;\n  reg a = 0, en = 1;\n'
+           '  wire [1:0] #(5, 9, 11) v; wire m; tran t(v[1], m); bufif1 g(m, a, en);\n'
+           '  assign v[0] = ~a;\n'
+           '  always @(v) if ($time > 0) $display("%0t %b", $time, v);\n'
+           '  initial begin #20 a = 1; #20 en = 0; #20 $display("done"); end\nendmodule\n',
+           '5 x1\n9 01\n25 11\n29 10\n51 z0\ndone\n', [])
 
 
 def unsupported():
@@ -338,6 +530,11 @@ def cases():
     for kind in CHAINS:
         source, expected = chain_design(kind)
         yield {'name': 'net_delay_chain_' + kind, 'source': source, 'expected_lines': expected}
+    for join in JOINS:
+        for container in CONTAINERS:
+            source, expected = network_design(join, container)
+            yield {'name': f'net_delay_network_{join}_{container}', 'source': source,
+                   'expected_lines': expected}
     for name, source, stdout, flags in hand():
         case = {'name': 'net_delay_' + name, 'source': source, 'flags': flags}
         # Nets that change in one time slot print in no set order.
