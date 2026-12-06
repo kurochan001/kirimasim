@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="680" height="652" viewBox="0 0 680 652" role="img" aria-labelledby="title desc" xml:lang="ja">
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="687" viewBox="0 0 680 687" role="img" aria-labelledby="title desc" xml:lang="ja">
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · 開発の進捗</title>
-  <desc id="desc">P0〜P6 は完了。P6 は 2026-12-06 に完了と判定し、0.6.0 で公開。タイミング計画（スイッチレベル、モジュールパス、タイミングチェック）の 9 つのマイルストーンすべてを終えた。IHP sg13g2 のセル 358 個のネットリストは、OpenSTA の SDF ファイルとタイミングチェックつきで、両方式で 20,000 サイクル RTL と一致し、Icarus 13.0 と同じチェックサムを出した。P7 は計画段階で、P6 の並列実行と埋め込みの部分を引き継ぐ。</desc>
+  <desc id="desc">P0〜P6 は完了。P6 は 2026-12-06 に 0.6.0 で公開。P7 は進行中。その埋め込みの計画（lib-create）は、根拠と LIB_EXPORT_SPEC の文の M0 を 2026-12-06 に承認し、単独で動くライブラリの M1 に取り組んでいる。M2〜M4 がその後に続く。並列実行の計画は提案中、未承認で、P15 M2 の後に始める。UVM とテストベンチの高速化と、RTL の速度の最終調整は予定。P8 は提案中。</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -12,66 +12,61 @@
     .name, .phase { font-size: 17px; font-weight: 600; }
     .active { fill: #006052; }
   </style>
-  <rect x="1" y="1" width="678" height="650" rx="12" fill="#fcfdfb" stroke="#cdd8d9"/>
+  <rect x="1" y="1" width="678" height="685" rx="12" fill="#fcfdfb" stroke="#cdd8d9"/>
   <path d="M25 25v22" stroke="#007d69" stroke-width="4"/>
   <text x="38" y="47" class="title">開発の進捗</text>
   <text x="655" y="44" class="date" text-anchor="end">2026-12-06</text>
   <rect x="24" y="69" width="204" height="48" rx="6" fill="#edf2f2"/>
   <path d="M37 93l4 4 7-9" fill="none" stroke="#385866" stroke-width="2.5"/>
-  <text x="56" y="99" class="phase">P0–P5</text>
+  <text x="56" y="99" class="phase">P0–P6</text>
   <text x="216" y="99" class="status" text-anchor="end">完了</text>
   <rect x="238" y="69" width="204" height="48" rx="6" fill="#d7f0e9"/>
-  <path d="M251 93l4 4 7-9" fill="none" stroke="#006052" stroke-width="2.5"/>
-  <text x="270" y="99" class="phase">P6</text>
-  <text x="430" y="99" class="status active" text-anchor="end">完了</text>
+  <circle cx="256" cy="93" r="5.5" fill="#007461"/>
+  <text x="270" y="99" class="phase">P7</text>
+  <text x="430" y="99" class="status active" text-anchor="end">進行中</text>
   <rect x="452" y="69" width="204" height="48" rx="6" fill="#f1f3f4"/>
   <circle cx="470" cy="93" r="5.5" fill="none" stroke="#64757d" stroke-width="1.7"/>
-  <text x="484" y="99" class="phase">P7</text>
-  <text x="644" y="99" class="status" text-anchor="end">計画</text>
-  <text x="25" y="150" class="name">P6 の進捗</text>
-  <text x="655" y="150" class="section active" text-anchor="end">完了</text>
+  <text x="484" y="99" class="phase">P8</text>
+  <text x="644" y="99" class="status" text-anchor="end">提案</text>
+  <text x="25" y="150" class="name">P7 埋め込みの計画（lib-create）</text>
+  <text x="655" y="150" class="section active" text-anchor="end">5 のうち 1</text>
   <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#dce9e5"/>
-  <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#007461"/>
-  <text x="25" y="190" class="status">2026-12-06 に判定し、0.6.0 として公開。並列実行と埋め込みは P7 へ移した</text>
-  <text x="25" y="230" class="section">P6 のマイルストーン</text>
+  <rect x="25" y="161" width="126" height="7" rx="3.5" fill="#007461"/>
+  <text x="25" y="190" class="status">M1 に取り組んでいる。下の P7 のほかの部分は数に含めない</text>
+  <text x="25" y="230" class="section">埋め込みのマイルストーン</text>
   <path d="M24 243h632" stroke="#bdccce"/>
   <text x="26" y="269" class="id">M0</text>
-  <text x="95" y="269" class="name">根拠と提案</text>
-  <text x="654" y="269" class="status active" text-anchor="end">セルライブラリの調査と 2023 年版との照合</text>
+  <text x="95" y="269" class="name">根拠と仕様</text>
+  <text x="654" y="269" class="status active" text-anchor="end">LIB_EXPORT_SPEC を 2026-12-06 に承認</text>
   <path d="M24 279h632" stroke="#dce4e4"/>
   <text x="26" y="303" class="id">M1</text>
-  <text x="95" y="303" class="name">モジュールパス</text>
-  <text x="654" y="303" class="status active" text-anchor="end">あらゆる形の端子と、ネットの遅延</text>
+  <text x="95" y="303" class="name">単独で動くライブラリ</text>
+  <text x="654" y="303" class="status" text-anchor="end">作業中：中核、入口、検査</text>
   <path d="M24 313h632" stroke="#dce4e4"/>
   <text x="26" y="337" class="id">M2</text>
-  <text x="95" y="337" class="name">パルス制御</text>
-  <text x="654" y="337" class="status active" text-anchor="end">PATHPULSE$、パルスの様式、showcancelled</text>
+  <text x="95" y="337" class="name">lib-create とラッパー</text>
+  <text x="654" y="337" class="status" text-anchor="end">kirimasim を主とする組み合わせ試験</text>
   <path d="M24 347h632" stroke="#dce4e4"/>
   <text x="26" y="371" class="id">M3</text>
-  <text x="95" y="371" class="name">タイミングチェック</text>
-  <text x="654" y="371" class="status active" text-anchor="end">12 のチェックが両方式で動く</text>
+  <text x="95" y="371" class="name">ほかの主シミュレータ</text>
+  <text x="654" y="371" class="status" text-anchor="end">同じ試験を Verilator 5.054 で</text>
   <path d="M24 381h632" stroke="#dce4e4"/>
   <text x="26" y="405" class="id">M4</text>
-  <text x="95" y="405" class="name">負の制限</text>
-  <text x="654" y="405" class="status active" text-anchor="end">--negative-timing-checks=on で動く</text>
+  <text x="95" y="405" class="name">波形と記録</text>
+  <text x="654" y="405" class="status" text-anchor="end">内側からの FST、Ibex の時間</text>
   <path d="M24 415h632" stroke="#dce4e4"/>
-  <text x="26" y="439" class="id">M5</text>
-  <text x="95" y="439" class="name">電荷保持</text>
-  <text x="654" y="439" class="status active" text-anchor="end">trireg の電荷、減衰、ネットワーク</text>
-  <path d="M24 449h632" stroke="#dce4e4"/>
-  <text x="26" y="473" class="id">M6</text>
-  <text x="95" y="473" class="name">SDF のバックアノテーション</text>
-  <text x="654" y="473" class="status active" text-anchor="end">経路、検査、ゲート、負荷点、複数の源</text>
-  <path d="M24 483h632" stroke="#dce4e4"/>
-  <text x="26" y="507" class="id">M7</text>
-  <text x="95" y="507" class="name">パスとチェックの VPI</text>
-  <text x="654" y="507" class="status active" text-anchor="end">オブジェクト、遅延と限界の読み書き</text>
-  <path d="M24 517h632" stroke="#dce4e4"/>
-  <text x="26" y="541" class="id">M8</text>
-  <text x="95" y="541" class="name">受入れ</text>
-  <text x="654" y="541" class="status active" text-anchor="end">ネットリスト、OpenSTA の SDF、チェック、違反</text>
-  <path d="M24 551h632" stroke="#dce4e4"/>
-  <rect x="24" y="567" width="632" height="60" rx="6" fill="#e5f4ef"/>
-  <text x="37" y="592" class="name active">IHP sg13g2 のネットリストと SDF：Icarus 13.0 と同じチェックサム</text>
-  <text x="37" y="614" class="status">358 セル、20,000 サイクル、VM・native、チェックあり。リポジトリ外の試験。</text>
+  <text x="25" y="469" class="section">P7 のほかの部分</text>
+  <path d="M24 482h632" stroke="#bdccce"/>
+  <text x="26" y="508" class="name">並列実行</text>
+  <text x="654" y="508" class="status" text-anchor="end">計画を提案中、P15 M2 の後に開始</text>
+  <path d="M24 518h632" stroke="#dce4e4"/>
+  <text x="26" y="542" class="name">UVM とテストベンチの高速化</text>
+  <text x="654" y="542" class="status" text-anchor="end">予定</text>
+  <path d="M24 552h632" stroke="#dce4e4"/>
+  <text x="26" y="576" class="name">RTL の速度の最終調整</text>
+  <text x="654" y="576" class="status" text-anchor="end">予定、P15 M4 の後</text>
+  <path d="M24 586h632" stroke="#dce4e4"/>
+  <rect x="24" y="602" width="632" height="60" rx="6" fill="#e5f4ef"/>
+  <text x="37" y="627" class="name active">次：M1 の終了条件</text>
+  <text x="37" y="649" class="status">C のプログラムが一つのライブラリの二つのインスタンスを Linux と macOS で動かす</text>
 </svg>

@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="680" height="652" viewBox="0 0 680 652" role="img" aria-labelledby="title desc" xml:lang="en">
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="687" viewBox="0 0 680 687" role="img" aria-labelledby="title desc" xml:lang="en">
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · Development progress</title>
-  <desc id="desc">P0–P6 complete. P6 was judged complete on 2026-12-06 and released in 0.6.0, with all nine milestones of its timing plan (switch-level modeling, module paths and timing checks). A netlist of 358 IHP sg13g2 cells, with an SDF file from OpenSTA and its timing checks, matched its RTL for 20,000 cycles on both tiers, with the same checksum as Icarus 13.0. P7 is planned; it takes the parallel execution and embedding parts of P6.</desc>
+  <desc id="desc">P0–P6 complete; P6 was released in 0.6.0 on 2026-12-06. P7 is in progress. Its embedding plan (lib-create) has M0, the evidence and the text of LIB_EXPORT_SPEC, approved on 2026-12-06, and M1, a library that runs on its own, in work; M2 to M4 follow. The plan for parallel execution is proposed, not yet approved, and starts after P15 M2. The speed work on UVM and testbenches and the final tuning of RTL speed are planned. P8 is proposed.</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -12,66 +12,61 @@
     .name, .phase { font-size: 17px; font-weight: 600; }
     .active { fill: #006052; }
   </style>
-  <rect x="1" y="1" width="678" height="650" rx="12" fill="#fcfdfb" stroke="#cdd8d9"/>
+  <rect x="1" y="1" width="678" height="685" rx="12" fill="#fcfdfb" stroke="#cdd8d9"/>
   <path d="M25 25v22" stroke="#007d69" stroke-width="4"/>
   <text x="38" y="47" class="title">Development progress</text>
   <text x="655" y="44" class="date" text-anchor="end">2026-12-06</text>
   <rect x="24" y="69" width="204" height="48" rx="6" fill="#edf2f2"/>
   <path d="M37 93l4 4 7-9" fill="none" stroke="#385866" stroke-width="2.5"/>
-  <text x="56" y="99" class="phase">P0–P5</text>
+  <text x="56" y="99" class="phase">P0–P6</text>
   <text x="216" y="99" class="status" text-anchor="end">Complete</text>
   <rect x="238" y="69" width="204" height="48" rx="6" fill="#d7f0e9"/>
-  <path d="M251 93l4 4 7-9" fill="none" stroke="#006052" stroke-width="2.5"/>
-  <text x="270" y="99" class="phase">P6</text>
-  <text x="430" y="99" class="status active" text-anchor="end">Complete</text>
+  <circle cx="256" cy="93" r="5.5" fill="#007461"/>
+  <text x="270" y="99" class="phase">P7</text>
+  <text x="430" y="99" class="status active" text-anchor="end">In progress</text>
   <rect x="452" y="69" width="204" height="48" rx="6" fill="#f1f3f4"/>
   <circle cx="470" cy="93" r="5.5" fill="none" stroke="#64757d" stroke-width="1.7"/>
-  <text x="484" y="99" class="phase">P7</text>
-  <text x="644" y="99" class="status" text-anchor="end">Planned</text>
-  <text x="25" y="150" class="name">P6 completion</text>
-  <text x="655" y="150" class="section active" text-anchor="end">Complete</text>
+  <text x="484" y="99" class="phase">P8</text>
+  <text x="644" y="99" class="status" text-anchor="end">Proposed</text>
+  <text x="25" y="150" class="name">P7 embedding plan (lib-create)</text>
+  <text x="655" y="150" class="section active" text-anchor="end">1 of 5</text>
   <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#dce9e5"/>
-  <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#007461"/>
-  <text x="25" y="190" class="status">Judged on 2026-12-06 and released as 0.6.0; parallel and embedding moved to P7.</text>
-  <text x="25" y="230" class="section">P6 milestones</text>
+  <rect x="25" y="161" width="126" height="7" rx="3.5" fill="#007461"/>
+  <text x="25" y="190" class="status">M1 is in work. The other parts of P7, below, are not counted.</text>
+  <text x="25" y="230" class="section">Embedding milestones</text>
   <path d="M24 243h632" stroke="#bdccce"/>
   <text x="26" y="269" class="id">M0</text>
-  <text x="95" y="269" class="name">Evidence and proposals</text>
-  <text x="654" y="269" class="status active" text-anchor="end">Cell-library survey and 2023 check</text>
+  <text x="95" y="269" class="name">Evidence and specification</text>
+  <text x="654" y="269" class="status active" text-anchor="end">LIB_EXPORT_SPEC approved 2026-12-06</text>
   <path d="M24 279h632" stroke="#dce4e4"/>
   <text x="26" y="303" class="id">M1</text>
-  <text x="95" y="303" class="name">Module paths</text>
-  <text x="654" y="303" class="status active" text-anchor="end">Every terminal form, and net delays</text>
+  <text x="95" y="303" class="name">A library on its own</text>
+  <text x="654" y="303" class="status" text-anchor="end">In work: core, entries, checks</text>
   <path d="M24 313h632" stroke="#dce4e4"/>
   <text x="26" y="337" class="id">M2</text>
-  <text x="95" y="337" class="name">Pulse control</text>
-  <text x="654" y="337" class="status active" text-anchor="end">PATHPULSE$, pulse styles, showcancelled</text>
+  <text x="95" y="337" class="name">lib-create and the wrapper</text>
+  <text x="654" y="337" class="status" text-anchor="end">Matrix with kirimasim as the host</text>
   <path d="M24 347h632" stroke="#dce4e4"/>
   <text x="26" y="371" class="id">M3</text>
-  <text x="95" y="371" class="name">Timing checks</text>
-  <text x="654" y="371" class="status active" text-anchor="end">The twelve checks run on both tiers</text>
+  <text x="95" y="371" class="name">Another host</text>
+  <text x="654" y="371" class="status" text-anchor="end">The same matrix on Verilator 5.054</text>
   <path d="M24 381h632" stroke="#dce4e4"/>
   <text x="26" y="405" class="id">M4</text>
-  <text x="95" y="405" class="name">Negative limits</text>
-  <text x="654" y="405" class="status active" text-anchor="end">Run with --negative-timing-checks=on</text>
+  <text x="95" y="405" class="name">Waveforms and the record</text>
+  <text x="654" y="405" class="status" text-anchor="end">FST from inside; Ibex timings</text>
   <path d="M24 415h632" stroke="#dce4e4"/>
-  <text x="26" y="439" class="id">M5</text>
-  <text x="95" y="439" class="name">Charge storage</text>
-  <text x="654" y="439" class="status active" text-anchor="end">trireg charge, decay and networks</text>
-  <path d="M24 449h632" stroke="#dce4e4"/>
-  <text x="26" y="473" class="id">M6</text>
-  <text x="95" y="473" class="name">SDF back-annotation</text>
-  <text x="654" y="473" class="status active" text-anchor="end">IOPATH, TIMINGCHECK, DEVICE, PORT, INTERCONNECT</text>
-  <path d="M24 483h632" stroke="#dce4e4"/>
-  <text x="26" y="507" class="id">M7</text>
-  <text x="95" y="507" class="name">VPI for paths and checks</text>
-  <text x="654" y="507" class="status active" text-anchor="end">Objects; delays and limits read and written</text>
-  <path d="M24 517h632" stroke="#dce4e4"/>
-  <text x="26" y="541" class="id">M8</text>
-  <text x="95" y="541" class="name">Acceptance</text>
-  <text x="654" y="541" class="status active" text-anchor="end">Netlist, OpenSTA SDF, checks, violation</text>
-  <path d="M24 551h632" stroke="#dce4e4"/>
-  <rect x="24" y="567" width="632" height="60" rx="6" fill="#e5f4ef"/>
-  <text x="37" y="592" class="name active">IHP sg13g2 netlist with SDF: same checksum as Icarus 13.0</text>
-  <text x="37" y="614" class="status">358 cells, 20,000 cycles, VM and native, checks on; not a repository test.</text>
+  <text x="25" y="469" class="section">Other parts of P7</text>
+  <path d="M24 482h632" stroke="#bdccce"/>
+  <text x="26" y="508" class="name">Parallel execution</text>
+  <text x="654" y="508" class="status" text-anchor="end">Plan proposed; starts after P15 M2</text>
+  <path d="M24 518h632" stroke="#dce4e4"/>
+  <text x="26" y="542" class="name">UVM and testbench speed</text>
+  <text x="654" y="542" class="status" text-anchor="end">Planned</text>
+  <path d="M24 552h632" stroke="#dce4e4"/>
+  <text x="26" y="576" class="name">Final tuning of RTL speed</text>
+  <text x="654" y="576" class="status" text-anchor="end">Planned; after P15 M4</text>
+  <path d="M24 586h632" stroke="#dce4e4"/>
+  <rect x="24" y="602" width="632" height="60" rx="6" fill="#e5f4ef"/>
+  <text x="37" y="627" class="name active">Next: the exit of M1</text>
+  <text x="37" y="649" class="status">A C program runs two instances of a library, on Linux and macOS.</text>
 </svg>
