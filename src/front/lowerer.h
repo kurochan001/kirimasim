@@ -376,6 +376,11 @@ public:
     sir::ConstraintExprId stateRow(const ast::Expression& e, ConstraintScope& scope);
     sir::ConstraintExprId distRow(const ast::Expression& e, ConstraintScope& scope);
     sir::ConstraintExprId insideRow(const ast::Expression& e, ConstraintScope& scope);
+    /// A bound of a range of inside or dist whose subject is the row
+    /// `subject`: $ is the lowest (`high` false) or highest value of the
+    /// subject's type (11.4.13, 18.5.3).
+    sir::ConstraintExprId rangeBoundRow(const ast::Expression& bound, bool high,
+                                        sir::ConstraintExprId subject, ConstraintScope& scope);
     sir::ConstraintExprId selectRow(const ast::Expression& e, ConstraintScope& scope);
     sir::ConstraintExprId constantRow(sir::Type type, std::uint64_t value);
     /// The named values of an enumeration as an inside row of a random

@@ -1311,6 +1311,30 @@ Row Lowerer::selectRow(const ast::Expression& e, ConstraintScope& scope) {
     return operation(design_, CO::Extract, type, {whole}, static_cast<std::uint32_t>(lsb));
 }
 
+Row Lowerer::rangeBoundRow(const ast::Expression& bound, bool high, Row subject,
+                           ConstraintScope& scope) {
+    if (bound.unwrapImplicitConversions().kind != ast::ExpressionKind::UnboundedLiteral)
+        return constraintRow(bound, scope);
+    // $ is the lowest or highest value of the subject's type (11.4.13).
+    const auto type = rowType(design_, subject);
+    if (!sir::isIntegral(type) || type.width == 0)
+        constraintUnsupported(bound.sourceRange.start(), "a $ bound of a value of this type");
+    const auto width = static_cast<slang::bitwidth_t>(type.width);
+    const bool isSigned = sir::isSigned(type);
+    slang::SVInt value = ~slang::SVInt(width, 0, false);
+    if (isSigned)
+        value = high ? value.lshr(1) : slang::SVInt(width, 1, false).shl(width - 1);
+    else if (!high)
+        value = slang::SVInt(width, 0, false);
+    value.setSigned(isSigned);
+    sir::ConstraintExpr row;
+    row.kind = RowKind::Constant;
+    row.type = type;
+    row.constant =
+        constantFrom(slang::ConstantValue(value), type, bound.sourceRange.start()).op.asConst();
+    return addRow(design_, std::move(row));
+}
+
 Row Lowerer::insideRow(const ast::Expression& e, ConstraintScope& scope) {
     // x inside {v, [lo:hi], ...} (11.4.13, 18.5.4): the subject and every
     // bound at their common type, a value v as the range [v:v].
@@ -1323,8 +1347,8 @@ Row Lowerer::insideRow(const ast::Expression& e, ConstraintScope& scope) {
             if (range.rangeKind != ast::ValueRangeKind::Simple)
                 constraintUnsupported(item->sourceRange.start(),
                                       "a tolerance range in a constraint");
-            rows.push_back(constraintRow(range.left(), scope));
-            rows.push_back(constraintRow(range.right(), scope));
+            rows.push_back(rangeBoundRow(range.left(), false, rows[0], scope));
+            rows.push_back(rangeBoundRow(range.right(), true, rows[0], scope));
         } else {
             if (!item->type->isIntegral())
                 constraintUnsupported(item->sourceRange.start(),
@@ -1358,8 +1382,8 @@ Row Lowerer::distRow(const ast::Expression& e, ConstraintScope& scope) {
             if (range.rangeKind != ast::ValueRangeKind::Simple)
                 constraintUnsupported(item.value.sourceRange.start(),
                                       "a tolerance range in a distribution");
-            bounds.push_back(constraintRow(range.left(), scope));
-            bounds.push_back(constraintRow(range.right(), scope));
+            bounds.push_back(rangeBoundRow(range.left(), false, bounds[0], scope));
+            bounds.push_back(rangeBoundRow(range.right(), true, bounds[0], scope));
         } else {
             if (!item.value.type->isIntegral())
                 constraintUnsupported(item.value.sourceRange.start(),
