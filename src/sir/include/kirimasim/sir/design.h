@@ -780,6 +780,11 @@ struct WrittenTimingCheck {
     WrittenTerminal reference;
     std::optional<WrittenTerminal> data;
     std::optional<WrittenTerminal> notifier;
+    /// With negative timing checks on: O14 solved the delayed signals that
+    /// this check's limits take part in (every `$setuphold` and `$recrem`,
+    /// and a check that reads a delayed signal), so VPI cannot write its
+    /// limits (P6 M7 step 4).
+    bool solved = false;
     bool operator==(const WrittenTimingCheck&) const = default;
 };
 /// One timing check of one instance. `limits` are selected, scaled and

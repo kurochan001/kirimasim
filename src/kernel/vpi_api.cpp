@@ -829,7 +829,7 @@ extern "C" void vpi_get_time(vpiHandle object, p_vpi_time time) {
 // Each fails with a reason before anything is read or changed.
 namespace {
 struct DelayRequest {
-    const Host::Timing* timing = nullptr;
+    Host::Timing* timing = nullptr;
     const Host::Object* object = nullptr;
     int type = 0, count = 0;
 };
@@ -963,6 +963,8 @@ extern "C" void vpi_get_delays(vpiHandle handle, p_vpi_delay delay) {
 // bits of the declaration, with the limits given or, without pulsere_flag,
 // the limits each transition had, as times (38.32). A scaled value becomes
 // ticks rounded as a delay given to vpi_put_value is (SCHEDULER_SPEC 1).
+// A timing check's limits become those the run uses and reading gives,
+// unless O14 solved its delayed signals for them.
 extern "C" void vpi_put_delays(vpiHandle handle, p_vpi_delay delay) {
     checked(0, [&](Host& h) {
         const auto request = delayRequest(h, handle, delay);
@@ -972,12 +974,49 @@ extern "C" void vpi_put_delays(vpiHandle handle, p_vpi_delay delay) {
             h.fail("VPI delay write in the read-only region");
             return 0;
         }
+        const int unit = request->object->info.unit;
         if (request->type == vpiTchk) {
-            h.fail("writing the limits of a timing check is not implemented yet (P6 M7 step 4)");
+            auto& timing = request->timing->object;
+            if (timing.solved) {
+                h.fail("O14 solved the delayed signals of this timing check for its limits as "
+                       "they are (--negative-timing-checks=on)");
+                return 0;
+            }
+            auto limits = timing.limits;
+            for (int i = 0; i < request->count; ++i) {
+                const auto& at = delay->da[i];
+                long double ticks = 0;
+                if (delay->time_type == vpiSimTime) {
+                    ticks = static_cast<long double>((std::uint64_t{at.high} << 32) | at.low);
+                } else {
+                    if (!std::isfinite(at.real)) {
+                        h.fail("a limit is a finite number");
+                        return 0;
+                    }
+                    ticks = std::round(static_cast<long double>(at.real) *
+                                       std::pow(10.0L, unit - h.precision));
+                }
+                if (std::fabs(ticks) >= std::ldexp(1.0L, 63)) {
+                    h.fail("a limit of 2^63 ticks or more has no time");
+                    return 0;
+                }
+                limits[static_cast<std::size_t>(i)] = static_cast<std::int64_t>(ticks);
+            }
+            const auto error = h.context.scheduler().writeTimingCheckLimits(
+                timing.rows.front(), limits, static_cast<unsigned>(request->count));
+            if (error == StrengthError::InvalidValue) {
+                h.fail("a timing check's limit is not below 0, but the start offset of $nochange");
+                return 0;
+            }
+            if (error != StrengthError::None) {
+                h.fail("the timing check refused the new limits");
+                return 0;
+            }
+            // Reading gives them back as written.
+            timing.limits = limits;
             return 0;
         }
         const auto per = delay->pulsere_flag ? 3 : 1;
-        const int unit = request->object->info.unit;
         std::vector<std::uint64_t> given;
         for (int i = 0; i < request->count * per; ++i) {
             const auto& at = delay->da[i];

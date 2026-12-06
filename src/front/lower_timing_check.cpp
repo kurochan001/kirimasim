@@ -713,6 +713,11 @@ void Lowerer::planNegativeTimingChecks(std::vector<PendingTimingCheck>& checks) 
     for (std::size_t i = 0; i < checks.size(); ++i) {
         auto& c = checks[i];
         const auto kind = c.row.kind;
+        // P6 M7 (VPI_SPEC.md, "Module paths, timing checks and their
+        // delays"): the delays solved here hold only for the limits as they
+        // are, so VPI cannot write the limits of a combined check or of a
+        // check that reads a delayed signal.
+        if (c.row.written && combined(c)) c.row.written->solved = true;
         if (narrow[i] || kind == SirKind::Skew || kind == SirKind::TimeSkew ||
             kind == SirKind::FullSkew)
             continue;
@@ -724,8 +729,10 @@ void Lowerer::planNegativeTimingChecks(std::vector<PendingTimingCheck>& checks) 
             const auto at = delayedSignals_.find(net);
             if (at != delayedSignals_.end() &&
                 std::ranges::any_of(bitsOf(net, e),
-                                    [&](const SignalBit& bit) { return delayOf(bit) != 0; }))
+                                    [&](const SignalBit& bit) { return delayOf(bit) != 0; })) {
                 e.terminal.slot = at->second;
+                if (c.row.written) c.row.written->solved = true;
+            }
             return smallest;
         };
         c.row.referenceDelay = move(c.reference, c.row.reference);

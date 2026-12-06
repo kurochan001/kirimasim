@@ -2,7 +2,7 @@
 
 [日本語](p6-vpi-delays-execution.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-06. This records steps 1 to 3 of the [approved proposal](p6-vpi-delays-proposal.md), M7 of the [P6 timing plan](p6-timing-plan.md). Step 1 gives the four objects, their properties and relations, read only, with the rows of SIR that reflect them (proposal sections 2, 6 and 8). Step 2 gives `vpi_get_delays` on paths and checks (section 3). Step 3 gives `vpi_put_delays` on paths, with pulse limits (section 4). Writing a check's limits comes with step 4.
+Date: 2026-12-06. This records steps 1 to 4 of the [approved proposal](p6-vpi-delays-proposal.md), M7 of the [P6 timing plan](p6-timing-plan.md), and M7's end. Step 1 gives the four objects, their properties and relations, read only, with the rows of SIR that reflect them (proposal sections 2, 6 and 8). Step 2 gives `vpi_get_delays` on paths and checks (section 3). Step 3 gives `vpi_put_delays` on paths, with pulse limits (section 4). Step 4 gives `vpi_put_delays` on timing checks (section 4), compares the paths with Icarus 13.0, and runs the matrices of M7 on both tiers.
 
 ## Step 1: the objects
 
@@ -102,6 +102,49 @@ Date: 2026-12-06. This records steps 1 to 3 of the [approved proposal](p6-vpi-de
 - New unit tests: `ModulePathWrites.KernelSpreadsValuesAsTheFrontDoes`, `ModulePathWrites.RefusedWritesChangeNothing` and `ModulePathWrites.LaterTransitionsTakeTheWrite`.
 - 13 new mutants, each caught; the mutants of M2 and step 2 whose code moved were run again, and each is caught.
 
-## Not yet done
+## Step 4: `vpi_put_delays` on timing checks, and M7's end
 
-- Step 4: `vpi_put_delays` on checks, the Icarus comparison and M7's end.
+### What runs
+
+- **Arguments and values** (38.32, proposal section 4): a check takes as many values as it has limits, one, or two for `$setuphold`, `$recrem`, `$fullskew` and `$nochange`, in the order of its arguments; `pulsere_flag` fails, as a check has no pulse limits. The time types and their conversion are those of a path's delays, with a sign: a limit is a 64-bit number of ticks below 2<sup>63</sup>.
+- **Values the run takes as written:** non-negative limits, and any start offset of `$nochange`, whose window then starts after the leading edge, as a negative offset written in the source does. The threshold of `$width` is no limit, so it keeps its value. Reading gives the values written.
+- **When:** from the end of compilation, as for reading, but not in `cbReadOnlySynch`. A check compares an event with the limits in force when it evaluates that event, also when the other event of the pair came before the write.
+- **Three readings that the proposal left open,** decided under the maintainer's standing approval and recorded in UNSPECIFIED_BEHAVIOR M7:
+  - a window of `$timeskew` or `$fullskew` that a timer closes (without `event_based`) keeps the close time and the limit it opened with, as a transition of a path already scheduled keeps its time;
+  - the window of `$nochange` ends at the trailing edge plus the end offset in force when the check evaluates the data event, so an end offset written after the trailing edge moves the end of a window that is closing;
+  - with `--negative-timing-checks=on`, O14 solved the delayed signals for the limits as they are, so a write fails, with a reason that names the option, to every `$setuphold` and `$recrem` and to every check that O14 made read a delayed signal; the other checks take writes. A violation's limits and offsets are printed as those in force when it is reported.
+- **What fails with a reason, changing nothing:** the forms that fail for reading, a count that the check does not take, `pulsere_flag`, a negative value but the start offset of `$nochange`, a value that is not a number or infinite, one of 2<sup>63</sup> ticks or more, a write in `cbReadOnlySynch`, and a write to a check that O14 solved.
+
+### Where the rules live
+
+- **Kernel:** `Scheduler::writeTimingCheckLimits` (`src/kernel/timing_check.cpp`) checks the count against `timingCheckLimitCount`, which numbers the limits of each kind once for VPI and the kernel, and the signs, then writes the check's limits. Each evaluation in `Scheduler::timingEvent` already reads the limits then; two kinds kept a time computed earlier and now keep what the readings need: a skew window keeps the limit it opened with (`windowLimit`), which the timer reports, and `$nochange` keeps the time of its trailing edge (`trailing`) and adds the end offset at each data event. `Scheduler::timingViolation` gives `$nochange`'s end offset, as it is in force then, in the original terms (`TimingViolation::end`); the VM prints it.
+- **VPI:** `vpi_put_delays` (`src/kernel/vpi_api.cpp`) shares its argument checks with reading (`delayRequest`), refuses a check that O14 solved, converts the values with their signs, calls the kernel, and keeps the values in the VPI object, which reading gives back.
+- **Front and SIR:** `planNegativeTimingChecks` (`src/front/lower_timing_check.cpp`) marks `WrittenTimingCheck::solved` on each combined check and on each check whose terminal it moves to a delayed signal, the one place that decides which checks O14 solved; the optional field `solved` of SIR v1 (text `written-solved`) carries it, and the reviewed contract takes it. The VM gives it to the VPI object.
+
+### Found during the implementation
+
+- **The reference had to take the limits as functions of time.** `tools/timing_check_reference.py` compared each pair with fixed limits. Its `violations()` now takes the writes and compares each event with the limits in force when it is evaluated; a timer window takes the limit at its opening. With no writes, its results on the three existing timing-check matrices are the same, file for file.
+- **Icarus 13.0 iterates the paths of an instance in another order** (the last declaration first; kirimasim gives source order, which the standard does not fix). A probe that picks a path by its position writes different paths in the two simulators; the comparison picks them by their delays.
+
+### Comparison with Icarus 13.0
+
+For the forms that Icarus 13.0 has (proposal section 7, "Tests"): a cell with two paths of one input and one output, `(a => y) = (6, 10)` and `(b => z) = (1, 2, 3)`, without flags, read with each of the five counts as `vpiSimTime`; written with one and six values on the second path and with two values on the first at the start of simulation, and with three and twelve values on the first during the run, each read back as twelve; and the output of the first path through a run whose input passes through `0`, `1` and `x`. The output of Icarus 13.0 (`vvp`, the release in Homebrew's cellar) and of kirimasim is the same, line for line (probe of 2026-12-06, not kept in the repository). Icarus has no timing check objects, so checks are not compared.
+
+### Both tiers
+
+The proposal's exit (section 7) is that the matrices pass on both tiers. `cli/vpi_timing`, `cli/vpi_delays` and `cli/vpi_delay_writes` now run each case with `--tier=vm` and `--tier=native`, from the source and from SIR format 1 loaded. On either tier the VM registers the objects (`prepareVpiTiming`), and a write changes the kernel's rows of paths and checks, which both tiers run with.
+
+### Tests
+
+- `tools/gen_vpi_delay_write_matrix.py` gains four designs for checks; with them it has 17 designs and 1,504 expected lines on standard output, and its runner now also compares the violations on standard error with those expected, and their count.
+  - `check_run`: each of the twelve checks in its own cell, its limits written during the run, once as ticks and once as scaled reals, so that a pair spans a write; and a `$setup` written at the end of compilation. 33 violations, from `tools/timing_check_reference.py`; the generator checks that the writes change the violations of every check.
+  - `check_scaled`: scaled reals in a cell of `1ns/100ps` under a precision of 1 ps, rounded to ticks and read back in the cell's unit, with a negative start offset of `$nochange`.
+  - `check_errors`: each form that fails on checks of one and two limits, then a read that shows nothing changed; a negative start offset of `$nochange`, which is taken, and of `$setuphold`, which is not; a write in `cbReadOnlySynch`.
+  - `check_solved`: with `--negative-timing-checks=on`, writes to a `$setuphold`, to a `$setup` that reads its delayed signal and to a `$recrem` whose delays are 0 fail, and one to a `$setup` on other signals is taken.
+  - The errors case of step 3 no longer writes to a check (a separate commit, before this step's).
+- New unit tests: `TimingCheckLimitWrites.RefusesWhatNoCheckTakes`, `TimingCheckLimitWrites.ThePairTakesTheLimitInForceAtItsEvaluation`, `TimingCheckLimitWrites.ATimerWindowKeepsTheLimitItOpenedWith`, `TimingCheckLimitWrites.TheEndOfANoChangeWindowIsTheOffsetAtTheDataEvent` and `TimingCheckWritten.ChecksWhoseDelaysWereSolvedAreMarked`.
+- 15 new mutants, each caught; the mutant of M4 that checked `$nochange`'s offsets in the original terms follows the code to the kernel and is caught.
+
+## M7's end
+
+M7 is complete: the objects of module paths and timing checks, reading their delays and limits, and writing them, as VPI_SPEC.md "Module paths, timing checks and their delays" gives them, with the matrices passing on both tiers and the paths agreeing with Icarus 13.0. Outside M7, as the proposal says: primitive objects and their delays, intermodule paths (with SDF in M6), expressions of conditions and terms, `min:typ:max` values and `append_flag`.

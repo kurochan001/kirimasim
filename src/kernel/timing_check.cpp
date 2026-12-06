@@ -381,7 +381,10 @@ void Scheduler::timingEvent(std::uint32_t index, bool reference, std::uint8_t tr
                 closeTimingWindow(c);
                 c.active = true;
                 c.window = t;
-                if (!spec.eventBased) scheduleTimingTimer(index, limit);
+                if (!spec.eventBased) {
+                    c.windowLimit = spec.limits[0];
+                    scheduleTimingTimer(index, limit);
+                }
                 return;
             }
             if (!enabled || !c.active) return;
@@ -422,7 +425,10 @@ void Scheduler::timingEvent(std::uint32_t index, bool reference, std::uint8_t tr
             c.active = true;
             c.window = t;
             c.windowData = data;
-            if (!spec.eventBased) scheduleTimingTimer(index, limitOf(data));
+            if (!spec.eventBased) {
+                c.windowLimit = data ? spec.limits[1] : spec.limits[0];
+                scheduleTimingTimer(index, limitOf(data));
+            }
             return;
         }
         case TimingCheckKind::Width: {
@@ -470,8 +476,8 @@ void Scheduler::timingEvent(std::uint32_t index, bool reference, std::uint8_t tr
                     }
                 } else if (c.open) {
                     c.open = false;
-                    c.closing = end > 0;
-                    c.closeAt = saturatingAdd(t, end);
+                    c.closing = true;
+                    c.trailing = t;
                 }
                 return;
             }
@@ -485,7 +491,7 @@ void Scheduler::timingEvent(std::uint32_t index, bool reference, std::uint8_t tr
                 inside = (start > 0 ||
                           (start == 0 ? since > 0
                                       : since > static_cast<std::uint64_t>(-(start + 1)) + 1)) &&
-                         (c.open || t < c.closeAt);
+                         (c.open || t < saturatingAdd(c.trailing, end));
             }
             if (inside) {
                 report(TimingPart::Whole, c.leading, t, start);
@@ -496,6 +502,26 @@ void Scheduler::timingEvent(std::uint32_t index, bool reference, std::uint8_t tr
             return;
         }
     }
+}
+
+// P6 M7 (VPI_SPEC.md, "Module paths, timing checks and their delays"; 38.32):
+// the run takes the limits written as its own. Each event is compared with
+// the limits in force when the check evaluates it, as the cases above read
+// `spec.limits` then; a skew window that a timer closes keeps the time and
+// the limit it opened with (windowLimit), as a scheduled transition of a
+// module path keeps its time.
+StrengthError Scheduler::writeTimingCheckLimits(std::uint32_t check,
+                                                std::array<std::int64_t, 2> limits,
+                                                unsigned count) noexcept {
+    if (check >= timingChecks_.size()) return StrengthError::InvalidTarget;
+    auto& spec = timingChecks_[check].spec;
+    if (count != timingCheckLimitCount(spec.kind)) return StrengthError::InvalidShape;
+    for (unsigned i = 0; i < count; ++i)
+        if (limits[i] < 0 && !(spec.kind == TimingCheckKind::NoChange && i == 0))
+            return StrengthError::InvalidValue;
+    for (unsigned i = 0; i < count; ++i)
+        spec.limits[i] = limits[i];
+    return StrengthError::None;
 }
 
 void Scheduler::closeTimingWindow(TimingCheckState& c) noexcept {
@@ -560,9 +586,7 @@ void Scheduler::timingTimer(std::uint32_t index, std::uint64_t generation) noexc
     v.check = index;
     v.expired = true;
     v.dataFirst = c.windowData;
-    const auto limit = c.spec.kind == TimingCheckKind::FullSkew && c.windowData ? c.spec.limits[1]
-                                                                                : c.spec.limits[0];
-    v.limit = limit;
+    v.limit = c.windowLimit;
     if (c.windowData) {
         v.dataTime = c.window;
         v.referenceTime = time_;
@@ -601,6 +625,9 @@ void Scheduler::timingViolation(std::uint32_t index, const TimingViolation& dela
         violation.limit = limit;
     if (after && !__builtin_add_overflow(violation.limit, violation.shift, &limit))
         violation.limit = limit;
+    if (spec.kind == TimingCheckKind::NoChange &&
+        !__builtin_add_overflow(spec.limits[1], violation.shift, &limit))
+        violation.end = limit;
     if (timingHook_.fn != nullptr) timingHook_.fn(timingHook_.frame, violation);
     if (!spec.hasNotifier || ending_) return;
     // 0 becomes 1, 1 becomes 0, x becomes 1 and z stays z (31.6, O10).

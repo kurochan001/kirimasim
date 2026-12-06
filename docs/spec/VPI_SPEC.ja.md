@@ -152,7 +152,7 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 
 ### モジュールパス、タイミングチェックとその遅延（P6 の M7）
 
-*2026-12-06、推奨どおりの選択に対するメンテナーの常設の承認のもとで承認（[M7 の提案](../notes/p6-vpi-delays-proposal.ja.md)の 2〜4 節。規則の全体はそこにあります）。この節と提案が異なるときは、この節に従います。オブジェクトは M7 の段階 1 で、`vpi_get_delays` は段階 2 で実装しました（2026-12-06、[記録](../notes/p6-vpi-delays-execution.ja.md)）。モジュールパスへの `vpi_put_delays` は段階 3 で実装しました（同じ日、同じ記録）。タイミングチェックへの書き込みは段階 4 を待ち、それまでは理由を付けて失敗します。*
+*2026-12-06、推奨どおりの選択に対するメンテナーの常設の承認のもとで承認（[M7 の提案](../notes/p6-vpi-delays-proposal.ja.md)の 2〜4 節。規則の全体はそこにあります）。この節と提案が異なるときは、この節に従います。オブジェクトは M7 の段階 1 で、`vpi_get_delays` は段階 2 で実装しました（2026-12-06、[記録](../notes/p6-vpi-delays-execution.ja.md)）。`vpi_put_delays` は、モジュールパスへのものを段階 3 で、タイミングチェックへのものを段階 4 で実装し（同じ日、同じ記録）、M7 を終えました。*
 
 **オブジェクト。** 反映が有効なとき（VPI ライブラリを読み込んだとき、または DPI の context import があるとき）、各モジュールインスタンスは `vpi_iterate(vpiModPath, instance)` でパスの宣言を、`vpi_iterate(vpiTchk, instance)` でタイミングチェックを、ソースの順に与えます（37.39、37.40）。1 つの `vpiModPath` のオブジェクトは、書いたとおりの 1 つの宣言を表し、その端子をすべて持ちます。`vpiModPathIn`、`vpiModPathOut`、`vpiModDataPathIn` は、型 `vpiPathTerm` の端子を反復します。`vpiTchk` は、`vpiTchkRefTerm` と `vpiTchkDataTerm` で型 `vpiTchkTerm` の端子を、`vpiTchkNotifier` で通知の変数を与えます。端子は `vpiExpr` で、それが指すネット、またはその 1 ビットを与えます。プロパティは提案の 2 節のとおりです。パスの型、極性、データの極性、`vpiModPathHasIfNone`（`ifnone` で宣言したパスで 1）、パスの端子の方向とエッジ、チェックの型とその端子のエッジです。エッジ感応パスのデータソースは、それが指すポートの方向を与え、ポートでないネットを指すときや式のときは `vpiNoDirection` を与えます（段階 1 で常設の承認により決めました）。式を与える関係（`vpiCondition`、`vpiDelay`、チェックの `vpiExpr` の反復）、部分選択の端子、インタフェースの中の specify ブロックは、理由を付けて失敗します。`vpiName` と `vpiFullName` も同じです。`--timing-checks=off` ではチェックを下ろさないので、チェックのオブジェクトはありません。`--negative-timing-checks=on` では、チェックの端子は遅延信号ではなく、書いたとおりのネットを指します。
 

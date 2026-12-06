@@ -1,15 +1,17 @@
 /* Copyright (c) 2026 The kirimasim Authors */
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
-/* vpi_put_delays on module paths (VPI_SPEC.md, "Module paths, timing checks
-   and their delays"). The plusarg +writes=<file> names a script, one command
-   per line, whose paths and checks are named by their line in the source:
+/* vpi_put_delays on module paths and timing checks (VPI_SPEC.md, "Module
+   paths, timing checks and their delays"). The plusarg +writes=<file> names
+   a script, one command per line, whose paths and checks are named by their
+   line in the source (a path, else a check):
 
      write <time> <line> sim|scaled <pulse> <n> <value>...   write, print ok or refused
-     read <time> <line>        print the twelve delays with their limits, in ticks
-     errors <line>             the calls that fail, at the start, then a read
-     compile <line>            a write at the end of compilation
-     readonly <time> <line>    a write in the read-only part of that time
-     check <line>              a write to the timing check on that line
+     read <time> <line>        print a path's twelve delays with their limits, in ticks
+     tread <time> <line> <n>   print a check's n limits, as reals in its module's unit
+     errors <line>             the calls that fail on a path, at the start, then a read
+     terrors <line> <n>        the same on a check with n limits
+     compile <line>            a write of 5 ticks at the end of compilation
+     readonly <time> <line>    a write of 5 ticks in the read-only part of that time
 
    Time 0 is the start of simulation; a later time is a cbAfterDelay from it.
    tools/gen_vpi_delay_write_matrix.py holds the designs, the scripts and the
@@ -50,6 +52,7 @@ static const char* outcome(void) {
     if (vpi_chk_error(&info) == 0 || info.message == 0 || info.message[0] == 0) return "ok";
     if (strstr(info.message, "start of simulation")) return "refused before the start";
     if (strstr(info.message, "read-only")) return "refused in the read-only part";
+    if (strstr(info.message, "--negative-timing-checks=on")) return "refused as solved";
     return "refused";
 }
 
@@ -81,6 +84,76 @@ static void fill(s_vpi_time* da) {
         da[i].high = da[i].low = SENTINEL;
         da[i].real = -7.0;
     }
+}
+
+static vpiHandle find_any(int line) {
+    vpiHandle path = find(vpiModPath, line);
+    return path ? path : find(vpiTchk, line);
+}
+
+/* A check's n limits, read again from a fresh iteration. */
+static void show_check(unsigned long long time, int line, int n) {
+    s_vpi_time da[MOST];
+    s_vpi_delay delay;
+    fill(da);
+    memset(&delay, 0, sizeof delay);
+    delay.da = da;
+    delay.no_of_delays = n;
+    delay.time_type = vpiScaledRealTime;
+    vpi_get_delays(find(vpiTchk, line), &delay);
+    printf("tread %llu %d:", time, line);
+    if (refused()) {
+        printf(" refused\n");
+        return;
+    }
+    for (int i = 0; i < n; ++i)
+        printf(" %g", da[i].real);
+    printf("\n");
+}
+
+/* Each call on a check that fails, then its limits, which none changed. */
+static void check_errors(const struct command* c, vpiHandle check) {
+    struct {
+        const char* name;
+        int time_type, mtm, count, pulse;
+        double last;
+        int huge;
+    } forms[] = {
+        {"count", vpiSimTime, 0, c->count + 1, 0, 1, 0},
+        {"pulse", vpiSimTime, 0, c->count, 1, 1, 0},
+        {"mtm", vpiSimTime, 1, c->count, 0, 1, 0},
+        {"suppress", vpiSuppressTime, 0, c->count, 0, 1, 0},
+        {"negative", vpiScaledRealTime, 0, c->count, 0, -1, 0},
+        {"not a number", vpiScaledRealTime, 0, c->count, 0, NAN, 0},
+        {"infinite", vpiScaledRealTime, 0, c->count, 0, INFINITY, 0},
+        {"past 2^63 ticks", vpiSimTime, 0, c->count, 0, 1, 1},
+    };
+    for (size_t i = 0; i < sizeof forms / sizeof forms[0]; ++i) {
+        s_vpi_time da[MOST];
+        s_vpi_delay delay;
+        memset(da, 0, sizeof da);
+        memset(&delay, 0, sizeof delay);
+        delay.da = da;
+        delay.no_of_delays = forms[i].count;
+        delay.time_type = forms[i].time_type;
+        delay.mtm_flag = forms[i].mtm;
+        delay.pulsere_flag = forms[i].pulse;
+        /* Every value 1, but the last one written. */
+        const int n = forms[i].count * (forms[i].pulse ? 3 : 1);
+        for (int k = 0; k < n && k < MOST; ++k) {
+            const int last = k == c->count - 1;
+            da[k].type = forms[i].time_type;
+            da[k].real = last ? forms[i].last : 1;
+            da[k].low = 1;
+            if (last && forms[i].huge) {
+                da[k].high = 0x80000000u;
+                da[k].low = 0;
+            }
+        }
+        vpi_put_delays(check, &delay);
+        printf("terrors: %s %s\n", forms[i].name, refused() ? "refused" : "accepted");
+    }
+    show_check(0, c->line, c->count);
 }
 
 static void show(const char* what, unsigned long long time, int line, vpiHandle path) {
@@ -187,33 +260,28 @@ static void errors(const struct command* c, vpiHandle path) {
 }
 
 static void perform(const struct command* c, unsigned long long now) {
-    if (strcmp(c->kind, "check") == 0) {
-        vpiHandle check = find(vpiTchk, c->line);
-        s_vpi_time da[MOST];
-        s_vpi_delay delay;
-        memset(da, 0, sizeof da);
-        memset(&delay, 0, sizeof delay);
-        delay.da = da;
-        delay.no_of_delays = 1;
-        delay.time_type = vpiSimTime;
-        vpi_put_delays(check, &delay);
-        printf("check %d: %s\n", c->line, refused() ? "refused" : "accepted");
+    if (strcmp(c->kind, "tread") == 0) {
+        show_check(now, c->line, c->count);
         return;
     }
-    vpiHandle path = find(vpiModPath, c->line);
-    if (!path) {
-        printf("%s %llu %d: no path\n", c->kind, now, c->line);
+    if (strcmp(c->kind, "terrors") == 0) {
+        check_errors(c, find(vpiTchk, c->line));
+        return;
+    }
+    vpiHandle target = find_any(c->line);
+    if (!target) {
+        printf("%s %llu %d: no path or check\n", c->kind, now, c->line);
         return;
     }
     if (strcmp(c->kind, "read") == 0) {
-        show("read", now, c->line, path);
+        show("read", now, c->line, target);
     } else if (strcmp(c->kind, "errors") == 0) {
-        errors(c, path);
+        errors(c, target);
     } else {
         s_vpi_time da[MOST];
         s_vpi_delay delay;
         describe(c, da, &delay);
-        vpi_put_delays(path, &delay);
+        vpi_put_delays(target, &delay);
         const char* result = outcome();
         printf("%s %llu %d: %s\n", c->kind, now, c->line, result);
     }
@@ -272,9 +340,11 @@ static void load(const char* name) {
         if (!word) continue;
         snprintf(c->kind, sizeof c->kind, "%s", word);
         if (strcmp(c->kind, "write") == 0 || strcmp(c->kind, "read") == 0 ||
-            strcmp(c->kind, "readonly") == 0)
+            strcmp(c->kind, "readonly") == 0 || strcmp(c->kind, "tread") == 0)
             c->time = strtoull(strtok(NULL, " \n"), NULL, 10);
         c->line = atoi(strtok(NULL, " \n"));
+        if (strcmp(c->kind, "tread") == 0 || strcmp(c->kind, "terrors") == 0)
+            c->count = atoi(strtok(NULL, " \n"));
         if (strcmp(c->kind, "readonly") == 0 || strcmp(c->kind, "compile") == 0) {
             /* One delay of 5 ticks, which the call refuses for its time. */
             c->count = 1;
@@ -305,11 +375,11 @@ static PLI_INT32 end_of_compile(p_cb_data data) {
     for (int i = 0; i < command_count; ++i)
         if (strcmp(commands[i].kind, "compile") == 0) {
             const struct command c = commands[i];
-            vpiHandle path = find(vpiModPath, c.line);
+            vpiHandle target = find_any(c.line);
             s_vpi_time da[MOST];
             s_vpi_delay delay;
             describe(&c, da, &delay);
-            vpi_put_delays(path, &delay);
+            vpi_put_delays(target, &delay);
             const char* result = outcome();
             printf("compile %d: %s\n", c.line, result);
         }

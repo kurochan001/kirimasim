@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · Development progress</title>
-  <desc id="desc">P0–P5 complete; P5 was released in 0.5.0. P6 is in progress: of the nine milestones of the P6 timing plan (switch-level modeling, module paths and timing checks), M0 to M5 have their steps done, M7 has steps 1 to 3 of 4 done, and M6 and M8 have not started. The parallel and embedding parts of P6 are not counted. On the IHP sg13g2 library, 30,400 output lines equalled Icarus 13.0 on both tiers, with all path delays 0. P7 is planned.</desc>
+  <desc id="desc">P0–P5 complete; P5 was released in 0.5.0. P6 is in progress: of the nine milestones of the P6 timing plan (switch-level modeling, module paths and timing checks), M0 to M5 and M7 have their steps done, and M6 and M8 have not started. The parallel and embedding parts of P6 are not counted. On the IHP sg13g2 library, 30,400 output lines equalled Icarus 13.0 on both tiers, with all path delays 0. P7 is planned.</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -29,9 +29,9 @@
   <text x="484" y="99" class="phase">P7</text>
   <text x="644" y="99" class="status" text-anchor="end">Planned</text>
   <text x="25" y="150" class="name">P6 timing plan: milestones with their steps done</text>
-  <text x="655" y="150" class="section active" text-anchor="end">6 of 9</text>
+  <text x="655" y="150" class="section active" text-anchor="end">7 of 9</text>
   <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#dce9e5"/>
-  <rect x="25" y="161" width="420" height="7" rx="3.5" fill="#007461"/>
+  <rect x="25" y="161" width="490" height="7" rx="3.5" fill="#007461"/>
   <text x="25" y="190" class="status">Parallel execution and embedding, the other parts of P6, are not counted.</text>
   <text x="25" y="230" class="section">P6 timing plan milestones</text>
   <path d="M24 243h632" stroke="#bdccce"/>
@@ -65,7 +65,7 @@
   <path d="M24 483h632" stroke="#dce4e4"/>
   <text x="26" y="507" class="id">M7</text>
   <text x="95" y="507" class="name">VPI for paths and checks</text>
-  <text x="654" y="507" class="status" text-anchor="end">Steps 1–3 of 4; put on checks is left</text>
+  <text x="654" y="507" class="status active" text-anchor="end">Objects; delays and limits read and written</text>
   <path d="M24 517h632" stroke="#dce4e4"/>
   <text x="26" y="541" class="id">M8</text>
   <text x="95" y="541" class="name">Acceptance</text>

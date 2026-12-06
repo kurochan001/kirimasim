@@ -32,6 +32,17 @@ enum class TimingCheckKind : std::uint8_t {
     NoChange
 };
 
+/// The number of limits of a check (31.3, 31.4; VPI_SPEC.md, "Module paths,
+/// timing checks and their delays"): two for `$setuphold`, `$recrem`,
+/// `$fullskew` and `$nochange` (whose two are its offsets), one for the
+/// others; the threshold of `$width` is not a limit.
+constexpr unsigned timingCheckLimitCount(TimingCheckKind kind) noexcept {
+    return kind == TimingCheckKind::SetupHold || kind == TimingCheckKind::RecRem ||
+                   kind == TimingCheckKind::FullSkew || kind == TimingCheckKind::NoChange
+               ? 2
+               : 1;
+}
+
 inline constexpr std::uint32_t kNoTimingCondition = UINT32_MAX;
 
 /// The transitions of 31.5 as bits: 01, 0x, 10, 1x, x0 and x1 are 1, 2, 4,
@@ -113,7 +124,8 @@ enum class TimingPart : std::uint8_t { Whole, Setup, Hold, Removal, Recovery };
 /// of the original events and `limit` is in their terms; `shift` is the
 /// reference's delay less the data's, by which an adjusted limit for data
 /// before the reference exceeds the original and one for data after it
-/// falls short of it.
+/// falls short of it. For `$nochange`, `limit` is the start offset and
+/// `end` the end offset, both as they were when the data event came.
 struct TimingViolation {
     std::uint32_t check = 0;
     TimingPart part = TimingPart::Whole;
@@ -123,6 +135,7 @@ struct TimingViolation {
     bool dataFirst = false;
     std::int64_t limit = 0;
     std::int64_t shift = 0;
+    std::int64_t end = 0;
 };
 
 /// Called for each violation, before the notifier toggles. The observer

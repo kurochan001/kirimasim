@@ -19,6 +19,12 @@ matrix = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(matrix)
 
 
+# The proposal's exit (section 7): the matrix passes on both tiers. On
+# either tier the VM registers the objects, and the kernel holds the rows of
+# paths and checks that both tiers run with.
+TIERS = ('vm', 'native')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--kirimasim', type=Path, required=True)
@@ -40,24 +46,33 @@ def main():
             return (f'{label}: exit {ran.returncode}\nexpected {expected}\n'
                     f'actual   {ran.stdout.splitlines()}\n{errors}')
 
+        def tiered(tier, name):
+            return ['--tier=' + tier, '--cache-dir=' + str(root / ('cache ' + name))]
+
         def run(row):
             name, source, expected, options = row
             path = root / (name + '.sv')
             path.write_text(source)
             vpi = '--vpi=' + str(plugin)
-            ran = bounded_run.run([exe, '--top=top', vpi, *options, path.name], cwd=root,
-                                  timeout=60)
-            failure = check(name, ran, expected)
-            if failure:
-                return failure
+            for tier in TIERS:
+                ran = bounded_run.run([exe, *tiered(tier, name), '--top=top', vpi, *options,
+                                       path.name], cwd=root, timeout=120)
+                failure = check(f'{name} ({tier})', ran, expected)
+                if failure:
+                    return failure
             saved = bounded_run.run([exe, '--top=top', vpi, *options, '--dump-sir=1', path.name],
                                     cwd=root, timeout=60)
             if saved.returncode:
                 return f'{name} saved: exit {saved.returncode}\n{saved.stderr}'
             (root / (name + '.sir')).write_text(saved.stdout)
-            loaded = bounded_run.run([exe, vpi, '--load-sir=' + name + '.sir'], cwd=root,
-                                     timeout=60)
-            return check(name + ' loaded', loaded, expected)
+            for tier in TIERS:
+                loaded = bounded_run.run([exe, *tiered(tier, name), vpi,
+                                          '--load-sir=' + name + '.sir'],
+                                         cwd=root, timeout=120)
+                failure = check(f'{name} loaded ({tier})', loaded, expected)
+                if failure:
+                    return failure
+            return None
 
         with ThreadPoolExecutor(args.jobs) as pool:
             failures = [f for f in pool.map(run, rows) if f]

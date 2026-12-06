@@ -2,7 +2,7 @@
 
 [English](p6-vpi-delays-execution.md) · この日本語版は英語版に従います。食い違うときは英語版が優先します。
 
-日付：2026-12-06。[承認された提案](p6-vpi-delays-proposal.ja.md)の段階 1〜3 の記録です。M7 は [P6 タイミング計画](p6-timing-plan.ja.md)の一つです。段階 1 は、4 種類のオブジェクトとそのプロパティと関係を読み取り専用で与え、それらを映す SIR の行を加えます（提案の 2、6、8 節）。段階 2 は、パスとチェックの `vpi_get_delays` を与えます（3 節）。段階 3 は、パルスの限界を含む、パスへの `vpi_put_delays` を与えます（4 節）。チェックの限界の書き込みは段階 4 で入ります。
+日付：2026-12-06。[承認された提案](p6-vpi-delays-proposal.ja.md)の段階 1〜4 と、M7 の終わりの記録です。M7 は [P6 タイミング計画](p6-timing-plan.ja.md)の一つです。段階 1 は、4 種類のオブジェクトとそのプロパティと関係を読み取り専用で与え、それらを映す SIR の行を加えます（提案の 2、6、8 節）。段階 2 は、パスとチェックの `vpi_get_delays` を与えます（3 節）。段階 3 は、パルスの限界を含む、パスへの `vpi_put_delays` を与えます（4 節）。段階 4 は、タイミングチェックへの `vpi_put_delays` を与え（4 節）、パスを Icarus 13.0 と比べ、M7 の行列を両方の段で走らせます。
 
 ## 段階 1：オブジェクト
 
@@ -102,6 +102,49 @@
 - 新しい単体テスト：`ModulePathWrites.KernelSpreadsValuesAsTheFrontDoes`、`ModulePathWrites.RefusedWritesChangeNothing`、`ModulePathWrites.LaterTransitionsTakeTheWrite`。
 - 新しいミュータントは 13 個で、どれも捕まります。コードが動いた M2 と段階 2 のミュータントも走らせ直し、どれも捕まります。
 
-## まだのもの
+## 段階 4：タイミングチェックへの `vpi_put_delays` と M7 の終わり
 
-- 段階 4。チェックへの `vpi_put_delays`、Icarus との比較、M7 の終わりです。
+### 動くもの
+
+- **引数と値**（38.32、提案の 4 節）：チェックは、限界の数だけの値を引数の順に取ります。1 つ、または `$setuphold`、`$recrem`、`$fullskew`、`$nochange` では 2 つです。チェックにはパルスの限界がないので、`pulsere_flag` は失敗します。時間の型とその変換はパスの遅延と同じですが、符号を持ちます。限界は 2<sup>63</sup> 未満の 64 ビットの刻みの数です。
+- **実行がそのまま取る値：** 0 以上の限界と、`$nochange` の任意の開始のオフセットです。負の開始のオフセットを書くと、ソースに負のオフセットを書いたときと同じく、窓は先行エッジのあとに始まります。`$width` のしきい値は限界ではないので、値を保ちます。読み取りは書いた値を返します。
+- **時期：** 読み取りと同じくコンパイルの終わりからです。ただし `cbReadOnlySynch` の中ではできません。チェックは事象を、それを評価する時に有効な限界と比べます。組のもう一方の事象が書き込みより前に来ていても同じです。
+- **提案が決めていなかった 3 つの読み方**を、保守者の、推奨どおりの選択を承認するという常設の承認により決め、UNSPECIFIED_BEHAVIOR の M7 に記録しました。
+  - タイマーが閉じる `$timeskew` と `$fullskew` の窓（`event_based` なし）は、開いた時の閉じる時刻と限界を保ちます。パスのすでに予定した遷移が時刻を保つのと同じです。
+  - `$nochange` の窓は、後続エッジに、データの事象を評価する時に有効な終わりのオフセットを足した時刻に終わります。後続エッジのあとに書いた終わりのオフセットは、閉じつつある窓の終わりを動かします。
+  - `--negative-timing-checks=on` のもとでは、O14 が遅延信号を今の限界に合わせて解いているので、すべての `$setuphold` と `$recrem`、および O14 が遅延信号を読ませたすべてのチェックへの書き込みは、そのオプションを名指す理由を付けて失敗します。ほかのチェックは書き込みを取ります。違反の限界とオフセットは、報告する時に有効なものを表示します。
+- **理由を付けて失敗し、何も変えないもの：** 読み取りで失敗する形、チェックが取らない数、`pulsere_flag`、`$nochange` の開始のオフセット以外の負の値、数でない値、無限大、2<sup>63</sup> 刻み以上の値、`cbReadOnlySynch` の中の書き込み、O14 が解いたチェックへの書き込みです。
+
+### 規則の置き場所
+
+- **カーネル：** `Scheduler::writeTimingCheckLimits`（`src/kernel/timing_check.cpp`）が、数を `timingCheckLimitCount` と照らし、符号を確かめて、チェックの限界を書きます。`timingCheckLimitCount` は、各種類の限界の数を VPI とカーネルのために一か所で決めます。`Scheduler::timingEvent` の各評価は、もともとその時の限界を読みます。前もって計算した時刻を保っていた 2 つの種類は、読み方が必要とするものを保つようになりました。スキューの窓は開いた時の限界（`windowLimit`）を保ち、タイマーはそれを報告します。`$nochange` は後続エッジの時刻（`trailing`）を保ち、データの事象ごとに終わりのオフセットを足します。`Scheduler::timingViolation` が、その時に有効な `$nochange` の終わりのオフセットを元の項で与え（`TimingViolation::end`）、VM がそれを表示します。
+- **VPI：** `vpi_put_delays`（`src/kernel/vpi_api.cpp`）は引数の確認を読み取りと共有し（`delayRequest`）、O14 が解いたチェックを拒み、値を符号ごと変換し、カーネルを呼び、値を VPI オブジェクトに保ちます。読み取りはそれを返します。
+- **フロントと SIR：** `planNegativeTimingChecks`（`src/front/lower_timing_check.cpp`）が、組み合わせのチェックと、端子を遅延信号に移した各チェックに `WrittenTimingCheck::solved` の印を付けます。O14 が解いたチェックを決めるのはここ一か所です。SIR v1 の省略可能な欄 `solved`（テキストは `written-solved`）がそれを運び、レビュー済みの契約もそれを取りました。VM はそれを VPI オブジェクトに渡します。
+
+### 実装中に分かったこと
+
+- **参照は限界を時刻の関数として取る必要がありました。** `tools/timing_check_reference.py` は、各組を固定の限界と比べていました。その `violations()` は今、書き込みを受け取り、各事象を評価する時に有効な限界と比べます。タイマーの窓は開いた時の限界を取ります。書き込みがなければ、既存の 3 つのタイミングチェックの行列での結果はファイルごとに同じです。
+- **Icarus 13.0 はインスタンスのパスを別の順でたどります**（最後の宣言が先。kirimasim はソースの順を与え、標準は順を決めていません）。位置でパスを選ぶプローブは、2 つのシミュレータで別のパスに書きます。比較では遅延でパスを選びます。
+
+### Icarus 13.0 との比較
+
+Icarus 13.0 が持つ形について（提案の 7 節「テスト」）：1 入力 1 出力の 2 本のパス `(a => y) = (6, 10)` と `(b => z) = (1, 2, 3)` を持つセルで、フラグなしに、5 つの数のそれぞれで `vpiSimTime` として読みます。シミュレーションの開始で 2 本目のパスに 1 個と 6 個の値を、1 本目に 2 個の値を書き、実行中に 1 本目に 3 個と 12 個の値を書き、それぞれ 12 個として読み戻します。そして、入力が `0`、`1`、`x` を通る実行での 1 本目のパスの出力を比べます。Icarus 13.0（`vvp`、Homebrew の cellar にあるリリース）と kirimasim の出力は、行ごとに同じでした（2026-12-06 のプローブ。リポジトリには置いていません）。Icarus にはタイミングチェックのオブジェクトがないので、チェックは比べていません。
+
+### 両方の段
+
+提案の終了条件（7 節）は、行列が両方の段で通ることです。`cli/vpi_timing`、`cli/vpi_delays`、`cli/vpi_delay_writes` は今、各場合を `--tier=vm` と `--tier=native` で、ソースからと、読み直した SIR format 1 から走らせます。どちらの段でもオブジェクトは VM が登録し（`prepareVpiTiming`）、書き込みは、両方の段が使うカーネルのパスとチェックの行を変えます。
+
+### テスト
+
+- `tools/gen_vpi_delay_write_matrix.py` にチェックの設計を 4 つ加えました。合わせて 17 個の設計と、標準出力の 1,504 行の期待値です。その実行器は、標準エラーの違反を期待するものと、その数とも比べるようになりました。
+  - `check_run`：12 のチェックをそれぞれ自分のセルに置き、実行中に限界を、刻みで一度、scaled の実数で一度書くので、組が書き込みをまたぎます。コンパイルの終わりに書く `$setup` もあります。違反は 33 個で、`tools/timing_check_reference.py` から作ります。生成器は、書き込みがどのチェックの違反も変えることを確かめます。
+  - `check_scaled`：精度 1 ps のもとの `1ns/100ps` のセルで、scaled の実数を刻みに丸め、セルの単位で読み戻します。`$nochange` の負の開始のオフセットも書きます。
+  - `check_errors`：限界 1 つと 2 つのチェックで失敗する形のそれぞれのあとに、何も変わっていないことを示す読み取りを置きます。`$nochange` の負の開始のオフセットは取られ、`$setuphold` のものは取られません。`cbReadOnlySynch` の中の書き込みも確かめます。
+  - `check_solved`：`--negative-timing-checks=on` のもとで、`$setuphold`、その遅延信号を読む `$setup`、遅延が 0 の `$recrem` への書き込みは失敗し、ほかの信号の `$setup` への書き込みは取られます。
+  - 段階 3 のエラーの場合は、チェックに書かなくなりました（この段階のコミットの前の、別のコミットです）。
+- 新しい単体テスト：`TimingCheckLimitWrites.RefusesWhatNoCheckTakes`、`TimingCheckLimitWrites.ThePairTakesTheLimitInForceAtItsEvaluation`、`TimingCheckLimitWrites.ATimerWindowKeepsTheLimitItOpenedWith`、`TimingCheckLimitWrites.TheEndOfANoChangeWindowIsTheOffsetAtTheDataEvent`、`TimingCheckWritten.ChecksWhoseDelaysWereSolvedAreMarked`。
+- 新しいミュータントは 15 個で、どれも捕まります。`$nochange` のオフセットを元の項で確かめていた M4 のミュータントは、コードを追ってカーネルに移り、捕まります。
+
+## M7 の終わり
+
+M7 は完了です。モジュールパスとタイミングチェックのオブジェクト、その遅延と限界の読み取り、その書き込みが、VPI_SPEC.md「モジュールパス、タイミングチェックとその遅延」のとおりに動き、行列は両方の段で通り、パスは Icarus 13.0 と一致します。提案のとおり M7 の外にあるもの：プリミティブのオブジェクトとその遅延、モジュール間パス（M6 の SDF とともに）、条件と端子の式、`min:typ:max` の値、`append_flag`。

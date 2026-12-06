@@ -725,6 +725,7 @@ std::string toText(const Design& d) {
                    std::to_string(w->limits[1]) + ") written-reference=" + written(w->reference);
             if (w->data) out += " written-data=" + written(*w->data);
             if (w->notifier) out += " written-notifier=" + written(*w->notifier);
+            if (w->solved) out += " written-solved";
         }
         out += locText(check.loc) + "\n";
     }

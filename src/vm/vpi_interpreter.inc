@@ -205,10 +205,9 @@ bool prepareVpiTiming() {
             object.notifier = term(*written.notifier, object.info.scopeName).object;
         object.rows = {i};
         object.limits = written.limits;
-        object.limitCount = check.kind == K::SetupHold || check.kind == K::RecRem ||
-                                    check.kind == K::FullSkew || check.kind == K::NoChange
-                                ? 2
-                                : 1;
+        object.solved = written.solved;
+        object.limitCount =
+            kernel::timingCheckLimitCount(static_cast<kernel::TimingCheckKind>(check.kind));
         vpi_.timingObject(std::move(object));
     }
     return true;

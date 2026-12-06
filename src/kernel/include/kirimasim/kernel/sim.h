@@ -750,6 +750,14 @@ public:
     /// Disarm the evaluator and the hook before their owner is destroyed.
     void detachTimingChecks(void* owner) noexcept;
     bool timingChecksConfigured() const noexcept { return !timingChecks_.empty(); }
+    /// P6 M7 (VPI_SPEC.md, "Module paths, timing checks and their delays"):
+    /// the first `count` limits of a check become `limits`, which the run
+    /// takes as written: none below 0, but the start offset of `$nochange`.
+    /// An event that a check evaluates after the write compares with them; a
+    /// window that a timer closes keeps the time and the limit it opened
+    /// with. A refused write changes nothing.
+    StrengthError writeTimingCheckLimits(std::uint32_t check, std::array<std::int64_t, 2> limits,
+                                         unsigned count) noexcept;
     std::uint64_t timingViolations() const noexcept { return timingViolations_; }
     /// Scalar full-range inertial state. Same pending range retains its due
     /// time; a different result cancels it; committed reversion schedules none.
@@ -1816,8 +1824,12 @@ private:
         std::uint64_t generation = 0;
         bool open = false;  ///< `$nochange`: the level since `leading`.
         std::uint64_t leading = 0;
+        /// `$nochange`: the level ended at `trailing`; the window lasts until
+        /// `trailing` plus the end offset in force when a data event comes.
         bool closing = false;
-        std::uint64_t closeAt = 0;
+        std::uint64_t trailing = 0;
+        /// A skew window that a timer closes: the limit it opened with.
+        std::int64_t windowLimit = 0;
     };
     struct TimingEvent {
         std::uint32_t check = 0;

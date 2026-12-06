@@ -83,14 +83,20 @@ def _latest(times, limit_time, strict):
     return max(found) if found else None
 
 
+def _limit_at(limit, t):
+    """A limit, or the limit in force at t (P6 M7: a function of time)."""
+    return limit(t) if callable(limit) else limit
+
+
 def _before_window(timestamps, timechecks, limit, part, timestamp_is_data):
     """tc - L < ts < tc, against the latest timestamp before tc."""
     out = []
-    if limit <= 0:
-        return out
     for tc in timechecks:
+        bound = _limit_at(limit, tc)
+        if bound <= 0:
+            continue
         ts = _latest(timestamps, tc, strict=True)
-        if ts is not None and tc - ts < limit:
+        if ts is not None and tc - ts < bound:
             out.append((part, tc, ts, 'pair') if timestamp_is_data else (part, ts, tc, 'pair'))
     return out
 
@@ -98,18 +104,41 @@ def _before_window(timestamps, timechecks, limit, part, timestamp_is_data):
 def _after_window(timestamps, timechecks, limit, part):
     """ts <= tc < ts + L, against the latest timestamp not after tc."""
     out = []
-    if limit <= 0:
-        return out
     for tc in timechecks:
+        bound = _limit_at(limit, tc)
+        if bound <= 0:
+            continue
         ts = _latest(timestamps, tc, strict=False)
-        if ts is not None and tc - ts < limit:
+        if ts is not None and tc - ts < bound:
             out.append((part, ts, tc, 'pair'))
     return out
 
 
-def violations(check, events, end_time):
+def limits_in_force(check, writes):
+    """The limits at each time: those of the check, then of each write
+    (time, (first, second)) of vpi_put_delays from its time on (P6 M7)."""
+    ordered = sorted(writes, key=lambda w: w[0])
+
+    def at(t):
+        limits = tuple(check.get('limits', (0, 0)))
+        for time, written in ordered:
+            if time <= t:
+                limits = tuple(written)
+        return limits
+    return at
+
+
+def violations(check, events, end_time, writes=()):
+    """writes: (time, (first, second)) of vpi_put_delays (P6 M7, VPI_SPEC.md,
+    "Module paths, timing checks and their delays"). An event is compared
+    with the limits in force when it is evaluated, also when the other
+    event of the pair came before the write; a skew window that a timer
+    closes keeps the time and the limit it opened with. No event may share
+    a write's time."""
+    times_of_events = {e[0] for e in events}
+    assert not any(w[0] in times_of_events for w in writes), 'a write meets an event'
+    at = limits_in_force(check, writes)
     kind = check['kind']
-    first, second = check.get('limits', (0, 0))
     ref_edges, data_edges = check.get('ref_edges'), check.get('data_edges')
     ref_enable, data_enable = check.get('ref_enable'), check.get('data_enable')
     ordered = _ordered(events)
@@ -124,37 +153,38 @@ def violations(check, events, end_time):
         r = times(refs, ref_edges, ref_enable)
         d = times(datas, data_edges, data_enable)
         if kind in ('setup', 'removal'):
-            return _before_window(d, r, first, '', True)
+            return _before_window(d, r, lambda t: at(t)[0], '', True)
         if kind in ('hold', 'recovery'):
-            return _after_window(r, d, first, '')
+            return _after_window(r, d, lambda t: at(t)[0], '')
         # In each part of a combined check the timestamp condition enables
         # the event that comes first, the timecheck condition the other.
         stamp, check_ = check.get('timestamp_enable'), check.get('timecheck_enable')
         if kind in ('setuphold', 'recrem'):
+            sh = kind == 'setuphold'
             before = _before_window(times(datas, data_edges, data_enable, stamp),
                                     times(refs, ref_edges, ref_enable, check_),
-                                    first if kind == 'setuphold' else second,
-                                    'setup' if kind == 'setuphold' else 'removal', True)
+                                    lambda t: at(t)[0 if sh else 1],
+                                    'setup' if sh else 'removal', True)
             after = _after_window(times(refs, ref_edges, ref_enable, stamp),
                                   times(datas, data_edges, data_enable, check_),
-                                  second if kind == 'setuphold' else first,
-                                  'hold' if kind == 'setuphold' else 'recovery')
+                                  lambda t: at(t)[1 if sh else 0],
+                                  'hold' if sh else 'recovery')
             return before + after
         out = []
         for tc in d:  # $skew: every data event (31.4.1)
             ts = _latest(r, tc, strict=False)
-            if ts is not None and tc - ts > first:
+            if ts is not None and tc - ts > at(tc)[0]:
                 out.append(('', ts, tc, 'pair'))
         return out
     if kind == 'timeskew' and check.get('event_based') and check.get('remain_active'):
-        return violations({**check, 'kind': 'skew'}, events, end_time)
+        return violations({**check, 'kind': 'skew'}, events, end_time, writes)
     if kind in ('timeskew', 'fullskew'):
-        return _skew_windows(check, ordered, end_time)
+        return _skew_windows(check, ordered, end_time, at)
     if kind == 'period':
         out = []
         previous = None
         for t in times(refs, ref_edges, ref_enable):
-            if previous is not None and first > 0 and t - previous < first:
+            if previous is not None and at(t)[0] > 0 and t - previous < at(t)[0]:
                 out.append(('', previous, t, 'pair'))
             previous = t
         return out
@@ -168,25 +198,26 @@ def violations(check, events, end_time):
                 stamp = e[0]  # a new matching edge replaces the timestamp
             elif detected(opposite(ref_edges), e) and stamp is not None:
                 w = e[0] - stamp
-                if check.get('threshold', 0) < w < first:
+                if check.get('threshold', 0) < w < at(e[0])[0]:
                     out.append(('', stamp, e[0], 'pair'))
                 stamp = None
         return out
     if kind == 'nochange':
-        return _nochange(check, ordered)
+        return _nochange(check, ordered, at)
     raise ValueError(kind)
 
 
-def _skew_windows(check, ordered, end_time):
-    """The states of section 3.2: dormant, or a window opened by a timestamp event."""
+def _skew_windows(check, ordered, end_time, at):
+    """The states of section 3.2: dormant, or a window opened by a timestamp
+    event. A window that a timer closes keeps the limit it opened with."""
     kind = check['kind']
     event_based = check.get('event_based', False)
     remain = check.get('remain_active', False)
-    first, second = check.get('limits', (0, 0))
     out = []
     window = None  # (time, opened by data)
 
-    def limit_of(by_data):
+    def limit_of(by_data, t):
+        first, second = at(t)
         return second if kind == 'fullskew' and by_data else first
 
     def expire(before_time):
@@ -194,7 +225,7 @@ def _skew_windows(check, ordered, end_time):
         if event_based or window is None:
             return
         t0, by_data = window
-        due = t0 + limit_of(by_data)
+        due = t0 + limit_of(by_data, t0)
         if due < before_time:  # the end of the time slot ts + L
             out.append(('', due, t0, 'expired-data') if by_data else ('', t0, due, 'expired'))
             window = None
@@ -219,7 +250,7 @@ def _skew_windows(check, ordered, end_time):
             if not on or window is None:
                 continue
             if event_based:
-                if t - window[0] > first:
+                if t - window[0] > at(t)[0]:
                     out.append(('', window[0], t, 'pair'))
                     window = None
                 continue
@@ -231,7 +262,7 @@ def _skew_windows(check, ordered, end_time):
                 window = None
             continue
         if window is not None and window[1] != is_data:
-            limit = limit_of(window[1])
+            limit = limit_of(window[1], t)
             if event_based and t - window[0] > limit:
                 if window[1]:
                     out.append(('', t, window[0], 'pair'))
@@ -245,15 +276,15 @@ def _skew_windows(check, ordered, end_time):
     # A window that the run outlives expires; one still open at its end
     # reports nothing.
     if window is not None and not event_based:
-        due = window[0] + limit_of(window[1])
+        due = window[0] + limit_of(window[1], window[0])
         if due <= end_time:
             expire(due + 1)
     return out
 
 
-def _nochange(check, ordered):
-    """Section 3.3: the window (leading - start, trailing + end)."""
-    start, end = check.get('limits', (0, 0))
+def _nochange(check, ordered, at):
+    """Section 3.3: the window (leading - start, trailing + end), with the
+    offsets in force when an edge or a data event is evaluated."""
     leading_edges = check['ref_edges']
     trailing_edges = opposite(leading_edges)
     ref_enable, data_enable = check.get('ref_enable'), check.get('data_enable')
@@ -261,9 +292,10 @@ def _nochange(check, ordered):
     out = []
     data_times = []
     open_since = None  # leading edge of the open level
-    closing = None     # (leading, close time) after the trailing edge
+    closing = None     # (leading, trailing edge) after the trailing edge
     for e in ordered:
         t = e[0]
+        start, end = at(t)
         if e[1] == 'ref':
             if not enabled(ref_enable, e):
                 continue
@@ -275,7 +307,7 @@ def _nochange(check, ordered):
                 if start > 0 and earlier and t - max(earlier) < start:
                     out.append(('', t, max(earlier), 'pair'))
             elif detected(trailing_edges, e) and open_since is not None:
-                closing = (open_since, t + end) if end > 0 else None
+                closing = (open_since, t)
                 open_since = None
             continue
         if not detected(data_edges, e) or not enabled(data_enable, e):
@@ -285,7 +317,7 @@ def _nochange(check, ordered):
         if leading is None:
             continue
         after_start = t > leading - start
-        inside = after_start and (open_since is not None or t < closing[1])
+        inside = after_start and (open_since is not None or t < closing[1] + end)
         if inside:
             out.append(('', leading, t, 'pair'))
     return out

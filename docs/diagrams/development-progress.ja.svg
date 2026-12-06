@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · 開発の進捗</title>
-  <desc id="desc">P0〜P5 は完了。P5 は 0.5.0 で公開。P6 は進行中で、P6 タイミング計画（スイッチレベル、モジュールパス、タイミングチェック）の 9 つのマイルストーンのうち、M0〜M5 は手順を終え、M7 は 4 手順のうち 1〜3 を終え、M6 と M8 は未着手。P6 の並列実行と埋め込みの部分は数に含めない。IHP sg13g2 のライブラリでは、出力の 30,400 行が両方式で Icarus 13.0 と一致（パス遅延はすべて 0）。P7 は計画段階。</desc>
+  <desc id="desc">P0〜P5 は完了。P5 は 0.5.0 で公開。P6 は進行中で、P6 タイミング計画（スイッチレベル、モジュールパス、タイミングチェック）の 9 つのマイルストーンのうち、M0〜M5 と M7 は手順を終え、M6 と M8 は未着手。P6 の並列実行と埋め込みの部分は数に含めない。IHP sg13g2 のライブラリでは、出力の 30,400 行が両方式で Icarus 13.0 と一致（パス遅延はすべて 0）。P7 は計画段階。</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -29,9 +29,9 @@
   <text x="484" y="99" class="phase">P7</text>
   <text x="644" y="99" class="status" text-anchor="end">計画</text>
   <text x="25" y="150" class="name">P6 タイミング計画：手順を終えたマイルストーン</text>
-  <text x="655" y="150" class="section active" text-anchor="end">9 件中 6 件</text>
+  <text x="655" y="150" class="section active" text-anchor="end">9 件中 7 件</text>
   <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#dce9e5"/>
-  <rect x="25" y="161" width="420" height="7" rx="3.5" fill="#007461"/>
+  <rect x="25" y="161" width="490" height="7" rx="3.5" fill="#007461"/>
   <text x="25" y="190" class="status">P6 のほかの部分（並列実行と埋め込み）は数に含めない</text>
   <text x="25" y="230" class="section">P6 タイミング計画のマイルストーン</text>
   <path d="M24 243h632" stroke="#bdccce"/>
@@ -65,7 +65,7 @@
   <path d="M24 483h632" stroke="#dce4e4"/>
   <text x="26" y="507" class="id">M7</text>
   <text x="95" y="507" class="name">パスとチェックの VPI</text>
-  <text x="654" y="507" class="status" text-anchor="end">4 手順のうち 1〜3。残りはチェックへの put</text>
+  <text x="654" y="507" class="status active" text-anchor="end">オブジェクト、遅延と限界の読み書き</text>
   <path d="M24 517h632" stroke="#dce4e4"/>
   <text x="26" y="541" class="id">M8</text>
   <text x="95" y="541" class="name">受入れ</text>

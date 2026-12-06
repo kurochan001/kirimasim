@@ -565,6 +565,7 @@ KIRIMASIM_SIR_FIELD(WrittenTimingCheck, limits, value)
 KIRIMASIM_SIR_FIELD(WrittenTimingCheck, reference, value)
 KIRIMASIM_SIR_FIELD(WrittenTimingCheck, data, value)
 KIRIMASIM_SIR_FIELD(WrittenTimingCheck, notifier, value)
+KIRIMASIM_SIR_FIELD(WrittenTimingCheck, solved, optional)
 
 KIRIMASIM_SIR_RECORD(NbaLayout, "nbaLayout")
 KIRIMASIM_SIR_FIELD(NbaLayout, values, value)

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 The kirimasim Authors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""The matrix of P6 M7 step 3 (VPI_SPEC.md, "Module paths, timing checks and
-their delays"; proposal section 4): vpi_put_delays on module paths.
+"""The matrix of P6 M7 steps 3 and 4 (VPI_SPEC.md, "Module paths, timing
+checks and their delays"; proposal section 4): vpi_put_delays on module paths
+and timing checks.
 
 - Read back: each of the five counts x both time types x with and without
   pulse limits, written at the start of simulation in two timescales, under
@@ -18,6 +19,14 @@ their delays"; proposal section 4): vpi_put_delays on module paths.
 - Errors: each form that fails, which changes nothing; a write at the end of
   compilation, in the read-only part of a time, and to a path with nothing
   to delay.
+- Checks: each of the twelve, its limits written during the run so that a
+  pair spans a write, and one written at the end of compilation; the
+  violations come from tools/timing_check_reference.py, whose violations()
+  takes the writes, and the generator checks that the writes change them.
+  Then scaled reals and their rounding, each form that fails on a check,
+  a negative start offset of $nochange, and, with
+  --negative-timing-checks=on, a write to a check whose delayed signals O14
+  solved, which fails, beside one on other signals, which does not.
 
 The expected lines come from the reference and from the rules of the
 proposal written here: the values spread to the twelve transitions as a
@@ -34,6 +43,8 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import module_path_reference as reference  # noqa: E402
+import timing_check_reference as checks  # noqa: E402
+import gen_timing_check_eval_matrix as evaluation  # noqa: E402
 
 COUNTS = (1, 2, 3, 6, 12)
 GLOBAL = -12  # the top's precision, 1ps
@@ -319,8 +330,224 @@ def errors_case():
     return 'errors', '\n'.join(source) + '\n', script, expected, []
 
 
+class Written(evaluation.Scenario):
+    """A scenario of the evaluation matrix whose limits VPI writes during the
+    run: writes are (time, (first, second)), the first in ticks and the
+    second as a scaled real (the unit is the tick here)."""
+
+    def __init__(self, name, check, spec, ref_text, data_text, writes, **more):
+        super().__init__(name, check, spec, ref_text, data_text, **more)
+        self.writes = writes
+
+    def count(self):
+        return 2 if self.check['kind'] in ('setuphold', 'recrem', 'fullskew', 'nochange') else 1
+
+    def violations(self, writes):
+        """The messages with the limits each was compared with: those in force
+        when the check evaluated the event that ends the pair, or for a
+        window that a timer closed, those it opened with."""
+        at = checks.limits_in_force(self.check, writes)
+        out = []
+        for v in checks.violations(self.check, self.events(), evaluation.END, writes):
+            _, rt, dt, how = v
+            when = min(rt, dt) if how.startswith('expired') else max(rt, dt)
+            saved = self.check
+            self.check = {**saved, 'limits': at(when)}
+            out.append(self.message(v))
+            self.check = saved
+        return out
+
+
+def check_run_scenarios():
+    """Each of the twelve checks, its limits written during the run so that a
+    pair spans a write: each is compared with the limits in force when the
+    check evaluates the event that ends it."""
+    c = evaluation.check
+    pos = checks.POSEDGE
+
+    def steps(*changes):
+        return [(time, signal, value, 'seq') for time, signal, value in changes]
+
+    before = steps((20, 'd', '1'), (23, 'r', '1'), (30, 'r', '0'), (60, 'd', '0'),
+                   (67, 'r', '1'), (75, 'r', '0'), (95, 'd', '1'), (98, 'r', '1'),
+                   (110, 'r', '0'))
+    after = steps((20, 'r', '1'), (23, 'd', '1'), (30, 'r', '0'), (60, 'r', '1'),
+                  (67, 'd', '0'), (75, 'r', '0'), (95, 'r', '1'), (98, 'd', '1'),
+                  (110, 'r', '0'))
+    one = [(50, (10, 0)), (97, (2, 0))]
+    both = steps((20, 'd', '1'), (23, 'r', '1'), (25, 'd', '0'), (30, 'r', '0'),
+                 (55, 'd', '1'), (60, 'r', '1'), (61, 'd', '0'), (70, 'r', '0'),
+                 (90, 'd', '1'), (95, 'r', '1'), (99, 'd', '0'), (110, 'r', '0'))
+    yield Written('setup', c('setup', (4, 0)), '$setup(d, posedge r, 4, notifier);',
+                  'posedge r', 'd', one, steps=before)
+    yield Written('removal', c('removal', (4, 0)), '$removal(posedge r, d, 4, notifier);',
+                  'posedge r', 'd', one, steps=before)
+    yield Written('hold', c('hold', (4, 0)), '$hold(posedge r, d, 4, notifier);',
+                  'posedge r', 'd', one, steps=after)
+    yield Written('recovery', c('recovery', (4, 0)), '$recovery(posedge r, d, 4, notifier);',
+                  'posedge r', 'd', one, steps=after)
+    yield Written('setuphold', c('setuphold', (4, 4)),
+                  '$setuphold(posedge r, d, 4, 4, notifier);', 'posedge r', 'd',
+                  [(50, (10, 2)), (80, (1, 6))], steps=both)
+    yield Written('recrem', c('recrem', (4, 4)), '$recrem(posedge r, d, 4, 4, notifier);',
+                  'posedge r', 'd', [(50, (2, 10)), (80, (6, 1))], steps=both)
+    yield Written('skew', c('skew', (4, 0)), '$skew(posedge r, d, 4, notifier);',
+                  'posedge r', 'd', [(50, (10, 0)), (97, (1, 0))],
+                  steps=steps((20, 'r', '1'), (26, 'd', '1'), (40, 'r', '0'), (60, 'r', '1'),
+                              (66, 'd', '0'), (80, 'r', '0'), (95, 'r', '1'), (99, 'd', '1'),
+                              (110, 'r', '0')))
+    # A window that a timer closes keeps the limit it opened with.
+    yield Written('timeskew', c('timeskew', (5, 0)), '$timeskew(posedge r, d, 5, notifier);',
+                  'posedge r', 'd', [(22, (15, 0)), (90, (3, 0))],
+                  steps=steps((20, 'r', '1'), (40, 'r', '0'), (60, 'r', '1'), (70, 'd', '1'),
+                              (80, 'r', '0'), (100, 'r', '1'), (102, 'd', '0'), (110, 'r', '0'),
+                              (120, 'r', '1'), (140, 'r', '0')))
+    yield Written('fullskew', c('fullskew', (5, 3), data_edges=pos),
+                  '$fullskew(posedge r, posedge d, 5, 3, notifier);', 'posedge r', 'posedge d',
+                  [(21, (2, 12))],
+                  steps=steps((20, 'd', '1'), (30, 'd', '0'), (40, 'r', '1'), (41, 'd', '1'),
+                              (50, 'r', '0'), (51, 'd', '0'), (60, 'd', '1'), (70, 'r', '1'),
+                              (80, 'r', '0'), (81, 'd', '0'), (90, 'r', '1'), (100, 'r', '0')))
+    yield Written('period', c('period', (10, 0)), '$period(posedge r, 10, notifier);',
+                  'posedge r', '', [(30, (3, 0)), (42, (20, 0))],
+                  steps=steps((20, 'r', '1'), (25, 'r', '0'), (28, 'r', '1'), (31, 'r', '0'),
+                              (34, 'r', '1'), (36, 'r', '0'), (40, 'r', '1'), (45, 'r', '0'),
+                              (55, 'r', '1'), (60, 'r', '0')))
+    # The threshold of $width keeps its value: the pulse of 1 at 70 stays
+    # below it.
+    yield Written('width', c('width', (10, 0), threshold=1), '$width(posedge r, 10, 1, notifier);',
+                  'posedge r', '', [(30, (3, 0)), (52, (20, 0))],
+                  steps=steps((20, 'r', '1'), (25, 'r', '0'), (35, 'r', '1'), (40, 'r', '0'),
+                              (50, 'r', '1'), (60, 'r', '0'), (70, 'r', '1'), (71, 'r', '0')))
+    # The end of a window is the trailing edge plus the end offset in force at
+    # the data event; a start offset may be written below 0.
+    yield Written('nochange', c('nochange', (2, 3), ref_edges=frozenset(pos)),
+                  '$nochange(posedge r, d, 2, 3, notifier);', 'posedge r', 'd',
+                  [(26, (0, 10)), (52, (5, 0)), (70, (-2, 0))],
+                  steps=steps((20, 'r', '1'), (21, 'd', '1'), (25, 'r', '0'), (30, 'd', '0'),
+                              (50, 'd', '1'), (54, 'r', '1'), (60, 'r', '0'), (62, 'd', '0'),
+                              (80, 'r', '1'), (81, 'd', '1'), (83, 'd', '0'), (90, 'r', '0')))
+
+
+def check_run_case():
+    """The checks of check_run_scenarios in one design; a write of the second
+    limit set is a scaled real. A $setup written at the end of compilation
+    takes its new limit from the start."""
+    scenarios = list(check_run_scenarios())
+    compiled = Written('compiled', evaluation.check('setup', (1, 0)),
+                       '$setup(d, posedge r, 1, notifier);', 'posedge r', 'd', [(-1, (5, 0))],
+                       steps=[(20, 'd', '1', 'seq'), (24, 'r', '1', 'seq'),
+                              (30, 'r', '0', 'seq')])
+    scenarios.append(compiled)
+    text = '`timescale 1ns/1ns\n'
+    lines = {}
+    for s in scenarios:
+        module = s.module()
+        lines[s.name] = text.count('\n') + 1 + module.split('\n').index('    ' + s.spec)
+        text += module
+    text += 'module top;\n' + ''.join(s.top() for s in scenarios) + 'endmodule\n'
+    script, stdout, violations = [], [], []
+    timed = []  # (time, order, command, line printed)
+    for s in scenarios:
+        line, n = lines[s.name], s.count()
+        start = tuple(s.check['limits'][:n])
+        if s is compiled:
+            script.append(f'compile {line}')
+            stdout.append(f'compile {line}: ok')
+            start = (5,)
+        else:
+            for k, (time, limits) in enumerate(s.writes):
+                kind = 'sim' if k % 2 == 0 else 'scaled'
+                values = ' '.join(str(v) for v in limits[:n])
+                if kind == 'sim' and any(v < 0 for v in limits[:n]):
+                    kind = 'scaled'  # ticks have no sign
+                timed.append((time, len(timed), f'write {time} {line} {kind} 0 {n} {values}',
+                              f'write {time} {line}: ok'))
+        timed.append((0, len(timed), f'tread 0 {line} {n}',
+                      f'tread 0 {line}: ' + ' '.join(str(v) for v in start)))
+        final = s.writes[-1][1][:n] if s.writes else start
+        timed.append((150, len(timed), f'tread 150 {line} {n}',
+                      f'tread 150 {line}: ' + ' '.join(str(v) for v in final)))
+        found = s.violations(s.writes)
+        if found == s.violations([]) and s is not compiled:
+            raise ValueError(f'{s.name}: the writes change no violation')
+        violations += found
+    timed.sort(key=lambda w: (w[0], w[1]))
+    script += [w[2] for w in timed]
+    stdout += [w[3] for w in timed]
+    for s in scenarios:
+        found = s.violations(s.writes)
+        stdout.append(f'{s.name} ' + checks.notifier_after(s.notifier, len(found)))
+    return 'check_run', text, script, stdout, [], violations
+
+
+def check_scaled_case():
+    """Scaled reals in a cell of 1ns/100ps under a precision of 1ps: a limit
+    rounds to ticks as a path's delay does, and reads back in the cell's
+    unit."""
+    source = ['`timescale 1ns/1ps', 'module top;', '  reg r, d;', '  leaf u(r, d);', 'endmodule',
+              '`timescale 1ns/100ps', 'module leaf(input r, d);', '  specify',
+              '    $setup(d, posedge r, 1.5);', '    $nochange(posedge r, d, 0.5, 1.5);',
+              '  endspecify', 'endmodule']
+    # The times of the script are ticks of 1ps.
+    script = ['tread 0 9 1', 'tread 0 10 2',
+              'write 1000 9 scaled 0 1 2.5', 'tread 1000 9 1',
+              'write 2000 9 sim 0 1 3000', 'tread 2000 9 1',
+              'write 3000 9 scaled 0 1 2.0004', 'tread 3000 9 1',
+              'write 4000 10 scaled 0 2 -0.25 0.0016', 'tread 4000 10 2']
+    expected = ['tread 0 9: 1.5', 'tread 0 10: 0.5 1.5',
+                'write 1000 9: ok', 'tread 1000 9: 2.5',
+                'write 2000 9: ok', 'tread 2000 9: 3',
+                'write 3000 9: ok', 'tread 3000 9: 2',
+                'write 4000 10: ok', 'tread 4000 10: -0.25 0.002']
+    return 'check_scaled', '\n'.join(source) + '\n', script, expected, []
+
+
+TCHK_ERRORS = ['count', 'pulse', 'mtm', 'suppress', 'negative', 'not a number', 'infinite',
+               'past 2^63 ticks']
+
+
+def check_errors_case():
+    """The calls on checks that fail, which change nothing; a negative start
+    offset of $nochange, which does not; and a write in the read-only part."""
+    source = ['`timescale 1ns/1ns', 'module top;', '  reg r, d;', '  leaf u(r, d);', 'endmodule',
+              'module leaf(input r, d);', '  specify', '    $setup(d, posedge r, 3);',
+              '    $nochange(posedge r, d, 1, 2);', '    $setuphold(posedge r, d, 2, 3);',
+              '  endspecify', 'endmodule']
+    script = ['terrors 8 1', 'terrors 9 2', 'terrors 10 2',
+              'write 0 9 scaled 0 2 -3 4', 'tread 0 9 2',
+              'write 0 10 scaled 0 2 -1 4', 'tread 0 10 2', 'readonly 7 8', 'tread 7 8 1']
+    expected = []
+    for line, limits in ((8, '3'), (9, '1 2'), (10, '2 3')):
+        expected += [f'terrors: {form} refused' for form in TCHK_ERRORS]
+        expected.append(f'tread 0 {line}: {limits}')
+    expected += ['write 0 9: ok', 'tread 0 9: -3 4', 'write 0 10: refused', 'tread 0 10: 2 3',
+                 'tread 7 8: 3', 'readonly 7 8: refused in the read-only part']
+    return 'check_errors', '\n'.join(source) + '\n', script, expected, []
+
+
+def check_solved_case():
+    """With --negative-timing-checks=on, O14 solves the delayed signals of
+    every $setuphold and $recrem for their limits as they are, also when the
+    delays are 0: a write to one, or to a check that reads a delayed signal,
+    fails; a check on other signals takes one."""
+    source = ['`timescale 1ns/1ns', 'module top;', '  reg clk, d, e, f;', '  leaf u(clk, d, e, f);',
+              'endmodule', 'module leaf(input clk, d, e, f);', '  reg n;', '  wire dclk, dd;',
+              '  specify', '    $setuphold(posedge clk, d, -2, 5, n, , , dclk, dd);',
+              '    $setup(d, posedge clk, 3, n);', '    $setup(e, posedge f, 3, n);',
+              '    $recrem(posedge f, e, 1, 2, n);', '  endspecify', 'endmodule']
+    script = ['write 0 10 sim 0 2 1 1', 'write 0 11 sim 0 1 1', 'write 0 12 sim 0 1 4',
+              'write 0 13 sim 0 2 3 4', 'tread 0 10 2', 'tread 0 11 1', 'tread 0 12 1',
+              'tread 0 13 2']
+    expected = ['write 0 10: refused as solved', 'write 0 11: refused as solved',
+                'write 0 12: ok', 'write 0 13: refused as solved', 'tread 0 10: -2 5',
+                'tread 0 11: 3', 'tread 0 12: 4', 'tread 0 13: 1 2']
+    return ('check_solved', '\n'.join(source) + '\n', script, expected,
+            ['--negative-timing-checks=on'])
+
+
 def cases():
-    """(name, source, script, expected lines, options)."""
+    """(name, source, script, expected lines, options[, violations])."""
     for name, scale in TIMESCALES.items():
         for pulse in ('default', 'percent', 'pathpulse'):
             yield round_trip(f'round_trip_{name}_{pulse}', scale, pulse)
@@ -328,20 +555,28 @@ def cases():
         for pulse in ('default', 'percent', 'pathpulse'):
             yield run_case(f'run_{kind}_{pulse}', kind, pulse)
     yield errors_case()
+    yield check_run_case()
+    yield check_scaled_case()
+    yield check_errors_case()
+    yield check_solved_case()
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path)
     args = parser.parse_args()
-    rows = [{'name': n, 'source': s, 'script': c, 'expected': e, 'options': o}
-            for n, s, c, e, o in cases()]
+    rows = [{'name': row[0], 'source': row[1], 'script': row[2], 'expected': row[3],
+             'options': row[4], 'violations': row[5] if len(row) > 5 else []}
+            for row in cases()]
     if args.out:
         args.out.mkdir(parents=True, exist_ok=True)
         for row in rows:
             (args.out / (row['name'] + '.sv')).write_text(row['source'])
             (args.out / (row['name'] + '.writes')).write_text('\n'.join(row['script']) + '\n')
             (args.out / (row['name'] + '.expected')).write_text('\n'.join(row['expected']) + '\n')
+            if row['violations']:
+                (args.out / (row['name'] + '.violations')).write_text(
+                    '\n'.join(row['violations']) + '\n')
     else:
         print(json.dumps(rows, indent=1))
 

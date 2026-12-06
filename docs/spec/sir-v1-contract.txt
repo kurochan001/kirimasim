@@ -268,7 +268,7 @@ record PathDeclaration pathDeclaration instance loc connection enable edge polar
 record NetDelay netDelay net undelayed origin relay delays loc
 record TimingCheckEvent timingCheckEvent terminal declaration edges condition enable text
 record TimingCheck timingCheck instance kind reference data limits threshold eventBased remainActive timestampCondition timestampEnable timecheckCondition timecheckEnable notifier loc ?referenceDelay ?dataDelay ?written
-record WrittenTimingCheck writtenTimingCheck limits reference data notifier
+record WrittenTimingCheck writtenTimingCheck limits reference data notifier ?solved
 record NbaLayout nbaLayout values events targets
 record NbaSlotEvent nbaSlotEvent part edge guard
 record NbaNamedEvent nbaNamedEvent value guard

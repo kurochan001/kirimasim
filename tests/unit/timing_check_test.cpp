@@ -5,6 +5,7 @@
 // UNSPECIFIED_BEHAVIOR.md O14): the kernel's reports in the original terms,
 // the rows that the kernel and the SIR verifier refuse, and the rows the
 // front makes. Written from the proposal, not from the implementation.
+#include <array>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -41,7 +42,12 @@ struct Bench {
         std::uint64_t time;
         bool reference;
         unsigned value;
+        // P6 M7: a write of the check's limits, as vpi_put_delays makes it,
+        // in place of a change; `count` limits.
+        unsigned count = 0;
+        std::array<std::int64_t, 2> limits{};
     };
+    std::vector<k::StrengthError> written;
     std::vector<Change> changes;
     std::size_t next = 0;
     k::ProcessId process;
@@ -67,6 +73,11 @@ struct Bench {
                 return static_cast<kirima_status>(k::Status::Waiting);
             }
             ++self.next;
+            if (change.count != 0) {
+                self.written.push_back(
+                    sched.writeTimingCheckLimits(0, change.limits, change.count));
+                continue;
+            }
             const std::uint64_t words[2] = {change.value, 0};
             sched.write({change.reference ? self.r : self.x, 0, 0, 1}, words);
         }
@@ -128,6 +139,83 @@ TEST(TimingCheckDelays, SetupReportsTheOriginalTimesAndTheWrittenLimit) {
     EXPECT_EQ(b.seen[0].dataTime, 94U);
     EXPECT_EQ(b.seen[0].limit, 9);
     EXPECT_EQ(b.seen[0].shift, -5);
+}
+
+// P6 M7 step 4 (VPI_SPEC.md, "Module paths, timing checks and their
+// delays"): a write takes as many limits as the check has, each not below
+// 0 but the start offset of $nochange, and a refused write changes nothing.
+TEST(TimingCheckLimitWrites, RefusesWhatNoCheckTakes) {
+    using E = k::StrengthError;
+    Bench b;
+    const std::array<k::TimingCheckSpec, 2> specs{b.spec(k::TimingCheckKind::Setup, 4, 0),
+                                                  b.spec(k::TimingCheckKind::NoChange, 1, 2)};
+    ASSERT_TRUE(b.ctx.scheduler().configureTimingChecks(specs, {}, {&Bench::record, &b}));
+    auto& sched = b.ctx.scheduler();
+    EXPECT_EQ(sched.writeTimingCheckLimits(2, {1, 0}, 1), E::InvalidTarget);
+    EXPECT_EQ(sched.writeTimingCheckLimits(0, {1, 1}, 2), E::InvalidShape);
+    EXPECT_EQ(sched.writeTimingCheckLimits(1, {1, 1}, 1), E::InvalidShape);
+    EXPECT_EQ(sched.writeTimingCheckLimits(0, {-1, 0}, 1), E::InvalidValue);
+    EXPECT_EQ(sched.writeTimingCheckLimits(1, {1, -1}, 2), E::InvalidValue);
+    EXPECT_EQ(sched.writeTimingCheckLimits(1, {-3, 5}, 2), E::None);
+    // x at 97, r at 100: 3 is under the limit 4 that the refused writes kept.
+    b.play({{97, false, 1}, {100, true, 1}});
+    ASSERT_EQ(b.seen.size(), 1U);
+    EXPECT_EQ(b.seen[0].check, 0U);
+    EXPECT_EQ(b.seen[0].limit, 4);
+}
+
+// An event is compared with the limits in force when the check evaluates
+// it, also when the other event of the pair came before the write: x at 95
+// under the limit 10, the limit 2 written at 97, r at 98: 3 is not under 2.
+// Then 10 again at 120, and x at 125, r at 130: 5 is under it.
+TEST(TimingCheckLimitWrites, ThePairTakesTheLimitInForceAtItsEvaluation) {
+    Bench b;
+    ASSERT_TRUE(b.configure(b.spec(k::TimingCheckKind::Setup, 10, 0)));
+    b.play({{95, false, 1},
+            {97, false, 0, 1, {2, 0}},
+            {98, true, 1},
+            {110, true, 0},
+            {120, false, 0, 1, {10, 0}},
+            {125, false, 0},
+            {130, true, 1}});
+    EXPECT_EQ(b.written, (std::vector{k::StrengthError::None, k::StrengthError::None}));
+    ASSERT_EQ(b.seen.size(), 1U);
+    EXPECT_EQ(b.seen[0].referenceTime, 130U);
+    EXPECT_EQ(b.seen[0].dataTime, 125U);
+    EXPECT_EQ(b.seen[0].limit, 10);
+}
+
+// $timeskew without event_based: the window that r opens at 20 under the
+// limit 5 keeps its close time and limit through the write of 15 at 22; the
+// next window, at 60, takes 15, so x at 70 closes it in time.
+TEST(TimingCheckLimitWrites, ATimerWindowKeepsTheLimitItOpenedWith) {
+    Bench b;
+    ASSERT_TRUE(b.configure(b.spec(k::TimingCheckKind::TimeSkew, 5, 0)));
+    b.play({{20, true, 1},
+            {22, false, 0, 1, {15, 0}},
+            {40, true, 0},
+            {60, true, 1},
+            {70, false, 1},
+            {80, true, 0}});
+    ASSERT_EQ(b.seen.size(), 1U);
+    EXPECT_TRUE(b.seen[0].expired);
+    EXPECT_EQ(b.seen[0].referenceTime, 20U);
+    EXPECT_EQ(b.seen[0].dataTime, 25U);
+    EXPECT_EQ(b.seen[0].limit, 5);
+}
+
+// $nochange(posedge r, x, 2, 3): r rises at 20 and falls at 25; the end
+// offset written at 26 is 10, so x at 30 is inside (18, 25 + 10), reported
+// with the offsets in force then. Under the old end, 3, it is not.
+TEST(TimingCheckLimitWrites, TheEndOfANoChangeWindowIsTheOffsetAtTheDataEvent) {
+    Bench b;
+    ASSERT_TRUE(b.configure(b.spec(k::TimingCheckKind::NoChange, 2, 3)));
+    b.play({{20, true, 1}, {25, true, 0}, {26, false, 0, 2, {0, 10}}, {30, false, 1}});
+    ASSERT_EQ(b.seen.size(), 1U);
+    EXPECT_EQ(b.seen[0].referenceTime, 20U);
+    EXPECT_EQ(b.seen[0].dataTime, 30U);
+    EXPECT_EQ(b.seen[0].limit, 0);
+    EXPECT_EQ(b.seen[0].end, 10);
 }
 
 // $recrem: removal is the limit for data before the reference, recovery
@@ -317,6 +405,29 @@ TEST(TimingCheckWritten, RowsKeepTheLimitsAndTerminalsAsWritten) {
     EXPECT_NE(s::toText(d).find(" written=(-4,9) written-reference="), std::string::npos);
     for (const auto& check : lowered(kCell, true, false).timingChecks)
         EXPECT_FALSE(check.written.has_value());
+}
+
+// P6 M7 step 4: the limits that O14 solved delayed signals for cannot be
+// written, so the front marks a combined check, and a check that reads a
+// delayed signal, when the option is on; never a skew check on the originals.
+TEST(TimingCheckWritten, ChecksWhoseDelaysWereSolvedAreMarked) {
+    const auto on = lowered(kCell, true, true);
+    ASSERT_EQ(on.timingChecks.size(), 3U);
+    const auto& hold = on.timingChecks[0].written;
+    const auto& skew = on.timingChecks[1].written;
+    const auto& width = on.timingChecks[2].written;
+    if (!hold || !skew || !width) FAIL() << "the checks keep nothing as written";
+    EXPECT_TRUE(hold->solved);
+    EXPECT_FALSE(skew->solved);
+    EXPECT_TRUE(width->solved);
+    EXPECT_NE(s::toText(on).find(" written-solved"), std::string::npos);
+    const auto off = lowered(kCell, false, true);
+    ASSERT_EQ(off.timingChecks.size(), 3U);
+    for (const auto& check : off.timingChecks) {
+        if (!check.written) FAIL() << "the checks keep nothing as written";
+        EXPECT_FALSE(check.written->solved);
+    }
+    EXPECT_EQ(s::toText(off).find("written-solved"), std::string::npos);
 }
 
 TEST(TimingCheckWritten, VerifierRefusesRowsThatDisagree) {

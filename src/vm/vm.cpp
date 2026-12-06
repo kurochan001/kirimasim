@@ -10950,10 +10950,11 @@ private:
                         at(v.dataTime) + ", limit " + time(v.limit);
                 break;
             case sir::TimingCheckKind::NoChange:
-                // The offsets in the original terms (31.9.1; TimingViolation).
+                // The offsets in force, in the original terms (31.9.1;
+                // TimingViolation), also after VPI wrote them (P6 M7).
                 line += ", reference " + ref + " at " + at(v.referenceTime) + ", data " + data +
-                        " at " + at(v.dataTime) + ", start " + time(check.limits[0] - v.shift) +
-                        ", end " + time(check.limits[1] + v.shift);
+                        " at " + at(v.dataTime) + ", start " + time(v.limit) + ", end " +
+                        time(v.end);
                 break;
             default:
                 if (!v.expired)

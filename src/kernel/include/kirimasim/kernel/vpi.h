@@ -88,6 +88,9 @@ struct VpiTimingObject {
     std::vector<std::uint32_t> rows;       ///< Kernel module path rows, or the check's index.
     std::array<std::int64_t, 2> limits{};  ///< A check's limits as written.
     unsigned limitCount = 0;
+    /// O14 solved the delayed signals that the check's limits take part in,
+    /// so they cannot be written (P6 M7 step 4).
+    bool solved = false;
 };
 struct VpiRoutine {
     std::string name;
