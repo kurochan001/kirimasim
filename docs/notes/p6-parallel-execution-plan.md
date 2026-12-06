@@ -2,7 +2,7 @@
 
 [日本語](p6-parallel-execution-plan.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-02. Base `4133d0df`. Status: proposed, not yet approved. Written at the maintainer's request of 2026-12-02. The maintainer asked whether speeding up a simulation with several threads should become a new phase, P16; the answer was that P6 already holds parallel execution and lacks only a plan, which this note gives. It covers the parallel part of P6; switch-level work and embedding (`lib-create`) keep their own scope. Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note; the amendments it needs are listed in "Approvals this plan needs" and are made only after a person approves them.
+Date: 2026-12-02. Base `4133d0df`. Status: **approved on 2026-12-07** ([approvals](#approvals-this-plan-needs)): the maintainer approved the plan (item 1); items 2 to 4 come back with M0, M1 and M2. Written at the maintainer's request of 2026-12-02. The maintainer asked whether speeding up a simulation with several threads should become a new phase, P16; the answer was that P6 already holds parallel execution and lacks only a plan, which this note gives. It covers the parallel part of P6; switch-level work and embedding (`lib-create`) keep their own scope. Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note; the amendments it needs are listed in "Approvals this plan needs" and are made only after a person approves them.
 
 **Moved to P7 (2026-12-06).** The maintainer judged P6 complete with its timing plan, and this part moved to P7. The note keeps its name and its wording of P6.
 
@@ -71,6 +71,8 @@ This plan covers only the parallel part. The first item below has a plan, approv
 - **Embedding (`lib-create`).** LIB_EXPORT_SPEC has headings only; RUNTIME_ABI 7 describes the library for other simulators, with only its DPI entries visible; P8 preparation 6a and 6b ask whether it exposes the introspection model and where the saved database goes.
 
 ## Approvals this plan needs
+
+**Approved on 2026-12-07:** item 1, this plan, by the maintainer. The README mentions it in the P7 row, where it moved on 2026-12-06. Items 2 to 4 come back for approval with M0, M1 and M2. The plan starts after P15's M2, and the P15 plan is still proposed.
 
 1. This plan, and the mention of it in the README's P6 row.
 2. After M0, the threshold of the approved entry criterion.

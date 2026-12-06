@@ -19,7 +19,7 @@ Today `lib-create` is a planned subcommand, not a current one (REFERENCE_MANUAL.
 - The roadmap gives P6 embedding (`lib-create`) ([roadmap revision](p3-p7-roadmap-revision.md)). CLI.md 1 lists `lib-create`, which makes a DPI library, for P6.
 - RUNTIME_ABI 7: such a library is the boundary of RUNTIME_ABI with DPI-C entries and wrappers added. Only the DPI entries are visible symbols, and the rest are hidden. The details belong to LIB_EXPORT_SPEC.
 - RUNTIME_ABI 9: a library embedded in another simulator has no exit code (9.3.9). Output and standard input go where the Context says (9.3.10). The current Context is set around each call into C (9.6).
-- Embedding does not wait for the parallel part (approved 2026-11-29). The [parallel plan](p6-parallel-execution-plan.md) (proposed) adds that an embedded model runs on its host's thread and starts no workers unless the host asks.
+- Embedding does not wait for the parallel part (approved 2026-11-29). The [parallel plan](p6-parallel-execution-plan.md) (approved on 2026-12-07) adds that an embedded model runs on its host's thread and starts no workers unless the host asks.
 - [Preparing P4–P7 for P8](p8-preparation.md) (proposed) asks LIB_EXPORT_SPEC to decide whether the library exposes the introspection model (6a), and to reserve the place of the saved design database in a compiled model's directory (6b).
 - The design specification's chapter on external interfaces (private; summarized here) gives:
   - the products: a wrapper module, a shared library (and a static one) and a header;

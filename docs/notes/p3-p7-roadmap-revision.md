@@ -16,7 +16,7 @@ A plan for schematics, tracing and an integrated debug view in VS Code, P14, was
 
 A plan for synchronous RTL with less event work, P15, was proposed on 2026-12-02 and is not yet approved. It takes up the RTL speed work that P4 left to be measured beside P5 and leaves P7's targets unchanged. **Order, chosen by the maintainer on 2026-12-02:** P5 stays the main line; P15's M0 now; M1, with F4 and F6 of M3, beside P5.0 to P5.3 after P12 M2; F5 after P5.2; M2 after the observers of P5.4 to P5.6 are designed; M4 before P7's final tuning. [P15 plan](p15-fewer-events-plan.md#order-and-dependencies)
 
-A plan for the parallel part of P6 was proposed on 2026-12-02 and is not yet approved. It keeps parallel execution in P6 instead of a new phase, and starts after P15's M2 by the entry criterion approved on 2026-11-29. [P6 plan: parallel execution](p6-parallel-execution-plan.md)
+A plan for the parallel part of P6 was proposed on 2026-12-02 and approved on 2026-12-07; the part moved to P7 on 2026-12-06. It keeps parallel execution in P6 instead of a new phase, and starts after P15's M2 by the entry criterion approved on 2026-11-29. [P6 plan: parallel execution](p6-parallel-execution-plan.md)
 
 A plan for switch-level modeling, module paths and timing checks, the part of P6 that does not wait, was written and approved on 2026-12-05. It adds `trireg`, net delays, SDF back-annotation and VPI for paths and checks to P6. [P6 plan: switch-level modeling, module paths and timing checks](p6-timing-plan.md)
 

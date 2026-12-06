@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · 開発の進捗</title>
-  <desc id="desc">P0〜P6 は完了。P6 は 2026-12-06 に 0.6.0 で公開。P7 は進行中。その埋め込みの計画（lib-create）は、根拠と LIB_EXPORT_SPEC の文の M0 を 2026-12-06 に承認し、単独で動くライブラリの M1 に取り組んでいる。M2〜M4 がその後に続く。並列実行の計画は提案中、未承認で、P15 M2 の後に始める。UVM とテストベンチの高速化と、RTL の速度の最終調整は予定。P8 は提案中。</desc>
+  <desc id="desc">P0〜P6 は完了。P6 は 2026-12-06 に 0.6.0 で公開。P7 は進行中。その埋め込みの計画（lib-create）は、根拠と LIB_EXPORT_SPEC の文の M0 を 2026-12-06 に承認し、単独で動くライブラリの M1 に取り組んでいる。M2〜M4 がその後に続く。並列実行の計画は 2026-12-07 に承認し、P15 M2 の後に始める。UVM とテストベンチの高速化と、RTL の速度の最終調整は予定。P8 は提案中。</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -58,7 +58,7 @@
   <text x="25" y="469" class="section">P7 のほかの部分</text>
   <path d="M24 482h632" stroke="#bdccce"/>
   <text x="26" y="508" class="name">並列実行</text>
-  <text x="654" y="508" class="status" text-anchor="end">計画を提案中、P15 M2 の後に開始</text>
+  <text x="654" y="508" class="status" text-anchor="end">計画を 2026-12-07 に承認、P15 M2 の後に開始</text>
   <path d="M24 518h632" stroke="#dce4e4"/>
   <text x="26" y="542" class="name">UVM とテストベンチの高速化</text>
   <text x="654" y="542" class="status" text-anchor="end">予定</text>

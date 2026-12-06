@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · Development progress</title>
-  <desc id="desc">P0–P6 complete; P6 was released in 0.6.0 on 2026-12-06. P7 is in progress. Its embedding plan (lib-create) has M0, the evidence and the text of LIB_EXPORT_SPEC, approved on 2026-12-06, and M1, a library that runs on its own, in work; M2 to M4 follow. The plan for parallel execution is proposed, not yet approved, and starts after P15 M2. The speed work on UVM and testbenches and the final tuning of RTL speed are planned. P8 is proposed.</desc>
+  <desc id="desc">P0–P6 complete; P6 was released in 0.6.0 on 2026-12-06. P7 is in progress. Its embedding plan (lib-create) has M0, the evidence and the text of LIB_EXPORT_SPEC, approved on 2026-12-06, and M1, a library that runs on its own, in work; M2 to M4 follow. The plan for parallel execution was approved on 2026-12-07 and starts after P15 M2. The speed work on UVM and testbenches and the final tuning of RTL speed are planned. P8 is proposed.</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -58,7 +58,7 @@
   <text x="25" y="469" class="section">Other parts of P7</text>
   <path d="M24 482h632" stroke="#bdccce"/>
   <text x="26" y="508" class="name">Parallel execution</text>
-  <text x="654" y="508" class="status" text-anchor="end">Plan proposed; starts after P15 M2</text>
+  <text x="654" y="508" class="status" text-anchor="end">Plan approved 2026-12-07; starts after P15 M2</text>
   <path d="M24 518h632" stroke="#dce4e4"/>
   <text x="26" y="542" class="name">UVM and testbench speed</text>
   <text x="654" y="542" class="status" text-anchor="end">Planned</text>
