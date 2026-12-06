@@ -41,7 +41,7 @@ Each probe runs a loop of N iterations in an `initial` block: the loop alone wit
 
 ### 3. What exists, and what M1 adds
 
-`vm::Model` already creates a model with its own Context, binds names, drives an input, reads a value, advances to a time inclusively (settling the present time slot when given the present time), and finishes once. The calling rules below need four more things from it, all inside the kernel and the VM, with no change of meaning for a direct run:
+`vm::Model` already creates a model with its own Context, binds names, drives an input, reads a value, advances to a time inclusively (settling the present time slot when given the present time), and finishes once. (Correction, the same day: a settle at the present time runs a whole new pass of the time slot, its Preponed and Postponed regions included; the [M1 proposal](p6-embedding-m1-proposal.md) splits it.) The calling rules below need four more things from it, all inside the kernel and the VM, with no change of meaning for a direct run:
 
 1. For each output, whether its last change in a call came before or after the model ran an NBA region in that call (the groups of rule 4).
 2. The model's Postponed region of a time held until the host's time passes it (rule 5).
