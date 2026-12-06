@@ -1,0 +1,1912 @@
+{
+  "started": "2026-12-06T20:13:15.257590+00:00",
+  "machine": {
+    "os": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "python": "3.14.7",
+    "cpus": 18,
+    "cpu": "Apple M5 Max",
+    "memory_bytes": "137438953472",
+    "performance_cores": "6",
+    "efficiency_cores": "12"
+  },
+  "max_load": 9.0,
+  "kirimasim": "kirimasim 0.6.0 (commit 119848505544), built with AppleClang 21.0.0.21000401",
+  "verilator": "Verilator 5.054 2026-11-01 rev vUNKNOWN-built20261101",
+  "cxx": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+  "options": {
+    "kirimasim": [
+      "--timescale=1us/1us",
+      "--state=4"
+    ],
+    "verilator": [
+      "--binary",
+      "--timing",
+      "--threads",
+      "1",
+      "--top-module",
+      "top",
+      "-Wno-fatal"
+    ]
+  },
+  "input_sha256": {
+    "tb.sv": "1b21d828813b6aeb262051eae78ae68264a9e21f1c7f044ff2982b52553306a4",
+    "ram.hex": "6af83d1f86eec882a9ef5791872d7520b82dc86367bab922d60a8277b8804e98",
+    "verilog/ibex_alu.v": "6223fe29bb1e95efd9d013e4c48a369fa413b3999776a7cf96c96eb726800d1c",
+    "verilog/ibex_branch_predict.v": "8971586a0e4a35aa54ac0aafd1fb89dda073f2d41fe870cb7dfacf5e0c7f0a04",
+    "verilog/ibex_compressed_decoder.v": "c1e331826d4743f5690424f735003fbd08753bb0a49844cc82c550ae91ebd1f1",
+    "verilog/ibex_controller.v": "b1cea2445962c356002786c18ccffa6aa1f78c28c3d7e5b8a2541e8e901c1b7e",
+    "verilog/ibex_core.v": "c560f1b8183beaab4dff90c3ecb51b8100687aeed4c4f216c71d023d84dd3587",
+    "verilog/ibex_counter.v": "d6fdc8b86e3cbbf301d9101e165fc8d82ead3d4334849e2daa39a62ec69e46d9",
+    "verilog/ibex_cs_registers.v": "6442878294d4b6334f2aff22dfeefb63e145b8c6de53aa329c02c990cddf7be4",
+    "verilog/ibex_csr.v": "46615e34ae2e96f42e51c88eeecb09549fcc6bdccd77dd00a87a5eca0332faa2",
+    "verilog/ibex_decoder.v": "28818ac350f60df087a33cac78c98e62021926a0d4071aa72da4250501ed42e0",
+    "verilog/ibex_dummy_instr.v": "f487343251423231295cb8f43894d1fbd0016c0075af9ed519481d9f2f27c188",
+    "verilog/ibex_ex_block.v": "1d6a2e7710445e28de1ab067706949768a0caa5b9e0e39c2ce0ec22a85df3e09",
+    "verilog/ibex_fetch_fifo.v": "e38eda93e4a2b5d9171960ccab80670ca3aaad46b3e6df120d910bae1af3bdd2",
+    "verilog/ibex_icache.v": "e72dc211489c13764f82c42b3b40b8a06838f10b6e498aa76774ef668c64ae9b",
+    "verilog/ibex_id_stage.v": "1e726b55448e79060628067122f02643231dc9d4799fc7c581cd5be76350572c",
+    "verilog/ibex_if_stage.v": "f872c17f504edaf2e816abeceabdca235792ee9e9b7313600d40bd0ac68444f3",
+    "verilog/ibex_load_store_unit.v": "3f3803419b3ca8c53066d039d76c451d4d65f79f73fe7d194348b360cfaa0dc0",
+    "verilog/ibex_multdiv_fast.v": "ef3b764588e4a58a3aa5000695ce046894ff6c0e35ffdcab4cfce0248a079254",
+    "verilog/ibex_multdiv_slow.v": "ac54de62ce65910e06be6f77a4596d27c830eeddf6ca07769716c6710eb27866",
+    "verilog/ibex_pmp.v": "6c80b4d22c819b3a2672a828940932055dab35ab47470f14c91baf2f44d840f8",
+    "verilog/ibex_prefetch_buffer.v": "902bf8fcb83b27022eecec75779c1247245845f18f0c72bd87906f5c75f41ed9",
+    "verilog/ibex_register_file_ff.v": "b004404053032f6764259a21ee7dd11b374339ec46d0955e0d06112d00024e6a",
+    "verilog/ibex_register_file_fpga.v": "e262416b6e83708c0f3a2806c0e196c6f83894f78fb8d3b6ecbba2b98c59c0d6",
+    "verilog/ibex_register_file_latch.v": "16c0553f5ef406caf9ef1f7bb9e0b035b6d9ae028eb075af3e1d0ff2f342f8c5",
+    "verilog/ibex_wb_stage.v": "13c5ffd02bc2e1275bab566d8f363e3ea958f89cacd99d2f180edeedaeb19d74",
+    "verilog/prim_badbit_ram_1p.v": "81672ef0eb7e9ef9cbed7f2bf174d473fa740a1006f75e55d0b420cc770ddfd3",
+    "verilog/prim_clock_gating.v": "2b03684abf70d0a4b92a5f3026ff8a306db5e367cd038957c0bc96ec5cbbefc2",
+    "verilog/prim_generic_clock_gating.v": "eed64e0c8bcd1d84993ae24e3679305a41e0b6979ea32f86084b7752b139afd1",
+    "verilog/prim_generic_ram_1p.v": "53c76911ab532a6f688b3cdf0f84a519731e27783b29bf52f1ef2ca8aa4d2453",
+    "verilog/prim_lfsr.v": "51542404f5f079b331d114b2fe9695addd8c9d6b9c1e4c99639e886bc298685d",
+    "verilog/prim_ram_1p.v": "829649a3b908d30baa2c8f095775bb6d65e5fddaacca37fb63eea6e013a483db",
+    "verilog/prim_secded_28_22_dec.v": "8e001c6d99a8eb3ad2314a75402f9368b243227a06d8fe60fb2fab868fd66de8",
+    "verilog/prim_secded_28_22_enc.v": "232b1b7258cd5e26aa9ae7d71d059cd6ef8bcde14dab4ad96f3bba1fa593fba3",
+    "verilog/prim_secded_39_32_dec.v": "72f113b744b3027e0ae733eb36c9da025d7c1dedffb3945db67e776c0df0b7a4",
+    "verilog/prim_secded_39_32_enc.v": "69ad9e034bd209a4c59cc0f1781d9811bc6d3ed66c4f7b8b1b8bee6f5b97b5f4",
+    "verilog/prim_secded_72_64_dec.v": "0725beaed91b1422799ac80691c507b5d263394812cea74e90b18a1ace9ee778",
+    "verilog/prim_secded_72_64_enc.v": "e84e46d25d268791453a7e7845fbe5eee7c72fd2fa240ebf41ddab515a117a6b",
+    "verilog/prim_xilinx_clock_gating.v": "0d913d3ef6e98f4ffa66f7e86165b4c94d0d90c5cb8fcd21ec8f4b1056373232"
+  },
+  "builds": {
+    "lib-create-vm": {
+      "wall_s": 1.1023144999926444,
+      "returncode": 0,
+      "size_bytes": 8031568
+    },
+    "lib-create-native": {
+      "wall_s": 3.0943885410088114,
+      "returncode": 0,
+      "size_bytes": 8858640
+    },
+    "verilator": {
+      "wall_s": 3.151412959006848,
+      "returncode": 0
+    },
+    "verilator-emb-vm": {
+      "wall_s": 3.3537220410071313,
+      "returncode": 0
+    },
+    "verilator-emb-native": {
+      "wall_s": 3.357168457994703,
+      "returncode": 0
+    }
+  },
+  "warm": [
+    {
+      "arm": "direct-vm",
+      "cap": 443198,
+      "wall_s": 22.668259333,
+      "load_before": [
+        9.548828125,
+        4.63330078125,
+        3.15087890625
+      ],
+      "load_after": [
+        7.21533203125,
+        4.470703125,
+        3.13427734375
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+    },
+    {
+      "arm": "direct-native",
+      "cap": 443198,
+      "wall_s": 12.065023042,
+      "load_before": [
+        7.21533203125,
+        4.470703125,
+        3.13427734375
+      ],
+      "load_after": [
+        6.3330078125,
+        4.3720703125,
+        3.11474609375
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+    },
+    {
+      "arm": "emb-vm-vm",
+      "cap": 443198,
+      "wall_s": 25.812948917,
+      "load_before": [
+        6.3330078125,
+        4.3720703125,
+        3.11474609375
+      ],
+      "load_after": [
+        4.7275390625,
+        4.1494140625,
+        3.06982421875
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+    },
+    {
+      "arm": "emb-vm-native",
+      "cap": 443198,
+      "wall_s": 12.98853575,
+      "load_before": [
+        4.7275390625,
+        4.1494140625,
+        3.06982421875
+      ],
+      "load_after": [
+        3.90087890625,
+        3.994140625,
+        3.033203125
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+    },
+    {
+      "arm": "emb-native-vm",
+      "cap": 443198,
+      "wall_s": 26.290128875,
+      "load_before": [
+        3.90087890625,
+        3.994140625,
+        3.033203125
+      ],
+      "load_after": [
+        2.91015625,
+        3.75244140625,
+        2.97314453125
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+    },
+    {
+      "arm": "emb-native-native",
+      "cap": 443198,
+      "wall_s": 13.335294375,
+      "load_before": [
+        2.91015625,
+        3.75244140625,
+        2.97314453125
+      ],
+      "load_after": [
+        2.62158203125,
+        3.64892578125,
+        2.94970703125
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+    },
+    {
+      "arm": "verilator",
+      "cap": 443198,
+      "wall_s": 0.419625833,
+      "load_before": [
+        2.62158203125,
+        3.64892578125,
+        2.94970703125
+      ],
+      "load_after": [
+        2.62158203125,
+        3.64892578125,
+        2.94970703125
+      ],
+      "stdout_sha256": "1889c62e473e7556e966667b1b8b3183ce79f02f7609fbde42b78289f88665e7"
+    },
+    {
+      "arm": "verilator-emb-vm",
+      "cap": 443198,
+      "wall_s": 22.555879166,
+      "load_before": [
+        2.62158203125,
+        3.64892578125,
+        2.94970703125
+      ],
+      "load_after": [
+        2.16064453125,
+        3.47607421875,
+        2.9033203125
+      ],
+      "stdout_sha256": "a0ae9abf303f37007ee86375dfec88cf34618b0095c45a58133c3b506c0e7510"
+    },
+    {
+      "arm": "verilator-emb-native",
+      "cap": 443198,
+      "wall_s": 9.817384791,
+      "load_before": [
+        2.16064453125,
+        3.47607421875,
+        2.9033203125
+      ],
+      "load_after": [
+        2.12890625,
+        3.4267578125,
+        2.892578125
+      ],
+      "stdout_sha256": "59f1db3e123f5310c88e93d4a9807eddb2494a96a6fb3a6422ec73b639ac99eb"
+    }
+  ],
+  "rows": [
+    {
+      "arm": "direct-vm",
+      "cap": 443198,
+      "wall_s": 22.4461365,
+      "load_before": [
+        2.12890625,
+        3.4267578125,
+        2.892578125
+      ],
+      "load_after": [
+        2.01416015625,
+        3.29443359375,
+        2.85986328125
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+      "block": 0,
+      "accepted": true
+    },
+    {
+      "arm": "direct-vm",
+      "cap": 1,
+      "wall_s": 0.046384375,
+      "load_before": [
+        2.01416015625,
+        3.29443359375,
+        2.85986328125
+      ],
+      "load_after": [
+        2.01416015625,
+        3.29443359375,
+        2.85986328125
+      ],
+      "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+      "block": 0,
+      "accepted": true
+    },
+    {
+      "arm": "direct-native",
+      "cap": 443198,
+      "wall_s": 9.566071416,
+      "load_before": [
+        2.01416015625,
+        3.29443359375,
+        2.85986328125
+      ],
+      "load_after": [
+        1.85791015625,
+        3.21826171875,
+        2.83740234375
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+      "block": 0,
+      "accepted": true
+    },
+    {
+      "arm": "direct-native",
+      "cap": 1,
+      "wall_s": 0.092760166,
+      "load_before": [
+        1.85791015625,
+        3.21826171875,
+        2.83740234375
+      ],
+      "load_after": [
+        1.85791015625,
+        3.21826171875,
+        2.83740234375
+      ],
+      "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+      "block": 0,
+      "accepted": true
+    },
+    {
+      "arm": "emb-vm-vm",
+      "cap": 443198,
+      "wall_s": 25.755678959,
+      "load_before": [
+        1.85791015625,
+        3.21826171875,
+        2.83740234375
+      ],
+      "load_after": [
+        1.564453125,
+        3.0390625,
+        2.783203125
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+      "block": 0,
+      "accepted": true
+    },
+    {
+      "arm": "emb-vm-vm",
+      "cap": 1,
+      "wall_s": 0.031073625,
+      "load_before": [
+        1.564453125,
+        3.0390625,
+        2.783203125
+      ],
+      "load_after": [
+        1.564453125,
+        3.0390625,
+        2.783203125
+      ],
+      "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+      "block": 0,
+      "accepted": true
+    },
+    {
+      "arm": "emb-vm-native",
+      "cap": 443198,
+      "wall_s": 12.811674666,
+      "load_before": [
+        1.564453125,
+        3.0390625,
+        2.783203125
+      ],
+      "load_after": [
+        1.47705078125,
+        2.97119140625,
+        2.76171875
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+      "block": 0,
+      "accepted": true
+    },
+    {
+      "arm": "emb-vm-native",
+      "cap": 1,
+      "wall_s": 0.032053583,
+      "load_before": [
+        1.47705078125,
+        2.97119140625,
+        2.76171875
+      ],
+      "load_after": [
+        1.47705078125,
+        2.97119140625,
+        2.76171875
+      ],
+      "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+      "block": 0,
+      "accepted": true
+    },
+    {
+      "arm": "emb-native-vm",
+      "cap": 443198,
+      "wall_s": 25.410089875,
+      "load_before": [
+        1.47705078125,
+        2.97119140625,
+        2.76171875
+      ],
+      "load_after": [
+        1.3701171875,
+        2.82666015625,
+        2.71533203125
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+      "block": 0,
+      "accepted": true
+    },
+    {
+      "arm": "emb-native-vm",
+      "cap": 1,
+      "wall_s": 0.047838417,
+      "load_before": [
+        1.3701171875,
+        2.82666015625,
+        2.71533203125
+      ],
+      "load_after": [
+        1.3701171875,
+        2.82666015625,
+        2.71533203125
+      ],
+      "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+      "block": 0,
+      "accepted": true
+    },
+    {
+      "arm": "emb-native-native",
+      "cap": 443198,
+      "wall_s": 12.717091708,
+      "load_before": [
+        1.3701171875,
+        2.82666015625,
+        2.71533203125
+      ],
+      "load_after": [
+        1.49072265625,
+        2.78466796875,
+        2.7021484375
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+      "block": 0,
+      "accepted": true
+    },
+    {
+      "arm": "emb-native-native",
+      "cap": 1,
+      "wall_s": 0.047651667,
+      "load_before": [
+        1.49072265625,
+        2.78466796875,
+        2.7021484375
+      ],
+      "load_after": [
+        1.49072265625,
+        2.78466796875,
+        2.7021484375
+      ],
+      "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+      "block": 0,
+      "accepted": true
+    },
+    {
+      "arm": "verilator",
+      "cap": 443198,
+      "wall_s": 0.100042458,
+      "load_before": [
+        1.49072265625,
+        2.78466796875,
+        2.7021484375
+      ],
+      "load_after": [
+        1.49072265625,
+        2.78466796875,
+        2.7021484375
+      ],
+      "stdout_sha256": "3a74c49b8080bbbf25c6b08d337a98c726bcea20369c3009053ddbd6b40ccb5c",
+      "block": 0,
+      "accepted": true
+    },
+    {
+      "arm": "verilator",
+      "cap": 1,
+      "wall_s": 0.014342417,
+      "load_before": [
+        1.49072265625,
+        2.78466796875,
+        2.7021484375
+      ],
+      "load_after": [
+        1.49072265625,
+        2.78466796875,
+        2.7021484375
+      ],
+      "stdout_sha256": "5ec13365417b6eb0819a09d6ed4b8d2c6f81188248ac0a08f9e1543213aa6b95",
+      "block": 0,
+      "accepted": true
+    },
+    {
+      "arm": "verilator-emb-vm",
+      "cap": 443198,
+      "wall_s": 22.187663375,
+      "load_before": [
+        1.49072265625,
+        2.78466796875,
+        2.7021484375
+      ],
+      "load_after": [
+        1.4306640625,
+        2.68505859375,
+        2.6669921875
+      ],
+      "stdout_sha256": "b54ed699e4acf1300927e6b00754ac6f2b937fd4d0411c754eae1bbc813d6c41",
+      "block": 0,
+      "accepted": true
+    },
+    {
+      "arm": "verilator-emb-vm",
+      "cap": 1,
+      "wall_s": 0.032990667,
+      "load_before": [
+        1.4306640625,
+        2.68505859375,
+        2.6669921875
+      ],
+      "load_after": [
+        1.4306640625,
+        2.68505859375,
+        2.6669921875
+      ],
+      "stdout_sha256": "12c0da7b762213e544aa45626dd3d0b34fad14d3fcf660a9854f1ad308a82596",
+      "block": 0,
+      "accepted": true
+    },
+    {
+      "arm": "verilator-emb-native",
+      "cap": 443198,
+      "wall_s": 9.639819208,
+      "load_before": [
+        1.4306640625,
+        2.68505859375,
+        2.6669921875
+      ],
+      "load_after": [
+        1.3642578125,
+        2.62890625,
+        2.64697265625
+      ],
+      "stdout_sha256": "ef4c01a1d02e6567ec203ccf566f961ff8df1b7dba33be15ebcbc3a333cfd6f6",
+      "block": 0,
+      "accepted": true
+    },
+    {
+      "arm": "verilator-emb-native",
+      "cap": 1,
+      "wall_s": 0.034060083,
+      "load_before": [
+        1.3642578125,
+        2.62890625,
+        2.64697265625
+      ],
+      "load_after": [
+        1.3642578125,
+        2.62890625,
+        2.64697265625
+      ],
+      "stdout_sha256": "729f47266a00a4e38c34e764bcb1501a670a96acf0b5b52b3334b59c61dfdbcf",
+      "block": 0,
+      "accepted": true
+    },
+    {
+      "arm": "direct-vm",
+      "cap": 443198,
+      "wall_s": 22.583649,
+      "load_before": [
+        1.3642578125,
+        2.62890625,
+        2.64697265625
+      ],
+      "load_after": [
+        1.44287109375,
+        2.544921875,
+        2.61572265625
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+      "block": 1,
+      "accepted": true
+    },
+    {
+      "arm": "direct-vm",
+      "cap": 1,
+      "wall_s": 0.047212042,
+      "load_before": [
+        1.44287109375,
+        2.544921875,
+        2.61572265625
+      ],
+      "load_after": [
+        1.44287109375,
+        2.544921875,
+        2.61572265625
+      ],
+      "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+      "block": 1,
+      "accepted": true
+    },
+    {
+      "arm": "verilator-emb-native",
+      "cap": 443198,
+      "wall_s": 9.611326041,
+      "load_before": [
+        1.44287109375,
+        2.544921875,
+        2.61572265625
+      ],
+      "load_after": [
+        1.37451171875,
+        2.49365234375,
+        2.59619140625
+      ],
+      "stdout_sha256": "5a1966ab97eeed9631a0f8bb4904590fbba82a3b2744a56974019fb5cb0e75b2",
+      "block": 1,
+      "accepted": true
+    },
+    {
+      "arm": "verilator-emb-native",
+      "cap": 1,
+      "wall_s": 0.034034708,
+      "load_before": [
+        1.37451171875,
+        2.49365234375,
+        2.59619140625
+      ],
+      "load_after": [
+        1.37451171875,
+        2.49365234375,
+        2.59619140625
+      ],
+      "stdout_sha256": "774a8bc3ffcd63130bb7797752771502a7b348b51f5662ebcdb742679e992f7a",
+      "block": 1,
+      "accepted": true
+    },
+    {
+      "arm": "verilator-emb-vm",
+      "cap": 443198,
+      "wall_s": 22.134652833,
+      "load_before": [
+        1.37451171875,
+        2.49365234375,
+        2.59619140625
+      ],
+      "load_after": [
+        1.39208984375,
+        2.42724609375,
+        2.5693359375
+      ],
+      "stdout_sha256": "5be4946942d37347eea3c69439435429dcb5c12f83f98ecbe67ade239d834f3d",
+      "block": 1,
+      "accepted": true
+    },
+    {
+      "arm": "verilator-emb-vm",
+      "cap": 1,
+      "wall_s": 0.033405083,
+      "load_before": [
+        1.39208984375,
+        2.42724609375,
+        2.5693359375
+      ],
+      "load_after": [
+        1.39208984375,
+        2.42724609375,
+        2.5693359375
+      ],
+      "stdout_sha256": "806b62bca0cc81eeccd42a304cd9670cfd187858900c1d22a79144de5357c326",
+      "block": 1,
+      "accepted": true
+    },
+    {
+      "arm": "verilator",
+      "cap": 443198,
+      "wall_s": 0.098392292,
+      "load_before": [
+        1.39208984375,
+        2.42724609375,
+        2.5693359375
+      ],
+      "load_after": [
+        1.39208984375,
+        2.42724609375,
+        2.5693359375
+      ],
+      "stdout_sha256": "3749770fdd62d2e901c5c0de7d39aac04b54d079f2ca8c80539676b8e177b0f9",
+      "block": 1,
+      "accepted": true
+    },
+    {
+      "arm": "verilator",
+      "cap": 1,
+      "wall_s": 0.014663041,
+      "load_before": [
+        1.39208984375,
+        2.42724609375,
+        2.5693359375
+      ],
+      "load_after": [
+        1.39208984375,
+        2.42724609375,
+        2.5693359375
+      ],
+      "stdout_sha256": "a55530a8996f296855c7f57e99c6cc3b4bac62b54fa506bb1fd1958d8e05c301",
+      "block": 1,
+      "accepted": true
+    },
+    {
+      "arm": "emb-native-native",
+      "cap": 443198,
+      "wall_s": 12.683622166,
+      "load_before": [
+        1.39208984375,
+        2.42724609375,
+        2.5693359375
+      ],
+      "load_after": [
+        1.3720703125,
+        2.37255859375,
+        2.54736328125
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+      "block": 1,
+      "accepted": true
+    },
+    {
+      "arm": "emb-native-native",
+      "cap": 1,
+      "wall_s": 0.0478685,
+      "load_before": [
+        1.3720703125,
+        2.37255859375,
+        2.54736328125
+      ],
+      "load_after": [
+        1.3720703125,
+        2.37255859375,
+        2.54736328125
+      ],
+      "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+      "block": 1,
+      "accepted": true
+    },
+    {
+      "arm": "emb-native-vm",
+      "cap": 443198,
+      "wall_s": 25.635178625,
+      "load_before": [
+        1.3720703125,
+        2.37255859375,
+        2.54736328125
+      ],
+      "load_after": [
+        1.30126953125,
+        2.27685546875,
+        2.5068359375
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+      "block": 1,
+      "accepted": true
+    },
+    {
+      "arm": "emb-native-vm",
+      "cap": 1,
+      "wall_s": 0.047169416,
+      "load_before": [
+        1.30126953125,
+        2.27685546875,
+        2.5068359375
+      ],
+      "load_after": [
+        1.30126953125,
+        2.27685546875,
+        2.5068359375
+      ],
+      "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+      "block": 1,
+      "accepted": true
+    },
+    {
+      "arm": "emb-vm-native",
+      "cap": 443198,
+      "wall_s": 12.704547542,
+      "load_before": [
+        1.30126953125,
+        2.27685546875,
+        2.5068359375
+      ],
+      "load_after": [
+        1.40185546875,
+        2.26708984375,
+        2.5
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+      "block": 1,
+      "accepted": true
+    },
+    {
+      "arm": "emb-vm-native",
+      "cap": 1,
+      "wall_s": 0.032781833,
+      "load_before": [
+        1.40185546875,
+        2.26708984375,
+        2.5
+      ],
+      "load_after": [
+        1.40185546875,
+        2.26708984375,
+        2.5
+      ],
+      "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+      "block": 1,
+      "accepted": true
+    },
+    {
+      "arm": "emb-vm-vm",
+      "cap": 443198,
+      "wall_s": 25.463412,
+      "load_before": [
+        1.40185546875,
+        2.26708984375,
+        2.5
+      ],
+      "load_after": [
+        1.48486328125,
+        2.21337890625,
+        2.4736328125
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+      "block": 1,
+      "accepted": true
+    },
+    {
+      "arm": "emb-vm-vm",
+      "cap": 1,
+      "wall_s": 0.030678959,
+      "load_before": [
+        1.48486328125,
+        2.21337890625,
+        2.4736328125
+      ],
+      "load_after": [
+        1.48486328125,
+        2.21337890625,
+        2.4736328125
+      ],
+      "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+      "block": 1,
+      "accepted": true
+    },
+    {
+      "arm": "direct-native",
+      "cap": 443198,
+      "wall_s": 9.583513125,
+      "load_before": [
+        1.48486328125,
+        2.21337890625,
+        2.4736328125
+      ],
+      "load_after": [
+        1.40966796875,
+        2.1728515625,
+        2.4560546875
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+      "block": 1,
+      "accepted": true
+    },
+    {
+      "arm": "direct-native",
+      "cap": 1,
+      "wall_s": 0.091823083,
+      "load_before": [
+        1.40966796875,
+        2.1728515625,
+        2.4560546875
+      ],
+      "load_after": [
+        1.40966796875,
+        2.1728515625,
+        2.4560546875
+      ],
+      "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+      "block": 1,
+      "accepted": true
+    },
+    {
+      "arm": "emb-vm-vm",
+      "cap": 443198,
+      "wall_s": 25.667792333,
+      "load_before": [
+        1.40966796875,
+        2.1728515625,
+        2.4560546875
+      ],
+      "load_after": [
+        1.47802734375,
+        2.1259765625,
+        2.4296875
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+      "block": 2,
+      "accepted": true
+    },
+    {
+      "arm": "emb-vm-vm",
+      "cap": 1,
+      "wall_s": 0.030919625,
+      "load_before": [
+        1.47802734375,
+        2.1259765625,
+        2.4296875
+      ],
+      "load_after": [
+        1.47802734375,
+        2.1259765625,
+        2.4296875
+      ],
+      "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+      "block": 2,
+      "accepted": true
+    },
+    {
+      "arm": "emb-vm-native",
+      "cap": 443198,
+      "wall_s": 12.652875708,
+      "load_before": [
+        1.47802734375,
+        2.1259765625,
+        2.4296875
+      ],
+      "load_after": [
+        1.44482421875,
+        2.08642578125,
+        2.4091796875
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+      "block": 2,
+      "accepted": true
+    },
+    {
+      "arm": "emb-vm-native",
+      "cap": 1,
+      "wall_s": 0.031120917,
+      "load_before": [
+        1.44482421875,
+        2.08642578125,
+        2.4091796875
+      ],
+      "load_after": [
+        1.44482421875,
+        2.08642578125,
+        2.4091796875
+      ],
+      "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+      "block": 2,
+      "accepted": true
+    },
+    {
+      "arm": "emb-native-vm",
+      "cap": 443198,
+      "wall_s": 25.52460625,
+      "load_before": [
+        1.44482421875,
+        2.08642578125,
+        2.4091796875
+      ],
+      "load_after": [
+        1.2919921875,
+        1.998046875,
+        2.36767578125
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+      "block": 2,
+      "accepted": true
+    },
+    {
+      "arm": "emb-native-vm",
+      "cap": 1,
+      "wall_s": 0.04698225,
+      "load_before": [
+        1.2919921875,
+        1.998046875,
+        2.36767578125
+      ],
+      "load_after": [
+        1.2919921875,
+        1.998046875,
+        2.36767578125
+      ],
+      "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+      "block": 2,
+      "accepted": true
+    },
+    {
+      "arm": "emb-native-native",
+      "cap": 443198,
+      "wall_s": 12.655111875,
+      "load_before": [
+        1.2919921875,
+        1.998046875,
+        2.36767578125
+      ],
+      "load_after": [
+        1.2265625,
+        1.94873046875,
+        2.3427734375
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+      "block": 2,
+      "accepted": true
+    },
+    {
+      "arm": "emb-native-native",
+      "cap": 1,
+      "wall_s": 0.047147291,
+      "load_before": [
+        1.2265625,
+        1.94873046875,
+        2.3427734375
+      ],
+      "load_after": [
+        1.2265625,
+        1.94873046875,
+        2.3427734375
+      ],
+      "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+      "block": 2,
+      "accepted": true
+    },
+    {
+      "arm": "verilator",
+      "cap": 443198,
+      "wall_s": 0.098460375,
+      "load_before": [
+        1.2265625,
+        1.94873046875,
+        2.3427734375
+      ],
+      "load_after": [
+        1.2265625,
+        1.94873046875,
+        2.3427734375
+      ],
+      "stdout_sha256": "c30066a9500185524a7c4f16c5f4eef46f709a408f6736cdf7c13682c6837ba9",
+      "block": 2,
+      "accepted": true
+    },
+    {
+      "arm": "verilator",
+      "cap": 1,
+      "wall_s": 0.013822792,
+      "load_before": [
+        1.2265625,
+        1.94873046875,
+        2.3427734375
+      ],
+      "load_after": [
+        1.2265625,
+        1.94873046875,
+        2.3427734375
+      ],
+      "stdout_sha256": "9eb252a8bb145df5cc2a33ed4500eadf6728115c8aeea7b19f07f92f2dbb629e",
+      "block": 2,
+      "accepted": true
+    },
+    {
+      "arm": "verilator-emb-vm",
+      "cap": 443198,
+      "wall_s": 22.278650708,
+      "load_before": [
+        1.2265625,
+        1.94873046875,
+        2.3427734375
+      ],
+      "load_after": [
+        1.22900390625,
+        1.90234375,
+        2.31640625
+      ],
+      "stdout_sha256": "cdf3ed9ae4ec15aced7b2585deb5da463b3943820f99dcecf1a14c389fcd0b41",
+      "block": 2,
+      "accepted": true
+    },
+    {
+      "arm": "verilator-emb-vm",
+      "cap": 1,
+      "wall_s": 0.0331125,
+      "load_before": [
+        1.22900390625,
+        1.90234375,
+        2.31640625
+      ],
+      "load_after": [
+        1.22900390625,
+        1.90234375,
+        2.31640625
+      ],
+      "stdout_sha256": "9442448ce8a128db65bf0e7b8fae7c57bd7a05754e16116ba3c02b73d9decb42",
+      "block": 2,
+      "accepted": true
+    },
+    {
+      "arm": "verilator-emb-native",
+      "cap": 443198,
+      "wall_s": 9.697195708,
+      "load_before": [
+        1.22900390625,
+        1.90234375,
+        2.31640625
+      ],
+      "load_after": [
+        1.26708984375,
+        1.888671875,
+        2.306640625
+      ],
+      "stdout_sha256": "884bd86b304cc9a38d2d3b8084835d5fe48d60ca8afcfbff4926f2771bd3e725",
+      "block": 2,
+      "accepted": true
+    },
+    {
+      "arm": "verilator-emb-native",
+      "cap": 1,
+      "wall_s": 0.033542041,
+      "load_before": [
+        1.26708984375,
+        1.888671875,
+        2.306640625
+      ],
+      "load_after": [
+        1.26708984375,
+        1.888671875,
+        2.306640625
+      ],
+      "stdout_sha256": "f3bf7e589c3d2e86b584ace66e13d6afd28cc6acc9acbee104e1973f6d69adc5",
+      "block": 2,
+      "accepted": true
+    },
+    {
+      "arm": "direct-vm",
+      "cap": 443198,
+      "wall_s": 22.582175,
+      "load_before": [
+        1.26708984375,
+        1.888671875,
+        2.306640625
+      ],
+      "load_after": [
+        1.41162109375,
+        1.87890625,
+        2.29296875
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+      "block": 2,
+      "accepted": true
+    },
+    {
+      "arm": "direct-vm",
+      "cap": 1,
+      "wall_s": 0.047132167,
+      "load_before": [
+        1.41162109375,
+        1.87890625,
+        2.29296875
+      ],
+      "load_after": [
+        1.41162109375,
+        1.87890625,
+        2.29296875
+      ],
+      "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+      "block": 2,
+      "accepted": true
+    },
+    {
+      "arm": "direct-native",
+      "cap": 443198,
+      "wall_s": 9.576881334,
+      "load_before": [
+        1.41162109375,
+        1.87890625,
+        2.29296875
+      ],
+      "load_after": [
+        1.427734375,
+        1.8662109375,
+        2.283203125
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+      "block": 2,
+      "accepted": true
+    },
+    {
+      "arm": "direct-native",
+      "cap": 1,
+      "wall_s": 0.092504291,
+      "load_before": [
+        1.427734375,
+        1.8662109375,
+        2.283203125
+      ],
+      "load_after": [
+        1.427734375,
+        1.8662109375,
+        2.283203125
+      ],
+      "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+      "block": 2,
+      "accepted": true
+    },
+    {
+      "arm": "emb-vm-vm",
+      "cap": 443198,
+      "wall_s": 25.52898975,
+      "load_before": [
+        1.427734375,
+        1.8662109375,
+        2.283203125
+      ],
+      "load_after": [
+        1.52099609375,
+        1.85791015625,
+        2.267578125
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+      "block": 3,
+      "accepted": true
+    },
+    {
+      "arm": "emb-vm-vm",
+      "cap": 1,
+      "wall_s": 0.030786666,
+      "load_before": [
+        1.52099609375,
+        1.85791015625,
+        2.267578125
+      ],
+      "load_after": [
+        1.52099609375,
+        1.85791015625,
+        2.267578125
+      ],
+      "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+      "block": 3,
+      "accepted": true
+    },
+    {
+      "arm": "direct-native",
+      "cap": 443198,
+      "wall_s": 9.64326225,
+      "load_before": [
+        1.52099609375,
+        1.85791015625,
+        2.267578125
+      ],
+      "load_after": [
+        1.4404296875,
+        1.8291015625,
+        2.251953125
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+      "block": 3,
+      "accepted": true
+    },
+    {
+      "arm": "direct-native",
+      "cap": 1,
+      "wall_s": 0.09331525,
+      "load_before": [
+        1.4404296875,
+        1.8291015625,
+        2.251953125
+      ],
+      "load_after": [
+        1.4404296875,
+        1.8291015625,
+        2.251953125
+      ],
+      "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+      "block": 3,
+      "accepted": true
+    },
+    {
+      "arm": "direct-vm",
+      "cap": 443198,
+      "wall_s": 22.588422084,
+      "load_before": [
+        1.4404296875,
+        1.8291015625,
+        2.251953125
+      ],
+      "load_after": [
+        1.36865234375,
+        1.77783203125,
+        2.220703125
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+      "block": 3,
+      "accepted": true
+    },
+    {
+      "arm": "direct-vm",
+      "cap": 1,
+      "wall_s": 0.047386416,
+      "load_before": [
+        1.36865234375,
+        1.77783203125,
+        2.220703125
+      ],
+      "load_after": [
+        1.36865234375,
+        1.77783203125,
+        2.220703125
+      ],
+      "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+      "block": 3,
+      "accepted": true
+    },
+    {
+      "arm": "verilator-emb-native",
+      "cap": 443198,
+      "wall_s": 9.617589458,
+      "load_before": [
+        1.36865234375,
+        1.77783203125,
+        2.220703125
+      ],
+      "load_after": [
+        1.3916015625,
+        1.7685546875,
+        2.2119140625
+      ],
+      "stdout_sha256": "257314b19547a58682ed967ef156068421dba7ae7fd109794c4cbd16688ea939",
+      "block": 3,
+      "accepted": true
+    },
+    {
+      "arm": "verilator-emb-native",
+      "cap": 1,
+      "wall_s": 0.033605375,
+      "load_before": [
+        1.3916015625,
+        1.7685546875,
+        2.2119140625
+      ],
+      "load_after": [
+        1.3916015625,
+        1.7685546875,
+        2.2119140625
+      ],
+      "stdout_sha256": "5a50d3b3c481be6dd7586a4e556f822fd6038066e0fdd3dead0d51215a3ca6a5",
+      "block": 3,
+      "accepted": true
+    },
+    {
+      "arm": "verilator-emb-vm",
+      "cap": 443198,
+      "wall_s": 22.258823916,
+      "load_before": [
+        1.3916015625,
+        1.7685546875,
+        2.2119140625
+      ],
+      "load_after": [
+        1.42724609375,
+        1.75048828125,
+        2.1943359375
+      ],
+      "stdout_sha256": "420aff8decff4ad11ab944b127f2c0e6862b3d39e77adbe75db586ef31901273",
+      "block": 3,
+      "accepted": true
+    },
+    {
+      "arm": "verilator-emb-vm",
+      "cap": 1,
+      "wall_s": 0.03371125,
+      "load_before": [
+        1.42724609375,
+        1.75048828125,
+        2.1943359375
+      ],
+      "load_after": [
+        1.42724609375,
+        1.75048828125,
+        2.1943359375
+      ],
+      "stdout_sha256": "e9861a9ac5c20bdcb3023cda9c1f432473100c1f9d8baee4fff1583f2b773e96",
+      "block": 3,
+      "accepted": true
+    },
+    {
+      "arm": "verilator",
+      "cap": 443198,
+      "wall_s": 0.100966375,
+      "load_before": [
+        1.42724609375,
+        1.75048828125,
+        2.1943359375
+      ],
+      "load_after": [
+        1.42724609375,
+        1.75048828125,
+        2.1943359375
+      ],
+      "stdout_sha256": "44d17e1bc72120093be46441e487243980a453f21184cb2a4471367f12bd38c2",
+      "block": 3,
+      "accepted": true
+    },
+    {
+      "arm": "verilator",
+      "cap": 1,
+      "wall_s": 0.014159292,
+      "load_before": [
+        1.42724609375,
+        1.75048828125,
+        2.1943359375
+      ],
+      "load_after": [
+        1.42724609375,
+        1.75048828125,
+        2.1943359375
+      ],
+      "stdout_sha256": "5ba0f5f1a5b289f89b9f37464491a43dca3074321acb7a6144f73aad18e18964",
+      "block": 3,
+      "accepted": true
+    },
+    {
+      "arm": "emb-native-native",
+      "cap": 443198,
+      "wall_s": 12.66712875,
+      "load_before": [
+        1.42724609375,
+        1.75048828125,
+        2.1943359375
+      ],
+      "load_after": [
+        1.53515625,
+        1.76123046875,
+        2.18994140625
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+      "block": 3,
+      "accepted": true
+    },
+    {
+      "arm": "emb-native-native",
+      "cap": 1,
+      "wall_s": 0.047565625,
+      "load_before": [
+        1.53515625,
+        1.76123046875,
+        2.18994140625
+      ],
+      "load_after": [
+        1.53515625,
+        1.76123046875,
+        2.18994140625
+      ],
+      "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+      "block": 3,
+      "accepted": true
+    },
+    {
+      "arm": "emb-native-vm",
+      "cap": 443198,
+      "wall_s": 25.515063416,
+      "load_before": [
+        1.53515625,
+        1.76123046875,
+        2.18994140625
+      ],
+      "load_after": [
+        1.57958984375,
+        1.748046875,
+        2.17138671875
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+      "block": 3,
+      "accepted": true
+    },
+    {
+      "arm": "emb-native-vm",
+      "cap": 1,
+      "wall_s": 0.047363417,
+      "load_before": [
+        1.57958984375,
+        1.748046875,
+        2.17138671875
+      ],
+      "load_after": [
+        1.57958984375,
+        1.748046875,
+        2.17138671875
+      ],
+      "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+      "block": 3,
+      "accepted": true
+    },
+    {
+      "arm": "emb-vm-native",
+      "cap": 443198,
+      "wall_s": 12.74983425,
+      "load_before": [
+        1.57958984375,
+        1.748046875,
+        2.17138671875
+      ],
+      "load_after": [
+        1.5634765625,
+        1.7392578125,
+        2.16259765625
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+      "block": 3,
+      "accepted": true
+    },
+    {
+      "arm": "emb-vm-native",
+      "cap": 1,
+      "wall_s": 0.031110208,
+      "load_before": [
+        1.5634765625,
+        1.7392578125,
+        2.16259765625
+      ],
+      "load_after": [
+        1.5634765625,
+        1.7392578125,
+        2.16259765625
+      ],
+      "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+      "block": 3,
+      "accepted": true
+    },
+    {
+      "arm": "emb-native-vm",
+      "cap": 443198,
+      "wall_s": 25.546618083,
+      "load_before": [
+        1.5634765625,
+        1.7392578125,
+        2.16259765625
+      ],
+      "load_after": [
+        1.58642578125,
+        1.7275390625,
+        2.14599609375
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+      "block": 4,
+      "accepted": true
+    },
+    {
+      "arm": "emb-native-vm",
+      "cap": 1,
+      "wall_s": 0.047453084,
+      "load_before": [
+        1.58642578125,
+        1.7275390625,
+        2.14599609375
+      ],
+      "load_after": [
+        1.58642578125,
+        1.7275390625,
+        2.14599609375
+      ],
+      "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+      "block": 4,
+      "accepted": true
+    },
+    {
+      "arm": "emb-native-native",
+      "cap": 443198,
+      "wall_s": 12.772463542,
+      "load_before": [
+        1.58642578125,
+        1.7275390625,
+        2.14599609375
+      ],
+      "load_after": [
+        1.45556640625,
+        1.69140625,
+        2.12548828125
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+      "block": 4,
+      "accepted": true
+    },
+    {
+      "arm": "emb-native-native",
+      "cap": 1,
+      "wall_s": 0.047377291,
+      "load_before": [
+        1.45556640625,
+        1.69140625,
+        2.12548828125
+      ],
+      "load_after": [
+        1.45556640625,
+        1.69140625,
+        2.12548828125
+      ],
+      "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+      "block": 4,
+      "accepted": true
+    },
+    {
+      "arm": "verilator",
+      "cap": 443198,
+      "wall_s": 0.101201,
+      "load_before": [
+        1.45556640625,
+        1.69140625,
+        2.12548828125
+      ],
+      "load_after": [
+        1.45556640625,
+        1.69140625,
+        2.12548828125
+      ],
+      "stdout_sha256": "969ee6dce176a019f8ace48ce2d2eec124b505b20ad652a8850ea699df91171a",
+      "block": 4,
+      "accepted": true
+    },
+    {
+      "arm": "verilator",
+      "cap": 1,
+      "wall_s": 0.013509,
+      "load_before": [
+        1.45556640625,
+        1.69140625,
+        2.12548828125
+      ],
+      "load_after": [
+        1.45556640625,
+        1.69140625,
+        2.12548828125
+      ],
+      "stdout_sha256": "91f62773464a2dfc0abcff022e15113ffd8f84efab453b2b9cf1d741718368d3",
+      "block": 4,
+      "accepted": true
+    },
+    {
+      "arm": "verilator-emb-vm",
+      "cap": 443198,
+      "wall_s": 22.210436291,
+      "load_before": [
+        1.45556640625,
+        1.69140625,
+        2.12548828125
+      ],
+      "load_after": [
+        1.3251953125,
+        1.6455078125,
+        2.09814453125
+      ],
+      "stdout_sha256": "7439f654d83cb0378aba96d50e7bead1c5f0b742a56570c7bbc95be8968c0b81",
+      "block": 4,
+      "accepted": true
+    },
+    {
+      "arm": "verilator-emb-vm",
+      "cap": 1,
+      "wall_s": 0.03331275,
+      "load_before": [
+        1.3251953125,
+        1.6455078125,
+        2.09814453125
+      ],
+      "load_after": [
+        1.3251953125,
+        1.6455078125,
+        2.09814453125
+      ],
+      "stdout_sha256": "a6d5a6f1327d1ab1ff193fd6d8f5f67e071cf25e18ae421c39854e6d5ad5c992",
+      "block": 4,
+      "accepted": true
+    },
+    {
+      "arm": "verilator-emb-native",
+      "cap": 443198,
+      "wall_s": 9.62354075,
+      "load_before": [
+        1.3251953125,
+        1.6455078125,
+        2.09814453125
+      ],
+      "load_after": [
+        1.2744140625,
+        1.6240234375,
+        2.08447265625
+      ],
+      "stdout_sha256": "a358ff50785b88ada1af3d04de654302f20c68d0631025b4290ed3101a9d6e23",
+      "block": 4,
+      "accepted": true
+    },
+    {
+      "arm": "verilator-emb-native",
+      "cap": 1,
+      "wall_s": 0.033714459,
+      "load_before": [
+        1.2744140625,
+        1.6240234375,
+        2.08447265625
+      ],
+      "load_after": [
+        1.2744140625,
+        1.6240234375,
+        2.08447265625
+      ],
+      "stdout_sha256": "7f7cb451362c05641156d7034b53abbe8b5ac59b35c13984b3ecb480322b9fc5",
+      "block": 4,
+      "accepted": true
+    },
+    {
+      "arm": "direct-vm",
+      "cap": 443198,
+      "wall_s": 22.545947333,
+      "load_before": [
+        1.2744140625,
+        1.6240234375,
+        2.08447265625
+      ],
+      "load_after": [
+        1.634765625,
+        1.6708984375,
+        2.08740234375
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+      "block": 4,
+      "accepted": true
+    },
+    {
+      "arm": "direct-vm",
+      "cap": 1,
+      "wall_s": 0.045865167,
+      "load_before": [
+        1.634765625,
+        1.6708984375,
+        2.08740234375
+      ],
+      "load_after": [
+        1.634765625,
+        1.6708984375,
+        2.08740234375
+      ],
+      "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+      "block": 4,
+      "accepted": true
+    },
+    {
+      "arm": "direct-native",
+      "cap": 443198,
+      "wall_s": 9.603191083,
+      "load_before": [
+        1.634765625,
+        1.6708984375,
+        2.08740234375
+      ],
+      "load_after": [
+        1.53662109375,
+        1.6484375,
+        2.07421875
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+      "block": 4,
+      "accepted": true
+    },
+    {
+      "arm": "direct-native",
+      "cap": 1,
+      "wall_s": 0.091930375,
+      "load_before": [
+        1.53662109375,
+        1.6484375,
+        2.07421875
+      ],
+      "load_after": [
+        1.53662109375,
+        1.6484375,
+        2.07421875
+      ],
+      "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+      "block": 4,
+      "accepted": true
+    },
+    {
+      "arm": "emb-vm-vm",
+      "cap": 443198,
+      "wall_s": 25.401389542,
+      "load_before": [
+        1.53662109375,
+        1.6484375,
+        2.07421875
+      ],
+      "load_after": [
+        1.48828125,
+        1.62744140625,
+        2.05419921875
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+      "block": 4,
+      "accepted": true
+    },
+    {
+      "arm": "emb-vm-vm",
+      "cap": 1,
+      "wall_s": 0.030994791,
+      "load_before": [
+        1.48828125,
+        1.62744140625,
+        2.05419921875
+      ],
+      "load_after": [
+        1.48828125,
+        1.62744140625,
+        2.05419921875
+      ],
+      "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+      "block": 4,
+      "accepted": true
+    },
+    {
+      "arm": "emb-vm-native",
+      "cap": 443198,
+      "wall_s": 12.763471458,
+      "load_before": [
+        1.48828125,
+        1.62744140625,
+        2.05419921875
+      ],
+      "load_after": [
+        1.41259765625,
+        1.6064453125,
+        2.04150390625
+      ],
+      "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+      "block": 4,
+      "accepted": true
+    },
+    {
+      "arm": "emb-vm-native",
+      "cap": 1,
+      "wall_s": 0.031130708,
+      "load_before": [
+        1.41259765625,
+        1.6064453125,
+        2.04150390625
+      ],
+      "load_after": [
+        1.41259765625,
+        1.6064453125,
+        2.04150390625
+      ],
+      "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+      "block": 4,
+      "accepted": true
+    }
+  ],
+  "summary": {
+    "direct-vm": {
+      "full_s": 22.582175,
+      "control_s": 0.047132167,
+      "run_s": 22.535042833
+    },
+    "direct-native": {
+      "full_s": 9.583513125,
+      "control_s": 0.092504291,
+      "run_s": 9.491008834
+    },
+    "emb-vm-vm": {
+      "full_s": 25.52898975,
+      "control_s": 0.030919625,
+      "run_s": 25.498070125
+    },
+    "emb-vm-native": {
+      "full_s": 12.74983425,
+      "control_s": 0.031130708,
+      "run_s": 12.718703542
+    },
+    "emb-native-vm": {
+      "full_s": 25.52460625,
+      "control_s": 0.047363417,
+      "run_s": 25.477242833000002
+    },
+    "emb-native-native": {
+      "full_s": 12.683622166,
+      "control_s": 0.047565625,
+      "run_s": 12.636056540999999
+    },
+    "verilator": {
+      "full_s": 0.100042458,
+      "control_s": 0.014159292,
+      "run_s": 0.085883166
+    },
+    "verilator-emb-vm": {
+      "full_s": 22.210436291,
+      "control_s": 0.03331275,
+      "run_s": 22.177123541
+    },
+    "verilator-emb-native": {
+      "full_s": 9.62354075,
+      "control_s": 0.033714459,
+      "run_s": 9.589826291
+    }
+  },
+  "finished": "2026-12-06T20:27:40.351981+00:00"
+}

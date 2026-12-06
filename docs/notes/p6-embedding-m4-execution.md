@@ -11,7 +11,7 @@ Date: 2026-12-07. This note records the implementation of the [approved M4 propo
 | 1. Proposals 1 to 5 | The commit of this note | Each instance dumps to a file of its own, with the scopes around its top, the date and the version in its header, and `lib-create`'s `--wave` options; a model that ends itself writes out its dump (WAVEFORM 8) |
 | 2. The waveform matrix | The commit that adds `run_wave_matrix.py` | `embed/wave_matrix`: 72 files, each the same as the direct run's dump of its instance, under both tiers of kirimasim and Verilator 5.054 on macOS (2026-12-07); CI runs it without Verilator |
 | 3. 6b's reserved name | The commit of this note | LIB_EXPORT_SPEC 1 reserves `<dir>/<name>.kdb`. `cli/lib_create` already checks that the output directory holds exactly the four products, so a file written there fails it |
-| 4. The Ibex record | — | Not started |
+| 4. The Ibex record | The commit that adds `embed-ibex.json` | Ibex CoreMark runs directly, embedded in kirimasim and embedded in Verilator 5.054, with the same CRCs and cycle count; the medians are below (2026-12-07) |
 
 ## Step 1: proposals 1 to 5
 
@@ -60,3 +60,34 @@ H ends in a time slot of its own, after its last change has reached both models 
 - **`lib-create` writes no dump.** The matrix also checks that `lib-create` with the waveform options writes no dump and no database into its output directory.
 - **Time.** About 13 seconds on the maintainer's Mac with 6 jobs.
 
+## Step 4: the Ibex record
+
+The record is [embed-ibex.json](../measurements/2026-12-07/embed-ibex.json), made by [embed-ibex.py](../measurements/2026-12-07/embed-ibex.py) as proposal 7 says.
+
+- **The inputs.** The Ibex RTL of the earlier records (37 files), the bench's testbench unchanged, and the CoreMark image of BENCHMARKS. They stay outside the repository; the record gives their hashes.
+- **The library.** `lib-create` made it with `ibex_core` as its top, once with the VM inside and once with native code inside.
+- **The machine.** An Apple M5 Max (6 performance and 12 efficiency cores, 128 GiB) on macOS 27.2.1.
+- **The builds.** kirimasim 0.6.0 at 11984850 in the release configuration, and Verilator 5.054 with one thread and the options of the earlier records. kirimasim's runs are four-state, with `--timescale=1us/1us`.
+- **The runs.** Each of 5 blocks ran every arm at the full workload and at one cycle, in rotated order. All 5 blocks were accepted: the one-minute load stayed at 2.13 or below, under the limit of 9. Every full run had the CRCs and 433,198 cycles. The time of a run is the median of the full runs less the median of the one-cycle runs.
+
+| Run | Inside | Median (s) | Against the direct run |
+| --- | --- | ---: | --- |
+| kirimasim directly, VM | — | 22.54 | — |
+| kirimasim directly, native | — | 9.49 | — |
+| Library in kirimasim, VM host | VM | 25.50 | +2.96 s (+13.1%) |
+| Library in kirimasim, native host | VM | 25.48 | +2.94 s (+13.1%) |
+| Library in kirimasim, VM host | native | 12.72 | +3.23 s (+34.0%) |
+| Library in kirimasim, native host | native | 12.64 | +3.15 s (+33.1%) |
+| Library in Verilator 5.054 | VM | 22.18 | −0.36 s (−1.6%) |
+| Library in Verilator 5.054 | native | 9.59 | +0.10 s (+1.0%) |
+| Verilator 5.054 directly | — | 0.09 | — |
+
+### Readings
+
+- **Under Verilator, the boundary costs little.** The library inside Verilator takes about the time of kirimasim's direct run of the same tier: within 0.4 s over 433,198 cycles. The core's buses cross the boundary at each clock edge.
+- **Under kirimasim, about 3 s more.** As the host, kirimasim adds about 3 s, about 7 µs a cycle, whichever tier the host or the library runs. That is 13% over the direct VM run and 34% over the direct native run. Where those seconds go is not confirmed: not profiled yet. The cost does not change with the host's tier, so it is not the testbench's own code; the next place to look is how kirimasim calls the wrapper's imports and settles the model.
+- **The same results.** Each kirimasim arm wrote the same standard output in every run. Verilator's programs differ from run to run only in their closing report of time and memory.
+- **The builds.** Timed once each:
+  - `lib-create`: 1.1 s with the VM inside, 3.1 s with native code inside, for libraries of 8.0 MB and 8.9 MB;
+  - Verilator's programs: about 3.2 to 3.4 s each.
+- **Linux.** Proposal 7 leaves Linux out of the exit. A Linux record needs the maintainer's Linux machine, and is not made.
