@@ -618,7 +618,7 @@ P5.4 のクロッキングブロックの修正（SCHEDULER_SPEC「承認済み�
 
   [最初のスカラーmodule path契約](../notes/specify-p1-proposal.ja.md)1〜8節は2026-11-01承認済みで、最初の部分集合では上記の一律除外より優先します。[ソース実行](../notes/specify-execution.ja.md)は接続済みで、従来の拒否入力は別途承認後に移行しました。[単純な状態依存契約](../notes/specify-state-dependent-proposal.ja.md)1〜8節は2026-11-03承認済みで、追加の条件・既定パスと型付き評価器・グループの規則を定めます。[実行は接続済み](../notes/specify-state-execution.ja.md)で、期待値2件の移行も別途承認後に別コミットにしました。ほかのタイミング・pulse構文は拒否します。
 
-  `module-path !pN`行には、module instance、正規化したスカラーの入力・公開出力・非公開の機能結果の範囲、元の物理strength origin、機能プロセスの所有者、辺、選択済み12遅延を保持します。遅延の欠値は正の範囲超過を示し、選択時に検査します。VM割当前に、所有関係、単一の機能writer/publisher、元のoriginの識別、出力の受動接続がないこと、重複を検証します。可変の時計・世代はContextが持ちます。公開netのVPI参照には既存の`foreign`印を使い、`$vpi.call`のnet束縛位置だけに渡せます。SSAの全使用を検査し、通常の書込みrefや外部変数へ転用できません。公開C ABIやSIR v1の文法の凍結ではありません。
+  `module-path !pN`行には、module instance、正規化したスカラーの入力・公開出力・非公開の機能結果の範囲、元の物理strength origin、機能プロセスの所有者、辺、選択済み12遅延を保持します。遅延の欠値は正の範囲超過を示し、選択時に検査します。VM割当前に、所有関係、単一の機能writer/publisher、元のoriginの識別、重複を検証します。P6 の M8 のステップ 1（2026-12-06 承認、[M8 の提案](../notes/p6-acceptance-proposal.ja.md) 3 節）から、出力は辺を持つ強度の成分に属してよく、ネットワークがパスの起源をほかのドライバと合わせて解決します。可変の時計・世代はContextが持ちます。公開netのVPI参照には既存の`foreign`印を使い、`$vpi.call`のnet束縛位置だけに渡せます。SSAの全使用を検査し、通常の書込みrefや外部変数へ転用できません。公開C ABIやSIR v1の文法の凍結ではありません。
 
   承認済みの状態依存接続では、有効判定の種類、数値のグループ、任意の`path-condition`サブルーチンIDを追加します。`sourceDeclaration`と`destinationDeclaration`は、物理的な`SlotRange`とは別に論理的な端子宣言を結びます。同じ物理netを共有する2ポートでも既定パスのグループは別です。宣言aliasは同じinstanceの対応する物理端子へ解決する必要があります。この役割は利用者frame・引数を持たず`u4<1>`の最下位ビットを返し、検証済みのstatic整数の読み取り・値の演算・循環しない式の制御フローだけを許します。共有されたローカルnet宣言は、同じ形の先行する公開物理netへのスカラー`viewOf`を使えます。配列viewと同じ物理記憶域を共有し、新しいdriverや記憶域を作りません。ローカルbinding、公開rootの所有、終了時の切断を、評価器の呼分けと別に検証します。条件・既定パスでの絞込みをkernelが既存のclock・遅延選択より先に行い、VMはstatic評価器の結果を転送するだけです。
 

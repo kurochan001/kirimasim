@@ -721,13 +721,8 @@ std::vector<VerifyError> verifyModulePaths(const Design& d) {
                                           node.target == inside;
                                }))
                 bad("module-path destination disagrees with origin");
-            const auto joined = [&](std::uint32_t n) {
-                return n < d.strengthNodes.size() && d.strengthNodes[n].component == node.component;
-            };
-            if (std::ranges::any_of(d.strengthEdges, [&](const auto& e) {
-                    return joined(e.first) || joined(e.second);
-                }))
-                bad("module-path destination requires no passive connectivity");
+            // P6 M8 step 1 (O12): the destination's component may have
+            // edges; the network resolves the path's origin with the others.
             auto from = path.functional;
             from.lsb += k;
             from.width = 1;

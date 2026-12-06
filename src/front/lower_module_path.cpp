@@ -925,10 +925,10 @@ void Lowerer::checkModulePathDrivers() {
                 delayVariablePort(cell, net, members, at, where);
                 continue;
             }
-            if (std::ranges::any_of(passiveConnections_, [&](const auto& edge) {
-                    return edge.first.slot == net || edge.second.slot == net;
-                }))
-                unsupported(at, "specify destination with passive connectivity");
+            // P6 M8 step 1 (O12): the destination may be joined to other
+            // nets by identity edges, switches or aliases. The cell's
+            // drivers of it are one driver of that network, delayed as one;
+            // the network resolves it with the others.
             std::vector<sir::ProcessId> writers;
             for (std::uint32_t i = 0; i < design_.processes.size(); ++i) {
                 const auto& process = design_.processes[i];

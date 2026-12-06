@@ -224,6 +224,26 @@ TEST(ModulePathSir, VerifiedRowsPrintDeterministicallyAndExecuteThroughSharedKer
     EXPECT_EQ(ctx.store().element(k::SlotId{1}, 0)[0] & 1U, 1U);
     EXPECT_EQ(ctx.store().element(k::SlotId{1}, 0)[1] & 1U, 0U);
 }
+TEST(ModulePathSir, DestinationJoinedByAnEdgeVerifiesAndPublishesThroughTheNetwork) {
+    // P6 M8 step 1 (O12): an identity edge, as a port connected to a
+    // select makes, joins top.q to top.w. The path's origin is one driver
+    // of that network, and its publication at 7 reaches top.w.
+    Model m;
+    m.d.slots.push_back({"top.w", s::u4(1), s::SlotKind::Wire});
+    m.d.slots.back().flags = s::kNeedsStrength;
+    m.d.strengthNodes.push_back({{s::SlotId{4}, 0, 1, 0, 1}, s::SlotKind::Wire, 0, {-6, 6}, loc});
+    m.d.strengthEdges.push_back({0, 2, s::StrengthEdgeKind::Identity, s::kNone, false, loc});
+    for (const auto& error : s::verify(m.d))
+        ADD_FAILURE() << error.where << ": " << error.message;
+    k::Context ctx;
+    const auto result = kirimasim::test::runVerified(m.d, ctx);
+    EXPECT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
+    EXPECT_EQ(ctx.scheduler().time(), 7U);
+    for (const auto slot : {k::SlotId{1}, k::SlotId{4}}) {
+        EXPECT_EQ(ctx.store().element(slot, 0)[0] & 1U, 1U);
+        EXPECT_EQ(ctx.store().element(slot, 0)[1] & 1U, 0U);
+    }
+}
 TEST(ModulePathSir, MalformedOwnershipAndBindingsFailBeforeAllocatingRuntimeSlots) {
     for (unsigned mode = 0; mode < 23; ++mode) {
         Model m;
@@ -275,6 +295,29 @@ bool hasError(const s::Design& d, const std::string& message) {
     for (const auto& error : s::verify(d))
         if (error.message == message) return true;
     return false;
+}
+TEST(ModulePathSir, DestinationOfAnotherNetKindFailsWithOrWithoutEdges) {
+    // P6 M8 step 1 keeps M1's rule (O12): the destination is a wire or tri
+    // net, whether or not an edge joins it to another net.
+    for (const auto kind : {s::SlotKind::Wand, s::SlotKind::Wor, s::SlotKind::Uwire}) {
+        for (const bool joined : {false, true}) {
+            Model m;
+            m.d.slots[1].kind = kind;
+            m.d.strengthNodes[0].kind = kind;
+            if (joined) {
+                m.d.slots.push_back({"top.w", s::u4(1), s::SlotKind::Wire});
+                m.d.slots.back().flags = s::kNeedsStrength;
+                m.d.strengthNodes.push_back(
+                    {{s::SlotId{4}, 0, 1, 0, 1}, s::SlotKind::Wire, 0, {-6, 6}, loc});
+                m.d.strengthEdges.push_back(
+                    {0, 2, s::StrengthEdgeKind::Identity, s::kNone, false, loc});
+            }
+            SCOPED_TRACE(static_cast<int>(kind));
+            SCOPED_TRACE(joined);
+            EXPECT_TRUE(
+                hasError(m.d, "module-path destination must be a public wire, tri or variable"));
+        }
+    }
 }
 TEST(ModulePathSir, PulseControlFieldsPrintVerifyAndRun) {
     // P6 M2 (docs/notes/p6-pulse-control-proposal.md section 7): the fields

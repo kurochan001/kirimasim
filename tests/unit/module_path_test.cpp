@@ -9,6 +9,7 @@
 #include <limits>
 #include <memory_resource>
 #include <new>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -467,6 +468,90 @@ TEST(ModulePaths, RegistrationRejectsMalformedRowsAtomicallyAndOwnsInput) {
         EXPECT_EQ(c.ctx.scheduler().driveStrength(0, range(1)), E::None);
         EXPECT_EQ(c.ctx.scheduler().run(), k::EndReason::Quiescent);
         EXPECT_EQ(c.notices, (std::vector<std::pair<std::uint64_t, R>>{{7, range(1)}}));
+    }
+}
+TEST(ModulePaths, DestinationJoinedToAnotherNetIsOneDriverOfItsNetwork) {
+    // P6 M8 step 1 (O12): the path delays its origin on q alone. A tran or
+    // an rtran joins q to w, whose weak 1 is not delayed, and the network
+    // resolves the published value with it (28.12, 28.13): before the
+    // deadline the origin is x, and at it strong 0, which reaches w as
+    // strong 0 through the tran and as pull 0 through the rtran.
+    struct Seen {
+        k::Context* ctx = nullptr;
+        std::vector<std::pair<std::uint64_t, R>> notices;
+        static void record(void* raw, k::SlotBits, std::span<const R>,
+                           std::span<const R> after) noexcept {
+            auto& self = *static_cast<Seen*>(raw);
+            try {
+                self.notices.emplace_back(self.ctx->scheduler().time(), after[0]);
+            } catch (...) {
+                // No allocation exception can cross a native observer callback.
+                std::terminate();
+            }
+        }
+    };
+    for (const auto transfer :
+         {k::StrengthTransfer::Nonresistive, k::StrengthTransfer::Resistive}) {
+        k::Context ctx;
+        const auto a = ctx.store().add(k::Domain::Four, 1, 1, k::Init::Zero);
+        const auto q = ctx.store().add(k::Domain::Four, 1, 1, k::Init::Z);
+        const auto w = ctx.store().add(k::Domain::Four, 1, 1, k::Init::Z);
+        const R zero{};
+        ASSERT_EQ(ctx.scheduler().enableStrengths(q, {&zero, 1}), E::None);
+        ASSERT_EQ(ctx.scheduler().enableStrengths(w, {&zero, 1}), E::None);
+        const std::array<k::StrengthNodeSpec, 2> nodes{{{{q, 0, 0, 1}}, {{w, 0, 0, 1}}}};
+        const std::array<k::StrengthOriginSpec, 2> origins{{{0, range(3)}, {1, {3, 3}}}};
+        const k::StrengthEdgeSpec edge{0, 1, transfer};
+        ASSERT_EQ(ctx.scheduler().configureStrengthDrivers(nodes, origins, {&edge, 1}), E::None);
+        const k::ModulePathSpec path{{a, 0, 0, 1}, 0, k::ModulePathEdge::Any, delay(5)};
+        ASSERT_EQ(ctx.scheduler().configureModulePaths({&path, 1}), E::None);
+        Seen near{&ctx, {}};
+        Seen far{&ctx, {}};
+        ASSERT_EQ(ctx.strengths().subscribe({q, 0, 0, 1}, &Seen::record, &near).error, E::None);
+        ASSERT_EQ(ctx.strengths().subscribe({w, 0, 0, 1}, &Seen::record, &far).error, E::None);
+        ASSERT_EQ(ctx.scheduler().startStrengthDrivers(), E::None);
+        EXPECT_EQ(ctx.scheduler().driveStrength(0, range(0)), E::None);
+        EXPECT_EQ(ctx.scheduler().run(), k::EndReason::Quiescent);
+        const bool resistive = transfer == k::StrengthTransfer::Resistive;
+        EXPECT_EQ(near.notices,
+                  (std::vector<std::pair<std::uint64_t, R>>{{0, range(3)}, {5, range(0)}}));
+        EXPECT_EQ(far.notices, (std::vector<std::pair<std::uint64_t, R>>{
+                                   {0, resistive ? R{-5, 5} : range(3)},
+                                   {5, resistive ? R{-5, -5} : range(0)}}));
+    }
+}
+TEST(ModulePaths, DestinationNodeOtherThanWireOrTriIsRefusedWithOrWithoutEdges) {
+    // P6 M8 step 1 keeps M1's rule (O12): the node of a path's origin is
+    // wire or tri, whether or not edges join it; the nodes joined to it
+    // may be of any kind.
+    for (const auto kind : {k::NetKind::Wire, k::NetKind::Tri, k::NetKind::Wand, k::NetKind::Wor,
+                            k::NetKind::Uwire, k::NetKind::Trireg}) {
+        for (const bool joined : {false, true}) {
+            k::Context ctx;
+            const auto a = ctx.store().add(k::Domain::Four, 1, 1, k::Init::Zero);
+            const auto q = ctx.store().add(k::Domain::Four, 1, 1, k::Init::Z);
+            const auto w = ctx.store().add(k::Domain::Four, 1, 1, k::Init::Z);
+            const R zero{};
+            ASSERT_EQ(ctx.scheduler().enableStrengths(q, {&zero, 1}), E::None);
+            ASSERT_EQ(ctx.scheduler().enableStrengths(w, {&zero, 1}), E::None);
+            const bool charged = kind == k::NetKind::Trireg;
+            std::array<k::StrengthNodeSpec, 2> nodes{
+                {{{q, 0, 0, 1}, kind, 0, static_cast<std::uint8_t>(charged ? 2 : 0)},
+                 {{w, 0, 0, 1}, k::NetKind::Trireg, joined ? 0U : 1U, 2}}};
+            const std::array<k::StrengthOriginSpec, 1> origins{{{0, range(3)}}};
+            const k::StrengthEdgeSpec edge{0, 1};
+            ASSERT_EQ(ctx.scheduler().configureStrengthDrivers(
+                          nodes, origins,
+                          joined ? std::span<const k::StrengthEdgeSpec>{&edge, 1}
+                                 : std::span<const k::StrengthEdgeSpec>{}),
+                      E::None);
+            const k::ModulePathSpec path{{a, 0, 0, 1}, 0, k::ModulePathEdge::Any, delay(5)};
+            const bool wireOrTri = kind == k::NetKind::Wire || kind == k::NetKind::Tri;
+            SCOPED_TRACE(static_cast<int>(kind));
+            SCOPED_TRACE(joined);
+            EXPECT_EQ(ctx.scheduler().configureModulePaths({&path, 1}),
+                      wireOrTri ? E::None : E::InvalidTarget);
+        }
     }
 }
 TEST(ModulePaths, PathDeclaredTwiceIsTwoPathsAndTheSmallestDelayWins) {
