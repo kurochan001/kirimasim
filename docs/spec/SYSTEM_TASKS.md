@@ -621,6 +621,15 @@ The standard leaves the generator of `$urandom` and the default seed to the impl
 
 The methods of covergroups (`sample`, `get_coverage`, `get_inst_coverage`, `start`, `stop`, `set_inst_name`) are in ASSERTION_COVERAGE_SPEC.
 
+## 16. `$sdf_annotate` (P6 M6, approved 2026-12-06)
+
+The rules are those of the [M6 proposal](../notes/p6-sdf-proposal.md) sections 2 to 10, and they wait for P6 M6's implementation.
+
+- **Arguments** (32.9): the file; the scope, an instance, by default the instance whose module contains the call; `config_file`, which must be absent or empty, as kirimasim defines no configuration file; the log file; `mtm_spec`, whose `TOOL_CONTROL` takes `--mintypmax`; `scale_factors` and `scale_type` (UNSPECIFIED_BEHAVIOR.md O17).
+- **Errors** end the run as run-time errors of the design (CLI.md 5) and annotate nothing: a file that cannot be opened, text outside IEEE 1497-2001's syntax, single numbers mixed with triples, a `PATHPULSE` percentage above 100, a cell type that differs from the located instance's, and malformed arguments. Their position is the SDF file's: `<sdf file>:<line>:<column>: error: <text> [<scope> @ <time>]`.
+- **Warnings** (32.3) have the same form with `warning:`, one for each item not annotated, and the run goes on. `TIMINGENV` is ignored without a warning.
+- **The log file** gets, for each value annotated, a line `<sdf file>:<line>:<column>: <hierarchical name of the object>: <what> = <values in ticks>`, and each warning as it is printed. The file is written anew by each call that names it.
+
 ## Approved P1 execution amendments (2026-10-25)
 
 The following operative contracts are normative amendments to the sections
