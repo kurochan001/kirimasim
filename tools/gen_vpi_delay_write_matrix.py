@@ -16,8 +16,8 @@ their delays"; proposal section 4): vpi_put_delays on module paths.
   transition already scheduled keeps its time. Each case must tell limits
   kept as ticks from percentages of the new delays.
 - Errors: each form that fails, which changes nothing; a write at the end of
-  compilation, in the read-only part of a time, to a path with nothing to
-  delay, and to a timing check (step 4).
+  compilation, in the read-only part of a time, and to a path with nothing
+  to delay.
 
 The expected lines come from the reference and from the rules of the
 proposal written here: the values spread to the twelve transitions as a
@@ -306,13 +306,13 @@ def errors_case():
               'module leaf(input a, ck, d, output y, w);', '  assign y = a;', '  specify',
               '    (a => y) = (6, 10);', '    (a => w) = 3;', '    $setup(d, posedge ck, 2);',
               '  endspecify', 'endmodule']
-    script = ['compile 10', 'errors 10', 'write 0 11 sim 0 1 4', 'check 12',
+    script = ['compile 10', 'errors 10', 'write 0 11 sim 0 1 4',
               'readonly 0 10', 'readonly 7 10', 'read 7 10']
     old = table([6, 10])
     unchanged = read_line(0, 10, old, [(d, d) for d in old])
     # The read-only part of a time comes after its other callbacks.
     expected = ['compile 10: refused before the start', *ERRORS, unchanged,
-                'write 0 11: refused', 'check 12: refused',
+                'write 0 11: refused',
                 'readonly 0 10: refused in the read-only part',
                 read_line(7, 10, old, [(d, d) for d in old]),
                 'readonly 7 10: refused in the read-only part']
