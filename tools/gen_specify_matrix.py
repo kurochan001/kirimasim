@@ -190,7 +190,8 @@ def approved_state_paths():
 def rejections():
     common_top = 'module top;logic a=0;wire q;cell_under_test u(a,q);endmodule\n'
     examples = {
-        'passive': (cell('(a=>q)=3;', 'wire w;assign q=a;tran link(q,w);'), 'passive connectivity'),
+        # A destination joined to other nets runs from P6 M8 step 1: this
+        # shape is join_inside_tran of tools/gen_path_join_matrix.py.
         # Pulse controls run from P6 M2 (tools/gen_pulse_control_matrix.py),
         # where a style or showcancelled declaration after a path to its
         # output is an error (30.7.4). Timing checks run from P6 M3
