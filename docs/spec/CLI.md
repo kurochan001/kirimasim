@@ -278,7 +278,7 @@ At the end of simulation, report a nonzero count of pending concurrent property 
 | `sir_load` | Reading a saved SIR (`--load-sir`) | 2 |
 | `elaboration` | Parsing and elaboration by slang | 2 |
 | `lowering` | Making SIR and verifying it | 2 for an unsupported construct, 3 for an error of the verifier |
-| `dpi_load` | Opening the DPI-C bootstrap lists and shared libraries for simulation | 2, 6 |
+| `dpi_load` | Opening the DPI-C bootstrap lists and shared libraries for simulation | 2 |
 | `native_build` | Building or loading the native module | 2 |
 | `simulation` | The run | Every code of 5 |
 

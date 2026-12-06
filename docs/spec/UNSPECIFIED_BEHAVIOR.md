@@ -395,7 +395,7 @@ The same seed gives the same result, across versions too. Only `$random` and `$d
 | R1 | Warn when `always_comb` makes a latch, and when `always_latch` makes none | `kirima-latch-inferred`, `kirima-no-latch` | 9.2.2.3 | P1 | approved 2026-10-19 |
 | R2 | `assign` and `deassign` are a layer below `force` | — | 10.6.1 | P1 | in force (SCHEDULER_SPEC.md 14) |
 | R3 | Preprocessor expressions are left to slang | slang's diagnostics | 22.6 | P1 | in force (slang) |
-| R4 | UVM's non-standard dependencies: DPI-C functions of kirimasim's own, `uvm_hdl_*` through the name table and `force`; `$psprintf` as `$sformatf`, with a warning | `kirima-nonstandard` | — | P5 | UVM foreign functions opt in with `--uvm-dpi`; see CLI 2.2 and RUNTIME_ABI 9.6 |
+| R4 | UVM's non-standard dependencies: DPI-C functions of kirimasim's own, `uvm_hdl_*` through the name table and `force`; `$psprintf` as `$sformatf`, with a warning | `kirima-nonstandard` | — | P5 | in force for the UVM foreign functions, which opt in with `--uvm-dpi` (CLI 2.2, RUNTIME_ABI 9.6); **Planned** for the warning: `$psprintf` runs as `$sformatf` without it, and `kirima-nonstandard` is not given yet |
 | R5 | Mixed language versions are left to slang (`` `begin_keywords ``) | — | 22.14 | P1 | in force (CLI.md 2.1) |
 
 A value written by `uvm_hdl_deposit` wakes processes as a write by `vpiNoDelay` does (M2; in force: VPI_SPEC.md, "Values, delay modes and scheduled events").
@@ -414,6 +414,8 @@ The meaning, default and stage of each option are in CLI.md. None changes the re
 | `--max-hierarchy-depth`, `--max-generate-steps`, `--max-constexpr-depth`, `--max-constexpr-steps` (slang's) | A11, A12 | CLI.md 2.1 | approved 2026-10-19 |
 | `--timing-checks` | O7, O8 | CLI.md 2.2 | approved 2026-12-05 |
 | `--timing-violations` | O9 | CLI.md 2.2 | approved 2026-12-05 |
+| `--negative-timing-checks` | O11, O14 | CLI.md 2.2 | approved 2026-12-06 |
+| `--pulse-reject`, `--pulse-error`, `--pulse-style`, `--show-cancelled` | O15 | CLI.md 2.2 | approved 2026-12-06 |
 | `--race-nba`, `--randomize-fail`, `--assert-incomplete` | B1, K5, L4 | CLI.md 2.3 (options of P3 and later) | approved 2026-10-19 (P2 and later) |
 
 ### 7.2 Reasons for ending
@@ -433,9 +435,9 @@ Names as in 4. The status of each follows its row in 6; the names themselves are
 | Kind | Names (items) |
 | --- | --- |
 | Elaboration error | `kirima-constraint-unsupported` (K4). Several writers of `always_comb` and the like, and several drivers of a `uwire`, are slang's (B4, E8) |
-| Lint warning | `kirima-zero-delay-loop` (A1), `kirima-always-no-wait`, `kirima-always-no-wait-path` (A2), `kirima-empty-sensitivity` (A3), `kirima-const-wait` (A4), `kirima-comb-loop` (A6), `kirima-self-trigger` (A9), `kirima-shared-loop-var` (A10), `kirima-monitor-side-effect` (A13), `kirima-race-blocking` (B3, B6), `kirima-multi-write` (B4), `kirima-blk-nblk-mix` (B5), `kirima-comb-read-before-write` (B12), `kirima-comb-nba` (C7), `kirima-final-nba` (C8), `kirima-comb-dynamic-read` (D4), `kirima-casex` (E6), `kirima-const-out-of-range` (F7), `kirima-side-effect-in-index` (G2), `kirima-multi-side-effect` (G4), `kirima-fork-loop-var` (H2), `kirima-static-init-order` (J3), `kirima-never-match` (L6), `kirima-unconnected-drive-var` (N10), `kirima-delay-rounded-zero` (O2), `kirima-latch-inferred`, `kirima-no-latch` (R1), `kirima-nonstandard` (R4) |
+| Lint warning | `kirima-zero-delay-loop` (A1), `kirima-always-no-wait`, `kirima-always-no-wait-path` (A2), `kirima-empty-sensitivity` (A3), `kirima-const-wait` (A4), `kirima-comb-loop` (A6), `kirima-self-trigger` (A9), `kirima-shared-loop-var` (A10), `kirima-monitor-side-effect` (A13), `kirima-race-blocking` (B3, B6), `kirima-multi-write` (B4), `kirima-blk-nblk-mix` (B5), `kirima-comb-read-before-write` (B12), `kirima-comb-nba` (C7), `kirima-final-nba` (C8), `kirima-comb-dynamic-read` (D4), `kirima-casex` (E6), `kirima-const-out-of-range` (F7), `kirima-side-effect-in-index` (G2), `kirima-multi-side-effect` (G4), `kirima-fork-loop-var` (H2), `kirima-static-init-order` (J3), `kirima-never-match` (L6), `kirima-unconnected-drive-var` (N10), `kirima-delay-rounded-zero` (O2), `kirima-latch-inferred`, `kirima-no-latch` (R1), `kirima-nonstandard` (R4), `kirima-negative-timing-limit` (O11, O14), `kirima-pathpulse-ignored`, `kirima-pulse-style-redeclared` (O15), `kirima-directive-ignored` (O16) |
 | Note | `kirima-comb-loop-unsplit` (A7), `kirima-const-wait` for `wait(0)` (A4), removed pulses (C5) |
-| Run-time warning | `kirima-event-missed` (D8), `kirima-cond-x` (E1, E2), `kirima-out-of-range` (F7), `kirima-static-task-reentry` (H1), `kirima-randomize-failed` (K5), `kirima-delay-unknown`, `kirima-delay-negative` (O4), `kirima-readmem-range`, `kirima-readmem-short` (P4), `kirima-dump-not-preserved` (P5), `kirima-file-not-open`, `kirima-fopen-mode` (P6), `kirima-dist-argument` (K3), `kirima-dumpvars-late`, `kirima-dumpfile-late`, `kirima-dump-command-line` (D3) |
+| Run-time warning | `kirima-event-missed` (D8), `kirima-cond-x` (E1, E2), `kirima-out-of-range` (F7), `kirima-static-task-reentry` (H1), `kirima-randomize-failed` (K5), `kirima-delay-unknown`, `kirima-delay-negative` (O4), `kirima-readmem-range`, `kirima-readmem-short` (P4), `kirima-dump-not-preserved` (P5), `kirima-file-not-open`, `kirima-fopen-mode` (P6), `kirima-dist-argument` (K3), `kirima-dumpvars-late`, `kirima-dumpfile-late`, `kirima-dump-command-line` (D3), `kirima-timing-violation` (O9; printed as an error under `--timing-violations=fail`, CLI.md 2.2) |
 | Run-time error | `kirima-readonly-write` (A13), `kirima-dpi-not-context` (M4), `kirima-dpi-task-wait` (M5), `kirima-null-deref` (J2), `kirima-time-overflow` (O3), `kirima-constraint-unknown`, `kirima-randomize-no-solver`, `kirima-randomize-size` (RANDOMIZE_SPEC.md; 2026-12-03) |
 | Run-time fatal | `kirima-zero-time-loop` (A1, A9, A14), `kirima-comb-not-converged` (A6), `kirima-process-limit` (A5), `kirima-call-depth-limit` (A15) |
 
@@ -455,7 +457,7 @@ Every choice of this document is fixed by tests of the suite. Where the standard
 | side_effect | G1 to G4 | spec, choice | Short-circuiting and null, `++` in an index, the order of arguments | P1 |
 | lifetime | H1 to H6, I1 to I4 | spec | Calls of a static task at once, loop variables in `fork`, disable, cleaning up after kill, `wait fork` | P1, P5 |
 | random | K1 to K8 | spec, choice | The same sequence for the same seed, random stability, `$random` against Annex N, contradictory constraints | P1, P5 |
-| assertion | L1 to L14 | spec | When samples are taken, `disable iff`, unfinished attempts, vacuous successes, when vacuity is decided, assertion control, calls in match items, transition and default bins, bin values with x or z, ranges and transitions in value resolution, the bins of crosses | P5 |
+| assertion | L1 to L17 | spec | When samples are taken, `disable iff`, unfinished attempts, vacuous successes, when vacuity is decided, assertion control, calls in match items, transition and default bins, bin values with x or z, ranges and transitions in value resolution, the bins of crosses, `stop()` of points and crosses, generated names, coverage results | P5 |
 | vpi_dpi | M1 to M6, J7 | cocotb's tests, spec | When callbacks are called, delay modes, re-entry, `context` | P1, P5 |
 | output | P1 to P6 | iverilog, spec | Formats, `$monitor`, the order of output, `$readmemh` | P1 |
 | determinism | Q1 to Q3 | checks in CI | Runs with different thread counts, two generations compared, floating-point flags | P1, P3, P6 |

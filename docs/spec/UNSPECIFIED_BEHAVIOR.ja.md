@@ -291,7 +291,7 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 
 | ID | 扱い | 診断・オプション | 節 | フェーズ | 状態 |
 | --- | --- | --- | --- | --- | --- |
-| L1 | Preponed の標本はタイムスロットの始めの値 | — | 16.5.1、4.4.2.1 | P5 | 仕様として有効（ASSERTION_COVERAGE_SPEC.md「P2 の手続きのサンプル値の関数」と「シーケンスとプロパティ」） |
+| L1 | Preponed の標本はタイムスロットの始めの値 | — | 16.5.1、4.4.2.1 | P5 | 仕様として有効（ASSERTION_COVERAGE_SPEC.md「P2 で手続き内から使えるサンプル値関数」と「シーケンスとプロパティ」） |
 | L2 | `disable iff` は現在値を、各クロックのイベントとオペランドが変わるたびに読み、保留中のすべての試行を無効にする | — | 16.12、16.15 | P5 | 仕様として有効（ASSERTION_COVERAGE_SPEC.md「モジュールで宣言する単一クロックのプロパティ」） |
 | L3 | 遅延即時アサーションと unique、priority は、保留の列と flush point を使う | — | 16.4、12.4.2.1、12.5.3 | P1 | 仕様として有効（SCHEDULER_SPEC.md 15） |
 | L4 | 終わりに未完了の試行は、既定では失敗に数えず、件数を出す | `--assert-incomplete` | 16 | P5 | 判断済み、単一クロックのプロパティで実装済み |
@@ -392,7 +392,7 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 | R1 | `always_comb` がラッチになるときと、`always_latch` がラッチにならないときの警告 | `kirima-latch-inferred`、`kirima-no-latch` | 9.2.2.3 | P1 | 承認済み 2026-10-19 |
 | R2 | `assign` と `deassign` は `force` の下の層 | — | 10.6.1 | P1 | 仕様として有効（SCHEDULER_SPEC.md 14） |
 | R3 | 前処理の式は slang に任せる | slang の診断 | 22.6 | P1 | 仕様として有効（slang） |
-| R4 | UVM の規格外の依存：kirimasim 自身の DPI-C 関数、名前の表と `force` を通す `uvm_hdl_*`。`$psprintf` は `$sformatf` として受け付け、警告する | `kirima-nonstandard` | — | P5 | UVM 外部関数は `--uvm-dpi` で有効にする。CLI 2.2、RUNTIME_ABI 9.6 を参照 |
+| R4 | UVM の規格外の依存：kirimasim 自身の DPI-C 関数、名前の表と `force` を通す `uvm_hdl_*`。`$psprintf` は `$sformatf` として受け付け、警告する | `kirima-nonstandard` | — | P5 | UVM 外部関数は仕様として有効で、`--uvm-dpi` で有効にする（CLI 2.2、RUNTIME_ABI 9.6）。警告は**計画**：`$psprintf` は警告なしに `$sformatf` として動き、`kirima-nonstandard` はまだ出さない |
 | R5 | 言語の版の混在は slang に任せる（`` `begin_keywords ``） | — | 22.14 | P1 | 仕様として有効（CLI.md 2.1） |
 
 `uvm_hdl_deposit` で書いた値は、`vpiNoDelay` の書き込みと同じようにプロセスを起こします（M2。仕様として有効：VPI_SPEC.md の「値、遅延モード、予定されたイベント」）。
@@ -410,6 +410,8 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 | `--stop`、`--init-values`、`--cond-x`、`--bounds-check`、`--autoflush`、`--mintypmax`、`--report-pulses`、`--wave-glitches` | I6、E9、E1、E2、F7、P3、C5、D3 | CLI.md 2.2 | 承認済み 2026-10-19 |
 | `--timing-checks` | O7、O8 | CLI.md 2.2 | 承認済み 2026-12-05 |
 | `--timing-violations` | O9 | CLI.md 2.2 | 承認済み 2026-12-05 |
+| `--negative-timing-checks` | O11、O14 | CLI.md 2.2 | 承認済み 2026-12-06 |
+| `--pulse-reject`、`--pulse-error`、`--pulse-style`、`--show-cancelled` | O15 | CLI.md 2.2 | 承認済み 2026-12-06 |
 | `--max-hierarchy-depth`、`--max-generate-steps`、`--max-constexpr-depth`、`--max-constexpr-steps`（slang のもの） | A11、A12 | CLI.md 2.1 | 承認済み 2026-10-19 |
 | `--race-nba`、`--randomize-fail`、`--assert-incomplete` | B1、K5、L4 | CLI.md 2.3（P3 以降のオプション） | 承認済み 2026-10-19（P2 以降） |
 
@@ -430,9 +432,9 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 | 種類 | 名前（項目） |
 | --- | --- |
 | エラボレーションのエラー | `kirima-constraint-unsupported`（K4）。`always_comb` などの複数の書き手と `uwire` の多重駆動は slang の診断（B4、E8） |
-| lint の警告 | `kirima-zero-delay-loop`（A1）、`kirima-always-no-wait`、`kirima-always-no-wait-path`（A2）、`kirima-empty-sensitivity`（A3）、`kirima-const-wait`（A4）、`kirima-comb-loop`（A6）、`kirima-self-trigger`（A9）、`kirima-shared-loop-var`（A10）、`kirima-monitor-side-effect`（A13）、`kirima-race-blocking`（B3、B6）、`kirima-multi-write`（B4）、`kirima-blk-nblk-mix`（B5）、`kirima-comb-read-before-write`（B12）、`kirima-comb-nba`（C7）、`kirima-final-nba`（C8）、`kirima-comb-dynamic-read`（D4）、`kirima-casex`（E6）、`kirima-const-out-of-range`（F7）、`kirima-side-effect-in-index`（G2）、`kirima-multi-side-effect`（G4）、`kirima-fork-loop-var`（H2）、`kirima-static-init-order`（J3）、`kirima-never-match`（L6）、`kirima-unconnected-drive-var`（N10）、`kirima-delay-rounded-zero`（O2）、`kirima-latch-inferred`、`kirima-no-latch`（R1）、`kirima-nonstandard`（R4） |
+| lint の警告 | `kirima-zero-delay-loop`（A1）、`kirima-always-no-wait`、`kirima-always-no-wait-path`（A2）、`kirima-empty-sensitivity`（A3）、`kirima-const-wait`（A4）、`kirima-comb-loop`（A6）、`kirima-self-trigger`（A9）、`kirima-shared-loop-var`（A10）、`kirima-monitor-side-effect`（A13）、`kirima-race-blocking`（B3、B6）、`kirima-multi-write`（B4）、`kirima-blk-nblk-mix`（B5）、`kirima-comb-read-before-write`（B12）、`kirima-comb-nba`（C7）、`kirima-final-nba`（C8）、`kirima-comb-dynamic-read`（D4）、`kirima-casex`（E6）、`kirima-const-out-of-range`（F7）、`kirima-side-effect-in-index`（G2）、`kirima-multi-side-effect`（G4）、`kirima-fork-loop-var`（H2）、`kirima-static-init-order`（J3）、`kirima-never-match`（L6）、`kirima-unconnected-drive-var`（N10）、`kirima-delay-rounded-zero`（O2）、`kirima-latch-inferred`、`kirima-no-latch`（R1）、`kirima-nonstandard`（R4）、`kirima-negative-timing-limit`（O11、O14）、`kirima-pathpulse-ignored`、`kirima-pulse-style-redeclared`（O15）、`kirima-directive-ignored`（O16） |
 | 情報 | `kirima-comb-loop-unsplit`（A7）、`wait(0)` の `kirima-const-wait`（A4）、消したパルス（C5） |
-| 実行時の警告 | `kirima-event-missed`（D8）、`kirima-cond-x`（E1、E2）、`kirima-out-of-range`（F7）、`kirima-static-task-reentry`（H1）、`kirima-randomize-failed`（K5）、`kirima-delay-unknown`、`kirima-delay-negative`（O4）、`kirima-readmem-range`、`kirima-readmem-short`（P4）、`kirima-dump-not-preserved`（P5）、`kirima-file-not-open`、`kirima-fopen-mode`（P6）、`kirima-dist-argument`（K3）、`kirima-dumpvars-late`、`kirima-dumpfile-late`、`kirima-dump-command-line`（D3） |
+| 実行時の警告 | `kirima-event-missed`（D8）、`kirima-cond-x`（E1、E2）、`kirima-out-of-range`（F7）、`kirima-static-task-reentry`（H1）、`kirima-randomize-failed`（K5）、`kirima-delay-unknown`、`kirima-delay-negative`（O4）、`kirima-readmem-range`、`kirima-readmem-short`（P4）、`kirima-dump-not-preserved`（P5）、`kirima-file-not-open`、`kirima-fopen-mode`（P6）、`kirima-dist-argument`（K3）、`kirima-dumpvars-late`、`kirima-dumpfile-late`、`kirima-dump-command-line`（D3）、`kirima-timing-violation`（O9。`--timing-violations=fail` ではエラーとして出す。CLI.md 2.2） |
 | 実行時のエラー | `kirima-readonly-write`（A13）、`kirima-dpi-not-context`（M4）、`kirima-dpi-task-wait`（M5）、`kirima-null-deref`（J2）、`kirima-time-overflow`（O3）、`kirima-constraint-unknown`、`kirima-randomize-no-solver`、`kirima-randomize-size`（RANDOMIZE_SPEC.md。2026-12-03） |
 | 実行時の致命 | `kirima-zero-time-loop`（A1、A9、A14）、`kirima-comb-not-converged`（A6）、`kirima-process-limit`（A5）、`kirima-call-depth-limit`（A15） |
 
@@ -452,7 +454,7 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 | side_effect | G1〜G4 | spec、choice | 短絡評価と null、添字の中の `++`、引数の順 | P1 |
 | lifetime | H1〜H6、I1〜I4 | spec | static の task の同時の呼び出し、`fork` のループ変数、disable、kill の後始末、`wait fork` | P1、P5 |
 | random | K1〜K8 | spec、choice | 同じシードで同じ列、乱数の安定性、附属書 N と照らした `$random`、矛盾した制約 | P1、P5 |
-| assertion | L1〜L14 | spec | 標本の時点、`disable iff`、未完了の試行、vacuous な成功、空虚さを決める時点、アサーションの制御、一致の項目の呼び出し、遷移と default のビン、x や z を持つビンの値、値の解決での範囲と遷移、クロスのビン | P5 |
+| assertion | L1〜L17 | spec | 標本の時点、`disable iff`、未完了の試行、vacuous な成功、空虚さを決める時点、アサーションの制御、一致の項目の呼び出し、遷移と default のビン、x や z を持つビンの値、値の解決での範囲と遷移、クロスのビン、点とクロスの `stop()`、生成する名前、カバレッジの結果 | P5 |
 | vpi_dpi | M1〜M6、J7 | cocotb のテスト、spec | コールバックの時点、遅延のモード、再入、`context` | P1、P5 |
 | output | P1〜P6 | iverilog、spec | 書式、`$monitor`、出力の順、`$readmemh` | P1 |
 | determinism | Q1〜Q3 | CI の検査 | スレッド数を変えた実行、2 回の生成の比較、浮動小数点のフラグ | P1、P3、P6 |
