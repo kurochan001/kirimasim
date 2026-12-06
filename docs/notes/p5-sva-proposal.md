@@ -2,7 +2,7 @@
 
 [日本語](p5-sva-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-04. Base: `main` with the module-scope single-clock subset (ASSERTION_COVERAGE_SPEC, "Module-scope single-clock properties"). Status: **proposal**, written by Claude Code under the maintainer's standing approval of recommended options for P5 (2026-12-03, renewed for Claude Code on 2026-12-04); each decision below is taken as recommended unless the maintainer says otherwise.
+Date: 2026-12-04. Base: `main` with the module-scope single-clock subset (ASSERTION_COVERAGE_SPEC, "Module-scope single-clock properties"). Status: **approved 2026-12-05**, slice by slice, as the specifications took it in under the maintainer's standing approval of recommended options for P5 (2026-12-03, renewed for Claude Code on 2026-12-04): slices 1 to 3 in ASSERTION_COVERAGE_SPEC by `b545e86a`, `3c5ff205` and `d73e0953`, and `de7f89db` moved the gating expression of `$past` outside P5. Written by Claude Code; each decision below was taken as recommended unless the maintainer said otherwise.
 
 ## Why
 

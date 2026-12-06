@@ -2,7 +2,7 @@
 
 [日本語](p5-clocking-vif-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-05. Base: `e329c2dc` (branch `work/p5-dpi-timed`). Status: **proposal**, written by Claude Code under the maintainer's standing approval of recommended options for P5 (2026-12-03, renewed for Claude Code on 2026-12-04); each decision below is taken as recommended unless the maintainer says otherwise.
+Date: 2026-12-05. Base: `e329c2dc` (branch `work/p5-dpi-timed`). Status: **approved 2026-12-05**, slice by slice, as the specifications took it in under the maintainer's standing approval of recommended options for P5 (2026-12-03, renewed for Claude Code on 2026-12-04): slices 1 to 3 in `e3c15741` and `cd3a789b`, and `a1135a33` changed when an access through a virtual interface decides its instance. Written by Claude Code; each decision below was taken as recommended unless the maintainer said otherwise.
 
 ## Why
 

@@ -2,7 +2,7 @@
 
 [日本語](p5-vpi-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-05. Base: `main` with the approved VPI subsets of [VPI_SPEC](../spec/VPI_SPEC.md) (the P1 contract, whole-net writes, end of compilation, handle release and scope traversal, null-handle time queries, value parameters) and the cocotb comparison of 2026-12-04. Status: **proposal**, written by Claude Code under the maintainer's standing approval of recommended options for P5 (2026-12-03, renewed for Claude Code on 2026-12-04); each decision below is taken as recommended unless the maintainer says otherwise.
+Date: 2026-12-05. Base: `main` with the approved VPI subsets of [VPI_SPEC](../spec/VPI_SPEC.md) (the P1 contract, whole-net writes, end of compilation, handle release and scope traversal, null-handle time queries, value parameters) and the cocotb comparison of 2026-12-04. Status: **approved 2026-12-05**, slice by slice, as the specifications took it in under the maintainer's standing approval of recommended options for P5 (2026-12-03, renewed for Claude Code on 2026-12-04): slices 1 to 3 in VPI_SPEC by `a4173c63`, `82e90299` and `825902da`, slice 3 clarified by `bfa7d210`; slice 4 is the acceptance runs. Written by Claude Code; each decision below was taken as recommended unless the maintainer said otherwise.
 
 ## Why
 
