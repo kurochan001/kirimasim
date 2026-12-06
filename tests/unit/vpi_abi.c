@@ -172,6 +172,13 @@ _Static_assert(sizeof(PLI_INT32) == 4, "sizeof_PLI_INT32");
 _Static_assert(sizeof(PLI_INT64) == 8, "sizeof_PLI_INT64");
 _Static_assert(sizeof(s_vpi_vecval) == 8, "sizeof_s_vpi_vecval");
 _Static_assert(sizeof(s_vpi_time) == 24, "sizeof_s_vpi_time");
+_Static_assert(sizeof(s_vpi_delay) == 32, "sizeof_s_vpi_delay");
+_Static_assert(offsetof(s_vpi_delay, da) == 0 && offsetof(s_vpi_delay, no_of_delays) == 8 &&
+                   offsetof(s_vpi_delay, time_type) == 12 &&
+                   offsetof(s_vpi_delay, mtm_flag) == 16 &&
+                   offsetof(s_vpi_delay, append_flag) == 20 &&
+                   offsetof(s_vpi_delay, pulsere_flag) == 24,
+               "s_vpi_delay layout");
 _Static_assert(sizeof(s_vpi_value) == 16, "sizeof_s_vpi_value");
 _Static_assert(sizeof(s_vpi_systf_data) == 48, "sizeof_s_vpi_systf_data");
 _Static_assert(sizeof(s_cb_data) == 56, "sizeof_s_cb_data");

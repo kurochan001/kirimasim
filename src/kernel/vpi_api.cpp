@@ -1,6 +1,7 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "kirimasim/kernel/context.h"
+#include "kirimasim/kernel/module_path.h"
 #include "kirimasim/kernel/wide.h"
 #include "sv_vpi_user.h"
 #include "vpi_internal.h"
@@ -817,6 +818,113 @@ extern "C" void vpi_get_time(vpiHandle object, p_vpi_time time) {
             time->real = static_cast<double>(ticks) * std::pow(10.0, h.precision - unit);
         } else
             h.fail("unsupported VPI time result type");
+        return 0;
+    });
+}
+// P6 M7 (VPI_SPEC.md, "Module paths, timing checks and their delays";
+// IEEE 1800-2023 38.10): a module path's delays, the first n of its twelve
+// transitions in the order of 30.5.1, with their pulse limits in ticks, or a
+// timing check's limits as written. Every check comes before a value is
+// written, so a call that fails writes nothing.
+extern "C" void vpi_get_delays(vpiHandle handle, p_vpi_delay delay) {
+    checked(0, [&](Host& h) {
+        auto* object = h.get(handle);
+        if (!object) return 0;
+        const int type = object->timing ? object->info.kind : 0;
+        if (type != vpiModPath && type != vpiTchk) {
+            h.fail("vpi_get_delays needs a module path or a timing check");
+            return 0;
+        }
+        if (!delay || !delay->da) {
+            h.fail("vpi_get_delays needs a delay descriptor with its array");
+            return 0;
+        }
+        if (delay->time_type == vpiSuppressTime) {
+            h.fail("vpiSuppressTime: a delay that is read has no value to suppress");
+            return 0;
+        }
+        if (delay->time_type != vpiSimTime && delay->time_type != vpiScaledRealTime) {
+            h.fail("unsupported VPI delay time type");
+            return 0;
+        }
+        if (delay->mtm_flag) {
+            h.fail("min:typ:max delays are not kept: --mintypmax selects one value");
+            return 0;
+        }
+        if (delay->append_flag) {
+            h.fail("append_flag has no meaning in kirimasim (VPI_SPEC.md)");
+            return 0;
+        }
+        const auto& timing = object->timing->object;
+        const auto count = delay->no_of_delays;
+        // The values in ticks, with their signs: a check's limit as written
+        // may be negative.
+        std::vector<std::pair<std::uint64_t, bool>> values;
+        if (type == vpiModPath) {
+            if (count != 1 && count != 2 && count != 3 && count != 6 && count != 12) {
+                h.fail("a module path takes 1, 2, 3, 6 or 12 delays");
+                return 0;
+            }
+            // The run makes the rows of paths after cbEndOfCompile.
+            if (!h.runtime) {
+                h.fail("a module path's delays are given from the start of simulation");
+                return 0;
+            }
+            const auto* row = timing.rows.empty()
+                                  ? nullptr
+                                  : h.context.scheduler().modulePathAt(timing.rows.front());
+            if (!row) {
+                h.fail("this module path delays nothing: no driver in its module (O12)");
+                return 0;
+            }
+            for (int i = 0; i < count; ++i) {
+                const auto& value = row->delays[static_cast<std::size_t>(i)];
+                if (!value) {
+                    h.fail("a delay of 2^64 ticks or more has no VPI value");
+                    return 0;
+                }
+                values.emplace_back(*value, false);
+                if (delay->pulsere_flag) {
+                    using kirimasim::kernel::pulseLimitTicks;
+                    values.emplace_back(pulseLimitTicks(row->pulseLimits, row->pulseReject, *value),
+                                        false);
+                    values.emplace_back(pulseLimitTicks(row->pulseLimits, row->pulseError, *value),
+                                        false);
+                }
+            }
+        } else {
+            if (delay->pulsere_flag) {
+                h.fail("a timing check has no pulse limits");
+                return 0;
+            }
+            if (count != static_cast<int>(timing.limitCount)) {
+                h.fail(timing.limitCount == 1 ? "this timing check has one limit"
+                                              : "this timing check has two limits");
+                return 0;
+            }
+            for (int i = 0; i < count; ++i) {
+                const auto limit = timing.limits[static_cast<std::size_t>(i)];
+                if (limit < 0 && delay->time_type == vpiSimTime) {
+                    h.fail("a negative limit has no vpiSimTime value");
+                    return 0;
+                }
+                values.emplace_back(limit < 0 ? std::uint64_t{0} - static_cast<std::uint64_t>(limit)
+                                              : static_cast<std::uint64_t>(limit),
+                                    limit < 0);
+            }
+        }
+        const double scale = std::pow(10.0, h.precision - object->info.unit);
+        for (std::size_t i = 0; i < values.size(); ++i) {
+            auto& at = delay->da[i];
+            const auto [ticks, negative] = values[i];
+            at.type = delay->time_type;
+            if (delay->time_type == vpiSimTime) {
+                at.high = static_cast<PLI_UINT32>(ticks >> 32);
+                at.low = static_cast<PLI_UINT32>(ticks);
+            } else {
+                at.real = (negative ? -1.0 : 1.0) * static_cast<double>(ticks) * scale;
+            }
+        }
         return 0;
     });
 }

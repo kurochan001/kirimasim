@@ -66,6 +66,14 @@ constexpr bool pulseBelow(ModulePathPulseLimits kind, std::uint64_t width, std::
     const std::uint64_t rest = width - base;
     return rest < 100 && 100 * rest < limit * (delay % 100);
 }
+/// The whole number of ticks that a limit names (P6 M7, VPI_SPEC.md): `limit`
+/// ticks, or the least not below `limit` percent of `delay`. A pulse of
+/// `width` ticks is narrower than it exactly when pulseBelow says so.
+constexpr std::uint64_t pulseLimitTicks(ModulePathPulseLimits kind, std::uint64_t limit,
+                                        std::uint64_t delay) noexcept {
+    if (kind == ModulePathPulseLimits::Ticks) return limit;
+    return limit * (delay / 100) + (limit * (delay % 100) + 99) / 100;
+}
 /// Fast implementation of the independent valsem path-enable rule.
 inline bool modulePathEnabled(W4 value) noexcept { return ((value.a | value.b) & 1U) != 0; }
 struct ModulePathSpec {

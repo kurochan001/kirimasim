@@ -722,6 +722,9 @@ public:
     /// Disarm a tier evaluator before its owner is destroyed. Pending owned
     /// publications retain their values and need no evaluator to complete.
     void detachModulePathEvaluator(void* owner) noexcept;
+    /// P6 M7 (VPI_SPEC.md): the module path row that configureModulePaths
+    /// was given at `order`, or null.
+    const ModulePathSpec* modulePathAt(std::uint32_t order) const noexcept;
     /// Bind net delays (O13) before starting the physical driver bank. Copies
     /// and validates all rows atomically; an origin takes at most one net
     /// delay and no module path. A bound origin is updated through
@@ -1390,6 +1393,8 @@ private:
     std::pmr::vector<PathTransition> modulePathScratch_;
     std::pmr::vector<PulseKind> modulePathOutcomes_;
     bool modulePathsConfigured_ = false;
+    /// The place in modulePaths_ of each row, by its order as given.
+    std::pmr::vector<std::uint32_t> modulePathPlace_;
     void captureModulePathSources(SlotId slot, std::uint32_t elem, std::uint32_t lsb,
                                   std::uint32_t width, const std::uint64_t* old,
                                   const std::uint64_t* now) noexcept;

@@ -235,6 +235,9 @@ StrengthError Scheduler::configureModulePaths(std::span<const ModulePathSpec> pa
             auto& span = sources[staged[order[i]].spec.source.slot.index()];
             if (span.count++ == 0) span.first = i;
         }
+        std::pmr::vector<std::uint32_t> place(staged.size(), 0, memory);
+        for (std::uint32_t i = 0; i < staged.size(); ++i)
+            place[staged[i].order] = i;
         std::pmr::vector<std::uint64_t> headTimes(origins.size(), 0, memory);
         std::pmr::vector<std::pmr::vector<PathTransition>> later(memory);
         later.resize(origins.size());
@@ -245,6 +248,7 @@ StrengthError Scheduler::configureModulePaths(std::span<const ModulePathSpec> pa
         modulePathSources_.swap(sources);
         modulePathSourceOrder_.swap(order);
         modulePathConditions_.swap(conditions);
+        modulePathPlace_.swap(place);
         modulePathEvaluator_ = evaluator;
         modulePathsConfigured_ = true;
         return StrengthError::None;
@@ -253,6 +257,10 @@ StrengthError Scheduler::configureModulePaths(std::span<const ModulePathSpec> pa
     } catch (const std::length_error&) {
         return StrengthError::ResourceLimit;
     }
+}
+
+const ModulePathSpec* Scheduler::modulePathAt(std::uint32_t order) const noexcept {
+    return order < modulePathPlace_.size() ? &modulePaths_[modulePathPlace_[order]].spec : nullptr;
 }
 
 void Scheduler::detachModulePathEvaluator(void* owner) noexcept {

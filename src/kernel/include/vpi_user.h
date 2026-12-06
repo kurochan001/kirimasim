@@ -27,6 +27,15 @@ typedef struct t_vpi_time {
     PLI_UINT32 high, low;
     double real;
 } s_vpi_time, *p_vpi_time;
+/* The delays of an object (IEEE 1800-2023 38.10, Figure 38-3). */
+typedef struct t_vpi_delay {
+    struct t_vpi_time* da;
+    PLI_INT32 no_of_delays;
+    PLI_INT32 time_type;
+    PLI_INT32 mtm_flag;
+    PLI_INT32 append_flag;
+    PLI_INT32 pulsere_flag;
+} s_vpi_delay, *p_vpi_delay;
 typedef struct t_vpi_strengthval {
     PLI_INT32 logic;
     PLI_INT32 s0, s1;
@@ -257,6 +266,7 @@ PLI_BYTE8* vpi_get_str(PLI_INT32, vpiHandle);
 void vpi_get_value(vpiHandle, p_vpi_value);
 vpiHandle vpi_put_value(vpiHandle, p_vpi_value, p_vpi_time, PLI_INT32);
 void vpi_get_time(vpiHandle, p_vpi_time);
+void vpi_get_delays(vpiHandle, p_vpi_delay);
 PLI_INT32 vpi_get_vlog_info(p_vpi_vlog_info);
 PLI_INT32 vpi_chk_error(p_vpi_error_info);
 PLI_INT32 vpi_printf(const PLI_BYTE8*, ...);

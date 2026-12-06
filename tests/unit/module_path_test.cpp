@@ -1067,6 +1067,42 @@ TEST(ModulePathPulses, PercentLimitsCompareWithoutRounding) {
     EXPECT_TRUE(k::pulseBelow(k::ModulePathPulseLimits::Ticks, 4, 5, 1));
     EXPECT_FALSE(k::pulseBelow(k::ModulePathPulseLimits::Ticks, 5, 5, 1));
 }
+// P6 M7 (VPI_SPEC.md): vpi_get_delays reads a percentage limit as the least
+// whole number of ticks not below it; a pulse is narrower than that number
+// exactly when pulseBelow rejects it.
+TEST(ModulePathPulses, LimitInTicksIsTheBoundaryThatPulseBelowApplies) {
+    constexpr auto percent = k::ModulePathPulseLimits::Percent;
+    constexpr auto most = std::numeric_limits<std::uint64_t>::max();
+    std::vector<std::uint64_t> delays;
+    for (std::uint64_t d = 0; d <= 401; ++d)
+        delays.push_back(d);
+    for (std::uint64_t d : {most, most - 1, most - 99, most / 100 * 100, std::uint64_t{1} << 63,
+                            (std::uint64_t{1} << 63) + 37, std::uint64_t{1000000007}})
+        delays.push_back(d);
+    std::uint64_t wrong = 0, checked = 0;
+    for (const auto delay : delays) {
+        for (std::uint64_t limit = 0; limit <= 100; ++limit) {
+            const auto ticks = k::pulseLimitTicks(percent, limit, delay);
+            ++checked;
+            // Small delays: the product fits, so the ceiling is computed plainly.
+            if (delay <= 401 && ticks != (limit * delay + 99) / 100) ++wrong;
+            if (ticks > 0 && !k::pulseBelow(percent, ticks - 1, limit, delay)) ++wrong;
+            if (k::pulseBelow(percent, ticks, limit, delay)) ++wrong;
+        }
+    }
+    EXPECT_EQ(wrong, 0U);
+    EXPECT_EQ(checked, delays.size() * 101);
+    EXPECT_EQ(k::pulseLimitTicks(percent, 30, 41), 13U);
+    EXPECT_EQ(k::pulseLimitTicks(percent, 50, 5), 3U);
+    // Large delays, with the ceilings computed exactly elsewhere.
+    EXPECT_EQ(k::pulseLimitTicks(percent, 30, most), 5534023222112865485U);
+    EXPECT_EQ(k::pulseLimitTicks(percent, 70, most), 12912720851596686131U);
+    EXPECT_EQ(k::pulseLimitTicks(percent, 1, most), 184467440737095517U);
+    EXPECT_EQ(k::pulseLimitTicks(percent, 99, most - 1), 18262276632972456098U);
+    EXPECT_EQ(k::pulseLimitTicks(percent, 33, (std::uint64_t{1} << 63) + 37), 3043712772162076029U);
+    EXPECT_EQ(k::pulseLimitTicks(percent, 100, most), most);
+    EXPECT_EQ(k::pulseLimitTicks(k::ModulePathPulseLimits::Ticks, 7, 1), 7U);
+}
 TEST(ModulePathPulses, NegativePulseIsHiddenOrShownOnEventOrOnDetect) {
     // Figure 30-7: a fall of 6 at 10, then a rise of 4 at 11, due at 15
     // before the fall at 16.
