@@ -61,7 +61,7 @@
   <path d="M24 449h632" stroke="#dce4e4"/>
   <text x="26" y="473" class="id">M6</text>
   <text x="95" y="473" class="name">SDF のバックアノテーション</text>
-  <text x="654" y="473" class="status active" text-anchor="end">手順 1／5：IOPATH、COND、PATHPULSE</text>
+  <text x="654" y="473" class="status active" text-anchor="end">手順 2a／5：IOPATH、TIMINGCHECK</text>
   <path d="M24 483h632" stroke="#dce4e4"/>
   <text x="26" y="507" class="id">M7</text>
   <text x="95" y="507" class="name">パスとチェックの VPI</text>

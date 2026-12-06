@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "kirimasim/kernel/sdf.h"
+#include "kirimasim/kernel/timing_check.h"
 
 namespace kirimasim::kernel {
 class Scheduler;
@@ -94,9 +95,33 @@ struct DesignPath {
     std::vector<DesignPathRow> rows;
 };
 
+/// A timing check of an instance (section 7): its kind, terminals, edges
+/// (kTimingEdge01 and the others) and conditions as written, and its place
+/// in configureTimingChecks.
+struct DesignCheck {
+    std::uint32_t instance = 0;
+    std::uint32_t order = 0;
+    TimingCheckKind kind = TimingCheckKind::Setup;
+    DesignTerminal reference;
+    std::optional<DesignTerminal> data;  ///< None for `$width` and `$period`.
+    std::uint8_t referenceEdges = 0, dataEdges = 0;
+    /// The `&&&` conditions of the events, and the timestamp and timecheck
+    /// conditions of `$setuphold` and `$recrem`, in prefix order; empty
+    /// when not written.
+    std::vector<DesignNode> referenceCondition, dataCondition;
+    std::vector<DesignNode> timestampCondition, timecheckCondition;
+    bool referenceConditioned = false, dataConditioned = false;
+    bool timestampConditioned = false, timecheckConditioned = false;
+    /// The events as reports name them, for the log.
+    std::string referenceText, dataText;
+    /// O14 solved delayed signals for its limits (--negative-timing-checks).
+    bool solved = false;
+};
+
 struct Design {
     std::vector<DesignInstance> instances;
     std::vector<DesignPath> paths;
+    std::vector<DesignCheck> checks;
     int precision = -9;  ///< The global precision: the unit of ticks.
     /// --pulse-reject and --pulse-error, the limits of a delay given alone.
     std::uint64_t pulseReject = 100, pulseError = 100;

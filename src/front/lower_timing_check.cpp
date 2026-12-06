@@ -295,6 +295,19 @@ Lowerer::PendingTimingCheck Lowerer::lowerTimingCheck(const ast::SystemTimingChe
         unsupported(sl, name + " without its events");
     // P6 M7: the terminals and limits as written, for VPI.
     sir::WrittenTimingCheck written;
+    // P6 M6: the conditions as written, which SDF matches (section 7 of its
+    // proposal); buildForeignReflection drops them without $sdf_annotate.
+    const auto tree = [&](const ast::SystemTimingCheckSymbol::Arg* a) {
+        return a != nullptr && a->condition != nullptr ? conditionTree(*a->condition)
+                                                       : std::vector<sir::ConditionNode>{};
+    };
+    if (kind == Kind::Setup) {
+        written.dataCondition = tree(first);
+        written.referenceCondition = tree(second);
+    } else {
+        written.referenceCondition = tree(first);
+        if (!single) written.dataCondition = tree(second);
+    }
     if (kind == Kind::Setup) {
         row.data = event(*first);  // $setup(data, reference, limit) (31.3.1)
         pending.data = net;
@@ -327,10 +340,14 @@ Lowerer::PendingTimingCheck Lowerer::lowerTimingCheck(const ast::SystemTimingChe
             // The timestamp and timecheck conditions (31.9.2): in each part
             // they enable the event that comes first and the one that comes
             // second, of the delayed signals when there are delays.
-            if (const auto* a = arg(5))
+            if (const auto* a = arg(5)) {
                 std::tie(row.timestampCondition, row.timestampEnable) = condition(*a->expr);
-            if (const auto* a = arg(6))
+                written.timestampCondition = conditionTree(*a->expr);
+            }
+            if (const auto* a = arg(6)) {
                 std::tie(row.timecheckCondition, row.timecheckEnable) = condition(*a->expr);
+                written.timecheckCondition = conditionTree(*a->expr);
+            }
             break;
         case Kind::TimeSkew:
             row.limits[0] = nonNegative(2);

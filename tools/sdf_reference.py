@@ -19,6 +19,14 @@ and whether it was written with a select; 'connection' ('full' or
 (see `matches`) or None when SDF cannot write it; 'delays', the transition
 delays in ticks (a dict over ORDER); 'limits', each transition's
 (reject, error) as ('percent', p) or ('ticks', n) pairs.
+
+A timing check (section 7) is a dict: 'task' ('$setup' and the others);
+'reference' and 'data' (None for $width and $period), terminals as above;
+'reference_edges' and 'data_edges', the frozenset of transitions of 31.5
+each event matches (empty for none), z written as x; 'reference_cond',
+'data_cond', 'scond' and 'ccond', a condition tree, 'unwritable' for one
+SDF cannot write, or None when there is none; 'limits', the one or two
+limits in ticks; 'texts', the events as reports name them.
 """
 
 from fractions import Fraction
@@ -112,9 +120,11 @@ def limit_ticks(limit, delay):
 class Cell:
     """The paths of one instance and the state of their rows."""
 
-    def __init__(self, name, declarations, precision, global_precision, percent=(100, 100)):
+    def __init__(self, name, declarations, precision, global_precision, percent=(100, 100),
+                 checks=()):
         self.name, self.precision, self.global_precision = name, precision, global_precision
         self.percent = percent
+        self.checks = [dict(c, limits=list(c['limits'])) for c in checks]
         self.paths = []
         for d in declarations:
             path = dict(d)
@@ -279,9 +289,129 @@ def annotate_pulse(cell, row, item, options, timescale):
     return dict(row['delays']), limits
 
 
+# Table 32-2: for each SDF check, the tasks it annotates and, for each, the
+# pairs (limit of the task, value of the SDF check).
+TABLE_32_2 = {
+    'SETUP': {'$setup': [(0, 0)], '$setuphold': [(0, 0)]},
+    'HOLD': {'$hold': [(0, 0)], '$setuphold': [(1, 0)]},
+    'SETUPHOLD': {'$setup': [(0, 0)], '$hold': [(0, 1)], '$setuphold': [(0, 0), (1, 1)]},
+    'RECOVERY': {'$recovery': [(0, 0)], '$recrem': [(0, 0)]},
+    'REMOVAL': {'$removal': [(0, 0)], '$recrem': [(1, 0)]},
+    'RECREM': {'$recovery': [(0, 0)], '$removal': [(0, 1)], '$recrem': [(0, 0), (1, 1)]},
+    'SKEW': {'$skew': [(0, 0)], '$timeskew': [(0, 0)]},
+    'BIDIRECTSKEW': {'$fullskew': [(0, 0), (1, 1)]},
+    'WIDTH': {'$width': [(0, 0)]},
+    'PERIOD': {'$period': [(0, 0)]},
+    'NOCHANGE': {'$nochange': [(0, 0), (1, 1)]},
+}
+# 1497 5.5.4 to 5.5.6: these name the data event first.
+DATA_FIRST = ('SETUP', 'HOLD', 'SETUPHOLD')
+# The transitions of an SDF edge, z written as x as 31.5 counts it.
+SDF_EDGES = {'posedge': frozenset({'01', '0x', 'x1'}), 'negedge': frozenset({'10', '1x', 'x0'}),
+             '01': frozenset({'01'}), '10': frozenset({'10'}), '0z': frozenset({'0x'}),
+             'z1': frozenset({'x1'}), '1z': frozenset({'1x'}), 'z0': frozenset({'x0'})}
+TWO_LIMITS = ('$setuphold', '$recrem', '$fullskew', '$nochange')
+
+
+def port_names(port, terminal):
+    """A port of a check names a terminal by its name and, when it gives
+    bits, by exactly the terminal's bits."""
+    name, msb, lsb, _ = terminal
+    if port['name'] != name:
+        return False
+    if port.get('bits') is None:
+        return True
+    given = port['bits'] if len(port['bits']) == 2 else (port['bits'][0],) * 2
+    return sorted(given) == sorted((msb, lsb))
+
+
+def condition_holds(sdf, design):
+    """A condition the SDF gives names only an event or check with a
+    condition that it matches; none names any."""
+    if sdf is None:
+        return True
+    return design not in (None, 'unwritable') and matches(sdf, design)
+
+
+def event_matches(port, check, role):
+    if not port_names(port, check[role]):
+        return False
+    if port.get('edge') and SDF_EDGES[port['edge']] != check[role + '_edges']:
+        return False
+    return condition_holds(port.get('cond'), check[role + '_cond'])
+
+
+def check_line(cell, check):
+    """The log line of a check: its events in the order of the task's
+    arguments, $setup naming the data event first."""
+    reference, data = check['texts']
+    events = reference if check['data'] is None else (
+        f'{data}, {reference}' if check['task'] == '$setup' else f'{reference}, {data}')
+    count = 2 if check['task'] in TWO_LIMITS else 1
+    limits = ' '.join(str(x) for x in check['limits'][:count])
+    return f'{cell.name}.{check["task"]}({events}): limits = {limits}'
+
+
+def apply_check(cell, item, options, timescale):
+    """Annotate a TIMINGCHECK item (section 7): gives (log lines,
+    warnings)."""
+    kind, text = item['check'], item['text']
+    chosen = [options.select(v) for v in item['values']]
+    # A negative SKEW names the checks whose reference is its second port.
+    reverse = kind == 'SKEW' and chosen[0] is not None and chosen[0] < 0
+    if len(item['ports']) == 1:
+        roles = ['reference']
+    else:
+        roles = ['data', 'reference'] if kind in DATA_FIRST else ['reference', 'data']
+        if reverse:
+            roles.reverse()
+    targets = [c for c in cell.checks
+               if c['task'] in TABLE_32_2[kind] and
+               (len(roles) == 1 or c['data'] is not None) and
+               all(event_matches(p, c, r) for p, r in zip(item['ports'], roles)) and
+               condition_holds(item.get('scond'), c['scond']) and
+               condition_holds(item.get('ccond'), c['ccond'])]
+    if not targets:
+        return [], [f'{text}: no timing check of {cell.name} matches; not annotated']
+    made, zeroed = [], []
+    for check in targets:
+        limits = list(check['limits'])
+        zero = False
+        for limit, v in TABLE_32_2[kind][check['task']]:
+            if chosen[v] is None:
+                continue  # an empty value keeps the limit
+            x = to_ticks(chosen[v], timescale, cell.precision, cell.global_precision)
+            if reverse:
+                x = -x
+            if abs(x) >= 2 ** 63:
+                return [], [f'{text}: a limit of 2^63 ticks or more; not annotated']
+            if x < 0 and not (check['task'] == '$nochange' and limit == 0):
+                if check['task'] == '$nochange':
+                    return [], [f'{text}: a negative end offset of $nochange is not supported; '
+                                'not annotated']
+                zero, x = True, 0  # O11
+            limits[limit] = x
+        made.append((check, limits))
+        if zero:
+            zeroed.append(check['task'])
+    warnings = []
+    for task in zeroed:
+        warning = f'{text}: negative limit of {task} used as 0'
+        if task in ('$setuphold', '$recrem'):
+            warning += '; --negative-timing-checks=on uses it'
+        warnings.append(warning + ' [kirima-negative-timing-limit]')
+    lines = []
+    for check, limits in made:
+        check['limits'] = limits
+        lines.append(check_line(cell, check))
+    return lines, warnings
+
+
 def apply(cell, item, options, timescale):
     """Annotate one item of a cell; gives (log lines, warnings), each
     without its position."""
+    if item['kind'] == 'TIMINGCHECK':
+        return apply_check(cell, item, options, timescale)
     if item['kind'] == 'IOPATH' and item.get('edge') not in (None, 'posedge', 'negedge'):
         return [], [f'{item["text"]}: an edge of 01, 10, 0z, z1, 1z or z0 matches no module '
                     'path; not annotated']

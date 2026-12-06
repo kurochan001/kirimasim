@@ -6,8 +6,10 @@
 // SDF file. The kernel's reader reads it, and a file that reads is
 // annotated against a small fixed design: the cell type cs below the top,
 // with a path from a to y whose one row is a real row of a scheduler, a
-// conditional path and an ifnone path to it. A crash, a report of a
-// sanitizer or a leak is a finding; errors and warnings are not.
+// conditional path and an ifnone path to it, and the timing checks
+// $setuphold(posedge clk, d) and $nochange(posedge clk &&& en == 0, d),
+// real checks of the same scheduler. A crash, a report of a sanitizer or a
+// leak is a finding; errors and warnings are not.
 
 #include <array>
 #include <cstddef>
@@ -26,7 +28,8 @@ namespace sdf = kernel::sdf;
 
 /// The design the files are matched with: top, and top.u of the cell
 /// type cs (precision 1 ps, the global precision 1 fs), with the paths
-/// (a => y), if (en == 1'b0) (a => y) and ifnone (a => y), all on row 0.
+/// (a => y), if (en == 1'b0) (a => y) and ifnone (a => y), all on row 0,
+/// and checks 0 and 1.
 sdf::Design design() {
     sdf::Design d;
     d.precision = -15;
@@ -55,6 +58,20 @@ sdf::Design design() {
     path.enable = sdf::PathEnable::IfNone;
     path.condition.clear();
     d.paths.push_back(path);
+    sdf::DesignCheck check;
+    check.instance = 1;
+    check.kind = kernel::TimingCheckKind::SetupHold;
+    check.reference = {"clk", 0, 0, false};
+    check.data = sdf::DesignTerminal{"d", 0, 0, false};
+    check.referenceEdges = kernel::kTimingEdge01 | kernel::kTimingEdge0x | kernel::kTimingEdgeX1;
+    check.referenceText = "posedge clk";
+    check.dataText = "d";
+    d.checks.push_back(check);
+    check.order = 1;
+    check.kind = kernel::TimingCheckKind::NoChange;
+    check.referenceCondition = {equal, signal, constant};
+    check.referenceConditioned = true;
+    d.checks.push_back(check);
     return d;
 }
 
@@ -75,6 +92,18 @@ bool configure(kernel::Context& ctx) {
     path.delays.fill(1000);
     if (ctx.scheduler().configureModulePaths({&path, 1}) != kernel::StrengthError::None)
         return false;
+    // The checks read a as clk and y as d: the annotator only writes their
+    // limits.
+    std::array<kernel::TimingCheckSpec, 2> checks{};
+    for (auto& check : checks) {
+        check.reference = {{a, 0, 0, 1},
+                           kernel::kTimingEdge01 | kernel::kTimingEdge0x | kernel::kTimingEdgeX1};
+        check.data = {{y, 0, 0, 1}};
+    }
+    checks[0].kind = kernel::TimingCheckKind::SetupHold;
+    checks[0].limits[0] = checks[0].limits[1] = 1000;
+    checks[1].kind = kernel::TimingCheckKind::NoChange;
+    if (!ctx.scheduler().configureTimingChecks(checks, {}, {})) return false;
     return ctx.scheduler().startStrengthDrivers() == kernel::StrengthError::None;
 }
 

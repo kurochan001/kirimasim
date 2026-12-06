@@ -763,6 +763,10 @@ public:
     /// with. A refused write changes nothing.
     StrengthError writeTimingCheckLimits(std::uint32_t check, std::array<std::int64_t, 2> limits,
                                          unsigned count) noexcept;
+    /// P6 M6: the limits a check uses now, as writeTimingCheckLimits takes
+    /// them; none for a check that is not there.
+    std::optional<std::array<std::int64_t, 2>>
+    timingCheckLimits(std::uint32_t check) const noexcept;
     std::uint64_t timingViolations() const noexcept { return timingViolations_; }
     /// Scalar full-range inertial state. Same pending range retains its due
     /// time; a different result cancels it; committed reversion schedules none.

@@ -34,6 +34,27 @@ const kernel::sdf::Design& sdfDesign() {
     const auto terminal = [](const sir::WrittenTerminal& t) {
         return sdf::DesignTerminal{t.name, t.msb, t.lsb, t.select != sir::TerminalSelect::Whole};
     };
+    const auto nodes = [](const std::vector<sir::ConditionNode>& tree) {
+        std::vector<sdf::DesignNode> out;
+        out.reserve(tree.size());
+        for (const auto& node : tree) {
+            sdf::DesignNode made;
+            made.kind = static_cast<sdf::NodeKind>(node.kind);
+            made.op = static_cast<sdf::Operator>(node.op);
+            made.operands = node.operands;
+            made.name = node.name;
+            made.select = node.select == sir::TerminalSelect::Bit ? sdf::DesignNode::Select::Bit
+                          : node.select == sir::TerminalSelect::Part
+                              ? sdf::DesignNode::Select::Part
+                              : sdf::DesignNode::Select::Whole;
+            made.msb = node.msb;
+            made.lsb = node.lsb;
+            made.value = node.value;
+            made.known = node.known;
+            out.push_back(std::move(made));
+        }
+        return out;
+    };
     for (const auto& declared : d_.pathDeclarations) {
         sdf::DesignPath path;
         path.instance = declared.instance.index();
@@ -49,23 +70,34 @@ const kernel::sdf::Design& sdfDesign() {
                           ? sdf::PathEnable::Condition
                       : declared.enable == sir::ModulePathEnable::IfNone ? sdf::PathEnable::IfNone
                                                                          : sdf::PathEnable::Always;
-        for (const auto& node : declared.condition) {
-            sdf::DesignNode made;
-            made.kind = static_cast<sdf::NodeKind>(node.kind);
-            made.op = static_cast<sdf::Operator>(node.op);
-            made.operands = node.operands;
-            made.name = node.name;
-            made.select = node.select == sir::TerminalSelect::Bit ? sdf::DesignNode::Select::Bit
-                          : node.select == sir::TerminalSelect::Part
-                              ? sdf::DesignNode::Select::Part
-                              : sdf::DesignNode::Select::Whole;
-            made.msb = node.msb;
-            made.lsb = node.lsb;
-            made.value = node.value;
-            made.known = node.known;
-            path.condition.push_back(std::move(made));
-        }
+        path.condition = nodes(declared.condition);
         model.paths.push_back(std::move(path));
+    }
+    // The timing checks, in the order configureTimingChecks takes them.
+    for (std::uint32_t k = 0; k < d_.timingChecks.size(); ++k) {
+        const auto& check = d_.timingChecks[k];
+        if (!check.written) continue;
+        const auto& w = *check.written;
+        sdf::DesignCheck made;
+        made.instance = check.instance.index();
+        made.order = k;
+        made.kind = static_cast<kernel::TimingCheckKind>(check.kind);
+        made.reference = terminal(w.reference);
+        if (w.data) made.data = terminal(*w.data);
+        made.referenceEdges = check.reference.edges;
+        made.dataEdges = check.data.edges;
+        made.referenceCondition = nodes(w.referenceCondition);
+        made.dataCondition = nodes(w.dataCondition);
+        made.timestampCondition = nodes(w.timestampCondition);
+        made.timecheckCondition = nodes(w.timecheckCondition);
+        made.referenceConditioned = check.reference.condition != sir::kNone;
+        made.dataConditioned = check.data.condition != sir::kNone;
+        made.timestampConditioned = check.timestampCondition != sir::kNone;
+        made.timecheckConditioned = check.timecheckCondition != sir::kNone;
+        made.referenceText = check.reference.text;
+        made.dataText = check.data.text;
+        made.solved = w.solved;
+        model.checks.push_back(std::move(made));
     }
     // A row's bits: the offsets from the least significant bit of its
     // terminals, as declared indices of the declaration's bits.

@@ -121,7 +121,19 @@ public:
                         return fail(delay->at, "unsupported: SDF " + kindName(delay->kind) +
                                                    " (not implemented yet)");
                 } else if (const auto* check = std::get_if<Check>(&item)) {
-                    return fail(check->at, "unsupported: SDF TIMINGCHECK (not implemented yet)");
+                    // Until O14 solves in the kernel (step 2 of the
+                    // proposal), a check whose delayed signals it solved
+                    // takes no SDF limits.
+                    for (const auto instance : located[c]) {
+                        const auto at = checkInstance(instance, *check);
+                        if (!at) continue;
+                        for (const auto& target : checksFor(*at, *check))
+                            if (d_.checks[target].solved)
+                                return fail(check->at,
+                                            "unsupported: SDF limits of a timing check whose "
+                                            "delayed signals --negative-timing-checks=on solved "
+                                            "(not implemented yet)");
+                    }
                 }
             if (r_.error) return;
         }
@@ -153,6 +165,8 @@ private:
     std::vector<std::vector<Component>> own_;
     /// The paths of each instance.
     std::vector<std::vector<std::uint32_t>> pathsOf_;
+    /// The timing checks of each instance.
+    std::vector<std::vector<std::uint32_t>> checksOf_;
     /// The instances below the scope by their components, joined.
     std::map<std::string, std::vector<std::uint32_t>> below_;
 
@@ -233,6 +247,10 @@ private:
         }
         for (std::uint32_t p = 0; p < d_.paths.size(); ++p)
             if (d_.paths[p].instance < pathsOf_.size()) pathsOf_[d_.paths[p].instance].push_back(p);
+        checksOf_.resize(d_.instances.size());
+        for (std::uint32_t k = 0; k < d_.checks.size(); ++k)
+            if (d_.checks[k].instance < checksOf_.size())
+                checksOf_[d_.checks[k].instance].push_back(k);
         for (std::uint32_t i = 0; i < d_.instances.size(); ++i)
             if (const auto rel = relative(i, scope_); rel && !rel->empty())
                 below_[key(*rel)].push_back(i);
@@ -355,9 +373,11 @@ private:
         const auto lo = std::min(*p.msb, *p.lsb), hi = std::max(*p.msb, *p.lsb);
         return index >= lo && index <= hi;
     }
-    bool conditionMatches(const Condition& sdf, const DesignPath& path) const {
-        const auto& e = sdf.expression;
-        const auto& m = path.condition;
+    static bool conditionMatches(const Condition& sdf, const DesignPath& path) {
+        return treeMatches(sdf.expression, path.condition);
+    }
+    /// Condition matching by structure (section 9).
+    static bool treeMatches(const Expression& e, const std::vector<DesignNode>& m) {
         if (e.size() != m.size()) return false;
         for (std::size_t i = 0; i < e.size(); ++i) {
             const auto& a = e[i];
@@ -450,6 +470,10 @@ private:
                  "LABEL " + label->name + ": specparams are not annotated (IEEE 1800-2023 32.4.3)");
             return;
         }
+        if (const auto* check = std::get_if<Check>(&item)) {
+            applyCheck(instance, *check);
+            return;
+        }
         const auto& d = std::get<Delay>(item);
         std::uint32_t at = instance;
         if (d.ports && !d.from.port.path.empty()) {
@@ -519,6 +543,279 @@ private:
             }
             logRow(d.at, at, w);
         }
+    }
+
+    // Timing checks (section 7).
+
+    static const char* checkName(TimingCheckKind k) {
+        static constexpr const char* names[] = {"$setup",    "$hold",   "$setuphold", "$removal",
+                                                "$recovery", "$recrem", "$skew",      "$timeskew",
+                                                "$fullskew", "$period", "$width",     "$nochange"};
+        return names[static_cast<std::size_t>(k)];
+    }
+    static const char* checkKeyword(CheckKind k) {
+        static constexpr const char* names[] = {"SETUP",   "HOLD",   "SETUPHOLD", "RECOVERY",
+                                                "REMOVAL", "RECREM", "SKEW",      "BIDIRECTSKEW",
+                                                "WIDTH",   "PERIOD", "NOCHANGE"};
+        return names[static_cast<std::size_t>(k)];
+    }
+    std::string checkText(const Check& c) const {
+        static constexpr const char* edges[] = {"",   "posedge", "negedge", "01", "10",
+                                                "0z", "z1",      "1z",      "z0"};
+        const auto port = [&](const CheckPort& p) {
+            std::string s = portText(p.spec.port, f_.divider);
+            if (p.spec.edge != Edge::None)
+                s = "(" + std::string(edges[static_cast<int>(p.spec.edge)]) + " " + s + ")";
+            if (p.cond) s = "(COND " + s + ")";
+            return s;
+        };
+        std::string s = checkKeyword(c.kind);
+        s += ' ';
+        s += port(c.first);
+        if (c.second) {
+            s += ' ';
+            s += port(*c.second);
+        }
+        return s;
+    }
+
+    /// The transitions an SDF edge names (1497 5.5.1): `posedge` and
+    /// `negedge` those of the keywords (31.5), the others one transition, z
+    /// standing as x does in an edge-control specifier.
+    static std::uint8_t edgeMask(Edge e) {
+        switch (e) {
+            case Edge::Posedge: return kTimingEdge01 | kTimingEdge0x | kTimingEdgeX1;
+            case Edge::Negedge: return kTimingEdge10 | kTimingEdge1x | kTimingEdgeX0;
+            case Edge::E01: return kTimingEdge01;
+            case Edge::E10: return kTimingEdge10;
+            case Edge::E0z: return kTimingEdge0x;
+            case Edge::Ez1: return kTimingEdgeX1;
+            case Edge::E1z: return kTimingEdge1x;
+            case Edge::Ez0: return kTimingEdgeX0;
+            case Edge::None: break;
+        }
+        return 0;
+    }
+    /// A port names a check's terminal by its name and, when it gives bits,
+    /// by exactly the terminal's bits in either order.
+    static bool terminalMatches(const Port& p, const DesignTerminal& t) {
+        if (p.name != t.name) return false;
+        const auto& msb = p.msb;
+        const auto& lsb = p.lsb;
+        if (!msb || !lsb) return true;
+        return std::min(*msb, *lsb) == std::min(t.msb, t.lsb) &&
+               std::max(*msb, *lsb) == std::max(t.msb, t.lsb);
+    }
+    /// An event of the SDF check against one of the check's: the edge and
+    /// the condition that SDF gives must be the check's; one it omits
+    /// matches anything (32.4.2, 1497 5.5.1, 5.5.2).
+    static bool eventMatches(const CheckPort& p, const DesignTerminal& t, std::uint8_t edges,
+                             const std::vector<DesignNode>& condition, bool conditioned) {
+        if (!terminalMatches(p.spec.port, t)) return false;
+        if (p.spec.edge != Edge::None && edgeMask(p.spec.edge) != edges) return false;
+        if (p.cond && (!conditioned || !treeMatches(p.cond->expression, condition))) return false;
+        return true;
+    }
+    /// Table 32-2: the limits of a check of kind `k` that the values of an
+    /// SDF check set, as (limit, value) pairs; none when it sets none.
+    static std::vector<std::pair<unsigned, unsigned>> assignments(CheckKind sdf,
+                                                                  TimingCheckKind k) {
+        using K = TimingCheckKind;
+        switch (sdf) {
+            case CheckKind::Setup:
+                if (k == K::Setup || k == K::SetupHold) return {{0, 0}};
+                break;
+            case CheckKind::Hold:
+                if (k == K::Hold) return {{0, 0}};
+                if (k == K::SetupHold) return {{1, 0}};
+                break;
+            case CheckKind::SetupHold:
+                if (k == K::Setup) return {{0, 0}};
+                if (k == K::Hold) return {{0, 1}};
+                if (k == K::SetupHold) return {{0, 0}, {1, 1}};
+                break;
+            case CheckKind::Recovery:
+                if (k == K::Recovery || k == K::RecRem) return {{0, 0}};
+                break;
+            case CheckKind::Removal:
+                if (k == K::Removal) return {{0, 0}};
+                if (k == K::RecRem) return {{1, 0}};
+                break;
+            case CheckKind::RecRem:
+                if (k == K::Recovery) return {{0, 0}};
+                if (k == K::Removal) return {{0, 1}};
+                if (k == K::RecRem) return {{0, 0}, {1, 1}};
+                break;
+            case CheckKind::Skew:
+                if (k == K::Skew || k == K::TimeSkew) return {{0, 0}};
+                break;
+            case CheckKind::BidirectSkew:
+                if (k == K::FullSkew) return {{0, 0}, {1, 1}};
+                break;
+            case CheckKind::Width:
+                if (k == K::Width) return {{0, 0}};
+                break;
+            case CheckKind::Period:
+                if (k == K::Period) return {{0, 0}};
+                break;
+            case CheckKind::NoChange:
+                if (k == K::NoChange) return {{0, 0}, {1, 1}};
+                break;
+        }
+        return {};
+    }
+    /// The first port of SETUP, HOLD and SETUPHOLD is the data event, of
+    /// the others the reference (1497 5.5.4 to 5.5.12).
+    static bool dataFirst(CheckKind k) {
+        return k == CheckKind::Setup || k == CheckKind::Hold || k == CheckKind::SetupHold;
+    }
+    /// A SKEW whose value, as selected and scaled, is negative names the
+    /// checks whose reference is its second port, with the value's
+    /// magnitude (1497 5.5.10; section 7).
+    bool reversedSkew(const Check& c) const {
+        if (c.kind != CheckKind::Skew) return false;
+        const auto x = select(c.limits[0]);
+        return x && *x < 0;
+    }
+    /// The instance whose checks an item names: the cell's, or the one below
+    /// it that both ports name (A.1.3); none, with the reason, otherwise.
+    std::optional<std::uint32_t> checkInstance(std::uint32_t instance, const Check& c,
+                                               std::string* why = nullptr) const {
+        const auto& path = c.first.spec.port.path;
+        if (c.second && c.second->spec.port.path != path) {
+            if (why != nullptr) *why = "the ports are in different instances";
+            return std::nullopt;
+        }
+        if (path.empty()) return instance;
+        const auto found = find(instance, path);
+        if (!found && why != nullptr)
+            *why = "no instance " + pathText(path) + " below " + d_.instances[instance].name;
+        return found;
+    }
+    /// The checks of `instance` that an item names.
+    std::vector<std::uint32_t> checksFor(std::uint32_t instance, const Check& c) const {
+        std::vector<std::uint32_t> found;
+        const bool swap = dataFirst(c.kind) != reversedSkew(c);
+        for (const auto k : checksOf_[instance]) {
+            const auto& m = d_.checks[k];
+            if (assignments(c.kind, m.kind).empty()) continue;
+            if (!c.second) {
+                if (!eventMatches(c.first, m.reference, m.referenceEdges, m.referenceCondition,
+                                  m.referenceConditioned))
+                    continue;
+            } else {
+                if (!m.data) continue;
+                const auto& reference = swap ? *c.second : c.first;
+                const auto& data = swap ? c.first : *c.second;
+                if (!eventMatches(reference, m.reference, m.referenceEdges, m.referenceCondition,
+                                  m.referenceConditioned) ||
+                    !eventMatches(data, *m.data, m.dataEdges, m.dataCondition, m.dataConditioned))
+                    continue;
+            }
+            if (c.scond && (!m.timestampConditioned ||
+                            !treeMatches(c.scond->expression, m.timestampCondition)))
+                continue;
+            if (c.ccond && (!m.timecheckConditioned ||
+                            !treeMatches(c.ccond->expression, m.timecheckCondition)))
+                continue;
+            found.push_back(k);
+        }
+        return found;
+    }
+
+    void applyCheck(std::uint32_t instance, const Check& c) {
+        std::string why;
+        const auto at = checkInstance(instance, c, &why);
+        if (!at) {
+            warn(c.at, checkText(c) + ": " + why + "; not annotated");
+            return;
+        }
+        const auto targets = checksFor(*at, c);
+        if (targets.empty()) {
+            warn(c.at, checkText(c) + ": no timing check of " + d_.instances[*at].name +
+                           " matches; not annotated");
+            return;
+        }
+        const bool reversed = reversedSkew(c);
+        struct Write {
+            std::uint32_t check;
+            std::array<std::int64_t, 2> limits;
+        };
+        std::vector<Write> writes;
+        std::vector<std::uint32_t> zeroed;
+        for (const auto k : targets) {
+            const auto& m = d_.checks[k];
+            const auto current = s_.timingCheckLimits(m.order);
+            if (!current) {
+                fail(c.at,
+                     "the timing checks of " + d_.instances[*at].name + " are not configured");
+                return;
+            }
+            Write w{k, *current};
+            bool zero = false;
+            for (const auto& [limit, value] : assignments(c.kind, m.kind)) {
+                if (value >= c.count) continue;
+                const auto given = time(c.limits[value], *at);
+                if (!given) continue;  // An empty value keeps its limit.
+                auto x = reversed ? -*given : *given;
+                if (!(std::fabs(x) < std::ldexp(1.0L, 63))) {
+                    warn(c.at, checkText(c) + ": a limit of 2^63 ticks or more; not annotated");
+                    return;
+                }
+                if (x < 0 && !(m.kind == TimingCheckKind::NoChange && limit == 0)) {
+                    if (m.kind == TimingCheckKind::NoChange) {
+                        warn(c.at, checkText(c) +
+                                       ": a negative end offset of $nochange is not supported; "
+                                       "not annotated");
+                        return;
+                    }
+                    // O11: a check whose table allows no negative limit
+                    // uses 0.
+                    zero = true;
+                    x = 0;
+                }
+                w.limits[limit] = static_cast<std::int64_t>(x);
+            }
+            if (zero) zeroed.push_back(k);
+            writes.push_back(w);
+        }
+        for (const auto k : zeroed) {
+            const auto kind = d_.checks[k].kind;
+            std::string text =
+                checkText(c) + ": negative limit of " + checkName(kind) + " used as 0";
+            if (kind == TimingCheckKind::SetupHold || kind == TimingCheckKind::RecRem)
+                text += "; --negative-timing-checks=on uses it";
+            text += " [kirima-negative-timing-limit]";
+            warn(c.at, std::move(text));
+        }
+        for (const auto& w : writes) {
+            const auto& m = d_.checks[w.check];
+            const auto error =
+                s_.writeTimingCheckLimits(m.order, w.limits, timingCheckLimitCount(m.kind));
+            if (error != StrengthError::None) {
+                warn(c.at, checkText(c) + ": the timing check refused the limits; not annotated");
+                return;
+            }
+            logCheck(c.at, m, w.limits);
+        }
+    }
+    void logCheck(Position at, const DesignCheck& m, const std::array<std::int64_t, 2>& limits) {
+        // The events in the order of the task's arguments: `$setup` names
+        // the data event first (31.3.1).
+        const bool dataFirst = m.kind == TimingCheckKind::Setup && m.data;
+        std::string line = std::to_string(at.line) + ":" + std::to_string(at.column) + ": " +
+                           d_.instances[m.instance].name + "." + checkName(m.kind) + "(" +
+                           (dataFirst ? m.dataText : m.referenceText);
+        if (m.data) {
+            line += ", ";
+            line += dataFirst ? m.referenceText : m.dataText;
+        }
+        line += "): limits =";
+        for (unsigned i = 0; i < timingCheckLimitCount(m.kind); ++i) {
+            line += ' ';
+            line += std::to_string(limits[i]);
+        }
+        r_.log.push_back(std::move(line));
     }
 
     /// IOPATH's delays and limits for one row (section 5); the problem, or

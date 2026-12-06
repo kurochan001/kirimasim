@@ -164,6 +164,26 @@ TEST(TimingCheckLimitWrites, RefusesWhatNoCheckTakes) {
     EXPECT_EQ(b.seen[0].limit, 4);
 }
 
+// P6 M6 (docs/notes/p6-sdf-proposal.md section 7): SDF reads a check's
+// limits back, so that an item that sets one limit keeps the other. Reading
+// gives the limits in force: those configured, then those written; a refused
+// write leaves them; a check that is not there gives none.
+TEST(TimingCheckLimitWrites, ReadingGivesTheLimitsInForce) {
+    using Limits = std::array<std::int64_t, 2>;
+    Bench b;
+    const std::array<k::TimingCheckSpec, 2> specs{b.spec(k::TimingCheckKind::SetupHold, 4, 6),
+                                                  b.spec(k::TimingCheckKind::NoChange, 1, 2)};
+    ASSERT_TRUE(b.ctx.scheduler().configureTimingChecks(specs, {}, {&Bench::record, &b}));
+    auto& sched = b.ctx.scheduler();
+    EXPECT_EQ(sched.timingCheckLimits(0).value_or(Limits{}), (Limits{4, 6}));
+    EXPECT_EQ(sched.timingCheckLimits(1).value_or(Limits{}), (Limits{1, 2}));
+    EXPECT_FALSE(sched.timingCheckLimits(2).has_value());
+    EXPECT_EQ(sched.writeTimingCheckLimits(0, {7, 6}, 2), k::StrengthError::None);
+    EXPECT_EQ(sched.writeTimingCheckLimits(1, {-3, -1}, 2), k::StrengthError::InvalidValue);
+    EXPECT_EQ(sched.timingCheckLimits(0).value_or(Limits{}), (Limits{7, 6}));
+    EXPECT_EQ(sched.timingCheckLimits(1).value_or(Limits{}), (Limits{1, 2}));
+}
+
 // An event is compared with the limits in force when the check evaluates
 // it, also when the other event of the pair came before the write: x at 95
 // under the limit 10, the limit 2 written at 97, r at 98: 3 is not under 2.

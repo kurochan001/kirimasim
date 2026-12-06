@@ -524,6 +524,13 @@ StrengthError Scheduler::writeTimingCheckLimits(std::uint32_t check,
     return StrengthError::None;
 }
 
+std::optional<std::array<std::int64_t, 2>>
+Scheduler::timingCheckLimits(std::uint32_t check) const noexcept {
+    if (check >= timingChecks_.size()) return std::nullopt;
+    const auto& spec = timingChecks_[check].spec;
+    return std::array<std::int64_t, 2>{spec.limits[0], spec.limits[1]};
+}
+
 void Scheduler::closeTimingWindow(TimingCheckState& c) noexcept {
     if (!c.active) return;
     c.active = false;

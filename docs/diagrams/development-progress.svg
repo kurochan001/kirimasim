@@ -61,7 +61,7 @@
   <path d="M24 449h632" stroke="#dce4e4"/>
   <text x="26" y="473" class="id">M6</text>
   <text x="95" y="473" class="name">SDF back-annotation</text>
-  <text x="654" y="473" class="status active" text-anchor="end">Step 1 of 5: IOPATH, COND, PATHPULSE</text>
+  <text x="654" y="473" class="status active" text-anchor="end">Step 2a of 5: IOPATH, TIMINGCHECK</text>
   <path d="M24 483h632" stroke="#dce4e4"/>
   <text x="26" y="507" class="id">M7</text>
   <text x="95" y="507" class="name">VPI for paths and checks</text>

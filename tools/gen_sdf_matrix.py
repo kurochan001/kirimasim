@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 The kirimasim Authors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""Matrices of SDF back-annotation (P6 M6, step 1).
+"""Matrices of SDF back-annotation (P6 M6, step 1 and the first part of step 2).
 
-Approved 2026-12-06: docs/notes/p6-sdf-proposal.md sections 2 to 6, 9 and
+Approved 2026-12-06: docs/notes/p6-sdf-proposal.md sections 2 to 7, 9 and
 10, SYSTEM_TASKS.md 16, UNSPECIFIED_BEHAVIOR.md O17. Step 1 of section 14:
 the reader, the arguments of $sdf_annotate, scopes and cells, IOPATH, COND,
 CONDELSE, PATHPULSE and PATHPULSEPERCENT, ABSOLUTE and INCREMENT, selection
-and scaling, warnings and the log file.
+and scaling, warnings and the log file. The first part of step 2: TIMINGCHECK
+for checks whose delayed signals O14 did not solve.
 
 The axes:
 - VALUES: the delay values of one IOPATH, by count (1, 2, 3, 4, 6, 7, 12),
@@ -24,7 +25,11 @@ The axes:
   from a module below the top;
 - the run-time errors and the warnings of sections 2, 3, 6 and 10;
 - SIMULATED: delays and limits that the run then uses, compared with
-  tools/module_path_reference.py with the annotation as a write.
+  tools/module_path_reference.py with the annotation as a write;
+- CHECKS: each SDF check against the tasks of Table 32-2, ports by role,
+  edges, COND, SCOND and CCOND, bits, values and the warnings of section 7,
+  and runs whose violations the annotated limits decide, compared with
+  tools/timing_check_reference.py with the annotation as a write.
 
 The expected log lines and warnings come from tools/sdf_reference.py, never
 from simulator output. tests/cli/run_sdf_tests.py runs the cases on both
@@ -38,6 +43,7 @@ from pathlib import Path
 
 import module_path_reference as paths_reference
 import sdf_reference as reference
+import timing_check_reference as timing_reference
 
 GLOBAL = -12  # the top's `timescale 1ns/1ps
 
@@ -177,7 +183,6 @@ VECTOR = {
     ],
     'ports': "(.a(4'b0), .s(2'b0), .clk(1'b0), .d(4'b0), .y(), .q(), .w(), .r())",
 }
-CELLS = {'cs': SCALAR, 'cv': VECTOR}
 
 
 def declarations(cell, unit=1000, percent=(100, 100)):
@@ -214,6 +219,13 @@ class Sdf:
         instance_at = (len(self.lines), 13 if instance != '' else 12)
         placed = []
         for kind, items in blocks:
+            if kind == 'TIMINGCHECK':
+                self.lines.append('  (TIMINGCHECK')
+                for item in items:
+                    self.lines.append('   ' + item['body'])
+                    placed.append(((len(self.lines), 4), item))
+                self.lines.append('  )')
+                continue
             if kind == 'LABEL':
                 self.lines += ['  (LABEL', '   (ABSOLUTE']
                 for name, v in items:
@@ -642,6 +654,311 @@ def simulated():
                'expected_stderr': [], 'log': None, 'expected_log': None}
 
 
+# Timing checks (section 7, step 2). The cell ct has one check of each
+# task, conditions on events and of $setuphold's timestamp and timecheck,
+# edge-control specifiers and vector terminals; its limits, in ns, differ so
+# that each line shows which limit an item set. The last check's condition
+# is one that SDF's timing_check_condition cannot write (1497 A.1.6), so no
+# COND names it. The ports' change from x to 0 at time 0 is a negedge, so no
+# check that a lone negedge starts (a $fullskew window) is on them.
+POS, NEG = reference.SDF_EDGES['posedge'], reference.SDF_EDGES['negedge']
+EN = ('signal', 'en', None)
+CHECKS = {
+    'module': 'ct',
+    'text': ('module ct(input clk, input d, input en, input rst, input [3:0] v, output q);\n'
+             '  reg n;\n  assign q = d;\n  specify\n'
+             '    $setup(d, posedge clk, 1);\n'
+             '    $hold(posedge clk, d, 2);\n'
+             '    $setuphold(posedge clk, d, 3, 4, n);\n'
+             "    $setuphold(negedge clk &&& en, d &&& (rst == 1'b0), 5, 6);\n"
+             '    $setuphold(posedge rst, d, 7, 8, , en, ~en);\n'
+             '    $recovery(posedge rst, posedge clk, 9);\n'
+             '    $removal(posedge rst, posedge clk, 10);\n'
+             '    $recrem(negedge rst, posedge clk, 11, 12);\n'
+             '    $skew(posedge clk, negedge d, 13);\n'
+             '    $timeskew(posedge d, posedge clk, 14);\n'
+             '    $fullskew(posedge clk, posedge rst, 15, 16);\n'
+             '    $width(posedge clk, 17);\n'
+             '    $period(negedge clk, 18);\n'
+             '    $nochange(posedge clk, d, 1, 2);\n'
+             '    $hold(edge [01] clk, d, 19);\n'
+             '    $hold(edge [x1] clk, d, 20);\n'
+             '    $setup(v, posedge clk, 21);\n'
+             '    $hold(posedge clk, v[1], 22);\n'
+             '    $setup(d, posedge clk &&& (en ^ rst), 23);\n'
+             '    $hold(edge [01, 0x, x1] clk, d, 24);\n'
+             '  endspecify\nendmodule\n'),
+    'ports': "(.clk(a), .d(b), .en(en), .rst(a), .v(4'b0), .q())",
+}
+
+
+CELLS = {'cs': SCALAR, 'cv': VECTOR, 'ct': CHECKS}
+
+
+def tc(task, reference_, data, limits, ref_edges=frozenset(), data_edges=frozenset(),
+       ref_cond=None, data_cond=None, scond=None, ccond=None):
+    """A check of ct as the reference takes it; reference_ and data are
+    (terminal, text)."""
+    return {'task': task, 'reference': reference_[0], 'data': data and data[0],
+            'reference_edges': ref_edges, 'data_edges': data_edges, 'reference_cond': ref_cond,
+            'data_cond': data_cond, 'scond': scond, 'ccond': ccond,
+            'limits': [x * 1000 for x in limits], 'texts': (reference_[1], data and data[1])}
+
+
+def terminal(name, msb=0, lsb=0, select=False):
+    return (name, msb, lsb, select)
+
+
+CLK, D, RST, V = terminal('clk'), terminal('d'), terminal('rst'), terminal('v', 3, 0)
+CT_CHECKS = [
+    tc('$setup', (CLK, 'posedge clk'), (D, 'd'), (1, 0), ref_edges=POS),
+    tc('$hold', (CLK, 'posedge clk'), (D, 'd'), (2, 0), ref_edges=POS),
+    tc('$setuphold', (CLK, 'posedge clk'), (D, 'd'), (3, 4), ref_edges=POS),
+    tc('$setuphold', (CLK, 'negedge clk'), (D, 'd'), (5, 6), ref_edges=NEG, ref_cond=EN,
+       data_cond=('==', ('signal', 'rst', None), ('constant', 0))),
+    tc('$setuphold', (RST, 'posedge rst'), (D, 'd'), (7, 8), ref_edges=POS, scond=EN,
+       ccond=('~', EN)),
+    tc('$recovery', (RST, 'posedge rst'), (CLK, 'posedge clk'), (9, 0), ref_edges=POS,
+       data_edges=POS),
+    tc('$removal', (RST, 'posedge rst'), (CLK, 'posedge clk'), (10, 0), ref_edges=POS,
+       data_edges=POS),
+    tc('$recrem', (RST, 'negedge rst'), (CLK, 'posedge clk'), (11, 12), ref_edges=NEG,
+       data_edges=POS),
+    tc('$skew', (CLK, 'posedge clk'), (D, 'negedge d'), (13, 0), ref_edges=POS, data_edges=NEG),
+    tc('$timeskew', (D, 'posedge d'), (CLK, 'posedge clk'), (14, 0), ref_edges=POS,
+       data_edges=POS),
+    tc('$fullskew', (CLK, 'posedge clk'), (RST, 'posedge rst'), (15, 16), ref_edges=POS,
+       data_edges=POS),
+    tc('$width', (CLK, 'posedge clk'), None, (17, 0), ref_edges=POS),
+    tc('$period', (CLK, 'negedge clk'), None, (18, 0), ref_edges=NEG),
+    tc('$nochange', (CLK, 'posedge clk'), (D, 'd'), (1, 2), ref_edges=POS),
+    tc('$hold', (CLK, 'edge [01] clk'), (D, 'd'), (19, 0), ref_edges=frozenset({'01'})),
+    tc('$hold', (CLK, 'edge [x1] clk'), (D, 'd'), (20, 0), ref_edges=frozenset({'x1'})),
+    tc('$setup', (CLK, 'posedge clk'), (V, 'v'), (21, 0), ref_edges=POS),
+    tc('$hold', (CLK, 'posedge clk'), (terminal('v', 1, 1, True), 'v[1]'), (22, 0),
+       ref_edges=POS),
+    tc('$setup', (CLK, 'posedge clk'), (D, 'd'), (23, 0), ref_edges=POS,
+       ref_cond=('^', EN, ('signal', 'rst', None))),
+    tc('$hold', (CLK, 'edge [01, 0x, x1] clk'), (D, 'd'), (24, 0), ref_edges=POS),
+]
+
+
+def tport(name, edge=None, cond=None, cond_text=None, bits=None):
+    """A port_tchk as data, as written and as warnings name it."""
+    body = port_text(name, bits)
+    if edge:
+        body = f'({edge} {body})'
+    label = body
+    if cond is not None:
+        body, label = f'(COND {cond_text} {body})', f'(COND {label})'
+    return {'name': name, 'bits': bits, 'edge': edge, 'cond': cond, 'body': body, 'label': label}
+
+
+def tcheck(kind, ports, *values, scond=None, scond_text=None, ccond=None, ccond_text=None):
+    """A TIMINGCHECK item as data and as text."""
+    body = f'({kind} ' + ' '.join(p['body'] for p in ports) + ' '
+    body += ' '.join(value_text(v) for v in values)
+    if scond is not None:
+        body += f' (SCOND {scond_text})'
+    if ccond is not None:
+        body += f' (CCOND {ccond_text})'
+    return {'kind': 'TIMINGCHECK', 'check': kind, 'ports': ports,
+            'values': [value(v) for v in values], 'scond': scond, 'ccond': ccond,
+            'body': body + ')', 'text': kind + ' ' + ' '.join(p['label'] for p in ports)}
+
+
+def check_cell(name='top.u'):
+    return reference.Cell(name, [], -12, GLOBAL, checks=CT_CHECKS)
+
+
+def check_case(name, items, options=None, mtm='', scale='', stype='', args=()):
+    sdf = Sdf('t.sdf')
+    sdf.cells.append(sdf.cell('ct', 'u', [('TIMINGCHECK', items)]))
+    call = f'$sdf_annotate("t.sdf", , , "out.log", "{mtm}", "{scale}", "{stype}")'
+    return case(name, ['ct'], [f'ct u{CHECKS["ports"]};'], call, sdf, [[check_cell()]], options,
+                -9, args)
+
+
+def checks():
+    """CHECKS: each SDF check against the tasks of Table 32-2, ports by role,
+    edges, conditions, bits, values, and the warnings of section 7."""
+    p = tport
+    clk, d_, rst = p('clk', 'posedge'), p('d'), p('rst', 'posedge')
+    rst_cond = ('==', ('signal', 'rst', None), ('constant', 0))
+    items = {
+        'setup': tcheck('SETUP', [d_, clk], '2.5'),
+        'hold': tcheck('HOLD', [d_, clk], '2.5'),
+        'setuphold': tcheck('SETUPHOLD', [d_, clk], '2.5', '3.5'),
+        'setuphold_negedge': tcheck('SETUPHOLD', [d_, p('clk', 'negedge')], '2.5', '3.5'),
+        'setuphold_cond': tcheck('SETUPHOLD', [p('d', cond=rst_cond, cond_text="rst == 1'b0"),
+                                               p('clk', 'negedge', cond=EN, cond_text='en')],
+                                 '2.5', '3.5'),
+        'setuphold_cond_other': tcheck('SETUPHOLD', [d_, p('clk', 'negedge', cond=('!', EN),
+                                                           cond_text='!en')], '2.5', '3.5'),
+        'setup_cond_on_plain': tcheck('SETUP', [d_, p('clk', 'posedge', cond=EN,
+                                                      cond_text='en')], '2.5'),
+        'scond_ccond': tcheck('SETUPHOLD', [d_, rst], '2.5', '3.5', scond=EN, scond_text='en',
+                              ccond=('~', EN), ccond_text='~en'),
+        'scond_other': tcheck('SETUPHOLD', [d_, rst], '2.5', '3.5', scond=('~', EN),
+                              scond_text='~en'),
+        'recovery': tcheck('RECOVERY', [rst, clk], '2.5'),
+        'recovery_negedge': tcheck('RECOVERY', [p('rst', 'negedge'), clk], '2.5'),
+        'removal': tcheck('REMOVAL', [rst, clk], '2.5'),
+        'removal_negedge': tcheck('REMOVAL', [p('rst', 'negedge'), clk], '2.5'),
+        'recrem': tcheck('RECREM', [rst, clk], '2.5', '3.5'),
+        'recrem_negedge': tcheck('RECREM', [p('rst', 'negedge'), clk], '2.5', '3.5'),
+        'skew': tcheck('SKEW', [clk, p('d', 'negedge')], '2.5'),
+        'skew_timeskew': tcheck('SKEW', [p('d', 'posedge'), clk], '2.5'),
+        'skew_negative': tcheck('SKEW', [p('d', 'negedge'), clk], '-2.5'),
+        'skew_negative_unmatched': tcheck('SKEW', [clk, p('d', 'negedge')], '-2.5'),
+        'bidirectskew': tcheck('BIDIRECTSKEW', [clk, rst], '2.5', '3.5'),
+        'width': tcheck('WIDTH', [clk], '2.5'),
+        'width_negedge': tcheck('WIDTH', [p('clk', 'negedge')], '2.5'),
+        'period': tcheck('PERIOD', [p('clk', 'negedge')], '2.5'),
+        'period_any_edge': tcheck('PERIOD', [p('clk')], '2.5'),
+        'nochange': tcheck('NOCHANGE', [clk, d_], '-1.5', '2.5'),
+        'nochange_negative_end': tcheck('NOCHANGE', [clk, d_], '1.5', '-2.5'),
+        'edge_01': tcheck('HOLD', [d_, p('clk', '01')], '2.5'),
+        'edge_z1': tcheck('HOLD', [d_, p('clk', 'z1')], '2.5'),
+        'edge_10': tcheck('HOLD', [d_, p('clk', '10')], '2.5'),
+        'any_edge': tcheck('HOLD', [d_, p('clk')], '2.5'),
+        'vector_whole': tcheck('SETUP', [p('v'), clk], '2.5'),
+        'vector_part': tcheck('SETUP', [p('v', bits=(3, 0)), clk], '2.5'),
+        'vector_part_reversed': tcheck('SETUP', [p('v', bits=(0, 3)), clk], '2.5'),
+        'vector_bit_of_whole': tcheck('SETUP', [p('v', bits=(1,)), clk], '2.5'),
+        'vector_bit': tcheck('HOLD', [p('v', bits=(1,)), clk], '2.5'),
+        'vector_whole_of_bit': tcheck('HOLD', [p('v'), clk], '2.5'),
+        'no_such_port': tcheck('SETUP', [p('q'), clk], '2.5'),
+        'empty_value': tcheck('SETUPHOLD', [d_, clk], None, '3.5'),
+        'negative_setuphold': tcheck('SETUPHOLD', [d_, clk], '-1', '3.5'),
+        'negative_recrem': tcheck('RECREM', [rst, clk], '2.5', '-1'),
+        'rounding': tcheck('SETUP', [d_, clk], '2.5004'),
+        'too_large': tcheck('SETUP', [d_, clk], '10000000000000000'),
+        'triple': tcheck('SETUP', [d_, clk], ('1', '2', '3')),
+        'triple_empty_member': tcheck('SETUP', [d_, clk], ('1', None, '3')),
+    }
+    for name, item in items.items():
+        yield check_case('check_' + name, [item])
+    # Several items in turn: each sees the limits the one before it left.
+    yield check_case('check_sequence', [items['setuphold'], items['hold'],
+                                        items['empty_value']])
+    # mtm_spec, scale_factors and scale_type select and scale limits as they
+    # do delays (section 2).
+    triple = tcheck('SETUPHOLD', [d_, clk], ('1', '2', '3'), ('4', '5', '6'))
+    for mtm, member in (('MINIMUM', 0), ('MAXIMUM', 2)):
+        yield check_case('check_mtm_' + mtm.lower(), [triple], reference.Options(member), mtm)
+    yield check_case('check_scale', [triple], reference.Options(1, (1, '1.5', 1), 2),
+                     scale='1:1.5:1', stype='FROM_MAXIMUM')
+
+
+def check_errors():
+    """With --negative-timing-checks=on, until step 2b solves O14 in the
+    kernel, an item that names a $setuphold or $recrem is an error at the
+    item; others annotate."""
+    source = ('`timescale 1ns/1ps\n' + CHECKS['text'] +
+              top([f'ct u{CHECKS["ports"]};'], '$sdf_annotate("t.sdf", , , "out.log")'))
+    clk = tport('clk', 'posedge')
+    for name, item in (('setup', tcheck('SETUP', [tport('d'), clk], '2.5')),
+                       ('recovery', tcheck('RECOVERY', [tport('rst', 'negedge'), clk], '2.5'))):
+        sdf = Sdf('t.sdf')
+        sdf.cells.append(sdf.cell('ct', 'u', [('TIMINGCHECK', [item])]))
+        (line, column), _ = sdf.cells[0][1][0]
+        error = ('unsupported: SDF limits of a timing check whose delayed signals '
+                 '--negative-timing-checks=on solved (not implemented yet)')
+        yield {'name': 'error_check_solved_' + name, 'source': source,
+               'sdf': {'t.sdf': sdf.text()}, 'args': ['--negative-timing-checks=on'],
+               'expected_exit': 2, 'expected_stdout': [],
+               'expected_stderr': [f't.sdf:{line}:{column}: error: {error} [top @ 0ps]'],
+               'log': None, 'expected_log': None}
+    yield check_case('check_unsolved_with_negative_checks', [tcheck('WIDTH', [clk], '2.5')],
+                     args=['--negative-timing-checks=on'])
+
+
+def check_ports_through():
+    """Ports of an instance below the cell (1497 A.1.3)."""
+    wrapper = 'module cw(input clk, input d);\n  ct u(.clk(clk), .d(d), .en(d), .rst(d), ' \
+              ".v(4'b0), .q());\nendmodule\n"
+    call = '$sdf_annotate("t.sdf", , , "out.log")'
+    instances = ['cw w(.clk(a), .d(b));']
+    for name, ports, found in (('port_path', ('u.d', 'u.clk'), True),
+                               ('port_path_split', ('u.d', 'clk'), False)):
+        item = tcheck('SETUP', [tport(ports[0]), tport(ports[1], 'posedge')], '2.5')
+        sdf = Sdf('t.sdf')
+        sdf.cells.append(sdf.cell('cw', 'w', [('TIMINGCHECK', [item])]))
+        if found:
+            # The reference names the ports of top.w.u as its own.
+            plain = tcheck('SETUP', [tport('d'), tport('clk', 'posedge')], '2.5')
+            plain['text'] = item['text']
+            sdf.cells[0][1][0] = (sdf.cells[0][1][0][0], plain)
+            yield case('check_' + name, ['ct'], instances, call, sdf,
+                       [[check_cell('top.w.u')]], extra_modules=wrapper)
+            continue
+        made = case('check_' + name, ['ct'], instances, call, sdf, [[]], extra_modules=wrapper)
+        (line, column), _ = sdf.cells[0][1][0]
+        warning = (f't.sdf:{line}:{column}: warning: {item["text"]}: the ports are in different '
+                   'instances; not annotated')
+        made.update({'expected_log': [warning], 'expected_stderr': [warning + ' [top @ 0ps]']})
+        yield made
+
+
+def time_text(ticks):
+    return f'{ticks // 1000} ns' if ticks % 1000 == 0 else f'{ticks} ps'
+
+
+def simulated_checks():
+    """SIMULATED: limits annotated at 1 ns that the checks then use, against
+    timing_check_reference with the annotation as a write."""
+    cell = ('`timescale 1ns/1ps\nmodule cf(input clk, input d);\n  specify\n'
+            '    $setup(d, posedge clk, 1);\n    $hold(posedge clk, d, 1);\n'
+            '  endspecify\nendmodule\n')
+    # (time in ps, signal, value): setup 2.5 ns and hold 1.5 ns, which the
+    # limits of 1 ns allow, then a hold of 0.7 ns, which they do not.
+    stimulus = [(10000, 'd', '1'), (12500, 'clk', '1'), (14000, 'd', '0'), (20000, 'clk', '0'),
+                (30000, 'clk', '1'), (30700, 'd', '1')]
+    for name, items in (('setup_hold', [('SETUP', '3'), ('HOLD', '2')]),
+                        ('setup_only', [('SETUP', '3')]),
+                        ('relaxed', [('SETUP', '0.5'), ('HOLD', '0.5')])):
+        made = [tcheck(k, [tport('d'), tport('clk', 'posedge')], v) for k, v in items]
+        sdf = Sdf('t.sdf')
+        sdf.cells.append(sdf.cell('cf', 'u', [('TIMINGCHECK', made)]))
+        model = reference.Cell('top.u', [], -12, GLOBAL, checks=[
+            tc('$setup', (CLK, 'posedge clk'), (D, 'd'), (1, 0), ref_edges=POS),
+            tc('$hold', (CLK, 'posedge clk'), (D, 'd'), (1, 0), ref_edges=POS)])
+        for item in made:
+            reference.apply(model, item, reference.Options(), -9)
+        events, now = [], {'clk': '0', 'd': '0'}
+        for time, signal, v in stimulus:
+            role = 'ref' if signal == 'clk' else 'data'
+            events.append((time, role, now[signal], v, True, None))
+            now[signal] = v
+        lines = []
+        for row, (task, check) in zip((4, 5), (('setup', model.checks[0]),
+                                               ('hold', model.checks[1]))):
+            spec = {'kind': task, 'limits': (1000, 0), 'ref_edges': set(POS)}
+            writes = [(1000, tuple(check['limits']))]
+            for _, rt, dt, _ in timing_reference.violations(spec, events, 60000, writes=writes):
+                limit = timing_reference.limits_in_force(spec, writes)(max(rt, dt))[0]
+                lines.append((max(rt, dt), f'top.sv:{row}:5: warning: timing violation in top.u: '
+                              f'${task}, reference posedge clk at {time_text(rt)}, data d at '
+                              f'{time_text(dt)}, limit {time_text(limit)} '
+                              '[kirima-timing-violation]'))
+        stderr = [text for _, text in sorted(lines)]
+        if stderr:
+            stderr.append(f'kirimasim: warning: {len(stderr)} timing violation'
+                          + ('s' if len(stderr) > 1 else ''))
+        script, at = [], 1000
+        for time, signal, v in stimulus:
+            script.append(f"    #{time - at} {signal} = 1'b{v};")
+            at = time
+        source = (cell + '`timescale 1ps/1ps\nmodule top;\n'
+                  "  logic clk = 1'b0, d = 1'b0;\n  cf u(clk, d);\n"
+                  '  initial begin\n    #1000 $sdf_annotate("t.sdf");\n' + '\n'.join(script) +
+                  '\n    #20000 $display("done");\n  end\nendmodule\n')
+        yield {'name': 'simulated_check_' + name, 'source': source, 'sdf': {'t.sdf': sdf.text()},
+               'args': [], 'expected_exit': 0, 'expected_stdout': ['done'],
+               'expected_stderr': stderr, 'log': None, 'expected_log': None}
+
+
 def cases():
     yield from values()
     yield from members()
@@ -649,6 +966,10 @@ def cases():
     yield from scopes()
     yield from errors()
     yield from simulated()
+    yield from checks()
+    yield from check_errors()
+    yield from check_ports_through()
+    yield from simulated_checks()
 
 
 def main():
