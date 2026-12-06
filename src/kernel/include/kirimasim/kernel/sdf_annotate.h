@@ -116,10 +116,28 @@ struct DesignCheck {
     std::string referenceText, dataText;
 };
 
+/// An output or inout port that a gate drives (SIR's GateDrive), with its
+/// bits by their declared indices.
+struct DesignDrive {
+    std::uint32_t instance = 0;
+    std::string port;
+    std::int64_t msb = 0, lsb = 0;
+};
+
+/// A gate whose delays a table holds (P6 M6 step 3), in the order of
+/// Scheduler::configureGateDelays.
+struct DesignGate {
+    std::string name;  ///< Hierarchical, as instances' names; empty without one.
+    std::string primitive;
+    std::uint32_t instance = 0;  ///< The module instance that holds it.
+    std::vector<DesignDrive> drives;
+};
+
 struct Design {
     std::vector<DesignInstance> instances;
     std::vector<DesignPath> paths;
     std::vector<DesignCheck> checks;
+    std::vector<DesignGate> gates;
     int precision = -9;  ///< The global precision: the unit of ticks.
     /// --pulse-reject and --pulse-error, the limits of a delay given alone.
     std::uint64_t pulseReject = 100, pulseError = 100;

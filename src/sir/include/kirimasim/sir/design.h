@@ -910,6 +910,38 @@ struct DelayLine {
     SourceLoc loc;
 };
 
+/// P6 M6 step 3: an output or inout port of `instance` that a gate drives,
+/// with the bits it drives by the port's declared indices, as an SDF
+/// `DEVICE` item names it (Table 32-1).
+struct GateDrive {
+    InstanceId instance{0};
+    std::string port;
+    std::int64_t msb = 0;
+    std::int64_t lsb = 0;
+};
+
+/// The bits of each delay in a gate's table (GateDelay::table): 2^64 is a
+/// delay past the largest time.
+inline constexpr std::uint32_t kGateDelayBits = 65;
+
+/// P6 M6 step 3: a gate (a built-in gate, a switch or a UDP instance) of a
+/// design that calls $sdf_annotate. The delayed writes of its process take
+/// their rise, fall and turn-off delays (turn-on and turn-off for a
+/// `tranif`) from `table`, a two-state variable of 3 * kGateDelayBits bits
+/// in ticks, which the kernel may write. While `delayed` is false and the
+/// kernel has not written the table, those writes take effect at once, as
+/// their undelayed forms would (`store`, `strength.drive`, `strength.edge`).
+struct GateDelay {
+    std::string name;       ///< Hierarchical; empty for a gate without a name.
+    std::string primitive;  ///< `and`, `bufif1`, `nmos`, `tranif0`, or a UDP's name.
+    InstanceId instance{0};
+    ProcessId process{0};
+    SlotId table{0};
+    bool delayed = false;  ///< Written with a delay.
+    std::vector<GateDrive> drives;
+    SourceLoc loc;
+};
+
 /// Static passive connectivity and its one control/delay owner (contract 3/6/7).
 /// Unconditional/identity edges have no owner; conditional edges start off.
 enum class StrengthEdgeKind : std::uint8_t {
@@ -1330,6 +1362,7 @@ struct Design {
     std::vector<PathDeclaration> pathDeclarations;  ///< P6 M7, with reflection on.
     std::vector<TimingCheck> timingChecks;
     std::vector<DelayLine> delayLines;
+    std::vector<GateDelay> gateDelays;  ///< P6 M6 step 3, with $sdf_annotate.
     std::vector<NetDelay> netDelays;
     std::vector<StrengthEdge> strengthEdges;
     std::vector<ClockingBlock> clockingBlocks;

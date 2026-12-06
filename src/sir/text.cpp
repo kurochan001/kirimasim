@@ -749,6 +749,17 @@ std::string toText(const Design& d) {
                " delays=" + slot(line.delays) + " mask=" + slot(line.mask) +
                " delayed=" + slot(line.delayed) + locText(line.loc) + "\n";
     }
+    for (std::size_t i = 0; i < d.gateDelays.size(); ++i) {
+        const auto& gate = d.gateDelays[i];
+        out += "gate-delay !g" + std::to_string(i) + " " + quoted(gate.name) + " " +
+               quoted(gate.primitive) + " inst=" + std::to_string(gate.instance.index()) +
+               " process=" + std::to_string(gate.process.index()) + " table=%s" +
+               std::to_string(gate.table.index()) + (gate.delayed ? " delayed" : "");
+        for (const auto& drive : gate.drives)
+            out += " drives=(" + std::to_string(drive.instance.index()) + "," + quoted(drive.port) +
+                   "," + std::to_string(drive.msb) + ":" + std::to_string(drive.lsb) + ")";
+        out += locText(gate.loc) + "\n";
+    }
     for (const NameEntry& n : d.names) {
         if (n.slot.index() < d.slots.size() && n.path == d.slot(n.slot).name) continue;
         out += "alias " + quoted(n.path) + " -> %s" + std::to_string(n.slot.index()) + "\n";

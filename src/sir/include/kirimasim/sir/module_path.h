@@ -40,4 +40,8 @@ std::string_view timingCheckName(TimingCheckKind kind);
 /// The opposite edge of `$width` and `$nochange`: each transition reversed.
 std::uint8_t reversedTimingEdges(std::uint8_t edges);
 std::vector<VerifyError> verifyTimingChecks(const Design& design);
+/// The `gate-delay` rows (P6 M6 step 3): each names a continuous process
+/// of its instance with a delayed write, once, and a table of its own of
+/// 3 * kGateDelayBits two-state bits; each port it drives is named.
+std::vector<VerifyError> verifyGateDelays(const Design& design);
 }  // namespace kirimasim::sir

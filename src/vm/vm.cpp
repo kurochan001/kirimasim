@@ -262,6 +262,9 @@ struct InstrInfo {
     /// or h form (SYSTEM_TASKS.md 3.1).
     char radix = 'd';
     std::uint32_t driver = 0;  ///< For drive.delay: its kernel driver.
+    /// For the delayed writes of a gate written without a delay (SIR's
+    /// gate-delay rows, P6 M6 step 3): its row; UINT32_MAX for the others.
+    std::uint32_t gate = UINT32_MAX;
     /// The kind a text operand names, read once: "force" of an override
     /// instruction, "casex" of match.mask, "final" of report.call.
     bool textFlag = false;
@@ -593,6 +596,21 @@ public:
                         info_[p][b].back().driver = sched_.addDelayedDriver();
                 }
             }
+        }
+        // P6 M6 step 3: the delayed writes of a gate written without a delay
+        // take effect at once until its table is written (SIR_SPEC.md).
+        for (std::uint32_t g = 0; g < d_.gateDelays.size(); ++g) {
+            const auto& gate = d_.gateDelays[g];
+            if (gate.delayed) continue;
+            const auto body = bodyOfProcess(gate.process).index();
+            const auto& blocks = bodyBlocks(BodyId{body});
+            for (std::size_t b = 0; b < blocks.size(); ++b)
+                for (std::size_t k = 0; k < blocks[b].instrs.size(); ++k) {
+                    const auto op = blocks[b].instrs[k].op;
+                    if (op == Op::DriveDelay || op == Op::StrengthDriveDelay ||
+                        op == Op::StrengthEdgeDelay)
+                        info_[body][b][k].gate = g;
+                }
         }
         // The temps of a body, one chunk each when narrow.
         tempOff_.resize(bodies);
@@ -6601,6 +6619,21 @@ private:
                         break;
                     case Op::DriveDelay: {
                         const std::vector<std::uint64_t> buf = slotWords(ops[0], ops[1]);
+                        if (!gateDelayed(blockInfo[k])) {
+                            // As store would: the value, then each side.
+                            const kernel::SlotBits at{.slot = kernelSlot(ops[0].asSlot()),
+                                                      .elem = ops[0].firstElem,
+                                                      .lsb = ops[0].lsb,
+                                                      .width = ops[0].width};
+                            {
+                                ObserverScope observer(sched_, nativeCheck_, at, buf.data());
+                                sched_.write(at, buf.data());
+                            }
+                            for (std::size_t i = 5; i + 1 < ops.size(); i += 2)
+                                writeSlot(ops[i].asSlot(), ops[i].firstElem, ops[i].lsb, 1,
+                                          value(ops[i + 1]));
+                            break;
+                        }
                         const std::optional<std::uint64_t> rise = ticksOf(ops[2]);
                         const std::optional<std::uint64_t> fall = ticksOf(ops[3]);
                         const std::optional<std::uint64_t> off = ticksOf(ops[4]);
@@ -6628,7 +6661,7 @@ private:
                         const auto state = kernel::strengthConduction(
                             value(ops[1]), blockInfo[k].strengthEdgeActiveHigh);
                         kernel::StrengthError error;
-                        if (in.op == Op::StrengthEdge)
+                        if (in.op == Op::StrengthEdge || !gateDelayed(blockInfo[k]))
                             error = sched_.setStrengthEdge(ops[0].id, state);
                         else {
                             const auto on = ticksOf(ops[2]), off = ticksOf(ops[3]);
@@ -6661,7 +6694,7 @@ private:
                             return Exit::Error;
                         }
                         kernel::StrengthError error;
-                        if (in.op == Op::StrengthDrive)
+                        if (in.op == Op::StrengthDrive || !gateDelayed(blockInfo[k]))
                             error = sched_.driveStrength(ops[0].id, *range);
                         else {
                             const auto rise = ticksOf(ops[2]), fall = ticksOf(ops[3]),
@@ -10870,7 +10903,20 @@ private:
     }
 
     /// The timing checks of the design, bound before the run (P6 M3).
+    /// Whether a delayed write takes its delays now: always, but for a gate
+    /// written without a delay whose table has not been written (P6 M6
+    /// step 3, SIR_SPEC.md "gate-delay").
+    bool gateDelayed(const InstrInfo& info) const {
+        return info.gate == UINT32_MAX || sched_.gateDelayed(info.gate);
+    }
+
     bool initializeTimingChecks() {
+        // P6 M6 step 3: the gate tables, for SDF's DEVICE.
+        std::vector<kernel::GateDelaySpec> gates;
+        gates.reserve(d_.gateDelays.size());
+        for (const auto& gate : d_.gateDelays)
+            gates.push_back({kernelSlot(gate.table), gate.delayed});
+        if (!gates.empty() && !sched_.configureGateDelays(gates)) return false;
         if (d_.timingChecks.empty()) return true;
         const auto event = [&](const sir::TimingCheckEvent& e) {
             kernel::TimingCheckEventSpec spec;

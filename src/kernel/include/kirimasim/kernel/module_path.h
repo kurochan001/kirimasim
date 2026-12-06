@@ -80,6 +80,16 @@ struct NetDelaySpec {
     /// before the delay; its decay to x is published without a delay.
     std::optional<std::uint32_t> held;
 };
+/// P6 M6 step 3 (SIR's gate-delay rows): a gate whose rise, fall and
+/// turn-off delays its table holds, kGateDelayBits two-state bits each,
+/// 2^64 being a delay past the largest time; `delayed` when the gate was
+/// written with a delay. Until it is, or until the table is written, the
+/// gate's delayed writes take effect at once.
+inline constexpr std::uint32_t kGateDelayBits = 65;
+struct GateDelaySpec {
+    SlotId table{0};
+    bool delayed = false;
+};
 /// Table 28-9: a transition to 1 takes the rise delay, to 0 the fall delay,
 /// to z the turn-off delay and to x the smallest. Logic encoding is 0,1,Z=2,
 /// X=3; equal logic values (a change of strength alone) take none.

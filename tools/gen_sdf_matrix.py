@@ -692,7 +692,7 @@ CHECKS = {
 }
 
 
-CELLS = {'cs': SCALAR, 'cv': VECTOR, 'ct': CHECKS}
+CELLS = {'cs': SCALAR, 'cv': VECTOR, 'ct': CHECKS}  # and, below, cg, ch and ca
 
 
 def tc(task, reference_, data, limits, ref_edges=frozenset(), data_edges=frozenset(),
@@ -948,6 +948,356 @@ def simulated_checks():
                'expected_stderr': stderr, 'log': None, 'expected_log': None}
 
 
+# DEVICE (step 3; section 6, Table 32-1, 1497 5.4.13). The cell cg has no
+# module path, so DEVICE on it reaches the gates that drive its outputs:
+# b1 drives only an internal net, the others the ports y, z, w and v; ch
+# holds a cg, whose y and z it passes up as y2 and z2; x2 is a switch
+# between internal nets, which drives no port; ca has an array of gates.
+# Delays in ns.
+GATES = {
+    'module': 'cg',
+    'text': ('primitive uand(output o, input a, input b);\n  table\n    0 ? : 0;\n'
+             '    ? 0 : 0;\n    1 1 : 1;\n  endtable\nendprimitive\n'
+             'module cg(input a, input b, input en, output y, output [1:0] z, output w,\n'
+             '          output v);\n  wire n1;\n  buf b1(n1, a);\n  and #(1, 2) g1(y, n1, b);\n'
+             '  bufif1 #(3, 4, 5) t1(z[1], a, en);\n  nmos m1(z[0], b, en);\n  not (w, a);\n'
+             '  uand u1(v, a, b);\n  wire n2, n3;\n  tranif1 #(6) x2(n2, n3, en);\nendmodule\n'),
+    'ports': '(.a(a), .b(b), .en(en), .y(), .z(), .w(), .v())',
+}
+HOLDER = {
+    'module': 'ch',
+    'text': ('module ch(input a, input b, input en, output y2, output [1:0] z2);\n'
+             '  cg i(.a(a), .b(b), .en(en), .y(y2), .z(z2), .w(), .v());\nendmodule\n'),
+    'ports': '(.a(a), .b(b), .en(en), .y2(), .z2())',
+}
+ARRAY = {
+    'module': 'ca',
+    'text': 'module ca(input [1:0] d, output [1:0] q);\n  buf #(1) ba[1:0] (q, d);\nendmodule\n',
+    'ports': "(.d(2'b0), .q())",
+}
+
+
+CELLS.update({'cg': GATES, 'ch': HOLDER, 'ca': ARRAY})
+
+
+def device(*values, port=None, bits=None, path=None, increment=False):
+    """A DEVICE item as data and as text."""
+    target = None
+    if port is not None:
+        target = port_text(port, bits)
+        if path:
+            target = f'{path}.{target}'
+    body = '(DEVICE ' + (target + ' ' if target else '') + ' '.join(v['text'] for v in values)
+    return {'kind': 'DEVICE', 'to': port, 'to_bits': bits, 'path': path, 'values': list(values),
+            'increment': increment, 'body': body + ')',
+            'text': 'DEVICE' + (' ' + target if target else '')}
+
+
+def cg_model(name, above=None):
+    """A cg instance as the reference takes it: its gates in the order of
+    their declarations and the cell. `above`: the instance above and the
+    names there of the ports that connect to cg's."""
+    def drives(port, msb, lsb):
+        made = [(name, port, msb, lsb)]
+        if above and port in above[1]:
+            made.append((above[0], above[1][port], msb, lsb))
+        return made
+    G = reference.Gate
+    gates = {
+        'b1': G(f'{name}.b1', 'buf', [0, 0, 0], -12, GLOBAL),
+        'g1': G(f'{name}.g1', 'and', [1000, 2000, 1000], -12, GLOBAL, drives('y', 0, 0)),
+        't1': G(f'{name}.t1', 'bufif1', [3000, 4000, 5000], -12, GLOBAL, drives('z', 1, 1)),
+        'm1': G(f'{name}.m1', 'nmos', [0, 0, 0], -12, GLOBAL, drives('z', 0, 0)),
+        'not': G(f'an unnamed not of {name}', 'not', [0, 0, 0], -12, GLOBAL,
+                 drives('w', 0, 0)),
+        'u1': G(f'{name}.u1', 'uand', [0, 0, 0], -12, GLOBAL, drives('v', 0, 0)),
+        'x2': G(f'{name}.x2', 'tranif1', [6000, 6000, 6000], -12, GLOBAL),
+    }
+    below = {k: reference.GateCell(g) for k, g in gates.items() if k != 'not'}
+    cell = reference.Cell(name, [], -12, GLOBAL, gates=list(gates.values()), below=below)
+    return gates, cell
+
+
+def device_case(name, cells, sdf_cells, located, call_args='', extra_cells=(), args=()):
+    """cells: the instances in the top; sdf_cells: (celltype, instance,
+    blocks) of the file; located: for each, the reference targets."""
+    sdf = Sdf('t.sdf')
+    for celltype, instance, blocks in sdf_cells:
+        sdf.cells.append(sdf.cell(celltype, instance, blocks))
+    modules = ['cg', 'ch', 'ca', 'cs', 'cv']
+    instances = [f'{CELLS[m]["module"]} {i}{CELLS[m]["ports"]};' for m, i in cells]
+    call = f'$sdf_annotate("t.sdf", , , "out.log"{call_args})'
+    return case(name, modules, instances, call, sdf, located, args=args)
+
+
+def devices():
+    """DEVICE: gate cells by each primitive kind, value counts, empty values,
+    INCREMENT, triples, pulse limits; module cells through ports, bits, no
+    port, an instance or gate below, a port below, nesting; paths; warnings
+    and the error of a gate's cell type."""
+    d = delval
+    one = [('cg', 'u')]
+    both = [('cg', 'u'), ('ch', 'h')]
+
+    def gate_cell(key, items, block='ABSOLUTE', primitive=None, gates_of=None):
+        gates, _ = cg_model('top.u')
+        g = gates[key]
+        return ([(primitive or g.primitive, f'u.{key}', [(block, items)])],
+                [[reference.GateCell(g)]])
+
+    rows = {
+        'one': ('b1', [device(d('2'))]),
+        'two': ('g1', [device(d('5'), d('6'))]),
+        'three': ('t1', [device(d('1'), d('2'), d('3'))]),
+        'more': ('t1', [device(d('1'), d('2'), d('3'), d('4'), d('5'), d('6'))]),
+        'empty_first': ('g1', [device(d(None), d('7'))]),
+        'empty_second': ('g1', [device(d('4'), d(None))]),
+        'negative': ('g1', [device(d('-1'))]),
+        'limits': ('g1', [device(d('2', '1', '1'))]),
+        'mos': ('m1', [device(d('1'), d('2'), d('3'))]),
+        'udp': ('u1', [device(d('4'), d('5'))]),
+        'tranif': ('x2', [device(d('1'), d('2'))]),
+        'too_large': ('g1', [device(d('20000000000000000'))]),
+        'three_mixed': ('t1', [device(d(None), d('1'), d('-9'))]),
+        'port_warning': ('b1', [device(d('1'), port='y')]),
+        'iopath_warning': ('b1', [iopath('a', 'y', d('1'))]),
+    }
+    for name, (key, items) in rows.items():
+        sdf_cells, located = gate_cell(key, items)
+        yield device_case(f'device_gate_{name}', one, sdf_cells, located)
+    sdf_cells, located = gate_cell('g1', [device(d('1'), d('-5'), increment=True)], 'INCREMENT')
+    yield device_case('device_gate_increment', one, sdf_cells, located)
+    sdf_cells, located = gate_cell('b1', [tcheck('SETUP', [tport('a'), tport('b', 'posedge')],
+                                                 '1')], 'TIMINGCHECK')
+    yield device_case('device_gate_check_warning', one, sdf_cells, located)
+    sdf_cells, located = gate_cell('b1', [('x', '1')], 'LABEL')
+    yield device_case('device_gate_label', one, sdf_cells, located)
+    # A triple whose member mtm_spec chooses.
+    gates, _ = cg_model('top.u')
+    sdf = Sdf('t.sdf')
+    sdf.cells.append(sdf.cell('buf', 'u.b1', [('ABSOLUTE', [device(d(('1', '2', '3')))])]))
+    yield case('device_gate_triple', ['cg', 'ch', 'ca', 'cs'], ['cg u' + GATES['ports'] + ';'],
+               '$sdf_annotate("t.sdf", , , "out.log", "MAXIMUM")', sdf,
+               [[reference.GateCell(gates['b1'])]], reference.Options(member=2))
+    # Every `and` at or below the scope.
+    u, _ = cg_model('top.u')
+    h, _ = cg_model('top.h.i', ('top.h', {'y': 'y2', 'z': 'z2'}))
+    yield device_case('device_gate_all', both, [('and', '*', [('ABSOLUTE', [device(d('3'))])])],
+                      [[reference.GateCell(u['g1']), reference.GateCell(h['g1'])]])
+    # An element of an array of gates, by its index in escaped brackets.
+    element = reference.Gate('top.w.ba[1]', 'buf', [1000, 1000, 1000], -12, GLOBAL,
+                             [('top.w', 'q', 1, 1)])
+    yield device_case('device_gate_array', [('ca', 'w')],
+                      [('buf', 'w.ba\\[1\\]', [('ABSOLUTE', [device(d('3'))])])],
+                      [[reference.GateCell(element)]])
+    # Module cells: the gates that drive the port, its bits, or any output.
+    module_rows = {
+        'port': [device(d('5'), port='y')],
+        'bit': [device(d('5'), port='z', bits=(0,))],
+        'vector': [device(d('6'), port='z')],
+        'all': [device(d('7'))],
+        'gate_below': [device(d('4'), port='b1')],
+        'no_match': [device(d('1'), port='n1')],
+    }
+    for name, items in module_rows.items():
+        _, cell = cg_model('top.u')
+        yield device_case(f'device_cell_{name}', one, [('cg', 'u', [('ABSOLUTE', items)])],
+                          [[cell]])
+    nested_rows = {
+        'port': ([device(d('5'), port='y2')], None),
+        'all': ([device(d('5'))], None),
+        'instance': ([device(d('5'), port='i')], None),
+        'path': ([device(d('5'), port='y', path='i')], 'inner'),
+        'no_instance': ([device(d('5'), port='y', path='j')], None),
+        'gate_path': ([device(d('5'), port='y', path='i.g1')], None),
+    }
+    for name, (items, target) in nested_rows.items():
+        _, inner = cg_model('top.h.i', ('top.h', {'y': 'y2', 'z': 'z2'}))
+        outer = reference.Cell('top.h', [], -12, GLOBAL, gates=inner.gates,
+                               below={'i': inner, 'i.g1': reference.GateCell(inner.gates[1])})
+        yield device_case(f'device_nested_{name}', both, [('ch', 'h', [('ABSOLUTE', items)])],
+                          [[outer]])
+    # Module paths: DEVICE gives their delays as IOPATH would.
+    for name, items, block in [('port', [device(d('2'), port='y')], 'ABSOLUTE'),
+                               ('all', [device(d('2'), d('3'))], 'ABSOLUTE'),
+                               ('increment', [device(d('1'), port='y', increment=True)],
+                                'INCREMENT')]:
+        yield device_case(f'device_paths_{name}', [('cs', 'p')],
+                          [('cs', 'p', [(block, items)])], [[scalar_cell('top.p')]])
+    yield device_case('device_paths_bit', [('cv', 'p')],
+                      [('cv', 'p', [('ABSOLUTE', [device(d('2'), port='y', bits=(1,))])])],
+                      [[vector_cell('top.p')]])
+    # The error of a gate's cell type, at its cell.
+    source = ('`timescale 1ns/1ps\n' + GATES['text'] +
+              top([f'cg u{GATES["ports"]};'], '$sdf_annotate("t.sdf")'))
+    text = ('(DELAYFILE (SDFVERSION "3.0")\n «(CELL (CELLTYPE "or") (INSTANCE u.b1)\n'
+            '  (DELAY (ABSOLUTE (DEVICE (1))))))\n')
+    before = text[:text.index('«')]
+    at = (before.count('\n') + 1, len(before) - (before.rfind('\n') + 1) + 1)
+    yield {'name': 'device_error_celltype', 'source': source,
+           'sdf': {'t.sdf': text.replace('«', '')}, 'args': [], 'expected_exit': 2,
+           'expected_stdout': [],
+           'expected_stderr': [f't.sdf:{at[0]}:{at[1]}: error: CELLTYPE "or" differs from the '
+                               'primitive of top.u.b1, "buf" (IEEE 1497-2001 5.3.2) [top @ 0ps]'],
+           'log': None, 'expected_log': None}
+
+
+def run_case(name, modules, body, sdf_text, expected):
+    """A run whose output the annotated gate delays decide."""
+    source = '`timescale 1ns/1ns\n' + modules + 'module top;\n' + body + 'endmodule\n'
+    return {'name': name, 'source': source, 'sdf': {'t.sdf': sdf_text}, 'args': [],
+            'expected_exit': 0, 'expected_stdout': expected, 'expected_stderr': [],
+            'log': None, 'expected_log': None}
+
+
+def sdf_of(*cells):
+    lines = ['(DELAYFILE (SDFVERSION "3.0") (TIMESCALE 1ns)']
+    for celltype, instance, block, items in cells:
+        lines.append(f' (CELL (CELLTYPE "{celltype}") (INSTANCE {instance}) '
+                     f'(DELAY ({block} {" ".join(items)})))')
+    return '\n'.join(lines + [')']) + '\n'
+
+
+def device_runs():
+    """DEVICE in runs: a chain of gates whose output times the annotated
+    delays give (rise and fall by the transition, Table 28-9); a gate written
+    without a delay takes effect at once until annotated, and an annotated 0
+    as a written #0 does (SCHEDULER_SPEC 12); a change already scheduled
+    keeps its time; INCREMENT during the run."""
+    chain = ('module cr(input a, output y);\n  wire n;\n  buf b1(n, a);\n  not n1(y, n);\n'
+             'endmodule\n')
+    rise_b, fall_b, rise_n, fall_n = 2, 3, 6, 7
+    stimulus = [(10, 1), (30, 0), (60, 1), (90, 0)]
+    expected = ['0 1']
+    for time, v in stimulus:
+        # a rising input rises n after b1's rise, then y falls after n1's fall.
+        expected.append(f'{time + rise_b + fall_n} 0' if v else f'{time + fall_b + rise_n} 1')
+    script = ''.join(f'    #{time - before} a = {v};\n' for (before, _), (time, v) in
+                     zip([(1, None)] + stimulus, stimulus))
+    yield run_case(
+        'device_run_chain', chain,
+        '  reg a = 0;\n  wire y;\n  cr u(a, y);\n  always @(y) $display("%0t %b", $time, y);\n'
+        '  initial begin\n    #1 $sdf_annotate("t.sdf");\n' + script + '  end\n',
+        sdf_of(('buf', 'u.b1', 'ABSOLUTE', [f'(DEVICE ({rise_b}) ({fall_b}))']),
+               ('cr', 'u', 'ABSOLUTE', [f'(DEVICE y ({rise_n}) ({fall_n}))'])),
+        expected)
+    yield run_case(
+        'device_run_zero', 'module cz(input a, output y);\n  buf b1(y, a);\nendmodule\n',
+        '  reg a = 0;\n  wire y;\n  cz u(a, y);\n  initial begin\n'
+        '    #1 a = 1;\n    #0 $display("before %b", y);\n    $sdf_annotate("t.sdf");\n'
+        '    #1 a = 0;\n    #0 $display("after %b", y);\n    #1 $display("later %b", y);\n'
+        '  end\n',
+        sdf_of(('buf', 'u.b1', 'ABSOLUTE', ['(DEVICE (0))'])),
+        ['before 1', 'after 1', 'later 0'])
+    yield run_case(
+        'device_run_pending', 'module cp(input a, output y);\n  buf #10 b1(y, a);\nendmodule\n',
+        '  reg a = 0;\n  wire y;\n  cp u(a, y);\n  always @(y) $display("%0t %b", $time, y);\n'
+        '  initial begin\n    #1 a = 1;\n    #4 $sdf_annotate("t.sdf");\n    #15 a = 0;\n'
+        '  end\n',
+        sdf_of(('buf', 'u.b1', 'ABSOLUTE', ['(DEVICE (2))'])),
+        ['11 1', '22 0'])
+    yield run_case(
+        'device_run_increment', 'module ci(input a, output y);\n  not #(3, 4) n1(y, a);\n'
+        'endmodule\n',
+        '  reg a = 0;\n  wire y;\n  ci u(a, y);\n  always @(y) $display("%0t %b", $time, y);\n'
+        '  initial begin\n    #5 $sdf_annotate("t.sdf");\n    #5 a = 1;\n    #10 a = 0;\n'
+        '  end\n',
+        sdf_of(('ci', 'u', 'INCREMENT', ['(DEVICE y (1) (2))'])),
+        ['3 1', '16 0', '24 1'])
+    # Each kind of gate with a written delay takes the annotated one: a MOS
+    # switch, a UDP, a bufif and a tranif (its first two delays turn it on
+    # and off). The written delays differ so that the changes of one time
+    # come one at a time.
+    yield run_case(
+        'device_run_kinds',
+        'primitive ub(output o, input a);\n  table 0 : 0; 1 : 1; endtable\nendprimitive\n'
+        'module ck(input a, input en, output y1, output y2, output y3, output y4);\n'
+        "  wire n = a;\n  nmos #5 m1(y1, a, 1'b1);\n  ub #6 u1(y2, a);\n"
+        "  bufif1 #7 t1(y3, a, 1'b1);\n  tranif1 #(8, 9) x1(n, y4, en);\nendmodule\n",
+        '  reg a = 0, en = 0;\n  wire y1, y2, y3, y4;\n  ck u(a, en, y1, y2, y3, y4);\n'
+        '  always @(y1) $display("%0t y1 %b", $time, y1);\n'
+        '  always @(y2) $display("%0t y2 %b", $time, y2);\n'
+        '  always @(y3) $display("%0t y3 %b", $time, y3);\n'
+        '  always @(y4) $display("%0t y4 %b", $time, y4);\n'
+        '  initial begin\n    #1 $sdf_annotate("t.sdf");\n    #9 a = 1;\n    #10 en = 1;\n'
+        '    #10 en = 0;\n    #10 a = 0;\n  end\n',
+        sdf_of(('nmos', 'u.m1', 'ABSOLUTE', ['(DEVICE (2))']),
+               ('ub', 'u.u1', 'ABSOLUTE', ['(DEVICE (3))']),
+               ('bufif1', 'u.t1', 'ABSOLUTE', ['(DEVICE (4))']),
+               ('tranif1', 'u.x1', 'ABSOLUTE', ['(DEVICE (1) (2))'])),
+        ['5 y1 0', '6 y2 0', '7 y3 0', '12 y1 1', '13 y2 1', '14 y3 1', '21 y4 1', '32 y4 z',
+         '42 y1 0', '43 y2 0', '44 y3 0'])
+
+
+# Designs whose gates SDF never annotates: the call that is never made
+# gives each gate a table, and the output stays that of the design without
+# it (SIR_SPEC.md, gate-delay rows), in the regions of its changes too, and
+# with the delays as written: in the time unit of the gate's module, from a
+# parameter, past the largest time (a run-time error), or not a constant
+# (not supported, as without the call). Each is the design without its last
+# `endmodule`; the call goes at the end, so the lines keep their numbers.
+UNITS = (
+    '`timescale 10ps/10ps\nmodule top;\n  child u();\n'
+    '  function void report(string what);\n    $display("%s at %0d", what, $time);\n'
+    '  endfunction\nendmodule\n`timescale 1ns/10ps\nmodule child;\n  reg a = 0;\n'
+    '  wire w0, w1, w2;\n  parameter real D = 0.135;\n  buf #(0.125) g0(w0, a);\n'
+    '  not #(D, 0.144) g1(w1, a);\n  bufif1 #(1, 2, 0.155) g2(w2, a, a);\n'
+    '  initial #10 a = 1;\n  initial #20 a = 0;\n'
+    '  always @(w0) top.report($sformatf("w0 %b", w0));\n'
+    '  always @(w1) top.report($sformatf("w1 %b", w1));\n'
+    '  always @(w2) top.report($sformatf("w2 %b", w2));\n')
+PLAIN = {
+    'units': (UNITS, 0),
+    'past_largest': (
+        '`timescale 1s/1fs\nmodule top;\n  reg a = 0;\n  wire w;\n  buf #(18447) g(w, a);\n'
+        '  initial #0 a = 1;\n  final $display("final w=%b", w);\n', 2),
+    'not_constant': (
+        '`timescale 1ns/1ns\nmodule top;\n  reg a = 0;\n  integer d = 2;\n  wire y;\n'
+        '  buf #(d) g(y, a);\n  initial #5 $display("%b", y);\n', 2),
+    'regions': (
+        'module top;\n  reg a = 0, b = 0, en = 0;\n  wire y, n, w, v;\n  wire [1:0] z;\n'
+        '  buf b1(n, a);\n  and g1(y, n, b);\n  not (w, a);\n  bufif1 t1(z[1], a, en);\n'
+        '  nmos m1(z[0], b, en);\n  uand u1(v, a, b);\n'
+        '  always @(y or z or v) $display("chg %0t %b %b %b", $time, y, z, v);\n'
+        '  initial begin\n    #1 a = 1;\n    b = 1;\n'
+        '    #0 $display("%0t %b %b %b %b", $time, y, n, w, z);\n'
+        '    #1 en = 1;\n    #0 $display("%0t %b", $time, z);\n'
+        '    #1 a = 0;\n    $display("%0t %b %b", $time, n, w);\n'
+        '    #0 $display("%0t %b %b", $time, n, w);\n  end\n'),
+    'strengths': (
+        'module top;\n  reg a = 0, b = 1, c = 0;\n  wire w, k;\n'
+        '  tri1 t;\n  trireg r;\n  wire s, m;\n'
+        '  and (strong0, weak1) g1(w, a, b);\n  or (weak0, strong1) g2(w, b, c);\n'
+        '  pullup(t);\n  bufif0 (t, a, b);\n  nmos n1(r, a, b);\n  tranif1 x1(s, m, c);\n'
+        '  buf (m, b);\n  rnmos n2(k, b, c);\n  pulldown (weak0) (k);\n'
+        '  initial begin\n    #1 $display("%0t %v %v %v %v %v", $time, w, t, r, s, k);\n'
+        '    c = 1;\n    #0 $display("%0t %v %v %v", $time, w, s, k);\n'
+        '    #1 b = 0;\n    #1 $display("%0t %v %v %v %v %v", $time, w, t, r, s, k);\n'
+        '  end\n'),
+    'sequential': (
+        'primitive ff(output reg q, input c, input d);\n  initial q = 1;\n  table\n'
+        '    r 0 : ? : 0;\n    r 1 : ? : 1;\n    f ? : ? : -;\n    ? * : ? : -;\n  endtable\n'
+        'endprimitive\n'
+        'module top;\n  reg c = 0, d = 0;\n  wire q, p;\n  wire [3:0] o;\n  reg [3:0] i = 0;\n'
+        '  ff f1(q, c, d);\n  ff #(2, 3) f2(p, c, d);\n  not ga[3:0] (o, i);\n'
+        '  always @(q or p or o) $display("%0t %b %b %b", $time, q, p, o);\n'
+        '  initial begin\n    #1 d = 1;\n    #1 c = 1;\n    #0 $display("now %b %b", q, p);\n'
+        '    #5 i = 4\'b1010;\n    #0 $display("o %b", o);\n  end\n'),
+}
+
+
+def plain_runs():
+    for name, entry in PLAIN.items():
+        text, exit_ = entry if isinstance(entry, tuple) else (entry, 0)
+        if not text.startswith('`timescale'):
+            text = '`timescale 1ns/1ns\n' + ('' if 'uand' not in text else
+                                             GATES['text'][:GATES['text'].index('module')]) + text
+        yield {'name': f'device_plain_{name}',
+               'source': text + '  initial if (0) $sdf_annotate("t.sdf");\nendmodule\n',
+               'plain': text + 'endmodule\n', 'plain_exit': exit_, 'sdf': {}, 'args': [],
+               'log': None, 'expected_log': None}
+
+
 def cases():
     yield from values()
     yield from members()
@@ -959,6 +1309,9 @@ def cases():
     yield from check_errors()
     yield from check_ports_through()
     yield from simulated_checks()
+    yield from devices()
+    yield from device_runs()
+    yield from plain_runs()
 
 
 def main():

@@ -1076,6 +1076,9 @@ void Lowerer::scanDisables(const ast::RootSymbol& root) {
             if (!c.isSystemCall()) {
                 const ast::SubroutineSymbol& sub = *std::get<0>(c.subroutine);
                 if (sub.subroutineKind == ast::SubroutineKind::Task || mayFork(sub)) spawn();
+            } else if (c.getSubroutineName() == "$sdf_annotate") {
+                // P6 M6 step 3: known before any gate is lowered.
+                sdfAnnotate_ = true;
             }
             v.visitDefault(c);
         });

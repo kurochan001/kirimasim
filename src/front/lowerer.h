@@ -1547,8 +1547,18 @@ private:
     std::span<const ForeignRoutine> foreignRoutines_;
     bool foreignEnabled_ = false;
     /// P6 M6: the design calls $sdf_annotate, so SIR keeps what SDF names
-    /// (the terminals' names and bits, the rows' terminals, conditions).
+    /// (the terminals' names and bits, the rows' terminals, conditions) and
+    /// gates take their delays from tables (gateTable). Set by scanDisables,
+    /// before anything is lowered.
     bool sdfAnnotate_ = false;
+    /// P6 M6 step 3: the gates given tables, made into gate-delay rows at
+    /// the end (finishGateDelays).
+    struct GateRow {
+        const ast::PrimitiveInstanceSymbol* gate = nullptr;
+        sir::ProcessId process{0};
+        sir::SlotId table{0};
+    };
+    std::vector<GateRow> gateRows_;
     std::uint32_t foreignSites_ = 0;
     std::map<const ast::Type*, sir::PatternId> patternLayouts_;
     std::string diags_;
@@ -2044,10 +2054,28 @@ private:
     /// and the store; the process waits on what it reads.
     /// `strength` is the drive strength for 1 and for 0 (VALUE_SEMANTICS.md
     /// 5.3), used when the net it drives needs resolution.
+    /// With `table`, the writes take their delays from that gate table
+    /// instead of `delay` (P6 M6 step 3).
     template <typename F>
     void lowerCont(const std::string& name, slang::SourceLocation sl, const ast::Symbol& evalAt,
                    F&& body, std::pair<std::uint8_t, std::uint8_t> strength = {6, 6},
-                   const ast::TimingControl* delay = nullptr);
+                   const ast::TimingControl* delay = nullptr,
+                   std::optional<sir::SlotId> table = std::nullopt);
+    /// P6 M6 step 3: in a design that calls $sdf_annotate, the table of a
+    /// gate's delays (SIR_SPEC.md, gate-delay rows), which the instance's
+    /// static initializer fills with the delays the gate was written with;
+    /// none elsewhere, and for primitives that take no delay.
+    std::optional<sir::SlotId> gateTable(const ast::PrimitiveInstanceSymbol& g,
+                                         const std::string& name, slang::SourceLocation sl);
+    /// The three delays of a gate table, read in the body being lowered;
+    /// the table never wakes the process.
+    std::array<Val, 3> tableDelays(sir::SlotId table, slang::SourceLocation sl);
+    /// The gate-delay rows, each with the ports its gate drives.
+    void finishGateDelays();
+    /// The output and inout ports that a gate's outputs are, or a part of,
+    /// in its instance and up through each instance whose port connects a
+    /// net or a constant select of one (O18).
+    std::vector<sir::GateDrive> gateDrives(const ast::PrimitiveInstanceSymbol& g);
     /// The rise, fall and turn-off delays of a continuous assignment, gate
     /// or UDP in ticks: one delay for all, two with the lesser for
     /// turn-off, or three (10.3.3, 28.16).

@@ -98,6 +98,17 @@ const kernel::sdf::Design& sdfDesign() {
         made.dataText = check.data.text;
         model.checks.push_back(std::move(made));
     }
+    // P6 M6 step 3: the gates, in the order of the kernel's tables.
+    model.gates.reserve(d_.gateDelays.size());
+    for (const auto& gate : d_.gateDelays) {
+        sdf::DesignGate made;
+        made.name = gate.name;
+        made.primitive = gate.primitive;
+        made.instance = gate.instance.index();
+        for (const auto& drive : gate.drives)
+            made.drives.push_back({drive.instance.index(), drive.port, drive.msb, drive.lsb});
+        model.gates.push_back(std::move(made));
+    }
     // A row's bits: the offsets from the least significant bit of its
     // terminals, as declared indices of the declaration's bits.
     const auto index = [](const sdf::DesignTerminal& t, std::uint32_t offset) {

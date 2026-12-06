@@ -1136,6 +1136,7 @@ void Lowerer::lower(const ast::RootSymbol& root) {
     finishNetDelays();
     finishModulePaths();
     finishDrives();
+    finishGateDelays();
 }
 
 std::string Lowerer::sourceText(slang::SourceRange r) const {
@@ -1176,6 +1177,7 @@ void Lowerer::dropProcesses(sir::ProcessId first) {
     strengths_.erase(strengths_.lower_bound(first), strengths_.end());
     netPorts_.erase(netPorts_.lower_bound(first), netPorts_.end());
     sides_.erase(sides_.lower_bound(first), sides_.end());
+    std::erase_if(gateRows_, [&](const GateRow& row) { return row.process >= first; });
     // A static-init process made while lowering the dropped ones goes too.
     std::erase_if(staticInits_, [&](const auto& s) { return s.second >= first; });
     for (auto it = staticInit_.begin(); it != staticInit_.end();) {
@@ -2705,6 +2707,7 @@ void Lowerer::lowerPrimitive(const ast::PrimitiveInstanceSymbol& g, const std::s
     }
     const std::string name = primitiveName(g, prefix, "gate");
     const slang::SourceLocation sl = g.location;
+    const auto table = pull ? std::nullopt : gateTable(g, name, sl);
     const auto first = static_cast<sir::ProcessId>(design_.processes.size());
     std::optional<GateSide> side;
     lowerCont(
@@ -2793,8 +2796,9 @@ void Lowerer::lowerPrimitive(const ast::PrimitiveInstanceSymbol& g, const std::s
             emitVoid(sir::Op::Store, {sir::Operand::slot(sir::kNone, w + at, 1), zero.op}, sl);
             side = GateSide{start, block(b_.block).instrs.size() - start, true, b_.block};
         },
-        strength, g.getDelay());
+        strength, g.getDelay(), table);
     if (side && design_.processes.size() > first.index()) sides_[first] = *side;
+    if (table && design_.processes.size() > first.index()) gateRows_.push_back({&g, first, *table});
 }
 
 void Lowerer::lowerPassive(const ast::PrimitiveInstanceSymbol& g, const std::string& prefix) {
@@ -2819,8 +2823,11 @@ void Lowerer::lowerPassive(const ast::PrimitiveInstanceSymbol& g, const std::str
     connection.kind = edgeKind;
     connection.loc = loc(sl);
     connection.owner = conditional ? first : sir::ProcessId{sir::kNone};
-    connection.delayed = g.getDelay() != nullptr;
-    lowerCont(primitiveName(g, prefix, "switch"), sl, g, [&] {
+    const auto name = primitiveName(g, prefix, "switch");
+    // tran and rtran take no delay (28.8).
+    const auto table = conditional ? gateTable(g, name, sl) : std::nullopt;
+    connection.delayed = g.getDelay() != nullptr || table.has_value();
+    lowerCont(name, sl, g, [&] {
         const auto terminal = [&](const ast::Expression& expr) {
             Place at = placeOf(*outputPlace(&expr), sl);
             while (at.kind == Place::Kind::Concat && at.base.size() == 1) {
@@ -2896,7 +2903,12 @@ void Lowerer::lowerPassive(const ast::PrimitiveInstanceSymbol& g, const std::str
         }
         std::vector<sir::Operand> args{sir::Operand::strengthEdge(sir::kNone),
                                        coerce(lowerExpr(*conns[2]), sir::u4(1), sl).op};
-        if (const auto* delay = g.getDelay()) {
+        if (table) {
+            // The turn-on and turn-off delays (28.16).
+            const auto values = tableDelays(*table, sl);
+            args.push_back(values[0].op);
+            args.push_back(values[1].op);
+        } else if (const auto* delay = g.getDelay()) {
             const auto values = delaysOf(*delay, sl);
             args.push_back(values[0].op);
             args.push_back(values[1].op);
@@ -2907,6 +2919,7 @@ void Lowerer::lowerPassive(const ast::PrimitiveInstanceSymbol& g, const std::str
     if (design_.processes.size() <= first.index()) return;
     // Static endpoint normalization leaves no executing process for an always-on edge.
     if (!conditional) dropProcesses(first);
+    if (table) gateRows_.push_back({&g, first, *table});
     strengthNets_.try_emplace(connection.first.slot, connection.loc);
     strengthNets_.try_emplace(connection.second.slot, connection.loc);
     passiveConnections_.push_back(connection);
@@ -2919,6 +2932,7 @@ void Lowerer::lowerMos(const ast::PrimitiveInstanceSymbol& g, const std::string&
     const bool parallel = kind == "cmos" || kind == "rcmos";
     if (conns.size() != (parallel ? 4U : 3U)) return;  // slang diagnoses terminal counts.
     const auto name = primitiveName(g, prefix, "mos");
+    const auto table = gateTable(g, name, sl);
     const auto first = sir::ProcessId{static_cast<std::uint32_t>(design_.processes.size())};
     Place output, data;
     bool structural = false;
@@ -2993,7 +3007,7 @@ void Lowerer::lowerMos(const ast::PrimitiveInstanceSymbol& g, const std::string&
         for (std::size_t i = 2; i < conns.size(); ++i)
             controlSlots.push_back(capture(coerce(lowerExpr(*conns[i]), sir::u4(1), sl),
                                            "control" + std::to_string(i - 2)));
-        if (g.getDelay() != nullptr) {
+        if (!table && g.getDelay() != nullptr) {
             delays = delaysOf(*g.getDelay(), sl);
             for (unsigned i = 0; i < 3; ++i)
                 delaySlots.push_back(capture((*delays)[i], "delay" + std::to_string(i)));
@@ -3038,9 +3052,18 @@ void Lowerer::lowerMos(const ast::PrimitiveInstanceSymbol& g, const std::string&
     std::vector<sir::Operand> propagation{sir::Operand::strengthOrigin(sir::kNone), result};
     for (const auto slot : delaySlots)
         propagation.push_back(load(slot));
+    if (table) {
+        // The gate table (P6 M6 step 3), read without waking the switch.
+        const sir::Type whole = design_.slot(*table).type;
+        const auto all = emit(sir::Op::Load, whole, {sir::Operand::slot(*table)});
+        for (std::uint32_t k = 0; k < 3; ++k)
+            propagation.push_back(
+                emit(sir::Op::Partsel, sir::u2(sir::kGateDelayBits),
+                     {all, constant(sir::u2(32), std::uint64_t{k} * sir::kGateDelayBits).op}));
+    }
     device.blocks[0].instrs.push_back(
-        {delaySlots.empty() ? sir::Op::StrengthDrive : sir::Op::StrengthDriveDelay, sir::voidType(),
-         sir::kNone, std::move(propagation), device.loc});
+        {propagation.size() == 2 ? sir::Op::StrengthDrive : sir::Op::StrengthDriveDelay,
+         sir::voidType(), sir::kNone, std::move(propagation), device.loc});
     device.blocks[0].instrs.push_back({sir::Op::Ret, sir::voidType(), sir::kNone, {}, device.loc});
     auto target = sir::physicalRange(design_, rangeOf(output));
     target.firstElem = output.elem.value_or(0);
@@ -3050,6 +3073,7 @@ void Lowerer::lowerMos(const ast::PrimitiveInstanceSymbol& g, const std::string&
     strengthNets_.try_emplace(target.slot, device.loc);
     mosOutputs_[id] = {target, device.loc};
     design_.processes.push_back(std::move(device));
+    if (table) gateRows_.push_back({&g, id, *table});
 }
 
 sir::TypeId Lowerer::memoryDeclType(const ast::Type& element,
@@ -3155,6 +3179,8 @@ void Lowerer::lowerUdp(const ast::PrimitiveInstanceSymbol& g, const std::string&
             if (g.getDelay() != nullptr) started = slot(".$started", sir::u2(1));
         }
     }
+    const auto delayTable = gateTable(g, name, sl);
+    const auto first = static_cast<sir::ProcessId>(design_.processes.size());
     lowerCont(
         name, sl, g,
         [&] {
@@ -3213,7 +3239,9 @@ void Lowerer::lowerUdp(const ast::PrimitiveInstanceSymbol& g, const std::string&
             const Place p = placeOf(*outputPlace(conns[0]), sl);
             storePlace(p, coerce(out, p.type, sl), false, sl);
         },
-        driveLevels(g.getDriveStrength()), g.getDelay());
+        driveLevels(g.getDriveStrength()), g.getDelay(), delayTable);
+    if (delayTable && design_.processes.size() > first.index())
+        gateRows_.push_back({&g, first, *delayTable});
 }
 
 std::array<Val, 3> Lowerer::delaysOf(const ast::TimingControl& t, slang::SourceLocation sl) {
@@ -3247,7 +3275,7 @@ template <typename F>
 void Lowerer::lowerCont(const std::string& name, slang::SourceLocation sl,
                         const ast::Symbol& evalAt, F&& body,
                         std::pair<std::uint8_t, std::uint8_t> strength,
-                        const ast::TimingControl* delay) {
+                        const ast::TimingControl* delay, std::optional<sir::SlotId> table) {
     sir::Process p;
     p.name = name;
     p.kind = sir::ProcessKind::Cont;
@@ -3262,8 +3290,12 @@ void Lowerer::lowerCont(const std::string& name, slang::SourceLocation sl,
     b_.scope = scopeNameOf(evalAt);
     evalSymbol_ = &evalAt;
     try {
-        // A delay makes the writes drive.delay (SIR_SPEC.md 5.4).
-        if (delay != nullptr) b_.delays = delaysOf(*delay, sl);
+        // A delay makes the writes drive.delay (SIR_SPEC.md 5.4), and so
+        // does a gate table (P6 M6 step 3).
+        if (table)
+            b_.delays = tableDelays(*table, sl);
+        else if (delay != nullptr)
+            b_.delays = delaysOf(*delay, sl);
         body();
         if (!b_.dead) terminate(sir::Op::Ret, {}, sl);
     } catch (const Unsupported&) {

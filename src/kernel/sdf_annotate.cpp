@@ -111,14 +111,14 @@ public:
         prepare();
         // Every cell is located and checked before anything changes
         // (section 3, 1497 5.3.2).
-        std::vector<std::vector<std::uint32_t>> located(f_.cells.size());
+        std::vector<std::vector<Located>> located(f_.cells.size());
         for (std::size_t c = 0; c < f_.cells.size(); ++c) {
             const auto& cell = f_.cells[c];
             located[c] = locate(cell);
             for (const auto& item : cell.items)
                 if (const auto* delay = std::get_if<Delay>(&item)) {
-                    if (delay->kind != DelayKind::IoPath && delay->kind != DelayKind::PathPulse &&
-                        delay->kind != DelayKind::PathPulsePercent)
+                    if (delay->kind == DelayKind::Port || delay->kind == DelayKind::Interconnect ||
+                        delay->kind == DelayKind::NetDelay)
                         return fail(delay->at, "unsupported: SDF " + kindName(delay->kind) +
                                                    " (not implemented yet)");
                 }
@@ -135,9 +135,13 @@ public:
                                d_.instances[scope_].name + "; the cell is skipped");
                 continue;
             }
-            for (const auto instance : located[c])
-                for (const auto& item : cell.items)
-                    apply(instance, item);
+            for (const auto target : located[c])
+                for (const auto& item : cell.items) {
+                    if (target.gate)
+                        applyGate(target.index, item);
+                    else
+                        apply(target.index, item);
+                }
         }
         // With negative timing checks, O14 is solved again once for each
         // instance whose solved checks the file wrote (step 2b): limits
@@ -171,6 +175,13 @@ private:
     std::vector<std::vector<std::uint32_t>> checksOf_;
     /// The instances below the scope by their components, joined.
     std::map<std::string, std::vector<std::uint32_t>> below_;
+    /// Each gate's name below its instance (P6 M6 step 3), as components.
+    std::vector<std::vector<Component>> gateOwn_;
+    /// A located cell: a module instance, or a gate.
+    struct Located {
+        std::uint32_t index = 0;
+        bool gate = false;
+    };
     /// The instances whose solved checks the file writes, in the order of
     /// their first writes: the last item, and each check's limits before.
     struct Solving {
@@ -231,6 +242,7 @@ private:
         if (d.condition == PathCondition::Cond) s = "COND " + s;
         if (d.condition == PathCondition::CondElse) s = "CONDELSE " + s;
         if (!d.ports) return s;
+        if (d.kind == DelayKind::Device) return s + " " + portText(d.to, f_.divider);
         s += ' ';
         static constexpr const char* edges[] = {"",   "posedge", "negedge", "01", "10",
                                                 "0z", "z1",      "1z",      "z0"};
@@ -265,6 +277,35 @@ private:
         for (std::uint32_t i = 0; i < d_.instances.size(); ++i)
             if (const auto rel = relative(i, scope_); rel && !rel->empty())
                 below_[key(*rel)].push_back(i);
+        gateOwn_.resize(d_.gates.size());
+        for (std::size_t g = 0; g < d_.gates.size(); ++g) {
+            const auto& gate = d_.gates[g];
+            if (gate.name.empty() || gate.instance >= d_.instances.size()) continue;
+            const auto& holder = d_.instances[gate.instance].name;
+            std::string_view rest = gate.name;
+            if (rest.size() > holder.size() && rest.substr(0, holder.size()) == holder &&
+                rest[holder.size()] == '.')
+                rest.remove_prefix(holder.size() + 1);
+            gateOwn_[g] = components(rest);
+        }
+    }
+    /// The gate that `path` names below `outer` (P6 M6 step 3).
+    std::optional<std::uint32_t> findGate(std::uint32_t outer,
+                                          const std::vector<std::string>& path) const {
+        for (std::uint32_t g = 0; g < d_.gates.size(); ++g) {
+            if (gateOwn_[g].empty()) continue;
+            auto rel = relative(d_.gates[g].instance, outer);
+            if (!rel) continue;
+            rel->insert(rel->end(), gateOwn_[g].begin(), gateOwn_[g].end());
+            if (key(*rel) == key(path)) return g;
+        }
+        return std::nullopt;
+    }
+    std::string gateName(std::uint32_t g) const {
+        const auto& gate = d_.gates[g];
+        return gate.name.empty()
+                   ? "an unnamed " + gate.primitive + " of " + d_.instances[gate.instance].name
+                   : gate.name;
     }
     /// The components of `inner` below `outer`, or none when it is not below.
     std::optional<std::vector<Component>> relative(std::uint32_t inner, std::uint32_t outer) const {
@@ -323,16 +364,32 @@ private:
         }
         return best;
     }
-    std::vector<std::uint32_t> locate(const Cell& cell) {
-        std::vector<std::uint32_t> found;
+    std::vector<Located> locate(const Cell& cell) {
+        std::vector<Located> found;
         if (cell.form == InstanceForm::All) {
             for (std::uint32_t i = 0; i < d_.instances.size(); ++i)
                 if (relative(i, scope_) && d_.instances[i].definition == cell.type)
-                    found.push_back(i);
+                    found.push_back({i, false});
+            // A gate instance's cell type is its primitive (section 4).
+            for (std::uint32_t g = 0; g < d_.gates.size(); ++g)
+                if (relative(d_.gates[g].instance, scope_) && d_.gates[g].primitive == cell.type)
+                    found.push_back({g, true});
             return found;
         }
         const auto at = find(scope_, cell.form == InstanceForm::Region ? std::vector<std::string>{}
                                                                        : cell.instance);
+        if (!at && cell.form == InstanceForm::Path) {
+            if (const auto gate = findGate(scope_, cell.instance)) {
+                if (d_.gates[*gate].primitive != cell.type) {
+                    fail(cell.at, "CELLTYPE \"" + cell.type + "\" differs from the primitive of " +
+                                      gateName(*gate) + ", \"" + d_.gates[*gate].primitive +
+                                      "\" (IEEE 1497-2001 5.3.2)");
+                    return found;
+                }
+                found.push_back({*gate, true});
+            }
+            return found;
+        }
         if (!at) return found;
         if (d_.instances[*at].definition != cell.type) {
             fail(cell.at, "CELLTYPE \"" + cell.type + "\" differs from the module of " +
@@ -340,7 +397,7 @@ private:
                               "\" (IEEE 1497-2001 5.3.2)");
             return found;
         }
-        found.push_back(*at);
+        found.push_back({*at, false});
         return found;
     }
 
@@ -486,6 +543,10 @@ private:
             return;
         }
         const auto& d = std::get<Delay>(item);
+        if (d.kind == DelayKind::Device) {
+            applyDevice(instance, d);
+            return;
+        }
         std::uint32_t at = instance;
         if (d.ports && !d.from.port.path.empty()) {
             // Ports of an instance below the cell's (A.1.3).
@@ -518,6 +579,12 @@ private:
                            " matches; not annotated");
             return;
         }
+        writeRows(d, at, rows);
+    }
+
+    /// The values of an item to rows of module paths of `at`, all or none.
+    void writeRows(const Delay& d, std::uint32_t at,
+                   const std::vector<std::pair<std::uint32_t, const DesignPathRow*>>& rows) {
         std::vector<RowWrite> writes;
         writes.reserve(rows.size());
         for (const auto& [p, row] : rows) {
@@ -534,7 +601,10 @@ private:
             }
             w.delays = spec->delays;
             w.limits = *limits;
-            const auto problem = d.kind == DelayKind::IoPath ? delays(d, at, w) : pulses(d, at, w);
+            const auto problem =
+                d.kind == DelayKind::PathPulse || d.kind == DelayKind::PathPulsePercent
+                    ? pulses(d, at, w)
+                    : delays(d, at, w);
             if (!problem.empty()) {
                 warn(d.at, itemText(d) + ": " + problem + "; not annotated");
                 return;
@@ -554,6 +624,161 @@ private:
             }
             logRow(d.at, at, w);
         }
+    }
+
+    // DEVICE (P6 M6 step 3; section 6, Table 32-1, 1497 5.4.13).
+
+    /// Whether a port's bits, when it gives them, meet a gate's.
+    static bool overlaps(const Port& p, const DesignDrive& drive) {
+        if (!p.msb || !p.lsb) return true;
+        return std::max(std::min(*p.msb, *p.lsb), std::min(drive.msb, drive.lsb)) <=
+               std::min(std::max(*p.msb, *p.lsb), std::max(drive.msb, drive.lsb));
+    }
+    /// On a module instance: the rows of its paths to the port, or to every
+    /// output without one; with none, the gates that drive the port, or
+    /// any output; a port that is neither an output nor driven, but names
+    /// an instance or a gate below, is DEVICE without a port on it.
+    void applyDevice(std::uint32_t instance, const Delay& d) {
+        std::uint32_t at = instance;
+        if (d.ports && !d.to.path.empty()) {
+            const auto found = find(instance, d.to.path);
+            if (!found) {
+                warn(d.at, itemText(d) + ": no instance " + pathText(d.to.path) + " below " +
+                               d_.instances[instance].name + "; not annotated");
+                return;
+            }
+            at = *found;
+        }
+        std::vector<std::pair<std::uint32_t, const DesignPathRow*>> rows;
+        for (const auto p : pathsOf_[at]) {
+            const auto& path = d_.paths[p];
+            for (const auto& row : path.rows) {
+                if (d.ports &&
+                    (row.output >= path.outputs.size() ||
+                     path.outputs[row.output].name != d.to.name || !within(d.to, row.destination)))
+                    continue;
+                rows.emplace_back(p, &row);
+            }
+        }
+        if (!rows.empty()) {
+            writeRows(d, at, rows);
+            return;
+        }
+        std::vector<std::uint32_t> gates;
+        for (std::uint32_t g = 0; g < d_.gates.size(); ++g)
+            for (const auto& drive : d_.gates[g].drives)
+                if (drive.instance == at &&
+                    (!d.ports || (drive.port == d.to.name && overlaps(d.to, drive)))) {
+                    gates.push_back(g);
+                    break;
+                }
+        if (!gates.empty()) {
+            for (const auto g : gates)
+                applyGateDelays(d, g);
+            return;
+        }
+        if (d.ports && !d.to.msb) {
+            auto path = d.to.path;
+            path.push_back(d.to.name);
+            Delay whole = d;
+            whole.ports = false;
+            whole.to = {};
+            if (const auto inner = find(instance, path)) {
+                applyDevice(*inner, whole);
+                return;
+            }
+            if (const auto gate = findGate(instance, path)) {
+                applyGateDelays(whole, *gate);
+                return;
+            }
+        }
+        warn(d.at, itemText(d) + ": no module path or gate of " + d_.instances[at].name +
+                       " matches; not annotated");
+    }
+
+    /// On a gate instance only DEVICE without a port applies (section 4).
+    void applyGate(std::uint32_t g, const Item& item) {
+        if (const auto* label = std::get_if<Label>(&item)) {
+            warn(label->at,
+                 "LABEL " + label->name + ": specparams are not annotated (IEEE 1800-2023 32.4.3)");
+            return;
+        }
+        const auto only = gateName(g) + " is a gate; only DEVICE without a port applies to it "
+                                        "(IEEE 1800-2023 Table 32-1); not annotated";
+        if (const auto* check = std::get_if<Check>(&item)) {
+            warn(check->at, checkText(*check) + ": " + only);
+            return;
+        }
+        const auto& d = std::get<Delay>(item);
+        if (d.kind != DelayKind::Device || d.ports) {
+            warn(d.at, itemText(d) + ": " + only);
+            return;
+        }
+        applyGateDelays(d, g);
+    }
+
+    /// A gate's delays from the first three values, fewer expanded by Table
+    /// 28-9 (32.8): one for all three, and with two the turn-off delay the
+    /// smaller. An empty value keeps the delay.
+    std::string gateValues(const Delay& d, std::uint32_t g,
+                           std::array<std::optional<std::uint64_t>, 3>& out) const {
+        const auto current = s_.gateDelays(g);
+        if (!current) return "the gate's delays are not configured";
+        out = *current;
+        const auto instance = d_.gates[g].instance;
+        const auto n = d.values.size();
+        std::array<std::optional<long double>, 3> given{};
+        for (std::size_t k = 0; k < n && k < 3; ++k)
+            given[k] = time(d.values[k].delay, instance);
+        if (n == 1) given[1] = given[2] = given[0];
+        if (n == 2) {
+            const auto rise = given[0], fall = given[1];
+            given[2] = rise && fall ? std::optional(std::min(*rise, *fall)) : std::nullopt;
+        }
+        for (std::size_t k = 0; k < 3; ++k) {
+            const auto add = given[k];
+            if (!add) continue;
+            long double sum = *add;
+            if (d.increment) {
+                const auto kept = out[k];
+                if (!kept) return "a delay of 2^64 ticks or more";
+                sum += static_cast<long double>(*kept);
+            }
+            const auto value = clamp(sum);
+            if (!value) return "a delay of 2^64 ticks or more";
+            out[k] = value;
+        }
+        return {};
+    }
+    void applyGateDelays(const Delay& d, std::uint32_t g) {
+        const auto text = itemText(d) + ": " + gateName(g);
+        const bool limits =
+            std::any_of(d.values.begin(),
+                        d.values.begin() +
+                            static_cast<std::ptrdiff_t>(std::min<std::size_t>(d.values.size(), 3)),
+                        [](const DelayValue& v) { return v.count > 1; });
+        if (limits)
+            warn(d.at, text + ": a gate's delays are inertial; its pulse limits are not "
+                              "annotated (IEEE 1800-2023 28.16)");
+        std::array<std::optional<std::uint64_t>, 3> values{};
+        if (const auto problem = gateValues(d, g, values); !problem.empty()) {
+            warn(d.at, text + ": " + problem + "; not annotated");
+            return;
+        }
+        const auto error = s_.writeGateDelays(g, values);
+        if (error == StrengthError::ResourceLimit) {
+            fail(d.at, "out of memory");
+            return;
+        }
+        if (error != StrengthError::None) {
+            warn(d.at, text + ": the gate refused the values; not annotated");
+            return;
+        }
+        std::string line = std::to_string(d.at.line) + ":" + std::to_string(d.at.column) + ": " +
+                           gateName(g) + ": delays =";
+        for (const auto& value : values)
+            line += value ? " " + std::to_string(*value) : std::string(" past the largest time");
+        r_.log.push_back(std::move(line));
     }
 
     // Timing checks (section 7).

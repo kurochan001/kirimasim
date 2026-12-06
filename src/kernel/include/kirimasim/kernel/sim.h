@@ -747,6 +747,24 @@ public:
     /// driveStrength, which delays it as a continuous assignment's delayed
     /// update is (10.3.3); it cannot also use driveStrengthDelayed.
     StrengthError configureNetDelays(std::span<const NetDelaySpec> delays) noexcept;
+    /// P6 M6 step 3: the gates whose delays tables hold, before the run
+    /// begins. Returns false when a row is malformed or memory runs out.
+    bool configureGateDelays(std::span<const GateDelaySpec> gates) noexcept;
+    std::uint32_t gateCount() const noexcept { return static_cast<std::uint32_t>(gates_.size()); }
+    /// Whether a gate's delayed writes take the delays of its table: it was
+    /// written with a delay, or its table has been written. Before, they
+    /// take effect at once.
+    bool gateDelayed(std::uint32_t gate) const noexcept;
+    /// A gate's rise, fall and turn-off delays as its table holds them, none
+    /// for one past the largest time; nothing for a gate that is not there.
+    std::optional<std::array<std::optional<std::uint64_t>, 3>>
+    gateDelays(std::uint32_t gate) const noexcept;
+    /// Write a gate's delays (none: past the largest time): the changes of
+    /// its inputs after the write take them, and a change already scheduled
+    /// keeps its time (the M6 proposal's basis).
+    StrengthError
+    writeGateDelays(std::uint32_t gate,
+                    const std::array<std::optional<std::uint64_t>, 3>& delays) noexcept;
     /// Bind the timing checks before the run begins (P6 M3). The evaluator
     /// reads the checks' conditions, the hook sees each violation. With
     /// negative timing checks (P6 M6 step 2b), `lines` are the delay lines
@@ -1888,6 +1906,12 @@ private:
     ModulePathEvaluator timingEvaluator_;
     TimingViolationHook timingHook_;
     std::pmr::vector<TimingLine> timingLines_;
+    /// P6 M6 step 3: each gate's table, and whether it has been written.
+    struct GateState {
+        GateDelaySpec spec;
+        bool written = false;
+    };
+    std::pmr::vector<GateState> gates_;
     std::pmr::vector<PathSpan> timingGroups_;           ///< Spans of timingGroupOrder_.
     std::pmr::vector<std::uint32_t> timingGroupOrder_;  ///< The checks of each group, in order.
     NegativeTimingHook negativeTimingHook_;

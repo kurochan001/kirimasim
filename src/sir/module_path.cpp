@@ -65,6 +65,50 @@ std::vector<ModulePathBit> modulePathBits(const ModulePath& path) {
     return bits;
 }
 
+std::vector<VerifyError> verifyGateDelays(const Design& d) {
+    std::vector<VerifyError> errors;
+    std::set<ProcessId> processes;
+    std::set<SlotId> tables;
+    for (std::size_t i = 0; i < d.gateDelays.size(); ++i) {
+        const auto& gate = d.gateDelays[i];
+        const auto bad = [&](const std::string& message) {
+            errors.push_back({"gate-delay !g" + std::to_string(i), message, gate.loc});
+        };
+        if (gate.loc.line == 0 || gate.loc.file >= d.sources.size()) bad("invalid source location");
+        if (gate.primitive.empty()) bad("gate-delay needs its primitive");
+        if (gate.instance.index() >= d.instances.size()) {
+            bad("gate-delay needs an instance");
+            continue;
+        }
+        if (gate.process.index() >= d.processes.size() ||
+            d.processes[gate.process.index()].kind != ProcessKind::Cont ||
+            d.processes[gate.process.index()].instance != gate.instance) {
+            bad("gate-delay process is not a continuous process of its instance");
+            continue;
+        }
+        if (!processes.insert(gate.process).second) bad("process with two gate-delay rows");
+        bool delayed = false;
+        for (const auto& block : d.processes[gate.process.index()].blocks)
+            for (const auto& in : block.instrs)
+                delayed = delayed || in.op == Op::DriveDelay || in.op == Op::StrengthDriveDelay ||
+                          in.op == Op::StrengthEdgeDelay;
+        if (!delayed) bad("gate-delay process has no delayed write");
+        if (gate.table.index() >= d.slots.size() || !tables.insert(gate.table).second) {
+            bad("gate-delay needs a table of its own");
+            continue;
+        }
+        const auto& table = d.slot(gate.table);
+        if (table.kind != SlotKind::Var || table.instance != gate.instance ||
+            table.viewOf != kNone || table.driverOf != kNone || table.subroutine != kNone ||
+            !table.dims.empty() || table.type != u2(3 * kGateDelayBits))
+            bad("gate-delay table is not a two-state variable of its instance of three delays");
+        for (const auto& drive : gate.drives)
+            if (drive.instance.index() >= d.instances.size() || drive.port.empty())
+                bad("gate-delay drives a port that is not named");
+    }
+    return errors;
+}
+
 std::vector<VerifyError> verifyNetDelays(const Design& d) {
     std::vector<VerifyError> errors;
     std::set<SlotId> seen;

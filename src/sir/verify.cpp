@@ -301,6 +301,8 @@ public:
         errors_.insert(errors_.end(), delayErrors.begin(), delayErrors.end());
         const auto checkErrors = verifyTimingChecks(d_);
         errors_.insert(errors_.end(), checkErrors.begin(), checkErrors.end());
+        const auto gateErrors = verifyGateDelays(d_);
+        errors_.insert(errors_.end(), gateErrors.begin(), gateErrors.end());
         checkNames();
         checkConstants();
         for (const auto& pattern : d_.patterns)

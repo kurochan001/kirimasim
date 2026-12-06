@@ -121,8 +121,12 @@ class Cell:
     """The paths of one instance and the state of their rows."""
 
     def __init__(self, name, declarations, precision, global_precision, percent=(100, 100),
-                 checks=()):
+                 checks=(), gates=(), below=None):
         self.name, self.precision, self.global_precision = name, precision, global_precision
+        # DEVICE (step 3): the gates that drive the outputs, and the cells
+        # and gates below by the name a port_instance gives them.
+        self.gates = list(gates)
+        self.below = dict(below or {})
         self.percent = percent
         self.checks = [dict(c, limits=list(c['limits'])) for c in checks]
         self.paths = []
@@ -407,9 +411,133 @@ def apply_check(cell, item, options, timescale):
     return lines, warnings
 
 
+class Gate:
+    """A gate (step 3): its name as the log gives it, its primitive, its
+    rise, fall and turn-off delays in ticks (None past the largest time),
+    its module's precision, and the ports it drives as
+    (cell name, port, msb, lsb)."""
+
+    def __init__(self, name, primitive, delays, precision, global_precision, drives=()):
+        self.name, self.primitive = name, primitive
+        self.delays = list(delays)
+        self.precision, self.global_precision = precision, global_precision
+        self.drives = list(drives)
+
+
+class GateCell:
+    """A cell whose instance is a gate: only DEVICE without a port applies."""
+
+    def __init__(self, gate):
+        self.gate = gate
+        self.name = gate.name
+
+
+def annotate_gate(gate, item, options, timescale):
+    """A gate's delays after a DEVICE item (section 6, Table 28-9 as 32.8
+    gives it): the first three values; one for all three; with two, the
+    turn-off delay the smaller of the two. An empty value keeps its delay."""
+    values = item['values']
+    tick = lambda x: None if x is None else to_ticks(x, timescale, gate.precision,
+                                                     gate.global_precision)
+    given = [tick(options.select(v['delay'])) for v in values[:3]]
+    if len(given) == 1:
+        given = given * 3
+    elif len(given) == 2:
+        given.append(None if None in given else min(given))
+    new = list(gate.delays)
+    for k in range(3):
+        if given[k] is None:
+            continue
+        if item['increment']:
+            if new[k] is None:
+                return 'a delay of 2^64 ticks or more'
+            new[k] = max(0, new[k] + given[k])
+        else:
+            new[k] = max(0, given[k])
+        if new[k] >= 2 ** 64:
+            return 'a delay of 2^64 ticks or more'
+    return new
+
+
+def apply_gate(gate, item, options, timescale):
+    warnings = []
+    if any(v['count'] > 1 for v in item['values'][:3]):
+        warnings.append(f'{item["text"]}: {gate.name}: a gate\'s delays are inertial; its pulse '
+                        'limits are not annotated (IEEE 1800-2023 28.16)')
+    made = annotate_gate(gate, item, options, timescale)
+    if isinstance(made, str):
+        return [], warnings + [f'{item["text"]}: {gate.name}: {made}; not annotated']
+    gate.delays = made
+    text = ' '.join('past the largest time' if d is None else str(d) for d in made)
+    return [f'{gate.name}: delays = {text}'], warnings
+
+
+def apply_device(cell, item, options, timescale):
+    """DEVICE on a module instance (Table 32-1): the rows of its paths to
+    the port, or to every output; else the gates that drive it, or any
+    output; else a port_instance that names a cell or a gate below."""
+    if item.get('path'):
+        inner = cell.below.get(item['path'])
+        if inner is None or isinstance(inner, GateCell):
+            return [], [f'{item["text"]}: no instance {item["path"]} below {cell.name}; '
+                        'not annotated']
+        return apply_device(inner, dict(item, path=None), options, timescale)
+    port, bits = item.get('to'), item.get('to_bits')
+    found = []
+    for path in cell.paths:
+        for row in path['rows']:
+            if port is not None and (path['outputs'][row['output']][0] != port or
+                                     not within(bits, row['destination'])):
+                continue
+            found.append((path, row))
+    if found:
+        updates = []
+        for path, row in found:
+            made = annotate_iopath(cell, row, item, options, timescale)
+            if isinstance(made, str):
+                return [], [f'{item["text"]}: {made}; not annotated']
+            updates.append((path, row, made))
+        lines = []
+        for path, row, (delays, limits) in updates:
+            row['delays'], row['limits'] = delays, limits
+            lines.append(cell.log_line(path, row))
+        return lines, []
+    gates = []
+    for gate in cell.gates:
+        for name, p, msb, lsb in gate.drives:
+            if name != cell.name:
+                continue
+            if port is None or (p == port and (
+                    bits is None or max(min(bits), min(msb, lsb)) <= min(max(bits),
+                                                                         max(msb, lsb)))):
+                gates.append(gate)
+                break
+    if gates:
+        lines, warnings = [], []
+        for gate in gates:
+            l, w = apply_gate(gate, item, options, timescale)
+            lines += l
+            warnings += w
+        return lines, warnings
+    if port is not None and bits is None and port in cell.below:
+        whole = dict(item, to=None, to_bits=None)
+        inner = cell.below[port]
+        if isinstance(inner, GateCell):
+            return apply_gate(inner.gate, whole, options, timescale)
+        return apply_device(inner, whole, options, timescale)
+    return [], [f'{item["text"]}: no module path or gate of {cell.name} matches; not annotated']
+
+
 def apply(cell, item, options, timescale):
     """Annotate one item of a cell; gives (log lines, warnings), each
     without its position."""
+    if isinstance(cell, GateCell):
+        if item['kind'] == 'DEVICE' and item.get('to') is None:
+            return apply_gate(cell.gate, item, options, timescale)
+        return [], [f'{item["text"]}: {cell.name} is a gate; only DEVICE without a port '
+                    'applies to it (IEEE 1800-2023 Table 32-1); not annotated']
+    if item['kind'] == 'DEVICE':
+        return apply_device(cell, item, options, timescale)
     if item['kind'] == 'TIMINGCHECK':
         return apply_check(cell, item, options, timescale)
     if item['kind'] == 'IOPATH' and item.get('edge') not in (None, 'posedge', 'negedge'):

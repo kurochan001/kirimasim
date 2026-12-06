@@ -38,16 +38,28 @@ def main():
     with tempfile.TemporaryDirectory(prefix='sdf ') as tmp:
         root = Path(tmp)
 
-        def run(case, tier):
-            label = f'{case["name"]} ({tier})'
-            work = root / f'{case["name"]} {tier}'
-            work.mkdir()
-            (work / 'top.sv').write_text(case['source'])
+        def simulate(case, tier, work, source):
+            (work / 'top.sv').write_text(source)
             for name, text in case['sdf'].items():
                 (work / name).write_text(text)
             ran = bounded_run.run([exe, '--tier=' + tier, '--cache-dir=' + str(work / 'cache'),
                                    '--top=top', *case['args'], 'top.sv'], cwd=work, timeout=180)
             stderr = [s for s in ran.stderr.splitlines() if not s.startswith('kirimasim: info:')]
+            return ran, stderr
+
+        def run(case, tier):
+            label = f'{case["name"]} ({tier})'
+            work = root / f'{case["name"]} {tier}'
+            work.mkdir()
+            if 'plain' in case:
+                # The same design without the call: its run is the expectation.
+                (work / 'plain').mkdir()
+                ran, stderr = simulate(case, tier, work / 'plain', case['plain'])
+                if ran.returncode != case['plain_exit'] or not (ran.stdout or stderr):
+                    return f'{label}: the design without the call: exit {ran.returncode}, {stderr}'
+                case = dict(case, expected_exit=ran.returncode,
+                            expected_stdout=ran.stdout.splitlines(), expected_stderr=stderr)
+            ran, stderr = simulate(case, tier, work, case['source'])
             problems = []
             if ran.returncode != case['expected_exit']:
                 problems.append(f'exit {ran.returncode}, expected {case["expected_exit"]}')

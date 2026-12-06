@@ -9,7 +9,9 @@
 // conditional path and an ifnone path to it, and the timing checks
 // $setuphold(posedge clk, d) and $nochange(posedge clk &&& en == 0, d),
 // real checks of the same scheduler on delay lines of their terminals, so
-// that negative limits are taken and solved again (P6 M6 step 2b). A crash,
+// that negative limits are taken and solved again (P6 M6 step 2b), and two
+// gates with tables of the same scheduler, the and gate top.u.g1 that drives
+// the port z and an unnamed buf, for DEVICE (step 3). A crash,
 // a report of a sanitizer or a leak is a finding; errors and warnings are
 // not.
 
@@ -20,6 +22,7 @@
 #include <string_view>
 
 #include "kirimasim/kernel/context.h"
+#include "kirimasim/kernel/module_path.h"
 #include "kirimasim/kernel/sdf.h"
 #include "kirimasim/kernel/sdf_annotate.h"
 
@@ -31,7 +34,7 @@ namespace sdf = kernel::sdf;
 /// The design the files are matched with: top, and top.u of the cell
 /// type cs (precision 1 ps, the global precision 1 fs), with the paths
 /// (a => y), if (en == 1'b0) (a => y) and ifnone (a => y), all on row 0,
-/// and checks 0 and 1.
+/// checks 0 and 1, and gates 0 and 1.
 sdf::Design design() {
     sdf::Design d;
     d.precision = -15;
@@ -74,6 +77,16 @@ sdf::Design design() {
     check.referenceCondition = {equal, signal, constant};
     check.referenceConditioned = true;
     d.checks.push_back(check);
+    sdf::DesignGate gate;
+    gate.name = "top.u.g1";
+    gate.primitive = "and";
+    gate.instance = 1;
+    gate.drives.push_back({1, "z", 0, 0});
+    d.gates.push_back(gate);
+    gate.name.clear();
+    gate.primitive = "buf";
+    gate.drives.clear();
+    d.gates.push_back(gate);
     return d;
 }
 
@@ -118,6 +131,13 @@ bool configure(kernel::Context& ctx) {
     checks[0].limits[0] = checks[0].limits[1] = 1000;
     checks[1].kind = kernel::TimingCheckKind::NoChange;
     if (!ctx.scheduler().configureTimingChecks(checks, {}, {}, lines)) return false;
+    // The gates' tables; the second gate is written with a delay.
+    std::array<kernel::GateDelaySpec, 2> gates{};
+    for (auto& gate : gates)
+        gate.table =
+            ctx.store().add(kernel::Domain::Two, 3 * kernel::kGateDelayBits, 1, kernel::Init::Zero);
+    gates[1].delayed = true;
+    if (!ctx.scheduler().configureGateDelays(gates)) return false;
     if (ctx.scheduler().startNegativeTiming().error != kernel::NegativeTimingError::None)
         return false;
     return ctx.scheduler().startStrengthDrivers() == kernel::StrengthError::None;
