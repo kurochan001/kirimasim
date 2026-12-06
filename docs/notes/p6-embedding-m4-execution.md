@@ -85,7 +85,12 @@ The record is [embed-ibex.json](../measurements/2026-12-07/embed-ibex.json), mad
 ### Readings
 
 - **Under Verilator, the boundary costs little.** The library inside Verilator takes about the time of kirimasim's direct run of the same tier: within 0.4 s over 433,198 cycles. The core's buses cross the boundary at each clock edge.
-- **Under kirimasim, about 3 s more.** As the host, kirimasim adds about 3 s, about 7 µs a cycle, whichever tier the host or the library runs. That is 13% over the direct VM run and 34% over the direct native run. Where those seconds go is not confirmed: not profiled yet. The cost does not change with the host's tier, so it is not the testbench's own code; the next place to look is how kirimasim calls the wrapper's imports and settles the model.
+- **Under kirimasim, about 3 s more.** As the host, kirimasim adds about 3 s, about 7 µs a cycle, whichever tier the host or the library runs. That is 13% over the direct VM run and 34% over the direct native run. The cost does not change with the host's tier, and the profile below places it in the host, outside the model.
+- **Where the 3 s go.** Two looks at the run with native code on both sides, made after the record:
+  - **A sample.** macOS's `sample` took 6 s of it. Of the samples of the thread that runs the simulation, 77% are inside the model's call (`kirima_embed_eval`), 2% in the call itself (the host's DPI-C call through libffi), and about 20% in the host's own scheduler and interpreter.
+  - **The host's counts.** `--stats=json` over 10,000 cycles: the host executes 4,855,184 VM instructions, against 476,082 for the whole direct run, about 485 a cycle against 48.
+  - **Why the VM.** W's process calls the library's imports, and CODEGEN_SPEC ("DPI-C calls and observation") keeps a process that calls an import on the VM in both tiers. So W runs on the VM even when the host is native, and builds its 40 or so arguments and its 20 output tests each time it wakes.
+  - **What would help.** The cost of a VM process that calls DPI-C, or a native tier that calls imports, would lower it for every design that calls DPI-C; neither is part of M4. Under Verilator, W is compiled, which matches its small cost there.
 - **The same results.** Each kirimasim arm wrote the same standard output in every run. Verilator's programs differ from run to run only in their closing report of time and memory.
 - **The builds.** Timed once each:
   - `lib-create`: 1.1 s with the VM inside, 3.1 s with native code inside, for libraries of 8.0 MB and 8.9 MB;
