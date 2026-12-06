@@ -154,9 +154,21 @@ public:
     /// Drive an externally supplied input, then settle with advanceTo(time()).
     bool drive(sir::SlotId id, std::span<const std::uint64_t> words, std::uint32_t element = 0);
     bool read(sir::SlotId id, std::span<std::uint64_t> words, std::uint32_t element = 0) const;
+    /// The words of one element of an integral slot for drive and read; 0
+    /// for a slot that is not integral.
+    [[nodiscard]] std::size_t words(sir::SlotId id) const;
     [[nodiscard]] std::uint64_t time() const;
     /// Inclusive. False if the model ended or the requested time is in the past.
     bool advanceTo(std::uint64_t ticks);
+    /// A model embedded in another simulator (SCHEDULER_SPEC.md, "Approved
+    /// embedded time slot"): enter(t) opens the time slot at the host's time
+    /// t, closing an earlier one, and settle() runs it until nothing is left.
+    /// `firstNba`, if set, is called before the first NBA region of that
+    /// settle. A model that is entered is not advanced with advanceTo; its
+    /// open slot is closed by the next enter or by finish. False if the model
+    /// ended or t is in the past.
+    bool enter(std::uint64_t ticks);
+    bool settle(kernel::SafePointHook firstNba = {});
     /// Stop at the current timestamp and run final procedures exactly once.
     RunResult finish();
     [[nodiscard]] const RunResult& result() const;

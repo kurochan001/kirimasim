@@ -1053,6 +1053,17 @@ public:
     /// drive inputs and settle the same time again. Future events and observers
     /// remain live until run() or an explicit end.
     bool runThrough(std::uint64_t until);
+    /// An embedded model's call at the host's time (SCHEDULER_SPEC.md,
+    /// "Approved embedded time slot"): closes the open slot if `at` is
+    /// later, runs the model's own slots before `at`, and opens the slot at
+    /// `at` unless it is open. False if the run ended or `at` is in the past.
+    bool enterEmbedded(std::uint64_t at);
+    /// Settles the open slot; `firstNba`, if set, is called before the first
+    /// move of the NBA region into Active in this settle.
+    bool settleEmbedded(SafePointHook firstNba);
+    /// Closes the open slot of an embedded model, if any.
+    void closeEmbedded();
+    [[nodiscard]] bool embeddedOpen() const noexcept { return embeddedOpen_; }
     /// Release pending callbacks and captured values before their host is destroyed.
     void abandon() noexcept;
     /// After run(): runs the final procedures once each, in the order
@@ -2021,6 +2032,8 @@ private:
     bool postponed_ = false;      ///< The Postponed region is running (2.2).
     bool preActiveDone_ = false;  ///< The Pre-Active region of the time slot has run.
     bool slotBegun_ = false;      ///< runSlot has begun at the current time.
+    bool embeddedOpen_ = false;   ///< An embedded model's slot is open.
+    SafePointHook firstNba_;      ///< Armed during an embedded settle.
     bool overflow_ = false;       ///< A delay went past the largest time (8).
     std::string endNote_;
     bool memoryRanOut_ = false;            ///< outOfMemory() ended the run.
@@ -2139,8 +2152,13 @@ private:
     /// Scratch marks of the deep checks, kept to reuse their storage.
     std::vector<std::uint8_t> deepReleased_, deepAhead_;
     void runSlot();
+    void openSlot();
+    void settleSlot();
+    void closeSlot();
+    void runIfOccupied(Region r);
     void runRegion(Region r);
     bool anyEvents(Region first, Region last) const;
+    [[nodiscard]] std::optional<Region> firstOccupied(Region first, Region last) const;
     bool moveFirst(Region first, Region last, Region to);
     void execute(const Event& e);
     void runPostponed(ProcessId p, const FileTargets* to = nullptr);

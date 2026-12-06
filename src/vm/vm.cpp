@@ -742,6 +742,14 @@ public:
 
     bool initialized() const { return initialized_; }
 
+    /// The words of one element of an integral slot in kernel order, or 0.
+    std::size_t integralWords(sir::SlotId slot) const {
+        if (!initialized_ || slot.index() >= kernelSlots_.size() ||
+            !sir::isIntegral(d_.slot(slot).type))
+            return 0;
+        return store_.layout(kernelSlot(slot)).elemWords;
+    }
+
     std::optional<kernel::SlotId> integralSlot(sir::SlotId slot, std::uint32_t element,
                                                std::size_t words) const {
         if (!initialized_ || slot.index() >= kernelSlots_.size() ||
@@ -12081,6 +12089,7 @@ struct Model::Impl {
 
     RunResult close() {
         auto& scheduler = context->scheduler();
+        scheduler.closeEmbedded();
         if (!scheduler.ending()) scheduler.requestEnd(kernel::EndReason::Quiescent, 0);
         scheduler.run();
         closed = true;
@@ -12133,9 +12142,32 @@ bool Model::read(sir::SlotId slot, std::span<std::uint64_t> words, std::uint32_t
     std::copy_n(impl_->context->store().element(*id, elem), words.size(), words.begin());
     return true;
 }
+std::size_t Model::words(sir::SlotId slot) const { return impl_->vm.integralWords(slot); }
 std::uint64_t Model::time() const { return impl_->context->scheduler().time(); }
-bool Model::advanceTo(std::uint64_t ticks) {
+bool Model::enter(std::uint64_t ticks) {
     if (impl_->closed || ticks < time()) return false;
+    auto& scheduler = impl_->context->scheduler();
+    impl_->result = guardedRun([&]() -> RunResult {
+        impl_->context->stack() = kernel::StackRange::ofThisThread();
+        if (!scheduler.enterEmbedded(ticks)) return impl_->close();
+        return {};
+    });
+    if (impl_->result.reason != kernel::EndReason::Quiescent) impl_->closed = true;
+    return !impl_->closed;
+}
+bool Model::settle(kernel::SafePointHook firstNba) {
+    if (impl_->closed) return false;
+    auto& scheduler = impl_->context->scheduler();
+    impl_->result = guardedRun([&]() -> RunResult {
+        impl_->context->stack() = kernel::StackRange::ofThisThread();
+        if (!scheduler.settleEmbedded(firstNba)) return impl_->close();
+        return {};
+    });
+    if (impl_->result.reason != kernel::EndReason::Quiescent) impl_->closed = true;
+    return !impl_->closed;
+}
+bool Model::advanceTo(std::uint64_t ticks) {
+    if (impl_->closed || ticks < time() || impl_->context->scheduler().embeddedOpen()) return false;
     auto& scheduler = impl_->context->scheduler();
     impl_->result = guardedRun([&]() -> RunResult {
         impl_->context->stack() = kernel::StackRange::ofThisThread();

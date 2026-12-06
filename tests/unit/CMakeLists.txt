@@ -166,3 +166,7 @@ add_executable(kirimasim_coverage_kernel_tests coverage_kernel_test.cpp)
 target_link_libraries(kirimasim_coverage_kernel_tests PRIVATE kirimasim_kernel GTest::gtest_main)
 gtest_discover_tests(kirimasim_coverage_kernel_tests)
 target_sources(kirimasim_unit_tests PRIVATE charge_network_test.cpp)
+
+add_executable(kirimasim_embed_core_tests embed_core_test.cpp)
+target_link_libraries(kirimasim_embed_core_tests PRIVATE kirimasim_front kirimasim_embed GTest::gtest_main)
+gtest_discover_tests(kirimasim_embed_core_tests)

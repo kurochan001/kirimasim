@@ -1701,6 +1701,49 @@ bool Scheduler::runThrough(std::uint64_t until) {
     return !ending_;
 }
 
+// --- An embedded model's time slot (SCHEDULER_SPEC.md, "Approved embedded
+// time slot"; LIB_EXPORT_SPEC.md 4) ------------------------------------------
+
+bool Scheduler::enterEmbedded(std::uint64_t at) {
+    if (ending_ || at < time_) return false;
+    clockingSealed_ = true;
+    begin();
+    if (embeddedOpen_) {
+        if (at == time_) return true;
+        embeddedOpen_ = false;
+        closeSlot();
+        if (ending_) return false;
+    }
+    // The model's own time slots before the host's time run whole; a design
+    // that LIB_EXPORT_SPEC.md 2 accepts has none after time 0.
+    while (time_ < at) {
+        if (anyEvents(Region::Preponed, Region::Postponed)) {
+            runSlot();
+        } else {
+            if (!advance(&at)) return false;
+            if (time_ < at) runSlot();
+        }
+        if (ending_) return false;
+    }
+    openSlot();
+    embeddedOpen_ = true;
+    return !ending_;
+}
+
+bool Scheduler::settleEmbedded(SafePointHook firstNba) {
+    if (!embeddedOpen_ || ending_) return false;
+    firstNba_ = firstNba;
+    settleSlot();
+    firstNba_ = {};
+    return !ending_;
+}
+
+void Scheduler::closeEmbedded() {
+    if (!embeddedOpen_) return;
+    embeddedOpen_ = false;
+    closeSlot();
+}
+
 EndReason Scheduler::run() {
     dispatchThrough(nullptr);
     cancelNbaEvents();
@@ -1805,11 +1848,17 @@ bool Scheduler::anyEvents(Region first, Region last) const {
     return (occupiedRegions_ & range) != 0;
 }
 
-bool Scheduler::moveFirst(Region first, Region last, Region to) {
+std::optional<Region> Scheduler::firstOccupied(Region first, Region last) const {
     const auto range = (regionBit(last) << 1) - regionBit(first);
     const auto available = occupiedRegions_ & range;
-    if (available == 0) return false;
-    const auto from = static_cast<Region>(std::countr_zero(available));
+    if (available == 0) return {};
+    return static_cast<Region>(std::countr_zero(available));
+}
+
+bool Scheduler::moveFirst(Region first, Region last, Region to) {
+    const auto found = firstOccupied(first, last);
+    if (!found) return false;
+    const auto from = *found;
     auto& q = regions_[static_cast<int>(from)];
     auto& dst = regions_[static_cast<int>(to)];
     if (dst.empty()) {
@@ -1834,20 +1883,32 @@ bool Scheduler::moveFirst(Region first, Region last, Region to) {
     return true;
 }
 
+// A time slot runs in three parts (SCHEDULER_SPEC.md, "Approved embedded
+// time slot"): a direct run calls them in a row; an embedded model opens a
+// slot once, settles it at each call of its host, and closes it once.
 void Scheduler::runSlot() {
+    openSlot();
+    settleSlot();
+    closeSlot();
+}
+
+void Scheduler::runIfOccupied(Region region) {
+    if ((occupiedRegions_ & regionBit(region)) != 0 || safePoint_.fn != nullptr) runRegion(region);
+}
+
+void Scheduler::openSlot() {
     slotBegun_ = true;
     if (!clocking_.empty()) sampleClocking();
     if (!sampled_.empty()) sampleInputs();
     counters_.increment(cTimeSlots_);
     movesThisSlot_ = 0;
     eventsThisSlot_ = 0;
-    const auto runIfOccupied = [this](Region region) {
-        if ((occupiedRegions_ & regionBit(region)) != 0 || safePoint_.fn != nullptr)
-            runRegion(region);
-    };
     runIfOccupied(Region::Preponed);
     runIfOccupied(Region::PreActive);
     preActiveDone_ = true;
+}
+
+void Scheduler::settleSlot() {
     // A pending report counts as an event of the Observed region (15.3), and
     // a recorded change of a timing check's terminal as one of the
     // Pre-Postponed region (UNSPECIFIED_BEHAVIOR.md O8).
@@ -1861,6 +1922,13 @@ void Scheduler::runSlot() {
             if (pendingProcesses_ != 0 && !anyEvents(Region::Inactive, Region::PreObserved)) {
                 confirmReports();
                 continue;
+            }
+            // An embedded model reads its outputs before its first NBA
+            // region of a call (LIB_EXPORT_SPEC.md 4, rule 4).
+            if (firstNba_.fn != nullptr &&
+                firstOccupied(Region::Inactive, Region::PostObserved) == Region::Nba) {
+                const auto hook = std::exchange(firstNba_, SafePointHook{});
+                hook.fn(hook.frame);
             }
             moveFirst(Region::Inactive, Region::PostObserved, Region::Active);
         }
@@ -1879,6 +1947,9 @@ void Scheduler::runSlot() {
             runIfOccupied(Region::PrePostponed);
         }
     }
+}
+
+void Scheduler::closeSlot() {
     if (!ending_) {
         // The final assertions, then the file monitors in the order made
         // and the monitor, then the strobes (SCHEDULER_SPEC.md 15.2,
