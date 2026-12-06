@@ -1,5 +1,5 @@
-/* Copyright (c) 2026 The kirimasim Authors */
-/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+// Copyright (c) 2026 The kirimasim Authors
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #ifndef KIRIMASIM_EMBED_ENTRY_ABI_H
 #define KIRIMASIM_EMBED_ENTRY_ABI_H
 
