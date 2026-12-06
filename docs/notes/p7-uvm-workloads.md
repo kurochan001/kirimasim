@@ -15,7 +15,7 @@ Date: 2026-12-07. [Decision 16 of P5](p5-exit.md#decisions) chose three AVIPs of
 | AVIP | Result |
 | --- | --- |
 | `apb_avip`, `i3c_avip` | Both base tests call `uvm_test_done.set_drain_time`. uvm-core 2020.3.1 keeps the class `uvm_test_done_objection` but declares no `uvm_test_done`, so the name is undeclared with this library on any tool; slang reports it. They need a UVM 1.2 library, or an edit of their sources, which this project does not make (question 1) |
-| `spi_avip` | Needs `--compat=all`: two `$sformatf` calls end with an empty argument after the last one the format uses, which slang reports as too many arguments. Which profile of `--compat` is the smallest that accepts it is not confirmed. Three constructs then stopped compilation as unsupported, and are now implemented (below). `SpiBaseTest` runs to its end at 100 ns with code 0 and one `UVM_ERROR` of the AVIP's scoreboard, which saw no transfer to compare; the base test starts no sequence, and whether the AVIP reports the same on other tools is not confirmed. `SpiSimpleFd8BitsTest` ends with `UVM_FATAL` "Randomization failed" at 110 ns (question 2) |
+| `spi_avip` | Needs `--compat=vcs` (or `all`): two `$sformatf` calls end with an empty argument after the last one the format uses, which slang reports as too many arguments under the default profile. Three constructs then stopped compilation as unsupported, and are now implemented (below). `SpiBaseTest` runs to its end at 100 ns with code 0 and one `UVM_ERROR` of the AVIP's scoreboard, which saw no transfer to compare; the base test starts no sequence, and whether the AVIP reports the same on other tools is not confirmed. `SpiSimpleFd8BitsTest` ends with `UVM_FATAL` "Randomization failed" at 110 ns (question 2) |
 
 The three constructs of `spi_avip`, each fixed at the one place its rule names, with a matrix:
 
@@ -32,7 +32,6 @@ The three constructs of `spi_avip`, each fixed at the one place its rule names, 
 
 ## Not confirmed
 
-- The smallest `--compat` profile that `spi_avip` needs.
 - Whether `SpiBaseTest`'s `UVM_ERROR` is what the AVIP reports on other tools.
 - The other tests of `spi_avip`, after question 2.
 - The licence and source of a UVM 1.2 library.
