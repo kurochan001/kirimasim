@@ -80,7 +80,7 @@
     ]
   },
   "human_checks": {
-    "scheduled_from": "P6",
+    "scheduled_from": "P7",
     "total": 145,
     "done": 0,
     "by_milestone": {
