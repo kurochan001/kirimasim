@@ -563,7 +563,7 @@ private:
                 const bool shape =
                     (isIntegral(m.type) && m.type.width != 0) || m.type.kind == TypeKind::Real ||
                     m.type.kind == TypeKind::ShortReal || m.type.kind == TypeKind::String ||
-                    m.type.kind == TypeKind::Event;
+                    m.type.kind == TypeKind::Event || isClass(m.type);
                 if (!shape || m.name.empty() || !members.insert(m.name).second ||
                     m.slots.size() != iface.instances.size()) {
                     error("virtual interface", "invalid member shape");

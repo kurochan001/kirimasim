@@ -80,7 +80,8 @@ Lowerer::Place Lowerer::interfaceMember(const ast::MemberAccessExpression& membe
     if (target == nullptr ||
         (target->kind != ast::SymbolKind::Variable && target->kind != ast::SymbolKind::Net &&
          !clockvar) ||
-        !(type.isIntegral() || type.isFloating() || type.isString() || type.isEvent()))
+        !(type.isIntegral() || type.isFloating() || type.isString() || type.isEvent() ||
+          type.isClass()))
         unsupported(sl, "virtual interface member of this type");
     const std::string_view block = clockvar ? target->getParentScope()->asSymbol().name : "";
     const std::string name =
@@ -107,8 +108,10 @@ Lowerer::Place Lowerer::interfaceMember(const ast::MemberAccessExpression& membe
     Place p;
     p.kind = Place::Kind::Ref;
     p.home = Place::Home::Ref;
-    p.frame = newFrameVar(sir::refType());
     p.type = typeOf(type, sl);
+    // A class handle's reference names its class, as referencePlace makes it.
+    p.frame = newFrameVar(sir::isClass(p.type) ? sir::classRefType(p.type.object, !writable)
+                                               : sir::refType());
     p.virtualMember = true;
     p.virtualHandle = receiver;
     frameVar(p.frame).target = p.type;
