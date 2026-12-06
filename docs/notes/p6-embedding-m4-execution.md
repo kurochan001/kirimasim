@@ -9,7 +9,7 @@ Date: 2026-12-07. This note records the implementation of the [approved M4 propo
 | Step | Commits | What runs |
 | --- | --- | --- |
 | 1. Proposals 1 to 5 | The commit of this note | Each instance dumps to a file of its own, with the scopes around its top, the date and the version in its header, and `lib-create`'s `--wave` options; a model that ends itself writes out its dump (WAVEFORM 8) |
-| 2. The waveform matrix | — | Not started |
+| 2. The waveform matrix | The commit that adds `run_wave_matrix.py` | `embed/wave_matrix`: 72 files, each the same as the direct run's dump of its instance, under both tiers of kirimasim and Verilator 5.054 on macOS (2026-12-07); CI runs it without Verilator |
 | 3. 6b's reserved name | The commit of this note | LIB_EXPORT_SPEC 1 reserves `<dir>/<name>.kdb`. `cli/lib_create` already checks that the output directory holds exactly the four products, so a file written there fails it |
 | 4. The Ibex record | — | Not started |
 
@@ -29,4 +29,34 @@ Date: 2026-12-07. This note records the implementation of the [approved M4 propo
   - The binding's tests cover the round trip of the new records with any bytes, and their order.
   - The core's tests make two instances of one library, check their files, their scopes and their dates, and check the file of a model that stops itself before the host's end.
   - Without the flush, the last of these fails: the dump is still in the stream's buffer when the call returns.
+
+## Step 2: the waveform matrix
+
+### What it runs
+
+`tests/embed/run_wave_matrix.py` runs one design as two instances of one testbench H. The instances are `tb.u1` and an escaped instance in a generate block, `tb.g[0].\u.2 `. Each runs once directly with the design's sources, and once as a library under W.
+
+- **The design.** A sub-instance, a named block, an `int`, a `real`, a net, and a variable that changes twice in one time slot.
+- **The modes.**
+  - the design's own `$dumpfile` and `$dumpvars`;
+  - `lib-create --wave=w.vcd`, and `--wave=w.fst`;
+  - `--wave-glitches`, and `--wave-scope=*.leaf`;
+  - a model that stops itself with `$stop`.
+- **The hosts.** Each mode runs with both tiers inside the library, under both tiers of kirimasim and, where CMake finds it, under Verilator 5.054.
+
+Each file of the model is compared with the file of a direct run that dumps only its instance (`--wave-scope`), with three things set aside:
+
+- `$date` and `$version`;
+- the scopes above the instance, which the model writes as modules named by W's name;
+- FST files, which are read through the test decoder.
+
+H ends in a time slot of its own, after its last change has reached both models (M8).
+
+### Readings
+
+- **Verilator's `%m`.** Verilator 5.054 writes the escaped instance as `tb.g[0].u.2`, without its backslash and its space. W passes that name, so the file is `w.tb.g[0].u.2.vcd`, and the scopes around the top are `tb`, `g[0]`, `u` and `2`. This follows the rule, which takes the name as the host's `%m` writes it; WAVEFORM 8 now says so. M's other names on Verilator follow the same `%m` (rule 8).
+- **The other instance's last time slot.** When the model in `tb.u1` stops, W ends H in that time slot. W of the other instance may not have passed it that time slot's clock edge, so its file can lack the last time that the direct run's has (M8). The matrix therefore stops only `tb.u1`, and accepts the other file when it is the direct run's up to the end of a time slot.
+- **The flush on Verilator.** On Verilator, `$stop` and `$fatal` end without final procedures. The file of the model that stopped ends with the last time slot before the stop, as WAVEFORM 8 says. A run without the flush of step 1 left the same file on 2026-12-07: Verilator's program writes C's streams out when it ends, so this matrix cannot see the flush. The unit test of step 1 sees it, by reading the file before the host ends.
+- **`lib-create` writes no dump.** The matrix also checks that `lib-create` with the waveform options writes no dump and no database into its output directory.
+- **Time.** About 13 seconds on the maintainer's Mac with 6 jobs.
 

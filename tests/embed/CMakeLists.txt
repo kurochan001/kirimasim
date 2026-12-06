@@ -38,3 +38,13 @@ add_test(NAME embed/wrapper_matrix_verilator
         --verilator=${KIRIMASIM_VERILATOR})
 set_tests_properties(embed/wrapper_matrix_verilator PROPERTIES
     LABELS Cli SKIP_RETURN_CODE 77 TIMEOUT 1800)
+
+# The waveform matrix of M4 (WAVEFORM.md 8): the files of two instances of a
+# library against direct runs that dump each instance, under both tiers of
+# kirimasim and, where CMake finds it, Verilator.
+add_test(NAME embed/wave_matrix
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_wave_matrix.py
+        --kirimasim $<TARGET_FILE:kirimasim>
+        --fst-decoder $<TARGET_FILE:kirimasim_fst_dependency>
+        --verilator=${KIRIMASIM_VERILATOR})
+set_tests_properties(embed/wave_matrix PROPERTIES LABELS Cli TIMEOUT 1200)
