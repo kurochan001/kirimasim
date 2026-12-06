@@ -11,7 +11,7 @@ driver forms.
 
 **Revision (2026-11-26):** P3–P7 roadmap update; DPI library export moves to P6 ([roadmap revision](../notes/p3-p7-roadmap-revision.md)).
 
-Priority: P7 (moved from P6 on 2026-12-06, when P6 was judged complete). Status: **approved (2026-12-06)**, as proposal A of [P6 embedding M0](../notes/p6-embedding-m0.md), which gives the evidence behind it. Not implemented yet: M1 and M2 of the [embedding plan](../notes/p6-embedding-plan.md) implement it.
+Priority: P7 (moved from P6 on 2026-12-06, when P6 was judged complete). Status: **approved (2026-12-06)**, as proposal A of [P6 embedding M0](../notes/p6-embedding-m0.md), which gives the evidence behind it. Sections 2 and 3 amended, and M13 added to section 6, on 2026-12-07 ([M2 proposal](../notes/p6-embedding-m2-proposal.md) proposals 2 and 3). Implemented in part: M1 of the [embedding plan](../notes/p6-embedding-plan.md) implements sections 1, 2, 4 and 5, and M2 section 3; the tests of section 7 come with M2 and M3.
 
 In this document, H is the host simulator, W an instance of the wrapper, M the model that W owns, and t H's present time.
 
@@ -27,16 +27,17 @@ In this document, H is the host simulator, W an instance of the wrapper, M the m
 - **Ports:** the top's ports are `input` and `output` ports of integral types: scalars, packed vectors, packed structures and packed arrays (passed as their bits), signed or not, of any width. `inout` and `ref` ports, interface ports, unpacked arrays, `real`, `string` and other types are errors at `lib-create`.
 - **Time:** the design must never schedule an event at a later time than the present. A delay control, a delay of a continuous assignment, a gate, a net or a module path, a timing check, and a wait on time are errors at `lib-create`; a constant `#0` is accepted, as it does not leave the time slot. A time that the model reaches only from a value known at run time (`#d` with `d` a variable) is an error too.
 - **Foreign calls:** DPI-C imports and exports and VPI inside the design are errors at `lib-create` in P7.
-- **Parameters:** the top's parameters keep the values that elaboration gives them (kirimasim has no option to override them). The wrapper declares the same parameters with those values, and an elaboration-time check refuses any other value that H gives.
+- **Parameters:** the top's parameters keep the values that elaboration gives them (kirimasim has no option to override them). The wrapper declares the top's value parameters of integral, real and string types, not the local ones, with those values, and an elaboration-time check refuses any other value that H gives them; for a parameter whose type comes from its value (IEEE 1800-2023 6.20.2), it also refuses a value of another width, signedness or type, which would give the top another type. The wrapper does not declare type parameters and value parameters of other types, which it cannot write as literals, so H cannot set them (amended 2026-12-07).
 - **Everything else** that kirimasim runs directly is accepted, at the same level of support as a direct run, and nothing is dropped in silence.
 
 ## 3. The wrapper
 
-`lib-create` writes `<name>.sv`, a module named like the top, with its ports in the same order and of the same types (`logic` for a four-state library, `bit` for a two-state one, with `--state=2`). Its `timeunit` and `timeprecision` are the model's global precision, so that `$time` in W is H's time in the model's ticks. Its body, generated for each design:
+`lib-create` writes `<name>.sv`, a module named like the top, with its ports in the same order and of the same widths and signedness, as packed vectors or scalars of `logic` for a four-state type and `bit` for a two-state one (`bit` for every port of a two-state library, with `--state=2`), since the top's own types may not exist in H's design. Its names are the top's, escaped where they must be (5.6.1). When the top has a time unit, its own or one from a `` `timescale `` or `--timescale`, W's `timeunit` and `timeprecision` are the model's global precision, so that `$time` in W is H's time in the model's ticks; when the top has none, W declares none, and joins H's design exactly when the top would in a direct run (3.14.2.3). Its body, generated for each design (amended 2026-12-07, [M2 proposal](../notes/p6-embedding-m2-proposal.md)):
 
+- the elaboration-time checks of its parameters (section 2);
 - the DPI-C imports of the entries of section 5;
-- a `chandle` for M and a `bit` that its `initial` block sets to 1 at time 0;
-- one `always` process sensitive to that bit and to every input port, which creates M on its first run, then makes one call (rule 2) and applies what it returns (rule 4). Only this process calls M during the run, so M is never called by two processes, even on a host that runs processes on several threads;
+- a `chandle` for M;
+- one process, which creates M and makes its first call when it starts at time 0, then makes one call (rule 2) each time an input port changes, and applies what each call returns (rule 4); with no input port, it makes only the first call. It waits for no variable that an `initial` block sets, as no order is implied between `initial` and `always` procedures (9.2). Only this process calls M during the run, so M is never called by two processes, even on a host that runs processes on several threads;
 - a `final` block that ends M (rule 10).
 
 ## 4. Calling rules
@@ -69,13 +70,14 @@ No other symbol of the library is visible (RUNTIME_ABI 7). No C++ type and no ex
 
 ## 6. Limits at the boundary
 
-What may differ from a direct run of H's design with the top in place of W, all listed in UNSPECIFIED_BEHAVIOR (M8 to M12):
+What may differ from a direct run of H's design with the top in place of W, all listed in UNSPECIFIED_BEHAVIOR (M8 to M13):
 
 - The order of events within a time slot across the boundary, beyond what rule 4 keeps (M8).
 - A combinational loop through the boundary converges, if it does, by repeated calls, and H's own limits apply to it (M9).
 - The order of M's Postponed output among H's output (M10).
 - Only values cross: an output reaches H as a variable's value, with strong strength, and the strengths of M's port nets do not cross (M11).
 - On a two-state host, or with a two-state library, `x` and `z` become 0 as DPI-C converts them (M12).
+- H sees W's ports as vectors and scalars of the top's widths: a hierarchical reference from H to a member of a structure port or an element of an array port does not resolve; and H cannot set the parameters that W does not declare (section 2) (M13).
 
 ## 7. Tests
 

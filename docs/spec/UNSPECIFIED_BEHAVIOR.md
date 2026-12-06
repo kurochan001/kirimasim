@@ -328,6 +328,7 @@ The same seed gives the same result, across versions too. Only `$random` and `$d
 | M10 | An embedded model's Postponed region of a time runs when the host's time passes it, so its lines may come after the host's lines of a later time | — | 4.4.2.9, 21.2 | P6 | approved 2026-12-06 (LIB_EXPORT_SPEC; P6 embedding M0); not implemented yet |
 | M11 | Only values cross the ports of an embedded model; its outputs are strong | — | 28.11 | P6 | approved 2026-12-06 (LIB_EXPORT_SPEC; P6 embedding M0); not implemented yet |
 | M12 | On a two-state host or with a two-state library, `x` and `z` at the ports become 0 | — | H.7, H.8 | P6 | approved 2026-12-06 (LIB_EXPORT_SPEC; P6 embedding M0); not implemented yet |
+| M13 | An embedded model's wrapper repeats the top's ports as packed vectors or scalars of their widths and signedness, so a hierarchical reference from the host to a member of a structure port or an element of an array port does not resolve; it declares only the top's value parameters of integral, real and string types, so the host cannot set the others | — | 6.20.2, 23.6 | P7 | approved 2026-12-07 (LIB_EXPORT_SPEC; P6 embedding M2 proposal 2); implemented with M2 step 1 |
 
 ### 6.14 N: hierarchy and connections
 
