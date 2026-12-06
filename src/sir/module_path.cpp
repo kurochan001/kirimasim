@@ -137,6 +137,42 @@ std::vector<VerifyError> verifyLoadPoints(const Design& d) {
         const auto found = nodes.find({r.slot, r.lsb});
         return found == nodes.end() ? UINT32_MAX : found->second;
     };
+    // P6 M8 step 2: the nodes that identity edges join to a root, at any
+    // distance, are one net with it; whether only identity edges meet them
+    // and all are of wire or tri nets. A component is no net: it holds
+    // every bit of a vector.
+    struct Joined {
+        std::vector<std::uint8_t> nodes;
+        bool alone = true;
+    };
+    std::map<std::uint32_t, Joined> joinedTo;
+    const auto joined = [&](std::uint32_t root) -> const Joined& {
+        if (const auto found = joinedTo.find(root); found != joinedTo.end()) return found->second;
+        Joined made{std::vector<std::uint8_t>(d.strengthNodes.size(), 0), true};
+        if (root >= d.strengthNodes.size()) {
+            made.alone = false;
+            return joinedTo.emplace(root, std::move(made)).first->second;
+        }
+        made.nodes[root] = 1;
+        for (bool grew = true; grew;) {
+            grew = false;
+            for (const auto& edge : d.strengthEdges)
+                if (edge.first < made.nodes.size() && edge.second < made.nodes.size() &&
+                    made.nodes[edge.first] != made.nodes[edge.second]) {
+                    made.nodes[edge.first] = made.nodes[edge.second] = 1;
+                    grew = true;
+                }
+        }
+        for (std::uint32_t n = 0; n < d.strengthNodes.size(); ++n)
+            made.alone =
+                made.alone && (made.nodes[n] == 0 || d.strengthNodes[n].kind == SlotKind::Wire ||
+                               d.strengthNodes[n].kind == SlotKind::Tri);
+        for (const auto& edge : d.strengthEdges)
+            made.alone =
+                made.alone && (edge.first >= made.nodes.size() || made.nodes[edge.first] == 0 ||
+                               edge.kind == StrengthEdgeKind::Identity);
+        return joinedTo.emplace(root, std::move(made)).first->second;
+    };
     std::set<StrengthOriginId> origins;
     // The rows of each load bit, and the drivers they publish.
     std::map<std::pair<SlotId, std::uint32_t>, std::vector<std::size_t>> rowsOf;
@@ -186,15 +222,12 @@ std::vector<VerifyError> verifyLoadPoints(const Design& d) {
         auto& seen = published[{point.load.slot, point.load.lsb}];
         // P6 M8 step 2: the drivers of the bit, or of the bits that identity
         // edges join to it (one net).
-        const auto root = nodeOf(net.bit);
-        const auto component = [&](std::uint32_t n) {
-            return n < d.strengthNodes.size() ? d.strengthNodes[n].component : UINT32_MAX;
-        };
+        const auto& one = joined(nodeOf(net.bit));
+        const auto on = [&](std::uint32_t n) { return n < one.nodes.size() && one.nodes[n] != 0; };
         for (const auto driver : point.drivers)
             if (driver.index() >= d.strengthOrigins.size() ||
                 d.strengthOrigins[driver.index()].kind == StrengthOriginKind::Load ||
-                component(d.strengthOrigins[driver.index()].node) != component(root) ||
-                component(root) == UINT32_MAX || !seen.insert(driver).second)
+                !on(d.strengthOrigins[driver.index()].node) || !seen.insert(driver).second)
                 bad("load-point driver is not a driver of its net's bit of its own");
         if (point.parent != kNoLoadPoint &&
             (point.parent >= i || d.loadPoints[point.parent].net != point.net ||
@@ -223,22 +256,8 @@ std::vector<VerifyError> verifyLoadPoints(const Design& d) {
         const auto sourceCount =
             first.net < d.interconnectNets.size() ? d.interconnectNets[first.net].sources : 0;
         apart = apart && (whole || sourceCount >= 2 || (sourceCount == 1 && rows.size() >= 2));
-        bool alone = true;
-        if (!whole && first.net < d.interconnectNets.size()) {
-            const auto root = nodeOf(d.interconnectNets[first.net].bit);
-            if (root >= d.strengthNodes.size()) {
-                alone = false;
-            } else {
-                const auto component = d.strengthNodes[root].component;
-                for (const auto& node : d.strengthNodes)
-                    alone = alone && (node.component != component || node.kind == SlotKind::Wire ||
-                                      node.kind == SlotKind::Tri);
-                for (const auto& edge : d.strengthEdges)
-                    alone = alone && (edge.first >= d.strengthNodes.size() ||
-                                      d.strengthNodes[edge.first].component != component ||
-                                      edge.kind == StrengthEdgeKind::Identity);
-            }
-        }
+        const bool alone = whole || (first.net < d.interconnectNets.size() &&
+                                     joined(nodeOf(d.interconnectNets[first.net].bit)).alone);
         if ((whole && rows.size() != 1) || !apart || !alone)
             errors.push_back({"load-point !l" + std::to_string(rows.front()),
                               "bit with rows that are not its whole net or its sources apart",

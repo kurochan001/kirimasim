@@ -55,7 +55,7 @@
 
 - **どのポートが負荷点か：** `Lowerer::mergePorts`（`src/front/lower.cpp`）の 1 つの判定 `loadPoint` で、ネットの全体にも定数の選択にも同じく使います。続いて `Lowerer::connectPartialNetPorts`（`src/front/lower_net_ports.cpp`）が選択のビットを組にし（`staticNetBits`）、`Lowerer::makeLoadPoints` がネットの全体と同じく行を作ります。
 - **ビットのネットの名前：** `Lowerer::finishLoadPoints` は、畳み込まないポートが結ぶビットを、どの深さでも両方の向きにたどります。それらは `Lowerer::connectPartialNetPorts` が記録します。
-- **恒等の辺のネットの上の分けた行：** front の `Lowerer::loadGroups`、検証器の `verifyLoadPoints`（`src/sir/module_path.cpp`）、カーネルの `Scheduler::configureLoadPoints`（`src/kernel/load_point.cpp`）は、根の成分のノードがすべて `wire` か `tri` のネットのもので、辺がすべて恒等の辺であるとき、その成分を取ります。`Scheduler::publishLoadPoints` は、これまでどおり各行の駆動元を解決します。
+- **恒等の辺のネットの上の分けた行：** front の `Lowerer::loadGroups`、検証器の `verifyLoadPoints`（`src/sir/module_path.cpp`）、カーネルの `Scheduler::configureLoadPoints`（`src/kernel/load_point.cpp`）は、恒等の辺が何段でも根につなぐノードを取ります。それらがすべて `wire` か `tri` のネットのもので、ほかの辺がつながっていないときです。`Scheduler::publishLoadPoints` は、これまでどおり各行の駆動元を解決します。強度の成分はネットではありません。1 つのベクタのいくつものビットを含むことがあります（下の訂正）。
 - **ほかの入口：** 位置や名前による接続、generate ブロック、負荷点のネットの中での選択、output と `inout` のポートを通る源、モジュールパスを持つ源のセルは、どれもこれらの関数に届きます。どれにも専用の分岐はありません。
 
 ### 読み方
@@ -64,19 +64,27 @@
 
 ### テスト
 
-- **行列** `tools/gen_sdf_matrix.py` の `select_runs`。`cli/sdf` が両方の実行層で走らせます。9 例、18 回の実行です。
+- **行列** `tools/gen_sdf_matrix.py` の `select_runs`。`cli/sdf` が両方の実行層で走らせます。11 例、22 回の実行です。
   - `select_bits`：位置と名前によるビット、部分、添字つきの部分。`select_force`：外のベクタへの force は遅延の後に、中の負荷への force はすぐに届きます。`select_generate`：genvar の添字。`select_nested`：インスタンスの中での負荷点のネットの選択は、その中の負荷点です。
   - `select_sources` と `select_sources_whole_load`：1 つのビットの上の 2 つの源と、どの源の後ろにもない駆動元。負荷はそのビットの上か、ベクタの全体の上です。各行はそれぞれの遅延で遅れます。`select_source_output`：源は 1 つで output のポート。`INTERCONNECT` は警告なしにそれを見つけます。`select_source_path`：出力がモジュールパスの出力先である源のセル（ステップ 1）。パスの遅延の後に負荷の遅延がかかります。この例では呼び出しを 5 ns にしました。パスの最初の公開は 1 ns で、そうしないと 2 つが同じ時刻に重なり、その順序は決まっていないからです（4.7）。
+  - `select_source_neighbour_dp` と `select_source_neighbour_dr`：負荷のセルがベクタの別のビットを駆動します（`n[2]` を読んで `n[3]` を駆動します）。源のセルにモジュールパスがあるものとないものです（下の訂正）。
   - `select_no_load_point`：前のままの形。それぞれに警告が出ます。
   - 期待する値は、M6 と同じく `tools/sdf_reference.py` と `tools/module_path_reference.py` から作ります。ビットを遅らせる補助関数は、参照が時刻 0 に何も公開しないとき（x で始まるビット）、時刻 0 のそのビットの値を書くようになりました。前からの例は変わりません。
-- **単体テスト：** `LoadPointRows.SelectsAreLoadPointsAndSourcesOnThemNamesOfTheirBit`（選択の上の front の行と、恒等の辺の中のスイッチやほかの種類のノードを検証器が拒むこと）と `LoadPoints.RowsOfSourcesReachDriversJoinedByIdentityEdgesOnly`（カーネル）。
-- **ミュータント：** `tools/mutants.py` に新しく 9 個です。`mergePorts` の判定、ポートを通る名前、front と検証器とカーネルの恒等の辺の規則のものです。M6 のステップ 4 と 5 のもの 7 個は、今その規則を持つコードの上に書き直しました。すべて捕まりました。
+- **単体テスト：** `LoadPointRows.SelectsAreLoadPointsAndSourcesOnThemNamesOfTheirBit`（選択の上の front の行と、恒等の辺の中のスイッチやほかの種類のノードを検証器が拒むこと）と `LoadPoints.RowsOfSourcesReachDriversJoinedByIdentityEdgesOnly`（カーネル）。訂正では、`LoadPointRows.ADriverOfAnotherBitOfTheVectorIsNoneOfTheNets`（front）、1 つめのテストの中の別のビットの駆動元（検証器）、2 つめのテストの中の辺のない成分のノード（カーネル）を足しました。
+- **ミュータント：** `tools/mutants.py` に新しく 9 個です。`mergePorts` の判定、ポートを通る名前、front と検証器とカーネルの恒等の辺の規則のものです。M6 のステップ 4 と 5 のもの 7 個は、今その規則を持つコードの上に書き直しました。訂正では、front と検証器とカーネルで成分全体を取るものを 3 個足し、6 個を新しいコードの上に書き直しました。すべて捕まりました。
 - **変えた期待値**（別のコミット、承認済み）：`tools/gen_sdf_matrix.py` の `interconnect_sources` と `interconnect_sources_switch` のエラーの文言で、畳み込まないポートを挙げなくなりました。どちらの例もエラーのままです（`wor` のネットと、`tran` で結ばれたネット）。
 
 ### 照合
 
 - **Icarus 13.0**（`-gspecify -ginterconnect`。呼び出しのスコープは top）：`n[1]` につながるセルの出力から `n[1]` の上の負荷への `INTERCONNECT` と、`n[2]` の上のモジュールパスを持つセルからのものは、両方の実行層の kirimasim と同じく負荷を遅らせます（3 ns。パスの 1 ns の後に 4 ns）。時刻 0 に kirimasim は負荷を x と表示し、Icarus は何も表示しません。時刻 0 より後の行は同じです。
 - **複数の源：** そのようなネットでは Icarus はどちらの項目も注釈しないので（M6 のステップ 5 で記録済み）、それらの例は参照だけと照らし合わせます。
+
+### 訂正（同じ日）
+
+- **誤り：** 最初の実装（`1d7268a1`）は、3 か所で根の強度の成分全体を取っていました。成分は 1 つのベクタのいくつものビットを含むことがあります。そのため、セルがベクタの 1 つのビットを読んで同じベクタの別のビットを駆動すると（ネットリストのセルはそうします）、2 つめのビットの駆動元が 1 つめのビットの源の行になり、負荷は 2 つのビットをいっしょに解決していました。
+- **見つけた経緯：** ステップ 4 の準備で、ステップ 3 のネットリストに OpenSTA が書いた SDF ファイルで注釈すると、最初のサイクルからすべての出力が x になりました。Icarus 13.0 では x になりませんでした。ファイルを 1 つのセルまで削り、続いて設計を、モジュールパスを持つインバータとその出力を読むバッファまで削って、形がわかりました。
+- **直し方：** 3 か所とも、恒等の辺が根につなぐノードを取ります（SIR_SPEC の段落もいっしょに直しました）。カーネルはネットワークの隣接をたどります。辺のないネットワークには隣接がありません。
+- **テスト：** `select_source_neighbour_dp` は直す前には失敗します。`select_source_neighbour_dr` は直す前にも通りました。パスがないと両方のセルがベクタ自身のノードを駆動し、恒等の辺はなく、ビットの行は 1 つのままだからです。これは隣の形として残します。規則のミュータント 14 個を新しいテストに対して走らせ、すべて捕まりました。
 
 ## まだのもの
 

@@ -397,6 +397,47 @@ TEST(LoadPointRows, SelectsAreLoadPointsAndSourcesOnThemNamesOfTheirBit) {
                 s::SlotKind::Wand;
         EXPECT_FALSE(s::verifyLoadPoints(changed).empty());
     }
+    // A component holds every bit of a vector: a driver of another bit, in
+    // n[1]'s component but joined to it by no edge, is no driver of its net.
+    auto changed = d;
+    auto node = changed.strengthNodes[root];
+    node.target.lsb = 0;
+    changed.strengthNodes.push_back(node);
+    auto& row = changed.loadPoints[u[0]];
+    auto origin = changed.strengthOrigins[row.drivers[0].index()];
+    origin.node = static_cast<std::uint32_t>(changed.strengthNodes.size() - 1);
+    changed.strengthOrigins.push_back(origin);
+    row.drivers[0] =
+        s::StrengthOriginId{static_cast<std::uint32_t>(changed.strengthOrigins.size() - 1)};
+    EXPECT_EQ(changed.strengthNodes[origin.node].component, component);
+    EXPECT_FALSE(s::verifyLoadPoints(changed).empty());
+}
+
+// P6 M8 step 2, found by the acceptance's netlist: a cell whose input is a
+// load point on one bit of a vector and whose output drives another bit.
+// That driver shares the vector's component, but is no source of the
+// load's net, and its row publishes the source's drivers alone.
+TEST(LoadPointRows, ADriverOfAnotherBitOfTheVectorIsNoneOfTheNets) {
+    auto d = lowered("`timescale 1ns/1ps\n"
+                     "module sp(input e, output y);\n  bufif1 g(y, 1'b1, e);\n"
+                     "  specify\n    (e => y) = 1;\n  endspecify\nendmodule\n"
+                     "module lb(input a, output y);\n  buf (y, a);\nendmodule\n"
+                     "module top;\n"
+                     "  reg e = 0;\n"
+                     "  wire [3:0] n;\n"
+                     "  sp s(e, n[2]);\n"
+                     "  lb u(.a(n[2]), .y(n[3]));\n"
+                     "  initial $sdf_annotate(\"t.sdf\");\n"
+                     "endmodule\n");
+    std::vector<std::uint32_t> u;
+    for (std::uint32_t i = 0; i < d.loadPoints.size(); ++i)
+        if (d.instances[d.loadPoints[i].instance.index()].scopeName == "top.u") u.push_back(i);
+    ASSERT_EQ(u.size(), 1U);
+    const auto& row = d.loadPoints[u[0]];
+    EXPECT_EQ(d.interconnectNets[row.net].sources, 1U);
+    EXPECT_EQ(row.source, s::kWholeSource);
+    EXPECT_TRUE(row.drivers.empty());
+    EXPECT_TRUE(s::verifyLoadPoints(d).empty());
 }
 
 // A load origin has no owner: the kernel drives it.
@@ -647,7 +688,9 @@ TEST(LoadPoints, RowsOfSourcesPublishTheirOwnDriversAfterTheirOwnDelays) {
 // publish it. A switch in the component, or a node of another kind, makes
 // the drivers not apart, and rows apart are refused; a whole row is not.
 TEST(LoadPoints, RowsOfSourcesReachDriversJoinedByIdentityEdgesOnly) {
-    for (unsigned mode = 0; mode < 4; ++mode) {
+    // Mode 4: the side node shares the net's component with no edge, as
+    // another bit of a vector does: its origin is no driver of the net.
+    for (unsigned mode = 0; mode < 5; ++mode) {
         SCOPED_TRACE(mode);
         k::Context ctx;
         const auto load = ctx.store().add(k::Domain::Four, 1, 1, k::Init::Z);
@@ -665,7 +708,10 @@ TEST(LoadPoints, RowsOfSourcesReachDriversJoinedByIdentityEdgesOnly) {
         const k::StrengthEdgeSpec edge{1, 2,
                                        mode == 1 || mode == 3 ? k::StrengthTransfer::Nonresistive
                                                               : k::StrengthTransfer::Identity};
-        ASSERT_EQ(sched.configureStrengthDrivers(nodes, origins, {&edge, 1}), E::None);
+        ASSERT_EQ(sched.configureStrengthDrivers(nodes, origins,
+                                                 mode == 4 ? std::span<const k::StrengthEdgeSpec>{}
+                                                           : std::span{&edge, 1}),
+                  E::None);
         const std::vector<k::ModulePathSpec> paths{
             {{net, 0, 0, 1}, 0, k::ModulePathEdge::Any, delay(0)},
             {{net, 0, 0, 1}, 1, k::ModulePathEdge::Any, delay(0)}};

@@ -2094,6 +2094,18 @@ def select_runs():
     yield load_run('select_source_path', DP + LD, ['ld u(n[2]);'], [n],
                    [(5, [('top', '', [('ABSOLUTE', [(ic('d.y', 'u.a', d('3')), [u])])])])],
                    [u], [('n[2]', [('root', n, 2)]), ('u.a', [('load', u, n, 2)])])
+    # The load's cell drives another bit of the vector, as a netlist's cells
+    # do: that bit's drivers are no source's of this bit's net, though one
+    # vector holds both (23.3.3: a net is its bit and the bits ports join to
+    # it, not the vector). With a path in the source and without one.
+    for module, text, lag in (('dp', DP, 1), ('dr', DR, 0)):
+        n = Sources('n', [('d', s1)], module=module, width=4, at='[2]', lag=lag)
+        u = Load('top.u.a', ns, ns)
+        yield load_run(f'select_source_neighbour_{module}',
+                       text + 'module lb(input a, output y);\n  buf (y, a);\nendmodule\n',
+                       ['lb u(.a(n[2]), .y(n[3]));'], [n],
+                       [(5, [('top', '', [('ABSOLUTE', [(ic('d.y', 'u.a', d('3')), [u])])])])],
+                       [u], [('n[2]', [('root', n, 2)]), ('u.a', [('load', u, n, 2)])])
 
     # Selects that stay no load point: an index that is not constant, a
     # concatenation, a driver inside, a uwire, a net with a delay of its

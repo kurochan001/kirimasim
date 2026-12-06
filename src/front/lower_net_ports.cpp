@@ -731,11 +731,13 @@ std::vector<Lowerer::LoadGroup> Lowerer::loadGroups(std::uint32_t net) {
     design_.interconnectNets[net].sources = count;
     if (count == 0) return {};
     // The bit outside them all, with the bits that ports not collapsed and
-    // aliases join to it by identity edges, is one net (23.3.3, 10.11; P6
-    // M8 step 2). Its nodes must be of wire or tri nets, with no other edge,
-    // and driven by processes only: its drivers then resolve together as on
-    // one node, so each source's can be told apart. (A net with a delay of
-    // its own is no load point's: its ports stay out of load points.)
+    // aliases join to it by identity edges, at any distance, is one net
+    // (23.3.3, 10.11; P6 M8 step 2). Those nodes must be of wire or tri
+    // nets, with no other edge, and driven by processes only: their drivers
+    // then resolve together as on one node, so each source's can be told
+    // apart. A component is no net: it holds every bit of a vector. (A net
+    // with a delay of its own is no load point's: its ports stay out of
+    // load points.)
     const auto& bit = design_.interconnectNets[net].bit;
     std::uint32_t root = UINT32_MAX;
     for (std::uint32_t n = 0; n < design_.strengthNodes.size(); ++n)
@@ -743,10 +745,17 @@ std::vector<Lowerer::LoadGroup> Lowerer::loadGroups(std::uint32_t net) {
             at.slot == bit.slot && at.firstElem == bit.firstElem && at.lsb == bit.lsb)
             root = n;
     if (root == UINT32_MAX) return {};
-    const auto component = design_.strengthNodes[root].component;
-    const auto inside = [&](std::uint32_t n) {
-        return design_.strengthNodes[n].component == component;
-    };
+    std::vector<std::uint8_t> joined(design_.strengthNodes.size(), 0);
+    joined[root] = 1;
+    for (bool grew = true; grew;) {
+        grew = false;
+        for (const auto& e : design_.strengthEdges)
+            if (joined[e.first] != joined[e.second]) {
+                joined[e.first] = joined[e.second] = 1;
+                grew = true;
+            }
+    }
+    const auto inside = [&](std::uint32_t n) { return joined[n] != 0; };
     for (std::uint32_t n = 0; n < design_.strengthNodes.size(); ++n)
         if (inside(n) && design_.strengthNodes[n].kind != sir::SlotKind::Wire &&
             design_.strengthNodes[n].kind != sir::SlotKind::Tri)

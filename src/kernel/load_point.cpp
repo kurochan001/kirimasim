@@ -31,6 +31,9 @@ bool Scheduler::configureLoadPoints(std::span<const LoadPointSpec> points) noexc
         std::pmr::vector<std::uint8_t> passing(modulePathOrigins_.size(), 0, memory);
         std::pmr::vector<PathSpan> components(bank.components_.size(), PathSpan{}, memory);
         std::pmr::vector<std::uint32_t> byComponent(memory);
+        // The nodes joined to a load point's root, marked with its index.
+        std::pmr::vector<std::uint32_t> joined(bank.nodes_.size(), UINT32_MAX, memory);
+        std::pmr::vector<std::uint32_t> pending(memory);
         staged.reserve(points.size());
         for (std::uint32_t i = 0; i < points.size(); ++i) {
             const auto& point = points[i];
@@ -47,25 +50,35 @@ bool Scheduler::configureLoadPoints(std::span<const LoadPointSpec> points) noexc
                 return false;
             passing[row.origin] = 1;
             // Its drivers are origins of the node it reads, or of the nodes
-            // that identity edges join to it, all of wire or tri nets with
-            // no other edge (ports not collapsed and aliases: one net, P6
-            // M8 step 2), whose drivers resolve together as on one node.
-            const auto component = bank.nodes_[point.root].spec.component;
+            // that identity edges join to it at any distance, all of wire or
+            // tri nets with no other edge (ports not collapsed and aliases:
+            // one net, P6 M8 step 2), whose drivers resolve together as on
+            // one node. A component is no net: it holds every bit of a
+            // vector.
             if (!point.drivers.empty()) {
-                const auto& part = bank.components_[component];
-                for (std::uint32_t k = 0; k < part.count; ++k) {
-                    const auto kind = bank.nodes_[bank.componentNodes_[part.first + k]].spec.kind;
+                joined[point.root] = i;
+                pending.assign(1, point.root);
+                while (!pending.empty()) {
+                    const auto n = pending.back();
+                    pending.pop_back();
+                    const auto kind = bank.nodes_[n].spec.kind;
                     if (kind != NetKind::Wire && kind != NetKind::Tri) return false;
+                    // A network without edges has no adjacency.
+                    if (bank.adjacencyOffsets_.empty()) continue;
+                    for (auto a = bank.adjacencyOffsets_[n]; a < bank.adjacencyOffsets_[n + 1];
+                         ++a) {
+                        const auto& edge = bank.edges_[bank.adjacency_[a]].spec;
+                        if (edge.transfer != StrengthTransfer::Identity) return false;
+                        const auto other = edge.first == n ? edge.second : edge.first;
+                        if (joined[other] == i) continue;
+                        joined[other] = i;
+                        pending.push_back(other);
+                    }
                 }
-                for (std::uint32_t k = 0; k < part.edgeCount; ++k)
-                    if (bank.edges_[bank.componentEdges_[part.edgeFirst + k]].spec.transfer !=
-                        StrengthTransfer::Identity)
-                        return false;
             }
             const auto first = static_cast<std::uint32_t>(drivers.size());
             for (const auto driver : point.drivers) {
-                if (driver >= bank.origins_.size() ||
-                    bank.nodes_[bank.origins_[driver].node].spec.component != component)
+                if (driver >= bank.origins_.size() || joined[bank.origins_[driver].node] != i)
                     return false;
                 drivers.push_back(driver);
             }

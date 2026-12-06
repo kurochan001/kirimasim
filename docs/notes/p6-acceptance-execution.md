@@ -55,7 +55,7 @@ Date: 2026-12-06. This note records the implementation of the [approved proposal
 
 - **Which ports are load points:** one test, `loadPoint` in `Lowerer::mergePorts` (`src/front/lower.cpp`), now taken by whole nets and constant selects alike. Then `Lowerer::connectPartialNetPorts` (`src/front/lower_net_ports.cpp`) pairs the bits of the select (`staticNetBits`), and `Lowerer::makeLoadPoints` builds the rows, as for a whole net.
 - **The names of a bit's net:** `Lowerer::finishLoadPoints` follows the bits that ports not collapsed join, at any depth and both ways, which `Lowerer::connectPartialNetPorts` records.
-- **Rows apart on a net of identity edges:** `Lowerer::loadGroups` in the front, the verifier's `verifyLoadPoints` (`src/sir/module_path.cpp`) and the kernel's `Scheduler::configureLoadPoints` (`src/kernel/load_point.cpp`) take the root's component when all its nodes are of `wire` or `tri` nets and all its edges are identity edges; `Scheduler::publishLoadPoints` resolves each row's drivers as before.
+- **Rows apart on a net of identity edges:** `Lowerer::loadGroups` in the front, the verifier's `verifyLoadPoints` (`src/sir/module_path.cpp`) and the kernel's `Scheduler::configureLoadPoints` (`src/kernel/load_point.cpp`) take the nodes that identity edges join to the root, at any distance, when all of them are of `wire` or `tri` nets and they meet no other edge; `Scheduler::publishLoadPoints` resolves each row's drivers as before. A strength component is not the net: it may hold several bits of one vector (see the correction below).
 - **The other entries:** connections by position and by name, generate blocks, a select of a load point's net inside it, sources through output and `inout` ports, and a source cell with module paths all reach these functions; none has a branch of its own.
 
 ### Readings
@@ -64,19 +64,27 @@ Date: 2026-12-06. This note records the implementation of the [approved proposal
 
 ### Tests
 
-- **Matrix** `select_runs` in `tools/gen_sdf_matrix.py`, run by `cli/sdf` on both tiers: 9 cases, 18 runs.
+- **Matrix** `select_runs` in `tools/gen_sdf_matrix.py`, run by `cli/sdf` on both tiers: 11 cases, 22 runs.
   - `select_bits`: bits by position and by name, a part and an indexed part. `select_force`: a force on the vector outside, which reaches the load after its delay, and one on the load inside, at once. `select_generate`: a genvar index. `select_nested`: a select of a load point's net, inside its instance, is a load point inside that one.
   - `select_sources` and `select_sources_whole_load`: two sources and a driver behind none on one bit, with the load on that bit or on the whole vector; each row delayed by its own. `select_source_output`: one source, an output port, found by `INTERCONNECT` with no warning. `select_source_path`: a source cell whose output is a module path's destination (step 1): the path's delay, then the load's. The call comes at 5 ns there, after the path's first publication at 1 ns, as the two would otherwise meet at one time, whose order is not set (4.7).
+  - `select_source_neighbour_dp` and `select_source_neighbour_dr`: the load's cell drives another bit of the vector (it reads `n[2]` and drives `n[3]`), with a module path in the source cell and without one (the correction below).
   - `select_no_load_point`: the forms that stay, each with the warning.
   - The expected values come from `tools/sdf_reference.py` and `tools/module_path_reference.py`, as in M6. The helper that delays a bit now states the bit's value at time 0 when the reference publishes nothing then (a bit that starts at x); no earlier case changes.
-- **Unit tests:** `LoadPointRows.SelectsAreLoadPointsAndSourcesOnThemNamesOfTheirBit` (the front's rows on selects, and the verifier's refusal of a switch or a node of another kind among the identity edges) and `LoadPoints.RowsOfSourcesReachDriversJoinedByIdentityEdgesOnly` (the kernel).
-- **Mutants:** 9 new in `tools/mutants.py`, for the test in `mergePorts`, the names through ports, and the identity-edge rule in the front, the verifier and the kernel; 7 of M6 steps 4 and 5 rewritten on the code that now holds their rules. All caught.
+- **Unit tests:** `LoadPointRows.SelectsAreLoadPointsAndSourcesOnThemNamesOfTheirBit` (the front's rows on selects, and the verifier's refusal of a switch or a node of another kind among the identity edges) and `LoadPoints.RowsOfSourcesReachDriversJoinedByIdentityEdgesOnly` (the kernel); with the correction, `LoadPointRows.ADriverOfAnotherBitOfTheVectorIsNoneOfTheNets` (the front), a driver of another bit in the first test (the verifier), and a node of the component with no edge in the second (the kernel).
+- **Mutants:** 9 new in `tools/mutants.py`, for the test in `mergePorts`, the names through ports, and the identity-edge rule in the front, the verifier and the kernel; 7 of M6 steps 4 and 5 rewritten on the code that now holds their rules. With the correction, 3 more, which take the whole component in the front, the verifier and the kernel, and 6 rewritten on the new code. All caught.
 - **Expected value changed** (a separate commit, approved): the error text of `interconnect_sources` and `interconnect_sources_switch` in `tools/gen_sdf_matrix.py`, which no longer names ports that are not collapsed. Both cases stay errors (a `wor` net, and a net joined by a `tran`).
 
 ### Cross-checks
 
 - **Icarus 13.0** (`-gspecify -ginterconnect`, with the top as the call's scope): an `INTERCONNECT` from a cell output on `n[1]` to a load on `n[1]`, and from a cell with a module path on `n[2]`, delays the load as kirimasim does on both tiers (3 ns; the path's 1 ns, then 4 ns). At time 0 kirimasim prints the loads as x and Icarus prints nothing; after time 0 the lines are the same.
 - **Several sources:** Icarus annotates neither item on such a net (M6 step 5 recorded this), so those cases are checked against the references alone.
+
+### Correction (the same day)
+
+- **What was wrong:** the first implementation (`1d7268a1`) took the root's whole strength component in the three places. A component may hold several bits of one vector. So when a cell reads one bit of a vector and drives another bit of it, as cells of a netlist do, the second bit's driver became a source's row of the first bit, and the load resolved the two bits together.
+- **How it was found:** preparing step 4, the netlist of step 3, annotated with an SDF file that OpenSTA wrote, printed x on every output from the first cycle, while Icarus 13.0 printed none. Cutting the file down to one cell, then the design to an inverter with a module path whose output a buffer reads, gave the shape.
+- **The fix:** the three places take the nodes that identity edges join to the root (the paragraph of SIR_SPEC is corrected with them). The kernel walks the network's adjacency, which a network without edges does not have.
+- **Tests:** `select_source_neighbour_dp` fails without the fix. `select_source_neighbour_dr` passed before as well: with no path, both cells drive the vector's own nodes, with no identity edge, and the bit keeps one row; it stays as the neighbouring shape. All 14 mutants of the rule were run against the new tests, and all are caught.
 
 ## Not yet
 
