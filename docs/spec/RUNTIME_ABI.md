@@ -1062,7 +1062,9 @@ entry, C ABI change, new dependency or exception across the boundary is added.
 
 ## 7. Libraries embedded in other simulators (P6)
 
-A library made by `kirimasim lib-create` is the boundary of this document with DPI-C entries and wrappers added. Only the DPI entries are visible symbols; the rest are hidden. The details are written in LIB_EXPORT_SPEC.md (P6).
+Approved on 2026-12-06 ([P6 embedding M0](../notes/p6-embedding-m0.md), proposal B); not implemented yet.
+
+A library made by `kirimasim lib-create` holds the kernel, the VM and a verified design, and its C entries are those of LIB_EXPORT_SPEC 5. Only those entries are visible symbols: on Linux through hidden visibility and a version script, on macOS through hidden visibility and an export list. No C++ type, exception or object of the standard library crosses them. Each instance owns one Context, set as the current Context around each entry (9.6), so instances of libraries made from different designs, or by different kirimasim versions, live in one process. The shared library links the C++ runtime of the platform as a shared library; the static library is one relocatable object with only the entries global. Whether both keep two versions apart in one process is checked in M1.
 
 ## 8. Work in later phases
 

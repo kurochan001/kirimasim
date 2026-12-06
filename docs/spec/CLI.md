@@ -29,7 +29,16 @@ kirimasim --version | --help
 
 - Without a subcommand, kirimasim compiles and runs.
 - `parse` stays as it has been since P0 (the test suite's P0 checks use it).
-- `build` and `run <model>`, which reuse a compiled model, come in P3, and `lib-create`, which makes a DPI library, in P6 (the design specification's "external interface").
+- `build` and `run <model>`, which reuse a compiled model, come in P3.
+- `lib-create`, which makes a DPI library, comes in P6 (the design specification's "external interface"; approved on 2026-12-06 as proposal C of [P6 embedding M0](../notes/p6-embedding-m0.md); not implemented yet):
+
+```text
+kirimasim lib-create [options] --top=<name> --out-dir=<dir> <file>...
+```
+
+- `lib-create` compiles one top module as a direct run does, checks it against LIB_EXPORT_SPEC 2, and writes `<dir>/<name>.sv`, `<dir>/<name>.h`, `<dir>/lib<name>.so` on Linux or `<dir>/lib<name>.dylib` on macOS, and `<dir>/lib<name>.a`.
+- It takes the input options of 2.1, `--state`, `--tier=vm|native`, `--seed`, and `--lib-name=<name>` (the top's name by default). The other options of 2.2 are not accepted, as there is no run.
+- Exit codes are those of a compile (section 5): 0 when the files are written, 2 for an error in the design or a construct that LIB_EXPORT_SPEC 2 refuses, with its position.
 
 For a simulation from source or saved SIR, `--run-args` ends simulator and frontend option processing. Put design inputs before it. Every subsequent token is application data, including tokens beginning with a dash. A token beginning with `+` is available to the plusarg system functions with its original spelling. VPI command-line information contains the original invocation in order, including the delimiter. The usual diagnostics for an unknown option still apply before the delimiter. IEEE 1800-2023 clauses 21.6 and 38.17 (application-specific command-line information).
 

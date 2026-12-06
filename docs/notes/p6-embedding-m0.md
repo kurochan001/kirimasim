@@ -2,7 +2,7 @@
 
 [日本語](p6-embedding-m0.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-06. Base `caa37581` (0.6.0). Status: **proposed, not approved.** This is M0 of the [embedding plan](p6-embedding-plan.md): which hosts can load a library and its wrapper, what a call across the boundary costs, and the proposals of approval item 4 (LIB_EXPORT_SPEC, RUNTIME_ABI 7, CLI.md and UNSPECIFIED_BEHAVIOR). Nothing in `docs/spec/` or the code changes with this note; the texts below go into the specifications only after a person approves them.
+Date: 2026-12-06. Base `caa37581` (0.6.0). Status: **approved on 2026-12-06**, all as recommended: proposals A to D went into the specifications, and Verilator in CI is decided when M3 ends. This is M0 of the [embedding plan](p6-embedding-plan.md): which hosts can load a library and its wrapper, what a call across the boundary costs, and the proposals of approval item 4 (LIB_EXPORT_SPEC, RUNTIME_ABI 7, CLI.md and UNSPECIFIED_BEHAVIOR). Nothing in `docs/spec/` or the code changes with this note; the texts below go into the specifications only after a person approves them.
 
 ## Evidence
 
@@ -130,7 +130,7 @@ kirimasim lib-create [options] --top=<name> --out-dir=<dir> <file>...
 ```
 
 - `lib-create` compiles one top module as a direct run does, checks it against LIB_EXPORT_SPEC A.2, and writes `<dir>/<name>.sv`, `<dir>/<name>.h`, `<dir>/lib<name>.so` on Linux or `<dir>/lib<name>.dylib` on macOS, and `<dir>/lib<name>.a`.
-- It takes the input options of 2.1, `--state`, `--tier=vm|native`, `--seed`, and `--lib-name=<name>` (the top's name by default). Run-time options (2.2) are not accepted, as there is no run.
+- It takes the input options of 2.1, `--state`, `--tier=vm|native`, `--seed`, and `--lib-name=<name>` (the top's name by default). The other options of 2.2 are not accepted, as there is no run.
 - Exit codes are those of a compile (section 5): 0 when the files are written, 2 for an error in the design or a construct that A.2 refuses, with its position.
 
 ## Proposal D: UNSPECIFIED_BEHAVIOR
@@ -167,4 +167,4 @@ Five rows for 6.13, "M: VPI and DPI":
 4. Proposal D, UNSPECIFIED_BEHAVIOR M8 to M12 (recommended as written).
 5. Verilator in CI: decided when M3 ends, as recommended above, or now.
 
-When they are approved, the specifications are amended in one commit that names this note, and M1 starts.
+**Approved on 2026-12-06:** items 1 to 4 as written, and item 5 as recommended (decided when M3 ends). The specifications were amended in one commit that names this note, and M1 comes next.

@@ -2,7 +2,7 @@
 
 [English](p6-embedding-m0.md) · 英語版が正本です。この日本語版は英語版に従い、両者が異なるときは英語版が優先します。
 
-日付：2026-12-06。基準 `caa37581`（0.6.0）。状態：**提案、未承認。** [埋め込みの計画](p6-embedding-plan.ja.md)の M0 です。ライブラリとラッパーを読み込めるホスト、境界をまたぐ呼び出しのコスト、承認項目 4 の提案（LIB_EXPORT_SPEC、RUNTIME_ABI 7、CLI.md、UNSPECIFIED_BEHAVIOR）をまとめます。このノートでは `docs/spec/` もコードも変えません。下の文は、人が承認してから仕様に入れます。
+日付：2026-12-06。基準 `caa37581`（0.6.0）。状態：**2026-12-06 にすべておすすめどおり承認。** 提案 A〜D を仕様に入れ、CI での Verilator は M3 の終わりに決めます。 [埋め込みの計画](p6-embedding-plan.ja.md)の M0 です。ライブラリとラッパーを読み込めるホスト、境界をまたぐ呼び出しのコスト、承認項目 4 の提案（LIB_EXPORT_SPEC、RUNTIME_ABI 7、CLI.md、UNSPECIFIED_BEHAVIOR）をまとめます。このノートでは `docs/spec/` もコードも変えません。下の文は、人が承認してから仕様に入れます。
 
 ## 証拠
 
@@ -130,7 +130,7 @@ kirimasim lib-create [options] --top=<name> --out-dir=<dir> <file>...
 ```
 
 - `lib-create` は、直接の実行と同じに 1 つのトップモジュールをコンパイルし、LIB_EXPORT_SPEC A.2 で検査し、`<dir>/<name>.sv`、`<dir>/<name>.h`、Linux では `<dir>/lib<name>.so`、macOS では `<dir>/lib<name>.dylib`、`<dir>/lib<name>.a` を書きます。
-- 2.1 の入力のオプション、`--state`、`--tier=vm|native`、`--seed`、`--lib-name=<name>`（既定はトップの名前）を受け付けます。実行がないので、実行のオプション（2.2）は受け付けません。
+- 2.1 の入力のオプション、`--state`、`--tier=vm|native`、`--seed`、`--lib-name=<name>`（既定はトップの名前）を受け付けます。実行がないので、2.2 のほかのオプションは受け付けません。
 - 終了コードはコンパイルのもの（5 節）です。ファイルを書いたら 0、設計のエラーや A.2 が拒む構文は、位置つきで 2 です。
 
 ## 提案 D：UNSPECIFIED_BEHAVIOR
@@ -167,4 +167,4 @@ kirimasim lib-create [options] --top=<name> --out-dir=<dir> <file>...
 4. 提案 D、UNSPECIFIED_BEHAVIOR の M8〜M12（書いたとおりをおすすめ）。
 5. CI での Verilator：上のおすすめのとおり M3 の終わりに決めるか、いま決めるか。
 
-承認されたら、このノートを名指しする 1 つのコミットで仕様を改め、M1 を始めます。
+**2026-12-06 に承認：** 項目 1〜4 は書いたとおり、項目 5 はおすすめのとおり（M3 の終わりに決める）。このノートを名指しする 1 つのコミットで仕様を改めました。次は M1 です。
