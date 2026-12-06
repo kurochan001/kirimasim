@@ -2,7 +2,7 @@
 
 [日本語](REFERENCE_MANUAL.ja.md) · The English version is authoritative when the versions differ.
 
-This manual describes the command-line interface and runtime behavior of release 0.5.0. See the [P1 support inventory](P1_SUPPORT.md) for tested language forms.
+This manual describes the command-line interface and runtime behavior of release 0.6.0. See the [P1 support inventory](P1_SUPPORT.md) for tested language forms.
 For installation and a guided first run, use the [User Manual](USER_MANUAL.md).
 
 The command-line tables below list the accepted interface at this revision.
@@ -469,8 +469,10 @@ delays (31.9, [P6 M4](notes/p6-negative-limits-execution.md)). Module paths of e
 vector and select terminals, `inout`, interface-port and variable destinations, any drivers
 inside the cell, and paths declared twice; so do delays declared on nets (28.16). Pulse
 control runs at module path outputs: `PATHPULSE$`, the pulse styles, `showcancelled` and
-the options above (30.7, [P6 M2](notes/p6-pulse-control-execution.md)). Passive paths and
-SDF remain work. The dense 33-input UDP probe passes with [slang `e81bcd25`](notes/slang-e81bcd25-update.md).
+the options above (30.7, [P6 M2](notes/p6-pulse-control-execution.md)). `$sdf_annotate` reads SDF files
+(IEEE 1497-2001) into the delays of module paths, cells and load points and the
+limits of timing checks ([P6 M6](notes/p6-sdf-execution.md), SYSTEM_TASKS 16).
+Passive paths remain work. The dense 33-input UDP probe passes with [slang `e81bcd25`](notes/slang-e81bcd25-update.md).
 
 ## System tasks, functions and methods
 
@@ -672,7 +674,7 @@ when present in detailed plans or supported by standalone slang:
 - Compiled-model subcommands `build`, `run <model>` and `lib-create` are
   planned interfaces, not current subcommands.
 
-Passive module paths, `$sdf_annotate` and the forms that the [P5 exit record](notes/p5-exit.md#left-for-later) leaves for
+Passive module paths and the forms that the [P5 exit record](notes/p5-exit.md#left-for-later) leaves for
 later remain unsupported, and kirimasim reports them as unsupported. The command below compares clock and reset behavior, synchronization callbacks, parameters, memory and force/release with Icarus 13.0 through cocotb 2.1.0. Required Icarus-supported
 mechanisms still belong to P1 under [P1 Scope](spec/P1_SCOPE.md); phase labels
 do not remove those requirements. Full IEEE/Icarus feature equivalence remains

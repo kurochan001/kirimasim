@@ -2,7 +2,7 @@
 
 [English](REFERENCE_MANUAL.md) · 日英で食い違う場合は英語版を正本とします。
 
-0.5.0 のコマンドラインと実行時の動作を説明します。検証済みの言語機能は[P1の対応一覧](P1_SUPPORT.ja.md)を参照してください。
+0.6.0 のコマンドラインと実行時の動作を説明します。検証済みの言語機能は[P1の対応一覧](P1_SUPPORT.ja.md)を参照してください。
 導入手順と最初の実行は[ユーザーマニュアル](USER_MANUAL.ja.md)を参照してください。
 
 以下のオプション表は、この版が受理するインターフェースを示します。詳細仕様書には
@@ -421,7 +421,7 @@ levels、スコープかアサーションのラベルのリストで選びま�
 同じ入力と出力の無条件の単純パスと並ぶ`ifnone`はエラーです（IEEE 1800-2023 30.4.4.4）。GF180のセルモデルのように`===`や`!==`で書いたパス条件は表30-1の外で、
 `-Wno-error=specify-condition-expr`で受け付けます。31.3と31.4の12のタイミングチェックが動き、違反ごとに報告します（[P6 M3](notes/p6-timing-checks-execution.ja.md)）。`--timing-checks=off`で止められます。遅延信号は元の信号の写しです（31.9.4）。`--negative-timing-checks=on` では、`$setuphold` と `$recrem` の負の制限値が遅延を与えます（31.9、[P6 M4](notes/p6-negative-limits-execution.ja.md)）。
 あらゆる形のモジュールパスが動きます（[P6 M1](notes/p6-module-paths-execution.ja.md)）：ベクタと選択の端子、`inout`・インタフェースのポート・変数の終点、セルの中のあらゆるドライバ、2回宣言したパス。ネットに宣言した遅延（28.16）も動きます。
-モジュールパスの出力でパルスの制御が動きます。`PATHPULSE$`、パルスの様式、`showcancelled`、上のオプションです（30.7、[P6 M2](notes/p6-pulse-control-execution.ja.md)）。受動pathとSDFは残作業です。密な33入力UDPのプローブは[固定版slang `e81bcd25`](notes/slang-e81bcd25-update.ja.md)で通っています。
+モジュールパスの出力でパルスの制御が動きます。`PATHPULSE$`、パルスの様式、`showcancelled`、上のオプションです（30.7、[P6 M2](notes/p6-pulse-control-execution.ja.md)）。`$sdf_annotate` は SDF ファイル（IEEE 1497-2001）を読み、モジュールパス、セル、負荷点の遅延とタイミングチェックの制限を設定します（[P6 M6](notes/p6-sdf-execution.ja.md)、SYSTEM_TASKS 16）。受動pathは残作業です。密な33入力UDPのプローブは[固定版slang `e81bcd25`](notes/slang-e81bcd25-update.ja.md)で通っています。
 
 ## システムタスク・関数・メソッド
 
@@ -605,7 +605,7 @@ OSの終了コードは別のインターフェースで、`--max-time-ok`はコ
 - コンパイル済みモデル向けの`build`・`run <model>`・`lib-create`は、予定のインターフェースで、
   現在のサブコマンドではありません。
 
-受動接続のモジュールパス、`$sdf_annotate`、[P5 終了の記録](notes/p5-exit.ja.md#left-for-later)が後回しにした形は未対応で、kirimasim は未対応として報告します。
+受動接続のモジュールパスと、[P5 終了の記録](notes/p5-exit.ja.md#left-for-later)が後回しにした形は未対応で、kirimasim は未対応として報告します。
 cocotb 2.1.0 では、次のコマンドでクロック、リセット、同期コールバック、パラメータ、メモリ、force・release を Icarus 13.0 と照合できます。Icarus が対応する必要な機構は、
 [P1の範囲](spec/P1_SCOPE.ja.md)に従って引き続きP1の対象であり、段階の分類で除外しません。
 IEEE・Icarusの全機能との同等性は未確認です。[残る機能の一覧](P1_SUPPORT.ja.md#残っている作業と対象範囲)と

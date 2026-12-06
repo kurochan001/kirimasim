@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · Development progress</title>
-  <desc id="desc">P0–P5 complete; P5 was released in 0.5.0. P6 is in progress: of the nine milestones of the P6 timing plan (switch-level modeling, module paths and timing checks), M0 to M8 have their steps done. The parallel and embedding parts of P6 are not counted. A netlist of 358 IHP sg13g2 cells, with an SDF file from OpenSTA and its timing checks, matched its RTL for 20,000 cycles on both tiers, with the same checksum as Icarus 13.0. P7 is planned.</desc>
+  <desc id="desc">P0–P5 complete; P5 was released in 0.5.0. P6 is in progress: the P6 timing plan (switch-level modeling, module paths and timing checks) is complete, all nine milestones, and was released in 0.6.0. The parallel and embedding parts of P6 are not counted. A netlist of 358 IHP sg13g2 cells, with an SDF file from OpenSTA and its timing checks, matched its RTL for 20,000 cycles on both tiers, with the same checksum as Icarus 13.0. P7 is planned.</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -28,7 +28,7 @@
   <circle cx="470" cy="93" r="5.5" fill="none" stroke="#64757d" stroke-width="1.7"/>
   <text x="484" y="99" class="phase">P7</text>
   <text x="644" y="99" class="status" text-anchor="end">Planned</text>
-  <text x="25" y="150" class="name">P6 timing plan: milestones with their steps done</text>
+  <text x="25" y="150" class="name">P6 timing plan: complete in 0.6.0</text>
   <text x="655" y="150" class="section active" text-anchor="end">9 of 9</text>
   <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#dce9e5"/>
   <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#007461"/>

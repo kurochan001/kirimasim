@@ -2,9 +2,8 @@
 
 [日本語](CONTRIBUTING.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Thank you for your interest. Release 0.5.0 completed P5, which added the
-testbench features: UVM, DPI-C, constrained randomization, concurrent
-assertions, functional coverage and the VPI that cocotb uses.
+Thank you for your interest. Release 0.6.0 completed the timing plan of P6:
+switch-level modeling, module paths, timing checks and SDF annotation.
 [Current status and roadmap](README.md)
 
 Maintainers implementing an agreed change can use the

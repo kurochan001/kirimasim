@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · 開発の進捗</title>
-  <desc id="desc">P0〜P5 は完了。P5 は 0.5.0 で公開。P6 は進行中で、P6 タイミング計画（スイッチレベル、モジュールパス、タイミングチェック）の 9 つのマイルストーンのうち、M0〜M8 は手順を終えた。P6 の並列実行と埋め込みの部分は数に含めない。IHP sg13g2 のセル 358 個のネットリストは、OpenSTA の SDF ファイルとタイミングチェックつきで、両方式で 20,000 サイクル RTL と一致し、Icarus 13.0 と同じチェックサムを出した。P7 は計画段階。</desc>
+  <desc id="desc">P0〜P5 は完了。P5 は 0.5.0 で公開。P6 は進行中で、P6 タイミング計画（スイッチレベル、モジュールパス、タイミングチェック）は 9 つのマイルストーンすべてを終え、0.6.0 で公開。P6 の並列実行と埋め込みの部分は数に含めない。IHP sg13g2 のセル 358 個のネットリストは、OpenSTA の SDF ファイルとタイミングチェックつきで、両方式で 20,000 サイクル RTL と一致し、Icarus 13.0 と同じチェックサムを出した。P7 は計画段階。</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -28,7 +28,7 @@
   <circle cx="470" cy="93" r="5.5" fill="none" stroke="#64757d" stroke-width="1.7"/>
   <text x="484" y="99" class="phase">P7</text>
   <text x="644" y="99" class="status" text-anchor="end">計画</text>
-  <text x="25" y="150" class="name">P6 タイミング計画：手順を終えたマイルストーン</text>
+  <text x="25" y="150" class="name">P6 タイミング計画：0.6.0 で完了</text>
   <text x="655" y="150" class="section active" text-anchor="end">9 件中 9 件</text>
   <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#dce9e5"/>
   <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#007461"/>
