@@ -42,6 +42,14 @@ public:
         return here - low_ <= kMargin;
     }
 
+    /// Whether the caller's frame lies in this range. The stacks of live
+    /// threads do not overlap, so a range that holds it is the calling
+    /// thread's stack. False with no range.
+    [[nodiscard]] bool holdsThisFrame() const {
+        const auto here = reinterpret_cast<std::uintptr_t>(__builtin_frame_address(0));
+        return here > low_ && here <= high_;
+    }
+
 private:
     StackRange(std::uintptr_t low, std::uintptr_t high) : low_(low), high_(high) {}
     std::uintptr_t low_ = 0;   ///< The lowest address of the stack.

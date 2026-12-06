@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <memory>
 #include <string>
+#include <thread>
 #include <type_traits>
 
 #include <sys/stat.h>
@@ -14,6 +15,7 @@
 #include <gtest/gtest.h>
 
 #include "kirimasim/kernel/context.h"
+#include "kirimasim/kernel/stack.h"
 
 namespace {
 
@@ -116,6 +118,24 @@ TEST(Context, MessageFlushesTheOutputFirst) {
     ASSERT_EQ(fstat(fileno(out.get()), &st), 0);
     EXPECT_EQ(st.st_size, 6);
     EXPECT_EQ(contents(err.get()), "m\n");
+}
+
+// A Model keeps the range it read while the same thread calls with its frame
+// inside it (vm::Model, RUNTIME_ABI.md 5): a range holds the frames of its own
+// thread and of no other.
+TEST(StackRange, HoldsTheFramesOfItsOwnThreadOnly) {
+    const auto mine = kirimasim::kernel::StackRange::ofThisThread();
+    EXPECT_TRUE(mine.holdsThisFrame());
+    EXPECT_FALSE(kirimasim::kernel::StackRange{}.holdsThisFrame());
+    bool theirsHoldsTheirs = false;
+    bool mineHoldsTheirs = true;
+    std::thread other([&] {
+        theirsHoldsTheirs = kirimasim::kernel::StackRange::ofThisThread().holdsThisFrame();
+        mineHoldsTheirs = mine.holdsThisFrame();
+    });
+    other.join();
+    EXPECT_TRUE(theirsHoldsTheirs);
+    EXPECT_FALSE(mineHoldsTheirs);
 }
 
 }  // namespace

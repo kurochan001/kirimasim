@@ -37,6 +37,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -12100,6 +12101,22 @@ struct Model::Impl {
     /// wrapper's final block calls (LIB_EXPORT_SPEC.md 4, rule 10).
     bool endPending = false;
 
+    /// The stack of the thread that calls (RUNTIME_ABI.md 5). A host may
+    /// call from any thread, so each call gives the Context the caller's
+    /// range. Reading it costs a read of /proc/self/maps on Linux (glibc
+    /// builds the main thread's range anew each time), so the range read
+    /// last stays while the same thread calls with its frame inside it.
+    kernel::StackRange stack;
+    std::thread::id stackThread;
+    void useCallersStack() {
+        const auto self = std::this_thread::get_id();
+        if (self != stackThread || !stack.holdsThisFrame()) {
+            stack = kernel::StackRange::ofThisThread();
+            stackThread = self;
+        }
+        context->stack() = stack;
+    }
+
     RunResult stop() {
         closed = true;
         endPending = true;
@@ -12170,7 +12187,7 @@ bool Model::enter(std::uint64_t ticks) {
     if (impl_->closed || ticks < time()) return false;
     auto& scheduler = impl_->context->scheduler();
     impl_->result = guardedRun([&]() -> RunResult {
-        impl_->context->stack() = kernel::StackRange::ofThisThread();
+        impl_->useCallersStack();
         if (!scheduler.enterEmbedded(ticks)) return impl_->stop();
         return {};
     });
@@ -12181,7 +12198,7 @@ bool Model::settle(kernel::SafePointHook firstNba) {
     if (impl_->closed) return false;
     auto& scheduler = impl_->context->scheduler();
     impl_->result = guardedRun([&]() -> RunResult {
-        impl_->context->stack() = kernel::StackRange::ofThisThread();
+        impl_->useCallersStack();
         if (!scheduler.settleEmbedded(firstNba)) return impl_->stop();
         return {};
     });
@@ -12193,7 +12210,7 @@ bool Model::advanceTo(std::uint64_t ticks) {
     if (impl_->closed || ticks < time() || impl_->context->scheduler().embeddedOpen()) return false;
     auto& scheduler = impl_->context->scheduler();
     impl_->result = guardedRun([&]() -> RunResult {
-        impl_->context->stack() = kernel::StackRange::ofThisThread();
+        impl_->useCallersStack();
         if (!scheduler.runThrough(ticks)) return impl_->close();
         return {};
     });
