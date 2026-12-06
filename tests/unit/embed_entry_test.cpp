@@ -284,4 +284,84 @@ TEST(EmbedEntry, TheGeneratedEntriesCollectTheirArgumentsInOrder) {
     EXPECT_NE(empty.find("UINT64_C(0), 1,\n"), std::string::npos);
 }
 
+bool has(const std::string& text, std::string_view part) {
+    return text.find(part) != std::string::npos;
+}
+
+TEST(EmbedEntry, TheWrapperRepeatsTheTopAndCallsTheEntries) {
+    // LIB_EXPORT_SPEC.md 3: the top's name, parameters and ports, with the
+    // ports' widths, signedness and states, written as the front spells them.
+    std::vector<e::PortShape> ports{{"q", "top.q", 4, true, true, false, "q", true},
+                                    {"clk", "top.clk", 1, false, true, true, "clk"},
+                                    {"in+a", "top.\\in+a ", 70, false, false, false, "\\in+a "},
+                                    {"y", "top.y", 1, true, false, true, "y"}};
+    using K = e::ParameterShape::Kind;
+    e::WrapperShape w{"\\top-1 ", true, -12, {}, {"T"}};
+    w.parameters.push_back(
+        {"N", "N", K::Integral, true, "", 32, true, true, std::string(29, '0') + "100"});
+    w.parameters.push_back({"B", "B", K::Integral, false, "", 4, false, true, "1x0z"});
+    w.parameters.push_back(
+        {"R", "R", K::Real, false, "", 0, false, false, "", 0x3fe0000000000000U});
+    w.parameters.push_back({"S", "S", K::String, false, "", 0, false, false, "5%\"x"});
+    const auto text = e::wrapperSource("regs", w, ports);
+    EXPECT_TRUE(has(text, "module \\top-1  #(\n    parameter N = 32'sb" + std::string(29, '0') +
+                              "100,\n    parameter logic [3:0] B = 4'b1x0z,\n"
+                              "    parameter real R = $bitstoreal(64'h3fe0000000000000),\n"
+                              "    parameter string S = \"5%\\042x\"\n) (\n"
+                              "    output logic signed [3:0] q,\n    input logic clk,\n"
+                              "    input bit [69:0] \\in+a ,\n    output bit y\n);\n"
+                              "  timeunit 1ps;\n  timeprecision 1ps;\n"))
+        << text;
+    // The checks: for a type that comes from the value, its width and
+    // signedness too; a % of a name or a value is no conversion.
+    EXPECT_TRUE(has(text, "  if ($bits(N) == 32 && (((N & 0) - 1) < 0) == 1'b1 && N === 32'sb"))
+        << text;
+    EXPECT_TRUE(has(text, "  if (B === 4'b1x0z) begin\n  end else\n    $fatal(1, "
+                          "\"\\134top-1 : the library was made with B = %s\", \"4'b1x0z\");\n"))
+        << text;
+    EXPECT_TRUE(has(text, "  if ($realtobits(R) === 64'h3fe0000000000000) begin\n"));
+    EXPECT_TRUE(has(text, "made with S = \\042%s\\042\", \"5%\\042x\");")) << text;
+    EXPECT_TRUE(has(text, "// Not declared, so that H cannot set them: T.\n")) << text;
+    EXPECT_TRUE(has(text, "  import \"DPI-C\" function int km_regs_eval(\n      input chandle m,\n"
+                          "      input longint t,\n      input logic a0,\n"
+                          "      input bit [69:0] a1,\n      output logic [3:0] a2,\n"
+                          "      output bit a3,\n      output bit [1:0] now,\n"
+                          "      output bit [1:0] after_nba);\n"))
+        << text;
+    // One process: the first call when it starts, then one per change of an
+    // input; the two groups of rule 4; the ends of rule 6; the final block.
+    EXPECT_TRUE(has(text, "  always begin\n    if (km_m == null) begin\n")) << text;
+    EXPECT_TRUE(has(text, "      km_m = km_regs_create($sformatf(\"%m\"));\n"));
+    EXPECT_TRUE(has(text, "    km_state = km_regs_eval(km_m, $time, clk, \\in+a , km_o0, km_o1, "
+                          "km_now, km_after);\n    if (km_now[0]) q = km_o0;\n"
+                          "    if (km_after[0]) q <= km_o0;\n    if (km_now[1]) y = km_o1;\n"
+                          "    if (km_after[1]) y <= km_o1;\n"))
+        << text;
+    EXPECT_TRUE(has(text, "      1: $finish;\n      2: $stop;\n      3: $fatal(1, \"%m: the "
+                          "model of library regs ended with an error\");\n"))
+        << text;
+    EXPECT_TRUE(has(text, "    @(clk, \\in+a );\n  end\n"));
+    EXPECT_TRUE(has(text, "  final\n    if (km_m != null) begin\n      km_regs_finish(km_m);\n"
+                          "      km_regs_destroy(km_m);\n    end\nendmodule\n"));
+    EXPECT_FALSE(has(text, "initial"));
+
+    // A name of the top that begins with the prefix moves the wrapper's own
+    // names; with no input the process makes only its first call; with no
+    // time unit W declares none.
+    ports[1].name = "km_clk";
+    ports[1].spelling = "km_clk";
+    const e::WrapperShape plain{"top", false, -9, {}, {}};
+    const auto moved = e::wrapperSource("regs", plain, ports);
+    EXPECT_TRUE(has(moved, "module top (\n")) << moved;
+    EXPECT_TRUE(has(moved, "  chandle km1_m;\n  int km1_state;\n")) << moved;
+    EXPECT_FALSE(has(moved, "timeunit"));
+    std::vector<e::PortShape> outputs{ports[0]};
+    const auto none = e::wrapperSource("regs", plain, outputs);
+    EXPECT_TRUE(has(none, "  initial begin\n")) << none;
+    EXPECT_FALSE(has(none, "@("));
+    const auto empty = e::wrapperSource("regs", plain, {});
+    EXPECT_TRUE(has(empty, "module top (\n);\n")) << empty;
+    EXPECT_TRUE(has(empty, "output bit [0:0] now,")) << empty;
+}
+
 }  // namespace

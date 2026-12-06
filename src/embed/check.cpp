@@ -222,7 +222,8 @@ std::vector<PortShape> portShapes(const sir::Design& design, std::span<const Por
             continue;
         }
         shapes.push_back({p.name, slot.name, p.width, p.direction == PortDirection::Out,
-                          p.fourState && !twoState, p.scalar});
+                          p.fourState && !twoState, p.scalar,
+                          p.spelling.empty() ? p.name : p.spelling, p.isSigned});
     }
     return shapes;
 }

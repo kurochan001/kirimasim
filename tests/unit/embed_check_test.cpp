@@ -305,7 +305,7 @@ std::vector<e::PortFacts> facts(const f::CompileResult& compiled) {
     list.reserve(compiled.topPorts.size());
     for (const auto& p : compiled.topPorts)
         list.push_back({p.name, p.loc, static_cast<e::PortDirection>(p.direction), p.integral,
-                        p.width, p.fourState, p.scalar, p.slot});
+                        p.width, p.fourState, p.scalar, p.slot, p.spelling, p.isSigned});
     return list;
 }
 
@@ -355,6 +355,84 @@ endmodule
     refusals.clear();
     for (const auto& s : e::portShapes(compiled.design(), all, true, refusals))
         EXPECT_FALSE(s.fourState) << s.name;
+}
+
+TEST(EmbedCheck, TheFrontGivesWhatTheWrapperRepeats) {
+    // The top's name, its time unit, its value parameters with the values
+    // elaboration gave them, and how its ports' names are written
+    // (LIB_EXPORT_SPEC.md 2 and 3).
+    constexpr std::string_view text = R"(`timescale 1ns/1ps
+module \top-1 #(parameter N = 4, parameter logic [3:0] B = 4'b1x0z,
+    parameter signed S = 8'd3, parameter unsigned U = -2, parameter real R = 0.5,
+    parameter Q = 1.5, parameter shortreal F = 2.0, parameter string T = "a\"b",
+    parameter type Y = logic, parameter int A [2] = '{1, 2})
+   (input logic signed [N-1:0] \in+a , input bit begin_, output logic \module );
+  localparam L = 3;
+  assign \module = ^\in+a ^ begin_;
+endmodule
+)";
+    const auto compiled = compile(text);
+    ASSERT_TRUE(compiled.success) << compiled.diagnostics;
+    ASSERT_EQ(compiled.topModules.size(), 1U);
+    const auto& top = compiled.topModules[0];
+    EXPECT_EQ(top.spelling, "\\top-1 ");
+    EXPECT_TRUE(top.timeUnit);
+    using P = f::TopParameter;
+    ASSERT_EQ(top.parameters.size(), 8U);
+    const auto& n = top.parameters[0];
+    EXPECT_EQ(n.spelling, "N");
+    EXPECT_EQ(n.kind, P::Kind::Integral);
+    EXPECT_EQ(n.typeFrom, P::TypeFrom::Value);
+    EXPECT_EQ(n.width, 32U);
+    EXPECT_TRUE(n.isSigned);
+    EXPECT_EQ(n.value, std::string(29, '0') + "100");
+    const auto& b = top.parameters[1];
+    EXPECT_EQ(b.typeFrom, P::TypeFrom::Declaration);
+    EXPECT_EQ(b.value, "1x0z");
+    EXPECT_TRUE(b.fourState);
+    EXPECT_FALSE(b.isSigned);
+    // With `signed` and no range, the width is the value's (6.20.2).
+    const auto& sv = top.parameters[2];
+    EXPECT_EQ(sv.typeFrom, P::TypeFrom::Value);
+    EXPECT_EQ(sv.signing, "signed");
+    EXPECT_EQ(sv.width, 8U);
+    EXPECT_TRUE(sv.isSigned);
+    EXPECT_EQ(top.parameters[3].signing, "unsigned");
+    EXPECT_FALSE(top.parameters[3].isSigned);
+    EXPECT_EQ(top.parameters[4].kind, P::Kind::Real);
+    EXPECT_EQ(top.parameters[4].typeFrom, P::TypeFrom::Declaration);
+    EXPECT_EQ(top.parameters[4].realBits, 0x3fe0000000000000U);
+    EXPECT_EQ(top.parameters[5].kind, P::Kind::Real);
+    EXPECT_EQ(top.parameters[5].typeFrom, P::TypeFrom::Value);
+    EXPECT_EQ(top.parameters[6].kind, P::Kind::ShortReal);
+    EXPECT_EQ(top.parameters[6].realBits, 0x40000000U);
+    EXPECT_EQ(top.parameters[7].kind, P::Kind::String);
+    EXPECT_EQ(top.parameters[7].value, "a\"b");
+    // Neither the type parameter nor the unpacked array; never the local one.
+    EXPECT_EQ(top.undeclared, (std::vector<std::string>{"Y", "A"}));
+    ASSERT_EQ(compiled.topPorts.size(), 3U);
+    EXPECT_EQ(compiled.topPorts[0].spelling, "\\in+a ");
+    EXPECT_TRUE(compiled.topPorts[0].isSigned);
+    EXPECT_EQ(compiled.topPorts[1].spelling, "begin_");
+    EXPECT_FALSE(compiled.topPorts[1].isSigned);
+    // A keyword is escaped too.
+    EXPECT_EQ(compiled.topPorts[2].spelling, "\\module ");
+    std::vector<e::Refusal> refusals;
+    const auto shapes = e::portShapes(compiled.design(), facts(compiled), false, refusals);
+    ASSERT_EQ(shapes.size(), 3U);
+    EXPECT_EQ(shapes[0].spelling, "\\in+a ");
+    EXPECT_TRUE(shapes[0].isSigned);
+}
+
+TEST(EmbedCheck, ATopWithNoTimeUnitHasNone) {
+    const auto compiled = compile("module top(input logic a, output logic y);\n"
+                                  "assign y = a;\nendmodule\n");
+    ASSERT_TRUE(compiled.success);
+    ASSERT_EQ(compiled.topModules.size(), 1U);
+    EXPECT_EQ(compiled.topModules[0].spelling, "top");
+    EXPECT_FALSE(compiled.topModules[0].timeUnit);
+    EXPECT_TRUE(compiled.topModules[0].parameters.empty());
+    EXPECT_TRUE(compiled.topModules[0].undeclared.empty());
 }
 
 TEST(EmbedCheck, APortThatIsNotOneVariableOrNetIsRefused) {

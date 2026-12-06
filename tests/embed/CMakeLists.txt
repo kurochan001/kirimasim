@@ -21,3 +21,10 @@ add_test(NAME embed/names
         --include ${PROJECT_SOURCE_DIR}/src/kernel/include
         "--flags=${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${embed_build_type}}")
 set_tests_properties(embed/names PROPERTIES LABELS Cli TIMEOUT 600)
+
+# The matrix of LIB_EXPORT_SPEC.md 7 with kirimasim as the host: each design
+# under its testbench directly, and as a library under its wrapper (M2).
+add_test(NAME embed/wrapper_matrix
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_wrapper_matrix.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(embed/wrapper_matrix PROPERTIES LABELS Cli TIMEOUT 1200)

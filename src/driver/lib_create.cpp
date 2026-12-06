@@ -87,8 +87,30 @@ std::vector<embed::PortFacts> facts(std::span<const front::TopPort> ports) {
     out.reserve(ports.size());
     for (const auto& p : ports)
         out.push_back({p.name, p.loc, direction(p.direction), p.integral, p.width, p.fourState,
-                       p.scalar, p.slot});
+                       p.scalar, p.slot, p.spelling, p.isSigned});
     return out;
+}
+
+/// What the wrapper repeats of the top's definition, from the front's facts.
+embed::WrapperShape wrapperShape(const front::TopModule& top, int precision) {
+    embed::WrapperShape w{top.spelling, top.timeUnit, precision, {}, top.undeclared};
+    for (const auto& p : top.parameters) {
+        embed::ParameterShape::Kind kind = embed::ParameterShape::Kind::Integral;
+        switch (p.kind) {
+            case front::TopParameter::Kind::Integral: break;
+            case front::TopParameter::Kind::Real: kind = embed::ParameterShape::Kind::Real; break;
+            case front::TopParameter::Kind::ShortReal:
+                kind = embed::ParameterShape::Kind::ShortReal;
+                break;
+            case front::TopParameter::Kind::String:
+                kind = embed::ParameterShape::Kind::String;
+                break;
+        }
+        w.parameters.push_back({p.name, p.spelling, kind,
+                                p.typeFrom == front::TopParameter::TypeFrom::Value, p.signing,
+                                p.width, p.isSigned, p.fourState, p.value, p.realBits});
+    }
+    return w;
 }
 
 void error(const std::string& message) {
@@ -252,7 +274,7 @@ bool build(const fs::path& dir, const std::string& name, embed::LinkedModules li
 int libCreate(const front::CompileResult& compiled, const LibCreateOptions& options) {
     if (!compiled.verified) return kExitInputError;
     const auto& design = compiled.verified->design();
-    if (compiled.tops.size() != 1) {
+    if (compiled.tops.size() != 1 || compiled.topModules.size() != 1) {
         error("lib-create needs exactly one top module, and the design has " +
               std::to_string(compiled.tops.size()) + " (name one with --top)");
         return kExitInputError;
@@ -328,11 +350,17 @@ int libCreate(const front::CompileResult& compiled, const LibCreateOptions& opti
     }
     const auto& dir = work.path;
     const std::string header = name + ".h";
-    bool written = writeText(dir / "svdpi.h", tools::kSvdpi) &&
-                   writeText(dir / (name + "_entries.c"),
-                             embed::entrySource(name, shapes, *sir, options.seed, options.twoState,
-                                                embed::bindingText(binding), linked)) &&
-                   writeText(dir / header, embed::entryHeader(name, shapes));
+    const std::string wrapper = name + ".sv";
+    bool written =
+        writeText(dir / "svdpi.h", tools::kSvdpi) &&
+        writeText(dir / (name + "_entries.c"),
+                  embed::entrySource(name, shapes, *sir, options.seed, options.twoState,
+                                     embed::bindingText(binding), linked)) &&
+        writeText(dir / header, embed::entryHeader(name, shapes)) &&
+        writeText(
+            dir / wrapper,
+            embed::wrapperSource(
+                name, wrapperShape(compiled.topModules.front(), design.timePrecision), shapes));
     if (linked.regular) {
         const auto headers = dir / "include/kirimasim/kernel";
         fs::create_directories(headers, ec);
@@ -350,7 +378,7 @@ int libCreate(const front::CompileResult& compiled, const LibCreateOptions& opti
     }
     if (!build(dir, name, linked)) return kExitInputError;
     for (const auto& file :
-         {"lib" + name + std::string(kSharedSuffix), "lib" + name + ".a", header}) {
+         {"lib" + name + std::string(kSharedSuffix), "lib" + name + ".a", header, wrapper}) {
         fs::rename(dir / file, out / file, ec);
         if (ec) {
             error("cannot write " + (out / file).string() + ": " + ec.message());

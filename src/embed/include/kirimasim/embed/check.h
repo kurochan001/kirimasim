@@ -38,6 +38,8 @@ struct PortFacts {
     bool fourState = false;
     bool scalar = false;
     std::optional<sir::SlotId> slot;
+    std::string spelling;  ///< As source text writes it; `name` when empty.
+    bool isSigned = false;
 };
 
 /// The ports of the library in the order of the top (LIB_EXPORT_SPEC.md 2,

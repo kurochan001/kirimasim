@@ -47,7 +47,8 @@ ParseResult parseAndElaborate(std::span<const std::string> files);
 /// decided in embed.
 struct TopPort {
     enum class Direction : std::uint8_t { In, Out, InOut, Ref, None };
-    std::string name;  ///< As declared.
+    std::string name;      ///< As declared.
+    std::string spelling;  ///< As source text writes it: escaped when it must be (5.6.1).
     sir::SourceLoc loc;
     /// None for a port that is not one port symbol: an interface port, or
     /// a port with several parts.
@@ -55,9 +56,46 @@ struct TopPort {
     bool integral = false;
     std::uint32_t width = 0;  ///< In bits, for an integral type.
     bool fourState = false;
+    bool isSigned = false;
     bool scalar = false;  ///< Of `bit` or `logic` with no packed dimension.
     /// The variable or net that holds the port's value, when one does.
     std::optional<sir::SlotId> slot;
+};
+
+/// A value parameter of a top-level instance that the wrapper of
+/// `kirimasim lib-create` declares (LIB_EXPORT_SPEC.md 2, "Parameters").
+struct TopParameter {
+    enum class Kind : std::uint8_t { Integral, Real, ShortReal, String };
+    /// Where its type comes from (IEEE 1800-2023 6.20.2): its declaration,
+    /// or its final value when it has no data type and no range.
+    enum class TypeFrom : std::uint8_t { Declaration, Value };
+    std::string name;      ///< As declared.
+    std::string spelling;  ///< As source text writes it.
+    Kind kind = Kind::Integral;
+    TypeFrom typeFrom = TypeFrom::Declaration;
+    /// `signed` or `unsigned` when the declaration of a parameter whose type
+    /// comes from its value says so.
+    std::string signing;
+    std::uint32_t width = 0;  ///< In bits, for an integral one.
+    bool isSigned = false;
+    bool fourState = false;
+    /// The value that elaboration gave it: for an integral one its bits from
+    /// the most significant, each 0, 1, x or z; for a string its bytes.
+    std::string value;
+    std::uint64_t realBits = 0;  ///< For a real one, the bits of its value.
+};
+
+/// The definition of a top-level instance, as the wrapper repeats it.
+struct TopModule {
+    std::string spelling;  ///< The module's name as source text writes it.
+    /// Whether the definition has a time unit, its own or one that it takes
+    /// from a `timescale or --timescale (3.14.2.3).
+    bool timeUnit = false;
+    /// The value parameters the wrapper declares, in order of declaration.
+    std::vector<TopParameter> parameters;
+    /// The names of the other parameters that H may set: type parameters
+    /// and values of other types, which the wrapper does not declare.
+    std::vector<std::string> undeclared;
 };
 
 /// Result of compiling a design to SIR.
@@ -82,6 +120,8 @@ struct CompileResult {
     std::vector<TopPort> topPorts;
     /// The names of the top instances, in the order of elaboration.
     std::vector<std::string> tops;
+    /// The definitions of the top instances, in the same order.
+    std::vector<TopModule> topModules;
 
     /// The verified Design; a logic error when success is false.
     [[nodiscard]] const sir::Design& design() const;

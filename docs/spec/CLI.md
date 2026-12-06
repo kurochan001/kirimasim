@@ -30,7 +30,7 @@ kirimasim --version | --help
 - Without a subcommand, kirimasim compiles and runs.
 - `parse` stays as it has been since P0 (the test suite's P0 checks use it).
 - `build` and `run <model>`, which reuse a compiled model, come in P3.
-- `lib-create`, which makes a DPI library, comes in P7 (the design specification's "external interface"; approved on 2026-12-06 as proposal C of [P6 embedding M0](../notes/p6-embedding-m0.md)). It is in work: it writes the header and the two libraries with `--tier=vm` and `--tier=native` (embedding M1); the wrapper `<name>.sv` comes in M2:
+- `lib-create`, which makes a DPI library, comes in P7 (the design specification's "external interface"; approved on 2026-12-06 as proposal C of [P6 embedding M0](../notes/p6-embedding-m0.md)). It is in work: it writes the header and the two libraries with `--tier=vm` and `--tier=native` (embedding M1), and the wrapper `<name>.sv` (M2, whose matrix of LIB_EXPORT_SPEC 7 is in work):
 
 ```text
 kirimasim lib-create [options] --top=<name> --out-dir=<dir> <file>...
@@ -40,6 +40,7 @@ kirimasim lib-create [options] --top=<name> --out-dir=<dir> <file>...
 - It takes the input options of 2.1, `--state`, `--tier=vm|native`, `--seed`, and `--lib-name=<name>` (the top's name by default). The other options of 2.2 are not accepted, as there is no run.
 - The library runs as a direct run of its design without the options of a run: the limits of 2.6 keep their defaults, and with `--tier=native` the library holds the generated code that a direct run with `--tier=native` would load; what is not generated runs on the VM, as in a direct run.
 - Exit codes are those of a compile (section 5): 0 when the files are written, 2 for an error in the design or a construct that LIB_EXPORT_SPEC 2 refuses, with its position.
+- A SystemVerilog host compiles `<name>.sv` in place of the top's sources and loads the shared library as a DPI-C library; kirimasim as the host takes it with `-sv_lib <dir>/lib<name>` (LIB_EXPORT_SPEC 3).
 - The libraries hold kirimasim's own code, so `lib-create` builds them with the C and C++ compilers that built kirimasim, and with its flags that choose the C++ runtime and the sanitizers; it does not take `--cxx`. A program that links `lib<name>.a` links the C++ runtime, zlib and bzip2 as well.
 
 For a simulation from source or saved SIR, `--run-args` ends simulator and frontend option processing. Put design inputs before it. Every subsequent token is application data, including tokens beginning with a dash. A token beginning with `+` is available to the plusarg system functions with its original spelling. VPI command-line information contains the original invocation in order, including the delimiter. The usual diagnostics for an unknown option still apply before the delimiter. IEEE 1800-2023 clauses 21.6 and 38.17 (application-specific command-line information).

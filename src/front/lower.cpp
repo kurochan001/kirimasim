@@ -11,6 +11,7 @@
 // reported as an unsupported construct (CLI.md 5), never silently dropped.
 
 #include <algorithm>
+#include <bit>
 #include <cstdint>
 #include <limits>
 #include <map>
@@ -56,6 +57,7 @@
 #include "slang/diagnostics/TextDiagnosticClient.h"
 #include "slang/driver/Driver.h"
 #include "slang/numeric/Time.h"
+#include "slang/parsing/LexerFacts.h"
 #include "slang/syntax/AllSyntax.h"
 #include "slang/syntax/SyntaxTree.h"
 
@@ -92,6 +94,88 @@ int globalPrecision(const ast::Compilation& compilation) {
     for (const ast::CompilationUnitSymbol* unit : compilation.getCompilationUnits())
         if (unit->timeScale) take(unit->timeScale);
     return result.value_or(fallback);
+}
+
+/// `name` as source text writes it: as it is when it is a simple identifier
+/// (5.6) that is not a keyword of IEEE 1800-2023, escaped otherwise (5.6.1).
+std::string sourceIdentifier(std::string_view name) {
+    const auto start = [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
+    };
+    bool simple = !name.empty() && start(name.front());
+    for (const char c : name)
+        simple = simple && (start(c) || (c >= '0' && c <= '9') || c == '$');
+    const auto* keywords =
+        slang::parsing::LexerFacts::getKeywordTable(slang::parsing::KeywordVersion::v1800_2023);
+    if (simple && keywords != nullptr && keywords->find(name) == keywords->end())
+        return std::string(name);
+    return "\\" + std::string(name) + " ";
+}
+
+/// A value parameter of the top as the wrapper declares it, or nothing when
+/// the wrapper cannot write its type or value (LIB_EXPORT_SPEC.md 2).
+std::optional<TopParameter> topParameter(const ast::ParameterSymbol& symbol) {
+    TopParameter p;
+    p.name = std::string(symbol.name);
+    p.spelling = sourceIdentifier(symbol.name);
+    // 6.20.2: with no data type and no range, the type is the final value's.
+    if (const auto* syntax = symbol.getDeclaredType()->getTypeSyntax();
+        syntax != nullptr && syntax->kind == slang::syntax::SyntaxKind::ImplicitType) {
+        const auto& implicit = syntax->as<slang::syntax::ImplicitTypeSyntax>();
+        if (implicit.dimensions.empty()) {
+            p.typeFrom = TopParameter::TypeFrom::Value;
+            if (implicit.signing.valid()) p.signing = std::string(implicit.signing.rawText());
+        }
+    }
+    const auto& type = symbol.getType();
+    const auto& value = symbol.getValue();
+    if (type.isIntegral() && value.isInteger()) {
+        const auto& bits = value.integer();
+        p.kind = TopParameter::Kind::Integral;
+        p.width = static_cast<std::uint32_t>(type.getBitWidth());
+        p.isSigned = type.isSigned();
+        p.fourState = type.isFourState();
+        if (bits.getBitWidth() != p.width) return std::nullopt;
+        for (auto i = static_cast<std::int32_t>(p.width); i-- > 0;)
+            p.value += bits[i].toChar();
+        return p;
+    }
+    if (type.isFloating() && value.isReal()) {
+        p.kind = TopParameter::Kind::Real;
+        p.realBits = std::bit_cast<std::uint64_t>(double(value.real()));
+        return p;
+    }
+    if (type.isFloating() && value.isShortReal()) {
+        p.kind = TopParameter::Kind::ShortReal;
+        p.realBits = std::bit_cast<std::uint32_t>(float(value.shortReal()));
+        return p;
+    }
+    if (type.isString() && value.isString()) {
+        p.kind = TopParameter::Kind::String;
+        p.value = value.str();
+        return p;
+    }
+    return std::nullopt;
+}
+
+/// The definition of a top-level instance, as the wrapper of lib-create
+/// repeats it: its name, whether it has a time unit, and the parameters
+/// that H may set (not the local ones).
+TopModule topModule(const ast::InstanceSymbol& top) {
+    TopModule m;
+    m.spelling = sourceIdentifier(top.getDefinition().name);
+    m.timeUnit = top.getDefinition().timeScale.has_value();
+    for (const auto* base : top.body.getParameters()) {
+        if (base->isLocalParam()) continue;
+        std::optional<TopParameter> p;
+        if (base->symbol.kind == ast::SymbolKind::Parameter)
+            p = topParameter(base->symbol.as<ast::ParameterSymbol>());
+        if (p)
+            m.parameters.push_back(std::move(*p));
+        else
+            m.undeclared.emplace_back(base->symbol.name);
+    }
+    return m;
 }
 
 sir::Edge edgeOf(ast::EdgeKind k) {
@@ -1757,6 +1841,7 @@ std::vector<TopPort> Lowerer::topPorts(const ast::RootSymbol& root) {
         for (const auto* port : top->body.getPortList()) {
             TopPort p;
             p.name = std::string(port->name);
+            p.spelling = sourceIdentifier(port->name);
             p.loc = loc(port->location);
             if (const auto* ps = port->as_if<ast::PortSymbol>()) {
                 switch (ps->direction) {
@@ -1771,6 +1856,7 @@ std::vector<TopPort> Lowerer::topPorts(const ast::RootSymbol& root) {
                 p.integral = type.isIntegral();
                 p.width = p.integral ? static_cast<std::uint32_t>(type.getBitWidth()) : 0;
                 p.fourState = type.isFourState();
+                p.isSigned = type.isSigned();
                 p.scalar = type.isScalar();
                 if (ps->internalSymbol)
                     if (const auto it = slots_.find(ps->internalSymbol); it != slots_.end())
@@ -3885,8 +3971,10 @@ CompileResult compile(std::span<const std::string> args, const CompileOptions& o
         lowerer.lower(compilation->getRoot());
         if (options.preservePorts && !lowerer.numErrors()) lowerer.preservePortSlots();
         result.topPorts = lowerer.topPorts(compilation->getRoot());
-        for (const auto* top : compilation->getRoot().topInstances)
+        for (const auto* top : compilation->getRoot().topInstances) {
             result.tops.emplace_back(top->name);
+            result.topModules.push_back(topModule(*top));
+        }
     } catch (const Unsupported&) {
         // Declaration discovery can stop before any procedure owns a catch.
         // The diagnostic is already recorded, including a low-stack stop.
