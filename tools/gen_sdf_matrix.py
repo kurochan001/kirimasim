@@ -1585,9 +1585,10 @@ def load_runs():
                        (load_item('INTERCONNECT', 'u.a', d('2'), source='d.i.y'), [u]),
                        (load_item('INTERCONNECT', 'u.a', d('3'), d('4'), source='d.y'), [u])])])])],
                    [u], [('n', [('root', n, 0)]), ('u.a', [('load', u, n, 0)])])
-    # A net with two sources: INTERCONNECT on it is step 5's, an error
-    # before anything is annotated.
-    n = Root('n', WAVE, driver='d1')
+    # A wor net with two sources: their drivers resolve as wor, so they are
+    # not apart (step 5), and INTERCONNECT on it is an error before
+    # anything is annotated.
+    n = Root('n', WAVE, kind='wor', driver='d1')
     u = Load('top.u.a', ns, ns)
     item = load_item('INTERCONNECT', 'u.a', d('3'), source='d1.y')
     yield load_run('interconnect_sources', DR + LD, ["dr d2(1'b0, 1'b0, n);", 'ld u(n);'], [n],
@@ -1595,7 +1596,9 @@ def load_runs():
                                                     (item, [u])])])])],
                    [u], [('n', [('root', n, 0)]), ('u.a', [('load', u, n, 0)])],
                    error=(item, 'unsupported: SDF INTERCONNECT on a net with several sources '
-                                '(not implemented yet)'))
+                                'whose drivers are not apart: joined to another net by a switch '
+                                'or a port that is not collapsed, or of a kind other than wire '
+                                'and tri (not implemented)'))
 
     # The hierarchy: a load point inside another inherits its delays until
     # written itself, and its own count from the net's sources (32.4.4).
