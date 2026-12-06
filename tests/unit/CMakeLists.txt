@@ -174,3 +174,7 @@ gtest_discover_tests(kirimasim_embed_core_tests)
 add_executable(kirimasim_embed_entry_tests embed_entry_test.cpp)
 target_link_libraries(kirimasim_embed_entry_tests PRIVATE kirimasim_front kirimasim_embed GTest::gtest_main)
 gtest_discover_tests(kirimasim_embed_entry_tests)
+
+add_executable(kirimasim_embed_check_tests embed_check_test.cpp)
+target_link_libraries(kirimasim_embed_check_tests PRIVATE kirimasim_front kirimasim_embed GTest::gtest_main)
+gtest_discover_tests(kirimasim_embed_check_tests)

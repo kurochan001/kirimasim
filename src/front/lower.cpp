@@ -1751,6 +1751,36 @@ void Lowerer::preservePortSlots() {
     }
 }
 
+std::vector<TopPort> Lowerer::topPorts(const ast::RootSymbol& root) {
+    std::vector<TopPort> ports;
+    for (const auto* top : root.topInstances)
+        for (const auto* port : top->body.getPortList()) {
+            TopPort p;
+            p.name = std::string(port->name);
+            p.loc = loc(port->location);
+            if (const auto* ps = port->as_if<ast::PortSymbol>()) {
+                switch (ps->direction) {
+                    case ast::ArgumentDirection::In: p.direction = TopPort::Direction::In; break;
+                    case ast::ArgumentDirection::Out: p.direction = TopPort::Direction::Out; break;
+                    case ast::ArgumentDirection::InOut:
+                        p.direction = TopPort::Direction::InOut;
+                        break;
+                    case ast::ArgumentDirection::Ref: p.direction = TopPort::Direction::Ref; break;
+                }
+                const auto& type = ps->getType();
+                p.integral = type.isIntegral();
+                p.width = p.integral ? static_cast<std::uint32_t>(type.getBitWidth()) : 0;
+                p.fourState = type.isFourState();
+                p.scalar = type.isScalar();
+                if (ps->internalSymbol)
+                    if (const auto it = slots_.find(ps->internalSymbol); it != slots_.end())
+                        p.slot = it->second;
+            }
+            ports.push_back(std::move(p));
+        }
+    return ports;
+}
+
 void Lowerer::declareInstance(const ast::InstanceSymbol& inst, sir::InstanceId parent) {
     // Every instance comes here: at the top, in a module or a generate
     // block, and as an element of an instance array.
@@ -3854,6 +3884,7 @@ CompileResult compile(std::span<const std::string> args, const CompileOptions& o
     try {
         lowerer.lower(compilation->getRoot());
         if (options.preservePorts && !lowerer.numErrors()) lowerer.preservePortSlots();
+        result.topPorts = lowerer.topPorts(compilation->getRoot());
     } catch (const Unsupported&) {
         // Declaration discovery can stop before any procedure owns a catch.
         // The diagnostic is already recorded, including a low-stack stop.

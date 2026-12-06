@@ -207,6 +207,19 @@ State Instance::eval(std::uint64_t t, std::span<const std::uint64_t> inputs,
         if (late) s.lateInSlot[i] = true;
         std::ranges::copy(value, last.begin());
     }
+    // LIB_EXPORT_SPEC.md 2: lib-create refuses what would schedule an event
+    // at a later time; one that does all the same would wait for a call
+    // that may never come, so M ends here instead of going on wrongly.
+    if (running && s.model->laterEvents()) {
+        std::fprintf(s.options.err,
+                     "kirimasim: internal error: the embedded model scheduled an event at a "
+                     "later time than the host's time %llu (LIB_EXPORT_SPEC.md 2)\n",
+                     static_cast<unsigned long long>(t));
+        s.model->finish();
+        s.flush();
+        s.over = true;
+        return State::Fatal;
+    }
     s.flush();
     return running ? State::Running : s.endState();
 }

@@ -9,7 +9,7 @@ file(READ ${KIRIMA_ENTRY_ABI_HEADER} KIRIMA_ENTRY_ABI_TEXT)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${KIRIMA_ENTRY_ABI_HEADER})
 configure_file(entry_abi_text.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/entry_abi_text.h @ONLY)
 
-add_library(kirimasim_embed STATIC core.cpp entry_abi.cpp generate.cpp)
+add_library(kirimasim_embed STATIC check.cpp core.cpp entry_abi.cpp generate.cpp)
 target_include_directories(kirimasim_embed PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
     PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(kirimasim_embed PUBLIC kirimasim_sir kirimasim_kernel kirimasim_vm)

@@ -10,6 +10,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <vector>
 
 #include "kirimasim/sir/design.h"
 #include "kirimasim/sir/verified.h"
@@ -41,6 +42,24 @@ struct ParseResult {
 /// by slang itself and make the result unsuccessful.
 ParseResult parseAndElaborate(std::span<const std::string> files);
 
+/// A port of a top-level instance, as `kirimasim lib-create` reads it
+/// (LIB_EXPORT_SPEC.md 2). Facts only; which ports a library accepts is
+/// decided in embed.
+struct TopPort {
+    enum class Direction : std::uint8_t { In, Out, InOut, Ref, None };
+    std::string name;  ///< As declared.
+    sir::SourceLoc loc;
+    /// None for a port that is not one port symbol: an interface port, or
+    /// a port with several parts.
+    Direction direction = Direction::None;
+    bool integral = false;
+    std::uint32_t width = 0;  ///< In bits, for an integral type.
+    bool fourState = false;
+    bool scalar = false;  ///< Of `bit` or `logic` with no packed dimension.
+    /// The variable or net that holds the port's value, when one does.
+    std::optional<sir::SlotId> slot;
+};
+
 /// Result of compiling a design to SIR.
 struct CompileResult {
     /// True when the design was elaborated, lowered and verified.
@@ -58,6 +77,9 @@ struct CompileResult {
     /// Set exactly when success is true: the Design, past sir::verifyDesign
     /// (docs/notes/verified-design.md).
     std::optional<sir::VerifiedDesign> verified;
+    /// The ports of the top-level instances, in their order, when the design
+    /// was lowered.
+    std::vector<TopPort> topPorts;
 
     /// The verified Design; a logic error when success is false.
     [[nodiscard]] const sir::Design& design() const;

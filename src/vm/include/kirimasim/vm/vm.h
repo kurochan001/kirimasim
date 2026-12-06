@@ -169,6 +169,9 @@ public:
     /// ended or t is in the past.
     bool enter(std::uint64_t ticks);
     bool settle(kernel::SafePointHook firstNba = {});
+    /// Whether the model has an event at a later time than its present,
+    /// which an embedded model must not have (LIB_EXPORT_SPEC.md 2).
+    [[nodiscard]] bool laterEvents() const;
     /// Stop at the current timestamp and run final procedures exactly once.
     RunResult finish();
     [[nodiscard]] const RunResult& result() const;

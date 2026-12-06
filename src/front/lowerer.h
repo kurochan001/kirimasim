@@ -223,6 +223,8 @@ public:
 
     void lower(const ast::RootSymbol& root);
     void preservePortSlots();
+    /// The ports of the top-level instances (front.h, TopPort).
+    std::vector<TopPort> topPorts(const ast::RootSymbol& root);
     void buildForeignReflection();
     void reflectParameters(const ast::Scope& scope, const std::string& name, sir::TimeScale scale);
     void prepareForeignNets();

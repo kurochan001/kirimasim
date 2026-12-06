@@ -12166,6 +12166,7 @@ bool Model::settle(kernel::SafePointHook firstNba) {
     if (impl_->result.reason != kernel::EndReason::Quiescent) impl_->closed = true;
     return !impl_->closed;
 }
+bool Model::laterEvents() const { return impl_->context->scheduler().futureEvents(); }
 bool Model::advanceTo(std::uint64_t ticks) {
     if (impl_->closed || ticks < time() || impl_->context->scheduler().embeddedOpen()) return false;
     auto& scheduler = impl_->context->scheduler();

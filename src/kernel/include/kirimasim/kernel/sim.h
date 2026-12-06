@@ -1064,6 +1064,8 @@ public:
     /// Closes the open slot of an embedded model, if any.
     void closeEmbedded();
     [[nodiscard]] bool embeddedOpen() const noexcept { return embeddedOpen_; }
+    /// Whether an event waits at a later time than the present.
+    [[nodiscard]] bool futureEvents() const { return !futureEmpty(); }
     /// Release pending callbacks and captured values before their host is destroyed.
     void abandon() noexcept;
     /// After run(): runs the final procedures once each, in the order
