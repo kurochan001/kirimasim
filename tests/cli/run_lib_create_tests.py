@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """Check the products of `kirimasim lib-create` (CLI.md 1, LIB_EXPORT_SPEC.md).
 
-The libraries hold only the five entries of LIB_EXPORT_SPEC 5 as visible
+The products are the wrapper, the header and the two libraries. The
+libraries hold only the five entries of LIB_EXPORT_SPEC 5 as visible
 symbols, a C host drives them through the header, the shared and the static
 library give the same output, and the refusals of LIB_EXPORT_SPEC 2 and the
 options that lib-create does not take end with exit code 2 and no products.
@@ -174,7 +175,8 @@ def main():
             check(made.returncode == 0 and made.stderr == "",
                   f"lib-create --tier={tier} counter: exit {made.returncode}, "
                   f"stderr {made.stderr!r}")
-            check(products(out) == sorted(["counter.h", "libcounter" + SHARED, "libcounter.a"]),
+            check(products(out) == sorted(["counter.h", "counter.sv", "libcounter" + SHARED,
+                                           "libcounter.a"]),
                   f"--tier={tier} products {products(out)}")
             if made.returncode != 0:
                 continue
@@ -216,8 +218,15 @@ def main():
                                             "--out-dir=named", "counter.sv"], work)
         check(named.returncode == 0, f"--lib-name: {named.stderr}")
         if named.returncode == 0:
-            check(products(work / "named") == sorted(["ctr.h", "libctr" + SHARED, "libctr.a"]),
+            check(products(work / "named") == sorted(["ctr.h", "ctr.sv", "libctr" + SHARED,
+                                                      "libctr.a"]),
                   f"--lib-name products {products(work / 'named')}")
+            # The wrapper is named like the top and calls the library's entries
+            # (LIB_EXPORT_SPEC 3); a two-state library's ports are bits.
+            wrapper = (work / "named" / "ctr.sv").read_text()
+            for text in ("module counter (", "input bit [7:0] step", "output bit odd",
+                         "function int km_ctr_eval(", "km_ctr_create($sformatf(\"%m\"))"):
+                check(text in wrapper, f"--lib-name wrapper lacks {text!r}")
             header = (work / "named" / "ctr.h").read_text()
             for text in ("int km_ctr_eval(", "svBit i0_clk", "const svBitVecVal* i2_step",
                          "svBitVecVal* o3_count", "svBit* o4_odd"):
