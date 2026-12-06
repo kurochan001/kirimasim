@@ -20,6 +20,8 @@ When this file and a rule differ, the rule holds: [CLAUDE.md](CLAUDE.md), [AI_PO
 
 **2026-12-06 (documentation review):** a review of the documents changed since `0444094d` corrected them and, with the maintainer's approval, the specifications. What it left is in its [handoff note](docs/notes/doc-review-handoff-2026-12-06.md): seven places where the specifications and the code disagree, each waiting for the maintainer's choice of side (three of them end with exit code 3), and a missing test of `detect_overlap`.
 
+**2026-12-06 (P6 complete):** the maintainer judged P6 complete with its timing plan, for 0.6.0, and moved its parallel execution and embedding parts to P7 ([roadmap](docs/notes/p3-p7-roadmap-revision.md)). Embedding M1 goes on as P7 work; the notes keep their P6 names.
+
 ## 1. What changed on 2026-11-29
 
 Thirteen commits, `a8b9205d` to `4c1f6610`. All are documents; no file under `src/`, `tests/` or `tools/` changed.
@@ -125,7 +127,7 @@ Write the measurement plan below and submit it for review.
 - Approve the [P12 plan](docs/notes/p12-code-coverage-plan.md) for code coverage of the design (added 2026-11-30). Its place was chosen the same day: M1 after P4's exit and P8 M1, with P10 M2a; M2 right after it; M3 to M5 beside P5, before P7's final tuning.
 - Approve the [P14 plan](docs/notes/p14-integrated-debug-plan.md) for schematics, tracing and an integrated debug view in VS Code (added 2026-12-01), choose its place in the order, and decide its approvals: a new repository kirimasim-vscode, elkjs under the EPL-2.0 for the extension only, `introspect` depending on `sir`, and pywellen for the Python service.
 - Approve the [P15 plan](docs/notes/p15-fewer-events-plan.md) for synchronous RTL with less event work (added 2026-12-02; its order was chosen the same day), and whether the ladder's rungs become its exit criteria.
-- Approve the [P6 plan for parallel execution](docs/notes/p6-parallel-execution-plan.md) (added 2026-12-02), which keeps multithreading in P6 and starts it after P15 M2; after its M0, set the threshold of the entry criterion approved on 2026-11-29.
+- Approve the [P6 plan for parallel execution](docs/notes/p6-parallel-execution-plan.md) (added 2026-12-02), which now belongs to P7 (moved from P6 on 2026-12-06) and starts after P15 M2; after its M0, set the threshold of the entry criterion approved on 2026-11-29.
 - In the sister repositories: kirimasim-regress still lists the result file and the option that counts `$error` as proposed and not decided; kirimasim-uvm-tests lists associative arrays indexed by class handles under stage 2, while static storage makes them a need of stage 0.
 
 ## 5. Side milestones and approvals still open

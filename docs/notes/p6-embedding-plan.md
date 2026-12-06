@@ -4,6 +4,8 @@
 
 Date: 2026-12-06. Base `1b868054`. Status: **approved on 2026-12-06** ([approvals](#approvals-this-plan-needs)): the plan (item 1), and items 2, 3 (for 6a) and 5 as recommended. Item 4 was approved with [M0](p6-embedding-m0.md) on the same day, and 6b comes back with M4. Written after every milestone of the [timing plan](p6-timing-plan.md) had its steps done, for the part of P6 that has no plan yet ([P6 plan: parallel execution, "The rest of P6"](p6-parallel-execution-plan.md#the-rest-of-p6)). Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note. The amendments it needs are listed in "Approvals this plan needs", and are made only after a person approves them.
 
+**Moved to P7 (2026-12-06).** The maintainer judged P6 complete with its timing plan, and this part moved to P7. The note keeps its name and its wording of P6.
+
 ## Purpose
 
 Compile a part of a design into a library that another simulator calls through DPI-C, with a generated wrapper module of the same name and ports. A testbench on another simulator can then run that part on kirimasim, with four-state ports. The uses are speed (a large block under a testbench that stays where it is), handing over a compiled block without its RTL, and trying kirimasim without replacing a simulator.

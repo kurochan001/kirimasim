@@ -4,6 +4,8 @@
 
 Date: 2026-12-06. Base `caa37581` (0.6.0). Status: **approved on 2026-12-06**, all as recommended: proposals A to D went into the specifications, and Verilator in CI is decided when M3 ends. This is M0 of the [embedding plan](p6-embedding-plan.md): which hosts can load a library and its wrapper, what a call across the boundary costs, and the proposals of approval item 4 (LIB_EXPORT_SPEC, RUNTIME_ABI 7, CLI.md and UNSPECIFIED_BEHAVIOR). Nothing in `docs/spec/` or the code changes with this note; the texts below go into the specifications only after a person approves them.
 
+**Moved to P7 (2026-12-06).** The maintainer judged P6 complete with its timing plan, and this part moved to P7. The note keeps its name and its wording of P6.
+
 ## Evidence
 
 ### 1. Which hosts load a DPI-C library

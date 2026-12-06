@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · Development progress</title>
-  <desc id="desc">P0–P5 complete; P5 was released in 0.5.0. P6 is in progress: the P6 timing plan (switch-level modeling, module paths and timing checks) is complete, all nine milestones, and was released in 0.6.0. The parallel and embedding parts of P6 are not counted. A netlist of 358 IHP sg13g2 cells, with an SDF file from OpenSTA and its timing checks, matched its RTL for 20,000 cycles on both tiers, with the same checksum as Icarus 13.0. P7 is planned.</desc>
+  <desc id="desc">P0–P6 complete. P6 was judged complete on 2026-12-06 and released in 0.6.0, with all nine milestones of its timing plan (switch-level modeling, module paths and timing checks). A netlist of 358 IHP sg13g2 cells, with an SDF file from OpenSTA and its timing checks, matched its RTL for 20,000 cycles on both tiers, with the same checksum as Icarus 13.0. P7 is planned; it takes the parallel execution and embedding parts of P6.</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -21,19 +21,19 @@
   <text x="56" y="99" class="phase">P0–P5</text>
   <text x="216" y="99" class="status" text-anchor="end">Complete</text>
   <rect x="238" y="69" width="204" height="48" rx="6" fill="#d7f0e9"/>
-  <circle cx="256" cy="93" r="5.5" fill="#007461"/>
+  <path d="M251 93l4 4 7-9" fill="none" stroke="#006052" stroke-width="2.5"/>
   <text x="270" y="99" class="phase">P6</text>
-  <text x="430" y="99" class="status active" text-anchor="end">In progress</text>
+  <text x="430" y="99" class="status active" text-anchor="end">Complete</text>
   <rect x="452" y="69" width="204" height="48" rx="6" fill="#f1f3f4"/>
   <circle cx="470" cy="93" r="5.5" fill="none" stroke="#64757d" stroke-width="1.7"/>
   <text x="484" y="99" class="phase">P7</text>
   <text x="644" y="99" class="status" text-anchor="end">Planned</text>
-  <text x="25" y="150" class="name">P6 timing plan: complete in 0.6.0</text>
-  <text x="655" y="150" class="section active" text-anchor="end">9 of 9</text>
+  <text x="25" y="150" class="name">P6 completion</text>
+  <text x="655" y="150" class="section active" text-anchor="end">Complete</text>
   <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#dce9e5"/>
   <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#007461"/>
-  <text x="25" y="190" class="status">Parallel execution and embedding, the other parts of P6, are not counted.</text>
-  <text x="25" y="230" class="section">P6 timing plan milestones</text>
+  <text x="25" y="190" class="status">Judged on 2026-12-06 and released as 0.6.0; parallel and embedding moved to P7.</text>
+  <text x="25" y="230" class="section">P6 milestones</text>
   <path d="M24 243h632" stroke="#bdccce"/>
   <text x="26" y="269" class="id">M0</text>
   <text x="95" y="269" class="name">Evidence and proposals</text>

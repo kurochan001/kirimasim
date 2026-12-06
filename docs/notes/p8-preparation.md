@@ -74,6 +74,8 @@ cocotb (BSD licence; 2.0.1 was released on 2025-11-15, the version is checked ag
 
 ## P6
 
+On 2026-12-06 the maintainer judged P6 complete; 6a and 6b move to P7 with the embedding part.
+
 ### 6a. Whether `lib-create` exposes the introspection model
 
 LIB_EXPORT_SPEC decides whether the library that `lib-create` makes exposes the introspection model (a slang-free C++ or C interface), or explicitly not. Either way, P8 keeps slang's types out of the model's headers from M1, so that the interface is designed once.

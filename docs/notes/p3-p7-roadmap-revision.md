@@ -22,6 +22,8 @@ A plan for switch-level modeling, module paths and timing checks, the part of P6
 
 A plan for embedding (`lib-create`), the part of P6 that compiles a part of a design into a library that another simulator calls through DPI-C, was written and approved on 2026-12-06. [P6 plan: embedding (`lib-create`)](p6-embedding-plan.md)
 
+The maintainer judged P6 complete on 2026-12-06 with its timing plan, released as 0.6.0. Its parallel execution and embedding parts move to P7, with the P8 preparation items 6a and 6b and what the P9 and P11 plans ask of P6 (a barrier before a pause in parallel execution, and snapshots only after it). [P6 timing plan](p6-timing-plan.md)
+
 The maintainer judged P4 complete on 2026-12-01, at `d7700a67`. [Exit record](p4-exit.md)
 
 The maintainer started P5 on 2026-12-02. A plan that breaks P5 into work items, with the decisions it needs, was written and approved the same day (items 1 and 3 to 16 of its decisions, as recommended; the licence review stays with the maintainer); the approved scope below does not change. [P5 plan](p5-plan.md)

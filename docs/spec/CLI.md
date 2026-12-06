@@ -30,7 +30,7 @@ kirimasim --version | --help
 - Without a subcommand, kirimasim compiles and runs.
 - `parse` stays as it has been since P0 (the test suite's P0 checks use it).
 - `build` and `run <model>`, which reuse a compiled model, come in P3.
-- `lib-create`, which makes a DPI library, comes in P6 (the design specification's "external interface"; approved on 2026-12-06 as proposal C of [P6 embedding M0](../notes/p6-embedding-m0.md); not implemented yet):
+- `lib-create`, which makes a DPI library, comes in P7 (the design specification's "external interface"; approved on 2026-12-06 as proposal C of [P6 embedding M0](../notes/p6-embedding-m0.md); not implemented yet):
 
 ```text
 kirimasim lib-create [options] --top=<name> --out-dir=<dir> <file>...

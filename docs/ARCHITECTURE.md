@@ -7,7 +7,7 @@
 This is a short overview. The detailed specifications live in
 [docs/spec/](spec/).
 
-The maintainer judged P1 complete at `241e6aaf`. The tier 1 interpreter and shared kernel run the documented P1 subset. P3 completed tier 2 C++ generation and its two Ibex/CoreMark targets in 0.3.0. P4 completed calls between generated C++ and the VM across waits and fused island evaluation in 0.4.0. P5 added the testbench features in 0.5.0, and 0.6.0 completed the timing plan of P6: switch-level modeling, module paths, timing checks and SDF annotation. [P1 exit report](notes/p1-m8-report.md) · [P3 exit measurements](BENCHMARKS.md#p3-performance-targets) · [P4 exit record](notes/p4-exit.md) · [P5 exit record](notes/p5-exit.md) · [P6 acceptance record](notes/p6-acceptance-execution.md)
+The maintainer judged P1 complete at `241e6aaf`. The tier 1 interpreter and shared kernel run the documented P1 subset. P3 completed tier 2 C++ generation and its two Ibex/CoreMark targets in 0.3.0. P4 completed calls between generated C++ and the VM across waits and fused island evaluation in 0.4.0. P5 added the testbench features in 0.5.0, and 0.6.0 completed P6: switch-level modeling, module paths, timing checks and SDF annotation. [P1 exit report](notes/p1-m8-report.md) · [P3 exit measurements](BENCHMARKS.md#p3-performance-targets) · [P4 exit record](notes/p4-exit.md) · [P5 exit record](notes/p5-exit.md) · [P6 acceptance record](notes/p6-acceptance-execution.md)
 
 The P4 plan extends the shared runtime to calls that suspend across VM and native frames, and to combinational evaluation that respects intermediate-signal observers. [P4 milestones and acceptance cases](notes/p3-p7-roadmap-revision.md#new-p4-scope-and-acceptance-tests)
 

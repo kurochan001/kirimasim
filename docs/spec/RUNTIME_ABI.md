@@ -823,7 +823,7 @@ table field or descriptor changes.
 - **slang's threads (added 2026-10-21, approved):** front has slang do all its work on the calling thread (slang's `--threads=1`). Otherwise slang does part of the compilation on a thread pool whose threads have the system's default stack, 512 KiB on macOS, and statements or expressions nested about 1000 deep, which slang accepts, run out of stack there (#35). Measured on 2026-10-21 on a generated design of 2000 modules (1.3 MB), compiling and running took the same time either way (0.73 to 0.79 s, dev). On Linux, glibc gives a new thread the stack of `ulimit -s` (8 MiB on the machine checked), and those designs pass there with the pool too.
 - **The stack left (added 2026-10-21, approved):** the count of nested calls (10000, SCHEDULER_SPEC.md 16.2) is the limit of the design; besides it, kirimasim stops before the stack of the thread it runs on runs out, on whatever thread that is and in every build (#38). When a Context starts running a design, and when front starts, the range of the current thread's stack is read once (on macOS with `pthread_get_stackaddr_np` and `pthread_get_stacksize_np`, on Linux with `pthread_getattr_np`) and kept in the Context or in front's state, not in a global. Each call of the design (the VM's synchronous calls, the calls the kernel makes for waits, and deferred calls) and each step of front's recursion over the syntax first checks that more than 1 MiB is left. If not, the VM ends the run with resource_limit (code 6), with the line of SCHEDULER_SPEC.md 16.2 saying `the stack of this thread is nearly used up`, and front stops with the diagnostic `<file>:<line>:<column>: error: nested too deeply for the stack of this thread` (code 2). Where the stack cannot be read, only the count applies.
 - Generated code is built (the C++ compiled) in a process separate from the simulation.
-- Future multithreaded execution (P6) is limited to parallelism inside static islands, and the form of the boundary is meant not to change (draft).
+- Future multithreaded execution (P7) is limited to parallelism inside static islands, and the form of the boundary is meant not to change (draft).
 - **Functions the kernel calls for waits (added 2026-10-18, approved):** the eval and guard functions of waits (the expressions of monitor records, and `iff`) may write the variables of the subroutines they call and trigger events, as the SystemVerilog they come from may; front rejects other writes (SCHEDULER_SPEC.md 9.5). The kernel calls them while it walks its lists of waiters and monitor records, so it keeps such a change or trigger and announces it, in the order made, when the outermost walk ends, in the same time slot. These functions do not wait, and do not call the table's functions that run processes.
 
 ## 6. Typed heap, GC and safepoints (P1 amendment approved 2026-10-23)
@@ -1060,7 +1060,7 @@ positioned ResourceLimit policy; do not accept incomplete notifications.
 Tier 1 still uses the C++ kernel API directly. No external function-table
 entry, C ABI change, new dependency or exception across the boundary is added.
 
-## 7. Libraries embedded in other simulators (P6)
+## 7. Libraries embedded in other simulators (P7)
 
 Approved on 2026-12-06 ([P6 embedding M0](../notes/p6-embedding-m0.md), proposal B); not implemented yet.
 
@@ -1072,7 +1072,7 @@ Section 4 and the public C headers specify ABI 0.5 status values, errors, owners
 
 - Class/mailbox/weak-reference GC extensions, fibers and DPI-C tasks;
   the dynamic-container heap and collection contract is specified in section 6.
-The approvals below use the phase labels in effect before the November 26 revision. Consult the [current roadmap](../notes/p3-p7-roadmap-revision.md) for the mixed-execution work in P4, broader testbench work in P5 and parallel execution in P6.
+The approvals below use the phase labels in effect before the November 26 revision. Consult the [current roadmap](../notes/p3-p7-roadmap-revision.md) for the mixed-execution work in P4, broader testbench work in P5 and parallel execution in P7.
 
 - (Approved 2026-10-19.) The frame of a parent that a child process refers to is kept until the child ends, as a root of GC (P4; 6).
 - (Approved 2026-10-19.) `$finish` called inside a DPI-C export is marked and returned to C, and the run starts to end at the end of the SystemVerilog statement; `svLogicVecVal` arguments and the storage of open arrays are valid only during the call (P4).
@@ -1084,7 +1084,7 @@ The approvals below use the phase labels in effect before the November 26 revisi
 
 - Separate Contexts can run in one process, one after another, or at the same time on separate threads.
 - The same input gives the same output, whatever the order of the runs, whatever ran before in the same process, and whatever other Contexts run at the same time.
-- Running one simulation on several threads is decided in P6 (5, 8) and is outside this section; nothing here constrains it.
+- Running one simulation on several threads is decided in P7 (5, 8) and is outside this section; nothing here constrains it.
 
 ### 9.2 Terms
 

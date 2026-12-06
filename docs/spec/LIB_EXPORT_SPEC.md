@@ -11,7 +11,7 @@ driver forms.
 
 **Revision (2026-11-26):** P3–P7 roadmap update; DPI library export moves to P6 ([roadmap revision](../notes/p3-p7-roadmap-revision.md)).
 
-Priority: P6. Status: **approved (2026-12-06)**, as proposal A of [P6 embedding M0](../notes/p6-embedding-m0.md), which gives the evidence behind it. Not implemented yet: M1 and M2 of the [embedding plan](../notes/p6-embedding-plan.md) implement it.
+Priority: P7 (moved from P6 on 2026-12-06, when P6 was judged complete). Status: **approved (2026-12-06)**, as proposal A of [P6 embedding M0](../notes/p6-embedding-m0.md), which gives the evidence behind it. Not implemented yet: M1 and M2 of the [embedding plan](../notes/p6-embedding-plan.md) implement it.
 
 In this document, H is the host simulator, W an instance of the wrapper, M the model that W owns, and t H's present time.
 
@@ -26,7 +26,7 @@ In this document, H is the host simulator, W an instance of the wrapper, M the m
 
 - **Ports:** the top's ports are `input` and `output` ports of integral types: scalars, packed vectors, packed structures and packed arrays (passed as their bits), signed or not, of any width. `inout` and `ref` ports, interface ports, unpacked arrays, `real`, `string` and other types are errors at `lib-create`.
 - **Time:** the design must never schedule an event at a later time than the present. A delay control, a delay of a continuous assignment, a gate, a net or a module path, a timing check, and a wait on time are errors at `lib-create`; a constant `#0` is accepted, as it does not leave the time slot. A time that the model reaches only from a value known at run time (`#d` with `d` a variable) is an error too.
-- **Foreign calls:** DPI-C imports and exports and VPI inside the design are errors at `lib-create` in P6.
+- **Foreign calls:** DPI-C imports and exports and VPI inside the design are errors at `lib-create` in P7.
 - **Parameters:** the top's parameters keep the values that elaboration gives them (kirimasim has no option to override them). The wrapper declares the same parameters with those values, and an elaboration-time check refuses any other value that H gives.
 - **Everything else** that kirimasim runs directly is accepted, at the same level of support as a direct run, and nothing is dropped in silence.
 
@@ -59,7 +59,7 @@ The header `<name>.h` declares, with `<p>` = `km_<name>`:
 
 | Entry | Use |
 | --- | --- |
-| `int <p>_abi(void)` | The version of these entries (1 for P6) |
+| `int <p>_abi(void)` | The version of these entries (1 for P7) |
 | `void* <p>_create(const char* scope)` | Rule 1; a null result is an error, with a message on `stderr` |
 | `int <p>_eval(void* m, long long t, <inputs>, <outputs>, <masks>)` | Rules 2 to 6. Inputs and outputs as DPI-C passes the port types (`svLogicVecVal` or `svBitVecVal` for vectors, `svLogic` or `svBit` for scalars); two masks with a bit per output for the groups of rule 4; the result is the state of rule 6 |
 | `void <p>_finish(void* m)` | Rule 10 |

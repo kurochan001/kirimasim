@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · 開発の進捗</title>
-  <desc id="desc">P0〜P5 は完了。P5 は 0.5.0 で公開。P6 は進行中で、P6 タイミング計画（スイッチレベル、モジュールパス、タイミングチェック）は 9 つのマイルストーンすべてを終え、0.6.0 で公開。P6 の並列実行と埋め込みの部分は数に含めない。IHP sg13g2 のセル 358 個のネットリストは、OpenSTA の SDF ファイルとタイミングチェックつきで、両方式で 20,000 サイクル RTL と一致し、Icarus 13.0 と同じチェックサムを出した。P7 は計画段階。</desc>
+  <desc id="desc">P0〜P6 は完了。P6 は 2026-12-06 に完了と判定し、0.6.0 で公開。タイミング計画（スイッチレベル、モジュールパス、タイミングチェック）の 9 つのマイルストーンすべてを終えた。IHP sg13g2 のセル 358 個のネットリストは、OpenSTA の SDF ファイルとタイミングチェックつきで、両方式で 20,000 サイクル RTL と一致し、Icarus 13.0 と同じチェックサムを出した。P7 は計画段階で、P6 の並列実行と埋め込みの部分を引き継ぐ。</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -21,19 +21,19 @@
   <text x="56" y="99" class="phase">P0–P5</text>
   <text x="216" y="99" class="status" text-anchor="end">完了</text>
   <rect x="238" y="69" width="204" height="48" rx="6" fill="#d7f0e9"/>
-  <circle cx="256" cy="93" r="5.5" fill="#007461"/>
+  <path d="M251 93l4 4 7-9" fill="none" stroke="#006052" stroke-width="2.5"/>
   <text x="270" y="99" class="phase">P6</text>
-  <text x="430" y="99" class="status active" text-anchor="end">進行中</text>
+  <text x="430" y="99" class="status active" text-anchor="end">完了</text>
   <rect x="452" y="69" width="204" height="48" rx="6" fill="#f1f3f4"/>
   <circle cx="470" cy="93" r="5.5" fill="none" stroke="#64757d" stroke-width="1.7"/>
   <text x="484" y="99" class="phase">P7</text>
   <text x="644" y="99" class="status" text-anchor="end">計画</text>
-  <text x="25" y="150" class="name">P6 タイミング計画：0.6.0 で完了</text>
-  <text x="655" y="150" class="section active" text-anchor="end">9 件中 9 件</text>
+  <text x="25" y="150" class="name">P6 の進捗</text>
+  <text x="655" y="150" class="section active" text-anchor="end">完了</text>
   <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#dce9e5"/>
   <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#007461"/>
-  <text x="25" y="190" class="status">P6 のほかの部分（並列実行と埋め込み）は数に含めない</text>
-  <text x="25" y="230" class="section">P6 タイミング計画のマイルストーン</text>
+  <text x="25" y="190" class="status">2026-12-06 に判定し、0.6.0 として公開。並列実行と埋め込みは P7 へ移した</text>
+  <text x="25" y="230" class="section">P6 のマイルストーン</text>
   <path d="M24 243h632" stroke="#bdccce"/>
   <text x="26" y="269" class="id">M0</text>
   <text x="95" y="269" class="name">根拠と提案</text>

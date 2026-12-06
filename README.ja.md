@@ -16,7 +16,7 @@ kirimasim は、開発初期のオープンソース SystemVerilog シミュレ�
 実用的な速さを目指します。実装に AI を使い、仕様・期待値・レビューは人が承認します。
 [AI 方針](docs/spec/AI_POLICY.ja.md)を参照してください。
 
-[![P0〜P5 は完了。P5 は 0.5.0 で公開。P6 は進行中で、P6 タイミング計画（スイッチレベル、モジュールパス、タイミングチェック）は 9 つのマイルストーンすべてを終え、0.6.0 で公開。P6 の並列実行と埋め込みの部分は数に含めない。IHP sg13g2 のセル 358 個のネットリストは、OpenSTA の SDF ファイルとタイミングチェックつきで、両方式で 20,000 サイクル RTL と一致し、Icarus 13.0 と同じチェックサムを出した。P7 は計画段階。](docs/diagrams/development-progress.ja.svg)](docs/notes/p6-timing-plan.ja.md)
+[![P0〜P6 は完了。P6 は 2026-12-06 に完了と判定し、0.6.0 で公開。タイミング計画（スイッチレベル、モジュールパス、タイミングチェック）の 9 つのマイルストーンすべてを終えた。IHP sg13g2 のセル 358 個のネットリストは、OpenSTA の SDF ファイルとタイミングチェックつきで、両方式で 20,000 サイクル RTL と一致し、Icarus 13.0 と同じチェックサムを出した。P7 は計画段階で、P6 の並列実行と埋め込みの部分を引き継ぐ。](docs/diagrams/development-progress.ja.svg)](docs/notes/p6-timing-plan.ja.md)
 
 **2026-11-22 に P2 が完了しました（`main` の `c8eb34ee`）。**
 検証済みの設計を中間表現 SIR の形式 1 で保存し、SystemVerilog ソースを読み直さずにシミュレーションできます。
@@ -30,7 +30,7 @@ P2 完了時のローカル CI は 23 項目すべて成功しました。
 
 **0.5.0 で P5 が完了しました（2026-12-05 に `7ce341c4` で判定）。** kirimasim でテストベンチが動きます。Accellera UVM 2020.3.1 のライブラリ（kirimasim-uvm-tests の短いセット 31 件が、macOS と Linux arm64 の両方の層で、シード 1 と 73 で一致）、待機するインポートタスクを含む DPI-C のインポートとエクスポート、Z3 で解く制約付きランダム化、1 つのクロックの並行アサーション、クロッキングブロックと仮想インタフェース、併合できるカバレッジファイルを持つ機能カバレッジ、cocotb 2.1.0 が使う VPI です。[P5 終了の記録](docs/notes/p5-exit.ja.md)・[P5 計画](docs/notes/p5-plan.ja.md)
 
-**0.6.0 で P6 のタイミング計画が完了しました（最後のマイルストーン M8 を 2026-12-06 に判定）。** kirimasim で、`trireg` ネットと `alias`、パルスの制御を含むあらゆる形のモジュールパス、負の制限を含む 12 種のタイミングチェック、モジュールパスとタイミングチェックの VPI、`$sdf_annotate` が動きます。IHP sg13g2 のセル 358 個のネットリストは、OpenSTA の SDF ファイルとタイミングチェックつきで、両方式で 20,000 サイクル RTL と一致し、Icarus 13.0 と同じチェックサムを出します。P6 の並列実行と埋め込みの部分は残っています。[受け入れの記録](docs/notes/p6-acceptance-execution.ja.md)・[P6 タイミング計画](docs/notes/p6-timing-plan.ja.md)
+**0.6.0 で P6 が完了しました（タイミング計画の最後のマイルストーン M8 の後、2026-12-06 に判定）。** kirimasim で、`trireg` ネットと `alias`、パルスの制御を含むあらゆる形のモジュールパス、負の制限を含む 12 種のタイミングチェック、モジュールパスとタイミングチェックの VPI、`$sdf_annotate` が動きます。IHP sg13g2 のセル 358 個のネットリストは、OpenSTA の SDF ファイルとタイミングチェックつきで、両方式で 20,000 サイクル RTL と一致し、Icarus 13.0 と同じチェックサムを出します。P6 の並列実行と埋め込みの部分は P7 に移しました。[受け入れの記録](docs/notes/p6-acceptance-execution.ja.md)・[P6 タイミング計画](docs/notes/p6-timing-plan.ja.md)
 
 フロントエンドは [slang](https://github.com/MikePopoloski/slang) の
 パーサとエラボレータを kirimasim のフォークの1コミットに固定して使います。
@@ -78,8 +78,8 @@ FMI 3 の連成シミュレーションのマスター kirimasim-fmi は、kirim
 | P3 | 第 2 層の C++ 生成と現実的な RTL 性能目標の達成 | 0.3.0 で完了。[完了時の実測](docs/BENCHMARKS.ja.md#p3-performance-targets) |
 | P4 | 待機をまたぐ VM・生成 C++ 呼び出し、中間信号の観測、静的アイランドの融合評価と直接の読み書き | 0.4.0 で完了。[完了時の記録](docs/notes/p4-exit.ja.md)。2 値は単一スレッドの Verilator 比 1.40% を P5 と並行して追跡する（[ロードマップ](docs/notes/p3-p7-roadmap-revision.ja.md)）。P8 に向けた準備を提案中（[4a、4b](docs/notes/p8-preparation.ja.md#p4)） |
 | P5 | UVM の最小実行から DPI-C、制約付きランダム化、並行 SVA、機能カバレッジ、残り VPI までを段階的に追加 | 0.5.0 で完了。[終了の記録](docs/notes/p5-exit.ja.md)に、後回しにした形も載せた。[TEST_SUITE](docs/spec/TEST_SUITE.ja.md) の 145 件は P6 以降に人が規格と照合する。P8 に向けた準備を提案中（cocotb を含む [5a〜5e](docs/notes/p8-preparation.ja.md#p5)） |
-| P6 | より広い switch-level・並列実行・埋め込み | P1 の必須範囲を超える部分のタイミング計画は、0.6.0 で完了。並列実行と埋め込みの部分は予定。P8 に向けた準備を提案中（[6a、6b](docs/notes/p8-preparation.ja.md#p6)）。並列の部分の計画を提案、未承認（[計画](docs/notes/p6-parallel-execution-plan.ja.md)）。2026-11-29 承認の開始条件により、P15 M2 の後に始める。埋め込み（`lib-create`）の部分の計画を 2026-12-06 に承認（[計画](docs/notes/p6-embedding-plan.ja.md)）。その M0（根拠と LIB_EXPORT_SPEC などの文）を同じ日に承認（[M0](docs/notes/p6-embedding-m0.ja.md)）。単独で動くライブラリの M1 を同じ日に承認し、進行中（[提案](docs/notes/p6-embedding-m1-proposal.ja.md)）。スイッチレベルのモデル化、モジュールパス、タイミングチェックの計画を 2026-12-05 に承認。`trireg`、ネットの遅延、SDF、パスとチェックの VPI を P6 に加える（[計画](docs/notes/p6-timing-plan.ja.md)）。M0 を終え、M3a と M1a が動く。`--timing-checks=off` と条件付きのエッジ依存パスで、IHP sg13g2 が Icarus 13.0 と一致（[記録](docs/notes/p6-checks-off-execution.ja.md)）。M3 で 12 のタイミングチェックが両方の実行層で動く（[記録](docs/notes/p6-timing-checks-execution.ja.md)）。M1 であらゆる形のモジュールパスとネットに宣言した遅延が動く（[記録](docs/notes/p6-module-paths-execution.ja.md)）。M4 で負のタイミングチェックが `--negative-timing-checks=on` のもとで動く（[記録](docs/notes/p6-negative-limits-execution.ja.md)）。M2 でモジュールパスの出力のパルスの制御（`PATHPULSE$`、パルスの様式、`showcancelled`、4 つのオプション）が動く（[記録](docs/notes/p6-pulse-control-execution.ja.md)）。M5 で `trireg` のネット（電荷、減衰、その遅延、force、ポート、容量のネットワーク）、ネットの部分、連結、配列の `alias`、幅の違う `inout` の接続が、遅延を持つネットを含めて動き、2026-12-06 に完了と判定した（[記録](docs/notes/p6-charge-storage-execution.ja.md)）。M7 でモジュールパスとタイミングチェックの VPI のオブジェクトと、両方の `vpi_get_delays` と `vpi_put_delays` が動き、4 つの手順を終えた（[記録](docs/notes/p6-vpi-delays-execution.ja.md)）。M6 で `$sdf_annotate` による SDF（IEEE 1497-2001）の読み込み（モジュールパス、タイミングチェック、ゲート、ポートと配線の遅延）が動き、5 つの手順を終えた（[記録](docs/notes/p6-sdf-execution.ja.md)）。M8 で Yosys で合成した IHP sg13g2 のセル 358 個のネットリストが、OpenSTA の SDF ファイルとタイミングチェックつきで両方の実行層で動き、Icarus 13.0 と同じチェックサムを出し、2026-12-06 に完了と判定した（[記録](docs/notes/p6-acceptance-execution.ja.md)） |
-| P7 | 実用 UVM・テストベンチの性能改善と、P4 から継続する RTL 性能の最終調整 | 予定。P8 に向けた準備を提案中（[7a、7b](docs/notes/p8-preparation.ja.md#p7)） |
+| P6 | より広い switch-level・モジュールパス・タイミングチェック | 0.6.0 で完了（2026-12-06 に判定）。P1 の必須範囲を超える部分のタイミング計画。並列実行と埋め込みの部分は、P8 に向けた準備の 6a と 6b とともに、同じ日に P7 へ移した。スイッチレベルのモデル化、モジュールパス、タイミングチェックの計画を 2026-12-05 に承認。`trireg`、ネットの遅延、SDF、パスとチェックの VPI を P6 に加える（[計画](docs/notes/p6-timing-plan.ja.md)）。M0 を終え、M3a と M1a が動く。`--timing-checks=off` と条件付きのエッジ依存パスで、IHP sg13g2 が Icarus 13.0 と一致（[記録](docs/notes/p6-checks-off-execution.ja.md)）。M3 で 12 のタイミングチェックが両方の実行層で動く（[記録](docs/notes/p6-timing-checks-execution.ja.md)）。M1 であらゆる形のモジュールパスとネットに宣言した遅延が動く（[記録](docs/notes/p6-module-paths-execution.ja.md)）。M4 で負のタイミングチェックが `--negative-timing-checks=on` のもとで動く（[記録](docs/notes/p6-negative-limits-execution.ja.md)）。M2 でモジュールパスの出力のパルスの制御（`PATHPULSE$`、パルスの様式、`showcancelled`、4 つのオプション）が動く（[記録](docs/notes/p6-pulse-control-execution.ja.md)）。M5 で `trireg` のネット（電荷、減衰、その遅延、force、ポート、容量のネットワーク）、ネットの部分、連結、配列の `alias`、幅の違う `inout` の接続が、遅延を持つネットを含めて動き、2026-12-06 に完了と判定した（[記録](docs/notes/p6-charge-storage-execution.ja.md)）。M7 でモジュールパスとタイミングチェックの VPI のオブジェクトと、両方の `vpi_get_delays` と `vpi_put_delays` が動き、4 つの手順を終えた（[記録](docs/notes/p6-vpi-delays-execution.ja.md)）。M6 で `$sdf_annotate` による SDF（IEEE 1497-2001）の読み込み（モジュールパス、タイミングチェック、ゲート、ポートと配線の遅延）が動き、5 つの手順を終えた（[記録](docs/notes/p6-sdf-execution.ja.md)）。M8 で Yosys で合成した IHP sg13g2 のセル 358 個のネットリストが、OpenSTA の SDF ファイルとタイミングチェックつきで両方の実行層で動き、Icarus 13.0 と同じチェックサムを出し、2026-12-06 に完了と判定した（[記録](docs/notes/p6-acceptance-execution.ja.md)） |
+| P7 | 実用 UVM・テストベンチの性能改善と、P4 から継続する RTL 性能の最終調整。2026-12-06 に P6 から移した並列実行と埋め込み | 予定。埋め込み（`lib-create`）の計画を 2026-12-06 に承認（[計画](docs/notes/p6-embedding-plan.ja.md)）。その M0（根拠と LIB_EXPORT_SPEC などの文）を同じ日に承認（[M0](docs/notes/p6-embedding-m0.ja.md)）。単独で動くライブラリの M1 を同じ日に承認し、進行中（[提案](docs/notes/p6-embedding-m1-proposal.ja.md)）。並列の部分の計画を提案、未承認（[計画](docs/notes/p6-parallel-execution-plan.ja.md)）。2026-11-29 承認の開始条件により、P15 M2 の後に始める。P8 に向けた準備を提案中（[6a、6b](docs/notes/p8-preparation.ja.md#p6)、[7a、7b](docs/notes/p8-preparation.ja.md#p7)） |
 | P8 | デザイン照会：デザインの階層構造や任意のインスタンスに関する情報を、シミュレーションせずに `kirimasim inspect` の JSON、保存したデザインデータベース、VPI 静的オブジェクト、Python ライブラリで読む | 提案、未承認（[計画](docs/notes/p8-design-introspection-plan.ja.md)、[P4〜P7 での準備](docs/notes/p8-preparation.ja.md)）。最初のマイルストーンは P4 と並行できる |
 | P9 | Python からのシミュレーションの制御：一時停止と再開、指定した時刻までの実行、値の読み書き、force と release、ブレークポイント。ソケット上の制御プロトコルと、スクリプトにも Python の対話モードにも使える Python ライブラリで行い、インタプリタは組み込まない | 提案、未承認（[計画](docs/notes/p9-simulation-control-plan.ja.md)）。P8 のシミュレーション中のアクセスを引き継ぐ |
 | P10 | 回帰テストのツールのための、機械が読める安定した出力：実行ごとの結果ファイル、まとめ方の規則付きのカバレッジの JSON、デザインの指紋。検証計画の並列実行と Excel の報告書は姉妹プロジェクト [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) で行う | M1 は main に実装済み。`--result=<file>` と `--fail-on-error` が使えます（[結果ファイルの仕様](docs/spec/CLI.ja.md)）。M2 と M3 は提案、未承認（[計画](docs/notes/p10-regression-outputs-plan.ja.md)） |
@@ -106,7 +106,7 @@ C の `context` インポートタスクから、待機しない SV タスクを
 
 <a id="状況2026-11-01"></a>
 
-0.6.0 で P6 のタイミング計画が完了しました。`trireg` ネットと `alias`、パルスの制御を含むモジュールパス、負の制限を含むタイミングチェック、モジュールパスとタイミングチェックの VPI、`$sdf_annotate` が加わりました。[0.6.0 リリースノート](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.0)
+0.6.0 で P6 が完了しました。`trireg` ネットと `alias`、パルスの制御を含むモジュールパス、負の制限を含むタイミングチェック、モジュールパスとタイミングチェックの VPI、`$sdf_annotate` が加わりました。[0.6.0 リリースノート](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.0)
 
 **2026-11-15 に、コミット `241e6aaf` で P1 の完了を判定しました。最初のリリースは 0.1.0 です（[変更履歴](CHANGELOG.ja.md)）。**
 測定と判定は [M8 の報告](docs/notes/p1-m8-report.ja.md)にあります。
@@ -199,7 +199,7 @@ net の一部や遅延付きの書き込み、受動接続への deposit、VPI �
 [specify の最初のスカラー範囲](docs/notes/specify-execution.ja.md)は、module path を実行します。12 種の遷移の遅延、入力時刻での選択、
 既定の慣性除去、force 中の継続を含みます。
 [単純な状態依存の `if`／`ifnone`](docs/notes/specify-state-execution.ja.md)も、機能上の到着時点の条件で選びます。
-vector と条件付きのエッジ依存の path、pulse control、timing check は P6 で動きます。受動接続の path と SDF は残作業です。
+vector と条件付きのエッジ依存の path、pulse control、timing check、`$sdf_annotate` は P6 で動きます。受動接続の path は残作業です。
 
 P5 と P6 へ移す作業は、文書化した範囲を超える VPI、上記の残る specify の形、`%p` の残るハンドルと格納の形、
 class の依存の監視やプロパティの参照などの型付きの境界、残るコンテナの暗黙の感度と container/event の形、
@@ -224,7 +224,7 @@ class の依存の監視やプロパティの参照などの型付きの境界�
 保存した合格率・必須一覧・7 晩の fuzz 条件には成功の証拠があります。
 測定日・母集団・参照ビルドは[検証件数の記録](docs/VALIDATION_COUNTS.ja.md)に分けています。
 最終の [M8](docs/GLOSSARY.ja.md#m8) 判定では、対象版の両 OS 比較、必須テスト、直近 7 回の正式 nightly fuzz を
-照合します。人による確認 145 件は P6 以降に行います。通常の CI に通るだけで P1 完了とは判定しません。
+照合します。人による確認 145 件は P7 以降に行います。通常の CI に通るだけで P1 完了とは判定しません。
 
 #### 完了条件ごとの進捗
 
@@ -242,7 +242,7 @@ class の依存の監視やプロパティの参照などの型付きの境界�
 | Icarus Verilog 13.0 と比べる固定した 188 プローブの一覧（`real_net` と `dense_udp_coverage` はソースのハッシュで対象外） | `241e6aaf` での比較、[Linux](docs/measurements/2026-11-14-wsl2/icarus13-closed-exit-linux-241e6aaf.json) と [macOS](docs/measurements/2026-11-14/icarus13-closed-exit-macos-241e6aaf.json)：一覧の検査を含めて両方で exit 0。残る 186 件に必須範囲の差はなく、参照側の不一致は同じ 25 件 | 満たす（2026-11-15 に判定） |
 | 閉じた一覧の機構が行列テストを通り、[P1 対応表](docs/P1_SUPPORT.ja.md)に説明がある | 行列テストは CI で成功。[証拠の一覧](docs/notes/p1-m8-report.ja.md#名前を挙げた機構) | 満たす（2026-11-15 に判定） |
 | 参照側の不一致 25 件それぞれの根拠の明記 | [文書にして](docs/notes/p1-reference-mismatch-grounds.ja.md) 2026-11-07 に承認 | 満たす（2026-11-15 に判定） |
-| 人の確認 145 件（[TEST_SUITE](docs/spec/TEST_SUITE.ja.md)） | P1 完了時の人による確認は 145 件中 0 件。保守者向けに AI の下見を用意した | P6 以降に実施 |
+| 人の確認 145 件（[TEST_SUITE](docs/spec/TEST_SUITE.ja.md)） | P1 完了時の人による確認は 145 件中 0 件。保守者向けに AI の下見を用意した | P7 以降に実施 |
 
 各行は独立した条件であり、言語全体を等分したものではありません。P1 の完了率は算出できません。
 M8 の判定は 2026-11-15 に、`241e6aaf` での測定（[M8 の報告](docs/notes/p1-m8-report.ja.md)にまとめたもの）で
@@ -256,7 +256,7 @@ CTest・固定母集団・機能プローブは数える単位が異なるため
 <!-- counts:begin -->
 <!-- tools/readme_counts.py が docs/counts.json から書く。手で直さない。 -->
 
-記録した dev 全体は **17,976 件中 17,976 件成功**、スキップ 0 件、失敗 0 件です。内訳は単体 1,609、suite 15,867（生成器 317）、ツール 318、SIR 出力 29、Context 25、CLI・イベント回数 128 件です。P6 以降に行う人による照合 145 件のうち、完了は 0 件です（TEST_SUITE.md「人の抜き取り」）。
+記録した dev 全体は **17,976 件中 17,976 件成功**、スキップ 0 件、失敗 0 件です。内訳は単体 1,609、suite 15,867（生成器 317）、ツール 318、SIR 出力 29、Context 25、CLI・イベント回数 128 件です。P7 以降に行う人による照合 145 件のうち、完了は 0 件です（TEST_SUITE.md「人の抜き取り」）。
 <!-- counts:end -->
 
 releaseは既定のイベント上限の検査が1件多くなります。local CIは、pushの前に毎回

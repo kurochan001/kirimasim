@@ -4,6 +4,8 @@
 
 Date: 2026-12-02. Base `4133d0df`. Status: proposed, not yet approved. Written at the maintainer's request of 2026-12-02. The maintainer asked whether speeding up a simulation with several threads should become a new phase, P16; the answer was that P6 already holds parallel execution and lacks only a plan, which this note gives. It covers the parallel part of P6; switch-level work and embedding (`lib-create`) keep their own scope. Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note; the amendments it needs are listed in "Approvals this plan needs" and are made only after a person approves them.
 
+**Moved to P7 (2026-12-06).** The maintainer judged P6 complete with its timing plan, and this part moved to P7. The note keeps its name and its wording of P6.
+
 ## Purpose
 
 Use several CPU cores for one simulation, with results identical to a run on one thread: the same output, waveforms, exit status, order of every observable effect and logical counters, whatever the number of threads. A run that cannot be divided safely runs as it does today.
