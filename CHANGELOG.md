@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `kirimasim lib-create` (CLI.md 1, in work for P7 embedding M1): for a design that LIB_EXPORT_SPEC 2 accepts, it writes the header `<name>.h`, the shared library and `lib<name>.a`, whose only visible symbols are the five entries of LIB_EXPORT_SPEC 5; the model runs on the VM, and with `--tier=native` also on the generated code that a direct run with `--tier=native` loads; each construct that LIB_EXPORT_SPEC 2 refuses is an error at its position, with exit code 2. The wrapper module comes later.
 
+### Changed
+
+- SIR (SIR_SPEC 5.14): the calling scope of messages, `$stacktrace`, `report.defer`, formats given at run time and `$vpi.call`, the covergroup name of `$coverage.new`, the scope of a context DPI-C import declared in an instance, and the scope of each `%m` of a constant format are `name` operands, which `--dump-sir` writes as `name "<scope>"`. Front writes `%m` of a constant format as `%s` with the scope among the values; the output does not change. SIR saved before, with texts there, loads and runs as before.
+
 ## [0.6.0] - 2026-12-06
 
 P6 is complete, judged on 2026-12-06 with its timing plan: switch-level modeling, module paths and timing checks, with the four additions that its approval brought into P6 (`trireg` and delays declared on nets, SDF, and VPI for paths and checks). kirimasim runs `trireg` nets and `alias`; module paths of every form, with pulse control; the twelve timing checks, negative limits included; `vpi_get_delays` and `vpi_put_delays` on paths and checks; and `$sdf_annotate`. A netlist of 358 IHP sg13g2 cells synthesized by Yosys runs with an SDF file from OpenSTA and with its timing checks, and matches its RTL for 20,000 cycles on both tiers, with the same checksum as Icarus 13.0 (docs/notes/p6-acceptance-execution.md). The parallel execution and embedding parts of P6 moved to P7 the same day; the plan for embedding was approved on 2026-12-06.

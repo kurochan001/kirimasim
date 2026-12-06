@@ -24,7 +24,7 @@ inline constexpr std::uint64_t kCoverageCrossTuples = std::uint64_t{1} << 20;
 /// type weight, and a type weight to each item.
 struct CoverageConstructorLayout {
     explicit CoverageConstructorLayout(std::span<const Operand> operands)
-        : name(operands.size() > 1 && operands[1].kind != Operand::Kind::Text ? 2 : 1),
+        : name(operands.size() > 1 && !operands[1].namesScope() ? 2 : 1),
           typed(operands.size() > name + 1 && operands[name + 1].kind == Operand::Kind::Const),
           merged(typed && operands.size() > name + 3 &&
                  operands[name + 3].kind == Operand::Kind::Const),

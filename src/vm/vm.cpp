@@ -1669,7 +1669,8 @@ private:
                             ins.operands.front().text == "$error" &&
                             ins.errorOrigin == sir::ErrorOrigin::DefaultAssertion &&
                             std::ranges::all_of(ins.operands, [](const auto& arg) {
-                                return arg.kind == Operand::Kind::Text;
+                                return arg.kind == Operand::Kind::Text ||
+                                       arg.kind == Operand::Kind::Name;
                             }))
                             continue;
                         if (ins.op != Op::Store && !sir::staticIntegralConditionOp(ins.op))
@@ -10906,6 +10907,8 @@ private:
     }
 
     std::string formatValue(const Operand& o, const kernel::FormatSpec& spec) const {
+        // A name fills the %s that front writes for %m (SIR_SPEC.md 2).
+        if (o.kind == Operand::Kind::Name) return o.text;
         const sir::Type t = typeOf(o);
         kernel::FormatValue captured;
         std::vector<std::uint64_t> words;

@@ -178,7 +178,7 @@ def check_clocks(exe, work):
     # Original format-1 constructors begin directly with the first item.
     # The subsequent clock registration still belongs to that legacy instance.
     typed = (work / 'clock_resolved.sir').read_text()
-    legacy, count = re.subn(r'(text\{text="\$coverage\.new";\},text\{text="[^"]+";\},)'
+    legacy, count = re.subn(r'(text\{text="\$coverage\.new";\},name\{text="[^"]+";\},)'
                             r'const\{id=\d+;\},const\{id=\d+;\},', r'\1', typed)
     assert count == 1
     old = work / 'legacy-clock.sir'
@@ -261,7 +261,7 @@ endmodule
             assert [row["percentage"] for row in doc["instances"]] == [0.0, 0.0]
             assert [row["hits"] for row in doc["points"]] == [1, 0, 1, 0]
 
-    header = re.compile(r'text\{text="\$coverage\.new";\},text\{text="[^"]*";\},'
+    header = re.compile(r'text\{text="\$coverage\.new";\},name\{text="[^"]*";\},'
                         r'const\{id=\d+;\},const\{id=\d+;\},const\{id=(\d+);\}')
     flags = [int(m.group(1)) for m in header.finditer(text)]
     assert len(flags) == 2

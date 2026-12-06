@@ -1018,7 +1018,7 @@ Val Lowerer::lowerCoverageNew(const ast::NewCovergroupExpression& e) {
     std::vector<sir::Operand> args{sir::Operand::str("$coverage.new")};
     if (group.getParentScope()->asSymbol().kind == ast::SymbolKind::ClassType)
         args.push_back(classReceiver(e.sourceRange.start()).op);
-    args.push_back(sir::Operand::str(group.getHierarchicalPath()));
+    args.push_back(sir::Operand::name(group.getHierarchicalPath()));
     args.push_back(constant(sir::u2(32), layout.ordinal).op);
     args.push_back(constant(sir::u2(32), layout.weight).op);
     // The flags, the group's type weight and the items' type weights

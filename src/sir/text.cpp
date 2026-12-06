@@ -107,6 +107,7 @@ std::string operandText(const Design& d, const Operand& o) {
         case Operand::Kind::VirtualSlot: return "!v" + std::to_string(o.id);
         case Operand::Kind::ConstraintSet:
             return o.id == kNone ? std::string("!k-") : "!k" + std::to_string(o.id);
+        case Operand::Kind::Name: return "name " + quoted(o.text);
     }
     return "?";
 }

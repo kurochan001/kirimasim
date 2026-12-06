@@ -137,7 +137,13 @@ inline bool scanFormat(std::string_view f, std::vector<char>& convs, std::string
         }
         auto conv = static_cast<char>(std::tolower(static_cast<unsigned char>(f[i])));
         if (conv == 'x') conv = 'h';
-        if (conv == 'm' || conv == 'l') continue;  // take no argument (withScope)
+        // %l takes no argument (withScope); %m takes the scope, which front
+        // gives as a name among the values.
+        if (conv == 'l') continue;
+        if (conv == 'm') {
+            convs.push_back('m');
+            continue;
+        }
         if (std::string_view("bohdcstefguzpv").find(conv) == std::string_view::npos) {
             bad = std::string("format specifier %") + f[i];
             return false;
@@ -183,10 +189,10 @@ inline std::string formatLiteral(std::string_view text) {
     return out;
 }
 
-/// A format with each %m replaced by the hierarchical name of the scope
-/// that calls the task, and each %l by the library and cell of its design
-/// element (SYSTEM_TASKS.md 3.8).
-inline std::string withScope(std::string_view f, std::string_view scope, std::string_view cell) {
+/// A format with each %m replaced by %s, which a name of the calling scope
+/// among the values fills, and each %l by the library and cell of its design
+/// element (SYSTEM_TASKS.md 3.8; SIR_SPEC.md 2, "name").
+inline std::string withScope(std::string_view f, std::string_view cell) {
     std::string out;
     for (std::size_t i = 0; i < f.size(); ++i) {
         if (f[i] != '%' || i + 1 >= f.size()) {
@@ -198,7 +204,7 @@ inline std::string withScope(std::string_view f, std::string_view scope, std::st
                std::string_view("-+ #0123456789.").find(f[j]) != std::string_view::npos)
             ++j;
         if (j < f.size() && (f[j] == 'm' || f[j] == 'M')) {
-            out += formatLiteral(scope);
+            out += "%s";
             i = j;
         } else if (j < f.size() && (f[j] == 'l' || f[j] == 'L')) {
             out += formatLiteral(cell);

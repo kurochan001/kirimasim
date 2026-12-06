@@ -30,6 +30,7 @@ enum class Role {
     Integral,
     Descriptor,
     Text,
+    Scope,
     FormatString,
     FrameText,
     FrameIntegral,
@@ -128,8 +129,12 @@ struct Operands {
     bool arg(const Operand& o, Role role) const {
         switch (role) {
             case Role::Text: return o.kind == Operand::Kind::Text;
+            // A name (SIR_SPEC.md 5.14), or a text as in SIR saved before it.
+            case Role::Scope: return o.kind == Operand::Kind::Name || o.kind == Operand::Kind::Text;
             case Role::FormatString: return o.kind == Operand::Kind::Text || textOrBits(value(o));
-            case Role::Printable: return o.kind == Operand::Kind::Text || printable(value(o));
+            case Role::Printable:
+                return o.kind == Operand::Kind::Text || o.kind == Operand::Kind::Name ||
+                       printable(value(o));
             case Role::MemoryTarget: return isIntegral(memoryElement(o));
             case Role::FrameIntegral:
             case Role::FrameText:
@@ -200,7 +205,7 @@ std::string_view dpiContract(const Operands& values, const Instr& in) {
     const auto count = sig.size() / 2;
     if (ops.size() != count + 3) {
         const auto& scope = ops.back();
-        if (ops.size() != count + 4 || scope.kind != Operand::Kind::Text || scope.text.empty() ||
+        if (ops.size() != count + 4 || !scope.namesScope() || scope.text.empty() ||
             scope.text.find('\0') != std::string::npos)
             return "invalid DPI arity or declaring scope";
     }

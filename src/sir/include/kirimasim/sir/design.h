@@ -325,6 +325,7 @@ struct Operand {
         ClassField,      ///< A declaring class and its own field (!cN.fieldK).
         VirtualSlot,     ///< A design-wide virtual method signature (!vN).
         ConstraintSet,   ///< A constraint set (!kN; SIR_SPEC.md 5.11).
+        Name,  ///< A hierarchical name of the design, in `text` (name "..."; SIR_SPEC.md 2).
     };
     Kind kind = Kind::Temp;
     Edge edge = Edge::Any;  ///< An item of wait.event: the edge to wait for.
@@ -378,6 +379,17 @@ struct Operand {
     static Operand pattern(PatternId p) { return of(Kind::Pattern, p.index()); }
     static Operand nbaLayout(NbaLayoutId n) { return of(Kind::NbaLayout, n.index()); }
     static Operand typeRow(TypeId t) { return of(Kind::Type, t.index()); }
+    /// A hierarchical name of the design that the front writes: the scope
+    /// of a task's message or of `%m`. The root of the names may be renamed
+    /// (renameRoot); user text is never a Name.
+    static Operand name(std::string path) {
+        Operand o = of(Kind::Name, 0);
+        o.text = std::move(path);
+        return o;
+    }
+    /// Whether this operand can stand where a name does: a name, or a text
+    /// as in SIR saved before names (SIR_SPEC.md 5.14).
+    [[nodiscard]] bool namesScope() const { return kind == Kind::Name || kind == Kind::Text; }
     static Operand scope(std::uint32_t n) { return of(Kind::Scope, n); }
     static Operand activation(ActivationScopeId s) { return of(Kind::Scope, s.index()); }
     static Operand strengthOrigin(StrengthOriginId id) {

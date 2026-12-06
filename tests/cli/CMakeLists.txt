@@ -186,6 +186,11 @@ add_test(NAME cli/result
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/result PROPERTIES LABELS Cli TIMEOUT 180)
 
+add_test(NAME cli/scope_names
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_scope_names_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/scope_names PROPERTIES LABELS Cli TIMEOUT 300)
+
 add_test(NAME cli/stop
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_stop_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>)

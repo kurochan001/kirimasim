@@ -13,6 +13,10 @@
 
 - `kirimasim lib-create`（CLI.md 1、P7 埋め込み M1 で実装中）：LIB_EXPORT_SPEC 2 が受け付ける設計について、ヘッダー `<name>.h`、共有ライブラリ、`lib<name>.a` を書きます。VM が実行し、`--tier=native` では `--tier=native` の直接の実行の生成したコードも実行します。見えるシンボルは LIB_EXPORT_SPEC 5 の 5 つの入口だけです。LIB_EXPORT_SPEC 2 が拒む構文は、それぞれ位置つきのエラーになり、終了コードは 2 です。ラッパーのモジュールは後で足します。
 
+### 変更
+
+- SIR（SIR_SPEC 5.14）：メッセージ、`$stacktrace`、`report.defer`、実行時に与える書式、`$vpi.call` の呼び出したスコープ、`$coverage.new` の covergroup の名前、インスタンスで宣言した context の DPI-C インポートのスコープ、定数の書式のそれぞれの `%m` のスコープは、`name` の被演算子になり、`--dump-sir` はそれを `name "<scope>"` と書きます。front は定数の書式の `%m` を、値の中にスコープを置いた `%s` として書きます。出力は変わりません。そこに文字を持つ、これまでに保存した SIR は、これまでどおり読めて動きます。
+
 ## [0.6.0] - 2026-12-06
 
 P6 がタイミング計画をもって完了しました（2026-12-06 に判定）。スイッチレベルのモデル化、モジュールパス、タイミングチェックに、計画の承認で P6 に加わった 4 つ（`trireg` とネットの遅延、SDF、パスとチェックの VPI）を含みます。kirimasim で、`trireg` ネットと `alias`、パルスの制御を含むあらゆる形のモジュールパス、負の制限を含む 12 種のタイミングチェック、パスとチェックへの `vpi_get_delays` と `vpi_put_delays`、`$sdf_annotate` が動きます。Yosys で合成した IHP sg13g2 のセル 358 個のネットリストは、OpenSTA の SDF ファイルとタイミングチェックつきで、両方式で 20,000 サイクル RTL と一致し、Icarus 13.0 と同じチェックサムを出しました（docs/notes/p6-acceptance-execution.ja.md）。P6 の並列実行と埋め込みの部分は、同じ日に P7 へ移しました。埋め込みの計画は 2026-12-06 に承認されました。

@@ -62,11 +62,12 @@ def verify(exe, library, root):
         # A scope is the sole optional final operand and must be a nonempty name.
         call = text.index('"$dpi.call"')
         end = text.index("];loc=", call)
-        start = text.rindex(",text{text=", call, end)
+        start = text.rindex(",name{text=", call, end)
         scope = text[start:end]
-        assert scope.endswith('";}') and len(scope) > len(',text{text="";}')
+        assert scope.endswith('";}') and len(scope) > len(',name{text="";}')
         invalid = root / "invalid.sir"
-        for replacement in (',text{text="";}', ',const{id=0;}', scope + scope):
+        for replacement in (',name{text="";}', ',text{text="";}', ',const{id=0;}',
+                            scope + scope):
             invalid.write_text(text[:start] + replacement + text[end:])
             run("--load-sir=" + str(invalid), code=2, error="declaring scope")
         for tier in ("vm", "native"):

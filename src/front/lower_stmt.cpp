@@ -1346,7 +1346,7 @@ void Lowerer::reportViolations(const std::vector<Val>& matches, ast::UniquePrior
                   sl);
         setBlock(rep);
         emitVoid(Op::ReportDefer,
-                 {Operand::str(construct), Operand::str(content), Operand::str(b_.scope), site.op},
+                 {Operand::str(construct), Operand::str(content), Operand::name(b_.scope), site.op},
                  sl);
         jump(next, sl);
         setBlock(next);
@@ -1541,7 +1541,7 @@ void Lowerer::associateOutermostScope(const ast::Statement& s) {
 }
 
 std::vector<sir::Operand> Lowerer::defaultFailure() const {
-    return {sir::Operand::str("$error"), sir::Operand::str(b_.scope),
+    return {sir::Operand::str("$error"), sir::Operand::name(b_.scope),
             sir::Operand::str("Assertion failed")};
 }
 

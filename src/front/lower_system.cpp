@@ -127,7 +127,7 @@ std::optional<Val> Lowerer::lowerStringCall(const ast::CallExpression& call,
     if (name == "$stacktrace" && args.empty())
         // The chain of calls as text (SYSTEM_TASKS.md 10.3): the scope of the
         // call, known here; the VM adds the calls that led to it.
-        return emit(Op::Syscall, st, {Operand::str(name), Operand::str(b_.scope)}, sl);
+        return emit(Op::Syscall, st, {Operand::str(name), Operand::name(b_.scope)}, sl);
     // The string methods (6.16): the string is the first argument.
     if (!isBuiltinMethod(call, ast::SymbolKind::StringType) || args.empty()) return std::nullopt;
     // A method that changes the string gets it as an lvalue argument.
@@ -220,7 +220,7 @@ void Lowerer::lowerFormatArgs(std::span<const ast::Expression* const> args,
         // %l: <library>.<cell> of the module the call is in; the library is
         // work until chapter 33's libraries exist (SYSTEM_TASKS.md 3.8).
         // Outside a module a %l has no cell: \x01 marks where it would go.
-        const std::string f = withScope(text, b_.scope, cell.empty() ? "\x01" : cell);
+        const std::string f = withScope(text, cell.empty() ? "\x01" : cell);
         if (cell.empty() && f.find('\x01') != std::string::npos)
             unsupported(at, "%l outside a module");
         ops.push_back(Operand::str(f));
@@ -238,7 +238,17 @@ void Lowerer::lowerFormatArgs(std::span<const ast::Expression* const> args,
         for (const auto& value : values)
             observed->push_back(snapshotValue(value, sl));
     };
+    // Each %m of the format just taken, or next after the value just given,
+    // takes the calling scope as a name among the values (SIR_SPEC.md 2,
+    // "name"), so that the root of the names can be renamed.
+    const auto takeNames = [&] {
+        while (!pending.empty() && pending.front() == 'm') {
+            ops.push_back(Operand::name(b_.scope));
+            pending.pop_front();
+        }
+    };
     for (std::size_t k = 0; k < args.size(); ++k) {
+        takeNames();
         const ast::Expression* arg = args[k];
         if (k == 0 && !formatOf.empty() && arg->kind != ast::ExpressionKind::StringLiteral) {
             const std::optional<slang::ConstantValue> cv = constantValue(*arg);
@@ -250,7 +260,7 @@ void Lowerer::lowerFormatArgs(std::span<const ast::Expression* const> args,
                 if (!isString(format.type) && !sir::isIntegral(format.type))
                     unsupported(arg->sourceRange.start(), "format of this type");
                 ops[0] = Operand::str("$sformatf.runtime.strength");
-                ops.push_back(Operand::str(b_.scope));
+                ops.push_back(Operand::name(b_.scope));
                 ops.push_back(Operand::str(cell));
                 const int shift = timeScale().unit - precision();
                 if (shift < 0 || shift > 19) unsupported(sl, "%t with this time unit");
@@ -401,6 +411,7 @@ void Lowerer::lowerFormatArgs(std::span<const ast::Expression* const> args,
         }
         ops.push_back(v.op);
     }
+    takeNames();
     if (counted && !pending.empty())
         error(args[0]->sourceRange.start(),
               std::string("no argument for the format's %") + pending.front());
@@ -570,7 +581,7 @@ void Lowerer::lowerSystemTask(const ast::CallExpression& call) {
     }
     if (name == "$stacktrace" && args.empty()) {
         // As a task it prints the chain of calls (SYSTEM_TASKS.md 10.3).
-        emitVoid(Op::Syscall, {Operand::str(name), Operand::str(b_.scope)}, sl);
+        emitVoid(Op::Syscall, {Operand::str(name), Operand::name(b_.scope)}, sl);
         return;
     }
     if (name == "$timeformat" && (args.empty() || args.size() == 4)) {
@@ -606,10 +617,12 @@ void Lowerer::lowerSystemTask(const ast::CallExpression& call) {
         if (at == nullptr || at->kind != ast::SymbolKind::Instance)
             unsupported(sl, "$printtimescale here or of this argument");
         const sir::TimeScale ts = timeScaleOf(at->as<ast::InstanceSymbol>().body);
-        const std::string line = "Time scale of (" + formatLiteral(at->getHierarchicalPath()) +
-                                 ") is " + sir::timeExponentText(ts.unit) + " / " +
+        const std::string line = "Time scale of (%s) is " + sir::timeExponentText(ts.unit) + " / " +
                                  sir::timeExponentText(ts.precision) + "\n";
-        emitVoid(Op::Syscall, {Operand::str("$write"), Operand::str(line)}, sl);
+        emitVoid(
+            Op::Syscall,
+            {Operand::str("$write"), Operand::str(line), Operand::name(at->getHierarchicalPath())},
+            sl);
         return;
     }
     if ((name == "$sformat" || base == "$swrite") && !args.empty()) {
@@ -642,7 +655,7 @@ void Lowerer::lowerSystemTask(const ast::CallExpression& call) {
     if (name == "$fatal" || name == "$error" || name == "$warning" || name == "$info") {
         // The message names the calling scope (SYSTEM_TASKS.md 10.1);
         // $fatal's first argument is the level of $finish (20.10).
-        std::vector<Operand> ops{Operand::str(name), Operand::str(b_.scope)};
+        std::vector<Operand> ops{Operand::str(name), Operand::name(b_.scope)};
         std::span<const ast::Expression* const> message = args;
         if (name == "$fatal") {
             std::uint64_t n = 1;

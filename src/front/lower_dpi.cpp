@@ -162,10 +162,14 @@ Val Lowerer::lowerDpiCall(const ast::CallExpression& call, const ast::Subroutine
     if (sub.flags.has(ast::MethodFlags::DPIContext)) {
         foreignEnabled_ = true;
         const auto& owner = sub.getParentScope()->asSymbol();
-        std::string scope = owner.getHierarchicalPath();
-        if (owner.kind == ast::SymbolKind::Package) scope = owner.name;
-        if (owner.kind == ast::SymbolKind::CompilationUnit) scope = "$unit";
-        ops.push_back(Operand::str(std::move(scope)));
+        // An instance's scope is a name of the hierarchy; a package's and
+        // the compilation unit's are not (SIR_SPEC.md 2, "name").
+        if (owner.kind == ast::SymbolKind::Package)
+            ops.push_back(Operand::str(std::string(owner.name)));
+        else if (owner.kind == ast::SymbolKind::CompilationUnit)
+            ops.push_back(Operand::str("$unit"));
+        else
+            ops.push_back(Operand::name(owner.getHierarchicalPath()));
     }
     Val result{Operand::temp(sir::TempId{0}), sir::voidType()};
     if (sub.subroutineKind == ast::SubroutineKind::Task &&

@@ -637,6 +637,15 @@ The descriptor fields and the instruction of the P5.4 clocking amendment (SCHEDU
 - **`clocking.drive event, output, value, cycles[, position]`** is one synchronous drive: `event` is the block's event slot, `output` an index into its outputs as a `u2(32)` constant, `value` an integral value in the target's domain and not wider than the target (exactly as wide without a position), `cycles` the count as `u2(64)`, and `position` the lowest selected bit relative to the target's lowest bit, as an integral value. The position comes last so that the number of operands says whether it is present. Front evaluates the right side, the selects and the count when the drive executes, and puts the positioned design error (5.10) before the drive for a count with x or z bits or below zero, unless the count is a known constant (UNSPECIFIED_BEHAVIOR B7). A position with x or z bits drops the drive, and bits outside the target are not written. `Scheduler::driveClocking` decides maturity, merging and the update for both tiers.
 - **Verifier.** Output targets are static integral variable storage that is neither a clockvar nor a sample; the event operand is the event slot of a block; the output index, the value's domain and width, and the types of the count and the position are as above.
 
+### 5.14 Hierarchical names in operands (approved 2026-12-06)
+
+The operand kind of embedding M1 step 1b ([note](../notes/p6-embedding-m1-names.md)), added to format 1 by the rule of section 1, so that the root of the design's names can be renamed in one place (LIB_EXPORT_SPEC.md 4, rule 8) without touching the user's text:
+
+- **`name "<text>"`** is an operand that holds a hierarchical name of the design, which front writes. Format 1 writes it as the kind tag `name` with the field `text`; a reader that does not know the tag rejects the document (section 1). It is used where a text operand would be, and is never a language value.
+- **Which operands are names.** The calling scope of the severity tasks (also the implicit failure of an assertion), of `$stacktrace`, of `report.defer`, of `$sformatf.runtime.*` and of `$vpi.call`; the covergroup name of `$coverage.new`; the declaring scope of a context DPI-C import when it is an instance's scope (that of a package or of `$unit` stays a text, as it is not a hierarchical name); and the values of `%m` below. Every other operand stays a text.
+- **`%m` of a constant format.** Front writes `%s` in place of each `%m`, whatever its flags and width, and puts a name of the calling scope among the values at that place; `$printtimescale` writes `%s` for its instance's name in the same way. The VM prints a name as its text, so the output is what the scope's text written into the format printed. `%l` stays in the format as the text of SYSTEM_TASKS.md 3.8.
+- **Verifier.** Front writes the operands above as names. Where a scope stands, the verifier takes a name or a text, so that SIR saved before this amendment, with texts there, loads and runs as before; a format's values may be names.
+
 ## 6. Constants
 
 **Array reduction exception (approved 2026-10-25):** VALUE_SEMANTICS 7.9's
@@ -923,8 +932,8 @@ record-specific checks. These checks apply to lowered and loaded designs.
 - **disable:** disabling tasks and blocks follows SCHEDULER_SPEC.md 10.4.
 
 Implementation note (2026-10-23): a runtime `$sformat`/`$sformatf` uses the
-`$sformatf.runtime` syscall. Its operands after the name are scope text, cell
-text, the caller-to-global tick scale, the format value, then raw typed values.
+`$sformatf.runtime` syscall. Its operands after the name are the scope (a name,
+5.14), cell text, the caller-to-global tick scale, the format value, then raw typed values.
 An empty text operand among those values denotes an empty argument. The kernel
 interprets the format and conversions; the VM marshals the values and reports
 the returned error or count-mismatch warning. The result type is that of
@@ -1112,7 +1121,7 @@ incomplete; no format-1 or C ABI change is selected.
 
 ### Functional covergroup records in format 1
 
-A `$coverage.new` syscall produces an unsigned 64-bit instance handle. Its operands after the syscall name are the optional class receiver, the covergroup declaration name as text, and the point and cross records in declaration order. Each record has the item label as text, followed by eight unsigned 32-bit constants: source file index, line, column, regular bin count, threshold, weight, left point index and right point index. A regular point uses the maximum unsigned 32-bit value for both point indices. A cross refers to two earlier regular points and uses their Cartesian product in left-major order. The verifier checks the static records before simulation. The instance site in the coverage file is the location of this construction instruction in the verified body, independent of instruction addresses and runtime handle values.
+A `$coverage.new` syscall produces an unsigned 64-bit instance handle. Its operands after the syscall name are the optional class receiver, the covergroup declaration name as a name (5.14), and the point and cross records in declaration order. Each record has the item label as text, followed by eight unsigned 32-bit constants: source file index, line, column, regular bin count, threshold, weight, left point index and right point index. A regular point uses the maximum unsigned 32-bit value for both point indices. A cross refers to two earlier regular points and uses their Cartesian product in left-major order. The verifier checks the static records before simulation. The instance site in the coverage file is the location of this construction instruction in the verified body, independent of instruction addresses and runtime handle values.
 
 Sampling uses `$coverage.sample` with the instance handle followed by one group of operands per item: a constant bin-match count, a one-bit sampling guard, and that many one-bit match results. A cross carries its guard and zero matches. The runtime combines the admitted component bins. The instance methods use the same handle for enabling sampling and reading counts and percentages. An embedded covergroup retains the object that supplies its member expressions.
 
@@ -1178,7 +1187,7 @@ A `$dpi.call` syscall carries the C linkage name and a signature as text, then o
 
 Packed DPI-C arguments use `B` for two-state values and `L` for four-state values. The operand or destination frame type supplies the width. A one-bit packed array also uses this representation. Packed structures and packed unions have the C representation of a packed vector of the same width and state domain. All calls to one C linkage name agree on packed argument widths. Neither code is valid as a function result.
 
-A context function import appends one text operand to `$dpi.call` after all arguments. It names the fully elaborated declaring scope. The argument count still comes from the signature. The verifier accepts exactly that many arguments and at most one nonempty, NUL-free scope name. Caller file and line come from the instruction source location.
+A context function import appends one operand to `$dpi.call` after all arguments. It names the fully elaborated declaring scope: a name (5.14) for an instance's scope, and a text for a package or `$unit`. The argument count still comes from the signature. The verifier accepts exactly that many arguments and at most one nonempty, NUL-free scope name. Caller file and line come from the instruction source location.
 
 An uppercase direction `I`, `O` or `M` in a DPI signature denotes an input, output or inout open array. The type code describes one element. The operand is an entire fixed-size array frame with its element type and actual ranges. Matching declarations of a C symbol agree on rank, element code and the width of a sized packed element. Unpacked bounds can change between calls. Lowering snapshots inputs when evaluating arguments and copies back writable arrays in formal order. Existing lowercase directions keep their scalar or packed ABI.
 

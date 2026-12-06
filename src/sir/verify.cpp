@@ -3710,8 +3710,7 @@ private:
                     bad("names no assertion site");
                 } else if ((ops.size() == 4 || nOps(3)) &&
                            (ops[0].kind != Operand::Kind::Text ||
-                            ops[1].kind != Operand::Kind::Text ||
-                            ops[2].kind != Operand::Kind::Text ||
+                            ops[1].kind != Operand::Kind::Text || !ops[2].namesScope() ||
                             !among(ops[0].text, kConstructs) || !among(ops[1].text, kContents) ||
                             ops[2].text.empty()))
                     bad("needs a construct and a content of SYSTEM_TASKS.md 10.4 and a scope");
@@ -3925,10 +3924,10 @@ private:
                             return static_cast<std::uint32_t>(c.aWords[0]);
                         };
                         const char* why = nullptr;
-                        const auto records = ops[nameIndex].kind == Operand::Kind::Text &&
-                                                     !ops[nameIndex].text.empty()
-                                                 ? parseCoverageItems(ops, layout, operandU32, why)
-                                                 : std::nullopt;
+                        const auto records =
+                            ops[nameIndex].namesScope() && !ops[nameIndex].text.empty()
+                                ? parseCoverageItems(ops, layout, operandU32, why)
+                                : std::nullopt;
                         if (!records) {
                             bad(why ? why
                                     : "coverage definition needs a group name and whole item "
@@ -4142,7 +4141,7 @@ private:
                         if (ops[i].kind != Operand::Kind::Const || !isValue(i) || ty(i) != u2(32))
                             bad("VPI identifiers must be 32-bit constants");
                     if (ops[2].kind != Operand::Kind::Text || ops[2].text.empty() ||
-                        ops[2].text[0] != '$' || ops[4].kind != Operand::Kind::Text)
+                        ops[2].text[0] != '$' || !ops[4].namesScope())
                         bad("VPI call needs registered name and scope");
                     for (const std::size_t i : {std::size_t{5}, std::size_t{6}})
                         if (ops[i].kind != Operand::Kind::Const || !isValue(i) || ty(i) != s2(32))
@@ -4211,10 +4210,9 @@ private:
                         bad("runtime pattern format needs a prefix and argument quartets");
                         break;
                     }
-                    if ((!isIntegral(rt) && rt != stringType) ||
-                        ops[1].kind != Operand::Kind::Text || ops[2].kind != Operand::Kind::Text ||
-                        !isValue(3) || ty(3) != u2(64) || !isValue(4) ||
-                        (!isIntegral(ty(4)) && ty(4) != stringType))
+                    if ((!isIntegral(rt) && rt != stringType) || !ops[1].namesScope() ||
+                        ops[2].kind != Operand::Kind::Text || !isValue(3) || ty(3) != u2(64) ||
+                        !isValue(4) || (!isIntegral(ty(4)) && ty(4) != stringType))
                         bad("invalid runtime pattern format prefix or result type");
                     for (std::size_t i = 5; i < ops.size(); i += stride) {
                         if (ops[i].kind == Operand::Kind::Text) {

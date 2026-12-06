@@ -303,6 +303,7 @@ variant Operand Operand::Kind::Frame frame id lsb width
 variant Operand Operand::Kind::Subroutine subroutine id edge
 variant Operand Operand::Kind::Block block id count
 variant Operand Operand::Kind::Text text text
+variant Operand Operand::Kind::Name name text
 variant Operand Operand::Kind::ClassField classField id member
 variant TypeEntry TypeEntryKind::Enum enum name value items
 variant TypeEntry TypeEntryKind::PackedStruct packedStruct name value fields
@@ -467,7 +468,7 @@ signature FError Int Fixed Descriptor FrameText
 signature ReadMem Void Memory String MemoryTarget
 signature WriteMem Void Memory String MemoryTarget
 signature Random Int Fixed FrameInt
-signature Stacktrace VoidOrString Fixed Text
+signature Stacktrace VoidOrString Fixed Scope
 signature Urandom U32 Fixed U32
 signature UrandomRange U32 Fixed U32 U32
 signature DumpFile Void Fixed Text String
@@ -489,7 +490,7 @@ signature BitsToReal Real Fixed U64
 signature ShortRealToBits U32 Fixed ShortReal
 signature BitsToShortReal ShortReal Fixed U32
 signature Clog2 Integer Fixed Integral
-signature SFormatRuntime StringOrBits Format Text Text U64 StringOrBits
+signature SFormatRuntime StringOrBits Format Scope Text U64 StringOrBits
 signature AssertProperty Void Special
 signature AssertControl Void Special
 signature AssertSite Integral Fixed U32
@@ -519,10 +520,10 @@ signature ForeignCall Foreign Special
 signature SFormatRuntimePattern StringOrBits Special
 signature SFormatRuntimeStrength StringOrBits Special
 signature StrengthFormat String Special
-signature Fatal Void Format Text Level
-signature Error Void Format Text
-signature Warning Void Format Text
-signature Info Void Format Text
+signature Fatal Void Format Scope Level
+signature Error Void Format Scope
+signature Warning Void Format Scope
+signature Info Void Format Scope
 signature CountBits Int Controls Integral
 signature TestPlusargs Bit Fixed String
 signature Sscanf Int ScanOutputs StringOrBits FormatString
