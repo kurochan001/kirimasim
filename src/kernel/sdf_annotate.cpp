@@ -130,9 +130,8 @@ public:
                                 return fail(delay->at,
                                             "unsupported: SDF INTERCONNECT on a net with several "
                                             "sources whose drivers are not apart: joined to "
-                                            "another net by a switch or a port that is not "
-                                            "collapsed, or of a kind other than wire and tri "
-                                            "(not implemented)");
+                                            "another net by a switch, or of a kind other than "
+                                            "wire and tri (not implemented)");
                     }
             if (r_.error) return;
         }

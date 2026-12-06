@@ -184,11 +184,17 @@ std::vector<VerifyError> verifyLoadPoints(const Design& d) {
                         net.names[point.source].direction != TerminalDirection::InOut)))
             bad("load-point source is not its whole net or a source port of it");
         auto& seen = published[{point.load.slot, point.load.lsb}];
+        // P6 M8 step 2: the drivers of the bit, or of the bits that identity
+        // edges join to it (one net).
         const auto root = nodeOf(net.bit);
+        const auto component = [&](std::uint32_t n) {
+            return n < d.strengthNodes.size() ? d.strengthNodes[n].component : UINT32_MAX;
+        };
         for (const auto driver : point.drivers)
             if (driver.index() >= d.strengthOrigins.size() ||
                 d.strengthOrigins[driver.index()].kind == StrengthOriginKind::Load ||
-                d.strengthOrigins[driver.index()].node != root || !seen.insert(driver).second)
+                component(d.strengthOrigins[driver.index()].node) != component(root) ||
+                component(root) == UINT32_MAX || !seen.insert(driver).second)
                 bad("load-point driver is not a driver of its net's bit of its own");
         if (point.parent != kNoLoadPoint &&
             (point.parent >= i || d.loadPoints[point.parent].net != point.net ||
@@ -198,7 +204,8 @@ std::vector<VerifyError> verifyLoadPoints(const Design& d) {
             bad("load-point pulse limits are not percentages with error at least reject");
     }
     // A bit publishes its net's whole value in one row, or its sources one
-    // row each, on a bit that is a node alone (no switch joins it).
+    // row each, on a bit whose node only identity edges join to others, all
+    // of wire or tri nets (P6 M8 step 2: one net; no switch joins it).
     for (const auto& [bit, rows] : rowsOf) {
         const auto& first = d.loadPoints[rows.front()];
         std::set<std::uint32_t> sources;
@@ -219,8 +226,18 @@ std::vector<VerifyError> verifyLoadPoints(const Design& d) {
         bool alone = true;
         if (!whole && first.net < d.interconnectNets.size()) {
             const auto root = nodeOf(d.interconnectNets[first.net].bit);
-            for (const auto& edge : d.strengthEdges)
-                alone = alone && edge.first != root && edge.second != root;
+            if (root >= d.strengthNodes.size()) {
+                alone = false;
+            } else {
+                const auto component = d.strengthNodes[root].component;
+                for (const auto& node : d.strengthNodes)
+                    alone = alone && (node.component != component || node.kind == SlotKind::Wire ||
+                                      node.kind == SlotKind::Tri);
+                for (const auto& edge : d.strengthEdges)
+                    alone = alone && (edge.first >= d.strengthNodes.size() ||
+                                      d.strengthNodes[edge.first].component != component ||
+                                      edge.kind == StrengthEdgeKind::Identity);
+            }
         }
         if ((whole && rows.size() != 1) || !apart || !alone)
             errors.push_back({"load-point !l" + std::to_string(rows.front()),

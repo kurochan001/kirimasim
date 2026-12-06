@@ -46,10 +46,26 @@ bool Scheduler::configureLoadPoints(std::span<const LoadPointSpec> points) noexc
                 bank.origins_[row.origin].node == point.root)
                 return false;
             passing[row.origin] = 1;
-            // Its drivers are origins of the node it reads.
+            // Its drivers are origins of the node it reads, or of the nodes
+            // that identity edges join to it, all of wire or tri nets with
+            // no other edge (ports not collapsed and aliases: one net, P6
+            // M8 step 2), whose drivers resolve together as on one node.
+            const auto component = bank.nodes_[point.root].spec.component;
+            if (!point.drivers.empty()) {
+                const auto& part = bank.components_[component];
+                for (std::uint32_t k = 0; k < part.count; ++k) {
+                    const auto kind = bank.nodes_[bank.componentNodes_[part.first + k]].spec.kind;
+                    if (kind != NetKind::Wire && kind != NetKind::Tri) return false;
+                }
+                for (std::uint32_t k = 0; k < part.edgeCount; ++k)
+                    if (bank.edges_[bank.componentEdges_[part.edgeFirst + k]].spec.transfer !=
+                        StrengthTransfer::Identity)
+                        return false;
+            }
             const auto first = static_cast<std::uint32_t>(drivers.size());
             for (const auto driver : point.drivers) {
-                if (driver >= bank.origins_.size() || bank.origins_[driver].node != point.root)
+                if (driver >= bank.origins_.size() ||
+                    bank.nodes_[bank.origins_[driver].node].spec.component != component)
                     return false;
                 drivers.push_back(driver);
             }

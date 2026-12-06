@@ -1406,23 +1406,30 @@ class Sources:
     dr with its own wave, and, if `rest` is given, an assign in the top
     with that wave, behind no source port. Each starts as z."""
 
-    def __init__(self, name, drivers, rest=None, module='db', extra='', pull=None):
+    def __init__(self, name, drivers, rest=None, module='db', extra='', pull=None, width=1,
+                 at=None, lag=0):
         self.name, self.drivers, self.rest, self.module = name, drivers, rest, module
         self.extra = extra  # more lines in the top
         # A pullup (pull '1') or pulldown in the top in place of the assign:
         # weaker than the drivers, behind no source port as the assign is.
         self.pull = pull
-        self.width, self.kind = 1, 'wire'
+        # P6 M8 step 2: a vector net whose bit `at` ('[1]') the drivers and
+        # the assign drive, its other bits z; lag: the delay of the paths
+        # in `module` from each input to y, which start it at x.
+        self.width, self.kind = width, 'wire'
+        self.at, self.lag = at, lag
         self.forces = []  # (start, end, value): force <name> = value
 
     def declaration(self):
-        text = f'  wire {self.name};\n' + self.extra
+        vector = f'[{self.width - 1}:0] ' if self.width > 1 else ''
+        target = self.name + (self.at or '')
+        text = f'  wire {vector}{self.name};\n' + self.extra
         for instance, _ in self.drivers:
             text += (f'  reg {instance}_r = 0;\n  reg {instance}_e = 0;\n'
-                     f'  {self.module} {instance}({instance}_r, {instance}_e, {self.name});\n')
+                     f'  {self.module} {instance}({instance}_r, {instance}_e, {target});\n')
         if self.rest is not None:
             text += (f'  reg {self.name}_r = 0;\n  reg {self.name}_e = 0;\n'
-                     f"  assign {self.name} = {self.name}_e ? {self.name}_r : 1'bz;\n")
+                     f"  assign {target} = {self.name}_e ? {self.name}_r : 1'bz;\n")
         if self.pull is not None:
             text += f"  {'pullup' if self.pull == '1' else 'pulldown'} ({self.name});\n"
         return text
@@ -1442,17 +1449,24 @@ class Sources:
         the forces laid over it."""
         if source == 'rest':
             wave = [(0, self.pull)] if self.pull is not None else self.rest
+            out = [(0, 'z')] + list(wave)
         else:
             instance = source.split('.')[1]
-            wave = dict(self.drivers)[instance]
-        out = [(0, 'z')] + list(wave)
+            out = self.driven(dict(self.drivers)[instance])
         for start, end, v in self.forces:
             out = overlay(out, start, end, v)
         return out
 
+    def driven(self, wave):
+        """A driver's wave on the net, after the paths of its module."""
+        if not self.lag:
+            return [(0, 'z')] + list(wave)
+        return [(0, 'x'), (self.lag, 'z')] + [(t + self.lag, v) for t, v in wave]
+
     def bit(self, k):
-        assert k == 0
-        waves = [[(0, 'z')] + list(wave) for _, wave in self.drivers]
+        if k != (0 if self.at is None else int(self.at[1:-1])):
+            return [(0, 'z')]
+        waves = [self.driven(wave) for _, wave in self.drivers]
         if self.rest is not None:
             waves.append([(0, 'z')] + list(self.rest))
         out = self.weak(resolve_waves(waves), [(0, self.pull or 'z')])
@@ -1496,8 +1510,10 @@ def delayed(root_bit, snaps):
     zero = {'source': 's', 'edge': 'any', 'delays': {t: 0 for t in reference.ORDER}}
     writes = [(time, 0, {'source': 's', 'edge': 'any', 'delays': delays, 'pulse': pulse})
               for time, delays, pulse in snaps]
-    return paths_reference.run({'s': root_bit[0][1]}, [(t, 's', v) for t, v in root_bit[1:]],
-                               lambda v: v['s'], [zero], writes=writes)
+    out = paths_reference.run({'s': root_bit[0][1]}, [(t, 's', v) for t, v in root_bit[1:]],
+                              lambda v: v['s'], [zero], writes=writes)
+    # A bit that starts at x publishes nothing at time 0: it is x then.
+    return out if out and out[0][0] == 0 else [(0, root_bit[0][1])] + out
 
 
 def monitor_lines(signals):
@@ -1959,6 +1975,144 @@ def load_runs():
                    args=['-Wno-port-coercion'])
 
 
+# Load points on selects (P6 M8 step 2; the acceptance proposal's section
+# 4, IEEE 1800-2023 32.4.4): in a design that calls $sdf_annotate, an input
+# port connected to a constant bit-select or part-select of a net, of the
+# port's width, is a load point bit by bit, whose root is the bit outside,
+# as for a whole net; and a source port connected so is a name of that
+# bit's net. The axes: a bit and a part, by position and by name, indexed;
+# generate; depth; the sources on selects (one, several, a whole load,
+# behind a path); the forms that stay no load point.
+LV2 = 'module lv(input [1:0] v);\nendmodule\n'
+DP = ('module dp(input r, input e, output y);\n  bufif1 g(y, r, e);\n'
+      '  specify\n    (r => y) = 1;\n    (e => y) = 1;\n  endspecify\nendmodule\n')
+
+
+def select_runs():
+    d = delval
+    Load = reference.Load
+    ns = -9
+
+    def port(*values):
+        return load_item('PORT', 'a', *values)
+
+    def ic(source, load, *values):
+        return load_item('INTERCONNECT', load, *values, source=source)
+
+    def vector(m):
+        return ('m', [('root', m, 3 - k) for k in range(4)])
+
+    # Bits by position and by name, a part, an indexed part.
+    m = Root('m', VECTOR_WAVE, width=4)
+    u, w = Load('top.u.a', ns, ns), Load('top.w.a', ns, ns)
+    p = {i: Load(f'top.p.v[{i}]', ns, ns) for i in (0, 1)}
+    q = {i: Load(f'top.q.v[{i}]', ns, ns) for i in (0, 1)}
+    yield load_run('select_bits', LD + LV2,
+                   ['ld u(m[1]);', 'ld w(.a(m[3]));', 'lv p(m[2:1]);', 'lv q(m[0+:2]);'], [m],
+                   [(1, [('top', '', [('ABSOLUTE', [
+                       (load_item('PORT', 'u.a', d('3')), [u]),
+                       (load_item('PORT', 'w.a', d('2'), d('5')), [w]),
+                       (load_item('PORT', 'p.v', d('4')), [p[0], p[1]]),
+                       (load_item('PORT', 'q.v[1]', d('6')), [q[1]])])])])],
+                   [u, w, p[0], p[1], q[0], q[1]],
+                   [vector(m), ('u.a', [('load', u, m, 1)]), ('w.a', [('load', w, m, 3)]),
+                    ('p.v', [('load', p[1], m, 2), ('load', p[0], m, 1)]),
+                    ('q.v', [('load', q[1], m, 1), ('load', q[0], m, 0)])])
+
+    # A force on the vector outside reaches the load after its delay, and
+    # one on the load's net inside at once (as for a whole net).
+    m = Root('m', VECTOR_WAVE, width=4)
+    m.forces = [(33, 44, '0010')]
+    u = Load('top.u.a', ns, ns)
+    yield load_run('select_force', LD, ['ld u(m[1]);'], [m],
+                   [(1, [('ld', 'u', [('ABSOLUTE', [(port(d('3')), [u])])])])],
+                   [u], [vector(m), ('u.a', [('load', u, m, 1)])],
+                   force_inside=[(52, 58, 'u.a', '1')])
+
+    # A genvar index is constant.
+    m = Root('m', VECTOR_WAVE, width=4)
+    g = [Load(f'top.g[{i}].u.a', ns, ns) for i in range(2)]
+    yield load_run('select_generate', LD,
+                   ['for (genvar i = 0; i < 2; i++) begin : g\n    ld u(m[i + 1]);\n  end'], [m],
+                   [(1, [('ld', r'g\[1\].u', [('ABSOLUTE', [(port(d('3')), [g[1]])])])])],
+                   g, [vector(m), ('g[0].u.a', [('load', g[0], m, 1)]),
+                       ('g[1].u.a', [('load', g[1], m, 2)])])
+
+    # A select of a load point's net inside is a load point inside it.
+    m = Root('m', VECTOR_WAVE, width=4)
+    wa = {i: Load(f'top.w.a[{i}]', ns, ns) for i in (0, 1)}
+    wca = Load('top.w.c.a', ns, ns, parent=wa[1])
+    yield load_run('select_nested',
+                   LD + 'module lnv(input [1:0] a);\n  ld c(a[1]);\nendmodule\n',
+                   ['lnv w(m[3:2]);'], [m],
+                   [(1, [('top', '', [('ABSOLUTE', [
+                       (load_item('PORT', 'w.a', d('2')), [wa[0], wa[1]])])]),
+                         ('ld', 'w.c', [('ABSOLUTE', [(port(d('5')), [wca])])])])],
+                   [wa[0], wa[1], wca],
+                   [vector(m), ('w.a', [('load', wa[1], m, 3), ('load', wa[0], m, 2)]),
+                    ('w.c.a', [('load', wca, m, 3)])])
+
+    # Sources on a select: each a name of the bit's net, their drivers
+    # apart, each row delayed by its own.
+    s1 = [(10, '1'), (30, 'z'), (50, '0'), (70, 'z'), (90, 'x'), (100, 'z')]
+    s2 = [(20, '0'), (40, 'z'), (60, '1'), (80, 'z'), (95, '1'), (110, 'z')]
+    rest = [(25, '1'), (35, 'z'), (85, '0'), (88, 'z')]
+
+    def rows(load, sources):
+        return [Load(load, ns, ns, source=s) for s in sources]
+
+    names = ['top.d1.y', 'top.d2.y', 'rest']
+    n = Sources('n', [('d1', s1), ('d2', s2)], rest=rest, width=4, at='[1]')
+    r = rows('top.u.a', names)
+    yield load_run('select_sources', DB + LD, ['ld u(n[1]);'], [n],
+                   [(1, [('top', '', [('ABSOLUTE', [(load_item('PORT', 'u.a', d('1')), r),
+                                                    (ic('d1.y', 'u.a', d('3')), [r[0]]),
+                                                    (ic('d2.y', 'u.a', d('7'), d('4')),
+                                                     [r[1]])])])])],
+                   r, [('n[1]', [('root', n, 1)]), ('u.a', [('rows', r, n, 1)])])
+    # The same sources with a load on the whole net.
+    n = Sources('n', [('d1', s1), ('d2', s2)], rest=rest, width=4, at='[1]')
+    r = rows('top.u.v[1]', names)
+    others = {i: Load(f'top.u.v[{i}]', ns, ns) for i in (0, 2, 3)}
+    yield load_run('select_sources_whole_load', DB + 'module lv4(input [3:0] v);\nendmodule\n',
+                   ['lv4 u(n);'], [n],
+                   [(1, [('top', '', [('ABSOLUTE', [(ic('d1.y', 'u.v[1]', d('3')), [r[0]]),
+                                                    (ic('d2.y', 'u.v[1]', d('6')), [r[1]])])])])],
+                   [others[0]] + r + [others[2], others[3]],
+                   [('n[1]', [('root', n, 1)]), ('u.v[1]', [('rows', r, n, 1)])])
+    # One source, an output port on a select: INTERCONNECT finds it.
+    n = Sources('n', [('d', s1)], module='dr', width=4, at='[2]')
+    u = Load('top.u.a', ns, ns)
+    yield load_run('select_source_output', DR + LD, ['ld u(n[2]);'], [n],
+                   [(1, [('top', '', [('ABSOLUTE', [(ic('d.y', 'u.a', d('4')), [u])])])])],
+                   [u], [('n[2]', [('root', n, 2)]), ('u.a', [('load', u, n, 2)])])
+    # A source whose output is a module path's destination (step 1): the
+    # path's delay, then the load's. The call comes after the path's first
+    # publication, at time 1, so that neither is first by chance (4.7).
+    n = Sources('n', [('d', s1)], module='dp', width=4, at='[2]', lag=1)
+    u = Load('top.u.a', ns, ns)
+    yield load_run('select_source_path', DP + LD, ['ld u(n[2]);'], [n],
+                   [(5, [('top', '', [('ABSOLUTE', [(ic('d.y', 'u.a', d('3')), [u])])])])],
+                   [u], [('n[2]', [('root', n, 2)]), ('u.a', [('load', u, n, 2)])])
+
+    # Selects that stay no load point: an index that is not constant, a
+    # concatenation, a driver inside, a uwire, a net with a delay of its
+    # own (the proposal's section 4), a select of another width.
+    m = Root('m', VECTOR_WAVE, width=4)
+    cells = []
+    for celltype, instance, name in [('ld', 's', 'a'), ('lv', 'c', 'v'), ('kd', 'e', 'a'),
+                                     ('ld', 'y', 'a'), ('ld', 't', 'a'), ('ld', 'h', 'a')]:
+        item = load_item('PORT', name, d('3'))
+        cells.append((celltype, instance, [('ABSOLUTE', [(item, reference.no_load_point(
+            item, 'top.' + instance, name))])]))
+    yield load_run('select_no_load_point',
+                   LD + LV2 + "module kd(input a);\n  assign a = 1'bz;\nendmodule\n",
+                   ["reg [1:0] k = 1;", 'ld s(m[k]);', 'lv c({m[3], m[0]});', 'kd e(m[2]);',
+                    'uwire [3:0] mu;', 'assign mu = m;', 'ld y(mu[1]);',
+                    'wire [3:0] #2 md;', 'assign md = m;', 'ld t(md[1]);', 'ld h(m[2:1]);'],
+                   [m], [(1, cells)], [], [vector(m)], args=['-Wno-port-coercion'])
+
+
 def cases():
     yield from values()
     yield from members()
@@ -1974,6 +2128,7 @@ def cases():
     yield from device_runs()
     yield from plain_runs()
     yield from load_runs()
+    yield from select_runs()
 
 
 def main():

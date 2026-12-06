@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · 開発の進捗</title>
-  <desc id="desc">P0〜P5 は完了。P5 は 0.5.0 で公開。P6 は進行中で、P6 タイミング計画（スイッチレベル、モジュールパス、タイミングチェック）の 9 つのマイルストーンのうち、M0〜M7 は手順を終え、M8 は 4 段階のうち 1 を終えた。P6 の並列実行と埋め込みの部分は数に含めない。IHP sg13g2 のライブラリでは、出力の 30,400 行が両方式で Icarus 13.0 と一致（パス遅延はすべて 0）。P7 は計画段階。</desc>
+  <desc id="desc">P0〜P5 は完了。P5 は 0.5.0 で公開。P6 は進行中で、P6 タイミング計画（スイッチレベル、モジュールパス、タイミングチェック）の 9 つのマイルストーンのうち、M0〜M7 は手順を終え、M8 は 4 段階のうち 2 を終えた。P6 の並列実行と埋め込みの部分は数に含めない。IHP sg13g2 のライブラリでは、出力の 30,400 行が両方式で Icarus 13.0 と一致（パス遅延はすべて 0）。P7 は計画段階。</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -69,7 +69,7 @@
   <path d="M24 517h632" stroke="#dce4e4"/>
   <text x="26" y="541" class="id">M8</text>
   <text x="95" y="541" class="name">受入れ</text>
-  <text x="654" y="541" class="status" text-anchor="end">4 段階のうち 1：結ばれたネットへのパス出力</text>
+  <text x="654" y="541" class="status" text-anchor="end">4 段階のうち 2：選択の上の負荷点</text>
   <path d="M24 551h632" stroke="#dce4e4"/>
   <rect x="24" y="567" width="632" height="60" rx="6" fill="#e5f4ef"/>
   <text x="37" y="592" class="name active">IHP sg13g2：出力の 30,400 行が Icarus 13.0 と一致</text>

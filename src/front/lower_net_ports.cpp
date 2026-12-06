@@ -465,9 +465,18 @@ void Lowerer::connectPartialNetPorts() {
         }
     }
     std::vector<LoadPortBits> loads;
-    for (const auto& candidate : candidates)
+    for (const auto& candidate : candidates) {
         if (candidate.port->load != nullptr)
             loads.push_back({candidate.port, candidate.pairs, candidate.active});
+        // A port's two sides are bits of one net (23.3.3), whether it is
+        // collapsed, joined or carried; a load point's are the net and
+        // its load (finishLoadPoints).
+        if (candidate.port->load == nullptr || candidate.active)
+            for (const auto& [inner, outer] : candidate.pairs)
+                portLinks_.emplace_back(
+                    NetBit{sir::physicalSlot(design_, inner.slot), inner.firstElem, inner.lsb},
+                    NetBit{sir::physicalSlot(design_, outer.slot), outer.firstElem, outer.lsb});
+    }
     makeLoadPoints(loads);
     for (const AliasJoin* join : aliases) {
         if (std::ranges::find(forcedAliases, join->loc) != forcedAliases.end()) continue;
@@ -603,6 +612,20 @@ void Lowerer::finishLoadPoints() {
     for (const auto& [inner, root] : loadRoots_)
         if (const auto found = netOf.find(root); found != netOf.end())
             member[inner] = found->second;
+    // P6 M8 step 2: the bits on the other side of a port that is not
+    // collapsed (a select, a concatenation, a port of another kind) are
+    // members too, at any depth, so that their names meet the net.
+    for (bool grew = true; grew;) {
+        grew = false;
+        for (const auto& [inner, outer] : portLinks_) {
+            const auto a = member.find(inner);
+            const auto b = member.find(outer);
+            if ((a == member.end()) == (b == member.end())) continue;
+            const auto net = a != member.end() ? a->second : b->second;
+            member.emplace(a != member.end() ? outer : inner, net);
+            grew = true;
+        }
+    }
     const auto indexOf = [](const ast::Type& type, std::uint32_t bit) {
         const auto range = type.getFixedRange();
         const auto offset = static_cast<std::int64_t>(bit);
@@ -707,10 +730,12 @@ std::vector<Lowerer::LoadGroup> Lowerer::loadGroups(std::uint32_t net) {
     const auto count = static_cast<std::uint32_t>(std::ranges::count_if(sources, innermost));
     design_.interconnectNets[net].sources = count;
     if (count == 0) return {};
-    // The bit outside them all must be a node alone, of a wire or tri net,
-    // driven by processes only: its drivers then resolve on it alone, so
-    // each source's can be told apart. (A net with a delay of its own is
-    // no load point's: its ports stay out of load points.)
+    // The bit outside them all, with the bits that ports not collapsed and
+    // aliases join to it by identity edges, is one net (23.3.3, 10.11; P6
+    // M8 step 2). Its nodes must be of wire or tri nets, with no other edge,
+    // and driven by processes only: its drivers then resolve together as on
+    // one node, so each source's can be told apart. (A net with a delay of
+    // its own is no load point's: its ports stay out of load points.)
     const auto& bit = design_.interconnectNets[net].bit;
     std::uint32_t root = UINT32_MAX;
     for (std::uint32_t n = 0; n < design_.strengthNodes.size(); ++n)
@@ -718,10 +743,17 @@ std::vector<Lowerer::LoadGroup> Lowerer::loadGroups(std::uint32_t net) {
             at.slot == bit.slot && at.firstElem == bit.firstElem && at.lsb == bit.lsb)
             root = n;
     if (root == UINT32_MAX) return {};
-    const auto kind = design_.strengthNodes[root].kind;
-    if ((kind != sir::SlotKind::Wire && kind != sir::SlotKind::Tri) ||
-        std::ranges::any_of(design_.strengthEdges,
-                            [&](const auto& e) { return e.first == root || e.second == root; }))
+    const auto component = design_.strengthNodes[root].component;
+    const auto inside = [&](std::uint32_t n) {
+        return design_.strengthNodes[n].component == component;
+    };
+    for (std::uint32_t n = 0; n < design_.strengthNodes.size(); ++n)
+        if (inside(n) && design_.strengthNodes[n].kind != sir::SlotKind::Wire &&
+            design_.strengthNodes[n].kind != sir::SlotKind::Tri)
+            return {};
+    if (std::ranges::any_of(design_.strengthEdges, [&](const auto& e) {
+            return inside(e.first) && e.kind != sir::StrengthEdgeKind::Identity;
+        }))
         return {};
     // Each driver is behind the innermost source port around the process
     // that makes its value: its owner, or, for a net with several drivers,
@@ -764,7 +796,7 @@ std::vector<Lowerer::LoadGroup> Lowerer::loadGroups(std::uint32_t net) {
     std::vector<sir::StrengthOriginId> rest;
     for (std::uint32_t o = 0; o < design_.strengthOrigins.size(); ++o) {
         const auto& origin = design_.strengthOrigins[o];
-        if (origin.node != root) continue;
+        if (!inside(origin.node)) continue;
         if (origin.kind != sir::StrengthOriginKind::Process) return {};
         const auto made = instanceOf(sir::StrengthOriginId{o});
         if (!made) return {};

@@ -321,6 +321,84 @@ TEST(LoadPointRows, VerifierRefusesSourceRowsThatDisagree) {
     }
 }
 
+// P6 M8 step 2 (the acceptance proposal's section 4): a constant select
+// of a net, of the port's width, is a load point bit by bit, as a whole net
+// is; sources on a select are names of the bit's net, joined to it by
+// identity edges, and their rows publish their own drivers there. A select
+// whose index is not constant stays a continuous assignment.
+constexpr std::string_view kSelects =
+    "`timescale 1ns/1ps\n"
+    "module sd(input e, output y);\n  assign y = e ? 1'b1 : 1'bz;\nendmodule\n"
+    "module ld(input a);\nendmodule\n"
+    "module lv(input [1:0] a);\nendmodule\n"
+    "module top;\n"
+    "  reg e1 = 0, e2 = 0, r = 0;\n"
+    "  reg [1:0] i = 0;\n"
+    "  wire [3:0] n;\n"
+    "  sd s1(e1, n[1]);\n"
+    "  sd s2(e2, n[1]);\n"
+    "  assign n[1] = r ? 1'b0 : 1'bz;\n"
+    "  ld u(n[1]);\n"
+    "  lv p(n[3:2]);\n"
+    "  ld k(n[i]);\n"
+    "  initial $sdf_annotate(\"t.sdf\");\n"
+    "endmodule\n";
+
+TEST(LoadPointRows, SelectsAreLoadPointsAndSourcesOnThemNamesOfTheirBit) {
+    auto d = lowered(kSelects);
+    std::vector<std::uint32_t> u, p, k;
+    for (std::uint32_t i = 0; i < d.loadPoints.size(); ++i) {
+        const auto& scope = d.instances[d.loadPoints[i].instance.index()].scopeName;
+        (scope == "top.u" ? u : scope == "top.p" ? p : k).push_back(i);
+    }
+    ASSERT_EQ(u.size(), 3U);
+    ASSERT_EQ(p.size(), 2U);
+    EXPECT_TRUE(k.empty());
+    const auto& net = d.interconnectNets[d.loadPoints[u[0]].net];
+    EXPECT_EQ(net.sources, 2U);
+    std::vector<std::string> sources;
+    for (const auto i : u) {
+        const auto& row = d.loadPoints[i];
+        EXPECT_EQ(row.drivers.size(), 1U);
+        sources.push_back(row.source == s::kRestSource
+                              ? std::string("rest")
+                              : d.instances[net.names[row.source].instance.index()].scopeName);
+    }
+    EXPECT_EQ(sources, (std::vector<std::string>{"top.s1", "top.s2", "rest"}));
+    for (const auto i : p)
+        EXPECT_EQ(d.loadPoints[i].source, s::kWholeSource);
+    EXPECT_NE(d.loadPoints[p[0]].net, d.loadPoints[p[1]].net);
+    ASSERT_TRUE(s::verifyLoadPoints(d).empty());
+
+    // The sources' bits are joined to n[1] by identity edges: a switch
+    // among them, or a node of another kind, leaves the drivers not apart.
+    std::uint32_t root = UINT32_MAX;
+    for (std::uint32_t n = 0; n < d.strengthNodes.size(); ++n)
+        if (d.strengthNodes[n].target.slot == net.bit.slot &&
+            d.strengthNodes[n].target.lsb == net.bit.lsb)
+            root = n;
+    ASSERT_NE(root, UINT32_MAX);
+    const auto component = d.strengthNodes[root].component;
+    std::vector<std::uint32_t> joined;
+    for (std::uint32_t e = 0; e < d.strengthEdges.size(); ++e)
+        if (d.strengthNodes[d.strengthEdges[e].first].component == component) {
+            EXPECT_EQ(d.strengthEdges[e].kind, s::StrengthEdgeKind::Identity);
+            joined.push_back(e);
+        }
+    ASSERT_FALSE(joined.empty());
+    for (unsigned mode = 0; mode < 2; ++mode) {
+        SCOPED_TRACE(mode);
+        auto changed = d;
+        auto& edge = changed.strengthEdges[joined[0]];
+        if (mode == 0)
+            edge.kind = s::StrengthEdgeKind::Tran;
+        else
+            changed.strengthNodes[edge.first == root ? edge.second : edge.first].kind =
+                s::SlotKind::Wand;
+        EXPECT_FALSE(s::verifyLoadPoints(changed).empty());
+    }
+}
+
 // A load origin has no owner: the kernel drives it.
 TEST(LoadPointRows, ALoadOriginHasNoOwner) {
     auto d = lowered(kSources);
@@ -562,6 +640,63 @@ TEST(LoadPoints, RowsOfSourcesPublishTheirOwnDriversAfterTheirOwnDelays) {
     EXPECT_EQ(value, (R{-6, 6}));
     ASSERT_EQ(ctx.strengths().read({net, 0, 0, 1}, {&value, 1}), E::None);
     EXPECT_EQ(value, (R{-6, 6}));
+}
+
+// P6 M8 step 2: a driver on a node joined to the net's node by an identity
+// edge (a port on a select) is a driver of the same net, and a row may
+// publish it. A switch in the component, or a node of another kind, makes
+// the drivers not apart, and rows apart are refused; a whole row is not.
+TEST(LoadPoints, RowsOfSourcesReachDriversJoinedByIdentityEdgesOnly) {
+    for (unsigned mode = 0; mode < 4; ++mode) {
+        SCOPED_TRACE(mode);
+        k::Context ctx;
+        const auto load = ctx.store().add(k::Domain::Four, 1, 1, k::Init::Z);
+        const auto net = ctx.store().add(k::Domain::Four, 1, 1, k::Init::Z);
+        const auto side = ctx.store().add(k::Domain::Four, 1, 1, k::Init::Z);
+        const R z{};
+        auto& sched = ctx.scheduler();
+        for (const auto slot : {load, net, side})
+            ASSERT_EQ(sched.enableStrengths(slot, {&z, 1}), E::None);
+        const std::array<k::StrengthNodeSpec, 3> nodes{
+            {{{load, 0, 0, 1}, k::NetKind::Wire, 0},
+             {{net, 0, 0, 1}, k::NetKind::Wire, 1},
+             {{side, 0, 0, 1}, mode == 2 ? k::NetKind::Wand : k::NetKind::Wire, 1}}};
+        const std::array<k::StrengthOriginSpec, 4> origins{{{0, z}, {0, z}, {1, z}, {2, z}}};
+        const k::StrengthEdgeSpec edge{1, 2,
+                                       mode == 1 || mode == 3 ? k::StrengthTransfer::Nonresistive
+                                                              : k::StrengthTransfer::Identity};
+        ASSERT_EQ(sched.configureStrengthDrivers(nodes, origins, {&edge, 1}), E::None);
+        const std::vector<k::ModulePathSpec> paths{
+            {{net, 0, 0, 1}, 0, k::ModulePathEdge::Any, delay(0)},
+            {{net, 0, 0, 1}, 1, k::ModulePathEdge::Any, delay(0)}};
+        ASSERT_EQ(sched.configureModulePaths(paths), E::None);
+        const std::array<std::uint32_t, 1> first{2}, second{3};
+        const std::array<k::LoadPointSpec, 2> apart{{{0, k::kNoParentLoadPoint, 1, false, first},
+                                                     {1, k::kNoParentLoadPoint, 1, false, second}}};
+        const std::array<k::LoadPointSpec, 1> whole{{{0, k::kNoParentLoadPoint, 1}}};
+        if (mode == 3) {
+            EXPECT_TRUE(sched.configureLoadPoints(whole));
+            continue;
+        }
+        EXPECT_EQ(sched.configureLoadPoints(apart), mode == 0);
+        if (mode != 0) continue;
+        ASSERT_EQ(sched.startStrengthDrivers(), E::None);
+        ASSERT_EQ(sched.writeLoadPoint(0, delay(2), {}), E::None);
+        ASSERT_EQ(sched.writeLoadPoint(1, delay(5), {}), E::None);
+        const R one{6, 6}, zero{-6, -6};
+        EXPECT_EQ(sched.driveStrength(2, one), E::None);
+        EXPECT_EQ(sched.driveStrength(3, zero), E::None);
+        EXPECT_EQ(sched.run(), k::EndReason::Quiescent);
+        EXPECT_EQ(sched.time(), 5U);
+        const auto state = [&](std::uint32_t o) {
+            return ctx.strengthDrivers().origin(o).value_or(k::StrengthOriginState{}).committed;
+        };
+        EXPECT_EQ(state(0), one);
+        EXPECT_EQ(state(1), zero);
+        R value;
+        ASSERT_EQ(ctx.strengths().read({load, 0, 0, 1}, {&value, 1}), E::None);
+        EXPECT_EQ(value, (R{-6, 6}));
+    }
 }
 
 // A deposit on the net reaches every row as it is, at once until written.

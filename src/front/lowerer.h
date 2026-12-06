@@ -1679,6 +1679,10 @@ private:
     /// The bits of every load port's net inside, each with the bit of the
     /// net outside them all that it is part of.
     std::map<NetBit, NetBit> loadRoots_;
+    /// P6 M8 step 2: the bits that a port not collapsed connects, (inner,
+    /// outer), whether an identity edge joins them or the port's continuous
+    /// assignment carries the value; not those of a load point's port.
+    std::vector<std::pair<NetBit, NetBit>> portLinks_;
     struct PortBit {
         sir::SlotKind kind;
         bool implicitOwner = false;

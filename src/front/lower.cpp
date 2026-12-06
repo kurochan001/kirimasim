@@ -1774,6 +1774,18 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
     // A port between whole nets of the same type is one net: the child's
     // net shares the parent's slot, whatever the direction (SIR_SPEC.md
     // 3.5, 23.3.3.7).
+    // P6 M6 step 4 and P6 M8 step 2 (32.4.4; the SDF proposal's section 8,
+    // the M8 proposal's section 4): in a design that calls $sdf_annotate,
+    // the wire or tri net of an input port, not an array, stays a net of
+    // its own, a load point, when its connection is a whole net or a select
+    // of one, not a uwire. A driver inside joins it to the net outside again
+    // (connectPartialNetPorts, makeLoadPoints).
+    const auto loadPoint = [&](const ast::PortSymbol& port, sir::SlotKind inner, sir::SlotId root,
+                               bool arrays) {
+        return sdfAnnotate_ && port.direction == ast::ArgumentDirection::In && !arrays &&
+               (inner == sir::SlotKind::Wire || inner == sir::SlotKind::Tri) &&
+               design_.slot(root).kind != sir::SlotKind::Uwire;
+    };
     for (const ast::PortConnection* conn : child.getPortConnections()) {
         if (conn->port.kind != ast::SymbolKind::Port) continue;
         const auto& ps = conn->port.as<ast::PortSymbol>();
@@ -1783,6 +1795,35 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
             continue;
         const auto& inner = ps.internalSymbol->as<ast::NetSymbol>();
         const ast::Expression* outer = outputPlace(ext);
+        if (outer->kind == ast::ExpressionKind::ElementSelect ||
+            outer->kind == ast::ExpressionKind::RangeSelect) {
+            // A select stays a port of its own (lowerPorts); its bits pair
+            // with the port's in connectPartialNetPorts, which gives them to
+            // makeLoadPoints, or joins them, or keeps the port's
+            // continuous assignment when the select is not constant.
+            const ast::Expression& base = outer->kind == ast::ExpressionKind::ElementSelect
+                                              ? outer->as<ast::ElementSelectExpression>().value()
+                                              : outer->as<ast::RangeSelectExpression>().value();
+            const ast::Symbol* bs = base.kind == ast::ExpressionKind::NamedValue ||
+                                            base.kind == ast::ExpressionKind::HierarchicalValue
+                                        ? namedSymbol(base)
+                                        : nullptr;
+            const std::optional<sir::SlotKind> innerKind = netKindOf(inner);
+            if (bs == nullptr || bs->kind != ast::SymbolKind::Net || !innerKind ||
+                inner.getDelay() != nullptr || netHasOwnDelay(bs->as<ast::NetSymbol>()))
+                continue;
+            try {
+                std::vector<sir::ArrayDim> dims;
+                arrayElement(inner.getType(), dims);
+                const sir::SlotId s = slotOf(bs->as<ast::ValueSymbol>(), base.sourceRange.start());
+                if (loadPoint(ps, *innerKind, sir::physicalSlot(design_, s),
+                              !dims.empty() || !design_.slot(s).dims.empty()))
+                    loadPorts_.insert(conn);
+            } catch (const Unsupported&) {
+                // already reported
+            }
+            continue;
+        }
         if (outer->kind != ast::ExpressionKind::NamedValue &&
             outer->kind != ast::ExpressionKind::HierarchicalValue)
             continue;
@@ -1814,16 +1855,7 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
                 sameShape = sameShape && extent(a) == extent(b);
             }
             if (!sameShape) continue;
-            // P6 M6 step 4 (32.4.4, the SDF proposal's section 8): in a
-            // design that calls $sdf_annotate, the wire or tri net of an
-            // input port stays a net of its own, a load point, which a relay
-            // drives with the value outside and SDF may delay, unless a
-            // driver inside joins it to the net outside again
-            // (connectPartialNetPorts, makeLoadPoints).
-            if (sdfAnnotate_ && ps.direction == ast::ArgumentDirection::In && dims.empty() &&
-                actual.dims.empty() &&
-                (*innerKind == sir::SlotKind::Wire || *innerKind == sir::SlotKind::Tri) &&
-                design_.slot(root).kind != sir::SlotKind::Uwire) {
+            if (loadPoint(ps, *innerKind, root, !dims.empty() || !actual.dims.empty())) {
                 loadPorts_.insert(conn);
                 continue;
             }
