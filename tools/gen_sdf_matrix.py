@@ -1698,9 +1698,8 @@ def load_runs():
                                                     (item, [u])])])])],
                    [u], [('n', [('root', n, 0)]), ('u.a', [('load', u, n, 0)])],
                    error=(item, 'unsupported: SDF INTERCONNECT on a net with several sources '
-                                'whose drivers are not apart: joined to another net by a switch '
-                                'or a port that is not collapsed, or of a kind other than wire '
-                                'and tri (not implemented)'))
+                                'whose drivers are not apart: joined to another net by a switch, '
+                                'or of a kind other than wire and tri (not implemented)'))
 
     # A source port with another inside it is one source on a wor net too.
     n = Root('n', WAVE, kind='wor', driver='d', module='dw')
@@ -1719,9 +1718,8 @@ def load_runs():
                    [(1, [('top', '', [('ABSOLUTE', [(item, [u])])])])],
                    [u], [('n', [('root', n, 0)]), ('u.a', [('load', u, n, 0)])],
                    error=(item, 'unsupported: SDF INTERCONNECT on a net with several sources '
-                                'whose drivers are not apart: joined to another net by a switch '
-                                'or a port that is not collapsed, or of a kind other than wire '
-                                'and tri (not implemented)'))
+                                'whose drivers are not apart: joined to another net by a switch, '
+                                'or of a kind other than wire and tri (not implemented)'))
 
     # Step 5: a wire with several sources whose drivers are apart. Each bit
     # of a load on it has a row for each source with a driver and one for
