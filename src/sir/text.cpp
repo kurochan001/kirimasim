@@ -717,17 +717,37 @@ std::string toText(const Design& d) {
             out += " timecheck-condition=@" + std::to_string(check.timecheckCondition.index()) +
                    "/" + std::to_string(check.timecheckEnable);
         if (check.notifier.slot != kNone) out += " notifier=" + slotRef(check.notifier);
-        if (check.referenceDelay != 0 || check.dataDelay != 0)
-            out += " delays=(" + std::to_string(check.referenceDelay) + "," +
-                   std::to_string(check.dataDelay) + ")";
         if (const auto& w = check.written) {
             out += " written=(" + std::to_string(w->limits[0]) + "," +
                    std::to_string(w->limits[1]) + ") written-reference=" + written(w->reference);
             if (w->data) out += " written-data=" + written(*w->data);
             if (w->notifier) out += " written-notifier=" + written(*w->notifier);
-            if (w->solved) out += " written-solved";
+        }
+        if (check.referenceLine != UINT32_MAX || check.dataLine != UINT32_MAX) {
+            const auto line = [](std::uint32_t l) {
+                return l == UINT32_MAX ? std::string("-") : "!l" + std::to_string(l);
+            };
+            out += " lines=(" + line(check.referenceLine) + "," + line(check.dataLine) + ")";
+        }
+        if (!check.limitLocs.empty()) {
+            out += " limit-at=(";
+            for (std::size_t k = 0; k < check.limitLocs.size(); ++k) {
+                if (k != 0) out += ',';
+                out += std::to_string(check.limitLocs[k].line) + ":" +
+                       std::to_string(check.limitLocs[k].column);
+            }
+            out += ')';
         }
         out += locText(check.loc) + "\n";
+    }
+    for (std::size_t i = 0; i < d.delayLines.size(); ++i) {
+        const auto& line = d.delayLines[i];
+        const auto slot = [](SlotId s) { return "%s" + std::to_string(s.index()); };
+        out += "delay-line !l" + std::to_string(i) +
+               " inst=" + std::to_string(line.instance.index()) +
+               " original=" + slot(line.original) + " queue=" + slot(line.queue) +
+               " delays=" + slot(line.delays) + " mask=" + slot(line.mask) +
+               " delayed=" + slot(line.delayed) + locText(line.loc) + "\n";
     }
     for (const NameEntry& n : d.names) {
         if (n.slot.index() < d.slots.size() && n.path == d.slot(n.slot).name) continue;

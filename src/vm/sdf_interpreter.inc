@@ -96,7 +96,6 @@ const kernel::sdf::Design& sdfDesign() {
         made.timecheckConditioned = check.timecheckCondition != sir::kNone;
         made.referenceText = check.reference.text;
         made.dataText = check.data.text;
-        made.solved = w.solved;
         model.checks.push_back(std::move(made));
     }
     // A row's bits: the offsets from the least significant bit of its

@@ -12,6 +12,10 @@
 #pragma once
 
 #include <cstdint>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
 
 #include "kirimasim/kernel/store.h"
 
@@ -43,7 +47,28 @@ constexpr unsigned timingCheckLimitCount(TimingCheckKind kind) noexcept {
                : 1;
 }
 
+/// The name of a check's task, as the source writes it.
+constexpr std::string_view timingCheckTaskName(TimingCheckKind kind) noexcept {
+    switch (kind) {
+        case TimingCheckKind::Setup: return "$setup";
+        case TimingCheckKind::Hold: return "$hold";
+        case TimingCheckKind::SetupHold: return "$setuphold";
+        case TimingCheckKind::Removal: return "$removal";
+        case TimingCheckKind::Recovery: return "$recovery";
+        case TimingCheckKind::RecRem: return "$recrem";
+        case TimingCheckKind::Skew: return "$skew";
+        case TimingCheckKind::TimeSkew: return "$timeskew";
+        case TimingCheckKind::FullSkew: return "$fullskew";
+        case TimingCheckKind::Period: return "$period";
+        case TimingCheckKind::Width: return "$width";
+        case TimingCheckKind::NoChange: return "$nochange";
+    }
+    return "?";
+}
+
 inline constexpr std::uint32_t kNoTimingCondition = UINT32_MAX;
+inline constexpr std::uint32_t kNoDelayLine = UINT32_MAX;
+inline constexpr std::uint32_t kNoTimingGroup = UINT32_MAX;
 
 /// The transitions of 31.5 as bits: 01, 0x, 10, 1x, x0 and x1 are 1, 2, 4,
 /// 8, 16 and 32.
@@ -111,6 +136,108 @@ struct TimingCheckSpec {
     /// `$period` have equal ones.
     std::uint64_t referenceDelay = 0;
     std::uint64_t dataDelay = 0;
+    /// With negative timing checks (P6 M6 step 2b): the delay lines of the
+    /// terminals' nets, and the group of checks whose O14 the kernel solves
+    /// together, those of one instance. A check with a line has a group,
+    /// and a `$setuphold` or `$recrem` in a group has both lines; the skew
+    /// checks have none. The solve gives a grouped check its limits in
+    /// force, its delays and the terminal each event reads, the original or
+    /// the line's delayed signal; `limits` are then the limits as written.
+    std::uint32_t referenceLine = kNoDelayLine;
+    std::uint32_t dataLine = kNoDelayLine;
+    std::uint32_t group = kNoTimingGroup;
+};
+
+/// The delayed signal of a net that a `$setuphold` or `$recrem` of its
+/// instance names, with negative timing checks (31.9.1, UNSPECIFIED_BEHAVIOR
+/// O14; P6 M6 step 2b). Each slot has one element. `original` is the net's
+/// storage. The design updates `queue`, a private variable of the same
+/// layout, with a nonblocking update of each bit after the delay that
+/// `delays` holds for it, 64 two-state bits per bit from bit 0; `mask` has
+/// one two-state bit per bit, 1 when its delay is not 0; `delayed` takes
+/// each bit from `queue` where the mask has 1 and from `original` elsewhere.
+/// The kernel writes `delays` and `mask` from its solve.
+struct DelayLineSpec {
+    SlotId original{0};
+    SlotId queue{0};
+    SlotId delays{0};
+    SlotId mask{0};
+    SlotId delayed{0};
+};
+
+/// One check as the solve of O14 sees it: its limits as written, and the
+/// bits of each terminal on its delay line (a terminal on no line reads
+/// bits whose delays are 0).
+struct NegativeTimingCheck {
+    TimingCheckKind kind = TimingCheckKind::Setup;
+    std::int64_t limits[2] = {0, 0};
+    std::uint32_t referenceLine = kNoDelayLine;
+    std::uint32_t referenceLsb = 0;
+    std::uint32_t referenceWidth = 1;
+    std::uint32_t dataLine = kNoDelayLine;
+    std::uint32_t dataLsb = 0;
+    std::uint32_t dataWidth = 1;
+};
+
+/// A limit that the solve uses as 0: no delays meet the joined checks'
+/// negative limits, or the delays make an adjusted limit 0 or less.
+struct NegativeTimingWarning {
+    std::uint32_t check = 0;
+    std::uint8_t limit = 0;
+    bool shifted = false;
+};
+
+enum class NegativeTimingError : std::uint8_t {
+    None,
+    LimitPastLargestTime,     ///< 1 less a negative limit
+    DelaysPastLargestTime,    ///< a longest path
+    AdjustedPastLargestTime,  ///< a limit moved by its delays
+    OutOfMemory
+};
+
+/// The outcome of a solve: each line's delays bit by bit, and for each
+/// check the limits in force, the delays of its two terminals (the least
+/// of their bits') and whether each event reads its delayed signal. With an
+/// error, `check` names the check and nothing else holds.
+struct NegativeTimingResult {
+    struct Row {
+        std::int64_t limits[2] = {0, 0};
+        std::uint64_t referenceDelay = 0;
+        std::uint64_t dataDelay = 0;
+        bool delayedReference = false;
+        bool delayedData = false;
+    };
+    NegativeTimingError error = NegativeTimingError::None;
+    std::uint32_t check = 0;
+    std::vector<std::vector<std::uint64_t>> delays;
+    std::vector<Row> rows;
+    std::vector<NegativeTimingWarning> warnings;
+};
+
+/// O14 (31.9.1) for the checks of one instance, whose lines have the
+/// widths given: the least non-negative delays with which each
+/// `$setuphold` and `$recrem` with a negative limit holds its delayed
+/// reference at least one tick inside each end of its window, with the
+/// most negative limit of joined checks used as 0 until there are some,
+/// and every check but the skew checks moved onto the delayed signals.
+NegativeTimingResult solveNegativeTiming(std::span<const NegativeTimingCheck> checks,
+                                         std::span<const std::uint32_t> lineWidths) noexcept;
+
+/// The text of a warning, ending with its tag, and of an error.
+std::string negativeTimingWarningText(TimingCheckKind kind, const NegativeTimingWarning& warning);
+std::string_view negativeTimingErrorText(NegativeTimingError error) noexcept;
+
+/// A solve that failed: the error, and the check (the scheduler's index).
+struct NegativeTimingFailure {
+    NegativeTimingError error = NegativeTimingError::None;
+    std::uint32_t check = 0;
+};
+
+/// Called for each warning of a solve, with the check's index. The
+/// observer must not throw, reenter or mutate the scheduler.
+struct NegativeTimingHook {
+    void (*fn)(void*, const NegativeTimingWarning&) noexcept = nullptr;
+    void* frame = nullptr;
 };
 
 /// The part of `$setuphold` or `$recrem` a violation names, or the whole.

@@ -40,6 +40,38 @@ std::uint8_t reversedTimingEdges(std::uint8_t edges) {
 
 std::vector<VerifyError> verifyTimingChecks(const Design& d) {
     std::vector<VerifyError> errors;
+    // P6 M6 step 2b: each delay line's slots belong to its instance; the
+    // original is a net's storage, the queue a variable and the delayed
+    // signal a net of its type, the delays a two-state variable of 64 bits
+    // per bit and the mask one of a bit per bit.
+    for (std::size_t i = 0; i < d.delayLines.size(); ++i) {
+        const auto& line = d.delayLines[i];
+        const auto bad = [&](const std::string& message) {
+            errors.push_back({"delay line !l" + std::to_string(i), message, line.loc});
+        };
+        if (line.loc.line == 0 || line.loc.file >= d.sources.size()) bad("invalid source location");
+        if (line.instance.index() >= d.instances.size()) {
+            bad("delay line needs an instance");
+            continue;
+        }
+        const auto ok = [&](SlotId s, bool net) {
+            if (s.index() >= d.slots.size()) return false;
+            const auto& slot = d.slot(s);
+            return slot.instance == line.instance && slot.viewOf == kNone &&
+                   slot.driverOf == kNone && slot.subroutine == kNone && slot.dims.empty() &&
+                   isIntegral(slot.type) && (slot.kind == SlotKind::Var) != net;
+        };
+        if (!ok(line.original, true) || !ok(line.queue, false) || !ok(line.delays, false) ||
+            !ok(line.mask, false) || !ok(line.delayed, true)) {
+            bad("delay line slots must be nets and variables of its instance");
+            continue;
+        }
+        const auto& type = d.slot(line.original).type;
+        if (!isFourState(type) || type.width > UINT32_MAX / 64 || d.slot(line.queue).type != type ||
+            d.slot(line.delayed).type != type || d.slot(line.delays).type != u2(64 * type.width) ||
+            d.slot(line.mask).type != u2(type.width))
+            bad("delay line slots of other types than its original's");
+    }
     for (std::size_t i = 0; i < d.timingChecks.size(); ++i) {
         const auto& check = d.timingChecks[i];
         const auto bad = [&](const std::string& message) {
@@ -73,12 +105,11 @@ std::vector<VerifyError> verifyTimingChecks(const Design& d) {
         const bool skew = check.kind == TimingCheckKind::Skew ||
                           check.kind == TimingCheckKind::TimeSkew ||
                           check.kind == TimingCheckKind::FullSkew;
-        // With negative timing checks (P6 M4, 31.9.1), a terminal of a check
-        // other than the skew checks may name the delayed signal of its
-        // declaration: a private net of the instance as wide as the
-        // declaration's storage. A terminal with a delay names one.
+        // With negative timing checks (P6 M6 step 2b, 31.9.1), a terminal of
+        // a check other than the skew checks may name the delay line of its
+        // net, whose original is the terminal's storage.
         const auto event = [&](const TimingCheckEvent& e, std::string_view role,
-                               std::uint64_t delay) {
+                               std::uint32_t line) {
             const auto at = e.terminal;
             if (at.slot.index() >= d.slots.size()) {
                 bad(std::string(role) + " terminal out of range");
@@ -104,25 +135,20 @@ std::vector<VerifyError> verifyTimingChecks(const Design& d) {
                 while (root.index() < d.slots.size() && d.slot(root).viewOf != kNone &&
                        depth++ < d.slots.size())
                     root = d.slot(root).viewOf;
-                bool delayed = false;
-                if (local && depth <= d.slots.size() && root != at.slot) {
-                    delayed = !skew && slot.instance == check.instance &&
-                              slot.kind == SlotKind::Wire && root.index() < d.slots.size() &&
-                              slot.type == d.slot(root).type;
-                    if (!delayed)
-                        bad(std::string(role) + " terminal is neither its declaration's storage "
-                                                "nor a delayed signal of it");
-                }
+                if (local && depth <= d.slots.size() && root != at.slot)
+                    bad(std::string(role) + " terminal is not its declaration's storage");
                 local = local && depth <= d.slots.size();
-                if (local && delay != 0 && !delayed)
-                    bad(std::string(role) + " delay without a delayed signal");
             }
             if (!local) bad(std::string(role) + " terminal needs a local net declaration");
+            if (line != UINT32_MAX && (skew || line >= d.delayLines.size() ||
+                                       d.delayLines[line].instance != check.instance ||
+                                       d.delayLines[line].original != at.slot || at.firstElem != 0))
+                bad(std::string(role) + " delay line of another net, or of a skew check");
             if (e.edges > 63) bad(std::string(role) + " edges outside the transitions of 31.5");
             condition(e.condition, e.enable, role);
             if (e.text.empty()) bad(std::string(role) + " event without its text");
         };
-        event(check.reference, "reference", check.referenceDelay);
+        event(check.reference, "reference", check.referenceLine);
         condition(check.timestampCondition, check.timestampEnable, "timestamp");
         condition(check.timecheckCondition, check.timecheckEnable, "timecheck");
         if ((check.timestampCondition != kNone || check.timecheckCondition != kNone) &&
@@ -134,14 +160,24 @@ std::vector<VerifyError> verifyTimingChecks(const Design& d) {
             if (check.data.terminal.slot != kNone || check.data.condition != kNone)
                 bad("single-signal timing check with a data event");
             if (check.reference.edges == 0) bad("timing check needs an edge (31.4.4, 31.4.5)");
-            if (check.dataDelay != check.referenceDelay)
-                bad("single-signal timing check whose two delays differ");
+            if (check.dataLine != UINT32_MAX) bad("single-signal timing check with a data line");
         } else {
-            event(check.data, "data", check.dataDelay);
+            event(check.data, "data", check.dataLine);
         }
-        if (check.referenceDelay > static_cast<std::uint64_t>(INT64_MAX) ||
-            check.dataDelay > static_cast<std::uint64_t>(INT64_MAX))
-            bad("delay of a delayed signal past the largest time");
+        const bool combined =
+            check.kind == TimingCheckKind::SetupHold || check.kind == TimingCheckKind::RecRem;
+        const bool lined = check.referenceLine != UINT32_MAX || check.dataLine != UINT32_MAX;
+        // The kernel solves O14 for a combined check on both lines, whose
+        // limits keep their sign, and points its warnings at the limits.
+        const bool solved =
+            combined && check.referenceLine != UINT32_MAX && check.dataLine != UINT32_MAX;
+        if (combined && lined && !solved) bad("$setuphold or $recrem on one delay line");
+        const std::size_t limitCount = combined || check.kind == TimingCheckKind::FullSkew ||
+                                               check.kind == TimingCheckKind::NoChange
+                                           ? 2
+                                           : 1;
+        if (lined ? check.limitLocs.size() != limitCount : !check.limitLocs.empty())
+            bad("limit positions of a check on delay lines, one per limit, and only then");
         if (check.kind == TimingCheckKind::Width &&
             (check.reference.edges & reversedTimingEdges(check.reference.edges)) != 0)
             bad("$width edge whose opposite edge overlaps it");
@@ -153,7 +189,7 @@ std::vector<VerifyError> verifyTimingChecks(const Design& d) {
             check.kind == TimingCheckKind::FullSkew || check.kind == TimingCheckKind::NoChange;
         if (check.kind == TimingCheckKind::NoChange) {
             if (check.limits[1] < 0) bad("negative $nochange end offset");
-        } else if (check.limits[0] < 0 || check.limits[1] < 0) {
+        } else if (!solved && (check.limits[0] < 0 || check.limits[1] < 0)) {
             bad("negative timing-check limit");
         }
         if (!two && check.limits[1] != 0) bad("second limit of a one-limit timing check");

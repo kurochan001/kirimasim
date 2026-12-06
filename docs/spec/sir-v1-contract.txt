@@ -203,7 +203,7 @@ op ClockingDrive clocking.drive None Next Custom Other External
 
 # record struct tag ordered-members (~ means derived, ? optional)
 # variant struct kind tag ordered-members
-record Design design timePrecision sources instances types patterns slots names constants subroutines processes numScopes dumpScopes dumpVars foreignObjects foreignArguments nbaLayouts strengthNodes strengthOrigins modulePaths ?timingChecks ?netDelays ?pathDeclarations strengthEdges clockingBlocks sampledInputs interfaces classes virtualSlots ?constraintExprs ?constraintSets condXInstrumentation initValuesInstrumentation foreignReflection ?assertionSites
+record Design design timePrecision sources instances types patterns slots names constants subroutines processes numScopes dumpScopes dumpVars foreignObjects foreignArguments nbaLayouts strengthNodes strengthOrigins modulePaths ?timingChecks ?delayLines ?netDelays ?pathDeclarations strengthEdges clockingBlocks sampledInputs interfaces classes virtualSlots ?constraintExprs ?constraintSets condXInstrumentation initValuesInstrumentation foreignReflection ?assertionSites
 record Instance instance scopeName definition parent kind
 record TypeEntry typeEntry kind name value items fields element dims inputs sequential rows initial maxElements fixedRow keyLayout keyParts
 record InterfaceSpecialization interfaceSpecialization definition specialization instances members
@@ -268,8 +268,9 @@ record ConditionNode conditionNode kind ?op ?operands ?name ?select ?msb ?lsb ?v
 record PathDeclaration pathDeclaration instance loc connection enable edge polarity dataPolarity inputs outputs data ?condition
 record NetDelay netDelay net undelayed origin relay delays loc
 record TimingCheckEvent timingCheckEvent terminal declaration edges condition enable text
-record TimingCheck timingCheck instance kind reference data limits threshold eventBased remainActive timestampCondition timestampEnable timecheckCondition timecheckEnable notifier loc ?referenceDelay ?dataDelay ?written
-record WrittenTimingCheck writtenTimingCheck limits reference data notifier ?solved ?referenceCondition ?dataCondition ?timestampCondition ?timecheckCondition
+record TimingCheck timingCheck instance kind reference data limits threshold eventBased remainActive timestampCondition timestampEnable timecheckCondition timecheckEnable notifier loc ?written ?referenceLine ?dataLine ?limitLocs
+record DelayLine delayLine instance original queue delays mask delayed loc
+record WrittenTimingCheck writtenTimingCheck limits reference data notifier ?referenceCondition ?dataCondition ?timestampCondition ?timecheckCondition
 record NbaLayout nbaLayout values events targets
 record NbaSlotEvent nbaSlotEvent part edge guard
 record NbaNamedEvent nbaNamedEvent value guard

@@ -8,8 +8,10 @@
 // with a path from a to y whose one row is a real row of a scheduler, a
 // conditional path and an ifnone path to it, and the timing checks
 // $setuphold(posedge clk, d) and $nochange(posedge clk &&& en == 0, d),
-// real checks of the same scheduler. A crash, a report of a sanitizer or a
-// leak is a finding; errors and warnings are not.
+// real checks of the same scheduler on delay lines of their terminals, so
+// that negative limits are taken and solved again (P6 M6 step 2b). A crash,
+// a report of a sanitizer or a leak is a finding; errors and warnings are
+// not.
 
 #include <array>
 #include <cstddef>
@@ -92,18 +94,32 @@ bool configure(kernel::Context& ctx) {
     path.delays.fill(1000);
     if (ctx.scheduler().configureModulePaths({&path, 1}) != kernel::StrengthError::None)
         return false;
-    // The checks read a as clk and y as d: the annotator only writes their
-    // limits.
+    // The checks read a as clk and y as d, each on its delay line, in one
+    // group: the annotator writes their limits, and the kernel solves O14
+    // again after the file.
+    std::array<kernel::DelayLineSpec, 2> lines{};
+    for (unsigned i = 0; i < 2; ++i) {
+        lines[i].original = i == 0 ? a : y;
+        lines[i].queue = ctx.store().add(kernel::Domain::Four, 1, 1, kernel::Init::Zero);
+        lines[i].delays = ctx.store().add(kernel::Domain::Two, 64, 1, kernel::Init::Zero);
+        lines[i].mask = ctx.store().add(kernel::Domain::Two, 1, 1, kernel::Init::Zero);
+        lines[i].delayed = ctx.store().add(kernel::Domain::Four, 1, 1, kernel::Init::Zero);
+    }
     std::array<kernel::TimingCheckSpec, 2> checks{};
     for (auto& check : checks) {
         check.reference = {{a, 0, 0, 1},
                            kernel::kTimingEdge01 | kernel::kTimingEdge0x | kernel::kTimingEdgeX1};
         check.data = {{y, 0, 0, 1}};
+        check.referenceLine = 0;
+        check.dataLine = 1;
+        check.group = 0;
     }
     checks[0].kind = kernel::TimingCheckKind::SetupHold;
     checks[0].limits[0] = checks[0].limits[1] = 1000;
     checks[1].kind = kernel::TimingCheckKind::NoChange;
-    if (!ctx.scheduler().configureTimingChecks(checks, {}, {})) return false;
+    if (!ctx.scheduler().configureTimingChecks(checks, {}, {}, lines)) return false;
+    if (ctx.scheduler().startNegativeTiming().error != kernel::NegativeTimingError::None)
+        return false;
     return ctx.scheduler().startStrengthDrivers() == kernel::StrengthError::None;
 }
 

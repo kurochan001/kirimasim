@@ -848,11 +848,6 @@ struct WrittenTimingCheck {
     WrittenTerminal reference;
     std::optional<WrittenTerminal> data;
     std::optional<WrittenTerminal> notifier;
-    /// With negative timing checks on: O14 solved the delayed signals that
-    /// this check's limits take part in (every `$setuphold` and `$recrem`,
-    /// and a check that reads a delayed signal), so VPI cannot write its
-    /// limits (P6 M7 step 4).
-    bool solved = false;
     /// P6 M6, with SDF annotation: the conditions of the reference and data
     /// events (`&&&`), and the timestamp and timecheck conditions of
     /// `$setuphold` and `$recrem` (31.9.2), as written.
@@ -882,15 +877,37 @@ struct TimingCheck {
     std::uint8_t timecheckEnable = 0;
     SlotRange notifier{kNone, 0, 0, 0, 0};  ///< A one-bit variable, or none.
     SourceLoc loc;
-    /// The delays of the delayed signals that the reference and data
-    /// terminals name, in global ticks, so that a report gives the original
-    /// times and limits (P6 M4, 31.9.1); 0 without negative timing checks.
-    /// A terminal whose bits have different delays has the smallest.
-    /// `$width` and `$period` have equal ones.
-    std::uint64_t referenceDelay = 0;
-    std::uint64_t dataDelay = 0;
     /// P6 M7, with reflection on: the check as written.
     std::optional<WrittenTimingCheck> written;
+    /// With negative timing checks (P6 M6 step 2b, 31.9.1): the delay lines
+    /// (indices of Design::delayLines) of the reference's and the data's
+    /// nets, for every check but the skew checks whose terminal net has
+    /// one, and then the positions of the limit arguments, where O14's
+    /// warnings point. The kernel solves O14 from `limits`, which keep
+    /// their sign for `$setuphold` and `$recrem`.
+    std::uint32_t referenceLine = UINT32_MAX;
+    std::uint32_t dataLine = UINT32_MAX;
+    std::vector<SourceLoc> limitLocs;
+};
+
+/// The delayed signal of a net that a `$setuphold` or `$recrem` of its
+/// instance names, with negative timing checks (31.9.1, P6 M6 step 2b):
+/// `original` is the net's storage; `queue` a private variable of its type
+/// that a `comb` process updates bit by bit with `nba.delay` after each
+/// bit's delay, read from `delays` (a two-state private variable of 64
+/// bits per bit); `mask` (one two-state bit per bit) is 1 where the delay
+/// is not 0; `delayed`, a private net of the original's type, takes each
+/// bit from `queue` where the mask is 1 and from `original` elsewhere,
+/// through a `cont` process. The kernel writes `delays` and `mask` from
+/// its solve.
+struct DelayLine {
+    InstanceId instance{0};
+    SlotId original{0};
+    SlotId queue{0};
+    SlotId delays{0};
+    SlotId mask{0};
+    SlotId delayed{0};
+    SourceLoc loc;
 };
 
 /// Static passive connectivity and its one control/delay owner (contract 3/6/7).
@@ -1312,6 +1329,7 @@ struct Design {
     std::vector<ModulePath> modulePaths;
     std::vector<PathDeclaration> pathDeclarations;  ///< P6 M7, with reflection on.
     std::vector<TimingCheck> timingChecks;
+    std::vector<DelayLine> delayLines;
     std::vector<NetDelay> netDelays;
     std::vector<StrengthEdge> strengthEdges;
     std::vector<ClockingBlock> clockingBlocks;

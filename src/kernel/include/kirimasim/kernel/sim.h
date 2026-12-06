@@ -748,23 +748,44 @@ public:
     /// update is (10.3.3); it cannot also use driveStrengthDelayed.
     StrengthError configureNetDelays(std::span<const NetDelaySpec> delays) noexcept;
     /// Bind the timing checks before the run begins (P6 M3). The evaluator
-    /// reads the checks' conditions, the hook sees each violation. Returns
-    /// false when a row is malformed or memory runs out.
+    /// reads the checks' conditions, the hook sees each violation. With
+    /// negative timing checks (P6 M6 step 2b), `lines` are the delay lines
+    /// that the checks' `referenceLine` and `dataLine` name, and
+    /// `negativeHook` sees each warning of O14's solve. Returns false when a
+    /// row is malformed or memory runs out.
     bool configureTimingChecks(std::span<const TimingCheckSpec> checks,
-                               ModulePathEvaluator evaluator, TimingViolationHook hook) noexcept;
-    /// Disarm the evaluator and the hook before their owner is destroyed.
+                               ModulePathEvaluator evaluator, TimingViolationHook hook,
+                               std::span<const DelayLineSpec> lines = {},
+                               NegativeTimingHook negativeHook = {}) noexcept;
+    /// P6 M6 step 2b: O14's solve for every group of checks, before the run
+    /// begins, in the order of each group's first check: the delays and
+    /// masks of the lines are set without events. Stops at the first group
+    /// that fails.
+    NegativeTimingFailure startNegativeTiming() noexcept;
+    /// Disarm the evaluator and the hooks before their owner is destroyed.
     void detachTimingChecks(void* owner) noexcept;
     bool timingChecksConfigured() const noexcept { return !timingChecks_.empty(); }
     /// P6 M7 (VPI_SPEC.md, "Module paths, timing checks and their delays"):
     /// the first `count` limits of a check become `limits`, which the run
-    /// takes as written: none below 0, but the start offset of `$nochange`.
-    /// An event that a check evaluates after the write compares with them; a
-    /// window that a timer closes keeps the time and the limit it opened
-    /// with. A refused write changes nothing.
+    /// takes as written: none below 0, but the start offset of `$nochange`
+    /// and, with negative timing checks, the limits of a `$setuphold` or
+    /// `$recrem` in a group. An event that a check evaluates after the write
+    /// compares with them; a window that a timer closes keeps the time and
+    /// the limit it opened with. For a check in a group, `solve` solves O14
+    /// again for the group (P6 M6 step 2b); limits whose solve passes the
+    /// largest time are refused with ResourceLimit. A refused write changes
+    /// nothing.
     StrengthError writeTimingCheckLimits(std::uint32_t check, std::array<std::int64_t, 2> limits,
-                                         unsigned count) noexcept;
-    /// P6 M6: the limits a check uses now, as writeTimingCheckLimits takes
-    /// them; none for a check that is not there.
+                                         unsigned count, bool solve = true) noexcept;
+    /// P6 M6 step 2b: O14's solve again for the group of a check, after
+    /// writes that did not solve. A change of a delay takes effect for the
+    /// changes of the original after it; those already scheduled keep their
+    /// times. Nothing changes when it fails.
+    NegativeTimingFailure solveTimingCheckGroup(std::uint32_t check) noexcept;
+    /// Whether O14's solve gives a check its limits in force (P6 M6 step 2b).
+    bool timingCheckSolved(std::uint32_t check) const noexcept;
+    /// P6 M6: the limits of a check as writeTimingCheckLimits takes them,
+    /// before O14's solve; none for a check that is not there.
     std::optional<std::array<std::int64_t, 2>>
     timingCheckLimits(std::uint32_t check) const noexcept;
     std::uint64_t timingViolations() const noexcept { return timingViolations_; }
@@ -1841,6 +1862,19 @@ private:
         std::uint64_t trailing = 0;
         /// A skew window that a timer closes: the limit it opened with.
         std::int64_t windowLimit = 0;
+        /// P6 M6 step 2b: the limits as written, the terminals' original
+        /// slots, and the check's group (an index of timingGroups_).
+        std::int64_t written[2] = {0, 0};
+        SlotId referenceOriginal{0}, dataOriginal{0};
+        std::uint32_t group = UINT32_MAX;
+    };
+    /// A delay line (P6 M6 step 2b), with the delays of its bits in force
+    /// and the bits that go through its queue.
+    struct TimingLine {
+        DelayLineSpec spec;
+        std::uint32_t width = 0;
+        std::vector<std::uint64_t> delays;
+        std::vector<std::uint64_t> mask;
     };
     struct TimingEvent {
         std::uint32_t check = 0;
@@ -1853,6 +1887,12 @@ private:
     std::pmr::vector<TimingEvent> timingPending_;
     ModulePathEvaluator timingEvaluator_;
     TimingViolationHook timingHook_;
+    std::pmr::vector<TimingLine> timingLines_;
+    std::pmr::vector<PathSpan> timingGroups_;           ///< Spans of timingGroupOrder_.
+    std::pmr::vector<std::uint32_t> timingGroupOrder_;  ///< The checks of each group, in order.
+    NegativeTimingHook negativeTimingHook_;
+    NegativeTimingFailure solveTimingGroup(std::uint32_t group) noexcept;
+    void applyTimingLine(TimingLine& line, const std::vector<std::uint64_t>& delays);
     std::uint64_t timingViolations_ = 0;
     std::uint64_t timingTimers_ = 0;       ///< Scheduled timers not yet run or dropped.
     std::uint64_t timingStaleTimers_ = 0;  ///< Of those, the timers of closed windows.

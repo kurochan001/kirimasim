@@ -1792,19 +1792,15 @@ private:
     /// below 0, and the result is then its magnitude.
     std::int64_t timingLimit(const ast::Expression& expr, bool& negative);
 
-    // Negative timing checks (P6 M4, 31.9; UNSPECIFIED_BEHAVIOR O14).
-    /// A bit of a net that a timing check reads, counted from its least
-    /// significant bit.
-    using SignalBit = std::pair<const ast::ValueSymbol*, std::uint32_t>;
-    /// The delayed signal of a net with delayed bits: the private net whose
-    /// bits repeat the original's after their delays (Lowerer::
-    /// planNegativeTimingChecks makes it and the processes that drive it).
-    std::map<const ast::ValueSymbol*, sir::SlotId> delayedSignals_;
-    /// With --negative-timing-checks=on, for the checks of one instance: the
-    /// delays of the bits of the terminals of its $setuphold and $recrem,
-    /// the inconsistency procedure with its warnings, the delayed signals,
-    /// and each check's terminals and limits moved onto them (the one place
-    /// of 31.9.1).
+    // Negative timing checks (P6 M4, M6 step 2b, 31.9; UNSPECIFIED_BEHAVIOR O14).
+    /// The delay line (an index of design_.delayLines) of each net that a
+    /// $setuphold or $recrem names (Lowerer::planNegativeTimingChecks makes
+    /// it and the processes that drive it).
+    std::map<const ast::ValueSymbol*, std::uint32_t> delayedSignals_;
+    /// With --negative-timing-checks=on, for the checks of one instance: a
+    /// delay line for each net of the terminals of its $setuphold and
+    /// $recrem, and each check but the skew checks pointed at the lines of
+    /// its terminals' nets. The kernel solves O14 from them.
     void planNegativeTimingChecks(std::vector<PendingTimingCheck>& checks);
     /// A terminal named in a timing check: a net or variable, whole or
     /// with a constant select. kind 0 is whole, 1 a bit, 2 a range, 3 an

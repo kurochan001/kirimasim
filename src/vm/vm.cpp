@@ -37,6 +37,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -879,6 +880,19 @@ public:
         // first publication, or a VPI callback at the end of compilation.
         if (!initializeTimingChecks())
             return {kernel::EndReason::Internal, "timing-check registration failed"};
+        // O14's solve at the start of the run (P6 M6 step 2b).
+        if (const auto failure = sched_.startNegativeTiming();
+            failure.error != kernel::NegativeTimingError::None) {
+            if (failure.error == kernel::NegativeTimingError::OutOfMemory)
+                return {kernel::EndReason::Internal, "out of memory"};
+            const auto& check = d_.timingChecks[failure.check];
+            context_.report(KIRIMA_REPORT_RUNTIME, 0,
+                            reportSite(check.loc, d_.instance(check.instance).scopeName),
+                            "unsupported: " +
+                                std::string(kernel::negativeTimingErrorText(failure.error)));
+            return {kernel::EndReason::Error, {}};
+        }
+        negativeTimingStarted_ = true;
         if (vpi_.enabled()) {
             if (!prepareVpi() || !vpi_.endCompile())
                 return {kernel::EndReason::Error, vpi_.error()};
@@ -1864,6 +1878,10 @@ private:
     kernel::CounterId cInstrs_{0};
     RunOptions options_;
     bool hooksInstalled_ = false, initialized_ = false;
+    /// O14's solve at the start of the run is done; the positions its
+    /// warnings named (P6 M6 step 2b).
+    bool negativeTimingStarted_ = false;
+    std::set<std::tuple<std::uint32_t, std::uint32_t, std::uint32_t>> negativeTimingWarned_;
     kernel::SafePointHook oldSafePoint_{};
     kernel::PulseHook oldPulse_{};
     kernel::IslandStateHook oldIsland_{};
@@ -10890,13 +10908,57 @@ private:
                 spec.hasNotifier = true;
                 spec.notifier = {kernelSlot(n.slot), n.firstElem, n.lsb, 1};
             }
-            spec.referenceDelay = check.referenceDelay;
-            spec.dataDelay = check.dataDelay;
+            // P6 M6 step 2b: the checks on delay lines of one instance are
+            // solved together.
+            spec.referenceLine = check.referenceLine;
+            spec.dataLine = check.dataLine;
+            if (check.referenceLine != UINT32_MAX || check.dataLine != UINT32_MAX)
+                spec.group = check.instance.index();
             checks.push_back(spec);
         }
+        std::vector<kernel::DelayLineSpec> lines;
+        lines.reserve(d_.delayLines.size());
+        for (const auto& line : d_.delayLines)
+            lines.push_back({kernelSlot(line.original), kernelSlot(line.queue),
+                             kernelSlot(line.delays), kernelSlot(line.mask),
+                             kernelSlot(line.delayed)});
         return sched_.configureTimingChecks(
             checks, {&evalTimingCondition, this, static_cast<std::uint32_t>(d_.subroutines.size())},
-            {&reportTimingViolation, this});
+            {&reportTimingViolation, this}, lines, {&reportNegativeTiming, this});
+    }
+
+    /// A warning of O14's solve (UNSPECIFIED_BEHAVIOR.md O14), at the
+    /// limit it uses as 0. At the start of the run, once per position, as
+    /// when the front solved; after a write of limits (SDF, VPI), each time,
+    /// with the instance and the time.
+    static void reportNegativeTiming(void* frame, const kernel::NegativeTimingWarning& w) noexcept {
+        auto& vm = *static_cast<Interpreter*>(frame);
+        try {
+            const auto& check = vm.d_.timingChecks[w.check];
+            const auto& loc =
+                w.limit < check.limitLocs.size() ? check.limitLocs[w.limit] : check.loc;
+            if (!vm.negativeTimingStarted_ &&
+                !vm.negativeTimingWarned_.emplace(loc.file, loc.line, loc.column).second)
+                return;
+            std::string line = loc.file < vm.d_.sources.size() ? vm.d_.sources[loc.file] : "?";
+            line +=
+                ":" + std::to_string(loc.line) + ":" + std::to_string(loc.column) + ": warning: " +
+                kernel::negativeTimingWarningText(static_cast<kernel::TimingCheckKind>(check.kind),
+                                                  w);
+            if (vm.negativeTimingStarted_)
+                line += " [" + vm.d_.instance(check.instance).scopeName + " @ " +
+                        sir::diagnosticTime(vm.sched_.time(), vm.d_.timePrecision) + "]";
+            vm.output_.message(line);
+        } catch (const std::bad_alloc&) {
+            vm.sched_.outOfMemory();
+        } catch (const std::length_error&) {
+            vm.sched_.outOfMemory();
+        } catch (...) {
+            if (!vm.sched_.ending()) {
+                vm.callbackError_ = "unexpected exception in a negative timing-check warning";
+                vm.sched_.requestEnd(kernel::EndReason::Internal, 1);
+            }
+        }
     }
 
     /// One line per violation, at the check's position (CLI.md 2.2,

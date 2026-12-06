@@ -114,8 +114,6 @@ struct DesignCheck {
     bool timestampConditioned = false, timecheckConditioned = false;
     /// The events as reports name them, for the log.
     std::string referenceText, dataText;
-    /// O14 solved delayed signals for its limits (--negative-timing-checks).
-    bool solved = false;
 };
 
 struct Design {

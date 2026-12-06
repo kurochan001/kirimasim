@@ -112,14 +112,14 @@
 - **提案が決めていなかった 3 つの読み方**を、保守者の、推奨どおりの選択を承認するという常設の承認により決め、UNSPECIFIED_BEHAVIOR の M7 に記録しました。
   - タイマーが閉じる `$timeskew` と `$fullskew` の窓（`event_based` なし）は、開いた時の閉じる時刻と限界を保ちます。パスのすでに予定した遷移が時刻を保つのと同じです。
   - `$nochange` の窓は、後続エッジに、データの事象を評価する時に有効な終わりのオフセットを足した時刻に終わります。後続エッジのあとに書いた終わりのオフセットは、閉じつつある窓の終わりを動かします。
-  - `--negative-timing-checks=on` のもとでは、O14 が遅延信号を今の限界に合わせて解いているので、すべての `$setuphold` と `$recrem`、および O14 が遅延信号を読ませたすべてのチェックへの書き込みは、そのオプションを名指す理由を付けて失敗します。ほかのチェックは書き込みを取ります。違反の限界とオフセットは、報告する時に有効なものを表示します。
+  - `--negative-timing-checks=on` のもとでは、O14 が遅延信号を今の限界に合わせて解いているので、すべての `$setuphold` と `$recrem`、および O14 が遅延信号を読ませたすべてのチェックへの書き込みは、そのオプションを名指す理由を付けて失敗します。ほかのチェックは書き込みを取ります。違反の限界とオフセットは、報告する時に有効なものを表示します。（P6 の M6 の段階 2b からは、これらの書き込みを取り、カーネルがそのインスタンスの O14 を解き直します。[記録](p6-sdf-execution.ja.md)。）
 - **理由を付けて失敗し、何も変えないもの：** 読み取りで失敗する形、チェックが取らない数、`pulsere_flag`、`$nochange` の開始のオフセット以外の負の値、数でない値、無限大、2<sup>63</sup> 刻み以上の値、`cbReadOnlySynch` の中の書き込み、O14 が解いたチェックへの書き込みです。
 
 ### 規則の置き場所
 
 - **カーネル：** `Scheduler::writeTimingCheckLimits`（`src/kernel/timing_check.cpp`）が、数を `timingCheckLimitCount` と照らし、符号を確かめて、チェックの限界を書きます。`timingCheckLimitCount` は、各種類の限界の数を VPI とカーネルのために一か所で決めます。`Scheduler::timingEvent` の各評価は、もともとその時の限界を読みます。前もって計算した時刻を保っていた 2 つの種類は、読み方が必要とするものを保つようになりました。スキューの窓は開いた時の限界（`windowLimit`）を保ち、タイマーはそれを報告します。`$nochange` は後続エッジの時刻（`trailing`）を保ち、データの事象ごとに終わりのオフセットを足します。`Scheduler::timingViolation` が、その時に有効な `$nochange` の終わりのオフセットを元の項で与え（`TimingViolation::end`）、VM がそれを表示します。
-- **VPI：** `vpi_put_delays`（`src/kernel/vpi_api.cpp`）は引数の確認を読み取りと共有し（`delayRequest`）、O14 が解いたチェックを拒み、値を符号ごと変換し、カーネルを呼び、値を VPI オブジェクトに保ちます。読み取りはそれを返します。
-- **フロントと SIR：** `planNegativeTimingChecks`（`src/front/lower_timing_check.cpp`）が、組み合わせのチェックと、端子を遅延信号に移した各チェックに `WrittenTimingCheck::solved` の印を付けます。O14 が解いたチェックを決めるのはここ一か所です。SIR v1 の省略可能な欄 `solved`（テキストは `written-solved`）がそれを運び、レビュー済みの契約もそれを取りました。VM はそれを VPI オブジェクトに渡します。
+- **VPI：** `vpi_put_delays`（`src/kernel/vpi_api.cpp`）は引数の確認を読み取りと共有し（`delayRequest`）、P6 の M6 の段階 2b までは O14 が解いたチェックを拒み、値を符号ごと変換し、カーネルを呼び、値を VPI オブジェクトに保ちます。読み取りはそれを返します。
+- **フロントと SIR：** `planNegativeTimingChecks`（`src/front/lower_timing_check.cpp`）が、組み合わせのチェックと、端子を遅延信号に移した各チェックに `WrittenTimingCheck::solved` の印を付けます。O14 が解いたチェックを決めるのはここ一か所です。SIR v1 の省略可能な欄 `solved`（テキストは `written-solved`）がそれを運び、レビュー済みの契約もそれを取りました。VM はそれを VPI オブジェクトに渡します。P6 の M6 の段階 2b で、拒むことと一緒にこの印を取り除きました。
 
 ### 実装中に分かったこと
 
@@ -140,7 +140,7 @@ Icarus 13.0 が持つ形について（提案の 7 節「テスト」）：1 入
   - `check_run`：12 のチェックをそれぞれ自分のセルに置き、実行中に限界を、刻みで一度、scaled の実数で一度書くので、組が書き込みをまたぎます。コンパイルの終わりに書く `$setup` もあります。違反は 33 個で、`tools/timing_check_reference.py` から作ります。生成器は、書き込みがどのチェックの違反も変えることを確かめます。
   - `check_scaled`：精度 1 ps のもとの `1ns/100ps` のセルで、scaled の実数を刻みに丸め、セルの単位で読み戻します。`$nochange` の負の開始のオフセットも書きます。
   - `check_errors`：限界 1 つと 2 つのチェックで失敗する形のそれぞれのあとに、何も変わっていないことを示す読み取りを置きます。`$nochange` の負の開始のオフセットは取られ、`$setuphold` のものは取られません。`cbReadOnlySynch` の中の書き込みも確かめます。
-  - `check_solved`：`--negative-timing-checks=on` のもとで、`$setuphold`、その遅延信号を読む `$setup`、遅延が 0 の `$recrem` への書き込みは失敗し、ほかの信号の `$setup` への書き込みは取られます。
+  - `check_solved`：`--negative-timing-checks=on` のもとで、`$setuphold`、その遅延信号を読む `$setup`、遅延が 0 の `$recrem` への書き込みは失敗し、ほかの信号の `$setup` への書き込みは取られます。P6 の M6 の段階 2b からは、どの書き込みも取られ、書いたとおりに読み戻せます。
   - 段階 3 のエラーの場合は、チェックに書かなくなりました（この段階のコミットの前の、別のコミットです）。
 - 新しい単体テスト：`TimingCheckLimitWrites.RefusesWhatNoCheckTakes`、`TimingCheckLimitWrites.ThePairTakesTheLimitInForceAtItsEvaluation`、`TimingCheckLimitWrites.ATimerWindowKeepsTheLimitItOpenedWith`、`TimingCheckLimitWrites.TheEndOfANoChangeWindowIsTheOffsetAtTheDataEvent`、`TimingCheckWritten.ChecksWhoseDelaysWereSolvedAreMarked`。
 - 新しいミュータントは 15 個で、どれも捕まります。`$nochange` のオフセットを元の項で確かめていた M4 のミュータントは、コードを追ってカーネルに移り、捕まります。

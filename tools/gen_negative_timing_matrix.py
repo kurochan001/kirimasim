@@ -23,7 +23,14 @@ so that native code is built once for the family. The matrix is:
   that a shift makes 0 or less, and the skew checks on the originals;
 * separate cases: the delays of Figure 31-6, an output moved later than
   its path delay, transport delayed signals, vector terminals, the option
-  off, --timing-checks=off, and a value that is neither on nor off.
+  off, --timing-checks=off, and a value that is neither on nor off;
+* P6 M6 step 2b (O14's solve in the kernel): the windows, joined and
+  others families with positive limits in the source for their $setuphold
+  and $recrem with negative limits, and the family's limits written at
+  time 0 by $sdf_annotate, which must run as the family does, each instance
+  warning with its name and the time; and delayed signals whose delays an
+  annotation changes in the middle of the run, and an annotation whose
+  solve passes the largest time, which annotates nothing.
 
 The expected delays, limits, warnings and violations come from
 tools/timing_check_reference.py (a grid search and closed-form longest
@@ -35,6 +42,7 @@ reference.
 """
 
 import argparse
+import copy
 import json
 from pathlib import Path
 
@@ -462,11 +470,181 @@ def separate():
            'stderr_lines': ['kirimasim: error: --negative-timing-checks=yes needs on or off']}
 
 
+# Positive limits that the source of an annotated family writes in place of
+# a $setuphold's or $recrem's negative ones: they make no delays.
+PLACEHOLDERS = {'setuphold': (3, 5), 'recrem': (5, 3)}
+
+
+def annotatable(check):
+    return check.kind in PLACEHOLDERS and min(check.limits) < 0
+
+
+def placeholder(check):
+    if not annotatable(check):
+        return check
+    made = copy.copy(check)
+    old = ', '.join(str(x) for x in check.limits) + ', notifier'
+    new = ', '.join(str(x) for x in PLACEHOLDERS[check.kind]) + ', notifier'
+    assert made.call.count(old) == 1, made.call
+    made.call = made.call.replace(old, new)
+    made.limits = PLACEHOLDERS[check.kind]
+    return made
+
+
+def sdf_items(checks, every=False):
+    """A TIMINGCHECK item for each $setuphold and $recrem with negative
+    limits, or with `every` for each of them, with its limits (Table 32-2:
+    SETUPHOLD names the data event first, RECREM the reference; both take
+    the limits in the order of the task's arguments)."""
+    items = []
+    for check in checks:
+        if check.kind not in PLACEHOLDERS or not (every or annotatable(check)):
+            continue
+        reference, data = f'({check.ref_text})', check.data_signal
+        ports = f'{data} {reference}' if check.kind == 'setuphold' else f'{reference} {data}'
+        values = ' '.join(f'({x})' for x in check.limits)
+        items.append(f'   ({check.kind.upper()} {ports} {values})')
+    return items
+
+
+def sdf_file(celltype, items):
+    return ('(DELAYFILE\n (SDFVERSION "3.0")\n (CELL\n  (CELLTYPE "' + celltype + '")\n'
+            '  (INSTANCE *)\n  (TIMINGCHECK\n' + '\n'.join(items) + '\n  )\n )\n)\n')
+
+
+def annotate_at(source, time):
+    """The top of a family's source with $sdf_annotate("t.sdf") at `time`."""
+    assert source.endswith('endmodule\n')
+    call = '$sdf_annotate("t.sdf");' if time == 0 else f'#{time} $sdf_annotate("t.sdf");'
+    return source[:-len('endmodule\n')] + f'  initial {call}\nendmodule\n'
+
+
+def annotated(family):
+    """P6 M6 step 2b: `family` with the limits of PLACEHOLDERS in its source
+    and its own limits annotated at time 0. The kernel solves O14 again for
+    each instance, so the run is the family's; each instance warns of each
+    limit it uses as 0, at the limit's position in the source, with its
+    name and the time (UNSPECIFIED_BEHAVIOR O14), and the warnings are not
+    joined across instances as those of the start of the run are."""
+    shown = Family('sdf_' + family.name, [placeholder(c) for c in family.checks],
+                   family.signals, family.scenarios, delayed=family.delayed,
+                   probes=family.probes, flags=family.flags, timescale=family.timescale)
+    source = annotate_at(shown.source(), 0)
+    family.source()  # sets the positions that expected() reads
+    lines, violations, _, _ = family.expected()
+    dicts = [{**c.dict, 'limits': tuple(x * family.scale for x in c.dict['limits'])}
+             for c in family.checks]
+    delays, final, inconsistent = ref.negative_delays(dicts)
+    found = [(index, k, False) for index, k in inconsistent]
+    for index, check in enumerate(final):
+        found += [(index, k, True) for k in ref.on_delayed(check, delays)[3]]
+    file = f'neg_{shown.name}.sv'
+    warnings = []
+    for name, _, _ in family.scenarios:
+        for index, k, shifted in found:
+            line, column = shown.column(index, 2 + k)
+            what = limit_name(final[index]['kind'], k)
+            task = '$' + final[index]['kind']
+            text = (f'the delayed signals make the {what} of {task} 0 or less; used as 0'
+                    if shifted else
+                    'negative limits of the timing checks of this instance have no delays '
+                    f'that meet them; {what} of {task} used as 0')
+            warnings.append(f'{file}:{line}:{column}: warning: {text} {WARNING} '
+                            f'[top.u_{name} @ 0ns]')
+    return {'name': 'neg_' + shown.name, 'source': source, 'flags': list(family.flags),
+            'files': {'t.sdf': sdf_file(f'cell_{shown.name}', sdf_items(family.checks))},
+            'expected_lines': lines, 'expected_violations': violations,
+            'expected_warnings': sorted(warnings), 'scenarios': len(family.scenarios)}
+
+
+def annotated_families():
+    """The families whose checks with negative limits an SDF item each can
+    name: one item names every check with its ports (Table 32-2), so the
+    inconsistent families, whose two checks share theirs, are left out."""
+    for family in windows():
+        # The explicit delayed signals, whose probes show the delays.
+        if family.delayed and any(annotatable(c) for c in family.checks):
+            yield family
+    yield from joined()
+    yield from others()
+
+
+def changed_delays():
+    """P6 M6 step 2b: an annotation at 500 changes the delay of r from 0 to
+    5, or from 5 to 0. A change of r after it is delayed by the new delay;
+    the changes already scheduled keep their times (SCHEDULER_SPEC P6 M6),
+    and a delayed signal whose delay leaves 0 starts from its original's
+    value. The probes show dr after 50."""
+    stimulus = {'r': [(100, '1'), (120, '0'), (496, '1'), (498, '0'), (600, '1'), (620, '0')]}
+    for name, written, annotated_limits, expected in (
+            # 0 to 5: before the write, dr follows r, also r's pulse from 496
+            # to 498; after it, r's changes show 5 later.
+            ('rise', (3, 5), (-4, 9), ['a dr 1 100', 'a dr 0 120', 'a dr 1 496', 'a dr 0 498',
+                                        'a dr 1 605', 'a dr 0 625']),
+            # 5 to 0: the pulse scheduled before the write shows at 501 and
+            # 503; after it, r's changes show at once.
+            ('fall', (-4, 9), (3, 5), ['a dr 1 105', 'a dr 0 125', 'a dr 1 501', 'a dr 0 503',
+                                       'a dr 1 600', 'a dr 0 620'])):
+        check = Check('setuphold', 'r', 'd', written, delayed=('dr', 'dd'))
+        family = Family('sdf_changed_' + name, [check], ['r', 'd'], [('a', stimulus, '1')],
+                        delayed=('dr', 'dd'), probes=[('a', 'dr')])
+        source = annotate_at(family.source(), 500)
+        target = Check('setuphold', 'r', 'd', annotated_limits)
+        yield {'name': 'neg_' + family.name, 'source': source, 'flags': list(ON),
+               'files': {'t.sdf': sdf_file(f'cell_{family.name}', sdf_items([target], every=True))},
+               'expected_lines': ['a x'] + expected, 'expected_violations': [],
+               'expected_warnings': []}
+
+
+def unsolvable():
+    """P6 M6 step 2b: an annotation whose solve passes the largest time. The
+    RECREM item gives d(r) = 2001, which moves the setup limit of the SETUP
+    item past it, so neither is annotated: the warning is at the file's
+    last item for the instance, and the checks keep the limits of the
+    source, under which d at 50 and r at 100 violate nothing. A second file
+    at 150 writes the RECREM item alone, which the limits of the source
+    then allow. The contrast annotates a setup limit of 60 ns, which they
+    violate. With the same limits in the source, the solve at the start of
+    the run fails: a run-time error at the check."""
+    source = ('`timescale 1ns/1ns\nmodule cn(input r, d); reg n;\n  specify\n'
+              '    $recrem(posedge r, d, 3, 5, n);\n    $setup(d, posedge r, 1);\n'
+              '  endspecify\nendmodule\nmodule top; reg r = 0, d = 0; cn u(r, d);\n'
+              '  initial begin\n    $sdf_annotate("t.sdf");\n    #50 d = 1;\n    #50 r = 1;\n'
+              '    #10 $display("done");\n    #40 $sdf_annotate("t2.sdf");\n  end\nendmodule\n')
+    items = ['   (RECREM (posedge r) d (2010) (-2000))']
+    for name, setup, violations, stderr in (
+            ('neg_sdf_unsolvable', '9223372036854774784', [],
+             ["t.sdf:8:4: warning: top.u: timing-check limit past the largest time after its "
+              "delays; the instance's timing checks are not annotated [top @ 0ns]"]),
+            ('neg_sdf_solvable', '60',
+             ['timing violation in top.u: $setup, reference posedge r at 100 ns, data d at '
+              '50 ns, limit 60 ns [kirima-timing-violation]'], [])):
+        files = {'t.sdf': sdf_file('cn', items + [f'   (SETUP d (posedge r) ({setup}))']),
+                 't2.sdf': sdf_file('cn', items)}
+        yield {'name': name, 'source': source, 'flags': list(ON), 'files': files,
+               'expected_stdout': 'done\n', 'expected_violations': violations,
+               'expected_warnings': [], 'stderr_lines': stderr,
+               'stderr_absent': [r't2\.sdf']}
+    at_start = ('`timescale 1ns/1ns\nmodule cn(input r, d); reg n;\n  specify\n'
+                '    $recrem(posedge r, d, 2010, -2000, n);\n'
+                "    $setup(d, posedge r, 64'd9223372036854774784);\n"
+                '  endspecify\nendmodule\nmodule top; reg r = 0, d = 0; cn u(r, d);\n'
+                '  initial begin #50 d = 1; #50 r = 1; #10 $display("done"); end\nendmodule\n')
+    yield {'name': 'neg_past_largest_at_start', 'source': at_start, 'flags': list(ON),
+           'expected_exit': 2, 'expected_stdout': '',
+           'stderr_lines': ['neg_past_largest_at_start.sv:5: error: unsupported: timing-check '
+                            'limit past the largest time after its delays [top.u @ 0ns]']}
+
+
 def cases():
     for make in FAMILIES:
         for family in make():
             yield family.case()
     yield from separate()
+    for family in annotated_families():
+        yield annotated(family)
+    yield from changed_delays()
+    yield from unsolvable()
 
 
 def main():
@@ -477,6 +655,8 @@ def main():
     manifest = list(cases())
     for case in manifest:
         (args.output / (case['name'] + '.sv')).write_text(case['source'])
+        for name, text in case.get('files', {}).items():
+            (args.output / (case['name'] + '.' + name)).write_text(text)
     (args.output / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
     print(f'negative timing checks: exported {len(manifest)} cases, '
           f'{sum(c.get("scenarios", 1) for c in manifest)} scenarios')

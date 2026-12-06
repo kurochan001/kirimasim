@@ -17,7 +17,7 @@
 
 ## 規則のある場所
 
-- **遅延、矛盾、調整した制限値、遅延信号：** `Lowerer::planNegativeTimingChecks`（`src/front/lower_timing_check.cpp`）。`prepareModulePaths` から `Lowerer::finishTimingChecks` がインスタンスごとに呼びます。遅延は、制約のグラフで 0 から伸ばした最長路で、Bellman-Ford の緩和で求めます。ビットの数と同じ回数の後にも変化があれば、つながったビットに解がない印です。
+- **遅延、矛盾、調整した制限値、遅延信号：** `Lowerer::planNegativeTimingChecks`（`src/front/lower_timing_check.cpp`）。`prepareModulePaths` から `Lowerer::finishTimingChecks` がインスタンスごとに呼びます。遅延は、制約のグラフで 0 から伸ばした最長路で、Bellman-Ford の緩和で求めます。ビットの数と同じ回数の後にも変化があれば、つながったビットに解がない印です。P6 の M6 の段階 2b から、この解はカーネルの `kernel::solveNegativeTiming` で、実行の始めと限界を書くたびに解き、フロントエンドは遅延の代わりに遅延線を作ります（[記録](p6-sdf-execution.ja.md)）。
 - **SIR としての遅延信号：** ネットの遅延ごとに、`comb` のプロセスが `nba.delay` で書く非公開の変数と、非公開のネット `<net>.$delayed` への `cont` の写しです。写しは各ビットをその変数から、遅延 0 のビットは元の信号から取ります。`Lowerer::lowerDelayedSignals` は、明示した遅延信号にそのネットを写させます。
 - **行：** `sir::TimingCheck` に `referenceDelay` と `dataDelay` を加えました（SIR v1 の省略できるフィールド。レビュー済みの契約 `docs/spec/sir-v1-contract.txt` に入れました）。`sir::verifyTimingChecks` が SIR_SPEC の P6 M4 の段落の規則を確かめます。
 - **報告：** `Scheduler::timingViolation` が両方の実行層のために元の時刻と制限値を出します。`TimingViolation::shift` で、VM は `$nochange` のオフセットを元の形で出します。

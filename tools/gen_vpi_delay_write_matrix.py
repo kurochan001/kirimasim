@@ -546,6 +546,25 @@ def check_solved_case():
             ['--negative-timing-checks=on'])
 
 
+def check_solved_run_case():
+    """P6 M6 step 2b: negative limits written to a $setuphold before its
+    events are solved again, and the check runs on the delayed signals as
+    it does with the same limits in the source (the M4 matrix): r at 100 is
+    delayed by 5, so d at 107 is under the hold 9 - 5, reported in the
+    original terms. Under the limits of the source, 3 and 5, it is not."""
+    source = ['`timescale 1ns/1ns', 'module top;', "  reg r = 1'b0, d = 1'b0;", '  leaf u(r, d);',
+              '  initial begin', "    #100 r = 1'b1;", "    #7 d = 1'b1;", "    #13 r = 1'b0;",
+              '  end', 'endmodule', 'module leaf(input r, d);', '  reg n;', '  specify',
+              '    $setuphold(posedge r, d, 3, 5, n);', '  endspecify', 'endmodule']
+    line = source.index('    $setuphold(posedge r, d, 3, 5, n);') + 1
+    script = [f'write 0 {line} scaled 0 2 -4 9', f'tread 0 {line} 2']
+    expected = [f'write 0 {line}: ok', f'tread 0 {line}: -4 9']
+    violations = ['timing violation in top.u: $setuphold hold, reference posedge r at 100 ns, '
+                  'data d at 107 ns, limit 9 ns [kirima-timing-violation]']
+    return ('check_solved_run', '\n'.join(source) + '\n', script, expected,
+            ['--negative-timing-checks=on'], violations)
+
+
 def cases():
     """(name, source, script, expected lines, options[, violations])."""
     for name, scale in TIMESCALES.items():
@@ -559,6 +578,7 @@ def cases():
     yield check_scaled_case()
     yield check_errors_case()
     yield check_solved_case()
+    yield check_solved_run_case()
 
 
 def main():

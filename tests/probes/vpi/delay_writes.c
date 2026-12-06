@@ -52,7 +52,6 @@ static const char* outcome(void) {
     if (vpi_chk_error(&info) == 0 || info.message == 0 || info.message[0] == 0) return "ok";
     if (strstr(info.message, "start of simulation")) return "refused before the start";
     if (strstr(info.message, "read-only")) return "refused in the read-only part";
-    if (strstr(info.message, "--negative-timing-checks=on")) return "refused as solved";
     return "refused";
 }
 

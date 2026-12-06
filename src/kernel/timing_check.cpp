@@ -82,15 +82,46 @@ void Scheduler::timingStamp(TimingRole& role, std::uint64_t now) noexcept {
 }
 
 bool Scheduler::configureTimingChecks(std::span<const TimingCheckSpec> checks,
-                                      ModulePathEvaluator evaluator,
-                                      TimingViolationHook hook) noexcept {
-    if (begun_ || !timingChecks_.empty() || checks.empty() || checks.size() >= UINT32_MAX / 2)
+                                      ModulePathEvaluator evaluator, TimingViolationHook hook,
+                                      std::span<const DelayLineSpec> lines,
+                                      NegativeTimingHook negativeHook) noexcept {
+    if (begun_ || !timingChecks_.empty() || checks.empty() || checks.size() >= UINT32_MAX / 2 ||
+        lines.size() >= UINT32_MAX)
         return false;
     try {
         const auto memory = ctx_.heap().memoryResource();
         std::pmr::vector<TimingCheckState> staged(memory);
         std::pmr::vector<PathSpan> sources(store_.size(), PathSpan{}, memory);
         std::pmr::vector<std::uint32_t> order(memory);
+        // P6 M6 step 2b: each line's slots have one element, the queue and
+        // the delayed signal the layout of the original, the delays 64
+        // two-state bits per bit and the mask one.
+        std::pmr::vector<TimingLine> staging(memory);
+        staging.reserve(lines.size());
+        for (const auto& line : lines) {
+            for (const auto slot :
+                 {line.original, line.queue, line.delays, line.mask, line.delayed})
+                if (slot.index() >= store_.size() || store_.layout(slot).elements != 1)
+                    return false;
+            const auto& original = store_.layout(line.original);
+            const auto same = [&](SlotId slot) {
+                const auto& l = store_.layout(slot);
+                return l.domain == Domain::Four && l.width == original.width;
+            };
+            const auto& delays = store_.layout(line.delays);
+            const auto& mask = store_.layout(line.mask);
+            if (original.domain != Domain::Four || original.width > UINT32_MAX / 64 ||
+                !same(line.queue) || !same(line.delayed) || delays.domain != Domain::Two ||
+                delays.width != 64 * original.width || mask.domain != Domain::Two ||
+                mask.width != original.width)
+                return false;
+            TimingLine staged_line;
+            staged_line.spec = line;
+            staged_line.width = original.width;
+            staged_line.delays.assign(original.width, 0);
+            staged_line.mask.assign((original.width + 63) / 64, 0);
+            staging.push_back(std::move(staged_line));
+        }
         staged.reserve(checks.size());
         for (const auto& spec : checks) {
             const bool single =
@@ -129,11 +160,36 @@ bool Scheduler::configureTimingChecks(std::span<const TimingCheckSpec> checks,
                 (skew && (spec.referenceDelay != 0 || spec.dataDelay != 0)) ||
                 (single && spec.referenceDelay != spec.dataDelay))
                 return false;
+            // A terminal on a line is the whole element of its original; a
+            // check with a line has a group, a grouped `$setuphold` or
+            // `$recrem` both lines, and the skew checks none.
+            const auto onLine = [&](const TimingCheckEventSpec& e, std::uint32_t line) {
+                return line == kNoDelayLine ||
+                       (line < staging.size() && e.terminal.slot == staging[line].spec.original &&
+                        e.terminal.elem == 0);
+            };
+            const bool lined = spec.referenceLine != kNoDelayLine || spec.dataLine != kNoDelayLine;
+            if (!onLine(spec.reference, spec.referenceLine) ||
+                (single ? spec.dataLine != kNoDelayLine : !onLine(spec.data, spec.dataLine)) ||
+                (lined && (skew || spec.group == kNoTimingGroup)) ||
+                (combined && spec.group != kNoTimingGroup &&
+                 (spec.referenceLine == kNoDelayLine || spec.dataLine == kNoDelayLine)))
+                return false;
             TimingCheckState state;
             state.spec = spec;
+            state.written[0] = spec.limits[0];
+            state.written[1] = spec.limits[1];
+            state.referenceOriginal = spec.reference.terminal.slot;
+            state.dataOriginal = spec.data.terminal.slot;
             staged.push_back(state);
-            ++sources[spec.reference.terminal.slot.index()].count;
-            if (!single) ++sources[spec.data.terminal.slot.index()].count;
+            // Each event's original and delayed signal are sources; the
+            // capture takes the one the check reads.
+            const auto source = [&](const TimingCheckEventSpec& e, std::uint32_t line) {
+                ++sources[e.terminal.slot.index()].count;
+                if (line != kNoDelayLine) ++sources[staging[line].spec.delayed.index()].count;
+            };
+            source(spec.reference, spec.referenceLine);
+            if (!single) source(spec.data, spec.dataLine);
         }
         std::uint32_t first = 0;
         for (auto& span : sources) {
@@ -144,20 +200,50 @@ bool Scheduler::configureTimingChecks(std::span<const TimingCheckSpec> checks,
         order.resize(first);
         for (std::uint32_t i = 0; i < staged.size(); ++i) {
             const auto& spec = staged[i].spec;
-            auto& r = sources[spec.reference.terminal.slot.index()];
-            order[r.first + r.count++] = i * 2;
+            const auto add = [&](SlotId slot, std::uint32_t entry) {
+                auto& span = sources[slot.index()];
+                order[span.first + span.count++] = entry;
+            };
+            add(spec.reference.terminal.slot, i * 2);
+            if (spec.referenceLine != kNoDelayLine)
+                add(staging[spec.referenceLine].spec.delayed, i * 2);
             if (spec.kind == TimingCheckKind::Width || spec.kind == TimingCheckKind::Period)
                 continue;
-            auto& d = sources[spec.data.terminal.slot.index()];
-            order[d.first + d.count++] = i * 2 + 1;
+            add(spec.data.terminal.slot, i * 2 + 1);
+            if (spec.dataLine != kNoDelayLine) add(staging[spec.dataLine].spec.delayed, i * 2 + 1);
         }
+        // The groups, each with its checks in order, in the order of their
+        // first checks.
+        std::pmr::vector<std::uint32_t> grouped(memory);
+        for (std::uint32_t i = 0; i < staged.size(); ++i)
+            if (staged[i].spec.group != kNoTimingGroup) grouped.push_back(i);
+        std::stable_sort(grouped.begin(), grouped.end(), [&](std::uint32_t a, std::uint32_t b) {
+            return staged[a].spec.group < staged[b].spec.group;
+        });
+        std::pmr::vector<PathSpan> groups(memory);
+        for (std::uint32_t k = 0; k < grouped.size(); ++k) {
+            const auto& spec = staged[grouped[k]].spec;
+            if (k == 0 || staged[grouped[k - 1]].spec.group != spec.group) groups.push_back({k, 0});
+            ++groups.back().count;
+            staged[grouped[k]].group = static_cast<std::uint32_t>(groups.size() - 1);
+        }
+        std::stable_sort(groups.begin(), groups.end(), [&](const PathSpan& a, const PathSpan& b) {
+            return grouped[a.first] < grouped[b.first];
+        });
+        for (std::uint32_t g = 0; g < groups.size(); ++g)
+            for (std::uint32_t k = 0; k < groups[g].count; ++k)
+                staged[grouped[groups[g].first + k]].group = g;
         std::pmr::vector<TimingEvent> pending(memory);
         timingChecks_.swap(staged);
         timingSources_.swap(sources);
         timingSourceOrder_.swap(order);
         timingPending_.swap(pending);
+        timingLines_.swap(staging);
+        timingGroups_.swap(groups);
+        timingGroupOrder_.swap(grouped);
         timingEvaluator_ = evaluator;
         timingHook_ = hook;
+        negativeTimingHook_ = negativeHook;
         return true;
     } catch (const std::bad_alloc&) {
         return false;
@@ -169,6 +255,7 @@ bool Scheduler::configureTimingChecks(std::span<const TimingCheckSpec> checks,
 void Scheduler::detachTimingChecks(void* owner) noexcept {
     if (timingEvaluator_.user == owner) timingEvaluator_ = {};
     if (timingHook_.frame == owner) timingHook_ = {};
+    if (negativeTimingHook_.frame == owner) negativeTimingHook_ = {};
 }
 
 void Scheduler::captureTimingChecks(SlotId slot, std::uint32_t elem, std::uint32_t lsb,
@@ -182,7 +269,8 @@ void Scheduler::captureTimingChecks(SlotId slot, std::uint32_t elem, std::uint32
         const bool reference = entry % 2 == 0;
         const auto& event = reference ? check.spec.reference : check.spec.data;
         const auto& at = event.terminal;
-        if (at.elem != elem) continue;
+        // A check on a delay line reads one of its two sources (P6 M6 step 2b).
+        if (at.slot != slot || at.elem != elem) continue;
         if (width != 0 && (at.lsb >= lsb + width || lsb >= at.lsb + at.width)) continue;
         if (!rangeChanged(old, now, at.lsb, at.width)) continue;
         const auto transition = timingTransition(bitOf(old, at.lsb), bitOf(now, at.lsb));
@@ -511,24 +599,172 @@ void Scheduler::timingEvent(std::uint32_t index, bool reference, std::uint8_t tr
 // the limit it opened with (windowLimit), as a scheduled transition of a
 // module path keeps its time.
 StrengthError Scheduler::writeTimingCheckLimits(std::uint32_t check,
-                                                std::array<std::int64_t, 2> limits,
-                                                unsigned count) noexcept {
+                                                std::array<std::int64_t, 2> limits, unsigned count,
+                                                bool solve) noexcept {
     if (check >= timingChecks_.size()) return StrengthError::InvalidTarget;
-    auto& spec = timingChecks_[check].spec;
+    auto& c = timingChecks_[check];
+    auto& spec = c.spec;
     if (count != timingCheckLimitCount(spec.kind)) return StrengthError::InvalidShape;
+    const bool solved = c.group != UINT32_MAX;
+    const bool negative =
+        solved && (spec.kind == TimingCheckKind::SetupHold || spec.kind == TimingCheckKind::RecRem);
     for (unsigned i = 0; i < count; ++i)
-        if (limits[i] < 0 && !(spec.kind == TimingCheckKind::NoChange && i == 0))
+        if (limits[i] < 0 && !negative && !(spec.kind == TimingCheckKind::NoChange && i == 0))
             return StrengthError::InvalidValue;
+    const std::array<std::int64_t, 2> before{c.written[0], c.written[1]};
     for (unsigned i = 0; i < count; ++i)
-        spec.limits[i] = limits[i];
-    return StrengthError::None;
+        c.written[i] = limits[i];
+    if (!solved) {
+        for (unsigned i = 0; i < count; ++i)
+            spec.limits[i] = limits[i];
+        return StrengthError::None;
+    }
+    if (!solve) return StrengthError::None;
+    const auto failure = solveTimingGroup(c.group);
+    if (failure.error == NegativeTimingError::None) return StrengthError::None;
+    c.written[0] = before[0];
+    c.written[1] = before[1];
+    if (failure.error == NegativeTimingError::OutOfMemory) outOfMemory();
+    return StrengthError::ResourceLimit;
+}
+
+NegativeTimingFailure Scheduler::solveTimingCheckGroup(std::uint32_t check) noexcept {
+    if (check >= timingChecks_.size() || timingChecks_[check].group == UINT32_MAX) return {};
+    return solveTimingGroup(timingChecks_[check].group);
+}
+
+bool Scheduler::timingCheckSolved(std::uint32_t check) const noexcept {
+    return check < timingChecks_.size() && timingChecks_[check].group != UINT32_MAX;
+}
+
+NegativeTimingFailure Scheduler::startNegativeTiming() noexcept {
+    for (std::uint32_t g = 0; g < timingGroups_.size(); ++g) {
+        const auto failure = solveTimingGroup(g);
+        if (failure.error != NegativeTimingError::None) return failure;
+    }
+    return {};
+}
+
+NegativeTimingFailure Scheduler::solveTimingGroup(std::uint32_t group) noexcept {
+    try {
+        const auto span = timingGroups_[group];
+        // The group's lines, in the order the checks name them.
+        std::vector<std::uint32_t> lines;
+        const auto local = [&](std::uint32_t line) {
+            if (line == kNoDelayLine) return kNoDelayLine;
+            const auto at = std::find(lines.begin(), lines.end(), line);
+            if (at != lines.end()) return static_cast<std::uint32_t>(at - lines.begin());
+            lines.push_back(line);
+            return static_cast<std::uint32_t>(lines.size() - 1);
+        };
+        std::vector<NegativeTimingCheck> in;
+        in.reserve(span.count);
+        for (std::uint32_t k = 0; k < span.count; ++k) {
+            const auto& c = timingChecks_[timingGroupOrder_[span.first + k]];
+            NegativeTimingCheck x;
+            x.kind = c.spec.kind;
+            x.limits[0] = c.written[0];
+            x.limits[1] = c.written[1];
+            x.referenceLine = local(c.spec.referenceLine);
+            x.referenceLsb = c.spec.reference.terminal.lsb;
+            x.referenceWidth = c.spec.reference.terminal.width;
+            if (c.spec.kind != TimingCheckKind::Width && c.spec.kind != TimingCheckKind::Period) {
+                x.dataLine = local(c.spec.dataLine);
+                x.dataLsb = c.spec.data.terminal.lsb;
+                x.dataWidth = c.spec.data.terminal.width;
+            }
+            in.push_back(x);
+        }
+        std::vector<std::uint32_t> widths;
+        widths.reserve(lines.size());
+        for (const auto line : lines)
+            widths.push_back(timingLines_[line].width);
+        const auto result = solveNegativeTiming(in, widths);
+        if (result.error != NegativeTimingError::None)
+            return {result.error, result.error == NegativeTimingError::OutOfMemory
+                                      ? 0
+                                      : timingGroupOrder_[span.first + result.check]};
+        for (std::size_t l = 0; l < lines.size(); ++l)
+            applyTimingLine(timingLines_[lines[l]], result.delays[l]);
+        for (std::uint32_t k = 0; k < span.count; ++k) {
+            auto& c = timingChecks_[timingGroupOrder_[span.first + k]];
+            const auto& row = result.rows[k];
+            c.spec.limits[0] = row.limits[0];
+            c.spec.limits[1] = row.limits[1];
+            c.spec.referenceDelay = row.referenceDelay;
+            c.spec.dataDelay = row.dataDelay;
+            c.spec.reference.terminal.slot = row.delayedReference
+                                                 ? timingLines_[c.spec.referenceLine].spec.delayed
+                                                 : c.referenceOriginal;
+            if (c.spec.dataLine != kNoDelayLine)
+                c.spec.data.terminal.slot =
+                    row.delayedData ? timingLines_[c.spec.dataLine].spec.delayed : c.dataOriginal;
+        }
+        for (auto warning : result.warnings) {
+            warning.check = timingGroupOrder_[span.first + warning.check];
+            if (negativeTimingHook_.fn != nullptr)
+                negativeTimingHook_.fn(negativeTimingHook_.frame, warning);
+        }
+        return {};
+    } catch (const std::bad_alloc&) {
+        return {NegativeTimingError::OutOfMemory, 0};
+    } catch (const std::length_error&) {
+        return {NegativeTimingError::OutOfMemory, 0};
+    }
+}
+
+void Scheduler::applyTimingLine(TimingLine& line, const std::vector<std::uint64_t>& delays) {
+    if (delays == line.delays) return;
+    const auto width = line.width;
+    std::vector<std::uint64_t> words(width);
+    for (std::uint32_t b = 0; b < width; ++b)
+        words[b] = delays[b];
+    const auto bitOf = [](const std::vector<std::uint64_t>& v, std::uint32_t b) {
+        return ((v[b / 64] >> (b % 64)) & 1U) != 0;
+    };
+    if (!begun_) {
+        // Before the run, without events: the design's processes read them
+        // when they first run. A bit goes through its queue when its delay
+        // is not 0.
+        line.mask.assign((width + 63) / 64, 0);
+        for (std::uint32_t b = 0; b < width; ++b)
+            if (delays[b] != 0) line.mask[b / 64] |= std::uint64_t{1} << (b % 64);
+        std::copy(words.begin(), words.end(), store_.element(line.spec.delays, 0));
+        std::copy(line.mask.begin(), line.mask.end(), store_.element(line.spec.mask, 0));
+        line.delays = delays;
+        return;
+    }
+    // During the run, a bit that goes through its queue keeps doing so, also
+    // when its delay comes back to 0, so that the changes already scheduled
+    // keep their times (SCHEDULER_SPEC P6 M6). A bit whose delay leaves 0
+    // for the first time starts from its original's value now: the changes
+    // before the write had no delay.
+    const auto& layout = store_.layout(line.spec.queue);
+    const auto* original = store_.element(line.spec.original, 0);
+    const auto* current = store_.element(line.spec.queue, 0);
+    std::vector<std::uint64_t> queue(current, current + layout.elemWords);
+    auto mask = line.mask;
+    for (std::uint32_t b = 0; b < width; ++b) {
+        if (bitOf(mask, b) || delays[b] == 0) continue;
+        mask[b / 64] |= std::uint64_t{1} << (b % 64);
+        const auto word = std::size_t{2} * (b / 64);
+        const auto bit = std::uint64_t{1} << (b % 64);
+        for (std::size_t plane = 0; plane < 2; ++plane)
+            queue[word + plane] = (queue[word + plane] & ~bit) | (original[word + plane] & bit);
+    }
+    const bool started = mask != line.mask;
+    line.delays = delays;
+    line.mask = mask;
+    if (started) write({line.spec.queue, 0, 0, width}, queue.data());
+    write({line.spec.delays, 0, 0, 64 * width}, words.data());
+    if (started) write({line.spec.mask, 0, 0, width}, mask.data());
 }
 
 std::optional<std::array<std::int64_t, 2>>
 Scheduler::timingCheckLimits(std::uint32_t check) const noexcept {
     if (check >= timingChecks_.size()) return std::nullopt;
-    const auto& spec = timingChecks_[check].spec;
-    return std::array<std::int64_t, 2>{spec.limits[0], spec.limits[1]};
+    const auto& c = timingChecks_[check];
+    return std::array<std::int64_t, 2>{c.written[0], c.written[1]};
 }
 
 void Scheduler::closeTimingWindow(TimingCheckState& c) noexcept {

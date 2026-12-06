@@ -3326,14 +3326,25 @@ void Lowerer::lowerDelayedSignals(const ast::SpecifyBlockSymbol& block, const st
                         storePlace(target, coerce(lowerExpr(*original), t, sl), false, sl);
                         return;
                     }
+                    // A net on a delay line (P6 M6 step 2b): its delayed
+                    // signal while some bit has a delay, else the original,
+                    // as without negative timing checks (O7).
+                    const auto line = design_.delayLines[signal->second];
                     const auto bits = specifyTerminal(*original, "timing-check terminal").bits;
-                    const auto& type = design_.slot(signal->second).type;
-                    Val value = emit(sir::Op::Load, type, {sir::Operand::slot(signal->second)}, sl);
-                    noteRead({signal->second, 0, 0, 0, 0});
+                    const auto& type = design_.slot(line.delayed).type;
+                    const Val mask = emit(sir::Op::Load, design_.slot(line.mask).type,
+                                          {sir::Operand::slot(line.mask)}, sl);
+                    noteRead({line.mask, 0, 0, 0, 0});
+                    const Val any = emit(sir::Op::Ror, sir::u2(1), {mask.op}, sl);
+                    Val value = emit(sir::Op::Load, type, {sir::Operand::slot(line.delayed)}, sl);
+                    noteRead({line.delayed, 0, 0, 0, 0});
                     if (bits.width != type.width)
                         value = emit(sir::Op::Partsel, sir::u4(bits.width),
                                      {value.op, constant(sir::u2(32), bits.lsb).op}, sl);
-                    storePlace(target, coerce(value, t, sl), false, sl);
+                    const Val from = coerce(value, t, sl);
+                    const Val plain = coerce(lowerExpr(*original), t, sl);
+                    storePlace(target, emit(sir::Op::Select, t, {any.op, from.op, plain.op}, sl),
+                               false, sl);
                 });
             } catch (const Unsupported&) {
                 continue;  // reported

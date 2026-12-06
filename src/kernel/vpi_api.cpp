@@ -963,8 +963,9 @@ extern "C" void vpi_get_delays(vpiHandle handle, p_vpi_delay delay) {
 // bits of the declaration, with the limits given or, without pulsere_flag,
 // the limits each transition had, as times (38.32). A scaled value becomes
 // ticks rounded as a delay given to vpi_put_value is (SCHEDULER_SPEC 1).
-// A timing check's limits become those the run uses and reading gives,
-// unless O14 solved its delayed signals for them.
+// A timing check's limits become those the run uses and reading gives; with
+// negative timing checks, O14 is solved again for its instance (P6 M6 step
+// 2b).
 extern "C" void vpi_put_delays(vpiHandle handle, p_vpi_delay delay) {
     checked(0, [&](Host& h) {
         const auto request = delayRequest(h, handle, delay);
@@ -977,11 +978,6 @@ extern "C" void vpi_put_delays(vpiHandle handle, p_vpi_delay delay) {
         const int unit = request->object->info.unit;
         if (request->type == vpiTchk) {
             auto& timing = request->timing->object;
-            if (timing.solved) {
-                h.fail("O14 solved the delayed signals of this timing check for its limits as "
-                       "they are (--negative-timing-checks=on)");
-                return 0;
-            }
             auto limits = timing.limits;
             for (int i = 0; i < request->count; ++i) {
                 const auto& at = delay->da[i];
@@ -1005,7 +1001,12 @@ extern "C" void vpi_put_delays(vpiHandle handle, p_vpi_delay delay) {
             const auto error = h.context.scheduler().writeTimingCheckLimits(
                 timing.rows.front(), limits, static_cast<unsigned>(request->count));
             if (error == StrengthError::InvalidValue) {
-                h.fail("a timing check's limit is not below 0, but the start offset of $nochange");
+                h.fail("a timing check's limit is not below 0, but the start offset of $nochange "
+                       "and, with negative timing checks, the limits of $setuphold and $recrem");
+                return 0;
+            }
+            if (error == StrengthError::ResourceLimit) {
+                h.fail("the new limits give delayed signals past the largest time");
                 return 0;
             }
             if (error != StrengthError::None) {

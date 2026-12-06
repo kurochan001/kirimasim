@@ -119,6 +119,8 @@ def main():
                 directory = Path(temp)
                 path = directory / case.get('file', case['name'] + '.sv')
                 path.write_text(case['source'])
+                for name, text in case.get('files', {}).items():  # an SDF file (P6 M6)
+                    (directory / name).write_text(text)
                 command = [binary, '--tier=' + tier, *case.get('flags', []), path.name]
                 ran = bounded_run.run(command, cwd=directory, timeout=300)
                 reason = judge(case, ran, directory)

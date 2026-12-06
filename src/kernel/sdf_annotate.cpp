@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <iterator>
 #include <map>
 #include <new>
 #include <span>
@@ -120,20 +121,6 @@ public:
                         delay->kind != DelayKind::PathPulsePercent)
                         return fail(delay->at, "unsupported: SDF " + kindName(delay->kind) +
                                                    " (not implemented yet)");
-                } else if (const auto* check = std::get_if<Check>(&item)) {
-                    // Until O14 solves in the kernel (step 2 of the
-                    // proposal), a check whose delayed signals it solved
-                    // takes no SDF limits.
-                    for (const auto instance : located[c]) {
-                        const auto at = checkInstance(instance, *check);
-                        if (!at) continue;
-                        for (const auto& target : checksFor(*at, *check))
-                            if (d_.checks[target].solved)
-                                return fail(check->at,
-                                            "unsupported: SDF limits of a timing check whose "
-                                            "delayed signals --negative-timing-checks=on solved "
-                                            "(not implemented yet)");
-                    }
                 }
             if (r_.error) return;
         }
@@ -152,6 +139,21 @@ public:
                 for (const auto& item : cell.items)
                     apply(instance, item);
         }
+        // With negative timing checks, O14 is solved again once for each
+        // instance whose solved checks the file wrote (step 2b): limits
+        // written by separate items, such as SETUP and HOLD, are solved
+        // together. Limits whose solve passes the largest time go back to
+        // what they were.
+        for (const auto& t : solving_) {
+            const auto failure = s_.solveTimingCheckGroup(t.writes.front().first);
+            if (failure.error == NegativeTimingError::None) continue;
+            for (const auto& [check, before] : t.writes)
+                (void)s_.writeTimingCheckLimits(
+                    check, before, timingCheckLimitCount(d_.checks[t.of.at(check)].kind), false);
+            warn(t.at, d_.instances[t.instance].name + ": " +
+                           std::string(negativeTimingErrorText(failure.error)) +
+                           "; the instance's timing checks are not annotated");
+        }
     }
 
 private:
@@ -169,6 +171,15 @@ private:
     std::vector<std::vector<std::uint32_t>> checksOf_;
     /// The instances below the scope by their components, joined.
     std::map<std::string, std::vector<std::uint32_t>> below_;
+    /// The instances whose solved checks the file writes, in the order of
+    /// their first writes: the last item, and each check's limits before.
+    struct Solving {
+        std::uint32_t instance = 0;
+        Position at;
+        std::vector<std::pair<std::uint32_t, std::array<std::int64_t, 2>>> writes;
+        std::map<std::uint32_t, std::uint32_t> of;  ///< The design's check of each write.
+    };
+    std::vector<Solving> solving_;
 
     void fail(Position at, std::string text) {
         if (!r_.error) r_.error = Message{at, std::move(text)};
@@ -547,12 +558,7 @@ private:
 
     // Timing checks (section 7).
 
-    static const char* checkName(TimingCheckKind k) {
-        static constexpr const char* names[] = {"$setup",    "$hold",   "$setuphold", "$removal",
-                                                "$recovery", "$recrem", "$skew",      "$timeskew",
-                                                "$fullskew", "$period", "$width",     "$nochange"};
-        return names[static_cast<std::size_t>(k)];
-    }
+    static std::string checkName(TimingCheckKind k) { return std::string(timingCheckTaskName(k)); }
     static const char* checkKeyword(CheckKind k) {
         static constexpr const char* names[] = {"SETUP",   "HOLD",   "SETUPHOLD", "RECOVERY",
                                                 "REMOVAL", "RECREM", "SKEW",      "BIDIRECTSKEW",
@@ -762,7 +768,12 @@ private:
                     warn(c.at, checkText(c) + ": a limit of 2^63 ticks or more; not annotated");
                     return;
                 }
-                if (x < 0 && !(m.kind == TimingCheckKind::NoChange && limit == 0)) {
+                // With negative timing checks, a solved `$setuphold` or
+                // `$recrem` keeps the sign (O14).
+                const bool kept =
+                    (m.kind == TimingCheckKind::SetupHold || m.kind == TimingCheckKind::RecRem) &&
+                    s_.timingCheckSolved(m.order);
+                if (x < 0 && !kept && !(m.kind == TimingCheckKind::NoChange && limit == 0)) {
                     if (m.kind == TimingCheckKind::NoChange) {
                         warn(c.at, checkText(c) +
                                        ": a negative end offset of $nochange is not supported; "
@@ -790,11 +801,24 @@ private:
         }
         for (const auto& w : writes) {
             const auto& m = d_.checks[w.check];
-            const auto error =
-                s_.writeTimingCheckLimits(m.order, w.limits, timingCheckLimitCount(m.kind));
+            const bool solved = s_.timingCheckSolved(m.order);
+            const auto before = s_.timingCheckLimits(m.order);
+            const auto error = s_.writeTimingCheckLimits(m.order, w.limits,
+                                                         timingCheckLimitCount(m.kind), !solved);
             if (error != StrengthError::None) {
                 warn(c.at, checkText(c) + ": the timing check refused the limits; not annotated");
                 return;
+            }
+            if (solved && before) {
+                auto at = std::find_if(solving_.begin(), solving_.end(),
+                                       [&](const Solving& s) { return s.instance == m.instance; });
+                if (at == solving_.end()) {
+                    solving_.push_back({m.instance, c.at, {}, {}});
+                    at = std::prev(solving_.end());
+                }
+                at->at = c.at;
+                if (at->of.emplace(m.order, w.check).second)
+                    at->writes.emplace_back(m.order, *before);
             }
             logCheck(c.at, m, w.limits);
         }
