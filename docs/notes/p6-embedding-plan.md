@@ -2,7 +2,7 @@
 
 [日本語](p6-embedding-plan.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-06. Base `1b868054`. Status: proposed, not yet approved. Written after every milestone of the [timing plan](p6-timing-plan.md) had its steps done, for the part of P6 that has no plan yet ([P6 plan: parallel execution, "The rest of P6"](p6-parallel-execution-plan.md#the-rest-of-p6)). Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note. The amendments it needs are listed in "Approvals this plan needs", and are made only after a person approves them.
+Date: 2026-12-06. Base `1b868054`. Status: **approved on 2026-12-06** ([approvals](#approvals-this-plan-needs)): the plan (item 1), and items 2, 3 (for 6a) and 5 as recommended. Item 4 comes back with M0, and 6b with M4. Written after every milestone of the [timing plan](p6-timing-plan.md) had its steps done, for the part of P6 that has no plan yet ([P6 plan: parallel execution, "The rest of P6"](p6-parallel-execution-plan.md#the-rest-of-p6)). Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note. The amendments it needs are listed in "Approvals this plan needs", and are made only after a person approves them.
 
 ## Purpose
 
@@ -94,6 +94,8 @@ Today `lib-create` is a planned subcommand, not a current one (REFERENCE_MANUAL.
 - How Verilator's own `--lib-create` crosses the boundary. Its documentation does not say, and this plan does not need it.
 
 ## Approvals this plan needs
+
+**Approved on 2026-12-06:** items 1, 2 and 5 as recommended, and item 3 for 6a as recommended. Item 4 comes back with M0, and 6b with M4.
 
 1. This plan, and its mention in the README's P6 row, the roadmap, the documentation guide and the work order.
 2. `lib-create` does not wait for `build` and `run` (recommended), or they come first.

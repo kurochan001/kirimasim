@@ -2,7 +2,7 @@
 
 [日本語](p6-acceptance-execution.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-06. This note records the implementation of the [approved proposal](p6-acceptance-proposal.md), M8 of the [P6 timing plan](p6-timing-plan.md), step by step (section 9 of the proposal). Steps 1 to 4 are done, which ends the proposal's steps.
+Date: 2026-12-06. This note records the implementation of the [approved proposal](p6-acceptance-proposal.md), M8 of the [P6 timing plan](p6-timing-plan.md), step by step (section 9 of the proposal). Steps 1 to 4 are done, which ends the proposal's steps. The maintainer judged M8 complete on 2026-12-06.
 
 ## What runs
 
