@@ -17,7 +17,7 @@ IEEE 1800-2023 time-slot scheduling algorithm, while pursuing practical speed.
 AI assists implementation; people approve specifications, test expectations
 and reviews under the [AI policy](docs/spec/AI_POLICY.md).
 
-[![P0–P5 complete; P5 was judged complete on 2026-12-05 and released in 0.5.0. Minimal UVM checkpoints A, B and C passed, and 124 of 124 UVM short runs passed on each of macOS and Linux arm64. With DPI enabled, 57 of 61 UVM designs passed. All 60 cocotb runs per platform agreed with Icarus 13.0. The 59 CVA6 properties ran on both tiers. P6–P7 are planned.](docs/diagrams/development-progress.svg)](docs/notes/p5-exit.md)
+[![P0–P5 complete; P5 was released in 0.5.0. P6 is in progress: of the nine milestones of the P6 timing plan (switch-level modeling, module paths and timing checks), M0 to M5 have their steps done, M7 has steps 1 and 2 of 4 done, and M6 and M8 have not started. The parallel and embedding parts of P6 are not counted. On the IHP sg13g2 library, 30,400 output lines equalled Icarus 13.0 on both tiers, with all path delays 0. P7 is planned.](docs/diagrams/development-progress.svg)](docs/notes/p6-timing-plan.md)
 
 **P2 is complete on `main` (2026-11-22, commit `c8eb34ee`).**
 You can save a verified design in SIR format 1 and simulate it again without reading the SystemVerilog source.

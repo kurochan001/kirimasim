@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="680" height="584" viewBox="0 0 680 584" role="img" aria-labelledby="title desc" xml:lang="ja">
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="652" viewBox="0 0 680 652" role="img" aria-labelledby="title desc" xml:lang="ja">
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · 開発の進捗</title>
-  <desc id="desc">P0〜P5 は完了。P5 は 2026-12-05 に完了と判定され、0.5.0 で公開。最小 UVM の A・B・C は合格し、UVM 短縮試験は macOS・Linux arm64 で各124回中124回合格。DPI 有効の UVM は61設計中57設計が合格。cocotb は両 OS で各60回が Icarus 13.0 と一致。CVA6 の59プロパティは両方式で動作。P6・P7 は計画段階。</desc>
+  <desc id="desc">P0〜P5 は完了。P5 は 0.5.0 で公開。P6 は進行中で、P6 タイミング計画（スイッチレベル、モジュールパス、タイミングチェック）の 9 つのマイルストーンのうち、M0〜M5 は手順を終え、M7 は 4 手順のうち 1・2 を終え、M6 と M8 は未着手。P6 の並列実行と埋め込みの部分は数に含めない。IHP sg13g2 のライブラリでは、出力の 30,400 行が両方式で Icarus 13.0 と一致（パス遅延はすべて 0）。P7 は計画段階。</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -12,58 +12,66 @@
     .name, .phase { font-size: 17px; font-weight: 600; }
     .active { fill: #006052; }
   </style>
-  <rect x="1" y="1" width="678" height="582" rx="12" fill="#fcfdfb" stroke="#cdd8d9"/>
+  <rect x="1" y="1" width="678" height="650" rx="12" fill="#fcfdfb" stroke="#cdd8d9"/>
   <path d="M25 25v22" stroke="#007d69" stroke-width="4"/>
   <text x="38" y="47" class="title">開発の進捗</text>
-  <text x="655" y="44" class="date" text-anchor="end">2026-12-05</text>
+  <text x="655" y="44" class="date" text-anchor="end">2026-12-06</text>
   <rect x="24" y="69" width="204" height="48" rx="6" fill="#edf2f2"/>
   <path d="M37 93l4 4 7-9" fill="none" stroke="#385866" stroke-width="2.5"/>
-  <text x="56" y="99" class="phase">P0–P4</text>
+  <text x="56" y="99" class="phase">P0–P5</text>
   <text x="216" y="99" class="status" text-anchor="end">完了</text>
   <rect x="238" y="69" width="204" height="48" rx="6" fill="#d7f0e9"/>
-  <path d="M251 93l4 4 7-9" fill="none" stroke="#006052" stroke-width="2.5"/>
-  <text x="270" y="99" class="phase">P5</text>
-  <text x="430" y="99" class="status active" text-anchor="end">完了</text>
+  <circle cx="256" cy="93" r="5.5" fill="#007461"/>
+  <text x="270" y="99" class="phase">P6</text>
+  <text x="430" y="99" class="status active" text-anchor="end">進行中</text>
   <rect x="452" y="69" width="204" height="48" rx="6" fill="#f1f3f4"/>
   <circle cx="470" cy="93" r="5.5" fill="none" stroke="#64757d" stroke-width="1.7"/>
-  <text x="484" y="99" class="phase">P6–P7</text>
+  <text x="484" y="99" class="phase">P7</text>
   <text x="644" y="99" class="status" text-anchor="end">計画</text>
-  <text x="25" y="150" class="name">P5 の進捗</text>
-  <text x="655" y="150" class="section active" text-anchor="end">完了</text>
+  <text x="25" y="150" class="name">P6 タイミング計画：手順を終えたマイルストーン</text>
+  <text x="655" y="150" class="section active" text-anchor="end">9 件中 6 件</text>
   <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#dce9e5"/>
-  <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#007461"/>
-  <text x="25" y="190" class="status">2026-12-05 に終了記録をもとに判定し、0.5.0 として公開</text>
-  <text x="25" y="230" class="section">P5 のマイルストーン</text>
+  <rect x="25" y="161" width="420" height="7" rx="3.5" fill="#007461"/>
+  <text x="25" y="190" class="status">P6 のほかの部分（並列実行と埋め込み）は数に含めない</text>
+  <text x="25" y="230" class="section">P6 タイミング計画のマイルストーン</text>
   <path d="M24 243h632" stroke="#bdccce"/>
-  <text x="26" y="269" class="id">P5.0</text>
-  <text x="95" y="269" class="name">UVM の棚卸し</text>
-  <text x="654" y="269" class="status" text-anchor="end">課題台帳に障害は残っていない</text>
+  <text x="26" y="269" class="id">M0</text>
+  <text x="95" y="269" class="name">根拠と提案</text>
+  <text x="654" y="269" class="status active" text-anchor="end">セルライブラリの調査と 2023 年版との照合</text>
   <path d="M24 279h632" stroke="#dce4e4"/>
-  <text x="26" y="303" class="id">P5.1</text>
-  <text x="95" y="303" class="name">最小 UVM</text>
-  <text x="654" y="303" class="status active" text-anchor="end">チェックポイント A・B・C 合格</text>
+  <text x="26" y="303" class="id">M1</text>
+  <text x="95" y="303" class="name">モジュールパス</text>
+  <text x="654" y="303" class="status active" text-anchor="end">あらゆる形の端子と、ネットの遅延</text>
   <path d="M24 313h632" stroke="#dce4e4"/>
-  <text x="26" y="337" class="id">P5.3</text>
-  <text x="95" y="337" class="name">制約付きランダム化</text>
-  <text x="654" y="337" class="status active" text-anchor="end">分布が両 OS・両方式で一致</text>
+  <text x="26" y="337" class="id">M2</text>
+  <text x="95" y="337" class="name">パルス制御</text>
+  <text x="654" y="337" class="status active" text-anchor="end">PATHPULSE$、パルスの様式、showcancelled</text>
   <path d="M24 347h632" stroke="#dce4e4"/>
-  <text x="26" y="371" class="id">P5.2</text>
-  <text x="95" y="371" class="name">DPI-C</text>
-  <text x="654" y="371" class="status active" text-anchor="end">インポート、エクスポート、待つタスク</text>
+  <text x="26" y="371" class="id">M3</text>
+  <text x="95" y="371" class="name">タイミングチェック</text>
+  <text x="654" y="371" class="status active" text-anchor="end">12 のチェックが両方式で動く</text>
   <path d="M24 381h632" stroke="#dce4e4"/>
-  <text x="26" y="405" class="id">P5.4</text>
-  <text x="95" y="405" class="name">並行アサーション</text>
-  <text x="654" y="405" class="status" text-anchor="end">CVA6 の59プロパティを両方式で実行</text>
+  <text x="26" y="405" class="id">M4</text>
+  <text x="95" y="405" class="name">負の制限</text>
+  <text x="654" y="405" class="status active" text-anchor="end">--negative-timing-checks=on で動く</text>
   <path d="M24 415h632" stroke="#dce4e4"/>
-  <text x="26" y="439" class="id">P5.5</text>
-  <text x="95" y="439" class="name">機能カバレッジ</text>
-  <text x="654" y="439" class="status active" text-anchor="end">ビン、クロス、併合の規則</text>
+  <text x="26" y="439" class="id">M5</text>
+  <text x="95" y="439" class="name">電荷保持</text>
+  <text x="654" y="439" class="status active" text-anchor="end">trireg の電荷、減衰、ネットワーク</text>
   <path d="M24 449h632" stroke="#dce4e4"/>
-  <text x="26" y="473" class="id">P5.6</text>
-  <text x="95" y="473" class="name">残りの VPI</text>
-  <text x="654" y="473" class="status active" text-anchor="end">cocotb の60回が Icarus 13.0 と一致</text>
+  <text x="26" y="473" class="id">M6</text>
+  <text x="95" y="473" class="name">SDF のバックアノテーション</text>
+  <text x="654" y="473" class="status" text-anchor="end">未着手</text>
   <path d="M24 483h632" stroke="#dce4e4"/>
-  <rect x="24" y="499" width="632" height="60" rx="6" fill="#e5f4ef"/>
-  <text x="37" y="524" class="name active">UVM 短縮試験　macOS・Linux で各 124 / 124 件合格</text>
-  <text x="37" y="546" class="status">31 設計 × 2 実行方式（VM・native）× 2 シード。UVM の DPI は無効。</text>
+  <text x="26" y="507" class="id">M7</text>
+  <text x="95" y="507" class="name">パスとチェックの VPI</text>
+  <text x="654" y="507" class="status" text-anchor="end">4 手順のうち 1・2：オブジェクト、vpi_get_delays</text>
+  <path d="M24 517h632" stroke="#dce4e4"/>
+  <text x="26" y="541" class="id">M8</text>
+  <text x="95" y="541" class="name">受入れ</text>
+  <text x="654" y="541" class="status" text-anchor="end">未着手。候補は IHP sg13g2</text>
+  <path d="M24 551h632" stroke="#dce4e4"/>
+  <rect x="24" y="567" width="632" height="60" rx="6" fill="#e5f4ef"/>
+  <text x="37" y="592" class="name active">IHP sg13g2：出力の 30,400 行が Icarus 13.0 と一致</text>
+  <text x="37" y="614" class="status">84 セル、VM・native の両方式。パス遅延はすべて 0。リポジトリのテストではない。</text>
 </svg>
