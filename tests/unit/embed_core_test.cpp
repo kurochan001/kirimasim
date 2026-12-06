@@ -293,6 +293,35 @@ endmodule
     EXPECT_EQ(m.out.text(), "sampled 0 now 1\n");
 }
 
+TEST(EmbedCore, AModelThatEndsItselfWaitsForTheHostsEnd) {
+    // Rule 10: whatever ends M in a call, its final procedures run when the
+    // host's end calls finish, as the top's do in a direct run, once; a host
+    // that never ends normally never runs them. As in a direct run, the
+    // Postponed region of the time slot in which M ended does not run.
+    for (const std::string end : {"$finish;", "$stop;", "$fatal(1, \"boom\");"}) {
+        Embedded m(R"(
+module top(input logic d, output logic y);
+  assign y = d;
+  always @(d) if (d) )" +
+                       end + R"(
+  always @(d) $strobe("strobe %b", d);
+  final $display("final");
+endmodule
+)",
+                   {{"top.d", false}, {"top.y", true}});
+        ASSERT_NE(m.model, nullptr) << end;
+        EXPECT_EQ(call(*m.model, 0, words({v4(0)}), 2).state, e::State::Running) << end;
+        EXPECT_NE(call(*m.model, 1, words({v4(1)}), 2).state, e::State::Running) << end;
+        EXPECT_EQ(m.out.text(), "strobe 0\n") << end;
+        EXPECT_EQ(call(*m.model, 2, words({v4(0)}), 2).state, e::State::Ended) << end;
+        EXPECT_EQ(m.out.text(), "strobe 0\n") << end;
+        EXPECT_EQ(m.model->finish(), e::State::Ended) << end;
+        EXPECT_EQ(m.out.text(), "strobe 0\nfinal\n") << end;
+        EXPECT_EQ(m.model->finish(), e::State::Ended) << end;
+        EXPECT_EQ(m.out.text(), "strobe 0\nfinal\n") << end;
+    }
+}
+
 TEST(EmbedCore, EndsOfTheModelComeBackAsItsState) {
     Embedded finishes(R"(
 module top(input logic d, output logic y);

@@ -1211,6 +1211,10 @@ public:
                 "kirimasim: info: condition X check: " + std::to_string(conditions.occurrences) +
                 " evaluations at " + std::to_string(conditions.positions) + " source positions");
         dump_.finish(sched_);
+        return endResult();
+    }
+    /// The reason for the end and its error, without running the end.
+    RunResult endResult() {
         const kernel::EndReason reason = sched_.reason();
         std::string error;
         if (reason == kernel::EndReason::Internal) {
@@ -12089,7 +12093,17 @@ struct Model::Impl {
     Interpreter vm;
     RunResult result;
     bool closed = false;
+    /// The design ended in a call of the host (`$finish`, `$stop`, `$fatal`, a
+    /// run-time error or a limit): it takes no more calls, and its held
+    /// Postponed region and final procedures wait for finish(), which the
+    /// wrapper's final block calls (LIB_EXPORT_SPEC.md 4, rule 10).
+    bool endPending = false;
 
+    RunResult stop() {
+        closed = true;
+        endPending = true;
+        return vm.endResult();
+    }
     RunResult close() {
         auto& scheduler = context->scheduler();
         scheduler.closeEmbedded();
@@ -12152,7 +12166,7 @@ bool Model::enter(std::uint64_t ticks) {
     auto& scheduler = impl_->context->scheduler();
     impl_->result = guardedRun([&]() -> RunResult {
         impl_->context->stack() = kernel::StackRange::ofThisThread();
-        if (!scheduler.enterEmbedded(ticks)) return impl_->close();
+        if (!scheduler.enterEmbedded(ticks)) return impl_->stop();
         return {};
     });
     if (impl_->result.reason != kernel::EndReason::Quiescent) impl_->closed = true;
@@ -12163,7 +12177,7 @@ bool Model::settle(kernel::SafePointHook firstNba) {
     auto& scheduler = impl_->context->scheduler();
     impl_->result = guardedRun([&]() -> RunResult {
         impl_->context->stack() = kernel::StackRange::ofThisThread();
-        if (!scheduler.settleEmbedded(firstNba)) return impl_->close();
+        if (!scheduler.settleEmbedded(firstNba)) return impl_->stop();
         return {};
     });
     if (impl_->result.reason != kernel::EndReason::Quiescent) impl_->closed = true;
@@ -12182,7 +12196,7 @@ bool Model::advanceTo(std::uint64_t ticks) {
     return !impl_->closed;
 }
 RunResult Model::finish() {
-    if (!impl_->closed) {
+    if (!impl_->closed || std::exchange(impl_->endPending, false)) {
         impl_->closed = true;
         impl_->result = guardedRun([&] { return impl_->close(); });
     }

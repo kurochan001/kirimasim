@@ -254,8 +254,13 @@ endmodule
 
 
 def ends_testbench(sel):
+    # H's own final procedures, before and after the instance, show where
+    # M's final procedures run among them (rule 10).
     return (f"module tb;\n  logic [1:0] sel;\n  logic go;\n  wire [7:0] n;\n"
-            f"  ends_dut u(sel, go, n);\n  initial begin\n    sel = {sel};\n    go = 0;\n"
+            "  final $display(\"tb final before n=%0d\", n);\n"
+            f"  ends_dut u(sel, go, n);\n"
+            "  final $display(\"tb final after\");\n"
+            f"  initial begin\n    sel = {sel};\n    go = 0;\n"
             "    #5 go = 1;\n    #5 go = 0;\n    #5 go = 1;\n"
             "    #5 $display(\"tb end n=%0d\", n);\n    $finish;\n  end\nendmodule\n")
 

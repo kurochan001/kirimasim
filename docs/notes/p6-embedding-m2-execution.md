@@ -45,12 +45,13 @@ Date: 2026-12-07. This note records the implementation of the [approved M2 propo
 - **The timing of the inputs,** in four phases of one testbench, three times each: all inputs in one process; in two processes of a `fork`; changed again after `#0`; by nonblocking assignments at a clock edge. Some cycles put `x` and `z` in the inputs.
 - **Rule 4:** H's flip-flops sample outputs at the first clock's edges, in the Active region and again after `#0`, in the Inactive region, which comes after W's call whatever the order of the Active region and before the NBA region; after phase 0, H reads the combinational outputs after `#0`.
 - **State mode,** four-state and `--state=2` for the library, the direct run and the host; **tier inside** and **tier of the host**, vm and native.
-- **The ends:** a model that calls `$finish`, `$stop` or `$fatal` when an input rises, and one that H ends, with a `final` block in the model; the model's message must reach H's standard error.
+- **The ends:** a model that calls `$finish`, `$stop` or `$fatal` when an input rises, and one that H ends, with a `final` block in the model and H's own `final` blocks before and after the instance; the model's message must reach H's standard error.
 - **Parameters:** H gives none, the library's values (accepted), or another value, width, real, string or bits (refused: H's run ends with exit code 2 and W's message, while the direct run takes it).
 
 ### Readings
 
 - **No line depends on an order the standard leaves open (4.7):** inputs change at even times and clock edges are at odd times; H prints with `$strobe`, and the design with `$display` only at its clock edges; nothing changes at time 0 that a process could miss by starting later (9.2): the reset falls at time 4, and the combinational design counts its input's changes only after time 0.
+- **M's final procedures wait for H's end (rule 10).** With H's own `final` blocks added, the matrix showed that M ran its final procedures in the call in which it ended (`$finish`, `$stop`, `$fatal`), before H's, where rule 10 runs them in W's `final` block and a direct run runs the top's among H's. `vm::Model` now keeps the end of a design that ends in `enter` or `settle` for `finish` (`Model::Impl::stop`), which `embed::Instance::finish` calls also after such an end (2026-12-07). The Postponed region of the time slot in which M ended does not run, as that region does not run after `$finish` in a direct run. A call that does not fit M, and an event at a later time, still end M at once, as boundary errors.
 - **The matrix sees a broken wrapper.** Wrappers changed by hand on 2026-12-07 fail it: with the group *after NBA* written by blocking assignments, the Inactive samplers of the three clocked designs differ; with the group *now* written by nonblocking assignments, the `#0` reads differ in every design; with W's ports unsigned, the wider nets differ.
 
 ## Not confirmed

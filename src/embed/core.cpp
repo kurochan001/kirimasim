@@ -285,10 +285,12 @@ State Instance::eval(std::uint64_t t, std::span<const std::uint64_t> inputs,
 
 State Instance::finish() {
     auto& s = *impl_;
-    if (s.over) return State::Ended;
+    const bool ended = s.over;
+    // Rule 10: M's held Postponed region and its final procedures run here,
+    // once, also when M ended itself in a call (rule 6).
     s.model->finish();
     s.flush();
-    return s.endState();
+    return ended ? State::Ended : s.endState();
 }
 
 }  // namespace kirimasim::embed

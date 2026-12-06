@@ -166,13 +166,16 @@ public:
     /// `firstNba`, if set, is called before the first NBA region of that
     /// settle. A model that is entered is not advanced with advanceTo; its
     /// open slot is closed by the next enter or by finish. False if the model
-    /// ended or t is in the past.
+    /// ended or t is in the past. When the design ends in enter or settle, its
+    /// held Postponed region and final procedures wait for finish, which the
+    /// host's end calls (LIB_EXPORT_SPEC.md 4, rule 10).
     bool enter(std::uint64_t ticks);
     bool settle(kernel::SafePointHook firstNba = {});
     /// Whether the model has an event at a later time than its present,
     /// which an embedded model must not have (LIB_EXPORT_SPEC.md 2).
     [[nodiscard]] bool laterEvents() const;
-    /// Stop at the current timestamp and run final procedures exactly once.
+    /// Stop at the current timestamp and run final procedures exactly once,
+    /// also after the design ended in enter or settle.
     RunResult finish();
     [[nodiscard]] const RunResult& result() const;
 
