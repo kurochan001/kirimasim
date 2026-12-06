@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 The kirimasim Authors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""The matrix of LIB_EXPORT_SPEC.md 7 with kirimasim as the host (embedding M2).
+"""The matrix of LIB_EXPORT_SPEC.md 7 with kirimasim (embedding M2) or
+Verilator (M3) as the host.
 
 Each generated design runs twice under the same generated testbench H: once
 directly, with its sources, and once as a library under its wrapper W
@@ -20,15 +21,24 @@ of H sample the outputs at clock edges (rule 4). Beside it: the ends of
 LIB_EXPORT_SPEC 4 (rules 6 and 10: $finish, $stop and $fatal in the model,
 and the end of H with W's final block), and parameters that H gives the
 library's values (accepted) or others (refused by W at elaboration).
+
+With --host=verilator, H runs on Verilator, directly and with W, in place of
+both tiers of kirimasim; the libraries are the same. Verilator writes its
+own lines for the end that W asks for ($finish, $stop, $fatal) naming W's
+position (UNSPECIFIED_BEHAVIOR M14): those lines are compared by their kind,
+not their text. The test exits with 77 (CTest's skip) when Verilator is not
+there.
 """
 
 import argparse
 import concurrent.futures
 import os
+import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import NamedTuple
 
 WIDTHS = (1, 31, 32, 33, 63, 64, 65, 127, 128, 129)
 CYCLES = 12  # Each phase of the inputs runs three times.
@@ -269,11 +279,14 @@ PARAMS = """module par_dut #(parameter N = 4, parameter real R = 2.5, parameter 
                  parameter logic [7:0] B = 8'b1x0z_0101)
                 (input logic [N-1:0] a, output logic [N:0] y);
   assign y = a + 1;
-  initial $display("par %m N=%0d R=%g S=%s B=%b", N, R, S, B);
+  initial $display("par %m N=%0d bits=%0d signed=%0d R=%g S=%s B=%b",
+                   N, $bits(N), (((N & 0) - 1) < 0), R, S, B);
 endmodule
 """
 
-# The overrides that H gives, and whether the library's W accepts them.
+# The overrides that H gives, and whether W accepts them on kirimasim. On any
+# host, W refuses exactly the overrides that show the top other parameters
+# in the direct run on that host than it shows with none.
 PARAM_CASES = {
     "none": ("", True),
     "same": ("#(.N(4), .R(2.5), .S(\"s%d\"), .B(8'b1x0z_0101))", True),
@@ -291,24 +304,78 @@ def param_testbench(override):
             "    #1 $display(\"y=%0d\", y);\n  end\nendmodule\n")
 
 
-def shown(text):
-    """The lines that H and the design print: not kirimasim's own."""
-    return [line for line in text.splitlines() if not line.startswith("kirimasim: ")]
+# Verilator's own lines: its statistics, and the lines of an end, which name
+# the position of the call; an end's line is kept as its kind.
+VERILATOR_LINES = [
+    (re.compile(r"^- (S i m u l a t i o n|Verilator:)"), None),
+    (re.compile(r"^- .*: Verilog \$finish$"), "$finish"),
+    (re.compile(r"^%Error: .*: Verilog \$stop$"), "$stop"),
+    (re.compile(r"^\[\d+\] %Fatal: "), "%Fatal"),
+    (re.compile(r"^Aborting\.\.\.$"), "Aborting"),
+]
+VERILATOR_FLAGS = ["--binary", "--timing", "--build-jobs", "1", "-Wno-lint", "-Wno-style",
+                   "--top-module", "tb"]
+
+
+class Outcome(NamedTuple):
+    built: bool  # False when the host refused H's design before running it
+    returncode: int
+    stdout: str
+    stderr: str
+
+
+def run(command, cwd):
+    done = subprocess.run([str(c) for c in command], cwd=cwd, capture_output=True, text=True,
+                          timeout=900)
+    return Outcome(True, done.returncode, done.stdout, done.stderr)
+
+
+def verilator_run(verilator, d, tb, sources, build, library=None):
+    """H built by Verilator (with the library, if given) and run."""
+    build.mkdir(parents=True)
+    command = [verilator, *VERILATOR_FLAGS, "-Mdir", build, tb, *sources]
+    if library is not None:
+        command += ["-LDFLAGS", f"{library} -Wl,-rpath,{library.parent}"]
+    made = run(command, d)
+    if made.returncode != 0:
+        return made._replace(built=False)
+    return run([build / "Vtb"], d)
+
+
+def shown(text, host):
+    """The lines that H and the design print, and the kinds of the host's own
+    lines of an end."""
+    lines, ends = [], []
+    for line in text.splitlines():
+        if line.startswith("kirimasim: "):
+            continue
+        kind = next((k for pattern, k in VERILATOR_LINES if pattern.search(line)), False)
+        if host != "verilator" or kind is False:
+            lines.append(line)
+        elif kind is not None:
+            ends.append(kind)
+    return lines, ends
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--kirimasim", required=True)
+    parser.add_argument("--host", choices=("kirimasim", "verilator"), default="kirimasim")
+    parser.add_argument("--verilator", help="the Verilator executable, for --host=verilator")
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     parser.add_argument("--keep", help="a directory to keep the files in")
     args = parser.parse_args()
     args.kirimasim = Path(args.kirimasim).resolve()
+    if args.host == "verilator":
+        found = args.verilator and Path(args.verilator).is_file()
+        version = run([args.verilator, "--version"], ".").stdout.strip() if found else ""
+        if not version.startswith("Verilator "):
+            print(f"wrapper matrix: no Verilator at {args.verilator!r}; not run")
+            return 77
+    hosts = ("vm", "native") if args.host == "kirimasim" else ("verilator",)
+    library = "lib{}" + (".dylib" if sys.platform == "darwin" else ".so")
     failures = []
     rows = 0
-
-    def run(command, cwd):
-        return subprocess.run([str(c) for c in command], cwd=cwd, capture_output=True,
-                              text=True, timeout=900)
 
     with tempfile.TemporaryDirectory() as temp, \
             concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
@@ -357,11 +424,22 @@ def main():
         runs = {}
         for d, top, tbs, state, _ in jobs:
             for tb in tbs:
-                for host in ("vm", "native"):
+                for host in hosts:
+                    key = (d, tb, host)
+                    if host == "verilator":
+                        build = d / "verilator" / Path(tb).stem
+                        runs[(key, "direct")] = pool.submit(
+                            verilator_run, args.verilator, d, tb, [f"{top}.sv"], build / "direct")
+                        for inside in ("vm", "native"):
+                            if made.get((d, inside)):
+                                lib = d / f"lib_{inside}"
+                                runs[(key, inside)] = pool.submit(
+                                    verilator_run, args.verilator, d, tb, [lib / f"{top}.sv"],
+                                    build / inside, lib / library.format(top))
+                        continue
                     # The generated modules of H go to a cache of this test's own.
                     common = [f"--tier={host}", f"--state={state}",
                               *([f"--cache-dir={work / 'cache'}"] if host == "native" else [])]
-                    key = (d, tb, host)
                     runs[(key, "direct")] = pool.submit(
                         run, [args.kirimasim, *common, tb, f"{top}.sv"], d)
                     for inside in ("vm", "native"):
@@ -379,19 +457,37 @@ def main():
         direct = results[(key, "direct")]
         where = f"{d.name}/{tb} host={host} inside={which}"
         rows += 1
-        refused = d.name == "params" and not PARAM_CASES[tb[3:-3]][1]
+        if not direct.built:
+            failures.append(f"{where}: the direct run was not built\n{direct.stdout}"
+                            f"{direct.stderr}")
+            continue
+        refused = False
+        if d.name == "params":
+            def line(outcome):
+                return [x for x in outcome.stdout.splitlines() if x.startswith("par ")]
+            refused = line(direct) != line(results[((d, "tb_none.sv", host), "direct")])
+            if host != "verilator" and refused == PARAM_CASES[tb[3:-3]][1]:
+                failures.append(f"{where}: the direct run shows {line(direct)}, which the "
+                                "table does not expect")
         if refused:
             # W refuses the value at elaboration; the direct run takes it.
             if direct.returncode != 0:
                 failures.append(f"{where}: the direct run failed\n{direct.stderr}")
-            if done.returncode != 2 or "the library was made with" not in done.stderr:
+            said = "the library was made with" in done.stdout + done.stderr
+            stopped = not done.built if host == "verilator" else done.returncode == 2
+            if not stopped or not said:
                 failures.append(f"{where}: W did not refuse the parameter: exit "
-                                f"{done.returncode}\n{done.stderr}")
+                                f"{done.returncode}\n{done.stdout}{done.stderr}")
+            continue
+        if not done.built:
+            failures.append(f"{where}: H with W was not built\n{done.stdout}{done.stderr}")
             continue
         if direct.returncode != done.returncode:
             failures.append(f"{where}: exit {done.returncode}, the direct run {direct.returncode}"
                             f"\n{done.stderr}")
-        got, want = shown(done.stdout), shown(direct.stdout)
+        (got, got_ends), (want, want_ends) = shown(done.stdout, host), shown(direct.stdout, host)
+        if got_ends != want_ends:
+            failures.append(f"{where}: the host's ends {got_ends}, the direct run's {want_ends}")
         if got != want:
             first = next((i for i, (a, b) in enumerate(zip(got, want)) if a != b),
                          min(len(got), len(want)))
@@ -400,6 +496,10 @@ def main():
                             f"  direct:  {want[first] if first < len(want) else '(none)'}")
         if d.name == "ends" and tb == "tb3.sv" and "ends tb.u: fatal" not in done.stderr:
             failures.append(f"{where}: the model's message is missing\n{done.stderr}")
+        if (d.name == "ends" and tb == "tb3.sv"
+                and "the model of library ends_dut ended with an error"
+                not in done.stdout + done.stderr):
+            failures.append(f"{where}: W's message is missing\n{done.stdout}{done.stderr}")
         if not want:
             failures.append(f"{where}: the direct run printed nothing\n{direct.stderr}")
     for failure in failures:
@@ -407,7 +507,8 @@ def main():
     if failures:
         print(f"wrapper matrix: {len(failures)} failures in {rows} rows", file=sys.stderr)
         return 1
-    print(f"wrapper matrix: {rows} rows as in direct runs")
+    print(f"wrapper matrix: {rows} rows as in direct runs on {args.host}"
+          + (f" ({version})" if args.host == "verilator" else ""))
     return 0
 
 

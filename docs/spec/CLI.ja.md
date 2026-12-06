@@ -28,7 +28,7 @@ kirimasim --version | --help
 - サブコマンドを書かないときは、コンパイルして実行する。
 - `parse` は、P0 からある形のまま残す（テストスイートの P0 の確認に使う）。
 - コンパイル済みのモデルを使い回す `build` と `run <モデル>` は P3 で足す。
-- DPI ライブラリを作る `lib-create` は P7 で足す（設計仕様書の「外部インターフェース」。2026-12-06 に [P6 埋め込み M0](../notes/p6-embedding-m0.ja.md) の提案 C として承認）。実装中で、`--tier=vm` と `--tier=native` でヘッダーと 2 つのライブラリ（埋め込み M1）と、ラッパー `<name>.sv`（M2。LIB_EXPORT_SPEC 7 のマトリクスは実装中）を書く。
+- DPI ライブラリを作る `lib-create` は P7 で足す（設計仕様書の「外部インターフェース」。2026-12-06 に [P6 埋め込み M0](../notes/p6-embedding-m0.ja.md) の提案 C として承認）。実装中で、`--tier=vm` と `--tier=native` でヘッダーと 2 つのライブラリ（埋め込み M1）と、ラッパー `<name>.sv`（M2。LIB_EXPORT_SPEC 7 のマトリクスは kirimasim をホストとして動き、M3 で Verilator 5.054 でも動く）を書く。
 
 ```text
 kirimasim lib-create [options] --top=<name> --out-dir=<dir> <file>...
