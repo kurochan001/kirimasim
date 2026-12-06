@@ -1820,7 +1820,7 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
                               !dims.empty() || !design_.slot(s).dims.empty()))
                     loadPorts_.insert(conn);
             } catch (const Unsupported&) {
-                // already reported
+                continue;  // already reported
             }
             continue;
         }
