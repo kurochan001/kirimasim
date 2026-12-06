@@ -341,64 +341,6 @@ constexpr std::string_view kCell = "`timescale 1ns/1ns\n"
                                    "endmodule\n"
                                    "module top; reg r = 0, x = 0, y = 0; m u(r, x, y); endmodule\n";
 
-// The front's rows: the delays of section 3, the adjusted limits of
-// section 4, the delayed signal as the terminal, the skew check on the
-// originals, and the delays in the text form.
-TEST(TimingCheckDelays, FrontRowsCarryDelaysAndAdjustedLimits) {
-    const auto d = lowered(kCell);
-    ASSERT_EQ(d.timingChecks.size(), 3U);
-    const auto& hold = d.timingChecks[0];
-    EXPECT_EQ(hold.referenceDelay, 5U);
-    EXPECT_EQ(hold.dataDelay, 0U);
-    EXPECT_EQ(hold.limits[0], 1);
-    EXPECT_EQ(hold.limits[1], 4);
-    EXPECT_NE(hold.reference.terminal.slot, s::physicalSlot(d, hold.reference.declaration));
-    EXPECT_EQ(hold.data.terminal.slot, s::physicalSlot(d, hold.data.declaration));
-    const auto& skew = d.timingChecks[1];
-    EXPECT_EQ(skew.referenceDelay, 0U);
-    EXPECT_EQ(skew.reference.terminal.slot, s::physicalSlot(d, skew.reference.declaration));
-    const auto& width = d.timingChecks[2];
-    EXPECT_EQ(width.referenceDelay, 5U);
-    EXPECT_EQ(width.dataDelay, 5U);
-    EXPECT_EQ(width.limits[0], 7);
-    EXPECT_NE(s::toText(d).find("limits=(1,4) notifier="), std::string::npos);
-    EXPECT_NE(s::toText(d).find("delays=(5,0)"), std::string::npos);
-    // Without the option the rows are those of M3.
-    const auto off = lowered(kCell, false);
-    ASSERT_EQ(off.timingChecks.size(), 3U);
-    EXPECT_EQ(off.timingChecks[0].referenceDelay, 0U);
-    EXPECT_EQ(off.timingChecks[0].limits[0], 0);
-    EXPECT_EQ(off.timingChecks[0].limits[1], 9);
-}
-
-TEST(TimingCheckDelays, VerifierRefusesRowsWithoutTheirDelayedSignal) {
-    for (unsigned mode = 0; mode < 7; ++mode) {
-        SCOPED_TRACE(mode);
-        auto d = lowered(kCell);
-        ASSERT_EQ(d.timingChecks.size(), 3U);
-        auto& hold = d.timingChecks[0];
-        const auto storage = s::physicalSlot(d, hold.reference.declaration);
-        switch (mode) {
-            case 0:
-                break;  // as lowered: valid
-            // A delay with the original as the terminal.
-            case 1: hold.reference.terminal.slot = storage; break;
-            // A terminal that is a variable, not a delayed net.
-            case 2: hold.reference.terminal.slot = hold.notifier.slot; break;
-            // The skew checks read the originals.
-            case 3: d.timingChecks[1].reference.terminal = hold.reference.terminal; break;
-            // $width: one signal, one delay.
-            case 4: d.timingChecks[2].dataDelay = 4; break;
-            case 5: hold.dataDelay = std::numeric_limits<std::uint64_t>::max(); break;
-            // A delayed signal of another type than its original.
-            case 6: d.slots[hold.reference.terminal.slot.index()].type = s::u4(2); break;
-            default: FAIL();
-        }
-        const auto errors = s::verifyTimingChecks(d);
-        EXPECT_EQ(errors.empty(), mode == 0);
-    }
-}
-
 // P6 M7 (VPI_SPEC.md, "Module paths, timing checks and their delays"): with
 // reflection on, each row keeps its limits and terminals as written, before
 // O11 and O14 change them; without it, the rows are those of M4.
@@ -412,7 +354,6 @@ TEST(TimingCheckWritten, RowsKeepTheLimitsAndTerminalsAsWritten) {
         FAIL() << "the checks keep no limits and terminals as written";
     EXPECT_EQ(hold->limits[0], -4);
     EXPECT_EQ(hold->limits[1], 9);
-    EXPECT_EQ(d.timingChecks[0].limits[0], 1);
     EXPECT_EQ(hold->reference.declaration, d.timingChecks[0].reference.declaration);
     EXPECT_EQ(hold->data->declaration, d.timingChecks[0].data.declaration);
     EXPECT_EQ(hold->notifier->declaration, d.timingChecks[0].notifier.slot);
@@ -425,29 +366,6 @@ TEST(TimingCheckWritten, RowsKeepTheLimitsAndTerminalsAsWritten) {
     EXPECT_NE(s::toText(d).find(" written=(-4,9) written-reference="), std::string::npos);
     for (const auto& check : lowered(kCell, true, false).timingChecks)
         EXPECT_FALSE(check.written.has_value());
-}
-
-// P6 M7 step 4: the limits that O14 solved delayed signals for cannot be
-// written, so the front marks a combined check, and a check that reads a
-// delayed signal, when the option is on; never a skew check on the originals.
-TEST(TimingCheckWritten, ChecksWhoseDelaysWereSolvedAreMarked) {
-    const auto on = lowered(kCell, true, true);
-    ASSERT_EQ(on.timingChecks.size(), 3U);
-    const auto& hold = on.timingChecks[0].written;
-    const auto& skew = on.timingChecks[1].written;
-    const auto& width = on.timingChecks[2].written;
-    if (!hold || !skew || !width) FAIL() << "the checks keep nothing as written";
-    EXPECT_TRUE(hold->solved);
-    EXPECT_FALSE(skew->solved);
-    EXPECT_TRUE(width->solved);
-    EXPECT_NE(s::toText(on).find(" written-solved"), std::string::npos);
-    const auto off = lowered(kCell, false, true);
-    ASSERT_EQ(off.timingChecks.size(), 3U);
-    for (const auto& check : off.timingChecks) {
-        if (!check.written) FAIL() << "the checks keep nothing as written";
-        EXPECT_FALSE(check.written->solved);
-    }
-    EXPECT_EQ(s::toText(off).find("written-solved"), std::string::npos);
 }
 
 TEST(TimingCheckWritten, VerifierRefusesRowsThatDisagree) {

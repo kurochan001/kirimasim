@@ -25,8 +25,9 @@ and timing checks.
   takes the writes, and the generator checks that the writes change them.
   Then scaled reals and their rounding, each form that fails on a check,
   a negative start offset of $nochange, and, with
-  --negative-timing-checks=on, a write to a check whose delayed signals O14
-  solved, which fails, beside one on other signals, which does not.
+  --negative-timing-checks=on, writes to checks whose delayed signals O14
+  solved, which the kernel solves again (P6 M6 step 2b), beside one on
+  other signals.
 
 The expected lines come from the reference and from the rules of the
 proposal written here: the values spread to the twelve transitions as a
@@ -527,10 +528,10 @@ def check_errors_case():
 
 
 def check_solved_case():
-    """With --negative-timing-checks=on, O14 solves the delayed signals of
-    every $setuphold and $recrem for their limits as they are, also when the
-    delays are 0: a write to one, or to a check that reads a delayed signal,
-    fails; a check on other signals takes one."""
+    """With --negative-timing-checks=on, a write to a $setuphold or $recrem,
+    or to a check that reads a delayed signal, solves O14 again for the
+    instance (P6 M6 step 2b), as one to a check on other signals is taken:
+    each reads back as written."""
     source = ['`timescale 1ns/1ns', 'module top;', '  reg clk, d, e, f;', '  leaf u(clk, d, e, f);',
               'endmodule', 'module leaf(input clk, d, e, f);', '  reg n;', '  wire dclk, dd;',
               '  specify', '    $setuphold(posedge clk, d, -2, 5, n, , , dclk, dd);',
@@ -539,9 +540,8 @@ def check_solved_case():
     script = ['write 0 10 sim 0 2 1 1', 'write 0 11 sim 0 1 1', 'write 0 12 sim 0 1 4',
               'write 0 13 sim 0 2 3 4', 'tread 0 10 2', 'tread 0 11 1', 'tread 0 12 1',
               'tread 0 13 2']
-    expected = ['write 0 10: refused as solved', 'write 0 11: refused as solved',
-                'write 0 12: ok', 'write 0 13: refused as solved', 'tread 0 10: -2 5',
-                'tread 0 11: 3', 'tread 0 12: 4', 'tread 0 13: 1 2']
+    expected = ['write 0 10: ok', 'write 0 11: ok', 'write 0 12: ok', 'write 0 13: ok',
+                'tread 0 10: 1 1', 'tread 0 11: 1', 'tread 0 12: 4', 'tread 0 13: 3 4']
     return ('check_solved', '\n'.join(source) + '\n', script, expected,
             ['--negative-timing-checks=on'])
 

@@ -7,8 +7,8 @@ Approved 2026-12-06: docs/notes/p6-sdf-proposal.md sections 2 to 7, 9 and
 10, SYSTEM_TASKS.md 16, UNSPECIFIED_BEHAVIOR.md O17. Step 1 of section 14:
 the reader, the arguments of $sdf_annotate, scopes and cells, IOPATH, COND,
 CONDELSE, PATHPULSE and PATHPULSEPERCENT, ABSOLUTE and INCREMENT, selection
-and scaling, warnings and the log file. The first part of step 2: TIMINGCHECK
-for checks whose delayed signals O14 did not solve.
+and scaling, warnings and the log file. Step 2: TIMINGCHECK, also for checks
+whose delayed signals O14 solved, which the kernel solves again.
 
 The axes:
 - VALUES: the delay values of one IOPATH, by count (1, 2, 3, 4, 6, 7, 12),
@@ -852,24 +852,13 @@ def checks():
 
 
 def check_errors():
-    """With --negative-timing-checks=on, until step 2b solves O14 in the
-    kernel, an item that names a $setuphold or $recrem is an error at the
-    item; others annotate."""
-    source = ('`timescale 1ns/1ps\n' + CHECKS['text'] +
-              top([f'ct u{CHECKS["ports"]};'], '$sdf_annotate("t.sdf", , , "out.log")'))
+    """With --negative-timing-checks=on, an item that names a $setuphold or
+    $recrem annotates it, and the kernel solves O14 again for the instance
+    (P6 M6 step 2b); the limits here leave every delay 0."""
     clk = tport('clk', 'posedge')
     for name, item in (('setup', tcheck('SETUP', [tport('d'), clk], '2.5')),
                        ('recovery', tcheck('RECOVERY', [tport('rst', 'negedge'), clk], '2.5'))):
-        sdf = Sdf('t.sdf')
-        sdf.cells.append(sdf.cell('ct', 'u', [('TIMINGCHECK', [item])]))
-        (line, column), _ = sdf.cells[0][1][0]
-        error = ('unsupported: SDF limits of a timing check whose delayed signals '
-                 '--negative-timing-checks=on solved (not implemented yet)')
-        yield {'name': 'error_check_solved_' + name, 'source': source,
-               'sdf': {'t.sdf': sdf.text()}, 'args': ['--negative-timing-checks=on'],
-               'expected_exit': 2, 'expected_stdout': [],
-               'expected_stderr': [f't.sdf:{line}:{column}: error: {error} [top @ 0ps]'],
-               'log': None, 'expected_log': None}
+        yield check_case('check_solved_' + name, [item], args=['--negative-timing-checks=on'])
     yield check_case('check_unsolved_with_negative_checks', [tcheck('WIDTH', [clk], '2.5')],
                      args=['--negative-timing-checks=on'])
 
