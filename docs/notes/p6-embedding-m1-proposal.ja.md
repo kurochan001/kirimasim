@@ -2,7 +2,7 @@
 
 [English](p6-embedding-m1-proposal.md) · 英語版が正本です。この日本語版は英語版に従い、両者が異なるときは英語版が優先します。
 
-日付：2026-12-06。基準 `03e6ddc1`。状態：**提案、未承認。** [埋め込みの計画](p6-embedding-plan.ja.md)の M1 では、承認済みの [LIB_EXPORT_SPEC](../spec/LIB_EXPORT_SPEC.ja.md) と RUNTIME_ABI 7（[M0](p6-embedding-m0.ja.md)）に従い、単独で動くライブラリを作ります。その実装には、新しいライブラリ、埋め込んだモデルのタイムスロットをカーネルが実行する方法の変更、ライブラリの作り方の選択が要ります。このノートはそれらを提案します。人が承認するまで何も変えません。
+日付：2026-12-06。基準 `03e6ddc1`。状態：**2026-12-06 に 4 項目ともおすすめどおり承認。** [埋め込みの計画](p6-embedding-plan.ja.md)の M1 では、承認済みの [LIB_EXPORT_SPEC](../spec/LIB_EXPORT_SPEC.ja.md) と RUNTIME_ABI 7（[M0](p6-embedding-m0.ja.md)）に従い、単独で動くライブラリを作ります。その実装には、新しいライブラリ、埋め込んだモデルのタイムスロットをカーネルが実行する方法の変更、ライブラリの作り方の選択が要ります。このノートはそれらを提案します。承認され、同じ日に CLAUDE.md、SCHEDULER_SPEC、LIB_EXPORT_SPEC に入れました。
 
 ## コードから分かること
 

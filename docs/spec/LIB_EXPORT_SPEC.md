@@ -20,6 +20,7 @@ In this document, H is the host simulator, W an instance of the wrapper, M the m
 - `kirimasim lib-create` compiles one top module and its hierarchy into a library: a wrapper module, a header and two libraries (CLI.md 1).
 - The library holds the kernel, the VM, the SIR loader and verifier, the verified design of the top, and, with `--tier=native`, its generated bodies. It is a direct run of the same SIR on the same kernel: the wrapper and the C entries move values and calls across the boundary and decide nothing that a direct run does not (CLAUDE.md, "Decide meaning in one place").
 - It holds no introspection model (P8 preparation 6a, approved on 2026-12-06). 6b comes with M4.
+- It holds no constraint solver: `randomize()` beyond the VM's own bound fails at run time, as in a build with `-DKIRIMASIM_WITH_Z3=OFF` ([M1 proposal](../notes/p6-embedding-m1-proposal.md) proposal 3, approved on 2026-12-06).
 
 ## 2. Which designs are accepted
 

@@ -23,6 +23,7 @@ Dependencies go only in the directions of the table below. Do not add to `target
 | `solver_adapter` | The replaceable port for constraint solvers | `sir`, the external solver adopted | An interface that names no solver, built in every configuration, which the VM sees; Z3 behind it by default (`-DKIRIMASIM_WITH_Z3=OFF` disables it) |
 | `fiber_backend` | Fibers that stop and resume time-consuming DPI-C tasks | Only the library adopted | Made in P5 |
 | `valsem` | Reference implementation of value semantics (slow but plainly correct) | Nothing | Value instructions, edges, net resolution with strengths, UDP tables, integral-container cell model |
+| `embed` | The library that `lib-create` makes: its C entries over the model, and their generator | `sir`, `kernel`, `vm` | Made in P6 (embedding M1, approved 2026-12-06) |
 | `driver` | The executable `kirimasim` | Everything | Compile and run, `parse`, `--version`, and the options of CLI.md 2 implemented so far (`--dump-sir`, `--stats=json`, the run limits and others) |
 
 - `kernel` is linked together with the user's design, so it must not depend on slang or LLVM.
