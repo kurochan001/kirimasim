@@ -15,6 +15,7 @@ Date: 2026-12-06. This note records the implementation of the [approved M1 propo
 | 2c. `kirimasim lib-create` | `27bfd9da` | The driver compiles the design as a direct run does, keeping the top's ports, runs the checks of 2b, and writes `<name>.h`, the shared library and `lib<name>.a` from the generated entries and kirimasim's archives, with `--state`, `--seed` and `--lib-name`. Only the five entries are visible |
 | 2d. The binding and `--tier=native` | The commit that adds this row | A library holds, beside its design, what a direct run gives its VM: the island members of the analysis, the limits of a direct run without options and, with `--tier=native`, the facts of the generated modules, which are compiled as a direct run compiles them and linked into the library. The core reads them back, and `vm` attaches and binds the modules in the one place that a direct run uses too |
 | 3. The exit test | `a89537db` | A C host loads the libraries of two designs with `dlopen` and `RTLD_LOCAL`, each with its own copy of kirimasim, drives two instances of one and one of the other, and prints what a direct run of the same stimulus prints, with libraries of either tier; two instances run on two threads at once. It runs in every build of CI, so under ThreadSanitizer and AddressSanitizer too |
+| 4. The record | The commit that adds `embed_measure.py` | On macOS (2026-12-07): the size of the libraries, the time of `lib-create` and of `km_<name>_create`, and the cost of a call. The Linux part, with the fixed 25 before and after, needs the maintainer's Linux machine and is not made |
 
 ## Step 1a: the core over the split time slot
 
@@ -88,6 +89,38 @@ Rule 8 asks that M's hierarchical names begin with W's name in place of the top'
 ### Tests
 
 `cli/scope_names` checks that every way the front writes a scope, and `%m` in several places with an escaped name holding `%`, prints the same through `--dump-sir=1` and `--load-sir` on both tiers, and that SIR whose scopes are texts loads and prints the same. `tests/unit/sir_rename_test.cpp` (5 tests) checks each table, what is left as it is (a package with the top's name and what is declared in it, `$unit`, a name that only begins with the top's characters, the user's texts), the top's own name as root, and the errors. `embed/names` makes one library of a design that prints its names in every place (initial, always, task, function, named block, fork branch, generate block, a method of a class declared in the module, a child instance) by every way (`%m` in `$display`, in `$sformatf` and in a format given at run time, a severity task, `$stacktrace`, a `unique case` violation, `$urandom`, and a run-time error that ends M), on both tiers, creates it with three roots (two levels, four through generate blocks, and an escaped name holding `%`), and compares its lines with direct runs of testbenches that have the design there.
+
+## Step 4: the record on macOS
+
+`tools/embed_measure.py` made the record [embed-m1-macos.json](../measurements/2026-12-07/embed-m1-macos.json), as proposal 4 says, for the two designs of the exit test.
+
+- **The machine.** An Apple M5 Max (18 cores, 128 GiB) on macOS 27.2.1; the load average was 2.4 before and 2.45 after.
+- **The build.** kirimasim 0.6.0 at 11984850 in the release configuration, with Apple clang 21.0.0.
+- **The runs.** Every time is the median of 5 runs. A run of `km_<name>_create` is the mean of 200 creations, each followed by its destruction. A run of calls is the mean over 200,000 times of the host.
+
+| Design | Tier | Shared library | Static library | `lib-create` | `km_<name>_create` |
+| --- | --- | ---: | ---: | ---: | ---: |
+| counter | VM | 4,531,024 B | 5,284,040 B | 0.10 s | 39 µs |
+| mix | VM | 4,530,992 B | 5,283,648 B | 0.10 s | 36 µs |
+| counter | native | 4,531,712 B | 5,287,152 B | 0.34 s | 38 µs |
+| mix | native | 4,530,992 B | 5,283,648 B | 0.10 s | 27 µs |
+
+The cost of a call is measured on the counter. At each time the host makes 1, 2 or 4 calls; the first moves the clock, and each call drives a new value, so that each call settles a change.
+
+| Calls at one time | VM inside | Native inside |
+| ---: | ---: | ---: |
+| 1 | 172 ns | 163 ns |
+| 2 | 129 ns | 120 ns |
+| 4 | 105 ns | 104 ns |
+
+### Readings
+
+- **The size is kirimasim's.** A library is about 4.5 MB shared and 5.3 MB static, almost all of it the kernel, the VM and the loader; the counter's generated code adds 688 bytes. The library of Ibex in M4 is 8.0 MB with the VM inside and 8.9 MB with native code.
+- **`mix` on the native tier is its VM library.** The two shared libraries are the same bytes: the generator does not take `mix`'s ports of 65 and 128 bits, so its processes stay on the VM, as step 3 says.
+- **Creation** takes 27 to 39 µs, including reading and verifying the saved design.
+- **A call** costs 104 to 172 ns, and less when a time holds more calls: the cost of the time itself is shared. The two tiers are within 10 ns, as the counter's own code is small beside the entry and the time slot.
+- **Against M4's record.** Ibex inside kirimasim as the host took about 7 µs more a cycle than its direct run, and inside Verilator about the same time as its direct run. A few calls a cycle at these costs explain well under 1 µs, so most of that time is spent outside the model's calls. Where is not confirmed.
+- **The checks.** For each number of calls, the outputs that the host sums are the same on both tiers and in every run.
 
 ## Not confirmed
 

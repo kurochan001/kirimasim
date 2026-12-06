@@ -1,0 +1,95 @@
+{
+  "machine": {
+    "os": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "cores": 18,
+    "load_average": [
+      2.4,
+      1.76,
+      1.49
+    ],
+    "cpu": "Apple M5 Max",
+    "memory_gib": 128,
+    "load_average_after": [
+      2.45,
+      1.78,
+      1.5
+    ]
+  },
+  "cc": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+  "kirimasim": "kirimasim 0.6.0 (commit 119848505544), built with AppleClang 21.0.0.21000401",
+  "runs": 5,
+  "creates": 200,
+  "steps": 200000,
+  "libraries": [
+    {
+      "design": "counter",
+      "tier": "vm",
+      "shared_bytes": 4531024,
+      "static_bytes": 5284040,
+      "lib_create_seconds": 0.10208033400704153,
+      "create_seconds": 3.8595e-05
+    },
+    {
+      "design": "mix",
+      "tier": "vm",
+      "shared_bytes": 4530992,
+      "static_bytes": 5283648,
+      "lib_create_seconds": 0.09935258398763835,
+      "create_seconds": 3.5845e-05
+    },
+    {
+      "design": "counter",
+      "tier": "native",
+      "shared_bytes": 4531712,
+      "static_bytes": 5287152,
+      "lib_create_seconds": 0.34017412501270883,
+      "create_seconds": 3.8065e-05
+    },
+    {
+      "design": "mix",
+      "tier": "native",
+      "shared_bytes": 4530992,
+      "static_bytes": 5283648,
+      "lib_create_seconds": 0.10498433298198506,
+      "create_seconds": 2.715e-05
+    }
+  ],
+  "calls": [
+    {
+      "tier": "vm",
+      "calls_per_time": 1,
+      "seconds_per_call": 1.722e-07,
+      "check": "25580495"
+    },
+    {
+      "tier": "vm",
+      "calls_per_time": 2,
+      "seconds_per_call": 1.29395e-07,
+      "check": "25600100"
+    },
+    {
+      "tier": "vm",
+      "calls_per_time": 4,
+      "seconds_per_call": 1.05049e-07,
+      "check": "25459984"
+    },
+    {
+      "tier": "native",
+      "calls_per_time": 1,
+      "seconds_per_call": 1.62835e-07,
+      "check": "25580495"
+    },
+    {
+      "tier": "native",
+      "calls_per_time": 2,
+      "seconds_per_call": 1.20325e-07,
+      "check": "25600100"
+    },
+    {
+      "tier": "native",
+      "calls_per_time": 4,
+      "seconds_per_call": 1.0353e-07,
+      "check": "25459984"
+    }
+  ]
+}
