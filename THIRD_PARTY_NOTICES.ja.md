@@ -69,7 +69,7 @@ GitHubの複合ライセンス表示から推測せず、固定commitの公式 `
 
 | 部品 | 版 | ライセンス | 著作権 | 取得元 |
 | --- | --- | --- | --- | --- |
-| libffi | 3.8.2（リリースのアーカイブ、SHA-256 `a699fda2b090c4b46cb79cf60c4dacfce480eb05742c0de66acf3af174a47f92`） | MIT | Copyright (c) 1996-2026 Anthony Green, Red Hat, Inc and others | https://github.com/libffi/libffi |
+| libffi | 3.8.2（リリースのアーカイブ、SHA-256 `a699fda2b090c4b46cb79cf60c4dacfce480eb05742c0de66acf3af174a47f92`） | libffi の[ライセンス](#libffi) | Copyright (c) 1996-2026 Anthony Green, Red Hat, Inc and others | https://github.com/libffi/libffi |
 
 ## テストだけで使うもの
 

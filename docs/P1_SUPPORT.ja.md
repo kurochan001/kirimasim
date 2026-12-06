@@ -98,7 +98,7 @@ automatic scalar/固定配列 event の既定値、task/fork の保持範囲、�
 | 構成とモジュールの時間処理 | ソース内のconfigによるトップ選択と束縛、specparam、[最初のスカラーspecify module path範囲](notes/specify-execution.ja.md)。辺の資格、12遷移の遅延、force中の継続、[単純な条件付き・既定パス](notes/specify-state-execution.ja.md)を含む | ライブラリ対応表、受動接続のpath、SDFは未対応。vector・条件付きエッジ依存のpath、pulse control、timing checkは P6 で動く（[計画](notes/p6-timing-plan.ja.md)） |
 | 整数値 | 任意の幅の 2 値・4 値、符号付き・符号なしの演算、X/Z の伝播と変換 | 実際にはメモリと実行量の制約を受ける |
 | その他の単一値 | `real`、`shortreal`、`realtime`、`string`、名前付きイベント、スカラー DPI-C import で受け渡す `chandle` と null | DPI-C の import、export、import タスクは P5 で動く（[リファレンス](REFERENCE_MANUAL.ja.md#dpi-scalar-imports)）。後回しにした形は [P5 の終了記録](notes/p5-exit.ja.md#left-for-later)にある |
-| 複合型 | packed/unpacked 構造体、packed 共用体、固定長の unpacked 配列、多次元配列、static と automatic な構造体配列、unpacked 配列のパラメータ。固定長配列のスライス（`a[l:r]`、`a[b+:w]`、`a[b-:w]`）の読み書き、比較、input/output/inout への受け渡し | 動的配列・キューは下記の範囲に対応。連想配列は 0.4.1 から動く（[変更履歴](../CHANGELOG.ja.md)）。unpacked 共用体は未対応。スライスは `ref` の実引数、配列のメソッド、ストリーミングには使えない |
+| 複合型 | packed/unpacked 構造体、packed 共用体、固定長の unpacked 配列、多次元配列、static と automatic な構造体配列、unpacked 配列のパラメータ。固定長配列のスライス（`a[l:r]`、`a[b+:w]`、`a[b-:w]`）の読み書き、比較、input/output/inout への受け渡し | 動的配列・キューは下記の範囲に対応。連想配列は動く（[SIR_SPEC](spec/SIR_SPEC.ja.md)、[変更履歴](../CHANGELOG.ja.md)）。unpacked 共用体は未対応。スライスは `ref` の実引数、配列のメソッド、ストリーミングには使えない |
 | 列挙型 | 列挙値と `first`、`last`、`num`、`name`、`next`、`prev` | 実行時の `next(n)` / `prev(n)` の移動数は 32 ビット符号なしに変換する。使用例を参照 |
 | 式 | 算術、ビット、論理、リダクション、比較、シフト、三項式、連結、反復、キャスト、`inside`、ワイルドカード等価、代入演算子、増減、代入パターン | `matches` によるパターン付きの `if` と三項式は未対応 |
 | 選択 | packedのビット・部分範囲・indexed-part選択、packedの次元、固定unpacked配列の添字、構造体メンバー。静的な親範囲内の実行時の書き込み・複合読み取り（NBA・遅延付きNBAを含む） | 親の位置も実行時に変わる入れ子、親の定数範囲自体が格納先をはみ出す実行時の子選択は未対応 |

@@ -73,5 +73,5 @@
   <path d="M24 551h632" stroke="#dce4e4"/>
   <rect x="24" y="567" width="632" height="60" rx="6" fill="#e5f4ef"/>
   <text x="37" y="592" class="name active">IHP sg13g2: 30,400 output lines equal to Icarus 13.0</text>
-  <text x="37" y="614" class="status">84 cells on the VM and native. All path delays are 0; not a repository test.</text>
+  <text x="37" y="614" class="status">84 cells (76 with outputs), VM and native; all path delays 0; not a repository test.</text>
 </svg>

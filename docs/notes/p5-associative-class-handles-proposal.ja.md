@@ -6,7 +6,7 @@
 
 ## なぜ
 
-UVM の最初の障害 `uvm_object m_extensions[uvm_object_wrapper]`（`uvm_policy.svh:51`）は、クラスのハンドルを添字とし、クラスのハンドルを要素とする、クラスのプロパティです。代表の組が届く 62 の連想配列（[記録](../measurements/2026-12-02/uvm-unsupported-places.json)）のうち、41 は `string`、`int`、`int unsigned` 以外のキーを持ち（そのうち 34 はクラスのハンドル）、26 はクラス型など整数でも文字列でもない要素を持ち、そのほとんどがクラスのプロパティです。第 1 段の後、クラスのプロパティが持つ連想配列は、値を読むだけの操作（`num`、`exists`、`first`〜`prev`、`foreach`、要素の読み出し）はできます。要素への書き込みと `delete` はできません。これらは、コンテナを持つ場所への参照を通してコンテナを変えますが、kirimasim はクラスのプロパティへの参照を作らないからです（「reference to a class property」「whole class array property」）。オブジェクトが持つキューや動的配列（`o.q.push_back(x)`、`o.d[i] = v`）も同じで、UVM はこれを至るところで使います。
+UVM の最初の障害 `uvm_object m_extensions[uvm_object_wrapper]`（`uvm_policy.svh:51`）は、クラスのハンドルを添字とし、クラスのハンドルを要素とする、クラスのプロパティです。代表の組が届く 62 の連想配列（[記録](../measurements/2026-12-02/uvm-unsupported-places.json)）のうち、41 は `string`、`int`、`int unsigned` 以外のキーを持ち、26 はクラス型など整数でも文字列でもない要素を持ち、そのほとんどがクラスのプロパティです。第 1 段の後、クラスのプロパティが持つ連想配列は、値を読むだけの操作（`num`、`exists`、`first`〜`prev`、`foreach`、要素の読み出し）はできます。要素への書き込みと `delete` はできません。これらは、コンテナを持つ場所への参照を通してコンテナを変えますが、kirimasim はクラスのプロパティへの参照を作らないからです（「reference to a class property」「whole class array property」）。オブジェクトが持つキューや動的配列（`o.q.push_back(x)`、`o.d[i] = v`）も同じで、UVM はこれを至るところで使います。
 
 ## 今あるもの
 

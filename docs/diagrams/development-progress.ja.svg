@@ -73,5 +73,5 @@
   <path d="M24 551h632" stroke="#dce4e4"/>
   <rect x="24" y="567" width="632" height="60" rx="6" fill="#e5f4ef"/>
   <text x="37" y="592" class="name active">IHP sg13g2：出力の 30,400 行が Icarus 13.0 と一致</text>
-  <text x="37" y="614" class="status">84 セル、VM・native の両方式。パス遅延はすべて 0。リポジトリのテストではない。</text>
+  <text x="37" y="614" class="status">84 セル（出力あり 76）、VM・native。パス遅延はすべて 0。リポジトリ外の試験。</text>
 </svg>
