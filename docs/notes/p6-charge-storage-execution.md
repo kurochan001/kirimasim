@@ -119,7 +119,7 @@ What changed:
 
 ### The end of M5
 
-With step 5, the five steps of the proposal are done. The plan's exit criterion for M5 holds: the matrices pass on both tiers (`cli/charge`, `cli/net_join`, the network cases of `cli/specify_p6`), VALUE_SEMANTICS.md 5.7 and UNSPECIFIED_BEHAVIOR.md E7, N7 and O16 are amended and in force. Whether M5 is complete is for the maintainer to judge.
+With step 5, the five steps of the proposal are done. The plan's exit criterion for M5 holds: the matrices pass on both tiers (`cli/charge`, `cli/net_join`, the network cases of `cli/specify_p6`), VALUE_SEMANTICS.md 5.7 and UNSPECIFIED_BEHAVIOR.md E7, N7 and O16 are amended and in force. The maintainer judged M5 complete on 2026-12-06.
 
 ## Other simulators
 

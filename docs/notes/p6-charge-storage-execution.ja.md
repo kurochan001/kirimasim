@@ -122,7 +122,7 @@
 
 ### M5 の終わり
 
-段階 5 で、提案の 5 つの段階を終えました。計画の M5 の終わりの基準は満たしています。行列は両方の実行層で通り（`cli/charge`、`cli/net_join`、`cli/specify_p6` のネットワークのケース）、VALUE_SEMANTICS.md の 5.7 節と、UNSPECIFIED_BEHAVIOR.md の E7、N7、O16 は改訂されて効力を持っています。M5 を完了とするかは、保守者が判断します。
+段階 5 で、提案の 5 つの段階を終えました。計画の M5 の終わりの基準は満たしています。行列は両方の実行層で通り（`cli/charge`、`cli/net_join`、`cli/specify_p6` のネットワークのケース）、VALUE_SEMANTICS.md の 5.7 節と、UNSPECIFIED_BEHAVIOR.md の E7、N7、O16 は改訂されて効力を持っています。保守者は 2026-12-06 に M5 を完了と判定しました。
 
 ## ほかのシミュレータ
 
