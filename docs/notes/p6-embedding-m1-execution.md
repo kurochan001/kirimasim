@@ -2,13 +2,14 @@
 
 [日本語](p6-embedding-m1-execution.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-06. This note records the implementation of the [approved M1 proposal](p6-embedding-m1-proposal.md) of the [embedding plan](p6-embedding-plan.md), step by step (proposal 4). Embedding moved from P6 to P7 the same day, when the maintainer judged P6 complete; the notes keep their P6 names. Step 1 is split in two: 1a, the core, is done; 1b, the names of rule 8, waits, for the reason in "Step 1b". Step 2 is done in four parts: 2a to 2c with `--tier=vm`, and 2d, the native tier inside a library; step 3, the exit test, runs on both tiers.
+Date: 2026-12-06. This note records the implementation of the [approved M1 proposal](p6-embedding-m1-proposal.md) of the [embedding plan](p6-embedding-plan.md), step by step (proposal 4). Embedding moved from P6 to P7 the same day, when the maintainer judged P6 complete; the notes keep their P6 names. Step 1 is split in two, both done: 1a, the core, and 1b, the names of rule 8, which needed a design of its own ("Step 1b"). Step 2 is done in four parts: 2a to 2c with `--tier=vm`, and 2d, the native tier inside a library; step 3, the exit test, runs on both tiers.
 
 ## What runs
 
 | Step | Commits | What runs |
 | --- | --- | --- |
 | 1a. The core over the split time slot | The commit of this note | The kernel runs a time slot in three parts, which a direct run calls in a row. The core `embed::Instance` loads a saved design (SIR text format 1), drives the inputs that changed, settles the time slot at the host's time, and returns the outputs that changed in the two groups of rule 4. It holds the Postponed region until the host's time passes, and returns the ends of the model as its state. C++ tests compare it with direct runs. There are no C entries and no `lib-create` yet |
+| 1b. The names of rule 8 | `9a32ea64`, `f4a4af3d` and the commit that adds this row | The front writes every scope it gives an operand, and each `%m` of a constant format, as a `name` operand (SIR_SPEC 5.14). At creation the core gives the design's names W's hierarchical name as their root, in one place (`sir::renameRoot`), and verifies the design again, so that every message, `%m`, `$stacktrace` and `$urandom` seed of M reads as in a direct run with the top at W's place |
 | 2a. The C entries and their generator | `4e07cca6` | The internal entries `kirima_embed_*` (`src/embed/include/kirimasim/embed/entry_abi.h`) convert the DPI-C forms of the ports to the kernel's values and back, and check at creation that the generated entries' shapes are the design's ports. The generator writes the C source of the entries `km_<name>_*` of LIB_EXPORT_SPEC 5, holding the saved design, and the header |
 | 2b. The checks of LIB_EXPORT_SPEC 2 | `03e81446` | `embed::designRefusals` and `embed::portShapes` refuse, each at its position, what a library cannot hold, read from the SIR; the front gives the facts of the top's ports. After each call the core checks that M has no event at a later time |
 | 2c. `kirimasim lib-create` | `27bfd9da` | The driver compiles the design as a direct run does, keeping the top's ports, runs the checks of 2b, and writes `<name>.h`, the shared library and `lib<name>.a` from the generated entries and kirimasim's archives, with `--state`, `--seed` and `--lib-name`. Only the five entries are visible |
@@ -69,9 +70,24 @@ Date: 2026-12-06. This note records the implementation of the [approved M1 propo
 - **Both tiers:** the test makes the libraries with `--tier=vm` and with `--tier=native` and compares each with the direct run. With `--tier=native` the counter's processes run generated code; `mix`'s ports of 65 and 128 bits are beyond what the generator takes, so its processes stay on the VM, as in a direct run.
 - **Not yet covered:** Linux, where the test runs in CI.
 
-## Step 1b: names (rule 8), waiting
+## Step 1b: names (rule 8)
 
-Rule 8 asks that M's hierarchical names begin with W's name in place of the top's name. The proposal (proposal 2) put this in the kernel's formatting of `%m` and of the scope of messages. Reading the code for step 1 showed that `%m` never reaches the kernel in a constant format: the front writes the hierarchical name of the calling scope into the format text when it lowers the call (`withScope` in `src/front/lower_expr_helpers.h`), so `$display("%m")` in `top.u` is the text `"top.u"` in SIR. A rename at run time cannot tell that text from the user's own text. Step 1b therefore needs the front to leave `%m` for the kernel in a design that `lib-create` saves, and the kernel to give one name to the root in every place where M prints a hierarchical name (`%m`, the scope of severity tasks and of run-time messages, timing violations, `$stacktrace`, waveforms). Its design is written with step 1b, with the amendment of SIR_SPEC it needs.
+Rule 8 asks that M's hierarchical names begin with W's name in place of the top's name. The proposal (proposal 2) put this in the kernel's formatting of `%m` and of the scope of messages. Reading the code showed that `%m` never reached the kernel in a constant format: the front wrote the calling scope's name into the format text (`withScope`), where a rename at run time cannot tell it from the user's own text, and the names reach output by about 18 groups of sites, and `$urandom` seeds too. The [design of step 1b](p6-embedding-m1-names.md), approved on 2026-12-06, replaces that part of the proposal.
+
+### Where the rules live
+
+- **Names in SIR** (SIR_SPEC 5.14): `Lowerer::scopeOperand` gives the calling scope as a `name` operand, or as a text in a package or in `$unit`, whose bare name can be the top's; `lowerFormatArgs` writes each `%m` of a constant format as `%s` with that operand among the values (`takeNames`), and `$printtimescale` does the same. The VM prints a name as its text (`formatValue`). Where a scope stands, the verifier takes a name or a text, so SIR saved before loads and runs as before.
+- **The root** (rule 8): `sir::renameRoot` renames, in the top's subtree, the names of slots, the name table, instances, processes, subroutines and gates, the paths of the dump table, the DPI-C scopes of subroutines of instances, foreign objects and every `name` operand; `sir::renamed` is the rule for one name, which the core uses for the paths of the ports. `embed::Instance::create` calls it with the scope that `<p>_create` is given and verifies the renamed design again; a null or empty scope keeps the names.
+
+### Readings
+
+- **Types keep the top's name.** `$typename` of a type declared in the design and the name of a class in a message about its constraints are texts that the front fixes from the types; they read as in a direct run of the top alone. Changing them needs type names built at run time.
+- **Waveforms keep their scopes' own names.** A waveform that M writes has the top's own name at its root, as the dump table gives the names that a VCD writes; the paths of the dump table are renamed.
+- **The cost** is one more verification of the design at each creation, when the scope differs from the top's name.
+
+### Tests
+
+`cli/scope_names` checks that every way the front writes a scope, and `%m` in several places with an escaped name holding `%`, prints the same through `--dump-sir=1` and `--load-sir` on both tiers, and that SIR whose scopes are texts loads and prints the same. `tests/unit/sir_rename_test.cpp` (5 tests) checks each table, what is left as it is (a package with the top's name and what is declared in it, `$unit`, a name that only begins with the top's characters, the user's texts), the top's own name as root, and the errors. `embed/names` makes one library of a design that prints its names in every place (initial, always, task, function, named block, fork branch, generate block, a method of a class declared in the module, a child instance) by every way (`%m` in `$display`, in `$sformatf` and in a format given at run time, a severity task, `$stacktrace`, a `unique case` violation, `$urandom`, and a run-time error that ends M), on both tiers, creates it with three roots (two levels, four through generate blocks, and an escaped name holding `%`), and compares its lines with direct runs of testbenches that have the design there.
 
 ## Not confirmed
 

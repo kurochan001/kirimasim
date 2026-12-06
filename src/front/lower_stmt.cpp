@@ -1346,8 +1346,7 @@ void Lowerer::reportViolations(const std::vector<Val>& matches, ast::UniquePrior
                   sl);
         setBlock(rep);
         emitVoid(Op::ReportDefer,
-                 {Operand::str(construct), Operand::str(content), Operand::name(b_.scope), site.op},
-                 sl);
+                 {Operand::str(construct), Operand::str(content), scopeOperand(), site.op}, sl);
         jump(next, sl);
         setBlock(next);
     };
@@ -1541,8 +1540,14 @@ void Lowerer::associateOutermostScope(const ast::Statement& s) {
 }
 
 std::vector<sir::Operand> Lowerer::defaultFailure() const {
-    return {sir::Operand::str("$error"), sir::Operand::name(b_.scope),
-            sir::Operand::str("Assertion failed")};
+    return {sir::Operand::str("$error"), scopeOperand(), sir::Operand::str("Assertion failed")};
+}
+
+sir::Operand Lowerer::scopeOperand() const {
+    const auto kind = design_.instances[instance_.index()].kind;
+    if (kind == sir::InstanceKind::Package || kind == sir::InstanceKind::Unit)
+        return sir::Operand::str(b_.scope);
+    return sir::Operand::name(b_.scope);
 }
 
 void Lowerer::deferAction(const ast::Statement* action, bool final, slang::SourceLocation sl,

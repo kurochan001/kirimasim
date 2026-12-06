@@ -55,13 +55,17 @@ struct Options {
     /// the binding names; null when there is none.
     kirima_module_query_fn regular = nullptr;
     kirima_module_query_fn known = nullptr;
+    /// W's hierarchical name (rule 1), the root of M's names in place of the
+    /// top's (rule 8); empty keeps the top's names.
+    std::string_view scope;
 };
 
 class Instance {
 public:
-    /// Loads the saved design (SIR text format 1), verifies it and makes M
-    /// at time 0 (rule 1). `ports` names the inputs and the outputs in the
-    /// order of the calls. Null, with `error` set, when the text does not
+    /// Loads the saved design (SIR text format 1), verifies it, gives its
+    /// names the root `options.scope` (rule 8) and makes M at time 0 (rule
+    /// 1). `ports` names the inputs and the outputs, by their paths under
+    /// the top, in the order of the calls. Null, with `error` set, when the text does not
     /// verify or a port is not an integral variable or net of the design
     /// that M can drive or read.
     static std::unique_ptr<Instance> create(std::string_view sir, std::span<const Port> ports,

@@ -104,7 +104,6 @@ extern "C" void* kirima_embed_create(const unsigned char* sir, size_t size, cons
                                      const char* const* names, const uint32_t* widths,
                                      const uint8_t* flags, const char* scope, uint64_t seed,
                                      uint32_t options, FILE* out, FILE* err) {
-    (void)scope;  // The root of the names (rule 8) comes with M1 step 1b.
     try {
         auto entry = std::make_unique<Entry>();
         entry->err = err;
@@ -124,7 +123,8 @@ extern "C" void* kirima_embed_create(const unsigned char* sir, size_t size, cons
              .twoState = (options & KIRIMA_EMBED_TWO_STATE) != 0,
              .binding = std::string_view(binding == nullptr ? "" : binding, binding_size),
              .regular = regular,
-             .known = known},
+             .known = known,
+             .scope = scope == nullptr ? std::string_view() : std::string_view(scope)},
             error);
         if (!entry->instance) {
             std::fprintf(err, "kirimasim: cannot make the embedded model: %s\n", error.c_str());

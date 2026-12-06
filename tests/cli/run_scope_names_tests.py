@@ -49,6 +49,12 @@ endmodule
 # %m and $printtimescale, whose names stand among the values of a format.
 FORMATS = r"""
 `timescale 1ns / 1ps
+package pk;
+  function automatic string where();
+    $info("package info");
+    return $sformatf("%m");
+  endfunction
+endpackage
 module leaf;
   function automatic string where();
     return $sformatf("[%m] %%m %d [%M]", 4);
@@ -56,6 +62,7 @@ module leaf;
   initial begin : named
     $display("%m: %s", where());
     $write("%m %0d %m\n", 2);
+    $display("package %s", pk::where());
     $printtimescale;
   end
 endmodule
@@ -119,6 +126,7 @@ def main():
             assert f"{path}.named 2 {path}.named" in lines, (path, out)
             assert f"Time scale of ({path}) is 1ns / 1ps" in lines, (path, out)
         assert re.search(r"^Time scale of \(top\.u\) is", out, re.M)
+        assert lines.count("package pk::where") == 3, out
     print("scope names: ok")
 
 

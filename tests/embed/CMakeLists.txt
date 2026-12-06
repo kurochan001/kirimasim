@@ -11,3 +11,13 @@ add_test(NAME embed/exit
         --include ${PROJECT_SOURCE_DIR}/src/kernel/include
         "--flags=${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${embed_build_type}}")
 set_tests_properties(embed/exit PROPERTIES LABELS Cli TIMEOUT 600)
+
+# The names of a library under several roots, compared with direct runs
+# that have the design there (LIB_EXPORT_SPEC.md 4, rule 8).
+add_test(NAME embed/names
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_names_test.py
+        --kirimasim $<TARGET_FILE:kirimasim>
+        --cc ${CMAKE_C_COMPILER}
+        --include ${PROJECT_SOURCE_DIR}/src/kernel/include
+        "--flags=${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${embed_build_type}}")
+set_tests_properties(embed/names PROPERTIES LABELS Cli TIMEOUT 600)

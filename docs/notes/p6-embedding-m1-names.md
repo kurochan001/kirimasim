@@ -2,7 +2,7 @@
 
 [日本語](p6-embedding-m1-names.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-06. Status: proposed; approved the same day under the maintainer's standing approval of the recommended options, recorded with the commit that adds this note. This note replaces the part of [M1 proposal 2](p6-embedding-m1-proposal.md) that put the root of the names in the kernel's formatting of `%m`, which the code does not allow ([execution record](p6-embedding-m1-execution.md), "Step 1b").
+Date: 2026-12-06. Status: approved the same day under the maintainer's standing approval of the recommended options, and implemented ([execution record](p6-embedding-m1-execution.md), step 1b). This note replaces the part of [M1 proposal 2](p6-embedding-m1-proposal.md) that put the root of the names in the kernel's formatting of `%m`, which the code does not allow ([execution record](p6-embedding-m1-execution.md), "Step 1b").
 
 ## What the code shows
 
@@ -16,7 +16,7 @@ No one function prints all names.
 
 ## Proposal 1: rename the root in the design, at creation, in one place
 
-`sir::renameRoot(design, top, root)` rewrites every hierarchical name of the top's subtree that the design holds, before the model is made from it: the fields of route 1 and the operands of proposal 2. A name is in the subtree when it is the top's path or begins with it followed by `.`; the rows of packages and compilation units, whose names are not paths, are left as they are. The core calls it at `<p>_create` with the scope it is given (rule 1), and binds the ports by their renamed names. A null or empty scope keeps the names.
+`sir::renameRoot(design, root)` finds the top (`sir::topPath`) and rewrites every hierarchical name of the top's subtree that the design holds, before the model is made from it: the fields of route 1 and the operands of proposal 2. A name is in the subtree when it is the top's path or begins with it followed by `.`; the rows of packages and compilation units, whose names are not paths, are left as they are. The core calls it at `<p>_create` with the scope it is given (rule 1), and binds the ports by their renamed names. A null or empty scope keeps the names.
 
 - Every site then prints the new names, with no change at the sites, and `$urandom` seeds are those of a direct run of H's design with the top in place of W, as rule 8 reads.
 - **Not chosen:** a rename at each site of printing through one function of the kernel. It changes about 18 groups of sites, leaves the seeds out, and a new site could miss it.
@@ -35,8 +35,8 @@ The front lowers each `%m` of a constant format as `%s` with a `name` operand of
 
 ## SIR, dumps and tests
 
-- **SIR_SPEC** gains the operand kind `name` and the rule of proposal 3 (5.14), written `name "<text>"` in format 0 and as the kind tag `name` in format 1. A design saved before keeps its meaning and loads as before; a reader that does not know the tag rejects a design that has it (section 1), as additions to version 1 have done. The scope of a context DPI-C import declared in a package or in `$unit` stays a text, as it is not a hierarchical name; a package can have the top's name. The dumps (`--dump-sir`) of designs with these operands change; their expected files change in a commit of their own, with the maintainer's approval.
-- **Tests:** a generated matrix of places (a module's `initial` and `always`, a task, a function, a named block, a fork branch, a generate block, a class method declared in the module) × ways of printing a name (`%m` in `$display`, in `$sformatf` and in a format given at run time, a severity task, `$stacktrace`, a `unique case` violation, a run-time error of the VM) × the root (the top's own name, a path of several levels, an escaped identifier). Each row compares a library made from the design, created with a scope, with a direct run of a testbench that instantiates the design at that path. Unit tests of `renameRoot` cover each table and the packages left alone.
+- **SIR_SPEC** gains the operand kind `name` and the rule of proposal 3 (5.14), written `name "<text>"` in format 0 and as the kind tag `name` in format 1. A design saved before keeps its meaning and loads as before; a reader that does not know the tag rejects a design that has it (section 1), as additions to version 1 have done. A scope of code in a package or in `$unit` stays a text, as its bare name is not a hierarchical name and a package can have the top's name. The dumps (`--dump-sir`) of designs with these operands change; their expected files change in a commit of their own, with the maintainer's approval.
+- **Tests:** a generated matrix of places (a module's `initial` and `always`, a task, a function, a named block, a fork branch, a generate block, a class method declared in the module) × ways of printing a name (`%m` in `$display`, in `$sformatf` and in a format given at run time, a severity task, `$stacktrace`, a `unique case` violation, a run-time error of the VM) × the root (a path of several levels, an escaped identifier; the top's own name in the unit tests). Each row compares a library made from the design, created with a scope, with a direct run of a testbench that instantiates the design at that path. Unit tests of `renameRoot` cover each table and the packages left alone.
 
 ## Approvals this note needs
 

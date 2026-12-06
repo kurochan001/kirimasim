@@ -61,8 +61,8 @@ void Lowerer::dispatchInterface(const Val& handle, slang::SourceLocation sl, Eac
     jump(failure, sl);
     setBlock(failure);
     emitVoid(sir::Op::Syscall,
-             {sir::Operand::str("$fatal"), sir::Operand::name(b_.scope),
-              constant(sir::u2(32), 1).op, sir::Operand::str("null virtual interface")},
+             {sir::Operand::str("$fatal"), scopeOperand(), constant(sir::u2(32), 1).op,
+              sir::Operand::str("null virtual interface")},
              sl);
     jump(failure, sl);
     setBlock(join);

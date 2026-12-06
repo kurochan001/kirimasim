@@ -127,7 +127,7 @@ std::optional<Val> Lowerer::lowerStringCall(const ast::CallExpression& call,
     if (name == "$stacktrace" && args.empty())
         // The chain of calls as text (SYSTEM_TASKS.md 10.3): the scope of the
         // call, known here; the VM adds the calls that led to it.
-        return emit(Op::Syscall, st, {Operand::str(name), Operand::name(b_.scope)}, sl);
+        return emit(Op::Syscall, st, {Operand::str(name), scopeOperand()}, sl);
     // The string methods (6.16): the string is the first argument.
     if (!isBuiltinMethod(call, ast::SymbolKind::StringType) || args.empty()) return std::nullopt;
     // A method that changes the string gets it as an lvalue argument.
@@ -243,7 +243,11 @@ void Lowerer::lowerFormatArgs(std::span<const ast::Expression* const> args,
     // "name"), so that the root of the names can be renamed.
     const auto takeNames = [&] {
         while (!pending.empty() && pending.front() == 'm') {
-            ops.push_back(Operand::name(b_.scope));
+            // In a package or in $unit the scope is a text, which would be a
+            // format among the values: it goes as a string.
+            const Operand scope = scopeOperand();
+            ops.push_back(scope.kind == Operand::Kind::Name ? scope
+                                                            : stringConstant(scope.text).op);
             pending.pop_front();
         }
     };
@@ -260,7 +264,7 @@ void Lowerer::lowerFormatArgs(std::span<const ast::Expression* const> args,
                 if (!isString(format.type) && !sir::isIntegral(format.type))
                     unsupported(arg->sourceRange.start(), "format of this type");
                 ops[0] = Operand::str("$sformatf.runtime.strength");
-                ops.push_back(Operand::name(b_.scope));
+                ops.push_back(scopeOperand());
                 ops.push_back(Operand::str(cell));
                 const int shift = timeScale().unit - precision();
                 if (shift < 0 || shift > 19) unsupported(sl, "%t with this time unit");
@@ -581,7 +585,7 @@ void Lowerer::lowerSystemTask(const ast::CallExpression& call) {
     }
     if (name == "$stacktrace" && args.empty()) {
         // As a task it prints the chain of calls (SYSTEM_TASKS.md 10.3).
-        emitVoid(Op::Syscall, {Operand::str(name), Operand::name(b_.scope)}, sl);
+        emitVoid(Op::Syscall, {Operand::str(name), scopeOperand()}, sl);
         return;
     }
     if (name == "$timeformat" && (args.empty() || args.size() == 4)) {
@@ -655,7 +659,7 @@ void Lowerer::lowerSystemTask(const ast::CallExpression& call) {
     if (name == "$fatal" || name == "$error" || name == "$warning" || name == "$info") {
         // The message names the calling scope (SYSTEM_TASKS.md 10.1);
         // $fatal's first argument is the level of $finish (20.10).
-        std::vector<Operand> ops{Operand::str(name), Operand::name(b_.scope)};
+        std::vector<Operand> ops{Operand::str(name), scopeOperand()};
         std::span<const ast::Expression* const> message = args;
         if (name == "$fatal") {
             std::uint64_t n = 1;

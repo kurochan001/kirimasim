@@ -475,6 +475,10 @@ public:
     /// The $error that an assert or assume with no else calls when it
     /// fails (16.3), with its message (SYSTEM_TASKS.md 10.1).
     std::vector<sir::Operand> defaultFailure() const;
+    /// The calling scope as an operand (SIR_SPEC.md 5.14): a name in the
+    /// hierarchy of instances, a text in a package or in $unit, whose bare
+    /// name is not a hierarchical name and can be the top's.
+    sir::Operand scopeOperand() const;
     // $typename (type_name.cpp, SYSTEM_TASKS.md 8).
     std::string typeName(const ast::Type& type, slang::SourceLocation sl);
     /// The typedef that declares a structure, union or enumeration, if any.

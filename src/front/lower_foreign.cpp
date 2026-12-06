@@ -265,7 +265,7 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
         constant(sir::u2(32), id).op,
         sir::Operand::str(std::string(name)),
         constant(sir::u2(32), site).op,
-        sir::Operand::name(b_.scope),
+        scopeOperand(),
         constant(sir::s2(32), static_cast<std::uint64_t>(timeScale().unit)).op,
         constant(sir::s2(32), static_cast<std::uint64_t>(timeScale().precision)).op};
     for (const auto* actual : call.arguments()) {

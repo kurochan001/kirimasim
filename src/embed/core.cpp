@@ -5,12 +5,14 @@
 #include <algorithm>
 #include <cstdio>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
 #include "kirimasim/embed/binding.h"
 #include "kirimasim/kernel/abi.h"
 #include "kirimasim/kernel/context.h"
+#include "kirimasim/sir/rename.h"
 #include "kirimasim/sir/text_v1.h"
 #include "kirimasim/sir/types.h"
 #include "kirimasim/sir/verified.h"
@@ -139,6 +141,21 @@ std::unique_ptr<Instance> Instance::create(std::string_view sir, std::span<const
                     : parsed.errors.front().where + ": " + parsed.errors.front().message;
         return {};
     }
+    std::string top;
+    if (!options.scope.empty()) {
+        // One place renames every name of the design (SIR_SPEC.md 5.14);
+        // the renamed design is verified again.
+        auto design = std::move(*parsed.verified).release();
+        top = sir::topPath(design);
+        if (error = sir::renameRoot(design, options.scope); !error.empty()) return {};
+        parsed = sir::verifyDesign(std::move(design));
+        if (!parsed.verified) {
+            error = "the design with the root '" + std::string(options.scope) +
+                    "' does not verify" +
+                    (parsed.errors.empty() ? std::string() : ": " + parsed.errors.front().message);
+            return {};
+        }
+    }
     auto impl = std::make_unique<Impl>(std::move(*parsed.verified));
     impl->options = options;
     vm::RunOptions run;
@@ -161,7 +178,8 @@ std::unique_ptr<Instance> Instance::create(std::string_view sir, std::span<const
         return {};
     }
     for (const auto& port : ports) {
-        const auto slot = impl->model->bind(port.name).value_or(sir::SlotId{sir::kNone});
+        const auto name = top.empty() ? port.name : sir::renamed(port.name, top, options.scope);
+        const auto slot = impl->model->bind(name).value_or(sir::SlotId{sir::kNone});
         const auto words = impl->model->words(slot);
         if (words == 0) {
             error = "'" + port.name + "' is not an integral variable or net of the design";
