@@ -41,7 +41,7 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parent.parent / "tests" / "cli"
 NAME = "unsupported_matrix"
 # The version of the source-generation rules below. Raise it when sources change.
-VERSION = 21
+VERSION = 22
 # Historical inputs retained after their mechanisms become implemented.
 # Acceptance, stdout and diagnostics are checked by the CLI runner.
 ACCEPTED = {"specify_path", "net_delay", "alias_part", "alias_array", "alias_types", "alias_apart", "display_p", "port_inout_part", "net_port_meet_width_top", "net_port_meet_width_generate", "net_port_meet_width_instance", "net_port_meet_wired_top", "net_port_meet_wired_generate", "net_port_meet_wired_instance", "net_port_meet_tri0_top", "net_port_meet_tri0_generate", "net_port_meet_tri0_instance", "net_port_meet_array_top", "net_port_meet_array_generate", "net_port_meet_array_instance", "always_ff_expression", "disable_fork_block", "nonblocking_delay_index", "member_run_time_bit", "event_named_iff", "intra_delay_array", "fork_declaration",
@@ -101,7 +101,8 @@ STATEMENTS = [
      False),
     ("system_function", "  int y;\n", "y = «»$system(\"x\");",
      "system function $system", False),
-    ("sdf_annotate", "", "«»$sdf_annotate(\"x.sdf\");", "system task $sdf_annotate", False),
+    ("dumpportsflush", "", "«»$dumpportsflush(\"x.vcd\");", "system task $dumpportsflush",
+     False),
     ("event_var_index", "  event ev[2];\n  int i;\n", "@(«»ev[i]);",
      "event selected by an index that is not constant", True),
     # The kernel evaluates a wait condition in the middle of another write.
