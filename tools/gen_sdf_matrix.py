@@ -572,10 +572,6 @@ ERRORS = {
                  '  (DELAY (ABSOLUTE (IOPATH a y (1)))))\n «(CELL (CELLTYPE "cv") (INSTANCE u)\n'
                  '  (DELAY (ABSOLUTE (IOPATH a y (1))))))\n',
                  'CELLTYPE "cv" differs from the module of top.u, "cs" (IEEE 1497-2001 5.3.2)'),
-    'port': ('$sdf_annotate("t.sdf")',
-             '(DELAYFILE (SDFVERSION "3.0")\n (CELL (CELLTYPE "cs") (INSTANCE u)\n'
-             '  (DELAY (ABSOLUTE «(PORT a (1))))))\n',
-             'unsupported: SDF PORT (not implemented yet)'),
 }
 
 
