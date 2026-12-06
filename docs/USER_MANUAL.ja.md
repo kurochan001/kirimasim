@@ -38,7 +38,7 @@ counter、bit query、メモリ、強度、VCD/FSTの小規模な例を`kirimasi
 次のとおりです。
 
 - Gitと、初回のソースコード・依存ライブラリの取得に必要なネットワーク接続。
-- CMake 3.28以上、Ninja、Python 3.10以上。
+- CMake 3.28以上、Ninja、Python 3.10以上と、libffi のビルドに使う `make`。
 - 対応するC++23コンパイラ。GCC 13以上、Clang 18以上とlibc++ 18以上の組、
   Clang 19以上とlibstdc++ 13以上の組、またはApple clang 17以上とXcode 26です。
   Clang 17・18とlibstdc++の組み合わせでは、固定バージョンのslangをC++23として
@@ -63,7 +63,7 @@ export KIRIMASIM="$PWD/build/release/src/driver/kirimasim"
 絶対パスで保持するので、作業ディレクトリを変えても同じ変数で起動できます。
 
 初回のCMake構成時に、バージョンを固定したslang、GoogleTest、スタンドアロンの
-libfst、Z3 を取得します。Z3 を外す場合は `cmake --preset release -DKIRIMASIM_WITH_Z3=OFF` を使います。
+libfst、Z3、libffi 3.8.2（DPI-C 用）を取得します。Z3 を外す場合は `cmake --preset release -DKIRIMASIM_WITH_Z3=OFF` を、libffi を外す場合は `-DKIRIMASIM_WITH_DPI=OFF` を使います。
 native FST 出力は、この固定版 libfst を使います。
 ビルドの詳細は[FST依存設定](notes/fst-dependency-setup.ja.md)を参照してください。
 

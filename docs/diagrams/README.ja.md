@@ -6,6 +6,8 @@
 保守します。テキスト・線・図形と、内蔵のスタイル・白い背景を使い、Mermaidの描画器、
 外部フォント、スクリプトなしで表示できます。
 
+- [開発の進捗](development-progress.ja.svg)：段階と、進行中の段階のマイルストーン。
+  [README](../../README.ja.md) の冒頭
 - [関連リポジトリ](related-repositories.ja.svg)：kirimasim が使うものと kirimasim を使うもの。
   [README](../../README.ja.md#関連リポジトリ)
 - [不具合調査の段階](debugging-stages.ja.svg)：[不具合調査ガイド](../DEBUGGING.ja.md)の

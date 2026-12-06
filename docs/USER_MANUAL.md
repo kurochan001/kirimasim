@@ -38,7 +38,7 @@ Version 0.5.0 defaults to the tier 1 four-state VM with static islands enabled. 
 Run the commands below in a POSIX shell on Linux or macOS. You need:
 
 - Git and network access for the initial source and dependency downloads.
-- CMake 3.28 or later, Ninja, and Python 3.10 or later.
+- CMake 3.28 or later, Ninja, Python 3.10 or later, and `make`, which builds libffi.
 - A supported C++23 compiler: GCC 13 or later; Clang 18 or later with libc++
   18 or later; Clang 19 or later with libstdc++ 13 or later; or Apple clang
   17 or later with Xcode 26. Clang 17/18 with libstdc++ cannot build the
@@ -63,8 +63,8 @@ root directory. `KIRIMASIM` is a shell variable used by this manual; kirimasim
 does not read it as a configuration setting. The absolute executable path lets
 you change working directories without changing the variable.
 
-The first configure fetches pinned versions of slang, GoogleTest, standalone libfst
-and Z3. To build without Z3, use `cmake --preset release -DKIRIMASIM_WITH_Z3=OFF`. Native FST output uses the already pinned libfst. See
+The first configure fetches pinned versions of slang, GoogleTest, standalone libfst,
+Z3 and libffi 3.8.2 (for DPI-C). To build without Z3, use `cmake --preset release -DKIRIMASIM_WITH_Z3=OFF`; without libffi, `-DKIRIMASIM_WITH_DPI=OFF`. Native FST output uses the already pinned libfst. See
 [FST dependency setup](notes/fst-dependency-setup.md) for build details.
 
 Use `release` for ordinary runs, `dev` for debugging, or `asan` / `ubsan` for

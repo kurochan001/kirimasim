@@ -63,6 +63,14 @@ GitHubの複合ライセンス表示から推測せず、固定commitの公式 `
 | --- | --- | --- | --- | --- |
 | Z3 | z3-5.3.3（`430d19e697e2ec9bad79ff210d41b4a7a5fcfa3e`） | MIT | Copyright (c) Microsoft Corporation | https://github.com/Z3Prover/z3 |
 
+## DPI-C の呼び出しのインターフェース
+
+既定のビルドは libffi 3.8.2 のリリースのアーカイブを取得し、SHA-256 を確かめて、driver に静的にリンクします。外すには CMake に `-DKIRIMASIM_WITH_DPI=OFF` を指定します。ライセンスの全文は[下](#libffi)にあります。
+
+| 部品 | 版 | ライセンス | 著作権 | 取得元 |
+| --- | --- | --- | --- | --- |
+| libffi | 3.8.2（リリースのアーカイブ、SHA-256 `a699fda2b090c4b46cb79cf60c4dacfce480eb05742c0de66acf3af174a47f92`） | MIT | Copyright (c) 1996-2026 Anthony Green, Red Hat, Inc and others | https://github.com/libffi/libffi |
+
 ## テストだけで使うもの
 
 単体テスト（`kirimasim_unit_tests`）にだけリンクし、`kirimasim` にはリンクしません。

@@ -672,7 +672,7 @@ when present in detailed plans or supported by standalone slang:
 - Compiled-model subcommands `build`, `run <model>` and `lib-create` are
   planned interfaces, not current subcommands.
 
-Specify timing and the forms that the [P5 exit record](notes/p5-exit.md#left-for-later) leaves for
+Passive module paths, `$sdf_annotate` and the forms that the [P5 exit record](notes/p5-exit.md#left-for-later) leaves for
 later remain unsupported, and kirimasim reports them as unsupported. The command below compares clock and reset behavior, synchronization callbacks, parameters, memory and force/release with Icarus 13.0 through cocotb 2.1.0. Required Icarus-supported
 mechanisms still belong to P1 under [P1 Scope](spec/P1_SCOPE.md); phase labels
 do not remove those requirements. Full IEEE/Icarus feature equivalence remains

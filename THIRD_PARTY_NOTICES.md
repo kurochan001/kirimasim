@@ -97,6 +97,16 @@ read from the pinned `LICENSE.txt` on 2026-12-02; its full text is below.
 | --- | --- | --- | --- | --- |
 | Z3 | z3-5.3.3 (`430d19e697e2ec9bad79ff210d41b4a7a5fcfa3e`) | MIT | Copyright (c) Microsoft Corporation | https://github.com/Z3Prover/z3 |
 
+## Call interface for DPI-C
+
+The default build fetches the libffi 3.8.2 release archive, checks its SHA-256 and links
+libffi statically into the driver. To omit it, configure with `-DKIRIMASIM_WITH_DPI=OFF`.
+Its full license text is [below](#libffi).
+
+| Component | Version | License | Copyright | Source |
+| --- | --- | --- | --- | --- |
+| libffi | 3.8.2 (release archive, SHA-256 `a699fda2b090c4b46cb79cf60c4dacfce480eb05742c0de66acf3af174a47f92`) | MIT | Copyright (c) 1996-2026 Anthony Green, Red Hat, Inc and others | https://github.com/libffi/libffi |
+
 ## Used only by the tests
 
 These are linked only into the unit tests (`kirimasim_unit_tests`), never

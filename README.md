@@ -17,7 +17,7 @@ IEEE 1800-2023 time-slot scheduling algorithm, while pursuing practical speed.
 AI assists implementation; people approve specifications, test expectations
 and reviews under the [AI policy](docs/spec/AI_POLICY.md).
 
-[![P0–P5 complete; P5 was released in 0.5.0. P6 is in progress: of the nine milestones of the P6 timing plan (switch-level modeling, module paths and timing checks), M0 to M5 have their steps done, M7 has steps 1 and 2 of 4 done, and M6 and M8 have not started. The parallel and embedding parts of P6 are not counted. On the IHP sg13g2 library, 30,400 output lines equalled Icarus 13.0 on both tiers, with all path delays 0. P7 is planned.](docs/diagrams/development-progress.svg)](docs/notes/p6-timing-plan.md)
+[![P0–P5 complete; P5 was released in 0.5.0. P6 is in progress: of the nine milestones of the P6 timing plan (switch-level modeling, module paths and timing checks), M0 to M5 have their steps done, M7 has steps 1 to 3 of 4 done, and M6 and M8 have not started. The parallel and embedding parts of P6 are not counted. On the IHP sg13g2 library, 30,400 output lines equalled Icarus 13.0 on both tiers, with all path delays 0. P7 is planned.](docs/diagrams/development-progress.svg)](docs/notes/p6-timing-plan.md)
 
 **P2 is complete on `main` (2026-11-22, commit `c8eb34ee`).**
 You can save a verified design in SIR format 1 and simulate it again without reading the SystemVerilog source.
@@ -79,7 +79,7 @@ tier 2.
 | P3 | Tier 2 C++ generation and practical RTL performance targets | Complete in 0.3.0. [Exit measurements](docs/BENCHMARKS.md#p3-performance-targets) |
 | P4 | Suspending VM/native calls, intermediate-signal observation, and fused static-island evaluation with direct slot access | Complete in 0.4.0. [Exit record](docs/notes/p4-exit.md). Two-state speed is tracked toward 1.40% of single-threaded Verilator alongside P5 ([roadmap](docs/notes/p3-p7-roadmap-revision.md)). P8 preparation proposed ([4a, 4b](docs/notes/p8-preparation.md#p4)) |
 | P5 | Testbench milestones from minimal UVM through DPI-C, constrained randomization, concurrent SVA, functional coverage and remaining VPI | Complete in 0.5.0. [Exit record](docs/notes/p5-exit.md), with the forms left for later. The 145 human checks in [TEST_SUITE](docs/spec/TEST_SUITE.md) move to P6 or later. P8 preparation proposed ([5a–5e](docs/notes/p8-preparation.md#p5), including cocotb) |
-| P6 | Broader switch-level, parallel execution and embedding work | Planned beyond the subset required by P1. P8 preparation proposed ([6a, 6b](docs/notes/p8-preparation.md#p6)). Plan for the parallel part proposed, not yet approved ([plan](docs/notes/p6-parallel-execution-plan.md)); it starts after P15 M2, by the entry criterion approved on 2026-11-29. Plan for switch-level modeling, module paths and timing checks approved on 2026-12-05, adding `trireg`, net delays, SDF and VPI for paths and checks to P6 ([plan](docs/notes/p6-timing-plan.md)). M0 is done, and M3a and M1a run: `--timing-checks=off` and conditional edge-sensitive paths, with IHP sg13g2 equal to Icarus 13.0 ([record](docs/notes/p6-checks-off-execution.md)). M3 runs the twelve timing checks on both tiers ([record](docs/notes/p6-timing-checks-execution.md)). M1 runs module paths of every form and delays declared on nets ([record](docs/notes/p6-module-paths-execution.md)). M4 runs negative timing checks under `--negative-timing-checks=on` ([record](docs/notes/p6-negative-limits-execution.md)). M2 runs pulse control at module path outputs: `PATHPULSE$`, the pulse styles, `showcancelled` and four options ([record](docs/notes/p6-pulse-control-execution.md)). M5 runs `trireg` nets: charge, decay, their delays, forces, ports and capacitive networks, `alias` of parts, concatenations and arrays, and `inout` connections of any width, with nets that have a delay in all of these networks; its five steps are done ([record](docs/notes/p6-charge-storage-execution.md)) |
+| P6 | Broader switch-level, parallel execution and embedding work | In progress beyond the subset required by P1, by the timing plan; the parallel and embedding parts are planned. P8 preparation proposed ([6a, 6b](docs/notes/p8-preparation.md#p6)). Plan for the parallel part proposed, not yet approved ([plan](docs/notes/p6-parallel-execution-plan.md)); it starts after P15 M2, by the entry criterion approved on 2026-11-29. Plan for switch-level modeling, module paths and timing checks approved on 2026-12-05, adding `trireg`, net delays, SDF and VPI for paths and checks to P6 ([plan](docs/notes/p6-timing-plan.md)). M0 is done, and M3a and M1a run: `--timing-checks=off` and conditional edge-sensitive paths, with IHP sg13g2 equal to Icarus 13.0 ([record](docs/notes/p6-checks-off-execution.md)). M3 runs the twelve timing checks on both tiers ([record](docs/notes/p6-timing-checks-execution.md)). M1 runs module paths of every form and delays declared on nets ([record](docs/notes/p6-module-paths-execution.md)). M4 runs negative timing checks under `--negative-timing-checks=on` ([record](docs/notes/p6-negative-limits-execution.md)). M2 runs pulse control at module path outputs: `PATHPULSE$`, the pulse styles, `showcancelled` and four options ([record](docs/notes/p6-pulse-control-execution.md)). M5 runs `trireg` nets: charge, decay, their delays, forces, ports and capacitive networks, `alias` of parts, concatenations and arrays, and `inout` connections of any width, with nets that have a delay in all of these networks; its five steps are done ([record](docs/notes/p6-charge-storage-execution.md)). M7 gives the VPI objects of module paths and timing checks, `vpi_get_delays` on both and `vpi_put_delays` on paths, steps 1 to 3 of 4 ([record](docs/notes/p6-vpi-delays-execution.md)) |
 | P7 | Practical UVM and testbench performance, with final tuning of RTL work begun in P4 | Planned. P8 preparation proposed ([7a, 7b](docs/notes/p8-preparation.md#p7)) |
 | P8 | Design introspection: the design hierarchy and information about any instance, read without simulating, through `kirimasim inspect` JSON, a saved design database, VPI static objects and a Python library | Proposed, not yet approved ([plan](docs/notes/p8-design-introspection-plan.md), [preparation in P4–P7](docs/notes/p8-preparation.md)). Its first milestone can run in parallel with P4 |
 | P9 | Simulation control from Python: pause and resume, run to a time, read and write values, force and release, and breakpoints, through a control protocol on a socket with a Python library made for scripts and for Python's interactive mode; no embedded interpreter | Proposed, not yet approved ([plan](docs/notes/p9-simulation-control-plan.md)). Takes over P8's access during simulation |
@@ -91,11 +91,11 @@ tier 2.
 | P15 | Synchronous RTL with less event work: wider fused regions with clocked members and NBA runs across them, one kernel entry per clock edge where nothing outside can run or observe in between, compact generated bodies, and whole active ranges, each with results equal to the reference algorithm and the event path as fallback; aims to narrow the gap to Verilator on Ibex | Proposed, not yet approved ([plan](docs/notes/p15-fewer-events-plan.md)). Order chosen on 2026-12-02: M0 now; M1 with F4 and F6 beside P5.0–P5.3, after P12 M2; F5 after P5.2; M2 after the observers of P5.4–P5.6 are designed; M4 before P7's final tuning |
 
 The implemented virtual-interface subset is documented in [SIR_SPEC](docs/spec/SIR_SPEC.md).
-Broader constrained randomization, UVM, concurrent assertions, covergroups and DPI-C remain open. Code coverage of the design is
+The forms that P5 leaves for later are listed in its [exit record](docs/notes/p5-exit.md#left-for-later). Code coverage of the design is
 proposed as P12; working with the Surfer waveform viewer is approved as P13; schematics, tracing and an integrated debug view in VS Code are proposed as P14; synchronous RTL with less event work is proposed as P15. VHDL and analog/mixed-signal
 simulation are outside the current language targets.
 
-DPI-C function imports accept scalar values, packed arguments and fixed-size arrays on both tiers. Tests on macOS and Linux cover 80 open array shapes. With UVM 2020.3.1, use `--uvm-dpi` for command-line access, regular expressions and HDL reads, writes, force and release. [Reference manual](docs/REFERENCE_MANUAL.md#dpi-scalar-imports)
+DPI-C function imports accept scalar values, packed arguments and fixed-size arrays on both tiers. On macOS and Linux, 20 open-array designs (ranks 1 to 4, five element kinds) each run on both tiers, from source and from saved SIR. With UVM 2020.3.1, use `--uvm-dpi` for command-line access, regular expressions and HDL reads, writes, force and release. [Reference manual](docs/REFERENCE_MANUAL.md#dpi-scalar-imports)
 
 DPI-C tasks that return without suspending can pass packed data and open arrays and copy their outputs back to SV. With cocotb 2.1.0, all 60 runs per system agreed with Icarus 13.0 on clock, reset, memory, parameters and force/release values and times. [Verification record](docs/notes/p5-uvm-bringup.md#foreign-integration)
 
@@ -180,8 +180,8 @@ accepted by slang alone does not count as execution support.
 | Ports and force/release | Fixed-array and eligible static partial input/output/inout ports, effective net kinds, directed integral conversions and registered-net force/release | Broader partial/retained port identities, conversion/force combinations and unsupported targets |
 | Nets, gates, UDPs and switches | Strength resolution, wide UDPs, six directed MOS and six passive switch kinds on eligible static terminals | Broader switch and port combinations |
 | Formatting and input/output | Source `%p`/`%0p`, captured strength `%v`, supported scanning, file/memory I/O and multidimensional integral `$fread` | Remaining handle/storage formatting and input/selection combinations in [P1 Support](docs/P1_SUPPORT.md#formatting-and-input-limits) |
-| Specify and timing | [Scalar module paths](docs/notes/specify-execution.md), including [simple `if`/`ifnone`](docs/notes/specify-state-execution.md): twelve-transition delays, source-time selection, inertial filtering and force continuation | Vector/conditional edge-sensitive/passive or multiple-driver paths, explicit pulse controls, SDF and timing checks |
-| VPI | [First execution subset](docs/notes/vpi-execution.md): explicit library loading, registered calls, static numeric reflection, variable writes/force/release, supported callbacks and [whole-net writes](docs/notes/vpi-net-write-execution.md); [unsigned packed-bit views](docs/notes/vpi-packed-bit-values.md) and [next-time observers](docs/notes/vpi-next-time-callback.md) | Selected/delayed net writes, passive deposits, additional object/API/callback forms and cocotb integration |
+| Specify and timing | [Scalar module paths](docs/notes/specify-execution.md), including [simple `if`/`ifnone`](docs/notes/specify-state-execution.md): twelve-transition delays, source-time selection, inertial filtering and force continuation | Passive paths and SDF; vector, conditional edge-sensitive and multiple-driver paths, pulse control and timing checks run since P6 ([plan](docs/notes/p6-timing-plan.md)) |
+| VPI | [First execution subset](docs/notes/vpi-execution.md): explicit library loading, registered calls, static numeric reflection, variable writes/force/release, supported callbacks and [whole-net writes](docs/notes/vpi-net-write-execution.md); [unsigned packed-bit views](docs/notes/vpi-packed-bit-values.md) and [next-time observers](docs/notes/vpi-next-time-callback.md) | Selected/delayed net writes, passive deposits and additional object/API/callback forms; the VPI that cocotb 2.1.0 uses runs since P5 ([exit record](docs/notes/p5-exit.md)) |
 | Waveforms | VCD and [native FST](docs/notes/fst-execution.md), including interface/program scopes, aliases, filtering, glitch output and dump controls | Extended strength dumps, class/dynamic data; FST viewer interoperability and performance remain unconfirmed |
 
 P1's scope follows the closed exit list of [P1_SCOPE](docs/spec/P1_SCOPE.md). Remaining
@@ -223,14 +223,14 @@ declared bounds and scalar/vector metadata for bit reads and immediate writes;
 saved views retain their original activation and reject access after it ends.
 [Whole-net VPI writes](docs/notes/vpi-net-write-execution.md) now support immediate
 point-net deposits and force/release on registered physical nets, with shared HDL
-ownership and callback reentry. Selected/delayed net writes, passive deposits,
-full VPI and cocotb integration remain work.
+ownership and callback reentry. Selected/delayed net writes, passive deposits
+and full VPI remain work; the VPI that cocotb 2.1.0 uses runs since P5.
 
 The [first scalar specify subset](docs/notes/specify-execution.md) executes module
 paths with twelve-transition delays, input-time selection, default inertial filtering
 and force continuation. [Simple state-dependent `if`/`ifnone` paths](docs/notes/specify-state-execution.md)
-now select conditions at functional arrival. Vector, conditional edge-sensitive and
-passive paths, explicit pulse controls and timing checks remain work.
+now select conditions at functional arrival. Vector and conditional edge-sensitive
+paths, pulse control and timing checks run since P6; passive paths and SDF remain work.
 
 Work that moves to P5 and P6 includes VPI beyond the documented subsets; those remaining
 specify forms; remaining `%p` handle/storage forms; class dependency observation/property references and other typed
@@ -307,13 +307,13 @@ it also covers original/mixed fuzz seeds and corpus carry-over with current-bina
 
 ## Building
 
-Requirements: CMake 3.28+, Ninja, Python 3.10+, and a C++23 compiler:
+Requirements: CMake 3.28+, Ninja, Python 3.10+, `make` for libffi, and a C++23 compiler:
 GCC 13+; Clang 18+ with libc++ 18+, or Clang 19+ with libstdc++ 13+;
 or Apple clang 17+ (Xcode 26). Clang 17/18 with libstdc++ cannot build slang
 as C++23. Linux and macOS are supported build platforms.
 
-The first configure downloads pinned versions of slang, GoogleTest, standalone libfst and Z3.
-To omit the constraint solver, configure with `-DKIRIMASIM_WITH_Z3=OFF`.
+The first configure downloads pinned versions of slang, GoogleTest, standalone libfst, Z3 and libffi 3.8.2 (for DPI-C).
+To omit the constraint solver, configure with `-DKIRIMASIM_WITH_Z3=OFF`; to omit libffi, `-DKIRIMASIM_WITH_DPI=OFF`.
 FST dependency preparation also requires zlib/bzip2 development libraries
 (`zlib1g-dev libbz2-dev` on Debian/Ubuntu; the Command Line Tools SDK on macOS).
 Meson, GTKWave, GLib and separate LZ4 are unnecessary.

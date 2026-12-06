@@ -137,8 +137,8 @@ A definition does not enable an unimplemented interface.
 | mandatory tests | A fixed list of tests that must not fail, apart from any pass rate (TEST_SUITE.md); for P1, all must pass except the specified later-phase case, `cb/input_sample_1step` |
 | sv-tests | The CHIPS Alliance's public SystemVerilog test collection |
 | Icarus Verilog, Verilator | Other open-source simulators, run for comparison and as evidence, not as the truth |
-| <a id="vpi"></a>VPI | Standard C plugin interface for registered tasks/functions, reflection and callbacks; the [first execution subset](notes/vpi-execution.md) is connected, without full API or cocotb support |
-| DPI-C | SystemVerilog/C function and task call boundary. Implementation is planned beyond P1. |
+| <a id="vpi"></a>VPI | Standard C plugin interface for registered tasks/functions, reflection and callbacks; the [first execution subset](notes/vpi-execution.md) is connected, and the VPI that cocotb 2.1.0 uses runs since P5, without the full API |
+| DPI-C | SystemVerilog/C function and task call boundary. Imports, exports and import tasks that wait run since P5 ([reference](REFERENCE_MANUAL.md#dpi-scalar-imports)). |
 | Whole-net capability | Verified numeric permission to write one complete public physical net declaration; a net flag or bit handle alone grants no write access ([scope](notes/vpi-net-write-execution.md)) |
 | Net deposit | Temporary public point-net snapshot that leaves physical drivers unchanged and expires on an actual committed driver-contribution change; distinct from persistent force |
 | VPI handles and borrowed buffers | Handles belong to their live Context; returned value/string buffers are borrowed until a related API call or reentry and must be copied for retention |

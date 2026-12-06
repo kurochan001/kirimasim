@@ -136,8 +136,8 @@
 | 必須テスト | 通過率とは別に、落としてはいけないテストの決まった一覧（TEST_SUITE.md）。P1 では、後続で扱う `cb/input_sample_1step` を除いてすべて通ることが合格条件 |
 | sv-tests | CHIPS Alliance が公開している SystemVerilog のテスト集 |
 | Icarus Verilog、Verilator | 比べるためと証拠として動かす、ほかのオープンソースのシミュレータ。正解としては扱わない |
-| <a id="vpi"></a>VPI | Cのpluginがtask/関数・reflection・callbackを通して接続する規格のインターフェース。[最初の実行範囲](notes/vpi-execution.ja.md)は対応済み。全API・cocotb対応ではない |
-| DPI-C | SystemVerilogとCの関数・タスクの呼び出し境界。P1より後の実装予定。 |
+| <a id="vpi"></a>VPI | Cのpluginがtask/関数・reflection・callbackを通して接続する規格のインターフェース。[最初の実行範囲](notes/vpi-execution.ja.md)は対応済みで、cocotb 2.1.0 が使う VPI は P5 で動く。全APIではない |
+| DPI-C | SystemVerilogとCの関数・タスクの呼び出し境界。import、export、待つimportタスクは P5 で動く（[リファレンス](REFERENCE_MANUAL.ja.md#dpi-scalar-imports)）。 |
 | net全体の書込み権限 | 公開された物理net宣言全体への、検証済みの数値の権限。netフラグやbit handleだけでは書込みを許さない（[範囲](notes/vpi-net-write-execution.ja.md)） |
 | netのdeposit | 物理driverを変更しないpoint netの一時的な公開値。driverの確定寄与が実際に変わると解除し、持続するforceとは異なる |
 | VPI handleと借用buffer | handleは所有するContextの生存中だけ有効。返された値・文字列bufferは関連APIの次の呼出しや再入までの借用で、保持にはコピーが必要 |

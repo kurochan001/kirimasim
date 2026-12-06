@@ -16,7 +16,7 @@ kirimasim は、開発初期のオープンソース SystemVerilog シミュレ�
 実用的な速さを目指します。実装に AI を使い、仕様・期待値・レビューは人が承認します。
 [AI 方針](docs/spec/AI_POLICY.ja.md)を参照してください。
 
-[![P0〜P5 は完了。P5 は 0.5.0 で公開。P6 は進行中で、P6 タイミング計画（スイッチレベル、モジュールパス、タイミングチェック）の 9 つのマイルストーンのうち、M0〜M5 は手順を終え、M7 は 4 手順のうち 1・2 を終え、M6 と M8 は未着手。P6 の並列実行と埋め込みの部分は数に含めない。IHP sg13g2 のライブラリでは、出力の 30,400 行が両方式で Icarus 13.0 と一致（パス遅延はすべて 0）。P7 は計画段階。](docs/diagrams/development-progress.ja.svg)](docs/notes/p6-timing-plan.ja.md)
+[![P0〜P5 は完了。P5 は 0.5.0 で公開。P6 は進行中で、P6 タイミング計画（スイッチレベル、モジュールパス、タイミングチェック）の 9 つのマイルストーンのうち、M0〜M5 は手順を終え、M7 は 4 手順のうち 1〜3 を終え、M6 と M8 は未着手。P6 の並列実行と埋め込みの部分は数に含めない。IHP sg13g2 のライブラリでは、出力の 30,400 行が両方式で Icarus 13.0 と一致（パス遅延はすべて 0）。P7 は計画段階。](docs/diagrams/development-progress.ja.svg)](docs/notes/p6-timing-plan.ja.md)
 
 **2026-11-22 に P2 が完了しました（`main` の `c8eb34ee`）。**
 検証済みの設計を中間表現 SIR の形式 1 で保存し、SystemVerilog ソースを読み直さずにシミュレーションできます。
@@ -74,7 +74,7 @@ kirimasim-ams は、kirimasim と姉妹プロジェクトの SPICE シミュレ�
 | P3 | 第 2 層の C++ 生成と現実的な RTL 性能目標の達成 | 0.3.0 で完了。[完了時の実測](docs/BENCHMARKS.ja.md#p3-performance-targets) |
 | P4 | 待機をまたぐ VM・生成 C++ 呼び出し、中間信号の観測、静的アイランドの融合評価と直接の読み書き | 0.4.0 で完了。[完了時の記録](docs/notes/p4-exit.ja.md)。2 値は単一スレッドの Verilator 比 1.40% を P5 と並行して追跡する（[ロードマップ](docs/notes/p3-p7-roadmap-revision.ja.md)）。P8 に向けた準備を提案中（[4a、4b](docs/notes/p8-preparation.ja.md#p4)） |
 | P5 | UVM の最小実行から DPI-C、制約付きランダム化、並行 SVA、機能カバレッジ、残り VPI までを段階的に追加 | 0.5.0 で完了。[終了の記録](docs/notes/p5-exit.ja.md)に、後回しにした形も載せた。[TEST_SUITE](docs/spec/TEST_SUITE.ja.md) の 145 件は P6 以降に人が規格と照合する。P8 に向けた準備を提案中（cocotb を含む [5a〜5e](docs/notes/p8-preparation.ja.md#p5)） |
-| P6 | より広い switch-level・並列実行・埋め込み | P1 の必須範囲を超える部分は予定。P8 に向けた準備を提案中（[6a、6b](docs/notes/p8-preparation.ja.md#p6)）。並列の部分の計画を提案、未承認（[計画](docs/notes/p6-parallel-execution-plan.ja.md)）。2026-11-29 承認の開始条件により、P15 M2 の後に始める。スイッチレベルのモデル化、モジュールパス、タイミングチェックの計画を 2026-12-05 に承認。`trireg`、ネットの遅延、SDF、パスとチェックの VPI を P6 に加える（[計画](docs/notes/p6-timing-plan.ja.md)）。M0 を終え、M3a と M1a が動く。`--timing-checks=off` と条件付きのエッジ依存パスで、IHP sg13g2 が Icarus 13.0 と一致（[記録](docs/notes/p6-checks-off-execution.ja.md)）。M3 で 12 のタイミングチェックが両方の実行層で動く（[記録](docs/notes/p6-timing-checks-execution.ja.md)）。M1 であらゆる形のモジュールパスとネットに宣言した遅延が動く（[記録](docs/notes/p6-module-paths-execution.ja.md)）。M4 で負のタイミングチェックが `--negative-timing-checks=on` のもとで動く（[記録](docs/notes/p6-negative-limits-execution.ja.md)）。M2 でモジュールパスの出力のパルスの制御（`PATHPULSE$`、パルスの様式、`showcancelled`、4 つのオプション）が動く（[記録](docs/notes/p6-pulse-control-execution.ja.md)）。M5 で `trireg` のネット（電荷、減衰、その遅延、force、ポート、容量のネットワーク）、ネットの部分、連結、配列の `alias`、幅の違う `inout` の接続が、遅延を持つネットを含めて動き、5 つの段階を終えた（[記録](docs/notes/p6-charge-storage-execution.ja.md)） |
+| P6 | より広い switch-level・並列実行・埋め込み | P1 の必須範囲を超える部分は、タイミング計画で進行中。並列実行と埋め込みの部分は予定。P8 に向けた準備を提案中（[6a、6b](docs/notes/p8-preparation.ja.md#p6)）。並列の部分の計画を提案、未承認（[計画](docs/notes/p6-parallel-execution-plan.ja.md)）。2026-11-29 承認の開始条件により、P15 M2 の後に始める。スイッチレベルのモデル化、モジュールパス、タイミングチェックの計画を 2026-12-05 に承認。`trireg`、ネットの遅延、SDF、パスとチェックの VPI を P6 に加える（[計画](docs/notes/p6-timing-plan.ja.md)）。M0 を終え、M3a と M1a が動く。`--timing-checks=off` と条件付きのエッジ依存パスで、IHP sg13g2 が Icarus 13.0 と一致（[記録](docs/notes/p6-checks-off-execution.ja.md)）。M3 で 12 のタイミングチェックが両方の実行層で動く（[記録](docs/notes/p6-timing-checks-execution.ja.md)）。M1 であらゆる形のモジュールパスとネットに宣言した遅延が動く（[記録](docs/notes/p6-module-paths-execution.ja.md)）。M4 で負のタイミングチェックが `--negative-timing-checks=on` のもとで動く（[記録](docs/notes/p6-negative-limits-execution.ja.md)）。M2 でモジュールパスの出力のパルスの制御（`PATHPULSE$`、パルスの様式、`showcancelled`、4 つのオプション）が動く（[記録](docs/notes/p6-pulse-control-execution.ja.md)）。M5 で `trireg` のネット（電荷、減衰、その遅延、force、ポート、容量のネットワーク）、ネットの部分、連結、配列の `alias`、幅の違う `inout` の接続が、遅延を持つネットを含めて動き、5 つの段階を終えた（[記録](docs/notes/p6-charge-storage-execution.ja.md)）。M7 でモジュールパスとタイミングチェックの VPI のオブジェクト、両方の `vpi_get_delays`、パスの `vpi_put_delays` が動き、4 つの手順のうち 1〜3 を終えた（[記録](docs/notes/p6-vpi-delays-execution.ja.md)） |
 | P7 | 実用 UVM・テストベンチの性能改善と、P4 から継続する RTL 性能の最終調整 | 予定。P8 に向けた準備を提案中（[7a、7b](docs/notes/p8-preparation.ja.md#p7)） |
 | P8 | デザイン照会：デザインの階層構造や任意のインスタンスに関する情報を、シミュレーションせずに `kirimasim inspect` の JSON、保存したデザインデータベース、VPI 静的オブジェクト、Python ライブラリで読む | 提案、未承認（[計画](docs/notes/p8-design-introspection-plan.ja.md)、[P4〜P7 での準備](docs/notes/p8-preparation.ja.md)）。最初のマイルストーンは P4 と並行できる |
 | P9 | Python からのシミュレーションの制御：一時停止と再開、指定した時刻までの実行、値の読み書き、force と release、ブレークポイント。ソケット上の制御プロトコルと、スクリプトにも Python の対話モードにも使える Python ライブラリで行い、インタプリタは組み込まない | 提案、未承認（[計画](docs/notes/p9-simulation-control-plan.ja.md)）。P8 のシミュレーション中のアクセスを引き継ぐ |
@@ -86,11 +86,11 @@ kirimasim-ams は、kirimasim と姉妹プロジェクトの SPICE シミュレ�
 | P15 | イベント処理を減らした同期 RTL の実行：クロック付きメンバーを含む広い融合領域とメンバーをまたぐ NBA の区間、領域外のものが途中で動くことも観測することもないところでのクロック端ごとに 1 回のカーネルの入口、小さな生成本体、活動範囲のまとめての評価。どれも結果は参照アルゴリズムと等しく、イベント経路を戻り先とする。Ibex で Verilator との差を詰めることを目指す | 提案、未承認（[計画](docs/notes/p15-fewer-events-plan.ja.md)）。2026-12-02 に順序を選択：M0 は今、M1 と F4・F6 は P12 M2 の後に P5.0〜P5.3 と並行、F5 は P5.2 の後、M2 は P5.4〜P5.6 の観測者の設計の後、M4 は P7 の最終調整の前 |
 
 仮想インターフェースの対応範囲は [SIR_SPEC](docs/spec/SIR_SPEC.ja.md) に記載しています。
-広い制約乱数、UVM、並行アサーション、カバレッジグループ、DPI-C は今後の対応です。
+P5 が後回しにした形は、[P5 の終了記録](docs/notes/p5-exit.ja.md#後回しにしたもの)にあります。
 デザインのコードカバレッジは P12 として提案しており、波形ビューア Surfer との連携は P13 として承認しています。回路図、トレース、VS Code での統合デバッグ表示は P14 として、イベント処理を減らした同期 RTL の実行は P15 として提案しています。
 VHDL とアナログ・混合信号の実行は現在の言語対象外です。
 
-DPI-C 関数の import は、両方の実行方式でスカラー、packed 引数、固定長配列を渡せます。macOS と Linux で open array の形状80通りを検証しました。UVM 2020.3.1 を使うときは、`--uvm-dpi` でコマンドライン取得、正規表現、HDL 信号の読み書きと force・release を有効にできます。[リファレンスマニュアル](docs/REFERENCE_MANUAL.ja.md#dpi-scalar-imports)
+DPI-C 関数の import は、両方の実行方式でスカラー、packed 引数、固定長配列を渡せます。macOS と Linux で、open array の 20 の設計（次元 1〜4 × 要素の種類 5 つ）を、両方の実行方式で、ソースからと保存した SIR からそれぞれ動かして確かめました。UVM 2020.3.1 を使うときは、`--uvm-dpi` でコマンドライン取得、正規表現、HDL 信号の読み書きと force・release を有効にできます。[リファレンスマニュアル](docs/REFERENCE_MANUAL.ja.md#dpi-scalar-imports)
 
 中断を伴わない DPI-C タスクは、packed データと open array を渡し、出力を SV に書き戻せます。cocotb 2.1.0 ではクロック、リセット、メモリ、パラメータ、force・release を検証しました。macOS と Linux でそれぞれ60回実行し、Icarus 13.0 と同じ値・時刻を観測しました。[検証記録](docs/notes/p5-uvm-bringup.ja.md#foreign-integration)
 
@@ -160,8 +160,8 @@ slang が構文を受理するだけでは、実行への対応に数えませ�
 | ポートと force/release | 固定配列・対応する静的部分 input/output/inout、実効 net kind、方向付き整数変換、登録 net の force/release | より広い部分接続・保持したポート identity、変換と force の組合せ、未対応の代入先 |
 | net・gate・UDP・switch | 強度の解決、広幅UDP、対応する静的端子での6種の有向MOS・6種の受動switch | より広いswitchとportの組み合わせ |
 | 書式と入出力 | ソースの `%p`・`%0p`、捕捉した強度の `%v`、対応済みの scan・file/memory I/O・多次元整数 `$fread` | [P1 対応表](docs/P1_SUPPORT.ja.md#書式と入力の制限)にある残るハンドル・格納の表示と、入力・選択の組合せ |
-| specify と timing | [スカラー module path](docs/notes/specify-execution.ja.md)と[単純な `if`／`ifnone`](docs/notes/specify-state-execution.ja.md)：12 遷移遅延、入力時刻の選択、慣性除去、force 中の継続 | vector・条件付きエッジ依存・受動接続・複数 driver の path、明示的 pulse control、SDF、timing check |
-| VPI | [最初の実行範囲](docs/notes/vpi-execution.ja.md)：明示的 library 読込み、登録 call、静的数値 reflection、変数の書込み・force/release、対応 callback、[net 全体の書込み](docs/notes/vpi-net-write-execution.ja.md)、[符号なしのpackedビットview](docs/notes/vpi-packed-bit-values.ja.md)、[次時刻の観測](docs/notes/vpi-next-time-callback.ja.md) | net の部分・遅延書込み、受動接続の deposit、追加の object/API/callback、cocotb 連携 |
+| specify と timing | [スカラー module path](docs/notes/specify-execution.ja.md)と[単純な `if`／`ifnone`](docs/notes/specify-state-execution.ja.md)：12 遷移遅延、入力時刻の選択、慣性除去、force 中の継続 | 受動接続の path、SDF。vector・条件付きエッジ依存・複数 driver の path、pulse control、timing check は P6 で動く（[計画](docs/notes/p6-timing-plan.ja.md)） |
+| VPI | [最初の実行範囲](docs/notes/vpi-execution.ja.md)：明示的 library 読込み、登録 call、静的数値 reflection、変数の書込み・force/release、対応 callback、[net 全体の書込み](docs/notes/vpi-net-write-execution.ja.md)、[符号なしのpackedビットview](docs/notes/vpi-packed-bit-values.ja.md)、[次時刻の観測](docs/notes/vpi-next-time-callback.ja.md) | net の部分・遅延書込み、受動接続の deposit、追加の object/API/callback。cocotb 2.1.0 が使う VPI は P5 で動く（[終了記録](docs/notes/p5-exit.ja.md)） |
 | 波形 | interface/program scope、alias、filter、glitch 出力、dump 制御を含む VCD と [native FST](docs/notes/fst-execution.ja.md) | 拡張の強度 dump、class/動的データ。FST の viewer 互換性・性能は未確認 |
 
 P1 の範囲は [P1_SCOPE](docs/spec/P1_SCOPE.ja.md) の閉じた完了一覧に従います。この表の残る作業のうち、
@@ -190,12 +190,12 @@ task と関数の登録、静的な数値の reflection、変数の書き込み�
 ビットの読み取りと即時の書き込みができます。保存した view は元の呼び出しに結び付いており、その呼び出しの終了後のアクセスは拒否します。
 [VPI の net 全体への書き込み](docs/notes/vpi-net-write-execution.ja.md)は、point net への即時の deposit と、
 登録済みの物理 net の force/release に対応します。HDL と所有を共有し、callback からの再入も扱います。
-net の一部や遅延付きの書き込み、受動接続への deposit、VPI 全体、cocotb 連携は残作業です。
+net の一部や遅延付きの書き込み、受動接続への deposit、VPI 全体は残作業です。cocotb 2.1.0 が使う VPI は P5 で動きます。
 
 [specify の最初のスカラー範囲](docs/notes/specify-execution.ja.md)は、module path を実行します。12 種の遷移の遅延、入力時刻での選択、
 既定の慣性除去、force 中の継続を含みます。
 [単純な状態依存の `if`／`ifnone`](docs/notes/specify-state-execution.ja.md)も、機能上の到着時点の条件で選びます。
-vector、条件付きのエッジ依存、受動接続の path、明示的な pulse control、timing check は残作業です。
+vector と条件付きのエッジ依存の path、pulse control、timing check は P6 で動きます。受動接続の path と SDF は残作業です。
 
 P5 と P6 へ移す作業は、文書化した範囲を超える VPI、上記の残る specify の形、`%p` の残るハンドルと格納の形、
 class の依存の監視やプロパティの参照などの型付きの境界、残るコンテナの暗黙の感度と container/event の形、
@@ -266,13 +266,13 @@ suiteにスキップはありません。これらは日付付きの外部比較
 
 ## ビルド
 
-必要なものは CMake 3.28 以上、Ninja、Python 3.10 以上、C++23 compiler です。
+必要なものは CMake 3.28 以上、Ninja、Python 3.10 以上、libffi のビルドに使う `make`、C++23 compiler です。
 GCC 13 以上、Clang 18 以上と libc++ 18 以上、Clang 19 以上と libstdc++ 13 以上、
 または Apple clang 17 以上（Xcode 26）を使います。Clang 17/18 と libstdc++ の組では slang を C++23 として
 ビルドできません。Linux・macOS に対応します。
 
-最初の構成で固定版の slang、GoogleTest、standalone libfst、Z3 を取得します。
-制約ソルバを外すには `-DKIRIMASIM_WITH_Z3=OFF` を指定します。
+最初の構成で固定版の slang、GoogleTest、standalone libfst、Z3、libffi 3.8.2（DPI-C 用）を取得します。
+制約ソルバを外すには `-DKIRIMASIM_WITH_Z3=OFF`、libffi を外すには `-DKIRIMASIM_WITH_DPI=OFF` を指定します。
 FST の依存準備には zlib/bzip2 の開発用 library も必要です（Debian/Ubuntu は `zlib1g-dev libbz2-dev`、
 macOS は Command Line Tools SDK）。Meson、GTKWave、GLib、別の LZ4 は不要です。
 設定と preset は[ユーザーマニュアル](docs/USER_MANUAL.ja.md#ビルドとバージョンの確認)にあります。

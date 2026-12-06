@@ -7,6 +7,8 @@ The SVG files are the editable sources. They use text, paths and shapes, with
 their own styles and a white background, so they display without a Mermaid
 renderer, external fonts or scripts.
 
+- [Development progress](development-progress.svg): the phases, and the milestones
+  of the phase in progress, at the top of the [README](../../README.md).
 - [Related repositories](related-repositories.svg): what kirimasim uses and what
   uses it, in the [README](../../README.md#related-repositories).
 - [Debugging stages](debugging-stages.svg): the checks and diagnostic branches
