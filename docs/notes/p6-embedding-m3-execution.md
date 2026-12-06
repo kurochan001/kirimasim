@@ -10,7 +10,7 @@ Date: 2026-12-07. This note records the implementation of the [approved M3 propo
 | --- | --- | --- |
 | 1. The matrix on Verilator | The commit of this note | `embed/wrapper_matrix_verilator` runs the matrix of M2 with Verilator as the host: 38 rows, each the same as Verilator's direct run on macOS with Verilator 5.054 (2026-12-07) |
 | 2. Linux | — | Not started |
-| 3. CI | The commit that adds `verilator-install.yml` | The workflow `Verilator install time`, started by hand only, times a Homebrew install of Verilator on a macOS runner. It has not run yet: it waits for the release CI of 0.6.0 to free the runners. The decision whether CI runs the tests with Verilator then goes to the maintainer |
+| 3. CI | The commit that adds `verilator-install.yml`, and the commit that changes `ci.yml` | The workflow `Verilator install time` installed Verilator 5.054 from Homebrew on a macOS runner in 7 s (run 47711806857, 2026-12-07). Under the maintainer's standing approval of 2026-12-07, CI's macOS dev job installs it, so the embedding tests run with Verilator as the host on every push; the Linux runner has none new enough |
 
 ## Step 1: the matrix on Verilator
 
@@ -43,6 +43,12 @@ The rule for parameters is the same on kirimasim, where it must also agree with 
 
 - `embed/wrapper_matrix_verilator` (CTest, label `Cli`): skipped where CMake finds no `verilator`.
 - `embed/wrapper_matrix`: the same runner on kirimasim, now with the rule for parameters checked against M2's table.
+
+## Step 3: CI
+
+- **The measurement.** The workflow `Verilator install time` ran once by hand on 2026-12-07 (run 47711806857, image `macos-26-arm64` 20261130, Homebrew 7.0.17). `brew install verilator` downloaded and poured the bottle of Verilator 5.054 in 7 s.
+- **The decision.** M0's approval item 5 left CI to be decided from that time; the maintainer approved every recommendation on 2026-12-07. CI's macOS dev job installs Verilator from Homebrew before it configures, so `embed/wrapper_matrix_verilator` and the Verilator hosts of `embed/wave_matrix` run on every push. The other macOS jobs and the Linux jobs install nothing: Ubuntu 24.04 has Verilator 5.020 (M0), and building 5.054 there is not measured. On Linux, `embed/wrapper_matrix_verilator` is skipped, and the maintainer's Linux machine runs it (step 2).
+- **The counts.** The README's counts now come from the macOS dev job, where no test is skipped, as on the maintainer's Mac where `tools/local_ci.py` checks them. The Linux dev job had found one skipped test against the counts (run 47702213350).
 
 ## Not confirmed
 

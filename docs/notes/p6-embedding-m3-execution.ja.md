@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | 1. Verilator での行列 | このノートのコミット | `embed/wrapper_matrix_verilator` が、Verilator を host として M2 の行列を動かします。38 行で、それぞれ macOS の Verilator 5.054 で、Verilator の直接の実行と同じです（2026-12-07） |
 | 2. Linux | — | 未着手 |
-| 3. CI | `verilator-install.yml` を足すコミット | 手で始めたときだけ動くワークフロー `Verilator install time` が、macOS のランナーで Verilator の Homebrew でのインストールの時間を測る。まだ動かしていない。0.6.0 のリリースの CI がランナーを空けるのを待っている。その後、CI が Verilator で試験を動かすかの決定を保守者に戻す |
+| 3. CI | `verilator-install.yml` を足すコミットと、`ci.yml` を変えるコミット | ワークフロー `Verilator install time` は、macOS のランナーで Homebrew から Verilator 5.054 を 7 秒で入れた（run 47711806857、2026-12-07）。2026-12-07 の保守者の包括的な承認により、CI の macOS の dev のジョブがそれを入れ、push のたびに Verilator をホストにして埋め込みの試験が動く。Linux のランナーには十分新しいものがない |
 
 ## 段階 1：Verilator での行列
 
@@ -43,6 +43,12 @@
 
 - `embed/wrapper_matrix_verilator`（CTest、ラベル `Cli`）：CMake が `verilator` を見つけないところでは skip します。
 - `embed/wrapper_matrix`：kirimasim での同じランナー。パラメーターの規則を M2 の表と突き合わせるようになりました。
+
+## 段階 3：CI
+
+- **測ったこと。** ワークフロー `Verilator install time` を 2026-12-07 に手で 1 回動かしました（run 47711806857、イメージ `macos-26-arm64` 20261130、Homebrew 7.0.17）。`brew install verilator` は Verilator 5.054 のボトルを 7 秒でダウンロードして展開しました。
+- **決めたこと。** M0 の承認項目 5 は、CI をその時間から決めるとしていました。保守者は 2026-12-07 にすべての推奨を承認しました。CI の macOS の dev のジョブは、構成の前に Homebrew から Verilator を入れるので、`embed/wrapper_matrix_verilator` と `embed/wave_matrix` の Verilator のホストが push のたびに動きます。ほかの macOS のジョブと Linux のジョブは何も入れません。Ubuntu 24.04 の Verilator は 5.020 で（M0）、そこで 5.054 をビルドする時間は測っていません。Linux では `embed/wrapper_matrix_verilator` はスキップされ、保守者の Linux の機械がそれを動かします（段階 2）。
+- **数。** README の数は、試験がスキップされない macOS の dev のジョブから取るようにしました。保守者の Mac で `tools/local_ci.py` が確かめるのと同じ条件です。Linux の dev のジョブは、数に対してスキップされた試験を 1 つ見つけていました（run 47702213350）。
 
 ## 確認していないこと
 

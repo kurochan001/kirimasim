@@ -77,12 +77,6 @@ jobs:
       - name: Test
         run: ctest --preset ${{ matrix.preset }} --output-on-failure --output-junit "$GITHUB_WORKSPACE/build/ctest-junit.xml"
 
-      # The counts of the READMEs, from the tests of the dev configuration
-      # (tools/readme_counts.py, docs/counts.json).
-      - name: README counts
-        if: matrix.preset == 'dev'
-        run: python3 tools/readme_counts.py check --build build/dev --junit build/ctest-junit.xml
-
       - name: Check release optimization flags
         if: matrix.preset == 'release'
         run: python3 tools/check_release_flags.py
@@ -254,6 +248,16 @@ jobs:
             build/${{ matrix.preset }}/CMakeFiles/fc-stamp
           key: fetchcontent-macos-26-${{ matrix.preset }}-${{ hashFiles('cmake/*.cmake', 'cmake/*.in') }}
 
+      # Verilator 5.054 from Homebrew, so that the embedding tests run with
+      # Verilator as the host (embedding M3, step 3: a bottle installs in
+      # about 7 s on this runner, measured 2026-12-07). The Linux runner has
+      # no Verilator new enough, and there those tests are skipped.
+      - name: Install Verilator
+        if: matrix.preset == 'dev'
+        run: |
+          brew install verilator
+          verilator --version
+
       - name: Configure
         run: cmake --preset ${{ matrix.preset }} ${{ env.WERROR }}
 
@@ -261,7 +265,15 @@ jobs:
         run: cmake --build --preset ${{ matrix.preset }}
 
       - name: Test
-        run: ctest --preset ${{ matrix.preset }} --output-on-failure
+        run: ctest --preset ${{ matrix.preset }} --output-on-failure --output-junit "$GITHUB_WORKSPACE/build/ctest-junit.xml"
+
+      # The counts of the READMEs, from the tests of the dev configuration
+      # (tools/readme_counts.py, docs/counts.json). They are taken here, with
+      # Verilator, where no test is skipped, as on the maintainer's Mac that
+      # tools/local_ci.py runs on.
+      - name: README counts
+        if: matrix.preset == 'dev'
+        run: python3 tools/readme_counts.py check --build build/dev --junit build/ctest-junit.xml
 
       - name: Check release optimization flags
         if: matrix.preset == 'release'
