@@ -10,6 +10,7 @@
 
 #include "kirimasim/kernel/context.h"
 #include "kirimasim/sir/text_v1.h"
+#include "kirimasim/sir/types.h"
 #include "kirimasim/sir/verified.h"
 #include "kirimasim/vm/vm.h"
 
@@ -22,6 +23,7 @@ struct Bound {
     sir::SlotId slot;
     std::size_t offset = 0;
     std::size_t words = 0;
+    sir::Type type;
 };
 
 bool same(std::span<const std::uint64_t> a, std::span<const std::uint64_t> b) {
@@ -120,7 +122,7 @@ std::unique_ptr<Instance> Instance::create(std::string_view sir, std::span<const
         }
         auto& list = port.output ? impl->outputs : impl->inputs;
         auto& total = port.output ? impl->outputWords : impl->inputWords;
-        list.push_back({slot, total, words});
+        list.push_back({slot, total, words, impl->design.design().slot(slot).type});
         total += words;
     }
     impl->driven.assign(impl->inputWords, 0);
@@ -137,6 +139,20 @@ std::size_t Instance::words(std::size_t index) const {
     if (index < s.inputs.size()) return s.inputs[index].words;
     index -= s.inputs.size();
     return index < s.outputs.size() ? s.outputs[index].words : 0;
+}
+
+std::uint32_t Instance::width(std::size_t index) const {
+    const auto& s = *impl_;
+    if (index < s.inputs.size()) return s.inputs[index].type.width;
+    index -= s.inputs.size();
+    return index < s.outputs.size() ? s.outputs[index].type.width : 0;
+}
+
+bool Instance::fourState(std::size_t index) const {
+    const auto& s = *impl_;
+    if (index < s.inputs.size()) return sir::isFourState(s.inputs[index].type);
+    index -= s.inputs.size();
+    return index < s.outputs.size() && sir::isFourState(s.outputs[index].type);
 }
 std::size_t Instance::inputCount() const { return impl_->inputs.size(); }
 std::size_t Instance::outputCount() const { return impl_->outputs.size(); }

@@ -1,0 +1,7 @@
+// Copyright (c) 2026 The kirimasim Authors
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+#pragma once
+#include <string_view>
+namespace kirimasim::embed {
+inline constexpr std::string_view kEntryAbiText = R"kirima_entry_abi(@KIRIMA_ENTRY_ABI_TEXT@)kirima_entry_abi";
+}  // namespace kirimasim::embed

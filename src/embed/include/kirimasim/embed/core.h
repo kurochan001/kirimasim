@@ -60,6 +60,9 @@ public:
     /// The words of the value of port `index` in kernel order (two per 64
     /// bits of a four-state value, interleaved; one per 64 bits otherwise).
     [[nodiscard]] std::size_t words(std::size_t index) const;
+    /// The width in bits of port `index`, and whether its type is four-state.
+    [[nodiscard]] std::uint32_t width(std::size_t index) const;
+    [[nodiscard]] bool fourState(std::size_t index) const;
     /// The inputs and the outputs of `ports`, in their order.
     [[nodiscard]] std::size_t inputCount() const;
     [[nodiscard]] std::size_t outputCount() const;
