@@ -5,7 +5,8 @@
 // What a direct run gives its VM beside the design, carried into a library
 // (LIB_EXPORT_SPEC.md 1: the library is a direct run of the same SIR): the
 // islands of the analysis, the facts of the generated modules linked into
-// the library, and the limits of a direct run without options. `lib-create`
+// the library, the limits of a direct run without options, and the
+// waveform options of `lib-create` with the version that made it. `lib-create`
 // computes them as a direct run does and writes them as text; the core reads
 // them back, so that the library needs neither the analysis nor the
 // generator.
@@ -32,6 +33,13 @@ struct RunLimits {
 
 struct Binding {
     RunLimits limits;
+    /// "kirimasim <version>" of the kirimasim that made the library, for
+    /// the header of its dumps (WAVEFORM.md 8).
+    std::string version;
+    /// `lib-create`'s --wave, --wave-scope and --wave-glitches (CLI.md 1).
+    std::string waveFile;
+    std::vector<std::string> waveScopes;
+    bool waveGlitches = false;
     /// The island members, without their generated bodies.
     std::vector<vm::IslandMember> islands;
     /// With `--tier=native`: the digest of the design the modules were made

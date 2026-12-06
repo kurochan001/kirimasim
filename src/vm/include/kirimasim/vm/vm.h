@@ -106,6 +106,10 @@ struct RunOptions {
     std::string waveFile;
     std::vector<std::string> waveScopes;
     bool waveGlitches = false;
+    /// An embedded model's: its wrapper's hierarchical name, which names its
+    /// dump file and the scopes around its top (WAVEFORM.md 8). Empty in a
+    /// direct run.
+    std::string dumpInstance;
     /// --seed: the default seed of $urandom, $urandom_range and randcase
     /// (SYSTEM_TASKS.md 13.2).
     std::uint64_t seed = 0;

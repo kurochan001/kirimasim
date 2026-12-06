@@ -97,6 +97,7 @@ void printUsage(std::FILE* out) {
                "       kirimasim parse [options] <file>...\n"
                "       kirimasim lib-create [input options] [--state=2|4] [--tier=vm] "
                "[--seed=<n>]\n"
+               "                [--wave=<file>] [--wave-scope=<pattern>] [--wave-glitches]\n"
                "                [--lib-name=<name>] --out-dir=<dir> <file>...\n"
                "       kirimasim --load-sir=<file> [simulation options] [+plusarg]...\n"
                "       kirimasim --version\n"
@@ -237,18 +238,20 @@ bool isSlangPlusOption(std::string_view arg) {
 }
 
 /// Whether `lib-create` takes `arg` (CLI.md 1): the input options of 2.1,
-/// `--state`, `--tier=vm|native` and `--seed`, and files. It takes no
-/// other option of 2.2, as there is no run.
+/// `--state`, `--tier=vm|native`, `--seed`, the waveform options that the
+/// library keeps (WAVEFORM.md 8), and files. It takes no other option of
+/// 2.2, as there is no run.
 bool libCreateTakes(std::string_view arg) {
     if (!arg.starts_with('-') && !arg.starts_with('+')) return true;  // a file
     for (const std::string_view exact :
          {"-f", "-I", "-D", "-y", "--top", "--single-unit", "--help", "-h", "--version",
-          "--tier=vm", "--tier=native", "--state=2", "--state=4"})
+          "--tier=vm", "--tier=native", "--state=2", "--state=4", "--wave-glitches"})
         if (arg == exact) return true;
     for (const std::string_view prefix :
          {"-I", "-D", "-y", "--libdir=", "--top=", "--vpi=", "-W",
           "--compat=", "--max-hierarchy-depth=", "--max-generate-steps=", "--max-constexpr-depth=",
-          "--max-constexpr-steps=", "--error-limit=", "--timescale=", "--seed="})
+          "--max-constexpr-steps=", "--error-limit=", "--timescale=", "--seed=", "--wave=",
+          "--wave-scope="})
         if (arg.starts_with(prefix)) return true;
     return isSlangPlusOption(arg);
 }
@@ -959,6 +962,10 @@ int runLibCreate(kirimasim::kernel::Context& context, const Options& o, RunResul
                       .maxSlotEvents = o.maxSlotEvents,
                       .maxSccIter = o.maxSccIter,
                       .maxProcs = o.maxProcs};
+    options.version = std::string("kirimasim ") + kirimasim::driver::kVersion;
+    options.waveFile = o.waveFile;
+    options.waveScopes = o.waveScopes;
+    options.waveGlitches = o.waveGlitches;
     return kirimasim::driver::libCreate(compiled, options);
 }
 

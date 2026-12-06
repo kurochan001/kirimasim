@@ -141,6 +141,52 @@ bool globMatch(std::string_view pattern, std::string_view text) {
     return p == pattern.size();
 }
 
+std::string instanceFileName(std::string_view name, std::string_view instance) {
+    const auto slash = name.find_last_of('/');
+    const std::size_t base = slash == std::string_view::npos ? 0 : slash + 1;
+    const auto dot = name.find_last_of('.');
+    const std::size_t at = dot == std::string_view::npos || dot < base ? name.size() : dot;
+    std::string inserted = ".";
+    for (const char c : instance) {
+        const auto u = static_cast<unsigned char>(c);
+        const bool plain = (u >= 'a' && u <= 'z') || (u >= 'A' && u <= 'Z') ||
+                           (u >= '0' && u <= '9') ||
+                           std::string_view("_.[]$-").find(c) != std::string_view::npos;
+        if (plain) {
+            inserted += c;
+        } else {
+            constexpr std::string_view kHex = "0123456789ABCDEF";
+            inserted += '%';
+            inserted += kHex[u >> 4];
+            inserted += kHex[u & 15];
+        }
+    }
+    std::string out(name.substr(0, at));
+    out += inserted;
+    out += name.substr(at);
+    return out;
+}
+
+std::vector<std::string> nameComponents(std::string_view path) {
+    std::vector<std::string> out;
+    std::size_t i = 0;
+    while (i <= path.size()) {
+        std::size_t end = i;
+        if (end < path.size() && path[end] == '\\') {
+            // An escaped identifier: through the white space that ends it.
+            while (end < path.size() && path[end] != ' ' && path[end] != '\t' && path[end] != '\n')
+                ++end;
+            if (end < path.size()) ++end;
+        }
+        // The rest of the component, such as the index of a generate block.
+        while (end < path.size() && path[end] != '.')
+            ++end;
+        out.emplace_back(path.substr(i, end - i));
+        i = end + 1;
+    }
+    return out;
+}
+
 Dump::Dump(Output& output, Store& store, const Files* files)
     : output_(output), store_(store), files_(files) {}
 Dump::~Dump() { close(); }
@@ -264,6 +310,8 @@ void Dump::finish(const Scheduler& s) {
 }
 
 void Dump::start(const Scheduler& s) {
+    // An embedded model writes a file of its own (WAVEFORM.md 8).
+    if (!setup_.instance.empty()) name_ = instanceFileName(name_, setup_.instance);
     const bool binary = commandLine_ && name_.ends_with(".fst");
     const auto path = files_ ? files_->path(name_, true) : name_;
     if (binary) {
@@ -365,25 +413,39 @@ void Dump::header(const std::vector<bool>& scopes, const std::vector<bool>& vars
         if (vars[v]) needed[setup_.vars[v].scope] = true;
     for (std::size_t i = rows.size(); i-- > 0;)
         if (needed[i] && rows[i].parent != kNoRow) needed[rows[i].parent] = true;
+    const auto scope = [&](DumpScopeKind kind, const std::string& name) {
+        if (binary_) {
+            fstWriterSetScope(binary_->writer, binaryScope(kind), name.c_str(), nullptr);
+        } else {
+            chunk_ += "$scope ";
+            chunk_ += kindName(kind);
+            chunk_ += " " + name + " $end\n";
+        }
+    };
+    const auto upscope = [&] {
+        if (binary_)
+            fstWriterSetUpscope(binary_->writer);
+        else
+            chunk_ += "$upscope $end\n";
+    };
+    // An embedded model's top is named by the last component of its
+    // wrapper's hierarchical name, inside module scopes named by the others
+    // (WAVEFORM.md 8).
+    std::vector<std::string> around;
+    if (!setup_.instance.empty()) around = nameComponents(setup_.instance);
+    for (std::size_t c = 0; c + 1 < around.size(); ++c)
+        scope(DumpScopeKind::Module, around[c]);
     std::vector<std::uint32_t> open;
     std::size_t v = 0;
     for (std::uint32_t i = 0; i < rows.size(); ++i) {
         if (!needed[i]) continue;
         while (!open.empty() && open.back() != rows[i].parent) {
-            if (binary_)
-                fstWriterSetUpscope(binary_->writer);
-            else
-                chunk_ += "$upscope $end\n";
+            upscope();
             open.pop_back();
         }
-        if (binary_) {
-            fstWriterSetScope(binary_->writer, binaryScope(rows[i].kind), rows[i].name.c_str(),
-                              nullptr);
-        } else {
-            chunk_ += "$scope ";
-            chunk_ += kindName(rows[i].kind);
-            chunk_ += " " + rows[i].name + " $end\n";
-        }
+        const bool top =
+            rows[i].parent == kNoRow && !around.empty() && rows[i].path == setup_.instance;
+        scope(rows[i].kind, top ? around.back() : rows[i].name);
         open.push_back(i);
         while (v < setup_.vars.size() && setup_.vars[v].scope < i)
             ++v;
@@ -423,12 +485,10 @@ void Dump::header(const std::vector<bool>& scopes, const std::vector<bool>& vars
             chunk_ += " $end\n";
         }
     }
-    for (; !open.empty(); open.pop_back()) {
-        if (binary_)
-            fstWriterSetUpscope(binary_->writer);
-        else
-            chunk_ += "$upscope $end\n";
-    }
+    for (; !open.empty(); open.pop_back())
+        upscope();
+    for (std::size_t c = 0; c + 1 < around.size(); ++c)
+        upscope();
     if (!binary_) chunk_ += "$enddefinitions $end\n";
 }
 

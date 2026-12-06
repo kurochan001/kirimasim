@@ -8,6 +8,7 @@
 #include <gtest/gtest.h>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "kirimasim/embed/binding.h"
 #include "kirimasim/sir/design.h"
@@ -21,6 +22,10 @@ namespace v = kirimasim::vm;
 e::Binding full() {
     e::Binding b;
     b.limits = {1000000000, 1000000, 100000000, 65536, UINT64_MAX};
+    b.version = "kirimasim 0.0.0";
+    b.waveFile = "out dir/w\n.fst";
+    b.waveScopes = {"tb.*", "a,b ?"};
+    b.waveGlitches = true;
     v::IslandMember plain{s::ProcessId{0}, 0, 0, {}};
     plain.triggers.push_back({{s::SlotId{1}, 0, 1, 0, 8}, s::Edge::Pos, s::kNone, s::kNone});
     plain.triggers.push_back(
@@ -87,6 +92,11 @@ TEST(EmbedBinding, TheTextReadsBackAsItWasWritten) {
     ASSERT_EQ(read.guards.size(), 2U);
     EXPECT_EQ(read.guards[0].inputs.size(), 1U);
     EXPECT_TRUE(read.guards[1].inputs.empty());
+    // The version and the waveform options of lib-create, any bytes.
+    EXPECT_EQ(read.version, "kirimasim 0.0.0");
+    EXPECT_EQ(read.waveFile, "out dir/w\n.fst");
+    EXPECT_EQ(read.waveScopes, (std::vector<std::string>{"tb.*", "a,b ?"}));
+    EXPECT_TRUE(read.waveGlitches);
 }
 
 TEST(EmbedBinding, TextThatBindingTextDoesNotWriteIsRefused) {
@@ -107,7 +117,8 @@ TEST(EmbedBinding, TextThatBindingTextDoesNotWriteIsRefused) {
     for (const std::string_view line :
          {"limits 1 2 3 4", "limits 1 2 3 4 5 6", "limits 1 2 3 4 -5", "island 0 0 0 0 1 1 0",
           "island 0 0 0 0 1 1 0 0 0 0 4 0 0", "island 0 0 0 0 99", "island 4294967296 0 0 0 0",
-          "native 00", "facts regular", "bodies 1 0", "unknown 1"}) {
+          "native 00", "facts regular", "bodies 1 0", "unknown 1", "version 6", "version 6g",
+          "wave", "wave 61 62", "wave-scope", "wave-glitches 1"}) {
         const std::string bad = "kirimasim-binding 1\n" + std::string(line) + "\nend\n";
         EXPECT_TRUE(refused(bad));
     }
@@ -119,6 +130,14 @@ TEST(EmbedBinding, TextThatBindingTextDoesNotWriteIsRefused) {
     EXPECT_TRUE(refused(native + "facts regular\nflags 2 0\nend\n"));
     EXPECT_TRUE(refused(native + "facts regular\nguard 0 0\nfacts known\nend\n"));
     EXPECT_TRUE(refused("kirimasim-binding 1\nnative " + std::string(64, 'g') + "\nend\n"));
+    // The version and the waveform options come before the islands, in the
+    // order bindingText writes them, each once.
+    const std::string head = "kirimasim-binding 1\nlimits 1 2 3 4 5\n";
+    EXPECT_TRUE(refused(head + "island 0 0 0 0 0\nversion 61\nend\n"));
+    EXPECT_TRUE(refused(head + "wave 61\nversion 61\nend\n"));
+    EXPECT_TRUE(refused(head + "wave-scope 61\nwave 61\nend\n"));
+    EXPECT_TRUE(refused(head + "wave-glitches\nwave-glitches\nend\n"));
+    EXPECT_TRUE(refused(head + "wave-glitches\nwave-scope 61\nend\n"));
 }
 
 TEST(EmbedBinding, EveryIdMustBeOneOfTheDesign) {

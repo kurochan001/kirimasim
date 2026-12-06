@@ -11297,6 +11297,7 @@ private:
         s.waveFile = options_.waveFile;
         s.scopePatterns = options_.waveScopes;
         s.glitches = options_.waveGlitches;
+        s.instance = options_.dumpInstance;
         return s;
     }
 
@@ -12102,6 +12103,10 @@ struct Model::Impl {
     RunResult stop() {
         closed = true;
         endPending = true;
+        // A host may end without final procedures (LIB_EXPORT_SPEC.md 6,
+        // M14): the dump keeps what the model wrote up to its end, as
+        // $dumpflush writes it (WAVEFORM.md 8).
+        context->dump().flush();
         return vm.endResult();
     }
     RunResult close() {

@@ -11,6 +11,7 @@
 #include <memory>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #include <unistd.h>
 
@@ -29,6 +30,8 @@ using kirimasim::kernel::DumpSetup;
 using kirimasim::kernel::DumpType;
 using kirimasim::kernel::DumpVar;
 using kirimasim::kernel::globMatch;
+using kirimasim::kernel::instanceFileName;
+using kirimasim::kernel::nameComponents;
 using kirimasim::kernel::OutputDestinations;
 
 struct CloseFile {
@@ -169,6 +172,27 @@ TEST(Dump, Patterns) {
     EXPECT_TRUE(globMatch("top.a*", "top.a*cd"));
     EXPECT_FALSE(globMatch("a*b*c", "axxcyyb"));
     EXPECT_FALSE(globMatch("", "a"));
+}
+
+// An embedded model's file: its wrapper's name before the suffix, with the
+// bytes that could leave the directory written as %XX (WAVEFORM.md 8).
+TEST(Dump, AnEmbeddedModelsFileCarriesItsWrappersName) {
+    EXPECT_EQ(instanceFileName("dut.vcd", "tb.u1"), "dut.tb.u1.vcd");
+    EXPECT_EQ(instanceFileName("out/w.fst", "tb.g[0].u$-_"), "out/w.tb.g[0].u$-_.fst");
+    EXPECT_EQ(instanceFileName("a.b/dump", "tb.u"), "a.b/dump.tb.u");
+    EXPECT_EQ(instanceFileName("x.y.vcd", "t"), "x.y.t.vcd");
+    EXPECT_EQ(instanceFileName(".vcd", "t"), ".t.vcd");
+    EXPECT_EQ(instanceFileName("d.vcd", "tb.\\u/1 "), "d.tb.%5Cu%2F1%20.vcd");
+    EXPECT_EQ(instanceFileName("d.vcd", "tb.%"), "d.tb.%25.vcd");
+}
+
+// The components of a hierarchical name as %m writes it: an escaped
+// identifier keeps its backslash and its space, and its dots.
+TEST(Dump, TheComponentsOfAHierarchicalName) {
+    EXPECT_EQ(nameComponents("tb"), (std::vector<std::string>{"tb"}));
+    EXPECT_EQ(nameComponents("tb.g[0].u1"), (std::vector<std::string>{"tb", "g[0]", "u1"}));
+    EXPECT_EQ(nameComponents("tb.\\u.1 .v"), (std::vector<std::string>{"tb", "\\u.1 ", "v"}));
+    EXPECT_EQ(nameComponents("\\a.b "), (std::vector<std::string>{"\\a.b "}));
 }
 
 }  // namespace

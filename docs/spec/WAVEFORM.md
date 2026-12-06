@@ -9,6 +9,8 @@ selection, filtering and dump controls.
 
 **FST amendment (approved 2026-11-03):** [FST contract sections 1–8](../notes/fst-p1-proposal.md) are the operative amendment to sections 1–7 below for explicit `--wave=<file>.fst`. They define the shared selection/timing rules and FST-specific representation, controls, soft compressed-block limit and ownership. They supersede the earlier FST deferral and `.vcd`-only acceptance rule for this delivery; VCD semantics stay unchanged. [Native execution](../notes/fst-execution.md) and the separately approved [one-case CLI expectation migration](../notes/fst-expectation-migration.md) are implemented and verified.
 
+**Embedded models (approved 2026-12-07):** section 8 sets how the dump of a model embedded with `lib-create` differs from a direct run's ([P7 embedding M4 proposal](../notes/p6-embedding-m4-proposal.md)).
+
 **Revision (2026-10-24):** old P2→P3, old P3→P4 and old P4→P5; new P2 (SIR v1) is inserted, with tier numbers unchanged ([mapping](../notes/phase-renumbering.md)).
 
 **Phase scope amendment (approved 2026-10-23):** [P1_SCOPE](P1_SCOPE.md)
@@ -80,3 +82,18 @@ This document sets what kirimasim writes as waveforms: the 4-state VCD file of 2
 - FST viewer interoperability and performance; the pinned-reader execution checks are recorded separately, not viewer evidence.
 - The extended VCD of 21.7.3 (P6, with strengths).
 - What a dump of the variables of a class gives (P5).
+
+## 8. Embedded models
+
+An embedded model (LIB_EXPORT_SPEC) dumps as a direct run of its design does (2 to 5), with these differences (rules of this document, added 2026-12-07, approved):
+
+- **Its file.** The name a direct run would use is the design's `$dumpfile`, `dump.vcd`, or the `--wave` of `lib-create`. The model inserts a dot and its wrapper's hierarchical name, as `%m` writes it, before the last dot of that name's base name, or at its end when the base name has none. So `dut.vcd` of the instance `tb.u1` is `dut.tb.u1.vcd`.
+  - Every byte of the inserted name other than an ASCII letter, a digit and `_ . [ ] $ -` is written as `%` and two upper-case hexadecimal digits. The file then stays in the directory of the name, whatever the instance's name holds.
+  - A relative name is taken from the host's working directory. Two instances never write one file.
+- **Its scopes.** The components of the wrapper's hierarchical name are written as nested scopes of type `module`, the last of which is the model's top. The file then reads as the subtree that a direct run of the host's design would write when it dumps that instance. The host's scopes above the wrapper may be generate or named blocks; the model cannot see their kinds and writes them as modules.
+- **Its header.** `$date` is the time the model was made. `$version` names the version of kirimasim that made the library, then the call as in 3, or `--wave=<file>` as given to `lib-create`.
+- **`--wave` at `lib-create`.** `--wave`, `--wave-scope` and `--wave-glitches` given to `lib-create` act in every instance of the library as in a direct run (5). The patterns of `--wave-scope` match the names of rule 8 of LIB_EXPORT_SPEC 4, which begin with the wrapper's hierarchical name.
+- **Its end.** The file is written out and closed at the end of rule 10 of LIB_EXPORT_SPEC 4, in the wrapper's `final` block, as a direct run's is at its end (4).
+  - When the model ends itself in a call (rule 6), it also writes out what it has buffered, as `$dumpflush` does. A host that then ends without final procedures (M14) leaves the file as it was after the last time slot that ended before that call.
+  - An FST file is complete only when closed; what readers make of one that was never closed is not confirmed.
+- **The last time slot.** A change that the host makes in the time slot in which it ends, after the wrapper last called the model, does not reach the model (UNSPECIFIED_BEHAVIOR M8). The file can then lack a last time that a direct run's has.

@@ -85,7 +85,23 @@ struct DumpSetup {
     std::string waveFile;
     std::vector<std::string> scopePatterns;  ///< --wave-scope
     bool glitches = false;                   ///< --wave-glitches
+    /// An embedded model's: its wrapper's hierarchical name, as `%m` writes
+    /// it (LIB_EXPORT_SPEC.md 4, rule 8), which names its file and the
+    /// scopes around its top (WAVEFORM.md 8). Empty in a direct run.
+    std::string instance;
 };
+
+/// The file of an embedded model whose wrapper is `instance` (WAVEFORM.md
+/// 8): `name` with a dot and `instance` inserted before the last dot of its
+/// base name, or at its end when it has none. Every byte of `instance` other
+/// than an ASCII letter, a digit and `_ . [ ] $ -` is written as `%` and two
+/// hexadecimal digits, so that the name stays in the directory of `name`.
+[[nodiscard]] std::string instanceFileName(std::string_view name, std::string_view instance);
+
+/// The components of a hierarchical name as `%m` writes it: split at its
+/// dots, except within an escaped identifier, which runs from its backslash
+/// through the space that ends it, and keeps both.
+[[nodiscard]] std::vector<std::string> nameComponents(std::string_view path);
 
 /// What became of a call of $dumpfile or $dumpvars: done, or ignored as
 /// too late or under --wave (the warnings of UNSPECIFIED_BEHAVIOR.md D3).

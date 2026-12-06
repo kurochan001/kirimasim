@@ -315,6 +315,10 @@ int libCreate(const front::CompileResult& compiled, const LibCreateOptions& opti
     const auto table = analysis::analyzeIslands(*saved.verified, &iterations);
     embed::Binding binding;
     binding.limits = options.limits;
+    binding.version = options.version;
+    binding.waveFile = options.waveFile;
+    binding.waveScopes = options.waveScopes;
+    binding.waveGlitches = options.waveGlitches;
     IslandModules modules;
     if (table) {
         binding.islands = islandMembers(saved.verified->design(), *table, iterations);

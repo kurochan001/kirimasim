@@ -2,7 +2,7 @@
 
 [日本語](p6-embedding-m4-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-07. Status: approved the same day under the maintainer's standing approval of the recommended options, recorded with the commit that adds this note. M4 of the [embedding plan](p6-embedding-plan.md) (in P7) covers three things:
+Date: 2026-12-07. Status: approved the same day under the maintainer's standing approval of the recommended options, recorded with the commit that adds this note. [Execution record](p6-embedding-m4-execution.md). M4 of the [embedding plan](p6-embedding-plan.md) (in P7) covers three things:
 
 - the waveforms that an embedded model writes, which the host cannot see into, with a file per instance;
 - the place of the saved database of item 6b of [P8 preparation](p8-preparation.md);
@@ -43,7 +43,7 @@ H's own scopes above W may be named or generate blocks. The model cannot see the
 - **`$date`** is the time M was created, in the form of WAVEFORM 3.
 - **`$version`** names the version of kirimasim that made the library, then the `$dumpfile` call as written or `--wave=<file>` as given to `lib-create`, as for a direct run.
 
-The library's core gives the Context both, as a driver does.
+The library's core gives the Context both, as a driver does. A library has no driver, so RUNTIME_ABI 9.3.8, under which only the driver reads outside inputs, gains that the library's core reads the time of day once, when it makes M.
 
 ## Proposal 4: `--wave` at `lib-create`
 

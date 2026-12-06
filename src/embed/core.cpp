@@ -3,7 +3,9 @@
 #include "kirimasim/embed/core.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
+#include <ctime>  // kirimasim: banned-ok madeAt reads the date once (RUNTIME_ABI.md 9.3.8)
 #include <optional>
 #include <string>
 #include <utility>
@@ -22,9 +24,25 @@
 namespace kirimasim::embed {
 namespace {
 
+/// The time M is made, for its dump's `$date` (WAVEFORM.md 3, 8). A library
+/// has no driver: its core reads the time of day once, as a driver reads the
+/// start of its run, and gives it to the Context (RUNTIME_ABI.md 9.3.8).
+std::string madeAt() {
+    // kirimasim: banned-ok the one reading of the time of day (RUNTIME_ABI.md 9.3.8)
+    const std::time_t now = std::time(nullptr);
+    std::tm utc{};
+    std::array<char, 32> date{};
+    // kirimasim: banned-ok the same reading, in UTC
+    if (gmtime_r(&now, &utc) == nullptr) return {};
+    // kirimasim: banned-ok the same reading, written as WAVEFORM.md 3 writes it
+    std::strftime(date.data(), date.size(), "%Y-%m-%d %H:%M:%S UTC", &utc);
+    return date.data();
+}
+
 /// Gives the run what the binding holds, as a direct run of the design
-/// gives its VM (LIB_EXPORT_SPEC.md 1): the island members, the limits, and
-/// the generated modules attached and bound by vm, as a direct run's are.
+/// gives its VM (LIB_EXPORT_SPEC.md 1): the island members, the limits, the
+/// version and the waveform options of `lib-create`, and the generated
+/// modules attached and bound by vm, as a direct run's are.
 /// An error message, or empty.
 std::string applyBinding(const sir::VerifiedDesign& design, const Binding& binding,
                          const Options& options, vm::RunOptions& run, kernel::Limits& limits) {
@@ -35,6 +53,10 @@ std::string applyBinding(const sir::VerifiedDesign& design, const Binding& bindi
     limits.maxProcs = binding.limits.maxProcs;
     run.maxSteps = binding.limits.maxSteps;
     run.islands = binding.islands;
+    run.version = binding.version;
+    run.waveFile = binding.waveFile;
+    run.waveScopes = binding.waveScopes;
+    run.waveGlitches = binding.waveGlitches;
     if (!binding.native) return {};
     if (options.regular == nullptr || (binding.hasKnown && options.known == nullptr))
         return "the library does not hold the generated modules that its binding names";
@@ -161,6 +183,10 @@ std::unique_ptr<Instance> Instance::create(std::string_view sir, std::span<const
     vm::RunOptions run;
     run.seed = options.seed;
     run.approximateTwoState = options.twoState;
+    // The dump's date is the time M is made, and its file and scopes carry
+    // W's name (WAVEFORM.md 8).
+    run.date = madeAt();
+    run.dumpInstance = std::string(options.scope);
     kernel::Limits limits;
     if (!options.binding.empty()) {
         Binding binding;

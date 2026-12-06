@@ -21,6 +21,29 @@ void number(std::string& out, std::uint64_t value) {
     out += std::to_string(value);
 }
 
+/// A string as its bytes in hexadecimal, so that any bytes fit in a word.
+void stringLine(std::string& out, std::string_view key, std::string_view value) {
+    out += key;
+    out += ' ';
+    for (const char c : value) {
+        const auto u = static_cast<unsigned char>(c);
+        out += kDigits[u >> 4];
+        out += kDigits[u & 15];
+    }
+    out += '\n';
+}
+
+bool readText(std::string_view hex, std::string& out) {
+    if (hex.size() % 2 != 0) return false;
+    out.clear();
+    for (std::size_t i = 0; i < hex.size(); i += 2) {
+        const auto hi = kDigits.find(hex[i]), lo = kDigits.find(hex[i + 1]);
+        if (hi == std::string_view::npos || lo == std::string_view::npos) return false;
+        out += static_cast<char>(hi * 16 + lo);
+    }
+    return true;
+}
+
 void range(std::string& out, const sir::SlotRange& r) {
     for (const std::uint64_t v :
          {std::uint64_t{r.slot.index()}, std::uint64_t{r.firstElem}, std::uint64_t{r.numElems},
@@ -210,6 +233,11 @@ std::string bindingText(const Binding& b) {
                          b.limits.maxSccIter, b.limits.maxProcs})
         number(out, v);
     out += '\n';
+    stringLine(out, "version", b.version);
+    if (!b.waveFile.empty()) stringLine(out, "wave", b.waveFile);
+    for (const auto& pattern : b.waveScopes)
+        stringLine(out, "wave-scope", pattern);
+    if (b.waveGlitches) out += "wave-glitches\n";
     for (const auto& m : b.islands) {
         out += "island";
         for (const std::uint64_t v :
@@ -275,6 +303,20 @@ bool parseBinding(std::string_view text, Binding& out, std::string& error) {
             ok = line.number(out.limits.maxSteps) && line.number(out.limits.maxZeroDelay) &&
                  line.number(out.limits.maxSlotEvents) && line.number(out.limits.maxSccIter) &&
                  line.number(out.limits.maxProcs);
+        } else if (key == "version" && out.islands.empty() && !out.native) {
+            // The version and the waveform options come before the islands,
+            // in the order bindingText writes them.
+            ok = out.waveFile.empty() && out.waveScopes.empty() && !out.waveGlitches &&
+                 readText(line.word(), out.version);
+        } else if (key == "wave" && out.islands.empty() && !out.native) {
+            ok = out.waveScopes.empty() && !out.waveGlitches &&
+                 readText(line.word(), out.waveFile) && !out.waveFile.empty();
+        } else if (key == "wave-scope" && out.islands.empty() && !out.native) {
+            ok = !out.waveGlitches && readText(line.word(), out.waveScopes.emplace_back()) &&
+                 !out.waveScopes.back().empty();
+        } else if (key == "wave-glitches" && out.islands.empty() && !out.native) {
+            ok = !out.waveGlitches;
+            out.waveGlitches = true;
         } else if (key == "island" && !out.native) {
             out.islands.emplace_back();
             ok = readIsland(line, out.islands.back());

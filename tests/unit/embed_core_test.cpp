@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -387,6 +388,90 @@ TEST(EmbedCore, APortMustBeAnIntegralSlotOfTheDesign) {
     error.clear();
     EXPECT_EQ(e::Instance::create(saved(kRegister), {}, {}, error), nullptr);
     EXPECT_NE(error.find("streams"), std::string::npos);
+}
+
+/// The whole of a file, or empty when it is not there.
+std::string fileText(const std::filesystem::path& path) {
+    std::ifstream stream(path);
+    return {std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
+}
+
+/// A design whose top dumps everything into `file`.
+std::string dumping(const std::filesystem::path& file, std::string_view more = {}) {
+    return R"(
+module top(input logic d, output logic y);
+  assign y = d;
+  initial begin $dumpfile(")" +
+           file.string() + R"("); $dumpvars; end
+)" + std::string(more) +
+           "\nendmodule\n";
+}
+
+TEST(EmbedCore, EachInstanceDumpsToAFileOfItsOwn) {
+    // WAVEFORM.md 8: the file of each instance carries its wrapper's name,
+    // whose components are the scopes around the top; the date is the time
+    // the model was made.
+    const Source dir("");
+    ASSERT_FALSE(dir.directory.empty());
+    const auto text = saved(dumping(dir.directory / "d.vcd"));
+    const std::vector<e::Port> ports{{"top.d", false}, {"top.y", true}};
+    const std::array<std::string, 2> scopes{"tb.u1", "tb.g[0].\\u.1 "};
+    std::array<std::unique_ptr<e::Instance>, 2> models;
+    Capture out;
+    for (std::size_t i = 0; i < models.size(); ++i) {
+        std::string error;
+        e::Options options{0, out.file, out.file};
+        options.scope = scopes[i];
+        models[i] = e::Instance::create(text, ports, options, error);
+        ASSERT_NE(models[i], nullptr) << error;
+    }
+    for (std::uint64_t t = 0; t < 3; ++t)
+        for (auto& model : models)
+            EXPECT_EQ(call(*model, t, words({v4(t % 2)}), 2).state, e::State::Running);
+    for (auto& model : models)
+        EXPECT_EQ(model->finish(), e::State::Ended);
+    EXPECT_FALSE(std::filesystem::exists(dir.directory / "d.vcd"));
+    const auto first = fileText(dir.directory / "d.tb.u1.vcd");
+    const auto second = fileText(dir.directory / "d.tb.g[0].%5Cu.1%20.vcd");
+    EXPECT_NE(first.find("$scope module tb $end\n$scope module u1 $end\n$var wire 1 ! d $end"),
+              std::string::npos)
+        << first;
+    EXPECT_NE(second.find("$scope module tb $end\n$scope module g[0] $end\n"
+                          "$scope module \\u.1  $end\n$var wire 1 ! d $end"),
+              std::string::npos)
+        << second;
+    for (const auto& dump : {first, second}) {
+        const auto date = dump.substr(0, dump.find("\n$end"));
+        EXPECT_EQ(date.size(), std::string("$date\n\t2026-12-07 00:00:00 UTC").size()) << dump;
+        EXPECT_TRUE(date.ends_with(" UTC")) << dump;
+        EXPECT_NE(dump.find("#1\n1!\n1\"\n#2\n0!\n0\"\n"), std::string::npos) << dump;
+        // Every scope around the top is closed before the definitions end.
+        const auto count = [&](std::string_view word) {
+            std::size_t n = 0;
+            for (auto at = dump.find(word); at != std::string::npos; at = dump.find(word, at + 1))
+                ++n;
+            return n;
+        };
+        EXPECT_EQ(count("$scope "), count("$upscope "));
+    }
+}
+
+TEST(EmbedCore, AModelThatEndsItselfHasWrittenItsDump) {
+    // WAVEFORM.md 8: a host may end without final procedures after M ends
+    // itself, so the dump holds what M wrote before that call.
+    const Source dir("");
+    ASSERT_FALSE(dir.directory.empty());
+    Embedded m(dumping(dir.directory / "d.vcd", "  always @(d) if (d) $stop;"),
+               {{"top.d", false}, {"top.y", true}});
+    ASSERT_NE(m.model, nullptr);
+    EXPECT_EQ(call(*m.model, 0, words({v4(0)}), 2).state, e::State::Running);
+    EXPECT_EQ(call(*m.model, 1, words({v4(1)}), 2).state, e::State::Stop);
+    const auto written = fileText(dir.directory / "d.vcd");
+    EXPECT_NE(written.find("$enddefinitions $end\n#0\n$dumpvars\n0!\n0\"\n$end\n"),
+              std::string::npos)
+        << written;
+    EXPECT_EQ(m.model->finish(), e::State::Ended);
+    EXPECT_NE(fileText(dir.directory / "d.vcd").find("#1\n1!\n"), std::string::npos);
 }
 
 }  // namespace

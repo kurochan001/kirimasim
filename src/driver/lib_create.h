@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "kirimasim/embed/binding.h"
 #include "kirimasim/front/front.h"
@@ -20,6 +21,12 @@ struct LibCreateOptions {
     /// The limits of a direct run without options (CLI.md 2.6), which the
     /// library keeps.
     embed::RunLimits limits;
+    /// "kirimasim <version>", and --wave, --wave-scope and --wave-glitches,
+    /// which the library keeps for its dumps (WAVEFORM.md 8).
+    std::string version;
+    std::string waveFile;
+    std::vector<std::string> waveScopes;
+    bool waveGlitches = false;
 };
 
 /// The products of `kirimasim lib-create` for a compiled design (CLI.md 1,
