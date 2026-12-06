@@ -37,6 +37,18 @@ list(REMOVE_DUPLICATES lib_flags)
 if(CMAKE_OSX_SYSROOT)
     list(APPEND lib_flags -isysroot "${CMAKE_OSX_SYSROOT}")
 endif()
+# A library keeps only its entries global (LIB_EXPORT_SPEC.md 1). GCC gives
+# inline variables and the static data of templates the binding
+# STB_GNU_UNIQUE: objcopy left such symbols global in lib<name>.a (GCC 13 in
+# CI, 2026-12-07), and the dynamic linker joins them across libraries loaded
+# with RTLD_LOCAL. So the archives that a library holds, and the generated
+# code that lib-create compiles with these flags, are compiled without it.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    foreach(target IN ITEMS kirimasim_embed kirimasim_vm kirimasim_sir kirimasim_kernel)
+        target_compile_options(${target} PRIVATE -fno-gnu-unique)
+    endforeach()
+    list(APPEND lib_flags -fno-gnu-unique)
+endif()
 set(lib_flags_text "")
 foreach(flag IN LISTS lib_flags)
     string(APPEND lib_flags_text "\"${flag}\", ")
