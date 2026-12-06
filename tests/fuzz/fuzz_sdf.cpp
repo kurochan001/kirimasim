@@ -36,7 +36,7 @@ namespace sdf = kernel::sdf;
 /// (a => y), if (en == 1'b0) (a => y) and ifnone (a => y), all on row 0,
 /// checks 0 and 1, gates 0 and 1, and the load points u.a, on the net of
 /// n with the source u.y, and u.en inside it, on the net of m with the
-/// sources u.y and u.z.
+/// sources u.y and u.z, apart: a row for each (P6 M6 step 5).
 sdf::Design design() {
     sdf::Design d;
     d.precision = -15;
@@ -93,14 +93,17 @@ sdf::Design design() {
     net.names = {{0, "n", 0, sdf::NetName::Net},
                  {1, "a", 0, sdf::NetName::Input},
                  {1, "y", 0, sdf::NetName::Output}};
+    net.sources = 1;
     d.nets.push_back(net);
+    net.sources = 2;
     net.names = {{0, "m", 0, sdf::NetName::Net},
                  {1, "en", 0, sdf::NetName::Input},
                  {1, "y", 0, sdf::NetName::Output},
                  {1, "z", 0, sdf::NetName::InOut}};
     d.nets.push_back(net);
     d.loads.push_back({1, "a", 0, 0});
-    d.loads.push_back({1, "en", 0, 1});
+    d.loads.push_back({1, "en", 0, 1, 2});
+    d.loads.push_back({1, "en", 0, 1, 3});
     return d;
 }
 
@@ -111,25 +114,29 @@ bool configure(kernel::Context& ctx) {
     const auto a = ctx.store().add(kernel::Domain::Four, 1, 1, kernel::Init::Zero);
     const auto y = ctx.store().add(kernel::Domain::Four, 1, 1, kernel::Init::Zero);
     const kernel::StrengthRange strong0{-6, -6};
+    // Nodes: y, then the nets inside u.a and u.en, each a component; y has
+    // origins 0 and 4, the second for u.z, and u.en a row for each source.
     std::array<kernel::StrengthNodeSpec, 3> nodes{};
-    std::array<kernel::StrengthOriginSpec, 3> origins{};
+    std::array<kernel::StrengthOriginSpec, 5> origins{};
     for (std::uint32_t i = 0; i < 3; ++i) {
         const auto net =
             i == 0 ? y : ctx.store().add(kernel::Domain::Four, 1, 1, kernel::Init::Zero);
         if (ctx.scheduler().enableStrengths(net, {&strong0, 1}) != kernel::StrengthError::None)
             return false;
-        nodes[i] = {{net, 0, 0, 1}};
-        origins[i] = {i, strong0};
+        nodes[i] = {{net, 0, 0, 1}, kernel::NetKind::Wire, i};
     }
+    origins = {{{0, strong0}, {1, strong0}, {2, strong0}, {2, strong0}, {0, strong0}}};
     if (ctx.scheduler().configureStrengthDrivers(nodes, origins) != kernel::StrengthError::None)
         return false;
-    std::array<kernel::ModulePathSpec, 3> paths{};
-    for (std::uint32_t i = 0; i < 3; ++i) {
+    std::array<kernel::ModulePathSpec, 4> paths{};
+    for (std::uint32_t i = 0; i < 4; ++i) {
         paths[i] = {{a, 0, 0, 1}, i, kernel::ModulePathEdge::Any, {}};
         paths[i].delays.fill(i == 0 ? 1000 : 0);
     }
     if (ctx.scheduler().configureModulePaths(paths) != kernel::StrengthError::None) return false;
-    const std::array<kernel::LoadPointSpec, 2> loads{{{1, kernel::kNoParentLoadPoint}, {2, 0}}};
+    static constexpr std::array<std::uint32_t, 1> fromY{0}, fromZ{4};
+    const std::array<kernel::LoadPointSpec, 3> loads{
+        {{1, kernel::kNoParentLoadPoint, 0}, {2, 0, 0, false, fromY}, {3, 0, 0, false, fromZ}}};
     if (!ctx.scheduler().configureLoadPoints(loads)) return false;
     // The checks read a as clk and y as d, each on its delay line, in one
     // group: the annotator writes their limits, and the kernel solves O14

@@ -273,8 +273,8 @@ record DelayLine delayLine instance original queue delays mask delayed loc
 record GateDrive gateDrive instance port msb lsb
 record GateDelay gateDelay name primitive instance process table delayed drives loc
 record InterconnectName interconnectName instance name index direction
-record InterconnectNet interconnectNet bit names
-record LoadPoint loadPoint instance port index load net relay origin parent pulseReject pulseError onDetect showCancelled loc
+record InterconnectNet interconnectNet bit names sources
+record LoadPoint loadPoint instance port index load net origin source drivers parent pulseReject pulseError onDetect showCancelled loc
 record WrittenTimingCheck writtenTimingCheck limits reference data notifier ?referenceCondition ?dataCondition ?timestampCondition ?timecheckCondition
 record NbaLayout nbaLayout values events targets
 record NbaSlotEvent nbaSlotEvent part edge guard

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 The kirimasim Authors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""Matrices of SDF back-annotation (P6 M6, steps 1 to 4).
+"""Matrices of SDF back-annotation (P6 M6, steps 1 to 5).
 
 Approved 2026-12-06: docs/notes/p6-sdf-proposal.md sections 2 to 11,
 SYSTEM_TASKS.md 16, UNSPECIFIED_BEHAVIOR.md O17. Step 1 of section 14:
@@ -10,7 +10,8 @@ CONDELSE, PATHPULSE and PATHPULSEPERCENT, ABSOLUTE and INCREMENT, selection
 and scaling, warnings and the log file. Step 2: TIMINGCHECK, also for checks
 whose delayed signals O14 solved, which the kernel solves again. Step 3:
 DEVICE on paths and gates, and gate cells. Step 4: PORT, NETDELAY and
-INTERCONNECT on load points (section 8).
+INTERCONNECT on load points (section 8). Step 5: INTERCONNECT on nets with
+several sources, a row of each load bit for each source (section 8).
 
 The axes:
 - VALUES: the delay values of one IOPATH, by count (1, 2, 3, 4, 6, 7, 12),
@@ -36,9 +37,13 @@ The axes:
   Table 28-9, and runs of annotated gates and of gates no file annotates;
 - LOADS: values and limits of load points, INCREMENT, NETDELAY by port, net
   and bits, INTERCONNECT by its source, nested load points, vector ports,
-  connections, net kinds, forces, the load's precision, ports that are no
-  load points and the error of several sources, as waveforms under $monitor
-  compared with tools/module_path_reference.py.
+  connections, net kinds, forces, the load's precision and ports that are no
+  load points; on nets with several sources, PORT and INTERCONNECT in either
+  order, INCREMENT and NETDELAY, a pull, one source beside other drivers, a
+  source with no driver, nested loads and nested sources, and the errors of
+  nets whose drivers are not apart; as waveforms under $monitor compared
+  with tools/module_path_reference.py, one run for each source's row,
+  resolved on the load as a wire.
 
 The expected log lines and warnings come from tools/sdf_reference.py, never
 from simulator output. tests/cli/run_sdf_tests.py runs the cases on both
@@ -1320,6 +1325,9 @@ LD = 'module ld(input a);\nendmodule\n'
 LN = 'module ln(input a);\n  ld c(a);\nendmodule\n'
 L3 = 'module l3(input a);\n  ln k(a);\nendmodule\n'
 DR = "module dr(input r, input e, output y);\n  assign y = e ? r : 1'bz;\nendmodule\n"
+# A source whose port is inout, as a net with a driver in the top makes an
+# output port (6.5, 23.3.3.7).
+DB = "module db(input r, input e, inout y);\n  assign y = e ? r : 1'bz;\nendmodule\n"
 WAVE = [(10, '1'), (20, '0'), (30, 'z'), (40, '1'), (50, 'z'), (60, '0'), (70, 'x'), (80, '1'),
         (90, '0')]
 PULSES = [(10, '1'), (30, '0'), (31, '1'), (50, '0'), (53, '1'), (70, '0'), (75, '1'), (90, '0')]
@@ -1381,6 +1389,93 @@ class Root:
         return out
 
 
+def resolve(values):
+    """Strong values on a wire (6.6.1, Table 6-2): z adds nothing, two different
+    values give x."""
+    driven = {v for v in values if v != 'z'}
+    return 'z' if not driven else driven.pop() if len(driven) == 1 else 'x'
+
+
+def resolve_waves(waves):
+    times = sorted({t for wave in waves for t, _ in wave})
+    return [(t, resolve([value_at(w, t) for w in waves])) for t in times]
+
+
+class Sources:
+    """Step 5: a wire n with several sources (32.4.4), each an instance of
+    dr with its own wave, and, if `rest` is given, an assign in the top
+    with that wave, behind no source port. Each starts as z."""
+
+    def __init__(self, name, drivers, rest=None, module='db', extra='', pull=None):
+        self.name, self.drivers, self.rest, self.module = name, drivers, rest, module
+        self.extra = extra  # more lines in the top
+        # A pullup (pull '1') or pulldown in the top in place of the assign:
+        # weaker than the drivers, behind no source port as the assign is.
+        self.pull = pull
+        self.width, self.kind = 1, 'wire'
+        self.forces = []  # (start, end, value): force <name> = value
+
+    def declaration(self):
+        text = f'  wire {self.name};\n' + self.extra
+        for instance, _ in self.drivers:
+            text += (f'  reg {instance}_r = 0;\n  reg {instance}_e = 0;\n'
+                     f'  {self.module} {instance}({instance}_r, {instance}_e, {self.name});\n')
+        if self.rest is not None:
+            text += (f'  reg {self.name}_r = 0;\n  reg {self.name}_e = 0;\n'
+                     f"  assign {self.name} = {self.name}_e ? {self.name}_r : 1'bz;\n")
+        if self.pull is not None:
+            text += f"  {'pullup' if self.pull == '1' else 'pulldown'} ({self.name});\n"
+        return text
+
+    def script(self):
+        events = []
+        waves = list(self.drivers) + ([(self.name, self.rest)] if self.rest is not None else [])
+        for prefix, wave in waves:
+            events += [(t, f'{prefix}_e = 0;') if v == 'z' else
+                       (t, f"{prefix}_r = 1'b{v}; {prefix}_e = 1;") for t, v in wave]
+        for start, end, v in self.forces:
+            events += [(start, f"force {self.name} = 1'b{v};"), (end, f'release {self.name};')]
+        return events
+
+    def group(self, source):
+        """The wave of one row's drivers: 'top.<instance>.y...' or 'rest',
+        the forces laid over it."""
+        if source == 'rest':
+            wave = [(0, self.pull)] if self.pull is not None else self.rest
+        else:
+            instance = source.split('.')[1]
+            wave = dict(self.drivers)[instance]
+        out = [(0, 'z')] + list(wave)
+        for start, end, v in self.forces:
+            out = overlay(out, start, end, v)
+        return out
+
+    def bit(self, k):
+        assert k == 0
+        waves = [[(0, 'z')] + list(wave) for _, wave in self.drivers]
+        if self.rest is not None:
+            waves.append([(0, 'z')] + list(self.rest))
+        out = self.weak(resolve_waves(waves), [(0, self.pull or 'z')])
+        for start, end, v in self.forces:
+            out = overlay(out, start, end, v)
+        return out
+
+    @staticmethod
+    def weak(strong, pulled):
+        """A wave of strong drivers over a wave of the pull, which shows
+        where they are z (28.12)."""
+        times = sorted({t for t, _ in strong} | {t for t, _ in pulled})
+        return [(t, value_at(pulled, t) if value_at(strong, t) == 'z' else value_at(strong, t))
+                for t in times]
+
+    def rows(self, waves, rows):
+        """The load's value from its rows' delayed waves."""
+        strong = [w for w, row in zip(waves, rows) if row.source != 'rest' or self.pull is None]
+        pulled = [w for w, row in zip(waves, rows) if row.source == 'rest' and self.pull]
+        out = resolve_waves(strong)
+        return self.weak(out, pulled[0]) if pulled else out
+
+
 def value_at(wave, t):
     v = wave[0][1]
     for time, x in wave:
@@ -1426,7 +1521,9 @@ def load_run(name, modules, instances, roots, calls, loads, monitored, *,
     design's order, a warning, or (warning, Loads) for an item that warns
     and writes. loads: every Load of the design, in the design's order.
     monitored: (expression, [bits from the most significant]), each bit
-    ('root', Root, k) or ('load', Load, Root, k). error: (item, text) of an
+    ('root', Root, k), ('load', Load, Root, k), or ('rows', [Load], Sources,
+    k), the rows of a bit whose sources are apart, each delaying its own
+    drivers, resolved on the load. error: (item, text) of an
     item that ends the run (exit 2) before anything is annotated.
     force_inside: (start, end, expression, value) of a force on a load's net
     inside, laid over that expression's values."""
@@ -1469,8 +1566,13 @@ def load_run(name, modules, instances, roots, calls, loads, monitored, *,
     for expression, bits in monitored:
         waves = []
         for bit in bits:
-            wave = bit[1].bit(bit[2]) if bit[0] == 'root' else \
-                delayed(bit[2].bit(bit[3]), snaps[id(bit[1])])
+            if bit[0] == 'root':
+                wave = bit[1].bit(bit[2])
+            elif bit[0] == 'rows':
+                wave = bit[2].rows([delayed(bit[2].group(row.source), snaps[id(row)])
+                                    for row in bit[1]], bit[1])
+            else:
+                wave = delayed(bit[2].bit(bit[3]), snaps[id(bit[1])])
             for start, end, target, v in force_inside:
                 if target == expression:
                     wave = overlay(wave, start, end, v)
@@ -1599,6 +1701,121 @@ def load_runs():
                                 'whose drivers are not apart: joined to another net by a switch '
                                 'or a port that is not collapsed, or of a kind other than wire '
                                 'and tri (not implemented)'))
+
+    # A source port with another inside it is one source on a wor net too.
+    n = Root('n', WAVE, kind='wor', driver='d', module='dw')
+    u = Load('top.u.a', ns, ns)
+    yield load_run('interconnect_nested_source_wor',
+                   DR + 'module dw(input r, input e, output y);\n  dr i(r, e, y);\nendmodule\n' + LD,
+                   ['ld u(n);'], [n],
+                   [(1, [('top', '', [('ABSOLUTE', [
+                       (load_item('INTERCONNECT', 'u.a', d('3'), source='d.y'), [u])])])])],
+                   [u], [('n', [('root', n, 0)]), ('u.a', [('load', u, n, 0)])])
+    # Nor are those of a wire joined to another net by a switch.
+    n = Sources('n', [('d1', WAVE), ('d2', [])], extra='  wire m;\n  tran t(n, m);\n')
+    u = Load('top.u.a', ns, ns)
+    item = load_item('INTERCONNECT', 'u.a', d('3'), source='d1.y')
+    yield load_run('interconnect_sources_switch', DB + LD, ['ld u(n);'], [n],
+                   [(1, [('top', '', [('ABSOLUTE', [(item, [u])])])])],
+                   [u], [('n', [('root', n, 0)]), ('u.a', [('load', u, n, 0)])],
+                   error=(item, 'unsupported: SDF INTERCONNECT on a net with several sources '
+                                'whose drivers are not apart: joined to another net by a switch '
+                                'or a port that is not collapsed, or of a kind other than wire '
+                                'and tri (not implemented)'))
+
+    # Step 5: a wire with several sources whose drivers are apart. Each bit
+    # of a load on it has a row for each source with a driver and one for
+    # the drivers behind none; INTERCONNECT writes its source's row, PORT
+    # and NETDELAY every row, and the load resolves the rows, each delayed
+    # by its own (32.4.4, section 8).
+    d1 = [(10, '1'), (30, 'z'), (50, '0'), (70, 'z'), (90, 'x'), (100, 'z')]
+    d2 = [(20, '0'), (40, 'z'), (60, '1'), (80, 'z'), (95, '1'), (110, 'z')]
+    rest = [(25, '1'), (35, 'z'), (85, '0'), (88, 'z')]
+
+    def rows(load, sources, parents=None):
+        return [Load(load, ns, ns, source=s, parent=parents[k] if parents else None)
+                for k, s in enumerate(sources)]
+
+    def ic(source, load, *values, increment=False):
+        return load_item('INTERCONNECT', load, *values, source=source, increment=increment)
+
+    names = ['top.d1.y', 'top.d2.y', 'rest']
+    for name, blocks in [
+            ('interconnect', lambda r: [('ABSOLUTE', [(load_item('PORT', 'u.a', d('1')), r),
+                                                      (ic('d1.y', 'u.a', d('3')), [r[0]]),
+                                                      (ic('d2.y', 'u.a', d('7'), d('4')),
+                                                       [r[1]])])]),
+            ('port_after', lambda r: [('ABSOLUTE', [(ic('d1.y', 'u.a', d('3')), [r[0]]),
+                                                    (ic('d2.y', 'u.a', d('7')), [r[1]]),
+                                                    (load_item('PORT', 'u.a', d('2')), r)])]),
+            ('increment', lambda r: [('ABSOLUTE', [(load_item('PORT', 'u.a', d('2')), r)]),
+                                     ('INCREMENT', [(ic('d2.y', 'u.a', d('3'), increment=True),
+                                                     [r[1]])])]),
+            ('netdelay', lambda r: [('ABSOLUTE', [(ic('d1.y', 'u.a', d('6')), [r[0]]),
+                                                  (load_item('NETDELAY', 'n', d('2')), r)])])]:
+        n = Sources('n', [('d1', d1), ('d2', d2)], rest=rest)
+        r = rows('top.u.a', names)
+        yield load_run('sources_' + name, DB + LD, ['ld u(n);'], [n],
+                       [(1, [('top', '', blocks(r))])], r,
+                       [('n', [('root', n, 0)]), ('u.a', [('rows', r, n, 0)])])
+    # With one source, the drivers behind none still take PORT's delay; a
+    # second source with no driver on the net has no row, and its
+    # INTERCONNECT warns.
+    n = Sources('n', [('d1', d1)], rest=rest)
+    r = rows('top.u.a', ['top.d1.y', 'rest'])
+    yield load_run('sources_one_rest', DB + LD, ['ld u(n);'], [n],
+                   [(1, [('top', '', [('ABSOLUTE', [(load_item('PORT', 'u.a', d('1')), r),
+                                                    (ic('d1.y', 'u.a', d('4')), [r[0]])])])])],
+                   r, [('n', [('root', n, 0)]), ('u.a', [('rows', r, n, 0)])])
+    n = Sources('n', [('d1', d1)])
+    r = rows('top.u.a', ['top.d1.y'])
+    yield load_run('sources_one_driving', DB + 'module nd(inout y);\nendmodule\n' + LD,
+                   ['nd q(n);', 'ld u(n);'], [n],
+                   [(1, [('top', '', [('ABSOLUTE', [
+                       (ic('d1.y', 'u.a', d('4')), r),
+                       (ic('q.y', 'u.a', d('5')),
+                        f"{ic('q.y', 'u.a', d('5'))['text']}: the source port drives nothing on "
+                        "the load's net; not annotated")])])])],
+                   r, [('n', [('root', n, 0)]), ('u.a', [('rows', r, n, 0)])])
+    # A pull in the top is a driver behind no source port, weaker than the
+    # sources (28.10, 28.12).
+    n = Sources('n', [('d1', d1), ('d2', d2)], pull='1')
+    r = rows('top.u.a', names)
+    yield load_run('sources_pull', DB + LD, ['ld u(n);'], [n],
+                   [(1, [('top', '', [('ABSOLUTE', [(load_item('PORT', 'u.a', d('1')), r),
+                                                    (ic('d1.y', 'u.a', d('3')), [r[0]]),
+                                                    (ic('d2.y', 'u.a', d('7')), [r[1]])])])])],
+                   r, [('n', [('root', n, 0)]), ('u.a', [('rows', r, n, 0)])])
+    # A force on such a net, joined through ports, is not supported
+    # (lowerHeldTargets); the kernel's tests show it reaching every row.
+    # Inside another load point, each row takes the delays of the same
+    # source's row outside until written itself.
+    n = Sources('n', [('d1', d1), ('d2', d2)], rest=rest)
+    wa = rows('top.w.a', names)
+    wca = rows('top.w.c.a', names, parents=wa)
+    yield load_run('sources_nested', DB + LD + LN, ['ln w(n);'], [n],
+                   [(1, [('top', '', [('ABSOLUTE', [
+                       (ic('d1.y', 'w.a', d('3')), [wa[0]]),
+                       (ic('d2.y', 'w.c.a', d('5')), [wca[1]]),
+                       (ic('d2.y', 'w.a', d('2')), [wa[1]]),
+                       (load_item('PORT', 'w.c.a', d('1')), wca)])])])],
+                   wa + wca, [('n', [('root', n, 0)]), ('w.a', [('rows', wa, n, 0)]),
+                              ('w.c.a', [('rows', wca, n, 0)])])
+    # A source port stands for the sources inside it, and one with no
+    # driver on the net has no row: INTERCONNECT from it warns.
+    n = Sources('n', [('d1', d1), ('d2', d2)], module='dw')
+    r = rows('top.u.a', ['top.d1.i.y', 'top.d2.i.y'])
+    yield load_run('sources_inside',
+                   DR + 'module dw(input r, input e, output y);\n  dr i(r, e, y);\nendmodule\n'
+                   + 'module nd(output y);\nendmodule\n' + LD,
+                   ['nd q(n);', 'ld u(n);'], [n],
+                   [(1, [('top', '', [('ABSOLUTE', [
+                       (ic('d1.y', 'u.a', d('3')), [r[0]]),
+                       (ic('d2.i.y', 'u.a', d('6')), [r[1]]),
+                       (ic('q.y', 'u.a', d('9')),
+                        f"{ic('q.y', 'u.a', d('9'))['text']}: the source port drives nothing on "
+                        "the load's net; not annotated")])])])],
+                   r, [('n', [('root', n, 0)]), ('u.a', [('rows', r, n, 0)])])
 
     # The hierarchy: a load point inside another inherits its delays until
     # written itself, and its own count from the net's sources (32.4.4).

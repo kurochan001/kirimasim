@@ -132,7 +132,6 @@ void Lowerer::finishStrengthNets() {
     std::map<sir::ProcessId, std::vector<Range>> relayStart;
     std::map<sir::SlotId, std::vector<std::vector<Range>>> relayTargets;
     for (const auto& [relay, at] : pathRelays_) {
-        if (!at.sources.empty()) continue;  // a load point's: below
         // A variable's relay starts unknown at strong strength, as the
         // variable does until it is first written.
         auto start = at.variable
@@ -160,11 +159,11 @@ void Lowerer::finishStrengthNets() {
         relayTargets[at.target].push_back(start);
         relayStart[relay] = std::move(start);
     }
-    // P6 M6 step 4: the nets that load points' relays drive come after the
-    // others, as each relay starts as the bit it reads (makeLoadPoints).
+    // P6 M6: the nets of load points come after the others, as each bit
+    // starts as the bit outside them all (makeLoadPoints).
     std::set<sir::SlotId> loadNets;
-    for (const auto& [relay, at] : pathRelays_)
-        if (!at.sources.empty()) loadNets.insert(at.target);
+    for (const auto& relay : loadRelays_)
+        loadNets.insert(relay.target);
     const auto addNet = [&](sir::SlotId net, sir::SourceLoc where) {
         auto& slot = design_.slot(net);
         slot.flags |= sir::kNeedsStrength;
@@ -220,19 +219,20 @@ void Lowerer::finishStrengthNets() {
     };
     for (const auto& [net, where] : strengthNets_)
         if (!loadNets.contains(net)) addNet(net, where);
-    for (const auto& [relay, at] : pathRelays_) {
-        if (at.sources.empty()) continue;
+    std::vector<std::vector<Range>> loadStart;
+    loadStart.reserve(loadRelays_.size());
+    for (const auto& relay : loadRelays_) {
         std::vector<Range> start;
-        start.reserve(at.sources.size());
-        for (const auto& source : at.sources)
+        start.reserve(relay.sources.size());
+        for (const auto& source : relay.sources)
             start.push_back(
                 design_
                     .strengthNodes[firstNode.at(source.slot) +
                                    source.firstElem * design_.slot(source.slot).type.width +
                                    source.lsb]
                     .initial);
-        relayTargets[at.target].push_back(start);
-        relayStart[relay] = std::move(start);
+        relayTargets[relay.target].push_back(start);
+        loadStart.push_back(std::move(start));
     }
     for (const auto& [net, where] : strengthNets_)
         if (loadNets.contains(net)) addNet(net, where);
@@ -302,6 +302,20 @@ void Lowerer::finishStrengthNets() {
                     in.operands[0] = origin(id, {at.target, 0, 1, bit, 1}, start[bit], at.loc);
                     ++bit;
                 }
+    }
+    // P6 M6: a load origin for each bit of a load port's net, which the
+    // kernel drives (finishLoadPoints gives a bit of a net with several
+    // sources one more for each other source).
+    for (std::size_t i = 0; i < loadRelays_.size(); ++i) {
+        const auto& relay = loadRelays_[i];
+        for (std::uint32_t bit = 0; bit < relay.sources.size(); ++bit) {
+            const sir::StrengthOriginId id{
+                static_cast<std::uint32_t>(design_.strengthOrigins.size())};
+            design_.strengthOrigins.push_back({nodeOf({relay.target, 0, 1, bit, 1}), sir::kNone,
+                                               loadStart[i][bit], sir::StrengthOriginKind::Load,
+                                               relay.loc});
+            loadOrigins_[{relay.target, bit}] = id;
+        }
     }
     for (const auto& [net, where] : strengthNets_) {
         const auto found = netResolvers_.find(net);

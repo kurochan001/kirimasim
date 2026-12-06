@@ -643,10 +643,12 @@ struct StrengthNode {
     StrengthRange initial;           ///< Published state before initial Active resolution.
     SourceLoc loc;
 };
-enum class StrengthOriginKind : std::uint8_t { Process, Pull, Supply };
+/// Load: a load point's publication (LoadPoint), which the kernel drives,
+/// with no owner (P6 M6).
+enum class StrengthOriginKind : std::uint8_t { Process, Pull, Supply, Load };
 struct StrengthOrigin {
     std::uint32_t node = 0;
-    ProcessId owner = kNone;  ///< Static cont process; none for an implicit root.
+    ProcessId owner = kNone;  ///< Static cont process; none for an implicit root or a load.
     StrengthRange initial;
     StrengthOriginKind kind = StrengthOriginKind::Process;
     SourceLoc loc;
@@ -954,34 +956,48 @@ struct InterconnectName {
 
 /// P6 M6 step 4: a bit of a net that load points (LoadPoint) are on, its
 /// segments in every instance taken together: `bit`, the one bit outside
-/// them all, whose resolved value their relays publish, and its names.
+/// them all, whose drivers the load points publish, and its names.
+/// `sources` counts its sources (32.4.4): the instances of its output and
+/// inout ports, an instance with another inside it standing for that one.
 struct InterconnectNet {
     SlotRange bit;
     std::vector<InterconnectName> names;
+    std::uint32_t sources = 0;
 };
 
 /// No enclosing load point (LoadPoint::parent).
 inline constexpr std::uint32_t kNoLoadPoint = UINT32_MAX;
+/// What a load point publishes (LoadPoint::source): the resolved value of
+/// its net's bit, or the drivers of that bit behind no source port.
+inline constexpr std::uint32_t kWholeSource = UINT32_MAX;
+inline constexpr std::uint32_t kRestSource = UINT32_MAX - 1;
 
-/// P6 M6 step 4 (docs/notes/p6-sdf-proposal.md section 8, 32.4.4): a bit
-/// of an input port of `instance`, in a design that calls $sdf_annotate,
-/// whose net inside is a net of its own (`load`), with no driver but
-/// `relay`. The relay, a continuous process, publishes the value and
-/// strength of its net's bit (InterconnectNet::bit) on `load` through the
-/// strength origin `origin`. Until the kernel writes the load point, a
-/// publication takes effect at once; after, the kernel delays it as a
-/// module path's, by twelve transition delays and their pulse limits,
-/// which start at the given percentages and style. `parent` is the load
-/// point of a port outside it on the same net, whose delays it takes until
-/// it is written itself.
+/// P6 M6 steps 4 and 5 (docs/notes/p6-sdf-proposal.md section 8, 32.4.4):
+/// a bit of an input port of `instance`, in a design that calls
+/// $sdf_annotate, whose net inside is a net of its own (`load`), driven
+/// only by the strength origins of its rows, of kind Load, which the
+/// kernel drives. A bit has one row, publishing the value and strength of
+/// its net's bit (InterconnectNet::bit; `source` kWholeSource), or, on a
+/// net whose bit is a node alone with several sources, or with one and
+/// drivers behind none, one row for each source with a driver, publishing
+/// the resolution of `drivers`, the origins of that bit behind the source
+/// port named by `source` (an index in its net's names), and one for the
+/// drivers behind none (kRestSource), if any.
+/// Until the kernel writes a row, a publication takes effect at once;
+/// after, the kernel delays it as a module path's, by twelve transition
+/// delays and their pulse limits, which start at the given percentages
+/// and style. `parent` is the row of the same source of a load point of a
+/// port outside it on the same net, whose delays it takes until it is
+/// written itself.
 struct LoadPoint {
     InstanceId instance{0};
     std::string port;
     std::int64_t index = 0;  ///< The bit's declared index in the port.
     SlotRange load;
     std::uint32_t net = 0;  ///< Its InterconnectNet.
-    ProcessId relay{0};
     StrengthOriginId origin{0};
+    std::uint32_t source = kWholeSource;
+    std::vector<StrengthOriginId> drivers;
     std::uint32_t parent = kNoLoadPoint;
     std::uint64_t pulseReject = 100;
     std::uint64_t pulseError = 100;

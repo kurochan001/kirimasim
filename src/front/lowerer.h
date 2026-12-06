@@ -1655,11 +1655,26 @@ private:
         sir::LoadPoint row;
         sir::SlotRange source;
         std::uint32_t depth = 0;
-        std::uint32_t position = 0;  ///< Its publication in its relay.
     };
+    /// A load port's net inside, whose bits load origins publish, and for
+    /// each bit the bit of the net outside them all (makeLoadPoints).
+    struct LoadRelay {
+        sir::SlotId target;
+        std::vector<sir::SlotRange> sources;
+        sir::SourceLoc loc;
+    };
+    std::vector<LoadRelay> loadRelays_;
+    /// The load origin of each bit of a load port's net (finishStrengthNets).
+    std::map<std::pair<sir::SlotId, std::uint32_t>, sir::StrengthOriginId> loadOrigins_;
     std::vector<PendingLoadPoint> loadRows_;
     void makeLoadPoints(const std::vector<LoadPortBits>& ports);
     void finishLoadPoints();
+    /// What a load point on a net publishes, one row each (finishLoadPoints).
+    struct LoadGroup {
+        std::uint32_t source = sir::kWholeSource;
+        std::vector<sir::StrengthOriginId> drivers;
+    };
+    std::vector<LoadGroup> loadGroups(std::uint32_t net);
     using NetBit = std::tuple<sir::SlotId, std::uint32_t, std::uint32_t>;
     /// The bits of every load port's net inside, each with the bit of the
     /// net outside them all that it is part of.
@@ -1754,9 +1769,6 @@ private:
         sir::SlotId target;
         sir::SourceLoc loc;
         bool variable = false;
-        /// P6 M6 step 4: a load point's relay reads these bits, one for each
-        /// bit of `target`, in place of `inside`.
-        std::vector<sir::SlotRange> sources;
     };
     std::map<sir::ProcessId, PathRelay> pathRelays_;
     std::map<sir::SlotId, sir::SourceLoc> strengthNets_;

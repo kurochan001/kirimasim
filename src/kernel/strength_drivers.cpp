@@ -313,7 +313,10 @@ Scheduler::setStrengthForces(std::span<const StrengthForceUpdate> updates) noexc
         publication.changed = false;
     } else {
         for (std::uint32_t component = 0; component < bank.components_.size(); ++component)
-            if (bank.forceComponents_[component] != 0) commitStrengthCharges(component);
+            if (bank.forceComponents_[component] != 0) {
+                commitStrengthCharges(component);
+                publishLoadPoints(component);
+            }
     }
     return publication;
 }
@@ -646,6 +649,9 @@ void Scheduler::resolveStrengthComponent(std::uint32_t component) noexcept {
     const auto result = publishStrengths(std::span(bank.updates_).first(used));
     if (result.error != StrengthError::None && result.error != StrengthError::ResourceLimit)
         requestEnd(EndReason::Internal, 1);
-    if (result.committed) commitStrengthCharges(component);
+    if (result.committed) {
+        commitStrengthCharges(component);
+        publishLoadPoints(component);
+    }
 }
 }  // namespace kirimasim::kernel

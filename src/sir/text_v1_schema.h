@@ -137,7 +137,8 @@ ENUM_ITEMS(ProcessKind, ENUM_VALUE(Cont), ENUM_VALUE(Comb), ENUM_VALUE(Latch), E
            ENUM_VALUE(Ff), ENUM_VALUE(FfPlain), ENUM_VALUE(Initial), ENUM_VALUE(Final),
            ENUM_VALUE(General), ENUM_VALUE(StaticInit), ENUM_VALUE(Override), ENUM_VALUE(Postponed))
 ENUM_ITEMS(Edge, ENUM_VALUE(Any), ENUM_VALUE(Pos), ENUM_VALUE(Neg), ENUM_VALUE(Both))
-ENUM_ITEMS(StrengthOriginKind, ENUM_VALUE(Process), ENUM_VALUE(Pull), ENUM_VALUE(Supply))
+ENUM_ITEMS(StrengthOriginKind, ENUM_VALUE(Process), ENUM_VALUE(Pull), ENUM_VALUE(Supply),
+           ENUM_VALUE(Load))
 ENUM_ITEMS(ModulePathEnable, ENUM_VALUE(Always), ENUM_VALUE(Condition), ENUM_VALUE(IfNone))
 ENUM_ITEMS(ModulePathConnection, ENUM_VALUE(Parallel), ENUM_VALUE(Full))
 ENUM_ITEMS(ModulePathPulseLimits, ENUM_VALUE(Percent), ENUM_VALUE(Ticks))

@@ -435,10 +435,15 @@ class Load:
     row's (32.4.4: twelve transitions and their pulse limits, 30.5.1), all
     0 until SDF writes it or an enclosing load point that it inherits from;
     they count from the net's sources, whatever encloses it. precision: the
-    precision of its module, in which SDF's values are rounded."""
+    precision of its module, in which SDF's values are rounded. source (step
+    5): on a net whose sources are apart, the row of the bit that publishes
+    the drivers behind one source port, named as the log names it
+    ('top.d1.y'), or behind none ('rest'); None for the bit's one row."""
 
-    def __init__(self, name, precision, global_precision, parent=None, percent=(100, 100)):
+    def __init__(self, name, precision, global_precision, parent=None, percent=(100, 100),
+                 source=None):
         self.name = name
+        self.source = source
         self.precision, self.global_precision = precision, global_precision
         self.parent = parent
         self.percent = percent
@@ -446,11 +451,17 @@ class Load:
         self.delays = {t: 0 for t in ORDER}
         self.limits = {t: (('percent', percent[0]), ('percent', percent[1])) for t in ORDER}
 
-    def log_line(self):
+    def row_name(self):
+        if self.source is None:
+            return self.name
+        return self.name + (' from no source port' if self.source == 'rest' else
+                            f' from {self.source}')
+
+    def log_line(self, name=None):
         def text(limit):
             kind, value = limit
             return f'{value}%' if kind == 'percent' else str(value)
-        line = f'{self.name}: delays = ' + ' '.join(str(self.delays[t]) for t in ORDER)
+        line = f'{name or self.name}: delays = ' + ' '.join(str(self.delays[t]) for t in ORDER)
         for k, part in enumerate(('reject', 'error')):
             line += f', {part} = ' + ' '.join(text(self.limits[t][k]) for t in ORDER)
         return line
@@ -468,7 +479,8 @@ def apply_loads(loads, targets, item, options, timescale):
     own values as an IOPATH from a row's (section 5), all or none. A written
     load point gives its values to each load point inside it unless that one,
     or one between them, is written itself. Gives (log lines, warnings),
-    each without its position."""
+    each without its position: a line for each bit, or for each of its rows
+    when they differ or only some were written."""
     made = []
     for load in targets:
         result = annotate_iopath(load, {'delays': load.delays, 'limits': load.limits}, item,
@@ -476,7 +488,6 @@ def apply_loads(loads, targets, item, options, timescale):
         if isinstance(result, str):
             return [], [f'{item["text"]}: {result}; not annotated']
         made.append((load, result))
-    lines = []
     for load, (delays, limits) in made:
         load.delays, load.limits, load.written = dict(delays), dict(limits), True
         for other in loads:
@@ -485,7 +496,19 @@ def apply_loads(loads, targets, item, options, timescale):
                 at = at.parent
             if other is not load and at is load:
                 other.delays, other.limits = dict(delays), dict(limits)
-        lines.append(load.log_line())
+    lines = []
+    k = 0
+    while k < len(made):
+        end = k + 1
+        while end < len(made) and made[end][0].name == made[k][0].name:
+            end += 1
+        group = [load for load, _ in made[k:end]]
+        rows = [load for load in loads if load.name == group[0].name]
+        if len(group) == len(rows) and len({load.log_line() for load in group}) == 1:
+            lines.append(group[0].log_line())
+        else:
+            lines += [load.log_line(load.row_name()) for load in group]
+        k = end
     return lines, []
 
 

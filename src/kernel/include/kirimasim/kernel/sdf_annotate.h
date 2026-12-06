@@ -142,17 +142,26 @@ struct DesignNetName {
     std::int64_t index = 0;  ///< The bit's declared index.
     NetName kind = NetName::Net;
 };
-/// A bit of a net that load points are on (P6 M6 step 4), with its names.
+/// A bit of a net that load points are on (P6 M6 step 4), with its names
+/// and the number of its sources (32.4.4; SIR's InterconnectNet).
 struct DesignNet {
     std::vector<DesignNetName> names;
+    std::uint32_t sources = 0;
 };
-/// A load point (P6 M6 step 4): a bit of an input port, by its declared
-/// index, in the order of Scheduler::configureLoadPoints.
+/// What a load point's row publishes (SIR's LoadPoint::source).
+inline constexpr std::uint32_t kLoadWhole = UINT32_MAX;
+inline constexpr std::uint32_t kLoadRest = UINT32_MAX - 1;
+/// A load point's row (P6 M6 steps 4 and 5): a bit of an input port, by
+/// its declared index, publishing its net's whole value (kLoadWhole), the
+/// drivers behind the source port that the net's name `source` names, or
+/// the drivers behind none (kLoadRest), in the order of
+/// Scheduler::configureLoadPoints.
 struct DesignLoad {
     std::uint32_t instance = 0;
     std::string port;
     std::int64_t index = 0;
     std::uint32_t net = 0;
+    std::uint32_t source = kLoadWhole;
 };
 
 struct Design {

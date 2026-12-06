@@ -1,12 +1,15 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-// Load points (P6 M6 step 4, SIR_SPEC.md "load-point", 32.4.4): the one
-// place that writes the interconnect delays of an input port, and of the
-// load points inside it that take its delays.
+// Load points (P6 M6 steps 4 and 5, SIR_SPEC.md "load-point", 32.4.4): the
+// one place that publishes the net outside an input port on it, or each of
+// the net's sources apart, and that writes the interconnect delays of the
+// port and of the load points inside it that take its delays.
 
 #include <new>
 #include <stdexcept>
+
+#include "kirimasim/kernel/strength.h"
 
 #include "kirimasim/kernel/context.h"
 #include "kirimasim/kernel/module_path.h"
@@ -15,28 +18,47 @@
 namespace kirimasim::kernel {
 
 bool Scheduler::configureLoadPoints(std::span<const LoadPointSpec> points) noexcept {
-    if (begun_ || !modulePathsConfigured_ || !loadPoints_.empty() || points.size() >= UINT32_MAX)
+    const auto& bank = ctx_.strengthDrivers();
+    if (begun_ || !modulePathsConfigured_ || !bank.configured_ || !loadPoints_.empty() ||
+        points.size() >= UINT32_MAX)
         return false;
     try {
         const auto memory = ctx_.heap().memoryResource();
         std::pmr::vector<LoadPointState> staged(memory);
+        std::pmr::vector<std::uint32_t> drivers(memory);
         std::pmr::vector<PathSpan> children(points.size(), PathSpan{}, memory);
         std::pmr::vector<std::uint32_t> order(memory);
         std::pmr::vector<std::uint8_t> passing(modulePathOrigins_.size(), 0, memory);
+        std::pmr::vector<PathSpan> components(bank.components_.size(), PathSpan{}, memory);
+        std::pmr::vector<std::uint32_t> byComponent(memory);
         staged.reserve(points.size());
         for (std::uint32_t i = 0; i < points.size(); ++i) {
             const auto& point = points[i];
             if (point.path >= modulePathPlace_.size() ||
-                (point.parent != kNoParentLoadPoint && point.parent >= i))
+                (point.parent != kNoParentLoadPoint && point.parent >= i) ||
+                point.root >= bank.nodes_.size() || (point.whole && !point.drivers.empty()))
                 return false;
             const auto& row = modulePaths_[modulePathPlace_[point.path]].spec;
-            // The only row of its origin, unconditional and of any edge.
+            // The only row of its origin, unconditional and of any edge,
+            // publishing on a node other than the one it reads.
             if (modulePathOrigins_[row.origin].count != 1 || passing[row.origin] != 0 ||
-                row.enable != ModulePathEnable::Always || row.edge != ModulePathEdge::Any)
+                row.enable != ModulePathEnable::Always || row.edge != ModulePathEdge::Any ||
+                bank.origins_[row.origin].node == point.root)
                 return false;
             passing[row.origin] = 1;
-            staged.push_back({point, false});
+            // Its drivers are origins of the node it reads.
+            const auto first = static_cast<std::uint32_t>(drivers.size());
+            for (const auto driver : point.drivers) {
+                if (driver >= bank.origins_.size() || bank.origins_[driver].node != point.root)
+                    return false;
+                drivers.push_back(driver);
+            }
+            auto spec = point;
+            spec.drivers = {};
+            staged.push_back(
+                {spec, {first, static_cast<std::uint32_t>(point.drivers.size())}, {}, false});
             if (point.parent != kNoParentLoadPoint) ++children[point.parent].count;
+            ++components[bank.nodes_[point.root].spec.component].count;
         }
         std::uint32_t next = 0;
         for (auto& span : children) {
@@ -50,7 +72,21 @@ bool Scheduler::configureLoadPoints(std::span<const LoadPointSpec> points) noexc
                 auto& span = children[parent];
                 order[span.first + span.count++] = i;
             }
+        next = 0;
+        for (auto& span : components) {
+            span.first = next;
+            next += span.count;
+            span.count = 0;
+        }
+        byComponent.resize(next);
+        for (std::uint32_t i = 0; i < points.size(); ++i) {
+            auto& span = components[bank.nodes_[points[i].root].spec.component];
+            byComponent[span.first + span.count++] = i;
+        }
         loadPoints_.swap(staged);
+        loadPointDrivers_.swap(drivers);
+        componentLoadPoints_.swap(components);
+        componentLoadOrder_.swap(byComponent);
         loadPointChildren_.swap(children);
         loadPointChildOrder_.swap(order);
         loadPointPassing_.swap(passing);
@@ -59,6 +95,41 @@ bool Scheduler::configureLoadPoints(std::span<const LoadPointSpec> points) noexc
         return false;
     } catch (const std::length_error&) {
         return false;
+    }
+}
+
+void Scheduler::publishLoadPoints(std::uint32_t component) noexcept {
+    if (component >= componentLoadPoints_.size()) return;
+    auto& bank = ctx_.strengthDrivers();
+    const auto span = componentLoadPoints_[component];
+    for (std::uint32_t k = 0; k < span.count; ++k) {
+        auto& point = loadPoints_[componentLoadOrder_[span.first + k]];
+        const auto root = point.spec.root;
+        // A force or a deposit on the node reaches every source's load.
+        const auto& forced = bank.forces_[root];
+        const auto& deposited = bank.deposits_[root];
+        StrengthRange value;
+        if (forced) {
+            value = *forced;
+        } else if (deposited) {
+            value = *deposited;
+        } else if (point.spec.whole) {
+            value = bank.values_[root];
+        } else {
+            auto states = detail::stateBit(0, 1);
+            for (std::uint32_t d = 0; d < point.drivers.count; ++d) {
+                const auto& range =
+                    bank.origins_[loadPointDrivers_[point.drivers.first + d]].state.committed;
+                states = detail::addRange(states, range.lo, range.hi);
+            }
+            value = detail::finishRange(bank.nodes_[root].spec.kind, states);
+        }
+        if (point.published == value) continue;
+        point.published = value;
+        const auto origin = modulePaths_[modulePathPlace_[point.spec.path]].spec.origin;
+        const auto error = driveStrength(origin, value);
+        if (error != StrengthError::None && error != StrengthError::ResourceLimit)
+            requestEnd(EndReason::Internal, 1);
     }
 }
 

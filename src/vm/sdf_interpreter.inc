@@ -109,8 +109,8 @@ const kernel::sdf::Design& sdfDesign() {
             made.drives.push_back({drive.instance.index(), drive.port, drive.msb, drive.lsb});
         model.gates.push_back(std::move(made));
     }
-    // P6 M6 step 4: the interconnect nets and load points, in the order of
-    // the kernel's load points.
+    // P6 M6 steps 4 and 5: the interconnect nets and load points' rows, in
+    // the order of the kernel's load points.
     model.nets.reserve(d_.interconnectNets.size());
     for (const auto& net : d_.interconnectNets) {
         sdf::DesignNet made;
@@ -121,11 +121,15 @@ const kernel::sdf::Design& sdfDesign() {
                  : name.direction == sir::TerminalDirection::Output ? sdf::NetName::Output
                  : name.direction == sir::TerminalDirection::InOut  ? sdf::NetName::InOut
                                                                     : sdf::NetName::Net});
+        made.sources = net.sources;
         model.nets.push_back(std::move(made));
     }
     model.loads.reserve(d_.loadPoints.size());
     for (const auto& point : d_.loadPoints)
-        model.loads.push_back({point.instance.index(), point.port, point.index, point.net});
+        model.loads.push_back({point.instance.index(), point.port, point.index, point.net,
+                               point.source == sir::kWholeSource  ? sdf::kLoadWhole
+                               : point.source == sir::kRestSource ? sdf::kLoadRest
+                                                                  : point.source});
     // A row's bits: the offsets from the least significant bit of its
     // terminals, as declared indices of the declaration's bits.
     const auto index = [](const sdf::DesignTerminal& t, std::uint32_t offset) {

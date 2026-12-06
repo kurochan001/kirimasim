@@ -8745,8 +8745,8 @@ private:
                     paths.push_back(spec);
                 }
             }
-            // P6 M6 step 4: a row for each load point after the paths, from
-            // the bit of its net that its relay reads, with no delay.
+            // P6 M6: a row for each load point after the paths, from the bit
+            // of its net that it publishes, with no delay.
             const auto firstLoad = static_cast<std::uint32_t>(paths.size());
             for (const auto& point : d_.loadPoints) {
                 const auto& bit = d_.interconnectNets[point.net].bit;
@@ -8765,13 +8765,24 @@ private:
             error = sched_.configureModulePaths(
                 paths, {&evalModulePath, this, static_cast<std::uint32_t>(d_.subroutines.size())});
             if (error == kernel::StrengthError::None && !d_.loadPoints.empty()) {
+                // The node of each net bit, and each row's drivers.
+                std::map<std::pair<std::uint32_t, std::uint32_t>, std::uint32_t> nodeOf;
+                for (std::uint32_t n = 0; n < d_.strengthNodes.size(); ++n)
+                    if (const auto& at = d_.strengthNodes[n].target; at.firstElem == 0)
+                        nodeOf.try_emplace({at.slot.index(), at.lsb}, n);
+                std::vector<std::vector<std::uint32_t>> drivers(d_.loadPoints.size());
                 std::vector<kernel::LoadPointSpec> points;
                 points.reserve(d_.loadPoints.size());
                 for (std::uint32_t i = 0; i < d_.loadPoints.size(); ++i) {
-                    const auto parent = d_.loadPoints[i].parent;
-                    points.push_back({firstLoad + i, parent == sir::kNoLoadPoint
-                                                         ? kernel::kNoParentLoadPoint
-                                                         : parent});
+                    const auto& point = d_.loadPoints[i];
+                    const auto& bit = d_.interconnectNets[point.net].bit;
+                    for (const auto driver : point.drivers)
+                        drivers[i].push_back(driver.index());
+                    points.push_back({firstLoad + i,
+                                      point.parent == sir::kNoLoadPoint ? kernel::kNoParentLoadPoint
+                                                                        : point.parent,
+                                      nodeOf.at({bit.slot.index(), bit.lsb}),
+                                      point.source == sir::kWholeSource, drivers[i]});
                 }
                 if (!sched_.configureLoadPoints(points))
                     error = kernel::StrengthError::InvalidTarget;

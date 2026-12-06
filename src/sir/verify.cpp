@@ -934,6 +934,9 @@ private:
                                       StrengthOriginId{static_cast<std::uint32_t>(i)}) ==
                         owner.strengthWrites.end())
                     error(where, "origin needs its static cont owner's declared write", origin.loc);
+            } else if (origin.kind == StrengthOriginKind::Load) {
+                // A load point's row names it (verifyLoadPoints).
+                if (origin.owner != kNone) error(where, "load origin has an owner", origin.loc);
             } else {
                 const int rank = origin.kind == StrengthOriginKind::Pull     ? 5
                                  : origin.kind == StrengthOriginKind::Supply ? 7

@@ -128,8 +128,19 @@ std::vector<VerifyError> verifyLoadPoints(const Design& d) {
                 name.direction > TerminalDirection::InOut)
                 bad("interconnect-net has a name that is not of an instance");
     }
+    // The node of each bit.
+    std::map<std::pair<SlotId, std::uint32_t>, std::uint32_t> nodes;
+    for (std::uint32_t n = 0; n < d.strengthNodes.size(); ++n)
+        if (const auto& at = d.strengthNodes[n].target; at.firstElem == 0)
+            nodes.try_emplace({at.slot, at.lsb}, n);
+    const auto nodeOf = [&](const SlotRange& r) {
+        const auto found = nodes.find({r.slot, r.lsb});
+        return found == nodes.end() ? UINT32_MAX : found->second;
+    };
     std::set<StrengthOriginId> origins;
-    std::set<std::pair<SlotId, std::uint32_t>> loads;
+    // The rows of each load bit, and the drivers they publish.
+    std::map<std::pair<SlotId, std::uint32_t>, std::vector<std::size_t>> rowsOf;
+    std::map<std::pair<SlotId, std::uint32_t>, std::set<StrengthOriginId>> published;
     for (std::size_t i = 0; i < d.loadPoints.size(); ++i) {
         const auto& point = d.loadPoints[i];
         const auto bad = [&](const std::string& message) {
@@ -146,8 +157,7 @@ std::vector<VerifyError> verifyLoadPoints(const Design& d) {
             bad("load-point needs one bit of a wire or tri net");
             continue;
         }
-        if (!loads.insert({point.load.slot, point.load.lsb}).second)
-            bad("bit with two load-point rows");
+        rowsOf[{point.load.slot, point.load.lsb}].push_back(i);
         if (point.net >= d.interconnectNets.size()) {
             bad("load-point needs its interconnect-net");
             continue;
@@ -159,21 +169,69 @@ std::vector<VerifyError> verifyLoadPoints(const Design& d) {
                        name.index == point.index && name.direction == TerminalDirection::Input;
             }))
             bad("load-point's port is not a name of its interconnect-net");
-        if (point.relay.index() >= d.processes.size() ||
-            d.processes[point.relay.index()].kind != ProcessKind::Cont) {
-            bad("load-point relay is not a continuous process");
-            continue;
-        }
         if (point.origin.index() >= d.strengthOrigins.size() ||
-            d.strengthOrigins[point.origin.index()].owner != point.relay ||
+            d.strengthOrigins[point.origin.index()].kind != StrengthOriginKind::Load ||
+            d.strengthOrigins[point.origin.index()].node != nodeOf(point.load) ||
             !origins.insert(point.origin).second)
-            bad("load-point origin is not one of its relay's own");
+            bad("load-point origin is not a load origin of its bit of its own");
+        // What it publishes: its net's bit, or the drivers of that bit
+        // behind one source port or behind none.
+        if (point.source == kWholeSource
+                ? !point.drivers.empty()
+                : point.source != kRestSource &&
+                      (point.source >= net.names.size() ||
+                       (net.names[point.source].direction != TerminalDirection::Output &&
+                        net.names[point.source].direction != TerminalDirection::InOut)))
+            bad("load-point source is not its whole net or a source port of it");
+        auto& seen = published[{point.load.slot, point.load.lsb}];
+        const auto root = nodeOf(net.bit);
+        for (const auto driver : point.drivers)
+            if (driver.index() >= d.strengthOrigins.size() ||
+                d.strengthOrigins[driver.index()].kind == StrengthOriginKind::Load ||
+                d.strengthOrigins[driver.index()].node != root || !seen.insert(driver).second)
+                bad("load-point driver is not a driver of its net's bit of its own");
         if (point.parent != kNoLoadPoint &&
-            (point.parent >= i || d.loadPoints[point.parent].net != point.net))
-            bad("load-point parent does not come before it on its net");
+            (point.parent >= i || d.loadPoints[point.parent].net != point.net ||
+             d.loadPoints[point.parent].source != point.source))
+            bad("load-point parent does not come before it on its net with its source");
         if (point.pulseError < point.pulseReject || point.pulseError > 100)
             bad("load-point pulse limits are not percentages with error at least reject");
     }
+    // A bit publishes its net's whole value in one row, or its sources one
+    // row each, on a bit that is a node alone (no switch joins it).
+    for (const auto& [bit, rows] : rowsOf) {
+        const auto& first = d.loadPoints[rows.front()];
+        std::set<std::uint32_t> sources;
+        bool whole = false, apart = true;
+        for (const auto r : rows) {
+            const auto& row = d.loadPoints[r];
+            whole = whole || row.source == kWholeSource;
+            apart = apart && sources.insert(row.source).second && row.net == first.net &&
+                    row.instance == first.instance && row.port == first.port &&
+                    row.index == first.index &&
+                    (row.source == kWholeSource || !row.drivers.empty());
+        }
+        // Apart only on a net with several sources, or with one and other
+        // drivers.
+        const auto sourceCount =
+            first.net < d.interconnectNets.size() ? d.interconnectNets[first.net].sources : 0;
+        apart = apart && (whole || sourceCount >= 2 || (sourceCount == 1 && rows.size() >= 2));
+        bool alone = true;
+        if (!whole && first.net < d.interconnectNets.size()) {
+            const auto root = nodeOf(d.interconnectNets[first.net].bit);
+            for (const auto& edge : d.strengthEdges)
+                alone = alone && edge.first != root && edge.second != root;
+        }
+        if ((whole && rows.size() != 1) || !apart || !alone)
+            errors.push_back({"load-point !l" + std::to_string(rows.front()),
+                              "bit with rows that are not its whole net or its sources apart",
+                              first.loc});
+    }
+    for (std::uint32_t o = 0; o < d.strengthOrigins.size(); ++o)
+        if (d.strengthOrigins[o].kind == StrengthOriginKind::Load &&
+            !origins.contains(StrengthOriginId{o}))
+            errors.push_back({"strength origin !d" + std::to_string(o),
+                              "load origin of no load-point row", d.strengthOrigins[o].loc});
     return errors;
 }
 

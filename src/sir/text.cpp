@@ -584,6 +584,7 @@ std::string toText(const Design& d) {
         const auto& origin = d.strengthOrigins[i];
         const char* kind = origin.kind == StrengthOriginKind::Process ? "process"
                            : origin.kind == StrengthOriginKind::Pull  ? "pull"
+                           : origin.kind == StrengthOriginKind::Load  ? "load"
                                                                       : "supply";
         out += "strength-origin !d" + std::to_string(i) + " node=!n" + std::to_string(origin.node) +
                " kind=" + kind + " owner=" +
@@ -769,15 +770,20 @@ std::string toText(const Design& d) {
                    std::to_string(name.instance.index()) + "," + quoted(name.name) + "," +
                    std::to_string(name.index) + ")";
         }
-        out += '\n';
+        out += " sources=" + std::to_string(net.sources) + "\n";
     }
     for (std::size_t i = 0; i < d.loadPoints.size(); ++i) {
         const auto& point = d.loadPoints[i];
         out += "load-point !l" + std::to_string(i) +
                " inst=" + std::to_string(point.instance.index()) + " " + quoted(point.port) + "[" +
                std::to_string(point.index) + "] load=" + slotRef(point.load) + " net=!c" +
-               std::to_string(point.net) + " relay=@" + std::to_string(point.relay.index()) +
-               " origin=!d" + std::to_string(point.origin.index());
+               std::to_string(point.net) + " origin=!d" + std::to_string(point.origin.index());
+        if (point.source == kRestSource)
+            out += " source=rest";
+        else if (point.source != kWholeSource)
+            out += " source=" + std::to_string(point.source);
+        for (std::size_t k = 0; k < point.drivers.size(); ++k)
+            out += (k == 0 ? " drivers=!d" : ",!d") + std::to_string(point.drivers[k].index());
         if (point.parent != kNoLoadPoint) out += " parent=!l" + std::to_string(point.parent);
         out += " reject=" + std::to_string(point.pulseReject) +
                "% error=" + std::to_string(point.pulseError) + "%" +

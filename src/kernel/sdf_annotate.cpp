@@ -115,7 +115,8 @@ public:
         for (std::size_t c = 0; c < f_.cells.size(); ++c) {
             const auto& cell = f_.cells[c];
             located[c] = locate(cell);
-            // INTERCONNECT on a net with several sources is step 5's.
+            // INTERCONNECT on a net with several sources whose drivers
+            // the front could not tell apart (lowering's loadGroups).
             for (const auto& item : cell.items)
                 if (const auto* delay = std::get_if<Delay>(&item);
                     delay != nullptr && delay->kind == DelayKind::Interconnect)
@@ -124,10 +125,14 @@ public:
                         const auto at = find(target.index, delay->to.path);
                         if (!at) continue;
                         for (const auto l : loadsAt(*at, delay->to))
-                            if (sources(d_.loads[l].net) > 1)
+                            if (d_.loads[l].source == kLoadWhole &&
+                                d_.nets[d_.loads[l].net].sources > 1)
                                 return fail(delay->at,
                                             "unsupported: SDF INTERCONNECT on a net with several "
-                                            "sources (not implemented yet)");
+                                            "sources whose drivers are not apart: joined to "
+                                            "another net by a switch or a port that is not "
+                                            "collapsed, or of a kind other than wire and tri "
+                                            "(not implemented)");
                     }
             if (r_.error) return;
         }
@@ -295,8 +300,10 @@ private:
         for (std::uint32_t l = 0; l < d_.loads.size(); ++l) {
             const auto& load = d_.loads[l];
             if (load.instance >= loadsOf_.size()) continue;
+            // Another bit of the port, not another row of the same bit.
             for (const auto other : loadsOf_[load.instance])
-                if (d_.loads[other].port == load.port) vectorLoad_[l] = vectorLoad_[other] = true;
+                if (d_.loads[other].port == load.port && d_.loads[other].index != load.index)
+                    vectorLoad_[l] = vectorLoad_[other] = true;
             vectorLoad_[l] = vectorLoad_[l] || load.index != 0;
             loadsOf_[load.instance].push_back(l);
         }
@@ -666,26 +673,11 @@ private:
             if (d_.loads[l].port == p.name && within(p, d_.loads[l].index)) out.push_back(l);
         return out;
     }
-    /// The sources of a net (32.4.4): its output and inout ports, a port
-    /// that another of them lies inside standing for that one.
-    std::size_t sources(std::uint32_t net) const {
-        const auto& names = d_.nets[net].names;
-        const auto source = [](const DesignNetName& n) {
-            return n.kind == NetName::Output || n.kind == NetName::InOut;
-        };
-        const auto inside = [&](std::uint32_t inner, std::uint32_t outer) {
-            for (auto at = d_.instances[inner].parent; at < d_.instances.size();
-                 at = d_.instances[at].parent)
-                if (at == outer) return true;
-            return false;
-        };
-        std::size_t count = 0;
-        for (const auto& n : names)
-            if (source(n) && std::none_of(names.begin(), names.end(), [&](const auto& m) {
-                    return source(m) && inside(m.instance, n.instance);
-                }))
-                ++count;
-        return count;
+    /// Whether instance `inner` is `outer` or lies inside it.
+    bool atOrInside(std::uint32_t inner, std::uint32_t outer) const {
+        for (auto at = inner; at < d_.instances.size(); at = d_.instances[at].parent)
+            if (at == outer) return true;
+        return false;
     }
     /// The load points on the net that `p` names in `instance` (NETDELAY):
     /// of every bit it names, and of the bits inside load points of it.
@@ -705,6 +697,21 @@ private:
         const auto& load = d_.loads[l];
         return d_.instances[load.instance].name + "." + load.port +
                (vectorLoad_[l] ? "[" + std::to_string(load.index) + "]" : "");
+    }
+    /// A row of a bit with several, by the source whose drivers it
+    /// publishes.
+    std::string rowName(std::uint32_t l) const {
+        const auto& load = d_.loads[l];
+        if (load.source == kLoadRest) return loadName(l) + " from no source port";
+        const auto& names = d_.nets[load.net].names;
+        const auto& n = names[load.source];
+        const bool vector = std::any_of(d_.nets.begin(), d_.nets.end(), [&](const DesignNet& net) {
+            return std::any_of(net.names.begin(), net.names.end(), [&](const DesignNetName& m) {
+                return m.instance == n.instance && m.name == n.name && m.index != n.index;
+            });
+        });
+        return loadName(l) + " from " + d_.instances[n.instance].name + "." + n.name +
+               (vector || n.index != 0 ? "[" + std::to_string(n.index) + "]" : "");
     }
     void applyInterconnect(std::uint32_t instance, const Delay& d) {
         // The load, or NETDELAY's port or net, in the cell's instance or
@@ -731,20 +738,51 @@ private:
             // the delay a PORT delay (32.4.4); on a net with one source, the
             // two are the same.
             const auto source = find(instance, d.from.port.path);
-            const auto on = [&](std::uint32_t l) {
-                return source && std::any_of(d_.nets[d_.loads[l].net].names.begin(),
-                                             d_.nets[d_.loads[l].net].names.end(),
-                                             [&](const DesignNetName& n) {
-                                                 return n.instance == *source &&
-                                                        n.name == d.from.port.name &&
-                                                        within(d.from.port, n.index) &&
-                                                        !(n.instance == d_.loads[l].instance &&
-                                                          n.name == d_.loads[l].port);
-                                             });
+            // The name it gives on the load's net; a port's name as a port
+            // rather than as the net inside it.
+            const auto nameOn = [&](std::uint32_t l) -> std::optional<std::uint32_t> {
+                const auto& load = d_.loads[l];
+                const auto& names = d_.nets[load.net].names;
+                std::optional<std::uint32_t> found;
+                for (std::uint32_t k = 0; source && k < names.size(); ++k)
+                    if (const auto& n = names[k];
+                        n.instance == *source && n.name == d.from.port.name &&
+                        within(d.from.port, n.index) &&
+                        !(n.instance == load.instance && n.name == load.port) &&
+                        (!found || names[*found].kind == NetName::Net))
+                        found = k;
+                return found;
             };
-            if (!std::all_of(loads.begin(), loads.end(), on))
+            std::vector<std::uint32_t> named;
+            for (const auto l : loads)
+                if (const auto k = nameOn(l)) named.push_back(*k);
+            if (named.size() != loads.size()) {
                 warn(d.at, itemText(d) + ": the source port is not found on the load's net; "
                                          "annotated as a PORT delay (IEEE 1800-2023 32.4.4)");
+            } else {
+                // P6 M6 step 5: on a bit whose sources are apart, a source
+                // port's delay is its own rows' alone: of the sources at it
+                // or inside it, whose drivers lie behind it. Another name of
+                // the net, as an enclosing input port, is the PORT delay.
+                std::vector<std::uint32_t> own;
+                for (std::size_t i = 0; i < loads.size(); ++i) {
+                    const auto l = loads[i];
+                    const auto& load = d_.loads[l];
+                    const auto& names = d_.nets[load.net].names;
+                    const auto& n = names[named[i]];
+                    const bool sourcePort = n.kind == NetName::Output || n.kind == NetName::InOut;
+                    if (load.source == kLoadWhole || !sourcePort ||
+                        (load.source != kLoadRest &&
+                         atOrInside(names[load.source].instance, n.instance)))
+                        own.push_back(l);
+                }
+                if (own.empty()) {
+                    warn(d.at, itemText(d) + ": the source port drives nothing on the load's "
+                                             "net; not annotated");
+                    return;
+                }
+                loads = std::move(own);
+            }
         }
         writeLoads(d, loads);
     }
@@ -782,7 +820,39 @@ private:
                 warn(d.at, itemText(d) + ": the load point refused the values; not annotated");
                 return;
             }
-            logValues(d.at, loadName(l), w);
+        }
+        // One line for each bit, or for each of its rows where they differ
+        // or only some of them were written (the rows of a bit follow one
+        // another).
+        for (std::size_t i = 0; i < writes.size();) {
+            const auto& first = d_.loads[writes[i].first];
+            std::size_t end = i + 1;
+            while (end < writes.size() && d_.loads[writes[end].first].instance == first.instance &&
+                   d_.loads[writes[end].first].port == first.port &&
+                   d_.loads[writes[end].first].index == first.index)
+                ++end;
+            const auto rows = static_cast<std::size_t>(
+                std::count_if(d_.loads.begin(), d_.loads.end(), [&](const DesignLoad& load) {
+                    return load.instance == first.instance && load.port == first.port &&
+                           load.index == first.index;
+                }));
+            const bool same =
+                end - i == rows &&
+                std::all_of(writes.begin() + static_cast<std::ptrdiff_t>(i),
+                            writes.begin() + static_cast<std::ptrdiff_t>(end),
+                            [&](const auto& other) {
+                                const auto &x = other.second, &y = writes[i].second;
+                                return x.delays == y.delays && x.limits.reject == y.limits.reject &&
+                                       x.limits.error == y.limits.error &&
+                                       x.limits.rejectPercent == y.limits.rejectPercent &&
+                                       x.limits.errorPercent == y.limits.errorPercent;
+                            });
+            if (same)
+                logValues(d.at, loadName(writes[i].first), writes[i].second);
+            else
+                for (auto k = i; k < end; ++k)
+                    logValues(d.at, rowName(writes[k].first), writes[k].second);
+            i = end;
         }
     }
 

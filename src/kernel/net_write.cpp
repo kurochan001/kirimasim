@@ -92,6 +92,10 @@ StrengthPublication Scheduler::writeNet(SlotBits target, std::span<const W4> val
                 for (std::uint32_t bit = 0; bit < target.width; ++bit)
                     bank.setDeposit(nodes[bit], before[bit]);
             endWalk();
+            // P6 M6: a deposit on a load point's net reaches its load.
+            if (result.committed)
+                for (const auto n : nodes)
+                    publishLoadPoints(bank.nodes_[n].spec.component);
             return result;
         }
         std::vector<StrengthForceUpdate> updates;

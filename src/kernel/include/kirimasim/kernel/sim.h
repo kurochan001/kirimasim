@@ -1933,15 +1933,25 @@ private:
         bool written = false;
     };
     std::pmr::vector<GateState> gates_;
-    /// P6 M6 step 4: each load point, whether it has been written itself,
-    /// the load points just inside it (spans of loadPointChildOrder_), and
-    /// for each strength origin whether it is a load point's that publishes
-    /// at once.
+    /// P6 M6 steps 4 and 5: each load point, its drivers (a span of
+    /// loadPointDrivers_; spec.drivers is empty), what it last published,
+    /// whether it has been written itself, the load points just inside it
+    /// (spans of loadPointChildOrder_), for each strength origin whether it
+    /// is a load point's that publishes at once, and the load points of
+    /// each strength component (spans of componentLoadOrder_).
     struct LoadPointState {
         LoadPointSpec spec;
+        PathSpan drivers;
+        std::optional<StrengthRange> published;
         bool written = false;
     };
     std::pmr::vector<LoadPointState> loadPoints_;
+    std::pmr::vector<std::uint32_t> loadPointDrivers_;
+    std::pmr::vector<PathSpan> componentLoadPoints_;
+    std::pmr::vector<std::uint32_t> componentLoadOrder_;
+    /// Publish the load points of a strength component just resolved,
+    /// forced or deposited (Scheduler::configureLoadPoints).
+    void publishLoadPoints(std::uint32_t component) noexcept;
     std::pmr::vector<PathSpan> loadPointChildren_;
     std::pmr::vector<std::uint32_t> loadPointChildOrder_;
     std::pmr::vector<std::uint8_t> loadPointPassing_;

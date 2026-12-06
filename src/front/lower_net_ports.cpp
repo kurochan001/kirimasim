@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "kirimasim/sir/module_path.h"
 #include "lowerer.h"
 #include "slang/ast/expressions/ConversionExpression.h"
 #include "slang/ast/expressions/SelectExpressions.h"
@@ -486,14 +487,15 @@ void Lowerer::connectPartialNetPorts() {
 }
 
 void Lowerer::makeLoadPoints(const std::vector<LoadPortBits>& ports) {
-    // P6 M6 step 4 (32.4.4, the SDF proposal's section 8): a load port with
-    // a driver inside was joined to the net outside as any port is; each
-    // bit of another is a load point. Its carrier becomes a relay that
-    // publishes the value and strength of the net outside them all, which
-    // the kernel delays once SDF writes the load point (Scheduler::
-    // writeLoadPoint). A load point inside another takes its delays until it
-    // is written itself; its own delays count from the net's sources, so
-    // its relay reads the same bit.
+    // P6 M6 steps 4 and 5 (32.4.4, the SDF proposal's section 8): a load
+    // port with a driver inside was joined to the net outside as any port
+    // is; each bit of another is a load point. Its carrier is no process
+    // now: the kernel publishes the net outside them all, or each of its
+    // sources, on the bit (Scheduler::publishLoadPoints, finishLoadPoints)
+    // and delays it once SDF writes the load point (Scheduler::
+    // writeLoadPoint). A load point inside another takes its delays until
+    // it is written itself; its own delays count from the net's sources, so
+    // it publishes the same bit.
     const auto key = [](const sir::SlotRange& r) { return NetBit{r.slot, r.firstElem, r.lsb}; };
     std::map<NetBit, std::pair<NetBit, std::size_t>> outside;
     for (std::size_t i = 0; i < ports.size(); ++i)
@@ -528,15 +530,16 @@ void Lowerer::makeLoadPoints(const std::vector<LoadPortBits>& ports) {
         const auto& symbol = *port.load;
         const auto& type = symbol.internalSymbol->as<ast::ValueSymbol>().getType();
         const auto range = type.getFixedRange();
-        auto& relay = design_.process(port.carrier);
-        relay.numTemps = 0;
-        relay.triggers.clear();
-        relay.writes.clear();
-        relay.drives.clear();
-        relay.strengthTriggers.clear();
-        relay.blocks.clear();
-        relay.blocks.emplace_back();
-        auto& code = relay.blocks[0].instrs;
+        auto& carrier = design_.process(port.carrier);
+        carrier.numTemps = 0;
+        carrier.triggers.clear();
+        carrier.writes.clear();
+        carrier.drives.clear();
+        carrier.strengthTriggers.clear();
+        carrier.blocks.clear();
+        carrier.blocks.emplace_back();
+        carrier.blocks.back().instrs.push_back(
+            {sir::Op::Ret, sir::voidType(), sir::kNone, {}, port.loc});
         std::vector<sir::SlotRange> sources;
         for (std::size_t k = 0; k < bits.pairs.size(); ++k) {
             const auto& [inner, outer] = bits.pairs[k];
@@ -544,19 +547,7 @@ void Lowerer::makeLoadPoints(const std::vector<LoadPortBits>& ports) {
             const auto [slot, element, lsb] = way.root;
             const sir::SlotRange source{slot, element, 0, lsb, 1};
             sources.push_back(source);
-            relay.strengthTriggers.push_back(source);
             strengthNets_.try_emplace(slot, port.loc);
-            const auto value = sir::TempId{relay.numTemps++};
-            code.push_back({sir::Op::StrengthLoad,
-                            sir::strengthType(1),
-                            value,
-                            {sir::Operand::slot(slot, lsb, 1)},
-                            port.loc});
-            code.push_back({sir::Op::StrengthDrive,
-                            sir::voidType(),
-                            sir::kNone,
-                            {sir::Operand::strengthOrigin(sir::kNone), sir::Operand::temp(value)},
-                            port.loc});
             PendingLoadPoint pending;
             auto& row = pending.row;
             row.instance = port.instance;
@@ -564,7 +555,6 @@ void Lowerer::makeLoadPoints(const std::vector<LoadPortBits>& ports) {
             const auto offset = static_cast<std::int64_t>(k);
             row.index = range.left >= range.right ? range.right + offset : range.right - offset;
             row.load = {inner.slot, inner.firstElem, 0, inner.lsb, 1};
-            row.relay = port.carrier;
             row.pulseReject = pulses_.reject;
             row.pulseError = pulses_.error;
             row.onDetect = pulses_.onDetect.value_or(false);
@@ -572,17 +562,15 @@ void Lowerer::makeLoadPoints(const std::vector<LoadPortBits>& ports) {
             row.loc = port.loc;
             pending.source = source;
             pending.depth = way.depth;
-            pending.position = static_cast<std::uint32_t>(k);
             pointOf[key(inner)] = loadRows_.size();
             parents.push_back(way.parent);
             loadRows_.push_back(std::move(pending));
         }
-        code.push_back({sir::Op::Ret, sir::voidType(), sir::kNone, {}, port.loc});
         // The net inside, not a module path's view of it.
         const auto inner = sir::physicalSlot(design_, port.inner);
         strengthNets_.try_emplace(inner, port.loc);
         netPorts_.erase(port.carrier);
-        pathRelays_[port.carrier] = {sources.front().slot, inner, port.loc, false, sources};
+        loadRelays_.push_back({inner, std::move(sources), port.loc});
     }
     for (std::size_t i = 0; i < loadRows_.size(); ++i)
         if (const auto& parent = parents[i]; parent.has_value())
@@ -659,20 +647,149 @@ void Lowerer::finishLoadPoints() {
             return std::tuple{a.instance.index(), a.name, a.index, a.direction} <
                    std::tuple{b.instance.index(), b.name, b.index, b.direction};
         });
-    // A relay's origins follow one another from its first (finishStrengthNets).
-    std::map<sir::ProcessId, std::uint32_t> firstOrigin;
-    for (std::uint32_t i = 0; i < design_.strengthOrigins.size(); ++i)
-        if (const auto owner = design_.strengthOrigins[i].owner; owner != sir::kNone)
-            firstOrigin.try_emplace(owner, i);
+    // P6 M6 step 5 (section 8, 32.4.4): the sources of each net, and, on a
+    // net with several, the drivers behind each source apart.
+    std::vector<std::vector<LoadGroup>> groups(design_.interconnectNets.size());
+    for (std::uint32_t c = 0; c < design_.interconnectNets.size(); ++c)
+        groups[c] = loadGroups(c);
+    // One row for each bit, or for each source of a bit; enclosing load
+    // points come first.
+    std::vector<std::uint32_t> first(loadRows_.size());
     for (const auto i : order) {
-        auto row = loadRows_[i].row;
-        const auto& source = loadRows_[i].source;
-        row.net = netOf.at({source.slot, source.firstElem, source.lsb});
-        if (row.parent != sir::kNoLoadPoint) row.parent = place[row.parent];
-        row.origin = sir::StrengthOriginId{firstOrigin.at(row.relay) + loadRows_[i].position};
-        design_.loadPoints.push_back(std::move(row));
+        const auto& pending = loadRows_[i];
+        const auto net =
+            netOf.at({pending.source.slot, pending.source.firstElem, pending.source.lsb});
+        first[i] = static_cast<std::uint32_t>(design_.loadPoints.size());
+        const auto origin = loadOrigins_.at(
+            {sir::physicalSlot(design_, pending.row.load.slot), pending.row.load.lsb});
+        const auto& whole = std::vector<LoadGroup>{{sir::kWholeSource, {}}};
+        const auto& rows = groups[net].empty() ? whole : groups[net];
+        for (std::size_t g = 0; g < rows.size(); ++g) {
+            auto row = pending.row;
+            row.net = net;
+            row.source = rows[g].source;
+            row.drivers = rows[g].drivers;
+            if (row.parent != sir::kNoLoadPoint)
+                row.parent = first[row.parent] + static_cast<std::uint32_t>(g);
+            if (g == 0) {
+                row.origin = origin;
+            } else {
+                // One more origin of the bit, as it starts.
+                row.origin = sir::StrengthOriginId{
+                    static_cast<std::uint32_t>(design_.strengthOrigins.size())};
+                auto copy = design_.strengthOrigins[origin.index()];
+                design_.strengthOrigins.push_back(copy);
+            }
+            design_.loadPoints.push_back(std::move(row));
+        }
     }
     loadRows_.clear();
+}
+
+std::vector<Lowerer::LoadGroup> Lowerer::loadGroups(std::uint32_t net) {
+    // The sources of a net (32.4.4): the instances of its output and inout
+    // ports, one with another inside it standing for that one. A source
+    // port stands for the drivers behind it at any depth.
+    const auto& names = design_.interconnectNets[net].names;
+    const auto isSource = [](const sir::InterconnectName& n) {
+        return n.direction == sir::TerminalDirection::Output ||
+               n.direction == sir::TerminalDirection::InOut;
+    };
+    std::vector<sir::InstanceId> sources;
+    for (const auto& n : names)
+        if (isSource(n) && std::ranges::find(sources, n.instance) == sources.end())
+            sources.push_back(n.instance);
+    const auto innermost = [&](sir::InstanceId s) {
+        return std::ranges::none_of(sources, [&](sir::InstanceId other) {
+            return other != s && sir::insideInstance(design_, other, s);
+        });
+    };
+    const auto count = static_cast<std::uint32_t>(std::ranges::count_if(sources, innermost));
+    design_.interconnectNets[net].sources = count;
+    if (count == 0) return {};
+    // The bit outside them all must be a node alone, of a wire or tri net,
+    // driven by processes only: its drivers then resolve on it alone, so
+    // each source's can be told apart. (A net with a delay of its own is
+    // no load point's: its ports stay out of load points.)
+    const auto& bit = design_.interconnectNets[net].bit;
+    std::uint32_t root = UINT32_MAX;
+    for (std::uint32_t n = 0; n < design_.strengthNodes.size(); ++n)
+        if (const auto& at = design_.strengthNodes[n].target;
+            at.slot == bit.slot && at.firstElem == bit.firstElem && at.lsb == bit.lsb)
+            root = n;
+    if (root == UINT32_MAX) return {};
+    const auto kind = design_.strengthNodes[root].kind;
+    if ((kind != sir::SlotKind::Wire && kind != sir::SlotKind::Tri) ||
+        std::ranges::any_of(design_.strengthEdges,
+                            [&](const auto& e) { return e.first == root || e.second == root; }))
+        return {};
+    // Each driver is behind the innermost source port around the process
+    // that makes its value: its owner, or, for a net with several drivers,
+    // the writer of the driver's own slot that its owner reads (resolveNets).
+    std::map<sir::SlotId, sir::InstanceId> writerOf;
+    for (std::uint32_t i = 0; i < design_.processes.size(); ++i)
+        for (const auto& w : design_.processes[i].writes)
+            if (design_.slot(w.slot).driverOf == bit.slot)
+                writerOf.try_emplace(w.slot, design_.processes[i].instance);
+    const auto instanceOf = [&](sir::StrengthOriginId id) -> std::optional<sir::InstanceId> {
+        const auto& owner = design_.process(design_.strengthOrigins[id.index()].owner);
+        // The slots each temp's value comes from.
+        std::map<std::uint32_t, std::set<sir::SlotId>> from;
+        std::optional<sir::InstanceId> found;
+        bool several = false;
+        for (const auto& block : owner.blocks)
+            for (const auto& in : block.instrs) {
+                std::set<sir::SlotId> slots;
+                for (const auto& operand : in.operands)
+                    if (operand.kind == sir::Operand::Kind::Slot)
+                        slots.insert(sir::SlotId{operand.id});
+                    else if (operand.kind == sir::Operand::Kind::Temp)
+                        if (const auto f = from.find(operand.id); f != from.end())
+                            slots.insert(f->second.begin(), f->second.end());
+                if (in.result != sir::kNone) from[in.result.index()] = slots;
+                if (in.op != sir::Op::StrengthDrive || in.operands.empty() ||
+                    in.operands[0].kind != sir::Operand::Kind::StrengthOrigin ||
+                    in.operands[0].id != id.index())
+                    continue;
+                for (const auto slot : slots)
+                    if (const auto w = writerOf.find(slot); w != writerOf.end()) {
+                        several = several || (found && *found != w->second);
+                        found = w->second;
+                    }
+            }
+        if (several) return std::nullopt;
+        return found ? *found : owner.instance;
+    };
+    std::map<sir::InstanceId, std::vector<sir::StrengthOriginId>> behind;
+    std::vector<sir::StrengthOriginId> rest;
+    for (std::uint32_t o = 0; o < design_.strengthOrigins.size(); ++o) {
+        const auto& origin = design_.strengthOrigins[o];
+        if (origin.node != root) continue;
+        if (origin.kind != sir::StrengthOriginKind::Process) return {};
+        const auto made = instanceOf(sir::StrengthOriginId{o});
+        if (!made) return {};
+        const auto at = *made;
+        std::optional<sir::InstanceId> source;
+        for (const auto s : sources)
+            if (sir::insideInstance(design_, at, s) &&
+                (!source || sir::insideInstance(design_, s, *source)))
+                source = s;
+        (source ? behind[*source] : rest).push_back(sir::StrengthOriginId{o});
+    }
+    // In the order of their names, the rest last; a source with no driver
+    // on the bit publishes nothing and has no row.
+    std::vector<LoadGroup> out;
+    for (std::uint32_t k = 0; k < names.size(); ++k)
+        if (isSource(names[k]))
+            if (const auto found = behind.find(names[k].instance); found != behind.end()) {
+                out.push_back({k, std::move(found->second)});
+                behind.erase(found);
+            }
+    if (!rest.empty()) out.push_back({sir::kRestSource, std::move(rest)});
+    // With one source, rows apart only when other drivers take PORT's
+    // delay; with several, always.
+    if (count == 1 && out.size() < 2) return {};
+    return out;
 }
 
 }  // namespace kirimasim::front

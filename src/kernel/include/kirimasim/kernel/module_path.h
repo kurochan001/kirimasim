@@ -90,15 +90,21 @@ struct GateDelaySpec {
     SlotId table{0};
     bool delayed = false;
 };
-/// P6 M6 step 4 (SIR's load-point rows, 32.4.4): a load point is the module
-/// path row given at `path` to configureModulePaths, the only row of its
-/// origin, which publishes at once until the load point is written;
-/// `parent` is an earlier load point whose delays it takes until it is
-/// written itself.
+/// P6 M6 steps 4 and 5 (SIR's load-point rows, 32.4.4): a load point is
+/// the module path row given at `path` to configureModulePaths, the only
+/// row of its origin, which publishes at once until the load point is
+/// written; `parent` is an earlier load point whose delays it takes until
+/// it is written itself. Whenever the component of the strength node
+/// `root` resolves, the kernel publishes on the row's origin the node's
+/// value, or, unless `whole`, the resolution of the origins `drivers` of
+/// the node, as the node's kind resolves them.
 inline constexpr std::uint32_t kNoParentLoadPoint = UINT32_MAX;
 struct LoadPointSpec {
     std::uint32_t path = 0;
     std::uint32_t parent = kNoParentLoadPoint;
+    std::uint32_t root = 0;
+    bool whole = true;
+    std::span<const std::uint32_t> drivers{};
 };
 /// Table 28-9: a transition to 1 takes the rise delay, to 0 the fall delay,
 /// to z the turn-off delay and to x the smallest. Logic encoding is 0,1,Z=2,
