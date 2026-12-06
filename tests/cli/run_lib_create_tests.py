@@ -97,6 +97,18 @@ HOST_LINES = [
     "t=50 state=4 now=0 after=0 count=9/0 odd=1",
 ]
 
+# The same calls on a library of --state=2, whose ports are bits: the
+# outputs start at 0, so the reset at time 0 changes nothing.
+HOST2 = HOST.replace("svLogicVecVal stepv = {s, 0}, count = {0, 0};",
+                     "svBitVecVal stepv = s, count = 0;") \
+    .replace("svLogic odd = 0;", "svBit odd = 0;") \
+    .replace("(svLogic)clk, (svLogic)rst", "(svBit)clk, (svBit)rst") \
+    .replace("(unsigned)count.aval, (unsigned)count.bval", "(unsigned)count, 0u")
+assert all(text in HOST2 for text in ("svBitVecVal stepv", "svBit odd", "(svBit)rst",
+                                      "(unsigned)count, 0u"))
+HOST2_LINES = [line.replace("t=0 state=0 now=0 after=3", "t=0 state=0 now=0 after=0")
+               for line in HOST_LINES]
+
 failures = []
 
 
@@ -210,6 +222,29 @@ def main():
             for text in ("int km_ctr_eval(", "svBit i0_clk", "const svBitVecVal* i2_step",
                          "svBitVecVal* o3_count", "svBit* o4_odd"):
                 check(text in header, f"--state=2 header lacks {text!r}")
+
+        # --state=2 on both tiers; with --tier=native the library holds the
+        # module of approximate two-state values, without the module of known
+        # two-state values.
+        (work / "host2.c").write_text(HOST2)
+        for tier in ("vm", "native"):
+            two = work / f"two_{tier}"
+            made = lib_create(args.kirimasim, ["--state=2", f"--tier={tier}",
+                                               f"--out-dir={two.name}", "counter.sv"], work)
+            check(made.returncode == 0 and made.stderr == "",
+                  f"--state=2 --tier={tier}: exit {made.returncode}, stderr {made.stderr!r}")
+            if made.returncode != 0:
+                continue
+            built = subprocess.run(
+                [args.cc, "-std=c11", f"-I{args.include}", f"-I{two}", *sanitizers, "host2.c",
+                 f"-L{two}", "-lcounter", f"-Wl,-rpath,{two}", "-o", f"host2_{tier}"],
+                cwd=work, capture_output=True, text=True)
+            check(built.returncode == 0, f"--state=2 --tier={tier} host: {built.stderr}")
+            if built.returncode == 0:
+                ran = subprocess.run([str(work / f"host2_{tier}")], cwd=work,
+                                     capture_output=True, text=True, timeout=120)
+                check(ran.returncode == 0 and ran.stdout.splitlines() == HOST2_LINES,
+                      f"--state=2 --tier={tier}: exit {ran.returncode}\n{ran.stdout}{ran.stderr}")
 
         # A design without ports, chosen with --top.
         one = lib_create(args.kirimasim, ["--top=a", "--out-dir=one", "tops.sv"], work)
