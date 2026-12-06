@@ -1,0 +1,1483 @@
+{
+ "info": {
+  "machine": {
+   "os": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+   "cores": 32,
+   "load_average": [
+    1.16,
+    1.06,
+    3.15
+   ],
+   "cpu": "AMD Ryzen 9 7950X 16-Core Processor",
+   "memory_gib": 110,
+   "distribution": "Ubuntu 24.04.4 LTS"
+  },
+  "runs": 5,
+  "timeout_seconds": 600,
+  "versions": {
+   "kirimasim": "kirimasim 0.6.0 (commit 91eec1656849), built with Clang 23.1.6",
+   "icarus": null,
+   "verilator": null,
+   "lyra": null,
+   "lyra_llvm": null
+  }
+ },
+ "counts": {
+  "casez_struct": 5000000,
+  "comb_chain": 3000000,
+  "dyn_queue": 4000000,
+  "fork_join": 4000000,
+  "func_call": 1500000,
+  "gate_udp": 400000,
+  "mem_rw": 4000000,
+  "nba_burst": 500000,
+  "nba_shift": 1000000,
+  "proc_wait": 1000000,
+  "string_fmt": 500000,
+  "wide_arith": 1500000
+ },
+ "results": {
+  "kirimasim": {
+   "casez_struct": {
+    "build_seconds": null,
+    "build": null,
+    "runs": {
+     "warmup": [
+      {
+       "seconds": 0.004767240000091988,
+       "max_rss_mib": 1.8515625,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "casez_struct n=1 r0=00000000 r7=00000077 r15=000000ff"
+      }
+     ],
+     "small": [
+      {
+       "seconds": 0.0045431209996422695,
+       "max_rss_mib": 1.1328125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "casez_struct n=1 r0=00000000 r7=00000077 r15=000000ff"
+      },
+      {
+       "seconds": 0.006099413999891112,
+       "max_rss_mib": 1.125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "casez_struct n=1 r0=00000000 r7=00000077 r15=000000ff"
+      },
+      {
+       "seconds": 0.005036346999986563,
+       "max_rss_mib": 1.0,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "casez_struct n=1 r0=00000000 r7=00000077 r15=000000ff"
+      },
+      {
+       "seconds": 0.004920063000099617,
+       "max_rss_mib": 0.83984375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "casez_struct n=1 r0=00000000 r7=00000077 r15=000000ff"
+      },
+      {
+       "seconds": 0.004774576000272646,
+       "max_rss_mib": 1.01953125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "casez_struct n=1 r0=00000000 r7=00000077 r15=000000ff"
+      }
+     ],
+     "large": [
+      {
+       "seconds": 1.4621350349998465,
+       "max_rss_mib": 28.765625,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "casez_struct n=5000000 r0=001937a3 r7=ba163ebf r15=04cd903d"
+      },
+      {
+       "seconds": 1.454814793999958,
+       "max_rss_mib": 28.984375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "casez_struct n=5000000 r0=001937a3 r7=ba163ebf r15=04cd903d"
+      },
+      {
+       "seconds": 1.4754985800000213,
+       "max_rss_mib": 29.18359375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "casez_struct n=5000000 r0=001937a3 r7=ba163ebf r15=04cd903d"
+      },
+      {
+       "seconds": 1.4797562260000632,
+       "max_rss_mib": 29.19921875,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "casez_struct n=5000000 r0=001937a3 r7=ba163ebf r15=04cd903d"
+      },
+      {
+       "seconds": 1.5127902520002863,
+       "max_rss_mib": 29.24609375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "casez_struct n=5000000 r0=001937a3 r7=ba163ebf r15=04cd903d"
+      }
+     ]
+    },
+    "base_seconds": 0.004920063000099617,
+    "whole_seconds": 1.4754985800000213,
+    "simulation_seconds": 1.4705785169999217,
+    "max_rss_mib": 29.18359375,
+    "all_seconds": [
+     [
+      0.0045431209996422695,
+      0.006099413999891112,
+      0.005036346999986563,
+      0.004920063000099617,
+      0.004774576000272646
+     ],
+     [
+      1.4621350349998465,
+      1.454814793999958,
+      1.4754985800000213,
+      1.4797562260000632,
+      1.5127902520002863
+     ]
+    ]
+   },
+   "comb_chain": {
+    "build_seconds": null,
+    "build": null,
+    "runs": {
+     "warmup": [
+      {
+       "seconds": 0.005871112000022549,
+       "max_rss_mib": 0.8359375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "comb_chain n=1 sum=0b114273"
+      }
+     ],
+     "small": [
+      {
+       "seconds": 0.005070612000054098,
+       "max_rss_mib": 1.828125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "comb_chain n=1 sum=0b114273"
+      },
+      {
+       "seconds": 0.0049008999999387015,
+       "max_rss_mib": 1.0859375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "comb_chain n=1 sum=0b114273"
+      },
+      {
+       "seconds": 0.005380098999921756,
+       "max_rss_mib": 1.12109375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "comb_chain n=1 sum=0b114273"
+      },
+      {
+       "seconds": 0.005692716999874392,
+       "max_rss_mib": 1.0,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "comb_chain n=1 sum=0b114273"
+      },
+      {
+       "seconds": 0.006326737000108551,
+       "max_rss_mib": 0.92578125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "comb_chain n=1 sum=0b114273"
+      }
+     ],
+     "large": [
+      {
+       "seconds": 3.0091133390001232,
+       "max_rss_mib": 29.234375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "comb_chain n=3000000 sum=d3369c10"
+      },
+      {
+       "seconds": 2.9605453069998475,
+       "max_rss_mib": 29.41015625,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "comb_chain n=3000000 sum=d3369c10"
+      },
+      {
+       "seconds": 2.8861291910002365,
+       "max_rss_mib": 29.40234375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "comb_chain n=3000000 sum=d3369c10"
+      },
+      {
+       "seconds": 2.9257024469998214,
+       "max_rss_mib": 28.953125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "comb_chain n=3000000 sum=d3369c10"
+      },
+      {
+       "seconds": 2.9998598439997295,
+       "max_rss_mib": 28.83984375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "comb_chain n=3000000 sum=d3369c10"
+      }
+     ]
+    },
+    "base_seconds": 0.005380098999921756,
+    "whole_seconds": 2.9605453069998475,
+    "simulation_seconds": 2.9551652079999258,
+    "max_rss_mib": 29.234375,
+    "all_seconds": [
+     [
+      0.005070612000054098,
+      0.0049008999999387015,
+      0.005380098999921756,
+      0.005692716999874392,
+      0.006326737000108551
+     ],
+     [
+      3.0091133390001232,
+      2.9605453069998475,
+      2.8861291910002365,
+      2.9257024469998214,
+      2.9998598439997295
+     ]
+    ]
+   },
+   "dyn_queue": {
+    "build_seconds": null,
+    "build": null,
+    "runs": {
+     "warmup": [
+      {
+       "seconds": 0.00504247300023053,
+       "max_rss_mib": 1.0390625,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "dyn_queue n=1 sum=1"
+      }
+     ],
+     "small": [
+      {
+       "seconds": 0.004752347999783524,
+       "max_rss_mib": 0.81640625,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "dyn_queue n=1 sum=1"
+      },
+      {
+       "seconds": 0.005370689999836031,
+       "max_rss_mib": 0.9921875,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "dyn_queue n=1 sum=1"
+      },
+      {
+       "seconds": 0.0048270849997607,
+       "max_rss_mib": 0.8984375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "dyn_queue n=1 sum=1"
+      },
+      {
+       "seconds": 0.004763087999890558,
+       "max_rss_mib": 1.20703125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "dyn_queue n=1 sum=1"
+      },
+      {
+       "seconds": 0.004562552999686886,
+       "max_rss_mib": 0.82421875,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "dyn_queue n=1 sum=1"
+      }
+     ],
+     "large": [
+      {
+       "seconds": 3.2419317510002656,
+       "max_rss_mib": 31.23046875,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "dyn_queue n=4000000 sum=3888724928"
+      },
+      {
+       "seconds": 3.3975765519999186,
+       "max_rss_mib": 30.8046875,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "dyn_queue n=4000000 sum=3888724928"
+      },
+      {
+       "seconds": 3.266557407000164,
+       "max_rss_mib": 30.8046875,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "dyn_queue n=4000000 sum=3888724928"
+      },
+      {
+       "seconds": 3.271391211000264,
+       "max_rss_mib": 31.27734375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "dyn_queue n=4000000 sum=3888724928"
+      },
+      {
+       "seconds": 3.345169860999704,
+       "max_rss_mib": 31.25,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "dyn_queue n=4000000 sum=3888724928"
+      }
+     ]
+    },
+    "base_seconds": 0.004763087999890558,
+    "whole_seconds": 3.271391211000264,
+    "simulation_seconds": 3.2666281230003733,
+    "max_rss_mib": 31.23046875,
+    "all_seconds": [
+     [
+      0.004752347999783524,
+      0.005370689999836031,
+      0.0048270849997607,
+      0.004763087999890558,
+      0.004562552999686886
+     ],
+     [
+      3.2419317510002656,
+      3.3975765519999186,
+      3.266557407000164,
+      3.271391211000264,
+      3.345169860999704
+     ]
+    ]
+   },
+   "fork_join": {
+    "build_seconds": null,
+    "build": null,
+    "runs": {
+     "warmup": [
+      {
+       "seconds": 0.004498516999774438,
+       "max_rss_mib": 1.01953125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "fork_join n=1 a=1 b=1 c=1 d=0"
+      }
+     ],
+     "small": [
+      {
+       "seconds": 0.004086319000180083,
+       "max_rss_mib": 0.9921875,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "fork_join n=1 a=1 b=1 c=1 d=0"
+      },
+      {
+       "seconds": 0.0067227660001663025,
+       "max_rss_mib": 1.95703125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "fork_join n=1 a=1 b=1 c=1 d=0"
+      },
+      {
+       "seconds": 0.004338738000114972,
+       "max_rss_mib": 1.2109375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "fork_join n=1 a=1 b=1 c=1 d=0"
+      },
+      {
+       "seconds": 0.00472516900026676,
+       "max_rss_mib": 1.0859375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "fork_join n=1 a=1 b=1 c=1 d=0"
+      },
+      {
+       "seconds": 0.0045774979998896015,
+       "max_rss_mib": 1.0078125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "fork_join n=1 a=1 b=1 c=1 d=0"
+      }
+     ],
+     "large": [
+      {
+       "seconds": 4.2347996060002515,
+       "max_rss_mib": 29.33984375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "fork_join n=4000000 a=4000000 b=8000002000000 c=84764928 d=13057792"
+      },
+      {
+       "seconds": 4.119111479999901,
+       "max_rss_mib": 29.4609375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "fork_join n=4000000 a=4000000 b=8000002000000 c=84764928 d=13057792"
+      },
+      {
+       "seconds": 4.161696916999972,
+       "max_rss_mib": 29.55078125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "fork_join n=4000000 a=4000000 b=8000002000000 c=84764928 d=13057792"
+      },
+      {
+       "seconds": 4.13313943600042,
+       "max_rss_mib": 28.80859375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "fork_join n=4000000 a=4000000 b=8000002000000 c=84764928 d=13057792"
+      },
+      {
+       "seconds": 4.166141854000216,
+       "max_rss_mib": 28.9140625,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "fork_join n=4000000 a=4000000 b=8000002000000 c=84764928 d=13057792"
+      }
+     ]
+    },
+    "base_seconds": 0.0045774979998896015,
+    "whole_seconds": 4.161696916999972,
+    "simulation_seconds": 4.157119419000082,
+    "max_rss_mib": 29.33984375,
+    "all_seconds": [
+     [
+      0.004086319000180083,
+      0.0067227660001663025,
+      0.004338738000114972,
+      0.00472516900026676,
+      0.0045774979998896015
+     ],
+     [
+      4.2347996060002515,
+      4.119111479999901,
+      4.161696916999972,
+      4.13313943600042,
+      4.166141854000216
+     ]
+    ]
+   },
+   "func_call": {
+    "build_seconds": null,
+    "build": null,
+    "runs": {
+     "warmup": [
+      {
+       "seconds": 0.005687945999852673,
+       "max_rss_mib": 1.0078125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "func_call n=1 s=2 sum=1683697"
+      }
+     ],
+     "small": [
+      {
+       "seconds": 0.004483328000333131,
+       "max_rss_mib": 1.015625,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "func_call n=1 s=2 sum=1683697"
+      },
+      {
+       "seconds": 0.0043565559999478864,
+       "max_rss_mib": 1.0390625,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "func_call n=1 s=2 sum=1683697"
+      },
+      {
+       "seconds": 0.0047621300000173505,
+       "max_rss_mib": 0.78125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "func_call n=1 s=2 sum=1683697"
+      },
+      {
+       "seconds": 0.004789629000242712,
+       "max_rss_mib": 0.99609375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "func_call n=1 s=2 sum=1683697"
+      },
+      {
+       "seconds": 0.004667014999995445,
+       "max_rss_mib": 0.8046875,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "func_call n=1 s=2 sum=1683697"
+      }
+     ],
+     "large": [
+      {
+       "seconds": 3.3301281900003232,
+       "max_rss_mib": 29.37890625,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "func_call n=1500000 s=46234688 sum=-983312896"
+      },
+      {
+       "seconds": 3.282858147999832,
+       "max_rss_mib": 29.015625,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "func_call n=1500000 s=46234688 sum=-983312896"
+      },
+      {
+       "seconds": 3.4150511930001812,
+       "max_rss_mib": 29.0390625,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "func_call n=1500000 s=46234688 sum=-983312896"
+      },
+      {
+       "seconds": 3.3300493809997533,
+       "max_rss_mib": 29.39453125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "func_call n=1500000 s=46234688 sum=-983312896"
+      },
+      {
+       "seconds": 3.3899627959999634,
+       "max_rss_mib": 29.3515625,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "func_call n=1500000 s=46234688 sum=-983312896"
+      }
+     ]
+    },
+    "base_seconds": 0.004667014999995445,
+    "whole_seconds": 3.3301281900003232,
+    "simulation_seconds": 3.325461175000328,
+    "max_rss_mib": 29.3515625,
+    "all_seconds": [
+     [
+      0.004483328000333131,
+      0.0043565559999478864,
+      0.0047621300000173505,
+      0.004789629000242712,
+      0.004667014999995445
+     ],
+     [
+      3.3301281900003232,
+      3.282858147999832,
+      3.4150511930001812,
+      3.3300493809997533,
+      3.3899627959999634
+     ]
+    ]
+   },
+   "gate_udp": {
+    "build_seconds": null,
+    "build": null,
+    "runs": {
+     "warmup": [
+      {
+       "seconds": 0.006172449999667151,
+       "max_rss_mib": 0.9921875,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "gate_udp n=1 acc=610673f5"
+      }
+     ],
+     "small": [
+      {
+       "seconds": 0.004725711999981286,
+       "max_rss_mib": 1.0,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "gate_udp n=1 acc=610673f5"
+      },
+      {
+       "seconds": 0.0071235909999813884,
+       "max_rss_mib": 1.00390625,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "gate_udp n=1 acc=610673f5"
+      },
+      {
+       "seconds": 0.007472697999673983,
+       "max_rss_mib": 1.578125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "gate_udp n=1 acc=610673f5"
+      },
+      {
+       "seconds": 0.007030613000097219,
+       "max_rss_mib": 0.80859375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "gate_udp n=1 acc=610673f5"
+      },
+      {
+       "seconds": 0.007228659999782394,
+       "max_rss_mib": 0.82421875,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "gate_udp n=1 acc=610673f5"
+      }
+     ],
+     "large": [
+      {
+       "seconds": 3.566846123000232,
+       "max_rss_mib": 30.8359375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "gate_udp n=400000 acc=8bcfd518"
+      },
+      {
+       "seconds": 3.5761917439999706,
+       "max_rss_mib": 31.234375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "gate_udp n=400000 acc=8bcfd518"
+      },
+      {
+       "seconds": 3.620099491000019,
+       "max_rss_mib": 31.4140625,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "gate_udp n=400000 acc=8bcfd518"
+      },
+      {
+       "seconds": 3.623071154000172,
+       "max_rss_mib": 31.08984375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "gate_udp n=400000 acc=8bcfd518"
+      },
+      {
+       "seconds": 3.649296467000113,
+       "max_rss_mib": 31.46484375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "gate_udp n=400000 acc=8bcfd518"
+      }
+     ]
+    },
+    "base_seconds": 0.0071235909999813884,
+    "whole_seconds": 3.620099491000019,
+    "simulation_seconds": 3.6129759000000377,
+    "max_rss_mib": 31.234375,
+    "all_seconds": [
+     [
+      0.004725711999981286,
+      0.0071235909999813884,
+      0.007472697999673983,
+      0.007030613000097219,
+      0.007228659999782394
+     ],
+     [
+      3.566846123000232,
+      3.5761917439999706,
+      3.620099491000019,
+      3.623071154000172,
+      3.649296467000113
+     ]
+    ]
+   },
+   "mem_rw": {
+    "build_seconds": null,
+    "build": null,
+    "runs": {
+     "warmup": [
+      {
+       "seconds": 0.007147342000280332,
+       "max_rss_mib": 0.921875,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "mem_rw n=1 acc=00000005 wdata=2468acf1"
+      }
+     ],
+     "small": [
+      {
+       "seconds": 0.0057509899997967295,
+       "max_rss_mib": 1.19921875,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "mem_rw n=1 acc=00000005 wdata=2468acf1"
+      },
+      {
+       "seconds": 0.005385363999721449,
+       "max_rss_mib": 1.3125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "mem_rw n=1 acc=00000005 wdata=2468acf1"
+      },
+      {
+       "seconds": 0.0059419429999252316,
+       "max_rss_mib": 1.84375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "mem_rw n=1 acc=00000005 wdata=2468acf1"
+      },
+      {
+       "seconds": 0.006625499000165291,
+       "max_rss_mib": 1.04296875,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "mem_rw n=1 acc=00000005 wdata=2468acf1"
+      },
+      {
+       "seconds": 0.0065322609998474945,
+       "max_rss_mib": 1.18359375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "mem_rw n=1 acc=00000005 wdata=2468acf1"
+      }
+     ],
+     "large": [
+      {
+       "seconds": 2.373372118000134,
+       "max_rss_mib": 31.08984375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "mem_rw n=4000000 acc=b55c516d wdata=4df93a12"
+      },
+      {
+       "seconds": 2.3960063050003555,
+       "max_rss_mib": 31.27734375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "mem_rw n=4000000 acc=b55c516d wdata=4df93a12"
+      },
+      {
+       "seconds": 2.6449695549999888,
+       "max_rss_mib": 31.3359375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "mem_rw n=4000000 acc=b55c516d wdata=4df93a12"
+      },
+      {
+       "seconds": 2.4065188179997676,
+       "max_rss_mib": 30.98828125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "mem_rw n=4000000 acc=b55c516d wdata=4df93a12"
+      },
+      {
+       "seconds": 2.473696511000071,
+       "max_rss_mib": 30.8046875,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "mem_rw n=4000000 acc=b55c516d wdata=4df93a12"
+      }
+     ]
+    },
+    "base_seconds": 0.0059419429999252316,
+    "whole_seconds": 2.4065188179997676,
+    "simulation_seconds": 2.4005768749998424,
+    "max_rss_mib": 31.08984375,
+    "all_seconds": [
+     [
+      0.0057509899997967295,
+      0.005385363999721449,
+      0.0059419429999252316,
+      0.006625499000165291,
+      0.0065322609998474945
+     ],
+     [
+      2.373372118000134,
+      2.3960063050003555,
+      2.6449695549999888,
+      2.4065188179997676,
+      2.473696511000071
+     ]
+    ]
+   },
+   "nba_burst": {
+    "build_seconds": null,
+    "build": null,
+    "runs": {
+     "warmup": [
+      {
+       "seconds": 0.004220556999825931,
+       "max_rss_mib": 1.05078125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "nba_burst n=1 last=0"
+      }
+     ],
+     "small": [
+      {
+       "seconds": 0.004165161999935663,
+       "max_rss_mib": 1.33203125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "nba_burst n=1 last=0"
+      },
+      {
+       "seconds": 0.004289917999813042,
+       "max_rss_mib": 1.25390625,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "nba_burst n=1 last=0"
+      },
+      {
+       "seconds": 0.004382877999887569,
+       "max_rss_mib": 0.80859375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "nba_burst n=1 last=0"
+      },
+      {
+       "seconds": 0.004491729999699601,
+       "max_rss_mib": 1.01171875,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "nba_burst n=1 last=0"
+      },
+      {
+       "seconds": 0.0043278759999338945,
+       "max_rss_mib": 1.5703125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "nba_burst n=1 last=0"
+      }
+     ],
+     "large": [
+      {
+       "seconds": 0.07356673899994348,
+       "max_rss_mib": 104.75,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "nba_burst n=500000 last=499999"
+      },
+      {
+       "seconds": 0.05187332800005606,
+       "max_rss_mib": 104.76953125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "nba_burst n=500000 last=499999"
+      },
+      {
+       "seconds": 0.05248770500020328,
+       "max_rss_mib": 105.29296875,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "nba_burst n=500000 last=499999"
+      },
+      {
+       "seconds": 0.05297885400023006,
+       "max_rss_mib": 105.17578125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "nba_burst n=500000 last=499999"
+      },
+      {
+       "seconds": 0.050745131999974546,
+       "max_rss_mib": 105.28515625,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "nba_burst n=500000 last=499999"
+      }
+     ]
+    },
+    "base_seconds": 0.0043278759999338945,
+    "whole_seconds": 0.05248770500020328,
+    "simulation_seconds": 0.04815982900026938,
+    "max_rss_mib": 105.17578125,
+    "all_seconds": [
+     [
+      0.004165161999935663,
+      0.004289917999813042,
+      0.004382877999887569,
+      0.004491729999699601,
+      0.0043278759999338945
+     ],
+     [
+      0.07356673899994348,
+      0.05187332800005606,
+      0.05248770500020328,
+      0.05297885400023006,
+      0.050745131999974546
+     ]
+    ]
+   },
+   "nba_shift": {
+    "build_seconds": null,
+    "build": null,
+    "runs": {
+     "warmup": [
+      {
+       "seconds": 0.005269294000299851,
+       "max_rss_mib": 1.25390625,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "nba_shift n=1 sum=00000000"
+      }
+     ],
+     "small": [
+      {
+       "seconds": 0.004615470999851823,
+       "max_rss_mib": 0.96875,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "nba_shift n=1 sum=00000000"
+      },
+      {
+       "seconds": 0.005048131000421563,
+       "max_rss_mib": 0.9921875,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "nba_shift n=1 sum=00000000"
+      },
+      {
+       "seconds": 0.007008310999935929,
+       "max_rss_mib": 0.80859375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "nba_shift n=1 sum=00000000"
+      },
+      {
+       "seconds": 0.00522268599979725,
+       "max_rss_mib": 1.0,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "nba_shift n=1 sum=00000000"
+      },
+      {
+       "seconds": 0.006623353000122734,
+       "max_rss_mib": 1.1953125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "nba_shift n=1 sum=00000000"
+      }
+     ],
+     "large": [
+      {
+       "seconds": 8.588038463999965,
+       "max_rss_mib": 31.1484375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "nba_shift n=1000000 sum=1b0c71c3"
+      },
+      {
+       "seconds": 8.665104325999891,
+       "max_rss_mib": 31.3671875,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "nba_shift n=1000000 sum=1b0c71c3"
+      },
+      {
+       "seconds": 8.796849265999754,
+       "max_rss_mib": 30.92578125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "nba_shift n=1000000 sum=1b0c71c3"
+      },
+      {
+       "seconds": 8.778681364000022,
+       "max_rss_mib": 30.8046875,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "nba_shift n=1000000 sum=1b0c71c3"
+      },
+      {
+       "seconds": 8.572802017999948,
+       "max_rss_mib": 31.4140625,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "nba_shift n=1000000 sum=1b0c71c3"
+      }
+     ]
+    },
+    "base_seconds": 0.00522268599979725,
+    "whole_seconds": 8.665104325999891,
+    "simulation_seconds": 8.659881640000094,
+    "max_rss_mib": 31.1484375,
+    "all_seconds": [
+     [
+      0.004615470999851823,
+      0.005048131000421563,
+      0.007008310999935929,
+      0.00522268599979725,
+      0.006623353000122734
+     ],
+     [
+      8.588038463999965,
+      8.665104325999891,
+      8.796849265999754,
+      8.778681364000022,
+      8.572802017999948
+     ]
+    ]
+   },
+   "proc_wait": {
+    "build_seconds": null,
+    "build": null,
+    "runs": {
+     "warmup": [
+      {
+       "seconds": 0.008908473999781563,
+       "max_rss_mib": 1.05078125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "proc_wait n=1 sum=15255"
+      }
+     ],
+     "small": [
+      {
+       "seconds": 0.006413175000034244,
+       "max_rss_mib": 1.56640625,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "proc_wait n=1 sum=15255"
+      },
+      {
+       "seconds": 0.0076346079999893846,
+       "max_rss_mib": 1.625,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "proc_wait n=1 sum=15255"
+      },
+      {
+       "seconds": 0.007611435999933747,
+       "max_rss_mib": 0.98828125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "proc_wait n=1 sum=15255"
+      },
+      {
+       "seconds": 0.00757603800002471,
+       "max_rss_mib": 1.1953125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "proc_wait n=1 sum=15255"
+      },
+      {
+       "seconds": 0.009451201999581826,
+       "max_rss_mib": 1.37890625,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "proc_wait n=1 sum=15255"
+      }
+     ],
+     "large": [
+      {
+       "seconds": 4.289260619000288,
+       "max_rss_mib": 33.22265625,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "proc_wait n=1000000 sum=35376317874"
+      },
+      {
+       "seconds": 4.279124139000032,
+       "max_rss_mib": 33.05078125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "proc_wait n=1000000 sum=35376317874"
+      },
+      {
+       "seconds": 4.317657597000107,
+       "max_rss_mib": 33.4609375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "proc_wait n=1000000 sum=35376317874"
+      },
+      {
+       "seconds": 4.319032730999879,
+       "max_rss_mib": 33.62890625,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "proc_wait n=1000000 sum=35376317874"
+      },
+      {
+       "seconds": 4.323422303999905,
+       "max_rss_mib": 33.30859375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "proc_wait n=1000000 sum=35376317874"
+      }
+     ]
+    },
+    "base_seconds": 0.007611435999933747,
+    "whole_seconds": 4.317657597000107,
+    "simulation_seconds": 4.310046161000173,
+    "max_rss_mib": 33.30859375,
+    "all_seconds": [
+     [
+      0.006413175000034244,
+      0.0076346079999893846,
+      0.007611435999933747,
+      0.00757603800002471,
+      0.009451201999581826
+     ],
+     [
+      4.289260619000288,
+      4.279124139000032,
+      4.317657597000107,
+      4.319032730999879,
+      4.323422303999905
+     ]
+    ]
+   },
+   "string_fmt": {
+    "build_seconds": null,
+    "build": null,
+    "runs": {
+     "warmup": [
+      {
+       "seconds": 0.004695691000051738,
+       "max_rss_mib": 1.12890625,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "string_fmt n=1 h=dcc025c8"
+      }
+     ],
+     "small": [
+      {
+       "seconds": 0.0044367250002324,
+       "max_rss_mib": 1.0625,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "string_fmt n=1 h=dcc025c8"
+      },
+      {
+       "seconds": 0.005120874000112963,
+       "max_rss_mib": 1.20703125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "string_fmt n=1 h=dcc025c8"
+      },
+      {
+       "seconds": 0.004563834999771643,
+       "max_rss_mib": 1.19140625,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "string_fmt n=1 h=dcc025c8"
+      },
+      {
+       "seconds": 0.006083128999762266,
+       "max_rss_mib": 1.953125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "string_fmt n=1 h=dcc025c8"
+      },
+      {
+       "seconds": 0.004970205000063288,
+       "max_rss_mib": 0.9609375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "string_fmt n=1 h=dcc025c8"
+      }
+     ],
+     "large": [
+      {
+       "seconds": 2.2212165000000823,
+       "max_rss_mib": 31.03125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "string_fmt n=500000 h=127126b0"
+      },
+      {
+       "seconds": 2.186392711999815,
+       "max_rss_mib": 31.0546875,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "string_fmt n=500000 h=127126b0"
+      },
+      {
+       "seconds": 2.278003604999867,
+       "max_rss_mib": 31.046875,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "string_fmt n=500000 h=127126b0"
+      },
+      {
+       "seconds": 2.214650555999924,
+       "max_rss_mib": 30.75,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "string_fmt n=500000 h=127126b0"
+      },
+      {
+       "seconds": 2.2324131310001576,
+       "max_rss_mib": 30.8984375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "string_fmt n=500000 h=127126b0"
+      }
+     ]
+    },
+    "base_seconds": 0.004970205000063288,
+    "whole_seconds": 2.2212165000000823,
+    "simulation_seconds": 2.216246295000019,
+    "max_rss_mib": 31.03125,
+    "all_seconds": [
+     [
+      0.0044367250002324,
+      0.005120874000112963,
+      0.004563834999771643,
+      0.006083128999762266,
+      0.004970205000063288
+     ],
+     [
+      2.2212165000000823,
+      2.186392711999815,
+      2.278003604999867,
+      2.214650555999924,
+      2.2324131310001576
+     ]
+    ]
+   },
+   "wide_arith": {
+    "build_seconds": null,
+    "build": null,
+    "runs": {
+     "warmup": [
+      {
+       "seconds": 0.005223988000125246,
+       "max_rss_mib": 0.90625,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "wide_arith n=1 c=6f79ffb97771774ef1c3681d4a7f2c201eb5a3b34d7d2b7f707734177073706e"
+      }
+     ],
+     "small": [
+      {
+       "seconds": 0.0038454220002677175,
+       "max_rss_mib": 1.38671875,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "wide_arith n=1 c=6f79ffb97771774ef1c3681d4a7f2c201eb5a3b34d7d2b7f707734177073706e"
+      },
+      {
+       "seconds": 0.00429097999995065,
+       "max_rss_mib": 1.04296875,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "wide_arith n=1 c=6f79ffb97771774ef1c3681d4a7f2c201eb5a3b34d7d2b7f707734177073706e"
+      },
+      {
+       "seconds": 0.004536313000244263,
+       "max_rss_mib": 1.203125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "wide_arith n=1 c=6f79ffb97771774ef1c3681d4a7f2c201eb5a3b34d7d2b7f707734177073706e"
+      },
+      {
+       "seconds": 0.004807294000329421,
+       "max_rss_mib": 0.71484375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "wide_arith n=1 c=6f79ffb97771774ef1c3681d4a7f2c201eb5a3b34d7d2b7f707734177073706e"
+      },
+      {
+       "seconds": 0.004396666000047844,
+       "max_rss_mib": 1.203125,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "wide_arith n=1 c=6f79ffb97771774ef1c3681d4a7f2c201eb5a3b34d7d2b7f707734177073706e"
+      }
+     ],
+     "large": [
+      {
+       "seconds": 1.8914108119997763,
+       "max_rss_mib": 31.0,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "wide_arith n=1500000 c=3c456e9041369e70dd23de7f53da97b515a152693c1092d571a77a8f656bab94"
+      },
+      {
+       "seconds": 1.850985215000037,
+       "max_rss_mib": 29.2734375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "wide_arith n=1500000 c=3c456e9041369e70dd23de7f53da97b515a152693c1092d571a77a8f656bab94"
+      },
+      {
+       "seconds": 1.8886702520003382,
+       "max_rss_mib": 29.25390625,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "wide_arith n=1500000 c=3c456e9041369e70dd23de7f53da97b515a152693c1092d571a77a8f656bab94"
+      },
+      {
+       "seconds": 1.883250149000105,
+       "max_rss_mib": 28.9296875,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "wide_arith n=1500000 c=3c456e9041369e70dd23de7f53da97b515a152693c1092d571a77a8f656bab94"
+      },
+      {
+       "seconds": 1.9014326490000713,
+       "max_rss_mib": 30.984375,
+       "rss_source": "VmHWM",
+       "exit_code": 0,
+       "timed_out": false,
+       "result_line": "wide_arith n=1500000 c=3c456e9041369e70dd23de7f53da97b515a152693c1092d571a77a8f656bab94"
+      }
+     ]
+    },
+    "base_seconds": 0.004396666000047844,
+    "whole_seconds": 1.8886702520003382,
+    "simulation_seconds": 1.8842735860002904,
+    "max_rss_mib": 29.2734375,
+    "all_seconds": [
+     [
+      0.0038454220002677175,
+      0.00429097999995065,
+      0.004536313000244263,
+      0.004807294000329421,
+      0.004396666000047844
+     ],
+     [
+      1.8914108119997763,
+      1.850985215000037,
+      1.8886702520003382,
+      1.883250149000105,
+      1.9014326490000713
+     ]
+    ]
+   }
+  }
+ }
+}

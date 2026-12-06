@@ -1,0 +1,96 @@
+{
+  "machine": {
+    "os": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "cores": 32,
+    "load_average": [
+      5.13,
+      15.39,
+      16.54
+    ],
+    "cpu": "AMD Ryzen 9 7950X 16-Core Processor",
+    "memory_gib": 110,
+    "distribution": "Ubuntu 24.04.4 LTS",
+    "load_average_after": [
+      1.0,
+      1.28,
+      5.39
+    ]
+  },
+  "cc": "cc (Ubuntu 15.2.0-14ubuntu1~24~ppa1) 15.2.0",
+  "kirimasim": "kirimasim 0.6.0 (commit 91eec1656849), built with Clang 23.1.6",
+  "runs": 5,
+  "creates": 200,
+  "steps": 200000,
+  "libraries": [
+    {
+      "design": "counter",
+      "tier": "vm",
+      "shared_bytes": 5216080,
+      "static_bytes": 7612246,
+      "lib_create_seconds": 0.4134541220000756,
+      "create_seconds": 8.6774e-05
+    },
+    {
+      "design": "mix",
+      "tier": "vm",
+      "shared_bytes": 5216056,
+      "static_bytes": 7611866,
+      "lib_create_seconds": 0.41841682599988417,
+      "create_seconds": 8.0778e-05
+    },
+    {
+      "design": "counter",
+      "tier": "native",
+      "shared_bytes": 5220952,
+      "static_bytes": 7615766,
+      "lib_create_seconds": 0.5839140920002137,
+      "create_seconds": 9.5006e-05
+    },
+    {
+      "design": "mix",
+      "tier": "native",
+      "shared_bytes": 5216056,
+      "static_bytes": 7611866,
+      "lib_create_seconds": 0.4188160019998577,
+      "create_seconds": 8.017e-05
+    }
+  ],
+  "calls": [
+    {
+      "tier": "vm",
+      "calls_per_time": 1,
+      "seconds_per_call": 8.2670537e-05,
+      "check": "25580495"
+    },
+    {
+      "tier": "vm",
+      "calls_per_time": 2,
+      "seconds_per_call": 8.2207043e-05,
+      "check": "25600100"
+    },
+    {
+      "tier": "vm",
+      "calls_per_time": 4,
+      "seconds_per_call": 8.2647974e-05,
+      "check": "25459984"
+    },
+    {
+      "tier": "native",
+      "calls_per_time": 1,
+      "seconds_per_call": 8.3339793e-05,
+      "check": "25580495"
+    },
+    {
+      "tier": "native",
+      "calls_per_time": 2,
+      "seconds_per_call": 8.3455981e-05,
+      "check": "25600100"
+    },
+    {
+      "tier": "native",
+      "calls_per_time": 4,
+      "seconds_per_call": 8.3630316e-05,
+      "check": "25459984"
+    }
+  ]
+}

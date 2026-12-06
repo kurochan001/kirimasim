@@ -9,7 +9,7 @@
 | 段階 | コミット | 動くもの |
 | --- | --- | --- |
 | 1. Verilator での行列 | このノートのコミット | `embed/wrapper_matrix_verilator` が、Verilator を host として M2 の行列を動かします。38 行で、それぞれ macOS の Verilator 5.054 で、Verilator の直接の実行と同じです（2026-12-07） |
-| 2. Linux | — | 未着手 |
+| 2. Linux | — | 保守者の Linux の機械で（2026-12-07、Verilator 5.054）：埋め込みの 32 の試験が通る。`embed/wrapper_matrix_verilator` の 38 行と `embed/wave_matrix` の 72 ファイルを含む |
 | 3. CI | `verilator-install.yml` を足すコミットと、`ci.yml` を変えるコミット | ワークフロー `Verilator install time` は、macOS のランナーで Homebrew から Verilator 5.054 を 7 秒で入れた（run 47711806857、2026-12-07）。2026-12-07 の保守者の包括的な承認により、CI の macOS の dev のジョブがそれを入れ、push のたびに Verilator をホストにして埋め込みの試験が動く。Linux のランナーには十分新しいものがない |
 
 ## 段階 1：Verilator での行列
@@ -44,6 +44,10 @@
 - `embed/wrapper_matrix_verilator`（CTest、ラベル `Cli`）：CMake が `verilator` を見つけないところでは skip します。
 - `embed/wrapper_matrix`：kirimasim での同じランナー。パラメーターの規則を M2 の表と突き合わせるようになりました。
 
+## 段階 2：Linux
+
+保守者の Linux の機械が 2026-12-07 に埋め込みの試験を動かしました。WSL2 の Ubuntu 24.04、AMD Ryzen 9 7950X、Clang 23.1.6 でビルドした 91eec165 の kirimasim、Verilator 5.054（リリース版をそこでビルドしたもの。保守者は 5.055 devel も認めていました）です。32 すべてが通りました。76 行の `embed/wrapper_matrix`、38 行の `embed/wrapper_matrix_verilator`、Verilator のホストを含む 72 ファイルの `embed/wave_matrix`、`embed/exit`、`embed/names`、`cli/lib_create`、`embed` の 26 の単体試験です。段階 3 と合わせて、M3 の出口を満たします。Verilator での行列が macOS と Linux で通り、CI が決まりました。
+
 ## 段階 3：CI
 
 - **測ったこと。** ワークフロー `Verilator install time` を 2026-12-07 に手で 1 回動かしました（run 47711806857、イメージ `macos-26-arm64` 20261130、Homebrew 7.0.17）。`brew install verilator` は Verilator 5.054 のボトルを 7 秒でダウンロードして展開しました。
@@ -52,6 +56,5 @@
 
 ## 確認していないこと
 
-- Linux の Verilator 5.054 での行列（段階 2）。
 - 5.054 以外の Verilator の版。
 - 消毒器つきの build での Verilator の行列：`tools/local_ci.py` が macOS の ASan と UBSan の build で動かします。ASan つきのライブラリがランタイムを先に読み込む必要があるかもしれない Linux は確かめていません。

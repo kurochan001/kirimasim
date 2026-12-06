@@ -9,7 +9,7 @@ Date: 2026-12-07. This note records the implementation of the [approved M3 propo
 | Step | Commits | What runs |
 | --- | --- | --- |
 | 1. The matrix on Verilator | The commit of this note | `embed/wrapper_matrix_verilator` runs the matrix of M2 with Verilator as the host: 38 rows, each the same as Verilator's direct run on macOS with Verilator 5.054 (2026-12-07) |
-| 2. Linux | — | Not started |
+| 2. Linux | — | On the maintainer's Linux machine (2026-12-07, Verilator 5.054): the 32 embedding tests pass, with 38 rows of `embed/wrapper_matrix_verilator` and 72 files of `embed/wave_matrix` |
 | 3. CI | The commit that adds `verilator-install.yml`, and the commit that changes `ci.yml` | The workflow `Verilator install time` installed Verilator 5.054 from Homebrew on a macOS runner in 7 s (run 47711806857, 2026-12-07). Under the maintainer's standing approval of 2026-12-07, CI's macOS dev job installs it, so the embedding tests run with Verilator as the host on every push; the Linux runner has none new enough |
 
 ## Step 1: the matrix on Verilator
@@ -44,6 +44,10 @@ The rule for parameters is the same on kirimasim, where it must also agree with 
 - `embed/wrapper_matrix_verilator` (CTest, label `Cli`): skipped where CMake finds no `verilator`.
 - `embed/wrapper_matrix`: the same runner on kirimasim, now with the rule for parameters checked against M2's table.
 
+## Step 2: Linux
+
+The maintainer's Linux machine ran the embedding tests on 2026-12-07: Ubuntu 24.04 on WSL2, an AMD Ryzen 9 7950X, kirimasim at 91eec165 built with Clang 23.1.6, and Verilator 5.054 (the release, built there; the maintainer had also accepted 5.055 devel). All 32 pass: `embed/wrapper_matrix` with its 76 rows, `embed/wrapper_matrix_verilator` with its 38 rows, `embed/wave_matrix` with its 72 files and the Verilator host among them, `embed/exit`, `embed/names`, `cli/lib_create` and the 26 unit tests of `embed`. With step 3, M3's exit is met: the matrix passes on Verilator on macOS and Linux, and CI is decided.
+
 ## Step 3: CI
 
 - **The measurement.** The workflow `Verilator install time` ran once by hand on 2026-12-07 (run 47711806857, image `macos-26-arm64` 20261130, Homebrew 7.0.17). `brew install verilator` downloaded and poured the bottle of Verilator 5.054 in 7 s.
@@ -52,6 +56,5 @@ The rule for parameters is the same on kirimasim, where it must also agree with 
 
 ## Not confirmed
 
-- The matrix on Linux with Verilator 5.054 (step 2).
 - Verilator versions other than 5.054.
 - The matrix on Verilator in builds with sanitizers: `tools/local_ci.py` runs it in the ASan and UBSan builds on macOS; Linux, where a library with ASan may need its runtime loaded first, is not checked.

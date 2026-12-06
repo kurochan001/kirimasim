@@ -15,7 +15,7 @@ Date: 2026-12-06. This note records the implementation of the [approved M1 propo
 | 2c. `kirimasim lib-create` | `27bfd9da` | The driver compiles the design as a direct run does, keeping the top's ports, runs the checks of 2b, and writes `<name>.h`, the shared library and `lib<name>.a` from the generated entries and kirimasim's archives, with `--state`, `--seed` and `--lib-name`. Only the five entries are visible |
 | 2d. The binding and `--tier=native` | The commit that adds this row | A library holds, beside its design, what a direct run gives its VM: the island members of the analysis, the limits of a direct run without options and, with `--tier=native`, the facts of the generated modules, which are compiled as a direct run compiles them and linked into the library. The core reads them back, and `vm` attaches and binds the modules in the one place that a direct run uses too |
 | 3. The exit test | `a89537db` | A C host loads the libraries of two designs with `dlopen` and `RTLD_LOCAL`, each with its own copy of kirimasim, drives two instances of one and one of the other, and prints what a direct run of the same stimulus prints, with libraries of either tier; two instances run on two threads at once. It runs in every build of CI, so under ThreadSanitizer and AddressSanitizer too |
-| 4. The record | The commit that adds `embed_measure.py` | On macOS (2026-12-07): the size of the libraries, the time of `lib-create` and of `km_<name>_create`, and the cost of a call. The Linux part, with the fixed 25 before and after, needs the maintainer's Linux machine and is not made |
+| 4. The record | The commit that adds `embed_measure.py`, and the commit that adds the Linux records | On macOS and on the maintainer's Linux machine (2026-12-07): the size of the libraries, the time of `lib-create` and of `km_<name>_create`, the cost of a call, and on Linux 12 of the fixed 25 before and after M1. The cost of a call on Linux led to `c8f94d47` |
 
 ## Step 1a: the core over the split time slot
 
@@ -122,10 +122,22 @@ The cost of a call is measured on the counter. At each time the host makes 1, 2 
 - **Against M4's record.** Ibex inside kirimasim as the host took about 7 µs more a cycle than its direct run, and inside Verilator about the same time as its direct run. A few calls a cycle at these costs explain well under 1 µs, so most of that time is spent outside the model's calls. Where is not confirmed.
 - **The checks.** For each number of calls, the outputs that the host sums are the same on both tiers and in every run.
 
+## Step 4: the record on Linux
+
+The maintainer's Linux machine made the Linux part on 2026-12-07: Ubuntu 24.04 on WSL2, an AMD Ryzen 9 7950X (32 logical CPUs), kirimasim built with Clang 23.1.6. The records are [embed-m1-linux.json](../measurements/2026-12-07/embed-m1-linux.json) and the four runs of `tools/bench.py` in [m1-linux-fixed12](../measurements/2026-12-07/m1-linux-fixed12/).
+
+- **The libraries** are 5.2 MB shared and 7.6 MB static. `km_<name>_create` takes 80 to 95 µs, and `lib-create` 0.41 to 0.58 s. The outputs that the host sums are those of macOS.
+- **A call cost about 83 µs**, the same with 1, 2 or 4 calls at one time and on both tiers. `strace` and `gdb` there found the cause: `vm::Model`'s `enter` and `settle` read the calling thread's stack range from the system on every call, and glibc builds the main thread's range from `/proc/self/maps` each time. `c8f94d47` keeps the range while the same thread calls with its frame inside it. The cost after that change is not measured yet.
+- **The fixed 25, before and after M1.** M1 built the archives position-independent and split the time slot (`runSlot`), which both change a direct run's code. `tools/bench.py` ran the 12 designs of `bench/` on the default tier, four times in turn: `71c51074` (before), `91eec165` (after), before, after. The load stayed between 0.6 and 1.2 of 32 CPUs.
+  - After against before, the geometric mean is 1.007, from 0.990 to 1.032.
+  - Seven designs are slower in both runs after than in both runs before, by 0.2 to 3.2%. gate_udp (+2.0%), mem_rw (+2.6%) and proc_wait (+1.8%) moved more than the spread of their own runs.
+  - The other 13 of the fixed 25, from the test repository, and the native tier were not measured.
+- **Proposal 3's choice.** Proposal 3 builds the archives a second time, for `lib-create` only, if a time moves beyond the noise of PERFORMANCE 5.3. These moves are below 3.3%, far below the 10% at which PERFORMANCE 2 looks into a slowdown, and the runs cannot tell the position-independent code from the split time slot. Under the maintainer's standing approval of 2026-12-07, the archives stay position-independent in every configuration, as built.
+
 ## Not confirmed
 
-- The cost of the split on the time of a direct run: `runSlot` makes three calls where it ran one body. The fixed 25 of step 4 measures it.
-- The cost of the position-independent archives on Linux (proposal 3): step 4 measures it.
-- Whether `objcopy --keep-global-symbols` leaves only the entries global in `lib<name>.a` on Linux: the test `cli/lib_create` checks it in CI, which had not run on it when this was written.
+- The cost of the split and of the position-independent archives on the 13 designs of the fixed 25 that step 4 did not run, and on the native tier.
+- The cost of a call on Linux after `c8f94d47`.
+- `lib<name>.a` on Linux with GCC: CI's GCC 13 job found inline variables left global, which GCC makes `STB_GNU_UNIQUE`; `a8a74185` compiles the archives without them, and CI's `cli/lib_create` checks it.
 - The generated modules as objects in the libraries on Linux, and with gcc's sanitizers: the tests check them in CI, which had not run on step 2d when this was written.
 - An installed kirimasim: `lib-create` reads the archives from kirimasim's build tree, and the project has no install rules yet.
