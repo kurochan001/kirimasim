@@ -10,7 +10,7 @@ Date: 2026-12-07. This note records the implementation of the [approved M3 propo
 | --- | --- | --- |
 | 1. The matrix on Verilator | The commit of this note | `embed/wrapper_matrix_verilator` runs the matrix of M2 with Verilator as the host: 38 rows, each the same as Verilator's direct run on macOS with Verilator 5.054 (2026-12-07) |
 | 2. Linux | — | Not started |
-| 3. CI | — | Not started |
+| 3. CI | The commit that adds `verilator-install.yml` | The workflow `Verilator install time`, started by hand only, times a Homebrew install of Verilator on a macOS runner. It has not run yet: it waits for the release CI of 0.6.0 to free the runners. The decision whether CI runs the tests with Verilator then goes to the maintainer |
 
 ## Step 1: the matrix on Verilator
 
