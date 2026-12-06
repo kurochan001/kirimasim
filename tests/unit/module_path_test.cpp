@@ -5,6 +5,7 @@
 #include <array>
 #include <cstdint>
 #include <exception>
+#include <functional>
 #include <limits>
 #include <memory_resource>
 #include <new>
@@ -15,6 +16,7 @@
 
 #include "kirimasim/kernel/context.h"
 #include "kirimasim/kernel/edge.h"
+#include "kirimasim/sir/module_path.h"
 #include "kirimasim/valsem/module_path.h"
 
 namespace {
@@ -85,7 +87,7 @@ struct Cell {
     }
 };
 
-enum class Act { A, B, Drive, Force, Release, Check, Inactive };
+enum class Act { A, B, Drive, Force, Release, Check, Inactive, Hook };
 struct Step {
     std::uint64_t time;
     Act kind;
@@ -96,6 +98,7 @@ struct Script {
     std::vector<Step> steps;
     std::size_t next = 0;
     k::ProcessId process;
+    std::function<void(unsigned)> hook;  ///< What Act::Hook calls, with its value.
     static kirima_status run(kirima_context*, void* raw) {
         auto& self = *static_cast<Script*>(raw);
         auto& c = self.cell;
@@ -124,6 +127,7 @@ struct Script {
                 case Act::Inactive:
                     s.waitDelay(self.process, 0);
                     return static_cast<kirima_status>(k::Status::Waiting);
+                case Act::Hook: self.hook(step.value); break;
             }
         }
         return static_cast<kirima_status>(k::Status::Done);
@@ -1102,6 +1106,140 @@ TEST(ModulePathPulses, LimitInTicksIsTheBoundaryThatPulseBelowApplies) {
     EXPECT_EQ(k::pulseLimitTicks(percent, 33, (std::uint64_t{1} << 63) + 37), 3043712772162076029U);
     EXPECT_EQ(k::pulseLimitTicks(percent, 100, most), most);
     EXPECT_EQ(k::pulseLimitTicks(k::ModulePathPulseLimits::Ticks, 7, 1), 7U);
+}
+// P6 M7 step 3 (VPI_SPEC.md; proposal section 4): the kernel spreads the
+// values written as the front spreads those declared.
+TEST(ModulePathWrites, KernelSpreadsValuesAsTheFrontDoes) {
+    std::uint64_t seed = 0x9e3779b97f4a7c15U;
+    const auto next = [&] {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        return seed % 50;
+    };
+    std::uint64_t compared = 0;
+    for (const std::size_t count : {1U, 2U, 3U, 6U, 12U}) {
+        for (int round = 0; round < 200; ++round) {
+            std::vector<std::uint64_t> values;
+            std::vector<std::optional<std::uint64_t>> declared;
+            for (std::size_t i = 0; i < count; ++i) {
+                values.push_back(next());
+                declared.emplace_back(values.back());
+            }
+            const auto kernel = k::modulePathDelays(values);
+            const auto front = kirimasim::sir::normalizeModulePathDelays(declared);
+            if (!kernel || !front) FAIL() << "a count of " << count << " was refused";
+            EXPECT_EQ(*kernel, *front) << "count " << count << " round " << round;
+            ++compared;
+        }
+    }
+    EXPECT_EQ(compared, 1000U);
+    EXPECT_FALSE(k::modulePathDelays(std::vector<std::uint64_t>(4, 1)));
+}
+TEST(ModulePathWrites, RefusedWritesChangeNothing) {
+    Cell c;
+    auto& s = c.ctx.scheduler();
+    const std::array<std::uint32_t, 1> first{0};
+    EXPECT_EQ(s.writeModulePathDelays(first, delay(3), nullptr), E::InvalidTarget);
+    auto far = riseFall(10, 20);
+    far[2] = std::nullopt;  // 0z: 2^64 ticks or more
+    const std::array<k::ModulePathSpec, 2> paths{
+        limited(c, riseFall(10, 20), k::ModulePathPulseLimits::Percent, 30, 70),
+        limited(c, far, k::ModulePathPulseLimits::Percent, 100, 100)};
+    ASSERT_EQ(s.configureModulePaths(paths), E::None);
+    const auto before0 = *s.modulePathAt(0);
+    const auto before1 = *s.modulePathAt(1);
+    k::ModulePathTransitionLimits backwards{};
+    backwards.reject.fill(5);
+    backwards.error.fill(5);
+    backwards.error[7] = 4;
+    auto unbounded = delay(3);
+    unbounded[11] = std::nullopt;
+    const std::array<std::uint32_t, 2> both{0, 1};
+    const std::array<std::uint32_t, 2> beyond{0, 2};
+    EXPECT_EQ(s.writeModulePathDelays({}, delay(3), nullptr), E::InvalidShape);
+    EXPECT_EQ(s.writeModulePathDelays(beyond, delay(3), nullptr), E::InvalidShape);
+    EXPECT_EQ(s.writeModulePathDelays(both, unbounded, nullptr), E::InvalidValue);
+    EXPECT_EQ(s.writeModulePathDelays(both, delay(3), &backwards), E::InvalidValue);
+    // The second row's 0z limit is a percentage of no whole number of ticks.
+    EXPECT_EQ(s.writeModulePathDelays(both, delay(3), nullptr), E::InvalidValue);
+    for (const auto& [order, before] : {std::pair{0U, &before0}, std::pair{1U, &before1}}) {
+        const auto* now = s.modulePathAt(order);
+        if (!now) FAIL() << "row " << order << " is gone";
+        EXPECT_EQ(now->delays, before->delays);
+        EXPECT_EQ(now->pulseLimits, k::ModulePathPulseLimits::Percent);
+        EXPECT_EQ(now->pulseReject, before->pulseReject);
+        EXPECT_EQ(now->pulseError, before->pulseError);
+    }
+    // Only the first row: 30% and 70% of 10 and 20, kept as ticks.
+    EXPECT_EQ(s.writeModulePathDelays(first, riseFall(4, 6), nullptr), E::None);
+    const auto* written = s.modulePathAt(0);
+    if (!written) FAIL() << "row 0 is gone";
+    EXPECT_EQ(written->delays, riseFall(4, 6));
+    EXPECT_EQ(written->pulseLimits, k::ModulePathPulseLimits::Transitions);
+    EXPECT_EQ(s.modulePathLimitTicks(0, 0), (std::pair<std::uint64_t, std::uint64_t>{3, 7}));
+    EXPECT_EQ(s.modulePathLimitTicks(0, 1), (std::pair<std::uint64_t, std::uint64_t>{6, 14}));
+    EXPECT_EQ(s.modulePathLimitTicks(1, 0), (std::pair<std::uint64_t, std::uint64_t>{10, 10}));
+    EXPECT_EQ(s.modulePathLimitTicks(1, 2), std::nullopt);
+    EXPECT_EQ(s.modulePathLimitTicks(2, 0), std::nullopt);
+    EXPECT_EQ(s.modulePathLimitTicks(0, 12), std::nullopt);
+    // Written limits stay as they are when the delays alone change again.
+    EXPECT_EQ(s.writeModulePathDelays(first, delay(9), nullptr), E::None);
+    EXPECT_EQ(s.modulePathLimitTicks(0, 1), (std::pair<std::uint64_t, std::uint64_t>{6, 14}));
+    // PATHPULSE$ ticks are the same for every transition.
+    Cell d;
+    const auto ticks = limited(d, riseFall(10, 20), k::ModulePathPulseLimits::Ticks, 2, 5);
+    ASSERT_EQ(d.ctx.scheduler().configureModulePaths({&ticks, 1}), E::None);
+    EXPECT_EQ(d.ctx.scheduler().writeModulePathDelays(first, delay(1), nullptr), E::None);
+    for (unsigned t = 0; t < 12; ++t)
+        EXPECT_EQ(d.ctx.scheduler().modulePathLimitTicks(0, t),
+                  (std::pair<std::uint64_t, std::uint64_t>{2, 5}));
+}
+// A write during the run: a transition already scheduled keeps its time;
+// later ones take the new delays and limits (proposal section 4).
+TEST(ModulePathWrites, LaterTransitionsTakeTheWrite) {
+    Cell c;
+    Outcomes outcomes;
+    auto& s = c.ctx.scheduler();
+    s.setPulseHook({&Outcomes::record, &outcomes});
+    const auto path = limited(c, delay(10), k::ModulePathPulseLimits::Percent, 100, 100);
+    ASSERT_EQ(s.configureModulePaths({&path, 1}), E::None);
+    ASSERT_EQ(s.startStrengthDrivers(), E::None);
+    const std::array<std::uint32_t, 1> first{0};
+    auto steps =
+        pulses({{20, 1}, {40, 0}, {60, 1}, {63, 0}, {120, 1}, {123, 0}, {160, 1}, {165, 0}});
+    steps.push_back({25, Act::Hook, 0});
+    steps.push_back({100, Act::Hook, 1});
+    std::stable_sort(steps.begin(), steps.end(),
+                     [](const Step& a, const Step& b) { return a.time < b.time; });
+    Script script{c, std::move(steps)};
+    script.hook = [&](unsigned which) {
+        if (which == 0) {
+            // Rise 4 and fall 16; the limits stay 100% of 10, as ticks.
+            EXPECT_EQ(s.writeModulePathDelays(first, riseFall(4, 16), nullptr), E::None);
+            return;
+        }
+        // Rise 6 and fall 4, with a reject limit of 1 and an error limit of 2.
+        k::ModulePathTransitionLimits limits{};
+        limits.reject.fill(1);
+        limits.error.fill(2);
+        EXPECT_EQ(s.writeModulePathDelays(first, riseFall(6, 4), &limits), E::None);
+    };
+    script.start();
+    EXPECT_EQ(s.run(), k::EndReason::Quiescent);
+    // 20: due at 30 under the old delay, kept. 40: the fall of 16. 63: a
+    // pulse of 15, not below the limit of 10 ticks kept from before, which
+    // 100% of the new fall delay would have rejected. 123: a pulse of 1
+    // filtered to x. 165: a pulse of 3 passes.
+    EXPECT_EQ(c.notices, (Notices{{30, range(1)},
+                                  {56, range(0)},
+                                  {64, range(1)},
+                                  {79, range(0)},
+                                  {126, range(3)},
+                                  {127, range(0)},
+                                  {166, range(1)},
+                                  {169, range(0)}}));
+    EXPECT_EQ(outcomes.seen, (std::vector<Outcome>{{k::PulseKind::ModulePathFiltered, 123}}));
 }
 TEST(ModulePathPulses, NegativePulseIsHiddenOrShownOnEventOrOnDetect) {
     // Figure 30-7: a fall of 6 at 10, then a rise of 4 at 11, due at 15

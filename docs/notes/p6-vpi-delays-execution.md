@@ -2,7 +2,7 @@
 
 [日本語](p6-vpi-delays-execution.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-06. This records steps 1 and 2 of the [approved proposal](p6-vpi-delays-proposal.md), M7 of the [P6 timing plan](p6-timing-plan.md). Step 1 gives the four objects, their properties and relations, read only, with the rows of SIR that reflect them (proposal sections 2, 6 and 8). Step 2 gives `vpi_get_delays` on paths and checks (section 3). `vpi_put_delays` comes with steps 3 and 4.
+Date: 2026-12-06. This records steps 1 to 3 of the [approved proposal](p6-vpi-delays-proposal.md), M7 of the [P6 timing plan](p6-timing-plan.md). Step 1 gives the four objects, their properties and relations, read only, with the rows of SIR that reflect them (proposal sections 2, 6 and 8). Step 2 gives `vpi_get_delays` on paths and checks (section 3). Step 3 gives `vpi_put_delays` on paths, with pulse limits (section 4). Writing a check's limits comes with step 4.
 
 ## Step 1: the objects
 
@@ -71,6 +71,37 @@ Date: 2026-12-06. This records steps 1 and 2 of the [approved proposal](p6-vpi-d
 - New unit test: `ModulePathPulses.LimitInTicksIsTheBoundaryThatPulseBelowApplies` checks `pulseLimitTicks` against the plain ceiling for every percentage and the delays up to 401, and against `pulseBelow` at the boundary for those and for delays near 2<sup>64</sup>.
 - 18 new mutants, each caught.
 
+## Step 3: `vpi_put_delays` on module paths
+
+### What runs
+
+- **Arguments and values** (38.32, proposal section 4): the arguments, counts and order are those of reading, and the `type` of each element is ignored, as `time_type` gives the form. `vpiSimTime` gives 64-bit ticks; `vpiScaledRealTime` gives `real` in the time unit of the path's module, rounded to ticks as a delay given to `vpi_put_value` is (SCHEDULER_SPEC 1).
+- **Delays:** *n* values become the twelve transition delays as a declaration with *n* values makes them (30.5.1), for every row of the declaration, that is every pair of bits of its inputs and outputs.
+- **Pulse limits:** with `pulsere_flag`, each delay comes with its reject and error limits, spread to the twelve transitions as the delays are. Without it, each transition keeps its limits as times: a percentage becomes the ticks of the delay before the write, the number that reading gave, and limits in ticks stay.
+- **When:** from the start of simulation, as for reading, but not in `cbReadOnlySynch`, where the write fails as `vpi_put_value` does (A13). A transition of a path output scheduled after the write takes the new delays and limits; transitions already scheduled keep their times. A pulse is judged when the transition that ends it is scheduled, by that transition's limits, so a pulse that ends after the write is judged by the new ones.
+- **What fails with a reason, changing nothing:** the forms that fail for reading; a value that is negative, not a number, infinite or of 2<sup>64</sup> ticks or more; an error limit below its reject limit; a write in `cbReadOnlySynch`; and a write to a timing check, which step 4 brings. Every check comes before anything changes.
+
+### Where the rules live
+
+- **Kernel:** `Scheduler::writeModulePathDelays` (`src/kernel/module_path.cpp`) writes the delays, and the limits when given, to every row of a declaration. It first checks every row and computes the limits to keep, so that a write that fails changes no row. Rows whose limits now differ by transition take the kind `ModulePathPulseLimits::Transitions`, with their limits in ticks in a table beside the rows (`modulePathTransitionLimits_`), so the rows of other declarations keep their form. `pulseLimitsOf` gives a row's limits for one transition to the run and to reading; the run's choice of a delay now keeps the transition it chose, and `modulePathTransition` numbers the twelve transitions once for both.
+- **VPI:** `vpi_put_delays` (`src/kernel/vpi_api.cpp`) shares the checks of its arguments with `vpi_get_delays` (`delayRequest`), converts the values to ticks, spreads them with the kernel's `modulePathDelays`, and calls the kernel. A unit test checks that `modulePathDelays` agrees with `sir::normalizeModulePathDelays`, which the front uses, for each count.
+- **`vpi_user.h`** gains `vpi_put_delays`. Nothing changes in SIR, the front or the VM.
+- A delay of 2<sup>64</sup> ticks or more already ends the run with an error when a transition is scheduled with it, as for a delay declared so; a written delay meets the same check.
+
+### Found during the implementation
+
+- **What is a pulse.** The first unit test expected a pulse from two changes 7 ticks apart under a rise delay of 4: the rise is published before the fall comes, so there is no pulse, and the test was wrong, not the kernel. The test now uses a fall delay longer than the pulse, with limits kept from before that differ from percentages of the new delays.
+- **The matrix must tell the readings apart.** Under `--pulse-reject=30 --pulse-error=70` and `PATHPULSE$`, the pulse widths of the first version gave the same output whether the limits were kept as ticks or taken again as percentages of the new delays. A width of 15 tells them apart, and the generator now checks, for every run case, that its expected output differs under the other reading.
+
+### Tests
+
+- `tools/gen_vpi_delay_write_matrix.py`, run by `cli/vpi_delay_writes` with the library `tests/probes/vpi/delay_writes.c`, which takes a script of writes and reads by the plusarg `+writes=<file>`: 13 designs and 1,390 expected lines, each run from the source and again from SIR format 1 saved and loaded.
+  - Round trips: twenty paths, each written at the start of simulation with one of the five counts × both time types × with and without `pulsere_flag`, and read back as twelve with their limits; then each written again with one delay alone at time 5, which keeps the limits. In two timescales, under the default limits, percentages that need rounding up, and `PATHPULSE$` for the module and for one path.
+  - The run: a path of one bit and a full path of two sources (two rows), written three times during the run (rise and fall alone; rise and fall with their limits as scaled reals; twelve values alone, which keep the limits written before), under each kind of limit; after the third write the input walks once through each of the twelve transitions, through `x` and `z`, so that each written value shows in the output of the path of one bit. The published changes come from `tools/module_path_reference.py`, whose `run()` now takes writes at times and limits by transition.
+  - Errors: each form that fails, then a read that shows nothing changed; a write at `cbEndOfCompile`, in `cbReadOnlySynch` at two times, to a path with nothing to delay, and to a timing check. The `type` of each element written is the other time type, which the call ignores.
+- New unit tests: `ModulePathWrites.KernelSpreadsValuesAsTheFrontDoes`, `ModulePathWrites.RefusedWritesChangeNothing` and `ModulePathWrites.LaterTransitionsTakeTheWrite`.
+- 13 new mutants, each caught; the mutants of M2 and step 2 whose code moved were run again, and each is caught.
+
 ## Not yet done
 
-- Steps 3 and 4: `vpi_put_delays` on paths with pulse limits, and on checks, with the Icarus comparison and M7's end.
+- Step 4: `vpi_put_delays` on checks, the Icarus comparison and M7's end.

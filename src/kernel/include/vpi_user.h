@@ -267,6 +267,7 @@ void vpi_get_value(vpiHandle, p_vpi_value);
 vpiHandle vpi_put_value(vpiHandle, p_vpi_value, p_vpi_time, PLI_INT32);
 void vpi_get_time(vpiHandle, p_vpi_time);
 void vpi_get_delays(vpiHandle, p_vpi_delay);
+void vpi_put_delays(vpiHandle, p_vpi_delay);
 PLI_INT32 vpi_get_vlog_info(p_vpi_vlog_info);
 PLI_INT32 vpi_chk_error(p_vpi_error_info);
 PLI_INT32 vpi_printf(const PLI_BYTE8*, ...);

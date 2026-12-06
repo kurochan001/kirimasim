@@ -725,6 +725,17 @@ public:
     /// P6 M7 (VPI_SPEC.md): the module path row that configureModulePaths
     /// was given at `order`, or null.
     const ModulePathSpec* modulePathAt(std::uint32_t order) const noexcept;
+    /// P6 M7: the reject and error limits in ticks of transition
+    /// `transition` of that row; no value without the row, or for a
+    /// percentage of a delay of 2^64 ticks or more.
+    std::optional<std::pair<std::uint64_t, std::uint64_t>>
+    modulePathLimitTicks(std::uint32_t order, unsigned transition) const noexcept;
+    /// P6 M7 (VPI_SPEC.md, 38.32): give the rows given at `orders` the
+    /// transition delays `delays` and the limits `limits`, or with none the
+    /// limits each transition had, as ticks. Changes nothing when it fails.
+    StrengthError writeModulePathDelays(std::span<const std::uint32_t> orders,
+                                        const ModulePathDelays& delays,
+                                        const ModulePathTransitionLimits* limits) noexcept;
     /// Bind net delays (O13) before starting the physical driver bank. Copies
     /// and validates all rows atomically; an origin takes at most one net
     /// delay and no module path. A bound origin is updated through
@@ -1395,6 +1406,15 @@ private:
     bool modulePathsConfigured_ = false;
     /// The place in modulePaths_ of each row, by its order as given.
     std::pmr::vector<std::uint32_t> modulePathPlace_;
+    /// P6 M7: the limits of the rows that a VPI write gave limits for each
+    /// transition, by place; made on the first write.
+    std::pmr::vector<ModulePathTransitionLimits> modulePathTransitionLimits_;
+    struct PulseLimits {
+        ModulePathPulseLimits kind;
+        std::uint64_t reject, error;
+    };
+    /// The limits of one transition of a row, as pulseBelow takes them.
+    PulseLimits pulseLimitsOf(const ModulePathState& path, unsigned transition) const noexcept;
     void captureModulePathSources(SlotId slot, std::uint32_t elem, std::uint32_t lsb,
                                   std::uint32_t width, const std::uint64_t* old,
                                   const std::uint64_t* now) noexcept;

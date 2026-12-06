@@ -516,6 +516,11 @@ add_test(NAME cli/vpi_delays
         --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
 set_tests_properties(cli/vpi_delays PROPERTIES LABELS Cli TIMEOUT 300)
 
+add_test(NAME cli/vpi_delay_writes
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_delay_write_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
+set_tests_properties(cli/vpi_delay_writes PROPERTIES LABELS Cli TIMEOUT 300)
+
 add_test(NAME cli/vpi_net
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_net_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>

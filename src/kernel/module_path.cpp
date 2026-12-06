@@ -34,11 +34,16 @@ std::optional<ModulePathDelays> modulePathDelays(std::span<const std::uint64_t> 
     return d;
 }
 
+unsigned modulePathTransition(unsigned from, unsigned to) noexcept {
+    constexpr unsigned index[4][4] = {{12, 0, 2, 6}, {1, 12, 4, 8}, {5, 3, 12, 11}, {9, 7, 10, 12}};
+    return from >= 4 || to >= 4 ? 12 : index[from][to];
+}
+
 std::optional<std::uint64_t> modulePathDelay(const ModulePathDelays& d, unsigned from,
                                              unsigned to) noexcept {
-    constexpr unsigned index[4][4] = {{12, 0, 2, 6}, {1, 12, 4, 8}, {5, 3, 12, 11}, {9, 7, 10, 12}};
-    if (from >= 4 || to >= 4 || from == to) return 0;
-    return d[index[from][to]];
+    const auto t = modulePathTransition(from, to);
+    if (t >= 12) return 0;
+    return d[t];
 }
 
 std::optional<std::uint64_t> netDelay(const std::array<std::optional<std::uint64_t>, 3>& delays,
@@ -263,6 +268,82 @@ const ModulePathSpec* Scheduler::modulePathAt(std::uint32_t order) const noexcep
     return order < modulePathPlace_.size() ? &modulePaths_[modulePathPlace_[order]].spec : nullptr;
 }
 
+Scheduler::PulseLimits Scheduler::pulseLimitsOf(const ModulePathState& path,
+                                                unsigned transition) const noexcept {
+    const auto& spec = path.spec;
+    if (spec.pulseLimits != ModulePathPulseLimits::Transitions)
+        return {spec.pulseLimits, spec.pulseReject, spec.pulseError};
+    // A change of strength alone forms no pulse; no limit applies to it.
+    if (transition >= 12) return {ModulePathPulseLimits::Ticks, 0, 0};
+    const auto& written =
+        modulePathTransitionLimits_[static_cast<std::size_t>(&path - modulePaths_.data())];
+    return {ModulePathPulseLimits::Ticks, written.reject[transition], written.error[transition]};
+}
+
+std::optional<std::pair<std::uint64_t, std::uint64_t>>
+Scheduler::modulePathLimitTicks(std::uint32_t order, unsigned transition) const noexcept {
+    if (order >= modulePathPlace_.size() || transition >= 12) return std::nullopt;
+    const auto& path = modulePaths_[modulePathPlace_[order]];
+    const auto limits = pulseLimitsOf(path, transition);
+    if (limits.kind != ModulePathPulseLimits::Percent)
+        return std::pair{limits.reject, limits.error};
+    // A percentage of a delay of 2^64 ticks or more names no whole number.
+    const auto& delay = path.spec.delays[transition];
+    if (!delay) return std::nullopt;
+    return std::pair{pulseLimitTicks(limits.kind, limits.reject, *delay),
+                     pulseLimitTicks(limits.kind, limits.error, *delay)};
+}
+
+// P6 M7 (VPI_SPEC.md, "Module paths, timing checks and their delays"; 38.32):
+// the rows of one declaration take the new delays, and the limits given or,
+// with none, the limits each transition had, as ticks. Every check comes
+// before the first change. A transition already scheduled keeps its time and
+// what was decided about it; the next one takes the new values.
+StrengthError Scheduler::writeModulePathDelays(std::span<const std::uint32_t> orders,
+                                               const ModulePathDelays& delays,
+                                               const ModulePathTransitionLimits* limits) noexcept {
+    if (!modulePathsConfigured_) return StrengthError::InvalidTarget;
+    if (orders.empty()) return StrengthError::InvalidShape;
+    for (const auto& delay : delays)
+        if (!delay) return StrengthError::InvalidValue;
+    if (limits)
+        for (std::size_t t = 0; t < 12; ++t)
+            if (limits->error[t] < limits->reject[t]) return StrengthError::InvalidValue;
+    try {
+        std::pmr::vector<ModulePathTransitionLimits> kept(ctx_.heap().memoryResource());
+        kept.reserve(orders.size());
+        for (const auto order : orders) {
+            if (order >= modulePathPlace_.size()) return StrengthError::InvalidShape;
+            ModulePathTransitionLimits now{};
+            if (limits) {
+                now = *limits;
+            } else {
+                for (unsigned t = 0; t < 12; ++t) {
+                    const auto ticks = modulePathLimitTicks(order, t);
+                    if (!ticks) return StrengthError::InvalidValue;
+                    now.reject[t] = ticks->first;
+                    now.error[t] = ticks->second;
+                }
+            }
+            kept.push_back(now);
+        }
+        if (modulePathTransitionLimits_.size() != modulePaths_.size())
+            modulePathTransitionLimits_.resize(modulePaths_.size());
+        for (std::size_t i = 0; i < orders.size(); ++i) {
+            const auto place = modulePathPlace_[orders[i]];
+            auto& spec = modulePaths_[place].spec;
+            spec.delays = delays;
+            spec.pulseLimits = ModulePathPulseLimits::Transitions;
+            modulePathTransitionLimits_[place] = kept[i];
+        }
+        return StrengthError::None;
+    } catch (const std::bad_alloc&) {
+        return StrengthError::ResourceLimit;
+    } catch (const std::length_error&) {
+        return StrengthError::ResourceLimit;
+    }
+}
+
 void Scheduler::detachModulePathEvaluator(void* owner) noexcept {
     if (modulePathEvaluator_.user == owner) modulePathEvaluator_ = {};
 }
@@ -383,6 +464,7 @@ StrengthError Scheduler::driveModulePath(std::uint32_t origin, StrengthRange val
     struct Choice {
         const ModulePathState* path = nullptr;
         std::uint64_t delay = 0, deadline = 0;
+        unsigned transition = 12;
     };
     const auto choose = [&](StrengthRange before, Choice& out) {
         if (!evaluate()) return false;
@@ -402,7 +484,7 @@ StrengthError Scheduler::driveModulePath(std::uint32_t origin, StrengthRange val
                 delay = selected;
             }
         }
-        out = {chosen, 0, time_};
+        out = {chosen, 0, time_, modulePathTransition(from, to)};
         if (chosen == nullptr) return true;
         if (!delay || *delay > UINT64_MAX - chosen->time) {
             overflow_ = true;
@@ -484,13 +566,13 @@ StrengthError Scheduler::driveModulePath(std::uint32_t origin, StrengthRange val
             // A pulse of positive width: the path is eligible, as an
             // undelayed change cannot come after a pending transition.
             const auto width = choice.deadline - lastTime;
-            const auto& limits = choice.path->spec;
-            if (pulseBelow(limits.pulseLimits, width, limits.pulseReject, choice.delay)) {
+            const auto limits = pulseLimitsOf(*choice.path, choice.transition);
+            if (pulseBelow(limits.kind, width, limits.reject, choice.delay)) {
                 list.pop_back();
                 outcomes.push_back(PulseKind::ModulePathRejected);
                 continue;
             }
-            if (pulseBelow(limits.pulseLimits, width, limits.pulseError, choice.delay)) {
+            if (pulseBelow(limits.kind, width, limits.error, choice.delay)) {
                 // Filtered to x (30.7.4.1).
                 if (style.onDetect) {
                     const auto x = hidden(0);

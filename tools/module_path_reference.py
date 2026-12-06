@@ -133,7 +133,7 @@ def matches(edge, change):
 
 
 def run(initial, changes, function, paths, start='x', percent=(100, 100), on_detect=False,
-        show_cancelled=False, outcomes=None):
+        show_cancelled=False, outcomes=None, writes=()):
     """The published changes of one destination bit, as (time, value) pairs.
 
     initial: the sources' values at time 0, a dict of name to '0', '1', 'x'
@@ -142,14 +142,19 @@ def run(initial, changes, function, paths, start='x', percent=(100, 100), on_det
     vector does, and no time meets a deadline. function: the functional value from a dict of source
     values. paths: dicts with 'source' (a name, or a list of bit names from
     the rightmost), 'edge' and 'delays' (a table()), and
-    optionally 'pulse', the (reject, error) limits of a PATHPULSE$ in ticks.
+    optionally 'pulse', the (reject, error) limits of a PATHPULSE$ in ticks,
+    or a dict of each transition's (reject, error) in ticks (P6 M7).
     start: the destination before its first publication (contract 2).
     percent: the limits of the paths without 'pulse', as percentages of the
     delay (--pulse-reject, --pulse-error). on_detect, show_cancelled: the
     output's style and showcancelled setting. outcomes: a list that receives
     (time, outcome) for each pulse: 'rejected', 'cancelled', 'filtered' or
-    'shown'.
+    'shown'. writes: (time, index, path) of vpi_put_delays (P6 M7, proposal
+    section 4): from that time, before the changes at it, path replaces
+    paths[index]; transitions already scheduled keep their times.
     """
+    paths = list(paths)
+    writes = sorted(writes, key=lambda w: w[0])
     values = dict(initial)
     # Contract 3: the path clocks start at epoch zero. A path with no edge
     # identifier observes every change, so it counts as eligible then; an
@@ -220,7 +225,10 @@ def run(initial, changes, function, paths, start='x', percent=(100, 100), on_det
                 pending = keep + [[begin, span(hidden)], [end, value]]
                 noted.append((now, 'shown'))
                 return
-            if path is not None and 'pulse' in path:
+            if path is not None and isinstance(path.get('pulse'), dict):
+                limits = path['pulse'][logic(last) + logic(value)]
+                reject, error = ('ticks', limits[0]), ('ticks', limits[1])
+            elif path is not None and 'pulse' in path:
                 reject, error = ('ticks', path['pulse'][0]), ('ticks', path['pulse'][1])
             else:
                 reject, error = ('percent', percent[0]), ('percent', percent[1])
@@ -249,6 +257,9 @@ def run(initial, changes, function, paths, start='x', percent=(100, 100), on_det
         events.setdefault(time, []).append((name, value))
     for time, event in sorted(events.items()):
         settle(time - 1)
+        while writes and writes[0][0] <= time:
+            _, index, path = writes.pop(0)
+            paths[index] = path
         if any(p[0] == time for p in pending):
             raise ValueError(f'a change at {time} meets a deadline')
         for name, value in event:
