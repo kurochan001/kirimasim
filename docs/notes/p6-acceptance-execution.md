@@ -2,7 +2,7 @@
 
 [日本語](p6-acceptance-execution.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-06. This note records the implementation of the [approved proposal](p6-acceptance-proposal.md), M8 of the [P6 timing plan](p6-timing-plan.md), step by step (section 9 of the proposal). Steps 1 to 3 are done.
+Date: 2026-12-06. This note records the implementation of the [approved proposal](p6-acceptance-proposal.md), M8 of the [P6 timing plan](p6-timing-plan.md), step by step (section 9 of the proposal). Steps 1 to 4 are done, which ends the proposal's steps.
 
 ## What runs
 
@@ -10,7 +10,8 @@ Date: 2026-12-06. This note records the implementation of the [approved proposal
 | --- | --- | --- |
 | 1. Path destinations joined to other nets | `43ab5366` (the expected value it changes) and `5eb1827a` | A module path's destination may be joined to other nets: by a port connected to a bit or part of a net (not collapsed), an `inout` port connected so, an `alias`, or a switch of 28.8, inside the cell or outside it. The cell's drivers of the destination are one driver of the network, delayed by the path as in M1; the network resolves it with the other drivers, which the path does not delay. A MOS switch that reads the destination sees the delayed value |
 | 2. Load points on selects | `71821e12` (the expected value it changes), `1d7268a1`, and `3910ddfc` (a correction) | In a design that calls `$sdf_annotate`, an input port connected to a constant bit-select or part-select of a net, of the port's width, is a load point bit by bit, whose root is the bit outside: by position or by name, in a generate block, at any depth. `PORT`, `NETDELAY` and `INTERCONNECT` delay it on both tiers, as for a whole net (SYSTEM_TASKS 16, O17). A source port connected to a select is a source of that bit's net, so an `INTERCONNECT` from a cell output on `n[1]` finds it; several sources on one bit keep their own delays, and a source cell may have module paths (step 1) |
-| 3. The design and the flow, without SDF | The commit of this note | `bench/acceptance/` (a design and its testbench) and `tools/acceptance_flow.py`, run by hand: the netlist of 358 sg13g2 cells that Yosys makes of the design runs beside its RTL on both tiers for 20,000 cycles with no mismatch, and prints the same checksum as Icarus 13.0 |
+| 3. The design and the flow, without SDF | `0c683782` | `bench/acceptance/` (a design and its testbench) and `tools/acceptance_flow.py`, run by hand: the netlist of 358 sg13g2 cells that Yosys makes of the design runs beside its RTL on both tiers for 20,000 cycles with no mismatch, and prints the same checksum as Icarus 13.0 |
+| 4. The SDF file, the checks and the violation on purpose | The commit of this note | The flow writes an SDF file with OpenSTA and joins its negative hold and removal limits to their partners, as IEEE 1497 asks. With it, the netlist runs on both tiers with its timing checks and negative limits, with no mismatch and the same checksum as Icarus 13.0. A setup violation caused on purpose is reported once, at the flip-flop and the time expected, on both tiers |
 
 ## Step 1: path destinations joined to other nets
 
@@ -123,6 +124,84 @@ Date: 2026-12-06. This note records the implementation of the [approved proposal
 - **The native tier is no faster on this design.** Why is not confirmed: no profile was taken.
 - **Icarus is about 7 times faster** (1.82 s against 13.1 s). Speed is P7's subject, not M8's, so this is recorded as the baseline.
 
-## Not yet
+## Step 4: the SDF file, the checks and the violation on purpose
 
-Step 4 of the proposal: the SDF file with its checks and the violation on purpose.
+- **The SDF file** comes from OpenSTA (item 4 of the proposal, way A): version 3.2.0 at `499e6e72`, with CUDD 3.0.0. Both are built from source outside the repository, and are only built and run. The flow gives OpenSTA the Liberty file, the netlist and a clock of 10 ns on `clk`, and its `write_sdf` writes the delays and limits of the Liberty tables as triples, with no parasitics.
+- **One change by the flow.** OpenSTA writes negative `HOLD` and `REMOVAL` values. IEEE 1497 allows a sign only in the values of `SETUPHOLD` and `RECREM`, whose two limits must add up to more than 0. So kirimasim's reader rejects the file as written (`a sign is not allowed in this value`), as the grammar says.
+  - The flow therefore joins, inside each `TIMINGCHECK`, each `SETUP` and `HOLD` on the same two ports into one `SETUPHOLD`, and each `RECOVERY` and `REMOVAL` into one `RECREM`. The joined item goes where the first of the two was, and nothing else changes.
+  - It stops on a negative limit with no partner, or on a pair whose sum is not above 0. `tools/negative_controls` checks this on a small file.
+- **The runs with the file** use `--negative-timing-checks=on`, so that the negative limits are used, through the delayed signals that the flip-flop models name (31.9, M4).
+- **The testbench** calls `$sdf_annotate("acc.sdf", n)` under `SDF`.
+  - Under `VIOLATE` it makes the violation on purpose: `force` gives the data input of one flip-flop of the netlist the other value `LEAD` ns before the rising clock edge of one cycle, and `release` frees it 2 ns after the edge.
+  - It now also prints the first comparison that differs (-1 for none).
+- **The flow** now also does the following:
+  - It writes the SDF file, runs each tier with and without it and with the checks on and off, and runs Icarus with and without it (`-ginterconnect`).
+  - It then runs the violation once on each tier. It picks the flip-flop whose output is `sum[0]`, the middle cycle of the run, and a lead in the middle of the window that the flip-flop's typical setup and hold limits leave, for both edges of its data input.
+  - It checks that exactly one violation is reported, with the expected scope, check and times, and that the first comparison that differs is the one right after that edge.
+  - The report adds the SDF items, the pairs joined and the violation. The exit code is also 1 when the violation is not as expected.
+
+### Results
+
+- **Host** as in step 3. The load was 2.44 before and 3.52 after, so the times are not exploratory.
+- **Versions:** kirimasim `3910ddfc`, with Yosys, the PDK and Icarus as in step 3; OpenSTA 3.2.0 (`499e6e72`).
+- **The SDF file** is SDF 3.0, with a time scale of 1 ns and triples. It holds the following:
+  - one cell for each of the 358 instances, and one for the design, which holds the 958 `INTERCONNECT` items, all 0 (no parasitics);
+  - 1,323 `IOPATH` items, 491 of them under `COND`, with the conditions of the models' state-dependent paths;
+  - a `TIMINGCHECK` for each of the 77 flip-flops, with 154 `SETUP`, 154 `HOLD`, 77 `RECOVERY`, 77 `REMOVAL` and 231 `WIDTH`. Every `HOLD` and `REMOVAL` is negative, and the flow joined them into 154 `SETUPHOLD` and 77 `RECREM`.
+- **20,000 cycles:** every run has 0 mismatches against the RTL, and the same checksum as in step 3, `0da0d7c30927282ea`. That holds with and without the file, on both tiers with the checks on and off, and on Icarus with and without the file. The outputs are compared at the falling edges, 5 ns after the rising ones, so delays below 5 ns do not change them.
+- **Times,** the median of 5 runs of each command:
+
+  | Run | Without the file (s) | With the file (s) |
+  | --- | --- | --- |
+  | kirimasim VM, checks on | 13.06 | 19.50 |
+  | kirimasim VM, checks off | 12.82 | 17.42 |
+  | kirimasim native, checks on | 12.87 | 18.89 |
+  | kirimasim native, checks off | 12.62 | 17.37 |
+  | Icarus 13.0 (no checks) | 1.80 | 2.15 |
+
+- **Work per cycle** (`--stats=json`, VM, checks on, 2,000 cycles), without and with the file:
+  - time slots: 2 and 147;
+  - Active events: 2,220 and 3,800;
+  - process wake-ups: 1,440 and 2,000;
+  - VM instructions: 13,400 and 19,700.
+- **The violation:** `_573_` (a `dfrbpq_1`), cycle 10,000, with a lead of 0.093 ns inside the window of 0.066 to 0.12 ns.
+  - Both tiers report it once: `$setuphold`, the setup limit of 120 ps, data `posedge D` at 100,004,907 ps and reference `posedge CLK` at 100,005,000 ps, with the summary `1 timing violation`. There is no other violation in the run.
+  - The notifier made the flip-flop's output x, as its UDP says.
+  - One comparison differs: 9,999, the one right after the edge. The outputs agree again from the next comparison, because the next cycle loads the accumulator.
+- **Messages with the file:**
+  - kirimasim warns on both tiers that the 49 `INTERCONNECT` items to the design's output ports (`sum`, `lfsr`, `state`, `done`, `prod`, `dout`, `full` and `empty`) have no load point, and are not annotated. These ports are not input ports, so none of them is a load point (32.4.4, M6). All the items are 0, so leaving them out changes no time.
+  - Icarus 13.0 annotates the delays. It reports `TIMINGCHECK not supported` for the 77 blocks, and `Chosen value not defined` for `VOLTAGE` and `TEMPERATURE`, which give no typical value.
+  - Icarus cannot place 46 `INTERCONNECT` items (`Could not find intermodpath`): the 44 from the input port `din`, and 2 from cell outputs to the `D` of a flip-flop.
+  - Its compiler warns that timing checks are not supported, and that delayed signals become copies of the original signals.
+
+### Readings
+
+- **The file costs about 35 to 50%.** With the checks on, 13.1 s becomes 19.5 s on the VM and 12.9 s becomes 18.9 s native; with them off, about 12.7 s becomes 17.4 s. With the delays, each cycle is spread over 147 time slots, and the events grow by about 70%. How the time splits between those events and the rest is not confirmed: no profile was taken.
+- **The checks cost 9 to 12% with the file:** 17.42 s against 19.50 s on the VM, and 17.37 s against 18.89 s native. Without the file they cost about 2%. Why is not confirmed.
+- **Icarus is about 8 times faster** with the file and the checks off (2.15 s against 17.4 s), against about 7 times without the file. Icarus runs no timing checks.
+- **Output with the file, compared with Icarus's** (section 8 of the proposal). The comparisons at the falling edges agree, as the checksum shows. To compare the times of the changes as well, the netlist's 65 output bits were traced for the first 200 cycles (2 µs). A probe was added to a copy of the testbench, by hand; it is not part of the flow. Both tiers and Icarus ran it.
+  - The two tiers print the same lines.
+  - **After the first nanosecond,** Icarus differs only in the 8 bits of `dout`: 119 of their 260 changes come 0.01 to 0.06 ns earlier or later.
+  - `dout` comes from the FIFO's read multiplexers, 8 `mux4_1` cells. Their select inputs have conditional paths beside an `ifnone` path, and the file gives each path its own values.
+  - kirimasim uses the path whose condition holds; the `ifnone` path is used only when no condition holds (30.4.4.4). Icarus's times are those of the `ifnone` values; M6 recorded that Icarus leaves `COND` items unannotated, with no warning.
+  - For example, at 115.27 ns, `S1` of one of the cells falls while `A0` is 0, `A2` is 1 and `S0` is 0. The path with that condition holds, and its typical fall delay is 0.130 ns. kirimasim changes the output at 115.40 ns, and Icarus at 115.41 ns, after the `ifnone` delay of 0.144 ns. Both round to the cells' precision of 10 ps.
+  - With each `COND` item given its `ifnone` values (491 items), the two print the same change times for every bit after the first nanosecond.
+  - **In the first nanosecond,** the flip-flops leave x for their reset values about 0.1 ns later on kirimasim. With `--negative-timing-checks=on`, the reset and the clock reach the flip-flop's UDP through the delayed signals of 31.9, and Icarus makes the delayed signals copies of the original signals. With `--negative-timing-checks=off` this difference goes away.
+  - One difference is left, with the `ifnone` values above, at time 0, when all six inputs of the `mux4_1` cells leave x at once. kirimasim takes the smallest delay of the active paths (30.5.3), 0.14 ns from `S1`; Icarus takes 0.16 ns. This is M6's "two inputs at once".
+
+## The proposal's open points
+
+- **OpenSTA builds on this Mac** at `499e6e72`, with AppleClang 21.0.0, Tcl 8.6.18 (Homebrew's `tcl-tk@8`), SWIG 4.5.1, Bison 3.8.2, Flex 2.6.4 (Homebrew's, given to CMake by path) and CUDD 3.0.0.
+- **What OpenSTA writes without parasitics:**
+  - 958 `INTERCONNECT` items, all 0;
+  - `TIMINGCHECK` items with `SETUP` and `HOLD`, and `RECOVERY` and `REMOVAL`, apart, with negative hold and removal limits, and with no conditions;
+  - `WIDTH` on both edges of the clock and the falling edge of the reset;
+  - `COND` on the `IOPATH` items of state-dependent paths, written as the models write the conditions.
+- **The time of section 2** is measured in steps 3 and 4 and not worked on here.
+- **Cell types:** the design uses 23 types, and kirimasim runs each model as the PDK gives it.
+
+## Not confirmed
+
+- Why the native tier is no faster on this design (no profile).
+- How the time with the file splits between the events of the delays and the checks (no profile).
+- Why Icarus cannot place the 2 `INTERCONNECT` items from cell outputs to the `D` of a flip-flop.

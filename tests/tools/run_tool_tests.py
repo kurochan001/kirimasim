@@ -1054,6 +1054,38 @@ def acceptance_flow() -> None:
                             f"{p.returncode}\n{p.stderr}")
         if not existed and work.exists():
             failures.append(f"acceptance_flow made {work}")
+    # The SDF file's checks: each SETUP and HOLD, or RECOVERY and REMOVAL,
+    # on the same ports of one TIMINGCHECK, in either order, become one
+    # SETUPHOLD or RECREM where the first was; nothing else changes. A
+    # negative limit with no partner, or a pair whose sum is not above 0,
+    # is refused (IEEE 1497).
+    spec = importlib.util.spec_from_file_location("acceptance_flow", TOOLS / "acceptance_flow.py")
+    flow = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(flow)
+    head = '(DELAYFILE\n (CELL\n  (CELLTYPE "f")\n  (INSTANCE u)\n  (TIMINGCHECK\n'
+    tail = '  )\n )\n)'
+    given = head + (
+        '    (REMOVAL (posedge R) (posedge C) (-0.1:-0.1:-0.1))\n'
+        '    (HOLD (negedge D) (posedge C) (-0.04:-0.05:-0.06))\n'
+        '    (WIDTH (posedge C) (0.06))\n'
+        '    (RECOVERY (posedge R) (posedge C) (0.12:0.12:0.12))\n'
+        '    (SETUP (negedge D) (posedge C) (0.1:0.1:0.1))\n'
+        '    (SETUP (posedge D) (posedge C) (0.2))\n') + tail
+    wanted = head + (
+        '    (RECREM (posedge R) (posedge C) (0.12:0.12:0.12) (-0.1:-0.1:-0.1))\n'
+        '    (SETUPHOLD (negedge D) (posedge C) (0.1:0.1:0.1) (-0.04:-0.05:-0.06))\n'
+        '    (WIDTH (posedge C) (0.06))\n'
+        '    (SETUP (posedge D) (posedge C) (0.2))\n') + tail
+    got = flow.conform(given)
+    if got != (wanted, {"RECREM": 1, "SETUPHOLD": 1}):
+        failures.append(f"acceptance_flow.conform: {got!r}")
+    for bad in ('    (HOLD (posedge D) (posedge C) (-0.01))\n',
+                '    (SETUP (posedge D) (posedge C) (0.1))\n    (HOLD (posedge D) (posedge C) (-0.1))\n'):
+        try:
+            flow.conform(head + bad + tail)
+            failures.append(f"acceptance_flow.conform takes {bad!r}")
+        except SystemExit:
+            pass
 
 
 def main() -> int:

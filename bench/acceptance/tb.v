@@ -1,7 +1,14 @@
 // The testbench of the P6 M8 acceptance: the netlist (acc_net) and the RTL
 // (acc) side by side on the same inputs, from a xorshift generator, changed
 // at the falling edge; their outputs are compared at each falling edge, and
-// a checksum of the netlist's outputs is printed at the end.
+// a checksum of the netlist's outputs is printed at the end, with the
+// number of comparisons that differ and the first of them (-1: none).
+//
+// SDF: the netlist is annotated from acc.sdf in the working directory.
+// VIOLATE=<cycle>, VIOLATE_FF=<instance>, LEAD=<ns>: the violation on
+// purpose. The data input of that flip-flop of the netlist takes the
+// other value LEAD ns before the clock edge of that cycle, inside its
+// setup window, and is released 2 ns after the edge.
 `timescale 1ns/1ps
 `ifndef CYCLES
 `define CYCLES 20000
@@ -23,14 +30,30 @@ module tb;
   wire [64:0] out_n = {sum_n, lfsr_n, state_n, done_n, prod_n, dout_n, full_n, empty_n};
   wire [64:0] out_r = {sum_r, lfsr_r, state_r, done_r, prod_r, dout_r, full_r, empty_r};
   always #5 clk = ~clk;
-  integer i, bad = 0;
+  integer i, bad = 0, first = -1;
   reg [31:0] s = 32'h1357_9bdf;
   reg [64:0] check = 0;
+`ifdef SDF
+  initial $sdf_annotate("acc.sdf", n);
+`endif
+`ifdef VIOLATE
+  reg was;
+  initial begin
+    // The rising edges of the clock are at 10k + 5 ns.
+    #(10 * `VIOLATE + 5 - `LEAD);
+    was = n.`VIOLATE_FF.D;
+    force n.`VIOLATE_FF.D = ~was;
+    #(`LEAD + 2) release n.`VIOLATE_FF.D;
+  end
+`endif
   initial begin
     #12 rst_n = 1;
     for (i = 0; i < `CYCLES; i = i + 1) begin
       @(negedge clk);
-      if (out_n !== out_r) bad = bad + 1;
+      if (out_n !== out_r) begin
+        if (bad == 0) first = i;
+        bad = bad + 1;
+      end
       check = {check[63:0], check[64]} ^ out_n;
       s = s ^ (s << 13);
       s = s ^ (s >> 17);
@@ -41,7 +64,7 @@ module tb;
       push = s[11];
       pop = s[12] & s[13];
     end
-    $display("cycles=%0d mismatches=%0d checksum=%h", `CYCLES, bad, check);
+    $display("cycles=%0d mismatches=%0d first=%0d checksum=%h", `CYCLES, bad, first, check);
     $finish;
   end
 endmodule
