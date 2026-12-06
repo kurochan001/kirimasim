@@ -942,6 +942,54 @@ struct GateDelay {
     SourceLoc loc;
 };
 
+/// P6 M6 step 4 (32.4.4): a name SDF may give a bit of an interconnect
+/// net: a net of `instance` (direction None) or a port of it, and the bit's
+/// declared index there.
+struct InterconnectName {
+    InstanceId instance{0};
+    std::string name;
+    std::int64_t index = 0;
+    TerminalDirection direction = TerminalDirection::None;
+};
+
+/// P6 M6 step 4: a bit of a net that load points (LoadPoint) are on, its
+/// segments in every instance taken together: `bit`, the one bit outside
+/// them all, whose resolved value their relays publish, and its names.
+struct InterconnectNet {
+    SlotRange bit;
+    std::vector<InterconnectName> names;
+};
+
+/// No enclosing load point (LoadPoint::parent).
+inline constexpr std::uint32_t kNoLoadPoint = UINT32_MAX;
+
+/// P6 M6 step 4 (docs/notes/p6-sdf-proposal.md section 8, 32.4.4): a bit
+/// of an input port of `instance`, in a design that calls $sdf_annotate,
+/// whose net inside is a net of its own (`load`), with no driver but
+/// `relay`. The relay, a continuous process, publishes the value and
+/// strength of its net's bit (InterconnectNet::bit) on `load` through the
+/// strength origin `origin`. Until the kernel writes the load point, a
+/// publication takes effect at once; after, the kernel delays it as a
+/// module path's, by twelve transition delays and their pulse limits,
+/// which start at the given percentages and style. `parent` is the load
+/// point of a port outside it on the same net, whose delays it takes until
+/// it is written itself.
+struct LoadPoint {
+    InstanceId instance{0};
+    std::string port;
+    std::int64_t index = 0;  ///< The bit's declared index in the port.
+    SlotRange load;
+    std::uint32_t net = 0;  ///< Its InterconnectNet.
+    ProcessId relay{0};
+    StrengthOriginId origin{0};
+    std::uint32_t parent = kNoLoadPoint;
+    std::uint64_t pulseReject = 100;
+    std::uint64_t pulseError = 100;
+    bool onDetect = false;
+    bool showCancelled = false;
+    SourceLoc loc;
+};
+
 /// Static passive connectivity and its one control/delay owner (contract 3/6/7).
 /// Unconditional/identity edges have no owner; conditional edges start off.
 enum class StrengthEdgeKind : std::uint8_t {
@@ -1362,7 +1410,9 @@ struct Design {
     std::vector<PathDeclaration> pathDeclarations;  ///< P6 M7, with reflection on.
     std::vector<TimingCheck> timingChecks;
     std::vector<DelayLine> delayLines;
-    std::vector<GateDelay> gateDelays;  ///< P6 M6 step 3, with $sdf_annotate.
+    std::vector<GateDelay> gateDelays;              ///< P6 M6 step 3, with $sdf_annotate.
+    std::vector<InterconnectNet> interconnectNets;  ///< P6 M6 step 4, with $sdf_annotate.
+    std::vector<LoadPoint> loadPoints;              ///< P6 M6 step 4, with $sdf_annotate.
     std::vector<NetDelay> netDelays;
     std::vector<StrengthEdge> strengthEdges;
     std::vector<ClockingBlock> clockingBlocks;

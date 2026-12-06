@@ -253,7 +253,10 @@ Scheduler::Scheduler(Context& ctx, Store& store, Counters& counters)
       nbaEvents_(ctx.heap().memoryResource()), nbaEventSlots_(ctx.heap().memoryResource()),
       nbaEventNames_(ctx.heap().memoryResource()), nbaNotices_(ctx.heap().memoryResource()),
       nbaHeapPending_(ctx.heap().memoryResource()), lateChanges_(ctx.heap().memoryResource()),
-      monitor_(ctx.heap().memoryResource()) {}
+      monitor_(ctx.heap().memoryResource()), loadPoints_(ctx.heap().memoryResource()),
+      loadPointChildren_(ctx.heap().memoryResource()),
+      loadPointChildOrder_(ctx.heap().memoryResource()),
+      loadPointPassing_(ctx.heap().memoryResource()) {}
 
 Scheduler::~Scheduler() { abandon(); }
 void Scheduler::abandon() noexcept {

@@ -1,0 +1,108 @@
+// Copyright (c) 2026 The kirimasim Authors
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+// Load points (P6 M6 step 4, SIR_SPEC.md "load-point", 32.4.4): the one
+// place that writes the interconnect delays of an input port, and of the
+// load points inside it that take its delays.
+
+#include <new>
+#include <stdexcept>
+
+#include "kirimasim/kernel/context.h"
+#include "kirimasim/kernel/module_path.h"
+#include "kirimasim/kernel/sim.h"
+
+namespace kirimasim::kernel {
+
+bool Scheduler::configureLoadPoints(std::span<const LoadPointSpec> points) noexcept {
+    if (begun_ || !modulePathsConfigured_ || !loadPoints_.empty() || points.size() >= UINT32_MAX)
+        return false;
+    try {
+        const auto memory = ctx_.heap().memoryResource();
+        std::pmr::vector<LoadPointState> staged(memory);
+        std::pmr::vector<PathSpan> children(points.size(), PathSpan{}, memory);
+        std::pmr::vector<std::uint32_t> order(memory);
+        std::pmr::vector<std::uint8_t> passing(modulePathOrigins_.size(), 0, memory);
+        staged.reserve(points.size());
+        for (std::uint32_t i = 0; i < points.size(); ++i) {
+            const auto& point = points[i];
+            if (point.path >= modulePathPlace_.size() ||
+                (point.parent != kNoParentLoadPoint && point.parent >= i))
+                return false;
+            const auto& row = modulePaths_[modulePathPlace_[point.path]].spec;
+            // The only row of its origin, unconditional and of any edge.
+            if (modulePathOrigins_[row.origin].count != 1 || passing[row.origin] != 0 ||
+                row.enable != ModulePathEnable::Always || row.edge != ModulePathEdge::Any)
+                return false;
+            passing[row.origin] = 1;
+            staged.push_back({point, false});
+            if (point.parent != kNoParentLoadPoint) ++children[point.parent].count;
+        }
+        std::uint32_t next = 0;
+        for (auto& span : children) {
+            span.first = next;
+            next += span.count;
+            span.count = 0;
+        }
+        order.resize(next);
+        for (std::uint32_t i = 0; i < points.size(); ++i)
+            if (const auto parent = points[i].parent; parent != kNoParentLoadPoint) {
+                auto& span = children[parent];
+                order[span.first + span.count++] = i;
+            }
+        loadPoints_.swap(staged);
+        loadPointChildren_.swap(children);
+        loadPointChildOrder_.swap(order);
+        loadPointPassing_.swap(passing);
+        return true;
+    } catch (const std::bad_alloc&) {
+        return false;
+    } catch (const std::length_error&) {
+        return false;
+    }
+}
+
+std::optional<std::uint32_t> Scheduler::loadPointPath(std::uint32_t point) const noexcept {
+    if (point >= loadPoints_.size()) return std::nullopt;
+    return loadPoints_[point].spec.path;
+}
+
+bool Scheduler::loadPointDelayed(std::uint32_t point) const noexcept {
+    if (point >= loadPoints_.size()) return false;
+    const auto origin = modulePaths_[modulePathPlace_[loadPoints_[point].spec.path]].spec.origin;
+    return loadPointPassing_[origin] == 0;
+}
+
+StrengthError Scheduler::writeLoadPoint(std::uint32_t point, const ModulePathDelays& delays,
+                                        const ModulePathTransitionLimits& limits) noexcept {
+    if (point >= loadPoints_.size()) return StrengthError::InvalidTarget;
+    try {
+        // The load point, then each inside it up to one written itself
+        // (32.4.4: a load inside an annotated one takes its delays until it
+        // is annotated; its own delays count from the net's sources).
+        std::vector<std::uint32_t> points{point};
+        for (std::size_t k = 0; k < points.size(); ++k) {
+            const auto span = loadPointChildren_[points[k]];
+            for (std::uint32_t c = 0; c < span.count; ++c) {
+                const auto child = loadPointChildOrder_[span.first + c];
+                if (!loadPoints_[child].written) points.push_back(child);
+            }
+        }
+        std::vector<std::uint32_t> orders;
+        orders.reserve(points.size());
+        for (const auto p : points)
+            orders.push_back(loadPoints_[p].spec.path);
+        const auto error = writeModulePathDelays(orders, delays, &limits);
+        if (error != StrengthError::None) return error;
+        loadPoints_[point].written = true;
+        for (const auto order : orders)
+            loadPointPassing_[modulePaths_[modulePathPlace_[order]].spec.origin] = 0;
+        return StrengthError::None;
+    } catch (const std::bad_alloc&) {
+        return StrengthError::ResourceLimit;
+    } catch (const std::length_error&) {
+        return StrengthError::ResourceLimit;
+    }
+}
+
+}  // namespace kirimasim::kernel

@@ -760,6 +760,30 @@ std::string toText(const Design& d) {
                    "," + std::to_string(drive.msb) + ":" + std::to_string(drive.lsb) + ")";
         out += locText(gate.loc) + "\n";
     }
+    for (std::size_t i = 0; i < d.interconnectNets.size(); ++i) {
+        const auto& net = d.interconnectNets[i];
+        out += "interconnect-net !c" + std::to_string(i) + " " + slotRef(net.bit);
+        for (const auto& name : net.names) {
+            static constexpr std::array<const char*, 4> kinds{"net", "input", "output", "inout"};
+            out += " " + std::string(kinds.at(static_cast<std::size_t>(name.direction))) + "=(" +
+                   std::to_string(name.instance.index()) + "," + quoted(name.name) + "," +
+                   std::to_string(name.index) + ")";
+        }
+        out += '\n';
+    }
+    for (std::size_t i = 0; i < d.loadPoints.size(); ++i) {
+        const auto& point = d.loadPoints[i];
+        out += "load-point !l" + std::to_string(i) +
+               " inst=" + std::to_string(point.instance.index()) + " " + quoted(point.port) + "[" +
+               std::to_string(point.index) + "] load=" + slotRef(point.load) + " net=!c" +
+               std::to_string(point.net) + " relay=@" + std::to_string(point.relay.index()) +
+               " origin=!d" + std::to_string(point.origin.index());
+        if (point.parent != kNoLoadPoint) out += " parent=!l" + std::to_string(point.parent);
+        out += " reject=" + std::to_string(point.pulseReject) +
+               "% error=" + std::to_string(point.pulseError) + "%" +
+               (point.onDetect ? " ondetect" : "") + (point.showCancelled ? " showcancelled" : "") +
+               locText(point.loc) + "\n";
+    }
     for (const NameEntry& n : d.names) {
         if (n.slot.index() < d.slots.size() && n.path == d.slot(n.slot).name) continue;
         out += "alias " + quoted(n.path) + " -> %s" + std::to_string(n.slot.index()) + "\n";

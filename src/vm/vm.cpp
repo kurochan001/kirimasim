@@ -8702,7 +8702,8 @@ private:
                                  : kernel::StrengthConduction::On});
         }
         auto error = sched_.configureStrengthDrivers(nodes, origins, edges);
-        if (error == kernel::StrengthError::None && !d_.modulePaths.empty()) {
+        if (error == kernel::StrengthError::None &&
+            (!d_.modulePaths.empty() || !d_.loadPoints.empty())) {
             std::vector<kernel::ModulePathSpec> paths;
             paths.reserve(d_.modulePaths.size());
             // A terminal as written: its declaration and the bits it names.
@@ -8744,8 +8745,37 @@ private:
                     paths.push_back(spec);
                 }
             }
+            // P6 M6 step 4: a row for each load point after the paths, from
+            // the bit of its net that its relay reads, with no delay.
+            const auto firstLoad = static_cast<std::uint32_t>(paths.size());
+            for (const auto& point : d_.loadPoints) {
+                const auto& bit = d_.interconnectNets[point.net].bit;
+                kernel::ModulePathDelays none{};
+                none.fill(0);
+                kernel::ModulePathSpec spec{{kernelSlot(bit.slot), bit.firstElem, bit.lsb, 1},
+                                            point.origin.index(),
+                                            kernel::ModulePathEdge::Any,
+                                            none};
+                spec.pulseReject = point.pulseReject;
+                spec.pulseError = point.pulseError;
+                spec.onDetect = point.onDetect;
+                spec.showCancelled = point.showCancelled;
+                paths.push_back(spec);
+            }
             error = sched_.configureModulePaths(
                 paths, {&evalModulePath, this, static_cast<std::uint32_t>(d_.subroutines.size())});
+            if (error == kernel::StrengthError::None && !d_.loadPoints.empty()) {
+                std::vector<kernel::LoadPointSpec> points;
+                points.reserve(d_.loadPoints.size());
+                for (std::uint32_t i = 0; i < d_.loadPoints.size(); ++i) {
+                    const auto parent = d_.loadPoints[i].parent;
+                    points.push_back({firstLoad + i, parent == sir::kNoLoadPoint
+                                                         ? kernel::kNoParentLoadPoint
+                                                         : parent});
+                }
+                if (!sched_.configureLoadPoints(points))
+                    error = kernel::StrengthError::InvalidTarget;
+            }
         }
         if (error == kernel::StrengthError::None && !d_.netDelays.empty()) {
             // One kernel row per bit: the relay's origins follow one another.

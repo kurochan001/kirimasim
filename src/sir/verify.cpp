@@ -303,6 +303,8 @@ public:
         errors_.insert(errors_.end(), checkErrors.begin(), checkErrors.end());
         const auto gateErrors = verifyGateDelays(d_);
         errors_.insert(errors_.end(), gateErrors.begin(), gateErrors.end());
+        const auto loadErrors = verifyLoadPoints(d_);
+        errors_.insert(errors_.end(), loadErrors.begin(), loadErrors.end());
         checkNames();
         checkConstants();
         for (const auto& pattern : d_.patterns)

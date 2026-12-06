@@ -90,6 +90,16 @@ struct GateDelaySpec {
     SlotId table{0};
     bool delayed = false;
 };
+/// P6 M6 step 4 (SIR's load-point rows, 32.4.4): a load point is the module
+/// path row given at `path` to configureModulePaths, the only row of its
+/// origin, which publishes at once until the load point is written;
+/// `parent` is an earlier load point whose delays it takes until it is
+/// written itself.
+inline constexpr std::uint32_t kNoParentLoadPoint = UINT32_MAX;
+struct LoadPointSpec {
+    std::uint32_t path = 0;
+    std::uint32_t parent = kNoParentLoadPoint;
+};
 /// Table 28-9: a transition to 1 takes the rise delay, to 0 the fall delay,
 /// to z the turn-off delay and to x the smallest. Logic encoding is 0,1,Z=2,
 /// X=3; equal logic values (a change of strength alone) take none.

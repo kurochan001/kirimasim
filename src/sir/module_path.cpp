@@ -109,6 +109,74 @@ std::vector<VerifyError> verifyGateDelays(const Design& d) {
     return errors;
 }
 
+std::vector<VerifyError> verifyLoadPoints(const Design& d) {
+    std::vector<VerifyError> errors;
+    const auto bit = [&](const SlotRange& r) {
+        if (!validSlotRange(d, r) || r.width != 1) return false;
+        const auto& slot = d.slot(r.slot);
+        return slot.dims.empty() && slot.viewOf == kNone && isIntegral(slot.type) &&
+               isFourState(slot.type) && r.lsb < slot.type.width && r.firstElem == 0;
+    };
+    for (std::size_t i = 0; i < d.interconnectNets.size(); ++i) {
+        const auto& net = d.interconnectNets[i];
+        const auto bad = [&](const std::string& message) {
+            errors.push_back({"interconnect-net !c" + std::to_string(i), message, {}});
+        };
+        if (!bit(net.bit)) bad("interconnect-net needs one bit of a four-state net");
+        for (const auto& name : net.names)
+            if (name.instance.index() >= d.instances.size() || name.name.empty() ||
+                name.direction > TerminalDirection::InOut)
+                bad("interconnect-net has a name that is not of an instance");
+    }
+    std::set<StrengthOriginId> origins;
+    std::set<std::pair<SlotId, std::uint32_t>> loads;
+    for (std::size_t i = 0; i < d.loadPoints.size(); ++i) {
+        const auto& point = d.loadPoints[i];
+        const auto bad = [&](const std::string& message) {
+            errors.push_back({"load-point !l" + std::to_string(i), message, point.loc});
+        };
+        if (point.loc.line == 0 || point.loc.file >= d.sources.size())
+            bad("invalid source location");
+        if (point.instance.index() >= d.instances.size() || point.port.empty()) {
+            bad("load-point needs an instance and a port");
+            continue;
+        }
+        if (!bit(point.load) || (d.slot(point.load.slot).kind != SlotKind::Wire &&
+                                 d.slot(point.load.slot).kind != SlotKind::Tri)) {
+            bad("load-point needs one bit of a wire or tri net");
+            continue;
+        }
+        if (!loads.insert({point.load.slot, point.load.lsb}).second)
+            bad("bit with two load-point rows");
+        if (point.net >= d.interconnectNets.size()) {
+            bad("load-point needs its interconnect-net");
+            continue;
+        }
+        const auto& net = d.interconnectNets[point.net];
+        if (net.bit.slot == point.load.slot) bad("load-point reads its own net");
+        if (std::ranges::none_of(net.names, [&](const InterconnectName& name) {
+                return name.instance == point.instance && name.name == point.port &&
+                       name.index == point.index && name.direction == TerminalDirection::Input;
+            }))
+            bad("load-point's port is not a name of its interconnect-net");
+        if (point.relay.index() >= d.processes.size() ||
+            d.processes[point.relay.index()].kind != ProcessKind::Cont) {
+            bad("load-point relay is not a continuous process");
+            continue;
+        }
+        if (point.origin.index() >= d.strengthOrigins.size() ||
+            d.strengthOrigins[point.origin.index()].owner != point.relay ||
+            !origins.insert(point.origin).second)
+            bad("load-point origin is not one of its relay's own");
+        if (point.parent != kNoLoadPoint &&
+            (point.parent >= i || d.loadPoints[point.parent].net != point.net))
+            bad("load-point parent does not come before it on its net");
+        if (point.pulseError < point.pulseReject || point.pulseError > 100)
+            bad("load-point pulse limits are not percentages with error at least reject");
+    }
+    return errors;
+}
+
 std::vector<VerifyError> verifyNetDelays(const Design& d) {
     std::vector<VerifyError> errors;
     std::set<SlotId> seen;

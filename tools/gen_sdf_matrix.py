@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 The kirimasim Authors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""Matrices of SDF back-annotation (P6 M6, step 1 and the first part of step 2).
+"""Matrices of SDF back-annotation (P6 M6, steps 1 to 4).
 
-Approved 2026-12-06: docs/notes/p6-sdf-proposal.md sections 2 to 7, 9 and
-10, SYSTEM_TASKS.md 16, UNSPECIFIED_BEHAVIOR.md O17. Step 1 of section 14:
+Approved 2026-12-06: docs/notes/p6-sdf-proposal.md sections 2 to 11,
+SYSTEM_TASKS.md 16, UNSPECIFIED_BEHAVIOR.md O17. Step 1 of section 14:
 the reader, the arguments of $sdf_annotate, scopes and cells, IOPATH, COND,
 CONDELSE, PATHPULSE and PATHPULSEPERCENT, ABSOLUTE and INCREMENT, selection
 and scaling, warnings and the log file. Step 2: TIMINGCHECK, also for checks
-whose delayed signals O14 solved, which the kernel solves again.
+whose delayed signals O14 solved, which the kernel solves again. Step 3:
+DEVICE on paths and gates, and gate cells. Step 4: PORT, NETDELAY and
+INTERCONNECT on load points (section 8).
 
 The axes:
 - VALUES: the delay values of one IOPATH, by count (1, 2, 3, 4, 6, 7, 12),
@@ -29,7 +31,14 @@ The axes:
 - CHECKS: each SDF check against the tasks of Table 32-2, ports by role,
   edges, COND, SCOND and CCOND, bits, values and the warnings of section 7,
   and runs whose violations the annotated limits decide, compared with
-  tools/timing_check_reference.py with the annotation as a write.
+  tools/timing_check_reference.py with the annotation as a write;
+- DEVICE: gates of each kind, by gate cell, by port and through instances,
+  Table 28-9, and runs of annotated gates and of gates no file annotates;
+- LOADS: values and limits of load points, INCREMENT, NETDELAY by port, net
+  and bits, INTERCONNECT by its source, nested load points, vector ports,
+  connections, net kinds, forces, the load's precision, ports that are no
+  load points and the error of several sources, as waveforms under $monitor
+  compared with tools/module_path_reference.py.
 
 The expected log lines and warnings come from tools/sdf_reference.py, never
 from simulator output. tests/cli/run_sdf_tests.py runs the cases on both
@@ -1294,6 +1303,444 @@ def plain_runs():
                'log': None, 'expected_log': None}
 
 
+# Load points (step 4; the proposal's section 8, IEEE 1800-2023 32.4.4):
+# in a design that calls $sdf_annotate, each bit of an input port between
+# nets with no driver inside is a load point, whose delays PORT, NETDELAY
+# and INTERCONNECT write as a path row's. The axes: the item and its
+# values; the selection (a port, its bits, a net, a source on the net or
+# not); the hierarchy (inheritance, the order of writes, INCREMENT on an
+# inherited delay); the bits of vector ports by their declared ranges; the
+# connection's spelling; generate blocks; the kind of the net outside; force
+# outside and inside; ports that are no load point; the time unit of the
+# load's module. Each run prints with $monitor, which shows each time step's
+# final values once, so changes at one time come in no order of their own;
+# the expected lines come from sdf_reference.apply_loads and
+# module_path_reference.run, the forces laid over them by hand.
+LD = 'module ld(input a);\nendmodule\n'
+LN = 'module ln(input a);\n  ld c(a);\nendmodule\n'
+L3 = 'module l3(input a);\n  ln k(a);\nendmodule\n'
+DR = "module dr(input r, input e, output y);\n  assign y = e ? r : 1'bz;\nendmodule\n"
+WAVE = [(10, '1'), (20, '0'), (30, 'z'), (40, '1'), (50, 'z'), (60, '0'), (70, 'x'), (80, '1'),
+        (90, '0')]
+PULSES = [(10, '1'), (30, '0'), (31, '1'), (50, '0'), (53, '1'), (70, '0'), (75, '1'), (90, '0')]
+VECTOR_WAVE = [(10, '1111'), (20, '0101'), (30, '0000'), (40, '1010'), (50, 'xxxx'),
+               (60, '0110')]
+
+
+def load_item(kind, port, *values, source=None, increment=False):
+    """A PORT, NETDELAY or INTERCONNECT item as data and as text."""
+    text = f'{kind} ' + (f'{source} ' if source else '') + port
+    return {'kind': kind, 'values': list(values), 'increment': increment,
+            'body': f'({text} ' + ' '.join(v['text'] for v in values) + ')', 'text': text}
+
+
+class Root:
+    """A net outside the load points, its kind and its values: from the
+    registers <name>_r and <name>_e, z when the enable is 0."""
+
+    def __init__(self, name, wave, width=1, kind='wire', initial=None, driver=None,
+                 module='dr'):
+        self.name, self.wave, self.width, self.kind = name, wave, width, kind
+        # An instance of `module` (dr, or one around it) that drives it, in
+        # place of an assign.
+        self.driver, self.module = driver, module
+        self.initial = initial or '0' * width
+        self.forces = []  # (start, end, value): force <name> = value
+
+    def declaration(self):
+        w = self.width
+        vector = f'[{w - 1}:0] ' if w > 1 else ''
+        return (f"  reg {vector}{self.name}_r = {w}'b{self.initial};\n  reg {self.name}_e = 1;\n"
+                f'  {self.kind} {vector}{self.name};\n' +
+                (f'  {self.module} {self.driver}({self.name}_r, {self.name}_e, {self.name});\n'
+                 if self.driver else
+                 f"  assign {self.name} = {self.name}_e ? {self.name}_r : {w}'b{'z' * w};\n"))
+
+    def script(self):
+        """The statements, at the wave's times."""
+        events = [(t, f"{self.name}_e = 0;") if set(v) == {'z'} else
+                  (t, f"{self.name}_r = {self.width}'b{v}; {self.name}_e = 1;")
+                  for t, v in self.wave]
+        for start, end, v in self.forces:
+            events += [(start, f"force {self.name} = {self.width}'b{v};"),
+                       (end, f'release {self.name};')]
+        return events
+
+    def bit(self, k):
+        """The resolved values of bit k from the least significant, as
+        [(time, value)] from time 0, the forces laid over them."""
+        held = self.initial[-1 - k]
+        out = [(0, held)]
+        for t, v in self.wave:
+            v = v[-1 - k]
+            if v == 'z':
+                v = {'tri1': '1', 'tri0': '0', 'trireg': out[-1][1]}.get(self.kind, 'z')
+            out.append((t, v))
+        for start, end, v in self.forces:
+            out = overlay(out, start, end, v[-1 - k])
+        return out
+
+
+def value_at(wave, t):
+    v = wave[0][1]
+    for time, x in wave:
+        if time <= t:
+            v = x
+    return v
+
+
+def overlay(wave, start, end, v):
+    """A wave with the value v from start until end (a force)."""
+    times = sorted({t for t, _ in wave} | {start, end})
+    return [(t, v if start <= t < end else value_at(wave, t)) for t in times]
+
+
+def delayed(root_bit, snaps):
+    """The values at a load point of a root's bit: snaps are (time, Load
+    state) of each call that changes its values."""
+    zero = {'source': 's', 'edge': 'any', 'delays': {t: 0 for t in reference.ORDER}}
+    writes = [(time, 0, {'source': 's', 'edge': 'any', 'delays': delays, 'pulse': pulse})
+              for time, delays, pulse in snaps]
+    return paths_reference.run({'s': root_bit[0][1]}, [(t, 's', v) for t, v in root_bit[1:]],
+                               lambda v: v['s'], [zero], writes=writes)
+
+
+def monitor_lines(signals):
+    """The lines of $monitor("%0t %b ...") over signals, each a list of
+    waves from its most significant bit."""
+    times = sorted({t for bits in signals for wave in bits for t, _ in wave})
+    lines, last = [], None
+    for t in times:
+        values = ' '.join(''.join(value_at(w, t) for w in bits) for bits in signals)
+        if values != last:
+            lines.append(f'{t} {values}')
+            last = values
+    return lines
+
+
+def load_run(name, modules, instances, roots, calls, loads, monitored, *,
+             timescale='`timescale 1ns/1ns\n', args=(), error=None, force_inside=()):
+    """One run. Times are in the top's unit, which is its precision.
+    calls: (time, [(celltype, instance, [(block, [(item, what)])])]): each
+    call's file; `what` is the list of Loads the item writes, in the
+    design's order, a warning, or (warning, Loads) for an item that warns
+    and writes. loads: every Load of the design, in the design's order.
+    monitored: (expression, [bits from the most significant]), each bit
+    ('root', Root, k) or ('load', Load, Root, k). error: (item, text) of an
+    item that ends the run (exit 2) before anything is annotated.
+    force_inside: (start, end, expression, value) of a force on a load's net
+    inside, laid over that expression's values."""
+    snaps = {id(load): [] for load in loads}
+    files, log, stderr = {}, [], []
+    options = reference.Options()
+    for c, (time, cells) in enumerate(calls):
+        sdf = Sdf('t.sdf' if c == 0 else f't{c}.sdf', timescale='1ns')
+        before = {id(load): (dict(load.delays), dict(load.limits)) for load in loads}
+        lines = []
+        for celltype, instance, blocks in cells:
+            _, placed = sdf.cell(celltype, instance,
+                                 [(block, [item for item, _ in items]) for block, items in blocks])
+            whats = [what for _, items in blocks for _, what in items]
+            for (at, item), what in zip(placed, whats):
+                prefix = f'{sdf.name}:{at[0]}:{at[1]}: '
+                if error is not None:
+                    if item is error[0]:
+                        stderr.append(f'{prefix}error: {error[1]} [top @ {time}ns]')
+                    continue
+                warned, written = [], []
+                if isinstance(what, str):
+                    warned = [what]
+                else:
+                    if isinstance(what, tuple):
+                        warned, what = [what[0]], what[1]
+                    written, more = reference.apply_loads(loads, what, item, options, -9)
+                    warned += more
+                for text in warned:
+                    lines.append(prefix + 'warning: ' + text)
+                    stderr.append(f'{prefix}warning: {text} [top @ {time}ns]')
+                lines += [prefix + line for line in written]
+        for load in loads:
+            if (load.delays, load.limits) != before[id(load)]:
+                snaps[id(load)].append((time, dict(load.delays), load.pulse()))
+        files[sdf.name] = sdf.text()
+        if c == 0:
+            log = lines
+    signals = []
+    for expression, bits in monitored:
+        waves = []
+        for bit in bits:
+            wave = bit[1].bit(bit[2]) if bit[0] == 'root' else \
+                delayed(bit[2].bit(bit[3]), snaps[id(bit[1])])
+            for start, end, target, v in force_inside:
+                if target == expression:
+                    wave = overlay(wave, start, end, v)
+            waves.append(wave)
+        signals.append(waves)
+    expected = monitor_lines(signals)
+    if error is not None:
+        expected = [line for line in expected if int(line.split()[0]) < calls[0][0]]
+    source = timescale + modules + 'module top;\n'
+    source += ''.join(root.declaration() for root in roots)
+    source += ''.join(f'  {line}\n' for line in instances)
+    fmt = ' '.join(['%0t'] + ['%b'] * len(monitored))
+    source += (f'  initial $monitor("{fmt}", $time, ' + ', '.join(e for e, _ in monitored) +
+               ');\n  initial begin\n')
+    at = 0
+    for c, (time, _) in enumerate(calls):
+        call = '$sdf_annotate("t.sdf", , , "out.log")' if c == 0 else \
+            f'$sdf_annotate("t{c}.sdf")'
+        source += f'    #{time - at} {call};\n'
+        at = time
+    source += '  end\n  initial begin\n'
+    events = [e for root in roots for e in root.script()]
+    events += [(start, f"force {e} = 1'b{v};") for start, _, e, v in force_inside]
+    events += [(end, f'release {e};') for _, end, e, _ in force_inside]
+    at = 0
+    for time, statement in sorted(events, key=lambda e: e[0]):
+        source += f'    #{time - at} {statement}\n'
+        at = time
+    source += '  end\nendmodule\n'
+    return {'name': 'load_' + name, 'source': source, 'sdf': files, 'args': list(args),
+            'expected_exit': 0 if error is None else 2, 'expected_stdout': expected,
+            'expected_stderr': stderr, 'log': None if error is not None else 'out.log',
+            'expected_log': None if error is not None else log}
+
+
+def load_runs():
+    d = delval
+    Load = reference.Load
+    ns = -9
+
+    def port(*values, increment=False):
+        return load_item('PORT', 'a', *values, increment=increment)
+
+    def single(name, items, wave=WAVE, args=(), percent=(100, 100)):
+        n = Root('n', wave)
+        u = Load('top.u.a', ns, ns, percent=percent)
+        return load_run(name, LD, ['ld u(n);'], [n],
+                        [(1, [('ld', 'u', [(block, [(item, [u])]) for block, item in items])])],
+                        [u], [('n', [('root', n, 0)]), ('u.a', [('load', u, n, 0)])], args=args)
+
+    # The values of one item, by count, empty, with limits (section 5).
+    for name, values in [('one', [d('3')]), ('two', [d('3'), d('5')]),
+                         ('three', [d('3'), d('5'), d('7')]),
+                         ('six', [d(str(k)) for k in range(1, 7)]),
+                         ('twelve', [d(str(k)) for k in range(1, 13)]),
+                         ('empty', [d(None), d('5')])]:
+        yield single('values_' + name, [('ABSOLUTE', port(*values))])
+    yield single('limits', [('ABSOLUTE', port(d('6', '2', '4')))], wave=PULSES)
+    yield single('percent', [('ABSOLUTE', port(d('6')))], wave=PULSES,
+                 args=['--pulse-reject=25', '--pulse-error=75'], percent=(25, 75))
+    yield single('increment', [('ABSOLUTE', port(d('3'), d('4'))),
+                               ('INCREMENT', port(d('2'), increment=True))])
+    # INCREMENT later in the run: a change already scheduled keeps its time.
+    n = Root('n', [(10, '1'), (20, '0'), (34, '1'), (50, '0')])
+    u = Load('top.u.a', ns, ns)
+    yield load_run('increment_later', LD, ['ld u(n);'], [n],
+                   [(1, [('ld', 'u', [('ABSOLUTE', [(port(d('3'), d('4')), [u])])])]),
+                    (35, [('ld', 'u', [('INCREMENT', [(port(d('2'), increment=True), [u])])])])],
+                   [u], [('n', [('root', n, 0)]), ('u.a', [('load', u, n, 0)])])
+
+    # The selection: NETDELAY by port and by net, INTERCONNECT from a source
+    # on the net, off it, not found, and from an enclosing load port.
+    n = Root('n', WAVE)
+    u = Load('top.u.a', ns, ns)
+    yield load_run('netdelay_port', LD, ['ld u(n);'], [n],
+                   [(1, [('ld', 'u', [('ABSOLUTE', [(load_item('NETDELAY', 'a', d('3')), [u])])])])],
+                   [u], [('n', [('root', n, 0)]), ('u.a', [('load', u, n, 0)])])
+    n = Root('n', WAVE)
+    u, wa = Load('top.u.a', ns, ns), Load('top.w.a', ns, ns)
+    wca = Load('top.w.c.a', ns, ns, parent=wa)
+    yield load_run('netdelay_net', LD + LN, ['ld u(n);', 'ln w(n);'], [n],
+                   [(1, [('top', '', [('ABSOLUTE', [(load_item('NETDELAY', 'n', d('3'), d('4')),
+                                                     [u, wa, wca])])])])],
+                   [u, wa, wca], [('n', [('root', n, 0)]), ('u.a', [('load', u, n, 0)]),
+                                  ('w.a', [('load', wa, n, 0)]), ('w.c.a', [('load', wca, n, 0)])])
+    for name, source, warned in [('on_net', 'd.y', False), ('off_net', 'd.r', True),
+                                 ('not_found', 'x.y', True)]:
+        n = Root('n', WAVE, driver='d')
+        u = Load('top.u.a', ns, ns)
+        item = load_item('INTERCONNECT', 'u.a', d('3'), d('4'), source=source)
+        what = (reference.source_off_net(item), [u]) if warned else [u]
+        yield load_run('interconnect_' + name, DR + LD, ['ld u(n);'], [n],
+                       [(1, [('top', '', [('ABSOLUTE', [(item, what)])])])],
+                       [u], [('n', [('root', n, 0)]), ('u.a', [('load', u, n, 0)])])
+    n = Root('n', WAVE, driver='d')
+    wa = Load('top.w.a', ns, ns)
+    wca = Load('top.w.c.a', ns, ns, parent=wa)
+    yield load_run('interconnect_enclosing', DR + LD + LN, ['ln w(n);'], [n],
+                   [(1, [('top', '', [('ABSOLUTE', [
+                       (load_item('INTERCONNECT', 'w.c.a', d('2'), source='w.a'), [wca]),
+                       (load_item('INTERCONNECT', 'w.a', d('5'), source='d.y'), [wa])])])])],
+                   [wa, wca], [('n', [('root', n, 0)]), ('w.a', [('load', wa, n, 0)]),
+                               ('w.c.a', [('load', wca, n, 0)])])
+    # A source port with another inside it is one source (32.4.4): either
+    # names the net's source.
+    n = Root('n', WAVE, driver='d', module='dw')
+    u = Load('top.u.a', ns, ns)
+    yield load_run('interconnect_nested_source',
+                   DR + 'module dw(input r, input e, output y);\n  dr i(r, e, y);\nendmodule\n' + LD,
+                   ['ld u(n);'], [n],
+                   [(1, [('top', '', [('ABSOLUTE', [
+                       (load_item('INTERCONNECT', 'u.a', d('2'), source='d.i.y'), [u]),
+                       (load_item('INTERCONNECT', 'u.a', d('3'), d('4'), source='d.y'), [u])])])])],
+                   [u], [('n', [('root', n, 0)]), ('u.a', [('load', u, n, 0)])])
+    # A net with two sources: INTERCONNECT on it is step 5's, an error
+    # before anything is annotated.
+    n = Root('n', WAVE, driver='d1')
+    u = Load('top.u.a', ns, ns)
+    item = load_item('INTERCONNECT', 'u.a', d('3'), source='d1.y')
+    yield load_run('interconnect_sources', DR + LD, ["dr d2(1'b0, 1'b0, n);", 'ld u(n);'], [n],
+                   [(1, [('top', '', [('ABSOLUTE', [(load_item('PORT', 'u.a', d('1')), [u]),
+                                                    (item, [u])])])])],
+                   [u], [('n', [('root', n, 0)]), ('u.a', [('load', u, n, 0)])],
+                   error=(item, 'unsupported: SDF INTERCONNECT on a net with several sources '
+                                '(not implemented yet)'))
+
+    # The hierarchy: a load point inside another inherits its delays until
+    # written itself, and its own count from the net's sources (32.4.4).
+    def nested(name, cells):
+        n = Root('n', WAVE)
+        wa = Load('top.w.a', ns, ns)
+        wca = Load('top.w.c.a', ns, ns, parent=wa)
+        points = {'wa': wa, 'wca': wca}
+        made = [(celltype, instance, [(block, [(item, [points[p] for p in which])])
+                                      for block, item, which in blocks])
+                for celltype, instance, blocks in cells]
+        return load_run('nested_' + name, LD + LN, ['ln w(n);'], [n], [(1, made)], [wa, wca],
+                        [('n', [('root', n, 0)]), ('w.a', [('load', wa, n, 0)]),
+                         ('w.c.a', [('load', wca, n, 0)])])
+    outer = ('ln', 'w', [('ABSOLUTE', port(d('4'), d('6')), ['wa'])])
+    yield nested('inherit', [outer])
+    yield nested('own_after', [outer, ('ld', 'w.c', [('ABSOLUTE', port(d('1')), ['wca'])])])
+    yield nested('own_before', [('ld', 'w.c', [('ABSOLUTE', port(d('1')), ['wca'])]), outer])
+    yield nested('increment_inherited',
+                 [outer, ('ld', 'w.c', [('INCREMENT', port(d('1'), increment=True), ['wca'])])])
+    n = Root('n', WAVE)
+    ta = Load('top.t.a', ns, ns)
+    tka = Load('top.t.k.a', ns, ns, parent=ta)
+    tkca = Load('top.t.k.c.a', ns, ns, parent=tka)
+    yield load_run('nested_three', LD + LN + L3, ['l3 t(n);'], [n],
+                   [(1, [('top', '', [('ABSOLUTE',
+                                       [(load_item('PORT', 't.k.a', d('2'), d('3')), [tka])])])])],
+                   [ta, tka, tkca],
+                   [('n', [('root', n, 0)]), ('t.a', [('load', ta, n, 0)]),
+                    ('t.k.a', [('load', tka, n, 0)]), ('t.k.c.a', [('load', tkca, n, 0)])])
+
+    # The bits of vector ports, by their declared indices.
+    for name, decl, indices, items in [
+            ('descending', '[3:0]', [3, 2, 1, 0], [('v[1]', [1], d('1')), ('v[3:2]', [2, 3], d('3'))]),
+            ('ascending', '[0:3]', [0, 1, 2, 3], [('v[1]', [1], d('1')), ('v[2:3]', [3, 2], d('3'))]),
+            ('offset', '[7:4]', [7, 6, 5, 4], [('v', [4, 5, 6, 7], d('2')), ('v[5]', [5], d('5'))])]:
+        m = Root('m', VECTOR_WAVE, width=4)
+        bits = {i: Load(f'top.u.v[{i}]', ns, ns) for i in indices}
+        # The design's order: from the least significant bit.
+        order = [bits[i] for i in reversed(indices)]
+        what = [(load_item('PORT', text, value), [bits[i] for i in which])
+                for text, which, value in items]
+        yield load_run('vector_' + name, f'module lv(input {decl} v);\nendmodule\n', ['lv u(m);'],
+                       [m], [(1, [('lv', 'u', [('ABSOLUTE', what)])])], order,
+                       [('m', [('root', m, 3 - k) for k in range(4)]),
+                        ('u.v', [('load', bits[i], m, 3 - k) for k, i in enumerate(indices)])])
+
+    # NETDELAY on bits of a vector net names the load points of those bits.
+    m = Root('m', VECTOR_WAVE, width=4)
+    bits = {i: Load(f'top.u.v[{i}]', ns, ns) for i in (3, 2, 1, 0)}
+    yield load_run('netdelay_bits', 'module lv(input [3:0] v);\nendmodule\n', ['lv u(m);'], [m],
+                   [(1, [('top', '', [('ABSOLUTE', [(load_item('NETDELAY', 'm[2:1]', d('4')),
+                                                     [bits[1], bits[2]])])])])],
+                   [bits[i] for i in (0, 1, 2, 3)],
+                   [('m', [('root', m, 3 - k) for k in range(4)]),
+                    ('u.v', [('load', bits[i], m, 3 - k) for k, i in enumerate((3, 2, 1, 0))])])
+
+    # A path from the load port inside: the relay drives the port's net, not
+    # the path's view of it.
+    n = Root('n', WAVE)
+    u = Load('top.u.a', ns, ns)
+    yield load_run('path_inside',
+                   'module lp(input a, output y);\n  assign y = a;\n'
+                   '  specify\n    (a => y) = 1;\n  endspecify\nendmodule\n',
+                   ['wire o;', 'lp u(n, o);'], [n],
+                   [(1, [('lp', 'u', [('ABSOLUTE', [(port(d('3')), [u])])])])],
+                   [u], [('n', [('root', n, 0)]), ('u.a', [('load', u, n, 0)])])
+
+    # The spellings of a connection, and an instance in a generate block.
+    a = Root('a', WAVE)
+    points = [Load(f'top.u{k}.a', ns, ns) for k in range(1, 5)]
+    yield load_run('connections', LD, ['ld u1(a);', 'ld u2(.a(a));', 'ld u3(.a);', 'ld u4(.*);'],
+                   [a], [(1, [('ld', f'u{k + 1}', [('ABSOLUTE', [(port(d(str(k + 1))), [p])])])
+                              for k, p in enumerate(points)])], points,
+                   [('a', [('root', a, 0)])] +
+                   [(f'u{k}.a', [('load', p, a, 0)]) for k, p in enumerate(points, 1)])
+    n = Root('n', WAVE)
+    g0, g1 = Load('top.g[0].u.a', ns, ns), Load('top.g[1].u.a', ns, ns)
+    yield load_run('generate', LD,
+                   ['for (genvar i = 0; i < 2; i++) begin : g\n    ld u(n);\n  end'], [n],
+                   [(1, [('ld', r'g\[1\].u', [('ABSOLUTE', [(port(d('3')), [g1])])])])],
+                   [g0, g1], [('n', [('root', n, 0)]), ('g[0].u.a', [('load', g0, n, 0)]),
+                              ('g[1].u.a', [('load', g1, n, 0)])])
+
+    # The kind of the net outside: its resolved value, z pulled or charged.
+    for kind in ('tri', 'tri1', 'trireg'):
+        n = Root('n', WAVE, kind=kind)
+        u = Load('top.u.a', ns, ns)
+        yield load_run('net_' + kind, LD, ['ld u(n);'], [n],
+                       [(1, [('ld', 'u', [('ABSOLUTE', [(port(d('3'), d('5'), d('7')), [u])])])])],
+                       [u], [('n', [('root', n, 0)]), ('u.a', [('load', u, n, 0)])])
+
+    # A force outside reaches the load after its delay; one inside stays
+    # inside, and after its release the load shows its own value again.
+    n = Root('n', [(10, '1'), (20, '0'), (30, '1'), (80, '0')])
+    n.forces = [(42, 52, '0')]
+    u1, u2 = Load('top.u1.a', ns, ns), Load('top.u2.a', ns, ns)
+    yield load_run('force', LD, ['ld u1(n);', 'ld u2(n);'], [n],
+                   [(1, [('ld', 'u2', [('ABSOLUTE', [(port(d('4'), d('5')), [u2])])])])],
+                   [u1, u2], [('n', [('root', n, 0)]), ('u1.a', [('load', u1, n, 0)]),
+                              ('u2.a', [('load', u2, n, 0)])],
+                   force_inside=[(62, 72, 'u1.a', '0'), (64, 74, 'u2.a', '0')])
+
+    # The time unit of the load's module rounds the values, the item's cell
+    # being the load's or another (section 4).
+    n = Root('n', [(10000, '1'), (20000, '0'), (30000, '1')])
+    u = Load('top.u.a', -10, -12)
+    w = Load('top.w.a', -10, -12)
+    yield load_run('precision', LD + '`timescale 1ps/1ps\n', ['ld u(n);', 'ld w(n);'], [n],
+                   [(1000, [('ld', 'u', [('ABSOLUTE', [(port(d('2.25')), [u])])]),
+                            ('top', '', [('ABSOLUTE', [(load_item('PORT', 'w.a', d('1.04')),
+                                                        [w])])])])],
+                   [u, w], [('n', [('root', n, 0)]), ('u.a', [('load', u, n, 0)]),
+                            ('w.a', [('load', w, n, 0)])],
+                   timescale='`timescale 1ns/100ps\n')
+
+    # Ports that are no load point: an output, an inout, a variable or an
+    # expression outside, a driver inside, at any depth, a uwire, a net with
+    # a delay of its own, a tri0 inside (section 8).
+    modules = (LD + 'module ko(input a, output y);\n  assign y = a;\nendmodule\n'
+               'module ki(inout a);\nendmodule\n'
+               "module kd(input a);\n  assign a = 1'bz;\nendmodule\n"
+               'module kn(a);\n  input a;\n  wire #2 a;\nendmodule\n'
+               'module k0(input tri0 a);\nendmodule\n'
+               'module kj(input a);\n  kd d(a);\nendmodule\n')
+    n = Root('n', WAVE)
+    cells = []
+    for celltype, instance, name in [('ko', 'k', 'y'), ('ki', 'i', 'a'), ('ld', 'v', 'a'),
+                                     ('ld', 'x', 'a'), ('kd', 'e', 'a'), ('ld', 'y', 'a'),
+                                     ('kn', 't', 'a'), ('k0', 'z', 'a'), ('kj', 'j', 'a')]:
+        item = load_item('PORT', name, d('3'))
+        cells.append((celltype, instance, [('ABSOLUTE', [(item, reference.no_load_point(
+            item, 'top.' + instance, name))])]))
+    yield load_run('no_load_point', modules,
+                   ['wire ky;', 'ko k(n, ky);', 'ki i(n);', 'ld v(n_r);', 'ld x(~n);', 'kd e(n);',
+                    'uwire nu;', 'assign nu = n;', 'ld y(nu);', 'kn t(n);',
+                    # tri0 inside makes its net tri0 (23.3.3.7): a net of its own.
+                    'wire n0;', 'assign n0 = n;', 'k0 z(n0);',
+                    # A driver inside a port inside drives the net outside it.
+                    'kj j(n);'],
+                   [n], [(1, cells)], [], [('n', [('root', n, 0)])],
+                   # A driver inside coerces the port to inout (23.3.3.2).
+                   args=['-Wno-port-coercion'])
+
+
 def cases():
     yield from values()
     yield from members()
@@ -1308,6 +1755,7 @@ def cases():
     yield from devices()
     yield from device_runs()
     yield from plain_runs()
+    yield from load_runs()
 
 
 def main():

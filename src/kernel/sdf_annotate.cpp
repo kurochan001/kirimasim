@@ -115,13 +115,20 @@ public:
         for (std::size_t c = 0; c < f_.cells.size(); ++c) {
             const auto& cell = f_.cells[c];
             located[c] = locate(cell);
+            // INTERCONNECT on a net with several sources is step 5's.
             for (const auto& item : cell.items)
-                if (const auto* delay = std::get_if<Delay>(&item)) {
-                    if (delay->kind == DelayKind::Port || delay->kind == DelayKind::Interconnect ||
-                        delay->kind == DelayKind::NetDelay)
-                        return fail(delay->at, "unsupported: SDF " + kindName(delay->kind) +
-                                                   " (not implemented yet)");
-                }
+                if (const auto* delay = std::get_if<Delay>(&item);
+                    delay != nullptr && delay->kind == DelayKind::Interconnect)
+                    for (const auto target : located[c]) {
+                        if (target.gate) continue;
+                        const auto at = find(target.index, delay->to.path);
+                        if (!at) continue;
+                        for (const auto l : loadsAt(*at, delay->to))
+                            if (sources(d_.loads[l].net) > 1)
+                                return fail(delay->at,
+                                            "unsupported: SDF INTERCONNECT on a net with several "
+                                            "sources (not implemented yet)");
+                    }
             if (r_.error) return;
         }
         for (std::size_t c = 0; c < f_.cells.size(); ++c) {
@@ -177,6 +184,10 @@ private:
     std::map<std::string, std::vector<std::uint32_t>> below_;
     /// Each gate's name below its instance (P6 M6 step 3), as components.
     std::vector<std::vector<Component>> gateOwn_;
+    /// The load points of each instance (P6 M6 step 4), and whether each is
+    /// a bit of a vector port.
+    std::vector<std::vector<std::uint32_t>> loadsOf_;
+    std::vector<bool> vectorLoad_;
     /// A located cell: a module instance, or a gate.
     struct Located {
         std::uint32_t index = 0;
@@ -242,7 +253,9 @@ private:
         if (d.condition == PathCondition::Cond) s = "COND " + s;
         if (d.condition == PathCondition::CondElse) s = "CONDELSE " + s;
         if (!d.ports) return s;
-        if (d.kind == DelayKind::Device) return s + " " + portText(d.to, f_.divider);
+        if (d.kind == DelayKind::Device || d.kind == DelayKind::Port ||
+            d.kind == DelayKind::NetDelay)
+            return s + " " + portText(d.to, f_.divider);
         s += ' ';
         static constexpr const char* edges[] = {"",   "posedge", "negedge", "01", "10",
                                                 "0z", "z1",      "1z",      "z0"};
@@ -277,6 +290,16 @@ private:
         for (std::uint32_t i = 0; i < d_.instances.size(); ++i)
             if (const auto rel = relative(i, scope_); rel && !rel->empty())
                 below_[key(*rel)].push_back(i);
+        loadsOf_.resize(d_.instances.size());
+        vectorLoad_.assign(d_.loads.size(), false);
+        for (std::uint32_t l = 0; l < d_.loads.size(); ++l) {
+            const auto& load = d_.loads[l];
+            if (load.instance >= loadsOf_.size()) continue;
+            for (const auto other : loadsOf_[load.instance])
+                if (d_.loads[other].port == load.port) vectorLoad_[l] = vectorLoad_[other] = true;
+            vectorLoad_[l] = vectorLoad_[l] || load.index != 0;
+            loadsOf_[load.instance].push_back(l);
+        }
         gateOwn_.resize(d_.gates.size());
         for (std::size_t g = 0; g < d_.gates.size(); ++g) {
             const auto& gate = d_.gates[g];
@@ -516,9 +539,11 @@ private:
                " => " + bit(path.outputs[row.output], row.destination) + ")";
     }
     void logRow(Position at, std::uint32_t instance, const RowWrite& w) {
-        const auto& path = d_.paths[w.path];
-        std::string line = std::to_string(at.line) + ":" + std::to_string(at.column) + ": " +
-                           rowName(instance, path, *w.row) + ": delays =";
+        logValues(at, rowName(instance, d_.paths[w.path], *w.row), w);
+    }
+    void logValues(Position at, const std::string& name, const RowWrite& w) {
+        std::string line =
+            std::to_string(at.line) + ":" + std::to_string(at.column) + ": " + name + ": delays =";
         for (const auto& delay : w.delays)
             line += " " + std::to_string(delay.value_or(0));
         const auto limits = [&](const char* what, const std::array<std::uint64_t, 12>& v,
@@ -545,6 +570,11 @@ private:
         const auto& d = std::get<Delay>(item);
         if (d.kind == DelayKind::Device) {
             applyDevice(instance, d);
+            return;
+        }
+        if (d.kind == DelayKind::Port || d.kind == DelayKind::NetDelay ||
+            d.kind == DelayKind::Interconnect) {
+            applyInterconnect(instance, d);
             return;
         }
         std::uint32_t at = instance;
@@ -623,6 +653,136 @@ private:
                 return;
             }
             logRow(d.at, at, w);
+        }
+    }
+
+    // Interconnect delays (P6 M6 step 4; section 8, 32.4.4, Table 32-3).
+
+    /// The load points of a port of `instance`, by its name and bits.
+    std::vector<std::uint32_t> loadsAt(std::uint32_t instance, const Port& p) const {
+        std::vector<std::uint32_t> out;
+        if (instance >= loadsOf_.size()) return out;
+        for (const auto l : loadsOf_[instance])
+            if (d_.loads[l].port == p.name && within(p, d_.loads[l].index)) out.push_back(l);
+        return out;
+    }
+    /// The sources of a net (32.4.4): its output and inout ports, a port
+    /// that another of them lies inside standing for that one.
+    std::size_t sources(std::uint32_t net) const {
+        const auto& names = d_.nets[net].names;
+        const auto source = [](const DesignNetName& n) {
+            return n.kind == NetName::Output || n.kind == NetName::InOut;
+        };
+        const auto inside = [&](std::uint32_t inner, std::uint32_t outer) {
+            for (auto at = d_.instances[inner].parent; at < d_.instances.size();
+                 at = d_.instances[at].parent)
+                if (at == outer) return true;
+            return false;
+        };
+        std::size_t count = 0;
+        for (const auto& n : names)
+            if (source(n) && std::none_of(names.begin(), names.end(), [&](const auto& m) {
+                    return source(m) && inside(m.instance, n.instance);
+                }))
+                ++count;
+        return count;
+    }
+    /// The load points on the net that `p` names in `instance` (NETDELAY):
+    /// of every bit it names, and of the bits inside load points of it.
+    std::vector<std::uint32_t> netLoads(std::uint32_t instance, const Port& p) const {
+        std::vector<bool> on(d_.nets.size(), false);
+        for (std::uint32_t n = 0; n < d_.nets.size(); ++n)
+            for (const auto& name : d_.nets[n].names)
+                if (name.kind == NetName::Net && name.instance == instance && name.name == p.name &&
+                    within(p, name.index))
+                    on[n] = true;
+        std::vector<std::uint32_t> out;
+        for (std::uint32_t l = 0; l < d_.loads.size(); ++l)
+            if (on[d_.loads[l].net]) out.push_back(l);
+        return out;
+    }
+    std::string loadName(std::uint32_t l) const {
+        const auto& load = d_.loads[l];
+        return d_.instances[load.instance].name + "." + load.port +
+               (vectorLoad_[l] ? "[" + std::to_string(load.index) + "]" : "");
+    }
+    void applyInterconnect(std::uint32_t instance, const Delay& d) {
+        // The load, or NETDELAY's port or net, in the cell's instance or
+        // one below it (A.1.3).
+        const auto at = find(instance, d.to.path);
+        if (!at) {
+            warn(d.at, itemText(d) + ": no instance " + pathText(d.to.path) + " below " +
+                           d_.instances[instance].name + "; not annotated");
+            return;
+        }
+        auto loads = loadsAt(*at, d.to);
+        if (loads.empty() && d.kind == DelayKind::NetDelay) loads = netLoads(*at, d.to);
+        if (loads.empty()) {
+            Port own = d.to;
+            own.path.clear();
+            warn(d.at, itemText(d) + ": " + d_.instances[*at].name + " has no load point " +
+                           portText(own, f_.divider) +
+                           ": only an input port between nets with no driver inside is one "
+                           "(IEEE 1800-2023 32.4.4); not annotated");
+            return;
+        }
+        if (d.kind == DelayKind::Interconnect) {
+            // A source that is not found, or not on the load's net, leaves
+            // the delay a PORT delay (32.4.4); on a net with one source, the
+            // two are the same.
+            const auto source = find(instance, d.from.port.path);
+            const auto on = [&](std::uint32_t l) {
+                return source && std::any_of(d_.nets[d_.loads[l].net].names.begin(),
+                                             d_.nets[d_.loads[l].net].names.end(),
+                                             [&](const DesignNetName& n) {
+                                                 return n.instance == *source &&
+                                                        n.name == d.from.port.name &&
+                                                        within(d.from.port, n.index) &&
+                                                        !(n.instance == d_.loads[l].instance &&
+                                                          n.name == d_.loads[l].port);
+                                             });
+            };
+            if (!std::all_of(loads.begin(), loads.end(), on))
+                warn(d.at, itemText(d) + ": the source port is not found on the load's net; "
+                                         "annotated as a PORT delay (IEEE 1800-2023 32.4.4)");
+        }
+        writeLoads(d, loads);
+    }
+    /// The values of an item to load points, all or none (32.4.4: as a
+    /// path's twelve transitions and limits).
+    void writeLoads(const Delay& d, const std::vector<std::uint32_t>& loads) {
+        std::vector<std::pair<std::uint32_t, RowWrite>> writes;
+        writes.reserve(loads.size());
+        for (const auto l : loads) {
+            const auto order = s_.loadPointPath(l);
+            const auto* spec = order ? s_.modulePathAt(*order) : nullptr;
+            const auto limits = order ? s_.modulePathLimits(*order) : std::nullopt;
+            if (spec == nullptr || !limits) {
+                fail(d.at, "the load points of the design are not configured");
+                return;
+            }
+            RowWrite w;
+            w.order = *order;
+            w.delays = spec->delays;
+            w.limits = *limits;
+            const auto problem = delays(d, d_.loads[l].instance, w);
+            if (!problem.empty()) {
+                warn(d.at, itemText(d) + ": " + problem + "; not annotated");
+                return;
+            }
+            writes.emplace_back(l, w);
+        }
+        for (const auto& [l, w] : writes) {
+            const auto error = s_.writeLoadPoint(l, w.delays, w.limits);
+            if (error == StrengthError::ResourceLimit) {
+                fail(d.at, "out of memory");
+                return;
+            }
+            if (error != StrengthError::None) {
+                warn(d.at, itemText(d) + ": the load point refused the values; not annotated");
+                return;
+            }
+            logValues(d.at, loadName(l), w);
         }
     }
 

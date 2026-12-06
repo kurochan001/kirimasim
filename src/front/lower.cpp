@@ -1137,6 +1137,7 @@ void Lowerer::lower(const ast::RootSymbol& root) {
     finishModulePaths();
     finishDrives();
     finishGateDelays();
+    finishLoadPoints();
 }
 
 std::string Lowerer::sourceText(slang::SourceRange r) const {
@@ -1813,6 +1814,19 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
                 sameShape = sameShape && extent(a) == extent(b);
             }
             if (!sameShape) continue;
+            // P6 M6 step 4 (32.4.4, the SDF proposal's section 8): in a
+            // design that calls $sdf_annotate, the wire or tri net of an
+            // input port stays a net of its own, a load point, which a relay
+            // drives with the value outside and SDF may delay, unless a
+            // driver inside joins it to the net outside again
+            // (connectPartialNetPorts, makeLoadPoints).
+            if (sdfAnnotate_ && ps.direction == ast::ArgumentDirection::In && dims.empty() &&
+                actual.dims.empty() &&
+                (*innerKind == sir::SlotKind::Wire || *innerKind == sir::SlotKind::Tri) &&
+                design_.slot(root).kind != sir::SlotKind::Uwire) {
+                loadPorts_.insert(conn);
+                continue;
+            }
             // slang gives the warnings of table 23-1 (-Wnet-inconsistent).
             const auto outerKind = design_.slot(root).kind;
             design_.slot(root).kind = mergeNetKinds(*innerKind, outerKind);
@@ -2522,9 +2536,15 @@ void Lowerer::lowerPorts(const ast::InstanceSymbol& child) {
             (!sameIntegralType(innerType, *outer.type) || hasNetConversion(outer));
         if (betweenNets && !converting && design_.processes.size() > before) {
             netPorts_.insert(static_cast<sir::ProcessId>(before));
-            if (internal->as<ast::NetSymbol>().getDelay() == nullptr)
-                netPortCandidates_.push_back({sir::ProcessId{static_cast<std::uint32_t>(before)}, s,
-                                              outputPlace(ext), loc(sl)});
+            if (internal->as<ast::NetSymbol>().getDelay() == nullptr) {
+                NetPortCandidate candidate{sir::ProcessId{static_cast<std::uint32_t>(before)}, s,
+                                           outputPlace(ext), loc(sl)};
+                if (loadPorts_.contains(conn)) {
+                    candidate.load = &ps;
+                    candidate.instance = instanceIds_.at(&child);
+                }
+                netPortCandidates_.push_back(candidate);
+            }
         }
     }
 }

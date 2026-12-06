@@ -1635,9 +1635,35 @@ private:
         /// An inout port declared by a port expression (23.2.2.1): its bits,
         /// in place of the whole slot `inner`.
         const ast::Expression* innerExpr = nullptr;
+        /// P6 M6 step 4: an input port that mergePorts left to be a load
+        /// point, of `instance`.
+        const ast::PortSymbol* load = nullptr;
+        sir::InstanceId instance{0};
     };
     std::vector<NetPortCandidate> netPortCandidates_;
+    /// P6 M6 step 4 (32.4.4): the input ports that mergePorts leaves to be
+    /// load points, and the load points made of them, which
+    /// finishLoadPoints completes.
+    std::set<const ast::PortConnection*> loadPorts_;
+    struct LoadPortBits {
+        const NetPortCandidate* port;
+        /// (inner bit, outer bit), from the least significant bit.
+        std::vector<std::pair<sir::SlotRange, sir::SlotRange>> pairs;
+        bool joined = false;
+    };
+    struct PendingLoadPoint {
+        sir::LoadPoint row;
+        sir::SlotRange source;
+        std::uint32_t depth = 0;
+        std::uint32_t position = 0;  ///< Its publication in its relay.
+    };
+    std::vector<PendingLoadPoint> loadRows_;
+    void makeLoadPoints(const std::vector<LoadPortBits>& ports);
+    void finishLoadPoints();
     using NetBit = std::tuple<sir::SlotId, std::uint32_t, std::uint32_t>;
+    /// The bits of every load port's net inside, each with the bit of the
+    /// net outside them all that it is part of.
+    std::map<NetBit, NetBit> loadRoots_;
     struct PortBit {
         sir::SlotKind kind;
         bool implicitOwner = false;
@@ -1728,6 +1754,9 @@ private:
         sir::SlotId target;
         sir::SourceLoc loc;
         bool variable = false;
+        /// P6 M6 step 4: a load point's relay reads these bits, one for each
+        /// bit of `target`, in place of `inside`.
+        std::vector<sir::SlotRange> sources;
     };
     std::map<sir::ProcessId, PathRelay> pathRelays_;
     std::map<sir::SlotId, sir::SourceLoc> strengthNets_;

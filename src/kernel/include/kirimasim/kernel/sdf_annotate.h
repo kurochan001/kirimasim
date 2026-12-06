@@ -133,11 +133,35 @@ struct DesignGate {
     std::vector<DesignDrive> drives;
 };
 
+/// How a name meets a bit of an interconnect net (SIR's InterconnectName):
+/// a net of the instance, or a port of it.
+enum class NetName : std::uint8_t { Net, Input, Output, InOut };
+struct DesignNetName {
+    std::uint32_t instance = 0;
+    std::string name;
+    std::int64_t index = 0;  ///< The bit's declared index.
+    NetName kind = NetName::Net;
+};
+/// A bit of a net that load points are on (P6 M6 step 4), with its names.
+struct DesignNet {
+    std::vector<DesignNetName> names;
+};
+/// A load point (P6 M6 step 4): a bit of an input port, by its declared
+/// index, in the order of Scheduler::configureLoadPoints.
+struct DesignLoad {
+    std::uint32_t instance = 0;
+    std::string port;
+    std::int64_t index = 0;
+    std::uint32_t net = 0;
+};
+
 struct Design {
     std::vector<DesignInstance> instances;
     std::vector<DesignPath> paths;
     std::vector<DesignCheck> checks;
     std::vector<DesignGate> gates;
+    std::vector<DesignNet> nets;
+    std::vector<DesignLoad> loads;
     int precision = -9;  ///< The global precision: the unit of ticks.
     /// --pulse-reject and --pulse-error, the limits of a delay given alone.
     std::uint64_t pulseReject = 100, pulseError = 100;

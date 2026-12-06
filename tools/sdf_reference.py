@@ -20,6 +20,9 @@ and whether it was written with a select; 'connection' ('full' or
 delays in ticks (a dict over ORDER); 'limits', each transition's
 (reject, error) as ('percent', p) or ('ticks', n) pairs.
 
+A load point (section 8, step 4) is a Load; apply_loads annotates PORT,
+NETDELAY and INTERCONNECT on the ones an item names.
+
 A timing check (section 7) is a dict: 'task' ('$setup' and the others);
 'reference' and 'data' (None for $width and $period), terminals as above;
 'reference_edges' and 'data_edges', the frozenset of transitions of 31.5
@@ -422,6 +425,81 @@ class Gate:
         self.delays = list(delays)
         self.precision, self.global_precision = precision, global_precision
         self.drives = list(drives)
+
+
+class Load:
+    """A load point (P6 M6 step 4, the proposal's section 8): a bit of an
+    input port between nets with no driver inside, named as the log names
+    it ('top.u.a', or 'top.u.v[2]' for a bit of a vector port), with the
+    load point that encloses it, if any. Its delays and limits are a path
+    row's (32.4.4: twelve transitions and their pulse limits, 30.5.1), all
+    0 until SDF writes it or an enclosing load point that it inherits from;
+    they count from the net's sources, whatever encloses it. precision: the
+    precision of its module, in which SDF's values are rounded."""
+
+    def __init__(self, name, precision, global_precision, parent=None, percent=(100, 100)):
+        self.name = name
+        self.precision, self.global_precision = precision, global_precision
+        self.parent = parent
+        self.percent = percent
+        self.written = False
+        self.delays = {t: 0 for t in ORDER}
+        self.limits = {t: (('percent', percent[0]), ('percent', percent[1])) for t in ORDER}
+
+    def log_line(self):
+        def text(limit):
+            kind, value = limit
+            return f'{value}%' if kind == 'percent' else str(value)
+        line = f'{self.name}: delays = ' + ' '.join(str(self.delays[t]) for t in ORDER)
+        for k, part in enumerate(('reject', 'error')):
+            line += f', {part} = ' + ' '.join(text(self.limits[t][k]) for t in ORDER)
+        return line
+
+    def pulse(self):
+        """Each transition's (reject, error) limits in ticks, as
+        module_path_reference.run takes them."""
+        return {t: (limit_ticks(self.limits[t][0], self.delays[t]),
+                    limit_ticks(self.limits[t][1], self.delays[t])) for t in ORDER}
+
+
+def apply_loads(loads, targets, item, options, timescale):
+    """PORT, NETDELAY or INTERCONNECT on the load points `targets`, given in
+    the order of `loads`, enclosing ones first (section 8): each from its
+    own values as an IOPATH from a row's (section 5), all or none. A written
+    load point gives its values to each load point inside it unless that one,
+    or one between them, is written itself. Gives (log lines, warnings),
+    each without its position."""
+    made = []
+    for load in targets:
+        result = annotate_iopath(load, {'delays': load.delays, 'limits': load.limits}, item,
+                                 options, timescale)
+        if isinstance(result, str):
+            return [], [f'{item["text"]}: {result}; not annotated']
+        made.append((load, result))
+    lines = []
+    for load, (delays, limits) in made:
+        load.delays, load.limits, load.written = dict(delays), dict(limits), True
+        for other in loads:
+            at = other
+            while at is not None and at is not load and not at.written:
+                at = at.parent
+            if other is not load and at is load:
+                other.delays, other.limits = dict(delays), dict(limits)
+        lines.append(load.log_line())
+    return lines, []
+
+
+def no_load_point(item, instance, port):
+    """The warning of an item whose port is no load point (section 8)."""
+    return (f'{item["text"]}: {instance} has no load point {port}: only an input port between '
+            'nets with no driver inside is one (IEEE 1800-2023 32.4.4); not annotated')
+
+
+def source_off_net(item):
+    """The warning of an INTERCONNECT whose source is not found on the
+    load's net, which annotates it as a PORT delay (32.4.4)."""
+    return (f"{item['text']}: the source port is not found on the load's net; annotated as a "
+            'PORT delay (IEEE 1800-2023 32.4.4)')
 
 
 class GateCell:

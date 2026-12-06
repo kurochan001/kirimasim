@@ -44,4 +44,10 @@ std::vector<VerifyError> verifyTimingChecks(const Design& design);
 /// of its instance with a delayed write, once, and a table of its own of
 /// 3 * kGateDelayBits two-state bits; each port it drives is named.
 std::vector<VerifyError> verifyGateDelays(const Design& design);
+/// The `interconnect-net` and `load-point` rows (P6 M6 step 4): each load
+/// point is one bit of a wire or tri net of its own, which only its relay,
+/// a continuous process, drives, through an origin of its own; its net is
+/// a four-state bit with a name for each port of a load point on it; an
+/// enclosing load point comes before it, on the same net.
+std::vector<VerifyError> verifyLoadPoints(const Design& design);
 }  // namespace kirimasim::sir

@@ -413,7 +413,9 @@ StrengthError Scheduler::driveStrength(std::uint32_t origin, StrengthRange value
     auto& bank = ctx_.strengthDrivers();
     if (!bank.started_ || origin >= bank.origins_.size()) return StrengthError::InvalidTarget;
     if (!validRange(value)) return StrengthError::InvalidValue;
-    if (origin < modulePathOrigins_.size() && modulePathOrigins_[origin].count != 0)
+    // An unwritten load point's relay publishes at once (P6 M6 step 4).
+    if (origin < modulePathOrigins_.size() && modulePathOrigins_[origin].count != 0 &&
+        (origin >= loadPointPassing_.size() || loadPointPassing_[origin] == 0))
         return driveModulePath(origin, value);
     if (origin < netDelayOrigins_.size() && netDelayOrigins_[origin] != UINT32_MAX)
         return driveNetDelay(origin, value);

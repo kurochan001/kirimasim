@@ -765,6 +765,27 @@ public:
     StrengthError
     writeGateDelays(std::uint32_t gate,
                     const std::array<std::optional<std::uint64_t>, 3>& delays) noexcept;
+    /// P6 M6 step 4: the load points, after configureModulePaths and before
+    /// the run begins. Returns false when a row is malformed or memory runs
+    /// out.
+    bool configureLoadPoints(std::span<const LoadPointSpec> points) noexcept;
+    std::uint32_t loadPointCount() const noexcept {
+        return static_cast<std::uint32_t>(loadPoints_.size());
+    }
+    /// The order of a load point's module path row; nothing for a load
+    /// point that is not there.
+    std::optional<std::uint32_t> loadPointPath(std::uint32_t point) const noexcept;
+    /// Whether a load point's publications take its delays: it, or a load
+    /// point outside it whose delays it takes, has been written.
+    bool loadPointDelayed(std::uint32_t point) const noexcept;
+    /// The one place that writes a load point (32.4.4, 32.5): its row takes
+    /// the transition delays and limits, and so does the row of each load
+    /// point inside it that takes its delays, as writeModulePathDelays
+    /// writes them; from then on their publications take them, and a
+    /// change already scheduled keeps its time. Changes nothing when it
+    /// fails.
+    StrengthError writeLoadPoint(std::uint32_t point, const ModulePathDelays& delays,
+                                 const ModulePathTransitionLimits& limits) noexcept;
     /// Bind the timing checks before the run begins (P6 M3). The evaluator
     /// reads the checks' conditions, the hook sees each violation. With
     /// negative timing checks (P6 M6 step 2b), `lines` are the delay lines
@@ -1912,6 +1933,18 @@ private:
         bool written = false;
     };
     std::pmr::vector<GateState> gates_;
+    /// P6 M6 step 4: each load point, whether it has been written itself,
+    /// the load points just inside it (spans of loadPointChildOrder_), and
+    /// for each strength origin whether it is a load point's that publishes
+    /// at once.
+    struct LoadPointState {
+        LoadPointSpec spec;
+        bool written = false;
+    };
+    std::pmr::vector<LoadPointState> loadPoints_;
+    std::pmr::vector<PathSpan> loadPointChildren_;
+    std::pmr::vector<std::uint32_t> loadPointChildOrder_;
+    std::pmr::vector<std::uint8_t> loadPointPassing_;
     std::pmr::vector<PathSpan> timingGroups_;           ///< Spans of timingGroupOrder_.
     std::pmr::vector<std::uint32_t> timingGroupOrder_;  ///< The checks of each group, in order.
     NegativeTimingHook negativeTimingHook_;

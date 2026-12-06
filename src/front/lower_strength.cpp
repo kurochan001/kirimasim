@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <map>
 #include <numeric>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -131,6 +132,7 @@ void Lowerer::finishStrengthNets() {
     std::map<sir::ProcessId, std::vector<Range>> relayStart;
     std::map<sir::SlotId, std::vector<std::vector<Range>>> relayTargets;
     for (const auto& [relay, at] : pathRelays_) {
+        if (!at.sources.empty()) continue;  // a load point's: below
         // A variable's relay starts unknown at strong strength, as the
         // variable does until it is first written.
         auto start = at.variable
@@ -158,7 +160,12 @@ void Lowerer::finishStrengthNets() {
         relayTargets[at.target].push_back(start);
         relayStart[relay] = std::move(start);
     }
-    for (const auto& [net, where] : strengthNets_) {
+    // P6 M6 step 4: the nets that load points' relays drive come after the
+    // others, as each relay starts as the bit it reads (makeLoadPoints).
+    std::set<sir::SlotId> loadNets;
+    for (const auto& [relay, at] : pathRelays_)
+        if (!at.sources.empty()) loadNets.insert(at.target);
+    const auto addNet = [&](sir::SlotId net, sir::SourceLoc where) {
         auto& slot = design_.slot(net);
         slot.flags |= sir::kNeedsStrength;
         auto& initial = strengthInitial_[net];
@@ -210,7 +217,25 @@ void Lowerer::finishStrengthNets() {
                          where});
             }
         ++component;
+    };
+    for (const auto& [net, where] : strengthNets_)
+        if (!loadNets.contains(net)) addNet(net, where);
+    for (const auto& [relay, at] : pathRelays_) {
+        if (at.sources.empty()) continue;
+        std::vector<Range> start;
+        start.reserve(at.sources.size());
+        for (const auto& source : at.sources)
+            start.push_back(
+                design_
+                    .strengthNodes[firstNode.at(source.slot) +
+                                   source.firstElem * design_.slot(source.slot).type.width +
+                                   source.lsb]
+                    .initial);
+        relayTargets[at.target].push_back(start);
+        relayStart[relay] = std::move(start);
     }
+    for (const auto& [net, where] : strengthNets_)
+        if (loadNets.contains(net)) addNet(net, where);
     const auto nodeOf = [&](sir::SlotRange at) {
         return firstNode.at(at.slot) + at.firstElem * design_.slot(at.slot).type.width + at.lsb;
     };
