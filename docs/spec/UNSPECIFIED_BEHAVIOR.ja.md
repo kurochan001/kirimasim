@@ -265,7 +265,7 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 | J7 | string と整数の変換は規格どおり | — | 6.16 | P1 | 仕様として有効（VALUE_SEMANTICS.md 7.4、7.6） |
 | J7 | VPI で string に書くときは遅延のモードに従う | — | 6.16、38 | P5 | 仕様として有効（VPI_SPEC.md「値、遅延モード、予定されたイベント」） |
 | J8 | クラスを添字とする連想配列は、キーのオブジェクトが作られた順（`object.id` の識別）でキーを並べ、null を最初にする | — | 7.8.3 | P5 | 2026-12-02 承認（SIR_SPEC.md 5.8、[提案](../notes/p5-associative-class-handles-proposal.ja.md)） |
-| J9 | クラスを添字とする連想配列の `foreach` 中にサイズが変わる場合、J8 の順に、直前に訪れたキーより大きく、その時点で存在する最小のキーから続ける | — | 12.7.3、7.8.3 | P5 | SIR_SPEC.md 5.8 |
+| J9 | クラスを添字とする連想配列の `foreach` 中にサイズが変わる場合、J8 の順に、直前に訪れたキーより大きく、その時点で存在する最小のキーから続ける | — | 12.7.3、7.8.3 | P5 | 仕様として有効（SIR_SPEC.md 5.8） |
 
 ### 6.11 K：乱数と制約
 
@@ -294,7 +294,7 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 | L1 | Preponed の標本はタイムスロットの始めの値 | — | 16.5.1、4.4.2.1 | P5 | 仕様として有効（ASSERTION_COVERAGE_SPEC.md「P2 で手続き内から使えるサンプル値関数」と「シーケンスとプロパティ」） |
 | L2 | `disable iff` は現在値を、各クロックのイベントとオペランドが変わるたびに読み、保留中のすべての試行を無効にする | — | 16.12、16.15 | P5 | 仕様として有効（ASSERTION_COVERAGE_SPEC.md「モジュールで宣言する単一クロックのプロパティ」） |
 | L3 | 遅延即時アサーションと unique、priority は、保留の列と flush point を使う | — | 16.4、12.4.2.1、12.5.3 | P1 | 仕様として有効（SCHEDULER_SPEC.md 15） |
-| L4 | 終わりに未完了の試行は、既定では失敗に数えず、件数を出す | `--assert-incomplete` | 16 | P5 | 判断済み、単一クロックのプロパティで実装済み |
+| L4 | 終わりに未完了の試行は、既定では失敗に数えず、件数を出す | `--assert-incomplete` | 16 | P5 | 単一クロックのプロパティについて仕様として有効（ASSERTION_COVERAGE_SPEC.md「シーケンスとプロパティ」、CLI.md 2.3） |
 | L5 | action block は Reactive で実行する。最初のクロックのイベントより前は、`$past` とほかのサンプル値の関数は既定のサンプル（宣言の初期値か型の既定値）を使う | — | 16.9.3、16.14 | P5 | 仕様として有効（ASSERTION_COVERAGE_SPEC.md） |
 | L6 | vacuous な成功を、成功と分けて数える | `kirima-never-match` | 16.13、16.14 | P5 | 数え方は有効（`assertion.vacuous`）。決して一致しないシーケンスは slang の警告が報告し、この名前はまだ使わない |
 | L7 | 試行は真偽が決まったときに決まり、空虚さはそのクロックのイベントで分かっていることで 16.14.8 を評価したもの：まだ保留の部分は成り立ちも失敗もしない、まだ始まっていない部分は空虚、シーケンスは空虚でない。以後の真偽式をすべて真とし `first_match` をその被演算子とみなしても一致し得ないシーケンスは、そのイベントから不一致とする | — | 16.14.8 | P5 | 2026-12-05 承認、仕様として有効（ASSERTION_COVERAGE_SPEC.md「シーケンスとプロパティ」） |
@@ -435,7 +435,7 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 | lint の警告 | `kirima-zero-delay-loop`（A1）、`kirima-always-no-wait`、`kirima-always-no-wait-path`（A2）、`kirima-empty-sensitivity`（A3）、`kirima-const-wait`（A4）、`kirima-comb-loop`（A6）、`kirima-self-trigger`（A9）、`kirima-shared-loop-var`（A10）、`kirima-monitor-side-effect`（A13）、`kirima-race-blocking`（B3、B6）、`kirima-multi-write`（B4）、`kirima-blk-nblk-mix`（B5）、`kirima-comb-read-before-write`（B12）、`kirima-comb-nba`（C7）、`kirima-final-nba`（C8）、`kirima-comb-dynamic-read`（D4）、`kirima-casex`（E6）、`kirima-const-out-of-range`（F7）、`kirima-side-effect-in-index`（G2）、`kirima-multi-side-effect`（G4）、`kirima-fork-loop-var`（H2）、`kirima-static-init-order`（J3）、`kirima-never-match`（L6）、`kirima-unconnected-drive-var`（N10）、`kirima-delay-rounded-zero`（O2）、`kirima-latch-inferred`、`kirima-no-latch`（R1）、`kirima-nonstandard`（R4）、`kirima-negative-timing-limit`（O11、O14）、`kirima-pathpulse-ignored`、`kirima-pulse-style-redeclared`（O15）、`kirima-directive-ignored`（O16） |
 | 情報 | `kirima-comb-loop-unsplit`（A7）、`wait(0)` の `kirima-const-wait`（A4）、消したパルス（C5） |
 | 実行時の警告 | `kirima-event-missed`（D8）、`kirima-cond-x`（E1、E2）、`kirima-out-of-range`（F7）、`kirima-static-task-reentry`（H1）、`kirima-randomize-failed`（K5）、`kirima-delay-unknown`、`kirima-delay-negative`（O4）、`kirima-readmem-range`、`kirima-readmem-short`（P4）、`kirima-dump-not-preserved`（P5）、`kirima-file-not-open`、`kirima-fopen-mode`（P6）、`kirima-dist-argument`（K3）、`kirima-dumpvars-late`、`kirima-dumpfile-late`、`kirima-dump-command-line`（D3）、`kirima-timing-violation`（O9。`--timing-violations=fail` ではエラーとして出す。CLI.md 2.2） |
-| 実行時のエラー | `kirima-readonly-write`（A13）、`kirima-dpi-not-context`（M4）、`kirima-dpi-task-wait`（M5）、`kirima-null-deref`（J2）、`kirima-time-overflow`（O3）、`kirima-constraint-unknown`、`kirima-randomize-no-solver`、`kirima-randomize-size`（RANDOMIZE_SPEC.md。2026-12-03） |
+| 実行時のエラー | `kirima-readonly-write`（A13）、`kirima-dpi-not-context`（M4）、`kirima-dpi-task-wait`（M5）、`kirima-null-deref`（J2）、`kirima-time-overflow`（O3）、`kirima-constraint-unknown`、`kirima-randomize-no-solver`、`kirima-randomize-size`（RANDOMIZE_SPEC.md。2026-12-03）、`kirima-assert-limit`（ASSERTION_COVERAGE_SPEC.md「シーケンスとプロパティ」） |
 | 実行時の致命 | `kirima-zero-time-loop`（A1、A9、A14）、`kirima-comb-not-converged`（A6）、`kirima-process-limit`（A5）、`kirima-call-depth-limit`（A15） |
 
 ## 8. テストの群
@@ -455,7 +455,7 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 | lifetime | H1〜H6、I1〜I4 | spec | static の task の同時の呼び出し、`fork` のループ変数、disable、kill の後始末、`wait fork` | P1、P5 |
 | random | K1〜K8 | spec、choice | 同じシードで同じ列、乱数の安定性、附属書 N と照らした `$random`、矛盾した制約 | P1、P5 |
 | assertion | L1〜L17 | spec | 標本の時点、`disable iff`、未完了の試行、vacuous な成功、空虚さを決める時点、アサーションの制御、一致の項目の呼び出し、遷移と default のビン、x や z を持つビンの値、値の解決での範囲と遷移、クロスのビン、点とクロスの `stop()`、生成する名前、カバレッジの結果 | P5 |
-| vpi_dpi | M1〜M6、J7 | cocotb のテスト、spec | コールバックの時点、遅延のモード、再入、`context` | P1、P5 |
+| vpi_dpi | M1〜M7、J7 | cocotb のテスト、spec | コールバックの時点、遅延のモード、再入、`context`、モジュールパスとタイミングチェックのオブジェクトと遅延 | P1、P5、P6 |
 | output | P1〜P6 | iverilog、spec | 書式、`$monitor`、出力の順、`$readmemh` | P1 |
 | determinism | Q1〜Q3 | CI の検査 | スレッド数を変えた実行、2 回の生成の比較、浮動小数点のフラグ | P1、P3、P6 |
 

@@ -54,7 +54,7 @@ The [P5.4 proposal](../notes/p5-sva-proposal.md) extends the subset above, under
 
 **Locals in the engine.** A residual is closed with a context, the values of the locals assigned so far; a program part not yet begun stays code, closed when it begins. Contexts are interned, so residuals still share by structure. An `or` whose operands assign different locals masks each to what flows out of both; `intersect`, `and` and `within` join the two contexts as F.5.4 says. A property attempt starts its consequent once for each distinct context of its antecedent's matches. Calls are gathered per attempt at each event.
 
-**Testing.** tools/gen_sva_operator_matrix.py generates the operator matrix, checked against tools/sva_oracle.py, an evaluator written from Annex F independently of the engine (TEST_SUITE, "rule tables"). tools/gen_sva_local_matrix.py generates the matrix of slice 2 (where a local is assigned × how it is written and read × the declaration that holds the clock), against the same oracle with locals, calls and detectors.
+**Testing.** tools/gen_sva_operator_matrix.py generates the operator matrix, checked against tools/sva_oracle.py, an evaluator written from Annex F independently of the engine (TEST_SUITE, "Sampling by people", rules of generators). tools/gen_sva_local_matrix.py generates the matrix of slice 2 (where a local is assigned × how it is written and read × the declaration that holds the clock), against the same oracle with locals, calls and detectors.
 
 
 ### Assertion control (P5.4, approved 2026-12-05)
@@ -176,7 +176,7 @@ Use schema `kirimasim.coverage/1`. A document has the schema, the version of the
 
 ### Merging functional coverage (approved 2026-12-04)
 
-Merging adds hit counts for matching points of compatible designs and definition versions. A displayed score is recomputed from those sums with the original thresholds and weights. In particular two hits in different runs can satisfy one bin with a threshold of two. Reject incompatible design identities, definition versions, inconsistent definitions of one bin and duplicate point identities within a file. Merging completed runs does not create a transition across their boundary. The exact design fingerprint, dynamic-instance naming, writer option, SIR records and later kinds require a following proposal before a public writer is enabled.
+Merging adds hit counts for matching points of compatible designs and definition versions. A displayed score is recomputed from those sums with the original thresholds and weights. In particular two hits in different runs can satisfy one bin with a threshold of two. Reject incompatible design identities, definition versions, inconsistent definitions of one bin and duplicate point identities within a file. Merging completed runs does not create a transition across their boundary. The design fingerprint and the naming of instances are in "Functional file layout and instance identity", the SIR records in SIR_SPEC, "Functional covergroup records in format 1", and the writer is `--coverage` (CLI.md 2.3); later kinds still need a proposal of their own.
 
 ### Functional file layout and instance identity
 
