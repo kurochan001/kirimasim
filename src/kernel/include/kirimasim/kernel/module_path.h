@@ -4,6 +4,7 @@
 // Scalar module paths: approved specify contract sections 1–8.
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -17,6 +18,37 @@ namespace kirimasim::kernel {
 /// Internal order: 01,10,0z,z1,1z,z0,0x,x1,1x,x0,xz,zx.
 /// No value represents a normalized delay beyond UINT64_MAX ticks.
 using ModulePathDelays = std::array<std::optional<std::uint64_t>, 12>;
+/// The twelve transitions that 1, 2, 3, 6 or 12 values give (30.5.1, which
+/// Table 32-4 repeats for SDF), in the order of ModulePathDelays. A value
+/// may be absent (an empty SDF value, P6 M6): a transition that it gives, or
+/// whose minimum or maximum names it, is absent too. Other counts: none.
+template <class T>
+std::optional<std::array<std::optional<T>, 12>>
+spreadTransitions(std::span<const std::optional<T>> values) noexcept {
+    std::array<std::optional<T>, 12> d{};
+    const auto& v = values;
+    switch (v.size()) {
+        case 1: d.fill(v[0]); return d;
+        case 2: d = {v[0], v[1], v[0], v[0], v[1], v[1]}; break;
+        case 3: d = {v[0], v[1], v[2], v[0], v[2], v[1]}; break;
+        case 6: std::copy(v.begin(), v.end(), d.begin()); break;
+        case 12: std::copy(v.begin(), v.end(), d.begin()); return d;
+        default: return std::nullopt;
+    }
+    const auto least = [](const std::optional<T>& a, const std::optional<T>& b) {
+        return a && b ? std::optional<T>{std::min(*a, *b)} : std::nullopt;
+    };
+    const auto most = [](const std::optional<T>& a, const std::optional<T>& b) {
+        return a && b ? std::optional<T>{std::max(*a, *b)} : std::nullopt;
+    };
+    d[6] = least(d[0], d[2]);
+    d[7] = most(d[0], d[3]);
+    d[8] = least(d[1], d[4]);
+    d[9] = most(d[1], d[5]);
+    d[10] = most(d[2], d[4]);
+    d[11] = least(d[3], d[5]);
+    return d;
+}
 /// Input delays have already been selected, clamped, rounded and scaled.
 std::optional<ModulePathDelays> modulePathDelays(std::span<const std::uint64_t> values) noexcept;
 /// Logic encoding is 0,1,Z=2,X=3. Equal logic values have zero delay.
@@ -59,9 +91,12 @@ std::optional<std::uint64_t> netDelay(const std::array<std::optional<std::uint64
 /// write gives (P6 M7, Scheduler::writeModulePathDelays).
 enum class ModulePathPulseLimits : std::uint8_t { Percent, Ticks, Transitions };
 /// P6 M7: the reject and error limits of each of the twelve transitions, in
-/// ticks, in the order of ModulePathDelays.
+/// ticks, in the order of ModulePathDelays. P6 M6: a limit marked percent is
+/// a percentage of its transition's delay instead (SDF's PATHPULSEPERCENT and
+/// the default limits of a delay that SDF gives alone).
 struct ModulePathTransitionLimits {
     std::array<std::uint64_t, 12> reject{}, error{};
+    std::array<bool, 12> rejectPercent{}, errorPercent{};
 };
 /// Whether a pulse of `width` ticks is narrower than a limit: `limit` ticks,
 /// or `limit` percent of `delay` (at most 100), compared without rounding.

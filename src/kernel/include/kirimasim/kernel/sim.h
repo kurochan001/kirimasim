@@ -730,9 +730,14 @@ public:
     /// percentage of a delay of 2^64 ticks or more.
     std::optional<std::pair<std::uint64_t, std::uint64_t>>
     modulePathLimitTicks(std::uint32_t order, unsigned transition) const noexcept;
+    /// P6 M6: the limits of every transition of that row as the run keeps
+    /// them, percentages as percentages; no value without the row.
+    std::optional<ModulePathTransitionLimits> modulePathLimits(std::uint32_t order) const noexcept;
     /// P6 M7 (VPI_SPEC.md, 38.32): give the rows given at `orders` the
     /// transition delays `delays` and the limits `limits`, or with none the
-    /// limits each transition had, as ticks. Changes nothing when it fails.
+    /// limits each transition had, as ticks. Changes nothing when it fails:
+    /// InvalidValue for an absent delay, an error limit below its reject
+    /// limit, or a percentage above 100.
     StrengthError writeModulePathDelays(std::span<const std::uint32_t> orders,
                                         const ModulePathDelays& delays,
                                         const ModulePathTransitionLimits* limits) noexcept;
@@ -1418,8 +1423,10 @@ private:
     /// transition, by place; made on the first write.
     std::pmr::vector<ModulePathTransitionLimits> modulePathTransitionLimits_;
     struct PulseLimits {
-        ModulePathPulseLimits kind;
-        std::uint64_t reject, error;
+        ModulePathPulseLimits rejectKind;
+        std::uint64_t reject;
+        ModulePathPulseLimits errorKind;
+        std::uint64_t error;
     };
     /// The limits of one transition of a row, as pulseBelow takes them.
     PulseLimits pulseLimitsOf(const ModulePathState& path, unsigned transition) const noexcept;

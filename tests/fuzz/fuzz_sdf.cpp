@@ -1,0 +1,96 @@
+// Copyright (c) 2026 The kirimasim Authors
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+// The libFuzzer target of the SDF reader and annotator (P6 M6,
+// docs/notes/p6-sdf-proposal.md section 3). Each input is the text of one
+// SDF file. The kernel's reader reads it, and a file that reads is
+// annotated against a small fixed design: the cell type cs below the top,
+// with a path from a to y whose one row is a real row of a scheduler, a
+// conditional path and an ifnone path to it. A crash, a report of a
+// sanitizer or a leak is a finding; errors and warnings are not.
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <string_view>
+
+#include "kirimasim/kernel/context.h"
+#include "kirimasim/kernel/sdf.h"
+#include "kirimasim/kernel/sdf_annotate.h"
+
+namespace {
+
+namespace kernel = kirimasim::kernel;
+namespace sdf = kernel::sdf;
+
+/// The design the files are matched with: top, and top.u of the cell
+/// type cs (precision 1 ps, the global precision 1 fs), with the paths
+/// (a => y), if (en == 1'b0) (a => y) and ifnone (a => y), all on row 0.
+sdf::Design design() {
+    sdf::Design d;
+    d.precision = -15;
+    d.pulseReject = 100;
+    d.pulseError = 100;
+    d.instances.push_back({"top", "top", UINT32_MAX, -12});
+    d.instances.push_back({"top.u", "cs", 0, -12});
+    sdf::DesignPath path;
+    path.instance = 1;
+    path.inputs.push_back({"a", 0, 0, false});
+    path.outputs.push_back({"y", 0, 0, false});
+    path.rows.push_back({0, 0, 0, 0, 0});
+    d.paths.push_back(path);
+    path.enable = sdf::PathEnable::Condition;
+    sdf::DesignNode equal;
+    equal.kind = sdf::NodeKind::Binary;
+    equal.op = sdf::Operator::Equal;
+    equal.operands = 2;
+    sdf::DesignNode signal;
+    signal.kind = sdf::NodeKind::Signal;
+    signal.name = "en";
+    sdf::DesignNode constant;
+    constant.kind = sdf::NodeKind::Constant;
+    path.condition = {equal, signal, constant};
+    d.paths.push_back(path);
+    path.enable = sdf::PathEnable::IfNone;
+    path.condition.clear();
+    d.paths.push_back(path);
+    return d;
+}
+
+/// A scheduler with one module path row from a to the strength-resolved
+/// net y, as the VM configures one.
+bool configure(kernel::Context& ctx) {
+    const auto a = ctx.store().add(kernel::Domain::Four, 1, 1, kernel::Init::Zero);
+    const auto y = ctx.store().add(kernel::Domain::Four, 1, 1, kernel::Init::Zero);
+    const kernel::StrengthRange strong0{-6, -6};
+    if (ctx.scheduler().enableStrengths(y, {&strong0, 1}) != kernel::StrengthError::None)
+        return false;
+    const kernel::StrengthNodeSpec node{{y, 0, 0, 1}};
+    const kernel::StrengthOriginSpec origin{0, strong0};
+    if (ctx.scheduler().configureStrengthDrivers({&node, 1}, {&origin, 1}) !=
+        kernel::StrengthError::None)
+        return false;
+    kernel::ModulePathSpec path{{a, 0, 0, 1}, 0, kernel::ModulePathEdge::Any, {}};
+    path.delays.fill(1000);
+    if (ctx.scheduler().configureModulePaths({&path, 1}) != kernel::StrengthError::None)
+        return false;
+    return ctx.scheduler().startStrengthDrivers() == kernel::StrengthError::None;
+}
+
+}  // namespace
+
+extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
+    const auto read = sdf::read(std::string_view(reinterpret_cast<const char*>(data), size));
+    if (!read.file) return 0;
+    const sdf::Design model = design();
+    kernel::Context ctx;
+    if (!configure(ctx)) std::abort();
+    sdf::Options options;
+    for (const auto member : {sdf::Member::Minimum, sdf::Member::Maximum}) {
+        if (sdf::readOptions("TOOL_CONTROL", "1.5:1:0.5", "FROM_MTM", member, options))
+            std::abort();
+        (void)sdf::annotate(model, 0, *read.file, options, ctx.scheduler());
+    }
+    return 0;
+}

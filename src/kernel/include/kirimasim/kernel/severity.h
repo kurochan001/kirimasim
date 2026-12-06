@@ -15,6 +15,9 @@ namespace kirimasim::kernel {
 struct ReportSite {
     std::string_view file, scope;
     std::uint32_t line = 0, column = 0;
+    /// P6 M6: the line names the column too (`<file>:<line>:<column>:`), as
+    /// the messages of $sdf_annotate do (SYSTEM_TASKS.md 16).
+    bool showColumn = false;
 };
 
 struct FirstError {

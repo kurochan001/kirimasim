@@ -695,6 +695,10 @@ struct ModulePath {
     bool showCancelled = false;
     /// P6 M7: the path declaration it came from, with reflection on.
     std::uint32_t declaration = UINT32_MAX;
+    /// P6 M6 (SIR_SPEC.md 6): with SDF annotation, the input and output
+    /// terminals of that declaration that this row pairs.
+    std::uint32_t input = 0;
+    std::uint32_t output = 0;
 };
 
 /// P6 M7 (SIR_SPEC.md 6, VPI_SPEC.md): a terminal of a path declaration or a
@@ -707,7 +711,69 @@ struct WrittenTerminal {
     TerminalSelect select = TerminalSelect::Whole;
     std::int64_t index = 0;                                 ///< The index of a bit-select.
     TerminalDirection direction = TerminalDirection::None;  ///< Of the port it names.
+    /// P6 M6, with SDF annotation: the declaration's name in its module, and
+    /// the declared indices of the terminal's most and least significant
+    /// bits (both 0 for a scalar).
+    std::string name;
+    std::int64_t msb = 0;
+    std::int64_t lsb = 0;
     bool operator==(const WrittenTerminal&) const = default;
+};
+/// P6 M6 (SIR_SPEC.md 6, UNSPECIFIED_BEHAVIOR.md O17): a condition of a path
+/// or a timing check as written, for matching SDF conditions: nodes in
+/// prefix order, each followed by its `operands` operands. A Signal names a
+/// declaration of the module by its name, whole, one bit or a part, with
+/// declared indices; a Constant is an integer, `known` when it has no x or z
+/// bits. Operators are those of IEEE 1497-2001 A.1.9; a unary and a binary
+/// operator of one spelling share a value.
+enum class ConditionNodeKind : std::uint8_t {
+    Signal,
+    Constant,
+    Unary,
+    Binary,
+    Conditional,
+    Concat,
+    Replicate,
+};
+enum class ConditionOperator : std::uint8_t {
+    None,
+    Plus,
+    Minus,
+    LogicalNot,
+    BitNot,
+    And,
+    Nand,
+    Or,
+    Nor,
+    Xor,
+    Xnor,
+    Multiply,
+    Divide,
+    Modulo,
+    ShiftLeft,
+    ShiftRight,
+    Less,
+    LessEqual,
+    Greater,
+    GreaterEqual,
+    Equal,
+    NotEqual,
+    CaseEqual,
+    CaseNotEqual,
+    LogicalAnd,
+    LogicalOr,
+};
+struct ConditionNode {
+    ConditionNodeKind kind = ConditionNodeKind::Signal;
+    ConditionOperator op = ConditionOperator::None;
+    std::uint32_t operands = 0;
+    std::string name;
+    TerminalSelect select = TerminalSelect::Whole;
+    std::int64_t msb = 0;
+    std::int64_t lsb = 0;
+    std::uint64_t value = 0;
+    bool known = true;
+    bool operator==(const ConditionNode&) const = default;
 };
 enum class PathPolarity : std::uint8_t { Unknown, Positive, Negative };
 /// One path declaration of one instance, made with reflection on; its
@@ -723,6 +789,8 @@ struct PathDeclaration {
     std::vector<WrittenTerminal> inputs;
     std::vector<WrittenTerminal> outputs;
     std::optional<WrittenTerminal> data;  ///< The data source of an edge-sensitive path.
+    /// P6 M6: the condition of a conditional path, with SDF annotation.
+    std::vector<ConditionNode> condition;
 };
 
 /// A delay declared on a net (P6 M1, UNSPECIFIED_BEHAVIOR.md O13, SIR_SPEC.md
@@ -785,6 +853,13 @@ struct WrittenTimingCheck {
     /// and a check that reads a delayed signal), so VPI cannot write its
     /// limits (P6 M7 step 4).
     bool solved = false;
+    /// P6 M6, with SDF annotation: the conditions of the reference and data
+    /// events (`&&&`), and the timestamp and timecheck conditions of
+    /// `$setuphold` and `$recrem` (31.9.2), as written.
+    std::vector<ConditionNode> referenceCondition;
+    std::vector<ConditionNode> dataCondition;
+    std::vector<ConditionNode> timestampCondition;
+    std::vector<ConditionNode> timecheckCondition;
     bool operator==(const WrittenTimingCheck&) const = default;
 };
 /// One timing check of one instance. `limits` are selected, scaled and

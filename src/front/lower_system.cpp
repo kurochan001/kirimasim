@@ -725,6 +725,52 @@ void Lowerer::lowerSystemTask(const ast::CallExpression& call) {
         emitVoid(Op::Syscall, {Operand::str(name), constant(sir::u2(32), n).op}, sl);
         return;
     }
+    if (name == "$sdf_annotate") {
+        // P6 M6 (32.9, SYSTEM_TASKS.md 16): the scope instance, by default
+        // the instance whose module holds the call, then the six strings,
+        // empty when absent. The call turns reflection on: it annotates the
+        // rows that M7 reflects (docs/notes/p6-sdf-proposal.md section 11).
+        sir::InstanceId scope = instance_;
+        if (args.size() > 1 && args[1]->kind == ast::ExpressionKind::ArbitrarySymbol) {
+            const auto* symbol = args[1]->as<ast::ArbitrarySymbolExpression>().symbol.get();
+            const auto found = symbol != nullptr && symbol->kind == ast::SymbolKind::Instance
+                                   ? instanceIds_.find(&symbol->as<ast::InstanceSymbol>())
+                                   : instanceIds_.end();
+            if (found == instanceIds_.end())
+                unsupported(args[1]->sourceRange.start(), "$sdf_annotate of this scope");
+            scope = found->second;
+        } else if (args.size() > 1 && args[1]->kind != ast::ExpressionKind::EmptyArgument) {
+            unsupported(args[1]->sourceRange.start(), "$sdf_annotate of this scope");
+        }
+        if (design_.instance(scope).kind != sir::InstanceKind::Module)
+            unsupported(sl, "$sdf_annotate outside a module without a scope");
+        // TOOL_CONTROL's member, --mintypmax (CLI.md 2), and the limits of a
+        // delay that SDF gives alone, --pulse-reject and --pulse-error.
+        const auto mtm = instanceSyms_[scope.index()] != nullptr ? instanceSyms_[scope.index()]
+                                                                       ->getParentScope()
+                                                                       ->getCompilation()
+                                                                       .getOptions()
+                                                                       .minTypMax
+                                                                 : ast::MinTypMax::Typ;
+        const std::uint64_t member = mtm == ast::MinTypMax::Min   ? 0
+                                     : mtm == ast::MinTypMax::Max ? 2
+                                                                  : 1;
+        std::vector<Operand> ops{Operand::str(name), constant(sir::u2(32), scope.index()).op,
+                                 constant(sir::u2(32), member).op,
+                                 constant(sir::u2(32), pulses_.reject).op,
+                                 constant(sir::u2(32), pulses_.error).op};
+        for (const std::size_t i : {0U, 2U, 3U, 4U, 5U, 6U}) {
+            const Type text{sir::TypeKind::String, 0};
+            if (i < args.size() && args[i]->kind != ast::ExpressionKind::EmptyArgument)
+                ops.push_back(coerce(lowerExpr(*args[i]), text, sl).op);
+            else
+                ops.push_back(stringConstant({}).op);
+        }
+        foreignEnabled_ = true;
+        sdfAnnotate_ = true;
+        emitVoid(Op::Syscall, std::move(ops), sl);
+        return;
+    }
     unsupported(sl, "system task " + name);
 }
 

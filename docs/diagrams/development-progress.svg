@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · Development progress</title>
-  <desc id="desc">P0–P5 complete; P5 was released in 0.5.0. P6 is in progress: of the nine milestones of the P6 timing plan (switch-level modeling, module paths and timing checks), M0 to M5 and M7 have their steps done, and M6 and M8 have not started. The parallel and embedding parts of P6 are not counted. On the IHP sg13g2 library, 30,400 output lines equalled Icarus 13.0 on both tiers, with all path delays 0. P7 is planned.</desc>
+  <desc id="desc">P0–P5 complete; P5 was released in 0.5.0. P6 is in progress: of the nine milestones of the P6 timing plan (switch-level modeling, module paths and timing checks), M0 to M5 and M7 have their steps done, M6 has step 1 of its 5 done, and M8 has not started. The parallel and embedding parts of P6 are not counted. On the IHP sg13g2 library, 30,400 output lines equalled Icarus 13.0 on both tiers, with all path delays 0. P7 is planned.</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -61,7 +61,7 @@
   <path d="M24 449h632" stroke="#dce4e4"/>
   <text x="26" y="473" class="id">M6</text>
   <text x="95" y="473" class="name">SDF back-annotation</text>
-  <text x="654" y="473" class="status" text-anchor="end">Not started</text>
+  <text x="654" y="473" class="status active" text-anchor="end">Step 1 of 5: IOPATH, COND, PATHPULSE</text>
   <path d="M24 483h632" stroke="#dce4e4"/>
   <text x="26" y="507" class="id">M7</text>
   <text x="95" y="507" class="name">VPI for paths and checks</text>

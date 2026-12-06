@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -241,7 +242,174 @@ sir::WrittenTerminal Lowerer::writtenTerminal(const ast::Expression& e, sir::Slo
     } else if (key->kind != 0) {
         written.select = sir::TerminalSelect::Part;
     }
+    // P6 M6: the name and the declared indices of the bits, which SDF
+    // names; kept only when the design calls $sdf_annotate.
+    written.name = std::string(key->symbol->name);
+    const auto bits = declaredBits(*key);
+    written.msb = bits.first;
+    written.lsb = bits.second;
     return written;
+}
+
+std::pair<std::int64_t, std::int64_t> Lowerer::declaredBits(const TerminalKey& key) {
+    std::int64_t left = 0, right = 0;
+    if (const auto* value = key.symbol->as_if<ast::ValueSymbol>();
+        value != nullptr && value->getType().isIntegral()) {
+        const auto range = value->getType().getFixedRange();
+        left = range.left;
+        right = range.right;
+    }
+    const bool down = left >= right;
+    switch (key.kind) {
+        case 0: return {left, right};
+        case 1: return {key.left, key.left};
+        case 2: return {key.left, key.right};
+        case 3: {  // [base +: width]
+            const auto last = key.left + key.right - 1;
+            return down ? std::pair{last, key.left} : std::pair{key.left, last};
+        }
+        default: {  // [base -: width]
+            const auto first = key.left - key.right + 1;
+            return down ? std::pair{key.left, first} : std::pair{first, key.left};
+        }
+    }
+}
+
+std::vector<sir::ConditionNode> Lowerer::conditionTree(const ast::Expression& root) {
+    using N = sir::ConditionNode;
+    using K = sir::ConditionNodeKind;
+    using O = sir::ConditionOperator;
+    std::vector<N> nodes;
+    const auto constantNode = [&](const slang::ConstantValue& cv) {
+        if (!cv.isInteger()) return false;
+        const auto& v = cv.integer();
+        N n;
+        n.kind = K::Constant;
+        n.known = !v.hasUnknown();
+        if (n.known) {
+            if (v.getActiveBits() > 64) return false;
+            n.value = v.as<std::uint64_t>().value_or(0);
+        }
+        nodes.push_back(std::move(n));
+        return true;
+    };
+    std::function<bool(const ast::Expression&)> walk = [&](const ast::Expression& e) -> bool {
+        switch (e.kind) {
+            case ast::ExpressionKind::Conversion: {
+                const auto& c = e.as<ast::ConversionExpression>();
+                return c.isImplicit() && walk(c.operand());
+            }
+            case ast::ExpressionKind::IntegerLiteral:
+            case ast::ExpressionKind::UnbasedUnsizedIntegerLiteral: {
+                const auto cv = constantValue(e);
+                return cv && constantNode(*cv);
+            }
+            case ast::ExpressionKind::NamedValue:
+            case ast::ExpressionKind::ElementSelect:
+            case ast::ExpressionKind::RangeSelect: {
+                if (const auto* s = namedSymbol(e);
+                    s != nullptr && s->kind == ast::SymbolKind::Parameter) {
+                    const auto cv = constantValue(e);
+                    return cv && constantNode(*cv);
+                }
+                const auto key = terminalKey(e);
+                if (!key || (key->symbol->kind != ast::SymbolKind::Net &&
+                             key->symbol->kind != ast::SymbolKind::Variable))
+                    return false;
+                N n;
+                n.kind = K::Signal;
+                n.name = std::string(key->symbol->name);
+                n.select = key->kind == 0   ? sir::TerminalSelect::Whole
+                           : key->kind == 1 ? sir::TerminalSelect::Bit
+                                            : sir::TerminalSelect::Part;
+                const auto bits = declaredBits(*key);
+                n.msb = bits.first;
+                n.lsb = bits.second;
+                nodes.push_back(std::move(n));
+                return true;
+            }
+            case ast::ExpressionKind::UnaryOp: {
+                const auto& u = e.as<ast::UnaryExpression>();
+                O op = O::None;
+                switch (u.op) {
+                    case ast::UnaryOperator::Plus: op = O::Plus; break;
+                    case ast::UnaryOperator::Minus: op = O::Minus; break;
+                    case ast::UnaryOperator::BitwiseNot: op = O::BitNot; break;
+                    case ast::UnaryOperator::BitwiseAnd: op = O::And; break;
+                    case ast::UnaryOperator::BitwiseOr: op = O::Or; break;
+                    case ast::UnaryOperator::BitwiseXor: op = O::Xor; break;
+                    case ast::UnaryOperator::BitwiseNand: op = O::Nand; break;
+                    case ast::UnaryOperator::BitwiseNor: op = O::Nor; break;
+                    case ast::UnaryOperator::BitwiseXnor: op = O::Xnor; break;
+                    case ast::UnaryOperator::LogicalNot: op = O::LogicalNot; break;
+                    default: return false;
+                }
+                nodes.push_back({K::Unary, op, 1, {}, sir::TerminalSelect::Whole, 0, 0, 0, true});
+                return walk(u.operand());
+            }
+            case ast::ExpressionKind::BinaryOp: {
+                const auto& b = e.as<ast::BinaryExpression>();
+                O op = O::None;
+                switch (b.op) {
+                    case ast::BinaryOperator::Add: op = O::Plus; break;
+                    case ast::BinaryOperator::Subtract: op = O::Minus; break;
+                    case ast::BinaryOperator::Multiply: op = O::Multiply; break;
+                    case ast::BinaryOperator::Divide: op = O::Divide; break;
+                    case ast::BinaryOperator::Mod: op = O::Modulo; break;
+                    case ast::BinaryOperator::BinaryAnd: op = O::And; break;
+                    case ast::BinaryOperator::BinaryOr: op = O::Or; break;
+                    case ast::BinaryOperator::BinaryXor: op = O::Xor; break;
+                    case ast::BinaryOperator::BinaryXnor: op = O::Xnor; break;
+                    case ast::BinaryOperator::Equality: op = O::Equal; break;
+                    case ast::BinaryOperator::Inequality: op = O::NotEqual; break;
+                    case ast::BinaryOperator::CaseEquality: op = O::CaseEqual; break;
+                    case ast::BinaryOperator::CaseInequality: op = O::CaseNotEqual; break;
+                    case ast::BinaryOperator::GreaterThanEqual: op = O::GreaterEqual; break;
+                    case ast::BinaryOperator::GreaterThan: op = O::Greater; break;
+                    case ast::BinaryOperator::LessThanEqual: op = O::LessEqual; break;
+                    case ast::BinaryOperator::LessThan: op = O::Less; break;
+                    case ast::BinaryOperator::LogicalAnd: op = O::LogicalAnd; break;
+                    case ast::BinaryOperator::LogicalOr: op = O::LogicalOr; break;
+                    case ast::BinaryOperator::LogicalShiftLeft: op = O::ShiftLeft; break;
+                    case ast::BinaryOperator::LogicalShiftRight: op = O::ShiftRight; break;
+                    default: return false;
+                }
+                nodes.push_back({K::Binary, op, 2, {}, sir::TerminalSelect::Whole, 0, 0, 0, true});
+                return walk(b.left()) && walk(b.right());
+            }
+            case ast::ExpressionKind::ConditionalOp: {
+                const auto& c = e.as<ast::ConditionalExpression>();
+                if (c.conditions.size() != 1 || c.conditions[0].pattern != nullptr) return false;
+                nodes.push_back(
+                    {K::Conditional, O::None, 3, {}, sir::TerminalSelect::Whole, 0, 0, 0, true});
+                return walk(*c.conditions[0].expr) && walk(c.left()) && walk(c.right());
+            }
+            case ast::ExpressionKind::Concatenation: {
+                const auto& c = e.as<ast::ConcatenationExpression>();
+                nodes.push_back({K::Concat,
+                                 O::None,
+                                 static_cast<std::uint32_t>(c.operands().size()),
+                                 {},
+                                 sir::TerminalSelect::Whole,
+                                 0,
+                                 0,
+                                 0,
+                                 true});
+                for (const auto* operand : c.operands())
+                    if (!walk(*operand)) return false;
+                return true;
+            }
+            case ast::ExpressionKind::Replication: {
+                const auto& r = e.as<ast::ReplicationExpression>();
+                nodes.push_back(
+                    {K::Replicate, O::None, 2, {}, sir::TerminalSelect::Whole, 0, 0, 0, true});
+                return walk(r.count()) && walk(r.concat());
+            }
+            default: return false;
+        }
+    };
+    if (!walk(root)) nodes.clear();
+    return nodes;
 }
 
 std::uint64_t Lowerer::pulseLimitTicks(const slang::ConstantValue& value,
@@ -603,6 +771,7 @@ void Lowerer::prepareModulePaths() {
                 declared.polarity = polarity(path.polarity);
                 declared.inputs = std::move(writtenInputs);
                 declared.outputs = std::move(writtenOutputs);
+                if (condition != nullptr) declared.condition = conditionTree(*condition);
                 // The data source of an edge-sensitive path (30.4.3): a net
                 // of the instance, named once every view of a declaration
                 // is made (below), or an expression.
@@ -646,8 +815,9 @@ void Lowerer::prepareModulePaths() {
                     flags.emplace_back(
                         flag(controls.onDetect, pulses_.onDetect, destination),
                         flag(controls.showCancelled, pulses_.showCancelled, destination));
-                for (const auto& [source, sourceDeclaration] : inputs)
+                for (std::size_t i = 0; i < inputs.size(); ++i)
                     for (std::size_t o = 0; o < outputs.size(); ++o) {
+                        const auto& [source, sourceDeclaration] = inputs[i];
                         const auto& [destination, destinationDeclaration] = outputs[o];
                         sir::ModulePath row;
                         row.instance = instance;
@@ -673,6 +843,8 @@ void Lowerer::prepareModulePaths() {
                         row.onDetect = flags[o].first;
                         row.showCancelled = flags[o].second;
                         row.declaration = declaration;
+                        row.input = static_cast<std::uint32_t>(i);
+                        row.output = static_cast<std::uint32_t>(o);
                         modulePaths_.push_back({row, &path});
                         // A variable keeps its procedural storage; its port's
                         // private net carries the strength (O12).

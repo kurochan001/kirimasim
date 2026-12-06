@@ -1,0 +1,764 @@
+// Copyright (c) 2026 The kirimasim Authors
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+// The SDF annotator (P6 M6, docs/notes/p6-sdf-proposal.md sections 2 to 10):
+// cells located below the scope, their items matched with the design in
+// file order, values selected, scaled, converted and written through the
+// scheduler's writes that VPI uses (Scheduler::writeModulePathDelays).
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <map>
+#include <new>
+#include <span>
+#include <string>
+#include <utility>
+
+#include "kirimasim/kernel/module_path.h"
+#include "kirimasim/kernel/sdf_annotate.h"
+#include "kirimasim/kernel/sim.h"
+
+namespace kirimasim::kernel::sdf {
+namespace {
+
+char lower(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; }
+bool same(std::string_view a, std::string_view b) {
+    if (a.size() != b.size()) return false;
+    for (std::size_t i = 0; i < a.size(); ++i)
+        if (lower(a[i]) != lower(b[i])) return false;
+    return true;
+}
+std::string_view trim(std::string_view s) {
+    while (!s.empty() && (s.front() == ' ' || s.front() == '\t'))
+        s.remove_prefix(1);
+    while (!s.empty() && (s.back() == ' ' || s.back() == '\t'))
+        s.remove_suffix(1);
+    return s;
+}
+
+/// A name in an instance's hierarchical name: its text without escapes, and
+/// whether it was an escaped identifier.
+struct Component {
+    std::string text;
+    bool escaped = false;
+};
+/// The components of `name` after `prefix` and its dot, or of all of it.
+std::vector<Component> components(std::string_view name) {
+    std::vector<Component> parts;
+    std::size_t i = 0;
+    while (i < name.size()) {
+        Component c;
+        if (name[i] == '\\') {
+            c.escaped = true;
+            ++i;
+            while (i < name.size() && name[i] != ' ')
+                c.text += name[i++];
+            if (i < name.size()) ++i;  // the space that ends it
+        } else {
+            while (i < name.size() && name[i] != '.')
+                c.text += name[i++];
+        }
+        parts.push_back(std::move(c));
+        if (i < name.size() && name[i] == '.') ++i;
+    }
+    return parts;
+}
+
+/// One transition's limit as the run keeps it.
+struct Limit {
+    std::uint64_t value = 0;
+    bool percent = false;
+};
+
+/// The delays and limits of one row after an item, before they are written.
+struct RowWrite {
+    std::uint32_t order = 0;
+    std::uint32_t path = 0;
+    const DesignPathRow* row = nullptr;
+    ModulePathDelays delays{};
+    ModulePathTransitionLimits limits{};
+};
+
+/// The place in a list of 1, 2, 3, 6 or 12 values that gives each of the
+/// first six transitions (30.5.1).
+constexpr std::array<std::array<std::uint8_t, 6>, 13> kSource = [] {
+    std::array<std::array<std::uint8_t, 6>, 13> s{};
+    s[1] = {0, 0, 0, 0, 0, 0};
+    s[2] = {0, 1, 0, 0, 1, 1};
+    s[3] = {0, 1, 2, 0, 2, 1};
+    s[6] = {0, 1, 2, 3, 4, 5};
+    s[12] = {0, 1, 2, 3, 4, 5};
+    return s;
+}();
+/// The x transitions: the two transitions each takes the least or the most
+/// of (30.5.1), as places in ModulePathDelays.
+struct XFormula {
+    std::uint8_t a, b;
+    bool most;
+};
+constexpr std::array<XFormula, 6> kX = {
+    {{0, 2, false}, {0, 3, true}, {1, 4, false}, {1, 5, true}, {2, 4, true}, {3, 5, false}}};
+
+class Annotator {
+public:
+    Annotator(const Design& design, std::uint32_t scope, const File& file, const Options& options,
+              Scheduler& scheduler, Result& result)
+        : d_(design), scope_(scope), f_(file), o_(options), s_(scheduler), r_(result) {}
+
+    void run() {
+        prepare();
+        // Every cell is located and checked before anything changes
+        // (section 3, 1497 5.3.2).
+        std::vector<std::vector<std::uint32_t>> located(f_.cells.size());
+        for (std::size_t c = 0; c < f_.cells.size(); ++c) {
+            const auto& cell = f_.cells[c];
+            located[c] = locate(cell);
+            for (const auto& item : cell.items)
+                if (const auto* delay = std::get_if<Delay>(&item)) {
+                    if (delay->kind != DelayKind::IoPath && delay->kind != DelayKind::PathPulse &&
+                        delay->kind != DelayKind::PathPulsePercent)
+                        return fail(delay->at, "unsupported: SDF " + kindName(delay->kind) +
+                                                   " (not implemented yet)");
+                } else if (const auto* check = std::get_if<Check>(&item)) {
+                    return fail(check->at, "unsupported: SDF TIMINGCHECK (not implemented yet)");
+                }
+            if (r_.error) return;
+        }
+        for (std::size_t c = 0; c < f_.cells.size(); ++c) {
+            const auto& cell = f_.cells[c];
+            if (located[c].empty()) {
+                warn(cell.instanceAt,
+                     cell.form == InstanceForm::All
+                         ? "no instance of cell type \"" + cell.type + "\" at or below " +
+                               d_.instances[scope_].name + "; the cell is skipped"
+                         : "no instance " + pathText(cell.instance) + " below " +
+                               d_.instances[scope_].name + "; the cell is skipped");
+                continue;
+            }
+            for (const auto instance : located[c])
+                for (const auto& item : cell.items)
+                    apply(instance, item);
+        }
+    }
+
+private:
+    const Design& d_;
+    std::uint32_t scope_;
+    const File& f_;
+    const Options& o_;
+    Scheduler& s_;
+    Result& r_;
+    /// Each instance's components below its parent.
+    std::vector<std::vector<Component>> own_;
+    /// The paths of each instance.
+    std::vector<std::vector<std::uint32_t>> pathsOf_;
+    /// The instances below the scope by their components, joined.
+    std::map<std::string, std::vector<std::uint32_t>> below_;
+
+    void fail(Position at, std::string text) {
+        if (!r_.error) r_.error = Message{at, std::move(text)};
+    }
+    void warn(Position at, std::string text) {
+        r_.log.push_back(std::to_string(at.line) + ":" + std::to_string(at.column) +
+                         ": warning: " + text);
+        r_.warnings.push_back({at, std::move(text)});
+    }
+
+    static std::string kindName(DelayKind k) {
+        switch (k) {
+            case DelayKind::IoPath: return "IOPATH";
+            case DelayKind::Port: return "PORT";
+            case DelayKind::Interconnect: return "INTERCONNECT";
+            case DelayKind::NetDelay: return "NETDELAY";
+            case DelayKind::Device: return "DEVICE";
+            case DelayKind::PathPulse: return "PATHPULSE";
+            case DelayKind::PathPulsePercent: return "PATHPULSEPERCENT";
+        }
+        return "?";
+    }
+    std::string pathText(const std::vector<std::string>& path) const {
+        std::string s;
+        for (const auto& p : path) {
+            if (!s.empty()) s += f_.divider;
+            s += p;
+        }
+        return s;
+    }
+    static std::string portText(const Port& p, char divider) {
+        std::string s;
+        for (const auto& part : p.path)
+            s += part + divider;
+        s += p.name;
+        if (p.msb && p.lsb) {
+            s += '[';
+            s += std::to_string(*p.msb);
+            if (*p.lsb != *p.msb) {
+                s += ':';
+                s += std::to_string(*p.lsb);
+            }
+            s += ']';
+        }
+        return s;
+    }
+    std::string itemText(const Delay& d) const {
+        std::string s = kindName(d.kind);
+        if (d.condition == PathCondition::Cond) s = "COND " + s;
+        if (d.condition == PathCondition::CondElse) s = "CONDELSE " + s;
+        if (!d.ports) return s;
+        s += ' ';
+        static constexpr const char* edges[] = {"",   "posedge", "negedge", "01", "10",
+                                                "0z", "z1",      "1z",      "z0"};
+        if (d.from.edge != Edge::None)
+            s += "(" + std::string(edges[static_cast<int>(d.from.edge)]) + " " +
+                 portText(d.from.port, f_.divider) + ")";
+        else
+            s += portText(d.from.port, f_.divider);
+        return s + " " + portText(d.to, f_.divider);
+    }
+
+    void prepare() {
+        own_.resize(d_.instances.size());
+        pathsOf_.resize(d_.instances.size());
+        for (std::size_t i = 0; i < d_.instances.size(); ++i) {
+            const auto& instance = d_.instances[i];
+            std::string_view rest = instance.name;
+            if (instance.parent < d_.instances.size()) {
+                const auto& parent = d_.instances[instance.parent].name;
+                if (rest.size() > parent.size() && rest.substr(0, parent.size()) == parent &&
+                    rest[parent.size()] == '.')
+                    rest.remove_prefix(parent.size() + 1);
+            }
+            own_[i] = components(rest);
+        }
+        for (std::uint32_t p = 0; p < d_.paths.size(); ++p)
+            if (d_.paths[p].instance < pathsOf_.size()) pathsOf_[d_.paths[p].instance].push_back(p);
+        for (std::uint32_t i = 0; i < d_.instances.size(); ++i)
+            if (const auto rel = relative(i, scope_); rel && !rel->empty())
+                below_[key(*rel)].push_back(i);
+    }
+    /// The components of `inner` below `outer`, or none when it is not below.
+    std::optional<std::vector<Component>> relative(std::uint32_t inner, std::uint32_t outer) const {
+        std::vector<const std::vector<Component>*> chain;
+        auto at = inner;
+        while (at != outer) {
+            if (at >= d_.instances.size()) return std::nullopt;
+            chain.push_back(&own_[at]);
+            at = d_.instances[at].parent;
+        }
+        std::vector<Component> made;
+        for (auto it = chain.rbegin(); it != chain.rend(); ++it)
+            made.insert(made.end(), (*it)->begin(), (*it)->end());
+        return made;
+    }
+    static std::string key(const std::vector<Component>& parts) {
+        std::string k;
+        for (const auto& p : parts)
+            k += p.text + '\x1f';
+        return k;
+    }
+    static std::string key(const std::vector<std::string>& parts) {
+        std::string k;
+        for (const auto& p : parts)
+            k += p + '\x1f';
+        return k;
+    }
+    /// The instance that `path` names below `outer`: one with that exact
+    /// name before an element of an array or a loop (section 4).
+    std::optional<std::uint32_t> find(std::uint32_t outer,
+                                      const std::vector<std::string>& path) const {
+        if (path.empty()) return outer;
+        const std::vector<std::uint32_t>* candidates = nullptr;
+        std::vector<std::uint32_t> scanned;
+        if (outer == scope_) {
+            const auto it = below_.find(key(path));
+            if (it == below_.end()) return std::nullopt;
+            candidates = &it->second;
+        } else {
+            for (std::uint32_t i = 0; i < d_.instances.size(); ++i)
+                if (const auto rel = relative(i, outer); rel && key(*rel) == key(path))
+                    scanned.push_back(i);
+            candidates = &scanned;
+        }
+        std::optional<std::uint32_t> best;
+        std::size_t bestEscaped = 0;
+        for (const auto i : *candidates) {
+            const auto rel = relative(i, outer);
+            if (!rel) continue;
+            const auto escaped = static_cast<std::size_t>(std::count_if(
+                rel->begin(), rel->end(), [](const Component& c) { return c.escaped; }));
+            if (!best || escaped > bestEscaped) {
+                best = i;
+                bestEscaped = escaped;
+            }
+        }
+        return best;
+    }
+    std::vector<std::uint32_t> locate(const Cell& cell) {
+        std::vector<std::uint32_t> found;
+        if (cell.form == InstanceForm::All) {
+            for (std::uint32_t i = 0; i < d_.instances.size(); ++i)
+                if (relative(i, scope_) && d_.instances[i].definition == cell.type)
+                    found.push_back(i);
+            return found;
+        }
+        const auto at = find(scope_, cell.form == InstanceForm::Region ? std::vector<std::string>{}
+                                                                       : cell.instance);
+        if (!at) return found;
+        if (d_.instances[*at].definition != cell.type) {
+            fail(cell.at, "CELLTYPE \"" + cell.type + "\" differs from the module of " +
+                              d_.instances[*at].name + ", \"" + d_.instances[*at].definition +
+                              "\" (IEEE 1497-2001 5.3.2)");
+            return found;
+        }
+        found.push_back(*at);
+        return found;
+    }
+
+    /// The member that the options select from a value, scaled; none for an
+    /// empty member (section 2).
+    std::optional<long double> select(const Value& v) const {
+        const auto m = static_cast<std::size_t>(o_.member);
+        const std::size_t base =
+            o_.scaleType == ScaleType::FromMtm ? m : static_cast<std::size_t>(o_.scaleType) - 1;
+        const auto& x = v.members[base];
+        if (!x) return std::nullopt;
+        return static_cast<long double>(*x) * static_cast<long double>(o_.scale[m]);
+    }
+    /// A time of the file's unit, rounded to the precision of the module
+    /// that holds the item and given in ticks (section 4).
+    long double ticks(long double x, std::uint32_t instance) const {
+        const int precision = d_.instances[instance].precision;
+        const auto rounded = std::round(x * std::pow(10.0L, f_.timescale - precision));
+        return rounded * std::pow(10.0L, precision - d_.precision);
+    }
+    std::optional<long double> time(const Value& v, std::uint32_t instance) const {
+        const auto x = select(v);
+        if (!x) return std::nullopt;
+        return ticks(*x, instance);
+    }
+    /// A delay or limit as ticks, never below 0 (1497 5.4.3, 32.7); none at
+    /// 2^64 ticks or more.
+    static std::optional<std::uint64_t> clamp(long double t) {
+        if (!(t >= 0)) return 0;
+        if (t >= std::ldexp(1.0L, 64)) return std::nullopt;
+        return static_cast<std::uint64_t>(t);
+    }
+    std::uint64_t ticksOf(const Limit& l, std::uint64_t delay) const {
+        return l.percent ? pulseLimitTicks(ModulePathPulseLimits::Percent, l.value, delay)
+                         : l.value;
+    }
+
+    /// Whether a row's bit lies in a port's bits.
+    static bool within(const Port& p, std::int64_t index) {
+        if (!p.msb || !p.lsb) return true;
+        const auto lo = std::min(*p.msb, *p.lsb), hi = std::max(*p.msb, *p.lsb);
+        return index >= lo && index <= hi;
+    }
+    bool conditionMatches(const Condition& sdf, const DesignPath& path) const {
+        const auto& e = sdf.expression;
+        const auto& m = path.condition;
+        if (e.size() != m.size()) return false;
+        for (std::size_t i = 0; i < e.size(); ++i) {
+            const auto& a = e[i];
+            const auto& b = m[i];
+            if (a.kind == NodeKind::Signal && a.constantName) {
+                // `b1` and the like: a signal of that name, or the constant.
+                if (b.kind == NodeKind::Constant) {
+                    if (!b.known || b.value != a.value) return false;
+                    continue;
+                }
+            }
+            if (a.kind != b.kind || a.op != b.op || a.operands != b.operands) return false;
+            if (a.kind == NodeKind::Constant && (!b.known || a.value != b.value)) return false;
+            if (a.kind == NodeKind::Signal) {
+                if (!a.signal.path.empty() || a.signal.name != b.name) return false;
+                const auto& msb = a.signal.msb;
+                const auto& lsb = a.signal.lsb;
+                if (!msb || !lsb) {
+                    if (b.select != DesignNode::Select::Whole) return false;
+                } else if (*msb == *lsb && b.select == DesignNode::Select::Bit) {
+                    if (b.msb != *msb) return false;
+                } else if (b.select != DesignNode::Select::Part || b.msb != *msb || b.lsb != *lsb) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /// The rows of the paths of `instance` that an item names: by ports,
+    /// bits, edge and condition (section 6).
+    std::vector<std::pair<std::uint32_t, const DesignPathRow*>>
+    rowsFor(std::uint32_t instance, const Delay& d, bool all) const {
+        std::vector<std::pair<std::uint32_t, const DesignPathRow*>> rows;
+        for (const auto p : pathsOf_[instance]) {
+            const auto& path = d_.paths[p];
+            if (!all) {
+                if (d.from.edge == Edge::Posedge && path.edge != PathEdge::Pos) continue;
+                if (d.from.edge == Edge::Negedge && path.edge != PathEdge::Neg) continue;
+                if (d.condition == PathCondition::CondElse && path.enable != PathEnable::IfNone)
+                    continue;
+                if (d.condition == PathCondition::Cond &&
+                    (path.enable != PathEnable::Condition || !conditionMatches(d.cond, path)))
+                    continue;
+            }
+            for (const auto& row : path.rows) {
+                if (!all) {
+                    if (row.input >= path.inputs.size() || row.output >= path.outputs.size())
+                        continue;
+                    if (path.inputs[row.input].name != d.from.port.name ||
+                        path.outputs[row.output].name != d.to.name)
+                        continue;
+                    if (!within(d.from.port, row.source) || !within(d.to, row.destination))
+                        continue;
+                }
+                rows.emplace_back(p, &row);
+            }
+        }
+        return rows;
+    }
+
+    std::string rowName(std::uint32_t instance, const DesignPath& path,
+                        const DesignPathRow& row) const {
+        const auto bit = [](const DesignTerminal& t, std::int64_t index) {
+            return t.select || t.msb != t.lsb ? t.name + "[" + std::to_string(index) + "]" : t.name;
+        };
+        return d_.instances[instance].name + ".(" + bit(path.inputs[row.input], row.source) +
+               " => " + bit(path.outputs[row.output], row.destination) + ")";
+    }
+    void logRow(Position at, std::uint32_t instance, const RowWrite& w) {
+        const auto& path = d_.paths[w.path];
+        std::string line = std::to_string(at.line) + ":" + std::to_string(at.column) + ": " +
+                           rowName(instance, path, *w.row) + ": delays =";
+        for (const auto& delay : w.delays)
+            line += " " + std::to_string(delay.value_or(0));
+        const auto limits = [&](const char* what, const std::array<std::uint64_t, 12>& v,
+                                const std::array<bool, 12>& percent) {
+            line += std::string(", ") + what + " =";
+            for (std::size_t t = 0; t < 12; ++t)
+                line += " " + std::to_string(v[t]) + (percent[t] ? "%" : "");
+        };
+        limits("reject", w.limits.reject, w.limits.rejectPercent);
+        limits("error", w.limits.error, w.limits.errorPercent);
+        r_.log.push_back(std::move(line));
+    }
+
+    void apply(std::uint32_t instance, const Item& item) {
+        if (const auto* label = std::get_if<Label>(&item)) {
+            warn(label->at,
+                 "LABEL " + label->name + ": specparams are not annotated (IEEE 1800-2023 32.4.3)");
+            return;
+        }
+        const auto& d = std::get<Delay>(item);
+        std::uint32_t at = instance;
+        if (d.ports && !d.from.port.path.empty()) {
+            // Ports of an instance below the cell's (A.1.3).
+            if (d.to.path != d.from.port.path) {
+                warn(d.at, itemText(d) + ": the ports are in different instances; not annotated");
+                return;
+            }
+            const auto found = find(instance, d.from.port.path);
+            if (!found) {
+                warn(d.at, itemText(d) + ": no instance " + pathText(d.from.port.path) + " below " +
+                               d_.instances[instance].name + "; not annotated");
+                return;
+            }
+            at = *found;
+        }
+        if (d.kind == DelayKind::IoPath) {
+            if (d.retain)
+                warn(d.at, itemText(d) + ": RETAIN is ignored (IEEE 1800-2023 Table 32-1); the "
+                                         "delays are annotated");
+            if (d.from.edge != Edge::None && d.from.edge != Edge::Posedge &&
+                d.from.edge != Edge::Negedge) {
+                warn(d.at, itemText(d) + ": an edge of 01, 10, 0z, z1, 1z or z0 matches no "
+                                         "module path; not annotated");
+                return;
+            }
+        }
+        const auto rows = rowsFor(at, d, !d.ports);
+        if (rows.empty()) {
+            warn(d.at, itemText(d) + ": no module path of " + d_.instances[at].name +
+                           " matches; not annotated");
+            return;
+        }
+        std::vector<RowWrite> writes;
+        writes.reserve(rows.size());
+        for (const auto& [p, row] : rows) {
+            RowWrite w;
+            w.order = row->order;
+            w.path = p;
+            w.row = row;
+            const auto* spec = s_.modulePathAt(row->order);
+            const auto limits = s_.modulePathLimits(row->order);
+            if (spec == nullptr || !limits) {
+                fail(d.at,
+                     "the module path rows of " + d_.instances[at].name + " are not configured");
+                return;
+            }
+            w.delays = spec->delays;
+            w.limits = *limits;
+            const auto problem = d.kind == DelayKind::IoPath ? delays(d, at, w) : pulses(d, at, w);
+            if (!problem.empty()) {
+                warn(d.at, itemText(d) + ": " + problem + "; not annotated");
+                return;
+            }
+            writes.push_back(w);
+        }
+        for (const auto& w : writes) {
+            const std::uint32_t order = w.order;
+            const auto error = s_.writeModulePathDelays(std::span(&order, 1), w.delays, &w.limits);
+            if (error == StrengthError::ResourceLimit) {
+                fail(d.at, "out of memory");
+                return;
+            }
+            if (error != StrengthError::None) {
+                warn(d.at, itemText(d) + ": the module path refused the values; not annotated");
+                return;
+            }
+            logRow(d.at, at, w);
+        }
+    }
+
+    /// IOPATH's delays and limits for one row (section 5); the problem, or
+    /// nothing.
+    std::string delays(const Delay& d, std::uint32_t instance, RowWrite& w) const {
+        const auto n = d.values.size();
+        const std::size_t length = n <= 3 ? n : n <= 6 ? 6 : 12;
+        std::array<std::optional<long double>, 12> given{};
+        for (std::size_t i = 0; i < n; ++i)
+            given[i] = time(d.values[i].delay, instance);
+        const auto spread = spreadTransitions<long double>(
+            std::span<const std::optional<long double>>(given.data(), length));
+        if (!spread) return "a list of " + std::to_string(n) + " delay values";
+        const auto old = w.delays;
+        for (std::size_t t = 0; t < 12; ++t) {
+            const auto& step = (*spread)[t];
+            if (!step) continue;
+            long double sum = *step;
+            if (d.increment) {
+                const auto& before = old[t];
+                if (!before) return "a delay of 2^64 ticks or more";
+                sum += static_cast<long double>(*before);
+            }
+            const auto value = clamp(sum);
+            if (!value) return "a delay of 2^64 ticks or more";
+            w.delays[t] = value;
+        }
+        // The delays after the item, every one of them now known.
+        std::array<std::uint64_t, 12> after{};
+        for (std::size_t t = 0; t < 12; ++t) {
+            const auto& delay = w.delays[t];
+            if (!delay) return "a delay of 2^64 ticks or more";
+            after[t] = *delay;
+        }
+        // The limits of the first six transitions, each from the value that
+        // gives it; the x transitions from those (30.5.1).
+        const auto oldLimits = w.limits;
+        std::array<std::optional<std::uint64_t>, 12> reject{}, error{};
+        std::array<bool, 12> keepReject{}, keepError{};
+        const auto limitOf = [&](const Value& v, const Limit& current, std::uint64_t oldDelay,
+                                 std::optional<std::uint64_t>& out, bool& keep) -> std::string {
+            const auto given = time(v, instance);
+            if (!given) {
+                keep = true;
+                return {};
+            }
+            const auto value =
+                clamp(d.increment ? static_cast<long double>(ticksOf(current, oldDelay)) + *given
+                                  : *given);
+            if (!value) return "a pulse limit of 2^64 ticks or more";
+            out = value;
+            return {};
+        };
+        const std::size_t direct = length == 12 ? 12 : 6;
+        for (std::size_t t = 0; t < direct; ++t) {
+            const auto i = length == 12 ? t : kSource[length][t];
+            if (i >= n) {
+                keepReject[t] = keepError[t] = true;
+                continue;
+            }
+            const auto& value = d.values[i];
+            if (value.count == 1 && !(*spread)[t]) {
+                // An empty value changes nothing, its limits included.
+                keepReject[t] = keepError[t] = true;
+                continue;
+            }
+            if (value.count == 1) {
+                // A delay alone: the limits of --pulse-reject and
+                // --pulse-error, as times of the new delay (section 5).
+                reject[t] =
+                    pulseLimitTicks(ModulePathPulseLimits::Percent, d_.pulseReject, after[t]);
+                error[t] = pulseLimitTicks(ModulePathPulseLimits::Percent, d_.pulseError, after[t]);
+                continue;
+            }
+            const Limit oldReject{oldLimits.reject[t], oldLimits.rejectPercent[t]};
+            const Limit oldError{oldLimits.error[t], oldLimits.errorPercent[t]};
+            const auto oldDelay = old[t].value_or(after[t]);
+            if (auto p = limitOf(value.reject, oldReject, oldDelay, reject[t], keepReject[t]);
+                !p.empty())
+                return p;
+            if (auto p = limitOf(value.error, oldError, oldDelay, error[t], keepError[t]);
+                !p.empty())
+                return p;
+        }
+        if (length != 12)
+            for (std::size_t x = 0; x < kX.size(); ++x) {
+                const auto t = 6 + x;
+                const auto& f = kX[x];
+                const auto pick = [&](const std::array<std::optional<std::uint64_t>, 12>& v,
+                                      const std::array<bool, 12>& keep,
+                                      std::optional<std::uint64_t>& out, bool& kept) {
+                    if (keep[f.a] || keep[f.b] || !v[f.a] || !v[f.b]) {
+                        kept = true;
+                        return;
+                    }
+                    out = f.most ? std::max(*v[f.a], *v[f.b]) : std::min(*v[f.a], *v[f.b]);
+                };
+                pick(reject, keepReject, reject[t], keepReject[t]);
+                pick(error, keepError, error[t], keepError[t]);
+            }
+        for (std::size_t t = 0; t < 12; ++t) {
+            if (const auto& r = reject[t]; r && !keepReject[t]) {
+                w.limits.reject[t] = *r;
+                w.limits.rejectPercent[t] = false;
+            }
+            if (const auto& e = error[t]; e && !keepError[t]) {
+                w.limits.error[t] = *e;
+                w.limits.errorPercent[t] = false;
+            }
+        }
+        return checkLimits(w);
+    }
+
+    /// PATHPULSE's or PATHPULSEPERCENT's limits for one row (section 6).
+    std::string pulses(const Delay& d, std::uint32_t instance, RowWrite& w) const {
+        const bool percent = d.kind == DelayKind::PathPulsePercent;
+        std::optional<std::uint64_t> values[2];
+        for (std::uint8_t i = 0; i < d.pulseCount; ++i) {
+            if (percent) {
+                // A percentage is no time: selected, not scaled, and kept
+                // as a whole percentage (UNSPECIFIED_BEHAVIOR.md O17).
+                const auto m = static_cast<std::size_t>(o_.member);
+                const std::size_t base = o_.scaleType == ScaleType::FromMtm
+                                             ? m
+                                             : static_cast<std::size_t>(o_.scaleType) - 1;
+                if (const auto& x = d.pulse[i].members[base])
+                    values[i] =
+                        static_cast<std::uint64_t>(std::llround(std::clamp(*x, 0.0, 100.0)));
+                continue;
+            }
+            if (const auto t = time(d.pulse[i], instance)) {
+                values[i] = clamp(*t);
+                if (!values[i]) return "a pulse limit of 2^64 ticks or more";
+            }
+        }
+        const auto reject = values[0];
+        const auto error = d.pulseCount == 2 ? values[1] : values[0];
+        for (std::size_t t = 0; t < 12; ++t) {
+            if (reject) {
+                w.limits.reject[t] = *reject;
+                w.limits.rejectPercent[t] = percent;
+            }
+            if (error) {
+                w.limits.error[t] = *error;
+                w.limits.errorPercent[t] = percent;
+            }
+        }
+        return checkLimits(w);
+    }
+
+    std::string checkLimits(const RowWrite& w) const {
+        for (std::size_t t = 0; t < 12; ++t) {
+            const auto delay = w.delays[t].value_or(0);
+            if (ticksOf({w.limits.error[t], w.limits.errorPercent[t]}, delay) <
+                ticksOf({w.limits.reject[t], w.limits.rejectPercent[t]}, delay))
+                return "an error limit below its reject limit";
+        }
+        return {};
+    }
+};
+
+}  // namespace
+
+std::optional<std::string> readOptions(std::string_view mtm, std::string_view factors,
+                                       std::string_view type, Member tool, Options& out) {
+    out = Options{};
+    mtm = trim(mtm);
+    if (mtm.empty() || same(mtm, "TOOL_CONTROL"))
+        out.member = tool;
+    else if (same(mtm, "MINIMUM"))
+        out.member = Member::Minimum;
+    else if (same(mtm, "TYPICAL"))
+        out.member = Member::Typical;
+    else if (same(mtm, "MAXIMUM"))
+        out.member = Member::Maximum;
+    else
+        return "$sdf_annotate: mtm_spec \"" + std::string(mtm) +
+               "\" is none of MAXIMUM, MINIMUM, TYPICAL and TOOL_CONTROL";
+    factors = trim(factors);
+    if (!factors.empty()) {
+        const std::string text(factors);
+        const char* at = text.c_str();
+        for (std::size_t i = 0; i < 3; ++i) {
+            while (*at == ' ' || *at == '\t')
+                ++at;
+            char* end = nullptr;
+            const bool number = (*at >= '0' && *at <= '9') || *at == '.';
+            const double v = number ? std::strtod(at, &end) : 0.0;
+            if (!number || end == at || !std::isfinite(v) || v < 0)
+                return "$sdf_annotate: scale_factors \"" + text +
+                       "\" is not three numbers not below 0, as 1.0:1.0:1.0";
+            out.scale[i] = v;
+            at = end;
+            while (*at == ' ' || *at == '\t')
+                ++at;
+            if (i < 2) {
+                if (*at != ':')
+                    return "$sdf_annotate: scale_factors \"" + text +
+                           "\" is not three numbers not below 0, as 1.0:1.0:1.0";
+                ++at;
+            }
+        }
+        if (*at != '\0')
+            return "$sdf_annotate: scale_factors \"" + text +
+                   "\" is not three numbers not below 0, as 1.0:1.0:1.0";
+    }
+    type = trim(type);
+    if (type.empty() || same(type, "FROM_MTM"))
+        out.scaleType = ScaleType::FromMtm;
+    else if (same(type, "FROM_MINIMUM"))
+        out.scaleType = ScaleType::FromMinimum;
+    else if (same(type, "FROM_TYPICAL"))
+        out.scaleType = ScaleType::FromTypical;
+    else if (same(type, "FROM_MAXIMUM"))
+        out.scaleType = ScaleType::FromMaximum;
+    else
+        return "$sdf_annotate: scale_type \"" + std::string(type) +
+               "\" is none of FROM_MINIMUM, FROM_TYPICAL, FROM_MAXIMUM and FROM_MTM";
+    return std::nullopt;
+}
+
+Result annotate(const Design& design, std::uint32_t scope, const File& file, const Options& options,
+                Scheduler& scheduler) noexcept {
+    Result result;
+    try {
+        if (scope >= design.instances.size()) {
+            result.error = Message{{}, "$sdf_annotate: the scope is not a module instance"};
+            return result;
+        }
+        Annotator(design, scope, file, options, scheduler, result).run();
+    } catch (...) {
+        // Out of memory, bad_alloc or length_error: the annotator throws
+        // nothing else. Rows written before it stay written.
+        try {
+            result.error = Message{{}, "out of memory"};
+        } catch (...) {
+            result.error.reset();  // not reached: small strings hold the text
+        }
+    }
+    return result;
+}
+
+}  // namespace kirimasim::kernel::sdf

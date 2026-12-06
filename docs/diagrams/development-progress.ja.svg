@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · 開発の進捗</title>
-  <desc id="desc">P0〜P5 は完了。P5 は 0.5.0 で公開。P6 は進行中で、P6 タイミング計画（スイッチレベル、モジュールパス、タイミングチェック）の 9 つのマイルストーンのうち、M0〜M5 と M7 は手順を終え、M6 と M8 は未着手。P6 の並列実行と埋め込みの部分は数に含めない。IHP sg13g2 のライブラリでは、出力の 30,400 行が両方式で Icarus 13.0 と一致（パス遅延はすべて 0）。P7 は計画段階。</desc>
+  <desc id="desc">P0〜P5 は完了。P5 は 0.5.0 で公開。P6 は進行中で、P6 タイミング計画（スイッチレベル、モジュールパス、タイミングチェック）の 9 つのマイルストーンのうち、M0〜M5 と M7 は手順を終え、M6 は 5 つの手順のうち手順 1 を終え、M8 は未着手。P6 の並列実行と埋め込みの部分は数に含めない。IHP sg13g2 のライブラリでは、出力の 30,400 行が両方式で Icarus 13.0 と一致（パス遅延はすべて 0）。P7 は計画段階。</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -61,7 +61,7 @@
   <path d="M24 449h632" stroke="#dce4e4"/>
   <text x="26" y="473" class="id">M6</text>
   <text x="95" y="473" class="name">SDF のバックアノテーション</text>
-  <text x="654" y="473" class="status" text-anchor="end">未着手</text>
+  <text x="654" y="473" class="status active" text-anchor="end">手順 1／5：IOPATH、COND、PATHPULSE</text>
   <path d="M24 483h632" stroke="#dce4e4"/>
   <text x="26" y="507" class="id">M7</text>
   <text x="95" y="507" class="name">パスとチェックの VPI</text>

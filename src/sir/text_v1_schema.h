@@ -146,6 +146,15 @@ ENUM_ITEMS(TerminalSelect, ENUM_VALUE(Whole), ENUM_VALUE(Bit), ENUM_VALUE(Part),
 ENUM_ITEMS(TerminalDirection, ENUM_VALUE(None), ENUM_VALUE(Input), ENUM_VALUE(Output),
            ENUM_VALUE(InOut))
 ENUM_ITEMS(PathPolarity, ENUM_VALUE(Unknown), ENUM_VALUE(Positive), ENUM_VALUE(Negative))
+ENUM_ITEMS(ConditionNodeKind, ENUM_VALUE(Signal), ENUM_VALUE(Constant), ENUM_VALUE(Unary),
+           ENUM_VALUE(Binary), ENUM_VALUE(Conditional), ENUM_VALUE(Concat), ENUM_VALUE(Replicate))
+ENUM_ITEMS(ConditionOperator, ENUM_VALUE(None), ENUM_VALUE(Plus), ENUM_VALUE(Minus),
+           ENUM_VALUE(LogicalNot), ENUM_VALUE(BitNot), ENUM_VALUE(And), ENUM_VALUE(Nand),
+           ENUM_VALUE(Or), ENUM_VALUE(Nor), ENUM_VALUE(Xor), ENUM_VALUE(Xnor), ENUM_VALUE(Multiply),
+           ENUM_VALUE(Divide), ENUM_VALUE(Modulo), ENUM_VALUE(ShiftLeft), ENUM_VALUE(ShiftRight),
+           ENUM_VALUE(Less), ENUM_VALUE(LessEqual), ENUM_VALUE(Greater), ENUM_VALUE(GreaterEqual),
+           ENUM_VALUE(Equal), ENUM_VALUE(NotEqual), ENUM_VALUE(CaseEqual), ENUM_VALUE(CaseNotEqual),
+           ENUM_VALUE(LogicalAnd), ENUM_VALUE(LogicalOr))
 ENUM_ITEMS(TimingCheckKind, ENUM_VALUE(Setup), ENUM_VALUE(Hold), ENUM_VALUE(SetupHold),
            ENUM_VALUE(Removal), ENUM_VALUE(Recovery), ENUM_VALUE(RecRem), ENUM_VALUE(Skew),
            ENUM_VALUE(TimeSkew), ENUM_VALUE(FullSkew), ENUM_VALUE(Period), ENUM_VALUE(Width),

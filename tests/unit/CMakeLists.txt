@@ -93,6 +93,7 @@ target_sources(kirimasim_unit_tests PRIVATE strength_format_test.cpp strength_di
 target_sources(kirimasim_unit_tests PRIVATE module_path_test.cpp)
 target_sources(kirimasim_unit_tests PRIVATE module_path_sir_test.cpp)
 target_sources(kirimasim_unit_tests PRIVATE timing_check_test.cpp)
+target_sources(kirimasim_unit_tests PRIVATE sdf_reader_test.cpp)
 target_sources(kirimasim_unit_tests PRIVATE module_path_observation_test.cpp)
 target_sources(kirimasim_unit_tests PRIVATE struct_event_test.cpp)
 target_sources(kirimasim_unit_tests PRIVATE struct_array_member_test.cpp)

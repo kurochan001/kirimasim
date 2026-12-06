@@ -16,22 +16,10 @@
 namespace kirimasim::kernel {
 
 std::optional<ModulePathDelays> modulePathDelays(std::span<const std::uint64_t> values) noexcept {
-    ModulePathDelays d{};
-    switch (values.size()) {
-        case 1: d.fill(values[0]); return d;
-        case 2: d = {values[0], values[1], values[0], values[0], values[1], values[1]}; break;
-        case 3: d = {values[0], values[1], values[2], values[0], values[2], values[1]}; break;
-        case 6: std::copy(values.begin(), values.end(), d.begin()); break;
-        case 12: std::copy(values.begin(), values.end(), d.begin()); return d;
-        default: return std::nullopt;
-    }
-    d[6] = std::min(d[0], d[2]);
-    d[7] = std::max(d[0], d[3]);
-    d[8] = std::min(d[1], d[4]);
-    d[9] = std::max(d[1], d[5]);
-    d[10] = std::max(d[2], d[4]);
-    d[11] = std::min(d[3], d[5]);
-    return d;
+    std::array<std::optional<std::uint64_t>, 12> given{};
+    if (values.size() > given.size()) return std::nullopt;
+    std::copy(values.begin(), values.end(), given.begin());
+    return spreadTransitions<std::uint64_t>(std::span(given.data(), values.size()));
 }
 
 unsigned modulePathTransition(unsigned from, unsigned to) noexcept {
@@ -272,12 +260,16 @@ Scheduler::PulseLimits Scheduler::pulseLimitsOf(const ModulePathState& path,
                                                 unsigned transition) const noexcept {
     const auto& spec = path.spec;
     if (spec.pulseLimits != ModulePathPulseLimits::Transitions)
-        return {spec.pulseLimits, spec.pulseReject, spec.pulseError};
+        return {spec.pulseLimits, spec.pulseReject, spec.pulseLimits, spec.pulseError};
     // A change of strength alone forms no pulse; no limit applies to it.
-    if (transition >= 12) return {ModulePathPulseLimits::Ticks, 0, 0};
+    if (transition >= 12) return {ModulePathPulseLimits::Ticks, 0, ModulePathPulseLimits::Ticks, 0};
     const auto& written =
         modulePathTransitionLimits_[static_cast<std::size_t>(&path - modulePaths_.data())];
-    return {ModulePathPulseLimits::Ticks, written.reject[transition], written.error[transition]};
+    const auto kind = [](bool percent) {
+        return percent ? ModulePathPulseLimits::Percent : ModulePathPulseLimits::Ticks;
+    };
+    return {kind(written.rejectPercent[transition]), written.reject[transition],
+            kind(written.errorPercent[transition]), written.error[transition]};
 }
 
 std::optional<std::pair<std::uint64_t, std::uint64_t>>
@@ -285,13 +277,29 @@ Scheduler::modulePathLimitTicks(std::uint32_t order, unsigned transition) const 
     if (order >= modulePathPlace_.size() || transition >= 12) return std::nullopt;
     const auto& path = modulePaths_[modulePathPlace_[order]];
     const auto limits = pulseLimitsOf(path, transition);
-    if (limits.kind != ModulePathPulseLimits::Percent)
+    if (limits.rejectKind != ModulePathPulseLimits::Percent &&
+        limits.errorKind != ModulePathPulseLimits::Percent)
         return std::pair{limits.reject, limits.error};
     // A percentage of a delay of 2^64 ticks or more names no whole number.
     const auto& delay = path.spec.delays[transition];
     if (!delay) return std::nullopt;
-    return std::pair{pulseLimitTicks(limits.kind, limits.reject, *delay),
-                     pulseLimitTicks(limits.kind, limits.error, *delay)};
+    return std::pair{pulseLimitTicks(limits.rejectKind, limits.reject, *delay),
+                     pulseLimitTicks(limits.errorKind, limits.error, *delay)};
+}
+
+std::optional<ModulePathTransitionLimits>
+Scheduler::modulePathLimits(std::uint32_t order) const noexcept {
+    if (order >= modulePathPlace_.size()) return std::nullopt;
+    const auto& path = modulePaths_[modulePathPlace_[order]];
+    ModulePathTransitionLimits made{};
+    for (unsigned t = 0; t < 12; ++t) {
+        const auto limits = pulseLimitsOf(path, t);
+        made.reject[t] = limits.reject;
+        made.error[t] = limits.error;
+        made.rejectPercent[t] = limits.rejectKind == ModulePathPulseLimits::Percent;
+        made.errorPercent[t] = limits.errorKind == ModulePathPulseLimits::Percent;
+    }
+    return made;
 }
 
 // P6 M7 (VPI_SPEC.md, "Module paths, timing checks and their delays"; 38.32):
@@ -307,8 +315,24 @@ StrengthError Scheduler::writeModulePathDelays(std::span<const std::uint32_t> or
     for (const auto& delay : delays)
         if (!delay) return StrengthError::InvalidValue;
     if (limits)
-        for (std::size_t t = 0; t < 12; ++t)
-            if (limits->error[t] < limits->reject[t]) return StrengthError::InvalidValue;
+        for (std::size_t t = 0; t < 12; ++t) {
+            // Percentages of one delay compare as they are; a percentage
+            // with a time, as the ticks it names of the new delay.
+            const auto reject =
+                limits->rejectPercent[t] != limits->errorPercent[t] && limits->rejectPercent[t]
+                    ? pulseLimitTicks(ModulePathPulseLimits::Percent, limits->reject[t],
+                                      delays[t].value_or(0))
+                    : limits->reject[t];
+            const auto error =
+                limits->rejectPercent[t] != limits->errorPercent[t] && limits->errorPercent[t]
+                    ? pulseLimitTicks(ModulePathPulseLimits::Percent, limits->error[t],
+                                      delays[t].value_or(0))
+                    : limits->error[t];
+            if (error < reject) return StrengthError::InvalidValue;
+            if ((limits->rejectPercent[t] && limits->reject[t] > 100) ||
+                (limits->errorPercent[t] && limits->error[t] > 100))
+                return StrengthError::InvalidValue;
+        }
     try {
         std::pmr::vector<ModulePathTransitionLimits> kept(ctx_.heap().memoryResource());
         kept.reserve(orders.size());
@@ -567,12 +591,12 @@ StrengthError Scheduler::driveModulePath(std::uint32_t origin, StrengthRange val
             // undelayed change cannot come after a pending transition.
             const auto width = choice.deadline - lastTime;
             const auto limits = pulseLimitsOf(*choice.path, choice.transition);
-            if (pulseBelow(limits.kind, width, limits.reject, choice.delay)) {
+            if (pulseBelow(limits.rejectKind, width, limits.reject, choice.delay)) {
                 list.pop_back();
                 outcomes.push_back(PulseKind::ModulePathRejected);
                 continue;
             }
-            if (pulseBelow(limits.kind, width, limits.error, choice.delay)) {
+            if (pulseBelow(limits.errorKind, width, limits.error, choice.delay)) {
                 // Filtered to x (30.7.4.1).
                 if (style.onDetect) {
                     const auto x = hidden(0);

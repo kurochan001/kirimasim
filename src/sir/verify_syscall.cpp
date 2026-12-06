@@ -51,7 +51,8 @@ enum class Tail {
     Memory,
     Special,
     Dpi,
-    DumpRows
+    DumpRows,
+    SdfStrings
 };
 
 struct Signature {
@@ -318,6 +319,26 @@ std::string_view syscallContractError(const Design& design, std::span<const Fram
                     std::ranges::any_of(design.constants[args[i].id].bWords,
                                         [](auto w) { return w != 0; }))
                     return "invalid dump-table row operand";
+            break;
+        case Tail::SdfStrings:
+            // P6 M6: a module instance, the member, two percentages, then
+            // six strings (SIR_SPEC.md 6).
+            if (args.size() != 10) return "$sdf_annotate takes four numbers and six strings";
+            for (std::size_t i = 1; i < 4; ++i) {
+                const auto most = i == 1 ? 2U : 100U;
+                if (args[i].kind != Operand::Kind::Const || !values.arg(args[i], Role::U32) ||
+                    design.constants[args[i].id].aWords.empty() ||
+                    design.constants[args[i].id].aWords[0] > most)
+                    return "$sdf_annotate's member or percentages are out of range";
+            }
+            if (args[0].kind != Operand::Kind::Const ||
+                design.constants[args[0].id].aWords.empty() ||
+                design.constants[args[0].id].aWords[0] >= design.instances.size() ||
+                design.instances[design.constants[args[0].id].aWords[0]].kind !=
+                    InstanceKind::Module)
+                return "$sdf_annotate's scope is not a module instance";
+            for (std::size_t i = 4; i < args.size(); ++i)
+                if (!values.arg(args[i], Role::String)) return "$sdf_annotate takes strings";
             break;
         case Tail::Fixed:
             if (args.size() > prefix) return "has extra system task operands";

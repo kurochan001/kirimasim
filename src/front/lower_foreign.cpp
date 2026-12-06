@@ -130,11 +130,41 @@ void Lowerer::reflectParameters(const ast::Scope& scope, const std::string& name
 void Lowerer::buildForeignReflection() {
     if (!foreignEnabled_) {
         // P6 M7: the paths and checks as written exist only with reflection.
-        for (auto& path : design_.modulePaths)
+        for (auto& path : design_.modulePaths) {
             path.declaration = UINT32_MAX;
+            path.input = path.output = 0;
+        }
         for (auto& check : design_.timingChecks)
             check.written.reset();
         return;
+    }
+    if (!sdfAnnotate_) {
+        // P6 M6: what SDF names exists only when the design calls
+        // $sdf_annotate, so SIR without it stays as it was.
+        const auto plain = [](sir::WrittenTerminal& t) {
+            t.name.clear();
+            t.msb = t.lsb = 0;
+        };
+        for (auto& path : design_.modulePaths)
+            path.input = path.output = 0;
+        for (auto& declared : pathDeclarations_) {
+            for (auto& t : declared.inputs)
+                plain(t);
+            for (auto& t : declared.outputs)
+                plain(t);
+            if (auto& data = declared.data) plain(*data);
+            declared.condition.clear();
+        }
+        for (auto& check : design_.timingChecks)
+            if (check.written) {
+                plain(check.written->reference);
+                if (check.written->data) plain(*check.written->data);
+                if (check.written->notifier) plain(*check.written->notifier);
+                check.written->referenceCondition.clear();
+                check.written->dataCondition.clear();
+                check.written->timestampCondition.clear();
+                check.written->timecheckCondition.clear();
+            }
     }
     design_.foreignReflection = true;
     design_.pathDeclarations = std::move(pathDeclarations_);

@@ -1546,6 +1546,9 @@ private:
     sir::Design design_;
     std::span<const ForeignRoutine> foreignRoutines_;
     bool foreignEnabled_ = false;
+    /// P6 M6: the design calls $sdf_annotate, so SIR keeps what SDF names
+    /// (the terminals' names and bits, the rows' terminals, conditions).
+    bool sdfAnnotate_ = false;
     std::uint32_t foreignSites_ = 0;
     std::map<const ast::Type*, sir::PatternId> patternLayouts_;
     std::string diags_;
@@ -1813,6 +1816,9 @@ private:
         auto operator<=>(const TerminalKey&) const = default;
     };
     std::optional<TerminalKey> terminalKey(const ast::Expression& e);
+    /// P6 M6: the declared indices of the most and least significant bits
+    /// that a terminal names.
+    std::pair<std::int64_t, std::int64_t> declaredBits(const TerminalKey& key);
     /// A terminal of a specify block in the current instance: a four-state
     /// integral net, whole or a constant select of a simple vector (30.4.2,
     /// 31.8). `bits` are the bits it names in its physical net, from the
@@ -1833,6 +1839,10 @@ private:
     /// P6 M7: a terminal as written, for VPI: `declaration` with the select
     /// of `e`, or an expression (SIR_SPEC.md 6).
     sir::WrittenTerminal writtenTerminal(const ast::Expression& e, sir::SlotId declaration);
+    /// P6 M6 (docs/notes/p6-sdf-proposal.md section 9): a condition as
+    /// SDF can match it, in prefix order; empty when SDF's syntax cannot
+    /// write it.
+    std::vector<sir::ConditionNode> conditionTree(const ast::Expression& e);
     /// P6 M7: the path declarations, kept for reflection (buildForeignReflection).
     std::vector<sir::PathDeclaration> pathDeclarations_;
     /// The delayed signal of each copy made so far, and its original.

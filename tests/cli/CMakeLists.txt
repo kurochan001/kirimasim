@@ -74,6 +74,13 @@ add_test(NAME cli/specify_p6
             --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/specify_p6 PROPERTIES LABELS Cli TIMEOUT 600)
 
+# P6 M6 step 1 (approved 2026-12-06): $sdf_annotate with IOPATH, COND,
+# CONDELSE, PATHPULSE and PATHPULSEPERCENT, on the VM and native.
+add_test(NAME cli/sdf
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_sdf_tests.py
+            --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/sdf PROPERTIES LABELS Cli TIMEOUT 600)
+
 # P6 M5 (approved 2026-12-06): trireg nets, their charge, decay and
 # delays, by tools/gen_charge_matrix.py, and capacitive networks, by
 # tools/gen_charge_network_matrix.py, on the VM and native.

@@ -58,6 +58,7 @@
 #include "kirimasim/kernel/random.h"
 #include "kirimasim/kernel/scalar_value.h"
 #include "kirimasim/kernel/scan.h"
+#include "kirimasim/kernel/sdf_annotate.h"
 #include "kirimasim/kernel/stack.h"
 #include "kirimasim/kernel/strength.h"
 #include "kirimasim/kernel/strength_value.h"
@@ -11261,6 +11262,7 @@ private:
     }
 
 #include "dpi_interpreter.inc"
+#include "sdf_interpreter.inc"
 #include "vpi_interpreter.inc"
 
 #include "assertion_interpreter.inc"
@@ -11426,6 +11428,7 @@ private:
             case SysTask::DumpAll: dump_.all(); return true;
             case SysTask::DumpLimit: dump_.limit(value(ops[1]).a); return true;
             case SysTask::DumpFlush: dump_.flush(); return true;
+            case SysTask::SdfAnnotate: return sdfAnnotate(p, in);
             case SysTask::StrengthFormat: {
                 const auto ranges = chunks(ops[1]);
                 const auto rendered = kernel::formatStrength(ranges, typeOf(ops[1]).width,
