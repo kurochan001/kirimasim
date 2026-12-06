@@ -39,7 +39,7 @@ Date: 2026-12-05. This note records the implementation of the [approved proposal
   - The two unsupported forms.
   - `--dump-sir` with each option.
 
-Three existing expectations were changed in a commit of their own, before this one, with the reasons given there.
+Nine existing expectations, in four files, were changed in a commit of their own (`5d60afcb`), before this one, with the reasons given there.
 
 ## Comparison with Icarus 13.0
 

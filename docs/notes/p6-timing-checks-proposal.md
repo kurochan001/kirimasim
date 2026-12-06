@@ -14,7 +14,7 @@ Date: 2026-12-05. Base `49fda527`. Status: **approved on 2026-12-05**, all six i
 - **Violations.**
   - A violation is reported on stderr, and the check's notifier toggles (31.6).
   - A new option, `--timing-violations=warn|fail`, decides whether violations change the exit code.
-- **The checks most used first.** The three open libraries of the [survey](p6-cell-library-survey.md) use only `$setuphold`, `$recrem` and `$width`. sky130 conditions them with a plain signal, and sg13g2 does not condition them.
+- **The checks most used first.** Of the three open libraries of the [survey](p6-cell-library-survey.md), sky130 and sg13g2 use only `$setuphold`, `$recrem` and `$width`, and gf180 uses `$setup`, `$hold`, `$recovery`, `$removal`, `$width` and `$period`, 1,632 of them with an `&&&` condition. sky130 conditions them with a plain signal, and sg13g2 does not condition them.
 
 Out of scope, and kept as they are:
 - **M4:** negative limits and the delayed signals that follow from them. Until M4, the delayed signals stay copies, as 31.9.4 requires without the negative-limit option.

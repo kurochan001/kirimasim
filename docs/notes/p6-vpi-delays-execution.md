@@ -13,7 +13,7 @@ Date: 2026-12-06. This records steps 1 to 3 of the [approved proposal](p6-vpi-de
 - **What fails with a reason:** `vpiName` and `vpiFullName`, `vpiCondition`, `vpiDelay`, the `vpiExpr` iteration of a check, `vpiExpr` of a part-select terminal or of a data source that is an expression, `vpi_get_value` and `vpi_put_value`, and properties outside the table.
 - **A reading the proposal left open,** decided under the maintainer's standing approval: the direction of the data source of an edge-sensitive path. The proposal gives a path term the declared direction of the port it names; a data source may name a net that is no port, or be an expression, and then gives `vpiNoDirection`.
 - **With `--timing-checks=off`** no check is lowered, so the instances give no check objects; their paths are still given. **With `--negative-timing-checks=on`** a check's terms name the nets as written, not the delayed signals that the run reads (O14).
-- **The native tier** declines designs with module paths or timing checks (proposal section 6), so these objects are always given by the VM.
+- **On either tier** the VM registers these objects (`prepareVpiTiming`), and the native tier changes nothing for them (proposal section 6).
 
 ### Where the rules live
 
