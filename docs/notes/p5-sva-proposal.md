@@ -50,7 +50,7 @@ The sampled-value functions use `SampledInput`, which gets a depth: `$past(e, n)
 
 - **The oracle.** `tools/gen_sva_operator_matrix.py` holds a reference evaluator written from Annex F, by another method than the engine: it computes, for a finite trace of sampled values, the set of match intervals of each sequence by dynamic programming over the trace, and the value and vacuity of each property attempt by the recursive definitions: tight satisfaction (F.5.2), neutral, weak and strong satisfaction by finite words (F.5.3.1, F.5.3.2) and vacuity (F.5.3.3). It shares no code with the engine.
 - **The matrix.** Operator × operand shape (a Boolean, a sequence of length one, of fixed length, of a range, with an empty match) × trace (fixed seeds, 24 to 64 clock events, including resets of `disable iff`) × directive (`assert`, `cover property`, `cover sequence`). Each cell compares the per-attempt counts and the order of pass and fail actions with the oracle, on both tiers, from source and saved SIR. Rule tables that a person checks list, per operator, the clause, the rewrite and the expected vacuity (TEST_SUITE, "rule tables").
-- **Unsupported forms.** The forms outside the slice keep a positioned `kirima-unsupported` diagnostic, checked in `tests/cli/`.
+- **Unsupported forms.** The forms outside the slice keep their positioned `unsupported: ... (not implemented yet)` error, checked in `tests/cli/`.
 - **A sample from other simulators.** The plan asks to try Icarus Verilog 13.0 and Verilator 5.054 on a sample. Both are run on the matrix's designs; the forms they accept and the cells where they agree are recorded, as information only.
 - **Mutants** for each rewrite rule, and the CVA6 checkpoint run again.
 

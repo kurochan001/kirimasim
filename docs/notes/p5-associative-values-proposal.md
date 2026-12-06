@@ -6,7 +6,7 @@ Date: 2026-12-02. Base `2dd87233`. Status: **approved on 2026-12-02** under the 
 
 ## Why
 
-After the static properties of parameterized classes, 16 of the 73 places that UVM's short sets reach are associative arrays used as whole values or with an increment or compound assignment of an entry ([ledger](p5-uvm-bringup.md)): `m_total_count[obj] += count` (`uvm_objection`), `seed_table[type_id] = ...; count[type_id]++` (`uvm_misc`), `begin_node.m_predecessors = with_phase.m_predecessors` (`uvm_phase`), `get_connected_to(list1)` with an output argument (`uvm_port_base`), and the like. kirimasim reports all three forms.
+After the static properties of parameterized classes, 16 of the 73 places that UVM's short sets reach are associative arrays, 15 of them used as whole values or with an increment or compound assignment of an entry ([ledger](p5-uvm-bringup.md)): `m_total_count[obj] += count` (`uvm_objection`), `seed_table[type_id] = ...; count[type_id]++` (`uvm_misc`), `begin_node.m_predecessors = with_phase.m_predecessors` (`uvm_phase`), `get_connected_to(list1)` with an output argument (`uvm_port_base`), and the like. kirimasim reports all three forms.
 
 ## The rules
 

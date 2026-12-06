@@ -30,11 +30,11 @@
 | --- | --- | --- |
 | P5.0・棚卸し | 台帳つきのノートが両言語で `main` にある。行列が CI で通る。ライセンスの行が埋まる。順序が確認されるか、変更が提案される | 台帳つきの[立ち上げのノート](p5-uvm-bringup.ja.md)。台帳は今「なし：短いセットのテストはすべて一致」。`tools/gen_static_reach_matrix.py` の `--check` は CTest にあり、そのセルは `tests/suite/` にある。uvm-core 2020.3.1 を Apache-2.0 のもとで外部テストに使うことは 2026-12-03 に承認された。順序は 2026-12-02 に改めた（P5.3 を P5.2 の前に） |
 | P5.1・最小の UVM | A と B の後、確認点 C のテストがシード 1 と 73 で一致する。台帳がステージ 2 から 4 の最初の障害を示す | 上の 0.4.1。台帳には、どのステージの短いセットにも障害が残っていない |
-| P5.2・DPI-C | 往復の行列が Linux と macOS で通る。`context_resume_thread`。kirimasim-uvm-tests の DPI-C テスト（P5.6 まで追跡するものを除く）。計測 | macOS と Linux arm64 のそれぞれで、エクスポート関数の設計 61 件を 488 回、C からの呼び出し 12,192 回。エクスポートタスクの設計 32 件を 256 回。待つインポートタスクの設計 30 件を 240 回（[エクスポート](p5-uvm-bringup.ja.md#exports-and-ordering)、[タスク](p5-uvm-bringup.ja.md#coverage-and-export-tasks)、[インポート](p5-uvm-bringup.ja.md#foreign-integration)）。`context_resume_thread` は通る。DPI-C のフィクスチャ 61 件中 57 件が両方の層と両方のシステムで一致し、残る 4 件（ベンダーの force の目印、フィールド名の正規表現、読めないパスへのエラー、終了回数）は kirimasim-uvm-tests が既知の差の中でライブラリを原因としている |
+| P5.2・DPI-C | 往復の行列が Linux と macOS で通る。`context_resume_thread`。kirimasim-uvm-tests の DPI-C テスト（P5.6 まで追跡するものを除く）。計測 | macOS と Linux arm64 のそれぞれで、エクスポート関数の設計 61 件を 488 回、C からの呼び出し 12,192 回。エクスポートタスクの設計 32 件を 256 回。インポートタスク（状態、書き戻し、スコープ）の設計 30 件を 240 回（[エクスポート](p5-uvm-bringup.ja.md#exports-and-ordering)、[タスク](p5-uvm-bringup.ja.md#coverage-and-export-tasks)、[インポート](p5-uvm-bringup.ja.md#foreign-integration)）。`context_resume_thread` は通る。DPI-C のフィクスチャ 61 件中 57 件が両方の層と両方のシステムで一致し、残る 4 件（ベンダーの force の目印、フィールド名の正規表現、読めないパスへのエラー、終了回数）は kirimasim-uvm-tests が既知の差の中でライブラリを原因としている |
 | P5.3・ランダム化 | RANDOMIZE_SPEC の分布のテストが、固定したシードで Linux と macOS、両方の層で通る。ステージ 4 の短いセットがランダム化で止まらない。計測 | 分布のフィクスチャをシード 1 と 73、両方の層で、各システム 64 回、両者で同じ出力（[記録](../measurements/2026-12-04/p5-random-distribution-platforms.json)）。ステージ 4 も他のステージとともに一致 |
 | P5.4・アサーション | 棚卸しした CVA6 の構文が動く。演算子の行列が両方の層で通る。計測 | CVA6 の 22 か所（プロパティ 59 個）がすべて下ろされ、6 クロックにわたり両方の層で、ソースからも保存した SIR からも同じ数で動いた（[計画の P5.4](p5-plan.ja.md#p5-4)）。演算子の行列（497 セル、`tools/gen_sva_operator_matrix.py`）とクロッキングブロックの行列（787 設計、`tools/gen_clocking_matrix.py`）は VM、native の層、保存した SIR のいずれでも通る |
 | P5.5・カバレッジ | カバレッジの行列が両方の層で通る。併合の規則をテストする。計測 | ビンの形、クロスの形、値の解決の行列が VM、native の層、保存した SIR で走る。`tests/cli/run_coverage_file_tests.py` が実際の結果ファイルを `tools/merge_coverage.py` で併合する |
-| P5.6・VPI | VPI の行列が、名前を挙げたすべての領域のコールバックとともに通る。cocotb が記録した除外を除き Icarus 13.0 と同じ結果になる。何もしない VPI ライブラリを読み込んでも固定 25 が 10% の調査規則の内にある。計測 | すべての領域の時刻コールバック（259 件）、値と遅延モード（117 件）、オブジェクトと反復、ネット、解放、パック済みのビット、パラメータ（`tools/gen_vpi_*`）。cocotb 2.1.0：macOS と Linux arm64 のそれぞれで 60 回すべてが Icarus 13.0 と一致（決定 13：夜間ジョブ）。何もしないライブラリでの実行は [BENCHMARKS](../BENCHMARKS.ja.md) で調べた：`resolved_bus` は保持したネット書き込みの規則から、native の例は 2 版切り替えから来る |
+| P5.6・VPI | VPI の行列が、名前を挙げたすべての領域のコールバックとともに通る。cocotb が記録した除外を除き Icarus 13.0 と同じ結果になる。何もしない VPI ライブラリを読み込んでも固定 25 が 10% の調査規則の内にある。計測 | すべての領域の時刻コールバック（259 件）、値と遅延モード（117 件）、オブジェクトと反復、ネット、解放、パック済みのビット、パラメータ（`tools/gen_vpi_*`）。cocotb 2.1.0：macOS と Linux arm64 のそれぞれで 60 回すべてが Icarus 13.0 と一致（決定 13：夜間ジョブ）。何もしないライブラリでの実行は [BENCHMARKS](../BENCHMARKS.ja.md#p56後のvpi2026-12-05) で調べた：`resolved_bus` は保持したネット書き込みの規則から、native の例は 2 版切り替えから来る |
 
 <a id="measurements"></a>
 
@@ -48,7 +48,7 @@
 | P5.1 | トランザクションあたりの時間（解析 FIFO の write と get、10,000 組、VM） | 3.83 µs | 同上 |
 | P5.1 | VM インタプリタの自己時間の割合（標本） | トランザクションの実行の 26.8% | [プロファイル](../measurements/2026-12-04/p5-uvm-fifo-profile.json) |
 | P5.1 | バイトコードの試行（決定 7） | 端から端までで最大 1.9% 速いだけで、10% の閾値に届かない | [比較](../measurements/2026-12-04/p5-uvm-bytecode-comparison.json) |
-| P5.2 | CPU 秒あたりの DPI-C 呼び出し、VM と native | 459 万と 450 万。`pure` は 465 万と 470 万 | [スループット](../measurements/2026-12-04/p5-dpi-assertion-coverage-throughput.json) |
+| P5.2 | CPU 秒あたりの DPI-C 呼び出し、VM と native | 459 万と 450 万。`pure` は 465 万と 470 万 | [BENCHMARKS](../BENCHMARKS.ja.md#dpi-c並行アサーション機能カバレッジ2026-12-04) |
 | P5.2 | 同じ仕事を SV で、DPI-C なしと、何もしないライブラリありで | 1,450 万と 1,435 万。1,362 万と 1,348 万 | 同上 |
 | P5.2 | インポートタスクの中断と再開 1 回（ファイバの実装、決定 9） | kirimasim 独自の切り替え 18.9 ns。Boost.Context 26.1 ns。スレッドの受け渡し 129.5 ns | [受け渡し](../measurements/2026-12-04/p5-fiber-handoff.json) |
 | P5.3 | ステージ 4 のテストの `randomize() with`、毎秒の求解数、シード 73 | 両方の層で 957。最大 RSS 208〜217 MiB | [制約](../measurements/2026-12-04/p5-uvm-constraint-throughput.json) |
@@ -57,7 +57,7 @@
 | P5.4 | プロパティ 1 つのときの CPU 秒あたりのクロックイベント、VM | なし 286 万。ブール式 141 万。`##[1:4]` 114 万。`\|-> ##[1:$]` 115 万 | [SVA のスループット](../measurements/2026-12-05/p5-sva-throughput.json) |
 | P5.4 | クロッキングブロックの CPU 秒あたりの駆動と標本（出力 8、入力 8） | VM で 690 万、native で 730 万 | [クロッキング](../measurements/2026-12-05/p5-clocking-rate.json) |
 | P5.4 | 仮想インタフェースとクロッキングブロックの前と後の kirimasim-uvm-tests の RTL テスト | 14 件中 0 件と 12 件 | [RTL テスト](p5-uvm-bringup.ja.md#rtl-tests) |
-| P5.5 | CPU 秒あたりの `sample()` の反復、収集なしとあり、VM | 1,069 万と 186 万。最大 RSS 17.6〜18.6 MiB | [カバレッジ](../measurements/2026-12-05/p5-coverage-sampling-throughput.json) |
+| P5.5 | CPU 秒あたりの `sample()` の反復、収集なしとあり、VM | 1,069 万と 186 万。最大 RSS の中央値 17.6 と 17.8 MiB | [カバレッジ](../measurements/2026-12-05/p5-coverage-sampling-throughput.json) |
 | P5.5 | エッジで標本を取るカバーグループの CPU 秒あたりのクロックサイクル、なしとあり、VM | 299 万と 144 万 | 同上 |
 | P5.6 | `cbAfterDelay` の連鎖、毎秒のコールバック | コールバック 1,000〜100,000 回で 270 万〜330 万 | [コールバックの速さ](../measurements/2026-12-04/p5-vpi-callback-rate.json) |
 | P5.6 | 何もしない VPI ライブラリを読み込んだ固定 25、比の幾何平均 | VM で 1.05、native で 1.16。10% を超えた例は調査済み | [何もしない実行](../measurements/2026-12-05/p5-vpi-idle.json) |

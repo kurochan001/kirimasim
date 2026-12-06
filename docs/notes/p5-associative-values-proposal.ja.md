@@ -6,7 +6,7 @@
 
 ## なぜ
 
-パラメータ付きクラスの static プロパティの後、UVM の代表の組が届く 73 か所のうち 16 か所は、全体として値に使う連想配列か、エントリのインクリメントや複合代入です（[台帳](p5-uvm-bringup.ja.md)）：`m_total_count[obj] += count`（`uvm_objection`）、`seed_table[type_id] = ...; count[type_id]++`（`uvm_misc`）、`begin_node.m_predecessors = with_phase.m_predecessors`（`uvm_phase`）、output 引数の `get_connected_to(list1)`（`uvm_port_base`）など。kirimasim はこの 3 つの形をすべて報告します。
+パラメータ付きクラスの static プロパティの後、UVM の代表の組が届く 73 か所のうち 16 か所は連想配列で、そのうち 15 か所は、全体として値に使うものか、エントリのインクリメントや複合代入です（[台帳](p5-uvm-bringup.ja.md)）：`m_total_count[obj] += count`（`uvm_objection`）、`seed_table[type_id] = ...; count[type_id]++`（`uvm_misc`）、`begin_node.m_predecessors = with_phase.m_predecessors`（`uvm_phase`）、output 引数の `get_connected_to(list1)`（`uvm_port_base`）など。kirimasim はこの 3 つの形をすべて報告します。
 
 ## 規則
 

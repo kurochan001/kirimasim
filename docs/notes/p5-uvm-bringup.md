@@ -255,4 +255,4 @@ Measured on 2026-12-02 after [`%p` and the locator methods of containers of stru
 
 ## What comes next
 
-No stage meets a blocker: the 31 short-set tests and 12 of the 14 RTL tests match at both seeds on both tiers, and the other two RTL tests print what the pinned library computes ([2026-12-05](#rtl-tests)). The tests of kirimasim-uvm-tests beyond the short sets and the RTL tests are not run here as a whole; that run, and the UVM workloads of PERFORMANCE 2, come with the P5 exit.
+No stage meets a blocker: the 31 short-set tests and 12 of the 14 RTL tests match at both seeds on both tiers, and the other two RTL tests print what the pinned library computes ([2026-12-05](#rtl-tests)). The tests of kirimasim-uvm-tests beyond the short sets and the RTL tests are not run here as a whole, and the [P5 exit](p5-exit.md#left-for-later) leaves that run for later. The UVM workloads of PERFORMANCE 2 come with the P5 exit.

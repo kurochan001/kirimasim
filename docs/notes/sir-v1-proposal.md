@@ -757,6 +757,11 @@ Seven `process.*` instructions followed after `object.weak.clear` (183 entries),
 [P5.1 process-class proposal](p5-process-class-proposal.md).
 Eight `semaphore.*` and `mailbox.*` instructions followed after `process.srandom` (191 entries),
 from the [P5.1 semaphore and mailbox proposal](p5-semaphore-mailbox-proposal.md).
+`design.error` followed (192 entries), from the [P5.1 dynamic-streaming proposal](p5-dynamic-streaming-proposal.md);
+`object.randstate` and `object.randstate.set` (194 entries), from the [P5.3 randomization proposal](p5-randomization-proposal.md);
+`randomize` and `randomize.vars` (196 entries), from the [P5.3 SIR proposal](p5-randomization-sir-proposal.md);
+`wait.dpi` (197 entries), by RUNTIME_ABI 9.6; and `clocking.drive` (198 entries), from the
+[P5.4 clocking-block proposal](p5-clocking-vif-proposal.md).
 
 “result only” allows allocation of kernel-interned strings or immutable values
 where needed; read/create/write effects are listed for stateful instructions.
@@ -931,7 +936,7 @@ separate policy change.
 | `ObjectSeed` / `object.seed` | class value, seed | captured seed u2<32> | no | no | reseed object random state | approved class contract 9; verifyObjectInstruction (241e6aaf) |
 | `ObjectRead` / `object.read` | class field !cN.fieldK, receiver, indices... | compatible receiver; integral index per dimension; result exactly field type | no | no | read property / invalid-index default | approved class contract 6; verifyObjectInstruction (241e6aaf) |
 | `ObjectWrite` / `object.write` | class field !cN.fieldK, receiver, indices..., value | compatible receiver; integral index per dimension; value exactly field type; non-const field | no | no | write property through shared object heap | approved class contract 6; verifyObjectInstruction (241e6aaf) |
-| `ObjectRef` / `object.ref` | class field !cN.fieldK, receiver | compatible receiver; non-const container field without fixed dimensions; result ref<!T>; used only as a container receiver or by load.ref | no | no | result only: the cell reference of the field's container | 5.8 (P5.1); verifyObjectInstruction, [P5.1 class handles](p5-associative-class-handles-proposal.md) |
+| `ObjectRef` / `object.ref` | class field !cN.fieldK, receiver | compatible receiver; non-const container, integral, real or string field without fixed dimensions; result ref<!T> for a container, `ref` otherwise; used only as a container receiver, by load.ref, or as an actual of call, object.call or object.call.direct | no | no | result only: the cell reference of the field's container | 5.8 (P5.1); verifyObjectInstruction, [P5.1 class handles](p5-associative-class-handles-proposal.md) |
 | `ObjectInit` / `object.init` | class field !cN.fieldK, flattened values... | own constructor only; every field element in declaration order, exact field type | no | no | privileged property initialization on implicit receiver | approved class contract 3; verifyObjectInstruction (241e6aaf) |
 | `ObjectStageBegin` / `object.stage.begin` | none | own constructor invocation; construction order checked separately | no | no | begin own constructor stage after direct base construction | approved class contract 3; verifyObjectInstruction (241e6aaf) |
 | `ObjectStageBody` / `object.stage.body` | none | own constructor invocation; construction order checked separately | no | no | advance from declaration initialization to constructor body | approved class contract 3; verifyObjectInstruction (241e6aaf) |
