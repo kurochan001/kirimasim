@@ -1041,6 +1041,21 @@ def feature_probe_report(tmp: Path) -> None:
                     failures.append("feature probe mislabels the project evaluation order as a standard rule")
 
 
+def acceptance_flow() -> None:
+    """acceptance_flow.py (P6 M8): nothing it fetches or writes belongs in
+    the repository, so a work directory inside it is refused before
+    anything runs (no fetch, no directory made)."""
+    for work in (ROOT, ROOT / "build" / "acceptance-flow-test"):
+        existed = work.exists()
+        p = subprocess.run([sys.executable, str(TOOLS / "acceptance_flow.py"), "--work", str(work)],
+                           capture_output=True, text=True)
+        if p.returncode != 2 or "outside the repository" not in p.stderr:
+            failures.append(f"acceptance_flow takes {work} as its work directory: exit code "
+                            f"{p.returncode}\n{p.stderr}")
+        if not existed and work.exists():
+            failures.append(f"acceptance_flow made {work}")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--kirimasim", required=True)
@@ -1070,6 +1085,7 @@ def main() -> int:
         mutant_detection(tmp)
         mutant_memory_bound()
         feature_probe_report(tmp)
+        acceptance_flow()
     for f in failures:
         print("FAIL: " + f, file=sys.stderr)
     if failures:

@@ -2,14 +2,15 @@
 
 [日本語](p6-acceptance-execution.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-06. This note records the implementation of the [approved proposal](p6-acceptance-proposal.md), M8 of the [P6 timing plan](p6-timing-plan.md), step by step (section 9 of the proposal). Steps 1 and 2 are done.
+Date: 2026-12-06. This note records the implementation of the [approved proposal](p6-acceptance-proposal.md), M8 of the [P6 timing plan](p6-timing-plan.md), step by step (section 9 of the proposal). Steps 1 to 3 are done.
 
 ## What runs
 
 | Step | Commits | What runs |
 | --- | --- | --- |
 | 1. Path destinations joined to other nets | `43ab5366` (the expected value it changes) and `5eb1827a` | A module path's destination may be joined to other nets: by a port connected to a bit or part of a net (not collapsed), an `inout` port connected so, an `alias`, or a switch of 28.8, inside the cell or outside it. The cell's drivers of the destination are one driver of the network, delayed by the path as in M1; the network resolves it with the other drivers, which the path does not delay. A MOS switch that reads the destination sees the delayed value |
-| 2. Load points on selects | `71821e12` (the expected value it changes) and the commit of this note | In a design that calls `$sdf_annotate`, an input port connected to a constant bit-select or part-select of a net, of the port's width, is a load point bit by bit, whose root is the bit outside: by position or by name, in a generate block, at any depth. `PORT`, `NETDELAY` and `INTERCONNECT` delay it on both tiers, as for a whole net (SYSTEM_TASKS 16, O17). A source port connected to a select is a source of that bit's net, so an `INTERCONNECT` from a cell output on `n[1]` finds it; several sources on one bit keep their own delays, and a source cell may have module paths (step 1) |
+| 2. Load points on selects | `71821e12` (the expected value it changes), `1d7268a1`, and `3910ddfc` (a correction) | In a design that calls `$sdf_annotate`, an input port connected to a constant bit-select or part-select of a net, of the port's width, is a load point bit by bit, whose root is the bit outside: by position or by name, in a generate block, at any depth. `PORT`, `NETDELAY` and `INTERCONNECT` delay it on both tiers, as for a whole net (SYSTEM_TASKS 16, O17). A source port connected to a select is a source of that bit's net, so an `INTERCONNECT` from a cell output on `n[1]` finds it; several sources on one bit keep their own delays, and a source cell may have module paths (step 1) |
+| 3. The design and the flow, without SDF | The commit of this note | `bench/acceptance/` (a design and its testbench) and `tools/acceptance_flow.py`, run by hand: the netlist of 358 sg13g2 cells that Yosys makes of the design runs beside its RTL on both tiers for 20,000 cycles with no mismatch, and prints the same checksum as Icarus 13.0 |
 
 ## Step 1: path destinations joined to other nets
 
@@ -86,6 +87,42 @@ Date: 2026-12-06. This note records the implementation of the [approved proposal
 - **The fix:** the three places take the nodes that identity edges join to the root (the paragraph of SIR_SPEC is corrected with them). The kernel walks the network's adjacency, which a network without edges does not have.
 - **Tests:** `select_source_neighbour_dp` fails without the fix. `select_source_neighbour_dr` passed before as well: with no path, both cells drive the vector's own nodes, with no identity edge, and the bit keeps one row; it stays as the neighbouring shape. All 14 mutants of the rule were run against the new tests, and all are caught.
 
+## Step 3: the design and the flow, without SDF
+
+- **The design** (`bench/acceptance/acc.v`, written for this): the prototype's accumulator with a load, 16-bit LFSR and three-state handshake, with a registered 8 x 4 multiplier and a four-entry FIFO added, on one clock with an asynchronous reset and vector ports.
+- **The testbench** (`bench/acceptance/tb.v`) runs the netlist and the RTL side by side on the same inputs from a xorshift generator, changed at the falling edge. It compares their 65 output bits at each falling edge, counts the comparisons that differ, and prints a checksum of the netlist's outputs.
+- **The flow** (`tools/acceptance_flow.py`, run by hand, not in CI) does the following:
+  - It fetches IHP-Open-PDK at `e73adb40` (the Verilog models, the UDP file and the typical Liberty file, by a sparse checkout without other blobs) into a work directory outside the repository. It refuses a directory inside, which `tools/negative_controls` checks.
+  - It synthesizes the design with Yosys, as the proposal's prototype was (`synth -flatten`, `dfflibmap`, `abc -liberty`, `hilomap`), and names the netlist's module `acc_net`.
+  - It runs the netlist on both tiers with the timing checks on and off, and on Icarus 13.0.
+  - It prints a JSON report: the versions, the host (CPU, cores, memory and OS, nothing that identifies it), the load before and after, the cells by type, and for each run its cycles, mismatches, checksum and median time.
+  - It times by PERFORMANCE 5.3: the runs take turns, in an order that alternates. The native tier runs once before it is timed, so that its times leave out the C++ build, which the cache keeps.
+  - Its exit code is 1 when a run has a mismatch or the checksums differ.
+
+### Results
+
+- **Host:** Apple M5 Max, 18 logical CPUs, 128 GiB, macOS 27.2.1 (arm64). The load was 2.35 before and 3.87 after: below half the CPUs, so the times are not exploratory.
+- **Versions:** kirimasim `3910ddfc` (release build, AppleClang 21.0.0), Yosys 0.70+post (`0c11ea09`), IHP-Open-PDK `e73adb40`, Icarus 13.0 (stable).
+- **The netlist:** 358 cells of 23 types (all `sg13g2_`): 77 `dfrbpq_1`, 39 `nand2_1`, 39 `xnor2_1`, 32 `mux2_1`, 23 `xor2_1`, 17 `a21oi_1`, 17 `inv_1`, 16 `o21ai_1`, 14 `nor2b_1`, 13 `nand2b_1`, 11 `and2_1`, 10 `nor2_1`, 8 `mux4_1`, 7 `nand3_1`, 7 `nor3_1`, 6 `a21o_1`, 5 `or2_1`, 4 `and3_1`, 4 `or3_1`, 3 `a22oi_1`, 3 `buf_1`, 2 `and4_1` and 1 `nand3b_1`. kirimasim runs every model as the PDK gives it.
+- **20,000 cycles:** every run has 0 mismatches against the RTL and the same checksum, `0da0d7c30927282ea`: both tiers with the checks on and off, and Icarus.
+- **Times,** the median of 5 runs of each command:
+
+  | Run | Median (s) |
+  | --- | --- |
+  | kirimasim VM, checks on | 13.33 |
+  | kirimasim VM, checks off | 13.10 |
+  | kirimasim native, checks on | 13.28 |
+  | kirimasim native, checks off | 13.10 |
+  | Icarus 13.0 | 1.82 |
+
+- **Work per cycle** (`--stats=json`, VM, checks on, the netlist and the RTL together): about 2,180 Active events, 2,010 slot changes and 1,410 process wake-ups.
+
+### Readings
+
+- **The checks cost little here:** with every limit 0 (no SDF file), turning them off saves under 2%.
+- **The native tier is no faster on this design.** Why is not confirmed: no profile was taken.
+- **Icarus is about 7 times faster** (1.82 s against 13.1 s). Speed is P7's subject, not M8's, so this is recorded as the baseline.
+
 ## Not yet
 
-Steps 3 and 4 of the proposal: the design and the flow in the repository, and the SDF file with its checks and the violation on purpose.
+Step 4 of the proposal: the SDF file with its checks and the violation on purpose.
