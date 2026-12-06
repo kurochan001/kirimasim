@@ -119,6 +119,10 @@ private:
 /// The symbol a simple or hierarchical name refers to, or nullptr for any
 /// other expression.
 const ast::Symbol* namedSymbol(const ast::Expression& e);
+/// The symbol of a variable an expression names, as namedSymbol, and also a
+/// property of the object a method runs on written `this.property` (8.11),
+/// which names the same variable as the property's own name.
+const ast::Symbol* ownSymbol(const ast::Expression& e);
 /// Whether a name refers to something kept in a slot: a net, or a static
 /// variable or argument (SIR_SPEC.md 3.3). Automatic variables live in
 /// frames.

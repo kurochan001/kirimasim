@@ -1180,11 +1180,7 @@ Val Lowerer::lowerCoverageNew(const ast::NewCovergroupExpression& e) {
             const auto value = ex.eval(eval);
             if (value.isInteger()) return constantFrom(value, type, pos).op;
         }
-        const ast::Symbol* symbol = namedSymbol(ex);
-        if (const auto* member = ex.as_if<ast::MemberAccessExpression>()) {
-            const auto* object = namedSymbol(member->value());
-            if (object && object->name == "this") symbol = &member->member;
-        }
+        const ast::Symbol* symbol = ownSymbol(ex);
         if (symbol && symbol->kind == ast::SymbolKind::ClassProperty) {
             const auto found = classFields_.find(&symbol->as<ast::ClassPropertySymbol>());
             if (found != classFields_.end()) return sir::Operand::classField(found->second);

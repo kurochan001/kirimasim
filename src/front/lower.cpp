@@ -482,6 +482,16 @@ const ast::Symbol* namedSymbol(const ast::Expression& e) {
     return s;
 }
 
+const ast::Symbol* ownSymbol(const ast::Expression& e) {
+    const auto* member = e.as_if<ast::MemberAccessExpression>();
+    if (member == nullptr) return namedSymbol(e);
+    const auto* object = namedSymbol(member->value());
+    if (object == nullptr || object->kind != ast::SymbolKind::Variable || object->name != "this" ||
+        !object->as<ast::VariableSymbol>().flags.has(ast::VariableFlags::CompilerGenerated))
+        return nullptr;
+    return &member->member;
+}
+
 const ast::UnpackedStructType* unpackedStruct(const ast::Type& t) {
     const ast::Type& c = t.getCanonicalType();
     return c.kind == ast::SymbolKind::UnpackedStructType ? &c.as<ast::UnpackedStructType>()

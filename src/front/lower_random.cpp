@@ -756,7 +756,7 @@ std::optional<Lowerer::ConstraintName> Lowerer::constraintName(const ast::Expres
                                                                const ConstraintScope& scope) {
     const auto& d = design_;
     if (scope.kind == ConstraintScope::Kind::Variables) {
-        const auto* symbol = namedSymbol(e);
+        const auto* symbol = ownSymbol(e);
         if (symbol == nullptr) return {};
         const auto at = std::find(scope.variables.begin(), scope.variables.end(), symbol);
         if (at == scope.variables.end()) return {};
@@ -1729,7 +1729,7 @@ std::optional<Val> Lowerer::lowerRandomize(const ast::CallExpression& call,
         const ast::Expression* target = arg;
         if (arg->kind == ast::ExpressionKind::Assignment)
             target = &arg->as<ast::AssignmentExpression>().left();
-        const auto* symbol = namedSymbol(*target);
+        const auto* symbol = ownSymbol(*target);
         const auto type = typeOf(*target->type, sl);
         if (symbol == nullptr || !sir::isIntegral(type) || type.width == 0)
             constraintUnsupported(target->sourceRange.start(),
@@ -1740,7 +1740,11 @@ std::optional<Val> Lowerer::lowerRandomize(const ast::CallExpression& call,
         scope.variables.push_back(symbol);
         types.push_back(type);
         declared.push_back(target->type);
-        refs.push_back(referencePlace(placeOf(*target, sl), false, sl).op);
+        // A class property by its cell, as the ref actual of a function: the
+        // reference ends with the call, within the step (SIR_SPEC.md 5.8).
+        refs.push_back(isObjectProperty(*target)
+                           ? propertyRef(*target, sl).op
+                           : referencePlace(placeOf(*target, sl), false, sl).op);
     }
     std::vector<sir::ConstraintItem> items;
     if (constraints != nullptr) lowerConstraintBlock(*constraints, scope, items);
