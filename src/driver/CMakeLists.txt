@@ -25,7 +25,42 @@ foreach(name IN ITEMS abi.h waiting_task_abi.h model_abi.h process_abi.h severit
 endforeach()
 configure_file(native_headers.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/native_headers.h @ONLY)
 
-add_executable(kirimasim main.cpp result.cpp coverage_file.cpp native_model.cpp race_files.cpp race_trace.cpp tier_report.cpp vpi_loader.cpp dpi_loader.cpp)
+# lib-create links kirimasim's own archives into each library (LIB_EXPORT_SPEC.md
+# 1), so it builds with the compilers that built them and the flags that
+# choose their C++ runtime and sanitizers. The archive paths are known only
+# at generation time.
+string(TOUPPER "${CMAKE_BUILD_TYPE}" lib_build_type)
+separate_arguments(lib_flags UNIX_COMMAND
+    "${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${lib_build_type}} ${CMAKE_SHARED_LINKER_FLAGS}")
+list(FILTER lib_flags INCLUDE REGEX "^(-fsanitize|-fno-sanitize|-stdlib=|--gcc-toolchain=|--target=)")
+list(REMOVE_DUPLICATES lib_flags)
+if(CMAKE_OSX_SYSROOT)
+    list(APPEND lib_flags -isysroot "${CMAKE_OSX_SYSROOT}")
+endif()
+set(lib_flags_text "")
+foreach(flag IN LISTS lib_flags)
+    string(APPEND lib_flags_text "\"${flag}\", ")
+endforeach()
+set(lib_archives_text "")
+foreach(target IN ITEMS kirimasim_embed kirimasim_vm kirimasim_sir kirimasim_kernel kirimasim_fstapi)
+    string(APPEND lib_archives_text "\"$<TARGET_FILE:${target}>\", ")
+endforeach()
+set(lib_system_text "\"$<TARGET_FILE:ZLIB::ZLIB>\", \"$<TARGET_FILE:BZip2::BZip2>\", ")
+if(NOT APPLE)
+    string(APPEND lib_system_text "\"-lpthread\", \"-ldl\", \"-lm\", ")
+endif()
+set(lib_objcopy "")
+if(CMAKE_OBJCOPY)
+    set(lib_objcopy "${CMAKE_OBJCOPY}")
+endif()
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/../kernel/include/svdpi.h" lib_svdpi_text)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/../kernel/include/svdpi.h")
+configure_file(lib_toolchain.h.in ${CMAKE_CURRENT_BINARY_DIR}/lib_toolchain.h.gen @ONLY)
+file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/generated/lib_toolchain.h
+    INPUT ${CMAKE_CURRENT_BINARY_DIR}/lib_toolchain.h.gen)
+
+add_executable(kirimasim main.cpp result.cpp coverage_file.cpp native_model.cpp race_files.cpp race_trace.cpp tier_report.cpp vpi_loader.cpp dpi_loader.cpp lib_create.cpp child_process.cpp)
 set_target_properties(kirimasim PROPERTIES ENABLE_EXPORTS ON)
 target_link_libraries(kirimasim PRIVATE ${CMAKE_DL_LIBS})
 target_include_directories(kirimasim PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
@@ -34,6 +69,7 @@ target_link_libraries(kirimasim PRIVATE
     kirimasim_front
     kirimasim_vm
     kirimasim_codegen
+    kirimasim_embed
     kirimasim_kernel)
 
 # The constraint solver of randomize() beyond K7's bound (P5.3), in a build

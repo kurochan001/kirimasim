@@ -28,10 +28,11 @@ struct PortShape {
 [[nodiscard]] bool validLibraryName(std::string_view name);
 
 /// The C source (C11) of the entries of library `name`, holding the saved
-/// design `sir` (SIR text format 1) and the seed. The inputs come before the
-/// outputs in the entries, each group in the order of `ports`.
+/// design `sir` (SIR text format 1), the seed and the state mode
+/// (`--state=2`: `twoState`). The inputs come before the outputs in the
+/// entries, each group in the order of `ports`.
 [[nodiscard]] std::string entrySource(std::string_view name, std::span<const PortShape> ports,
-                                      std::string_view sir, std::uint64_t seed);
+                                      std::string_view sir, std::uint64_t seed, bool twoState);
 
 /// The header <name>.h with the prototypes of the entries.
 [[nodiscard]] std::string entryHeader(std::string_view name, std::span<const PortShape> ports);

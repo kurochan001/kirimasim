@@ -28,7 +28,7 @@ kirimasim --version | --help
 - サブコマンドを書かないときは、コンパイルして実行する。
 - `parse` は、P0 からある形のまま残す（テストスイートの P0 の確認に使う）。
 - コンパイル済みのモデルを使い回す `build` と `run <モデル>` は P3 で足す。
-- DPI ライブラリを作る `lib-create` は P7 で足す（設計仕様書の「外部インターフェース」。2026-12-06 に [P6 埋め込み M0](../notes/p6-embedding-m0.ja.md) の提案 C として承認。まだ実装していない）。
+- DPI ライブラリを作る `lib-create` は P7 で足す（設計仕様書の「外部インターフェース」。2026-12-06 に [P6 埋め込み M0](../notes/p6-embedding-m0.ja.md) の提案 C として承認）。実装中で、`--tier=vm` でヘッダーと 2 つのライブラリを書く（埋め込み M1）。ラッパー `<name>.sv` は M2 で、`--tier=native` は M1 の後の手順で足す。
 
 ```text
 kirimasim lib-create [options] --top=<name> --out-dir=<dir> <file>...
@@ -37,6 +37,7 @@ kirimasim lib-create [options] --top=<name> --out-dir=<dir> <file>...
 - `lib-create` は、直接の実行と同じに 1 つのトップモジュールをコンパイルし、LIB_EXPORT_SPEC 2 で検査し、`<dir>/<name>.sv`、`<dir>/<name>.h`、Linux では `<dir>/lib<name>.so`、macOS では `<dir>/lib<name>.dylib`、`<dir>/lib<name>.a` を書きます。
 - 2.1 の入力のオプション、`--state`、`--tier=vm|native`、`--seed`、`--lib-name=<name>`（既定はトップの名前）を受け付けます。実行がないので、2.2 のほかのオプションは受け付けません。
 - 終了コードはコンパイルのもの（5 節）です。ファイルを書いたら 0、設計のエラーや LIB_EXPORT_SPEC 2 が拒む構文は、位置つきで 2 です。
+- ライブラリは kirimasim 自身のコードを含むので、`lib-create` は kirimasim を作った C と C++ のコンパイラと、C++ のランタイムとサニタイザーを選ぶそのフラグで作ります。`--cxx` は受け付けません。`lib<name>.a` をリンクするプログラムは、C++ のランタイム、zlib、bzip2 もリンクします。
 
 ソースまたは保存済み SIR のシミュレーションでは、`--run-args` でシミュレーターとフロントエンドのオプション処理を終える。設計の入力はその前に置く。それ以降の引数は、ハイフンで始まるものも含め、すべて実行中の設計に渡す。先頭が `+` の引数は、与えた表記のまま plusarg のシステム関数から参照できる。VPI のコマンドライン情報には区切りも含めて元の起動引数を順番どおりに載せる。区切りより前の未知のオプションには従来どおり診断を出す。IEEE 1800-2023 21.6、38.17（アプリケーション固有のコマンドライン情報）。
 

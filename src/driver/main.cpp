@@ -53,6 +53,7 @@
 #include "kirimasim/solver_adapter/bitvector.h"
 #endif
 #include "dpi_loader.h"
+#include "lib_create.h"
 #ifdef KIRIMASIM_WITH_DPI
 #include "dpi_call.h"
 #endif
@@ -94,6 +95,9 @@ namespace {
 void printUsage(std::FILE* out) {
     std::fputs("usage: kirimasim [options] <file>... [+plusarg]...\n"
                "       kirimasim parse [options] <file>...\n"
+               "       kirimasim lib-create [input options] [--state=2|4] [--tier=vm] "
+               "[--seed=<n>]\n"
+               "                [--lib-name=<name>] --out-dir=<dir> <file>...\n"
                "       kirimasim --load-sir=<file> [simulation options] [+plusarg]...\n"
                "       kirimasim --version\n"
                "options: -f <file>, -I<dir>, -I <dir>, -D<name>[=<value>], -D <name>[=<value>],\n"
@@ -149,7 +153,8 @@ enum class DumpFormat { Legacy, Canonical };
 enum class IncompletePolicy { Ignore, Warn, Fail };
 
 struct Options {
-    std::string command;  // "" (compile and run) or "parse"
+    std::string command;                            // "" (compile and run), "parse" or "lib-create"
+    kirimasim::driver::LibCreateOptions libCreate;  // lib-create's own options (CLI.md 1)
     bool uvmDpi = false;
     std::vector<std::string> vpiFiles;
     std::vector<kirimasim::driver::DpiLibrarySource> dpiFiles;
@@ -231,13 +236,54 @@ bool isSlangPlusOption(std::string_view arg) {
            arg.starts_with("+libext+");
 }
 
+/// Whether `lib-create` takes `arg` (CLI.md 1): the input options of 2.1,
+/// `--state`, `--tier=vm|native` and `--seed`, and files. It takes no
+/// other option of 2.2, as there is no run.
+bool libCreateTakes(std::string_view arg) {
+    if (!arg.starts_with('-') && !arg.starts_with('+')) return true;  // a file
+    for (const std::string_view exact :
+         {"-f", "-I", "-D", "-y", "--top", "--single-unit", "--help", "-h", "--version",
+          "--tier=vm", "--tier=native", "--state=2", "--state=4"})
+        if (arg == exact) return true;
+    for (const std::string_view prefix :
+         {"-I", "-D", "-y", "--libdir=", "--top=", "--vpi=", "-W",
+          "--compat=", "--max-hierarchy-depth=", "--max-generate-steps=", "--max-constexpr-depth=",
+          "--max-constexpr-steps=", "--error-limit=", "--timescale=", "--seed="})
+        if (arg.starts_with(prefix)) return true;
+    return isSlangPlusOption(arg);
+}
+
 /// Parses the command line. Returns -1 to go on, or an exit code.
 int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
     o.executable = argv[0];
     std::filesystem::path dpiRoot = ".";
     o.original.assign(argv + 1, argv + argc);
-    for (int i = 1; i < argc; ++i) {
+    // lib-create is the first word (CLI.md 1).
+    int first = 1;
+    if (argc > 1 && std::string_view(argv[1]) == "lib-create") {
+        o.command = "lib-create";
+        first = 2;
+    }
+    for (int i = first; i < argc; ++i) {
         const std::string_view arg = argv[i];
+        if (o.command == "lib-create") {
+            if (arg.starts_with("--out-dir=") || arg.starts_with("--lib-name=")) {
+                const bool dir = arg.starts_with("--out-dir=");
+                auto& field = dir ? o.libCreate.outDir : o.libCreate.libName;
+                const auto value = arg.substr(arg.find('=') + 1);
+                if (value.empty() || !field.empty()) {
+                    report.error("%s needs exactly one %s", dir ? "--out-dir" : "--lib-name",
+                                 dir ? "directory" : "name");
+                    return kExitInputError;
+                }
+                field = value;
+                continue;
+            }
+            if (!libCreateTakes(arg)) {
+                report.error("lib-create does not take %s (CLI.md 1)", argv[i]);
+                return kExitInputError;
+            }
+        }
         if (arg == "--uvm-dpi") {
 #ifdef KIRIMASIM_WITH_DPI
             o.uvmDpi = true;
@@ -668,6 +714,14 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
             o.slangArgs.emplace_back(arg);
         }
     }
+    if (o.command == "lib-create") {
+        if (o.libCreate.outDir.empty()) {
+            report.error("lib-create needs --out-dir=<dir>");
+            return kExitInputError;
+        }
+        o.libCreate.twoState = o.native.approximateTwoState;
+        o.libCreate.seed = o.seed;
+    }
     // 30.7.2: an error limit below the reject limit is an error.
     if (o.pulses.error < o.pulses.reject) {
         report.error("--pulse-error needs a percentage no smaller than --pulse-reject");
@@ -868,6 +922,39 @@ int prepareDesign(kirimasim::kernel::Context& context, const Options& o,
     }
     verified = std::move(compiled.verified);
     return verified ? kExitOk : kExitInputError;
+}
+
+/// `kirimasim lib-create` (CLI.md 1): compiles the design as a direct run
+/// does, keeping the top's ports, and makes the library.
+int runLibCreate(kirimasim::kernel::Context& context, const Options& o, RunResult& report) {
+    if (o.slangArgs.empty()) {
+        report.error("lib-create needs at least one file");
+        return kExitInputError;
+    }
+    if (o.native.tier == kirimasim::driver::Tier::Native) {
+        report.error("lib-create --tier=native is not implemented yet");
+        return kExitInputError;
+    }
+    report.stage = "elaboration";
+    const auto declarations = foreignDeclarations(context);
+    const auto compiled = kirimasim::front::compile(
+        o.slangArgs, {.foreignRoutines = declarations,
+                      .foreignEnabled = !o.vpiFiles.empty(),
+                      .condX = o.condX != kirimasim::vm::CondXMode::Off,
+                      .initValues = o.initValues != kirimasim::vm::InitValuesMode::X,
+                      .preservePorts = true,
+                      .timingChecks = o.timingChecks,
+                      .negativeTimingChecks = o.negativeTimingChecks,
+                      .pulses = o.pulses});
+    report.observe(compiled);
+    std::fputs(compiled.diagnostics.c_str(), stderr);
+    if (!compiled.verifyErrors.empty()) {
+        std::fputs(compiled.verifyErrors.c_str(), stderr);
+        return kExitInternalError;
+    }
+    if (!compiled.verified) return kExitInputError;
+    report.stage = "lib_create";
+    return kirimasim::driver::libCreate(compiled, o.libCreate);
 }
 
 int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& report,
@@ -1289,8 +1376,9 @@ int run(kirimasim::kernel::Context& context, const Options& o, RunResult& report
     }
     context.output().setAutoFlush(o.autoFlush);
     context.scheduler().setStopAction(o.stopAction);
-    int code =
-        o.command == "parse" ? runParse(context, o, report) : runDesign(context, o, report, dpi);
+    int code = o.command == "parse"        ? runParse(context, o, report)
+               : o.command == "lib-create" ? runLibCreate(context, o, report)
+                                           : runDesign(context, o, report, dpi);
     if (o.statsJson) {
         // The JSON is the last line of stdout (PERFORMANCE.md 3.1).
         if (!context.output().atLineStart()) std::fputc('\n', stdout);

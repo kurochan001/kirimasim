@@ -29,9 +29,14 @@ enum {
     KIRIMA_EMBED_PORT_SCALAR = 4      /* svLogic or svBit; otherwise a vector */
 };
 
+/* The options of a model: */
+enum {
+    KIRIMA_EMBED_TWO_STATE = 1 /* --state=2 at lib-create */
+};
+
 void* kirima_embed_create(const unsigned char* sir, size_t size, size_t ports,
                           const char* const* names, const uint32_t* widths, const uint8_t* flags,
-                          const char* scope, uint64_t seed, FILE* out, FILE* err);
+                          const char* scope, uint64_t seed, uint32_t options, FILE* out, FILE* err);
 int kirima_embed_eval(void* model, int64_t t, const void* const* inputs, void* const* outputs,
                       uint32_t* now, uint32_t* after_nba);
 void kirima_embed_finish(void* model);

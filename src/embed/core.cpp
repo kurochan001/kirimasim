@@ -105,6 +105,7 @@ std::unique_ptr<Instance> Instance::create(std::string_view sir, std::span<const
     impl->options = options;
     vm::RunOptions run;
     run.seed = options.seed;
+    run.approximateTwoState = options.twoState;
     vm::RunResult made;
     impl->model = vm::Model::create(
         impl->design, made, run,
@@ -148,12 +149,6 @@ std::uint32_t Instance::width(std::size_t index) const {
     return index < s.outputs.size() ? s.outputs[index].type.width : 0;
 }
 
-bool Instance::fourState(std::size_t index) const {
-    const auto& s = *impl_;
-    if (index < s.inputs.size()) return sir::isFourState(s.inputs[index].type);
-    index -= s.inputs.size();
-    return index < s.outputs.size() && sir::isFourState(s.outputs[index].type);
-}
 std::size_t Instance::inputCount() const { return impl_->inputs.size(); }
 std::size_t Instance::outputCount() const { return impl_->outputs.size(); }
 

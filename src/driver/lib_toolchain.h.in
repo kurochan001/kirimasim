@@ -1,0 +1,27 @@
+// Copyright (c) 2026 The kirimasim Authors
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+#pragma once
+
+// What `kirimasim lib-create` builds a library with (CLI.md 1): kirimasim's
+// own archives, and the compilers and runtime flags that built them, as a
+// library holds that code (LIB_EXPORT_SPEC.md 1). Written when kirimasim is
+// configured.
+
+#include <string_view>
+
+namespace kirimasim::driver::lib_toolchain {
+inline constexpr const char* kCxx = "@CMAKE_CXX_COMPILER@";
+inline constexpr const char* kCc = "@CMAKE_C_COMPILER@";
+inline constexpr const char* kAr = "@CMAKE_AR@";
+/// Empty where the build found none.
+inline constexpr std::string_view kObjcopy = "@lib_objcopy@";
+/// The flags of the C++ runtime and the sanitizers, each followed by a
+/// null.
+inline constexpr const char* kFlags[] = {@lib_flags_text@nullptr};
+/// The archives, in link order, each followed by a null.
+inline constexpr const char* kArchives[] = {@lib_archives_text@nullptr};
+/// The system libraries that the archives use.
+inline constexpr const char* kSystem[] = {@lib_system_text@nullptr};
+/// svdpi.h, for the generated entries.
+inline constexpr std::string_view kSvdpi = R"kirima_svdpi(@lib_svdpi_text@)kirima_svdpi";
+}  // namespace kirimasim::driver::lib_toolchain

@@ -80,6 +80,8 @@ struct CompileResult {
     /// The ports of the top-level instances, in their order, when the design
     /// was lowered.
     std::vector<TopPort> topPorts;
+    /// The names of the top instances, in the order of elaboration.
+    std::vector<std::string> tops;
 
     /// The verified Design; a logic error when success is false.
     [[nodiscard]] const sir::Design& design() const;

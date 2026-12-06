@@ -94,6 +94,7 @@ constexpr std::uint8_t kFour = KIRIMA_EMBED_PORT_FOUR_STATE;
 constexpr std::uint8_t kScalar = KIRIMA_EMBED_PORT_SCALAR;
 
 struct Through {
+    bool twoState = false;
     Capture out;
     Capture err;
     std::string sir = saved(kThrough);
@@ -106,7 +107,7 @@ struct Through {
     void* make() {
         return kirima_embed_create(reinterpret_cast<const unsigned char*>(sir.data()), sir.size(),
                                    names.size(), names.data(), widths.data(), flags.data(), "tb.u",
-                                   0, out.file, err.file);
+                                   0, twoState ? KIRIMA_EMBED_TWO_STATE : 0, out.file, err.file);
     }
 };
 
@@ -171,6 +172,53 @@ TEST(EmbedEntry, ValuesCrossInTheFormsOfDpi) {
     EXPECT_EQ(t.err.text(), "");
 }
 
+TEST(EmbedEntry, ATwoStateLibraryPassesEveryPortAsBits) {
+    // --state=2: the model is the explicit approximation, and every port
+    // crosses as svBit or svBitVecVal (UNSPECIFIED_BEHAVIOR.md M12).
+    Through t;
+    t.twoState = true;
+    for (auto& f : t.flags)
+        f = static_cast<std::uint8_t>(f & ~kFour);
+    void* m = t.make();
+    ASSERT_NE(m, nullptr) << t.err.text();
+    svBit a = 1;
+    const std::array<svBitVecVal, 2> b{0x89ABCDEF, 0xFFFFFFFF};
+    const std::array<svBitVecVal, 3> c{1, 0x80000000, 3};
+    const std::array<svBitVecVal, 5> d{5, 6, 7, 8, 0xFFFFFFFF};
+    svBit s = 1;
+    const std::array<svBitVecVal, 2> v{0xDEADBEEF, 0x5A};
+    svBit ya = 0;
+    std::array<svBitVecVal, 2> yb{};
+    std::array<svBitVecVal, 3> yc{};
+    std::array<svBitVecVal, 5> yd{};
+    svBit ys = 0;
+    std::array<svBitVecVal, 2> yv{};
+    std::array<svBitVecVal, 1> now{};
+    std::array<svBitVecVal, 1> after{};
+    const std::array<const void*, 6> in{&a, b.data(), c.data(), d.data(), &s, v.data()};
+    const std::array<void*, 6> out{&ya, yb.data(), yc.data(), yd.data(), &ys, yv.data()};
+    ASSERT_EQ(kirima_embed_eval(m, 0, in.data(), out.data(), now.data(), after.data()), 0);
+    EXPECT_EQ(now[0], 0b111111U);
+    EXPECT_EQ(ya, 1);
+    EXPECT_EQ(yb[0], b[0]);
+    EXPECT_EQ(yb[1], 1U);
+    EXPECT_EQ(yc[0], c[0]);
+    EXPECT_EQ(yc[1], c[1]);
+    EXPECT_EQ(yc[2], 1U);
+    for (std::size_t i = 0; i < 4; ++i)
+        EXPECT_EQ(yd[i], d[i]);
+    EXPECT_EQ(yd[4], 1U);
+    EXPECT_EQ(ys, 1);
+    EXPECT_EQ(yv[0], v[0]);
+    EXPECT_EQ(yv[1], v[1]);
+    kirima_embed_destroy(m);
+    // A four-state DPI form does not fit a two-state model.
+    Through u;
+    u.twoState = true;
+    EXPECT_EQ(u.make(), nullptr);
+    EXPECT_NE(u.err.text().find("port 0"), std::string::npos);
+}
+
 TEST(EmbedEntry, AnEntryOfAnotherShapeThanThePortIsRefused) {
     Through t;
     t.widths[1] = 32;  // top.b has 33 bits
@@ -207,7 +255,7 @@ TEST(EmbedEntry, TheGeneratedEntriesCollectTheirArgumentsInOrder) {
     for (const auto* entry : {"int km_regs_abi(void);", "void* km_regs_create(const char* scope);",
                               "void km_regs_finish(void* m);", "void km_regs_destroy(void* m);"})
         EXPECT_NE(header.find(entry), std::string::npos) << entry;
-    const auto source = e::entrySource("regs", ports, "AB", 7);
+    const auto source = e::entrySource("regs", ports, "AB", 7, false);
     EXPECT_NE(source.find(e::entryAbiText()), std::string::npos);
     EXPECT_NE(source.find("static const unsigned char kirima_sir[] = {\n    65, 66,\n    0};"),
               std::string::npos)
@@ -222,11 +270,12 @@ TEST(EmbedEntry, TheGeneratedEntriesCollectTheirArgumentsInOrder) {
               std::string::npos)
         << source;
     EXPECT_NE(source.find("void* out[2] = {o3_q, o4_y, };"), std::string::npos);
-    EXPECT_NE(source.find("UINT64_C(7),\n        stdout, stderr);"), std::string::npos);
+    EXPECT_NE(source.find("UINT64_C(7), 0,\n        stdout, stderr);"), std::string::npos);
     const std::vector<e::PortShape> none;
-    const auto empty = e::entrySource("none", none, "", 0);
+    const auto empty = e::entrySource("none", none, "", 0, true);
     EXPECT_NE(empty.find("const void* in[1] = {0};"), std::string::npos);
     EXPECT_NE(empty.find("void* out[1] = {0};"), std::string::npos);
+    EXPECT_NE(empty.find("UINT64_C(0), 1,\n"), std::string::npos);
 }
 
 }  // namespace

@@ -113,7 +113,7 @@ std::string entryHeader(std::string_view name, std::span<const PortShape> ports)
 }
 
 std::string entrySource(std::string_view name, std::span<const PortShape> ports,
-                        std::string_view sir, std::uint64_t seed) {
+                        std::string_view sir, std::uint64_t seed, bool twoState) {
     const auto list = ordered(ports);
     std::size_t inputs = 0;
     for (const auto* p : list)
@@ -152,7 +152,7 @@ std::string entrySource(std::string_view name, std::span<const PortShape> ports,
     out += "    return kirima_embed_create(kirima_sir, sizeof kirima_sir - 1, " +
            std::to_string(list.size()) +
            ", kirima_names, kirima_widths, kirima_flags, scope, UINT64_C(" + std::to_string(seed) +
-           "),\n";
+           "), " + std::to_string(twoState ? KIRIMA_EMBED_TWO_STATE : 0) + ",\n";
     // M writes through C's streams of the host's process (LIB_EXPORT_SPEC.md 4, rule 9).
     // kirimasim: banned-ok generated text for the library, not kirimasim's own output
     out += "        stdout, stderr);\n}\n\n";

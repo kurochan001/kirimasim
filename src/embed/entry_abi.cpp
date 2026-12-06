@@ -28,10 +28,12 @@ namespace {
 struct Shape {
     std::uint32_t width = 0;
     std::uint8_t flags = 0;
-    std::size_t words = 0;  ///< In kernel order.
+    std::size_t words = 0;   ///< In kernel order.
+    std::size_t stride = 1;  ///< 2 when the kernel holds the value in four states.
     [[nodiscard]] bool fourState() const { return (flags & KIRIMA_EMBED_PORT_FOUR_STATE) != 0; }
     [[nodiscard]] bool scalar() const { return (flags & KIRIMA_EMBED_PORT_SCALAR) != 0; }
     [[nodiscard]] std::size_t chunks() const { return (width + 31) / 32; }
+    [[nodiscard]] std::size_t units() const { return (width + 63) / 64; }
 };
 
 struct Entry {
@@ -46,55 +48,48 @@ struct Entry {
     std::FILE* err = nullptr;
 };
 
-/// One value from its DPI form into kernel order.
+/// One value from its DPI form into kernel order. A two-state form gives
+/// four-state words with no x or z, as in a model of `--state=2`, whose
+/// kernel keeps four-state values with their b words 0.
 void toKernel(const void* value, const Shape& s, std::span<std::uint64_t> words,
-              std::vector<kernel::W4>& scratch) {
-    std::ranges::fill(words, 0U);
+              std::vector<kernel::W4>& w4) {
+    w4.assign(s.units(), {});
     if (s.scalar()) {
         const auto v = *static_cast<const svScalar*>(value);
-        words[0] = v & 1U;
-        if (s.fourState()) words[1] = (v >> 1) & 1U;
-        return;
+        w4[0] = {v & 1U, s.fourState() ? (v >> 1) & 1U : 0U};
+    } else if (s.fourState()) {
+        kernel::fromCVector<svLogicVecVal>(
+            std::span(static_cast<const svLogicVecVal*>(value), s.chunks()), s.width, w4);
+    } else {
+        kernel::fromCVector<svBitVecVal>(
+            std::span(static_cast<const svBitVecVal*>(value), s.chunks()), s.width, w4);
     }
-    if (s.fourState()) {
-        const std::span chunks(static_cast<const svLogicVecVal*>(value), s.chunks());
-        const std::span w4(reinterpret_cast<kernel::W4*>(words.data()), words.size() / 2);
-        kernel::fromCVector<svLogicVecVal>(chunks, s.width, w4);
-        return;
+    for (std::size_t i = 0; i < w4.size(); ++i) {
+        words[i * s.stride] = w4[i].a;
+        if (s.stride == 2) words[i * 2 + 1] = w4[i].b;
     }
-    scratch.assign(words.size(), {});
-    const std::span chunks(static_cast<const svBitVecVal*>(value), s.chunks());
-    kernel::fromCVector<svBitVecVal>(chunks, s.width, scratch);
-    for (std::size_t i = 0; i < words.size(); ++i)
-        words[i] = scratch[i].a;
 }
 
-/// One value from kernel order into its DPI form.
+/// One value from kernel order into its DPI form; a two-state form takes x
+/// and z as 0, as DPI-C converts them (UNSPECIFIED_BEHAVIOR.md M12).
 void toDpi(std::span<const std::uint64_t> words, const Shape& s, void* value,
-           std::vector<kernel::W4>& scratch) {
-    if (s.scalar()) {
-        const auto a = words[0] & 1U;
-        const auto b = s.fourState() ? words[1] & 1U : 0U;
-        *static_cast<svScalar*>(value) = static_cast<svScalar>(a | (b << 1));
-        return;
+           std::vector<kernel::W4>& w4) {
+    w4.assign(s.units(), {});
+    for (std::size_t i = 0; i < w4.size(); ++i) {
+        w4[i].a = words[i * s.stride];
+        if (s.stride == 2) w4[i].b = words[i * 2 + 1];
+        if (!s.fourState()) w4[i] = {w4[i].a & ~w4[i].b, 0};
     }
-    if (s.fourState()) {
-        const std::span w4(reinterpret_cast<const kernel::W4*>(words.data()), words.size() / 2);
+    if (s.scalar()) {
+        *static_cast<svScalar*>(value) =
+            static_cast<svScalar>((w4[0].a & 1U) | ((w4[0].b & 1U) << 1));
+    } else if (s.fourState()) {
         kernel::toCVector<svLogicVecVal>(w4, s.width,
                                          std::span(static_cast<svLogicVecVal*>(value), s.chunks()));
-        return;
+    } else {
+        kernel::toCVector<svBitVecVal>(w4, s.width,
+                                       std::span(static_cast<svBitVecVal*>(value), s.chunks()));
     }
-    scratch.assign(words.size(), {});
-    for (std::size_t i = 0; i < words.size(); ++i)
-        scratch[i].a = words[i];
-    kernel::toCVector<svBitVecVal>(scratch, s.width,
-                                   std::span(static_cast<svBitVecVal*>(value), s.chunks()));
-}
-
-/// The words a value of this shape takes in kernel order.
-std::size_t kernelWords(const Shape& s) {
-    const std::size_t n = (s.width + 63) / 64;
-    return s.fourState() ? 2 * n : n;
 }
 
 }  // namespace
@@ -106,7 +101,7 @@ using kirimasim::embed::Shape;
 extern "C" void* kirima_embed_create(const unsigned char* sir, size_t size, size_t ports,
                                      const char* const* names, const uint32_t* widths,
                                      const uint8_t* flags, const char* scope, uint64_t seed,
-                                     FILE* out, FILE* err) {
+                                     uint32_t options, FILE* out, FILE* err) {
     (void)scope;  // The root of the names (rule 8) comes with M1 step 1b.
     try {
         auto entry = std::make_unique<Entry>();
@@ -120,22 +115,26 @@ extern "C" void* kirima_embed_create(const unsigned char* sir, size_t size, size
         }
         std::string error;
         entry->instance = kirimasim::embed::Instance::create(
-            std::string_view(reinterpret_cast<const char*>(sir), size), list, {seed, out, err},
-            error);
+            std::string_view(reinterpret_cast<const char*>(sir), size), list,
+            {seed, out, err, (options & KIRIMA_EMBED_TWO_STATE) != 0}, error);
         if (!entry->instance) {
             std::fprintf(err, "kirimasim: cannot make the embedded model: %s\n", error.c_str());
             std::fflush(err);
             return nullptr;
         }
-        // The shapes of the entries must be the shapes of the design's ports.
+        // The shapes of the entries must be the shapes of the design's
+        // ports: the same width, a scalar of one bit, and the DPI form of
+        // four states exactly where a four-state model holds four states.
+        const bool twoState = (options & KIRIMA_EMBED_TWO_STATE) != 0;
         std::size_t index = 0;
         for (auto* group : {&entry->inputs, &entry->outputs})
             for (auto& shape : *group) {
                 const auto& instance = *entry->instance;
                 shape.words = instance.words(index);
-                const bool fits = shape.width == instance.width(index) &&
-                                  shape.fourState() == instance.fourState(index) &&
-                                  shape.words == kirimasim::embed::kernelWords(shape) &&
+                shape.stride = shape.words == 2 * shape.units() ? 2 : 1;
+                const bool fits = shape.width != 0 && shape.width == instance.width(index) &&
+                                  shape.words == shape.stride * shape.units() &&
+                                  shape.fourState() == (shape.stride == 2 && !twoState) &&
                                   (!shape.scalar() || shape.width == 1);
                 ++index;
                 if (!fits) {

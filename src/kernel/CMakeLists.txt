@@ -6,6 +6,9 @@
 # Public headers remain C++20 and do not expose the external C API.
 add_library(kirimasim_kernel STATIC severity.cpp execution.cpp execution_abi.cpp model_abi.cpp run_policy.cpp run_policy_abi.cpp place_abi.cpp foreign_abi.cpp text_abi.cpp net_abi.cpp observation_abi.cpp abi.cpp services.cpp task_abi.cpp signal_abi.cpp event_abi.cpp object_abi.cpp container_abi.cpp presentation_abi.cpp scalar_task_abi.cpp value_abi.cpp io_abi.cpp process_abi.cpp reference_abi.cpp model_references.cpp model_resources.cpp activation.cpp assertion.cpp clocking.cpp counters.cpp coverage.cpp coverage_clock.cpp dump.cpp files.cpp format.cpp heap.cpp associative.cpp objects.cpp managed_event.cpp managed_event_runtime.cpp memfile.cpp module_path.cpp timing_check.cpp negative_timing.cpp gate_delay.cpp load_point.cpp sdf_reader.cpp sdf_annotate.cpp nba.cpp nba_event.cpp pattern.cpp property_engine.cpp random.cpp scan.cpp sim.cpp stack.cpp
     store.cpp net_write.cpp dpi_array.cpp dpi_array_access.cpp dpi_scopes.cpp dpi_task.cpp vpi.cpp vpi_value.cpp vpi_api.cpp strength_network.cpp strength_drivers.cpp strength_wait.cpp strength_display.cpp strength_store.cpp strength_publication.cpp strings.cpp udp.cpp wide.cpp)
+# `kirimasim lib-create` links this archive into shared libraries
+# (LIB_EXPORT_SPEC.md 1, embedding M1 proposal 3).
+set_target_properties(kirimasim_kernel PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(KIRIMASIM_DPI_FIBER)
     target_sources(kirimasim_kernel PRIVATE dpi_fiber.S)
     set_source_files_properties(dpi_task.cpp PROPERTIES COMPILE_DEFINITIONS KIRIMASIM_DPI_FIBER=1)

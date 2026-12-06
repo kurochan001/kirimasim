@@ -666,3 +666,14 @@ add_test(NAME cli/constraint_unsupported
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_constraint_unsupported_tests.py
         $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/constraint_unsupported PROPERTIES LABELS Cli)
+
+# lib-create's products (CLI.md 1, LIB_EXPORT_SPEC.md): the C host takes the
+# build's compilers and sanitizers, as the library holds code built with them.
+string(TOUPPER "${CMAKE_BUILD_TYPE}" lib_create_build_type)
+add_test(NAME cli/lib_create
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_lib_create_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>
+        --cc ${CMAKE_C_COMPILER} --cxx ${CMAKE_CXX_COMPILER}
+        --include ${PROJECT_SOURCE_DIR}/src/kernel/include
+        "--flags=${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${lib_create_build_type}}")
+set_tests_properties(cli/lib_create PROPERTIES LABELS Cli TIMEOUT 600)

@@ -3885,6 +3885,8 @@ CompileResult compile(std::span<const std::string> args, const CompileOptions& o
         lowerer.lower(compilation->getRoot());
         if (options.preservePorts && !lowerer.numErrors()) lowerer.preservePortSlots();
         result.topPorts = lowerer.topPorts(compilation->getRoot());
+        for (const auto* top : compilation->getRoot().topInstances)
+            result.tops.emplace_back(top->name);
     } catch (const Unsupported&) {
         // Declaration discovery can stop before any procedure owns a catch.
         // The diagnostic is already recorded, including a low-stack stop.
