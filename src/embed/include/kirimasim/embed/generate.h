@@ -27,12 +27,21 @@ struct PortShape {
 /// km_<name>_create and the others are C identifiers too.
 [[nodiscard]] bool validLibraryName(std::string_view name);
 
+/// The generated modules (tier 2) linked into a library beside its entries:
+/// their queries are kirima_embed_regular_table and kirima_embed_known_table.
+struct LinkedModules {
+    bool regular = false;
+    bool known = false;  ///< The module of known two-state values.
+};
+
 /// The C source (C11) of the entries of library `name`, holding the saved
-/// design `sir` (SIR text format 1), the seed and the state mode
-/// (`--state=2`: `twoState`). The inputs come before the outputs in the
-/// entries, each group in the order of `ports`.
+/// design `sir` (SIR text format 1), the seed, the state mode (`--state=2`:
+/// `twoState`), the binding (binding.h) and the generated modules linked
+/// with it. The inputs come before the outputs in the entries, each group
+/// in the order of `ports`.
 [[nodiscard]] std::string entrySource(std::string_view name, std::span<const PortShape> ports,
-                                      std::string_view sir, std::uint64_t seed, bool twoState);
+                                      std::string_view sir, std::uint64_t seed, bool twoState,
+                                      std::string_view binding = {}, LinkedModules linked = {});
 
 /// The header <name>.h with the prototypes of the entries.
 [[nodiscard]] std::string entryHeader(std::string_view name, std::span<const PortShape> ports);

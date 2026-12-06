@@ -931,10 +931,6 @@ int runLibCreate(kirimasim::kernel::Context& context, const Options& o, RunResul
         report.error("lib-create needs at least one file");
         return kExitInputError;
     }
-    if (o.native.tier == kirimasim::driver::Tier::Native) {
-        report.error("lib-create --tier=native is not implemented yet");
-        return kExitInputError;
-    }
     report.stage = "elaboration";
     const auto declarations = foreignDeclarations(context);
     const auto compiled = kirimasim::front::compile(
@@ -954,7 +950,16 @@ int runLibCreate(kirimasim::kernel::Context& context, const Options& o, RunResul
     }
     if (!compiled.verified) return kExitInputError;
     report.stage = "lib_create";
-    return kirimasim::driver::libCreate(compiled, o.libCreate);
+    auto options = o.libCreate;
+    options.native = o.native.tier == kirimasim::driver::Tier::Native;
+    // lib-create takes none of the limits of a run (CLI.md 1): the library
+    // keeps a direct run's defaults.
+    options.limits = {.maxSteps = o.maxSteps,
+                      .maxZeroDelay = o.maxZeroDelay,
+                      .maxSlotEvents = o.maxSlotEvents,
+                      .maxSccIter = o.maxSccIter,
+                      .maxProcs = o.maxProcs};
+    return kirimasim::driver::libCreate(compiled, options);
 }
 
 int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& report,
@@ -1148,15 +1153,7 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
         tierCounts.resize(d.processes.size());
         run.tierCounts = tierCounts;
     }
-    if (o.islands && table) {
-        for (const auto& member : table->members) {
-            run.islands.push_back(
-                {member.process, member.island, member.level,
-                 kirimasim::analysis::islandSensitivity(d, d.process(member.process))});
-            if (!iterations.empty())
-                run.islands.back().component = iterations[member.process.index()].component;
-        }
-    }
+    if (o.islands && table) run.islands = kirimasim::driver::islandMembers(d, *table, iterations);
     run.tierCheck = o.native.check;
     run.approximateTwoState = o.native.approximateTwoState;
     modules.bind(run);

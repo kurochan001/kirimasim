@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <string>
 
+#include "kirimasim/embed/binding.h"
 #include "kirimasim/front/front.h"
 
 namespace kirimasim::driver {
@@ -15,6 +16,10 @@ struct LibCreateOptions {
     std::string libName;     ///< --lib-name; empty for the top's name
     bool twoState = false;   ///< --state=2
     std::uint64_t seed = 0;  ///< --seed
+    bool native = false;     ///< --tier=native
+    /// The limits of a direct run without options (CLI.md 2.6), which the
+    /// library keeps.
+    embed::RunLimits limits;
 };
 
 /// The products of `kirimasim lib-create` for a compiled design (CLI.md 1,

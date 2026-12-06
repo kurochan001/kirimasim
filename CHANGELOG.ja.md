@@ -11,7 +11,7 @@
 
 ### 追加
 
-- `kirimasim lib-create`（CLI.md 1、P7 埋め込み M1 で実装中）：LIB_EXPORT_SPEC 2 が受け付ける設計について、ヘッダー `<name>.h`、共有ライブラリ、`lib<name>.a` を書きます。VM が実行し、見えるシンボルは LIB_EXPORT_SPEC 5 の 5 つの入口だけです。LIB_EXPORT_SPEC 2 が拒む構文は、それぞれ位置つきのエラーになり、終了コードは 2 です。ラッパーのモジュールと `--tier=native` は後で足します。
+- `kirimasim lib-create`（CLI.md 1、P7 埋め込み M1 で実装中）：LIB_EXPORT_SPEC 2 が受け付ける設計について、ヘッダー `<name>.h`、共有ライブラリ、`lib<name>.a` を書きます。VM が実行し、`--tier=native` では `--tier=native` の直接の実行の生成したコードも実行します。見えるシンボルは LIB_EXPORT_SPEC 5 の 5 つの入口だけです。LIB_EXPORT_SPEC 2 が拒む構文は、それぞれ位置つきのエラーになり、終了コードは 2 です。ラッパーのモジュールは後で足します。
 
 ## [0.6.0] - 2026-12-06
 

@@ -674,7 +674,8 @@ when present in detailed plans or supported by standalone slang:
 - Compiled-model subcommands `build` and `run <model>` are planned
   interfaces, not current subcommands. `lib-create` is in work (P7
   embedding M1): it writes a DPI library's header and its shared and static
-  libraries with `--tier=vm`, and not yet the wrapper module (CLI.md 1).
+  libraries with `--tier=vm` or `--tier=native`, and not yet the wrapper
+  module (CLI.md 1).
 
 Passive module paths and the forms that the [P5 exit record](notes/p5-exit.md#left-for-later) leaves for
 later remain unsupported, and kirimasim reports them as unsupported. The command below compares clock and reset behavior, synchronization callbacks, parameters, memory and force/release with Icarus 13.0 through cocotb 2.1.0. Required Icarus-supported

@@ -16,6 +16,8 @@
 #include <string>
 #include <string_view>
 
+#include "kirimasim/kernel/model_abi.h"
+
 namespace kirimasim::embed {
 
 /// A port of the top module that the library exposes (LIB_EXPORT_SPEC.md
@@ -45,6 +47,14 @@ struct Options {
     /// `--state=2` at `lib-create` (CLI.md 2.2): the explicit approximation
     /// of a direct run with the same option.
     bool twoState = false;
+    /// The binding that `lib-create` wrote (binding.h): the islands, the
+    /// limits and the facts of the generated modules of a direct run.
+    /// Empty: none, as a run of the VM alone.
+    std::string_view binding;
+    /// The queries of the generated modules linked into the library, which
+    /// the binding names; null when there is none.
+    kirima_module_query_fn regular = nullptr;
+    kirima_module_query_fn known = nullptr;
 };
 
 class Instance {

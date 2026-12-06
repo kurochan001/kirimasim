@@ -152,42 +152,52 @@ def main():
         (work / "host.c").write_text(HOST)
         (work / "tops.sv").write_text("module a; endmodule\nmodule b; endmodule\n")
 
-        # The products, and only them.
-        made = lib_create(args.kirimasim, ["--top=counter", "--out-dir=out", "counter.sv"], work)
-        check(made.returncode == 0 and made.stderr == "",
-              f"lib-create counter: exit {made.returncode}, stderr {made.stderr!r}")
-        out = work / "out"
-        check(products(out) == sorted(["counter.h", "libcounter" + SHARED, "libcounter.a"]),
-              f"products {products(out)}")
-        entries = {f"km_counter_{e}" for e in ENTRIES}
-        for library in ("libcounter" + SHARED, "libcounter.a"):
-            names = defined_globals(out / library)
-            # A sanitizer's instrumentation defines symbols of its own that
-            # its runtime looks for, such as ___asan_globals_registered.
-            if sanitizers:
-                names = {n for n in names if not n.lstrip("_").startswith(SANITIZER_SYMBOLS)}
-            check(names == entries, f"{library} shows {sorted(names ^ entries)} beside the entries")
-
-        # A C host through the shared and the static library.
-        common = [f"-I{args.include}", f"-I{out}", *sanitizers]
-        shared = subprocess.run(
-            [args.cc, "-std=c11", *common, "host.c", f"-L{out}", "-lcounter",
-             f"-Wl,-rpath,{out}", "-o", "host_shared"],
-            cwd=work, capture_output=True, text=True)
-        check(shared.returncode == 0, f"host with the shared library: {shared.stderr}")
-        static = subprocess.run(
-            [args.cxx, *runtime, *common, "-x", "c", "host.c", "-x", "none",
-             str(out / "libcounter.a"), "-lz", "-lbz2", *([] if MAC else ["-lpthread", "-ldl"]),
-             "-o", "host_static"],
-            cwd=work, capture_output=True, text=True)
-        check(static.returncode == 0, f"host with the static library: {static.stderr}")
-        for host in ("host_shared", "host_static"):
-            if not (work / host).exists():
+        # The products, and only them, and a C host through the shared and
+        # the static library; with --tier=native the libraries hold the
+        # generated modules too.
+        for tier in ("vm", "native"):
+            out = work / f"out_{tier}"
+            made = lib_create(args.kirimasim, [f"--tier={tier}", "--top=counter",
+                                               f"--out-dir={out.name}", "counter.sv"], work)
+            check(made.returncode == 0 and made.stderr == "",
+                  f"lib-create --tier={tier} counter: exit {made.returncode}, "
+                  f"stderr {made.stderr!r}")
+            check(products(out) == sorted(["counter.h", "libcounter" + SHARED, "libcounter.a"]),
+                  f"--tier={tier} products {products(out)}")
+            if made.returncode != 0:
                 continue
-            ran = subprocess.run([str(work / host)], cwd=work, capture_output=True, text=True,
-                                 timeout=120)
-            check(ran.returncode == 0 and ran.stdout.splitlines() == HOST_LINES,
-                  f"{host}: exit {ran.returncode}\n{ran.stdout}{ran.stderr}")
+            entries = {f"km_counter_{e}" for e in ENTRIES}
+            for library in ("libcounter" + SHARED, "libcounter.a"):
+                names = defined_globals(out / library)
+                # A sanitizer's instrumentation defines symbols of its own
+                # that its runtime looks for, such as ___asan_globals_registered.
+                if sanitizers:
+                    names = {n for n in names
+                             if not n.lstrip("_").startswith(SANITIZER_SYMBOLS)}
+                check(names == entries,
+                      f"--tier={tier} {library} shows {sorted(names ^ entries)} beside the entries")
+
+            common = [f"-I{args.include}", f"-I{out}", *sanitizers]
+            shared = subprocess.run(
+                [args.cc, "-std=c11", *common, "host.c", f"-L{out}", "-lcounter",
+                 f"-Wl,-rpath,{out}", "-o", f"host_shared_{tier}"],
+                cwd=work, capture_output=True, text=True)
+            check(shared.returncode == 0, f"--tier={tier} host with the shared library: "
+                                          f"{shared.stderr}")
+            static = subprocess.run(
+                [args.cxx, *runtime, *common, "-x", "c", "host.c", "-x", "none",
+                 str(out / "libcounter.a"), "-lz", "-lbz2",
+                 *([] if MAC else ["-lpthread", "-ldl"]), "-o", f"host_static_{tier}"],
+                cwd=work, capture_output=True, text=True)
+            check(static.returncode == 0, f"--tier={tier} host with the static library: "
+                                          f"{static.stderr}")
+            for host in (f"host_shared_{tier}", f"host_static_{tier}"):
+                if not (work / host).exists():
+                    continue
+                ran = subprocess.run([str(work / host)], cwd=work, capture_output=True,
+                                     text=True, timeout=120)
+                check(ran.returncode == 0 and ran.stdout.splitlines() == HOST_LINES,
+                      f"{host}: exit {ran.returncode}\n{ran.stdout}{ran.stderr}")
 
         # --lib-name names the files and the entries; --state=2 passes bits.
         named = lib_create(args.kirimasim, ["--lib-name=ctr", "--state=2", "--seed=5",
@@ -224,8 +234,6 @@ def main():
             (["--out-dir=x"], "lib-create needs at least one file"),
             (["--lib-name=1c", "--out-dir=x", "counter.sv"],
              "--lib-name needs a C identifier, not '1c'"),
-            (["--tier=native", "--out-dir=x", "counter.sv"],
-             "lib-create --tier=native is not implemented yet"),
             (["--out-dir=x", "tops.sv"],
              "lib-create needs exactly one top module, and the design has 2 (name one with --top)"),
         ]:

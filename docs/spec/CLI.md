@@ -30,7 +30,7 @@ kirimasim --version | --help
 - Without a subcommand, kirimasim compiles and runs.
 - `parse` stays as it has been since P0 (the test suite's P0 checks use it).
 - `build` and `run <model>`, which reuse a compiled model, come in P3.
-- `lib-create`, which makes a DPI library, comes in P7 (the design specification's "external interface"; approved on 2026-12-06 as proposal C of [P6 embedding M0](../notes/p6-embedding-m0.md)). It is in work: it writes the header and the two libraries with `--tier=vm` (embedding M1); the wrapper `<name>.sv` comes in M2, and `--tier=native` later in M1:
+- `lib-create`, which makes a DPI library, comes in P7 (the design specification's "external interface"; approved on 2026-12-06 as proposal C of [P6 embedding M0](../notes/p6-embedding-m0.md)). It is in work: it writes the header and the two libraries with `--tier=vm` and `--tier=native` (embedding M1); the wrapper `<name>.sv` comes in M2:
 
 ```text
 kirimasim lib-create [options] --top=<name> --out-dir=<dir> <file>...
@@ -38,6 +38,7 @@ kirimasim lib-create [options] --top=<name> --out-dir=<dir> <file>...
 
 - `lib-create` compiles one top module as a direct run does, checks it against LIB_EXPORT_SPEC 2, and writes `<dir>/<name>.sv`, `<dir>/<name>.h`, `<dir>/lib<name>.so` on Linux or `<dir>/lib<name>.dylib` on macOS, and `<dir>/lib<name>.a`.
 - It takes the input options of 2.1, `--state`, `--tier=vm|native`, `--seed`, and `--lib-name=<name>` (the top's name by default). The other options of 2.2 are not accepted, as there is no run.
+- The library runs as a direct run of its design without the options of a run: the limits of 2.6 keep their defaults, and with `--tier=native` the library holds the generated code that a direct run with `--tier=native` would load; what is not generated runs on the VM, as in a direct run.
 - Exit codes are those of a compile (section 5): 0 when the files are written, 2 for an error in the design or a construct that LIB_EXPORT_SPEC 2 refuses, with its position.
 - The libraries hold kirimasim's own code, so `lib-create` builds them with the C and C++ compilers that built kirimasim, and with its flags that choose the C++ runtime and the sanitizers; it does not take `--cxx`. A program that links `lib<name>.a` links the C++ runtime, zlib and bzip2 as well.
 

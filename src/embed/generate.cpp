@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "entry_abi_text.h"
@@ -87,6 +88,16 @@ std::string prototypes(std::string_view name, std::span<const PortShape> ports) 
            p + "_finish(void* m);\n" + "void " + p + "_destroy(void* m);\n";
 }
 
+/// The bytes of `text` as the elements of a C array, 16 to a line.
+std::string bytes(std::string_view text) {
+    std::string out;
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        if (i % 16 == 0) out += "\n   ";
+        out += " " + std::to_string(static_cast<unsigned char>(text[i])) + ",";
+    }
+    return out;
+}
+
 }  // namespace
 
 bool validLibraryName(std::string_view name) {
@@ -116,7 +127,8 @@ std::string entryHeader(std::string_view name, std::span<const PortShape> ports)
 }
 
 std::string entrySource(std::string_view name, std::span<const PortShape> ports,
-                        std::string_view sir, std::uint64_t seed, bool twoState) {
+                        std::string_view sir, std::uint64_t seed, bool twoState,
+                        std::string_view binding, LinkedModules linked) {
     const auto list = ordered(ports);
     std::size_t inputs = 0;
     for (const auto* p : list)
@@ -127,12 +139,15 @@ std::string entrySource(std::string_view name, std::span<const PortShape> ports,
     out += "#include <stdint.h>\n#include <stdio.h>\n#include \"svdpi.h\"\n\n";
     out += entryAbiText();
     out += "\n/* The saved design (SIR text format 1). */\n";
-    out += "static const unsigned char kirima_sir[] = {";
-    for (std::size_t i = 0; i < sir.size(); ++i) {
-        if (i % 16 == 0) out += "\n   ";
-        out += " " + std::to_string(static_cast<unsigned char>(sir[i])) + ",";
-    }
-    out += "\n    0};\n\n";
+    out += "static const unsigned char kirima_sir[] = {" + bytes(sir) + "\n    0};\n\n";
+    out += "/* What a direct run of the design gives its VM. */\n";
+    out += "static const char kirima_binding[] = {" + bytes(binding) + "\n    0};\n\n";
+    for (const auto& [held, table] : {std::pair{linked.regular, "kirima_embed_regular_table"},
+                                      std::pair{linked.known, "kirima_embed_known_table"}})
+        if (held)
+            out += "const struct kirima_module_table* " + std::string(table) +
+                   "(uint32_t kernel_major, uint32_t kernel_minor);\n";
+    if (linked.regular || linked.known) out += '\n';
     out += "static const char* const kirima_names[] = {\n";
     for (const auto* p : list)
         out += "    " + literal(p->path) + ",\n";
@@ -152,7 +167,10 @@ std::string entrySource(std::string_view name, std::span<const PortShape> ports,
     const std::string p = "km_" + std::string(name);
     out += "int " + p + "_abi(void) { return 1; }\n\n";
     out += "void* " + p + "_create(const char* scope) {\n";
-    out += "    return kirima_embed_create(kirima_sir, sizeof kirima_sir - 1, " +
+    out += "    return kirima_embed_create(kirima_sir, sizeof kirima_sir - 1, kirima_binding, "
+           "sizeof kirima_binding - 1,\n        " +
+           std::string(linked.regular ? "kirima_embed_regular_table" : "0") + ", " +
+           std::string(linked.known ? "kirima_embed_known_table" : "0") + ", " +
            std::to_string(list.size()) +
            ", kirima_names, kirima_widths, kirima_flags, scope, UINT64_C(" + std::to_string(seed) +
            "), " + std::to_string(twoState ? KIRIMA_EMBED_TWO_STATE : 0) + ",\n";

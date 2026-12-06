@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `kirimasim lib-create` (CLI.md 1, in work for P7 embedding M1): for a design that LIB_EXPORT_SPEC 2 accepts, it writes the header `<name>.h`, the shared library and `lib<name>.a`, run by the VM, whose only visible symbols are the five entries of LIB_EXPORT_SPEC 5; each construct that LIB_EXPORT_SPEC 2 refuses is an error at its position, with exit code 2. The wrapper module and `--tier=native` come later.
+- `kirimasim lib-create` (CLI.md 1, in work for P7 embedding M1): for a design that LIB_EXPORT_SPEC 2 accepts, it writes the header `<name>.h`, the shared library and `lib<name>.a`, whose only visible symbols are the five entries of LIB_EXPORT_SPEC 5; the model runs on the VM, and with `--tier=native` also on the generated code that a direct run with `--tier=native` loads; each construct that LIB_EXPORT_SPEC 2 refuses is an error at its position, with exit code 2. The wrapper module comes later.
 
 ## [0.6.0] - 2026-12-06
 

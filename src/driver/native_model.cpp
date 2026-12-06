@@ -106,88 +106,64 @@ NativeBuild openModel(const fs::path& file, const sir::VerifiedDesign& verified,
     if (!query) return {{}, "native module has no model query"};
     const auto* api = kirima_get_kernel_api();
     const auto* descriptor = query(api->abi_major, api->abi_minor);
-    kirima_model_identity identity{1, KIRIMA_MODEL_LAYOUT_64_V1, {}};
-    std::ranges::copy(digest, identity.design_sha256);
-    std::vector<kirima_model_layout> layouts;
-    layouts.reserve(model.bodies.size());
-    std::vector<std::vector<kirima_model_field>> fields(model.bodies.size());
     for (auto id : model.bodies) {
         const auto& frame = verified.design().process(id).frame;
         if (!std::ranges::all_of(frame, std::ranges::binary_search(model.waitingCallers, id)
                                             ? codegen::supportsWaitingField
                                             : codegen::supportsLoopField))
             return {{}, "unrecognized native frame layout"};
-        auto& rows = fields[layouts.size()];
-        const auto collect = [](void* raw, const sir::FrameVar&, const sir::FrameFieldLayout& f) {
-            static_cast<std::vector<kirima_model_field>*>(raw)->push_back(
-                {f.offset.value_or(UINT64_MAX), f.logicalOffset, f.size, f.elements, f.id.index(),
-                 f.chunksPerElement});
-        };
-        const auto layout = sir::framePayloadLayout(frame, collect, &rows);
-        if (!layout) return {{}, "unrecognized native frame layout"};
-        layouts.push_back({KIRIMA_MODEL_PROCESS, id.index(),
-                           static_cast<std::uint32_t>(rows.size()), sir::kFrameCellAlignment,
-                           layout->bytes, layout->logicalBytes, rows.data()});
     }
-    if (kirima_validate_module(api, descriptor, &identity, layouts.data(),
-                               static_cast<std::uint32_t>(layouts.size())) != KIRIMA_MODULE_OK)
-        return {{}, "native module identity or layout mismatch"};
-    if (model.callsWaitingTasks &&
-        (!descriptor->services ||
-         std::none_of(descriptor->services, descriptor->services + descriptor->service_count,
-                      [](const auto& r) {
-                          return r.id == KIRIMA_SERVICE_WAITING_TASK &&
-                                 r.version == KIRIMA_WAITING_TASK_VERSION;
-                      })))
-        return {{}, "waiting caller missing required service"};
-    const kirima_fusion_body* fusion = nullptr;
-    if (model.hasFusion && descriptor->table_bytes >= sizeof(kirima_fusion_module)) {
-        const auto& extension = *reinterpret_cast<const kirima_fusion_module*>(descriptor);
-        const auto& body = extension.fusion;
-        const auto* capability = api->query_service
-                                     ? static_cast<const kirima_fusion_api*>(api->query_service(
-                                           KIRIMA_SERVICE_FUSION, KIRIMA_FUSION_VERSION))
-                                     : nullptr;
-        if (extension.service.id == KIRIMA_SERVICE_FUSION &&
-            extension.service.version == KIRIMA_FUSION_VERSION && capability &&
-            capability->table_bytes >= sizeof(kirima_fusion_api) && body.evaluate && body.slots &&
-            body.members && body.slot_count && body.slot_count <= verified.design().slots.size() &&
-            body.member_count >= 2 && body.member_count <= 64)
-            fusion = &body;
-    }
-    const kirima_site_module_v1* sites = nullptr;
-    if (!model.variableSites.empty() && descriptor->table_bytes >= sizeof(kirima_site_module_v1)) {
-        const auto& prefix = *reinterpret_cast<const kirima_fusion_module*>(descriptor);
-        const bool v1 = prefix.service.id == KIRIMA_SERVICE_FUSION &&
-                        prefix.service.version == KIRIMA_FUSION_VERSION;
-        const bool absent = !prefix.service.id && !prefix.service.version;
-        const auto* capability =
-            api->query_service ? static_cast<const kirima_site_api_v1*>(api->query_service(
-                                     KIRIMA_SERVICE_VARIABLE_SITE, KIRIMA_VARIABLE_SITE_VERSION))
-                               : nullptr;
-        if ((v1 || absent) && capability && capability->table_bytes >= sizeof(*capability)) {
-            const auto& ext = *reinterpret_cast<const kirima_site_module_v1*>(descriptor);
-            if (ext.site_service.id == KIRIMA_SERVICE_VARIABLE_SITE &&
-                ext.site_service.version == KIRIMA_VARIABLE_SITE_VERSION) {
-                if (ext.site_count != model.variableSites.size() || !ext.sites || !ext.entries)
-                    return {{}, "invalid native variable site table"};
-                for (std::size_t i = 0; i < ext.site_count; ++i) {
-                    const auto& site = ext.sites[i];
-                    const auto& expected = model.variableSites[i];
-                    if (std::tie(site.process_row, site.store_ordinal, site.sir_slot, site.element,
-                                 site.lsb, site.width, site.element_width, site.domain) !=
-                        std::tie(expected.process, expected.ordinal, expected.slot,
-                                 expected.element, expected.lsb, expected.width,
-                                 expected.elementWidth, expected.domain))
-                        return {{}, "native variable site disagrees with verified store"};
-                }
-                sites = &ext;
-            }
-        }
-    }
-    return {NativeModule{std::move(library), descriptor, fusion, sites}, {}};
+    vm::AttachedModule attached;
+    if (auto error = vm::attachModule(verified, nativeFacts(model), descriptor, digest, attached);
+        !error.empty())
+        return {{}, std::move(error)};
+    return {NativeModule{std::move(library), attached}, {}};
 }
 }  // namespace
+vm::NativeFacts nativeFacts(const codegen::Model& model) {
+    vm::NativeFacts facts;
+    facts.bodies = model.bodies;
+    facts.waitingCallers = model.waitingCallers;
+    facts.callsWaitingTasks = model.callsWaitingTasks;
+    facts.hasFusion = model.hasFusion;
+    facts.variableSites.reserve(model.variableSites.size());
+    for (const auto& s : model.variableSites)
+        facts.variableSites.push_back(
+            {s.process, s.ordinal, s.slot, s.element, s.lsb, s.width, s.elementWidth, s.domain});
+    facts.waitEntries.reserve(model.waitEntries.size());
+    for (const auto& w : model.waitEntries)
+        facts.waitEntries.emplace_back(w.process, w.generated);
+    facts.countedLoopSlots.reserve(model.countedLoopSlots.size());
+    for (const auto& c : model.countedLoopSlots)
+        facts.countedLoopSlots.emplace_back(c.process, c.slot);
+    facts.checkpointBodies = model.checkpointBodies;
+    return facts;
+}
+std::vector<vm::IslandMember> islandMembers(const sir::Design& design,
+                                            const analysis::TableData& table,
+                                            std::span<const analysis::IterationRow> iterations) {
+    std::vector<vm::IslandMember> members;
+    members.reserve(table.members.size());
+    for (const auto& member : table.members) {
+        members.push_back({member.process, member.island, member.level,
+                           analysis::islandSensitivity(design, design.process(member.process))});
+        if (!iterations.empty())
+            members.back().component = iterations[member.process.index()].component;
+    }
+    return members;
+}
+std::vector<std::string> nativeFlags(bool library) {
+    // A direct run's module keeps the order of its flags, which name its
+    // cache entry.
+    return {"-std=c++20",
+            "-O2",
+            "-fPIC",
+            library ? "-c" : "-shared",
+            "-fno-exceptions",
+            "-fno-rtti",
+            "-ffp-contract=off",
+            "-fno-fast-math"};
+}
 fs::path defaultNativeCache() {
     if (const char* xdg = std::getenv("XDG_CACHE_HOME"); xdg && *xdg)
         return fs::path(xdg) / "kirimasim";
@@ -232,9 +208,7 @@ static NativeBuild loadNativeModel(const sir::VerifiedDesign& verified, const co
     if (!ensurePrivateDirectory(root)) return {{}, "cannot use native module directory"};
     struct utsname host{};
     if (uname(&host) < 0) return {{}, "cannot determine native build target"};
-    const std::vector<std::string> flags{
-        "-std=c++20",        "-O2",           "-fPIC", "-shared", "-fno-exceptions", "-fno-rtti",
-        "-ffp-contract=off", "-fno-fast-math"};
+    const auto flags = nativeFlags(false);
     std::string identity;
     const auto append = [&](std::string_view s) {
         identity += std::to_string(s.size()) + "#";
@@ -314,9 +288,9 @@ static NativeBuild loadNativeModel(const sir::VerifiedDesign& verified, const co
     work.path.clear();
     return opened;
 }
-std::string IslandModules::prepare(const sir::VerifiedDesign& design,
-                                   const analysis::TableData& table, const NativeOptions& options,
-                                   std::uint64_t maxSteps, bool bounds, bool vpi) {
+void IslandModules::emit(const sir::VerifiedDesign& design, const analysis::TableData& table,
+                         const NativeOptions& options, std::uint64_t maxSteps, bool bounds,
+                         bool vpi) {
     const auto* api = kirima_get_kernel_api();
     const auto* task = api->query_service
                            ? static_cast<const kirima_waiting_task_api_v1*>(api->query_service(
@@ -331,6 +305,14 @@ std::string IslandModules::prepare(const sir::VerifiedDesign& design,
          .approximateTwoState = options.approximateTwoState,
          .reportEmissions = options.reportEmissions,
          .checkFusion = options.check});
+    known_ = {};
+    if (generated_.bodies.empty() || vpi || options.approximateTwoState) return;
+    known_ = codegen::emitKnownModel(design, table, maxSteps, bounds, options.check);
+}
+std::string IslandModules::prepare(const sir::VerifiedDesign& design,
+                                   const analysis::TableData& table, const NativeOptions& options,
+                                   std::uint64_t maxSteps, bool bounds, bool vpi) {
+    emit(design, table, options, maxSteps, bounds, vpi);
     if (generated_.bodies.empty()) return {};
     const auto load = [&](const auto& model, std::string_view mode) {
         return loadNativeModel(design, model, table.key, options, mode, maxSteps, bounds, vpi);
@@ -341,58 +323,24 @@ std::string IslandModules::prepare(const sir::VerifiedDesign& design,
         return regular.error;
     }
     four_ = std::move(regular.module);
-    if (vpi || options.approximateTwoState) return {};
-    known_ = codegen::emitKnownModel(design, table, maxSteps, bounds, options.check);
     if (known_.model.bodies.empty()) return {};
     auto alternate = load(known_.model, "known-two");
     if (!alternate.module) return alternate.error;
     two_ = std::move(alternate.module);
     return {};
 }
+std::vector<vm::KnownIsland> IslandModules::knownGuards() const {
+    std::vector<vm::KnownIsland> guards;
+    guards.reserve(known_.guards.size());
+    for (const auto& guard : known_.guards)
+        guards.push_back({guard.island, guard.inputs});
+    return guards;
+}
 void IslandModules::bind(vm::RunOptions& run) const {
     if (!four_) return;
-    run.variableModule = four_->sites;
-    run.combFusion = four_->fusion;
-    if (two_) run.knownCombFusion = two_->fusion;
-    if (two_) {
-        run.knownIslands.reserve(known_.guards.size());
-        for (const auto& guard : known_.guards)
-            run.knownIslands.push_back({guard.island, guard.inputs});
-    }
-    std::size_t regular = 0, alternate = 0;
-    for (auto& member : run.islands) {
-        if (regular < generated_.bodies.size() && generated_.bodies[regular] == member.process)
-            member.native = four_->descriptor->bodies[regular++].resume;
-        if (two_ && alternate < known_.model.bodies.size() &&
-            known_.model.bodies[alternate] == member.process)
-            member.nativeKnown = two_->descriptor->bodies[alternate++].resume;
-    }
-    // Ordinary processes follow the island members in the generated descriptor.
-    // Their own VM frames retain the original wait and notification order.
-    if (run.tierCheck) run.checkpointBodies = generated_.checkpointBodies;
-    for (const auto& [process, slot] : generated_.countedLoopSlots) {
-        if (run.countedLoopSlots.size() <= process.index())
-            run.countedLoopSlots.resize(std::size_t{process.index()} + 1, sir::kNone);
-        run.countedLoopSlots[process.index()] = slot;
-    }
-    // A body that enters its own waits runs its other entries on the VM.
-    for (const auto& [process, tokens] : generated_.waitEntries) {
-        if (run.generatedEntries.size() <= process.index())
-            run.generatedEntries.resize(std::size_t{process.index()} + 1);
-        run.generatedEntries[process.index()] = tokens;
-    }
-    for (; regular < generated_.bodies.size(); ++regular) {
-        const auto process = generated_.bodies[regular].index();
-        const auto& body = four_->descriptor->bodies[regular];
-        if (std::ranges::binary_search(generated_.waitingCallers, generated_.bodies[regular])) {
-            if (run.waitingCallers.size() <= process)
-                run.waitingCallers.resize(std::size_t{process} + 1);
-            run.waitingCallers[process] = &body;
-        } else {
-            if (run.combinationalBodies.size() <= process)
-                run.combinationalBodies.resize(std::size_t{process} + 1);
-            run.combinationalBodies[process] = body.resume;
-        }
-    }
+    const auto regular = nativeFacts(generated_);
+    const auto known = nativeFacts(known_.model);
+    vm::bindModules(run, regular, four_->attached, two_ ? &known : nullptr,
+                    two_ ? &two_->attached : nullptr, knownGuards());
 }
 }  // namespace kirimasim::driver

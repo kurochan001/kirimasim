@@ -18,17 +18,23 @@
 #include <vector>
 
 #include "child_process.h"
+#include "kirimasim/analysis/islands.h"
+#include "kirimasim/embed/binding.h"
 #include "kirimasim/embed/check.h"
 #include "kirimasim/embed/generate.h"
 #include "kirimasim/sir/text_v1.h"
 #include "lib_toolchain.h"
+#include "native_headers.h"
+#include "native_model.h"
 
 // `kirimasim lib-create` (CLI.md 1): the checks of LIB_EXPORT_SPEC.md 2 are
-// embed's, and the entries are embed's generator's. This file only runs the
-// compilers: the generated entries are compiled, and linked with kirimasim's
-// own archives into a shared library whose only visible symbols are the
-// entries, and into a static library of one relocatable object with only
-// the entries global (embedding M1 proposal 3).
+// embed's, and the entries are embed's generator's. What a direct run gives
+// its VM beside the design (the binding) is the driver's, as in a direct
+// run, and with --tier=native so are the generated modules. This file runs
+// the compilers: the generated entries and modules are compiled, and linked
+// with kirimasim's own archives into a shared library whose only visible
+// symbols are the entries, and into a static library of one relocatable
+// object with only the entries global (embedding M1 proposal 3).
 
 namespace kirimasim::driver {
 namespace {
@@ -38,6 +44,7 @@ namespace tools = lib_toolchain;
 
 constexpr int kExitOk = 0;
 constexpr int kExitInputError = 2;
+constexpr int kExitInternalError = 3;
 
 #ifdef __APPLE__
 constexpr std::string_view kSharedSuffix = ".dylib";
@@ -147,8 +154,17 @@ std::vector<std::string> entryNames(std::string_view name) {
     return out;
 }
 
-/// Builds the libraries in `dir` from the generated entries.
-bool build(const fs::path& dir, const std::string& name) {
+/// The generated modules (tier 2) of a library, by the names of their
+/// queries; their sources are <query>.cpp in the work directory.
+std::vector<std::string> moduleQueries(embed::LinkedModules linked) {
+    std::vector<std::string> out;
+    if (linked.regular) out.emplace_back("kirima_embed_regular_table");
+    if (linked.known) out.emplace_back("kirima_embed_known_table");
+    return out;
+}
+
+/// Builds the libraries in `dir` from the generated entries and modules.
+bool build(const fs::path& dir, const std::string& name, embed::LinkedModules linked) {
     const auto entries = entryNames(name);
     const std::string shared = "lib" + name + std::string(kSharedSuffix);
     const std::string object = (dir / (name + "_entries.o")).string();
@@ -156,6 +172,18 @@ bool build(const fs::path& dir, const std::string& name) {
               "-c", (dir / (name + "_entries.c")).string(), "-o", object},
              "compile the entries"))
         return false;
+    // A generated module is compiled as a direct run compiles it, with the
+    // query of its table renamed: the library may hold two.
+    std::vector<std::string> objects{object};
+    for (const auto& query : moduleQueries(linked)) {
+        objects.push_back((dir / (query + ".o")).string());
+        std::vector<std::string> compile{tools::kCxx};
+        append(compile, list(tools::kFlags));
+        append(compile, nativeFlags(true));
+        append(compile, {"-I", (dir / "include").string(), "-Dkirima_get_module_table=" + query,
+                         (dir / (query + ".cpp")).string(), "-o", objects.back()});
+        if (!run(std::move(compile), "compile the generated module")) return false;
+    }
 
     // The shared library: only the entries are visible (RUNTIME_ABI.md 7).
     std::string exports;
@@ -175,7 +203,8 @@ bool build(const fs::path& dir, const std::string& name) {
     }
     std::vector<std::string> link{tools::kCxx};
     append(link, list(tools::kFlags));
-    append(link, {"-shared", "-fPIC", "-o", (dir / shared).string(), object});
+    append(link, {"-shared", "-fPIC", "-o", (dir / shared).string()});
+    append(link, objects);
     append(link, archives());
     append(link, list(tools::kSystem));
 #ifdef __APPLE__
@@ -190,7 +219,8 @@ bool build(const fs::path& dir, const std::string& name) {
     // global. On macOS the linker keeps the export list in a relocatable
     // link; elsewhere objcopy makes the other symbols local.
     const std::string whole = (dir / (name + ".o")).string();
-    std::vector<std::string> relocate{tools::kCxx, "-r", "-nostdlib", "-o", whole, object};
+    std::vector<std::string> relocate{tools::kCxx, "-r", "-nostdlib", "-o", whole};
+    append(relocate, objects);
     append(relocate, archives());
 #ifdef __APPLE__
     relocate.push_back("-Wl,-exported_symbols_list," + exportFile.string());
@@ -251,6 +281,38 @@ int libCreate(const front::CompileResult& compiled, const LibCreateOptions& opti
         error("the design cannot be saved in SIR format 1, which a library holds");
         return kExitInputError;
     }
+    // The library runs the design it holds, so what a direct run gives its
+    // VM is computed on that design, read back from its text, as a direct
+    // run computes it (LIB_EXPORT_SPEC.md 1).
+    const auto saved = sir::parse1(*sir);
+    if (!saved.verified) {
+        error("internal error: the saved design does not verify");
+        return kExitInternalError;
+    }
+    std::vector<analysis::IterationRow> iterations;
+    const auto table = analysis::analyzeIslands(*saved.verified, &iterations);
+    embed::Binding binding;
+    binding.limits = options.limits;
+    IslandModules modules;
+    if (table) {
+        binding.islands = islandMembers(saved.verified->design(), *table, iterations);
+        if (options.native) {
+            modules.emit(*saved.verified, *table,
+                         {.tier = Tier::Native, .approximateTwoState = options.twoState},
+                         options.limits.maxSteps, false, false);
+            if (!modules.regular().bodies.empty()) {
+                binding.native = true;
+                binding.digest = table->key.design;
+                binding.regular = nativeFacts(modules.regular());
+            }
+            if (binding.native && !modules.known().bodies.empty()) {
+                binding.hasKnown = true;
+                binding.known = nativeFacts(modules.known());
+                binding.guards = modules.knownGuards();
+            }
+        }
+    }
+    const embed::LinkedModules linked{binding.native, binding.hasKnown};
 
     const fs::path out = options.outDir;
     std::error_code ec;
@@ -266,14 +328,27 @@ int libCreate(const front::CompileResult& compiled, const LibCreateOptions& opti
     }
     const auto& dir = work.path;
     const std::string header = name + ".h";
-    if (!writeText(dir / "svdpi.h", tools::kSvdpi) ||
-        !writeText(dir / (name + "_entries.c"),
-                   embed::entrySource(name, shapes, *sir, options.seed, options.twoState)) ||
-        !writeText(dir / header, embed::entryHeader(name, shapes))) {
+    bool written = writeText(dir / "svdpi.h", tools::kSvdpi) &&
+                   writeText(dir / (name + "_entries.c"),
+                             embed::entrySource(name, shapes, *sir, options.seed, options.twoState,
+                                                embed::bindingText(binding), linked)) &&
+                   writeText(dir / header, embed::entryHeader(name, shapes));
+    if (linked.regular) {
+        const auto headers = dir / "include/kirimasim/kernel";
+        fs::create_directories(headers, ec);
+        written = written && !ec;
+        for (const auto& h : kNativeHeaders)
+            written = written && writeText(headers / h.name, h.text);
+        const auto queries = moduleQueries(linked);
+        written = written && writeText(dir / (queries[0] + ".cpp"), modules.regular().source);
+        if (linked.known)
+            written = written && writeText(dir / (queries[1] + ".cpp"), modules.known().source);
+    }
+    if (!written) {
         error("cannot write in " + dir.string());
         return kExitInputError;
     }
-    if (!build(dir, name)) return kExitInputError;
+    if (!build(dir, name, linked)) return kExitInputError;
     for (const auto& file :
          {"lib" + name + std::string(kSharedSuffix), "lib" + name + ".a", header}) {
         fs::rename(dir / file, out / file, ec);

@@ -98,7 +98,9 @@ void toDpi(std::span<const std::uint64_t> words, const Shape& s, void* value,
 using kirimasim::embed::Entry;
 using kirimasim::embed::Shape;
 
-extern "C" void* kirima_embed_create(const unsigned char* sir, size_t size, size_t ports,
+extern "C" void* kirima_embed_create(const unsigned char* sir, size_t size, const char* binding,
+                                     size_t binding_size, kirima_embed_table_fn regular,
+                                     kirima_embed_table_fn known, size_t ports,
                                      const char* const* names, const uint32_t* widths,
                                      const uint8_t* flags, const char* scope, uint64_t seed,
                                      uint32_t options, FILE* out, FILE* err) {
@@ -116,7 +118,14 @@ extern "C" void* kirima_embed_create(const unsigned char* sir, size_t size, size
         std::string error;
         entry->instance = kirimasim::embed::Instance::create(
             std::string_view(reinterpret_cast<const char*>(sir), size), list,
-            {seed, out, err, (options & KIRIMA_EMBED_TWO_STATE) != 0}, error);
+            {.seed = seed,
+             .out = out,
+             .err = err,
+             .twoState = (options & KIRIMA_EMBED_TWO_STATE) != 0,
+             .binding = std::string_view(binding == nullptr ? "" : binding, binding_size),
+             .regular = regular,
+             .known = known},
+            error);
         if (!entry->instance) {
             std::fprintf(err, "kirimasim: cannot make the embedded model: %s\n", error.c_str());
             std::fflush(err);

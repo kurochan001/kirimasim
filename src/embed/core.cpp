@@ -8,14 +8,52 @@
 #include <utility>
 #include <vector>
 
+#include "kirimasim/embed/binding.h"
+#include "kirimasim/kernel/abi.h"
 #include "kirimasim/kernel/context.h"
 #include "kirimasim/sir/text_v1.h"
 #include "kirimasim/sir/types.h"
 #include "kirimasim/sir/verified.h"
+#include "kirimasim/vm/native_module.h"
 #include "kirimasim/vm/vm.h"
 
 namespace kirimasim::embed {
 namespace {
+
+/// Gives the run what the binding holds, as a direct run of the design
+/// gives its VM (LIB_EXPORT_SPEC.md 1): the island members, the limits, and
+/// the generated modules attached and bound by vm, as a direct run's are.
+/// An error message, or empty.
+std::string applyBinding(const sir::VerifiedDesign& design, const Binding& binding,
+                         const Options& options, vm::RunOptions& run, kernel::Limits& limits) {
+    if (auto error = checkBinding(design.design(), binding); !error.empty()) return error;
+    limits.maxZeroDelay = binding.limits.maxZeroDelay;
+    limits.maxSlotEvents = binding.limits.maxSlotEvents;
+    limits.maxSccIter = binding.limits.maxSccIter;
+    limits.maxProcs = binding.limits.maxProcs;
+    run.maxSteps = binding.limits.maxSteps;
+    run.islands = binding.islands;
+    if (!binding.native) return {};
+    if (options.regular == nullptr || (binding.hasKnown && options.known == nullptr))
+        return "the library does not hold the generated modules that its binding names";
+    const auto* api = kirima_get_kernel_api();
+    vm::AttachedModule four, two;
+    if (auto error =
+            vm::attachModule(design, binding.regular,
+                             options.regular(api->abi_major, api->abi_minor), binding.digest, four);
+        !error.empty())
+        return error;
+    if (binding.hasKnown) {
+        if (auto error = vm::attachModule(design, binding.known,
+                                          options.known(api->abi_major, api->abi_minor),
+                                          binding.digest, two);
+            !error.empty())
+            return error;
+    }
+    vm::bindModules(run, binding.regular, four, binding.hasKnown ? &binding.known : nullptr,
+                    binding.hasKnown ? &two : nullptr, binding.guards);
+    return {};
+}
 
 /// A port bound to its slot, and where its words sit among the values of
 /// the inputs or of the outputs.
@@ -106,10 +144,18 @@ std::unique_ptr<Instance> Instance::create(std::string_view sir, std::span<const
     vm::RunOptions run;
     run.seed = options.seed;
     run.approximateTwoState = options.twoState;
+    kernel::Limits limits;
+    if (!options.binding.empty()) {
+        Binding binding;
+        if (!parseBinding(options.binding, binding, error)) return {};
+        if (error = applyBinding(impl->design, binding, options, run, limits); !error.empty())
+            return {};
+    }
+    auto context =
+        std::make_unique<kernel::Context>(kernel::OutputDestinations{options.out, options.err});
+    context->scheduler().setLimits(limits);
     vm::RunResult made;
-    impl->model = vm::Model::create(
-        impl->design, made, run,
-        std::make_unique<kernel::Context>(kernel::OutputDestinations{options.out, options.err}));
+    impl->model = vm::Model::create(impl->design, made, run, std::move(context));
     if (!impl->model) {
         error = made.error.empty() ? "the model cannot be made" : made.error;
         return {};

@@ -106,8 +106,9 @@ struct Through {
         kOut | kFour | kScalar, kOut | kFour, kOut | kFour, kOut | kFour, kOut | kScalar, kOut};
     void* make() {
         return kirima_embed_create(reinterpret_cast<const unsigned char*>(sir.data()), sir.size(),
-                                   names.size(), names.data(), widths.data(), flags.data(), "tb.u",
-                                   0, twoState ? KIRIMA_EMBED_TWO_STATE : 0, out.file, err.file);
+                                   nullptr, 0, nullptr, nullptr, names.size(), names.data(),
+                                   widths.data(), flags.data(), "tb.u", 0,
+                                   twoState ? KIRIMA_EMBED_TWO_STATE : 0, out.file, err.file);
     }
 };
 
