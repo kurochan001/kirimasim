@@ -51,9 +51,10 @@ describes the motivation and approach to AI-assisted development.
 kirimasim works with these public repositories. Its tests and examples live in
 their own repositories. Two projects build on it: kirimasim-regress runs
 verification plans on it, and kirimasim-ams joins it to kirimaspice, the sister
-SPICE simulator, for mixed-signal simulation.
+SPICE simulator, for mixed-signal simulation. kirimasim-fmi, an FMI 3
+co-simulation master, is to run the FMUs that kirimasim-ams is planned to make.
 
-![kirimasim builds its front end from kurochan001/slang, a fork of upstream slang at a pinned tag. kirimasim runs the tests of kirimasim-tests and kirimasim-uvm-tests and the examples of lsi-verification-handbook. kirimasim-regress runs verification plans on kirimasim. kirimasim loads kirimasim-ams with --vpi, and kirimasim-ams calls the C API of kirimaspice.](docs/diagrams/related-repositories.svg)
+![kirimasim builds its front end from kurochan001/slang, a fork of upstream slang at a pinned tag. kirimasim runs the tests of kirimasim-tests and kirimasim-uvm-tests and the examples of lsi-verification-handbook. kirimasim-regress runs verification plans on kirimasim. kirimasim loads kirimasim-ams with --vpi, and kirimasim-ams calls the C API of kirimaspice. kirimasim-fmi is to run the FMUs that kirimasim-ams is planned to make.](docs/diagrams/related-repositories.svg)
 
 | Repository | What it is | How it relates to kirimasim |
 | --- | --- | --- |
@@ -64,6 +65,7 @@ SPICE simulator, for mixed-signal simulation.
 | [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) | Regression testing from a verification plan: it runs the plan's tests with kirimasim or Icarus Verilog and writes the results as Excel reports. Under development | kirimasim's result file (P10) is meant to be read by it |
 | [kirimasim-ams](https://github.com/kurochan001/kirimasim-ams) | A VPI bridge for mixed-signal simulation between a digital simulator and a kirimaspice transient session. A SystemVerilog signal drives each D/A input, and a variable receives each A/D result | kirimasim loads it with `--vpi`, and it is built with kirimasim's VPI headers. The same plugin runs in Icarus Verilog 13.0 |
 | [kirimaspice](https://github.com/kurochan001/kirimaspice) | The sister project: an open-source SPICE circuit simulator | kirimasim-ams calls its C API |
+| [kirimasim-fmi](https://github.com/kurochan001/kirimasim-fmi) | An FMI 3 co-simulation master in Python: it steps FMI 3 Co-Simulation FMUs together, with early return and rollback for events. At its M0 it drives only a mock backend | Not directly: it is to run the FMUs that kirimasim-ams is planned to make (kirimasim-ams M14–M16), with FMUs made by other tools |
 
 ## Phases
 

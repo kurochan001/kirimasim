@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim and related repositories</title>
-  <desc id="description">kirimasim builds its front end from kurochan001/slang, a fork of upstream slang pinned at a tag, with bug fixes waiting for upstream. kirimasim runs the conformance tests of kirimasim-tests and kirimasim-uvm-tests and the RTL examples of lsi-verification-handbook. kirimasim-regress runs verification plans on kirimasim and writes Excel reports. kirimasim-ams is a VPI plugin that kirimasim loads with --vpi, and it calls the C API of kirimaspice, a SPICE circuit simulator.</desc>
+  <desc id="description">kirimasim builds its front end from kurochan001/slang, a fork of upstream slang pinned at a tag, with bug fixes waiting for upstream. kirimasim runs the conformance tests of kirimasim-tests and kirimasim-uvm-tests and the RTL examples of lsi-verification-handbook. kirimasim-regress runs verification plans on kirimasim and writes Excel reports. kirimasim-ams is a VPI plugin that kirimasim loads with --vpi, and it calls the C API of kirimaspice, a SPICE circuit simulator. kirimasim-fmi, an FMI 3 co-simulation master in Python, is to run the FMUs that kirimasim-ams is planned to make (dotted arrow).</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 Z" fill="#476274"/>
@@ -19,6 +19,7 @@
     .middle { text-anchor: middle; }
     .link { fill: none; stroke: #476274; stroke-width: 2.5; marker-end: url(#arrow); }
     .fork { stroke-dasharray: 6 5; }
+    .planned { stroke-dasharray: 2 5; }
     .front, .main, .tests, .tool, .sister { rx: 12px; stroke-width: 1.5px; }
     .front { fill: #f4f7f8; stroke: #b2c2ca; }
     .main { fill: #e3eefb; stroke: #3f7cc4; stroke-width: 2.5px; }
@@ -80,4 +81,11 @@
   <rect x="737" y="453" width="273" height="72" class="sister"/>
   <text x="873.5" y="482" class="label">kirimaspice</text>
   <text x="873.5" y="506" class="detail">SPICE circuit simulator</text>
+  <path class="link planned" d="M 305 489 H 385"/>
+  <text x="345" y="479" class="edge middle" style="font-size: 12px">runs FMUs</text>
+  <text x="345" y="509" class="edge middle" style="font-size: 12px">(planned)</text>
+  <rect x="35" y="446" width="270" height="86" class="tool"/>
+  <text x="170" y="476" class="label">kirimasim-fmi</text>
+  <text x="170" y="500" class="detail">FMI 3 co-simulation master</text>
+  <text x="170" y="520" class="detail">in Python; at M0</text>
 </svg>

@@ -47,8 +47,9 @@ UVM の参照実装をそのまま動かすこと、実用的な速さ、言語�
 kirimasim は、次の公開リポジトリと組み合わせて使います。テストと例は、それぞれのリポジトリにあります。
 kirimasim の上に作られたプロジェクトが 2 つあります。kirimasim-regress は kirimasim で検証計画を実行します。
 kirimasim-ams は、kirimasim と姉妹プロジェクトの SPICE シミュレータ kirimaspice をつないで、デジタル・アナログ混在のシミュレーションをします。
+FMI 3 の連成シミュレーションのマスター kirimasim-fmi は、kirimasim-ams が作る予定の FMU を実行する予定です。
 
-![kirimasim は、上流の slang のフォーク kurochan001/slang を固定したタグでフロントエンドに使います。kirimasim は kirimasim-tests と kirimasim-uvm-tests のテストと、lsi-verification-handbook の例を実行します。kirimasim-regress は kirimasim で検証計画を実行します。kirimasim は kirimasim-ams を --vpi で読み込み、kirimasim-ams は kirimaspice の C API を呼びます。](docs/diagrams/related-repositories.ja.svg)
+![kirimasim は、上流の slang のフォーク kurochan001/slang を固定したタグでフロントエンドに使います。kirimasim は kirimasim-tests と kirimasim-uvm-tests のテストと、lsi-verification-handbook の例を実行します。kirimasim-regress は kirimasim で検証計画を実行します。kirimasim は kirimasim-ams を --vpi で読み込み、kirimasim-ams は kirimaspice の C API を呼びます。kirimasim-fmi は、kirimasim-ams が作る予定の FMU を実行する予定です。](docs/diagrams/related-repositories.ja.svg)
 
 | リポジトリ | 内容 | kirimasim との関係 |
 | --- | --- | --- |
@@ -59,6 +60,7 @@ kirimasim-ams は、kirimasim と姉妹プロジェクトの SPICE シミュレ�
 | [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) | 検証計画による回帰テストです。計画のテストを kirimasim か Icarus Verilog で実行し、結果を Excel の報告書にまとめます。開発中です | kirimasim の結果ファイル（P10）は、これが読むためのものです |
 | [kirimasim-ams](https://github.com/kurochan001/kirimasim-ams) | デジタルシミュレータと kirimaspice の過渡解析セッションをつなぐ、デジタル・アナログ混在シミュレーションの VPI ブリッジです。各 D/A 入力を SystemVerilog の信号で駆動し、各 A/D の結果を変数で受け取ります | kirimasim が `--vpi` で読み込みます。kirimasim の VPI ヘッダでビルドします。同じプラグインが Icarus Verilog 13.0 でも動きます |
 | [kirimaspice](https://github.com/kurochan001/kirimaspice) | 姉妹プロジェクトの、オープンソースの SPICE 回路シミュレータです | kirimasim-ams がその C API を呼びます |
+| [kirimasim-fmi](https://github.com/kurochan001/kirimasim-fmi) | Python で書かれた FMI 3 の連成シミュレーションのマスターです。FMI 3 の Co-Simulation の FMU を一緒に進め、イベントには早期の戻りとロールバックで対応します。M0 の段階で、いまはモックのバックエンドだけを動かします | 直接ではありません。kirimasim-ams が作る予定の FMU（kirimasim-ams の M14〜M16）を、ほかのツールが作った FMU とともに実行する予定です |
 
 <a id="段階"></a>
 

@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim と関連リポジトリ</title>
-  <desc id="description">kirimasim は、上流の slang のフォーク kurochan001/slang を固定したタグでフロントエンドに使います。フォークには、上流での取り込みを待つバグ修正が入っています。kirimasim は kirimasim-tests と kirimasim-uvm-tests の適合テストと、lsi-verification-handbook の RTL の例を実行します。kirimasim-regress は kirimasim で検証計画を実行し、Excel の報告書を書きます。kirimasim-ams は kirimasim が --vpi で読み込む VPI プラグインで、SPICE 回路シミュレータ kirimaspice の C API を呼びます。</desc>
+  <desc id="description">kirimasim は、上流の slang のフォーク kurochan001/slang を固定したタグでフロントエンドに使います。フォークには、上流での取り込みを待つバグ修正が入っています。kirimasim は kirimasim-tests と kirimasim-uvm-tests の適合テストと、lsi-verification-handbook の RTL の例を実行します。kirimasim-regress は kirimasim で検証計画を実行し、Excel の報告書を書きます。kirimasim-ams は kirimasim が --vpi で読み込む VPI プラグインで、SPICE 回路シミュレータ kirimaspice の C API を呼びます。kirimasim-fmi は Python で書かれた FMI 3 の連成シミュレーションのマスターで、kirimasim-ams が作る予定の FMU を実行する予定です（点線の矢印）。</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 Z" fill="#476274"/>
@@ -20,6 +20,7 @@
     .middle { text-anchor: middle; }
     .link { fill: none; stroke: #476274; stroke-width: 2.5; marker-end: url(#arrow); }
     .fork { stroke-dasharray: 6 5; }
+    .planned { stroke-dasharray: 2 5; }
     .front, .main, .tests, .tool, .sister { rx: 12px; stroke-width: 1.5px; }
     .front { fill: #f4f7f8; stroke: #b2c2ca; }
     .main { fill: #e3eefb; stroke: #3f7cc4; stroke-width: 2.5px; }
@@ -81,4 +82,11 @@
   <rect x="737" y="453" width="273" height="72" class="sister"/>
   <text x="873.5" y="482" class="label">kirimaspice</text>
   <text x="873.5" y="506" class="detail">SPICE 回路シミュレータ</text>
+  <path class="link planned" d="M 305 489 H 385"/>
+  <text x="345" y="479" class="edge middle" style="font-size: 12px">FMU を実行</text>
+  <text x="345" y="509" class="edge middle" style="font-size: 12px">（予定）</text>
+  <rect x="35" y="446" width="270" height="86" class="tool"/>
+  <text x="170" y="476" class="label">kirimasim-fmi</text>
+  <text x="170" y="500" class="detail">FMI 3 の連成のマスター</text>
+  <text x="170" y="520" class="detail">Python、いまは M0</text>
 </svg>
