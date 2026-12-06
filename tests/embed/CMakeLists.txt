@@ -1,0 +1,13 @@
+# Copyright (c) 2026 The kirimasim Authors
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# The exit test of embedding M1: libraries of two designs in one C host,
+# compared with a direct run. The host takes the build's sanitizers.
+string(TOUPPER "${CMAKE_BUILD_TYPE}" embed_build_type)
+add_test(NAME embed/exit
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_exit_test.py
+        --kirimasim $<TARGET_FILE:kirimasim>
+        --cc ${CMAKE_C_COMPILER}
+        --include ${PROJECT_SOURCE_DIR}/src/kernel/include
+        "--flags=${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${embed_build_type}}")
+set_tests_properties(embed/exit PROPERTIES LABELS Cli TIMEOUT 600)

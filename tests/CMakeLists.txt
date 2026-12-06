@@ -9,6 +9,7 @@ add_subdirectory(context)
 add_subdirectory(suite)
 add_subdirectory(dump_sir)
 add_subdirectory(cli)
+add_subdirectory(embed)
 add_subdirectory(perf_counts)
 add_subdirectory(tools)
 

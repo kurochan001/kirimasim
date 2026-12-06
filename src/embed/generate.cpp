@@ -104,9 +104,12 @@ std::string entryHeader(std::string_view name, std::span<const PortShape> ports)
                       std::string(name) + " (LIB_EXPORT_SPEC.md 5). */\n";
     out += "#ifndef " + guard + "\n#define " + guard + "\n\n#include \"svdpi.h\"\n\n";
     out += "#ifdef __cplusplus\nextern \"C\" {\n#endif\n\n";
+    // Every library's header names the same states, so that a host can
+    // include the headers of several libraries.
     out += "/* The states that km_" + std::string(name) + "_eval returns (rules 6 and 10). */\n";
+    out += "#ifndef KM_STATES\n#define KM_STATES\n";
     out += "enum {\n    KM_RUNNING = 0,\n    KM_FINISH = 1,\n    KM_STOP = 2,\n    KM_FATAL = 3,\n"
-           "    KM_ENDED = 4\n};\n\n";
+           "    KM_ENDED = 4\n};\n#endif\n\n";
     out += prototypes(name, ports);
     out += "\n#ifdef __cplusplus\n}\n#endif\n\n#endif\n";
     return out;

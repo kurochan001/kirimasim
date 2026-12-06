@@ -2,7 +2,7 @@
 
 [日本語](p6-embedding-m1-execution.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-06. This note records the implementation of the [approved M1 proposal](p6-embedding-m1-proposal.md) of the [embedding plan](p6-embedding-plan.md), step by step (proposal 4). Embedding moved from P6 to P7 the same day, when the maintainer judged P6 complete; the notes keep their P6 names. Step 1 is split in two: 1a, the core, is done; 1b, the names of rule 8, waits, for the reason in "Step 1b". Step 2 is done in three parts with `--tier=vm`; 2d, the native tier inside a library, comes next.
+Date: 2026-12-06. This note records the implementation of the [approved M1 proposal](p6-embedding-m1-proposal.md) of the [embedding plan](p6-embedding-plan.md), step by step (proposal 4). Embedding moved from P6 to P7 the same day, when the maintainer judged P6 complete; the notes keep their P6 names. Step 1 is split in two: 1a, the core, is done; 1b, the names of rule 8, waits, for the reason in "Step 1b". Step 2 is done in three parts with `--tier=vm`, and step 3, the exit test, runs with `--tier=vm`; 2d, the native tier inside a library, comes next, and step 3 then runs on it too.
 
 ## What runs
 
@@ -11,7 +11,8 @@ Date: 2026-12-06. This note records the implementation of the [approved M1 propo
 | 1a. The core over the split time slot | The commit of this note | The kernel runs a time slot in three parts, which a direct run calls in a row. The core `embed::Instance` loads a saved design (SIR text format 1), drives the inputs that changed, settles the time slot at the host's time, and returns the outputs that changed in the two groups of rule 4. It holds the Postponed region until the host's time passes, and returns the ends of the model as its state. C++ tests compare it with direct runs. There are no C entries and no `lib-create` yet |
 | 2a. The C entries and their generator | `4e07cca6` | The internal entries `kirima_embed_*` (`src/embed/include/kirimasim/embed/entry_abi.h`) convert the DPI-C forms of the ports to the kernel's values and back, and check at creation that the generated entries' shapes are the design's ports. The generator writes the C source of the entries `km_<name>_*` of LIB_EXPORT_SPEC 5, holding the saved design, and the header |
 | 2b. The checks of LIB_EXPORT_SPEC 2 | `03e81446` | `embed::designRefusals` and `embed::portShapes` refuse, each at its position, what a library cannot hold, read from the SIR; the front gives the facts of the top's ports. After each call the core checks that M has no event at a later time |
-| 2c. `kirimasim lib-create` | The commit that adds this row | The driver compiles the design as a direct run does, keeping the top's ports, runs the checks of 2b, and writes `<name>.h`, the shared library and `lib<name>.a` from the generated entries and kirimasim's archives, with `--state`, `--seed` and `--lib-name`. Only the five entries are visible |
+| 2c. `kirimasim lib-create` | `27bfd9da` | The driver compiles the design as a direct run does, keeping the top's ports, runs the checks of 2b, and writes `<name>.h`, the shared library and `lib<name>.a` from the generated entries and kirimasim's archives, with `--state`, `--seed` and `--lib-name`. Only the five entries are visible |
+| 3. The exit test, with `--tier=vm` | The commit that adds this row | A C host loads the libraries of two designs with `dlopen` and `RTLD_LOCAL`, each with its own copy of kirimasim, drives two instances of one and one of the other, and prints what a direct run of the same stimulus prints; two instances run on two threads at once. It runs in every build of CI, so under ThreadSanitizer and AddressSanitizer too |
 
 ## Step 1a: the core over the split time slot
 
@@ -54,6 +55,13 @@ Date: 2026-12-06. This note records the implementation of the [approved M1 propo
 ### Tests
 
 `tests/unit/embed_entry_test.cpp` (4 tests): the generated source and header, the values of every port shape through the internal entries in both state modes, and the refusal of an entry whose shape differs from its port. `tests/unit/embed_check_test.cpp` (6 tests): 24 statements in 5 containers (`always`, a task, a class method, a fork branch, a generate block), 27 module items, a MOS gate's private slot, the ports, an explicit port expression, and the guard after a call. `tests/cli/run_lib_create_tests.py` (`cli/lib_create`): the products, their visible symbols (`nm`), a C host linked with the shared and with the static library giving the same expected output, `--lib-name` and `--state=2`, a top without ports, the refusals at their positions with exit code 2 and no files, and the options that `lib-create` does not take. 31 of 33 mutants of the checks were caught by the unit tests (run by hand); the other two are equivalent to the code.
+
+## Step 3: the exit test
+
+`tests/embed/run_exit_test.py` (`embed/exit`) makes libraries from `tests/embed/counter.sv` (a flip-flop with an asynchronous reset) and `tests/embed/mix.sv` (ports of 65 and 128 bits, a combinational output and a registered one), and builds `tests/embed/exit_host.c` with the build's sanitizers. The host loads both libraries with `dlopen` and `RTLD_LOCAL`, includes both headers, and drives two counters and one `mix` for 40 times with the inputs of `tests/embed/tb.sv`, x and z bits among them; its lines equal the lines of a direct run of `tb.sv` on the same designs. A call after the end returns the state *ended*, and two counters on two threads at once return what they return one after the other (rule 11). The symbol tables are checked by `cli/lib_create`.
+
+- **The headers of several libraries** name the same states, so the generated header guards their `enum` with one macro, `KM_STATES`; the test includes two headers in one file.
+- **Not yet covered:** a library with `--tier=native` (step 2d), and Linux, where the test runs in CI.
 
 ## Step 1b: names (rule 8), waiting
 

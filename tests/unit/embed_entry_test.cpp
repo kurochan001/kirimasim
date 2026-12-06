@@ -255,6 +255,11 @@ TEST(EmbedEntry, TheGeneratedEntriesCollectTheirArgumentsInOrder) {
     for (const auto* entry : {"int km_regs_abi(void);", "void* km_regs_create(const char* scope);",
                               "void km_regs_finish(void* m);", "void km_regs_destroy(void* m);"})
         EXPECT_NE(header.find(entry), std::string::npos) << entry;
+    // The states are the same in every library's header, so that a host
+    // can include the headers of several libraries.
+    EXPECT_NE(header.find("#ifndef KM_STATES\n#define KM_STATES\nenum {\n    KM_RUNNING = 0,"),
+              std::string::npos)
+        << header;
     const auto source = e::entrySource("regs", ports, "AB", 7, false);
     EXPECT_NE(source.find(e::entryAbiText()), std::string::npos);
     EXPECT_NE(source.find("static const unsigned char kirima_sir[] = {\n    65, 66,\n    0};"),
