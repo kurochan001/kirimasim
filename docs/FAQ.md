@@ -292,7 +292,7 @@ This is the target contract, not a claim that every standard feature is implemen
 
 ### Is there a two-state mode for speed?
 
-Version 0.6.0 accepts `--state=2` for two-state approximation in either tier. X and Z can affect real designs, including reset and edge behavior. Use the default `--state=4` when checking four-state results. See [value types](spec/VALUE_SEMANTICS.md#12-4-state-and-2-state-types).
+Version 0.6.1 accepts `--state=2` for two-state approximation in either tier. X and Z can affect real designs, including reset and edge behavior. Use the default `--state=4` when checking four-state results. See [value types](spec/VALUE_SEMANTICS.md#12-4-state-and-2-state-types).
 
 ### Can I replace unknown initial values without changing explicit initializers?
 

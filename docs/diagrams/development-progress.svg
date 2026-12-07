@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · Development progress</title>
-  <desc id="desc">P0–P6 complete; P6 was released in 0.6.0 on 2026-12-06. P7 is in progress. Its embedding plan (lib-create) met the exits of all five milestones, M0 to M4, by 2026-12-07, with CI running the matrices on Linux and macOS. The plan for parallel execution was approved on 2026-12-07 and starts after P15 M2. The UVM workloads ran for the first time on 2026-12-07, with two questions for the maintainer; the final tuning of RTL speed is planned. P8 is proposed.</desc>
+  <desc id="desc">P0–P6 complete; P6 was released in 0.6.0 on 2026-12-06. P7 is in progress. Its embedding plan (lib-create) met the exits of all five milestones, M0 to M4, by 2026-12-07, with CI running the matrices on Linux and macOS, and was released in 0.6.1. The plan for parallel execution was approved on 2026-12-07 and starts after P15 M2. The UVM workloads ran for the first time on 2026-12-07, with two questions for the maintainer; the final tuning of RTL speed is planned. P8 is proposed.</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -28,7 +28,7 @@
   <circle cx="470" cy="93" r="5.5" fill="none" stroke="#64757d" stroke-width="1.7"/>
   <text x="484" y="99" class="phase">P8</text>
   <text x="644" y="99" class="status" text-anchor="end">Proposed</text>
-  <text x="25" y="150" class="name">P7 embedding plan (lib-create)</text>
+  <text x="25" y="150" class="name">P7 embedding plan (lib-create): released in 0.6.1</text>
   <text x="655" y="150" class="section active" text-anchor="end">5 of 5</text>
   <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#dce9e5"/>
   <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#007461"/>

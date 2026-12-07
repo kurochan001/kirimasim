@@ -24,6 +24,8 @@ When this file and a rule differ, the rule holds: [CLAUDE.md](CLAUDE.md), [AI_PO
 
 **2026-12-07 (series review):** a review of the repositories of the series added [COMPATIBILITY.md](docs/COMPATIBILITY.md). The work it left for kirimasim (binaries in releases, a container image, a setup action, a runner for sv-tests and a check of COMPATIBILITY.md) is in [its handoff](docs/notes/claude-code-handoff-2026-12-07.md). It does not change this work order; each item starts with a proposal.
 
+**2026-12-07 (0.6.1):** the maintainer judged the embedding plan complete, its five milestones M0 to M4 having met their exits, and released it as 0.6.1, a patch release of 0.6, as it was written for P6. The other parts of P7 are unchanged.
+
 ## 1. What changed on 2026-11-29
 
 Thirteen commits, `a8b9205d` to `4c1f6610`. All are documents; no file under `src/`, `tests/` or `tools/` changed.

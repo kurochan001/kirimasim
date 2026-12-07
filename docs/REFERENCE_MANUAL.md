@@ -2,7 +2,7 @@
 
 [日本語](REFERENCE_MANUAL.ja.md) · The English version is authoritative when the versions differ.
 
-This manual describes the command-line interface and runtime behavior of release 0.6.0. See the [P1 support inventory](P1_SUPPORT.md) for tested language forms.
+This manual describes the command-line interface and runtime behavior of release 0.6.1. See the [P1 support inventory](P1_SUPPORT.md) for tested language forms.
 For installation and a guided first run, use the [User Manual](USER_MANUAL.md).
 
 The command-line tables below list the accepted interface at this revision.
@@ -28,6 +28,7 @@ and `--help` when using a different build.
 ```text
 kirimasim [options] <file>... [+plusarg]...
 kirimasim parse [options] <file>...
+kirimasim lib-create [options] --out-dir=<dir> <file>...
 kirimasim --help | -h
 kirimasim --version
 ```
@@ -37,6 +38,7 @@ kirimasim --version
 | No subcommand | Read and elaborate sources, lower and verify SIR, then interpret the design |
 | `parse` | Preprocess, parse, type-check and elaborate; do not lower or simulate |
 | `--dump-sir` with no subcommand | Compile and verify SIR, print its text form and stop before simulation |
+| `lib-create` | Compile one top module and write a DPI-C library of it into `--out-dir`: `<name>.sv`, a wrapper module that a SystemVerilog host compiles in place of the top, `<name>.h`, the shared library `lib<name>.so` (Linux) or `lib<name>.dylib` (macOS), and `lib<name>.a`. It takes the input options, `--state`, `--tier=vm\|native`, `--seed`, the waveform options and `--lib-name`, and no other run option. A construct that the library cannot hold is an error at its position, exit code 2 ([CLI.md 1](spec/CLI.md), [LIB_EXPORT_SPEC](spec/LIB_EXPORT_SPEC.md)) |
 | `--help`, `-h` | Print usage and accepted options to stdout; no input required |
 | `--version` | Print version, source commit and compiler identification to stdout; no input required |
 
@@ -44,6 +46,12 @@ Put `parse` before input options and source paths. Its success establishes
 frontend acceptance, not executable support for every construct. Simulation
 options have no runtime effect when the design is not simulated. With `parse`,
 `--dump-sir` does not replace parsing with SIR generation.
+
+Put `lib-create` first as well. A host compiles the wrapper `<name>.sv` with
+its own sources, in place of the top's sources, and loads the shared library
+as a DPI-C library; kirimasim as the host takes it with `-sv_lib <dir>/lib<name>`.
+Each instance of the library writes its waveforms to a file of its own
+([WAVEFORM 8](spec/WAVEFORM.md)).
 
 In this manual, `<name>` is a placeholder and `a|b` denotes alternative
 values; do not type the brackets or a literal pipe. The short options `-I`,
@@ -672,10 +680,7 @@ when present in detailed plans or supported by standalone slang:
 - Specified but unfinished options: `--log`, `--diag-format=json`.
 - Unlisted frontend aliases such as `-U` are not enabled.
 - Compiled-model subcommands `build` and `run <model>` are planned
-  interfaces, not current subcommands. `lib-create` is in work (P7
-  embedding M1): it writes a DPI library's header and its shared and static
-  libraries with `--tier=vm` or `--tier=native`, and not yet the wrapper
-  module (CLI.md 1).
+  interfaces, not current subcommands.
 
 Passive module paths and the forms that the [P5 exit record](notes/p5-exit.md#left-for-later) leaves for
 later remain unsupported, and kirimasim reports them as unsupported. The command below compares clock and reset behavior, synchronization callbacks, parameters, memory and force/release with Icarus 13.0 through cocotb 2.1.0. Required Icarus-supported

@@ -4,6 +4,8 @@
 
 Thank you for your interest. Release 0.6.0 completed P6:
 switch-level modeling, module paths, timing checks and SDF annotation.
+Release 0.6.1 added `kirimasim lib-create`, which makes a DPI-C library of a
+design for SystemVerilog hosts.
 [Current status and roadmap](README.md)
 
 Maintainers implementing an agreed change can use the

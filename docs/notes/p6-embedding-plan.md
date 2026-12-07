@@ -6,6 +6,8 @@ Date: 2026-12-06. Base `1b868054`. Status: **approved on 2026-12-06** ([approval
 
 **Moved to P7 (2026-12-06).** The maintainer judged P6 complete with its timing plan, and this part moved to P7. The note keeps its name and its wording of P6.
 
+**Released in 0.6.1 (2026-12-07).** Its five milestones met their exits by 2026-12-07, and the maintainer released the plan as 0.6.1, a patch release of 0.6, as it was written for P6.
+
 ## Purpose
 
 Compile a part of a design into a library that another simulator calls through DPI-C, with a generated wrapper module of the same name and ports. A testbench on another simulator can then run that part on kirimasim, with four-state ports. The uses are speed (a large block under a testbench that stays where it is), handing over a compiled block without its RTL, and trying kirimasim without replacing a simulator.

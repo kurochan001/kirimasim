@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · 開発の進捗</title>
-  <desc id="desc">P0〜P6 は完了。P6 は 2026-12-06 に 0.6.0 で公開。P7 は進行中。その埋め込みの計画（lib-create）は、2026-12-07 までに M0〜M4 の 5 つのマイルストーンすべてが終了条件を満たし、CI が Linux と macOS で組み合わせ試験を動かす。並列実行の計画は 2026-12-07 に承認し、P15 M2 の後に始める。UVM の作業負荷を 2026-12-07 に初めて動かし、保守者への問いが 2 つある。RTL の速度の最終調整は予定。P8 は提案中。</desc>
+  <desc id="desc">P0〜P6 は完了。P6 は 2026-12-06 に 0.6.0 で公開。P7 は進行中。その埋め込みの計画（lib-create）は、2026-12-07 までに M0〜M4 の 5 つのマイルストーンすべてが終了条件を満たし、CI が Linux と macOS で組み合わせ試験を動かす。0.6.1 で公開。並列実行の計画は 2026-12-07 に承認し、P15 M2 の後に始める。UVM の作業負荷を 2026-12-07 に初めて動かし、保守者への問いが 2 つある。RTL の速度の最終調整は予定。P8 は提案中。</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -28,7 +28,7 @@
   <circle cx="470" cy="93" r="5.5" fill="none" stroke="#64757d" stroke-width="1.7"/>
   <text x="484" y="99" class="phase">P8</text>
   <text x="644" y="99" class="status" text-anchor="end">提案</text>
-  <text x="25" y="150" class="name">P7 埋め込みの計画（lib-create）</text>
+  <text x="25" y="150" class="name">P7 埋め込みの計画（lib-create）：0.6.1 で公開</text>
   <text x="655" y="150" class="section active" text-anchor="end">5 のうち 5</text>
   <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#dce9e5"/>
   <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#007461"/>

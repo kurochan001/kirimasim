@@ -9,9 +9,13 @@
 
 ## [Unreleased]（未リリース）
 
+## [0.6.1] - 2026-12-07
+
+埋め込みの計画が完了しました。5 つのマイルストーン M0〜M4 が、2026-12-07 までに終了条件を満たしました。この計画は P6 のために書かれ、P6 をタイミング計画で完了と判定したときに P7 へ移ったので、0.6 のパッチリリースとして公開します。`kirimasim lib-create` は、設計から DPI-C のライブラリを作ります。ヘッダー、共有ライブラリと静的ライブラリ、そして SystemVerilog のホストが設計のトップの代わりにコンパイルするラッパーのモジュールです。kirimasim と Verilator 5.054 がホストとしてライブラリを動かし、各インスタンスは波形をそれぞれ自分のファイルに書きます。CI は、ラッパーと波形の組み合わせ試験を Linux と macOS で動かし、macOS では Verilator もホストにします。Ibex の CoreMark では、Verilator の中のライブラリは、433,198 サイクルで、同じ実行層の kirimasim の直接の実行との差が 0.4 秒以内です。kirimasim の中では約 3 秒増えます（docs/notes/p6-embedding-m4-execution.ja.md）。
+
 ### 追加
 
-- `kirimasim lib-create`（CLI.md 1、P7 埋め込み M1 で実装中）：LIB_EXPORT_SPEC 2 が受け付ける設計について、ヘッダー `<name>.h`、共有ライブラリ、`lib<name>.a` を書きます。VM が実行し、`--tier=native` では `--tier=native` の直接の実行の生成したコードも実行します。見えるシンボルは LIB_EXPORT_SPEC 5 の 5 つの入口だけです。LIB_EXPORT_SPEC 2 が拒む構文は、それぞれ位置つきのエラーになり、終了コードは 2 です。モデルの名前は、トップの名前の代わりに `km_<name>_create` に与えたスコープで始まり（LIB_EXPORT_SPEC 4 の規則 8）、メッセージ、`%m`、`$stacktrace`、`$urandom` は、設計をそこに置いた直接の実行と同じに読めます。ラッパーのモジュール `<name>.sv` も書きます（LIB_EXPORT_SPEC 3、埋め込み M2）。トップと同じ名前のモジュールで、トップのポートをその幅と符号のベクタとスカラーとして持ち、値のパラメータをエラボレーション時に検査し、トップが時間の単位を持つときにだけ時間の単位を持ちます。SystemVerilog のホストは、トップのソースの代わりにそれをコンパイルし、共有ライブラリを `-sv_lib` で与えます。Verilator 5.054 もホストとしてそれを動かし、Verilator のあるところでは試験がそれを示します（埋め込み M3）。Verilator では、パラメータの検査は警告 `USERFATAL` としてエラボレーションを止めます。警告を致命的でなくすると止めません。ライブラリのそれぞれのインスタンスは、ラッパーの階層名で名づけた自身のファイルにダンプし、その名前の要素をトップを囲むスコープとし、見出しに日付と版を書きます。`lib-create` は、インスタンスのために `--wave`、`--wave-scope`、`--wave-glitches` を受け付けます（WAVEFORM.md 8、埋め込み M4）。
+- `kirimasim lib-create`（CLI.md 1、P7 埋め込み M1〜M4）：LIB_EXPORT_SPEC 2 が受け付ける設計について、ヘッダー `<name>.h`、共有ライブラリ、`lib<name>.a` を書きます。VM が実行し、`--tier=native` では `--tier=native` の直接の実行の生成したコードも実行します。見えるシンボルは LIB_EXPORT_SPEC 5 の 5 つの入口だけです。LIB_EXPORT_SPEC 2 が拒む構文は、それぞれ位置つきのエラーになり、終了コードは 2 です。モデルの名前は、トップの名前の代わりに `km_<name>_create` に与えたスコープで始まり（LIB_EXPORT_SPEC 4 の規則 8）、メッセージ、`%m`、`$stacktrace`、`$urandom` は、設計をそこに置いた直接の実行と同じに読めます。ラッパーのモジュール `<name>.sv` も書きます（LIB_EXPORT_SPEC 3、埋め込み M2）。トップと同じ名前のモジュールで、トップのポートをその幅と符号のベクタとスカラーとして持ち、値のパラメータをエラボレーション時に検査し、トップが時間の単位を持つときにだけ時間の単位を持ちます。SystemVerilog のホストは、トップのソースの代わりにそれをコンパイルし、共有ライブラリを `-sv_lib` で与えます。Verilator 5.054 もホストとしてそれを動かし、Verilator のあるところでは試験がそれを示します（埋め込み M3）。Verilator では、パラメータの検査は警告 `USERFATAL` としてエラボレーションを止めます。警告を致命的でなくすると止めません。ライブラリのそれぞれのインスタンスは、ラッパーの階層名で名づけた自身のファイルにダンプし、その名前の要素をトップを囲むスコープとし、見出しに日付と版を書きます。`lib-create` は、インスタンスのために `--wave`、`--wave-scope`、`--wave-glitches` を受け付けます（WAVEFORM.md 8、埋め込み M4）。
 - 制約：`inside` と `dist` の範囲の端としての `$`（1800-2023 11.4.13、18.5.3）。対象の型の最小値または最大値で、制約ブロック、`randomize() with`、`std::randomize() with` のどれでも使えます。以前は未対応としてコンパイルを止めていました。
 - 制約：クラスのメソッドの中で、クラスのプロパティを `std::randomize()` の変数にできます（1800-2023 18.12）。呼び出しでも `with` ブロックでも、名前そのもの、`this`、`super` のどれで書いてもかまいません。以前は未対応としてコンパイルを止めていました。SIR_SPEC 5.8 で、`object.ref` が `randomize.vars` に参照を渡せるようにしました。
 - 仮想インターフェース：インターフェースのクラスハンドルの変数を、仮想インターフェース越しのメンバーとして使えます（1800-2023 25.9）。読み書き、ノンブロッキング代入、そのオブジェクトのメソッドの呼び出しとプロパティへの書き込みができます。以前は未対応としてコンパイルを止めていました。
@@ -614,7 +618,8 @@ P2 が完了し、P3 のネイティブ実行が使えるようになりまし�
 
 - 同時に生きている process を多数作る時間が、その数の 2 乗で増えなくなりました。新しい変数の組を作るたびに、空きの一覧を丸ごと移していました。遅延を待つ子を 4,000,000 個作る場合、release build で 16 秒かかっていたものが 6.7 秒になります。
 
-[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/kurochan001/kirimasim/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/kurochan001/kirimasim/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/kurochan001/kirimasim/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/kurochan001/kirimasim/compare/v0.4.0...v0.4.1
