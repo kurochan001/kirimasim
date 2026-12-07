@@ -14,6 +14,7 @@ import argparse
 from pathlib import Path
 import platform
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -145,6 +146,28 @@ def products(directory):
     return sorted(p.name for p in Path(directory).iterdir())
 
 
+def static_link_archive(library, work, tier):
+    """The copy of the static library that a host links against.
+
+    A dev build's library carries the debug information of every object of
+    kirimasim (133 MB for the counter, 2026-12-07), and a linker that reads it
+    passes the 1 GiB limit that tools/mutants.py gives a test, which stops the
+    whole nightly. The debug sections change no symbol and no instruction, so
+    the host links a copy without them. macOS links the library as it is: it
+    has no such limit, and its debug information is smaller.
+    """
+    objcopy = shutil.which("objcopy")
+    if MAC or objcopy is None:
+        return library
+    stripped = work / f"libcounter-{tier}-stripped.a"
+    result = subprocess.run([objcopy, "--strip-debug", str(library), str(stripped)],
+                            capture_output=True, text=True)
+    if result.returncode != 0:
+        check(False, f"objcopy --strip-debug {library}: {result.stderr}")
+        return library
+    return stripped
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--kirimasim", required=True)
@@ -198,9 +221,10 @@ def main():
                 cwd=work, capture_output=True, text=True)
             check(shared.returncode == 0, f"--tier={tier} host with the shared library: "
                                           f"{shared.stderr}")
+            static_archive = static_link_archive(out / "libcounter.a", work, tier)
             static = subprocess.run(
                 [args.cxx, *runtime, *common, "-x", "c", "host.c", "-x", "none",
-                 str(out / "libcounter.a"), "-lz", "-lbz2",
+                 str(static_archive), "-lz", "-lbz2",
                  *([] if MAC else ["-lpthread", "-ldl"]), "-o", f"host_static_{tier}"],
                 cwd=work, capture_output=True, text=True)
             check(static.returncode == 0, f"--tier={tier} host with the static library: "
