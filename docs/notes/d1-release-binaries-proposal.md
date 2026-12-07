@@ -2,7 +2,7 @@
 
 [日本語](d1-release-binaries-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-07. Base `8ad9ec92`. Status: **proposed, not approved**: nothing is implemented until the maintainer chooses. Item D1 of the [handoff of 2026-12-07](claude-code-handoff-2026-12-07.md). The thirteen releases to 0.6.1 carry no assets; every user and every repository of the series builds kirimasim from source, which takes a C++23 compiler and the pinned dependencies. This note proposes the archives, the workflow that makes them, and the promise of each.
+Date: 2026-12-07. Base `8ad9ec92`. Status: **approved on 2026-12-07**, all five items as recommended; the workflow and the documents follow this note. Item D1 of the [handoff of 2026-12-07](claude-code-handoff-2026-12-07.md). The thirteen releases to 0.6.1 carry no assets; every user and every repository of the series builds kirimasim from source, which takes a C++23 compiler and the pinned dependencies. This note proposes the archives, the workflow that makes them, and the promise of each.
 
 ## What the code shows
 

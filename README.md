@@ -341,6 +341,12 @@ Each preset writes to `build/<preset>/`. Other presets are `release`, `asan`,
 `ubsan`, `tsan` and `fuzz`; the [Development Guide](docs/DEVELOPMENT.md)
 describes their checks and the required pre-push `tools/local_ci.py` run.
 
+A release carries archives for Linux x86-64 and macOS arm64, with
+`bin/kirimasim`, `include/svdpi.h`, the counter example, `LICENSE` and
+`THIRD_PARTY_NOTICES.md` (D1). The VM runs from an archive without a compiler;
+`--tier=native` needs a C++20 compiler named `c++`, or one given by `--cxx=`.
+`kirimasim lib-create` needs a source build.
+
 ## Usage
 
 ```sh

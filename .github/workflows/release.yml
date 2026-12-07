@@ -1,0 +1,200 @@
+# Copyright (c) 2026 The kirimasim Authors
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+name: Release binaries
+
+# Each release carries archives for Linux x86-64 and macOS arm64 and a file of
+# SHA-256 sums (docs/notes/d1-release-binaries-proposal.md). Publishing the
+# release builds them from its tag and attaches them; a manual run with
+# `upload` off builds the same archives and runs the acceptance on them.
+#
+# What an archive holds: the driver, svdpi.h, the counter example, LICENSE and
+# THIRD_PARTY_NOTICES.md. The driver runs both tiers; --tier=native needs a
+# C++20 compiler named `c++` on the user's machine, which the VM does not.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to build, for example v0.6.2"
+        required: true
+      upload:
+        description: "Attach the archives to the release"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-binaries-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux-x86_64
+          - os: macos-26
+            platform: macos-arm64
+    runs-on: ${{ matrix.os }}
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      WERROR: -DKIRIMASIM_WERROR=ON
+    steps:
+      - name: Check the tag
+        run: test -n "$TAG"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+
+      - name: Prepare FST compression dependencies
+        uses: ./.github/actions/fst-dependencies
+
+      - name: Show tool versions
+        run: |
+          c++ --version
+          cmake --version
+          ninja --version
+
+      - name: Configure
+        run: cmake --preset release ${{ env.WERROR }}
+
+      - name: Build
+        run: cmake --build --preset release
+
+      - name: Check release optimization flags
+        run: python3 tools/check_release_flags.py
+
+      - name: Stage the archive
+        run: |
+          VERSION="${TAG#v}"
+          ROOT="kirimasim-$VERSION-${{ matrix.platform }}"
+          mkdir -p "dist/$ROOT/bin" "dist/$ROOT/include" \
+                   "dist/$ROOT/share/kirimasim/examples"
+          cp build/release/src/driver/kirimasim "dist/$ROOT/bin/kirimasim"
+          strip "dist/$ROOT/bin/kirimasim"
+          # strip moves the bytes that the linker's ad-hoc signature covers.
+          if [ "$(uname)" = Darwin ]; then
+            codesign --force --sign - "dist/$ROOT/bin/kirimasim"
+            codesign --verify --strict "dist/$ROOT/bin/kirimasim"
+          fi
+          cp src/kernel/include/svdpi.h "dist/$ROOT/include/"
+          cp -R docs/examples/user_manual "dist/$ROOT/share/kirimasim/examples/"
+          # files.f names the example by its paths in the repository.
+          rm "dist/$ROOT/share/kirimasim/examples/user_manual/files.f"
+          cp LICENSE THIRD_PARTY_NOTICES.md "dist/$ROOT/"
+          tar -C dist -czf "dist/$ROOT.tar.gz" "$ROOT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archive-${{ matrix.platform }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  attach:
+    name: attach
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download the archives
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: archive-*
+          merge-multiple: true
+          path: dist
+
+      - name: Write the sums
+        run: |
+          VERSION="${TAG#v}"
+          cd dist
+          sha256sum kirimasim-*.tar.gz > "kirimasim-$VERSION-SHA256SUMS"
+          cat "kirimasim-$VERSION-SHA256SUMS"
+
+      # The dry run's acceptance checks these, as a release's checks the
+      # assets of the release.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sums
+          path: dist/*-SHA256SUMS
+          if-no-files-found: error
+
+      - name: Attach the archives to the release
+        if: github.event_name == 'release' || inputs.upload
+        run: gh release upload "$TAG" dist/* --clobber
+
+  accept:
+    name: accept (${{ matrix.platform }})
+    needs: attach
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux-x86_64
+          - os: macos-26
+            platform: macos-arm64
+    runs-on: ${{ matrix.os }}
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download the release's assets
+        if: github.event_name == 'release' || inputs.upload
+        run: |
+          mkdir -p dist
+          gh release download "$TAG" --dir dist \
+            --pattern 'kirimasim-*.tar.gz' --pattern 'kirimasim-*-SHA256SUMS'
+
+      - name: Download the built archives
+        if: github.event_name != 'release' && !inputs.upload
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: archive-*
+          merge-multiple: true
+          path: dist
+
+      - name: Download the sums
+        if: github.event_name != 'release' && !inputs.upload
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: sums
+          path: dist
+
+      - name: Check the sums
+        run: |
+          cd dist
+          if [ "$(uname)" = Darwin ]; then
+            shasum -a 256 -c kirimasim-*-SHA256SUMS
+          else
+            sha256sum -c kirimasim-*-SHA256SUMS
+          fi
+
+      - name: Run the release
+        run: |
+          VERSION="${TAG#v}"
+          ROOT="kirimasim-$VERSION-${{ matrix.platform }}"
+          EXE="dist/$ROOT/bin/kirimasim"
+          EXAMPLE="dist/$ROOT/share/kirimasim/examples/user_manual"
+          tar -xzf "dist/$ROOT.tar.gz" -C dist
+          "$EXE" --version | tee version.txt
+          grep -q "^kirimasim $VERSION " version.txt
+          "$EXE" --top=tb -I "$EXAMPLE/include" \
+            "$EXAMPLE/counter.sv" "$EXAMPLE/tb.sv" > vm.txt
+          grep -q '^width=4 cycles=4$' vm.txt
+          grep -q '^t=50 ns q=4$' vm.txt
+          "$EXE" --tier=native --top=tb -I "$EXAMPLE/include" \
+            "$EXAMPLE/counter.sv" "$EXAMPLE/tb.sv" > native.txt
+          grep -q '^t=50 ns q=4$' native.txt

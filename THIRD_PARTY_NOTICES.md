@@ -12,7 +12,8 @@ full texts of the licenses are at the end of this file. FST setup and system
 compression-library notices were checked separately on 2026-10-26. The MIT license texts of slang, fmt, mimalloc and toml++ were checked against
 their previous distributions on 2026-11-28.
 
-No built kirimasim has been released yet. Whoever distributes a built
+A release of kirimasim carries archives of the built executable, and this
+file is inside each of them (D1, 2026-12-07). Whoever distributes a built
 `kirimasim` executable includes this file with it: the MIT License asks
 that its copyright notice and permission notice be included in all copies
 or substantial portions of the software. The Boost Software License 1.0

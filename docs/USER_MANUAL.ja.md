@@ -57,6 +57,11 @@ export KIRIMASIM="$PWD/build/release/src/driver/kirimasim"
 "$KIRIMASIM" --help
 ```
 
+リリースは、同じ実行ファイルを `svdpi.h` とカウンタの例とともにアーカイブで添えます（D1）。
+展開して `bin/kirimasim` を実行してください。VM にコンパイラは要らず、`--tier=native` には
+`c++` という名前の C++20 コンパイラ（または `--cxx=` で与えるもの）が要ります。
+`kirimasim lib-create` にはソースからのビルドが要ります。
+
 チェックアウトがすでにある場合は、そのルートディレクトリで
 `cmake --preset release`から実行してください。`KIRIMASIM`は、このマニュアルで使う
 シェル変数です。kirimasimが設定として読み取る環境変数ではありません。実行ファイルを

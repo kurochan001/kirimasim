@@ -297,6 +297,11 @@ ctest --preset dev
 各 preset の出力先は `build/<preset>/` です。他に `release`、`asan`、`ubsan`、`tsan`、`fuzz` があり、
 [開発ガイド](docs/DEVELOPMENT.ja.md)に検査内容と push 前に必要な `tools/local_ci.py` を記載しています。
 
+リリースは Linux x86-64 と macOS arm64 のアーカイブを添えます。中身は `bin/kirimasim`、
+`include/svdpi.h`、カウンタの例、`LICENSE`、`THIRD_PARTY_NOTICES.md` です（D1）。VM はコンパイラなしで
+アーカイブから動きます。`--tier=native` には `c++` という名前の C++20 コンパイラ（または `--cxx=` で
+与えるもの）が要ります。`kirimasim lib-create` にはソースからのビルドが要ります。
+
 ## 使い方
 
 ```sh

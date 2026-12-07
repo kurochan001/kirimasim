@@ -58,6 +58,11 @@ export KIRIMASIM="$PWD/build/release/src/driver/kirimasim"
 "$KIRIMASIM" --help
 ```
 
+A release carries the same executable in an archive with `svdpi.h` and the
+counter example (D1). Unpack it and run `bin/kirimasim`; the VM needs no
+compiler, and `--tier=native` needs a C++20 compiler named `c++` (or one given
+by `--cxx=`). `kirimasim lib-create` needs a source build.
+
 If you already have a checkout, start with `cmake --preset release` in its
 root directory. `KIRIMASIM` is a shell variable used by this manual; kirimasim
 does not read it as a configuration setting. The absolute executable path lets

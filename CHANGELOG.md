@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Release archives (D1): a workflow on `release: published` builds `kirimasim-<version>-linux-x86_64.tar.gz` and `kirimasim-<version>-macos-arm64.tar.gz` and attaches them with `kirimasim-<version>-SHA256SUMS`. An archive holds the driver, `svdpi.h`, the counter example, `LICENSE` and `THIRD_PARTY_NOTICES.md`. The VM runs from an archive without a compiler; `--tier=native` needs a C++20 compiler named `c++`, and `lib-create` stays a feature of a source build. The acceptance runs the counter example on both tiers from the published file.
+
 ## [0.6.1] - 2026-12-07
 
 The embedding plan is complete: its five milestones, M0 to M4, met their exits by 2026-12-07. The plan was written for P6 and moved to P7 when P6 was judged complete with its timing plan, so it is released as a patch release of 0.6. `kirimasim lib-create` makes a DPI-C library of a design: a header, a shared and a static library, and a wrapper module that a SystemVerilog host compiles in place of the design's top. kirimasim and Verilator 5.054 run the library as hosts, and each instance writes its waveforms to a file of its own. CI runs the wrapper and waveform matrices on Linux and macOS, with Verilator as the host on macOS. On Ibex CoreMark, the library inside Verilator takes within 0.4 s of kirimasim's direct run of the same tier over 433,198 cycles; inside kirimasim it adds about 3 s (docs/notes/p6-embedding-m4-execution.md).

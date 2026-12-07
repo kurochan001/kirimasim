@@ -9,6 +9,10 @@
 
 ## [Unreleased]（未リリース）
 
+### Added
+
+- リリースのアーカイブ（D1）：`release: published` で動くワークフローが `kirimasim-<version>-linux-x86_64.tar.gz` と `kirimasim-<version>-macos-arm64.tar.gz` を作り、`kirimasim-<version>-SHA256SUMS` とともに添えます。アーカイブの中身はドライバ、`svdpi.h`、カウンタの例、`LICENSE`、`THIRD_PARTY_NOTICES.md` です。VM はコンパイラなしでアーカイブから動きます。`--tier=native` には `c++` という名前の C++20 コンパイラが要り、`lib-create` はソースからのビルドの機能のままです。受け入れは、公開したファイルからカウンタの例を両方式で動かします。
+
 ## [0.6.1] - 2026-12-07
 
 埋め込みの計画が完了しました。5 つのマイルストーン M0〜M4 が、2026-12-07 までに終了条件を満たしました。この計画は P6 のために書かれ、P6 をタイミング計画で完了と判定したときに P7 へ移ったので、0.6 のパッチリリースとして公開します。`kirimasim lib-create` は、設計から DPI-C のライブラリを作ります。ヘッダー、共有ライブラリと静的ライブラリ、そして SystemVerilog のホストが設計のトップの代わりにコンパイルするラッパーのモジュールです。kirimasim と Verilator 5.054 がホストとしてライブラリを動かし、各インスタンスは波形をそれぞれ自分のファイルに書きます。CI は、ラッパーと波形の組み合わせ試験を Linux と macOS で動かし、macOS では Verilator もホストにします。Ibex の CoreMark では、Verilator の中のライブラリは、433,198 サイクルで、同じ実行層の kirimasim の直接の実行との差が 0.4 秒以内です。kirimasim の中では約 3 秒増えます（docs/notes/p6-embedding-m4-execution.ja.md）。
