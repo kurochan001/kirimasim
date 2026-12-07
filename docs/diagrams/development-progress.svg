@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · Development progress</title>
-  <desc id="desc">P0–P6 complete; P6 was released in 0.6.0 on 2026-12-06. P7 is in progress. Its embedding plan (lib-create) has M0, the evidence and the text of LIB_EXPORT_SPEC, approved on 2026-12-06, and M1, a library that runs on its own, in work; M2 to M4 follow. The plan for parallel execution was approved on 2026-12-07 and starts after P15 M2. The speed work on UVM and testbenches and the final tuning of RTL speed are planned. P8 is proposed.</desc>
+  <desc id="desc">P0–P6 complete; P6 was released in 0.6.0 on 2026-12-06. P7 is in progress. Its embedding plan (lib-create) met the exits of all five milestones, M0 to M4, by 2026-12-07, with CI running the matrices on Linux and macOS. The plan for parallel execution was approved on 2026-12-07 and starts after P15 M2. The UVM workloads ran for the first time on 2026-12-07, with two questions for the maintainer; the final tuning of RTL speed is planned. P8 is proposed.</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -15,7 +15,7 @@
   <rect x="1" y="1" width="678" height="685" rx="12" fill="#fcfdfb" stroke="#cdd8d9"/>
   <path d="M25 25v22" stroke="#007d69" stroke-width="4"/>
   <text x="38" y="47" class="title">Development progress</text>
-  <text x="655" y="44" class="date" text-anchor="end">2026-12-06</text>
+  <text x="655" y="44" class="date" text-anchor="end">2026-12-07</text>
   <rect x="24" y="69" width="204" height="48" rx="6" fill="#edf2f2"/>
   <path d="M37 93l4 4 7-9" fill="none" stroke="#385866" stroke-width="2.5"/>
   <text x="56" y="99" class="phase">P0–P6</text>
@@ -29,10 +29,10 @@
   <text x="484" y="99" class="phase">P8</text>
   <text x="644" y="99" class="status" text-anchor="end">Proposed</text>
   <text x="25" y="150" class="name">P7 embedding plan (lib-create)</text>
-  <text x="655" y="150" class="section active" text-anchor="end">1 of 5</text>
+  <text x="655" y="150" class="section active" text-anchor="end">5 of 5</text>
   <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#dce9e5"/>
-  <rect x="25" y="161" width="126" height="7" rx="3.5" fill="#007461"/>
-  <text x="25" y="190" class="status">M1 is in work. The other parts of P7, below, are not counted.</text>
+  <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#007461"/>
+  <text x="25" y="190" class="status">All five exits are met. The other parts of P7, below, are not counted.</text>
   <text x="25" y="230" class="section">Embedding milestones</text>
   <path d="M24 243h632" stroke="#bdccce"/>
   <text x="26" y="269" class="id">M0</text>
@@ -41,19 +41,19 @@
   <path d="M24 279h632" stroke="#dce4e4"/>
   <text x="26" y="303" class="id">M1</text>
   <text x="95" y="303" class="name">A library on its own</text>
-  <text x="654" y="303" class="status" text-anchor="end">In work: core, entries, checks</text>
+  <text x="654" y="303" class="status active" text-anchor="end">Exit met in CI on Linux and macOS</text>
   <path d="M24 313h632" stroke="#dce4e4"/>
   <text x="26" y="337" class="id">M2</text>
   <text x="95" y="337" class="name">lib-create and the wrapper</text>
-  <text x="654" y="337" class="status" text-anchor="end">Matrix with kirimasim as the host</text>
+  <text x="654" y="337" class="status active" text-anchor="end">Exit met in CI on Linux and macOS</text>
   <path d="M24 347h632" stroke="#dce4e4"/>
   <text x="26" y="371" class="id">M3</text>
   <text x="95" y="371" class="name">Another host</text>
-  <text x="654" y="371" class="status" text-anchor="end">The same matrix on Verilator 5.054</text>
+  <text x="654" y="371" class="status active" text-anchor="end">Exit met; CI runs it on macOS</text>
   <path d="M24 381h632" stroke="#dce4e4"/>
   <text x="26" y="405" class="id">M4</text>
   <text x="95" y="405" class="name">Waveforms and the record</text>
-  <text x="654" y="405" class="status" text-anchor="end">FST from inside; Ibex timings</text>
+  <text x="654" y="405" class="status active" text-anchor="end">Exit met; Ibex recorded</text>
   <path d="M24 415h632" stroke="#dce4e4"/>
   <text x="25" y="469" class="section">Other parts of P7</text>
   <path d="M24 482h632" stroke="#bdccce"/>
@@ -61,12 +61,12 @@
   <text x="654" y="508" class="status" text-anchor="end">Plan approved 2026-12-07; starts after P15 M2</text>
   <path d="M24 518h632" stroke="#dce4e4"/>
   <text x="26" y="542" class="name">UVM and testbench speed</text>
-  <text x="654" y="542" class="status" text-anchor="end">Planned</text>
+  <text x="654" y="542" class="status" text-anchor="end">First runs 2026-12-07; two questions</text>
   <path d="M24 552h632" stroke="#dce4e4"/>
   <text x="26" y="576" class="name">Final tuning of RTL speed</text>
   <text x="654" y="576" class="status" text-anchor="end">Planned; after P15 M4</text>
   <path d="M24 586h632" stroke="#dce4e4"/>
   <rect x="24" y="602" width="632" height="60" rx="6" fill="#e5f4ef"/>
-  <text x="37" y="627" class="name active">Next: the exit of M1</text>
-  <text x="37" y="649" class="status">A C program runs two instances of a library, on Linux and macOS.</text>
+  <text x="37" y="627" class="name active">Next: the maintainer's two UVM questions</text>
+  <text x="37" y="649" class="status">A UVM library for two AVIPs, and how req.x reads in randomize() with.</text>
 </svg>

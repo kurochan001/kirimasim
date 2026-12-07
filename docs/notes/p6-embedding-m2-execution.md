@@ -9,7 +9,7 @@ Date: 2026-12-07. This note records the implementation of the [approved M2 propo
 | Step | Commits | What runs |
 | --- | --- | --- |
 | 1. W's generator | The commit of this note | `kirimasim lib-create` writes its fourth product, the wrapper module `<name>.sv` of LIB_EXPORT_SPEC 3: the top's name, its value parameters with the values that elaboration gave them and their checks, its ports as vectors and scalars of their widths and signedness, a time unit exactly when the top has one, the DPI-C imports of the entries, one process that calls M, and a `final` block. kirimasim as the host runs W with `-sv_lib` on both of its tiers |
-| 2. The matrix | The commit of this note | `embed/wrapper_matrix` runs the matrix of LIB_EXPORT_SPEC 7 with kirimasim as the host: 76 rows, each the same as its direct run on macOS (2026-12-07). M2 ends when it passes on Linux and macOS in CI |
+| 2. The matrix | The commit of this note | `embed/wrapper_matrix` runs the matrix of LIB_EXPORT_SPEC 7 with kirimasim as the host: 76 rows, each the same as its direct run on macOS (2026-12-07). M2 ends when it passes on Linux and macOS in CI, which it did in run 47716352531 at `bb8eb664` (2026-12-07): M2's exit is met |
 
 ## Step 1: W's generator
 
