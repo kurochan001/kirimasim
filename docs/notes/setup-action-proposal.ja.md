@@ -1,0 +1,78 @@
+# D3：公開したアーカイブを入れるセットアップのアクション — 提案
+
+[English](setup-action-proposal.md) · 英語版が正本です。この日本語版は英語版に従い、両者が異なるときは英語版が優先します。
+
+日付：2026-12-08。基準 `9c2a624a`。状態：**提案で、承認されていません**。[2026-12-07 の引き継ぎ](claude-code-handoff-2026-12-07.ja.md)の D3 です。[D1](d1-release-binaries-proposal.ja.md) のリリースを実行機に入れるアクションで、ほかの CI がリリースをビルドせずに試せるようにします。
+
+## 今あるもの
+
+- `.github/workflows/release.yml`（D1）は、`ubuntu-24.04` で `kirimasim-<version>-linux-x86_64.tar.gz` を、`macos-26` で `kirimasim-<version>-macos-arm64.tar.gz` を作り、`kirimasim-<version>-SHA256SUMS` とともにリリースに付け、公開したアーカイブからカウンタの例を動かします。アーカイブは `bin/kirimasim`、`include/svdpi.h`、`share/kirimasim/examples/user_manual`、`LICENSE`、`THIRD_PARTY_NOTICES.md` を持ちます。
+- Linux の実行ファイルは glibc 2.38 を求め、macOS のものは Apple シリコンの macOS 14 を宣言します（D1 の提案 3）。
+- アーカイブを持つリリースはまだありません。release.yml は 0.6.1 の後に入ったので、最初のアーカイブは次のリリースで付きます。
+- `.github/actions/` には、このリポジトリのワークフローが使う 3 つの複合アクション（`cocotb`、`fst-dependencies`、`install-llvm`）がすでにあります。
+
+## GitHub の文書が言うこと
+
+2026-12-08 に読みました。
+
+- [Publishing actions in GitHub Marketplace](https://docs.github.com/en/actions/how-tos/create-and-publish-actions/publish-in-github-marketplace)：アクションは公開リポジトリになければならず、各リポジトリはルートにアクションのメタデータファイル（`action.yml` か `action.yaml`）を 1 つだけ持たなければなりません。下のフォルダのメタデータファイルは、Marketplace に自動では載りません。公開には 2 要素認証と、所有者による GitHub Marketplace Developer Agreement の受け入れが要ります。
+- [Managing custom actions](https://docs.github.com/en/actions/how-tos/create-and-publish-actions/manage-custom-actions)：セマンティックバージョンのタグで公開し、メジャーバージョンのタグ（`v1`）を今のリリースに動かします。利用者は既定のブランチを参照すべきでなく、コミットの完全な SHA が変わらない参照です。
+
+## 提案 1：アクションを置く場所
+
+- **(a) このリポジトリの複合アクション。** 最上位のディレクトリ `setup/` に置き、`kurochan001/kirimasim/setup@v0.7.0` として使います。kirimasim 自身と一緒に版が付き、リリースを名指すタグが、それを入れるアクションも名指します。新しいリポジトリは要らず、このリポジトリの CI が試します。メタデータファイルがルートにないので、Marketplace には載せられません。
+- **(b) 専用のリポジトリ。** `kurochan001/setup-kirimasim` などで、ルートに `action.yml` を置き、タグは `v1`、`v1.0.0` などです。Marketplace に載せられます。保守者がリポジトリを作り、同意書を受け入れ、その CI とタグを保ちます。アクションの版は kirimasim の版と別になります。
+
+おすすめ：**今は (a)。** アクションは小さく、読むアーカイブと一緒に置けば両者がずれません。後で Marketplace に載せたくなったら、同じ `action.yml` をそのまま専用のリポジトリに移せます。
+
+## 提案 2：アクションがすること
+
+入力：
+
+| 入力 | 既定値 | 意味 |
+| --- | --- | --- |
+| `version` | `latest` | `0.7.0` や `v0.7.0` のようなリリース、または最新のリリースを表す `latest` |
+| `token` | `${{ github.token }}` | GitHub の API でリリースを読むためだけに使う |
+
+出力：`version`（入れた版、`v` なし）と `path`（展開したアーカイブのディレクトリ）。
+
+手順はシェルの手順だけの複合アクションで、ほかのアクションも新しいツールも使いません。
+
+1. `runner.os` と `runner.arch` からアーカイブを選びます。Linux と X64 なら `linux-x86_64`、macOS と ARM64 なら `macos-arm64` です。ほかの実行機では、対応する 2 つを名指すメッセージで失敗します。
+2. `latest` は `gh release view --repo kurochan001/kirimasim --json tagName` で決め、アーカイブとハッシュの一覧を `gh release download` で取ります。GitHub がホストする実行機には `gh` があります。
+3. 展開する前にハッシュを確かめます（Linux は `sha256sum -c --ignore-missing`、macOS は `shasum -a 256 -c --ignore-missing`）。合わなければ手順は失敗します。
+4. `$RUNNER_TOOL_CACHE/kirimasim/<version>/<platform>` に展開し、その `bin` を `$GITHUB_PATH` に足し、出力を設定します。
+5. `kirimasim --version` を動かし、`kirimasim <version> ` を出さなければ失敗します。Linux で glibc 2.38 より古いシステムはここで失敗するので、実行ファイルが起動しないときは、その下限を表示します。
+
+アクションはコンパイラを入れません。`--tier=native` には実行機の C++20 コンパイラが要り、GitHub がホストする実行機にはあります。利用者マニュアルにそう書きます。
+
+## 提案 3：その試験
+
+`release.yml` に、`attach` の後で `ubuntu-24.04` と `macos-26` で動くジョブ `setup-action` を足します。公開するタグのアクション（`uses: ./setup`）をその版で使い、`accept` がダウンロードしたアーカイブで動かすのと同じように、カウンタの例を両方の層で動かします。リリースを公開したときと、`upload` を付けてワークフローを手で動かしたときに動きます。`upload` なしではダウンロードする資産がないので飛ばします。権限は `contents: read` のままです。
+
+したがって最初の実行は次のリリースです。それまでは、フォークで手で試すか、試しません。このノートはそれ以上を約束しません。
+
+## 提案 4：文書とほかのリポジトリ
+
+- 利用者マニュアルに「CI でリリースを使う」という節と 3 行の例を足し、README の「Building」からそこを指します。変更履歴に 1 行足します。
+- 使うかもしれないリポジトリ（kirimasim-tests、kirimasim-ams、lsi-verification-handbook）は、それぞれが決めます。このノートは、アクションがすることと使い方を書いた短い文をそれぞれに用意し、何も投稿しません。ほかのプロジェクトへの投稿は保守者を待ちます。
+
+## 確かめていないこと
+
+- 入力から `GH_TOKEN` だけを設定した複合アクションで、`gh release download` と `gh release view` が動くこと。ここではまだ動かしていません。
+- 実行機のイメージの glibc：`ubuntu-24.04` は glibc 2.39、`ubuntu-22.04` は glibc 2.35 を持つ見込みで、アーカイブは前者で動き、後者では動かないはずです。実行では確かめていません。
+- 自前の実行機：`gh`、`sha256sum`、`shasum` がないかもしれません。アクションは要るものを名指して分かりやすく失敗し、それらを入れはしません。
+- Marketplace に載せたいかどうか。
+
+## 変えるもの
+
+- 新規：`setup/action.yml`。
+- 変更：`release.yml`（ジョブ 1 つ）、両言語の利用者マニュアルと README、変更履歴。
+- kirimasim のコード、試験、期待値は変えません。
+
+## このノートが求める承認
+
+1. 提案 1：このリポジトリの `setup/` の複合アクション（おすすめ）。
+2. 提案 2：入力、出力、手順（おすすめ）。
+3. 提案 3：`release.yml` のジョブ。ワークフローの変更です（おすすめ）。
+4. 提案 4：文書と、送らずに置く用意した文（おすすめ）。
