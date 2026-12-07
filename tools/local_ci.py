@@ -206,6 +206,9 @@ def main() -> int:
                        logs / "sir_op_inventory.log"))
     steps.append(timed("check_spdx", [sys.executable, "tools/check_spdx.py"],
                        logs / "check_spdx.log"))
+    steps.append(timed("check_compatibility",
+                       [sys.executable, "tools/check_compatibility.py"],
+                       logs / "check_compatibility.log"))
     steps.append(timed("check_suite_files", [sys.executable, "tools/check_suite_files.py"],
                        logs / "check_suite_files.log"))
     # Without clang-tidy, the allowlist is checked against src/ only; the

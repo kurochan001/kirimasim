@@ -31,4 +31,4 @@ Written on 2026-12-07 at commit `511d3692`. The repositories of the kirimasim se
 - A commit that changes one of the pins in the first table changes its row in the same commit.
 - When another repository changes the revision of kirimasim it runs with, its row here is changed, and so is the date at the top.
 - When another repository makes its first release, its rows name the tag as well as the commit.
-- Nothing checks this page automatically yet. Check a row by reading the file named in its last column; the [handoff of 2026-12-07](notes/claude-code-handoff-2026-12-07.md) proposes a check.
+- `tools/check_compatibility.py` checks the first table against the three files that set its pins, in both languages, in the lint job and in local CI; it reads no network. A row of the second table is checked by reading the file that its last column names.
