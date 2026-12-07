@@ -51,6 +51,10 @@ kirimasim は [sv-tests のダッシュボード](https://chipsalliance.github.i
 
 - 目標：[COMPATIBILITY.md](../COMPATIBILITY.ja.md) の最初の表を、`cmake/Dependencies.cmake`、`tests/gates/p1_population.txt`、`nightly.yml` と比べる小さなスクリプトを作り、lint のジョブで動かします。ほかのリポジトリを読むにはネットワークが要るので、その部分を作るなら Nightly に置きます。
 
+## D6：図への kirimasim-bench の追加
+
+kirimasim-bench は、このノートを書いた後、同じ 2026-12-07 に作りました。README の関連リポジトリの表と COMPATIBILITY.md には行がありますが、図 `docs/diagrams/related-repositories.svg` とその日本語版、代替テキストにはまだありません。kirimasim をほかのシミュレータと比べるために動かすリポジトリとして、そこに加えます。
+
 ## 順序
 
 D1、D3、D2 の順です。D4 と D5 はいつ始めてもかまいません。メンテナーは別の順序を選べます。

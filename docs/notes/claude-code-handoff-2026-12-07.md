@@ -51,6 +51,10 @@ kirimasim is not on the [sv-tests dashboard](https://chipsalliance.github.io/sv-
 
 - Goal: a small script that compares the first table of [COMPATIBILITY.md](../COMPATIBILITY.md) with `cmake/Dependencies.cmake`, `tests/gates/p1_population.txt` and `nightly.yml`, run in the lint job. Reading the other repositories needs the network, so that part, if any, belongs in Nightly.
 
+## D6: kirimasim-bench in the figure
+
+kirimasim-bench was made after this note, on the same day. The README's table of related repositories and COMPATIBILITY.md have its row; the figure `docs/diagrams/related-repositories.svg`, its Japanese version and the alt text do not yet. Add it there, as a repository that runs kirimasim to compare it with other simulators.
+
 ## Order
 
 D1, then D3, then D2. D4 and D5 may start at any time. The maintainer may choose another order.
