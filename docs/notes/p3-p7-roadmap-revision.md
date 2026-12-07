@@ -24,6 +24,8 @@ A plan for embedding (`lib-create`), the part of P6 that compiles a part of a de
 
 The maintainer judged P6 complete on 2026-12-06 with its timing plan, released as 0.6.0. Its parallel execution and embedding parts move to P7, with the P8 preparation items 6a and 6b and what the P9 and P11 plans ask of P6 (a barrier before a pause in parallel execution, and snapshots only after it). [P6 timing plan](p6-timing-plan.md)
 
+On 2026-12-07 the maintainer returned the embedding part to P6, with the P8 preparation items 6a and 6b: it was written for P6, and its five milestones met their exits and were released in 0.6.1, a patch release of 0.6. P7 keeps UVM and testbench performance, the final tuning of RTL speed, and parallel execution with what the P9 and P11 plans ask of it. [P6 embedding plan](p6-embedding-plan.md)
+
 The embedding plan, the first of those parts to finish, met the exits of its five milestones by 2026-12-07 and was released as 0.6.1, a patch release of 0.6, as it was written for P6. [Embedding plan](p6-embedding-plan.md)
 
 The maintainer judged P4 complete on 2026-12-01, at `d7700a67`. [Exit record](p4-exit.md)

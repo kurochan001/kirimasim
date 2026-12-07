@@ -11,7 +11,7 @@ driver forms.
 
 **Revision (2026-11-26):** P3–P7 roadmap update; DPI library export moves to P6 ([roadmap revision](../notes/p3-p7-roadmap-revision.md)).
 
-Priority: P7 (moved from P6 on 2026-12-06, when P6 was judged complete). Status: **approved (2026-12-06)**, as proposal A of [P6 embedding M0](../notes/p6-embedding-m0.md), which gives the evidence behind it. Sections 2 and 3 amended, and M13 added to section 6, on 2026-12-07 ([M2 proposal](../notes/p6-embedding-m2-proposal.md) proposals 2 and 3); section 2 and rule 6 amended, and M14 added to section 6, the same day ([M3 proposal](../notes/p6-embedding-m3-proposal.md) proposal 2). Implemented in part: M1 of the [embedding plan](../notes/p6-embedding-plan.md) implements sections 1, 2, 4 and 5, and M2 section 3; the tests of section 7 come with M2 and M3.
+Priority: P6 (moved to P7 on 2026-12-06, when P6 was judged complete, and returned to P6 on 2026-12-07; complete in 0.6.1). Status: **approved (2026-12-06)**, as proposal A of [P6 embedding M0](../notes/p6-embedding-m0.md), which gives the evidence behind it. Sections 2 and 3 amended, and M13 added to section 6, on 2026-12-07 ([M2 proposal](../notes/p6-embedding-m2-proposal.md) proposals 2 and 3); section 2 and rule 6 amended, and M14 added to section 6, the same day ([M3 proposal](../notes/p6-embedding-m3-proposal.md) proposal 2). Implemented in part: M1 of the [embedding plan](../notes/p6-embedding-plan.md) implements sections 1, 2, 4 and 5, and M2 section 3; the tests of section 7 come with M2 and M3.
 
 In this document, H is the host simulator, W an instance of the wrapper, M the model that W owns, and t H's present time.
 
@@ -20,7 +20,7 @@ In this document, H is the host simulator, W an instance of the wrapper, M the m
 - `kirimasim lib-create` compiles one top module and its hierarchy into a library: a wrapper module, a header and two libraries (CLI.md 1).
 - The library holds the kernel, the VM, the SIR loader and verifier, the verified design of the top, and, with `--tier=native`, its generated bodies. It is a direct run of the same SIR on the same kernel: the wrapper and the C entries move values and calls across the boundary and decide nothing that a direct run does not (CLAUDE.md, "Decide meaning in one place").
 - It holds no introspection model (P8 preparation 6a, approved on 2026-12-06).
-- The name `<dir>/<name>.kdb` is reserved for the saved database of P8 preparation 6b. `lib-create` writes nothing there in P7, and no other product takes that name; P8 sets its contents ([M4 proposal](../notes/p6-embedding-m4-proposal.md) proposal 6, approved on 2026-12-07).
+- The name `<dir>/<name>.kdb` is reserved for the saved database of P8 preparation 6b. `lib-create` writes nothing there before P8, and no other product takes that name; P8 sets its contents ([M4 proposal](../notes/p6-embedding-m4-proposal.md) proposal 6, approved on 2026-12-07).
 - It keeps `lib-create`'s waveform options and the version of kirimasim that made it, for the dumps of its instances (WAVEFORM.md 8).
 - It holds no constraint solver: `randomize()` beyond the VM's own bound fails at run time, as in a build with `-DKIRIMASIM_WITH_Z3=OFF` ([M1 proposal](../notes/p6-embedding-m1-proposal.md) proposal 3, approved on 2026-12-06).
 

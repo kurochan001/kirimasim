@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="680" height="687" viewBox="0 0 680 687" role="img" aria-labelledby="title desc" xml:lang="ja">
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="458" viewBox="0 0 680 458" role="img" aria-labelledby="title desc" xml:lang="ja">
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · 開発の進捗</title>
-  <desc id="desc">P0〜P6 は完了。P6 は 2026-12-06 に 0.6.0 で公開。P7 は進行中。その埋め込みの計画（lib-create）は、2026-12-07 までに M0〜M4 の 5 つのマイルストーンすべてが終了条件を満たし、CI が Linux と macOS で組み合わせ試験を動かす。0.6.1 で公開。並列実行の計画は 2026-12-07 に承認し、P15 M2 の後に始める。UVM の作業負荷を 2026-12-07 に初めて動かし、保守者への問いが 2 つある。RTL の速度の最終調整は予定。P8 は提案中。</desc>
+  <desc id="desc">P0〜P6 は完了。P6 は 2026-12-06 に 0.6.0 で公開。2026-12-07 に P7 から P6 に戻した埋め込みの計画（lib-create）は、M0〜M4 の 5 つのマイルストーンすべてが終了条件を満たし、0.6.1 で公開。P7 は進行中。UVM の作業負荷を 2026-12-07 に初めて動かし、保守者への問いが 2 つある。並列実行の計画は 2026-12-07 に承認し、P15 M2 の後に始める。RTL の速度の最終調整は予定。P8 は提案中。</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -12,7 +12,7 @@
     .name, .phase { font-size: 17px; font-weight: 600; }
     .active { fill: #006052; }
   </style>
-  <rect x="1" y="1" width="678" height="685" rx="12" fill="#fcfdfb" stroke="#cdd8d9"/>
+  <rect x="1" y="1" width="678" height="456" rx="12" fill="#fcfdfb" stroke="#cdd8d9"/>
   <path d="M25 25v22" stroke="#007d69" stroke-width="4"/>
   <text x="38" y="47" class="title">開発の進捗</text>
   <text x="655" y="44" class="date" text-anchor="end">2026-12-07</text>
@@ -28,45 +28,22 @@
   <circle cx="470" cy="93" r="5.5" fill="none" stroke="#64757d" stroke-width="1.7"/>
   <text x="484" y="99" class="phase">P8</text>
   <text x="644" y="99" class="status" text-anchor="end">提案</text>
-  <text x="25" y="150" class="name">P7 埋め込みの計画（lib-create）：0.6.1 で公開</text>
-  <text x="655" y="150" class="section active" text-anchor="end">5 のうち 5</text>
-  <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#dce9e5"/>
-  <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#007461"/>
-  <text x="25" y="190" class="status">5 つとも終了条件を満たした。下の P7 のほかの部分は数に含めない</text>
-  <text x="25" y="230" class="section">埋め込みのマイルストーン</text>
-  <path d="M24 243h632" stroke="#bdccce"/>
-  <text x="26" y="269" class="id">M0</text>
-  <text x="95" y="269" class="name">根拠と仕様</text>
-  <text x="654" y="269" class="status active" text-anchor="end">LIB_EXPORT_SPEC を 2026-12-06 に承認</text>
-  <path d="M24 279h632" stroke="#dce4e4"/>
-  <text x="26" y="303" class="id">M1</text>
-  <text x="95" y="303" class="name">単独で動くライブラリ</text>
-  <text x="654" y="303" class="status active" text-anchor="end">Linux と macOS の CI で終了条件を満たした</text>
-  <path d="M24 313h632" stroke="#dce4e4"/>
-  <text x="26" y="337" class="id">M2</text>
-  <text x="95" y="337" class="name">lib-create とラッパー</text>
-  <text x="654" y="337" class="status active" text-anchor="end">Linux と macOS の CI で終了条件を満たした</text>
-  <path d="M24 347h632" stroke="#dce4e4"/>
-  <text x="26" y="371" class="id">M3</text>
-  <text x="95" y="371" class="name">ほかの主シミュレータ</text>
-  <text x="654" y="371" class="status active" text-anchor="end">終了条件を満たし、CI が macOS で動かす</text>
-  <path d="M24 381h632" stroke="#dce4e4"/>
-  <text x="26" y="405" class="id">M4</text>
-  <text x="95" y="405" class="name">波形と記録</text>
-  <text x="654" y="405" class="status active" text-anchor="end">終了条件を満たし、Ibex を記録</text>
-  <path d="M24 415h632" stroke="#dce4e4"/>
-  <text x="25" y="469" class="section">P7 のほかの部分</text>
-  <path d="M24 482h632" stroke="#bdccce"/>
-  <text x="26" y="508" class="name">並列実行</text>
-  <text x="654" y="508" class="status" text-anchor="end">計画を 2026-12-07 に承認、P15 M2 の後に開始</text>
-  <path d="M24 518h632" stroke="#dce4e4"/>
-  <text x="26" y="542" class="name">UVM とテストベンチの高速化</text>
-  <text x="654" y="542" class="status" text-anchor="end">2026-12-07 に初めて実行、問いが 2 つ</text>
-  <path d="M24 552h632" stroke="#dce4e4"/>
-  <text x="26" y="576" class="name">RTL の速度の最終調整</text>
-  <text x="654" y="576" class="status" text-anchor="end">予定、P15 M4 の後</text>
-  <path d="M24 586h632" stroke="#dce4e4"/>
-  <rect x="24" y="602" width="632" height="60" rx="6" fill="#e5f4ef"/>
-  <text x="37" y="627" class="name active">次：UVM についての保守者への 2 つの問い</text>
-  <text x="37" y="649" class="status">2 つの AVIP の UVM ライブラリと、randomize() with の中の req.x の読み方</text>
+  <text x="25" y="150" class="name">P6 埋め込みの計画（lib-create）：0.6.1 で完了</text>
+  <text x="655" y="150" class="section" text-anchor="end">5 のうち 5</text>
+  <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#385866"/>
+  <text x="25" y="190" class="status">5 つとも終了条件を満たした。2026-12-07 に P7 から P6 に戻した</text>
+  <text x="25" y="240" class="section">P7 の部分</text>
+  <path d="M24 253h632" stroke="#bdccce"/>
+  <text x="26" y="279" class="name">UVM とテストベンチの高速化</text>
+  <text x="654" y="279" class="status active" text-anchor="end">2026-12-07 に初めて実行、問いが 2 つ</text>
+  <path d="M24 289h632" stroke="#dce4e4"/>
+  <text x="26" y="313" class="name">並列実行</text>
+  <text x="654" y="313" class="status" text-anchor="end">計画を 2026-12-07 に承認、P15 M2 の後に開始</text>
+  <path d="M24 323h632" stroke="#dce4e4"/>
+  <text x="26" y="347" class="name">RTL の速度の最終調整</text>
+  <text x="654" y="347" class="status" text-anchor="end">予定、P15 M4 の後</text>
+  <path d="M24 357h632" stroke="#dce4e4"/>
+  <rect x="24" y="373" width="632" height="60" rx="6" fill="#e5f4ef"/>
+  <text x="37" y="398" class="name active">次：UVM についての保守者への 2 つの問い</text>
+  <text x="37" y="420" class="status">2 つの AVIP の UVM ライブラリと、randomize() with の中の req.x の読み方</text>
 </svg>

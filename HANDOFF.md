@@ -26,6 +26,8 @@ When this file and a rule differ, the rule holds: [CLAUDE.md](CLAUDE.md), [AI_PO
 
 **2026-12-07 (0.6.1):** the maintainer judged the embedding plan complete, its five milestones M0 to M4 having met their exits, and released it as 0.6.1, a patch release of 0.6, as it was written for P6. The other parts of P7 are unchanged.
 
+**2026-12-07 (embedding back in P6):** the maintainer returned the embedding plan, with the P8 preparation items 6a and 6b, to P6, as it was written for P6 and released in 0.6.1 ([roadmap](docs/notes/p3-p7-roadmap-revision.md)). P7 is now UVM and testbench performance, parallel execution and the final tuning of RTL speed; its next step is the maintainer's two UVM questions ([note](docs/notes/p7-uvm-workloads.md)).
+
 ## 1. What changed on 2026-11-29
 
 Thirteen commits, `a8b9205d` to `4c1f6610`. All are documents; no file under `src/`, `tests/` or `tools/` changed.

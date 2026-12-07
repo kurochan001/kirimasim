@@ -657,7 +657,7 @@ P1 完了時点では `--max-scc-iter` は予約されていました。P3 で�
 | P4（0.4.0 で完了） | 待機をまたぐ VM・native の呼び出し、組み合わせ回路の中間値の可観測性、島の融合評価。[完了時の記録](notes/p4-exit.ja.md) |
 | P5（0.5.0 で完了） | UVM、DPI-C、制約付きランダム化、並行アサーションとサンプル値の関数、クロッキングブロック、仮想インタフェース、機能カバレッジ、cocotb が使う VPI。[終了の記録](notes/p5-exit.ja.md) |
 | P6（0.6.0 で完了） | `trireg` ネット、`alias`、ビットごとにつなぐ `inout` の接続、ネットに宣言した遅延、パルスの制御を含むあらゆる形のモジュールパス、負の制限を含む 12 種のタイミングチェック、モジュールパスとタイミングチェックの VPI、`$sdf_annotate`。[計画](notes/p6-timing-plan.ja.md)・[受け入れの記録](notes/p6-acceptance-execution.ja.md) |
-| P7 の埋め込み（0.6.1 で完了） | `kirimasim lib-create`：設計の DPI-C のライブラリと、SystemVerilog のホストがトップの代わりにコンパイルするラッパーのモジュール。kirimasim と Verilator 5.054 がホストとして動かし、インスタンスごとに波形のファイルを書く。[埋め込みの計画](notes/p6-embedding-plan.ja.md) |
+| P6 の埋め込み（0.6.1 で完了） | `kirimasim lib-create`：設計の DPI-C のライブラリと、SystemVerilog のホストがトップの代わりにコンパイルするラッパーのモジュール。kirimasim と Verilator 5.054 がホストとして動かし、インスタンスごとに波形のファイルを書く。[埋め込みの計画](notes/p6-embedding-plan.ja.md) |
 | 閉じた完了一覧と P5 を超える後続段階の予定 | [P5 終了の記録](notes/p5-exit.ja.md#left-for-later)が後回しにした形と `let` |
 | 棚卸しする拡張・外部インターフェース | 暗号化IP、古いPLI、ライブラリ対応表、ツール固有の拡張。独自のプローブと互換方針を確認してから対応を判定する |
 | 現在の言語の対象外 | VHDL・言語混在・アナログ・混在信号 |

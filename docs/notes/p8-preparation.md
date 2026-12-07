@@ -74,7 +74,7 @@ cocotb (BSD licence; 2.0.1 was released on 2025-11-15, the version is checked ag
 
 ## P6
 
-On 2026-12-06 the maintainer judged P6 complete; 6a and 6b move to P7 with the embedding part.
+On 2026-12-06 the maintainer judged P6 complete; 6a and 6b moved to P7 with the embedding part, and returned to P6 with it on 2026-12-07. LIB_EXPORT_SPEC 1 settles both: the library holds no introspection model (6a), and `<dir>/<name>.kdb` is reserved for 6b's database (embedding M4).
 
 ### 6a. Whether `lib-create` exposes the introspection model
 

@@ -4,7 +4,7 @@
 
 Date: 2026-12-06. Base `1b868054`. Status: **approved on 2026-12-06** ([approvals](#approvals-this-plan-needs)): the plan (item 1), and items 2, 3 (for 6a) and 5 as recommended. Item 4 was approved with [M0](p6-embedding-m0.md) on the same day, and 6b comes back with M4. Written after every milestone of the [timing plan](p6-timing-plan.md) had its steps done, for the part of P6 that has no plan yet ([P6 plan: parallel execution, "The rest of P6"](p6-parallel-execution-plan.md#the-rest-of-p6)). Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note. The amendments it needs are listed in "Approvals this plan needs", and are made only after a person approves them.
 
-**Moved to P7 (2026-12-06).** The maintainer judged P6 complete with its timing plan, and this part moved to P7. The note keeps its name and its wording of P6.
+**Moved to P7 (2026-12-06) and back to P6 (2026-12-07).** The maintainer judged P6 complete with its timing plan, and this part moved to P7; it returned to P6 on 2026-12-07, as it was written for P6, and it is complete in 0.6.1.
 
 **Released in 0.6.1 (2026-12-07).** Its five milestones met their exits by 2026-12-07, and the maintainer released the plan as 0.6.1, a patch release of 0.6, as it was written for P6.
 

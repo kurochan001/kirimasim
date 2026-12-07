@@ -4,7 +4,7 @@
 
 Date: 2026-12-06. Base `03e6ddc1`. Status: **approved on 2026-12-06**, all four items as recommended. M1 of the [embedding plan](p6-embedding-plan.md) makes a library that runs on its own, by the approved [LIB_EXPORT_SPEC](../spec/LIB_EXPORT_SPEC.md) and RUNTIME_ABI 7 ([M0](p6-embedding-m0.md)). Implementing it needs a new library, a change to how the kernel runs a time slot of an embedded model, and choices of how the library is built. This note proposes them. They were approved, and went into CLAUDE.md, SCHEDULER_SPEC and LIB_EXPORT_SPEC the same day.
 
-**Moved to P7 (2026-12-06).** The maintainer judged P6 complete with its timing plan, and this part moved to P7. The note keeps its name and its wording of P6.
+**Moved to P7 (2026-12-06) and back to P6 (2026-12-07).** The maintainer judged P6 complete with its timing plan, and this part moved to P7; it returned to P6 on 2026-12-07, as it was written for P6, and it is complete in 0.6.1.
 
 ## What the code shows
 

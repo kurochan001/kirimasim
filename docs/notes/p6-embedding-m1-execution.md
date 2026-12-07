@@ -2,7 +2,7 @@
 
 [日本語](p6-embedding-m1-execution.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-06. This note records the implementation of the [approved M1 proposal](p6-embedding-m1-proposal.md) of the [embedding plan](p6-embedding-plan.md), step by step (proposal 4). Embedding moved from P6 to P7 the same day, when the maintainer judged P6 complete; the notes keep their P6 names. Step 1 is split in two, both done: 1a, the core, and 1b, the names of rule 8, which needed a design of its own ("Step 1b"). Step 2 is done in four parts: 2a to 2c with `--tier=vm`, and 2d, the native tier inside a library; step 3, the exit test, runs on both tiers.
+Date: 2026-12-06. This note records the implementation of the [approved M1 proposal](p6-embedding-m1-proposal.md) of the [embedding plan](p6-embedding-plan.md), step by step (proposal 4). Embedding moved from P6 to P7 the same day, when the maintainer judged P6 complete, and returned to P6 on 2026-12-07. Step 1 is split in two, both done: 1a, the core, and 1b, the names of rule 8, which needed a design of its own ("Step 1b"). Step 2 is done in four parts: 2a to 2c with `--tier=vm`, and 2d, the native tier inside a library; step 3, the exit test, runs on both tiers.
 
 ## What runs
 
