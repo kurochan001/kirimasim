@@ -22,6 +22,7 @@ Written on 2026-12-07 at commit `511d3692`. The repositories of the kirimasim se
 | [lsi-verification-handbook](https://github.com/kurochan001/lsi-verification-handbook) | The latest `main`, or a commit given to the workflow | None | The workflow input; empty means the latest `main` | Its `.github/workflows/kirimasim.yml` |
 | [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) | The latest `main`, through its kirimasim adapter (its M1) | None | Follows `main` | The table of simulators in its README |
 | [kirimasim-fmi](https://github.com/kurochan001/kirimasim-fmi) | None: it does not run kirimasim | None | None | Its README |
+| [kirimasim-bench](https://github.com/kurochan001/kirimasim-bench) | None yet: made on 2026-12-07, it has no results | The other simulators it compares, pinned in its lock file | Each session records the version or commit it ran | Its `results/` folder, once it has one |
 
 [kirimaspice](https://github.com/kurochan001/kirimaspice) does not depend on kirimasim. It has made no release yet, so the row of kirimasim-ams names it by commit.
 

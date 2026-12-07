@@ -57,6 +57,7 @@ their own repositories. Two projects build on it: kirimasim-regress runs
 verification plans on it, and kirimasim-ams joins it to kirimaspice, the sister
 SPICE simulator, for mixed-signal simulation. kirimasim-fmi, an FMI 3
 co-simulation master, is to run the FMUs that kirimasim-ams is planned to make.
+kirimasim-bench compares kirimasim with other simulators.
 [Revisions run together](docs/COMPATIBILITY.md) lists the revisions of these
 repositories that have been run with each other.
 
@@ -72,6 +73,7 @@ repositories that have been run with each other.
 | [kirimasim-ams](https://github.com/kurochan001/kirimasim-ams) | A VPI bridge for mixed-signal simulation between a digital simulator and a kirimaspice transient session. A SystemVerilog signal drives each D/A input, and a variable receives each A/D result | kirimasim loads it with `--vpi`, and it is built with kirimasim's VPI headers. The same plugin runs in Icarus Verilog 13.0 |
 | [kirimaspice](https://github.com/kurochan001/kirimaspice) | The sister project: an open-source SPICE circuit simulator | kirimasim-ams calls its C API |
 | [kirimasim-fmi](https://github.com/kurochan001/kirimasim-fmi) | An FMI 3 co-simulation master in Python: it steps FMI 3 Co-Simulation FMUs together, with early return and rollback for events. At its M0 it drives only a mock backend | Not directly: it is to run the FMUs that kirimasim-ams is planned to make (kirimasim-ams M14–M16), with FMUs made by other tools |
+| [kirimasim-bench](https://github.com/kurochan001/kirimasim-bench) | Speed comparisons of open-source SystemVerilog simulators on the same designs by one written method, with dated results. Made on 2026-12-07; at the planning stage | It runs kirimasim as one of the simulators it compares. The comparisons with other simulators in [BENCHMARKS.md](docs/BENCHMARKS.md) are to move there once it has results |
 
 ## Phases
 

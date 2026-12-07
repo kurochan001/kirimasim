@@ -22,6 +22,7 @@
 | [lsi-verification-handbook](https://github.com/kurochan001/lsi-verification-handbook) | 最新の `main`、またはワークフローに渡したコミット | なし | ワークフローの入力。空なら最新の `main` | `.github/workflows/kirimasim.yml` |
 | [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) | kirimasim アダプタ（その M1）を通して最新の `main` | なし | `main` に追従 | README のシミュレータの表 |
 | [kirimasim-fmi](https://github.com/kurochan001/kirimasim-fmi) | なし。kirimasim は動かさない | なし | なし | README |
+| [kirimasim-bench](https://github.com/kurochan001/kirimasim-bench) | まだなし。2026-12-07 に作成し、結果はまだない | 比べるほかのシミュレータ。ロックファイルで固定 | 計測ごとに動かした版またはコミットを記録 | できたら、その `results/` フォルダ |
 
 [kirimaspice](https://github.com/kurochan001/kirimaspice) は kirimasim に依存しません。まだリリースが無いので、kirimasim-ams の行ではコミットで示しています。
 
