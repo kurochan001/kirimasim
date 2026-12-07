@@ -127,7 +127,8 @@ The cost of a call is measured on the counter. At each time the host makes 1, 2 
 The maintainer's Linux machine made the Linux part on 2026-12-07: Ubuntu 24.04 on WSL2, an AMD Ryzen 9 7950X (32 logical CPUs), kirimasim built with Clang 23.1.6. The records are [embed-m1-linux.json](../measurements/2026-12-07/embed-m1-linux.json) and the four runs of `tools/bench.py` in [m1-linux-fixed12](../measurements/2026-12-07/m1-linux-fixed12/).
 
 - **The libraries** are 5.2 MB shared and 7.6 MB static. `km_<name>_create` takes 80 to 95 µs, and `lib-create` 0.41 to 0.58 s. The outputs that the host sums are those of macOS.
-- **A call cost about 83 µs**, the same with 1, 2 or 4 calls at one time and on both tiers. `strace` and `gdb` there found the cause: `vm::Model`'s `enter` and `settle` read the calling thread's stack range from the system on every call, and glibc builds the main thread's range from `/proc/self/maps` each time. `c8f94d47` keeps the range while the same thread calls with its frame inside it. The cost after that change is not measured yet.
+- **A call cost about 83 µs**, the same with 1, 2 or 4 calls at one time and on both tiers. `strace` and `gdb` there found the cause: `vm::Model`'s `enter` and `settle` read the calling thread's stack range from the system on every call, and glibc builds the main thread's range from `/proc/self/maps` each time. `c8f94d47` keeps the range while the same thread calls with its frame inside it. After it, measured at `e603a8f1` ([embed-m1-linux-after.json](../measurements/2026-12-07/embed-m1-linux-after.json)), a call costs 266, 179 and 137 ns on the VM and 215, 153 and 122 ns native, for 1, 2 and 4 calls at one time: 1.2 to 1.6 times the Mac's, with the same outputs. `km_<name>_create` stays at 87 to 94 µs, against 27 to 39 µs on macOS; what makes up the difference is not confirmed.
+- **GCC.** CI's GCC 13 job found inline variables left global in `lib<name>.a`, which GCC makes `STB_GNU_UNIQUE`; `a8a74185` compiles the archives without them. CI's `cli/lib_create` passed with GCC 13 in run 47716352531, and GCC 15.2.0 on this machine passes `cli/lib_create`, `embed/exit` and `embed/names`, with the five entries of `libcounter.a` its only global symbols.
 - **The fixed 25, before and after M1.** M1 built the archives position-independent and split the time slot (`runSlot`), which both change a direct run's code. `tools/bench.py` ran the 12 designs of `bench/` on the default tier, four times in turn: `71c51074` (before), `91eec165` (after), before, after. The load stayed between 0.6 and 1.2 of 32 CPUs.
   - After against before, the geometric mean is 1.007, from 0.990 to 1.032.
   - Seven designs are slower in both runs after than in both runs before, by 0.2 to 3.2%. gate_udp (+2.0%), mem_rw (+2.6%) and proc_wait (+1.8%) moved more than the spread of their own runs.
@@ -137,7 +138,6 @@ The maintainer's Linux machine made the Linux part on 2026-12-07: Ubuntu 24.04 o
 ## Not confirmed
 
 - The cost of the split and of the position-independent archives on the 13 designs of the fixed 25 that step 4 did not run, and on the native tier.
-- The cost of a call on Linux after `c8f94d47`.
-- `lib<name>.a` on Linux with GCC: CI's GCC 13 job found inline variables left global, which GCC makes `STB_GNU_UNIQUE`; `a8a74185` compiles the archives without them, and CI's `cli/lib_create` checks it.
+- What makes `km_<name>_create` take about 90 µs on Linux, against 27 to 39 µs on macOS.
 - The generated modules as objects in the libraries on Linux, and with gcc's sanitizers: the tests check them in CI, which had not run on step 2d when this was written.
 - An installed kirimasim: `lib-create` reads the archives from kirimasim's build tree, and the project has no install rules yet.
