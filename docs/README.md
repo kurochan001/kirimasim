@@ -23,6 +23,7 @@ Use the question to choose the source of information:
 | What did a particular run establish? | [Validation](VALIDATION.md), [recorded counts](VALIDATION_COUNTS.md) | Revision, date, population and reference version |
 | How large is the project? | [Project size](PROJECT_SIZE.md) | Counts at the 0.3.0 tag and how to reproduce them |
 | Has a proposal been implemented? | [Notes](notes/) and the linked support inventory | Distinguish proposed, approved and implemented states |
+| Which revisions of the related repositories go together? | [Revisions run together](COMPATIBILITY.md) | The commit or tag each repository last ran with |
 
 ## Start using kirimasim
 

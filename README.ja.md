@@ -50,6 +50,7 @@ kirimasim は、次の公開リポジトリと組み合わせて使います。�
 kirimasim の上に作られたプロジェクトが 2 つあります。kirimasim-regress は kirimasim で検証計画を実行します。
 kirimasim-ams は、kirimasim と姉妹プロジェクトの SPICE シミュレータ kirimaspice をつないで、デジタル・アナログ混在のシミュレーションをします。
 FMI 3 の連成シミュレーションのマスター kirimasim-fmi は、kirimasim-ams が作る予定の FMU を実行する予定です。
+これらのリポジトリを互いにどの版で動かしたかは、[一緒に動かした版](docs/COMPATIBILITY.ja.md)にあります。
 
 ![kirimasim は、上流の slang のフォーク kurochan001/slang を固定したタグでフロントエンドに使います。kirimasim は kirimasim-tests と kirimasim-uvm-tests のテストと、lsi-verification-handbook の例を実行します。kirimasim-regress は kirimasim で検証計画を実行します。kirimasim は kirimasim-ams を --vpi で読み込み、kirimasim-ams は kirimaspice の C API を呼びます。kirimasim-fmi は、kirimasim-ams が作る予定の FMU を実行する予定です。](docs/diagrams/related-repositories.ja.svg)
 
