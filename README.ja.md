@@ -55,7 +55,7 @@ FMI 3 の連成シミュレーションのマスター kirimasim-fmi は、kirim
 kirimasim-bench は kirimasim をほかのシミュレータと比べます。
 これらのリポジトリを互いにどの版で動かしたかは、[一緒に動かした版](docs/COMPATIBILITY.ja.md)にあります。
 
-![kirimasim は、上流の slang のフォーク kurochan001/slang を固定したタグでフロントエンドに使います。kirimasim は kirimasim-tests と kirimasim-uvm-tests のテストと、lsi-verification-handbook の例を実行します。kirimasim-regress は kirimasim で検証計画を実行します。kirimasim は kirimasim-ams を --vpi で読み込み、kirimasim-ams は kirimaspice の C API を呼びます。kirimasim-fmi は、kirimasim-ams が作る予定の FMU を実行する予定です。](docs/diagrams/related-repositories.ja.svg)
+![kirimasim は、上流の slang のフォーク kurochan001/slang を固定したタグでフロントエンドに使います。kirimasim は kirimasim-tests と kirimasim-uvm-tests のテストと、lsi-verification-handbook の例を実行します。kirimasim-regress は kirimasim で検証計画を実行し、kirimasim-bench は kirimasim を動かしてほかのシミュレータと比べます。kirimasim は kirimasim-ams を --vpi で読み込み、kirimasim-ams は kirimaspice の C API を呼びます。kirimasim-fmi は、kirimasim-ams が作る予定の FMU を実行する予定です。](docs/diagrams/related-repositories.ja.svg)
 
 | リポジトリ | 内容 | kirimasim との関係 |
 | --- | --- | --- |
