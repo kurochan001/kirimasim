@@ -2,7 +2,7 @@
 
 [日本語](randomize-handle-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-07. Base `8ad9ec92`. Status: **proposed, not approved**: the maintainer chose reading (b) on 2026-12-07 (question 2 of [the UVM workloads](p7-uvm-workloads.md)), and this note gives the rule, its first slice and the change of RANDOMIZE_SPEC. The specifications change only after the maintainer approves the words below.
+Date: 2026-12-07. Base `8ad9ec92`. Status: **approved on 2026-12-08**, all three items as recommended; RANDOMIZE_SPEC carries the words below. The maintainer chose reading (b) on 2026-12-07 (question 2 of [the UVM workloads](p7-uvm-workloads.md)), and this note gives the rule, its first slice and the change of RANDOMIZE_SPEC.
 
 ## What the code shows
 
