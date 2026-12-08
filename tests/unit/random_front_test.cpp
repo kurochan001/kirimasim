@@ -295,6 +295,106 @@ endmodule
     EXPECT_EQ(disjunctions, 2U);
 }
 
+TEST(RandomFront, InlineHandleNamesCompareTheImmediateBaseAfterPreRandomize) {
+    auto compiled = compile(R"(
+class item;
+  rand bit [3:0] a;
+  int plain;
+  item moved;
+  function void pre_randomize(); moved = this; endfunction
+endclass
+module top;
+  item o, other;
+  initial begin
+    o = new;
+    other = new;
+    o.moved = other;
+    void'(o.randomize() with {
+      o.a == 4'd9;
+      o.moved.a == 4'd9;
+      o.plain == 1;
+    });
+  end
+endmodule
+)");
+    ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
+    const auto& d = compiled.design();
+    const auto c = classNamed(d, "item");
+    const s::ClassFieldId a{s::ClassId{c}, fieldNamed(d, c, "a")};
+    const s::ClassFieldId plain{s::ClassId{c}, fieldNamed(d, c, "plain")};
+    const s::Instr* randomize = nullptr;
+    std::vector<std::size_t> equalities;
+    std::size_t instruction = 0;
+    bool preRandomize = false;
+    for (const auto& p : d.processes) {
+        for (const auto& block : p.blocks) {
+            for (const auto& in : block.instrs) {
+                if (in.op == s::Op::ObjectCall) preRandomize = true;
+                if (in.op == s::Op::Eq) equalities.push_back(instruction);
+                if (in.op == s::Op::Randomize) randomize = &in;
+                ++instruction;
+            }
+        }
+    }
+    ASSERT_NE(randomize, nullptr);
+    ASSERT_EQ(equalities.size(), 2U);
+    EXPECT_TRUE(preRandomize);
+    EXPECT_LT(equalities[0], equalities[1]);
+    const auto randomizeInstruction = std::find_if(
+        d.processes.begin(), d.processes.end(), [&](const s::Process& p) {
+            return std::any_of(p.blocks.begin(), p.blocks.end(), [&](const s::BasicBlock& block) {
+                return std::any_of(block.instrs.begin(), block.instrs.end(),
+                                   [](const s::Instr& in) { return in.op == s::Op::Randomize; });
+            });
+        });
+    ASSERT_NE(randomizeInstruction, d.processes.end());
+    std::size_t randomizeIndex = 0;
+    for (const auto& p : d.processes) {
+        for (const auto& block : p.blocks) {
+            for (const auto& in : block.instrs) {
+                if (&p == &*randomizeInstruction && in.op == s::Op::Randomize)
+                    EXPECT_LT(equalities[1], randomizeIndex);
+                ++randomizeIndex;
+            }
+        }
+    }
+
+    const auto& set = d.constraintSets[randomize->operands[0].id];
+    ASSERT_EQ(set.blocks.size(), 1U);
+    ASSERT_EQ(set.blocks[0].items.size(), 3U);
+    const auto conditional = [&](std::size_t item) -> const s::ConstraintExpr* {
+        const auto& comparison = row(d, set.blocks[0].items[item].expr);
+        EXPECT_EQ(comparison.op, CO::Eq);
+        if (comparison.operands.empty()) return nullptr;
+        const auto* value = &row(d, comparison.operands[0]);
+        EXPECT_EQ(value->op, CO::Conditional);
+        return value;
+    };
+    const auto* first = conditional(0);
+    const auto* moved = conditional(1);
+    const auto* field = conditional(2);
+    ASSERT_NE(first, nullptr);
+    ASSERT_NE(moved, nullptr);
+    ASSERT_NE(field, nullptr);
+    ASSERT_EQ(first->operands.size(), 3U);
+    ASSERT_EQ(moved->operands.size(), 3U);
+    ASSERT_EQ(field->operands.size(), 3U);
+    EXPECT_EQ(row(d, first->operands[0]).kind, Kind::Argument);
+    EXPECT_EQ(row(d, first->operands[0]).type, s::u2(1));
+    EXPECT_EQ(row(d, moved->operands[0]).kind, Kind::Argument);
+    EXPECT_EQ(row(d, moved->operands[0]).type, s::u2(1));
+    EXPECT_EQ(row(d, field->operands[0]).kind, Kind::Argument);
+    EXPECT_EQ(row(d, field->operands[0]).type, s::u2(1));
+    // The two source occurrences of o share one flag; o.moved is a distinct
+    // immediate base handle and is the one pre_randomize changes.
+    EXPECT_EQ(row(d, first->operands[0]).index, row(d, field->operands[0]).index);
+    EXPECT_NE(row(d, first->operands[0]).index, row(d, moved->operands[0]).index);
+    EXPECT_TRUE(reads(d, set.blocks[0].items[0].expr, Kind::Random, {a}));
+    EXPECT_TRUE(reads(d, set.blocks[0].items[1].expr, Kind::Random, {a}));
+    EXPECT_TRUE(reads(d, set.blocks[0].items[2].expr, Kind::Field, {plain}));
+    EXPECT_TRUE(reads(d, set.blocks[0].items[0].expr, Kind::Argument, {}));
+}
+
 TEST(RandomFront, OutOfSliceConstructsAreReportedOnlyWhereRandomizationIsReached) {
     auto unused = compile(R"(
 class never;

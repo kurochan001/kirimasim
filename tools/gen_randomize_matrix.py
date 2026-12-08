@@ -277,7 +277,8 @@ def main():
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args()
     wanted = files()
-    present = {p.name for p in OUT.glob(PREFIX + "*")} if OUT.exists() else set()
+    present = {p.name for p in OUT.glob(PREFIX + "*")
+               if not p.name.startswith("randomize_receiver_")} if OUT.exists() else set()
     stale = []
     for name, text in wanted.items():
         path = OUT / name

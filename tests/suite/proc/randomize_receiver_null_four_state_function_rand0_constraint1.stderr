@@ -1,0 +1,1 @@
+randomize_receiver_null_four_state_function_rand0_constraint1.sv:29: error: a constraint reads through a null class handle or an invalid index [$unit @ 0ns]

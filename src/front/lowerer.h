@@ -340,12 +340,18 @@ public:
         /// in `obj.randomize() with`, whose object is named through thisVar.
         bool implicitThis = true;
         std::vector<const ast::Symbol*> variables;  ///< Variables: std::randomize's.
+        enum class ArgumentKind : std::uint8_t { State, Handle };
         struct Argument {
             const ast::Expression* expr;
             std::vector<const ast::Expression*> checks;
+            ArgumentKind kind = ArgumentKind::State;
+            std::uint32_t index = 0;
+            std::uint32_t validIndex = sir::kNone;
         };
-        std::vector<Argument> arguments;  ///< Inline, Variables: state operands.
+        std::vector<Argument> arguments;  ///< Inline, Variables: captured operands.
         std::uint32_t argumentCount = 0;
+        /// Inline: the object bound once before pre_randomize (18.7).
+        std::optional<Val> object;
         std::vector<sir::ConstraintOrder> orders;
         slang::SourceLocation orderLocation;
         std::vector<const ast::ForeachConstraint*> loops;
@@ -353,20 +359,22 @@ public:
         std::vector<StateField> inlineStates;
         std::uint32_t softs = 0;  ///< Soft items so far, their priorities (18.5.13).
     };
-    void captureStateArguments(const ConstraintScope& scope, std::vector<sir::Operand>& operands,
-                               slang::SourceLocation sl);
+    void captureArguments(const ConstraintScope& scope, const std::optional<Val>& object,
+                          std::vector<sir::Operand>& operands, slang::SourceLocation sl);
     /// What a name in a constraint is: a field path from the randomized
     /// object (through rand handles) or the k-th variable of std::randomize.
     struct ConstraintName {
         std::vector<sir::ClassFieldId> path;
         std::optional<std::uint32_t> variable;
+        /// Inline: the argument holding `handle == object` for this path.
+        std::optional<std::uint32_t> handleArgument;
         bool random = false;
         sir::Type type;
     };
     std::optional<ConstraintName> constraintName(const ast::Expression& e,
-                                                 const ConstraintScope& scope);
+                                                 ConstraintScope& scope);
     std::optional<std::uint32_t> loopRead(const ast::Expression& e, const ConstraintScope& scope);
-    bool readsRandom(const ast::Expression& e, const ConstraintScope& scope);
+    bool readsRandom(const ast::Expression& e, ConstraintScope& scope);
     void lowerConstraintBlock(const ast::Constraint&, ConstraintScope&,
                               std::vector<sir::ConstraintItem>&);
     void lowerConstraint(const ast::Constraint& c, ConstraintScope& scope,
