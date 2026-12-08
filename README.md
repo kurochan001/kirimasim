@@ -61,7 +61,7 @@ kirimasim-bench compares kirimasim with other simulators.
 [Revisions run together](docs/COMPATIBILITY.md) lists the revisions of these
 repositories that have been run with each other.
 
-![kirimasim builds its front end from kurochan001/slang, a fork of upstream slang at a pinned tag. kirimasim runs the tests of kirimasim-tests and kirimasim-uvm-tests and the examples of lsi-verification-handbook. kirimasim-regress runs verification plans on kirimasim, and kirimasim-bench runs kirimasim to compare it with other simulators. kirimasim loads kirimasim-ams with --vpi, and kirimasim-ams calls the C API of kirimaspice. kirimasim-fmi is to run the FMUs that kirimasim-ams is planned to make.](docs/diagrams/related-repositories.svg)
+![kirimasim builds its front end from kurochan001/slang, a fork of upstream slang at a pinned tag. kirimasim runs the tests of kirimasim-tests and kirimasim-uvm-tests and the examples of lsi-verification-handbook. kirimasim-bench runs kirimasim to compare it with other simulators. kirimasim-regress runs verification plans on kirimasim. kirimasim loads kirimasim-ams with --vpi, and kirimasim-ams calls the C API of kirimaspice. kirimasim-fmi is to run the FMUs that kirimasim-ams is planned to make.](docs/diagrams/related-repositories.svg)
 
 | Repository | What it is | How it relates to kirimasim |
 | --- | --- | --- |

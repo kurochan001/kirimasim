@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 630" role="img" aria-labelledby="title description" xml:lang="ja">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 660" role="img" aria-labelledby="title description" xml:lang="ja">
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim と関連リポジトリ</title>
-  <desc id="description">kirimasim は、上流の slang のフォーク kurochan001/slang を固定したタグでフロントエンドに使います。フォークには、上流での取り込みを待つバグ修正が入っています。kirimasim は kirimasim-tests と kirimasim-uvm-tests の適合テストと、lsi-verification-handbook の RTL の例を実行します。kirimasim-regress は kirimasim で検証計画を実行し、Excel の報告書を書きます。kirimasim-bench は kirimasim を動かし、ほかのシミュレータと比べます。kirimasim-ams は kirimasim が --vpi で読み込む VPI プラグインで、SPICE 回路シミュレータ kirimaspice の C API を呼びます。kirimasim-fmi は Python で書かれた FMI 3 の連成シミュレーションのマスターで、kirimasim-ams が作る予定の FMU を実行する予定です（点線の矢印）。</desc>
+  <desc id="description">kirimasim は、上流の slang のフォーク kurochan001/slang を固定したタグでフロントエンドに使います。フォークには、上流での取り込みを待つバグ修正が入っています。kirimasim は kirimasim-tests と kirimasim-uvm-tests の適合テストと、lsi-verification-handbook の RTL の例を実行します。kirimasim-bench は kirimasim を動かし、ほかのシミュレータと比べます。kirimasim-regress は kirimasim で検証計画を実行し、Excel の報告書を書きます。kirimasim-ams は kirimasim が --vpi で読み込む VPI プラグインで、SPICE 回路シミュレータ kirimaspice の C API を呼びます。kirimasim-fmi は Python で書かれた FMI 3 の連成シミュレーションのマスターで、kirimasim-ams が作る予定の FMU を実行する予定です（点線の矢印）。</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 Z" fill="#476274"/>
@@ -28,7 +28,7 @@
     .tool { fill: #fdf3e6; stroke: #c58a2e; }
     .sister { fill: #f6edf7; stroke: #9a5ba5; }
   </style>
-  <rect x="1" y="1" width="1038" height="628" rx="18" fill="#fff" stroke="#e0e8ec"/>
+  <rect x="1" y="1" width="1038" height="658" rx="18" fill="#fff" stroke="#e0e8ec"/>
   <text x="35" y="48" class="heading">kirimasim と関連リポジトリ</text>
   <text x="35" y="78" class="note">矢印は、使う側または実行する側のリポジトリから、使われる側または実行される側を指します。</text>
 
@@ -38,14 +38,14 @@
   <path class="link" d="M 655 300 H 737"/>
   <path class="link" d="M 655 300 H 703 V 212 H 737"/>
   <path class="link" d="M 655 300 H 703 V 388 H 737"/>
-  <path class="link" d="M 520 506 V 350"/>
-  <path class="link" d="M 655 549 H 737"/>
+  <path class="link" d="M 520 536 V 350"/>
+  <path class="link" d="M 655 579 H 737"/>
   <text x="345" y="145" class="edge middle" font-size="13">フォーク元</text>
   <text x="530" y="229" class="edge">フロントエンド</text>
   <text x="345" y="290" class="edge middle">実行</text>
   <text x="679" y="290" class="edge middle">実行</text>
-  <text x="530" y="434" class="edge">--vpi で読み込む</text>
-  <text x="696" y="539" class="edge middle">C API</text>
+  <text x="510" y="448" class="edge" text-anchor="end">--vpi で読み込む</text>
+  <text x="696" y="569" class="edge middle">C API</text>
 
   <rect x="35" y="112" width="270" height="86" class="front"/>
   <text x="170" y="148" class="label">slang</text>
@@ -75,23 +75,23 @@
   <text x="873.5" y="381" class="label">lsi-verification-handbook</text>
   <text x="873.5" y="405" class="detail">動かせる RTL の例</text>
 
-  <rect x="385" y="506" width="270" height="86" class="tool"/>
-  <text x="520" y="536" class="label">kirimasim-ams</text>
-  <text x="520" y="560" class="detail">デジタル・アナログ混在の VPI ブリッジ</text>
-  <text x="520" y="580" class="detail">Icarus Verilog でも動く</text>
-  <rect x="737" y="513" width="273" height="72" class="sister"/>
-  <text x="873.5" y="542" class="label">kirimaspice</text>
-  <text x="873.5" y="566" class="detail">SPICE 回路シミュレータ</text>
-  <path class="link planned" d="M 305 549 H 385"/>
-  <text x="345" y="539" class="edge middle" style="font-size: 12px">FMU を実行</text>
-  <text x="345" y="569" class="edge middle" style="font-size: 12px">（予定）</text>
-  <rect x="35" y="506" width="270" height="86" class="tool"/>
-  <text x="170" y="536" class="label">kirimasim-fmi</text>
-  <text x="170" y="560" class="detail">FMI 3 の連成のマスター</text>
-  <text x="170" y="580" class="detail">Python、いまは M0</text>
-  <path class="link" d="M 305 406 H 352 V 334 H 385"/>
-  <text x="328" y="396" class="edge middle">実行</text>
-  <rect x="35" y="370" width="270" height="72" class="tool"/>
-  <text x="170" y="399" class="label">kirimasim-bench</text>
-  <text x="170" y="423" class="detail">ほかのシミュレータと比べる</text>
+  <rect x="385" y="536" width="270" height="86" class="tool"/>
+  <text x="520" y="566" class="label">kirimasim-ams</text>
+  <text x="520" y="590" class="detail">デジタル・アナログ混在の VPI ブリッジ</text>
+  <text x="520" y="610" class="detail">Icarus Verilog でも動く</text>
+  <rect x="737" y="543" width="273" height="72" class="sister"/>
+  <text x="873.5" y="572" class="label">kirimaspice</text>
+  <text x="873.5" y="596" class="detail">SPICE 回路シミュレータ</text>
+  <path class="link planned" d="M 305 579 H 385"/>
+  <text x="345" y="569" class="edge middle" style="font-size: 12px">FMU を実行</text>
+  <text x="345" y="599" class="edge middle" style="font-size: 12px">（予定）</text>
+  <rect x="35" y="536" width="270" height="86" class="tool"/>
+  <text x="170" y="566" class="label">kirimasim-fmi</text>
+  <text x="170" y="590" class="detail">FMI 3 の連成のマスター</text>
+  <text x="170" y="610" class="detail">Python、いまは M0</text>
+  <path class="link" d="M 737 476 H 625 V 352"/>
+  <text x="681" y="466" class="edge middle">実行</text>
+  <rect x="737" y="440" width="273" height="72" class="tests"/>
+  <text x="873.5" y="469" class="label">kirimasim-bench</text>
+  <text x="873.5" y="493" class="detail">ほかのシミュレータと比べる</text>
 </svg>

@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 630" role="img" aria-labelledby="title description" xml:lang="en">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 660" role="img" aria-labelledby="title description" xml:lang="en">
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim and related repositories</title>
-  <desc id="description">kirimasim builds its front end from kurochan001/slang, a fork of upstream slang pinned at a tag, with bug fixes waiting for upstream. kirimasim runs the conformance tests of kirimasim-tests and kirimasim-uvm-tests and the RTL examples of lsi-verification-handbook. kirimasim-regress runs verification plans on kirimasim and writes Excel reports. kirimasim-bench runs kirimasim to compare it with other simulators. kirimasim-ams is a VPI plugin that kirimasim loads with --vpi, and it calls the C API of kirimaspice, a SPICE circuit simulator. kirimasim-fmi, an FMI 3 co-simulation master in Python, is to run the FMUs that kirimasim-ams is planned to make (dotted arrow).</desc>
+  <desc id="description">kirimasim builds its front end from kurochan001/slang, a fork of upstream slang pinned at a tag, with bug fixes waiting for upstream. kirimasim runs the conformance tests of kirimasim-tests and kirimasim-uvm-tests and the RTL examples of lsi-verification-handbook. kirimasim-bench runs kirimasim to compare it with other simulators. kirimasim-regress runs verification plans on kirimasim and writes Excel reports. kirimasim-ams is a VPI plugin that kirimasim loads with --vpi, and it calls the C API of kirimaspice, a SPICE circuit simulator. kirimasim-fmi, an FMI 3 co-simulation master in Python, is to run the FMUs that kirimasim-ams is planned to make (dotted arrow).</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 Z" fill="#476274"/>
@@ -27,7 +27,7 @@
     .tool { fill: #fdf3e6; stroke: #c58a2e; }
     .sister { fill: #f6edf7; stroke: #9a5ba5; }
   </style>
-  <rect x="1" y="1" width="1038" height="628" rx="18" fill="#fff" stroke="#e0e8ec"/>
+  <rect x="1" y="1" width="1038" height="658" rx="18" fill="#fff" stroke="#e0e8ec"/>
   <text x="35" y="48" class="heading">kirimasim and related repositories</text>
   <text x="35" y="78" class="note">An arrow points from a repository to the one it uses or runs.</text>
 
@@ -37,14 +37,14 @@
   <path class="link" d="M 655 300 H 737"/>
   <path class="link" d="M 655 300 H 703 V 212 H 737"/>
   <path class="link" d="M 655 300 H 703 V 388 H 737"/>
-  <path class="link" d="M 520 506 V 350"/>
-  <path class="link" d="M 655 549 H 737"/>
+  <path class="link" d="M 520 536 V 350"/>
+  <path class="link" d="M 655 579 H 737"/>
   <text x="345" y="145" class="edge middle">fork of</text>
   <text x="530" y="229" class="edge">front end, pinned tag</text>
   <text x="345" y="290" class="edge middle">runs</text>
   <text x="679" y="290" class="edge middle">runs</text>
-  <text x="530" y="434" class="edge">loaded with --vpi</text>
-  <text x="696" y="539" class="edge middle">C API</text>
+  <text x="510" y="448" class="edge" text-anchor="end">loaded with --vpi</text>
+  <text x="696" y="569" class="edge middle">C API</text>
 
   <rect x="35" y="112" width="270" height="86" class="front"/>
   <text x="170" y="148" class="label">slang</text>
@@ -74,23 +74,23 @@
   <text x="873.5" y="381" class="label">lsi-verification-handbook</text>
   <text x="873.5" y="405" class="detail">runnable RTL examples</text>
 
-  <rect x="385" y="506" width="270" height="86" class="tool"/>
-  <text x="520" y="536" class="label">kirimasim-ams</text>
-  <text x="520" y="560" class="detail">mixed-signal VPI bridge</text>
-  <text x="520" y="580" class="detail">also runs in Icarus Verilog</text>
-  <rect x="737" y="513" width="273" height="72" class="sister"/>
-  <text x="873.5" y="542" class="label">kirimaspice</text>
-  <text x="873.5" y="566" class="detail">SPICE circuit simulator</text>
-  <path class="link planned" d="M 305 549 H 385"/>
-  <text x="345" y="539" class="edge middle" style="font-size: 12px">runs FMUs</text>
-  <text x="345" y="569" class="edge middle" style="font-size: 12px">(planned)</text>
-  <rect x="35" y="506" width="270" height="86" class="tool"/>
-  <text x="170" y="536" class="label">kirimasim-fmi</text>
-  <text x="170" y="560" class="detail">FMI 3 co-simulation master</text>
-  <text x="170" y="580" class="detail">in Python; at M0</text>
-  <path class="link" d="M 305 406 H 352 V 334 H 385"/>
-  <text x="328" y="396" class="edge middle">runs</text>
-  <rect x="35" y="370" width="270" height="72" class="tool"/>
-  <text x="170" y="399" class="label">kirimasim-bench</text>
-  <text x="170" y="423" class="detail">compares with other simulators</text>
+  <rect x="385" y="536" width="270" height="86" class="tool"/>
+  <text x="520" y="566" class="label">kirimasim-ams</text>
+  <text x="520" y="590" class="detail">mixed-signal VPI bridge</text>
+  <text x="520" y="610" class="detail">also runs in Icarus Verilog</text>
+  <rect x="737" y="543" width="273" height="72" class="sister"/>
+  <text x="873.5" y="572" class="label">kirimaspice</text>
+  <text x="873.5" y="596" class="detail">SPICE circuit simulator</text>
+  <path class="link planned" d="M 305 579 H 385"/>
+  <text x="345" y="569" class="edge middle" style="font-size: 12px">runs FMUs</text>
+  <text x="345" y="599" class="edge middle" style="font-size: 12px">(planned)</text>
+  <rect x="35" y="536" width="270" height="86" class="tool"/>
+  <text x="170" y="566" class="label">kirimasim-fmi</text>
+  <text x="170" y="590" class="detail">FMI 3 co-simulation master</text>
+  <text x="170" y="610" class="detail">in Python; at M0</text>
+  <path class="link" d="M 737 476 H 625 V 352"/>
+  <text x="681" y="466" class="edge middle">runs</text>
+  <rect x="737" y="440" width="273" height="72" class="tests"/>
+  <text x="873.5" y="469" class="label">kirimasim-bench</text>
+  <text x="873.5" y="493" class="detail">compares with other simulators</text>
 </svg>
