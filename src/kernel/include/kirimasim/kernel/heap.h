@@ -315,6 +315,8 @@ private:
     struct Layout {
         std::pmr::vector<HeapWord> words;
         HeapLayoutId equivalent;  ///< First layout of this shape, ignoring nested queue bounds.
+        std::pmr::vector<std::size_t> heapRoots;
+        std::pmr::vector<std::size_t> eventRoots;
     };
     struct Cell {
         HeapLayoutId layout;

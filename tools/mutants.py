@@ -1355,7 +1355,7 @@ MUTANTS = [
      'heap.cells_.release(i);',
      'static_cast<void>(i);'),
     ('typed heap: tracing forgets contained cells', "src/kernel/heap.cpp",
-     'work.push_back(HeapRoot::cell(cell));',
+     'traceCell(cell, 0);',
      'work.push_back(HeapRoot::cell(CellToken{(static_cast<void>(cell), 0)}));'),
     ('typed heap: stale cell generations become valid', "src/kernel/heap.cpp",
      'const Entry<T>& e = entries[low - 1];\n    if (e.generation != token >> 32 || !e.value) return nullptr;',

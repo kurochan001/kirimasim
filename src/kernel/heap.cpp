@@ -264,10 +264,19 @@ HeapResult<HeapLayoutId> Heap::addLayout(std::span<const HeapWord> words) noexce
                 break;
             }
         }
-        Layout l{std::pmr::vector<HeapWord>(words.begin(), words.end(), memory_), equivalent};
-        eventWords_ = eventWords_ || std::any_of(words.begin(), words.end(),
-                                                 [](const HeapWord& w) { return w.event; });
+        Layout l{std::pmr::vector<HeapWord>(words.begin(), words.end(), memory_), equivalent,
+                 std::pmr::vector<std::size_t>(memory_), std::pmr::vector<std::size_t>(memory_)};
+        // Index the typed words in order once for all cells using this layout.
+        for (std::size_t i = 0; i < words.size(); ++i) {
+            const auto& w = words[i];
+            if (w.event)
+                l.eventRoots.push_back(i);
+            else if (w.string || w.nested != kNone || w.object != kNone)
+                l.heapRoots.push_back(i);
+        }
+        const bool hasEvents = !l.eventRoots.empty();
         layouts_.push_back(std::move(l));
+        eventWords_ = eventWords_ || hasEvents;
         return id;
     });
 }
@@ -312,9 +321,8 @@ void Heap::visitEventWords(void (*fn)(void*, std::uint64_t), void* frame) const 
     for (const auto& entry : cells_.entries) {
         if (!entry.value) continue;
         const auto& cell = *entry.value;
-        const auto& ws = layouts_[cell.layout.index()].words;
-        for (std::size_t i = 0; i < ws.size() && i < cell.words.size(); ++i)
-            if (ws[i].event && cell.words[i].a != 0) fn(frame, cell.words[i].a);
+        for (const auto i : layouts_[cell.layout.index()].eventRoots)
+            if (i < cell.words.size() && cell.words[i].a != 0) fn(frame, cell.words[i].a);
     }
 }
 void Heap::defaults(HeapLayoutId layout, std::span<W4> out) const noexcept {
@@ -843,6 +851,20 @@ HeapStatus Heap::collect(std::span<const HeapRoot> roots, HeapStringRoots string
                 work.push_back(
                     HeapRoot::object({(std::uint64_t{entry.generation} << 32) | (i + 1), this}));
         }
+        const auto traceCell = [&](CellToken token, std::uint64_t markedOwner) {
+            const Cell* c = cells_.get(token.bits);
+            if (!c || c->objectOwner != markedOwner ||
+                !layouts_[c->layout.index()].heapRoots.empty()) {
+                work.push_back(HeapRoot::cell(token));
+                return;
+            }
+            // A leaf has no further references except its already marked owner.
+            auto& entry = cells_.entries[static_cast<std::uint32_t>(token.bits) - 1];
+            if (!entry.marked) {
+                entry.marked = true;
+                ++live;
+            }
+        };
         // Fields commonly point back to the object whose mark queued them.
         std::uint64_t lastMarkedObject = 0;
         while (!work.empty()) {
@@ -865,7 +887,7 @@ HeapStatus Heap::collect(std::span<const HeapRoot> roots, HeapStringRoots string
                 lastMarkedObject = root.bits;
                 ++live;
                 for (const auto field : entry.value->fields)
-                    work.push_back(HeapRoot::cell(field));
+                    traceCell(field, root.bits);
             } else if (root.kind == HeapRoot::Kind::Container) {
                 const Container* c = containers_.get(root.bits);
                 if (!c) return failure(HeapError::InvalidHandle);
@@ -874,7 +896,7 @@ HeapStatus Heap::collect(std::span<const HeapRoot> roots, HeapStringRoots string
                 entry.marked = true;
                 ++live;
                 for (const CellToken cell : c->cells)
-                    work.push_back(HeapRoot::cell(cell));
+                    traceCell(cell, 0);
             } else if (root.kind == HeapRoot::Kind::Cell) {
                 const Cell* c = cells_.get(root.bits);
                 if (!c) return failure(HeapError::InvalidHandle);
@@ -884,8 +906,9 @@ HeapStatus Heap::collect(std::span<const HeapRoot> roots, HeapStringRoots string
                 ++live;
                 if (c->objectOwner != 0 && c->objectOwner != lastMarkedObject)
                     work.push_back(HeapRoot::object({c->objectOwner, this}));
-                const auto& ws = layouts_[c->layout.index()].words;
-                for (std::size_t i = 0; i < ws.size(); ++i) {
+                const auto& layout = layouts_[c->layout.index()];
+                const auto& ws = layout.words;
+                for (const auto i : layout.heapRoots) {
                     if (ws[i].string &&
                         (strings.mark == nullptr || !strings.mark(strings.frame, c->words[i].a)))
                         return failure(HeapError::InvalidHandle);
