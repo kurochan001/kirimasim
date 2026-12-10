@@ -504,6 +504,13 @@ struct SlotRange {
     std::uint32_t width = 0;
 
     bool operator==(const SlotRange&) const = default;
+
+    constexpr std::uint64_t endElem(std::uint64_t slotElements) const {
+        return std::uint64_t{firstElem} + (numElems == 0 ? slotElements : numElems);
+    }
+    constexpr std::uint64_t endBit(std::uint32_t slotBits) const {
+        return std::uint64_t{lsb} + (width == 0 ? slotBits : width);
+    }
 };
 
 /// Slot declarations for one data member in instance-table order.
@@ -1503,6 +1510,13 @@ std::uint64_t elementCount(const ClassField& field);
 /// (SIR_SPEC.md 3.4). A count or width of 0 means all of them, so a range
 /// of every bit, given by its width or by 0, is the same range.
 bool covers(const Slot& s, const SlotRange& outer, const SlotRange& inner);
+/// The same test with the slot's element count and bit width already known.
+inline bool covers(std::uint64_t elements, std::uint32_t bits, const SlotRange& outer,
+                   const SlotRange& inner) {
+    return outer.slot == inner.slot && outer.firstElem <= inner.firstElem &&
+           outer.lsb <= inner.lsb && inner.endElem(elements) <= outer.endElem(elements) &&
+           inner.endBit(bits) <= outer.endBit(bits);
+}
 /// Whether two ranges of slot s share a bit.
 bool overlaps(const Slot& s, const SlotRange& a, const SlotRange& b);
 

@@ -1367,20 +1367,27 @@ void Lowerer::finishDesign() {
                 if (sub != target && needed.contains(target)) edges.push_back({ranges[target]});
             if (!edges.empty()) callers.push_back({ranges[sub], std::move(edges)});
         }
+        if (callers.empty()) return;
 
         // Reuse one slot index across callers. The original vectors retain
         // their insertion order and the links are used only to test coverage.
         const auto noRange = std::numeric_limits<std::size_t>::max();
         std::vector<std::size_t> heads(design_.slots.size(), noRange);
         std::vector<std::size_t> links;
+        // The slot shape stays fixed throughout propagation.
+        std::vector<std::uint64_t> elementCounts;
+        elementCounts.reserve(design_.slots.size());
+        for (const auto& slot : design_.slots)
+            elementCounts.push_back(sir::elementCount(slot));
         const auto indexRange = [&](sir::SlotId slot) {
             auto& head = heads[slot.index()];
             links.push_back(std::exchange(head, links.size()));
         };
         const auto addIndexed = [&](Ranges& set, const sir::SlotRange& r) {
             const auto& slot = design_.slot(r.slot);
+            const auto elements = elementCounts[r.slot.index()];
             for (auto i = heads[r.slot.index()]; i != noRange; i = links[i])
-                if (sir::covers(slot, set[i], r)) return false;
+                if (sir::covers(elements, slot.type.width, set[i], r)) return false;
             indexRange(r.slot);
             set.push_back(r);
             return true;
