@@ -34,6 +34,15 @@ The three constructs of `spi_avip`, each fixed at the one place its rule names, 
 
 **Decided 2026-12-08** (by the maintainer, as recommended): question 1 takes (b). PERFORMANCE 2 measures `spi_avip` now; `apb_avip` and `i3c_avip` are recorded as needing a UVM 1.2 library, which the project does not use. Choice (a) comes back only if one workload proves too few.
 
+## Rerun, 2026-12-11
+
+The `2fc029a5` build stopped on `$countones(req.cs)` in 23 master sequence files. After the constraint lowering in `708df0c4`, both tests ran to `$finish` with exit code 0. The rerun used a macOS arm64 dev build with Z3, seed 0, `spi_avip` `04d4c3ad`, and Accellera UVM 2020.3.1 (`78c06547`) with `UVM_NO_DPI`. It used `--compat=vcs` and `--timescale=1ns/1ps`, with `-f ../SpiCompile.f` from `sim/synopsysSim`.
+
+- `SpiBaseTest` finished at 100 ns. The scoreboard reported one `UVM_ERROR` because it had no MOSI transfer to compare. This matches the first run.
+- `SpiSimpleFd8BitsTest` finished at 2,210 ns. The scoreboard reported five successful byte comparisons in each direction, MOSI and MISO, and no failed comparisons. The UVM summary reported zero errors and zero fatal messages. Four assertion attempts remained pending at finish.
+
+The transfer test is ready for PERFORMANCE 5.3 measurements. This run checked behavior.
+
 ## Not confirmed
 
 - Whether `SpiBaseTest`'s `UVM_ERROR` is what the AVIP reports on other tools.

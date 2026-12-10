@@ -34,6 +34,15 @@
 
 **2026-12-08 に決定**（保守者による。おすすめのとおり）：問い 1 は (b) をとります。PERFORMANCE 2 は今は `spi_avip` を測り、`apb_avip` と `i3c_avip` は、このプロジェクトが使わない UVM 1.2 のライブラリが要るものとして記録します。(a) は、作業負荷 1 つでは足りないと分かったときにだけ戻します。
 
+## 再実行、2026-12-11
+
+`2fc029a5` のビルドは 23 個のマスターシーケンスにある `$countones(req.cs)` でコンパイルが止まりました。制約を下ろす処理を加えた `708df0c4` では、2 件とも `$finish` まで動き、終了コードは 0 でした。Z3 有効の macOS arm64 の dev ビルド、シード 0、`spi_avip` の `04d4c3ad`、Accellera UVM 2020.3.1（`78c06547`、`UVM_NO_DPI`）で再実行しました。`--compat=vcs` と `--timescale=1ns/1ps` を指定し、`sim/synopsysSim` で `-f ../SpiCompile.f` を使いました。
+
+- `SpiBaseTest` は 100 ns で終了しました。最初の実行と同じく、MOSI の比較対象がなかったため、スコアボードは `UVM_ERROR` を 1 件出しました。
+- `SpiSimpleFd8BitsTest` は 2,210 ns で終了しました。MOSI と MISO のバイト照合は各 5 件成功し、失敗は 0 件でした。`UVM_ERROR` と `UVM_FATAL` は 0 件でした。終了時に未完了のアサーション試行が 4 件ありました。
+
+転送試験は PERFORMANCE 5.3 の計測に進める状態です。今回の実行では動作を確認しました。
+
 ## 確かめていないこと
 
 - `SpiBaseTest` の `UVM_ERROR` が、ほかのツールで AVIP が報告するものと同じか。

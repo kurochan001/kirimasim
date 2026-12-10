@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · Development progress</title>
-  <desc id="desc">P0–P6 complete. P6 was released in 0.6.0 on 2026-12-06, and its embedding plan (lib-create), which returned from P7 to P6 on 2026-12-07, met the exits of all five milestones, M0 to M4, and was released in 0.6.1. P7 is in progress: the UVM workloads ran for the first time on 2026-12-07; the maintainer chose how names through a handle read in randomize() with, and the proposal for it waits for approval, while the question of a UVM library for two workloads is open. The plan for parallel execution was approved on 2026-12-07 and starts after P15 M2; the final tuning of RTL speed is planned. For distribution, a release now builds Linux and macOS archives, and CI checks the table of revisions run together; a setup action, a container image and an sv-tests runner are not started. P8 is proposed.</desc>
+  <desc id="desc">P0–P6 complete. P6 was released in 0.6.0 on 2026-12-06, and its embedding plan (lib-create), which returned from P7 to P6 on 2026-12-07, met the exits of all five milestones, M0 to M4, and was released in 0.6.1. P7 is in progress: on 2026-12-11, spi_avip completed its first checked transfer test after support for names through a handle and $countones in randomize() with. PERFORMANCE 2 uses spi_avip for now. The plan for parallel execution was approved on 2026-12-07 and starts after P15 M2; the final tuning of RTL speed is planned. For distribution, a release now builds Linux and macOS archives, and CI checks the table of revisions run together; a setup action, a container image and an sv-tests runner are not started. P8 is proposed.</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -35,7 +35,7 @@
   <text x="25" y="240" class="section">P7 parts</text>
   <path d="M24 253h632" stroke="#bdccce"/>
   <text x="26" y="279" class="name">UVM and testbench speed</text>
-  <text x="654" y="279" class="status active" text-anchor="end">Question 2 chosen; its proposal awaits approval</text>
+  <text x="654" y="279" class="status active" text-anchor="end">SPI transfer test completed on 2026-12-11</text>
   <path d="M24 289h632" stroke="#dce4e4"/>
   <text x="26" y="313" class="name">Parallel execution</text>
   <text x="654" y="313" class="status" text-anchor="end">Plan approved 2026-12-07; starts after P15 M2</text>
@@ -55,6 +55,6 @@
   <text x="654" y="514" class="status" text-anchor="end">Not started</text>
   <path d="M24 524h632" stroke="#dce4e4"/>
   <rect x="24" y="540" width="632" height="60" rx="6" fill="#e5f4ef"/>
-  <text x="37" y="565" class="name active">Next: approval of the randomize() with handle proposal</text>
-  <text x="37" y="587" class="status">Then question 1, a UVM library for two AVIPs, and the setup action.</text>
+  <text x="37" y="565" class="name active">Next: measure the SPI workload</text>
+  <text x="37" y="587" class="status">PERFORMANCE 5.3 uses spi_avip for the UVM workload.</text>
 </svg>

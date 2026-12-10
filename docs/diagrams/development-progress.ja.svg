@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · 開発の進捗</title>
-  <desc id="desc">P0〜P6 は完了。P6 は 2026-12-06 に 0.6.0 で公開。2026-12-07 に P7 から P6 に戻した埋め込みの計画（lib-create）は、M0〜M4 の 5 つのマイルストーンすべてが終了条件を満たし、0.6.1 で公開。P7 は進行中。UVM の作業負荷を 2026-12-07 に初めて動かし、randomize() with の中のハンドル越しの名前の読み方を保守者が選び、その提案が承認を待つ。2 つの作業負荷のための UVM ライブラリの問いは未決。並列実行の計画は 2026-12-07 に承認し、P15 M2 の後に始める。RTL の速度の最終調整は予定。配布では、リリースが Linux と macOS のアーカイブを作るようになり、CI が一緒に動かしたリビジョンの表を検査する。セットアップのアクション、コンテナイメージ、sv-tests のランナーは未着手。P8 は提案中。</desc>
+  <desc id="desc">P0〜P6 は完了。P6 は 2026-12-06 に 0.6.0 で公開。2026-12-07 に P7 から P6 に戻した埋め込みの計画（lib-create）は、M0〜M4 の 5 つのマイルストーンすべてが終了条件を満たし、0.6.1 で公開。P7 は進行中。randomize() with でハンドル越しの名前と $countones に対応し、spi_avip の転送試験が 2026-12-11 に初めて完走した。当面の PERFORMANCE 2 の測定対象は spi_avip。並列実行の計画は 2026-12-07 に承認し、P15 M2 の後に始める。RTL の速度の最終調整は予定。配布では、リリースが Linux と macOS のアーカイブを作るようになり、CI が一緒に動かしたリビジョンの表を検査する。セットアップのアクション、コンテナイメージ、sv-tests のランナーは未着手。P8 は提案中。</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -35,7 +35,7 @@
   <text x="25" y="240" class="section">P7 の部分</text>
   <path d="M24 253h632" stroke="#bdccce"/>
   <text x="26" y="279" class="name">UVM とテストベンチの高速化</text>
-  <text x="654" y="279" class="status active" text-anchor="end">問い 2 を決定、その提案が承認待ち</text>
+  <text x="654" y="279" class="status active" text-anchor="end">2026-12-11 に SPI の転送試験が完走</text>
   <path d="M24 289h632" stroke="#dce4e4"/>
   <text x="26" y="313" class="name">並列実行</text>
   <text x="654" y="313" class="status" text-anchor="end">計画を 2026-12-07 に承認、P15 M2 の後に開始</text>
@@ -55,6 +55,6 @@
   <text x="654" y="514" class="status" text-anchor="end">未着手</text>
   <path d="M24 524h632" stroke="#dce4e4"/>
   <rect x="24" y="540" width="632" height="60" rx="6" fill="#e5f4ef"/>
-  <text x="37" y="565" class="name active">次：randomize() with のハンドルの提案の承認</text>
-  <text x="37" y="587" class="status">その後に問い 1（2 つの AVIP の UVM ライブラリ）とセットアップのアクション</text>
+  <text x="37" y="565" class="name active">次は SPI の作業負荷の計測</text>
+  <text x="37" y="587" class="status">PERFORMANCE 5.3 の UVM 作業負荷は spi_avip</text>
 </svg>
