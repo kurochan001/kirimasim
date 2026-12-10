@@ -1849,7 +1849,9 @@ private:
     bool eventsReady_ = false;
     std::vector<sir::SlotId> eventSlots_;
     std::vector<bool> eventKernelSlots_;
-    std::vector<kernel::ManagedEventToken> eventRoots_;
+    std::vector<kernel::ManagedEventToken> eventRoots_, heapEventRoots_;
+    std::optional<std::uint64_t> heapEventRevision_;
+    std::size_t heapEventOffset_ = 0;
     kernel::ActivationStore& activations_;
     std::vector<detail::ActivationPlan> plans_;
     detail::ScopedReferences references_;
@@ -4453,7 +4455,7 @@ private:
     static void rootHeapEvent(void* frame, std::uint64_t bits) {
         auto& vm = *static_cast<Interpreter*>(frame);
         try {
-            vm.rootEvent(bits);
+            if ((bits >> 32) != 0) vm.heapEventRoots_.push_back({bits});
         } catch (...) {
             vm.rootPublicationFailed_ = true;
         }
@@ -4501,11 +4503,21 @@ private:
     static kernel::ManagedEventError enumerateEvents(const void* raw,
                                                      kernel::ManagedEventRoots& roots) noexcept {
         const auto& vm = *static_cast<const Interpreter*>(raw);
-        for (const auto token : vm.eventRoots_) {
-            const auto status = roots.add(token);
-            if (status != kernel::ManagedEventError::None) return status;
-        }
-        return kernel::ManagedEventError::None;
+        const auto publish = [&](std::span<const kernel::ManagedEventToken> tokens) {
+            for (const auto token : tokens) {
+                const auto status = roots.add(token);
+                if (status != kernel::ManagedEventError::None) return status;
+            }
+            return kernel::ManagedEventError::None;
+        };
+        const auto events = std::span(vm.eventRoots_);
+        if (const auto status = publish(events.first(vm.heapEventOffset_));
+            status != kernel::ManagedEventError::None)
+            return status;
+        if (const auto status = publish(vm.heapEventRoots_);
+            status != kernel::ManagedEventError::None)
+            return status;
+        return publish(events.subspan(vm.heapEventOffset_));
     }
     void collectRoots(bool eventsOnly = false) {
         roots_.clear();
@@ -4529,11 +4541,19 @@ private:
             for (const auto slot : eventSlots_)
                 for (std::uint64_t e = 0; e < sir::elementCount(d_.slot(slot)); ++e)
                     rootEvent(*store_.element(kernelSlot(slot), static_cast<std::uint32_t>(e)));
+        heapEventOffset_ = eventRoots_.size();
         // Events held by object fields (RUNTIME_ABI.md 6): every cell's event
-        // words, a superset of those reachable objects hold.
+        // words, a superset of those reachable objects hold. An unchanged
+        // heap between collections holds the same typed words in the same order.
         if (eventsReady_ && heapReady_) {
-            heap_.visitEventWords(&rootHeapEvent, this);
-            if (rootPublicationFailed_) throw std::bad_alloc{};
+            const auto revision = heap_.collectionRevision();
+            if (!revision || revision != heapEventRevision_) {
+                heapEventRoots_.clear();
+                heapEventRevision_.reset();
+                heap_.visitEventWords(&rootHeapEvent, this);
+                if (rootPublicationFailed_) throw std::bad_alloc{};
+                heapEventRevision_ = revision;
+            }
         }
         rootActivations_.clear();
         rootActivationsSeen_.assign(varSets_.size(), false);
