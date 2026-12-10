@@ -1,0 +1,33 @@
+/*
+:name: random_constraint_countones_1_lt_value_direct_logic_named
+:description: Constraint countones 1 lt value direct logic named
+:tags: proc class random
+:type: simulation
+:lrm: 1800-2023 18.5 18.7 20.9
+:oracle: spec
+:spec_check: ai
+:fourstate: yes
+:nondeterministic: no
+:generator: gen_constraint_function_matrix.py@1
+:top_module: top
+:expected_stdout: @random_constraint_countones_1_lt_value_direct_logic_named.expected
+*/
+class packet;
+  rand logic [0:0] a;
+  constraint count {
+    a[0] == 1'b1;
+    $countones(a) < 2;
+  }
+endclass
+module top;
+  packet p = new;
+  initial begin
+    bit ok;
+    logic [0:0] value;
+    int count = 0;
+    ok = p.randomize();
+    value = p.a;
+    foreach (value[i]) count += value[i] === 1'b1;
+    $display("%0d", ok && count < 2);
+  end
+endmodule

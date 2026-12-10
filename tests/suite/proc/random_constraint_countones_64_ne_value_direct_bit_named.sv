@@ -1,0 +1,33 @@
+/*
+:name: random_constraint_countones_64_ne_value_direct_bit_named
+:description: Constraint countones 64 ne value direct bit named
+:tags: proc class random
+:type: simulation
+:lrm: 1800-2023 18.5 18.7 20.9
+:oracle: spec
+:spec_check: ai
+:fourstate: no
+:nondeterministic: no
+:generator: gen_constraint_function_matrix.py@1
+:top_module: top
+:expected_stdout: @random_constraint_countones_64_ne_value_direct_bit_named.expected
+*/
+class packet;
+  rand bit [7:0] a;
+  constraint count {
+    a[0] == 1'b1;
+    $countones({56'h80000000000003, a}) != 6;
+  }
+endclass
+module top;
+  packet p = new;
+  initial begin
+    bit ok;
+    bit [63:0] value;
+    int count = 0;
+    ok = p.randomize();
+    value = {56'h80000000000003, p.a};
+    foreach (value[i]) count += value[i] === 1'b1;
+    $display("%0d", ok && count != 6);
+  end
+endmodule

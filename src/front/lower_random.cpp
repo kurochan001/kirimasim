@@ -6,6 +6,7 @@
 // its hidden mode fields, and the mode methods of variables and blocks.
 
 #include <algorithm>
+#include <bit>
 #include <iterator>
 #include <string>
 
@@ -1348,6 +1349,28 @@ Row Lowerer::constraintRow(const ast::Expression& e, ConstraintScope& scope) {
         case ast::ExpressionKind::ElementSelect:
         case ast::ExpressionKind::MemberAccess: return selectRow(e, scope);
         case ast::ExpressionKind::Inside: return convertRow(d, insideRow(e, scope), type);
+        case ast::ExpressionKind::Call: {
+            const auto& call = e.as<ast::CallExpression>();
+            const auto args = call.arguments();
+            if (!call.isSystemCall() || call.getSubroutineName() != "$countones" ||
+                args.size() != 1 || !args.front()->type->isIntegral())
+                constraintUnsupported(sl, "a call to " + std::string(call.getSubroutineName()) +
+                                              " in a constraint");
+
+            // The argument is self-determined (20.9). Use enough bits to
+            // count every one, then convert to the call's result type.
+            const auto operand = constraintRow(*args.front(), scope);
+            const auto width = rowType(d, operand).width;
+            const auto countType = sir::u2(std::bit_width(width));
+            const auto bitCount = [&](std::uint32_t bit) {
+                return convertRow(d, operation(d, CO::Extract, sir::u2(1), {operand}, bit),
+                                  countType);
+            };
+            Row sum = bitCount(0);
+            for (std::uint32_t bit = 1; bit < width; ++bit)
+                sum = operation(d, CO::Add, countType, {sum, bitCount(bit)});
+            return convertRow(d, sum, type);
+        }
         default: break;
     }
     constraintUnsupported(sl, "this expression in a constraint");

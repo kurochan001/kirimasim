@@ -96,6 +96,63 @@ bool reads(const s::Design& d, s::ConstraintExprId id, Kind kind,
     });
 }
 
+TEST(RandomFront, CountOnesInConstraintsExpandsToBitRows) {
+    auto compiled = compile(R"(
+class item;
+  rand logic signed [63:0] value;
+  constraint count { $countones(value) == 64; }
+endclass
+module top;
+  item o = new;
+  initial void'(o.randomize());
+endmodule
+)");
+    ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
+    const auto& d = compiled.design();
+    const auto c = classNamed(d, "item");
+    const s::ClassFieldId field{s::ClassId{c}, fieldNamed(d, c, "value")};
+    const auto set = d.classes[c].constraints;
+    ASSERT_NE(set, s::kNone);
+    const auto& items = d.constraintSets[set.index()].blocks[0].items;
+    ASSERT_EQ(items.size(), 1U);
+    EXPECT_TRUE(reads(d, items[0].expr, Kind::Random, {field}));
+
+    std::vector<std::uint32_t> bits;
+    std::size_t additions = 0;
+    for (const auto* r : reached(d, items[0].expr)) {
+        if (r->kind != Kind::Operation) continue;
+        if (r->op == CO::Add) ++additions;
+        if (r->op == CO::Extract && r->type.width == 1) {
+            ASSERT_EQ(r->operands.size(), 1U);
+            EXPECT_EQ(row(d, r->operands[0]).type.width, 64U);
+            bits.push_back(r->index);
+        }
+    }
+    EXPECT_EQ(additions, 63U);
+    ASSERT_EQ(bits.size(), 64U);
+    std::sort(bits.begin(), bits.end());
+    for (std::uint32_t bit = 0; bit < 64; ++bit)
+        EXPECT_EQ(bits[bit], bit);
+}
+
+TEST(RandomFront, ConstraintCallsKeepTheirUnsupportedDiagnostic) {
+    const auto program = [](std::string_view call) {
+        return "class item; rand bit a; constraint c { " + std::string(call) +
+               " == 1; } endclass\n"
+               "module top; item o = new; initial void'(o.randomize()); endmodule\n";
+    };
+    const auto unsupported = compile(program("$countbits(a, 1'b1)"));
+    EXPECT_FALSE(unsupported.success);
+    EXPECT_NE(unsupported.diagnostics.find("a call to $countbits in a constraint"),
+              std::string::npos)
+        << unsupported.diagnostics;
+    const auto tooWide = compile(program("$countones({64'd0, a})"));
+    EXPECT_FALSE(tooWide.success);
+    EXPECT_NE(tooWide.diagnostics.find("an expression wider than 64 bits in a constraint"),
+              std::string::npos)
+        << tooWide.diagnostics;
+}
+
 TEST(RandomFront, ClassBlocksBecomeRowsOfRandomVariablesFieldsAndState) {
     auto compiled = compile(R"(
 class item;

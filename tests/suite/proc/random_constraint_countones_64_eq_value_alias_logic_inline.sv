@@ -1,0 +1,34 @@
+/*
+:name: random_constraint_countones_64_eq_value_alias_logic_inline
+:description: Constraint countones 64 eq value alias logic inline
+:tags: proc class random
+:type: simulation
+:lrm: 1800-2023 18.5 18.7 20.9
+:oracle: spec
+:spec_check: ai
+:fourstate: yes
+:nondeterministic: no
+:generator: gen_constraint_function_matrix.py@1
+:top_module: top
+:expected_stdout: @random_constraint_countones_64_eq_value_alias_logic_inline.expected
+*/
+class packet;
+  rand logic [7:0] a;
+endclass
+module top;
+  packet p = new;
+  packet alias_handle;
+  initial begin
+    bit ok;
+    logic [63:0] value;
+    int count = 0;
+    alias_handle = p;
+    ok = p.randomize() with {
+      alias_handle.a[0] == 1'b1;
+      $countones({56'h80000000000003, alias_handle.a}) == 7;
+    };
+    value = {56'h80000000000003, p.a};
+    foreach (value[i]) count += value[i] === 1'b1;
+    $display("%0d", ok && count == 7);
+  end
+endmodule

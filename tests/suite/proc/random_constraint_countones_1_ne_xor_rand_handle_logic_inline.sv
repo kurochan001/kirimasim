@@ -1,0 +1,38 @@
+/*
+:name: random_constraint_countones_1_ne_xor_rand_handle_logic_inline
+:description: Constraint countones 1 ne xor rand handle logic inline
+:tags: proc class random
+:type: simulation
+:lrm: 1800-2023 18.5 18.7 20.9
+:oracle: spec
+:spec_check: ai
+:fourstate: yes
+:nondeterministic: no
+:generator: gen_constraint_function_matrix.py@1
+:top_module: top
+:expected_stdout: @random_constraint_countones_1_ne_xor_rand_handle_logic_inline.expected
+*/
+class value_holder;
+  rand logic [0:0] a;
+  rand logic [0:0] b;
+endclass
+class packet;
+  rand value_holder child;
+  function new(); child = new; endfunction
+endclass
+module top;
+  packet p = new;
+  initial begin
+    bit ok;
+    logic [0:0] value;
+    int count = 0;
+    ok = p.randomize() with {
+      child.a[0] == 1'b1;
+      child.b[0] == 1'b0;
+      $countones(child.a ^ child.b) != 0;
+    };
+    value = p.child.a ^ p.child.b;
+    foreach (value[i]) count += value[i] === 1'b1;
+    $display("%0d", ok && count != 0);
+  end
+endmodule
