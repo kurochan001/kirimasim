@@ -340,8 +340,8 @@ endmodule
     ASSERT_EQ(equalities.size(), 2U);
     EXPECT_TRUE(preRandomize);
     EXPECT_LT(equalities[0], equalities[1]);
-    const auto randomizeInstruction = std::find_if(
-        d.processes.begin(), d.processes.end(), [&](const s::Process& p) {
+    const auto randomizeInstruction =
+        std::find_if(d.processes.begin(), d.processes.end(), [&](const s::Process& p) {
             return std::any_of(p.blocks.begin(), p.blocks.end(), [&](const s::BasicBlock& block) {
                 return std::any_of(block.instrs.begin(), block.instrs.end(),
                                    [](const s::Instr& in) { return in.op == s::Op::Randomize; });
@@ -352,8 +352,9 @@ endmodule
     for (const auto& p : d.processes) {
         for (const auto& block : p.blocks) {
             for (const auto& in : block.instrs) {
-                if (&p == &*randomizeInstruction && in.op == s::Op::Randomize)
+                if (&p == &*randomizeInstruction && in.op == s::Op::Randomize) {
                     EXPECT_LT(equalities[1], randomizeIndex);
+                }
                 ++randomizeIndex;
             }
         }

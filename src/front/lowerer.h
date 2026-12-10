@@ -323,6 +323,7 @@ public:
         const ast::ElementSelectExpression* selection = nullptr;
         std::vector<const ast::Expression*> checks;  ///< Checked receivers and selects, inside out.
         std::uint32_t validField = sir::kNone;
+        bool matchObject = false;
     };
     std::pair<Val, Val> captureCheckedState(const ast::Expression& expr,
                                             std::span<const ast::Expression* const> checks,
@@ -352,6 +353,7 @@ public:
         std::uint32_t argumentCount = 0;
         /// Inline: the object bound once before pre_randomize (18.7).
         std::optional<Val> object;
+        std::vector<std::pair<const ast::Expression*, sir::ConstraintExprId>> handleMatches;
         std::vector<sir::ConstraintOrder> orders;
         slang::SourceLocation orderLocation;
         std::vector<const ast::ForeachConstraint*> loops;
@@ -366,13 +368,14 @@ public:
     struct ConstraintName {
         std::vector<sir::ClassFieldId> path;
         std::optional<std::uint32_t> variable;
-        /// Inline: the argument holding `handle == object` for this path.
-        std::optional<std::uint32_t> handleArgument;
+        /// Inline: the row holding `handle == object` for this path.
+        std::optional<sir::ConstraintExprId> handleMatch;
         bool random = false;
         sir::Type type;
     };
-    std::optional<ConstraintName> constraintName(const ast::Expression& e,
-                                                 ConstraintScope& scope);
+    std::optional<ConstraintName> constraintName(const ast::Expression& e, ConstraintScope& scope);
+    std::optional<sir::ConstraintExprId> constraintHandleMatch(const ast::Expression& handle,
+                                                               ConstraintScope& scope);
     std::optional<std::uint32_t> loopRead(const ast::Expression& e, const ConstraintScope& scope);
     bool readsRandom(const ast::Expression& e, ConstraintScope& scope);
     void lowerConstraintBlock(const ast::Constraint&, ConstraintScope&,
@@ -386,6 +389,9 @@ public:
     sir::ConstraintExprId constraintRow(const ast::Expression& e, ConstraintScope& scope);
     sir::ConstraintExprId conditionRow(const ast::Expression& e, ConstraintScope& scope);
     sir::ConstraintExprId stateRow(const ast::Expression& e, ConstraintScope& scope);
+    sir::ConstraintExprId stateFieldRow(const ast::Expression& e, ConstraintScope& scope,
+                                        sir::Type type, std::optional<std::uint32_t> loopIndex,
+                                        bool matchObject = false);
     sir::ConstraintExprId distRow(const ast::Expression& e, ConstraintScope& scope);
     sir::ConstraintExprId insideRow(const ast::Expression& e, ConstraintScope& scope);
     /// A bound of a range of inside or dist whose subject is the row

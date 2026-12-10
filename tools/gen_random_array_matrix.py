@@ -106,6 +106,36 @@ module top;
 endmodule""".splitlines()
 
 
+def inline_indexed_receiver(kind, related):
+    dimension = {"fixed": "[4:2]", "dynamic": "[]", "queue": "[$]"}[kind]
+    first, second = (4, 3) if kind == "fixed" else (0, 1)
+    target = "packet" if related else "entry"
+    lines = [] if related else ["class entry;", "  bit [2:0] x;", "endclass"]
+    lines += ["class packet;", f"  {target} refs{dimension};",
+              "  rand bit [2:0] x;", "  rand bit [2:0] selected[2];", "endclass",
+              "module top;", "  packet o = new;", f"  {target} first_ref;",
+              f"  {target} other = new;", "  initial begin", "    bit ok;"]
+    if related:
+        lines += ["    first_ref = o;", "    o.x = 0;"]
+    else:
+        lines += ["    first_ref = new;", "    first_ref.x = 3;"]
+    lines.append("    other.x = 6;")
+    if kind == "queue":
+        lines += ["    o.refs.push_back(first_ref);", "    o.refs.push_back(other);",
+                  "    o.refs.push_back(null);"]
+    else:
+        if kind == "dynamic":
+            lines.append("    o.refs = new[3];")
+        lines += [f"    o.refs[{first}] = first_ref;", f"    o.refs[{second}] = other;"]
+    lines += ["    ok = o.randomize() with {", "      selected[0] == 3;",
+              "      selected[1] == 6;", "      foreach (refs[i]) {",
+              f"        if (i == {first}) selected[0] == refs[i].x;",
+              f"        if (i == {second}) selected[1] == refs[i].x;", "      }", "    };"]
+    if related:
+        lines.append("    ok &= o.x == 3;")
+    return lines + ['    $display("%0d", ok && other.x == 6);', "  end", "endmodule"]
+
+
 def files():
     cases = {"size_distribution": distribution()}
     # Size choice precedes element constraints. A failed second phase
@@ -166,11 +196,15 @@ endmodule""".splitlines()
         cases[f"{kind}_{suffix}_handles"] = handles(kind, sized)
         for rule, caller in product(("range", "neighbors", "state", "indexed_state"), ("base", "method", "inline")):
             cases[f"{kind}_{suffix}_{rule}_{caller}"] = source(kind, sized, rule, caller)
+    for kind, related in product(("fixed", "dynamic", "queue"), (False, True)):
+        relation = "alias" if related else "state"
+        cases[f"inline_indexed_{kind}_{relation}"] = inline_indexed_receiver(kind, related)
     result = {}
     for case, body in cases.items():
         name = PREFIX + case
         header = ["/*", f":name: {name}", f":description: Random array {case.replace('_', ' ')}",
-                  ":tags: proc class random", ":type: simulation", ":lrm: 1800-2023 18.4 18.5.7.1",
+                  ":tags: proc class random", ":type: simulation",
+                  ":lrm: 1800-2023 18.4 18.5.7.1" + (" 18.7" if case.startswith("inline_indexed_") else ""),
                   ":oracle: spec", ":spec_check: ai", ":fourstate: no", ":nondeterministic: no",
                   f":generator: gen_random_array_matrix.py@{VERSION}", ":top_module: top",
                   f":expected_stdout: @{name}.expected", "*/"]
