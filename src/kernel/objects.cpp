@@ -226,11 +226,10 @@ ObjectResult<ObjectToken> Heap::wordObject(W4 value, ObjectClassId view) const n
     if (value.a == 0 && value.b == 0) return {};
     if (value.b != static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(this)))
         return {{}, ObjectError::InvalidToken};
-    const ObjectToken token{value.a, this};
-    const auto error = checkObject(token);
-    if (error != ObjectError::None) return {{}, error};
-    if (!assignable(objects_.get(value.a)->type, view)) return {{}, ObjectError::InvalidClass};
-    return {token, ObjectError::None};
+    const auto* object = objects_.get(value.a);
+    if (object == nullptr) return {{}, ObjectError::InvalidToken};
+    if (!assignable(object->type, view)) return {{}, ObjectError::InvalidClass};
+    return {{value.a, this}, ObjectError::None};
 }
 
 std::uint64_t Heap::makeObject(Transaction& tx, ObjectClassId type, ObjectToken copy) {

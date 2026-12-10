@@ -843,6 +843,8 @@ HeapStatus Heap::collect(std::span<const HeapRoot> roots, HeapStringRoots string
                 work.push_back(
                     HeapRoot::object({(std::uint64_t{entry.generation} << 32) | (i + 1), this}));
         }
+        // Fields commonly point back to the object whose mark queued them.
+        std::uint64_t lastMarkedObject = 0;
         while (!work.empty()) {
             const HeapRoot root = work.back();
             work.pop_back();
@@ -860,6 +862,7 @@ HeapStatus Heap::collect(std::span<const HeapRoot> roots, HeapStringRoots string
                 auto& entry = objects_.entries[static_cast<std::uint32_t>(root.bits) - 1];
                 if (entry.marked) continue;
                 entry.marked = true;
+                lastMarkedObject = root.bits;
                 ++live;
                 for (const auto field : entry.value->fields)
                     work.push_back(HeapRoot::cell(field));
@@ -879,18 +882,19 @@ HeapStatus Heap::collect(std::span<const HeapRoot> roots, HeapStringRoots string
                 if (entry.marked) continue;
                 entry.marked = true;
                 ++live;
-                if (c->objectOwner != 0) work.push_back(HeapRoot::object({c->objectOwner, this}));
+                if (c->objectOwner != 0 && c->objectOwner != lastMarkedObject)
+                    work.push_back(HeapRoot::object({c->objectOwner, this}));
                 const auto& ws = layouts_[c->layout.index()].words;
                 for (std::size_t i = 0; i < ws.size(); ++i) {
                     if (ws[i].string &&
                         (strings.mark == nullptr || !strings.mark(strings.frame, c->words[i].a)))
                         return failure(HeapError::InvalidHandle);
-                    if (ws[i].nested != kNone)
+                    if (ws[i].nested != kNone && c->words[i].a != 0)
                         work.push_back(HeapRoot::container(ContainerToken{c->words[i].a}));
                     if (ws[i].object != kNone) {
                         const auto value = wordObject(c->words[i], ws[i].object);
                         if (!value) return failure(HeapError::InvalidHandle);
-                        work.push_back(HeapRoot::object(value.value));
+                        if (value.value.bits != 0) work.push_back(HeapRoot::object(value.value));
                     }
                 }
             } else {

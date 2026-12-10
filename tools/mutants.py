@@ -766,7 +766,7 @@ MUTANTS = [
     ('class objects: shallow copies preserve object RNG state', 'src/kernel/objects.cpp', 'value.randomState = source->randomState;', 'value.randomState = 0;'),
     ('class objects: typed object leaves preserve aliases', 'src/kernel/heap.cpp', '// Object-valued leaves copy their handles, preserving aliasing.', 'out[i] = {};'),
     ('class objects: strong container edges retain objects', 'src/kernel/heap.cpp', 'if (ws[i].object != kNone) {', 'if (ws[i].object != kNone && false) {'),
-    ('class objects: property cells retain their owner', 'src/kernel/heap.cpp', '++live;\n                if (c->objectOwner != 0)', '++live;\n                if (c->objectOwner != 0 && false)'),
+    ('class objects: property cells retain their owner', 'src/kernel/heap.cpp', 'if (c->objectOwner != 0 && c->objectOwner != lastMarkedObject)', 'if (c->objectOwner != 0 && c->objectOwner != lastMarkedObject && false)'),
     ('class objects: const properties are initialized only once', 'src/kernel/objects.cpp', '!ownStage || object->initialized[index.value] ||', '!ownStage ||'),
     ('class objects: constructor stages follow base order', 'src/kernel/objects.cpp', 'stages[object.nextStage] != declaring)', '(stages[object.nextStage] != declaring && false))'),
     ('class objects: weak promotion installs a strong pin', 'src/kernel/objects.cpp', 'if (object.pins == UINT64_MAX) return {{}, ObjectError::ResourceLimit};\n    ++object.pins;', 'if (object.pins == UINT64_MAX) return {{}, ObjectError::ResourceLimit};\n    object.pins += 0;'),
