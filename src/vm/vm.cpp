@@ -1887,7 +1887,8 @@ private:
     std::vector<sir::SlotId> stringSlots_;
     std::vector<std::uint64_t> literalStrings_;
     std::vector<bool> stringKernelSlots_;
-    std::vector<std::uint64_t> stringRoots_;
+    std::vector<std::uint64_t> stringRoots_, publishedStringRoots_;
+    std::optional<std::uint64_t> publishedHeapRevision_, publishedStringRevision_;
     bool heapMonitorReported_ = false;
     kernel::RunDiagnostics diagnostics_;
     std::vector<bool> heapSlots_;
@@ -4692,6 +4693,13 @@ private:
                           std::equal(roots_.begin(), roots_.end(), publishedRoots_.begin(),
                                      [](const auto& a, const auto& b) { return a == b; });
         if (!hasStrings_ && (!heapReady_ || (same && !heap_.needsCollection()))) return;
+        // The completed trace covered these roots and their reachable edges.
+        // A new collection or a mutation to either store invalidates it.
+        if (hasStrings_ && heapReady_ && same && publishedHeapRevision_ &&
+            publishedStringRevision_ && heap_.collectionRevision() == publishedHeapRevision_ &&
+            strings_.collectionRevision() == publishedStringRevision_ &&
+            stringRoots_ == publishedStringRoots_)
+            return;
         if (hasStrings_ && strings_.beginCollection(stringRoots_) != kernel::StringError::None) {
             sched_.fail("invalid typed string root at a safe point");
             return;
@@ -4717,7 +4725,17 @@ private:
             sched_.fail("invalid typed root at a heap safe point");
             return;
         }
-        if (hasStrings_) strings_.finishCollection();
+        if (hasStrings_) {
+            strings_.finishCollection();
+            if (heapReady_) {
+                publishedHeapRevision_ = heap_.collectionRevision();
+                publishedStringRevision_ = strings_.collectionRevision();
+                if (publishedHeapRevision_ && publishedStringRevision_)
+                    publishedStringRoots_.swap(stringRoots_);
+                else
+                    publishedStringRoots_.clear();
+            }
+        }
         publishedRoots_.swap(roots_);
     }
 

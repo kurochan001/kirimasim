@@ -254,9 +254,13 @@ public:
     /// Check a stable cell binding without announcing a language-level read.
     [[nodiscard]] bool validCell(HeapLayoutId, CellToken) const noexcept;
     using ModelRoots = void (*)(const void*, std::pmr::vector<HeapRoot>&);
-    void setModelRoots(ModelRoots append, const void* frame) noexcept {
+    using ModelRootsEmpty = bool (*)(const void*) noexcept;
+    /// The optional predicate proves the provider has no roots when it returns true.
+    void setModelRoots(ModelRoots append, const void* frame,
+                       ModelRootsEmpty empty = nullptr) noexcept {
         appendModelRoots_ = append;
         modelFrame_ = frame;
+        modelRootsEmpty_ = empty;
     }
     /// Calls fn with each nonzero event word of every cell, live or not yet
     /// collected: a superset of the event tokens that objects hold, which
@@ -300,6 +304,13 @@ public:
     /// must also compare its root set: dropping a root needs no heap write.
     [[nodiscard]] bool needsCollection() const noexcept { return changed_; }
     [[nodiscard]] bool underPressure() const noexcept { return allocated_ >= nextCollection_; }
+    /// Present when a caller can compare a completed trace with the current heap.
+    [[nodiscard]] std::optional<std::uint64_t> collectionRevision() const noexcept {
+        if (changed_ || collecting_ || hasModelRoots() || collectedWithModelRoots_ ||
+            collectionRevision_ == 0 || collectionRevision_ == UINT64_MAX)
+            return std::nullopt;
+        return collectionRevision_;
+    }
     [[nodiscard]] HeapStats stats() const noexcept;
     /// Deep checks (docs/notes/deep-checks.md): the first broken invariant of
     /// the pools, as the pool's name and what is wrong, or two empty texts.
@@ -307,7 +318,11 @@ public:
     [[nodiscard]] HeapPoolCheck checkPools() const;
 
 private:
+    [[nodiscard]] bool hasModelRoots() const noexcept {
+        return appendModelRoots_ && (!modelRootsEmpty_ || !modelRootsEmpty_(modelFrame_));
+    }
     ModelRoots appendModelRoots_ = nullptr;
+    ModelRootsEmpty modelRootsEmpty_ = nullptr;
     const void* modelFrame_ = nullptr;
     friend class Scheduler;
     friend class ObjectPin;
@@ -396,6 +411,8 @@ private:
     bool classesReady_ = false;
     bool changed_ = false;
     bool collecting_ = false;
+    bool collectedWithModelRoots_ = false;
+    std::uint64_t collectionRevision_ = 0;
     std::uint64_t allocated_ = 0, nextCollection_ = 1024;
     HeapHook readHook_, changeHook_, allocationHook_;
     mutable bool lastChange_ = true;

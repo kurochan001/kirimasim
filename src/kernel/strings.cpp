@@ -93,7 +93,7 @@ std::optional<double> stringToReal(std::string_view text) noexcept try {
 void Strings::Pin::reset() noexcept {
     if (owner_ != nullptr && handle_ != 0) {
         auto& entry = owner_->texts_[static_cast<std::uint32_t>(handle_) - 1];
-        --entry.pins;
+        if (--entry.pins == 0) owner_->changed_ = true;
     }
     owner_ = nullptr;
     handle_ = 0;
@@ -176,11 +176,14 @@ std::uint64_t Strings::intern(std::string_view s) {
     if (!grow) --freeCount_;
     ++live_;
     bytes_ += entry.text.size();
+    changed_ = true;
     return handle;
 }
 
 StringError Strings::beginCollection(std::span<const std::uint64_t> roots) noexcept {
     if (collecting_) return StringError::InvalidState;
+    if (collectionRevision_ != UINT64_MAX) ++collectionRevision_;
+    changed_ = false;
     for (auto& entry : texts_)
         entry.marked = entry.pins != 0;
     collecting_ = true;

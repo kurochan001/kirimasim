@@ -59,6 +59,9 @@ public:
             return true;
         });
     }
+    static bool heapRootsEmpty(const void* frame) noexcept {
+        return static_cast<const ModelResources*>(frame)->entries_.empty();
+    }
     std::uint64_t hookTop = 0;
 
 private:

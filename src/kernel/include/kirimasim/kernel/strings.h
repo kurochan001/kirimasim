@@ -108,9 +108,19 @@ public:
     void finishCollection() noexcept;
     [[nodiscard]] bool collecting() const noexcept { return collecting_; }
     [[nodiscard]] bool collectionFailed() const noexcept { return failed_; }
-    void cancelCollection() noexcept { collecting_ = false; }
+    void cancelCollection() noexcept {
+        if (collecting_) changed_ = true;
+        collecting_ = false;
+    }
     [[nodiscard]] bool underPressure() const noexcept {
         return live_ >= nextObjects_ || bytes_ >= nextBytes_;
+    }
+    /// Present when a caller can compare a completed trace with the current table.
+    [[nodiscard]] std::optional<std::uint64_t> collectionRevision() const noexcept {
+        if (changed_ || collecting_ || collectionRevision_ == 0 ||
+            collectionRevision_ == UINT64_MAX)
+            return std::nullopt;
+        return collectionRevision_;
     }
     [[nodiscard]] StringStats stats() const noexcept { return {live_, texts_.size(), bytes_}; }
 
@@ -140,6 +150,8 @@ private:
     std::pmr::unordered_map<std::pmr::string, std::uint64_t, Hash, Equal> handles_;
     std::uint64_t live_ = 0, bytes_ = 0;
     std::uint64_t nextObjects_ = 256, nextBytes_ = 65536;
+    std::uint64_t collectionRevision_ = 0;
+    bool changed_ = false;
     bool collecting_ = false, failed_ = false;
 };
 

@@ -830,6 +830,7 @@ HeapResult<bool> Heap::reaches(std::span<const HeapRoot> roots, HeapRoot target)
 
 HeapStatus Heap::collect(std::span<const HeapRoot> roots, HeapStringRoots strings) noexcept {
     if (collecting_) return failure(HeapError::InvalidType);
+    if (collectionRevision_ != UINT64_MAX) ++collectionRevision_;
     struct Collection {
         bool& active;
         explicit Collection(bool& flag) : active(flag) { active = true; }
@@ -844,7 +845,8 @@ HeapStatus Heap::collect(std::span<const HeapRoot> roots, HeapStringRoots string
         for (auto& e : objects_.entries)
             e.marked = false;
         std::pmr::vector<HeapRoot> work(roots.begin(), roots.end(), memory_);
-        if (appendModelRoots_) appendModelRoots_(modelFrame_, work);
+        const bool usingModelRoots = hasModelRoots();
+        if (usingModelRoots) appendModelRoots_(modelFrame_, work);
         for (std::size_t i = 0; i < objects_.entries.size(); ++i) {
             const auto& entry = objects_.entries[i];
             if (entry.value && entry.value->pins != 0)
@@ -948,6 +950,7 @@ HeapStatus Heap::collect(std::span<const HeapRoot> roots, HeapStringRoots string
             if (objects_.entries[i].value && !objects_.entries[i].marked)
                 objects_.release(static_cast<std::uint32_t>(i));
         changed_ = false;
+        collectedWithModelRoots_ = usingModelRoots;
         allocated_ = 0;
         nextCollection_ =
             std::max(std::uint64_t{1024}, live > UINT64_MAX / 2 ? UINT64_MAX : live * 2);
