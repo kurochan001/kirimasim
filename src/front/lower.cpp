@@ -1314,12 +1314,12 @@ void Lowerer::finishDesign() {
     uniqueTargets(callees_.byProcess);
     uniqueTargets(readCallees_.bySubroutine);
     uniqueTargets(readCallees_.byProcess);
-    const auto add = [&](std::vector<sir::SlotRange>& set, const sir::SlotRange& r) {
+    using Ranges = std::vector<sir::SlotRange>;
+    const auto add = [&](Ranges& set, const sir::SlotRange& r) {
         const sir::Slot& s = design_.slot(r.slot);
         for (const sir::SlotRange& w : set)
-            if (w.slot == r.slot && sir::covers(s, w, r)) return false;
+            if (w.slot == r.slot && sir::covers(s, w, r)) return;
         set.push_back(r);
-        return true;
     };
     // What each subroutine writes, with the functions it calls, and what it
     // reads, with the functions it calls outside assertion action blocks,
@@ -1352,24 +1352,57 @@ void Lowerer::finishDesign() {
         }
 
         struct Edge {
-            sir::SubroutineId caller, callee;
+            const Ranges& callee;
             std::size_t consumed = 0;
         };
-        std::vector<Edge> edges;
+        struct Caller {
+            Ranges& ranges;
+            std::vector<Edge> edges;
+        };
+        std::vector<Caller> callers;
         for (const auto& [sub, targets] : graph.bySubroutine) {
             if (!needed.contains(sub)) continue;
+            std::vector<Edge> edges;
             for (const auto target : targets)
-                if (sub != target && needed.contains(target)) edges.push_back({sub, target});
+                if (sub != target && needed.contains(target)) edges.push_back({ranges[target]});
+            if (!edges.empty()) callers.push_back({ranges[sub], std::move(edges)});
         }
-        // Lists only grow. Process each newly appended range once per edge,
-        // in call order even across a cycle, preserving ordered SIR metadata.
+
+        // Reuse one slot index across callers. The original vectors retain
+        // their insertion order and the links are used only to test coverage.
+        const auto noRange = std::numeric_limits<std::size_t>::max();
+        std::vector<std::size_t> heads(design_.slots.size(), noRange);
+        std::vector<std::size_t> links;
+        const auto indexRange = [&](sir::SlotId slot) {
+            auto& head = heads[slot.index()];
+            links.push_back(std::exchange(head, links.size()));
+        };
+        const auto addIndexed = [&](Ranges& set, const sir::SlotRange& r) {
+            const auto& slot = design_.slot(r.slot);
+            for (auto i = heads[r.slot.index()]; i != noRange; i = links[i])
+                if (sir::covers(slot, set[i], r)) return false;
+            indexRange(r.slot);
+            set.push_back(r);
+            return true;
+        };
+        // Visit edges in the same call order, even across a cycle, and
+        // process each appended range once per edge.
         for (bool changed = true; changed;) {
             changed = false;
-            for (auto& edge : edges) {
-                const auto& from = ranges[edge.callee];
-                auto& to = ranges[edge.caller];
-                while (edge.consumed < from.size())
-                    changed = add(to, from[edge.consumed++]) || changed;
+            for (auto& caller : callers) {
+                if (std::ranges::none_of(caller.edges, [](const Edge& edge) {
+                        return edge.consumed < edge.callee.size();
+                    }))
+                    continue;
+                links.clear();
+                for (const auto& r : caller.ranges)
+                    indexRange(r.slot);
+                for (auto& edge : caller.edges)
+                    while (edge.consumed < edge.callee.size())
+                        changed =
+                            addIndexed(caller.ranges, edge.callee[edge.consumed++]) || changed;
+                for (const auto& r : caller.ranges)
+                    heads[r.slot.index()] = noRange;
             }
         }
     };
