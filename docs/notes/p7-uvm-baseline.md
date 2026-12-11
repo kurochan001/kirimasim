@@ -2,7 +2,7 @@
 
 [日本語](p7-uvm-baseline.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-11, measured again on 2026-12-12. Base `8d627413`. The [workloads note](p7-uvm-workloads.md#rerun-2026-12-11) left `spi_avip` ready for the measurements of PERFORMANCE 5.3; on 2026-12-08 the maintainer chose it as the one UVM workload of PERFORMANCE 2 for now. This note records the first timed series of it, split by stage, with where the time goes, and proposes the P7 work it points to. It changes nothing under `src/`, `tests/` or `docs/spec/`; each work item below starts with its own proposal, and none is approved.
+Date: 2026-12-11, measured again on 2026-12-12. Base `8d627413`. Status: **approved on 2026-12-12**, all three questions as recommended (below). The [workloads note](p7-uvm-workloads.md#rerun-2026-12-11) left `spi_avip` ready for the measurements of PERFORMANCE 5.3; on 2026-12-08 the maintainer chose it as the one UVM workload of PERFORMANCE 2 for now. This note records the first timed series of it, split by stage, with where the time goes, and proposes the P7 work it points to. It changes nothing under `src/`, `tests/` or `docs/spec/`; each work item below starts with its own proposal.
 
 ## How it ran
 
@@ -101,6 +101,8 @@ Each item starts with a proposal: the rule, the one place that implements it, th
 1. Approve the items and the order above, each to come back as its own proposal?
 2. For W5, (a) raising the limit, or (b) a new format?
 3. Is this series enough to aim the work, with each item measured before and after on the maintainer's host, or should the series be repeated there first?
+
+**Answered on 2026-12-12, all as recommended:** the five items in the order W1, W2, W3, W4, W5, each coming back as its own proposal before any code; for W5, (a) raising the limit; and this series aims the work, with each item measured before and after on the maintainer's host.
 
 ## Not confirmed
 
