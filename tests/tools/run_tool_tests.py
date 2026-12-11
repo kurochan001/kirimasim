@@ -971,6 +971,85 @@ def mutant_detection(tmp: Path) -> None:
             failures.append("mutant detection did not restore its source")
 
 
+def mutant_memory(tmp: Path) -> None:
+    """A remembered test runs first and alone, and the whole suite runs only
+    when it passes; mistakes with a remembered test come first; --learned
+    records the catching test or null; --merge pools such files; and
+    --stop-after leaves the mistakes it does not reach as problems."""
+    spec = importlib.util.spec_from_file_location("mutants_memory_map", TOOLS / "mutants.py")
+    runner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runner)
+    root = tmp / "mutants_memory_map"
+    (root / "src").mkdir(parents=True)
+    for name in ("old", "new", "gone", "kept"):
+        (root / f"src/{name}.cpp").write_text("correct")
+    mistakes = [(name, f"src/{name}.cpp", "correct", "wrong") for name in ("new", "gone", "old", "kept")]
+    memory = root / "memory.json"
+    memory.write_text(json.dumps({"old": "suite/a.b", "gone": "suite/renamed", "kept": "suite/k"}))
+    learned = root / "learned.json"
+    calls = []
+
+    def tests(command):
+        calls.append(command)
+        mutated = [f for f in ("old", "new", "gone", "kept") if (root / f"src/{f}.cpp").read_text() == "wrong"]
+        if not mutated:
+            return 0, set(), []
+        if "-R" in command:
+            # The remembered tests of old and kept fail; the renamed one finds no test.
+            pattern = command[command.index("-R") + 1]
+            caught = {"old": r"^suite/a\.b$", "kept": "^suite/k$"}.get(mutated[0]) == pattern
+            return int(caught), set(), [pattern.strip("^$").replace("\\", "")] if caught else []
+        # The whole suite: gone is caught by another test, new survives.
+        return (1, set(), ["suite/other"]) if mutated[0] == "gone" else (0, set(), [])
+
+    def run_main(extra, clock=None):
+        output = io.StringIO()
+        with mock.patch.object(runner, "ROOT", root), \
+             mock.patch.object(runner.time, "monotonic", side_effect=clock) if clock \
+             else contextlib.nullcontext(), \
+             mock.patch.object(runner, "MUTANTS", mistakes), \
+             mock.patch.object(runner, "run", return_value=0), \
+             mock.patch.object(runner, "run_tests", side_effect=tests), \
+             mock.patch.object(sys, "argv", ["mutants.py", *extra]), \
+             contextlib.redirect_stdout(output):
+            return runner.main(), output.getvalue()
+
+    result, output = run_main(["--memory", str(memory), "--learned", str(learned)])
+    order = [line.split()[1] for line in output.splitlines()
+             if line.startswith(("caught", "SURVIVED"))]
+    whole = [c for c in calls if "--stop-on-failure" in c]
+    alone = [c for c in calls if "-R" in c]
+    if order != ["gone", "old", "kept", "new"]:
+        failures.append(f"mutant memory: remembered mistakes do not come first: {order}")
+    if [c[c.index("-R") + 1] for c in alone] != ["^suite/renamed$", r"^suite/a\.b$", "^suite/k$"]:
+        failures.append(f"mutant memory: remembered tests ran as {alone}")
+    if len(whole) != 2 or result != 1:
+        failures.append(f"mutant memory: {len(whole)} whole-suite runs, exit code {result}")
+    if json.loads(learned.read_text()) != {"gone": "suite/other", "old": "suite/a.b",
+                                            "kept": "suite/k", "new": None}:
+        failures.append(f"mutant memory: learned {learned.read_text()!r}")
+
+    pooled = root / "pooled.json"
+    shard = root / "shard.json"
+    shard.write_text(json.dumps({"old": None, "gone": "suite/other"}))
+    with mock.patch.object(sys, "argv", ["mutants.py", "--merge", str(pooled), str(memory),
+                                         str(root / "missing.json"), str(shard)]), \
+         contextlib.redirect_stdout(io.StringIO()):
+        merged = runner.main()
+    if merged != 0 or json.loads(pooled.read_text()) != {"gone": "suite/other", "kept": "suite/k"}:
+        failures.append(f"mutant memory: merge gave {pooled.read_text()!r}")
+
+    calls.clear()
+    # A clock that moves a minute at each look: the first mistake starts at
+    # the limit of one minute, and the second would start past it.
+    result, output = run_main(["--stop-after", "1"], clock=(60.0 * i for i in range(100)))
+    if result != 1 or "3 mistake(s) not run" not in output or "4 problem(s)" not in output:
+        failures.append(f"mutant memory: --stop-after gave {result}, {output!r}")
+    for name in ("old", "new", "gone", "kept"):
+        if (root / f"src/{name}.cpp").read_text() != "correct":
+            failures.append(f"mutant memory: src/{name}.cpp was not restored")
+
+
 def mutant_memory_bound() -> None:
     """mutants.py stops a process under ctest whose resident memory passes
     the bound, so that its test fails at once, and lets a process below the
@@ -1119,6 +1198,7 @@ def main() -> int:
         release_flags(tmp)
         mutants_check(tmp)
         mutant_detection(tmp)
+        mutant_memory(tmp)
         mutant_memory_bound()
         feature_probe_report(tmp)
         acceptance_flow()

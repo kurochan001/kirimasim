@@ -8,7 +8,9 @@ that some test fails. A mistake that no test catches is a hole in the
 tests.
 
   tools/mutants.py [--preset dev] [--only <name>] [--shard <k>/<n>]
+                   [--memory <file>] [--learned <file>] [--stop-after <minutes>]
   tools/mutants.py --check [--root <dir>]
+  tools/mutants.py --merge <out> <in>...
 
 A mistake counts as caught when some test fails, or when a test that ran
 on the unchanged sources is skipped as unsupported: a mistake can turn a
@@ -20,6 +22,17 @@ the list (the nightly mutants jobs). Each mistake's line gives the seconds
 of its build and of its tests and the first test that failed, and a
 failing run of the unchanged sources names its failed tests, so that a
 nightly job that reaches its time limit shows where the time went.
+
+--memory names a file that maps each mistake to the test that caught it
+last time. That test runs first, alone, and the whole suite runs only if it
+passes; mistakes with a remembered test come first. --learned writes, after
+each mistake, what this run found: the test that caught it, or null when
+none did. --merge applies files of that form in order to an empty map (a
+later file wins, null removes) and writes the result, so that the nightly
+jobs pool what their shards learned. --stop-after starts no new mistake
+after that many minutes; the mistakes not run count as problems. A
+remembered test cannot make a mistake look caught that is not: the
+unchanged sources pass every test first, as before.
 
 Each mistake is a text replacement that must match exactly once. The source
 file is always restored, even when the run is interrupted; the script
@@ -42,6 +55,7 @@ every test run, not first by the nightly run of the mistakes.
 
 import argparse
 import contextlib
+import json
 import os
 import re
 import signal
@@ -4760,6 +4774,29 @@ def run_tests(cmd: list[str], max_rss_mib: int = MAX_TEST_RSS_MIB
     return p.returncode, skipped, failed
 
 
+def name_pattern(test: str) -> str:
+    """A ctest -R pattern that matches the test of this name only."""
+    return "^" + re.sub(r"([\\^$.|?*+()\[\]{}])", r"\\\1", test) + "$"
+
+
+def merge(out: Path, inputs: list[Path]) -> int:
+    """Writes to out the map that the --learned files inputs give, applied
+    in order to an empty map; a file that does not exist adds nothing."""
+    memory: dict[str, str] = {}
+    for path in inputs:
+        if not path.exists():
+            continue
+        for name, test in json.loads(path.read_text(encoding="utf-8")).items():
+            if isinstance(test, str):
+                memory[name] = test
+            else:
+                memory.pop(name, None)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(dict(sorted(memory.items())), indent=1) + "\n", encoding="utf-8")
+    print(f"mutants: {len(memory)} remembered test(s) in {out}")
+    return 0
+
+
 def check(root: Path) -> int:
     """1 if the text of some mistake is not in its file exactly once."""
     bad = 0
@@ -4782,9 +4819,28 @@ def main() -> int:
                     help="only check that every mistake applies; build and run nothing")
     ap.add_argument("--root", type=Path, default=ROOT,
                     help="with --check: the tree whose files are checked")
+    ap.add_argument("--memory", type=Path, default=None,
+                    help="the test that caught each mistake last time (JSON)")
+    ap.add_argument("--learned", type=Path, default=None,
+                    help="write what this run found for each mistake (JSON)")
+    ap.add_argument("--stop-after", type=float, default=0.0, metavar="MINUTES",
+                    help="start no new mistake after this many minutes (0: no limit)")
+    ap.add_argument("--merge", type=Path, nargs="+", default=None, metavar="FILE",
+                    help="<out> <in>...: pool --learned files into one --memory file")
     args = ap.parse_args()
     if args.check:
         return check(args.root)
+    if args.merge is not None:
+        if len(args.merge) < 2:
+            print("mutants: --merge needs <out> and at least one <in>", file=sys.stderr)
+            return 2
+        return merge(args.merge[0], args.merge[1:])
+    started = time.monotonic()
+    memory: dict[str, str] = {}
+    if args.memory is not None and args.memory.exists():
+        memory = {name: test for name, test in
+                  json.loads(args.memory.read_text(encoding="utf-8")).items()
+                  if isinstance(test, str)}
     m = re.fullmatch(r"(\d+)/(\d+)", args.shard)
     if not m or not 1 <= int(m.group(1)) <= int(m.group(2)):
         print(f"mutants: --shard {args.shard}: expected k/n with 1 <= k <= n", file=sys.stderr)
@@ -4813,9 +4869,19 @@ def main() -> int:
             print(f"mutants: failed on the unchanged sources: {t}", file=sys.stderr)
         return 2
 
-    print(f"mutants: {len(chosen)} of {len(MUTANTS)} (shard {k}/{n})")
+    # A mistake with a remembered test takes a build and one test, so a run
+    # that reaches --stop-after has still checked all of those.
+    chosen.sort(key=lambda mu: mu[0] not in memory)
+    print(f"mutants: {len(chosen)} of {len(MUTANTS)} (shard {k}/{n}), "
+          f"{sum(mu[0] in memory for mu in chosen)} with a remembered test")
     bad = 0
-    for name, rel, old, new in chosen:
+    learned: dict[str, str | None] = {}
+    for done, (name, rel, old, new) in enumerate(chosen):
+        if args.stop_after and time.monotonic() - started > args.stop_after * 60:
+            left = len(chosen) - done
+            print(f"mutants: stopped after {args.stop_after:g} minutes; {left} mistake(s) not run")
+            bad += left
+            break
         path = ROOT / rel
         original = path.read_text(encoding="utf-8")
         if original.count(old) != 1:
@@ -4830,14 +4896,23 @@ def main() -> int:
                 bad += 1
                 continue
             built = time.monotonic()
-            rc, skipped, failed = run_tests(mutated_test)
+            caught = False
+            if name in memory:
+                rc, skipped, failed = run_tests(test + ["-R", name_pattern(memory[name])])
+                caught = rc != 0 or not skipped <= skipped_before
+            if not caught:
+                rc, skipped, failed = run_tests(mutated_test)
+                caught = rc != 0 or not skipped <= skipped_before
             tested = time.monotonic()
-            caught = rc != 0 or not skipped <= skipped_before
         finally:
             path.write_text(original, encoding="utf-8")
         by = failed[0] if failed else next(iter(sorted(skipped - skipped_before)), "-")
         print(f"{'caught' if caught else 'SURVIVED':14}  {name}  "
               f"[build {built - start:.0f} s, tests {tested - built:.0f} s, {by}]")
+        learned[name] = by if caught and by != "-" else None
+        if args.learned is not None:
+            args.learned.parent.mkdir(parents=True, exist_ok=True)
+            args.learned.write_text(json.dumps(learned, indent=1) + "\n", encoding="utf-8")
         bad += 0 if caught else 1
     if run(build) != 0:
         print("mutants: the unchanged sources do not build", file=sys.stderr)

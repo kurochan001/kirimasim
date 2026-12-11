@@ -395,6 +395,17 @@ A compiled mutation is caught by a failing test or a newly unsupported skip.
 `DOES NOT APPLY`, `DOES NOT BUILD` and `SURVIVED` are problems, not successful
 negative controls. Ensure the selected set is nonempty.
 
+With 2,088 mutations (66 per partition) every partition reached the limit again
+(2026-12-11): one mutation took 10.5 minutes, most of it the whole suite. Each
+line now gives the seconds of the build and the tests and the test that caught
+it. `--memory <file>` runs the test that caught a mutation last time first,
+alone, and the whole suite only if it passes; `--learned <file>` writes what a
+run found, `--merge` pools those files, and `--stop-after <minutes>` starts no
+new mutation after the limit and counts the rest as problems. Nightly keeps the
+pooled map in the Actions cache between nights. A remembered
+test changes the order, not the rule: the unchanged baseline still passes the
+whole suite first.
+
 For operation counts:
 
 ```sh

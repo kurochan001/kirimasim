@@ -684,6 +684,10 @@ jobs:
   # list (tools/mutants.py --shard). All eight previous shards reached the
   # hosted runner's six-hour limit with the 1,126-entry catalogue. Keep
   # every check, with at most 36 mutations per shard at that checkpoint.
+  # With 2,088 entries (66 a shard) every shard reached the limit again
+  # (2026-12-11): a mistake took 10.5 minutes, most of it the whole suite.
+  # The test that caught a mistake the night before now runs first, alone
+  # (--memory).
   mutants:
     name: mutants (${{ matrix.shard }}/32)
     strategy:
@@ -718,13 +722,70 @@ jobs:
 
       - run: cmake --preset dev
       - run: cmake --build --preset dev
+
+      # The map from each mistake to the test that caught it, as the
+      # mutants-memory job pooled it from the shards of the last night.
+      - name: Restore the tests that caught each mistake
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/mutants-memory.json
+          key: mutants-memory-${{ github.run_id }}
+          restore-keys: mutants-memory-
+
       # bash runs with pipefail, so a surviving mutant fails the step even
       # though tee, the last command of the pipe, succeeds. -u writes each
       # mutant's line at once, so the log shows how far a stopped run got.
+      # --stop-after leaves time, within the six hours, for the mistake in
+      # progress, the final build and the upload of what the shard learned.
       - shell: bash
         run: >
           python3 -u tools/mutants.py --preset dev --shard ${{ matrix.shard }}/32
+          --memory build/mutants-memory.json --learned build/mutants-learned.json
+          --stop-after 280
           | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep what this shard learned
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutants-learned-${{ matrix.shard }}
+          path: build/mutants-learned.json
+          if-no-files-found: ignore
+          retention-days: 3
+
+  # Pools what the shards learned into the map that the next night's shards
+  # restore (tools/mutants.py --merge): the last map first, so that a shard
+  # that stopped early keeps what was known of the mistakes it did not run.
+  mutants-memory:
+    needs: mutants
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Restore the tests that caught each mistake
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/mutants-memory.json
+          key: mutants-memory-${{ github.run_id }}
+          restore-keys: mutants-memory-
+
+      - name: Download what the shards learned
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mutants-learned-*
+          path: build/learned
+
+      - shell: bash
+        run: >
+          python3 tools/mutants.py --merge build/mutants-memory.json
+          build/mutants-memory.json build/learned/*/mutants-learned.json
+
+      - name: Save the tests that caught each mistake
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/mutants-memory.json
+          key: mutants-memory-${{ github.run_id }}
 
   slang-main:
     # Watches slang's main branch: builds kirimasim against its latest
