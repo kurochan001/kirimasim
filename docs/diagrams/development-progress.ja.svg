@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · 開発の進捗</title>
-  <desc id="desc">P0〜P6 は完了。P6 は 2026-12-06 に 0.6.0 で公開。2026-12-07 に P7 から P6 に戻した埋め込みの計画（lib-create）は、M0〜M4 の 5 つのマイルストーンすべてが終了条件を満たし、0.6.1 で公開。P7 は進行中。randomize() with でハンドル越しの名前と $countones に対応し、spi_avip の転送試験が 2026-12-11 に初めて完走した。当面の PERFORMANCE 2 の測定対象は spi_avip。並列実行の計画は 2026-12-07 に承認し、P15 M2 の後に始める。RTL の速度の最終調整は予定。配布では、リリースが Linux と macOS のアーカイブを作るようになり、CI が一緒に動かしたリビジョンの表を検査する。セットアップのアクション、コンテナイメージ、sv-tests のランナーは未着手。P8 は提案中。</desc>
+  <desc id="desc">P0〜P6 は完了。0.6.1 で lib-create を公開。P7 では SPI 転送試験が完走し、UVM の実行を高速化中。他のシミュレータとの UVM 速度比較は保留。並列実行の調査は P15 M2 の後、RTL の最終調整は P15 M4 の後に予定。P8 は提案中。Linux と macOS のバイナリは次のリリースから配布予定。</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -15,7 +15,7 @@
   <rect x="1" y="1" width="678" height="623" rx="12" fill="#fcfdfb" stroke="#cdd8d9"/>
   <path d="M25 25v22" stroke="#007d69" stroke-width="4"/>
   <text x="38" y="47" class="title">開発の進捗</text>
-  <text x="655" y="44" class="date" text-anchor="end">2026-12-08</text>
+  <text x="655" y="44" class="date" text-anchor="end">2026-12-12</text>
   <rect x="24" y="69" width="204" height="48" rx="6" fill="#edf2f2"/>
   <path d="M37 93l4 4 7-9" fill="none" stroke="#385866" stroke-width="2.5"/>
   <text x="56" y="99" class="phase">P0–P6</text>
@@ -32,16 +32,16 @@
   <text x="655" y="150" class="section" text-anchor="end">5 のうち 5</text>
   <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#385866"/>
   <text x="25" y="190" class="status">5 つとも終了条件を満たした。2026-12-07 に P7 から P6 に戻した</text>
-  <text x="25" y="240" class="section">P7 の部分</text>
+  <text x="25" y="240" class="section">P7 の進捗</text>
   <path d="M24 253h632" stroke="#bdccce"/>
   <text x="26" y="279" class="name">UVM とテストベンチの高速化</text>
-  <text x="654" y="279" class="status active" text-anchor="end">2026-12-11 に SPI の転送試験が完走</text>
+  <text x="654" y="279" class="status active" text-anchor="end">SPI 転送を確認、GC の処理を削減</text>
   <path d="M24 289h632" stroke="#dce4e4"/>
   <text x="26" y="313" class="name">並列実行</text>
-  <text x="654" y="313" class="status" text-anchor="end">計画を 2026-12-07 に承認、P15 M2 の後に開始</text>
+  <text x="654" y="313" class="status" text-anchor="end">計画承認済み。P15 M2 の後に調査</text>
   <path d="M24 323h632" stroke="#dce4e4"/>
   <text x="26" y="347" class="name">RTL の速度の最終調整</text>
-  <text x="654" y="347" class="status" text-anchor="end">予定、P15 M4 の後</text>
+  <text x="654" y="347" class="status" text-anchor="end">P15 M4 の後に予定</text>
   <path d="M24 357h632" stroke="#dce4e4"/>
   <text x="25" y="407" class="section">配布</text>
   <path d="M24 420h632" stroke="#bdccce"/>
@@ -52,9 +52,9 @@
   <text x="654" y="480" class="status" text-anchor="end">2026-12-07 から CI で検査</text>
   <path d="M24 490h632" stroke="#dce4e4"/>
   <text x="26" y="514" class="name">セットアップ、イメージ、sv-tests</text>
-  <text x="654" y="514" class="status" text-anchor="end">未着手</text>
+  <text x="654" y="514" class="status" text-anchor="end">セットアップは提案中、ほかは未着手</text>
   <path d="M24 524h632" stroke="#dce4e4"/>
   <rect x="24" y="540" width="632" height="60" rx="6" fill="#e5f4ef"/>
-  <text x="37" y="565" class="name active">次は SPI の作業負荷の計測</text>
-  <text x="37" y="587" class="status">PERFORMANCE 5.3 の UVM 作業負荷は spi_avip</text>
+  <text x="37" y="565" class="name active">他のシミュレータとの UVM 速度比較は保留</text>
+  <text x="37" y="587" class="status">同じ spi_avip で転送数や照合結果、終了時刻の一致を確認してから計測します。</text>
 </svg>
