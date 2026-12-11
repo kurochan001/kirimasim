@@ -1101,6 +1101,9 @@ TEST(Sir, StructureRowsOfTheTypeTable) {
             reject(&TypeEntry::fields, p.fields, foreign);
         if (kind != TypeEntryKind::Queue)
             reject(&TypeEntry::maxElements, 1U, "only a queue descriptor has a capacity");
+        if (!container && kind != TypeEntryKind::Assoc)
+            reject(&TypeEntry::elementDefault, ConstId{0},
+                   "only a container descriptor has an element default");
         if (kind == TypeEntryKind::Array || kind == TypeEntryKind::Udp ||
             kind == TypeEntryKind::UnpackedStruct)
             reject(&TypeEntry::value, u2(8), "rows have no value type");

@@ -183,11 +183,22 @@ bool equivalentValueTypes(const Design& d, Type a, Type b) {
             containerValueType(d, b.detail) != b)
             return false;
         if (a.kind == TypeKind::Assoc) return a == b;
-        if (d.types[a.detail.index()].fixedRow != d.types[b.detail.index()].fixedRow) return false;
-        a = d.types[a.detail.index()].value;
-        b = d.types[b.detail.index()].value;
+        const TypeEntry& x = d.types[a.detail.index()];
+        const TypeEntry& y = d.types[b.detail.index()];
+        if (x.fixedRow != y.fixedRow || !sameConstant(d, x.elementDefault, y.elementDefault))
+            return false;
+        a = x.value;
+        b = y.value;
     }
     return false;
+}
+
+bool sameConstant(const Design& d, ConstId a, ConstId b) {
+    if (a == b) return true;
+    if (a.index() >= d.constants.size() || b.index() >= d.constants.size()) return false;
+    const Constant& x = d.constant(a);
+    const Constant& y = d.constant(b);
+    return x.type == y.type && x.aWords == y.aWords && x.bWords == y.bWords && x.bytes == y.bytes;
 }
 
 bool isContainerOp(Op op) { return op >= Op::ContainerNew && op <= Op::AssocErase; }

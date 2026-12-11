@@ -73,6 +73,7 @@ KIRIMASIM_SIR_FIELD(TypeEntry, maxElements, value)
 KIRIMASIM_SIR_FIELD(TypeEntry, fixedRow, value)
 KIRIMASIM_SIR_FIELD(TypeEntry, keyLayout, value)
 KIRIMASIM_SIR_FIELD(TypeEntry, keyParts, value)
+KIRIMASIM_SIR_FIELD(TypeEntry, elementDefault, optional)
 
 KIRIMASIM_SIR_RECORD(InterfaceSpecialization, "interfaceSpecialization")
 KIRIMASIM_SIR_FIELD(InterfaceSpecialization, definition, value)
@@ -707,7 +708,9 @@ KIRIMASIM_SIR_FIELD(NbaStringCharTarget, value, value)
 
 // Kinds of the records that have kinds (M3): KIRIMASIM_SIR_KIND(Struct, Kind, "text") and the fields
 // each kind writes, in text order: KIRIMASIM_SIR_KIND_FIELD(Struct, Kind, member). From what the format-0
-// printer writes for each kind; a field that a kind does not list cannot be written for it.
+// printer writes for each kind; a field that a kind does not list cannot be written for it. A kind
+// writes a field that its record marks optional only when it differs from the default, as other
+// records do (TypeEntry.elementDefault, SIR_SPEC.md 4.3).
 KIRIMASIM_SIR_KIND(Operand, Operand::Kind::Temp, "temp")
 KIRIMASIM_SIR_KIND_FIELD(Operand, Operand::Kind::Temp, id)
 KIRIMASIM_SIR_KIND(Operand, Operand::Kind::Const, "const")
@@ -779,15 +782,18 @@ KIRIMASIM_SIR_KIND(TypeEntry, TypeEntryKind::DynArray, "dynArray")
 KIRIMASIM_SIR_KIND_FIELD(TypeEntry, TypeEntryKind::DynArray, name)
 KIRIMASIM_SIR_KIND_FIELD(TypeEntry, TypeEntryKind::DynArray, value)
 KIRIMASIM_SIR_KIND_FIELD(TypeEntry, TypeEntryKind::DynArray, fixedRow)
+KIRIMASIM_SIR_KIND_FIELD(TypeEntry, TypeEntryKind::DynArray, elementDefault)
 KIRIMASIM_SIR_KIND(TypeEntry, TypeEntryKind::Assoc, "assoc")
 KIRIMASIM_SIR_KIND_FIELD(TypeEntry, TypeEntryKind::Assoc, name)
 KIRIMASIM_SIR_KIND_FIELD(TypeEntry, TypeEntryKind::Assoc, value)
 KIRIMASIM_SIR_KIND_FIELD(TypeEntry, TypeEntryKind::Assoc, keyLayout)
 KIRIMASIM_SIR_KIND_FIELD(TypeEntry, TypeEntryKind::Assoc, keyParts)
+KIRIMASIM_SIR_KIND_FIELD(TypeEntry, TypeEntryKind::Assoc, elementDefault)
 KIRIMASIM_SIR_KIND(TypeEntry, TypeEntryKind::Queue, "queue")
 KIRIMASIM_SIR_KIND_FIELD(TypeEntry, TypeEntryKind::Queue, name)
 KIRIMASIM_SIR_KIND_FIELD(TypeEntry, TypeEntryKind::Queue, value)
 KIRIMASIM_SIR_KIND_FIELD(TypeEntry, TypeEntryKind::Queue, maxElements)
+KIRIMASIM_SIR_KIND_FIELD(TypeEntry, TypeEntryKind::Queue, elementDefault)
 KIRIMASIM_SIR_KIND(TypeEntry, TypeEntryKind::Udp, "udp")
 KIRIMASIM_SIR_KIND_FIELD(TypeEntry, TypeEntryKind::Udp, name)
 KIRIMASIM_SIR_KIND_FIELD(TypeEntry, TypeEntryKind::Udp, inputs)

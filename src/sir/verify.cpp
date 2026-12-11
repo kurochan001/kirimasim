@@ -510,6 +510,8 @@ private:
         const auto* y = containerElement(b);
         if (a.kind == TypeKind::Assoc || b.kind == TypeKind::Assoc) return x && y && a == b;
         return x && y && d_.typeEntry(a.detail).fixedRow == d_.typeEntry(b.detail).fixedRow &&
+               sameConstant(d_, d_.typeEntry(a.detail).elementDefault,
+                            d_.typeEntry(b.detail).elementDefault) &&
                equivalentValueTypes(d_, *x, *y);
     }
     void checkValueType(Type t, const std::string& where, SourceLoc loc = {},
@@ -607,6 +609,7 @@ private:
             const std::string where = "type !" + std::to_string(i);
             checkValueType(t.value, where);
             checkOwnData(t, where);
+            checkElementDefault(t, where);
             for (const Field& f : t.fields)
                 if (!typeRefOk(f.type)) error(where, "field type out of range");
             switch (t.kind) {
@@ -719,6 +722,8 @@ private:
             error(where, "struct, array and UDP rows have no value type");
         if (t.maxElements != 0 && omitted(&TypeEntry::maxElements))
             error(where, "only a queue descriptor has a capacity");
+        if (t.elementDefault != kNone && omitted(&TypeEntry::elementDefault))
+            error(where, "only a container descriptor has an element default");
         if ((t.keyLayout != kNone && omitted(&TypeEntry::keyLayout)) ||
             (!t.keyParts.empty() && omitted(&TypeEntry::keyParts)) ||
             (t.fixedRow && omitted(&TypeEntry::fixedRow)) ||
@@ -735,6 +740,34 @@ private:
             error(where, container ? "container descriptor has unrelated aggregate data"
                                    : "row holds data of another kind of row");
         }
+    }
+
+    /// The element default of a container row (SIR_SPEC.md 4.3): held by the innermost row, a
+    /// constant of exactly its element value type, integral, real or shortreal, and held only
+    /// where it changes an element: unlike the type's default, or of a four-state element.
+    void checkElementDefault(const TypeEntry& t, const std::string& where) {
+        if (t.elementDefault == kNone || !typeEntryWrites(t.kind, &TypeEntry::elementDefault))
+            return;
+        const Type e = t.value;
+        if (isContainer(e)) {
+            error(where, "a container of containers has no element default");
+            return;
+        }
+        if (t.elementDefault.index() >= d_.constants.size()) {
+            error(where, "element default out of range");
+            return;
+        }
+        const Constant& c = d_.constant(t.elementDefault);
+        if (c.type != e) {
+            error(where, "element default does not have the element type");
+            return;
+        }
+        if (!(isIntegral(e) && e.width != 0) && !isReal(e)) {
+            error(where, "element default must be integral, real or shortreal");
+            return;
+        }
+        if (!isFourState(e) && std::ranges::all_of(c.aWords, [](auto w) { return w == 0; }))
+            error(where, "element default equals the default of its type");
     }
 
     /// A UDP table (SIR_SPEC.md 4.3): rows of one symbol of table 29-1 per

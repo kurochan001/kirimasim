@@ -231,6 +231,9 @@ struct TypeEntry {
     std::optional<FixedRow> fixedRow;
     PatternId keyLayout = kNone;
     std::vector<Type> keyParts;
+    /// Container rows whose element is not a container: the constant that a new or missing
+    /// element takes instead of its type's default, or none (SIR_SPEC.md 4.2, 4.3).
+    ConstId elementDefault = kNone;
 };
 
 /// A constant: an integral value of any width (four-state if the type is),
@@ -1525,8 +1528,14 @@ const char* opName(Op op);
 /// Value type of a container descriptor, or void for other rows and invalid IDs.
 Type containerValueType(const Design& design, TypeId id);
 /// Physical value-type equivalence; queue capacities do not distinguish
-/// equivalent ref targets (6.22.2, 13.5.2). Nested containers are iterative.
+/// equivalent ref targets (6.22.2, 13.5.2), element defaults do, at every
+/// level (SIR_SPEC.md 4.3). Nested containers are iterative.
 bool equivalentValueTypes(const Design& design, Type a, Type b);
+/// Whether two constant IDs give the same value: the same ID (none included),
+/// or constants of one type with the same words and bytes. Container rows
+/// compare their element defaults so (SIR_SPEC.md 4.3), as equal defaults
+/// need not share a constant.
+bool sameConstant(const Design& design, ConstId a, ConstId b);
 bool isContainerOp(Op op);
 /// A container mutation changes the receiver through operand 1 (a ref),
 /// rather than publishing an updated handle as an instruction result.

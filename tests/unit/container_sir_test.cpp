@@ -5,8 +5,10 @@
 // The tests build SIR independently of front, so malformed descriptors and
 // operands are checked even before a language producer can make them.
 #include <algorithm>
+#include <bit>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -14,6 +16,8 @@
 
 #include "kirimasim/sir/design.h"
 #include "kirimasim/sir/text.h"
+#include "kirimasim/sir/text_v1.h"
+#include "kirimasim/sir/verified.h"
 #include "kirimasim/sir/verify.h"
 
 namespace {
@@ -741,6 +745,266 @@ TEST(ContainerSir, SwapRequiresCapturedTypedReceiverAndTwoIntegralIndices) {
         }
         EXPECT_FALSE(errorsOf(d).empty()) << broken;
     }
+}
+
+// Element defaults of container rows (SIR_SPEC 4.2, 4.3; 7.2.2, Table 7-1).
+ConstId addConstant(Design& d, Type type, std::uint64_t a, std::uint64_t b = 0) {
+    Constant c;
+    c.type = type;
+    c.aWords = {a};
+    if (isFourState(type)) c.bWords = {b};
+    d.constants.push_back(std::move(c));
+    return ConstId{static_cast<std::uint32_t>(d.constants.size() - 1)};
+}
+
+TypeEntry containerRow(TypeEntryKind kind, std::string name, Type element, ConstId preset) {
+    TypeEntry row;
+    row.kind = kind;
+    row.name = std::move(name);
+    row.value = element;
+    row.elementDefault = preset;
+    return row;
+}
+
+const Type kRealType{TypeKind::Real, 0};
+const Type kShortRealType{TypeKind::ShortReal, 0};
+
+// !0..!5 hold a default, each of another element type or kind; !6 nests !1 and holds none.
+Design elementDefaults() {
+    Design d;
+    const ConstId five = addConstant(d, u2(8), 5);
+    // 4'b1x0z: a = 1100, b = 0101.
+    const ConstId mixed = addConstant(d, u4(4), 0b1100, 0b0101);
+    const ConstId zero = addConstant(d, u4(4), 0);
+    const ConstId half = addConstant(d, kRealType, std::bit_cast<std::uint64_t>(1.5));
+    const ConstId quarter = addConstant(d, kShortRealType, std::bit_cast<std::uint32_t>(0.25F));
+    PatternLayout key;
+    key.kind = PatternLayout::Kind::Integral;
+    key.value = s2(32);
+    d.patterns = {key};
+    TypeEntry map = containerRow(TypeEntryKind::Assoc, "map", u2(8), five);
+    map.keyLayout = PatternId{0};
+    map.keyParts = {key.value};
+    d.types = {containerRow(TypeEntryKind::DynArray, "bits", u2(8), five),
+               containerRow(TypeEntryKind::Queue, "logic", u4(4), mixed),
+               containerRow(TypeEntryKind::Queue, "zero", u4(4), zero),
+               containerRow(TypeEntryKind::DynArray, "real", kRealType, half),
+               containerRow(TypeEntryKind::Queue, "short", kShortRealType, quarter),
+               map,
+               containerRow(TypeEntryKind::Queue, "outer", queueType(TypeId{1}), kNone)};
+    return d;
+}
+
+TEST(ContainerSir, ElementDefaultsVerifyOnlyOnInnermostRowsOfTheirElementType) {
+    const Design good = elementDefaults();
+    ASSERT_EQ(errorsOf(good), "");
+    const std::string text = toText(good);
+    for (const std::string row : {"type !0 dynarray \"bits\" : i2<8> default=8'h05\n",
+                                  "type !1 queue \"logic\" : i4<4> capacity=0 default=4'b1x0z\n",
+                                  "type !2 queue \"zero\" : i4<4> capacity=0 default=4'h0\n",
+                                  "type !3 dynarray \"real\" : real default=1.5\n",
+                                  "type !4 queue \"short\" : shortreal capacity=0 default=0.25\n",
+                                  "type !5 assoc \"map\" : i2<8> default=8'h05\n",
+                                  "type !6 queue \"outer\" : queue<!1> capacity=0\n"})
+        EXPECT_NE(text.find(row), std::string::npos) << row << text;
+    EXPECT_EQ(playground().types.size(), 3U);
+    EXPECT_EQ(toText(playground()).find(" default="), std::string::npos);
+
+    const auto rejects = [&](auto change, const std::string& message) {
+        Design d = good;
+        change(d);
+        const std::string errors = errorsOf(d);
+        EXPECT_NE(errors.find(message), std::string::npos) << message << "\n" << errors;
+    };
+    const std::string wrongType = "element default does not have the element type";
+    rejects([](Design& d) { d.types[0].elementDefault = addConstant(d, s2(8), 5); }, wrongType);
+    rejects([](Design& d) { d.types[0].elementDefault = addConstant(d, u2(16), 5); }, wrongType);
+    rejects([](Design& d) { d.types[0].elementDefault = addConstant(d, u4(8), 5); }, wrongType);
+    rejects([](Design& d) { d.types[3].elementDefault = ConstId{4}; }, wrongType);
+    rejects([](Design& d) { d.types[0].elementDefault = ConstId{99}; },
+            "element default out of range");
+    rejects([](Design& d) { d.types[6].elementDefault = ConstId{1}; },
+            "a container of containers has no element default");
+    const std::string typeDefault = "element default equals the default of its type";
+    rejects([](Design& d) { d.types[0].elementDefault = addConstant(d, u2(8), 0); }, typeDefault);
+    rejects([](Design& d) { d.types[3].elementDefault = addConstant(d, kRealType, 0); },
+            typeDefault);
+    rejects([](Design& d) { d.types[5].elementDefault = addConstant(d, u2(8), 0); }, typeDefault);
+    rejects(
+        [](Design& d) {
+            Constant word;
+            word.type = Type{TypeKind::String, 0};
+            word.bytes = "x";
+            d.constants.push_back(word);
+            d.types.push_back(
+                containerRow(TypeEntryKind::Queue, "text", word.type,
+                             ConstId{static_cast<std::uint32_t>(d.constants.size() - 1)}));
+        },
+        "element default must be integral, real or shortreal");
+    for (const TypeEntryKind kind :
+         {TypeEntryKind::Enum, TypeEntryKind::PackedStruct, TypeEntryKind::UnpackedStruct,
+          TypeEntryKind::Array, TypeEntryKind::Udp}) {
+        SCOPED_TRACE(kindName(kind));
+        rejects(
+            [&](Design& d) {
+                TypeEntry row;
+                row.kind = kind;
+                row.elementDefault = ConstId{0};
+                d.types.push_back(row);
+            },
+            "only a container descriptor has an element default");
+    }
+}
+
+TEST(ContainerSir, ElementDefaultsTakePartInRowEquivalenceByValue) {
+    Design d = elementDefaults();
+    const auto row = [&](TypeEntry entry) {
+        d.types.push_back(std::move(entry));
+        return TypeId{static_cast<std::uint32_t>(d.types.size() - 1)};
+    };
+    // The same value in another constant, another value, and none.
+    const TypeId same =
+        row(containerRow(TypeEntryKind::DynArray, "same", u2(8), addConstant(d, u2(8), 5)));
+    const TypeId other =
+        row(containerRow(TypeEntryKind::DynArray, "other", u2(8), addConstant(d, u2(8), 6)));
+    const TypeId plain = row(containerRow(TypeEntryKind::DynArray, "plain", u2(8), kNone));
+    // Queues: the capacity still does not count, the default does, at every level.
+    TypeEntry bounded =
+        containerRow(TypeEntryKind::Queue, "bounded", u4(4), addConstant(d, u4(4), 0b1100, 0b0101));
+    bounded.maxElements = 5;
+    const TypeId boundedId = row(bounded);
+    const TypeId changed = row(containerRow(TypeEntryKind::Queue, "changed", u4(4),
+                                            addConstant(d, u4(4), 0b1100, 0b0100)));
+    const TypeId outerSame =
+        row(containerRow(TypeEntryKind::Queue, "outer_same", queueType(boundedId), kNone));
+    const TypeId outerChanged =
+        row(containerRow(TypeEntryKind::Queue, "outer_changed", queueType(changed), kNone));
+    ASSERT_EQ(errorsOf(d), "");
+
+    const Type bits = dynarrayType(TypeId{0});
+    EXPECT_TRUE(equivalentValueTypes(d, bits, dynarrayType(same)));
+    EXPECT_FALSE(equivalentValueTypes(d, bits, dynarrayType(other)));
+    EXPECT_FALSE(equivalentValueTypes(d, bits, dynarrayType(plain)));
+    EXPECT_FALSE(equivalentValueTypes(d, dynarrayType(plain), bits));
+    EXPECT_TRUE(equivalentValueTypes(d, refType(TypeId{0}), refType(same)));
+    EXPECT_FALSE(equivalentValueTypes(d, refType(TypeId{0}), refType(other)));
+    const Type logic = queueType(TypeId{1});
+    EXPECT_TRUE(equivalentValueTypes(d, logic, queueType(boundedId)));
+    EXPECT_FALSE(equivalentValueTypes(d, logic, queueType(changed)));
+    EXPECT_FALSE(equivalentValueTypes(d, logic, queueType(TypeId{2})));
+    const Type outer = queueType(TypeId{6});
+    EXPECT_TRUE(equivalentValueTypes(d, outer, queueType(outerSame)));
+    EXPECT_FALSE(equivalentValueTypes(d, outer, queueType(outerChanged)));
+    EXPECT_TRUE(equivalentValueTypes(d, refType(TypeId{6}), refType(outerSame)));
+    EXPECT_FALSE(equivalentValueTypes(d, refType(TypeId{6}), refType(outerChanged)));
+
+    EXPECT_TRUE(sameConstant(d, kNone, kNone));
+    EXPECT_TRUE(sameConstant(d, d.types[0].elementDefault, d.types[same.index()].elementDefault));
+    EXPECT_FALSE(sameConstant(d, d.types[0].elementDefault, kNone));
+    EXPECT_FALSE(sameConstant(d, d.types[0].elementDefault, d.types[other.index()].elementDefault));
+    EXPECT_FALSE(sameConstant(d, d.types[0].elementDefault, addConstant(d, s2(8), 5)));
+    EXPECT_FALSE(sameConstant(d, d.types[0].elementDefault, ConstId{99999}));
+}
+
+TEST(ContainerSir, CopiesAndAssignmentsNeedEqualElementDefaults) {
+    auto d = playground();
+    ASSERT_EQ(errorsOf(d), "");
+    // container.copy and container.assign between the dynamic array !0 and the queue !1.
+    d.types[0].elementDefault = addConstant(d, s4(32), 7);
+    std::string errors = errorsOf(d);
+    EXPECT_NE(errors.find("source must be a container with the same element type"),
+              std::string::npos)
+        << errors;
+    EXPECT_NE(errors.find("assignment source must have an equivalent element type"),
+              std::string::npos)
+        << errors;
+    d.types[1].elementDefault = addConstant(d, s4(32), 7);
+    EXPECT_EQ(errorsOf(d), "");
+    d.types[1].elementDefault = addConstant(d, s4(32), 7, 1);
+    errors = errorsOf(d);
+    EXPECT_NE(errors.find("source must be a container with the same element type"),
+              std::string::npos)
+        << errors;
+}
+
+// The format-1 text of a design that verifies, or "" after a failure.
+std::string format1(const Design& d) {
+    const auto outcome = verifyDesign(d);
+    if (!outcome.verified) {
+        ADD_FAILURE() << errorsOf(d);
+        return {};
+    }
+    return print1(*outcome.verified).value_or("");
+}
+
+// What the format-1 reader gives: the type table and the text written again,
+// or the first error.
+struct Format1Read {
+    std::vector<TypeEntry> types;
+    std::string text;
+    std::string error;
+};
+Format1Read readFormat1(std::string_view text) {
+    const auto outcome = parse1(text);
+    if (!outcome.verified)
+        return {{}, {}, outcome.errors.empty() ? "no error" : outcome.errors[0].message};
+    return {outcome.verified->design().types, print1(*outcome.verified).value_or(""), {}};
+}
+
+std::size_t occurrences(const std::string& text, std::string_view word) {
+    std::size_t count = 0;
+    for (auto at = text.find(word); at != std::string::npos; at = text.find(word, at + 1))
+        ++count;
+    return count;
+}
+
+TEST(ContainerSir, Format1KeepsElementDefaultsAndOmitsThemWhenAbsent) {
+    Design d = elementDefaults();
+    TypeEntry record;
+    record.kind = TypeEntryKind::UnpackedStruct;
+    record.name = "record";
+    record.fields = {{"x", 0, 0, kNone}};
+    d.types.push_back(record);
+    const std::string text = format1(d);
+    ASSERT_FALSE(text.empty());
+    EXPECT_EQ(occurrences(text, "elementDefault="), 6U);
+    const auto read = readFormat1(text);
+    ASSERT_EQ(read.error, "");
+    ASSERT_EQ(read.types.size(), d.types.size());
+    for (std::size_t i = 0; i < read.types.size(); ++i)
+        EXPECT_EQ(read.types[i].elementDefault, d.types[i].elementDefault) << i;
+    EXPECT_EQ(read.text, text);
+
+    // Without defaults the document is the same, less the fields: none is written.
+    Design plain = d;
+    for (auto& row : plain.types)
+        row.elementDefault = kNone;
+    const std::string plainText = format1(plain);
+    ASSERT_FALSE(plainText.empty());
+    EXPECT_EQ(occurrences(plainText, "elementDefault"), 0U);
+    std::string stripped = text;
+    for (auto at = stripped.find("elementDefault="); at != std::string::npos;
+         at = stripped.find("elementDefault=", at))
+        stripped.erase(at, stripped.find(';', at) + 1 - at);
+    EXPECT_EQ(stripped, plainText);
+    const auto plainRead = readFormat1(plainText);
+    ASSERT_EQ(plainRead.error, "");
+    for (const auto& row : plainRead.types)
+        EXPECT_EQ(row.elementDefault, kNone);
+
+    // A kind that does not list the field cannot carry it, and the verifier
+    // checks a field that is read.
+    std::string foreign = plainText;
+    const std::string_view tag = "unpackedStruct{";
+    const auto structure = foreign.find(tag);
+    ASSERT_NE(structure, std::string::npos);
+    foreign.insert(structure + tag.size(), "elementDefault=0;");
+    EXPECT_EQ(readFormat1(foreign).error, "unknown record field");
+    std::string nested = plainText;
+    const auto outer = nested.find("queue{name=\"outer\";");
+    ASSERT_NE(outer, std::string::npos);
+    nested.insert(nested.find('}', nested.find("maxElements=", outer)), "elementDefault=1;");
+    EXPECT_EQ(readFormat1(nested).error, "a container of containers has no element default");
 }
 
 }  // namespace

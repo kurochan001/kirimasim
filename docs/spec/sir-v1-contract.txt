@@ -205,7 +205,7 @@ op ClockingDrive clocking.drive None Next Custom Other External
 # variant struct kind tag ordered-members
 record Design design timePrecision sources instances types patterns slots names constants subroutines processes numScopes dumpScopes dumpVars foreignObjects foreignArguments nbaLayouts strengthNodes strengthOrigins modulePaths ?timingChecks ?delayLines ?gateDelays ?interconnectNets ?loadPoints ?netDelays ?pathDeclarations strengthEdges clockingBlocks sampledInputs interfaces classes virtualSlots ?constraintExprs ?constraintSets condXInstrumentation initValuesInstrumentation foreignReflection ?assertionSites
 record Instance instance scopeName definition parent kind
-record TypeEntry typeEntry kind name value items fields element dims inputs sequential rows initial maxElements fixedRow keyLayout keyParts
+record TypeEntry typeEntry kind name value items fields element dims inputs sequential rows initial maxElements fixedRow keyLayout keyParts ?elementDefault
 record InterfaceSpecialization interfaceSpecialization definition specialization instances members
 record InterfaceMember interfaceMember name type slots
 record FixedRow fixedRow left right leaf
@@ -310,9 +310,9 @@ variant TypeEntry TypeEntryKind::PackedStruct packedStruct name value fields
 variant TypeEntry TypeEntryKind::PackedUnion packedUnion name value fields
 variant TypeEntry TypeEntryKind::UnpackedStruct unpackedStruct name fields
 variant TypeEntry TypeEntryKind::Array array name element dims
-variant TypeEntry TypeEntryKind::DynArray dynArray name value fixedRow
-variant TypeEntry TypeEntryKind::Assoc assoc name value keyLayout keyParts
-variant TypeEntry TypeEntryKind::Queue queue name value maxElements
+variant TypeEntry TypeEntryKind::DynArray dynArray name value fixedRow elementDefault
+variant TypeEntry TypeEntryKind::Assoc assoc name value keyLayout keyParts elementDefault
+variant TypeEntry TypeEntryKind::Queue queue name value maxElements elementDefault
 variant TypeEntry TypeEntryKind::Udp udp name inputs sequential initial rows
 
 # task name handler minimum-operands format-start
