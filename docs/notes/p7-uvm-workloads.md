@@ -41,7 +41,7 @@ The `2fc029a5` build stopped on `$countones(req.cs)` in 23 master sequence files
 - `SpiBaseTest` finished at 100 ns. The scoreboard reported one `UVM_ERROR` because it had no MOSI transfer to compare. This matches the first run.
 - `SpiSimpleFd8BitsTest` finished at 2,210 ns. The scoreboard reported five successful byte comparisons in each direction, MOSI and MISO, and no failed comparisons. The UVM summary reported zero errors and zero fatal messages. Four assertion attempts remained pending at finish.
 
-The transfer test is ready for PERFORMANCE 5.3 measurements. This run checked behavior.
+The transfer test is ready for PERFORMANCE 5.3 measurements. This run checked behavior. The first timed series, of the same day and with three more transfer tests, is in the [baseline note](p7-uvm-baseline.md).
 
 ## Not confirmed
 

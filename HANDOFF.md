@@ -28,6 +28,8 @@ When this file and a rule differ, the rule holds: [CLAUDE.md](CLAUDE.md), [AI_PO
 
 **2026-12-07 (embedding back in P6):** the maintainer returned the embedding plan, with the P8 preparation items 6a and 6b, to P6, as it was written for P6 and released in 0.6.1 ([roadmap](docs/notes/p3-p7-roadmap-revision.md)). P7 is now UVM and testbench performance, parallel execution and the final tuning of RTL speed; its next step is the maintainer's two UVM questions ([note](docs/notes/p7-uvm-workloads.md)).
 
+**2026-12-11 (P7 baseline):** both questions were decided (2026-12-07 and 2026-12-08) and `spi_avip`'s transfer test runs. The first timed series of `spi_avip` by stage, on a cloud host, is in the [baseline note](docs/notes/p7-uvm-baseline.md), with five work items (W1 to W5) and their recommended order. None is approved; each comes back as its own proposal before any code.
+
 ## 1. What changed on 2026-11-29
 
 Thirteen commits, `a8b9205d` to `4c1f6610`. All are documents; no file under `src/`, `tests/` or `tools/` changed.
