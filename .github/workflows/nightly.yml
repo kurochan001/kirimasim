@@ -687,7 +687,7 @@ jobs:
   # With 2,088 entries (66 a shard) every shard reached the limit again
   # (2026-12-11): a mistake took 10.5 minutes, most of it the whole suite.
   # The test that caught a mistake the night before now runs first, alone
-  # (--memory).
+  # (--memory), and the Z3 build is kept between nights.
   mutants:
     name: mutants (${{ matrix.shard }}/32)
     strategy:
@@ -720,8 +720,45 @@ jobs:
             build/dev/CMakeFiles/fc-stamp
           key: fetchcontent-ubuntu-24.04-dev-${{ hashFiles('cmake/*.cmake', 'cmake/*.in') }}
 
+      # The Z3 build (cmake/Z3Dependency.cmake) is the same in every shard
+      # and every night until its pin, the CMake files or the runner image
+      # change; it was 891 of the 1,517 build steps, 16 of 29 minutes
+      # (2026-12-11). Keep its objects, generated files and sources, and
+      # ninja's logs, which tell ninja that those objects are up to date,
+      # but not libz3.a, as large as the objects and archived in seconds.
+      # The Actions cache of the repository is full, so it keeps no more.
+      # Restored after the FetchContent cache, so that the sources and the
+      # objects come from one build. Shard 1 saves it after its build.
+      - id: image
+        run: echo "name=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+      - name: Restore the Z3 build
+        id: z3
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            build/dev/_deps/z3-src
+            build/dev/_deps/z3-subbuild
+            build/dev/_deps/z3-build
+            !build/dev/_deps/z3-build/libz3.a
+            build/dev/.ninja_log
+            build/dev/.ninja_deps
+          key: z3-build-${{ steps.image.outputs.name }}-dev-${{ hashFiles('cmake/*.cmake', 'cmake/*.in', 'CMakeLists.txt', 'CMakePresets.json') }}
+
       - run: cmake --preset dev
       - run: cmake --build --preset dev
+
+      - name: Save the Z3 build
+        if: matrix.shard == 1 && steps.z3.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            build/dev/_deps/z3-src
+            build/dev/_deps/z3-subbuild
+            build/dev/_deps/z3-build
+            !build/dev/_deps/z3-build/libz3.a
+            build/dev/.ninja_log
+            build/dev/.ninja_deps
+          key: ${{ steps.z3.outputs.cache-primary-key }}
 
       # The map from each mistake to the test that caught it, as the
       # mutants-memory job pooled it from the shards of the last night.

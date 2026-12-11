@@ -402,7 +402,7 @@ it. `--memory <file>` runs the test that caught a mutation last time first,
 alone, and the whole suite only if it passes; `--learned <file>` writes what a
 run found, `--merge` pools those files, and `--stop-after <minutes>` starts no
 new mutation after the limit and counts the rest as problems. Nightly keeps the
-pooled map in the Actions cache between nights. A remembered
+pooled map and the Z3 build in the Actions cache between nights. A remembered
 test changes the order, not the rule: the unchanged baseline still passes the
 whole suite first.
 
