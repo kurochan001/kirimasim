@@ -944,13 +944,14 @@ def mutant_detection(tmp: Path) -> None:
         def tests(command):
             calls.append(command)
             if len(calls) == 1:
-                return 0, set()
+                return 0, set(), []
             exclusions = command[command.index("-E") + 1] if "-E" in command else ""
             self_checks_disabled = all(name in exclusions for name in
                                        ("tools/mutants_apply", "tools/negative_controls"))
             # Without exclusions the anchor self-check fails even when the
             # simulated behaviour is unchanged. A real failure still counts.
-            return int(genuine_failure or not self_checks_disabled), set()
+            failed = int(genuine_failure or not self_checks_disabled)
+            return failed, set(), ["suite/probe"] if failed else []
 
         output = io.StringIO()
         with mock.patch.object(runner, "ROOT", root), \
@@ -963,6 +964,9 @@ def mutant_detection(tmp: Path) -> None:
         label = "caught" if genuine_failure else "SURVIVED"
         if result != wanted or label not in output.getvalue() or len(calls) != 2:
             failures.append("mutant detection misclassified a self-check or real test failure")
+        # The line of a caught mistake names the test that caught it.
+        if genuine_failure and "suite/probe]" not in output.getvalue():
+            failures.append("mutant detection did not name the test that failed")
         if source.read_text() != "correct":
             failures.append("mutant detection did not restore its source")
 
@@ -983,7 +987,7 @@ def mutant_memory_bound() -> None:
         output = io.StringIO()
         start = time.monotonic()
         with contextlib.redirect_stdout(output):
-            rc, _ = runner.run_tests(ctest, max_rss_mib=64)
+            rc, _, _ = runner.run_tests(ctest, max_rss_mib=64)
         elapsed = time.monotonic() - start
         stopped = "stopped above 64 MiB" in output.getvalue()
         if (rc != 0) != want_stopped or stopped != want_stopped or elapsed > 30:

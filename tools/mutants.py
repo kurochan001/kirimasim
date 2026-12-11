@@ -16,7 +16,10 @@ supported construct into an unsupported one rather than give a wrong
 value. The tests of a build with a mistake stop at the first failure
 (ctest --stop-on-failure), as one is enough. --shard k/n takes the k-th
 of every n mistakes of the list (counting from 1), so that n jobs share
-the list (the nightly mutants jobs).
+the list (the nightly mutants jobs). Each mistake's line gives the seconds
+of its build and of its tests and the first test that failed, and a
+failing run of the unchanged sources names its failed tests, so that a
+nightly job that reaches its time limit shows where the time went.
 
 Each mistake is a text replacement that must match exactly once. The source
 file is always restored, even when the run is interrupted; the script
@@ -45,6 +48,7 @@ import signal
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -4720,10 +4724,12 @@ def descendants(root: int) -> list[tuple[int, int, str]]:
     return found
 
 
-def run_tests(cmd: list[str], max_rss_mib: int = MAX_TEST_RSS_MIB) -> tuple[int, set[str]]:
-    """The exit code of ctest and the names of the tests it skipped. A
-    process under ctest whose resident memory passes max_rss_mib is stopped
-    and named on a line of its own."""
+def run_tests(cmd: list[str], max_rss_mib: int = MAX_TEST_RSS_MIB
+              ) -> tuple[int, set[str], list[str]]:
+    """The exit code of ctest, the names of the tests it skipped, and those
+    of the tests that failed, in the order ctest reported them. A process
+    under ctest whose resident memory passes max_rss_mib is stopped and
+    named on a line of its own."""
     stopped: dict[int, str] = {}
     done = threading.Event()
     with subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -4750,7 +4756,8 @@ def run_tests(cmd: list[str], max_rss_mib: int = MAX_TEST_RSS_MIB) -> tuple[int,
     for line in stopped.values():
         print(f"stopped above {max_rss_mib} MiB: {line}")
     skipped = set(re.findall(r"Test +#\d+: (\S+) \.*\*+Skipped", out))
-    return p.returncode, skipped
+    failed = [m.group(1) for m in re.finditer(r"Test +#\d+: (\S+) \.*\*+(?!Skipped)\w", out)]
+    return p.returncode, skipped, failed
 
 
 def check(root: Path) -> int:
@@ -4799,9 +4806,11 @@ def main() -> int:
     if run(build) != 0:
         print("mutants: the unchanged sources do not build", file=sys.stderr)
         return 2
-    rc, skipped_before = run_tests(test)
+    rc, skipped_before, failed = run_tests(test)
     if rc != 0:
         print("mutants: tests fail on the unchanged sources", file=sys.stderr)
+        for t in failed:
+            print(f"mutants: failed on the unchanged sources: {t}", file=sys.stderr)
         return 2
 
     print(f"mutants: {len(chosen)} of {len(MUTANTS)} (shard {k}/{n})")
@@ -4815,15 +4824,20 @@ def main() -> int:
             continue
         try:
             path.write_text(original.replace(old, new), encoding="utf-8")
+            start = time.monotonic()
             if run(build) != 0:
                 print(f"DOES NOT BUILD  {name}")
                 bad += 1
                 continue
-            rc, skipped = run_tests(mutated_test)
+            built = time.monotonic()
+            rc, skipped, failed = run_tests(mutated_test)
+            tested = time.monotonic()
             caught = rc != 0 or not skipped <= skipped_before
         finally:
             path.write_text(original, encoding="utf-8")
-        print(f"{'caught' if caught else 'SURVIVED':14}  {name}")
+        by = failed[0] if failed else next(iter(sorted(skipped - skipped_before)), "-")
+        print(f"{'caught' if caught else 'SURVIVED':14}  {name}  "
+              f"[build {built - start:.0f} s, tests {tested - built:.0f} s, {by}]")
         bad += 0 if caught else 1
     if run(build) != 0:
         print("mutants: the unchanged sources do not build", file=sys.stderr)
