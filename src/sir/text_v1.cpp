@@ -48,22 +48,24 @@ std::string_view bodyLimitError(const Design& design) {
 class Writer {
 public:
     explicit Writer(const std::vector<std::string>* ordinalSources = nullptr)
-        : ordinalSources_(ordinalSources) {}
+        : ordinalSources_(ordinalSources),
+          textLimit_(ordinalSources ? text_.max_size() : kMaxTextV1Bytes) {}
     std::optional<std::string> print(const Design& design) {
-        if (!bodyLimitError(design).empty()) return std::nullopt;
+        if (!ordinalSources_ && !bodyLimitError(design).empty()) return std::nullopt;
         text_ += header;
         text_ += ' ';
         value(kTextV1Version);
         text_ += ' ';
         value(design);
         text_ += '\n';
-        if (!representable_ || text_.size() > kMaxTextV1Bytes) return std::nullopt;
+        if (!representable_ || text_.size() > textLimit_) return std::nullopt;
         return std::move(text_);
     }
 
 private:
     const std::vector<std::string>* ordinalSources_;
     std::string text_;
+    std::size_t textLimit_;
     bool representable_ = true;
     std::size_t listBytes_ = 0;
 
@@ -74,7 +76,7 @@ private:
     void value(std::string_view bytes) {
         text_ += '"';
         for (const unsigned char c : bytes) {
-            if (text_.size() >= kMaxTextV1Bytes) {
+            if (text_.size() >= textLimit_) {
                 representable_ = false;
                 return;
             }
@@ -121,11 +123,13 @@ private:
     }
 
     template <typename T> void value(const std::vector<T>& entries) {
-        if (entries.size() > (maxListBytes - listBytes_) / sizeof(T)) {
-            representable_ = false;
-            return;
+        if (!ordinalSources_) {
+            if (entries.size() > (maxListBytes - listBytes_) / sizeof(T)) {
+                representable_ = false;
+                return;
+            }
+            listBytes_ += entries.size() * sizeof(T);
         }
-        listBytes_ += entries.size() * sizeof(T);
         if constexpr (std::is_same_v<T, std::string>) {
             if (&entries == ordinalSources_) {
                 text_ += '[';
@@ -148,7 +152,7 @@ private:
         text_ += '[';
         bool first = true;
         for (const auto& entry : entries) {
-            if (!representable_ || text_.size() > kMaxTextV1Bytes) {
+            if (!representable_ || text_.size() > textLimit_) {
                 representable_ = false;
                 return;
             }
@@ -486,6 +490,7 @@ std::optional<std::string> print1(const VerifiedDesign& design) {
 }
 
 std::optional<std::string> print1WithSourceOrdinals(const VerifiedDesign& design) {
+    // Coverage hashes canonical bytes of the verified design, without the reader's limits.
     return Writer{&design.design().sources}.print(design.design());
 }
 

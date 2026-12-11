@@ -200,6 +200,19 @@ bb2:
     checkBadField("operands=[slot{", "operands=[unknown{", "unexpected record tag");
     EXPECT_FALSE(parse1(*text + " trailing").verified);
     EXPECT_FALSE(parse1(std::string_view(*text).substr(0, text->size() - 2)).verified);
+
+    Design large = counter();
+    large.constants.push_back(
+        {Type{TypeKind::String}, {}, {}, std::string(kMaxTextV1Bytes / 4, '\0')});
+    auto largeVerified = verifyDesign(std::move(large));
+    if (!largeVerified.verified) FAIL() << "large fixture did not verify";
+    EXPECT_FALSE(print1(*largeVerified.verified));
+    const auto identity = print1WithSourceOrdinals(*largeVerified.verified);
+    if (!identity) FAIL() << "cannot serialize large coverage identity";
+    EXPECT_GT(identity->size(), kMaxTextV1Bytes);
+    EXPECT_TRUE(identity->contains("sources=[\"0\"];"));
+    EXPECT_TRUE(identity->ends_with("}\n"));
+    EXPECT_FALSE(parse1(*identity).verified);
 }
 
 TEST(Sir, TextIsDeterministic) { EXPECT_EQ(toText(counter()), toText(counter())); }
