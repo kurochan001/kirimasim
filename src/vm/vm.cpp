@@ -796,18 +796,10 @@ public:
             if (objectKernelSlots_.size() <= kernelSlots_.back().index())
                 objectKernelSlots_.resize(kernelSlots_.back().index() + 1, false);
             objectKernelSlots_[kernelSlots_.back().index()] = sir::isClass(s.type);
-            if (sir::isClass(s.type))
-                objectSlots_.push_back(
-                    sir::SlotId{static_cast<std::uint32_t>(kernelSlots_.size() - 1)});
-            if (s.type.kind == sir::TypeKind::String)
-                stringSlots_.push_back(
-                    sir::SlotId{static_cast<std::uint32_t>(kernelSlots_.size() - 1)});
-            if (s.type.kind == sir::TypeKind::Event)
-                eventSlots_.push_back(
-                    sir::SlotId{static_cast<std::uint32_t>(kernelSlots_.size() - 1)});
-            if (sir::isContainer(s.type))
-                rootSlots_.push_back(
-                    sir::SlotId{static_cast<std::uint32_t>(kernelSlots_.size() - 1)});
+            if (sir::isClass(s.type)) objectSlots_.push_back(kernelSlots_.back());
+            if (s.type.kind == sir::TypeKind::String) stringSlots_.push_back(kernelSlots_.back());
+            if (s.type.kind == sir::TypeKind::Event) eventSlots_.push_back(kernelSlots_.back());
+            if (sir::isContainer(s.type)) rootSlots_.push_back(kernelSlots_.back());
         }
         if (std::ranges::any_of(options_.islands, [](const auto& member) {
                 return member.component != UINT32_MAX;
@@ -1847,7 +1839,7 @@ private:
     kernel::Heap& heap_;
     kernel::ManagedEvents& events_;
     bool eventsReady_ = false;
-    std::vector<sir::SlotId> eventSlots_;
+    std::vector<kernel::SlotId> eventSlots_;
     std::vector<bool> eventKernelSlots_;
     std::vector<kernel::ManagedEventToken> eventRoots_, heapEventRoots_;
     std::optional<std::uint64_t> heapEventRevision_;
@@ -1886,7 +1878,7 @@ private:
         Interpreter& vm_;
         bool held_ = false;
     };
-    std::vector<sir::SlotId> stringSlots_;
+    std::vector<kernel::SlotId> stringSlots_;
     std::vector<std::uint64_t> literalStrings_;
     std::vector<bool> stringKernelSlots_;
     std::vector<std::uint64_t> stringRoots_, publishedStringRoots_;
@@ -1894,7 +1886,7 @@ private:
     bool heapMonitorReported_ = false;
     kernel::RunDiagnostics diagnostics_;
     std::vector<bool> heapSlots_;
-    std::vector<sir::SlotId> rootSlots_, objectSlots_;
+    std::vector<kernel::SlotId> rootSlots_, objectSlots_;
     std::vector<bool> objectKernelSlots_;
     std::vector<kernel::HeapRoot> roots_, publishedRoots_;
     std::vector<bool> rootActivationsSeen_;
@@ -3114,7 +3106,7 @@ private:
             })) {
             eventKernelSlots_.assign(store_.size(), false);
             for (const auto slot : eventSlots_)
-                eventKernelSlots_[kernelSlot(slot).index()] = true;
+                eventKernelSlots_[slot.index()] = true;
             eventsReady_ = true;
         }
         // Scalar-only controls also release ended origins at kernel safe points.
@@ -4407,6 +4399,11 @@ private:
         heapSite_ = previousSite;
         heapInstance_ = previousInstance;
     }
+    std::span<const std::uint64_t> rootWords(kernel::SlotId slot) const {
+        // Managed slots use one storage word per element in the handle domain.
+        const auto& layout = store_.layout(slot);
+        return store_.domainWords(kernel::Domain::Handle).subspan(layout.offset, layout.elements);
+    }
     bool allStringsStaticallyRooted() const {
         // If literals and a few static elements already account for every live
         // handle, tracing processes, references and pending work cannot reclaim
@@ -4420,10 +4417,8 @@ private:
             return false;
         std::size_t count = 0, inspected = 0;
         for (const auto slot : stringSlots_) {
-            const auto id = kernelSlot(slot);
-            for (std::uint32_t e = 0; e < store_.layout(id).elements; ++e) {
+            for (const auto handle : rootWords(slot)) {
                 if (++inspected > additional.size()) return false;
-                const auto handle = *store_.element(id, e);
                 const auto seen = std::span(additional).first(count);
                 if (!handle || std::ranges::binary_search(literalStrings_, handle) ||
                     std::ranges::find(seen, handle) != seen.end() || strings_.get(handle).empty())
@@ -4527,9 +4522,8 @@ private:
         if (!eventsOnly && hasStrings_) {
             stringRoots_.assign(literalStrings_.begin(), literalStrings_.end());
             for (const auto slot : stringSlots_)
-                for (std::uint64_t e = 0; e < sir::elementCount(d_.slot(slot)); ++e)
-                    stringRoots_.push_back(
-                        *store_.element(kernelSlot(slot), static_cast<std::uint32_t>(e)));
+                for (const auto handle : rootWords(slot))
+                    stringRoots_.push_back(handle);
             if (!activations_.visitStringRoots(&publishString, this) ||
                 !sched_.visitMonitorStrings(&publishString, this)) {
                 if (rootPublicationFailed_) throw std::bad_alloc{};
@@ -4539,8 +4533,8 @@ private:
         }
         if (eventsReady_)
             for (const auto slot : eventSlots_)
-                for (std::uint64_t e = 0; e < sir::elementCount(d_.slot(slot)); ++e)
-                    rootEvent(*store_.element(kernelSlot(slot), static_cast<std::uint32_t>(e)));
+                for (const auto handle : rootWords(slot))
+                    rootEvent(handle);
         heapEventOffset_ = eventRoots_.size();
         // Events held by object fields (RUNTIME_ABI.md 6): every cell's event
         // words, a superset of those reachable objects hold. An unchanged
@@ -4567,14 +4561,12 @@ private:
                 sched_.fail("invalid native activation at an event safe point");
                 return;
             }
-        for (const auto slot : rootSlots_) {
-            const auto count = sir::elementCount(d_.slot(slot));
-            for (std::uint64_t e = 0; e < count; ++e)
-                rootContainer(*store_.element(kernelSlot(slot), static_cast<std::uint32_t>(e)));
-        }
+        for (const auto slot : rootSlots_)
+            for (const auto handle : rootWords(slot))
+                rootContainer(handle);
         for (const auto slot : objectSlots_)
-            for (std::uint64_t e = 0; e < sir::elementCount(d_.slot(slot)); ++e)
-                rootObject(*store_.element(kernelSlot(slot), static_cast<std::uint32_t>(e)));
+            for (const auto handle : rootWords(slot))
+                rootObject(handle);
         // Retained lexical extents are independent of live tier frames.
         // Reserve before the nonallocating typed-root visitor runs.
         std::size_t automaticRoots = 0;
@@ -6598,7 +6590,7 @@ private:
                         if (!eventsReady_) {
                             eventKernelSlots_.assign(store_.size(), false);
                             for (const auto slot : eventSlots_)
-                                eventKernelSlots_[kernelSlot(slot).index()] = true;
+                                eventKernelSlots_[slot.index()] = true;
                             eventsReady_ = true;
                             sched_.setSafePointHook({&collectSafePoint, this});
                         }
