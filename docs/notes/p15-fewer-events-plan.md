@@ -25,9 +25,11 @@ The [ladder](p4-onward-review-2026-11-29.md#ladder) approved on 2026-11-29 alrea
 
 ## Milestones
 
+**M0 progress.** The [measurements](p15-m0-measurements.md) leave 26.73% of the dynamic host instructions in generated module bodies on Ibex and 19.25% on CVA6 unclassified. These instructions correspond to lines with mixed operations or lack a source line. The percentages refer to instruction counts. The final split and the review of the M1 and M2 proposals are still open.
+
 | Milestone | Content | Exit criteria |
 | --- | --- | --- |
-| M0 | Evidence and proposals. Publish the report of the four censuses approved on 2026-11-29 (closed slots, dirty density, pure members, pure copies), which were measured on Ibex and CVA6 and are not yet in the repository. Record, on the P4 exit build, the split of the generated bodies' instructions between arithmetic and slot access that the review asked for. Write the specification proposals M1 and M2 need | The report and the split are recorded on Ibex, CVA6 and the fixed 25; the proposals for M1 and M2 are reviewed |
+| M0 | Evidence and proposals. Publish the report of the four censuses approved on 2026-11-29 (closed slots, dirty density, pure members, pure copies). See the [published results](p15-m0-measurements.md). Record, on the P4 exit build, the split of the generated bodies' instructions between arithmetic and slot access that the review asked for. Write the specification proposals M1 and M2 need | The report and the split are recorded on Ibex, CVA6 and the fixed 25; the proposals for M1 and M2 are reviewed |
 | M1 | Wider fused regions. More than one fused region per design; regions that include clocked members, with NBA runs across members (F3 of the [P4 proposal](p4-performance-proposal.md#f3-nba-runs-at-the-original-positions)); ordinary CombAt processes admitted to regions (the eligibility change R2 depends on); a fallback narrower than the whole island where one instruction cannot be generated ([review 1.7](p4-onward-review-2026-11-29.md#beyond-ibex)) | Rung R1 on Ibex and the 1.40% target that P4 left; the share of CVA6 island evaluations that reach generated code and the number of daily inputs with no generated call, both reported |
 | M2 | One kernel entry per clock edge. Where binding proves that nothing outside a clock domain's region can run or observe in between, one generated call evaluates the domain's clocked members, commits their NBAs in issue order, and settles the combinational fan-out in level order (C1 of the review, widened to whole domains). The census found that on Ibex a process outside the region (the clock gate) wakes in every edge slot, so the domain has to take in such processes or the gain is zero | Rung R2 on Ibex; the share of edge slots and of evaluations that take the single entry, with the reasons where they do not |
 | M3 | Compact bodies. Width-matched scalar locals (F4), one-plane storage for `--state=2` (F5), local intermediates (F6), optimization across the members of a region, and storage shared by unobserved pure copies (C3) | Rung R3 on Ibex; four-state time reported beside two-state |
@@ -72,10 +74,10 @@ The [ladder](p4-onward-review-2026-11-29.md#ladder) approved on 2026-11-29 alrea
 
 ## Approvals this plan needs
 
-1. This plan and the P15 row of the README's phase table. Its order beside P5 was chosen on 2026-12-02 ("Order and dependencies").
-2. M0's publication of the census report.
+1. The plan was approved on 2026-12-12 and is listed in the README. The maintainer chose the order on 2026-12-02.
+2. Publication of the M0 measurements was approved on 2026-12-12.
 3. For M1, an amendment of CODEGEN_SPEC: more than one fused region, clocked members and ordinary CombAt processes in regions, and a fallback narrower than the whole island.
 4. For M2, an amendment of SCHEDULER_SPEC: one kernel entry per clock edge for a proven domain.
 5. For M3, the separate decisions on F5 and F6, and an amendment of CODEGEN_SPEC's rule that no slot is removed or merged (C3).
 6. For M4, the definition of the logical counters inside a range (PERFORMANCE 3, C2).
-7. Whether the rungs R1 to R4 become the exit criteria of the milestones, or stay tracked numbers as approved on 2026-11-29.
+7. R1–R4 remain tracking metrics under the decision of 2026-11-29.

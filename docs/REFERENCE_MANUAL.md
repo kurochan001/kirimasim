@@ -165,6 +165,7 @@ retained by the pinned frontend. See [scope, evidence and boundaries](notes/elab
 | `--max-time-ok` | Off | Map `time_limit` to exit 0 instead of 4 |
 | `--mintypmax=min\|typ\|max` | `typ` | Select a branch of `min:typ:max` expressions, including delays |
 | `--seed=<n>` | `0` | Default seed for `$urandom`, `$urandom_range`, `randcase` and the independent random initial-value stream |
+| `--collect=pressure\|every-safe-point` | `pressure` | On `main` the VM normally collects when the heap grows to twice its size after the last collection. For debugging, `every-safe-point` collects at each safe point where roots or stores have changed. |
 | `--init-values=x\|zero\|one\|random` | `x` | Defaults of uninitialized four-state integral source variables and fresh memory elements |
 | `--stop=finish\|ignore\|error` | `finish` | Select the behavior of `$stop` |
 | `--autoflush` | Off | Flush stdout after each display/write/strobe/monitor task targeting stdout |
@@ -281,7 +282,19 @@ transport NBAs and simulation-end cleanup do not produce notes. Repeated
 cancellations at one source position are all reported. `parse` and `--dump-sir`
 accept the flag without running or reporting pulses.
 
-Bare `--dump-sir` and `--dump-sir=0` print diagnostic format 0. Save a design with `--dump-sir=1` and run it in the VM with `--load-sir=<file>`. Unknown versions and invalid inputs return exit code 2 before simulation. Counters measure the work of the selected mode. [CLI specification](spec/CLI.md)
+<a id="saved-sir"></a>
+
+### Saved SIR
+
+`--dump-sir` and `--dump-sir=0` print diagnostic format 0. Use `--dump-sir=1` to write a verified design to stdout in format 1. `--load-sir=<file>` verifies the file and runs it in the VM by default. Use `--tier=native` to select native execution. Omit source files and elaboration options when loading. Counters measure the work of the selected mode.
+
+Format 1 on `main` has three limits.
+
+- The entire input file, including whitespace and comments, may occupy up to 256 MiB.
+- The elements of all lists together may occupy up to 256 MiB in memory on the target platform.
+- Each process or subroutine may have up to 1,048,576 temporaries and 16,384 basic blocks.
+
+A dump that exceeds a limit exits with code 2, reports the size and limit on stderr and writes no partial design to stdout. An unreadable, invalid or unsupported file also returns 2 before simulation. [CLI 2.3](spec/CLI.md) · [SIR format 1](spec/SIR_SPEC.md)
 
 ### Waveform options
 

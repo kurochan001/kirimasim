@@ -32,7 +32,7 @@ All 49 timed full runs matched the five CRCs, firmware exit code 0 and final cyc
 
 In four-state mode Xezim ran at 2.02× the speed of kirimasim native. The VM ran at 2.12× Icarus speed and native at 4.99×. Two-state native ran at 1.017× four-state native speed, 2.42× two-state VM speed and **1.065%** of Verilator speed, below the tracked 1.40% target. Using Δ gives **0.902%**. The one-cycle control accounts for 15.9% of the much shorter Verilator run.
 
-Two-state native retired 484,310 host instructions per simulated cycle, above [R1](notes/p4-onward-review-2026-11-29.md#ladder) at about 365,000. The [P15 proposal](notes/p15-fewer-events-plan.md) covers fusion of large islands and batching of nonblocking assignments.
+Two-state native retired 484,310 host instructions per simulated cycle, above [R1](notes/p4-onward-review-2026-11-29.md#ladder) at about 365,000. The approved [P15 plan](notes/p15-fewer-events-plan.md) covers fusion of large islands and batching of nonblocking assignments. Its [M0 measurements](notes/p15-m0-measurements.md) use earlier builds for the region counts and the breakdown of instructions in generated code.
 
 [Samples, instruction counts, loads, options and hashes](measurements/2026-12-12/ibex-coremark.json)
 
@@ -88,7 +88,7 @@ Native speed relative to Xezim ranged from 0.224× on `nba_burst` to 66.84× on 
 
 We measured two-state native and single-threaded Verilator 5.054 on the 22 workloads left after excluding `fourstate_mix`, `fourstate_arith` and `resolved_bus`, which depend on four-state values. Both engines matched the expected output on 21 workloads.
 
-On `casez_struct`, two-state native missed the expected output at 5,000,000 iterations. The dash marks this exclusion. Separate two-state VM and native reruns reproduced the discrepancy. The four-state comparison includes this workload.
+On `casez_struct`, two-state native missed the expected output at 5,000,000 iterations. The dash marks this exclusion. Separate two-state VM and native reruns reproduced the [discrepancy tracked in #225](https://github.com/kurochan001/kirimasim/issues/225). The four-state comparison includes this workload.
 
 Counts and units match the table above. Verilator had a negative Δ on `nba_burst`, so we could not distinguish the cost of the iterations from startup variation. We omit aggregate two-state speed ratios.
 
@@ -121,11 +121,15 @@ One-minute load at the start and end of each accepted fixed-workload run ranged 
 
 In a separate diagnostic run, one CoreMark iteration on the CVA6 synthesis view matched all five CRCs and completed at cycle 1,051,805. Generated code handled 34,147,449 of 820,266,328 island member evaluations (4.163%) in two-state native mode. This fraction measures use of generated code. [Counters](measurements/2026-12-12/cva6-eligibility.json)
 
+<a id="p7-spi-avip"></a>
+
 ## UVM workload `spi_avip` (P7, 2026-12-11 and 12)
 
 The first timed series by stage, on a cloud Linux host with 2 logical CPUs, aims P7's UVM work and is not a reference figure: 2.1 to 2.7 s per test from source, and about 36 ms of simulation per 8-bit transfer. At the time, the design exceeded the saved-SIR text limit. The stages, the findings and the five approved work items are in the [baseline note](notes/p7-uvm-baseline.md). From 2026-12-12, `tools/uvm_workload_timing.py` takes these measurements from `bench/uvm/spi_avip.json`, checking each run's outcome first, and `--compare` times a build before and after a change in one series ([proposal](notes/p7-uvm-timing-tool-proposal.md)). With W2, collection under pressure, the same binary took 12 to 18% less time on the transfer tests from source than under `--collect=every-safe-point`, with the same output ([record](measurements/2026-12-12/p7-w2-implemented/summary.md)). With W3, which drops the design digest from the tables of a VM run, the tests from source took 7 to 11% less time than at `fc4437d3`, with peak RSS from 489 to 333 MiB and the same output ([record](measurements/2026-12-12/p7-w3-implemented-repeat/summary.md); the first series was exploratory and was repeated). With W4, which numbers the ranges that subroutine calls propagate, they took 11 to 19% less again, with the same SIR and output and peak RSS 6 to 8 MiB higher ([record](measurements/2026-12-12/p7-w4-implemented/summary.md)).
 
-In the [W5 comparison on macOS](measurements/2026-12-12/p7-w5-implemented/summary.md), the earlier build refused to save `spi_avip`. The new build saved 69,488,386 bytes in a median of 0.807 s. Across the five tests, median times were 0.863–0.933 s from source and 0.435–0.481 s from saved SIR. Each test produced identical standard output on both paths. The load stayed within the limit for all five timed runs per condition.
+In the [W5 comparison](measurements/2026-12-12/p7-w5-implemented/summary.md) on an Apple M5 Max running macOS, the earlier build refused to save `spi_avip`. The new build saved a 69,488,386-byte file in a median of 0.807 s. Each of the five tests produced identical standard output from source and from the saved file. After one warm-up per condition, we timed five runs each. The one-minute load average stayed between 7.24 and 8.48, below the limit of 9 on 18 logical CPUs.
+
+The [per-test medians](notes/p7-w5-saved-sir-limit-proposal.md#implementation) on the new build ranged from 0.863 to 0.933 s from source and from 0.435 to 0.481 s from saved SIR. To estimate the time for a suite that runs each test once, we added the five medians. Running from source totals 4.4784 s. Saving once and running all five tests from that file totals 3.1189 s, **30.4% less**. We did not time the suite as a single run.
 
 ## VPI after P5.6 (2026-12-05)
 

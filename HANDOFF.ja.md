@@ -2,6 +2,11 @@
 
 [English](HANDOFF.md) · 英語版が正本で、これはその日本語版です。食い違ったときは英語版に従います。
 
+**2026-12-13 時点の状況。** 以下の日付別の記録と 11 月 29 日の作業一覧はこれまでの経緯です。
+
+- **P7 は進行中です。** W1〜W5 は実装済みで、[SPI の 5 試験](docs/BENCHMARKS.ja.md#p7-spi-avip)はソースと保存 SIR からの実行で標準出力が一致しました。他のシミュレータとの速度比較の前に、実行設定、SPI の転送内容、照合結果、終了時刻、UVM 診断が同等であることを確認します。並列化の調査は P15 M2 の後、RTL の最終調整は P15 M4 の後です。
+- **P15 の計画と測定記録**　 保守者は 2026-12-12 に[計画](docs/notes/p15-fewer-events-plan.ja.md)と [M0 の測定記録](docs/notes/p15-m0-measurements.ja.md)の公開を承認しました。生成コードの命令分類の確定と M1・M2 の提案の準備が残っています。R1〜R4 は引き続き追跡指標です。
+
 2026-11-29 に、保守者の依頼で、コミット `4c1f6610` の時点で書きました。書いたのは、下に挙げるレビューと 3 つの提案書を書いたセッションです（Claude Fable 5.2。測定用の入力がないクラウドの作業環境）。保守者のマシンで作業を引き継ぐ Claude Code のセッションに、何が承認済みか、次に何をするか、どこで止まるかを伝えます。非公開のパス、マシン、人の名前は書いていません。
 
 このファイルと規則が食い違うときは、規則に従います。規則は、[CLAUDE.md](CLAUDE.ja.md)、[AI_POLICY](docs/spec/AI_POLICY.ja.md)、`docs/spec/` の仕様書です。[2026-11-14 の引き継ぎ](docs/notes/claude-code-handoff-2026-11-14.ja.md)の 1 節にある保守者の常設の指示も、そのまま有効です。ここで特に大事なのは次の 3 つです。
@@ -38,7 +43,7 @@
 | --- | --- | --- |
 | P4〜P11 のレビュー | [docs/notes/p4-onward-review-2026-11-29.ja.md](docs/notes/p4-onward-review-2026-11-29.ja.md) | 承認済み（その 10 項目）。C1、C2、C3 は承認されていない |
 | 承認で変わったもの | [ロードマップの「2026-11-29 に承認した改訂」](docs/notes/p3-p7-roadmap-revision.ja.md#amendments-2026-11-29)、PERFORMANCE 2、TEST_SUITE（人による 145 件の照合） | 承認済み |
-| 領域の 4 つの調査 | [docs/notes/p4-region-censuses-proposal.ja.md](docs/notes/p4-region-censuses-proposal.ja.md) | 承認済み：固定した基準へのパッチ、しきい値は提案のとおり。未実装 |
+| 領域の 4 つの調査 | [docs/notes/p4-region-censuses-proposal.ja.md](docs/notes/p4-region-censuses-proposal.ja.md) | 承認済み。[P15 M0 の調査結果](docs/notes/p15-m0-measurements.ja.md)を公開。 |
 | P5.0、最小の UVM の前の棚卸し | [docs/notes/p5-uvm-inventory-proposal.ja.md](docs/notes/p5-uvm-inventory-proposal.ja.md)、[実行の記録](docs/measurements/2026-11-29/uvm-static-reach-probes.json) | 承認済み：項目 1〜3 と、P5.1 の 3 つの確認点。未実装 |
 | P10 M1、結果ファイル | [docs/notes/p10-m1-proposal.ja.md](docs/notes/p10-m1-proposal.ja.md)、CLI.md の 2.2・2.3・2.8・5 節、SCHEDULER_SPEC の 16.2 節、SYSTEM_TASKS の 10.4 節 | main に実装済み。VM・native・保存済み SIR の受入テストは `tests/cli/run_result_tests.py` |
 | P10 と P11 の計画 | 早く終わる実行での結果ファイル、論理的な状態から取る状態のダイジェスト | 編集済み。計画は、P10 M1 を除いて提案のまま |
@@ -88,6 +93,8 @@
 
 ### T3. 調査のパッチ
 
+以下の実行結果は[測定記録](docs/notes/p15-m0-measurements.ja.md)に掲載済みです。調査用パッチ自体は `main` にありません。以下は 11 月 29 日時点の手順です。
+
 - **読むもの：** [提案書](docs/notes/p4-region-censuses-proposal.ja.md)と、レビューの 1.5 節。
 - **すること：** 基準のコミットを 1 つ決めて、それに当てる `tools/census/region-census.patch` を作る。カウンタごとの単体テストはパッチの中に入れる。固定 25 回路で、パッチなしのビルドとの一致を確かめる。Ibex と CVA6 合成ビューで実行する。`docs/measurements/<日付>/` の下のファイルと、表を書いたノートを作る。
 - **保守者のマシンが必要：** Ibex の測定用に保存した SIR、ファームウェア、2 値の比較先のバイナリは、用意済みの成果物で、リポジトリには入っていません（[P4 性能プロファイル](docs/notes/p4-performance-profile.ja.md)）。
@@ -134,10 +141,12 @@ P4 開始時の Ibex では、2 状態 native のホスト命令数は 4 状態 
 - 最初の UVM の止めているものへの対応と、柱 1・柱 2 をいつ始めるかを決める。
 - デザインのコードカバレッジの [P12 計画](docs/notes/p12-code-coverage-plan.ja.md)を承認する（2026-11-30 に追加）。位置は同じ日に決まっています。M1 は P4 の完了と P8 M1 の後で P10 M2a と一緒に、M2 はその直後、M3〜M5 は P5 と並行で、P7 の最終調整より前です。
 - 回路図、トレース、VS Code での統合デバッグ表示の [P14 計画](docs/notes/p14-integrated-debug-plan.ja.md)を承認し（2026-12-01 に追加）、順序の位置を決め、その承認事項（新しいリポジトリ kirimasim-vscode、拡張機能だけの依存としての EPL-2.0 の elkjs、`introspect` の `sir` への依存、Python のサービスの pywellen）を決める。
-- イベント処理を減らした同期 RTL の実行の [P15 計画](docs/notes/p15-fewer-events-plan.ja.md)を承認し（2026-12-02 に追加。順序は同じ日に選択済み）、はしごの段をその完了条件にするかを決める。
-- [P6 の並列実行の計画](docs/notes/p6-parallel-execution-plan.ja.md)を承認する（2026-12-02 に追加）。並列実行は 2026-12-06 に P6 から P7 へ移った。P15 M2 の後に始める。その M0 の後に、2026-11-29 承認の開始条件の値を決める。
+- [P15](docs/notes/p15-fewer-events-plan.ja.md) の仕様変更は提案ごとに確認する。M1 は P12 M2 の後で、CODEGEN_SPEC の改訂が必要。
+- [並列実行の計画](docs/notes/p6-parallel-execution-plan.ja.md)の M0 調査の後にしきい値を決める。調査は P15 M2 の後に行う。開始条件を満たした場合に実装に進む。
 - 姉妹リポジトリについて。kirimasim-regress は、結果ファイルと `$error` を数えるオプションを、今も「提案」「未決」としています。kirimasim-uvm-tests は、クラスのハンドルを添字にした連想配列を段階 2 に置いていますが、静的な記憶域から到達するので、段階 0 で必要になります。
 
 ## 5. 横のマイルストーンと、まだ残っている承認
 
-P8〜P11 のマイルストーンは、承認済みの順序で、一度に 1 つだけ進めます。P10 M1、P8 M1、P8 M1b、P8 M3、その後、柱 1 のフレームができてから P9 です。[P8](docs/notes/p8-design-introspection-plan.ja.md)、[P9](docs/notes/p9-simulation-control-plan.ja.md)、[P11](docs/notes/p11-checkpoint-triage-plan.ja.md) の計画と、[P10](docs/notes/p10-regression-outputs-plan.ja.md) の M2・M3 は提案で、承認されていません。これらをもとに実装してはいけません。デザインのコードカバレッジの [P12 計画](docs/notes/p12-code-coverage-plan.ja.md)（2026-11-30 に保守者の依頼で追加）も提案で、承認されていません。一度に 1 つの規則はそのマイルストーンにも広げ、位置は 2026-11-30 に保守者が決めました。M1 は P4 の完了と P8 M1 の後、M2 はその直後、M3〜M5 は P5 と並行です。計画が承認されるまでは、どれも始めません。機能カバレッジは P5.5 のままで、P10 M2 は、コードカバレッジの種類を持つファイルの M2a と、機能カバレッジの種類の M2b に分けます。波形ビューア Surfer との連携の [P13 計画](docs/notes/p13-waveform-viewer-plan.ja.md)は、2026-11-30 に保守者が承認し、順序も決まりました。M1 は P8 M1 の直後、M2 は P8 M3 の後、M3 は P9 M5 の後、M4 は M3 の後で、横のマイルストーンは一度に 1 つです。各マイルストーンは、それ自身の提案書から始めます。pywellen 0.25.7 は `tools/` の確認ツールだけの依存として承認され、Surfer のソースは読んでよいものの、そのコードを kirimasim に写すことはしません。回路図、トレース、VS Code での統合デバッグ表示の [P14 計画](docs/notes/p14-integrated-debug-plan.ja.md)（2026-12-01 に保守者の依頼で追加）は提案で、承認されておらず、順序の位置も決まっていません。その M0 は main 以外のものを必要としません。計画が承認されるまでは始めません。イベント処理を減らした同期 RTL の実行の [P15 計画](docs/notes/p15-fewer-events-plan.ja.md)（2026-12-02 に保守者の依頼で追加）は提案で、承認されていません。順序は 2026-12-02 に保守者が選びました。M0 は今、M1 と F4・F6 は P12 M2 の後に P5.0〜P5.3 と並行、F5 は P5.2 の後、M2 は P5.4〜P5.6 の観測者の設計の後、M4 は P7 の最終調整の前です。その M0 は main 以外のものを必要としません。計画が承認されるまでは始めません。[P6 の並列実行の計画](docs/notes/p6-parallel-execution-plan.ja.md)（2026-12-02 に保守者の依頼で追加）は提案で、承認されていません。その M0 は、P15 の M2 で R2 を測ったあとにだけ始めます。
+P8〜P11 のマイルストーンは、承認済みの順序で、一度に 1 つだけ進めます。P10 M1、P8 M1、P8 M1b、P8 M3、その後、柱 1 のフレームができてから P9 です。[P8](docs/notes/p8-design-introspection-plan.ja.md)、[P9](docs/notes/p9-simulation-control-plan.ja.md)、[P11](docs/notes/p11-checkpoint-triage-plan.ja.md) の計画と、[P10](docs/notes/p10-regression-outputs-plan.ja.md) の M2・M3 は提案で、承認されていません。これらをもとに実装してはいけません。デザインのコードカバレッジの [P12 計画](docs/notes/p12-code-coverage-plan.ja.md)（2026-11-30 に保守者の依頼で追加）も提案で、承認されていません。一度に 1 つの規則はそのマイルストーンにも広げ、位置は 2026-11-30 に保守者が決めました。M1 は P4 の完了と P8 M1 の後、M2 はその直後、M3〜M5 は P5 と並行です。計画が承認されるまでは、どれも始めません。機能カバレッジは P5.5 のままで、P10 M2 は、コードカバレッジの種類を持つファイルの M2a と、機能カバレッジの種類の M2b に分けます。波形ビューア Surfer との連携の [P13 計画](docs/notes/p13-waveform-viewer-plan.ja.md)は、2026-11-30 に保守者が承認し、順序も決まりました。M1 は P8 M1 の直後、M2 は P8 M3 の後、M3 は P9 M5 の後、M4 は M3 の後で、横のマイルストーンは一度に 1 つです。各マイルストーンは、それ自身の提案書から始めます。pywellen 0.25.7 は `tools/` の確認ツールだけの依存として承認され、Surfer のソースは読んでよいものの、そのコードを kirimasim に写すことはしません。回路図、トレース、VS Code での統合デバッグ表示の [P14 計画](docs/notes/p14-integrated-debug-plan.ja.md)（2026-12-01 に保守者の依頼で追加）は提案で、承認されておらず、順序の位置も決まっていません。その M0 は main 以外のものを必要としません。計画が承認されるまでは始めません。
+
+[P15 計画](docs/notes/p15-fewer-events-plan.ja.md)は 2026-12-12 に承認済みです。M1 と M3 の F4・F6 は P12 M2 の後に進めます。2026-12-07 に承認された[並列実行の計画](docs/notes/p6-parallel-execution-plan.ja.md)は P7 に属します。その M0 調査は P15 M2 で R2 を測った後に行います。

@@ -14,9 +14,9 @@ A plan for working with the Surfer waveform viewer, P13, was proposed and approv
 
 A plan for schematics, tracing and an integrated debug view in VS Code, P14, was proposed on 2026-12-01 and is not yet approved; its place in the order is not chosen. [P14 plan](p14-integrated-debug-plan.md)
 
-A plan for synchronous RTL with less event work, P15, was proposed on 2026-12-02 and is not yet approved. It takes up the RTL speed work that P4 left to be measured beside P5 and leaves P7's targets unchanged. **Order, chosen by the maintainer on 2026-12-02:** P5 stays the main line; P15's M0 now; M1, with F4 and F6 of M3, beside P5.0 to P5.3 after P12 M2; F5 after P5.2; M2 after the observers of P5.4 to P5.6 are designed; M4 before P7's final tuning. [P15 plan](p15-fewer-events-plan.md#order-and-dependencies)
+The [P15 plan](p15-fewer-events-plan.md#order-and-dependencies) for synchronous RTL with less event work was proposed on 2026-12-02 and approved on 2026-12-12. It keeps P7's speed targets. The [M0 measurements](p15-m0-measurements.md) are published. The order chosen on 2026-12-02 places M1 and M3's F4 and F6 after P12 M2, F5 after P5.2, M2 after the design of the observers for P5.4–P5.6, and M4 before P7's final RTL tuning.
 
-A plan for the parallel part of P6 was proposed on 2026-12-02 and approved on 2026-12-07; the part moved to P7 on 2026-12-06. It keeps parallel execution in P6 instead of a new phase, and starts after P15's M2 by the entry criterion approved on 2026-11-29. [P6 plan: parallel execution](p6-parallel-execution-plan.md)
+The [parallel execution plan](p6-parallel-execution-plan.md) was proposed on 2026-12-02, moved from P6 to P7 on 2026-12-06 and approved on 2026-12-07. Its study starts after P15 M2. Whether implementation follows depends on the entry criterion approved on 2026-11-29.
 
 A plan for switch-level modeling, module paths and timing checks, the part of P6 that does not wait, was written and approved on 2026-12-05. It adds `trireg`, net delays, SDF back-annotation and VPI for paths and checks to P6. [P6 plan: switch-level modeling, module paths and timing checks](p6-timing-plan.md)
 
@@ -32,6 +32,8 @@ The maintainer judged P4 complete on 2026-12-01, at `d7700a67`. [Exit record](p4
 
 The maintainer started P5 on 2026-12-02. A plan that breaks P5 into work items, with the decisions it needs, was written and approved the same day (items 1 and 3 to 16 of its decisions, as recommended; the licence review stays with the maintainer); the approved scope below does not change. [P5 plan](p5-plan.md)
 
+The five [P7 UVM work items](p7-uvm-baseline.md) are implemented on `main`. The [SPI measurements](../BENCHMARKS.md#p7-spi-avip) compare source and saved SIR within kirimasim. Timing against another simulator still requires equivalent runs.
+
 ## Phase mapping
 
 | Previous | New | Scope and exit criteria |
@@ -40,8 +42,8 @@ The maintainer started P5 on 2026-12-02. A plan that breaks P5 into work items, 
 | P3 | P3 | Establish Tier 2 C++ compiled execution and meet practical RTL speed targets on Ibex/CoreMark. |
 | — | P4 | Deliver suspending calls, intermediate-signal observation and fused static-island evaluation, with eight acceptance cases and a four-state Ibex runtime limit. |
 | P4 | P5 | Deliver the testbench milestones below. |
-| P5 | P6 | Inherit broader switch-level, parallel execution and embedding (`lib-create`) scope. |
-| — | P7 | Optimize practical UVM and finish cross-workload RTL and testbench tuning. |
+| P5 | P6 | Broader switch-level modeling, module paths, timing checks and embedding (`lib-create`). |
+| — | P7 | Optimize practical UVM and testbench workloads, evaluate parallel execution and finish RTL tuning. |
 
 ## P3 speed targets and measurement protocol
 
@@ -101,8 +103,8 @@ features blocking practical RTL.
 Improve RTL performance from P4 onward. P5 sampling, coverage, VPI
 and DPI-C use the P4 observation and commit boundaries. Pilot VM
 bytecode before P5 and decide on replacing the interpreter after
-profiling P5. P6 measures parallel scaling. P7 focuses on practical
-UVM and testbench optimization and final tuning. The earlier RTL
+profiling P5. P7 covers practical UVM and testbench optimization,
+parallel scaling and final RTL tuning. The earlier RTL
 targets (10× Icarus in 4-state, 0.5×–1× Verilator in 2-state) and
 UVM target (100× the CIRCT-based reference) remain long-term candidates.
 

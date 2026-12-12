@@ -223,6 +223,10 @@ pipeline](ARCHITECTURE.md#pipeline).
 
 The first command prints the human-readable format-0 diagnostic dump. The second lowers and verifies the design and saves it in interchange format 1. The third verifies that file and runs it in the VM without reading the source again. To use condition diagnostics, a nonstandard initialization policy or VPI, enable the corresponding instrumentation when saving the design. [CLI specification](spec/CLI.md)
 
+The fourth command runs the saved design on the native tier with `--tier-check`. Check that the save succeeded before reusing the file. Shell redirection with `>` can leave an empty file if the save fails.
+
+On `main`, the [format-1 limits](REFERENCE_MANUAL.md#saved-sir) are 256 MiB each for text and list storage, up from 64 MiB and 128 MiB respectively in 0.6.1. If several tests use the same design, you can save it once and pass different plusargs when loading it. See the [five SPI tests](BENCHMARKS.md#p7-spi-avip) for the cost of saving and running again.
+
 <a id="native-workflow"></a>
 
 ### Choose between the VM and native C++
