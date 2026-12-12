@@ -2,7 +2,7 @@
 
 [日本語](p7-w2-collection-pressure-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-12. Base `8bfd7a47`. Status: proposed. Item W2 of the [baseline note](p7-uvm-baseline.md), approved on 2026-12-12 as the second of five. This note proposes the rule, the amendments of RUNTIME_ABI, UNSPECIFIED_BEHAVIOR and CLI.md that carry it, and the tests; nothing is implemented before approval.
+Date: 2026-12-12. Base `8bfd7a47`. Status: **approved on 2026-12-12**, all three questions (a); the amendments below are in RUNTIME_ABI, UNSPECIFIED_BEHAVIOR and CLI.md. Item W2 of the [baseline note](p7-uvm-baseline.md), approved on 2026-12-12 as the second of five. This note gives the rule, the amendments of RUNTIME_ABI, UNSPECIFIED_BEHAVIOR and CLI.md that carry it, and the tests.
 
 ## What happens now
 
@@ -106,6 +106,8 @@ No new dependency.
 3. **The event registry.**
    - (a) Collected with the heap and the strings, and before physical growth as now (recommended: as in the experiment).
    - (b) Still collected at every safe point. Its share of the cost was not measured on its own.
+
+**Answered on 2026-12-12:** (a) to all three. Two points of "Not confirmed" were then checked: a heap allocation that fails reports resource_limit at its instruction (`Interpreter::heapStatus`) without collecting first, which RUNTIME_ABI 6 now states for both modes; and the text of 8.29 and 8.30 was not at hand, so J10 keeps the clause numbers that J1 and J6 already use and states kirimasim's rule, not the standard's.
 
 ## Not confirmed
 

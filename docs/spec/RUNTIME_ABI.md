@@ -1000,9 +1000,10 @@ to be handles. SSA temporaries cannot cross a wait (SIR_SPEC 5.1), and
 container-heap collection in a native process or synchronous call requires
 the complete instruction-safepoint roots of the transient-value amendment.
 
-The heap records committed graph mutations. The interpreter also compares
-the typed root set, so dropping the last reference triggers collection without
-another heap write, and repeated mutations of the same handle are collected.
+The heap records committed graph mutations. Under `--collect=every-safe-point`
+the interpreter also compares the typed root set, so dropping the last reference
+triggers collection without another heap write, and repeated mutations of the
+same handle are collected.
 Root-publication or marking allocation failure reports ResourceLimit; no
 partial root set is passed to collection and failed marking sweeps nothing.
 Tests distinguish assignment failure (the old destination remains) from
@@ -1011,6 +1012,21 @@ This implements roots for the current container SIR, not future class/DPI/VPI
 providers. Front lowering executes the tested subset of dynamic containers
 (P1_SUPPORT.md, "Dynamic-container foundation"); the other forms are not
 lowered yet.
+
+**Collection at safe points (P7 W2, approved 2026-12-12):** at the scheduler's
+safe points the VM collects the container heap, the strings and the event
+registry when the heap or the strings are under pressure (`Heap::underPressure`,
+`Strings::underPressure`). The thresholds are those of the transient-value
+amendment: deterministic, and twice the previous live set with a fixed
+minimum. The event registry also collects before physical growth, as before.
+Under `--collect=every-safe-point` (CLI.md 2.2) the VM collects at every safe
+point whose roots or stores changed, as it did before this amendment. A
+Context records the mode it was given, and the driver gives it the option's
+value. A heap allocation that fails reports ResourceLimit at its instruction
+without collecting first, in both modes. The grounds and the measurements are
+in the [proposal](../notes/p7-w2-collection-pressure-proposal.md).
+Implementation status (2026-12-12): not implemented yet; the VM still collects
+at every safe point, and the driver does not accept `--collect`.
 
 The heap observation foundation is implemented with `Heap::setReadHook` and
 `setChangeHook`. Hooks exchange their previous owner and stay within one

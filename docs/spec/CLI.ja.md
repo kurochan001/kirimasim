@@ -123,6 +123,7 @@ kirimasim の既定では、標準が認めるコードを拒む slang のエラ
 | `--show-cancelled=on\|off` | 与えたときは、すべてのモジュールパスの出力が、`showcancelled` と `noshowcancelled` の宣言に代わり、負のパルスを x として示す（`on`）か取り消す（`off`）（30.7.4.2）。ないときは宣言が決め、宣言がなければ off。P6 の M2（2026-12-06 承認） |
 | `--timing-violations=warn\|fail` | タイミング違反が実行に与える影響。`warn`（既定）：違反ごとに警告 `kirima-timing-violation` とし、チェックの位置で、インスタンス、チェック、両方の事象とその時刻、制限値を挙げる 1 行を出す。終了コードは変えない。`fail`：違反をエラーとして出し、実行は続ける。コード 0 で終わるはずだった実行はコード 1 で終わり、終了の理由は変えない。0 でない件数を終わりに 1 回出し、`timing.violations` で確認できる。`--timing-checks=off` のときは何も変えない（[M3 の提案](../notes/p6-timing-checks-proposal.ja.md) 6 節。2026-12-05 に承認） | P6 |
 | `--fail-on-error` | `$error` が 1 回以上報告された実行は、コード 0 で終わるはずだったときにコード 1 で終わる。実行を途中で打ち切らず、`final` は動き、終了の理由は変わらない。else のない `assert`・`assume` の失敗は、`$error` を呼ぶので数える（SYSTEM_TASKS.md の 10.1 節）。unique・unique0・priority の違反の報告は数えない（SYSTEM_TASKS.md の 10.4 節）。既定は無効 | P10 |
+| `--collect=pressure\|every-safe-point` | VM がヒープを回収する時：前回の回収で生き残った量の 2 倍に育ったとき（`pressure`、既定）、または根か格納先が変わったすべての安全点（`every-safe-point`、遅い。試験と根の漏れ探しのため）。RUNTIME_ABI.md 6（2026-12-12 承認、[提案](../notes/p7-w2-collection-pressure-proposal.ja.md)） | P7 W2 |
 
 実装状況（2026-10-23）：第 1 層は、packed 値の選択と固定長の unpacked 配列の
 アクセスに `--bounds-check=off|warn` を使える。automatic/ref の格納先と NBA も

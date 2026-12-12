@@ -269,6 +269,7 @@ The presence, number and order of evaluations of expressions with side effects a
 | J7 | Writing a string through VPI honours the delay mode | — | 6.16, 38 | P5 | in force (VPI_SPEC.md, "Values, delay modes and scheduled events") |
 | J8 | An associative array indexed by a class orders its keys by the order in which their objects were created (the identity of `object.id`), with null first | — | 7.8.3 | P5 | approved 2026-12-02 (SIR_SPEC.md 5.8; [proposal](../notes/p5-associative-class-handles-proposal.md)) |
 | J9 | For a class-indexed associative array that changes size during `foreach`, continue with the least currently present key greater than the last visited key, in J8 order | — | 12.7.3, 7.8.3 | P5 | in force (SIR_SPEC.md 5.8) |
+| J10 | When collection happens: at a safe point once the heap or the strings have grown to twice what survived the last collection, with a fixed minimum; the same input collects at the same points. `weak_reference` (J6) and memory use are the only ways to see it | `--collect=every-safe-point` | 8.29, 8.30 | P7 | approved 2026-12-12 (RUNTIME_ABI.md 6; [proposal](../notes/p7-w2-collection-pressure-proposal.md)) |
 
 ### 6.11 K: random numbers and constraints
 
