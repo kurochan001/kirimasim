@@ -963,7 +963,8 @@ bytes, escaping quote and backslash and writing other nonprintable bytes as
 lowercase two-digit hex escapes. Floating constants carry their bit patterns.
 A missing ID is `none`; the reserved numeric ID is rejected. The reader verifies
 the design before returning it. On the running target, vector elements may occupy
-at most 128 MiB in total, and each body has at most 1,048,576 temps and 16,384 blocks.
+at most 256 MiB in total (raised from 128 MiB by P7 W5, approved 2026-12-12; implementation
+status 2026-12-12: not implemented yet, still 128 MiB), and each body has at most 1,048,576 temps and 16,384 blocks.
 The text limit and instrumentation capabilities are specified in [CLI 2.3](CLI.md).
 The fixed population of 1,466 designs and 29 diagnostic fixtures exercise this roundtrip.
 

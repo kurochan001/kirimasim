@@ -2,7 +2,7 @@
 
 [日本語](p7-w5-saved-sir-limit-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-12. Base `93ceb525`. Status: **proposed, not approved.** Item W5 of the [baseline note](p7-uvm-baseline.md) (finding F1), approved on 2026-12-12 as the last of five, with option (a), raising the limit, to come back as its own proposal before any code. This note measures what the design needs, proposes the new limits and the amendments of CLI.md and SIR_SPEC that carry them, and the tests.
+Date: 2026-12-12. Base `93ceb525`. Status: **approved on 2026-12-12**, both questions (a); the amendments below are in CLI.md and SIR_SPEC. Item W5 of the [baseline note](p7-uvm-baseline.md) (finding F1), approved on 2026-12-12 as the last of five, with option (a), raising the limit, to come back as its own proposal before any code. This note measures what the design needs, proposes the new limits and the amendments of CLI.md and SIR_SPEC that carry them, and the tests.
 
 ## What happens now
 
@@ -79,6 +79,8 @@ No new dependency.
 2. **The message.**
    - (a) Name the limit that refused the design, and its size (recommended: F1 needed a scratch build to find the cause).
    - (b) Keep the present message.
+
+**Answered on 2026-12-12:** (a) to both: text and list storage limits of 256 MiB each, and a refusal that names the limit and its size.
 
 ## Not proposed now
 
