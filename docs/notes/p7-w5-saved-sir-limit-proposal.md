@@ -2,9 +2,9 @@
 
 [日本語](p7-w5-saved-sir-limit-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-12. Base `93ceb525`. Status: **approved on 2026-12-12**, both questions (a); the amendments below are in CLI.md and SIR_SPEC. Item W5 of the [baseline note](p7-uvm-baseline.md) (finding F1), approved on 2026-12-12 as the last of five, with option (a), raising the limit, to come back as its own proposal before any code. This note measures what the design needs, proposes the new limits and the amendments of CLI.md and SIR_SPEC that carry them, and the tests.
+Date: 2026-12-12. Base `93ceb525`. Status: **Approved on 2026-12-12, (a) for both questions. Implemented.** Item W5 of the [baseline note](p7-uvm-baseline.md) (finding F1), approved on 2026-12-12 as the last of five, with option (a), raising the limit, to come back as its own proposal before any code. This note measures what the design needs, proposes the new limits and the amendments of CLI.md and SIR_SPEC that carry them, and the tests.
 
-## What happens now
+## Before W5
 
 Format-1 SIR has two limits, which the writer and the reader share so that every design the writer saves can be read back on the same target:
 
@@ -87,7 +87,33 @@ No new dependency.
 - **Writing without the whole text in memory.** Saving `spi_avip` peaks at 497 MiB because `print1` builds one string. The writer could stream to the output as the design digest does, but then a design refused at the limit would leave part of a file behind. This is left for a later item if the memory matters.
 - **A smaller format.** Option (b) of the baseline note, a format 2 that refers to the type table, stays a candidate if reading saved SIR becomes the larger cost.
 
+## Implementation
+
+Commit `19e87741` raises the text and list storage limits to 256 MiB each. The body limits and the format-1 encoding are unchanged. `print1` records the first limit exceeded. If the caller requests a reason for a text or list refusal, the writer counts the full design in a second pass. It streams the bytes to a discard sink just as it streams them to the design digest. For an oversized body it identifies the first process or subroutine and reports its temp and block counts.
+
+- A design with nine 8 MiB slot names passed verification on readback and printed again byte for byte. Unit tests cover the refusals for text, lists, a process and a subroutine. The W3 digest and island tables still work beyond the file limit.
+- At the CLI, a synthetic design with exactly 268,435,456 canonical bytes read back and printed with the same SHA-256. An input one byte over and a canonical output one byte over each gave exit code 2 and empty standard output.
+- A separate body with 1,048,576 temps and 16,384 blocks round-tripped. With one more block the refusal named process `@0` and both counts.
+- All 24 checks in `python3 tools/local_ci.py` passed on macOS. CTest passed 19,328 tests each on dev, ASan and UBSan, and 19,329 on release. The large tests remain in these presets. Existing expectations are unchanged.
+
+### Timing `spi_avip`
+
+On 2026-12-12, the W1 tool compared release builds of `504c633b` (A, before) and `ca33276f` (B, after) on the maintainer’s macOS host. Each condition ran five times after one warm-up. The one-minute load during the [recorded series](../measurements/2026-12-12/p7-w5-implemented/summary.md) ranged from 7.24 to 8.48, within the limit of 9.0. The series is not exploratory.
+
+A refused to save with exit code 2 and `kirimasim: error: design cannot be represented in SIR format 1`. B saved 69,488,386 bytes in a median of 0.807 s with median peak RSS of 436 MiB. Every test run met the manifest. For each test the standard output had the same SHA-256 from source on A and B and from saved SIR on B. A separate byte comparison also matched the three outputs for each test and reproduced the saved file on readback.
+
+| Test | A source (s) | B source (s) | B saved (s) | B saved / source | B peak RSS (MiB, source → saved) |
+| --- | --- | --- | --- | --- | --- |
+| `SpiBaseTest` | 0.880 | 0.863 | 0.435 | 0.50 | 324 → 271 |
+| `SpiSimpleFd8BitsTest` | 0.870 | 0.871 | 0.462 | 0.53 | 325 → 273 |
+| `SpiSimpleFd16BitsTest` | 0.881 | 0.884 | 0.459 | 0.52 | 325 → 291 |
+| `SpiSimpleFd32BitsTest` | 0.889 | 0.933 | 0.475 | 0.51 | 325 → 272 |
+| `SpiSimpleFd64BitsTest` | 0.927 | 0.928 | 0.481 | 0.52 | 325 → 273 |
+
+On B, running from saved SIR took 47 to 50% less time per test by median than running from source. This comparison excludes the one-time save. For one run of all five tests, the sum of the medians is 4.478 s from source and 3.119 s with one save and five replays, a reduction of 30.4%. These sums estimate the total time.
+
+The tool subtracts the base test median when estimating time per transfer. On A the 8-bit median was slightly below the base median, so the negative estimate does not resolve the cost of a transfer. The comparison above uses whole-test times.
+
 ## Not confirmed
 
-- **Designs near the new limit.** No design of 100 to 256 MiB of text was saved or read. The memory of reading one is estimated from `spi_avip`, whose 66.3 MiB read back at a peak of 195 MiB: about 750 MiB at 256 MiB.
-- **The maintainer's host.** The times above are from the cloud host.
+Memory use for a real UVM design near the limit and timings on other hosts remain unconfirmed.
