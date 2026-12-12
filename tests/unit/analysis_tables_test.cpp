@@ -236,15 +236,16 @@ TEST(AnalysisTables, Write1InManyPiecesGivesPrint1Bytes) {
 }
 
 TEST(AnalysisTables, DesignsPastTheFileLimitHaveADigestAndTables) {
-    // Names are text only, so slots with long names pass the 64 MiB of saved
-    // SIR (CLI.md 2.3) quickly; the digest has no limit.
+    // Long names exceed the saved-SIR text limit (CLI.md 2.3) with few slots.
+    // The digest has no such limit.
     s::Design d;
     d.sources = {"design.sv"};
     d.instances = {{"top", "top", s::kNone}};
-    const std::size_t count = 9, length = std::size_t{8} << 20;
+    constexpr std::size_t length = std::size_t{8} << 20;
+    constexpr std::size_t count = s::kMaxTextV1Bytes / length + 1;
     for (std::size_t i = 0; i < count; ++i) {
         s::Slot slot;
-        slot.name = std::string(length, static_cast<char>('a' + i));
+        slot.name = std::string(length, static_cast<char>('0' + i));
         slot.type = s::u2(8);
         slot.instance = s::InstanceId{0};
         d.slots.push_back(std::move(slot));

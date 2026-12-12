@@ -202,8 +202,7 @@ The input file is limited to 256 MiB (raised from 64 MiB by P7 W5, approved 2026
 [proposal](../notes/p7-w5-saved-sir-limit-proposal.md)). `--dump-sir=1` refuses a design
 that the reader would refuse, with exit code 2 and a message naming the limit: the text
 size, the list storage of SIR_SPEC, or the temps or blocks of a body. Implementation
-status (2026-12-12): not implemented yet; the limit is still 64 MiB and the message names
-no limit. Unreadable, malformed, unsupported-version
+status (2026-12-12): implemented. Unreadable, malformed, unsupported-version
 and unverifiable input ends with exit code 2 before simulation.
 Source files, elaboration options and the `parse` command cannot accompany
 `--load-sir`. Combining a format-1 dump with `--stats=json` is an input error.

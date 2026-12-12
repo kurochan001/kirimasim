@@ -29,21 +29,32 @@ constexpr std::string_view noValue = "none";
 constexpr std::string_view hex = "0123456789abcdef";
 
 // Bound both read and write so a successful dump fits the reader on this target.
-constexpr std::size_t maxListBytes = std::size_t{128} * 1024 * 1024;
+constexpr std::size_t maxListBytes = std::size_t{256} * 1024 * 1024;
 // write1 hands the sink pieces of about this size.
 constexpr std::size_t sinkChunk = std::size_t{1} << 20;
 // The verifier allocates dense SSA tables and a quadratic dominance matrix per body.
 constexpr std::size_t maxTemps = std::size_t{1024} * 1024;
 constexpr std::size_t maxBlocks = std::size_t{16} * 1024;
 
-std::string_view bodyLimitError(const Design& design) {
-    const auto fits = [](const auto& body) {
-        return body.numTemps <= maxTemps && body.blocks.size() <= maxBlocks;
+std::string_view bodyLimitError(const Design& design, std::string* refusal = nullptr) {
+    const auto fits = [refusal](const auto& bodies, std::string_view kind) {
+        for (std::size_t i = 0; i < bodies.size(); ++i) {
+            const auto& body = bodies[i];
+            if (body.numTemps <= maxTemps && body.blocks.size() <= maxBlocks) continue;
+            if (refusal) {
+                *refusal = std::string(kind) + " @" + std::to_string(i) + " has " +
+                           std::to_string(body.numTemps) + " temps and " +
+                           std::to_string(body.blocks.size()) +
+                           " blocks; a body may have at most " + std::to_string(maxTemps) +
+                           " temps and " + std::to_string(maxBlocks) +
+                           " blocks (SIR_SPEC, format 1)";
+            }
+            return false;
+        }
+        return true;
     };
-    for (const auto& body : design.processes)
-        if (!fits(body)) return "process exceeds verifier limits";
-    for (const auto& body : design.subroutines)
-        if (!fits(body)) return "subroutine exceeds verifier limits";
+    if (!fits(design.processes, "process")) return "process exceeds verifier limits";
+    if (!fits(design.subroutines, "subroutine")) return "subroutine exceeds verifier limits";
     return {};
 }
 
@@ -54,19 +65,24 @@ public:
     Writer(const std::vector<std::string>* ordinalSources, bool limits, TextSink sink = {})
         : ordinalSources_(ordinalSources), limits_(limits), sink_(sink),
           textLimit_(limits ? kMaxTextV1Bytes : text_.max_size()) {}
-    std::optional<std::string> print(const Design& design) {
-        if (!write(design)) return std::nullopt;
-        return std::move(text_);
+    std::optional<std::string> print(const Design& design, std::string* refusal = nullptr) {
+        if (refusal) refusal->clear();
+        if (limits_ && !bodyLimitError(design, refusal).empty()) return std::nullopt;
+        if (write(design)) return std::move(text_);
+        if (refusal) {
+            std::string{}.swap(text_);
+            *refusal = reason(design);
+        }
+        return std::nullopt;
     }
     bool write(const Design& design) {
-        if (limits_ && !bodyLimitError(design).empty()) return false;
         text_ += header;
         text_ += ' ';
         value(kTextV1Version);
         text_ += ' ';
         value(design);
         text_ += '\n';
-        if (!representable_ || size() > textLimit_) return false;
+        if (!good()) return false;
         if (sink_.write) spill(0);
         return true;
     }
@@ -78,8 +94,31 @@ private:
     std::string text_;
     std::size_t spilled_ = 0;  ///< Bytes already given to the sink.
     std::size_t textLimit_;
-    bool representable_ = true;
+    enum class Failure { None, Text, Lists, Value };
+    Failure failure_ = Failure::None;
     std::size_t listBytes_ = 0;
+
+    void refuse(Failure failure) {
+        if (failure_ == Failure::None) failure_ = failure;
+    }
+    bool good() {
+        if (size() > textLimit_) refuse(Failure::Text);
+        return failure_ == Failure::None;
+    }
+
+    std::string reason(const Design& design) const {
+        // Count the whole design only for a requested diagnostic. Use the digest's
+        // streaming path so the second pass never needs a second copy of the text.
+        Writer total{nullptr, false, {nullptr, [](void*, std::string_view) noexcept {}}};
+        if (failure_ == Failure::Value || !total.write(design))
+            return "a value has no representation in SIR format 1";
+        if (failure_ == Failure::Lists)
+            return "its lists take " + std::to_string(total.listBytes_) +
+                   " bytes, over the limit of " + std::to_string(maxListBytes) +
+                   " bytes (SIR_SPEC, format 1)";
+        return "its text of " + std::to_string(total.size()) + " bytes passes the limit of " +
+               std::to_string(kMaxTextV1Bytes) + " bytes (CLI.md 2.3)";
+    }
 
     std::size_t size() const noexcept { return spilled_ + text_.size(); }
     /// Gives the sink the text so far once it holds at least `at` bytes.
@@ -97,10 +136,8 @@ private:
     void value(std::string_view bytes) {
         text_ += '"';
         for (const unsigned char c : bytes) {
-            if (size() >= textLimit_) {
-                representable_ = false;
-                return;
-            }
+            if (size() >= textLimit_) return refuse(Failure::Text);
+            if (sink_.write && text_.size() >= sinkChunk) spill(sinkChunk);
             if (c == '"' || c == '\\') {
                 text_ += '\\';
                 text_ += static_cast<char>(c);
@@ -138,19 +175,16 @@ private:
 
     template <typename... T> void value(const std::variant<T...>& entry) {
         if (entry.valueless_by_exception())
-            representable_ = false;
+            refuse(Failure::Value);
         else
             std::visit([this](const auto& alternative) { this->value(alternative); }, entry);
     }
 
     template <typename T> void value(const std::vector<T>& entries) {
-        if (limits_) {
-            if (entries.size() > (maxListBytes - listBytes_) / sizeof(T)) {
-                representable_ = false;
-                return;
-            }
-            listBytes_ += entries.size() * sizeof(T);
-        }
+        if (!good()) return;
+        if (limits_ && entries.size() > (maxListBytes - listBytes_) / sizeof(T))
+            return refuse(Failure::Lists);
+        listBytes_ += entries.size() * sizeof(T);
         if constexpr (std::is_same_v<T, std::string>) {
             if (&entries == ordinalSources_) {
                 text_ += '[';
@@ -173,10 +207,7 @@ private:
         text_ += '[';
         bool first = true;
         for (const auto& entry : entries) {
-            if (!representable_ || size() > textLimit_) {
-                representable_ = false;
-                return;
-            }
+            if (!good()) return;
             if (!std::exchange(first, false)) text_ += ',';
             value(entry);
             spill(sinkChunk);
@@ -191,7 +222,7 @@ private:
             if (entry.*member == defaults.*member) return;
             bool written = false;
             visitFields(entry, [&](auto key, auto) { written |= key == name; });
-            if (!written) representable_ = false;
+            if (!written) refuse(Failure::Value);
         });
     }
 
@@ -205,7 +236,7 @@ private:
                     text_ += item.name;
                     return;
                 }
-            representable_ = false;
+            refuse(Failure::Value);
         } else {
             if constexpr (usesKindTag<T>) {
                 if constexpr (std::is_same_v<T, Operand>) checkOperand(entry);
@@ -216,12 +247,13 @@ private:
                         found = true;
                     }
                 });
-                if (!found) representable_ = false;
+                if (!found) refuse(Failure::Value);
             } else {
                 text_ += recordTag<T>();
             }
             text_ += '{';
             visitFields(entry, [&](auto name, auto member) {
+                if (!good()) return;
                 if constexpr (std::is_same_v<decltype(member), ErrorOrigin Instr::*>)
                     if (entry.*member == ErrorOrigin::Unknown) return;
                 if (optionalField<T>(name)) {
@@ -507,8 +539,8 @@ private:
 
 }  // namespace
 
-std::optional<std::string> print1(const VerifiedDesign& design) {
-    return Writer{nullptr, true}.print(design.design());
+std::optional<std::string> print1(const VerifiedDesign& design, std::string* refusal) {
+    return Writer{nullptr, true}.print(design.design(), refusal);
 }
 
 std::optional<std::string> print1WithSourceOrdinals(const VerifiedDesign& design) {

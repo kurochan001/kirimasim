@@ -16,10 +16,11 @@ namespace kirimasim::sir {
 inline constexpr std::uint32_t kTextV1Version = 1;
 
 /// The maximum input size for a format-1 design, including whitespace and comments.
-inline constexpr std::size_t kMaxTextV1Bytes = std::size_t{64} * 1024 * 1024;
+inline constexpr std::size_t kMaxTextV1Bytes = std::size_t{256} * 1024 * 1024;
 
 /// Produce the canonical format-1 bytes of a verified design within the format limits.
-std::optional<std::string> print1(const VerifiedDesign& design);
+/// If requested, clear refusal on success or describe the first limit or value that failed.
+std::optional<std::string> print1(const VerifiedDesign& design, std::string* refusal = nullptr);
 /// Where write1 puts the canonical bytes: in order, in pieces of about a MiB.
 struct TextSink {
     void* frame = nullptr;

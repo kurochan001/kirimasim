@@ -4,6 +4,7 @@
 // Tests for the SIR data structures, the text writer and the verifier.
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <iterator>
 #include <limits>
@@ -207,12 +208,56 @@ bb2:
     auto largeVerified = verifyDesign(std::move(large));
     if (!largeVerified.verified) FAIL() << "large fixture did not verify";
     EXPECT_FALSE(print1(*largeVerified.verified));
+    std::string refusal;
+    EXPECT_FALSE(print1(*largeVerified.verified, &refusal));
     const auto identity = print1WithSourceOrdinals(*largeVerified.verified);
     if (!identity) FAIL() << "cannot serialize large coverage identity";
     EXPECT_GT(identity->size(), kMaxTextV1Bytes);
     EXPECT_TRUE(identity->contains("sources=[\"0\"];"));
     EXPECT_TRUE(identity->ends_with("}\n"));
     EXPECT_FALSE(parse1(*identity).verified);
+    // The identity replaces the only source name, "counter.sv", with "0".
+    const auto bytes =
+        identity->size() + largeVerified.verified->design().sources.front().size() - 1;
+    EXPECT_EQ(refusal, "its text of " + std::to_string(bytes) +
+                           " bytes passes the limit of 268435456 bytes (CLI.md 2.3)");
+}
+
+TEST(Sir, Format1RoundTripsPastTheOldTextLimit) {
+    Design d;
+    d.instances = {{"top", "top", kNone}};
+    for (char c = 'a'; c <= 'i'; ++c) {
+        Slot slot;
+        slot.name = std::string(std::size_t{8} << 20, c);
+        slot.type = u2(8);
+        slot.instance = InstanceId{0};
+        d.slots.push_back(std::move(slot));
+    }
+    auto original = verifyDesign(std::move(d));
+    if (!original.verified) FAIL() << "large fixture did not verify";
+    std::string refusal = "previous refusal";
+    const auto text = print1(*original.verified, &refusal);
+    if (!text) FAIL() << refusal;
+    EXPECT_TRUE(refusal.empty());
+    EXPECT_GT(text->size(), std::size_t{64} << 20);
+    EXPECT_LT(text->size(), kMaxTextV1Bytes);
+    const auto parsed = parse1(*text);
+    if (!parsed.verified) FAIL() << "cannot read back large fixture";
+    EXPECT_TRUE(parsed.errors.empty());
+    EXPECT_EQ(print1(*parsed.verified), text);
+}
+
+TEST(Sir, Format1ReportsListStorageInBytes) {
+    // Empty names take only three bytes each in the text, but a string each in memory.
+    constexpr std::size_t count = (std::size_t{256} << 20) / sizeof(std::string) + 1;
+    Design d;
+    d.sources.resize(count);
+    auto original = verifyDesign(std::move(d));
+    if (!original.verified) FAIL() << "source list fixture did not verify";
+    std::string refusal;
+    EXPECT_FALSE(print1(*original.verified, &refusal));
+    EXPECT_EQ(refusal, "its lists take " + std::to_string(count * sizeof(std::string)) +
+                           " bytes, over the limit of 268435456 bytes (SIR_SPEC, format 1)");
 }
 
 TEST(Sir, TextIsDeterministic) { EXPECT_EQ(toText(counter()), toText(counter())); }
@@ -945,6 +990,22 @@ Design calls() {
     p.blocks[1].instrs = {make(Op::Ret, voidType(), kNone, {}, 12)};
     d.processes.push_back(std::move(p));
     return d;
+}
+
+TEST(Sir, Format1ReportsTheFirstOversizedBody) {
+    for (const bool processFirst : {true, false}) {
+        auto d = calls();
+        if (processFirst) d.processes.front().numTemps = 1048577;
+        d.subroutines[1].numTemps = 1048578;
+        auto original = verifyDesign(std::move(d));
+        if (!original.verified) FAIL() << "body fixture did not verify";
+        std::string refusal;
+        EXPECT_FALSE(print1(*original.verified, &refusal));
+        const std::string body =
+            processFirst ? "process @0 has 1048577" : "subroutine @1 has 1048578";
+        EXPECT_EQ(refusal, body + " temps and 2 blocks; a body may have at most 1048576 temps and "
+                                  "16384 blocks (SIR_SPEC, format 1)");
+    }
 }
 
 TEST(Sir, CallsVerify) {

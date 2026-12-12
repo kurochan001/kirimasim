@@ -1121,9 +1121,10 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
             }
         }
         if (o.dumpSir == DumpFormat::Canonical) {
-            const auto text = kirimasim::sir::print1(*verified);
+            std::string refusal;
+            const auto text = kirimasim::sir::print1(*verified, &refusal);
             if (!text) {
-                report.error("design cannot be represented in SIR format 1");
+                report.error("design cannot be represented in SIR format 1: %s", refusal.c_str());
                 return kExitInputError;
             }
             if (std::fwrite(text->data(), 1, text->size(), stdout) != text->size() ||

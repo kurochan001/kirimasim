@@ -74,7 +74,7 @@ endmodule
         saved.write_text(text)
         run(load, code=2, diagnostic=error)
     with saved.open("wb") as f:
-        f.truncate((64 << 20) + 1)
+        f.truncate((256 << 20) + 1)  # One byte past the input limit in CLI.md 2.3.
     run(load, code=2, diagnostic="size limit exceeded")
     saved.unlink()
     run(load, code=2, diagnostic="cannot open SIR file")
