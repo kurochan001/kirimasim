@@ -2,7 +2,7 @@
 
 [日本語](p7-w3-design-digest-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-12. Base `fc4437d3`. Status: **approved on 2026-12-12**, all three questions (a); the amendment below is in CODEGEN_SPEC. Item W3 of the [baseline note](p7-uvm-baseline.md) (finding F2), approved on 2026-12-12 as the third of five. This note gives the rule, the amendment of CODEGEN_SPEC that carries it, and the tests.
+Date: 2026-12-12. Base `fc4437d3`. Status: **approved on 2026-12-12**, all three questions (a); the amendment below is in CODEGEN_SPEC. Implemented the same day ([Implementation](#implementation)). Item W3 of the [baseline note](p7-uvm-baseline.md) (finding F2), approved on 2026-12-12 as the third of five. This note gives the rule, the amendment of CODEGEN_SPEC that carries it, and the tests.
 
 ## What happens now
 
@@ -76,10 +76,33 @@ No new dependency.
 
 **Answered on 2026-12-12:** (a) to all three.
 
+## Implementation
+
+Two commits after the amendment, as planned:
+
+- "Stream the canonical SIR into SHA-256": `sir::write1` hands the canonical text to a sink in pieces of about 1 MiB, with no limit, and `print1` is the same writer into one string, with the limit; `analysis::Sha256` and `analysis::designDigest`.
+- "Compute the design digest once per run, none on VM tables": `TableKey::design` is optional, and `analyzeIslands` takes the digest or its absence from its caller. The driver computes the digest only when it generates code (`--tier=native`, `--tier=auto` or `--tier-check`) and passes it to the code generator and the native cache; `BoundTables::bind` compares with it. `lib-create` computes it once: its tables leave its process, in the library's binding, so they carry it.
+
+The tests are those listed above, with one change: the check that `write1` gives the bytes of `print1` for the designs of `tests/dump_sir/` is in that directory's round-trip tool, which runs for each design, rather than in a unit test. The large-design test, 72 MiB of text, takes 1.2 to 1.4 s in the release build on the cloud host, so it stays among the unit tests.
+
+On the cloud host, release preset: all 18,804 ctest tests pass, the suite's 16,589 among them, and the static steps of `tools/local_ci.py` pass. The dev, asan and ubsan presets and clang-tidy were not run.
+
+W1's tool timed `fc4437d3` (A) against the W3 build (B) in one series on the same host ([record](../measurements/2026-12-12/p7-w3-implemented/summary.md)). B was built at `cf220d44`, the second commit above before it was rebased onto the commits of #203 from `42dbe4ae` on, whose code changes are in `src/vm/` and `src/front/` (the defaults of elements and members); the W3 code is the same. A's version string names `c0a5b387`, the commit at which its build directory was configured; its code is `fc4437d3`'s. Every run ended as the manifest expects, with the same standard output from both builds. The series is exploratory: the 1-minute load was 0.87 to 1.01, over 1.0 in 26 of 160 readings.
+
+| Condition | A (s) | B (s) | B/A | Peak RSS A → B |
+| --- | --- | --- | --- | --- |
+| lower | 1.927 | 1.738 | 0.90 | 489 → 334 MiB |
+| source/SpiBaseTest | 2.247 | 2.063 | 0.92 | 489 → 335 MiB |
+| source/SpiSimpleFd8BitsTest | 2.322 | 2.103 | 0.91 | 489 → 335 MiB |
+| source/SpiSimpleFd16BitsTest | 2.408 | 2.143 | 0.89 | 489 → 335 MiB |
+| source/SpiSimpleFd32BitsTest | 2.358 | 2.174 | 0.92 | 489 → 335 MiB |
+| source/SpiSimpleFd64BitsTest | 2.352 | 2.190 | 0.93 | 489 → 335 MiB |
+
+Parsing does not reach the islands and took 0.383 and 0.397 s. The gain, 7 to 11%, is a little more than the scratch build's 5 to 8%, within the noise of a cloud host; the memory is about 155 MiB less, as in the scratch build. Saved SIR still refuses the design: that is W5.
+
 ## Not confirmed
 
 - **The native tier.** Its time on `spi_avip`, and whether `--tier=auto` runs any of it natively.
 - **RTL designs.** The size of Ibex's and CVA6's canonical text, and so how much the key costs them today.
 - **The streamed digest.** The time of the digest alone, for a 69 MB design. The estimate above comes from the difference of two builds.
-- **The large-design test.** The time of the synthetic test above.
-- **`lib-create`.** Whether the tables that `lib-create` makes leave its process is to be read in the implementation; if they do, they carry the digest.
+- **The sanitizers.** The time of the large-design test under the asan and ubsan presets.

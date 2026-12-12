@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Island tables (CODEGEN_SPEC, the design digest, P7 W3): tables that a VM run makes and uses carry no design digest, so no such run prints and hashes the design for them, and a design whose canonical text passes the 64 MiB of saved SIR gets island tables too. A run that generates code computes the digest once, streamed into SHA-256 with no size limit, and checks every table against it; before, `BoundTables::bind` printed the design a second time.
+- Island tables (CODEGEN_SPEC, the design digest, P7 W3): tables that a VM run makes and uses carry no design digest, so no such run prints and hashes the design for them, and a design whose canonical text passes the 64 MiB of saved SIR gets island tables too. A run that generates code computes the digest once, streamed into SHA-256 with no size limit, and checks every table against it; before, `BoundTables::bind` printed the design a second time. On `spi_avip`, from source on a cloud host, the tests took 7 to 11% less time and about 155 MiB less memory, with the same output ([note](docs/notes/p7-w3-design-digest-proposal.md#implementation)).
 - The VM collects at the scheduler's safe points only when the heap or the strings are under pressure (RUNTIME_ABI 6; UNSPECIFIED_BEHAVIOR J10), by the thresholds it already used at instruction boundaries. On `spi_avip`, from source on a cloud host, a 64-bit transfer test took 18% less time, with the same output ([note](docs/notes/p7-w2-collection-pressure-proposal.md)).
 
 ## [0.6.1] - 2026-12-07
