@@ -43,6 +43,13 @@ void Lowerer::bindInterfaceInstances() {
 
 template <typename Each>
 void Lowerer::dispatchInterface(const Val& handle, slang::SourceLocation sl, Each&& each) {
+    // One branch per instance of the type's binding table, which may be
+    // empty. A handle that matches none of them is null: selecting through
+    // it is the positioned fatal error (25.9; SIR_SPEC 3.2.3). $fatal ends
+    // the run (20.10) and the process stops at the call, so the branch from
+    // the error to the join is never taken; it keeps the join reachable
+    // when no instance branch reaches it, and the code after the access
+    // lowers the same whether the type has instances or not.
     const auto& instances = design_.interfaces.at(handle.type.detail.index()).instances;
     const auto join = newBlock();
     for (const auto instance : instances) {
@@ -57,14 +64,11 @@ void Lowerer::dispatchInterface(const Val& handle, slang::SourceLocation sl, Eac
         jump(join, sl);
         setBlock(next);
     }
-    const auto failure = newBlock();
-    jump(failure, sl);
-    setBlock(failure);
     emitVoid(sir::Op::Syscall,
              {sir::Operand::str("$fatal"), scopeOperand(), constant(sir::u2(32), 1).op,
               sir::Operand::str("null virtual interface")},
              sl);
-    jump(failure, sl);
+    jump(join, sl);
     setBlock(join);
 }
 

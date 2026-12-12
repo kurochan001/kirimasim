@@ -1,0 +1,1 @@
+virtual_interface_table_none_virtual_read_null.sv:44: fatal: null virtual interface [pkg::C::run @ 0ns]

@@ -1,0 +1,1 @@
+virtual_interface_table_none_task_wait_null.sv:41: fatal: null virtual interface [pkg::C::run @ 0ns]

@@ -4612,6 +4612,10 @@ MUTANTS = [
      "referencePlace(placeOfSlot(p.virtualSlots.front().second), !writable, sl)"),
     ("VIF dispatch: a null handle is the fatal error of 25.9", "src/front/lower_interface.cpp",
      'sir::Operand::str("null virtual interface")', 'sir::Operand::str("")'),
+    # The binding table may be empty (suite hier/virtual_interface_table_none_*).
+    ("VIF dispatch: an access lowers when the type has no instance",
+     "src/front/lower_interface.cpp",
+     "    jump(join, sl);\n    setBlock(join);", "    jump(b_.block, sl);\n    setBlock(join);"),
     ("VIF types: a modport handle shares the interface's entry", "src/front/lower_interface.cpp",
      "    static_cast<void>(sl);\n", "    if (vi.modport) unsupported(sl, \"modport\");\n"),
     ("VIF members: a modport port names the interface's member", "src/front/lower_interface.cpp",
