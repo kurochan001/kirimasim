@@ -2,7 +2,7 @@
 
 [日本語](p7-uvm-timing-tool-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-12. Base `12506fb1`. Status: proposed. Item W1 of the [baseline note](p7-uvm-baseline.md), approved on 2026-12-12 as the first of five. This note proposes the tool; nothing is implemented before approval.
+Date: 2026-12-12. Base `12506fb1`. Status: **approved on 2026-12-12**, all three questions (a). Item W1 of the [baseline note](p7-uvm-baseline.md), approved on 2026-12-12 as the first of five. This note gives the tool that the commit after it implements.
 
 ## Why
 
@@ -102,6 +102,8 @@ No new dependency, and nothing to install.
 1. **Where the manifest lives.** (a) One JSON file per workload under `bench/uvm/` (recommended: a second AVIP is a new file, not a change of the tool), or (b) inside the tool.
 2. **A clone at another commit.** (a) Stop with exit code 2 (recommended: the outcomes in the manifest belong to the pinned commit), or (b) run and mark the record unpinned.
 3. **Before and after.** (a) `--compare`, both builds in one series, alternating (recommended: the host's speed varies more between sessions than some items change), or (b) two separate series, compared afterwards.
+
+**Answered on 2026-12-12:** (a) to all three: manifests under `bench/uvm/`, a clone at another commit stops the tool, and `--compare` alternates two builds in one series.
 
 ## Not confirmed
 
