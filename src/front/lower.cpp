@@ -1367,12 +1367,40 @@ void Lowerer::finishDesign() {
                 enqueue(it->second);
         }
 
+        // Each distinct range taking part gets a number, and each list keeps
+        // the numbers of its ranges beside them; the propagation copies
+        // ranges and makes none, so the numbers are fixed here. At a visit
+        // the caller marks the numbers it holds. An offered range already
+        // marked is one the caller holds, or one this visit found covered,
+        // which the coverage test would reject too, as a range covers itself
+        // and the caller's list only grows; it is skipped. Every other range
+        // takes the coverage test. So each offer has the outcome and the
+        // order it would have without the numbers, and the common case, a
+        // range held already, costs one mark (P7 W4).
+        using RangeKey =
+            std::tuple<std::size_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t>;
+        std::map<RangeKey, std::uint32_t> numbers;
+        Ranges numbered;
+        std::map<sir::SubroutineId, std::vector<std::uint32_t>> numbersOf;
+        const auto numbersFor = [&](sir::SubroutineId sub) -> std::vector<std::uint32_t>& {
+            auto [it, fresh] = numbersOf.try_emplace(sub);
+            if (fresh)
+                for (const auto& r : ranges[sub]) {
+                    const RangeKey key{r.slot.index(), r.firstElem, r.numElems, r.lsb, r.width};
+                    const auto [at, added] =
+                        numbers.try_emplace(key, static_cast<std::uint32_t>(numbered.size()));
+                    if (added) numbered.push_back(r);
+                    it->second.push_back(at->second);
+                }
+            return it->second;
+        };
         struct Edge {
-            const Ranges& callee;
+            const std::vector<std::uint32_t>& callee;
             std::size_t consumed = 0;
         };
         struct Caller {
             Ranges& ranges;
+            std::vector<std::uint32_t>& numbers;
             std::vector<Edge> edges;
         };
         std::vector<Caller> callers;
@@ -1380,10 +1408,12 @@ void Lowerer::finishDesign() {
             if (!needed.contains(sub)) continue;
             std::vector<Edge> edges;
             for (const auto target : targets)
-                if (sub != target && needed.contains(target)) edges.push_back({ranges[target]});
-            if (!edges.empty()) callers.push_back({ranges[sub], std::move(edges)});
+                if (sub != target && needed.contains(target)) edges.push_back({numbersFor(target)});
+            if (!edges.empty()) callers.push_back({ranges[sub], numbersFor(sub), std::move(edges)});
         }
         if (callers.empty()) return;
+        std::vector<std::uint64_t> marks(numbered.size(), 0);
+        std::uint64_t visit = 0;
 
         // Reuse one slot index across callers. The original vectors retain
         // their insertion order and the links are used only to test coverage.
@@ -1418,12 +1448,21 @@ void Lowerer::finishDesign() {
                     }))
                     continue;
                 links.clear();
+                ++visit;
                 for (const auto& r : caller.ranges)
                     indexRange(r.slot);
+                for (const auto n : caller.numbers)
+                    marks[n] = visit;
                 for (auto& edge : caller.edges)
-                    while (edge.consumed < edge.callee.size())
-                        changed =
-                            addIndexed(caller.ranges, edge.callee[edge.consumed++]) || changed;
+                    while (edge.consumed < edge.callee.size()) {
+                        const auto n = edge.callee[edge.consumed++];
+                        if (marks[n] == visit) continue;
+                        marks[n] = visit;
+                        if (addIndexed(caller.ranges, numbered[n])) {
+                            caller.numbers.push_back(n);
+                            changed = true;
+                        }
+                    }
                 for (const auto& r : caller.ranges)
                     heads[r.slot.index()] = noRange;
             }

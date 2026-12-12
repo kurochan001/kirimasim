@@ -2,7 +2,7 @@
 
 [日本語](p7-w4-write-propagation-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-12. Base `c90d52c1`. Status: **approved on 2026-12-12**, question 1 (a) and question 2 (a). Item W4 of the [baseline note](p7-uvm-baseline.md) (finding F3), approved on 2026-12-12 as the fourth of five, to come back as its own proposal before any code. This note measures where the time goes, finds that the change the baseline note named would save little, and proposes another change with the same SIR.
+Date: 2026-12-12. Base `c90d52c1`. Status: **approved on 2026-12-12**, question 1 (a) and question 2 (a). Implemented the same day ([Implementation](#implementation)). Item W4 of the [baseline note](p7-uvm-baseline.md) (finding F3), approved on 2026-12-12 as the fourth of five, to come back as its own proposal before any code. This note measures where the time goes, finds that the change the baseline note named would save little, and proposes another change with the same SIR.
 
 ## What happens now
 
@@ -85,6 +85,30 @@ No new dependency, and nothing in the specifications changes.
    - (b) A tool under `tools/` that runs two builds over the suite and compares the dumps, for W4, W5 and later work that must keep the SIR.
 
 **Answered on 2026-12-12:** 1 (a), the numbered ranges; 2 (a), a scratch check recorded here, with the new test pinning the order.
+
+## Implementation
+
+Two commits, as planned:
+
+- "Pin the order of writes found through calls": `tests/dump_sir/subroutine_write_order.sv`, with its expected text taken at the base. The initial process there writes `a`, `b` and `arr[2]` through a virtual call, but not `v[3:0]`, which its caller's `v` covers; it writes `w[1:0]` and then `w` through the cycle of `ping` and `pong`; and the always_comb is sensitive to `w` and `v` through `pick` and `low`.
+- "Number the ranges that subroutine calls propagate": the numbered ranges in the `propagate` step of `Lowerer::finishDesign`, as the prototype above, with a comment giving why the outcome of each offer is the same.
+
+The checks, on the cloud host with the release preset:
+
+- **The same SIR.** The scratch wrapper of the experiment, now running the new build after its comparisons, took the place of the executable for all of ctest. All 69,333 comparisons of the dumps of both formats with the base were the same, exit codes included. On `spi_avip`, `--dump-sir=0` gives the same 13,346,647 bytes from both builds.
+- **The tests.** All 19,326 ctest tests pass on the new build, the suite and the new dump test among them. `cli/result`, which fails under the wrapper, passes with the build itself. The static steps of `tools/local_ci.py` pass. The dev, asan and ubsan presets and clang-tidy were not run.
+- **The time.** W1's tool timed the base (A) against the change (B) in one series ([record](../measurements/2026-12-12/p7-w4-implemented/summary.md)). Both version strings name `9ca4e89c`, the commit at which the build directory was configured: A is the code of the test commit, which adds no code, and B is the change, built before it was committed. The load stayed from 0.48 to 0.97, so the series is not exploratory. Every run ended as the manifest expects, with the same standard output from both builds.
+
+| Condition | A (s) | B (s) | B/A | Peak RSS A → B |
+| --- | --- | --- | --- | --- |
+| lower | 1.902 | 1.713 | 0.90 | 332 → 340 MiB |
+| source/SpiBaseTest | 2.367 | 1.927 | 0.81 | 333 → 339 MiB |
+| source/SpiSimpleFd8BitsTest | 2.312 | 2.039 | 0.88 | 333 → 341 MiB |
+| source/SpiSimpleFd16BitsTest | 2.340 | 2.083 | 0.89 | 333 → 341 MiB |
+| source/SpiSimpleFd32BitsTest | 2.549 | 2.128 | 0.83 | 333 → 341 MiB |
+| source/SpiSimpleFd64BitsTest | 2.513 | 2.134 | 0.85 | 333 → 341 MiB |
+
+The tests from source took 11 to 19% less time; `lower` 10% less, where the experiment's series gave 20%. The ranges of single runs overlap, as is usual on the cloud host, so the maintainer's host will give the figure to keep. Parsing does not reach the propagation and took 0.448 and 0.452 s.
 
 ## Not confirmed
 
