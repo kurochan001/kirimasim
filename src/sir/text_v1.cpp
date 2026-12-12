@@ -30,6 +30,8 @@ constexpr std::string_view hex = "0123456789abcdef";
 
 // Bound both read and write so a successful dump fits the reader on this target.
 constexpr std::size_t maxListBytes = std::size_t{128} * 1024 * 1024;
+// write1 hands the sink pieces of about this size.
+constexpr std::size_t sinkChunk = std::size_t{1} << 20;
 // The verifier allocates dense SSA tables and a quadratic dominance matrix per body.
 constexpr std::size_t maxTemps = std::size_t{1024} * 1024;
 constexpr std::size_t maxBlocks = std::size_t{16} * 1024;
@@ -47,27 +49,48 @@ std::string_view bodyLimitError(const Design& design) {
 
 class Writer {
 public:
-    explicit Writer(const std::vector<std::string>* ordinalSources = nullptr)
+    /// limits: the reader's limits (print1). The coverage identity and write1
+    /// have none; a sink takes the text in pieces instead of one string.
+    Writer(const std::vector<std::string>* ordinalSources, bool limits, TextSink sink = {})
         : ordinalSources_(ordinalSources),
-          textLimit_(ordinalSources ? text_.max_size() : kMaxTextV1Bytes) {}
+          limits_(limits),
+          sink_(sink),
+          textLimit_(limits ? kMaxTextV1Bytes : text_.max_size()) {}
     std::optional<std::string> print(const Design& design) {
-        if (!ordinalSources_ && !bodyLimitError(design).empty()) return std::nullopt;
+        if (!write(design)) return std::nullopt;
+        return std::move(text_);
+    }
+    bool write(const Design& design) {
+        if (limits_ && !bodyLimitError(design).empty()) return false;
         text_ += header;
         text_ += ' ';
         value(kTextV1Version);
         text_ += ' ';
         value(design);
         text_ += '\n';
-        if (!representable_ || text_.size() > textLimit_) return std::nullopt;
-        return std::move(text_);
+        if (!representable_ || size() > textLimit_) return false;
+        if (sink_.write) spill(0);
+        return true;
     }
 
 private:
     const std::vector<std::string>* ordinalSources_;
+    bool limits_;
+    TextSink sink_;
     std::string text_;
+    std::size_t spilled_ = 0;  ///< Bytes already given to the sink.
     std::size_t textLimit_;
     bool representable_ = true;
     std::size_t listBytes_ = 0;
+
+    std::size_t size() const noexcept { return spilled_ + text_.size(); }
+    /// Gives the sink the text so far once it holds at least `at` bytes.
+    void spill(std::size_t at) {
+        if (!sink_.write || text_.size() < at || text_.empty()) return;
+        sink_.write(sink_.frame, text_);
+        spilled_ += text_.size();
+        text_.clear();
+    }
 
     void value(bool entry) { text_ += entry ? "true" : "false"; }
 
@@ -76,7 +99,7 @@ private:
     void value(std::string_view bytes) {
         text_ += '"';
         for (const unsigned char c : bytes) {
-            if (text_.size() >= textLimit_) {
+            if (size() >= textLimit_) {
                 representable_ = false;
                 return;
             }
@@ -123,7 +146,7 @@ private:
     }
 
     template <typename T> void value(const std::vector<T>& entries) {
-        if (!ordinalSources_) {
+        if (limits_) {
             if (entries.size() > (maxListBytes - listBytes_) / sizeof(T)) {
                 representable_ = false;
                 return;
@@ -152,12 +175,13 @@ private:
         text_ += '[';
         bool first = true;
         for (const auto& entry : entries) {
-            if (!representable_ || text_.size() > textLimit_) {
+            if (!representable_ || size() > textLimit_) {
                 representable_ = false;
                 return;
             }
             if (!std::exchange(first, false)) text_ += ',';
             value(entry);
+            spill(sinkChunk);
         }
         text_ += ']';
     }
@@ -486,12 +510,17 @@ private:
 }  // namespace
 
 std::optional<std::string> print1(const VerifiedDesign& design) {
-    return Writer{}.print(design.design());
+    return Writer{nullptr, true}.print(design.design());
 }
 
 std::optional<std::string> print1WithSourceOrdinals(const VerifiedDesign& design) {
     // Coverage hashes canonical bytes of the verified design, without the reader's limits.
-    return Writer{&design.design().sources}.print(design.design());
+    return Writer{&design.design().sources, false}.print(design.design());
+}
+
+bool write1(const VerifiedDesign& design, TextSink sink) {
+    // The design digest (CODEGEN_SPEC, P7 W3): print1's bytes, with no limit and no whole text.
+    return sink.write != nullptr && Writer{nullptr, false, sink}.write(design.design());
 }
 
 VerifyOutcome parse1(std::string_view text) { return Reader(text).parse(); }

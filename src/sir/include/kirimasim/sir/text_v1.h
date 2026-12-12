@@ -20,6 +20,16 @@ inline constexpr std::size_t kMaxTextV1Bytes = std::size_t{64} * 1024 * 1024;
 
 /// Produce the canonical format-1 bytes of a verified design within the format limits.
 std::optional<std::string> print1(const VerifiedDesign& design);
+/// Where write1 puts the canonical bytes: in order, in pieces of about a MiB.
+struct TextSink {
+    void* frame = nullptr;
+    void (*write)(void* frame, std::string_view bytes) noexcept = nullptr;
+};
+/// Write the canonical format-1 bytes of a verified design to sink, without the
+/// reader's limits and without holding the whole text (CODEGEN_SPEC, the design
+/// digest, P7 W3). Where print1 gives a text, these are its bytes. False when
+/// the design has no format-1 text; the sink may then have had part of it.
+bool write1(const VerifiedDesign& design, TextSink sink);
 /// Canonical coverage identity bytes, with only the source-name table normalized.
 std::optional<std::string> print1WithSourceOrdinals(const VerifiedDesign& design);
 VerifyOutcome parse1(std::string_view text);

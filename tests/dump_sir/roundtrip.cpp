@@ -5,6 +5,7 @@
 #include <iostream>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "kirimasim/front/front.h"
@@ -24,6 +25,17 @@ int main(int argc, char** argv) try {
     const auto text = print1(*original.verified);
     if (!text) {
         std::cerr << "the draft schema cannot represent this design\n";
+        return 1;
+    }
+    // The streamed text that the design digest hashes (CODEGEN_SPEC, P7 W3)
+    // has the same bytes as the printed text.
+    std::string streamed;
+    if (!write1(*original.verified, {&streamed,
+                                     [](void* frame, std::string_view bytes) noexcept {
+                                         static_cast<std::string*>(frame)->append(bytes);
+                                     }}) ||
+        streamed != *text) {
+        std::cerr << "streamed format 1 differs from the printed text\n";
         return 1;
     }
     const auto parsed = parse1(*text);

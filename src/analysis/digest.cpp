@@ -8,6 +8,8 @@
 #include <bit>
 #include <cstring>
 
+#include "kirimasim/sir/text_v1.h"
+
 namespace kirimasim::analysis {
 namespace {
 using State = std::array<std::uint32_t, 8>;
@@ -57,25 +59,53 @@ void compress(State& state, const std::uint8_t* block) {
 }
 }  // namespace
 
-Digest contentDigest(std::string_view bytes) {
-    State state{0x6a09e667U, 0xbb67ae85U, 0x3c6ef372U, 0xa54ff53aU,
-                0x510e527fU, 0x9b05688cU, 0x1f83d9abU, 0x5be0cd19U};
-    const auto length = static_cast<std::uint64_t>(bytes.size()) * 8;
-    while (bytes.size() >= 64) {
-        compress(state, reinterpret_cast<const std::uint8_t*>(bytes.data()));
-        bytes.remove_prefix(64);
+void Sha256::update(std::string_view bytes) {
+    bytes_ += bytes.size();
+    if (used_ != 0) {
+        const auto take = std::min(bytes.size(), block_.size() - used_);
+        std::memcpy(block_.data() + used_, bytes.data(), take);
+        used_ += take;
+        bytes.remove_prefix(take);
+        if (used_ < block_.size()) return;
+        compress(state_, block_.data());
+        used_ = 0;
     }
+    while (bytes.size() >= block_.size()) {
+        compress(state_, reinterpret_cast<const std::uint8_t*>(bytes.data()));
+        bytes.remove_prefix(block_.size());
+    }
+    if (!bytes.empty()) std::memcpy(block_.data(), bytes.data(), bytes.size());
+    used_ = bytes.size();
+}
+
+Digest Sha256::finish() {
+    const auto length = bytes_ * 8;
     std::array<std::uint8_t, 128> tail{};
-    if (!bytes.empty()) std::memcpy(tail.data(), bytes.data(), bytes.size());
-    tail[bytes.size()] = 0x80;
-    const unsigned end = bytes.size() < 56 ? 64 : 128;
+    if (used_ != 0) std::memcpy(tail.data(), block_.data(), used_);
+    tail[used_] = 0x80;
+    const unsigned end = used_ < 56 ? 64 : 128;
     for (unsigned i = 0; i < 8; ++i)
         tail[end - 1 - i] = static_cast<std::uint8_t>(length >> (8 * i));
-    compress(state, tail.data());
-    if (end == 128) compress(state, tail.data() + 64);
+    compress(state_, tail.data());
+    if (end == 128) compress(state_, tail.data() + 64);
     Digest digest{};
     for (unsigned i = 0; i < digest.size(); ++i)
-        digest[i] = static_cast<std::uint8_t>(state[i / 4] >> (24 - 8 * (i % 4)));
+        digest[i] = static_cast<std::uint8_t>(state_[i / 4] >> (24 - 8 * (i % 4)));
     return digest;
+}
+
+Digest contentDigest(std::string_view bytes) {
+    Sha256 hash;
+    hash.update(bytes);
+    return hash.finish();
+}
+
+std::optional<Digest> designDigest(const sir::VerifiedDesign& design) {
+    Sha256 hash;
+    const sir::TextSink sink{&hash, [](void* frame, std::string_view bytes) noexcept {
+                                 static_cast<Sha256*>(frame)->update(bytes);
+                             }};
+    if (!sir::write1(design, sink)) return std::nullopt;
+    return hash.finish();
 }
 }  // namespace kirimasim::analysis

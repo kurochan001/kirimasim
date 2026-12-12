@@ -5,6 +5,7 @@
 
 #include <array>
 #include <compare>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -18,8 +19,27 @@ namespace kirimasim::analysis {
 inline constexpr std::uint32_t kTableSchema = 1;
 using Digest = std::array<std::uint8_t, 32>;
 
+/// SHA-256 of bytes given in pieces, in order.
+class Sha256 {
+public:
+    void update(std::string_view bytes);
+    [[nodiscard]] Digest finish();
+
+private:
+    std::array<std::uint32_t, 8> state_{0x6a09e667U, 0xbb67ae85U, 0x3c6ef372U, 0xa54ff53aU,
+                                        0x510e527fU, 0x9b05688cU, 0x1f83d9abU, 0x5be0cd19U};
+    std::array<std::uint8_t, 64> block_{};
+    std::size_t used_ = 0;
+    std::uint64_t bytes_ = 0;
+};
+
 /// SHA-256 of the supplied bytes, including embedded zeroes.
 [[nodiscard]] Digest contentDigest(std::string_view bytes);
+
+/// The SHA-256 of the design's canonical format-1 text with its final LF,
+/// streamed with no size limit (CODEGEN_SPEC, the design digest, P7 W3).
+/// Absent when the design has no format-1 text.
+[[nodiscard]] std::optional<Digest> designDigest(const sir::VerifiedDesign& design);
 
 /// Identity of the canonical SIR and the producer's pass/options bytes. Layout
 /// and producer IDs include their revisions. The loader recomputes the SIR digest.

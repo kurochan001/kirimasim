@@ -180,4 +180,66 @@ TEST(AnalysisTables, KnownBitsFollowVerifiedOperandsAndPreserveFourStateStorage)
     EXPECT_EQ(result(4), nullptr);
 }
 
+// The design digest (CODEGEN_SPEC, P7 W3): SHA-256 in pieces, write1 with no
+// limit, the key with or without the digest, and bind against a run's digest.
+TEST(AnalysisTables, ShaInPiecesEqualsShaAtOnce) {
+    std::string bytes;
+    for (int i = 0; i < 1000; ++i)
+        bytes += static_cast<char>((i * 37) & 0xff);
+    for (std::size_t piece : {1U, 7U, 55U, 56U, 63U, 64U, 65U, 128U, 999U}) {
+        a::Sha256 hash;
+        for (std::size_t at = 0; at < bytes.size(); at += piece)
+            hash.update(std::string_view(bytes).substr(at, piece));
+        EXPECT_EQ(hash.finish(), a::contentDigest(bytes)) << piece;
+    }
+    a::Sha256 empty;
+    EXPECT_EQ(empty.finish(), a::contentDigest(""));
+}
+
+TEST(AnalysisTables, Write1GivesPrint1BytesAndTheDesignDigest) {
+    auto source = design();
+    ASSERT_TRUE(source.verified);
+    const auto& verified = *source.verified;
+    const auto text = s::print1(verified);
+    ASSERT_TRUE(text);
+    std::string written;
+    ASSERT_TRUE(s::write1(verified, {&written, [](void* frame, std::string_view bytes) noexcept {
+                                         static_cast<std::string*>(frame)->append(bytes);
+                                     }}));
+    EXPECT_EQ(written, *text);
+    EXPECT_EQ(a::designDigest(verified), a::contentDigest(*text));
+    EXPECT_FALSE(s::write1(verified, {}));
+}
+
+TEST(AnalysisTables, Write1InManyPiecesGivesPrint1Bytes) {
+    // A few MiB of text, so the writer hands it over in several pieces.
+    s::Design d;
+    d.sources = {"design.sv"};
+    d.instances = {{"top", "top", s::kNone}};
+    for (std::size_t i = 0; i < 5; ++i) {
+        s::Slot slot;
+        slot.name = std::string((std::size_t{3} << 19) + i, static_cast<char>('a' + i));
+        slot.type = s::u2(8);
+        slot.instance = s::InstanceId{0};
+        d.slots.push_back(std::move(slot));
+    }
+    auto verified = s::verifyDesign(std::move(d));
+    ASSERT_TRUE(verified.verified);
+    const auto text = s::print1(*verified.verified);
+    ASSERT_TRUE(text);
+    struct Pieces {
+        std::string bytes;
+        std::size_t count = 0;
+    } pieces;
+    ASSERT_TRUE(
+        s::write1(*verified.verified, {&pieces, [](void* frame, std::string_view bytes) noexcept {
+                                           auto& to = *static_cast<Pieces*>(frame);
+                                           to.bytes.append(bytes);
+                                           ++to.count;
+                                       }}));
+    EXPECT_GT(pieces.count, 1U);
+    EXPECT_EQ(pieces.bytes, *text);
+    EXPECT_EQ(a::designDigest(*verified.verified), a::contentDigest(*text));
+}
+
 }  // namespace
