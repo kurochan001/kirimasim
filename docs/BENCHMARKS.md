@@ -8,7 +8,7 @@ elapsed-time performance.
 
 ## UVM workload `spi_avip` (P7, 2026-12-11 and 12)
 
-The first timed series by stage, on a cloud Linux host with 2 logical CPUs, aims P7's UVM work and is not a reference figure: 2.1 to 2.7 s per test from source, and about 36 ms of simulation per 8-bit transfer. Saved SIR cannot hold the design yet. The stages, the findings and the five approved work items are in the [baseline note](notes/p7-uvm-baseline.md). From 2026-12-12, `tools/uvm_workload_timing.py` takes these measurements from `bench/uvm/spi_avip.json`, checking each run's outcome first, and `--compare` times a build before and after a change in one series ([proposal](notes/p7-uvm-timing-tool-proposal.md)).
+The first timed series by stage, on a cloud Linux host with 2 logical CPUs, aims P7's UVM work and is not a reference figure: 2.1 to 2.7 s per test from source, and about 36 ms of simulation per 8-bit transfer. Saved SIR cannot hold the design yet. The stages, the findings and the five approved work items are in the [baseline note](notes/p7-uvm-baseline.md). From 2026-12-12, `tools/uvm_workload_timing.py` takes these measurements from `bench/uvm/spi_avip.json`, checking each run's outcome first, and `--compare` times a build before and after a change in one series ([proposal](notes/p7-uvm-timing-tool-proposal.md)). With W2, collection under pressure, the same binary took 12 to 18% less time on the transfer tests from source than under `--collect=every-safe-point`, with the same output ([record](measurements/2026-12-12/p7-w2-implemented/summary.md)).
 
 ## VPI after P5.6 (2026-12-05)
 

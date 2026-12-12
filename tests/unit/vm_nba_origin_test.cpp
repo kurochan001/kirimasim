@@ -130,6 +130,7 @@ TEST(VmNbaOrigin, FinishedFrameRootsSurviveUntilLastControlAndAreReclaimedAtTheN
         ASSERT_TRUE(errors.empty()) << (errors.empty() ? "" : errors[0].message);
         Observer observer;
         k::Context context;
+        context.setCollection(k::Context::Collection::EverySafePoint);
         observer.discard = discard;
         observer.output = k::SlotId{0};
         observer.event = context.scheduler().addEvent();

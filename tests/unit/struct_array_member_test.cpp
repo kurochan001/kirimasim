@@ -80,6 +80,8 @@ Execution execute(const kirimasim::sir::Design& design) {
     if (out.file == nullptr || err.file == nullptr)
         return {{k::EndReason::Internal, "cannot capture output"}, {}, {}};
     k::Context context(k::OutputDestinations{out.file, err.file});
+    // These tests check the typed roots of every safe point (RUNTIME_ABI.md 6).
+    context.setCollection(k::Context::Collection::EverySafePoint);
     auto result = kirimasim::test::runVerified(design, context);
     context.output().flush();
     const auto scopes = context.activations().stats();

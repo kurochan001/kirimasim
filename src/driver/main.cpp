@@ -124,6 +124,7 @@ void printUsage(std::FILE* out) {
                "         --timing-violations=warn|fail,\n"
                "         --stop=finish|ignore|error, --fail-on-error, --max-wall-time=<seconds>, "
                "--max-procs=<n>,\n"
+               "         --collect=pressure|every-safe-point,\n"
                "         --race-check=<n>, --race-seed=<n>, --race-nba, --public=<pattern>,\n"
                "         --preserve=none|ports|all,\n"
                "         --tier=vm|auto|native, --tier-check, --state=2|4, --cxx=<compiler>, "
@@ -188,6 +189,9 @@ struct Options {
     std::string maxTime;  // as given; converted once the time precision is known
     bool maxTimeOk = false;
     bool failOnError = false;
+    // When the VM collects at safe points (CLI.md 2.2; RUNTIME_ABI.md 6).
+    kirimasim::kernel::Context::Collection collection =
+        kirimasim::kernel::Context::Collection::Pressure;
     std::uint64_t maxZeroDelay = 1000000;  // the defaults of CLI.md 2.6; 0: no limit
     std::uint64_t maxSlotEvents = 100000000;
     std::uint64_t maxSteps = 1000000000;
@@ -492,6 +496,14 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
             o.reportState = true;
         } else if (arg == "--report-pulses") {
             o.reportPulses = true;
+        } else if (arg.starts_with("--collect=")) {
+            const auto choice = arg.substr(std::string_view("--collect=").size());
+            using Collection = kirimasim::kernel::Context::Collection;
+            if (choice != "pressure" && choice != "every-safe-point") {
+                report.error("%s needs pressure or every-safe-point", argv[i]);
+                return kExitInputError;
+            }
+            o.collection = choice == "pressure" ? Collection::Pressure : Collection::EverySafePoint;
         } else if (arg.starts_with("--bounds-check=")) {
             const auto choice = arg.substr(std::string_view("--bounds-check=").size());
             if (choice != "off" && choice != "warn") {
@@ -1150,6 +1162,7 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
     limits.maxSccIter = o.maxSccIter;
     limits.maxProcs = o.maxProcs;
     context.scheduler().setLimits(limits);
+    context.setCollection(o.collection);
     kirimasim::vm::RunOptions run;
 #ifdef KIRIMASIM_WITH_DPI
     kirimasim::driver::DpiCalls imports(dpi, o.uvmDpi);

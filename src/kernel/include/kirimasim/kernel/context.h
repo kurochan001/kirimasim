@@ -69,6 +69,13 @@ public:
     [[nodiscard]] const Scheduler& scheduler() const { return scheduler_; }
     Output& output() { return output_; }
     void setReportPrecision(int precision) { reportPrecision_ = precision; }
+    /// When a tier collects at the scheduler's safe points (RUNTIME_ABI.md 6,
+    /// "Collection at safe points"; CLI.md 2.2, --collect): when the heap or
+    /// the strings are under pressure (the default), or at every safe point
+    /// whose roots or stores changed.
+    enum class Collection : std::uint8_t { Pressure, EverySafePoint };
+    void setCollection(Collection mode) noexcept { collection_ = mode; }
+    [[nodiscard]] Collection collection() const noexcept { return collection_; }
     const SeverityReports& reports() const { return reports_; }
     void report(kirima_report_kind kind, unsigned fatalLevel, ReportSite site,
                 std::string_view message, bool knownErrorOrigin = true);
@@ -109,6 +116,7 @@ private:
     friend class Scheduler;
     SeverityReports reports_;
     int reportPrecision_ = -9;
+    Collection collection_ = Collection::Pressure;
     Counters counters_;
     Output output_;
     Files files_;  ///< After output_, which it writes to.

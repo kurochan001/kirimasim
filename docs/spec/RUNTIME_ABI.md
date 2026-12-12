@@ -1025,8 +1025,9 @@ Context records the mode it was given, and the driver gives it the option's
 value. A heap allocation that fails reports ResourceLimit at its instruction
 without collecting first, in both modes. The grounds and the measurements are
 in the [proposal](../notes/p7-w2-collection-pressure-proposal.md).
-Implementation status (2026-12-12): not implemented yet; the VM still collects
-at every safe point, and the driver does not accept `--collect`.
+Implementation status (2026-12-12): implemented in `Interpreter::collectSafePoint`,
+`Context::setCollection` and the driver. The unit tests that check the roots of
+every safe point set `every-safe-point`.
 
 The heap observation foundation is implemented with `Heap::setReadHook` and
 `setChangeHook`. Hooks exchange their previous owner and stay within one

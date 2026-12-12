@@ -11,7 +11,13 @@
 
 ### Added
 
+- `--collect=pressure|every-safe-point`（CLI.md 2.2、RUNTIME_ABI 6、P7 W2）：VM がスケジューラの安全点でヒープを回収する時。既定の `pressure` は、ヒープか文字列が前回の回収で生き残った量の 2 倍に育ったときに回収し、`every-safe-point` はこれまでの動きを残す（試験と根の漏れ探しのため）。
+- `tools/uvm_workload_timing.py` と `bench/uvm/spi_avip.json`（P7 W1）：UVM の作業負荷を段階別に測る。時間を数える前に各実行の結果を確かめ、`--compare` では 2 つのビルドを 1 つの系列の中で交互に測る。
 - リリースのアーカイブ（D1）：`release: published` で動くワークフローが `kirimasim-<version>-linux-x86_64.tar.gz` と `kirimasim-<version>-macos-arm64.tar.gz` を作り、`kirimasim-<version>-SHA256SUMS` とともに添えます。アーカイブの中身はドライバ、`svdpi.h`、カウンタの例、`LICENSE`、`THIRD_PARTY_NOTICES.md` です。VM はコンパイラなしでアーカイブから動きます。`--tier=native` には `c++` という名前の C++20 コンパイラが要り、`lib-create` はソースからのビルドの機能のままです。受け入れは、公開したファイルからカウンタの例を両方式で動かします。
+
+### Changed
+
+- VM は、ヒープか文字列が圧迫されたときだけ、スケジューラの安全点で回収する（RUNTIME_ABI 6、UNSPECIFIED_BEHAVIOR J10）。しきい値は、命令の境界ですでに使っていたもの。クラウドのホストでのソースからの `spi_avip` では、64 ビットの転送試験の時間が 18% 減り、出力は同じだった（[文書](docs/notes/p7-w2-collection-pressure-proposal.ja.md)）。
 
 ## [0.6.1] - 2026-12-07
 

@@ -584,6 +584,7 @@ TEST(VmNbaEvent, HeapSnapshotsStayRootedAndDestinationsOwnIndependentCopies) {
         m.emit(1, 2, Op::Ret);
         ASSERT_TRUE(m.valid());
         k::Context c;
+        c.setCollection(k::Context::Collection::EverySafePoint);
         const auto result = kirimasim::test::runVerified(m.d, c);
         ASSERT_EQ(result.reason, program ? k::EndReason::Finish : k::EndReason::Quiescent)
             << result.error;

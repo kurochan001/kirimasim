@@ -795,8 +795,8 @@ VMがコンテナheap、文字列、イベントの登録簿を回収する。�
 すべての安全点で回収する。Contextは与えられた動作を記録し、ドライバはオプションの
 値を与える。ヒープの確保に失敗したときは、どちらの動作でも、回収せずにその命令で
 ResourceLimitを返す。根拠と測定は[提案](../notes/p7-w2-collection-pressure-proposal.ja.md)にある。
-実装状況（2026-12-12）：未実装。VMは今もすべての安全点で回収し、ドライバは
-`--collect`を受け付けない。
+実装状況（2026-12-12）：`Interpreter::collectSafePoint`、`Context::setCollection`、
+ドライバに実装した。すべての安全点のルートを確かめる単体テストは`every-safe-point`を設定する。
 
 監視の土台は`Heap::setReadHook`・`setChangeHook`で実装する。フックは以前の
 所有者と交換し、Contextの外では共有しない。読み取りは、空でないコンテナの

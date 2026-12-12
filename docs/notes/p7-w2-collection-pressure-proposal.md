@@ -109,10 +109,27 @@ No new dependency.
 
 **Answered on 2026-12-12:** (a) to all three. Two points of "Not confirmed" were then checked: a heap allocation that fails reports resource_limit at its instruction (`Interpreter::heapStatus`) without collecting first, which RUNTIME_ABI 6 now states for both modes; and the text of 8.29 and 8.30 was not at hand, so J10 keeps the clause numbers that J1 and J6 already use and states kirimasim's rule, not the standard's.
 
+## Implementation (2026-12-12)
+
+- **The code.** `Context::setCollection` holds the mode and the driver sets it from `--collect`. `Interpreter::collectSafePoint` returns before `collectRoots` under `pressure` unless the heap or the strings are under pressure. The 38 tests set `every-safe-point`: the 32 that build their own Context after building it, and the 6 of `StructEvent` and `StructArrayMember` in their files' shared helper. None of their expectations changed. `VmContainer.PressureCollectionBoundsTheHeapAndRepeatsItsPoints` is the new test of the bound and of determinism, over time slots and `#0` waits.
+- **The tests, on the cloud host, release preset.**
+  - `kirimasim_unit_tests` passes all 1,190 tests and `kirimasim_class_vm_execution_tests` all 22.
+  - The suite passes all 16,589 tests under `pressure`, and all 16,589 again under `every-safe-point`, through a wrapper that adds the option to each run.
+  - The other 2,210 tests of ctest pass too.
+- **`spi_avip`.** The same binary was timed in one series, under `every-safe-point` (A, through the same wrapper) and under the default (B). Every run ended as the manifest expects, and the standard output was the same test by test. The series is exploratory, as the load reached 1.07. [Record](../measurements/2026-12-12/p7-w2-implemented/summary.md).
+
+| From source | `every-safe-point` (s) | `pressure` (s) | Ratio |
+| --- | --- | --- | --- |
+| `SpiBaseTest` | 2.55 | 2.45 | 0.961 |
+| `SpiSimpleFd8BitsTest` | 2.79 | 2.46 | 0.882 |
+| `SpiSimpleFd64BitsTest` | 3.22 | 2.63 | 0.816 |
+
+  The time per transfer fell from 47 to 134 ms to 2 to 35 ms. The maintainer's host gives the before and after that count.
+
 ## Not confirmed
 
 - What 8.29 and 8.30 of IEEE 1800-2023 say about when an object is reclaimed. To be read before the amendment's clause numbers are final.
 - Whether a heap allocation that fails collects before it reports resource_limit. If it does not, a run that today fits in memory could run out under `pressure`.
 - The native tier: the hook above is the VM's. Whether generated code collects on another path, and how often, is to be read in the implementation.
-- The unit-test executables other than the two above, `kirimasim_class_front_tests` among them, under the scratch change.
+- The unit-test executables other than the two above, `kirimasim_class_front_tests` among them, under the scratch change. With the implementation, all of ctest passes (above).
 - The same series on the maintainer's host, and the effect on designs that use neither the heap nor strings. Those install no hook and should not change.

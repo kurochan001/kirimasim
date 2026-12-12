@@ -802,6 +802,7 @@ TEST(VmActivation, ExtendedScopesKeepUnreadTypedHeapFieldsAlive) {
     m.emit(child, 1, Op::Ret);
     ASSERT_TRUE(m.valid());
     k::Context context;
+    context.setCollection(k::Context::Collection::EverySafePoint);
     HeapOwnerObserver observer;
     observer.process =
         context.scheduler().addProcess(&HeapOwnerObserver::resume, &observer, k::Group::Active);

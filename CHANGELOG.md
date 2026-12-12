@@ -11,7 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `--collect=pressure|every-safe-point` (CLI.md 2.2, RUNTIME_ABI 6, P7 W2): when the VM collects the heap at the scheduler's safe points. `pressure`, the default, collects when the heap or the strings have grown to twice what survived the last collection; `every-safe-point` keeps the behaviour before, for tests and for finding a missing root.
+- `tools/uvm_workload_timing.py` with `bench/uvm/spi_avip.json` (P7 W1): times a UVM workload by stage, checks each run's outcome before counting its time, and with `--compare` times two builds alternately in one series.
 - Release archives (D1): a workflow on `release: published` builds `kirimasim-<version>-linux-x86_64.tar.gz` and `kirimasim-<version>-macos-arm64.tar.gz` and attaches them with `kirimasim-<version>-SHA256SUMS`. An archive holds the driver, `svdpi.h`, the counter example, `LICENSE` and `THIRD_PARTY_NOTICES.md`. The VM runs from an archive without a compiler; `--tier=native` needs a C++20 compiler named `c++`, and `lib-create` stays a feature of a source build. The acceptance runs the counter example on both tiers from the published file.
+
+### Changed
+
+- The VM collects at the scheduler's safe points only when the heap or the strings are under pressure (RUNTIME_ABI 6; UNSPECIFIED_BEHAVIOR J10), by the thresholds it already used at instruction boundaries. On `spi_avip`, from source on a cloud host, a 64-bit transfer test took 18% less time, with the same output ([note](docs/notes/p7-w2-collection-pressure-proposal.md)).
 
 ## [0.6.1] - 2026-12-07
 

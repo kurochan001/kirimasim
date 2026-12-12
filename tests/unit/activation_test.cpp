@@ -578,6 +578,7 @@ kirimasim::sir::Design collectingDesign(bool wait = false) {
 TEST(Activation, VmSafePointsIncludeRetainedKernelStorageRoots) {
     namespace s = kirimasim::sir;
     k::Context context;
+    context.setCollection(k::Context::Collection::EverySafePoint);
     auto& heap = context.heap();
     auto& store = context.activations();
     const std::array<k::HeapWord, 1> word{};
@@ -630,6 +631,7 @@ struct ScopeRelease {
 };
 TEST(Activation, VmSafePointsCollectAfterRootOnlyLeaseRelease) {
     k::Context context;
+    context.setCollection(k::Context::Collection::EverySafePoint);
     auto& heap = context.heap();
     auto& store = context.activations();
     const std::array<k::HeapWord, 1> word{};

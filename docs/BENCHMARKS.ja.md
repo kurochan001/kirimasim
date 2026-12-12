@@ -6,7 +6,7 @@
 
 ## UVM の作業負荷 `spi_avip`（P7、2026-12-11 と 12）
 
-論理 CPU 2 個のクラウドの Linux ホストで取った最初の段階別の測定で、P7 の UVM の作業の狙いを定めるためのものであり、基準値ではありません。ソースからの実行は試験ごとに 2.1〜2.7 秒、8 ビットの転送 1 回あたりのシミュレーションはおよそ 36 ms です。保存した SIR には、まだこの設計が入りません。段階、わかったこと、承認された 5 つの作業項目は[基準測定の文書](notes/p7-uvm-baseline.ja.md)にあります。2026-12-12 からは `tools/uvm_workload_timing.py` が `bench/uvm/spi_avip.json` からこの測定を行い、各実行の結果を先に確かめます。`--compare` では、変更の前後のビルドを 1 つの系列で測ります（[提案](notes/p7-uvm-timing-tool-proposal.ja.md)）。
+論理 CPU 2 個のクラウドの Linux ホストで取った最初の段階別の測定で、P7 の UVM の作業の狙いを定めるためのものであり、基準値ではありません。ソースからの実行は試験ごとに 2.1〜2.7 秒、8 ビットの転送 1 回あたりのシミュレーションはおよそ 36 ms です。保存した SIR には、まだこの設計が入りません。段階、わかったこと、承認された 5 つの作業項目は[基準測定の文書](notes/p7-uvm-baseline.ja.md)にあります。2026-12-12 からは `tools/uvm_workload_timing.py` が `bench/uvm/spi_avip.json` からこの測定を行い、各実行の結果を先に確かめます。`--compare` では、変更の前後のビルドを 1 つの系列で測ります（[提案](notes/p7-uvm-timing-tool-proposal.ja.md)）。W2（圧迫時の回収）では、同じバイナリでソースからの転送試験の時間が `--collect=every-safe-point` より 12〜18% 減り、出力は同じでした（[記録](measurements/2026-12-12/p7-w2-implemented/summary.md)）。
 
 ## P5.6後のVPI（2026-12-05）
 

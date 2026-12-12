@@ -4437,6 +4437,14 @@ private:
             if (!vm.heapReady_ && !vm.eventsReady_) {
                 if (!vm.hasStrings_ || vm.allStringsStaticallyRooted()) return;
             }
+            // Collection at safe points (RUNTIME_ABI.md 6, P7 W2): by default
+            // only when the heap or the strings are under pressure, by the
+            // thresholds that collectAtInstruction uses. The event registry
+            // is collected with them, and before physical growth as before.
+            if (vm.context_.collection() == kernel::Context::Collection::Pressure &&
+                !(vm.heapReady_ && vm.heap_.underPressure()) &&
+                !(vm.hasStrings_ && vm.strings_.underPressure()))
+                return;
             vm.collectRoots();
         } catch (const std::bad_alloc&) {
             vm.collectionLimit();

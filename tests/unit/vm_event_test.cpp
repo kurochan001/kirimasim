@@ -131,6 +131,7 @@ TEST(VmEvent, FreshSsaValuesAndLoadedLegacySelectionsUseTypedOperations) {
     m.emit(0, 0, Op::Ret);
     ASSERT_TRUE(m.valid());
     k::Context ctx;
+    ctx.setCollection(k::Context::Collection::EverySafePoint);
     const auto result = kirimasim::test::runVerified(m.d, ctx);
     ASSERT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
     for (unsigned i = 0; i < 4; ++i)
@@ -182,6 +183,7 @@ TEST(VmEvent, TypedSlotsAndOrdinaryOrScopedArraysSurviveRegionCollectionAndRelea
             m.emit(0, 2, Op::Ret);
             ASSERT_TRUE(m.valid());
             k::Context ctx;
+            ctx.setCollection(k::Context::Collection::EverySafePoint);
             const auto result = kirimasim::test::runVerified(m.d, ctx);
             ASSERT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
             EXPECT_EQ(word(ctx, answer), 1U);
@@ -215,6 +217,7 @@ TEST(VmEvent, PendingTypedNbaAndNamedOrMixedWaitRetainTheSelectedObject) {
             m.emit(waiter, 1, Op::Ret);
             ASSERT_TRUE(m.valid());
             k::Context ctx;
+            ctx.setCollection(k::Context::Collection::EverySafePoint);
             const auto result = kirimasim::test::runVerified(m.d, ctx);
             ASSERT_EQ(result.reason, reactive ? k::EndReason::Finish : k::EndReason::Quiescent)
                 << result.error;
@@ -370,6 +373,7 @@ TEST(VmEvent, BoundaryReuseNeedsNoContainerMutationAndRestoresThePreviousHook) {
     m.emit(0, 128, Op::Ret);
     ASSERT_TRUE(m.valid());
     k::Context ctx;
+    ctx.setCollection(k::Context::Collection::EverySafePoint);
     unsigned visits = 0;
     const k::SafePointHook old{[](void* raw) noexcept { ++*static_cast<unsigned*>(raw); }, &visits};
     ctx.scheduler().setSafePointHook(old);
@@ -519,6 +523,7 @@ TEST(VmEvent, AChildThatReadsOnlyAnotherFieldRetainsEveryUnreadEventElement) {
     m.emit(child, 1, Op::Ret);
     ASSERT_TRUE(m.valid());
     k::Context ctx;
+    ctx.setCollection(k::Context::Collection::EverySafePoint);
     RootObserver observer;
     observer.process =
         ctx.scheduler().addProcess(&RootObserver::resume, &observer, k::Group::Active);
@@ -571,6 +576,7 @@ TEST(VmEvent, InputCopiesAndFunctionReturnsShareTheObjectAcrossCallsAndWaits) {
         m.emit(0, 1, Op::Ret);
         ASSERT_TRUE(m.valid());
         k::Context ctx;
+        ctx.setCollection(k::Context::Collection::EverySafePoint);
         const auto result = kirimasim::test::runVerified(m.d, ctx);
         ASSERT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
         EXPECT_EQ(word(ctx, answer), 1U);
@@ -623,6 +629,7 @@ TEST(VmEvent, EventReturnAndOutputCopybackKeepDistinctObjectsAndCapturedHomes) {
         m.emit(0, 1, Op::Ret);
         ASSERT_TRUE(m.valid());
         k::Context ctx;
+        ctx.setCollection(k::Context::Collection::EverySafePoint);
         const auto result = kirimasim::test::runVerified(m.d, ctx);
         ASSERT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
         EXPECT_EQ(word(ctx, answer, 0), 0U);
@@ -669,6 +676,7 @@ TEST(VmEvent, WaitingTaskCopiesEveryEventArrayElementBackToItsCaller) {
     m.emit(0, 1, Op::Ret);
     ASSERT_TRUE(m.valid());
     k::Context ctx;
+    ctx.setCollection(k::Context::Collection::EverySafePoint);
     const auto result = kirimasim::test::runVerified(m.d, ctx);
     ASSERT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
     EXPECT_EQ(ctx.scheduler().time(), 1U);
@@ -712,6 +720,7 @@ TEST(VmEvent, SettledDeferredCallUsesCapturedEventAfterIssuerReturnsAndSourceIsR
     m.emit(0, 0, Op::Ret);
     ASSERT_TRUE(m.valid());
     k::Context ctx;
+    ctx.setCollection(k::Context::Collection::EverySafePoint);
     const auto result = kirimasim::test::runVerified(m.d, ctx);
     ASSERT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
     EXPECT_EQ(word(ctx, answer), 1U);

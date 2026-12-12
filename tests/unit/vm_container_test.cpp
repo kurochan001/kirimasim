@@ -634,6 +634,7 @@ TEST(VmContainer, AllocationFailuresDuringAssignmentReturnResourceLimitWithoutRe
         ASSERT_NE(capture.file, nullptr);
         VmHeapMemory memory;
         k::Context ctx(k::OutputDestinations{capture.file, capture.file}, nullptr, &memory);
+        ctx.setCollection(k::Context::Collection::EverySafePoint);
         ArmHeap arm{memory, point};
         arm.snapshotSlot = k::SlotId{home.id};
         arm.process = ctx.scheduler().addProcess(&ArmHeap::resume, &arm, k::Group::Active);
@@ -768,6 +769,7 @@ TEST(VmContainer, WaitingTaskKeepsDetachedElementReference) {
         Capture capture;
         ASSERT_NE(capture.file, nullptr);
         k::Context ctx(k::OutputDestinations{capture.file, capture.file});
+        ctx.setCollection(k::Context::Collection::EverySafePoint);
         const auto result = kirimasim::test::runVerified(p.d, ctx);
         ASSERT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
         const auto oldWords = stored(ctx, oldValue, element),
@@ -1448,6 +1450,7 @@ TEST(VmContainer, RegionCollectionKeepsTypedFramesCellsAndBoundedPools) {
                     Capture capture;
                     ASSERT_NE(capture.file, nullptr);
                     k::Context ctx(k::OutputDestinations{capture.file, capture.file});
+                    ctx.setCollection(k::Context::Collection::EverySafePoint);
                     RootObserver observer;
                     observer.process = ctx.scheduler().addProcess(&RootObserver::resume, &observer,
                                                                   k::Group::Active);
@@ -1597,6 +1600,7 @@ TEST(VmContainer, DroppingTheLastReferenceCollectsWithoutAnotherHeapMutation) {
     Capture capture;
     ASSERT_NE(capture.file, nullptr);
     k::Context ctx(k::OutputDestinations{capture.file, capture.file});
+    ctx.setCollection(k::Context::Collection::EverySafePoint);
     EXPECT_EQ(kirimasim::test::runVerified(p.d, ctx).reason, k::EndReason::Quiescent);
     EXPECT_EQ(ctx.heap().stats().containers, 0U);
     EXPECT_EQ(ctx.heap().stats().cells, 0U);
@@ -1630,6 +1634,7 @@ TEST(VmContainer, PendingNbaValuesAreRootsInBothSchedulingGroups) {
                 Capture capture;
                 ASSERT_NE(capture.file, nullptr);
                 k::Context ctx(k::OutputDestinations{capture.file, capture.file});
+                ctx.setCollection(k::Context::Collection::EverySafePoint);
                 const auto result = kirimasim::test::runVerified(p.d, ctx);
                 ASSERT_EQ(result.reason, program ? k::EndReason::Finish : k::EndReason::Quiescent)
                     << result.error << capture.text();
@@ -1678,6 +1683,7 @@ TEST(VmContainer, FixedArraysOfContainerValuesSurviveRegionBoundaries) {
                 Capture capture;
                 ASSERT_NE(capture.file, nullptr);
                 k::Context ctx(k::OutputDestinations{capture.file, capture.file});
+                ctx.setCollection(k::Context::Collection::EverySafePoint);
                 const auto result = kirimasim::test::runVerified(p.d, ctx);
                 ASSERT_EQ(result.reason, k::EndReason::Quiescent) << result.error << capture.text();
                 for (const auto& [output, expected] : checks) {
@@ -1708,6 +1714,7 @@ TEST(VmContainer, PrimitiveWordsThatResembleTokensAreNotRoots) {
             Capture capture;
             ASSERT_NE(capture.file, nullptr);
             k::Context ctx(k::OutputDestinations{capture.file, capture.file});
+            ctx.setCollection(k::Context::Collection::EverySafePoint);
             ASSERT_EQ(kirimasim::test::runVerified(p.d, ctx).reason, k::EndReason::Quiescent);
             EXPECT_EQ(stored(ctx, output, e)[0].a, 0x100000001ULL);
             EXPECT_EQ(stored(ctx, output, e)[0].b, isFourState(e) ? 0x8000000000000000ULL : 0U);
@@ -1773,6 +1780,7 @@ TEST(VmContainer, DeferredInputSnapshotsRemainRootsUntilObservedOrPostponedCalls
                     Capture capture;
                     ASSERT_NE(capture.file, nullptr);
                     k::Context ctx(k::OutputDestinations{capture.file, capture.file});
+                    ctx.setCollection(k::Context::Collection::EverySafePoint);
                     const auto result = kirimasim::test::runVerified(p.d, ctx);
                     ASSERT_EQ(result.reason, k::EndReason::Quiescent)
                         << result.error << capture.text();
@@ -1834,6 +1842,7 @@ TEST(VmContainer, NamedCancellationDropsFinishedOwnerRootsButRetainsSiblingSnaps
         Capture capture;
         ASSERT_NE(capture.file, nullptr);
         k::Context ctx(k::OutputDestinations{capture.file, stderr});
+        ctx.setCollection(k::Context::Collection::EverySafePoint);
         const auto result = kirimasim::test::runVerified(p.d, ctx);
         ASSERT_EQ(result.reason, k::EndReason::Quiescent) << result.error << capture.text();
         EXPECT_EQ(capture.text(), "retained=73\n");
@@ -1897,6 +1906,7 @@ TEST(VmContainer, KernelEndedActivationsDoNotKeepDeadValuesRooted) {
     Capture capture;
     ASSERT_NE(capture.file, nullptr);
     k::Context ctx(k::OutputDestinations{capture.file, capture.file});
+    ctx.setCollection(k::Context::Collection::EverySafePoint);
     StopSuspendedProcess stop;
     stop.process =
         ctx.scheduler().addProcess(&StopSuspendedProcess::resume, &stop, k::Group::Active);
@@ -2182,6 +2192,73 @@ TEST(VmContainer, SwapTransportsWideIndicesAndPreservesCapturedElementReferences
                 }
                 EXPECT_TRUE(capture.text().empty());
             }
+}
+
+// Collection at safe points (RUNTIME_ABI.md 6, P7 W2). A loop drops one
+// container per pass, across time slots or #0 waits. Under the default mode
+// the tables stay within twice the minimum of the pressure thresholds, two
+// runs end with the same tables and values, and the result is the one of
+// every-safe-point, whose tables stay small.
+TEST(VmContainer, PressureCollectionBoundsTheHeapAndRepeatsItsPoints) {
+    for (bool zeroDelay : {false, true}) {
+        SCOPED_TRACE(zeroDelay ? "#0" : "#1");
+        Program p;
+        const auto q = p.container(s4(32), true);
+        const auto home = p.slot(q);
+        const auto counter = p.frame(u2(64));
+        const auto zero = p.constant(s4(64), 0), one = p.constant(u2(64), 1),
+                   limit = p.constant(u2(64), 5000), tick = p.constant(u2(64), zeroDelay ? 0 : 1);
+        const auto item = p.constant(s4(32), 7);
+        p.store(home, p.emit(Op::ContainerPack, q, {item}));
+        p.emit(Op::Br, voidType(), {Operand::block(BlockId{1})});
+        p.emitAt(1, Op::Store, voidType(), {home, p.emitAt(1, Op::ContainerPack, q, {item})});
+        p.emitAt(1, Op::Fstore, voidType(),
+                 {counter,
+                  p.emitAt(1, Op::Add, u2(64), {p.emitAt(1, Op::Fload, u2(64), {counter}), one})});
+        p.emitAt(1, Op::WaitDelay, voidType(), {tick, Operand::block(BlockId{2})});
+        const auto again =
+            p.emitAt(2, Op::Lt, u2(1), {p.emitAt(2, Op::Fload, u2(64), {counter}), limit});
+        p.emitAt(2, Op::BrIf, voidType(),
+                 {again, Operand::block(BlockId{1}), Operand::block(BlockId{3})});
+        const auto answer = p.slot(s4(32));
+        p.emitAt(3, Op::Store, voidType(),
+                 {answer, p.emitAt(3, Op::ContainerRead, s4(32),
+                                   {p.emitAt(3, Op::Load, q, {home}), zero})});
+        p.emitAt(3, Op::Ret, voidType(), {});
+        ASSERT_TRUE(verifies(p.d));
+        struct Outcome {
+            k::HeapStats heap;
+            std::uint64_t answer = 0, time = 0;
+        };
+        const auto run = [&](k::Context::Collection mode) {
+            Capture capture;
+            EXPECT_NE(capture.file, nullptr);
+            k::Context ctx(k::OutputDestinations{capture.file, capture.file});
+            ctx.setCollection(mode);
+            const auto result = kirimasim::test::runVerified(p.d, ctx);
+            EXPECT_EQ(result.reason, k::EndReason::Quiescent) << result.error << capture.text();
+            EXPECT_TRUE(capture.text().empty());
+            return Outcome{ctx.heap().stats(), stored(ctx, answer, s4(32))[0].a,
+                           ctx.scheduler().time()};
+        };
+        const auto pressure = run(k::Context::Collection::Pressure);
+        const auto second = run(k::Context::Collection::Pressure);
+        const auto every = run(k::Context::Collection::EverySafePoint);
+        EXPECT_EQ(pressure.answer, 7U);
+        EXPECT_EQ(every.answer, 7U);
+        EXPECT_EQ(pressure.time, every.time);
+        EXPECT_EQ(pressure.time, zeroDelay ? 0U : 5000U);
+        // Not one entry per pass: the thresholds' minimum is 1024 entries.
+        EXPECT_LE(pressure.heap.containerEntries, 2048U);
+        EXPECT_LE(pressure.heap.cellEntries, 2048U);
+        EXPECT_GT(pressure.heap.containerEntries, every.heap.containerEntries);
+        EXPECT_LE(every.heap.containerEntries, 8U);
+        // The same input collects at the same points.
+        EXPECT_EQ(second.heap.containers, pressure.heap.containers);
+        EXPECT_EQ(second.heap.cells, pressure.heap.cells);
+        EXPECT_EQ(second.heap.containerEntries, pressure.heap.containerEntries);
+        EXPECT_EQ(second.heap.cellEntries, pressure.heap.cellEntries);
+    }
 }
 
 }  // namespace

@@ -186,6 +186,7 @@ TEST(VmEventGc, NonwaitingProcessLoopsReusePhysicalRowsWithoutAdvancingTime) {
         g.emit(p, 2, Op::Ret);
         ASSERT_TRUE(g.valid());
         k::Context context;
+        context.setCollection(k::Context::Collection::EverySafePoint);
         const auto result = kirimasim::test::runVerified(g.d, context);
         ASSERT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
         EXPECT_EQ(word(context, answer), iterations);
@@ -235,6 +236,7 @@ TEST(VmEventGc, DeferredCopyInAndNestedCallsPublishOrdinaryFieldsAfterInputPinsE
         g.emit(issuer, 0, Op::Ret);
         ASSERT_TRUE(g.valid());
         k::Context context;
+        context.setCollection(k::Context::Collection::EverySafePoint);
         const auto result = kirimasim::test::runVerified(g.d, context);
         ASSERT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
         EXPECT_EQ(word(context, answer), 1U);
@@ -269,6 +271,7 @@ TEST(VmEventGc, ReturnPinSurvivesCollectionInAnOutputCopybackGuard) {
     g.emit(caller, 1, Op::Ret);
     ASSERT_TRUE(g.valid());
     k::Context context;
+    context.setCollection(k::Context::Collection::EverySafePoint);
     const auto result = kirimasim::test::runVerified(g.d, context);
     ASSERT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
     EXPECT_EQ(word(context, answer), 1U);
@@ -310,6 +313,7 @@ TEST(VmEventGc, NonwaitingFunctionAndTaskLoopsRetireFreshLexicalEventArrays) {
             g.emit(p, 0, Op::Ret);
             ASSERT_TRUE(g.valid());
             k::Context context;
+            context.setCollection(k::Context::Collection::EverySafePoint);
             const auto result = kirimasim::test::runVerified(g.d, context);
             ASSERT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
             EXPECT_EQ(word(context, answer), 1024U);
@@ -347,6 +351,7 @@ TEST(VmEventGc, RecursiveCallsKeepAllOuterSsaValuesUntilTheirOwnReturn) {
         g.emit(p, 0, Op::Ret);
         ASSERT_TRUE(g.valid());
         k::Context context;
+        context.setCollection(k::Context::Collection::EverySafePoint);
         const auto result = kirimasim::test::runVerified(g.d, context);
         ASSERT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
         EXPECT_EQ(word(context, answer), 1U);
@@ -483,6 +488,7 @@ TEST(VmEventGc, RetainedDescendantKeepsEveryUnreadEventArrayElementDuringCollect
     g.emit(child, 0, Op::Ret);
     ASSERT_TRUE(g.valid());
     k::Context context;
+    context.setCollection(k::Context::Collection::EverySafePoint);
     Observer observer{&context, k::SlotId{signal.id}};
     observer.start();
     const auto result = kirimasim::test::runVerified(g.d, context);
@@ -522,6 +528,7 @@ TEST(VmEventGc, ReentrantGuardsKeepTheNativeCallersSsaRegionPublished) {
     g.emit(issuer, 0, Op::Ret);
     ASSERT_TRUE(g.valid());
     k::Context context;
+    context.setCollection(k::Context::Collection::EverySafePoint);
     const auto result = kirimasim::test::runVerified(g.d, context);
     ASSERT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
     EXPECT_EQ(word(context, answer), 1U);
@@ -549,6 +556,7 @@ TEST(VmEventGc, EventInstructionCollectionNeverCollectsTheContainerHeap) {
     g.emit(p, 0, Op::Ret);
     ASSERT_TRUE(g.valid());
     k::Context context;
+    context.setCollection(k::Context::Collection::EverySafePoint);
     const auto result = kirimasim::test::runVerified(g.d, context);
     ASSERT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
     EXPECT_EQ(word(context, answer), 4U);
