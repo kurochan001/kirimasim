@@ -2,7 +2,7 @@
 
 [日本語](p7-w3-design-digest-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-12. Base `fc4437d3`. Status: proposed. Item W3 of the [baseline note](p7-uvm-baseline.md) (finding F2), approved on 2026-12-12 as the third of five. This note proposes the rule, the amendment of CODEGEN_SPEC that carries it, and the tests; nothing is implemented before approval.
+Date: 2026-12-12. Base `fc4437d3`. Status: **approved on 2026-12-12**, all three questions (a); the amendment below is in CODEGEN_SPEC. Item W3 of the [baseline note](p7-uvm-baseline.md) (finding F2), approved on 2026-12-12 as the third of five. This note gives the rule, the amendment of CODEGEN_SPEC that carries it, and the tests.
 
 ## What happens now
 
@@ -73,6 +73,8 @@ No new dependency.
 3. **How the digest is made.**
    - (a) The canonical writer streams chunks into an incremental SHA-256 (recommended: no 69 MB string, so no 156 MiB peak).
    - (b) Print without the limit into one string, as the coverage identity does. This is simpler, but keeps the memory.
+
+**Answered on 2026-12-12:** (a) to all three.
 
 ## Not confirmed
 

@@ -116,7 +116,14 @@ The optional P2 analysis tables have schema version 1. Their key contains
 the SIR format version, SHA-256 of the exact canonical SIR including its final
 LF, schema version, target/layout ID, versioned producer ID and SHA-256 of the
 producer's deterministic pass/options bytes. A consumer derives the expected
-key from its current run and recomputes the design digest. Unknown versions,
+key from its current run. Within one run, the design digest is computed at most
+once, from the canonical text streamed into SHA-256 with no size limit, and
+every consumer of that run compares with that value. Tables that one VM run
+makes and uses carry no design digest; a table that generated code, the native
+cache or a library is checked against carries it (P7 W3, approved 2026-12-12,
+[proposal](../notes/p7-w3-design-digest-proposal.md)). Implementation status
+(2026-12-12): not implemented yet; every run still prints the design to hash it,
+and `BoundTables::bind` prints it again. Unknown versions,
 a mismatched key, invalid IDs, widths or dependency order discard the table.
 
 Value rows are strictly ordered by site kind, body kind, row ID, block ID,
