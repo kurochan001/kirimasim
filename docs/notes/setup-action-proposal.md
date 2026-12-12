@@ -2,7 +2,7 @@
 
 [日本語](setup-action-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-08. Base `9c2a624a`. Status: **proposed, not approved**. Item D3 of the [handoff of 2026-12-07](claude-code-handoff-2026-12-07.md): an action that installs a release of [D1](d1-release-binaries-proposal.md) on a runner, so that CI elsewhere can test a release without building it.
+Date: 2026-12-08. Base `9c2a624a`. Status: **approved on 2026-12-12**, all four items as recommended. Item D3 of the [handoff of 2026-12-07](claude-code-handoff-2026-12-07.md): an action that installs a release of [D1](d1-release-binaries-proposal.md) on a runner, so that CI elsewhere can test a release without building it.
 
 ## What exists
 
