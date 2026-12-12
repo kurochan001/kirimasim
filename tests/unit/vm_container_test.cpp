@@ -2194,6 +2194,183 @@ TEST(VmContainer, SwapTransportsWideIndicesAndPreservesCapturedElementReferences
             }
 }
 
+// Element defaults of container rows (SIR_SPEC 4.2, 4.3; 7.2.2, Table 7-1).
+// Every element that a container makes without a given value, and every read
+// of one that does not exist, gives its row's default: new[n] and the padding
+// of new[n](a) (7.5.1), an invalid index read directly or through an element
+// reference (7.4.5), a pop of an empty queue or through a missing parent
+// (7.10.2), a missing or X-keyed associative read and an entry that assoc.cell
+// makes (7.8.6, 7.8.7), and the elements of an inner row of a nested
+// container. A row without a default gives its type's, and written values
+// keep theirs. With --state=2 each result is two-state, as before.
+TEST(VmContainer, ElementDefaultsReachEveryElementMadeOrReadWithoutAValue) {
+    const Type real{TypeKind::Real, 0}, shortReal{TypeKind::ShortReal, 0};
+    const auto value = [](Type type, std::vector<std::uint64_t> a, std::vector<std::uint64_t> b) {
+        Constant c;
+        c.type = type;
+        c.aWords = std::move(a);
+        c.bWords = std::move(b);
+        return c;
+    };
+    struct Case {
+        Constant preset, item;
+    };
+    // 8'b1x0z_01xz: a = 1100_0110, b = 0101_0011.
+    const std::vector<Case> cases{{value(u4(8), {0xc6}, {0x53}), value(u4(8), {0x3c}, {0})},
+                                  {value(s4(65), {0x0123456789abcdef, 1}, {0x00ff00ff00ff00ff, 0}),
+                                   value(s4(65), {0xfedcba9876543210, 0}, {0, 0})},
+                                  {value(u2(8), {0xa5}, {}), value(u2(8), {0x5a}, {})},
+                                  {value(real, {std::bit_cast<std::uint64_t>(1.5)}, {}),
+                                   value(real, {std::bit_cast<std::uint64_t>(2.5)}, {})},
+                                  {value(shortReal, {std::bit_cast<std::uint32_t>(0.25F)}, {}),
+                                   value(shortReal, {std::bit_cast<std::uint32_t>(-1.25F)}, {})}};
+    unsigned runs = 0;
+    for (const auto& c : cases)
+        for (const bool declared : {true, false})
+            for (const bool twoState : {false, true}) {
+                const Type e = c.preset.type;
+                SCOPED_TRACE(::testing::Message()
+                             << toString(e) << (declared ? "/default" : "/none")
+                             << (twoState ? "/state2" : ""));
+                Program p;
+                const Type a = p.container(e, false), q = p.container(e, true);
+                if (declared) {
+                    p.constant(c.preset);
+                    const ConstId preset{static_cast<std::uint32_t>(p.d.constants.size() - 1)};
+                    p.d.types[a.detail.index()].elementDefault = preset;
+                    p.d.types[q.detail.index()].elementDefault = preset;
+                }
+                const auto item = p.constant(c.item);
+                const auto index = [&](std::uint64_t n) { return p.constant(s4(64), n); };
+                std::vector<std::pair<Operand, bool>> checks;  // A slot, and whether it holds item.
+                const auto record = [&](const Operand& read, bool written = false) {
+                    const auto s = p.slot(e);
+                    p.store(s, read);
+                    checks.push_back({s, written});
+                };
+                const auto read = [&](const Operand& container, std::uint64_t n) {
+                    return p.emit(Op::ContainerRead, e, {container, index(n)});
+                };
+
+                // new[3], new[3](a) of one element, and an invalid index of each container.
+                const auto made = p.emit(Op::ContainerNew, a, {index(3), p.constant(a, 0)});
+                record(read(made, 0));
+                record(read(made, 2));
+                record(read(made, 5));
+                const auto padded =
+                    p.emit(Op::ContainerNew, a, {index(3), p.emit(Op::ContainerPack, a, {item})});
+                record(read(padded, 0), true);
+                record(read(padded, 2));
+                record(read(p.emit(Op::ContainerPack, q, {item}), 4));
+
+                // Pops of an empty queue, then a pushed value; a load through the
+                // reference of an invalid index.
+                const auto home = p.slot(q);
+                const auto ref = p.emit(Op::RefMake, refType(q.detail), {home});
+                const auto row = Operand::typeRow(q.detail);
+                record(p.emit(Op::QueuePopFront, e, {row, ref}));
+                record(p.emit(Op::QueuePopBack, e, {row, ref}));
+                p.emit(Op::QueuePushBack, voidType(), {row, ref, item});
+                record(p.emit(Op::QueuePopBack, e, {row, ref}), true);
+                const auto invalid = p.emit(Op::ContainerCell, refType(), {row, ref, index(9)});
+                record(p.emit(Op::LoadRef, e, {invalid}));
+
+                // Nested: a queue of dynamic arrays and a dynamic array of queues,
+                // whose inner rows hold the default.
+                const Type outer = p.container(a, true), queues = p.container(q, false);
+                const auto outerHome = p.slot(outer);
+                p.store(outerHome,
+                        p.emit(Op::ContainerPack, outer,
+                               {p.emit(Op::ContainerNew, a, {index(2), p.constant(a, 0)})}));
+                record(read(p.emit(Op::ContainerRead, a, {p.load(outer, outerHome), index(0)}), 1));
+                const auto outerRef = p.emit(Op::RefMake, refType(outer.detail), {outerHome});
+                const auto parent = p.emit(Op::ContainerCell, refType(a.detail),
+                                           {Operand::typeRow(outer.detail), outerRef, index(5)});
+                const auto child = p.emit(Op::ContainerCell, refType(),
+                                          {Operand::typeRow(a.detail), parent, index(0)});
+                record(p.emit(Op::LoadRef, e, {child}));
+                const auto queuesHome = p.slot(queues);
+                const auto queuesRef = p.emit(Op::RefMake, refType(queues.detail), {queuesHome});
+                const auto missing = p.emit(Op::ContainerCell, refType(q.detail),
+                                            {Operand::typeRow(queues.detail), queuesRef, index(0)});
+                record(p.emit(Op::QueuePopFront, e, {row, missing}));
+
+                // An associative array, whose elements cannot be real (SIR_SPEC 5.8).
+                if (isIntegral(e)) {
+                    PatternLayout key;
+                    key.kind = PatternLayout::Kind::Integral;
+                    key.value = s4(32);
+                    p.d.patterns.push_back(key);
+                    TypeEntry entry;
+                    entry.kind = TypeEntryKind::Assoc;
+                    entry.name = "map";
+                    entry.value = e;
+                    entry.keyLayout =
+                        PatternId{static_cast<std::uint32_t>(p.d.patterns.size() - 1)};
+                    entry.keyParts = {key.value};
+                    entry.elementDefault = p.d.types[a.detail.index()].elementDefault;
+                    const TypeId mapRow{static_cast<std::uint32_t>(p.d.types.size())};
+                    p.d.types.push_back(std::move(entry));
+                    const Type map = assocType(mapRow);
+                    const auto mapHome = p.slot(map);
+                    const auto mapRef = p.emit(Op::RefMake, refType(mapRow), {mapHome});
+                    const auto key3 = p.constant(s4(32), 3), key4 = p.constant(s4(32), 4),
+                               key5 = p.constant(s4(32), 5), keyX = p.constant(s4(32), 0, 1);
+                    const auto lookup = [&](const Operand& k) {
+                        return p.emit(Op::ContainerRead, e, {p.load(map, mapHome), k});
+                    };
+                    record(lookup(key3));
+                    record(lookup(keyX));
+                    const auto made4 =
+                        p.emit(Op::AssocCell, refType(), {Operand::typeRow(mapRow), mapRef, key4});
+                    record(p.emit(Op::LoadRef, e, {made4}));
+                    record(lookup(key4));
+                    const auto none =
+                        p.emit(Op::AssocCell, refType(), {Operand::typeRow(mapRow), mapRef, keyX});
+                    record(p.emit(Op::LoadRef, e, {none}));
+                    p.emit(Op::ContainerWrite, voidType(),
+                           {Operand::typeRow(mapRow), mapRef, key5, item});
+                    record(lookup(key5), true);
+                }
+                p.end();
+                ASSERT_TRUE(verifies(p.d));
+                Capture capture;
+                ASSERT_NE(capture.file, nullptr);
+                k::Context ctx(k::OutputDestinations{capture.file, capture.file});
+                kirimasim::vm::RunOptions options;
+                options.approximateTwoState = twoState;
+                const auto result = kirimasim::test::runVerified(p.d, ctx, options);
+                ASSERT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
+                EXPECT_EQ(capture.text().find("error"), std::string::npos) << capture.text();
+                EXPECT_EQ(checks.size(), isIntegral(e) ? 19U : 13U);
+                for (std::size_t i = 0; i < checks.size(); ++i) {
+                    const auto& [slot, written] = checks[i];
+                    SCOPED_TRACE(i);
+                    const auto got = stored(ctx, slot, e);
+                    for (std::size_t w = 0; w < got.size(); ++w) {
+                        const auto mask =
+                            isIntegral(e)
+                                ? k::mask(std::min(64U, e.width - static_cast<unsigned>(w) * 64))
+                                : ~std::uint64_t{0};
+                        const Constant& expected = written ? c.item : c.preset;
+                        const bool given = written || declared;
+                        auto wantA = given ? expected.aWords[w] : isFourState(e) ? mask : 0;
+                        auto wantB = given && isFourState(e)    ? expected.bWords[w]
+                                     : !given && isFourState(e) ? mask
+                                                                : 0;
+                        if (twoState) {
+                            wantA &= ~wantB;
+                            wantB = 0;
+                        }
+                        EXPECT_EQ(got[w].a, wantA) << w;
+                        EXPECT_EQ(got[w].b, wantB) << w;
+                    }
+                }
+                ++runs;
+            }
+    EXPECT_EQ(runs, 20U);
+}
+
 // Collection at safe points (RUNTIME_ABI.md 6, P7 W2). A loop drops one
 // container per pass, across time slots or #0 waits. Under the default mode
 // the tables stay within twice the minimum of the pressure thresholds, two

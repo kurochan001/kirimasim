@@ -1338,7 +1338,7 @@ MUTANTS = [
     ('container VM: warnings repeat for instructions at one position', 'src/kernel/include/kirimasim/kernel/run_policy.h',
      'return heapWarned_.insert(site).second;',
      'heapWarned_.insert(site); return true;'),
-    ('container VM: four-state array defaults are zero', 'src/vm/heap_plan.cpp', 'const auto element = words(type.value, 1, plan.containers_, memory);', 'auto element = words(type.value, 1, plan.containers_, memory); for (auto& word : element) word.initial = {};'),
+    ('container VM: four-state array defaults are zero', 'src/vm/heap_plan.cpp', 'const auto element = words(type.value, 1, plan.containers_, memory, preset);', 'auto element = words(type.value, 1, plan.containers_, memory, preset); for (auto& word : element) word.initial = {};'),
     ('container VM: external cell refs become local in Postponed', "src/vm/vm.cpp",
      'return isHeapRef(r) ? (r.b & 1U) != 0',
      'return isHeapRef(r) ? true'),

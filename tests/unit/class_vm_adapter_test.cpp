@@ -3,6 +3,7 @@
 
 // Original matrices for the approved class contract 1, 3-6, 8 and 10.
 #include <array>
+#include <bit>
 #include <cstdint>
 #include <memory_resource>
 #include <new>
@@ -744,5 +745,103 @@ TEST(ClassVmAdapter, EverySchemaAllocationFailureLeavesNoPublishedClassOrLiveSou
     }
     EXPECT_TRUE(completed);
     EXPECT_GT(failed, 20U);
+}
+
+// Element defaults of container rows (SIR_SPEC 4.3; 7.2.2, Table 7-1): the plan
+// makes each row's constant the initial words of its elements, after the key
+// words of an associative row, and leaves every other word as its type gives it.
+TEST(ClassVmAdapter, HeapPlanMakesElementDefaultsTheInitialWordsOfTheirRows) {
+    s::Design d;
+    d.sources = {"defaults.sv"};
+    d.instances = {{"top", "top", s::kNone}};
+    const auto constant = [&](s::Type type, std::vector<std::uint64_t> a,
+                              std::vector<std::uint64_t> b) {
+        d.constants.push_back({type, std::move(a), std::move(b), {}});
+        return s::ConstId{static_cast<std::uint32_t>(d.constants.size() - 1)};
+    };
+    const auto row = [&](s::TypeEntryKind kind, s::Type element, s::ConstId preset) {
+        s::TypeEntry entry;
+        entry.kind = kind;
+        entry.name = "row" + std::to_string(d.types.size());
+        entry.value = element;
+        entry.elementDefault = preset;
+        d.types.push_back(std::move(entry));
+        return s::TypeId{static_cast<std::uint32_t>(d.types.size() - 1)};
+    };
+    const s::Type real{s::TypeKind::Real, 0}, shortReal{s::TypeKind::ShortReal, 0};
+    const auto half = std::bit_cast<std::uint64_t>(1.5);
+    const auto quarter = std::uint64_t{std::bit_cast<std::uint32_t>(0.25F)};
+    // 8'b1x0z_01xz: a = 1100_0110, b = 0101_0011.
+    const auto logic = constant(s::u4(8), {0xc6}, {0x53});
+    const auto wide = constant(s::s4(65), {0x0123456789abcdef, 1}, {0x00ff00ff00ff00ff, 0});
+    const auto queue = row(s::TypeEntryKind::Queue, s::u4(8), logic);
+    const auto array = row(s::TypeEntryKind::DynArray, s::s4(65), wide);
+    const auto bits = row(s::TypeEntryKind::DynArray, s::u2(8), constant(s::u2(8), {0xa5}, {}));
+    const auto reals = row(s::TypeEntryKind::Queue, real, constant(real, {half}, {}));
+    const auto shorts = row(s::TypeEntryKind::Queue, shortReal, constant(shortReal, {quarter}, {}));
+    s::PatternLayout key;
+    key.kind = s::PatternLayout::Kind::Integral;
+    key.value = s::s4(32);
+    d.patterns = {key};
+    const auto map = row(s::TypeEntryKind::Assoc, s::u4(8), logic);
+    d.types[map.index()].keyLayout = s::PatternId{0};
+    d.types[map.index()].keyParts = {key.value};
+    // Rows without a default, and a row that nests a row with one.
+    const auto plainLogic = row(s::TypeEntryKind::Queue, s::u4(8), s::kNone);
+    const auto plainBits = row(s::TypeEntryKind::DynArray, s::u2(8), s::kNone);
+    const auto plainReal = row(s::TypeEntryKind::DynArray, real, s::kNone);
+    const auto outer = row(s::TypeEntryKind::Queue, s::queueType(queue), s::kNone);
+    ASSERT_TRUE(s::verify(d).empty());
+
+    k::Heap heap;
+    auto plan = v::HeapPlan::compile(heap, d);
+    ASSERT_TRUE(plan);
+    const auto initial = [&](s::TypeId id) {
+        const auto type = heap.describeType(plan.value.containers()[id.index()]);
+        EXPECT_TRUE(type);
+        std::vector<std::pair<std::uint64_t, std::uint64_t>> out;
+        for (std::size_t i = 0; i < heap.words(type.value.element); ++i) {
+            const auto word = heap.describeWord(type.value.element, i);
+            EXPECT_TRUE(word);
+            out.emplace_back(word.value.initial.a, word.value.initial.b);
+        }
+        return out;
+    };
+    using Words = std::vector<std::pair<std::uint64_t, std::uint64_t>>;
+    EXPECT_EQ(initial(queue), (Words{{0xc6, 0x53}}));
+    EXPECT_EQ(initial(array), (Words{{0x0123456789abcdef, 0x00ff00ff00ff00ff}, {1, 0}}));
+    EXPECT_EQ(initial(bits), (Words{{0xa5, 0}}));
+    EXPECT_EQ(initial(reals), (Words{{half, 0}}));
+    EXPECT_EQ(initial(shorts), (Words{{quarter, 0}}));
+    EXPECT_EQ(initial(map), (Words{{0xffffffff, 0xffffffff}, {0xc6, 0x53}}));
+    EXPECT_EQ(initial(plainLogic), (Words{{0xff, 0xff}}));
+    EXPECT_EQ(initial(plainBits), (Words{{0, 0}}));
+    EXPECT_EQ(initial(plainReal), (Words{{0, 0}}));
+    EXPECT_EQ(initial(outer), (Words{{0, 0}}));
+    const auto nested = heap.describeType(plan.value.containers()[outer.index()]);
+    ASSERT_TRUE(nested);
+    EXPECT_EQ(heap.describeWord(nested.value.element, 0).value.nested,
+              plan.value.containers()[queue.index()]);
+
+    // A default that cannot be the initial words of its row's elements is refused.
+    const auto refuses = [&](auto change) {
+        s::Design bad = d;
+        change(bad);
+        k::Heap other;
+        const auto result = v::HeapPlan::compile(other, bad);
+        EXPECT_FALSE(result);
+        EXPECT_EQ(result.status.error, k::HeapError::InvalidType);
+    };
+    refuses([&](s::Design& bad) { bad.types[queue.index()].elementDefault = s::ConstId{999}; });
+    refuses([&](s::Design& bad) { bad.types[queue.index()].elementDefault = wide; });
+    refuses([&](s::Design& bad) {
+        bad.constants.push_back({{s::TypeKind::String, 0}, {}, {}, "text"});
+        s::TypeEntry text = bad.types[plainLogic.index()];
+        text.value = {s::TypeKind::String, 0};
+        text.elementDefault = s::ConstId{static_cast<std::uint32_t>(bad.constants.size() - 1)};
+        bad.types.push_back(std::move(text));
+    });
+    // Bits above the element's width, which the verifier refuses too.
+    refuses([&](s::Design& bad) { bad.constants[logic.index()].aWords = {0x1c6}; });
 }
 }  // namespace

@@ -36,9 +36,12 @@ bool supported(const sir::Design& d, sir::Type type, std::size_t before) {
             type.kind == sir::TypeKind::Real || type.kind == sir::TypeKind::ShortReal ||
             type.kind == sir::TypeKind::Event);
 }
+// The words of `elements` values of `type`. Each starts as `preset`, a container row's element
+// default, when there is one, and otherwise as its type's default (SIR_SPEC.md 4.3).
 std::pmr::vector<kernel::HeapWord> words(sir::Type type, std::uint64_t elements,
                                          std::span<const kernel::HeapTypeId> containers,
-                                         std::pmr::memory_resource* memory) {
+                                         std::pmr::memory_resource* memory,
+                                         const sir::Constant* preset = nullptr) {
     std::pmr::vector<kernel::HeapWord> output(memory);
     const auto count = chunks(type);
     if (elements > output.max_size() / count) throw std::length_error("heap layout capacity");
@@ -52,6 +55,10 @@ std::pmr::vector<kernel::HeapWord> words(sir::Type type, std::uint64_t elements,
             word.mask = kernel::mask(width);
             word.fourState = sir::isFourState(type);
             word.initial = word.fourState ? kernel::W4{word.mask, word.mask} : kernel::W4{};
+            if (preset)
+                word.initial = {
+                    chunk < preset->aWords.size() ? preset->aWords[chunk] : 0,
+                    word.fourState && chunk < preset->bWords.size() ? preset->bWords[chunk] : 0};
             if (sir::isContainer(type)) word.nested = containers[type.detail.index()];
             word.string = type.kind == sir::TypeKind::String;
             if (sir::isClass(type)) word.object = kernel::ObjectClassId{type.object.index()};
@@ -88,6 +95,14 @@ kernel::HeapResult<HeapPlan> HeapPlan::compile(kernel::Heap& heap, const sir::De
                             !sir::isClass(field));
                 }))
                 return {{}, {Error::InvalidType}};
+            // An element default is a constant of exactly the element type, integral, real or
+            // shortreal (SIR_SPEC.md 4.3); Heap::addLayout checks its bits against each word.
+            if (type.elementDefault != sir::kNone &&
+                (type.elementDefault.index() >= design.constants.size() ||
+                 design.constant(type.elementDefault).type != type.value ||
+                 !(sir::isIntegral(type.value) || type.value.kind == sir::TypeKind::Real ||
+                   type.value.kind == sir::TypeKind::ShortReal)))
+                return {{}, {Error::InvalidType}};
         }
         for (const auto& type : design.classes)
             for (const auto& field : type.fields)
@@ -106,7 +121,9 @@ kernel::HeapResult<HeapPlan> HeapPlan::compile(kernel::Heap& heap, const sir::De
                 const auto field = words(part, 1, plan.containers_, memory);
                 shape.insert(shape.end(), field.begin(), field.end());
             }
-            const auto element = words(type.value, 1, plan.containers_, memory);
+            const sir::Constant* preset =
+                type.elementDefault != sir::kNone ? &design.constant(type.elementDefault) : nullptr;
+            const auto element = words(type.value, 1, plan.containers_, memory, preset);
             shape.insert(shape.end(), element.begin(), element.end());
             const auto layout = heap.addLayout(shape);
             if (!layout) return {{}, layout.status};

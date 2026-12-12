@@ -5094,6 +5094,25 @@ private:
         return true;
     }
 
+    // The element that heap type `type` gives where it has none: the initial words of its
+    // layout after the `keyWords` words of an associative key, which hold the row's element
+    // default or else its type's (SIR_SPEC.md 4.3; Heap::readCell of no cell). Two-state
+    // under --state=2, as fillDefault gives it.
+    bool elementDefault(Frame& f, const sir::Instr& in, kernel::HeapTypeId type,
+                        std::size_t keyWords, std::span<W4> out) {
+        const auto described = heap_.describeType(type);
+        if (!heapStatus(f, in, described.status)) return false;
+        const auto layout = described.value.element;
+        std::vector<W4> cell(heap_.words(layout));
+        if (!heapStatus(f, in, heap_.readCell(layout, kernel::CellToken{}, cell))) return false;
+        if (keyWords > cell.size() || out.size() > cell.size() - keyWords)
+            return heapStatus(f, in, {kernel::HeapError::InvalidType});
+        std::copy_n(cell.begin() + static_cast<std::ptrdiff_t>(keyWords), out.size(), out.begin());
+        if (options_.approximateTwoState)
+            for (auto& word : out)
+                word = kernel::to2(word);
+        return true;
+    }
     bool associativeAccess(Frame& f, const sir::Instr& in, sir::Type type) {
         const auto& ops = in.operands;
         const auto& desc = d_.typeEntry(type.detail);
@@ -5125,7 +5144,9 @@ private:
         if (!pos.valid || (!write && !pos.found)) {
             warnOnce(in, pos.valid ? "read of a nonexistent associative array entry"
                                    : "associative array index contains X or Z");
-            if (!write) fillDefault(&temp(in.result), in.type);
+            if (!write)
+                return elementDefault(f, in, ht, keyWords,
+                                      {&temp(in.result), chunksOf(in.type)});  // 7.8.6
             return true;
         }
         if (!write) {
@@ -5272,8 +5293,11 @@ private:
             if (in.op == Op::ContainerNew || in.op == Op::ContainerCopy ||
                 in.op == Op::ContainerSnapshot) {
                 const auto t = heapPlan().containers()[in.type.detail.index()];
+                // --init-values gives the fresh four-state words of new elements, but never in
+                // place of a declared element default (CLI.md 2.2, SIR_SPEC.md 4.3).
                 const kernel::HeapFreshInit fresh =
-                    options_.initValues == InitValuesMode::X
+                    options_.initValues == InitValuesMode::X ||
+                            d_.typeEntry(in.type.detail).elementDefault != sir::kNone
                         ? kernel::HeapFreshInit{}
                         : kernel::HeapFreshInit{freshHeapWord, this};
                 const auto result = in.op == Op::ContainerNew
@@ -5344,7 +5368,10 @@ private:
                     !heapStatus(f, in,
                                 {kernel::HeapError::None, kernel::HeapWarning::InvalidQueueWrite}))
                     return false;
-                if (in.result != sir::kNone) fillDefault(&temp(in.result), in.type);
+                // A pop through a missing parent gives the receiver's element default
+                // (7.4.5, 7.10.2).
+                if (in.result != sir::kNone)
+                    return elementDefault(f, in, t.value, 0, {&temp(in.result), chunksOf(in.type)});
                 return true;  // Invalid element writes leave storage unchanged.
             }
             if (in.op == Op::ContainerAssign) {
@@ -5401,16 +5428,17 @@ private:
                             "illegal (IEEE 1800-2023 10.4.2)");
                 return false;
             }
-            if (ref.a == 0) {
-                if (load)
-                    fillDefault(&temp(in.result), in.type);
-                else if (invalidQueueRef(ref))
+            if (ref.a == 0 && !load) {
+                if (invalidQueueRef(ref))
                     return heapStatus(
                         f, in, {kernel::HeapError::None, kernel::HeapWarning::InvalidQueueWrite});
                 return true;
             }
             const auto layout = refLayout(ref);
             std::vector<W4> data(heap_.words(layout));
+            // A null reference (an invalid index, an X key or a missing parent) names no cell,
+            // and a load through it reads its layout's initial words: the element default
+            // (SIR_SPEC.md 4.3; 7.4.5, 7.8.6).
             if (!heapStatus(f, in, heap_.readCell(layout, kernel::CellToken{ref.a}, data)))
                 return false;
             const bool whole = in.op == Op::LoadRef || in.op == Op::StoreRef;
@@ -8068,14 +8096,13 @@ private:
             } else {
                 const auto now = heap_.size(t, token);
                 if (!heapStatus(f, in, now.status)) return Exit::Error;
-                W4 fill{};
-                fillDefault(&fill, elementType(field));
+                // New elements take the row's element default (SIR_SPEC.md 4.3).
+                std::vector<W4> fill(chunksOf(elementType(field)));
+                if (!elementDefault(f, in, t, 0, fill)) return Exit::Error;
                 for (std::uint64_t k = now.value; k < n; ++k)
-                    if (!heapStatus(f, in, heap_.push(t, token, false, {&fill, 1})))
-                        return Exit::Error;
+                    if (!heapStatus(f, in, heap_.push(t, token, false, fill))) return Exit::Error;
                 for (std::uint64_t k = n; k < now.value; ++k)
-                    if (!heapStatus(f, in, heap_.pop(t, token, false, {&fill, 1})))
-                        return Exit::Error;
+                    if (!heapStatus(f, in, heap_.pop(t, token, false, fill))) return Exit::Error;
             }
             auto property = heapPlan().property(array->object, array->field);
             if (!objectStatus(f, in, property.error)) return Exit::Error;

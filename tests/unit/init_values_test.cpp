@@ -271,6 +271,64 @@ TEST(InitValues, UnmarkedScopedImplicitReturnsUseXWithoutConsumingPolicyRandomBi
     }
 }
 
+// A declared element default is no initial value that --init-values replaces
+// (CLI.md 2.2, SIR_SPEC.md 4.3; 7.2.2): the elements that new[n] makes keep it,
+// while those of a row without one take the option's bits, and only they draw
+// on the run's random bits.
+TEST(InitValues, NewElementsKeepADeclaredElementDefault) {
+    for (const auto mode : {Mode::X, Mode::Zero, Mode::One, Mode::Random}) {
+        SCOPED_TRACE(static_cast<unsigned>(mode));
+        Program p;
+        const auto type = s::u4(70);
+        const auto constant = [&](s::Constant c) {
+            p.d.constants.push_back(std::move(c));
+            return Operand::constant(
+                s::ConstId{static_cast<std::uint32_t>(p.d.constants.size() - 1)});
+        };
+        const s::Constant preset{type, {0x0123456789abcdef, 0x2a}, {0x00ff00ff00ff00ff, 0x11}, {}};
+        constant(preset);
+        s::TypeEntry declared;
+        declared.kind = s::TypeEntryKind::DynArray;
+        declared.name = "declared";
+        declared.value = type;
+        declared.elementDefault = s::ConstId{0};
+        s::TypeEntry plain = declared;
+        plain.name = "plain";
+        plain.elementDefault = s::kNone;
+        p.d.types = {declared, plain};
+        const auto withDefault = s::dynarrayType(s::TypeId{0});
+        const auto without = s::dynarrayType(s::TypeId{1});
+        const auto index = [&](std::uint64_t n) { return constant({s::s4(64), {n}, {0}, {}}); };
+        const auto make = [&](s::Type t) {
+            return p.emit(Op::ContainerNew, {index(2), constant({t, {0}, {}, {}})}, t);
+        };
+        // The row with the default first: it draws no random bits before the other.
+        const auto first = make(withDefault), second = make(without);
+        std::vector<Operand> kept, fresh;
+        for (std::uint64_t e = 0; e < 2; ++e) {
+            kept.push_back(p.slot(type));
+            p.store(kept.back(), p.emit(Op::ContainerRead, {first, index(e)}, type));
+            fresh.push_back(p.slot(type));
+            p.store(fresh.back(), p.emit(Op::ContainerRead, {second, index(e)}, type));
+        }
+        p.emit(Op::Ret);
+        ASSERT_TRUE(p.valid());
+        k::Context context;
+        const auto result = kirimasim::test::runVerified(p.d, context, options(mode));
+        ASSERT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
+        for (const auto& slot : kept) {
+            const auto* words = context.store().element(k::SlotId{slot.id}, 0);
+            for (unsigned word = 0; word < 2; ++word) {
+                EXPECT_EQ(words[std::size_t{word} * 2], preset.aWords[word]) << word;
+                EXPECT_EQ(words[std::size_t{word} * 2 + 1], preset.bWords[word]) << word;
+            }
+        }
+        k::Rng rng{91};
+        for (const auto& slot : fresh)
+            checkSlot(context, slot, 70, mode, rng);
+    }
+}
+
 struct FreshWords {
     std::uint64_t calls = 0;
     static std::uint64_t word(void* frame) noexcept {
