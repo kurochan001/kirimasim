@@ -1229,3 +1229,7 @@ set_tests_properties(tools/sva_oracle PROPERTIES LABELS Tools)
 add_test(NAME tools/check_compatibility
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/check_compatibility.py)
 set_tests_properties(tools/check_compatibility PROPERTIES LABELS Tools)
+
+add_test(NAME tools/uvm_workload_timing
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/check_uvm_workload_timing.py)
+set_tests_properties(tools/uvm_workload_timing PROPERTIES LABELS Tools)

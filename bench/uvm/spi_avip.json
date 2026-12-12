@@ -1,0 +1,205 @@
+{
+ "name": "spi_avip",
+ "note": "P7's UVM workload of PERFORMANCE 2 (decided 2026-12-08). The outcomes are those of docs/notes/p7-uvm-baseline.md; the scoreboard's lines keep the workload's own spelling. SpiBaseTest's UVM_ERROR is the scoreboard seeing no transfer.",
+ "workload": {
+  "repository": "https://github.com/mbits-mirafra/spi_avip",
+  "commit": "04d4c3ad7f890de7caa2807a62f9a3671af12775",
+  "licence": "MIT"
+ },
+ "uvm": {
+  "repository": "https://github.com/accellera-official/uvm-core",
+  "tag": "2020.3.1",
+  "commit": "78c06547a2a0a29b3dc9dcafae62b75b2ff61544",
+  "licence": "Apache-2.0",
+  "defines": [
+   "UVM_NO_DPI"
+  ]
+ },
+ "run_directory": "sim/synopsysSim",
+ "sources": [
+  "-f",
+  "../SpiCompile.f"
+ ],
+ "elaboration_options": [
+  "--compat=vcs",
+  "--timescale=1ns/1ps"
+ ],
+ "run_options": [
+  "--seed=0"
+ ],
+ "base_test": "SpiBaseTest",
+ "tests": {
+  "SpiBaseTest": {
+   "exit_code": 0,
+   "end": "100 ns",
+   "report": {
+    "UVM_WARNING": 2,
+    "UVM_ERROR": 1,
+    "UVM_FATAL": 0
+   },
+   "transfers": 0,
+   "lines": [
+    {
+     "contains": "Total no. of byte wise mosi comparisions passed:0",
+     "count": 1
+    },
+    {
+     "contains": "Total no. of byte wise miso comparisions passed:0",
+     "count": 1
+    },
+    {
+     "contains": "No. of byte wise mosi comparision failed:0",
+     "count": 1
+    },
+    {
+     "contains": "No. of byte wise miso comparision failed:0",
+     "count": 1
+    }
+   ]
+  },
+  "SpiSimpleFd8BitsTest": {
+   "exit_code": 0,
+   "end": "2210 ns",
+   "report": {
+    "UVM_WARNING": 3,
+    "UVM_ERROR": 0,
+    "UVM_FATAL": 0
+   },
+   "transfers": 5,
+   "lines": [
+    {
+     "contains": "Total no. of byte wise mosi comparisions passed:5",
+     "count": 1
+    },
+    {
+     "contains": "Total no. of byte wise miso comparisions passed:5",
+     "count": 1
+    },
+    {
+     "contains": "No. of byte wise mosi comparision failed:0",
+     "count": 1
+    },
+    {
+     "contains": "No. of byte wise miso comparision failed:0",
+     "count": 1
+    },
+    {
+     "contains": "all mosi comparisions are succesful",
+     "count": 1
+    },
+    {
+     "contains": "all miso comparisions are succesful",
+     "count": 1
+    }
+   ]
+  },
+  "SpiSimpleFd16BitsTest": {
+   "exit_code": 0,
+   "end": "3810 ns",
+   "report": {
+    "UVM_WARNING": 3,
+    "UVM_ERROR": 0,
+    "UVM_FATAL": 0
+   },
+   "transfers": 5,
+   "lines": [
+    {
+     "contains": "Total no. of byte wise mosi comparisions passed:10",
+     "count": 1
+    },
+    {
+     "contains": "Total no. of byte wise miso comparisions passed:10",
+     "count": 1
+    },
+    {
+     "contains": "No. of byte wise mosi comparision failed:0",
+     "count": 1
+    },
+    {
+     "contains": "No. of byte wise miso comparision failed:0",
+     "count": 1
+    },
+    {
+     "contains": "all mosi comparisions are succesful",
+     "count": 1
+    },
+    {
+     "contains": "all miso comparisions are succesful",
+     "count": 1
+    }
+   ]
+  },
+  "SpiSimpleFd32BitsTest": {
+   "exit_code": 0,
+   "end": "7010 ns",
+   "report": {
+    "UVM_WARNING": 3,
+    "UVM_ERROR": 0,
+    "UVM_FATAL": 0
+   },
+   "transfers": 5,
+   "lines": [
+    {
+     "contains": "Total no. of byte wise mosi comparisions passed:20",
+     "count": 1
+    },
+    {
+     "contains": "Total no. of byte wise miso comparisions passed:20",
+     "count": 1
+    },
+    {
+     "contains": "No. of byte wise mosi comparision failed:0",
+     "count": 1
+    },
+    {
+     "contains": "No. of byte wise miso comparision failed:0",
+     "count": 1
+    },
+    {
+     "contains": "all mosi comparisions are succesful",
+     "count": 1
+    },
+    {
+     "contains": "all miso comparisions are succesful",
+     "count": 1
+    }
+   ]
+  },
+  "SpiSimpleFd64BitsTest": {
+   "exit_code": 0,
+   "end": "13410 ns",
+   "report": {
+    "UVM_WARNING": 3,
+    "UVM_ERROR": 0,
+    "UVM_FATAL": 0
+   },
+   "transfers": 5,
+   "lines": [
+    {
+     "contains": "Total no. of byte wise mosi comparisions passed:40",
+     "count": 1
+    },
+    {
+     "contains": "Total no. of byte wise miso comparisions passed:40",
+     "count": 1
+    },
+    {
+     "contains": "No. of byte wise mosi comparision failed:0",
+     "count": 1
+    },
+    {
+     "contains": "No. of byte wise miso comparision failed:0",
+     "count": 1
+    },
+    {
+     "contains": "all mosi comparisions are succesful",
+     "count": 1
+    },
+    {
+     "contains": "all miso comparisions are succesful",
+     "count": 1
+    }
+   ]
+  }
+ }
+}
