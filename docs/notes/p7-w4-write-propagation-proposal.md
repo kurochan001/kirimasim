@@ -2,7 +2,7 @@
 
 [日本語](p7-w4-write-propagation-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-12. Base `c90d52c1`. Status: **proposed, not approved.** Item W4 of the [baseline note](p7-uvm-baseline.md) (finding F3), approved on 2026-12-12 as the fourth of five, to come back as its own proposal before any code. This note measures where the time goes, finds that the change the baseline note named would save little, and proposes another change with the same SIR.
+Date: 2026-12-12. Base `c90d52c1`. Status: **approved on 2026-12-12**, question 1 (a) and question 2 (a). Item W4 of the [baseline note](p7-uvm-baseline.md) (finding F3), approved on 2026-12-12 as the fourth of five, to come back as its own proposal before any code. This note measures where the time goes, finds that the change the baseline note named would save little, and proposes another change with the same SIR.
 
 ## What happens now
 
@@ -83,6 +83,8 @@ No new dependency, and nothing in the specifications changes.
 2. **The comparison of SIR between builds.**
    - (a) A scratch check, as above, recorded in this note, with the new test pinning the order (recommended: the check is needed once, and W5 will need its own).
    - (b) A tool under `tools/` that runs two builds over the suite and compares the dumps, for W4, W5 and later work that must keep the SIR.
+
+**Answered on 2026-12-12:** 1 (a), the numbered ranges; 2 (a), a scratch check recorded here, with the new test pinning the order.
 
 ## Not confirmed
 
