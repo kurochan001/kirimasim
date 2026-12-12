@@ -106,10 +106,15 @@ def arrays(kind, width, vector_control=False):
     control = "1'b0" if kind.endswith('0') else "1'b1"
     control_pattern = ''.join('10xz'[bit % 4] for bit in range(width))
     if vector_control: control = f"{width}'b{control_pattern}"
-    source = f'''module leaf(inout wire [{width-1}:0] a,b);
+    # The bidirectional terminals of rtran, rtranif0 and rtranif1 connect
+    # only to scalar nets or bit-selects of vector nets (28.8); a one-bit
+    # vector reaching the one instance whole is neither, so those nets are
+    # scalars at width 1.
+    packed = '' if width == 1 and kind.startswith('r') else f' [{width-1}:0]'
+    source = f'''module leaf(inout wire{packed} a,b);
 {kind} device[{width-1}:0](a,b'''+(','+control if 'if' in kind else '')+'''); endmodule
 module top;
-'''+f'''logic [{width-1}:0] data; wire [{width-1}:0] a,b;
+'''+f'''logic{packed} data; wire{packed} a,b;
 assign (supply1,supply0) a=data; leaf port(a,b);
 initial begin data={width}'b{pattern};#1;$display("%b %b",a,b);data='z;#1;$display("%b %b",a,b);end
 endmodule
