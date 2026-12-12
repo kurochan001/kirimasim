@@ -102,7 +102,7 @@ Each item starts with a proposal: the rule, the one place that implements it, th
 2. For W5, (a) raising the limit, or (b) a new format?
 3. Is this series enough to aim the work, with each item measured before and after on the maintainer's host, or should the series be repeated there first?
 
-**Answered on 2026-12-12, all as recommended:** the five items in the order W1, W2, W3, W4, W5, each coming back as its own proposal before any code; for W5, (a) raising the limit; and this series aims the work, with each item measured before and after on the maintainer's host. W1's proposal: [timing tool](p7-uvm-timing-tool-proposal.md). W2's: [collection under pressure](p7-w2-collection-pressure-proposal.md). W3's: [design digest](p7-w3-design-digest-proposal.md). W4's: [write propagation](p7-w4-write-propagation-proposal.md), which found that the change named in the table above would save little, and proposes another.
+**Answered on 2026-12-12, all as recommended:** the five items in the order W1, W2, W3, W4, W5, each coming back as its own proposal before any code; for W5, (a) raising the limit; and this series aims the work, with each item measured before and after on the maintainer's host. W1's proposal: [timing tool](p7-uvm-timing-tool-proposal.md). W2's: [collection under pressure](p7-w2-collection-pressure-proposal.md). W3's: [design digest](p7-w3-design-digest-proposal.md). W4's: [write propagation](p7-w4-write-propagation-proposal.md), which found that the change named in the table above would save little, and proposes another. W5's: [saved-SIR limit](p7-w5-saved-sir-limit-proposal.md).
 
 ## Not confirmed
 
