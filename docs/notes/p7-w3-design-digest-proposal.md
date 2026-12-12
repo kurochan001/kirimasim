@@ -87,18 +87,18 @@ The tests are those listed above, with one change: the check that `write1` gives
 
 On the cloud host, release preset: all 18,804 ctest tests pass, the suite's 16,589 among them, and the static steps of `tools/local_ci.py` pass. The dev, asan and ubsan presets and clang-tidy were not run.
 
-W1's tool timed `fc4437d3` (A) against the W3 build (B) in one series on the same host ([record](../measurements/2026-12-12/p7-w3-implemented/summary.md)). B was built at `cf220d44`, the second commit above before it was rebased onto the commits of #203 from `42dbe4ae` on, whose code changes are in `src/vm/` and `src/front/` (the defaults of elements and members); the W3 code is the same. A's version string names `c0a5b387`, the commit at which its build directory was configured; its code is `fc4437d3`'s. Every run ended as the manifest expects, with the same standard output from both builds. The series is exploratory: the 1-minute load was 0.87 to 1.01, over 1.0 in 26 of 160 readings.
+W1's tool timed `fc4437d3` (A) against the W3 build (B) on the same host ([record](../measurements/2026-12-12/p7-w3-implemented-repeat/summary.md)). B was built at `cf220d44`, the second commit above before it was rebased onto the commits of #203 from `42dbe4ae` on, whose code changes are in `src/vm/` and `src/front/` (the defaults of elements and members); the W3 code is the same. A's version string names `c0a5b387`, the commit at which its build directory was configured; its code is `fc4437d3`'s. The first series was exploratory, its 1-minute load reaching 1.01, over the limit of 1.0 in 26 of 160 readings ([record](../measurements/2026-12-12/p7-w3-implemented/summary.md)), so it was repeated, as PERFORMANCE 5.3 asks, once the host was quiet. In the repeat the load stayed from 0.50 to 0.98, and the table below is from it. In both series every run ended as the manifest expects, with the same standard output from both builds.
 
 | Condition | A (s) | B (s) | B/A | Peak RSS A → B |
 | --- | --- | --- | --- | --- |
-| lower | 1.927 | 1.738 | 0.90 | 489 → 334 MiB |
-| source/SpiBaseTest | 2.247 | 2.063 | 0.92 | 489 → 335 MiB |
-| source/SpiSimpleFd8BitsTest | 2.322 | 2.103 | 0.91 | 489 → 335 MiB |
-| source/SpiSimpleFd16BitsTest | 2.408 | 2.143 | 0.89 | 489 → 335 MiB |
-| source/SpiSimpleFd32BitsTest | 2.358 | 2.174 | 0.92 | 489 → 335 MiB |
-| source/SpiSimpleFd64BitsTest | 2.352 | 2.190 | 0.93 | 489 → 335 MiB |
+| lower | 2.121 | 1.910 | 0.90 | 489 → 332 MiB |
+| source/SpiBaseTest | 2.461 | 2.292 | 0.93 | 489 → 333 MiB |
+| source/SpiSimpleFd8BitsTest | 2.526 | 2.303 | 0.91 | 489 → 333 MiB |
+| source/SpiSimpleFd16BitsTest | 2.558 | 2.370 | 0.93 | 489 → 333 MiB |
+| source/SpiSimpleFd32BitsTest | 2.734 | 2.477 | 0.91 | 489 → 333 MiB |
+| source/SpiSimpleFd64BitsTest | 2.713 | 2.421 | 0.89 | 489 → 333 MiB |
 
-Parsing does not reach the islands and took 0.383 and 0.397 s. The gain, 7 to 11%, is a little more than the scratch build's 5 to 8%, within the noise of a cloud host; the memory is about 155 MiB less, as in the scratch build. Saved SIR still refuses the design: that is W5.
+A ran 6 to 16% slower than in the first series, while the ratios of B to A, there 0.89 to 0.93 from source, stayed in the same range. Parsing does not reach the islands and took 0.435 and 0.434 s. The gain, 7 to 11%, is a little more than the scratch build's 5 to 8%, within the noise of a cloud host; the memory is about 156 MiB less, as in the scratch build. Saved SIR still refuses the design: that is W5.
 
 ## Not confirmed
 
