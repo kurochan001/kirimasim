@@ -2,7 +2,7 @@
 
 [日本語](p15-fewer-events-plan.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-02. Base `8edb3e31`. Status: proposed, not yet approved; its order was chosen by the maintainer on 2026-12-02. Written at the maintainer's request of 2026-12-02 for a plan that reduces the event processing itself, to narrow the gap to Verilator on Ibex. Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note; the amendments it needs are listed in "Approvals this plan needs" and are made only after a person approves them.
+Date: 2026-12-02. Base `8edb3e31`. The maintainer chose the order on 2026-12-02 and approved the plan and publication of the [M0 measurements](p15-m0-measurements.md) on 2026-12-12. Changes to the specifications require separate approval. R1 through R4 remain tracked numbers. Written at the maintainer's request of 2026-12-02 for a plan that reduces the event processing itself, to narrow the gap to Verilator on Ibex. Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note; the amendments it needs are listed in "Approvals this plan needs" and are made only after a person approves them.
 
 ## Purpose
 
