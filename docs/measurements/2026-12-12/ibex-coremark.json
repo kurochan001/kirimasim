@@ -1,0 +1,626 @@
+{
+  "host": {
+    "cpu": "Apple M5 Max",
+    "physical_cores": 18,
+    "logical_cpus": 18,
+    "memory_bytes": 137438953472,
+    "os": "macOS 27.2.1",
+    "arch": "arm64"
+  },
+  "kirimasim": {
+    "source": "2e6387111581c5741685d76d24c0697f3fd941fc",
+    "version": "kirimasim 0.6.1 (commit 2e6387111581), built with AppleClang 21.0.0.21000401",
+    "sha256": "a67fbf2d2c98d9e07f6bbc31b49f802c81f16df6b26bc5ef35da4d51f0cbb753",
+    "preset": "release",
+    "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+    "host_flags": [
+      "-O3",
+      "-DNDEBUG",
+      "-ffp-contract=off"
+    ],
+    "native_flags": [
+      "-std=c++20",
+      "-O2",
+      "-fPIC",
+      "-shared",
+      "-fno-exceptions",
+      "-fno-rtti",
+      "-ffp-contract=off",
+      "-fno-fast-math"
+    ]
+  },
+  "xezim": {
+    "repository": "https://github.com/aionhw/xezim",
+    "source": "d79a26a4fd0fb48aadbe785d97dae6566129713f",
+    "version": "xezim version 0.11.7",
+    "sha256": "f371e559493b5a49b781e0ddf9cfb79fdc4f226909ecca1fbbfd5894850941f5",
+    "rust": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "cargo_lock_sha256": "0ff005063d5f7276e29b343c2e808d8b33cb32313e7cf03e40d0d9fbeb93d885",
+    "build": "cargo build --release --locked --bin xezim",
+    "profile": {
+      "opt-level": 3,
+      "lto": "thin",
+      "codegen-units": 1,
+      "jit": false
+    },
+    "compile": "xezim --compile -o <artifact> --no-cache --error-exit --max-time 1000s -s <top> <sources>",
+    "run": "xezim <artifact> --error-exit --max-time 1000s <plusargs>"
+  },
+  "icarus": {
+    "commit": "a2f4a3ac1bb7b63722787c93db3ecf60b2ea52ec",
+    "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-1296-ga2f4a3ac1)",
+    "vvp": "Icarus Verilog runtime version 14.0 (devel) (s20260301-1296-ga2f4a3ac1)",
+    "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+    "build_env": {
+      "CC": "/usr/bin/clang",
+      "CXX": "/usr/bin/clang++",
+      "CFLAGS": "-O2 -g0",
+      "CXXFLAGS": "-O2 -g0"
+    },
+    "simulator_sha256": {
+      "iverilog": "01a88bff64ed7e894a5eace352ec108533180832cc09fa2097879cb08416fe45",
+      "vvp": "b0752fc223258a20b0da49321d6e9276024ba3bffa7d70d36b6c748c06d7def6"
+    }
+  },
+  "verilator": {
+    "label": "Verilator 5.054 2026-11-01 rev vUNKNOWN-built20261101",
+    "upstream_commit": "bbb60a403932a9f695cb6ff001ceb73de6ad9234",
+    "ref": "v5.054",
+    "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+    "observed_model_build_flags": [
+      "-Os",
+      "-std=gnu++20"
+    ]
+  },
+  "timer": "perf_counter_ns around /usr/bin/time -lp, spawn to exit, elapsed seconds, one simulation at a time. RSS in bytes. Load is the one-minute average at both ends of each run. Repeat a whole round above 9.",
+  "benchmark": "Ibex/CoreMark",
+  "iterations": 1,
+  "started": "2026-12-12T10:23:28+09:00",
+  "finished": "2026-12-12T10:39:22+09:00",
+  "input_sha256": {
+    "core.sir": "dc4dfdc46933044766fdc65714d681145ffd8e61a36858e307b901d5357071ba",
+    "ram.hex": "6af83d1f86eec882a9ef5791872d7520b82dc86367bab922d60a8277b8804e98",
+    "tb.sv": "1b21d828813b6aeb262051eae78ae68264a9e21f1c7f044ff2982b52553306a4",
+    "verilog/ibex_alu.v": "6223fe29bb1e95efd9d013e4c48a369fa413b3999776a7cf96c96eb726800d1c",
+    "verilog/ibex_branch_predict.v": "8971586a0e4a35aa54ac0aafd1fb89dda073f2d41fe870cb7dfacf5e0c7f0a04",
+    "verilog/ibex_compressed_decoder.v": "c1e331826d4743f5690424f735003fbd08753bb0a49844cc82c550ae91ebd1f1",
+    "verilog/ibex_controller.v": "b1cea2445962c356002786c18ccffa6aa1f78c28c3d7e5b8a2541e8e901c1b7e",
+    "verilog/ibex_core.v": "c560f1b8183beaab4dff90c3ecb51b8100687aeed4c4f216c71d023d84dd3587",
+    "verilog/ibex_counter.v": "d6fdc8b86e3cbbf301d9101e165fc8d82ead3d4334849e2daa39a62ec69e46d9",
+    "verilog/ibex_cs_registers.v": "6442878294d4b6334f2aff22dfeefb63e145b8c6de53aa329c02c990cddf7be4",
+    "verilog/ibex_csr.v": "46615e34ae2e96f42e51c88eeecb09549fcc6bdccd77dd00a87a5eca0332faa2",
+    "verilog/ibex_decoder.v": "28818ac350f60df087a33cac78c98e62021926a0d4071aa72da4250501ed42e0",
+    "verilog/ibex_dummy_instr.v": "f487343251423231295cb8f43894d1fbd0016c0075af9ed519481d9f2f27c188",
+    "verilog/ibex_ex_block.v": "1d6a2e7710445e28de1ab067706949768a0caa5b9e0e39c2ce0ec22a85df3e09",
+    "verilog/ibex_fetch_fifo.v": "e38eda93e4a2b5d9171960ccab80670ca3aaad46b3e6df120d910bae1af3bdd2",
+    "verilog/ibex_icache.v": "e72dc211489c13764f82c42b3b40b8a06838f10b6e498aa76774ef668c64ae9b",
+    "verilog/ibex_id_stage.v": "1e726b55448e79060628067122f02643231dc9d4799fc7c581cd5be76350572c",
+    "verilog/ibex_if_stage.v": "f872c17f504edaf2e816abeceabdca235792ee9e9b7313600d40bd0ac68444f3",
+    "verilog/ibex_load_store_unit.v": "3f3803419b3ca8c53066d039d76c451d4d65f79f73fe7d194348b360cfaa0dc0",
+    "verilog/ibex_multdiv_fast.v": "ef3b764588e4a58a3aa5000695ce046894ff6c0e35ffdcab4cfce0248a079254",
+    "verilog/ibex_multdiv_slow.v": "ac54de62ce65910e06be6f77a4596d27c830eeddf6ca07769716c6710eb27866",
+    "verilog/ibex_pmp.v": "6c80b4d22c819b3a2672a828940932055dab35ab47470f14c91baf2f44d840f8",
+    "verilog/ibex_prefetch_buffer.v": "902bf8fcb83b27022eecec75779c1247245845f18f0c72bd87906f5c75f41ed9",
+    "verilog/ibex_register_file_ff.v": "b004404053032f6764259a21ee7dd11b374339ec46d0955e0d06112d00024e6a",
+    "verilog/ibex_register_file_fpga.v": "e262416b6e83708c0f3a2806c0e196c6f83894f78fb8d3b6ecbba2b98c59c0d6",
+    "verilog/ibex_register_file_latch.v": "16c0553f5ef406caf9ef1f7bb9e0b035b6d9ae028eb075af3e1d0ff2f342f8c5",
+    "verilog/ibex_wb_stage.v": "13c5ffd02bc2e1275bab566d8f363e3ea958f89cacd99d2f180edeedaeb19d74",
+    "verilog/prim_badbit_ram_1p.v": "81672ef0eb7e9ef9cbed7f2bf174d473fa740a1006f75e55d0b420cc770ddfd3",
+    "verilog/prim_clock_gating.v": "2b03684abf70d0a4b92a5f3026ff8a306db5e367cd038957c0bc96ec5cbbefc2",
+    "verilog/prim_generic_clock_gating.v": "eed64e0c8bcd1d84993ae24e3679305a41e0b6979ea32f86084b7752b139afd1",
+    "verilog/prim_generic_ram_1p.v": "53c76911ab532a6f688b3cdf0f84a519731e27783b29bf52f1ef2ca8aa4d2453",
+    "verilog/prim_lfsr.v": "51542404f5f079b331d114b2fe9695addd8c9d6b9c1e4c99639e886bc298685d",
+    "verilog/prim_ram_1p.v": "829649a3b908d30baa2c8f095775bb6d65e5fddaacca37fb63eea6e013a483db",
+    "verilog/prim_secded_28_22_dec.v": "8e001c6d99a8eb3ad2314a75402f9368b243227a06d8fe60fb2fab868fd66de8",
+    "verilog/prim_secded_28_22_enc.v": "232b1b7258cd5e26aa9ae7d71d059cd6ef8bcde14dab4ad96f3bba1fa593fba3",
+    "verilog/prim_secded_39_32_dec.v": "72f113b744b3027e0ae733eb36c9da025d7c1dedffb3945db67e776c0df0b7a4",
+    "verilog/prim_secded_39_32_enc.v": "69ad9e034bd209a4c59cc0f1781d9811bc6d3ed66c4f7b8b1b8bee6f5b97b5f4",
+    "verilog/prim_secded_72_64_dec.v": "0725beaed91b1422799ac80691c507b5d263394812cea74e90b18a1ace9ee778",
+    "verilog/prim_secded_72_64_enc.v": "e84e46d25d268791453a7e7845fbe5eee7c72fd2fa240ebf41ddab515a117a6b",
+    "verilog/prim_xilinx_clock_gating.v": "0d913d3ef6e98f4ffa66f7e86165b4c94d0d90c5cb8fcd21ec8f4b1056373232"
+  },
+  "sources_in_order": [
+    "tb.sv",
+    "verilog/ibex_alu.v",
+    "verilog/ibex_branch_predict.v",
+    "verilog/ibex_compressed_decoder.v",
+    "verilog/ibex_controller.v",
+    "verilog/ibex_core.v",
+    "verilog/ibex_counter.v",
+    "verilog/ibex_cs_registers.v",
+    "verilog/ibex_csr.v",
+    "verilog/ibex_decoder.v",
+    "verilog/ibex_dummy_instr.v",
+    "verilog/ibex_ex_block.v",
+    "verilog/ibex_fetch_fifo.v",
+    "verilog/ibex_icache.v",
+    "verilog/ibex_id_stage.v",
+    "verilog/ibex_if_stage.v",
+    "verilog/ibex_load_store_unit.v",
+    "verilog/ibex_multdiv_fast.v",
+    "verilog/ibex_multdiv_slow.v",
+    "verilog/ibex_pmp.v",
+    "verilog/ibex_prefetch_buffer.v",
+    "verilog/ibex_register_file_ff.v",
+    "verilog/ibex_register_file_fpga.v",
+    "verilog/ibex_register_file_latch.v",
+    "verilog/ibex_wb_stage.v",
+    "verilog/prim_badbit_ram_1p.v",
+    "verilog/prim_clock_gating.v",
+    "verilog/prim_generic_clock_gating.v",
+    "verilog/prim_generic_ram_1p.v",
+    "verilog/prim_lfsr.v",
+    "verilog/prim_ram_1p.v",
+    "verilog/prim_secded_28_22_dec.v",
+    "verilog/prim_secded_28_22_enc.v",
+    "verilog/prim_secded_39_32_dec.v",
+    "verilog/prim_secded_39_32_enc.v",
+    "verilog/prim_secded_72_64_dec.v",
+    "verilog/prim_secded_72_64_enc.v",
+    "verilog/prim_xilinx_clock_gating.v"
+  ],
+  "artifact_sha256": {
+    "model.xez": "7383543e4b6e2e53aa299bdba9c469261070f72d42ed62add31c6e5917a1d1fb",
+    "model.vvp": "4f5f317c2f933e5dac123603b4cf437da35c109c86cc160bfbb531f0d8939c58",
+    "Vtop": "066e18cf6f5773f3c8ed0a947ae6ca9440b0cd93bd6c75cfbd4660681d1d8a8e",
+    "native_modules": [
+      "79f48690c0be97fb09a2189debfc70eb158026dabce9e7960216b192c9942792",
+      "c92fa8f084b0282e811897a68552c8f5af34fccd0754cb4ab0bd8e738301f69a",
+      "12a610cad708ece497b6c1d7dbbb4e5b8b5bb71fca23483bbbc84b8cb3d60927"
+    ]
+  },
+  "options": {
+    "kirimasim": "kirimasim --load-sir=core.sir --tier=<vm|native> --state=<2|4> --max-scc-iter=65536 (native adds --cxx=/usr/bin/clang++ --cache-dir=<cache>)",
+    "icarus": "iverilog -g2012 -s top -o model.vvp <sources>, then vvp model.vvp",
+    "verilator": [
+      "--binary",
+      "--timing",
+      "--threads",
+      "1",
+      "-Wno-fatal",
+      "--top-module",
+      "top",
+      "-j",
+      "4"
+    ],
+    "xezim_top": "top",
+    "plusargs": [
+      "+image=ram.hex",
+      "+cycles=<443198|1>"
+    ]
+  },
+  "validation": {
+    "crcs": [
+      "e9f5",
+      "e714",
+      "1fd7",
+      "8e3a",
+      "e714"
+    ],
+    "firmware_exit": 0,
+    "cycles": 433198,
+    "control": "cycle-limit 1 pc=00100080",
+    "checked": "All warmups and timed runs returned zero. Full runs matched the firmware transcript from the CoreMark parameters to firmware exit. Controls matched the cycle-limit line. Native cache hashes and modification times stayed fixed after warmup."
+  },
+  "method": "Warm each engine with a one-cycle run and one full run. Rotate first engine through all seven positions and alternate full/control order. Subtract medians for the differential. Only accepted rounds contribute.",
+  "sample_columns": [
+    "wall_s",
+    "load_before",
+    "load_after",
+    "peak_rss_bytes",
+    "host_instructions_retired",
+    "host_cycles"
+  ],
+  "warmup": {
+    "xezim-4": {
+      "1": [0.028250208, 3.772, 3.772, 37715968, 443071431, 106697484],
+      "443198": [4.76223275, 3.772, 3.6299, 37928960, 103333824225, 20724749138]
+    },
+    "native-4": {
+      "1": [2.638403083, 3.6299, 3.6299, 297795584, 1355279098, 311988026],
+      "443198": [9.659068708, 3.6299, 3.5391, 43220992, 212723127892, 41716581302]
+    },
+    "vm-4": {
+      "1": [0.038010167, 3.5391, 3.5391, 39616512, 655272429, 147099844],
+      "443198": [22.648452041, 3.5391, 3.4785, 39649280, 513919629515, 97913816161]
+    },
+    "native-2": {
+      "1": [1.89649775, 3.4785, 3.4785, 297926656, 1050400204, 241421924],
+      "443198": [9.574411458, 3.4785, 3.3242, 42303488, 209803056745, 41311038223]
+    },
+    "vm-2": {
+      "1": [0.038699208, 3.3242, 3.3242, 39583744, 644268766, 150755798],
+      "443198": [23.123171708, 3.3242, 3.229, 39616512, 522929938938, 99858976072]
+    },
+    "icarus-4": {
+      "1": [0.025209458, 3.229, 3.229, 11157504, 453877920, 93806569],
+      "443198": [48.507259167, 3.229, 3.4526, 11206656, 1141170678792, 210246414844]
+    },
+    "verilator-2": {
+      "1": [0.021087416, 3.4526, 3.4526, 2473984, 327125143, 61068965],
+      "443198": [0.103023458, 3.4526, 3.4526, 2523136, 2811847991, 427348892]
+    }
+  },
+  "rounds": [
+    {
+      "accepted": true,
+      "order": [
+        "xezim-4",
+        "native-4",
+        "vm-4",
+        "native-2",
+        "vm-2",
+        "icarus-4",
+        "verilator-2"
+      ],
+      "first_cap": 443198,
+      "samples": {
+        "xezim-4": {
+          "443198": [4.796946458, 3.4526, 3.3359, 37928960, 103330926284, 20743309687],
+          "1": [0.027896125, 3.3359, 3.3359, 37715968, 441435027, 104654332]
+        },
+        "native-4": {
+          "443198": [9.790126458, 3.3359, 3.21, 42352640, 212721328662, 41940168737],
+          "1": [0.085218833, 3.21, 3.21, 43204608, 1299640170, 283021955]
+        },
+        "vm-4": {
+          "443198": [22.815857417, 3.21, 3.4692, 39632896, 513916884374, 98234281007],
+          "1": [0.038830417, 3.4692, 3.4692, 39600128, 653417238, 147540566]
+        },
+        "native-2": {
+          "443198": [9.531257083, 3.4692, 3.7715, 42303488, 209797069194, 41107724763],
+          "1": [0.063806292, 3.7715, 3.7715, 42598400, 1021688763, 225751771]
+        },
+        "vm-2": {
+          "443198": [23.144220208, 3.7715, 4.2588, 39649280, 522919594535, 99836155561],
+          "1": [0.037342208, 4.2588, 4.2588, 39600128, 644750433, 144650810]
+        },
+        "icarus-4": {
+          "443198": [48.263235084, 4.2588, 5.0952, 11255808, 1141168624649, 208928621905],
+          "1": [0.025314959, 5.0952, 5.0952, 11190272, 453716151, 94899906]
+        },
+        "verilator-2": {
+          "443198": [0.101257458, 5.0952, 5.0952, 2555904, 2811750108, 423169628],
+          "1": [0.015981125, 5.0952, 5.0952, 2473984, 326172127, 54908329]
+        }
+      }
+    },
+    {
+      "accepted": true,
+      "order": [
+        "native-4",
+        "vm-4",
+        "native-2",
+        "vm-2",
+        "icarus-4",
+        "verilator-2",
+        "xezim-4"
+      ],
+      "first_cap": 1,
+      "samples": {
+        "native-4": {
+          "1": [0.082871584, 5.0952, 5.0952, 43155456, 1298963518, 277206073],
+          "443198": [9.639341292, 5.0952, 4.6924, 42319872, 212718123395, 41564054732]
+        },
+        "vm-4": {
+          "1": [0.039180875, 4.6924, 4.6924, 39616512, 653041643, 152334461],
+          "443198": [22.885842083, 4.6924, 4.0288, 39665664, 513914568971, 98680916698]
+        },
+        "native-2": {
+          "1": [0.066545542, 4.0288, 4.0288, 42467328, 1022295706, 227306609],
+          "443198": [9.534324792, 4.0288, 4.1904, 42598400, 209803129256, 41111105987]
+        },
+        "vm-2": {
+          "1": [0.0379965, 4.1904, 4.1904, 39583744, 644654446, 144572786],
+          "443198": [23.025911125, 4.1904, 4.1831, 39649280, 522926928050, 99347501625]
+        },
+        "icarus-4": {
+          "1": [0.025517958, 4.1831, 4.1831, 11124736, 453445299, 96440819],
+          "443198": [48.411866333, 4.1831, 3.8105, 11272192, 1141181095357, 209653092895]
+        },
+        "verilator-2": {
+          "1": [0.016482625, 3.8105, 3.8105, 2473984, 326493051, 58087650],
+          "443198": [0.102018583, 3.8105, 3.8105, 2555904, 2811525027, 429192464]
+        },
+        "xezim-4": {
+          "1": [0.028672666, 3.8105, 3.8105, 37715968, 441916926, 106826091],
+          "443198": [4.752763042, 3.8105, 3.7456, 37928960, 103331193442, 20540754997]
+        }
+      }
+    },
+    {
+      "accepted": true,
+      "order": [
+        "vm-4",
+        "native-2",
+        "vm-2",
+        "icarus-4",
+        "verilator-2",
+        "xezim-4",
+        "native-4"
+      ],
+      "first_cap": 443198,
+      "samples": {
+        "vm-4": {
+          "443198": [22.976866167, 3.7456, 3.6797, 39632896, 513917120231, 99174394657],
+          "1": [0.03772, 3.6797, 3.6797, 39616512, 652912129, 145821783]
+        },
+        "native-2": {
+          "443198": [9.53837625, 3.6797, 3.6548, 42598400, 209802040264, 41152500870],
+          "1": [0.065160583, 3.6548, 3.6548, 42582016, 1021920454, 226627885]
+        },
+        "vm-2": {
+          "443198": [23.044170708, 3.6548, 4.5117, 39616512, 522918562041, 99436838053],
+          "1": [0.037501125, 4.5117, 4.5117, 39600128, 644794043, 144299464]
+        },
+        "icarus-4": {
+          "443198": [48.58125575, 4.5117, 3.4575, 11288576, 1141133167751, 210371784638],
+          "1": [0.025207708, 3.4575, 3.4575, 11157504, 453552262, 94225385]
+        },
+        "verilator-2": {
+          "443198": [0.101260667, 3.4575, 3.4575, 2523136, 2811516410, 422782768],
+          "1": [0.015988417, 3.4575, 3.4575, 2473984, 326206914, 53502869]
+        },
+        "xezim-4": {
+          "443198": [4.769997167, 3.4575, 3.5005, 37928960, 103328595981, 20615743516],
+          "1": [0.027894291, 3.5005, 3.5005, 37715968, 441208003, 104301337]
+        },
+        "native-4": {
+          "443198": [9.686465541, 3.5005, 3.3491, 43220992, 212716208844, 41715226720],
+          "1": [0.087636667, 3.3491, 3.3491, 42303488, 1299058220, 291306433]
+        }
+      }
+    },
+    {
+      "accepted": true,
+      "order": [
+        "native-2",
+        "vm-2",
+        "icarus-4",
+        "verilator-2",
+        "xezim-4",
+        "native-4",
+        "vm-4"
+      ],
+      "first_cap": 1,
+      "samples": {
+        "native-2": {
+          "1": [0.062444458, 3.3491, 3.3491, 42598400, 1021603110, 220027669],
+          "443198": [9.592622792, 3.3491, 3.6025, 42319872, 209802719714, 41368089269]
+        },
+        "vm-2": {
+          "1": [0.03865425, 3.6025, 3.6025, 39600128, 644656110, 149273287],
+          "443198": [22.926935041, 3.6025, 3.5161, 39632896, 522917498736, 98936802123]
+        },
+        "icarus-4": {
+          "1": [0.025490833, 3.5161, 3.5161, 11157504, 453055394, 94576652],
+          "443198": [48.40593325, 3.5161, 4.0537, 11239424, 1141758846621, 209377353990]
+        },
+        "verilator-2": {
+          "1": [0.016016959, 4.0537, 4.0537, 2473984, 326653322, 55145661],
+          "443198": [0.108663125, 4.0537, 4.0537, 2555904, 2811309861, 457358431]
+        },
+        "xezim-4": {
+          "1": [0.028037292, 4.0537, 4.0537, 37715968, 441845731, 105038209],
+          "443198": [4.853853083, 4.0537, 3.9692, 37928960, 103333756098, 20875167131]
+        },
+        "native-4": {
+          "1": [0.084167083, 3.9692, 3.9692, 43220992, 1299411191, 278053264],
+          "443198": [9.696066958, 3.9692, 3.8135, 43188224, 212718077682, 41800432476]
+        },
+        "vm-4": {
+          "1": [0.037541625, 3.8135, 3.8135, 39600128, 653126584, 145610833],
+          "443198": [22.645713625, 3.8135, 3.4458, 39632896, 513915718420, 97695902645]
+        }
+      }
+    },
+    {
+      "accepted": true,
+      "order": [
+        "vm-2",
+        "icarus-4",
+        "verilator-2",
+        "xezim-4",
+        "native-4",
+        "vm-4",
+        "native-2"
+      ],
+      "first_cap": 443198,
+      "samples": {
+        "vm-2": {
+          "443198": [23.058775875, 3.4458, 3.2861, 39632896, 522926477931, 99496393077],
+          "1": [0.038068042, 3.2861, 3.2861, 39583744, 645157056, 147763966]
+        },
+        "icarus-4": {
+          "443198": [48.215725167, 3.2861, 3.4341, 11223040, 1141109892275, 208732877417],
+          "1": [0.024334375, 3.4341, 3.4341, 11206656, 452304470, 90599321]
+        },
+        "verilator-2": {
+          "443198": [0.10286, 3.4341, 3.4341, 2539520, 2811700752, 430249568],
+          "1": [0.01612775, 3.4341, 3.4341, 2473984, 326208335, 55541969]
+        },
+        "xezim-4": {
+          "443198": [4.834556375, 3.4341, 3.7192, 37928960, 103333064675, 20897047748],
+          "1": [0.028529666, 3.7192, 3.7192, 37715968, 441348901, 104376429]
+        },
+        "native-4": {
+          "443198": [9.688115708, 3.7192, 3.7495, 42319872, 212718370674, 41766711452],
+          "1": [0.084179333, 3.7495, 3.7495, 42303488, 1298303475, 283435625]
+        },
+        "vm-4": {
+          "443198": [22.781716042, 3.7495, 3.3208, 39649280, 513914231612, 98330337730],
+          "1": [0.0394145, 3.3208, 3.3208, 39632896, 652825322, 152261260]
+        },
+        "native-2": {
+          "443198": [9.551966458, 3.3208, 3.9277, 42303488, 209798291462, 41203037431],
+          "1": [0.064696708, 3.9277, 3.9277, 42287104, 1021474133, 224960434]
+        }
+      }
+    },
+    {
+      "accepted": true,
+      "order": [
+        "icarus-4",
+        "verilator-2",
+        "xezim-4",
+        "native-4",
+        "vm-4",
+        "native-2",
+        "vm-2"
+      ],
+      "first_cap": 1,
+      "samples": {
+        "icarus-4": {
+          "1": [0.026411625, 3.9277, 3.9277, 11173888, 452325849, 96182605],
+          "443198": [48.817549, 3.9277, 3.2368, 11173888, 1148749269029, 211386099408]
+        },
+        "verilator-2": {
+          "1": [0.016095583, 3.2368, 3.2368, 2473984, 326557986, 55173517],
+          "443198": [0.1015395, 3.2368, 3.2368, 2539520, 2811301776, 422643824]
+        },
+        "xezim-4": {
+          "1": [0.028237917, 3.2368, 3.2368, 37715968, 441757493, 105808094],
+          "443198": [4.780413542, 3.2368, 3.3779, 37928960, 103327885793, 20660963299]
+        },
+        "native-4": {
+          "1": [0.083690833, 3.3779, 3.3779, 42303488, 1298988772, 283861602],
+          "443198": [9.770053541, 3.3779, 3.8608, 43237376, 212715384567, 42112326342]
+        },
+        "vm-4": {
+          "1": [0.037792917, 3.8608, 3.8608, 39600128, 653421034, 145804312],
+          "443198": [22.597064125, 3.8608, 3.7705, 39632896, 513911189174, 97490308858]
+        },
+        "native-2": {
+          "1": [0.063315542, 3.7705, 3.7705, 42614784, 1022261949, 221199330],
+          "443198": [9.533339417, 3.7705, 3.8052, 42287104, 209798438258, 41116621853]
+        },
+        "vm-2": {
+          "1": [0.039101541, 3.8052, 3.8052, 39616512, 644688684, 150937851],
+          "443198": [23.114592791, 3.8052, 3.5107, 39616512, 522924474539, 99742393381]
+        }
+      }
+    },
+    {
+      "accepted": true,
+      "order": [
+        "verilator-2",
+        "xezim-4",
+        "native-4",
+        "vm-4",
+        "native-2",
+        "vm-2",
+        "icarus-4"
+      ],
+      "first_cap": 443198,
+      "samples": {
+        "verilator-2": {
+          "443198": [0.101280458, 3.5107, 3.5107, 2539520, 2811728465, 422779535],
+          "1": [0.018781542, 3.5107, 3.5107, 2473984, 326239649, 67160007]
+        },
+        "xezim-4": {
+          "443198": [4.791630959, 3.5107, 3.4697, 37928960, 103332004060, 20709718959],
+          "1": [0.027964083, 3.4697, 3.4697, 37715968, 441377948, 104349943]
+        },
+        "native-4": {
+          "443198": [9.753296917, 3.4697, 3.2495, 42352640, 212717418720, 42042222150],
+          "1": [0.0860525, 3.2495, 3.2495, 43204608, 1298585358, 289292232]
+        },
+        "vm-4": {
+          "443198": [22.682712083, 3.2495, 3.0923, 39649280, 513916417555, 97869316487],
+          "1": [0.037858792, 3.0923, 3.0923, 39600128, 653402429, 145810611]
+        },
+        "native-2": {
+          "443198": [9.530192041, 3.0923, 3.0039, 42303488, 209802692363, 41089859403],
+          "1": [0.064363292, 3.0039, 3.0039, 42287104, 1022567887, 226546440]
+        },
+        "vm-2": {
+          "443198": [22.894209167, 3.0039, 3.2578, 39616512, 522926157656, 98772992703],
+          "1": [0.038412375, 3.2578, 3.2578, 39583744, 644261314, 148984447]
+        },
+        "icarus-4": {
+          "443198": [48.225080459, 3.2578, 2.9487, 11190272, 1141178766554, 208833200556],
+          "1": [0.025532333, 2.9487, 2.9487, 11190272, 452358365, 95327535]
+        }
+      }
+    }
+  ],
+  "medians": {
+    "xezim-4": {
+      "count": 7,
+      "full_s": 4.791630959,
+      "one_s": 0.028037292,
+      "differential_s": 4.763593667,
+      "full_range_s": [4.752763042, 4.853853083],
+      "full_instructions_per_sim_cycle": 238531.09534670057,
+      "differential_instructions_per_sim_cycle": 237512.62916179013,
+      "rss_bytes": 37928960,
+      "control": "cycle-limit 1 pc=00100080"
+    },
+    "native-4": {
+      "count": 7,
+      "full_s": 9.696066958,
+      "one_s": 0.084179333,
+      "differential_s": 9.611887625,
+      "full_range_s": [9.639341292, 9.790126458],
+      "full_instructions_per_sim_cycle": 491041.22752644285,
+      "differential_instructions_per_sim_cycle": 488043.7512494316,
+      "rss_bytes": 42352640,
+      "control": "cycle-limit 1 pc=00100080"
+    },
+    "vm-4": {
+      "count": 7,
+      "full_s": 22.781716042,
+      "one_s": 0.037858792,
+      "differential_s": 22.743857249999998,
+      "full_range_s": [22.597064125, 22.976866167],
+      "full_instructions_per_sim_cycle": 1186329.8501378123,
+      "differential_instructions_per_sim_cycle": 1184824.899147501,
+      "rss_bytes": 39632896,
+      "control": "cycle-limit 1 pc=00100080"
+    },
+    "native-2": {
+      "count": 7,
+      "full_s": 9.534324792,
+      "one_s": 0.064363292,
+      "differential_s": 9.4699615,
+      "full_range_s": [9.530192041, 9.592622792],
+      "full_instructions_per_sim_cycle": 484309.8081339249,
+      "differential_instructions_per_sim_cycle": 481951.9059688779,
+      "rss_bytes": 42303488,
+      "control": "cycle-limit 1 pc=00100080"
+    },
+    "vm-2": {
+      "count": 7,
+      "full_s": 23.044170708,
+      "one_s": 0.038068042,
+      "differential_s": 23.006102666,
+      "full_range_s": [22.894209167, 23.144220208],
+      "full_instructions_per_sim_cycle": 1207125.7820650141,
+      "differential_instructions_per_sim_cycle": 1205640.3572854844,
+      "rss_bytes": 39632896,
+      "control": "cycle-limit 1 pc=00100080"
+    },
+    "icarus-4": {
+      "count": 7,
+      "full_s": 48.40593325,
+      "one_s": 0.025490833,
+      "differential_s": 48.380442417,
+      "full_range_s": [48.215725167, 48.817549],
+      "full_instructions_per_sim_cycle": 2634312.177235352,
+      "differential_instructions_per_sim_cycle": 2633272.416844992,
+      "rss_bytes": 11239424,
+      "control": "cycle-limit 1 pc=00100080"
+    },
+    "verilator-2": {
+      "count": 7,
+      "full_s": 0.1015395,
+      "one_s": 0.016095583,
+      "differential_s": 0.08544391700000001,
+      "full_range_s": [0.101257458, 0.108663125],
+      "full_instructions_per_sim_cycle": 6490.161605085896,
+      "differential_instructions_per_sim_cycle": 5737.078922522547,
+      "rss_bytes": 2539520,
+      "control": "cycle-limit 1 pc=00100080"
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "workload": "cva6",
+  "git_head": "2e6387111581c5741685d76d24c0697f3fd941fc",
+  "version": "kirimasim 0.6.1 (commit 2e6387111581), built with AppleClang 21.0.0.21000401",
+  "cycle_limit": 3000000,
+  "final_cycle": 1051805,
+  "crc": [
+    "e9f5",
+    "e714",
+    "1fd7",
+    "8e3a",
+    "e714"
+  ],
+  "inputs_sha256": {
+    "observed.sir": "66ca4d5a645f500a5e6395d3d9a1f61845e41d61edce2eaf286959fd7cb78266",
+    "ram.hex": "6af83d1f86eec882a9ef5791872d7520b82dc86367bab922d60a8277b8804e98"
+  },
+  "binary_sha256": "a67fbf2d2c98d9e07f6bbc31b49f802c81f16df6b26bc5ef35da4d51f0cbb753",
+  "mode": "Two-state native CVA6 synthesis view. One separate run with counters, excluded from timings.",
+  "options": [
+    "--load-sir=observed.sir",
+    "--tier=native",
+    "--state=2",
+    "--cxx=/usr/bin/clang++",
+    "--cache-dir=<cache>",
+    "--max-scc-iter=65536",
+    "--stats=json",
+    "--report-tier=<report>",
+    "+image=ram.hex",
+    "+cycles=3000000"
+  ],
+  "generated_island_members": 34147449,
+  "interpreted_island_members": 786118879,
+  "generated_share": 0.04162970956428191,
+  "total_island_members": 820266328
+}

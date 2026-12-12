@@ -6,6 +6,121 @@ Elapsed time measures speed under the recorded conditions, while
 [PerfCount](GLOSSARY.md#perfcount) measures operation counts without establishing
 elapsed-time performance.
 
+<a id="p7-ibex-2026-12-12"></a>
+
+## Ibex / CoreMark and the 25 fixed workloads (2026-12-12)
+
+We ran on an Apple M5 Max (18 cores, 128 GiB) with macOS 27.2.1 arm64. We built kirimasim [`2e638711`](https://github.com/kurochan001/kirimasim/commit/2e6387111581c5741685d76d24c0697f3fd941fc) from `main` with Apple Clang 21 and the release preset. The default VM and native tier loaded the same saved SIR. We compiled the generated C++ at `-O2` before timing. Native runs still use the VM for work that cannot run as generated code.
+
+We built Xezim [`d79a26a4`](https://github.com/aionhw/xezim/commit/d79a26a4fd0fb48aadbe785d97dae6566129713f), a development revision reporting 0.11.7, with Rust 1.100.1 in release mode without JIT. It loaded a design saved with `--compile -o`. Icarus Verilog 14.0 devel (`a2f4a3ac1`) ran through `vvp`. Verilator 5.054 ran with one simulation thread. For every engine we excluded model builds and measured elapsed time from process start through model loading, simulation and exit.
+
+### One CoreMark iteration on Ibex
+
+All 40 input hashes matched the [November 29 runs](#ibex-coremark-replay), including the RTL, testbench, firmware and SIR. We warmed each configuration with one cycle and one complete run. We then ran seven serial rounds of all seven configurations, rotating the first engine and alternating the order of full and one-cycle runs. The one-minute load at the start and end of each accepted sample ranged from 2.95 to 5.10.
+
+All 49 timed full runs matched the five CRCs, firmware exit code 0 and final cycle 433,198. All one-cycle controls stopped at the same PC. Δ subtracts the one-cycle median from the full-run median.
+
+| Engine | States | Full median (s) | One-cycle median (s) | Δ (s) |
+| --- | ---: | ---: | ---: | ---: |
+| Xezim 0.11.7 dev | 4 | 4.791631 | 0.028037 | 4.763594 |
+| kirimasim native | 4 | 9.696067 | 0.084179 | 9.611888 |
+| kirimasim VM | 4 | 22.781716 | 0.037859 | 22.743857 |
+| Icarus 14.0 devel | 4 | 48.405933 | 0.025491 | 48.380442 |
+| Verilator 5.054 | 2 | 0.101540 | 0.016096 | 0.085444 |
+| kirimasim native | 2 | 9.534325 | 0.064363 | 9.469962 |
+| kirimasim VM | 2 | 23.044171 | 0.038068 | 23.006103 |
+
+In four-state mode Xezim ran at 2.02× the speed of kirimasim native. The VM ran at 2.12× Icarus speed and native at 4.99×. Two-state native ran at 1.017× four-state native speed, 2.42× two-state VM speed and **1.065%** of Verilator speed, below the tracked 1.40% target. Using Δ gives **0.902%**. The one-cycle control accounts for 15.9% of the much shorter Verilator run.
+
+Two-state native retired 484,310 host instructions per simulated cycle, above [R1](notes/p4-onward-review-2026-11-29.md#ladder) at about 365,000. The [P15 proposal](notes/p15-fewer-events-plan.md) covers fusion of large islands and batching of nonblocking assignments.
+
+[Samples, instruction counts, loads, options and hashes](measurements/2026-12-12/ibex-coremark.json)
+
+<a id="p7-daily-2026-12-12"></a>
+
+### The 25 fixed workloads
+
+We checked the SHA-256 of each of the [25 fixed workloads](https://github.com/kurochan001/kirimasim-tests/blob/befffe9069ef17894f2559328d1b8494732917d3/bench/daily.json). We included only runs that exited successfully and printed the expected result line at both the listed count N and one iteration. After warming up at `+n=1`, we rotated the order and measured five runs at each count. Times below are in seconds, with Δ = median T(N) − median T(1). Each speed ratio divides the reference Δ by the corresponding kirimasim Δ on the same workload. The summary shows geometric means. Xezim did not match the expected output on `gate_udp`, so we excluded that workload from its comparison.
+
+Xezim warned that it could not resolve a UDP input in `gate_udp` and dropped the instance. In separate checks the accumulator was `00000000` after both one and 400,000 iterations. The expected values were `610673f5` and `8bcfd518`, respectively.
+
+On the 14 four-state workloads that called generated C++, native ran at 1.47× VM speed by geometric mean. The other 11 made no generated calls. We counted calls separately at N using `--report-tier`.
+
+Native speed relative to Xezim ranged from 0.224× on `nba_burst` to 66.84× on `casez_struct`. The counts include small differences whenever the measured Δ was lower.
+
+| Four-state reference | Matched workloads | Native faster | Native speed | VM speed |
+| --- | ---: | ---: | ---: | ---: |
+| kirimasim VM | 25 | 22 | 1.24× | 1.00× |
+| Icarus 14.0 devel | 25 | 25 | 2.75× | 2.22× |
+| Xezim 0.11.7 dev | 24 | 19 | 3.94× | 3.18× |
+
+![kirimasim native speed relative to Xezim. Native was faster on 19 of 24 matched workloads. Its geometric mean speed was 3.94× Xezim speed.](diagrams/daily25-xezim-2026-12-12.svg)
+
+| Workload | N | VM Δ | Native Δ | Generated calls | Icarus Δ | Xezim Δ | Native / Xezim speed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `casez_struct` | 5,000,000 | 1.04403 | 1.03657 | 0 | 3.17396 | 69.28745 | 66.843× |
+| `comb_chain` | 3,000,000 | 1.94472 | 0.47790 | 3,000,008 | 7.47276 | 13.57197 | 28.399× |
+| `dyn_queue` | 4,000,000 | 2.03057 | 2.02945 | 0 | 5.45364 | 26.32265 | 12.970× |
+| `fork_join` | 4,000,000 | 2.84533 | 2.73827 | 12,000,000 | 4.07620 | 24.09834 | 8.801× |
+| `func_call` | 1,500,000 | 2.30776 | 2.30227 | 0 | 7.31187 | 9.91953 | 4.309× |
+| `gate_udp` | 400,000 | 2.59138 | 2.09621 | 20,716,368 | 2.64151 | — | — |
+| `mem_rw` | 4,000,000 | 1.50618 | 1.03225 | 16,000,000 | 2.81320 | 1.72824 | 1.674× |
+| `nba_burst` | 500,000 | 0.03142 | 0.03160 | 0 | 0.09092 | 0.00708 | 0.224× |
+| `nba_shift` | 1,000,000 | 5.55607 | 2.32209 | 19,000,002 | 18.15624 | 3.49200 | 1.504× |
+| `proc_wait` | 1,000,000 | 2.85054 | 2.45968 | 24,335,769 | 5.06675 | 8.29570 | 3.373× |
+| `string_fmt` | 500,000 | 1.54640 | 1.54525 | 0 | 7.17917 | 32.28481 | 20.893× |
+| `wide_arith` | 1,500,000 | 1.27026 | 1.25568 | 0 | 2.00349 | 0.64121 | 0.511× |
+| `fourstate_mix` | 1,000,000 | 0.34198 | 0.32958 | 1,000,001 | 1.25159 | 8.14586 | 24.716× |
+| `fifo_stream` | 200,000 | 0.19205 | 0.13166 | 2,159,644 | 0.27289 | 1.19604 | 9.084× |
+| `uart_loopback` | 20,000 | 0.19262 | 0.15180 | 1,670,012 | 0.17134 | 0.67094 | 4.420× |
+| `bus_fabric` | 150,000 | 0.44638 | 0.32158 | 8,418,454 | 0.39283 | 1.48713 | 4.625× |
+| `hierarchy_fanout` | 100,000 | 2.81387 | 2.56324 | 38,400,384 | 4.26223 | 1.68423 | 0.657× |
+| `event_fanout` | 50,000 | 1.34908 | 0.50375 | 12,900,000 | 1.72538 | 0.51656 | 1.025× |
+| `word_boundary` | 4,000,000 | 2.15567 | 2.15325 | 0 | 5.40572 | 1.15278 | 0.535× |
+| `wide_divide` | 80,000 | 0.05909 | 0.05899 | 0 | 0.41803 | 0.34518 | 5.852× |
+| `packed_slice` | 1,500,000 | 0.74686 | 0.73999 | 0 | 1.98059 | 9.09103 | 12.285× |
+| `memory_scatter` | 5,000,000 | 0.77713 | 0.78713 | 0 | 4.06604 | 0.74489 | 0.946× |
+| `clock_domains` | 20,000 | 0.05586 | 0.04196 | 930,003 | 0.06028 | 0.08681 | 2.069× |
+| `fourstate_arith` | 100,000 | 0.06462 | 0.06514 | 0 | 0.13417 | 0.39726 | 6.098× |
+| `resolved_bus` | 50,000 | 0.07861 | 0.07732 | 120,006 | 0.23669 | 0.57817 | 7.477× |
+
+#### Two-state comparison
+
+We measured two-state native and single-threaded Verilator 5.054 on the 22 workloads left after excluding `fourstate_mix`, `fourstate_arith` and `resolved_bus`, which depend on four-state values. Both engines matched the expected output on 21 workloads.
+
+On `casez_struct`, two-state native missed the expected output at 5,000,000 iterations. The dash marks this exclusion. Separate two-state VM and native reruns reproduced the discrepancy. The four-state comparison includes this workload.
+
+Counts and units match the table above. Verilator had a negative Δ on `nba_burst`, so we could not distinguish the cost of the iterations from startup variation. We omit aggregate two-state speed ratios.
+
+| Workload | Two-state native Δ | Verilator Δ | Generated calls |
+| --- | ---: | ---: | ---: |
+| `casez_struct` | — | 0.01476 | — |
+| `comb_chain` | 0.47904 | 0.14685 | 3,000,008 |
+| `dyn_queue` | 2.07015 | 0.01498 | 0 |
+| `fork_join` | 2.71232 | 0.83706 | 12,000,000 |
+| `func_call` | 2.30185 | 0.00261 | 0 |
+| `gate_udp` | 2.09592 | 0.03127 | 20,716,355 |
+| `mem_rw` | 1.04428 | 0.45898 | 16,000,000 |
+| `nba_burst` | 0.03154 | -0.00022 | 0 |
+| `nba_shift` | 2.33610 | 0.15137 | 19,000,002 |
+| `proc_wait` | 2.44978 | 1.74315 | 24,335,769 |
+| `string_fmt` | 1.58072 | 0.12257 | 0 |
+| `wide_arith` | 1.41752 | 0.06465 | 0 |
+| `fifo_stream` | 0.13335 | 0.03053 | 2,159,643 |
+| `uart_loopback` | 0.15348 | 0.03658 | 1,670,012 |
+| `bus_fabric` | 0.32220 | 0.03973 | 8,418,446 |
+| `hierarchy_fanout` | 2.56639 | 0.01339 | 38,400,384 |
+| `event_fanout` | 0.49022 | 0.02070 | 12,900,000 |
+| `word_boundary` | 2.29478 | 0.01906 | 0 |
+| `wide_divide` | 0.06569 | 0.00273 | 0 |
+| `packed_slice` | 0.84762 | 0.03069 | 0 |
+| `memory_scatter` | 0.79401 | 0.00494 | 0 |
+| `clock_domains` | 0.04281 | 0.03513 | 930,003 |
+
+One-minute load at the start and end of each accepted fixed-workload run ranged from 2.63 to 6.83. [Individual samples and input hashes](measurements/2026-12-12/daily25.json)
+
+In a separate diagnostic run, one CoreMark iteration on the CVA6 synthesis view matched all five CRCs and completed at cycle 1,051,805. Generated code handled 34,147,449 of 820,266,328 island member evaluations (4.163%) in two-state native mode. This fraction measures use of generated code. [Counters](measurements/2026-12-12/cva6-eligibility.json)
+
 ## UVM workload `spi_avip` (P7, 2026-12-11 and 12)
 
 The first timed series by stage, on a cloud Linux host with 2 logical CPUs, aims P7's UVM work and is not a reference figure: 2.1 to 2.7 s per test from source, and about 36 ms of simulation per 8-bit transfer. Saved SIR cannot hold the design yet. The stages, the findings and the five approved work items are in the [baseline note](notes/p7-uvm-baseline.md). From 2026-12-12, `tools/uvm_workload_timing.py` takes these measurements from `bench/uvm/spi_avip.json`, checking each run's outcome first, and `--compare` times a build before and after a change in one series ([proposal](notes/p7-uvm-timing-tool-proposal.md)). With W2, collection under pressure, the same binary took 12 to 18% less time on the transfer tests from source than under `--collect=every-safe-point`, with the same output ([record](measurements/2026-12-12/p7-w2-implemented/summary.md)). With W3, which drops the design digest from the tables of a VM run, the tests from source took 7 to 11% less time than at `fc4437d3`, with peak RSS from 489 to 333 MiB and the same output ([record](measurements/2026-12-12/p7-w3-implemented-repeat/summary.md); the first series was exploratory and was repeated).

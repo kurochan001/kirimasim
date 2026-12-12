@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 920" role="img" aria-labelledby="title description" xml:lang="en">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">Four-state speed by workload</title>
+  <desc id="description">kirimasim native speed relative to Xezim. Native was faster on 19 of 24 matched workloads. Its geometric mean speed was 3.94× Xezim speed.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif; font-variant-numeric: tabular-nums; fill: #162f42; }
+    .title { font-size: 27px; font-weight: 700; }
+    .sub { font-size: 16px; fill: #3c5365; }
+    .label { font-size: 18px; font-weight: 500; }
+    .head { font-size: 18px; font-weight: 700; }
+    .num { font-size: 18px; font-weight: 650; text-anchor: end; }
+    .tick { font-size: 15px; fill: #40596b; text-anchor: middle; }
+    .note { font-size: 15px; fill: #3c5365; }
+    .grid { stroke: #d7e2e8; stroke-width: 1; }
+  </style>
+  <rect x="1" y="1" width="998" height="918" rx="15" fill="#fff" stroke="#d8e3e8"/>
+  <text class="title" x="30" y="44">Four-state speed by workload</text>
+  <text class="sub" x="970" y="41" text-anchor="end">2026-12-12</text>
+  <text class="sub" x="30" y="74">Xezim Δ / kirimasim native Δ  ·  Geometric mean across 24 matched workloads is 3.94×</text>
+  <text class="head" x="30" y="116">Workload</text>
+  <text class="head" x="520" y="116" text-anchor="end" style="fill: #00786b">← Faster in Xezim</text>
+  <text class="head" x="584" y="116" style="fill: #285fb5">Faster in kirimasim native →</text>
+  <text class="num" x="966" y="116">Ratio</text>
+  <rect x="250" y="154" width="302" height="696" fill="#f0f8f6"/>
+  <rect x="552" y="154" width="302" height="696" fill="#f1f6fc"/>
+  <text class="tick" x="260" y="144">1/256×</text>
+  <path d="M260 154 v696" stroke="#d3dfe5" stroke-width="1"/>
+  <text class="tick" x="333" y="144">1/64×</text>
+  <path d="M333 154 v696" stroke="#d3dfe5" stroke-width="1"/>
+  <text class="tick" x="406" y="144">1/16×</text>
+  <path d="M406 154 v696" stroke="#d3dfe5" stroke-width="1"/>
+  <text class="tick" x="479" y="144">1/4×</text>
+  <path d="M479 154 v696" stroke="#d3dfe5" stroke-width="1"/>
+  <text class="tick" x="552" y="144">1×</text>
+  <path d="M552 154 v696" stroke="#567184" stroke-width="1.7"/>
+  <text class="tick" x="625" y="144">4×</text>
+  <path d="M625 154 v696" stroke="#d3dfe5" stroke-width="1"/>
+  <text class="tick" x="698" y="144">16×</text>
+  <path d="M698 154 v696" stroke="#d3dfe5" stroke-width="1"/>
+  <text class="tick" x="771" y="144">64×</text>
+  <path d="M771 154 v696" stroke="#d3dfe5" stroke-width="1"/>
+  <text class="tick" x="844" y="144">256×</text>
+  <path d="M844 154 v696" stroke="#d3dfe5" stroke-width="1"/>
+  <text class="label" x="30" y="175">nba_burst</text>
+  <path d="M552 169 H473.26" stroke="#00786b" stroke-width="3"/>
+  <circle cx="473.26" cy="169" r="5.5" fill="#00786b"/>
+  <text class="num" x="966" y="175" style="fill: #00786b">0.224×</text>
+  <text class="label" x="30" y="204">wide_arith</text>
+  <path d="M552 198 H516.61" stroke="#00786b" stroke-width="3"/>
+  <circle cx="516.61" cy="198" r="5.5" fill="#00786b"/>
+  <text class="num" x="966" y="204" style="fill: #00786b">0.511×</text>
+  <text class="label" x="30" y="233">word_boundary</text>
+  <path d="M552 227 H519.10" stroke="#00786b" stroke-width="3"/>
+  <circle cx="519.10" cy="227" r="5.5" fill="#00786b"/>
+  <text class="num" x="966" y="233" style="fill: #00786b">0.535×</text>
+  <text class="label" x="30" y="262">hierarchy_fanout</text>
+  <path d="M552 256 H529.89" stroke="#00786b" stroke-width="3"/>
+  <circle cx="529.89" cy="256" r="5.5" fill="#00786b"/>
+  <text class="num" x="966" y="262" style="fill: #00786b">0.657×</text>
+  <text class="label" x="30" y="291">memory_scatter</text>
+  <path d="M552 285 H549.10" stroke="#00786b" stroke-width="3"/>
+  <circle cx="549.10" cy="285" r="5.5" fill="#00786b"/>
+  <text class="num" x="966" y="291" style="fill: #00786b">0.946×</text>
+  <text class="label" x="30" y="320">event_fanout</text>
+  <path d="M552 314 H553.32" stroke="#285fb5" stroke-width="3"/>
+  <circle cx="553.32" cy="314" r="5.5" fill="#285fb5"/>
+  <text class="num" x="966" y="320" style="fill: #285fb5">1.025×</text>
+  <text class="label" x="30" y="349">nba_shift</text>
+  <path d="M552 343 H573.49" stroke="#285fb5" stroke-width="3"/>
+  <circle cx="573.49" cy="343" r="5.5" fill="#285fb5"/>
+  <text class="num" x="966" y="349" style="fill: #285fb5">1.504×</text>
+  <text class="label" x="30" y="378">mem_rw</text>
+  <path d="M552 372 H579.14" stroke="#285fb5" stroke-width="3"/>
+  <circle cx="579.14" cy="372" r="5.5" fill="#285fb5"/>
+  <text class="num" x="966" y="378" style="fill: #285fb5">1.674×</text>
+  <text class="label" x="30" y="407">clock_domains</text>
+  <path d="M552 401 H590.28" stroke="#285fb5" stroke-width="3"/>
+  <circle cx="590.28" cy="401" r="5.5" fill="#285fb5"/>
+  <text class="num" x="966" y="407" style="fill: #285fb5">2.069×</text>
+  <text class="label" x="30" y="436">proc_wait</text>
+  <path d="M552 430 H616.02" stroke="#285fb5" stroke-width="3"/>
+  <circle cx="616.02" cy="430" r="5.5" fill="#285fb5"/>
+  <text class="num" x="966" y="436" style="fill: #285fb5">3.373×</text>
+  <text class="label" x="30" y="465">func_call</text>
+  <path d="M552 459 H628.91" stroke="#285fb5" stroke-width="3"/>
+  <circle cx="628.91" cy="459" r="5.5" fill="#285fb5"/>
+  <text class="num" x="966" y="465" style="fill: #285fb5">4.309×</text>
+  <text class="label" x="30" y="494">uart_loopback</text>
+  <path d="M552 488 H630.26" stroke="#285fb5" stroke-width="3"/>
+  <circle cx="630.26" cy="488" r="5.5" fill="#285fb5"/>
+  <text class="num" x="966" y="494" style="fill: #285fb5">4.420×</text>
+  <text class="label" x="30" y="523">bus_fabric</text>
+  <path d="M552 517 H632.64" stroke="#285fb5" stroke-width="3"/>
+  <circle cx="632.64" cy="517" r="5.5" fill="#285fb5"/>
+  <text class="num" x="966" y="523" style="fill: #285fb5">4.625×</text>
+  <text class="label" x="30" y="552">wide_divide</text>
+  <path d="M552 546 H645.03" stroke="#285fb5" stroke-width="3"/>
+  <circle cx="645.03" cy="546" r="5.5" fill="#285fb5"/>
+  <text class="num" x="966" y="552" style="fill: #285fb5">5.852×</text>
+  <text class="label" x="30" y="581">fourstate_arith</text>
+  <path d="M552 575 H647.21" stroke="#285fb5" stroke-width="3"/>
+  <circle cx="647.21" cy="575" r="5.5" fill="#285fb5"/>
+  <text class="num" x="966" y="581" style="fill: #285fb5">6.098×</text>
+  <text class="label" x="30" y="610">resolved_bus</text>
+  <path d="M552 604 H657.94" stroke="#285fb5" stroke-width="3"/>
+  <circle cx="657.94" cy="604" r="5.5" fill="#285fb5"/>
+  <text class="num" x="966" y="610" style="fill: #285fb5">7.477×</text>
+  <text class="label" x="30" y="639">fork_join</text>
+  <path d="M552 633 H666.52" stroke="#285fb5" stroke-width="3"/>
+  <circle cx="666.52" cy="633" r="5.5" fill="#285fb5"/>
+  <text class="num" x="966" y="639" style="fill: #285fb5">8.801×</text>
+  <text class="label" x="30" y="668">fifo_stream</text>
+  <path d="M552 662 H668.19" stroke="#285fb5" stroke-width="3"/>
+  <circle cx="668.19" cy="662" r="5.5" fill="#285fb5"/>
+  <text class="num" x="966" y="668" style="fill: #285fb5">9.084×</text>
+  <text class="label" x="30" y="697">packed_slice</text>
+  <path d="M552 691 H684.09" stroke="#285fb5" stroke-width="3"/>
+  <circle cx="684.09" cy="691" r="5.5" fill="#285fb5"/>
+  <text class="num" x="966" y="697" style="fill: #285fb5">12.285×</text>
+  <text class="label" x="30" y="726">dyn_queue</text>
+  <path d="M552 720 H686.95" stroke="#285fb5" stroke-width="3"/>
+  <circle cx="686.95" cy="720" r="5.5" fill="#285fb5"/>
+  <text class="num" x="966" y="726" style="fill: #285fb5">12.970×</text>
+  <text class="label" x="30" y="755">string_fmt</text>
+  <path d="M552 749 H712.05" stroke="#285fb5" stroke-width="3"/>
+  <circle cx="712.05" cy="749" r="5.5" fill="#285fb5"/>
+  <text class="num" x="966" y="755" style="fill: #285fb5">20.893×</text>
+  <text class="label" x="30" y="784">fourstate_mix</text>
+  <path d="M552 778 H720.90" stroke="#285fb5" stroke-width="3"/>
+  <circle cx="720.90" cy="778" r="5.5" fill="#285fb5"/>
+  <text class="num" x="966" y="784" style="fill: #285fb5">24.716×</text>
+  <text class="label" x="30" y="813">comb_chain</text>
+  <path d="M552 807 H728.21" stroke="#285fb5" stroke-width="3"/>
+  <circle cx="728.21" cy="807" r="5.5" fill="#285fb5"/>
+  <text class="num" x="966" y="813" style="fill: #285fb5">28.399×</text>
+  <text class="label" x="30" y="842">casez_struct</text>
+  <path d="M552 836 H773.29" stroke="#285fb5" stroke-width="3"/>
+  <circle cx="773.29" cy="836" r="5.5" fill="#285fb5"/>
+  <text class="num" x="966" y="842" style="fill: #285fb5">66.843×</text>
+  <path class="grid" d="M30 861 H970"/>
+  <text class="note" x="30" y="892">Log scale  ·  Δ = median T(N) − median T(1)  ·  Five runs per input size</text>
+  <text class="note" x="970" y="892" text-anchor="end">Apple M5 Max  ·  macOS arm64</text>
+</svg>

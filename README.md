@@ -425,19 +425,24 @@ and [Validation](docs/VALIDATION.md).
 
 ## Simulation speed
 
-The same 0.3.0 executable ran each workload on the default VM and with `--tier=native`, using the same saved SIR in four-state mode and a warm native cache. With the VM at **1.00×**, the geometric mean native speedup was **1.17×** across the 25 fixed workloads. Generated C++ ran in **12 of 25** workloads. [Method and per-workload timings](docs/BENCHMARKS.md#v030-native-vm)
+**Ibex / CoreMark (2026-12-12).** We tested seven configurations on an Apple M5 Max, including kirimasim [`2e638711`](https://github.com/kurochan001/kirimasim/commit/2e6387111581c5741685d76d24c0697f3fd941fc) and the Xezim 0.11.7 development build [`d79a26a4`](https://github.com/aionhw/xezim/commit/d79a26a4fd0fb48aadbe785d97dae6566129713f). All seven matched the five CRCs and finished at cycle 433,198.
 
-[![Warm native speed in 0.3.0 with the VM at 1×. Filled points mark workloads with generated C++ calls.](docs/diagrams/simulation-speed-0.3.0-vm-native-daily25.svg)](docs/BENCHMARKS.md#v030-native-vm)
+- **Four-state.** Xezim took **4.7916 s** and kirimasim native took **9.6961 s**. Xezim ran at 2.02× native speed. Native ran at 2.35× the speed of the default VM and 4.99× the speed of Icarus Verilog 14.0 devel.
+- **Two-state.** kirimasim native reached **1.065%** of single-threaded Verilator 5.054 speed.
 
-Against Icarus Verilog 14.0 devel, the default VM had a geometric mean speedup of **2.25×** in 0.2.2 (faster on 23 of 25 workloads) and **2.37×** in 0.1.3 (25 of 25). [Both releases compared with Icarus](docs/diagrams/simulation-speed-0.1.3-0.2.2-daily25.svg) · [0.2.2 timings](docs/BENCHMARKS.md#v022-daily25) · [0.1.3 timings](docs/BENCHMARKS.md#v013-daily25)
+[![Median wall time for one CoreMark iteration on Ibex. Four-state results were Xezim 0.11.7 dev 4.7916 s, kirimasim native 9.6961 s, kirimasim VM 22.7817 s, Icarus 14.0 devel 48.4059 s. Two-state results were Verilator 5.054 0.1015 s, kirimasim native 9.5343 s, kirimasim VM 23.0442 s.](docs/diagrams/ibex-coremark-2026-12-12.svg)](docs/BENCHMARKS.md#p7-ibex-2026-12-12)
 
-On one Ibex/CoreMark iteration on November 29, the four-state VM ran at **2.14×** Icarus 14.0 devel speed and native at **4.94×**. In two-state mode, native ran at **2.38×** VM speed and **1.059%** of single-threaded Verilator 5.055 devel speed. [Measurement conditions and samples](docs/BENCHMARKS.md#ibex-coremark-replay)
+Times are medians of seven runs per configuration, from process start to exit with the models built in advance. [Method and times for each engine](docs/BENCHMARKS.md#p7-ibex-2026-12-12)
 
-[![Ibex/CoreMark wall time for one iteration. November 29 four-state VM and native with Icarus 14, and two-state VM and native with single-threaded Verilator 5.055 devel.](docs/diagrams/ibex-coremark-p3-exit.svg)](docs/BENCHMARKS.md#ibex-coremark-replay)
+**25 fixed workloads (four-state).** We used the difference between the median times at the full iteration count and at one iteration, with five runs each. Speeds are geometric means relative to the reference in each row. Native called generated C++ on 14 of 25 workloads. Xezim did not match the expected output on `gate_udp`, so we excluded that workload from its comparison.
 
-On Linux (AMD Ryzen 9 7950X under WSL2) on December 1, `main` at `e5337f09` ran four-state native at **3.75×** Icarus 14.0 devel speed and two-state native at **0.944%** of single-threaded Verilator 5.055 devel speed. Lyra at `c5472293` needs `--single-unit` for these files, as kirimasim does; with it, in a second session, four-state Lyra ran at **2.55×** Icarus speed at its defaults and **3.01×** with `-O3`, against **3.85×** for kirimasim native. [Linux measurements with Lyra](docs/BENCHMARKS.md#ibex-coremark-linux-lyra)
+| Four-state reference | Matched workloads | Native faster | Native speed | VM speed |
+| --- | ---: | ---: | ---: | ---: |
+| kirimasim VM | 25 | 22 | 1.24× | 1.00× |
+| Icarus 14.0 devel | 25 | 25 | 2.75× | 2.22× |
+| Xezim 0.11.7 dev | 24 | 19 | 3.94× | 3.18× |
 
-[![Ibex/CoreMark wall time for one iteration on Linux on December 1. Four-state Icarus 14, kirimasim VM and native, and Lyra at its defaults and with -O3, all Lyra forms with --single-unit; two-state single-threaded Verilator 5.055 devel and kirimasim VM and native.](docs/diagrams/ibex-coremark-linux-lyra.svg)](docs/BENCHMARKS.md#ibex-coremark-linux-lyra-single-unit)
+[Per-workload chart and times](docs/BENCHMARKS.md#p7-daily-2026-12-12) · [Earlier results for the 25 workloads](docs/BENCHMARKS.md#v030-native-vm) · [Linux comparison with Lyra](docs/BENCHMARKS.md#ibex-coremark-linux-lyra-single-unit)
 
 ## Contributions
 

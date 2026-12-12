@@ -377,19 +377,24 @@ kernel がスケジューリングと値演算を持ち、全実行層で共有�
 
 ## シミュレーション速度
 
-0.3.0 の同じ実行ファイルで、既定の VM と `--tier=native` を比較しました。4状態・同一の保存済み SIR を使い、native のコンパイルは計時前に済ませています。VM を **1.00 倍**とした固定25回路の幾何平均は **1.17 倍**で、生成 C++ が実際に呼ばれたのは **12/25 回路**です。[測定条件と回路別の秒数](docs/BENCHMARKS.ja.md#v030-native-vm)
+**Ibex / CoreMark（2026-12-12）**　Apple M5 Max で、kirimasim [`2e638711`](https://github.com/kurochan001/kirimasim/commit/2e6387111581c5741685d76d24c0697f3fd941fc) と Xezim 0.11.7 の開発版 [`d79a26a4`](https://github.com/aionhw/xezim/commit/d79a26a4fd0fb48aadbe785d97dae6566129713f) を含む 7 条件を測定しました。全条件で 5 つの CRC が一致し、433,198 サイクルで完走しました。
 
-[![0.3.0 の VM を1倍とした固定25回路の native 実行速度。塗りつぶしは生成 C++ が呼ばれた回路。](docs/diagrams/simulation-speed-0.3.0-vm-native-daily25.ja.svg)](docs/BENCHMARKS.ja.md#v030-native-vm)
+- **4 値**　Xezim は **4.7916 秒**、kirimasim native は **9.6961 秒**でした。Xezim は native の 2.02 倍、native は既定の VM の 2.35 倍、Icarus Verilog 14.0 devel の 4.99 倍の速さでした。
+- **2 値**　kirimasim native の速度は、単一スレッドの Verilator 5.054 の **1.065%** でした。
 
-Icarus Verilog 14.0 devel との比較では、既定 VM の幾何平均は 0.2.2 が **2.25 倍**（23/25 回路で高速）、0.1.3 が **2.37 倍**（25/25 回路で高速）でした。[両版の対 Icarus チャート](docs/diagrams/simulation-speed-0.1.3-0.2.2-daily25.ja.svg) · [0.2.2 の実測](docs/BENCHMARKS.ja.md#v022-daily25) · [0.1.3 の実測](docs/BENCHMARKS.ja.md#v013-daily25)
+[![Ibex 上での CoreMark 1 反復の完走時間の中央値。4 値は Xezim 0.11.7 dev 4.7916 秒、kirimasim native 9.6961 秒、kirimasim VM 22.7817 秒、Icarus 14.0 devel 48.4059 秒。2 値は Verilator 5.054 0.1015 秒、kirimasim native 9.5343 秒、kirimasim VM 23.0442 秒。](docs/diagrams/ibex-coremark-2026-12-12.ja.svg)](docs/BENCHMARKS.ja.md#p7-ibex-2026-12-12)
 
-11 月 29 日の Ibex/CoreMark 1 反復では、4 状態の kirimasim VM は Icarus 14.0 devel の **2.14 倍**、native は **4.94 倍**の速さでした。2 状態の native は VM の **2.38 倍**、単一スレッドの Verilator 5.055 devel の **1.059%** の速さでした。[計測条件と各回の結果](docs/BENCHMARKS.ja.md#ibex-coremark-replay)
+設計のビルドを済ませてから、プロセスの起動から終了までを各条件で 7 回測り、中央値を取りました。[測定条件と各方式の秒数](docs/BENCHMARKS.ja.md#p7-ibex-2026-12-12)
 
-[![Ibex/CoreMark 1 反復の実行時間。11 月 29 日の 4 状態 VM・native と Icarus 14、2 状態 VM・native と単一スレッド Verilator 5.055 devel の比較。](docs/diagrams/ibex-coremark-p3-exit.ja.svg)](docs/BENCHMARKS.ja.md#ibex-coremark-replay)
+**固定 25 回路（4 値）**　規定回数と 1 回の実行時間を各 5 回測り、中央値の差を回路ごとに比較しました。速度比は各行の比較対象を 1 倍とした幾何平均です。生成 C++ が呼ばれたのは 14/25 回路です。Xezim との比較では出力が一致しなかった `gate_udp` を除きました。
 
-12 月 1 日に Linux（WSL2 上の AMD Ryzen 9 7950X）で測ると、`main` の `e5337f09` の 4 状態 native は Icarus 14.0 devel の **3.75 倍**、2 状態 native は単一スレッドの Verilator 5.055 devel の **0.944%** の速さでした。Lyra の `c5472293` は、kirimasim と同じく、これらのファイルに `--single-unit` が必要です。これを付けた 2 回目のセッションでは、4 状態の Lyra は既定で Icarus の **2.55 倍**、`-O3` で **3.01 倍**の速さで、kirimasim native は **3.85 倍**でした。[Lyra を含む Linux での計測](docs/BENCHMARKS.ja.md#ibex-coremark-linux-lyra)
+| 比較対象（4 値） | 回路数 | native が高速な回路数 | native の速度比 | VM の速度比 |
+| --- | ---: | ---: | ---: | ---: |
+| kirimasim VM | 25 | 22 | 1.24× | 1.00× |
+| Icarus 14.0 devel | 25 | 25 | 2.75× | 2.22× |
+| Xezim 0.11.7 dev | 24 | 19 | 3.94× | 3.18× |
 
-[![12 月 1 日の Linux での Ibex/CoreMark 1 反復の実行時間。4 状態の Icarus 14、kirimasim VM・native、既定と -O3 の Lyra（Lyra はすべて --single-unit 付き）、2 状態の単一スレッド Verilator 5.055 devel と kirimasim VM・native の比較。](docs/diagrams/ibex-coremark-linux-lyra.ja.svg)](docs/BENCHMARKS.ja.md#ibex-coremark-linux-lyra-single-unit)
+[回路ごとの比較図と秒数](docs/BENCHMARKS.ja.md#p7-daily-2026-12-12) · [過去の 25 回路の測定](docs/BENCHMARKS.ja.md#v030-native-vm) · [Linux での Lyra を含む比較](docs/BENCHMARKS.ja.md#ibex-coremark-linux-lyra-single-unit)
 
 ## 貢献
 

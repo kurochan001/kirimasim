@@ -20,6 +20,8 @@
 - [VM と native の計測](native-cache-runs.ja.svg)は、単発と繰り返し実行の比較に初回ビルドをどう含めるかを示します。[ユーザーマニュアル](../USER_MANUAL.ja.md#native-workflow)
 - [ノンブロッキング代入の観測](nba-observation.ja.svg)は、取り込んだ値を Active、NBA、Postponed の順で追います。[リファレンスマニュアル](../REFERENCE_MANUAL.ja.md#階層手続きスケジューリング)
 - [融合アイランドの照合](fusion-tier-check.ja.svg)は、生成コードの書き込み記録と実状態を更新する VM の関係を示します。[構成資料](../ARCHITECTURE.ja.md#正しさと性能の確かめ方)
+- [Ibex / CoreMark の完走時間](ibex-coremark-2026-12-12.ja.svg)は、Xezim を含む [7 条件の中央値](../BENCHMARKS.ja.md#p7-ibex-2026-12-12)を 4 値と 2 値に分けて示します。
+- [Xezim と kirimasim native の速度比](daily25-xezim-2026-12-12.ja.svg)は、[固定 25 回路](../BENCHMARKS.ja.md#p7-daily-2026-12-12)のうち両者の出力を確認できた回路を比較します。
 - [Ibex/CoreMark の実行時間](ibex-coremark-p3-exit.ja.svg)。VM と native を、4 状態では Icarus、2 状態では単一スレッドの Verilator と比較します。[測定条件と P3 完了時の記録](../BENCHMARKS.ja.md#ibex-coremark-replay)
 - [Lyra を含む Linux での Ibex/CoreMark](ibex-coremark-linux-lyra.ja.svg)。12 月 1 日の Linux での 1 回のセッションで測った Icarus、Verilator、kirimasim に、既定と `-O3` の Lyra を加えます。[測定条件と実測](../BENCHMARKS.ja.md#ibex-coremark-linux-lyra-single-unit)
 - [0.3.0 の VM と native の固定25回路比較](simulation-speed-0.3.0-vm-native-daily25.ja.svg)は、既定の VM を基準に、0.3.0 のキャッシュ準備後の実行速度と生成 C++ の有無を示します。
