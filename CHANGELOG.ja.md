@@ -14,6 +14,7 @@
 - `--collect=pressure|every-safe-point`（CLI.md 2.2、RUNTIME_ABI 6、P7 W2）：VM がスケジューラの安全点でヒープを回収する時。既定の `pressure` は、ヒープか文字列が前回の回収で生き残った量の 2 倍に育ったときに回収し、`every-safe-point` はこれまでの動きを残す（試験と根の漏れ探しのため）。
 - `tools/uvm_workload_timing.py` と `bench/uvm/spi_avip.json`（P7 W1）：UVM の作業負荷を段階別に測る。時間を数える前に各実行の結果を確かめ、`--compare` では 2 つのビルドを 1 つの系列の中で交互に測る。
 - リリースのアーカイブ（D1）：`release: published` で動くワークフローが `kirimasim-<version>-linux-x86_64.tar.gz` と `kirimasim-<version>-macos-arm64.tar.gz` を作り、`kirimasim-<version>-SHA256SUMS` とともに添えます。アーカイブの中身はドライバ、`svdpi.h`、カウンタの例、`LICENSE`、`THIRD_PARTY_NOTICES.md` です。VM はコンパイラなしでアーカイブから動きます。`--tier=native` には `c++` という名前の C++20 コンパイラが要り、`lib-create` はソースからのビルドの機能のままです。受け入れは、公開したファイルからカウンタの例を両方式で動かします。
+- 構造体のコンテナ：メンバーに既定値のある非パック構造体のキュー、動的配列、連想配列（1800-2023 7.2.2、SIR_SPEC 4.2、4.3、#203）。そのコンテナが値を与えられずに作る要素や読む要素は、どのメンバーも既定値をとります。`new[n]` の要素と `new[n](a)` で埋める要素、メンバーへの書き込みや `++` が作る連想配列の項目、無効な添字やない連想配列の項目からの読み出し、空のキューの pop がそれに当たります。以前は未対応としてコンパイルを止めていました。`""` 以外の文字列メンバーの既定値は未対応のままです。
 
 ### Changed
 

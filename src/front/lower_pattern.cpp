@@ -71,10 +71,10 @@ sir::PatternId Lowerer::patternLayout(const ast::Type& type, slang::SourceLocati
         std::vector<Leaf> leaves;
         structLeaves(*record, "", leaves);
         std::vector<sir::ArrayDim> dims = leaves.front().dims;
-        const auto& element = arrayElement(*leaves.front().type, dims);
+        arrayElement(*leaves.front().type, dims);
         if (!dims.empty()) unsupported(sl, "assignment-pattern formatting of this type");
         row.kind = Kind::Container;
-        row.value = wrapLevels(levels, typeOf(element, sl), sl);
+        row.value = wrapLevels(levels, leaves.front(), sl);
         row.element = patternLayout(*record, sl);
     } else if (isDynamicContainer(t)) {
         row.kind = Kind::Container;

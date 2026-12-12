@@ -1087,6 +1087,9 @@ set_tests_properties(tools/gen_cast_property_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_struct_container_copy_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_struct_container_copy_matrix.py --check)
 set_tests_properties(tools/gen_struct_container_copy_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_struct_container_default_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_struct_container_default_matrix.py --check)
+set_tests_properties(tools/gen_struct_container_default_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_struct_conditional_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_struct_conditional_matrix.py --check)
 set_tests_properties(tools/gen_struct_conditional_matrix PROPERTIES LABELS Tools)

@@ -515,11 +515,12 @@ bool hasEventLeaves(const ast::Type& t) {
 }
 
 void structLeaves(const ast::Type& t, const std::string& prefix, std::vector<Leaf>& out,
-                  const std::vector<sir::ArrayDim>& outer, bool initialized) {
+                  const std::vector<sir::ArrayDim>& outer, bool initialized,
+                  const slang::ConstantValue* value) {
     // An array of structures adds its dimensions to every leaf of the
     // structure (SIR_SPEC.md 4.2).
     if (structElement(t) == nullptr) {
-        out.push_back({prefix, &t, outer, initialized});
+        out.push_back({prefix, &t, outer, initialized, initialized ? value : nullptr});
         return;
     }
     std::vector<sir::ArrayDim> dims = outer;
@@ -528,10 +529,25 @@ void structLeaves(const ast::Type& t, const std::string& prefix, std::vector<Lea
         const auto& a = c->as<ast::FixedSizeUnpackedArrayType>();
         dims.push_back({a.range.left, a.range.right});
         c = &a.elementType.getCanonicalType();
+        value = nullptr;
     }
-    for (const ast::FieldSymbol* f : unpackedStruct(*c)->fields)
+    // Each leaf's value is its part of the structure's default value, as
+    // UnpackedStructType::getDefaultValue composes it (7.2.2): an enclosing
+    // member's initializer wins over the defaults inside it, and a member's
+    // own initializer gives its folded constant.
+    const auto& fields = unpackedStruct(*c)->fields;
+    const bool parts = value != nullptr && value->isUnpacked() && value->size() == fields.size();
+    for (std::size_t k = 0; k < fields.size(); ++k) {
+        const ast::FieldSymbol* f = fields[k];
+        const ast::Expression* init = f->getInitializer();
+        const slang::ConstantValue* member = nullptr;
+        if (initialized)
+            member = parts ? &value->elements()[k] : nullptr;
+        else if (init != nullptr && init->getConstant() != nullptr && !init->getConstant()->bad())
+            member = init->getConstant();
         structLeaves(f->getType(), prefix + "." + std::string(f->name), out, dims,
-                     initialized || f->getInitializer() != nullptr);
+                     initialized || init != nullptr, member);
+    }
 }
 
 std::uint32_t leafCount(const ast::Type& t) {

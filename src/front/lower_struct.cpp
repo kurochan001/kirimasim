@@ -126,17 +126,12 @@ sir::SlotId Lowerer::structContainerSlots(const ast::ValueSymbol& v, slang::Sour
     if (auto it = structSlots_.find(&v); it != structSlots_.end()) return it->second;
     std::vector<ContainerLevel> levels;
     const auto* record = structContainer(v.getType(), &levels);
-    if (hasMemberDefaults(*record))
-        unsupported(sl, "container of unpacked structures with member defaults");
     std::vector<Leaf> leaves;
     structLeaves(*record, "", leaves);
     std::vector<sir::Type> types;
-    for (const Leaf& l : leaves) {
-        std::vector<sir::ArrayDim> dims = l.dims;
-        const auto& element = arrayElement(*l.type, dims);
-        if (!dims.empty()) unsupported(sl, "container of unpacked structures with array members");
-        types.push_back(wrapLevels(levels, typeOf(element, sl), sl));
-    }
+    types.reserve(leaves.size());
+    for (const Leaf& l : leaves)
+        types.push_back(wrapLevels(levels, l, sl));
     const auto first = static_cast<sir::SlotId>(design_.slots.size());
     for (std::size_t k = 0; k < leaves.size(); ++k)
         newSlot(v, leaves[k].path, *leaves[k].type, {}, sl, false, &types[k]);
@@ -149,21 +144,12 @@ sir::FrameVarId Lowerer::structContainerFrameVars(const ast::VariableSymbol& v,
     if (auto it = b_.structFrames.find(&v); it != b_.structFrames.end()) return it->second;
     std::vector<ContainerLevel> levels;
     const auto* record = structContainer(v.getType(), &levels);
-    if (hasMemberDefaults(*record))
-        unsupported(sl, "container of unpacked structures with member defaults");
     std::vector<Leaf> leaves;
     structLeaves(*record, "", leaves);
     const auto first = static_cast<sir::FrameVarId>(frameVars().size());
-    for (const Leaf& l : leaves) {
-        std::vector<sir::ArrayDim> dims = l.dims;
-        const auto& element = arrayElement(*l.type, dims);
-        if (!dims.empty()) unsupported(sl, "container of unpacked structures with array members");
-        frameVars().push_back({std::string(v.name) + l.path,
-                               wrapLevels(levels, typeOf(element, sl), sl),
-                               sir::kNone,
-                               {},
-                               {}});
-    }
+    for (const Leaf& l : leaves)
+        frameVars().push_back(
+            {std::string(v.name) + l.path, wrapLevels(levels, l, sl), sir::kNone, {}, {}});
     b_.structFrames.emplace(&v, first);
     ownFrame(v, first, static_cast<std::uint32_t>(leaves.size()));
     return first;

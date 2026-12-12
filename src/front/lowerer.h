@@ -175,10 +175,18 @@ struct Leaf {
     std::vector<sir::ArrayDim> dims;
     /// An enclosing member declaration supplies this leaf's initial value.
     bool initialized = false;
+    /// When initialized, that value: the leaf's part of the structure's
+    /// default value (7.2.2; slang's UnpackedStructType::getDefaultValue),
+    /// held by the compilation. Null when slang did not fold the member's
+    /// initializer to a constant, and when an initializer of an array of
+    /// structures gives it, as that array's elements have no one value.
+    const slang::ConstantValue* value = nullptr;
 };
-/// The leaves of a type, in declaration order (SIR_SPEC.md 4.2).
+/// The leaves of a type, in declaration order (SIR_SPEC.md 4.2). `value` is
+/// the constant that an enclosing member declaration gives `t`, if any.
 void structLeaves(const ast::Type& t, const std::string& prefix, std::vector<Leaf>& out,
-                  const std::vector<sir::ArrayDim>& outer = {}, bool initialized = false);
+                  const std::vector<sir::ArrayDim>& outer = {}, bool initialized = false,
+                  const slang::ConstantValue* value = nullptr);
 /// The element type of a fixed-size unpacked array (of any dimensions), its
 /// dimensions added to `dims` outermost first; any other type is itself.
 const ast::Type& arrayElement(const ast::Type& type, std::vector<sir::ArrayDim>& dims);
@@ -446,7 +454,9 @@ public:
     Val definitelyEqualValues(const Val&, const Val&, slang::SourceLocation,
                               bool caseEquality = false);
     Val mergeContainerConditional(const Val&, const Val&, slang::SourceLocation);
-    sir::Type sequenceBufferType(sir::Type element);
+    /// The unbounded queue that collects elements of a container row: of
+    /// `element`, with that row's element default `preset` (SIR_SPEC.md 4.3).
+    sir::Type sequenceBufferType(sir::Type element, sir::ConstId preset = sir::kNone);
     void appendContainerSequence(sir::Type buffer, const Val& receiver, const Val& source,
                                  slang::SourceLocation sl);
     void appendContainerRange(sir::Type buffer, const Val& receiver, const Val& source,
@@ -467,11 +477,23 @@ public:
     Val lowerSyncMethod(const ast::CallExpression& call, const ast::SubroutineSymbol& sym,
                         std::optional<sir::ClassId> construction, slang::SourceLocation sl);
     sir::Type queueOf(sir::Type element);
+    /// The rows of a queue or dynamic array and of an associative array of an
+    /// element type, interned with their element default `preset`, compared by
+    /// value (SIR_SPEC.md 4.3).
     sir::Type containerRow(bool queue, sir::Type value, std::uint64_t capacity,
-                           std::optional<sir::FixedRow> fixed);
-    sir::Type associativeRow(const ast::Type& index, sir::Type element, slang::SourceLocation sl);
-    sir::Type wrapLevels(const std::vector<ContainerLevel>& levels, sir::Type member,
+                           std::optional<sir::FixedRow> fixed, sir::ConstId preset = sir::kNone);
+    sir::Type associativeRow(const ast::Type& index, sir::Type element, slang::SourceLocation sl,
+                             sir::ConstId preset = sir::kNone);
+    /// The type of a member container of a container of structures: the
+    /// leaf's type in the containers around the structure, whose innermost
+    /// row holds the leaf's default (SIR_SPEC.md 4.2, 4.3). Every place that
+    /// makes a member container's type comes here.
+    sir::Type wrapLevels(const std::vector<ContainerLevel>& levels, const Leaf& leaf,
                          slang::SourceLocation sl);
+    /// The element default of a member container of type `member` that holds
+    /// `leaf`, or none: the leaf's default (7.2.2), held only where it changes
+    /// what an element holds (SIR_SPEC.md 4.3).
+    sir::ConstId memberElementDefault(const Leaf& leaf, sir::Type member, slang::SourceLocation sl);
     /// The members' values that pop_front or pop_back of a queue of structures
     /// takes out (SIR_SPEC.md 4.2); false when the call is no such pop.
     bool structContainerPop(const ast::Expression& e, std::vector<Val>& out,

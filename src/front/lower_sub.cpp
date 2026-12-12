@@ -204,7 +204,7 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
                         sir::Param leaf;
                         leaf.name = prm.name + l.path;
                         leaf.dir = prm.dir;
-                        leaf.type = wrapLevels(levels, typeOf(element, a->location), a->location);
+                        leaf.type = wrapLevels(levels, l, a->location);
                         refParam(*a, leaf, leafDims, element);
                         design_.subroutine(id).params.push_back(std::move(leaf));
                     }

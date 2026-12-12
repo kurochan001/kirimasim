@@ -113,26 +113,17 @@ sir::ClassId Lowerer::classOf(const ast::Type& type) {
                 if (property.getInitializer() != nullptr)
                     unsupported(property.location,
                                 "initializer of a container of unpacked structures");
-                if (hasMemberDefaults(*record))
-                    unsupported(property.location,
-                                "container of unpacked structures with member defaults");
                 std::vector<Leaf> leaves;
                 structLeaves(*record, "", leaves);
                 std::vector<sir::ClassField> fields;
-                for (const Leaf& l : leaves) {
-                    std::vector<sir::ArrayDim> leafDims = l.dims;
-                    const auto& leaf = arrayElement(*l.type, leafDims);
-                    if (!leafDims.empty())
-                        unsupported(property.location,
-                                    "container of unpacked structures with array members");
-                    fields.push_back(
-                        {std::string(property.name) + l.path,
-                         wrapLevels(levels, typeOf(leaf, property.location), property.location),
-                         {},
-                         sir::kNone,
-                         property.flags.has(ast::VariableFlags::Const),
-                         false});
-                }
+                fields.reserve(leaves.size());
+                for (const Leaf& l : leaves)
+                    fields.push_back({std::string(property.name) + l.path,
+                                      wrapLevels(levels, l, property.location),
+                                      {},
+                                      sir::kNone,
+                                      property.flags.has(ast::VariableFlags::Const),
+                                      false});
                 const sir::ClassFieldId first{
                     id, static_cast<std::uint32_t>(design_.classes[id.index()].fields.size())};
                 classFields_.emplace(&property, first);
@@ -345,13 +336,7 @@ sir::VirtualSlotId Lowerer::virtualSlotOf(const ast::SubroutineSymbol& method) {
             structLeaves(*record, "", leaves);
             for (const Leaf& l : leaves) {
                 sir::ClassParameter leaf = parameter;
-                std::vector<sir::ArrayDim> dims = l.dims;
-                const auto& element = arrayElement(*l.type, dims);
-                if (!dims.empty())
-                    unsupported(argument->location,
-                                "container of unpacked structures with array members");
-                leaf.type =
-                    wrapLevels(levels, typeOf(element, argument->location), argument->location);
+                leaf.type = wrapLevels(levels, l, argument->location);
                 slot.parameters.push_back(std::move(leaf));
             }
             continue;

@@ -1251,8 +1251,10 @@ MUTANTS = [
      'src/front/lower_container.cpp', '    const auto source = snapshotValue(lowerExpr(slice.value()), sl);',
      '    const auto source = snapshotValue(lowerExpr(slice.value()), sl);\n    static_cast<void>(lowerExpr(slice.value()));'),
     ('container sequence: construction buffers apply a premature bound',
-     'src/front/lower_container.cpp', '    row.value = element;\n    design_.types.push_back(std::move(row));',
-     '    row.value = element;\n    row.maxElements = 2;\n    design_.types.push_back(std::move(row));'),
+     'src/front/lower_container.cpp',
+     '    row.value = element;\n    row.elementDefault = preset;\n    design_.types.push_back(std::move(row));',
+     '    row.value = element;\n    row.elementDefault = preset;\n    row.maxElements = 2;\n'
+     '    design_.types.push_back(std::move(row));'),
     ('container front: incomplete implicit sensitivity silently executes',
      'src/front/lower.cpp',
      '        if (heapRead) report(at, "implicit sensitivity to dynamic container values");',
@@ -3696,6 +3698,10 @@ MUTANTS = [
     ("front: a cast into a class property takes a reference to it", "src/front/lower_class.cpp",
      "    if (target.place.home != Place::Home::Object && !entry)\n",
      "    if (!entry)\n"),
+    # Member defaults in containers of structures (tools/gen_struct_container_default_matrix.py).
+    ("front: member containers hold no element default", "src/front/lower_container.cpp",
+     "    sir::ConstId preset = memberElementDefault(leaf, t, sl);\n",
+     "    sir::ConstId preset = sir::kNone;\n    (void)memberElementDefault(leaf, t, sl);\n"),
     # Whole copies of containers of structures (tools/gen_struct_container_copy_matrix.py).
     ("front: a copy of a container of structures writes only its first member",
      "src/front/lower_assign.cpp",

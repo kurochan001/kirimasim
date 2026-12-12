@@ -487,18 +487,21 @@ std::vector<Val> Lowerer::structLocator(const ast::CallExpression& call,
     const auto count = emit(Op::ContainerSize, index, {captured[0].op}, sl);
     // The outputs: one queue of indices, or one queue per member.
     std::vector<Val> outputs;
-    const auto output = [&](sir::Type value) {
-        const auto type = sequenceBufferType(value);
+    // A member's queue has its member container's element default, so that
+    // it copies into a container of the same structure (SIR_SPEC.md 4.3).
+    const auto output = [&](sir::Type value, sir::ConstId preset) {
+        const auto type = sequenceBufferType(value, preset);
         const auto frame = newFrameVar(type);
         emitVoid(Op::Fstore, {Operand::frame(frame), constant(type, 0).op}, sl);
         outputs.push_back(
             emit(Op::RefMake, sir::refType(type.detail), {Operand::frame(frame)}, sl));
     };
     if (indices)
-        output(sir::s2(32));
+        output(sir::s2(32), sir::kNone);
     else
         for (const auto& value : captured)
-            output(design_.typeEntry(value.type.detail).value);
+            output(design_.typeEntry(value.type.detail).value,
+                   design_.typeEntry(value.type.detail).elementDefault);
     const auto found = newFrameVar(sir::u2(1));
     emitVoid(Op::Fstore, {Operand::frame(found), constant(sir::u2(1), 0).op}, sl);
     const auto counter = newFrameVar(index);

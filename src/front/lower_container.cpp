@@ -46,8 +46,10 @@ Type Lowerer::associativeType(const ast::Type& type, slang::SourceLocation sl) {
 }
 
 // The associative row of a key type and an element type: also the member
-// containers of an associative array of structures (SIR_SPEC.md 4.2).
-Type Lowerer::associativeRow(const ast::Type& index, Type element, slang::SourceLocation sl) {
+// containers of an associative array of structures (SIR_SPEC.md 4.2), with
+// their element default (4.3).
+Type Lowerer::associativeRow(const ast::Type& index, Type element, slang::SourceLocation sl,
+                             sir::ConstId preset) {
     const auto& key = index.getCanonicalType();
     if (!sir::isIntegral(element) && element.kind != sir::TypeKind::String &&
         element.kind != sir::TypeKind::VirtualInterface && !sir::isClass(element) &&
@@ -60,13 +62,15 @@ Type Lowerer::associativeRow(const ast::Type& index, Type element, slang::Source
         for (std::uint32_t n = 0; n < design_.types.size(); ++n) {
             const auto& row = design_.types[n];
             if (row.kind == sir::TypeEntryKind::Assoc && row.keyLayout == sir::kNone &&
-                row.keyParts == std::vector<Type>{part} && row.value == element)
+                row.keyParts == std::vector<Type>{part} && row.value == element &&
+                sir::sameConstant(design_, row.elementDefault, preset))
                 return sir::assocType(sir::TypeId{n});
         }
         sir::TypeEntry row;
         row.kind = sir::TypeEntryKind::Assoc;
         row.name = index.toString();
         row.value = element;
+        row.elementDefault = preset;
         row.keyParts.push_back(part);
         const auto id = sir::TypeId{static_cast<std::uint32_t>(design_.types.size())};
         design_.types.push_back(std::move(row));
@@ -76,13 +80,14 @@ Type Lowerer::associativeRow(const ast::Type& index, Type element, slang::Source
     for (std::uint32_t n = 0; n < design_.types.size(); ++n) {
         const auto& row = design_.types[n];
         if (row.kind == sir::TypeEntryKind::Assoc && row.keyLayout == layout &&
-            row.value == element)
+            row.value == element && sir::sameConstant(design_, row.elementDefault, preset))
             return sir::assocType(sir::TypeId{n});
     }
     sir::TypeEntry row;
     row.kind = sir::TypeEntryKind::Assoc;
     row.name = index.toString();
     row.value = element;
+    row.elementDefault = preset;
     row.keyLayout = layout;
     if (const auto* record = unpackedStruct(key)) {
         for (const auto* field : record->fields) {
@@ -137,14 +142,15 @@ Type Lowerer::containerType(const ast::Type& type, slang::SourceLocation sl) {
 }
 
 // The row of a queue (with its capacity, 0 for none) or a dynamic array of
-// an element type: also the member containers of a container of structures.
+// an element type: also the member containers of a container of structures,
+// with their element default (SIR_SPEC.md 4.3).
 Type Lowerer::containerRow(bool queue, Type value, std::uint64_t capacity,
-                           std::optional<sir::FixedRow> fixed) {
+                           std::optional<sir::FixedRow> fixed, sir::ConstId preset) {
     const auto kind = queue ? sir::TypeEntryKind::Queue : sir::TypeEntryKind::DynArray;
     for (std::uint32_t i = 0; i < design_.types.size(); ++i) {
         const auto& row = design_.types[i];
         if (row.kind == kind && row.value == value && row.maxElements == capacity &&
-            row.fixedRow == fixed)
+            row.fixedRow == fixed && sir::sameConstant(design_, row.elementDefault, preset))
             return queue ? sir::queueType(sir::TypeId{i}) : sir::dynarrayType(sir::TypeId{i});
     }
     sir::TypeEntry row;
@@ -153,6 +159,7 @@ Type Lowerer::containerRow(bool queue, Type value, std::uint64_t capacity,
     row.value = value;
     row.maxElements = capacity;
     row.fixedRow = fixed;
+    row.elementDefault = preset;
     const sir::TypeId id{static_cast<std::uint32_t>(design_.types.size())};
     design_.types.push_back(std::move(row));
     return queue ? sir::queueType(id) : sir::dynarrayType(id);
@@ -170,7 +177,8 @@ Type Lowerer::unboundedContainerType(Type type, slang::SourceLocation sl) {
     for (std::uint32_t i = 0; i < design_.types.size(); ++i) {
         const auto& candidate = design_.types[i];
         if (candidate.kind == row.kind && candidate.value == row.value &&
-            candidate.maxElements == 0 && candidate.fixedRow == row.fixedRow) {
+            candidate.maxElements == 0 && candidate.fixedRow == row.fixedRow &&
+            sir::sameConstant(design_, candidate.elementDefault, row.elementDefault)) {
             type.detail = sir::TypeId{i};
             return type;
         }
@@ -211,18 +219,67 @@ const ast::UnpackedStructType* structContainer(const ast::Type& type,
 }
 
 // A member's type in the containers around a structure, innermost first
-// (SIR_SPEC.md 4.2, dynamic containers of structures).
-Type Lowerer::wrapLevels(const std::vector<ContainerLevel>& levels, Type member,
+// (SIR_SPEC.md 4.2, dynamic containers of structures). The innermost row
+// holds the member's default, so every element that a member container makes
+// or reads without a value takes it, at every nesting (4.2, 4.3).
+Type Lowerer::wrapLevels(const std::vector<ContainerLevel>& levels, const Leaf& leaf,
                          slang::SourceLocation sl) {
-    Type t = member;
+    std::vector<sir::ArrayDim> dims = leaf.dims;
+    const auto& element = arrayElement(*leaf.type, dims);
+    if (!dims.empty()) unsupported(sl, "container of unpacked structures with array members");
+    Type t = typeOf(element, sl);
+    sir::ConstId preset = memberElementDefault(leaf, t, sl);
     for (auto it = levels.rbegin(); it != levels.rend(); ++it) {
         if (it->kind == ContainerLevel::Kind::Assoc)
-            t = associativeRow(*it->key, t, sl);
+            t = associativeRow(*it->key, t, sl, preset);
         else
             t = containerRow(it->kind == ContainerLevel::Kind::Queue, t,
-                             it->bound == 0 ? 0 : std::uint64_t{it->bound} + 1, std::nullopt);
+                             it->bound == 0 ? 0 : std::uint64_t{it->bound} + 1, std::nullopt,
+                             preset);
+        preset = sir::kNone;
     }
     return t;
+}
+
+// A member's default (7.2.2) as the element default of its container's row
+// (SIR_SPEC.md 4.3): recorded only where it changes what an element holds, for
+// a four-state member, whose own default --init-values replaces while a
+// declared one it does not (CLI.md 2.2), or a value other than the type's
+// own (Table 7-1). A handle's only constant is null, and "" is a string's own.
+sir::ConstId Lowerer::memberElementDefault(const Leaf& leaf, Type member,
+                                           slang::SourceLocation sl) {
+    if (!leaf.initialized) return sir::kNone;
+    if (leaf.value == nullptr)
+        unsupported(sl, "container of unpacked structures with a member default that is not a "
+                        "constant");
+    const slang::ConstantValue& value = *leaf.value;
+    if (sir::isContainer(member))
+        unsupported(sl, "container of unpacked structures with a default of a container member");
+    if (member.kind == sir::TypeKind::String) {
+        if (value.isString() && value.str().empty()) return sir::kNone;
+        unsupported(
+            sl, "container of unpacked structures with a string member default other than \"\"");
+    }
+    if (!sir::isIntegral(member) && member.kind != sir::TypeKind::Real &&
+        member.kind != sir::TypeKind::ShortReal) {
+        if (value.isNullHandle()) return sir::kNone;
+        unsupported(sl, "container of unpacked structures with a member default of this type");
+    }
+    // slang binds an initializer as assigned to its member (10.8), so the
+    // value has the member's kind and folds without an instruction.
+    const bool real = member.kind == sir::TypeKind::Real || member.kind == sir::TypeKind::ShortReal;
+    if (real ? !value.isReal() && !value.isShortReal() : !value.isInteger())
+        unsupported(sl, "container of unpacked structures with a member default that is not a "
+                        "constant");
+    const Val folded = constantFrom(value, member, sl);
+    if (folded.op.kind != Operand::Kind::Const || folded.type != member)
+        unsupported(sl, "container of unpacked structures with a member default that is not a "
+                        "constant");
+    const sir::ConstId id = folded.op.asConst();
+    const auto& words = design_.constant(id).aWords;
+    if (!sir::isFourState(member) && std::ranges::all_of(words, [](auto w) { return w == 0; }))
+        return sir::kNone;
+    return id;
 }
 
 Val Lowerer::snapshotValue(const Val& value, slang::SourceLocation sl) {
@@ -317,10 +374,11 @@ Val Lowerer::containerIndex(const ast::Expression& e, const Val& receiver, Type 
 
 // Unbounded construction buffers preserve the complete operand sequence;
 // language assignments apply the actual destination's bounds afterwards.
-Type Lowerer::sequenceBufferType(Type element) {
+Type Lowerer::sequenceBufferType(Type element, sir::ConstId preset) {
     for (std::uint32_t i = 0; i < design_.types.size(); ++i) {
         const auto& row = design_.types[i];
-        if (row.kind == sir::TypeEntryKind::Queue && row.value == element && row.maxElements == 0)
+        if (row.kind == sir::TypeEntryKind::Queue && row.value == element && row.maxElements == 0 &&
+            sir::sameConstant(design_, row.elementDefault, preset))
             return sir::queueType(sir::TypeId{i});
     }
     const auto id = sir::TypeId{static_cast<std::uint32_t>(design_.types.size())};
@@ -328,6 +386,7 @@ Type Lowerer::sequenceBufferType(Type element) {
     row.kind = sir::TypeEntryKind::Queue;
     row.name = "$container" + std::to_string(id.index());
     row.value = element;
+    row.elementDefault = preset;
     design_.types.push_back(std::move(row));
     return sir::queueType(id);
 }
