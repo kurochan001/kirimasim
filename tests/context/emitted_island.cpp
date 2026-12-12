@@ -234,6 +234,7 @@ int main(int argc, char** argv) try {
     }
     if (emitted.bodies.empty()) return 2;
     if (std::string_view{argv[2]} == "stale") {
+        if (!table->key.design) return 2;
         table->key.design->front() ^= 1;
         return kirimasim::codegen::emitModel(verified, *table, 1000000000, false).bodies.empty()
                    ? 0

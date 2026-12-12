@@ -3,6 +3,7 @@
 
 #include <gtest/gtest.h>
 
+#include "../streamed_text.h"
 #include "kirimasim/analysis/islands.h"
 #include "kirimasim/analysis/tables.h"
 #include "kirimasim/analysis/values.h"
@@ -98,6 +99,7 @@ TEST(AnalysisTables, MissingStaleAndMalformedFactsYieldNoOptimization) {
     EXPECT_EQ(bound->value(temp)->noX, a::NoXProof::Dataflow);
     for (unsigned change = 0; change < 6; ++change) {
         auto stale = key;
+        if (!stale.design) FAIL() << "missing design digest";
         switch (change) {
             case 0: ++stale.sirVersion; break;
             case 1: ++stale.schemaVersion; break;
@@ -110,6 +112,7 @@ TEST(AnalysisTables, MissingStaleAndMalformedFactsYieldNoOptimization) {
         EXPECT_FALSE(a::BoundTables::bind(verified, stale, data));
     }
     auto wrongDesign = key;
+    if (!wrongDesign.design) FAIL() << "missing design digest";
     ++wrongDesign.design->front();
     empty.key = wrongDesign;
     EXPECT_FALSE(a::BoundTables::bind(verified, wrongDesign, empty));
@@ -198,15 +201,13 @@ TEST(AnalysisTables, ShaInPiecesEqualsShaAtOnce) {
 
 TEST(AnalysisTables, Write1GivesPrint1BytesAndTheDesignDigest) {
     auto source = design();
-    ASSERT_TRUE(source.verified);
+    if (!source.verified) FAIL() << "fixture design failed verification";
     const auto& verified = *source.verified;
     const auto text = s::print1(verified);
-    ASSERT_TRUE(text);
-    std::string written;
-    ASSERT_TRUE(s::write1(verified, {&written, [](void* frame, std::string_view bytes) noexcept {
-                                         static_cast<std::string*>(frame)->append(bytes);
-                                     }}));
-    EXPECT_EQ(written, *text);
+    if (!text) FAIL() << "missing text";
+    kirimasim::test::StreamedText written(*text);
+    ASSERT_TRUE(s::write1(verified, written.sink()));
+    EXPECT_TRUE(written.matches());
     EXPECT_EQ(a::designDigest(verified), a::contentDigest(*text));
     EXPECT_FALSE(s::write1(verified, {}));
 }
@@ -224,21 +225,13 @@ TEST(AnalysisTables, Write1InManyPiecesGivesPrint1Bytes) {
         d.slots.push_back(std::move(slot));
     }
     auto verified = s::verifyDesign(std::move(d));
-    ASSERT_TRUE(verified.verified);
+    if (!verified.verified) FAIL() << "fixture design failed verification";
     const auto text = s::print1(*verified.verified);
-    ASSERT_TRUE(text);
-    struct Pieces {
-        std::string bytes;
-        std::size_t count = 0;
-    } pieces;
-    ASSERT_TRUE(
-        s::write1(*verified.verified, {&pieces, [](void* frame, std::string_view bytes) noexcept {
-                                           auto& to = *static_cast<Pieces*>(frame);
-                                           to.bytes.append(bytes);
-                                           ++to.count;
-                                       }}));
-    EXPECT_GT(pieces.count, 1U);
-    EXPECT_EQ(pieces.bytes, *text);
+    if (!text) FAIL() << "missing text";
+    kirimasim::test::StreamedText pieces(*text);
+    ASSERT_TRUE(s::write1(*verified.verified, pieces.sink()));
+    EXPECT_GT(pieces.pieces(), 1U);
+    EXPECT_TRUE(pieces.matches());
     EXPECT_EQ(a::designDigest(*verified.verified), a::contentDigest(*text));
 }
 
@@ -257,7 +250,7 @@ TEST(AnalysisTables, DesignsPastTheFileLimitHaveADigestAndTables) {
         d.slots.push_back(std::move(slot));
     }
     auto verified = s::verifyDesign(std::move(d));
-    ASSERT_TRUE(verified.verified);
+    if (!verified.verified) FAIL() << "fixture design failed verification";
     EXPECT_FALSE(s::print1(*verified.verified));
     std::size_t bytes = 0;
     ASSERT_TRUE(
@@ -266,18 +259,18 @@ TEST(AnalysisTables, DesignsPastTheFileLimitHaveADigestAndTables) {
                                        }}));
     EXPECT_GT(bytes, s::kMaxTextV1Bytes);
     const auto digest = a::designDigest(*verified.verified);
-    ASSERT_TRUE(digest);
+    if (!digest) FAIL() << "missing design digest";
     const auto table = a::analyzeIslands(*verified.verified);
-    ASSERT_TRUE(table);
+    if (!table) FAIL() << "missing table";
     EXPECT_EQ(table->key.design, digest);
 }
 
 TEST(AnalysisTables, VmTablesCarryNoDigestAndKeepTheirMembers) {
     auto source = design();
-    ASSERT_TRUE(source.verified);
+    if (!source.verified) FAIL() << "fixture design failed verification";
     const auto& verified = *source.verified;
     const auto keyed = a::analyzeIslands(verified);
-    ASSERT_TRUE(keyed);
+    if (!keyed) FAIL() << "missing keyed table";
     const auto vm = a::analyzeIslands(verified, nullptr, std::nullopt);
     EXPECT_FALSE(vm.key.design);
     EXPECT_FALSE(keyed->members.empty());
@@ -291,7 +284,7 @@ TEST(AnalysisTables, VmTablesCarryNoDigestAndKeepTheirMembers) {
     // run's digest matches without the design being printed again.
     EXPECT_FALSE(a::matchesIslandAnalysis(verified, vm));
     const auto digest = a::designDigest(verified);
-    ASSERT_TRUE(digest);
+    if (!digest) FAIL() << "missing design digest";
     EXPECT_TRUE(a::matchesIslandAnalysis(verified, *keyed, &*digest));
     auto other = *digest;
     other.front() ^= 1;

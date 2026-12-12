@@ -52,9 +52,7 @@ public:
     /// limits: the reader's limits (print1). The coverage identity and write1
     /// have none; a sink takes the text in pieces instead of one string.
     Writer(const std::vector<std::string>* ordinalSources, bool limits, TextSink sink = {})
-        : ordinalSources_(ordinalSources),
-          limits_(limits),
-          sink_(sink),
+        : ordinalSources_(ordinalSources), limits_(limits), sink_(sink),
           textLimit_(limits ? kMaxTextV1Bytes : text_.max_size()) {}
     std::optional<std::string> print(const Design& design) {
         if (!write(design)) return std::nullopt;

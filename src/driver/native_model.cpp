@@ -313,9 +313,9 @@ void IslandModules::emit(const sir::VerifiedDesign& design, const analysis::Tabl
     known_ = codegen::emitKnownModel(design, table, maxSteps, bounds, options.check, &digest);
 }
 std::string IslandModules::prepare(const sir::VerifiedDesign& design,
-                                   const analysis::TableData& table,
-                                   const analysis::Digest& digest, const NativeOptions& options,
-                                   std::uint64_t maxSteps, bool bounds, bool vpi) {
+                                   const analysis::TableData& table, const analysis::Digest& digest,
+                                   const NativeOptions& options, std::uint64_t maxSteps,
+                                   bool bounds, bool vpi) {
     emit(design, table, digest, options, maxSteps, bounds, vpi);
     if (generated_.bodies.empty()) return {};
     const auto load = [&](const auto& model, std::string_view mode) {

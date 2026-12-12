@@ -323,7 +323,7 @@ int libCreate(const front::CompileResult& compiled, const LibCreateOptions& opti
     binding.waveScopes = options.waveScopes;
     binding.waveGlitches = options.waveGlitches;
     IslandModules modules;
-    if (table) {
+    if (table && digest) {
         binding.islands = islandMembers(saved.verified->design(), *table, iterations);
         if (options.native) {
             modules.emit(*saved.verified, *table, *digest,

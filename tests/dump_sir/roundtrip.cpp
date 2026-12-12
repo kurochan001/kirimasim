@@ -5,9 +5,9 @@
 #include <iostream>
 #include <span>
 #include <string>
-#include <string_view>
 #include <vector>
 
+#include "../streamed_text.h"
 #include "kirimasim/front/front.h"
 #include "kirimasim/sir/text.h"
 #include "kirimasim/sir/text_v1.h"
@@ -29,12 +29,8 @@ int main(int argc, char** argv) try {
     }
     // The streamed text that the design digest hashes (CODEGEN_SPEC, P7 W3)
     // has the same bytes as the printed text.
-    std::string streamed;
-    if (!write1(*original.verified, {&streamed,
-                                     [](void* frame, std::string_view bytes) noexcept {
-                                         static_cast<std::string*>(frame)->append(bytes);
-                                     }}) ||
-        streamed != *text) {
+    kirimasim::test::StreamedText streamed(*text);
+    if (!write1(*original.verified, streamed.sink()) || !streamed.matches()) {
         std::cerr << "streamed format 1 differs from the printed text\n";
         return 1;
     }
