@@ -1,0 +1,1480 @@
+{
+ "tool": "tools/uvm_workload_timing.py",
+ "date": "2026-12-12T17:41:46+0900",
+ "manifest": {
+  "name": "spi_avip",
+  "note": "P7's UVM workload of PERFORMANCE 2 (decided 2026-12-08). The outcomes are those of docs/notes/p7-uvm-baseline.md; the scoreboard's lines keep the workload's own spelling. SpiBaseTest's UVM_ERROR is the scoreboard seeing no transfer.",
+  "workload": {
+   "repository": "https://github.com/mbits-mirafra/spi_avip",
+   "commit": "04d4c3ad7f890de7caa2807a62f9a3671af12775",
+   "licence": "MIT"
+  },
+  "uvm": {
+   "repository": "https://github.com/accellera-official/uvm-core",
+   "tag": "2020.3.1",
+   "commit": "78c06547a2a0a29b3dc9dcafae62b75b2ff61544",
+   "licence": "Apache-2.0",
+   "defines": [
+    "UVM_NO_DPI"
+   ]
+  },
+  "run_directory": "sim/synopsysSim",
+  "sources": [
+   "-f",
+   "../SpiCompile.f"
+  ],
+  "elaboration_options": [
+   "--compat=vcs",
+   "--timescale=1ns/1ps"
+  ],
+  "run_options": [
+   "--seed=0"
+  ],
+  "base_test": "SpiBaseTest",
+  "tests": {
+   "SpiBaseTest": {
+    "exit_code": 0,
+    "end": "100 ns",
+    "report": {
+     "UVM_WARNING": 2,
+     "UVM_ERROR": 1,
+     "UVM_FATAL": 0
+    },
+    "transfers": 0,
+    "lines": [
+     {
+      "contains": "Total no. of byte wise mosi comparisions passed:0",
+      "count": 1
+     },
+     {
+      "contains": "Total no. of byte wise miso comparisions passed:0",
+      "count": 1
+     },
+     {
+      "contains": "No. of byte wise mosi comparision failed:0",
+      "count": 1
+     },
+     {
+      "contains": "No. of byte wise miso comparision failed:0",
+      "count": 1
+     }
+    ]
+   },
+   "SpiSimpleFd8BitsTest": {
+    "exit_code": 0,
+    "end": "2210 ns",
+    "report": {
+     "UVM_WARNING": 3,
+     "UVM_ERROR": 0,
+     "UVM_FATAL": 0
+    },
+    "transfers": 5,
+    "lines": [
+     {
+      "contains": "Total no. of byte wise mosi comparisions passed:5",
+      "count": 1
+     },
+     {
+      "contains": "Total no. of byte wise miso comparisions passed:5",
+      "count": 1
+     },
+     {
+      "contains": "No. of byte wise mosi comparision failed:0",
+      "count": 1
+     },
+     {
+      "contains": "No. of byte wise miso comparision failed:0",
+      "count": 1
+     },
+     {
+      "contains": "all mosi comparisions are succesful",
+      "count": 1
+     },
+     {
+      "contains": "all miso comparisions are succesful",
+      "count": 1
+     }
+    ]
+   },
+   "SpiSimpleFd16BitsTest": {
+    "exit_code": 0,
+    "end": "3810 ns",
+    "report": {
+     "UVM_WARNING": 3,
+     "UVM_ERROR": 0,
+     "UVM_FATAL": 0
+    },
+    "transfers": 5,
+    "lines": [
+     {
+      "contains": "Total no. of byte wise mosi comparisions passed:10",
+      "count": 1
+     },
+     {
+      "contains": "Total no. of byte wise miso comparisions passed:10",
+      "count": 1
+     },
+     {
+      "contains": "No. of byte wise mosi comparision failed:0",
+      "count": 1
+     },
+     {
+      "contains": "No. of byte wise miso comparision failed:0",
+      "count": 1
+     },
+     {
+      "contains": "all mosi comparisions are succesful",
+      "count": 1
+     },
+     {
+      "contains": "all miso comparisions are succesful",
+      "count": 1
+     }
+    ]
+   },
+   "SpiSimpleFd32BitsTest": {
+    "exit_code": 0,
+    "end": "7010 ns",
+    "report": {
+     "UVM_WARNING": 3,
+     "UVM_ERROR": 0,
+     "UVM_FATAL": 0
+    },
+    "transfers": 5,
+    "lines": [
+     {
+      "contains": "Total no. of byte wise mosi comparisions passed:20",
+      "count": 1
+     },
+     {
+      "contains": "Total no. of byte wise miso comparisions passed:20",
+      "count": 1
+     },
+     {
+      "contains": "No. of byte wise mosi comparision failed:0",
+      "count": 1
+     },
+     {
+      "contains": "No. of byte wise miso comparision failed:0",
+      "count": 1
+     },
+     {
+      "contains": "all mosi comparisions are succesful",
+      "count": 1
+     },
+     {
+      "contains": "all miso comparisions are succesful",
+      "count": 1
+     }
+    ]
+   },
+   "SpiSimpleFd64BitsTest": {
+    "exit_code": 0,
+    "end": "13410 ns",
+    "report": {
+     "UVM_WARNING": 3,
+     "UVM_ERROR": 0,
+     "UVM_FATAL": 0
+    },
+    "transfers": 5,
+    "lines": [
+     {
+      "contains": "Total no. of byte wise mosi comparisions passed:40",
+      "count": 1
+     },
+     {
+      "contains": "Total no. of byte wise miso comparisions passed:40",
+      "count": 1
+     },
+     {
+      "contains": "No. of byte wise mosi comparision failed:0",
+      "count": 1
+     },
+     {
+      "contains": "No. of byte wise miso comparision failed:0",
+      "count": 1
+     },
+     {
+      "contains": "all mosi comparisions are succesful",
+      "count": 1
+     },
+     {
+      "contains": "all miso comparisions are succesful",
+      "count": 1
+     }
+    ]
+   }
+  }
+ },
+ "manifest_sha256": "5727c5285e70f055663bb7368021163ea2422ec5544d8104c9f7a4cfa40de894",
+ "machine": {
+  "os": "Linux-6.18.44-fc-v1607-x86_64-with-glibc2.39",
+  "cores": 2,
+  "load_average": [
+   0.49,
+   0.35,
+   0.15
+  ],
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "memory_gib": 8,
+  "distribution": "Ubuntu 24.04.5 LTS"
+ },
+ "builds": {
+  "A": {
+   "version": "kirimasim 0.6.1 (commit c44065a9aaf4), built with GNU 13.3.0",
+   "sha256": "fad32362c6d5a23f770614faa71d011b214814fa5c2c8964e8055a2486939621"
+  },
+  "B": {
+   "version": "kirimasim 0.6.1 (commit c44065a9aaf4), built with GNU 13.3.0",
+   "sha256": "79cff4bab733c65d9e62b63f449461367a70c2afd4466974e1c7d9ae0b764ae9"
+  }
+ },
+ "tests": [
+  "SpiBaseTest",
+  "SpiSimpleFd8BitsTest"
+ ],
+ "runs": 5,
+ "load_limit": 1.0,
+ "exploratory": false,
+ "commands": {
+  "A:parse": [
+   "<kirimasim A>",
+   "parse",
+   "--compat=vcs",
+   "--timescale=1ns/1ps",
+   "+incdir+<uvm>/src",
+   "-DUVM_NO_DPI",
+   "<uvm>/src/uvm_pkg.sv",
+   "-f",
+   "../SpiCompile.f"
+  ],
+  "B:parse": [
+   "<kirimasim B>",
+   "parse",
+   "--compat=vcs",
+   "--timescale=1ns/1ps",
+   "+incdir+<uvm>/src",
+   "-DUVM_NO_DPI",
+   "<uvm>/src/uvm_pkg.sv",
+   "-f",
+   "../SpiCompile.f"
+  ],
+  "B:lower": [
+   "<kirimasim B>",
+   "--compat=vcs",
+   "--timescale=1ns/1ps",
+   "+incdir+<uvm>/src",
+   "-DUVM_NO_DPI",
+   "<uvm>/src/uvm_pkg.sv",
+   "-f",
+   "../SpiCompile.f",
+   "--dump-sir=0"
+  ],
+  "A:lower": [
+   "<kirimasim A>",
+   "--compat=vcs",
+   "--timescale=1ns/1ps",
+   "+incdir+<uvm>/src",
+   "-DUVM_NO_DPI",
+   "<uvm>/src/uvm_pkg.sv",
+   "-f",
+   "../SpiCompile.f",
+   "--dump-sir=0"
+  ],
+  "A:source/SpiBaseTest": [
+   "<kirimasim A>",
+   "--compat=vcs",
+   "--timescale=1ns/1ps",
+   "+incdir+<uvm>/src",
+   "-DUVM_NO_DPI",
+   "<uvm>/src/uvm_pkg.sv",
+   "-f",
+   "../SpiCompile.f",
+   "--seed=0",
+   "+UVM_TESTNAME=SpiBaseTest",
+   "--result=<tmp>/A/result.json"
+  ],
+  "B:source/SpiBaseTest": [
+   "<kirimasim B>",
+   "--compat=vcs",
+   "--timescale=1ns/1ps",
+   "+incdir+<uvm>/src",
+   "-DUVM_NO_DPI",
+   "<uvm>/src/uvm_pkg.sv",
+   "-f",
+   "../SpiCompile.f",
+   "--seed=0",
+   "+UVM_TESTNAME=SpiBaseTest",
+   "--result=<tmp>/B/result.json"
+  ],
+  "B:source/SpiSimpleFd8BitsTest": [
+   "<kirimasim B>",
+   "--compat=vcs",
+   "--timescale=1ns/1ps",
+   "+incdir+<uvm>/src",
+   "-DUVM_NO_DPI",
+   "<uvm>/src/uvm_pkg.sv",
+   "-f",
+   "../SpiCompile.f",
+   "--seed=0",
+   "+UVM_TESTNAME=SpiSimpleFd8BitsTest",
+   "--result=<tmp>/B/result.json"
+  ],
+  "A:source/SpiSimpleFd8BitsTest": [
+   "<kirimasim A>",
+   "--compat=vcs",
+   "--timescale=1ns/1ps",
+   "+incdir+<uvm>/src",
+   "-DUVM_NO_DPI",
+   "<uvm>/src/uvm_pkg.sv",
+   "-f",
+   "../SpiCompile.f",
+   "--seed=0",
+   "+UVM_TESTNAME=SpiSimpleFd8BitsTest",
+   "--result=<tmp>/A/result.json"
+  ],
+  "A:save": [
+   "<kirimasim A>",
+   "--compat=vcs",
+   "--timescale=1ns/1ps",
+   "+incdir+<uvm>/src",
+   "-DUVM_NO_DPI",
+   "<uvm>/src/uvm_pkg.sv",
+   "-f",
+   "../SpiCompile.f",
+   "--dump-sir=1"
+  ],
+  "B:save": [
+   "<kirimasim B>",
+   "--compat=vcs",
+   "--timescale=1ns/1ps",
+   "+incdir+<uvm>/src",
+   "-DUVM_NO_DPI",
+   "<uvm>/src/uvm_pkg.sv",
+   "-f",
+   "../SpiCompile.f",
+   "--dump-sir=1"
+  ]
+ },
+ "save_refused": {
+  "A": "kirimasim: error: design cannot be represented in SIR format 1",
+  "B": "kirimasim: error: design cannot be represented in SIR format 1"
+ },
+ "failures": [],
+ "stdout_sha256": {
+  "A:source/SpiBaseTest": [
+   "d2dd4498d03e3ea8dd6e84df92e5e476b9d236a3b32e403593e797d527f299b7"
+  ],
+  "B:source/SpiBaseTest": [
+   "d2dd4498d03e3ea8dd6e84df92e5e476b9d236a3b32e403593e797d527f299b7"
+  ],
+  "B:source/SpiSimpleFd8BitsTest": [
+   "08e6e0b0eece26dfde0c2f0c7f0f77534d6dfc44e78d90096df322d55a8f83c3"
+  ],
+  "A:source/SpiSimpleFd8BitsTest": [
+   "08e6e0b0eece26dfde0c2f0c7f0f77534d6dfc44e78d90096df322d55a8f83c3"
+  ]
+ },
+ "medians": {
+  "A:parse": {
+   "runs": 5,
+   "median_s": 0.4481,
+   "min_s": 0.4113,
+   "max_s": 0.5156,
+   "median_cpu_s": 0.4455,
+   "median_peak_mib": 184.2
+  },
+  "B:parse": {
+   "runs": 5,
+   "median_s": 0.4445,
+   "min_s": 0.4207,
+   "max_s": 0.5567,
+   "median_cpu_s": 0.4365,
+   "median_peak_mib": 184.5
+  },
+  "B:lower": {
+   "runs": 5,
+   "median_s": 1.5964,
+   "min_s": 1.5199,
+   "max_s": 1.6289,
+   "median_cpu_s": 1.5768,
+   "median_peak_mib": 340.5
+  },
+  "A:lower": {
+   "runs": 5,
+   "median_s": 1.9883,
+   "min_s": 1.8739,
+   "max_s": 2.0901,
+   "median_cpu_s": 1.9606,
+   "median_peak_mib": 332.5
+  },
+  "A:source/SpiBaseTest": {
+   "runs": 5,
+   "median_s": 2.3772,
+   "min_s": 2.1529,
+   "max_s": 2.6859,
+   "median_cpu_s": 2.3547,
+   "median_peak_mib": 333.4
+  },
+  "B:source/SpiBaseTest": {
+   "runs": 5,
+   "median_s": 1.9039,
+   "min_s": 1.7979,
+   "max_s": 2.5256,
+   "median_cpu_s": 1.9028,
+   "median_peak_mib": 341.1
+  },
+  "B:source/SpiSimpleFd8BitsTest": {
+   "runs": 5,
+   "median_s": 2.035,
+   "min_s": 1.9879,
+   "max_s": 2.4455,
+   "median_cpu_s": 2.0043,
+   "median_peak_mib": 340.8
+  },
+  "A:source/SpiSimpleFd8BitsTest": {
+   "runs": 5,
+   "median_s": 2.3246,
+   "min_s": 2.2635,
+   "max_s": 2.4768,
+   "median_cpu_s": 2.3096,
+   "median_peak_mib": 334.6
+  }
+ },
+ "per_transfer": {
+  "A": {
+   "basis": "source",
+   "base_test": "SpiBaseTest",
+   "tests": {
+    "SpiSimpleFd8BitsTest": {
+     "transfers": 5,
+     "ms": -10.52
+    }
+   }
+  },
+  "B": {
+   "basis": "source",
+   "base_test": "SpiBaseTest",
+   "tests": {
+    "SpiSimpleFd8BitsTest": {
+     "transfers": 5,
+     "ms": 26.22
+    }
+   }
+  }
+ },
+ "ratios": {
+  "parse": 0.992,
+  "lower": 0.8029,
+  "source/SpiBaseTest": 0.8009,
+  "source/SpiSimpleFd8BitsTest": 0.8754
+ },
+ "stats": {
+  "A:SpiBaseTest": {
+   "sir.slots": 2039,
+   "sir.processes": 120,
+   "sir.subroutines": 10215,
+   "sir.blocks": 41761,
+   "sir.instrs": 175077,
+   "sched.time_slots": 11,
+   "sched.time_advances": 10,
+   "sched.active_loops": 218,
+   "sched.reactive_loops": 0,
+   "sched.events.preponed": 0,
+   "sched.events.pre_active": 0,
+   "sched.events.active": 1680,
+   "sched.events.inactive": 172,
+   "sched.events.pre_nba": 0,
+   "sched.events.nba": 41,
+   "sched.events.post_nba": 0,
+   "sched.events.pre_observed": 0,
+   "sched.events.observed": 60,
+   "sched.events.post_observed": 0,
+   "sched.events.reactive": 0,
+   "sched.events.re_inactive": 0,
+   "sched.events.pre_re_nba": 0,
+   "sched.events.re_nba": 0,
+   "sched.events.post_re_nba": 0,
+   "sched.events.pre_postponed": 0,
+   "sched.events.postponed": 0,
+   "proc.wakeups": 1852,
+   "proc.created": 1492,
+   "proc.finished": 1463,
+   "proc.kept_peak": 147,
+   "slot.writes": 476683,
+   "slot.changes": 398817,
+   "nba.scheduled": 41,
+   "nba.slot_peak": 2,
+   "wait.subscriptions": 125,
+   "wait.monitor_evals": 155,
+   "sim.end_time": 100000,
+   "sim.end_reason": "finish",
+   "island.count": 12,
+   "island.members": 42,
+   "island.evals4": 59,
+   "island.evals2": 0,
+   "island.member_evals": 63,
+   "vm.instrs": 6816141,
+   "assertion.attempts": 60,
+   "assertion.successes": 0,
+   "assertion.vacuous": 36,
+   "assertion.failures": 0,
+   "assertion.disabled": 24,
+   "assertion.pending": 0,
+   "assertion.residuals_peak": 0
+  },
+  "B:SpiBaseTest": {
+   "sir.slots": 2039,
+   "sir.processes": 120,
+   "sir.subroutines": 10215,
+   "sir.blocks": 41761,
+   "sir.instrs": 175077,
+   "sched.time_slots": 11,
+   "sched.time_advances": 10,
+   "sched.active_loops": 218,
+   "sched.reactive_loops": 0,
+   "sched.events.preponed": 0,
+   "sched.events.pre_active": 0,
+   "sched.events.active": 1680,
+   "sched.events.inactive": 172,
+   "sched.events.pre_nba": 0,
+   "sched.events.nba": 41,
+   "sched.events.post_nba": 0,
+   "sched.events.pre_observed": 0,
+   "sched.events.observed": 60,
+   "sched.events.post_observed": 0,
+   "sched.events.reactive": 0,
+   "sched.events.re_inactive": 0,
+   "sched.events.pre_re_nba": 0,
+   "sched.events.re_nba": 0,
+   "sched.events.post_re_nba": 0,
+   "sched.events.pre_postponed": 0,
+   "sched.events.postponed": 0,
+   "proc.wakeups": 1852,
+   "proc.created": 1492,
+   "proc.finished": 1463,
+   "proc.kept_peak": 147,
+   "slot.writes": 476683,
+   "slot.changes": 398817,
+   "nba.scheduled": 41,
+   "nba.slot_peak": 2,
+   "wait.subscriptions": 125,
+   "wait.monitor_evals": 155,
+   "sim.end_time": 100000,
+   "sim.end_reason": "finish",
+   "island.count": 12,
+   "island.members": 42,
+   "island.evals4": 59,
+   "island.evals2": 0,
+   "island.member_evals": 63,
+   "vm.instrs": 6816141,
+   "assertion.attempts": 60,
+   "assertion.successes": 0,
+   "assertion.vacuous": 36,
+   "assertion.failures": 0,
+   "assertion.disabled": 24,
+   "assertion.pending": 0,
+   "assertion.residuals_peak": 0
+  },
+  "A:SpiSimpleFd8BitsTest": {
+   "sir.slots": 2039,
+   "sir.processes": 120,
+   "sir.subroutines": 10215,
+   "sir.blocks": 41761,
+   "sir.instrs": 175077,
+   "sched.time_slots": 222,
+   "sched.time_advances": 221,
+   "sched.active_loops": 756,
+   "sched.reactive_loops": 0,
+   "sched.events.preponed": 0,
+   "sched.events.pre_active": 0,
+   "sched.events.active": 2805,
+   "sched.events.inactive": 263,
+   "sched.events.pre_nba": 0,
+   "sched.events.nba": 227,
+   "sched.events.post_nba": 0,
+   "sched.events.pre_observed": 0,
+   "sched.events.observed": 1320,
+   "sched.events.post_observed": 0,
+   "sched.events.reactive": 0,
+   "sched.events.re_inactive": 0,
+   "sched.events.pre_re_nba": 0,
+   "sched.events.re_nba": 0,
+   "sched.events.post_re_nba": 0,
+   "sched.events.pre_postponed": 0,
+   "sched.events.postponed": 0,
+   "proc.wakeups": 3068,
+   "proc.created": 1527,
+   "proc.finished": 1498,
+   "proc.kept_peak": 154,
+   "slot.writes": 500451,
+   "slot.changes": 414394,
+   "nba.scheduled": 227,
+   "nba.slot_peak": 3,
+   "wait.subscriptions": 1284,
+   "wait.monitor_evals": 239,
+   "sim.end_time": 2210000,
+   "sim.end_reason": "finish",
+   "island.count": 12,
+   "island.members": 42,
+   "island.evals4": 444,
+   "island.evals2": 0,
+   "island.member_evals": 786,
+   "vm.instrs": 7293810,
+   "assertion.attempts": 1320,
+   "assertion.successes": 452,
+   "assertion.vacuous": 840,
+   "assertion.failures": 0,
+   "assertion.disabled": 24,
+   "assertion.pending": 4,
+   "assertion.residuals_peak": 1
+  },
+  "B:SpiSimpleFd8BitsTest": {
+   "sir.slots": 2039,
+   "sir.processes": 120,
+   "sir.subroutines": 10215,
+   "sir.blocks": 41761,
+   "sir.instrs": 175077,
+   "sched.time_slots": 222,
+   "sched.time_advances": 221,
+   "sched.active_loops": 756,
+   "sched.reactive_loops": 0,
+   "sched.events.preponed": 0,
+   "sched.events.pre_active": 0,
+   "sched.events.active": 2805,
+   "sched.events.inactive": 263,
+   "sched.events.pre_nba": 0,
+   "sched.events.nba": 227,
+   "sched.events.post_nba": 0,
+   "sched.events.pre_observed": 0,
+   "sched.events.observed": 1320,
+   "sched.events.post_observed": 0,
+   "sched.events.reactive": 0,
+   "sched.events.re_inactive": 0,
+   "sched.events.pre_re_nba": 0,
+   "sched.events.re_nba": 0,
+   "sched.events.post_re_nba": 0,
+   "sched.events.pre_postponed": 0,
+   "sched.events.postponed": 0,
+   "proc.wakeups": 3068,
+   "proc.created": 1527,
+   "proc.finished": 1498,
+   "proc.kept_peak": 154,
+   "slot.writes": 500451,
+   "slot.changes": 414394,
+   "nba.scheduled": 227,
+   "nba.slot_peak": 3,
+   "wait.subscriptions": 1284,
+   "wait.monitor_evals": 239,
+   "sim.end_time": 2210000,
+   "sim.end_reason": "finish",
+   "island.count": 12,
+   "island.members": 42,
+   "island.evals4": 444,
+   "island.evals2": 0,
+   "island.member_evals": 786,
+   "vm.instrs": 7293810,
+   "assertion.attempts": 1320,
+   "assertion.successes": 452,
+   "assertion.vacuous": 840,
+   "assertion.failures": 0,
+   "assertion.disabled": 24,
+   "assertion.pending": 4,
+   "assertion.residuals_peak": 1
+  }
+ },
+ "samples": [
+  {
+   "build": "A",
+   "condition": "parse",
+   "test": null,
+   "iteration": 0,
+   "s": 0.4385,
+   "cpu_s": 0.4368,
+   "peak_mib": 185.7,
+   "exit_code": 0,
+   "load_before": 0.49,
+   "load_after": 0.49,
+   "warmup": true
+  },
+  {
+   "build": "B",
+   "condition": "parse",
+   "test": null,
+   "iteration": 0,
+   "s": 0.4444,
+   "cpu_s": 0.4376,
+   "peak_mib": 185.9,
+   "exit_code": 0,
+   "load_before": 0.49,
+   "load_after": 0.49,
+   "warmup": true
+  },
+  {
+   "build": "A",
+   "condition": "lower",
+   "test": null,
+   "iteration": 0,
+   "s": 1.9571,
+   "cpu_s": 1.9325,
+   "peak_mib": 332.6,
+   "exit_code": 0,
+   "load_before": 0.49,
+   "load_after": 0.49,
+   "warmup": true
+  },
+  {
+   "build": "B",
+   "condition": "lower",
+   "test": null,
+   "iteration": 0,
+   "s": 1.5452,
+   "cpu_s": 1.54,
+   "peak_mib": 341.9,
+   "exit_code": 0,
+   "load_before": 0.49,
+   "load_after": 0.54,
+   "warmup": true
+  },
+  {
+   "build": "A",
+   "condition": "source",
+   "test": "SpiBaseTest",
+   "iteration": 0,
+   "s": 2.3649,
+   "cpu_s": 2.3514,
+   "peak_mib": 334.8,
+   "exit_code": 0,
+   "load_before": 0.54,
+   "load_after": 0.54,
+   "warmup": true
+  },
+  {
+   "build": "B",
+   "condition": "source",
+   "test": "SpiBaseTest",
+   "iteration": 0,
+   "s": 2.0523,
+   "cpu_s": 2.0347,
+   "peak_mib": 339.5,
+   "exit_code": 0,
+   "load_before": 0.54,
+   "load_after": 0.54,
+   "warmup": true
+  },
+  {
+   "build": "A",
+   "condition": "source",
+   "test": "SpiSimpleFd8BitsTest",
+   "iteration": 0,
+   "s": 2.6701,
+   "cpu_s": 2.6456,
+   "peak_mib": 334.7,
+   "exit_code": 0,
+   "load_before": 0.54,
+   "load_after": 0.57,
+   "warmup": true
+  },
+  {
+   "build": "B",
+   "condition": "source",
+   "test": "SpiSimpleFd8BitsTest",
+   "iteration": 0,
+   "s": 2.0617,
+   "cpu_s": 2.0495,
+   "peak_mib": 340.9,
+   "exit_code": 0,
+   "load_before": 0.57,
+   "load_after": 0.57,
+   "warmup": true
+  },
+  {
+   "build": "A",
+   "condition": "save",
+   "test": null,
+   "iteration": 0,
+   "s": 1.9906,
+   "cpu_s": 1.9815,
+   "peak_mib": 490.5,
+   "exit_code": 2,
+   "load_before": 0.57,
+   "load_after": 0.61,
+   "refused": true,
+   "warmup": true
+  },
+  {
+   "build": "B",
+   "condition": "save",
+   "test": null,
+   "iteration": 0,
+   "s": 1.7014,
+   "cpu_s": 1.6878,
+   "peak_mib": 498.3,
+   "exit_code": 2,
+   "load_before": 0.61,
+   "load_after": 0.61,
+   "refused": true,
+   "warmup": true
+  },
+  {
+   "build": "A",
+   "condition": "parse",
+   "test": null,
+   "iteration": 1,
+   "s": 0.5156,
+   "cpu_s": 0.509,
+   "peak_mib": 184.2,
+   "exit_code": 0,
+   "load_before": 0.61,
+   "load_after": 0.61,
+   "warmup": false
+  },
+  {
+   "build": "B",
+   "condition": "parse",
+   "test": null,
+   "iteration": 1,
+   "s": 0.5121,
+   "cpu_s": 0.5076,
+   "peak_mib": 184.5,
+   "exit_code": 0,
+   "load_before": 0.61,
+   "load_after": 0.61,
+   "warmup": false
+  },
+  {
+   "build": "B",
+   "condition": "lower",
+   "test": null,
+   "iteration": 1,
+   "s": 1.5678,
+   "cpu_s": 1.5595,
+   "peak_mib": 341.6,
+   "exit_code": 0,
+   "load_before": 0.61,
+   "load_after": 0.64,
+   "warmup": false
+  },
+  {
+   "build": "A",
+   "condition": "lower",
+   "test": null,
+   "iteration": 1,
+   "s": 2.0035,
+   "cpu_s": 1.9808,
+   "peak_mib": 333.5,
+   "exit_code": 0,
+   "load_before": 0.64,
+   "load_after": 0.64,
+   "warmup": false
+  },
+  {
+   "build": "A",
+   "condition": "source",
+   "test": "SpiBaseTest",
+   "iteration": 1,
+   "s": 2.3703,
+   "cpu_s": 2.3547,
+   "peak_mib": 333.4,
+   "exit_code": 0,
+   "load_before": 0.64,
+   "load_after": 0.64,
+   "warmup": false
+  },
+  {
+   "build": "B",
+   "condition": "source",
+   "test": "SpiBaseTest",
+   "iteration": 1,
+   "s": 1.8689,
+   "cpu_s": 1.8633,
+   "peak_mib": 340.8,
+   "exit_code": 0,
+   "load_before": 0.64,
+   "load_after": 0.67,
+   "warmup": false
+  },
+  {
+   "build": "B",
+   "condition": "source",
+   "test": "SpiSimpleFd8BitsTest",
+   "iteration": 1,
+   "s": 1.9879,
+   "cpu_s": 1.9781,
+   "peak_mib": 340.7,
+   "exit_code": 0,
+   "load_before": 0.67,
+   "load_after": 0.67,
+   "warmup": false
+  },
+  {
+   "build": "A",
+   "condition": "source",
+   "test": "SpiSimpleFd8BitsTest",
+   "iteration": 1,
+   "s": 2.4718,
+   "cpu_s": 2.4341,
+   "peak_mib": 334.9,
+   "exit_code": 0,
+   "load_before": 0.67,
+   "load_after": 0.7,
+   "warmup": false
+  },
+  {
+   "build": "A",
+   "condition": "save",
+   "test": null,
+   "iteration": 1,
+   "s": 2.0836,
+   "cpu_s": 2.0715,
+   "peak_mib": 490.2,
+   "exit_code": 2,
+   "load_before": 0.7,
+   "load_after": 0.7,
+   "refused": true,
+   "warmup": false
+  },
+  {
+   "build": "B",
+   "condition": "save",
+   "test": null,
+   "iteration": 1,
+   "s": 1.6399,
+   "cpu_s": 1.6254,
+   "peak_mib": 496.4,
+   "exit_code": 2,
+   "load_before": 0.7,
+   "load_after": 0.7,
+   "refused": true,
+   "warmup": false
+  },
+  {
+   "build": "B",
+   "condition": "save",
+   "test": null,
+   "iteration": 2,
+   "s": 1.7559,
+   "cpu_s": 1.7342,
+   "peak_mib": 496.4,
+   "exit_code": 2,
+   "load_before": 0.7,
+   "load_after": 0.72,
+   "refused": true,
+   "warmup": false
+  },
+  {
+   "build": "A",
+   "condition": "save",
+   "test": null,
+   "iteration": 2,
+   "s": 2.1097,
+   "cpu_s": 2.0968,
+   "peak_mib": 490.4,
+   "exit_code": 2,
+   "load_before": 0.72,
+   "load_after": 0.72,
+   "refused": true,
+   "warmup": false
+  },
+  {
+   "build": "A",
+   "condition": "source",
+   "test": "SpiSimpleFd8BitsTest",
+   "iteration": 2,
+   "s": 2.4768,
+   "cpu_s": 2.4552,
+   "peak_mib": 334.9,
+   "exit_code": 0,
+   "load_before": 0.72,
+   "load_after": 0.74,
+   "warmup": false
+  },
+  {
+   "build": "B",
+   "condition": "source",
+   "test": "SpiSimpleFd8BitsTest",
+   "iteration": 2,
+   "s": 2.0584,
+   "cpu_s": 2.0527,
+   "peak_mib": 342.7,
+   "exit_code": 0,
+   "load_before": 0.74,
+   "load_after": 0.74,
+   "warmup": false
+  },
+  {
+   "build": "B",
+   "condition": "source",
+   "test": "SpiBaseTest",
+   "iteration": 2,
+   "s": 1.9039,
+   "cpu_s": 1.9028,
+   "peak_mib": 342.8,
+   "exit_code": 0,
+   "load_before": 0.74,
+   "load_after": 0.76,
+   "warmup": false
+  },
+  {
+   "build": "A",
+   "condition": "source",
+   "test": "SpiBaseTest",
+   "iteration": 2,
+   "s": 2.6859,
+   "cpu_s": 2.6633,
+   "peak_mib": 334.7,
+   "exit_code": 0,
+   "load_before": 0.76,
+   "load_after": 0.76,
+   "warmup": false
+  },
+  {
+   "build": "A",
+   "condition": "lower",
+   "test": null,
+   "iteration": 2,
+   "s": 2.0901,
+   "cpu_s": 2.0782,
+   "peak_mib": 333.7,
+   "exit_code": 0,
+   "load_before": 0.76,
+   "load_after": 0.76,
+   "warmup": false
+  },
+  {
+   "build": "B",
+   "condition": "lower",
+   "test": null,
+   "iteration": 2,
+   "s": 1.6289,
+   "cpu_s": 1.623,
+   "peak_mib": 340.5,
+   "exit_code": 0,
+   "load_before": 0.76,
+   "load_after": 0.78,
+   "warmup": false
+  },
+  {
+   "build": "B",
+   "condition": "parse",
+   "test": null,
+   "iteration": 2,
+   "s": 0.5567,
+   "cpu_s": 0.5511,
+   "peak_mib": 185.7,
+   "exit_code": 0,
+   "load_before": 0.78,
+   "load_after": 0.78,
+   "warmup": false
+  },
+  {
+   "build": "A",
+   "condition": "parse",
+   "test": null,
+   "iteration": 2,
+   "s": 0.4481,
+   "cpu_s": 0.4455,
+   "peak_mib": 185.9,
+   "exit_code": 0,
+   "load_before": 0.78,
+   "load_after": 0.78,
+   "warmup": false
+  },
+  {
+   "build": "A",
+   "condition": "parse",
+   "test": null,
+   "iteration": 3,
+   "s": 0.5052,
+   "cpu_s": 0.5046,
+   "peak_mib": 185.6,
+   "exit_code": 0,
+   "load_before": 0.78,
+   "load_after": 0.78,
+   "warmup": false
+  },
+  {
+   "build": "B",
+   "condition": "parse",
+   "test": null,
+   "iteration": 3,
+   "s": 0.4221,
+   "cpu_s": 0.4211,
+   "peak_mib": 185.9,
+   "exit_code": 0,
+   "load_before": 0.78,
+   "load_after": 0.78,
+   "warmup": false
+  },
+  {
+   "build": "B",
+   "condition": "lower",
+   "test": null,
+   "iteration": 3,
+   "s": 1.6126,
+   "cpu_s": 1.5905,
+   "peak_mib": 341.8,
+   "exit_code": 0,
+   "load_before": 0.78,
+   "load_after": 0.8,
+   "warmup": false
+  },
+  {
+   "build": "A",
+   "condition": "lower",
+   "test": null,
+   "iteration": 3,
+   "s": 1.8739,
+   "cpu_s": 1.8671,
+   "peak_mib": 332.5,
+   "exit_code": 0,
+   "load_before": 0.8,
+   "load_after": 0.8,
+   "warmup": false
+  },
+  {
+   "build": "A",
+   "condition": "source",
+   "test": "SpiBaseTest",
+   "iteration": 3,
+   "s": 2.4948,
+   "cpu_s": 2.4696,
+   "peak_mib": 334.8,
+   "exit_code": 0,
+   "load_before": 0.8,
+   "load_after": 0.8,
+   "warmup": false
+  },
+  {
+   "build": "B",
+   "condition": "source",
+   "test": "SpiBaseTest",
+   "iteration": 3,
+   "s": 2.0526,
+   "cpu_s": 2.0393,
+   "peak_mib": 342.9,
+   "exit_code": 0,
+   "load_before": 0.8,
+   "load_after": 0.82,
+   "warmup": false
+  },
+  {
+   "build": "B",
+   "condition": "source",
+   "test": "SpiSimpleFd8BitsTest",
+   "iteration": 3,
+   "s": 2.035,
+   "cpu_s": 2.0043,
+   "peak_mib": 342.6,
+   "exit_code": 0,
+   "load_before": 0.82,
+   "load_after": 0.82,
+   "warmup": false
+  },
+  {
+   "build": "A",
+   "condition": "source",
+   "test": "SpiSimpleFd8BitsTest",
+   "iteration": 3,
+   "s": 2.2947,
+   "cpu_s": 2.2667,
+   "peak_mib": 333.7,
+   "exit_code": 0,
+   "load_before": 0.82,
+   "load_after": 0.83,
+   "warmup": false
+  },
+  {
+   "build": "A",
+   "condition": "save",
+   "test": null,
+   "iteration": 3,
+   "s": 2.0541,
+   "cpu_s": 2.0373,
+   "peak_mib": 490.3,
+   "exit_code": 2,
+   "load_before": 0.83,
+   "load_after": 0.83,
+   "refused": true,
+   "warmup": false
+  },
+  {
+   "build": "B",
+   "condition": "save",
+   "test": null,
+   "iteration": 3,
+   "s": 1.6657,
+   "cpu_s": 1.664,
+   "peak_mib": 498.6,
+   "exit_code": 2,
+   "load_before": 0.83,
+   "load_after": 0.83,
+   "refused": true,
+   "warmup": false
+  },
+  {
+   "build": "B",
+   "condition": "save",
+   "test": null,
+   "iteration": 4,
+   "s": 1.6519,
+   "cpu_s": 1.6509,
+   "peak_mib": 498.3,
+   "exit_code": 2,
+   "load_before": 0.83,
+   "load_after": 0.84,
+   "refused": true,
+   "warmup": false
+  },
+  {
+   "build": "A",
+   "condition": "save",
+   "test": null,
+   "iteration": 4,
+   "s": 2.208,
+   "cpu_s": 2.2015,
+   "peak_mib": 490.5,
+   "exit_code": 2,
+   "load_before": 0.84,
+   "load_after": 0.84,
+   "refused": true,
+   "warmup": false
+  },
+  {
+   "build": "A",
+   "condition": "source",
+   "test": "SpiSimpleFd8BitsTest",
+   "iteration": 4,
+   "s": 2.2635,
+   "cpu_s": 2.2597,
+   "peak_mib": 334.6,
+   "exit_code": 0,
+   "load_before": 0.84,
+   "load_after": 0.86,
+   "warmup": false
+  },
+  {
+   "build": "B",
+   "condition": "source",
+   "test": "SpiSimpleFd8BitsTest",
+   "iteration": 4,
+   "s": 2.4455,
+   "cpu_s": 2.4217,
+   "peak_mib": 340.8,
+   "exit_code": 0,
+   "load_before": 0.86,
+   "load_after": 0.86,
+   "warmup": false
+  },
+  {
+   "build": "B",
+   "condition": "source",
+   "test": "SpiBaseTest",
+   "iteration": 4,
+   "s": 2.5256,
+   "cpu_s": 2.4907,
+   "peak_mib": 340.5,
+   "exit_code": 0,
+   "load_before": 0.86,
+   "load_after": 0.95,
+   "warmup": false
+  },
+  {
+   "build": "A",
+   "condition": "source",
+   "test": "SpiBaseTest",
+   "iteration": 4,
+   "s": 2.3772,
+   "cpu_s": 2.3327,
+   "peak_mib": 332.4,
+   "exit_code": 0,
+   "load_before": 0.95,
+   "load_after": 0.95,
+   "warmup": false
+  },
+  {
+   "build": "A",
+   "condition": "lower",
+   "test": null,
+   "iteration": 4,
+   "s": 1.8956,
+   "cpu_s": 1.8846,
+   "peak_mib": 331.7,
+   "exit_code": 0,
+   "load_before": 0.95,
+   "load_after": 0.95,
+   "warmup": false
+  },
+  {
+   "build": "B",
+   "condition": "lower",
+   "test": null,
+   "iteration": 4,
+   "s": 1.5199,
+   "cpu_s": 1.5069,
+   "peak_mib": 337.9,
+   "exit_code": 0,
+   "load_before": 0.95,
+   "load_after": 0.95,
+   "warmup": false
+  },
+  {
+   "build": "B",
+   "condition": "parse",
+   "test": null,
+   "iteration": 4,
+   "s": 0.4207,
+   "cpu_s": 0.4196,
+   "peak_mib": 184.0,
+   "exit_code": 0,
+   "load_before": 0.95,
+   "load_after": 0.95,
+   "warmup": false
+  },
+  {
+   "build": "A",
+   "condition": "parse",
+   "test": null,
+   "iteration": 4,
+   "s": 0.4222,
+   "cpu_s": 0.4193,
+   "peak_mib": 183.8,
+   "exit_code": 0,
+   "load_before": 0.95,
+   "load_after": 0.95,
+   "warmup": false
+  },
+  {
+   "build": "A",
+   "condition": "parse",
+   "test": null,
+   "iteration": 5,
+   "s": 0.4113,
+   "cpu_s": 0.4096,
+   "peak_mib": 183.7,
+   "exit_code": 0,
+   "load_before": 0.95,
+   "load_after": 0.95,
+   "warmup": false
+  },
+  {
+   "build": "B",
+   "condition": "parse",
+   "test": null,
+   "iteration": 5,
+   "s": 0.4445,
+   "cpu_s": 0.4365,
+   "peak_mib": 184.2,
+   "exit_code": 0,
+   "load_before": 0.95,
+   "load_after": 0.95,
+   "warmup": false
+  },
+  {
+   "build": "B",
+   "condition": "lower",
+   "test": null,
+   "iteration": 5,
+   "s": 1.5964,
+   "cpu_s": 1.5768,
+   "peak_mib": 339.7,
+   "exit_code": 0,
+   "load_before": 0.95,
+   "load_after": 0.95,
+   "warmup": false
+  },
+  {
+   "build": "A",
+   "condition": "lower",
+   "test": null,
+   "iteration": 5,
+   "s": 1.9883,
+   "cpu_s": 1.9606,
+   "peak_mib": 331.6,
+   "exit_code": 0,
+   "load_before": 0.95,
+   "load_after": 0.96,
+   "warmup": false
+  },
+  {
+   "build": "A",
+   "condition": "source",
+   "test": "SpiBaseTest",
+   "iteration": 5,
+   "s": 2.1529,
+   "cpu_s": 2.1482,
+   "peak_mib": 332.6,
+   "exit_code": 0,
+   "load_before": 0.96,
+   "load_after": 0.96,
+   "warmup": false
+  },
+  {
+   "build": "B",
+   "condition": "source",
+   "test": "SpiBaseTest",
+   "iteration": 5,
+   "s": 1.7979,
+   "cpu_s": 1.7896,
+   "peak_mib": 341.1,
+   "exit_code": 0,
+   "load_before": 0.96,
+   "load_after": 0.96,
+   "warmup": false
+  },
+  {
+   "build": "B",
+   "condition": "source",
+   "test": "SpiSimpleFd8BitsTest",
+   "iteration": 5,
+   "s": 1.9931,
+   "cpu_s": 1.985,
+   "peak_mib": 339.0,
+   "exit_code": 0,
+   "load_before": 0.96,
+   "load_after": 0.96,
+   "warmup": false
+  },
+  {
+   "build": "A",
+   "condition": "source",
+   "test": "SpiSimpleFd8BitsTest",
+   "iteration": 5,
+   "s": 2.3246,
+   "cpu_s": 2.3096,
+   "peak_mib": 333.1,
+   "exit_code": 0,
+   "load_before": 0.96,
+   "load_after": 0.96,
+   "warmup": false
+  },
+  {
+   "build": "A",
+   "condition": "save",
+   "test": null,
+   "iteration": 5,
+   "s": 1.9393,
+   "cpu_s": 1.9141,
+   "peak_mib": 489.3,
+   "exit_code": 2,
+   "load_before": 0.96,
+   "load_after": 0.96,
+   "refused": true,
+   "warmup": false
+  },
+  {
+   "build": "B",
+   "condition": "save",
+   "test": null,
+   "iteration": 5,
+   "s": 1.6188,
+   "cpu_s": 1.6155,
+   "peak_mib": 497.5,
+   "exit_code": 2,
+   "load_before": 0.96,
+   "load_after": 0.96,
+   "refused": true,
+   "warmup": false
+  }
+ ]
+}
