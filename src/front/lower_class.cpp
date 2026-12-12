@@ -134,11 +134,11 @@ sir::ClassId Lowerer::classOf(const ast::Type& type) {
             if (unpackedStruct(element) != nullptr) {
                 // One field per leaf, named <property>.<member>, as a structure
                 // in slots or frame variables has one per leaf (SIR_SPEC.md 4.2).
+                // A leaf has an initializer when the property has one, or
+                // when a member declaration gives the leaf its default
+                // (7.2.2), which the construction sets (beginClassConstructor).
                 if (!dims.empty())
                     unsupported(property.location, "array of structures as a class property");
-                if (hasMemberDefaults(element))
-                    unsupported(property.location,
-                                "class property of a structure with member defaults");
                 std::vector<Leaf> leaves;
                 structLeaves(property.getType(), "", leaves);
                 std::vector<sir::ClassField> fields;
@@ -153,7 +153,7 @@ sir::ClassId Lowerer::classOf(const ast::Type& type) {
                                       {},
                                       memoryDeclType(leaf, leafDims, property.location),
                                       property.flags.has(ast::VariableFlags::Const),
-                                      property.getInitializer() != nullptr});
+                                      property.getInitializer() != nullptr || l.initialized});
                 }
                 const sir::ClassFieldId first{
                     id, static_cast<std::uint32_t>(design_.classes[id.index()].fields.size())};
@@ -589,7 +589,9 @@ void Lowerer::beginClassConstructor(const ast::ClassType& type, slang::SourceLoc
         if (member.kind != ast::SymbolKind::ClassProperty) continue;
         const auto& field = member.as<ast::ClassPropertySymbol>();
         if (field.lifetime == ast::VariableLifetime::Static) continue;
-        if (!field.getInitializer()) {
+        const ast::Expression* init = field.getInitializer();
+        const bool structure = unpackedStruct(field.getType()) != nullptr;
+        if (init == nullptr && !(structure && hasMemberDefaults(field.getType()))) {
             // An event property without an initializer gets an event of its
             // own when the object is made (15.5, 6.8).
             if (const auto found = classFields_.find(&field);
@@ -603,18 +605,26 @@ void Lowerer::beginClassConstructor(const ast::ClassType& type, slang::SourceLoc
             continue;
         }
         const auto id = classFields_.at(&field);
-        if (unpackedStruct(field.getType()) != nullptr) {
-            // A structure's leaves, each initialized as a field of its own.
+        if (structure) {
+            // A structure's leaves, each initialized as a field of its own:
+            // from the property's initializer, or else from its members'
+            // defaults (7.2.2), which memberDefaults gives as it gives those
+            // of a structure in slots or frame variables. The leaves that
+            // classOf marked as having an initializer are exactly the ones
+            // set; the others keep their type's default (Table 7-1).
             const auto storage = tempStorage(field.getType(), field.location);
             Stores stores;
-            assignAggregate(storage, field.getType(), *field.getInitializer(), stores,
-                            field.location);
+            if (init != nullptr)
+                assignAggregate(storage, field.getType(), *init, stores, field.location);
+            else
+                memberDefaults(storage, field.getType(), stores, field.location);
             flushStores(stores, false, field.location);
             std::vector<Place> places;
             storagePlaces(storage, field.getType(), places, field.location);
             for (std::uint32_t k = 0; k < places.size(); ++k) {
                 const sir::ClassFieldId leaf{id.declaring, id.index + k};
                 const auto& metadata = design_.classes[owner.index()].fields[leaf.index];
+                if (!metadata.hasInitializer) continue;
                 emitVoid(Op::ObjectInit,
                          {Operand::classField(leaf), coerce(loadPlace(places[k], field.location),
                                                             metadata.type, field.location)

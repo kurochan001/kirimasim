@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 // Member defaults in containers of unpacked structures (7.2.2; SIR_SPEC.md
-// 4.2, 4.3): the rows the front makes for the member containers.
+// 4.2, 4.3): the rows the front makes for the member containers; and in a
+// class property of one unpacked structure, which the object's construction
+// sets (8.7).
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -199,6 +201,93 @@ TEST(StructContainerDefault, DefaultsOutsideTheFirstSliceAreDiagnostics) {
         compile("typedef struct { int a = 1; string s = \"\"; int v[$]; } rec_t;\n"
                 "module top; rec_t q[$]; initial $display(\"%0d\", q.size()); endmodule\n");
     EXPECT_TRUE(lowered.success) << lowered.diagnostics << lowered.verifyErrors;
+}
+
+// A class property of one structure has a field per leaf (SIR_SPEC.md 4.2).
+// The leaves that a member default gives are the fields with an initializer,
+// and the constructor's own stage sets each of them once, before its body
+// (8.7); the others keep their type's default (Table 7-1).
+TEST(StructContainerDefault, ClassPropertyLeavesWithADefaultAreSetByConstruction) {
+    const auto compiled = compile(std::string(kRecord) + R"(
+class holder; rec_t p; endclass
+module top; holder o; initial o = new; endmodule
+)");
+    ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
+    const auto& d = compiled.design();
+    const auto holder =
+        std::ranges::find(d.classes, std::string("holder"), &s::ClassDescriptor::name);
+    ASSERT_NE(holder, d.classes.end());
+    const auto id = static_cast<std::uint32_t>(holder - d.classes.begin());
+    ASSERT_NE(holder->constructor, s::kNone);
+    std::vector<int> inits(holder->fields.size(), 0);
+    for (const auto& block : d.subroutine(holder->constructor).blocks)
+        for (const auto& in : block.instrs)
+            if (in.op == s::Op::ObjectInit && !in.operands.empty() &&
+                in.operands[0].kind == s::Operand::Kind::ClassField && in.operands[0].id == id &&
+                in.operands[0].member < inits.size())
+                ++inits[in.operands[0].member];
+    const std::vector<std::string> given = {"p.b",    "p.l",    "p.z", "p.c", "p.i1.k",
+                                            "p.i2.k", "p.i2.j", "p.e", "p.r", "p.f"};
+    const std::vector<std::string> none = {"p.u", "p.i1.j", "p.h", "p.s"};
+    ASSERT_EQ(holder->fields.size(), given.size() + none.size());
+    for (std::size_t k = 0; k < holder->fields.size(); ++k) {
+        const auto& field = holder->fields[k];
+        const bool defaulted = std::ranges::find(given, field.name) != given.end();
+        EXPECT_TRUE(defaulted || std::ranges::find(none, field.name) != none.end()) << field.name;
+        EXPECT_EQ(field.hasInitializer, defaulted) << field.name;
+        EXPECT_EQ(inits[k], defaulted ? 1 : 0) << field.name;
+    }
+}
+
+// An instance constant without an initializer (8.19) takes the defaults
+// too, and its constructor may set a member that has none. A member that a
+// default sets is already set when the body runs, so a body that writes it
+// is unsupported, with a diagnostic, not a design the verifier refuses.
+TEST(StructContainerDefault, ConstClassPropertyWritesInTheConstructor) {
+    const auto design = [](const char* body) {
+        return std::string(kRecord) + "class holder;\n  const rec_t p;\n" + body +
+               "\nendclass\nmodule top; holder o; initial o = new; endmodule\n";
+    };
+    const auto none = compile(design("function new(); p.u = 4'b0110; endfunction"));
+    EXPECT_TRUE(none.success) << none.diagnostics << none.verifyErrors;
+    EXPECT_TRUE(compile(design("")).success);
+    for (const auto* body :
+         {"function new(); p.b = 8'd1; endfunction", "function new(); p.i2.k = 1; endfunction",
+          "function new(); rec_t v; p = v; endfunction"}) {
+        const auto compiled = compile(design(body));
+        EXPECT_FALSE(compiled.success) << body;
+        EXPECT_TRUE(compiled.unsupported) << body << compiled.diagnostics;
+        EXPECT_NE(compiled.diagnostics.find(
+                      "constructor write to a const class property member with a default"),
+                  std::string::npos)
+            << body << compiled.diagnostics;
+        EXPECT_TRUE(compiled.verifyErrors.empty()) << body << compiled.verifyErrors;
+    }
+}
+
+// The shapes of a structure property that stay unsupported keep their
+// diagnostics when the structure has member defaults: an array of
+// structures, and a structure with an array member.
+TEST(StructContainerDefault, ClassPropertyShapesOutsideTheSliceStayDiagnostics) {
+    struct Case {
+        const char* text;
+        const char* message;
+    };
+    for (const auto& c : {
+             Case{"typedef struct { int a = 1; } rec_t;\nclass holder; rec_t p[2]; endclass\n",
+                  "array of structures as a class property"},
+             Case{"typedef struct { int a = 1; int v[2]; } rec_t;\n"
+                  "class holder; rec_t p; endclass\n",
+                  "class property of a structure with array members"},
+         }) {
+        const auto compiled =
+            compile(std::string(c.text) + "module top; holder o; initial o = new; endmodule\n");
+        EXPECT_FALSE(compiled.success) << c.text;
+        EXPECT_TRUE(compiled.unsupported) << c.text << compiled.diagnostics;
+        EXPECT_NE(compiled.diagnostics.find(c.message), std::string::npos)
+            << c.text << compiled.diagnostics;
+        EXPECT_TRUE(compiled.verifyErrors.empty()) << compiled.verifyErrors;
+    }
 }
 
 }  // namespace

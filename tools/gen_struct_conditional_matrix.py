@@ -16,8 +16,7 @@ which takes the members' declared defaults (7.2.2).
 
 The axes: the structure (two-state members, a string and a four-state
 member, members with declared defaults, a nested structure) x the target
-(a module variable, an automatic variable, a class property, but for
-the structure with member defaults, which is no class property yet). Each
+(a module variable, an automatic variable, a class property). Each
 design assigns with the conditions 1, 0, X with equal branches and X
 with different ones. All are simulation tests in tests/suite/values/.
 """
@@ -75,8 +74,6 @@ def source(kind, place):
 def files():
     out = {}
     for kind, place in itertools.product(STRUCTS, PLACES):
-        if kind == "defaults" and place == "property":
-            continue  # A class property of such a structure is not supported yet.
         name = f"{PREFIX}{kind}_{place}"
         header = ["/*", f":name: {name}",
                   f":description: the conditional operator on an unpacked structure "

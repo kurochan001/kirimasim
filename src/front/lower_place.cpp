@@ -499,6 +499,13 @@ void Lowerer::storePlace(const Place& p, const Val& v, bool nonblocking, slang::
                 design_.subroutine(b_.sub).classOwner != field.declaring || p.frame == sir::kNone ||
                 !p.indices.empty())
                 unsupported(sl, "instance const property initialization target");
+            // A leaf with an initializer is set before the body runs
+            // (beginClassConstructor), and a constant is set once (8.19):
+            // for a leaf that a member default gives, the body's write
+            // would be a second one.
+            if (metadata.hasInitializer)
+                unsupported(sl,
+                            "constructor write to a const class property member with a default");
         } else {
             ops.push_back(p.receiver->op);
             ops.insert(ops.end(), p.indices.begin(), p.indices.end());

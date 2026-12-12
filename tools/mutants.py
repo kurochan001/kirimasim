@@ -3702,6 +3702,12 @@ MUTANTS = [
     ("front: member containers hold no element default", "src/front/lower_container.cpp",
      "    sir::ConstId preset = memberElementDefault(leaf, t, sl);\n",
      "    sir::ConstId preset = sir::kNone;\n    (void)memberElementDefault(leaf, t, sl);\n"),
+    # Member defaults in a class property of one structure
+    # (tools/gen_class_struct_default_matrix.py).
+    ("front: a class property of a structure takes no member defaults",
+     "src/front/lower_class.cpp",
+     "                                      property.getInitializer() != nullptr || l.initialized});",
+     "                                      property.getInitializer() != nullptr});"),
     # Whole copies of containers of structures (tools/gen_struct_container_copy_matrix.py).
     ("front: a copy of a container of structures writes only its first member",
      "src/front/lower_assign.cpp",
