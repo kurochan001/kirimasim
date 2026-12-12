@@ -1,0 +1,54 @@
+{
+ "scope": "kirimasim_unit_tests and kirimasim_class_vm_execution_tests, release preset, built from 8d627413 with the scratch change of the note (Interpreter::collectSafePoint returns before collectRoots unless the heap or the strings are under pressure); not committed",
+ "kirimasim_unit_tests": {
+  "tests": 1185,
+  "failed": 38,
+  "failed_tests": [
+   "Activation.VmSafePointsCollectAfterRootOnlyLeaseRelease",
+   "Activation.VmSafePointsIncludeRetainedKernelStorageRoots",
+   "StructArrayMember.ReturnedOwnersRetainContainerArrayRootsAndIndependentEvents",
+   "StructEvent.DisabledWaitersReleaseTheirRecordsAndPendingRegistrations",
+   "StructEvent.NullAndCopiedInitializersDoNotConstructUnusedEventObjects",
+   "StructEvent.ReenteredLexicalRecordsHaveIndependentEventsAndSurviveSourceDestruction",
+   "StructEvent.ReturnedOwnersPendingTriggersAndCollectionRetainCapturedFields",
+   "StructEvent.WaitingInputRecordsShareOnlyEventIdentitiesAndOrdinaryFieldsCopy",
+   "VmActivation.ExtendedScopesKeepUnreadTypedHeapFieldsAlive",
+   "VmContainer.AllocationFailuresDuringAssignmentReturnResourceLimitWithoutReplacement",
+   "VmContainer.DeferredInputSnapshotsRemainRootsUntilObservedOrPostponedCalls",
+   "VmContainer.DroppingTheLastReferenceCollectsWithoutAnotherHeapMutation",
+   "VmContainer.FixedArraysOfContainerValuesSurviveRegionBoundaries",
+   "VmContainer.KernelEndedActivationsDoNotKeepDeadValuesRooted",
+   "VmContainer.NamedCancellationDropsFinishedOwnerRootsButRetainsSiblingSnapshots",
+   "VmContainer.PendingNbaValuesAreRootsInBothSchedulingGroups",
+   "VmContainer.PrimitiveWordsThatResembleTokensAreNotRoots",
+   "VmContainer.RegionCollectionKeepsTypedFramesCellsAndBoundedPools",
+   "VmContainer.WaitingTaskKeepsDetachedElementReference",
+   "VmEvent.AChildThatReadsOnlyAnotherFieldRetainsEveryUnreadEventElement",
+   "VmEvent.BoundaryReuseNeedsNoContainerMutationAndRestoresThePreviousHook",
+   "VmEvent.EventReturnAndOutputCopybackKeepDistinctObjectsAndCapturedHomes",
+   "VmEvent.FreshSsaValuesAndLoadedLegacySelectionsUseTypedOperations",
+   "VmEvent.InputCopiesAndFunctionReturnsShareTheObjectAcrossCallsAndWaits",
+   "VmEvent.PendingTypedNbaAndNamedOrMixedWaitRetainTheSelectedObject",
+   "VmEvent.SettledDeferredCallUsesCapturedEventAfterIssuerReturnsAndSourceIsReplaced",
+   "VmEvent.TypedSlotsAndOrdinaryOrScopedArraysSurviveRegionCollectionAndRelease",
+   "VmEvent.WaitingTaskCopiesEveryEventArrayElementBackToItsCaller",
+   "VmEventGc.DeferredCopyInAndNestedCallsPublishOrdinaryFieldsAfterInputPinsEnd",
+   "VmEventGc.EventInstructionCollectionNeverCollectsTheContainerHeap",
+   "VmEventGc.NonwaitingFunctionAndTaskLoopsRetireFreshLexicalEventArrays",
+   "VmEventGc.NonwaitingProcessLoopsReusePhysicalRowsWithoutAdvancingTime",
+   "VmEventGc.RecursiveCallsKeepAllOuterSsaValuesUntilTheirOwnReturn",
+   "VmEventGc.ReentrantGuardsKeepTheNativeCallersSsaRegionPublished",
+   "VmEventGc.RetainedDescendantKeepsEveryUnreadEventArrayElementDuringCollection",
+   "VmEventGc.ReturnPinSurvivesCollectionInAnOutputCopybackGuard",
+   "VmNbaEvent.HeapSnapshotsStayRootedAndDestinationsOwnIndependentCopies",
+   "VmNbaOrigin.FinishedFrameRootsSurviveUntilLastControlAndAreReclaimedAtTheNextBoundary"
+  ]
+ },
+ "kirimasim_class_vm_execution_tests": {
+  "tests": 22,
+  "failed": 0
+ },
+ "not_run": [
+  "kirimasim_class_front_tests and the other unit-test executables"
+ ]
+}
