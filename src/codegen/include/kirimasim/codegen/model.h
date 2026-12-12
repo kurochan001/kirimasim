@@ -77,6 +77,9 @@ struct EmissionOptions {
     bool approximateTwoState = false;
     bool reportEmissions = false;
     bool checkFusion = false;
+    /// The design digest the run has computed, which the table is checked
+    /// against; computed again when absent (CODEGEN_SPEC, P7 W3).
+    const analysis::Digest* design = nullptr;
 };
 Model emitModel(const sir::VerifiedDesign&, const analysis::TableData&, std::uint64_t maxSteps,
                 bool checkBounds, EmissionOptions options = {});
@@ -91,5 +94,6 @@ struct KnownModel {
 /// A second instance of the same C module ABI. Guards include internal state
 /// the island may read. Only islands closed over known inputs have an entry.
 KnownModel emitKnownModel(const sir::VerifiedDesign&, const analysis::TableData&,
-                          std::uint64_t maxSteps, bool checkBounds, bool checkFusion = false);
+                          std::uint64_t maxSteps, bool checkBounds, bool checkFusion = false,
+                          const analysis::Digest* design = nullptr);
 }  // namespace kirimasim::codegen

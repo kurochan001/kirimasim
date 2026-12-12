@@ -131,9 +131,14 @@ bool validExclusions(const sir::Design& design, const TableData& data) {
 std::optional<TableKey> makeTableKey(const sir::VerifiedDesign& design, std::string_view options,
                                      std::string layout, std::string producer) {
     if (layout.empty() || producer.empty()) return std::nullopt;
-    const auto text = sir::print1(design);
-    if (!text) return std::nullopt;
-    return TableKey{sir::kTextV1Version,    kTableSchema,      contentDigest(*text),
+    const auto digest = designDigest(design);
+    if (!digest) return std::nullopt;
+    return makeTableKey(digest, options, std::move(layout), std::move(producer));
+}
+
+TableKey makeTableKey(std::optional<Digest> design, std::string_view options, std::string layout,
+                      std::string producer) {
+    return TableKey{sir::kTextV1Version,    kTableSchema,      design,
                     contentDigest(options), std::move(layout), std::move(producer)};
 }
 
@@ -141,13 +146,21 @@ BoundTables::BoundTables(TableData data) : data_(std::move(data)) {}
 
 std::optional<BoundTables> BoundTables::bind(const sir::VerifiedDesign& design,
                                              const TableKey& expected, TableData data) {
+    const auto digest = designDigest(design);
+    if (!digest) return std::nullopt;
+    return bind(design, expected, std::move(data), *digest);
+}
+
+std::optional<BoundTables> BoundTables::bind(const sir::VerifiedDesign& design,
+                                             const TableKey& expected, TableData data,
+                                             const Digest& runDigest) {
+    // A consumer compares with the digest of the run (CODEGEN_SPEC, P7 W3).
     if (expected.schemaVersion != kTableSchema || expected.sirVersion != sir::kTextV1Version ||
-        expected.layout.empty() || expected.producer.empty() || data.key != expected ||
+        expected.layout.empty() || expected.producer.empty() || !expected.design ||
+        *expected.design != runDigest || data.key != expected ||
         !validValues(design.design(), data.values) ||
         !validMembers(design.design(), data.members) || !validExclusions(design.design(), data))
         return std::nullopt;
-    const auto text = sir::print1(design);
-    if (!text || contentDigest(*text) != expected.design) return std::nullopt;
     return BoundTables(std::move(data));
 }
 

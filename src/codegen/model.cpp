@@ -1510,7 +1510,7 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
                 std::uint64_t maxSteps, bool checkBounds, std::vector<KnownIsland>* guards,
                 EmissionOptions options) {
     Model result;
-    if (!analysis::matchesIslandAnalysis(verified, table)) return result;
+    if (!analysis::matchesIslandAnalysis(verified, table, options.design)) return result;
     const auto& d = verified.design();
     if (options.reportEmissions) result.emissions.resize(d.processes.size());
     const auto record = [&](sir::ProcessId id) -> BodyEmission* {
@@ -1874,7 +1874,8 @@ bool equal_site(const kirima_site_binding_v1* binding, W4 v) {
         out << "constexpr kirima_module_table "
                "model{KIRIMA_MODULE_DESCRIPTOR,sizeof(kirima_module_table),";
     out << "KIRIMA_ABI_MAJOR,KIRIMA_ABI_MINOR,{1,KIRIMA_MODEL_LAYOUT_64_V1,{";
-    for (auto byte : table.key.design)
+    // makeModel matched the table, so its key carries the design digest.
+    for (auto byte : *table.key.design)
         out << static_cast<unsigned>(byte) << ",";
     out << "}}," << result.bodies.size() << "," << serviceCount
         << (serviceCount ? ",bodies,services" : ",bodies,nullptr");
@@ -1908,7 +1909,8 @@ Model emitModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
     return makeModel(verified, table, maxSteps, checkBounds, nullptr, options);
 }
 KnownModel emitKnownModel(const sir::VerifiedDesign& verified, const analysis::TableData& table,
-                          std::uint64_t maxSteps, bool checkBounds, bool checkFusion) {
+                          std::uint64_t maxSteps, bool checkBounds, bool checkFusion,
+                          const analysis::Digest* design) {
     const auto& d = verified.design();
     // Foreign calls and synchronous guard/watch/path callbacks may write a
     // value between two ordinary instructions in the same island evaluation;
@@ -1923,7 +1925,7 @@ KnownModel emitKnownModel(const sir::VerifiedDesign& verified, const analysis::T
         return {};
     KnownModel result;
     result.model = makeModel(verified, table, maxSteps, checkBounds, &result.guards,
-                             {.checkFusion = checkFusion});
+                             {.checkFusion = checkFusion, .design = design});
     return result;
 }
 }  // namespace kirimasim::codegen

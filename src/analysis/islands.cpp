@@ -139,22 +139,30 @@ std::string_view exclusionName(ExclusionReason reason) {
     return kReasons[static_cast<std::size_t>(reason)];
 }
 
-bool matchesIslandAnalysis(const sir::VerifiedDesign& verified, const TableData& table) {
+bool matchesIslandAnalysis(const sir::VerifiedDesign& verified, const TableData& table,
+                           const Digest* runDigest) {
+    if (!table.key.design) return false;
     if (table.key.options != contentDigest(kOptions) &&
         table.key.options != contentDigest(kIterationOptions))
         return false;
     const TableKey expected{sir::kTextV1Version, kTableSchema, table.key.design,
                             table.key.options,   kLayout,      kProducer};
-    return BoundTables::bind(verified, expected, table).has_value();
+    return (runDigest ? BoundTables::bind(verified, expected, table, *runDigest)
+                      : BoundTables::bind(verified, expected, table))
+        .has_value();
 }
 
 std::optional<TableData> analyzeIslands(const sir::VerifiedDesign& verified,
                                         std::vector<IterationRow>* iterations) {
-    const auto key =
-        makeTableKey(verified, iterations ? kIterationOptions : kOptions, kLayout, kProducer);
-    if (!key) return {};
+    auto digest = designDigest(verified);
+    if (!digest) return {};
+    return analyzeIslands(verified, iterations, digest);
+}
+
+TableData analyzeIslands(const sir::VerifiedDesign& verified, std::vector<IterationRow>* iterations,
+                         std::optional<Digest> design) {
     TableData out;
-    out.key = *key;
+    out.key = makeTableKey(design, iterations ? kIterationOptions : kOptions, kLayout, kProducer);
     const auto& d = verified.design();
     auto rows = islandCandidates(d, iterations != nullptr);
     const auto next = dependencies(d, rows);

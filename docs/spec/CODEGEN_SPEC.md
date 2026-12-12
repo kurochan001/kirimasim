@@ -122,8 +122,8 @@ every consumer of that run compares with that value. Tables that one VM run
 makes and uses carry no design digest; a table that generated code, the native
 cache or a library is checked against carries it (P7 W3, approved 2026-12-12,
 [proposal](../notes/p7-w3-design-digest-proposal.md)). Implementation status
-(2026-12-12): not implemented yet; every run still prints the design to hash it,
-and `BoundTables::bind` prints it again. Unknown versions,
+(2026-12-12): implemented; `analysis::designDigest` streams the text of
+`sir::write1` into SHA-256, and `BoundTables::bind` compares with the run's digest. Unknown versions,
 a mismatched key, invalid IDs, widths or dependency order discard the table.
 
 Value rows are strictly ordered by site kind, body kind, row ID, block ID,

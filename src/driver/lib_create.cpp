@@ -312,7 +312,10 @@ int libCreate(const front::CompileResult& compiled, const LibCreateOptions& opti
         return kExitInternalError;
     }
     std::vector<analysis::IterationRow> iterations;
-    const auto table = analysis::analyzeIslands(*saved.verified, &iterations);
+    // The library's tables carry the design digest, computed once (CODEGEN_SPEC, P7 W3).
+    const auto digest = analysis::designDigest(*saved.verified);
+    std::optional<analysis::TableData> table;
+    if (digest) table = analysis::analyzeIslands(*saved.verified, &iterations, digest);
     embed::Binding binding;
     binding.limits = options.limits;
     binding.version = options.version;
@@ -323,12 +326,12 @@ int libCreate(const front::CompileResult& compiled, const LibCreateOptions& opti
     if (table) {
         binding.islands = islandMembers(saved.verified->design(), *table, iterations);
         if (options.native) {
-            modules.emit(*saved.verified, *table,
+            modules.emit(*saved.verified, *table, *digest,
                          {.tier = Tier::Native, .approximateTwoState = options.twoState},
                          options.limits.maxSteps, false, false);
             if (!modules.regular().bodies.empty()) {
                 binding.native = true;
-                binding.digest = table->key.design;
+                binding.digest = *digest;
                 binding.regular = nativeFacts(modules.regular());
             }
             if (binding.native && !modules.known().bodies.empty()) {

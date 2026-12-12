@@ -1083,14 +1083,20 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
     configureVpi(context, o, d.timePrecision, d.foreignReflection);
     std::optional<kirimasim::analysis::TableData> table;
     std::vector<kirimasim::analysis::IterationRow> iterations;
-    if (o.islands || !o.islandReport.empty() || !o.tierReport.empty())
-        table = kirimasim::analysis::analyzeIslands(*verified, &iterations);
+    // Generated code checks the table against the design digest, computed once
+    // for the run; tables that the VM alone makes and uses carry none
+    // (CODEGEN_SPEC, P7 W3).
+    const bool generates =
+        !o.dumpSir && o.islands && (o.native.tier != kirimasim::driver::Tier::Vm || o.native.check);
+    std::optional<kirimasim::analysis::Digest> digest;
+    if (generates) digest = kirimasim::analysis::designDigest(*verified);
+    if ((o.islands || !o.islandReport.empty() || !o.tierReport.empty()) && (!generates || digest))
+        table = kirimasim::analysis::analyzeIslands(*verified, &iterations, digest);
     kirimasim::driver::IslandModules modules;
-    if (!o.dumpSir && table && o.islands &&
-        (o.native.tier != kirimasim::driver::Tier::Vm || o.native.check)) {
+    if (generates && table) {
         report.stage = "native_build";
-        const auto error = modules.prepare(*verified, *table, o.native, o.maxSteps, o.boundsCheck,
-                                           context.vpi().enabled());
+        const auto error = modules.prepare(*verified, *table, *digest, o.native, o.maxSteps,
+                                           o.boundsCheck, context.vpi().enabled());
         if (!error.empty()) {
             report.error("%s", error.c_str());
             return kExitInputError;

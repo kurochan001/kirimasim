@@ -194,7 +194,9 @@ static NativeBuild loadNativeModel(const sir::VerifiedDesign& verified, const co
                                    const analysis::TableKey& analysis, const NativeOptions& options,
                                    std::string_view stateMode, std::uint64_t maxSteps, bool bounds,
                                    bool vpi) {
-    const auto& digest = analysis.design;
+    // A generated model exists only for a table that matched the run's digest.
+    if (!analysis.design) return {{}, "internal error: native model without design digest"};
+    const auto& digest = *analysis.design;
     const auto& cxx = options.compiler;
     const auto& cache = options.cache;
     const auto version = invoke({cxx, "--version"});
@@ -289,8 +291,8 @@ static NativeBuild loadNativeModel(const sir::VerifiedDesign& verified, const co
     return opened;
 }
 void IslandModules::emit(const sir::VerifiedDesign& design, const analysis::TableData& table,
-                         const NativeOptions& options, std::uint64_t maxSteps, bool bounds,
-                         bool vpi) {
+                         const analysis::Digest& digest, const NativeOptions& options,
+                         std::uint64_t maxSteps, bool bounds, bool vpi) {
     const auto* api = kirima_get_kernel_api();
     const auto* task = api->query_service
                            ? static_cast<const kirima_waiting_task_api_v1*>(api->query_service(
@@ -304,15 +306,17 @@ void IslandModules::emit(const sir::VerifiedDesign& design, const analysis::Tabl
          .allowScalarFunctions = !vpi,
          .approximateTwoState = options.approximateTwoState,
          .reportEmissions = options.reportEmissions,
-         .checkFusion = options.check});
+         .checkFusion = options.check,
+         .design = &digest});
     known_ = {};
     if (generated_.bodies.empty() || vpi || options.approximateTwoState) return;
-    known_ = codegen::emitKnownModel(design, table, maxSteps, bounds, options.check);
+    known_ = codegen::emitKnownModel(design, table, maxSteps, bounds, options.check, &digest);
 }
 std::string IslandModules::prepare(const sir::VerifiedDesign& design,
-                                   const analysis::TableData& table, const NativeOptions& options,
+                                   const analysis::TableData& table,
+                                   const analysis::Digest& digest, const NativeOptions& options,
                                    std::uint64_t maxSteps, bool bounds, bool vpi) {
-    emit(design, table, options, maxSteps, bounds, vpi);
+    emit(design, table, digest, options, maxSteps, bounds, vpi);
     if (generated_.bodies.empty()) return {};
     const auto load = [&](const auto& model, std::string_view mode) {
         return loadNativeModel(design, model, table.key, options, mode, maxSteps, bounds, vpi);

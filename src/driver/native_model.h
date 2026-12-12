@@ -56,11 +56,15 @@ public:
     /// Generates the modules without building them: the module of the
     /// eligible bodies, and the module of known two-state values beside it
     /// when the run can use one.
-    void emit(const sir::VerifiedDesign&, const analysis::TableData&, const NativeOptions&,
-              std::uint64_t maxSteps, bool bounds, bool vpi);
+    /// design is the digest the run computed once for the design
+    /// (CODEGEN_SPEC, P7 W3), which the table is checked against.
+    void emit(const sir::VerifiedDesign&, const analysis::TableData&,
+              const analysis::Digest& design, const NativeOptions&, std::uint64_t maxSteps,
+              bool bounds, bool vpi);
     /// Generates the modules, then builds and loads them.
     std::string prepare(const sir::VerifiedDesign&, const analysis::TableData&,
-                        const NativeOptions&, std::uint64_t maxSteps, bool bounds, bool vpi);
+                        const analysis::Digest& design, const NativeOptions&,
+                        std::uint64_t maxSteps, bool bounds, bool vpi);
     void bind(vm::RunOptions&) const;
     const codegen::Model& regular() const { return generated_; }
     const codegen::Model& known() const { return known_.model; }

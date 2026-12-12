@@ -234,7 +234,7 @@ int main(int argc, char** argv) try {
     }
     if (emitted.bodies.empty()) return 2;
     if (std::string_view{argv[2]} == "stale") {
-        table->key.design.front() ^= 1;
+        table->key.design->front() ^= 1;
         return kirimasim::codegen::emitModel(verified, *table, 1000000000, false).bodies.empty()
                    ? 0
                    : 1;
@@ -262,7 +262,7 @@ int main(int argc, char** argv) try {
         if (!query) return nullptr;
         const auto* module = query(api->abi_major, api->abi_minor);
         kirima_model_identity identity{1, KIRIMA_MODEL_LAYOUT_64_V1, {}};
-        std::ranges::copy(table->key.design, identity.design_sha256);
+        std::ranges::copy(*table->key.design, identity.design_sha256);
         // Bodies that wait keep their frame in the payload, as the driver lays it out.
         std::vector<kirima_model_layout> layouts;
         std::vector<std::vector<kirima_model_field>> fields(bodyIds.size());

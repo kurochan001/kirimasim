@@ -101,7 +101,7 @@ TEST(AnalysisTables, MissingStaleAndMalformedFactsYieldNoOptimization) {
         switch (change) {
             case 0: ++stale.sirVersion; break;
             case 1: ++stale.schemaVersion; break;
-            case 2: ++stale.design[0]; break;
+            case 2: ++(*stale.design)[0]; break;
             case 3: ++stale.options[0]; break;
             case 4: stale.layout += "-other"; break;
             case 5: stale.producer += "-other"; break;
@@ -110,7 +110,7 @@ TEST(AnalysisTables, MissingStaleAndMalformedFactsYieldNoOptimization) {
         EXPECT_FALSE(a::BoundTables::bind(verified, stale, data));
     }
     auto wrongDesign = key;
-    ++wrongDesign.design.front();
+    ++wrongDesign.design->front();
     empty.key = wrongDesign;
     EXPECT_FALSE(a::BoundTables::bind(verified, wrongDesign, empty));
     auto invalid = data;
@@ -240,6 +240,64 @@ TEST(AnalysisTables, Write1InManyPiecesGivesPrint1Bytes) {
     EXPECT_GT(pieces.count, 1U);
     EXPECT_EQ(pieces.bytes, *text);
     EXPECT_EQ(a::designDigest(*verified.verified), a::contentDigest(*text));
+}
+
+TEST(AnalysisTables, DesignsPastTheFileLimitHaveADigestAndTables) {
+    // Names are text only, so slots with long names pass the 64 MiB of saved
+    // SIR (CLI.md 2.3) quickly; the digest has no limit.
+    s::Design d;
+    d.sources = {"design.sv"};
+    d.instances = {{"top", "top", s::kNone}};
+    const std::size_t count = 9, length = std::size_t{8} << 20;
+    for (std::size_t i = 0; i < count; ++i) {
+        s::Slot slot;
+        slot.name = std::string(length, static_cast<char>('a' + i));
+        slot.type = s::u2(8);
+        slot.instance = s::InstanceId{0};
+        d.slots.push_back(std::move(slot));
+    }
+    auto verified = s::verifyDesign(std::move(d));
+    ASSERT_TRUE(verified.verified);
+    EXPECT_FALSE(s::print1(*verified.verified));
+    std::size_t bytes = 0;
+    ASSERT_TRUE(
+        s::write1(*verified.verified, {&bytes, [](void* frame, std::string_view piece) noexcept {
+                                           *static_cast<std::size_t*>(frame) += piece.size();
+                                       }}));
+    EXPECT_GT(bytes, s::kMaxTextV1Bytes);
+    const auto digest = a::designDigest(*verified.verified);
+    ASSERT_TRUE(digest);
+    const auto table = a::analyzeIslands(*verified.verified);
+    ASSERT_TRUE(table);
+    EXPECT_EQ(table->key.design, digest);
+}
+
+TEST(AnalysisTables, VmTablesCarryNoDigestAndKeepTheirMembers) {
+    auto source = design();
+    ASSERT_TRUE(source.verified);
+    const auto& verified = *source.verified;
+    const auto keyed = a::analyzeIslands(verified);
+    ASSERT_TRUE(keyed);
+    const auto vm = a::analyzeIslands(verified, nullptr, std::nullopt);
+    EXPECT_FALSE(vm.key.design);
+    EXPECT_FALSE(keyed->members.empty());
+    ASSERT_EQ(vm.members.size(), keyed->members.size());
+    for (std::size_t i = 0; i < vm.members.size(); ++i) {
+        EXPECT_EQ(vm.members[i].process, keyed->members[i].process);
+        EXPECT_EQ(vm.members[i].island, keyed->members[i].island);
+        EXPECT_EQ(vm.members[i].level, keyed->members[i].level);
+    }
+    // A table without a digest never matches generated code; one with the
+    // run's digest matches without the design being printed again.
+    EXPECT_FALSE(a::matchesIslandAnalysis(verified, vm));
+    const auto digest = a::designDigest(verified);
+    ASSERT_TRUE(digest);
+    EXPECT_TRUE(a::matchesIslandAnalysis(verified, *keyed, &*digest));
+    auto other = *digest;
+    other.front() ^= 1;
+    EXPECT_FALSE(a::matchesIslandAnalysis(verified, *keyed, &other));
+    EXPECT_TRUE(a::BoundTables::bind(verified, keyed->key, *keyed, *digest));
+    EXPECT_FALSE(a::BoundTables::bind(verified, keyed->key, *keyed, other));
 }
 
 }  // namespace

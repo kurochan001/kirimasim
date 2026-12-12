@@ -42,11 +42,13 @@ private:
 [[nodiscard]] std::optional<Digest> designDigest(const sir::VerifiedDesign& design);
 
 /// Identity of the canonical SIR and the producer's pass/options bytes. Layout
-/// and producer IDs include their revisions. The loader recomputes the SIR digest.
+/// and producer IDs include their revisions. Tables that one VM run makes and
+/// uses have no design digest; a run computes the digest at most once and its
+/// consumers compare with it (CODEGEN_SPEC, P7 W3).
 struct TableKey {
     std::uint32_t sirVersion = 0;
     std::uint32_t schemaVersion = 0;
-    Digest design{};
+    std::optional<Digest> design;
     Digest options{};
     std::string layout;
     std::string producer;
@@ -56,6 +58,9 @@ struct TableKey {
 /// Hash canonical SIR and the exact deterministic options/pass bytes.
 std::optional<TableKey> makeTableKey(const sir::VerifiedDesign& design, std::string_view options,
                                      std::string layout, std::string producer);
+/// The same key with the design digest a run has already computed, or none.
+TableKey makeTableKey(std::optional<Digest> design, std::string_view options, std::string layout,
+                      std::string producer);
 
 enum class SiteKind : std::uint8_t { Slot, BlockParameter, Result, Operand };
 struct ValueSite {
@@ -115,8 +120,13 @@ struct TableData {
 /// belongs to the producing analysis. A missing table or row means unknown.
 class BoundTables {
 public:
+    /// Computes the design's digest to compare with the expected key's.
     static std::optional<BoundTables> bind(const sir::VerifiedDesign& design,
                                            const TableKey& expected, TableData data);
+    /// Compares with the digest the run has computed for design instead.
+    static std::optional<BoundTables> bind(const sir::VerifiedDesign& design,
+                                           const TableKey& expected, TableData data,
+                                           const Digest& runDigest);
     [[nodiscard]] const ValueFact* value(const ValueSite& site) const;
     [[nodiscard]] const IslandMember* member(sir::ProcessId process) const;
     [[nodiscard]] const IslandExclusion* exclusion(sir::ProcessId process) const;
