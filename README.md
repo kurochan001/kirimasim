@@ -350,7 +350,9 @@ We plan to ship binary archives for Linux x86-64 and macOS arm64 starting with t
 `bin/kirimasim`, `include/svdpi.h`, the counter example, `LICENSE` and
 `THIRD_PARTY_NOTICES.md` (D1). The VM runs from an archive without a compiler;
 `--tier=native` needs a C++20 compiler named `c++`, or one given by `--cxx=`.
-`kirimasim lib-create` needs a source build.
+`kirimasim lib-create` needs a source build. A GitHub Actions workflow can
+install an archive with the setup action in `setup/`
+([User Manual](docs/USER_MANUAL.md#use-a-release-in-ci)).
 
 ## Usage
 

@@ -70,6 +70,10 @@ The first run is therefore the next release. Until then, the action is tested on
 - Changed: `release.yml` (one job), the user manual and the README in both languages, the changelog.
 - No change to kirimasim's code, its tests or its expectations.
 
+## Implementation
+
+Implemented on 2026-12-12 as proposed: `setup/action.yml`, the job `setup-action` of `release.yml`, the section "Use a release in CI" of the user manual, a sentence in the README's "Building" and a changelog line, in both languages. Beyond the proposal, the action refuses a `version` that is neither `latest` nor a release version before it calls `gh`, and every failure ends with an error annotation that says what is missing: the platform, the release or its assets, a matching sum, a starting executable or the expected version. Checked by running the action's script on macOS with a stand-in `gh` and a stand-in archive: the three spellings of a version install it, and an unsupported runner, a malformed version, a missing release, a wrong sum, a sum file without the archive, an executable that does not start and one that reports another version each fail. `actionlint` accepts `release.yml` with the local action. Not confirmed until the next release: the run on GitHub's runners with a real release, and the Linux branch of the script.
+
 ## Approvals this note needs
 
 1. Proposal 1: a composite action in `setup/` of this repository (recommended).

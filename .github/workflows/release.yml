@@ -198,3 +198,51 @@ jobs:
           "$EXE" --tier=native --top=tb -I "$EXAMPLE/include" \
             "$EXAMPLE/counter.sv" "$EXAMPLE/tb.sv" > native.txt
           grep -q '^t=50 ns q=4$' native.txt
+
+  # The setup action of the tag being released (setup/action.yml,
+  # docs/notes/setup-action-proposal.md) installs the published archive, as a
+  # user's workflow would, and the installed release runs the counter example
+  # on both tiers. A run with `upload` off publishes nothing to install.
+  setup-action:
+    name: setup action (${{ matrix.platform }})
+    needs: attach
+    if: github.event_name == 'release' || inputs.upload
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux-x86_64
+          - os: macos-26
+            platform: macos-arm64
+    runs-on: ${{ matrix.os }}
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          persist-credentials: false
+
+      - name: Install the release with the setup action
+        id: setup
+        uses: ./setup
+        with:
+          version: ${{ github.event.release.tag_name || inputs.tag }}
+
+      - name: Run the installed release
+        env:
+          INSTALLED: ${{ steps.setup.outputs.version }}
+          ROOT: ${{ steps.setup.outputs.path }}
+        run: |
+          test "$INSTALLED" = "${TAG#v}"
+          kirimasim --version | tee version.txt
+          grep -q "^kirimasim $INSTALLED " version.txt
+          EXAMPLE="$ROOT/share/kirimasim/examples/user_manual"
+          kirimasim --top=tb -I "$EXAMPLE/include" \
+            "$EXAMPLE/counter.sv" "$EXAMPLE/tb.sv" > vm.txt
+          grep -q '^width=4 cycles=4$' vm.txt
+          grep -q '^t=50 ns q=4$' vm.txt
+          kirimasim --tier=native --top=tb -I "$EXAMPLE/include" \
+            "$EXAMPLE/counter.sv" "$EXAMPLE/tb.sv" > native.txt
+          grep -q '^t=50 ns q=4$' native.txt

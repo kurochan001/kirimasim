@@ -80,6 +80,29 @@ described in [CONTRIBUTING](../CONTRIBUTING.md).
 
 The remaining examples assume the repository root is your working directory.
 
+### Use a release in CI
+
+A GitHub Actions workflow can install a release's archive with the setup
+action that the same tag carries, and then run `kirimasim` from `PATH`.
+Replace `vX.Y.Z` with the tag of a release:
+
+```yaml
+- uses: kurochan001/kirimasim/setup@vX.Y.Z
+  with:
+    version: X.Y.Z
+- run: kirimasim --top=tb counter.sv tb.sv
+```
+
+`version` takes a release such as `0.7.0` or `v0.7.0`, or `latest`, the
+default. The action runs on Linux x86-64 runners with glibc 2.38 or later,
+such as `ubuntu-24.04`, and on macOS arm64 runners. It checks the archive
+against the release's SHA-256 sums before unpacking it, and gives the version
+it installed and the directory of the archive as the outputs `version` and
+`path`. It installs no compiler: `--tier=native` needs `c++` on the runner,
+which GitHub-hosted runners have. For a reference that cannot move, name the
+commit of the tag instead of the tag. Archives start with the release after
+0.6.1, so no earlier release can be installed this way.
+
 ## Run your first simulation
 
 The repository includes a complete example:

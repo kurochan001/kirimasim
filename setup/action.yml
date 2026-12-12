@@ -1,0 +1,113 @@
+# Copyright (c) 2026 The kirimasim Authors
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# Installs a released kirimasim archive (D1) on a GitHub Actions runner and
+# puts its bin directory on PATH (docs/notes/setup-action-proposal.md). Use it
+# as `kurochan001/kirimasim/setup@<tag>`; the tag that names a release also
+# names the action that installs it.
+#
+# Supported runners: Linux x86-64 with glibc 2.38 or later, and macOS on Apple
+# silicon (macOS 14 or later). It needs `gh`, `tar` and `sha256sum` (Linux) or
+# `shasum` (macOS), which GitHub-hosted runners carry. It installs no
+# compiler: --tier=native needs a C++20 compiler named `c++`.
+
+name: Set up kirimasim
+description: Install a released kirimasim archive on a Linux x86-64 or macOS arm64 runner and put it on PATH
+author: The kirimasim Authors
+
+inputs:
+  version:
+    description: "A release such as 0.7.0 or v0.7.0, or latest for the newest release"
+    required: false
+    default: latest
+  token:
+    description: "Token used only to read the release through GitHub's API"
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  version:
+    description: "The version installed, without v"
+    value: ${{ steps.install.outputs.version }}
+  path:
+    description: "The directory of the unpacked archive (bin, include, share)"
+    value: ${{ steps.install.outputs.path }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install kirimasim
+      id: install
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        REQUESTED: ${{ inputs.version }}
+        REPOSITORY: kurochan001/kirimasim
+      run: |
+        set -euo pipefail
+
+        # The two platforms that releases carry archives for.
+        case "$RUNNER_OS/$RUNNER_ARCH" in
+          Linux/X64) platform=linux-x86_64 ;;
+          macOS/ARM64) platform=macos-arm64 ;;
+          *)
+            echo "::error::kirimasim releases carry archives for Linux x86-64 and macOS arm64, not $RUNNER_OS $RUNNER_ARCH"
+            exit 1
+            ;;
+        esac
+
+        if [ "$REQUESTED" = latest ]; then
+          tag="$(gh release view --repo "$REPOSITORY" --json tagName --jq .tagName)"
+        else
+          tag="v${REQUESTED#v}"
+        fi
+        version="${tag#v}"
+        if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
+          echo "::error::'$REQUESTED' is not a release version such as 0.7.0, v0.7.0 or latest"
+          exit 1
+        fi
+        root="kirimasim-$version-$platform"
+        sums="kirimasim-$version-SHA256SUMS"
+
+        download="$(mktemp -d)"
+        if ! gh release download "$tag" --repo "$REPOSITORY" --dir "$download" \
+            --pattern "$root.tar.gz" --pattern "$sums"; then
+          echo "::error::release $tag of $REPOSITORY has no $root.tar.gz or $sums (archives start with the release after 0.6.1)"
+          exit 1
+        fi
+
+        # Check the archive against the release's sums before unpacking it.
+        if [ "$RUNNER_OS" = macOS ]; then
+          check=(shasum -a 256 -c --ignore-missing "$sums")
+        else
+          check=(sha256sum -c --ignore-missing "$sums")
+        fi
+        if ! (cd "$download" && "${check[@]}"); then
+          echo "::error::$root.tar.gz does not match the sum in $sums of release $tag"
+          exit 1
+        fi
+
+        destination="$RUNNER_TOOL_CACHE/kirimasim/$version/$platform"
+        rm -rf "$destination"
+        mkdir -p "$destination"
+        tar -xzf "$download/$root.tar.gz" -C "$destination"
+        rm -rf "$download"
+        path="$destination/$root"
+
+        if ! "$path/bin/kirimasim" --version > "$destination/version.txt"; then
+          if [ "$RUNNER_OS" = Linux ]; then
+            echo "::error::kirimasim did not start; the Linux archive needs glibc 2.38 or later, and this runner has $(ldd --version 2>&1 | head -n 1)"
+          else
+            echo "::error::kirimasim did not start; the macOS archive needs macOS 14 or later on Apple silicon"
+          fi
+          exit 1
+        fi
+        cat "$destination/version.txt"
+        if ! grep -q "^kirimasim $version " "$destination/version.txt"; then
+          echo "::error::the installed kirimasim does not report version $version"
+          exit 1
+        fi
+
+        echo "$path/bin" >> "$GITHUB_PATH"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+        echo "path=$path" >> "$GITHUB_OUTPUT"

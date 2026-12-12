@@ -308,6 +308,8 @@ Linux x86-64 と macOS arm64 向けのバイナリアーカイブは、0.6.1 の
 `include/svdpi.h`、カウンタの例、`LICENSE`、`THIRD_PARTY_NOTICES.md` です（D1）。VM はコンパイラなしで
 アーカイブから動きます。`--tier=native` には `c++` という名前の C++20 コンパイラ（または `--cxx=` で
 与えるもの）が要ります。`kirimasim lib-create` にはソースからのビルドが要ります。
+GitHub Actions のワークフローは、`setup/` の setup action でアーカイブを入れられます
+（[ユーザーマニュアル](docs/USER_MANUAL.ja.md#ci-でリリースを使う)）。
 
 ## 使い方
 
