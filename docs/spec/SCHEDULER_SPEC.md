@@ -166,6 +166,27 @@ Notes:
 - Observed and Post-Observed are part of the active side's iteration (checked: 4.5).
 - The diagram above draws the steps of this section in this document's own form; Figure 4-1 of the standard is not copied.
 
+### One generated entry for a closed clock domain (P15 M2)
+
+A clock edge can take a single generated entry when binding and the
+current scheduler state establish an uninterrupted group of clocked
+members, their NBAs and their combinational fan-out. The entry is
+admitted at the positions of the reference algorithm. Include derived
+clock and clock-gate activity in the proof of the edge and its order.
+
+At the original Active positions, evaluate members and capture each NBA's
+value and destination. Apply the NBAs in issue order at their original
+positions. Settle the fan-out in the reference level order. Preserve the
+values and order seen by waits, VPI, assertion observers, timing checks,
+waveforms, stopping checks and remaining dispatch. Use the ordinary
+event path if any outside action could intervene or a check cannot be
+resolved before the fused effects are published.
+
+The logical events and counters have the same meaning as in the
+reference algorithm. The diagnostic execution records the rate at
+which slots and evaluations take the single entry and the reasons for
+using the event path.
+
 ## 4. Orders that are set, and orders that are not
 
 ### 4.1 Orders the standard guarantees
