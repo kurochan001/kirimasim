@@ -1723,11 +1723,11 @@ private:
                 return std::nullopt;
             const auto& p = d_.process(f.process);
             const bool nba = p.kind == sir::ProcessKind::Ff || p.kind == sir::ProcessKind::FfPlain;
-            if (!nba && p.kind != sir::ProcessKind::Comb && p.kind != sir::ProcessKind::CombAt)
+            if (!nba && p.kind != sir::ProcessKind::Comb && p.kind != sir::ProcessKind::CombAt &&
+                p.kind != sir::ProcessKind::Cont)
                 return std::nullopt;
             if (p.blocks.size() != 1 || p.writes.size() != 1 || !p.frame.empty() ||
-                !p.implicitContainers.empty() || !p.strengthTriggers.empty() || p.numTemps > 256 ||
-                (!nba && f.siteNative))
+                !p.implicitContainers.empty() || !p.strengthTriggers.empty() || p.numTemps > 256)
                 return std::nullopt;
             const auto& code = p.blocks.front().instrs;
             if (code.size() < 2 || code.back().op != Op::Ret ||
@@ -1741,6 +1741,9 @@ private:
                 const auto& slot = d_.slot(id);
                 return slot.dims.empty() && sir::isIntegral(slot.type) && slot.type.width <= 64;
             };
+            // At a variable write site the canonical ABI has the same
+            // logical write count, including for an unchanged value.
+            // Only the live thread rearms continuous assignments.
             const auto out = p.writes.front().slot;
             if (!scalar(out) || d_.slot(out).kind != sir::SlotKind::Var) return std::nullopt;
             Member member{f.kernelId,       kernelSlot(out),       {},

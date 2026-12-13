@@ -73,6 +73,10 @@ add_test(NAME context_emitted_island COMMAND Python3::Interpreter
     ${CMAKE_CURRENT_SOURCE_DIR}/run_emitted_island.py $<TARGET_FILE:kirimasim_emitted_island>
     ${CMAKE_CXX_COMPILER} ${PROJECT_SOURCE_DIR})
 set_tests_properties(context_emitted_island PROPERTIES LABELS Context)
+add_test(NAME context_parallel_islands COMMAND Python3::Interpreter
+    ${CMAKE_CURRENT_SOURCE_DIR}/run_parallel_islands.py $<TARGET_FILE:kirimasim_emitted_island>
+    ${CMAKE_CXX_COMPILER} ${PROJECT_SOURCE_DIR})
+set_tests_properties(context_parallel_islands PROPERTIES LABELS Context)
 
 if(KIRIMASIM_DPI_FIBER)
     add_executable(kirimasim_dpi_task_handoff dpi_task_handoff.cpp dpi_task_model.c)

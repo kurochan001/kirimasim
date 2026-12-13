@@ -12,6 +12,7 @@
 #include <fstream>
 #include <iostream>
 #include <memory>
+#include <thread>
 #include <utility>
 
 namespace {
@@ -341,17 +342,29 @@ int main(int argc, char** argv) try {
     }
     if (argc > 3 && std::string_view{argv[3]} == "host")
         return exerciseHost(verified, options) ? 0 : 1;
-    if (mode == "fusion-host") {
+    if (mode == "fusion-host" || mode == "fusion-serial" || mode == "fusion-workers") {
         if (!model || !model->table_bytes || model->table_bytes < sizeof(kirima_fusion_module))
             return 2;
         const auto& extension = *reinterpret_cast<const kirima_fusion_module*>(model);
         if (extension.service.id != KIRIMA_SERVICE_FUSION || !extension.fusion.evaluate) return 2;
         options.combFusion = &extension.fusion;
-        vm::RunOptions plain;
-        plain.maxSteps = options.maxSteps;
-        return exerciseFusionHost(verified, options, plain) ? 0 : 1;
+        if (mode == "fusion-host") {
+            vm::RunOptions plain;
+            plain.maxSteps = options.maxSteps;
+            return exerciseFusionHost(verified, options, plain) ? 0 : 1;
+        }
     }
+    const bool workers = mode == "fusion-workers" || mode == "continuous-workers";
+    if (workers) options.simThreads = 4;
     const auto result = vm::run(verified, ctx, options);
+    if (workers && std::thread::hardware_concurrency() > 1) {
+        const auto& activity = ctx.scheduler().parallelActivity();
+        if (!activity.workerEvaluations || !activity.committed ||
+            (mode == "fusion-workers") != (activity.fusedCommitted != 0)) {
+            std::cerr << "expected worker activity for " << mode << '\n';
+            return 1;
+        }
+    }
     ctx.output().flush();
     std::cout << ctx.counters().toJson();
     if (result.reason == k::EndReason::Internal) {

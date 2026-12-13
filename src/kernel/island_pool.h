@@ -25,6 +25,7 @@ public:
     void prepare(const std::vector<DirtyMember>& dirty);
     bool commit(ProcessId id, ResumeFn body);
     void discard() noexcept;
+    bool evaluateFused(const kirima_fusion_body& body, kirima_fusion_batch& view);
 
 private:
     // Bound scratch space independent of both the input size and the CLI
@@ -48,6 +49,25 @@ private:
         std::thread thread;
         bool stop = false;
     };
+    struct Lane {
+        std::vector<std::uint64_t> words;
+        kirima_fusion_batch batch{};
+    };
+    // Each lane sees only a compact snapshot of the validated slots.
+    // The calling thread alone propagates changes to dependent members.
+    struct Fused {
+        const kirima_fusion_body* active = nullptr;
+        std::vector<Lane> lanes;
+        std::vector<std::uint64_t> offsets;
+        std::array<kirima_fusion_step, kWindow> noEdges{};
+        std::array<std::uint64_t, kWindow> conflicts{};
+        std::array<std::uint32_t, kWindow> outputs{};
+        std::uint64_t eligible = 0;
+    };
+    std::unique_ptr<Fused> fused_;
+    void bindFused();
+    void dispatch(std::size_t count);
+    static bool conflict(const IndependentMember& a, const IndependentMember& b);
     Scheduler& owner_;
     std::vector<IndependentMember> members_;
     std::vector<const IndependentMember*> byProcess_;

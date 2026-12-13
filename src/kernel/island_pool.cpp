@@ -4,6 +4,7 @@
 #include "island_pool.h"
 
 #include <algorithm>
+#include <bit>
 #include <new>
 #include <stdexcept>
 #include <system_error>
@@ -118,6 +119,7 @@ bool Scheduler::IslandPool::start(std::uint32_t threads) {
             }
         });
     }
+    bindFused();
     return true;
 }
 
@@ -137,6 +139,10 @@ void Scheduler::IslandPool::Task::evaluate(const kirima_kernel_api& api) noexcep
 }
 
 void Scheduler::IslandPool::evaluate(std::size_t rank) noexcept {
+    if (fused_ && fused_->active) {
+        fused_->active->evaluate(nullptr, &fused_->lanes[rank].batch);
+        return;
+    }
     for (std::size_t i = rank; i < count_; i += participants_)
         tasks_[i].evaluate(api_);
 }
@@ -160,11 +166,7 @@ bool Scheduler::IslandPool::append(const DirtyMember& entry) {
     const auto* member = byProcess_[entry.process];
     if (!member || !current(entry)) return false;
     for (std::size_t k = 0; k < count_; ++k) {
-        const auto& prior = *tasks_[k].member;
-        if (prior.output == member->output ||
-            std::ranges::find(prior.reads, member->output) != prior.reads.end() ||
-            std::ranges::find(member->reads, prior.output) != member->reads.end())
-            return false;
+        if (conflict(*tasks_[k].member, *member)) return false;
     }
     auto& task = tasks_[count_++];
     task.entry = entry;
@@ -197,7 +199,10 @@ void Scheduler::IslandPool::prepare(const std::vector<DirtyMember>& dirty) {
             return;
     }
     discard();
-    if (dirty.size() < 2 || !allowed()) return;
+    // Continuous assignments often form very short runs. Avoid waking a
+    // worker (or scanning a short heap) for a handful of scalar copies.
+    const std::size_t minimum = owner_.processes_[dirty.front().process].continuous ? 16 : 2;
+    if (dirty.size() < minimum || !allowed()) return;
     // Walk a bounded prefix without popping or reordering the live heap.
     std::array<std::size_t, kWindow + 1> frontier{};
     std::size_t size = 1;
@@ -212,11 +217,15 @@ void Scheduler::IslandPool::prepare(const std::vector<DirtyMember>& dirty) {
             std::push_heap(frontier.begin(), frontier.begin() + size, later);
         }
     }
-    if (count_ < 2) {
+    if (count_ < minimum) {
         count_ = 0;
         return;
     }
-    participants_ = std::min(count_, created_ + 1);
+    dispatch(count_);
+}
+
+void Scheduler::IslandPool::dispatch(std::size_t count) {
+    participants_ = std::min(count, created_ + 1);
     for (std::size_t i = 0; i < participants_ - 1; ++i)
         workers_[i].start.release();
     evaluate(0);
@@ -224,7 +233,7 @@ void Scheduler::IslandPool::prepare(const std::vector<DirtyMember>& dirty) {
         workers_[i].finished.acquire();
     ++owner_.parallelActivity_.dispatches;
     owner_.parallelActivity_.workerEvaluations +=
-        count_ - (count_ + participants_ - 1) / participants_;
+        count - (count + participants_ - 1) / participants_;
 }
 
 bool Scheduler::IslandPool::commit(ProcessId id, ResumeFn body) {
@@ -256,4 +265,119 @@ bool Scheduler::IslandPool::commit(ProcessId id, ResumeFn body) {
         api->write(ctx, member.output.index(), 0, task.lsb, task.width, task.output.data());
     return true;
 }
+
+bool Scheduler::IslandPool::conflict(const IndependentMember& a, const IndependentMember& b) {
+    return a.output == b.output || std::ranges::find(a.reads, b.output) != a.reads.end() ||
+           std::ranges::find(b.reads, a.output) != b.reads.end();
+}
+
+void Scheduler::IslandPool::bindFused() {
+    const auto* body = owner_.combFusion_;
+    // Bound copying per lane. Larger descriptors keep their generated path.
+    if (!body || body->slot_count > 256 || !owner_.ctx_.coverage().codeCounts().empty()) return;
+    const auto slots = std::span(body->slots, body->slot_count);
+    auto plan = std::make_unique<Fused>();
+    const auto member = [&](std::size_t i) {
+        return byProcess_[owner_.combSteps_[i].member.process.index()];
+    };
+    for (std::size_t i = 0; i < body->member_count; ++i) {
+        const auto* current = member(i);
+        const auto& m = owner_.combSteps_[i].member;
+        if (!current || current->nba || current->output != m.output || m.writeSites != 1) continue;
+        const auto it = std::ranges::find(slots, m.output.index(), &kirima_fusion_slot::slot);
+        if (it == slots.end()) return;
+        plan->outputs[i] = static_cast<std::uint32_t>(it - slots.begin());
+        for (std::size_t j = 0; j < i; ++j)
+            if (member(j) && conflict(*current, *member(j))) plan->conflicts[i] |= UINT64_C(1) << j;
+        plan->eligible |= UINT64_C(1) << i;
+    }
+    if (std::popcount(plan->eligible) < 2) return;
+    std::size_t words = 0;
+    for (const auto& slot : slots) {
+        plan->offsets.push_back(words);
+        words += slot.planes;
+    }
+    plan->lanes.resize(created_ + 1);
+    for (auto& lane : plan->lanes) {
+        lane.words.resize(words);
+        auto* data = lane.words.data();
+        lane.batch = {nullptr, {data, data}, plan->offsets.data(), plan->noEdges.data(), 0, 0, 0,
+                      0,       nullptr};
+    }
+    fused_ = std::move(plan);
+}
+
+bool Scheduler::IslandPool::evaluateFused(const kirima_fusion_body& body,
+                                          kirima_fusion_batch& view) {
+    if (!fused_ || std::popcount(view.ready) < 2 || !allowed()) return false;
+    auto& plan = *fused_;
+    // Ranks are in the same order as the generated straight-line evaluator.
+    // This prefix may be interrupted by a consumer made ready at commit.
+    std::uint64_t prefix = 0;
+    for (auto bits = view.ready; bits; bits &= bits - 1) {
+        const auto i = std::countr_zero(bits);
+        const auto bit = UINT64_C(1) << i;
+        if (!(plan.eligible & bit) || (plan.conflicts[i] & prefix)) break;
+        prefix |= bit;
+    }
+    const auto size = static_cast<std::size_t>(std::popcount(prefix));
+    if (size < 2) return false;
+    const auto n = std::min(size, plan.lanes.size());
+    for (std::size_t i = 0; i < n; ++i) {
+        auto& lane = plan.lanes[i];
+        lane.batch.ready = lane.batch.visited = lane.batch.writes = lane.batch.changes = 0;
+        for (std::size_t j = 0; j < body.slot_count; ++j) {
+            const auto planes = body.slots[j].planes;
+            std::copy_n(view.domains[planes - 1] + view.offsets[j], planes,
+                        lane.words.data() + plan.offsets[j]);
+        }
+    }
+    std::size_t task = 0;
+    for (auto bits = prefix; bits; bits &= bits - 1)
+        plan.lanes[task++ % n].batch.ready |= UINT64_C(1) << std::countr_zero(bits);
+    plan.active = &body;
+    dispatch(size);
+    plan.active = nullptr;
+    auto& activity = owner_.parallelActivity_;
+    for (std::size_t i = 0; i < n; ++i) {
+        const auto& result = plan.lanes[i].batch;
+        if (result.visited != result.ready ||
+            result.writes != static_cast<std::uint64_t>(std::popcount(result.visited))) {
+            activity.discarded += size;
+            return false;
+        }
+    }
+    // No observer can run between these commits. Each visited member has
+    // exactly one full-width store. Publish even an unchanged write in the
+    // logical counts, then take the original post-member interrupt check.
+    bool interrupted = false;
+    task = 0;
+    for (auto bits = prefix; bits; bits &= bits - 1) {
+        const auto i = std::countr_zero(bits);
+        if (i != std::countr_zero(view.ready)) break;
+        const auto slot = plan.outputs[i];
+        const auto planes = body.slots[slot].planes;
+        const auto* value = plan.lanes[task++ % n].words.data() + plan.offsets[slot];
+        auto* dest = view.domains[planes - 1] + view.offsets[slot];
+        const auto changed = (dest[0] ^ value[0]) | (planes == 2 ? dest[1] ^ value[1] : 0);
+        const auto bit = UINT64_C(1) << i;
+        ++view.writes;
+        view.ready &= ~bit;
+        view.visited |= bit;
+        if (changed) {
+            std::copy_n(value, planes, dest);
+            ++view.changes;
+            view.ready |= owner_.combSteps_[i].woken(changed);
+        }
+        interrupted = view.interrupt && *view.interrupt;
+        if (interrupted) break;
+    }
+    activity.committed += task;
+    activity.fusedCommitted += task;
+    activity.discarded += size - task;
+    // A newly ready earlier member or an uncertified suffix continues in
+    // the original evaluator, without repeating the committed prefix.
+    return !view.ready || interrupted;
+}
+
 }  // namespace kirimasim::kernel

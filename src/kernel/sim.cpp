@@ -1263,7 +1263,8 @@ void Scheduler::evaluateFusedComb(const kirima_fusion_body& fusion, std::uint64_
         nullptr,
     };
     if (ctx_.coverage().codeCounts().empty()) {
-        fusion.evaluate(toC(ctx_), &view);
+        if (!parallel_ || !parallel_->evaluateFused(fusion, view))
+            fusion.evaluate(toC(ctx_), &view);
     } else {
         const auto* service =
             static_cast<const kirima_code_coverage_api_v1*>(kirima_get_kernel_api()->query_service(
@@ -3156,10 +3157,7 @@ bool Scheduler::writeRaw(SlotId s, std::uint32_t elem, std::uint32_t lsb, std::u
         counters_.increment(cChanges_);
         p[0] = now[0];
         if (four) p[1] = now[1];
-        readyComb_ |= writingComb_->consumers;
-        const auto changed = (now[0] ^ old[0]) | (now[1] ^ old[1]);
-        for (const auto& [bits, members] : writingComb_->partial)
-            if (changed & bits) readyComb_ |= members;
+        readyComb_ |= writingComb_->woken((now[0] ^ old[0]) | (now[1] ^ old[1]));
         return true;
     }
     const auto slot = s.index();

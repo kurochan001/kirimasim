@@ -561,6 +561,7 @@ public:
     /// Physical activity for diagnostics, outside the logical event counters.
     struct ParallelActivity {
         std::uint64_t dispatches = 0, workerEvaluations = 0, committed = 0, discarded = 0;
+        std::uint64_t fusedCommitted = 0;
     };
     [[nodiscard]] const ParallelActivity& parallelActivity() const { return parallelActivity_; }
     struct CombMember {
@@ -2142,6 +2143,12 @@ private:
         std::uint64_t consumers = 0;
         std::vector<kirima_fusion_edge> partial;
         std::uint64_t observationGeneration;
+        [[nodiscard]] std::uint64_t woken(std::uint64_t changed) const {
+            auto result = consumers;
+            for (const auto& [bits, members] : partial)
+                if (changed & bits) result |= members;
+            return result;
+        }
     };
     std::vector<CombStep> combSteps_;
     std::vector<std::uint64_t> combOffsets_;
