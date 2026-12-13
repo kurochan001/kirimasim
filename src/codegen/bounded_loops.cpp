@@ -25,7 +25,7 @@ std::optional<std::int64_t> integer(const sir::Design& design, const Operand& op
 }
 
 struct Loop {
-    std::size_t field, preheader, latch;
+    std::size_t field, preheader, initialStore, latch;
     std::vector<std::size_t> repeated;
     std::uint32_t trips;
 };
@@ -76,7 +76,14 @@ std::optional<Loop> match(const sir::Design& design, const sir::Process& process
 
     const auto& init = process.blocks[preheader].instrs;
     if (init.size() < 2 || init.back().op != Op::Br) return {};
-    const auto& store = init[init.size() - 2];
+    // A statement probe can separate the initialization from the branch.
+    // Retain its position in generated code and the precise store checked
+    // below in the proof that no other instruction can write the counter.
+    auto pos = init.size() - 1;
+    while (pos && init[pos - 1].op == Op::CodeHit)
+        --pos;
+    if (!pos) return {};
+    const auto& store = init[pos - 1];
     if (store.op != storeOp || !wholeCounter(store.operands[0])) return {};
     const auto start = integer(design, store.operands[1], type);
     if (!start || *start < 0) return {};
@@ -112,7 +119,8 @@ std::optional<Loop> match(const sir::Design& design, const sir::Process& process
         for (const auto pred : incoming[node])
             if (!member[pred] && !(node == body && pred == header)) return {};
     region.push_back(header);
-    return Loop{field, preheader, latch, std::move(region), static_cast<std::uint32_t>(trips)};
+    return Loop{field, preheader,         pos - 1,
+                latch, std::move(region), static_cast<std::uint32_t>(trips)};
 }
 
 bool edges(const sir::Process& process, Edges& incoming, Edges& outgoing) {
@@ -184,7 +192,7 @@ std::optional<BoundedLoops> frameLoops(const sir::Design& design, sir::ProcessId
                 if (!binding) return {};
                 const auto& loop = *binding;
                 if (in.op == Op::Fload && fieldAt[b] == arg.id) continue;
-                if ((b == loop.preheader && &in == &ins[ins.size() - 2]) ||
+                if ((b == loop.preheader && &in == &ins[loop.initialStore]) ||
                     (b == loop.latch && &in == &ins[2]))
                     continue;
                 return {};
@@ -290,7 +298,8 @@ std::optional<BoundedLoops> slotLoops(const sir::Design& d, sir::ProcessId id,
             // counter or forcing a part of it, invalidate its trip bound.
             for (const auto& op : in.operands) {
                 if (op.kind != Operand::Kind::Slot || op.id != loop->field) continue;
-                if (in.op == Op::Load || (b == loop->preheader && &in == &ins[ins.size() - 2]) ||
+                if (in.op == Op::Load ||
+                    (b == loop->preheader && &in == &ins[loop->initialStore]) ||
                     (b == loop->latch && &in == &ins[2]))
                     continue;
                 return {};

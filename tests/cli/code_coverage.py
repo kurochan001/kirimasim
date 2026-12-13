@@ -392,6 +392,40 @@ endmodule
     assert 'identity or layout mismatch' in result.stderr, result.stderr
 
 
+def check_probed_calls_and_loops(exe, work, run):
+    # CODEGEN_SPEC P12 M2. Neither an unconditional hit in a copy
+    # function nor the hit after loop initialization changes eligibility.
+    (work/'copy-loop.sv').write_text("""module t;
+  logic [7:0] a, b, c;
+  function automatic logic [7:0] copy(input logic [7:0] v);
+    copy = v;
+  endfunction
+  always_comb b = copy(a);
+  always_comb begin
+    for (int unsigned i = 0; i < 8; i = i + 1)
+      c[i] = b[7-i];
+  end
+  initial begin
+    #1 a = 8'h56; #1 $display("%h", c);
+  end
+endmodule
+""")
+    args = [exe, BOTH, OUT, '--cache-dir=copy-cache', '--report-tier=calls.jsonl', 'copy-loop.sv']
+    for state in (2, 4):
+        flags = [*args, f'--state={state}']
+        reference = run([*flags, '--tier=vm'], work)
+        expected = (work/'code.json').read_bytes()
+        # Initial settle and one change to a. The loop takes eight trips.
+        points = json.loads(expected)['code']['points']
+        assert [(p['source'][1], p['count']) for p in points[:4]] == [
+            (4, 2), (6, 2), (8, 2), (9, 16)]
+        for route, key in [('--tier=native', 'native_calls'), ('--tier-check', 'check_native_calls')]:
+            assert run([*flags, route], work).stdout == reference.stdout
+            assert (work/'code.json').read_bytes() == expected
+            rows = [json.loads(line) for line in (work/'calls.jsonl').read_text().splitlines()]
+            assert [r[key] for r in rows if r['island'] is not None] == [2, 2], rows
+
+
 def check_generated_hits(exe, work, run):
     # Corrupt only generated instructions. Reordering leaves the totals
     # unchanged and must still report the first differing hit (CLI 2.10).
@@ -443,4 +477,5 @@ def check_code(exe, work, run):
     check_merge(exe, work, run)
     check_short_circuit(exe, work, run)
     check_tiers(exe, work, run)
+    check_probed_calls_and_loops(exe, work, run)
     check_generated_hits(exe, work, run)

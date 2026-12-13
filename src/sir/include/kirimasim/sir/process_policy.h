@@ -40,7 +40,9 @@ inline bool sensitiveDuringExecution(ProcessKind kind, bool holding) {
 /// For a verified scalar function whose only work copies ordinary locals,
 /// return the input returned without conversion. Callers retain resource limits
 /// and any observable initialization of its automatic storage.
-std::optional<std::uint32_t> returnedScalarInput(const Subroutine&);
+/// Only callers that emit every unconditional probe at the call site can
+/// use this shortcut for an instrumented body.
+std::optional<std::uint32_t> returnedScalarInput(const Subroutine&, bool emitsProbes = false);
 bool isArrayParam(const Subroutine&, const Param&, const Design&);
 inline bool isRefParam(const Param& param) noexcept {
     return param.dir == Direction::Ref || param.dir == Direction::ConstRef;

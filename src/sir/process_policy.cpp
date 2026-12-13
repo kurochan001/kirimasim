@@ -43,7 +43,7 @@ bool isArrayParam(const Subroutine& s, const Param& p, const Design& d) {
                                      s.frame[p.frameVar.index()].type.kind != TypeKind::Ref
                                : !d.slot(p.slot).dims.empty();
 }
-std::optional<std::uint32_t> returnedScalarInput(const Subroutine& sub) {
+std::optional<std::uint32_t> returnedScalarInput(const Subroutine& sub, bool emitsProbes) {
     const auto scalar = [](Type type) { return isIntegral(type) && type.width <= 64; };
     if (!sub.activation.scopes.empty() || !sub.activation.extents.empty() ||
         sub.activation.inheritCaptures || sub.frameOf.kind != Owner::Kind::None)
@@ -64,6 +64,7 @@ std::optional<std::uint32_t> returnedScalarInput(const Subroutine& sub) {
     }
     for (const auto& in : sub.blocks.front().instrs) {
         const auto& ops = in.operands;
+        if (emitsProbes && in.op == Op::CodeHit && ops.size() == 1) continue;
         if (in.op == Op::Ret && ops.size() == 1 && ops[0].kind == Operand::Kind::Temp) {
             const auto index = temps[ops[0].id];
             if (index && sub.params[*index].type == sub.returnType) return index;

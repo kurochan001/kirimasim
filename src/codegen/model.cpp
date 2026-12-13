@@ -1262,6 +1262,11 @@ private:
                 if (fn.returnedInput) {
                     const auto& input = in.operands[*fn.returnedInput + 1];
                     if (type(input) != sub.returnType) return false;
+                    // The only remaining effects of this straight-line copy
+                    // are its probes, in the callee's original order.
+                    if (!d_.codeKinds.empty())
+                        for (const auto& op : sub.blocks.front().instrs)
+                            if (op.op == Op::CodeHit) emitHit(op);
                     out_ << "  t[" << in.result.index() << "] = " << value(input) << ";\n";
                     return true;
                 }
@@ -1362,7 +1367,7 @@ const ScalarFunction& Body::function(sir::SubroutineId id) {
     auto& fn = it->second;
     if (!inserted || d_.foreignReflection) return fn;
     const auto& sub = d_.subroutine(id);
-    if (auto input = sir::returnedScalarInput(sub)) {
+    if (auto input = sir::returnedScalarInput(sub, true)) {
         fn.returnedInput = input;
         fn.steps = sub.blocks.front().instrs.size();
     } else if (functions_.allowDefinitions && sub.numTemps <= partSize) {
