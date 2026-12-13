@@ -88,6 +88,12 @@ def additional_cases():
                    "--instance=escaped_top.\\branch.dot ", "--depth=1")
     assert paths(overlap) == ["escaped_top.branch", "escaped_top.branch.dot",
                               "escaped_top.\\branch.dot "]
+    # An explicit child selection supplies its own depth even if the
+    # parent's selection ends at that child. Preserve tree order.
+    extended = paths(rows(ESCAPED, "--instance=escaped_top.branch", "--instance=escaped_top",
+                          "--instance=escaped_top.branch", "--depth=1"))
+    assert extended[:3] == ["escaped_top", "escaped_top.branch", "escaped_top.branch.dot"]
+    assert extended.count("escaped_top.branch") == 1
     all_escaped = rows(ESCAPED, "--depth=all")
     assert len(all_escaped) == 10
     names = paths(all_escaped)

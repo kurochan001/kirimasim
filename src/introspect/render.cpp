@@ -227,8 +227,9 @@ std::string render(const Design& design, const Query& query, bool json, Tool too
         const auto parent = instance.parent;
         if ((!parent && query.paths.empty()) || missing.erase(instance.path))
             remaining[i] = query.depth;
-        else if (parent && remaining[*parent] && *remaining[*parent] != 0) {
-            const auto depth = *remaining[*parent];
+        else if (parent) {
+            const auto depth = remaining[*parent].value_or(0);
+            if (depth == 0) continue;
             remaining[i] = depth == std::numeric_limits<std::uint64_t>::max() ? depth : depth - 1;
         }
     }
