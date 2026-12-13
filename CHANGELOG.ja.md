@@ -11,6 +11,8 @@
 
 ### Added
 
+- `--sim-threads=N` で静的アイランド内の独立した生成コードを、シミュレーション担当を含む最大 N スレッドで評価できるようにした。結果は担当スレッドが元の順序で反映する。既定値は 1。
+- `--code-coverage=toggle --coverage=counts.json` で各タイムスロットの終了時にビットの変化をインスタンスごとに記録できるようにした。
 - `--code-coverage=line,branch --coverage=counts.json` で行と分岐の実行回数をインスタンスごとに記録できるようにした。同じアイランド設定で VM、生成コード、融合領域の回数が一致する（[P12 M2 の検証](docs/measurements/2026-12-13/p12-m2/summary.ja.md)）。
 - `kirimasim inspect`（P8 M1）で、シミュレーションを開始せずに階層、ポート、接続、パラメータをテキストまたは JSON で表示できるようにした。
 - `--collect=pressure|every-safe-point`（CLI.md 2.2、RUNTIME_ABI 6、P7 W2）：VM がスケジューラの安全点でヒープを回収する時。既定の `pressure` は、ヒープか文字列が前回の回収で生き残った量の 2 倍に育ったときに回収し、`every-safe-point` はこれまでの動きを残す（試験と根の漏れ探しのため）。

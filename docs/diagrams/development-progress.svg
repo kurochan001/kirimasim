@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · Development progress</title>
-  <desc id="desc">P0–P6 are complete. Release 0.6.1 includes lib-create. P7 is in progress. The five UVM optimization tasks are complete. Timing against another simulator is pending. The parallel execution study follows P15 M2 and final RTL tuning follows P15 M4. P8 M1 design inspection is implemented. The setup action is on main. Linux and macOS archives are planned for the next release.</desc>
+  <desc id="desc">P0–P6 are complete. Release 0.6.1 includes lib-create. P7 is in progress. The five UVM optimization tasks are complete. Timing against another simulator is pending. Parallel workers are available for eligible native code. Final RTL tuning follows P15 M4. P8 M1 design inspection is implemented. The setup action is on main. Linux and macOS archives are planned for the next release.</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -38,7 +38,7 @@
   <text x="654" y="279" class="status active" text-anchor="end">W1–W5 complete · 5 SPI tests replayed</text>
   <path d="M24 289h632" stroke="#dce4e4"/>
   <text x="26" y="313" class="name">Parallel execution</text>
-  <text x="654" y="313" class="status" text-anchor="end">Plan approved. Study follows P15 M2</text>
+  <text x="654" y="313" class="status" text-anchor="end">M2 workers available on request</text>
   <path d="M24 323h632" stroke="#dce4e4"/>
   <text x="26" y="347" class="name">Final tuning of RTL speed</text>
   <text x="654" y="347" class="status" text-anchor="end">Planned after P15 M4</text>

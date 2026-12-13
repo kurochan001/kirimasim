@@ -6,6 +6,14 @@ Date: 2026-12-02. Base `4133d0df`. Status: **approved on 2026-12-07** ([approval
 
 **Moved to P7 (2026-12-06).** The maintainer judged P6 complete with its timing plan, and this part moved to P7. The note keeps its name and its wording of P6.
 
+## Implementation
+
+On 2026-12-14 the maintainer selected two-state CVA6 for the first scaling study. Its [M0 estimate](../measurements/2026-12-14/p7-parallel-m0/summary.md) of the serial kernel share was 37.54%, below the 50% threshold for starting M1. The [scheduler](../spec/SCHEDULER_SPEC.md), [worker boundary](../spec/RUNTIME_ABI.md) and [CLI](../spec/CLI.md) now define the M1 contract.
+
+M2 adds `--sim-threads=N`. For example, `kirimasim --tier=native --enable-pass=islands --sim-threads=2 top.sv` allows one worker alongside the simulation thread. At binding, the VM selects acyclic generated bodies with scalar inputs and a single blocking write or NBA. The scheduler groups consecutive ready members only while their reads and writes are independent. Each task receives a copy of its inputs. Only the simulation thread applies the effects, in the original order. If a notification changes which member is next, the scheduler discards the pending results and resumes from that position.
+
+The VM, tier checking and unproven cases stay serial. The logical counters retain their meaning. A larger thread limit does not guarantee a speedup. The M0 measurements were single-threaded.
+
 ## Purpose
 
 Use several CPU cores for one simulation, with results identical to a run on one thread: the same output, waveforms, exit status, order of every observable effect and logical counters, whatever the number of threads. A run that cannot be divided safely runs as it does today.

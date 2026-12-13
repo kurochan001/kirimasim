@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · 開発の進捗</title>
-  <desc id="desc">P0〜P6 は完了。0.6.1 に lib-create を収録。P7 は進行中。UVM 高速化の W1〜W5 は完了し、他のシミュレータとの速度比較は保留。並列実行の調査は P15 M2 の後、RTL の最終調整は P15 M4 の後。P8 M1 の設計照会は実装済み。セットアップアクションは main に実装済み。Linux と macOS の配布は次のリリースからの予定。</desc>
+  <desc id="desc">P0〜P6 は完了。0.6.1 に lib-create を収録。P7 は進行中。UVM 高速化の W1〜W5 は完了し、他のシミュレータとの速度比較は保留。条件を満たす生成コードで並列実行が可能。RTL の最終調整は P15 M4 の後。P8 M1 の設計照会は実装済み。セットアップアクションは main に実装済み。Linux と macOS の配布は次のリリースからの予定。</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -38,7 +38,7 @@
   <text x="654" y="279" class="status active" text-anchor="end">W1〜W5 完了、SPI 5 試験を再実行</text>
   <path d="M24 289h632" stroke="#dce4e4"/>
   <text x="26" y="313" class="name">並列実行</text>
-  <text x="654" y="313" class="status" text-anchor="end">計画承認済み。P15 M2 の後に調査</text>
+  <text x="654" y="313" class="status" text-anchor="end">M2 でワーカーを導入。既定は 1 スレッド</text>
   <path d="M24 323h632" stroke="#dce4e4"/>
   <text x="26" y="347" class="name">RTL の速度の最終調整</text>
   <text x="654" y="347" class="status" text-anchor="end">P15 M4 の後に予定</text>

@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `--sim-threads=N` lets independent generated bodies in a static island run on up to N threads, including the simulation thread. The simulation thread commits their effects in order. The default is 1.
+- `--code-coverage=toggle --coverage=counts.json` records bit transitions by instance at the end of each time slot.
 - `--code-coverage=line,branch --coverage=counts.json` records line and branch hits by instance. The VM, generated code and fused regions agree for a given island setting ([P12 M2 checks](docs/measurements/2026-12-13/p12-m2/summary.md)).
 - `kirimasim inspect` (P8 M1) shows the elaborated hierarchy, ports, connections and parameters in text or JSON without running simulation.
 - `--collect=pressure|every-safe-point` (CLI.md 2.2, RUNTIME_ABI 6, P7 W2): when the VM collects the heap at the scheduler's safe points. `pressure`, the default, collects when the heap or the strings have grown to twice what survived the last collection; `every-safe-point` keeps the behaviour before, for tests and for finding a missing root.

@@ -4,7 +4,7 @@
 
 **2026-12-14 時点の状況。** 以下の日付別の記録と 11 月 29 日の作業一覧はこれまでの経緯です。
 
-- **P7 は進行中です。** 2026-12-14 に保守者が UVM 高速化（W1〜W5）を完了と判定しました。[SPI の 5 試験](docs/BENCHMARKS.ja.md#p7-spi-avip)はソースと保存 SIR からの実行で標準出力が一致しました。他のシミュレータとの速度比較の前に、実行設定、SPI の転送内容、照合結果、終了時刻、UVM 診断が同等であることを確認します。並列化の調査は P15 M2 の後、RTL の最終調整は P15 M4 の後です。Ibex/CoreMark の 2 値 native で単一スレッドの Verilator 比 1.40% を達成する目標は、P15 以降に持ち越します。P7 の完了判定には使いません。
+- **P7 は進行中です。** 2026-12-14 に保守者が UVM 高速化（W1〜W5）を完了と判定しました。[SPI の 5 試験](docs/BENCHMARKS.ja.md#p7-spi-avip)はソースと保存 SIR からの実行で標準出力が一致しました。他のシミュレータとの速度比較の前に、実行設定、SPI の転送内容、照合結果、終了時刻、UVM 診断が同等であることを確認します。[並列実行 M2](docs/notes/p6-parallel-execution-plan.ja.md#実装) でワーカーを使えるようになりました。次は 2 値の CVA6 で、まとめて評価する処理の数によって実行時間がどう変わるかを測ります。RTL の最終調整は P15 M4 の後です。Ibex/CoreMark の 2 値 native で単一スレッドの Verilator 比 1.40% を達成する目標は、P15 以降に持ち越します。P7 の完了判定には使いません。
 - **P15 は進行中です。** [M0 の命令分類](docs/notes/p15-m0-measurements.ja.md)は未完です。M1 で同一の循環成分に生成コードと VM を混在できるようになり、M2 は閉じたコピー列に対応しました。[12 月 13 日の検証](docs/BENCHMARKS.ja.md#p15-coremark-2026-12-13)では Ibex も CVA6 もクロック領域の一括実行を使いませんでした。対象を広げる前に Ibex のクロックゲートとイベント順序を確認します。R1〜R4 は引き続き追跡指標です。
 
 2026-11-29 に、保守者の依頼で、コミット `4c1f6610` の時点で書きました。書いたのは、下に挙げるレビューと 3 つの提案書を書いたセッションです（Claude Fable 5.2。測定用の入力がないクラウドの作業環境）。保守者のマシンで作業を引き継ぐ Claude Code のセッションに、何が承認済みか、次に何をするか、どこで止まるかを伝えます。非公開のパス、マシン、人の名前は書いていません。
@@ -139,10 +139,10 @@ P4 開始時の Ibex では、2 状態 native のホスト命令数は 4 状態 
 - 全文に起こした CLI.md の 2.8 節を読む。
 - T1 の RUNTIME_ABI の差分と、T2 と T5 のそれぞれの提案書を承認する。
 - 最初の UVM の止めているものへの対応と、柱 1・柱 2 をいつ始めるかを決める。
-- [P12](docs/notes/p12-code-coverage-plan.ja.md) の M1、P10 M2a、[P12 M2](docs/measurements/2026-12-13/p12-m2/summary.ja.md) は実装済み。次は M3 のトグルの仕様を審議する。
+- [P12](docs/notes/p12-code-coverage-plan.ja.md) の M1、P10 M2a、[P12 M2](docs/measurements/2026-12-13/p12-m2/summary.ja.md) は実装済み。P12 M3 でトグルを数える。次は M4 の式の計測規則を審議する。
 - 回路図、トレース、VS Code での統合デバッグ表示の [P14 計画](docs/notes/p14-integrated-debug-plan.ja.md)を承認し（2026-12-01 に追加）、順序の位置を決め、その承認事項（新しいリポジトリ kirimasim-vscode、拡張機能だけの依存としての EPL-2.0 の elkjs、`introspect` の `sir` への依存、Python のサービスの pywellen）を決める。
 - [P15](docs/notes/p15-fewer-events-plan.ja.md) の仕様変更は提案ごとに確認する。M1・M2 の最初の改訂は反映済み。M3 の記憶域と M4 のカウンタについては別途判断する。
-- [並列実行の計画](docs/notes/p6-parallel-execution-plan.ja.md)の M0 調査の後にしきい値を決める。調査は P15 M2 の後に行う。開始条件を満たした場合に実装に進む。
+- [並列実行 M3](docs/notes/p6-parallel-execution-plan.ja.md) を M0 の負荷で検証する。独立性や反映順序を保証できない処理は直列で実行する。
 - 姉妹リポジトリについて。kirimasim-regress は、結果ファイルと `$error` を数えるオプションを、今も「提案」「未決」としています。kirimasim-uvm-tests は、クラスのハンドルを添字にした連想配列を段階 2 に置いていますが、静的な記憶域から到達するので、段階 0 で必要になります。
 
 ## 5. 横のマイルストーンと、まだ残っている承認
@@ -151,4 +151,4 @@ P4 開始時の Ibex では、2 状態 native のホスト命令数は 4 状態 
 
 [P13 計画](docs/notes/p13-waveform-viewer-plan.ja.md)は、2026-11-30 に保守者が承認し、順序も決まりました。M1 は P8 M1 の直後、M2 は P8 M3 の後、M3 は P9 M5 の後、M4 は M3 の後で、横のマイルストーンは一度に 1 つです。各マイルストーンは、それ自身の提案書から始めます。pywellen 0.25.7 は `tools/` の確認ツールだけの依存として承認され、Surfer のソースは読んでよいものの、そのコードを kirimasim に写すことはしません。回路図、トレース、VS Code での統合デバッグ表示の [P14 計画](docs/notes/p14-integrated-debug-plan.ja.md)（2026-12-01 に保守者の依頼で追加）は提案で、承認されておらず、順序の位置も決まっていません。その M0 は main 以外のものを必要としません。計画が承認されるまでは始めません。
 
-[P15 計画](docs/notes/p15-fewer-events-plan.ja.md)は 2026-12-12 に承認済みです。P12 M2 は実装済みです。M3 には引き続き M0 の命令内訳が必要です。2026-12-07 に承認された[並列実行の計画](docs/notes/p6-parallel-execution-plan.ja.md)は P7 に属します。その M0 調査は P15 M2 で R2 を測った後に行います。
+[P15 計画](docs/notes/p15-fewer-events-plan.ja.md)は 2026-12-12 に承認済みです。P12 M3 は実装済みです。P15 M3 には引き続き M0 の命令内訳が必要です。2026-12-07 に承認された[並列実行の計画](docs/notes/p6-parallel-execution-plan.ja.md)は P7 に属します。[M0 調査](docs/measurements/2026-12-14/p7-parallel-m0/summary.ja.md)で 2 値の CVA6 のカーネル直列処理の割合は推定 37.54% となり、M1 開始のしきい値 50% を下回りました。
