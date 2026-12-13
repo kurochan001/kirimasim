@@ -1400,18 +1400,23 @@ void Scheduler::evaluateIsland(std::uint32_t batch) {
         ++(known ? stats.two : stats.four);
     }
     auto* region = fusionFor(islandBatches_[batch].island);
+    FusionCounts* clocked = nullptr;
     if (region) {
         if (region->mask) {
             evaluateCombGroup(batch, *region);
         } else if (raceOrder_ || tracingRace() || liveNbaEvents_ || ctx_.vpi().enabled() ||
                    !heldOf_.empty() || wallTimeLimit_) {
             if (reportFusion_) ++region->counts.observerFallbacks;
-        } else if (islandBatches_[batch].phase || islandBatches_[batch].dirty.size() < 2) {
-            if (reportFusion_) ++region->counts.schedulingFallbacks;
         } else {
-            issuingRun_ = &region->counts;
-            firstIssueSlot_ = slotNbas_.size();
-            countedRun_ = UINT32_MAX;
+            const auto& pending = islandBatches_[batch];
+            // A single port driver can still wake several clocked members
+            // while the same Active entry is running.
+            if (pending.phase ||
+                (pending.dirty.size() == 1 && processes_[pending.dirty.front().process].clocked)) {
+                if (reportFusion_) ++region->counts.schedulingFallbacks;
+            } else {
+                clocked = &region->counts;
+            }
         }
     }
     while (!islandBatches_[batch].dirty.empty() && !ending_) {
@@ -1423,6 +1428,15 @@ void Scheduler::evaluateIsland(std::uint32_t batch) {
         const auto& proc = processes_[member.process];
         if (proc.done || proc.gen != member.generation) continue;
         if (proc.component != UINT32_MAX && !enterIteration(proc.component, member)) break;
+        if (clocked) {
+            if (!proc.clocked) {
+                issuingRun_ = nullptr;
+            } else if (!issuingRun_ && !liveNbaEvents_) {
+                issuingRun_ = clocked;
+                firstIssueSlot_ = slotNbas_.size();
+                countedRun_ = UINT32_MAX;
+            }
+        }
         counters_.increment(cMemberEvals_);
         if (fusionCheck_.active) {
             checkFusionMember(ProcessId{member.process});

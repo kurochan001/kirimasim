@@ -1702,9 +1702,9 @@ private:
         // effect before re-arming must be an immediate, sampled NBA or
         // a coverage hit. The kernel verifies actual queue adjacency.
         const auto eligible = [&](const IslandMember& row) {
-            if (!row.native || row.component != UINT32_MAX || row.triggers.size() != 1 ||
-                row.triggers.front().guard != sir::kNone ||
-                row.triggers.front().watch != sir::kNone)
+            if (row.triggers.empty() || std::ranges::any_of(row.triggers, [](const auto& trigger) {
+                    return trigger.guard != sir::kNone || trigger.watch != sir::kNone;
+                }))
                 return false;
             const auto& p = d_.process(row.process);
             if ((p.kind != sir::ProcessKind::Ff && p.kind != sir::ProcessKind::FfPlain) ||
@@ -1733,6 +1733,10 @@ private:
         for (const auto& row : options_.islands) {
             if (row.island >= candidates.size()) return;
             auto& candidate = candidates[row.island];
+            if (!row.native || row.component != UINT32_MAX) candidate.valid = false;
+            // A port connection can share the clock's island. Its own
+            // evaluation stays on the queue and breaks any issuing run.
+            if (d_.process(row.process).kind == sir::ProcessKind::Cont) continue;
             ++candidate.count;
             candidate.valid = candidate.valid && eligible(row);
         }

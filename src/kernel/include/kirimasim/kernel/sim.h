@@ -554,7 +554,7 @@ public:
     /// wait registration and the ordinary queue remain the fallback.
     void bindCombGroup(std::vector<CombMember> members, bool (*ready)(void*), void* host,
                        const kirima_fusion_body* fusion, const kirima_fusion_body* known);
-    /// Complete clocked islands which only issue immediate integral NBAs.
+    /// Complete islands whose clocked members issue only immediate integral NBAs.
     void bindClockedRuns(std::span<const std::uint32_t> islands);
     struct FusionCounts {
         std::uint64_t calls = 0, members = 0, writes = 0, heapPushes = 0, heapPops = 0;

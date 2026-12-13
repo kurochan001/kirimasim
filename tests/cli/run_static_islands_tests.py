@@ -1440,6 +1440,47 @@ endmodule""".replace("OBSERVER", observer))
                     "island.member_evals"]
 
 
+def clocked_port_and_reset(exe, work):
+    # A continuous clock driver may wake a set of flip-flops in the
+    # current batch. Each flop also has a fixed asynchronous reset.
+    src = work / "clock-port.sv"
+    src.write_text("""module top;
+  bit clk, rst_n, d, a, b;
+  wire g = clk;
+  always @(posedge g or negedge rst_n) if (!rst_n) a <= 0; else a <= d;
+  always @(posedge g or negedge rst_n) if (!rst_n) b <= 0; else b <= a;
+  initial begin
+    rst_n=1; d=1; #1 clk=1; #1 $display("%b%b",a,b);
+    clk=0; d=0; #1 clk=1; #1 $display("%b%b",a,b);
+    rst_n=0; #1 $display("%b%b",a,b); $finish;
+  end
+endmodule
+""")
+    saved = work / "clock-port.sir"
+    saved.write_text(run(exe, work, "--dump-sir=1", src).stdout)
+    for state in (2, 4):
+        reference = None
+        for mode in ("--tier=vm", "--tier=native", "--tier-check"):
+            result = run(exe, work, f"--state={state}", mode, f"--load-sir={saved}",
+                         "--report-fusion=clock-port.json", "--stats=json",
+                         f"--cache-dir={work}/clock-port-cache")
+            *lines, stats = result.stdout.splitlines()
+            assert lines == ["10", "01", "00"]
+            counts = json.loads(stats)
+            assert counts["nba.scheduled"] == counts["sched.events.nba"] == 6
+            visits = [counts[k] for k in ("wait.subscriptions", "slot.writes", "slot.changes",
+                                           "sched.events.active", "island.member_evals")]
+            regions = json.loads((work / "clock-port.json").read_bytes())["regions"]
+            if mode == "--tier=vm":
+                assert not regions
+                reference = visits
+            else:
+                assert visits == reference
+                region, = regions
+                assert region["nba_runs"] == 3, region
+
+
+
 def clocked_nba_runs(exe, work):
     # SCHEDULER_SPEC 4.3, 13 and CODEGEN_SPEC P15 M1. The first two
     # issuers overlap. The other RHSs must sample the pre-NBA values.
@@ -1719,6 +1760,7 @@ def main():
             branching_comb_frame_loop(exe, work)
             ordinary_native(exe, work)
         if args.group in (None, "cache"):
+            clocked_port_and_reset(exe, work)
             clocked_nba_runs(exe, work)
             multiple_fusion_regions(exe, work)
             fusion_check_cache(exe, work)
