@@ -823,7 +823,7 @@ def tier_report(exe, work):
                 assert r["check_vm_entries"] == 8 and r["check_vm_instructions"] > 0
                 assert r["native_calls"] == r["vm_entries"] == r["vm_instructions"] == 0
 
-    # Keep a runtime-bound loop to exercise rejection of one member and fallback of its peers.
+    # A runtime-bound loop stays on the VM. Its 16 peers keep their original clock edges.
     source = work / "runtime_bound_shift.sv"
     shift = (bench / "nba_shift.sv").read_text()
     assert "i < 64" in shift
@@ -835,13 +835,10 @@ def tier_report(exe, work):
     reload_rows, reload_stats = profile(*args, f"--load-sir={saved}")
     assert reload_rows == rows and reload_stats == stats
     members = [r for r in rows if r["island"] is not None]
-    blocked = [r for r in members if r["generation"] == "blocked-by-peer"]
-    rejected, = (r for r in members if r["generation"] == "rejected")
-    assert rejected["rejection"] == "process-frame"
-    assert len(blocked) == 16 and all(r["rejection"] is None for r in blocked)
-    assert all(r["blocking_members"] == [rejected["process_id"]] for r in members)
+    rejected, peers = mixed_loop_members(members)
     assert stats["island.evals2"] == 7
-    assert all(r["vm_entries"] == 7 and r["native_calls"] == 0 for r in members)
+    assert rejected["vm_entries"] == 7 and rejected["native_calls"] == 0
+    assert all(r["native_calls"] == 7 and r["vm_entries"] == 0 for r in peers)
     static, = (r for r in rows if r["name"].endswith(".$static"))
     assert static["vm_entries"] == 1 and static["vm_instructions"] > 0
 
@@ -1166,6 +1163,19 @@ endmodule
             assert all(r["native_calls"] == 0 for r in rows if r["island"] is not None)
 
 
+def mixed_loop_members(rows):
+    # CODEGEN_SPEC P15 M1. The one loop in the main process is unsupported.
+    members = [r for r in rows if r["island"] is not None]
+    assert len(members) == 17 and len({r["island"] for r in members}) == 1, members
+    rejected, = (r for r in members if r["generation"] == "rejected")
+    assert rejected["name"] == "nba_shift.always_ff0" and rejected["rejection"] == "process-frame"
+    assert rejected["blocking_members"] == [rejected["process_id"]]
+    peers = [r for r in members if r["generation"] == "available"]
+    assert len(peers) == 16 and all(r["rejection"] is None and not r["blocking_members"]
+                                    for r in peers), peers
+    return rejected, peers
+
+
 def bounded_frame_loops(exe, work, checkpoint_host):
     original = Path(__file__).resolve().parents[2] / "bench" / "nba_shift.sv"
     cache = f"--cache-dir={work / 'cache'}"
@@ -1222,8 +1232,14 @@ def bounded_frame_loops(exe, work, checkpoint_host):
             source.write_text(text.replace(before, after))
             expected, ref, _ = profile(source, state, "--tier=vm")
             output, stats, rows = profile(source, state, "--tier-check")
-            assert len(rows) == 17 and all(r["check_native_calls"] == (16 if eligible else 0)
-                                           for r in rows), (name, rows)
+            if eligible:
+                assert len(rows) == 17 and all(r["check_native_calls"] == 16 for r in rows), (name, rows)
+            else:
+                rejected, peers = mixed_loop_members(rows)
+                assert rejected["vm_entries"] == 16 and rejected["check_native_calls"] == 0
+                assert rejected["check_vm_entries"] == rejected["native_calls"] == 0
+                assert all(r["check_native_calls"] == r["check_vm_entries"] == 16
+                           and r["native_calls"] == r["vm_entries"] == 0 for r in peers), (name, rows)
             assert output == expected and stats["nba.scheduled"] == ref["nba.scheduled"], name
             assert stats["vm.instrs"] == ref["vm.instrs"], name
 
@@ -1235,7 +1251,8 @@ def bounded_frame_loops(exe, work, checkpoint_host):
         run(exe, work, "--tier=native", cache, f"--report-tier={report}", source, "+n=0")
         rows = [json.loads(line) for line in report.read_text().splitlines()]
         assert sum(r["generation"] == "rejected" for r in rows) == 1, rows
-        assert sum(r["generation"] == "blocked-by-peer" for r in rows) == 16, rows
+        rejected, peers = mixed_loop_members(rows)
+        assert all(r["native_calls"] == r["vm_entries"] == 0 for r in [rejected, *peers])
 
     # Preserve the exact partial evaluation when the VM stops mid-loop. Bodies
     # outside the island may run generated code, so vm.instrs is compared per
@@ -1246,6 +1263,10 @@ def bounded_frame_loops(exe, work, checkpoint_host):
         k: v for k, v in stats.items() if k != "vm.instrs"}
     assert [r["vm_instructions"] for r in rows] == [r["vm_instructions"] for r in reference_rows]
     assert any(r["rejection"] == "step-budget" for r in rows)
+    blocked = [r for r in rows if r["generation"] == "blocked-by-peer"]
+    limited, = (r for r in rows if r["rejection"] == "step-budget")
+    assert len(blocked) == 16 and all(r["native_calls"] == 0 for r in rows)
+    assert all(r["blocking_members"] == [limited["process_id"]] for r in rows)
 
     deadline = work / "loop-deadline.sv"
     deadline.write_text(text.replace("endmodule", 'final $display("final-ran");\nendmodule'))
