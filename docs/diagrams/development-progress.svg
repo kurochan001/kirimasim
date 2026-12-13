@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · Development progress</title>
-  <desc id="desc">P0–P6 are complete. Release 0.6.1 includes lib-create. P7 is in progress. All five UVM work items are implemented. Timing against another simulator is pending. The parallel execution study follows P15 M2 and final RTL tuning follows P15 M4. P8 M1 design inspection is implemented. The setup action is on main. Linux and macOS archives are planned for the next release.</desc>
+  <desc id="desc">P0–P6 are complete. Release 0.6.1 includes lib-create. P7 is in progress. The five UVM optimization tasks are complete. Timing against another simulator is pending. The parallel execution study follows P15 M2 and final RTL tuning follows P15 M4. P8 M1 design inspection is implemented. The setup action is on main. Linux and macOS archives are planned for the next release.</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
