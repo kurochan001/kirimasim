@@ -735,7 +735,7 @@ typed instructions of 5.8 rather than embedded heap objects.
   partial format-0 dump omits it; the future complete format must preserve it.
 - Telling `ff` from `ff-plain` by whether `always_ff` was written is to apply the restrictions of the standard to exactly the right range. Optimization (static islands) may treat `ff-plain` the same as `ff`.
 - Whether a called task's body has a wait is decided when SIR is made, by examining the task's body. Functions contain no waits, so function calls do not affect the kind.
-- Candidates for static islands (among `cont`, `comb`, `latch`, `ff` and `ff-plain`, those with no delays, no event controls in the middle and no calls with side effects) are decided by analysis. SIR does not flag them (they are held separately as results of analysis).
+- Candidates for static islands (among `cont`, `comb`, `latch`, `ff` and `ff-plain`, those with no delays, no event controls in the middle and no calls with side effects) are decided by analysis. A top-level `comb-at` may also be a candidate when CODEGEN_SPEC proves its fixed sensitivity and notification order. It still arms before its first execution and does not run automatically at time zero. SIR does not flag candidates (they are held separately as results of analysis).
 
 **Typed implicit containers (approved 2026-11-06):** the process table also carries
 `implicitContainers`, each naming one static scalar container slot and its exact

@@ -31,11 +31,12 @@ The first rule was approved on 2026-10-19, the rest on 2026-11-14 ([proposal](..
 ### Candidates and reasons
 
 - Candidates are the processes SIR_SPEC.md 7.1 names: of the kinds `cont`, `comb`, `latch`, `ff` and `ff-plain`, with no delay, no event control other than at the start, and no call with side effects.
+- P15 M1 also permits a top-level `comb-at` with fixed, unguarded slot triggers in an acyclic group. Prove the original wait, disarm, re-arm and notification order before admitting it. Start with chains of blocking assignments with one writer per output and no competing reader of an intermediate. Exclude uncertain aliases, feedback, external synchronous observations, dynamic waits and side effects. On a failed proof retain ordinary dispatch, including the ordinary native entry when available. Use the same membership decision on all tiers. Keep the original full sensitivity and never add a time-zero evaluation.
 - The first version leaves a process out of islands for any of the reasons below, and the analysis table records, for each process, its island or its reason codes. The codes are stable names. Widening the range later removes a reason; narrowing it would change expected values.
 
 | Code | The process is left out because |
 | --- | --- |
-| `kind` | its kind is not one of the five above |
+| `kind` | its kind is ineligible or an ordinary `comb-at` lacks the proof above |
 | `delay` | it has a delay |
 | `mid-event-control` | it has an event control other than at its start |
 | `side-effect-call` | it calls a subroutine with side effects |
