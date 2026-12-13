@@ -685,6 +685,22 @@ sequence. Include an earlier error followed by a fatal, equal messages from expl
 implicit errors, a cancelled deferred action, a design error, two independent Contexts
 and invalid arguments. Check stderr, first error, counts, final execution and end reason.
 
+#### Line and branch coverage (P12 M2, service 23, version 1)
+
+`query_service(23, 1)` returns an immutable C table
+`kirima_code_coverage_api_v1` with `uint32_t table_bytes` followed by
+`kirima_status (*hit)(kirima_context*, uint32_t point)`. Keep the ABI 0.5
+table unchanged. Require this version only in modules emitting probes.
+Validate the service, table size, function and SIR identity on load.
+Include required services and instrumented SIR in the cache key.
+
+`point` is a zero-based measured index in the verified design. Increment
+the current Context's counter once with saturation and return
+`KIRIMA_DONE`. A check replay adds only to its isolated record. For an
+invalid index or unmeasured target return `KIRIMA_ERROR` without a hit.
+Do not advance time, schedule events, look up names or expose pointers
+to counters.
+
 ### 4.3 Resume functions and frames
 
 ```c

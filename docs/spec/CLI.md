@@ -366,7 +366,7 @@ The text or JSON result goes to standard output and diagnostics go to
 standard error. [INTROSPECTION_SPEC](INTROSPECTION_SPEC.md) defines
 the result. Saved databases and `-o` belong to M1b.
 
-### 2.10 Line and branch coverage (P12 M1, P10 M2a)
+### 2.10 Line and branch coverage (P12 M1 and M2, P10 M2a)
 
 `--code-coverage=line|branch|line,branch` selects code points. The two
 kinds may be given in either order. Reject empty, repeated or unknown
@@ -380,10 +380,12 @@ alone records.
 For simulation require `--coverage=<file>`. For `--dump-sir=1` from
 source, accept the selection without a file and save the instrumentation.
 The selection on `--load-sir` must match the saved kinds and normalized
-scope roots, including the absence of instrumentation. M1 uses the VM
-without islands. With code coverage reject `--tier=native`,
-`--tier-check`, explicit `--enable-pass=islands`, other dump formats and
-non-simulation subcommands with exit code 2. Input errors precede
+scope roots, including the absence of instrumentation. At M2 use the
+ordinary tier, island, cache and fallback rules with or without coverage.
+With `--tier-check` also compare code hits in order and number. Report the
+first mismatch and the body and exit with code 3. With code coverage
+reject other dump formats and non-simulation subcommands with exit code 2.
+Input errors precede
 simulation. Use the same output destination, result reporting, end
 conditions and write errors as for functional coverage.
 

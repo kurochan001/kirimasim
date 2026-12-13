@@ -422,3 +422,23 @@ execution path actually ran in each state mode against the VM.
 Processes that call imported C functions use the VM call boundary in both tier selections. Executable context imports can observe or change reflected signals through VPI, so the existing VPI observer rules apply when their library is loaded. Loading an ordinary DPI library for scalar computation or command-line queries preserves eligibility for otherwise independent native processes and islands.
 
 A host adapter for DPI-C exports exposes only the C names declared by the design. The active Context owns dispatch into the SV body. Both VM and native callers reenter the same simulation scheduler.
+
+## Line and branch coverage (P12 M2)
+
+Execute each SIR `code.hit` once at its original position in the ordinary
+VM, islands, generated bodies and fused regions. Preserve slot accesses,
+sensitivity, waits, time, random streams and evaluation order. A probe
+alone does not exclude a body from generation or fusion. Record each
+actual visit even when the intermediate value has no storage. For `?:`
+use the existing one-bit value. On unknown record true then false.
+
+Generated code uses service 23 of RUNTIME_ABI 4.2. On a missing capability
+or failed precondition fall back before any effect. Never replay an
+executed prefix. On interruption, wait, disable, error or early finish
+keep only the hits reached. Do not repeat an entry on resumption.
+
+With `--tier-check` compare the ordered point indices for each evaluation
+against the reference. Use private records for the comparison. Only the
+actual execution updates user counts. Detect missing or reordered hits
+even after saturation. When disabled, emit no coverage calls, buffers
+or service requirements.

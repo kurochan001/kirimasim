@@ -464,3 +464,15 @@ includes, implicit alternatives, unknown conditions and interrupted runs.
 Check source and saved designs, overlap of selected roots, disabled-mode
 byte and PerfCount identity, input rejection and compatible and incompatible
 merges. Mutants remove, duplicate, misdirect or move a hit past a wait.
+
+### P12 M2 tier comparisons
+
+For the same instrumented design, settings, stimulus and seed, compare
+output and coverage files across the ordinary VM, islands, generated code
+and fused regions on the M1 matrix, the fixed 25, Ibex/CoreMark and the
+CVA6 synthesis view. State the applicable state modes. Record generated
+calls, executed fused members and fallbacks. A fallback-only run does
+not verify a generated path. Test double counting during checking,
+missing, duplicate, reordered and misdirected hits, incompatible services,
+stale caches, waits and interrupted runs. Measure time and peak RSS under
+PERFORMANCE 5.
