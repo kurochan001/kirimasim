@@ -14,6 +14,10 @@ M2 adds `--sim-threads=N`. For example, `kirimasim --tier=native --enable-pass=i
 
 The VM, tier checking and unproven cases stay serial. The logical counters retain their meaning. A larger thread limit does not guarantee a speedup. The M0 measurements were single-threaded.
 
+M3 adds continuous assignments to variables and independent portions of a fused combinational region. A run starting with a continuous assignment needs at least 16 independent members to dispatch. This avoids waking workers for short runs of copies. In a fused region each worker evaluates its assigned members on a private copy of the relevant slot words. The simulation thread rechecks the next member after each write and honours the original interrupt checks. One Active queue entry belongs to one island, so separate entries remain ordered.
+
+For M4, [the generated-model test](../../tests/context/run_parallel_islands.py) requires worker commits on a multi-core host. [The CLI test](../../tests/cli/run_sim_threads_tests.py) checks coverage with one and four threads, including a change reversed within the same time slot. All seven P4 replay groups and both code coverage groups passed with limits of 2 and 18 threads. P9 pauses and P11 snapshots have no implementation to test yet. Their behaviour remains unconfirmed. The M5 scaling report is pending.
+
 ## Purpose
 
 Use several CPU cores for one simulation, with results identical to a run on one thread: the same output, waveforms, exit status, order of every observable effect and logical counters, whatever the number of threads. A run that cannot be divided safely runs as it does today.
