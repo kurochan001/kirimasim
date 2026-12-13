@@ -35,6 +35,16 @@ The [ladder](p4-onward-review-2026-11-29.md#ladder) approved on 2026-11-29 alrea
 | M3 | Compact bodies. Width-matched scalar locals (F4), one-plane storage for `--state=2` (F5), local intermediates (F6), optimization across the members of a region, and storage shared by unobserved pure copies (C3) | Rung R3 on Ibex; four-state time reported beside two-state |
 | M4 | Whole active ranges. Evaluate a range without a dirty test per member where density makes it pay (C2), with the counter definition a person chooses | Rung R4 on Ibex, or a recorded reason why the remaining factor is outside the event path |
 
+### M2 example with two flip-flops
+
+Suppose the kernel encounters `q <= d` before `r <= q` on the same rising
+edge. Both read their inputs in Active. The second assignment captures
+the old `q`, even though the first updates `q` earlier in the NBA region.
+A [single generated entry](../spec/SCHEDULER_SPEC.md#one-generated-entry-for-a-closed-clock-domain-p15-m2)
+preserves that order and the subsequent evaluation of `y = q`.
+
+[![With d at 9 and q at 3, the NBA updates set q to 9 and r to 3. The next Active pass sets y to 9.](../diagrams/p15-clock-edge.svg)](../diagrams/p15-clock-edge.svg)
+
 ## Order and dependencies
 
 - M0 needs only main. M1 needs M0's proposal for regions with clocked members and CombAt processes. M2 needs M1 and an amendment of SCHEDULER_SPEC for the single entry. M3 depends on M0's split, not on M1 or M2. M4 needs M3 and the counter decision.

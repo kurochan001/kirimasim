@@ -46,6 +46,9 @@ Figures of the plans P5 and P8 to P14 show what each plan proposes or has approv
 - [kirimasim and Surfer](p13-surfer-links.svg): waveform files, the WCP client and the CDSP bridge of the [P13 plan](../notes/p13-waveform-viewer-plan.md).
 - [Integrated debug view](p14-debug-architecture.svg): the VS Code extension, the Python service and what it reaches, in the [P14 plan](../notes/p14-integrated-debug-plan.md).
 
+- [Feedback between generated code and the VM](p15-mixed-feedback.svg) traces a two-bit loop in [Architecture](../ARCHITECTURE.md#feedback-between-generated-code-and-the-vm).
+- [Two flip-flops on the same edge](p15-clock-edge.svg) follows the sampled values through Active and NBA in the [P15 plan](../notes/p15-fewer-events-plan.md#m2-example-with-two-flip-flops).
+
 Maintain the `.svg` and `.ja.svg` versions together. Keep the same connections,
 ownership and scope in both languages. Edit labels and coordinates directly;
 keep the root `viewBox`, arrow-line/head coordinates, accessible `title`/`desc`

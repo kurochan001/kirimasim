@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 502" role="img" aria-labelledby="title description" xml:lang="en">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">One feedback loop, two execution paths</title>
+  <desc id="description">Two two-bit variables start at 00. A runs generated C++ and B copies a to b in the VM. A change wakes the other process. After b reaches 11, A writes 11 again. No change wakes B, so the loop settles.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#476274"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: system-ui, -apple-system, "Hiragino Sans", sans-serif; font-size: 18px; fill: #152a37; }
+    .title { font-size: 27px; font-weight: 700; }
+    .label { font-size: 19px; font-weight: 650; }
+    .note { font-size: 17px; fill: #3d5361; }
+    .code, .value { font-family: ui-monospace, Menlo, Consolas, "Hiragino Sans", monospace; font-size: 18px; }
+    .value { font-size: 21px; font-weight: 650; }
+    .rule { stroke: #c7d4db; fill: none; stroke-width: 1.4; }
+    .link { stroke: #476274; fill: none; stroke-width: 2.2; marker-end: url(#arrow); }
+    .native { fill: #e4f5f3; stroke: #68a7a0; }
+    .vm { fill: #fff3de; stroke: #c49343; }
+    .band { fill: #f1f5f7; }
+    .changed { fill: #d3eee9; }
+  </style>
+  <rect x="1" y="1" width="918" height="500" rx="16" fill="#fff" stroke="#d8e3e8"/>
+  <text x="32" y="47" class="title">One feedback loop, two execution paths</text>
+  <text x="32" y="80" class="note">Both signals start at 00. On enable, the kernel runs A. Each signal holds two bits.</text>
+  <!-- Feedback dependencies -->
+  <rect x="32" y="112" width="302" height="111" rx="12" class="native"/>
+  <text x="183" y="146" class="label" text-anchor="middle">A   Generated C++</text>
+  <text x="183" y="186" class="code" text-anchor="middle">a = (b &lt;&lt; 1) | 1</text>
+  <rect x="586" y="112" width="302" height="111" rx="12" class="vm"/>
+  <text x="737" y="146" class="label" text-anchor="middle">B   VM</text>
+  <text x="737" y="181" class="note" text-anchor="middle">Copy a to b in a loop</text>
+  <text x="737" y="205" class="note" text-anchor="middle">with a runtime trip count.</text>
+  <path d="M334 148 H582" class="link"/>
+  <text x="460" y="136" class="note" text-anchor="middle">a changes</text>
+  <path d="M586 187 H338" class="link"/>
+  <text x="460" y="214" class="note" text-anchor="middle">b changes</text>
+  <!-- Values after each evaluation -->
+  <rect x="32" y="253" width="856" height="43" rx="7" class="band"/>
+  <text x="99" y="281" class="label" text-anchor="middle">Round</text>
+  <text x="268" y="281" class="label" text-anchor="middle">A writes a</text>
+  <text x="478" y="281" class="label" text-anchor="middle">B writes b</text>
+  <text x="726" y="281" class="label" text-anchor="middle">Next step</text>
+  <text x="99" y="329" class="code" text-anchor="middle">1</text>
+  <text x="268" y="329" class="value" text-anchor="middle">01</text>
+  <text x="478" y="329" class="value" text-anchor="middle">01</text>
+  <text x="726" y="329" class="note" text-anchor="middle">Wake A</text>
+  <text x="99" y="377" class="code" text-anchor="middle">2</text>
+  <text x="268" y="377" class="value" text-anchor="middle">11</text>
+  <text x="478" y="377" class="value" text-anchor="middle">11</text>
+  <text x="726" y="377" class="note" text-anchor="middle">Wake A</text>
+  <text x="99" y="425" class="code" text-anchor="middle">3</text>
+  <text x="268" y="425" class="value" text-anchor="middle">11</text>
+  <text x="478" y="425" class="note" text-anchor="middle">Asleep</text>
+  <text x="726" y="425" class="label" text-anchor="middle">Settled</text>
+  <path d="M32 345 H888 M32 393 H888 M32 441 H888" class="rule"/>
+  <text x="32" y="477" class="note">A writes 11 again in round 3. The value stays the same, so B does not run.</text>
+</svg>

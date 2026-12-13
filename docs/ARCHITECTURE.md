@@ -70,6 +70,16 @@ Some ideas the design is built on:
 - **No global state.** All simulation state lives in a context object, so
   several simulations can run in one process.
 
+### Feedback between generated code and the VM
+
+In this two-bit example, A runs generated C++ and B copies one bit per loop
+iteration in the VM. The kernel runs each process in its original position.
+When A writes `11` a second time, `a` stays at `11` and B stays asleep.
+The [member-level fallback rules](spec/CODEGEN_SPEC.md#member-level-fallback-in-a-static-island-p15-m1)
+also apply when the two processes are in the same cyclic component.
+
+[![Starting at 00, A and B write 01 and then 11. A repeats 11, so B does not run again.](diagrams/p15-mixed-feedback.svg)](diagrams/p15-mixed-feedback.svg)
+
 ## Typed container heap and tier 1 integration
 
 A [GC root](GLOSSARY.md#gc-root) keeps storage reachable across waits and callbacks, so

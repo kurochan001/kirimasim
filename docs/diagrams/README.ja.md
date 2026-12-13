@@ -43,6 +43,9 @@ P5 と P8〜P14 の計画の図は、各計画が提案している、または�
 - [kirimasim と Surfer](p13-surfer-links.ja.svg)：[P13 計画](../notes/p13-waveform-viewer-plan.ja.md)の波形ファイル、WCP のクライアント、CDSP のブリッジ。
 - [統合デバッグ表示](p14-debug-architecture.ja.svg)：[P14 計画](../notes/p14-integrated-debug-plan.ja.md)の VS Code の拡張機能、Python のサービスと、そのつなぎ先。
 
+- [生成コードと VM の間のフィードバック](p15-mixed-feedback.ja.svg)は、[構成資料](../ARCHITECTURE.ja.md#生成コードと-vm-の間のフィードバック)の 2 ビットの例が収束する過程を示します。
+- [同じエッジで動く 2 つのフリップフロップ](p15-clock-edge.ja.svg)は、[P15 計画](../notes/p15-fewer-events-plan.ja.md#m2-で-2-つのフリップフロップを動かす例)の例で Active と NBA の値を追います。
+
 `.svg`と`.ja.svg`を一緒に保守し、接続・所有関係・範囲を合わせます。ラベルと座標を直接編集し、
 ルートの`viewBox`、矢印の線と先端の座標、アクセシビリティ用の`title`・`desc`、埋込み先の代替テキストを
 整合させてください。編集後は、日本語の代替フォントを含めて文字と線の表示を確認します。

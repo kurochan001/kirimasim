@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 530" role="img" aria-labelledby="title description" xml:lang="en">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">What each flip-flop sees on the same edge</title>
+  <desc id="description">Initially d is 9, q is 3, r is 0 and y is 3. In Active, both right-hand sides are sampled. In NBA, q receives 9 and then r receives the old q, 3. On the next Active pass y follows q to 9.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#476274"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: system-ui, -apple-system, "Hiragino Sans", sans-serif; font-size: 18px; fill: #152a37; }
+    .title { font-size: 27px; font-weight: 700; }
+    .label { font-size: 19px; font-weight: 650; }
+    .note { font-size: 17px; fill: #3d5361; }
+    .code, .value { font-family: ui-monospace, Menlo, Consolas, "Hiragino Sans", monospace; font-size: 18px; }
+    .value { font-size: 21px; font-weight: 650; }
+    .rule { stroke: #c7d4db; fill: none; stroke-width: 1.4; }
+    .link { stroke: #476274; fill: none; stroke-width: 2.2; marker-end: url(#arrow); }
+    .native { fill: #e4f5f3; stroke: #68a7a0; }
+    .vm { fill: #fff3de; stroke: #c49343; }
+    .band { fill: #f1f5f7; }
+    .changed { fill: #d3eee9; }
+  </style>
+  <rect x="1" y="1" width="918" height="528" rx="16" fill="#fff" stroke="#d8e3e8"/>
+  <text x="32" y="47" class="title">What each flip-flop sees on the same edge</text>
+  <text x="32" y="80" class="note">The input d is 9. Both nonblocking assignments sample their inputs before either writes.</text>
+  <!-- Private capture, then ordered publication -->
+  <rect x="32" y="104" width="856" height="65" rx="11" class="native"/>
+  <text x="51" y="143" class="label">One generated call</text>
+  <text x="380" y="143" class="code" text-anchor="middle">q &lt;= d</text>
+  <path d="M426 137 H466" class="link"/>
+  <text x="490" y="144" class="value" text-anchor="middle">9</text>
+  <path d="M557 116 V157" class="rule"/>
+  <text x="670" y="143" class="code" text-anchor="middle">r &lt;= q</text>
+  <path d="M718 137 H758" class="link"/>
+  <text x="784" y="144" class="value" text-anchor="middle">3</text>
+  <rect x="32" y="198" width="856" height="44" rx="7" class="band"/>
+  <text x="135" y="227" class="label" text-anchor="middle">Region</text>
+  <text x="301" y="227" class="label" text-anchor="middle">q</text>
+  <text x="393" y="227" class="label" text-anchor="middle">r</text>
+  <text x="485" y="227" class="label" text-anchor="middle">y</text>
+  <text x="571" y="227" class="label">Kernel action</text>
+  <path d="M54 265 V422" class="link"/>
+  <circle cx="54" cy="270" r="5" fill="#476274"/>
+  <text x="140" y="277" class="label" text-anchor="middle">Active</text>
+  <text x="301" y="277" class="code" text-anchor="middle">3</text>
+  <text x="393" y="277" class="code" text-anchor="middle">0</text>
+  <text x="485" y="277" class="code" text-anchor="middle">3</text>
+  <text x="571" y="277" class="note">Sample d and the old q.</text>
+  <path d="M78 295 H888" class="rule"/>
+  <circle cx="54" cy="322" r="5" fill="#476274"/>
+  <text x="140" y="329" class="label" text-anchor="middle">NBA ①</text>
+  <rect x="276" y="303" width="50" height="36" rx="8" class="changed"/>
+  <text x="301" y="329" class="value" text-anchor="middle">9</text>
+  <text x="393" y="329" class="code" text-anchor="middle">0</text>
+  <text x="485" y="329" class="code" text-anchor="middle">3</text>
+  <text x="571" y="329" class="note">Write 9 to q.</text>
+  <path d="M78 347 H888" class="rule"/>
+  <circle cx="54" cy="374" r="5" fill="#476274"/>
+  <text x="140" y="381" class="label" text-anchor="middle">NBA ②</text>
+  <text x="301" y="381" class="code" text-anchor="middle">9</text>
+  <rect x="368" y="355" width="50" height="36" rx="8" class="changed"/>
+  <text x="393" y="381" class="value" text-anchor="middle">3</text>
+  <text x="485" y="381" class="code" text-anchor="middle">3</text>
+  <text x="571" y="381" class="note">Write the captured 3 to r.</text>
+  <path d="M78 399 H888" class="rule"/>
+  <circle cx="54" cy="426" r="5" fill="#476274"/>
+  <text x="140" y="433" class="label" text-anchor="middle">Active</text>
+  <text x="301" y="433" class="code" text-anchor="middle">9</text>
+  <text x="393" y="433" class="code" text-anchor="middle">3</text>
+  <rect x="460" y="407" width="50" height="36" rx="8" class="changed"/>
+  <text x="485" y="433" class="value" text-anchor="middle">9</text>
+  <text x="571" y="433" class="note">Run y = q after q changes.</text>
+  <path d="M78 451 H888" class="rule"/>
+  <text x="32" y="486" class="note">The generated call stages the values privately. The kernel publishes each update in order.</text>
+  <text x="32" y="513" class="note">If another action can intervene, the scheduler uses the ordinary event path.</text>
+</svg>

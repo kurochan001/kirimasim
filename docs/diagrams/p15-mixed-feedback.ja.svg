@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 502" role="img" aria-labelledby="title description" xml:lang="ja">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">循環する2つの処理を、生成コードとVMで分担する</title>
+  <desc id="description">2ビットの変数 a と b はともに 00 から始まる。生成コードで処理 A を実行し、VM で処理 B を実行する。値が変わるたびに相手が起きる。b が 11 になった後、A は a に同じ 11 を書く。B は起きずに収束する。</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#476274"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: system-ui, -apple-system, "Hiragino Sans", sans-serif; font-size: 18px; fill: #152a37; }
+    .title { font-size: 27px; font-weight: 700; }
+    .label { font-size: 19px; font-weight: 650; }
+    .note { font-size: 17px; fill: #3d5361; }
+    .code, .value { font-family: ui-monospace, Menlo, Consolas, "Hiragino Sans", monospace; font-size: 18px; }
+    .value { font-size: 21px; font-weight: 650; }
+    .rule { stroke: #c7d4db; fill: none; stroke-width: 1.4; }
+    .link { stroke: #476274; fill: none; stroke-width: 2.2; marker-end: url(#arrow); }
+    .native { fill: #e4f5f3; stroke: #68a7a0; }
+    .vm { fill: #fff3de; stroke: #c49343; }
+    .band { fill: #f1f5f7; }
+    .changed { fill: #d3eee9; }
+  </style>
+  <rect x="1" y="1" width="918" height="500" rx="16" fill="#fff" stroke="#d8e3e8"/>
+  <text x="32" y="47" class="title">循環する2つの処理を、生成コードとVMで分担する</text>
+  <text x="32" y="80" class="note">a と b は2ビットで、初期値はどちらも 00。イネーブルが立ち上がると A が動きます。</text>
+  <!-- Feedback dependencies -->
+  <rect x="32" y="112" width="302" height="111" rx="12" class="native"/>
+  <text x="183" y="146" class="label" text-anchor="middle">A　生成 C++</text>
+  <text x="183" y="186" class="code" text-anchor="middle">a = (b &lt;&lt; 1) | 1</text>
+  <rect x="586" y="112" width="302" height="111" rx="12" class="vm"/>
+  <text x="737" y="146" class="label" text-anchor="middle">B　VM</text>
+  <text x="737" y="181" class="note" text-anchor="middle">ループで a を b にコピー</text>
+  <text x="737" y="205" class="note" text-anchor="middle">反復回数は実行時に決定</text>
+  <path d="M334 148 H582" class="link"/>
+  <text x="460" y="136" class="note" text-anchor="middle">a が変化</text>
+  <path d="M586 187 H338" class="link"/>
+  <text x="460" y="214" class="note" text-anchor="middle">b が変化</text>
+  <!-- Values after each evaluation -->
+  <rect x="32" y="253" width="856" height="43" rx="7" class="band"/>
+  <text x="99" y="281" class="label" text-anchor="middle">反復</text>
+  <text x="268" y="281" class="label" text-anchor="middle">A が書く a</text>
+  <text x="478" y="281" class="label" text-anchor="middle">B が書く b</text>
+  <text x="726" y="281" class="label" text-anchor="middle">次の動作</text>
+  <text x="99" y="329" class="code" text-anchor="middle">1</text>
+  <text x="268" y="329" class="value" text-anchor="middle">01</text>
+  <text x="478" y="329" class="value" text-anchor="middle">01</text>
+  <text x="726" y="329" class="note" text-anchor="middle">A が再び起きる</text>
+  <text x="99" y="377" class="code" text-anchor="middle">2</text>
+  <text x="268" y="377" class="value" text-anchor="middle">11</text>
+  <text x="478" y="377" class="value" text-anchor="middle">11</text>
+  <text x="726" y="377" class="note" text-anchor="middle">A が再び起きる</text>
+  <text x="99" y="425" class="code" text-anchor="middle">3</text>
+  <text x="268" y="425" class="value" text-anchor="middle">11</text>
+  <text x="478" y="425" class="note" text-anchor="middle">起きない</text>
+  <text x="726" y="425" class="label" text-anchor="middle">収束</text>
+  <path d="M32 345 H888 M32 393 H888 M32 441 H888" class="rule"/>
+  <text x="32" y="477" class="note">3回目に A が書く 11 は前回と同じ値です。変化がないため、B は起きません。</text>
+</svg>
