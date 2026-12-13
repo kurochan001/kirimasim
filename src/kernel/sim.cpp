@@ -3,6 +3,7 @@
 
 #include "kirimasim/kernel/sim.h"
 #include "deep_checks.h"
+#include "island_pool.h"
 #include "kirimasim/kernel/code_coverage_abi.h"
 
 #include <algorithm>
@@ -259,7 +260,10 @@ Scheduler::Scheduler(Context& ctx, Store& store, Counters& counters)
       loadPointChildOrder_(ctx.heap().memoryResource()),
       loadPointPassing_(ctx.heap().memoryResource()) {}
 
-Scheduler::~Scheduler() { abandon(); }
+Scheduler::~Scheduler() {
+    parallel_.reset();
+    abandon();
+}
 void Scheduler::abandon() noexcept {
     ending_ = true;
     cancelNbaEvents();
@@ -1427,6 +1431,7 @@ void Scheduler::evaluateIsland(std::uint32_t batch) {
     }
     while (!islandBatches_[batch].dirty.empty() && !ending_) {
         auto& dirty = islandBatches_[batch].dirty;
+        if (parallel_ && !clock && !fusionCheck_.active) parallel_->prepare(dirty);
         std::pop_heap(dirty.begin(), dirty.end());
         const auto member = dirty.back();
         dirty.pop_back();
@@ -1480,6 +1485,7 @@ void Scheduler::evaluateIsland(std::uint32_t batch) {
             failFusionCheck(check.output);
         fusionCheck_.active = false;
     }
+    if (parallel_) parallel_->discard();
     issuingRun_ = nullptr;
     runningKnownIsland_ = UINT32_MAX;
     runningBatch_ = UINT32_MAX;
@@ -1968,6 +1974,7 @@ bool Scheduler::visitPendingValues(PendingValueVisitor visitor, void* frame) con
 }
 
 void Scheduler::runFinal(std::span<const ProcessId> finals) {
+    parallel_.reset();
     if (reason() == EndReason::Internal) return;
     const bool wasEnding = ending_;
     const EndReason endReason = reason_;

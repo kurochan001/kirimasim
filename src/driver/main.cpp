@@ -136,7 +136,8 @@ void printUsage(std::FILE* out) {
         "         --collect=pressure|every-safe-point,\n"
         "         --race-check=<n>, --race-seed=<n>, --race-nba, --public=<pattern>,\n"
         "         --preserve=none|ports|all,\n"
-        "         --tier=vm|auto|native, --tier-check, --state=2|4, --cxx=<compiler>, "
+        "         --tier=vm|auto|native, --tier-check, --sim-threads=<n>, --state=2|4,\n"
+        "         --cxx=<compiler>, "
         "--cache-dir=<dir>,\n"
         "         --enable-pass=islands, --disable-pass=islands,\n"
         "         --report-islands=<file>, --report-tier=<file>, --report-fusion=<file>,\n"
@@ -208,6 +209,7 @@ struct Options {
     std::uint64_t maxZeroDelay = 1000000;  // the defaults of CLI.md 2.6; 0: no limit
     std::uint64_t maxSlotEvents = 100000000;
     std::uint64_t maxSteps = kirimasim::driver::kDefaultMaxSteps;
+    std::uint32_t simThreads = 0;  // 0 means omitted, including for subcommands.
     std::uint64_t maxWallTime = 0;
     std::uint64_t maxProcs = kirimasim::kernel::Limits{}.maxProcs;
     std::uint64_t maxSccIter = 65536;
@@ -371,7 +373,14 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
             counted = true;
         }
         if (counted) continue;
-        if (arg.starts_with("--max-call-depth=")) {
+        if (arg.starts_with("--sim-threads=")) {
+            std::uint64_t n = 0;
+            if (o.simThreads || !parseCount(arg, "--sim-threads", n) || !n || n > UINT32_MAX) {
+                report.error("--sim-threads needs one integer in 1..4294967295");
+                return kExitInputError;
+            }
+            o.simThreads = static_cast<std::uint32_t>(n);
+        } else if (arg.starts_with("--max-call-depth=")) {
             if (!parseCallDepth(arg, o.maxCallDepth, report)) return kExitInputError;
         } else if (arg.starts_with("--code-coverage=")) {
             auto kinds = arg.substr(std::string_view("--code-coverage=").size());
@@ -791,6 +800,10 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
         } else {
             o.slangArgs.emplace_back(arg);
         }
+    }
+    if (o.simThreads && (!o.command.empty() || o.dumpSir)) {
+        report.error("--sim-threads applies only to simulation");
+        return kExitInputError;
     }
     if (o.command == "lib-create") {
         if (o.libCreate.outDir.empty()) {
@@ -1303,6 +1316,7 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
     }
     if (o.islands && table) run.islands = kirimasim::driver::islandMembers(d, *table, iterations);
     run.tierCheck = o.native.check;
+    if (o.simThreads && !o.raceCount && o.raceRecord < 0) run.simThreads = o.simThreads;
     run.approximateTwoState = o.native.approximateTwoState;
     modules.bind(run);
     run.maxSteps = o.maxSteps;

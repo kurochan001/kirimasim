@@ -85,6 +85,8 @@ struct RunOptions {
     std::vector<sir::SlotId> countedLoopSlots;     ///< By SIR process, or kNone.
     std::vector<sir::ProcessId> checkpointBodies;  ///< Replay their branches during tier checking.
     bool tierCheck = false;
+    /// Maximum execution threads for one simulation, including its caller.
+    std::uint32_t simThreads = 1;
     bool approximateTwoState = false;
     /// --max-steps: instructions one process may run without waiting; 0 is
     /// no limit. Going over ends the run with zero_time_limit

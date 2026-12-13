@@ -23,6 +23,7 @@
 #include <cstdio>
 #include <deque>
 #include <map>
+#include <memory>
 #include <memory_resource>
 #include <optional>
 #include <span>
@@ -542,6 +543,26 @@ public:
     ProcessId addIslandMember(ResumeFn fn, void* frame, std::uint32_t island, std::uint32_t level,
                               bool clocked, bool continuous, std::uint32_t component = UINT32_MAX);
     void nameIterationSlot(SlotId slot, std::string name);
+    /// An acyclic generated body with one scalar output. Reads include
+    /// trigger slots and use physical rather than logical storage IDs.
+    struct IndependentMember {
+        ProcessId process;
+        SlotId output;
+        std::vector<SlotId> reads;
+        ResumeFn native;
+        ResumeFn known;
+        bool nba;
+    };
+    void bindParallel(std::uint32_t threads, std::vector<IndependentMember> members,
+                      bool (*ready)(void*), void* host) noexcept;
+    /// The simulation thread consumes an already evaluated body at its
+    /// ordinary resume point. False leaves the original path untouched.
+    bool commitParallel(ProcessId id, ResumeFn body);
+    /// Physical activity for diagnostics, outside the logical event counters.
+    struct ParallelActivity {
+        std::uint64_t dispatches = 0, workerEvaluations = 0, committed = 0, discarded = 0;
+    };
+    [[nodiscard]] const ParallelActivity& parallelActivity() const { return parallelActivity_; }
     struct CombMember {
         ProcessId process;
         SlotId output;
@@ -2099,6 +2120,9 @@ private:
         std::uint32_t island = UINT32_MAX;
         unsigned phase = 0;
     };
+    class IslandPool;
+    std::unique_ptr<IslandPool> parallel_;
+    ParallelActivity parallelActivity_;
     struct ClockDomain {
         const kirima_clock_domain_v2* entry = nullptr;
         std::vector<ClockMember> members;

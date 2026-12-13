@@ -1196,6 +1196,7 @@ public:
         kernel::startTimeZero(conts, alwayses, initials, combs,
                               [&](kernel::ProcessId k) { sched_.start(k); });
         bindVariableSites();
+        if (options_.simThreads > 1) prepareParallel();
         initialized_ = true;
         return {};
     }
@@ -1540,8 +1541,16 @@ public:
                                                            nullptr};
                         if (counts) ++counts->nativeCalls;
                         auto* ctx = kernel::toC(vm.context_);
-                        const auto result = site ? site(ctx, &activation, &vm.siteBinding_)
-                                                 : native(ctx, &activation);
+                        // The generated body checks ending immediately after
+                        // its effect. Check the live result at the same point.
+                        kirima_status result;
+                        if (vm.options_.simThreads > 1 && f->island &&
+                            vm.sched_.commitParallel(f->kernelId, native))
+                            result = vm.sched_.ending() ? KIRIMA_STOP : KIRIMA_DONE;
+                        else if (site)
+                            result = site(ctx, &activation, &vm.siteBinding_);
+                        else
+                            result = native(ctx, &activation);
                         if (result == KIRIMA_DONE && (early || vm.waitTriggers(*f, proc)))
                             status = kernel::Status::Waiting;
                         else if (result == KIRIMA_ERROR)
@@ -1697,6 +1706,83 @@ private:
         }
         // Keep the existing restrictions for ordinary subroutines.
         return std::ranges::find(seen, false) == seen.end();
+    }
+
+    // A worker never enters the interpreter or a live ABI service. Initially
+    // admit straight-line scalar evaluation ending in exactly one effect.
+    // The ordinary resume path still owns the wait, tier counts and status.
+    void prepareParallel() {
+        if (options_.tierCheck || vpi_.enabled() || options_.waveGlitches || d_.foreignReflection ||
+            !d_.foreignObjects.empty() || !d_.strengthNodes.empty() || !d_.modulePaths.empty() ||
+            !d_.timingChecks.empty())
+            return;
+        using Member = kernel::Scheduler::IndependentMember;
+        const auto eligible = [&](const Frame& f) -> std::optional<Member> {
+            if (!f.island || !f.island->native || f.island->component != UINT32_MAX ||
+                !triggerWaits_[f.process.index()].count)
+                return std::nullopt;
+            const auto& p = d_.process(f.process);
+            const bool nba = p.kind == sir::ProcessKind::Ff || p.kind == sir::ProcessKind::FfPlain;
+            if (!nba && p.kind != sir::ProcessKind::Comb && p.kind != sir::ProcessKind::CombAt)
+                return std::nullopt;
+            if (p.blocks.size() != 1 || p.writes.size() != 1 || !p.frame.empty() ||
+                !p.implicitContainers.empty() || !p.strengthTriggers.empty() || p.numTemps > 256 ||
+                (!nba && f.siteNative))
+                return std::nullopt;
+            const auto& code = p.blocks.front().instrs;
+            if (code.size() < 2 || code.back().op != Op::Ret ||
+                !kernel::stepsFit(0, code.size(), options_.maxSteps))
+                return std::nullopt;
+            const auto& effect = code[code.size() - 2];
+            if (effect.op != (nba ? Op::Nba : Op::Store) ||
+                effect.operands.front().asSlot() != p.writes.front().slot)
+                return std::nullopt;
+            const auto scalar = [&](sir::SlotId id) {
+                const auto& slot = d_.slot(id);
+                return slot.dims.empty() && sir::isIntegral(slot.type) && slot.type.width <= 64;
+            };
+            const auto out = p.writes.front().slot;
+            if (!scalar(out) || d_.slot(out).kind != sir::SlotKind::Var) return std::nullopt;
+            Member member{f.kernelId,       kernelSlot(out),       {},
+                          f.island->native, f.island->nativeKnown, nba};
+            const auto addRead = [&](sir::SlotId slot) {
+                if (!scalar(slot)) return false;
+                const auto key = kernelSlot(slot);
+                if (std::ranges::find(member.reads, key) == member.reads.end())
+                    member.reads.push_back(key);
+                return true;
+            };
+            for (const auto& t : f.island->triggers) {
+                if (t.watch != sir::kNone || t.guard != sir::kNone || !addRead(t.range.slot))
+                    return std::nullopt;
+            }
+            for (std::size_t i = 0; i < code.size() - 2; ++i) {
+                const auto& in = code[i];
+                if (in.result == sir::kNone || !sir::isIntegral(in.type) || in.type.width > 64 ||
+                    !sir::staticIntegralConditionOp(in.op) || in.op == Op::CondX)
+                    return std::nullopt;
+                if (in.op == Op::Load) {
+                    if (!addRead(in.operands.front().asSlot())) return std::nullopt;
+                } else if (std::ranges::any_of(in.operands, [](const auto& arg) {
+                               return arg.kind != Operand::Kind::Temp &&
+                                      arg.kind != Operand::Kind::Const;
+                           })) {
+                    return std::nullopt;
+                }
+            }
+            return member;
+        };
+        try {
+            std::vector<Member> members;
+            for (const auto& f : frames_)
+                if (auto member = eligible(f)) members.push_back(std::move(*member));
+            sched_.bindParallel(options_.simThreads, std::move(members), &readyForFusion, this);
+        } catch (const std::bad_alloc&) {
+            // Optional execution metadata. Nothing has been published.
+            return;
+        } catch (const std::length_error&) {
+            return;
+        }
     }
 
     void prepareClockedRuns() {

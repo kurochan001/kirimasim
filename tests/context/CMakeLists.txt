@@ -6,6 +6,11 @@
 # these (CMakePresets.json).
 find_package(Threads REQUIRED)
 
+add_executable(kirimasim_island_workers island_workers.cpp)
+target_link_libraries(kirimasim_island_workers PRIVATE kirimasim_kernel Threads::Threads)
+add_test(NAME context_island_workers COMMAND kirimasim_island_workers)
+set_tests_properties(context_island_workers PROPERTIES LABELS Context)
+
 add_executable(kirimasim_context_tests context_test.cpp)
 target_link_libraries(kirimasim_context_tests PRIVATE
     kirimasim_front kirimasim_vm kirimasim_kernel kirimasim_sir Threads::Threads)
@@ -88,6 +93,7 @@ endif()
 # runs; a new test adds its executable here.
 add_custom_target(kirimasim_context_all)
 add_dependencies(kirimasim_context_all kirimasim_context_tests kirimasim_stack_tests
+    kirimasim_island_workers
     kirimasim_abi_host kirimasim_emitted_island)
 if(KIRIMASIM_DPI_FIBER)
     add_dependencies(kirimasim_context_all kirimasim_dpi_task_handoff kirimasim_dpi_resume_thread)
