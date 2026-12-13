@@ -476,3 +476,18 @@ not verify a generated path. Test double counting during checking,
 missing, duplicate, reordered and misdirected hits, incompatible services,
 stale caches, waits and interrupted runs. Measure time and peak RSS under
 PERFORMANCE 5.
+
+For these comparisons hold the island setting fixed. Run the VM, native
+and tier check with islands both enabled and disabled. Within each
+setting require identical design output and byte-identical coverage
+files. Check actual visits against the VM for that setting. An explicit
+request for native execution that falls back to the VM verifies only
+the fallback.
+
+Also compare the two schedules. Check design output and point identities.
+Report differences in counts, including points visited only on one
+schedule. Attribute differences to actual evaluations with an independent
+control, such as process entry counts with probes off. An unexplained
+difference fails the comparison. Never suppress a visit or add one to
+make two schedules agree. Include a reconverging combinational path that
+can visit a branch during settlement.
