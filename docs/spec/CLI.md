@@ -204,6 +204,14 @@ individual generated-body calls. A member inlined in a fused
 function is counted in `fused_member_evals`. `--stats=json` and
 PerfCount retain their logical counts.
 
+For a candidate clock domain add `edge_slots`, `single_entry_slots`,
+`edge_evals` and `single_entry_evals` to its region record. Count
+distinct candidate edge time slots and logical member evaluations,
+then the subsets served by a single generated entry. A slot qualifies
+only if all candidate edges in it use that entry. Record fallback
+reasons for checks of scheduling, observation, unsupported operations
+and capacity. Omit these fields on other regions.
+
 `--dump-sir=0` selects the same diagnostic output as `--dump-sir`.
 `--dump-sir=1` writes a verified format-1 design to standard output.
 `--load-sir=<file>` reads one such design and runs it on the selected execution tier (the VM by default).

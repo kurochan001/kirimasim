@@ -514,6 +514,38 @@ requirement. ABI 0.5 continues to apply. All records use the platform C ABI.
   diagnostic run. Report code generation and cold build separately from
   execution. A target which never enters fusion is a control only.
 
+#### Optional clock-domain evaluator (service 19, version 2, P15 M2)
+
+Keep version 1 and the service 20 prefix unchanged. Version 2 is a
+separate optional capability with a uint32_t table byte size. A module
+can append to `kirima_site_module_v1` a service requirement (19, 2),
+a uint32_t domain count and a pointer to constant domain descriptors.
+Zero the fields of unused optional services. Only inspect a complete tail.
+Check the service, layout, design identity and every descriptor against
+the verified design. Decline the extension when those checks fail.
+Keep the ordinary entries available.
+
+Each descriptor lists the clocked process rows, NBA destinations and
+combinational process rows in reference order, with uint32_t counts and
+constant array pointers, and an evaluation function. The host validates
+the exact edge, order, ranges, observer exclusions and safe points
+before entry. A call evaluates only private scalar storage for one
+closed edge. Stage the active values, one ordered record per NBA and
+the ordered fan-out trace in preallocated host-owned scratch. A record
+keeps the process, physical slot, range and both value planes. Never
+call back, borrow a live writable slot or retain pointers. Bounds,
+arithmetic, generation or interrupt failures discard the uncommitted
+result. Run the reference path if the full effect sequence cannot be
+proved before publication. Keep the versioned requirements and
+evaluation mode in the cache key.
+
+Publish effects once through the kernel at the reference positions.
+For checking, compare the isolated trace against the reference and
+publish only the reference. Keep the ordinary path for unsupported
+bodies, event or delayed NBAs, ambiguous ranges, observable interleaving
+or unavailable verification. Verify negotiation, old modules, short
+tables, trace overflow and an interrupted call.
+
 #### Ordinary equal variable stores (service 20, version 1)
 
 **Bind once at load/setup.** The loader negotiates the optional capability
