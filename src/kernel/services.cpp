@@ -28,6 +28,7 @@
 
 namespace kirimasim::kernel {
 namespace {
+constexpr kirima_clock_api_v2 clockApi{sizeof(kirima_clock_api_v2)};
 constexpr kirima_fusion_api fusionApi{sizeof(kirima_fusion_api)};
 }  // namespace
 
@@ -92,7 +93,9 @@ const void* queryService(std::uint32_t id, std::uint32_t version) noexcept {
         }
         case KIRIMA_SERVICE_SEVERITY:
             return version == KIRIMA_SEVERITY_VERSION ? severityService() : nullptr;
-        case KIRIMA_SERVICE_FUSION: return version == KIRIMA_FUSION_VERSION ? &fusionApi : nullptr;
+        case KIRIMA_SERVICE_FUSION:
+            if (version == KIRIMA_CLOCK_VERSION) return &clockApi;
+            return version == KIRIMA_FUSION_VERSION ? &fusionApi : nullptr;
         default: return nullptr;
     }
 }

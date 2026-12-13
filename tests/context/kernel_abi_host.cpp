@@ -7,6 +7,7 @@
 
 #include "kernel_abi_model.h"
 #include "kirimasim/kernel/context.h"
+#include "kirimasim/kernel/model_abi.h"
 #include "kirimasim/kernel/value_abi.h"
 
 extern "C" int check_c_places(const kirima_kernel_api*, kirima_context*, kirima_context*,
@@ -40,6 +41,13 @@ int main(int argc, char** argv) {
         kirima_query_kernel_api(KIRIMA_ABI_MAJOR, 3) != api)
         return 1;
     if (argc != 2 || !checkLoadableModule(api, argv[1])) return 23;
+    const auto* fusion = static_cast<const kirima_fusion_api*>(
+        api->query_service(KIRIMA_SERVICE_FUSION, KIRIMA_FUSION_VERSION));
+    const auto* clock = static_cast<const kirima_clock_api_v2*>(
+        api->query_service(KIRIMA_SERVICE_FUSION, KIRIMA_CLOCK_VERSION));
+    if (!fusion || fusion->table_bytes < sizeof(*fusion) || !clock ||
+        clock->table_bytes < sizeof(*clock) || api->query_service(KIRIMA_SERVICE_FUSION, 0))
+        return 26;
     if (!checkWaitingTask(*api)) return 25;
     if (!checkNativeSeverity(*api)) return 24;
     if (!checkNativeForeign(*api)) return 20;

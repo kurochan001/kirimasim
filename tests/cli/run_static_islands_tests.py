@@ -1440,6 +1440,133 @@ endmodule""".replace("OBSERVER", observer))
                     "island.member_evals"]
 
 
+def clock_domain(exe, work):
+    # SCHEDULER_SPEC 3, RUNTIME_ABI service 19 v2. The second flop always
+    # sees the old value. The third edge does not dirty the fan-out.
+    src = work / "domain.sv"
+    saved = work / "domain.sir"
+    design = """module top;
+  bit clk;
+  bit [3:0] d,q,r,y;
+  always_ff @(posedge clk) q <= d;
+  always_ff @(posedge clk) r <= q;
+  always_comb y = q;
+  initial begin
+    d=3; #1; clk=1; #1; $display("%h %h %h",q,r,y);
+    clk=0; d=9; #1; clk=1; #1; $display("%h %h %h",q,r,y);
+    clk=0; #1; clk=1; #1; $display("%h %h %h",q,r,y);
+    $finish;
+  end
+endmodule
+"""
+    cache = f"--cache-dir={work}/domain-cache"
+
+    def simulate(state, tier, *flags, code=0):
+        result = run(exe, work, tier, f"--state={state}", f"--load-sir={saved}", cache,
+                     "--report-fusion=domain.json", "--report-tier=domain.jsonl",
+                     "--stats=json", "--wave=domain.vcd", *flags, code=code)
+        *lines, stats = result.stdout.splitlines()
+        counts = json.loads(stats)
+        for key in ("vm.instrs", "island.evals2", "island.evals4"):
+            del counts[key]
+        wave, dates = re.subn(rb"\A\$date\r?\n.*?\$end\r?\n", b"",
+                              (work / "domain.vcd").read_bytes(), flags=re.S)
+        assert dates == 1
+        regions = json.loads((work / "domain.json").read_bytes())["regions"]
+        rows = [json.loads(line) for line in (work / "domain.jsonl").read_text().splitlines()]
+        return (lines, counts, wave), regions, rows
+
+    for repeat in (False, True):
+        src.write_text(design.replace("d=3; #1; clk=1;", "d=3; #1; clk=1; #0; clk=0; clk=1;")
+                       if repeat else design)
+        saved.write_text(run(exe, work, "--dump-sir=1", src).stdout)
+        for state in (2, 4):
+            for flags in ((), ("--wave-glitches",), ("--max-slot-events=3",)):
+                if repeat and flags:
+                    continue
+                limit = "--max-slot-events=3" in flags
+                code = 5 if limit else 0
+                expected, empty, _ = simulate(state, "--tier=vm", *flags, code=code)
+                assert not empty
+                if not limit:
+                    assert expected[0] == ["3 0 3", "9 3 9", "9 9 9"], expected[0]
+                    assert expected[1]["nba.scheduled"] == (8 if repeat else 6)
+                for mode in ("--tier=native", "--tier-check"):
+                    actual, (region,), rows = simulate(state, mode, *flags, code=code)
+                    assert actual == expected, (mode, state, flags, actual[:2], expected[:2])
+                    assert region["edge_slots"] == (1 if limit else 3), region
+                    assert region["edge_evals"] == (2 if limit else 10 if repeat else 8), region
+                    calls = 0 if flags else 2 if repeat else 3
+                    evals = 0 if flags else 5 if repeat else 8
+                    assert region["single_entry_slots"] == region["fused_calls"] == calls, region
+                    assert region["single_entry_evals"] == region["fused_member_evals"] == evals
+                    reasons = region["fallbacks"]
+                    assert reasons["observation"] == (3 if "--wave-glitches" in flags else 0)
+                    assert reasons["scheduling"] == (1 if limit else 2 if repeat else 0)
+                    if mode == "--tier=native":
+                        individual = sum(r["native_calls"] for r in rows if r["island"] is not None)
+                        assert individual + evals == actual[1]["island.member_evals"]
+
+    # Dependency order is the reverse of declaration order. A 0-to-Z
+    # transition changes just the unknown plane in the four-state run.
+    src.write_text(design.replace("bit [3:0] d,q,r,y;", "logic [3:0] d,q,r,y,a,b;")
+                   .replace("always_comb y = q;",
+                            "always_comb y=b; always_comb b=a; always_comb a=q;")
+                   .replace("d=3;", "d=0;").replace("d=9;", "d=4'bzzzz;")
+                   .replace("%h %h %h", "%b %b %b"))
+    saved.write_text(run(exe, work, "--dump-sir=1", src).stdout)
+    for state in (2, 4):
+        expected, _, _ = simulate(state, "--tier=vm")
+        lines = ["0000 xxxx 0000", "zzzz 0000 zzzz", "zzzz zzzz zzzz"]
+        assert expected[0] == (lines if state == 4 else ["0000 0000 0000"] * 3)
+        for mode in ("--tier=native", "--tier-check"):
+            actual, (region,), _ = simulate(state, mode)
+            assert actual == expected, (mode, state, actual[:2], expected[:2])
+            assert region["single_entry_slots"] == region["edge_slots"] == 3, region
+            assert region["single_entry_evals"] == region["edge_evals"] == (12 if state == 4 else 6)
+
+    # Mutate only the optional descriptor or the private evaluator. In
+    # particular an interrupted call must not publish a completed prefix.
+    src.write_text(design)
+    saved.write_text(run(exe, work, "--dump-sir=1", src).stdout)
+    expected, _, _ = simulate(2, "--tier=vm")
+    start = "sizeof(kirima_clock_module_v2),KIRIMA_ABI_MAJOR"
+    put = "b->records[b->count++]=record;"
+    for name, before, after, reason, calls in (
+        ("old", start, "sizeof(kirima_site_module_v1),KIRIMA_ABI_MAJOR", "unsupported", 0),
+        ("short", start, "sizeof(kirima_clock_module_v2)-1,KIRIMA_ABI_MAJOR", "unsupported", 0),
+        ("version", "KIRIMA_CLOCK_VERSION},1,clock_domains", "3},1,clock_domains", "unsupported", 0),
+        ("order", "clock_rows[]={0,1,", "clock_rows[]={1,0,", "unsupported", 0),
+        ("target", "clock_targets[]={2,3,", "clock_targets[]={3,2,", "unsupported", 0),
+        ("capacity", "b->count>=b->capacity", "b->count>=1", "capacity", 3),
+        ("interrupt", put, put + " b->status=KIRIMA_CLOCK_INTERRUPTED; return false;", "scheduling", 3),
+        ("trace", put, "record.a^=1; " + put, "unsupported", 3),
+    ):
+        compiler = work / ("domain-" + name)
+        compiler.write_text(f"#!{sys.executable}\n" + f"""
+from pathlib import Path
+import os, sys
+for arg in sys.argv[1:]:
+    if arg.endswith("model.cpp"):
+        path = Path(arg)
+        text = path.read_text()
+        assert text.count({before!r}) == 1
+        path.write_text(text.replace({before!r}, {after!r}))
+os.execvp("c++", ["c++", *sys.argv[1:]])
+""")
+        compiler.chmod(0o700)
+        compiler_option = f"--cxx={compiler}"
+        actual, (region,), _ = simulate(2, "--tier=native", compiler_option)
+        assert actual == expected, name
+        assert region["fused_calls"] == calls, (name, region)
+        assert region["single_entry_slots"] == region["single_entry_evals"] == 0
+        assert region["fallbacks"][reason] == 3, (name, region)
+        if name == "trace":
+            failed = run(exe, work, "--tier-check", "--state=2", f"--load-sir={saved}",
+                         cache, compiler_option, code=3)
+            assert "clock-domain trace disagrees" in failed.stderr
+
+
 def ordinary_comb_at_chain(exe, work):
     # SIR_SPEC 7.1, CODEGEN_SPEC P15 M1. @* arms first, and a 2-state
     # zero must not cause a synthetic time-zero evaluation.
@@ -1820,6 +1947,7 @@ def main():
             branching_comb_frame_loop(exe, work)
             ordinary_native(exe, work)
         if args.group in (None, "cache"):
+            clock_domain(exe, work)
             ordinary_comb_at_chain(exe, work)
             clocked_port_and_reset(exe, work)
             clocked_nba_runs(exe, work)

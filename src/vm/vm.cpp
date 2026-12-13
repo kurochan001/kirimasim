@@ -69,6 +69,7 @@
 #include "kirimasim/kernel/w4ops.h"
 #include "kirimasim/kernel/wide.h"
 #include "kirimasim/sir/classes.h"
+#include "kirimasim/sir/clock_domain.h"
 #include "kirimasim/sir/coverage_layout.h"
 #include "kirimasim/sir/module_path.h"
 #include "kirimasim/sir/monitor_reads.h"
@@ -1744,6 +1745,36 @@ private:
         for (std::uint32_t i = 0; i < candidates.size(); ++i)
             if (candidates[i].valid && candidates[i].count > 1) ids.push_back(i);
         sched_.bindClockedRuns(ids);
+        if (!ids.empty()) prepareClockDomain();
+    }
+
+    static bool readyForFusion(void* host) {
+        const auto& vm = *static_cast<Interpreter*>(host);
+        return vm.later_.empty() && !vm.sched_.hasEndedProcessNotifications();
+    }
+
+    void prepareClockDomain() {
+        const auto plan = sir::directClockDomain(d_);
+        if (!plan || plan->clocked.size() + plan->fanout.size() != options_.islands.size()) return;
+        std::vector<kernel::Scheduler::ClockMember> members;
+        const auto bind = [&](const sir::ClockCopy& copy) {
+            const auto frame = std::ranges::find(frames_, copy.process, &Frame::process);
+            if (frame == frames_.end() || !frame->island || !frame->island->native ||
+                frame->island->component != UINT32_MAX ||
+                triggerWaits_[copy.process.index()].count != 1 ||
+                kernelSlot(copy.output).index() != copy.output.index())
+                return false;
+            members.push_back({frame->kernelId, copy.process.index(), kernelSlot(copy.input),
+                               kernelSlot(copy.output), copy.width});
+            return true;
+        };
+        if (!std::ranges::all_of(plan->clocked, bind) || !std::ranges::all_of(plan->fanout, bind))
+            return;
+        // Each of these bodies is exactly load, assignment, return.
+        const auto* entry =
+            kernel::stepsFit(0, 3, options_.maxSteps) ? options_.clockDomain : nullptr;
+        sched_.bindClockDomain(std::move(members), static_cast<std::uint32_t>(plan->clocked.size()),
+                               plan->producer, entry, options_.tierCheck, &readyForFusion, this);
     }
 
     void prepareCombGroup() {
@@ -1830,11 +1861,7 @@ private:
         }
         // Ordinary resume services deferred frame releases before executing.
         // If there is such work, let it run with its normal process context.
-        const auto ready = [](void* host) {
-            const auto& vm = *static_cast<Interpreter*>(host);
-            return vm.later_.empty() && !vm.sched_.hasEndedProcessNotifications();
-        };
-        sched_.bindCombGroup(std::move(members), ready, this, options_.combFusion,
+        sched_.bindCombGroup(std::move(members), &readyForFusion, this, options_.combFusion,
                              options_.knownCombFusion);
     }
 

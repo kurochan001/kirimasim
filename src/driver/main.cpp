@@ -1399,9 +1399,18 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
                    << ",\"direct_writes\":" << counts.writes
                    << ",\"observer_fallbacks\":" << counts.observerFallbacks
                    << ",\"nba_runs\":" << counts.nbaRuns << ",\"heap_pushes\":" << counts.heapPushes
-                   << ",\"heap_pops\":" << counts.heapPops
-                   << ",\"fallbacks\":{\"scheduling\":" << counts.schedulingFallbacks
-                   << ",\"observation\":" << counts.observerFallbacks << "}}";
+                   << ",\"heap_pops\":" << counts.heapPops;
+            if (counts.clockDomain)
+                stream << ",\"edge_slots\":" << counts.edgeSlots
+                       << ",\"single_entry_slots\":" << counts.singleEntrySlots
+                       << ",\"edge_evals\":" << counts.edgeEvals
+                       << ",\"single_entry_evals\":" << counts.singleEntryEvals;
+            stream << ",\"fallbacks\":{\"scheduling\":" << counts.schedulingFallbacks
+                   << ",\"observation\":" << counts.observerFallbacks;
+            if (counts.clockDomain)
+                stream << ",\"unsupported\":" << counts.unsupportedFallbacks
+                       << ",\"capacity\":" << counts.capacityFallbacks;
+            stream << "}}";
         }
         stream << "]}\n";
         stream.close();

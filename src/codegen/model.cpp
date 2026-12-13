@@ -4,6 +4,7 @@
 #include "bounded_loops.h"
 #include "kirimasim/analysis/islands.h"
 #include "kirimasim/analysis/values.h"
+#include "kirimasim/sir/clock_domain.h"
 #include "kirimasim/sir/constant_index.h"
 #include "kirimasim/sir/frame_layout.h"
 #include "kirimasim/sir/process_policy.h"
@@ -1570,6 +1571,46 @@ void fused_store(kirima_fusion_batch& batch, unsigned slot, unsigned member, W4 
     return out.str();
 }
 
+// All clocked inputs are sampled before the call. Even an NBA that
+// reads another target sees its old value. Only the fan-out sees the
+// sampled producer as the new value, and only on a change.
+void emitClock(std::ostream& out, const sir::ClockDomain& domain) {
+    out << "constexpr uint32_t clock_rows[]={";
+    for (const auto& m : domain.clocked)
+        out << m.process.index() << ',';
+    out << "};\nconstexpr uint32_t clock_targets[]={";
+    for (const auto& m : domain.clocked)
+        out << m.output.index() << ',';
+    out << "};\nconstexpr uint32_t clock_comb[]={";
+    for (const auto& m : domain.fanout)
+        out << m.process.index() << ',';
+    out << "};\n"
+           "void clock_evaluate(kirima_clock_batch_v2* b) {\n"
+           "  const auto push=[&](kirima_clock_record_v2 record) {\n"
+           "    if (b->interrupt && *b->interrupt) { b->status=KIRIMA_CLOCK_INTERRUPTED; return "
+           "false; }\n"
+           "    if (b->count>=b->capacity) { b->status=KIRIMA_CLOCK_OVERFLOW; return false; }\n"
+           "    b->records[b->count++]=record;\n"
+           "    return true;\n"
+           "  };\n";
+    const auto emit = [&](const sir::ClockCopy& m, std::size_t input) {
+        out << "  if (!push({" << m.process.index() << ',' << m.output.index() << ",0," << m.width
+            << ",b->inputs[" << input << "].a,b->inputs[" << input << "].b})) return;\n";
+    };
+    for (std::size_t i = 0; i < domain.clocked.size(); ++i)
+        emit(domain.clocked[i], i);
+    out << "  const auto value=b->inputs[" << domain.producer
+        << "];\n"
+           "  if (value.a!=b->previous.a || value.b!=b->previous.b) {\n";
+    for (const auto& m : domain.fanout)
+        emit(m, domain.producer);
+    out << "  }\n";
+    out << "  if (b->interrupt && *b->interrupt) b->status=KIRIMA_CLOCK_INTERRUPTED;\n"
+           "}\nconstexpr kirima_clock_domain_v2 clock_domains[]={{"
+        << domain.clocked.size() << ',' << domain.clocked.size() << "," << domain.fanout.size()
+        << ",clock_rows,clock_targets,clock_comb,clock_evaluate}};\n";
+}
+
 Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& table,
                 std::uint64_t maxSteps, bool checkBounds, std::vector<KnownIsland>* guards,
                 EmissionOptions options) {
@@ -1971,12 +2012,24 @@ bool equal_site(const kirima_site_binding_v1* binding, W4 v) {
         out << "};\n";
     }
     if (!siteBodies.empty()) {
+        if (!checkBounds && !result.hasFusion && !guards &&
+            std::ranges::all_of(supported, [](bool ok) { return ok; })) {
+            if (const auto plan = sir::directClockDomain(d);
+                plan && plan->clocked.size() + plan->fanout.size() == table.members.size()) {
+                emitClock(out, *plan);
+                result.hasClock = true;
+            }
+        }
         out << "constexpr kirima_site_resume_v1 site_entries[]={";
         for (auto id : result.bodies)
             out << (siteBodies.contains(id) ? "body_sites" + std::to_string(id.index()) : "nullptr")
                 << ',';
-        out << "};\nconstexpr kirima_site_module_v1 extension{{{KIRIMA_MODULE_DESCRIPTOR,"
-               "sizeof(kirima_site_module_v1),";
+        if (result.hasClock)
+            out << "};\nconstexpr kirima_clock_module_v2 extension{{{{KIRIMA_MODULE_DESCRIPTOR,"
+                   "sizeof(kirima_clock_module_v2),";
+        else
+            out << "};\nconstexpr kirima_site_module_v1 extension{{{KIRIMA_MODULE_DESCRIPTOR,"
+                   "sizeof(kirima_site_module_v1),";
     } else if (result.hasFusion)
         out << "constexpr kirima_fusion_module extension{{KIRIMA_MODULE_DESCRIPTOR,"
                "sizeof(kirima_fusion_module),";
@@ -1996,11 +2049,15 @@ bool equal_site(const kirima_site_binding_v1* binding, W4 v) {
                "fused_evaluate}";
     else if (!siteBodies.empty())
         out << "},{},{}";
-    if (!siteBodies.empty())
+    if (!siteBodies.empty()) {
         out << "},{KIRIMA_SERVICE_VARIABLE_SITE,KIRIMA_VARIABLE_SITE_VERSION},"
-               "sizeof(sites)/sizeof(*sites),sites,site_entries};\n"
-               "constexpr const auto& model=extension.prefix.base;\n";
-    else if (result.hasFusion)
+               "sizeof(sites)/sizeof(*sites),sites,site_entries}";
+        if (result.hasClock)
+            out << ",{KIRIMA_SERVICE_FUSION,KIRIMA_CLOCK_VERSION},1,clock_domains};\n"
+                   "constexpr const auto& model=extension.prefix.prefix.base;\n";
+        else
+            out << ";\nconstexpr const auto& model=extension.prefix.base;\n";
+    } else if (result.hasFusion)
         out << "};\nconstexpr const auto& model=extension.base;\n";
     else
         out << "};\n";

@@ -1401,19 +1401,25 @@ void Scheduler::evaluateIsland(std::uint32_t batch) {
     }
     auto* region = fusionFor(islandBatches_[batch].island);
     FusionCounts* clocked = nullptr;
+    auto* clock = clockDomain_ ? &*clockDomain_ : nullptr;
+    const bool clockEdge = clock && region && region->counts.clockDomain;
+    if (clockEdge) beginClockEdge(*clock, islandBatches_[batch], region->counts);
+    // The binding accounts for every island member in the design.
+    // Ignore the time-zero fan-out until a clock edge actually arrives.
+    if (clock && clock->time != time_) clock = nullptr;
     if (region) {
         if (region->mask) {
             evaluateCombGroup(batch, *region);
         } else if (raceOrder_ || tracingRace() || liveNbaEvents_ || ctx_.vpi().enabled() ||
                    !heldOf_.empty() || wallTimeLimit_) {
-            if (reportFusion_) ++region->counts.observerFallbacks;
+            if (reportFusion_ && !clockEdge) ++region->counts.observerFallbacks;
         } else {
             const auto& pending = islandBatches_[batch];
             // A single port driver can still wake several clocked members
             // while the same Active entry is running.
             if (pending.phase ||
                 (pending.dirty.size() == 1 && processes_[pending.dirty.front().process].clocked)) {
-                if (reportFusion_) ++region->counts.schedulingFallbacks;
+                if (reportFusion_ && !clockEdge) ++region->counts.schedulingFallbacks;
             } else {
                 clocked = &region->counts;
             }
@@ -1442,7 +1448,11 @@ void Scheduler::evaluateIsland(std::uint32_t batch) {
             checkFusionMember(ProcessId{member.process});
             if (ending_) break;
         }
-        executeMember(ProcessId{member.process});
+        const ProcessId id{member.process};
+        if (clock)
+            executeClockMember(*clock, id);
+        else
+            executeMember(id);
         if (fusionCheck_.active && !ending_) {
             const auto& check = fusionCheck_;
             const auto& binding = boundWaits_[member.process];

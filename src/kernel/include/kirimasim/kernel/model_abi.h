@@ -125,6 +125,44 @@ typedef struct kirima_site_module_v1 {
 typedef struct kirima_site_api_v1 {
     uint32_t table_bytes;
 } kirima_site_api_v1;
+
+/* Optional service 19 version 2. All memory belongs to the caller. The
+ * evaluator may write only the scratch records, their count and status. */
+#define KIRIMA_CLOCK_VERSION 2u
+typedef struct kirima_clock_api_v2 {
+    uint32_t table_bytes;
+} kirima_clock_api_v2;
+typedef struct kirima_clock_record_v2 {
+    uint32_t process, slot, lsb, width;
+    uint64_t a, b;
+} kirima_clock_record_v2;
+enum kirima_clock_status_v2 {
+    KIRIMA_CLOCK_COMPLETE = 0,
+    KIRIMA_CLOCK_INTERRUPTED = 1,
+    KIRIMA_CLOCK_OVERFLOW = 2
+};
+typedef struct kirima_clock_value_v2 {
+    uint64_t a, b;
+} kirima_clock_value_v2;
+typedef struct kirima_clock_batch_v2 {
+    const volatile sig_atomic_t* interrupt;
+    const kirima_clock_value_v2* inputs;
+    kirima_clock_value_v2 previous;
+    kirima_clock_record_v2* records;
+    uint32_t capacity, count, status;
+} kirima_clock_batch_v2;
+typedef struct kirima_clock_domain_v2 {
+    uint32_t clocked_count, nba_count, comb_count;
+    const uint32_t *clocked, *targets, *comb;
+    void (*evaluate)(kirima_clock_batch_v2*);
+} kirima_clock_domain_v2;
+typedef struct kirima_clock_module_v2 {
+    kirima_site_module_v1 prefix;
+    kirima_service_requirement service;
+    uint32_t domain_count;
+    const kirima_clock_domain_v2* domains;
+} kirima_clock_module_v2;
+
 typedef const kirima_module_table* (*kirima_module_query_fn)(uint32_t, uint32_t);
 const kirima_module_table* kirima_get_module_table(uint32_t kernel_major, uint32_t kernel_minor);
 enum kirima_module_status {

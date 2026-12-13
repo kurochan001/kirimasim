@@ -9,9 +9,38 @@
 
 #include "kirimasim/kernel/abi.h"
 #include "kirimasim/kernel/waiting_task_abi.h"
+#include "kirimasim/sir/clock_domain.h"
 #include "kirimasim/sir/frame_layout.h"
 
 namespace kirimasim::vm {
+
+namespace {
+const kirima_clock_domain_v2* attachClock(const sir::Design& d, const kirima_module_table* base) {
+    const auto* api = kirima_get_kernel_api();
+    if (base->table_bytes < sizeof(kirima_clock_module_v2) || !api->query_service) return nullptr;
+    const auto& ext = *reinterpret_cast<const kirima_clock_module_v2*>(base);
+    if (ext.service.id != KIRIMA_SERVICE_FUSION || ext.service.version != KIRIMA_CLOCK_VERSION ||
+        ext.domain_count != 1 || !ext.domains || ext.prefix.prefix.service.id ||
+        ext.prefix.prefix.service.version)
+        return nullptr;
+    const auto* service = static_cast<const kirima_clock_api_v2*>(
+        api->query_service(KIRIMA_SERVICE_FUSION, KIRIMA_CLOCK_VERSION));
+    if (!service || service->table_bytes < sizeof(*service)) return nullptr;
+    const auto plan = sir::directClockDomain(d);
+    const auto& domain = *ext.domains;
+    if (!plan || !domain.evaluate || !domain.clocked || !domain.targets || !domain.comb ||
+        domain.clocked_count != plan->clocked.size() || domain.nba_count != domain.clocked_count ||
+        domain.comb_count != plan->fanout.size())
+        return nullptr;
+    for (std::size_t i = 0; i < plan->clocked.size(); ++i)
+        if (domain.clocked[i] != plan->clocked[i].process.index() ||
+            domain.targets[i] != plan->clocked[i].output.index())
+            return nullptr;
+    for (std::size_t i = 0; i < plan->fanout.size(); ++i)
+        if (domain.comb[i] != plan->fanout[i].process.index()) return nullptr;
+    return &domain;
+}
+}  // namespace
 
 std::string attachModule(const sir::VerifiedDesign& verified, const NativeFacts& facts,
                          const kirima_module_table* descriptor,
@@ -98,7 +127,7 @@ std::string attachModule(const sir::VerifiedDesign& verified, const NativeFacts&
             }
         }
     }
-    out = {descriptor, fusion, sites};
+    out = {descriptor, fusion, sites, sites ? attachClock(verified.design(), descriptor) : nullptr};
     return {};
 }
 
@@ -108,6 +137,7 @@ void bindModules(RunOptions& run, const NativeFacts& regular, const AttachedModu
     if (four.descriptor == nullptr) return;
     const bool alternate = known != nullptr && two != nullptr && two->descriptor != nullptr;
     run.variableModule = four.sites;
+    run.clockDomain = four.clock;
     run.combFusion = four.fusion;
     if (alternate) {
         run.knownCombFusion = two->fusion;

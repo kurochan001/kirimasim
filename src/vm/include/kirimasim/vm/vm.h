@@ -70,6 +70,7 @@ struct RunOptions {
     const kirima_site_module_v1* variableModule = nullptr;
     const kirima_fusion_body* combFusion = nullptr;
     const kirima_fusion_body* knownCombFusion = nullptr;
+    const kirima_clock_domain_v2* clockDomain = nullptr;
     /// Ordinary always @* processes keep their wait-first registration and
     /// re-arm individually. Entries are indexed by the verified process row.
     std::vector<kirima_resume_fn> combinationalBodies;

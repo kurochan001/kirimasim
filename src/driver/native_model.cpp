@@ -255,6 +255,7 @@ static NativeBuild loadNativeModel(const sir::VerifiedDesign& verified, const co
         append(std::to_string(KIRIMA_MODEL_LAYOUT_64_V1));
         append(std::to_string(KIRIMA_SERVICE_FUSION));
         append(std::to_string(KIRIMA_FUSION_VERSION));
+        if (model.hasClock) append(std::to_string(KIRIMA_CLOCK_VERSION));
         append(stateMode);
         append(options.check ? "check" : "execute");
         append(std::to_string(maxSteps));

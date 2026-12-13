@@ -556,10 +556,24 @@ public:
                        const kirima_fusion_body* fusion, const kirima_fusion_body* known);
     /// Complete islands whose clocked members issue only immediate integral NBAs.
     void bindClockedRuns(std::span<const std::uint32_t> islands);
+    struct ClockMember {
+        ProcessId process;
+        std::uint32_t row;
+        SlotId input, output;
+        std::uint32_t width;
+        std::uint64_t observationGeneration = 0;
+    };
+    /// A prefix issues one NBA per member. The rest form one fan-out chain.
+    void bindClockDomain(std::vector<ClockMember> members, std::uint32_t clocked,
+                         std::uint32_t producer, const kirima_clock_domain_v2* entry, bool check,
+                         bool (*ready)(void*), void* host);
     struct FusionCounts {
         std::uint64_t calls = 0, members = 0, writes = 0, heapPushes = 0, heapPops = 0;
         std::uint64_t nbaRuns = 0;
         std::uint64_t schedulingFallbacks = 0, observerFallbacks = 0;
+        bool clockDomain = false;
+        std::uint64_t edgeSlots = 0, singleEntrySlots = 0, edgeEvals = 0, singleEntryEvals = 0;
+        std::uint64_t unsupportedFallbacks = 0, capacityFallbacks = 0;
     };
     // Called only by the VM's reference write observer in tier-check.
     void checkFusionHit(std::uint32_t point);
@@ -2085,6 +2099,20 @@ private:
         std::uint32_t island = UINT32_MAX;
         unsigned phase = 0;
     };
+    struct ClockDomain {
+        const kirima_clock_domain_v2* entry = nullptr;
+        std::vector<ClockMember> members;
+        std::vector<kirima_clock_value_v2> inputs;
+        std::vector<kirima_clock_record_v2> records;
+        std::uint32_t producer = 0, island = 0, next = 0, count = 0;
+        bool check = false, single = false;
+        bool (*ready)(void*) = nullptr;
+        void* host = nullptr;
+        std::optional<std::uint64_t> time;
+    };
+    std::optional<ClockDomain> clockDomain_;
+    void beginClockEdge(ClockDomain&, const IslandBatch& pending, FusionCounts& counts);
+    void executeClockMember(ClockDomain&, ProcessId p);
     struct CombStep {
         CombMember member;
         std::uint64_t consumers = 0;
