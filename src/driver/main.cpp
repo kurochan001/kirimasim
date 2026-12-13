@@ -4,6 +4,7 @@
 // The kirimasim command line (CLI.md).
 //
 //   kirimasim [options] <file>... [+plusarg]...   compile and run
+//   kirimasim inspect [input options] <file>...  inspect the elaborated design
 //   kirimasim parse [options] <file>...          parse and elaborate only
 //   kirimasim --version | --help
 //
@@ -38,6 +39,8 @@
 
 #include <pthread.h>
 
+#include "../front/elaborate.h"
+#include "../introspect/builder.h"
 #include "build_info.h"
 #include "coverage_file.h"
 #include "kirimasim/analysis/islands.h"
@@ -93,49 +96,52 @@ extern "C" void kirimasimOnInterrupt(int /*signal*/) {
 namespace {
 
 void printUsage(std::FILE* out) {
-    std::fputs("usage: kirimasim [options] <file>... [+plusarg]...\n"
-               "       kirimasim parse [options] <file>...\n"
-               "       kirimasim lib-create [input options] [--state=2|4] [--tier=vm] "
-               "[--seed=<n>]\n"
-               "                [--wave=<file>] [--wave-scope=<pattern>] [--wave-glitches]\n"
-               "                [--lib-name=<name>] --out-dir=<dir> <file>...\n"
-               "       kirimasim --load-sir=<file> [simulation options] [+plusarg]...\n"
-               "       kirimasim --version\n"
-               "options: -f <file>, -I<dir>, -I <dir>, -D<name>[=<value>], -D <name>[=<value>],\n"
-               "         -y<dir>, -y <dir>, --libdir=<dir>, +incdir+<dir>,\n"
-               "         +define+<name>[=<value>], +libext+<ext>, --top=<name>,\n"
-               "         --uvm-dpi, --vpi=<file>, -sv_root <directory>, -sv_lib <stem>, "
-               "-sv_liblist <file>,\n"
-               "         -W<name>, -Wno-<name>, -Werror[=<name>], --compat=default|vcs|all,\n"
-               "         --max-hierarchy-depth=<n>, --max-generate-steps=<n>,\n"
-               "         --max-constexpr-depth=<n>, --max-constexpr-steps=<n>,\n"
-               "         --error-limit=<n>, --single-unit, --run-args [argument ...],\n"
-               "         --timescale=<unit>/<precision>, --max-time=<time>, --max-time-ok,\n"
-               "         --max-zero-delay=<n>, --max-slot-events=<n>, --max-steps=<n>,\n"
-               "         --max-scc-iter=<n>, --max-call-depth=<n>, --seed=<n>, --dump-sir[=0|1],\n"
-               "         --stats=json, --result=<file>, --mintypmax=min|typ|max, "
-               "--timing-checks=on|off,\n"
-               "         --negative-timing-checks=on|off, --pulse-reject=<percent>,\n"
-               "         --pulse-error=<percent>, --pulse-style=on-event|on-detect,\n"
-               "         --show-cancelled=on|off, --bounds-check=off|warn,\n"
-               "         --cond-x=off|warn|error, --init-values=x|zero|one|random, --autoflush,\n"
-               "         --coverage=<file>, --randomize-fail=warn|error, "
-               "--assert-incomplete=ignore|warn|fail,\n"
-               "         --timing-violations=warn|fail,\n"
-               "         --stop=finish|ignore|error, --fail-on-error, --max-wall-time=<seconds>, "
-               "--max-procs=<n>,\n"
-               "         --collect=pressure|every-safe-point,\n"
-               "         --race-check=<n>, --race-seed=<n>, --race-nba, --public=<pattern>,\n"
-               "         --preserve=none|ports|all,\n"
-               "         --tier=vm|auto|native, --tier-check, --state=2|4, --cxx=<compiler>, "
-               "--cache-dir=<dir>,\n"
-               "         --enable-pass=islands, --disable-pass=islands,\n"
-               "         --report-islands=<file>, --report-tier=<file>, --report-fusion=<file>,\n"
-               "         --report-state-opt,\n"
-               "         --report-pulses, "
-               "--wave=<file>.vcd|.fst,\n"
-               "         --wave-scope=<pattern>[,<pattern>...], --wave-glitches\n",
-               out);
+    std::fputs(
+        "usage: kirimasim [options] <file>... [+plusarg]...\n"
+        "       kirimasim parse [options] <file>...\n"
+        "       kirimasim inspect [input options] <file>... [--instance=<path>] [--depth=<n>|all]\n"
+        "                [--format=text|json]\n"
+        "       kirimasim lib-create [input options] [--state=2|4] [--tier=vm] "
+        "[--seed=<n>]\n"
+        "                [--wave=<file>] [--wave-scope=<pattern>] [--wave-glitches]\n"
+        "                [--lib-name=<name>] --out-dir=<dir> <file>...\n"
+        "       kirimasim --load-sir=<file> [simulation options] [+plusarg]...\n"
+        "       kirimasim --version\n"
+        "options: -f <file>, -I<dir>, -I <dir>, -D<name>[=<value>], -D <name>[=<value>],\n"
+        "         -y<dir>, -y <dir>, --libdir=<dir>, +incdir+<dir>,\n"
+        "         +define+<name>[=<value>], +libext+<ext>, --top=<name>,\n"
+        "         --uvm-dpi, --vpi=<file>, -sv_root <directory>, -sv_lib <stem>, "
+        "-sv_liblist <file>,\n"
+        "         -W<name>, -Wno-<name>, -Werror[=<name>], --compat=default|vcs|all,\n"
+        "         --max-hierarchy-depth=<n>, --max-generate-steps=<n>,\n"
+        "         --max-constexpr-depth=<n>, --max-constexpr-steps=<n>,\n"
+        "         --error-limit=<n>, --single-unit, --run-args [argument ...],\n"
+        "         --timescale=<unit>/<precision>, --max-time=<time>, --max-time-ok,\n"
+        "         --max-zero-delay=<n>, --max-slot-events=<n>, --max-steps=<n>,\n"
+        "         --max-scc-iter=<n>, --max-call-depth=<n>, --seed=<n>, --dump-sir[=0|1],\n"
+        "         --stats=json, --result=<file>, --mintypmax=min|typ|max, "
+        "--timing-checks=on|off,\n"
+        "         --negative-timing-checks=on|off, --pulse-reject=<percent>,\n"
+        "         --pulse-error=<percent>, --pulse-style=on-event|on-detect,\n"
+        "         --show-cancelled=on|off, --bounds-check=off|warn,\n"
+        "         --cond-x=off|warn|error, --init-values=x|zero|one|random, --autoflush,\n"
+        "         --coverage=<file>, --randomize-fail=warn|error, "
+        "--assert-incomplete=ignore|warn|fail,\n"
+        "         --timing-violations=warn|fail,\n"
+        "         --stop=finish|ignore|error, --fail-on-error, --max-wall-time=<seconds>, "
+        "--max-procs=<n>,\n"
+        "         --collect=pressure|every-safe-point,\n"
+        "         --race-check=<n>, --race-seed=<n>, --race-nba, --public=<pattern>,\n"
+        "         --preserve=none|ports|all,\n"
+        "         --tier=vm|auto|native, --tier-check, --state=2|4, --cxx=<compiler>, "
+        "--cache-dir=<dir>,\n"
+        "         --enable-pass=islands, --disable-pass=islands,\n"
+        "         --report-islands=<file>, --report-tier=<file>, --report-fusion=<file>,\n"
+        "         --report-state-opt,\n"
+        "         --report-pulses, "
+        "--wave=<file>.vcd|.fst,\n"
+        "         --wave-scope=<pattern>[,<pattern>...], --wave-glitches\n",
+        out);
 }
 
 std::string versionText() {
@@ -155,7 +161,9 @@ enum class DumpFormat { Legacy, Canonical };
 enum class IncompletePolicy { Ignore, Warn, Fail };
 
 struct Options {
-    std::string command;                            // "" (compile and run), "parse" or "lib-create"
+    std::string command;  // Empty for compile and run.
+    kirimasim::introspect::Query inspection;
+    bool inspectJson = false;
     kirimasim::driver::LibCreateOptions libCreate;  // lib-create's own options (CLI.md 1)
     bool uvmDpi = false;
     std::vector<std::string> vpiFiles;
@@ -241,23 +249,43 @@ bool isSlangPlusOption(std::string_view arg) {
            arg.starts_with("+libext+");
 }
 
-/// Whether `lib-create` takes `arg` (CLI.md 1): the input options of 2.1,
-/// `--state`, `--tier=vm|native`, `--seed`, the waveform options that the
-/// library keeps (WAVEFORM.md 8), and files. It takes no other option of
-/// 2.2, as there is no run.
-bool libCreateTakes(std::string_view arg) {
-    if (!arg.starts_with('-') && !arg.starts_with('+')) return true;  // a file
+/// Source inputs of CLI.md 2.1, including the common informational options.
+bool isInputArgument(std::string_view arg) {
+    if (!arg.starts_with('-') && !arg.starts_with('+')) return true;
     for (const std::string_view exact :
-         {"-f", "-I", "-D", "-y", "--top", "--single-unit", "--help", "-h", "--version",
-          "--tier=vm", "--tier=native", "--state=2", "--state=4", "--wave-glitches"})
+         {"-f", "--top", "--single-unit", "--help", "-h", "--version"})
         if (arg == exact) return true;
     for (const std::string_view prefix :
          {"-I", "-D", "-y", "--libdir=", "--top=", "--vpi=", "-W",
           "--compat=", "--max-hierarchy-depth=", "--max-generate-steps=", "--max-constexpr-depth=",
-          "--max-constexpr-steps=", "--error-limit=", "--timescale=", "--seed=", "--wave=",
-          "--wave-scope="})
+          "--max-constexpr-steps=", "--error-limit=", "--timescale="})
         if (arg.starts_with(prefix)) return true;
     return isSlangPlusOption(arg);
+}
+
+bool libCreateTakes(std::string_view arg) {
+    return isInputArgument(arg) || arg == "--tier=vm" || arg == "--tier=native" ||
+           arg == "--state=2" || arg == "--state=4" || arg == "--wave-glitches" ||
+           arg.starts_with("--seed=") || arg.starts_with("--wave=") ||
+           arg.starts_with("--wave-scope=");
+}
+
+bool inspectOption(std::string_view arg, Options& o, RunResult& report) {
+    constexpr std::string_view instance = "--instance=";
+    if (arg.starts_with(instance) && arg.size() > instance.size()) {
+        o.inspection.paths.emplace_back(arg.substr(instance.size()));
+    } else if (arg == "--depth=all") {
+        o.inspection.depth = UINT64_MAX;
+    } else if (arg.starts_with("--depth=") && parseCount(arg, "--depth", o.inspection.depth)) {
+        return true;
+    } else if (arg == "--format=json" || arg == "--format=text") {
+        o.inspectJson = arg == "--format=json";
+    } else {
+        report.error("invalid inspect option '%.*s' (CLI.md 2.9)", static_cast<int>(arg.size()),
+                     arg.data());
+        return false;
+    }
+    return true;
 }
 
 /// Parses the command line. Returns -1 to go on, or an exit code.
@@ -265,14 +293,19 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
     o.executable = argv[0];
     std::filesystem::path dpiRoot = ".";
     o.original.assign(argv + 1, argv + argc);
-    // lib-create is the first word (CLI.md 1).
+    // These subcommands occupy the first word (CLI.md 1).
     int first = 1;
-    if (argc > 1 && std::string_view(argv[1]) == "lib-create") {
-        o.command = "lib-create";
+    if (argc > 1 &&
+        (std::string_view(argv[1]) == "lib-create" || std::string_view(argv[1]) == "inspect")) {
+        o.command = argv[1];
         first = 2;
     }
     for (int i = first; i < argc; ++i) {
         const std::string_view arg = argv[i];
+        if (o.command == "inspect" && !isInputArgument(arg)) {
+            if (!inspectOption(arg, o, report)) return kExitInputError;
+            continue;
+        }
         if (o.command == "lib-create") {
             if (arg.starts_with("--out-dir=") || arg.starts_with("--lib-name=")) {
                 const bool dir = arg.starts_with("--out-dir=");
@@ -797,6 +830,37 @@ void configureVpi(kirimasim::kernel::Context& context, const Options& o, int pre
     context.vpi().configure(std::move(argv), versionText(), precision,
                             reflected || !o.vpiFiles.empty());
 }
+int runInspect(kirimasim::kernel::Context& context, const Options& o, RunResult& report) {
+    if (o.slangArgs.empty()) {
+        report.error("inspect needs at least one file");
+        return kExitInputError;
+    }
+    report.stage = "elaboration";
+    kirimasim::introspect::Design design;
+    const auto declarations = foreignDeclarations(context);
+    const auto result =
+        kirimasim::front::elaborate(o.slangArgs, declarations, [&](auto& compilation) {
+            design = kirimasim::introspect::build(compilation);
+        });
+    report.observe(result);
+    std::fputs(result.diagnostics.c_str(), stderr);
+    if (!result.success) return kExitInputError;
+    std::string output;
+    const auto error = kirimasim::introspect::render(
+        design, o.inspection, o.inspectJson,
+        {kirimasim::driver::kVersion, kirimasim::driver::kSlangPin}, output);
+    if (!error.empty()) {
+        report.error("%s", error.c_str());
+        return kExitInputError;
+    }
+    if (std::fwrite(output.data(), 1, output.size(), stdout) != output.size() ||
+        std::fflush(stdout) != 0) {
+        report.error("cannot write inspection output");
+        return kExitInputError;
+    }
+    return kExitOk;
+}
+
 int runParse(kirimasim::kernel::Context& context, const Options& o, RunResult& report) {
     if (!o.vpiFiles.empty()) {
         report.stage = "elaboration";
@@ -1398,6 +1462,7 @@ int run(kirimasim::kernel::Context& context, const Options& o, RunResult& report
                    ? 6
                    : kExitInputError;
     }
+    if (o.command == "inspect") return runInspect(context, o, report);
     context.output().setAutoFlush(o.autoFlush);
     context.scheduler().setStopAction(o.stopAction);
     int code = o.command == "parse"        ? runParse(context, o, report)

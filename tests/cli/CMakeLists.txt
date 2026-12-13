@@ -682,3 +682,8 @@ add_test(NAME cli/lib_create
         --include ${PROJECT_SOURCE_DIR}/src/kernel/include
         "--flags=${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${lib_create_build_type}}")
 set_tests_properties(cli/lib_create PROPERTIES LABELS Cli TIMEOUT 600)
+
+add_test(NAME cli/inspect
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_inspect_tests.py
+            $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/inspect PROPERTIES LABELS Cli)

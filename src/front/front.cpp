@@ -10,7 +10,9 @@
 #include <string_view>
 #include <vector>
 
+#include "elaborate.h"
 #include "first_diagnostic.h"
+#include "foreign.h"
 #include "lowerer.h"
 #include "query_checks.h"
 #include "slang/analysis/AnalysisManager.h"
@@ -132,6 +134,11 @@ bool chooseConfigTop(slang::driver::Driver& driver, std::string& diagnostics,
 }
 
 ParseResult parseAndElaborate(std::span<const std::string> files) {
+    return elaborate(files, {}, {});
+}
+
+ParseResult elaborate(std::span<const std::string> files, std::span<const ForeignRoutine> routines,
+                      const std::function<void(slang::ast::Compilation&)>& visit) {
     ParseResult result;
     result.numFiles = files.size();
 
@@ -162,10 +169,20 @@ ParseResult parseAndElaborate(std::span<const std::string> files) {
     QueryCheckResult queries;
     if (parsed) {
         auto compilation = driver.createCompilation();
+        std::string foreignError;
+        if (!routines.empty() && !registerForeign(*compilation, routines, foreignError)) {
+            result.firstError.emplace(InputError{foreignError});
+            result.diagnostics = "kirimasim: error: " + foreignError + "\n";
+            result.numErrors = 1;
+            return result;
+        }
         driver.reportCompilation(*compilation, /* quiet */ true);
         driver.runAnalysis(*compilation);
         compiled = driver.reportDiagnostics(/* quiet */ true);
-        if (compiled) queries = checkElaboratedDeclarations(*compilation);
+        if (compiled) {
+            queries = checkElaboratedDeclarations(*compilation);
+            if (visit && queries.numErrors == 0) visit(*compilation);
+        }
     }
 
     if (!result.firstError) result.firstError = std::move(queries.firstError);

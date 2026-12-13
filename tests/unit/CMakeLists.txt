@@ -187,3 +187,7 @@ gtest_discover_tests(kirimasim_embed_check_tests)
 add_executable(kirimasim_embed_binding_tests embed_binding_test.cpp)
 target_link_libraries(kirimasim_embed_binding_tests PRIVATE kirimasim_embed GTest::gtest_main)
 gtest_discover_tests(kirimasim_embed_binding_tests)
+
+add_executable(kirimasim_introspect_tests introspect_test.cpp)
+target_link_libraries(kirimasim_introspect_tests PRIVATE kirimasim_introspect slang::slang GTest::gtest_main)
+gtest_discover_tests(kirimasim_introspect_tests WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../cli/inspect")

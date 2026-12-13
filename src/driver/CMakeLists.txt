@@ -79,6 +79,7 @@ target_include_directories(kirimasim PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generat
 # sir and analysis come in through front, vm and codegen.
 target_link_libraries(kirimasim PRIVATE
     kirimasim_front
+    kirimasim_introspect
     kirimasim_vm
     kirimasim_codegen
     kirimasim_embed
