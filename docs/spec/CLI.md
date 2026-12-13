@@ -414,7 +414,7 @@ conditions and write errors as for functional coverage.
 simulation, including the simulation thread. The default is 1. A larger
 value permits the work defined in SCHEDULER_SPEC 3. It makes no promise
 of worker use. Front-end compilation, native compilation and regression
-concurrency are separate. This option is pending implementation in M2.
+concurrency are separate. Implemented in M2.
 
 Accept a single nonempty string of decimal digits denoting 1 through
 4294967295, on simulation from source or saved SIR. Reject a duplicate,
