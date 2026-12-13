@@ -1763,7 +1763,8 @@ private:
                 continue;
             }
             const auto& row = *f.island;
-            if (row.component != UINT32_MAX || !row.native || proc.kind != sir::ProcessKind::Comb ||
+            if (row.component != UINT32_MAX || !row.native ||
+                (proc.kind != sir::ProcessKind::Comb && proc.kind != sir::ProcessKind::CombAt) ||
                 !proc.frame.empty() || proc.writes.size() != 1 ||
                 !triggerWaits_[f.process.index()].count)
                 return;
@@ -1806,7 +1807,8 @@ private:
         std::vector<bool> observed(d_.slots.size());
         for (const auto& proc : d_.processes) {
             if (proc.parent.kind != sir::Owner::Kind::None) return;
-            if (proc.kind == sir::ProcessKind::Comb) continue;
+            if (proc.kind == sir::ProcessKind::Comb || proc.kind == sir::ProcessKind::CombAt)
+                continue;
             if (proc.kind != sir::ProcessKind::Initial && proc.kind != sir::ProcessKind::StaticInit)
                 return;
             for (const auto& block : proc.blocks)

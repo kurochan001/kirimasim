@@ -1440,6 +1440,66 @@ endmodule""".replace("OBSERVER", observer))
                     "island.member_evals"]
 
 
+def ordinary_comb_at_chain(exe, work):
+    # SIR_SPEC 7.1, CODEGEN_SPEC P15 M1. @* arms first, and a 2-state
+    # zero must not cause a synthetic time-zero evaluation.
+    src = work / "comb-at.sv"
+    saved = work / "comb-at.sir"
+    kinds = "--code-coverage=line,branch"
+    base = """module top;
+  logic [3:0] d, a, b, q;
+  always @* a = ~d;
+  always @* b = a + 1;
+  always @* q = b ^ 4'h5;
+  initial begin
+    #1 $display("start %h %h", d, q);
+    d=1; #1 $display("%h %h", d, q);
+    d=3; #1 $display("%h %h", d, q);
+    d='x; #1 $display("%h %h", d, q);
+    $finish;
+  end
+endmodule
+"""
+    for case, text in (("chain", base),
+                       ("observer", base.replace("  initial begin", '  initial begin @(a); $display("mid %h", a); end\n  initial begin')),
+                       ("nonblocking", base.replace("b = a", "b <= a")),
+                       ("feedback", base.replace("a = ~d", "a = q").replace("b = a + 1", "b = a").replace("q = b ^ 4'h5", "q = b"))):
+        src.write_text(text)
+        saved.write_text(run(exe, work, kinds, "--dump-sir=1", src).stdout)
+        for state in (2, 4):
+            def simulate(tier, *flags):
+                result = run(exe, work, f"--state={state}", tier, kinds, f"--load-sir={saved}",
+                             "--report-islands=comb-at.txt", "--report-fusion=comb-at.json",
+                             "--coverage=comb-at.hits", "--stats=json", *flags,
+                             f"--cache-dir={work}/comb-at-cache")
+                *output, stats = result.stdout.splitlines()
+                report = (work / "comb-at.txt").read_text()
+                regions = json.loads((work / "comb-at.json").read_bytes())["regions"]
+                return (output, (work / "comb-at.hits").read_bytes()), json.loads(stats), report, regions
+
+            flat, _, _, _ = simulate("--tier=vm", "--disable-pass=islands")
+            reference = None
+            for mode in ("--tier=vm", "--tier=native", "--tier-check"):
+                actual, counts, report, regions = simulate(mode)
+                assert actual == flat, (state, case, mode)
+                if case != "chain":
+                    assert "members 0" in report.splitlines() and not regions, report
+                    continue
+                assert "members 3" in report.splitlines(), report
+                assert actual[0] == (["start 0 0", "1 a", "3 8", "0 5"] if state == 2 else
+                                     ["start x x", "1 a", "3 8", "x x"])
+                logical = [counts[k] for k in ("wait.subscriptions", "island.member_evals",
+                                                "slot.writes", "slot.changes", "sched.events.active")]
+                if mode == "--tier=vm":
+                    assert not regions and counts["island.member_evals"] == 9
+                    reference = logical
+                else:
+                    assert logical == reference
+                    region, = regions
+                    assert region["fused_calls"] == 3 and region["fused_member_evals"] == 9, region
+
+
+
 def clocked_port_and_reset(exe, work):
     # A continuous clock driver may wake a set of flip-flops in the
     # current batch. Each flop also has a fixed asynchronous reset.
@@ -1760,6 +1820,7 @@ def main():
             branching_comb_frame_loop(exe, work)
             ordinary_native(exe, work)
         if args.group in (None, "cache"):
+            ordinary_comb_at_chain(exe, work)
             clocked_port_and_reset(exe, work)
             clocked_nba_runs(exe, work)
             multiple_fusion_regions(exe, work)

@@ -4,6 +4,8 @@
 #include "kirimasim/analysis/islands.h"
 #include "kirimasim/sir/constant_index.h"
 #include "kirimasim/sir/monitor_reads.h"
+#include "kirimasim/sir/process_policy.h"
+#include "kirimasim/sir/static_condition.h"
 
 #include <algorithm>
 #include <map>
@@ -225,6 +227,101 @@ std::vector<sir::Trigger> islandSensitivity(const sir::Design& d, const sir::Pro
     return result;
 }
 
+namespace {
+// An ordinary @* body must stay armed at time zero. Admit only paths
+// rooted at an initial driver. Each link has exactly one trigger and one
+// blocking output, so no two links can compete for a notification.
+bool chainLink(const sir::Design& d, const sir::Process& p, const IslandCandidate& row) {
+    if (p.kind != ProcessKind::CombAt || p.parent.kind != sir::Owner::Kind::None ||
+        row.reasons.size() != 1 || row.reasons.front() != Reason::Kind ||
+        sir::processPolicy(d, p).start != sir::ProcessStart::ArmNow || !p.frame.empty() ||
+        !p.implicitContainers.empty() || !p.strengthTriggers.empty() || p.triggers.size() != 1 ||
+        p.blocks.size() != 1 || p.writes.size() != 1 || row.immediate.size() != 1)
+        return false;
+    const auto& t = p.triggers.front();
+    if (t.edge != sir::Edge::Any || t.guard != sir::kNone || t.watch != sir::kNone) return false;
+    const auto scalar = [&](sir::SlotRange range) {
+        const auto& slot = d.slot(range.slot);
+        return slot.kind == sir::SlotKind::Var && slot.viewOf == sir::kNone && slot.dims.empty() &&
+               sir::isIntegral(slot.type) && slot.type.width <= 64 && !range.lsb &&
+               (!range.width || range.width == slot.type.width);
+    };
+    if (!scalar(t.range) || !scalar(p.writes.front()) || !scalar(row.immediate.front()))
+        return false;
+    bool reads = false;
+    for (const auto& ins : p.blocks.front().instrs) {
+        if (ins.op == Op::Load) {
+            if (ins.operands.front().asSlot() != t.range.slot) return false;
+            reads = true;
+        } else if (ins.op != Op::Store && ins.op != Op::CodeHit &&
+                   (!sir::staticIntegralConditionOp(ins.op) || ins.op == Op::LoadElem))
+            return false;
+    }
+    return reads;
+}
+
+void admitCombAtChains(const sir::Design& d, std::vector<IslandCandidate>& rows) {
+    if (!d.subroutines.empty() || d.foreignReflection || !d.foreignObjects.empty() ||
+        !d.modulePaths.empty() || !d.timingChecks.empty() || !d.strengthNodes.empty() ||
+        std::ranges::none_of(d.processes,
+                             [](const auto& p) { return p.kind == ProcessKind::CombAt; }))
+        return;
+    struct Slot {
+        std::uint32_t writers = 0;
+        bool initial = false;
+        bool observed = false;
+        bool competing = false;
+        std::uint32_t next = UINT32_MAX;
+    };
+    std::vector<Slot> slots(d.slots.size());
+    for (const auto& slot : d.slots)
+        if (slot.viewOf != sir::kNone)
+            slots[sir::physicalSlot(d, slot.viewOf).index()].competing = true;
+    for (std::uint32_t i = 0; i < rows.size(); ++i) {
+        const auto& p = d.processes[i];
+        for (const auto& write : p.writes) {
+            auto& slot = slots[sir::physicalSlot(d, write.slot).index()];
+            ++slot.writers;
+            slot.initial = p.kind == ProcessKind::Initial;
+        }
+        if (chainLink(d, p, rows[i])) {
+            auto& input = slots[p.triggers.front().range.slot.index()];
+            if (input.next != UINT32_MAX) input.competing = true;
+            input.next = i;
+        } else {
+            for (const auto& trigger : p.triggers)
+                if (trigger.watch == sir::kNone)
+                    slots[sir::physicalSlot(d, trigger.range.slot).index()].competing = true;
+            for (const auto& block : p.blocks)
+                for (const auto& ins : block.instrs)
+                    for (const auto& arg : ins.operands)
+                        if (arg.kind == Operand::Kind::Slot)
+                            slots[sir::physicalSlot(d, arg.asSlot()).index()].observed = true;
+        }
+    }
+    // Unique writers prevent entering a cycle from an initial root.
+    // A cycle with no such root never gets visited.
+    std::vector<std::uint32_t> path;
+    for (const auto& root : slots) {
+        if (root.writers != 1 || !root.initial || root.competing || root.next == UINT32_MAX)
+            continue;
+        path.clear();
+        auto next = root.next;
+        while (next != UINT32_MAX) {
+            path.push_back(next);
+            const auto& output = slots[d.processes[next].writes.front().slot.index()];
+            if (output.writers != 1 || output.competing ||
+                (output.next != UINT32_MAX && output.observed))
+                break;
+            next = output.next;
+        }
+        if (next == UINT32_MAX && path.size() >= 2)
+            for (const auto p : path)
+                rows[p].reasons.clear();  // chainLink verified that only Kind was present.
+    }
+}
+}  // namespace
+
 std::vector<IslandCandidate> islandCandidates(const sir::Design& d, bool dynamicRanges) {
     const auto patterns = sir::validatePatterns(d);
     std::vector<bool> overrideTargets(d.slots.size());
@@ -285,6 +382,7 @@ std::vector<IslandCandidate> islandCandidates(const sir::Design& d, bool dynamic
         }
         std::ranges::sort(row.reasons);
     }
+    admitCombAtChains(d, rows);
     return rows;
 }
 }  // namespace kirimasim::analysis

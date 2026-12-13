@@ -1459,8 +1459,8 @@ std::string emitFusion(const sir::Design& d, std::vector<analysis::IslandMember>
     bool covered = false;
     for (const auto& m : members) {
         const auto& proc = d.process(m.process);
-        if (proc.kind != sir::ProcessKind::Comb || !proc.frame.empty() || proc.writes.size() != 1 ||
-            proc.blocks.size() != 1)
+        if ((proc.kind != sir::ProcessKind::Comb && proc.kind != sir::ProcessKind::CombAt) ||
+            !proc.frame.empty() || proc.writes.size() != 1 || proc.blocks.size() != 1)
             return {};
         const auto output = proc.writes.front().slot;
         if (outputs[output.index()] != sir::kNone) return {};
@@ -1605,6 +1605,8 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
                 continue;
             }
             if (proc.kind == sir::ProcessKind::CombAt && !proc.triggers.empty() &&
+                !std::ranges::binary_search(table.members, sir::ProcessId{p}, {},
+                                            &analysis::IslandMember::process) &&
                 proc.implicitContainers.empty() && proc.strengthTriggers.empty() &&
                 sir::processPolicy(d, proc).start == sir::ProcessStart::ArmNow &&
                 std::ranges::none_of(proc.triggers,
