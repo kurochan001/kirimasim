@@ -762,6 +762,7 @@ from the [P5.1 semaphore and mailbox proposal](p5-semaphore-mailbox-proposal.md)
 `randomize` and `randomize.vars` (196 entries), from the [P5.3 SIR proposal](p5-randomization-sir-proposal.md);
 `wait.dpi` (197 entries), by RUNTIME_ABI 9.6; and `clocking.drive` (198 entries), from the
 [P5.4 clocking-block proposal](p5-clocking-vif-proposal.md).
+P12 M1 adds `code.hit` for line and branch coverage (199 entries).
 
 “result only” allows allocation of kernel-interned strings or immutable values
 where needed; read/create/write effects are listed for stateful instructions.
@@ -971,6 +972,7 @@ separate policy change.
 | `RandomizeVars` / `randomize.vars` | variable set, references, state values | s2<32> | no | no | `std::randomize` of the referenced variables | 5.11 (P5.3); Verifier::checkInstr, [P5.3 SIR](p5-randomization-sir-proposal.md) |
 | `WaitDpi` / `wait.dpi` | DPI call operands, continuation | context task signature and scope, argument-free continuation | yes | may | foreign task, exported SV body, copy-out | 7.2 and RUNTIME_ABI 9.6 |
 | `ClockingDrive` / `clocking.drive` | block's event slot, output index, value, cycles[, position] | value integral in the output's domain; u2<32> index, u2<64> cycles | no | no | a synchronous drive; the kernel updates the output in Re-NBA | 5.13 (P5.4); Verifier::checkInstr, [P5.4 clocking blocks](p5-clocking-vif-proposal.md) |
+| `CodeHit` / `code.hit` | point, or true point, false point and predicate | u2<32> constant indices, one-bit integral predicate | no | no | increment a saturating counter in the Context, both counters on unknown | SIR_SPEC format 1 (P12 M1) |
 
 ## Appendix B. Complete kernel API inventory and additions
 
