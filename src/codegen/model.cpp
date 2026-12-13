@@ -665,22 +665,25 @@ private:
 
     void declareTemps() {
         integerLocals_ = canUseIntegerLocals();
-        if (!integerLocals_ && !types_.empty()) out_ << "  W4 t[" << types_.size() << "];\n";
+        if (!integerLocals_) {
+            if (!types_.empty()) out_ << "  W4 t[" << types_.size() << "];\n";
+        } else if (!fusedWords_) {
+            // The host installs this table once for the activation. Reuse
+            // its address, never a slot value or the result of ending().
+            out_ << "  const auto* k=f.kernel;\n";
+        }
     }
 
-    void assignScalar(std::uint32_t dest, const std::string& rhs) {
+    void assignScalar(std::uint32_t dest, std::string_view rhs, bool two) {
         if (!integerLocals_) {
-            out_ << "  t[" << dest << "] = " << rhs << ";\n";
+            out_ << "  t[" << dest << "] = " << (two ? "to2(" : "") << rhs << (two ? ")" : "")
+                 << ";\n";
             return;
         }
-        assignInteger(dest, "(" + rhs + ").a");
-    }
-
-    void assignInteger(std::uint32_t dest, const std::string& rhs) {
         const auto width = types_[dest].width;
         const auto bits = width <= 8 ? 8 : width <= 16 ? 16 : width <= 32 ? 32 : 64;
-        out_ << "  const uint" << bits << "_t t" << dest << " = static_cast<uint" << bits << "_t>(("
-             << rhs << ") & mask(" << width << "));\n";
+        out_ << "  const uint" << bits << "_t t" << dest << " = narrow(" << rhs << "," << width
+             << ");\n";
     }
 
     void planRepeatedReads() {
@@ -887,9 +890,9 @@ private:
         if (guard_ && four)
             guard_->push_back(sir::physicalRange(d_, {target.asSlot(), elem, 1, lsb, width}));
         std::ostringstream rhs;
-        rhs << (two && four ? "to2(" : "") << "load(" << data << "," << lsb << "," << width << ","
-            << (four ? 2 : 1) << "," << (!guard_ && four) << ")" << (two && four ? ")" : "");
-        assignScalar(dest, rhs.str());
+        rhs << "load(" << data << "," << lsb << "," << width << "," << (four ? 2 : 1) << ","
+            << (!guard_ && four) << ")";
+        assignScalar(dest, rhs.view(), two && four);
     }
 
     sir::Type type(const Operand& o) const {
@@ -1004,7 +1007,7 @@ private:
         if (!elem) return indexedStorage(in, slot);
         const std::string where = std::to_string(slots_[target.id]) + "," + std::to_string(*elem);
         if (in.op == Op::Load || in.op == Op::LoadElem) {
-            const std::string source = "ctx,f," + where;
+            const std::string source = (integerLocals_ ? "ctx,k," : "ctx,f,") + where;
             if (width <= 64) {
                 if (countedSlot_ == target.asSlot()) {
                     out_ << "  if constexpr (Mode != 0) t[" << in.result.index() << "] = "
@@ -1043,8 +1046,9 @@ private:
             return true;
         }
         const bool nba = in.op == Op::Nba || in.op == Op::NbaElem;
-        const auto checkEnd = inPart_ ? "if (f.kernel->ending(ctx)) return;"
-                                      : "if (f.kernel->ending(ctx)) return KIRIMA_STOP;";
+        const auto kernel = integerLocals_ ? "k" : "f.kernel";
+        const auto checkEnd = std::string("if (") + kernel + "->ending(ctx)) " +
+                              (inPart_ ? "return;" : "return KIRIMA_STOP;");
         const auto& rhs = in.operands.back();
         if (width > 64) {
             if (!wideWords_ || rhs.kind != Operand::Kind::Temp || type(rhs).width != width)
@@ -1076,8 +1080,8 @@ private:
                  << ',' << target.lsb << ',' << width << ',' << sir::isFourState(slot.type) << ','
                  << approximateTwo_ << ">(binding,v)" << (witness ? "; const int receipt=" : ") ");
         }
-        out_ << "f.kernel->" << (nba ? "schedule_nba(ctx,f.process," : "write(ctx,") << where << ","
-             << target.lsb << "," << target.width << ",words" << (nba ? ",0" : "") << ")";
+        out_ << kernel << "->" << (nba ? "schedule_nba(ctx,f.process," : "write(ctx,") << where
+             << "," << target.lsb << "," << target.width << ",words" << (nba ? ",0" : "") << ")";
         if (witness)
             out_ << "; if (binding && int(skipped) != receipt) "
                  << (inPart_ ? "{result=KIRIMA_ERROR; return;}" : "return KIRIMA_ERROR;");
@@ -1408,13 +1412,10 @@ private:
         if (rhs.empty()) {
             rhs = expression(in);
             if (rhs.empty()) return false;
-        } else if (integerLocals_) {
-            assignInteger(in.result.index(), rhs);
-            return true;
-        } else {
+        } else if (!integerLocals_) {
             rhs = "W4{(" + rhs + ") & mask(" + std::to_string(in.type.width) + "),0}";
         }
-        assignScalar(in.result.index(), fourResult(in.type) ? rhs : "to2(" + rhs + ")");
+        assignScalar(in.result.index(), rhs, !fourResult(in.type));
         return true;
     }
 };
@@ -1953,6 +1954,15 @@ W4 select_bits(W4 v,unsigned width,W4 index,unsigned indexWidth,bool sign,unsign
     return pos ? bits4(v,width,*pos,n) : allX(n);
 }
 )";
+    if (options.approximateTwoState) {
+        out << R"(uint64_t narrow(uint64_t value,unsigned width) { return value & mask(width); }
+uint64_t narrow(W4 value,unsigned width) { return narrow(to2(value).a,width); }
+W4 load(kirima_context* ctx,const kirima_kernel_api* k,unsigned slot,unsigned elem,
+        unsigned lsb,unsigned width,unsigned stride,bool readUnknown) {
+    return load(k->slot_words(ctx,slot,elem),lsb,width,stride,readUnknown);
+}
+)";
+    }
     if (!udpTypes.empty()) {
         out << "unsigned udp_digit(W4 v) { return (v.a & 1U) | ((v.b & 1U) << 1U); }\n"
                "W4 udp_value(unsigned code) { return code == kUdpX ? W4{1,1} : W4{code,0}; }\n";
