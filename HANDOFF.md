@@ -4,7 +4,7 @@
 
 **Status on 2026-12-13.** The dated notes and original November 29 task list below give the background.
 
-- **P7 is in progress.** W1–W5 are implemented. The [five SPI tests](docs/BENCHMARKS.md#p7-spi-avip) match between source and saved SIR. Before timing against another simulator, check equivalent settings, SPI transfers, scoreboard results, finish time and UVM diagnostics. The parallel study follows P15 M2 and final RTL tuning follows P15 M4.
+- **P7 is in progress.** W1–W5 are implemented. The [five SPI tests](docs/BENCHMARKS.md#p7-spi-avip) match between source and saved SIR. Before timing against another simulator, check equivalent settings, SPI transfers, scoreboard results, finish time and UVM diagnostics. The parallel study follows P15 M2 and final RTL tuning follows P15 M4. P7 can close before Ibex/CoreMark in two-state native mode reaches 1.40% of single-threaded Verilator’s speed. We will pursue that target in P15 and later phases.
 - **P15.** The maintainer approved the [plan](docs/notes/p15-fewer-events-plan.md) and publication of the [M0 measurements](docs/notes/p15-m0-measurements.md) on 2026-12-12. Finish classifying generated instructions and prepare the M1 and M2 proposals. R1–R4 remain tracking metrics.
 
 Written on 2026-11-29 at the maintainer's request, at commit `4c1f6610`, by the session that wrote the review and the three proposals named below (Claude Fable 5.2, working in a cloud workspace without the measurement inputs). It tells the Claude Code session that continues on the maintainer's machine what is approved, what to do next and where to stop. It names no private paths, machines or people.
