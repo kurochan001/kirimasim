@@ -49,7 +49,7 @@ The first rule was approved on 2026-10-19, the rest on 2026-11-14 ([proposal](..
 | `scc` | analysis without feedback iteration excludes a strongly connected component. Normal simulation analyzes feedback with iteration enabled. |
 | `runtime-index` | a range it writes, or reads as sensitivity, has an index known only at run time (until the iteration of UNSPECIFIED_BEHAVIOR.md A7 is implemented) |
 | `unknown-entry` | its entry in the analysis table is missing or stale |
-| `codegen-unsupported` | on tier 2 only: its island holds an instruction tier 2 cannot generate, so the whole island runs on tier 1's island execution |
+| `codegen-unsupported` | on tier 2 only: a regular generation rejection keeps this member on tier 1 |
 
 ### Dependency graph, islands and level order
 
@@ -105,11 +105,11 @@ The first rule was approved on 2026-10-19, the rest on 2026-11-14 ([proposal](..
 
 - The initial implementation generated only island members. Tier 2 also accepts the fixed-sensitivity processes described above. The remaining processes run on tier 1 with the same execution kernel.
 - Generated code follows "Rules of C++ generation" and "Floating point" above.
-- An island that holds an instruction tier 2 cannot generate runs, as a whole island, on tier 1's island execution, and records `codegen-unsupported`. It is not an error.
+- Apply the member-level fallback below on rejection and record `codegen-unsupported` for each member kept on the VM. It is not an error.
 - In four-state mode, eligible islands can select a generated two-state body when their input guard establishes known values. Explicit `--state=2` selects approximate simulation for the run.
 - The order of evaluation inside an island and the number of evaluations of each member are the same as on tier 1's island execution.
 - `--tier-check` compares every island evaluation of tier 2 with tier 1's island execution (CLI.md 2.3). The operations of generated code are cross-checked with `valsem` (CLAUDE.md).
-- The driver builds each generated translation unit as an independent C++20 shared module with exceptions, RTTI and floating-point contraction disabled. It invokes one compiler executable with an argument vector. The generated module obtains its kernel operations from the model activation's C table. Before registering an entry the driver verifies the ABI version, canonical SIR digest, required services and frame layouts. An unsupported body keeps its entire island on the VM.
+- The driver builds each generated translation unit as an independent C++20 shared module with exceptions, RTTI and floating-point contraction disabled. It invokes one compiler executable with an argument vector. The generated module obtains its kernel operations from the model activation's C table. Before registering an entry the driver verifies the ABI version, canonical SIR digest, required services and frame layouts.
 - The cache key covers every item in RUNTIME_ABI section 2. A build uses a private temporary directory on the cache filesystem and publishes the finished module atomically. Concurrent runs can reuse a completed entry. A failed build never publishes a module.
 
 The optional P2 analysis tables have schema version 1. Their key contains
@@ -210,6 +210,32 @@ state. Compare member order, ordered logical writes and NBA effects,
 transitions, waits, wakes and termination. Publish effects once.
 Use the existing verification path if the shadow cannot be isolated.
 The physical 2-state layout requires a separate review.
+
+### Member-level fallback in a static island (P15 M1)
+
+When regular generation rejects a member, bind each eligible acyclic
+member to its regular generated entry at its original place in the
+island. Keep rejected members and all members of cyclic components on
+the VM. Apply this restriction on cyclic components only to an island
+with a rejection. Retain the first rejection of each body. Keep the
+entire island on the VM if a step budget is active or if the runtime
+cannot preserve the boundaries below.
+
+A mixed island uses the existing kernel loop, with one binding selected
+before each member starts. Keep the level order, dirty queue, wait and
+wake order, cyclic iteration and its limit, interrupt checks, and NBA
+issue and application order. Preserve the order and multiplicity of
+writes and coverage hits. Publish each effect once. Keep fusion and
+the guarded two-state alternate off for this island. Explicit
+`--state=2` still selects two-state execution throughout the run.
+
+In both state modes, compare VM, native and `--tier-check` on the same
+saved SIR. Require the same output, ordered transitions including
+glitches, termination and logical counters apart from execution-path
+counts. With code coverage on, require the same file including zero-hit
+points. Verify both generated calls and VM entries in the same island
+and compare each member's evaluation count with the VM. Also test a
+cyclic component and a step limit that stops partway through a member.
 
 ### First generated caller of an interpreted waiting task (case 1a)
 
