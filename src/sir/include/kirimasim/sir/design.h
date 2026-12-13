@@ -1425,6 +1425,16 @@ struct ForeignArgument {
     bool integer = false;
     ForeignVariableKind variable = ForeignVariableKind::None;
 };
+/// A statement or decision arm. Counts live in the executing Context.
+struct CodePoint {
+    std::string kind;
+    std::string instance;
+    SourceLoc loc;
+    std::uint32_t ordinal = 0;
+    std::string arm;
+    std::string reason;
+};
+
 /// The SIR of one design.
 struct Design {
     std::vector<ForeignObject> foreignObjects;
@@ -1467,6 +1477,10 @@ struct Design {
     std::vector<ConstraintExpr> constraintExprs;
     std::vector<ConstraintSet> constraintSets;
     std::vector<AssertionSite> assertionSites;  ///< Indexed by the site operands.
+
+    std::vector<std::string> codeKinds;
+    std::vector<std::string> codeScopes;
+    std::vector<CodePoint> codePoints;
 
     /// Optional information requested from the producer when it lowered this design.
     bool condXInstrumentation = false;

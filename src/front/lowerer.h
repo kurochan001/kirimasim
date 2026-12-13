@@ -233,7 +233,7 @@ public:
           initValues_(initValues), timingChecks_(timingChecks),
           negativeTimingChecks_(negativeTimingChecks), pulses_(pulses) {}
 
-    void lower(const ast::RootSymbol& root);
+    void lower(const ast::RootSymbol& root, const CompileOptions& options);
     void preservePortSlots();
     /// The ports of the top-level instances (front.h, TopPort).
     std::vector<TopPort> topPorts(const ast::RootSymbol& root);
@@ -1584,6 +1584,18 @@ private:
     const slang::SourceManager& sm_;
     slang::analysis::AnalysisManager& analysis_;
     int precision_;
+    // Keys are used only for lookup. Table order follows the elaborated tree.
+    struct CodeSites {
+        std::map<const ast::Statement*, std::uint32_t> lines, decisions;
+        std::map<const ast::ConditionalExpression*, std::uint32_t> expressions;
+    };
+    std::map<sir::InstanceId, CodeSites> codeSites_;
+    bool lineCoverage_ = false, branchCoverage_ = false;
+    void prepareCodeCoverage(const CompileOptions& options);
+    void collectCode(const ast::Scope& scope, const std::string& path, CodeSites& sites);
+    void hitStatement(const ast::Statement& s, std::optional<std::size_t> arm = {});
+    void hitConditional(const ast::ConditionalExpression& expr, const Val& condition);
+    void hitFixedControl(const ast::Statement& s);
     bool condX_;
     bool initValues_;
     /// --timing-checks (CLI.md 2.2): until P6 M3, `on` reports each check.

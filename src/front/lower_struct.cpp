@@ -510,6 +510,7 @@ void Lowerer::assignAggregate(Storage dst, const ast::Type& t, const ast::Expres
             condition =
                 emit(sir::Op::Truth, sir::isFourState(condition.type) ? sir::u4(1) : sir::u2(1),
                      {condition.op}, sl);
+        if (branchCoverage_) hitConditional(conditional, condition);
         const auto first = newBlock(), notOne = newBlock(), second = newBlock(), both = newBlock(),
                    join = newBlock();
         const auto one =

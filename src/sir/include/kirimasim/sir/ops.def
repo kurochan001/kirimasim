@@ -274,3 +274,4 @@ KIRIMASIM_SIR_OP(RandomizeVars, "randomize.vars", Required, Next, Custom, Other,
 KIRIMASIM_SIR_OP(WaitDpi, "wait.dpi", None, Wait, Custom, Other, External)  ///< context task import with an SV continuation
 // A synchronous drive of a clocking block output (SIR_SPEC.md 5.13).
 KIRIMASIM_SIR_OP(ClockingDrive, "clocking.drive", None, Next, Custom, Other, External)  ///< clocking.drive <block event slot>, <output>, <value>, <cycles>[, <position>]
+KIRIMASIM_SIR_OP(CodeHit, "code.hit", None, Next, Custom, Other, Local)  ///< point, or true point, false point and predicate

@@ -551,6 +551,7 @@ Val Lowerer::lowerContainerConditional(const ast::ConditionalExpression& express
     markCondition(condition, "?:", expression.opLoc);
     condition = emit(Op::Truth, sir::isFourState(condition.type) ? sir::u4(1) : sir::u2(1),
                      {condition.op}, sl);
+    if (branchCoverage_) hitConditional(expression, condition);
     const auto first = newBlock(), notOne = newBlock(), second = newBlock(), both = newBlock(),
                done = newBlock();
     const auto result = blockParam(done, type);

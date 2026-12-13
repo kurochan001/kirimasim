@@ -281,11 +281,19 @@ public:
     /// P5.5"): the type coverage of the declarations constructed so far,
     /// weighted by their group type weights.
     double overall() const;
+    /// Statement and decision probes use verified indices, independent of covergroup handles.
+    void resetCode(std::size_t points) { codeCounts_.assign(points, 0); }
+    void hitCode(std::size_t index) {
+        auto& count = codeCounts_[index];
+        if (count != UINT64_MAX) ++count;
+    }
+    std::span<const std::uint64_t> codeCounts() const { return codeCounts_; }
     /// The name $set_coverage_db_name gives the coverage file; empty for none.
     const std::string& database() const { return database_; }
     void setDatabase(std::string name) { database_ = std::move(name); }
 
 private:
+    std::vector<std::uint64_t> codeCounts_;
     /// The bins each tuple of a cross with bins of its own takes: `start`
     /// has one entry per tuple and one more, into `entries`, which hold a
     /// counter, or kIllegal and the index of an illegal bin of the cross.

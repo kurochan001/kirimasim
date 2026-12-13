@@ -147,6 +147,8 @@ struct CompileOptions {
     bool foreignEnabled = false;
     /// Preserve and mark runtime conditions for --cond-x diagnostics.
     bool condX = false;
+    std::span<const std::string> codeKinds;
+    std::span<const std::string> codeScopes;
     /// Mark source-default storage and declarations for --init-values.
     bool initValues = false;
     bool preservePorts = false;

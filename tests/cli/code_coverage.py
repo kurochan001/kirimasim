@@ -1,0 +1,333 @@
+# Copyright (c) 2026 The kirimasim Authors
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+"""CLI 2.10 and ASSERTION_COVERAGE_SPEC, code-1. Stimulus determines every count."""
+from copy import deepcopy
+import json
+from pathlib import Path
+import re
+import sys
+
+BOTH = '--code-coverage=line,branch'
+OUT = '--coverage=code.json'
+SAVED = '--load-sir=code.sir'
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def matrix():
+    # IEEE 1800-2023 12.4, 12.5, 12.7, 9.3 and 9.6. Each body is
+    # entered once. Its selected arm runs once. The other arm never runs.
+    containers = {
+        'process': 'initial begin BODY end',
+        'function': 'function automatic void f(); BODY endfunction initial f();',
+        'task': 'task automatic f(); BODY endtask initial f();',
+        'fork': 'initial fork begin BODY end join',
+        'generate': 'if (1) begin : live initial begin BODY end end',
+        'interface': 'initial begin BODY end',
+    }
+    bodies = {
+        'if': 'if (v) x++; else x--;',
+        'case': 'case (v) 1, 2: x++; default: x--; endcase',
+        'casez': 'casez (v) 1: x++; endcase',
+        'casex': 'casex (v) 1: x++; endcase',
+        'inside': 'case (v) inside [1:2]: x++; endcase',
+        'select': 'x = v ? 1 : 2;',
+    }
+    lines = ['module top;']
+    expected = {}
+    modules = []
+    for i, (name, template) in enumerate(containers.items()):
+        unit = 'interface' if name == 'interface' else 'module'
+        lines.append(f'  u{i} #(.V(1)) a{i}[1:0](); u{i} #(.V(0)) b{i}();')
+        modules.append(f'{unit} u{i} #(parameter int V=0); int v=V, x;')
+        prefix, suffix = template.split('BODY')
+        modules.append(prefix)
+        for kind, body in bodies.items():
+            modules.append(body)
+            for inst, value in [(f'a{i}[0]', 1), (f'a{i}[1]', 1), (f'b{i}', 0)]:
+                arms = ('true', 'false') if kind in ('if', 'select') else ('0', 'default')
+                expected['top.' + inst, len(modules)] = (kind, dict(zip(arms, (value, 1-value))))
+        modules.extend([suffix, f'end{unit}'])
+    lines.append('endmodule')
+    return '\n'.join(lines + modules) + '\n', len(lines), expected
+
+
+def check_matrix(exe, work, run):
+    source, offset, expected = matrix()
+    (work/'matrix.sv').write_text(source)
+    saved = run([exe, BOTH, '--dump-sir=1', 'matrix.sv'], work).stdout
+    (work/'code.sir').write_text(saved)
+    for state in (2, 4):
+        for design in ('matrix.sv', SAVED):
+            run([exe, f'--state={state}', '--tier=auto', BOTH, OUT, design], work)
+            doc = json.loads((work/'code.json').read_bytes())
+            if state == 2 and design == 'matrix.sv':
+                reference = doc
+            assert doc == reference
+            code = doc['code']
+            assert code['definitions'] == 'code-1' and code['kinds'] == ['line', 'branch']
+            assert code['scopes'] == ['top']
+            decisions, statements = {}, {}
+            for row in code['points']:
+                key = row['instance'], row['source'][1] - offset
+                if row['kind'] == 'branch':
+                    decisions.setdefault(key, []).append((row['arm'], row['count']))
+                elif key in expected:
+                    statements.setdefault(key, []).append(row['count'])
+            assert decisions == {k: list(v[1].items()) for k, v in expected.items()}, decisions
+            for key, (kind, arms) in expected.items():
+                counts = list(arms.values())
+                # No statement for the implicit default or the arms of ?:.
+                wanted = [1] + (counts if kind in ('if', 'case') else [] if kind == 'select' else counts[:1])
+                assert statements[key] == wanted, (key, kind, statements[key], wanted)
+
+
+def check_sequence(exe, work, run):
+    (work/'part.svh').write_text('x++; x++;\n')
+    source = r"""`define PAIR begin x++; x++; end
+module top;
+  int x=0;
+  logic u;
+  bit ready;
+  wire z;
+  assign z = x[0];
+  function int f(input int a);
+    return a;
+    x++;
+  endfunction
+  initial begin
+    `PAIR
+    `include "part.svh"
+    repeat (2) begin
+      x++;
+      break;
+      x++;
+    end
+    begin : leave
+      disable leave;
+      x++;
+    end
+    x = f(x);
+    if (u) x++;
+    x = u ? 3 : 7;
+    unique0 if (x) x++; else if (!x) x++;
+    priority if (1) x++; else if (1) x++; else x--;
+    wait (ready) x++;
+    #2 x++;
+    $finish;
+    x++;
+  end
+  initial #1 ready=1;
+  initial #9 x++;
+  always @(posedge ready) x++;
+  if (0) initial x++;
+endmodule
+"""
+    (work/'sequence.sv').write_text(source)
+    run([exe, BOTH, OUT, 'sequence.sv'], work)
+    code = json.loads((work/'code.json').read_bytes())['code']
+    rows = code['points']
+
+    def at(line, kind='line'):
+        return [r for r in rows if r['source'][:2] == [0, line] and r['kind'] == kind]
+
+    def counts(line, kind='line'):
+        return [r['count'] for r in at(line, kind)]
+
+    assert [p['ordinal'] for p in at(13)] == [0, 1] and counts(13) == [1, 1]
+    assert [p['count'] for p in rows if p['source'][0] != 0] == [1, 1]
+    assert counts(9) == [1] and counts(10) == [0]
+    for live, dead in [(17, 18), (21, 22), (31, 32)]:
+        assert counts(live) == [1] and counts(dead) == [0], (live, dead, rows)
+    assert counts(15) == counts(16) == [1]
+    assert counts(25, 'branch') == [0, 1] and counts(25) == [1, 0]
+    assert counts(26, 'branch') == [1, 1]  # 11.4.11, merge on X
+    assert counts(27, 'branch') == counts(28, 'branch') == [1, 0, 0, 0]
+    assert counts(29) == counts(30) == [1, 1]
+    assert counts(35) == [1, 0] and counts(36) == [2, 1] and counts(37) == []
+    assert [(r['source'][1], r['reason']) for r in code['unmeasured']] == [
+        (3, 'initializer'), (7, 'continuous'), (15, 'loop')]
+
+
+def check_selection(exe, work, run):
+    source = r"""package p;
+  function int f(input int a); if (a) return a; else return 0; endfunction
+endpackage
+module leaf;
+  int v;
+  initial begin v = p::f(1); if (v) v++; end
+endmodule
+module parent; leaf child(); endmodule
+module top;
+  parent first(), second();
+  leaf \first.child ();
+endmodule
+"""
+    (work/'names.sv').write_text(source)
+    name = 'names.sv'
+    parent = '--coverage-scope=top.first'
+    child = parent + '.child'
+    escape = '--coverage-scope=top.\\first.child '
+    scope = [child, parent, parent]
+    branch = '--code-coverage=branch'
+    run([exe, name, OUT, BOTH], work)
+    code = json.loads((work/'code.json').read_bytes())['code']
+    assert code['unmeasured'] and all(not r['instance'] and r['reason'] == 'no-instance'
+                                      for r in code['unmeasured'])
+    for roots, expected in [(scope, 'top.first.child'), ([escape], 'top.\\first.child ')]:
+        run([exe, OUT, branch, *roots, name], work)
+        code = json.loads((work/'code.json').read_bytes())['code']
+        assert code['kinds'] == ['branch'] and not code['unmeasured']
+        assert [(r['instance'], r['count']) for r in code['points']] == [(expected, 1), (expected, 0)]
+    text = run([exe, '--dump-sir=1', '--code-coverage=branch,line', *scope, name], work).stdout
+    (work/'code.sir').write_text(text)
+    run([exe, BOTH, OUT, parent, SAVED], work)
+    assert json.loads((work/'code.json').read_bytes())['code']['scopes'] == ['top.first']
+    for args in ([SAVED], [BOTH, SAVED], [branch, parent, SAVED], [BOTH, child, SAVED],
+                 [parent, name], [BOTH, parent + 'x', name], [BOTH, '--coverage-scope=', name],
+                 [BOTH, BOTH, name], [BOTH, '--tier=native', name], [BOTH, '--tier-check', name],
+                 [BOTH, '--enable-pass=islands', name], [BOTH, '--dump-sir', name],
+                 ['parse', BOTH, name], ['inspect', BOTH, name]):
+        run([exe, OUT, *args], work, 2)
+    for kinds in ('', 'foo', 'line,line', 'branch,', 'line,,branch', 'branch,branch', 'LINE'):
+        run([exe, OUT, '--code-coverage=' + kinds, name], work, 2)
+    run([exe, BOTH, name], work, 2)
+    (work/'code.sir').write_text(run([exe, '--dump-sir=1', name], work).stdout)
+    run([exe, BOTH, OUT, SAVED], work, 2)
+
+
+def check_mutants(exe, work, run):
+    # At time 1 the first process has entered #2 and is still suspended.
+    source = 'module t; int i; initial begin #2 i++; end initial #1 $finish; endmodule\n'
+    (work/'delay.sv').write_text(source)
+    line = '--code-coverage=line'
+    text = run([exe, line, '--dump-sir=1', 'delay.sv'], work).stdout
+    hits = re.findall(r'instr\{op=code.hit;[^]]+\];loc=loc\{[^}]+\};\}', text)
+    first, next_hit = hits[:2]
+
+    def replay(sir):
+        (work/'code.sir').write_text(sir)
+        run([exe, line, OUT, SAVED], work)
+        return [r['count'] for r in json.loads((work/'code.json').read_bytes())['code']['points']]
+
+    expected = [1, 0, 1, 1]
+    assert replay(text) == expected
+    removed = text.replace(first + ',', '', 1)
+    duplicated = text.replace(first, first + ',' + first, 1)
+    wrong = text.replace(first, next_hit, 1)
+    moved = removed.replace(next_hit, first + ',' + next_hit, 1)
+    for mutant in (removed, duplicated, wrong, moved):
+        assert mutant != text and replay(mutant) != expected
+
+    def reject(sir, old, new, kinds):
+        changed = sir.replace(old, new, 1)
+        assert changed != sir, old
+        (work/'code.sir').write_text(changed)
+        run([exe, kinds, OUT, SAVED], work, 2)
+
+    for old, new in [('codeKinds=["line"]', 'codeKinds=["line","line"]'),
+                     ('codeScopes=["t"]', 'codeScopes=["unknown"]'),
+                     ('kind="line"', 'kind="other"'), ('instance="t"', 'instance="bad"'),
+                     ('ordinal=0;', 'ordinal=5;'), ('arm=""', 'arm="true"'),
+                     ('reason=""', 'reason="continuous"'), ('reason=""', 'reason="invalid"'),
+                     ('aWords=[0]', 'aWords=[65535]'), ('kind=U2;width=32', 'kind=S2;width=32'),
+                     (first, first.replace('const{id=0;}', ''))]:
+        reject(text, old, new, line)
+    (work/'choice.sv').write_text('module m; logic b; int x; initial x = b ? 1 : 2; endmodule')
+    choice = run([exe, BOTH, '--dump-sir=1', 'choice.sv'], work).stdout
+    pair = re.search(r'operands=\[(const\{id=\d+;\}),(const\{id=\d+;\}),(temp\{id=\d+;\})\]', choice)
+    assert pair
+    reject(choice, pair.group(), pair.group().replace(pair[2], pair[1]), BOTH)
+    reject(choice, pair.group(), pair.group().replace(pair[3], pair[1]), BOTH)
+    reject(choice, 'kind="branch";instance="m";loc=loc{file=0;', 'kind="branch";instance="m";loc=loc{file=9;', BOTH)
+
+
+def check_merge(exe, work, run):
+    source = ROOT/'tests/probes/coverage/file_merge.sv'
+    base = [exe, source, '+extras=2', '--stats=json']
+    plain = run(base, work)
+    legacy = run([*base, OUT], work)
+    assert plain.stdout == legacy.stdout  # Includes every PerfCount.
+    functional = json.loads((work/'code.json').read_bytes())
+    assert 'code' not in functional
+    for dump in ('--dump-sir', '--dump-sir=1'):
+        a = run([exe, source, dump], work).stdout
+        assert 'code.hit' not in a and 'codePoints=' not in a
+        assert a == run([exe, source, dump, OUT], work).stdout
+    result = run([*base, OUT, BOTH], work)
+    assert result.stdout.splitlines()[:-1] == plain.stdout.splitlines()[:-1]
+    counted = json.loads((work/'code.json').read_bytes())
+    assert counted['design'] != functional['design']
+    # Constructor IDs include actual instruction offsets. Match each
+    # constructor with its counterpart before comparing functional bins.
+    actual = deepcopy(counted)
+    del actual['code'], actual['design'], functional['design']
+    ids = {}
+    for old, new in zip(functional['instances'], actual['instances']):
+        assert old['id'][:3] == new['id'][:3] and old['id'][4:] == new['id'][4:]
+        ids[tuple(new['id'])] = old['id']
+        new['id'] = old['id']
+    for row in actual['points'] + actual['unmeasured']:
+        row['instance'] = ids[tuple(row['instance'])]
+    assert actual == functional
+
+    merge = [sys.executable, ROOT/'tools/merge_coverage.py', '-o', 'sum.json', 'code.json', 'second.json']
+    second = work/'second.json'
+    second.write_text(json.dumps(counted))
+    run(merge, work)
+    doc = json.loads((work/'sum.json').read_bytes())
+    expected = deepcopy(counted['code'])
+    for row in expected['points']:
+        row['count'] *= 2
+    assert doc['code'] == expected
+    maximum = (1 << 64) - 1
+    for change in ['saturate', 'absent', 'order', 'selection', 'location', 'reason', 'version', 'overflow']:
+        other = deepcopy(counted)
+        code = other['code']
+        if change == 'saturate':
+            for row in code['points']:
+                row['count'] = maximum
+        elif change == 'absent':
+            del other['code']
+        elif change == 'order':
+            code['points'].reverse()
+        elif change == 'selection':
+            code['scopes'] = ['other']
+        elif change == 'location':
+            code['points'][0]['source'][1] += 1000
+        elif change == 'reason':
+            code['unmeasured'].pop()
+        elif change == 'version':
+            code['definitions'] = 'other'
+        elif change == 'overflow':
+            code['points'][0]['count'] = maximum + 1
+        second.write_text(json.dumps(other))
+        run(merge, work, 0 if change == 'saturate' else 2)
+        assert all(r['count'] == maximum for r in json.loads((work/'sum.json').read_bytes())['code']['points'])
+
+
+def check_short_circuit(exe, work, run):
+    source = """module top;
+  bit enable, flag;
+  int result;
+  initial begin
+    result = enable && (flag ? 1 : 0);
+    result = enable ? (flag ? 1 : 0) : 1;
+    result = $bits(flag ? 1 : 0);
+  end
+endmodule
+"""
+    (work/'short.sv').write_text(source)
+    run([exe, OUT, '--code-coverage=branch', 'short.sv'], work)
+    code = json.loads((work/'code.json').read_bytes())['code']
+    assert [r['count'] for r in code['points']] == [0, 0, 0, 1, 0, 0], code
+    assert [r['reason'] for r in code['unmeasured']] == ['constant-folded'] * 2, code
+
+
+def check_code(exe, work, run):
+    check_matrix(exe, work, run)
+    check_sequence(exe, work, run)
+    check_selection(exe, work, run)
+    check_mutants(exe, work, run)
+    check_merge(exe, work, run)
+    check_short_circuit(exe, work, run)

@@ -48,6 +48,7 @@
 #include "kirimasim/analysis/values.h"
 #include "kirimasim/front/front.h"
 #include "kirimasim/kernel/context.h"
+#include "kirimasim/sir/code_coverage.h"
 #include "kirimasim/sir/text.h"
 #include "kirimasim/sir/text_v1.h"
 #include "kirimasim/sir/timescale.h"
@@ -125,7 +126,9 @@ void printUsage(std::FILE* out) {
         "         --pulse-error=<percent>, --pulse-style=on-event|on-detect,\n"
         "         --show-cancelled=on|off, --bounds-check=off|warn,\n"
         "         --cond-x=off|warn|error, --init-values=x|zero|one|random, --autoflush,\n"
-        "         --coverage=<file>, --randomize-fail=warn|error, "
+        "         --coverage=<file>, --code-coverage=line|branch|line,branch, "
+        "--coverage-scope=<instance>,\n"
+        "         --randomize-fail=warn|error, "
         "--assert-incomplete=ignore|warn|fail,\n"
         "         --timing-violations=warn|fail,\n"
         "         --stop=finish|ignore|error, --fail-on-error, --max-wall-time=<seconds>, "
@@ -173,6 +176,7 @@ struct Options {
     std::vector<std::string> original;   // the arguments as given, for the version line
     bool islands = false;
     std::optional<bool> islandSwitch;
+    bool requestedIslands = false;
     kirimasim::driver::NativeOptions native;
     bool reportState = false;
     std::string executable;
@@ -191,6 +195,8 @@ struct Options {
     std::string tierReport;
     std::string fusionReport;
     std::string coverageFile;
+    std::vector<std::string> codeKinds;
+    std::vector<std::string> codeScopes;
     bool statsJson = false;
     std::optional<DumpFormat> dumpSir;
     std::string sirFile;
@@ -368,6 +374,22 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
         if (counted) continue;
         if (arg.starts_with("--max-call-depth=")) {
             if (!parseCallDepth(arg, o.maxCallDepth, report)) return kExitInputError;
+        } else if (arg.starts_with("--code-coverage=")) {
+            const auto kinds = arg.substr(std::string_view("--code-coverage=").size());
+            if (!o.codeKinds.empty() || (kinds != "line" && kinds != "branch" &&
+                                         kinds != "line,branch" && kinds != "branch,line")) {
+                report.error("--code-coverage needs one list of line, branch or both");
+                return kExitInputError;
+            }
+            if (kinds != "branch") o.codeKinds.emplace_back("line");
+            if (kinds != "line") o.codeKinds.emplace_back("branch");
+        } else if (arg.starts_with("--coverage-scope=")) {
+            const auto path = arg.substr(std::string_view("--coverage-scope=").size());
+            if (path.empty()) {
+                report.error("--coverage-scope needs an instance path");
+                return kExitInputError;
+            }
+            o.codeScopes.emplace_back(path);
         } else if (arg.starts_with("--coverage=")) {
             const auto path = arg.substr(11);
             if (path.empty() || !o.coverageFile.empty()) {
@@ -506,6 +528,7 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
                 return kExitInputError;
             }
             o.islandSwitch = arg.starts_with("--enable-pass=");
+            o.requestedIslands |= *o.islandSwitch;
         } else if (arg.starts_with("--report-islands=")) {
             o.islandReport = arg.substr(std::string_view("--report-islands=").size());
             if (o.islandReport.empty()) {
@@ -795,6 +818,24 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
             return kExitInputError;
         }
     }
+    if (o.codeKinds.empty() && !o.codeScopes.empty()) {
+        report.error("--coverage-scope requires --code-coverage");
+        return kExitInputError;
+    }
+    if (!o.codeKinds.empty()) {
+        using kirimasim::driver::Tier;
+        if (!o.command.empty() || o.dumpSir == DumpFormat::Legacy ||
+            o.native.tier == Tier::Native || o.native.check || o.requestedIslands) {
+            report.error("--code-coverage requires VM simulation without islands or --dump-sir=1");
+            return kExitInputError;
+        }
+        if (!o.dumpSir && o.coverageFile.empty()) {
+            report.error("--code-coverage requires --coverage=<file> for simulation");
+            return kExitInputError;
+        }
+        o.native.tier = Tier::Vm;
+        o.islandSwitch = false;
+    }
     o.islands = o.islandSwitch.value_or(true);
     if (!o.tierReport.empty() &&
         (!o.command.empty() || o.dumpSir || o.raceCount || o.raceRecord >= 0)) {
@@ -955,6 +996,17 @@ int readDesign(const Options& o, std::optional<kirimasim::sir::VerifiedDesign>& 
         report.error("%s: %s: %s", o.sirFile.c_str(), error.where.c_str(), error.message.c_str());
     if (!parsed.verified) return kExitInputError;
     const auto& design = parsed.verified->design();
+    if (design.codeKinds != o.codeKinds) {
+        report.error("--code-coverage does not match saved SIR");
+        return kExitInputError;
+    }
+    if (!o.codeKinds.empty()) {
+        const auto scopes = kirimasim::sir::selectCodeScopes(design, o.codeScopes);
+        if (!scopes.error.empty() || scopes.roots != design.codeScopes) {
+            report.error("--coverage-scope does not match saved SIR");
+            return kExitInputError;
+        }
+    }
     for (const auto& [missing, option] :
          {std::pair{o.condX != kirimasim::vm::CondXMode::Off && !design.condXInstrumentation,
                     "--cond-x"},
@@ -988,6 +1040,8 @@ int prepareDesign(kirimasim::kernel::Context& context, const Options& o,
         o.slangArgs, {.foreignRoutines = declarations,
                       .foreignEnabled = !o.vpiFiles.empty(),
                       .condX = o.condX != kirimasim::vm::CondXMode::Off,
+                      .codeKinds = o.codeKinds,
+                      .codeScopes = o.codeScopes,
                       .initValues = o.initValues != kirimasim::vm::InitValuesMode::X,
                       .preservePorts = o.preserve == Options::Preserve::Ports,
                       .timingChecks = o.timingChecks,

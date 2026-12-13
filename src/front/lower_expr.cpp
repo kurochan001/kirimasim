@@ -1183,6 +1183,7 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
             if (cond.type.width != 1 || sir::isSigned(cond.type))
                 cond =
                     emit(Op::Truth, integral(sir::isFourState(cond.type), false, 1), {cond.op}, sl);
+            if (branchCoverage_) hitConditional(c, cond);
             // What stands for a left side that was skipped: the 0, the
             // empty string or the null handle of the result type. select
             // does not read it when the condition is 0.
@@ -1191,7 +1192,8 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
                 if (rt.kind == sir::TypeKind::String) return stringConstant("");
                 return std::nullopt;
             };
-            const bool guarded = skippable(c.left()) || skippable(c.right()) || condX_;
+            const bool guarded =
+                skippable(c.left()) || skippable(c.right()) || condX_ || branchCoverage_;
             if (const std::optional<Val> skipped = guarded ? skippedLeft() : std::nullopt) {
                 // Only the side a known condition picks is evaluated; both
                 // when it is x or z (VALUE_SEMANTICS.md 3.9, 11.4.11). Each
@@ -1987,7 +1989,7 @@ Val Lowerer::lowerBinary(const ast::Expression& e, std::optional<Type> floatingT
     };
     const auto logical = [&](Op op) {
         const auto ok = [](Type t) { return sir::isIntegral(t) || isReal(t); };
-        if ((skippable(b.right()) || condX_) && op != Op::Leqv) {
+        if ((skippable(b.right()) || condX_ || branchCoverage_) && op != Op::Leqv) {
             // &&, || and -> do not evaluate the right side when the left
             // one decides (VALUE_SEMANTICS.md 3.1, 11.4.7): branches, so
             // that its side effects do not happen (SIR_SPEC.md 5.2).

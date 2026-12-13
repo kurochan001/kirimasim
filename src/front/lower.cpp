@@ -1174,7 +1174,7 @@ ignoredDirectives(const ast::Compilation& compilation) {
 }
 }  // namespace
 
-void Lowerer::lower(const ast::RootSymbol& root) {
+void Lowerer::lower(const ast::RootSymbol& root, const CompileOptions& options) {
     design_.timePrecision = precision_;
     root_ = &root;
     // P6 M5 (UNSPECIFIED_BEHAVIOR.md O16): Annex E is informative; its
@@ -1201,6 +1201,7 @@ void Lowerer::lower(const ast::RootSymbol& root) {
     for (const ast::InstanceSymbol* top : root.topInstances)
         declareInstance(*top, sir::kNone);
     instancesDeclared_ = true;
+    if (!options.codeKinds.empty() && !numErrors_) prepareCodeCoverage(options);
     bindInterfaceInstances();
     // Preserve the existing diagnostic walk when declarations already
     // failed; path preparation needs a complete eligible slot table.
@@ -3936,6 +3937,7 @@ void Lowerer::lowerProcedure(const ast::ProceduralBlockSymbol& pb, const std::st
                     proc().kind = ff ? sir::ProcessKind::Ff : sir::ProcessKind::FfPlain;
                     proc().triggers = std::move(triggers);
                     lowerStatement(*inner);
+                    if (lineCoverage_) hitFixedControl(bodyStmt);
                     if (!b_.dead) terminate(sir::Op::Ret, {}, pb.location);
                     break;
                 }
@@ -3961,6 +3963,7 @@ void Lowerer::lowerProcedure(const ast::ProceduralBlockSymbol& pb, const std::st
                         proc().triggers.push_back(trigger);
                     }
                     lowerStatement(controlled->stmt);
+                    if (lineCoverage_) hitFixedControl(bodyStmt);
                     if (!b_.dead) terminate(sir::Op::Ret, {}, pb.location);
                     break;
                 }
@@ -3978,6 +3981,7 @@ void Lowerer::lowerProcedure(const ast::ProceduralBlockSymbol& pb, const std::st
                     // and not what the functions it calls read inside.
                     proc().kind = sir::ProcessKind::CombAt;
                     lowerStatement(bodyStmt.as<ast::TimedStatement>().stmt);
+                    if (lineCoverage_) hitFixedControl(bodyStmt);
                     if (!b_.dead) terminate(sir::Op::Ret, {}, pb.location);
                     triggerOnReads(pb.location);
                     break;
@@ -3995,6 +3999,7 @@ void Lowerer::lowerProcedure(const ast::ProceduralBlockSymbol& pb, const std::st
                     terminate(sir::Op::Br, {sir::Operand::block(loop)}, pb.location);
                 setBlock(loop);
                 lowerStatement(bodyStmt);
+                if (instrumentedFixed && lineCoverage_) hitFixedControl(bodyStmt);
                 if (!b_.dead) terminate(sir::Op::Br, {sir::Operand::block(loop)}, pb.location);
                 break;
             }
@@ -4073,7 +4078,7 @@ CompileResult compile(std::span<const std::string> args, const CompileOptions& o
                     options.negativeTimingChecks, options.pulses);
     lowerer.setForeignRoutines(options.foreignRoutines, options.foreignEnabled);
     try {
-        lowerer.lower(compilation->getRoot());
+        lowerer.lower(compilation->getRoot(), options);
         if (options.preservePorts && !lowerer.numErrors()) lowerer.preservePortSlots();
         result.topPorts = lowerer.topPorts(compilation->getRoot());
         for (const auto* top : compilation->getRoot().topInstances) {

@@ -766,6 +766,7 @@ public:
     }
 
     RunResult initialize() {
+        context_.coverage().resetCode(d_.codePoints.size());
         if (!loadError_.empty()) return {kernel::EndReason::Internal, loadError_};
         if (!options_.tierCounts.empty() && options_.tierCounts.size() != d_.processes.size())
             return {kernel::EndReason::Internal,
@@ -9875,6 +9876,18 @@ private:
         }
 #endif
         if (in.op == Op::CondX) return checkConditionX(f, in);
+        if (in.op == Op::CodeHit) {
+            const auto& args = in.operands;
+            auto& coverage = context_.coverage();
+            if (args.size() == 1) {
+                coverage.hitCode(value(args[0]).a);
+            } else {
+                const auto predicate = value(args[2]);
+                if (predicate.b || predicate.a) coverage.hitCode(value(args[0]).a);
+                if (predicate.b || !predicate.a) coverage.hitCode(value(args[1]).a);
+            }
+            return true;
+        }
         const auto& ops = in.operands;
         const sir::Type rt = in.type;
         const unsigned w = rt.width;

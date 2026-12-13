@@ -29,6 +29,42 @@ void writeIndices(std::ostream& out, const std::array<T, N>& indices) {
     }
     out << ']';
 }
+void writeCode(std::ostream& out, const sir::Design& design,
+               std::span<const std::uint64_t> counts) {
+    const auto strings = [&](const auto& values) {
+        out << '[';
+        for (std::size_t i = 0; i < values.size(); ++i) {
+            if (i) out << ',';
+            out << quotedText(values[i]);
+        }
+        out << ']';
+    };
+    out << ",\"code\":{\"definitions\":\"code-1\",\"kinds\":";
+    strings(design.codeKinds);
+    out << ",\"scopes\":";
+    strings(design.codeScopes);
+    for (const bool measured : {true, false}) {
+        out << (measured ? ",\"points\":[" : ",\"unmeasured\":[");
+        bool first = true;
+        for (std::size_t i = 0; i < design.codePoints.size(); ++i) {
+            const auto& p = design.codePoints[i];
+            if (p.reason.empty() != measured) continue;
+            if (!first) out << ',';
+            first = false;
+            out << "{\"kind\":" << quotedText(p.kind) << ",\"instance\":" << quotedText(p.instance)
+                << ",\"source\":";
+            writeIndices(out, std::array{p.loc.file, p.loc.line, p.loc.column});
+            out << ",\"ordinal\":" << p.ordinal << ",\"arm\":" << quotedText(p.arm);
+            if (measured)
+                out << ",\"count\":" << counts[i];
+            else
+                out << ",\"reason\":" << quotedText(p.reason);
+            out << '}';
+        }
+        out << ']';
+    }
+    out << '}';
+}
 }  // namespace
 
 std::string writeCoverage(const std::string& path, const sir::VerifiedDesign& design,
@@ -142,7 +178,13 @@ std::string writeCoverage(const std::string& path, const sir::VerifiedDesign& de
                 << ",\"vacuous\":" << cover.counts.vacuous;
         out << '}';
     }
-    out << "]}\n";
+    out << ']';
+    if (!design.design().codeKinds.empty()) {
+        if (coverage.codeCounts().size() != design.design().codePoints.size())
+            return "missing code coverage counters";
+        writeCode(out, design.design(), coverage.codeCounts());
+    }
+    out << "}\n";
     if (!out || !writeReportFile(path, std::move(out).str()))
         return "cannot write coverage file " + path;
     return {};

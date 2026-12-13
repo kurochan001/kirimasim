@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 The kirimasim Authors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""Add bin hits across compatible kirimasim functional coverage files."""
+"""Add functional hits and optional code counts across compatible coverage files."""
 import argparse
 from dataclasses import dataclass, field
 import json
@@ -135,11 +135,60 @@ class Instance:
         return weighted / weights if weights else (0.0 if self.weight else 100.0)
 
 
+def code_coverage(code):
+    """Validate the optional code-1 section, including rows with zero hits."""
+    fields(code, 'definitions kinds scopes points unmeasured')
+    require(code['definitions'] == 'code-1', 'incompatible code coverage definitions')
+    require(code['kinds'] in (['line'], ['branch'], ['line', 'branch']), 'invalid code kinds')
+    for key in ('scopes', 'points', 'unmeasured'):
+        require(type(code[key]) is list, 'invalid code coverage array')
+    scopes = code['scopes']
+    require(all(text(scope) for scope in scopes) and len(set(scopes)) == len(scopes), 'invalid scopes')
+    seen = set()
+    for key, value in [('points', 'count'), ('unmeasured', 'reason')]:
+        for row in code[key]:
+            fields(row, 'kind instance source ordinal arm ' + value)
+            kind, name, source = text(row['kind']), text(row['instance']), row['source']
+            require(kind in code['kinds'], 'unknown code kind')
+            require(type(source) is list and len(source) == 3, 'invalid source')
+            position = (uint(source[0]), uint(source[1], minimum=1), uint(source[2], minimum=1))
+            identity = kind, name, position, uint(row['ordinal'])
+            require(identity not in seen, 'duplicate code point')
+            seen.add(identity)
+            reason = ''
+            if value == 'count':
+                uint(row[value], U64)
+            else:
+                reason = text(row[value])
+                valid = ('continuous', 'initializer') if kind == 'line' else ('loop', 'constant-folded')
+                require(reason in valid or reason == 'no-instance', 'invalid unmeasured reason')
+            require(bool(name) == (reason != 'no-instance'), 'invalid instance')
+            arm = text(row['arm'])
+            if kind == 'line' or reason == 'loop':
+                require(not arm, 'unexpected arm')
+            else:
+                require(arm in ('true', 'false', 'default') or re.fullmatch('0|[1-9][0-9]*', arm)
+                        or (not name and not arm), 'invalid arm')
+    return code
+
+
+def merge_code(total, incoming):
+    # The ordered metadata is part of the contract, even for zero counts.
+    require((total is None) == (incoming is None), 'incompatible code coverage presence')
+    if total is None:
+        return
+    require(all(total[k] == incoming[k] for k in ('definitions', 'kinds', 'scopes', 'unmeasured'))
+            and len(total['points']) == len(incoming['points']), 'incompatible code coverage')
+    for left, right in zip(total['points'], incoming['points']):
+        require(all(left[k] == right[k] for k in left if k != 'count'), 'incompatible code point')
+        left['count'] = min(U64, left['count'] + right['count'])
+
+
 def read(path):
     try:
         with path.open(encoding='utf-8') as stream:
             doc = json.load(stream, object_pairs_hook=unique_members)
-        fields(doc, 'schema definitions design instances points unmeasured directives')
+        fields(doc, 'schema definitions design instances points unmeasured directives', 'code')
         require(doc['schema'] == SCHEMA and doc['definitions'] == VERSION, 'incompatible coverage definitions')
         require(isinstance(doc['design'], str) and re.fullmatch('[0-9a-f]{64}', doc['design']),
                 'invalid design identity')
@@ -196,7 +245,8 @@ def read(path):
             require(ordinal >= item.definition.bins and ordinal not in item.defaults,
                     'duplicate or misplaced default bin')
             item.defaults[ordinal] = uint(row['hits'], U64)
-        return doc['design'], instances, directives(doc['directives'])
+        code = code_coverage(doc['code']) if 'code' in doc else None
+        return doc['design'], instances, directives(doc['directives']), code
     except (ValueError, RecursionError) as error:
         raise ValueError(f'{path}: {error}') from error
 
@@ -227,11 +277,14 @@ def merge(paths):
     catalogs = {}
     totals = {}
     covers = {}
+    code = None
     for path in paths:
-        incoming, instances, rows = read(path)
+        incoming, instances, rows, incoming_code = read(path)
         if design is None:
-            design = incoming
-        require(design == incoming, f'{path}: incompatible design identity')
+            design, code = incoming, incoming_code
+        else:
+            require(design == incoming, f'{path}: incompatible design identity')
+            merge_code(code, incoming_code)
         # The union of cover statements; one absent from a file adds zero.
         for key, (kind, counts) in rows.items():
             have = covers.setdefault(key, (kind, [0] * len(counts)))
@@ -254,6 +307,8 @@ def merge(paths):
                     extra[ordinal] = uint(extra[ordinal] + count, U64)
     result = dict(schema=SCHEMA, definitions=VERSION, design=design, instances=[], points=[], unmeasured=[],
                   directives=[])
+    if code is not None:
+        result['code'] = code
     for (name, source), (kind, counts) in sorted(covers.items()):
         result['directives'].append(dict(kind=kind, name=name, source=list(source),
                                          **dict(zip(COVER_COUNTS[kind], counts))))

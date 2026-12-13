@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "kirimasim/sir/classes.h"
+#include "kirimasim/sir/code_coverage.h"
 #include "kirimasim/sir/coverage_layout.h"
 #include "kirimasim/sir/frame_layout.h"
 #include "kirimasim/sir/module_path.h"
@@ -288,6 +289,7 @@ public:
         if (d_.timePrecision < kMinTimeExponent || d_.timePrecision > kMaxTimeExponent)
             error("design", "time precision must be between 1fs and 100s");
         checkInstances();
+        checkCodePoints();
         checkInterfaces();
         classes_ = validateClasses(d_);
         errors_.insert(errors_.end(), classes_.errors.begin(), classes_.errors.end());
@@ -599,6 +601,57 @@ private:
             const InstanceId p = d_.instances[i].parent;
             if (p != kNone && p.index() >= i)
                 error("instance " + std::to_string(i), "parent must come before the child");
+        }
+    }
+
+    void checkCodePoints() {
+        if (d_.codeKinds.empty()) {
+            if (!d_.codeScopes.empty() || !d_.codePoints.empty())
+                error("code coverage", "missing selection");
+            return;
+        }
+        const bool line = std::ranges::find(d_.codeKinds, "line") != d_.codeKinds.end();
+        const bool branch = std::ranges::find(d_.codeKinds, "branch") != d_.codeKinds.end();
+        std::vector<std::string> kinds;
+        if (line) kinds.emplace_back("line");
+        if (branch) kinds.emplace_back("branch");
+        if (kinds != d_.codeKinds) error("code coverage", "invalid kinds");
+        const auto scopes = selectCodeScopes(d_, d_.codeScopes);
+        if (!scopes.error.empty() || scopes.roots != d_.codeScopes)
+            error("code coverage", "invalid scope roots");
+        std::set<std::string_view> selected;
+        for (std::size_t i = 0; i < d_.instances.size(); ++i)
+            if (scopes.selected[i] && (d_.instances[i].scopeName.empty() ||
+                                       !selected.insert(d_.instances[i].scopeName).second))
+                error("code coverage", "missing or ambiguous instance path");
+        using Key = std::tuple<std::string_view, std::string_view, std::uint32_t, std::uint32_t,
+                               std::uint32_t>;
+        std::map<Key, std::size_t> next;
+        for (std::size_t i = 0; i < d_.codePoints.size(); ++i) {
+            const auto& p = d_.codePoints[i];
+            const auto where = "code point " + std::to_string(i);
+            if (p.loc.file >= d_.sources.size() || !p.loc.line || !p.loc.column)
+                error(where, "invalid source position");
+            if (next[{p.kind, p.instance, p.loc.file, p.loc.line, p.loc.column}]++ != p.ordinal)
+                error(where, "invalid ordinal");
+            const bool outside = p.instance.empty();
+            if ((outside != (p.reason == "no-instance")) ||
+                (!outside && !selected.contains(p.instance)))
+                error(where, "invalid instance");
+            if (p.kind == "line" && line) {
+                if (!p.arm.empty() || (!outside && !p.reason.empty() && p.reason != "continuous" &&
+                                       p.reason != "initializer"))
+                    error(where, "invalid statement point");
+            } else if (p.kind == "branch" && branch) {
+                const bool item = !p.arm.empty() && (p.arm.size() == 1 || p.arm[0] != '0') &&
+                                  p.arm.find_first_not_of("0123456789") == std::string::npos;
+                const bool loop = p.reason == "loop" || (outside && p.arm.empty());
+                if (loop ? !p.arm.empty()
+                         : ((!outside && !p.reason.empty() && p.reason != "constant-folded") ||
+                            (!item && p.arm != "true" && p.arm != "false" && p.arm != "default")))
+                    error(where, "invalid decision point");
+            } else
+                error(where, "unselected kind");
         }
     }
 
@@ -3717,6 +3770,39 @@ private:
                     if (s.params[i].dir != Direction::Input || !isValue(i + first) ||
                         !fits(s.params[i].type, ty(i + first)))
                         bad("argument " + std::to_string(i) + " needs a value of its input's type");
+                break;
+            }
+            case Op::CodeHit: {
+                if (ops.size() != 1 && ops.size() != 3) {
+                    bad("expected one or three operands");
+                    break;
+                }
+                const auto point = [&](std::size_t i) -> const CodePoint* {
+                    const auto& op = ops[i];
+                    if (op.kind != Operand::Kind::Const || op.id >= d_.constants.size() ||
+                        !rawValue(i) || ty(i) != u2(32))
+                        return nullptr;
+                    const auto& c = d_.constants[op.id];
+                    if (c.aWords.size() != 1 || !c.bWords.empty() ||
+                        c.aWords.front() >= d_.codePoints.size())
+                        return nullptr;
+                    const auto& row = d_.codePoints[c.aWords.front()];
+                    return row.reason.empty() ? &row : nullptr;
+                };
+                const auto* first = point(0);
+                if (!first) bad("expected a measured code point");
+                if (ops.size() == 3) {
+                    const auto* second = point(1);
+                    if (!first || !second || second != first + 1 || first->arm != "true" ||
+                        second->arm != "false" || first->instance != second->instance ||
+                        first->loc.file != second->loc.file ||
+                        first->loc.line != second->loc.line ||
+                        first->loc.column != second->loc.column ||
+                        first->ordinal + 1 != second->ordinal)
+                        bad("expected a true/false code point pair");
+                    if (!rawValue(2) || !isIntegral(ty(2)) || ty(2).width != 1)
+                        bad("expected a one-bit predicate");
+                }
                 break;
             }
             case Op::CondX:

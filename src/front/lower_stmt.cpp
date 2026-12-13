@@ -72,6 +72,8 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
         b_.classPrologueDeclarations.end())
         return;
     if (b_.dead) return;  // unreachable code is dropped
+    if (lineCoverage_ && (b_.isSub || !proc().armBeforeStart || b_.block != sir::kEntryBlock))
+        hitStatement(s);
     const slang::SourceLocation sl = startOf(s);
     checkStack(sl);
     switch (s.kind) {
@@ -1370,6 +1372,7 @@ void Lowerer::lowerUniqueIf(const ast::ConditionalStatement& s) {
     std::vector<Val> trues;
     std::vector<sir::BlockId> blocks;
     const ast::Statement* elseStmt = nullptr;
+    std::vector<const ast::ConditionalStatement*> decisions;
     const ast::ConditionalStatement* cur = &s;
     for (;;) {
         if (cur->conditions.size() != 1 || cur->conditions[0].pattern != nullptr)
@@ -1378,15 +1381,18 @@ void Lowerer::lowerUniqueIf(const ast::ConditionalStatement& s) {
         // Only a known 1 is true; x counts as false here too.
         trues.push_back(emit(Op::Ceq, sir::u2(1), {c.op, constant(c.type, 1).op}, sl));
         bodies.push_back(&cur->ifTrue);
+        if (branchCoverage_ || lineCoverage_) decisions.push_back(cur);
         if (priority) {
             blocks.push_back(newBlock());
             const sir::BlockId next = newBlock();
             terminate(Op::BrIf,
                       {trues.back().op, Operand::block(blocks.back()), Operand::block(next)}, sl);
             setBlock(next);
+            if (branchCoverage_) hitStatement(*cur, 1);
         }
         if (cur->ifFalse != nullptr && cur->ifFalse->kind == ast::StatementKind::Conditional) {
             cur = &cur->ifFalse->as<ast::ConditionalStatement>();
+            if (priority && lineCoverage_) hitStatement(*cur);
             continue;
         }
         elseStmt = cur->ifFalse;
@@ -1401,11 +1407,14 @@ void Lowerer::lowerUniqueIf(const ast::ConditionalStatement& s) {
         const sir::BlockId next = newBlock();
         terminate(Op::BrIf, {trues[i].op, Operand::block(blocks[i]), Operand::block(next)}, sl);
         setBlock(next);
+        if (branchCoverage_) hitStatement(*decisions[i], 1);
+        if (lineCoverage_ && i + 1 < decisions.size()) hitStatement(*decisions[i + 1]);
     }
     if (elseStmt != nullptr) lowerStatement(*elseStmt);
     if (!b_.dead) ends.push_back(b_.block);
     for (std::size_t i = 0; i < bodies.size(); ++i) {
         setBlock(blocks[i]);
+        if (branchCoverage_) hitStatement(*decisions[i], 0);
         lowerStatement(*bodies[i]);
         if (!b_.dead) ends.push_back(b_.block);
     }
@@ -1432,10 +1441,12 @@ void Lowerer::lowerIf(const ast::ConditionalStatement& s) {
     const sir::BlockId fb = newBlock();
     terminate(Op::BrIf, {c.op, Operand::block(tb), Operand::block(fb)}, sl);
     setBlock(tb);
+    if (branchCoverage_) hitStatement(s, 0);
     lowerStatement(s.ifTrue);
     const bool thenLive = !b_.dead;
     const sir::BlockId thenEnd = b_.block;
     setBlock(fb);
+    if (branchCoverage_) hitStatement(s, 1);
     if (s.ifFalse != nullptr) lowerStatement(*s.ifFalse);
     const bool elseLive = !b_.dead;
     const sir::BlockId elseEnd = b_.block;
@@ -1789,10 +1800,12 @@ void Lowerer::lowerCase(const ast::CaseStatement& s) {
         }
     }
     std::vector<sir::BlockId> ends;
+    if (branchCoverage_) hitStatement(s, s.items.size());
     if (s.defaultCase != nullptr) lowerStatement(*s.defaultCase);
     if (!b_.dead) ends.push_back(b_.block);
     for (std::size_t g = 0; g < s.items.size(); ++g) {
         setBlock(bodies[g]);
+        if (branchCoverage_) hitStatement(s, g);
         lowerStatement(*s.items[g].stmt);
         if (!b_.dead) ends.push_back(b_.block);
     }

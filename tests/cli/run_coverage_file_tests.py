@@ -13,6 +13,8 @@ import subprocess
 import sys
 import tempfile
 
+from code_coverage import check_code
+
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT/'tests/probes/coverage/file_merge.sv'
 
@@ -284,3 +286,4 @@ if __name__ == '__main__':
         check_clocks(exe, Path(tmp))
         check_auto_bins(exe, Path(tmp))
         check_merged_clocks(exe, Path(tmp))
+        check_code(exe, Path(tmp), run)
