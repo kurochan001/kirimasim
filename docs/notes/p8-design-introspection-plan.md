@@ -2,7 +2,7 @@
 
 [日本語](p8-design-introspection-plan.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-11-29. Base `c502ebf9`. Status: proposed, not yet approved. Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note; the amendments it needs are listed in "Approvals this plan needs" and are made only after a person approves them.
+Date: 2026-11-29. Base `c502ebf9`. The plan and items 1–4 for M1 were approved on 2026-12-13. Specifications for M1b and later milestones need separate approval. Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note; the amendments it needs are listed in "Approvals this plan needs" and are made only after a person approves them.
 
 ## Purpose
 

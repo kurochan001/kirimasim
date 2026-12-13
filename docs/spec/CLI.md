@@ -24,6 +24,7 @@ This document sets the form of kirimasim's command line, its options, its exit c
 ```text
 kirimasim [options] <file>... [+plusarg]...     compile and run (the default)
 kirimasim parse [options] <file>...            only parse and elaborate
+kirimasim inspect [options] <file>...          inspect an elaborated design
 kirimasim --version | --help
 ```
 
@@ -347,6 +348,23 @@ At the end of simulation, report a nonzero count of pending concurrent property 
 - **Atomic write.** The file is written as `<file>.tmp` in the same directory and renamed to `<file>` when it is complete. A path whose directory does not exist or cannot be written is an error of the command line, found before the run starts (code 2).
 - **When the file cannot be written at the end.** kirimasim writes `kirimasim: error: cannot write result file <file>` and ends with code 2, as for the other reports (2.3). When the run's own code is not 0, that code is kept.
 - **No file** is written when the command line is wrong before `--result` has been read, on the second SIGINT (SCHEDULER_SPEC.md 16.2), and when the process is killed or crashes. A reader takes a missing file as a run that kirimasim did not finish.
+
+### 2.9 Inspect an elaborated design (P8 M1, approved on 2026-12-13)
+
+```text
+kirimasim inspect [input options] <file>...
+    --instance=<hierarchical path>
+    --depth=<n>|all
+    --format=text|json
+```
+
+Use the input options of 2.1 to elaborate. Inspection takes no run options.
+Without `--instance`, select all top-level instances. `--instance` is
+repeatable. The default depth is zero. The default format is text.
+A nonexistent path or invalid option is an input error (exit code 2).
+The text or JSON result goes to standard output and diagnostics go to
+standard error. [INTROSPECTION_SPEC](INTROSPECTION_SPEC.md) defines
+the result. Saved databases and `-o` belong to M1b.
 
 ## 3. Where output goes
 
