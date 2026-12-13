@@ -1,0 +1,832 @@
+{
+  "date": "2026-12-14",
+  "prior_sha256": "a762ff3efbd8af7e288bac359318bb5b32a9ff53c2aa6ff9de7950d4d0101f7e",
+  "cases": [
+    {
+      "case": "casez_struct",
+      "state": 2,
+      "generated_instructions": 0,
+      "prior_remaining": 0,
+      "classified": 0,
+      "remaining": 0,
+      "breakdown": {
+        "mixed_slot_write": {},
+        "unattributed": {}
+      },
+      "remaining_by_opcode": {},
+      "revised_totals": {
+        "slot_access": 0,
+        "value_operations": 0,
+        "unclassified": 0,
+        "other": 0
+      }
+    },
+    {
+      "case": "comb_chain",
+      "state": 2,
+      "generated_instructions": 113978,
+      "prior_remaining": 10723,
+      "classified": 6523,
+      "remaining": 4200,
+      "breakdown": {
+        "mixed_slot_write": {
+          "ending_call": 3024,
+          "remaining": 1600,
+          "unchanged_compare": 8,
+          "unchanged_read": 11
+        },
+        "unattributed": {
+          "delay_setup": 1000,
+          "frame_setup": 632,
+          "guard": 624,
+          "local": 400,
+          "remaining": 2600,
+          "result_literal": 200,
+          "resume": 600,
+          "status": 24
+        }
+      },
+      "remaining_by_opcode": {
+        "ldp": 1600,
+        "ldr": 1800,
+        "mov": 600,
+        "str": 200
+      },
+      "revised_totals": {
+        "slot_access": 40195,
+        "value_operations": 6825,
+        "unclassified": 4200,
+        "other": 62758
+      }
+    },
+    {
+      "case": "dyn_queue",
+      "state": 2,
+      "generated_instructions": 0,
+      "prior_remaining": 0,
+      "classified": 0,
+      "remaining": 0,
+      "breakdown": {
+        "mixed_slot_write": {},
+        "unattributed": {}
+      },
+      "remaining_by_opcode": {},
+      "revised_totals": {
+        "slot_access": 0,
+        "value_operations": 0,
+        "unclassified": 0,
+        "other": 0
+      }
+    },
+    {
+      "case": "fork_join",
+      "state": 2,
+      "generated_instructions": 24600,
+      "prior_remaining": 6600,
+      "classified": 5400,
+      "remaining": 1200,
+      "breakdown": {
+        "mixed_slot_write": {
+          "ending_call": 600
+        },
+        "unattributed": {
+          "frame_setup": 400,
+          "guard": 1200,
+          "remaining": 1200,
+          "result_literal": 200,
+          "resume": 1000,
+          "wait": 2000
+        }
+      },
+      "remaining_by_opcode": {
+        "cmp": 200,
+        "csinc": 200,
+        "mov": 800
+      },
+      "revised_totals": {
+        "slot_access": 6400,
+        "value_operations": 1800,
+        "unclassified": 1200,
+        "other": 15200
+      }
+    },
+    {
+      "case": "func_call",
+      "state": 2,
+      "generated_instructions": 0,
+      "prior_remaining": 0,
+      "classified": 0,
+      "remaining": 0,
+      "breakdown": {
+        "mixed_slot_write": {},
+        "unattributed": {}
+      },
+      "remaining_by_opcode": {},
+      "revised_totals": {
+        "slot_access": 0,
+        "value_operations": 0,
+        "unclassified": 0,
+        "other": 0
+      }
+    },
+    {
+      "case": "gate_udp",
+      "state": 2,
+      "generated_instructions": 614312,
+      "prior_remaining": 125094,
+      "classified": 124434,
+      "remaining": 660,
+      "breakdown": {
+        "mixed_slot_write": {
+          "ending_call": 31356
+        },
+        "unattributed": {
+          "frame_setup": 31356,
+          "guard": 31356,
+          "remaining": 660,
+          "status": 30366
+        }
+      },
+      "remaining_by_opcode": {
+        "cmp": 330,
+        "csinc": 330
+      },
+      "revised_totals": {
+        "slot_access": 207938,
+        "value_operations": 81102,
+        "unclassified": 660,
+        "other": 324612
+      }
+    },
+    {
+      "case": "mem_rw",
+      "state": 2,
+      "generated_instructions": 84370,
+      "prior_remaining": 13594,
+      "classified": 11595,
+      "remaining": 1999,
+      "breakdown": {
+        "mixed_slot_write": {
+          "ending_call": 1197
+        },
+        "unattributed": {
+          "frame_setup": 2400,
+          "guard": 2400,
+          "indirect_setup": 1200,
+          "remaining": 1999,
+          "result_literal": 400,
+          "resume": 1198,
+          "wait": 2800
+        }
+      },
+      "remaining_by_opcode": {
+        "cmp": 400,
+        "csinc": 400,
+        "mov": 1199
+      },
+      "revised_totals": {
+        "slot_access": 23983,
+        "value_operations": 3798,
+        "unclassified": 1999,
+        "other": 54590
+      }
+    },
+    {
+      "case": "nba_burst",
+      "state": 2,
+      "generated_instructions": 0,
+      "prior_remaining": 0,
+      "classified": 0,
+      "remaining": 0,
+      "breakdown": {
+        "mixed_slot_write": {},
+        "unattributed": {}
+      },
+      "remaining_by_opcode": {},
+      "revised_totals": {
+        "slot_access": 0,
+        "value_operations": 0,
+        "unclassified": 0,
+        "other": 0
+      }
+    },
+    {
+      "case": "nba_shift",
+      "state": 2,
+      "generated_instructions": 1340658,
+      "prior_remaining": 133429,
+      "classified": 75619,
+      "remaining": 57810,
+      "breakdown": {
+        "mixed_slot_write": {
+          "ending_call": 1200
+        },
+        "unattributed": {
+          "ending_call": 9600,
+          "frame_setup": 11402,
+          "guard": 11406,
+          "indirect_setup": 24200,
+          "local": 13200,
+          "remaining": 57810,
+          "result_literal": 601,
+          "resume": 1202,
+          "status": 3,
+          "wait": 2805
+        }
+      },
+      "remaining_by_opcode": {
+        "add": 12537,
+        "adrp": 199,
+        "and": 12537,
+        "bic": 25274,
+        "ldr": 264,
+        "mov": 6999
+      },
+      "revised_totals": {
+        "slot_access": 276160,
+        "value_operations": 68916,
+        "unclassified": 57810,
+        "other": 937772
+      }
+    },
+    {
+      "case": "proc_wait",
+      "state": 2,
+      "generated_instructions": 367103,
+      "prior_remaining": 117718,
+      "classified": 112863,
+      "remaining": 4855,
+      "breakdown": {
+        "mixed_slot_write": {
+          "ending_call": 14639
+        },
+        "unattributed": {
+          "frame_setup": 14754,
+          "guard": 14751,
+          "indirect_setup": 14751,
+          "remaining": 4855,
+          "result_literal": 4917,
+          "resume": 14625,
+          "wait": 34426
+        }
+      },
+      "remaining_by_opcode": {
+        "mov": 4855
+      },
+      "revised_totals": {
+        "slot_access": 77648,
+        "value_operations": 4853,
+        "unclassified": 4855,
+        "other": 279747
+      }
+    },
+    {
+      "case": "string_fmt",
+      "state": 2,
+      "generated_instructions": 0,
+      "prior_remaining": 0,
+      "classified": 0,
+      "remaining": 0,
+      "breakdown": {
+        "mixed_slot_write": {},
+        "unattributed": {}
+      },
+      "remaining_by_opcode": {},
+      "revised_totals": {
+        "slot_access": 0,
+        "value_operations": 0,
+        "unclassified": 0,
+        "other": 0
+      }
+    },
+    {
+      "case": "wide_arith",
+      "state": 2,
+      "generated_instructions": 0,
+      "prior_remaining": 0,
+      "classified": 0,
+      "remaining": 0,
+      "breakdown": {
+        "mixed_slot_write": {},
+        "unattributed": {}
+      },
+      "remaining_by_opcode": {},
+      "revised_totals": {
+        "slot_access": 0,
+        "value_operations": 0,
+        "unclassified": 0,
+        "other": 0
+      }
+    },
+    {
+      "case": "fourstate_mix",
+      "state": 2,
+      "generated_instructions": 11457,
+      "prior_remaining": 2412,
+      "classified": 2412,
+      "remaining": 0,
+      "breakdown": {
+        "mixed_slot_write": {
+          "ending_call": 603
+        },
+        "unattributed": {
+          "frame_setup": 603,
+          "guard": 603,
+          "status": 603
+        }
+      },
+      "remaining_by_opcode": {},
+      "revised_totals": {
+        "slot_access": 4623,
+        "value_operations": 402,
+        "unclassified": 0,
+        "other": 6432
+      }
+    },
+    {
+      "case": "fifo_stream",
+      "state": 2,
+      "generated_instructions": 149415,
+      "prior_remaining": 30751,
+      "classified": 29283,
+      "remaining": 1468,
+      "breakdown": {
+        "mixed_slot_write": {
+          "constant_address": 400,
+          "constant_data": 200,
+          "ending_call": 7106
+        },
+        "unattributed": {
+          "delay_setup": 2000,
+          "ending_call": 243,
+          "frame_setup": 6042,
+          "guard": 6042,
+          "indirect_setup": 600,
+          "nba_setup": 810,
+          "remaining": 1468,
+          "result_literal": 600,
+          "resume": 1400,
+          "status": 3840
+        }
+      },
+      "remaining_by_opcode": {
+        "cmp": 134,
+        "csinc": 134,
+        "ldr": 200,
+        "mov": 600,
+        "str": 400
+      },
+      "revised_totals": {
+        "slot_access": 55024,
+        "value_operations": 3361,
+        "unclassified": 1468,
+        "other": 89562
+      }
+    },
+    {
+      "case": "uart_loopback",
+      "state": 2,
+      "generated_instructions": 1070229,
+      "prior_remaining": 223015,
+      "classified": 206213,
+      "remaining": 16802,
+      "breakdown": {
+        "mixed_slot_write": {
+          "ending_call": 35754
+        },
+        "unattributed": {
+          "ending_call": 13200,
+          "frame_setup": 50154,
+          "guard": 50154,
+          "indirect_setup": 17600,
+          "remaining": 16802,
+          "result_literal": 4800,
+          "status": 34551
+        }
+      },
+      "remaining_by_opcode": {
+        "adrp": 800,
+        "bfxil": 1600,
+        "cmp": 401,
+        "csinc": 401,
+        "ldr": 6000,
+        "mov": 6000,
+        "sxtw": 1600
+      },
+      "revised_totals": {
+        "slot_access": 333489,
+        "value_operations": 7000,
+        "unclassified": 16802,
+        "other": 712938
+      }
+    },
+    {
+      "case": "bus_fabric",
+      "state": 2,
+      "generated_instructions": 568510,
+      "prior_remaining": 135464,
+      "classified": 132261,
+      "remaining": 3203,
+      "breakdown": {
+        "mixed_slot_write": {
+          "ending_call": 29766,
+          "remaining": 1200
+        },
+        "unattributed": {
+          "delay_setup": 4000,
+          "frame_setup": 32766,
+          "guard": 32766,
+          "local": 800,
+          "remaining": 2003,
+          "result_literal": 2200,
+          "resume": 4400,
+          "status": 25563
+        }
+      },
+      "remaining_by_opcode": {
+        "add": 400,
+        "adrp": 400,
+        "cmp": 201,
+        "csinc": 201,
+        "ldr": 400,
+        "mov": 801,
+        "str": 800
+      },
+      "revised_totals": {
+        "slot_access": 211930,
+        "value_operations": 6909,
+        "unclassified": 3203,
+        "other": 346468
+      }
+    },
+    {
+      "case": "hierarchy_fanout",
+      "state": 2,
+      "generated_instructions": 3576795,
+      "prior_remaining": 925605,
+      "classified": 924399,
+      "remaining": 1206,
+      "breakdown": {
+        "mixed_slot_write": {
+          "ending_call": 231552
+        },
+        "unattributed": {
+          "frame_setup": 231552,
+          "guard": 231552,
+          "remaining": 1206,
+          "status": 229743
+        }
+      },
+      "remaining_by_opcode": {
+        "cmp": 603,
+        "csinc": 603
+      },
+      "revised_totals": {
+        "slot_access": 1286601,
+        "value_operations": 51255,
+        "unclassified": 1206,
+        "other": 2237733
+      }
+    },
+    {
+      "case": "event_fanout",
+      "state": 2,
+      "generated_instructions": 2044509,
+      "prior_remaining": 367400,
+      "classified": 366200,
+      "remaining": 1200,
+      "breakdown": {
+        "mixed_slot_write": {
+          "constant_address": 400,
+          "constant_data": 200,
+          "ending_call": 1200
+        },
+        "unattributed": {
+          "delay_setup": 2000,
+          "frame_setup": 154800,
+          "guard": 154800,
+          "remaining": 1200,
+          "result_literal": 51400,
+          "resume": 1400
+        }
+      },
+      "remaining_by_opcode": {
+        "mov": 800,
+        "str": 400
+      },
+      "revised_totals": {
+        "slot_access": 348500,
+        "value_operations": 242011,
+        "unclassified": 1200,
+        "other": 1452798
+      }
+    },
+    {
+      "case": "word_boundary",
+      "state": 2,
+      "generated_instructions": 0,
+      "prior_remaining": 0,
+      "classified": 0,
+      "remaining": 0,
+      "breakdown": {
+        "mixed_slot_write": {},
+        "unattributed": {}
+      },
+      "remaining_by_opcode": {},
+      "revised_totals": {
+        "slot_access": 0,
+        "value_operations": 0,
+        "unclassified": 0,
+        "other": 0
+      }
+    },
+    {
+      "case": "wide_divide",
+      "state": 2,
+      "generated_instructions": 0,
+      "prior_remaining": 0,
+      "classified": 0,
+      "remaining": 0,
+      "breakdown": {
+        "mixed_slot_write": {},
+        "unattributed": {}
+      },
+      "remaining_by_opcode": {},
+      "revised_totals": {
+        "slot_access": 0,
+        "value_operations": 0,
+        "unclassified": 0,
+        "other": 0
+      }
+    },
+    {
+      "case": "packed_slice",
+      "state": 2,
+      "generated_instructions": 0,
+      "prior_remaining": 0,
+      "classified": 0,
+      "remaining": 0,
+      "breakdown": {
+        "mixed_slot_write": {},
+        "unattributed": {}
+      },
+      "remaining_by_opcode": {},
+      "revised_totals": {
+        "slot_access": 0,
+        "value_operations": 0,
+        "unclassified": 0,
+        "other": 0
+      }
+    },
+    {
+      "case": "memory_scatter",
+      "state": 2,
+      "generated_instructions": 0,
+      "prior_remaining": 0,
+      "classified": 0,
+      "remaining": 0,
+      "breakdown": {
+        "mixed_slot_write": {},
+        "unattributed": {}
+      },
+      "remaining_by_opcode": {},
+      "revised_totals": {
+        "slot_access": 0,
+        "value_operations": 0,
+        "unclassified": 0,
+        "other": 0
+      }
+    },
+    {
+      "case": "clock_domains",
+      "state": 2,
+      "generated_instructions": 628341,
+      "prior_remaining": 175754,
+      "classified": 167554,
+      "remaining": 8200,
+      "breakdown": {
+        "mixed_slot_write": {
+          "ending_call": 18600
+        },
+        "unattributed": {
+          "frame_setup": 27909,
+          "guard": 27909,
+          "indirect_setup": 18609,
+          "remaining": 8200,
+          "result_literal": 6203,
+          "resume": 18603,
+          "status": 6300,
+          "wait": 43421
+        }
+      },
+      "remaining_by_opcode": {
+        "cmp": 1000,
+        "csinc": 1000,
+        "mov": 6200
+      },
+      "revised_totals": {
+        "slot_access": 128100,
+        "value_operations": 15500,
+        "unclassified": 8200,
+        "other": 476541
+      }
+    },
+    {
+      "case": "fourstate_arith",
+      "state": 4,
+      "generated_instructions": 0,
+      "prior_remaining": 0,
+      "classified": 0,
+      "remaining": 0,
+      "breakdown": {
+        "mixed_slot_write": {},
+        "unattributed": {}
+      },
+      "remaining_by_opcode": {},
+      "revised_totals": {
+        "slot_access": 0,
+        "value_operations": 0,
+        "unclassified": 0,
+        "other": 0
+      }
+    },
+    {
+      "case": "resolved_bus",
+      "state": 2,
+      "generated_instructions": 28556,
+      "prior_remaining": 5808,
+      "classified": 5808,
+      "remaining": 0,
+      "breakdown": {
+        "mixed_slot_write": {
+          "ending_call": 1452
+        },
+        "unattributed": {
+          "frame_setup": 1452,
+          "guard": 1452,
+          "status": 1452
+        }
+      },
+      "remaining_by_opcode": {},
+      "revised_totals": {
+        "slot_access": 11818,
+        "value_operations": 766,
+        "unclassified": 0,
+        "other": 15972
+      }
+    },
+    {
+      "case": "ibex",
+      "state": 2,
+      "generated_instructions": 21485356163,
+      "prior_remaining": 5742803380,
+      "classified": 5671468059,
+      "remaining": 71335321,
+      "breakdown": {
+        "mixed_slot_write": {
+          "bookkeeping": 459425399,
+          "constant_address": 11193880,
+          "constant_data": 5596940,
+          "ending_call": 917616426,
+          "equal_site_setup": 140681172,
+          "remaining": 11789030,
+          "select_setup": 105725952,
+          "unchanged_compare": 53336300,
+          "unchanged_read": 79997746,
+          "value_header": 122385382,
+          "write_field": 185020416
+        },
+        "unattributed": {
+          "counter_increment": 13895600,
+          "counter_setup": 6567837,
+          "ending_call": 109354518,
+          "equal_site_setup": 19884974,
+          "frame_setup": 495049544,
+          "guard": 468074769,
+          "indirect_setup": 27737339,
+          "masked_limit": 54606981,
+          "nba_setup": 51709790,
+          "packed_copy": 8270955,
+          "query_setup": 8757116,
+          "read_data": 21536942,
+          "read_mask": 19058990,
+          "read_setup": 53842355,
+          "remaining": 59546291,
+          "result_literal": 78279409,
+          "resume": 2599192,
+          "return_register": 52866180,
+          "select_result": 52862976,
+          "slot_service": 24082069,
+          "state_conversion": 44864405,
+          "status": 302465160,
+          "unchanged_compare": 94086804,
+          "unchanged_read": 207658238,
+          "value_header": 819863793,
+          "value_index": 450057764,
+          "wait": 6064786,
+          "write_field": 26431488,
+          "write_setup": 69958472
+        }
+      },
+      "remaining_by_opcode": {
+        "add": 6398938,
+        "adrp": 5247191,
+        "and": 1420990,
+        "bfxil": 422603,
+        "bic": 2772790,
+        "ccmp": 527751,
+        "cmp": 6398151,
+        "csel": 825984,
+        "csinc": 40034,
+        "eor": 74014,
+        "ldr": 21352669,
+        "ldrb": 1647692,
+        "lsl": 793515,
+        "mov": 17480902,
+        "movk": 74646,
+        "mvn": 1820204,
+        "stp": 1654757,
+        "sub": 433195,
+        "tst": 1949295
+      },
+      "revised_totals": {
+        "slot_access": 5899244560,
+        "value_operations": 2195959041,
+        "unclassified": 71335321,
+        "other": 13318817241
+      }
+    },
+    {
+      "case": "cva6",
+      "state": 2,
+      "generated_instructions": 3235575359,
+      "prior_remaining": 622782022,
+      "classified": 616345904,
+      "remaining": 6436118,
+      "breakdown": {
+        "mixed_slot_write": {
+          "constant_address": 144,
+          "constant_data": 72,
+          "ending_call": 137542134,
+          "remaining": 209773,
+          "state_conversion": 240198,
+          "unchanged_compare": 40304586,
+          "unchanged_read": 26205540,
+          "value_header": 10061516,
+          "write_field": 524430
+        },
+        "unattributed": {
+          "counter_increment": 4,
+          "ending_call": 6,
+          "frame_setup": 134167146,
+          "guard": 108753183,
+          "helper_setup": 960792,
+          "indirect_setup": 6310836,
+          "local": 10677250,
+          "position_input": 9851744,
+          "remaining": 6226345,
+          "result_literal": 2343814,
+          "resume": 6310834,
+          "return_register": 480396,
+          "select_setup": 960792,
+          "status": 102082025,
+          "value_header": 240200,
+          "value_index": 3602970,
+          "wait": 14725284,
+          "write_setup": 8
+        }
+      },
+      "remaining_by_opcode": {
+        "add": 480396,
+        "adrp": 1,
+        "and": 507194,
+        "bic": 1254586,
+        "cmp": 240198,
+        "ldr": 1,
+        "lsl": 104886,
+        "lsr": 402126,
+        "mov": 3206532,
+        "stp": 240198
+      },
+      "revised_totals": {
+        "slot_access": 862351234,
+        "value_operations": 182781839,
+        "unclassified": 6436118,
+        "other": 2184006168
+      }
+    }
+  ],
+  "role_keys": {
+    "additional_slot_access": [
+      "unchanged_read",
+      "read_data",
+      "read_setup",
+      "write_setup"
+    ],
+    "additional_value_operations": [
+      "value_header",
+      "value_index",
+      "write_field"
+    ]
+  }
+}

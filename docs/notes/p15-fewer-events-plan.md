@@ -25,7 +25,7 @@ The [ladder](p4-onward-review-2026-11-29.md#ladder) approved on 2026-11-29 alrea
 
 ## Milestones
 
-**M0 progress.** The [measurements](p15-m0-measurements.md) leave 26.73% of the dynamic host instructions in generated module bodies on Ibex and 19.25% on CVA6 unclassified. These instructions correspond to lines with mixed operations or lack a source line. The percentages refer to instruction counts. The final split remains open. The first M1 and M2 amendments have been approved.
+**M0 progress.** A [second pass](p15-m0-measurements.md#second-pass) over the P4 generated bodies reduced the unclassified share of executed instructions from 26.73% to 0.33% on Ibex and from 19.25% to 0.20% on CVA6. Slot access accounts for more instructions than value operations on both. The first M1 and M2 amendments have been approved.
 
 | Milestone | Content | Exit criteria |
 | --- | --- | --- |
