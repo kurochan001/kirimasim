@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim と関連リポジトリ</title>
-  <desc id="description">kirima-meta は kirimasim と関連する 9 リポジトリの版を管理します。slang は kurochan001 のフォークが管理対象で、上流は対象外です。kirimasim は slang で設計を解析し、適合テストや RTL の例を実行します。kirimasim-regress と kirimasim-bench は kirimasim を実行し、kirimasim-ams は kirimasim と kirimaspice をつなぎます。kirimasim-fmi との連携は計画中です。</desc>
+  <desc id="description">kirima-meta は kirimasim と関連する 10 リポジトリの版を管理します。slang は kurochan001 のフォークが管理対象で、上流は対象外です。kirimasim は slang で設計を解析し、適合テストや RTL の例を実行します。kirimasim-regress と kirimasim-bench は kirimasim を実行し、kirimasim-ams は kirimasim と kirimaspice をつなぎます。kirimasim-fmi との連携は計画中です。kirimasim-unr は、kirimasim が書く結果ファイルとカバレッジを読み、未達の点を分類します。</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 Z" fill="#476274"/>
@@ -36,7 +36,7 @@
 
   <path class="scope" d="M 387 96 H 1009 Q 1026 96 1026 113 V 621 Q 1026 638 1009 638 H 33 Q 16 638 16 621 V 239 Q 16 222 33 222 H 353 Q 370 222 370 205 V 113 Q 370 96 387 96 Z"/>
   <text x="873.5" y="125" class="label meta">kirima-meta</text>
-  <text x="873.5" y="148" class="detail meta">10 リポジトリの版管理・ビルド・レビュー</text>
+  <text x="873.5" y="148" class="detail meta">11 リポジトリの版管理・ビルド・レビュー</text>
 
   <path class="link fork" d="M 385 155 H 285"/>
   <path class="link" d="M 520 250 V 198"/>
@@ -50,7 +50,7 @@
   <text x="530" y="229" class="edge">フロントエンド</text>
   <text x="345" y="290" class="edge middle">実行</text>
   <text x="679" y="290" class="edge middle">実行</text>
-  <text x="510" y="448" class="edge" text-anchor="end">--vpi で読み込む</text>
+  <text x="510" y="490" class="edge" text-anchor="end">--vpi で読み込む</text>
   <text x="696" y="569" class="edge middle">C API</text>
 
   <rect x="35" y="112" width="250" height="86" class="front"/>
@@ -100,4 +100,10 @@
   <rect x="737" y="440" width="273" height="72" class="tests"/>
   <text x="873.5" y="469" class="label">kirimasim-bench</text>
   <text x="873.5" y="493" class="detail">ほかのシミュレータと比べる</text>
+  <rect x="35" y="380" width="270" height="86" class="tool"/>
+  <text x="170" y="410" class="label">kirimasim-unr</text>
+  <text x="170" y="434" class="detail">未達のカバレッジ点を</text>
+  <text x="170" y="454" class="detail">到達可能・不能・未決着に分類</text>
+  <path class="link" d="M 305 423 H 450 V 350"/>
+  <text x="378" y="413" class="edge middle">結果を読む</text>
 </svg>

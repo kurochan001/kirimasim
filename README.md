@@ -54,14 +54,14 @@ describes the motivation and approach to AI-assisted development.
 
 ## Related repositories
 
-[kirima-meta](https://github.com/kurochan001/kirima-meta) tracks revisions across ten repositories, including kirimasim.
+[kirima-meta](https://github.com/kurochan001/kirima-meta) tracks revisions across eleven repositories, including kirimasim.
 To use kirimasim on its own, follow the [build instructions](#building) in this repository.
 
 To reproduce the recorded revisions locally, run `python3 scripts/meta.py sync --locked` from the root of kirima-meta.
 [Baseline `2026.12.1`](https://github.com/kurochan001/kirima-meta/blob/b0da79695d9199122cf5a9d8840fe8ccd28cb1c6/manifest.lock.json) awaits integration testing.
 [Revisions run together](docs/COMPATIBILITY.md) lists the combinations we have tested.
 
-![kirima-meta tracks kirimasim and nine related repositories, including the kurochan001 fork of slang. Upstream slang is outside this group. kirimasim uses slang and runs conformance tests and RTL examples. kirimasim-regress and kirimasim-bench run kirimasim. kirimasim-ams connects it to kirimaspice. Integration with kirimasim-fmi is planned.](docs/diagrams/related-repositories.svg)
+![kirima-meta tracks kirimasim and ten related repositories, including the kurochan001 fork of slang. Upstream slang is outside this group. kirimasim uses slang and runs conformance tests and RTL examples. kirimasim-regress and kirimasim-bench run kirimasim. kirimasim-ams connects it to kirimaspice. Integration with kirimasim-fmi is planned. kirimasim-unr reads the result and coverage files that kirimasim writes and sorts the points it missed.](docs/diagrams/related-repositories.svg)
 
 | Repository | What it is | How it relates to kirimasim |
 | --- | --- | --- |
@@ -71,6 +71,7 @@ To reproduce the recorded revisions locally, run `python3 scripts/meta.py sync -
 | [kirimasim-uvm-tests](https://github.com/kurochan001/kirimasim-uvm-tests) | Conformance tests of IEEE 1800.2-2020 (UVM) for simulators | The tests of UVM. Its short set gave the UVM results of the P5 exit |
 | [lsi-verification-handbook](https://github.com/kurochan001/lsi-verification-handbook) | A handbook of LSI verification, from specification to sign-off, with runnable RTL examples | Its examples check kirimasim on more practical verification |
 | [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) | Runs regression tests from a verification plan and creates Excel reports | Reads the [JSON result file](docs/spec/CLI.md#28-the-result-file-approved-2026-11-29) that kirimasim writes with `--result=<file>` (P10 M1) |
+| [kirimasim-unr](https://github.com/kurochan001/kirimasim-unr) | Sorts the coverage points that a simulation missed into points a stimulus can reach, points proven unreachable and points not decided yet. At its U0 it reads the results and finds the missed points | Reads the [JSON result file](docs/spec/CLI.md#28-the-result-file-approved-2026-11-29) and the coverage file that kirimasim writes with `--result=<file>` and `--coverage=<file>` |
 | [kirimasim-ams](https://github.com/kurochan001/kirimasim-ams) | A VPI bridge for mixed-signal simulation between a digital simulator and a kirimaspice transient session. A SystemVerilog signal drives each D/A input, and a variable receives each A/D result | kirimasim loads it with `--vpi`, and it is built with kirimasim's VPI headers. The same plugin runs in Icarus Verilog 13.0 |
 | [kirimaspice](https://github.com/kurochan001/kirimaspice) | The sister project: an open-source SPICE circuit simulator | kirimasim-ams calls its C API |
 | [kirimasim-fmi](https://github.com/kurochan001/kirimasim-fmi) | An FMI 3 co-simulation master in Python: it steps FMI 3 Co-Simulation FMUs together, with early return and rollback for events. At its M0 it drives only a mock backend | Not directly: it is to run the FMUs that kirimasim-ams is planned to make (kirimasim-ams M14–M16), with FMUs made by other tools |

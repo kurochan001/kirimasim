@@ -50,14 +50,14 @@ UVM の参照実装をそのまま動かすこと、実用的な速さ、言語�
 
 ## 関連リポジトリ
 
-[kirima-meta](https://github.com/kurochan001/kirima-meta/blob/main/README.ja.md) は、kirimasim を含む 10 リポジトリの版をまとめて管理します。
+[kirima-meta](https://github.com/kurochan001/kirima-meta/blob/main/README.ja.md) は、kirimasim を含む 11 リポジトリの版をまとめて管理します。
 kirimasim 単体を使う場合は、このリポジトリの[ビルド手順](#ビルド)から始められます。
 
 記録された版の組み合わせを再現するには、kirima-meta のルートで `python3 scripts/meta.py sync --locked` を実行します。
 [基準構成 `2026.12.1`](https://github.com/kurochan001/kirima-meta/blob/b0da79695d9199122cf5a9d8840fe8ccd28cb1c6/manifest.lock.json) は結合検証前です。
 実際に組み合わせてテストした版は[互換表](docs/COMPATIBILITY.ja.md)にまとめています。
 
-![kirima-meta は kirimasim と関連する 9 リポジトリの版を管理します。slang は kurochan001 のフォークが管理対象で、上流は対象外です。kirimasim は slang で設計を解析し、適合テストや RTL の例を実行します。kirimasim-regress と kirimasim-bench は kirimasim を実行し、kirimasim-ams は kirimasim と kirimaspice をつなぎます。kirimasim-fmi との連携は計画中です。](docs/diagrams/related-repositories.ja.svg)
+![kirima-meta は kirimasim と関連する 10 リポジトリの版を管理します。slang は kurochan001 のフォークが管理対象で、上流は対象外です。kirimasim は slang で設計を解析し、適合テストや RTL の例を実行します。kirimasim-regress と kirimasim-bench は kirimasim を実行し、kirimasim-ams は kirimasim と kirimaspice をつなぎます。kirimasim-fmi との連携は計画中です。kirimasim-unr は、kirimasim が書く結果ファイルとカバレッジを読み、未達の点を分類します。](docs/diagrams/related-repositories.ja.svg)
 
 | リポジトリ | 内容 | kirimasim との関係 |
 | --- | --- | --- |
@@ -67,6 +67,7 @@ kirimasim 単体を使う場合は、このリポジトリの[ビルド手順](#
 | [kirimasim-uvm-tests](https://github.com/kurochan001/kirimasim-uvm-tests) | シミュレータ向けの IEEE 1800.2-2020（UVM）の適合テストです | UVM のテストです。P5 の完了判定の UVM の結果は、この短いセットで出しました |
 | [lsi-verification-handbook](https://github.com/kurochan001/lsi-verification-handbook) | 仕様からサインオフまでの LSI 検証の手引きで、動かせる RTL の例が付いています | その例で、より実用的な検証に kirimasim が使えるかを確かめます |
 | [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) | 検証計画に沿って回帰テストを実行し、Excel の報告書を作ります | kirimasim の `--result=<file>` が出力する [JSON の結果ファイル](docs/spec/CLI.ja.md#28-結果ファイル2026-11-29-に承認)（P10 M1）を読みます |
+| [kirimasim-unr](https://github.com/kurochan001/kirimasim-unr) | シミュレーションで未達だったカバレッジ点を、刺激で到達できる点、到達不能と証明された点、まだ決まらない点に分けます。U0 の段階で、いまは結果を読んで未達の点を見つけます | kirimasim の `--result=<file>` と `--coverage=<file>` が出力する [JSON の結果ファイル](docs/spec/CLI.ja.md#28-結果ファイル2026-11-29-に承認)とカバレッジを読みます |
 | [kirimasim-ams](https://github.com/kurochan001/kirimasim-ams) | デジタルシミュレータと kirimaspice の過渡解析セッションをつなぐ、デジタル・アナログ混在シミュレーションの VPI ブリッジです。各 D/A 入力を SystemVerilog の信号で駆動し、各 A/D の結果を変数で受け取ります | kirimasim が `--vpi` で読み込みます。kirimasim の VPI ヘッダでビルドします。同じプラグインが Icarus Verilog 13.0 でも動きます |
 | [kirimaspice](https://github.com/kurochan001/kirimaspice) | 姉妹プロジェクトの、オープンソースの SPICE 回路シミュレータです | kirimasim-ams がその C API を呼びます |
 | [kirimasim-fmi](https://github.com/kurochan001/kirimasim-fmi) | Python で書かれた FMI 3 の連成シミュレーションのマスターです。FMI 3 の Co-Simulation の FMU を一緒に進め、イベントには早期の戻りとロールバックで対応します。M0 の段階で、いまはモックのバックエンドだけを動かします | 直接ではありません。kirimasim-ams が作る予定の FMU（kirimasim-ams の M14〜M16）を、ほかのツールが作った FMU とともに実行する予定です |
