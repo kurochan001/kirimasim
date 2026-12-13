@@ -54,6 +54,7 @@ struct Model {
     std::vector<VariableSite> variableSites;
     std::string source;
     bool hasFusion = false;
+    bool codeCoverage = false;  ///< This module emits service 23 probes.
     /// Bodies the VM binds to a process activation: callers of a waiting task
     /// (service 22) and bodies that enter their own waits (RUNTIME_ABI 4.3).
     std::vector<sir::ProcessId> waitingCallers;

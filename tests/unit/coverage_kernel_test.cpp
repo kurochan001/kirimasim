@@ -13,6 +13,8 @@
 
 #include <gtest/gtest.h>
 
+#include "kirimasim/kernel/code_coverage_abi.h"
+#include "kirimasim/kernel/context.h"
 #include "kirimasim/kernel/coverage.h"
 
 namespace {
@@ -364,6 +366,60 @@ TEST(CoverageKernel, CrossWithoutAutomaticBins) {
     // The bin of its own and the two tuples (1, 0) and (1, 1).
     EXPECT_EQ(binsOf(coverage, handleOf(a), 2), 3U);
     EXPECT_EQ(binsOf(coverage, handleOf(b), 2), 1U);
+}
+
+// RUNTIME_ABI 4.2. The service holds no simulation state.
+TEST(CoverageKernel, CodeHitsBelongToTheMeasuredPointInOneContext) {
+    const auto* api = kirima_get_kernel_api();
+    ASSERT_NE(api->query_service, nullptr);
+    EXPECT_EQ(api->query_service(23, 2), nullptr);
+    const auto* service =
+        static_cast<const kirima_code_coverage_api_v1*>(api->query_service(23, 1));
+    ASSERT_NE(service, nullptr);
+    ASSERT_GE(service->table_bytes, sizeof(*service));
+    ASSERT_NE(service->hit, nullptr);
+    k::Context first, second;
+    first.coverage().resetCode(2);
+    first.coverage().markUnmeasured(0);
+    second.coverage().resetCode(2);
+    EXPECT_EQ(service->hit(nullptr, 1), KIRIMA_ERROR);
+    EXPECT_EQ(service->hit(k::toC(first), 0), KIRIMA_ERROR);
+    EXPECT_EQ(service->hit(k::toC(first), 2), KIRIMA_ERROR);
+    EXPECT_EQ(service->hit(k::toC(first), UINT32_MAX), KIRIMA_ERROR);
+    EXPECT_EQ(service->hit(k::toC(first), 1), KIRIMA_DONE);
+    EXPECT_EQ(service->hit(k::toC(second), 0), KIRIMA_DONE);
+    EXPECT_EQ(first.coverage().codeCounts()[0], 0u);
+    EXPECT_EQ(first.coverage().codeCounts()[1], 1u);
+    EXPECT_EQ(second.coverage().codeCounts()[0], 1u);
+    EXPECT_EQ(second.coverage().codeCounts()[1], 0u);
+}
+
+TEST(CoverageKernel, RejectsIncompleteCodeCoverageServicesBeforeExecution) {
+    auto api = *kirima_get_kernel_api();
+    const kirima_service_requirement required{23, 1};
+    kirima_module_table module{};
+    module.descriptor_version = KIRIMA_MODULE_DESCRIPTOR;
+    module.table_bytes = sizeof(module);
+    module.abi_major = KIRIMA_ABI_MAJOR;
+    module.identity.layout_revision = KIRIMA_MODEL_LAYOUT_64_V1;
+    module.service_count = 1;
+    module.services = &required;
+    auto validate = [&] {
+        return kirima_validate_module(&api, &module, &module.identity, nullptr, 0);
+    };
+    EXPECT_EQ(validate(), KIRIMA_MODULE_OK);
+    api.query_service = [](uint32_t, uint32_t) -> const void* {
+        static constexpr kirima_code_coverage_api_v1 shortTable{
+            sizeof(uint32_t), [](kirima_context*, uint32_t) { return KIRIMA_DONE; }};
+        return &shortTable;
+    };
+    EXPECT_EQ(validate(), KIRIMA_MODULE_SERVICE);
+    api.query_service = [](uint32_t, uint32_t) -> const void* {
+        static constexpr kirima_code_coverage_api_v1 noHit{sizeof(kirima_code_coverage_api_v1),
+                                                           nullptr};
+        return &noHit;
+    };
+    EXPECT_EQ(validate(), KIRIMA_MODULE_SERVICE);
 }
 
 }  // namespace

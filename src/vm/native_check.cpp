@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "native_check.h"
 #include "kirimasim/kernel/bits.h"
+#include "kirimasim/kernel/code_coverage_abi.h"
 #include "kirimasim/kernel/process_abi.h"
 #include "kirimasim/kernel/waiting_task_abi.h"
 #include <algorithm>
@@ -9,6 +10,9 @@
 namespace kirimasim::vm::detail {
 void NativeCheck::reset(Budget budget, std::span<const kernel::W4> frame,
                         kernel::SlotId countedSlot) {
+    hits_.clear();
+    nextHit_ = 0;
+    wrongHit_.reset();
     callBlock_.reset();
     inputs_.clear();
     sawCall_ = false;
@@ -237,6 +241,21 @@ kirima_status NativeCheck::evaluate(kirima_resume_fn fn, std::uint32_t process,
     // Replay the precise branch at which the reference VM took SIGINT or
     // reached its deadline. Reading the live clock again would move that stop.
     api.query_service = [](std::uint32_t id, std::uint32_t version) -> const void* {
+        if (id == KIRIMA_SERVICE_CODE_COVERAGE && version == KIRIMA_CODE_COVERAGE_VERSION) {
+            // Compare online. No allocation or live counter access in the shadow.
+            static constexpr kirima_code_coverage_api_v1 coverage{
+                sizeof(kirima_code_coverage_api_v1), [](kirima_context* ctx, uint32_t point) {
+                    auto& check = *reinterpret_cast<NativeCheck*>(ctx);
+                    if (check.nextHit_ >= check.hits_.size() ||
+                        check.hits_[check.nextHit_] != point) {
+                        if (!check.wrongHit_) check.wrongHit_ = point;
+                        return KIRIMA_ERROR;
+                    }
+                    ++check.nextHit_;
+                    return KIRIMA_DONE;
+                }};
+            return &coverage;
+        }
         static constexpr auto service = [] {
             kirima_process_api table{};
             table.checkpoint = [](kirima_context* ctx, std::uint32_t kind,
@@ -303,6 +322,13 @@ kirima_status NativeCheck::evaluate(kirima_resume_fn fn, std::uint32_t process,
     if (!wrong_ && counted_.writes && (!counted_.prepared || !counted_.committed))
         wrong_ = counted_.slot.index();
     return status;
+}
+std::string NativeCheck::codeMismatch(std::uint32_t body) const {
+    if (!wrongHit_ && nextHit_ == hits_.size()) return {};
+    return "tier-check code hit mismatch in process " + std::to_string(body) + " at hit " +
+           std::to_string(nextHit_) + " expected " +
+           (nextHit_ < hits_.size() ? std::to_string(hits_[nextHit_]) : "end") + " got " +
+           (wrongHit_ ? std::to_string(*wrongHit_) : "end");
 }
 bool NativeCheck::matchesFrame(std::span<const kernel::W4> frame, bool checkBranches) const {
     if ((checkBranches || !frame.empty()) && referenceBranches_ != replayBranches_) return false;

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "kirimasim/kernel/model_abi.h"
+#include "kirimasim/kernel/code_coverage_abi.h"
 #include "kirimasim/kernel/waiting_task_abi.h"
 #include <cstring>
 namespace {
@@ -42,6 +43,12 @@ extern "C" uint32_t kirima_validate_module(const kirima_kernel_api* api,
         const auto requirement = m->services[i];
         const void* entry = api->query_service(requirement.id, requirement.version);
         if (!entry) return KIRIMA_MODULE_SERVICE;
+        if (requirement.id == KIRIMA_SERVICE_CODE_COVERAGE) {
+            const auto* service = static_cast<const kirima_code_coverage_api_v1*>(entry);
+            if (requirement.version != KIRIMA_CODE_COVERAGE_VERSION ||
+                service->table_bytes < sizeof(*service) || !service->hit)
+                return KIRIMA_MODULE_SERVICE;
+        }
         if (requirement.id == KIRIMA_SERVICE_WAITING_TASK) {
             const auto* task = static_cast<const kirima_waiting_task_api_v1*>(entry);
             if (requirement.version != KIRIMA_WAITING_TASK_VERSION ||

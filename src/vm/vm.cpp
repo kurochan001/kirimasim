@@ -767,6 +767,8 @@ public:
 
     RunResult initialize() {
         context_.coverage().resetCode(d_.codePoints.size());
+        for (std::size_t i = 0; i < d_.codePoints.size(); ++i)
+            if (!d_.codePoints[i].reason.empty()) context_.coverage().markUnmeasured(i);
         if (!loadError_.empty()) return {kernel::EndReason::Internal, loadError_};
         if (!options_.tierCounts.empty() && options_.tierCounts.size() != d_.processes.size())
             return {kernel::EndReason::Internal,
@@ -1507,8 +1509,10 @@ public:
                     }
                     if (counts) ++counts->checkNativeCalls;
                     const auto generated = check->evaluate(native, f->kernelId.index(), site);
-                    if (generated != KIRIMA_DONE &&
-                        !(generated == KIRIMA_STOP && vm.sched_.ending()))
+                    if (const auto mismatch = check->codeMismatch(p); !mismatch.empty())
+                        vm.sched_.fail(mismatch);
+                    else if (generated != KIRIMA_DONE &&
+                             !(generated == KIRIMA_STOP && vm.sched_.ending()))
                         vm.sched_.fail("generated member did not return");
                     else if (!check->matchesFrame(
                                  f->vars, vm.nativeBudgets_[f->process.index()].checkBranches))
@@ -1722,7 +1726,7 @@ private:
                         ++writeSites;
                         if (in.operands.front().asSlot() != output) return;
                     } else if (in.op != Op::Load && in.op != Op::Br && in.op != Op::BrIf &&
-                               in.op != Op::Ret &&
+                               in.op != Op::Ret && in.op != Op::CodeHit &&
                                (in.result == sir::kNone ||
                                 std::ranges::any_of(in.operands, [](const auto& arg) {
                                     return arg.kind != Operand::Kind::Temp &&
@@ -3740,6 +3744,10 @@ private:
                                                          : static_cast<kirima_status>(segment);
             const auto actual =
                 check.evaluate(f.ordinaryNative, f.kernelId.index(), nullptr, token);
+            if (const auto mismatch = check.codeMismatch(f.process.index()); !mismatch.empty()) {
+                sched_.fail(mismatch);
+                return kernel::Status::Error;
+            }
             if (actual != expected ||
                 !check.matchesFrame(f.vars, nativeBudgets_[f.process.index()].checkBranches) ||
                 check.mismatch()) {
@@ -9878,13 +9886,20 @@ private:
         if (in.op == Op::CondX) return checkConditionX(f, in);
         if (in.op == Op::CodeHit) {
             const auto& args = in.operands;
-            auto& coverage = context_.coverage();
-            if (args.size() == 1) {
-                coverage.hitCode(value(args[0]).a);
-            } else {
+            const auto hit = [&](const auto& operand) {
+                const auto point = static_cast<std::uint32_t>(value(operand).a);
+                context_.coverage().hitCode(point);
+                if (nativeCheck_) {
+                    nativeCheck_->codeHit(point);
+                    sched_.checkFusionHit(point);
+                }
+            };
+            if (args.size() == 1)
+                hit(args[0]);
+            else {
                 const auto predicate = value(args[2]);
-                if (predicate.b || predicate.a) coverage.hitCode(value(args[0]).a);
-                if (predicate.b || !predicate.a) coverage.hitCode(value(args[1]).a);
+                if (predicate.b || predicate.a) hit(args[0]);
+                if (predicate.b || !predicate.a) hit(args[1]);
             }
             return true;
         }

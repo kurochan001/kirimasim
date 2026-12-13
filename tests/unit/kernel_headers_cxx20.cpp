@@ -4,6 +4,7 @@
 // Includes every public kernel header so that they are compiled as C++20.
 // Keep this list in sync with src/kernel/include/kirimasim/kernel/.
 
+#include "kirimasim/kernel/code_coverage_abi.h"
 #include <type_traits>
 #include <utility>
 

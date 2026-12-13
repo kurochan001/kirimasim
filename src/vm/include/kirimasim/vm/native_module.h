@@ -32,6 +32,7 @@ struct NativeFacts {
     std::vector<sir::ProcessId> waitingCallers;  ///< Sorted.
     bool callsWaitingTasks = false;
     bool hasFusion = false;
+    bool codeCoverage = false;  ///< This module emits service 23 probes.
     std::vector<NativeSite> variableSites;
     /// For each body that enters its own waits, which of its entries are
     /// generated.

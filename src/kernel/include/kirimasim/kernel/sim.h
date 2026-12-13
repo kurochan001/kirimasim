@@ -558,6 +558,7 @@ public:
         std::uint64_t schedulingFallbacks = 0, observerFallbacks = 0;
     };
     // Called only by the VM's reference write observer in tier-check.
+    void checkFusionHit(std::uint32_t point);
     void checkFusionWrite(SlotBits target, const std::uint64_t* value);
     void enableFusionReport() { reportFusion_ = true; }
     [[nodiscard]] std::uint32_t fusionRegion() const { return combIsland_; }
@@ -2095,6 +2096,11 @@ private:
         bool active = false;
         std::array<std::vector<std::uint64_t>, 2> domains;
         std::vector<kirima_fusion_write> records;
+        struct Hit {
+            std::uint32_t rank, point;
+        };
+        std::vector<Hit> hits;
+        std::size_t nextHit = 0;
         std::uint64_t remaining = 0, count = 0, consumed = 0;
         std::uint64_t writes = 0, changes = 0, subscriptions = 0, wakeups = 0;
         std::uint64_t waitOrder = 0;
@@ -2105,6 +2111,7 @@ private:
     void startFusionCheck(const kirima_fusion_body& body, std::uint64_t ready);
     void checkFusionMember(ProcessId process);
     void failFusionCheck(SlotId slot);
+    void failFusionHit(std::optional<std::uint32_t> expected);
     void rearmComb(ProcessId process);
     bool reportIslandStates_ = false;
     std::vector<IslandStateCounts> islandStates_;

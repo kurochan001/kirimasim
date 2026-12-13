@@ -282,7 +282,14 @@ public:
     /// weighted by their group type weights.
     double overall() const;
     /// Statement and decision probes use verified indices, independent of covergroup handles.
-    void resetCode(std::size_t points) { codeCounts_.assign(points, 0); }
+    void resetCode(std::size_t points) {
+        codeCounts_.assign(points, 0);
+        unmeasured_.assign(points, false);
+    }
+    void markUnmeasured(std::size_t index) { unmeasured_[index] = true; }
+    bool measured(std::size_t index) const {
+        return index < codeCounts_.size() && !unmeasured_[index];
+    }
     void hitCode(std::size_t index) {
         auto& count = codeCounts_[index];
         if (count != UINT64_MAX) ++count;
@@ -294,6 +301,7 @@ public:
 
 private:
     std::vector<std::uint64_t> codeCounts_;
+    std::vector<bool> unmeasured_;
     /// The bins each tuple of a cross with bins of its own takes: `start`
     /// has one entry per tuple and one more, into `entries`, which hold a
     /// counter, or kIllegal and the index of an illegal bin of the cross.

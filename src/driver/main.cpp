@@ -176,7 +176,6 @@ struct Options {
     std::vector<std::string> original;   // the arguments as given, for the version line
     bool islands = false;
     std::optional<bool> islandSwitch;
-    bool requestedIslands = false;
     kirimasim::driver::NativeOptions native;
     bool reportState = false;
     std::string executable;
@@ -528,7 +527,6 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
                 return kExitInputError;
             }
             o.islandSwitch = arg.starts_with("--enable-pass=");
-            o.requestedIslands |= *o.islandSwitch;
         } else if (arg.starts_with("--report-islands=")) {
             o.islandReport = arg.substr(std::string_view("--report-islands=").size());
             if (o.islandReport.empty()) {
@@ -823,18 +821,14 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
         return kExitInputError;
     }
     if (!o.codeKinds.empty()) {
-        using kirimasim::driver::Tier;
-        if (!o.command.empty() || o.dumpSir == DumpFormat::Legacy ||
-            o.native.tier == Tier::Native || o.native.check || o.requestedIslands) {
-            report.error("--code-coverage requires VM simulation without islands or --dump-sir=1");
+        if (!o.command.empty() || o.dumpSir == DumpFormat::Legacy) {
+            report.error("--code-coverage requires simulation or --dump-sir=1");
             return kExitInputError;
         }
         if (!o.dumpSir && o.coverageFile.empty()) {
             report.error("--code-coverage requires --coverage=<file> for simulation");
             return kExitInputError;
         }
-        o.native.tier = Tier::Vm;
-        o.islandSwitch = false;
     }
     o.islands = o.islandSwitch.value_or(true);
     if (!o.tierReport.empty() &&

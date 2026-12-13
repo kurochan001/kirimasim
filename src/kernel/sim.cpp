@@ -3,6 +3,7 @@
 
 #include "kirimasim/kernel/sim.h"
 #include "deep_checks.h"
+#include "kirimasim/kernel/code_coverage_abi.h"
 
 #include <algorithm>
 #include <bit>
@@ -1065,7 +1066,39 @@ void Scheduler::startFusionCheck(const kirima_fusion_body& body, std::uint64_t r
                              0,
                              0,
                              &trace};
-    body.evaluate(nullptr, &view);
+    check.hits.clear();
+    check.nextHit = 0;
+    if (ctx_.coverage().codeCounts().empty()) {
+        body.evaluate(nullptr, &view);
+    } else {
+        // Fused replay runs first on private storage. Keep the member rank
+        // with each probe so moving a hit across evaluations cannot pass.
+        struct Shadow {
+            FusionCheck& check;
+            kirima_fusion_batch& batch;
+        };
+        static constexpr kirima_code_coverage_api_v1 service{
+            sizeof(kirima_code_coverage_api_v1), [](kirima_context* ctx, uint32_t point) {
+                auto& shadow = *reinterpret_cast<Shadow*>(ctx);
+                const auto rank = std::countr_zero(shadow.batch.ready & ~shadow.batch.visited);
+                try {
+                    shadow.check.hits.push_back({static_cast<std::uint32_t>(rank), point});
+                } catch (const std::bad_alloc&) {
+                    return KIRIMA_ERROR;
+                } catch (const std::length_error&) {
+                    return KIRIMA_ERROR;
+                }
+                return KIRIMA_DONE;
+            }};
+        kirima_code_coverage_batch_v1 covered{view, &service, 0};
+        Shadow shadow{check, covered.batch};
+        body.evaluate(reinterpret_cast<kirima_context*>(&shadow), &covered.batch);
+        if (covered.failed) {
+            outOfMemory();
+            return;
+        }
+        view = covered.batch;
+    }
     if (reportFusion_) {
         ++fusionCounts_.calls;
         fusionCounts_.members += std::popcount(view.visited);
@@ -1114,6 +1147,27 @@ void Scheduler::checkFusionMember(ProcessId process) {
     ++check.waitOrder;
 }
 
+void Scheduler::failFusionHit(std::optional<std::uint32_t> expected) {
+    const auto& check = fusionCheck_;
+    const bool recorded =
+        check.nextHit < check.hits.size() && check.hits[check.nextHit].rank == check.rank;
+    fail("tier-check fused code hit mismatch in process " + std::to_string(check.row) + " at hit " +
+         std::to_string(check.nextHit) + " expected " +
+         (expected ? std::to_string(*expected) : "end") + " got " +
+         (recorded ? std::to_string(check.hits[check.nextHit].point) : "end"));
+}
+
+void Scheduler::checkFusionHit(std::uint32_t point) {
+    auto& check = fusionCheck_;
+    if (!check.active) return;
+    if (check.nextHit >= check.hits.size() || check.hits[check.nextHit].rank != check.rank ||
+        check.hits[check.nextHit].point != point) {
+        failFusionHit(point);
+        return;
+    }
+    ++check.nextHit;
+}
+
 void Scheduler::checkFusionWrite(SlotBits target, const std::uint64_t* value) {
     auto& check = fusionCheck_;
     if (!check.active) return;
@@ -1156,7 +1210,20 @@ void Scheduler::evaluateFusedComb(const kirima_fusion_body& fusion, std::uint64_
         0,
         nullptr,
     };
-    fusion.evaluate(toC(ctx_), &view);
+    if (ctx_.coverage().codeCounts().empty()) {
+        fusion.evaluate(toC(ctx_), &view);
+    } else {
+        const auto* service =
+            static_cast<const kirima_code_coverage_api_v1*>(kirima_get_kernel_api()->query_service(
+                KIRIMA_SERVICE_CODE_COVERAGE, KIRIMA_CODE_COVERAGE_VERSION));
+        kirima_code_coverage_batch_v1 covered{view, service, 0};
+        fusion.evaluate(toC(ctx_), &covered.batch);
+        if (covered.failed) {
+            fail("invalid generated coverage point in fused body");
+            return;
+        }
+        view = covered.batch;
+    }
     const auto visits = static_cast<std::uint64_t>(std::popcount(view.visited));
     counters_.increment(cMemberEvals_, visits);
     counters_.increment(cWrites_, view.writes);
@@ -1301,10 +1368,12 @@ void Scheduler::evaluateIsland(std::uint32_t batch) {
         if (fusionCheck_.active && !ending_) {
             const auto& check = fusionCheck_;
             const auto& binding = boundWaits_[member.process];
-            if ((check.consumed < check.count &&
-                 check.records[check.consumed].member == check.rank) ||
-                binding.generation != processes_[member.process].gen ||
-                binding.order != check.waitOrder)
+            if (check.nextHit < check.hits.size() && check.hits[check.nextHit].rank == check.rank)
+                failFusionHit({});
+            else if ((check.consumed < check.count &&
+                      check.records[check.consumed].member == check.rank) ||
+                     binding.generation != processes_[member.process].gen ||
+                     binding.order != check.waitOrder)
                 failFusionCheck(check.output);
         }
         activeComponent_ = UINT32_MAX;
@@ -1312,6 +1381,7 @@ void Scheduler::evaluateIsland(std::uint32_t batch) {
     }
     if (fusionCheck_.active) {
         const auto& check = fusionCheck_;
+        if (!ending_ && check.nextHit != check.hits.size()) failFusionHit({});
         if (!ending_ && (check.remaining || check.consumed != check.count ||
                          check.writes != counters_.value(cWrites_) ||
                          check.changes != counters_.value(cChanges_) ||

@@ -329,6 +329,112 @@ endmodule
     assert [r['reason'] for r in code['unmeasured']] == ['constant-folded'] * 2, code
 
 
+def check_tiers(exe, work, run):
+    # TEST_SUITE P12 M2. Keep the scheduling pass fixed when comparing
+    # evaluations. The matrix, short circuit and sequence also run flat.
+    source = """module t;
+  bit a, x, y;
+  always_comb begin x = a; x = ~a; end
+  always_comb y = x;
+  initial begin #1 a = 1; #1 $display("%b", y); $finish; end
+endmodule
+"""
+    (work/'hit.sv').write_text(source)
+    args = [exe, OUT, '--cache-dir=tier-cache', '--report-tier=tier.jsonl',
+            '--report-fusion=fusion.json']
+    chain = ROOT/'bench/comb_chain.sv'
+    # CLI 2.10. Reuse one cache across plain, line and line+branch models.
+    run([*args, '--tier=native', '--state=2', chain, '+n=8'], work)
+    plain = list((work/'tier-cache').rglob('model.cpp'))
+    assert plain and all('code_coverage' not in p.read_text() for p in plain)
+    for state in (2, 4):
+        for design in ('matrix.sv', 'sequence.sv', 'short.sv', 'hit.sv', chain):
+            stimulus = ['+n=8'] if design == chain else []
+            kinds = ['--code-coverage=line', BOTH] if stimulus else [BOTH]
+            for kind in kinds:
+                flags = [*args, f'--state={state}', kind, design, *stimulus]
+                reference = run([*flags, '--tier=vm', '--enable-pass=islands'], work)
+                expected = (work/'code.json').read_bytes()
+                routes = [['--tier=native'], ['--tier-check']]
+                if not stimulus:
+                    routes.append(['--tier=vm', '--disable-pass=islands'])
+                for route in routes:
+                    result = run([*flags, *route], work)
+                    assert result.stdout == reference.stdout, (flags, route)
+                    assert (work/'code.json').read_bytes() == expected, (flags, route)
+                    if stimulus:
+                        rows = (work/'tier.jsonl').read_text().splitlines()
+                        key = 'check_native_calls' if '--tier-check' in route else 'native_calls'
+                        assert sum(json.loads(row)[key] for row in rows) > 0
+                        regions = json.loads((work/'fusion.json').read_bytes())['regions']
+                        assert sum(r['fused_member_evals'] for r in regions) > 0
+    # Stop before the second resumption. Only reached statements count.
+    partial = None
+    for route in ('--tier=vm', '--tier=native', '--tier-check'):
+        run([*args, route, BOTH, '--max-time=1ns', 'hit.sv'], work, 4)
+        counts = (work/'code.json').read_bytes()
+        if partial is None:
+            partial = counts
+            rows = json.loads(counts)['code']['points']
+            assert rows[0]['count'] == 2 and rows[-1]['count'] == 0
+        assert counts == partial, route
+    run([*args, '--tier=native', '--state=2', chain, '+n=8'], work)
+    assert 'code' not in json.loads((work/'code.json').read_bytes())
+
+    # A stale uninstrumented module under the right name must not run.
+    cache = work/'stale-cache'
+    flags = [exe, OUT, BOTH, '--tier=native', '--state=2', f'--cache-dir={cache}', chain, '+n=8']
+    run(flags, work)
+    modules = list(cache.rglob('model.so'))
+    assert len(modules) == 1 and len(plain) == 1
+    plain[0].with_suffix('.so').replace(modules[0])
+    result = run(flags, work, 2)
+    assert 'identity or layout mismatch' in result.stderr, result.stderr
+
+
+def check_generated_hits(exe, work, run):
+    # Corrupt only generated instructions. Reordering leaves the totals
+    # unchanged and must still report the first differing hit (CLI 2.10).
+    first = 'coverage->hit(ctx,0u)'
+    second = 'coverage->hit(ctx,1u)'
+    requirement = '{KIRIMA_SERVICE_CODE_COVERAGE,KIRIMA_CODE_COVERAGE_VERSION}'
+    for name, before, after, diagnostic in (
+        ('missing', first, 'KIRIMA_DONE', 'at hit 0 expected 0 got 1'),
+        ('duplicate', first, f'({first},{first})', 'at hit 1 expected 1 got 0'),
+        ('redirect', first, 'coverage->hit(ctx,2u)', 'at hit 0 expected 0 got 2'),
+        ('reorder', first, second, 'at hit 0 expected 0 got 1'),
+        ('fused', second, 'KIRIMA_DONE', 'at hit 1 expected 1 got end'),
+        ('version', requirement, '{KIRIMA_SERVICE_CODE_COVERAGE,2}', 'identity or layout mismatch'),
+    ):
+        compiler = work/('compiler-' + name)
+        compiler.write_text(f"#!{sys.executable}\n" + f"""
+import os, sys
+from pathlib import Path
+for arg in sys.argv[1:]:
+    if arg.endswith('model.cpp'):
+        path = Path(arg)
+        plain, marker, fused = path.read_text().partition('static void fused_member0')
+        assert marker
+        if {name!r} in ('fused', 'version'):
+            assert fused.count({before!r}) == 1
+            fused = fused.replace({before!r}, {after!r})
+        else:
+            assert plain.count({before!r}) == 1
+            if {name!r} == 'reorder':
+                plain = plain.replace({second!r}, 'swap_hit')
+            plain = plain.replace({before!r}, {after!r}).replace('swap_hit', {first!r})
+        path.write_text(plain + marker + fused)
+os.execvp('c++', ['c++', *sys.argv[1:]])
+""")
+        compiler.chmod(0o700)
+        result = run([exe, OUT, '--tier-check', '--state=2', '--code-coverage=line',
+                      f'--cxx={compiler}', '--cache-dir=hit-cache', 'hit.sv'],
+                     work, 2 if name == 'version' else 3)
+        if name != 'version':
+            assert 'code hit mismatch in process 0' in result.stderr, result.stderr
+        assert diagnostic in result.stderr, result.stderr
+
+
 def check_code(exe, work, run):
     check_matrix(exe, work, run)
     check_sequence(exe, work, run)
@@ -336,3 +442,5 @@ def check_code(exe, work, run):
     check_mutants(exe, work, run)
     check_merge(exe, work, run)
     check_short_circuit(exe, work, run)
+    check_tiers(exe, work, run)
+    check_generated_hits(exe, work, run)

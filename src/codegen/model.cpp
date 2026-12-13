@@ -125,6 +125,7 @@ bool waitingCaller(const sir::Design& d, const sir::Process& p, std::uint64_t ma
                     case Op::Nba:
                     case Op::Fload:
                     case Op::Fstore:
+                    case Op::CodeHit:
                     case Op::Ret: break;
                     case Op::Add:
                     case Op::Sub:
@@ -552,11 +553,13 @@ public:
     bool usesCheckpoints() const { return checkpoints_; }
     sir::SlotId countedSlot() const { return countedSlot_; }
 
-    std::string emitFused(std::uint32_t member, const std::vector<std::uint32_t>& words) {
+    std::string emitFused(std::uint32_t member, const std::vector<std::uint32_t>& words,
+                          bool covered) {
         fusedWords_ = &words;
         fusedMember_ = member;
         planRepeatedReads();
-        out_ << "static void fused_member" << member << "(kirima_fusion_batch& batch) {\n";
+        out_ << "static void fused_member" << member << "("
+             << (covered ? "kirima_context* ctx," : "") << "kirima_fusion_batch& batch) {\n";
         if (!types_.empty()) out_ << "  W4 t[" << types_.size() << "];\n";
         for (const auto& in : blocks_.front().instrs)
             if (in.op != Op::Ret && !instruction(in)) return {};
@@ -1160,7 +1163,40 @@ private:
         }
         return true;
     }
+    // The verifier has already resolved each target to a measured row.
+    // Read the existing truth value once, including its unknown plane.
+    void emitHit(const sir::Instr& in) {
+        const auto& args = in.operands;
+        out_ << "  { const auto* coverage = ";
+        if (fusedWords_)
+            out_ << "reinterpret_cast<kirima_code_coverage_batch_v1*>(&batch)->coverage";
+        else
+            out_ << "static_cast<const kirima_code_coverage_api_v1*>(f.kernel->query_service("
+                    "KIRIMA_SERVICE_CODE_COVERAGE,KIRIMA_CODE_COVERAGE_VERSION))";
+        out_ << ";\n";
+        if (args.size() == 3) out_ << "    const W4 pred = " << value(args[2]) << ";\n";
+        const auto emitIndex = [&](std::size_t i) {
+            out_ << "    if (";
+            if (args.size() == 3)
+                out_ << (i == 0 ? "(pred.b || pred.a) && " : "(pred.b || !pred.a) && ");
+            out_ << "coverage->hit(ctx," << d_.constant(args[i].asConst()).aWords.front()
+                 << "u) != KIRIMA_DONE) ";
+            if (fusedWords_)
+                out_ << "{reinterpret_cast<kirima_code_coverage_batch_v1*>(&batch)->failed=1;"
+                        "return;}";
+            else
+                out_ << (inPart_ ? "{result=KIRIMA_ERROR;return;}" : "return KIRIMA_ERROR;");
+            out_ << "\n";
+        };
+        emitIndex(0);
+        if (args.size() == 3) emitIndex(1);
+        out_ << "  }\n";
+    }
     bool instruction(const sir::Instr& in) {
+        if (in.op == Op::CodeHit) {
+            emitHit(in);
+            return true;
+        }
         if (in.result != sir::kNone && readAlias_[in.result.index()] != in.result.index())
             return true;
         if (guard_ && !closedOverKnownInputs(in)) return false;
@@ -1390,7 +1426,7 @@ ScalarFunction Body::emitFunction(sir::SubroutineId id, const sir::Subroutine& s
             } else if (in.op == Op::Ret) {
                 if (in.operands.size() != 1 || type(in.operands[0]) != sub.returnType) return {};
                 out_ << "  result = " << value(in.operands[0]) << "; return KIRIMA_DONE;\n";
-            } else if (in.op == Op::Br || in.op == Op::BrIf) {
+            } else if (in.op == Op::Br || in.op == Op::BrIf || in.op == Op::CodeHit) {
                 if (!instruction(in)) return {};
             } else if (!scalar(in.type) ||
                        !std::ranges::all_of(in.operands,
@@ -1415,16 +1451,22 @@ std::string emitFusion(const sir::Design& d, std::vector<analysis::IslandMember>
     std::ranges::sort(members, {}, [](const auto& m) { return std::pair{m.level, m.process}; });
     std::vector<sir::ProcessId> outputs(d.slots.size(), sir::kNone);
     std::set<sir::SlotId> used;
+    bool covered = false;
     for (const auto& m : members) {
         const auto& proc = d.process(m.process);
         if (m.island != members.front().island || proc.kind != sir::ProcessKind::Comb ||
-            !proc.frame.empty() || proc.writes.size() != 1 || proc.blocks.size() != 1 ||
-            proc.blocks.front().instrs.size() > partSize)
+            !proc.frame.empty() || proc.writes.size() != 1 || proc.blocks.size() != 1)
             return {};
         const auto output = proc.writes.front().slot;
         if (outputs[output.index()] != sir::kNone) return {};
         outputs[output.index()] = m.process;
+        std::size_t size = 0;
         for (const auto& in : proc.blocks.front().instrs) {
+            if (in.op == Op::CodeHit) {
+                covered = true;
+                continue;
+            }
+            if (++size > partSize) return {};
             if (in.op == Op::Ret) continue;
             if (in.op != Op::Load && in.op != Op::Store) {
                 if (in.result == sir::kNone ||
@@ -1500,18 +1542,22 @@ void fused_store(kirima_fusion_batch& batch, unsigned slot, unsigned member, W4 
         std::vector<sir::SlotRange> guard;
         Body generator(d, d.process(id), slots, checkBounds, known[id.index()],
                        knownOnly ? &guard : nullptr, approximateTwo, functions);
-        const auto body = generator.emitFused(i, wordIndices);
+        const auto body = generator.emitFused(i, wordIndices, covered);
         if (body.empty()) return {};
         out << body;
     }
-    out << "void fused_evaluate(kirima_context*, kirima_fusion_batch* raw) {\n"
+    out << "void fused_evaluate(kirima_context*" << (covered ? " ctx" : "")
+        << ", kirima_fusion_batch* raw) {\n"
            "    auto& batch = *raw;\n"
            "    const auto* interrupt = batch.interrupt;\n";
     for (std::uint32_t i = 0; i < members.size(); ++i) {
         const auto bit = std::uint64_t{1} << i;
         out << "    if (batch.ready & " << bit << "ULL) {\n"
-            << "        fused_member" << i << "(batch);\n"
-            << "        batch.visited |= " << bit << "ULL;\n"
+            << "        fused_member" << i << "(" << (covered ? "ctx," : "") << "batch);\n";
+        if (covered)
+            out << "        if (reinterpret_cast<kirima_code_coverage_batch_v1*>(&batch)->failed) "
+                   "return;\n";
+        out << "        batch.visited |= " << bit << "ULL;\n"
             << "        if (interrupt && *interrupt) return;\n"
                "    }\n";
     }
@@ -1707,13 +1753,22 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
         for (std::size_t b = 0; b < blocks.size(); ++b) {
             if (only != emittedBlocks.end() && !only->second[b]) continue;
             for (const auto& ins : blocks[b].instrs) {
+                if (ins.op == Op::CodeHit) result.codeCoverage = true;
                 if (ins.op == Op::Udp) udpTypes.insert(ins.operands.front().id);
                 if (ins.op == Op::Call) called.insert(ins.operands.front().id);
             }
         }
     }
     std::ostringstream out;
+    if (!d.codeKinds.empty()) {
+        for (const auto id : called)
+            for (const auto& block : d.subroutines[id].blocks)
+                if (std::ranges::any_of(block.instrs,
+                                        [](const auto& in) { return in.op == Op::CodeHit; }))
+                    result.codeCoverage = true;
+    }
     const bool needsProcessService = !result.checkpointBodies.empty();
+    if (result.codeCoverage) out << "#include \"kirimasim/kernel/code_coverage_abi.h\"\n";
     if (result.callsWaitingTasks) out << "#include \"kirimasim/kernel/waiting_task_abi.h\"\n";
     if (needsProcessService) out << "#include \"kirimasim/kernel/process_abi.h\"\n";
     if (!result.countedLoopSlots.empty()) out << "#include \"kirimasim/kernel/signal_abi.h\"\n";
@@ -1890,9 +1945,12 @@ bool equal_site(const kirima_site_binding_v1* binding, W4 v) {
             << ",nullptr},\n";
     }
     out << "};\n";
-    const auto serviceCount = unsigned(needsProcessService) + unsigned(result.callsWaitingTasks);
+    const auto serviceCount = unsigned(needsProcessService) + unsigned(result.callsWaitingTasks) +
+                              unsigned(result.codeCoverage);
     if (serviceCount) {
         out << "constexpr kirima_service_requirement services[] = {";
+        if (result.codeCoverage)
+            out << "{KIRIMA_SERVICE_CODE_COVERAGE,KIRIMA_CODE_COVERAGE_VERSION},";
         if (needsProcessService) out << "{KIRIMA_SERVICE_PROCESS,KIRIMA_PROCESS_VERSION},";
         if (result.callsWaitingTasks)
             out << "{KIRIMA_SERVICE_WAITING_TASK,KIRIMA_WAITING_TASK_VERSION},";

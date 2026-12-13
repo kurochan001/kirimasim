@@ -1,6 +1,7 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "native_model.h"
+#include "kirimasim/kernel/code_coverage_abi.h"
 #include "kirimasim/kernel/waiting_task_abi.h"
 #include "kirimasim/sir/frame_layout.h"
 #include "native_headers.h"
@@ -126,6 +127,7 @@ vm::NativeFacts nativeFacts(const codegen::Model& model) {
     facts.waitingCallers = model.waitingCallers;
     facts.callsWaitingTasks = model.callsWaitingTasks;
     facts.hasFusion = model.hasFusion;
+    facts.codeCoverage = model.codeCoverage;
     facts.variableSites.reserve(model.variableSites.size());
     for (const auto& s : model.variableSites)
         facts.variableSites.push_back(
@@ -235,6 +237,12 @@ static NativeBuild loadNativeModel(const sir::VerifiedDesign& verified, const co
         append(std::to_string(KIRIMA_SERVICE_WAITING_TASK));
         append(std::to_string(KIRIMA_WAITING_TASK_VERSION));
     }
+    if (model.codeCoverage) {
+        append(std::to_string(KIRIMA_SERVICE_CODE_COVERAGE));
+        append(std::to_string(KIRIMA_CODE_COVERAGE_VERSION));
+        append(hex(digest));
+        append(options.check ? "check" : "execute");
+    }
     if (model.ownWaits) append("own-wait-emitter-v2");
     if (model.hasFusion || !model.variableSites.empty() || !model.waitingCallers.empty()) {
         append("fusion-emitter-v1");
@@ -294,6 +302,17 @@ void IslandModules::emit(const sir::VerifiedDesign& design, const analysis::Tabl
                          const analysis::Digest& digest, const NativeOptions& options,
                          std::uint64_t maxSteps, bool bounds, bool vpi) {
     const auto* api = kirima_get_kernel_api();
+    if (!design.design().codeKinds.empty()) {
+        const auto* service =
+            api->query_service ? static_cast<const kirima_code_coverage_api_v1*>(api->query_service(
+                                     KIRIMA_SERVICE_CODE_COVERAGE, KIRIMA_CODE_COVERAGE_VERSION))
+                               : nullptr;
+        if (!service || service->table_bytes < sizeof(*service) || !service->hit) {
+            generated_ = {};
+            known_ = {};
+            return;
+        }
+    }
     const auto* task = api->query_service
                            ? static_cast<const kirima_waiting_task_api_v1*>(api->query_service(
                                  KIRIMA_SERVICE_WAITING_TASK, KIRIMA_WAITING_TASK_VERSION))

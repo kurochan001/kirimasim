@@ -1,5 +1,6 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+#include "kirimasim/kernel/code_coverage_abi.h"
 #include "kirimasim/kernel/context.h"
 #include "kirimasim/kernel/waiting_task_abi.h"
 #include "service_tables.h"
@@ -66,6 +67,15 @@ const void* queryService(std::uint32_t id, std::uint32_t version) noexcept {
         case KIRIMA_SERVICE_VARIABLE_SITE: {
             static constexpr kirima_site_api_v1 api{sizeof(kirima_site_api_v1)};
             return version == KIRIMA_VARIABLE_SITE_VERSION ? &api : nullptr;
+        }
+        case KIRIMA_SERVICE_CODE_COVERAGE: {
+            static constexpr kirima_code_coverage_api_v1 api{
+                sizeof(kirima_code_coverage_api_v1), [](kirima_context* ctx, uint32_t point) {
+                    if (!ctx || !fromC(ctx).coverage().measured(point)) return KIRIMA_ERROR;
+                    fromC(ctx).coverage().hitCode(point);
+                    return KIRIMA_DONE;
+                }};
+            return version == KIRIMA_CODE_COVERAGE_VERSION ? &api : nullptr;
         }
         case KIRIMA_SERVICE_WAITING_TASK: {
             static constexpr kirima_waiting_task_api_v1 api{

@@ -686,6 +686,7 @@ public:
     void markCondition(const Val& value, std::string_view construct, slang::SourceLocation at);
     /// Whether runtime folding would erase an instrumented conditional subtree.
     bool hasConditionChecks(const ast::Expression& expression) const;
+    bool containsConditional(const ast::Expression& expression) const;
     /// Evaluate an otherwise folded runtime constant only when its checks are observable.
     void observeRuntimeConstant(const ast::Expression& expression);
     std::optional<slang::ConstantValue> runtimeConstantValue(const ast::Expression& expression);

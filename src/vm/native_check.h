@@ -33,6 +33,8 @@ public:
     explicit NativeCheck(kernel::Store& store) : store_(store) {}
     void reset(Budget budget, std::span<const kernel::W4> frame,
                kernel::SlotId countedSlot = kernel::kNone);
+    void codeHit(std::uint32_t point) { hits_.push_back(point); }
+    [[nodiscard]] std::string codeMismatch(std::uint32_t body) const;
     void branch(bool interrupted) {
         ++referenceBranches_;
         if (interrupted) interruptedBranch_ = referenceBranches_;
@@ -63,6 +65,9 @@ public:
     [[nodiscard]] std::optional<std::uint32_t> mismatch() const;
 
 private:
+    std::vector<std::uint32_t> hits_;
+    std::size_t nextHit_ = 0;
+    std::optional<std::uint32_t> wrongHit_;
     std::vector<kernel::W4> inputs_;
     std::optional<uint32_t> callBlock_;
     uint32_t returnToken_ = 0;

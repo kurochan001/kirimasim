@@ -389,7 +389,10 @@ std::optional<std::int64_t> Lowerer::constInt(const ast::Expression& e) {
 }
 
 bool Lowerer::hasConditionChecks(const ast::Expression& e) const {
-    if (!condX_) return false;
+    return condX_ && containsConditional(e);
+}
+
+bool Lowerer::containsConditional(const ast::Expression& e) const {
     bool found = false;
     auto finder = ast::makeVisitor(
         [&](auto&, const ast::ConditionalExpression&) { found = true; },
@@ -1192,8 +1195,9 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
                 if (rt.kind == sir::TypeKind::String) return stringConstant("");
                 return std::nullopt;
             };
-            const bool guarded =
-                skippable(c.left()) || skippable(c.right()) || condX_ || branchCoverage_;
+            const bool guarded = skippable(c.left()) || skippable(c.right()) || condX_ ||
+                                 (branchCoverage_ && (containsConditional(c.left()) ||
+                                                      containsConditional(c.right())));
             if (const std::optional<Val> skipped = guarded ? skippedLeft() : std::nullopt) {
                 // Only the side a known condition picks is evaluated; both
                 // when it is x or z (VALUE_SEMANTICS.md 3.9, 11.4.11). Each
@@ -1989,7 +1993,9 @@ Val Lowerer::lowerBinary(const ast::Expression& e, std::optional<Type> floatingT
     };
     const auto logical = [&](Op op) {
         const auto ok = [](Type t) { return sir::isIntegral(t) || isReal(t); };
-        if ((skippable(b.right()) || condX_ || branchCoverage_) && op != Op::Leqv) {
+        if ((skippable(b.right()) || condX_ ||
+             (branchCoverage_ && containsConditional(b.right()))) &&
+            op != Op::Leqv) {
             // &&, || and -> do not evaluate the right side when the left
             // one decides (VALUE_SEMANTICS.md 3.1, 11.4.7): branches, so
             // that its side effects do not happen (SIR_SPEC.md 5.2).

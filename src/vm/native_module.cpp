@@ -1,6 +1,7 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "kirimasim/vm/native_module.h"
+#include "kirimasim/kernel/code_coverage_abi.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -39,6 +40,11 @@ std::string attachModule(const sir::VerifiedDesign& verified, const NativeFacts&
     if (kirima_validate_module(api, descriptor, &identity, layouts.data(),
                                static_cast<std::uint32_t>(layouts.size())) != KIRIMA_MODULE_OK)
         return "native module identity or layout mismatch";
+    bool hasCoverage = false;
+    for (std::uint32_t i = 0; i < descriptor->service_count; ++i)
+        if (descriptor->services[i].id == KIRIMA_SERVICE_CODE_COVERAGE) hasCoverage = true;
+    if (hasCoverage != facts.codeCoverage || (hasCoverage && verified.design().codeKinds.empty()))
+        return "native module code coverage service mismatch";
     if (facts.callsWaitingTasks &&
         (!descriptor->services ||
          std::none_of(descriptor->services, descriptor->services + descriptor->service_count,
