@@ -32,6 +32,6 @@ std::vector<sir::Trigger> islandSensitivity(const sir::Design&, const sir::Proce
 std::string_view exclusionName(ExclusionReason reason);
 /// Stable process order, followed by totals. A missing table has unknown entries.
 std::string islandReport(const sir::Design& design, const TableData* table,
-                         std::span<const std::uint32_t> unsupportedIslands = {},
+                         std::span<const sir::ProcessId> fallbackMembers = {},
                          std::span<const IterationRow> iterations = {});
 }  // namespace kirimasim::analysis

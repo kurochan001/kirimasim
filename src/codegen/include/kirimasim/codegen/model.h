@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #pragma once
 
-#include "kirimasim/analysis/tables.h"
+#include "kirimasim/analysis/islands.h"
+#include <span>
 
 namespace kirimasim::codegen {
 /// Verified process-frame cells supported by generated counted loops.
@@ -64,11 +65,12 @@ struct Model {
     std::vector<sir::ProcessId> bodies;
     std::vector<CountedLoopSlot> countedLoopSlots;
     std::vector<sir::ProcessId> checkpointBodies;  ///< Replay original SIR branch checkpoints.
-    std::vector<std::uint32_t> unsupportedIslands;
+    /// Island members retained on the VM, in process order (P15 M1).
+    std::vector<sir::ProcessId> fallbackMembers;
     /// Optional diagnostics for the regular model, indexed by SIR process ID.
     std::vector<BodyEmission> emissions;
 };
-/// Emit deterministic C++20 for complete supported islands. A finite longest
+/// Emit deterministic C++20 for eligible members. A finite longest
 /// path inside the member bounds the instruction budget on every evaluation.
 struct EmissionOptions {
     bool includeOrdinary = false;
@@ -78,6 +80,9 @@ struct EmissionOptions {
     bool approximateTwoState = false;
     bool reportEmissions = false;
     bool checkFusion = false;
+    /// The companion to the island table. Without it a partial island
+    /// cannot prove which members are outside cyclic components.
+    std::span<const analysis::IterationRow> iterations = {};
     /// The design digest the run has computed, which the table is checked
     /// against; computed again when absent (CODEGEN_SPEC, P7 W3).
     const analysis::Digest* design = nullptr;

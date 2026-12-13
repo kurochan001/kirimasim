@@ -328,7 +328,7 @@ int libCreate(const front::CompileResult& compiled, const LibCreateOptions& opti
         if (options.native) {
             modules.emit(*saved.verified, *table, *digest,
                          {.tier = Tier::Native, .approximateTwoState = options.twoState},
-                         options.limits.maxSteps, false, false);
+                         options.limits.maxSteps, false, false, iterations);
             if (!modules.regular().bodies.empty()) {
                 binding.native = true;
                 binding.digest = *digest;

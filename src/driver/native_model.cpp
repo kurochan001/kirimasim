@@ -300,7 +300,8 @@ static NativeBuild loadNativeModel(const sir::VerifiedDesign& verified, const co
 }
 void IslandModules::emit(const sir::VerifiedDesign& design, const analysis::TableData& table,
                          const analysis::Digest& digest, const NativeOptions& options,
-                         std::uint64_t maxSteps, bool bounds, bool vpi) {
+                         std::uint64_t maxSteps, bool bounds, bool vpi,
+                         std::span<const analysis::IterationRow> iterations) {
     const auto* api = kirima_get_kernel_api();
     if (!design.design().codeKinds.empty()) {
         const auto* service =
@@ -317,6 +318,9 @@ void IslandModules::emit(const sir::VerifiedDesign& design, const analysis::Tabl
                            ? static_cast<const kirima_waiting_task_api_v1*>(api->query_service(
                                  KIRIMA_SERVICE_WAITING_TASK, KIRIMA_WAITING_TASK_VERSION))
                            : nullptr;
+    // With a custom finite instruction budget, preserve whole-island
+    // fallback, including the VM's exact prefix on a mid-member stop.
+    if (maxSteps && maxSteps != kDefaultMaxSteps) iterations = {};
     generated_ = codegen::emitModel(
         design, table, maxSteps, bounds,
         {.includeOrdinary = !vpi && !design.design().foreignReflection,
@@ -326,6 +330,7 @@ void IslandModules::emit(const sir::VerifiedDesign& design, const analysis::Tabl
          .approximateTwoState = options.approximateTwoState,
          .reportEmissions = options.reportEmissions,
          .checkFusion = options.check,
+         .iterations = iterations,
          .design = &digest});
     known_ = {};
     if (generated_.bodies.empty() || vpi || options.approximateTwoState) return;
@@ -334,8 +339,9 @@ void IslandModules::emit(const sir::VerifiedDesign& design, const analysis::Tabl
 std::string IslandModules::prepare(const sir::VerifiedDesign& design,
                                    const analysis::TableData& table, const analysis::Digest& digest,
                                    const NativeOptions& options, std::uint64_t maxSteps,
-                                   bool bounds, bool vpi) {
-    emit(design, table, digest, options, maxSteps, bounds, vpi);
+                                   bool bounds, bool vpi,
+                                   std::span<const analysis::IterationRow> iterations) {
+    emit(design, table, digest, options, maxSteps, bounds, vpi, iterations);
     if (generated_.bodies.empty()) return {};
     const auto load = [&](const auto& model, std::string_view mode) {
         return loadNativeModel(design, model, table.key, options, mode, maxSteps, bounds, vpi);

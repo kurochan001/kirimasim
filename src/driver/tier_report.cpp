@@ -4,6 +4,7 @@
 #include "../json_string.h"
 #include "kirimasim/analysis/islands.h"
 
+#include <algorithm>
 #include <ostream>
 
 namespace kirimasim::driver {
@@ -38,9 +39,11 @@ void writeTierReport(std::ostream& out, const sir::Design& design, const analysi
         std::string_view blocked;
         if (table && member < table->members.size() &&
             table->members[member].process.index() == p) {
-            const auto island = table->members[member++].island;
-            out << island << ",\"exclusions\":[";
-            if (island < blockers.size()) blocked = blockers[island];
+            const auto& row = table->members[member++];
+            out << row.island << ",\"exclusions\":[";
+            if (row.island < blockers.size() &&
+                std::ranges::binary_search(modules.fallbackMembers(), row.process))
+                blocked = blockers[row.island];
         } else {
             out << "null,\"exclusions\":[";
             if (table && excluded < table->excluded.size() &&

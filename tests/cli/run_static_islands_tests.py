@@ -1163,6 +1163,104 @@ endmodule
             assert all(r["native_calls"] == 0 for r in rows if r["island"] is not None)
 
 
+def mixed_member_fallback(exe, work):
+    # CODEGEN_SPEC P15 M1. A variable trip count prevents generation in
+    # both islands. The two feedback members share the combinational
+    # island. The clocked processes sample the settled values before NBA.
+    src = work / "mixed.sv"
+    src.write_text("""module top;
+  bit [3:0] stimulus, a;
+  bit clk, parity, direct, u, v, q, sampled, previous;
+  int n;
+  always_comb a = stimulus;
+  always_comb begin
+    parity = 0;
+    for (int i = 0; i < n; i++) parity ^= a[i];
+  end
+  always_comb direct = parity;
+  always_comb u = direct | v;
+  always_comb v = u & a[3];
+  always_ff @(posedge clk) begin
+    if (n == 0) sampled <= 0;
+    else sampled <= direct;
+  end
+  always_ff @(posedge clk) begin
+    for (int i = 0; i < n; i++) q <= a[i];
+  end
+  always_ff @(posedge clk) previous <= q;
+  initial begin
+    n = 2; stimulus = 2; #1 clk = 1; #1 $display("%b%b%b%b", u, sampled, q, previous);
+    clk = 0; n = 3; stimulus = 3; #1 clk = 1; #1 $display("%b%b%b%b", u, sampled, q, previous);
+    clk = 0; n = 4; stimulus = 8; #1 clk = 1; #1 $display("%b%b%b%b", u, sampled, q, previous);
+    $finish;
+  end
+endmodule
+""")
+    kinds = "--code-coverage=line,branch"
+    saved = work / "mixed.sir"
+    saved.write_text(run(exe, work, "--dump-sir=1", kinds, src).stdout)
+    args = (kinds, f"--load-sir={saved}", f"--cache-dir={work / 'cache'}",
+            "--coverage=mixed.json", "--wave=mixed.vcd", "--wave-glitches", "--stats=json",
+            "--report-islands=mixed.txt", "--report-tier=mixed.jsonl", "--report-fusion=mixed-fusion.json")
+
+    def observe(state, mode, *extra):
+        result = run(exe, work, f"--state={state}", mode, *args, *extra)
+        *output, stats = result.stdout.splitlines()
+        assert output == ["1110", "0001", "1110"], output
+        counts = json.loads(stats)
+        assert counts["sim.end_reason"] == "finish" and counts["nba.scheduled"] == 15, counts
+        del counts["vm.instrs"]
+        wave = (work / "mixed.vcd").read_bytes()
+        wave, removed = re.subn(rb"\A\$date\r?\n.*?\$end\r?\n", b"", wave, flags=re.S)
+        assert removed == 1
+        hits = (work / "mixed.json").read_bytes()
+        arms = [(p["arm"], p["count"]) for p in json.loads(hits)["code"]["points"]
+                if p["kind"] == "branch" and p["source"][1] == 14]
+        assert arms == [("true", 0), ("false", 3)], arms
+        rows = [json.loads(line) for line in (work / "mixed.jsonl").read_text().splitlines()]
+        members = {row["name"]: row for row in rows if row["island"] is not None}
+        assert len(members) == 8 and len({r["island"] for r in members.values()}) == 2, members
+        return (counts, wave, hits), members
+
+    for state in (2, 4):
+        expected, reference = observe(state, "--tier=vm")
+        for mode in ("--tier=native", "--tier-check"):
+            got, members = observe(state, mode)
+            assert expected == got and members.keys() == reference.keys(), (state, mode)
+            report = (work / "mixed.txt").read_text().splitlines()
+            assert "reason codegen-unsupported 4" in report
+            assert not json.loads((work / "mixed-fusion.json").read_text())["regions"]
+            rejections = {members[name]["island"]: members[name]
+                          for name in ("top.always_comb1", "top.always_ff1")}
+            assert len(rejections) == 2
+            for name, row in members.items():
+                visits = reference[name]["vm_entries"]
+                assert visits > 0
+                line = report[row["process_id"]]
+                cyclic = name in ("top.always_comb3", "top.always_comb4")
+                assert (" scc=" in line) == cyclic
+                rejected = rejections[row["island"]]
+                fallback = cyclic or row is rejected
+                assert ("fallback=codegen-unsupported" in line) == fallback
+                assert row["blocking_members"] == ([rejected["process_id"]] if fallback else [])
+                assert row["rejection"] == ("process-frame" if row is rejected else None)
+                assert row["generation"] == ("rejected" if row is rejected else
+                                             "blocked-by-peer" if cyclic else "available")
+                checked = mode == "--tier-check"
+                assert row["vm_entries"] == (visits if fallback else 0)
+                assert row["native_calls"] == (0 if fallback or checked else visits)
+                assert row["check_native_calls"] == row["check_vm_entries"] == (
+                    visits if checked and not fallback else 0)
+
+        # With a finite custom budget keep the island on the VM, even
+        # when the loop itself was rejected before the cost calculation.
+        got, members = observe(state, "--tier=native", "--max-steps=256")
+        assert got == expected
+        assert all(r["vm_entries"] == reference[name]["vm_entries"] and not r["native_calls"]
+                   for name, r in members.items())
+        assert "reason codegen-unsupported 8" in (work / "mixed.txt").read_text().splitlines()
+
+
 def mixed_loop_members(rows):
     # CODEGEN_SPEC P15 M1. The one loop in the main process is unsupported.
     members = [r for r in rows if r["island"] is not None]
@@ -1481,6 +1579,7 @@ def main():
             fusion_check_cache(exe, work)
             fusion_repeated_writes(exe, work)
             tier_report(exe, work)
+            mixed_member_fallback(exe, work)
             preserve(exe, work)
             native_cache(exe, work)
             variable_site_checks(exe, work)

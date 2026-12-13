@@ -243,7 +243,7 @@ TableData analyzeIslands(const sir::VerifiedDesign& verified, std::vector<Iterat
 }
 
 std::string islandReport(const sir::Design& design, const TableData* table,
-                         std::span<const std::uint32_t> unsupportedIslands,
+                         std::span<const sir::ProcessId> fallbackMembers,
                          std::span<const IterationRow> iterations) {
     std::size_t m = 0, e = 0;
     Index islands = 0;
@@ -266,7 +266,7 @@ std::string islandReport(const sir::Design& design, const TableData* table,
                     out << iterations[p].internalPredecessors[i].index();
                 }
             }
-            if (std::ranges::binary_search(unsupportedIslands, row.island)) {
+            if (std::ranges::binary_search(fallbackMembers, row.process)) {
                 out << " fallback=codegen-unsupported";
                 ++counts[static_cast<std::size_t>(ExclusionReason::CodegenUnsupported)];
             }

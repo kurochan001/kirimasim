@@ -1643,8 +1643,6 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
         checkpoints[row.process.index()] = generator.usesCheckpoints();
         if (bodies.back().empty()) supported[row.island] = false;
     }
-    for (std::uint32_t i = 0; i < supported.size(); ++i)
-        if (!supported[i]) result.unsupportedIslands.push_back(i);
     if (guards) {
         std::erase_if(*guards, [&](const auto& guard) { return !supported[guard.island]; });
         for (auto& guard : *guards) {
@@ -1656,14 +1654,23 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
                                guard.inputs.end());
         }
     }
+    // P15 M1: keep the existing queue and bind the regular entry at its
+    // original position. Fusion and the guarded alternate still require
+    // complete islands. Never split a cyclic component in a partial island.
+    const bool canMix = !guards && options.iterations.size() == d.processes.size();
     std::vector<std::string> emitted;
-    for (std::size_t i = 0; i < table.members.size(); ++i)
-        if (supported[table.members[i].island]) {
-            result.bodies.push_back(table.members[i].process);
-            if (checkpoints[table.members[i].process.index()])
-                result.checkpointBodies.push_back(table.members[i].process);
-            emitted.push_back(std::move(bodies[i]));
+    for (std::size_t i = 0; i < table.members.size(); ++i) {
+        const auto& member = table.members[i];
+        const auto p = member.process.index();
+        if (!supported[member.island] &&
+            (!canMix || bodies[i].empty() || options.iterations[p].component != UINT32_MAX)) {
+            result.fallbackMembers.push_back(member.process);
+            continue;
         }
+        result.bodies.push_back(member.process);
+        if (checkpoints[p]) result.checkpointBodies.push_back(member.process);
+        emitted.push_back(std::move(bodies[i]));
+    }
     const auto slotOwners = (!ordinary.empty() && !checkBounds) ? exclusiveSlotOwners(d)
                                                                 : std::vector<sir::ProcessId>{};
     // The blocks generated for each body that enters its own waits.

@@ -207,7 +207,7 @@ struct Options {
         kirimasim::kernel::Context::Collection::Pressure;
     std::uint64_t maxZeroDelay = 1000000;  // the defaults of CLI.md 2.6; 0: no limit
     std::uint64_t maxSlotEvents = 100000000;
-    std::uint64_t maxSteps = 1000000000;
+    std::uint64_t maxSteps = kirimasim::driver::kDefaultMaxSteps;
     std::uint64_t maxWallTime = 0;
     std::uint64_t maxProcs = kirimasim::kernel::Limits{}.maxProcs;
     std::uint64_t maxSccIter = 65536;
@@ -1208,7 +1208,7 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
     if (generates && table) {
         report.stage = "native_build";
         const auto error = modules.prepare(*verified, *table, *digest, o.native, o.maxSteps,
-                                           o.boundsCheck, context.vpi().enabled());
+                                           o.boundsCheck, context.vpi().enabled(), iterations);
         if (!error.empty()) {
             report.error("%s", error.c_str());
             return kExitInputError;
@@ -1217,7 +1217,7 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
     if (!o.islandReport.empty()) {
         std::ofstream stream(o.islandReport);
         stream << kirimasim::analysis::islandReport(d, table ? &*table : nullptr,
-                                                    modules.unsupported(), iterations);
+                                                    modules.fallbackMembers(), iterations);
         stream.close();
         if (!stream) {
             report.error("cannot write island report %s", o.islandReport.c_str());

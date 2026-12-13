@@ -25,6 +25,7 @@ struct NativeBuild {
 };
 std::filesystem::path defaultNativeCache();
 enum class Tier { Vm, Auto, Native };
+inline constexpr std::uint64_t kDefaultMaxSteps = 1000000000;
 struct NativeOptions {
     Tier tier = Tier::Vm;
     bool check = false;
@@ -60,17 +61,18 @@ public:
     /// (CODEGEN_SPEC, P7 W3), which the table is checked against.
     void emit(const sir::VerifiedDesign&, const analysis::TableData&,
               const analysis::Digest& design, const NativeOptions&, std::uint64_t maxSteps,
-              bool bounds, bool vpi);
+              bool bounds, bool vpi, std::span<const analysis::IterationRow> iterations);
     /// Generates the modules, then builds and loads them.
     std::string prepare(const sir::VerifiedDesign&, const analysis::TableData&,
                         const analysis::Digest& design, const NativeOptions&,
-                        std::uint64_t maxSteps, bool bounds, bool vpi);
+                        std::uint64_t maxSteps, bool bounds, bool vpi,
+                        std::span<const analysis::IterationRow> iterations);
     void bind(vm::RunOptions&) const;
     const codegen::Model& regular() const { return generated_; }
     const codegen::Model& known() const { return known_.model; }
     /// The guards of the islands of the module of known two-state values.
     std::vector<vm::KnownIsland> knownGuards() const;
-    const auto& unsupported() const { return generated_.unsupportedIslands; }
+    const auto& fallbackMembers() const { return generated_.fallbackMembers; }
     const auto& emissions() const { return generated_.emissions; }
     bool loaded() const { return four_.has_value(); }
 
