@@ -1425,7 +1425,7 @@ struct ForeignArgument {
     bool integer = false;
     ForeignVariableKind variable = ForeignVariableKind::None;
 };
-/// A statement or decision arm. Counts live in the executing Context.
+/// A source coverage point. Counts live in the executing Context.
 struct CodePoint {
     std::string kind;
     std::string instance;
@@ -1433,6 +1433,12 @@ struct CodePoint {
     std::uint32_t ordinal = 0;
     std::string arm;
     std::string reason;
+};
+
+/// One rise/fall pair per bit of a measured slot, least significant bit first.
+struct CodeToggle {
+    SlotId slot{kNone};
+    std::uint32_t first = 0;
 };
 
 /// The SIR of one design.
@@ -1481,6 +1487,7 @@ struct Design {
     std::vector<std::string> codeKinds;
     std::vector<std::string> codeScopes;
     std::vector<CodePoint> codePoints;
+    std::vector<CodeToggle> codeToggles;
 
     /// Optional information requested from the producer when it lowered this design.
     bool condXInstrumentation = false;

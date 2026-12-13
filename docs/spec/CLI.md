@@ -388,7 +388,7 @@ the result. Saved databases and `-o` belong to M1b.
 `--code-coverage=<kinds>` selects one or more of `line`, `branch` and
 `toggle` in any order, separated by commas. For example,
 `--code-coverage=line,toggle` selects statements and bit transitions.
-M3 specifies `toggle`. Implementation is pending. Reject empty, repeated or unknown
+Reject empty, repeated or unknown
 kinds and a second list. Each `--coverage-scope=<instance>` includes that
 instance and its descendants by the hierarchy of `inspect` (2.9). Take
 the union, or all roots when omitted. A missing instance, an empty path

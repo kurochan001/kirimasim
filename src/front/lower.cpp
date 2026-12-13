@@ -1249,6 +1249,7 @@ void Lowerer::lower(const ast::RootSymbol& root) {
     finishDrives();
     finishGateDelays();
     finishLoadPoints();
+    if (toggleCoverage_ && !numErrors_) bindToggleDeclarations();
 }
 
 std::string Lowerer::sourceText(slang::SourceRange r) const {

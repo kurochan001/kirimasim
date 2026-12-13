@@ -126,7 +126,7 @@ void printUsage(std::FILE* out) {
         "         --pulse-error=<percent>, --pulse-style=on-event|on-detect,\n"
         "         --show-cancelled=on|off, --bounds-check=off|warn,\n"
         "         --cond-x=off|warn|error, --init-values=x|zero|one|random, --autoflush,\n"
-        "         --coverage=<file>, --code-coverage=line|branch|line,branch, "
+        "         --coverage=<file>, --code-coverage=<list of line,branch,toggle>, "
         "--coverage-scope=<instance>,\n"
         "         --randomize-fail=warn|error, "
         "--assert-incomplete=ignore|warn|fail,\n"
@@ -374,14 +374,23 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
         if (arg.starts_with("--max-call-depth=")) {
             if (!parseCallDepth(arg, o.maxCallDepth, report)) return kExitInputError;
         } else if (arg.starts_with("--code-coverage=")) {
-            const auto kinds = arg.substr(std::string_view("--code-coverage=").size());
-            if (!o.codeKinds.empty() || (kinds != "line" && kinds != "branch" &&
-                                         kinds != "line,branch" && kinds != "branch,line")) {
-                report.error("--code-coverage needs one list of line, branch or both");
-                return kExitInputError;
+            auto kinds = arg.substr(std::string_view("--code-coverage=").size());
+            constexpr std::array<std::string_view, 3> names{"line", "branch", "toggle"};
+            std::array<bool, names.size()> selected{};
+            for (;;) {
+                const auto comma = kinds.find(',');
+                const auto it = std::ranges::find(names, kinds.substr(0, comma));
+                if (!o.codeKinds.empty() || it == names.end() || selected[it - names.begin()]) {
+                    report.error("--code-coverage needs one list of distinct kinds from line, "
+                                 "branch and toggle");
+                    return kExitInputError;
+                }
+                selected[it - names.begin()] = true;
+                if (comma == std::string_view::npos) break;
+                kinds.remove_prefix(comma + 1);
             }
-            if (kinds != "branch") o.codeKinds.emplace_back("line");
-            if (kinds != "line") o.codeKinds.emplace_back("branch");
+            for (std::size_t k = 0; k < names.size(); ++k)
+                if (selected[k]) o.codeKinds.emplace_back(names[k]);
         } else if (arg.starts_with("--coverage-scope=")) {
             const auto path = arg.substr(std::string_view("--coverage-scope=").size());
             if (path.empty()) {

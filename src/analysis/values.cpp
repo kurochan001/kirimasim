@@ -165,6 +165,12 @@ void bodyFacts(const sir::Design& d, const auto& body, sir::Owner owner,
 std::vector<ValueFact> analyzeValues(const sir::VerifiedDesign& verified, bool waveform) {
     const auto& d = verified.design();
     std::vector<bool> dumped(d.slots.size()), foreign(d.slots.size()), forced(d.slots.size());
+    std::vector<bool> toggled;
+    if (!d.codeToggles.empty()) {
+        toggled.resize(d.slots.size());
+        for (const auto& item : d.codeToggles)
+            toggled[sir::physicalSlot(d, item.slot).index()] = true;
+    }
     if (waveform)
         for (const auto& item : d.dumpVars)
             dumped[sir::physicalSlot(d, item.slot).index()] = true;
@@ -188,7 +194,8 @@ std::vector<ValueFact> analyzeValues(const sir::VerifiedDesign& verified, bool w
         if (dumped[physical]) fact.preserve.push_back(PreserveReason::Waveform);
         if (foreign[physical]) fact.preserve.push_back(PreserveReason::Foreign);
         if (forced[physical]) fact.preserve.push_back(PreserveReason::Force);
-        if (s.flags & sir::kObservable) fact.preserve.push_back(PreserveReason::Explicit);
+        if ((s.flags & sir::kObservable) || (!toggled.empty() && toggled[physical]))
+            fact.preserve.push_back(PreserveReason::Explicit);
         if (fact.noX != Proof::Unknown || !fact.preserve.empty()) out.push_back(std::move(fact));
     }
     for (std::uint32_t p = 0; p < d.processes.size(); ++p)

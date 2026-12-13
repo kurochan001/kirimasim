@@ -5,14 +5,44 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <limits>
 #include <string>
 #include <tuple>
 #include <utility>
 
+#include "kirimasim/kernel/bits.h"
 #include "kirimasim/kernel/w4ops.h"
 
 namespace kirimasim::kernel {
+
+void Coverage::bindToggle(const Store& store, SlotId slot, std::uint32_t first) {
+    const auto& layout = store.layout(slot);
+    const bool four = layout.domain == Domain::Four;
+    const auto n = wordsFor(layout.width);
+    for (std::uint32_t i = 0; i < n; ++i) {
+        const auto width = std::min(64U, layout.width - 64 * i);
+        toggleWords_.push_back({slot, four ? 2 * i : i, first + 128 * i, four, mask(width)});
+    }
+}
+
+void Coverage::sampleToggles(const Store& store) {
+    for (auto& word : toggleWords_) {
+        const auto* value = store.element(word.slot, 0) + word.offset;
+        const auto a = value[0];
+        const auto b = word.four ? value[1] : 0;
+        auto changed = (word.a ^ a) & ~(word.b | b) & word.valid;
+        // Advance across X and Z as well. Never bridge two known samples.
+        word.a = a;
+        word.b = b;
+        while (changed) {
+            const auto bit = static_cast<unsigned>(std::countr_zero(changed));
+            const auto fall = ((a >> bit) & 1) == 0;
+            hitCode(word.first + 2 * bit + static_cast<unsigned>(fall));
+            changed &= changed - 1;
+        }
+    }
+}
 
 namespace {
 

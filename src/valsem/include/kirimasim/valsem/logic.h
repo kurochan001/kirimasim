@@ -18,6 +18,14 @@ enum class Logic : std::uint8_t { Zero, One, Z, X };
 /// True for 0 and 1.
 inline bool isKnown(Logic v) { return v == Logic::Zero || v == Logic::One; }
 
+/// Toggle coverage compares settled samples. X and Z never count as a transition.
+enum class Toggle : std::uint8_t { None, Rise, Fall };
+constexpr Toggle toggle(Logic from, Logic to) {
+    if (from == Logic::Zero && to == Logic::One) return Toggle::Rise;
+    if (from == Logic::One && to == Logic::Zero) return Toggle::Fall;
+    return Toggle::None;
+}
+
 /// Bitwise AND, written from its truth table:
 /// 0 if either side is 0, 1 if both sides are 1, X otherwise.
 Logic logicAnd(Logic x, Logic y);

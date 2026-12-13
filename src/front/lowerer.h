@@ -1591,7 +1591,9 @@ private:
         std::map<const ast::ConditionalExpression*, std::uint32_t> expressions;
     };
     std::map<sir::InstanceId, CodeSites> codeSites_;
-    bool lineCoverage_ = false, branchCoverage_ = false;
+    bool lineCoverage_ = false, branchCoverage_ = false, toggleCoverage_ = false;
+    std::vector<std::pair<const ast::ValueSymbol*, std::string>> toggleDeclarations_;
+    void bindToggleDeclarations();
     std::span<const std::string> codeKinds_, codeScopes_;
     void prepareCodeCoverage();
     void collectCode(const ast::Scope& scope, const std::string& path, CodeSites& sites);

@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "kirimasim/kernel/store.h"
 #include "kirimasim/kernel/w4.h"
 
 namespace kirimasim::kernel {
@@ -285,7 +286,12 @@ public:
     void resetCode(std::size_t points) {
         codeCounts_.assign(points, 0);
         unmeasured_.assign(points, false);
+        toggleWords_.clear();
     }
+    /// Only the kernel may update a toggle, once per completed slot.
+    void bindToggle(const Store& store, SlotId slot, std::uint32_t first);
+    bool hasToggles() const { return !toggleWords_.empty(); }
+    void sampleToggles(const Store& store);
     void markUnmeasured(std::size_t index) { unmeasured_[index] = true; }
     bool measured(std::size_t index) const {
         return index < codeCounts_.size() && !unmeasured_[index];
@@ -300,6 +306,16 @@ public:
     void setDatabase(std::string name) { database_ = std::move(name); }
 
 private:
+    // Start with all bits unknown. The first sample only establishes the baseline.
+    struct ToggleWord {
+        SlotId slot;
+        std::uint32_t offset;
+        std::uint32_t first;
+        bool four;
+        std::uint64_t valid;
+        std::uint64_t a = 0, b = UINT64_MAX;
+    };
+    std::vector<ToggleWord> toggleWords_;
     std::vector<std::uint64_t> codeCounts_;
     std::vector<bool> unmeasured_;
     /// The bins each tuple of a cross with bins of its own takes: `start`

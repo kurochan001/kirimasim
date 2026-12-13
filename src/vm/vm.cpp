@@ -769,7 +769,9 @@ public:
     RunResult initialize() {
         context_.coverage().resetCode(d_.codePoints.size());
         for (std::size_t i = 0; i < d_.codePoints.size(); ++i)
-            if (!d_.codePoints[i].reason.empty()) context_.coverage().markUnmeasured(i);
+            // Generated hit probes must never address the kernel's toggle counters.
+            if (!d_.codePoints[i].reason.empty() || d_.codePoints[i].kind == "toggle")
+                context_.coverage().markUnmeasured(i);
         if (!loadError_.empty()) return {kernel::EndReason::Internal, loadError_};
         if (!options_.tierCounts.empty() && options_.tierCounts.size() != d_.processes.size())
             return {kernel::EndReason::Internal,
@@ -808,6 +810,8 @@ public:
             if (s.type.kind == sir::TypeKind::Event) eventSlots_.push_back(kernelSlots_.back());
             if (sir::isContainer(s.type)) rootSlots_.push_back(kernelSlots_.back());
         }
+        for (const auto& binding : d_.codeToggles)
+            context_.coverage().bindToggle(store_, kernelSlot(binding.slot), binding.first);
         if (std::ranges::any_of(options_.islands, [](const auto& member) {
                 return member.component != UINT32_MAX;
             })) {
@@ -1836,6 +1840,8 @@ private:
         }
         if (!propertyRoutinesAllowFusion(intermediate)) return;
         std::vector<bool> observed(d_.slots.size());
+        for (const auto& binding : d_.codeToggles)
+            observed[sir::physicalSlot(d_, binding.slot).index()] = true;
         for (const auto& proc : d_.processes) {
             if (proc.parent.kind != sir::Owner::Kind::None) return;
             if (proc.kind == sir::ProcessKind::Comb || proc.kind == sir::ProcessKind::CombAt)

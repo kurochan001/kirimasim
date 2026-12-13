@@ -17,7 +17,8 @@ void Lowerer::prepareCodeCoverage() {
     design_.codeKinds.assign(codeKinds_.begin(), codeKinds_.end());
     design_.codeScopes = std::move(scopes.roots);
     lineCoverage_ = design_.codeKinds.front() == "line";
-    branchCoverage_ = design_.codeKinds.back() == "branch";
+    branchCoverage_ = std::ranges::find(design_.codeKinds, "branch") != design_.codeKinds.end();
+    toggleCoverage_ = design_.codeKinds.back() == "toggle";
     // A package can contain only functions, in which case it need not
     // have storage (or even an instance table row) of its own.
     if (codeScopes_.empty()) {
@@ -51,7 +52,19 @@ void Lowerer::collectCode(const ast::Scope& scope, const std::string& path, Code
                                       path.empty() ? "no-instance" : std::move(reason)});
         return index;
     };
+    const auto toggle = [&](const ast::ValueSymbol& symbol) {
+        // Implicit class methods can have named formal arguments with
+        // NoLocation. They have no source declaration to report.
+        if (!toggleCoverage_ || !symbol.location.valid() ||
+            symbol.location == slang::SourceLocation::NoLocation || symbol.name.empty())
+            return;
+        if (isVariable(symbol) &&
+            symbol.as<ast::VariableSymbol>().flags.has(ast::VariableFlags::CompilerGenerated))
+            return;
+        toggleDeclarations_.emplace_back(&symbol, path);
+    };
     const auto initializer = [&](const ast::VariableSymbol& var) {
+        toggle(var);
         if (lineCoverage_ && var.location.valid() &&
             !var.flags.has(ast::VariableFlags::CompilerGenerated) && var.getInitializer())
             point(var.location, "line", {}, "initializer");
@@ -116,13 +129,22 @@ void Lowerer::collectCode(const ast::Scope& scope, const std::string& path, Code
             case S::ProceduralBlock:
                 member.as<ast::ProceduralBlockSymbol>().getBody().visit(visitor);
                 break;
-            case S::Subroutine: member.as<ast::SubroutineSymbol>().getBody().visit(visitor); break;
+            case S::Subroutine: {
+                const auto& sub = member.as<ast::SubroutineSymbol>();
+                if (toggleCoverage_)
+                    for (const auto* arg : sub.getArguments())
+                        toggle(*arg);
+                sub.getBody().visit(visitor);
+                break;
+            }
             case S::ClassProperty:
+                toggle(member.as<ast::ClassPropertySymbol>());
                 if (lineCoverage_ && member.as<ast::ClassPropertySymbol>().getInitializer())
                     point(member.location, "line", {}, "initializer");
                 break;
             case S::Variable: initializer(member.as<ast::VariableSymbol>()); break;
             case S::Net:
+                toggle(member.as<ast::NetSymbol>());
                 if (lineCoverage_ && member.as<ast::NetSymbol>().getInitializer())
                     point(member.location, "line", {}, "continuous");
                 break;
@@ -139,6 +161,48 @@ void Lowerer::collectCode(const ast::Scope& scope, const std::string& path, Code
                     if (!g->isUninstantiated) collectCode(*g, path, sites);
                 break;
             default: break;
+        }
+    }
+}
+
+// Procedural statics acquire storage while their enclosing bodies are lowered.
+// Iterate declarations in source order only after all storage and port aliases
+// are known. Never introduce a slot to instrument a declaration.
+void Lowerer::bindToggleDeclarations() {
+    using Position = std::tuple<std::string_view, std::uint32_t, std::uint32_t, std::uint32_t>;
+    std::map<Position, std::uint32_t> next;
+    for (const auto& [symbol, path] : toggleDeclarations_) {
+        const auto sl = symbol->location;
+        const auto at = loc(sm_.getFullyExpandedLoc(sl));
+        auto& ordinal = next[{path, at.file, at.line, at.column}];
+        const auto it = slots_.find(symbol);
+        const auto reason = [&]() -> std::string {
+            if (path.empty()) return "no-instance";
+            if (isVariable(*symbol) &&
+                symbol->as<ast::VariableSymbol>().lifetime == ast::VariableLifetime::Automatic)
+                return "automatic";
+            const auto& type = symbol->getType().getCanonicalType();
+            if (type.isUnpackedArray()) return "unpacked";
+            if (!type.isIntegral()) return "non-integral";
+            if (it == slots_.end()) return "no-storage";
+            return {};
+        }();
+        auto& points = design_.codePoints;
+        if (!reason.empty()) {
+            points.push_back({"toggle", path, at, ordinal++, {}, reason});
+            continue;
+        }
+        const auto slot = it->second;
+        const auto width = design_.slot(slot).type.width;
+        if (points.size() > UINT32_MAX || width > (UINT32_MAX - points.size()) / 2) {
+            error(sl, "toggle coverage exceeds the point index range");
+            return;
+        }
+        design_.codeToggles.push_back({slot, static_cast<std::uint32_t>(points.size())});
+        for (std::uint32_t bit = 0; bit < width; ++bit) {
+            const auto suffix = std::to_string(bit);
+            points.push_back({"toggle", path, at, ordinal++, "rise@" + suffix, {}});
+            points.push_back({"toggle", path, at, ordinal++, "fall@" + suffix, {}});
         }
     }
 }

@@ -2145,6 +2145,7 @@ void Scheduler::closeSlot() {
         postponed_ = false;
         // The waveform takes the values at the end of the time slot
         // (WAVEFORM.md 4).
+        if (!ending_ && ctx_.coverage().hasToggles()) ctx_.coverage().sampleToggles(store_);
         if (ctx_.dump().busy()) ctx_.dump().endSlot(*this);
     }
     // What is placed between two time slots is for the Pre-Active region

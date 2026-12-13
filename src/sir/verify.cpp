@@ -606,7 +606,7 @@ private:
 
     void checkCodePoints() {
         if (d_.codeKinds.empty()) {
-            if (!d_.codeScopes.empty() || !d_.codePoints.empty())
+            if (!d_.codeScopes.empty() || !d_.codePoints.empty() || !d_.codeToggles.empty())
                 error("code coverage", "missing selection");
             return;
         }
@@ -615,6 +615,8 @@ private:
         std::vector<std::string> kinds;
         if (line) kinds.emplace_back("line");
         if (branch) kinds.emplace_back("branch");
+        const bool toggle = std::ranges::find(d_.codeKinds, "toggle") != d_.codeKinds.end();
+        if (toggle) kinds.emplace_back("toggle");
         if (kinds != d_.codeKinds) error("code coverage", "invalid kinds");
         const auto scopes = selectCodeScopes(d_, d_.codeScopes);
         if (!scopes.error.empty() || scopes.roots != d_.codeScopes)
@@ -650,9 +652,70 @@ private:
                          : ((!outside && !p.reason.empty() && p.reason != "constant-folded") ||
                             (!item && p.arm != "true" && p.arm != "false" && p.arm != "default")))
                     error(where, "invalid decision point");
+            } else if (p.kind == "toggle" && toggle) {
+                if (!p.reason.empty() &&
+                    (!p.arm.empty() ||
+                     (!outside && p.reason != "automatic" && p.reason != "unpacked" &&
+                      p.reason != "non-integral" && p.reason != "no-storage")))
+                    error(where, "invalid unmeasured toggle");
             } else
                 error(where, "unselected kind");
         }
+        checkToggleBindings();
+    }
+
+    // Walk both ordered lists once. The first measured row after a binding
+    // must start the next binding, even when other kinds occur in between.
+    void checkToggleBindings() {
+        std::size_t pos = 0;
+        const auto advance = [&] {
+            while (pos < d_.codePoints.size()) {
+                const auto& point = d_.codePoints[pos];
+                if (point.kind == "toggle" && point.reason.empty()) break;
+                ++pos;
+            }
+        };
+        for (const auto& item : d_.codeToggles) {
+            advance();
+            if (pos != item.first || item.slot.index() >= d_.slots.size()) {
+                error("code coverage", "invalid toggle binding");
+                return;
+            }
+            const auto& slot = d_.slot(item.slot);
+            const auto width = slot.type.width;
+            if (!isIntegral(slot.type) || !width || !slot.dims.empty() || slot.driverOf != kNone ||
+                slot.instance.index() >= d_.instances.size() ||
+                width > (d_.codePoints.size() - pos) / 2 || width > (UINT32_MAX - item.first) / 2) {
+                error("code coverage", "invalid toggle slot or range");
+                return;
+            }
+            const auto& path = d_.codePoints[pos].instance;
+            // Collapsed net ports can name storage belonging to a different
+            // instance. The name table records the inner port in that case.
+            if (path != d_.instance(slot.instance).scopeName &&
+                !std::ranges::any_of(d_.names, [&](const NameEntry& alias) {
+                    const auto dot = alias.path.rfind('.');
+                    return alias.slot == item.slot && dot == path.size() &&
+                           alias.path.starts_with(path);
+                })) {
+                error("code coverage", "toggle instance does not own the signal");
+                return;
+            }
+            const auto& at = d_.codePoints[pos].loc;
+            for (std::uint32_t bit = 0; bit < width; ++bit) {
+                for (const auto* prefix : {"rise@", "fall@"}) {
+                    const auto& p = d_.codePoints[pos++];
+                    if (p.kind != "toggle" || !p.reason.empty() || p.instance != path ||
+                        p.loc.file != at.file || p.loc.line != at.line ||
+                        p.loc.column != at.column || p.arm != prefix + std::to_string(bit)) {
+                        error("code coverage", "invalid toggle point sequence");
+                        return;
+                    }
+                }
+            }
+        }
+        advance();
+        if (pos != d_.codePoints.size()) error("code coverage", "unbound toggle point");
     }
 
     // Rule 10: the type table.
@@ -3787,7 +3850,7 @@ private:
                         c.aWords.front() >= d_.codePoints.size())
                         return nullptr;
                     const auto& row = d_.codePoints[c.aWords.front()];
-                    return row.reason.empty() ? &row : nullptr;
+                    return row.reason.empty() && row.kind != "toggle" ? &row : nullptr;
                 };
                 const auto* first = point(0);
                 if (!first) bad("expected a measured code point");

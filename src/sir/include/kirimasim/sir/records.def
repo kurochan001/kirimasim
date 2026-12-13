@@ -52,6 +52,7 @@ KIRIMASIM_SIR_FIELD(Design, assertionSites, optional)
 KIRIMASIM_SIR_FIELD(Design, codeKinds, optional)
 KIRIMASIM_SIR_FIELD(Design, codeScopes, optional)
 KIRIMASIM_SIR_FIELD(Design, codePoints, optional)
+KIRIMASIM_SIR_FIELD(Design, codeToggles, optional)
 
 KIRIMASIM_SIR_RECORD(CodePoint, "codePoint")
 KIRIMASIM_SIR_FIELD(CodePoint, kind, value)
@@ -60,6 +61,10 @@ KIRIMASIM_SIR_FIELD(CodePoint, loc, value)
 KIRIMASIM_SIR_FIELD(CodePoint, ordinal, value)
 KIRIMASIM_SIR_FIELD(CodePoint, arm, value)
 KIRIMASIM_SIR_FIELD(CodePoint, reason, value)
+
+KIRIMASIM_SIR_RECORD(CodeToggle, "codeToggle")
+KIRIMASIM_SIR_FIELD(CodeToggle, slot, value)
+KIRIMASIM_SIR_FIELD(CodeToggle, first, value)
 
 KIRIMASIM_SIR_RECORD(Instance, "instance")
 KIRIMASIM_SIR_FIELD(Instance, scopeName, value)
