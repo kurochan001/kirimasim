@@ -1697,16 +1697,16 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
                                guard.inputs.end());
         }
     }
-    // P15 M1: keep the existing queue and bind the regular entry at its
-    // original position. Fusion and the guarded alternate still require
-    // complete islands. Never split a cyclic component in a partial island.
+    // Selection changes only the body called by executeMember. The kernel
+    // enters each iteration and checks the limit before dispatch, including
+    // when a cyclic component contains both generated and VM members.
+    // Fusion and the guarded alternate still require complete islands.
     const bool canMix = !guards && options.iterations.size() == d.processes.size();
     std::vector<std::string> emitted;
     for (std::size_t i = 0; i < table.members.size(); ++i) {
         const auto& member = table.members[i];
         const auto p = member.process.index();
-        if (!supported[member.island] &&
-            (!canMix || bodies[i].empty() || options.iterations[p].component != UINT32_MAX)) {
+        if (!supported[member.island] && (!canMix || bodies[i].empty())) {
             result.fallbackMembers.push_back(member.process);
             continue;
         }

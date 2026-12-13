@@ -1260,6 +1260,93 @@ endmodule
         assert "reason codegen-unsupported 8" in (work / "mixed.txt").read_text().splitlines()
 
 
+def mixed_feedback(exe, work):
+    # CODEGEN_SPEC P15 M1. The variable-trip-count body shares a cyclic
+    # component with the shifting member. The kernel owns every round.
+    source = work / "mixed-feedback.sv"
+    source.write_text("""module top;
+  bit [7:0] a, b;
+  bit enable;
+  int n;
+  always_comb a = enable ? (b << 1) | 8'd1 : 8'd0;
+  always_comb begin
+    b = a;
+    for (int i = 0; i < n; i++) b[i] = a[i];
+  end
+  initial begin
+    n = 8;
+    #1; $display("start %h %h", a, b); enable = 1;
+    #1; $display("settled %h %h", a, b); enable = 0;
+    #1; $display("reset %h %h", a, b); $finish;
+  end
+endmodule
+""")
+    saved = work / "mixed-feedback.sir"
+    kinds = "--code-coverage=line,branch"
+    saved.write_text(run(exe, work, "--dump-sir=1", kinds, source).stdout)
+
+    def simulate(state, tier, limit):
+        args = (limit,) if limit else ()
+        for ext in ("vcd", "hits", "txt", "jsonl", "json"):
+            (work / f"feedback.{ext}").unlink(missing_ok=True)
+        result = run(exe, work, f"--state={state}", tier, kinds, f"--load-sir={saved}",
+                     f"--cache-dir={work}/feedback-cache", "--stats=json",
+                     "--wave=feedback.vcd", "--wave-glitches", "--coverage=feedback.hits",
+                     "--report-islands=feedback.txt", "--report-tier=feedback.jsonl",
+                     "--report-fusion=feedback.json", *args, code=5 if limit else 0)
+        *lines, stats = result.stdout.splitlines()
+        counts = json.loads(stats)
+        del counts["vm.instrs"]
+        wave, dates = re.subn(rb"\A\$date\r?\n.*?\$end\r?\n", b"",
+                              (work / "feedback.vcd").read_bytes(), flags=re.S)
+        assert dates == 1
+        hits = (work / "feedback.hits").read_bytes()
+        assert json.loads(hits)["code"]["points"]
+        report = (work / "feedback.txt").read_text().splitlines()
+        rows = [json.loads(line) for line in (work / "feedback.jsonl").read_text().splitlines()]
+        peers = [r for r in rows if r["island"] is not None]
+        assert len(peers) == 2 and peers[0]["island"] == peers[1]["island"]
+        components = [re.search(r" scc=(\d+)", report[r["process_id"]]) for r in peers]
+        assert all(components) and components[0][1] == components[1][1]
+        assert not json.loads((work / "feedback.json").read_bytes())["regions"]
+        stops = [line for line in result.stderr.splitlines()
+                 if "kirima-comb-not-converged:" in line or " instructions without waiting (" in line]
+        assert counts["sim.end_reason"] == ("zero_time_limit" if limit else "finish")
+        if limit:
+            assert len(stops) == 1 and limit in stops[0], result.stderr
+            if limit.startswith("--max-scc-iter"):
+                assert "previous=top.a,top.b last=top.a,top.b" in stops[0]
+                assert lines == ["start 00 00"]
+            else:
+                assert peers[1]["name"] in stops[0]
+        else:
+            assert not stops and lines == ["start 00 00", "settled ff ff", "reset 00 00"]
+        return (lines, counts, wave, hits, stops), peers
+
+    for state in (2, 4):
+        for limit in ("", "--max-scc-iter=4", "--max-steps=25"):
+            expected, reference = simulate(state, "--tier=vm", limit)
+            for tier in ("--tier=native", "--tier-check"):
+                actual, (generated, rejected) = simulate(state, tier, limit)
+                assert actual == expected, (tier, state, limit, actual[:2], expected[:2])
+                assert rejected["vm_entries"] == reference[1]["vm_entries"] > 0
+                assert rejected["vm_instructions"] == reference[1]["vm_instructions"]
+                assert not rejected["native_calls"] and not rejected["check_native_calls"]
+                if limit == "--max-steps=25":
+                    assert generated["vm_entries"] == reference[0]["vm_entries"]
+                    assert not generated["native_calls"] and not generated["check_native_calls"]
+                    continue
+                assert generated["generation"] == "available" and not generated["blocking_members"]
+                assert rejected["generation"] == "rejected"
+                assert rejected["blocking_members"] == [rejected["process_id"]]
+                visits = reference[0]["vm_entries"]
+                assert visits > 1 and generated["vm_entries"] == 0
+                checking = tier == "--tier-check"
+                assert generated["native_calls"] == (0 if checking else visits)
+                assert generated["check_native_calls"] == generated["check_vm_entries"] == (
+                    visits if checking else 0)
+
+
 def mixed_loop_members(rows):
     # CODEGEN_SPEC P15 M1. The one loop in the main process is unsupported.
     members = [r for r in rows if r["island"] is not None]
@@ -1967,6 +2054,7 @@ def main():
             fusion_repeated_writes(exe, work)
             tier_report(exe, work)
             mixed_member_fallback(exe, work)
+            mixed_feedback(exe, work)
             preserve(exe, work)
             native_cache(exe, work)
             variable_site_checks(exe, work)
