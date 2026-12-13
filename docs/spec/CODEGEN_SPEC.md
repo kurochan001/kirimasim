@@ -218,8 +218,10 @@ member to its regular generated entry at its original place in the
 island. Keep rejected members and all members of cyclic components on
 the VM. Apply this restriction on cyclic components only to an island
 with a rejection. Retain the first rejection of each body. Keep the
-entire island on the VM if a step budget is active or if the runtime
-cannot preserve the boundaries below.
+entire affected island on the VM with a positive, nondefault
+`--max-steps` limit or if the runtime cannot preserve the boundaries
+below. The existing per-body instruction bound still applies at the
+default limit.
 
 A mixed island uses the existing kernel loop, with one binding selected
 before each member starts. Keep the level order, dirty queue, wait and
@@ -236,6 +238,40 @@ counts. With code coverage on, require the same file including zero-hit
 points. Verify both generated calls and VM entries in the same island
 and compare each member's evaluation count with the VM. Also test a
 cyclic component and a step limit that stops partway through a member.
+
+### Multiple regions, clocked members and CombAt (P15 M1)
+
+A design may bind several fused regions. A process belongs to at most
+one region. Record regions by deterministic ID in `--report-fusion`.
+Keep the reference queue entry, member order, time-zero start, sensitivity,
+re-arming and external notifications of each region. A common evaluator
+may serve several disjoint sets of members. At each activation it uses
+only the selected set's ready bits, dependencies, effects and trace.
+Never combine two ready queue entries into one evaluation. The bounds
+on service 19 apply to the whole descriptor. If membership, physical
+ranges, order or observation cannot be verified, retain ordinary
+execution for the affected region. Keep mixed islands out of fusion.
+
+An ordinary `CombAt` process can take part only with a fixed sensitivity
+and a proof that the original first wait, disarm and re-arm points,
+including the order of synchronous observations, are preserved.
+Retain the process's own identity. A dynamic wait or an unproven
+dependency takes the existing scheduler path.
+
+For clocked members, group only contiguous zero-delay NBA issues with
+no intervening producer or observable effect (SCHEDULER_SPEC 13).
+Capture each value, target and index at the original Active position.
+Apply each write, including repeated writes to the same bit, at its
+own position in NBA order. On a failed precondition publish the
+completed prefix once and use the ordinary path from the first
+unissued assignment. Keep ambiguous overlaps, delays, event captures
+and region changes on the ordinary path.
+
+Test two independently active regions, an observer of one region,
+concurrent and staggered triggers, overlapping NBAs and interruption.
+Compare ordered effects and coverage with the VM at the same island
+setting. Require actual fused member evaluations in each eligible
+region and verify the fallback counts for negative controls.
 
 ### First generated caller of an interpreted waiting task (case 1a)
 
