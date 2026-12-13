@@ -48,7 +48,7 @@ void Scheduler::bindClockDomain(std::vector<ClockMember> members, std::uint32_t 
             return;
         m.observationGeneration = list.observationGeneration;
     }
-    auto& clock = clockDomain_.emplace();
+    auto& clock = clockDomain_.emplace(ClockDomain{});
     clock.entry = entry;
     clock.producer = producer;
     clock.island = island;
