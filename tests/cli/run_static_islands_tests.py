@@ -444,6 +444,70 @@ endmodule
                     assert len(generated) == 3 * len(widths), rows
 
 
+def wide_indexed_selects(exe, work):
+    # 11.5.1. Read the same range from both ends. Check every bit,
+    # including words wholly outside the source and a partial last word.
+    source = work / "slices.sv"
+    saved = work / "slices.sir"
+    report = work / "slices.jsonl"
+    widths = (65, 127, 128, 129, 271)
+    modules = []
+    expected = {2: [], 4: []}
+    for width in widths:
+        size = 8 * width
+        data = ("1x001z10110" * (size // 11 + 1))[:size]
+        indices = [-width, 1 - width, -65, -1, 0, 1, 63, 64, size - width,
+                   size - 1, size, -(2**31), 2**31 - 1, None]
+        def select(pos, state):
+            bits = "".join(data[size - i - 1] if 0 <= i < size else "x"
+                           for i in reversed(range(pos, pos + width)))
+            return bits if state == 4 else bits.replace("x", "0").replace("z", "0")
+
+        steps = []
+        for step, index in enumerate(indices):
+            low = "32'bx" if index is None else f"32'h{index % (2**32):x}"
+            high = "32'bz" if index is None else f"32'h{(index + width - 1) % (2**32):x}"
+            steps.append(f'    lo={low}; hi={high}; #1; $display("{width} {step} %b %b", up, down);')
+            for state in (2, 4):
+                if index is None and state == 4:
+                    up = down = "x" * width
+                elif index is None:
+                    up, down = select(0, state), select(1 - width, state)
+                else:
+                    up = down = select(index, state)
+                expected[state].append(f"{width} {step} {up} {down}")
+        body = "\n".join(steps)
+        modules.append(f"""module slice{width};
+  logic [{size - 1}:0] data;
+  logic signed [31:0] lo, hi;
+  wire [{width - 1}:0] up = data[lo +: {width}];
+  wire [{width - 1}:0] down = data[hi -: {width}];
+  initial begin
+    data={size}'b{data};
+{body}
+  end
+endmodule
+""")
+    source.write_text("".join(modules))
+    saved.write_text(run(exe, work, "--dump-sir=1", source).stdout)
+    for state, lines in expected.items():
+        mode = f"--state={state}"
+        vm = run(exe, work, mode, "--disable-pass=islands", source)
+        assert sorted(vm.stdout.splitlines()) == sorted(lines), (mode, vm.stdout)
+        for design in (source, f"--load-sir={saved}"):
+            for tier, calls in (("--tier=native", "native_calls"), ("--tier-check", "check_native_calls")):
+                got = run(exe, work, mode, tier, f"--cache-dir={work}/cache",
+                          f"--report-tier={report}", design)
+                assert sorted(got.stdout.splitlines()) == sorted(lines), (mode, tier, design, got.stdout)
+                rows = [json.loads(line) for line in report.read_text().splitlines()]
+                generated = [r for r in rows if r["island"] is not None and r[calls]]
+                assert len(generated) == 2 * len(widths), rows
+
+        warned = run(exe, work, mode, "--bounds-check=warn", "--tier=native", source)
+        assert sorted(warned.stdout.splitlines()) == sorted(lines)
+        assert warned.stderr.count("warning: index or packed selection") == 2 * len(widths)
+
+
 def packed_logic(exe, work, width=129):
     source = work / "logic.sv"
     report = work / "logic.report"
@@ -1384,6 +1448,7 @@ def main():
             run(exe, work, "--report-islands=", code=2)
         if args.group in (None, "native"):
             comparison_masks(exe, work)
+            wide_indexed_selects(exe, work)
             indexed_native_storage(exe, work)
             native_level_udp(exe, work)
             bounded_frame_loops(exe, work, checkpoint_host.resolve())

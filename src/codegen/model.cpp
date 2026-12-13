@@ -787,7 +787,14 @@ private:
                  << ")" << (fourResult(in.type) ? "" : ")") << ";\n";
             return true;
         }
-        if (index.kind != Operand::Kind::Const) return false;
+        if (index.kind != Operand::Kind::Const) {
+            if (in.op != Op::IdxPartsel) return false;
+            out_ << "  packed_select_wide(" << wideTemp(in.result.index()) << ","
+                 << wideTemp(source.id) << "," << xw << "," << value(index) << ","
+                 << type(index).width << "," << sir::isSigned(type(index)) << "," << width << ","
+                 << !fourResult(in.type) << ");\n";
+            return true;
+        }
         const auto pos = sir::constantIndex(d_.constant(index.asConst()));
         if (!pos || *pos < 0 || width > xw || *pos > xw - width) return false;
         out_ << "  packed_load(" << wideTemp(in.result.index()) << "," << wideTemp(source.id)
@@ -1750,6 +1757,31 @@ W4 packed_select(const uint64_t* src,unsigned xw,W4 index,unsigned iw,bool sign,
     const auto outside=mask(width) & ~(mask(at->n)<<at->skip);
     return {outside | (readField(src,2,at->lo,at->n)<<at->skip),
             outside | (readField(src+1,2,at->lo,at->n)<<at->skip)};
+}
+void packed_select_wide(uint64_t* dst,const uint64_t* src,unsigned xw,W4 index,unsigned iw,
+                        bool sign,unsigned width,bool two) {
+    const auto pos=position4(index,iw,sign);
+    const auto at=pos ? inside(*pos,width,xw) : std::nullopt;
+    if (at && at->n==width) {
+        packed_load(dst,src,2,at->lo,width,true,two);
+        return;
+    }
+    // Fill outside bits with X, then copy just the intersection. Wide
+    // temporaries have disjoint storage, even for a partial selection.
+    for (unsigned bit=0;bit<width;bit+=64) {
+        const auto fill=mask(width-bit<64 ? width-bit : 64);
+        dst[bit/64*2]=dst[bit/64*2+1]=fill;
+    }
+    if (at) {
+        copyBits(dst,2,at->skip,src,2,at->lo,at->n);
+        copyBits(dst+1,2,at->skip,src+1,2,at->lo,at->n);
+    }
+    if (two) {
+        for (unsigned i=0;i<wordsFor(width)*2;i+=2) {
+            dst[i]&=~dst[i+1];
+            dst[i+1]=0;
+        }
+    }
 }
 W4 select_bits(W4 v,unsigned width,W4 index,unsigned indexWidth,bool sign,unsigned n) {
     const auto pos = position4(index,indexWidth,sign);
