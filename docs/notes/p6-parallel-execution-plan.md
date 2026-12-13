@@ -72,7 +72,7 @@ This plan covers only the parallel part. The first item below has a plan, approv
 
 ## Approvals this plan needs
 
-**Approved on 2026-12-07:** item 1, this plan, by the maintainer. The README mentions it in the P7 row, where it moved on 2026-12-06. Items 2 to 4 come back for approval with M0, M1 and M2. The plan starts after P15's M2, and the P15 plan is still proposed.
+**Approved on 2026-12-07:** item 1, this plan, by the maintainer. The README mentions it in the P7 row, where it moved on 2026-12-06. Items 2 to 4 come back for approval with M0, M1 and M2. The maintainer approved the [P15 plan](p15-fewer-events-plan.md) on 2026-12-12. This P7 study starts after P15 M2 measures R2.
 
 1. This plan, and the mention of it in the README's P6 row.
 2. After M0, the threshold of the approved entry criterion.

@@ -2,7 +2,7 @@
 
 [English](p10-regression-outputs-plan.md) · 英語版が正本で、これはその日本語版です。食い違ったときは英語版に従います。
 
-日付：2026-11-29。基準 `6cf05546`。状態：M1 は、その[提案書](p10-m1-proposal.ja.md)を通して 2026-11-29 に承認されました。その承認で CLI.md、SCHEDULER_SPEC.md、SYSTEM_TASKS.md を改訂しています。M2（2026-11-30 に M2a と M2b に分割）と M3 は提案で、まだ承認されていません。M1 は main に実装済みです。
+日付：2026-11-29。基準 `6cf05546`。状態：M1 は、その[提案書](p10-m1-proposal.ja.md)を通して 2026-11-29 に承認されました。その承認で CLI.md、SCHEDULER_SPEC.md、SYSTEM_TASKS.md を改訂しています。M1 と M2a は main に実装済みです。M2a は P12 M1 とともにカバレッジファイルへ[コードの計測点](../spec/ASSERTION_COVERAGE_SPEC.ja.md)を追加しました。M2b と M3 は提案中です。
 
 ## 目的
 

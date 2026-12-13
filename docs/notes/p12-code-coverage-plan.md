@@ -77,7 +77,7 @@ In the [M2 measurements](../measurements/2026-12-13/p12-m2/summary.md), the VM, 
 | M5 | FSM states and transitions | The recognition rule is approved; a matrix of the coding styles that the rule names passes, and a register outside the rule is reported as not recognized |
 | M6 | Access during a run: the system functions and the VPI access of the standard's clause on code coverage | Decided by a proposal of its own; this plan does not promise it |
 
-**Before M2 (draft).** M1 counts on tier 1 only, so until M2 a run with coverage on uses tier 1 without islands. `--tier=native` or `--enable-pass=islands` given with coverage is refused with exit code 2 and a diagnostic, as an explicit request is not ignored. Otherwise islands are off, and `--tier=auto` uses the VM, as it does when no compiler is available. M1's amendment of CLI.md fixes the rule, and M2 removes it.
+**Current behavior (M2).** `--code-coverage=line,branch --coverage=counts.json` works with the VM, native execution and `--tier-check`. The ordinary island and fallback rules apply. Compare counts with the same island setting because the schedule can change which branches run during settlement. [CLI 2.10](../spec/CLI.md#210-line-and-branch-coverage-p12-m1-and-m2-p10-m2a) · [Verification](../measurements/2026-12-13/p12-m2/summary.md)
 
 Lines and branches come first: they give the most for the least work. Toggles come next, and expressions and FSMs last. This is the order that kirimasim-regress asks for.
 

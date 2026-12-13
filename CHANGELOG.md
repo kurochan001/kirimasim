@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `--code-coverage=line,branch --coverage=counts.json` records line and branch hits by instance. The VM, generated code and fused regions agree for a given island setting ([P12 M2 checks](docs/measurements/2026-12-13/p12-m2/summary.md)).
 - `kirimasim inspect` (P8 M1) shows the elaborated hierarchy, ports, connections and parameters in text or JSON without running simulation.
 - `--collect=pressure|every-safe-point` (CLI.md 2.2, RUNTIME_ABI 6, P7 W2): when the VM collects the heap at the scheduler's safe points. `pressure`, the default, collects when the heap or the strings have grown to twice what survived the last collection; `every-safe-point` keeps the behaviour before, for tests and for finding a missing root.
 - `tools/uvm_workload_timing.py` with `bench/uvm/spi_avip.json` (P7 W1): times a UVM workload by stage, checks each run's outcome before counting its time, and with `--compare` times two builds alternately in one series.
@@ -21,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Native execution can now use generated code for eligible members of a feedback loop while the VM runs the rest. The scheduler retains the original order and iteration limits ([P15 measurements](docs/BENCHMARKS.md#p15-coremark-2026-12-13)).
+- Native execution can fuse independent regions, group consecutive nonblocking assignments and evaluate a closed chain of clocked and combinational copies in a single call. `--tier-check` identifies the first mismatching clock record.
 - Native code can read indexed packed slices wider than 64 bits with a scalar index. Bounds diagnostics still use the VM.
 - Format-1 SIR files (P7 W5) now allow 256 MiB of text and 256 MiB of list storage, up from 64 and 128 MiB respectively. When `--dump-sir=1` refuses a design for exceeding a limit, it reports the actual size and the limit. The per-body limits on temps and blocks are unchanged ([implementation](docs/notes/p7-w5-saved-sir-limit-proposal.md#implementation)).
 - Lowering: propagating what subroutines write and read through their calls numbers the ranges taking part, so a range that a caller already holds is skipped at the cost of one mark instead of a coverage test (P7 W4). The SIR is the same: 69,333 comparisons of both dump formats over ctest found no difference. On `spi_avip`, from source on a cloud host, the tests took 11 to 19% less time, with peak RSS 6 to 8 MiB higher ([note](docs/notes/p7-w4-write-propagation-proposal.md#implementation)).

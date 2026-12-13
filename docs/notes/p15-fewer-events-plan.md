@@ -25,7 +25,7 @@ The [ladder](p4-onward-review-2026-11-29.md#ladder) approved on 2026-11-29 alrea
 
 ## Milestones
 
-**M0 progress.** The [measurements](p15-m0-measurements.md) leave 26.73% of the dynamic host instructions in generated module bodies on Ibex and 19.25% on CVA6 unclassified. These instructions correspond to lines with mixed operations or lack a source line. The percentages refer to instruction counts. The final split and the review of the M1 and M2 proposals are still open.
+**M0 progress.** The [measurements](p15-m0-measurements.md) leave 26.73% of the dynamic host instructions in generated module bodies on Ibex and 19.25% on CVA6 unclassified. These instructions correspond to lines with mixed operations or lack a source line. The percentages refer to instruction counts. The final split remains open. The first M1 and M2 amendments have been approved.
 
 | Milestone | Content | Exit criteria |
 | --- | --- | --- |
@@ -34,6 +34,16 @@ The [ladder](p4-onward-review-2026-11-29.md#ladder) approved on 2026-11-29 alrea
 | M2 | One kernel entry per clock edge. Where binding proves that nothing outside a clock domain's region can run or observe in between, one generated call evaluates the domain's clocked members, commits their NBAs in issue order, and settles the combinational fan-out in level order (C1 of the review, widened to whole domains). The census found that on Ibex a process outside the region (the clock gate) wakes in every edge slot, so the domain has to take in such processes or the gain is zero | Rung R2 on Ibex; the share of edge slots and of evaluations that take the single entry, with the reasons where they do not |
 | M3 | Compact bodies. Width-matched scalar locals (F4), one-plane storage for `--state=2` (F5), local intermediates (F6), optimization across the members of a region, and storage shared by unobserved pure copies (C3) | Rung R3 on Ibex; four-state time reported beside two-state |
 | M4 | Whole active ranges. Evaluate a range without a dirty test per member where density makes it pay (C2), with the counter definition a person chooses | Rung R4 on Ibex, or a recorded reason why the remaining factor is outside the event path |
+
+<a id="implementation"></a>
+
+## Implementation on main (2026-12-13)
+
+**M1.** The [generator](../spec/CODEGEN_SPEC.md#member-level-fallback-in-a-static-island-p15-m1) can select a body independently even when another member of the same feedback loop stays on the VM. The scheduler still checks every iteration. Mixed islands stay unfused. Native execution also supports multiple independent regions, eligible fixed-sensitivity `always @*` chains and consecutive zero-delay NBA issues across clocked members.
+
+**M2.** A [single generated call](../spec/SCHEDULER_SPEC.md#one-generated-entry-for-a-closed-clock-domain-p15-m2) can handle 2–64 clocked copies on the same rising edge and a chain of combinational copies from one NBA target. The limit is 65 members in total and 64 bits per value. If the runtime cannot establish the order of effects or rule out interference, it keeps the event path.
+
+In the [CoreMark checks](../BENCHMARKS.md#p15-coremark-2026-12-13), the M1 change raised the generated share on two-state CVA6 to 91.56%. Ibex already ran every island member in generated code. Neither design took the M2 single entry. The Ibex R1 and 1.40% targets remain open. P7 can close before Ibex reaches 1.40%.
 
 ### M2 example with two flip-flops
 
@@ -79,15 +89,15 @@ preserves that order and the subsequent evaluation of `y = q`.
 
 - How time per instruction changes as instructions are removed: at the P4 entry pair the ratio by time was 0.80 of the ratio by instruction count ([review 1.1](p4-onward-review-2026-11-29.md#speed)).
 - How often M2's proof holds on designs other than Ibex and CVA6.
-- How much of M1's gain on CVA6 the narrower fallback brings; the review's factor of the order of 2.4 is an inference, not a measurement.
+- The effect of the full M1 rollout on CVA6. The December 13 comparison isolates the change to feedback loops. The earlier 2.4× estimate remains unverified.
 - Whether the census results change on the P4 exit build: they were measured at `5e41c1d1`.
 
 ## Approvals this plan needs
 
 1. The plan was approved on 2026-12-12 and is listed in the README. The maintainer chose the order on 2026-12-02.
 2. Publication of the M0 measurements was approved on 2026-12-12.
-3. For M1, an amendment of CODEGEN_SPEC: more than one fused region, clocked members and ordinary CombAt processes in regions, and a fallback narrower than the whole island.
-4. For M2, an amendment of SCHEDULER_SPEC: one kernel entry per clock edge for a proven domain.
+3. The M1 changes to [CODEGEN_SPEC](../spec/CODEGEN_SPEC.md) were approved and applied.
+4. The M2 changes to [SCHEDULER_SPEC](../spec/SCHEDULER_SPEC.md) and the optional clock evaluator in [RUNTIME_ABI](../spec/RUNTIME_ABI.md) were approved and applied.
 5. For M3, the separate decisions on F5 and F6, and an amendment of CODEGEN_SPEC's rule that no slot is removed or merged (C3).
 6. For M4, the definition of the logical counters inside a range (PERFORMANCE 3, C2).
 7. R1–R4 remain tracking metrics under the decision of 2026-11-29.

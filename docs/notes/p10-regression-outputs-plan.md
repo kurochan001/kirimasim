@@ -2,7 +2,7 @@
 
 [日本語](p10-regression-outputs-plan.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-11-29. Base `6cf05546`. Status: M1 was approved on 2026-11-29 through its [proposal](p10-m1-proposal.md), which amended CLI.md, SCHEDULER_SPEC.md and SYSTEM_TASKS.md; M2 (split into M2a and M2b on 2026-11-30) and M3 are proposed, not yet approved. M1 is implemented on main.
+Date: 2026-11-29. Base `6cf05546`. Status: M1 was approved on 2026-11-29 through its [proposal](p10-m1-proposal.md), which amended CLI.md, SCHEDULER_SPEC.md and SYSTEM_TASKS.md. M1 and M2a are implemented on main. M2a adds [code points](../spec/ASSERTION_COVERAGE_SPEC.md) to the coverage file with P12 M1. M2b and M3 remain proposals.
 
 ## Purpose
 

@@ -2,10 +2,10 @@
 
 [日本語](HANDOFF.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-**Status on 2026-12-13.** The dated notes and original November 29 task list below give the background.
+**Status on 2026-12-14.** The dated notes and original November 29 task list below give the background.
 
 - **P7 is in progress.** W1–W5 are implemented. The [five SPI tests](docs/BENCHMARKS.md#p7-spi-avip) match between source and saved SIR. Before timing against another simulator, check equivalent settings, SPI transfers, scoreboard results, finish time and UVM diagnostics. The parallel study follows P15 M2 and final RTL tuning follows P15 M4. P7 can close before Ibex/CoreMark in two-state native mode reaches 1.40% of single-threaded Verilator’s speed. We will pursue that target in P15 and later phases.
-- **P15.** The maintainer approved the [plan](docs/notes/p15-fewer-events-plan.md) and publication of the [M0 measurements](docs/notes/p15-m0-measurements.md) on 2026-12-12. Finish classifying generated instructions and prepare the M1 and M2 proposals. R1–R4 remain tracking metrics.
+- **P15 is in progress.** The [M0 classification](docs/notes/p15-m0-measurements.md) remains open. M1 now runs generated and VM members in the same feedback loop. M2 handles closed copy chains. In the [December 13 runs](docs/BENCHMARKS.md#p15-coremark-2026-12-13), neither Ibex nor CVA6 used the single clock entry. Check the Ibex clock gate and event order before widening eligibility. R1–R4 remain tracking metrics.
 
 Written on 2026-11-29 at the maintainer's request, at commit `4c1f6610`, by the session that wrote the review and the three proposals named below (Claude Fable 5.2, working in a cloud workspace without the measurement inputs). It tells the Claude Code session that continues on the maintainer's machine what is approved, what to do next and where to stop. It names no private paths, machines or people.
 
@@ -141,7 +141,7 @@ Write the measurement plan below and submit it for review.
 - Decide when the first UVM blocker and pillars 1 and 2 start.
 - [P12](docs/notes/p12-code-coverage-plan.md) M1, P10 M2a and [P12 M2](docs/measurements/2026-12-13/p12-m2/summary.md) are implemented. The next P12 specification to review is M3 for toggles.
 - Approve the [P14 plan](docs/notes/p14-integrated-debug-plan.md) for schematics, tracing and an integrated debug view in VS Code (added 2026-12-01), choose its place in the order, and decide its approvals: a new repository kirimasim-vscode, elkjs under the EPL-2.0 for the extension only, `introspect` depending on `sir`, and pywellen for the Python service.
-- Review the [P15](docs/notes/p15-fewer-events-plan.md) specification changes separately as they are proposed. M1 follows P12 M2 and requires a CODEGEN_SPEC amendment.
+- Review the [P15](docs/notes/p15-fewer-events-plan.md) specification changes separately as they are proposed. The first M1 and M2 amendments are in place. Separate decisions remain for M3 storage and M4 counters.
 - Set the threshold for the [parallel execution plan](docs/notes/p6-parallel-execution-plan.md) after its M0 study. The study follows P15 M2. Implementation depends on meeting the entry criterion.
 - In the sister repositories: kirimasim-regress still lists the result file and the option that counts `$error` as proposed and not decided; kirimasim-uvm-tests lists associative arrays indexed by class handles under stage 2, while static storage makes them a need of stage 0.
 
@@ -151,4 +151,4 @@ Work on one side milestone at a time. Within P8–P11 the order remains P10 M1, 
 
 The [P13 plan](docs/notes/p13-waveform-viewer-plan.md) for working with the Surfer waveform viewer was approved by the maintainer on 2026-11-30, with its order: M1 right after P8 M1, M2 after P8 M3, M3 after P9 M5, M4 after M3, one side milestone at a time. Each milestone starts with its own proposal. pywellen 0.25.7 is approved for a check tool under `tools/` only, and Surfer's source may be read, but no code of it is copied into kirimasim. The [P14 plan](docs/notes/p14-integrated-debug-plan.md) for schematics, tracing and an integrated debug view in VS Code (added 2026-12-01, at the maintainer's request) is proposed and not approved, and its place in the order is not chosen; its M0 needs nothing beyond main. Do not start it before the plan is approved.
 
-The [P15 plan](docs/notes/p15-fewer-events-plan.md) was approved on 2026-12-12. Its M1 and parts F4 and F6 of M3 follow P12 M2. The [parallel execution plan](docs/notes/p6-parallel-execution-plan.md), approved on 2026-12-07, belongs to P7. Its M0 study follows the measurement of R2 in P15 M2.
+The [P15 plan](docs/notes/p15-fewer-events-plan.md) was approved on 2026-12-12. P12 M2 is implemented. M3 still depends on the M0 instruction breakdown. The [parallel execution plan](docs/notes/p6-parallel-execution-plan.md), approved on 2026-12-07, belongs to P7. Its M0 study follows the measurement of R2 in P15 M2.

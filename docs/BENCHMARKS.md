@@ -6,6 +6,36 @@ Elapsed time measures speed under the recorded conditions, while
 [PerfCount](GLOSSARY.md#perfcount) measures operation counts without establishing
 elapsed-time performance.
 
+<a id="p15-coremark-2026-12-13"></a>
+
+## CoreMark on CVA6 and Ibex (P15 M1, 2026-12-13)
+
+We compared [`ea3dbd31`](https://github.com/kurochan001/kirimasim/commit/ea3dbd31191f10150ce5fbf489e30a0285202a37) with [`1dfb0c6b`](https://github.com/kurochan001/kirimasim/commit/1dfb0c6b5a5a2770ce7e9e13bb94db97ed7f9bc9) on the same saved SIR and firmware. The change lets native execution call eligible members of a feedback loop even when a peer needs the VM. The scheduler still decides when each member runs. [Implementation](notes/p15-fewer-events-plan.md#implementation) · [Samples, flags and hashes](measurements/2026-12-13/p15-m1-feedback/results.json)
+
+**CVA6 synthesis view.** Two-state native time fell **30.29%** across the medians and was lower in all five pairs. Speed relative to single-threaded Verilator rose from 0.2642% to **0.3790%**, above the 0.30% tracking target. The ratio using time differences was 0.3722%. In separate diagnostic runs, generated code handled 419,620,197 of 820,266,328 island evaluations before the change and 751,069,065 afterwards (51.16% to 91.56%). The total stayed constant.
+
+**Ibex.** Every island member already ran as generated code. Two-state native time fell in three of five pairs. The ranges overlapped and the instruction count stayed near 485,300 per cycle after subtracting startup, above R1 at about 365,000. Two-state speed reached **1.0655%** of Verilator speed (0.9018% using differences). Four-state native ran at 0.982× two-state native speed and 5.07× Icarus speed.
+
+### Timing and checks
+
+Apple M5 Max, 18 cores, 128 GiB, macOS 27.2.1 arm64, Apple Clang 21, release builds. We warmed a separate cache for each native configuration, then ran one process at a time in five blocks, varying the order. All ten blocks qualified. Peak one-minute load was 5.00 on CVA6 and 4.27 on Ibex, below the limit of 9.0. No local CI overlapped. All full runs matched the five CRCs and finished at cycle 1,051,805 on CVA6 or 433,198 on Ibex.
+
+T(N) and T(1) are median elapsed seconds for the full run and one cycle. We subtract the medians before rounding. The last column divides the difference in median host instructions by the number of completed cycles minus one.
+
+| Design | States | Engine or native commit | T(N) | T(1) | Difference | Host instructions/cycle |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| CVA6 | 2 | `ea3dbd31` | 327.692504 | 0.373268 | 327.319236 | 5,744,632 |
+| CVA6 | 2 | `1dfb0c6b` | 228.426141 | 0.383810 | 228.042331 | 3,521,267 |
+| CVA6 | 2 | Verilator 5.054 | 0.865730 | 0.017011 | 0.848718 | 21,617 |
+| Ibex | 2 | `ea3dbd31` | 9.891403 | 0.054126 | 9.837277 | 485,297 |
+| Ibex | 2 | `1dfb0c6b` | 9.603299 | 0.053156 | 9.550142 | 485,291 |
+| Ibex | 2 | Verilator 5.054 | 0.102322 | 0.016202 | 0.086119 | 5,737 |
+| Ibex | 4 | `ea3dbd31` | 10.011566 | 0.063956 | 9.947610 | 491,385 |
+| Ibex | 4 | `1dfb0c6b` | 9.775714 | 0.063270 | 9.712444 | 491,359 |
+| Ibex | 4 | Icarus 14.0 devel | 49.519956 | 0.025699 | 49.494257 | 2,634,630 |
+
+**Separate correctness checks.** All 16 CoreMark runs with line and branch coverage matched the VM output, per-process visits and coverage files across both designs, state modes, run lengths and native modes (`--tier=native` and `--tier-check`). Neither design used the M2 single clock entry. At `+n=200`, 11 of the 25 fixed designs made no generated call in each state mode. The 188 fixed-design coverage runs and 20 SPI runs also matched their respective references. CVA6 four-state speed was not measured here. The December 12 Xezim comparison below used a different build.
+
 <a id="p7-ibex-2026-12-12"></a>
 
 ## Ibex / CoreMark and the 25 fixed workloads (2026-12-12)
