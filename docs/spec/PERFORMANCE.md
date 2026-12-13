@@ -185,3 +185,11 @@ and PerfCount.
 - Fixing the formal P7 pass ratios in 2 (decided after P5 and P6 measurements across Ibex, CVA6 and UVM workloads).
 - The definition of the "simulation tags" of sv-tests (put forward as an amendment to TEST_SUITE.md before M6).
 - Reviewing the reporting conditions of 5.1 (after seeing the width of the swings during P1).
+
+### P12 coverage measurements
+
+For the same tier, inputs, options and seed, record wall time, peak RSS,
+number of points and output bytes with and without code coverage. Keep
+functional coverage identical. Verify design output before reporting
+timing. Use section 5 for timed series. At M2 include Ibex/CoreMark and
+the CVA6 synthesis view. A human decides any budget separately.

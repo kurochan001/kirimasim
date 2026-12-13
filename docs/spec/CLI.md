@@ -366,6 +366,27 @@ The text or JSON result goes to standard output and diagnostics go to
 standard error. [INTROSPECTION_SPEC](INTROSPECTION_SPEC.md) defines
 the result. Saved databases and `-o` belong to M1b.
 
+### 2.10 Line and branch coverage (P12 M1, P10 M2a)
+
+`--code-coverage=line|branch|line,branch` selects code points. The two
+kinds may be given in either order. Reject empty, repeated or unknown
+kinds and a second list. Each `--coverage-scope=<instance>` includes that
+instance and its descendants by the hierarchy of `inspect` (2.9). Take
+the union, or all roots when omitted. A missing instance, an empty path
+or a scope without code coverage is an input error. Scope selection
+affects only code points. These options do not change what `--coverage`
+alone records.
+
+For simulation require `--coverage=<file>`. For `--dump-sir=1` from
+source, accept the selection without a file and save the instrumentation.
+The selection on `--load-sir` must match the saved kinds and normalized
+scope roots, including the absence of instrumentation. M1 uses the VM
+without islands. With code coverage reject `--tier=native`,
+`--tier-check`, explicit `--enable-pass=islands`, other dump formats and
+non-simulation subcommands with exit code 2. Input errors precede
+simulation. Use the same output destination, result reporting, end
+conditions and write errors as for functional coverage.
+
 ## 3. Where output goes
 
 - **Standard output:** only what the design prints (`$display`, `$write`, `$strobe`, `$monitor` and so on). The test suite compares standard output only (TEST_SUITE.md). The exceptions are the SIR of `--dump-sir` and the JSON of `--stats=json` (written last).

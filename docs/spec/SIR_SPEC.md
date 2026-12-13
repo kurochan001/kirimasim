@@ -1206,3 +1206,35 @@ Function exports use the same scalar and packed argument codes and lowercase dir
 A task export starts its signature with `T`. Its SV body has task kind and a void result. The synchronous form requires a body whose verified wait flag is clear. A function export cannot use `T`. Argument direction and type codes have the same meaning as in a function export.
 
 A named constraint block may carry an optional `orders` list of pairs of random-variable rows. A block's items and ordering pairs share its mode bit and inheritance rules. Inline and variable sets store their pairs on the set. In previously saved format-1 designs, class set-level pairs did not record a declaring block. Those pairs retain their original set-wide meaning. Verification rejects circular pairs within a block or a set and rejects an ordering endpoint that does not name a random variable.
+
+### Line and branch instrumentation in format 1 (P12 M1)
+
+Append three optional Design fields after `assertionSites`. `codeKinds` is
+the list of selected strings in `line`, `branch` order. `codeScopes` lists
+the selected roots in instance preorder with duplicates and descendants
+of selected ancestors removed. Omission of a scope option selects every
+root. `codePoints` is an ordered list of `CodePoint` records, tag
+`codePoint`, with fields `kind` (string), `instance` (path string), `loc`
+(SourceLoc), `ordinal` (uint32), `arm` (string) and `reason` (string).
+Use the definitions in ASSERTION_COVERAGE_SPEC, “Code points in the
+coverage file”. An empty reason means measured. With code coverage off,
+all three lists are empty and omitted and no probes are emitted. The
+canonical bytes of every prior design remain unchanged.
+
+Append `CodeHit` (`code.hit`, None, Next, Custom, Other, Local). Its one
+operand is a known unsigned two-state 32-bit constant indexing the point
+table from zero. Increment that counter at the original execution point.
+For a conditional expression the three-operand form takes the true and
+false point indices followed by the existing one-bit integral condition.
+Count the selected arm or both on unknown. Never re-evaluate an
+expression. The instruction has no result, consumes no simulated time
+and yields no event. A probe on entry must precede a suspension and
+must not repeat on resumption. Store counts in the Context, never in SIR.
+
+Verify the selection, source references, point kinds, names, arms,
+reasons and uniqueness of the identities. Reject probes without a
+selected kind, out-of-range indices, unmeasured targets, malformed
+constants or a predicate of the wrong type. A pair must name distinct
+true and false branches of the same expression in the same instance.
+Keep probes as observable effects through lowering and optimization.
+Update the format-1 contract inventory with the implementation.

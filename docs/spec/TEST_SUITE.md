@@ -453,3 +453,14 @@ Each `.sv` is one CTest test (`suite/<category>/<name>`). `tools/run_suite_test.
 - When to split the test suite into a separate repository.
 - How to provide Verilator's development version in CI (decided before the P5 passing condition "as many as Verilator or more").
 - The format of expected values for waveform summaries and sequences of observed events (added in P1; once added, they fall under the rules protecting expected values).
+
+### P12 M1 coverage matrix
+
+Generate statement and decision tests across containers, instance arrays,
+parameter overrides, both state modes and sequence endings (normal return,
+wait and resume, disable, break and finish). Derive counts from fixed
+stimulus. Include zero counts, multiple statements per line, macros,
+includes, implicit alternatives, unknown conditions and interrupted runs.
+Check source and saved designs, overlap of selected roots, disabled-mode
+byte and PerfCount identity, input rejection and compatible and incompatible
+merges. Mutants remove, duplicate, misdirect or move a hit past a wait.

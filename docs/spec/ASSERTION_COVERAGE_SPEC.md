@@ -191,3 +191,49 @@ Options that only shape reports appear when they differ from their defaults (app
 A row of `directives` (approved 2026-12-05) has `kind` (`cover-property` or `cover-sequence`), `name` (the hierarchical name of the statement: its label, or for a statement without one the name that `--dump-sir` gives its process), `source` (source table index, line and column of the statement) and `attempts`; a `cover-property` row adds `successes` and `vacuous`, and a `cover-sequence` row adds `matches` ("Results of P5.5"). Counts are JSON integers in the unsigned 64-bit range. Rows are ordered by name, then source. With no cover statement the array is empty.
 
 Merge the union of constructed instances. Each input supplies the full catalog for each instance present in it. An absent instance contributes zero. Reject duplicate JSON members, repeated identities, incomplete catalogs, incompatible metadata and addition beyond the unsigned 64-bit range. Recompute each instance percentage from the summed bin counts and the stored thresholds and weights. The catalog belongs to each instance, as instances of one declaration may differ in options and, with arguments, in bins; the optional fields above are part of it. A file with no constructed instances has empty `instances`, `points` and `unmeasured` arrays. Merging takes the union of the rows of `directives`, matched by kind, name and source, and adds their counts; a row absent from a file contributes zero. It rejects a row repeated in one file. Write the destination atomically after validating all inputs.
+
+### Code points in the coverage file (P12 M1, P10 M2a)
+
+With CLI 2.10 enabled, keep the functional fields and add `code` to
+`kirimasim.coverage/1`. It has `definitions` equal to `code-1`, the
+selected `kinds` and `scopes` arrays in SIR order, and arrays `points`
+and `unmeasured`. Use the existing design digest, including the
+instrumentation. Report the counts held by this Context at the same
+end point as the functional data, including partial runs. A count is
+an unsigned 64-bit JSON integer saturating at its maximum.
+
+Each measured row has `kind`, the `instance` path of INTROSPECTION_SPEC 1,
+`source` as [source-table index, line, column], `ordinal`, `arm` and
+`count`, including zero. The first four fields identify a point. Assign
+ordinals from zero in elaborated source order per kind, instance and
+position. Use the macro invocation position for expansions and the
+included file for included text. Repeated expansions get distinct
+ordinals. List unmeasured rows in the same form with `reason` in place
+of `count`. A non-instance body uses the empty instance path and
+`no-instance`. Skip inactive generate branches and unselected scopes.
+
+- `line` counts entry to an executable procedural statement, including
+  a call, jump, wait or timing control. Each statement on a line has its
+  own point. Count a suspended statement once on entry, a loop statement
+  once on entry and its body on each execution. Exclude empty statements,
+  grouping blocks and compiler-generated actions. Set `arm` to the empty
+  string. Report continuous assignments and declaration initializers as
+  `continuous` and `initializer` in `unmeasured`.
+- `branch` counts the chosen `true` or `false` arm of each procedural
+  `if`, including an implicit else. Use the language decision, so an
+  unknown truth value takes the false arm. For `case`, `casez`, `casex`
+  and `case inside`, count one selected item (zero-based decimal item
+  index as a string, excluding the default) or `default`, even when
+  implicit. A list of labels shares one item. Additional matching checks
+  for `unique` and `priority` do not count. For a run-time `?:` count
+  the chosen arm or both arms when the language merges both results.
+  Record loop decisions as unmeasured with reason `loop`. Report folded
+  decisions with no run-time site as `constant-folded`.
+
+Make the points before lowering optimizations. Apply these rules equally
+in processes, subroutines, fork branches, interfaces and generate scopes.
+For merging, require compatible functional files and identical code
+versions, selection, ordered point metadata and unmeasured rows. Add
+matching counts with saturation. Reject a missing code section on only
+one side. Merging belongs to the consumer. Goals and user exclusions
+stay outside the simulator.
