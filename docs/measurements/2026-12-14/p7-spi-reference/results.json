@@ -1,0 +1,828 @@
+{
+  "date": "2026-12-14",
+  "purpose": "SPI reference qualification only",
+  "host": "Apple M5 Max, macOS 27.2.1 arm64",
+  "inputs": {
+    "spi_avip": "04d4c3ad7f890de7caa2807a62f9a3671af12775",
+    "uvm-core": "78c06547a2a0a29b3dc9dcafae62b75b2ff61544"
+  },
+  "seed": 0,
+  "scope": "SpiHdlTop.spiInterface",
+  "time_unit": "ps",
+  "engines": {
+    "xezim": {
+      "commit": "22a8ad2f6ca8a3b83fd0f1bd8e95ef6363cade7b",
+      "version": "0.11.7",
+      "compiler": "Rust 1.100.1",
+      "build": "release",
+      "binary_sha256": "1482f6fcd20db13fa4095e336179ee623f393581984bab2aa97c3e4ce2e726c0",
+      "flags": [
+        "--simulate",
+        "-s",
+        "SpiHdlTop",
+        "-s",
+        "SpiHvlTop",
+        "--module-timescale",
+        "1ns/1ps",
+        "--no-cache",
+        "--error-exit",
+        "+seed=0",
+        "+incdir+<uvm-core>/src",
+        "-DUVM_NO_DPI",
+        "<uvm-core>/src/uvm_pkg.sv",
+        "-f",
+        "../SpiCompile.f",
+        "+UVM_TESTNAME=<test>",
+        "--wave"
+      ]
+    },
+    "kirimasim": {
+      "commit": "ad1930a9d2a7a193f0e7bec2862143ec6f8a5699",
+      "version": "0.6.1",
+      "compiler": "Apple Clang 21.0.0",
+      "build": "release",
+      "binary_sha256": "c75649f4c756a7eedc1a0c723940d91221946f4e976344b9570c9b0d6a5a3ed7",
+      "flags": [
+        "--tier=vm",
+        "--state=4",
+        "--seed=0",
+        "--compat=vcs",
+        "--timescale=1ns/1ps",
+        "--stats=json",
+        "+incdir+<uvm-core>/src",
+        "-DUVM_NO_DPI",
+        "<uvm-core>/src/uvm_pkg.sv",
+        "-f",
+        "../SpiCompile.f",
+        "+UVM_TESTNAME=<test>",
+        "--coverage=coverage.json"
+      ]
+    }
+  },
+  "tests": [
+    {
+      "test": "SpiBaseTest",
+      "manifest_test": true,
+      "matched_scoreboard_messages": true,
+      "engines": {
+        "xezim": {
+          "exit": 0,
+          "finish_ps": 100000,
+          "uvm_error": 1,
+          "uvm_fatal": 0,
+          "signals": {
+            "areset": {
+              "samples": 3,
+              "values": [
+                "0",
+                "1"
+              ],
+              "sha256": "7e3fa2e8206037ca3e314bd83c45c6e714bf67e9bc1e498d67be56a052b47e06"
+            },
+            "cs": {
+              "samples": 2,
+              "values": [
+                "1",
+                "x"
+              ],
+              "sha256": "fe883cabf65484f66e7235f3edb2925ee00157acab3a305fc42f4f939f8a7bcb"
+            },
+            "miso0": {
+              "samples": 1,
+              "values": [
+                "x"
+              ],
+              "sha256": "9ff3e7ad6de2761e983cecc310fc8e4dc0b71e430065f0d30d18998e014925bb"
+            },
+            "mosi0": {
+              "samples": 1,
+              "values": [
+                "x"
+              ],
+              "sha256": "9ff3e7ad6de2761e983cecc310fc8e4dc0b71e430065f0d30d18998e014925bb"
+            },
+            "pclk": {
+              "samples": 11,
+              "values": [
+                "0",
+                "1"
+              ],
+              "sha256": "1d3072d4ed524c801e1951577d52ffbdd0b2b9711e34707a319de2e49ea91189"
+            },
+            "sclk": {
+              "samples": 2,
+              "values": [
+                "0",
+                "x"
+              ],
+              "sha256": "7fbb94c8d102e5d287a98f09178bb59e9b22a5b7aead6f3c8b6dfcf15888f0a4"
+            }
+          }
+        },
+        "kirimasim": {
+          "exit": 0,
+          "finish_ps": 100000,
+          "uvm_error": 1,
+          "uvm_fatal": 0,
+          "signals": {
+            "areset": {
+              "samples": 3,
+              "values": [
+                "0",
+                "1"
+              ],
+              "sha256": "7e3fa2e8206037ca3e314bd83c45c6e714bf67e9bc1e498d67be56a052b47e06"
+            },
+            "cs": {
+              "samples": 2,
+              "values": [
+                "1",
+                "x"
+              ],
+              "sha256": "fe883cabf65484f66e7235f3edb2925ee00157acab3a305fc42f4f939f8a7bcb"
+            },
+            "miso0": {
+              "samples": 1,
+              "values": [
+                "x"
+              ],
+              "sha256": "9ff3e7ad6de2761e983cecc310fc8e4dc0b71e430065f0d30d18998e014925bb"
+            },
+            "mosi0": {
+              "samples": 1,
+              "values": [
+                "x"
+              ],
+              "sha256": "9ff3e7ad6de2761e983cecc310fc8e4dc0b71e430065f0d30d18998e014925bb"
+            },
+            "pclk": {
+              "samples": 11,
+              "values": [
+                "0",
+                "1"
+              ],
+              "sha256": "1d3072d4ed524c801e1951577d52ffbdd0b2b9711e34707a319de2e49ea91189"
+            },
+            "sclk": {
+              "samples": 2,
+              "values": [
+                "0",
+                "x"
+              ],
+              "sha256": "7fbb94c8d102e5d287a98f09178bb59e9b22a5b7aead6f3c8b6dfcf15888f0a4"
+            }
+          }
+        }
+      },
+      "differences": []
+    },
+    {
+      "test": "SpiSimpleFd16BitsTest",
+      "manifest_test": true,
+      "matched_scoreboard_messages": true,
+      "engines": {
+        "xezim": {
+          "exit": 0,
+          "finish_ps": 3810000,
+          "uvm_error": 0,
+          "uvm_fatal": 0,
+          "signals": {
+            "areset": {
+              "samples": 3,
+              "values": [
+                "0",
+                "1"
+              ],
+              "sha256": "7e3fa2e8206037ca3e314bd83c45c6e714bf67e9bc1e498d67be56a052b47e06"
+            },
+            "cs": {
+              "samples": 12,
+              "values": [
+                "0",
+                "1",
+                "x"
+              ],
+              "sha256": "7e6da458f7c552c97e5a56a65cb3a09519614cd1ccb4c989258ee416623d4d29"
+            },
+            "miso0": {
+              "samples": 2,
+              "values": [
+                "0",
+                "x"
+              ],
+              "sha256": "eeb5d9b828c27ebf80d3a5f16e7d90b5ad9e29c4fd803bdc561daf5d4a92785f"
+            },
+            "mosi0": {
+              "samples": 2,
+              "values": [
+                "0",
+                "x"
+              ],
+              "sha256": "5a6c4929ed814cb1b3f35d883e1a8d5e19c7cb0382816a130c6d813dbf29fdd8"
+            },
+            "pclk": {
+              "samples": 382,
+              "values": [
+                "0",
+                "1"
+              ],
+              "sha256": "b5daa0f3051e15dc4c11fb094930851d3def4da116d319424b903d9a9642f638"
+            },
+            "sclk": {
+              "samples": 162,
+              "values": [
+                "0",
+                "1",
+                "x"
+              ],
+              "sha256": "68f6b467a30385c9880250d898df26c6007a16307df932ca3b06cf36eed8c044"
+            }
+          }
+        },
+        "kirimasim": {
+          "exit": 0,
+          "finish_ps": 3810000,
+          "uvm_error": 0,
+          "uvm_fatal": 0,
+          "signals": {
+            "areset": {
+              "samples": 3,
+              "values": [
+                "0",
+                "1"
+              ],
+              "sha256": "7e3fa2e8206037ca3e314bd83c45c6e714bf67e9bc1e498d67be56a052b47e06"
+            },
+            "cs": {
+              "samples": 12,
+              "values": [
+                "0",
+                "1",
+                "x"
+              ],
+              "sha256": "7e6da458f7c552c97e5a56a65cb3a09519614cd1ccb4c989258ee416623d4d29"
+            },
+            "miso0": {
+              "samples": 30,
+              "values": [
+                "0",
+                "1",
+                "x"
+              ],
+              "sha256": "192de1efd84f6be1c399849da0eb786f56bf0d5f92d520cc4c2e52c539071a96"
+            },
+            "mosi0": {
+              "samples": 46,
+              "values": [
+                "0",
+                "1",
+                "x"
+              ],
+              "sha256": "9f1e3412987d090646764e73d42ba0adc9dc5092a6ab28936421e3af7060e6b9"
+            },
+            "pclk": {
+              "samples": 382,
+              "values": [
+                "0",
+                "1"
+              ],
+              "sha256": "b5daa0f3051e15dc4c11fb094930851d3def4da116d319424b903d9a9642f638"
+            },
+            "sclk": {
+              "samples": 162,
+              "values": [
+                "0",
+                "1",
+                "x"
+              ],
+              "sha256": "68f6b467a30385c9880250d898df26c6007a16307df932ca3b06cf36eed8c044"
+            }
+          }
+        }
+      },
+      "differences": [
+        "miso0",
+        "mosi0"
+      ]
+    },
+    {
+      "test": "SpiSimpleFd32BitsTest",
+      "manifest_test": true,
+      "matched_scoreboard_messages": true,
+      "engines": {
+        "xezim": {
+          "exit": 0,
+          "finish_ps": 7010000,
+          "uvm_error": 0,
+          "uvm_fatal": 0,
+          "signals": {
+            "areset": {
+              "samples": 3,
+              "values": [
+                "0",
+                "1"
+              ],
+              "sha256": "7e3fa2e8206037ca3e314bd83c45c6e714bf67e9bc1e498d67be56a052b47e06"
+            },
+            "cs": {
+              "samples": 12,
+              "values": [
+                "0",
+                "1",
+                "x"
+              ],
+              "sha256": "edfcbc00907197c5eb9a74affb525b2cd95eae238b005c39730e8a077c2e63d2"
+            },
+            "miso0": {
+              "samples": 2,
+              "values": [
+                "0",
+                "x"
+              ],
+              "sha256": "eeb5d9b828c27ebf80d3a5f16e7d90b5ad9e29c4fd803bdc561daf5d4a92785f"
+            },
+            "mosi0": {
+              "samples": 2,
+              "values": [
+                "0",
+                "x"
+              ],
+              "sha256": "5a6c4929ed814cb1b3f35d883e1a8d5e19c7cb0382816a130c6d813dbf29fdd8"
+            },
+            "pclk": {
+              "samples": 702,
+              "values": [
+                "0",
+                "1"
+              ],
+              "sha256": "7e7474f54525064dcf60af21a3e0b0b2c0fcb3ddc0610c9dee8e0d8e70c87981"
+            },
+            "sclk": {
+              "samples": 322,
+              "values": [
+                "0",
+                "1",
+                "x"
+              ],
+              "sha256": "31cb101ca94808474a8c6cf9b423e9db67fe0eed1614c99c63af155d3c12f298"
+            }
+          }
+        },
+        "kirimasim": {
+          "exit": 0,
+          "finish_ps": 7010000,
+          "uvm_error": 0,
+          "uvm_fatal": 0,
+          "signals": {
+            "areset": {
+              "samples": 3,
+              "values": [
+                "0",
+                "1"
+              ],
+              "sha256": "7e3fa2e8206037ca3e314bd83c45c6e714bf67e9bc1e498d67be56a052b47e06"
+            },
+            "cs": {
+              "samples": 12,
+              "values": [
+                "0",
+                "1",
+                "x"
+              ],
+              "sha256": "edfcbc00907197c5eb9a74affb525b2cd95eae238b005c39730e8a077c2e63d2"
+            },
+            "miso0": {
+              "samples": 63,
+              "values": [
+                "0",
+                "1",
+                "x"
+              ],
+              "sha256": "f99c98699be453545e000af3d0454a9684fec7fca5862eaddd18d16cc46f9533"
+            },
+            "mosi0": {
+              "samples": 88,
+              "values": [
+                "0",
+                "1",
+                "x"
+              ],
+              "sha256": "39a10a7561f4c9e0501e5d95b2d017565fcab20de6d1ce85a14a90d94fdf3b3c"
+            },
+            "pclk": {
+              "samples": 702,
+              "values": [
+                "0",
+                "1"
+              ],
+              "sha256": "7e7474f54525064dcf60af21a3e0b0b2c0fcb3ddc0610c9dee8e0d8e70c87981"
+            },
+            "sclk": {
+              "samples": 322,
+              "values": [
+                "0",
+                "1",
+                "x"
+              ],
+              "sha256": "31cb101ca94808474a8c6cf9b423e9db67fe0eed1614c99c63af155d3c12f298"
+            }
+          }
+        }
+      },
+      "differences": [
+        "miso0",
+        "mosi0"
+      ]
+    },
+    {
+      "test": "SpiSimpleFd64BitsTest",
+      "manifest_test": true,
+      "matched_scoreboard_messages": true,
+      "engines": {
+        "xezim": {
+          "exit": 0,
+          "finish_ps": 13410000,
+          "uvm_error": 0,
+          "uvm_fatal": 0,
+          "signals": {
+            "areset": {
+              "samples": 3,
+              "values": [
+                "0",
+                "1"
+              ],
+              "sha256": "7e3fa2e8206037ca3e314bd83c45c6e714bf67e9bc1e498d67be56a052b47e06"
+            },
+            "cs": {
+              "samples": 12,
+              "values": [
+                "0",
+                "1",
+                "x"
+              ],
+              "sha256": "776e0c5ad12c728e5573281cb17250a76d5e10e1ae67f87da6e7db863deff2a4"
+            },
+            "miso0": {
+              "samples": 2,
+              "values": [
+                "0",
+                "x"
+              ],
+              "sha256": "eeb5d9b828c27ebf80d3a5f16e7d90b5ad9e29c4fd803bdc561daf5d4a92785f"
+            },
+            "mosi0": {
+              "samples": 2,
+              "values": [
+                "0",
+                "x"
+              ],
+              "sha256": "5a6c4929ed814cb1b3f35d883e1a8d5e19c7cb0382816a130c6d813dbf29fdd8"
+            },
+            "pclk": {
+              "samples": 1342,
+              "values": [
+                "0",
+                "1"
+              ],
+              "sha256": "ba1f16a6e0e7480fd04310e50e5f119080bc7c3bff2bf23b6e794e2e04dc80b2"
+            },
+            "sclk": {
+              "samples": 642,
+              "values": [
+                "0",
+                "1",
+                "x"
+              ],
+              "sha256": "3631fcabd57b6f67df364880c998b5b1b9993ae8c04b0c3eb6d56943a7a3b960"
+            }
+          }
+        },
+        "kirimasim": {
+          "exit": 0,
+          "finish_ps": 13410000,
+          "uvm_error": 0,
+          "uvm_fatal": 0,
+          "signals": {
+            "areset": {
+              "samples": 3,
+              "values": [
+                "0",
+                "1"
+              ],
+              "sha256": "7e3fa2e8206037ca3e314bd83c45c6e714bf67e9bc1e498d67be56a052b47e06"
+            },
+            "cs": {
+              "samples": 12,
+              "values": [
+                "0",
+                "1",
+                "x"
+              ],
+              "sha256": "776e0c5ad12c728e5573281cb17250a76d5e10e1ae67f87da6e7db863deff2a4"
+            },
+            "miso0": {
+              "samples": 115,
+              "values": [
+                "0",
+                "1",
+                "x"
+              ],
+              "sha256": "c29aa96bd54fa425896d464d4c221d6f9bcae95951adf14ee03a7fa0797e81e8"
+            },
+            "mosi0": {
+              "samples": 157,
+              "values": [
+                "0",
+                "1",
+                "x"
+              ],
+              "sha256": "accfa6c21cc97a99fc87575dbb9d45d13d3208b1ad292c94f54e8df34d76bd6c"
+            },
+            "pclk": {
+              "samples": 1342,
+              "values": [
+                "0",
+                "1"
+              ],
+              "sha256": "ba1f16a6e0e7480fd04310e50e5f119080bc7c3bff2bf23b6e794e2e04dc80b2"
+            },
+            "sclk": {
+              "samples": 642,
+              "values": [
+                "0",
+                "1",
+                "x"
+              ],
+              "sha256": "3631fcabd57b6f67df364880c998b5b1b9993ae8c04b0c3eb6d56943a7a3b960"
+            }
+          }
+        }
+      },
+      "differences": [
+        "miso0",
+        "mosi0"
+      ]
+    },
+    {
+      "test": "SpiSimpleFd8BitsTest",
+      "manifest_test": true,
+      "matched_scoreboard_messages": true,
+      "engines": {
+        "xezim": {
+          "exit": 0,
+          "finish_ps": 2210000,
+          "uvm_error": 0,
+          "uvm_fatal": 0,
+          "signals": {
+            "areset": {
+              "samples": 3,
+              "values": [
+                "0",
+                "1"
+              ],
+              "sha256": "7e3fa2e8206037ca3e314bd83c45c6e714bf67e9bc1e498d67be56a052b47e06"
+            },
+            "cs": {
+              "samples": 12,
+              "values": [
+                "0",
+                "1",
+                "x"
+              ],
+              "sha256": "69e171deb572712070cfa126d5183db61a1a46125ca11fc842621745e37f9b00"
+            },
+            "miso0": {
+              "samples": 2,
+              "values": [
+                "0",
+                "x"
+              ],
+              "sha256": "eeb5d9b828c27ebf80d3a5f16e7d90b5ad9e29c4fd803bdc561daf5d4a92785f"
+            },
+            "mosi0": {
+              "samples": 2,
+              "values": [
+                "0",
+                "x"
+              ],
+              "sha256": "5a6c4929ed814cb1b3f35d883e1a8d5e19c7cb0382816a130c6d813dbf29fdd8"
+            },
+            "pclk": {
+              "samples": 222,
+              "values": [
+                "0",
+                "1"
+              ],
+              "sha256": "40ca412ca820289bfdd4818e813b2ddaff69945622103debc34a491c74537a0a"
+            },
+            "sclk": {
+              "samples": 82,
+              "values": [
+                "0",
+                "1",
+                "x"
+              ],
+              "sha256": "cd644115e557dc9f4b4f159d7ffdd50f2bfc26f83a82ca232fc8e8e5c05627a3"
+            }
+          }
+        },
+        "kirimasim": {
+          "exit": 0,
+          "finish_ps": 2210000,
+          "uvm_error": 0,
+          "uvm_fatal": 0,
+          "signals": {
+            "areset": {
+              "samples": 3,
+              "values": [
+                "0",
+                "1"
+              ],
+              "sha256": "7e3fa2e8206037ca3e314bd83c45c6e714bf67e9bc1e498d67be56a052b47e06"
+            },
+            "cs": {
+              "samples": 12,
+              "values": [
+                "0",
+                "1",
+                "x"
+              ],
+              "sha256": "69e171deb572712070cfa126d5183db61a1a46125ca11fc842621745e37f9b00"
+            },
+            "miso0": {
+              "samples": 16,
+              "values": [
+                "0",
+                "1",
+                "x"
+              ],
+              "sha256": "e70b7a66790d73aaf8a481f91968e71e397653f35c24fd50af0e2653afb74431"
+            },
+            "mosi0": {
+              "samples": 24,
+              "values": [
+                "0",
+                "1",
+                "x"
+              ],
+              "sha256": "c1407dd159a6aa6d5f618949f9ecc499fd52039c857573beb9d0a710b334dffc"
+            },
+            "pclk": {
+              "samples": 222,
+              "values": [
+                "0",
+                "1"
+              ],
+              "sha256": "40ca412ca820289bfdd4818e813b2ddaff69945622103debc34a491c74537a0a"
+            },
+            "sclk": {
+              "samples": 82,
+              "values": [
+                "0",
+                "1",
+                "x"
+              ],
+              "sha256": "cd644115e557dc9f4b4f159d7ffdd50f2bfc26f83a82ca232fc8e8e5c05627a3"
+            }
+          }
+        }
+      },
+      "differences": [
+        "miso0",
+        "mosi0"
+      ]
+    },
+    {
+      "test": "SpiSimpleFdMaximumBitsTest",
+      "manifest_test": false,
+      "matched_scoreboard_messages": false,
+      "engines": {
+        "xezim": {
+          "exit": 0,
+          "finish_ps": 75810000,
+          "uvm_error": 0,
+          "uvm_fatal": 0,
+          "signals": {
+            "areset": {
+              "samples": 3,
+              "values": [
+                "0",
+                "1"
+              ],
+              "sha256": "7e3fa2e8206037ca3e314bd83c45c6e714bf67e9bc1e498d67be56a052b47e06"
+            },
+            "cs": {
+              "samples": 12,
+              "values": [
+                "0",
+                "1",
+                "x"
+              ],
+              "sha256": "e24459f70f62139c9967257f994e29dca6f1c9e77374eca36ae4cad9822a15dd"
+            },
+            "miso0": {
+              "samples": 2,
+              "values": [
+                "0",
+                "x"
+              ],
+              "sha256": "eeb5d9b828c27ebf80d3a5f16e7d90b5ad9e29c4fd803bdc561daf5d4a92785f"
+            },
+            "mosi0": {
+              "samples": 2,
+              "values": [
+                "0",
+                "x"
+              ],
+              "sha256": "5a6c4929ed814cb1b3f35d883e1a8d5e19c7cb0382816a130c6d813dbf29fdd8"
+            },
+            "pclk": {
+              "samples": 7582,
+              "values": [
+                "0",
+                "1"
+              ],
+              "sha256": "2ac6972fc0fbf5276797f0a5bb8a7c4c33cc3a48945a1c57a09b4a558cb20aea"
+            },
+            "sclk": {
+              "samples": 3762,
+              "values": [
+                "0",
+                "1",
+                "x"
+              ],
+              "sha256": "0978a4cdc0d7300b5b329c0313f54bd8cfefcc0ab770ce27fddf593673fdc240"
+            }
+          }
+        },
+        "kirimasim": {
+          "exit": 0,
+          "finish_ps": 127650000,
+          "uvm_error": 0,
+          "uvm_fatal": 0,
+          "signals": {
+            "areset": {
+              "samples": 3,
+              "values": [
+                "0",
+                "1"
+              ],
+              "sha256": "7e3fa2e8206037ca3e314bd83c45c6e714bf67e9bc1e498d67be56a052b47e06"
+            },
+            "cs": {
+              "samples": 12,
+              "values": [
+                "0",
+                "1",
+                "x"
+              ],
+              "sha256": "ffb3cdb3595a40550f55d696a66b3b1da02bded922c1cd907f2aba3608d9009e"
+            },
+            "miso0": {
+              "samples": 728,
+              "values": [
+                "0",
+                "1",
+                "x"
+              ],
+              "sha256": "bb7497948abd6653f7f7095f5cb54bf24048d480a4e0f710007bb5245df31c9e"
+            },
+            "mosi0": {
+              "samples": 1572,
+              "values": [
+                "0",
+                "1",
+                "x"
+              ],
+              "sha256": "0349fc2d8b5ecb3395e95e674f3c8930f55372a4ed3b34378e959d21f1be7f52"
+            },
+            "pclk": {
+              "samples": 12766,
+              "values": [
+                "0",
+                "1"
+              ],
+              "sha256": "aec06a7d65dc8417d9fad1af2f70eee85310ad0375a7f6c2d36beee8c7296034"
+            },
+            "sclk": {
+              "samples": 6354,
+              "values": [
+                "0",
+                "1",
+                "x"
+              ],
+              "sha256": "73efe628e2bbb70fb1e79f0ac0ca11a7a46f1fcef7fc94337686ab97933709d4"
+            }
+          }
+        }
+      },
+      "differences": [
+        "cs",
+        "miso0",
+        "mosi0",
+        "pclk",
+        "sclk"
+      ]
+    }
+  ]
+}

@@ -161,6 +161,8 @@ In the [W5 comparison](measurements/2026-12-12/p7-w5-implemented/summary.md) on 
 
 The [per-test medians](notes/p7-w5-saved-sir-limit-proposal.md#implementation) on the new build ranged from 0.863 to 0.933 s from source and from 0.435 to 0.481 s from saved SIR. To estimate the time for a suite that runs each test once, we added the five medians. Running from source totals 4.4784 s. Saving once and running all five tests from that file totals 3.1189 s, **30.4% less**. We did not time the suite as a single run.
 
+In the [December 14 reference check](measurements/2026-12-14/p7-spi-reference/summary.md), the four SPI transfer tests finished at the same times and reported the same scoreboard results in kirimasim and Xezim. The MOSI and MISO traces differed in all four. A speed ratio for these runs would compare different transfers.
+
 ## VPI after P5.6 (2026-12-05)
 
 Apple M5 Max (18 cores), macOS arm64, Release. The fixed 25 ran from saved SIR on both tiers with and without `--vpi` of a library that registers nothing after start-up, in five samples per case and tier with the order of the two runs alternating. Each ratio is the median of the CPU-time differences between the configured count and one iteration, with the library over without it; every pair printed the same output. P5.6 asks that the fixed 25 stay within the 10% triage rule of PERFORMANCE 2 with such a library loaded.
