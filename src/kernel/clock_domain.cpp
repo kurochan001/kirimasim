@@ -6,8 +6,17 @@
 
 #include <algorithm>
 #include <array>
+#include <string>
 
 namespace kirimasim::kernel {
+namespace {
+std::string mismatch(std::uint32_t island, const Scheduler::ClockMember& member, std::uint64_t time,
+                     const char* effect) {
+    return "tier-check island=" + std::to_string(island) + " member=" + std::to_string(member.row) +
+           " time=" + std::to_string(time) + " slot=" + std::to_string(member.output.index()) +
+           " clock-domain " + effect + " disagrees with the reference";
+}
+}  // namespace
 
 void Scheduler::bindClockDomain(std::vector<ClockMember> members, std::uint32_t clocked,
                                 std::uint32_t producer, const kirima_clock_domain_v2* entry,
@@ -135,16 +144,15 @@ void Scheduler::beginClockEdge(ClockDomain& clock, const IslandBatch& pending,
     if (batch.status == KIRIMA_CLOCK_INTERRUPTED || (interruptFlag_ && *interruptFlag_))
         return reject(counts.schedulingFallbacks);
     // Validate the complete ordered trace, including the changed-only fan-out.
-    bool valid = batch.status == KIRIMA_CLOCK_COMPLETE && batch.count == expected;
-    for (std::uint32_t i = 0; valid && i < expected; ++i) {
+    for (std::uint32_t i = 0; i < std::max(expected, batch.count); ++i) {
         const auto& m = clock.members[i];
         const auto& r = clock.records[i];
         const auto input = i >= n ? value : clock.inputs[i];
-        valid = r.process == m.row && r.slot == m.output.index() && !r.lsb && r.width == m.width &&
-                r.b == input.b && r.a == input.a;
-    }
-    if (!valid) {
-        if (clock.check) fail("clock-domain trace disagrees with the reference");
+        if (batch.status == KIRIMA_CLOCK_COMPLETE && i < batch.count && i < expected &&
+            r.process == m.row && r.slot == m.output.index() && !r.lsb && r.width == m.width &&
+            r.b == input.b && r.a == input.a)
+            continue;
+        if (clock.check) fail(mismatch(processes_[m.process.index()].island, m, time_, "trace"));
         return reject(counts.unsupportedFallbacks);
     }
     clock.count = expected;
@@ -170,11 +178,15 @@ void Scheduler::executeClockMember(ClockDomain& clock, ProcessId p) {
         if (comb) {
             const auto* out = store_.element(m.output, 0);
             if (out[0] != record.a || (four && out[1] != record.b) || slotNbas_.size() != before)
-                fail("clock-domain fan-out disagrees with the reference");
+                fail(mismatch(processes_[p.index()].island, m, time_, "fan-out"));
         } else if (slotNbas_.size() != before + 1 || slotNbas_.back().origin != p ||
-                   slotNbas_.back().slot != m.output || slotNbas_.back().sampled[0] != record.a ||
+                   slotNbas_.back().slot != m.output || slotNbas_.back().elem ||
+                   slotNbas_.back().lsb ||
+                   (slotNbas_.back().width && slotNbas_.back().width != m.width) ||
+                   slotNbas_.back().words != (four ? 2U : 1U) ||
+                   slotNbas_.back().sampled[0] != record.a ||
                    (four && slotNbas_.back().sampled[1] != record.b)) {
-            fail("clock-domain NBA disagrees with the reference");
+            fail(mismatch(clock.island, m, time_, "NBA"));
         }
         return;
     }

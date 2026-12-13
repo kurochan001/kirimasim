@@ -1532,16 +1532,8 @@ endmodule
     expected, _, _ = simulate(2, "--tier=vm")
     start = "sizeof(kirima_clock_module_v2),KIRIMA_ABI_MAJOR"
     put = "b->records[b->count++]=record;"
-    for name, before, after, reason, calls in (
-        ("old", start, "sizeof(kirima_site_module_v1),KIRIMA_ABI_MAJOR", "unsupported", 0),
-        ("short", start, "sizeof(kirima_clock_module_v2)-1,KIRIMA_ABI_MAJOR", "unsupported", 0),
-        ("version", "KIRIMA_CLOCK_VERSION},1,clock_domains", "3},1,clock_domains", "unsupported", 0),
-        ("order", "clock_rows[]={0,1,", "clock_rows[]={1,0,", "unsupported", 0),
-        ("target", "clock_targets[]={2,3,", "clock_targets[]={3,2,", "unsupported", 0),
-        ("capacity", "b->count>=b->capacity", "b->count>=1", "capacity", 3),
-        ("interrupt", put, put + " b->status=KIRIMA_CLOCK_INTERRUPTED; return false;", "scheduling", 3),
-        ("trace", put, "record.a^=1; " + put, "unsupported", 3),
-    ):
+
+    def compiler_for(name, before, after):
         compiler = work / ("domain-" + name)
         compiler.write_text(f"#!{sys.executable}\n" + f"""
 from pathlib import Path
@@ -1555,7 +1547,19 @@ for arg in sys.argv[1:]:
 os.execvp("c++", ["c++", *sys.argv[1:]])
 """)
         compiler.chmod(0o700)
-        compiler_option = f"--cxx={compiler}"
+        return f"--cxx={compiler}"
+
+    for name, before, after, reason, calls in (
+        ("old", start, "sizeof(kirima_site_module_v1),KIRIMA_ABI_MAJOR", "unsupported", 0),
+        ("short", start, "sizeof(kirima_clock_module_v2)-1,KIRIMA_ABI_MAJOR", "unsupported", 0),
+        ("version", "KIRIMA_CLOCK_VERSION},1,clock_domains", "3},1,clock_domains", "unsupported", 0),
+        ("order", "clock_rows[]={0,1,", "clock_rows[]={1,0,", "unsupported", 0),
+        ("target", "clock_targets[]={2,3,", "clock_targets[]={3,2,", "unsupported", 0),
+        ("capacity", "b->count>=b->capacity", "b->count>=1", "capacity", 3),
+        ("interrupt", put, put + " b->status=KIRIMA_CLOCK_INTERRUPTED; return false;", "scheduling", 3),
+        ("trace", put, "record.a^=1; " + put, "unsupported", 3),
+    ):
+        compiler_option = compiler_for(name, before, after)
         actual, (region,), _ = simulate(2, "--tier=native", compiler_option)
         assert actual == expected, name
         assert region["fused_calls"] == calls, (name, region)
@@ -1565,6 +1569,14 @@ os.execvp("c++", ["c++", *sys.argv[1:]])
             failed = run(exe, work, "--tier-check", "--state=2", f"--load-sir={saved}",
                          cache, compiler_option, code=3)
             assert "clock-domain trace disagrees" in failed.stderr
+            assert re.search(r"tier-check island=0 member=0 time=\d+ slot=2 ", failed.stderr)
+
+    # Corrupt only the third record, the fan-out. Report the actual
+    # output member and its island, even before any NBA is published.
+    late = compiler_for("late-trace", put, "if (record.process==2) record.b^=1; " + put)
+    failed = run(exe, work, "--tier-check", "--state=2", f"--load-sir={saved}", cache,
+                 late, code=3)
+    assert re.search(r"tier-check island=1 member=2 time=\d+ slot=4 clock-domain trace", failed.stderr)
 
 
 def ordinary_comb_at_chain(exe, work):
