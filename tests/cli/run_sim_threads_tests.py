@@ -94,6 +94,46 @@ def matrix(exe, work):
     assert saved == run(exe, work, '--dump-sir=1', kind, source)
 
 
+
+def settled_coverage(exe, work):
+    # One input feeds seventeen independent writers and a final XOR. The
+    # intermediate bits and the result each rise and fall once. No activity
+    # within a slot belongs in the toggle counts (P12 M3, P7 M4).
+    names = [f'x{i}' for i in range(17)]
+    for assignment in ('assign', 'always_comb'):
+        statements = [f'  {assignment} {n} = d;' for n in names]
+        model = ['module top;', '  bit d, y, ' + ', '.join(names) + ';', *statements,
+                 '  ' + assignment + ' y = ' + ' ^ '.join(names) + ';',
+                 '  initial begin',
+                 '    #1 d=1; #1 $display("%b",y);',
+                 '    d=0; d=1; #1 d=0; #1 $display("%b",y);',
+                 '  end', 'endmodule', '']
+        (work / 'fanout.sv').write_text('\n'.join(model))
+        for kinds in ('toggle', 'line,branch,toggle'):
+            flag = '--code-coverage=' + kinds
+            saved = run(exe, work, '--dump-sir=1', flag, 'fanout.sv')
+            (work / 'fanout.sir').write_bytes(saved)
+            args = [flag, '--cache-dir=cache', '--enable-pass=islands', '--coverage=out.json',
+                    '--stats=json', '--load-sir=fanout.sir']
+            for mode in ('--tier=vm', '--tier=native', '--tier-check'):
+                for n in (1, 4):
+                    (work / 'out.json').unlink(missing_ok=True)
+                    out = run(exe, work, mode, f'--sim-threads={n}', *args)
+                    assert out.splitlines()[:2] == [b'1', b'0'], out[:80]
+                    counts = (work / 'out.json').read_bytes()
+                    if mode == '--tier=vm' and n == 1:
+                        reference = counts
+                        points = json.loads(counts)['code']['points']
+                        toggles = [p for p in points if p['kind'] == 'toggle']
+                        assert len(toggles) == 2 * (len(names) + 2)
+                        assert all(p['count'] == 1 for p in toggles), toggles
+                    assert counts == reference, (assignment, kinds, mode, n)
+                    if n == 1:
+                        serial = out
+                    else:
+                        assert out == serial, (assignment, kinds, mode)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--kirimasim', type=Path, required=True)
@@ -101,3 +141,4 @@ if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as directory:
         options(binary, Path(directory))
         matrix(binary, Path(directory))
+        settled_coverage(binary, Path(directory))
