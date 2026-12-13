@@ -18,7 +18,7 @@ kirimasim は、開発初期のオープンソース SystemVerilog シミュレ�
 
 [最新リリース 0.6.1](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.1) · [開発中の P7](#現在の状態) · [関連リポジトリと kirima-meta](#関連リポジトリ)
 
-[![P0〜P6 は完了。0.6.1 に lib-create を収録。P7 は進行中。UVM の W1〜W5 は実装済みで、他のシミュレータとの速度比較は保留。並列実行の調査は P15 M2 の後、RTL の最終調整は P15 M4 の後。P8 は提案中。セットアップアクションは main に実装済み。Linux と macOS の配布は次のリリースからの予定。](docs/diagrams/development-progress.ja.svg)](#シミュレーション速度)
+[![P0〜P6 は完了。0.6.1 に lib-create を収録。P7 は進行中。UVM の W1〜W5 は実装済みで、他のシミュレータとの速度比較は保留。並列実行の調査は P15 M2 の後、RTL の最終調整は P15 M4 の後。P8 M1 の設計照会は実装済み。セットアップアクションは main に実装済み。Linux と macOS の配布は次のリリースからの予定。](docs/diagrams/development-progress.ja.svg)](#シミュレーション速度)
 
 **2026-11-22 に P2 が完了しました（`main` の `c8eb34ee`）。**
 検証済みの設計を中間表現 SIR の形式 1 で保存し、SystemVerilog ソースを読み直さずにシミュレーションできます。
@@ -88,18 +88,18 @@ kirimasim 単体を使う場合は、このリポジトリの[ビルド手順](#
 | P5 | UVM の最小実行から DPI-C、制約付きランダム化、並行 SVA、機能カバレッジ、残り VPI までを段階的に追加 | 0.5.0 で完了。[終了の記録](docs/notes/p5-exit.ja.md)に、後回しにした形も載せた。[TEST_SUITE](docs/spec/TEST_SUITE.ja.md) の 145 件は P7 以降に人が規格と照合する。P8 に向けた準備を提案中（cocotb を含む [5a〜5e](docs/notes/p8-preparation.ja.md#p5)） |
 | P6 | より広い switch-level・モジュールパス・タイミングチェック。0.6.1 で完了した埋め込み（`lib-create`） | 0.6.0 で完了（2026-12-06 に判定）。P1 の必須範囲を超える部分のタイミング計画。並列実行の部分は同じ日に P7 へ移した。埋め込みの部分も P8 に向けた準備の 6a と 6b とともに移したが、P6 のために書いた計画なので 2026-12-07 に P6 へ戻し、下のとおり 0.6.1 で完了した。スイッチレベルのモデル化、モジュールパス、タイミングチェックの計画を 2026-12-05 に承認。`trireg`、ネットの遅延、SDF、パスとチェックの VPI を P6 に加える（[計画](docs/notes/p6-timing-plan.ja.md)）。M0 を終え、M3a と M1a が動く。`--timing-checks=off` と条件付きのエッジ依存パスで、IHP sg13g2 が Icarus 13.0 と一致（[記録](docs/notes/p6-checks-off-execution.ja.md)）。M3 で 12 のタイミングチェックが両方の実行層で動く（[記録](docs/notes/p6-timing-checks-execution.ja.md)）。M1 であらゆる形のモジュールパスとネットに宣言した遅延が動く（[記録](docs/notes/p6-module-paths-execution.ja.md)）。M4 で負のタイミングチェックが `--negative-timing-checks=on` のもとで動く（[記録](docs/notes/p6-negative-limits-execution.ja.md)）。M2 でモジュールパスの出力のパルスの制御（`PATHPULSE$`、パルスの様式、`showcancelled`、4 つのオプション）が動く（[記録](docs/notes/p6-pulse-control-execution.ja.md)）。M5 で `trireg` のネット（電荷、減衰、その遅延、force、ポート、容量のネットワーク）、ネットの部分、連結、配列の `alias`、幅の違う `inout` の接続が、遅延を持つネットを含めて動き、2026-12-06 に完了と判定した（[記録](docs/notes/p6-charge-storage-execution.ja.md)）。M7 でモジュールパスとタイミングチェックの VPI のオブジェクトと、両方の `vpi_get_delays` と `vpi_put_delays` が動き、4 つの手順を終えた（[記録](docs/notes/p6-vpi-delays-execution.ja.md)）。M6 で `$sdf_annotate` による SDF（IEEE 1497-2001）の読み込み（モジュールパス、タイミングチェック、ゲート、ポートと配線の遅延）が動き、5 つの手順を終えた（[記録](docs/notes/p6-sdf-execution.ja.md)）。M8 で Yosys で合成した IHP sg13g2 のセル 358 個のネットリストが、OpenSTA の SDF ファイルとタイミングチェックつきで両方の実行層で動き、Icarus 13.0 と同じチェックサムを出し、2026-12-06 に完了と判定した（[記録](docs/notes/p6-acceptance-execution.ja.md)）。埋め込み（`lib-create`）：計画を 2026-12-06 に承認（[計画](docs/notes/p6-embedding-plan.ja.md)）。その M0（根拠と LIB_EXPORT_SPEC などの文）を同じ日に承認（[M0](docs/notes/p6-embedding-m0.ja.md)）。単独で動くライブラリの M1 を同じ日に承認し、2026-12-07 に Linux と macOS の CI で終了条件を満たした（[提案](docs/notes/p6-embedding-m1-proposal.ja.md)）。その手順 1a、3 つに分けたタイムスロットの上の中核が動き、手順 2 で `kirimasim lib-create` が `--tier=vm` と `--tier=native` でヘッダーと共有・静的ライブラリを書き、手順 3 の終了試験がそれを動かす（[記録](docs/notes/p6-embedding-m1-execution.ja.md)）。ラッパーのモジュールの M2 を 2026-12-07 に承認し、同じ日に CI で終了条件を満たした。`lib-create` は `<name>.sv` も書き、kirimasim をホストにしてそれが動く（[提案](docs/notes/p6-embedding-m2-proposal.ja.md)、[記録](docs/notes/p6-embedding-m2-execution.ja.md)）。Verilator 5.054 をホストにした同じマトリクスの M3 を同じ日に承認し、macOS と Linux で通り、CI が macOS で動かす（[提案](docs/notes/p6-embedding-m3-proposal.ja.md)、[記録](docs/notes/p6-embedding-m3-execution.ja.md)）。ライブラリのそれぞれのインスタンスが書く波形、6b の場所、Ibex の記録の M4 を 2026-12-07 に承認し、macOS での Ibex の記録まで、その 4 つの段階が動く（[提案](docs/notes/p6-embedding-m4-proposal.ja.md)、[記録](docs/notes/p6-embedding-m4-execution.ja.md)）。埋め込みの計画は 2026-12-07 に 0.6.1 で公開。5 つのマイルストーンすべてが終了条件を満たし、LIB_EXPORT_SPEC が P8 に向けた準備の [6a と 6b](docs/notes/p8-preparation.ja.md#p6) を決めた。 |
 | P7 | UVM とテストベンチの高速化、並列実行、RTL 性能の最終調整 | 進行中。[UVM の基準測定](docs/notes/p7-uvm-baseline.ja.md)から決まった W1〜W5 は実装済みです。[他のシミュレータとの性能比較](docs/spec/PERFORMANCE.ja.md)は保留中です。承認済みの[並列実行の評価](docs/notes/p6-parallel-execution-plan.ja.md)は P15 M2 の後、RTL の最終調整は P15 M4 の後に予定しています。 |
-| P8 | デザイン照会：デザインの階層構造や任意のインスタンスに関する情報を、シミュレーションせずに `kirimasim inspect` の JSON、保存したデザインデータベース、VPI 静的オブジェクト、Python ライブラリで読む | 提案、未承認（[計画](docs/notes/p8-design-introspection-plan.ja.md)、[P4〜P7 での準備](docs/notes/p8-preparation.ja.md)）。最初のマイルストーンは P4 と並行できる |
+| P8 | デザイン照会：デザインの階層構造や任意のインスタンスに関する情報を、シミュレーションせずに `kirimasim inspect` の JSON、保存したデザインデータベース、VPI 静的オブジェクト、Python ライブラリで読む | [計画](docs/notes/p8-design-introspection-plan.ja.md)を承認。M1 の [`kirimasim inspect`](docs/spec/INTROSPECTION_SPEC.ja.md) は実装済み。設計データベースの保存は M1b で提案予定 |
 | P9 | Python からのシミュレーションの制御：一時停止と再開、指定した時刻までの実行、値の読み書き、force と release、ブレークポイント。ソケット上の制御プロトコルと、スクリプトにも Python の対話モードにも使える Python ライブラリで行い、インタプリタは組み込まない | 提案、未承認（[計画](docs/notes/p9-simulation-control-plan.ja.md)）。P8 のシミュレーション中のアクセスを引き継ぐ |
 | P10 | 回帰テストのツールのための、機械が読める安定した出力：実行ごとの結果ファイル、まとめ方の規則付きのカバレッジの JSON、デザインの指紋。検証計画の並列実行と Excel の報告書は姉妹プロジェクト [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) で行う | M1 は main に実装済み。`--result=<file>` と `--fail-on-error` が使えます（[結果ファイルの仕様](docs/spec/CLI.ja.md)）。M2 と M3 は提案、未承認（[計画](docs/notes/p10-regression-outputs-plan.ja.md)） |
 | P11 | 回帰テストのトリアージのためのチェックポイント：シミュレーションの保存と復元、プロセス内の高速なスナップショット、force・plusarg・種を変えた 1 つの状態からの分岐、2 つの実行が最初に食い違う位置を見つけるスロットごとの状態のダイジェスト。トリアージの作業の流れは [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) で行う | 提案、未承認（[計画](docs/notes/p11-checkpoint-triage-plan.ja.md)）。P9 の止まれる位置の上に作る |
-| P12 | デザインのコードカバレッジ：行と分岐、トグル、式、FSM の状態と遷移。インスタンスごとに数え、どの実行層でも同じ回数にして、機能カバレッジ（P5.5、P10 M2）と同じカバレッジのファイルに書く。目標、除外、まとめ、報告書は [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) で行う | 提案、未承認（[計画](docs/notes/p12-code-coverage-plan.ja.md)）。位置は 2026-11-30 に決定：M1 は P4 の完了と P8 M1 の後、M3〜M5 は P5 と並行、すべて P7 の最終調整より前 |
+| P12 | デザインのコードカバレッジ：行と分岐、トグル、式、FSM の状態と遷移。インスタンスごとに数え、どの実行層でも同じ回数にして、機能カバレッジ（P5.5、P10 M2）と同じカバレッジのファイルに書く。目標、除外、まとめ、報告書は [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) で行う | [計画](docs/notes/p12-code-coverage-plan.ja.md)を承認。行と分岐を数える M1 の仕様は P10 M2a と合わせて審議する。P15 M1 の前に P12 M2、P7 の最終調整の前に P12 M5 が必要 |
 | P13 | 波形ビューア Surfer との連携：Surfer が使う読み込みライブラリで VCD と FST を確かめ、その制御プロトコル（WCP）の Python クライアントで、選んだ時刻と信号で波形を開き、P9 で一時停止した実行にビューアを追従させ、CXXRTL デバッグサーバープロトコルへのブリッジでライブ表示する。kirimasim は Surfer のものを何もリンクせず、ビューアを必要としない。[kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) はトリアージで失敗を Surfer で開く | 2026-11-30 に承認、未着手（[計画](docs/notes/p13-waveform-viewer-plan.ja.md)）。順序：M1 は P8 M1 の直後、M2 は P8 M3 の後、M3 は P9 M5 の後、M4 は M3 の後 |
 | P14 | 回路図、トレース、VS Code での統合デバッグ表示：SIR から作り、elkjs で配置し、VS Code の拡張機能で描く回路図。ドライバとロード、ファンインとファンアウトのコーン。波形や一時停止した実行の値を回路図とソースに注釈する。エディタ、回路図、Surfer の間の WCP によるクロスプロービング | 提案、未承認（[計画](docs/notes/p14-integrated-debug-plan.ja.md)）。測定付きのプロトタイプ M0 は main 以外のものを必要としない。順序の位置は保守者が決める |
 | P15 | イベント処理を減らした同期 RTL の実行：クロック付きメンバーを含む広い融合領域とメンバーをまたぐ NBA の区間、領域外のものが途中で動くことも観測することもないところでのクロック端ごとに 1 回のカーネルの入口、小さな生成本体、活動範囲のまとめての評価。どれも結果は参照アルゴリズムと等しく、イベント経路を戻り先とする。Ibex で Verilator との差を詰めることを目指す | 2026-12-12 に[計画](docs/notes/p15-fewer-events-plan.ja.md)を承認し、[M0 の測定記録](docs/notes/p15-m0-measurements.ja.md)を公開しました。生成コードの機械命令には未分類のものが残っています。M1 は P12 M2 の後に進めます。今後の仕様変更には個別の承認が必要です。 |
 
 仮想インターフェースの対応範囲は [SIR_SPEC](docs/spec/SIR_SPEC.ja.md) に記載しています。
 P5 が後回しにした形は、[P5 の終了記録](docs/notes/p5-exit.ja.md#後回しにしたもの)にあります。
-デザインのコードカバレッジ（P12）と VS Code での統合デバッグ表示（P14）は提案中です。波形ビューア Surfer との連携（P13）と、同期 RTL のイベント処理を減らす計画（P15）は承認済みです。
+VS Code での統合デバッグ表示（P14）は提案中です。デザインのコードカバレッジ（P12）、波形ビューア Surfer との連携（P13）、同期 RTL のイベント処理の削減（P15）は計画が承認済みです。
 VHDL とアナログ・混合信号の実行は現在の言語対象外です。
 
 DPI-C 関数の import は、両方の実行方式でスカラー、packed 引数、固定長配列を渡せます。macOS と Linux で、open array の 20 の設計（次元 1〜4 × 要素の種類 5 つ）を、両方の実行方式で、ソースからと保存した SIR からそれぞれ動かして確かめました。UVM 2020.3.1 を使うときは、`--uvm-dpi` でコマンドライン取得、正規表現、HDL 信号の読み書きと force・release を有効にできます。[リファレンスマニュアル](docs/REFERENCE_MANUAL.ja.md#dpi-scalar-imports)
@@ -270,7 +270,7 @@ CTest・固定母集団・機能プローブは数える単位が異なるため
 <!-- counts:begin -->
 <!-- tools/readme_counts.py が docs/counts.json から書く。手で直さない。 -->
 
-記録した dev 全体は **19,328 件中 19,328 件成功**、スキップ 0 件、失敗 0 件です。内訳は単体 1,712、suite 17,098（生成器 325）、ツール 327、SIR 出力 30、Context 25、CLI・イベント回数 136 件です。P7 以降に行う人による照合 145 件のうち、完了は 0 件です（TEST_SUITE.md「人の抜き取り」）。
+記録した dev 全体は **19,330 件中 19,330 件成功**、スキップ 0 件、失敗 0 件です。内訳は単体 1,713、suite 17,098（生成器 325）、ツール 327、SIR 出力 30、Context 25、CLI・イベント回数 137 件です。P7 以降に行う人による照合 145 件のうち、完了は 0 件です（TEST_SUITE.md「人の抜き取り」）。
 <!-- counts:end -->
 
 releaseは既定のイベント上限の検査が1件多くなります。local CIは、pushの前に毎回
@@ -316,8 +316,11 @@ GitHub Actions のワークフローは、`setup/` の setup action でアーカ
 ```sh
 build/dev/src/driver/kirimasim [options] <file>... [+plusarg]...
 build/dev/src/driver/kirimasim parse [options] <file>...
+build/dev/src/driver/kirimasim inspect [input options] <file>... [--instance=<path>] [--depth=<n>|all] [--format=text|json]
 build/dev/src/driver/kirimasim --version
 ```
+
+`inspect` はシミュレーションを開始せず、既定では最上位のインスタンスを表示します。全階層のポートとパラメータを JSON で読むには `--depth=all --format=json` を付けます。[照会の例](docs/notes/p8-m1-proposal.ja.md#実装)
 
 リポジトリのルートから、付属の counter テストベンチを実行します。
 

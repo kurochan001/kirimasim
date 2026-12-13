@@ -1,6 +1,6 @@
 # P8 M1 proposal — inspect an elaborated design
 
-Approved on 2026-12-13. Implementation and validation are pending.
+Approved on 2026-12-13.
 
 ## Recommendation
 
@@ -86,8 +86,9 @@ The proposal uses the project's clause references for port declarations
 array ranges (7.4). The probe is evidence of slang's elaboration only.
 In a separate fixture, Icarus 13.0 (`v13_0`) reports the same direction
 and bit width for an input, output and inout port through its VPI.
-Review the expected-value table against the standard before making the
-fixture a repository gate.
+The implementation checks the example against the rules for port kinds
+(23.2.2.3), connections (23.3.2.2), packed arrays (7.4.1), parameters
+(6.20.2–4), overrides (23.10.1–2) and generated instances (27.4).
 
 The implementation checks identical JSON for dev and release and for
 repeated invocations. It also checks cache on and off with the same
@@ -102,3 +103,13 @@ simulator's execution subset stays inspectable.
 M1b adds saved files, fingerprints and staleness checks. M2 adds stable
 static VPI handles. M3 adds the Python view. P9 uses the model to map
 hierarchical names when run-time value access is available.
+
+## Implementation
+
+Commit `a359e380` implements M1. Run this from the repository root to see the `defparam` override of `WIDTH` to 4 in `tb.u_dp`. The `din` port is four bits wide and `LP` is 8.
+
+```sh
+build/dev/src/driver/kirimasim inspect tests/cli/inspect/plan.sv --instance=tb.u_dp --format=json
+```
+
+The tests use six designs including the plan's example. Each design and format gave identical bytes in four runs, two each on dev and release, for both text and JSON. The unit test compares both formats with slang instance caching on and off. It releases the compilation before rendering either model. A separate check on the SPI AVIP and UVM inputs pinned for P7 produced identical JSON on dev and release for 11 instances and 76 ports.

@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · Development progress</title>
-  <desc id="desc">P0–P6 are complete. Release 0.6.1 includes lib-create. P7 is in progress. All five UVM work items are implemented. Timing against another simulator is pending. The parallel execution study follows P15 M2 and final RTL tuning follows P15 M4. P8 is proposed. The setup action is on main. Linux and macOS archives are planned for the next release.</desc>
+  <desc id="desc">P0–P6 are complete. Release 0.6.1 includes lib-create. P7 is in progress. All five UVM work items are implemented. Timing against another simulator is pending. The parallel execution study follows P15 M2 and final RTL tuning follows P15 M4. P8 M1 design inspection is implemented. The setup action is on main. Linux and macOS archives are planned for the next release.</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -24,10 +24,10 @@
   <circle cx="256" cy="93" r="5.5" fill="#007461"/>
   <text x="270" y="99" class="phase">P7</text>
   <text x="430" y="99" class="status active" text-anchor="end">In progress</text>
-  <rect x="452" y="69" width="204" height="48" rx="6" fill="#f1f3f4"/>
-  <circle cx="470" cy="93" r="5.5" fill="none" stroke="#64757d" stroke-width="1.7"/>
+  <rect x="452" y="69" width="204" height="48" rx="6" fill="#d7f0e9"/>
+  <circle cx="470" cy="93" r="5.5" fill="#007461"/>
   <text x="484" y="99" class="phase">P8</text>
-  <text x="644" y="99" class="status" text-anchor="end">Proposed</text>
+  <text x="644" y="99" class="status active" text-anchor="end">M1 implemented</text>
   <text x="25" y="150" class="name">P6 embedding plan (lib-create): complete in 0.6.1</text>
   <text x="655" y="150" class="section" text-anchor="end">5 of 5</text>
   <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#385866"/>

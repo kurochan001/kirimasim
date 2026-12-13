@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `kirimasim inspect` (P8 M1) shows the elaborated hierarchy, ports, connections and parameters in text or JSON without running simulation.
 - `--collect=pressure|every-safe-point` (CLI.md 2.2, RUNTIME_ABI 6, P7 W2): when the VM collects the heap at the scheduler's safe points. `pressure`, the default, collects when the heap or the strings have grown to twice what survived the last collection; `every-safe-point` keeps the behaviour before, for tests and for finding a missing root.
 - `tools/uvm_workload_timing.py` with `bench/uvm/spi_avip.json` (P7 W1): times a UVM workload by stage, checks each run's outcome before counting its time, and with `--compare` times two builds alternately in one series.
 - Setup action (D3): `kurochan001/kirimasim/setup@<tag>` installs a release's archive on a Linux x86-64 or macOS arm64 GitHub Actions runner, checks it against the release's SHA-256 sums and puts `kirimasim` on `PATH`, with the version and the directory as outputs. The release workflow installs each published archive with it and runs the counter example on both tiers ([user manual](docs/USER_MANUAL.md#use-a-release-in-ci)).
@@ -20,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Native code can read indexed packed slices wider than 64 bits with a scalar index. Bounds diagnostics still use the VM.
 - Format-1 SIR files (P7 W5) now allow 256 MiB of text and 256 MiB of list storage, up from 64 and 128 MiB respectively. When `--dump-sir=1` refuses a design for exceeding a limit, it reports the actual size and the limit. The per-body limits on temps and blocks are unchanged ([implementation](docs/notes/p7-w5-saved-sir-limit-proposal.md#implementation)).
 - Lowering: propagating what subroutines write and read through their calls numbers the ranges taking part, so a range that a caller already holds is skipped at the cost of one mark instead of a coverage test (P7 W4). The SIR is the same: 69,333 comparisons of both dump formats over ctest found no difference. On `spi_avip`, from source on a cloud host, the tests took 11 to 19% less time, with peak RSS 6 to 8 MiB higher ([note](docs/notes/p7-w4-write-propagation-proposal.md#implementation)).
 - Island tables (CODEGEN_SPEC, the design digest, P7 W3): tables that a VM run makes and uses carry no design digest, so no such run prints and hashes the design for them, and a design whose canonical text passes the 64 MiB of saved SIR gets island tables too. A run that generates code computes the digest once, streamed into SHA-256 with no size limit, and checks every table against it; before, `BoundTables::bind` printed the design a second time. On `spi_avip`, from source on a cloud host, the tests took 7 to 11% less time and about 156 MiB less memory, with the same output ([note](docs/notes/p7-w3-design-digest-proposal.md#implementation)).
@@ -27,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Two-state execution now preserves wildcard masks in constant patterns for `casez`, `casex`, `==?`, `!=?` and `inside` (#225).
 - Virtual interfaces: when the design had no instance of an interface, code that read, wrote, waited on or called through a virtual interface of that type stopped compilation with an internal error of the SIR verifier (exit code 3), even where it never ran (#226). It now compiles and runs; such a handle can only be null, and an access through it that runs is the fatal error `null virtual interface` at the access, as with instances (1800-2023 25.9; SIR_SPEC 3.2.3).
 
 ## [0.6.1] - 2026-12-07

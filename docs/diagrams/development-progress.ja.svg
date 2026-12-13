@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · 開発の進捗</title>
-  <desc id="desc">P0〜P6 は完了。0.6.1 に lib-create を収録。P7 は進行中。UVM の W1〜W5 は実装済みで、他のシミュレータとの速度比較は保留。並列実行の調査は P15 M2 の後、RTL の最終調整は P15 M4 の後。P8 は提案中。セットアップアクションは main に実装済み。Linux と macOS の配布は次のリリースからの予定。</desc>
+  <desc id="desc">P0〜P6 は完了。0.6.1 に lib-create を収録。P7 は進行中。UVM の W1〜W5 は実装済みで、他のシミュレータとの速度比較は保留。並列実行の調査は P15 M2 の後、RTL の最終調整は P15 M4 の後。P8 M1 の設計照会は実装済み。セットアップアクションは main に実装済み。Linux と macOS の配布は次のリリースからの予定。</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -24,10 +24,10 @@
   <circle cx="256" cy="93" r="5.5" fill="#007461"/>
   <text x="270" y="99" class="phase">P7</text>
   <text x="430" y="99" class="status active" text-anchor="end">進行中</text>
-  <rect x="452" y="69" width="204" height="48" rx="6" fill="#f1f3f4"/>
-  <circle cx="470" cy="93" r="5.5" fill="none" stroke="#64757d" stroke-width="1.7"/>
+  <rect x="452" y="69" width="204" height="48" rx="6" fill="#d7f0e9"/>
+  <circle cx="470" cy="93" r="5.5" fill="#007461"/>
   <text x="484" y="99" class="phase">P8</text>
-  <text x="644" y="99" class="status" text-anchor="end">提案</text>
+  <text x="644" y="99" class="status active" text-anchor="end">M1 実装済み</text>
   <text x="25" y="150" class="name">P6 埋め込みの計画（lib-create）：0.6.1 で完了</text>
   <text x="655" y="150" class="section" text-anchor="end">5 のうち 5</text>
   <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#385866"/>
