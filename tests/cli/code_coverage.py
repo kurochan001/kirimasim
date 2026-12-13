@@ -358,6 +358,8 @@ endmodule
                 routes = [['--tier=native'], ['--tier-check']]
                 if not stimulus:
                     routes.append(['--tier=vm', '--disable-pass=islands'])
+                    routes.extend([[tier, '--disable-pass=islands']
+                                   for tier in ('--tier=native', '--tier-check')])
                 for route in routes:
                     result = run([*flags, *route], work)
                     assert result.stdout == reference.stdout, (flags, route)
@@ -390,6 +392,70 @@ endmodule
     plain[0].with_suffix('.so').replace(modules[0])
     result = run(flags, work, 2)
     assert 'identity or layout mismatch' in result.stderr, result.stderr
+
+
+def check_reconverging_paths(exe, work, run):
+    # TEST_SUITE P12 M2, CODEGEN_SPEC "Island execution on tier 1".
+    # One input reaches the comparator directly and through a second
+    # stage. Separate wake-ups can expose the intermediate disagreement.
+    source = work/'paths.sv'
+    source.write_text("""module paths;
+  bit a, direct, first, second, different;
+  always_comb direct = a;
+  always_comb first = a;
+  always_comb second = first;
+  always_comb begin
+    if (direct != second)
+      different = 1;
+    else
+      different = 0;
+  end
+  initial begin
+    #1 a = 1;
+    #1 $display("%b %b %b", direct, second, different);
+  end
+endmodule
+""")
+    saved = work/'paths.sir'
+    saved.write_text(run([exe, BOTH, '--dump-sir=1', source], work).stdout)
+    report = work/'paths.jsonl'
+
+    def comparator():
+        rows = map(json.loads, report.read_text().splitlines())
+        return next(r for r in rows if r['name'] == 'paths.always_comb3')
+
+    for state in (2, 4):
+        identities = []
+        for enabled in (False, True):
+            schedule = '--enable-pass=islands' if enabled else '--disable-pass=islands'
+            args = [exe, f'--state={state}', schedule, '--cache-dir=paths-cache',
+                    f'--report-tier={report}']
+            # Independently count evaluations without any probes. Initial
+            # settlement and the final value agree. Only the intervening
+            # evaluation can take the true arm (IEEE 1800-2023 9.2.2.2, 12.4).
+            plain = run([*args, '--tier=vm', source], work)
+            assert plain.stdout == '1 1 0\n'
+            entries = comparator()['vm_entries']
+            assert entries == (2 if enabled else 3)
+            flags = [*args, BOTH, OUT, '--load-sir='+str(saved)]
+            vm = run([*flags, '--tier=vm'], work)
+            assert vm.stdout == plain.stdout and comparator()['vm_entries'] == entries
+            reference = (work/'code.json').read_bytes()
+            doc = json.loads(reference)
+            counts = {(p['source'][1], p['arm']): p.pop('count') for p in doc['code']['points']}
+            assert counts[7, ''] == entries
+            assert counts[7, 'true'] == counts[8, ''] == entries - 2
+            assert counts[7, 'false'] == counts[10, ''] == 2
+            identities.append(doc)
+            for tier, key in (('--tier=native', 'native_calls'), ('--tier-check', 'check_native_calls')):
+                result = run([*flags, tier], work)
+                assert result.stdout == plain.stdout
+                assert (work/'code.json').read_bytes() == reference, (state, schedule, tier)
+                row = comparator()
+                assert row[key] == (entries if enabled else 0), row
+                if not enabled:
+                    assert row['vm_entries'] == entries
+        assert identities[0] == identities[1]
 
 
 def check_probed_calls_and_loops(exe, work, run):
@@ -477,5 +543,6 @@ def check_code(exe, work, run):
     check_merge(exe, work, run)
     check_short_circuit(exe, work, run)
     check_tiers(exe, work, run)
+    check_reconverging_paths(exe, work, run)
     check_probed_calls_and_loops(exe, work, run)
     check_generated_hits(exe, work, run)
