@@ -294,6 +294,12 @@ enum class Op : std::uint8_t {
 #undef KIRIMASIM_SIR_OP
 };
 
+/// A constant on the right is a comparison mask, even in approximate
+/// two-state execution (SIR_SPEC 5.2). The left operand is ordinary data.
+constexpr bool hasComparisonMask(Op op) {
+    return op == Op::MatchMask || op == Op::Weq || op == Op::Wne;
+}
+
 /// Edge of an event-control item.
 enum class Edge : std::uint8_t { Any, Pos, Neg, Both };
 

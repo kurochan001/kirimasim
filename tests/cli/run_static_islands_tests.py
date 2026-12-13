@@ -395,6 +395,55 @@ endmodule
         run(exe, work, flag, racing, code=2)
 
 
+def comparison_masks(exe, work):
+    # :issue: 225
+    # 12.5.1, 11.4.6 and 11.4.13. A constant used both as a mask and as
+    # data must retain its wildcards only in the comparison operand.
+    source = work / "masks.sv"
+    saved = work / "masks.sir"
+    report = work / "masks.jsonl"
+    widths = (4, 64, 65, 129)
+    modules = []
+    for width in widths:
+        z = f"{width}'b1" + "?" * (width - 2) + "0"
+        x = z.replace("?", "x")
+        modules.append(f"""module m{width};
+  logic [{width - 1}:0] a, stored;
+  wire eq = a ==? {z};
+  wire ne = a !=? {x};
+  wire member = a inside {{{z}}};
+  task show;
+    bit mz, mx;
+    casez (a) {z}: mz=1; default: mz=0; endcase
+    casex (a) {x}: mx=1; default: mx=0; endcase
+    $display("%0d %b %b%b%b%b%b %b%b", {width},a[0],mz,mx,eq,ne,member,stored[1],a ==? stored);
+  endtask
+  initial begin
+    stored={z}; a='1; a[0]=0; #1; show;
+    a[0]=1; #1; show;
+  end
+endmodule
+""")
+    source.write_text("".join(modules))
+    saved.write_text(run(exe, work, "--dump-sir=1", source).stdout)
+    for state in (2, 4):
+        # The high bit matches and the low bit selects the hit or miss.
+        # stored is ordinary data. In 2-state mode its '?' bits read as 0.
+        hit, miss = ("00", "00") if state == 2 else ("z1", "z0")
+        expected = sorted(line for width in widths for line in
+                          (f"{width} 0 11101 {hit}", f"{width} 1 00010 {miss}"))
+        for design in (source, f"--load-sir={saved}"):
+            for tier in ("--tier=vm", "--tier=native", "--tier-check"):
+                got = run(exe, work, f"--state={state}", tier, f"--cache-dir={work}/cache",
+                          f"--report-tier={report}", design)
+                assert sorted(got.stdout.splitlines()) == expected, (state, tier, design, got.stdout)
+                if tier == "--tier=native":
+                    rows = [json.loads(line) for line in report.read_text().splitlines()]
+                    # The three continuous assignments per width must exercise generated code.
+                    generated = [r for r in rows if r["island"] is not None and r["native_calls"]]
+                    assert len(generated) == 3 * len(widths), rows
+
+
 def packed_logic(exe, work, width=129):
     source = work / "logic.sv"
     report = work / "logic.report"
@@ -1334,6 +1383,7 @@ def main():
             run(exe, work, "--enable-pass=invalid", code=2)
             run(exe, work, "--report-islands=", code=2)
         if args.group in (None, "native"):
+            comparison_masks(exe, work)
             indexed_native_storage(exe, work)
             native_level_udp(exe, work)
             bounded_frame_loops(exe, work, checkpoint_host.resolve())

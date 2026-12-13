@@ -95,6 +95,10 @@ using sir::Op;
 using sir::Operand;
 using Environment = detail::ActivationEnvironment;
 
+W4 constantChunk(const sir::Constant& c, std::size_t k) {
+    return {k < c.aWords.size() ? c.aWords[k] : 0, k < c.bWords.size() ? c.bWords[k] : 0};
+}
+
 // Track the known operands while binding. Class constraints also fold state
 // nodes in place as before; variable constraints keep their original graph.
 std::uint32_t appendConstraintNode(detail::ConstraintProblem& problem, detail::ConstraintNode n,
@@ -516,8 +520,7 @@ public:
                 continue;
             }
             for (std::uint32_t k = 0; k < chunksOf(c.type); ++k) {
-                W4 value{k < c.aWords.size() ? c.aWords[k] : 0,
-                         k < c.bWords.size() ? c.bWords[k] : 0};
+                const W4 value = constantChunk(c, k);
                 consts_.push_back(options_.approximateTwoState && sir::isIntegral(c.type)
                                       ? kernel::to2(value)
                                       : value);
@@ -2707,6 +2710,14 @@ private:
             case Operand::Kind::Frame: return frameVar(o.asFrame());
             default: return {0, 0};
         }
+    }
+
+    // The same constant can also be used as data, so keep consts_ normalized
+    // and take the original mask from the design only for this operand.
+    const sir::Constant* comparisonMask(const sir::Instr& in) const {
+        if (!options_.approximateTwoState || !sir::hasComparisonMask(in.op)) return nullptr;
+        const auto& rhs = in.operands[1];
+        return rhs.kind == Operand::Kind::Const ? &d_.constant(rhs.asConst()) : nullptr;
     }
 
     /// A delay operand in ticks of the precision (SIR_SPEC.md 1): 0 when
@@ -9114,7 +9125,10 @@ private:
         const auto compare = [&](auto fn) {
             const unsigned ow = t(0).width;
             const std::vector<W4> x = get(0);
-            const std::vector<W4> y = get(1);
+            std::vector<W4> y = get(1);
+            if (const auto* mask = comparisonMask(in))
+                for (std::size_t k = 0; k < y.size(); ++k)
+                    y[k] = constantChunk(*mask, k);
             set1(fn(x.data(), y.data(), ow));
         };
         switch (in.op) {
@@ -9865,6 +9879,10 @@ private:
         const sir::Type rt = in.type;
         const unsigned w = rt.width;
         const auto v = [&](std::size_t i) { return value(ops[i]); };
+        const auto pattern = [&] {
+            if (const auto* mask = comparisonMask(in)) return constantChunk(*mask, 0);
+            return v(1);
+        };
         const auto t = [&](std::size_t i) { return i == 0 ? info.firstType : typeOf(ops[i]); };
         const auto set = [&](W4 r) {
             // A two-state result has no x or z (VALUE_SEMANTICS.md 1.2).
@@ -10466,10 +10484,10 @@ private:
             case Op::Ne: set(kernel::ne4(v(0), v(1))); return true;
             case Op::Ceq: set(kernel::ceq4(v(0), v(1))); return true;
             case Op::Cne: set(kernel::cne4(v(0), v(1))); return true;
-            case Op::Weq: set(kernel::weq4(v(0), v(1))); return true;
-            case Op::Wne: set(kernel::wne4(v(0), v(1))); return true;
+            case Op::Weq: set(kernel::weq4(v(0), pattern())); return true;
+            case Op::Wne: set(kernel::wne4(v(0), pattern())); return true;
             case Op::MatchMask:
-                set(kernel::caseMatch4(v(0), v(1), info.textFlag));  // casex
+                set(kernel::caseMatch4(v(0), pattern(), info.textFlag));  // casex
                 return true;
             case Op::Lnot: set(kernel::lnot4(v(0))); return true;
             case Op::Truth: set(kernel::truth4(v(0))); return true;

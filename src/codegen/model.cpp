@@ -704,15 +704,16 @@ private:
         return "(w+" + std::to_string(wideOffsets_[id]) + ")";
     }
 
-    std::string packedOperand(const Operand& operand, std::string_view name) {
+    std::string packedOperand(const Operand& operand, std::string_view name, bool pattern = false) {
         if (operand.kind == Operand::Kind::Temp) return wideTemp(operand.id);
         const auto& constant = d_.constant(operand.asConst());
         out_ << "    static constexpr uint64_t " << name << "[]={";
+        const bool normalize = approximateTwo_ && !pattern;
         const auto words = (std::size_t{constant.type.width} + 63) / 64;
         for (std::size_t i = 0; i < words; ++i) {
             const auto a = i < constant.aWords.size() ? constant.aWords[i] : 0;
             const auto b = i < constant.bWords.size() ? constant.bWords[i] : 0;
-            out_ << (approximateTwo_ ? a & ~b : a) << "ULL," << (approximateTwo_ ? 0 : b) << "ULL,";
+            out_ << (normalize ? a & ~b : a) << "ULL," << (normalize ? 0 : b) << "ULL,";
         }
         out_ << "};\n";
         return std::string{name};
@@ -747,7 +748,9 @@ private:
         if (words > 4096) return false;
         out_ << "  {\n";
         const auto left = packedOperand(in.operands[0], "left");
-        const auto right = in.operands.size() == 2 ? packedOperand(in.operands[1], "right") : "";
+        const auto right = in.operands.size() == 2 ? packedOperand(in.operands[1], "right",
+                                                                   sir::hasComparisonMask(in.op))
+                                                   : "";
         if (equality) out_ << "    W4 result=kW4One;\n";
         out_ << "    for (unsigned i=0;i<" << words * 2 << ";i+=2) { ";
         if (in.op == Op::Not || in.op == Op::Xnor)
@@ -840,13 +843,14 @@ private:
         if (o.kind == Operand::Kind::Const) return d_.constant(o.asConst()).type;
         return {};
     }
-    std::string value(const Operand& o) const {
+    std::string value(const Operand& o, bool pattern = false) const {
         if (o.kind == Operand::Kind::Temp) return "t[" + std::to_string(readAlias_[o.id]) + "]";
         const auto& c = d_.constant(o.asConst());
+        const bool normalize = approximateTwo_ && !pattern;
         const auto a = c.aWords.empty() ? 0 : c.aWords[0];
         const auto b = c.bWords.empty() ? 0 : c.bWords[0];
-        return "W4{" + std::to_string(approximateTwo_ ? a & ~b : a) + "ULL," +
-               std::to_string(approximateTwo_ ? 0 : b) + "ULL}";
+        return "W4{" + std::to_string(normalize ? a & ~b : a) + "ULL," +
+               std::to_string(normalize ? 0 : b) + "ULL}";
     }
     bool jump(const sir::Instr& in, std::size_t at) {
         const auto& edge = in.operands[at];
@@ -1050,7 +1054,9 @@ private:
     }
     std::string expression(const sir::Instr& in) const {
         const auto& ops = in.operands;
-        const auto v = [&](std::size_t i) { return value(ops[i]); };
+        const auto v = [&](std::size_t i) {
+            return value(ops[i], i == 1 && sir::hasComparisonMask(in.op));
+        };
         const auto w = std::to_string(in.type.width);
         const auto inputWidth = std::to_string(type(ops[0]).width);
         const auto signedInput = sir::isSigned(type(ops[0])) ? "true" : "false";
