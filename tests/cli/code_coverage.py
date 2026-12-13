@@ -183,10 +183,15 @@ endmodule
     (work/'code.sir').write_text(text)
     run([exe, BOTH, OUT, parent, SAVED], work)
     assert json.loads((work/'code.json').read_bytes())['code']['scopes'] == ['top.first']
+    # CLI 2.10 (P12 M2). A tier change must preserve the selected file.
+    reference = (work/'code.json').read_bytes()
+    for args in (['--tier=vm', '--disable-pass=islands'], ['--enable-pass=islands'],
+                 ['--tier=native'], ['--tier=native', '--tier-check'], ['--tier-check']):
+        run([exe, BOTH, OUT, parent, SAVED, '--cache-dir=cache', *args], work)
+        assert (work/'code.json').read_bytes() == reference, args
     for args in ([SAVED], [BOTH, SAVED], [branch, parent, SAVED], [BOTH, child, SAVED],
                  [parent, name], [BOTH, parent + 'x', name], [BOTH, '--coverage-scope=', name],
-                 [BOTH, BOTH, name], [BOTH, '--tier=native', name], [BOTH, '--tier-check', name],
-                 [BOTH, '--enable-pass=islands', name], [BOTH, '--dump-sir', name],
+                 [BOTH, BOTH, name], [BOTH, '--dump-sir', name],
                  ['parse', BOTH, name], ['inspect', BOTH, name]):
         run([exe, OUT, *args], work, 2)
     for kinds in ('', 'foo', 'line,line', 'branch,', 'line,,branch', 'branch,branch', 'LINE'):
