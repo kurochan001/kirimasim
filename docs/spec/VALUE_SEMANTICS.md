@@ -561,3 +561,13 @@ preserves existing expectations and external ABI versions.
 - [Delayed three-state side propagation: the Proposed amendments section](../notes/delayed-gate-side-proposal.md).
 - [Full-strength MOS and passive networks, sections 1–9](../notes/mos-switch-proposal.md).
 - [Class identity, initialization, ownership and execution, sections 1–10](../notes/class-runtime-proposal.md).
+
+## Toggle coverage (P12 M3)
+
+For two consecutive samples of a bit, count a rise only for 0 to 1 and a
+fall only for 1 to 0. The other 14 ordered pairs among 0, 1, x and z
+count neither. Keep the latest sample even when it is unknown or high
+impedance. The first sample sets the baseline. Use the stored value after
+state conversion in the selected state mode. Apply this rule independently
+to every bit, ignoring unused padding. The reference operation belongs to
+`valsem`. This metric leaves event sensitivity unchanged.

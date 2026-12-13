@@ -195,7 +195,7 @@ Merge the union of constructed instances. Each input supplies the full catalog f
 ### Code points in the coverage file (P12 M1, P10 M2a)
 
 With CLI 2.10 enabled, keep the functional fields and add `code` to
-`kirimasim.coverage/1`. It has `definitions` equal to `code-1`, the
+`kirimasim.coverage/1`. Without `toggle` it has `definitions` equal to `code-1`, the
 selected `kinds` and `scopes` arrays in SIR order, and arrays `points`
 and `unmeasured`. Use the existing design digest, including the
 instrumentation. Report the counts held by this Context at the same
@@ -237,3 +237,28 @@ versions, selection, ordered point metadata and unmeasured rows. Add
 matching counts with saturation. Reject a missing code section on only
 one side. Merging belongs to the consumer. Goals and user exclusions
 stay outside the simulator.
+
+### Toggle points (P12 M3)
+
+Use `code-2` for `definitions` when `toggle` is selected. Keep the
+`kirimasim.coverage/1` envelope, identity, ordering, merge and saturation
+rules above. Count a declared port and its backing declaration once when
+they name the same object. Distinct declarations sharing storage have
+distinct points. Include internal signals and instance ports in selected
+scopes, including interfaces and active generate blocks. Use declaration
+positions. Exclude implicit driver slots, temporaries and parameters.
+
+For each statically stored packed integral variable or net with a
+readable value, emit one pair per flattened bit in increasing offset
+from the least significant bit. Within the pair use `arm` equal to
+`rise@0` then `fall@0` for offset zero and the corresponding unsigned
+decimal offsets without leading zeros for the rest. Each arm has its
+own ordinal and count. Read the resolved net value. Sample as specified
+in SCHEDULER_SPEC using the rule in VALUE_SEMANTICS.
+
+Report each excluded source declaration once with an empty `arm` and
+the first applicable reason in this order. Use `no-instance` for no
+instance, `automatic` for automatic storage, `unpacked` for unpacked
+arrays including memories, `non-integral` for other types outside the
+packed integral set and `no-storage` for a signal without a readable
+value. Include a signal kept only as a fused intermediate in this rule.

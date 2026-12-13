@@ -1238,3 +1238,20 @@ constants or a predicate of the wrong type. A pair must name distinct
 true and false branches of the same expression in the same instance.
 Keep probes as observable effects through lowering and optimization.
 Update the format-1 contract inventory with the implementation.
+
+### Toggle bindings in format 1 (P12 M3)
+
+When `toggle` is selected, append it after any `line` and `branch` in
+`codeKinds`. The front end creates toggle points from source declarations
+before optimization. Append the optional Design list `codeToggles` after
+`codePoints`. Omit it when empty. Each `codeToggle` contains a `slot`
+(SlotId) and `first` (uint32 index into `codePoints`), in that order.
+At width W it binds 2W consecutive measured rows starting at `first` to
+the W bits of that slot, in the order in ASSERTION_COVERAGE_SPEC.
+
+Verify selection, integral signal storage without unpacked dimensions,
+instance, location common to a pair sequence, arm text, reason and
+bounds. Require strictly increasing, nonoverlapping ranges covering
+all and only measured toggle rows. Reject overflow and any `code.hit`
+targeting a toggle. Preserve all prior canonical bytes without toggles.
+Update the format inventory with the implementation.

@@ -491,3 +491,15 @@ control, such as process entry counts with probes off. An unexplained
 difference fails the comparison. Never suppress a visit or add one to
 make two schedules agree. Include a reconverging combinational path that
 can visit a branch during settlement.
+
+### P12 M3 toggle matrix
+
+Check all 16 ordered bit pairs, both state modes, widths 1, 63, 64, 65
+and 129, both packed directions, ports, internal signals, resolved nets,
+views, storage sharing, unmeasured declarations and scope selection.
+Check zero counts, glitches, NBAs, first and interrupted slots, final
+procedures and saturation. Compare source and saved SIR and all M2
+tiers under each fixed schedule. Reject malformed bindings. Check stale
+caches, separate Contexts and unchanged disabled-mode bytes and counts.
+Include mutants that bridge an unknown, count a glitch, exchange the
+directions, omit a bit or count tier checking twice.

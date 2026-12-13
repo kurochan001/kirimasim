@@ -193,3 +193,11 @@ number of points and output bytes with and without code coverage. Keep
 functional coverage identical. Verify design output before reporting
 timing. Use section 5 for timed series. At M2 include Ibex/CoreMark and
 the CVA6 synthesis view. A human decides any budget separately.
+
+### P12 M3 toggle cost
+
+Before declaring M3 complete, use the P12 measurements above with toggles
+off and on for Ibex/CoreMark and the CVA6 synthesis view. Record state
+mode, selected scopes, measured bits, unmeasured declarations by reason,
+time slots and generated or fallback activity. Report functional output
+and count checks separately from timings. No new performance gate is set.

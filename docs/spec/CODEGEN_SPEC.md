@@ -508,3 +508,12 @@ against the reference. Use private records for the comparison. Only the
 actual execution updates user counts. Detect missing or reordered hits
 even after saturation. When disabled, emit no coverage calls, buffers
 or service requirements.
+
+## Toggle observation (P12 M3)
+
+Treat each measured binding as a time-slot-end observer. Preserve its
+value through generation and fusion or use the existing fallback before
+effects. Include bindings in the design digest and cache identity. Only
+the kernel samples committed values, once, also during tier checking.
+Use no new generated service. With toggles off allocate no previous
+values and run no sampling pass.
