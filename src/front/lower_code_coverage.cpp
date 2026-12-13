@@ -11,16 +11,16 @@
 #include <type_traits>
 
 namespace kirimasim::front {
-void Lowerer::prepareCodeCoverage(const CompileOptions& options) {
-    auto scopes = sir::selectCodeScopes(design_, options.codeScopes);
+void Lowerer::prepareCodeCoverage() {
+    auto scopes = sir::selectCodeScopes(design_, codeScopes_);
     if (!scopes.error.empty()) error({}, scopes.error);
-    design_.codeKinds.assign(options.codeKinds.begin(), options.codeKinds.end());
+    design_.codeKinds.assign(codeKinds_.begin(), codeKinds_.end());
     design_.codeScopes = std::move(scopes.roots);
     lineCoverage_ = design_.codeKinds.front() == "line";
     branchCoverage_ = design_.codeKinds.back() == "branch";
     // A package can contain only functions, in which case it need not
     // have storage (or even an instance table row) of its own.
-    if (options.codeScopes.empty()) {
+    if (codeScopes_.empty()) {
         CodeSites detached;
         for (const auto* unit : root_->compilationUnits)
             collectCode(*unit, {}, detached);

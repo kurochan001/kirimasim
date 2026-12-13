@@ -227,13 +227,13 @@ struct Val {
 class Lowerer {
 public:
     Lowerer(const slang::SourceManager& sm, slang::analysis::AnalysisManager& analysis,
-            int precision, bool condX = false, bool initValues = false, bool timingChecks = true,
-            bool negativeTimingChecks = false, PulseOptions pulses = {})
-        : sm_(sm), analysis_(analysis), precision_(precision), condX_(condX),
-          initValues_(initValues), timingChecks_(timingChecks),
-          negativeTimingChecks_(negativeTimingChecks), pulses_(pulses) {}
+            int precision, const CompileOptions& options)
+        : sm_(sm), analysis_(analysis), precision_(precision), codeKinds_(options.codeKinds),
+          codeScopes_(options.codeScopes), condX_(options.condX), initValues_(options.initValues),
+          timingChecks_(options.timingChecks), negativeTimingChecks_(options.negativeTimingChecks),
+          pulses_(options.pulses) {}
 
-    void lower(const ast::RootSymbol& root, const CompileOptions& options);
+    void lower(const ast::RootSymbol& root);
     void preservePortSlots();
     /// The ports of the top-level instances (front.h, TopPort).
     std::vector<TopPort> topPorts(const ast::RootSymbol& root);
@@ -1591,7 +1591,8 @@ private:
     };
     std::map<sir::InstanceId, CodeSites> codeSites_;
     bool lineCoverage_ = false, branchCoverage_ = false;
-    void prepareCodeCoverage(const CompileOptions& options);
+    std::span<const std::string> codeKinds_, codeScopes_;
+    void prepareCodeCoverage();
     void collectCode(const ast::Scope& scope, const std::string& path, CodeSites& sites);
     void hitStatement(const ast::Statement& s, std::optional<std::size_t> arm = {});
     void hitConditional(const ast::ConditionalExpression& expr, const Val& condition);

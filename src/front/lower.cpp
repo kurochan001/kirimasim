@@ -1174,7 +1174,7 @@ ignoredDirectives(const ast::Compilation& compilation) {
 }
 }  // namespace
 
-void Lowerer::lower(const ast::RootSymbol& root, const CompileOptions& options) {
+void Lowerer::lower(const ast::RootSymbol& root) {
     design_.timePrecision = precision_;
     root_ = &root;
     // P6 M5 (UNSPECIFIED_BEHAVIOR.md O16): Annex E is informative; its
@@ -1201,7 +1201,7 @@ void Lowerer::lower(const ast::RootSymbol& root, const CompileOptions& options) 
     for (const ast::InstanceSymbol* top : root.topInstances)
         declareInstance(*top, sir::kNone);
     instancesDeclared_ = true;
-    if (!options.codeKinds.empty() && !numErrors_) prepareCodeCoverage(options);
+    if (!codeKinds_.empty() && !numErrors_) prepareCodeCoverage();
     bindInterfaceInstances();
     // Preserve the existing diagnostic walk when declarations already
     // failed; path preparation needs a complete eligible slot table.
@@ -4074,11 +4074,10 @@ CompileResult compile(std::span<const std::string> args, const CompileOptions& o
     if (result.numErrors != 0) return result;
 
     Lowerer lowerer(*compilation->getSourceManager(), *analysis, globalPrecision(*compilation),
-                    options.condX, options.initValues, options.timingChecks,
-                    options.negativeTimingChecks, options.pulses);
+                    options);
     lowerer.setForeignRoutines(options.foreignRoutines, options.foreignEnabled);
     try {
-        lowerer.lower(compilation->getRoot(), options);
+        lowerer.lower(compilation->getRoot());
         if (options.preservePorts && !lowerer.numErrors()) lowerer.preservePortSlots();
         result.topPorts = lowerer.topPorts(compilation->getRoot());
         for (const auto* top : compilation->getRoot().topInstances) {
