@@ -960,9 +960,25 @@ bool Scheduler::enterIteration(std::uint32_t component, const DirtyMember& membe
     activeRound_ = member.iteration;
     return true;
 }
+
+void Scheduler::indexRegions() {
+    std::ranges::sort(fusionRegions_, {}, &FusionRegion::island);
+    fusionIndex_.assign(registeredIslands_.size(), UINT32_MAX);
+    for (std::uint32_t i = 0; i < fusionRegions_.size(); ++i)
+        fusionIndex_[fusionRegions_[i].island] = i;
+}
+
 Scheduler::FusionRegion* Scheduler::fusionFor(std::uint32_t island) {
-    const auto at = std::ranges::find(fusionRegions_, island, &FusionRegion::island);
-    return at == fusionRegions_.end() ? nullptr : &*at;
+    if (island >= fusionIndex_.size() || fusionIndex_[island] == UINT32_MAX) return nullptr;
+    return &fusionRegions_[fusionIndex_[island]];
+}
+
+void Scheduler::bindClockedRuns(std::span<const std::uint32_t> islands) {
+    if (islands.empty()) return;
+    for (const auto island : islands)
+        if (island < registeredIslands_.size() && registeredIslands_[island] && !fusionFor(island))
+            fusionRegions_.push_back({island, 0, {}});
+    indexRegions();
 }
 
 void Scheduler::bindCombGroup(std::vector<CombMember> members, bool (*ready)(void*), void* host,
@@ -1015,8 +1031,8 @@ void Scheduler::bindCombGroup(std::vector<CombMember> members, bool (*ready)(voi
         return (region.mask & blocked) || std::popcount(region.mask) < 2;
     });
     if (regions.empty()) return;
-    std::ranges::sort(regions, {}, &FusionRegion::island);
     fusionRegions_ = std::move(regions);
+    indexRegions();
     combSteps_ = std::move(steps);
     combHostReady_ = ready;
     combHost_ = host;
@@ -1384,7 +1400,20 @@ void Scheduler::evaluateIsland(std::uint32_t batch) {
         ++(known ? stats.two : stats.four);
     }
     auto* region = fusionFor(islandBatches_[batch].island);
-    if (region) evaluateCombGroup(batch, *region);
+    if (region) {
+        if (region->mask) {
+            evaluateCombGroup(batch, *region);
+        } else if (raceOrder_ || tracingRace() || liveNbaEvents_ || ctx_.vpi().enabled() ||
+                   !heldOf_.empty() || wallTimeLimit_) {
+            if (reportFusion_) ++region->counts.observerFallbacks;
+        } else if (islandBatches_[batch].phase || islandBatches_[batch].dirty.size() < 2) {
+            if (reportFusion_) ++region->counts.schedulingFallbacks;
+        } else {
+            issuingRun_ = &region->counts;
+            firstIssueSlot_ = slotNbas_.size();
+            countedRun_ = UINT32_MAX;
+        }
+    }
     while (!islandBatches_[batch].dirty.empty() && !ending_) {
         auto& dirty = islandBatches_[batch].dirty;
         std::pop_heap(dirty.begin(), dirty.end());
@@ -1427,6 +1456,7 @@ void Scheduler::evaluateIsland(std::uint32_t batch) {
             failFusionCheck(check.output);
         fusionCheck_.active = false;
     }
+    issuingRun_ = nullptr;
     runningKnownIsland_ = UINT32_MAX;
     runningBatch_ = UINT32_MAX;
     islandBatches_[batch].dirty.clear();
@@ -3858,19 +3888,27 @@ void Scheduler::addSlotNba(NbaRecord n, Region r, std::uint64_t issue) {
     // its freeing bounds (PERFORMANCE.md 3.2).
     if (slotNbas_.size() > counters_.value(cNbaSlotPeak_))
         counters_.set(cNbaSlotPeak_, slotNbas_.size());
-    // Each RHS has its own captured record and issue number. Encode only
-    // the queue positions: never cross another origin, event, or issue gap.
+    // Keep the sampled value, destination and origin of every assignment.
+    // A run may cross an issuer boundary only inside this clocked batch.
+    // The ordinary NBA drain exposes the unconsumed suffix before each write.
     const auto id = static_cast<std::uint32_t>(slotNbas_.size() - 1);
     auto& queue = regions_[static_cast<int>(r)];
     if (!raceOrder_ && !queue.empty()) {
         auto& last = queue.back();
-        if (last.kind == Kind::Nba && last.following != UINT16_MAX &&
+        if (last.kind == Kind::Nba && last.following != UINT16_MAX && id > last.id &&
             id - last.id == std::uint32_t{last.following} + 1 &&
-            issue - last.gen == std::uint32_t{last.following} + 1 &&
-            slotNbas_[last.id].origin == slotNbas_[id].origin) {
-            ++last.following;
-            hasNbaRuns_ = true;
-            return;
+            issue - last.gen == std::uint32_t{last.following} + 1) {
+            const bool same = slotNbas_[last.id].origin == n.origin;
+            const bool adjacent = issuingRun_ && last.id >= firstIssueSlot_ && r == Region::Nba;
+            if (adjacent || (same && !issuingRun_)) {
+                if (!same && reportFusion_ && countedRun_ != last.id) {
+                    ++issuingRun_->nbaRuns;
+                    countedRun_ = last.id;
+                }
+                ++last.following;
+                hasNbaRuns_ = true;
+                return;
+            }
         }
     }
     // This is always a fresh issue. Older controlled NBAs still use

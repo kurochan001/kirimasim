@@ -554,8 +554,11 @@ public:
     /// wait registration and the ordinary queue remain the fallback.
     void bindCombGroup(std::vector<CombMember> members, bool (*ready)(void*), void* host,
                        const kirima_fusion_body* fusion, const kirima_fusion_body* known);
+    /// Complete clocked islands which only issue immediate integral NBAs.
+    void bindClockedRuns(std::span<const std::uint32_t> islands);
     struct FusionCounts {
         std::uint64_t calls = 0, members = 0, writes = 0, heapPushes = 0, heapPops = 0;
+        std::uint64_t nbaRuns = 0;
         std::uint64_t schedulingFallbacks = 0, observerFallbacks = 0;
     };
     // Called only by the VM's reference write observer in tier-check.
@@ -564,7 +567,7 @@ public:
     void enableFusionReport() { reportFusion_ = true; }
     struct FusionRegion {
         std::uint32_t island;
-        std::uint64_t mask;
+        std::uint64_t mask;  ///< Zero for a clocked region with no combinational ranks.
         FusionCounts counts;
     };
     [[nodiscard]] std::span<const FusionRegion> fusionRegions() const { return fusionRegions_; }
@@ -1226,7 +1229,7 @@ private:
             : kind(eventKind), origin(region), id(index), gen(generation) {}
         Kind kind = Kind::Resume;
         Region origin = Region::Active;  ///< The region it was scheduled in.
-        std::uint16_t following = 0;     ///< Consecutive immediate NBA records of this issuer.
+        std::uint16_t following = 0;     ///< Consecutive immediate NBA records in issue order.
         std::uint32_t id = 0;            ///< Process, NBA record or event object.
         /// Resume wait number, ordinary NBA issue or captured-payload generation.
         std::uint64_t gen = 0;
@@ -2096,7 +2099,13 @@ private:
     std::size_t combTraceCapacity_ = 0;
     bool reportFusion_ = false;
     std::vector<FusionRegion> fusionRegions_;
+    std::vector<std::uint32_t> fusionIndex_;
+    void indexRegions();
     FusionRegion* fusionFor(std::uint32_t island);
+    // Valid only while a single eligible clocked Active entry executes.
+    FusionCounts* issuingRun_ = nullptr;
+    std::size_t firstIssueSlot_ = 0;
+    std::uint32_t countedRun_ = UINT32_MAX;
     bool (*combHostReady_)(void*) = nullptr;
     void* combHost_ = nullptr;
     const CombStep* writingComb_ = nullptr;

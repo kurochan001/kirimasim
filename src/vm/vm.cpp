@@ -1154,6 +1154,7 @@ public:
             }
         }
         prepareCombGroup();
+        prepareClockedRuns();
         dump_.setup(dumpSetup());
         {
             // The sites of the assertion control tasks (SIR_SPEC.md 5.12).
@@ -1691,6 +1692,54 @@ private:
         }
         // Keep the existing restrictions for ordinary subroutines.
         return std::ranges::find(seen, false) == seen.end();
+    }
+
+    void prepareClockedRuns() {
+        if (vpi_.enabled() || d_.foreignReflection ||
+            std::ranges::none_of(options_.islands, &IslandMember::native))
+            return;
+        // Only full, generated, fixed-trigger islands qualify. Every
+        // effect before re-arming must be an immediate, sampled NBA or
+        // a coverage hit. The kernel verifies actual queue adjacency.
+        const auto eligible = [&](const IslandMember& row) {
+            if (!row.native || row.component != UINT32_MAX || row.triggers.size() != 1 ||
+                row.triggers.front().guard != sir::kNone ||
+                row.triggers.front().watch != sir::kNone)
+                return false;
+            const auto& p = d_.process(row.process);
+            if ((p.kind != sir::ProcessKind::Ff && p.kind != sir::ProcessKind::FfPlain) ||
+                !p.frame.empty())
+                return false;
+            bool issues = false;
+            for (const auto& block : p.blocks) {
+                for (const auto& ins : block.instrs) {
+                    if (ins.op == Op::Nba) {
+                        const auto& slot = d_.slot(ins.operands.front().asSlot());
+                        if (!sir::isIntegral(slot.type) || !slot.dims.empty() ||
+                            slot.viewOf != sir::kNone || slot.kind != sir::SlotKind::Var)
+                            return false;
+                        issues = true;
+                    } else if (ins.op != Op::CodeHit && !sir::staticIntegralConditionOp(ins.op))
+                        return false;
+                }
+            }
+            return issues;
+        };
+        struct Candidate {
+            std::size_t count = 0;
+            bool valid = true;
+        };
+        std::vector<Candidate> candidates(options_.islands.size());
+        for (const auto& row : options_.islands) {
+            if (row.island >= candidates.size()) return;
+            auto& candidate = candidates[row.island];
+            ++candidate.count;
+            candidate.valid = candidate.valid && eligible(row);
+        }
+        std::vector<std::uint32_t> ids;
+        for (std::uint32_t i = 0; i < candidates.size(); ++i)
+            if (candidates[i].valid && candidates[i].count > 1) ids.push_back(i);
+        sched_.bindClockedRuns(ids);
     }
 
     void prepareCombGroup() {

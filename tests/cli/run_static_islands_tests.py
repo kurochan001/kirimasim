@@ -1440,6 +1440,78 @@ endmodule""".replace("OBSERVER", observer))
                     "island.member_evals"]
 
 
+def clocked_nba_runs(exe, work):
+    # SCHEDULER_SPEC 4.3, 13 and CODEGEN_SPEC P15 M1. The first two
+    # issuers overlap. The other RHSs must sample the pre-NBA values.
+    src = work / "clocked.sv"
+    saved = work / "clocked.sir"
+    kinds = "--code-coverage=line,branch"
+    for case in ("plain", "split", "capture"):
+        src.write_text("""module top;
+  bit clk;
+  bit [3:0] d, q, r, s;
+  CAPTURE
+  always @(posedge clk) begin q <= d; q[1:0] <= 2'b01; end
+  SPLIT
+  always @(posedge clk) begin q[1:0] <= d[3:2]; r <= q; end
+  SPLIT
+  always @(posedge clk) s <= r;
+  initial begin
+    d=8; #1 clk=1; #0 $display("before %h%h%h",q,r,s);
+    #1; $display("after %h%h%h",q,r,s); clk=0;
+    d=4; #1 clk=1; #0 $display("before %h%h%h",q,r,s);
+    #1; $display("after %h%h%h",q,r,s); $finish;
+  end
+endmodule
+""".replace("SPLIT", 'always @(posedge clk) $display("split");' if case == "split" else "")
+            .replace("CAPTURE", "bit other, hold; initial hold <= @(posedge other) 1;"
+                     if case == "capture" else ""))
+        saved.write_text(run(exe, work, kinds, "--dump-sir=1", src).stdout)
+
+        def simulate(state, tier, limit):
+            options = ("--max-slot-events=5",) if limit else ()
+            result = run(exe, work, f"--state={state}", tier, kinds, f"--load-sir={saved}",
+                         "--coverage=clocked.json", "--report-fusion=clocked.fusion",
+                         "--wave=clocked.vcd", "--wave-glitches", "--stats=json",
+                         f"--cache-dir={work}/clocked-cache", *options, code=5 if limit else 0)
+            *lines, stats = result.stdout.splitlines()
+            counts = json.loads(stats)
+            del counts["vm.instrs"]
+            # All clocked values are bits. A generated known-value entry
+            # is eligible even in 4-state mode. Check both paths explicitly.
+            two = counts.pop("island.evals2")
+            four = counts.pop("island.evals4")
+            visits = 1 if limit else 6 if case == "split" else 2
+            known = state == 2 or tier != "--tier=vm"
+            assert (two, four) == ((visits, 0) if known else (0, visits)), (two, four)
+            wave, dates = re.subn(rb"\A\$date\r?\n.*?\$end\r?\n", b"",
+                                  (work / "clocked.vcd").read_bytes(), flags=re.S)
+            assert dates == 1
+            groups = json.loads((work / "clocked.fusion").read_bytes())["regions"]
+            return (lines, counts, wave, (work / "clocked.json").read_bytes()), groups
+
+        for state in (2, 4):
+            for limit in ((False, True) if case == "plain" else (False,)):
+                expected, empty = simulate(state, "--tier=vm", limit)
+                assert not empty
+                lines, counts, _, _ = expected
+                if limit:
+                    assert counts["sim.end_reason"] == "zero_time_limit"
+                    assert counts["nba.scheduled"] == 5 and counts["sched.events.nba"] == 2
+                else:
+                    assert lines.count("split") == (4 if case == "split" else 0)
+                    assert [line for line in lines if line != "split"] == [
+                        "before 000", "after a00", "before a00", "after 5a0"]
+                    assert counts["sched.events.nba"] == 10
+                for tier in ("--tier=native", "--tier-check"):
+                    actual, (region,) = simulate(state, tier, limit)
+                    assert actual == expected, (state, case, tier, limit)
+                    assert region["nba_runs"] == ((1 if limit else 2) if case == "plain" else 0)
+                    assert region["fallbacks"]["scheduling"] == (6 if case == "split" else 0)
+                    assert region["observer_fallbacks"] == (2 if case == "capture" else 0)
+
+
+
 def multiple_fusion_regions(exe, work):
     # CODEGEN_SPEC P15 M1. Global ranks interleave the two chains at
     # each level. Simultaneous triggers must keep separate Active entries.
@@ -1647,6 +1719,7 @@ def main():
             branching_comb_frame_loop(exe, work)
             ordinary_native(exe, work)
         if args.group in (None, "cache"):
+            clocked_nba_runs(exe, work)
             multiple_fusion_regions(exe, work)
             fusion_check_cache(exe, work)
             fusion_repeated_writes(exe, work)

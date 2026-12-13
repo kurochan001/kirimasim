@@ -1398,7 +1398,7 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
                    << ",\"fused_member_evals\":" << counts.members
                    << ",\"direct_writes\":" << counts.writes
                    << ",\"observer_fallbacks\":" << counts.observerFallbacks
-                   << ",\"nba_runs\":0,\"heap_pushes\":" << counts.heapPushes
+                   << ",\"nba_runs\":" << counts.nbaRuns << ",\"heap_pushes\":" << counts.heapPushes
                    << ",\"heap_pops\":" << counts.heapPops
                    << ",\"fallbacks\":{\"scheduling\":" << counts.schedulingFallbacks
                    << ",\"observation\":" << counts.observerFallbacks << "}}";
