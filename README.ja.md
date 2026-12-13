@@ -54,7 +54,7 @@ UVM の参照実装をそのまま動かすこと、実用的な速さ、言語�
 kirimasim 単体を使う場合は、このリポジトリの[ビルド手順](#ビルド)から始められます。
 
 記録された版の組み合わせを再現するには、kirima-meta のルートで `python3 scripts/meta.py sync --locked` を実行します。
-[基準構成 `2026.12.0`](https://github.com/kurochan001/kirima-meta/blob/58a6afd10a5d6d2f869f672ba44b395f71e7791f/manifest.lock.json) は結合検証前です。
+[基準構成 `2026.12.1`](https://github.com/kurochan001/kirima-meta/blob/b0da79695d9199122cf5a9d8840fe8ccd28cb1c6/manifest.lock.json) は結合検証前です。
 実際に組み合わせてテストした版は[互換表](docs/COMPATIBILITY.ja.md)にまとめています。
 
 ![kirima-meta は kirimasim と関連する 9 リポジトリの版を管理します。slang は kurochan001 のフォークが管理対象で、上流は対象外です。kirimasim は slang で設計を解析し、適合テストや RTL の例を実行します。kirimasim-regress と kirimasim-bench は kirimasim を実行し、kirimasim-ams は kirimasim と kirimaspice をつなぎます。kirimasim-fmi との連携は計画中です。](docs/diagrams/related-repositories.ja.svg)

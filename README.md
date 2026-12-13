@@ -58,7 +58,7 @@ describes the motivation and approach to AI-assisted development.
 To use kirimasim on its own, follow the [build instructions](#building) in this repository.
 
 To reproduce the recorded revisions locally, run `python3 scripts/meta.py sync --locked` from the root of kirima-meta.
-[Baseline `2026.12.0`](https://github.com/kurochan001/kirima-meta/blob/58a6afd10a5d6d2f869f672ba44b395f71e7791f/manifest.lock.json) awaits integration testing.
+[Baseline `2026.12.1`](https://github.com/kurochan001/kirima-meta/blob/b0da79695d9199122cf5a9d8840fe8ccd28cb1c6/manifest.lock.json) awaits integration testing.
 [Revisions run together](docs/COMPATIBILITY.md) lists the combinations we have tested.
 
 ![kirima-meta tracks kirimasim and nine related repositories, including the kurochan001 fork of slang. Upstream slang is outside this group. kirimasim uses slang and runs conformance tests and RTL examples. kirimasim-regress and kirimasim-bench run kirimasim. kirimasim-ams connects it to kirimaspice. Integration with kirimasim-fmi is planned.](docs/diagrams/related-repositories.svg)
