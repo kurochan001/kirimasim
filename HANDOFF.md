@@ -139,7 +139,7 @@ Write the measurement plan below and submit it for review.
 - Read CLI.md 2.8 as it was written out.
 - Approve the RUNTIME_ABI diff of T1, and each proposal of T2 and T5.
 - Decide when the first UVM blocker and pillars 1 and 2 start.
-- Review the [P12](docs/notes/p12-code-coverage-plan.md) M1 and P10 M2a specifications together. The maintainer approved the P12 plan on 2026-12-13.
+- [P12](docs/notes/p12-code-coverage-plan.md) M1, P10 M2a and [P12 M2](docs/measurements/2026-12-13/p12-m2/summary.md) are implemented. The next P12 specification to review is M3 for toggles.
 - Approve the [P14 plan](docs/notes/p14-integrated-debug-plan.md) for schematics, tracing and an integrated debug view in VS Code (added 2026-12-01), choose its place in the order, and decide its approvals: a new repository kirimasim-vscode, elkjs under the EPL-2.0 for the extension only, `introspect` depending on `sir`, and pywellen for the Python service.
 - Review the [P15](docs/notes/p15-fewer-events-plan.md) specification changes separately as they are proposed. M1 follows P12 M2 and requires a CODEGEN_SPEC amendment.
 - Set the threshold for the [parallel execution plan](docs/notes/p6-parallel-execution-plan.md) after its M0 study. The study follows P15 M2. Implementation depends on meeting the entry criterion.
@@ -147,7 +147,7 @@ Write the measurement plan below and submit it for review.
 
 ## 5. Side milestones and approvals still open
 
-Work on one side milestone at a time. Within P8–P11 the order remains P10 M1, P8 M1, P8 M1b, P8 M3 and then P9 when pillar 1 frames exist. On 2026-12-13 the maintainer approved the [P8 plan](docs/notes/p8-design-introspection-plan.md) and items 1–4 for M1, and item 1 of the [P12 plan](docs/notes/p12-code-coverage-plan.md). [P8 M1](docs/notes/p8-m1-proposal.md#implementation) is implemented. P8 M1b and M3, P9, P11, P10 M2 and M3 and the individual P12 specifications need separate approval. Take P12 M1 with P10 M2a, followed immediately by P12 M2.
+Work on one side milestone at a time. Within P8–P11 the order remains P10 M1, P8 M1, P8 M1b, P8 M3 and then P9 when pillar 1 frames exist. On 2026-12-13 the maintainer approved the [P8 plan](docs/notes/p8-design-introspection-plan.md) and items 1–4 for M1, and item 1 of the [P12 plan](docs/notes/p12-code-coverage-plan.md). [P8 M1](docs/notes/p8-m1-proposal.md#implementation) is implemented. P8 M1b and M3, P9, P11, the remaining P10 items and the specifications for P12 M3–M5 need separate approval.
 
 The [P13 plan](docs/notes/p13-waveform-viewer-plan.md) for working with the Surfer waveform viewer was approved by the maintainer on 2026-11-30, with its order: M1 right after P8 M1, M2 after P8 M3, M3 after P9 M5, M4 after M3, one side milestone at a time. Each milestone starts with its own proposal. pywellen 0.25.7 is approved for a check tool under `tools/` only, and Surfer's source may be read, but no code of it is copied into kirimasim. The [P14 plan](docs/notes/p14-integrated-debug-plan.md) for schematics, tracing and an integrated debug view in VS Code (added 2026-12-01, at the maintainer's request) is proposed and not approved, and its place in the order is not chosen; its M0 needs nothing beyond main. Do not start it before the plan is approved.
 

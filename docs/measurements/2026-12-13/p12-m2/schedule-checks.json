@@ -1,0 +1,384 @@
+{
+  "schema": 1,
+  "revision": "7576f3bf618e905248a226eb5e7cd83c026553be",
+  "binary_sha256": "05c1034453130b4655b46a230e9efcdb3d46365244caf11ec93a58ed20e87209",
+  "results_sha256": "0c68ef3ef4a3d65ae513f775ddda0732720d263ce88c432f60d46c09cec67937",
+  "additional_routes": {
+    "flat_native": [
+      "--tier=native",
+      "--disable-pass=islands"
+    ],
+    "flat_check": [
+      "--tier-check",
+      "--disable-pass=islands"
+    ]
+  },
+  "daily": {
+    "conditions": 94,
+    "additional_runs": 188,
+    "vm_entries": 1013415186,
+    "native_calls": 0,
+    "check_native_calls": 0,
+    "fused_member_evals": 0,
+    "fusion_fallbacks": 0,
+    "stdout_or_file_mismatches": 0,
+    "vm_entry_vector_mismatches": 0,
+    "pair_digest_sha256": "a02f6eec7a92d95cd2c9abd9a2047b5234c55f572a9224410c01ff2aa68ab105"
+  },
+  "coremark": {
+    "conditions": 4,
+    "additional_runs": 8,
+    "vm_entries": 6027460444,
+    "native_calls": 0,
+    "check_native_calls": 0,
+    "fused_member_evals": 0,
+    "fusion_fallbacks": 0,
+    "stdout_or_file_mismatches": 0,
+    "vm_entry_vector_mismatches": 0,
+    "pair_digest_sha256": "dd3ca4e21c210a7ea49b54471a89db503b39402b463ee71c297db8ab9fa2f40b"
+  },
+  "different_counts": 6729,
+  "differences": [
+    {
+      "case": "ibex-2-443198",
+      "different": 518,
+      "kinds": {
+        "line": 378,
+        "branch": 140
+      },
+      "covered_only_without_islands": 0,
+      "covered_only_with_islands": 0,
+      "more_with_islands": 85
+    },
+    {
+      "case": "ibex-4-443198",
+      "different": 469,
+      "kinds": {
+        "line": 348,
+        "branch": 121
+      },
+      "covered_only_without_islands": 0,
+      "covered_only_with_islands": 0,
+      "more_with_islands": 92
+    },
+    {
+      "case": "cva6-2-3000000",
+      "different": 2785,
+      "kinds": {
+        "line": 1891,
+        "branch": 894
+      },
+      "covered_only_without_islands": 9,
+      "covered_only_with_islands": 0,
+      "more_with_islands": 416
+    },
+    {
+      "case": "cva6-4-3000000",
+      "different": 2935,
+      "kinds": {
+        "line": 1992,
+        "branch": 943
+      },
+      "covered_only_without_islands": 9,
+      "covered_only_with_islands": 0,
+      "more_with_islands": 444
+    },
+    {
+      "case": "daily-comb_chain-2-1",
+      "different": 5,
+      "kinds": {
+        "line": 4,
+        "branch": 1
+      },
+      "covered_only_without_islands": 0,
+      "covered_only_with_islands": 0,
+      "more_with_islands": 0
+    },
+    {
+      "case": "daily-comb_chain-2-3000000",
+      "different": 6,
+      "kinds": {
+        "line": 4,
+        "branch": 2
+      },
+      "covered_only_without_islands": 0,
+      "covered_only_with_islands": 0,
+      "more_with_islands": 0
+    },
+    {
+      "case": "daily-comb_chain-4-1",
+      "different": 5,
+      "kinds": {
+        "line": 4,
+        "branch": 1
+      },
+      "covered_only_without_islands": 0,
+      "covered_only_with_islands": 0,
+      "more_with_islands": 0
+    },
+    {
+      "case": "daily-comb_chain-4-3000000",
+      "different": 6,
+      "kinds": {
+        "line": 4,
+        "branch": 2
+      },
+      "covered_only_without_islands": 0,
+      "covered_only_with_islands": 0,
+      "more_with_islands": 0
+    }
+  ],
+  "cva6_flat_only_both_state_modes": [
+    {
+      "i": 6944,
+      "kind": "branch",
+      "instance": "top.dut.ex_stage_i.lsu_i",
+      "source": [
+        37,
+        742,
+        11
+      ],
+      "ordinal": 0,
+      "arm": "true",
+      "flat": 284,
+      "islands": 0
+    },
+    {
+      "i": 6946,
+      "kind": "line",
+      "instance": "top.dut.ex_stage_i.lsu_i",
+      "source": [
+        37,
+        743,
+        13
+      ],
+      "ordinal": 0,
+      "arm": "",
+      "flat": 284,
+      "islands": 0
+    },
+    {
+      "i": 6952,
+      "kind": "branch",
+      "instance": "top.dut.ex_stage_i.lsu_i",
+      "source": [
+        37,
+        752,
+        7
+      ],
+      "ordinal": 1,
+      "arm": "1",
+      "flat": 1,
+      "islands": 0
+    },
+    {
+      "i": 6966,
+      "kind": "line",
+      "instance": "top.dut.ex_stage_i.lsu_i",
+      "source": [
+        37,
+        766,
+        11
+      ],
+      "ordinal": 0,
+      "arm": "",
+      "flat": 1,
+      "islands": 0
+    },
+    {
+      "i": 6967,
+      "kind": "line",
+      "instance": "top.dut.ex_stage_i.lsu_i",
+      "source": [
+        37,
+        767,
+        11
+      ],
+      "ordinal": 0,
+      "arm": "",
+      "flat": 1,
+      "islands": 0
+    },
+    {
+      "i": 6968,
+      "kind": "line",
+      "instance": "top.dut.ex_stage_i.lsu_i",
+      "source": [
+        37,
+        768,
+        11
+      ],
+      "ordinal": 0,
+      "arm": "",
+      "flat": 1,
+      "islands": 0
+    },
+    {
+      "i": 6970,
+      "kind": "branch",
+      "instance": "top.dut.ex_stage_i.lsu_i",
+      "source": [
+        37,
+        768,
+        11
+      ],
+      "ordinal": 1,
+      "arm": "false",
+      "flat": 1,
+      "islands": 0
+    },
+    {
+      "i": 6972,
+      "kind": "line",
+      "instance": "top.dut.ex_stage_i.lsu_i",
+      "source": [
+        37,
+        770,
+        11
+      ],
+      "ordinal": 0,
+      "arm": "",
+      "flat": 1,
+      "islands": 0
+    },
+    {
+      "i": 6974,
+      "kind": "branch",
+      "instance": "top.dut.ex_stage_i.lsu_i",
+      "source": [
+        37,
+        770,
+        11
+      ],
+      "ordinal": 1,
+      "arm": "false",
+      "flat": 1,
+      "islands": 0
+    }
+  ],
+  "diagnostic_vm": {
+    "distinct_points": {
+      "ibex": 534,
+      "cva6": 2981,
+      "comb_chain": 6
+    },
+    "point_comparisons": 14108,
+    "count_mismatches": 0,
+    "vm_entry_vector_mismatches": 0,
+    "stdout_mismatches": 0,
+    "runs": [
+      {
+        "case": "ibex-2-443198",
+        "schedule": "flat",
+        "processes": 945,
+        "points": 534,
+        "counts_sha256": "2c3d9194376892b36cb4077b7c8f4f96ca03323b2283121cfc668ea8fdefa1e4"
+      },
+      {
+        "case": "ibex-2-443198",
+        "schedule": "islands",
+        "processes": 945,
+        "points": 534,
+        "counts_sha256": "8b931fd963cf73526a1ad14477dea6b8e8367300cf8be9a5a8a31312427c8f05"
+      },
+      {
+        "case": "ibex-4-443198",
+        "schedule": "flat",
+        "processes": 945,
+        "points": 534,
+        "counts_sha256": "5b55bd8afb92426e88f0dbab3431510ba71e247279b5c4a7366948c5a73afbf6"
+      },
+      {
+        "case": "ibex-4-443198",
+        "schedule": "islands",
+        "processes": 945,
+        "points": 534,
+        "counts_sha256": "4d46eaffdba707e99370c37738959722415511306097659be8d4d8ae622eab0a"
+      },
+      {
+        "case": "cva6-2-3000000",
+        "schedule": "flat",
+        "processes": 11921,
+        "points": 2981,
+        "counts_sha256": "63816b7faf3c35afd6a0b623c0178f09bd7bb8698ff533a09aaf4a7814b4ab2d"
+      },
+      {
+        "case": "cva6-2-3000000",
+        "schedule": "islands",
+        "processes": 11921,
+        "points": 2981,
+        "counts_sha256": "e16f6f2daca17614b6c82da845cc1a2136631c96556b20313f78582c099d8662"
+      },
+      {
+        "case": "cva6-4-3000000",
+        "schedule": "flat",
+        "processes": 11921,
+        "points": 2981,
+        "counts_sha256": "8c8d16f1b6e85540cb88bc8e67df355a98dc6880fdb0f8df1ca7642a2b027c0e"
+      },
+      {
+        "case": "cva6-4-3000000",
+        "schedule": "islands",
+        "processes": 11921,
+        "points": 2981,
+        "counts_sha256": "8c0dcedf61f773bcbadc900214c3268a5e0e4646fcfc630562dab6f229176fa5"
+      },
+      {
+        "case": "daily-comb_chain-2-1",
+        "schedule": "flat",
+        "processes": 9,
+        "points": 6,
+        "counts_sha256": "2225f05d25157f02c646c907794c38b9005542a2840cf2dc4ada719cbf699edb"
+      },
+      {
+        "case": "daily-comb_chain-2-1",
+        "schedule": "islands",
+        "processes": 9,
+        "points": 6,
+        "counts_sha256": "56787c39f963939a5ea5664968e6048fab3e9ce62ec0f9830e9f745c2f3db23e"
+      },
+      {
+        "case": "daily-comb_chain-2-3000000",
+        "schedule": "flat",
+        "processes": 9,
+        "points": 6,
+        "counts_sha256": "f0d4978bb7144cab0f9d65f92c38dee5a2602cf5be3ded3e38430cc097d7eb68"
+      },
+      {
+        "case": "daily-comb_chain-2-3000000",
+        "schedule": "islands",
+        "processes": 9,
+        "points": 6,
+        "counts_sha256": "c78ad626d99c79f888da74f383d2a529ec74a1e4bea528dc775f7946515efd41"
+      },
+      {
+        "case": "daily-comb_chain-4-1",
+        "schedule": "flat",
+        "processes": 9,
+        "points": 6,
+        "counts_sha256": "2225f05d25157f02c646c907794c38b9005542a2840cf2dc4ada719cbf699edb"
+      },
+      {
+        "case": "daily-comb_chain-4-1",
+        "schedule": "islands",
+        "processes": 9,
+        "points": 6,
+        "counts_sha256": "56787c39f963939a5ea5664968e6048fab3e9ce62ec0f9830e9f745c2f3db23e"
+      },
+      {
+        "case": "daily-comb_chain-4-3000000",
+        "schedule": "flat",
+        "processes": 9,
+        "points": 6,
+        "counts_sha256": "f0d4978bb7144cab0f9d65f92c38dee5a2602cf5be3ded3e38430cc097d7eb68"
+      },
+      {
+        "case": "daily-comb_chain-4-3000000",
+        "schedule": "islands",
+        "processes": 9,
+        "points": 6,
+        "counts_sha256": "c78ad626d99c79f888da74f383d2a529ec74a1e4bea528dc775f7946515efd41"
+      }
+    ]
+  }
+}
