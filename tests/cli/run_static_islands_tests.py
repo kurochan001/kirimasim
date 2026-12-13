@@ -1228,7 +1228,7 @@ endmodule
             got, members = observe(state, mode)
             assert expected == got and members.keys() == reference.keys(), (state, mode)
             report = (work / "mixed.txt").read_text().splitlines()
-            assert "reason codegen-unsupported 4" in report
+            assert "reason codegen-unsupported 2" in report
             assert not json.loads((work / "mixed-fusion.json").read_text())["regions"]
             rejections = {members[name]["island"]: members[name]
                           for name in ("top.always_comb1", "top.always_ff1")}
@@ -1240,12 +1240,11 @@ endmodule
                 cyclic = name in ("top.always_comb3", "top.always_comb4")
                 assert (" scc=" in line) == cyclic
                 rejected = rejections[row["island"]]
-                fallback = cyclic or row is rejected
+                fallback = row is rejected
                 assert ("fallback=codegen-unsupported" in line) == fallback
                 assert row["blocking_members"] == ([rejected["process_id"]] if fallback else [])
                 assert row["rejection"] == ("process-frame" if row is rejected else None)
-                assert row["generation"] == ("rejected" if row is rejected else
-                                             "blocked-by-peer" if cyclic else "available")
+                assert row["generation"] == ("rejected" if row is rejected else "available")
                 checked = mode == "--tier-check"
                 assert row["vm_entries"] == (visits if fallback else 0)
                 assert row["native_calls"] == (0 if fallback or checked else visits)
