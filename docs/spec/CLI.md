@@ -408,6 +408,23 @@ Input errors precede
 simulation. Use the same output destination, result reporting, end
 conditions and write errors as for functional coverage.
 
+### 2.11 Simulation threads (P7 parallel execution M1)
+
+`--sim-threads=<n>` sets the maximum number of execution threads in one
+simulation, including the simulation thread. The default is 1. A larger
+value permits the work defined in SCHEDULER_SPEC 3. It makes no promise
+of worker use. Front-end compilation, native compilation and regression
+concurrency are separate. This option is pending implementation in M2.
+
+Accept a single nonempty string of decimal digits denoting 1 through
+4294967295, on simulation from source or saved SIR. Reject a duplicate,
+invalid value or use with a dump or other subcommand before simulation
+with exit code 2. The count is a run setting. It changes neither saved
+SIR nor native model identity. Never allocate workers in proportion to an
+unchecked request. Bound the pool by available resources and certified
+work. With no eligible work or an unavailable pool, run on the simulation
+thread. The option cannot enable islands or change the selected tier.
+
 ## 3. Where output goes
 
 - **Standard output:** only what the design prints (`$display`, `$write`, `$strobe`, `$monitor` and so on). The test suite compares standard output only (TEST_SUITE.md). The exceptions are the SIR of `--dump-sir` and the JSON of `--stats=json` (written last).

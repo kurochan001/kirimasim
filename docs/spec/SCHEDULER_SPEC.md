@@ -187,6 +187,48 @@ reference algorithm. The diagnostic execution records the rate at
 which slots and evaluations take the single entry and the reasons for
 using the event path.
 
+### Independent evaluations within one Active entry (P7 M1)
+
+The one-thread algorithm defines the result. At a fixed seed, schedule
+and island setting, thread count preserves stdout, diagnostics, waveform
+changes, coverage, exit status and the logical counters in PERFORMANCE 3.
+Use the same checks at the same logical positions for an identical
+sequence of external inputs. The real arrival times of signals and wall
+deadlines can differ between runs.
+
+1. **Binding.** Certify the complete read and write sets of each task
+   in physical storage, including aliases, triggers, NBA destinations and
+   intermediate values. Within a group require disjoint writers, no
+   read of another task's output, no ordering dependency and no visible
+   effect except the effects that can be recorded exactly. A cycle, a
+   foreign call, random draw, I/O, end request, wait or unproved access
+   stays serial. A process that controls a clock cannot be skipped.
+2. **Dispatch.** Use only a contiguous group of ready evaluations that
+   the serial algorithm can take in one Active entry. Never cross a queue
+   entry, a region or an NBA application. Recheck generations, live
+   observers, callbacks, limits and dependencies at dispatch and before
+   committing a result. Keep race exploration serial. If proof fails,
+   take the original serial path at the first uncommitted position.
+3. **Commit.** Read stable inputs. Keep each task's tentative writes,
+   NBA issues, hits, notifications and counters private. The simulation
+   thread applies effects at their original positions, including wait
+   rearming, issue order relative to older NBAs and notification order.
+   Recheck the next ready member after each commit. If a newly ready
+   member belongs earlier, discard the speculative suffix and resume
+   the normal algorithm. Never replay a committed prefix.
+4. **Stops and errors.** Use the original interrupt and limit checkpoints.
+   Where a checkpoint or early exit could expose a prefix within a task,
+   require an exact ordered record of that prefix or run it serially.
+   Only errors reached in reference order are visible. On a stop, error
+   or `$finish`, retain the serial prefix and discard all later work.
+   Retry a failed speculation only from an untouched position. Charge
+   counters and coverage once for committed execution. Tier checking
+   compares the same ordered effects as on one thread.
+5. **Barrier.** Finish the ordered commit before a dependent evaluation.
+   At a time-slot boundary no worker retains pending effects. Sample
+   toggles and waveforms once at their usual positions. Observe the
+   worker lifetime and pause rules in RUNTIME_ABI 5.
+
 ## 4. Orders that are set, and orders that are not
 
 ### 4.1 Orders the standard guarantees
