@@ -54,6 +54,11 @@ add_test(NAME cli/coverage_file
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/coverage_file PROPERTIES LABELS Cli)
 
+add_test(NAME cli/scalar_locals
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_scalar_locals.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/scalar_locals PROPERTIES LABELS Cli TIMEOUT 300)
+
 add_test(NAME cli/simulation_threads
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_sim_threads_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>)

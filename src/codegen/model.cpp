@@ -472,7 +472,7 @@ public:
         if (hasFrame) out_ << "  auto* locals = static_cast<W4*>(f.payload);\n";
         if (checkpoints_ && blocks_.size() > 1) emitProcessService();
         if (wideWords_) out_ << "  uint64_t w[" << wideWords_ << "];\n";
-        if (!types_.empty()) out_ << "  W4 t[" << types_.size() << "];\n";
+        declareTemps();
         if (mixed) {
             out_ << "  switch(f.continuation) {";
             std::set<std::uint32_t> returns;
@@ -561,7 +561,7 @@ public:
         planRepeatedReads();
         out_ << "static void fused_member" << member << "("
              << (covered ? "kirima_context* ctx," : "") << "kirima_fusion_batch& batch) {\n";
-        if (!types_.empty()) out_ << "  W4 t[" << types_.size() << "];\n";
+        declareTemps();
         for (const auto& in : blocks_.front().instrs)
             if (in.op != Op::Ret && !instruction(in)) return {};
         out_ << "}\n";
@@ -640,6 +640,48 @@ private:
     };
     std::vector<std::vector<Projection>> packedReads_;
     std::vector<std::uint32_t> readAlias_;
+
+    // Keep the shared W4 array across branches, function splits and waits.
+    // In one straight-line block each load or expression defines a fresh SSA
+    // value. In approximate mode both paths clear the unknown bits first.
+    bool integerLocals_ = false;
+    bool canUseIntegerLocals() const {
+        if (!approximateTwo_ || waiting_ || countedSlot_ != sir::kNone || blocks_.size() != 1)
+            return false;
+        const auto& block = blocks_.front();
+        if (!block.params.empty() || block.instrs.size() > partSize ||
+            block.instrs.back().op != Op::Ret)
+            return false;
+        return std::ranges::all_of(block.instrs, [](const sir::Instr& in) {
+            if (in.result == sir::kNone) return true;
+            if (!scalar(in.type)) return false;
+            if (in.op == Op::Load) return true;
+            // Indexed loads, calls and frame reads have separate result paths.
+            return std::ranges::all_of(in.operands, [](const auto& o) {
+                return o.kind == Operand::Kind::Temp || o.kind == Operand::Kind::Const;
+            });
+        });
+    }
+
+    void declareTemps() {
+        integerLocals_ = canUseIntegerLocals();
+        if (!integerLocals_ && !types_.empty()) out_ << "  W4 t[" << types_.size() << "];\n";
+    }
+
+    void assignScalar(std::uint32_t dest, const std::string& rhs) {
+        if (!integerLocals_) {
+            out_ << "  t[" << dest << "] = " << rhs << ";\n";
+            return;
+        }
+        assignInteger(dest, "(" + rhs + ").a");
+    }
+
+    void assignInteger(std::uint32_t dest, const std::string& rhs) {
+        const auto width = types_[dest].width;
+        const auto bits = width <= 8 ? 8 : width <= 16 ? 16 : width <= 32 ? 32 : 64;
+        out_ << "  const uint" << bits << "_t t" << dest << " = static_cast<uint" << bits << "_t>(("
+             << rhs << ") & mask(" << width << "));\n";
+    }
 
     void planRepeatedReads() {
         // Within one basic block a plain load has no side effects. A kernel
@@ -844,9 +886,10 @@ private:
         const bool four = sir::isFourState(d_.slot(target.asSlot()).type);
         if (guard_ && four)
             guard_->push_back(sir::physicalRange(d_, {target.asSlot(), elem, 1, lsb, width}));
-        out_ << "  t[" << dest << "] = " << (two && four ? "to2(" : "") << "load(" << data << ","
-             << lsb << "," << width << "," << (four ? 2 : 1) << "," << (!guard_ && four) << ")"
-             << (two && four ? ")" : "") << ";\n";
+        std::ostringstream rhs;
+        rhs << (two && four ? "to2(" : "") << "load(" << data << "," << lsb << "," << width << ","
+            << (four ? 2 : 1) << "," << (!guard_ && four) << ")" << (two && four ? ")" : "");
+        assignScalar(dest, rhs.str());
     }
 
     sir::Type type(const Operand& o) const {
@@ -855,7 +898,10 @@ private:
         return {};
     }
     std::string value(const Operand& o, bool pattern = false) const {
-        if (o.kind == Operand::Kind::Temp) return "t[" + std::to_string(readAlias_[o.id]) + "]";
+        if (o.kind == Operand::Kind::Temp) {
+            const auto id = std::to_string(readAlias_[o.id]);
+            return integerLocals_ ? "W4{t" + id + ",0}" : "t[" + id + "]";
+        }
         const auto& c = d_.constant(o.asConst());
         const bool normalize = approximateTwo_ && !pattern;
         const auto a = c.aWords.empty() ? 0 : c.aWords[0];
@@ -1058,10 +1104,13 @@ private:
             return std::ranges::all_of(c.bWords, [](auto w) { return w == 0; });
         };
         if (!std::ranges::all_of(in.operands, known)) return {};
-        std::ostringstream expr;
-        expr << "W4{(" << value(in.operands[0]) << ".a " << op << ' ' << value(in.operands[1])
-             << ".a) & mask(" << in.type.width << "),0}";
-        return expr.str();
+        const auto word = [&](const Operand& o) {
+            // In C++, two uint16_t operands can promote to signed int.
+            if (integerLocals_ && o.kind == Operand::Kind::Temp)
+                return "uint64_t{t" + std::to_string(readAlias_[o.id]) + "}";
+            return value(o) + ".a";
+        };
+        return word(in.operands[0]) + " " + std::string(op) + " " + word(in.operands[1]);
     }
     std::string expression(const sir::Instr& in) const {
         const auto& ops = in.operands;
@@ -1356,10 +1405,16 @@ private:
             }))
             return false;
         auto rhs = knownExpression(in);
-        if (rhs.empty()) rhs = expression(in);
-        if (rhs.empty()) return false;
-        out_ << "  t[" << in.result.index()
-             << "] = " << (fourResult(in.type) ? rhs : "to2(" + rhs + ")") << ";\n";
+        if (rhs.empty()) {
+            rhs = expression(in);
+            if (rhs.empty()) return false;
+        } else if (integerLocals_) {
+            assignInteger(in.result.index(), rhs);
+            return true;
+        } else {
+            rhs = "W4{(" + rhs + ") & mask(" + std::to_string(in.type.width) + "),0}";
+        }
+        assignScalar(in.result.index(), fourResult(in.type) ? rhs : "to2(" + rhs + ")");
         return true;
     }
 };
