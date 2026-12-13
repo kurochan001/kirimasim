@@ -1440,6 +1440,77 @@ endmodule""".replace("OBSERVER", observer))
                     "island.member_evals"]
 
 
+def multiple_fusion_regions(exe, work):
+    # CODEGEN_SPEC P15 M1. Global ranks interleave the two chains at
+    # each level. Simultaneous triggers must keep separate Active entries.
+    src = work / "regions.sv"
+    saved = work / "regions.sir"
+    kinds = "--code-coverage=line,branch"
+    for observed in (False, True):
+        src.write_text("""module top;
+  bit [7:0] i, a, b, c, j, x, y, z;
+  always_comb a = i ^ 8'h5a;
+  always_comb x = j ^ 8'h5a;
+  always_comb b = a + 1;
+  always_comb y = x + 1;
+  always_comb c = b ^ 8'h3c;
+  always_comb z = y ^ 8'h3c;
+  OBSERVER
+  initial begin
+    #1; i = 1;
+    #1; $display("%h %h", c, z); j = 2;
+    #1; $display("%h %h", c, z); i = 3; j = 4;
+    #1; $display("%h %h", c, z); j = 5; i = 6;
+    #1; $display("%h %h", c, z); i = 7;
+    #1; $display("%h %h", c, z); $finish;
+  end
+endmodule
+""".replace("OBSERVER", 'initial begin #1; @(a); $display("observed %h", a); end'
+            if observed else ""))
+        saved.write_text(run(exe, work, kinds, "--dump-sir=1", src).stdout)
+        for state in (2, 4):
+            def simulate(tier, *extra):
+                result = run(exe, work, f"--state={state}", tier, kinds, f"--load-sir={saved}",
+                             "--coverage=regions.json", "--report-tier=regions.jsonl",
+                             "--report-fusion=regions.fusion", "--stats=json",
+                             f"--cache-dir={work}/regions-cache", *extra)
+                *lines, stats = result.stdout.splitlines()
+                counts = json.loads(stats)
+                keys = ("slot.writes", "slot.changes", "wait.subscriptions", "island.member_evals",
+                        "sched.events.active", "sim.end_time")
+                rows = [json.loads(line) for line in (work / "regions.jsonl").read_text().splitlines()]
+                regions = json.loads((work / "regions.fusion").read_text())["regions"]
+                return (lines, [counts[k] for k in keys], (work / "regions.json").read_bytes()), rows, regions
+
+            def value(v):
+                return ((v ^ 0x5a) + 1) ^ 0x3c
+
+            expected, vm, empty = simulate("--tier=vm")
+            assert not empty
+            assert [line for line in expected[0] if not line.startswith("observed")] == [
+                f"{value(i):02x} {value(j):02x}" for i, j in ((1, 0), (1, 2), (3, 4), (6, 5), (7, 5))]
+            assert sum(line.startswith("observed") for line in expected[0]) == int(observed)
+            for mode in ("--tier=native", "--tier-check"):
+                actual, rows, regions = simulate(mode)
+                assert actual == expected, (state, observed, mode)
+                assert [r["id"] for r in regions] == ([1] if observed else [0, 1]), regions
+                for region in regions:
+                    assert region["fused_member_evals"] >= 3 and region["direct_writes"] > 0, region
+                    assert region["heap_pushes"] > 0 and region["fallbacks"]["scheduling"] > 0
+                for island in (0, 1):
+                    members = [r for r in rows if r["island"] == island]
+                    reference = sum(r["vm_entries"] for r in vm if r["island"] == island)
+                    assert len(members) == 3
+                    if mode == "--tier=native":
+                        fused = sum(r["fused_member_evals"] for r in regions if r["id"] == island)
+                        assert sum(r["native_calls"] for r in members) + fused == reference
+                    else:
+                        assert sum(r["check_vm_entries"] for r in members) == reference
+            guarded, _, absent = simulate("--tier=native", "--wave=regions.vcd", "--wave-glitches")
+            assert guarded == expected and not absent
+
+
+
 def fusion_check_cache(exe, work):
     # The two modes must each build once and reuse their own binary.
     source = Path(__file__).resolve().parents[2] / "bench/comb_chain.sv"
@@ -1576,6 +1647,7 @@ def main():
             branching_comb_frame_loop(exe, work)
             ordinary_native(exe, work)
         if args.group in (None, "cache"):
+            multiple_fusion_regions(exe, work)
             fusion_check_cache(exe, work)
             fusion_repeated_writes(exe, work)
             tier_report(exe, work)

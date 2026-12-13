@@ -1459,8 +1459,8 @@ std::string emitFusion(const sir::Design& d, std::vector<analysis::IslandMember>
     bool covered = false;
     for (const auto& m : members) {
         const auto& proc = d.process(m.process);
-        if (m.island != members.front().island || proc.kind != sir::ProcessKind::Comb ||
-            !proc.frame.empty() || proc.writes.size() != 1 || proc.blocks.size() != 1)
+        if (proc.kind != sir::ProcessKind::Comb || !proc.frame.empty() || proc.writes.size() != 1 ||
+            proc.blocks.size() != 1)
             return {};
         const auto output = proc.writes.front().slot;
         if (outputs[output.index()] != sir::kNone) return {};
@@ -1753,8 +1753,8 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
         }
     }
     std::string fusion;
-    if (!table.members.empty() && supported[table.members.front().island] &&
-        table.members.size() <= 64)
+    if (!table.members.empty() && table.members.size() <= 64 &&
+        std::ranges::all_of(supported, [](bool ok) { return ok; }))
         fusion = emitFusion(d, table.members, slots, known, guards != nullptr, checkBounds,
                             options.approximateTwoState, options.checkFusion, functions);
     result.hasFusion = !fusion.empty();

@@ -910,7 +910,9 @@ void Scheduler::wakeIslandMember(ProcessId p, bool event) {
     }
     dirty.push_back({proc.islandLevel, p.index(), order, proc.gen, round});
     std::push_heap(dirty.begin(), dirty.end());
-    if (reportFusion_ && proc.island == combIsland_) ++fusionCounts_.heapPushes;
+    if (reportFusion_) {
+        if (auto* region = fusionFor(proc.island)) ++region->counts.heapPushes;
+    }
 }
 
 void Scheduler::nameIterationSlot(SlotId slot, std::string name) {
@@ -958,6 +960,11 @@ bool Scheduler::enterIteration(std::uint32_t component, const DirtyMember& membe
     activeRound_ = member.iteration;
     return true;
 }
+Scheduler::FusionRegion* Scheduler::fusionFor(std::uint32_t island) {
+    const auto at = std::ranges::find(fusionRegions_, island, &FusionRegion::island);
+    return at == fusionRegions_.end() ? nullptr : &*at;
+}
+
 void Scheduler::bindCombGroup(std::vector<CombMember> members, bool (*ready)(void*), void* host,
                               const kirima_fusion_body* fusion, const kirima_fusion_body* known) {
     if (members.size() < 2 || members.size() > 64) return;
@@ -965,19 +972,37 @@ void Scheduler::bindCombGroup(std::vector<CombMember> members, bool (*ready)(voi
         return std::pair{processes_[a.process.index()].islandLevel, a.process.index()} <
                std::pair{processes_[b.process.index()].islandLevel, b.process.index()};
     });
+    // Service 19 uses descriptor-wide ranks. Partition them by the queue
+    // entry they can belong to, without compacting or renumbering ranks.
+    const auto islandOf = [&](const auto& m) { return processes_[m.process.index()].island; };
+    std::vector<FusionRegion> regions;
+    std::uint64_t blocked = 0;
     std::vector<CombStep> steps;
     for (const auto& member : members) {
+        const auto island = islandOf(member);
+        const auto group = std::ranges::find(regions, island, &FusionRegion::island);
+        const auto producer = UINT64_C(1) << steps.size();
+        if (group == regions.end())
+            regions.push_back({island, producer, {}});
+        else
+            group->mask |= producer;
+        if (member.observed) blocked |= producer;
         const auto output = member.output;
         const auto& list = subscriptions_[output.index()];
-        if (list.dynamicOrder) return;
+        if (list.dynamicOrder) blocked |= producer;
         CombStep step{member, 0, {}, list.observationGeneration};
         for (const auto arm : list.bound) {
             const auto at = std::ranges::find(members, arm.process, &CombMember::process);
-            if (at == members.end()) return;
+            if (at == members.end() || islandOf(*at) != island) {
+                blocked |= producer;
+                continue;
+            }
             const auto rank = static_cast<std::size_t>(at - members.begin());
-            if (rank <= steps.size()) return;
             const auto& item = preparedArms_[arm.index].item;
-            if (item.edge != Edge::Any || item.guard) return;
+            if (rank <= steps.size() || item.edge != Edge::Any || item.guard) {
+                blocked |= producer;
+                continue;
+            }
             const auto bit = UINT64_C(1) << rank;
             if (!item.part.width || item.part.width == store_.layout(output).width)
                 step.consumers |= bit;
@@ -986,7 +1011,12 @@ void Scheduler::bindCombGroup(std::vector<CombMember> members, bool (*ready)(voi
         }
         steps.push_back(std::move(step));
     }
-    combIsland_ = processes_[members.front().process.index()].island;
+    std::erase_if(regions, [&](const auto& region) {
+        return (region.mask & blocked) || std::popcount(region.mask) < 2;
+    });
+    if (regions.empty()) return;
+    std::ranges::sort(regions, {}, &FusionRegion::island);
+    fusionRegions_ = std::move(regions);
     combSteps_ = std::move(steps);
     combHostReady_ = ready;
     combHost_ = host;
@@ -1037,12 +1067,13 @@ void Scheduler::bindCombGroup(std::vector<CombMember> members, bool (*ready)(voi
 }
 
 void Scheduler::failFusionCheck(SlotId slot) {
-    fail("tier-check island=" + std::to_string(combIsland_) +
+    fail("tier-check island=" + std::to_string(islandBatches_[runningBatch_].island) +
          " member=" + std::to_string(fusionCheck_.row) + " time=" + std::to_string(time_) +
          " slot=" + std::to_string(slot.index()) + " fused write or member order mismatch");
 }
 
-void Scheduler::startFusionCheck(const kirima_fusion_body& body, std::uint64_t ready) {
+void Scheduler::startFusionCheck(const kirima_fusion_body& body, std::uint64_t ready,
+                                 FusionCounts& counts) {
     auto& check = fusionCheck_;
     try {
         check.records.resize(combTraceCapacity_);
@@ -1100,15 +1131,15 @@ void Scheduler::startFusionCheck(const kirima_fusion_body& body, std::uint64_t r
         view = covered.batch;
     }
     if (reportFusion_) {
-        ++fusionCounts_.calls;
-        fusionCounts_.members += std::popcount(view.visited);
-        fusionCounts_.writes += view.changes;
+        ++counts.calls;
+        counts.members += std::popcount(view.visited);
+        counts.writes += view.changes;
     }
     const auto& first = combSteps_[std::countr_zero(ready)].member;
     check.output = first.output;
     check.row = first.row;
     if (trace.count > trace.capacity || trace.count > combTraceCapacity_) {
-        fail("tier-check island=" + std::to_string(combIsland_) +
+        fail("tier-check island=" + std::to_string(islandBatches_[runningBatch_].island) +
              " member=" + std::to_string(check.row) + " time=" + std::to_string(time_) +
              " fused write trace overflow");
         return;
@@ -1198,7 +1229,8 @@ void Scheduler::rearmComb(ProcessId p) {
     counters_.increment(cSubscriptions_, binding.wait.count);
 }
 
-void Scheduler::evaluateFusedComb(const kirima_fusion_body& fusion, std::uint64_t ready) {
+void Scheduler::evaluateFusedComb(const kirima_fusion_body& fusion, std::uint64_t ready,
+                                  FusionCounts& counts) {
     kirima_fusion_batch view{
         interruptTaken_ ? nullptr : interruptFlag_,
         {store_.domainWords(Domain::Two).data(), store_.domainWords(Domain::Four).data()},
@@ -1239,9 +1271,9 @@ void Scheduler::evaluateFusedComb(const kirima_fusion_body& fusion, std::uint64_
         rearmComb(p);
     }
     if (reportFusion_) {
-        ++fusionCounts_.calls;
-        fusionCounts_.members += visits;
-        fusionCounts_.writes += view.changes;
+        ++counts.calls;
+        counts.members += visits;
+        counts.writes += view.changes;
     }
     // The signal handler latches its flag for the run. Consume it only after
     // every completed write, logical counter and wait is visible.
@@ -1251,18 +1283,19 @@ void Scheduler::evaluateFusedComb(const kirima_fusion_body& fusion, std::uint64_
 // The general queue still decides when this batch may run. A queued outside
 // event, a partly armed startup batch, or a live observer keeps its ordinary
 // position. Only changes to a member's proved output use local propagation.
-void Scheduler::evaluateCombGroup(std::uint32_t batch) {
+void Scheduler::evaluateCombGroup(std::uint32_t batch, FusionRegion& region) {
+    auto& counts = region.counts;
     auto& pending = islandBatches_[batch];
     if (ending_) return;
     if (ctx_.vpi().enabled() || ctx_.dump().glitches() || liveNbaEvents_ || !heldOf_.empty() ||
         !clocking_.empty() || !samplesByClock_.empty()) {
-        if (reportFusion_) ++fusionCounts_.observerFallbacks;
+        if (reportFusion_) ++counts.observerFallbacks;
         return;
     }
     if (pending.phase != 0 || !combHostReady_(combHost_) ||
         !regions_[static_cast<int>(Region::Active)].empty() || raceOrder_ || tracingRace() ||
         !lateChanges_.empty() || walking_ || draining_ || waitOrder_ >= UINT64_MAX - 65) {
-        if (reportFusion_) ++fusionCounts_.schedulingFallbacks;
+        if (reportFusion_) ++counts.schedulingFallbacks;
         return;
     }
     std::uint64_t ready = 0;
@@ -1271,13 +1304,14 @@ void Scheduler::evaluateCombGroup(std::uint32_t batch) {
         const auto at = std::ranges::find_if(combSteps_, [&](const auto& step) {
             return step.member.process.index() == entry.process;
         });
-        if (at == combSteps_.end()) {
-            if (reportFusion_) ++fusionCounts_.schedulingFallbacks;
+        if (at == combSteps_.end() || !(region.mask & (UINT64_C(1) << (at - combSteps_.begin())))) {
+            if (reportFusion_) ++counts.schedulingFallbacks;
             return;
         }
         ready |= UINT64_C(1) << (at - combSteps_.begin());
     }
-    for (std::size_t i = 0; i < combSteps_.size(); ++i) {
+    for (auto remaining = region.mask; remaining; remaining &= remaining - 1) {
+        const auto i = std::countr_zero(remaining);
         const auto& m = combSteps_[i].member;
         const auto p = m.process.index(), s = m.output.index();
         const auto& proc = processes_[p];
@@ -1287,13 +1321,13 @@ void Scheduler::evaluateCombGroup(std::uint32_t batch) {
             !binding.sharedWithDynamic.empty() || subscriptions_[s].dynamicOrder ||
             !slotMonitors_[s].empty() || monitorSlot_[s] ||
             (s < modulePathSources_.size() && modulePathSources_[s].count)) {
-            if (reportFusion_) ++fusionCounts_.observerFallbacks;
+            if (reportFusion_) ++counts.observerFallbacks;
             return;
         }
         if (!binding.order || proc.done ||
             (!(ready & (UINT64_C(1) << i)) && binding.generation != proc.gen) ||
             !proc.pending.empty() || proc.hasWaitResources()) {
-            if (reportFusion_) ++fusionCounts_.schedulingFallbacks;
+            if (reportFusion_) ++counts.schedulingFallbacks;
             return;
         }
     }
@@ -1302,12 +1336,12 @@ void Scheduler::evaluateCombGroup(std::uint32_t batch) {
     // A wall-clock deadline requires a kernel call at every checkpoint.
     // Keep that case on the established per-member path.
     if (fusion && ready && !wallTimeLimit_ && !combSteps_.front().member.evaluate) {
-        startFusionCheck(*fusion, ready);
+        startFusionCheck(*fusion, ready, counts);
         return;  // The live VM uses the original dirty heap and wait delivery.
     }
     pending.dirty.clear();
     if (fusion && ready && !wallTimeLimit_) {
-        evaluateFusedComb(*fusion, ready);
+        evaluateFusedComb(*fusion, ready, counts);
         return;
     }
     readyComb_ = ready;
@@ -1349,13 +1383,14 @@ void Scheduler::evaluateIsland(std::uint32_t batch) {
         auto& stats = islandStates_[islandBatches_[batch].island];
         ++(known ? stats.two : stats.four);
     }
-    if (islandBatches_[batch].island == combIsland_) evaluateCombGroup(batch);
+    auto* region = fusionFor(islandBatches_[batch].island);
+    if (region) evaluateCombGroup(batch, *region);
     while (!islandBatches_[batch].dirty.empty() && !ending_) {
         auto& dirty = islandBatches_[batch].dirty;
         std::pop_heap(dirty.begin(), dirty.end());
         const auto member = dirty.back();
         dirty.pop_back();
-        if (reportFusion_ && islandBatches_[batch].island == combIsland_) ++fusionCounts_.heapPops;
+        if (reportFusion_ && region) ++region->counts.heapPops;
         const auto& proc = processes_[member.process];
         if (proc.done || proc.gen != member.generation) continue;
         if (proc.component != UINT32_MAX && !enterIteration(proc.component, member)) break;

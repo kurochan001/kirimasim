@@ -548,6 +548,7 @@ public:
         ResumeFn evaluate;
         std::uint32_t row;
         std::size_t writeSites;
+        bool observed = false;
     };
     /// A verified acyclic group with one scalar output per member. Existing
     /// wait registration and the ordinary queue remain the fallback.
@@ -561,8 +562,18 @@ public:
     void checkFusionHit(std::uint32_t point);
     void checkFusionWrite(SlotBits target, const std::uint64_t* value);
     void enableFusionReport() { reportFusion_ = true; }
-    [[nodiscard]] std::uint32_t fusionRegion() const { return combIsland_; }
-    [[nodiscard]] const FusionCounts& fusionCounts() const { return fusionCounts_; }
+    struct FusionRegion {
+        std::uint32_t island;
+        std::uint64_t mask;
+        FusionCounts counts;
+    };
+    [[nodiscard]] std::span<const FusionRegion> fusionRegions() const { return fusionRegions_; }
+    [[nodiscard]] std::uint32_t fusionRegion() const {
+        return fusionRegions_.empty() ? UINT32_MAX : fusionRegions_.front().island;
+    }
+    [[nodiscard]] FusionCounts fusionCounts() const {
+        return fusionRegions_.empty() ? FusionCounts{} : fusionRegions_.front().counts;
+    }
     /// Registers synthetic net resolution. Startup is Active; subsequent
     /// input changes wake it in the changing evaluation set (24.3.2).
     /// On allocation failure, returns kNone and requests ResourceLimit.
@@ -2084,14 +2095,14 @@ private:
     const kirima_fusion_body* knownCombFusion_ = nullptr;
     std::size_t combTraceCapacity_ = 0;
     bool reportFusion_ = false;
-    FusionCounts fusionCounts_;
+    std::vector<FusionRegion> fusionRegions_;
+    FusionRegion* fusionFor(std::uint32_t island);
     bool (*combHostReady_)(void*) = nullptr;
     void* combHost_ = nullptr;
-    std::uint32_t combIsland_ = UINT32_MAX;
     const CombStep* writingComb_ = nullptr;
     std::uint64_t readyComb_ = 0;
-    void evaluateCombGroup(std::uint32_t batch);
-    void evaluateFusedComb(const kirima_fusion_body&, std::uint64_t ready);
+    void evaluateCombGroup(std::uint32_t batch, FusionRegion& region);
+    void evaluateFusedComb(const kirima_fusion_body&, std::uint64_t ready, FusionCounts& counts);
     struct FusionCheck {
         bool active = false;
         std::array<std::vector<std::uint64_t>, 2> domains;
@@ -2108,7 +2119,8 @@ private:
         std::uint32_t row = 0, rank = 0;
     };
     FusionCheck fusionCheck_;
-    void startFusionCheck(const kirima_fusion_body& body, std::uint64_t ready);
+    void startFusionCheck(const kirima_fusion_body& body, std::uint64_t ready,
+                          FusionCounts& counts);
     void checkFusionMember(ProcessId process);
     void failFusionCheck(SlotId slot);
     void failFusionHit(std::optional<std::uint32_t> expected);

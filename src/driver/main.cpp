@@ -1388,10 +1388,12 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
     }
     if (!o.fusionReport.empty()) {
         const auto& scheduler = context.scheduler();
-        const auto& counts = scheduler.fusionCounts();
+        bool first = true;
         std::ofstream stream(o.fusionReport);
         stream << "{\"schema\":1,\"regions\":[";
-        if (const auto island = scheduler.fusionRegion(); island != UINT32_MAX) {
+        for (const auto& [island, mask, counts] : scheduler.fusionRegions()) {
+            if (!first) stream << ',';
+            first = false;
             stream << "{\"id\":" << island << ",\"fused_calls\":" << counts.calls
                    << ",\"fused_member_evals\":" << counts.members
                    << ",\"direct_writes\":" << counts.writes

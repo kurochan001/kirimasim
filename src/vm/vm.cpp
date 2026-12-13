@@ -1710,9 +1710,9 @@ private:
                 continue;
             }
             const auto& row = *f.island;
-            if (row.island != rows.front().island || row.component != UINT32_MAX || !row.native ||
-                proc.kind != sir::ProcessKind::Comb || !proc.frame.empty() ||
-                proc.writes.size() != 1 || !triggerWaits_[f.process.index()].count)
+            if (row.component != UINT32_MAX || !row.native || proc.kind != sir::ProcessKind::Comb ||
+                !proc.frame.empty() || proc.writes.size() != 1 ||
+                !triggerWaits_[f.process.index()].count)
                 return;
             const auto output = proc.writes.front().slot;
             const auto& slot = d_.slot(output);
@@ -1750,6 +1750,7 @@ private:
             intermediate[slot.index()] = internalRead[slot.index()];
         }
         if (!propertyRoutinesAllowFusion(intermediate)) return;
+        std::vector<bool> observed(d_.slots.size());
         for (const auto& proc : d_.processes) {
             if (proc.parent.kind != sir::Owner::Kind::None) return;
             if (proc.kind == sir::ProcessKind::Comb) continue;
@@ -1763,10 +1764,14 @@ private:
                                                  in.operands[0].text == "$assert.property"))
                         continue;
                     for (const auto& arg : in.operands)
-                        if (arg.kind == Operand::Kind::Slot &&
-                            intermediate[sir::physicalSlot(d_, arg.asSlot()).index()])
-                            return;
+                        if (arg.kind == Operand::Kind::Slot)
+                            observed[sir::physicalSlot(d_, arg.asSlot()).index()] = true;
                 }
+        }
+        for (auto& member : members) {
+            const auto slot = d_.process(sir::ProcessId{member.row}).writes.front().slot;
+            const auto s = sir::physicalSlot(d_, slot).index();
+            member.observed = intermediate[s] && observed[s];
         }
         // Ordinary resume services deferred frame releases before executing.
         // If there is such work, let it run with its normal process context.
