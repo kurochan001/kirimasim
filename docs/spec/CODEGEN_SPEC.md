@@ -214,11 +214,12 @@ The physical 2-state layout requires a separate review.
 
 ### Member-level fallback in a static island (P15 M1)
 
-When regular generation rejects a member, bind each eligible acyclic
-member to its regular generated entry at its original place in the
-island. Keep rejected members and all members of cyclic components on
-the VM. Apply this restriction on cyclic components only to an island
-with a rejection. Retain the first rejection of each body. Keep the
+When regular generation rejects a member, keep that member on the
+VM. Bind each eligible member to its regular generated entry at its
+original place in the island. This includes a cyclic component even
+when it contains a rejected peer, provided the kernel retains each
+member's iteration, level and order. Never fuse such a component.
+Retain the first rejection of each body. Keep the
 entire affected island on the VM with a positive, nondefault
 `--max-steps` limit or if the runtime cannot preserve the boundaries
 below. The existing per-body instruction bound still applies at the
@@ -238,7 +239,9 @@ glitches, termination and logical counters apart from execution-path
 counts. With code coverage on, require the same file including zero-hit
 points. Verify both generated calls and VM entries in the same island
 and compare each member's evaluation count with the VM. Also test a
-cyclic component and a step limit that stops partway through a member.
+cyclic component with and without a rejected peer in the component,
+a step limit that stops partway through a member, and a cyclic iteration
+limit. Check the stopping position, diagnostic and visible prefix.
 
 ### Multiple regions, clocked members and CombAt (P15 M1)
 
