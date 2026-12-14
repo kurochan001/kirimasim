@@ -39,7 +39,12 @@ struct MemWord {
 /// Each text is empty when it does not happen.
 struct MemLoad {
     std::vector<MemWord> words;  ///< In the order they are read.
-    /// kirima-readmem-range: an address outside the range; reading stopped.
+    /// An address in the file outside the range: an error whose result
+    /// the standard gives, loading stopped there with the words read
+    /// before kept (21.4; SYSTEM_TASKS.md 7.1, SCHEDULER_SPEC.md 16.2).
+    std::string address;
+    /// kirima-readmem-range: an address of the range outside the memory;
+    /// reading stopped.
     std::string range;
     /// kirima-readmem-short: a file with no address whose number of words
     /// differs from the number of words in the range.

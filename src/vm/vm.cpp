@@ -2849,11 +2849,16 @@ private:
     /// (SCHEDULER_SPEC.md 16.2): the same line, reported as `$error` is,
     /// and the run goes on with that result.
     void designErrorWithResult(const Frame& f, const sir::Instr& in, const std::string& what) {
-        context_.report(
-            KIRIMA_REPORT_ERROR, 0,
-            reportSite(in.loc, d_.instance(instanceOf(d_.process(f.process))).scopeName), what);
+        designErrorWithResultIn(d_.process(f.process), in, what);
     }
     /// The same, given the process that runs.
+    void designErrorWithResultIn(const sir::Process& p, const sir::Instr& in,
+                                 const std::string& what) {
+        context_.report(KIRIMA_REPORT_ERROR, 0,
+                        reportSite(in.loc, d_.instance(instanceOf(p)).scopeName), what);
+    }
+    /// A run-time error of the design that ends the run, given the process
+    /// that runs.
     void designErrorIn(const sir::Process& p, const sir::Instr& in, const std::string& what) {
         context_.report(KIRIMA_REPORT_RUNTIME, 0,
                         reportSite(in.loc, d_.instance(instanceOf(p)).scopeName), what);
@@ -11791,6 +11796,10 @@ private:
             else
                 writeFrame(m.asFrame(), w.elem, w.value);
         }
+        // An address in the file outside the range ends the load, which
+        // the standard makes an error (21.4, SYSTEM_TASKS.md 7.1).
+        if (!l.address.empty())
+            designErrorWithResultIn(p, in, std::string(task) + ": " + l.address);
         if (!l.range.empty()) warnOnce(in, std::string(task) + ": " + l.range);
         if (!l.count.empty()) warnOnce(in, std::string(task) + ": " + l.count);
         if (!l.error.empty())

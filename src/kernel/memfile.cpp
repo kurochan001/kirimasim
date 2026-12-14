@@ -197,7 +197,7 @@ MemLoad loadMemory(std::string_view text, bool hex, const std::vector<MemDim>& d
             if (tooLarge || !range.holds(a)) {
                 const std::string written =
                     tooLarge ? std::string(text.substr(i + 1, k - i - 1)) : hexText(a);
-                return stop(out.range,
+                return stop(out.address,
                             "address @" + written + " in the file is outside the range " +
                                 std::to_string(range.from) + " to " + std::to_string(range.to));
             }

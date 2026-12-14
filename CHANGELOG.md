@@ -61,6 +61,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `$finish(2)` and `$stop(2)` (1800-2023 20.2; SYSTEM_TASKS 10.2): after the statistics, a line `kirimasim: info: usage cpu <s> s, memory <n> bytes` now gives the CPU time and peak resident memory of the process (#161).
 - Time literals (1800-2023 5.8): a time literal read as a value is scaled to the time unit of its scope and no longer rounded to the precision, so `555ps` in a scope of 10ns is 0.0555; a delay still rounds (#164).
 - A write in a branch that a constant condition skips, to an element chosen with a genvar, no longer stops the run with an internal error of the SIR verifier (#144).
+- An address in the file of `$readmemb` or `$readmemh` outside the range of the arguments is now reported as an error, as `$error` is, not as a warning; loading still stops there, the words before it stay and the run goes on (#146).
 
 ## [0.6.1] - 2026-12-07
 

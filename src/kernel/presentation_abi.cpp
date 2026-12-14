@@ -76,6 +76,9 @@ std::uint32_t load(kirima_bytes text, const kirima_memory_range* range, std::uin
         loadMemory(abi::view(text), hex, s.dims, width, s.start, s.finish, two, enums);
     for (const auto& w : result.words)
         word(user, w.elem, w.value.data(), static_cast<std::uint32_t>(w.value.size()));
+    // Version 1 has one kind for an address outside the range, of the
+    // file or of the memory; the caller reports it.
+    if (!result.address.empty()) diagnostic(user, KIRIMA_MEM_RANGE, abi::bytesOf(result.address));
     if (!result.range.empty()) diagnostic(user, KIRIMA_MEM_RANGE, abi::bytesOf(result.range));
     if (!result.count.empty()) diagnostic(user, KIRIMA_MEM_COUNT, abi::bytesOf(result.count));
     if (!result.error.empty()) diagnostic(user, KIRIMA_MEM_INPUT, abi::bytesOf(result.error));
