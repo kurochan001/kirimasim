@@ -2,7 +2,7 @@
 
 [日本語](p12-code-coverage-plan.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-11-30. Base `4f29ce63`. The plan (item 1) was approved on 2026-12-13. Milestone specifications require separate approval. The maintainer chose P12's place in the order on 2026-11-30 ("Order and dependencies"). Written at the maintainer's request of 2026-11-30, which asks for code coverage in a phase from P4 on, and for functional coverage. Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note; the amendments it needs are listed in "Approvals this plan needs" and are made only after a person approves them.
+Date: 2026-11-30. Base `4f29ce63`. The plan (item 1) was approved on 2026-12-13. Milestone specifications require separate approval. The maintainer chose P12's place in the order on 2026-11-30 ("Order and dependencies"). Written at the maintainer's request of 2026-11-30, which asks for code coverage in a phase from P4 on, and for functional coverage. Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note; the amendments it needs are listed in "Approvals this plan needs" and are made only after a person approves them. On 2026-12-14 the maintainer decided that line, branch and toggle coverage are released after P7.
 
 ## Purpose
 

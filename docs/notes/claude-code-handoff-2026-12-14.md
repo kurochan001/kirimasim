@@ -120,7 +120,7 @@ Then stop and wait for the maintainer. M5 follows M4 in the same two steps.
 ### Questions for the maintainer
 
 1. The rule of expressions. Step 1 gives the choices and the recommendation; the starting point is the plan's "not MC/DC".
-2. When lines, branches and toggles are released: in the next release, or after M5.
+2. When lines, branches and toggles are released: in the next release, or after M5. **Answered on 2026-12-14: after P7.**
 3. Whether M2b of P10 is approved before M4. The recommendation follows step 1, item 6.
 
 ## Not in this note
