@@ -607,9 +607,12 @@ public:
     void lowerMixedForeach(const ast::ForeachLoopStatement&, std::size_t dimension,
                            std::size_t owner, slang::SourceLocation);
     template <class ReadContainer, class LowerBody>
-    void lowerClassKeyForeach(sir::FrameVarId key, const Val& initial, std::size_t owner,
-                              slang::SourceLocation sl, ReadContainer readContainer,
-                              LowerBody lowerBody);
+    void lowerAssocForeach(sir::FrameVarId key, const Val& initial, std::size_t owner,
+                           slang::SourceLocation sl, ReadContainer readContainer,
+                           LowerBody lowerBody);
+    sir::FrameVarId foreachKey(const ast::VariableSymbol& iterator, slang::SourceLocation sl);
+    Val foreachElement(const Val& container, const ast::VariableSymbol& iterator,
+                       slang::SourceLocation sl);
     Val foreachContainerAt(const ast::ForeachLoopStatement&, std::size_t dimension,
                            slang::SourceLocation);
     void lowerForeach(const std::vector<const ast::ForeachLoopStatement::LoopDim*>& dims,
