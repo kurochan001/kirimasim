@@ -64,11 +64,29 @@ MonitorReads monitorReads(const Design& design, Owner root,
             continue;
         }
         const auto& in = instructions[cursor.instruction];
-        // Visit the callee before its call operands, preserving declaration order.
-        if (in.op == Op::Call && !seen[in.operands[0].id]) {
-            seen[in.operands[0].id] = true;
-            stack.push_back({Owner::of(in.operands[0].asSubroutine())});
-            continue;
+        // Visit the callee before its call operands, preserving declaration
+        // order: a function, a method called directly, or every
+        // implementation of a virtual method, since what they read makes the
+        // expression be evaluated again (9.4.2).
+        if (in.op == Op::Call || in.op == Op::ObjectCallDirect) {
+            if (!seen[in.operands[0].id]) {
+                seen[in.operands[0].id] = true;
+                stack.push_back({Owner::of(in.operands[0].asSubroutine())});
+                continue;
+            }
+        } else if (in.op == Op::ObjectCall) {
+            const std::uint32_t slot = in.operands[0].id;
+            bool pushed = false;
+            for (const ClassDescriptor& c : design.classes) {
+                if (slot >= c.virtualMethods.size()) continue;
+                const SubroutineId m = c.virtualMethods[slot];
+                if (m == kNone || seen[m.index()]) continue;
+                seen[m.index()] = true;
+                stack.push_back({Owner::of(m)});
+                pushed = true;
+                break;
+            }
+            if (pushed) continue;
         }
         ++cursor.instruction;
         const bool own = stack.size() == 1;
@@ -107,10 +125,13 @@ MonitorReads monitorReads(const Design& design, Owner root,
         for (std::size_t i = 0; i < in.operands.size(); ++i) {
             const Operand& o = in.operands[i];
             const bool frameWrite = (target || in.op == Op::Fstore) && i == 0;
+            // The actuals of a call start after the callee, and after the
+            // receiver of a method.
+            const std::size_t first = in.op == Op::ObjectCallDirect ? 2 : 1;
             const bool outputArgument =
-                in.op == Op::Call && i > 0 &&
-                i <= design.subroutine(in.operands[0].asSubroutine()).params.size() &&
-                design.subroutine(in.operands[0].asSubroutine()).params[i - 1].dir ==
+                (in.op == Op::Call || in.op == Op::ObjectCallDirect) && i >= first &&
+                i - first < design.subroutine(in.operands[0].asSubroutine()).params.size() &&
+                design.subroutine(in.operands[0].asSubroutine()).params[i - first].dir ==
                     Direction::Output;
             if (own && o.kind == Operand::Kind::Frame && !frameWrite && !outputArgument &&
                 frame[o.id].type.kind != TypeKind::Ref)

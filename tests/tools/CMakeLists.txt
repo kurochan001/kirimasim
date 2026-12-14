@@ -730,6 +730,10 @@ add_test(NAME tools/gen_star_identifier_sensitivity_matrix
         ${PROJECT_SOURCE_DIR}/tools/gen_star_identifier_sensitivity_matrix.py --check)
 set_tests_properties(tools/gen_star_identifier_sensitivity_matrix PROPERTIES LABELS Tools)
 
+add_test(NAME tools/gen_event_method_call_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_event_method_call_matrix.py --check)
+set_tests_properties(tools/gen_event_method_call_matrix PROPERTIES LABELS Tools)
+
 add_test(NAME tools/gen_task_write_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_task_write_matrix.py --check)
 set_tests_properties(tools/gen_task_write_matrix PROPERTIES LABELS Tools)
