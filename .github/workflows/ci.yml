@@ -340,9 +340,9 @@ jobs:
 
       - name: Install the standard library
         if: matrix.packages
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ${{ matrix.packages }}
+        uses: ./.github/actions/apt-install
+        with:
+          packages: ${{ matrix.packages }}
 
       - name: Use the Xcode named
         if: matrix.developer_dir

@@ -6,15 +6,19 @@ description: Prepare system zlib/bzip2 development libraries for the pinned libf
 runs:
   using: composite
   steps:
-    - name: Prepare compression headers and libraries
+    - name: Prepare compression headers and libraries (Linux)
+      if: runner.os == 'Linux'
+      uses: ./.github/actions/apt-install
+      with:
+        packages: zlib1g-dev libbz2-dev
+        no-recommends: 'true'
+    - name: Prepare compression headers and libraries (macOS)
+      if: runner.os == 'macOS'
+      shell: bash
+      run: xcrun --sdk macosx --show-sdk-path >/dev/null
+    - name: Refuse other systems
+      if: runner.os != 'Linux' && runner.os != 'macOS'
       shell: bash
       run: |
-        if [[ "$RUNNER_OS" == "Linux" ]]; then
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends zlib1g-dev libbz2-dev
-        elif [[ "$RUNNER_OS" == "macOS" ]]; then
-          xcrun --sdk macosx --show-sdk-path >/dev/null
-        else
-          echo "::error::FST dependency setup currently supports Linux and macOS"
-          exit 1
-        fi
+        echo "::error::FST dependency setup currently supports Linux and macOS"
+        exit 1

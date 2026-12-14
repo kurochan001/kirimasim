@@ -1,0 +1,44 @@
+# Copyright (c) 2026 The kirimasim Authors
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+name: Install Ubuntu packages
+description: >-
+  Install the named packages with apt-get, skipping those already installed.
+  A package list of the runner image that cannot be read (for example a
+  third-party source answering 403) is a warning, not a failure; a package
+  that still cannot be installed fails the step.
+inputs:
+  packages:
+    description: Space-separated package names
+    required: true
+  no-recommends:
+    description: "'true' to pass --no-install-recommends"
+    required: false
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - name: Install ${{ inputs.packages }}
+      shell: bash
+      env:
+        PACKAGES: ${{ inputs.packages }}
+        NO_RECOMMENDS: ${{ inputs.no-recommends }}
+      run: |
+        missing=()
+        for p in $PACKAGES; do
+          if ! dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q 'install ok installed'; then
+            missing+=("$p")
+          fi
+        done
+        if (( ${#missing[@]} == 0 )); then
+          echo "Already installed: $PACKAGES"
+          exit 0
+        fi
+        if ! sudo apt-get update; then
+          echo "::warning::apt-get update could not read every package list; installing from the lists it read"
+        fi
+        options=(-y)
+        if [[ "$NO_RECOMMENDS" == "true" ]]; then
+          options+=(--no-install-recommends)
+        fi
+        sudo apt-get install "${options[@]}" "${missing[@]}"
