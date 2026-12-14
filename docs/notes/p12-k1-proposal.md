@@ -2,7 +2,7 @@
 
 [日本語](p12-k1-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-14. Base `a3b617a4` (the M4 specification commit; its code is that of `280775f7`). Status: **proposed, not approved**. This is request K1 of [kirimasim-unr](https://github.com/kurochan001/kirimasim-unr), which the maintainer took on 2026-12-14 as its own small proposal that lands before M4's code ([P12 M4 proposal](p12-m4-proposal.md#questions-for-the-maintainer), question 3), so that the readers of the coverage file update once. This note leaves `docs/spec/`, the code and the tests unchanged.
+Date: 2026-12-14. Base `a3b617a4` (the M4 specification commit; its code is that of `280775f7`). Status: **approved on 2026-12-14**, with the recommended answer to each question. This is request K1 of [kirimasim-unr](https://github.com/kurochan001/kirimasim-unr), which the maintainer took on 2026-12-14 as its own small proposal that lands before M4's code ([P12 M4 proposal](p12-m4-proposal.md#questions-for-the-maintainer), question 3), so that the readers of the coverage file update once. This note leaves `docs/spec/`, the code and the tests unchanged.
 
 **What ran.**
 
@@ -163,6 +163,8 @@ kirimasim's own merge tool rejects unknown fields too. A merger cannot ignore th
 kirimasim-unr adds its own tests with its reader (step 3).
 
 ## 9. Questions for the maintainer
+
+**Answered on 2026-12-14:** (a) to all five: 1 a top-level `sources` table, numbers unchanged; 2 names relative to the coverage root (`--coverage-root=<dir>`, by default the working directory), empty outside it; 3 a merge of files whose tables differ leaves the table out, with a note on standard error; 4 positions inside macros as a separate fix with its own matrix (it was started the same day, because a covergroup declared through a macro was an internal error); 5 the limit for a saved SIR loaded from another directory stated in the specification.
 
 1. **How K1 is answered.**
    - (a) A top-level `sources` table in every coverage file, numbers unchanged. **Recommended.**
