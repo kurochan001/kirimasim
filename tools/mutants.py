@@ -1487,6 +1487,9 @@ MUTANTS = [
      "    p.reads = std::move(st.reads);\n", ""),
     ("driver: $finish(2) leaves out the memory and CPU time (20.2, #161)",
      "src/driver/main.cpp", "            printResourceUsage();\n", ""),
+    ("front: a time literal is rounded to the time unit (5.8, #164)",
+     "src/front/lower_expr.cpp", "            return constantFrom(*cv, typeOf(*e.type, sl), sl);",
+     "            return constantFrom(slang::ConstantValue(slang::real_t(std::round(double(cv->real())))), typeOf(*e.type, sl), sl);"),
     ("front: a replication by zero skips its operand (11.4.12.1, #163)",
      "src/front/lower_expr.cpp",
      "                    zeroReplicationEffects(*op);\n                    continue;",
@@ -3761,9 +3764,6 @@ MUTANTS = [
      "    const bool record = unpackedStruct(t) != nullptr;\n    if ((t.getCanonicalType()",
      "    const bool record = false;\n    if ((t.getCanonicalType()"),
     # Time literals in expressions (tools/gen_time_literal_matrix.py).
-    ("front: a time literal is not rounded to the precision", "src/front/lower_expr.cpp",
-     "            const double rounded = std::round(double(cv->real()) * steps) / steps;\n",
-     "            const double rounded = double(cv->real()) + 0 * steps;\n"),
     # %p of class handles (tools/gen_pattern_handle_matrix.py).
     ("vm: a handle's number counts every object", "src/vm/vm.cpp",
      "                                node.view.ordinal = info.value.ordinal;\n",

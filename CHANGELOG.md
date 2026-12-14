@@ -59,6 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Replications by zero (1800-2023 11.4.12.1): the operand of a replication with a zero multiplier is now evaluated once, so its side effects happen, while it still adds no bits (#163).
 - The size of `new[]` (1800-2023 7.5.1): the size is converted to `longint` as the standard gives its type, so its x and z bits are 0 instead of ending the run with an error (#156).
 - `$finish(2)` and `$stop(2)` (1800-2023 20.2; SYSTEM_TASKS 10.2): after the statistics, a line `kirimasim: info: usage cpu <s> s, memory <n> bytes` now gives the CPU time and peak resident memory of the process (#161).
+- Time literals (1800-2023 5.8): a time literal read as a value is scaled to the time unit of its scope and no longer rounded to the precision, so `555ps` in a scope of 10ns is 0.0555; a delay still rounds (#164).
 
 ## [0.6.1] - 2026-12-07
 
