@@ -27,12 +27,6 @@ TEST(Urandom, SplitMix64) {
     EXPECT_EQ(p.child().state, 0xe220a8397b1dcdafULL);
 }
 
-TEST(Urandom, InitialStateHashesTheName) {
-    EXPECT_EQ(initialState(0, ""), 0xcbf29ce484222325ULL);
-    EXPECT_EQ(initialState(0, "a"), 0xaf63dc4c8601ec8cULL);
-    EXPECT_EQ(initialState(5, "a"), 0xaf63dc4c8601ec8cULL ^ 5U);
-}
-
 TEST(Urandom, RangeStaysInsideAndSwaps) {
     Rng g{7};
     for (int i = 0; i < 1000; ++i) {

@@ -13,8 +13,8 @@ The rules (18.13, 18.14, SYSTEM_TASKS.md 13):
 - Each generator is SplitMix64. A random number of 32 bits is the upper
   half of a step's value; a new generator is seeded with a whole step.
 - Each module instance has an initialization generator, which starts from
-  the default seed (--seed, 0 by default) XOR the FNV-1a hash of its
-  hierarchical name. Its procedures take their seeds from it in the order
+  the default seed (--seed, 0 by default) itself, whatever its name
+  (18.14.1). Its procedures take their seeds from it in the order
   of their declaration, before any static initializer runs; a static
   initializer then draws from it.
 - A fork branch takes its seed from the forking process's generator,
@@ -40,7 +40,7 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parent.parent / "tests" / "suite" / "proc"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 1
+VERSION = 2
 
 CONTAINERS = ["initial", "task", "function", "fork", "generate"]
 MASK = (1 << 64) - 1
@@ -71,11 +71,10 @@ class Rng:
         return minval + ((self.draw() * (maxval - minval + 1)) >> 32)
 
 
-def init(seed, name):
-    h = 0xcbf29ce484222325
-    for b in name.encode():
-        h = ((h ^ b) * 0x100000001b3) & MASK
-    return Rng(seed ^ h)
+def init(seed):
+    # Every scope's initialization generator starts from the default seed
+    # itself (18.14.1).
+    return Rng(seed)
 
 
 def header(name, description, args=None):
@@ -137,7 +136,7 @@ def test(container):
     lines.append("  initial begin")
     lines += ["    " + c for c in calls]
     lines += ["  end", "endmodule"]
-    main = init(0, "top").child()
+    main = init(0).child()
     return name, lines, body_expected(main.child() if container == "fork" else main)
 
 
@@ -161,11 +160,11 @@ def hierarchy_test(seed):
     s = 0 if seed is None else seed
     out = []
     for inst in ("top.a", "top.b"):
-        g = init(s, inst)
+        g = init(s)
         p = g.child().draw()
         q = g.child().range(100)
         out.append(f"{inst[-1]}: {g.draw()} {p} {q}")
-    g = init(s, "top")
+    g = init(s)
     main = g.child()
     t = g.draw()
     b1, b2 = main.child(), main.child()

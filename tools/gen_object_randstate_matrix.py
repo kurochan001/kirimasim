@@ -11,7 +11,7 @@ docs/notes/p5-randomization-proposal.md; TEST_SUITE.md, "Mechanism matrix").
 The rules (1800-2023 18.13.3 to 18.13.5, 18.14; RANDOMIZE_SPEC.md, the
 format of the random state; SYSTEM_TASKS.md 13): every generator is
 SplitMix64; an instance's initialization generator starts at the default
-seed XOR the FNV-1a hash of its name; each procedure, in declaration
+seed itself (18.14.1); each procedure, in declaration
 order and before any static initializer, gets the next seed of it; a fork
 branch gets the next seed of its parent; an object gets, when it is made,
 the next seed of the generator of the process that runs new, or of the
@@ -39,19 +39,12 @@ OUT = ROOT / "tests" / "suite" / "proc"
 PREFIX = "object_randstate_"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 1
+VERSION = 2
 
 MASK = (1 << 64) - 1
 PLACES = ("first", "second", "fork", "task", "method", "static")
 ACTIONS = ("new", "srandom", "roundtrip", "copy")
 SEED = 1234567
-
-
-def fnv1a(data):
-    h = 0xCBF29CE484222325
-    for byte in data:
-        h = ((h ^ byte) * 0x100000001B3) & MASK
-    return h
 
 
 class SplitMix64:
@@ -67,7 +60,7 @@ class SplitMix64:
 
 
 def made_state(place):
-    init = SplitMix64(0 ^ fnv1a(b"top"))  # --seed 0, the instance top
+    init = SplitMix64(0)  # --seed 0
     first, second = SplitMix64(init.next()), SplitMix64(init.next())
     if place == "first" or place == "task" or place == "method":
         return first.next()

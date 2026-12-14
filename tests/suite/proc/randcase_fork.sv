@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_randcase_matrix.py@1
+:generator: gen_randcase_matrix.py@2
 :top_module: top
 :expected_stdout: @randcase_fork.expected
 :expected_stderr: @randcase_fork.stderr

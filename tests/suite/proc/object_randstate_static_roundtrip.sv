@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_object_randstate_matrix.py@1
+:generator: gen_object_randstate_matrix.py@2
 :top_module: top
 :expected_stdout: @object_randstate_static_roundtrip.expected
 */

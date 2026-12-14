@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_urandom_matrix.py@1
+:generator: gen_urandom_matrix.py@2
 :top_module: top
 :args: --seed=12345
 :expected_stdout: @urandom_hierarchy_seed.expected

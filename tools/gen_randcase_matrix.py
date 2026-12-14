@@ -35,7 +35,7 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parent.parent / "tests" / "suite" / "proc"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 1
+VERSION = 2
 
 CONTAINERS = ["initial", "task", "function", "fork", "generate"]
 MASK = (1 << 64) - 1
@@ -67,11 +67,10 @@ class Rng:
         return minval + ((self.draw() * (maxval - minval + 1)) >> 32)
 
 
-def init(seed, name):
-    h = 0xcbf29ce484222325
-    for b in name.encode():
-        h = ((h ^ b) * 0x100000001b3) & MASK
-    return Rng(seed ^ h)
+def init(seed):
+    # Every scope's initialization generator starts from the default seed
+    # itself (18.14.1).
+    return Rng(seed)
 
 
 # Each cell: (name, the branches as (weight, its value as the model sees
@@ -163,7 +162,7 @@ def test(container):
     lines.append("  initial begin")
     lines += ["    " + c for c in calls]
     lines += ["  end", "endmodule"]
-    main = init(0, "top").child()
+    main = init(0).child()
     return name, lines, expected(main.child() if container == "fork" else main)
 
 
