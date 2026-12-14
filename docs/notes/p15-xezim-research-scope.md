@@ -1,8 +1,8 @@
-# P15: the scope of the source research on Xezim (draft)
+# P15: the scope of the source research on Xezim
 
 [日本語](p15-xezim-research-scope.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Status: **draft of 2026-12-14, not approved.** This is the first of the four steps in [AI_POLICY.md, "Clean room"](../spec/AI_POLICY.md#clean-room) ([#237](https://github.com/kurochan001/kirimasim/issues/237)): the maintainer approves and records the scope before the research starts. Claude Code wrote this draft at the maintainer's request. The research does not start until the maintainer approves the scope and "Approval" below records it.
+Status: **approved on 2026-12-14**, with the recommended answer to each of the four decisions below. This is the first of the four steps in [AI_POLICY.md, "Clean room"](../spec/AI_POLICY.md#clean-room) ([#237](https://github.com/kurochan001/kirimasim/issues/237)): the maintainer approves and records the scope before the research starts. Claude Code wrote this draft at the maintainer's request, and the maintainer approved it as written. The research starts only in a session of its own, as "How the research runs" says.
 
 While writing it, Claude Code opened no source file of Xezim or xezim-core. It read only GitHub's records of the two repositories (licence, commits, tags), their file trees (paths and sizes), the READMEs, the LICENSE files and the Cargo manifests. The files below are chosen by their names and sizes alone, so a name may not say what its file holds.
 
@@ -81,7 +81,7 @@ Claude Code did not run the check while drafting, so that a session that impleme
 - **Review.** The maintainer reviews the note and commits it, or has it committed. Then a person approves a specification of kirimasim's own from it (step 3).
 - **Implementing sessions.** Sessions that implement P15 do not open the clones or the research workspace (step 4).
 
-## Decisions for the maintainer
+## Decisions for the maintainer (answered on 2026-12-14)
 
 1. **The commit:**
    - `d79a26a4` with xezim-core `20470226` (recommended, as BENCHMARKS measured it);
@@ -103,4 +103,4 @@ None yet.
 
 ## Approval
 
-Not approved.
+Approved by the maintainer on 2026-12-14, with the recommended answers: 1 the commits `d79a26a4` and xezim-core `20470226`; 2 the 30 files above; 3 a separate Claude Code session started outside the kirimasim checkouts; 4 the licence check before reading.

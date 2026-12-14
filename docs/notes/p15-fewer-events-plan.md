@@ -91,7 +91,7 @@ preserves that order and the subsequent evaluation of `y = q`.
 
 ## Source research on Xezim (approved 2026-12-14)
 
-On 2026-12-14 the maintainer approved [#237](https://github.com/kurochan001/kirimasim/issues/237): for P15 only, a research session that does not implement may read the source of Xezim (Apache-2.0) under the procedure of [AI_POLICY.md, "Clean room"](../spec/AI_POLICY.md#clean-room). The research has not started. Its scope is drafted in [the scope note](p15-xezim-research-scope.md) and waits for the maintainer's approval.
+On 2026-12-14 the maintainer approved [#237](https://github.com/kurochan001/kirimasim/issues/237): for P15 only, a research session that does not implement may read the source of Xezim (Apache-2.0) under the procedure of [AI_POLICY.md, "Clean room"](../spec/AI_POLICY.md#clean-room). The research has not started. The maintainer approved its scope on 2026-12-14 ([scope note](p15-xezim-research-scope.md)).
 
 - **The questions.** Under which conditions two-state operations can be used while the four-state meaning is kept, and what can be left out when X or Z appears, in the fan-out of clocks and in nonblocking assignments.
 - **Why large synchronous RTL.** On Ibex in four-state mode, Xezim ran at 2.02× the speed of kirimasim native ([2026-12-12](../BENCHMARKS.md#p7-ibex-2026-12-12)). On the 25 fixed workloads of the same day, kirimasim native was faster than Xezim on 19 of the 24 whose output matched, with a geometric mean of 3.94× ([2026-12-12](../BENCHMARKS.md#p7-daily-2026-12-12)).
