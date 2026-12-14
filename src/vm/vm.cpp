@@ -7602,6 +7602,9 @@ private:
             std::uint64_t depth;
             const sir::ConstraintSet* set;
             std::size_t block;  ///< set->blocks.size(): its solve-before pairs.
+            /// Its object's place among the objects' soft priorities, higher
+            /// first (18.5.13.1).
+            std::uint64_t order = 0;
         };
         struct Domain {
             kernel::ObjectToken object;
@@ -7631,11 +7634,17 @@ private:
             g = {};
             std::vector<std::uint64_t> visited;
             std::vector<kernel::ObjectToken> queue{root.value};
+            // The handles each entry of the queue holds, in declaration order,
+            // and its identity, for the soft priorities.
+            std::vector<std::vector<std::size_t>> held(1);
+            std::vector<std::uint64_t> identities;
             std::vector<W4> scratch;
             for (std::size_t q = 0; q < queue.size(); ++q) {
                 const auto o = queue[q];
                 const auto info = heap_.objectInfo(o);
                 if (!objectStatus(f, in, info.error)) return false;
+                identities.resize(queue.size());
+                identities[q] = info.value.identity;
                 if (std::find(visited.begin(), visited.end(), info.value.identity) != visited.end())
                     continue;
                 visited.push_back(info.value.identity);
@@ -7681,7 +7690,11 @@ private:
                                     if (!objectStatus(f, in, h.error)) return false;
                                     handle = h.value;
                                 }
-                                if (!(handle == kernel::ObjectToken{})) queue.push_back(handle);
+                                if (!(handle == kernel::ObjectToken{})) {
+                                    held[q].push_back(queue.size());
+                                    queue.push_back(handle);
+                                    held.emplace_back();
+                                }
                             }
                             continue;
                         }
@@ -7731,6 +7744,24 @@ private:
                             {o, info.value.identity, depth, &set, set.blocks.size()});
                 }
             }
+            // Soft priorities of the objects (18.5.13.1): a container above
+            // all it holds; of the handles it holds, a later one (a later
+            // element) above an earlier one, each with all it holds in turn;
+            // an object held by several handles in its highest place.
+            std::map<std::uint64_t, std::uint64_t> place;
+            std::vector<std::size_t> stack{0};
+            std::vector<std::uint64_t> descending;
+            while (!stack.empty()) {
+                const auto at = stack.back();
+                stack.pop_back();
+                if (!place.try_emplace(identities[at], 0).second) continue;
+                descending.push_back(identities[at]);
+                stack.insert(stack.end(), held[at].begin(), held[at].end());
+            }
+            for (std::size_t k = 0; k < descending.size(); ++k)
+                place[descending[k]] = descending.size() - k;
+            for (auto& b : g.blocks)
+                b.order = place[b.identity];
             return true;
         };
         // A problem from what was gathered. In the first phase (sizes),
@@ -8029,8 +8060,13 @@ private:
             // An item, once for each index of its loops. A guard that is
             // known when it is bound decides whether the rest is made at all
             // (18.5.7.1, 18.5.12).
+            // Each soft item's place (18.5.13.1), lowest first: its object's,
+            // its class's among the object's classes, the item's in the class
+            // (sir::ConstraintItem::priority), its iteration's in a foreach.
+            std::vector<std::array<std::uint64_t, 4>> places;
             const auto addItem = [&](kernel::ObjectToken context, std::uint64_t identity,
-                                     const sir::ConstraintItem& item, std::uint64_t level) {
+                                     const sir::ConstraintItem& item, std::uint64_t order,
+                                     std::uint64_t depth) {
                 if (first) {
                     // Discover every size independently of operand order. An element
                     // or foreach defers the predicate until sizes have been chosen.
@@ -8091,7 +8127,7 @@ private:
                 for (const auto c : counts)
                     if (c == 0) return true;
                 std::vector<std::int64_t> indices(at.size());
-                for (;;) {
+                for (std::uint64_t iteration = 0;; ++iteration) {
                     for (std::size_t k = 0; k < at.size(); ++k)
                         indices[k] = indexAt(*loopFields[k], at[k]);
                     leftOut = false;
@@ -8099,7 +8135,9 @@ private:
                     if (!n) {
                         if (!leftOut) return false;
                     } else {
-                        problem.items.push_back({*n, item.soft, (level << 32) | item.priority});
+                        problem.items.push_back({*n, item.soft, 0});
+                        places.resize(problem.items.size());
+                        places.back() = {order, depth, item.priority, iteration};
                     }
                     std::size_t k = at.size();
                     while (k > 0) {
@@ -8135,7 +8173,7 @@ private:
                 const auto& block = b.set->blocks[b.block];
                 if (!addOrders(b.object, b.identity, block.orders)) return false;
                 for (const auto& item : block.items)
-                    if (!addItem(b.object, b.identity, item, b.depth)) return false;
+                    if (!addItem(b.object, b.identity, item, b.order, b.depth)) return false;
             }
             for (const auto& domain : g.domains) {
                 leftOut = false;
@@ -8151,10 +8189,20 @@ private:
                 const auto& inlineSet = d_.constraintSets[ops[0].id];
                 for (const auto& blk : inlineSet.blocks)
                     for (const auto& item : blk.items)
-                        if (!addItem(root.value, rootInfo.value.identity, item, 1U << 30))
+                        if (!addItem(root.value, rootInfo.value.identity, item, UINT64_MAX, 0))
                             return false;
                 if (!addOrders(root.value, rootInfo.value.identity, inlineSet.orders)) return false;
             }
+            // The ranks: the soft items' places, in order.
+            places.resize(problem.items.size());
+            std::vector<std::array<std::uint64_t, 4>> ranked;
+            for (std::size_t i = 0; i < problem.items.size(); ++i)
+                if (problem.items[i].soft) ranked.push_back(places[i]);
+            std::ranges::sort(ranked);
+            for (std::size_t i = 0; i < problem.items.size(); ++i)
+                if (problem.items[i].soft)
+                    problem.items[i].rank = static_cast<std::uint64_t>(
+                        std::ranges::lower_bound(ranked, places[i]) - ranked.begin());
             return true;
         };
         const auto failed = [&]() {

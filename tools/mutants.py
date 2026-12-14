@@ -4371,6 +4371,10 @@ MUTANTS = [
     ("coverage cross: a transition bin's values are its first items", "src/front/lower_coverage.cpp",
      "const auto& set = item.sets[steps.back().set];", "const auto& set = item.sets[steps.front().set];"),
     # randomize() (tools/gen_randomize_matrix.py, tests/unit/constraint_problem_test.cpp).
+    ('soft priority: a later foreach iteration ranks higher (18.5.13.1, #213)', 'src/vm/vm.cpp', 'places.back() = {order, depth, item.priority, iteration};', 'places.back() = {order, depth, item.priority, UINT64_MAX - iteration};'),
+    ('soft priority: a container ranks above all it holds (18.5.13.1, #213)', 'src/vm/vm.cpp', 'place[descending[k]] = descending.size() - k;', 'place[descending[k]] = k + 1;'),
+    ("soft priority: a later handle's object ranks higher (18.5.13.1, #213)", 'src/vm/vm.cpp', 'stack.insert(stack.end(), held[at].begin(), held[at].end());', 'stack.insert(stack.end(), held[at].rbegin(), held[at].rend());'),
+    ('soft priority: a derived class ranks above its base classes (18.5.13.1)', 'src/vm/vm.cpp', 'places.back() = {order, depth, item.priority, iteration};', 'places.back() = {order, UINT64_MAX - depth, item.priority, iteration};'),
     ("vm: randomize() changes a variable whose rand_mode is off",
      "src/vm/vm.cpp",
      "                    if (!bit(modes, k)) continue;  // Inactive: a value of the state.",
