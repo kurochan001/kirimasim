@@ -2,7 +2,7 @@
 
 [日本語](p12-m5-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-14. Base `280775f7`. Status: **proposed, not approved.** This is item A4 of the [handoff of 2026-12-14](claude-code-handoff-2026-12-14.md), which asks M5 to follow M4 in the same two steps. It covers milestone M5 of the [P12 plan](p12-code-coverage-plan.md), whose approval item 7 asks for a separate proposal on the rule that recognizes FSMs. Its form follows the [approved M4 proposal](p12-m4-proposal.md). This note leaves `docs/spec/`, the code and the tests unchanged. The wording proposed below would go into `docs/spec/` with the specification commit of M5, before its code. At the base, M4's rule is approved and none of its code is in `main`.
+Date: 2026-12-14. Base `280775f7`. Status: **approved on 2026-12-14**, with the recommended answer to each question. This is item A4 of the [handoff of 2026-12-14](claude-code-handoff-2026-12-14.md), which asks M5 to follow M4 in the same two steps. It covers milestone M5 of the [P12 plan](p12-code-coverage-plan.md), whose approval item 7 asks for a separate proposal on the rule that recognizes FSMs. Its form follows the [approved M4 proposal](p12-m4-proposal.md). This note leaves `docs/spec/`, the code and the tests unchanged. The wording proposed below would go into `docs/spec/` with the specification commit of M5, before its code. At the base, M4's rule is approved and none of its code is in `main`.
 
 **What ran.** The survey used three tools:
 
@@ -544,6 +544,8 @@ The protocol is that of M2 and M4:
 **Tracked number:** the ratio of medians F/B and Y/off, for each CPU and state mode, together with the generated calls in F and B.
 
 ## Questions for the maintainer
+
+**Answered on 2026-12-14:** (a) to all four: 1 rule R, with the registers outside it listed with a reason; 2 T2, the arcs that the next-state logic names, with `arc@other`; 3 counted at the end of each completed time slot, the first sample counting as an entry; 4 P12 decision 10 kept, so kirimasim reads no comments of 40.4 (accepting them may come as a later, separate proposal).
 
 1. **The rule that recognizes a state register.**
    - (a) Rule R: candidates of an enumerated type or selected by a `case`, recognized under the conditions above, the rest listed with a reason. **Recommended.**
