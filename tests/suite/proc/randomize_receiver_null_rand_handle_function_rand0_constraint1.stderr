@@ -1,1 +1,1 @@
-randomize_receiver_null_rand_handle_function_rand0_constraint1.sv:31: error: null class handle access [$unit @ 0ns]
+randomize_receiver_null_rand_handle_function_rand0_constraint1.sv:30: error: a constraint reads through a null class handle or an invalid index [$unit @ 0ns]

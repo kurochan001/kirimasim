@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_randomize_receiver_matrix.py@1
+:generator: gen_randomize_receiver_matrix.py@2
 :top_module: top
 :expected_stdout: @randomize_receiver_other_non_rand_method_rand0_constraint0.expected
 */

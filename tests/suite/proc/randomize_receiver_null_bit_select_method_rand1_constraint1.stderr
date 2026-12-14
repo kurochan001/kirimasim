@@ -1,1 +1,1 @@
-randomize_receiver_null_bit_select_method_rand1_constraint1.sv:29: error: a constraint reads through a null class handle or an invalid index [$unit @ 0ns]
+randomize_receiver_null_bit_select_method_rand1_constraint1.sv:28: error: a constraint reads through a null class handle or an invalid index [$unit @ 0ns]

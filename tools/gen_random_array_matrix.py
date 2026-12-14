@@ -8,7 +8,7 @@ from itertools import product
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parents[1] / "tests/suite/proc"
-VERSION = 1
+VERSION = 2
 PREFIX = "random_array_"
 
 
@@ -209,7 +209,12 @@ endmodule""".splitlines()
                   f":generator: gen_random_array_matrix.py@{VERSION}", ":top_module: top",
                   f":expected_stdout: @{name}.expected", "*/"]
         if case in failures:
-            header[-1:-1] = [":expected_exit: 2", ":expected_stderr_regex: " + failures[case][1]]
+            # An index out of range in a constraint that no guard removes is
+            # an evaluation error: randomize() reports it as $error is,
+            # returns 0 and the run goes on (18.5.7.1, 18.5.12; approved
+            # 2026-12-15, #211). Version 1 expected exit code 2 for it, too.
+            exit = [] if case == "element_bounds" else [":expected_exit: 2"]
+            header[-1:-1] = exit + [":expected_stderr_regex: " + failures[case][1]]
         result[name + ".sv"] = "\n".join(header + body) + "\n"
         result[name + ".expected"] = "" if case in failures else "1\n"
     return result

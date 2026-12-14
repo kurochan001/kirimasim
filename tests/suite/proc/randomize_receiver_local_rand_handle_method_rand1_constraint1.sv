@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_randomize_receiver_matrix.py@1
+:generator: gen_randomize_receiver_matrix.py@2
 :top_module: top
 :expected_stdout: @randomize_receiver_local_rand_handle_method_rand1_constraint1.expected
 :expected_stderr_regex: warning: randomize\(\) cannot meet the constraints .*\[kirima-randomize-failed\]

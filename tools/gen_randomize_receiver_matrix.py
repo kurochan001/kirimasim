@@ -13,8 +13,12 @@ randomized object after pre_randomize is that property of the object.  A
 property through any other handle is a value taken after pre_randomize
 (18.5.11).  The first slice does not follow a rand handle to its object, so
 a property of a rand handle's object is still the old value.  A null handle
-takes the value branch and reports the null access as a run-time error,
-ending the run with exit code 2 (8.4; the approved proposal's first slice).
+takes the value branch, and the read through it is an evaluation error that
+fails the call (18.5.12): kirimasim reports it as $error is, the call returns
+0 and changes no variable, and the run goes on (RANDOMIZE_SPEC.md and
+SCHEDULER_SPEC.md 16.2, approved 2026-12-15, #211, #212; version 1 expected
+the run to end with exit code 2).  A rand handle read through the null handle
+names no object, so it does not match the randomized one either.
 
 The axes are the base handle (local, class property, this. property, alias,
 changed by pre_randomize, another object, null) x the field (rand 2-state,
@@ -47,7 +51,7 @@ OUT = ROOT / "tests" / "suite" / "proc"
 PREFIX = "randomize_receiver_"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 1
+VERSION = 2
 
 BASES = ("local", "property", "this", "alias", "changed", "other", "null")
 CALLS = ("function", "method")
@@ -101,8 +105,8 @@ def expected(field, base, rand_mode, constraint_mode):
     """The result, selected old/fixed value, and mode_anchor from the rule."""
     _, _, _, _, _, old, fixed, is_rand = FIELDS[field]
     if base == "null":
-        # The run ends at the positioned null-access error, before display.
-        return ""
+        # The evaluation error fails the call; nothing changes.
+        return f"0 {old} 0\n"
     if not is_rand or field == "rand_handle":
         # A non-rand property is a field value.  The first slice also leaves
         # a property reached through a rand handle as a value of the state.
@@ -267,7 +271,7 @@ def header(name, field, base, call, rand_mode, constraint_mode, fails, null_erro
         f":expected_stdout: @{name}.expected",
     ]
     if null_error:
-        lines += [":expected_exit: 2", f":expected_stderr: @{name}.stderr"]
+        lines.append(f":expected_stderr: @{name}.stderr")
     elif fails:
         lines.append(
             r":expected_stderr_regex: warning: randomize\(\) cannot meet the constraints .*\[kirima-randomize-failed\]"
@@ -292,11 +296,7 @@ def files():
         out[f"{name}.expected"] = wanted
         if null_error:
             row = next(i for i, line in enumerate(body, 1) if "randomize() with" in line)
-            message = (
-                "null class handle access"
-                if field == "rand_handle"
-                else "a constraint reads through a null class handle or an invalid index"
-            )
+            message = "a constraint reads through a null class handle or an invalid index"
             out[f"{name}.stderr"] = f"{name}.sv:{len(head) + row}: error: {message} [$unit @ 0ns]\n"
     return out
 

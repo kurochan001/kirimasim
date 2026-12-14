@@ -8,10 +8,9 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_random_array_matrix.py@1
+:generator: gen_random_array_matrix.py@2
 :top_module: top
 :expected_stdout: @random_array_element_bounds.expected
-:expected_exit: 2
 :expected_stderr_regex: outside its array
 */
 class packet;
