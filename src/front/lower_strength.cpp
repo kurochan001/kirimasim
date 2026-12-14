@@ -54,6 +54,18 @@ std::vector<Range> initialRanges(const sir::Design& design, sir::SlotId id,
 }
 }  // namespace
 
+void Lowerer::noteHighzDrivers() {
+    // A driver with highz for 1 or for 0 drives z for that value (10.3.4,
+    // 28.3.2), which only the strength resolution of its net gives
+    // (VALUE_SEMANTICS.md 5.5), even when it is the net's only driver.
+    for (const auto& [process, strength] : strengths_) {
+        if (strength.first != 0 && strength.second != 0) continue;
+        const sir::Process& p = design_.process(process);
+        for (const sir::SlotRange& w : p.writes)
+            strengthNets_.try_emplace(sir::physicalSlot(design_, w.slot), p.loc);
+    }
+}
+
 void Lowerer::prepareStrengthNets() {
     if (strengthNets_.empty()) return;
     const auto unknown = sir::unknownAtStart(design_);

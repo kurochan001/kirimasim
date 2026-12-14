@@ -55,6 +55,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The implicit sensitivity of selects from unpacked arrays and structures (1800-2023 9.4.2.2, 9.2.2.2.1, 11.5.3; SCHEDULER_SPEC 6.3, 9.2): `always @*` now waits for a change anywhere in the variable it selects from, its identifier, as `arr[i].f` waits for `arr[k].g` too (#140); `always_comb` and `always_latch` take a whole element they copy, pass or compare, such as `arr[0][i]`, by its longest static prefix `arr[0]`, not all of `arr` (#141).
 - Waits on a method call (1800-2023 9.4.2, 9.4.3; SCHEDULER_SPEC 9.1): an event control or a wait condition whose expression calls a method of an object, directly or through a virtual method, now wakes when a field that the method reads changes, as one that calls a function already did (#165).
 - Event controls on clocking variables (1800-2023 14.15; SCHEDULER_SPEC, "Approved clocking blocks"): the indices of a select of a clocking input or inout that are not constants are now evaluated once, when the event control executes, instead of following later changes; a nonblocking assignment's event control with such an index is reported as unsupported (#166).
+- Highz drive strengths (1800-2023 10.3.4, 28.3.2; VALUE_SEMANTICS 5.5): a gate or a continuous assignment with `highz1` or `highz0` now drives z for that value when it is the only driver of its net too, not only when the net has other drivers or is shown with `%v` (#157).
 
 ## [0.6.1] - 2026-12-07
 

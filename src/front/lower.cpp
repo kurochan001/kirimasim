@@ -1240,6 +1240,7 @@ void Lowerer::lower(const ast::RootSymbol& root) {
     delayNets();
     if (numErrors_ != 0) return;
     prepareForeignNets();
+    noteHighzDrivers();
     prepareStrengthNets();
     if (numErrors_ != 0) return;
     resolveNets();

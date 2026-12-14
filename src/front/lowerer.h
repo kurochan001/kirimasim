@@ -1869,6 +1869,9 @@ private:
     std::map<sir::SlotId, sir::SlotId> initialSideValidity_;
     std::map<sir::SlotId, std::vector<sir::StrengthRange>> strengthInitial_;
     void lowerMos(const ast::PrimitiveInstanceSymbol&, const std::string& prefix);
+    /// Makes each net that a driver with a highz strength drives a strength
+    /// net, so that the value it drives there is z (10.3.4, 28.3.2).
+    void noteHighzDrivers();
     void prepareStrengthNets();
     void finishStrengthNets();
     std::vector<std::pair<const ast::SpecifyBlockSymbol*, sir::InstanceId>> specifyBlocks_;
