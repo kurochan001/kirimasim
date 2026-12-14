@@ -2,7 +2,7 @@
 
 [日本語](p12-m4-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-14. Base `84430350`. Status: **proposed, not approved.** This is item A4 of the [handoff of 2026-12-14](claude-code-handoff-2026-12-14.md). It covers milestone M4 of the [P12 plan](p12-code-coverage-plan.md), whose approval item 7 asks for a separate proposal on the expression rule. This note leaves `docs/spec/`, the code and the tests unchanged. The wording proposed below applies only after a person approves it. M5 has not started.
+Date: 2026-12-14. Base `84430350`. Status: **approved on 2026-12-14**, with the recommended answer to each question. This is item A4 of the [handoff of 2026-12-14](claude-code-handoff-2026-12-14.md). It covers milestone M4 of the [P12 plan](p12-code-coverage-plan.md), whose approval item 7 asks for a separate proposal on the expression rule. This note leaves `docs/spec/`, the code and the tests unchanged. The wording proposed below goes into `docs/spec/` with the specification commit of M4, before its code. M5 has not started.
 
 **What ran.** The survey used three tools:
 
@@ -478,6 +478,8 @@ The protocol is that of M2:
   - Change the functional row and decision 9 to the order that happened: functional first, code kinds added by M2a.
 
 ## Questions for the maintainer
+
+**Answered on 2026-12-14:** 1 (a), rule A with the six arms, counted at each evaluation; 2 (a), every expression evaluated at run time, continuous assignments, net declaration assignments and port connections included; 3 (a), the corrected M2b approved now as documentation (applied to the P10 and P12 plans and the README), and K1 as its own small proposal that lands before M4's code.
 
 1. **The expression rule.**
    - (a) Rule A with the six arms, counted at each evaluation. **Recommended.**

@@ -141,7 +141,7 @@ Write the measurement plan below and submit it for review.
 - Read CLI.md 2.8 as it was written out.
 - Approve the RUNTIME_ABI diff of T1, and each proposal of T2 and T5.
 - Decide when the first UVM blocker and pillars 1 and 2 start.
-- [P12](docs/notes/p12-code-coverage-plan.md) M1, P10 M2a and [P12 M2](docs/measurements/2026-12-13/p12-m2/summary.md) are implemented. P12 M3 counts toggles. Next review the M4 rule for expressions.
+- [P12](docs/notes/p12-code-coverage-plan.md) M1, P10 M2a and [P12 M2](docs/measurements/2026-12-13/p12-m2/summary.md) are implemented. P12 M3 counts toggles. The [M4 rule for expressions](docs/notes/p12-m4-proposal.md) was approved on 2026-12-14; K1 of kirimasim-unr comes first as its own proposal.
 - Approve the [P14 plan](docs/notes/p14-integrated-debug-plan.md) for schematics, tracing and an integrated debug view in VS Code (added 2026-12-01), choose its place in the order, and decide its approvals: a new repository kirimasim-vscode, elkjs under the EPL-2.0 for the extension only, `introspect` depending on `sir`, and pywellen for the Python service.
 - Review the [P15](docs/notes/p15-fewer-events-plan.md) specification changes separately as they are proposed. The first M1 and M2 amendments are in place. Separate decisions remain for M3 storage and M4 counters.
 - Measure [parallel execution M5](docs/notes/p6-parallel-execution-plan.md) with one to eight threads on the M0 workloads, including regression throughput.

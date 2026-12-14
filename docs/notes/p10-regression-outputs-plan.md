@@ -2,7 +2,7 @@
 
 [日本語](p10-regression-outputs-plan.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-11-29. Base `6cf05546`. Status: M1 was approved on 2026-11-29 through its [proposal](p10-m1-proposal.md), which amended CLI.md, SCHEDULER_SPEC.md and SYSTEM_TASKS.md. M1 and M2a are implemented on main. M2a adds [code points](../spec/ASSERTION_COVERAGE_SPEC.md) to the coverage file with P12 M1. M2b and M3 remain proposals.
+Date: 2026-11-29. Base `6cf05546`. Status: M1 was approved on 2026-11-29 through its [proposal](p10-m1-proposal.md), which amended CLI.md, SCHEDULER_SPEC.md and SYSTEM_TASKS.md. M1, M2a and M2b are implemented on main (M2b with P5.5, corrected on 2026-12-14 with the approval of the [P12 M4 proposal](p12-m4-proposal.md#corrected-p10-m2b)). M2a adds [code points](../spec/ASSERTION_COVERAGE_SPEC.md) to the coverage file with P12 M1. M3 remains a proposal.
 
 ## Purpose
 
@@ -18,7 +18,7 @@ P10 in kirimasim is small: it makes kirimasim's outputs stable and machine-reada
 - `--stats=json` writes the event counters, with the reason for ending, as JSON at the end of standard output, after what the design printed (CLI.md 2.2). A tool must then separate it from the design's own output.
 - `--seed` fixes the seed, and the version line names it (CLI.md 2.2, 4).
 - `--fail-on-error` changes a successful exit to 1 if the run reported `$error`. It is off by default.
-- ASSERTION_COVERAGE_SPEC has a section for the JSON format of coverage, not written yet.
+- ASSERTION_COVERAGE_SPEC had a section for the JSON format of coverage, not written yet. P5.5 wrote it (2026-12-14: the base of this plan is older).
 
 ## Milestones
 
@@ -26,7 +26,7 @@ P10 in kirimasim is small: it makes kirimasim's outputs stable and machine-reada
 | --- | --- | --- |
 | M1 | `--result=<file>`: one JSON file per run, schema `kirimasim.result/1`. It holds the reason for ending and the exit code, the final simulation time, the seed, kirimasim's version and slang's pin, the command line, the numbers of `$info`, `$warning`, `$error` and `$fatal` reports and of assertion failures, the first error (its message, simulation time, source position and scope), wall-clock and CPU time, and the files the run wrote (waveforms, coverage). A run that ends before the simulation starts writes the file too (see below). Use `--fail-on-error` to count `$error` towards exit code 1 | For every reason of SCHEDULER_SPEC 16.2, a test ends with that reason and the file names it with the right code; for each exit code of CLI.md 5 that can end a run before the simulation starts, a test ends there and the file names the stage and the first diagnostic; the file is written also when a limit or SIGINT ends the run; apart from the echoed command line and the timing object, the file's content does not depend on the tier |
 | M2a | The JSON format of coverage in ASSERTION_COVERAGE_SPEC, with a schema number, the rule for merging the coverage of several runs (several seeds), and the kinds of code coverage of [P12](p12-code-coverage-plan.md), with room kept for the functional kinds (added 2026-11-30) | Written together with P12 M1; merging the files of two runs gives the sums of their counts, on P12 M1's matrix |
-| M2b | The functional kinds in the same file: covergroups and the `cover` statements of assertions, without raising the schema number (added 2026-11-30) | Written together with P5's coverage; merging the files of two runs gives the same result as one run that covers both, on a matrix of covergroups and assertions |
+| M2b | The functional kinds in the same file: covergroups and the concurrent `cover` statements of assertions, without raising the schema number (added 2026-11-30) | **Delivered by P5.5 in 0.5.0, before M2a.** ASSERTION_COVERAGE_SPEC "The JSON format of coverage", "Merging functional coverage" and "Cover statements in the file"; `tools/merge_coverage.py`; `tests/cli/run_coverage_file_tests.py` (merging two runs equals one run that covers both) and `tests/cli/run_coverage_results_tests.py` (directive rows add). Immediate `cover` statements have no rows (P5.5 decision) |
 | M3 | The design's fingerprint in the result file, from P8 M1b | The fingerprint equals the one in the saved design database for the same inputs |
 
 M2 is split in two (2026-11-30, when the maintainer chose the order of P12): M2a is written with [P12](p12-code-coverage-plan.md) M1, after P4's exit, and M2b with P5's coverage. M3 needs P8 M1b. M1 has its own [proposal](p10-m1-proposal.md) (approved 2026-11-29), with the schema, the stages and the text for the specifications.

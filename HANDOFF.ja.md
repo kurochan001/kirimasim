@@ -141,7 +141,7 @@ P4 開始時の Ibex では、2 状態 native のホスト命令数は 4 状態 
 - 全文に起こした CLI.md の 2.8 節を読む。
 - T1 の RUNTIME_ABI の差分と、T2 と T5 のそれぞれの提案書を承認する。
 - 最初の UVM の止めているものへの対応と、柱 1・柱 2 をいつ始めるかを決める。
-- [P12](docs/notes/p12-code-coverage-plan.ja.md) の M1、P10 M2a、[P12 M2](docs/measurements/2026-12-13/p12-m2/summary.ja.md) は実装済み。P12 M3 でトグルを数える。次は M4 の式の計測規則を審議する。
+- [P12](docs/notes/p12-code-coverage-plan.ja.md) の M1、P10 M2a、[P12 M2](docs/measurements/2026-12-13/p12-m2/summary.ja.md) は実装済み。P12 M3 でトグルを数える。[M4 の式の規則](docs/notes/p12-m4-proposal.ja.md)は 2026-12-14 に承認。kirimasim-unr の K1 を、別の提案として先に入れる。
 - 回路図、トレース、VS Code での統合デバッグ表示の [P14 計画](docs/notes/p14-integrated-debug-plan.ja.md)を承認し（2026-12-01 に追加）、順序の位置を決め、その承認事項（新しいリポジトリ kirimasim-vscode、拡張機能だけの依存としての EPL-2.0 の elkjs、`introspect` の `sir` への依存、Python のサービスの pywellen）を決める。
 - [P15](docs/notes/p15-fewer-events-plan.ja.md) の仕様変更は提案ごとに確認する。M1・M2 の最初の改訂は反映済み。M3 の記憶域と M4 のカウンタについては別途判断する。
 - [並列実行 M5](docs/notes/p6-parallel-execution-plan.ja.md) で M0 の負荷を使い、回帰試験の処理量を含めて 1〜8 スレッドで測る。
