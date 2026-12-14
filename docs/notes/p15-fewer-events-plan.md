@@ -49,6 +49,12 @@ In the [CoreMark checks](../BENCHMARKS.md#p15-coremark-2026-12-13), the M1 chang
 
 The [width test](../../tests/cli/run_scalar_locals.py) checks twelve widths from 1 to 64 bits, signed shifts, wraparound before a comparison and X/Z inputs. It checks results against integer arithmetic, compares waveforms and tier-independent counts with the VM and requires actual fused execution and the fallback for glitch recording. The one-plane slot layout (F5) and local intermediates (F6) remain separate decisions.
 
+**M3, further F4 work.** When all uses of a wide load select fixed slices of at most 64 bits, the generator captures those fields in integer locals at the original load. This includes array elements at constant indices. Dynamic indices keep the existing path. The test covers overlapping fields of a 160-bit value, fields crossing 64-bit boundaries, descending arrays and out-of-range indices.
+
+The [generated code comparison](../measurements/2026-12-14/p15-m3-projections.json) from `b88a32a6` to `affdde1d` found 34,516 integer locals on two-state CVA6, up from 27,477. Machine code in `__text` fell from 4,810,844 to 4,783,920 bytes. On two-state Ibex it fell from 364,868 to 364,812 bytes. Both CPUs kept identical four-state generated source and machine code. We also counted host instructions at one and 2,000 cycles in five alternating pairs. These counts are exploratory because load was high and we did not record boundary loads. The two-state differences were within the observed spread. The effect on speed is unconfirmed.
+
+The [F5 storage check](../measurements/2026-12-14/p15-m3-storage/summary.md) found that arrays account for most X/Z storage on both CPUs. Most calls to the three kernel services we checked target single elements.
+
 ### M2 example with two flip-flops
 
 Suppose the kernel encounters `q <= d` before `r <= q` on the same rising

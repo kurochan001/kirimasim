@@ -24,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Native two-state execution uses width-masked integer temporaries in eligible straight-line bodies. [Scope and tests](docs/notes/p15-fewer-events-plan.md#implementation)
+- Native two-state execution uses width-masked integer temporaries in eligible straight-line bodies, including fixed slices of wide loads. [Scope and tests](docs/notes/p15-fewer-events-plan.md#implementation)
 - Native execution can now use generated code for eligible members of a feedback loop while the VM runs the rest. The scheduler retains the original order and iteration limits ([P15 measurements](docs/BENCHMARKS.md#p15-coremark-2026-12-13)).
 - Native execution can fuse independent regions, group consecutive nonblocking assignments and evaluate a closed chain of clocked and combinational copies in a single call. `--tier-check` identifies the first mismatching clock record.
 - Native code can read indexed packed slices wider than 64 bits with a scalar index. Bounds diagnostics still use the VM.
