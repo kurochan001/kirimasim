@@ -34,6 +34,11 @@ after that many minutes; the mistakes not run count as problems. A
 remembered test cannot make a mistake look caught that is not: the
 unchanged sources pass every test first, as before.
 
+A test that fails on the unchanged sources has its output printed, and
+runs again, alone. If every such test passes then, the mistakes run
+without those tests, which count as problems at the end; one that fails
+again stops the run, as before.
+
 Each mistake is a text replacement that must match exactly once. The source
 file is always restored, even when the run is interrupted; the script
 refuses to start when src/ has uncommitted changes, so that restoring can
@@ -4754,12 +4759,13 @@ def descendants(root: int) -> list[tuple[int, int, str]]:
     return found
 
 
-def run_tests(cmd: list[str], max_rss_mib: int = MAX_TEST_RSS_MIB
-              ) -> tuple[int, set[str], list[str]]:
+def run_tests(cmd: list[str], max_rss_mib: int = MAX_TEST_RSS_MIB,
+              output: list[str] | None = None) -> tuple[int, set[str], list[str]]:
     """The exit code of ctest, the names of the tests it skipped, and those
     of the tests that failed, in the order ctest reported them. A process
     under ctest whose resident memory passes max_rss_mib is stopped and
-    named on a line of its own."""
+    named on a line of its own. What ctest printed is appended to output
+    when it is given."""
     stopped: dict[int, str] = {}
     done = threading.Event()
     with subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -4785,9 +4791,38 @@ def run_tests(cmd: list[str], max_rss_mib: int = MAX_TEST_RSS_MIB
             watcher.join()
     for line in stopped.values():
         print(f"stopped above {max_rss_mib} MiB: {line}")
+    if output is not None:
+        output.append(out)
     skipped = set(re.findall(r"Test +#\d+: (\S+) \.*\*+Skipped", out))
     failed = [m.group(1) for m in re.finditer(r"Test +#\d+: (\S+) \.*\*+(?!Skipped)\w", out)]
     return p.returncode, skipped, failed
+
+
+def failure_output(out: str, test: str, lines: int = 60) -> list[str]:
+    """The last lines that ctest --output-on-failure printed for a failed
+    test, from its result line to the next test's."""
+    kept: list[str] = []
+    inside = False
+    for line in out.splitlines():
+        if re.match(r"\s*(Start\s+\d+:|\d+/\d+ Test\s+#)", line):
+            inside = re.search(rf"Test +#\d+: {re.escape(test)} ", line) is not None
+            continue
+        if inside:
+            kept.append(line)
+    return kept[-lines:]
+
+
+def rerun_alone(preset: str, test: str, lines: int = 60) -> bool:
+    """Runs one test of the unchanged sources again, alone, prints the last
+    lines of what ctest printed, and says whether it passed."""
+    out: list[str] = []
+    rc, _, _ = run_tests(["ctest", "--preset", preset, "-R", name_pattern(test),
+                          "--output-on-failure", "--no-tests=error"], output=out)
+    print(f"mutants: {test} run again alone: {'passed' if rc == 0 else 'failed'}",
+          file=sys.stderr)
+    for line in out[0].splitlines()[-lines:]:
+        print(f"  | {line}", file=sys.stderr)
+    return rc == 0
 
 
 def name_pattern(test: str) -> str:
@@ -4878,12 +4913,26 @@ def main() -> int:
     if run(build) != 0:
         print("mutants: the unchanged sources do not build", file=sys.stderr)
         return 2
-    rc, skipped_before, failed = run_tests(test)
+    base_out: list[str] = []
+    rc, skipped_before, failed = run_tests(test + ["--output-on-failure"], output=base_out)
+    unsteady: list[str] = []
     if rc != 0:
         print("mutants: tests fail on the unchanged sources", file=sys.stderr)
         for t in failed:
             print(f"mutants: failed on the unchanged sources: {t}", file=sys.stderr)
-        return 2
+            for line in failure_output(base_out[0], t):
+                print(f"  | {line}", file=sys.stderr)
+        again = [t for t in failed if not rerun_alone(args.preset, t)]
+        if again or not failed:
+            return 2
+        # Each passed alone: the mistakes run without them, so that such a
+        # test can neither stop the night's run nor seem to catch a mistake.
+        unsteady = failed
+        mutated_test[mutated_test.index("-E") + 1] = (
+            "^(tools/mutants_apply|tools/negative_controls|"
+            + "|".join(name_pattern(t)[1:-1] for t in unsteady) + ")$")
+        print(f"mutants: {len(unsteady)} test(s) passed alone; the mistakes run without "
+              "them, and they count as problems", file=sys.stderr)
 
     # A mistake with a remembered test takes a build and one test, so a run
     # that reaches --stop-after has still checked all of those.
@@ -4913,7 +4962,7 @@ def main() -> int:
                 continue
             built = time.monotonic()
             caught = False
-            if name in memory:
+            if name in memory and memory[name] not in unsteady:
                 rc, skipped, failed = run_tests(test + ["-R", name_pattern(memory[name])])
                 caught = rc != 0 or not skipped <= skipped_before
             if not caught:
@@ -4933,6 +4982,9 @@ def main() -> int:
     if run(build) != 0:
         print("mutants: the unchanged sources do not build", file=sys.stderr)
         return 2
+    for t in unsteady:
+        print(f"mutants: failed on the unchanged sources, then passed alone: {t}")
+    bad += len(unsteady)
     print(f"mutants: {bad} problem(s)")
     return 1 if bad else 0
 
