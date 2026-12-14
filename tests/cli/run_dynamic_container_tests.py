@@ -51,10 +51,19 @@ def main():
             assert ' trigger=' not in bindings[0], bindings[0]
             supported += 1
 
-        for size in ('-1', "'x", "'z"):
-            check('module top; int a[]; logic signed [63:0] n;\n'
-                  f'initial begin n={size}; a=new[n]; end endmodule\n',
-                  'dynamic-array size is negative or contains X/Z bits', '2')
+        check('module top; int a[]; logic signed [63:0] n;\n'
+              'initial begin n=-1; a=new[n]; end endmodule\n',
+              'dynamic-array size is negative or contains X/Z bits', '2')
+        # The size is a longint (7.5.1), whose x and z bits are 0 (6.11.1):
+        # a size of all x or all z makes the array empty (#156).
+        for size in ("'x", "'z"):
+            path = work / f'empty{size[1]}.sv'
+            path.write_text('module top; int a[]; logic signed [63:0] n;\n'
+                            f'initial begin n={size}; a=new[n]; $display("%0d", a.size()); end '
+                            'endmodule\n')
+            result = bounded_run.run([str(binary), str(path)], cwd=work, timeout=10)
+            assert result.returncode == 0 and result.stdout == '0\n', (
+                size, result.returncode, result.stdout, result.stderr)
 
         # Approved 2026-11-06: typed whole-value bindings replace the old
         # static-range-only rejection (SCHEDULER_SPEC 6.3/9.2/9.5).
