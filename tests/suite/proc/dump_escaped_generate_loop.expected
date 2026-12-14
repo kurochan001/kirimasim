@@ -1,0 +1,26 @@
+$date
+$end
+$version
+	$dumpfile("d.vcd")
+$end
+$timescale
+	1 ns
+$end
+$scope module top $end
+$var integer 32 ! t.v [31:0] $end
+$scope begin gl.p[0] $end
+$var integer 32 " s.v [31:0] $end
+$upscope $end
+$scope begin gl.p[1] $end
+$var integer 32 # s.v [31:0] $end
+$upscope $end
+$upscope $end
+$enddefinitions $end
+#0
+$dumpvars
+b1 !
+b1010 "
+b1010 #
+$end
+#1
+b10 !

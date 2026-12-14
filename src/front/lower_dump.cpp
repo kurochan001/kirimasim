@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "lowerer.h"
 #include "slang/ast/symbols/BlockSymbols.h"
@@ -110,17 +111,38 @@ void Lowerer::buildDumpTable() {
     }
 }
 
+namespace {
+// A name as the dump writes it: an escaped identifier without its
+// backslash and the white space that ends it, which are not part of the
+// identifier (5.6.1, WAVEFORM.md 2).
+std::string dumpName(std::string_view written) {
+    std::string name;
+    name.reserve(written.size());
+    for (std::size_t i = 0; i < written.size(); ++i) {
+        if (written[i] != '\\' || (i != 0 && written[i - 1] != '.')) {
+            name.push_back(written[i]);
+            continue;
+        }
+        for (++i;
+             i < written.size() && written[i] != ' ' && written[i] != '\t' && written[i] != '\n';
+             ++i)
+            name.push_back(written[i]);
+    }
+    return name;
+}
+}  // namespace
+
 std::uint32_t Lowerer::addDumpScope(const ast::Symbol& s, std::string path, sir::DumpScopeKind kind,
                                     std::uint32_t parent) {
     // Its own name: the end of its path, with the index of an element of
-    // an array of instances or generate blocks.
+    // an array of instances or generate blocks, as the dump writes it.
     std::string name(s.name);
     if (parent != sir::kNone) {
         const std::string& outer = design_.dumpScopes[parent].path;
         if (path.size() > outer.size() + 1 && path.starts_with(outer) && path[outer.size()] == '.')
-            name = path.substr(outer.size() + 1);
+            name = dumpName(std::string_view(path).substr(outer.size() + 1));
     } else {
-        name = path;
+        name = dumpName(path);
     }
     const auto row = static_cast<std::uint32_t>(design_.dumpScopes.size());
     design_.dumpScopes.push_back({std::move(name), std::move(path), kind, parent});

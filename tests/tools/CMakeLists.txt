@@ -310,6 +310,9 @@ set_tests_properties(tools/gen_random_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_dump_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_dump_matrix.py --check)
 set_tests_properties(tools/gen_dump_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_dump_escaped_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_dump_escaped_matrix.py --check)
+set_tests_properties(tools/gen_dump_escaped_matrix PROPERTIES LABELS Tools)
 
 add_test(NAME tools/gen_fread_struct_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_fread_struct_matrix.py --check)

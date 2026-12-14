@@ -258,6 +258,67 @@ def run_interrupt(kirimasim: str, case: dict) -> list[str]:
     return problems
 
 
+def check_fst_escaped(kirimasim: str, reader: str) -> int:
+    """The names of scopes and variables that are escaped identifiers, in an
+    FST dump (WAVEFORM.md 2, amended 2026-12-15, #147): without the
+    backslash and the white space that ends them (5.6.1), in every kind of
+    scope; tools/gen_dump_escaped_matrix.py checks the VCD form."""
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        design = root / "escaped.sv"
+        design.write_text("""module leaf;
+  int \\s.v  = 10;
+endmodule
+interface ifc;
+  int \\s.v  = 10;
+endinterface
+module top;
+  int \\t.v  = 1;
+  leaf \\u.x  ();
+  leaf \\arr.y  [0:1] ();
+  ifc \\i.f  ();
+  initial begin : \\blk.y 
+    static int \\s.v  = 10;
+  end
+  initial fork : \\f.k 
+    static int \\s.v  = 10;
+  join
+  if (1) begin : \\g.n 
+    int \\s.v  = 10;
+  end
+  for (genvar i = 0; i < 2; i++) begin : \\gl.p 
+    int \\s.v  = 10;
+  end
+  task \\t.s ;
+    static int \\s.v  = 10;
+  endtask
+  function void \\f.n ;
+    static int \\s.v  = 10;
+  endfunction
+  initial begin
+    \\t.s ;
+    \\f.n ();
+    #1 \\t.v  = 2;
+  end
+endmodule
+""", encoding="utf-8")
+        proc = bounded_run.run([kirimasim, "--wave=e.fst", str(design)], cwd=tmp)
+        path = root / "e.fst"
+        if proc.returncode != 0 or not path.is_file():
+            print(f"FAIL: escaped names in FST: {proc.returncode}: {proc.stderr}", file=sys.stderr)
+            return 1
+        decoded = bounded_run.run([reader, "--decode", str(path)])
+        scopes = sorted(re.findall(r"^\$scope \S+ (.*) \$end$", decoded.stdout, re.M))
+        names = sorted(set(re.findall(r"^\$var \S+ \d+ \S+ (\S+)", decoded.stdout, re.M)))
+        want = sorted(["top", "u.x", "arr.y[0]", "arr.y[1]", "i.f", "blk.y", "f.k", "g.n",
+                       "gl.p[0]", "gl.p[1]", "t.s", "f.n"])
+        if decoded.returncode != 0 or scopes != want or names != ["s.v", "t.v"]:
+            print(f"FAIL: escaped names in FST: scopes {scopes!r}, variables {names!r}",
+                  file=sys.stderr)
+            return 1
+    return 0
+
+
 def check_fst_cli(kirimasim: str, reader: str) -> int:
     """Decode actual CLI output against original full-width, four-state traces."""
     failures = 0
@@ -454,6 +515,7 @@ endmodule''')
                 print(f"--- stdout ---\n{proc.stdout}--- stderr ---\n{proc.stderr}", file=sys.stderr)
 
     failures += check_fst_cli(args.kirimasim, reader)
+    failures += check_fst_escaped(args.kirimasim, reader)
     failures += check_severity_exit(args.kirimasim)
 
     # --stats=json puts one JSON object on the last line of stdout, with the

@@ -64,6 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An address in the file of `$readmemb` or `$readmemh` outside the range of the arguments is now reported as an error, as `$error` is, not as a warning; loading still stops there, the words before it stay and the run goes on (#146).
 - A word of `$readmemb` or `$readmemh` for a memory of an enumerated type with a digit above the width of the base type that is not 0 is now out of range, an error that stops reading, and no longer takes the value of its low digits (#162).
 - A 4-state index expression with X or Z is now an invalid key of an associative array whose index type is 2-state, such as `int`, or narrower than the expression: a read gives the value of a nonexistent entry, a write is ignored, `exists` gives 0 and `delete(index)` removes nothing, each with a warning, instead of using the key with those bits cleared (#155).
+- VCD and FST dumps now write the name of a scope that is an escaped identifier, such as an instance `\u.x`, a named block or a generate block, without its backslash and the white space that ends it, as `u.x` and `u.x[0]` for an element of an array, as they already wrote the names of variables (#147).
 
 ## [0.6.1] - 2026-12-07
 
