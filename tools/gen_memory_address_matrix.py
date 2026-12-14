@@ -16,8 +16,10 @@ The rules (21.4, SYSTEM_TASKS.md 7.1), with those of any memory
   the number that is written, however many digits it has: zeros in front
   do not change it, and a number too large for the range is outside the
   range whatever its low digits are.
-- An address outside the range is an error of the file: a warning names
-  it, reading stops, and the words read before stay.
+- An address outside the range is an error whose result the standard
+  gives (SCHEDULER_SPEC.md 16.2): it is reported as $error is, at the
+  call with the instance and the time, reading stops, and the words read
+  before stay.
 
 The axes: the address (in the range; in the range with zeros in front,
 past 16 digits; 17 digits whose low 16 are an address of the range, and
@@ -40,12 +42,12 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parent.parent / "tests" / "suite" / "proc"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 1
+VERSION = 2
 
 CONTAINERS = ["initial", "task", "function"]
 
 # (key, the address as written, the element it names or None, the address
-# as the warning names it).
+# as the error names it).
 ADDRESSES = [
     ("in", "2", 2, None),
     ("zeros", "00000000000000000002", 2, None),
@@ -124,8 +126,8 @@ def test(container):
                          f'$fwrite(fd, "{first} @{written} {second}\\n"); $fclose(fd);')
         lines.append("    load;" if container == "task" else "    load();")
     lines += ["  end", "endmodule"]
-    stderr = [f"{name}.sv:{start + at + 1}:{len(indent) + 1}: warning: {task}: address "
-              f"@{named} in the file is outside the range 0 to 3"
+    stderr = [f"{name}.sv:{start + at + 1}: error: {task}: address "
+              f"@{named} in the file is outside the range 0 to 3 [top @ 0ns]"
               for at, task, named in calls if named is not None]
     return name, lines, stdout, stderr
 

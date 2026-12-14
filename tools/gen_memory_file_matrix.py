@@ -18,7 +18,10 @@ The rules (21.4, 21.5, SYSTEM_TASKS.md 7, UNSPECIFIED_BEHAVIOR.md P4):
   the memory; with a start alone, up from it to the highest address; with
   start and finish, from start to finish, down when start is larger. An
   address in the file changes where the next word goes, and must lie in
-  that range, or the reading stops with the warning kirima-readmem-range.
+  that range: one outside it is an error whose result the standard gives
+  (SCHEDULER_SPEC.md 16.2), reported as $error is, at the call with the
+  instance and the time; the reading stops there and the words read
+  before stay.
 - A file with no address whose number of words differs from the number of
   words in the range gives the warning kirima-readmem-short; words it
   does not give are not changed, and words past the range are not loaded.
@@ -51,7 +54,7 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parent.parent / "tests" / "suite" / "proc"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 1
+VERSION = 2
 
 CONTAINERS = ["initial", "task", "function", "fork", "generate"]
 
@@ -170,7 +173,8 @@ def tokens(text):
 
 
 def load(mem, task, text, args, values):
-    """Applies a $readmem to values; returns its warning, if any."""
+    """Applies a $readmem to values; returns its error or warning, if any,
+    as (kind, text)."""
     _, width, dims, four = MEMS[mem]
     frm, to, step = span(dims, args)
     held = (lambda x: frm <= x <= to) if step > 0 else (lambda x: to <= x <= frm)
@@ -180,7 +184,7 @@ def load(mem, task, text, args, values):
         if tok.startswith("@"):
             a = int(tok[1:], 16)
             if not held(a):
-                return f"address @{a:x} in the file is outside the range {frm} to {to}"
+                return "error", f"address @{a:x} in the file is outside the range {frm} to {to}"
             addressed, at, k, loading = True, a, 0, True
             continue
         count += 1
@@ -193,7 +197,7 @@ def load(mem, task, text, args, values):
                 k, at = 0, at + step
     size = (abs(to - frm) + 1) * len(under)
     if not addressed and count != size:
-        return f"the file has {count} words for the {size} of the range {frm} to {to}"
+        return "warning", f"the file has {count} words for the {size} of the range {frm} to {to}"
     return None
 
 
@@ -267,7 +271,7 @@ def cell_statements(k, kind, cell, mem_name):
 
 
 def cell_expected(kind, cell):
-    """The line a cell prints, and its warning."""
+    """The line a cell prints, and its error or warning."""
     name, task, mem = cell[0], cell[1], cell[2]
     _, width, dims, four = MEMS[mem]
     if kind == "read":
@@ -343,9 +347,10 @@ def test(container):
         shown, warn = cell_expected(kind, cell)
         stdout += f"c{k} {cell[0]}: {shown}\n"
         if warn:
-            warnings.append((w.places[k], f"{cell[1]}: {warn}"))
-    stderr = "".join(f"{name}.sv:{line}:{col}: warning: {text}\n"
-                     for (line, col), text in sorted(warnings))
+            warnings.append((w.places[k], warn[0], f"{cell[1]}: {warn[1]}"))
+    stderr = "".join(f"{name}.sv:{line}: error: {text} [top @ 0ns]\n" if kind == "error" else
+                     f"{name}.sv:{line}:{col}: warning: {text}\n"
+                     for (line, col), kind, text in sorted(warnings))
     return name, "\n".join(w.lines) + "\n", stdout, stderr
 
 

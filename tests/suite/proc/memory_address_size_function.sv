@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_memory_address_matrix.py@1
+:generator: gen_memory_address_matrix.py@2
 :top_module: top
 :expected_stdout: @memory_address_size_function.expected
 :expected_stderr: @memory_address_size_function.stderr
