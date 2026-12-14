@@ -16,8 +16,9 @@ the body of a called task reads is no part of the sensitivity, nor what
 the action blocks of its assertions read, in the block or in a function
 it calls, nor what a function called from an action block reads
 (9.2.2.2.1, 16.3; SCHEDULER_SPEC.md 6.3). A reference to a class object,
-the handle included, and a method call of one add nothing, apart from what
-the arguments of the call read (9.2.2.2.1; UNSPECIFIED_BEHAVIOR D4).
+the handle and the indices of the reference included, and a method call of
+one add nothing, apart from what the arguments of the call read (9.2.2.2.1;
+UNSPECIFIED_BEHAVIOR D4), in the block and in a function it calls.
 always_latch has the same sensitivity (9.2.2.3).
 
 The axes: the block (always_comb, always_latch); where it reads v (the
@@ -45,6 +46,12 @@ F = ["function automatic logic [7:0] f(logic [7:0] x);", "  return x + v;", "end
 CLASS = ["class C;", "  logic [7:0] v = 8'd0;",
          "  function logic [7:0] get(logic [7:0] x);", "    return x + v;", "  endfunction",
          "endclass"]
+# A class with an unpacked array property, and one whose property is an
+# array of handles of C, both elements set by its constructor, so that no
+# static initializer reads another (UNSPECIFIED_BEHAVIOR J3).
+CLASS_ARRAY = ["class C;", "  logic [7:0] w[2] = '{8'd0, 8'd0};", "endclass"]
+CLASS_HANDLES = CLASS + ["class D;", "  C hs[2];", "  function new();", "    hs[0] = new;",
+                         "    hs[1] = new;", "  endfunction", "endclass"]
 # (name, the items of the module before the block, the statements of the
 # block after runs++, whether v is in the sensitivity, what the
 # description calls the place, the clauses[, the change at time 1])
@@ -97,6 +104,24 @@ PLACES = [
      ["y = h.get(a) + ((k != null) ? 8'd0 : 8'd1);"], False,
      "as the value of another class handle, and that handle changes", ["9.2.2.2.1", "8.4"],
      "k = null;"),
+    ("class_property_index", CLASS_ARRAY + ["C h = new;"], ["y = a + h.w[v[0]];"], False,
+     "as the index of an array property of a class object", ["9.2.2.2.1", "8.4"]),
+    ("class_handle_index", CLASS_HANDLES + ["D d = new;"], ["y = a + d.hs[v[0]].v;"], False,
+     "as the index of an array of class handles, through which it reads a property",
+     ["9.2.2.2.1", "8.4"]),
+    ("class_method_receiver_index", CLASS_HANDLES + ["D d = new;"], ["y = d.hs[v[0]].get(a);"],
+     False, "as the index of an array of class handles, whose method it calls",
+     ["9.2.2.2.1", "8.10"]),
+    ("class_method_receiver_index_argument", CLASS_HANDLES + ["D d = new;"],
+     ["y = d.hs[a[0]].get(v);"], True,
+     "in an argument of a method it calls through an array of class handles",
+     ["9.2.2.2.1", "8.10"]),
+    ("function_class_property_index",
+     CLASS_ARRAY + ["C h = new;", "function automatic logic [7:0] f(logic [7:0] x);",
+                    "  return x + h.w[v[0]];", "endfunction"],
+     ["y = f(a);"], False,
+     "as the index of an array property of a class object, in a function it calls",
+     ["9.2.2.2.1", "8.4"]),
 ]
 BLOCKS = ["always_comb", "always_latch"]
 
