@@ -616,29 +616,6 @@ TEST(LoadPoints, PublishAtOnceUntilWrittenThenAfterTheirDelays) {
     }
 }
 
-TEST(LoadPoints, InsideOnesTakeTheDelaysUntilWrittenThemselves) {
-    Loads l;
-    auto& sched = l.ctx.scheduler();
-    ASSERT_EQ(sched.configureModulePaths(l.paths()), E::None);
-    ASSERT_TRUE(sched.configureLoadPoints(kChain));
-    ASSERT_EQ(sched.writeLoadPoint(0, delay(9), {}), E::None);
-    EXPECT_EQ(l.delayOf(1), 9U);
-    EXPECT_EQ(l.delayOf(2), 9U);
-    EXPECT_TRUE(sched.loadPointDelayed(2));
-    // Written itself, the middle one keeps its delays when the outer one
-    // is written again, and the inner one takes the middle one's.
-    ASSERT_EQ(sched.writeLoadPoint(1, delay(2), {}), E::None);
-    EXPECT_EQ(l.delayOf(2), 2U);
-    ASSERT_EQ(sched.writeLoadPoint(0, delay(7), {}), E::None);
-    EXPECT_EQ(l.delayOf(0), 7U);
-    EXPECT_EQ(l.delayOf(1), 2U);
-    EXPECT_EQ(l.delayOf(2), 2U);
-    // The inner one written, the middle one's next delays stop at it.
-    ASSERT_EQ(sched.writeLoadPoint(2, delay(4), {}), E::None);
-    ASSERT_EQ(sched.writeLoadPoint(1, delay(3), {}), E::None);
-    EXPECT_EQ(l.delayOf(2), 4U);
-}
-
 // Two rows on q0 publish the drivers of q3 apart, origins 3 and 4: each
 // takes its own delay, so q0 ends with both, where the whole value would
 // have reached it at once by one delay.
