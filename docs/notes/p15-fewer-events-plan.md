@@ -37,13 +37,17 @@ The [ladder](p4-onward-review-2026-11-29.md#ladder) approved on 2026-11-29 alrea
 
 <a id="implementation"></a>
 
-## Implementation on main (2026-12-13)
+## Implementation on main (2026-12-14)
 
 **M1.** The [generator](../spec/CODEGEN_SPEC.md#member-level-fallback-in-a-static-island-p15-m1) can select a body independently even when another member of the same feedback loop stays on the VM. The scheduler still checks every iteration. Mixed islands stay unfused. Native execution also supports multiple independent regions, eligible fixed-sensitivity `always @*` chains and consecutive zero-delay NBA issues across clocked members.
 
 **M2.** A [single generated call](../spec/SCHEDULER_SPEC.md#one-generated-entry-for-a-closed-clock-domain-p15-m2) can handle 2–64 clocked copies on the same rising edge and a chain of combinational copies from one NBA target. The limit is 65 members in total and 64 bits per value. If the runtime cannot establish the order of effects or rule out interference, it keeps the event path.
 
 In the [CoreMark checks](../BENCHMARKS.md#p15-coremark-2026-12-13), the M1 change raised the generated share on two-state CVA6 to 91.56%. Ibex already ran every island member in generated code. Neither design took the M2 single entry. The Ibex R1 and 1.40% targets remain open. P7 can close before Ibex reaches 1.40%.
+
+**M3, first part of F4.** The native generator uses 8-, 16-, 32- or 64-bit unsigned locals for scalar loads and expressions in short straight-line bodies under `--state=2`. It widens arithmetic operands before multiplication and masks the result to the SystemVerilog width at each definition. The generated body keeps the kernel table address for that invocation. Each write, NBA issue and end check stays in place. Split bodies, waits and unsupported producers keep the existing temporary array. Slot layout and the saved SIR are unchanged.
+
+The [width test](../../tests/cli/run_scalar_locals.py) checks twelve widths from 1 to 64 bits, signed shifts, wraparound before a comparison and X/Z inputs. It checks results against integer arithmetic, compares waveforms and tier-independent counts with the VM and requires actual fused execution and the fallback for glitch recording. The one-plane slot layout (F5) and local intermediates (F6) remain separate decisions.
 
 ### M2 example with two flip-flops
 
