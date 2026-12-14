@@ -517,3 +517,13 @@ effects. Include bindings in the design digest and cache identity. Only
 the kernel samples committed values, once, also during tier checking.
 Use no new generated service. With toggles off allocate no previous
 values and run no sampling pass.
+
+## Expression coverage (P12 M4)
+
+Execute each `code.expr` once at its original position in the VM,
+islands, generated bodies and fused regions, with the term values the
+program computed. A probe alone does not exclude a body from generation
+or fusion. Turning a logical operation into a bitwise one stays allowed;
+the kernel derives skipped terms by the language rule. Fall back before
+any effect; never replay a prefix. With `--tier-check` compare the
+ordered expression indices and term states. When disabled, emit nothing.

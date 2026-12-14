@@ -1255,3 +1255,19 @@ bounds. Require strictly increasing, nonoverlapping ranges covering
 all and only measured toggle rows. Reject overflow and any `code.hit`
 targeting a toggle. Preserve all prior canonical bytes without toggles.
 Update the format inventory with the implementation.
+
+### Expression instrumentation in format 1 (P12 M4)
+
+When `expression` is selected, append it last in `codeKinds`. Append the
+optional Design list `codeExpressions` after `codeToggles`; omit it when
+empty. Each record gives the expression's shape in postfix over its
+terms, one flag set per term (constant, four-state, may be skipped) and
+`first`, the index of its first row in `codePoints`. Append `CodeExpr`
+(`code.expr`): its first operand is a known unsigned two-state 32-bit
+constant indexing `codeExpressions`, followed by one one-bit integral
+truth value per term. A term that the program did not evaluate receives
+any constant. The instruction counts at the original evaluation point,
+has no result, consumes no time and yields no event. Verify shapes,
+flags, row ranges, arm texts, operand count and types. Keep probes as
+observable effects. Preserve all prior canonical bytes without
+expressions.

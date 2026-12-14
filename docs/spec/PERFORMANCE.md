@@ -201,3 +201,15 @@ off and on for Ibex/CoreMark and the CVA6 synthesis view. Record state
 mode, selected scopes, measured bits, unmeasured declarations by reason,
 time slots and generated or fallback activity. Report functional output
 and count checks separately from timings. No new performance gate is set.
+
+### P12 M4 expression cost
+
+Before the kind is declared complete, use the P12 measurements with
+`line,branch` against `line,branch,expression`, and with `expression`
+alone against off, for Ibex/CoreMark and the CVA6 synthesis view in both
+state modes. Measure a fresh baseline at the same revision. Record
+points and unmeasured rows by reason, output bytes, expression
+evaluations, generated calls, VM entries, fused members and fallbacks.
+Track the ratio of medians with and without expressions for each CPU and
+state mode, together with the generated calls with and without. No new
+performance gate is set; a human decides any budget.

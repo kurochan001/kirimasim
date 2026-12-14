@@ -383,11 +383,12 @@ The text or JSON result goes to standard output and diagnostics go to
 standard error. [INTROSPECTION_SPEC](INTROSPECTION_SPEC.md) defines
 the result. Saved databases and `-o` belong to M1b.
 
-### 2.10 Code coverage (P12 M1–M3, P10 M2a)
+### 2.10 Code coverage (P12 M1–M4, P10 M2a)
 
-`--code-coverage=<kinds>` selects one or more of `line`, `branch` and
-`toggle` in any order, separated by commas. For example,
+`--code-coverage=<kinds>` selects one or more of `line`, `branch`,
+`toggle` and `expression` in any order, separated by commas. For example,
 `--code-coverage=line,toggle` selects statements and bit transitions.
+M4 specifies `expression`. Implementation is pending.
 Reject empty, repeated or unknown
 kinds and a second list. Each `--coverage-scope=<instance>` includes that
 instance and its descendants by the hierarchy of `inspect` (2.9). Take
@@ -401,7 +402,8 @@ source, accept the selection without a file and save the instrumentation.
 The selection on `--load-sir` must match the saved kinds and normalized
 scope roots, including the absence of instrumentation. At M2 use the
 ordinary tier, island, cache and fallback rules with or without coverage.
-With `--tier-check` also compare code hits in order and number. Report the
+With `--tier-check` also compare code hits in order and number, and
+expression probes in order, number and term states. Report the
 first mismatch and the body and exit with code 3. With code coverage
 reject other dump formats and non-simulation subcommands with exit code 2.
 Input errors precede

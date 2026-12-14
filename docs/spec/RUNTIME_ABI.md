@@ -733,6 +733,17 @@ invalid index or unmeasured target return `KIRIMA_ERROR` without a hit.
 Do not advance time, schedule events, look up names or expose pointers
 to counters.
 
+#### Expression coverage (P12 M4, service 23, version 2)
+
+Version 2 appends
+`kirima_status (*expr)(kirima_context*, uint32_t expression, const uint64_t* states)`
+to the version 1 prefix. `states` packs two bits per term from the least
+significant end: 0 false, 1 true, 2 unknown; the value for a term that
+was not evaluated is ignored. The kernel classifies and increments with
+saturation, and returns `KIRIMA_DONE`, or `KIRIMA_ERROR` without a count
+for an invalid index. Require version 2 only in modules emitting
+`code.expr`. A check replay adds only to its isolated record.
+
 ### 4.3 Resume functions and frames
 
 ```c

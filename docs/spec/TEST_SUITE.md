@@ -503,3 +503,17 @@ tiers under each fixed schedule. Reject malformed bindings. Check stale
 caches, separate Contexts and unchanged disabled-mode bytes and counts.
 Include mutants that bridge an unknown, count a glitch, exchange the
 directions, omit a bit or count tier checking twice.
+
+### P12 M4 expression matrix
+
+Generate the matrix of operators and shapes, term values 0, 1, x and z,
+widths 1, 2, 63, 64, 65 and 129, two-state, real and handle terms,
+short-circuit evaluation with and without side effects, the containers
+and exclusions of ASSERTION_COVERAGE_SPEC "Expression points", constants
+and instances. Derive expected counts from a model in the generator and
+cross-check the model with `valsem`. Compare source and saved SIR, every
+tier of "P12 M2 tier comparisons" under each fixed schedule, a fused
+region and `--sim-threads=2`, in both state modes. Include merging,
+saturation and mutants that exchange decided and masked arms, report
+skipped as false, run a skipped side effect or count tier checking
+twice.

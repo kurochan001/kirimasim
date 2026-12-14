@@ -195,7 +195,7 @@ Merge the union of constructed instances. Each input supplies the full catalog f
 ### Code points in the coverage file (P12 M1, P10 M2a)
 
 With CLI 2.10 enabled, keep the functional fields and add `code` to
-`kirimasim.coverage/1`. Without `toggle` it has `definitions` equal to `code-1`, the
+`kirimasim.coverage/1`. Without `toggle` or `expression` it has `definitions` equal to `code-1`, the
 selected `kinds` and `scopes` arrays in SIR order, and arrays `points`
 and `unmeasured`. Use the existing design digest, including the
 instrumentation. Report the counts held by this Context at the same
@@ -240,7 +240,8 @@ stay outside the simulator.
 
 ### Toggle points (P12 M3)
 
-Use `code-2` for `definitions` when `toggle` is selected. Keep the
+Use `code-2` for `definitions` when `toggle` is selected without
+`expression`. Keep the
 `kirimasim.coverage/1` envelope, identity, ordering, merge and saturation
 rules above. Count a declared port and its backing declaration once when
 they name the same object. Distinct declarations sharing storage have
@@ -262,3 +263,35 @@ instance, `automatic` for automatic storage, `unpacked` for unpacked
 arrays including memories, `non-integral` for other types outside the
 packed integral set and `no-storage` for a signal without a readable
 value. Include a signal kept only as a fused intermediate in this rule.
+
+### Expression points (P12 M4)
+
+Use `code-3` for `definitions` when `expression` is selected; otherwise
+keep `code-2` or `code-1` as above. Keep the envelope, identity,
+ordering, merge and saturation rules of
+"Code points in the coverage file".
+
+An expression of this kind is a tree of the operators `!`, `&&`, `||`,
+`->` and `<->` with at least two terms. A term is a largest operand that
+is not one of these operators, numbered from zero left to right. A term
+may contain further expressions, which are points of their own. Make
+points for every expression evaluated at run time in the containers of
+"Code points in the coverage file" and in continuous assignments, net
+declaration assignments, port connections, variable initializers, loop
+conditions and `case` items. Elaboration-time expressions, concurrent
+assertions, sequences, properties, covergroups and constraints have no
+rows. List expressions of event controls and `wait` with reason
+`timing-control`.
+
+Use the start of the root expression as `source`. For each term that is
+not constant emit, in this order, `true@<i>`, `false@<i>`,
+`true-masked@<i>`, `false-masked@<i>`, then `unknown@<i>` for a
+four-state term and `skipped@<i>` for a term in the right operand of
+`&&`, `||` or `->`. At each evaluation add one to exactly one arm of
+each such term, by the rule of VALUE_SEMANTICS "Expression coverage". An
+evaluation made only to check `unique`, `unique0` or `priority` does not
+count. A term that is a constant expression after elaboration has one
+unmeasured row with arm `<i>` and reason `constant`. An expression that
+is constant at the root has one unmeasured row with an empty arm and
+reason `constant-folded`. A non-instance body uses `no-instance` once
+per expression. These counts are not MC/DC.

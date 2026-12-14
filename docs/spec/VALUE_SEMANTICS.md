@@ -571,3 +571,20 @@ impedance. The first sample sets the baseline. Use the stored value after
 state conversion in the selected state mode. Apply this rule independently
 to every bit, ignoring unused padding. The reference operation belongs to
 `valsem`. This metric leaves event sensitivity unchanged.
+
+## Expression coverage (P12 M4)
+
+Give each term of an evaluated expression one state: true, false or
+unknown by 3.5 when the language evaluated it, or skipped when the
+short-circuit rule of 3.5 left it unevaluated. Derive skipped from the
+values of the terms to its left, never from what a tier computed. A term
+with a known state decides the evaluation when the result is known and,
+at every operator on the path from the term to the root, changing the
+truth of the operand on that path, with the other operand in its
+observed state and a skipped operand taken as unknown, changes that
+operator's three-valued result. A known term that decides counts `true`
+or `false`; one that does not counts `true-masked` or `false-masked`;
+otherwise it counts `unknown` or `skipped`. For `a && b`: a false `a`
+decides and `b` is skipped; a true `a` decides only with a true `b`; an
+unknown `a` with a false `b` leaves `b` deciding. The reference
+operation belongs to `valsem`.
