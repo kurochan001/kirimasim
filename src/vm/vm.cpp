@@ -7737,7 +7737,10 @@ private:
         // the sizes of the random arrays are its variables, and an item
         // that reads an element of one or lies in a loop is left out.
         std::string error;
-        bool invalidAccess = false, failedGuard = false;
+        // unknownState: the last evaluation error is an x or z bit of the
+        // state, a run-time error (RANDOMIZE_SPEC.md) whose result the
+        // standard does not give; the others fail the call (18.5.12).
+        bool invalidAccess = false, failedGuard = false, unknownState = false;
         struct Size {
             Array array;
             std::uint32_t variable;
@@ -7787,7 +7790,7 @@ private:
             };
             const auto twoState = [&](W4 w, std::uint64_t& v) {
                 if (w.b != 0) {
-                    invalidAccess = true;
+                    invalidAccess = unknownState = true;
                     error = "a value of the state in a constraint has x or z bits (18.3) "
                             "[kirima-constraint-unknown]";
                     return false;
@@ -7807,6 +7810,7 @@ private:
                     if (!objectStatus(f, in, handle.error)) return false;
                     if (handle.value == kernel::ObjectToken{}) {
                         invalidAccess = true;
+                        unknownState = false;
                         error = "a constraint reads through a rand handle that is null";
                         return false;
                     }
@@ -7950,6 +7954,7 @@ private:
                         const auto pos = position(field, i, n);
                         if (!pos) {
                             invalidAccess = true;
+                            unknownState = false;
                             error = "a constraint selects an element at index " +
                                     std::to_string(i) + ", outside its array (18.5.7.1)";
                             return std::nullopt;
@@ -7960,6 +7965,7 @@ private:
                             if (!present) return std::nullopt;
                             if (!isKnown[*present] || known[*present] == 0) {
                                 invalidAccess = isKnown[*present];
+                                unknownState = false;
                                 error =
                                     isKnown[*present]
                                         ? "a constraint reads through a null class handle"
@@ -7997,7 +8003,7 @@ private:
                             };
                             made = detail::bindGuardedOperation(d_, id, child, node, isKnown, known,
                                                                 invalidAccess, leftOut, failedGuard,
-                                                                error);
+                                                                unknownState, error);
                             if (!made) return {};
                             break;
                         }
@@ -8154,6 +8160,7 @@ private:
         const auto failed = [&]() {
             if (failedGuard) return invalidGuardFailure(f, in, "randomize()");
             if (error.empty()) return Exit::Error;  // Reported by the heap.
+            if (invalidAccess && !unknownState) return evaluationFailure(f, in, error);
             designError(f, in, error);
             return Exit::Error;
         };
@@ -8379,12 +8386,21 @@ private:
     }
 
     Exit invalidGuardFailure(Frame& f, const sir::Instr& in, std::string_view call) {
-        const auto message = std::string(call) + " cannot evaluate a constraint guard";
+        return evaluationFailure(f, in, std::string(call) + " cannot evaluate a constraint guard");
+    }
+
+    /// A call of randomize() or std::randomize() that an evaluation error
+    /// fails (18.5.12): a guard that evaluates to an error, or an error in
+    /// a constraint that no guard removes (18.5.7.1). The error is reported
+    /// as $error is and the call returns 0, changing no variable, and the
+    /// run goes on (SCHEDULER_SPEC.md 16.2; RANDOMIZE_SPEC.md);
+    /// --randomize-fail=error ends the run, as for any failed call.
+    Exit evaluationFailure(Frame& f, const sir::Instr& in, const std::string& message) {
         if (options_.randomizeFailError) {
             designError(f, in, message + " [kirima-randomize-failed]");
             return Exit::Error;
         }
-        warnOnce(in, message + "; it returns 0 and changes no variable [kirima-randomize-failed]");
+        designErrorWithResult(f, in, message);
         temp(in.result) = {0, 0};
         return Exit::Ret;
     }
@@ -8407,7 +8423,7 @@ private:
             problem.variables.push_back({t.width, sir::isSigned(t)});
         std::string error;
         std::map<std::uint32_t, std::uint32_t> bound;
-        bool invalidAccess = false, failedGuard = false, deferred = false;
+        bool invalidAccess = false, failedGuard = false, deferred = false, unknownState = false;
         std::vector<bool> isKnown;
         std::vector<std::uint64_t> known;
         const auto node = [&](detail::ConstraintNode n) {
@@ -8435,7 +8451,7 @@ private:
                 case RK::Argument: {
                     const W4 w = value(ops[first + row.index]);
                     if (w.b != 0) {
-                        invalidAccess = true;
+                        invalidAccess = unknownState = true;
                         error = "a value of the state in a constraint has x or z bits (18.3) "
                                 "[kirima-constraint-unknown]";
                         return std::nullopt;
@@ -8454,7 +8470,7 @@ private:
                         };
                         const auto result = detail::bindGuardedOperation(
                             d_, id, child, node, isKnown, known, invalidAccess, deferred,
-                            failedGuard, error);
+                            failedGuard, unknownState, error);
                         if (result) bound.emplace(id.index(), *result);
                         return result;
                     }
@@ -8505,6 +8521,7 @@ private:
         }
         if (!ok) {
             if (failedGuard) return invalidGuardFailure(f, in, "std::randomize()");
+            if (invalidAccess && !unknownState) return evaluationFailure(f, in, error);
             designError(f, in, error);
             return Exit::Error;
         }

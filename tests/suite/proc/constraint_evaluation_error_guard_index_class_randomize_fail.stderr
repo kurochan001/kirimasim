@@ -1,0 +1,1 @@
+constraint_evaluation_error_guard_index_class_randomize_fail.sv:35: error: randomize() cannot evaluate a constraint guard [kirima-randomize-failed] [top @ 0ns]

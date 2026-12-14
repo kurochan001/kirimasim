@@ -1,0 +1,1 @@
+constraint_evaluation_error_guard_null_inline_fork.sv:34: error: randomize() cannot evaluate a constraint guard [top @ 0ns]

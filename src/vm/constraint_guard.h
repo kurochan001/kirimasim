@@ -56,7 +56,8 @@ template <class Bind, class Node>
 std::optional<std::uint32_t>
 bindGuardedOperation(const sir::Design& design, sir::ConstraintExprId id, Bind bind, Node node,
                      const std::vector<bool>& isKnown, const std::vector<std::uint64_t>& values,
-                     bool& invalidAccess, bool& deferred, bool& failedGuard, std::string& error) {
+                     bool& invalidAccess, bool& deferred, bool& failedGuard, bool& unknownState,
+                     std::string& error) {
     using CO = sir::ConstraintOp;
     const auto& row = design.constraintExprs[id.index()];
     if (row.op == CO::CheckedState) {
@@ -68,6 +69,7 @@ bindGuardedOperation(const sir::Design& design, sir::ConstraintExprId id, Bind b
         }
         if (values[*valid] == 0) {
             invalidAccess = true;
+            unknownState = false;
             error = "a constraint reads through a null class handle or an invalid index";
             return {};
         }
@@ -109,7 +111,10 @@ bindGuardedOperation(const sir::Design& design, sir::ConstraintExprId id, Bind b
             if (implication)
                 failedGuard = true;
             else {
+                // A guard that evaluates to an error, whatever its leaf
+                // read, fails the call (18.5.12), as an implication's does.
                 invalidAccess = true;
+                unknownState = false;
                 error = "a constraint condition reads an invalid state value";
             }
             return {};

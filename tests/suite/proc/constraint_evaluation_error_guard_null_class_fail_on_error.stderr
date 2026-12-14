@@ -1,0 +1,1 @@
+constraint_evaluation_error_guard_null_class_fail_on_error.sv:35: error: randomize() cannot evaluate a constraint guard [top @ 0ns]

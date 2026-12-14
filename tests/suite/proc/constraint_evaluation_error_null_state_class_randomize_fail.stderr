@@ -1,0 +1,1 @@
+constraint_evaluation_error_null_state_class_randomize_fail.sv:35: error: a constraint reads through a null class handle or an invalid index [kirima-randomize-failed] [top @ 0ns]
