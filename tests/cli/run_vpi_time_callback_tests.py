@@ -5,6 +5,7 @@
 time callbacks in every region, writes in the read-only part, element value
 changes and vpi_control against $stop and $finish."""
 import argparse
+import re
 from concurrent.futures import ThreadPoolExecutor
 import importlib.util
 from pathlib import Path
@@ -27,8 +28,11 @@ NATIVE = ('startup_before_time_0', 'nba_sim_from_rw_now', 'start_sim_from_start_
 def diagnostics(stderr, *, call_site=False):
     """The lines of standard error other than the run's banner; with
     call_site, the line of $stop and $finish that names the source line
-    too, which a VPI call has no counterpart of."""
-    return [line for line in stderr.splitlines() if not line.startswith('kirimasim: info: kirimasim ')
+    too, which a VPI call has no counterpart of. The CPU time and memory
+    that level 2 reports vary from run to run (SYSTEM_TASKS.md 10.2), so
+    their line is kept without its values."""
+    return [re.sub(r'^(kirimasim: info: usage cpu) \S+ s, memory \S+ bytes$', r'\1 <values>', line)
+            for line in stderr.splitlines() if not line.startswith('kirimasim: info: kirimasim ')
             and not (call_site and (': $stop at ' in line or ': $finish at ' in line))]
 
 
