@@ -46,6 +46,8 @@ A single chain (`a` before `b` before `c`) gives the levels it gives now, and dr
 - **(b)** Enumerate the legal combinations with the solver, blocking each one found, up to a cap. This is exact for few combinations whatever their spread, but it pays the whole cap on every call that has more. That cost falls on the many calls of wide, loosely constrained fields.
 - **(c)** Keep K7 as it is, and move #215 to an `enhancement` issue outside G12, as #239 was.
 
+**Measurement, 2026-12-15.** spi_avip, the one W5 workload with a manifest (`bench/uvm/spi_avip.json`), was timed with `tools/uvm_workload_timing.py`: 5 runs of each of its 13 conditions (parse, lower, save, and its five tests from source and from saved SIR), the build without the change (A) against the build with it (B), in one series. The medians add up to 6.039 s for A and 6.048 s for B, a ratio of 1.002. No condition differs by more than 0.7%, and every test prints the same output on both builds. That is within the 5% of question 3, so (a) is adopted. Whether these calls reach the narrowed exact choice was not counted: the statistics have no counter for it.
+
 ## 4. #216: a `dist` range's weight belongs to the range as a whole (K7)
 
 **The standard.** 18.5.3 (2023) says what a range's weight is:
