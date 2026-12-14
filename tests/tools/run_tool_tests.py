@@ -941,7 +941,7 @@ def mutant_detection(tmp: Path) -> None:
     for genuine_failure in (False, True):
         calls = []
 
-        def tests(command):
+        def tests(command, output=None):
             calls.append(command)
             if len(calls) == 1:
                 return 0, set(), []
@@ -971,6 +971,60 @@ def mutant_detection(tmp: Path) -> None:
             failures.append("mutant detection did not restore its source")
 
 
+def mutant_unsteady_baseline(tmp: Path) -> None:
+    """A test that fails on the unchanged sources has its output printed and
+    runs again alone. If it passes then, the mistakes run without it, its
+    remembered use is skipped, and it counts as a problem; if it fails
+    again, the run stops before the first mistake."""
+    spec = importlib.util.spec_from_file_location("mutants_unsteady", TOOLS / "mutants.py")
+    runner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runner)
+    root = tmp / "mutants_unsteady"
+    (root / "src").mkdir(parents=True)
+    (root / "src/probe.cpp").write_text("correct")
+    memory = root / "memory.json"
+    memory.write_text(json.dumps({"probe": "tools/flaky"}))
+    for passes_alone in (True, False):
+        calls = []
+
+        def tests(command, output=None):
+            calls.append(command)
+            if len(calls) == 1:
+                if output is not None:
+                    output.append("    Start 7: tools/flaky\n"
+                                  "1/9 Test #7: tools/flaky ....***Failed    0.50 sec\n"
+                                  "flaky reason\n"
+                                  "2/9 Test #8: suite/x ....   Passed    0.10 sec\n")
+                return 8, set(), ["tools/flaky"]
+            if "--output-on-failure" in command:
+                if output is not None:
+                    output.append("rerun output\n")
+                return (0, set(), []) if passes_alone else (8, set(), ["tools/flaky"])
+            return 8, set(), ["suite/probe"]
+
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(runner, "ROOT", root), \
+             mock.patch.object(runner, "MUTANTS", [("probe", "src/probe.cpp", "correct", "wrong")]), \
+             mock.patch.object(runner, "run", return_value=0), \
+             mock.patch.object(runner, "run_tests", side_effect=tests), \
+             mock.patch.object(sys, "argv", ["mutants.py", "--memory", str(memory)]), \
+             contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            result = runner.main()
+        mistakes = [c for c in calls if "--stop-on-failure" in c]
+        if "flaky reason" not in err.getvalue() or "rerun output" not in err.getvalue():
+            failures.append("mutants: a failure on the unchanged sources does not print its output")
+        if passes_alone:
+            excluded = mistakes[0][mistakes[0].index("-E") + 1] if mistakes else ""
+            if (result != 1 or len(mistakes) != 1 or "tools/flaky" not in excluded
+                    or "then passed alone: tools/flaky" not in out.getvalue()
+                    or "caught" not in out.getvalue()):
+                failures.append(f"mutants: a test that passes alone is not set aside: {calls}")
+        elif result != 2 or mistakes:
+            failures.append(f"mutants: a test that fails again alone does not stop the run: {calls}")
+        if (root / "src/probe.cpp").read_text() != "correct":
+            failures.append("mutants: the unsteady baseline run did not restore its source")
+
+
 def mutant_memory(tmp: Path) -> None:
     """A remembered test runs first and alone, and the whole suite runs only
     when it passes; mistakes with a remembered test come first; --learned
@@ -989,7 +1043,7 @@ def mutant_memory(tmp: Path) -> None:
     learned = root / "learned.json"
     calls = []
 
-    def tests(command):
+    def tests(command, output=None):
         calls.append(command)
         mutated = [f for f in ("old", "new", "gone", "kept") if (root / f"src/{f}.cpp").read_text() == "wrong"]
         if not mutated:
@@ -1199,6 +1253,7 @@ def main() -> int:
         mutants_check(tmp)
         mutant_detection(tmp)
         mutant_memory(tmp)
+        mutant_unsteady_baseline(tmp)
         mutant_memory_bound()
         feature_probe_report(tmp)
         acceptance_flow()
