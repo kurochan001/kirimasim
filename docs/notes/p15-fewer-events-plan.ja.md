@@ -90,7 +90,7 @@ P4 完了時、Ibex/CoreMark の 2 状態 native は、単一スレッドの Ver
 
 ## Xezim のソースの調査（2026-12-14 に承認）
 
-保守者は 2026-12-14 に [#237](https://github.com/kurochan001/kirimasim/issues/237) を承認しました。P15 のためにだけ、実装しない調査のセッションが、[AI_POLICY.ja.md の「クリーンルーム」](../spec/AI_POLICY.ja.md#クリーンルーム) の手順で、Xezim（Apache-2.0）のソースを読めます。調査はまだ始めていません。範囲は、始める前に調査のノートに記録します。
+保守者は 2026-12-14 に [#237](https://github.com/kurochan001/kirimasim/issues/237) を承認しました。P15 のためにだけ、実装しない調査のセッションが、[AI_POLICY.ja.md の「クリーンルーム」](../spec/AI_POLICY.ja.md#クリーンルーム) の手順で、Xezim（Apache-2.0）のソースを読めます。調査はまだ始めていません。範囲は[範囲のノート](p15-xezim-research-scope.ja.md)に下書きし、保守者の承認を待っています。
 
 - **問い。** 4 値の意味を保ちながら、どの条件で 2 値の演算を使えるか。X や Z が現れるとき、クロックのファンアウト、ノンブロッキング代入で、何を省けるか。
 - **大きな同期 RTL に絞る理由。** Ibex の 4 値では、Xezim が kirimasim native の 2.02 倍の速さでした（[2026-12-12](../BENCHMARKS.ja.md#p7-ibex-2026-12-12)）。同じ日の固定 25 本では、出力の一致した 24 本のうち 19 本で kirimasim native が Xezim より速く、幾何平均は 3.94 倍でした（[2026-12-12](../BENCHMARKS.ja.md#p7-daily-2026-12-12)）。
