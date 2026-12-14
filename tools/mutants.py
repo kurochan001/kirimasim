@@ -1485,6 +1485,8 @@ MUTANTS = [
      "if (auto ranges = sensitivityOf(e, st->slot)) (void)ranges;"),
     ("front: a place forgets what its storage reads (#141)", "src/front/lower_struct.cpp",
      "    p.reads = std::move(st.reads);\n", ""),
+    ("driver: $finish(2) leaves out the memory and CPU time (20.2, #161)",
+     "src/driver/main.cpp", "            printResourceUsage();\n", ""),
     ("front: a replication by zero skips its operand (11.4.12.1, #163)",
      "src/front/lower_expr.cpp",
      "                    zeroReplicationEffects(*op);\n                    continue;",

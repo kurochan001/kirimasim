@@ -517,6 +517,11 @@ endmodule''')
                  if x.startswith("kirimasim: info: statistics ")]
         if len(stats) != (1 if level == 2 else 0):
             problems.append(f"{len(stats)} lines of statistics")
+        # With 2, the memory and CPU time follow (20.2; SYSTEM_TASKS.md 10.2).
+        usage = [x for x in proc.stderr.splitlines()
+                 if re.fullmatch(r"kirimasim: info: usage cpu \d+\.\d{3} s, memory [1-9]\d* bytes", x)]
+        if len(usage) != (1 if level == 2 else 0):
+            problems.append(f"{len(usage)} lines of usage")
         elif stats:
             try:
                 got = json.loads(stats[0][len("kirimasim: info: statistics "):])

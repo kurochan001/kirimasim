@@ -38,6 +38,7 @@
 #include <vector>
 
 #include <pthread.h>
+#include <sys/resource.h>
 
 #include "../front/elaborate.h"
 #include "../introspect/builder.h"
@@ -95,6 +96,21 @@ extern "C" void kirimasimOnInterrupt(int /*signal*/) {
 }
 
 namespace {
+
+/// The CPU time and the peak resident memory of the process, which
+/// $finish(2) and $stop(2) report (20.2, SYSTEM_TASKS.md 10.2).
+void printResourceUsage() {
+    rusage u{};
+    if (getrusage(RUSAGE_SELF, &u) != 0) return;
+    const double cpu = static_cast<double>(u.ru_utime.tv_sec + u.ru_stime.tv_sec) +
+                       static_cast<double>(u.ru_utime.tv_usec + u.ru_stime.tv_usec) / 1e6;
+#ifdef __APPLE__
+    const auto memory = static_cast<unsigned long long>(u.ru_maxrss);  // in bytes
+#else
+    const auto memory = static_cast<unsigned long long>(u.ru_maxrss) * 1024;  // in KiB
+#endif
+    std::fprintf(stderr, "kirimasim: info: usage cpu %.3f s, memory %llu bytes\n", cpu, memory);
+}
 
 void printUsage(std::FILE* out) {
     std::fputs(
@@ -1520,13 +1536,16 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
                          kirimasim::sir::timeText(context.scheduler().time(), precision).c_str());
         }
         // $finish(2) and $stop(2): the statistics, the values of
-        // --stats=json once the run has ended (SYSTEM_TASKS.md 10.2).
+        // --stats=json once the run has ended, then the memory and CPU
+        // time (SYSTEM_TASKS.md 10.2).
         if (((reason == kirimasim::kernel::EndReason::Finish ||
               reason == kirimasim::kernel::EndReason::Stop) &&
              context.scheduler().level() == 2) ||
-            context.scheduler().ignoredStopStatistics())
+            context.scheduler().ignoredStopStatistics()) {
             std::fprintf(stderr, "kirimasim: info: statistics %s",
                          context.counters().toJson().c_str());
+            printResourceUsage();
+        }
     }
     if (reason == kirimasim::kernel::EndReason::TimeLimit && o.maxTimeOk) return kExitOk;
     if (reason == kirimasim::kernel::EndReason::Stop &&
