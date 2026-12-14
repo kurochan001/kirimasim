@@ -267,8 +267,14 @@ TEST(ConstraintProblem, IndependentGroupsWithLimitsAndSolveBefore) {
     ASSERT_EQ(c.values.size(), 2U);
     EXPECT_TRUE(c.values[0] == 0 || c.values[0] == 2);
     EXPECT_EQ(c.values[1], 23U);
+    // An ordering between variables that no constraint joins keeps them
+    // apart (18.5.9; UNSPECIFIED_BEHAVIOR K7), so each stays small enough
+    // to choose exactly.
     b.p.orders.emplace_back(0, 1);
-    EXPECT_EQ(choose(b.p, rng, nullptr).status, Choice::Status::NoSolver);
+    const auto ordered = choose(b.p, rng, nullptr);
+    ASSERT_EQ(ordered.status, Choice::Status::Chosen);
+    EXPECT_TRUE(ordered.values[0] == 0 || ordered.values[0] == 2);
+    EXPECT_EQ(ordered.values[1], 23U);
 }
 
 TEST(ConstraintProblem, SizeProbePreservesIsolatedOversizeSolutions) {
