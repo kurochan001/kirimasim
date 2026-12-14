@@ -1,14 +1,14 @@
 {
   "measured": "2026-11-22",
   "ctest": {
-    "total": 19853,
-    "passed": 19853,
+    "total": 20201,
+    "passed": 20201,
     "skipped": 0
   },
   "kinds": {
-    "unit": 1720,
-    "suite": 17895,
-    "tools": 334,
+    "unit": 1722,
+    "suite": 17943,
+    "tools": 337,
     "dump_sir": 30,
     "context": 27,
     "cli": 142
