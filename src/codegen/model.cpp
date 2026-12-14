@@ -652,11 +652,19 @@ private:
         if (!block.params.empty() || block.instrs.size() > partSize ||
             block.instrs.back().op != Op::Ret)
             return false;
-        return std::ranges::all_of(block.instrs, [](const sir::Instr& in) {
+        return std::ranges::all_of(block.instrs, [&](const sir::Instr& in) {
             if (in.result == sir::kNone) return true;
+            if (in.op == Op::Load || in.op == Op::LoadElem) {
+                // planPackedReads has proved that every use of a wide load is
+                // a scalar projection at a fixed offset. There is no wide local.
+                if (!scalar(in.type) && packedReads_.empty()) return false;
+                if (in.op == Op::Load) return true;
+                const auto& source = in.operands.front();
+                return source.kind == Operand::Kind::Slot &&
+                       element(in, d_.slot(source.asSlot())).has_value();
+            }
             if (!scalar(in.type)) return false;
-            if (in.op == Op::Load) return true;
-            // Indexed loads, calls and frame reads have separate result paths.
+            // Dynamic array indices, calls and frame reads use the W4 path.
             return std::ranges::all_of(in.operands, [](const auto& o) {
                 return o.kind == Operand::Kind::Temp || o.kind == Operand::Kind::Const;
             });
@@ -1035,13 +1043,24 @@ private:
                 // Capture at the load, before an intervening store or NBA.
                 const auto& fields = packedReads_[in.result.index()];
                 if (fields.empty()) return true;
-                if (fields.size() > 1)
-                    out_ << "  { const auto* words = f.kernel->slot_words(ctx," << where << ");\n";
+                std::string data = source;
+                if (fields.size() > 1) {
+                    // Projected locals must stay in scope for their consumers.
+                    // Other bodies can branch past the load, so keep a block.
+                    if (integerLocals_) {
+                        data = "words" + std::to_string(in.result.index());
+                        out_ << "  const auto* " << data << " = k->slot_words(ctx," << where
+                             << ");\n";
+                    } else {
+                        data = "words";
+                        out_ << "  { const auto* words = f.kernel->slot_words(ctx," << where
+                             << ");\n";
+                    }
+                }
                 for (const auto& projection : fields)
                     loadField(projection.dest, target, *elem, target.lsb + projection.lsb,
-                              projection.width, projection.two || !fourResult(in.type),
-                              fields.size() > 1 ? "words" : source);
-                if (fields.size() > 1) out_ << "  }\n";
+                              projection.width, projection.two || !fourResult(in.type), data);
+                if (fields.size() > 1 && !integerLocals_) out_ << "  }\n";
             }
             return true;
         }

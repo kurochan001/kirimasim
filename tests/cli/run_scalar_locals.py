@@ -100,6 +100,65 @@ def check(exe, work):
         assert ('const uint' in fused) == (state == 2)
         assert ('W4 t[' in fused) == (state == 4)
 
+    check_projections(exe, work)
+
+
+def check_projections(exe, work):
+    # Each wide read below serves several constant slices. Some overlap,
+    # straddle a word boundary or come from a descending unpacked array.
+    source = """module fields;
+  logic [159:0] r, rows [3:1];
+  logic [7:0] octets [3:1];
+  logic [1:0] idx;
+  logic [16:0] a, b, c;
+  logic [7:0] d;
+  always_comb a = (r[72:56] + r[135:119]) ^ r[103:87];
+  always_comb b = rows[1][69:53] ^ rows[1][134:118];
+  always_comb c = (rows[3][65:49] + r[128:112]) ^ rows[3][78:62] ^ r[132:116];
+  always_comb d = octets[idx] ^ octets[2];
+  initial begin
+"""
+    show = '    #1; $display("%b %b %b %b", a, b, c, d);\n'
+    expected = []
+    for idx, r in enumerate((0, (1 << 160)-1, 0xa53e7efa76266e54c528a3f15665841a36518fa7,
+                             0x0123456789abcdef0123456789abcdef01234567)):
+        lo = ((1 << 160)-1) ^ r
+        hi = r >> 7
+        source += f"    idx={idx}; r=160'h{r:x}; rows[1]=160'h{lo:x}; rows[3]=160'h{hi:x};\n"
+        source += "    octets[1]=8'h38; octets[2]=8'h5a; octets[3]=8'hfe;\n" + show
+        mask = (1 << 17)-1
+        a = ((r >> 56) + (r >> 119)) ^ (r >> 87)
+        b = (lo >> 53) ^ (lo >> 118)
+        c = ((hi >> 49) + (r >> 112)) ^ (hi >> 62) ^ (r >> 116)
+        expected.append((f'{a & mask:017b} {b & mask:017b} {c & mask:017b}',
+                         (0, 0x38, 0x5a, 0xfe)[idx] ^ 0x5a))
+    source += "    r='z; rows[1]='x; rows[3]='z; octets[3]='x; octets[2]=0;\n"
+    (work/'fields.sv').write_text(source + show + '  end\nendmodule\n')
+    (work/'fields.sir').write_bytes(run(exe, work, '--dump-sir=1', 'fields.sv'))
+    for state in (2, 4):
+        cache = work/f'fields{state}'
+        lines = [f'{prefix} ' + ('xxxxxxxx' if i == 0 and state == 4 else f'{value:08b}')
+                 for i, (prefix, value) in enumerate(expected)]
+        unknown = '0' if state == 2 else 'x'
+        lines.append(' '.join(unknown * w for w in (17, 17, 17, 8)))
+        for tier in ('--tier=vm', '--tier=native', '--tier-check'):
+            out = run(exe, work, '--load-sir=fields.sir', tier, '--enable-pass=islands',
+                      f'--state={state}', f'--cache-dir={cache}', '--report-tier=fields.jsonl')
+            assert out.decode().splitlines() == lines, (state, tier, out, lines)
+            if tier == '--tier=native':
+                rows = [json.loads(s) for s in (work/'fields.jsonl').read_text().splitlines()]
+                assert sum(row['native_calls'] > 0 for row in rows) >= 4, rows
+        models = [p.read_text() for p in cache.rglob('model.cpp')]
+        # The variable index keeps the ordinary generated path. Tier checking
+        # may use a separate cache entry. Check each two-state model in full.
+        assert any('e ? load(ctx,f,' in text for text in models)
+        for text in models:
+            if state == 2:
+                assert len(re.findall(r'const auto\* words\d+ = k->slot_words', text)) == 4
+                assert len(re.findall(r'const uint32_t t\d+ = narrow\(load\(words\d+,', text)) == 9
+            else:
+                assert 'narrow(load(' not in text
+
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
