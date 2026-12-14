@@ -24,7 +24,7 @@ This document sets kirimasim's performance goals, its event counters, the regres
 
 ## 2. Goals (draft)
 
-The numbers are rough aims. Speed ratios are defined uniformly as `(reference simulator runtime) / (kirimasim runtime)`, so larger ratios mean kirimasim is faster. P3 exit speed targets are fixed below for Ibex/CoreMark; formal P7 pass ratios are decided after P5 and P6 measurements.
+The numbers are rough aims. Speed ratios are defined uniformly as `(reference simulator runtime) / (kirimasim runtime)`, so larger ratios mean kirimasim is faster. P3 exit speed targets are fixed below for Ibex/CoreMark; P7's gates are fixed below as well (approved 2026-12-15).
 
 | Measure | Goal (draft) | How measured | Stage measurement starts |
 | --- | --- | --- | --- |
@@ -32,8 +32,8 @@ The numbers are rough aims. Speed ratios are defined uniformly as `(reference si
 | 4-state correctness | The 4-state tests of our own test suite match their expected values; any difference can be explained | The test suite | P1 |
 | Speed (2-state RTL, P3 exit) | 1% (0.01x) or more of single-threaded Verilator (within 100x Verilator runtime) | CoreMark on Ibex; median of 5+ runs after compile/cache prep, with CRC and final cycle count verified first | P3 (CVA6 synthesis view tracked toward 0.2% next target; Ibex gates P3) |
 | Speed (4-state RTL, P3 exit) | 3.0x or more of Icarus (`vvp` runtime) | CoreMark on Ibex; median of 5+ runs after compile/cache prep, with CRC and final cycle count verified first | Tier 1 baseline in P1, compared in P3 |
-| Speed (RTL long-term / P7 candidate) | 4-state: 10x or more Icarus; 2-state: 0.5x to 1x Verilator single-threaded | CoreMark on Ibex, CVA6 (formal pass ratio decided after P5 and P6 measurements) | P7 |
-| Speed (UVM) | 100 times or more a qualified open-source reference simulator as long-term candidate | Same UVM AVIPs; record enabled/disabled overhead and per-transaction time from P5, final check in P7 | P5 (measurement), P7 (final gate) |
+| Speed (RTL long-term / P7 candidate) | 4-state: 10x or more Icarus; 2-state: 0.5x to 1x Verilator single-threaded | CoreMark on Ibex, CVA6 (a long-term candidate; P7's gates are below) | P7 |
+| Speed (UVM) | 100 times or more a qualified open-source reference simulator as long-term candidate | Same UVM AVIPs; record enabled/disabled overhead and per-transaction time from P5; P7 tries the reference and gates on no regression (below) | P5 (measurement), P7 (gate below) |
 | Time to start running | Tier 1 starts right after elaboration. Tier 2 too is faster than Verilator | The same design, from starting to read the files to the first evaluation at time 0 | P1 (tier 1), P3 (tier 2) |
 
 - Preserve the [0.3.0 P3 exit measurements](../BENCHMARKS.md#p3-performance-targets) and their recorded conditions. Continue measuring the fixed daily 25 and Ibex through P4–P6 to detect regressions on existing RTL.
@@ -54,6 +54,15 @@ Track the CVA6 synthesis view toward **0.30%** in 2-state and the fixed
 25 native/VM geometric mean toward **1.05×** its new quiet-host
 baseline. Include absolute VM and native times and triage any
 reproducible per-workload slowdown over 10%.
+
+**P7 gates (approved 2026-12-15, [P7 exit proposal](../notes/p7-exit-proposal.md)).** P7 closes on these, measured on the exit commit on the maintainer's measurement host under 5.3; the reference series are the P15 M1 series of 2026-12-13 (`1dfb0c6b`) for Ibex and CVA6, the daily series of 2026-12-12 for the fixed 25, and the W5 series of 2026-12-12 for `spi_avip`. The proposal also lists the gates that are not about speed (G1 and G7 to G12).
+
+- Ibex/CoreMark four-state native: at least **3.0×** Icarus 14.0 devel, and a full-run median at most **1.05×** the reference series'.
+- Ibex/CoreMark two-state native: at least **1.0%** of single-threaded Verilator 5.054, and a full-run median at most **1.05×** the reference series'. The 1.40% target and the rungs R1 to R4 are reported, not gated; they belong to P15 and later phases.
+- CVA6 synthesis view two-state native: at least **0.30%** of single-threaded Verilator 5.054.
+- The fixed 25: a geometric mean of native speed against the VM at least **0.95×** the reference series'; a workload slower than in the reference series by more than 10% is triaged.
+- `spi_avip`: the median of each of the five tests, from source and from saved SIR, at most **1.05×** the reference series'; the time with functional coverage and with line, branch and toggle coverage, each on and off, is recorded.
+- The UVM reference: Verilator 5.054 and Xezim 0.11.7 dev are tried on `spi_avip` under the rules above; without a qualified candidate the comparison is recorded as pending.
 
 **Tracking added on 2026-11-29 (approved; [review](../notes/p4-onward-review-2026-11-29.md)).**
 
@@ -182,7 +191,6 @@ and PerfCount.
 
 ## 6. Not confirmed, to be written later
 
-- Fixing the formal P7 pass ratios in 2 (decided after P5 and P6 measurements across Ibex, CVA6 and UVM workloads).
 - The definition of the "simulation tags" of sv-tests (put forward as an amendment to TEST_SUITE.md before M6).
 - Reviewing the reporting conditions of 5.1 (after seeing the width of the swings during P1).
 

@@ -2,7 +2,7 @@
 
 [日本語](p7-exit-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-15. Base `fd26ab6a`. Status: **proposed, not yet approved.** The same day, at the maintainer's request, gate G12 (no open bug issue) and section 4 were added. Written at the maintainer's request of 2026-12-15, after the question of how long P7 still needs showed that no document fixes the conditions of its exit. Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note; the amendments it needs are listed in "Approvals this proposal needs" and are made only after a person approves them.
+Date: 2026-12-15. Base `fd26ab6a`. Status: **approved on 2026-12-15**, all seven questions as recommended. The same day, at the maintainer's request, gate G12 (no open bug issue) and section 4 were added before the approval. Written at the maintainer's request of 2026-12-15, after the question of how long P7 still needs showed that no document fixes the conditions of its exit. Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note; the amendments it needs are listed in "Approvals this proposal needs" and are made only after a person approves them.
 
 ## Why
 

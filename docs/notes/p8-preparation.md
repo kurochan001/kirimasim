@@ -86,6 +86,8 @@ CLI.md lists `build` and `run <model>` under P3, but they are not implemented ye
 
 ## P7
 
+Approved for P7 on 2026-12-15 by the [P7 exit proposal](p7-exit-proposal.md): 7a is its gate G9, a check that P7 writes, as none was found; 7b moves to P8 M1b, which makes the database.
+
 ### 7a. The name-table check as a regression gate
 
 P7's final tuning of RTL and testbench performance keeps the check of 4a passing on every gate it measures. An optimization that removes storage records it in the name table, as in 4a; it does not drop a declared signal silently.

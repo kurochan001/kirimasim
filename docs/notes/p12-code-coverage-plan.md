@@ -91,12 +91,12 @@ P12 M1 ──► P12 M2 (the same counts on every tier) ──► M3 (toggles) �
 P4 pillar 2 (observation), P8 preparation 4a (name table) ──► P12 M3
 P5.5 functional coverage ──► P10 M2b (the functional kinds, in the same file)
 P8 M1b, P10 M3 (fingerprint) ──► refusing to merge the files of different designs
-P12 M1 to M5 ──► P7 final tuning
+P12 M1 to M3 ──► P7's coverage cost on UVM (M4 and M5 after P7)
 ```
 
 1. **M1 after P4's exit and P8 M1.** The first part of P10 M2, M2a, is written with it: the file, its merge rule and the code kinds, with room kept in the schema for the functional kinds. The names of points use P8 M1's hierarchical names.
 2. **M2 right after M1.** The fused regions of P4's pillar 3 exist by then.
-3. **M3 to M5 beside P5,** in that order, and finished before P7's final tuning, as P7 measures the cost of coverage on the UVM environments.
+3. **M3 to M5 beside P5,** in that order. M3 before P7's exit; M4 and M5 after P7 (amended 2026-12-15, [P7 exit](p7-exit-proposal.md)). P7 measures the cost of the kinds that exist at its exit on the UVM environments.
 4. **One at a time.** The approved rule that one side milestone of P8 to P11 is in work at a time extends to P12. The order of P8 M1, P8 M1b, P8 M3 and P9 does not change; P12's milestones take their places by the points above.
 
 Why this order:
@@ -112,7 +112,7 @@ Nothing below is part of a phase until that phase's own proposal is approved.
 - **P4.** P4's exit criteria are measured with coverage off and do not change. Pillar 2 has `analysis` record which intermediate signals are observed, and when (CODEGEN_SPEC, "Mixed VM/native execution foundations"); that record is written so that toggle coverage can be one more observer. If M2 chooses the first way above, "counted" becomes one more recorded reason for the conventional path.
 - **P5.** P5.5 and P10 M2b add the functional kinds to the file of M2a without raising its schema number, and use its points with a kind, a stable name and a count for each instance, its list of what is not measured, and its merging by adding counts. `cover` of concurrent assertions (P5.4) belongs to functional coverage. P12 M3 to M5 run beside P5.
 - **P6.** In parallel execution the counts do not depend on the number of threads. A model embedded with `lib-create` can write the same file.
-- **P7.** The cost of each kind, on and off, is measured on the UVM environments with the scopes of the design selected. P12's milestones are finished before P7's final tuning, so that the tuning keeps the path with coverage on.
+- **P7.** The cost of each kind, on and off, is measured on the UVM environments with the scopes of the design selected. P7 measures the kinds that exist at its exit, lines, branches and toggles; M4 and M5 follow P7 and measure their own cost (PERFORMANCE, P12 M4 and M5).
 - **P8.** The instance names and the fingerprint are P8's (M1, M1b), so that a tool reads the hierarchy and the coverage with one set of names.
 - **P9.** Reading counts during a pause is a later command of the control protocol and not part of P12.
 - **P10.** M2 is split in two: M2a, the file with the code kinds, is written with P12 M1, and M2b, the functional kinds, with P5.5. The result file already names the coverage files.

@@ -76,12 +76,12 @@ preserves that order and the subsequent evaluation of `y = q`.
 | Beside the first part of P5 (P5.0 to P5.3: minimal UVM, DPI-C, constrained randomization), after P12 M2 | M1; of M3, F4 and F6 | They change code generation and fused binding; the first part of P5 works mostly in classes, the VM and the front end. P12 M1 and M2, placed on 2026-11-30 after P4's exit and P8 M1, change the same fused regions, so M1 follows them and its wider regions count coverage from the start |
 | After P5.2 (DPI-C) | Of M3, F5 | It changes the storage layout of two-state values, which DPI-C's value passing reads; its rules come first |
 | After the observers of P5.4 to P5.6 (SVA, functional coverage, VPI) are designed | M2 | Its proof that nothing outside a domain observes it then covers those observers from the start, instead of being reworked for each |
-| Before P7's final tuning | M4 | P7 starts from its result |
+| After P7, in P15's own order (amended 2026-12-15, [P7 exit](p7-exit-proposal.md)) | M4 | P7 closes on its own gates; M2 to M4 continue in P15 |
 
 - Not the whole of P15 before P5: P5 is the main line, which P10 M2 and P11's checkpoints of testbenches wait for ([review, section 2](p4-onward-review-2026-11-29.md#2-order-of-work-and-dependencies)), and M2, the step with the largest expected gain, depends on P5's observers. Not the whole of P15 after P5: M0, M1 and part of M3 touch code that P5's first part does not.
 - The [P5 plan](p5-plan.md#milestones) (approved on 2026-12-02) numbers P5's milestones as above. Its section "Beside P5" keeps the RTL tracking after each milestone and leaves the two-state measurement plan for F4 and F5 to be written; that plan belongs to P15's M3. M1's narrower fallback is the CODEGEN_SPEC proposal on VM fallback within an island that the work order still lists under T5.
 - The parallel part of P6 starts after M2, which measures the rung R2 that its approved entry criterion names ([P6 plan: parallel execution](p6-parallel-execution-plan.md)).
-- P7's final tuning starts from P15's results. P15 does not change P7's targets, which PERFORMANCE 2 still leaves to be set after P5 and P6.
+- P7 closes on its own gates (PERFORMANCE 2, approved 2026-12-15) without waiting for M2 to M4, which continue in P15 with the 1.40% target and the rungs R1 to R4.
 
 ## What P15 asks of other phases
 
