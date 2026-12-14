@@ -48,6 +48,7 @@ This document sets what kirimasim writes as waveforms: the 4-state VCD file of 2
 
   The size 64 of the real types is a rule of this document: 21.7.2.3 makes the size the number of bits, and Table 21-11 gives none for them (added 2026-10-21, approved).
 - **Reference:** the variable's name, with `[msb:lsb]` when it was declared with one packed range, as declared, and `[width-1:0]` for the other integral types wider than one bit (rule of this document). The range follows the name after a space, as in `$var reg 4 ! a [3:0] $end` (added 2026-10-21, approved).
+- **Escaped identifiers (added 2026-12-15, #147, approved):** the name of a scope or a variable that is an escaped identifier is written without its backslash and the white space that ends it, which are not part of the identifier (5.6.1), in both formats; the index of an element of an array of instances or of generate blocks follows it directly, as `u.x[0]`. For reference, checked 2026-12-15: Icarus 13.0 writes the names of such scopes so in a VCD file.
 - **Order and identifier codes (rule of this document):** scopes depth first in the order of elaboration, and in each scope its nets and variables in the order of declaration, then its sub-scopes. Identifier codes are numbers in base 94 written with the characters `!` to `~` (33 to 126), most significant first, given in that order from `!`. Names that are one net after port collapsing (VALUE_SEMANTICS.md 5) share one code (checked: 21.7.2.3 allows it).
 
 ## 3. The VCD file
