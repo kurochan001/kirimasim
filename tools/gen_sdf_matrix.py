@@ -1313,8 +1313,8 @@ def plain_runs():
 # nets with no driver inside is a load point, whose delays PORT, NETDELAY
 # and INTERCONNECT write as a path row's. The axes: the item and its
 # values; the selection (a port, its bits, a net, a source on the net or
-# not); the hierarchy (inheritance, the order of writes, INCREMENT on an
-# inherited delay); the bits of vector ports by their declared ranges; the
+# not); the hierarchy (an item to a load point reaching those inside it, the
+# order of writes, INCREMENT on a delay from outside); the bits of vector ports by their declared ranges; the
 # connection's spelling; generate blocks; the kind of the net outside; force
 # outside and inside; ports that are no load point; the time unit of the
 # load's module. Each run prints with $monitor, which shows each time step's
@@ -1424,9 +1424,10 @@ class Sources:
         vector = f'[{self.width - 1}:0] ' if self.width > 1 else ''
         target = self.name + (self.at or '')
         text = f'  wire {vector}{self.name};\n' + self.extra
-        for instance, _ in self.drivers:
+        for instance, _, *module in self.drivers:
             text += (f'  reg {instance}_r = 0;\n  reg {instance}_e = 0;\n'
-                     f'  {self.module} {instance}({instance}_r, {instance}_e, {target});\n')
+                     f'  {module[0] if module else self.module} '
+                     f'{instance}({instance}_r, {instance}_e, {target});\n')
         if self.rest is not None:
             text += (f'  reg {self.name}_r = 0;\n  reg {self.name}_e = 0;\n'
                      f"  assign {target} = {self.name}_e ? {self.name}_r : 1'bz;\n")
@@ -1436,7 +1437,8 @@ class Sources:
 
     def script(self):
         events = []
-        waves = list(self.drivers) + ([(self.name, self.rest)] if self.rest is not None else [])
+        waves = [(instance, wave) for instance, wave, *_ in self.drivers]
+        waves += [(self.name, self.rest)] if self.rest is not None else []
         for prefix, wave in waves:
             events += [(t, f'{prefix}_e = 0;') if v == 'z' else
                        (t, f"{prefix}_r = 1'b{v}; {prefix}_e = 1;") for t, v in wave]
@@ -1452,7 +1454,7 @@ class Sources:
             out = [(0, 'z')] + list(wave)
         else:
             instance = source.split('.')[1]
-            out = self.driven(dict(self.drivers)[instance])
+            out = self.driven({i: wave for i, wave, *_ in self.drivers}[instance])
         for start, end, v in self.forces:
             out = overlay(out, start, end, v)
         return out
@@ -1466,7 +1468,7 @@ class Sources:
     def bit(self, k):
         if k != (0 if self.at is None else int(self.at[1:-1])):
             return [(0, 'z')]
-        waves = [self.driven(wave) for _, wave in self.drivers]
+        waves = [self.driven(wave) for _, wave, *_ in self.drivers]
         if self.rest is not None:
             waves.append([(0, 'z')] + list(self.rest))
         out = self.weak(resolve_waves(waves), [(0, self.pull or 'z')])
@@ -1802,8 +1804,8 @@ def load_runs():
                    r, [('n', [('root', n, 0)]), ('u.a', [('rows', r, n, 0)])])
     # A force on such a net, joined through ports, is not supported
     # (lowerHeldTargets); the kernel's tests show it reaching every row.
-    # Inside another load point, each row takes the delays of the same
-    # source's row outside until written itself.
+    # Inside another load point, each row takes the items to the same
+    # source's row outside, in the file's order.
     n = Sources('n', [('d1', d1), ('d2', d2)], rest=rest)
     wa = rows('top.w.a', names)
     wca = rows('top.w.c.a', names, parents=wa)
@@ -1831,8 +1833,77 @@ def load_runs():
                         "the load's net; not annotated")])])])],
                    r, [('n', [('root', n, 0)]), ('u.a', [('rows', r, n, 0)])])
 
-    # The hierarchy: a load point inside another inherits its delays until
-    # written itself, and its own count from the net's sources (32.4.4).
+    # P7 (#219, 32.4.4): a source port around the load annotates down the
+    # hierarchy: it stands for the sources outside its instance and the
+    # drivers behind no source port, which reach the load from above it,
+    # not for those inside it. The branch w holds a source k of its own
+    # and the load c.
+    BD = 'module bd(input r, input e, inout a);\n  db k(r, e, a);\n  ld c(a);\nendmodule\n'
+    dw = [(15, '1'), (45, 'z'), (65, '0'), (75, 'z'), (105, '1')]
+    down = ['top.d1.y', 'top.d2.y', 'top.w.k.y', 'rest']
+    for name, blocks in [
+            ('down', lambda r: [('ABSOLUTE', [(ic('w.a', 'w.c.a', d('5')),
+                                               [r[0], r[1], r[3]])])]),
+            ('down_then_inside', lambda r: [('ABSOLUTE', [
+                (ic('w.a', 'w.c.a', d('5')), [r[0], r[1], r[3]]),
+                (ic('w.k.y', 'w.c.a', d('2')), [r[2]])])]),
+            ('down_increment', lambda r: [
+                ('ABSOLUTE', [(load_item('PORT', 'w.c.a', d('1')), r)]),
+                ('INCREMENT', [(ic('w.a', 'w.c.a', d('3'), increment=True),
+                                [r[0], r[1], r[3]])])])]:
+        n = Sources('n', [('d1', d1), ('d2', d2), ('w', dw, 'bd')], rest=rest)
+        r = rows('top.w.c.a', down)
+        yield load_run('sources_' + name, DB + LD + BD, [], [n],
+                       [(1, [('top', '', blocks(r))])], r,
+                       [('n', [('root', n, 0)]), ('w.c.a', [('rows', r, n, 0)])])
+    # With no source outside, the rows are not apart: the item takes the
+    # load's one row.
+    n = Sources('n', [('w', dw, 'bd')])
+    wca = Load('top.w.c.a', ns, ns)
+    yield load_run('sources_down_whole', DB + LD + BD, [], [n],
+                   [(1, [('top', '', [('ABSOLUTE', [(ic('w.a', 'w.c.a', d('4')), [wca])])])])],
+                   [wca], [('n', [('root', n, 0)]), ('w.c.a', [('load', wca, n, 0)])])
+    # P7 (#223, 32.4.4): a source is an output or inout port; an input port
+    # not around the load, or a net, is warned and annotated as a PORT.
+    for name, source, kind in [('input_source', 'q.a', 'an input port'),
+                               ('net_source', 'n', 'a net')]:
+        n = Root('n', WAVE, driver='d')
+        q, u = Load('top.q.a', ns, ns), Load('top.u.a', ns, ns)
+        item = load_item('INTERCONNECT', 'u.a', d('3'), d('4'), source=source)
+        yield load_run('interconnect_' + name, DR + LD, ['ld q(n);', 'ld u(n);'], [n],
+                       [(1, [('top', '', [('ABSOLUTE', [
+                           (item, (reference.source_not_port(item, source, kind), [u]))])])])],
+                       [q, u], [('n', [('root', n, 0)]), ('q.a', [('load', q, n, 0)]),
+                                ('u.a', [('load', u, n, 0)])])
+    # P7 (#221, 32.4.4): an inout port between whole nets with no driver
+    # inside is a load point as an input port is, by itself or inside
+    # another; with a driver inside it joins the net (no_load_point).
+    LI = 'module li(inout a);\nendmodule\nmodule lk(inout a);\n  li c(a);\nendmodule\n'
+    for name, item in [('port', load_item('PORT', 'u.a', d('3'), d('4'))),
+                       ('netdelay', load_item('NETDELAY', 'n', d('2'))),
+                       ('interconnect', load_item('INTERCONNECT', 'u.a', d('5'), source='d.y'))]:
+        n = Root('n', WAVE, driver='d')
+        u = Load('top.u.a', ns, ns)
+        yield load_run('inout_' + name, DR + LI, ['li u(n);'], [n],
+                       [(1, [('top', '', [('ABSOLUTE', [(item, [u])])])])],
+                       [u], [('n', [('root', n, 0)]), ('u.a', [('load', u, n, 0)])],
+                       args=['-Wno-port-coercion'])
+    n = Root('n', WAVE, driver='d')
+    wa = Load('top.w.a', ns, ns)
+    wca = Load('top.w.c.a', ns, ns, parent=wa)
+    yield load_run('inout_nested', DR + LI, ['lk w(n);'], [n],
+                   [(1, [('top', '', [('ABSOLUTE', [
+                       (load_item('PORT', 'w.c.a', d('2')), [wca]),
+                       (load_item('INTERCONNECT', 'w.a', d('6'), source='d.y'), [wa])])])])],
+                   [wa, wca], [('n', [('root', n, 0)]), ('w.a', [('load', wa, n, 0)]),
+                               ('w.c.a', [('load', wca, n, 0)])],
+                   # A driver outside an inout port coerces the driver's output
+                   # to inout (23.3.3.2).
+                   args=['-Wno-port-coercion'])
+
+    # The hierarchy: an item to a load point is an item to each inside it,
+    # in the file's order, and their delays count from the net's sources
+    # (32.4.4, 32.5).
     def nested(name, cells):
         n = Root('n', WAVE)
         wa = Load('top.w.a', ns, ns)
@@ -1848,6 +1919,9 @@ def load_runs():
     yield nested('inherit', [outer])
     yield nested('own_after', [outer, ('ld', 'w.c', [('ABSOLUTE', port(d('1')), ['wca'])])])
     yield nested('own_before', [('ld', 'w.c', [('ABSOLUTE', port(d('1')), ['wca'])]), outer])
+    yield nested('increment_after_own',
+                 [('ld', 'w.c', [('ABSOLUTE', port(d('1')), ['wca'])]),
+                  ('ln', 'w', [('INCREMENT', port(d('2'), increment=True), ['wa'])])])
     yield nested('increment_inherited',
                  [outer, ('ld', 'w.c', [('INCREMENT', port(d('1'), increment=True), ['wca'])])])
     n = Root('n', WAVE)
@@ -1857,6 +1931,19 @@ def load_runs():
     yield load_run('nested_three', LD + LN + L3, ['l3 t(n);'], [n],
                    [(1, [('top', '', [('ABSOLUTE',
                                        [(load_item('PORT', 't.k.a', d('2'), d('3')), [tka])])])])],
+                   [ta, tka, tkca],
+                   [('n', [('root', n, 0)]), ('t.a', [('load', ta, n, 0)]),
+                    ('t.k.a', [('load', tka, n, 0)]), ('t.k.c.a', [('load', tkca, n, 0)])])
+    # The middle one written, then the outer one: the later item replaces
+    # all three (32.5).
+    n = Root('n', WAVE)
+    ta = Load('top.t.a', ns, ns)
+    tka = Load('top.t.k.a', ns, ns, parent=ta)
+    tkca = Load('top.t.k.c.a', ns, ns, parent=tka)
+    yield load_run('nested_three_outer_last', LD + LN + L3, ['l3 t(n);'], [n],
+                   [(1, [('top', '', [('ABSOLUTE', [
+                       (load_item('PORT', 't.k.a', d('2'), d('3')), [tka]),
+                       (load_item('PORT', 't.a', d('5')), [ta])])])])],
                    [ta, tka, tkca],
                    [('n', [('root', n, 0)]), ('t.a', [('load', ta, n, 0)]),
                     ('t.k.a', [('load', tka, n, 0)]), ('t.k.c.a', [('load', tkca, n, 0)])])
@@ -1946,11 +2033,12 @@ def load_runs():
                             ('w.a', [('load', w, n, 0)])],
                    timescale='`timescale 1ns/100ps\n')
 
-    # Ports that are no load point: an output, an inout, a variable or an
-    # expression outside, a driver inside, at any depth, a uwire, a net with
-    # a delay of its own, a tri0 inside (section 8).
+    # Ports that are no load point: an output, an inout with a driver
+    # inside, a variable or an expression outside, a driver inside, at any
+    # depth, a uwire, a net with a delay of its own, a tri0 inside (section
+    # 8; an inout with none inside is one, below).
     modules = (LD + 'module ko(input a, output y);\n  assign y = a;\nendmodule\n'
-               'module ki(inout a);\nendmodule\n'
+               "module ki(inout a);\n  assign a = 1'bz;\nendmodule\n"
                "module kd(input a);\n  assign a = 1'bz;\nendmodule\n"
                'module kn(a);\n  input a;\n  wire #2 a;\nendmodule\n'
                'module k0(input tri0 a);\nendmodule\n'

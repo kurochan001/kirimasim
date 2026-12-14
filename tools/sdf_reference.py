@@ -433,8 +433,9 @@ class Load:
     it ('top.u.a', or 'top.u.v[2]' for a bit of a vector port), with the
     load point that encloses it, if any. Its delays and limits are a path
     row's (32.4.4: twelve transitions and their pulse limits, 30.5.1), all
-    0 until SDF writes it or an enclosing load point that it inherits from;
-    they count from the net's sources, whatever encloses it. precision: the
+    0 until SDF writes it or a load point around it, as an item to a load
+    point is an item to each inside it; they count from the net's sources,
+    whatever encloses it. precision: the
     precision of its module, in which SDF's values are rounded. source (step
     5): on a net whose sources are apart, the row of the bit that publishes
     the drivers behind one source port, named as the log names it
@@ -447,7 +448,6 @@ class Load:
         self.precision, self.global_precision = precision, global_precision
         self.parent = parent
         self.percent = percent
-        self.written = False
         self.delays = {t: 0 for t in ORDER}
         self.limits = {t: (('percent', percent[0]), ('percent', percent[1])) for t in ORDER}
 
@@ -476,26 +476,31 @@ class Load:
 def apply_loads(loads, targets, item, options, timescale):
     """PORT, NETDELAY or INTERCONNECT on the load points `targets`, given in
     the order of `loads`, enclosing ones first (section 8): each from its
-    own values as an IOPATH from a row's (section 5), all or none. A written
-    load point gives its values to each load point inside it unless that one,
-    or one between them, is written itself. Gives (log lines, warnings),
-    each without its position: a line for each bit, or for each of its rows
-    when they differ or only some were written."""
+    own values as an IOPATH from a row's (section 5), all or none. An item
+    to a load point is an item to every load point inside it too, each from
+    its own values (32.4.4: the ports at or within it; 32.5: in the file's
+    order). Gives (log lines, warnings), each without its position: a line
+    for each bit of `targets`, or for each of its rows when they differ or
+    only some were written."""
+    def inside(load):
+        at = load.parent
+        while at is not None:
+            if any(at is t for t in targets):
+                return True
+            at = at.parent
+        return False
+    everything = list(targets) + [load for load in loads
+                                  if not any(load is t for t in targets) and inside(load)]
     made = []
-    for load in targets:
+    for load in everything:
         result = annotate_iopath(load, {'delays': load.delays, 'limits': load.limits}, item,
                                  options, timescale)
         if isinstance(result, str):
             return [], [f'{item["text"]}: {result}; not annotated']
         made.append((load, result))
     for load, (delays, limits) in made:
-        load.delays, load.limits, load.written = dict(delays), dict(limits), True
-        for other in loads:
-            at = other
-            while at is not None and at is not load and not at.written:
-                at = at.parent
-            if other is not load and at is load:
-                other.delays, other.limits = dict(delays), dict(limits)
+        load.delays, load.limits = dict(delays), dict(limits)
+    made = made[:len(targets)]
     lines = []
     k = 0
     while k < len(made):
@@ -514,8 +519,17 @@ def apply_loads(loads, targets, item, options, timescale):
 
 def no_load_point(item, instance, port):
     """The warning of an item whose port is no load point (section 8)."""
-    return (f'{item["text"]}: {instance} has no load point {port}: only an input port between '
-            'nets with no driver inside is one (IEEE 1800-2023 32.4.4); not annotated')
+    return (f'{item["text"]}: {instance} has no load point {port}: only an input or inout port '
+            'between nets with no driver inside is one (IEEE 1800-2023 32.4.4); not annotated')
+
+
+def source_not_port(item, source, kind):
+    """The warning of an INTERCONNECT whose source is an input port not
+    around the load, or a net (kind 'an input port' or 'a net'), which
+    annotates it as a PORT delay (32.4.4: source ports are output or inout
+    ports)."""
+    return (f"{item['text']}: {source} is {kind}, not an output or inout port, and not around "
+            'the load; annotated as a PORT delay (IEEE 1800-2023 32.4.4)')
 
 
 def source_off_net(item):
