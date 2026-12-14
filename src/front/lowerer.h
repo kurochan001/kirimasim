@@ -2063,6 +2063,13 @@ private:
     /// Expressions that stand for values already evaluated: the arguments
     /// of a deferred assertion's action inside its function.
     std::map<const ast::Expression*, Val> substitutions_;
+    /// The indices that an event control evaluates once, when it executes
+    /// (14.15): the frame variable of the waiting body that holds each, which
+    /// its watch reads in place of the index.
+    std::map<const ast::Expression*, std::pair<sir::FrameVarId, sir::Type>> onceIndices_;
+    /// The indices in `e` that are not constants, of selects of clocking
+    /// inputs and inouts.
+    std::vector<const ast::Expression*> clockvarIndices(const ast::Expression& e);
     /// The sampled input row of each bound read, and which sample to read:
     /// 0 the current one, n the one n clock events before (16.9.3).
     struct SampleReads {

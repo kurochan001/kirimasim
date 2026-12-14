@@ -1142,7 +1142,49 @@ sir::SubroutineId Lowerer::guardOf(const ast::Expression& cond, const char* what
 }
 
 sir::SubroutineId Lowerer::watchOf(const ast::Expression& e, slang::SourceLocation sl) {
-    return waiterOf(sir::SubroutineKind::Watch, e, "event", sl);
+    // The indices of a select of a clocking input or inout that are not
+    // constants are evaluated once, when the event control executes
+    // (14.15): into frame variables of the waiting body, which the watch
+    // reads in their place.
+    auto outer = std::move(onceIndices_);
+    onceIndices_.clear();
+    std::map<const ast::Expression*, std::pair<sir::FrameVarId, sir::Type>> once;
+    for (const ast::Expression* index : clockvarIndices(e)) {
+        const Val v = lowerExpr(*index);
+        const sir::FrameVarId var = newFrameVar(v.type);
+        emitVoid(Op::Fstore, {Operand::frame(var), v.op}, sl);
+        once[index] = {var, v.type};
+    }
+    onceIndices_ = std::move(once);
+    try {
+        const sir::SubroutineId id = waiterOf(sir::SubroutineKind::Watch, e, "event", sl);
+        onceIndices_ = std::move(outer);
+        return id;
+    } catch (const Unsupported&) {
+        onceIndices_ = std::move(outer);
+        throw;
+    }
+}
+
+std::vector<const ast::Expression*> Lowerer::clockvarIndices(const ast::Expression& e) {
+    std::vector<const ast::Expression*> out;
+    const auto dynamic = [&](const ast::Expression& index) {
+        if (!constInt(index)) out.push_back(&index);
+    };
+    auto visitor = ast::makeVisitor(
+        [&](auto& v, const ast::ElementSelectExpression& s) {
+            if (drivenClockvar(s.value()) != nullptr) dynamic(s.selector());
+            v.visitDefault(s);
+        },
+        [&](auto& v, const ast::RangeSelectExpression& s) {
+            if (drivenClockvar(s.value()) != nullptr) {
+                dynamic(s.left());
+                dynamic(s.right());
+            }
+            v.visitDefault(s);
+        });
+    e.visit(visitor);
+    return out;
 }
 
 Operand Lowerer::signalOperand(const ast::Expression& e, slang::SourceLocation sl) {

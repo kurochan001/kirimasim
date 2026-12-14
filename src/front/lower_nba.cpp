@@ -202,6 +202,11 @@ void Lowerer::finishEventNba(EventNbaCapture& capture, const ast::TimingControl&
         } else {
             if (!subject.expr.type->isIntegral())
                 unsupported(at, "event control on an expression of this type");
+            // Its watch runs detached from the body, which cannot hold the
+            // indices it evaluates once (14.15).
+            if (!clockvarIndices(subject.expr).empty())
+                unsupported(at, "event control of a nonblocking assignment on a select of a "
+                                "clocking variable with an index that is not a constant");
             const auto watch =
                 waiterOf(sir::SubroutineKind::Watch, subject.expr, "event", at, true);
             capture.layout.events.push_back(sir::NbaWatchEvent{watch, edge, guard});

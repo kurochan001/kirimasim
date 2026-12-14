@@ -105,6 +105,31 @@ endmodule
         assert not result.stdout, (control, result.stdout)
 
 
+def check_nonblocking_index(binary, source):
+    # The event control of a nonblocking assignment on a select of a
+    # clocking input with an index that is not a constant is reported as
+    # unsupported (SCHEDULER_SPEC, "Approved clocking blocks", event
+    # controls, #166): its watch cannot hold the index evaluated once
+    # (14.15). A constant index is accepted.
+    for select, accepted in (("cb.bus[index]", False), ("cb.bus[index +: 1]", False),
+                             ("cb.bus[index -: 1]", False), ("cb.bus[0]", True)):
+        source.write_text(f"""module top;
+bit clk; logic [1:0] bus; int index; logic q;
+clocking cb @(posedge clk); input #1step bus; endclocking
+initial q <= @(negedge {select}) 1'b1;
+endmodule
+""", encoding="utf-8")
+        result = subprocess.run([binary, str(source)], text=True, capture_output=True, timeout=30)
+        if accepted:
+            assert result.returncode == 0, (select, result.stderr)
+            continue
+        assert result.returncode == 2, (select, result.stderr)
+        assert re.search(r"clocking\.sv:4:\d+: error: unsupported: event control of a "
+                         r"nonblocking assignment on a select of a clocking variable with an "
+                         r"index that is not a constant", result.stderr), (select, result.stderr)
+        assert not result.stdout, (select, result.stdout)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--kirimasim", required=True, type=Path)
@@ -128,6 +153,7 @@ def main():
         check_sampled_source(binary, source)
         check_bad_counts(binary, source)
         check_handle_forms(binary, source)
+        check_nonblocking_index(binary, source)
         for body, diagnostic in cases:
             source.write_text("module top;\nbit clk; int d, index; logic [7:0] data; real r;\n"
                               "clocking cb @(posedge clk);\n" + body +
@@ -139,7 +165,8 @@ def main():
             assert re.search(pattern, result.stderr), (body, result.stderr)
             assert not result.stdout, (body, result.stdout)
     print(f"2 clocking sample sources, {3 * len(BAD_COUNTS)} bad cycle counts, 2 forms "
-          f"through a handle and {len(cases)} clocking diagnostics passed")
+          f"through a handle, 4 nonblocking event controls and {len(cases)} clocking "
+          "diagnostics passed")
 
 
 if __name__ == "__main__":

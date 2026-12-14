@@ -967,6 +967,9 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
     checkStack(sl);
     if (!substitutions_.empty())
         if (const auto it = substitutions_.find(&e); it != substitutions_.end()) return it->second;
+    if (!onceIndices_.empty())
+        if (const auto it = onceIndices_.find(&e); it != onceIndices_.end())
+            return emit(Op::Fload, it->second.second, {Operand::frame(it->second.first)}, sl);
     if (e.type->isAssociativeArray() && isPattern(e))
         unsupported(sl, "associative array assignment pattern or user-defined default");
     if (auto property = classPlace(e, sl)) return loadPlace(*property, sl);
