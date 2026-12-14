@@ -186,10 +186,9 @@ bool Vpi::Impl::write(const VpiObjectInfo& target, const VpiValue& value, int fl
         fail("VPI writes are not allowed during compilation");
         return false;
     }
-    if (context.scheduler().inPostponed()) {
-        fail("VPI write in the read-only region");
-        return false;
-    }
+    // A write in the read-only part is refused by vpi_put_value, the only
+    // entry that can reach here there (VPI_SPEC.md, "Writes in the read-only
+    // part"); delayed writes run in the Active region.
     const auto& binding = target.binding;
     if (binding.net) {
         // A bit of a writable net takes a deposit, not a force or a release
