@@ -8,7 +8,19 @@
 #include "slang/diagnostics/DiagnosticEngine.h"
 #include "slang/text/SourceManager.h"
 
+#include <string>
+
 namespace kirimasim::front {
+
+/// The place a diagnostic of front names, `<file>:<line>:<column>`, in the
+/// form of slang's own diagnostics (CLI.md 4) and at the place slang
+/// chooses for them: out of every macro expansion, at the caller of the
+/// macro, or where an argument's text is written.
+inline std::string diagnosticPlace(const slang::SourceManager& sm, slang::SourceLocation at) {
+    const slang::SourceLocation file = sm.getFileLoc(at);
+    return std::string(sm.getFileName(file)) + ":" + std::to_string(sm.getLineNumber(file)) + ":" +
+           std::to_string(sm.getColumnNumber(file));
+}
 
 inline void rememberError(std::optional<InputError>& first, const slang::SourceManager& sm,
                           slang::SourceLocation at, std::string_view message,
@@ -18,9 +30,10 @@ inline void rememberError(std::optional<InputError>& first, const slang::SourceM
     first->message = message;
     first->unsupported = unsupported;
     if (at.valid() && at != slang::SourceLocation::NoLocation) {
-        first->file = sm.getFileName(at);
-        first->line = sm.getLineNumber(at);
-        first->column = sm.getColumnNumber(at);
+        const slang::SourceLocation file = sm.getFileLoc(at);
+        first->file = sm.getFileName(file);
+        first->line = sm.getLineNumber(file);
+        first->column = sm.getColumnNumber(file);
     }
 }
 

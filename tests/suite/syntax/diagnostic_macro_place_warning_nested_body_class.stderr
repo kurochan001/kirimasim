@@ -1,0 +1,1 @@
+diagnostic_macro_place_warning_nested_body_class.sv:27:5: warning: a coverage bin value that the coverpoint type does not hold takes no part (19.5.7)

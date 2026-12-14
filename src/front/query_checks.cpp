@@ -282,10 +282,8 @@ QueryCheckResult checkElaboratedDeclarations(ast::Compilation& compilation) {
     const auto report = [&](slang::SourceLocation at, std::string_view message) {
         ++result.numErrors;
         rememberError(result.firstError, sourceManager, at, message);
-        result.diagnostics += std::string(sourceManager.getFileName(at)) + ":" +
-                              std::to_string(sourceManager.getLineNumber(at)) + ":" +
-                              std::to_string(sourceManager.getColumnNumber(at)) +
-                              ": error: " + std::string(message) + "\n";
+        result.diagnostics +=
+            diagnosticPlace(sourceManager, at) + ": error: " + std::string(message) + "\n";
     };
     for (const auto at : visitor.errors)
         report(at, "$bits cannot use a function call with a dynamically sized return type "

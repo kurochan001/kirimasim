@@ -624,9 +624,7 @@ void Lowerer::reportError(slang::SourceLocation sl, std::string_view what,
     rememberError(firstError_, sm_, sl, what);
     const auto line = [&](slang::SourceLocation at, std::string_view kind, std::string_view text) {
         if (at.valid())
-            diags_ += std::string(sm_.getFileName(at)) + ":" +
-                      std::to_string(sm_.getLineNumber(at)) + ":" +
-                      std::to_string(sm_.getColumnNumber(at)) + ": ";
+            diags_ += diagnosticPlace(sm_, at) + ": ";
         else
             diags_ += "kirimasim: ";
         diags_ += kind;
@@ -642,8 +640,7 @@ void Lowerer::warning(slang::SourceLocation sl, std::string_view what) {
     warned_.push_back(sl);
     ++numWarnings_;
     if (sl.valid())
-        diags_ += std::string(sm_.getFileName(sl)) + ":" + std::to_string(sm_.getLineNumber(sl)) +
-                  ":" + std::to_string(sm_.getColumnNumber(sl)) + ": ";
+        diags_ += diagnosticPlace(sm_, sl) + ": ";
     else
         diags_ += "kirimasim: ";
     diags_ += "warning: ";
@@ -658,10 +655,8 @@ void Lowerer::report(slang::SourceLocation sl, std::string_view what, std::strin
     if (!reported_.emplace(sl.buffer().getId(), sl.offset(), std::string(what)).second) return;
     ++numErrors_;
     rememberError(firstError_, sm_, sl, what, true);
-    const std::string at = sl.valid() ? std::string(sm_.getFileName(sl)) + ":" +
-                                            std::to_string(sm_.getLineNumber(sl)) + ":" +
-                                            std::to_string(sm_.getColumnNumber(sl)) + ": "
-                                      : std::string("kirimasim: ");
+    const std::string at =
+        sl.valid() ? diagnosticPlace(sm_, sl) + ": " : std::string("kirimasim: ");
     diags_ += at;
     diags_ += "error: unsupported: ";
     diags_ += what;

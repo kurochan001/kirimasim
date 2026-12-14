@@ -21,9 +21,7 @@ DriverCheckResult checkExecutableDrivers(slang::ast::Compilation& compilation,
     DriverCheckResult result;
     const auto& sourceManager = *compilation.getSourceManager();
     const auto location = [&](slang::SourceLocation at) {
-        return std::string(sourceManager.getFileName(at)) + ":" +
-               std::to_string(sourceManager.getLineNumber(at)) + ":" +
-               std::to_string(sourceManager.getColumnNumber(at));
+        return diagnosticPlace(sourceManager, at);
     };
     const auto collect = [&](const slang::Diagnostics& diagnostics) {
         for (const auto& diagnostic : diagnostics) {

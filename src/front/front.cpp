@@ -92,9 +92,7 @@ bool chooseConfigTop(slang::driver::Driver& driver, std::string& diagnostics,
                                     std::string(first.name.valueText()) +
                                     "'; name the one to use with " + std::string(ask);
         rememberError(firstError, sm, sl, message);
-        diagnostics += std::string(sm.getFileName(sl)) + ":" +
-                       std::to_string(sm.getLineNumber(sl)) + ":" +
-                       std::to_string(sm.getColumnNumber(sl)) + ": error: " + message + "\n";
+        diagnostics += diagnosticPlace(sm, sl) + ": error: " + message + "\n";
         return false;
     };
 

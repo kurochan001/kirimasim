@@ -1,0 +1,1 @@
+diagnostic_macro_place_warning_body_package.sv:26:3: warning: a coverage bin value that the coverpoint type does not hold takes no part (19.5.7)
