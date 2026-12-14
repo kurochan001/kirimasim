@@ -523,6 +523,13 @@ def no_load_point(item, instance, port):
             'between nets with no driver inside is one (IEEE 1800-2023 32.4.4); not annotated')
 
 
+def no_load_above(item, port):
+    """The warning of an INTERCONNECT up the hierarchy (32.4.4) whose load
+    port, 'top.w.o', has no load point above it on its net."""
+    return (f"{item['text']}: no load point is above {port} or connects to its net above it "
+            '(IEEE 1800-2023 32.4.4); not annotated')
+
+
 def source_not_port(item, source, kind):
     """The warning of an INTERCONNECT whose source is an input port not
     around the load, or a net (kind 'an input port' or 'a net'), which

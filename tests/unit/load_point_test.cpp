@@ -604,8 +604,8 @@ TEST(LoadPoints, PublishAtOnceUntilWrittenThenAfterTheirDelays) {
         EXPECT_EQ(sched.driveStrength(3, one), E::None);
         EXPECT_EQ(sched.run(), k::EndReason::Quiescent);
         // At once, as a net joined to the port: the loads take the value
-        // with nothing pending, not after a delay of 0; written, after 5,
-        // the ones inside by inheritance.
+        // with nothing pending, not after a delay of 0; written, the outer
+        // one after 5, the ones inside, not written, at once.
         EXPECT_EQ(sched.time(), written ? 5U : 0U);
         for (unsigned i = 0; i < 3; ++i) {
             EXPECT_EQ(l.read(i), one) << i;
@@ -614,6 +614,39 @@ TEST(LoadPoints, PublishAtOnceUntilWrittenThenAfterTheirDelays) {
         }
         EXPECT_EQ(sched.writeLoadPoint(3, delay(1), {}), E::InvalidTarget);
     }
+}
+
+// Each load point lists the ones just inside it, and a write changes the
+// one written alone: SDF annotation writes those inside it as well, each
+// from its own values (32.4.4, 32.5; sdf_annotate's writeLoads).
+TEST(LoadPoints, InsideOnesAreListedAndEachWriteChangesOneAlone) {
+    Loads l;
+    auto& sched = l.ctx.scheduler();
+    ASSERT_EQ(sched.configureModulePaths(l.paths()), E::None);
+    ASSERT_TRUE(sched.configureLoadPoints(kChain));
+    const auto inside = [&](std::uint32_t point) {
+        const auto span = sched.loadPointsInside(point);
+        return std::vector<std::uint32_t>(span.begin(), span.end());
+    };
+    EXPECT_EQ(inside(0), std::vector<std::uint32_t>{1});
+    EXPECT_EQ(inside(1), std::vector<std::uint32_t>{2});
+    EXPECT_TRUE(inside(2).empty());
+    EXPECT_TRUE(inside(3).empty());
+    ASSERT_EQ(sched.writeLoadPoint(0, delay(9), {}), E::None);
+    EXPECT_EQ(l.delayOf(0), 9U);
+    EXPECT_EQ(l.delayOf(1), 0U);
+    EXPECT_EQ(l.delayOf(2), 0U);
+    EXPECT_TRUE(sched.loadPointDelayed(0));
+    EXPECT_FALSE(sched.loadPointDelayed(1));
+    EXPECT_FALSE(sched.loadPointDelayed(2));
+    ASSERT_EQ(sched.writeLoadPoint(2, delay(4), {}), E::None);
+    EXPECT_EQ(l.delayOf(1), 0U);
+    EXPECT_EQ(l.delayOf(2), 4U);
+    EXPECT_TRUE(sched.loadPointDelayed(2));
+    ASSERT_EQ(sched.writeLoadPoint(1, delay(3), {}), E::None);
+    EXPECT_EQ(l.delayOf(0), 9U);
+    EXPECT_EQ(l.delayOf(1), 3U);
+    EXPECT_EQ(l.delayOf(2), 4U);
 }
 
 // Two rows on q0 publish the drivers of q3 apart, origins 3 and 4: each

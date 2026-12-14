@@ -826,15 +826,17 @@ public:
     /// The order of a load point's module path row; nothing for a load
     /// point that is not there.
     std::optional<std::uint32_t> loadPointPath(std::uint32_t point) const noexcept;
-    /// Whether a load point's publications take its delays: it, or a load
-    /// point outside it whose delays it takes, has been written.
+    /// Whether a load point's publications take its delays: it has been
+    /// written.
     bool loadPointDelayed(std::uint32_t point) const noexcept;
+    /// The load points just inside a load point, of the same source: those
+    /// whose nearest enclosing load point it is. An item written to a load
+    /// point is written to them too (32.4.4; SDF annotation does so).
+    std::span<const std::uint32_t> loadPointsInside(std::uint32_t point) const noexcept;
     /// The one place that writes a load point (32.4.4, 32.5): its row takes
-    /// the transition delays and limits, and so does the row of each load
-    /// point inside it that takes its delays, as writeModulePathDelays
-    /// writes them; from then on their publications take them, and a
-    /// change already scheduled keeps its time. Changes nothing when it
-    /// fails.
+    /// the transition delays and limits, as writeModulePathDelays writes
+    /// them; from then on its publications take them, and a change already
+    /// scheduled keeps its time. Changes nothing when it fails.
     StrengthError writeLoadPoint(std::uint32_t point, const ModulePathDelays& delays,
                                  const ModulePathTransitionLimits& limits) noexcept;
     /// Bind the timing checks before the run begins (P6 M3). The evaluator
@@ -2007,7 +2009,6 @@ private:
         LoadPointSpec spec;
         PathSpan drivers;
         std::optional<StrengthRange> published;
-        bool written = false;
     };
     std::pmr::vector<LoadPointState> loadPoints_;
     std::pmr::vector<std::uint32_t> loadPointDrivers_;

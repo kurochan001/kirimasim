@@ -2001,12 +2001,16 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
     // the M8 proposal's section 4): in a design that calls $sdf_annotate,
     // the wire or tri net of an input port, not an array, stays a net of
     // its own, a load point, when its connection is a whole net or a select
-    // of one, not a uwire. A driver inside joins it to the net outside again
+    // of one, not a uwire; so does an inout port's, when its connection is
+    // a whole net of its type (32.4.4: input and inout ports are loads). A
+    // driver inside joins it to the net outside again
     // (connectPartialNetPorts, makeLoadPoints).
     const auto loadPoint = [&](const ast::PortSymbol& port, sir::SlotKind inner, sir::SlotId root,
                                bool arrays) {
-        return sdfAnnotate_ && port.direction == ast::ArgumentDirection::In && !arrays &&
-               (inner == sir::SlotKind::Wire || inner == sir::SlotKind::Tri) &&
+        return sdfAnnotate_ &&
+               (port.direction == ast::ArgumentDirection::In ||
+                port.direction == ast::ArgumentDirection::InOut) &&
+               !arrays && (inner == sir::SlotKind::Wire || inner == sir::SlotKind::Tri) &&
                design_.slot(root).kind != sir::SlotKind::Uwire;
     };
     for (const ast::PortConnection* conn : child.getPortConnections()) {
@@ -2039,7 +2043,8 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
                 std::vector<sir::ArrayDim> dims;
                 arrayElement(inner.getType(), dims);
                 const sir::SlotId s = slotOf(bs->as<ast::ValueSymbol>(), base.sourceRange.start());
-                if (loadPoint(ps, *innerKind, sir::physicalSlot(design_, s),
+                if (ps.direction == ast::ArgumentDirection::In &&
+                    loadPoint(ps, *innerKind, sir::physicalSlot(design_, s),
                               !dims.empty() || !design_.slot(s).dims.empty()))
                     loadPorts_.insert(conn);
             } catch (const Unsupported&) {
@@ -2721,7 +2726,7 @@ void Lowerer::lowerPorts(const ast::InstanceSymbol& child) {
         const std::size_t before = design_.processes.size();
         const bool betweenNets =
             internal->kind == ast::SymbolKind::Net &&
-            namesNet(ps.direction == ast::ArgumentDirection::Out ? *outputPlace(ext) : *ext);
+            namesNet(ps.direction != ast::ArgumentDirection::In ? *outputPlace(ext) : *ext);
         switch (ps.direction) {
             case ast::ArgumentDirection::In:
                 lowerCont(name, sl, child, [&] {
@@ -2772,6 +2777,18 @@ void Lowerer::lowerPorts(const ast::InstanceSymbol& child) {
                         sir::ProcessId{static_cast<std::uint32_t>(before)});
                 break;
             case ast::ArgumentDirection::InOut:
+                // A load point (mergePorts): carried in as an input port's
+                // until makeLoadPoints makes it one, or a driver inside joins
+                // it as any inout port (connectPartialNetPorts).
+                if (loadPorts_.contains(conn)) {
+                    lowerCont(name, sl, child, [&] {
+                        const sir::Type t = design_.slot(s).type;
+                        const Val v = coerce(lowerExpr(*outputPlace(ext)), t, sl);
+                        emitVoid(sir::Op::Store, {sir::Operand::slot(s), v.op}, sl);
+                        noteWrite({s, 0, 0, 0, 0});
+                    });
+                    break;
+                }
                 // Retained static net bits use identity without inventing
                 // either direction of value assignment (MOS/port contract 4).
                 // A net with a delay is joined by its private net (delayNets).

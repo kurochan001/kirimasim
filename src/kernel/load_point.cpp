@@ -84,8 +84,7 @@ bool Scheduler::configureLoadPoints(std::span<const LoadPointSpec> points) noexc
             }
             auto spec = point;
             spec.drivers = {};
-            staged.push_back(
-                {spec, {first, static_cast<std::uint32_t>(point.drivers.size())}, {}, false});
+            staged.push_back({spec, {first, static_cast<std::uint32_t>(point.drivers.size())}, {}});
             if (point.parent != kNoParentLoadPoint) ++children[point.parent].count;
             ++components[bank.nodes_[point.root].spec.component].count;
         }
@@ -155,7 +154,15 @@ void Scheduler::publishLoadPoints(std::uint32_t component) noexcept {
         }
         if (point.published == value) continue;
         point.published = value;
-        const auto origin = modulePaths_[modulePathPlace_[point.spec.path]].spec.origin;
+        // A row's delays count from its own change (32.4.4; O17: each
+        // source's contribution reaches the load after its own delays), not
+        // from the root's last one, which a row of a source need not follow:
+        // its drivers may change while the net keeps its value. A load
+        // point's path has no edge (configureLoadPoints).
+        auto& path = modulePaths_[modulePathPlace_[point.spec.path]];
+        path.time = time_;
+        path.eligible = true;
+        const auto origin = path.spec.origin;
         const auto error = driveStrength(origin, value);
         if (error != StrengthError::None && error != StrengthError::ResourceLimit)
             requestEnd(EndReason::Internal, 1);
@@ -176,33 +183,17 @@ bool Scheduler::loadPointDelayed(std::uint32_t point) const noexcept {
 StrengthError Scheduler::writeLoadPoint(std::uint32_t point, const ModulePathDelays& delays,
                                         const ModulePathTransitionLimits& limits) noexcept {
     if (point >= loadPoints_.size()) return StrengthError::InvalidTarget;
-    try {
-        // The load point, then each inside it up to one written itself
-        // (32.4.4: a load inside an annotated one takes its delays until it
-        // is annotated; its own delays count from the net's sources).
-        std::vector<std::uint32_t> points{point};
-        for (std::size_t k = 0; k < points.size(); ++k) {
-            const auto span = loadPointChildren_[points[k]];
-            for (std::uint32_t c = 0; c < span.count; ++c) {
-                const auto child = loadPointChildOrder_[span.first + c];
-                if (!loadPoints_[child].written) points.push_back(child);
-            }
-        }
-        std::vector<std::uint32_t> orders;
-        orders.reserve(points.size());
-        for (const auto p : points)
-            orders.push_back(loadPoints_[p].spec.path);
-        const auto error = writeModulePathDelays(orders, delays, &limits);
-        if (error != StrengthError::None) return error;
-        loadPoints_[point].written = true;
-        for (const auto order : orders)
-            loadPointPassing_[modulePaths_[modulePathPlace_[order]].spec.origin] = 0;
-        return StrengthError::None;
-    } catch (const std::bad_alloc&) {
-        return StrengthError::ResourceLimit;
-    } catch (const std::length_error&) {
-        return StrengthError::ResourceLimit;
-    }
+    const auto order = loadPoints_[point].spec.path;
+    const auto error = writeModulePathDelays(std::span(&order, 1), delays, &limits);
+    if (error != StrengthError::None) return error;
+    loadPointPassing_[modulePaths_[modulePathPlace_[order]].spec.origin] = 0;
+    return StrengthError::None;
+}
+
+std::span<const std::uint32_t> Scheduler::loadPointsInside(std::uint32_t point) const noexcept {
+    if (point >= loadPointChildren_.size()) return {};
+    const auto span = loadPointChildren_[point];
+    return std::span(loadPointChildOrder_).subspan(span.first, span.count);
 }
 
 }  // namespace kirimasim::kernel

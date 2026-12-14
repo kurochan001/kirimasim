@@ -202,7 +202,9 @@ std::vector<VerifyError> verifyLoadPoints(const Design& d) {
         if (net.bit.slot == point.load.slot) bad("load-point reads its own net");
         if (std::ranges::none_of(net.names, [&](const InterconnectName& name) {
                 return name.instance == point.instance && name.name == point.port &&
-                       name.index == point.index && name.direction == TerminalDirection::Input;
+                       name.index == point.index &&
+                       (name.direction == TerminalDirection::Input ||
+                        name.direction == TerminalDirection::InOut);
             }))
             bad("load-point's port is not a name of its interconnect-net");
         if (point.origin.index() >= d.strengthOrigins.size() ||

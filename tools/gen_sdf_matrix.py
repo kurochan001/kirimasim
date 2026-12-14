@@ -1833,6 +1833,21 @@ def load_runs():
                         "the load's net; not annotated")])])])],
                    r, [('n', [('root', n, 0)]), ('u.a', [('rows', r, n, 0)])])
 
+    # A row's delays count from its own change, not from the net's: d2's
+    # 0 at 65 leaves n at 0, which d1 holds, and still reaches the load at
+    # 71; d1's z at 70 shows there before it (O17: each source after its
+    # own delays). The same, with INCREMENT, for d1's row.
+    for name, items in [
+            ('held', lambda r: [('ABSOLUTE', [(ic('d2.y', 'u.a', d('6')), [r[1]])])]),
+            ('held_increment', lambda r: [
+                ('ABSOLUTE', [(load_item('PORT', 'u.a', d('2')), r)]),
+                ('INCREMENT', [(ic('d1.y', 'u.a', d('3'), increment=True), [r[0]])])])]:
+        n = Sources('n', [('d1', [(50, '0'), (70, 'z'), (120, '1'), (140, 'z')]),
+                          ('d2', [(65, '0'), (95, 'z'), (110, '1'), (150, 'z')])])
+        r = rows('top.u.a', ['top.d1.y', 'top.d2.y'])
+        yield load_run('sources_' + name, DB + LD, ['ld u(n);'], [n],
+                       [(1, [('top', '', items(r))])], r,
+                       [('n', [('root', n, 0)]), ('u.a', [('rows', r, n, 0)])])
     # P7 (#219, 32.4.4): a source port around the load annotates down the
     # hierarchy: it stands for the sources outside its instance and the
     # drivers behind no source port, which reach the load from above it,
@@ -1875,6 +1890,39 @@ def load_runs():
                            (item, (reference.source_not_port(item, source, kind), [u]))])])])],
                        [q, u], [('n', [('root', n, 0)]), ('q.a', [('load', q, n, 0)]),
                                 ('u.a', [('load', u, n, 0)])])
+    # P7 (#221, 32.4.4): an INTERCONNECT whose load is an output or inout
+    # port around its source, driven inside, annotates up the hierarchy:
+    # the load points above the load or on its net above it take the
+    # delay, the outermost of them reaching those inside; the load point
+    # below it (w.c) does not, nor do the nets themselves (O17).
+    UU = 'module uu(input r, input e, inout o);\n  db k(r, e, o);\n  ld c(o);\nendmodule\n'
+    n = Root('n', WAVE, driver='w', module='uu')
+    wca, fa, fca, sa = (Load('top.w.c.a', ns, ns), Load('top.f.a', ns, ns),
+                        None, Load('top.s.a', ns, ns))
+    fca = Load('top.f.c.a', ns, ns, parent=fa)
+    yield load_run('up', DB + LD + LN + UU, ['ln f(n);', 'ld s(n);'], [n],
+                   [(1, [('top', '', [('ABSOLUTE', [
+                       (ic('w.k.y', 'w.o', d('6')), [fa, sa])])])])],
+                   [wca, fa, fca, sa],
+                   [('n', [('root', n, 0)]), ('w.c.a', [('load', wca, n, 0)]),
+                    ('f.a', [('load', fa, n, 0)]), ('f.c.a', [('load', fca, n, 0)]),
+                    ('s.a', [('load', sa, n, 0)])])
+    # With a source outside the branch too, only the inside source's rows.
+    n = Sources('n', [('d1', d1), ('w', dw, 'uu')])
+    up = ['top.d1.y', 'top.w.k.y']
+    wc, f = rows('top.w.c.a', up), rows('top.f.a', up)
+    yield load_run('sources_up', DB + LD + UU, ['ld f(n);'], [n],
+                   [(1, [('top', '', [('ABSOLUTE', [(ic('w.k.y', 'w.o', d('6')), [f[1]])])])])],
+                   wc + f, [('n', [('root', n, 0)]), ('w.c.a', [('rows', wc, n, 0)]),
+                            ('f.a', [('rows', f, n, 0)])])
+    # No load point above: warned, nothing annotated.
+    n = Root('n', WAVE, driver='w', module='uu')
+    wca = Load('top.w.c.a', ns, ns)
+    item = ic('w.k.y', 'w.o', d('6'))
+    yield load_run('up_none', DB + LD + UU, [], [n],
+                   [(1, [('top', '', [('ABSOLUTE', [
+                       (item, reference.no_load_above(item, 'top.w.o'))])])])],
+                   [wca], [('n', [('root', n, 0)]), ('w.c.a', [('load', wca, n, 0)])])
     # P7 (#221, 32.4.4): an inout port between whole nets with no driver
     # inside is a load point as an input port is, by itself or inside
     # another; with a driver inside it joins the net (no_load_point).

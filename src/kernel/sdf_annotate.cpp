@@ -692,6 +692,45 @@ private:
             if (on[d_.loads[l].net]) out.push_back(l);
         return out;
     }
+    /// An INTERCONNECT up the hierarchy (32.4.4; O17, P7 #221): its load,
+    /// in `at`, an output or inout port with no load point of its own, and
+    /// its source inside `at`. The delay to the load is the delay to every
+    /// port above it or connecting to its net above it: the load points on
+    /// the port's net outside `at`, the outermost of them, as an item to a
+    /// load point reaches those inside it. Nothing when the item is no such
+    /// one; an empty list when no load point is there.
+    std::optional<std::vector<std::uint32_t>> upLoads(std::uint32_t instance, std::uint32_t at,
+                                                      const Delay& d) const {
+        const auto source = find(instance, d.from.port.path);
+        if (!source || *source == at || !atOrInside(*source, at)) return std::nullopt;
+        std::vector<bool> on(d_.nets.size(), false);
+        bool named = false;
+        for (std::uint32_t n = 0; n < d_.nets.size(); ++n)
+            for (const auto& name : d_.nets[n].names)
+                if (name.instance == at && name.name == d.to.name && within(d.to, name.index) &&
+                    (name.kind == NetName::Output || name.kind == NetName::InOut)) {
+                    on[n] = true;
+                    named = true;
+                }
+        if (!named) return std::nullopt;
+        std::vector<bool> inner(d_.loads.size(), false);
+        std::vector<std::uint32_t> pending;
+        std::vector<std::uint32_t> out;
+        for (std::uint32_t l = 0; l < d_.loads.size(); ++l)
+            if (on[d_.loads[l].net] && !atOrInside(d_.loads[l].instance, at)) {
+                out.push_back(l);
+                for (const auto c : s_.loadPointsInside(l))
+                    pending.push_back(c);
+            }
+        for (std::size_t k = 0; k < pending.size(); ++k)
+            if (pending[k] < inner.size() && !inner[pending[k]]) {
+                inner[pending[k]] = true;
+                for (const auto c : s_.loadPointsInside(pending[k]))
+                    pending.push_back(c);
+            }
+        std::erase_if(out, [&](std::uint32_t l) { return inner[l]; });
+        return out;
+    }
     std::string loadName(std::uint32_t l) const {
         const auto& load = d_.loads[l];
         return d_.instances[load.instance].name + "." + load.port +
@@ -723,13 +762,27 @@ private:
         }
         auto loads = loadsAt(*at, d.to);
         if (loads.empty() && d.kind == DelayKind::NetDelay) loads = netLoads(*at, d.to);
+        if (loads.empty() && d.kind == DelayKind::Interconnect)
+            if (auto up = upLoads(instance, *at, d)) {
+                if (up->empty()) {
+                    Port own = d.to;
+                    own.path.clear();
+                    warn(d.at, itemText(d) + ": no load point is above " + d_.instances[*at].name +
+                                   "." + portText(own, f_.divider) +
+                                   " or connects to its net above it (IEEE 1800-2023 32.4.4); "
+                                   "not annotated");
+                    return;
+                }
+                loads = std::move(*up);
+            }
         if (loads.empty()) {
             Port own = d.to;
             own.path.clear();
-            warn(d.at, itemText(d) + ": " + d_.instances[*at].name + " has no load point " +
-                           portText(own, f_.divider) +
-                           ": only an input port between nets with no driver inside is one "
-                           "(IEEE 1800-2023 32.4.4); not annotated");
+            warn(d.at,
+                 itemText(d) + ": " + d_.instances[*at].name + " has no load point " +
+                     portText(own, f_.divider) +
+                     ": only an input or inout port between nets with no driver inside is one "
+                     "(IEEE 1800-2023 32.4.4); not annotated");
             return;
         }
         if (d.kind == DelayKind::Interconnect) {
@@ -755,25 +808,53 @@ private:
             std::vector<std::uint32_t> named;
             for (const auto l : loads)
                 if (const auto k = nameOn(l)) named.push_back(*k);
+            // A source port is an output or inout port (32.4.4), or an
+            // input port around the load, which stands for what reaches it
+            // from above.
+            const auto around = [&](std::uint32_t l, const DesignNetName& n) {
+                const auto& load = d_.loads[l];
+                return load.instance != n.instance && atOrInside(load.instance, n.instance);
+            };
+            const auto notSource = [&]() -> const DesignNetName* {
+                for (std::size_t i = 0; i < loads.size(); ++i) {
+                    const auto& n = d_.nets[d_.loads[loads[i]].net].names[named[i]];
+                    if (n.kind != NetName::Output && n.kind != NetName::InOut &&
+                        !(n.kind == NetName::Input && around(loads[i], n)))
+                        return &n;
+                }
+                return nullptr;
+            };
             if (named.size() != loads.size()) {
                 warn(d.at, itemText(d) + ": the source port is not found on the load's net; "
                                          "annotated as a PORT delay (IEEE 1800-2023 32.4.4)");
+            } else if (const auto* wrong = notSource()) {
+                const auto& n = *wrong;
+                warn(d.at, itemText(d) + ": " + portText(d.from.port, f_.divider) + " is " +
+                               (n.kind == NetName::Input ? "an input port" : "a net") +
+                               ", not an output or inout port, and not around the load; "
+                               "annotated as a PORT delay (IEEE 1800-2023 32.4.4)");
             } else {
                 // P6 M6 step 5: on a bit whose sources are apart, a source
-                // port's delay is its own rows' alone: of the sources at it
-                // or inside it, whose drivers lie behind it. Another name of
-                // the net, as an enclosing input port, is the PORT delay.
+                // port's delay is its own rows' alone. A source port beside
+                // the load or below it stands for the sources at it or
+                // inside it, whose drivers lie behind it; one around the
+                // load (down the hierarchy) for those outside it and the
+                // drivers behind no source port, which reach the load from
+                // above it (32.4.4).
                 std::vector<std::uint32_t> own;
                 for (std::size_t i = 0; i < loads.size(); ++i) {
                     const auto l = loads[i];
                     const auto& load = d_.loads[l];
                     const auto& names = d_.nets[load.net].names;
                     const auto& n = names[named[i]];
-                    const bool sourcePort = n.kind == NetName::Output || n.kind == NetName::InOut;
-                    if (load.source == kLoadWhole || !sourcePort ||
-                        (load.source != kLoadRest &&
-                         atOrInside(names[load.source].instance, n.instance)))
-                        own.push_back(l);
+                    bool mine = load.source == kLoadWhole;
+                    if (!mine && around(l, n))
+                        mine = load.source == kLoadRest ||
+                               !atOrInside(names[load.source].instance, n.instance);
+                    else if (!mine)
+                        mine = load.source != kLoadRest &&
+                               atOrInside(names[load.source].instance, n.instance);
+                    if (mine) own.push_back(l);
                 }
                 if (own.empty()) {
                     warn(d.at, itemText(d) + ": the source port drives nothing on the load's "
@@ -809,17 +890,56 @@ private:
             }
             writes.emplace_back(l, w);
         }
-        for (const auto& [l, w] : writes) {
-            const auto error = s_.writeLoadPoint(l, w.delays, w.limits);
-            if (error == StrengthError::ResourceLimit) {
-                fail(d.at, "out of memory");
-                return;
-            }
-            if (error != StrengthError::None) {
-                warn(d.at, itemText(d) + ": the load point refused the values; not annotated");
-                return;
+        // An item to a load point is an item to every load point inside it
+        // (32.4.4: the subset at or within the port), each from its own
+        // values, so that a later item replaces or adds to all of them in
+        // the file's order (32.5).
+        std::vector<std::pair<std::uint32_t, RowWrite>> inside;
+        {
+            std::vector<bool> seen(d_.loads.size(), false);
+            for (const auto& [l, w] : writes)
+                seen[l] = true;
+            std::vector<std::uint32_t> pending;
+            for (const auto& [l, w] : writes)
+                for (const auto c : s_.loadPointsInside(l))
+                    pending.push_back(c);
+            for (std::size_t k = 0; k < pending.size(); ++k) {
+                const auto l = pending[k];
+                if (l >= seen.size() || seen[l]) continue;
+                seen[l] = true;
+                const auto order = s_.loadPointPath(l);
+                const auto* spec = order ? s_.modulePathAt(*order) : nullptr;
+                const auto limits = order ? s_.modulePathLimits(*order) : std::nullopt;
+                if (spec == nullptr || !limits) {
+                    fail(d.at, "the load points of the design are not configured");
+                    return;
+                }
+                RowWrite w;
+                w.order = *order;
+                w.delays = spec->delays;
+                w.limits = *limits;
+                const auto problem = delays(d, d_.loads[l].instance, w);
+                if (!problem.empty()) {
+                    warn(d.at, itemText(d) + ": " + problem + "; not annotated");
+                    return;
+                }
+                inside.emplace_back(l, w);
+                for (const auto c : s_.loadPointsInside(l))
+                    pending.push_back(c);
             }
         }
+        for (const auto* list : {&writes, &inside})
+            for (const auto& [l, w] : *list) {
+                const auto error = s_.writeLoadPoint(l, w.delays, w.limits);
+                if (error == StrengthError::ResourceLimit) {
+                    fail(d.at, "out of memory");
+                    return;
+                }
+                if (error != StrengthError::None) {
+                    warn(d.at, itemText(d) + ": the load point refused the values; not annotated");
+                    return;
+                }
+            }
         // One line for each bit, or for each of its rows where they differ
         // or only some of them were written (the rows of a bit follow one
         // another).
