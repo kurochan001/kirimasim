@@ -2,7 +2,7 @@
 
 [日本語](p7-randomization-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Proposed 2026-12-15. This note covers four bug issues in the randomization group of G12 ([P7 exit](p7-exit-proposal.md)): #210, #214, #215 and #216. Each one disagrees with an approved rule of the specification: UNSPECIFIED_BEHAVIOR K1 for #210, and K7 for the other three. So each needs an amendment before the fix (CLAUDE.md, "Changes that disagree with the specification"). #182 was fixed on 2026-12-04 (`23dd7ae5`). #213 was fixed on 2026-12-15 (`ec9af1c7`). #183 and #184 are missing diagnostics in slang, and they go through the fork with the other `(slang)` issues.
+Proposed 2026-12-15; approved by the maintainer on 2026-12-15, questions 1 to 4 as recommended (#215 under its measurement condition). This note covers four bug issues in the randomization group of G12 ([P7 exit](p7-exit-proposal.md)): #210, #214, #215 and #216. Each one disagrees with an approved rule of the specification: UNSPECIFIED_BEHAVIOR K1 for #210, and K7 for the other three. So each needs an amendment before the fix (CLAUDE.md, "Changes that disagree with the specification"). #182 was fixed on 2026-12-04 (`23dd7ae5`). #213 was fixed on 2026-12-15 (`ec9af1c7`). #183 and #184 are missing diagnostics in slang, and they go through the fork with the other `(slang)` issues.
 
 ## 1. #210: every initialization RNG starts from the default seed (K1)
 
