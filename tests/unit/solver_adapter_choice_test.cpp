@@ -168,3 +168,54 @@ TEST(SolverChoice, DistWeightsItsRangesAndSolveBeforeChoosesFirst) {
 }
 
 }  // namespace
+
+namespace {
+
+// Beyond the bound, narrowRanges gives each variable's least and greatest
+// legal values in its own order, and stops as soon as the product of the
+// ranges passes the bound (K7).
+TEST(SolverChoice, NarrowedRangesSpanTheLegalValues) {
+    auto solver = sa::makeSolver({});
+    Builder b;
+    const auto f = b.variable(1);
+    const auto n = b.variable(32, true);
+    // f -> n in [-4, -3]; !f -> n in [-1, 3]: n spans -4 to 3.
+    const auto in = [&](std::int64_t lo, std::int64_t hi) {
+        const auto ge = b.op(CO::Ge, 1, {n, b.constant(32, static_cast<std::uint32_t>(lo), true)});
+        const auto le = b.op(CO::Le, 1, {n, b.constant(32, static_cast<std::uint32_t>(hi), true)});
+        return b.op(CO::BoolAnd, 1, {ge, le});
+    };
+    b.require(b.op(CO::Implies, 1, {f, in(-4, -3)}));
+    b.require(b.op(CO::Implies, 1, {b.op(CO::BoolNot, 1, {f}), in(-1, 3)}));
+    auto r = narrowRanges(b.p, *solver, 65536);
+    ASSERT_EQ(r.status, NarrowedRanges::Status::Narrowed);
+    EXPECT_EQ(r.least, (std::vector<std::uint64_t>{0, 0xfffffffcU}));
+    EXPECT_EQ(r.sizes, (std::vector<std::uint64_t>{2, 8}));
+    // Within the bound only while the product of the ranges is.
+    EXPECT_EQ(narrowRanges(b.p, *solver, 16).status, NarrowedRanges::Status::Narrowed);
+    EXPECT_EQ(narrowRanges(b.p, *solver, 15).status, NarrowedRanges::Status::Wide);
+    // A contradiction gives no ranges.
+    b.require(b.op(CO::Eq, 1, {n, b.constant(32, 100, true)}));
+    EXPECT_EQ(narrowRanges(b.p, *solver, 65536).status, NarrowedRanges::Status::Contradiction);
+}
+
+// The exact choice over narrowed ranges: each value is its offset plus an
+// index below its limit, modulo its width.
+TEST(SolverChoice, ExactChoiceOverNarrowedRanges) {
+    Builder b;
+    const auto n = b.variable(32, true);
+    b.p.variables[0].limit = 8;
+    const std::vector<std::uint64_t> offsets{0xfffffffcU};  // -4 to 3.
+    b.require(b.op(CO::Ne, 1, {n, b.constant(32, 0, true)}));
+    Rng rng{215};
+    std::set<std::uint64_t> seen;
+    for (int i = 0; i < 400; ++i) {
+        const auto v = chooseExact(b.p, rng, offsets);
+        if (!v) FAIL() << "no choice";
+        seen.insert((*v)[0]);
+    }
+    EXPECT_EQ(seen, (std::set<std::uint64_t>{0xfffffffcU, 0xfffffffdU, 0xfffffffeU, 0xffffffffU, 1,
+                                             2, 3}));
+}
+
+}  // namespace

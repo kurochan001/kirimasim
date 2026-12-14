@@ -117,6 +117,26 @@ def cases():
     yield ("wide_signed", "beyond the bound, a signed range across zero is chosen as a whole",
            ["rand int x;", "constraint c { x dist {[-2:2] :/ 1, [10:11] :/ 1}; }"],
            [("o.x >= -2 && o.x <= 2", 1 / 2)])
+    yield ("narrowed_unsigned", "beyond the bound, a wide variable with few legal values is chosen exactly",
+           ["rand bit f;", "rand int unsigned n;",
+            "constraint c { f -> n inside {[3:4]}; !f -> n inside {[10:14]}; }"],
+           [("o.f", 2 / 7), ("o.n == 12", 1 / 7)])
+    yield ("narrowed_signed", "beyond the bound, a signed range across zero is narrowed in signed order",
+           ["rand bit f;", "rand int n;",
+            "constraint c { f -> n inside {[-4:-3]}; !f -> n inside {[-1:3]}; }"],
+           [("o.f", 2 / 7), ("o.n == -1", 1 / 7)])
+    yield ("narrowed_dist", "beyond the bound, the narrowed ranges keep the weights of dist",
+           ["rand bit f;", "rand int n;",
+            "constraint c { n inside {[0:3]}; n dist {0 := 3, [1:3] := 1}; f -> n == 0; }"],
+           [("o.n == 0", 2 / 3), ("o.f", 1 / 3)])
+    yield ("narrowed_before", "beyond the bound, the narrowed ranges keep solve before",
+           ["rand bit f;", "rand int n;",
+            "constraint c { f -> n inside {[0:1]}; !f -> n inside {[5:9]}; solve f before n; }"],
+           [("o.f", 1 / 2), ("o.n == 0", 1 / 4)])
+    yield ("narrowed_two", "beyond the bound, two wide variables narrowed together",
+           ["rand int unsigned a;", "rand int unsigned b;",
+            "constraint c { a < 100; b < 100; a + b < 3; }"],
+           [("o.a == 0", 1 / 2), ("o.b == 2", 1 / 6)])
     yield ("level_dist", "a set's own dist weights its tuples, shared over the values left",
            ["rand bit [1:0] a;", "rand bit b;",
             "constraint c { a != 0; a dist {[0:1] := 1, [2:3] := 1}; solve a before b; b -> a == 3; }"],

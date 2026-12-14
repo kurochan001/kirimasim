@@ -494,11 +494,12 @@ std::optional<std::vector<std::vector<std::uint32_t>>> orderedSets(const Constra
 
 }  // namespace
 
-std::optional<std::vector<std::uint64_t>> chooseExact(const ConstraintProblem& p,
-                                                      kernel::Rng& rng) {
+std::optional<std::vector<std::uint64_t>> chooseExact(const ConstraintProblem& p, kernel::Rng& rng,
+                                                      std::span<const std::uint64_t> offsets) {
     const std::uint64_t count = combinations(p);
     const auto decode = [&](std::uint64_t combination) {
-        // Mixed radix: each variable takes as many values as it has.
+        // Mixed radix: each variable takes as many values as it has, from
+        // its offset on.
         std::vector<std::uint64_t> values(p.variables.size());
         for (std::size_t i = 0; i < p.variables.size(); ++i) {
             const auto& v = p.variables[i];
@@ -508,10 +509,11 @@ std::optional<std::vector<std::uint64_t>> chooseExact(const ConstraintProblem& p
             if (radix == 0) {
                 values[i] = combination;
                 combination = 0;
-                continue;
+            } else {
+                values[i] = combination % radix;
+                combination /= radix;
             }
-            values[i] = combination % radix;
-            combination /= radix;
+            if (i < offsets.size()) values[i] = (values[i] + offsets[i]) & mask(v.width);
         }
         return values;
     };
@@ -686,6 +688,16 @@ public:
         const auto hi = terms_[n.operands[2 + 3 * place]];
         return s_.apply(sa::Operator::BoolAnd, std::array{s_.apply(le, std::array{lo, x}),
                                                           s_.apply(le, std::array{x, hi})});
+    }
+    /// The variable from a to b in its own order: signed for a signed
+    /// variable without a limit, unsigned otherwise.
+    sa::Term within(std::uint32_t v, std::uint64_t a, std::uint64_t b) {
+        const auto& var = p_.variables[v];
+        const auto le = var.isSigned && var.limit == 0 ? sa::Operator::SignedLessEqual
+                                                       : sa::Operator::UnsignedLessEqual;
+        const auto low = s_.apply(le, std::array{s_.constant(var.width, a), variables_[v]});
+        const auto high = s_.apply(le, std::array{variables_[v], s_.constant(var.width, b)});
+        return s_.apply(sa::Operator::BoolAnd, std::array{low, high});
     }
     sa::Term between(std::uint32_t v, std::uint64_t lo, std::uint64_t hi) {
         const auto w = p_.variables[v].width;
@@ -938,6 +950,78 @@ SolverChoice chooseWithSolver(const ConstraintProblem& p, kernel::Rng& rng,
     return result;
 }
 
+NarrowedRanges narrowRanges(const ConstraintProblem& p, solver_adapter::Solver& solver,
+                            std::uint64_t bound) {
+    NarrowedRanges result;
+    auto problem = solver.problem();
+    if (!problem) return result;
+    auto& s = *problem;
+    Terms terms(p, s);
+    for (std::uint32_t v = 0; v < p.variables.size(); ++v)
+        if (p.variables[v].limit != 0) s.require(terms.between(v, 0, p.variables[v].limit - 1));
+    for (const auto& item : p.items)
+        if (!item.soft) s.require(terms.condition(item.node));
+    const auto answer = [&](sa::Answer a) {
+        return a == sa::Answer::Unknown || s.failed() ? std::optional<bool>{}
+                                                      : std::optional{a == sa::Answer::Satisfiable};
+    };
+    const auto first = answer(s.check({}, {}));
+    if (!first) return result;
+    if (!*first) {
+        result.status = NarrowedRanges::Status::Contradiction;
+        return result;
+    }
+    std::uint64_t product = 1;
+    for (std::uint32_t v = 0; v < p.variables.size(); ++v) {
+        const auto& var = p.variables[v];
+        // Keys in the variable's own order: a signed value with its sign
+        // bit flipped.
+        const std::uint64_t flip =
+            var.isSigned && var.limit == 0 ? std::uint64_t{1} << (var.width - 1) : 0;
+        const std::uint64_t top = var.limit != 0 ? var.limit - 1 : mask(var.width);
+        std::optional<bool> failed;
+        const auto exists = [&](std::uint64_t a, std::uint64_t b) {
+            const auto found = answer(s.check({}, std::array{terms.within(v, a ^ flip, b ^ flip)}));
+            if (!found) failed = true;
+            return found.value_or(false);
+        };
+        // The least key that some legal combination has.
+        std::uint64_t lo = 0, hi = top;
+        while (lo < hi) {
+            const auto mid = lo + (hi - lo) / 2;
+            if (exists(lo, mid))
+                hi = mid;
+            else
+                lo = mid + 1;
+            if (failed) return result;
+        }
+        const auto least = lo;
+        // Passing the bound: some legal key at least the budget above it.
+        const auto budget = bound / product;
+        if (budget == 0 || (top - least >= budget && exists(least + budget, top))) {
+            result.status = failed ? NarrowedRanges::Status::Unknown : NarrowedRanges::Status::Wide;
+            return result;
+        }
+        if (failed) return result;
+        // The greatest key, within the budget.
+        hi = top - least >= budget ? least + budget - 1 : top;
+        lo = least;
+        while (lo < hi) {
+            const auto mid = lo + (hi - lo + 1) / 2;
+            if (exists(mid, hi))
+                lo = mid;
+            else
+                hi = mid - 1;
+            if (failed) return result;
+        }
+        result.least.push_back(least ^ flip);
+        result.sizes.push_back(lo - least + 1);
+        product *= lo - least + 1;
+    }
+    result.status = NarrowedRanges::Status::Narrowed;
+    return result;
+}
+
 namespace {
 
 // Compare the bound constraints of just this connected group (18.4.2).
@@ -1172,6 +1256,30 @@ Choice choose(const ConstraintProblem& p, kernel::Rng& rng, solver_adapter::Solv
             result.status = Choice::Status::NoSolver;
             return result;
         } else {
+            // Beyond the bound, the ranges the legal combinations span; the
+            // exact choice over them when they are few enough (K7).
+            const auto narrowed = narrowRanges(sub, *solver, exactCombinations);
+            if (narrowed.status == NarrowedRanges::Status::Contradiction) {
+                result.status = Choice::Status::Contradiction;
+                return result;
+            }
+            if (narrowed.status == NarrowedRanges::Status::Unknown) {
+                result.status = Choice::Status::Unknown;
+                return result;
+            }
+            if (narrowed.status == NarrowedRanges::Status::Narrowed) {
+                auto box = sub;
+                for (std::size_t v = 0; v < box.variables.size(); ++v)
+                    box.variables[v].limit = narrowed.sizes[v];
+                const auto exact = chooseExact(box, rng, narrowed.least);
+                if (!exact) {
+                    result.status = Choice::Status::Contradiction;
+                    return result;
+                }
+                for (std::size_t k = 0; k < members.size(); ++k)
+                    result.values[members[k]] = (*exact)[k];
+                continue;
+            }
             auto solved = chooseWithSolver(sub, rng, *solver);
             if (solved.status != SolverChoice::Status::Chosen) {
                 result.status = solved.status == SolverChoice::Status::Contradiction

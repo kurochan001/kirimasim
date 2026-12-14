@@ -96,9 +96,26 @@ std::uint64_t combinations(const ConstraintProblem& p);
 /// down while some legal combination still meets them (18.5.13); a
 /// combination is weighted by its dist items (18.5.3); solve before
 /// chooses its variables first (18.5.10). Nothing when the hard items
-/// cannot be met (18.6.3).
+/// cannot be met (18.6.3). With `offsets`, variable i takes offsets[i] plus
+/// 0 to its limit - 1, modulo its width: the ranges narrowed by
+/// narrowRanges.
 inline constexpr std::uint64_t kExactBits = 16;
-std::optional<std::vector<std::uint64_t>> chooseExact(const ConstraintProblem& p, kernel::Rng& rng);
+std::optional<std::vector<std::uint64_t>> chooseExact(const ConstraintProblem& p, kernel::Rng& rng,
+                                                      std::span<const std::uint64_t> offsets = {});
+
+/// Each variable's least and greatest values over the legal combinations,
+/// in its own order (signed for a signed variable), found by the solver
+/// one bit at a time (K7, beyond the bound): Narrowed when the product of
+/// the ranges is at most `bound`, with each range's least value and size;
+/// Wide as soon as it passes it.
+struct NarrowedRanges {
+    enum class Status : std::uint8_t { Narrowed, Wide, Contradiction, Unknown };
+    Status status = Status::Unknown;
+    std::vector<std::uint64_t> least;
+    std::vector<std::uint64_t> sizes;
+};
+NarrowedRanges narrowRanges(const ConstraintProblem& p, solver_adapter::Solver& solver,
+                            std::uint64_t bound);
 
 /// The choice of K7 beyond kExactBits: the soft items kept from the highest
 /// rank down while the solver says they can be met; then, in solve before
@@ -117,9 +134,10 @@ SolverChoice chooseWithSolver(const ConstraintProblem& p, kernel::Rng& rng,
 
 /// The choice of a call (K7): the variables no constraint reads are
 /// independent of the rest, so each is drawn uniformly over its range,
-/// after the others; the others are chosen exactly when their bits total
-/// at most kExactBits, with the solver beyond. NoSolver when the solver
-/// is needed and there is none.
+/// after the others; the others are chosen exactly when their combinations
+/// number at most 2^kExactBits, or when the solver narrows their ranges to
+/// as few; with the solver's descent beyond. NoSolver when the solver is
+/// needed and there is none.
 struct Choice {
     enum class Status : std::uint8_t { Chosen, Contradiction, Unknown, NoSolver, CircularOrder };
     Status status = Status::Unknown;
