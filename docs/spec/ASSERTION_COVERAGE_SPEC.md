@@ -199,7 +199,7 @@ Write the array `sources` after `design`. Entry i is a JSON string naming entry 
 ### Code points in the coverage file (P12 M1, P10 M2a)
 
 With CLI 2.10 enabled, keep the functional fields and add `code` to
-`kirimasim.coverage/1`. Without `toggle` or `expression` it has `definitions` equal to `code-1`, the
+`kirimasim.coverage/1`. Without `toggle`, `expression` or `fsm` it has `definitions` equal to `code-1`, the
 selected `kinds` and `scopes` arrays in SIR order, and arrays `points`
 and `unmeasured`. Use the existing design digest, including the
 instrumentation. Report the counts held by this Context at the same
@@ -245,7 +245,7 @@ stay outside the simulator.
 ### Toggle points (P12 M3)
 
 Use `code-2` for `definitions` when `toggle` is selected without
-`expression`. Keep the
+`expression` or `fsm`. Keep the
 `kirimasim.coverage/1` envelope, identity, ordering, merge and saturation
 rules above. Count a declared port and its backing declaration once when
 they name the same object. Distinct declarations sharing storage have
@@ -270,9 +270,9 @@ value. Include a signal kept only as a fused intermediate in this rule.
 
 ### Expression points (P12 M4)
 
-Use `code-3` for `definitions` when `expression` is selected; otherwise
-keep `code-2` or `code-1` as above. Keep the envelope, identity,
-ordering, merge and saturation rules of
+Use `code-3` for `definitions` when `expression` is selected without
+`fsm`; without either keep `code-2` or `code-1` as above. Keep the
+envelope, identity, ordering, merge and saturation rules of
 "Code points in the coverage file".
 
 An expression of this kind is a tree of the operators `!`, `&&`, `||`,
@@ -299,3 +299,43 @@ unmeasured row with arm `<i>` and reason `constant`. An expression that
 is constant at the root has one unmeasured row with an empty arm and
 reason `constant-folded`. A non-instance body uses `no-instance` once
 per expression. These counts are not MC/DC.
+
+### FSM points (P12 M5)
+
+Use `code-4` for `definitions` when `fsm` is selected; otherwise keep
+the version above. Keep the envelope, identity, ordering, merge and
+saturation rules of "Code points in the coverage file".
+
+A candidate is a static variable of an instance, written by a procedural
+assignment in at least one `always_ff` procedure or `always` procedure
+whose event control has an edge event, that has an enumerated type, is
+an array whose elements have one, or is the expression of a `case`,
+`casez`, `casex` or `case inside` statement, whole or by element. Other
+variables have no `fsm` rows. Recognize a candidate `q` when all of the
+following hold, and otherwise emit one unmeasured row with an empty arm
+and the reason of the first condition that fails: `array`, `q` is no
+array and no `case` selects an element of it; `mixed`, every write of
+`q` apart from its declaration initializer is in such procedures;
+`partial`, every write of `q` and of `n` targets the whole variable;
+`computed`, each value written to `q` is a constant, `q` or a single
+variable `n` written only in processes without edge events and
+continuous assignments, and each value written to `n` is a constant, `q`
+or `n`, taking the arms of `?:` apart; `no-self`, some write of a
+constant to `n`, or to `q` without `n`, lies under a condition, `case`
+expression or `case` item that reads `q`; `one-value`, at least two
+distinct known constants are written; `no-storage`, `q` has a readable
+stored value. A constant is a constant expression after elaboration; one
+with x or z bits names no state.
+
+The states are the known constants written to `q` or `n`, the known
+constant items of `case` statements on `q` and the members of `q`'s
+enumerated type, each named by its unsigned decimal value. For each
+write of a known constant `t` take the innermost `case` item on `q`
+around it: the states its expressions name when all are known constants,
+for `default` the states no other item of that `case` names, and
+otherwise every state; each state s ≠ t of that set forms the arc
+(s, t). Use the declaration of `q` as `source` and emit, in this order,
+`state@<v>` for each state in increasing value, `state@other` when the
+type can hold a known value that is not a state, `state@unknown` for a
+four-state type, `arc@<v>-<w>` for each arc in increasing order and
+`arc@other`. Count by VALUE_SEMANTICS "FSM coverage".

@@ -516,7 +516,7 @@ value through generation and fusion or use the existing fallback before
 effects. Include bindings in the design digest and cache identity. Only
 the kernel samples committed values, once, also during tier checking.
 Use no new generated service. With toggles off allocate no previous
-values and run no sampling pass.
+values for toggle bindings and sample none of them.
 
 ## Expression coverage (P12 M4)
 
@@ -527,3 +527,13 @@ or fusion. Turning a logical operation into a bitwise one stays allowed;
 the kernel derives skipped terms by the language rule. Fall back before
 any effect; never replay a prefix. With `--tier-check` compare the
 ordered expression indices and term states. When disabled, emit nothing.
+
+## FSM observation (P12 M5)
+
+Treat each FSM binding as a time-slot-end observer, as toggle bindings
+are. Preserve its value through generation and fusion or use the
+existing fallback before effects. Include bindings in the design digest
+and cache identity. Only the kernel samples committed values, once, also
+during tier checking. Use no new generated service. With FSM coverage
+off allocate no previous values for FSM bindings and sample none of
+them. With both off run no sampling pass.

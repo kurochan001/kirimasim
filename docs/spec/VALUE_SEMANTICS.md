@@ -588,3 +588,14 @@ otherwise it counts `unknown` or `skipped`. For `a && b`: a false `a`
 decides and `b` is skipped; a true `a` decides only with a true `b`; an
 unknown `a` with a false `b` leaves `b` deciding. The reference
 operation belongs to `valsem`.
+
+## FSM coverage (P12 M5)
+
+Classify each sample of a recognized register as `unknown` when a bit is
+x or z, as the state with its value, or as `other`. The first sample,
+and each sample whose value differs from the previous sample in any bit,
+adds one to the row of its class. When that sample and the previous one
+are both states, add one to the row of their arc, or to `arc@other` when
+they form no arc. Equal samples count nothing, so a register that keeps
+its value counts no arc. Use the stored value after state conversion in
+the selected state mode. The reference operation belongs to `valsem`.

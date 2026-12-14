@@ -518,6 +518,23 @@ saturation and mutants that exchange decided and masked arms, report
 skipped as false, run a skipped side effect or count tier checking
 twice.
 
+### P12 M5 FSM matrix
+
+Generate the coding styles that ASSERTION_COVERAGE_SPEC "FSM points"
+recognizes, one shape for each reason it refuses, and variables that are
+not candidates. Cover widths 1, 2, 32 and 65, two- and four-state types,
+states named by enumerations and parameters, values that are not states,
+x and z, two edges in one time slot, the first sample, interrupted
+slots, saturation, containers, instances and scope selection. Derive
+expected counts from the end-of-slot sequences the generator drives and
+cross-check its model with `valsem`. Compare source and saved SIR, every
+tier of "P12 M2 tier comparisons" under each fixed schedule, a register
+beside a fused region and `--sim-threads=2`, in both state modes, and
+compare the two schedules. Include merging and mutants that count a
+self-arc, drop the first sample, bridge an unknown sample, misroute a
+named arc to `arc@other`, recognize a refused shape or count tier
+checking twice.
+
 ### P12 K1 source names
 
 Generate runs over relative and absolute arguments, `-f`, `-I` and

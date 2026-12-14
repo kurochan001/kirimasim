@@ -1258,7 +1258,8 @@ Update the format inventory with the implementation.
 
 ### Expression instrumentation in format 1 (P12 M4)
 
-When `expression` is selected, append it last in `codeKinds`. Append the
+When `expression` is selected, append it after any `line`, `branch` and
+`toggle` in `codeKinds`. Append the
 optional Design list `codeExpressions` after `codeToggles`; omit it when
 empty. Each record gives the expression's shape in postfix over its
 terms, one flag set per term (constant, four-state, may be skipped) and
@@ -1271,3 +1272,18 @@ has no result, consumes no time and yields no event. Verify shapes,
 flags, row ranges, arm texts, operand count and types. Keep probes as
 observable effects. Preserve all prior canonical bytes without
 expressions.
+
+### FSM bindings in format 1 (P12 M5)
+
+When `fsm` is selected, append it last in `codeKinds`. Append the
+optional Design list `codeFsms` after `codeExpressions`; omit it when
+empty. Each `codeFsm` contains `slot` (SlotId), `first` (uint32 index
+into `codePoints`), `states` (strictly increasing known constants of the
+slot's width), `arcs` (strictly increasing pairs of distinct state
+indices) and the flags `other` and `unknown`, in that order. Its rows
+follow `first` in the order of ASSERTION_COVERAGE_SPEC "FSM points".
+Verify selection, integral storage without unpacked dimensions,
+instance, a location common to the rows, arm texts, reasons, bounds and
+flags against the type, and that the ranges cover all and only the
+measured `fsm` rows. Reject overflow and any `code.hit` targeting an
+`fsm` row. Preserve all prior canonical bytes without FSM bindings.

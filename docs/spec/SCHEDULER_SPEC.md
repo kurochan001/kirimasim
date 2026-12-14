@@ -931,7 +931,7 @@ P6 M5 (approved 2026-12-06, [proposal](../notes/p6-charge-storage-proposal.md) s
 
 P6 embedding M1 (approved 2026-12-06, [proposal](../notes/p6-embedding-m1-proposal.md) proposal 2): **an embedded model's time slot** (LIB_EXPORT_SPEC 4). In a model embedded in another simulator, the regions of a time slot run as in section 3, but the slot stays open across the calls of the host at that time: its Preponed and Pre-Active regions run once, at the first call; each call drives its inputs and runs the loop of the regions through Pre-Postponed until nothing is left; its Postponed region runs once, when the host's time passes the slot or the model ends. The kernel runs a time slot in three parts, open, settle and close, which a direct run calls in a row. For the embedded model only, it calls a hook the first time a settle moves the NBA region into Active, and formats `%m` and the scope of messages with the root name given at creation in place of the top's name.
 
-## Sampling for toggle coverage (P12 M3)
+## Sampling for toggle and FSM coverage (P12 M3, M5)
 
 Take one sample at the end of each completed time slot after Postponed,
 before advancing time. A slot interrupted before this point supplies no
@@ -940,3 +940,6 @@ on early termination. Ignore intermediate changes within a slot. Dump
 controls and waveform glitch mode have no effect on sampling. The
 Context owns previous values and counts. Sampling creates no simulated
 event, wakeup or additional evaluation.
+
+FSM bindings are sampled at the same point under the same rules,
+whether or not toggles are selected.

@@ -213,3 +213,13 @@ evaluations, generated calls, VM entries, fused members and fallbacks.
 Track the ratio of medians with and without expressions for each CPU and
 state mode, together with the generated calls with and without. No new
 performance gate is set; a human decides any budget.
+
+### P12 M5 FSM cost
+
+Before the kind is declared complete, use the P12 measurements with
+`line,branch` against `line,branch,fsm`, and with `fsm` alone against
+off, for Ibex/CoreMark and the CVA6 synthesis view in both state modes,
+at one revision. Record recognized registers, states, arcs, unmeasured
+rows by reason, completed time slots, changed samples, output bytes,
+generated calls, VM entries and fallbacks. No new performance gate is
+set; a human decides any budget.

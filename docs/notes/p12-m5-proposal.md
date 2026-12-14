@@ -69,7 +69,7 @@ The following are paraphrases. Nothing here quotes the standard. The session tha
   - The `case` statement matches the first item and falls to `default`.
   - An enumeration without a base type takes `int`.
   - A constant expression is one that elaboration can evaluate.
-- **Sampling.** [SCHEDULER_SPEC](../spec/SCHEDULER_SPEC.md#sampling-for-toggle-coverage-p12-m3) "Sampling for toggle coverage" fixes one sample at the end of each completed time slot, after Postponed. [VALUE_SEMANTICS](../spec/VALUE_SEMANTICS.md#toggle-coverage-p12-m3) "Toggle coverage" adds three rules:
+- **Sampling.** [SCHEDULER_SPEC](../spec/SCHEDULER_SPEC.md#sampling-for-toggle-and-fsm-coverage-p12-m3-m5) "Sampling for toggle coverage" fixes one sample at the end of each completed time slot, after Postponed. [VALUE_SEMANTICS](../spec/VALUE_SEMANTICS.md#toggle-coverage-p12-m3) "Toggle coverage" adds three rules:
   - the first sample sets the baseline;
   - an unknown sample is kept;
   - values are taken after state conversion in the selected mode.

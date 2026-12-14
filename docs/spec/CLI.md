@@ -384,12 +384,13 @@ The text or JSON result goes to standard output and diagnostics go to
 standard error. [INTROSPECTION_SPEC](INTROSPECTION_SPEC.md) defines
 the result. Saved databases and `-o` belong to M1b.
 
-### 2.10 Code coverage (P12 M1–M4, P10 M2a)
+### 2.10 Code coverage (P12 M1–M5, P10 M2a)
 
 `--code-coverage=<kinds>` selects one or more of `line`, `branch`,
-`toggle` and `expression` in any order, separated by commas. For example,
-`--code-coverage=line,toggle` selects statements and bit transitions.
-M4 specifies `expression`. Implementation is pending.
+`toggle`, `expression` and `fsm` in any order, separated by commas. For
+example, `--code-coverage=line,toggle` selects statements and bit
+transitions. M4 specifies `expression` and M5 specifies `fsm`.
+Implementation of both is pending.
 Reject empty, repeated or unknown
 kinds and a second list. Each `--coverage-scope=<instance>` includes that
 instance and its descendants by the hierarchy of `inspect` (2.9). Take
