@@ -8,8 +8,10 @@
   tools/gen_time_literal_matrix.py           # writes the files
   tools/gen_time_literal_matrix.py --check   # exit 1 if a file differs
 
-The rule (5.8): a time literal is a realtime value in the time unit of
-the scope it is in, rounded to that scope's time precision.
+The rule (5.8 of 1800-2023): a time literal is a realtime value scaled
+to the time unit of the scope it is in. Unlike earlier editions, 2023 does
+not round it to the scope's time precision (#164); a delay is rounded
+when it waits (SCHEDULER_SPEC.md 1).
 
 The axes: the scope's time unit and precision (1ns/1ps, 1us/1ns,
 10ns/100ps, 1ps/1fs) x where the literal is used (an assignment to a
@@ -22,7 +24,7 @@ simulation tests in tests/suite/sched/.
 import argparse
 import itertools
 import sys
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -30,7 +32,7 @@ OUT = ROOT / "tests" / "suite" / "sched"
 PREFIX = "time_literal_"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 1
+VERSION = 2
 
 SCALES = {"ns_ps": ("1ns", "1ps", -9, -12), "us_ns": ("1us", "1ns", -6, -9),
           "10ns_100ps": ("10ns", "100ps", -8, -10), "ps_fs": ("1ps", "1fs", -12, -15)}
@@ -45,9 +47,7 @@ def value_in(literal, unit_exp, precision_exp):
             number = Decimal(literal[: -len(name)])
             break
     seconds = number * (Decimal(10) ** exp)
-    steps = seconds / (Decimal(10) ** precision_exp)
-    rounded = steps.quantize(Decimal(1), rounding=ROUND_HALF_UP)
-    return rounded * (Decimal(10) ** precision_exp) / (Decimal(10) ** unit_exp)
+    return seconds / (Decimal(10) ** unit_exp)
 
 
 def source(scale, use):
