@@ -112,7 +112,9 @@ std::uint32_t stats(kirima_context* c, kirima_string_stats* out) {
 }
 std::uint32_t initialRng(std::uint64_t seed, kirima_bytes name, std::uint64_t* out) {
     if (!out || !abi::valid(name)) return KIRIMA_VALUE_INVALID;
-    *out = initialState(seed, abi::view(name));
+    // Every scope's generator starts from the seed (18.14.1); the name
+    // stays in the entry for its callers and no longer changes the state.
+    *out = initialState(seed);
     return KIRIMA_VALUE_OK;
 }
 std::uint32_t childRng(std::uint64_t* parent, std::uint64_t* child) {

@@ -3422,9 +3422,6 @@ MUTANTS = [
      "src/kernel/include/kirimasim/kernel/urandom.h",
      "return static_cast<std::uint32_t>(next() >> 32);",
      "return static_cast<std::uint32_t>(next());"),
-    ("kernel: the generator of an instance ignores its name",
-     "src/kernel/include/kirimasim/kernel/urandom.h",
-     "    return seed ^ h;", "    return seed ^ (h & 0);"),
     ("kernel: $urandom_range keeps a reversed range", "src/kernel/include/kirimasim/kernel/urandom.h",
      "    if (maxval < minval) {", "    if (maxval < minval && maxval > 1000000) {"),
     ("vm: a procedure draws from its instance's generator", "src/vm/vm.cpp",
@@ -4371,6 +4368,7 @@ MUTANTS = [
     ("coverage cross: a transition bin's values are its first items", "src/front/lower_coverage.cpp",
      "const auto& set = item.sets[steps.back().set];", "const auto& set = item.sets[steps.front().set];"),
     # randomize() (tools/gen_randomize_matrix.py, tests/unit/constraint_problem_test.cpp).
+    ('initialization RNGs start from the seed itself (18.14.1, #210)', 'src/kernel/include/kirimasim/kernel/urandom.h', 'inline std::uint64_t initialState(std::uint64_t seed) { return seed; }', 'inline std::uint64_t initialState(std::uint64_t seed) { return seed ^ 1U; }'),
     ('soft priority: a later foreach iteration ranks higher (18.5.13.1, #213)', 'src/vm/vm.cpp', 'places.back() = {order, depth, item.priority, iteration};', 'places.back() = {order, depth, item.priority, UINT64_MAX - iteration};'),
     ('soft priority: a container ranks above all it holds (18.5.13.1, #213)', 'src/vm/vm.cpp', 'place[descending[k]] = descending.size() - k;', 'place[descending[k]] = k + 1;'),
     ("soft priority: a later handle's object ranks higher (18.5.13.1, #213)", 'src/vm/vm.cpp', 'stack.insert(stack.end(), held[at].begin(), held[at].end());', 'stack.insert(stack.end(), held[at].rbegin(), held[at].rend());'),

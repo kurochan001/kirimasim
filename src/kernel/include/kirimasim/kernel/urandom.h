@@ -16,7 +16,6 @@
 
 #include <cstdint>
 #include <optional>
-#include <string_view>
 
 namespace kirimasim::kernel {
 
@@ -38,17 +37,9 @@ struct Rng {
     Rng child() { return Rng{next()}; }
 };
 
-/// The state an initialization generator starts from: the default seed
-/// XOR the 64-bit FNV-1a hash of the hierarchical name (SYSTEM_TASKS.md
-/// 13.2).
-inline std::uint64_t initialState(std::uint64_t seed, std::string_view name) {
-    std::uint64_t h = 0xcbf29ce484222325ULL;
-    for (const char c : name) {
-        h ^= static_cast<unsigned char>(c);
-        h *= 0x100000001b3ULL;
-    }
-    return seed ^ h;
-}
+/// The state an initialization generator starts from: the default seed,
+/// the same for every instance and package (18.14.1; SYSTEM_TASKS.md 13.2).
+inline std::uint64_t initialState(std::uint64_t seed) { return seed; }
 
 /// An explicit seed restarts the generator before its one draw.
 inline std::uint32_t urandom(Rng& g, std::optional<std::uint32_t> seed = std::nullopt) {

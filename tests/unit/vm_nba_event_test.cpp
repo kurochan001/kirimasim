@@ -392,7 +392,7 @@ TEST(VmNbaEvent, CallbacksContinueTheOriginRngWithoutSeedingOrDrawingFromTheTrig
                 for (std::uint64_t seed : std::array<std::uint64_t, 3>{0, 19, UINT64_MAX}) {
                     SCOPED_TRACE(::testing::Message() << program << ended << nested << seed);
                     Model m(program);
-                    k::Rng initialization{k::initialState(seed, "top")};
+                    k::Rng initialization{k::initialState(seed)};
                     auto origin = initialization.child(), emitter = initialization.child();
                     const auto first = origin.draw(), second = origin.draw();
                     const auto third = origin.draw(), fourth = origin.draw(), fifth = origin.draw();
@@ -687,7 +687,7 @@ TEST(VmNbaEvent, InvalidActualReferencesProduceDesignErrorsBeforePublishing) {
 TEST(VmNbaEvent, DuplicateItemsEvaluateBothGuardsInOrderAndCountOneNotification) {
     for (bool program : {false, true}) {
         Model m(program);
-        k::Rng initialization{k::initialState(0, "top")};
+        k::Rng initialization{k::initialState(0)};
         auto rng = initialization.child();
         const auto first = rng.draw(), second = rng.draw(), third = rng.draw(), fourth = rng.draw();
         const auto fifth = rng.draw();
@@ -768,7 +768,7 @@ TEST(VmNbaEvent, EmptyAndInvalidDestinationsStillEvaluateTheControl) {
             m.wait(1, 1, 2, 2);
             m.emit(1, 2, Op::Ret);
             ASSERT_TRUE(m.valid());
-            k::Rng initialization{k::initialState(0, "top")};
+            k::Rng initialization{k::initialState(0)};
             auto rng = initialization.child();
             static_cast<void>(rng.draw());
             static_cast<void>(rng.draw());

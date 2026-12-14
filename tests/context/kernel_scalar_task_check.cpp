@@ -18,7 +18,10 @@ bool checkNativeScalarTasks(const kirima_kernel_api& kernel) {
         kernel.query_service(KIRIMA_SERVICE_SCALAR_TASK, 1));
     if (!s) return false;
     std::uint64_t state = 0, child = 0;
-    k::Rng g{k::initialState(12, "top.i")};
+    k::Rng g{k::initialState(12)};
+    // Every scope's generator starts from the seed, whatever its name.
+    std::uint64_t other = 1;
+    if (s->initial_rng(12, {"top.j", 5}, &other) || other != 12) return false;
     if (s->initial_rng(12, {"top.i", 5}, &state) || state != g.state ||
         s->child_rng(&state, &child) || child != g.child().state || state != g.state)
         return false;

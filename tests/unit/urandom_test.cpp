@@ -27,6 +27,13 @@ TEST(Urandom, SplitMix64) {
     EXPECT_EQ(p.child().state, 0xe220a8397b1dcdafULL);
 }
 
+// Every initialization generator starts from the default seed (18.14.1).
+TEST(Urandom, InitialStateIsTheSeed) {
+    EXPECT_EQ(initialState(0), 0U);
+    EXPECT_EQ(initialState(5), 5U);
+    EXPECT_EQ(initialState(UINT64_MAX), UINT64_MAX);
+}
+
 TEST(Urandom, RangeStaysInsideAndSwaps) {
     Rng g{7};
     for (int i = 0; i < 1000; ++i) {

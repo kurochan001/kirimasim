@@ -999,11 +999,10 @@ public:
         // after which no other process runs but final does (16.2).
         std::uint64_t initSteps = 0;
         // The generators of $urandom (SYSTEM_TASKS.md 13.2): one for each
-        // instance and package, from the seed and its name; the procedures
-        // take theirs from it in order, before any static initializer.
-        initRngs_.clear();
-        for (const sir::Instance& i : d_.instances)
-            initRngs_.push_back({kernel::initialState(options_.seed, i.scopeName)});
+        // instance and package, every one from the seed (18.14.1); the
+        // procedures take theirs from it in order, before any static
+        // initializer.
+        initRngs_.assign(d_.instances.size(), {kernel::initialState(options_.seed)});
         std::vector<sir::ProcessPolicy> policy;
         policy.reserve(d_.processes.size());
         for (const auto& process : d_.processes)
