@@ -385,7 +385,7 @@ kirimasim inspect [入力オプション] <ファイル>...
 
 ## 4. kirimasim 自身のメッセージ
 
-- 形は `kirimasim: <種類>: <内容>`。種類は `error`、`warning`、`note`、`info` のどれかで、kirimasim 自身の不具合には `internal error` を使う（コード 3。RUNTIME_ABI.md の 9.3 節）。ソースの位置があるものは、slang の診断と同じ `<ファイル>:<行>:<列>: <種類>: <内容>` の形にする。
+- 形は `kirimasim: <種類>: <内容>`。種類は `error`、`warning`、`note`、`info` のどれかで、kirimasim 自身の不具合には `internal error` を使う（コード 3。RUNTIME_ABI.md の 9.3 節）。ソースの位置があるものは、slang の診断と同じ `<ファイル>:<行>:<列>: <種類>: <内容>` の形にする。**マクロの展開の中の位置（2026-12-14 承認）：** kirimasim の front のメッセージは、slang が自分の診断に使うのと同じ位置を示す。すべてのマクロの展開の外に出た位置で、マクロの本体の文ならファイルの中のマクロ呼び出し、引数の文ならその引数が書かれた位置とする。結果ファイル（2.8）の `first_error` も同じ位置を記録する。実行時のメッセージは SIR の位置を示し、それは SIR_SPEC 1 に従う。
 - **版の行：** 実行の冒頭に、版、コミット、オプション、シードを 1 行で標準エラーに書く（あとから同じ条件で再現するため）。例：`kirimasim: info: kirimasim 0.1.0 (commit 0123456789ab) seed=0 args: --top=tb a.sv`。`args:` の前に `seed=<n>` を置き、`--seed` が無ければ 0 とする（2026-10-18 に直した、承認済み。オプションがまだ無いのに、例にシードが入っていた。シードは 2026-10-21 に `--seed` とともに足した、承認済み）。標準出力には書かないので、テストスイートで取り除く必要は無い。
 - **規格どおりでない初期値（2026-10-19 に承認）：** `--init-values` が `x` でないときは、版の行の次にもう 1 行書く：`kirimasim: note: --init-values=<値>: 4-state variables with no initial value start as <値>, not x (VALUE_SEMANTICS.md 1.4)`。目立つように、版の行に含めず別の行にする。版の行と同じく標準エラーに書き、テストスイートは比べない。
 - **終了の理由の行：** 終わるときに、理由と時刻を 1 行で標準エラーに書く。例：`kirimasim: info: finish at 120 ns`。`$finish(0)` と `$stop(0)` のときは書かない（SCHEDULER_SPEC.md の 16.2 節）。
