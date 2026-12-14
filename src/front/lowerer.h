@@ -2073,6 +2073,9 @@ private:
     /// The indices in `e` that are not constants, of selects of clocking
     /// inputs and inouts.
     std::vector<const ast::Expression*> clockvarIndices(const ast::Expression& e);
+    /// Evaluates the operand of a replication by zero for its side effects
+    /// (11.4.12.1).
+    void zeroReplicationEffects(const ast::Expression& e);
     /// The sampled input row of each bound read, and which sample to read:
     /// 0 the current one, n the one n clock events before (16.9.3).
     struct SampleReads {

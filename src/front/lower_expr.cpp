@@ -962,6 +962,23 @@ void Lowerer::narrowRead(const ast::Expression& e, const ast::Expression& base,
     read.width = static_cast<std::uint32_t>(hi - lo + 1);
 }
 
+void Lowerer::zeroReplicationEffects(const ast::Expression& e) {
+    if (e.kind != ast::ExpressionKind::Replication) return;
+    const ast::Expression& operand = e.as<ast::ReplicationExpression>().concat();
+    if (!sideEffects(operand)) return;
+    // The operand is a concatenation; its operands of no bits are
+    // replications by zero in turn.
+    if (operand.kind == ast::ExpressionKind::Concatenation) {
+        for (const ast::Expression* op : operand.as<ast::ConcatenationExpression>().operands())
+            if (op->type->isVoid())
+                zeroReplicationEffects(*op);
+            else
+                (void)lowerExpr(*op);
+        return;
+    }
+    (void)lowerExpr(operand);
+}
+
 Val Lowerer::lowerExpr(const ast::Expression& e) {
     const slang::SourceLocation sl = e.sourceRange.start();
     checkStack(sl);
@@ -1317,7 +1334,12 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
             std::uint32_t width = 0;
             bool four = false;
             for (const ast::Expression* op : e.as<ast::ConcatenationExpression>().operands()) {
-                if (op->type->isVoid()) continue;  // a zero-width replication
+                if (op->type->isVoid()) {
+                    // A replication by zero adds no bits, but its operand is
+                    // evaluated once all the same (11.4.12.1).
+                    zeroReplicationEffects(*op);
+                    continue;
+                }
                 const Val v = lowerExpr(*op);
                 ops.push_back(v.op);
                 width += v.type.width;

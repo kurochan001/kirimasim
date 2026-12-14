@@ -742,6 +742,10 @@ add_test(NAME tools/gen_highz_driver_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_highz_driver_matrix.py --check)
 set_tests_properties(tools/gen_highz_driver_matrix PROPERTIES LABELS Tools)
 
+add_test(NAME tools/gen_zero_replication_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_zero_replication_matrix.py --check)
+set_tests_properties(tools/gen_zero_replication_matrix PROPERTIES LABELS Tools)
+
 add_test(NAME tools/gen_task_write_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_task_write_matrix.py --check)
 set_tests_properties(tools/gen_task_write_matrix PROPERTIES LABELS Tools)
