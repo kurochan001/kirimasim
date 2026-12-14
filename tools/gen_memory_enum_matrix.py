@@ -23,8 +23,11 @@ The axes: the way of reading (the cells below: the radix, the base type,
 zeros and an x above the width, the address arguments, an address in the
 file, two dimensions) and the container of the calls (an initial
 procedure, a task, a function, a fork branch, a task in a generate
-block); two tests end the run, with a number that is no value and with a
-z in a 4-state type.
+block); seven tests end the run, with a number that is no value, with a
+z in a 4-state type, and with a number whose low digits are a value but
+which has a digit that is not 0 above the width: in hexadecimal and in
+binary, in a 2-state and a 4-state base type of 2 bits and in an int,
+and with an x above the width of a 4-state type.
 
 The expected outputs follow from the rules above, without reading
 kirimasim's code. For reference, checked 2026-10-21: Icarus 14.0 devel,
@@ -124,6 +127,16 @@ ERRORS = [
      "$readmemh", "5\\n7\\n1", "7", ["B", "C", "C"]),
     ("memory_enum_z", "a z in a 4-state type, which no item has", "l_t m [0:2];", "L2",
      "$readmemb", "0\\n1z\\n10", "1z", ["L0", "L2", "L2"]),
+    ("memory_enum_wide_hex", "a hexadecimal digit above the width", "l_t m [0:2];", "L0",
+     "$readmemh", "2\\n6\\n0", "6", ["L2", "L0", "L0"]),
+    ("memory_enum_wide_binary", "a binary digit above the width", "l_t m [0:2];", "L0",
+     "$readmemb", "10\\n110\\n0", "110", ["L2", "L0", "L0"]),
+    ("memory_enum_wide_two_state", "a digit above the width of a 2-state type",
+     "k_t m [0:2];", "K0", "$readmemb", "1\\n101\\n0", "101", ["K1", "K0", "K0"]),
+    ("memory_enum_wide_int", "a digit above the 32 bits of an int", "e_t m [0:2];", "A",
+     "$readmemh", "5\\n100000009\\n1", "100000009", ["B", "A", "A"]),
+    ("memory_enum_wide_x", "an x above the width of a 4-state type", "l_t m [0:2];", "L0",
+     "$readmemb", "10\\nx10\\n0", "x10", ["L2", "L0", "L0"]),
 ]
 
 

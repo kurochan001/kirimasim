@@ -1,0 +1,1 @@
+memory_enum_wide_two_state.sv:30: error: $readmemb: "c.mem" line 2: 101 is no value of the enumerated type [top @ 1ns]

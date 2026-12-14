@@ -62,6 +62,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Time literals (1800-2023 5.8): a time literal read as a value is scaled to the time unit of its scope and no longer rounded to the precision, so `555ps` in a scope of 10ns is 0.0555; a delay still rounds (#164).
 - A write in a branch that a constant condition skips, to an element chosen with a genvar, no longer stops the run with an internal error of the SIR verifier (#144).
 - An address in the file of `$readmemb` or `$readmemh` outside the range of the arguments is now reported as an error, as `$error` is, not as a warning; loading still stops there, the words before it stay and the run goes on (#146).
+- A word of `$readmemb` or `$readmemh` for a memory of an enumerated type with a digit above the width of the base type that is not 0 is now out of range, an error that stops reading, and no longer takes the value of its low digits (#162).
 
 ## [0.6.1] - 2026-12-07
 

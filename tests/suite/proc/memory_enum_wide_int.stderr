@@ -1,0 +1,1 @@
+memory_enum_wide_int.sv:30: error: $readmemh: "c.mem" line 2: 100000009 is no value of the enumerated type [top @ 1ns]

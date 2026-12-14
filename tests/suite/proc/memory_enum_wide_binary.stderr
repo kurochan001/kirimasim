@@ -1,0 +1,1 @@
+memory_enum_wide_binary.sv:30: error: $readmemb: "c.mem" line 2: 110 is no value of the enumerated type [top @ 1ns]

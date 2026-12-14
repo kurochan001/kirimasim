@@ -242,13 +242,26 @@ MemLoad loadMemory(std::string_view text, bool hex, const std::vector<MemDim>& d
                 for (W4& ch : w.value)
                     ch = {ch.a & ~ch.b, 0};
             // A memory of an enumerated type takes the values of its items
-            // only (21.4.2, SYSTEM_TASKS.md 7.1).
+            // only (21.4.2, SYSTEM_TASKS.md 7.1): the whole number, so a
+            // digit above the width that is not 0, x and z being 0 in a
+            // 2-state memory, makes it no value of the type.
+            const auto wider = [&] {
+                std::uint32_t at = 0;
+                for (std::size_t j = k; j-- > i;) {
+                    if (text[j] == '_') continue;
+                    (void)digitBits(text[j], hex, d);
+                    const std::uint64_t set = twoState ? d.a & ~d.b : d.a | d.b;
+                    for (std::uint32_t b = 0; b < bits; ++b, ++at)
+                        if (at >= width && ((set >> b) & 1U) != 0) return true;
+                }
+                return false;
+            };
             const auto same = [&](const std::vector<W4>& v) {
                 for (std::uint32_t n = 0; n < chunks; ++n)
                     if (v[n].a != w.value[n].a || v[n].b != w.value[n].b) return false;
                 return true;
             };
-            if (!items.empty() && std::none_of(items.begin(), items.end(), same))
+            if (!items.empty() && (wider() || std::none_of(items.begin(), items.end(), same)))
                 return stop(out.error, "line " + std::to_string(line) + ": " +
                                            std::string(text.substr(i, k - i)) +
                                            " is no value of the enumerated type");
