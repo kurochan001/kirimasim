@@ -517,3 +517,18 @@ region and `--sim-threads=2`, in both state modes. Include merging,
 saturation and mutants that exchange decided and masked arms, report
 skipped as false, run a skipped side effect or count tier checking
 twice.
+
+### P12 K1 source names
+
+Generate runs over relative and absolute arguments, `-f`, `-I` and
+includes found next to the including file, macro expansions, `` `line ``
+directives and symbolic links. Run them from the root, from a
+subdirectory and from a directory outside the sources, with no root, the
+sources' root, an ancestor and an unrelated directory. Check every row
+kind against the table, and that no name is absolute or has a `.` or
+`..` component. Check that the digest and all other bytes are those of a
+run without the option, from source and saved SIR, on every tier. Check
+merges of equal tables, different tables and a file without a table, in
+both orders, and input errors of the option. Include mutants that write
+the design's name unchanged, shift the table by one, put names in the
+digest, or keep a table that differs.

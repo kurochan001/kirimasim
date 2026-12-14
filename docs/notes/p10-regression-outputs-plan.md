@@ -49,7 +49,7 @@ The reasons of SCHEDULER_SPEC 16.2 are reasons for a simulation to end. A run ca
 - Writing the file never changes what the design prints, the waveforms or the exit code.
 - The fields that differ between two runs of the same input, options and seed (wall-clock and CPU time, and any later field of that kind) are kept in one object of their own, so that the rest of the file can be compared as it is (added 2026-11-29).
 - The file is written under a temporary name in the same directory and renamed when it is complete, so a reader never sees part of a file. When the process ends without a file (killed by a signal, or a fault before the write), the regression tool reports that from the process's exit status; kirimasim cannot (added 2026-11-29).
-- kirimasim adds no host name and no user name to the file. Paths appear only as they were given on the command line (added 2026-11-29).
+- kirimasim adds no host name and no user name to the file. Paths appear only as they were given on the command line (added 2026-11-29), and the source names of the coverage file relative to the coverage root (P12 K1, approved 2026-12-14).
 
 ## Approvals this plan needs
 
