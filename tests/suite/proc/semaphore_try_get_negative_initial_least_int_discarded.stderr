@@ -1,0 +1,1 @@
+semaphore_try_get_negative_initial_least_int_discarded.sv:23: error: negative semaphore key count [top @ 0ns]

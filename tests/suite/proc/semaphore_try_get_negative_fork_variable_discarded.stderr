@@ -1,0 +1,1 @@
+semaphore_try_get_negative_fork_variable_discarded.sv:25: error: negative semaphore key count [top @ 0ns]

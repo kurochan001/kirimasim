@@ -1,0 +1,1 @@
+semaphore_try_get_negative_method_minus_one_condition.sv:24: error: negative semaphore key count [top @ 0ns]

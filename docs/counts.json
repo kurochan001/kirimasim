@@ -7,14 +7,14 @@
   },
   "kinds": {
     "unit": 1720,
-    "suite": 17748,
-    "tools": 332,
+    "suite": 17793,
+    "tools": 333,
     "dump_sir": 30,
     "context": 27,
     "cli": 142
   },
-  "suite_tests": 17748,
-  "generators": 329,
+  "suite_tests": 17793,
+  "generators": 330,
   "svtests": {
     "total": 344,
     "icarus_build": "14.0 devel, 04cc493",

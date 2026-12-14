@@ -1245,6 +1245,11 @@ add_test(NAME tools/gen_assoc_foreach_change_matrix
             ${PROJECT_SOURCE_DIR}/tools/gen_assoc_foreach_change_matrix.py --check)
 set_tests_properties(tools/gen_assoc_foreach_change_matrix PROPERTIES LABELS Tools)
 
+add_test(NAME tools/gen_semaphore_try_get_error_matrix
+    COMMAND Python3::Interpreter
+            ${PROJECT_SOURCE_DIR}/tools/gen_semaphore_try_get_error_matrix.py --check)
+set_tests_properties(tools/gen_semaphore_try_get_error_matrix PROPERTIES LABELS Tools)
+
 add_test(NAME tools/gen_clocking_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_clocking_matrix.py --check)
 set_tests_properties(tools/gen_clocking_matrix PROPERTIES LABELS Tools)

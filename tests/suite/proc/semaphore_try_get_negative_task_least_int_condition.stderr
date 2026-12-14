@@ -1,0 +1,1 @@
+semaphore_try_get_negative_task_least_int_condition.sv:23: error: negative semaphore key count [top @ 0ns]

@@ -2846,6 +2846,14 @@ private:
     void designError(const Frame& f, const sir::Instr& in, const std::string& what) {
         designErrorIn(d_.process(f.process), in, what);
     }
+    /// A run-time error of the design whose result the standard gives
+    /// (SCHEDULER_SPEC.md 16.2): the same line, reported as `$error` is,
+    /// and the run goes on with that result.
+    void designErrorWithResult(const Frame& f, const sir::Instr& in, const std::string& what) {
+        context_.report(
+            KIRIMA_REPORT_ERROR, 0,
+            reportSite(in.loc, d_.instance(instanceOf(d_.process(f.process))).scopeName), what);
+    }
     /// The same, given the process that runs.
     void designErrorIn(const sir::Process& p, const sir::Instr& in, const std::string& what) {
         context_.report(KIRIMA_REPORT_RUNTIME, 0,
@@ -6722,9 +6730,15 @@ private:
                         if (state == nullptr) return Exit::Error;
                         const auto count = static_cast<std::int32_t>(
                             ops.size() > 1 ? static_cast<std::uint32_t>(value(ops[1]).a) : 0);
-                        if ((in.op == Op::SemaphorePut || in.op == Op::SemaphoreTryget) &&
-                            count < 0) {
-                            if (in.op == Op::SemaphoreTryget) temp(in.result) = {};
+                        // A negative count is an error (15.3.2); try_get()
+                        // has a result for it, 0, and goes on (15.3.4,
+                        // SCHEDULER_SPEC.md 16.2).
+                        if (in.op == Op::SemaphoreTryget && count < 0) {
+                            temp(in.result) = {};
+                            designErrorWithResult(f, in, "negative semaphore key count");
+                            break;
+                        }
+                        if (in.op == Op::SemaphorePut && count < 0) {
                             designError(f, in, "negative semaphore key count");
                             return Exit::Error;
                         }
