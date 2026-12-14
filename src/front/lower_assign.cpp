@@ -363,7 +363,7 @@ Val Lowerer::lowerAssignment(const ast::AssignmentExpression& a) {
                 values[k] = coerce(values[k], storageType(leafAt(*st, k)), sl);
         } else if (r->kind == ast::ExpressionKind::NewArray) {
             const auto& made = r->as<ast::NewArrayExpression>();
-            const auto size = coerce(lowerExpr(made.sizeExpr()), sir::s4(64), sl);
+            const auto size = newArraySize(made, sl);
             const std::optional<Storage> from =
                 made.initExpr() != nullptr ? std::optional<Storage>(sourceOf(*made.initExpr()))
                                            : std::nullopt;

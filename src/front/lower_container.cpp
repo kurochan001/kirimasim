@@ -103,6 +103,13 @@ Type Lowerer::associativeRow(const ast::Type& index, Type element, slang::Source
     return sir::assocType(id);
 }
 
+Val Lowerer::newArraySize(const ast::NewArrayExpression& e, slang::SourceLocation sl) {
+    // The size is a longint (7.5.1), so its x and z bits become 0 (6.11.1)
+    // before container.new takes it as four-state (SIR_SPEC.md).
+    const Val size = coerce(lowerExpr(e.sizeExpr()), sir::s2(64), sl);
+    return coerce(size, sir::s4(64), sl);
+}
+
 std::vector<Operand> Lowerer::associativeKey(const ast::Expression& key, slang::SourceLocation sl) {
     if (!unpackedStruct(*key.type)) return {lowerExpr(key).op};
     std::vector<Val> values;
@@ -582,7 +589,7 @@ Val Lowerer::lowerContainerValue(const ast::Expression& e) {
     const auto element = design_.types[type.detail.index()].value;
     if (e.kind == ast::ExpressionKind::NewArray) {
         const auto& array = e.as<ast::NewArrayExpression>();
-        const auto size = coerce(lowerExpr(array.sizeExpr()), sir::s4(64), sl);
+        const auto size = newArraySize(array, sl);
         const auto init =
             array.initExpr() ? snapshotValue(lowerExpr(*array.initExpr()), sl) : constant(type, 0);
         return emit(Op::ContainerNew, type, {size.op, init.op}, sl);

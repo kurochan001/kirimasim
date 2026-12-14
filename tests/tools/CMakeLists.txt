@@ -746,6 +746,10 @@ add_test(NAME tools/gen_zero_replication_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_zero_replication_matrix.py --check)
 set_tests_properties(tools/gen_zero_replication_matrix PROPERTIES LABELS Tools)
 
+add_test(NAME tools/gen_new_array_size_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_new_array_size_matrix.py --check)
+set_tests_properties(tools/gen_new_array_size_matrix PROPERTIES LABELS Tools)
+
 add_test(NAME tools/gen_task_write_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_task_write_matrix.py --check)
 set_tests_properties(tools/gen_task_write_matrix PROPERTIES LABELS Tools)
