@@ -1,0 +1,16 @@
+assoc_xz_key_int_initial.sv:26:9: warning: associative array index contains X or Z
+assoc_xz_key_int_initial.sv:29:5: warning: associative array index contains X or Z
+assoc_xz_key_int_initial.sv:32:31: warning: associative array index contains X or Z
+assoc_xz_key_int_initial.sv:34:5: warning: associative array index contains X or Z
+assoc_xz_key_int_initial.sv:37:9: warning: associative array index contains X or Z
+assoc_xz_key_int_initial.sv:40:5: warning: associative array index contains X or Z
+assoc_xz_key_int_initial.sv:43:31: warning: associative array index contains X or Z
+assoc_xz_key_int_initial.sv:45:5: warning: associative array index contains X or Z
+assoc_xz_key_int_initial.sv:48:9: warning: associative array index contains X or Z
+assoc_xz_key_int_initial.sv:51:5: warning: associative array index contains X or Z
+assoc_xz_key_int_initial.sv:54:41: warning: associative array index contains X or Z
+assoc_xz_key_int_initial.sv:56:5: warning: associative array index contains X or Z
+assoc_xz_key_int_initial.sv:59:9: warning: associative array index contains X or Z
+assoc_xz_key_int_initial.sv:62:5: warning: associative array index contains X or Z
+assoc_xz_key_int_initial.sv:65:39: warning: associative array index contains X or Z
+assoc_xz_key_int_initial.sv:67:5: warning: associative array index contains X or Z

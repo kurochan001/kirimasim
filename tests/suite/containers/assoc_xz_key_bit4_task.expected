@@ -1,0 +1,20 @@
+x read: xx
+x write: 2 23 11
+x exists: 0
+x delete: 2
+z read: xx
+z write: 2 23 11
+z exists: 0
+z delete: 2
+x_cast_away read: xx
+x_cast_away write: 2 23 11
+x_cast_away exists: 0
+x_cast_away delete: 2
+x_literal read: xx
+x_literal write: 2 23 11
+x_literal exists: 0
+x_literal delete: 2
+known read: 11
+known write: 2 23 45
+known exists: 1
+known delete: 1

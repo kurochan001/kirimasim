@@ -111,7 +111,10 @@ Val Lowerer::newArraySize(const ast::NewArrayExpression& e, slang::SourceLocatio
 }
 
 std::vector<Operand> Lowerer::associativeKey(const ast::Expression& key, slang::SourceLocation sl) {
-    if (!unpackedStruct(*key.type)) return {lowerExpr(key).op};
+    if (!unpackedStruct(*key.type)) {
+        const Type part = typeOf(*key.type, sl);
+        return {(sir::isIntegral(part) ? integralKey(key, part, sl) : lowerExpr(key)).op};
+    }
     std::vector<Val> values;
     aggregateValues(key, *key.type, values, sl);
     std::vector<Operand> operands;
@@ -119,6 +122,33 @@ std::vector<Operand> Lowerer::associativeKey(const ast::Expression& key, slang::
     for (const auto& value : values)
         operands.push_back(value.op);
     return operands;
+}
+
+// A 4-state index expression with X or Z is invalid, before its cast to
+// the index type (7.8.4): the key of type `part` keeps the X and Z bits of
+// the expression that an implicit conversion would clear. A 2-state key
+// part takes it as the 4-state type of its width and sign (SIR_SPEC.md
+// 5.8), and a key whose conversion casts bits away is all x when the
+// expression has X or Z.
+Val Lowerer::integralKey(const ast::Expression& key, Type part, slang::SourceLocation sl) {
+    const ast::Expression* from = &key;
+    if (key.kind == ast::ExpressionKind::Conversion &&
+        key.as<ast::ConversionExpression>().isImplicit())
+        from = &key.as<ast::ConversionExpression>().operand();
+    if (!from->type->isIntegral() || !from->type->isFourState() || !sir::isIntegral(part) ||
+        part.detail != sir::kNone)
+        return coerce(lowerExpr(key), part, sl);
+    const Val v = lowerExpr(*from);
+    Val k = coerce(v, integral(true, sir::isSigned(part), part.width), sl);
+    if (v.type.width > part.width) {
+        // 0, or x when the expression has an X or Z bit: added, it makes
+        // every bit of the key x (11.4.3).
+        const Type bit = integral(true, false, 1);
+        const Val parity = emit(Op::Rxor, bit, {v.op}, sl);
+        const Val unknown = emit(Op::Xor, bit, {parity.op, parity.op}, sl);
+        k = emit(Op::Add, k.type, {k.op, coerce(unknown, k.type, sl).op}, sl);
+    }
+    return k;
 }
 
 Type Lowerer::containerType(const ast::Type& type, slang::SourceLocation sl) {
@@ -749,7 +779,7 @@ Val Lowerer::lowerAssociativeMethod(const ast::CallExpression& call, const ast::
             for (const auto& part : associativeKey(key, sl))
                 operands.push_back(part);
         } else
-            operands.push_back(coerce(lowerExpr(key), parts[0], sl).op);
+            operands.push_back(integralKey(key, parts[0], sl).op);
         return emit(Op::AssocFind, sir::s2(64), std::move(operands), sl);
     };
     if ((name == "num" || name == "size") && args.size() == 1)

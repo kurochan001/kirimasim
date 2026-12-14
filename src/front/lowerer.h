@@ -442,6 +442,10 @@ public:
                                              slang::SourceLocation sl);
     sir::Type associativeType(const ast::Type& type, slang::SourceLocation sl);
     std::vector<sir::Operand> associativeKey(const ast::Expression& key, slang::SourceLocation sl);
+    /// The key of an integral index expression for a key part of type
+    /// `part`, with the X and Z bits that an implicit conversion to the
+    /// index type would clear (7.8.4).
+    Val integralKey(const ast::Expression& key, sir::Type part, slang::SourceLocation sl);
     sir::Type interfaceType(const ast::Type& type, slang::SourceLocation sl);
     void bindInterfaceInstances();
     sir::Type containerType(const ast::Type& t, slang::SourceLocation sl);

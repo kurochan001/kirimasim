@@ -1,0 +1,16 @@
+assoc_xz_key_logic8_method.sv:27:11: warning: associative array index contains X or Z
+assoc_xz_key_logic8_method.sv:30:7: warning: associative array index contains X or Z
+assoc_xz_key_logic8_method.sv:33:33: warning: associative array index contains X or Z
+assoc_xz_key_logic8_method.sv:35:7: warning: associative array index contains X or Z
+assoc_xz_key_logic8_method.sv:38:11: warning: associative array index contains X or Z
+assoc_xz_key_logic8_method.sv:41:7: warning: associative array index contains X or Z
+assoc_xz_key_logic8_method.sv:44:33: warning: associative array index contains X or Z
+assoc_xz_key_logic8_method.sv:46:7: warning: associative array index contains X or Z
+assoc_xz_key_logic8_method.sv:49:11: warning: associative array index contains X or Z
+assoc_xz_key_logic8_method.sv:52:7: warning: associative array index contains X or Z
+assoc_xz_key_logic8_method.sv:55:43: warning: associative array index contains X or Z
+assoc_xz_key_logic8_method.sv:57:7: warning: associative array index contains X or Z
+assoc_xz_key_logic8_method.sv:60:11: warning: associative array index contains X or Z
+assoc_xz_key_logic8_method.sv:63:7: warning: associative array index contains X or Z
+assoc_xz_key_logic8_method.sv:66:41: warning: associative array index contains X or Z
+assoc_xz_key_logic8_method.sv:68:7: warning: associative array index contains X or Z

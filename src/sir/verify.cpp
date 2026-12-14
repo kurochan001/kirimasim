@@ -42,6 +42,15 @@
 namespace kirimasim::sir {
 
 namespace {
+// A key operand fits a key part of its own type, and a 2-state integral key
+// part also takes a 4-state operand of its width and sign, whose X or Z
+// bits make the key invalid (SIR_SPEC.md 5.8; 7.8.4).
+bool keyFits(Type operand, Type part) {
+    if (operand == part) return true;
+    if (part.kind != TypeKind::U2 && part.kind != TypeKind::S2) return false;
+    return operand == Type(part.kind == TypeKind::S2 ? TypeKind::S4 : TypeKind::U4, part.width);
+}
+
 // The declared type of a reflected variable fits its storage (SIR_SPEC,
 // the foreign object rows; VPI_SPEC.md, "Objects and iteration").
 bool variableFits(ForeignVariableKind kind, const Type& type, bool integer) {
@@ -2792,7 +2801,7 @@ private:
                             bad("invalid associative iterator component");
                     } else if (nOps(assoc.keyParts.size() + 1)) {
                         for (std::size_t j = 0; j < assoc.keyParts.size(); ++j)
-                            if (!isValue(j + 1) || ty(j + 1) != assoc.keyParts[j])
+                            if (!isValue(j + 1) || !keyFits(ty(j + 1), assoc.keyParts[j]))
                                 bad("invalid associative key component");
                         if (rt != assoc.value) bad("invalid associative read result");
                     }
@@ -2820,7 +2829,7 @@ private:
                 const auto& assoc = d_.typeEntry(ty(0).detail);
                 if (!nOps(1 + assoc.keyParts.size())) break;
                 for (std::size_t j = 0; j < assoc.keyParts.size(); ++j)
-                    if (!isValue(1 + j) || ty(1 + j) != assoc.keyParts[j])
+                    if (!isValue(1 + j) || !keyFits(ty(1 + j), assoc.keyParts[j]))
                         bad("invalid associative key component");
                 if (rt != s2(64)) bad("incorrect associative position type");
                 break;
@@ -2864,7 +2873,7 @@ private:
                     if (in.op == Op::ContainerWrite) {
                         if (!nOps(3 + assoc.keyParts.size())) break;
                         for (std::size_t j = 0; j < assoc.keyParts.size(); ++j)
-                            if (!isValue(2 + j) || ty(2 + j) != assoc.keyParts[j])
+                            if (!isValue(2 + j) || !keyFits(ty(2 + j), assoc.keyParts[j]))
                                 bad("invalid associative key component");
                         if (!isValue(ops.size() - 1) || ty(ops.size() - 1) != assoc.value)
                             bad("invalid associative element");
@@ -2878,7 +2887,7 @@ private:
                         // The element of an entry, created when missing (SIR_SPEC.md 5.8).
                         if (!nOps(2 + assoc.keyParts.size())) break;
                         for (std::size_t j = 0; j < assoc.keyParts.size(); ++j)
-                            if (!isValue(2 + j) || ty(2 + j) != assoc.keyParts[j])
+                            if (!isValue(2 + j) || !keyFits(ty(2 + j), assoc.keyParts[j]))
                                 bad("invalid associative key component");
                         if (isClass(assoc.value))
                             bad("class element references need the pending typed "
