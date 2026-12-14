@@ -8,6 +8,7 @@
 #include "slang/text/SourceManager.h"
 
 #include <algorithm>
+#include <string_view>
 #include <type_traits>
 
 namespace kirimasim::front {
@@ -17,7 +18,7 @@ void Lowerer::prepareCodeCoverage() {
     design_.codeKinds.assign(codeKinds_.begin(), codeKinds_.end());
     design_.codeScopes = std::move(scopes.roots);
     lineCoverage_ = design_.codeKinds.front() == "line";
-    branchCoverage_ = std::ranges::find(design_.codeKinds, "branch") != design_.codeKinds.end();
+    branchCoverage_ = std::ranges::contains(design_.codeKinds, std::string_view{"branch"});
     toggleCoverage_ = design_.codeKinds.back() == "toggle";
     // A package can contain only functions, in which case it need not
     // have storage (or even an instance table row) of its own.

@@ -610,12 +610,12 @@ private:
                 error("code coverage", "missing selection");
             return;
         }
-        const bool line = std::ranges::find(d_.codeKinds, "line") != d_.codeKinds.end();
-        const bool branch = std::ranges::find(d_.codeKinds, "branch") != d_.codeKinds.end();
+        const bool line = std::ranges::contains(d_.codeKinds, std::string_view{"line"});
+        const bool branch = std::ranges::contains(d_.codeKinds, std::string_view{"branch"});
         std::vector<std::string> kinds;
         if (line) kinds.emplace_back("line");
         if (branch) kinds.emplace_back("branch");
-        const bool toggle = std::ranges::find(d_.codeKinds, "toggle") != d_.codeKinds.end();
+        const bool toggle = std::ranges::contains(d_.codeKinds, std::string_view{"toggle"});
         if (toggle) kinds.emplace_back("toggle");
         if (kinds != d_.codeKinds) error("code coverage", "invalid kinds");
         const auto scopes = selectCodeScopes(d_, d_.codeScopes);
