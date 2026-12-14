@@ -4369,6 +4369,12 @@ MUTANTS = [
      "const auto& set = item.sets[steps.back().set];", "const auto& set = item.sets[steps.front().set];"),
     # randomize() (tools/gen_randomize_matrix.py, tests/unit/constraint_problem_test.cpp).
     ('initialization RNGs start from the seed itself (18.14.1, #210)', 'src/kernel/include/kirimasim/kernel/urandom.h', 'inline std::uint64_t initialState(std::uint64_t seed) { return seed; }', 'inline std::uint64_t initialState(std::uint64_t seed) { return seed ^ 1U; }'),
+    ('solve before: orderings count within a group (18.5.9, #214)', 'src/vm/constraint_problem.cpp', 'if (read[w] && find(w) == find(v)) groups[find(v)].orders.emplace_back(v, w);', 'if (false) groups[find(v)].orders.emplace_back(v, w);'),
+    ('solve before: orderings are transitive (18.5.9, #214)', 'src/vm/constraint_problem.cpp', '                if (read[w] && find(w) == find(v)) groups[find(v)].orders.emplace_back(v, w);\n                todo.insert(todo.end(), next[w].begin(), next[w].end());\n', '                if (read[w] && find(w) == find(v)) groups[find(v)].orders.emplace_back(v, w);\n'),
+    ('solve before: a chain makes one level per variable (18.5.9, #214)', 'src/vm/constraint_problem.cpp', 'height[v] = std::max(height[v], height[w] + 1);', 'height[v] = std::max(height[v], std::uint32_t{1});'),
+    ("solve before: a level's variables are chosen together (18.5.9, #214)", 'src/vm/constraint_problem.cpp', 'if (!alone[v] && height[v] == level) set.push_back(v);', 'if (!alone[v] && height[v] == level) sets.push_back({v});'),
+    ("dist: a range's weight belongs to the range as a whole (18.5.3, #216)", 'src/vm/constraint_problem.cpp', 'weight += (whole ? w : w * size) / held;', 'weight += whole ? w / size : w;'),
+    ("dist: a range's weight is shared among its values left (18.5.3, #216)", 'src/vm/constraint_problem.cpp', 'const auto held = found == shares.end() ? 1.0 : static_cast<double>(found->second);', 'const auto held = 1.0;'),
     ('soft priority: a later foreach iteration ranks higher (18.5.13.1, #213)', 'src/vm/vm.cpp', 'places.back() = {order, depth, item.priority, iteration};', 'places.back() = {order, depth, item.priority, UINT64_MAX - iteration};'),
     ('soft priority: a container ranks above all it holds (18.5.13.1, #213)', 'src/vm/vm.cpp', 'place[descending[k]] = descending.size() - k;', 'place[descending[k]] = k + 1;'),
     ("soft priority: a later handle's object ranks higher (18.5.13.1, #213)", 'src/vm/vm.cpp', 'stack.insert(stack.end(), held[at].begin(), held[at].end());', 'stack.insert(stack.end(), held[at].rbegin(), held[at].rend());'),
@@ -4418,8 +4424,8 @@ MUTANTS = [
      "if (false && !sir::validConstraintOrdering(p.variables.size(), p.orders))"),
     ("vm: solve before is ignored",
      "src/vm/constraint_problem.cpp",
-     "    for (const auto v : *first) {",
-     "    for (const auto v : std::vector<std::uint32_t>(first->size() * 0)) {"),
+     "    for (const auto& set : *sets) {\n        const auto v = set.front();",
+     "    for (const auto& set : std::vector<std::vector<std::uint32_t>>(sets->size() * 0)) {\n        const auto v = set.front();"),
     ('Final procedures share a process (9.2.3)', 'src/vm/vm.cpp',
      'start == Start::Final ? &resumeFinal', 'start == Start::Final ? &resume'),
     # P5.5 slice 4: the results (ASSERTION_COVERAGE_SPEC, "Results of P5.5").

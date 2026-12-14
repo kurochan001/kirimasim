@@ -14,6 +14,8 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <map>
+#include <set>
 #include <string_view>
 
 namespace kirimasim::vm::detail {
@@ -325,49 +327,88 @@ std::size_t chooseWeighted(kernel::Rng& rng, const std::vector<double>& weights)
     return last;
 }
 
-/// The weight a dist row gives a value: its weight, or for :/ the weight
-/// over the range's size, summed over the items that hold the value.
-double distWeight(const ConstraintProblem& p, const ConstraintNode& n,
-                  const std::vector<std::uint64_t>& out) {
+/// For each range of each dist row (its node and the range's place), how
+/// many of its values the combinations left hold: a range's weight is
+/// shared among them alike (18.5.3).
+using DistShares = std::map<std::pair<std::uint32_t, std::size_t>, std::uint64_t>;
+
+/// The dist row an item weighs a combination by: under guards that hold,
+/// or none.
+std::optional<std::uint32_t> weighingDist(const ConstraintProblem& p, std::uint32_t node,
+                                          const std::vector<std::uint64_t>& out) {
+    for (;;) {
+        const auto& n = p.nodes[node];
+        if (n.kind != Kind::Operation) return std::nullopt;
+        if (n.op == CO::Implies) {
+            if ((out[n.operands[0]] & 1) == 0) return std::nullopt;
+            node = n.operands[1];
+            continue;
+        }
+        if (n.op == CO::Dist) return node;
+        return std::nullopt;
+    }
+}
+
+/// The variable a dist row's subject is, through extensions, which keep
+/// its values apart, or none.
+std::optional<std::uint32_t> distVariable(const ConstraintProblem& p, const ConstraintNode& n) {
+    auto at = n.operands[0];
+    for (;;) {
+        const auto& s = p.nodes[at];
+        if (s.kind == Kind::Variable) return s.variable;
+        if (s.kind != Kind::Operation || (s.op != CO::ZeroExtend && s.op != CO::SignExtend) ||
+            s.operands.empty())
+            return std::nullopt;
+        at = s.operands[0];
+    }
+}
+
+/// Whether a dist row's range holds the row's value, for each range.
+template <typename Each>
+void distRanges(const ConstraintProblem& p, const ConstraintNode& n,
+                const std::vector<std::uint64_t>& out, Each&& each) {
     const auto& subject = p.nodes[n.operands[0]];
     const auto x = out[n.operands[0]];
-    double weight = 0;
     for (std::size_t k = 1, item = 0; k + 2 < n.operands.size(); k += 3, ++item) {
         const auto lo = out[n.operands[k]];
         const auto hi = out[n.operands[k + 1]];
         if (less(x, lo, subject.width, subject.isSigned) ||
             less(hi, x, subject.width, subject.isSigned))
             continue;
+        each(item, lo, hi, x);
+    }
+}
+
+/// The weight a dist row gives a value, summed over the ranges that hold
+/// it: a range's weight (:= the weight times its full size, :/ the
+/// weight) over the number of its values the combinations left hold.
+double distWeight(const ConstraintProblem& p, std::uint32_t node,
+                  const std::vector<std::uint64_t>& out, const DistShares& shares) {
+    const auto& n = p.nodes[node];
+    const auto& subject = p.nodes[n.operands[0]];
+    double weight = 0;
+    distRanges(p, n, out, [&](std::size_t item, std::uint64_t lo, std::uint64_t hi, std::uint64_t) {
         // Row evaluation has already masked the value to the width of the
         // expression. Distribution weights are unsigned (18.5.3).
-        const auto w = static_cast<double>(out[n.operands[k + 2]]);
-        if (item < n.spread.size() && n.spread[item] == 1) {
-            const auto size = subject.isSigned
-                                  ? static_cast<double>(signedValue(hi, subject.width)) -
-                                        static_cast<double>(signedValue(lo, subject.width)) + 1
-                                  : static_cast<double>(hi - lo) + 1;
-            weight += w / size;
-        } else {
-            weight += w;
-        }
-    }
+        const auto w = static_cast<double>(out[n.operands[1 + 3 * item + 2]]);
+        const auto size = subject.isSigned
+                              ? static_cast<double>(signedValue(hi, subject.width)) -
+                                    static_cast<double>(signedValue(lo, subject.width)) + 1
+                              : static_cast<double>(hi - lo) + 1;
+        const bool whole = item < n.spread.size() && n.spread[item] == 1;
+        const auto found = shares.find({node, item});
+        const auto held = found == shares.end() ? 1.0 : static_cast<double>(found->second);
+        weight += (whole ? w : w * size) / held;
+    });
     return weight;
 }
 
 /// The weight of an item for one combination: a dist row under guards
 /// that hold gives its weight; anything else 1.
 double itemWeight(const ConstraintProblem& p, std::uint32_t node,
-                  const std::vector<std::uint64_t>& out) {
-    for (;;) {
-        const auto& n = p.nodes[node];
-        if (n.kind != Kind::Operation) return 1;
-        if (n.op == CO::Implies) {
-            if ((out[n.operands[0]] & 1) == 0) return 1;
-            node = n.operands[1];
-            continue;
-        }
-        return n.op == CO::Dist ? distWeight(p, n, out) : 1;
-    }
+                  const std::vector<std::uint64_t>& out, const DistShares& shares) {
+    const auto dist = weighingDist(p, node, out);
+    return dist ? distWeight(p, *dist, out, shares) : 1;
 }
 
 void includeValue(CycleMask& mask, std::uint64_t value) {
@@ -397,42 +438,58 @@ std::uint64_t chooseCyclic(CycleHistory& history, const CycleMask& domain,
     return value;
 }
 
-/// The variables solve before chooses first, in an order that puts each
-/// before those it must precede, declaration order otherwise.
-std::optional<std::vector<std::uint32_t>> firstVariables(const ConstraintProblem& p) {
-    std::vector<std::uint32_t> before;
+/// The sets of variables chosen in turn before the rest (18.5.9): each
+/// randc variable and each size chosen first alone, then the levels of
+/// solve before but the last, each variable as late as its orderings
+/// allow (a variable that must precede no other is in the last level,
+/// the rest), in declaration order within a level. None when the
+/// orderings are circular.
+std::optional<std::vector<std::vector<std::uint32_t>>> orderedSets(const ConstraintProblem& p) {
+    const auto count = static_cast<std::uint32_t>(p.variables.size());
+    std::vector<std::vector<std::uint32_t>> sets;
+    std::vector<bool> alone(count, false);
+    for (std::uint32_t v = 0; v < count; ++v) {
+        if (!p.variables[v].cycle && (!p.variables[v].sizeFirst || count == 1)) continue;
+        sets.push_back({v});
+        alone[v] = true;
+    }
+    // A variable's height: the longest chain of orderings from it on.
+    std::vector<std::vector<std::uint32_t>> next(count);
     for (const auto& [first, after] : p.orders)
-        if (std::find(before.begin(), before.end(), first) == before.end()) before.push_back(first);
-    std::sort(before.begin(), before.end());
-    std::vector<std::uint32_t> order;
-    std::vector<bool> placed(p.variables.size(), false);
-    for (std::uint32_t v = 0; v < p.variables.size(); ++v) {
-        if (!p.variables[v].cycle && (!p.variables[v].sizeFirst || p.variables.size() == 1))
-            continue;
-        order.push_back(v);
-        placed[v] = true;
-    }
-    before.erase(std::remove_if(before.begin(), before.end(), [&](auto v) { return placed[v]; }),
-                 before.end());
-    const auto goal = order.size() + before.size();
-    while (order.size() < goal) {
-        bool progress = false;
-        for (const auto v : before) {
-            if (placed[v]) continue;
-            // Ready when no variable not yet placed must come before it.
-            const bool ready = std::none_of(p.orders.begin(), p.orders.end(), [&](const auto& o) {
-                return o.second == v && !placed[o.first] &&
-                       std::find(before.begin(), before.end(), o.first) != before.end();
-            });
-            if (!ready) continue;
-            placed[v] = true;
-            order.push_back(v);
-            progress = true;
-            break;
+        if (first < count && after < count) next[first].push_back(after);
+    std::vector<std::uint32_t> height(count, 0);
+    std::vector<std::uint8_t> state(count, 0);  // Unvisited, open, done.
+    for (std::uint32_t root = 0; root < count; ++root) {
+        if (state[root] != 0) continue;
+        std::vector<std::pair<std::uint32_t, std::size_t>> stack{{root, 0}};
+        state[root] = 1;
+        while (!stack.empty()) {
+            const auto v = stack.back().first;
+            const auto k = stack.back().second;
+            if (k < next[v].size()) {
+                ++stack.back().second;
+                const auto w = next[v][k];
+                if (state[w] == 1) return std::nullopt;
+                if (state[w] == 0) {
+                    state[w] = 1;
+                    stack.emplace_back(w, 0);
+                }
+                continue;
+            }
+            for (const auto w : next[v])
+                height[v] = std::max(height[v], height[w] + 1);
+            state[v] = 2;
+            stack.pop_back();
         }
-        if (!progress) return std::nullopt;
     }
-    return order;
+    const auto top = count == 0 ? 0 : *std::max_element(height.begin(), height.end());
+    for (auto level = top; level > 0; --level) {
+        std::vector<std::uint32_t> set;
+        for (std::uint32_t v = 0; v < count; ++v)
+            if (!alone[v] && height[v] == level) set.push_back(v);
+        if (!set.empty()) sets.push_back(std::move(set));
+    }
+    return sets;
 }
 
 }  // namespace
@@ -499,30 +556,48 @@ std::optional<std::vector<std::uint64_t>> chooseExact(const ConstraintProblem& p
             alive = std::move(next);
         }
     }
+    // The items in force: the hard ones and the soft ones kept.
+    std::vector<bool> applies(p.items.size(), true);
+    for (std::size_t s = 0; s < softs.size(); ++s)
+        applies[softs[s]] = kept[s];
+    // How many values of each dist range the combinations left hold.
+    DistShares shares;
+    {
+        std::map<std::pair<std::uint32_t, std::size_t>, std::set<std::uint64_t>> held;
+        for (const auto a : alive) {
+            evaluate(p, decode(legal[a]), out);
+            for (std::size_t i = 0; i < p.items.size(); ++i) {
+                if (!applies[i]) continue;
+                const auto dist = weighingDist(p, p.items[i].node, out);
+                if (!dist) continue;
+                distRanges(p, p.nodes[*dist], out,
+                           [&](std::size_t range, std::uint64_t, std::uint64_t, std::uint64_t x) {
+                               held[{*dist, range}].insert(x);
+                           });
+            }
+        }
+        for (const auto& [range, values] : held)
+            shares[range] = values.size();
+    }
     // The weight of each combination: the product of its dist items'.
     std::vector<double> weights(alive.size(), 1.0);
     for (std::size_t a = 0; a < alive.size(); ++a) {
         evaluate(p, decode(legal[alive[a]]), out);
-        for (std::size_t i = 0; i < p.items.size(); ++i) {
-            const auto& item = p.items[i];
-            if (item.soft) {
-                const auto at = std::find(softs.begin(), softs.end(), i) - softs.begin();
-                if (!kept[static_cast<std::size_t>(at)]) continue;
-            }
-            weights[a] *= itemWeight(p, item.node, out);
-        }
+        for (std::size_t i = 0; i < p.items.size(); ++i)
+            if (applies[i]) weights[a] *= itemWeight(p, p.items[i].node, out, shares);
     }
-    // solve before: each first variable's value, every value that some
-    // combination left has weighted alike but by that variable's own dist
+    // solve before: each set's values together, every tuple that some
+    // combination left has weighted alike but by the set's own dist
     // items; then a combination among those with the chosen values.
     std::vector<std::size_t> original;
     if (std::any_of(p.variables.begin(), p.variables.end(),
                     [](const auto& var) { return var.cycle != nullptr; }))
         original = alive;
-    const auto first = firstVariables(p);
-    if (!first) return std::nullopt;
-    for (const auto v : *first) {
-        if (auto* cycle = p.variables[v].cycle) {
+    const auto sets = orderedSets(p);
+    if (!sets) return std::nullopt;
+    for (const auto& set : *sets) {
+        const auto v = set.front();
+        if (auto* cycle = set.size() == 1 ? p.variables[v].cycle : nullptr) {
             CycleMask domain{}, possible{};
             for (const auto i : original)
                 includeValue(domain, decode(legal[i])[v]);
@@ -540,33 +615,39 @@ std::optional<std::vector<std::uint64_t>> chooseExact(const ConstraintProblem& p
             weights = std::move(filteredWeights);
             continue;
         }
-        std::vector<std::uint64_t> values;
-        std::vector<double> valueWeights;
-        const auto& variable = p.variables[v];
-        const auto radix = variable.limit ? variable.limit : std::uint64_t{1} << variable.width;
-        std::vector<bool> seen(radix, false);
+        const auto tupleOf = [&](std::size_t a) {
+            const auto values = decode(legal[alive[a]]);
+            std::vector<std::uint64_t> tuple;
+            tuple.reserve(set.size());
+            for (const auto x : set)
+                tuple.push_back(values[x]);
+            return tuple;
+        };
+        std::map<std::vector<std::uint64_t>, std::size_t> seen;
+        std::vector<std::vector<std::uint64_t>> tuples;
+        std::vector<double> tupleWeights;
         for (std::size_t a = 0; a < alive.size(); ++a) {
-            const auto x = decode(legal[alive[a]])[v];
-            if (seen[x]) continue;
-            seen[x] = true;
-            values.push_back(x);
-            // The variable's own dist items: those whose subject is it.
+            auto tuple = tupleOf(a);
+            if (!seen.try_emplace(tuple, tuples.size()).second) continue;
+            // The set's own dist items: those whose subject is one of its
+            // variables.
             evaluate(p, decode(legal[alive[a]]), out);
             double w = 1;
-            for (const auto& item : p.items) {
-                const auto& n = p.nodes[item.node];
-                if (n.kind == Kind::Operation && n.op == CO::Dist &&
-                    p.nodes[n.operands[0]].kind == Kind::Variable &&
-                    p.nodes[n.operands[0]].variable == v)
-                    w *= distWeight(p, n, out);
+            for (std::size_t i = 0; i < p.items.size(); ++i) {
+                const auto& n = p.nodes[p.items[i].node];
+                if (!applies[i] || n.kind != Kind::Operation || n.op != CO::Dist) continue;
+                const auto subject = distVariable(p, n);
+                if (subject && std::find(set.begin(), set.end(), *subject) != set.end())
+                    w *= distWeight(p, p.items[i].node, out, shares);
             }
-            valueWeights.push_back(w);
+            tuples.push_back(std::move(tuple));
+            tupleWeights.push_back(w);
         }
-        const auto chosen = values[chooseWeighted(rng, valueWeights)];
+        const auto chosen = tuples[chooseWeighted(rng, tupleWeights)];
         std::vector<std::size_t> nextAlive;
         std::vector<double> nextWeights;
         for (std::size_t a = 0; a < alive.size(); ++a)
-            if (decode(legal[alive[a]])[v] == chosen) {
+            if (tupleOf(a) == chosen) {
                 nextAlive.push_back(alive[a]);
                 nextWeights.push_back(weights[a]);
             }
@@ -594,6 +675,17 @@ public:
     sa::Term condition(std::uint32_t node) {
         return s_.apply(sa::Operator::Equal,
                         std::array{terms_[node], s_.constant(p_.nodes[node].width, 1)});
+    }
+    /// A dist row's subject in its range at `place`, in the subject's order.
+    sa::Term inRange(std::uint32_t node, std::size_t place) {
+        const auto& n = p_.nodes[node];
+        const auto le = p_.nodes[n.operands[0]].isSigned ? sa::Operator::SignedLessEqual
+                                                         : sa::Operator::UnsignedLessEqual;
+        const auto x = terms_[n.operands[0]];
+        const auto lo = terms_[n.operands[1 + 3 * place]];
+        const auto hi = terms_[n.operands[2 + 3 * place]];
+        return s_.apply(sa::Operator::BoolAnd, std::array{s_.apply(le, std::array{lo, x}),
+                                                          s_.apply(le, std::array{x, hi})});
     }
     sa::Term between(std::uint32_t v, std::uint64_t lo, std::uint64_t hi) {
         const auto w = p_.variables[v].width;
@@ -745,10 +837,13 @@ SolverChoice chooseWithSolver(const ConstraintProblem& p, kernel::Rng& rng,
             kept[i] = true;
         }
     }
-    // The order: solve before's first variables, then the rest.
-    auto firstInOrder = firstVariables(p);
-    if (!firstInOrder) return result;
-    auto& order = *firstInOrder;
+    // The order: solve before's sets in turn, then the rest, each in
+    // declaration order.
+    const auto sets = orderedSets(p);
+    if (!sets) return result;
+    std::vector<std::uint32_t> order;
+    for (const auto& set : *sets)
+        order.insert(order.end(), set.begin(), set.end());
     for (std::uint32_t v = 0; v < p.variables.size(); ++v)
         if (std::find(order.begin(), order.end(), v) == order.end()) order.push_back(v);
     result.values.assign(p.variables.size(), 0);
@@ -774,36 +869,43 @@ SolverChoice chooseWithSolver(const ConstraintProblem& p, kernel::Rng& rng,
             chosen.push_back({terms.variable(v), x});
             continue;
         }
-        // A dist item that names the variable alone: one of its ranges by
-        // weight, among those with a completable value (18.5.3).
+        // A dist item whose subject is the variable (through extensions):
+        // one of its ranges by its whole weight, among those with a
+        // completable value (18.5.3), then the variable within it.
         for (std::size_t i = 0; i < p.items.size(); ++i) {
             const auto& item = p.items[i];
             const auto& n = p.nodes[item.node];
             if ((item.soft && !kept[i]) || n.kind != Kind::Operation || n.op != CO::Dist ||
-                p.nodes[n.operands[0]].kind != Kind::Variable ||
-                p.nodes[n.operands[0]].variable != v)
+                distVariable(p, n) != v)
                 continue;
-            std::vector<std::pair<std::uint64_t, std::uint64_t>> ranges;
+            const auto& subject = p.nodes[n.operands[0]];
+            std::vector<std::size_t> ranges;
             std::vector<double> weights;
             std::vector<std::uint64_t> values;
             evaluate(p, result.values, values);  // Constants of the ranges and weights.
             for (std::size_t k = 1, at = 0; k + 2 < n.operands.size(); k += 3, ++at) {
                 const auto a = values[n.operands[k]], b = values[n.operands[k + 1]];
-                if (less(b, a, width, p.variables[v].isSigned)) continue;
-                const auto c = terms.between(v, std::min(a, b), std::max(a, b));
-                const auto ok = can(std::array{c});
+                if (less(b, a, subject.width, subject.isSigned)) continue;
+                const auto ok = can(std::array{terms.inRange(item.node, at)});
                 if (!ok) return result;
                 if (!*ok) continue;
                 const double w = static_cast<double>(values[n.operands[k + 2]]);
-                const double size = static_cast<double>(b - a) + 1;
+                const double size = subject.isSigned
+                                        ? static_cast<double>(signedValue(b, subject.width)) -
+                                              static_cast<double>(signedValue(a, subject.width)) + 1
+                                        : static_cast<double>(b - a) + 1;
                 const bool perRange = at < n.spread.size() && n.spread[at] == 1;
-                ranges.emplace_back(a, b);
+                ranges.push_back(at);
                 weights.push_back(perRange ? w : w * size);
             }
             if (!ranges.empty()) {
                 const auto picked = ranges[chooseWeighted(rng, weights)];
-                lo = picked.first;
-                hi = picked.second;
+                s.require(terms.inRange(item.node, picked));
+                // The variable's own unsigned order is the range's.
+                if (subject.kind == Kind::Variable && !subject.isSigned) {
+                    lo = values[n.operands[1 + 3 * picked]];
+                    hi = values[n.operands[2 + 3 * picked]];
+                }
             }
             break;
         }
@@ -967,10 +1069,12 @@ Choice choose(const ConstraintProblem& p, kernel::Rng& rng, solver_adapter::Solv
               std::uint64_t exactCombinations) {
     if (!sir::validConstraintOrdering(p.variables.size(), p.orders))
         return {Choice::Status::CircularOrder, {}};
-    // The variables each item reads, and groups of variables that items or
-    // solve-before pairs join: independent groups are chosen apart, which
-    // keeps every legal combination alike (K7), each exactly when it is
-    // small; variables no item reads are drawn after them.
+    // The variables each item reads, and groups of variables that items
+    // join: independent groups are chosen apart, which keeps every legal
+    // combination alike (K7), each exactly when it is small; variables no
+    // item reads are drawn after them. An ordering between groups changes
+    // nothing (18.5.9); within a group, it counts with those it implies
+    // through other groups.
     std::vector<std::uint32_t> group(p.variables.size());
     for (std::uint32_t v = 0; v < group.size(); ++v)
         group[v] = v;
@@ -1003,10 +1107,6 @@ Choice choose(const ConstraintProblem& p, kernel::Rng& rng, solver_adapter::Solv
             join(itemVariables[i][0], v);
         }
     }
-    for (const auto& [first, after] : p.orders) {
-        read[first] = read[after] = true;
-        join(first, after);
-    }
     Choice result;
     // An item that reads no variable holds or not by itself.
     std::vector<std::uint64_t> values;
@@ -1030,8 +1130,24 @@ Choice choose(const ConstraintProblem& p, kernel::Rng& rng, solver_adapter::Solv
         if (read[v]) groups[find(v)].variables.push_back(v);
     for (std::size_t i = 0; i < p.items.size(); ++i)
         if (!itemVariables[i].empty()) groups[find(itemVariables[i][0])].items.push_back(i);
-    for (const auto& order : p.orders)
-        groups[find(order.first)].orders.push_back(order);
+    {
+        std::vector<std::vector<std::uint32_t>> next(p.variables.size());
+        for (const auto& [first, after] : p.orders)
+            next[first].push_back(after);
+        std::vector<std::uint32_t> mark(p.variables.size(), sir::kNone);
+        for (std::uint32_t v = 0; v < p.variables.size(); ++v) {
+            if (next[v].empty() || !read[v]) continue;
+            std::vector<std::uint32_t> todo = next[v];
+            while (!todo.empty()) {
+                const auto w = todo.back();
+                todo.pop_back();
+                if (mark[w] == v) continue;
+                mark[w] = v;
+                if (read[w] && find(w) == find(v)) groups[find(v)].orders.emplace_back(v, w);
+                todo.insert(todo.end(), next[w].begin(), next[w].end());
+            }
+        }
+    }
 
     std::vector<std::uint32_t> nodeNumbers(p.nodes.size(), sir::kNone);
     std::vector<std::uint32_t> variableNumbers(p.variables.size());
