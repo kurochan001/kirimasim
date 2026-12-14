@@ -31,6 +31,8 @@ The variables on one level are chosen together. Within the bound, each tuple of 
 
 A single chain (`a` before `b` before `c`) gives the levels it gives now, and draws the same numbers.
 
+**Addendum, 2026-12-15.** The levels alone leave the third case of #214 approximate: its orderings join `x`, `y`, `z`, `v` and `w` into one group of 33 random bits, past the bound, where the descent chooses `y` before `v`. So the groups are joined by constraint items only. A `solve ... before` pair between two groups changes no value (18.5.9). Within a group, a pair counts with the pairs it implies through other groups, so an ordering through a variable of another group still orders. Then `y` and `v` are a group of 16 bits, chosen together exactly. This amends K7's grouping too. It was approved under the maintainer's standing approval of the recommended options, and is recorded in the specification with `Approved-by`.
+
 ## 3. #215: the exact choice by the narrowed ranges, not the declared bits (K7)
 
 **The standard.** 18.5.9 asks for a uniform distribution over the legal combinations.
