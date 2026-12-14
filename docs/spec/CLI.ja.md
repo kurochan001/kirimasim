@@ -214,7 +214,7 @@ kirimasim の既定では、標準が認めるコードを拒む slang のエラ
 
 両方の実行層で `--state=4`（既定）と、明示的な近似 `--state=2` を受理する。`--report-state-opt` は記憶域の判定と島ごとの評価回数を報告する。競合の探索には `--race-check=<n>`、`--race-seed=<n>`、`--race-nba` を使う（SCHEDULER_SPEC.md の 11 節）。`--public=<パターン>` と `--preserve=none|ports|all` で保持する名前やスロットを選ぶ。`--preserve=ports` はソースのコンパイル時に指定すると保存済みの設計に印が残る。
 
-失敗した乱数化を扱う `--randomize-fail=warn|error` と、終了時に未完了のアサーション試行を扱う `--assert-incomplete=ignore|warn|fail` は P5 で追加する（2026-10-19 承認）。`--randomize-fail=error` では、失敗した `randomize()` は、`--cond-x=error` と同じく、設計の実行時のエラーとして実行を終える（終了コード 2）。既定の `warn` では警告 `kirima-randomize-failed` を出して 0 を返す（2026-12-03 承認。RANDOMIZE_SPEC.md）。
+失敗した乱数化を扱う `--randomize-fail=warn|error` と、終了時に未完了のアサーション試行を扱う `--assert-incomplete=ignore|warn|fail` は P5 で追加する（2026-10-19 承認）。`--randomize-fail=error` では、失敗した `randomize()` は、`--cond-x=error` と同じく、設計の実行時のエラーとして実行を終える（終了コード 2）。既定の `warn` では警告 `kirima-randomize-failed` を出して 0 を返す（2026-12-03 承認。RANDOMIZE_SPEC.md）。制約の評価エラー（18.5.12）で失敗した呼び出しは、警告の代わりにエラーを報告し（`--fail-on-error` が数える）、0 を返す（SCHEDULER_SPEC.md の 16.2 節。2026-12-15 承認）。
 
 実行終了時に未完了の並行プロパティがあれば、件数を標準エラーに1回出す。既定の `ignore` は情報、`warn` は警告、`fail` はエラーとして表示する。`fail` は、ほかの終了条件でコードが0になる実行をコード1にする。先に決まった非ゼロの終了コードとシミュレーションの終了理由を保つ。未完了の件数は `assertion.pending` で確認でき、HDL のメッセージ件数やアサーション失敗件数には加えない。未完了が0件のときは要約を出さない。
 
