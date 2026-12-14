@@ -30,7 +30,15 @@ so that native code is built once for the family. The matrix is:
   time 0 by $sdf_annotate, which must run as the family does, each instance
   warning with its name and the time; and delayed signals whose delays an
   annotation changes in the middle of the run, and an annotation whose
-  solve passes the largest time, which annotates nothing.
+  solve passes the largest time, which annotates nothing;
+* the connection of a terminal's port (#234): a net, a net driven by a
+  constant, a variable, a constant, a bit of a vector net, a bit of a
+  vector variable, a net passed through a port of a parent, and a net
+  that two instances share, each with $setuphold and $recrem and with the
+  negative limit on the reference, on the data or on the reference with
+  both terminals connected that way. A port that shares its connection's
+  net (23.3.3) has the parent's storage as the terminal and the original
+  of its delay line.
 
 The expected delays, limits, warnings and violations come from
 tools/timing_check_reference.py (a grid search and closed-form longest
@@ -636,6 +644,92 @@ def unsolvable():
                             'limit past the largest time after its delays [top.u @ 0ns]']}
 
 
+CONNECTIONS = ('net', 'const_net', 'variable', 'constant', 'net_bit', 'variable_bit',
+               'parent', 'shared')
+ROLES = ('reference', 'data', 'both')
+
+
+def connections():
+    """#234: each kind of connection of a terminal's port, one design per
+    kind with a cell per check and role. The negative limit is the one the
+    reference solver delays the role's terminal for; the other terminal is
+    connected to a variable. r rises at 10 and d at 30; the delayed signals
+    are shown at 11, 14, 31 and 34, away from every change."""
+    # Limits that delay the reference, or the data, by the solver.
+    limits = {}
+    for kind in ('setuphold', 'recrem'):
+        for pair in ((-2, 6), (6, -2)):
+            delays = ref.negative_delays([Check(kind, 'r', 'd', pair).dict])[0]
+            (which,) = delays
+            limits[kind, which] = (pair, delays[which])
+    for connection in CONNECTIONS:
+        cells, instances, lines = [], [], []
+        # The sources the stimulus writes, and the wires of the top.
+        declarations = ['  bit r_r, d_r;']
+        if connection in ('net', 'parent', 'shared'):
+            declarations.append('  wire r = r_r, d = d_r;')
+        if connection == 'const_net':
+            declarations.append("  wire r = 1'b0, d = 1'b0;")
+        if connection == 'net_bit':
+            declarations.append("  wire [1:0] r_v = {1'b0, r_r}, d_v = {1'b0, d_r};")
+        if connection == 'variable_bit':
+            declarations.append('  bit [1:0] r_b, d_b;')
+        spelled = {'net': '{s}', 'const_net': '{s}', 'variable': '{s}_r',
+                   'constant': "1'b0", 'net_bit': '{s}_v[0]', 'variable_bit': '{s}_b[0]',
+                   'parent': '{s}', 'shared': '{s}'}[connection]
+        moves = connection not in ('const_net', 'constant')
+        for kind in ('setuphold', 'recrem'):
+            for role in ROLES:
+                pair, delay = limits[kind, 'r' if role in ('reference', 'both') else 'd']
+                cell = f'c_{kind}_{role}'
+                cells.append(f'module {cell}(input wire r, d);\n  wire dr, dd;\n  specify\n'
+                             f'    ${kind}(posedge r, posedge d, {pair[0]}, {pair[1]}, , , , '
+                             f'dr, dd);\n  endspecify\nendmodule\n')
+                ports = []
+                for s in ('r', 'd'):
+                    mine = role == 'both' or (role == 'reference') == (s == 'r')
+                    ports.append(spelled.format(s=s) if mine else f'{s}_r')
+                names = [f'i_{kind}_{role}']
+                if connection == 'parent':
+                    cells.append(f'module p_{kind}_{role}(input wire r, d);\n'
+                                 f'  {cell} u(r, d);\nendmodule\n')
+                    instances.append(f'  p_{kind}_{role} {names[0]}({", ".join(ports)});')
+                    names = [names[0] + '.u']
+                else:
+                    instances.append(f'  {cell} {names[0]}({", ".join(ports)});')
+                if connection == 'shared':
+                    names.append(f'j_{kind}_{role}')
+                    instances.append(f'  {cell} {names[1]}({", ".join(ports)});')
+                for name in names:
+                    toggles = {}
+                    for s in ('r', 'd'):
+                        mine = role == 'both' or (role == 'reference') == (s == 'r')
+                        toggles[s] = moves or not mine
+                    lines.append((name, toggles, 'r' if role in ('reference', 'both') else 'd',
+                                  delay))
+        shows = ''.join(f'    $display("%0t {name} %b %b", $time, {name}.dr, {name}.dd);\n'
+                        for name, *_ in lines)
+        writes = {'r': ['r_r = 1;'], 'd': ['d_r = 1;']}
+        if connection == 'variable_bit':
+            writes = {'r': ['r_r = 1;', 'r_b[0] = 1;'], 'd': ['d_r = 1;', 'd_b[0] = 1;']}
+        source = ('`timescale 1ns/1ns\n' + ''.join(cells) + 'module top;\n' +
+                  '\n'.join(declarations) + '\n' + '\n'.join(instances) + '\n' +
+                  '  task show;\n' + shows + '  endtask\n' +
+                  f'  initial begin #10 {" ".join(writes["r"])} #20 {" ".join(writes["d"])} end\n'
+                  '  initial begin #11 show; #3 show; #17 show; #3 show; end\nendmodule\n')
+        expected = []
+        for at in (11, 14, 31, 34):
+            for name, toggles, delayed, delay in lines:
+                bits = []
+                for s, rise in (('r', 10), ('d', 30)):
+                    shift = delay if s == delayed else 0
+                    bits.append('1' if toggles[s] and at >= rise + shift else '0')
+                expected.append(f'{at} {name} {bits[0]} {bits[1]}')
+        yield {'name': f'neg_connection_{connection}', 'source': source, 'flags': list(ON),
+               'expected_stdout': '\n'.join(expected) + '\n', 'expected_violations': [],
+               'expected_warnings': []}
+
+
 def cases():
     for make in FAMILIES:
         for family in make():
@@ -645,6 +739,7 @@ def cases():
         yield annotated(family)
     yield from changed_delays()
     yield from unsolvable()
+    yield from connections()
 
 
 def main():

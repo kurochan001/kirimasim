@@ -54,15 +54,19 @@ std::vector<VerifyError> verifyTimingChecks(const Design& d) {
             bad("delay line needs an instance");
             continue;
         }
-        const auto ok = [&](SlotId s, bool net) {
+        // The original is the storage of the terminal's net, as a terminal
+        // is: of another instance when a port shares its connection's net
+        // (23.3.3); the four slots the line adds are its instance's own.
+        const auto ok = [&](SlotId s, bool net, bool own) {
             if (s.index() >= d.slots.size()) return false;
             const auto& slot = d.slot(s);
-            return slot.instance == line.instance && slot.viewOf == kNone &&
+            return (!own || slot.instance == line.instance) && slot.viewOf == kNone &&
                    slot.driverOf == kNone && slot.subroutine == kNone && slot.dims.empty() &&
                    isIntegral(slot.type) && (slot.kind == SlotKind::Var) != net;
         };
-        if (!ok(line.original, true) || !ok(line.queue, false) || !ok(line.delays, false) ||
-            !ok(line.mask, false) || !ok(line.delayed, true)) {
+        if (!ok(line.original, true, false) || !ok(line.queue, false, true) ||
+            !ok(line.delays, false, true) || !ok(line.mask, false, true) ||
+            !ok(line.delayed, true, true)) {
             bad("delay line slots must be nets and variables of its instance");
             continue;
         }

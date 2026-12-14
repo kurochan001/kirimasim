@@ -687,6 +687,42 @@ TEST(NegativeTimingRows, VerifierRefusesLinesThatDisagree) {
     }
 }
 
+// SIR_SPEC.md, P6 M6 step 2b (amended 2026-12-14, #234): with the ports
+// connected to nets of the parent, which they share (23.3.3), each line's
+// original is the parent's storage, as the terminal is, and is valid; the
+// slots that the line adds stay its instance's own.
+TEST(NegativeTimingRows, AnOriginalMayBeTheNetOfAPortsConnection) {
+    constexpr std::string_view kShared =
+        "`timescale 1ns/1ns\n"
+        "module m(input wire r, x); reg n;\n"
+        "  specify\n"
+        "    $setuphold(posedge r, x, -4, 9, n);\n"
+        "  endspecify\n"
+        "endmodule\n"
+        "module top; reg rr = 0, xr = 0; wire r = rr, x = xr; m u(r, x); endmodule\n";
+    for (unsigned mode = 0; mode < 3; ++mode) {
+        SCOPED_TRACE(mode);
+        auto d = lowered(kShared);
+        ASSERT_EQ(d.delayLines.size(), 2U);
+        for (const auto& line : d.delayLines) {
+            EXPECT_NE(d.slot(line.original).instance, line.instance);
+            EXPECT_EQ(d.slot(line.queue).instance, line.instance);
+        }
+        auto& line = d.delayLines[0];
+        const auto parent = d.slot(line.original).instance;
+        switch (mode) {
+            case 0:
+                break;  // as lowered: valid
+            // The slots the line adds are of its instance.
+            case 1: d.slots[line.queue.index()].instance = parent; break;
+            case 2: d.slots[line.delayed.index()].instance = parent; break;
+            default: FAIL();
+        }
+        const auto errors = s::verifyTimingChecks(d);
+        EXPECT_EQ(errors.empty(), mode == 0);
+    }
+}
+
 // P6 M7 (VPI_SPEC.md, "Module paths, timing checks and their delays"): with
 // reflection on, each row keeps its limits and terminals as written, before
 // O11 and O14 change them; without it, the rows are those of M4.
