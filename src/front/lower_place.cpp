@@ -392,6 +392,13 @@ Val Lowerer::selectedBits(const Place& p, Val all, slang::SourceLocation sl) {
 }
 
 Val Lowerer::loadPlace(const Place& p, slang::SourceLocation sl) {
+    // A read of a slot: its own range, or what its storage says the
+    // implicit sensitivity takes (sensitivityOf).
+    const auto noteSlotRead = [&] {
+        if (p.reads.empty()) noteRead(rangeOf(p));
+        for (const sir::SlotRange& r : p.reads)
+            noteRead(r);
+    };
     if (p.home == Place::Home::Object) {
         if (!p.receiver) throw std::logic_error("missing class receiver in lowering");
         std::vector<Operand> ops{Operand::classField({p.container.object, p.leaf}), p.receiver->op};
@@ -413,7 +420,7 @@ Val Lowerer::loadPlace(const Place& p, slang::SourceLocation sl) {
         std::vector<Operand> ops{p.home == Place::Home::Slot ? Operand::slot(p.slot)
                                                              : Operand::frame(p.frameHome())};
         ops.insert(ops.end(), p.indices.begin(), p.indices.end());
-        if (p.home == Place::Home::Slot) noteRead(rangeOf(p));
+        if (p.home == Place::Home::Slot) noteSlotRead();
         const Op op = p.home == Place::Home::Slot    ? slotOp
                       : p.home == Place::Home::Frame ? frameOp
                                                      : refOp;
@@ -427,7 +434,7 @@ Val Lowerer::loadPlace(const Place& p, slang::SourceLocation sl) {
             return emit(Op::LoadRef, p.type, std::move(ops), sl);
         }
         case Place::Kind::Slot:
-            noteRead(rangeOf(p));
+            noteSlotRead();
             return emit(Op::Load, p.type, {Operand::slot(p.slot)}, sl);
         case Place::Kind::StringChar: {
             // Outside the string: 0 (table 6-9).

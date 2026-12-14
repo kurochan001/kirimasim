@@ -61,7 +61,8 @@ OUTER = "typedef struct {logic [7:0] h; pair_t in;} outer_t;"
 # constant, the value i has, the longest static prefix, the changes in
 # order: (what is assigned, whether it is inside the expansion of the
 # prefix, the value when it is not a byte), what stands before the module,
-# the type of what is read when it is not a byte)
+# the type of what is read when it is not a byte, the issue when it is not
+# 127)
 SHAPES = [
     ("member", [PAIR, "pair_t arr [0:1];"], "arr[{i}].f", 0, "arr",
      [("arr[0].g", True), ("arr[1].g", True), ("arr[1].f", True)]),
@@ -105,12 +106,24 @@ SHAPES = [
      [("arr[0].g", True), ("top.arr[1].g", True)]),
     ("whole_element", [PAIR, "pair_t arr [0:1];"], "arr[{i}]", 0, "arr",
      [("arr[0].g", True), ("arr[1].g", True), ("arr[1].f", True)], [], "pair_t"),
+    ("whole_element_static", [PAIR, "pair_t arr [0:1];"], "arr[1]", 0, "arr[1]",
+     [("arr[0].g", False), ("arr[0].f", False), ("arr[1].g", True)], [], "pair_t", "141"),
+    ("whole_element_second_index", [PAIR, "pair_t a2 [0:1][0:1];"], "a2[0][{i}]", 0, "a2[0]",
+     [("a2[0][1].g", True), ("a2[1][0].f", False), ("a2[1][1].g", False), ("a2[0][0].f", True)],
+     [], "pair_t", "141"),
+    ("whole_element_first_index", [PAIR, "pair_t a2 [0:1][0:1];"], "a2[{i}][0]", 0, "a2",
+     [("a2[0][1].g", True), ("a2[1][1].f", True)], [], "pair_t", "141"),
+    ("whole_nested_second_index", [PAIR, OUTER, "outer_t o2 [0:1][0:1];"], "o2[1][{i}].in", 0,
+     "o2[1]", [("o2[1][0].h", True), ("o2[0][0].in.f", False), ("o2[1][1].in.g", True)], [],
+     "pair_t", "141"),
+    ("whole_element_descending", [PAIR, "pair_t dn [3:2][5:4];"], "dn[2][{i}]", 5, "dn[2]",
+     [("dn[2][4].g", True), ("dn[3][5].f", False), ("dn[3][4].g", False)], [], "pair_t", "141"),
 ]
 # (name, what the description calls it)
 READS = [("block", "in the block"), ("function", "in a function it calls")]
 
 
-def header(name, description, lrm):
+def header(name, description, lrm, issue):
     return [
         "/*",
         f":name: {name}",
@@ -123,7 +136,7 @@ def header(name, description, lrm):
         ":fourstate: no",
         ":nondeterministic: no",
         f":generator: gen_static_prefix_sensitivity_matrix.py@{VERSION}",
-        ":issue: 127",
+        f":issue: {issue}",
         ":top_module: top",
         f":expected_stdout: @{name}.expected",
         "*/",
@@ -137,6 +150,7 @@ def case(block, read, shape):
     sname, decls, select, start, prefix, changes = shape[:6]
     before = shape[6] if len(shape) > 6 else []
     result = shape[7] if len(shape) > 7 else "logic [7:0]"
+    issue = shape[8] if len(shape) > 8 else "127"
     rname, where = read
     name = f"{PREFIX}{block}_{rname}_{sname}"
     lines = before + ["module top;"] + [f"  {d}" for d in decls]
@@ -160,7 +174,7 @@ def case(block, read, shape):
     lrm = ["9.2.2.2.1", "11.5.3"] + (["9.2.2.3"] if block == "always_latch" else [])
     description = (f"{block} reads {select.format(i='i')} {where}, whose longest static prefix "
                    f"is {prefix}: it runs again for a change inside {prefix} only")
-    return name, header(name, description, lrm) + lines, expected
+    return name, header(name, description, lrm, issue) + lines, expected
 
 
 def files():

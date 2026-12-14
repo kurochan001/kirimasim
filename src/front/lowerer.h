@@ -642,6 +642,16 @@ public:
     /// that the first index that is not a constant ends. `leaf` is the
     /// slot the read was made in.
     void staticPrefixRead(const ast::Expression& e, sir::SlotId leaf, std::size_t firstRead);
+    /// The slot ranges that a read of `e` adds to the implicit sensitivity
+    /// of the process being lowered, in place of each leaf's own range, when
+    /// `e` is an unpacked variable in slots or a select from one and `first`
+    /// is its first leaf: for always_comb and always_latch, and a function
+    /// they may call, every leaf under the longest static prefix that an
+    /// index that is not a constant ends (9.2.2.2.1, 11.5.3); for @*, every
+    /// leaf of the variable, its identifier (9.4.2.2). Nothing when each
+    /// leaf's own range stands.
+    std::optional<std::vector<sir::SlotRange>> sensitivityOf(const ast::Expression& e,
+                                                             sir::SlotId first);
     /// Input/initialization copies share an object before the new variable waits.
     Val lowerEventCopy(const ast::Expression& e);
     Val lowerElementSelect(const ast::Expression& e);
@@ -736,6 +746,9 @@ public:
         std::optional<Val> virtualHandle;
         std::vector<std::pair<std::uint64_t, sir::SlotId>> virtualSlots;
         sir::Type heapElement;  ///< Heap: original value before a packed select.
+        /// Slot: what a read adds in place of its own range, when the place
+        /// comes from a Storage that has it (sensitivityOf).
+        std::vector<sir::SlotRange> reads;
         /// The frame variable, or ref argument, that an Element or Bits
         /// place of home Frame or Ref lives in.
         [[nodiscard]] sir::FrameVarId frameHome() const { return frame; }
@@ -1177,6 +1190,9 @@ public:
         /// frame variable or field index, and how many there are.
         std::uint32_t familyFirst = 0;
         std::uint32_t family = 0;
+        /// In slots: what a read of any of its leaves adds to the implicit
+        /// sensitivity, when not each leaf's own range (sensitivityOf).
+        std::vector<sir::SlotRange> reads;
     };
     /// A call of a function that returns an unpacked structure or array:
     /// the frame variables in the caller that receive its value
@@ -1227,6 +1243,8 @@ public:
     /// structure; nothing for other expressions. A slice of a fixed-size
     /// array only when `slices`, for the walks that take one.
     std::optional<Storage> storageOf(const ast::Expression& e, slang::SourceLocation sl,
+                                     bool slices = false);
+    std::optional<Storage> storageAt(const ast::Expression& e, slang::SourceLocation sl,
                                      bool slices = false);
     /// Whether an expression is a member of an unpacked structure.
     static bool isUnpackedMember(const ast::Expression& e);

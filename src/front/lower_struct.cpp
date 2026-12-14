@@ -185,6 +185,19 @@ sir::FrameVarId Lowerer::structFrameVars(const ast::VariableSymbol& v, slang::So
 
 std::optional<Lowerer::Storage> Lowerer::storageOf(const ast::Expression& e,
                                                    slang::SourceLocation sl, bool slices) {
+    std::optional<Storage> st = storageAt(e, sl, slices);
+    // What a read of it adds to the implicit sensitivity, for every
+    // expression that names unpacked storage in slots (sensitivityOf).
+    if (st) {
+        st->reads.clear();
+        if (!st->frame && !st->object && st->selects.empty())
+            if (auto ranges = sensitivityOf(e, st->slot)) st->reads = std::move(*ranges);
+    }
+    return st;
+}
+
+std::optional<Lowerer::Storage> Lowerer::storageAt(const ast::Expression& e,
+                                                   slang::SourceLocation sl, bool slices) {
     if (e.kind == ast::ExpressionKind::Call && !e.as<ast::CallExpression>().isSystemCall()) {
         // A function's aggregate value: the frame variables that receive it,
         // the call made now (SIR_SPEC.md 8).
@@ -449,6 +462,7 @@ Lowerer::Place Lowerer::storagePlace(Storage st) {
     const sir::Slot& slot = design().slot(st.slot);
     p.slot = st.slot;
     p.type = slot.type;
+    p.reads = std::move(st.reads);
     if (st.elem.empty()) {
         p.kind = Place::Kind::Slot;
         return p;
