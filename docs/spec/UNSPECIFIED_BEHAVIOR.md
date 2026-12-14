@@ -384,7 +384,7 @@ The same seed gives the same result, across versions too. Only `$random` and `$d
 | P3 | When output is written out, and an option that writes it out after every display task | `--autoflush` | 21.3 | P1 | approved 2026-10-19 (SYSTEM_TASKS.md 2; CLI.md 2.2) |
 | P4 | `$readmemh` leaves words the file does not give unchanged | — | 21.4 | P1 | in force (SYSTEM_TASKS.md 7.1) |
 | P4 | An address in the file outside the range is an error and reading stops; without a finish address the range ends at the highest address of the memory, and without a start address it begins at the lowest | — | 21.4 | P1 | in force (SYSTEM_TASKS.md 7.1); the range without a finish address approved 2026-10-19 |
-| P4 | Run-time warnings for a range or a word count that does not match | `kirima-readmem-range`, `kirima-readmem-short` | 21.4 | P1 | approved 2026-10-19 |
+| P4 | Run-time warnings for a range of the arguments that the memory does not hold, or a word count that does not match | `kirima-readmem-range`, `kirima-readmem-short` | 21.4 | P1 | approved 2026-10-19; an address in the file outside the range is the error of the row above, not this warning (clarified 2026-12-15, #146) |
 | P5 | `$dumpvars` can only dump slots kept by the build; asking for others lists them | `kirima-dump-not-preserved` | 21.7 | P3 | later (P3) |
 | P6 | Output to a descriptor that is not open (closed, never opened, x or z bits) writes nothing there, and input from one reads nothing (an mcd too; added 2026-10-21), with a run-time warning; `$fopen` with a type not in Table 21-6 returns 0 with a run-time warning | `kirima-file-not-open`, `kirima-fopen-mode` | 21.3.1 | P1 | approved 2026-10-20 (SYSTEM_TASKS.md 6.1) |
 
