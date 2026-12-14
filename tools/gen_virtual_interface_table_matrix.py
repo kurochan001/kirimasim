@@ -23,7 +23,8 @@ with exit code 1 (CLI.md 5), as with instances before.
 The matrix: where the access is (a module's initial procedure, a fork
 branch in it, a task and a function of a package's class, a virtual task
 reached through a base-class handle) x the access (read, blocking write,
-nonblocking write, `@(posedge h.clk)`, `wait (h.rdy)`, a call of the
+nonblocking write, `@(posedge h.clk)`, `@(h.clk)`, `wait (h.rdy)`, a read
+after a delay, a call of the
 interface's task, or of its function in a function, and the interface's
 clocking block: wait for its event and drive a clockvar, or only drive in
 a function) x the instances of the interface and whether the access runs:
@@ -43,16 +44,18 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "tests" / "suite" / "hier"
 PREFIX = "virtual_interface_table_"
 PLACES = ("initial", "fork", "task", "function", "virtual")
-ACCESSES = ("read", "write", "nba", "edge", "wait", "call", "clocking")
+ACCESSES = ("read", "write", "nba", "edge", "wait", "call", "clocking", "change", "delayed")
 # Accesses with timing controls, which a function cannot hold (13.4).
-TIMED = ("edge", "wait")
+# The accesses added for the shapes of issue 202; the others came with 226.
+ISSUES = {"change": 202, "delayed": 202}
+TIMED = ("edge", "wait", "change", "delayed")
 # (instances, run): none = no instance; never = the access is lowered but
 # not executed; null = executed with the handle null; bound = executed
 # with the handle on instance b.
 CELLS = (("none", "never"), ("none", "null"), ("one", "never"), ("one", "null"),
          ("one", "bound"), ("two", "bound"))
 CLAUSES = {"read": "", "write": "", "nba": " 10.4.2", "edge": " 9.4.2", "wait": " 9.4.3",
-           "call": " 25.7", "clocking": " 14.16"}
+           "call": " 25.7", "clocking": " 14.16", "change": " 9.4.2", "delayed": " 9.4.1"}
 DESCRIPTIONS = {
     "never": "An access through a virtual interface lowers whether or not the interface has "
              "instances, and is no error when it does not run",
@@ -98,6 +101,11 @@ def access(kind, function):
         return '@(posedge h.clk); $display("edge %0t", $time);', "", ["edge 5"], 5, []
     if kind == "wait":
         return 'wait (h.rdy); $display("wait %0t", $time);', "", ["wait 7"], 7, []
+    if kind == "change":
+        # clk is 0 from its declaration and first changes at 5.
+        return '@(h.clk); $display("change %0t", $time);', "", ["change 5"], 5, []
+    if kind == "delayed":
+        return '#1 $display("read %0d", h.x);', "", ["read 9"], 1, []
     if kind == "call":
         if function:
             return '$display("call %0d", h.get());', "", ["call 9"], 0, []
@@ -178,7 +186,8 @@ def header(name, kind, run):
              ":tags: hier interface virtual-interface", ":type: simulation",
              f":lrm: 1800-2023 25.9{CLAUSES[kind]}", ":oracle: spec", ":spec_check: ai",
              ":fourstate: yes", ":nondeterministic: no",
-             ":generator: gen_virtual_interface_table_matrix.py@1", ":issue: 226",
+             ":generator: gen_virtual_interface_table_matrix.py@1",
+             f":issue: {ISSUES.get(kind, 226)}",
              ":top_module: top", f":expected_stdout: @{name}.expected"]
     if run == "null":
         lines += [":expected_exit: 1", f":expected_stderr: @{name}.stderr"]
@@ -207,11 +216,13 @@ def files():
                 out[f"{name}.sv"] = text
                 out[f"{name}.expected"] = "\n".join(expected) + "\n"
                 if run == "null":
-                    # The handle is evaluated when the access starts, at 0.
+                    # The handle is evaluated when the access starts: at 0, or
+                    # after the delay of the delayed read.
+                    start = 1 if kind == "delayed" else 0
                     line = 1 + text.splitlines().index(next(
                         t for t in text.splitlines() if t.strip() == statement))
                     out[f"{name}.stderr"] = (f"{name}.sv:{line}: fatal: null virtual interface "
-                                             f"[{scope(place)} @ 0ns]\n")
+                                             f"[{scope(place)} @ {start}ns]\n")
     return out
 
 
