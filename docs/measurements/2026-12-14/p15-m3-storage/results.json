@@ -1,0 +1,5635 @@
+{
+  "settings": {
+    "host": {
+      "cpu": "Apple M5 Max",
+      "logical": 18,
+      "physical": 18,
+      "levels": [
+        6,
+        12
+      ],
+      "memory_bytes": 137438953472,
+      "os": "macOS 27.2.1",
+      "arch": "arm64",
+      "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "host_flags": [
+        "-O3",
+        "-DNDEBUG",
+        "-std=c++23",
+        "-ffp-contract=off"
+      ],
+      "generated_flags": "-std=c++20 -O2 -fPIC -shared -fno-exceptions -fno-rtti -ffp-contract=off -fno-fast-math"
+    },
+    "version": "kirimasim 0.6.1 (commit b88a32a6122e), built with AppleClang 21.0.0.21000401",
+    "revision": "b88a32a6122e35e8d1ed53548a13a896cefd5fa6",
+    "sha256": "16b97d6ba2aa1c3b46cf4271860225c7f3714545eb1d92b41a8d36e253be1d0e",
+    "daily_revision": "befffe9069ef17894f2559328d1b8494732917d3",
+    "flags": [
+      "--tier=native",
+      "--enable-pass=islands",
+      "--cxx=/usr/bin/clang++",
+      "--max-scc-iter=65536"
+    ],
+    "firmware": "6af83d1f86eec882a9ef5791872d7520b82dc86367bab922d60a8277b8804e98",
+    "options": [
+      "--sim-threads=1",
+      "--seed=<seed>",
+      "--state=<state>",
+      "--load-sir=<saved SIR>",
+      "--cache-dir=<warm cache>"
+    ],
+    "daily": "+n=200",
+    "coremark": "+image=<firmware> +cycles=<cycle limit>",
+    "traffic_option": "--stats=json"
+  },
+  "inputs": {
+    "ibex-2": {
+      "sir": "dc4dfdc46933044766fdc65714d681145ffd8e61a36858e307b901d5357071ba",
+      "seed": 1,
+      "exit": 0,
+      "state": 2,
+      "crc": [
+        "e9f5",
+        "e714",
+        "1fd7",
+        "8e3a",
+        "e714"
+      ]
+    },
+    "ibex-4": {
+      "sir": "dc4dfdc46933044766fdc65714d681145ffd8e61a36858e307b901d5357071ba",
+      "seed": 1,
+      "exit": 0,
+      "state": 4
+    },
+    "cva6-2": {
+      "sir": "66ca4d5a645f500a5e6395d3d9a1f61845e41d61edce2eaf286959fd7cb78266",
+      "seed": 1,
+      "exit": 0,
+      "state": 2,
+      "crc": [
+        "e9f5",
+        "e714",
+        "1fd7",
+        "8e3a",
+        "e714"
+      ]
+    },
+    "casez_struct-4": {
+      "sir": "fa824993a6d0f653a130a2e46ee229bd8fff0676ade86e3b313ffddaa152babd",
+      "seed": 0,
+      "exit": 0,
+      "state": 4
+    },
+    "casez_struct-2": {
+      "sir": "fa824993a6d0f653a130a2e46ee229bd8fff0676ade86e3b313ffddaa152babd",
+      "seed": 0,
+      "exit": 0,
+      "state": 2
+    },
+    "comb_chain-4": {
+      "sir": "7bb6398105ff014fd9eadb17e691448b49f6b6611ea47dbce291c2b1f1e21858",
+      "seed": 0,
+      "exit": 0,
+      "state": 4
+    },
+    "comb_chain-2": {
+      "sir": "7bb6398105ff014fd9eadb17e691448b49f6b6611ea47dbce291c2b1f1e21858",
+      "seed": 0,
+      "exit": 0,
+      "state": 2
+    },
+    "dyn_queue-4": {
+      "sir": "1427ce1eb1fb57aaf9f557950afbb33bd80fda4f9ca58f3e9e5408fb8378920e",
+      "seed": 0,
+      "exit": 0,
+      "state": 4
+    },
+    "dyn_queue-2": {
+      "sir": "1427ce1eb1fb57aaf9f557950afbb33bd80fda4f9ca58f3e9e5408fb8378920e",
+      "seed": 0,
+      "exit": 0,
+      "state": 2
+    },
+    "fork_join-4": {
+      "sir": "df8dcb9da69a90e5a0aa7df7998c281f409dd7c7225e2876af985718b84bd478",
+      "seed": 0,
+      "exit": 0,
+      "state": 4
+    },
+    "fork_join-2": {
+      "sir": "df8dcb9da69a90e5a0aa7df7998c281f409dd7c7225e2876af985718b84bd478",
+      "seed": 0,
+      "exit": 0,
+      "state": 2
+    },
+    "func_call-4": {
+      "sir": "5dba6a6e2775d3f9aa557c31647d83c463ac2c4af1656b425ae98d912910611c",
+      "seed": 0,
+      "exit": 0,
+      "state": 4
+    },
+    "func_call-2": {
+      "sir": "5dba6a6e2775d3f9aa557c31647d83c463ac2c4af1656b425ae98d912910611c",
+      "seed": 0,
+      "exit": 0,
+      "state": 2
+    },
+    "gate_udp-4": {
+      "sir": "b27106dafb9011976530b6601ac51ad83f533b3112f94072ab5db872c059b3ac",
+      "seed": 0,
+      "exit": 0,
+      "state": 4
+    },
+    "gate_udp-2": {
+      "sir": "b27106dafb9011976530b6601ac51ad83f533b3112f94072ab5db872c059b3ac",
+      "seed": 0,
+      "exit": 0,
+      "state": 2
+    },
+    "mem_rw-4": {
+      "sir": "6db860b28cb84cbfe2aaff4a0b31b3545973ea66197de2788268659f5aa78913",
+      "seed": 0,
+      "exit": 0,
+      "state": 4
+    },
+    "mem_rw-2": {
+      "sir": "6db860b28cb84cbfe2aaff4a0b31b3545973ea66197de2788268659f5aa78913",
+      "seed": 0,
+      "exit": 0,
+      "state": 2
+    },
+    "nba_burst-4": {
+      "sir": "868f235528b779e08c1f82b539ff95f2afbe29591e19403ad0f4993bd24cbd36",
+      "seed": 0,
+      "exit": 0,
+      "state": 4
+    },
+    "nba_burst-2": {
+      "sir": "868f235528b779e08c1f82b539ff95f2afbe29591e19403ad0f4993bd24cbd36",
+      "seed": 0,
+      "exit": 0,
+      "state": 2
+    },
+    "nba_shift-4": {
+      "sir": "156289b0c20129f573dc8571e93c91acf0fffc1c78a0d1482ecede284dd42bb2",
+      "seed": 0,
+      "exit": 0,
+      "state": 4
+    },
+    "nba_shift-2": {
+      "sir": "156289b0c20129f573dc8571e93c91acf0fffc1c78a0d1482ecede284dd42bb2",
+      "seed": 0,
+      "exit": 0,
+      "state": 2
+    },
+    "proc_wait-4": {
+      "sir": "94de3158051f52ac617669984488501e24d9e6b30ff29b2d3f272b2afb741f1b",
+      "seed": 0,
+      "exit": 0,
+      "state": 4
+    },
+    "proc_wait-2": {
+      "sir": "94de3158051f52ac617669984488501e24d9e6b30ff29b2d3f272b2afb741f1b",
+      "seed": 0,
+      "exit": 0,
+      "state": 2
+    },
+    "string_fmt-4": {
+      "sir": "d8f8a94fa7e82465a1a1025dce11e7643c42445b4dc6b5ff505a77dff0f1f427",
+      "seed": 0,
+      "exit": 0,
+      "state": 4
+    },
+    "string_fmt-2": {
+      "sir": "d8f8a94fa7e82465a1a1025dce11e7643c42445b4dc6b5ff505a77dff0f1f427",
+      "seed": 0,
+      "exit": 0,
+      "state": 2
+    },
+    "wide_arith-4": {
+      "sir": "63efe2e5e2b3c5bdd1c8d97c8a1e591986c4fbb254faeaee0a1363e4a24898a6",
+      "seed": 0,
+      "exit": 0,
+      "state": 4
+    },
+    "wide_arith-2": {
+      "sir": "63efe2e5e2b3c5bdd1c8d97c8a1e591986c4fbb254faeaee0a1363e4a24898a6",
+      "seed": 0,
+      "exit": 0,
+      "state": 2
+    },
+    "fourstate_mix-4": {
+      "sir": "5c0f3ba3518fff6404497ea8c870c96023a3363a24b28bca63fdfe76fd1888c9",
+      "seed": 0,
+      "exit": 0,
+      "state": 4
+    },
+    "fourstate_mix-2": {
+      "sir": "5c0f3ba3518fff6404497ea8c870c96023a3363a24b28bca63fdfe76fd1888c9",
+      "seed": 0,
+      "exit": 0,
+      "state": 2
+    },
+    "fifo_stream-4": {
+      "sir": "b40d55dfe3e74bf00f3b1ac92b81e2fc47e741ff92eca19d24192c357e6642ef",
+      "seed": 0,
+      "exit": 0,
+      "state": 4
+    },
+    "fifo_stream-2": {
+      "sir": "b40d55dfe3e74bf00f3b1ac92b81e2fc47e741ff92eca19d24192c357e6642ef",
+      "seed": 0,
+      "exit": 0,
+      "state": 2
+    },
+    "uart_loopback-4": {
+      "sir": "bd513c835e372d41dbc608498c654cdbb9ffbce4c1eeb088bde19a8c1f7e1341",
+      "seed": 0,
+      "exit": 0,
+      "state": 4
+    },
+    "uart_loopback-2": {
+      "sir": "bd513c835e372d41dbc608498c654cdbb9ffbce4c1eeb088bde19a8c1f7e1341",
+      "seed": 0,
+      "exit": 0,
+      "state": 2
+    },
+    "bus_fabric-4": {
+      "sir": "2d4a6d388ed8602667ad98f8d6282cc6363502b24847d167d172bbb291bf1f24",
+      "seed": 0,
+      "exit": 0,
+      "state": 4
+    },
+    "bus_fabric-2": {
+      "sir": "2d4a6d388ed8602667ad98f8d6282cc6363502b24847d167d172bbb291bf1f24",
+      "seed": 0,
+      "exit": 0,
+      "state": 2
+    },
+    "hierarchy_fanout-4": {
+      "sir": "7d66bebf95583da7372c23634c2632144690bfa2c00f9495754cd5af9e3f8a40",
+      "seed": 0,
+      "exit": 0,
+      "state": 4
+    },
+    "hierarchy_fanout-2": {
+      "sir": "7d66bebf95583da7372c23634c2632144690bfa2c00f9495754cd5af9e3f8a40",
+      "seed": 0,
+      "exit": 0,
+      "state": 2
+    },
+    "event_fanout-4": {
+      "sir": "b82ac5846d9a5953e42cc80f4c8b83ade6f8cd6d16ee349c98e32856e2a41da4",
+      "seed": 0,
+      "exit": 0,
+      "state": 4
+    },
+    "event_fanout-2": {
+      "sir": "b82ac5846d9a5953e42cc80f4c8b83ade6f8cd6d16ee349c98e32856e2a41da4",
+      "seed": 0,
+      "exit": 0,
+      "state": 2
+    },
+    "word_boundary-4": {
+      "sir": "7f9ec6acb6a52534794f9249a803a18325b42a2a4c1a4c24f199ca2dff2fd0fe",
+      "seed": 0,
+      "exit": 0,
+      "state": 4
+    },
+    "word_boundary-2": {
+      "sir": "7f9ec6acb6a52534794f9249a803a18325b42a2a4c1a4c24f199ca2dff2fd0fe",
+      "seed": 0,
+      "exit": 0,
+      "state": 2
+    },
+    "wide_divide-4": {
+      "sir": "ab08f84329404f53bfafe4a51297eb675924a0efbe51e75d826664acf283dad7",
+      "seed": 0,
+      "exit": 0,
+      "state": 4
+    },
+    "wide_divide-2": {
+      "sir": "ab08f84329404f53bfafe4a51297eb675924a0efbe51e75d826664acf283dad7",
+      "seed": 0,
+      "exit": 0,
+      "state": 2
+    },
+    "packed_slice-4": {
+      "sir": "945112a58d4f7df8788b13e30dcca0c8f2313f68025d47555f11b981899f485f",
+      "seed": 0,
+      "exit": 0,
+      "state": 4
+    },
+    "packed_slice-2": {
+      "sir": "945112a58d4f7df8788b13e30dcca0c8f2313f68025d47555f11b981899f485f",
+      "seed": 0,
+      "exit": 0,
+      "state": 2
+    },
+    "memory_scatter-4": {
+      "sir": "6781636fb542c57376566ac2591b2969c041be9c6781ae7db76ae56f6f42978c",
+      "seed": 0,
+      "exit": 0,
+      "state": 4
+    },
+    "memory_scatter-2": {
+      "sir": "6781636fb542c57376566ac2591b2969c041be9c6781ae7db76ae56f6f42978c",
+      "seed": 0,
+      "exit": 0,
+      "state": 2
+    },
+    "clock_domains-4": {
+      "sir": "41f7fadd7b705c83afd8a322e333c9f49dec297d8c8a887f27471827cfd185dd",
+      "seed": 0,
+      "exit": 0,
+      "state": 4
+    },
+    "clock_domains-2": {
+      "sir": "41f7fadd7b705c83afd8a322e333c9f49dec297d8c8a887f27471827cfd185dd",
+      "seed": 0,
+      "exit": 0,
+      "state": 2
+    },
+    "fourstate_arith-4": {
+      "sir": "37cde0ff8d4067f97efd16df29a95817cd1024440040dd1694dcbc837b3242d5",
+      "seed": 0,
+      "exit": 0,
+      "state": 4
+    },
+    "fourstate_arith-2": {
+      "sir": "37cde0ff8d4067f97efd16df29a95817cd1024440040dd1694dcbc837b3242d5",
+      "seed": 0,
+      "exit": 1,
+      "state": 2
+    },
+    "resolved_bus-4": {
+      "sir": "747a390af8c6effacbc3ff43cd9c5fcb6446073501fd44404e2d39560dbdc51c",
+      "seed": 0,
+      "exit": 0,
+      "state": 4
+    },
+    "resolved_bus-2": {
+      "sir": "747a390af8c6effacbc3ff43cd9c5fcb6446073501fd44404e2d39560dbdc51c",
+      "seed": 0,
+      "exit": 0,
+      "state": 2
+    },
+    "cva6-4": {
+      "sir": "66ca4d5a645f500a5e6395d3d9a1f61845e41d61edce2eaf286959fd7cb78266",
+      "seed": 1,
+      "exit": 0,
+      "state": 4
+    }
+  },
+  "storage": {
+    "revision": "b88a32a6122e35e8d1ed53548a13a896cefd5fa6",
+    "probe_sha256": "b7c6dd7d6f8a1c613c1d572436a0748f75db07fd715b3763449d31370b4a54fa",
+    "samples": {
+      "ibex-2": {
+        "1": {
+          "slots": 901,
+          "bytes": 1065064,
+          "b_bytes": 532512,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 4,
+              "elements": 4,
+              "words": 4,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 880,
+              "elements": 880,
+              "words": 1760,
+              "b_words": 880,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 112,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 10,
+              "elements": 10,
+              "words": 100,
+              "b_words": 50,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 32
+            },
+            "array4": {
+              "slots": 6,
+              "elements": 65634,
+              "words": 131268,
+              "b_words": 65634,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 3639,
+              "max_words": 131072
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 1,
+              "elements": 1,
+              "words": 1,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            }
+          },
+          "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37"
+        },
+        "2000": {
+          "slots": 901,
+          "bytes": 1065064,
+          "b_bytes": 532512,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 4,
+              "elements": 4,
+              "words": 4,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 880,
+              "elements": 880,
+              "words": 1760,
+              "b_words": 880,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 305,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 10,
+              "elements": 10,
+              "words": 100,
+              "b_words": 50,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 37,
+              "max_words": 32
+            },
+            "array4": {
+              "slots": 6,
+              "elements": 65634,
+              "words": 131268,
+              "b_words": 65634,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 3741,
+              "max_words": 131072
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 1,
+              "elements": 1,
+              "words": 1,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            }
+          },
+          "stdout_sha256": "e3ac2eb7feb808b6364bad3879c5b6381702b459d9980373ba7bed44079bfdc0"
+        }
+      },
+      "ibex-4": {
+        "1": {
+          "slots": 901,
+          "bytes": 1065064,
+          "b_bytes": 532512,
+          "nonzero_b_bits": 4205,
+          "rows": {
+            "two": {
+              "slots": 4,
+              "elements": 4,
+              "words": 4,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 880,
+              "elements": 880,
+              "words": 1760,
+              "b_words": 880,
+              "b_active": 136,
+              "b_bits": 2923,
+              "a_active": 258,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 10,
+              "elements": 10,
+              "words": 100,
+              "b_words": 50,
+              "b_active": 6,
+              "b_bits": 226,
+              "a_active": 6,
+              "max_words": 32
+            },
+            "array4": {
+              "slots": 6,
+              "elements": 65634,
+              "words": 131268,
+              "b_words": 65634,
+              "b_active": 33,
+              "b_bits": 1056,
+              "a_active": 3672,
+              "max_words": 131072
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 1,
+              "elements": 1,
+              "words": 1,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            }
+          },
+          "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37"
+        },
+        "2000": {
+          "slots": 901,
+          "bytes": 1065064,
+          "b_bytes": 532512,
+          "nonzero_b_bits": 1120,
+          "rows": {
+            "two": {
+              "slots": 4,
+              "elements": 4,
+              "words": 4,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 880,
+              "elements": 880,
+              "words": 1760,
+              "b_words": 880,
+              "b_active": 3,
+              "b_bits": 96,
+              "a_active": 327,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 10,
+              "elements": 10,
+              "words": 100,
+              "b_words": 50,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 37,
+              "max_words": 32
+            },
+            "array4": {
+              "slots": 6,
+              "elements": 65634,
+              "words": 131268,
+              "b_words": 65634,
+              "b_active": 32,
+              "b_bits": 1024,
+              "a_active": 3773,
+              "max_words": 131072
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 1,
+              "elements": 1,
+              "words": 1,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            }
+          },
+          "stdout_sha256": "e3ac2eb7feb808b6364bad3879c5b6381702b459d9980373ba7bed44079bfdc0"
+        }
+      },
+      "cva6-2": {
+        "1": {
+          "slots": 6092,
+          "bytes": 1186280,
+          "b_bytes": 592968,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 42,
+              "elements": 42,
+              "words": 42,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 5493,
+              "elements": 5493,
+              "words": 10986,
+              "b_words": 5493,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 1236,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 511,
+              "elements": 511,
+              "words": 4884,
+              "b_words": 2442,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 384,
+              "max_words": 136
+            },
+            "array4": {
+              "slots": 45,
+              "elements": 66147,
+              "words": 132372,
+              "b_words": 66186,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 3658,
+              "max_words": 131072
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 1,
+              "elements": 1,
+              "words": 1,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            }
+          },
+          "stdout_sha256": "34d5689af3f758dc376f0bcf156c290e6b22a4b840a00e9c2a618c9523f445ba"
+        },
+        "2000": {
+          "slots": 6092,
+          "bytes": 1186280,
+          "b_bytes": 592968,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 42,
+              "elements": 42,
+              "words": 42,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 5493,
+              "elements": 5493,
+              "words": 10986,
+              "b_words": 5493,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 1757,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 511,
+              "elements": 511,
+              "words": 4884,
+              "b_words": 2442,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 1033,
+              "max_words": 136
+            },
+            "array4": {
+              "slots": 45,
+              "elements": 66147,
+              "words": 132372,
+              "b_words": 66186,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 3791,
+              "max_words": 131072
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 1,
+              "elements": 1,
+              "words": 1,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            }
+          },
+          "stdout_sha256": "9015ce6f81adcf32b5f9dac638d926dbc9f4e39c630280251bb59bdc19c879d4"
+        }
+      },
+      "casez_struct-4": {
+        "200": {
+          "slots": 4,
+          "bytes": 296,
+          "b_bytes": 144,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 1,
+              "elements": 1,
+              "words": 1,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 2,
+              "elements": 2,
+              "words": 4,
+              "b_words": 2,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 2,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 1,
+              "elements": 16,
+              "words": 32,
+              "b_words": 16,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 16,
+              "max_words": 32
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "58e40577b2504afc53d55ae13fd0f48f246436d72d274c0e5999edddef77afaf"
+        }
+      },
+      "casez_struct-2": {
+        "200": {
+          "slots": 4,
+          "bytes": 296,
+          "b_bytes": 144,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 1,
+              "elements": 1,
+              "words": 1,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 2,
+              "elements": 2,
+              "words": 4,
+              "b_words": 2,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 2,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 1,
+              "elements": 16,
+              "words": 32,
+              "b_words": 16,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 16,
+              "max_words": 32
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "58e40577b2504afc53d55ae13fd0f48f246436d72d274c0e5999edddef77afaf"
+        }
+      },
+      "comb_chain-4": {
+        "200": {
+          "slots": 12,
+          "bytes": 184,
+          "b_bytes": 88,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 1,
+              "elements": 1,
+              "words": 1,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 11,
+              "elements": 11,
+              "words": 22,
+              "b_words": 11,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 11,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "decf287e7f064d926e8e031686bf0b0520c0701d71087f49c333e7886e39ef1c"
+        }
+      },
+      "comb_chain-2": {
+        "200": {
+          "slots": 12,
+          "bytes": 184,
+          "b_bytes": 88,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 1,
+              "elements": 1,
+              "words": 1,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 11,
+              "elements": 11,
+              "words": 22,
+              "b_words": 11,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 11,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "decf287e7f064d926e8e031686bf0b0520c0701d71087f49c333e7886e39ef1c"
+        }
+      },
+      "dyn_queue-4": {
+        "200": {
+          "slots": 4,
+          "bytes": 32,
+          "b_bytes": 0,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 2,
+              "elements": 2,
+              "words": 2,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 2,
+              "elements": 2,
+              "words": 2,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            }
+          },
+          "stdout_sha256": "57ea45f869ade3ef7e15437e2a4faba59a9f47a9ad8ba920af17ceab5126c865"
+        }
+      },
+      "dyn_queue-2": {
+        "200": {
+          "slots": 4,
+          "bytes": 32,
+          "b_bytes": 0,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 2,
+              "elements": 2,
+              "words": 2,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 2,
+              "elements": 2,
+              "words": 2,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            }
+          },
+          "stdout_sha256": "57ea45f869ade3ef7e15437e2a4faba59a9f47a9ad8ba920af17ceab5126c865"
+        }
+      },
+      "fork_join-4": {
+        "200": {
+          "slots": 7,
+          "bytes": 56,
+          "b_bytes": 0,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 6,
+              "elements": 6,
+              "words": 6,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 1,
+              "elements": 1,
+              "words": 1,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            }
+          },
+          "stdout_sha256": "f03c196eba01da8313148d1652342a0bdbc20d05cf47272279cf09c779251a86"
+        }
+      },
+      "fork_join-2": {
+        "200": {
+          "slots": 7,
+          "bytes": 56,
+          "b_bytes": 0,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 6,
+              "elements": 6,
+              "words": 6,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 1,
+              "elements": 1,
+              "words": 1,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            }
+          },
+          "stdout_sha256": "f03c196eba01da8313148d1652342a0bdbc20d05cf47272279cf09c779251a86"
+        }
+      },
+      "func_call-4": {
+        "200": {
+          "slots": 4,
+          "bytes": 32,
+          "b_bytes": 0,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 4,
+              "elements": 4,
+              "words": 4,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "cde801f5e7171b4fbdd52bacdda19684993d560c90247ae947ca5385dd7102d9"
+        }
+      },
+      "func_call-2": {
+        "200": {
+          "slots": 4,
+          "bytes": 32,
+          "b_bytes": 0,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 4,
+              "elements": 4,
+              "words": 4,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "cde801f5e7171b4fbdd52bacdda19684993d560c90247ae947ca5385dd7102d9"
+        }
+      },
+      "gate_udp-4": {
+        "200": {
+          "slots": 5,
+          "bytes": 64,
+          "b_bytes": 24,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 2,
+              "elements": 2,
+              "words": 2,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 3,
+              "elements": 3,
+              "words": 6,
+              "b_words": 3,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 3,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "6918c90e0d2b7b442e0efb22ba97e68c2f453647895ce04109e9ad76fc53abb0"
+        }
+      },
+      "gate_udp-2": {
+        "200": {
+          "slots": 5,
+          "bytes": 64,
+          "b_bytes": 24,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 2,
+              "elements": 2,
+              "words": 2,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 3,
+              "elements": 3,
+              "words": 6,
+              "b_words": 3,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 3,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "6918c90e0d2b7b442e0efb22ba97e68c2f453647895ce04109e9ad76fc53abb0"
+        }
+      },
+      "mem_rw-4": {
+        "200": {
+          "slots": 8,
+          "bytes": 16488,
+          "b_bytes": 8240,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 1,
+              "elements": 1,
+              "words": 1,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 6,
+              "elements": 6,
+              "words": 12,
+              "b_words": 6,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 6,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 1,
+              "elements": 1024,
+              "words": 2048,
+              "b_words": 1024,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 1024,
+              "max_words": 2048
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "3d9dc57644a76c81f19d312ba7119b21569c60c9f56a0fc43e33207b194d7b92"
+        }
+      },
+      "mem_rw-2": {
+        "200": {
+          "slots": 8,
+          "bytes": 16488,
+          "b_bytes": 8240,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 1,
+              "elements": 1,
+              "words": 1,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 6,
+              "elements": 6,
+              "words": 12,
+              "b_words": 6,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 6,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 1,
+              "elements": 1024,
+              "words": 2048,
+              "b_words": 1024,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 1024,
+              "max_words": 2048
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "3d9dc57644a76c81f19d312ba7119b21569c60c9f56a0fc43e33207b194d7b92"
+        }
+      },
+      "nba_burst-4": {
+        "200": {
+          "slots": 2,
+          "bytes": 16,
+          "b_bytes": 0,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 2,
+              "elements": 2,
+              "words": 2,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "67f517db9f317d56fe66d7ecfaffe6d319b6f7f168ea3ff9930819a598d58f4d"
+        }
+      },
+      "nba_burst-2": {
+        "200": {
+          "slots": 2,
+          "bytes": 16,
+          "b_bytes": 0,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 2,
+              "elements": 2,
+              "words": 2,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "67f517db9f317d56fe66d7ecfaffe6d319b6f7f168ea3ff9930819a598d58f4d"
+        }
+      },
+      "nba_shift-4": {
+        "200": {
+          "slots": 7,
+          "bytes": 1352,
+          "b_bytes": 672,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 1,
+              "elements": 1,
+              "words": 1,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 4,
+              "elements": 4,
+              "words": 8,
+              "b_words": 4,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 3,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 2,
+              "elements": 80,
+              "words": 160,
+              "b_words": 80,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 80,
+              "max_words": 128
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "19d7c3e9f8dd4ae6ec5d9bfba38291fe1828025cf688765e9f742b3f01138a0f"
+        }
+      },
+      "nba_shift-2": {
+        "200": {
+          "slots": 7,
+          "bytes": 1352,
+          "b_bytes": 672,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 1,
+              "elements": 1,
+              "words": 1,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 4,
+              "elements": 4,
+              "words": 8,
+              "b_words": 4,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 3,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 2,
+              "elements": 80,
+              "words": 160,
+              "b_words": 80,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 80,
+              "max_words": 128
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "19d7c3e9f8dd4ae6ec5d9bfba38291fe1828025cf688765e9f742b3f01138a0f"
+        }
+      },
+      "proc_wait-4": {
+        "200": {
+          "slots": 5,
+          "bytes": 1048,
+          "b_bytes": 0,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 4,
+              "elements": 130,
+              "words": 130,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 64
+            },
+            "scalar4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 1,
+              "elements": 1,
+              "words": 1,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            }
+          },
+          "stdout_sha256": "fa94ddede3f7fcfb878b09dac322c6c0a3b9994f2fca21161b261b0d90ee8db7"
+        }
+      },
+      "proc_wait-2": {
+        "200": {
+          "slots": 5,
+          "bytes": 1048,
+          "b_bytes": 0,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 4,
+              "elements": 130,
+              "words": 130,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 64
+            },
+            "scalar4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 1,
+              "elements": 1,
+              "words": 1,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            }
+          },
+          "stdout_sha256": "fa94ddede3f7fcfb878b09dac322c6c0a3b9994f2fca21161b261b0d90ee8db7"
+        }
+      },
+      "string_fmt-4": {
+        "200": {
+          "slots": 4,
+          "bytes": 32,
+          "b_bytes": 0,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 2,
+              "elements": 2,
+              "words": 2,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 2,
+              "elements": 2,
+              "words": 2,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            }
+          },
+          "stdout_sha256": "a8b01cf499a1a133cd3be278c04c8fac573b113e72b7e2b9c81a298f961dc7ef"
+        }
+      },
+      "string_fmt-2": {
+        "200": {
+          "slots": 4,
+          "bytes": 32,
+          "b_bytes": 0,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 2,
+              "elements": 2,
+              "words": 2,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 2,
+              "elements": 2,
+              "words": 2,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            }
+          },
+          "stdout_sha256": "a8b01cf499a1a133cd3be278c04c8fac573b113e72b7e2b9c81a298f961dc7ef"
+        }
+      },
+      "wide_arith-4": {
+        "200": {
+          "slots": 5,
+          "bytes": 232,
+          "b_bytes": 112,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 1,
+              "elements": 1,
+              "words": 1,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "wide4": {
+              "slots": 4,
+              "elements": 4,
+              "words": 28,
+              "b_words": 14,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 14,
+              "max_words": 8
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "4f3aea449d74e2f5504b02adb50c85d6115959cab5dc9b998073684a1967d886"
+        }
+      },
+      "wide_arith-2": {
+        "200": {
+          "slots": 5,
+          "bytes": 232,
+          "b_bytes": 112,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 1,
+              "elements": 1,
+              "words": 1,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "wide4": {
+              "slots": 4,
+              "elements": 4,
+              "words": 28,
+              "b_words": 14,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 14,
+              "max_words": 8
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "4f3aea449d74e2f5504b02adb50c85d6115959cab5dc9b998073684a1967d886"
+        }
+      },
+      "fourstate_mix-4": {
+        "200": {
+          "slots": 9,
+          "bytes": 96,
+          "b_bytes": 24,
+          "nonzero_b_bits": 16,
+          "rows": {
+            "two": {
+              "slots": 6,
+              "elements": 6,
+              "words": 6,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 3,
+              "elements": 3,
+              "words": 6,
+              "b_words": 3,
+              "b_active": 1,
+              "b_bits": 16,
+              "a_active": 3,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "4c0309781246d62e7199f6f002125f39bd454a306ee050448a592a24a5758ec7"
+        }
+      },
+      "fourstate_mix-2": {
+        "200": {
+          "slots": 9,
+          "bytes": 96,
+          "b_bytes": 24,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 6,
+              "elements": 6,
+              "words": 6,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 3,
+              "elements": 3,
+              "words": 6,
+              "b_words": 3,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 3,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "abb0a0dc909b919445e65e27441b229870feec716884733d3f54129305db5960"
+        }
+      },
+      "fifo_stream-4": {
+        "200": {
+          "slots": 24,
+          "bytes": 1368,
+          "b_bytes": 672,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 3,
+              "elements": 3,
+              "words": 3,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 20,
+              "elements": 20,
+              "words": 40,
+              "b_words": 20,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 13,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 1,
+              "elements": 64,
+              "words": 128,
+              "b_words": 64,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 64,
+              "max_words": 128
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "bf71f5f0b026f8748beb14c81ce29daeb810bf4546ccc41e265b0949b13b98b7"
+        }
+      },
+      "fifo_stream-2": {
+        "200": {
+          "slots": 24,
+          "bytes": 1368,
+          "b_bytes": 672,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 3,
+              "elements": 3,
+              "words": 3,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 20,
+              "elements": 20,
+              "words": 40,
+              "b_words": 20,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 13,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 1,
+              "elements": 64,
+              "words": 128,
+              "b_words": 64,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 64,
+              "max_words": 128
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "bf71f5f0b026f8748beb14c81ce29daeb810bf4546ccc41e265b0949b13b98b7"
+        }
+      },
+      "uart_loopback-4": {
+        "200": {
+          "slots": 24,
+          "bytes": 336,
+          "b_bytes": 144,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 6,
+              "elements": 6,
+              "words": 6,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 18,
+              "elements": 18,
+              "words": 36,
+              "b_words": 18,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 9,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "fc9553ff458d009e3ef8cc378a4f014aad46993c9475ac4afe902f9d87d012c8"
+        }
+      },
+      "uart_loopback-2": {
+        "200": {
+          "slots": 24,
+          "bytes": 336,
+          "b_bytes": 144,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 6,
+              "elements": 6,
+              "words": 6,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 18,
+              "elements": 18,
+              "words": 36,
+              "b_words": 18,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 9,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "fc9553ff458d009e3ef8cc378a4f014aad46993c9475ac4afe902f9d87d012c8"
+        }
+      },
+      "bus_fabric-4": {
+        "200": {
+          "slots": 31,
+          "bytes": 2520,
+          "b_bytes": 1256,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 1,
+              "elements": 1,
+              "words": 1,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 25,
+              "elements": 25,
+              "words": 50,
+              "b_words": 25,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 18,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 5,
+              "elements": 132,
+              "words": 264,
+              "b_words": 132,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 132,
+              "max_words": 64
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "a7b1105303cc75ede460592a6adbd91035ef1a7193bd740d22b2ebde8194cc73"
+        }
+      },
+      "bus_fabric-2": {
+        "200": {
+          "slots": 31,
+          "bytes": 2520,
+          "b_bytes": 1256,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 1,
+              "elements": 1,
+              "words": 1,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 25,
+              "elements": 25,
+              "words": 50,
+              "b_words": 25,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 18,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 5,
+              "elements": 132,
+              "words": 264,
+              "b_words": 132,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 132,
+              "max_words": 64
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "a7b1105303cc75ede460592a6adbd91035ef1a7193bd740d22b2ebde8194cc73"
+        }
+      },
+      "hierarchy_fanout-4": {
+        "200": {
+          "slots": 260,
+          "bytes": 6184,
+          "b_bytes": 3088,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 1,
+              "elements": 1,
+              "words": 1,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 258,
+              "elements": 258,
+              "words": 516,
+              "b_words": 258,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 258,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 1,
+              "elements": 128,
+              "words": 256,
+              "b_words": 128,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 128,
+              "max_words": 256
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "4d94b0507a9db43229735755b3f712d3c3dc540aa65bd8c51d6d6e5b1f5e0828"
+        }
+      },
+      "hierarchy_fanout-2": {
+        "200": {
+          "slots": 260,
+          "bytes": 6184,
+          "b_bytes": 3088,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 1,
+              "elements": 1,
+              "words": 1,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 258,
+              "elements": 258,
+              "words": 516,
+              "b_words": 258,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 258,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 1,
+              "elements": 128,
+              "words": 256,
+              "b_words": 128,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 128,
+              "max_words": 256
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "4d94b0507a9db43229735755b3f712d3c3dc540aa65bd8c51d6d6e5b1f5e0828"
+        }
+      },
+      "event_fanout-4": {
+        "200": {
+          "slots": 5,
+          "bytes": 4144,
+          "b_bytes": 2064,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 2,
+              "elements": 2,
+              "words": 2,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 2,
+              "elements": 2,
+              "words": 4,
+              "b_words": 2,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 1,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 1,
+              "elements": 256,
+              "words": 512,
+              "b_words": 256,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 256,
+              "max_words": 512
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "2a42008ffb39c9255548178f6ce20e25b70860b5b9eb35e94aeae5e3973240ad"
+        }
+      },
+      "event_fanout-2": {
+        "200": {
+          "slots": 5,
+          "bytes": 4144,
+          "b_bytes": 2064,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 2,
+              "elements": 2,
+              "words": 2,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 2,
+              "elements": 2,
+              "words": 4,
+              "b_words": 2,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 1,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 1,
+              "elements": 256,
+              "words": 512,
+              "b_words": 256,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 256,
+              "max_words": 512
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "2a42008ffb39c9255548178f6ce20e25b70860b5b9eb35e94aeae5e3973240ad"
+        }
+      },
+      "word_boundary-4": {
+        "200": {
+          "slots": 6,
+          "bytes": 112,
+          "b_bytes": 48,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 2,
+              "elements": 2,
+              "words": 2,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 2,
+              "elements": 2,
+              "words": 4,
+              "b_words": 2,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 2,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 2,
+              "elements": 2,
+              "words": 8,
+              "b_words": 4,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 3,
+              "max_words": 4
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "b0d2ab545a84d6cf204062038484f2efe1cf2f4cc71ee4e3402fb9d25558fb3c"
+        }
+      },
+      "word_boundary-2": {
+        "200": {
+          "slots": 6,
+          "bytes": 112,
+          "b_bytes": 48,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 2,
+              "elements": 2,
+              "words": 2,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 2,
+              "elements": 2,
+              "words": 4,
+              "b_words": 2,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 2,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 2,
+              "elements": 2,
+              "words": 8,
+              "b_words": 4,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 3,
+              "max_words": 4
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "b0d2ab545a84d6cf204062038484f2efe1cf2f4cc71ee4e3402fb9d25558fb3c"
+        }
+      },
+      "wide_divide-4": {
+        "200": {
+          "slots": 6,
+          "bytes": 280,
+          "b_bytes": 136,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 1,
+              "elements": 1,
+              "words": 1,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 2,
+              "elements": 2,
+              "words": 4,
+              "b_words": 2,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 2,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 3,
+              "elements": 3,
+              "words": 30,
+              "b_words": 15,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 9,
+              "max_words": 10
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "35ef9cd28ad921e41522ee76ec0f5538c1f7a3f7cb4946cdc6f5629d19ae2895"
+        }
+      },
+      "wide_divide-2": {
+        "200": {
+          "slots": 6,
+          "bytes": 280,
+          "b_bytes": 136,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 1,
+              "elements": 1,
+              "words": 1,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 2,
+              "elements": 2,
+              "words": 4,
+              "b_words": 2,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 2,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 3,
+              "elements": 3,
+              "words": 30,
+              "b_words": 15,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 9,
+              "max_words": 10
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "35ef9cd28ad921e41522ee76ec0f5538c1f7a3f7cb4946cdc6f5629d19ae2895"
+        }
+      },
+      "packed_slice-4": {
+        "200": {
+          "slots": 6,
+          "bytes": 184,
+          "b_bytes": 80,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 3,
+              "elements": 3,
+              "words": 3,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 2,
+              "elements": 2,
+              "words": 4,
+              "b_words": 2,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 2,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 1,
+              "elements": 1,
+              "words": 16,
+              "b_words": 8,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 8,
+              "max_words": 16
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "3f40b6aa1c3c8cb3c392ec2da6c67ad770f202d3b6051e6315189498c2e39e70"
+        }
+      },
+      "packed_slice-2": {
+        "200": {
+          "slots": 6,
+          "bytes": 184,
+          "b_bytes": 80,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 3,
+              "elements": 3,
+              "words": 3,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 2,
+              "elements": 2,
+              "words": 4,
+              "b_words": 2,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 2,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 1,
+              "elements": 1,
+              "words": 16,
+              "b_words": 8,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 8,
+              "max_words": 16
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "3f40b6aa1c3c8cb3c392ec2da6c67ad770f202d3b6051e6315189498c2e39e70"
+        }
+      },
+      "memory_scatter-4": {
+        "200": {
+          "slots": 7,
+          "bytes": 524360,
+          "b_bytes": 262168,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 3,
+              "elements": 3,
+              "words": 3,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 3,
+              "elements": 3,
+              "words": 6,
+              "b_words": 3,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 3,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 1,
+              "elements": 32768,
+              "words": 65536,
+              "b_words": 32768,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 32768,
+              "max_words": 65536
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "15283e715212095447a6f3f3082433d41b3a6d280e10ee9af114cd0c9157713d"
+        }
+      },
+      "memory_scatter-2": {
+        "200": {
+          "slots": 7,
+          "bytes": 524360,
+          "b_bytes": 262168,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 3,
+              "elements": 3,
+              "words": 3,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 3,
+              "elements": 3,
+              "words": 6,
+              "b_words": 3,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 3,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 1,
+              "elements": 32768,
+              "words": 65536,
+              "b_words": 32768,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 32768,
+              "max_words": 65536
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "15283e715212095447a6f3f3082433d41b3a6d280e10ee9af114cd0c9157713d"
+        }
+      },
+      "clock_domains-4": {
+        "200": {
+          "slots": 8,
+          "bytes": 120,
+          "b_bytes": 56,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 1,
+              "elements": 1,
+              "words": 1,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 7,
+              "elements": 7,
+              "words": 14,
+              "b_words": 7,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 4,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "f64631c463738fc72e3db5637834ec766e0c3d349090c4894ce415fba19167fe"
+        }
+      },
+      "clock_domains-2": {
+        "200": {
+          "slots": 8,
+          "bytes": 120,
+          "b_bytes": 56,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 1,
+              "elements": 1,
+              "words": 1,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 7,
+              "elements": 7,
+              "words": 14,
+              "b_words": 7,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 4,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "f64631c463738fc72e3db5637834ec766e0c3d349090c4894ce415fba19167fe"
+        }
+      },
+      "fourstate_arith-4": {
+        "200": {
+          "slots": 6,
+          "bytes": 128,
+          "b_bytes": 56,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 2,
+              "elements": 2,
+              "words": 2,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 1,
+              "elements": 1,
+              "words": 2,
+              "b_words": 1,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 1,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 3,
+              "elements": 3,
+              "words": 12,
+              "b_words": 6,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 3,
+              "max_words": 4
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "9aef1892ca4765fc861ed6818325bf9d0e4ff5b9be8dbc545688c18bd983c328"
+        }
+      },
+      "fourstate_arith-2": {
+        "200": {
+          "slots": 6,
+          "bytes": 128,
+          "b_bytes": 56,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 2,
+              "elements": 2,
+              "words": 2,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 1,
+              "elements": 1,
+              "words": 2,
+              "b_words": 1,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 3,
+              "elements": 3,
+              "words": 12,
+              "b_words": 6,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 3,
+              "max_words": 4
+            },
+            "array4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "resolved_bus-4": {
+        "200": {
+          "slots": 13,
+          "bytes": 224,
+          "b_bytes": 96,
+          "nonzero_b_bits": 48,
+          "rows": {
+            "two": {
+              "slots": 4,
+              "elements": 4,
+              "words": 4,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 8,
+              "elements": 8,
+              "words": 16,
+              "b_words": 8,
+              "b_active": 5,
+              "b_bits": 40,
+              "a_active": 1,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 1,
+              "elements": 4,
+              "words": 8,
+              "b_words": 4,
+              "b_active": 1,
+              "b_bits": 8,
+              "a_active": 2,
+              "max_words": 8
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "9ec1aa37fc7074887573ff12808fcd97bfdc8b54fde3c69e7ab79d90098c8a8a"
+        }
+      },
+      "resolved_bus-2": {
+        "200": {
+          "slots": 13,
+          "bytes": 224,
+          "b_bytes": 96,
+          "nonzero_b_bits": 0,
+          "rows": {
+            "two": {
+              "slots": 4,
+              "elements": 4,
+              "words": 4,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 8,
+              "elements": 8,
+              "words": 16,
+              "b_words": 8,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "array4": {
+              "slots": 1,
+              "elements": 4,
+              "words": 8,
+              "b_words": 4,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 2,
+              "max_words": 8
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            }
+          },
+          "stdout_sha256": "3636fdf18861c8f4d377a8822d49b67f0826d7193f3e0c704d4a0a7d2f016307"
+        }
+      },
+      "cva6-4": {
+        "1": {
+          "slots": 6092,
+          "bytes": 1186280,
+          "b_bytes": 592968,
+          "nonzero_b_bits": 46719,
+          "rows": {
+            "two": {
+              "slots": 42,
+              "elements": 42,
+              "words": 42,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 5493,
+              "elements": 5493,
+              "words": 10986,
+              "b_words": 5493,
+              "b_active": 886,
+              "b_bits": 10947,
+              "a_active": 2064,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 511,
+              "elements": 511,
+              "words": 4884,
+              "b_words": 2442,
+              "b_active": 360,
+              "b_bits": 14329,
+              "a_active": 713,
+              "max_words": 136
+            },
+            "array4": {
+              "slots": 45,
+              "elements": 66147,
+              "words": 132372,
+              "b_words": 66186,
+              "b_active": 426,
+              "b_bits": 21443,
+              "a_active": 4084,
+              "max_words": 131072
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 1,
+              "elements": 1,
+              "words": 1,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            }
+          },
+          "stdout_sha256": "34d5689af3f758dc376f0bcf156c290e6b22a4b840a00e9c2a618c9523f445ba"
+        },
+        "2000": {
+          "slots": 6092,
+          "bytes": 1186280,
+          "b_bytes": 592968,
+          "nonzero_b_bits": 32658,
+          "rows": {
+            "two": {
+              "slots": 42,
+              "elements": 42,
+              "words": 42,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            },
+            "scalar4": {
+              "slots": 5493,
+              "elements": 5493,
+              "words": 10986,
+              "b_words": 5493,
+              "b_active": 555,
+              "b_bits": 6711,
+              "a_active": 2271,
+              "max_words": 2
+            },
+            "wide4": {
+              "slots": 511,
+              "elements": 511,
+              "words": 4884,
+              "b_words": 2442,
+              "b_active": 192,
+              "b_bits": 8818,
+              "a_active": 1209,
+              "max_words": 136
+            },
+            "array4": {
+              "slots": 45,
+              "elements": 66147,
+              "words": 132372,
+              "b_words": 66186,
+              "b_active": 278,
+              "b_bits": 17129,
+              "a_active": 4069,
+              "max_words": 131072
+            },
+            "real": {
+              "slots": 0,
+              "elements": 0,
+              "words": 0,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 0
+            },
+            "handle": {
+              "slots": 1,
+              "elements": 1,
+              "words": 1,
+              "b_words": 0,
+              "b_active": 0,
+              "b_bits": 0,
+              "a_active": 0,
+              "max_words": 1
+            }
+          },
+          "stdout_sha256": "9015ce6f81adcf32b5f9dac638d926dbc9f4e39c630280251bb59bdc19c879d4"
+        }
+      }
+    }
+  },
+  "services": {
+    "revision": "b88a32a6122e35e8d1ed53548a13a896cefd5fa6",
+    "probe_sha256": "c9d62c0442046ad5b59c522f8867f899eab67912ad439fea53597354c34b2c4d",
+    "original_sha256": "16b97d6ba2aa1c3b46cf4271860225c7f3714545eb1d92b41a8d36e253be1d0e",
+    "samples": {
+      "ibex-2": {
+        "1": {
+          "stats_sha256": "c98a90e41f34dbd0a3b6153640441cba0cdb133a3ed56930840850581cdf42b5",
+          "counts": {
+            "slot_words": {
+              "two": 9,
+              "scalar4": 1277,
+              "wide4": 12,
+              "array4": 4,
+              "real": 0,
+              "handle": 0
+            },
+            "write": {
+              "two": 3,
+              "scalar4": 836,
+              "wide4": 15,
+              "array4": 51,
+              "real": 0,
+              "handle": 0
+            },
+            "schedule_nba": {
+              "two": 0,
+              "scalar4": 2,
+              "wide4": 31,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            }
+          }
+        },
+        "2000": {
+          "stats_sha256": "3e9c0c93d931050c81008fd28520443f95f54143c5c71802695e5c017018a509",
+          "counts": {
+            "slot_words": {
+              "two": 9165,
+              "scalar4": 2064602,
+              "wide4": 21838,
+              "array4": 8166,
+              "real": 0,
+              "handle": 0
+            },
+            "write": {
+              "two": 4001,
+              "scalar4": 921947,
+              "wide4": 13992,
+              "array4": 7031,
+              "real": 0,
+              "handle": 0
+            },
+            "schedule_nba": {
+              "two": 0,
+              "scalar4": 72778,
+              "wide4": 2892,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            }
+          }
+        }
+      },
+      "cva6-2": {
+        "1": {
+          "stats_sha256": "268324173e1769623b7b1138535a454b1e24fb9fede91afec7a788be1e438eda",
+          "counts": {
+            "slot_words": {
+              "two": 19,
+              "scalar4": 16022,
+              "wide4": 4304,
+              "array4": 199,
+              "real": 0,
+              "handle": 0
+            },
+            "write": {
+              "two": 3,
+              "scalar4": 4751,
+              "wide4": 3680,
+              "array4": 89,
+              "real": 0,
+              "handle": 0
+            },
+            "schedule_nba": {
+              "two": 9,
+              "scalar4": 210,
+              "wide4": 1,
+              "array4": 2,
+              "real": 0,
+              "handle": 0
+            }
+          }
+        },
+        "2000": {
+          "stats_sha256": "75a4c72a774816fe9739f5aad9352c830964e6ea0d1e4e0e1707c277ac14eb54",
+          "counts": {
+            "slot_words": {
+              "two": 32106,
+              "scalar4": 1663418,
+              "wide4": 2175726,
+              "array4": 24776,
+              "real": 0,
+              "handle": 0
+            },
+            "write": {
+              "two": 4001,
+              "scalar4": 505522,
+              "wide4": 310091,
+              "array4": 13397,
+              "real": 0,
+              "handle": 0
+            },
+            "schedule_nba": {
+              "two": 18000,
+              "scalar4": 330877,
+              "wide4": 2460,
+              "array4": 140,
+              "real": 0,
+              "handle": 0
+            }
+          }
+        }
+      },
+      "casez_struct-2": {
+        "200": {
+          "stats_sha256": "d64a7b53afbdb1e744df332e6d387e6ac79ad96e173703cf3d2901a33217eaef",
+          "counts": {
+            "slot_words": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "write": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "schedule_nba": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            }
+          }
+        }
+      },
+      "comb_chain-2": {
+        "200": {
+          "stats_sha256": "e261ec59a50083de748e9b6de8f7902af67ff2fb2e1a7d1513e3bb20e0032b26",
+          "counts": {
+            "slot_words": {
+              "two": 200,
+              "scalar4": 1217,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "write": {
+              "two": 0,
+              "scalar4": 1005,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "schedule_nba": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            }
+          }
+        }
+      },
+      "dyn_queue-2": {
+        "200": {
+          "stats_sha256": "c384e27d5f84cbed5124f432dcdac82690c581a7cc5bfc726d536b5853e66e7a",
+          "counts": {
+            "slot_words": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "write": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "schedule_nba": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            }
+          }
+        }
+      },
+      "fork_join-2": {
+        "200": {
+          "stats_sha256": "1708339a9f36ed4513b4e0659a913d3d8a4c0146c7339edcdc81090ff0e01636",
+          "counts": {
+            "slot_words": {
+              "two": 600,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "write": {
+              "two": 200,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "schedule_nba": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            }
+          }
+        }
+      },
+      "func_call-2": {
+        "200": {
+          "stats_sha256": "ed4b85131f68dfc808386110796cbdadbbf4a5125c46a061286c46b3169e6eb0",
+          "counts": {
+            "slot_words": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "write": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "schedule_nba": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            }
+          }
+        }
+      },
+      "gate_udp-2": {
+        "200": {
+          "stats_sha256": "1b34d5a21c97b57bfa1fb36072aa59f6dfff6378bcbf3a518346d4a5c624d9c0",
+          "counts": {
+            "slot_words": {
+              "two": 0,
+              "scalar4": 16089,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "write": {
+              "two": 0,
+              "scalar4": 10452,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "schedule_nba": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            }
+          }
+        }
+      },
+      "mem_rw-2": {
+        "200": {
+          "stats_sha256": "4fbfc98df6d72d7938fe156cc09f47fe8da577fd4f3eccd3150a4c325f38ee5b",
+          "counts": {
+            "slot_words": {
+              "two": 0,
+              "scalar4": 2399,
+              "wide4": 0,
+              "array4": 200,
+              "real": 0,
+              "handle": 0
+            },
+            "write": {
+              "two": 0,
+              "scalar4": 399,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "schedule_nba": {
+              "two": 0,
+              "scalar4": 1000,
+              "wide4": 0,
+              "array4": 200,
+              "real": 0,
+              "handle": 0
+            }
+          }
+        }
+      },
+      "nba_burst-2": {
+        "200": {
+          "stats_sha256": "3d4d0c73c76a69195ca7753dea4b0b41f204c826f002cd00cbb65f81a6e0f03a",
+          "counts": {
+            "slot_words": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "write": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "schedule_nba": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            }
+          }
+        }
+      },
+      "nba_shift-2": {
+        "200": {
+          "stats_sha256": "51eb03da79d1758615f3d9210e57e10d44199802abbc1aafbdb9a0bd6df15c50",
+          "counts": {
+            "slot_words": {
+              "two": 0,
+              "scalar4": 4197,
+              "wide4": 0,
+              "array4": 18905,
+              "real": 0,
+              "handle": 0
+            },
+            "write": {
+              "two": 0,
+              "scalar4": 400,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "schedule_nba": {
+              "two": 0,
+              "scalar4": 200,
+              "wide4": 0,
+              "array4": 16000,
+              "real": 0,
+              "handle": 0
+            }
+          }
+        }
+      },
+      "proc_wait-2": {
+        "200": {
+          "stats_sha256": "c7811388c5d468bfb551a556b7c65fe55ab2e1c64dd7bc7bf2e46ca1d62cde83",
+          "counts": {
+            "slot_words": {
+              "two": 4853,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "write": {
+              "two": 4853,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "schedule_nba": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            }
+          }
+        }
+      },
+      "string_fmt-2": {
+        "200": {
+          "stats_sha256": "bd8bf9cf50d0be4d83e160137244c470942a905c73230ffad569cd4980e830b3",
+          "counts": {
+            "slot_words": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "write": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "schedule_nba": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            }
+          }
+        }
+      },
+      "wide_arith-2": {
+        "200": {
+          "stats_sha256": "ecc09941afcf3acfeafe231393f7aa2036172da3f8b1bb7bf7f1df1852e1c2ae",
+          "counts": {
+            "slot_words": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "write": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "schedule_nba": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            }
+          }
+        }
+      },
+      "fourstate_mix-2": {
+        "200": {
+          "stats_sha256": "19774978f74327c0aa7ed4d28bd74c58430a59e3857a8fcfb2d8b2a1ad98d43d",
+          "counts": {
+            "slot_words": {
+              "two": 0,
+              "scalar4": 402,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "write": {
+              "two": 0,
+              "scalar4": 201,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "schedule_nba": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            }
+          }
+        }
+      },
+      "fifo_stream-2": {
+        "200": {
+          "stats_sha256": "548f472c14ee264288b4ff849dd6e29084f2c71d9fd289fdfee9cfa387d03501",
+          "counts": {
+            "slot_words": {
+              "two": 333,
+              "scalar4": 3924,
+              "wide4": 0,
+              "array4": 133,
+              "real": 0,
+              "handle": 0
+            },
+            "write": {
+              "two": 333,
+              "scalar4": 1947,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "schedule_nba": {
+              "two": 0,
+              "scalar4": 507,
+              "wide4": 0,
+              "array4": 160,
+              "real": 0,
+              "handle": 0
+            }
+          }
+        }
+      },
+      "uart_loopback-2": {
+        "200": {
+          "stats_sha256": "374d654571a9a630fa7e6205d9c5fb35623591928c0534832ae765ef448e1f27",
+          "counts": {
+            "slot_words": {
+              "two": 13200,
+              "scalar4": 18718,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "write": {
+              "two": 0,
+              "scalar4": 11918,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "schedule_nba": {
+              "two": 4600,
+              "scalar4": 8600,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            }
+          }
+        }
+      },
+      "bus_fabric-2": {
+        "200": {
+          "stats_sha256": "462fbe872bd6c7c1a00e61a3c5f2539be05ea1b1d360041dea9f760a0aed5a53",
+          "counts": {
+            "slot_words": {
+              "two": 0,
+              "scalar4": 14355,
+              "wide4": 0,
+              "array4": 2401,
+              "real": 0,
+              "handle": 0
+            },
+            "write": {
+              "two": 0,
+              "scalar4": 8448,
+              "wide4": 0,
+              "array4": 1474,
+              "real": 0,
+              "handle": 0
+            },
+            "schedule_nba": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 200,
+              "real": 0,
+              "handle": 0
+            }
+          }
+        }
+      },
+      "hierarchy_fanout-2": {
+        "200": {
+          "stats_sha256": "8f5c4aff770da01ab3e5310468c4405cda7e648ce49445d046ca407f4e1ea305",
+          "counts": {
+            "slot_words": {
+              "two": 0,
+              "scalar4": 77184,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "write": {
+              "two": 0,
+              "scalar4": 51456,
+              "wide4": 0,
+              "array4": 25728,
+              "real": 0,
+              "handle": 0
+            },
+            "schedule_nba": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            }
+          }
+        }
+      },
+      "event_fanout-2": {
+        "200": {
+          "stats_sha256": "0f40ec44f5e328a3f043c5ef052266d9362206a80a1fbcae0f943055e38cde1a",
+          "counts": {
+            "slot_words": {
+              "two": 51200,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 3011,
+              "real": 0,
+              "handle": 0
+            },
+            "write": {
+              "two": 0,
+              "scalar4": 400,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "schedule_nba": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 3011,
+              "real": 0,
+              "handle": 0
+            }
+          }
+        }
+      },
+      "word_boundary-2": {
+        "200": {
+          "stats_sha256": "d2395fc28bac065e00211477c94f96adae1fd305115f52285a0664d566121031",
+          "counts": {
+            "slot_words": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "write": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "schedule_nba": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            }
+          }
+        }
+      },
+      "wide_divide-2": {
+        "200": {
+          "stats_sha256": "07888f37acdf2a86efea7fa6550ca1515c9fc395ba44364aa0d7f388ae481426",
+          "counts": {
+            "slot_words": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "write": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "schedule_nba": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            }
+          }
+        }
+      },
+      "packed_slice-2": {
+        "200": {
+          "stats_sha256": "11807a96eaa834d075dce8f61552ad2757f101b8c45de15f41bc6ac6d80f9d95",
+          "counts": {
+            "slot_words": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "write": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "schedule_nba": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            }
+          }
+        }
+      },
+      "memory_scatter-2": {
+        "200": {
+          "stats_sha256": "a146f3fb300bb64d0a119cbd633e2b251d08c0d1b2e560e9515deb0349229bdb",
+          "counts": {
+            "slot_words": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "write": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "schedule_nba": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            }
+          }
+        }
+      },
+      "clock_domains-2": {
+        "200": {
+          "stats_sha256": "e0e9027766afd9bd6248e8df80328a58691fb24e912721e0c1047355026b40dc",
+          "counts": {
+            "slot_words": {
+              "two": 0,
+              "scalar4": 9300,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "write": {
+              "two": 0,
+              "scalar4": 6200,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "schedule_nba": {
+              "two": 0,
+              "scalar4": 3100,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            }
+          }
+        }
+      },
+      "fourstate_arith-2": {
+        "200": {
+          "stats_sha256": "40e10eb3233041f7acf79217400d87abd3f16903ac4111ea6d7391544c905094",
+          "counts": {
+            "slot_words": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "write": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "schedule_nba": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            }
+          }
+        }
+      },
+      "resolved_bus-2": {
+        "200": {
+          "stats_sha256": "39bbe28a31a0c5040c82b9883fa597b820a47e35a6ce071d0b561973851beaec",
+          "counts": {
+            "slot_words": {
+              "two": 0,
+              "scalar4": 484,
+              "wide4": 0,
+              "array4": 484,
+              "real": 0,
+              "handle": 0
+            },
+            "write": {
+              "two": 0,
+              "scalar4": 484,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            },
+            "schedule_nba": {
+              "two": 0,
+              "scalar4": 0,
+              "wide4": 0,
+              "array4": 0,
+              "real": 0,
+              "handle": 0
+            }
+          }
+        }
+      }
+    }
+  },
+  "full": {
+    "ibex-2": {
+      "cycle_limit": 443198,
+      "cycles": 433198,
+      "probe_sha256": "dc1bb639502a3e8362d79a7afbba57d276be32f9f99d44cc1efcfec75ca18818",
+      "memory": {
+        "slots": 901,
+        "bytes": 1065064,
+        "b_bytes": 532512,
+        "nonzero_b_bits": 0,
+        "rows": {
+          "two": {
+            "slots": 4,
+            "elements": 4,
+            "words": 4,
+            "b_words": 0,
+            "b_active": 0,
+            "b_bits": 0,
+            "a_active": 0,
+            "max_words": 1
+          },
+          "scalar4": {
+            "slots": 880,
+            "elements": 880,
+            "words": 1760,
+            "b_words": 880,
+            "b_active": 0,
+            "b_bits": 0,
+            "a_active": 282,
+            "max_words": 2
+          },
+          "wide4": {
+            "slots": 10,
+            "elements": 10,
+            "words": 100,
+            "b_words": 50,
+            "b_active": 0,
+            "b_bits": 0,
+            "a_active": 27,
+            "max_words": 32
+          },
+          "array4": {
+            "slots": 6,
+            "elements": 65634,
+            "words": 131268,
+            "b_words": 65634,
+            "b_active": 0,
+            "b_bits": 0,
+            "a_active": 4129,
+            "max_words": 131072
+          },
+          "real": {
+            "slots": 0,
+            "elements": 0,
+            "words": 0,
+            "b_words": 0,
+            "b_active": 0,
+            "b_bits": 0,
+            "a_active": 0,
+            "max_words": 0
+          },
+          "handle": {
+            "slots": 1,
+            "elements": 1,
+            "words": 1,
+            "b_words": 0,
+            "b_active": 0,
+            "b_bits": 0,
+            "a_active": 0,
+            "max_words": 1
+          }
+        },
+        "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e"
+      },
+      "traffic": {
+        "stats_sha256": "3620f9b92445f244e70bf83445a14b9bd80ebc00e9253ee358d8296aa0a4af02",
+        "counts": {
+          "slot_words": {
+            "two": 1987949,
+            "scalar4": 454140759,
+            "wide4": 4935942,
+            "array4": 1767920,
+            "real": 0,
+            "handle": 0
+          },
+          "write": {
+            "two": 866397,
+            "scalar4": 205456012,
+            "wide4": 3011070,
+            "array4": 1471642,
+            "real": 0,
+            "handle": 0
+          },
+          "schedule_nba": {
+            "two": 0,
+            "scalar4": 15677364,
+            "wide4": 702907,
+            "array4": 0,
+            "real": 0,
+            "handle": 0
+          }
+        }
+      }
+    },
+    "cva6-2": {
+      "cycle_limit": 3000000,
+      "cycles": 1051805,
+      "probe_sha256": "dc1bb639502a3e8362d79a7afbba57d276be32f9f99d44cc1efcfec75ca18818",
+      "memory": {
+        "slots": 6092,
+        "bytes": 1186280,
+        "b_bytes": 592968,
+        "nonzero_b_bits": 0,
+        "rows": {
+          "two": {
+            "slots": 42,
+            "elements": 42,
+            "words": 42,
+            "b_words": 0,
+            "b_active": 0,
+            "b_bits": 0,
+            "a_active": 0,
+            "max_words": 1
+          },
+          "scalar4": {
+            "slots": 5493,
+            "elements": 5493,
+            "words": 10986,
+            "b_words": 5493,
+            "b_active": 0,
+            "b_bits": 0,
+            "a_active": 1654,
+            "max_words": 2
+          },
+          "wide4": {
+            "slots": 511,
+            "elements": 511,
+            "words": 4884,
+            "b_words": 2442,
+            "b_active": 0,
+            "b_bits": 0,
+            "a_active": 990,
+            "max_words": 136
+          },
+          "array4": {
+            "slots": 45,
+            "elements": 66147,
+            "words": 132372,
+            "b_words": 66186,
+            "b_active": 0,
+            "b_bits": 0,
+            "a_active": 4214,
+            "max_words": 131072
+          },
+          "real": {
+            "slots": 0,
+            "elements": 0,
+            "words": 0,
+            "b_words": 0,
+            "b_active": 0,
+            "b_bits": 0,
+            "a_active": 0,
+            "max_words": 0
+          },
+          "handle": {
+            "slots": 1,
+            "elements": 1,
+            "words": 1,
+            "b_words": 0,
+            "b_active": 0,
+            "b_bits": 0,
+            "a_active": 0,
+            "max_words": 1
+          }
+        },
+        "stdout_sha256": "78d54597ee2cacb656bde25043c9ef7f97b6bc6bc69f5a5af7f0c5473ce77c78"
+      },
+      "traffic": {
+        "stats_sha256": "b58e9793ebea4e2ee000d3f784f48aa7ab94667c950a858212eeeaa861cb83cc",
+        "counts": {
+          "slot_words": {
+            "two": 16666355,
+            "scalar4": 908546273,
+            "wide4": 1040445624,
+            "array4": 17337507,
+            "real": 0,
+            "handle": 0
+          },
+          "write": {
+            "two": 2103611,
+            "scalar4": 278333756,
+            "wide4": 162529949,
+            "array4": 10076025,
+            "real": 0,
+            "handle": 0
+          },
+          "schedule_nba": {
+            "two": 9466245,
+            "scalar4": 173634415,
+            "wide4": 1290044,
+            "array4": 140,
+            "real": 0,
+            "handle": 0
+          }
+        }
+      }
+    }
+  },
+  "difference": {
+    "ibex-2": {
+      "calls_by_category": {
+        "two": 2854334,
+        "scalar4": 675272020,
+        "wide4": 8649861,
+        "array4": 3239507,
+        "real": 0,
+        "handle": 0
+      },
+      "total": 690015722
+    },
+    "cva6-2": {
+      "calls_by_category": {
+        "two": 28236180,
+        "scalar4": 1360493461,
+        "wide4": 1204257632,
+        "array4": 27413382,
+        "real": 0,
+        "handle": 0
+      },
+      "total": 2620400655
+    }
+  }
+}
