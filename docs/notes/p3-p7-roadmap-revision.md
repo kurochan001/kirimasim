@@ -32,7 +32,7 @@ The maintainer judged P4 complete on 2026-12-01, at `d7700a67`. [Exit record](p4
 
 The maintainer started P5 on 2026-12-02. A plan that breaks P5 into work items, with the decisions it needs, was written and approved the same day (items 1 and 3 to 16 of its decisions, as recommended; the licence review stays with the maintainer); the approved scope below does not change. [P5 plan](p5-plan.md)
 
-The five [P7 UVM work items](p7-uvm-baseline.md) are implemented on `main`. The [SPI measurements](../BENCHMARKS.md#p7-spi-avip) compare source and saved SIR within kirimasim. Timing against another simulator still requires equivalent runs.
+The five [P7 UVM work items](p7-uvm-baseline.md) are implemented on `main`. The [SPI measurements](../BENCHMARKS.md#p7-spi-avip) compare source and saved SIR within kirimasim. Timing against another simulator still requires equivalent runs. The conditions for judging P7 complete are proposed in the [P7 exit proposal](p7-exit-proposal.md) (2026-12-15, not yet approved).
 
 ## Phase mapping
 
