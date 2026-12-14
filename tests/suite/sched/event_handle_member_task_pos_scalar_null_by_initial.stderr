@@ -1,0 +1,1 @@
+event_handle_member_task_pos_scalar_null_by_initial.sv:32: fatal: null virtual interface [top.count @ 0ns]

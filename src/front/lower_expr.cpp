@@ -628,7 +628,12 @@ std::optional<sir::SlotRange> Lowerer::eventSlot(const ast::Expression& e) {
             if (!constInt(rs.left()) || !constInt(rs.right())) return std::nullopt;
             x = &rs.value();
         } else if (x->kind == ast::ExpressionKind::MemberAccess) {
+            // A member through a handle, a virtual interface or a class
+            // handle, is chosen when the expression is evaluated (25.9,
+            // 8.4): an expression, decided here before its place is
+            // lowered, so that the question leaves no code and no write.
             x = &x->as<ast::MemberAccessExpression>().value();
+            if (x->type->isVirtualInterface() || x->type->isClass()) return std::nullopt;
         } else {
             break;
         }

@@ -1221,6 +1221,11 @@ add_test(NAME tools/gen_virtual_interface_table_matrix
             ${PROJECT_SOURCE_DIR}/tools/gen_virtual_interface_table_matrix.py --check)
 set_tests_properties(tools/gen_virtual_interface_table_matrix PROPERTIES LABELS Tools)
 
+add_test(NAME tools/gen_event_handle_member_matrix
+    COMMAND Python3::Interpreter
+            ${PROJECT_SOURCE_DIR}/tools/gen_event_handle_member_matrix.py --check)
+set_tests_properties(tools/gen_event_handle_member_matrix PROPERTIES LABELS Tools)
+
 add_test(NAME tools/gen_clocking_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_clocking_matrix.py --check)
 set_tests_properties(tools/gen_clocking_matrix PROPERTIES LABELS Tools)

@@ -1,0 +1,1 @@
+event_handle_member_task_iff_modport_null_by_ff.sv:32: fatal: null virtual interface [top.count @ 0ns]

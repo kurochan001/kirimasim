@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Two-state execution now preserves wildcard masks in constant patterns for `casez`, `casex`, `==?`, `!=?` and `inside` (#225).
+- Virtual interfaces: an event control on a member reached through a virtual interface handle, such as `always_ff @(posedge v.clk)` or `@(posedge v.clk)` in an initial procedure, task or fork branch, was recorded as a write of that member in every instance. When an `always_ff` procedure waited on the member or wrote it, compilation stopped with an internal error of the SIR verifier (exit code 3) (#208). The event control now writes nothing; it is evaluated when the wait is armed, so a handle that is still null then is the fatal error `null virtual interface` (1800-2023 9.4.2, 25.9; SCHEDULER_SPEC 9.5; UNSPECIFIED_BEHAVIOR D10).
 - Virtual interfaces: when the design had no instance of an interface, code that read, wrote, waited on or called through a virtual interface of that type stopped compilation with an internal error of the SIR verifier (exit code 3), even where it never ran (#226). It now compiles and runs; such a handle can only be null, and an access through it that runs is the fatal error `null virtual interface` at the access, as with instances (1800-2023 25.9; SIR_SPEC 3.2.3).
 
 ## [0.6.1] - 2026-12-07
