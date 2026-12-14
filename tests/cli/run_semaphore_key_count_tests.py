@@ -4,9 +4,11 @@
 
 """Check semaphore request counts after conversion to int (1800-2023 15.3).
 
-A negative initial balance is valid. A negative method argument raises a
-design error. The final procedure measures the balance after the operation,
-including on the error path (SCHEDULER_SPEC 16.2).
+A negative initial balance is valid. A negative argument of put() or get()
+raises a design error that ends the run; one of try_get(), whose result
+15.3.4 gives, reports the error as $error does, returns 0 and the run goes
+on (SCHEDULER_SPEC 16.2, approved 2026-12-14, #209). The final procedure
+measures the balance after the operation, including on the error path.
 """
 
 import itertools
@@ -48,8 +50,9 @@ def main():
                                     capture_output=True, text=True, timeout=20)
             errors = [s for s in result.stderr.splitlines() if ": error:" in s]
             if count < 0:
-                ok = (result.returncode == 2 and result.stdout.splitlines() == ["remaining 2"]
-                      and len(errors) == 1
+                stdout = ["returned 0", "remaining 2"] if method == "try_get" else ["remaining 2"]
+                ok = (result.returncode == (0 if method == "try_get" else 2)
+                      and result.stdout.splitlines() == stdout and len(errors) == 1
                       and f"top.sv:{line}: error: negative semaphore key count" in errors[0])
             else:
                 balance = 2 + count if method == "put" else 2 - count
