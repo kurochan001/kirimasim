@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_memory_enum_matrix.py@1
+:generator: gen_memory_enum_matrix.py@2
 :top_module: top
 :expected_stdout: @memory_enum_generate.expected
 :expected_stderr: @memory_enum_generate.stderr
@@ -29,9 +29,11 @@ module top;
       $readmemh("e0.mem", m);
       $display("hex: %s %s %s", m[0].name, m[1].name, m[2].name);
       $readmemb("l0.mem", n);
-      $display("low_digits: %s %s", n[0].name, n[1].name);
+      $display("zero_digits: %s %s", n[0].name, n[1].name);
       $readmemh("k0.mem", k);
       $display("two_state_x: %s %s", k[0].name, k[1].name);
+      $readmemb("k1.mem", k);
+      $display("two_state_x_above: %s %s", k[0].name, k[1].name);
       $readmemh("e1.mem", m, 2, 1);
       $display("down: %s %s %s", m[0].name, m[1].name, m[2].name);
       $readmemh("e2.mem", m);
@@ -42,8 +44,9 @@ module top;
   end
   initial begin
     fd = $fopen("e0.mem", "w"); $fwrite(fd, "1 5 9\n"); $fclose(fd);
-    fd = $fopen("l0.mem", "w"); $fwrite(fd, "110\n00\n"); $fclose(fd);
+    fd = $fopen("l0.mem", "w"); $fwrite(fd, "010\n00\n"); $fclose(fd);
     fd = $fopen("k0.mem", "w"); $fwrite(fd, "x 1\n"); $fclose(fd);
+    fd = $fopen("k1.mem", "w"); $fwrite(fd, "x01\n0\n"); $fclose(fd);
     fd = $fopen("e1.mem", "w"); $fwrite(fd, "9 1\n"); $fclose(fd);
     fd = $fopen("e2.mem", "w"); $fwrite(fd, "@1 5\n"); $fclose(fd);
     fd = $fopen("q0.mem", "w"); $fwrite(fd, "1 5 9 1\n"); $fclose(fd);

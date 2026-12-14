@@ -11,17 +11,20 @@ an enumerated type (TEST_SUITE.md, "Mechanism matrix") in tests/suite/proc/.
 The rules (21.4.2, SYSTEM_TASKS.md 7.1), with those of any memory
 (tools/gen_memory_file_matrix.py):
 
-- A word goes into an element as into a memory of the base type: the low
-  digits of a longer number, x and z as 0 for a 2-state base type.
+- A word goes into an element as into a memory of the base type, x and z
+  as 0 for a 2-state base type, and its whole number counts: a digit
+  above the width of the base type that is not 0 makes it no value of the
+  type, and zeros there change nothing.
 - The word must then be the value of one of the type's items. One that is
   not is a run-time error of the design: reading stops, the words read
   before stay, and the run ends with code 2 (final procedures still run).
 
 The axes: the way of reading (the cells below: the radix, the base type,
-the address arguments, an address in the file, two dimensions) and the
-container of the calls (an initial procedure, a task, a function, a fork
-branch, a task in a generate block); two tests end the run, with a number
-that is no value and with a z in a 4-state type.
+zeros and an x above the width, the address arguments, an address in the
+file, two dimensions) and the container of the calls (an initial
+procedure, a task, a function, a fork branch, a task in a generate
+block); two tests end the run, with a number that is no value and with a
+z in a 4-state type.
 
 The expected outputs follow from the rules above, without reading
 kirimasim's code. For reference, checked 2026-10-21: Icarus 14.0 devel,
@@ -36,7 +39,7 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parent.parent / "tests" / "suite" / "proc"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 1
+VERSION = 2
 
 CONTAINERS = ["initial", "task", "function", "fork", "generate"]
 
@@ -50,10 +53,12 @@ MEMS = ["e_t m [0:2];", "l_t n [0:1];", "k_t k [0:1];", "e_t q [0:1][0:1];"]
 CELLS = [
     ("hex", "e0.mem", "1 5 9", '$readmemh("e0.mem", m);',
      ["m[0]", "m[1]", "m[2]"], ["A", "B", "C"]),
-    ("low_digits", "l0.mem", "110\\n00", '$readmemb("l0.mem", n);',
+    ("zero_digits", "l0.mem", "010\\n00", '$readmemb("l0.mem", n);',
      ["n[0]", "n[1]"], ["L2", "L0"]),
     ("two_state_x", "k0.mem", "x 1", '$readmemh("k0.mem", k);',
      ["k[0]", "k[1]"], ["K0", "K1"]),
+    ("two_state_x_above", "k1.mem", "x01\\n0", '$readmemb("k1.mem", k);',
+     ["k[0]", "k[1]"], ["K1", "K0"]),
     ("down", "e1.mem", "9 1", '$readmemh("e1.mem", m, 2, 1);',
      ["m[0]", "m[1]", "m[2]"], ["A", "A", "C"]),
     ("address", "e2.mem", "@1 5", '$readmemh("e2.mem", m);',
