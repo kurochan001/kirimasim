@@ -2,7 +2,7 @@
 
 [日本語](p16-assertions-language-plan.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-14. Base `84430350`. Status: **proposed, not approved**. It was written at the maintainer's request: item A3 of the [handoff of 2026-12-14](claude-code-handoff-2026-12-14.md), step 2. The number P16 is itself a proposal (question 1). Nothing in `docs/spec/`, the README, `CLAUDE.md`, the tests or the code changes with this note. The amendments it needs are listed in "Places of the specifications" and in "Approvals this plan needs". Clauses are those of IEEE 1800-2023.
+Date: 2026-12-14. Base `84430350`. Status: **approved on 2026-12-14**, with the recommended answer to each question. It was written at the maintainer's request: item A3 of the [handoff of 2026-12-14](claude-code-handoff-2026-12-14.md), step 2. The number P16 was approved with it (question 1). Nothing in `docs/spec/`, `CLAUDE.md`, the tests or the code changes with this note; the README's phase table gained the line below. The amendments it needs are listed in "Places of the specifications" and in "Approvals this plan needs". Clauses are those of IEEE 1800-2023.
 
 ## Purpose
 
@@ -169,15 +169,17 @@ The matrices:
   - So P16 does not wait for P7 to close, and P7 does not wait for P16.
   - P7's final RTL tuning follows P15 M4, which P16's turn-taking with P15 respects.
 
-### Proposed line of the README's phase table
+### The line of the README's phase table
 
-The README is not changed by this note. The line that would follow the approval, with links relative to the README, is below; `README.ja.md` would take its translation.
+The README took this line on the approval, with links relative to the README; `README.ja.md` took its translation.
 
 ```text
-| P16 | Assertions on several clocks and the rest of the language: concurrent properties and sample histories on any clocking event, with the gating of `$past`; assertions in procedures, `expect` and the inferred clocking functions; `let` in every scope, events used as values and `wait_order`; checkers; sequences and properties on several clocks, with global clocking; asynchronous aborts and recursive properties; the remaining `randsequence` forms and `shuffle` | Proposed, not yet approved ([plan](docs/notes/p16-assertions-language-plan.md), [survey](docs/notes/p16-survey.md) at `84430350`) |
+| P16 | Assertions on several clocks and the rest of the language: concurrent properties and sample histories on any clocking event, with the gating of `$past`; assertions in procedures, `expect` and the inferred clocking functions; `let` in every scope, events used as values and `wait_order`; checkers; sequences and properties on several clocks, with global clocking; asynchronous aborts and recursive properties; the remaining `randsequence` forms and `shuffle` | Approved on 2026-12-14, not started ([plan](docs/notes/p16-assertions-language-plan.md), [survey](docs/notes/p16-survey.md) at `84430350`). M1 follows P12 M4 and M5; kernel-side milestones take turns with P15 |
 ```
 
 ## Questions for the maintainer
+
+**Answered on 2026-12-14:** the maintainer approved the recommendation of each question: 1 the number P16; 2 one clock of any form first, then M2 to M8 in the order above; 3 `randsequence` and `shuffle` in this phase; 4 M1 after P12 M4 and M5, with kernel-side milestones taking turns with P15. Items 1, 2 and 4 of "Approvals this plan needs" are approved with them; each milestone's proposal (item 3) and the evaluator of kirimasim-tests (item 5) still need their own.
 
 1. **The number of the phase.** Recommended: **P16**. No phase holds the number. The [P6 parallel execution plan](p6-parallel-execution-plan.md) names P16 only as a new phase that the maintainer asked about for parallel execution, which stayed in P6 instead (survey 2.4). No line of the README uses P16 or a later number.
 2. **The order of the milestones.** Recommended: **one clock of any form first (M1), then M2 to M7 by counts and dependencies**, as in "Order and dependencies". This takes neither choice of the note as it stands:

@@ -2,7 +2,7 @@
 
 [日本語](p16-survey.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-14. Base `84430350`. Status: **proposed, not approved**. This is the M0 record of the [P16 plan](p16-assertions-language-plan.md). It was written at the maintainer's request: item A3 of the [handoff of 2026-12-14](claude-code-handoff-2026-12-14.md), step 1. It changes no code, specification or test. Clauses are those of IEEE 1800-2023. Every number below comes from a run or a count made for this record. Anything not checked is marked "not confirmed".
+Date: 2026-12-14. Base `84430350`. Status: **approved on 2026-12-14**, with the plan. This is the M0 record of the [P16 plan](p16-assertions-language-plan.md). It was written at the maintainer's request: item A3 of the [handoff of 2026-12-14](claude-code-handoff-2026-12-14.md), step 1. It changes no code, specification or test. Clauses are those of IEEE 1800-2023. Every number below comes from a run or a count made for this record. Anything not checked is marked "not confirmed".
 
 ## 1. How it was measured
 

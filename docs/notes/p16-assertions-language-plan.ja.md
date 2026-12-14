@@ -2,7 +2,7 @@
 
 [English](p16-assertions-language-plan.md) · 英語版が正本で、これはその日本語版です。食い違ったときは英語版に従います。
 
-日付：2026-12-14。基準 `84430350`。状態：**提案中、未承認**。保守者の依頼で書きました：[2026-12-14 の引き継ぎ](claude-code-handoff-2026-12-14.ja.md)の項目 A3、手順 2 です。P16 という番号そのものも提案です（質問 1）。この文書で `docs/spec/`、README、`CLAUDE.md`、テスト、コードは何も変わりません。必要になる改訂は「仕様の箇所」と「この計画に必要な承認」に挙げます。節番号は IEEE 1800-2023 のものです。
+日付：2026-12-14。基準 `84430350`。状態：**2026-12-14 に承認**。どの質問も勧めのとおりです。保守者の依頼で書きました：[2026-12-14 の引き継ぎ](claude-code-handoff-2026-12-14.ja.md)の項目 A3、手順 2 です。P16 という番号も、これとともに承認されました（質問 1）。この文書で `docs/spec/`、`CLAUDE.md`、テスト、コードは何も変わりません。README のフェーズの表には、下の行を足しました。必要になる改訂は「仕様の箇所」と「この計画に必要な承認」に挙げます。節番号は IEEE 1800-2023 のものです。
 
 ## 目的
 
@@ -171,15 +171,17 @@
   - ですから P16 は P7 が閉じるのを待たず、P7 も P16 を待ちません。
   - P7 の最後の RTL の調整は P15 の M4 のあとに来ます。P16 が P15 と交代で進めることは、これを守ります。
 
-### README のフェーズの表に提案する行
+### README のフェーズの表の行
 
-この文書で README は変わりません。承認のあとに入る行を下に示します。リンクは README からの相対です。`README.ja.md` にはその訳が入ります。
+承認とともに、README にこの行が入りました。リンクは README からの相対です。`README.ja.md` にはその訳が入りました。
 
 ```text
-| P16 | Assertions on several clocks and the rest of the language: concurrent properties and sample histories on any clocking event, with the gating of `$past`; assertions in procedures, `expect` and the inferred clocking functions; `let` in every scope, events used as values and `wait_order`; checkers; sequences and properties on several clocks, with global clocking; asynchronous aborts and recursive properties; the remaining `randsequence` forms and `shuffle` | Proposed, not yet approved ([plan](docs/notes/p16-assertions-language-plan.md), [survey](docs/notes/p16-survey.md) at `84430350`) |
+| P16 | Assertions on several clocks and the rest of the language: concurrent properties and sample histories on any clocking event, with the gating of `$past`; assertions in procedures, `expect` and the inferred clocking functions; `let` in every scope, events used as values and `wait_order`; checkers; sequences and properties on several clocks, with global clocking; asynchronous aborts and recursive properties; the remaining `randsequence` forms and `shuffle` | Approved on 2026-12-14, not started ([plan](docs/notes/p16-assertions-language-plan.md), [survey](docs/notes/p16-survey.md) at `84430350`). M1 follows P12 M4 and M5; kernel-side milestones take turns with P15 |
 ```
 
 ## 保守者への質問
+
+**2026-12-14 の回答：** 保守者は、どの質問も勧めのとおりに承認しました。1 は番号 P16、2 はどの形でもよいクロック 1 つを先にして、M2 から M8 を上の順で、3 は `randsequence` と `shuffle` をこのフェーズに、4 は M1 を P12 の M4・M5 の後にし、カーネル側のマイルストーンは P15 と交代で進めます。「この計画に必要な承認」の 1、2、4 も、これとともに承認されました。各マイルストーンの提案（3）と kirimasim-tests の評価器（5）は、それぞれ別に承認が要ります。
 
 1. **フェーズの番号。** 勧め：**P16**。この番号を持つフェーズはありません。[P6 の並列実行の計画](p6-parallel-execution-plan.ja.md)は、保守者が並列実行について尋ねた新しいフェーズとしてだけ P16 を挙げており、その作業は代わりに P6 に残りました（調査 2.4）。README のどの行も、P16 以降の番号を使っていません。
 2. **マイルストーンの順序。** 勧め：**どの形でもよいクロック 1 つを最初に（M1）、そのあと M2〜M7 を数と依存関係の順に**。「順序と依存関係」のとおりです。これは、ノートの選択肢のどちらもそのままでは取りません。
