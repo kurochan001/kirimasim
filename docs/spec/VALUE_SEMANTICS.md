@@ -363,6 +363,7 @@ Only these nets hold a value per driver and are resolved by the rules of 5.4. Th
 
 - Nets with two or more drivers (including those gathered by collapsing ports in 5.3).
 - `tri0`, `tri1`, `supply0` and `supply1` with one or more drivers.
+- Nets with a driver whose drive strength is `highz1` or `highz0` (added 2026-12-15, #157): the driver drives z where its value is the one with the highz strength, also when it is the only driver (checked: 10.3.4, 28.3.2).
 
 Connecting two or more drivers to a `uwire` is an error (reported by slang's analysis stage; checked: 6.6.2).
 
