@@ -102,10 +102,11 @@ Changes that change, remove or loosen existing expected values (existing items o
 - Information about workplaces or work.
 - Output of commercial simulators (the project does not run, compare with or reverse engineer them; see "Clean room" in `docs/spec/AI_POLICY.md` and `docs/FAQ.md`).
 
-## Code under the GPL or LGPL, and where ideas may come from (approved 2026-10-21)
+## Code under the GPL or LGPL, and where ideas may come from (approved 2026-10-21, amended 2026-12-14)
 
 - Do not read the source code of Icarus Verilog and Verilator (clean room), or any other source code under the GPL or LGPL (any version), and do not port it. Learn the behaviour of tools from the standard and from the results of running them. slang is a dependency under the MIT licence, so it may be read.
-- Take only ideas from elsewhere, and only from papers, official documentation, the discussion in issues, and design notes written by people that contain no code. Code quoted in any of these is not taken.
+- Take only ideas from elsewhere, and only from papers, official documentation, the discussion in issues, and design notes written by people that contain no code. Code quoted in any of these is not taken. The next item is the only exception.
+- **Source research for P15, kept apart from the implementation (approved 2026-12-14, #237):** for P15's speed of synchronous RTL only, a research session that does not implement may read the source of Xezim (Apache-2.0), within a scope that the maintainer approves and records first (purpose, repository, commit, files, licences; no third-party code or tests of that repository). It hands over only a design note (principles, conditions, cost, cases that do not apply, checkable hypotheses, sources): no code, no pseudocode that follows the source line by line, no translation, no tests or expected values of Xezim. A person approves a specification of kirimasim's own from the note, and a separate implementing session works from that specification alone, without the source, the research workspace or its conversation. A session that implements does not read Xezim's source. Verilator stays excluded; whether it gets an exception limited in scope is decided after the Xezim trial is reviewed. The details are in AI_POLICY.md, "Clean room".
 - When an idea from such a source is used, the design note says where it came from: the section of `docs/spec/` that the idea goes into names the source (as SYSTEM_TASKS.md 13 names the publication of SplitMix64), and a longer note goes in `docs/notes/` as `<topic>.md` and `<topic>.ja.md`.
 - Tests are treated the same way: do not copy the reproducing code of other projects' issues, or their test suites. Write the test anew from what the bug is.
 

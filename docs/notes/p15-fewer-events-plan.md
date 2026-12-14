@@ -89,10 +89,20 @@ preserves that order and the subsequent evaluation of `y = q`.
 - **P9 and P11:** pause points and checkpoints are taken at kernel entries. With one entry per clock edge, the finest pause inside a fused domain is the edge; a pause asked inside the domain makes it take the ordinary path for that edge.
 - **P12:** code coverage counts an evaluation of a member that a fused body skips or merges. Generated coverage counters must count the same evaluations as tier 1, or a region with coverage on takes the ordinary path.
 
+## Source research on Xezim (approved 2026-12-14)
+
+On 2026-12-14 the maintainer approved [#237](https://github.com/kurochan001/kirimasim/issues/237): for P15 only, a research session that does not implement may read the source of Xezim (Apache-2.0) under the procedure of [AI_POLICY.md, "Clean room"](../spec/AI_POLICY.md#clean-room). The research has not started. Its scope is recorded in its note before it starts.
+
+- **The questions.** Under which conditions two-state operations can be used while the four-state meaning is kept, and what can be left out when X or Z appears, in the fan-out of clocks and in nonblocking assignments.
+- **Why large synchronous RTL.** On Ibex in four-state mode, Xezim ran at 2.02× the speed of kirimasim native ([2026-12-12](../BENCHMARKS.md#p7-ibex-2026-12-12)). On the 25 fixed workloads of the same day, kirimasim native was faster than Xezim on 19 of the 24 whose output matched, with a geometric mean of 3.94× ([2026-12-12](../BENCHMARKS.md#p7-daily-2026-12-12)).
+- **How a result is used.** M1 to M3 and R1 to R4 stay. One hypothesis of the research note is chosen, built as a prototype of kirimasim's own, and judged for M4 and later. The first candidate is to widen, to clock gates, the range whose order of evaluation can be guaranteed; the prototype reports the share that runs as a batch, what stopped the rest, and the kernel calls before and after.
+- **The checks.** Those of every milestone: VM, native and `--tier-check` in both state modes, comparing output, waveforms, the order of observable events, the exit status and the existing counters. Where VPI, force or the observation of glitches makes equivalence unprovable, the ordinary path stays. Ibex, CVA6 and the 25 fixed workloads report the median run time, T(N) − T(1) and host instructions per cycle; on the CPUs the CRC and the cycle count are compared, and four-state regressions are checked.
+- **Decided after the trial.** Whether Verilator gets an exception limited in scope, and whether the order of M4 and later changes.
+
 ## What this plan does not promise
 
 - **Verilator's speed.** Even with all of the kernel-side path and everything outside the bodies gone, Ibex stays near 7% of Verilator by instruction count (arithmetic above). M3 and M4 address the rest; whether they reach R3 or R4 is not known. The roadmap names no ratio between 1.40% and the long-term candidates, and P15 does not set one.
-- **Verilator's method.** P15 keeps the event-driven reference and its exact order. It does not read or follow Verilator's source (CLAUDE.md, clean room); any idea taken from published papers or documentation names its source in the note that uses it.
+- **Verilator's method.** P15 keeps the event-driven reference and its exact order. It does not read or follow Verilator's source (CLAUDE.md, clean room); any idea taken from published papers or documentation names its source in the note that uses it. Whether Verilator gets an exception limited in scope is decided after the research on Xezim above has been reviewed.
 - **Gains on every design.** Designs whose RTL mostly stays on the interpreter, such as the CVA6 synthesis view, gain first from M1's wider eligibility, not from M2.
 
 ## Not confirmed

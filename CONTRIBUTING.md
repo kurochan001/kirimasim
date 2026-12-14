@@ -136,6 +136,12 @@ they are protected:
   When you use such an idea, write where it came from: the section of
   `docs/spec/` that uses it names the source, and a longer note goes in
   `docs/notes/` (in English and Japanese).
+- The one exception to the two items above is the source research for P15
+  in [AI_POLICY.md, "Clean room"](docs/spec/AI_POLICY.md#clean-room): within
+  a scope that the maintainer approves and records, a research session may
+  read the source of Xezim, and it hands over only a design note. The code is
+  written in another session, from the specification that a person approves
+  from that note.
 - Tests too: do not copy reproducing code from other projects' issues, or
   their test suites. Write the test anew from what the bug is.
 - Format with `clang-format` (the repository's `.clang-format`).
