@@ -592,14 +592,22 @@ void Lowerer::captureArguments(const ConstraintScope& scope, const std::optional
             if (!object)
                 constraintUnsupported(argument.expr->sourceRange.start(),
                                       "a handle outside randomize() with");
-            const auto handle = lowerExpr(*argument.expr);
-            if (sir::isClass(handle.type) && sir::isClass(object->type) &&
-                !derivesFrom(handle.type.object, object->type.object) &&
-                !derivesFrom(object->type.object, handle.type.object)) {
+            // An unrelated class cannot hold the randomized object, and
+            // nothing is read. A handle read through a null handle or an
+            // invalid index names no object, so it is not the randomized
+            // one; the state reads through it then meet the evaluation
+            // error themselves (18.5.12).
+            const auto type = typeOf(*argument.expr->type, sl);
+            if (sir::isClass(type) && sir::isClass(object->type) &&
+                !derivesFrom(type.object, object->type.object) &&
+                !derivesFrom(object->type.object, type.object)) {
                 captured[argument.index] = constant(sir::u2(1), 0).op;
-            } else {
-                captured[argument.index] = compareValues(Op::Eq, handle, *object, sl).op;
+                continue;
             }
+            const auto [handle, valid] = captureCheckedState(*argument.expr, argument.checks, sl);
+            auto match = compareValues(Op::Eq, handle, *object, sl);
+            if (!argument.checks.empty()) match = bitOp(Op::And, valid, match, sl);
+            captured[argument.index] = match.op;
             continue;
         }
         const auto [value, valid] = captureCheckedState(*argument.expr, argument.checks, sl);
@@ -864,8 +872,8 @@ std::optional<Row> Lowerer::constraintHandleMatch(const ast::Expression& handle,
         match = stateFieldRow(handle, scope, bit, loop, true);
     } else {
         const auto index = scope.argumentCount++;
-        scope.arguments.push_back(
-            {&handle, {}, ConstraintScope::ArgumentKind::Handle, index, sir::kNone});
+        scope.arguments.push_back({&handle, checkedAccesses(handle),
+                                   ConstraintScope::ArgumentKind::Handle, index, sir::kNone});
         sir::ConstraintExpr flag;
         flag.kind = RowKind::Argument;
         flag.type = bit;
