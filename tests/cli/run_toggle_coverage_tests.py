@@ -4,11 +4,15 @@
 """P12 M3. Count adjacent settled bit samples, independent of execution tier."""
 
 import argparse
+from copy import deepcopy
 import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
 
 
 TOGGLE = '--code-coverage=toggle'
@@ -278,6 +282,57 @@ def check_cache(exe, work):
     assert proc.returncode == 2 and b'identity or layout mismatch' in proc.stderr, proc.stderr
 
 
+def check_merge(exe, work):
+    # ASSERTION_COVERAGE_SPEC "Toggle points": code-2 keeps the merge rules
+    # of code points, so two runs of one design add point by point, in
+    # either order, and rows a run excludes stay as they are.
+    source = """module m;
+  logic [1:0] q;
+  int queue[$];
+  real r;
+  initial begin
+    automatic int z = 0;
+    q = 0;
+    if ($test$plusargs("up")) #1 q = 2'b11;
+    if ($test$plusargs("down")) begin #1 q = 2'b11; #1 q = 2'b01; end
+  end
+endmodule
+"""
+    (work / 'merge.sv').write_text(source)
+    merge = [sys.executable, ROOT / 'tools' / 'merge_coverage.py', '-o', 'sum.json']
+    for kinds in ('--code-coverage=toggle', '--code-coverage=toggle,line,branch'):
+        docs = {}
+        for name in ('up', 'down'):
+            run(exe, work, kinds, f'--coverage={name}.json', 'merge.sv', f'+{name}')
+            docs[name] = json.loads((work / f'{name}.json').read_bytes())
+        code = docs['up']['code']
+        assert code['definitions'] == 'code-2' and code['unmeasured'], code
+        want = deepcopy(code)
+        for row, other in zip(want['points'], docs['down']['code']['points']):
+            row['count'] += other['count']
+        assert want != code and want != docs['down']['code']
+        for order in (('up.json', 'down.json'), ('down.json', 'up.json')):
+            proc = subprocess.run([*merge, *order], cwd=work, capture_output=True, text=True)
+            assert proc.returncode == 0, proc.stderr
+            assert json.loads((work / 'sum.json').read_bytes())['code'] == want, order
+        for change in ('arm', 'reason', 'version', 'kinds'):
+            other = deepcopy(docs['down'])
+            toggle = [r for r in other['code']['points'] + other['code']['unmeasured']
+                      if r['kind'] == 'toggle']
+            if change == 'arm':
+                next(r for r in toggle if 'count' in r)['arm'] = 'rise@00'
+            elif change == 'reason':
+                next(r for r in toggle if 'reason' in r)['reason'] = 'loop'
+            elif change == 'version':
+                other['code']['definitions'] = 'code-1'
+            else:
+                other['code']['kinds'] = other['code']['kinds'] + ['toggle']
+            (work / 'bad.json').write_text(json.dumps(other))
+            proc = subprocess.run([*merge, 'up.json', 'bad.json'], cwd=work, capture_output=True,
+                                  text=True)
+            assert proc.returncode == 2 and 'coverage merge: ' in proc.stderr, (kinds, change)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--kirimasim', type=Path, required=True)
@@ -285,7 +340,7 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         for check in (check_widths, check_samples, check_tiers, check_resolved_ports,
-                      check_exclusions, check_verification, check_cache):
+                      check_exclusions, check_verification, check_cache, check_merge):
             check(exe, work)
             print(check.__name__, 'passed', flush=True)
 

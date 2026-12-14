@@ -1204,6 +1204,11 @@ add_test(NAME tools/gen_coverage_type_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_coverage_type_matrix.py --check)
 set_tests_properties(tools/gen_coverage_type_matrix PROPERTIES LABELS Tools)
 
+# tools/merge_coverage.py on code sections of code-1, code-2 and code-3.
+add_test(NAME tools/merge_coverage_code
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/check_merge_coverage_code.py)
+set_tests_properties(tools/merge_coverage_code PROPERTIES LABELS Tools)
+
 add_test(NAME tools/gen_source_position_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_source_position_matrix.py --check)
 set_tests_properties(tools/gen_source_position_matrix PROPERTIES LABELS Tools)

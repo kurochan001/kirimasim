@@ -135,11 +135,47 @@ class Instance:
         return weighted / weights if weights else (0.0 if self.weight else 100.0)
 
 
+# The code kinds in the order of the file (SIR order), the reasons of
+# their unmeasured rows besides no-instance, and the version each
+# selection writes (ASSERTION_COVERAGE_SPEC: "Code points in the coverage
+# file", "Toggle points", "Expression points"). The merge rules are the
+# same for every version.
+CODE_KINDS = ('line', 'branch', 'toggle', 'expression')
+CODE_REASONS = {'line': ('continuous', 'initializer'), 'branch': ('loop', 'constant-folded'),
+                'toggle': ('automatic', 'unpacked', 'non-integral', 'no-storage'),
+                'expression': ('constant', 'constant-folded', 'timing-control')}
+DECIMAL = '0|[1-9][0-9]*'
+
+
+def code_version(kinds):
+    return 'code-3' if 'expression' in kinds else 'code-2' if 'toggle' in kinds else 'code-1'
+
+
+def code_arm(kind, arm, reason):
+    """Whether a row of this kind has an arm it may have; reason is empty
+    for a measured row."""
+    if kind == 'line' or reason == 'loop':
+        return not arm
+    if kind == 'branch':
+        return arm in ('true', 'false', 'default') or bool(re.fullmatch(DECIMAL, arm)) or (
+            reason == 'no-instance' and not arm)
+    if kind == 'toggle':
+        # A pair of arms for each bit; an excluded declaration has none.
+        return bool(re.fullmatch(f'(rise|fall)@({DECIMAL})', arm)) if not reason else not arm
+    # The arms of each term; a constant term names its term; a row of the
+    # whole expression has the empty arm.
+    if not reason:
+        return bool(re.fullmatch(f'(true|false|true-masked|false-masked|unknown|skipped)@({DECIMAL})', arm))
+    return bool(re.fullmatch(DECIMAL, arm)) if reason == 'constant' else not arm
+
+
 def code_coverage(code):
-    """Validate the optional code-1 section, including rows with zero hits."""
+    """Validate the optional code section, including rows with zero hits."""
     fields(code, 'definitions kinds scopes points unmeasured')
-    require(code['definitions'] == 'code-1', 'incompatible code coverage definitions')
-    require(code['kinds'] in (['line'], ['branch'], ['line', 'branch']), 'invalid code kinds')
+    kinds = code['kinds']
+    require(type(kinds) is list and kinds and all(type(k) is str and k in CODE_KINDS for k in kinds)
+            and kinds == sorted(set(kinds), key=CODE_KINDS.index), 'invalid code kinds')
+    require(code['definitions'] == code_version(kinds), 'incompatible code coverage definitions')
     for key in ('scopes', 'points', 'unmeasured'):
         require(type(code[key]) is list, 'invalid code coverage array')
     scopes = code['scopes']
@@ -160,15 +196,9 @@ def code_coverage(code):
                 uint(row[value], U64)
             else:
                 reason = text(row[value])
-                valid = ('continuous', 'initializer') if kind == 'line' else ('loop', 'constant-folded')
-                require(reason in valid or reason == 'no-instance', 'invalid unmeasured reason')
+                require(reason in CODE_REASONS[kind] or reason == 'no-instance', 'invalid unmeasured reason')
             require(bool(name) == (reason != 'no-instance'), 'invalid instance')
-            arm = text(row['arm'])
-            if kind == 'line' or reason == 'loop':
-                require(not arm, 'unexpected arm')
-            else:
-                require(arm in ('true', 'false', 'default') or re.fullmatch('0|[1-9][0-9]*', arm)
-                        or (not name and not arm), 'invalid arm')
+            require(code_arm(kind, text(row['arm']), reason), 'invalid arm')
     return code
 
 
