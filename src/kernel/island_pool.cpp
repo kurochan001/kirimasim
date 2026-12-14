@@ -171,6 +171,11 @@ bool Scheduler::IslandPool::append(const DirtyMember& entry) {
     auto& task = tasks_[count_++];
     task.entry = entry;
     task.member = member;
+    return true;
+}
+
+void Scheduler::IslandPool::snapshot(Task& task) const {
+    const auto* member = task.member;
     task.body =
         member->known && owner_.runningKnownIsland_ != UINT32_MAX ? member->known : member->native;
     task.four = owner_.store_.layout(member->output).domain == Domain::Four;
@@ -180,7 +185,6 @@ bool Scheduler::IslandPool::append(const DirtyMember& entry) {
         std::copy_n(owner_.store_.element(slot, 0), owner_.store_.layout(slot).elemWords,
                     task.inputs[i].begin());
     }
-    return true;
 }
 
 void Scheduler::IslandPool::discard() noexcept {
@@ -201,7 +205,9 @@ void Scheduler::IslandPool::prepare(const std::vector<DirtyMember>& dirty) {
     discard();
     // Continuous assignments often form very short runs. Avoid waking a
     // worker (or scanning a short heap) for a handful of scalar copies.
-    const std::size_t minimum = owner_.processes_[dirty.front().process].continuous ? 16 : 2;
+    const auto head = dirty.front().process;
+    if (head >= byProcess_.size() || !byProcess_[head]) return;
+    const std::size_t minimum = owner_.processes_[head].continuous ? 16 : 2;
     if (dirty.size() < minimum || !allowed()) return;
     // Walk a bounded prefix without popping or reordering the live heap.
     std::array<std::size_t, kWindow + 1> frontier{};
@@ -221,6 +227,10 @@ void Scheduler::IslandPool::prepare(const std::vector<DirtyMember>& dirty) {
         count_ = 0;
         return;
     }
+    // A conflict or unbound member can leave the prefix too short.
+    // Until it qualifies, the heap walk needs only the binding metadata.
+    for (auto& task : std::span(tasks_).first(count_))
+        snapshot(task);
     dispatch(count_);
 }
 

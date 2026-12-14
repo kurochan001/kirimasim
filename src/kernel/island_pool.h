@@ -77,6 +77,7 @@ private:
     std::array<Task, kWindow> tasks_;
     std::unique_ptr<Worker[]> workers_;
     std::size_t created_ = 0, participants_ = 0, next_ = 0, count_ = 0;
+    void snapshot(Task& task) const;
     bool allowed() const;
     bool current(const DirtyMember& entry) const;
     bool append(const DirtyMember& entry);

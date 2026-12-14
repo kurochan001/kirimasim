@@ -23,7 +23,8 @@ enum class Case {
     Earlier,
     Stop,
     Changed,
-    Fallback
+    Fallback,
+    Gap
 };
 
 template <Case mode> kirima_status body(kirima_context* ctx, void* raw) {
@@ -96,7 +97,10 @@ bool exercise(Case mode, std::uint32_t threads, std::uint32_t count) {
                     : mode == Case::Reverse && i == 0 ? k::SlotId{3}
                                                       : input;
         auto target = mode == Case::SameOutput ? k::SlotId{1} : output;
-        members.push_back({f.id, target, {read}, fn, nullptr, mode == Case::Nba});
+        // One unbound member prevents the first task from forming a group.
+        // The independent pair after it must still take fresh snapshots.
+        if (mode != Case::Gap || i != 1)
+            members.push_back({f.id, target, {read}, fn, nullptr, mode == Case::Nba});
         if (mode != Case::Earlier || i != 2) scheduler.start(f.id);
     }
     const auto ready = [](void* data) { return *static_cast<Case*>(data) != Case::Fallback; };
@@ -121,6 +125,9 @@ bool exercise(Case mode, std::uint32_t threads, std::uint32_t count) {
     if (parallel && (stopped || mode == Case::Earlier || mode == Case::Changed) &&
         !activity.discarded)
         return false;
+    if (mode == Case::Gap && parallel &&
+        (activity.dispatches != 1 || activity.committed != 2 || activity.discarded != 0))
+        return false;
     if (mode == Case::SameOutput) return value(0) == 10 && value(1) == 0;
     if (mode == Case::Dependent) return value(0) == 9 && value(1) == 10;
     if (mode == Case::Reverse) return value(0) == 1 && value(1) == 10;
@@ -142,6 +149,7 @@ bool matrix() try {
                 return false;
             }
         }
+        if (!exercise(Case::Gap, threads, 4)) return false;
         if (!exercise(Case::Independent, threads, 131)) return false;
     }
     return true;
