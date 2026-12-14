@@ -1859,7 +1859,11 @@ private:
         const ast::TimingPathSymbol* symbol = nullptr;
     };
     std::vector<PendingModulePath> modulePaths_;
-    std::map<const ast::ValueSymbol*, sir::SlotId> modulePathDeclarations_;
+    /// The local declaration of each net that a module path or timing check
+    /// of an instance names, by instance: a member of an interface instance
+    /// reached through ports of several modules has one in each.
+    std::map<std::pair<sir::InstanceId, const ast::ValueSymbol*>, sir::SlotId>
+        modulePathDeclarations_;
     sir::SlotId modulePathDeclaration(const ast::ValueSymbol&);
     void prescanModulePaths(const ast::InstanceSymbol&, sir::InstanceId);
     void prepareModulePaths();

@@ -23,7 +23,10 @@
 
 namespace kirimasim::front {
 sir::SlotId Lowerer::modulePathDeclaration(const ast::ValueSymbol& value) {
-    if (const auto found = modulePathDeclarations_.find(&value);
+    // The declaration is the instance's own (SIR_SPEC.md 5, module-path
+    // rows): a net of an interface instance that two modules name through
+    // their ports has a view in each of them (25.4, 30.3).
+    if (const auto found = modulePathDeclarations_.find({instance_, &value});
         found != modulePathDeclarations_.end())
         return found->second;
     const auto root = sir::physicalSlot(design_, slots_.at(&value));
@@ -36,7 +39,7 @@ sir::SlotId Lowerer::modulePathDeclaration(const ast::ValueSymbol& value) {
     for (auto& entry : design_.names)
         if (entry.path == name) entry.slot = view;
     slots_[&value] = view;
-    modulePathDeclarations_.emplace(&value, view);
+    modulePathDeclarations_.emplace(std::pair{instance_, &value}, view);
     return view;
 }
 

@@ -13,7 +13,9 @@ terminals named through an interface port, with or without a modport
 output variables, delayed where their value leaves the cell through the
 port (VARIABLE_KINDS below); inside the cell the variable is undelayed.
 Step 5: paths declared twice, and ifnone beside an unconditional
-edge-sensitive path (TWICE below).
+edge-sensitive path (TWICE below). Nets of one interface instance that the
+paths of several modules name through their ports (#201; shared() below):
+each module has its own declaration of the net.
 
 The matrix is kind of driver inside the cell x number of delays (1, 2, 3, 6,
 12) x driver outside the cell (none, pullup, pulldown). Each kind is one
@@ -674,6 +676,99 @@ def errors():
                      '  path_cell u(a, i, q);\nendmodule\n'), diagnostic
 
 
+# #201: an interface net named by the paths of several modules, each through
+# its own port. d changes at 0, 10 and 20; a net that a path publishes is x
+# until its first deadline and then follows d after the sum of the delays
+# on its way. Sampled at k + 0.5 ns, away from every change.
+SHARED_ACCESSES = ('port', 'modport', 'mixed')
+
+
+def shared_value(at, delay):
+    if delay is None:
+        delay = 0
+    if at < delay:
+        return 'x'
+    return '1' if 10 <= at - delay < 20 else '0'
+
+
+def shared_design(cells, instances, observed, top_drives_y=False):
+    """cells: module texts; instances: instance lines in order; observed:
+    (label, expression, delay) for each sampled net."""
+    shows = ', '.join(expr for _, expr, _ in observed)
+    fmt = ' '.join(f'{label}=%b' for label, _, _ in observed)
+    source = ('`timescale 1ns/100ps\n'
+              'interface bus;\n  wire a, y, z;\n'
+              '  modport wm(input a, output y);\n  modport mm(input y, output z);\n'
+              '  modport rm(input y);\n  modport zm(input z);\nendinterface\n' +
+              ''.join(cells) +
+              "module top;\n  bus b();\n  reg d = 1'b0;\n  wire o, o1, o2;\n" +
+              ('  assign b.y = d;\n' if top_drives_y else '  assign b.a = d;\n') +
+              ''.join(f'  {line}\n' for line in instances) +
+              '  initial begin\n    #0.5;\n    repeat (30) begin\n'
+              f'      $display("%0.1f {fmt}", $realtime, {shows});\n      #1;\n'
+              '    end\n  end\n'
+              "  initial begin #10 d = 1'b1; #10 d = 1'b0; end\nendmodule\n")
+    lines = []
+    for k in range(30):
+        at = k + 0.5
+        values = ' '.join(f'{label}={shared_value(at, delay)}' for label, _, delay in observed)
+        lines.append(f'{at:.1f} {values}')
+    return source, '\n'.join(lines) + '\n'
+
+
+def shared():
+    def port(access, plain, modport):
+        return {'port': plain, 'modport': modport, 'mixed': None}[access]
+    writer = {'port': 'module w(bus b);', 'modport': 'module w(bus.wm b);'}
+    reader = {'port': 'module r(bus b, output wire o);',
+              'modport': 'module r(bus.rm b, output wire o);'}
+    for access in SHARED_ACCESSES:
+        # The mixed access names the net through a modport in the writer and
+        # through a plain interface port in the reader.
+        w_head = writer['modport' if access in ('modport', 'mixed') else 'port']
+        r_head = reader['port' if access in ('port', 'mixed') else 'modport']
+        cells = [f'{w_head} assign b.y = b.a;\n  specify (b.a => b.y) = 2; endspecify\nendmodule\n',
+                 f'{r_head} assign o = b.y;\n  specify (b.y => o) = 3; endspecify\nendmodule\n']
+        for order in ('writer_first', 'reader_first'):
+            instances = ['w u(b);', 'r v(b, o);']
+            if order == 'reader_first':
+                instances.reverse()
+            source, stdout = shared_design(cells, instances, [('y', 'b.y', 2), ('o', 'o', 5)])
+            yield f'destination_and_source_{access}_{order}', source, stdout
+    # The same net the source of two paths: of two instances of one module,
+    # or of two modules.
+    for access in ('port', 'modport'):
+        head = reader[access]
+        for modules in ('same', 'different'):
+            cells = [f'{head} assign o = b.y;\n  specify (b.y => o) = 3; endspecify\nendmodule\n']
+            second, delay = 'r', 3
+            if modules == 'different':
+                cells.append(head.replace('module r(', 'module r4(') +
+                             ' assign o = b.y;\n  specify (b.y => o) = 4; endspecify\nendmodule\n')
+                second, delay = 'r4', 4
+            source, stdout = shared_design(
+                cells, ['r v1(b, o1);', f'{second} v2(b, o2);'],
+                [('y', 'b.y', 0), ('o1', 'o1', 3), ('o2', 'o2', delay)], top_drives_y=True)
+            yield f'source_twice_{access}_{modules}', source, stdout
+    # A chain through three modules: y and z are each the destination of
+    # one path and the source of the next.
+    for access in ('port', 'modport'):
+        modport = access == 'modport'
+        cells = [f'{writer[access]} assign b.y = b.a;\n'
+                 '  specify (b.a => b.y) = 2; endspecify\nendmodule\n',
+                 f'module m({"bus.mm" if modport else "bus"} b); assign b.z = b.y;\n'
+                 '  specify (b.y => b.z) = 3; endspecify\nendmodule\n',
+                 f'module rz({"bus.zm" if modport else "bus"} b, output wire o); assign o = b.z;\n'
+                 '  specify (b.z => o) = 4; endspecify\nendmodule\n']
+        for order in ('forward', 'backward'):
+            instances = ['w u(b);', 'm n(b);', 'rz v(b, o);']
+            if order == 'backward':
+                instances.reverse()
+            source, stdout = shared_design(cells, instances,
+                                           [('y', 'b.y', 2), ('z', 'b.z', 5), ('o', 'o', 9)])
+            yield f'chain_{access}_{order}', source, stdout
+
+
 def cases():
     for name, source, lines in vectors():
         yield {'name': name, 'source': source, 'expected_lines': lines}
@@ -700,6 +795,8 @@ def cases():
         yield {'name': 'twice_' + form, 'source': source, 'expected_lines': lines}
     for name, source, stdout in twice_separate():
         yield {'name': 'twice_' + name, 'source': source, 'expected_stdout': stdout}
+    for name, source, stdout in shared():
+        yield {'name': 'shared_' + name, 'source': source, 'expected_stdout': stdout}
 
 
 def main():
