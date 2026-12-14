@@ -754,6 +754,10 @@ add_test(NAME tools/gen_time_literal_container_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_time_literal_container_matrix.py --check)
 set_tests_properties(tools/gen_time_literal_container_matrix PROPERTIES LABELS Tools)
 
+add_test(NAME tools/gen_dead_branch_write_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_dead_branch_write_matrix.py --check)
+set_tests_properties(tools/gen_dead_branch_write_matrix PROPERTIES LABELS Tools)
+
 add_test(NAME tools/gen_task_write_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_task_write_matrix.py --check)
 set_tests_properties(tools/gen_task_write_matrix PROPERTIES LABELS Tools)

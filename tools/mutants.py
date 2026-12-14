@@ -1490,6 +1490,10 @@ MUTANTS = [
     ("front: a time literal is rounded to the time unit (5.8, #164)",
      "src/front/lower_expr.cpp", "            return constantFrom(*cv, typeOf(*e.type, sl), sl);",
      "            return constantFrom(slang::ConstantValue(slang::real_t(std::round(double(cv->real())))), typeOf(*e.type, sl), sl);"),
+    ("front: a constant element index stays an expression (11.5.3, #144)",
+     "src/front/lower_select.cpp",
+     "p.indices.push_back(constantFrom(*constantValue(*ix), typeOf(*ix->type, sl), sl).op);",
+     "p.indices.push_back(lowerExpr(*ix).op);"),
     ("front: a replication by zero skips its operand (11.4.12.1, #163)",
      "src/front/lower_expr.cpp",
      "                    zeroReplicationEffects(*op);\n                    continue;",
@@ -2543,14 +2547,21 @@ MUTANTS = [
      '    bool fixed = !st->dynamic;\n'
      '    std::vector<std::int64_t> idx = st->constIdx;\n'
      '    for (const ast::Expression* ix : indices) {\n'
+     '        // A constant index is a constant operand of its own type, the one\n'
+     '        // lowerExpr gives an index slang has folded, so that the element\n'
+     '        // the place notes as written is the one its instruction names\n'
+     '        // (SIR_SPEC.md, rule 6 of the verifier) even where slang has not\n'
+     '        // folded the index, in a branch that a constant condition skips.\n'
+     '        if (const std::optional<std::int64_t> c = constInt(*ix)) {\n'
+     '            observeRuntimeConstant(*ix);\n'
+     '            p.indices.push_back(constantFrom(*constantValue(*ix), typeOf(*ix->type, sl), sl).op);\n'
+     '            idx.push_back(*c);\n'
+     '            continue;\n'
+     '        }\n'
      '        const Val iv = lowerExpr(*ix);\n'
      '        if (!sir::isIntegral(iv.type)) unsupported(sl, "index of this type");\n'
      '        p.indices.push_back(iv.op);\n'
-     '        const std::optional<std::int64_t> c = constInt(*ix);\n'
-     '        if (c)\n'
-     '            idx.push_back(*c);\n'
-     '        else\n'
-     '            fixed = false;\n'
+     '        fixed = false;\n'
      '    }\n'
      '    // Looked up after the indices: the first call of a static function\n'
      '    // among them adds its variables to the slot table.\n'
@@ -2563,14 +2574,21 @@ MUTANTS = [
      '    bool fixed = !st->dynamic;\n'
      '    std::vector<std::int64_t> idx = st->constIdx;\n'
      '    for (const ast::Expression* ix : indices) {\n'
+     '        // A constant index is a constant operand of its own type, the one\n'
+     '        // lowerExpr gives an index slang has folded, so that the element\n'
+     '        // the place notes as written is the one its instruction names\n'
+     '        // (SIR_SPEC.md, rule 6 of the verifier) even where slang has not\n'
+     '        // folded the index, in a branch that a constant condition skips.\n'
+     '        if (const std::optional<std::int64_t> c = constInt(*ix)) {\n'
+     '            observeRuntimeConstant(*ix);\n'
+     '            p.indices.push_back(constantFrom(*constantValue(*ix), typeOf(*ix->type, sl), sl).op);\n'
+     '            idx.push_back(*c);\n'
+     '            continue;\n'
+     '        }\n'
      '        const Val iv = lowerExpr(*ix);\n'
      '        if (!sir::isIntegral(iv.type)) unsupported(sl, "index of this type");\n'
      '        p.indices.push_back(iv.op);\n'
-     '        const std::optional<std::int64_t> c = constInt(*ix);\n'
-     '        if (c)\n'
-     '            idx.push_back(*c);\n'
-     '        else\n'
-     '            fixed = false;\n'
+     '        fixed = false;\n'
      '    }\n'
      '    if (fixed) p.elem = constElementOf(slot, idx);\n'
      '    p.type = slot.type;\n'),

@@ -127,14 +127,21 @@ Lowerer::Place Lowerer::arrayElementPlace(const ast::Expression& base,
     bool fixed = !st->dynamic;
     std::vector<std::int64_t> idx = st->constIdx;
     for (const ast::Expression* ix : indices) {
+        // A constant index is a constant operand of its own type, the one
+        // lowerExpr gives an index slang has folded, so that the element
+        // the place notes as written is the one its instruction names
+        // (SIR_SPEC.md, rule 6 of the verifier) even where slang has not
+        // folded the index, in a branch that a constant condition skips.
+        if (const std::optional<std::int64_t> c = constInt(*ix)) {
+            observeRuntimeConstant(*ix);
+            p.indices.push_back(constantFrom(*constantValue(*ix), typeOf(*ix->type, sl), sl).op);
+            idx.push_back(*c);
+            continue;
+        }
         const Val iv = lowerExpr(*ix);
         if (!sir::isIntegral(iv.type)) unsupported(sl, "index of this type");
         p.indices.push_back(iv.op);
-        const std::optional<std::int64_t> c = constInt(*ix);
-        if (c)
-            idx.push_back(*c);
-        else
-            fixed = false;
+        fixed = false;
     }
     // Looked up after the indices: the first call of a static function
     // among them adds its variables to the slot table.
