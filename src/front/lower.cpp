@@ -681,6 +681,11 @@ void Lowerer::report(slang::SourceLocation sl, std::string_view what, std::strin
 
 sir::SourceLoc Lowerer::loc(slang::SourceLocation sl) {
     if (!sl.valid()) return {};
+    // Text expanded from a macro, its arguments included, is placed at the
+    // outermost invocation, in the file where that is written; included text
+    // stays in its file. So every number of the table names a file buffer,
+    // and the line and the column are of one place in it.
+    sl = sm_.getFullyExpandedLoc(sl);
     const std::uint32_t buf = sl.buffer().getId();
     auto it = fileIds_.find(buf);
     if (it == fileIds_.end()) {

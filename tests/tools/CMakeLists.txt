@@ -1204,6 +1204,10 @@ add_test(NAME tools/gen_coverage_type_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_coverage_type_matrix.py --check)
 set_tests_properties(tools/gen_coverage_type_matrix PROPERTIES LABELS Tools)
 
+add_test(NAME tools/gen_source_position_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_source_position_matrix.py --check)
+set_tests_properties(tools/gen_source_position_matrix PROPERTIES LABELS Tools)
+
 add_test(NAME tools/gen_assertion_control_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_assertion_control_matrix.py --check)
 set_tests_properties(tools/gen_assertion_control_matrix PROPERTIES LABELS Tools)

@@ -69,6 +69,13 @@ add_test(NAME cli/toggle_coverage
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/toggle_coverage PROPERTIES LABELS Cli TIMEOUT 300)
 
+# Source positions of text expanded from macros and of included text, in
+# SIR, the coverage file and messages, by tools/gen_source_position_matrix.py.
+add_test(NAME cli/source_position
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_source_position_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/source_position PROPERTIES LABELS Cli TIMEOUT 300)
+
 add_test(NAME cli/coverage_results
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_coverage_results_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>)

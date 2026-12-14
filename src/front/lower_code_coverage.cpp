@@ -48,8 +48,7 @@ void Lowerer::collectCode(const ast::Scope& scope, const std::string& path, Code
     const auto point = [&](slang::SourceLocation sl, std::string kind, std::string arm = {},
                            std::string reason = {}) {
         const auto index = static_cast<std::uint32_t>(design_.codePoints.size());
-        design_.codePoints.push_back({std::move(kind), path, loc(sm_.getFullyExpandedLoc(sl)), 0,
-                                      std::move(arm),
+        design_.codePoints.push_back({std::move(kind), path, loc(sl), 0, std::move(arm),
                                       path.empty() ? "no-instance" : std::move(reason)});
         return index;
     };
@@ -174,7 +173,7 @@ void Lowerer::bindToggleDeclarations() {
     std::map<Position, std::uint32_t> next;
     for (const auto& [symbol, path] : toggleDeclarations_) {
         const auto sl = symbol->location;
-        const auto at = loc(sm_.getFullyExpandedLoc(sl));
+        const auto at = loc(sl);
         auto& ordinal = next[{path, at.file, at.line, at.column}];
         const auto it = slots_.find(symbol);
         const auto reason = [&]() -> std::string {
