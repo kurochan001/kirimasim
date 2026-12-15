@@ -76,6 +76,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A coverage bin value whose x or z bits its expression computes, as from a division by zero or a parameter it names, now takes no part in its bin, with a warning; a value written with x or z digits is still matched by case equality. (#196)
 - The coverage file now names a covergroup declared in a class by its class and its identifier, as in `p::holder::cg`, so that two covergroups of one class no longer share a `type`. (#204)
 - The action controls of `$assertcontrol` 6 to 11 and their named tasks (`$assertpassoff` and the others) now reach only the attempts of a concurrent assertion that start after the call; an attempt already executing keeps the controls it started with. (#194)
+- A sequence of a transition bin that cannot be matched without matching an ignored or illegal transition is now removed from the bin, and a bin left with no sequence is empty and stays out of coverage (19.5.5, 19.5.6). (#192)
 
 ## [0.6.1] - 2026-12-07
 

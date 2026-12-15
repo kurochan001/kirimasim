@@ -4,6 +4,10 @@
 #include "coverage_ranges.h"
 
 #include <algorithm>
+#include <deque>
+#include <map>
+#include <set>
+#include <tuple>
 
 namespace kirimasim::front {
 namespace {
@@ -292,6 +296,172 @@ std::optional<std::vector<SVInt>> coverageComplement(std::span<const CoverageRan
     if (!done && !visit(next, order.top())) return std::nullopt;
     return values;
 }
+std::optional<bool>
+coverageTransitionExcluded(std::span<const CoverageTransitionItem> alternative,
+                           std::span<const std::vector<CoverageTransitionItem>> excluded,
+                           std::uint32_t width, bool isSigned, bool fourState, std::size_t limit) {
+    if (excluded.empty() || alternative.empty() || width == 0 || width > 64) return false;
+    const Ordered order{width, isSigned};
+    // The sets of values the items take: the alternative's, then those of
+    // each excluded transition.
+    std::vector<std::span<const CoverageRange>> sets;
+    for (const auto& item : alternative)
+        sets.push_back(item.values);
+    for (const auto& transition : excluded)
+        for (const auto& item : transition)
+            sets.push_back(item.values);
+    // A sample is one value of each class of values that no set tells
+    // apart: the intervals between the bounds of the ranges, each value
+    // with x or z that a set names, and one other value with x or z.
+    bool wildcard = false;
+    std::vector<SVInt> exact;
+    for (const auto set : sets)
+        for (const auto& range : set) {
+            wildcard = wildcard || range.wildcard;
+            if (range.exact && std::ranges::none_of(exact, [&](const SVInt& v) {
+                    return exactlyEqual(v, range.low);
+                }))
+                exact.push_back(range.low);
+        }
+    if (wildcard && width > 16) return std::nullopt;
+    std::vector<std::uint64_t> starts;
+    if (wildcard) {
+        for (std::uint64_t k = 0; k <= order.top(); ++k)
+            starts.push_back(k);
+    } else {
+        starts.push_back(0);
+        for (const auto set : sets)
+            for (const auto& range : set) {
+                if (range.exact) continue;
+                starts.push_back(order.key(range.low));
+                if (const auto high = order.key(range.high); high != order.top())
+                    starts.push_back(high + 1);
+            }
+        std::ranges::sort(starts);
+        starts.erase(std::unique(starts.begin(), starts.end()), starts.end());
+    }
+    const auto holds = [&](std::span<const CoverageRange> set, std::uint64_t k) {
+        const auto raw = (k ^ order.bias()) & order.top();
+        return std::ranges::any_of(set, [&](const CoverageRange& range) {
+            if (range.exact) return false;
+            if (!range.wildcard) return order.key(range.low) <= k && k <= order.key(range.high);
+            for (std::uint32_t i = 0; i < width; ++i) {
+                const auto bit = range.low[static_cast<std::int32_t>(i)];
+                if (!bit.isUnknown() && bool(bit) != (((raw >> i) & 1U) != 0)) return false;
+            }
+            return true;
+        });
+    };
+    // Each class as the sets that hold it.
+    std::set<std::vector<bool>> classes;
+    for (const auto k : starts) {
+        std::vector<bool> in;
+        in.reserve(sets.size());
+        for (const auto set : sets)
+            in.push_back(holds(set, k));
+        classes.insert(std::move(in));
+    }
+    for (const auto& v : exact) {
+        std::vector<bool> in;
+        in.reserve(sets.size());
+        for (const auto set : sets)
+            in.push_back(std::ranges::any_of(set, [&](const CoverageRange& range) {
+                return range.exact && exactlyEqual(range.low, v);
+            }));
+        classes.insert(std::move(in));
+    }
+    if (fourState) {
+        // There are more values with x or z than the sets name.
+        const auto named = exact.size();
+        const auto values = width >= 32
+                                ? std::uint64_t{1} << 63
+                                : (std::uint64_t{1} << (2 * width)) - (std::uint64_t{1} << width);
+        if (named < values) classes.insert(std::vector<bool>(sets.size(), false));
+    }
+    // The alternative's state: its item, the occurrences of that item, and
+    // whether a sample outside the item followed the last one. Its last
+    // item done, it has matched.
+    using Step = std::tuple<std::uint32_t, std::uint32_t, bool>;
+    const auto n = static_cast<std::uint32_t>(alternative.size());
+    const auto close = [&](Step s, std::vector<Step>& out) {
+        out.push_back(s);
+        while (true) {
+            const auto [i, c, gap] = s;
+            if (i == n) return;
+            const auto& item = alternative[i];
+            if (c < item.min || (item.kind == 1 && gap)) return;
+            s = {i + 1, 0, false};
+            out.push_back(s);
+        }
+    };
+    // An excluded transition's partial match: the transition, its item and
+    // the samples of that item so far.
+    using Partial = std::tuple<std::uint32_t, std::uint32_t, std::uint32_t>;
+    std::vector<std::size_t> first;  // the index of each excluded transition's first set
+    {
+        std::size_t at = alternative.size();
+        for (const auto& transition : excluded) {
+            first.push_back(at);
+            at += transition.size();
+        }
+    }
+    // The partial matches after a sample of class `in`, or nothing when one
+    // of them ends.
+    const auto advance = [&](const std::vector<Partial>& from,
+                             const std::vector<bool>& in) -> std::optional<std::vector<Partial>> {
+        std::vector<Partial> next;
+        auto active = from;
+        for (std::uint32_t t = 0; t < excluded.size(); ++t)
+            active.emplace_back(t, 0, 0);
+        for (const auto& [t, j, c] : active) {
+            const auto& item = excluded[t][j];
+            if (!in[first[t] + j] || c >= item.max) continue;
+            const auto count = c + 1;
+            if (count >= item.min) {
+                if (j + 1 == excluded[t].size()) return std::nullopt;
+                next.emplace_back(t, j + 1, 0);
+            }
+            if (count < item.max) next.emplace_back(t, j, count);
+        }
+        std::ranges::sort(next);
+        next.erase(std::unique(next.begin(), next.end()), next.end());
+        return next;
+    };
+    std::set<std::pair<Step, std::vector<Partial>>> seen;
+    std::deque<std::pair<Step, std::vector<Partial>>> queue;
+    queue.emplace_back(Step{0, 0, false}, std::vector<Partial>{});
+    seen.insert(queue.back());
+    while (!queue.empty()) {
+        const auto [step, partials] = queue.front();
+        queue.pop_front();
+        std::vector<Step> here;
+        close(step, here);
+        for (const auto& in : classes) {
+            const auto after = advance(partials, in);
+            if (!after) continue;
+            for (const auto& [i, c, gap] : here) {
+                if (i == n) continue;
+                const auto& item = alternative[i];
+                std::vector<Step> to;
+                if (in[i] && c < item.max)
+                    to.emplace_back(i, c + 1, false);
+                else if (!in[i] && ((item.kind == 1 && c < item.max) || item.kind == 2))
+                    to.emplace_back(i, c, true);
+                for (const auto& s : to) {
+                    std::vector<Step> closed;
+                    close(s, closed);
+                    if (std::ranges::any_of(closed,
+                                            [&](const Step& x) { return std::get<0>(x) == n; }))
+                        return false;
+                    if (seen.size() >= limit) return std::nullopt;
+                    if (seen.emplace(s, *after).second) queue.emplace_back(s, *after);
+                }
+            }
+        }
+    }
+    return true;
+}
+
 namespace {
 // v resized to `width` bits: truncated, or extended by its sign if `sign`.
 SVInt resized(const SVInt& v, std::uint32_t width, bool sign) {

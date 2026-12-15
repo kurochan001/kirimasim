@@ -769,16 +769,6 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                                                 guardIndex(bin.getIffExpr()),
                                                 {}};
                 proto.symbol = &bin;
-                const auto from = item.transitions.size();
-                // A cross reads the values of the last items (19.6.1).
-                const auto lastValues = [&] {
-                    for (auto t = from; t < item.transitions.size(); ++t)
-                        for (const auto& steps : item.transitions[t].alternatives) {
-                            const auto& set = item.sets[steps.back().set];
-                            auto& last = item.transitions[t].last;
-                            last.insert(last.end(), set.begin(), set.end());
-                        }
-                };
                 if (!regular || !bin.isArray) {
                     for (auto& alternative : alternatives) {
                         auto& steps = proto.alternatives.emplace_back();
@@ -786,7 +776,6 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                             steps.push_back({setIndex(std::move(s.ranges)), s.kind, s.min, s.max});
                     }
                     item.transitions.push_back(std::move(proto));
-                    lastValues();
                     return;
                 }
                 // A bin array has a bin for each sequence of values: each
@@ -830,7 +819,6 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                             steps.push_back({s, 0, 1, 1});
                     }
                 }
-                lastValues();
             };
             // A default bin (19.5.1) takes the known values outside the
             // values that the point's other bins declare.
@@ -1020,6 +1008,45 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
             }
             if (!declaredBins) automaticCoverageBins(item, cp, pointMax);
             excludeCoverageValues(item.bins, excluded);
+            // A sequence of a transition bin that cannot be matched without
+            // matching an ignored or illegal transition is removed, and a
+            // bin left with none is empty (19.5.5, 19.5.6), as a counted
+            // match that contains an excluded one is (whatever its iff).
+            std::vector<std::vector<CoverageTransitionItem>> excludedTransitions;
+            const auto itemsOf = [&](const std::vector<CoveragePoint::Step>& steps) {
+                std::vector<CoverageTransitionItem> items;
+                items.reserve(steps.size());
+                for (const auto& s : steps)
+                    items.push_back({item.sets[s.set], s.kind, s.min, s.max});
+                return items;
+            };
+            for (const auto& t : item.transitions)
+                if (std::string_view(t.marker) != "transition bin")
+                    for (const auto& steps : t.alternatives)
+                        excludedTransitions.push_back(itemsOf(steps));
+            if (!excludedTransitions.empty())
+                std::erase_if(item.transitions, [&](CoveragePoint::Transition& t) {
+                    if (std::string_view(t.marker) != "transition bin") return false;
+                    std::erase_if(
+                        t.alternatives, [&](const std::vector<CoveragePoint::Step>& steps) {
+                            const auto excluded = coverageTransitionExcluded(
+                                itemsOf(steps), excludedTransitions, width, pointSigned, fourState,
+                                std::size_t{1} << 20);
+                            if (!excluded)
+                                unsupported(t.symbol ? t.symbol->location : cp.location,
+                                            "a transition bin whose exclusions take more than "
+                                            "1048576 states to check, or that reads wildcard "
+                                            "values of a coverpoint wider than 16 bits");
+                            return *excluded;
+                        });
+                    return t.alternatives.empty();
+                });
+            // A cross reads the values of the last items (19.6.1).
+            for (auto& t : item.transitions)
+                for (const auto& steps : t.alternatives) {
+                    const auto& set = item.sets[steps.back().set];
+                    t.last.insert(t.last.end(), set.begin(), set.end());
+                }
             if (item.detectOverlap) warnCoverageOverlaps(cp, item);
             for (const auto* bin : defaults)
                 defaultBin(*bin);

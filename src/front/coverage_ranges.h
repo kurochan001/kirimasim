@@ -75,6 +75,24 @@ bool coverageRangesIntersect(std::span<const CoverageRange> x, std::span<const C
 std::optional<std::vector<slang::SVInt>> coverageMembers(std::span<const CoverageRange> ranges,
                                                          std::size_t limit);
 
+/// One item of a transition (19.5.2): the values it takes, and its
+/// repetition: kind 0 consecutive (`[*min:max]`), 1 goto (`[->min:max]`),
+/// 2 nonconsecutive (`[=min:max]`).
+struct CoverageTransitionItem {
+    std::span<const CoverageRange> values;
+    std::uint32_t kind = 0, min = 1, max = 1;
+};
+/// Whether every sequence of samples of a point of 1 to 64 bits that the
+/// items of `alternative` match holds, as consecutive samples, a match of
+/// one of `excluded`, whose items are consecutive (19.5.5, 19.5.6): such an
+/// alternative cannot be matched without matching an excluded transition.
+/// Nothing when the check would visit more than `limit` states, or when a
+/// wildcard value takes part on a point of more than 16 bits.
+std::optional<bool>
+coverageTransitionExcluded(std::span<const CoverageTransitionItem> alternative,
+                           std::span<const std::vector<CoverageTransitionItem>> excluded,
+                           std::uint32_t width, bool isSigned, bool fourState, std::size_t limit);
+
 /// The known values of a type of 1 to 64 bits that none of the ranges takes,
 /// in increasing order, or nothing if there are more than `limit` of them.
 std::optional<std::vector<slang::SVInt>> coverageComplement(std::span<const CoverageRange> ranges,
