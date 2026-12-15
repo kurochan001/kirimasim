@@ -13,7 +13,9 @@
 #include <algorithm>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <utility>
+#include <vector>
 
 namespace kirimasim::front {
 sir::Type Lowerer::interfaceType(const ast::Type& type, slang::SourceLocation sl) {
@@ -44,6 +46,50 @@ void Lowerer::bindInterfaceInstances() {
 }
 
 namespace {
+/// The actuals of a call through a virtual interface in the instance whose
+/// subroutine `callee` it calls. slang binds the call in the body of the
+/// interface's type, which belongs to no instance, and an omitted argument
+/// is a default bound there. A default is evaluated in the scope of its
+/// declaration (13.5.3), here the instance called (25.9), so it is taken
+/// from the same declaration in that instance's body: the subroutine's
+/// formal, or the formal of the import prototype of the handle's modport,
+/// whose default slang may use (25.7).
+std::vector<const ast::Expression*> instanceActuals(const ast::CallExpression& call,
+                                                    const ast::SubroutineSymbol& callee,
+                                                    const ast::InstanceBodySymbol& body) {
+    const auto& bound = *std::get<0>(call.subroutine);
+    const auto args = call.arguments();
+    std::vector<const ast::Expression*> actuals(args.begin(), args.end());
+    // The declarations a default may come from, in the type's body and in
+    // the instance's.
+    std::vector<std::pair<std::span<const ast::FormalArgumentSymbol* const>,
+                          std::span<const ast::FormalArgumentSymbol* const>>>
+        formals{{bound.getArguments(), callee.getArguments()}};
+    // The name map, as find() gives an import's subroutine in its place.
+    const auto prototype = [&](const ast::Scope& modport) -> const ast::MethodPrototypeSymbol* {
+        const auto& names = modport.getNameMap();
+        const auto found = names.find(bound.name);
+        return found != names.end() && found->second->kind == ast::SymbolKind::MethodPrototype
+                   ? &found->second->as<ast::MethodPrototypeSymbol>()
+                   : nullptr;
+    };
+    const auto& type = call.thisClass()->type->getCanonicalType().as<ast::VirtualInterfaceType>();
+    if (type.modport != nullptr)
+        if (const auto* from = prototype(*type.modport))
+            if (const auto* own = body.find(type.modport->name);
+                own != nullptr && own->kind == ast::SymbolKind::Modport)
+                if (const auto* to = prototype(own->as<ast::ModportSymbol>()))
+                    formals.emplace_back(from->getArguments(), to->getArguments());
+    for (std::size_t i = 0; i < actuals.size(); ++i)
+        for (const auto& [from, to] : formals)
+            if (i < from.size() && i < to.size() && actuals[i] == from[i]->getDefaultValue() &&
+                to[i]->getDefaultValue() != nullptr) {
+                actuals[i] = to[i]->getDefaultValue();
+                break;
+            }
+    return actuals;
+}
+
 /// Whether a virtual interface handle is reached through a class object,
 /// whose references add nothing to an implicit sensitivity (9.2.2.2.1).
 bool throughObject(const ast::Expression& e) {
@@ -257,6 +303,7 @@ Val Lowerer::lowerInterfaceCall(const ast::CallExpression& call, const Storage* 
         if (found == nullptr || found->kind != ast::SymbolKind::Subroutine)
             unsupported(sl, "call of this subroutine through a virtual interface");
         interfaceCallee_ = &found->as<ast::SubroutineSymbol>();
+        interfaceActuals_ = instanceActuals(call, *interfaceCallee_, body);
         const Val r = lowerCallTo(call, retTo);
         if (value)
             emitVoid(sir::Op::Fstore, {sir::Operand::frame(result), coerce(r, type, sl).op}, sl);

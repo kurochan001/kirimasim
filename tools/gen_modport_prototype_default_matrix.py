@@ -31,12 +31,11 @@ virtual interface without a modport, which take the declaration's
 defaults. Illegal neighbours: a call that omits an argument for which
 neither the prototype nor the declaration gives a default.
 
-Not covered: through a virtual interface, kirimasim evaluates a default
-that names a variable of the interface in no instance, whether the
-default comes from the prototype or from the declaration, so that form
-is left out for the virtual interfaces. Calls through a modport that
-imports by name only and rely on the declaration's default are illegal
-(25.7), and slang accepts them, so they are left out as well.
+Not covered: a default that names a variable of the interface, through
+the virtual interface of the modport; gen_interface_handle_default_matrix.py
+covers such defaults through virtual interfaces. Calls through a modport
+that imports by name only and rely on the declaration's default are
+illegal (25.7), and slang accepts them, so they are left out as well.
 The expected values below follow from 25.7 and 13.5.3, independently of SIR.
 """
 

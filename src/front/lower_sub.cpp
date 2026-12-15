@@ -13,6 +13,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -836,6 +837,8 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
     // instance the handle holds (25.9; SIR_SPEC.md 3.2.3): slang binds the
     // one of the interface's type, which belongs to no instance.
     const auto* const callee = std::exchange(interfaceCallee_, nullptr);
+    const std::vector<const ast::Expression*> instanceActuals =
+        std::exchange(interfaceActuals_, {});
     if (callee == nullptr && !construction && call.thisClass() != nullptr &&
         call.thisClass()->type->isVirtualInterface())
         return lowerInterfaceCall(call, retTo);
@@ -982,7 +985,11 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
     const std::vector<sir::Param> params = signature().params;
     const Type rt = signature().returnType;
     const bool waits = signature().mayWait;
-    const auto args = call.arguments();
+    // Through a virtual interface, the actuals in the instance called,
+    // whose defaults are its own (lowerInterfaceCall).
+    const std::span<const ast::Expression* const> args =
+        callee != nullptr ? std::span<const ast::Expression* const>(instanceActuals)
+                          : call.arguments();
     const auto formals = sym.getArguments();
     if (args.size() != formals.size() || shape.size() < args.size())
         unsupported(sl, "call with this argument list");

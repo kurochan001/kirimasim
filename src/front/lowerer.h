@@ -798,8 +798,10 @@ public:
     void storeVirtual(const Place& p, const Val& v, bool nonblocking, slang::SourceLocation sl,
                       std::optional<Val> delay);
     /// Set while lowering the call of one instance's subroutine in place of
-    /// the symbol that slang bound (lowerInterfaceCall).
+    /// the symbol that slang bound, with the call's actuals in that
+    /// instance (lowerInterfaceCall).
     const ast::SubroutineSymbol* interfaceCallee_ = nullptr;
+    std::vector<const ast::Expression*> interfaceActuals_;
     std::optional<Place> classPlace(const ast::Expression& expression, slang::SourceLocation sl);
     Place placeOf(const ast::Expression& lhs, slang::SourceLocation sl);
     Val referencePlace(const Place& place, bool isConst, slang::SourceLocation sl);

@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Virtual interfaces: a default argument of a task or function called through a virtual interface handle is evaluated in the instance the handle holds (13.5.3, 25.9; #247). A default that named a variable of the interface, or called a function of it, read a variable of no instance and gave 0.
 - Net aliases: a member written as a typed assignment pattern of nets, such as `alias w = pair_t'{a, b};`, joins the bits of its elements in order, as a concatenation of them does (10.11, A.8.5; #206). slang dropped such a member silently, so the alias joined nothing; an inout port connected to such a pattern is joined the same way, where it was reported as unsupported.
 - Constant functions: a `foreach` loop that names no loop variable, such as `a[,]` or `a[, ,]`, runs no iteration when a parameter is evaluated, as at run time (12.7.3; #126). It ran once.
 - Array methods: an index argument after an omitted iterator argument, as in `a.find(, p) with (item.p > 1)`, is accepted (7.12; #175). It was an error.
