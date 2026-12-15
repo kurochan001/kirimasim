@@ -82,12 +82,19 @@ slang が既定で切っている `unused-result` を有効にする。13.4.1 �
 `-Wno-error=unsized-concat` と `-Wno-unused-result` で、それぞれ元に戻せる（2026-12-15 に追加、承認済み）。
 タイミング制御の無い `always` 手続きに対する slang のエラー（オプション名が無い）は出さない。9.2.2.1 はそうした手続きを
 記述するが禁じておらず、UNSPECIFIED_BEHAVIOR.md の A2 はそれを実行する（2026-12-15 に追加、承認済み。#130）。
+slang が固定版 `ee345d42` から 19.5.7 b) のビンの値に出す `coverage-bin-value` の警告は切る。kirimasim はそれらの値の
+それぞれに、UNSPECIFIED_BEHAVIOR.md の L12 のもとでその値がどう扱われるかを添えて、自分の警告を出すため。
+カバーポイントの型が持たない値は加わらないが、slang の文言は別の値になると述べる。ワイルドカードでないビンに
+書いた x や z の桁は、警告なしにケース等価で一致する（19.5.4）。`-Wcoverage-bin-value` で元に戻せる
+（2026-12-15 に追加、承認済み）。
 
 既存の互換モードの転送を、固定版slangのプロファイルで実装します。省略/`default`は厳格な既定、
 `vcs`・`all`はその版のcompilation/analysisフラグと診断の基準値を選びます。
-[現行pinの一覧](../measurements/2026-11-28/compatibility-8970e0b1-profiles.json)には、
+[現行pinの一覧](../measurements/2026-12-15/compatibility-ee345d42-profiles.json)には、
 `vcs`・`all`の動的配列writer緩和も含みます。実行用driverの再解析では、既存の
-ソースwriter制約を保つため、この緩和も解除します。
+ソースwriter制約を保つため、この緩和も解除します。固定版 `ee345d42` から、`vcs`・`all` は、
+要素が2値か4値かだけ違うアンパック配列どうしの代入（要素ごとに変換する）と、
+グレーブアクセントと指令の名前の間の空白も受け付けます。
 [モードの詳細](../notes/compatibility-execution.ja.md)に緩和を列挙します。`vcs`のincludeパス優先と、
 最初以外のmacro継続行の末尾空白の扱いは、`all`では既定で有効にしません。
 同一モード指定の繰返しは、固定版enum parserの最後の指定を保ちます。空・未知の名前は入力エラーです。

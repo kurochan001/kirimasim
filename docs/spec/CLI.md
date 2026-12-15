@@ -91,13 +91,22 @@ such as `pop_front` and `randomize`, and system functions. `-Wno-error=unsized-c
 `-Wno-unused-result` undo these (added 2026-12-15, approved). It drops slang's error for an `always`
 procedure with no timing control, which has no option name: 9.2.2.1 describes such a procedure
 without forbidding it, and UNSPECIFIED_BEHAVIOR.md A2 runs it (added 2026-12-15, approved; #130).
+It turns off slang's `coverage-bin-value` warnings, which slang gives since the pin `ee345d42` for
+the bin values of 19.5.7 b): kirimasim gives its own warning for each of those values, with what the
+value does under UNSPECIFIED_BEHAVIOR.md L12. A value that the coverpoint type does not hold takes
+no part, where slang's text says that it becomes another value, and an x or z digit written in a
+bin that is not a wildcard bin matches by case equality without a warning (19.5.4).
+`-Wcoverage-bin-value` turns them on again (added 2026-12-15, approved).
 
 The existing compatibility delegation is implemented through the pinned slang
 profiles. Omitted/`default` preserves strict defaults; `vcs` and `all` select
 exactly that revision's compilation/analysis flags and diagnostic baselines.
-The [current pin inventory](../measurements/2026-11-28/compatibility-8970e0b1-profiles.json)
+The [current pin inventory](../measurements/2026-12-15/compatibility-ee345d42-profiles.json)
 includes dynamic-array writer relaxation in `vcs` and `all`; executable driver
-reanalysis clears it under the existing source-writer restrictions.
+reanalysis clears it under the existing source-writer restrictions. Since the pin
+`ee345d42`, `vcs` and `all` also accept assignments between unpacked arrays whose
+elements differ only in being two-state or four-state, converted element by
+element, and a space between the grave accent and the name of a directive.
 [Mode details](../notes/compatibility-execution.md) enumerate the relaxations,
 including `vcs` include-directory-first lookup and later macro-continuation
 whitespace handling; `all` does not enable those two defaults. Repeated mode
