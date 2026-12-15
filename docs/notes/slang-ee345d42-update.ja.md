@@ -4,6 +4,8 @@
 
 固定版を、上流のリポジトリから取得する、手を加えていない上流 master の `ee345d42`（2026-12-14。`8970e0b1` から 175 コミット後）に移します。保守者は 2026-12-15 にこの更新を承認しました。フォークのパッチ 1 件（kirimasim #185、slang issue 2175 のための `1340a98f`）は外します。上流はこの issue を別の方法で `3b19131c` により直し、2026-12-05 に閉じました。`matching_specialization` 行列の 29 件の確認は上流で通ります（[台帳](slang-patches.ja.md)）。ビルドに API の変更は要りません。[上流の比較](https://github.com/MikePopoloski/slang/compare/8970e0b1e3a9a142817e62079ea3c3b22ac3def0...ee345d4253afc7ffa4e3be0b84169d5af0c17780)
 
+同じ日のうちに、固定版をフォークの [`08aff25c`](https://github.com/kurochan001/slang/commit/08aff25c63b943a87f2754f5893b203549c68019)（タグ `kirimasim-ee345d42-1`）に移しました。上流の `ee345d42` にパッチ 1 件を載せたもので、slang が `$sscanf` と `$fscanf` の余分な引数を報告しないようにします（21.3.4.3。#244）。上流への報告は保守者が保留しており、2026-12-15 に改めた規則（CLAUDE.md「Patches to slang」）に従って、[台帳](slang-patches.ja.md)に保留と記しています。パッチを当てた slang の単体テストはすべて通り（3,105 件）、[`scan_excess_arguments`](../../tools/gen_scan_excess_arguments_matrix.py) 行列の 40 件は、パッチがあれば通り、なければ失敗します。
+
 ## 直るもの
 
 固定版の更新だけで、開いている issue が 4 件直ります。それぞれに仕組みの行列を新しく加えました。新しい固定版で通り、一部は古い固定版で失敗します。
@@ -33,5 +35,5 @@ slang は、規格が禁じる形をより多く報告します。kirimasim は�
 ## macOS arm64 での確認
 
 - kirimasim `0ded42c6` とこの更新で、dev の全テストは 21,503 件中 21,503 件が通りました（新しいテスト 111 件を含む）。期待値を slang に合わせる前は、新しい固定版で 21,392 件中 91 件が失敗しました。それぞれの群は上に挙げたとおりです。モジュールパスの修正は、CLI とツールのテスト 503 件で確かめました。
-- テストリポジトリ（`edd2ecc5`）の 23,132 件のうち、新しい固定版の release ビルドで通るのは 19,719 件、古い固定版では 19,684 件です。通らなかった 40 件（失敗 16 件、未対応で飛ばした 24 件）が通るようになり、7 件が通らなくなりました。2 件はデータソースのないエッジ感応のパスで、slang のエラーを切ると再び通ります。エッジを書く 30・31・32・37 章のテスト 181 件のうち、ほかに結果の変わるものはありません（dev ビルド）。これで 19,721 件になります。2 件は kirimasim の後退です。slang は `$sscanf` と `$fscanf` の余分な引数を `format-too-many-args` で拒否するようになりましたが、21.3.4.3 はそれを無視すると定めています（[#244](https://github.com/kurochan001/kirimasim/issues/244)）。残る 3 件はテスト自身の問題です。1 件はモジュールポートのプロトタイプのエラーをプロトタイプか呼び出しの位置に期待しますが、slang は関数の引数の位置に報告します（[kirimasim-tests#139](https://github.com/kurochan001/kirimasim-tests/issues/139)）。2 件は、手続きの中で書かれるネットに対する slang の新しい文言にない語を期待します（[kirimasim-tests#140](https://github.com/kurochan001/kirimasim-tests/issues/140)）。
+- テストリポジトリ（`edd2ecc5`）の 23,132 件のうち、新しい固定版の release ビルドで通るのは 19,719 件、古い固定版では 19,684 件です。通らなかった 40 件（失敗 16 件、未対応で飛ばした 24 件）が通るようになり、7 件が通らなくなりました。2 件はデータソースのないエッジ感応のパスで、slang のエラーを切ると再び通ります。エッジを書く 30・31・32・37 章のテスト 181 件のうち、ほかに結果の変わるものはありません（dev ビルド）。これで 19,721 件になります。2 件は kirimasim の後退でした。slang は `$sscanf` と `$fscanf` の余分な引数を `format-too-many-args` で拒否しますが、21.3.4.3 はそれを無視すると定めています（[#244](https://github.com/kurochan001/kirimasim/issues/244)）。フォークのパッチで 2 件とも再び通り、19,723 件になります。残る 3 件はテスト自身の問題です。1 件はモジュールポートのプロトタイプのエラーをプロトタイプか呼び出しの位置に期待しますが、slang は関数の引数の位置に報告します（[kirimasim-tests#139](https://github.com/kurochan001/kirimasim-tests/issues/139)）。2 件は、手続きの中で書かれるネットに対する slang の新しい文言にない語を期待します（[kirimasim-tests#140](https://github.com/kurochan001/kirimasim-tests/issues/140)）。
 - slang は mimalloc を v3.7.2 にしました。fmt、toml++、boost_regex は変わりません。slang、fmt、mimalloc、toml++ のライセンスのファイルは、前の固定版とバイト単位で同じです。[ライセンスの確認](../measurements/2026-12-15/slang-ee345d42-licenses.json)

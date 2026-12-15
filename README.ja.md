@@ -130,7 +130,7 @@ C の `context` インポートタスクから、待機しない SV タスクを
 文書化した class object の範囲も含む、広い RTL・単純なテストベンチの部分集合を実行できます。
 本番プロジェクト向けの段階には達していません。
 
-フロントエンドは上流の slang の [`ee345d42`](cmake/Dependencies.cmake) に、[パッチなし](docs/notes/slang-patches.ja.md)で固定しています。
+フロントエンドは slang の [`08aff25c`](cmake/Dependencies.cmake) に固定しています。上流の `ee345d42` に `$sscanf` と `$fscanf` の[修正 1 件](docs/notes/slang-patches.ja.md)を載せた版です。
 構文を受理しても実行用の変換が未対応の場合があり、未対応の形は原則としてソース位置付きの診断で止まります。
 [依存更新の記録](docs/notes/slang-ee345d42-update.ja.md)に修正、互換性の確認と残る差分を記載しています。
 
