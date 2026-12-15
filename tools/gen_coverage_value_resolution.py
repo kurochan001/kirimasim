@@ -11,8 +11,12 @@ then samples each value of its type, the k-th smallest k + 1 times, so that
 the hits of each bin name the value it holds. The model below is written from
 19.5.7 and shares no code with kirimasim: it casts each bin value to the
 point's type, leaves out with a warning the values that the cast changes, a
-negative value of an unsigned point and (on a two-state point) values with x
-or z, and narrows a range to the values the type holds.
+negative value of an unsigned point and values with x or z on a two-state
+point, and narrows a range to the values the type holds. On a four-state
+point a value with x or z is kept, matched by case equality (19.5.4), when
+its expression writes it; an element of a set expression, which names a
+parameter, does not, and is left out with a warning (19.5.7 b) 3);
+UNSPECIFIED_BEHAVIOR L12, amended 2026-12-15, #196).
 tests/cli/run_coverage_value_resolution.py runs the cells on both tiers and
 from saved SIR, and compares the counts and the number of warnings."""
 
@@ -79,8 +83,9 @@ def extend(bits, width, signed):
     return (bits[0] if signed else "0") * (width - len(bits)) + bits
 
 
-def resolve_value(point, b):
-    """The member a single value gives, or None and a warning (19.5.7 b)."""
+def resolve_value(point, b, written=True):
+    """The member a single value gives, or None and a warning (19.5.7 b).
+    `written` tells whether the expression of b writes its x or z bits."""
     if b.unbased:
         cast = b.bits * WIDTH
         if not known(cast) and not point.four:
@@ -97,9 +102,9 @@ def resolve_value(point, b):
     w = max(WIDTH, len(b.bits))
     if extend(cast, w, both) != extend(b.bits, w, both):
         return None, True
-    # 3) x or z on a two-state point.
+    # 3) x or z on a two-state point, or not written.
     if not known(cast):
-        return (cast, False) if point.four else (None, True)
+        return (cast, False) if point.four and written else (None, True)
     return number(cast, point.signed), False
 
 
@@ -171,7 +176,7 @@ def cells():
         for i, (element, values) in enumerate(SETS):
             members, warnings = [], 0
             for b in values:
-                member, warned = resolve_value(point, b)
+                member, warned = resolve_value(point, b, written=False)
                 warnings += warned
                 if member is not None:
                     members.append(member)
