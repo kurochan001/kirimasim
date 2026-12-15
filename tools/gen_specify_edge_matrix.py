@@ -132,10 +132,10 @@ def two_sources(condition):
 
 
 def errors():
-    """(name, path, message): 30.4.4.4."""
+    """(name, path, message): 30.4.4.4, which slang reports (the slang fork patch for
+    #200) before the check of the front end."""
     yield ('ifnone_with_unconditional', '(a => q) = 3;\n  ifnone (a => q) = 5;',
-           'ifnone path with an unconditional simple path for the same input and output '
-           '(IEEE 1800-2023 30.4.4.4)')
+           'module path cannot have both an ifnone condition and an unconditional declaration')
 
 
 def unconditional_edge():

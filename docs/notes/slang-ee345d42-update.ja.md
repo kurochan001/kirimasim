@@ -32,6 +32,32 @@
 | #177 | 11.4.14.1 | [`stream_recursive_class`](../../tools/gen_stream_recursive_class_matrix.py) | 50 |
 | #124 | 3.12.1 | [`unit_across_files`](../../tools/gen_unit_across_files_matrix.py) | 19 |
 
+同じ日に、固定版を [`6605778a`](https://github.com/kurochan001/slang/commit/6605778a246f5cb90b2b6001d47cf4180829c591)（タグ `kirimasim-ee345d42-4`）へ進めました。`6bc32948` の後にパッチを 21 件加えたもので、上流への報告はほかと同じく保留しています（[台帳](slang-patches.ja.md)の 18〜38 行）。19 件は規格が禁じるものを slang が報告するようにします。対象は、プリプロセッサ（22.2、22.4、22.12）、generate ブロック（23.9）、config（33.4、33.4.3）、インターフェースポートと modport（25.3、25.3.3、25.7）、文字列のエスケープ（5.9.1）、型演算子（6.23）、構造体（7.2.2）、アサーション（16.4、16.8.1）、クロッキングのスキュー（14.3）、モジュールパス（30.4.4.3、30.4.4.4）、`$width`（31.4.4）です。1 件はほかのオペランドが持つ共用体をストリームし（11.4.14）、1 件はモジュールの外から指すインターフェースポートを通した呼び出しに modport のプロトタイプを使います（25.7）。パッチを当てた slang の単体テストはすべて通ります（3,140 件）。テストリポジトリの 23,214 ファイルに slang だけを走らせると、前の固定版と比べて結果が変わるのは 24 ファイルです。ストリームのテスト 1 件を受け付け、規格が禁じるコードのテスト 23 件を、期待どおり拒否します。アンパックドの共用体は kirimasim ではまだ実行できないので、共用体の行列はエラボレーション、定数評価、エラーを確かめます。
+
+| issue | 節 | 行列 | テスト数 |
+| --- | --- | --- | ---: |
+| #200 | 30.4.4.3, 30.4.4.4 | [`timing_path_duplicate`](../../tools/gen_timing_path_duplicate_matrix.py) | 18 |
+| #200 | 31.4.4 | [`width_notifier_threshold`](../../tools/gen_width_notifier_threshold_matrix.py) | 10 |
+| #82 | 5.9.1 | [`numeric_escape_logic_digit`](../../tools/gen_numeric_escape_logic_digit_matrix.py) | 17 |
+| #80 | 25.3.3 | [`generic_interface_port_connection`](../../tools/gen_generic_interface_port_connection_matrix.py) | 48 |
+| #80 | 25.3 | [`interface_port_hierarchical_actual`](../../tools/gen_interface_port_hierarchical_actual_matrix.py) | 45 |
+| #79 | 22.4 | [`include_absolute_path`](../../tools/gen_include_absolute_path_matrix.py) | 28 |
+| #79 | 22.4 | [`include_trailing_text`](../../tools/gen_include_trailing_text_matrix.py) | 45 |
+| #79 | 22.12 | [`line_directive_trailing_text`](../../tools/gen_line_directive_trailing_text_matrix.py) | 38 |
+| #79 | 22.2 | [`directive_split_line`](../../tools/gen_directive_split_line_matrix.py) | 61 |
+| #79 | 23.9 | [`generate_unselected_duplicate`](../../tools/gen_generate_unselected_duplicate_matrix.py) | 45 |
+| #79 | 33.4.3 | [`config_parameter_hierarchical`](../../tools/gen_config_parameter_hierarchical_matrix.py) | 28 |
+| #80 | 25.7 | [`modport_call_arguments`](../../tools/gen_modport_call_arguments_matrix.py) | 128 |
+| #79 | 33.4 | [`config_cell_package`](../../tools/gen_config_cell_package_matrix.py) | 20 |
+| #83 | 11.4.14.1, 11.4.14.3 | [`stream_union_member`](../../tools/gen_stream_union_member_matrix.py) | 102 |
+| #80, #120 | 25.5, 25.7 | [`modport_prototype_default`](../../tools/gen_modport_prototype_default_matrix.py) | 60 |
+| #82 | 6.23, 8.19 | [`type_operator_dynamic_element`](../../tools/gen_type_operator_dynamic_element_matrix.py) | 23 |
+| #82 | 7.2.2 | [`struct_union_member_initializer`](../../tools/gen_struct_union_member_initializer_matrix.py) | 12 |
+| #82 | 16.4 | [`ref_actual_deferred_dynamic`](../../tools/gen_ref_actual_deferred_dynamic_matrix.py) | 15 |
+| #195 | 16.8.1, 16.8.2, 16.12.18 | [`assertion_formal_type`](../../tools/gen_assertion_formal_type_matrix.py) | 14 |
+| #195 | 16.8.1 | [`assertion_event_formal`](../../tools/gen_assertion_event_formal_matrix.py) | 13 |
+| #195 | 14.3 | [`skew_real_constant`](../../tools/gen_skew_real_constant_matrix.py) | 12 |
+
 ## 直るもの
 
 固定版の更新だけで、開いている issue が 4 件直ります。それぞれに仕組みの行列を新しく加えました。新しい固定版で通り、一部は古い固定版で失敗します。

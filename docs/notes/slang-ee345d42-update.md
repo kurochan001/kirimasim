@@ -32,6 +32,32 @@ On 2026-12-16 the pin moved again, to [`6bc32948`](https://github.com/kurochan00
 | #177 | 11.4.14.1 | [`stream_recursive_class`](../../tools/gen_stream_recursive_class_matrix.py) | 50 |
 | #124 | 3.12.1 | [`unit_across_files`](../../tools/gen_unit_across_files_matrix.py) | 19 |
 
+The same day the pin moved to [`6605778a`](https://github.com/kurochan001/slang/commit/6605778a246f5cb90b2b6001d47cf4180829c591) (tag `kirimasim-ee345d42-4`): twenty-one more patches after `6bc32948` ([ledger](slang-patches.md), rows 18 to 38), held like the others. Nineteen make slang report what the standard forbids, in the preprocessor (22.2, 22.4, 22.12), generate blocks (23.9), configurations (33.4, 33.4.3), interface ports and modports (25.3, 25.3.3, 25.7), string escapes (5.9.1), the type operator (6.23), structures (7.2.2), assertions (16.4, 16.8.1), clocking skews (14.3), module paths (30.4.4.3, 30.4.4.4) and `$width` (31.4.4). One streams unions held by other operands (11.4.14), and one makes calls through interface ports named from outside a module take the modport's prototype (25.7). slang's own unit tests pass with them (3,140 test cases). Run alone on the 23,214 files of the test repository, slang changes its result on 24 files more than with the previous pin: one stream test is accepted, and 23 tests of code that the standard forbids are rejected, as they expect. Unpacked unions do not run in kirimasim yet, so the union matrix checks elaboration, constant evaluation and errors.
+
+| Issue | Clauses | Matrix | Tests |
+| --- | --- | --- | ---: |
+| #200 | 30.4.4.3, 30.4.4.4 | [`timing_path_duplicate`](../../tools/gen_timing_path_duplicate_matrix.py) | 18 |
+| #200 | 31.4.4 | [`width_notifier_threshold`](../../tools/gen_width_notifier_threshold_matrix.py) | 10 |
+| #82 | 5.9.1 | [`numeric_escape_logic_digit`](../../tools/gen_numeric_escape_logic_digit_matrix.py) | 17 |
+| #80 | 25.3.3 | [`generic_interface_port_connection`](../../tools/gen_generic_interface_port_connection_matrix.py) | 48 |
+| #80 | 25.3 | [`interface_port_hierarchical_actual`](../../tools/gen_interface_port_hierarchical_actual_matrix.py) | 45 |
+| #79 | 22.4 | [`include_absolute_path`](../../tools/gen_include_absolute_path_matrix.py) | 28 |
+| #79 | 22.4 | [`include_trailing_text`](../../tools/gen_include_trailing_text_matrix.py) | 45 |
+| #79 | 22.12 | [`line_directive_trailing_text`](../../tools/gen_line_directive_trailing_text_matrix.py) | 38 |
+| #79 | 22.2 | [`directive_split_line`](../../tools/gen_directive_split_line_matrix.py) | 61 |
+| #79 | 23.9 | [`generate_unselected_duplicate`](../../tools/gen_generate_unselected_duplicate_matrix.py) | 45 |
+| #79 | 33.4.3 | [`config_parameter_hierarchical`](../../tools/gen_config_parameter_hierarchical_matrix.py) | 28 |
+| #80 | 25.7 | [`modport_call_arguments`](../../tools/gen_modport_call_arguments_matrix.py) | 128 |
+| #79 | 33.4 | [`config_cell_package`](../../tools/gen_config_cell_package_matrix.py) | 20 |
+| #83 | 11.4.14.1, 11.4.14.3 | [`stream_union_member`](../../tools/gen_stream_union_member_matrix.py) | 102 |
+| #80, #120 | 25.5, 25.7 | [`modport_prototype_default`](../../tools/gen_modport_prototype_default_matrix.py) | 60 |
+| #82 | 6.23, 8.19 | [`type_operator_dynamic_element`](../../tools/gen_type_operator_dynamic_element_matrix.py) | 23 |
+| #82 | 7.2.2 | [`struct_union_member_initializer`](../../tools/gen_struct_union_member_initializer_matrix.py) | 12 |
+| #82 | 16.4 | [`ref_actual_deferred_dynamic`](../../tools/gen_ref_actual_deferred_dynamic_matrix.py) | 15 |
+| #195 | 16.8.1, 16.8.2, 16.12.18 | [`assertion_formal_type`](../../tools/gen_assertion_formal_type_matrix.py) | 14 |
+| #195 | 16.8.1 | [`assertion_event_formal`](../../tools/gen_assertion_event_formal_matrix.py) | 13 |
+| #195 | 14.3 | [`skew_real_constant`](../../tools/gen_skew_real_constant_matrix.py) | 12 |
+
 ## What it fixes
 
 Four open issues are fixed by the pin alone. Each has a new matrix of its mechanism, which passes on the new pin and in part fails on the old one:
