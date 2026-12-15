@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Module paths: an `ifnone` path with an edge is an error (30.4.4.4), where it was reported as unsupported.
 - DPI: an enumeration as the result of an imported or exported function crosses as its base type (35.5.5, H.7.3; #123).
 - A nested program or module whose parameter port list gives every parameter a default and that has no ports is instantiated implicitly (23.4, 24.3; #132).
 - A module that calls a task or function of a program, or reads or writes its variables, is an error (24.3, 24.5; #172).

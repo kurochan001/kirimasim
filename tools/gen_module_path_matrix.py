@@ -646,6 +646,8 @@ def twice_separate():
 # that is not constant itself (slang ee345d42), before kirimasim's check.
 SELECT_ERROR = "reference to non-constant variable 'i' is not allowed in a constant expression"
 EDGE_ERROR = 'parallel edge-sensitive module path to more than one bit (IEEE 1800-2023 30.4.3)'
+IFNONE_ERROR = 'ifnone module path with an edge (IEEE 1800-2023 30.4.4.4)'
+IFNONE_SOURCE_ERROR = 'ifnone specify path cannot be an edge-sensitive path'
 ERRORS = {
     # A.7.3: the select of a terminal is a constant range expression.
     'select_source': ('(a[i] *> q) = 3;', SELECT_ERROR),
@@ -654,6 +656,14 @@ ERRORS = {
     # 30.4.3: a parallel edge-sensitive path ends at a scalar or a bit-select.
     'parallel_edge_vector': ('(posedge a => q) = 3;', EDGE_ERROR),
     'parallel_edge_part': ('(negedge a[1:0] => q[1:0]) = 3;', EDGE_ERROR),
+    # 30.4.4.4, A.7.4: an ifnone path is a simple path, and an edge makes a
+    # path edge-sensitive, with a data source or without one (Syntax 30-4).
+    # slang reports the paths with a data source, kirimasim the others.
+    'ifnone_edge_full': ('ifnone (posedge a *> q) = 3;', IFNONE_ERROR),
+    'ifnone_edge_parallel': ('ifnone (negedge a[0] => q[0]) = 3;', IFNONE_ERROR),
+    'ifnone_edge_any_polarity': ('ifnone (edge a[1] -=> q[1]) = 3;', IFNONE_ERROR),
+    'ifnone_edge_source': ('ifnone (posedge a[1] => (q[1] : a[1])) = 3;', IFNONE_SOURCE_ERROR),
+    'ifnone_edge_full_source': ('ifnone (negedge a *> (q +: a)) = 3;', IFNONE_SOURCE_ERROR),
 }
 
 

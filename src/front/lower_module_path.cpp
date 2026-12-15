@@ -608,11 +608,14 @@ void Lowerer::prepareModulePaths() {
                 const auto enable = condition != nullptr    ? sir::ModulePathEnable::Condition
                                     : path.isStateDependent ? sir::ModulePathEnable::IfNone
                                                             : sir::ModulePathEnable::Always;
-                // A conditional path may be edge-sensitive (30.4.4.3); slang
-                // rejects an edge-sensitive ifnone (30.4.4.4).
+                // A conditional path may be edge-sensitive (30.4.4.3); an
+                // ifnone path is a simple path (30.4.4.4, A.7.4). slang reports
+                // one with a data source; this reports the others, which
+                // 1800-2023 makes edge-sensitive paths too (Syntax 30-4).
                 if (enable == sir::ModulePathEnable::IfNone &&
                     path.edgeIdentifier != ast::EdgeKind::None)
-                    unsupported(path.location, "edge-sensitive ifnone specify path");
+                    declarationError(path.location,
+                                     "ifnone module path with an edge (IEEE 1800-2023 30.4.4.4)");
                 // P6 M7: the terminals as written, for VPI.
                 std::vector<sir::WrittenTerminal> writtenInputs, writtenOutputs;
                 const auto terminal = [&](const ast::Expression& expr, bool output) {
