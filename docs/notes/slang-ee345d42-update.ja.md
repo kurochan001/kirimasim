@@ -6,6 +6,21 @@
 
 同じ日のうちに、固定版をフォークの [`08aff25c`](https://github.com/kurochan001/slang/commit/08aff25c63b943a87f2754f5893b203549c68019)（タグ `kirimasim-ee345d42-1`）に移しました。上流の `ee345d42` にパッチ 1 件を載せたもので、slang が `$sscanf` と `$fscanf` の余分な引数を報告しないようにします（21.3.4.3。#244）。上流への報告は保守者が保留しており、2026-12-15 に改めた規則（CLAUDE.md「Patches to slang」）に従って、[台帳](slang-patches.ja.md)に保留と記しています。パッチを当てた slang の単体テストはすべて通り（3,105 件）、[`scan_excess_arguments`](../../tools/gen_scan_excess_arguments_matrix.py) 行列の 40 件は、パッチがあれば通り、なければ失敗します。
 
+2026-12-16 に、固定版をフォークの [`f905ac4c`](https://github.com/kurochan001/slang/commit/f905ac4ccc9d8b910ebcecdd06c8f2c99d82bb01)（タグ `kirimasim-ee345d42-2`）に進めました。`08aff25c` の後にパッチを 10 件加えたもので、どれも規格の節を根拠とするバグの修正です。上流への報告は最初の 1 件と同じく保留しています（[台帳](slang-patches.ja.md)の 2〜11 行）。パッチを当てた slang の単体テストはすべて通ります（3,112 件）。テスト用リポジトリの 23,214 ファイルを slang だけで処理すると、結果が変わるのは 9 ファイルで、どれも拒否から受理への変化で、どれもこれらの issue のテストです。各パッチには、パッチがあれば通り、なければ失敗する場合を含む行列があります。kirimasim 自身も、パターンで書いた別名のメンバーのネットを結ぶようにしました。以前は slang がそのメンバーを捨てていました（#206）。利用者定義の nettype のネット（#173）と covergroup の継承（#95）はまだ実行できないので、それらの行列はエラボレーションを確かめます。
+
+| Issue | 節 | 行列 | テスト |
+| --- | --- | --- | ---: |
+| #126 | 12.7.3 | [`foreach_no_loop_variable`](../../tools/gen_foreach_no_loop_variable_matrix.py) | 32 |
+| #175 | 7.12 | [`array_method_index_argument`](../../tools/gen_array_method_index_argument_matrix.py) | 42 |
+| #245 | 7.9.8 | [`assoc_traversal_argument_width`](../../tools/gen_assoc_traversal_argument_width_matrix.py) | 46 |
+| #75 | 20.7 | [`array_query_dimension_range`](../../tools/gen_array_query_dimension_range_matrix.py) | 43 |
+| #174 | 33.4.1 | [`config_use_named_parameters`](../../tools/gen_config_use_named_parameters_matrix.py) | 25 |
+| #188 | 33.4.3 | [`config_reset_defparam`](../../tools/gen_config_reset_defparam_matrix.py) | 11 |
+| #120 | 25.7 | [`modport_prototype_default`](../../tools/gen_modport_prototype_default_matrix.py) | 35 |
+| #206 | 10.11, A.8.5 | [`alias_pattern`](../../tools/gen_alias_pattern_matrix.py) | 63 |
+| #173 | 6.22.6, 28.8 | [`switch_nettype_alias`](../../tools/gen_switch_nettype_alias_matrix.py) | 34 |
+| #95 | 19.4.1 | [`covergroup_cross_override`](../../tools/gen_covergroup_cross_override_matrix.py) | 30 |
+
 ## 直るもの
 
 固定版の更新だけで、開いている issue が 4 件直ります。それぞれに仕組みの行列を新しく加えました。新しい固定版で通り、一部は古い固定版で失敗します。

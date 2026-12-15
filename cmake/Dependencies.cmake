@@ -22,9 +22,10 @@ option(KIRIMASIM_WITH_Z3 "Build solver_adapter with Z3 (P5.3)" ON)
 # upstream. docs/notes/slang-patches.md lists every patch. With no patch, the
 # repository is upstream's and the pin equals the upstream base.
 #
-# Now: one patch on upstream master of 2026-12-14 (ee345d42): excess
-# arguments of $sscanf and $fscanf are not diagnosed (21.3.4.3; kirimasim
-# #244; report held by the maintainer). The tag is on the GIT_TAG line.
+# Now: eleven patches on upstream master of 2026-12-14 (ee345d42), each a
+# bug fix whose upstream report the maintainer holds; the ledger lists
+# them, the first for kirimasim #244 (excess arguments of $sscanf and
+# $fscanf, 21.3.4.3). The tag is on the GIT_TAG line.
 # The nightly job slang-main tests the upstream default branch.
 # GIT_SHALLOW is not used because a shallow clone cannot check out an
 # arbitrary SHA.
@@ -37,11 +38,11 @@ set(FETCHCONTENT_TRY_FIND_PACKAGE_MODE NEVER)
 set(KIRIMASIM_SLANG_REPOSITORY https://github.com/kurochan001/slang.git)
 # The upstream commit that the pin is, or that its patches sit on.
 set(KIRIMASIM_SLANG_UPSTREAM_BASE ee345d4253afc7ffa4e3be0b84169d5af0c17780)
-set(KIRIMASIM_SLANG_PIN 08aff25c63b943a87f2754f5893b203549c68019)
+set(KIRIMASIM_SLANG_PIN f905ac4ccc9d8b910ebcecdd06c8f2c99d82bb01)
 FetchContent_Declare(
     slang
     GIT_REPOSITORY ${KIRIMASIM_SLANG_REPOSITORY}
-    GIT_TAG ${KIRIMASIM_SLANG_PIN} # kirimasim-ee345d42-1
+    GIT_TAG ${KIRIMASIM_SLANG_PIN} # kirimasim-ee345d42-2
 )
 
 # GoogleTest v1.18.0 (released 2026-08-10). Used only by the unit tests.

@@ -8,7 +8,7 @@
 
 | 対象 | 版 | 設定している場所 |
 | --- | --- | --- |
-| slang（フロントエンド） | フォーク `kurochan001/slang` のタグ `kirimasim-ee345d42-1`（`08aff25c`）。上流 `ee345d42` にパッチ 1 件 | `cmake/Dependencies.cmake`、[パッチ台帳](notes/slang-patches.ja.md) |
+| slang（フロントエンド） | フォーク `kurochan001/slang` のタグ `kirimasim-ee345d42-2`（`f905ac4c`）。上流 `ee345d42` にパッチ 11 件 | `cmake/Dependencies.cmake`、[パッチ台帳](notes/slang-patches.ja.md) |
 | kirimasim-tests（P1 ゲートの母集団） | `41085fe3432b` | `tests/gates/p1_population.txt`。`nightly.yml` が読む |
 | sv-tests | `15490e95fd97` | `nightly.yml`（sv-tests ゲートとファズの種） |
 

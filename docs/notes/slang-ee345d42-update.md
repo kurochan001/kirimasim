@@ -6,6 +6,21 @@ The pin moves to unmodified upstream master `ee345d42` of 2026-12-14, 175 commit
 
 Later the same day the pin moved to the fork's [`08aff25c`](https://github.com/kurochan001/slang/commit/08aff25c63b943a87f2754f5893b203549c68019) (tag `kirimasim-ee345d42-1`): upstream `ee345d42` with one patch, which stops slang from reporting excess arguments of `$sscanf` and `$fscanf` (21.3.4.3; #244). The maintainer holds its upstream report, under the rules as amended on 2026-12-15 (CLAUDE.md, "Patches to slang"); the [ledger](slang-patches.md) marks it held. slang's own unit tests pass with the patch (3,105 test cases), and the 40 tests of the [`scan_excess_arguments`](../../tools/gen_scan_excess_arguments_matrix.py) matrix pass with it and fail without it.
 
+On 2026-12-16 the pin moved on to the fork's [`f905ac4c`](https://github.com/kurochan001/slang/commit/f905ac4ccc9d8b910ebcecdd06c8f2c99d82bb01) (tag `kirimasim-ee345d42-2`): ten more patches after `08aff25c`, each a bug fix with its clause, its upstream report held like the first ([ledger](slang-patches.md), rows 2 to 11). slang's own unit tests pass with them (3,112 test cases). Run alone on the 23,214 files of the test repository, slang changes its result on nine, all from rejected to accepted, and all tests of these issues. Each patch has a matrix that passes with it and has cases that fail without it. kirimasim itself also joins the nets of an alias member written as a pattern, which slang dropped before (#206); nets of user-defined nettypes (#173) and covergroup inheritance (#95) do not run yet, so those matrices check elaboration.
+
+| Issue | Clauses | Matrix | Tests |
+| --- | --- | --- | ---: |
+| #126 | 12.7.3 | [`foreach_no_loop_variable`](../../tools/gen_foreach_no_loop_variable_matrix.py) | 32 |
+| #175 | 7.12 | [`array_method_index_argument`](../../tools/gen_array_method_index_argument_matrix.py) | 42 |
+| #245 | 7.9.8 | [`assoc_traversal_argument_width`](../../tools/gen_assoc_traversal_argument_width_matrix.py) | 46 |
+| #75 | 20.7 | [`array_query_dimension_range`](../../tools/gen_array_query_dimension_range_matrix.py) | 43 |
+| #174 | 33.4.1 | [`config_use_named_parameters`](../../tools/gen_config_use_named_parameters_matrix.py) | 25 |
+| #188 | 33.4.3 | [`config_reset_defparam`](../../tools/gen_config_reset_defparam_matrix.py) | 11 |
+| #120 | 25.7 | [`modport_prototype_default`](../../tools/gen_modport_prototype_default_matrix.py) | 35 |
+| #206 | 10.11, A.8.5 | [`alias_pattern`](../../tools/gen_alias_pattern_matrix.py) | 63 |
+| #173 | 6.22.6, 28.8 | [`switch_nettype_alias`](../../tools/gen_switch_nettype_alias_matrix.py) | 34 |
+| #95 | 19.4.1 | [`covergroup_cross_override`](../../tools/gen_covergroup_cross_override_matrix.py) | 30 |
+
 ## What it fixes
 
 Four open issues are fixed by the pin alone. Each has a new matrix of its mechanism, which passes on the new pin and in part fails on the old one:
