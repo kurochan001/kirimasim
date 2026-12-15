@@ -24,7 +24,10 @@ weight zero is excluded.
 Each test randomizes a fixed number of times with a fixed seed and
 checks each count against the bounds of six standard deviations of the
 binomial distribution the rule gives, computed here: the oracle is the
-rule, not kirimasim's choices. All are simulation tests in
+rule, not kirimasim's choices. The cases beyond the exact bound, whose
+choices go through the solver, and those that weigh tens of thousands of
+tuples at each call randomize fewer times, so that a build with
+sanitizers runs them within the time limit of a test. All are simulation tests in
 tests/suite/proc/.
 """
 
@@ -40,6 +43,10 @@ PREFIX = "random_dist_"
 # whenever they change.
 VERSION = 1
 CALLS = 2000
+# The calls of the slow cases, which go through the solver or weigh tens
+# of thousands of tuples.
+SLOW_CALLS = 400
+SLOW = ("wide_", "narrowed_", "latest_set")
 
 
 def bounds(p, n=CALLS):
@@ -148,6 +155,7 @@ def files():
     out = {}
     for key, description, body, checks in cases():
         name = PREFIX + key
+        calls = SLOW_CALLS if key.startswith(SLOW) else CALLS
         head = ["/*", f":name: {name}", f":description: {description}",
                 ":tags: proc class random", ":type: simulation",
                 ":lrm: 1800-2023 18.5.3 18.5.9", ":oracle: spec", ":spec_check: ai",
@@ -160,14 +168,14 @@ def files():
                                                               "  item o = new;",
                                                               f"  int fails, n[{len(checks)}];",
                                                               "  initial begin",
-                                                              f"    repeat ({CALLS}) begin",
+                                                              f"    repeat ({calls}) begin",
                                                               "      if (!o.randomize()) fails++;"]
         for k, (expr, _) in enumerate(checks):
             lines.append(f"      if ({expr}) n[{k}]++;")
         lines += ["    end", '    $display("failures %0d", fails);']
         expected = ["failures 0"]
         for k, (expr, p) in enumerate(checks):
-            lo, hi = bounds(p)
+            lo, hi = bounds(p, calls)
             lines.append(f'    $display("{k}: %0d", n[{k}] >= {lo} && n[{k}] <= {hi});')
             expected.append(f"{k}: 1")
         lines += ["  end", "endmodule"]

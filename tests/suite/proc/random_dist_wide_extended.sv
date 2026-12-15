@@ -22,11 +22,11 @@ module top;
   item o = new;
   int fails, n[1];
   initial begin
-    repeat (2000) begin
+    repeat (400) begin
       if (!o.randomize()) fails++;
       if (o.x >= 200) n[0]++;
     end
     $display("failures %0d", fails);
-    $display("0: %0d", n[0] >= 1383 && n[0] <= 1617);
+    $display("0: %0d", n[0] >= 248 && n[0] <= 352);
   end
 endmodule

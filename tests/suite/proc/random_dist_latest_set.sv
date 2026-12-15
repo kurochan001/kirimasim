@@ -24,7 +24,7 @@ module top;
   item o = new;
   int fails, n[5];
   initial begin
-    repeat (2000) begin
+    repeat (400) begin
       if (!o.randomize()) fails++;
       if (o.y[0]) n[0]++;
       if (o.v[7]) n[1]++;
@@ -33,10 +33,10 @@ module top;
       if (o.x) n[4]++;
     end
     $display("failures %0d", fails);
-    $display("0: %0d", n[0] >= 0 && n[0] <= 39);
-    $display("1: %0d", n[1] >= 0 && n[1] <= 39);
-    $display("2: %0d", n[2] >= 0 && n[2] <= 39);
-    $display("3: %0d", n[3] >= 0 && n[3] <= 39);
-    $display("4: %0d", n[4] >= 865 && n[4] <= 1135);
+    $display("0: %0d", n[0] >= 0 && n[0] <= 14);
+    $display("1: %0d", n[1] >= 0 && n[1] <= 14);
+    $display("2: %0d", n[2] >= 0 && n[2] <= 14);
+    $display("3: %0d", n[3] >= 0 && n[3] <= 14);
+    $display("4: %0d", n[4] >= 140 && n[4] <= 260);
   end
 endmodule
