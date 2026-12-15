@@ -30,6 +30,14 @@ def files():
         'beforedecl.sv': 'module top; initial $display("%0d",q); int q=7; endmodule\n',
         'stringint.sv': ('module top; string s="ABCD"; int n;\n'
                          'initial begin n=s; $display("%08h",n); end endmodule\n'),
+        # Two relaxations of vcs and all since slang ee345d42: unpacked arrays
+        # whose elements differ only in four-statedness, converted element
+        # by element, and a space between ` and a directive's name.
+        'arraystate.sv': ('module top; logic [7:0] l[2]; bit [7:0] b[2]; logic [7:0] m[2];\n'
+                          "initial begin l[0]=8'h1x; l[1]=8'hz5; b=l; m=b;\n"
+                          '$display("%h %h %h %h",b[0],b[1],m[0],m[1]); end endmodule\n'),
+        'directivespace.sv': ('` define VALUE 7\n'
+                              'module top; initial $display("%0d",` VALUE); endmodule\n'),
         'local/select.svh': '`define SELECTED_VALUE 7\n',
         'include/select.svh': '`define SELECTED_VALUE 9\n',
         'local/include.sv': ('`include "select.svh"\n'
@@ -41,7 +49,8 @@ def files():
         *[{'source': name + '.sv', 'accepted': ['vcs', 'all'],
            'stdout': {'vcs': out, 'all': out}}
           for name, out in [('enum', '1\n'), ('hierconst', '7\n'),
-                            ('beforedecl', '7\n'), ('stringint', '41424344\n')]],
+                            ('beforedecl', '7\n'), ('stringint', '41424344\n'),
+                            ('arraystate', '10 05 10 05\n'), ('directivespace', '7\n')]],
         {'source': 'local/include.sv', 'accepted': list(MODES), 'flags': ['-Iinclude'],
          'stdout': {'default': '7\n', 'vcs': '9\n', 'all': '7\n'}},
         {'source': 'macro.sv', 'accepted': ['vcs'], 'stdout': {'vcs': '9\n'}},

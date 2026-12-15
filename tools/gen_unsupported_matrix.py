@@ -139,8 +139,6 @@ STATEMENTS = [
      "delayed nonblocking assignment to this target", True),
     ("value_plusargs_two", "  int a;\n", "void'(«»$value$plusargs(\"n=%d%d\", a));",
      "$value$plusargs with this format", False),
-    ("sscanf_specifier", "  int a;\n", "void'(«»$sscanf(\"1\", \"%q\", a));",
-     "format specifier %q in $sscanf", False),
     ("member_run_time_bit", "  struct packed { logic [3:0] f; } sp;\n  int i = 1;\n",
      "«»sp.f[i] = 1'b1;", "a select known at run time of a member or a part", False),
     ("trigger_event_control", "  event e, e2;\n", "«»->> @(e2) e;",
@@ -332,8 +330,11 @@ OTHERS += [
 # (name, declarations, statement, whole error text): an error, not an
 # unsupported construct (SYSTEM_TASKS.md 6.3), in every container.
 ERRORS = [
-    ("sscanf_fewer_targets", "  int a;\n", "void'(«»$sscanf(\"1 2\", \"%d %d\", a));",
-     "$sscanf has fewer arguments than its format has conversions"),
+    # slang checks the format of $sscanf itself (slang ee345d42).
+    ("sscanf_fewer_targets", "  int a;\n", "void'($sscanf(\"1 2\", \"%d «»%d\", a));",
+     "no argument provided for '%d' format specifier [-Wformat-no-arg]"),
+    ("sscanf_specifier", "  int a;\n", "void'($sscanf(\"1\", \"«»%q\", a));",
+     "unknown format specifier '%q'"),
     # A % with no conversion after it (SYSTEM_TASKS.md 3.1).
     ("format_percent_end", "", "$display(«»\"100%\");", "format has a % without a conversion"),
     ("format_percent_width", "  logic [3:0] v = 4'h5;\n", "$display(«»\"%5\", v);",
@@ -415,7 +416,8 @@ def files():
         note = next((i, line) for i, line in enumerate(source, 1) if "assign w" in line)
         diagnostics = []
         for (number, line), message in [
-            (warning, "warning: output net port 'w' coerced to 'inout' [-Wport-coercion]"),
+            (warning, "warning: output port connected to net 'w' coerced to 'inout' because "
+                      "the net has other drivers [-Wport-coercion]"),
             (note, "note: driven here"),
         ]:
             token = (re.search(r"\.o\(([^)]+)\)", line).group(1) if "child c(" in line

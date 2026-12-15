@@ -116,8 +116,9 @@ def main():
                 for source, stdout in cases['positives'].items():
                     for selected in (None, 'default', 'vcs', 'all'):
                         flags = [f'--compat={selected}'] if selected else []
-                        upstream_writer = (source == 'task_writer.sv' and
-                                           args.diagnostic_profile == 'slang-main')
+                        # slang attributes a task's writes to its caller
+                        # (upstream 54666003, in the pin since ee345d42).
+                        upstream_writer = source == 'task_writer.sv'
                         rejected = upstream_writer and (selected != 'all' or mode != ['parse'])
                         strict = rejected and selected == 'all'
                         check(source + f' {selected}', source, flags, mode, 'command',

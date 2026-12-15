@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_event_method_call_matrix.py@1
+:generator: gen_event_method_call_matrix.py@2
 :issue: 165
 :top_module: top
 :expected_stdout: @event_method_call_value_other_object_class_task.expected

@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_covergroup_declaration_rules.py@1
+:generator: gen_covergroup_declaration_rules.py@2
 :should_fail_because: the with clause of a bin reads the ref argument r
 :expected_error: 21:39: error: a covergroup expression that reads a ref argument (19.3)
 */

@@ -58,6 +58,28 @@
       }
     },
     {
+      "source": "arraystate.sv",
+      "accepted": [
+        "vcs",
+        "all"
+      ],
+      "stdout": {
+        "vcs": "10 05 10 05\n",
+        "all": "10 05 10 05\n"
+      }
+    },
+    {
+      "source": "directivespace.sv",
+      "accepted": [
+        "vcs",
+        "all"
+      ],
+      "stdout": {
+        "vcs": "7\n",
+        "all": "7\n"
+      }
+    },
+    {
       "source": "local/include.sv",
       "accepted": [
         "default",

@@ -345,11 +345,15 @@ def vectors():
                 dst = spellings(destination[1])[(s + 1) % len(spellings(destination[1]))]
                 declared = '[0:3]' if ascending else '[3:0]'
                 qualifier = '' if edge == 'any' else edge + ' '
+                # An edge-sensitive path names a data source (Syntax 30-4, A.7.4).
+                target = spell("q", *destination, dst, ascending)
+                if edge != 'any':
+                    target = f'({target} : a)'
                 modules.append(
                     f'module vcell_{k}(input wire {declared} a, output wire {declared} q);\n'
                     '  assign q = a ^ ((a << 1) | (a >> 3));\n'
                     f'  specify ({qualifier}{spell("a", *source, src, ascending)} {connection} '
-                    f'{spell("q", *destination, dst, ascending)}) = ({rise}, {fall}); endspecify\n'
+                    f'{target}) = ({rise}, {fall}); endspecify\n'
                     'endmodule')
                 name = f'v{k}'
                 body.append(f'  wire [3:0] q{k}; vcell_{k} u{k}(a, q{k});')
@@ -602,7 +606,7 @@ def twice_design(form):
         for edge, key in TWICE[form]:
             written = ', '.join(map(str, delays[key]))
             text += (f'    ifnone (a => q) = ({written});\n' if edge == 'ifnone'
-                     else f'    ({edge}a => q) = ({written});\n')
+                     else f'    ({edge}a => {"(q : a)" if edge else "q"}) = ({written});\n')
         modules.append(f'module cell_{count}(input a, output q);\n  assign q = a;\n'
                        f'  specify\n{text}  endspecify\nendmodule')
         name = f'{form}_{count}'
@@ -633,7 +637,7 @@ def twice_separate():
     yield ('ifnone_edge_conditional',
            '`timescale 1ns/1ns\n'
            'module path_cell(input a, en, output q); assign q = a;\n'
-           '  specify (posedge a => q) = 3; if (en) (a => q) = 7; ifnone (a => q) = 5;\n'
+           '  specify (posedge a => (q : a)) = 3; if (en) (a => q) = 7; ifnone (a => q) = 5;\n'
            '  endspecify\nendmodule\n'
            "module top; reg a = 1'b0, en = 1'b0; wire q; path_cell u(a, en, q);\n"
            '  always @(q) $display("%0t %b", $time, q);\n'
@@ -642,8 +646,9 @@ def twice_separate():
            '5 0\n23 1\n45 0\n63 1\n87 0\ndone\n')
 
 
-# Section 7: forms that slang accepts and the standard does not.
-SELECT_ERROR = 'module path terminal with a select that is not constant (IEEE 1800-2023 30.4.2)'
+# Section 7: forms that the standard does not allow. slang reports a select
+# that is not constant itself (slang ee345d42), before kirimasim's check.
+SELECT_ERROR = "reference to non-constant variable 'i' is not allowed in a constant expression"
 EDGE_ERROR = 'parallel edge-sensitive module path to more than one bit (IEEE 1800-2023 30.4.3)'
 ERRORS = {
     # A.7.3: the select of a terminal is a constant range expression.
@@ -651,19 +656,21 @@ ERRORS = {
     'select_destination': ('(a *> q[i]) = 3;', SELECT_ERROR),
     'select_indexed_base': ('(a[i -: 1] *> q) = 3;', SELECT_ERROR),
     # 30.4.3: a parallel edge-sensitive path ends at a scalar or a bit-select.
-    'parallel_edge_vector': ('(posedge a => q) = 3;', EDGE_ERROR),
-    'parallel_edge_part': ('(negedge a[1:0] => q[1:0]) = 3;', EDGE_ERROR),
+    'parallel_edge_vector': ('(posedge a => (q : a)) = 3;', EDGE_ERROR),
+    'parallel_edge_part': ('(negedge a[1:0] => (q[1:0] : a)) = 3;', EDGE_ERROR),
 }
 
 
-# A variable of an interface as a destination stays unsupported (section 1
-# of the proposal, with no milestone).
-UNSUPPORTED = {
+# A variable of an interface is no port (A.7.3), so it is no terminal; slang
+# reports it (slang ee345d42), where kirimasim reported it unsupported
+# (section 1 of the proposal).
+UNSUPPORTED = {}
+SOURCE_ERRORS = {
     'interface_variable': ('`timescale 1ns/1ns\ninterface vbus; wire a; logic q; endinterface\n'
                            'module v_cell(vbus p); assign p.q = p.a;\n'
                            '  specify (p.a => p.q) = 3; endspecify endmodule\n'
                            'module top; vbus bi(); v_cell u(bi); endmodule\n',
-                           'specify terminal other than a scalar port net'),
+                           "'q' has ref access and cannot be used as a terminal in a specify block"),
 }
 
 
@@ -777,6 +784,9 @@ def cases():
                'diagnostic': diagnostic}
     for name, (source, diagnostic) in UNSUPPORTED.items():
         yield {'name': 'unsupported_' + name, 'source': source, 'expected_exit': 2,
+               'diagnostic': diagnostic}
+    for name, (source, diagnostic) in SOURCE_ERRORS.items():
+        yield {'name': 'error_' + name, 'source': source, 'expected_exit': 2,
                'diagnostic': diagnostic}
     for access in ACCESSES:
         for kind in KINDS:

@@ -263,7 +263,7 @@ def items_test(kirimasim: str, tmp: Path) -> None:
         ("regex_not_a_regex", error, ":expected_stderr_regex: (", False),
         # An item given twice, with the same value or with another one
         # before the one that holds.
-        ("item_twice", ":generator: gen_task_write_matrix.py@1", ":issue: 21", False),
+        ("item_twice", ":generator: gen_task_write_matrix.py@2", ":issue: 21", False),
         ("error_twice", ":issue: 21", ":expected_error: 20:15: error: another message", False),
     ]:
         expect("run_suite_test items " + name, run + [str(copy(name, illegal, old, new))],

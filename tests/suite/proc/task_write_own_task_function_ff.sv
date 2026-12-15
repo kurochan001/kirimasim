@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_task_write_matrix.py@1
+:generator: gen_task_write_matrix.py@2
 :issue: 21
 :top_module: top
 :expected_stdout: @task_write_own_task_function_ff.expected

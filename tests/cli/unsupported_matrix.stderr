@@ -166,22 +166,22 @@ unsupported_matrix/sformatf_const_too_few.sv:25:19: error: no argument for the f
 unsupported_matrix/sformatf_const_too_few.sv:30:21: error: no argument for the format's %h
 unsupported_matrix/sformatf_const_too_few.sv:35:21: error: no argument for the format's %h
 unsupported_matrix/sformatf_const_too_few.sv:8:19: error: no argument for the format's %h
-unsupported_matrix/sscanf_fewer_targets.sv:12:11: error: $sscanf has fewer arguments than its format has conversions
-unsupported_matrix/sscanf_fewer_targets.sv:15:11: error: $sscanf has fewer arguments than its format has conversions
-unsupported_matrix/sscanf_fewer_targets.sv:19:11: error: $sscanf has fewer arguments than its format has conversions
-unsupported_matrix/sscanf_fewer_targets.sv:23:11: error: $sscanf has fewer arguments than its format has conversions
-unsupported_matrix/sscanf_fewer_targets.sv:28:13: error: $sscanf has fewer arguments than its format has conversions
-unsupported_matrix/sscanf_fewer_targets.sv:33:13: error: $sscanf has fewer arguments than its format has conversions
-unsupported_matrix/sscanf_fewer_targets.sv:6:11: error: $sscanf has fewer arguments than its format has conversions
-unsupported_matrix/sscanf_fewer_targets.sv:9:11: error: $sscanf has fewer arguments than its format has conversions
-unsupported_matrix/sscanf_specifier.sv:12:11: error: unsupported: format specifier %q in $sscanf (not implemented yet)
-unsupported_matrix/sscanf_specifier.sv:15:11: error: unsupported: format specifier %q in $sscanf (not implemented yet)
-unsupported_matrix/sscanf_specifier.sv:19:11: error: unsupported: format specifier %q in $sscanf (not implemented yet)
-unsupported_matrix/sscanf_specifier.sv:23:11: error: unsupported: format specifier %q in $sscanf (not implemented yet)
-unsupported_matrix/sscanf_specifier.sv:28:13: error: unsupported: format specifier %q in $sscanf (not implemented yet)
-unsupported_matrix/sscanf_specifier.sv:33:13: error: unsupported: format specifier %q in $sscanf (not implemented yet)
-unsupported_matrix/sscanf_specifier.sv:6:11: error: unsupported: format specifier %q in $sscanf (not implemented yet)
-unsupported_matrix/sscanf_specifier.sv:9:11: error: unsupported: format specifier %q in $sscanf (not implemented yet)
+unsupported_matrix/sscanf_fewer_targets.sv:12:30: error: no argument provided for '%d' format specifier [-Wformat-no-arg]
+unsupported_matrix/sscanf_fewer_targets.sv:15:30: error: no argument provided for '%d' format specifier [-Wformat-no-arg]
+unsupported_matrix/sscanf_fewer_targets.sv:19:30: error: no argument provided for '%d' format specifier [-Wformat-no-arg]
+unsupported_matrix/sscanf_fewer_targets.sv:23:30: error: no argument provided for '%d' format specifier [-Wformat-no-arg]
+unsupported_matrix/sscanf_fewer_targets.sv:28:32: error: no argument provided for '%d' format specifier [-Wformat-no-arg]
+unsupported_matrix/sscanf_fewer_targets.sv:33:32: error: no argument provided for '%d' format specifier [-Wformat-no-arg]
+unsupported_matrix/sscanf_fewer_targets.sv:6:30: error: no argument provided for '%d' format specifier [-Wformat-no-arg]
+unsupported_matrix/sscanf_fewer_targets.sv:9:30: error: no argument provided for '%d' format specifier [-Wformat-no-arg]
+unsupported_matrix/sscanf_specifier.sv:12:25: error: unknown format specifier '%q'
+unsupported_matrix/sscanf_specifier.sv:15:25: error: unknown format specifier '%q'
+unsupported_matrix/sscanf_specifier.sv:19:25: error: unknown format specifier '%q'
+unsupported_matrix/sscanf_specifier.sv:23:25: error: unknown format specifier '%q'
+unsupported_matrix/sscanf_specifier.sv:28:27: error: unknown format specifier '%q'
+unsupported_matrix/sscanf_specifier.sv:33:27: error: unknown format specifier '%q'
+unsupported_matrix/sscanf_specifier.sv:6:25: error: unknown format specifier '%q'
+unsupported_matrix/sscanf_specifier.sv:9:25: error: unknown format specifier '%q'
 unsupported_matrix/stream_with.sv:12:5: error: unsupported: streaming with a with clause (not implemented yet)
 unsupported_matrix/stream_with.sv:15:5: error: unsupported: streaming with a with clause (not implemented yet)
 unsupported_matrix/stream_with.sv:19:5: error: unsupported: streaming with a with clause (not implemented yet)

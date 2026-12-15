@@ -102,15 +102,18 @@ def check(exe, work):
 
 # Forms with a positioned diagnostic: (point declaration, bins, message).
 # The marker /*@*/ stands just before the column of the diagnostic.
+UNBOUNDED = ("error: transitions with nonconsecutive or goto repetition have unbounded length "
+             "and cannot be used ")
 DIAGNOSTICS = [
-    ("bit [3:0] x", "bins /*@*/t[] = (1 => 2[->1]);",
-     "error: a bin array of transitions of unbounded length"),
-    ("bit [3:0] x", "ignore_bins /*@*/t = (1 => 2[=2]);",
-     "error: an ignored or illegal transition of unbounded length"),
-    ("bit [3:0] x", "illegal_bins /*@*/t = (1 => 2[->2]);",
-     "error: an ignored or illegal transition of unbounded length"),
-    ("bit [3:0] x", "bins /*@*/t = (1);", "error: a transition of length 0"),
-    ("bit [3:0] x", "bins /*@*/t = (1[*1]), (2 => 3);", "error: a transition of length 0"),
+    # slang reports these five itself (slang ee345d42), at the repetition and
+    # at the transition, before kirimasim's own checks (19.5.2).
+    ("bit [3:0] x", "bins t[] = (1 => 2/*@*/[->1]);", UNBOUNDED + "with multiple bins ('[]')"),
+    ("bit [3:0] x", "ignore_bins t = (1 => 2/*@*/[=2]);", UNBOUNDED + "in ignore_bins"),
+    ("bit [3:0] x", "illegal_bins t = (1 => 2/*@*/[->2]);", UNBOUNDED + "in illegal_bins"),
+    ("bit [3:0] x", "bins t = /*@*/(1);",
+     "error: transitions of length zero are not allowed in transition bins"),
+    ("bit [3:0] x", "bins t = /*@*/(1[*1]), (2 => 3);",
+     "error: transitions of length zero are not allowed in transition bins"),
     ("bit [3:0] x", "bins t = (1 => 2[*/*@*/3:1]);",
      "error: unsupported: a transition repetition of 0, reversed or above 65536"),
     ("bit [3:0] x", "bins t = (1[*/*@*/0] => 2);",

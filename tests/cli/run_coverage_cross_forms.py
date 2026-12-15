@@ -102,8 +102,9 @@ DIAGNOSTICS = [
      "error: a matches count must be a positive integer or $ (19.6.1.2)"),
     ("bins s = xy with (cx > cy) matches /*@*/-2;",
      "error: a matches count must be a positive integer or $ (19.6.1.2)"),
-    ("bins s = /*@*/binsof(cz);",
-     "error: unsupported: binsof of a coverpoint that the cross does not cross"),
+    # slang reports it itself (slang ee345d42).
+    ("bins s = binsof(/*@*/cz);",
+     "error: binsof target coverpoint 'cz' is not one of the items of the enclosing cross"),
     ("ignore_bins s = binsof(cx) iff (/*@*/en);", "error: unsupported: an ignore bin with iff"),
     ("bins s = binsof(cx) intersect {/*@*/[5 +/- 1]};",
      "error: unsupported: coverage tolerance range"),

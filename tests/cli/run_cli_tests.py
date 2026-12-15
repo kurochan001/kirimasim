@@ -732,20 +732,18 @@ endmodule''')
             print(f"FAIL: {design.stem}: exit code {proc.returncode}\n{proc.stdout}"
                   f"{proc.stderr}", file=sys.stderr)
 
-    # Upstream 54666003 attributes task assignments to their calling process.
-    # The pin retains the behavior documented in SCHEDULER_SPEC.md 6.4.
+    # slang attributes a task's writes to the process that calls it
+    # (upstream 54666003, in the pin since ee345d42; SCHEDULER_SPEC.md 6.4):
+    # each variable that another process writes through a task is an error.
     proc = bounded_run.run([args.kirimasim, TASK_WRITES.name], cwd=HERE)
-    if args.diagnostic_profile == "slang-main":
-        errors = [line for line in proc.stderr.splitlines() if ": error: " in line]
-        driver = re.compile(r"task_write_matrix\.sv:\d+:\d+: error: variable '([^']+)' driven by "
-                            r"(always_\w+) procedure cannot be written to by any other process "
-                            r"\[-Wmultiple-always-assigns\]")
-        expected = {(f"t_{kind}_{path}", "always_" + kind) for kind in ("comb", "latch", "ff")
-                    for path in ("task", "task_function", "task_task")}
-        observed = [m.groups() for line in errors if (m := driver.fullmatch(line))]
-        valid = proc.returncode == 2 and len(errors) == len(expected) and set(observed) == expected
-    else:
-        valid = proc.returncode == 0 and ": error: " not in proc.stderr
+    errors = [line for line in proc.stderr.splitlines() if ": error: " in line]
+    driver = re.compile(r"task_write_matrix\.sv:\d+:\d+: error: variable '([^']+)' driven by "
+                        r"(always_\w+) procedure cannot be written to by any other process "
+                        r"\[-Wmultiple-always-assigns\]")
+    expected = {(f"t_{kind}_{path}", "always_" + kind) for kind in ("comb", "latch", "ff")
+                for path in ("task", "task_function", "task_task")}
+    observed = [m.groups() for line in errors if (m := driver.fullmatch(line))]
+    valid = proc.returncode == 2 and len(errors) == len(expected) and set(observed) == expected
     if not valid or proc.stdout:
         failures += 1
         print(f"FAIL: {TASK_WRITES.stem}: exit code {proc.returncode}\n{proc.stdout}"

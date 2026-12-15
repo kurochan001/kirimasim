@@ -498,14 +498,15 @@ def errors():
     yield ('vector_terminal', 'module top;\n  wire [1:0] a;\n  wire b;\n  tran t(a, b);\nendmodule\n',
            'a terminal of a bidirectional switch is one bit unless the switch is an array of '
            'instances (28.8, 28.3.6)')
-    # slang reports rtran, rtranif0 and rtranif1 itself (cannot connect).
+    # slang reports a terminal of an array of switches that is neither one
+    # bit nor one bit for each instance itself (28.3.6), for rtran, rtranif0
+    # and rtranif1 and, since slang ee345d42, for tran, tranif0 and tranif1.
     for kind in ('tran', 'tranif0', 'tranif1'):
         control = ", 1'b1" if 'if' in kind else ''
         yield (f'array_terminal_{kind}',
                f'module top;\n  wire [2:0] a;\n  wire [1:0] b;\n  {kind} t[1:0](a, b{control});\n'
                'endmodule\n',
-               'a terminal of an array of switch instances has one bit, or one bit for each '
-               'instance (28.3.6)')
+               "cannot connect 'logic[2:0]' to each port of type 'logic' in 't'")
 
 
 def cases():

@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_task_write_matrix.py@1
+:generator: gen_task_write_matrix.py@2
 :issue: 21
 :should_fail_because: another process writes directly a variable that always_comb writes
 :expected_error: 21:15: error: variable 't' driven by always_comb procedure cannot be written to by any other process
