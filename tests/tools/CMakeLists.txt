@@ -261,6 +261,9 @@ set_tests_properties(tools/gen_interface_handle_default_matrix PROPERTIES LABELS
 add_test(NAME tools/gen_interface_port_hierarchical_actual_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_interface_port_hierarchical_actual_matrix.py --check)
 set_tests_properties(tools/gen_interface_port_hierarchical_actual_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_interface_expression_select_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_interface_expression_select_matrix.py --check)
+set_tests_properties(tools/gen_interface_expression_select_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_line_directive_trailing_text_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_line_directive_trailing_text_matrix.py --check)
 set_tests_properties(tools/gen_line_directive_trailing_text_matrix PROPERTIES LABELS Tools)
