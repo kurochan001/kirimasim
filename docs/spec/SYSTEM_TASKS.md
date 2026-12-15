@@ -445,7 +445,7 @@ kirimasim's form (rule of this document), one line on standard error:
 - The time is written as an integer of the simulation's time unit with the unit (for example `@ 15000ps`).
 - **An assertion that fails with no else (added 2026-11-12, approved):** the `$error` that an `assert` or `assume` with no else calls when it fails (16.3; SCHEDULER_SPEC.md 15) has the message `Assertion failed` (rule of this document; the standard does not give the text).
 - With no user's message, what follows `<severity>:` is empty.
-- Elaboration-time severity tasks (20.10.1) write no time.
+- Elaboration-time severity tasks (20.10.1) write no time: `<file>:<line>: <fatal|error|warning|info>: <user's message> [<hierarchical name>]`, the name being that of the scope of the call, a generate block included. `$warning` and `$info` there do not stop the run; `$error` and `$fatal` keep it from starting (exit code 2, CLI.md 5). slang reports a call once where several scopes give the same message (instances with the same parameters share one elaboration), naming the first of them; where it gives the number of instances, `, in <n> instances` follows the name (added 2026-12-15, approved; #170).
 
 ### 10.2 Reports of `$finish` and `$stop`
 
