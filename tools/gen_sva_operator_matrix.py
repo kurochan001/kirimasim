@@ -206,7 +206,7 @@ def design(name, directive, sv, ticks, disable, guarded):
               "Annex F oracle", ":tags: proc assert", ":type: simulation",
               ":lrm: 1800-2023 16.9 16.12 16.14 F.5", ":oracle: spec", ":spec_check: ai",
               ":fourstate: no", ":nondeterministic: no",
-              ":generator: gen_sva_operator_matrix.py@1", ":top_module: top",
+              ":generator: gen_sva_operator_matrix.py@2", ":top_module: top",
               f":expected_stdout: @{name}.expected", "*/"]
     body = ["module top;", "  bit clk, a, b, c, d, r;", "  int t;", line, "  initial begin",
             f"    automatic bit [4:0] trace [{len(ticks)}] = '{{{rows}}};",
@@ -218,7 +218,10 @@ def design(name, directive, sv, ticks, disable, guarded):
 def expectations(program, ticks, disable, directive):
     results = sva_oracle.evaluate(program, ticks, disable)
     if directive == "cover sequence":
-        lines = [(r["tick"], r["start"], "match") for r in results if r["outcome"] == "match"]
+        # Each match with its multiplicity (16.14.3; UNSPECIFIED_BEHAVIOR L18).
+        many = sva_oracle.match_counts(program, ticks)
+        lines = [(r["tick"], r["start"], "match") for r in results if r["outcome"] == "match"
+                 for _ in range(many[(r["start"], r["tick"])])]
         counts = {"attempts": len(ticks), "successes": len(lines)}
     else:
         lines = [(r["tick"], r["start"], "pass" if r["outcome"] in ("pass", "vacuous") else "fail")

@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_sva_operator_matrix.py@1
+:generator: gen_sva_operator_matrix.py@2
 :top_module: top
 :expected_stdout: @sva_operator_prop_followed_fixed_imp_assert.expected
 */

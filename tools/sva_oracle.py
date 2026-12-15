@@ -1729,6 +1729,168 @@ def evaluate(program_text, trace, disable=None, *, predicates=None, items=None, 
                      assigns=assigns)
 
 
+# ------------------------------------------------------ match multiplicity
+# 16.9 counts matches with multiplicity where it gives examples (16.9.5: and,
+# 16.9.7: or, 16.9.8: first_match), and 16.14.3 runs the pass statement of
+# `cover sequence` for each match; Annex F has sets of ends only. The reading
+# of UNSPECIFIED_BEHAVIOR L18: a match is one way the operators match, so a
+# Boolean or `true` matches once; a concatenation (##m, including ##0) once
+# for each pair of operand matches that join; `or` once for each match of
+# each operand; `and` and `intersect` once for each pair of operand matches
+# (ending together for intersect); `within` once for each pair of a match of
+# the outer sequence and a match of the inner one inside it; `throughout`
+# once for each match of its sequence while the condition holds;
+# `first_match` once for each match of its operand that ends with the
+# earliest; a repetition once for each way to split its match into nonempty
+# iterations, a number of them below the least count allowed only when the
+# operand can match the empty sequence, which fills the rest once; `->` and
+# `=` once for each end. Matches are counted on a whole trace, with no locals.
+
+
+class _Counts:
+    def __init__(self, trace):
+        self.trace = trace
+        self.horizon = len(trace)
+        self.memo = {}
+
+    def ends(self, node, s):
+        """{end tick: number of matches} of node started at tick s; an empty
+        match ends at s - 1."""
+        key = (node.uid, s)
+        hit = self.memo.get(key)
+        if hit is None:
+            hit = self._ends(node, s) if s <= self.horizon else {}
+            self.memo[key] = hit
+        return hit
+
+    def _holds(self, k, t):
+        return t < self.horizon and bool(self.trace[t][k])
+
+    def _ends(self, node, s):
+        op, a = node.op, node.args
+        H = self.horizon
+        out = {}
+
+        def add(e, n):
+            if n:
+                out[e] = out.get(e, 0) + n
+        if op == "true":
+            if s < H:
+                add(s, 1)
+        elif op == "b":
+            if self._holds(a[0], s):
+                add(s, 1)
+        elif op == "delay":
+            lo, hi, first, second = a
+            for j, n1 in self.ends(first, s).items():
+                if lo == 0 and j >= s:
+                    for e, n2 in self.ends(second, j).items():
+                        if e >= j:
+                            add(e, n1 * n2)
+                top = H - j if hi is None else min(hi, H - j)
+                for m in range(max(lo, 1), top + 1):
+                    for e, n2 in self.ends(second, j + m).items():
+                        add(e, n1 * n2)
+        elif op == "rep":
+            lo, hi, sub = a
+            empty = self._nullable(sub)
+            level = {s - 1: 1}
+            count = 0
+            while level and (hi is None or count <= hi):
+                if count >= lo or empty:
+                    for e, n in level.items():
+                        add(e, n)
+                if hi is not None and count == hi:
+                    break
+                nxt = {}
+                for e, n in level.items():
+                    for f, m in self.ends(sub, e + 1).items():
+                        if f > e:
+                            nxt[f] = nxt.get(f, 0) + n * m
+                level = nxt
+                count += 1
+        elif op in ("goto", "ncons"):
+            lo, hi, k = a
+            ry, _ = (_goto_ends if op == "goto" else _ncons_ends)(
+                lo, hi, s, H, lambda t: (self._holds(k, t),) * 2)
+            for e in _ends_of(ry):
+                add(e, 1)
+        elif op in ("or", "isect", "and"):
+            x, y = self.ends(a[0], s), self.ends(a[1], s)
+            for e1, n1 in x.items():
+                if op == "or":
+                    add(e1, n1)
+                for e2, n2 in y.items():
+                    if op == "and":
+                        add(max(e1, e2), n1 * n2)
+                    elif op == "isect" and e1 == e2:
+                        add(e1, n1 * n2)
+            if op == "or":
+                for e2, n2 in y.items():
+                    add(e2, n2)
+        elif op == "within":
+            inner, outer = a
+            for e2, n2 in self.ends(outer, s).items():
+                for t in range(s, e2 + 2):
+                    for e1, n1 in self.ends(inner, t).items():
+                        if e1 <= e2:
+                            add(e2, n1 * n2)
+        elif op == "thru":
+            k, sub = a
+            for e, n in self.ends(sub, s).items():
+                if all(self._holds(k, t) for t in range(s, e + 1)):
+                    add(e, n)
+        elif op == "first":
+            x = self.ends(a[0], s)
+            if x:
+                e = min(x)
+                add(e, x[e])
+        else:
+            raise ProgramError(f"match counts do not take {op}")
+        return out
+
+    def _nullable(self, node):
+        # Whether the sequence can match the empty sequence on any trace.
+        op, a = node.op, node.args
+        if op in ("true", "b"):
+            return False
+        if op == "delay":
+            # Only through ##1 (or the ##1 of ##[0:n]) between two empty
+            # matches; ##0 joins two nonempty ones (16.9.2.1).
+            return (a[0] <= 1 and (a[1] is None or a[1] >= 1) and self._nullable(a[2])
+                    and self._nullable(a[3]))
+        if op == "rep":
+            return a[0] == 0 or self._nullable(a[2])
+        if op in ("goto", "ncons"):
+            return a[0] == 0
+        if op == "or":
+            return self._nullable(a[0]) or self._nullable(a[1])
+        if op in ("and", "isect"):
+            return self._nullable(a[0]) and self._nullable(a[1])
+        if op == "within":
+            return self._nullable(a[0]) and self._nullable(a[1])
+        if op == "thru":
+            return self._nullable(a[1])
+        if op == "first":
+            return self._nullable(a[0])
+        raise ProgramError(f"match counts do not take {op}")
+
+
+def match_counts(program_text, trace):
+    """{(start, end): number of nonempty matches} of a sequence program
+    without locals on a whole trace, with the multiplicity of L18."""
+    root = parse(program_text)
+    if not root.is_sequence:
+        raise ProgramError("match counts take a sequence")
+    counter = _Counts(trace)
+    out = {}
+    for s in range(len(trace)):
+        for e, n in counter.ends(root, s).items():
+            if e >= s:
+                out[(s, e)] = n
+    return out
+
+
 def main():
     if len(sys.argv) > 1:
         print(__doc__.strip())
