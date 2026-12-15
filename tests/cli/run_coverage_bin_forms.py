@@ -122,8 +122,6 @@ DIAGNOSTICS = [
      "error: unsupported: a transition repetition of 0, reversed or above 65536"),
     ("bit [3:0] x", "ignore_bins i = {1} iff (/*@*/en);",
      "error: unsupported: an ignore bin with iff"),
-    ("bit [3:0] x", "bins s = /*@*/arr;",
-     "error: unsupported: nonconstant or nonintegral coverage bin set"),
     ("bit [3:0] x", "bins w[] = {[0:3]} with (/*@*/f(item));",
      "error: unsupported: a with clause that is not a constant function of item"),
     ("int x", "bins w[] = cp with (/*@*/item > 3);",
@@ -134,20 +132,35 @@ DIAGNOSTICS = [
      "error: unsupported: a default or transition bin of a coverpoint wider than 64 bits"),
 ]
 
+# The same, in a covergroup that a class embeds, where a bin may read a
+# constant of the class (19.5, 8.19); kirimasim does not evaluate such a
+# constant yet.
+CLASS_DIAGNOSTICS = [
+    ("bit [3:0] x", "bins s = /*@*/arr;",
+     "error: unsupported: nonconstant or nonintegral coverage bin set"),
+]
+
 
 def check_diagnostics(exe, work):
-    for decl, body, message in DIAGNOSTICS:
-        prefix = (f"module top; {decl}; bit en; int arr[2]; "
-                  "function int f(int a); return arr[0] + a; endfunction\n"
-                  "  covergroup cg; cp: coverpoint x { ")
-        line = prefix.splitlines()[-1] + body
-        column = line.index("/*@*/") + 1
-        source = work / "diagnostic.sv"
-        source.write_text(prefix + body.replace("/*@*/", "") + " } endgroup cg c = new;\nendmodule\n")
-        result = run(exe, work, source.name, code=2)
-        lines = [s for s in result.stderr.splitlines() if ": error: " in s]
-        assert lines == [f"diagnostic.sv:2:{column}: {message}" +
-                         (" (not implemented yet)" if "unsupported" in message else "")], (body, lines)
+    module = ("module top; @DECL@; bit en; int arr[2]; "
+              "function int f(int a); return arr[0] + a; endfunction\n"
+              "  covergroup cg; cp: coverpoint x { ", " } endgroup cg c = new;\nendmodule\n")
+    embedded = ("module top; class box; @DECL@; const int arr[2] = '{1, 2};\n"
+                "  covergroup cg; cp: coverpoint x { ",
+                " } endgroup function new(); cg = new; endfunction endclass box b = new;\n"
+                "endmodule\n")
+    for (head, tail), cases in ((module, DIAGNOSTICS), (embedded, CLASS_DIAGNOSTICS)):
+        for decl, body, message in cases:
+            prefix = head.replace("@DECL@", decl)
+            line = prefix.splitlines()[-1] + body
+            column = line.index("/*@*/") + 1
+            source = work / "diagnostic.sv"
+            source.write_text(prefix + body.replace("/*@*/", "") + tail)
+            result = run(exe, work, source.name, code=2)
+            lines = [s for s in result.stderr.splitlines() if ": error: " in s]
+            assert lines == [f"diagnostic.sv:2:{column}: {message}" +
+                             (" (not implemented yet)" if "unsupported" in message else "")], \
+                (body, lines)
 
 
 SAVED = """module top; bit [3:0] x; bit en, clk;
