@@ -1532,3 +1532,7 @@ set_tests_properties(tools/gen_sequence_cycle_actual_matrix PROPERTIES LABELS To
 add_test(NAME tools/gen_timing_condition_signals_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_timing_condition_signals_matrix.py --check)
 set_tests_properties(tools/gen_timing_condition_signals_matrix PROPERTIES LABELS Tools)
+
+add_test(NAME tools/gen_specparam_specify_ref_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_specparam_specify_ref_matrix.py --check)
+set_tests_properties(tools/gen_specparam_specify_ref_matrix PROPERTIES LABELS Tools)
