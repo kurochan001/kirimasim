@@ -4,7 +4,7 @@
 
 2026-12-02 に承認した規則（[提案](slang-fork-proposal.ja.md)、CLAUDE.md「slang へのパッチ」）のもとで、上流を待つ間、固定した slang に当てるパッチの一覧です。ピンを更新するたびに、この台帳も最新にします。
 
-**現在（2026-12-16）**　上流の基準 `ee345d4253afc7ffa4e3be0b84169d5af0c17780`（2026-12-14 の master）に修正 48 件を加えたものです。47 件の報告は保守者が保留しており、1 件は上流が断った後も残しています（CLAUDE.md「Patches to slang」、2026-12-15 に改訂）。タグは [`kirimasim-ee345d42-5`](https://github.com/kurochan001/slang/releases/tag/kirimasim-ee345d42-5) です。変わった点は[更新の記録](slang-ee345d42-update.ja.md)にあります。
+**現在（2026-12-16）**　上流の基準 `ee345d4253afc7ffa4e3be0b84169d5af0c17780`（2026-12-14 の master）に修正 49 件を加えたものです。1 件は上流に報告して返事を待っており、47 件の報告は保守者が保留し、1 件は上流が断った後も残しています（CLAUDE.md「Patches to slang」、2026-12-15 に改訂）。タグは [`kirimasim-ee345d42-6`](https://github.com/kurochan001/slang/releases/tag/kirimasim-ee345d42-6) です。変わった点は[更新の記録](slang-ee345d42-update.ja.md)にあります。
 
 2026-12-03 の上流コミット `54666003` はこの固定版に入っており、別プロセスがタスクを経由して `always_comb`、`always_latch`、`always_ff` の変数に書き込む場合も診断します（SCHEDULER_SPEC.md 6.4）。`--compat=all` では解析のみを許容し、実行または SIR 出力ではドライバの衝突を診断します。 [slang 54666003](https://github.com/MikePopoloski/slang/commit/54666003e0fb2adb8ff65fa34798ba62a3ba6dee)
 
@@ -60,6 +60,7 @@
 | 46 | [`a19e9e5e`](https://github.com/kurochan001/slang/commit/a19e9e5e2b59c11c1f3a347f4ba24b3764aca66c) | §13.4.3。本体の中の定数式が要る場所で定数関数を呼ぶ関数は定数関数ではないので、それを定数として呼ぶことはエラー。 | [#82](https://github.com/kurochan001/kirimasim/issues/82) · [`constant_function_nested_call`](../../tools/gen_constant_function_nested_call_matrix.py) | 保留（2026-12-16） | 2026-12-16 | 報告を保留中 | 報告から 90 日 |
 | 47 | [`feafda51`](https://github.com/kurochan001/slang/commit/feafda5100e353d3312917dc4ea166c8870638a2) | §10.6.2。連続代入と手続き代入の両方で書く変数には、`force` も `release` も適用しない。 | [#82](https://github.com/kurochan001/kirimasim/issues/82) · [`force_mixed_assign`](../../tools/gen_force_mixed_assign_matrix.py) | 保留（2026-12-16） | 2026-12-16 | 報告を保留中 | 報告から 90 日 |
 | 48 | [`6f9a1e9b`](https://github.com/kurochan001/slang/commit/6f9a1e9bd3bdf7cbbd36d4f6a3d0a8cff0f4bac1) | §11.8.1, 11.8.2, 11.4.11。値が `real` に行く `shortreal` の式（代入先、被演算子、引数、キャスト、パラメータ）は、実行時と同じく定数でも `shortreal` で計算してから変換する（VALUE_SEMANTICS.md 1.5）。 | [#125](https://github.com/kurochan001/kirimasim/issues/125) · [`floating_context_propagation`](../../tools/gen_floating_context_propagation_matrix.py) | [slang #1976](https://github.com/MikePopoloski/slang/issues/1976)（2026-09-23 に変更なしで閉じられた） | 2026-12-16 | 断られた後も残す（下を参照） | — |
+| 49 | [`6a300f10`](https://github.com/kurochan001/slang/commit/6a300f10f981d2e9bc5d59948c98743c1fe8cd06) | §13.4.1, 25.9, 25.9.1, 25.9.2。仮想インターフェース型のどの式（ハンドルを返す呼び出し、括弧で囲んだハンドルなど）に対するメンバー選択も、名前を通すときと同じくインスタンスの要素に届き、modport と手続きのコードの制限も同じになる。 | [#131](https://github.com/kurochan001/kirimasim/issues/131) · [`interface_expression_select`](../../tools/gen_interface_expression_select_matrix.py) | [slang #2233](https://github.com/MikePopoloski/slang/issues/2233)（2026-12-16 に報告） | 2026-12-16 | 報告済み、上流の返事待ち | 2027-03-16 |
 
 ## 断られた後、または期限を過ぎて残すパッチ
 

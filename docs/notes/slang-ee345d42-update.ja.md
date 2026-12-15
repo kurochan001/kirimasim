@@ -73,6 +73,12 @@
 | #82 | 10.6.2 | [`force_mixed_assign`](../../tools/gen_force_mixed_assign_matrix.py) | 20 |
 | #125 | 11.8.1, 11.8.2, 11.4.11 | [`floating_context_propagation`](../../tools/gen_floating_context_propagation_matrix.py) | 60 |
 
+同じ日に、固定版を [`6a300f10`](https://github.com/kurochan001/slang/commit/6a300f10f981d2e9bc5d59948c98743c1fe8cd06)（タグ `kirimasim-ee345d42-6`）へ進めました。`6f9a1e9b` の後にパッチを 1 件加えたものです（[台帳](slang-patches.ja.md)の 49 行）。同じ日に slang issue 2233 として上流へ報告しており、上流の返事があるまでこのパッチを残します。名前でない仮想インターフェース型の式（`get_vif().x`、`c.get().f()`、`get_cfg().vif.x`、`(h).x` など）に対するメンバー選択は、変数を通すときと同じく、その値が指すインスタンスの要素に届くようになりました（13.4.1、25.9、25.9.1、25.9.2）。slang は不正なメンバーアクセスとして報告していました。modport に挙げられていないメンバー、modport の入力への書き込み、値として使ったクロッキングブロック、手続きのコードの外での使用は、引き続きエラーです。kirimasim の front はこの選択をすでに変換できたので、変更は要りません。パッチを当てた slang の単体テストはすべて通ります（3,152 件）。slang を単独でテストリポジトリの 23,214 ファイルに走らせると、`6f9a1e9b` と結果が変わるのは 1 ファイル、`ch13/test_function_return_type_handle_categories` だけで、テストの期待どおり受け付けるようになりました。
+
+| issue | 節 | 行列 | テスト数 |
+| --- | --- | --- | ---: |
+| #131 | 13.4.1, 25.9, 25.9.1, 25.9.2 | [`interface_expression_select`](../../tools/gen_interface_expression_select_matrix.py) | 103 |
+
 ## 直るもの
 
 固定版の更新だけで、開いている issue が 4 件直ります。それぞれに仕組みの行列を新しく加えました。新しい固定版で通り、一部は古い固定版で失敗します。
