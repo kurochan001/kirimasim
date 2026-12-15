@@ -1,0 +1,1 @@
+constant_call_static_initializer_initializer_argument.sv:20:20: warning: static variable initialization is skipped in constant function calls [-Wstatic-skipped]
