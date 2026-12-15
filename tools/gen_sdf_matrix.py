@@ -1532,7 +1532,8 @@ def monitor_lines(signals):
 
 
 def load_run(name, modules, instances, roots, calls, loads, monitored, *,
-             timescale='`timescale 1ns/1ns\n', args=(), error=None, force_inside=()):
+             timescale='`timescale 1ns/1ns\n', args=(), error=None, force_inside=(),
+             uwire_ports=()):
     """One run. Times are in the top's unit, which is its precision.
     calls: (time, [(celltype, instance, [(block, [(item, what)])])]): each
     call's file; `what` is the list of Loads the item writes, in the
@@ -1544,7 +1545,10 @@ def load_run(name, modules, instances, roots, calls, loads, monitored, *,
     drivers, resolved on the load. error: (item, text) of an
     item that ends the run (exit 2) before anything is annotated.
     force_inside: (start, end, expression, value) of a force on a load's net
-    inside, laid over that expression's values."""
+    inside, laid over that expression's values. uwire_ports: (instance,
+    connection, port) of each port between a uwire and a net that are not
+    merged, which warns as the design is compiled (23.3.3.6, SIR_SPEC.md
+    3.5, #167)."""
     snaps = {id(load): [] for load in loads}
     files, log, stderr = {}, [], []
     options = reference.Options()
@@ -1620,6 +1624,13 @@ def load_run(name, modules, instances, roots, calls, loads, monitored, *,
         source += f'    #{time - at} {statement}\n'
         at = time
     source += '  end\nendmodule\n'
+    for instance, connection, port in uwire_ports:
+        lines = source.splitlines()
+        row = next(k for k, line in enumerate(lines) if line.strip() == instance)
+        column = lines[row].index(connection) + 1
+        stderr.insert(0, f"top.sv:{row + 1}:{column}: warning: the nets of port '{port}' are not "
+                      "merged into one net, and one is a uwire (IEEE 1800-2023 23.3.3.6) "
+                      "[kirima-uwire-not-merged]")
     return {'name': 'load_' + name, 'source': source, 'sdf': files, 'args': list(args),
             'expected_exit': 0 if error is None else 2, 'expected_stdout': expected,
             'expected_stderr': stderr, 'log': None if error is not None else 'out.log',
@@ -2258,7 +2269,8 @@ def select_runs():
                    ["reg [1:0] k = 1;", 'ld s(m[k]);', 'lv c({m[3], m[0]});', 'kd e(m[2]);',
                     'uwire [3:0] mu;', 'assign mu = m;', 'ld y(mu[1]);',
                     'wire [3:0] #2 md;', 'assign md = m;', 'ld t(md[1]);', 'ld h(m[2:1]);'],
-                   [m], [(1, cells)], [], [vector(m)], args=['-Wno-port-coercion'])
+                   [m], [(1, cells)], [], [vector(m)], args=['-Wno-port-coercion'],
+                   uwire_ports=[('ld y(mu[1]);', 'mu[1]', 'a')])
 
 
 def cases():
