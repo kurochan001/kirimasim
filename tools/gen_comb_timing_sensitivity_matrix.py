@@ -29,10 +29,15 @@ with v in the value assigned only.
 
 The count of a repeat event control is read here as an expression of a
 timing control: 9.4.5 makes the whole form an intra-assignment timing
-control (SCHEDULER_SPEC.md 6.3 says "timing controls"). A function called
-from a delay value has no test: whether what its body reads is "only in
-a timing control" is not confirmed, and kirimasim still takes it for the
-sensitivity.
+control (SCHEDULER_SPEC.md 6.3 says "timing controls").
+
+What a function reads is in a timing control too when the block calls
+the function only there: 9.2.2.2.1 looks into a function as if its body
+stood at the call (SCHEDULER_SPEC.md 6.3, amended 2026-12-16; #142). The
+function controls call fv, which returns v, or fw, which calls fv, in a
+delay value, the count of a repeat event control or an iff condition;
+beside "only" and "also_read" they have "also_called", in which the
+value assigned calls fv too, so v is in the sensitivity again.
 
 The expected outputs follow from the rules above, computed below.
 """
@@ -47,7 +52,7 @@ OUT = Path(__file__).resolve().parent.parent / "tests" / "suite" / "proc"
 PREFIX = "comb_timing_sensitivity_"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 1
+VERSION = 2
 
 BLOCKS = ["always_comb", "always_latch"]
 # (name, the timing control, what the description calls the place, the
@@ -63,8 +68,22 @@ CONTROLS = [
     ("event_iff", "@(posedge clk iff v != 0)", "the iff condition of an event expression",
      ["9.4.2.3"]),
 ]
+# Timing controls that call a function reading v: (name, the timing
+# control, what the description calls the place of the call, the clauses
+# beside 9.2.2.2.1)
+FUNCTION_CONTROLS = [
+    ("delay_function", "#(fv())", "the value of a delay", ["9.4.1", "13.4"]),
+    ("delay_function_nested", "#(fw() + 1)", "an expression that is the value of a delay",
+     ["9.4.1", "13.4"]),
+    ("repeat_count_function", "repeat (fv()) @(posedge clk)",
+     "the count of a repeat event control", ["9.4.5", "13.4"]),
+    ("event_iff_function", "@(posedge clk iff fv() != 0)",
+     "the iff condition of an event expression", ["9.4.2.3", "13.4"]),
+]
 # (name, the assigned value, whether v is read outside the timing control)
 VALUES = [("only", "a", False), ("also_read", "a + v", True)]
+# The same with a call of fv in the value assigned, for the function controls.
+FUNCTION_VALUES = VALUES + [("also_called", "a + fv()", True)]
 # Timing controls of constants, with v in the value assigned: (name, the
 # timing control, what the description calls it, the clauses beside
 # 9.2.2.2.1)
@@ -75,7 +94,7 @@ CONSTANTS = [
 ]
 
 
-def header(name, description, lrm):
+def header(name, description, lrm, issue="128"):
     return [
         "/*",
         f":name: {name}",
@@ -88,7 +107,7 @@ def header(name, description, lrm):
         ":fourstate: no",
         ":nondeterministic: no",
         f":generator: gen_comb_timing_sensitivity_matrix.py@{VERSION}",
-        ":issue: 128",
+        f":issue: {issue}",
         ":top_module: top",
         f":expected_stdout: @{name}.expected",
         "*/",
@@ -102,20 +121,31 @@ def case(block, control, value):
     cname, timing, where, clauses = control
     vname, rhs, sensitive = value
     constant = control in CONSTANTS
+    function = control in FUNCTION_CONTROLS
     name = f"{PREFIX}{block}_{cname}" + ("" if constant else f"_{vname}")
+    functions = ["  function automatic int fv();", "    return v;", "  endfunction",
+                 "  function automatic int fw();", "    return fv();", "  endfunction"]
     lines = ["module top;", "  int a = 1, v = 1, y;", "  int d [0:3] = '{1, 2, 3, 4};",
-             "  logic clk = 0;", "  int runs;",
+             "  logic clk = 0;", "  int runs;"] + (functions if function else []) + [
              f"  {block} begin", "    runs++;", f"    y <= {timing} {rhs};", "  end",
              "  initial begin", "    #1 v = 3;", "    #1 $display(\"runs=%0d\", runs);",
              "    $finish;", "  end", "endmodule"]
     lrm = ["9.2.2.2.1"] + clauses + (["9.2.2.3"] if block == "always_latch" else [])
-    description = (f"{block} has {where} in a nonblocking assignment and v in the value "
+    called = "a function that calls one that reads v" if "fw" in timing else \
+        "a function that reads v"
+    description = (f"{block} calls {called} in {where} of a nonblocking assignment and "
+                   + ("calls fv in the value assigned too: a change of v runs it again"
+                      if vname == "also_called" else
+                      "reads v in the value assigned: a change of v runs it again" if sensitive
+                      else "nowhere else: a change of v does not run it") if function else
+                   f"{block} has {where} in a nonblocking assignment and v in the value "
                    "assigned: a change of v runs it again" if constant else
                    f"{block} has v in {where} of a nonblocking assignment and in the value "
                    "assigned: a change of v runs it again" if sensitive else
                    f"{block} has v only in {where} of a nonblocking assignment: a change of v "
                    "does not run it")
-    return name, header(name, description, lrm) + lines, [f"runs={2 if sensitive else 1}"]
+    return (name, header(name, description, lrm, "142" if function else "128") + lines,
+            [f"runs={2 if sensitive else 1}"])
 
 
 def files():
@@ -123,6 +153,11 @@ def files():
     for block in BLOCKS:
         for control in CONTROLS:
             for value in VALUES:
+                name, text, expected = case(block, control, value)
+                out[f"{name}.sv"] = "\n".join(text) + "\n"
+                out[f"{name}.expected"] = "\n".join(expected) + "\n"
+        for control in FUNCTION_CONTROLS:
+            for value in FUNCTION_VALUES:
                 name, text, expected = case(block, control, value)
                 out[f"{name}.sv"] = "\n".join(text) + "\n"
                 out[f"{name}.expected"] = "\n".join(expected) + "\n"
