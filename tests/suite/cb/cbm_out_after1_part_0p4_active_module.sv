@@ -21,7 +21,7 @@ module top;
   logic [7:0] v = 0;
   wire [7:0] w;
   clocking cb @(posedge clk);
-    output #0.4 o = v[5:2];
+    output #0.4ns o = v[5:2];
   endclocking
   initial begin
     @(cb); cb.o <= ##1 4'h9;

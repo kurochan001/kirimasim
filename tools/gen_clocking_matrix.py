@@ -13,7 +13,7 @@ different cycle counts from different events that mature together; a drive
 of a bit at a position known at run time; indexed part-selects; members of
 a packed structure; an x position, a position past the clockvar and a part
 that starts below it) x target (variable, net, part of a variable) x output
-skew (#0, #2, and #0.4, which rounds to no ticks) x the region that changes
+skew (#0, #2, and #0.4ns, which rounds to no ticks) x the region that changes
 the clock x container. Cycle counts held in variables of four kinds run in
 each container, and an inout is read and driven in each container. Merged
 drives also watch for a glitch, and a net shows z before its first
@@ -59,7 +59,7 @@ SOURCE = [(0, 'A', 1), (3, 'A', 2), (5, 'N', 3), (9, 'A', 4), (15, 'N', 5), (23,
           (28, 'N', 7)]
 SOURCE_CODE = 's = 1; #3 s = 2; #2 s <= 3; #4 s = 4; #6 s <= 5; #8 s = 6; #5 s <= 7;'
 INPUT_SKEWS = {'1step': None, '0': 0, '2': 2, '3': 3, '6': 6, '12': 12}
-OUTPUT_SKEWS = {'0': ('#0', 0), '2': ('#2', 2), '0p4': ('#0.4', 0)}
+OUTPUT_SKEWS = {'0': ('#0', 0), '2': ('#2', 2), '0p4': ('#0.4ns', 0)}
 TARGETS = {'var': ('v', 8), 'net': ('w', 8), 'part': ('v[5:2]', 4)}
 # The kinds of variable that hold a cycle count: two-state and four-state,
 # signed and unsigned.
