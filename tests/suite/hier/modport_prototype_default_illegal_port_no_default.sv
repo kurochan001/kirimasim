@@ -9,7 +9,7 @@
 :fourstate: no
 :nondeterministic: no
 :issue: 120
-:generator: gen_modport_prototype_default_matrix.py@1
+:generator: gen_modport_prototype_default_matrix.py@2
 :top_module: top
 :should_fail_because: a call through an interface port of modport nd omits an argument for which neither the prototype nor the declaration gives a default
 :expected_error: 32:27: error: too few arguments for 'offset'; expected 2 but 1 were provided

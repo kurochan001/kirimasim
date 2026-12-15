@@ -9,7 +9,7 @@
 :fourstate: no
 :nondeterministic: no
 :issue: 120
-:generator: gen_modport_prototype_default_matrix.py@1
+:generator: gen_modport_prototype_default_matrix.py@2
 :top_module: top
 :expected_stdout: @modport_prototype_default_vif_plain_task.expected
 :expected_stderr: @modport_prototype_default_vif_plain_task.stderr

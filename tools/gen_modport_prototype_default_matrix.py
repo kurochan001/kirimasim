@@ -23,20 +23,29 @@ given, a task called with and without parentheses); how the call reaches
 the subroutine (an interface port of the modport, a generic interface port
 connected to the modport, an element of an array of such ports, a port
 connected to an interface instance inside another interface, a virtual
-interface of the modport); the container (an initial procedure, an
-automatic task, a function, a fork branch, and for the virtual interface
-a class method and a package function). Legal neighbours, the same with
-or without the patch: calls through the interface instance and through a
-virtual interface without a modport, which take the declaration's
-defaults. Illegal neighbours: a call that omits an argument for which
-neither the prototype nor the declaration gives a default.
+interface of the modport; and a port of the modport named hierarchically
+from outside the module that has it: the port of an instance, of an
+instance in a generate block, of an element of an array of instances, an
+element of an array port of an instance, the port of an interface
+instance, and a port reached through another interface port); the
+container (an initial procedure, an automatic task, a function, a fork
+branch, and for the virtual interface a class method and a package
+function). A call that names the port hierarchically goes through the
+port's modport as well (25.5, 25.7); the slang fork patch that finds the
+modport import for such calls is needed for those rows. Legal
+neighbours, the same with or without the patch: calls through the
+interface instance and through a virtual interface without a modport,
+which take the declaration's defaults. Illegal neighbours: a call that
+omits an argument for which neither the prototype nor the declaration
+gives a default, through a port and through a port named hierarchically.
 
 Not covered: a default that names a variable of the interface, through
 the virtual interface of the modport; gen_interface_handle_default_matrix.py
 covers such defaults through virtual interfaces. Calls through a modport
 that imports by name only and rely on the declaration's default are
-illegal (25.7), and slang accepts them, so they are left out as well.
-The expected values below follow from 25.7 and 13.5.3, independently of SIR.
+illegal (25.7); gen_modport_call_arguments_matrix.py covers them (#80).
+The expected values below follow from 25.7, 25.5, 23.6 and 13.5.3,
+independently of SIR.
 """
 
 import argparse
@@ -46,7 +55,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "tests" / "suite" / "hier"
 PREFIX = "modport_prototype_default_"
-VERSION = 1
+VERSION = 2
 
 INTERFACE = """interface bus #(parameter int W = 100);
   int total = 0;
@@ -73,6 +82,21 @@ SPELLINGS = {
     "instance": (False, "b", None, "bus #(.W(1000)) b ();", None),
     "vif_plain": (False, "v", None, "bus #(.W(1000)) b ();", None),
 }
+# Ports of modport mp named hierarchically. name: (the receiver, the declarations that hold
+# the port, the items of top that make them, whether the instances of bus are an array,
+# whether the calls are in module user, which reaches the port through its port r)
+HOLDER = ["module holder (bus.mp p);", "endmodule"]
+RELAY = ["interface relay (bus.mp p);", "endinterface"]
+OUTSIDE = {
+    "outside_port": ("u.p", HOLDER, ["holder u (b);"], False, False),
+    "outside_generate": ("g.u.p", HOLDER, ["if (1) begin : g", "  holder u (b);", "end"], False,
+                         False),
+    "outside_instance_array": ("arr[1].p", HOLDER, ["holder arr [1:0] (b);"], False, False),
+    "outside_port_array": ("u.ps[1]", ["module holder (bus.mp ps [2]);", "endmodule"],
+                           ["holder u (b);"], True, False),
+    "outside_interface_port": ("o.p", RELAY, ["relay o (b);"], False, False),
+    "nested_port": ("r.p", RELAY, ["relay o (b);", "user u (o);"], False, True),
+}
 CONTAINERS = ("initial", "task", "function", "fork", "class_method", "package_function")
 OUTER = """interface outer;
   bus #(.W(1000)) sub ();
@@ -81,7 +105,7 @@ endinterface"""
 
 def body(spelling, container):
     """The calls and their expected lines."""
-    modport, r, *_ = SPELLINGS[spelling]
+    modport, r = (True, OUTSIDE[spelling][0]) if spelling in OUTSIDE else SPELLINGS[spelling][:2]
     # A default naming a variable of the interface, through a virtual
     # interface of the modport: left out (see the docstring).
     variable = not (modport and spelling == "vif")
@@ -132,6 +156,18 @@ def wrap(container, statements, setup, vif):
 
 
 def design(spelling, container, statements):
+    if spelling in OUTSIDE:
+        _, holder, placed, array, in_user = OUTSIDE[spelling]
+        _, items = wrap(container, statements, [], None)
+        units = [INTERFACE.replace("{extra}", ""), "\n".join(holder)]
+        top = ["module top;", f"  bus #(.W(1000)) b{' [2]' if array else ''} ();"]
+        top += [f"  {row}" for row in placed]
+        if in_user:
+            units.append("\n".join(["module user (relay r);"] + [f"  {item}" for item in items] +
+                                   ["endmodule"]))
+        else:
+            top += [f"  {item}" for item in items]
+        return units + ["\n".join(top + ["endmodule"])]
     modport, _, port, instances, connection = SPELLINGS[spelling]
     units = [INTERFACE.replace("{extra}", "")]
     if spelling == "nested":
@@ -168,19 +204,32 @@ WHERE = {"port": "an interface port of the modport",
          "nested": "an interface port connected to an instance inside another interface",
          "vif": "a virtual interface of the modport",
          "instance": "the interface instance, without a modport",
-         "vif_plain": "a virtual interface without a modport"}
+         "vif_plain": "a virtual interface without a modport",
+         "outside_port": "the interface port of the modport of an instance, named from its "
+                         "parent",
+         "outside_generate": "the interface port of the modport of an instance in a generate "
+                             "block",
+         "outside_instance_array": "the interface port of the modport of an element of an "
+                                   "array of instances",
+         "outside_port_array": "an element of an array of interface ports of the modport of "
+                               "an instance",
+         "outside_interface_port": "the interface port of the modport of an interface "
+                                   "instance",
+         "nested_port": "the interface port of the modport of an interface reached through "
+                        "an interface port"}
 # tag, the user's port or None, the instances of top, the connection, the receiver
 ERRORS = [
     ("port", "bus.nd q", "bus #(.W(1000)) b ();", "b", "q"),
     ("instance", None, "bus #(.W(1000)) b ();", None, "b"),
     ("vif", None, "bus #(.W(1000)) b ();\n  virtual bus #(.W(1000)).nd v;", None, "v"),
+    ("outside_port", None, "bus #(.W(1000)) b ();\n  holder u (b);", None, "u.q"),
 ]
 
 
 def files():
     out = {}
     comment = "// Generated by tools/gen_modport_prototype_default_matrix.py; edit the generator."
-    for spelling, (modport, *_rest) in SPELLINGS.items():
+    for spelling, (modport, *_rest) in list(SPELLINGS.items()) + [(s, (True,)) for s in OUTSIDE]:
         for container in CONTAINERS:
             if container in ("class_method", "package_function") and \
                     not spelling.startswith("vif"):
@@ -188,7 +237,8 @@ def files():
             name = f"{PREFIX}{spelling}_{container}"
             statements, expected = body(spelling, container)
             source = "modport prototype" if modport else "declaration"
-            lrm = "13.5.3 25.3 25.5 25.7" + (" 25.9" if spelling.startswith("vif") else "")
+            lrm = "13.5.3 25.3 25.5 25.7" + (" 25.9" if spelling.startswith("vif") else "") + \
+                (" 23.6" if spelling in OUTSIDE else "")
             lines = header(name, f"default arguments of the {source} in calls through "
                            f"{WHERE[spelling]}, in {container.replace('_', ' ')}", lrm,
                            "simulation")
@@ -204,9 +254,12 @@ def files():
                "omits an argument for which neither the prototype nor the declaration gives a "
                "default")
         lines = header(name, f"illegal: {why}", "13.5.3 25.5 25.7" +
-                       (" 25.9" if spelling == "vif" else ""), "elaboration")
+                       (" 25.9" if spelling == "vif" else "") +
+                       (" 23.6" if spelling in OUTSIDE else ""), "elaboration")
         lines += [f":should_fail_because: {why}", ":expected_error: {where}", "*/", comment,
                   INTERFACE.replace("{extra}", nd)]
+        if spelling in OUTSIDE:
+            lines.append("module holder (bus.nd q);\nendmodule")
         call = f'initial $display("%0d", {r}.offset(3));'
         top = ["module top;", f"  {instances}"]
         if port is None:
