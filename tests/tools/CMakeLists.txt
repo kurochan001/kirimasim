@@ -1459,3 +1459,7 @@ set_tests_properties(tools/gen_width_notifier_threshold_matrix PROPERTIES LABELS
 add_test(NAME tools/gen_numeric_escape_logic_digit_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_numeric_escape_logic_digit_matrix.py --check)
 set_tests_properties(tools/gen_numeric_escape_logic_digit_matrix PROPERTIES LABELS Tools)
+
+add_test(NAME tools/gen_type_operator_dynamic_element_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_type_operator_dynamic_element_matrix.py --check)
+set_tests_properties(tools/gen_type_operator_dynamic_element_matrix PROPERTIES LABELS Tools)
