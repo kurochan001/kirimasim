@@ -694,7 +694,7 @@ def simulated():
 # edge-control specifiers and vector terminals; its limits, in ns, differ so
 # that each line shows which limit an item set. The last check's condition
 # is one that SDF's timing_check_condition cannot write (1497 A.1.6), so no
-# COND names it. The ports' change from x to 0 at time 0 is a negedge, so no
+# COND names it; it reads one signal, as 31.7 requires of a condition. The ports' change from x to 0 at time 0 is a negedge, so no
 # check that a lone negedge starts (a $fullskew window) is on them.
 POS, NEG = reference.SDF_EDGES['posedge'], reference.SDF_EDGES['negedge']
 EN = ('signal', 'en', None)
@@ -720,7 +720,7 @@ CHECKS = {
              '    $hold(edge [x1] clk, d, 20);\n'
              '    $setup(v, posedge clk, 21);\n'
              '    $hold(posedge clk, v[1], 22);\n'
-             '    $setup(d, posedge clk &&& (en ^ rst), 23);\n'
+             "    $setup(d, posedge clk &&& (en ^ 1'b1), 23);\n"
              '    $hold(edge [01, 0x, x1] clk, d, 24);\n'
              '  endspecify\nendmodule\n'),
     'ports': "(.clk(a), .d(b), .en(en), .rst(a), .v(4'b0), .q())",
@@ -773,7 +773,7 @@ CT_CHECKS = [
     tc('$hold', (CLK, 'posedge clk'), (terminal('v', 1, 1, True), 'v[1]'), (22, 0),
        ref_edges=POS),
     tc('$setup', (CLK, 'posedge clk'), (D, 'd'), (23, 0), ref_edges=POS,
-       ref_cond=('^', EN, ('signal', 'rst', None))),
+       ref_cond=('^', EN, ('constant', 1))),
     tc('$hold', (CLK, 'edge [01, 0x, x1] clk'), (D, 'd'), (24, 0), ref_edges=POS),
 ]
 
