@@ -4,7 +4,7 @@
 
 2026-12-02 に承認した規則（[提案](slang-fork-proposal.ja.md)、CLAUDE.md「slang へのパッチ」）のもとで、上流を待つ間、固定した slang に当てるパッチの一覧です。ピンを更新するたびに、この台帳も最新にします。
 
-**現在（2026-12-16）**　上流の基準 `ee345d4253afc7ffa4e3be0b84169d5af0c17780`（2026-12-14 の master）に修正 38 件を加えたものです。どの報告も保守者が保留しています（CLAUDE.md「Patches to slang」、2026-12-15 に改訂）。タグは [`kirimasim-ee345d42-4`](https://github.com/kurochan001/slang/releases/tag/kirimasim-ee345d42-4) です。変わった点は[更新の記録](slang-ee345d42-update.ja.md)にあります。
+**現在（2026-12-16）**　上流の基準 `ee345d4253afc7ffa4e3be0b84169d5af0c17780`（2026-12-14 の master）に修正 48 件を加えたものです。47 件の報告は保守者が保留しており、1 件は上流が断った後も残しています（CLAUDE.md「Patches to slang」、2026-12-15 に改訂）。タグは [`kirimasim-ee345d42-5`](https://github.com/kurochan001/slang/releases/tag/kirimasim-ee345d42-5) です。変わった点は[更新の記録](slang-ee345d42-update.ja.md)にあります。
 
 2026-12-03 の上流コミット `54666003` はこの固定版に入っており、別プロセスがタスクを経由して `always_comb`、`always_latch`、`always_ff` の変数に書き込む場合も診断します（SCHEDULER_SPEC.md 6.4）。`--compat=all` では解析のみを許容し、実行または SIR 出力ではドライバの衝突を診断します。 [slang 54666003](https://github.com/MikePopoloski/slang/commit/54666003e0fb2adb8ff65fa34798ba62a3ba6dee)
 
@@ -50,14 +50,24 @@
 | 36 | [`7cc00808`](https://github.com/kurochan001/slang/commit/7cc0080853712c7fbbf5e989345125f8410bac51) | §16.8.1, 16.8.2, 16.12.18。シーケンスやプロパティの型付き仮引数は、アサーションで使える型を持つ。宣言で検査する。 | [#195](https://github.com/kurochan001/kirimasim/issues/195) · [`assertion_formal_type`](../../tools/gen_assertion_formal_type_matrix.py) | 保留（2026-12-16） | 2026-12-16 | 報告を保留中 | 報告から 90 日 |
 | 37 | [`050e6cc7`](https://github.com/kurochan001/slang/commit/050e6cc784f5bdad63de15ad4915c76fd30c87cc) | §16.8.1。シーケンスの `event` 型の仮引数は、イベント式の中でだけ参照する。宣言で検査する。 | [#195](https://github.com/kurochan001/kirimasim/issues/195) · [`assertion_event_formal`](../../tools/gen_assertion_event_formal_matrix.py) | 保留（2026-12-16） | 2026-12-16 | 報告を保留中 | 報告から 90 日 |
 | 38 | [`6605778a`](https://github.com/kurochan001/slang/commit/6605778a246f5cb90b2b6001d47cf4180829c591) | §14.3。クロッキングのスキューは、時間リテラルか、負でない整数に評価される定数式なので、単位のない実数を報告する。 | [#195](https://github.com/kurochan001/kirimasim/issues/195) · [`skew_real_constant`](../../tools/gen_skew_real_constant_matrix.py) | 保留（2026-12-16） | 2026-12-16 | 報告を保留中 | 報告から 90 日 |
+| 39 | [`43712832`](https://github.com/kurochan001/slang/commit/43712832d2818cbdfe69bdf2dfb13709c0d3a0c1) | §16.12.22。決して一致しないシーケンスは、一致が要る場所（プロパティとして使うシーケンス、重なりのある含意や重なりのない含意、followed-by 演算子の前件）でエラー。 | [#195](https://github.com/kurochan001/kirimasim/issues/195) · [`sequence_nondegenerate`](../../tools/gen_sequence_nondegenerate_matrix.py) | 保留（2026-12-16） | 2026-12-16 | 報告を保留中 | 報告から 90 日 |
+| 40 | [`b36f0165`](https://github.com/kurochan001/slang/commit/b36f016527ab533f86155ef20c55c13f6802153d) | §16.8。インスタンスの実引数を通して互いに依存する名前付きシーケンスは循環であり、エラー。 | [#195](https://github.com/kurochan001/kirimasim/issues/195) · [`sequence_cycle_actual`](../../tools/gen_sequence_cycle_actual_matrix.py) | 保留（2026-12-16） | 2026-12-16 | 報告を保留中 | 報告から 90 日 |
+| 41 | [`3e50e4e3`](https://github.com/kurochan001/slang/commit/3e50e4e3ef1e51731cdc35c6b61c795bcaa32a63) | §31.7。タイミングチェックのイベントの条件は、一つの信号だけを参照する。 | [#200](https://github.com/kurochan001/kirimasim/issues/200) · [`timing_condition_signals`](../../tools/gen_timing_condition_signals_matrix.py) | 保留（2026-12-16） | 2026-12-16 | 報告を保留中 | 報告から 90 日 |
+| 42 | [`05fb349f`](https://github.com/kurochan001/slang/commit/05fb349f16ebc4efaace5e2bc86e20671d01fa4a) | §14.16.2。出力のクロック変数が書く変数は、`assign` や `force` の対象にならない。 | [#195](https://github.com/kurochan001/kirimasim/issues/195) · [`clockvar_target_proc_assign`](../../tools/gen_clockvar_target_proc_assign_matrix.py) | 保留（2026-12-16） | 2026-12-16 | 報告を保留中 | 報告から 90 日 |
+| 43 | [`0038e1be`](https://github.com/kurochan001/slang/commit/0038e1be7346dd1b3327dff767594697269a45fb) | §6.20.5, 31.7。specify ブロックで宣言し、タイミングチェックのイベントの条件で名指す specparam は、暗黙のネットではなくその specparam を指す。 | [`specparam_specify_ref`](../../tools/gen_specparam_specify_ref_matrix.py) | 保留（2026-12-16） | 2026-12-16 | 報告を保留中 | 報告から 90 日 |
+| 44 | [`ce3c84ea`](https://github.com/kurochan001/slang/commit/ce3c84ea35b8e3d8001af9d72f19f019d1b25fc4) | §6.6.2, 23.3.3.6。uwire ネットは inout ポートにでき、inout ポートにつなげる。両側のネットは一つにまとまるので、そこへの二つのドライバやパススイッチの端子はエラー。 | [#71](https://github.com/kurochan001/kirimasim/issues/71) · [`uwire_bidirectional`](../../tools/gen_uwire_bidirectional_matrix.py) | 保留（2026-12-16） | 2026-12-16 | 報告を保留中 | 報告から 90 日 |
+| 45 | [`a4f905f3`](https://github.com/kurochan001/slang/commit/a4f905f3254bf7915070b810e1a9c80e9fcc0b56) | §23.3.1。すべてのモジュールがどこかで実体化される設計にはトップレベルのモジュールがなく、エラー。 | [#79](https://github.com/kurochan001/kirimasim/issues/79) · [`top_level_absent`](../../tools/gen_top_level_absent_matrix.py) | 保留（2026-12-16） | 2026-12-16 | 報告を保留中 | 報告から 90 日 |
+| 46 | [`a19e9e5e`](https://github.com/kurochan001/slang/commit/a19e9e5e2b59c11c1f3a347f4ba24b3764aca66c) | §13.4.3。本体の中の定数式が要る場所で定数関数を呼ぶ関数は定数関数ではないので、それを定数として呼ぶことはエラー。 | [#82](https://github.com/kurochan001/kirimasim/issues/82) · [`constant_function_nested_call`](../../tools/gen_constant_function_nested_call_matrix.py) | 保留（2026-12-16） | 2026-12-16 | 報告を保留中 | 報告から 90 日 |
+| 47 | [`feafda51`](https://github.com/kurochan001/slang/commit/feafda5100e353d3312917dc4ea166c8870638a2) | §10.6.2。連続代入と手続き代入の両方で書く変数には、`force` も `release` も適用しない。 | [#82](https://github.com/kurochan001/kirimasim/issues/82) · [`force_mixed_assign`](../../tools/gen_force_mixed_assign_matrix.py) | 保留（2026-12-16） | 2026-12-16 | 報告を保留中 | 報告から 90 日 |
+| 48 | [`6f9a1e9b`](https://github.com/kurochan001/slang/commit/6f9a1e9bd3bdf7cbbd36d4f6a3d0a8cff0f4bac1) | §11.8.1, 11.8.2, 11.4.11。値が `real` に行く `shortreal` の式（代入先、被演算子、引数、キャスト、パラメータ）は、実行時と同じく定数でも `shortreal` で計算してから変換する（VALUE_SEMANTICS.md 1.5）。 | [#125](https://github.com/kurochan001/kirimasim/issues/125) · [`floating_context_propagation`](../../tools/gen_floating_context_propagation_matrix.py) | [slang #1976](https://github.com/MikePopoloski/slang/issues/1976)（2026-09-23 に変更なしで閉じられた） | 2026-12-16 | 断られた後も残す（下を参照） | — |
 
 ## 断られた後、または期限を過ぎて残すパッチ
 
-最大 5 件で、どれも保守者の判断によります。規格の読み方が違う場合は、両方の読み方を書きます。現在 5 件中 0 件です。
+最大 5 件で、どれも保守者の判断によります。規格の読み方が違う場合は、両方の読み方を書きます。現在 5 件中 1 件です。
 
 | # | フォークのコミット | 残す理由 | 決めた日 |
 | --- | --- | --- | --- |
-| — | なし | | |
+| 48 | [`6f9a1e9b`](https://github.com/kurochan001/slang/commit/6f9a1e9bd3bdf7cbbd36d4f6a3d0a8cff0f4bac1) | 上流は、同じ仕組みの slang issue 1976 を変更なしで閉じた。二つの読み方：(a) `real` と `shortreal` は型であり、式は型を被演算子だけから得る（11.8.1）。`real` の演算子の `shortreal` の被演算子は `real` でないので、演算子の直前で変換する（11.8.2）。よって `real` の文脈でも `z + n` は `shortreal` のまま。(b) 上流の読み方：整数の幅と同じく、文脈が文脈決定の被演算子へ伝える大きさとして働くので、そこでは `z + n` を `real` で計算する。kirimasim は (a) を採る（VALUE_SEMANTICS.md 1.5）。実行時の条件演算子がすでに使っていた読み方であり、(b) では一つの式が `real` の文脈と自己決定の文脈とで違う値になる。 | 2026-12-16、推奨の選択を承認するという保守者の包括的な承認による |
 
 ## 外したパッチ
 

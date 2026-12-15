@@ -134,8 +134,8 @@ execution tier directly interprets SIR. It runs a broad RTL and simple-testbench
 subset, including the documented class-object subset. It is not ready for
 production projects.
 
-The slang pin is [`6605778a`](cmake/Dependencies.cmake), based on upstream `ee345d42`
-with [thirty-eight fixes](docs/notes/slang-patches.md) whose upstream reports are held. Accepted syntax can still lack executable
+The slang pin is [`6f9a1e9b`](cmake/Dependencies.cmake), based on upstream `ee345d42`
+with [forty-eight fixes](docs/notes/slang-patches.md): the upstream reports of forty-seven are held, and one is kept after upstream declined it. Accepted syntax can still lack executable
 lowering; unsupported forms generally stop with a source-position diagnostic.
 The [dependency update record](docs/notes/slang-ee345d42-update.md) covers the
 selected fixes, compatibility checks and remaining gaps.

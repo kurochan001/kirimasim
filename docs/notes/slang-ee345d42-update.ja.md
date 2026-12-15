@@ -58,6 +58,21 @@
 | #195 | 16.8.1 | [`assertion_event_formal`](../../tools/gen_assertion_event_formal_matrix.py) | 13 |
 | #195 | 14.3 | [`skew_real_constant`](../../tools/gen_skew_real_constant_matrix.py) | 12 |
 
+同じ日に、固定版を [`6f9a1e9b`](https://github.com/kurochan001/slang/commit/6f9a1e9bd3bdf7cbbd36d4f6a3d0a8cff0f4bac1)（タグ `kirimasim-ee345d42-5`）へ進めました。`6605778a` の後にパッチを 10 件加えたもので、そのうち 9 件の上流への報告はほかと同じく保留しています（[台帳](slang-patches.ja.md)の 39〜48 行）。7 件は規格が禁じるものを slang が報告するようにします。一致が要る場所で決して一致しないシーケンス（16.12.22）、実引数を通した名前付きシーケンスの循環（16.8）、出力のクロック変数の対象への手続き的連続代入（14.16.2）、複数の信号に掛かるタイミングチェックの条件（31.7）、トップレベルのモジュールがない設計（23.3.1）、自身の定数式の中で定数関数を呼ぶ関数の定数としての呼び出し（13.4.3）、連続代入と手続き代入が混ざる変数の force と release（10.6.2）です。2 件は規格が許すものを slang が受け付けるようにします。タイミングチェックの条件にある specify ブロックの specparam（6.20.5）と、inout ポートの uwire ネットです。後者では、まとまったネットについて単一ドライバの規則を確かめます（6.6.2、23.3.3.6）。もう 1 件は、上流が同じ仕組みの slang issue 1976 を変更なしで閉じた後も残すパッチです。値が `real` に行く `shortreal` の式は、実行時と同じく定数でも単精度を保ちます（11.8.1、11.8.2。同じ日に改めた VALUE_SEMANTICS.md 1.5）。上流は `real` と `shortreal` を文脈が伝える大きさとして読んでおり、台帳には両方の読み方を書きました。これにより、front は `shortreal` の条件演算子の型を計算し直さなくなりました（f66bbe09 の回避策を除きました）。パッチを当てた slang の単体テストはすべて通ります（3,151 件）。slang を単独でテストリポジトリの 23,214 ファイルに走らせると、前の固定版と結果が変わるのは 17 ファイルです。#71 の uwire のテスト 7 本が受け付けられ、10.6.2、13.4.3、14.16.2、16.8、16.12.22、23.3.1、31.7 が禁じるコードのテスト 10 本が、期待どおり拒否されます。
+
+| issue | 節 | 行列 | テスト数 |
+| --- | --- | --- | ---: |
+| #195 | 16.12.22 | [`sequence_nondegenerate`](../../tools/gen_sequence_nondegenerate_matrix.py) | 96 |
+| #195 | 16.8 | [`sequence_cycle_actual`](../../tools/gen_sequence_cycle_actual_matrix.py) | 62 |
+| #200 | 31.7 | [`timing_condition_signals`](../../tools/gen_timing_condition_signals_matrix.py) | 48 |
+| #195 | 14.16.2 | [`clockvar_target_proc_assign`](../../tools/gen_clockvar_target_proc_assign_matrix.py) | 84 |
+| — | 6.20.5, 31.7 | [`specparam_specify_ref`](../../tools/gen_specparam_specify_ref_matrix.py) | 28 |
+| #71 | 6.6.2, 23.3.3.6 | [`uwire_bidirectional`](../../tools/gen_uwire_bidirectional_matrix.py) | 92 |
+| #79 | 23.3.1 | [`top_level_absent`](../../tools/gen_top_level_absent_matrix.py) | 16 |
+| #82 | 13.4.3 | [`constant_function_nested_call`](../../tools/gen_constant_function_nested_call_matrix.py) | 27 |
+| #82 | 10.6.2 | [`force_mixed_assign`](../../tools/gen_force_mixed_assign_matrix.py) | 20 |
+| #125 | 11.8.1, 11.8.2, 11.4.11 | [`floating_context_propagation`](../../tools/gen_floating_context_propagation_matrix.py) | 60 |
+
 ## 直るもの
 
 固定版の更新だけで、開いている issue が 4 件直ります。それぞれに仕組みの行列を新しく加えました。新しい固定版で通り、一部は古い固定版で失敗します。

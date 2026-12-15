@@ -58,6 +58,21 @@ The same day the pin moved to [`6605778a`](https://github.com/kurochan001/slang/
 | #195 | 16.8.1 | [`assertion_event_formal`](../../tools/gen_assertion_event_formal_matrix.py) | 13 |
 | #195 | 14.3 | [`skew_real_constant`](../../tools/gen_skew_real_constant_matrix.py) | 12 |
 
+The same day the pin moved to [`6f9a1e9b`](https://github.com/kurochan001/slang/commit/6f9a1e9bd3bdf7cbbd36d4f6a3d0a8cff0f4bac1) (tag `kirimasim-ee345d42-5`): ten more patches after `6605778a` ([ledger](slang-patches.md), rows 39 to 48), nine of them held like the others. Seven make slang report what the standard forbids: sequences that never match where a match is needed (16.12.22), cycles of named sequences through actual arguments (16.8), procedural continuous assignments to the targets of output clockvars (14.16.2), timing check conditions on several signals (31.7), a design without a top-level module (23.3.1), constant calls of functions that call constant functions in their own constant expressions (13.4.3), and force and release of variables with mixed assignments (10.6.2). Two make slang accept what the standard allows: specparams of a specify block in the conditions of timing checks (6.20.5), and uwire nets on inout ports, with the single-driver rule checked across the merged nets (6.6.2, 23.3.3.6). One more is kept after upstream closed slang issue 1976 on the same mechanism without a change: a `shortreal` expression whose value goes to a `real` keeps single precision, in constants as at run time (11.8.1, 11.8.2; VALUE_SEMANTICS.md 1.5, amended the same day). Upstream reads `real` and `shortreal` as sizes that a context propagates; the ledger gives both readings. With it, front no longer recomputes the type of `shortreal` conditionals (the workaround of f66bbe09 is removed).slang's own unit tests pass with them (3,151 test cases). Run alone on the 23,214 files of the test repository, slang changes its result on 17 files against the previous pin: the 7 uwire tests of #71 are accepted, and 10 tests of code that 10.6.2, 13.4.3, 14.16.2, 16.8, 16.12.22, 23.3.1 and 31.7 forbid are rejected, as they expect.
+
+| Issue | Clauses | Matrix | Tests |
+| --- | --- | --- | ---: |
+| #195 | 16.12.22 | [`sequence_nondegenerate`](../../tools/gen_sequence_nondegenerate_matrix.py) | 96 |
+| #195 | 16.8 | [`sequence_cycle_actual`](../../tools/gen_sequence_cycle_actual_matrix.py) | 62 |
+| #200 | 31.7 | [`timing_condition_signals`](../../tools/gen_timing_condition_signals_matrix.py) | 48 |
+| #195 | 14.16.2 | [`clockvar_target_proc_assign`](../../tools/gen_clockvar_target_proc_assign_matrix.py) | 84 |
+| — | 6.20.5, 31.7 | [`specparam_specify_ref`](../../tools/gen_specparam_specify_ref_matrix.py) | 28 |
+| #71 | 6.6.2, 23.3.3.6 | [`uwire_bidirectional`](../../tools/gen_uwire_bidirectional_matrix.py) | 92 |
+| #79 | 23.3.1 | [`top_level_absent`](../../tools/gen_top_level_absent_matrix.py) | 16 |
+| #82 | 13.4.3 | [`constant_function_nested_call`](../../tools/gen_constant_function_nested_call_matrix.py) | 27 |
+| #82 | 10.6.2 | [`force_mixed_assign`](../../tools/gen_force_mixed_assign_matrix.py) | 20 |
+| #125 | 11.8.1, 11.8.2, 11.4.11 | [`floating_context_propagation`](../../tools/gen_floating_context_propagation_matrix.py) | 60 |
+
 ## What it fixes
 
 Four open issues are fixed by the pin alone. Each has a new matrix of its mechanism, which passes on the new pin and in part fails on the old one:
