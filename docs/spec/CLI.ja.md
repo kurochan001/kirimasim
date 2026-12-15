@@ -84,6 +84,8 @@ kirimasim の既定では、標準が認めるコードを拒む slang のエラ
 slang が既定で切っていて kirimasim が有効にする `isunbounded-param-arg`（20.6.3：`$isunbounded` の引数はパラメータ名）もエラーにする
 （2026-12-16 に追加、承認済み。#82、#195）。同じく `format-multibit-strength`（21.2.1.4：リテラルの書式の各 `%v` はスカラーの参照を取る。
 SYSTEM_TASKS.md 3.10。2026-12-16 に追加、承認済み。#121）もエラーにする。警告に戻すと SYSTEM_TASKS.md 3.10 のベクタの拡張が働く。
+同じく `explicit-static`（6.21：static のタスク、関数、手続きブロックの中で、automatic とも宣言できる変数を初期化式付きで
+宣言するときは、キーワード `static` が要る。2026-12-16 に追加、承認済み。#82）もエラーにする。
 `-Wno-error=<name>` でそれぞれ警告に戻せる。
 slang が既定で切っている `unused-result` を有効にする。13.4.1 が、void でない関数を `void` へのキャスト無しに文として呼ぶと
 警告を求めるため。`pop_front` や `randomize` などの組み込みメソッドとシステム関数も対象になる。
