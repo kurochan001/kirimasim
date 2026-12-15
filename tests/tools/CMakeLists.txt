@@ -240,6 +240,9 @@ set_tests_properties(tools/gen_constant_function_nested_call_matrix PROPERTIES L
 add_test(NAME tools/gen_directive_split_line_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_directive_split_line_matrix.py --check)
 set_tests_properties(tools/gen_directive_split_line_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_force_mixed_assign_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_force_mixed_assign_matrix.py --check)
+set_tests_properties(tools/gen_force_mixed_assign_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_generate_unselected_duplicate_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_generate_unselected_duplicate_matrix.py --check)
 set_tests_properties(tools/gen_generate_unselected_duplicate_matrix PROPERTIES LABELS Tools)
