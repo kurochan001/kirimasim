@@ -1,5 +1,7 @@
 # sv-tests 15490e9: the hand-written tests whose :type: has no simulation and is not only
 # preprocessing (593), read by kirimasim parse with their libraries (tools/svtests.py
-# --parse-only); the number that pass with the release build, measured 2026-10-18. The nightly
-# job warns when fewer pass; raise the number when more do.
-593
+# --parse-only); the number that pass with the release build, measured 2026-10-18 (593) and
+# again 2026-12-16 (582): 11 tests initialize a variable of an initial procedure or a static
+# function without the keyword static, which 6.21 requires and kirimasim rejects since
+# 7002ee6f5 (CLI.md 2.1). The nightly job warns when fewer pass; raise the number when more do.
+582
