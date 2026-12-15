@@ -9,7 +9,7 @@ sets apart from slang's defaults because the standard asks for them
   tools/gen_standard_diagnostic_matrix.py           # writes the files
   tools/gen_standard_diagnostic_matrix.py --check   # exit 1 if a file differs from what it would write
 
-The rules (CLI.md 2.1, added 2026-12-15; #82, #169):
+The rules (CLI.md 2.1, added 2026-12-15 and 2026-12-16; #82, #169, #200):
 
 - An unsized constant number in a concatenation is an error (11.4.12),
   at the number: a decimal number, a based number with no size, and '0,
@@ -20,6 +20,11 @@ The rules (CLI.md 2.1, added 2026-12-15; #82, #169):
   a package, a method, a static method, a built-in method, randomize,
   std::randomize, a system function, and a function of an interface
   through a virtual interface.
+- A negative limit of a timing check whose table says non-negative
+  (Tables 31-1, 31-2, 31-4, 31-5 and 31-7 to 31-11) is an error, at the
+  limit: each limit of $setup, $hold, $removal, $recovery, $skew,
+  $timeskew, $fullskew (both), $width (the limit and the threshold) and
+  $period, written as an integer, a real and a specparam.
 
 The axes: for the concatenation, the spelling of the number and where the
 concatenation is (a continuous assignment, an initial procedure, a
@@ -28,9 +33,11 @@ the container of the calls (an initial procedure, a task, a void function,
 a method, a fork branch), each design holding every kind of call with and
 without the cast. The legal neighbours, in their own designs: sized
 numbers, parameters, variables, string literals, casts and conditionals in
-a concatenation; a void function, a task and a function in an expression.
-A negative timing check limit stays slang's warning, used as 0
-(UNSPECIFIED_BEHAVIOR.md O11).
+a concatenation; a void function, a task and a function in an expression;
+zero and positive limits of every check, and the negative limits that
+31.9 allows to $setuphold and $recrem. With -Wno-error=negative-timing-limit
+a negative limit is used as 0 (UNSPECIFIED_BEHAVIOR.md O11), which
+gen_timing_check_eval_matrix.py runs.
 """
 
 import argparse
@@ -134,6 +141,65 @@ def concat_tests():
                              f"in {place.replace('_', ' ')}", "11.4.12 5.7.1",
                              "an unsized constant number is in a concatenation",
                              concat_design(place, concat), message)
+
+
+# (key, the check with MARK before the limit that is negative, at {L}).
+TIMING_CHECKS = [
+    ("setup", "$setup(d, posedge clk, {L}, notifier);"),
+    ("hold", "$hold(posedge clk, d, {L}, notifier);"),
+    ("removal", "$removal(posedge clk, d, {L}, notifier);"),
+    ("recovery", "$recovery(posedge clk, d, {L}, notifier);"),
+    ("skew", "$skew(posedge clk, posedge d, {L}, notifier);"),
+    ("timeskew", "$timeskew(posedge clk, posedge d, {L}, notifier);"),
+    ("fullskew_first", "$fullskew(posedge clk, posedge d, {L}, 1, notifier);"),
+    ("fullskew_second", "$fullskew(posedge clk, posedge d, 1, {L}, notifier);"),
+    ("width", "$width(posedge clk, {L}, 0, notifier);"),
+    ("width_threshold", "$width(posedge clk, 5, {L}, notifier);"),
+    ("period", "$period(posedge clk, {L}, notifier);"),
+]
+# (key, how the negative limit is written, slang's text of its value).
+NEGATIVE_LIMITS = [("integer", "-2", "-2"), ("real", "-1.5", "-1.5"), ("specparam", "NEG", "-2")]
+
+
+def timing_design(check):
+    return ["`timescale 1ns/1ns", "module checked(input wire clk, d, output wire q);",
+            "  reg notifier;", "  assign q = d;", "  specify", "    specparam NEG = -2;",
+            f"    {check}", "  endspecify", "endmodule", "module top;", "  reg clk = 0, d = 0;",
+            "  wire q;", "  checked u(clk, d, q);", "  initial #1 $display(\"%b\", q);",
+            "endmodule"]
+
+
+def timing_tests():
+    for key, check in TIMING_CHECKS:
+        for spelling, limit, text in NEGATIVE_LIMITS:
+            message = (f"timing check limit value '{text}' should not be negative "
+                       "[-Wnegative-timing-limit]")
+            yield error_test(f"{PREFIX}negative_timing_limit_{key}_{spelling}",
+                             f"illegal: a negative limit ({spelling}) of "
+                             f"{check.split('(')[0]}, which its table says is non-negative",
+                             "31.3 31.4", "a timing check limit that the standard makes "
+                             "non-negative is negative",
+                             timing_design(check.replace("{L}", MARK + limit)), message)
+
+
+def legal_timing():
+    name = f"{PREFIX}legal_timing_limits"
+    lines = header(name, "the legal neighbours of negative timing check limits: zero and positive "
+                   "limits of every check that its table makes non-negative, and the negative "
+                   "limits that 31.9 allows to $setuphold and $recrem",
+                   "simulation", "31.3 31.4 31.9",
+                   [":top_module: top", ":args: --negative-timing-checks=on",
+                    f":expected_stdout: @{name}.expected", "*/", NOTE])
+    checks = [check.replace("{L}", value) for _, check in TIMING_CHECKS for value in ("0", "3")]
+    checks += ["$setuphold(posedge clk, d, -1, 3, notifier);",
+               "$recrem(posedge clk, d, 3, -1, notifier);"]
+    lines += ["`timescale 1ns/1ns", "module checked(input wire clk, d, output wire q);",
+              "  reg notifier;", "  assign q = d;", "  specify"]
+    lines += [f"    {c}" for c in checks]
+    lines += ["  endspecify", "endmodule", "module top;", "  reg clk = 0, d = 0;", "  wire q;",
+              "  checked u(clk, d, q);",
+              "  initial #1 $display(\"q %b notifier %b\", q, u.notifier);", "endmodule"]
+    return name, lines, ["q 0 notifier x"]
 
 
 def call_lines(indent):
@@ -244,13 +310,13 @@ def legal_concat():
 
 def files():
     out = {}
-    for name, lines in concat_tests():
+    for name, lines in [*concat_tests(), *timing_tests()]:
         out[f"{name}.sv"] = "\n".join(lines) + "\n"
     for name, lines, stdout, stderr in result_tests():
         out[f"{name}.sv"] = "\n".join(lines) + "\n"
         out[f"{name}.expected"] = "\n".join(stdout) + "\n"
         out[f"{name}.stderr"] = "\n".join(stderr) + "\n"
-    for name, lines, stdout in (legal_concat(),):
+    for name, lines, stdout in (legal_concat(), legal_timing()):
         out[f"{name}.sv"] = "\n".join(lines) + "\n"
         out[f"{name}.expected"] = "\n".join(stdout) + "\n"
     return out

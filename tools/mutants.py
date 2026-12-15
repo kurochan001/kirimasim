@@ -2706,6 +2706,8 @@ MUTANTS = [
     ("front: string-in-constraint stays an error", "src/front/front.cpp", '"-Wno-error=string-in-constraint"}', '}'),
     ("front: an unsized number in a concatenation is only a warning", "src/front/front.cpp",
      'argv.push_back("-Werror=unsized-concat");', ''),
+    ("front: a negative timing check limit is not an error", "src/front/front.cpp",
+     'argv.push_back("-Werror=negative-timing-limit");', ''),
     ("front: a discarded function result does not warn", "src/front/front.cpp",
      'argv.push_back("-Wunused-result");', ''),
     ("front: an edge-sensitive path without a data source is an error", "src/front/front.cpp",

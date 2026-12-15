@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Module paths: an `ifnone` path with an edge is an error (30.4.4.4), where it was reported as unsupported.
+- Timing checks: a negative limit that the check's table makes non-negative, of `$setup`, `$hold`, `$removal`, `$recovery`, `$skew`, `$timeskew`, `$fullskew`, `$width` or `$period`, is an error (31.3, 31.4). It was a warning, and the limit was used as 0; `-Wno-error=negative-timing-limit` gives that back (UNSPECIFIED_BEHAVIOR.md O11).
 - SDF: an `IOPATH` value that leaves its pulse limits empty keeps their times when it changes the delay (32.5). A limit kept as a percentage of the delay followed the new delay.
 - DPI: an enumeration as the result of an imported or exported function crosses as its base type (35.5.5, H.7.3; #123).
 - A nested program or module whose parameter port list gives every parameter a default and that has no ports is instantiated implicitly (23.4, 24.3; #132).
