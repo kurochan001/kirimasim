@@ -270,6 +270,9 @@ set_tests_properties(tools/gen_scan_excess_arguments_matrix PROPERTIES LABELS To
 add_test(NAME tools/gen_super_parameter_constant_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_super_parameter_constant_matrix.py --check)
 set_tests_properties(tools/gen_super_parameter_constant_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_top_level_absent_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_top_level_absent_matrix.py --check)
+set_tests_properties(tools/gen_top_level_absent_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_typename_dynamic_element_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_typename_dynamic_element_matrix.py --check)
 set_tests_properties(tools/gen_typename_dynamic_element_matrix PROPERTIES LABELS Tools)
