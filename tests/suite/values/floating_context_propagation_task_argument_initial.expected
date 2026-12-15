@@ -1,0 +1,5 @@
+task_argument sum r 16777216.0
+task_argument product r 16777216.0
+task_argument conditional r 16777216.0
+task_argument negation r -16777216.0
+task_argument nested r 16777215.0

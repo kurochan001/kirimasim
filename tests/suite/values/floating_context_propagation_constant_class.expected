@@ -1,0 +1,30 @@
+constant localparam sum 16777216.0
+constant operand h+ sum 16777216.5
+constant operand *w sum 33554432.0
+constant cast sum 16777216.0
+constant conditional_branch sum 16777216.0
+constant equality sum 1
+constant localparam product 16777216.0
+constant operand h+ product 16777216.5
+constant operand *w product 33554432.0
+constant cast product 16777216.0
+constant conditional_branch product 16777216.0
+constant equality product 1
+constant localparam conditional 16777216.0
+constant operand h+ conditional 16777216.5
+constant operand *w conditional 33554432.0
+constant cast conditional 16777216.0
+constant conditional_branch conditional 16777216.0
+constant equality conditional 1
+constant localparam negation -16777216.0
+constant operand h+ negation -16777215.5
+constant operand *w negation -33554432.0
+constant cast negation -16777216.0
+constant conditional_branch negation -16777216.0
+constant equality negation 1
+constant localparam nested 16777215.0
+constant operand h+ nested 16777215.5
+constant operand *w nested 33554430.0
+constant cast nested 16777215.0
+constant conditional_branch nested 16777215.0
+constant equality nested 1

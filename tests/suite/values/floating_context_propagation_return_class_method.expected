@@ -1,0 +1,5 @@
+return sum r 16777216.0
+return product r 16777216.0
+return conditional r 16777216.0
+return negation r -16777216.0
+return nested r 16777215.0

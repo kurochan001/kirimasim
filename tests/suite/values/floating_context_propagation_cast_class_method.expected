@@ -1,0 +1,5 @@
+cast sum r 16777216.0
+cast product r 16777216.0
+cast conditional r 16777216.0
+cast negation r -16777216.0
+cast nested r 16777215.0

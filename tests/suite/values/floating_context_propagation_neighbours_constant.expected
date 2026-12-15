@@ -1,0 +1,5 @@
+neighbour real-literal 16777217.0
+neighbour cast-operand 16777217.0
+neighbour real-conditional 16777217.0
+neighbour shortreal-target 16777216.0
+neighbour real-in-shortreal 16777218.0

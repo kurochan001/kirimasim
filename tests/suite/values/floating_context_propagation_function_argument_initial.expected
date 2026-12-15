@@ -1,0 +1,5 @@
+function_argument sum r 16777216.0
+function_argument product r 16777216.0
+function_argument conditional r 16777216.0
+function_argument negation r -16777216.0
+function_argument nested r 16777215.0
