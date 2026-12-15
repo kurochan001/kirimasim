@@ -1524,3 +1524,7 @@ set_tests_properties(tools/gen_clockvar_target_proc_assign_matrix PROPERTIES LAB
 add_test(NAME tools/gen_sequence_nondegenerate_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_sequence_nondegenerate_matrix.py --check)
 set_tests_properties(tools/gen_sequence_nondegenerate_matrix PROPERTIES LABELS Tools)
+
+add_test(NAME tools/gen_sequence_cycle_actual_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_sequence_cycle_actual_matrix.py --check)
+set_tests_properties(tools/gen_sequence_cycle_actual_matrix PROPERTIES LABELS Tools)
