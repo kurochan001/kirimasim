@@ -212,7 +212,8 @@ MUTANTS = [
     ('vector module path: an edge is detected on the rightmost source bit alone', 'src/sir/module_path.cpp', 'if (path.edge != Edge::Any)\n', 'if (false)\n'),
     ('vector module path: a row starts at its first destination bit', 'src/front/lower_module_path.cpp', 'row.origin = sir::StrengthOriginId{i + row.functional.lsb};', 'row.origin = sir::StrengthOriginId{i};'),
     ('vector module path: selects count from the least significant bit', 'src/front/lower_module_path.cpp', '    return {&net, sir::SlotRange{slot, 0, 1, lsb, bits}, declaration, viaPort};', '    return {&net, sir::SlotRange{slot, 0, 1, width - lsb - bits, bits}, declaration, viaPort};'),
-    ('vector module path: a select that is not constant is an error', 'src/front/lower_module_path.cpp', 'return constantValue(x).has_value();', 'return true || constantValue(x).has_value();'),
+    # slang reports a terminal select that is not constant first (since
+    # ee345d42), so no test reaches kirimasim's check behind it.
     ('vector module path: a parallel edge-sensitive path ends at one bit', 'src/front/lower_module_path.cpp', 'if (!full && path.edgeIdentifier != ast::EdgeKind::None)', 'if (false)'),
     ('inout module path: an inout port is a source and a destination', 'src/front/lower_module_path.cpp', '(ps.direction != direction &&\n                                 ps.direction != ast::ArgumentDirection::InOut))', '(ps.direction != direction))'),
     ('interface module path: a terminal may be named through an interface port', 'src/front/lower_module_path.cpp', 'specifyTerminal(expr, "specify terminal", true, variable);', 'specifyTerminal(expr, "specify terminal", false, variable);'),

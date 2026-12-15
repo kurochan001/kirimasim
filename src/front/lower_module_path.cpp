@@ -617,7 +617,8 @@ void Lowerer::prepareModulePaths() {
                 std::vector<sir::WrittenTerminal> writtenInputs, writtenOutputs;
                 const auto terminal = [&](const ast::Expression& expr, bool output) {
                     // 30.4.2, A.7.3: a select in a terminal is a constant
-                    // range expression. slang accepts any.
+                    // range expression. slang reports one that is not
+                    // first (since ee345d42); this check stays behind it.
                     const auto constant = [&](const ast::Expression& x) {
                         return constantValue(x).has_value();
                     };
