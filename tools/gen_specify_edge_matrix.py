@@ -63,9 +63,7 @@ def module_name(edge, ifnone, count):
 
 def module(edge, ifnone, count):
     text = ','.join(map(str, DELAYS[count]))
-    # An edge-sensitive path names a data source (Syntax 30-4, A.7.4).
-    dest = 'q' if edge == 'none' else '(q : a)'
-    paths = f'if (en) ({EDGES[edge]}a => {dest}) = ({text});'
+    paths = f'if (en) ({EDGES[edge]}a => q) = ({text});'
     if ifnone:
         paths += '\n  ifnone (a => q) = (' + ','.join(map(str, FALLBACK[count])) + ');'
     return (f'module {module_name(edge, ifnone, count)}'
@@ -122,7 +120,7 @@ def two_sources(condition):
     source = ('`timescale 1ns/1ns\n'
               'module two(input wire a, b, en, output wire q);\n'
               '  assign q = a ^ b;\n  specify\n'
-              '  if (en) (posedge a, b *> (q : a)) = 3;\n  ifnone (a, b *> q) = 7;\n'
+              '  if (en) (posedge a, b *> q) = 3;\n  ifnone (a, b *> q) = 7;\n'
               '  endspecify\nendmodule\n'
               f"module top; reg a = 0, b = 0; wire q; two u(a, b, 1'b{condition}, q);\n"
               '  bit armed = 0; always @(q) if (armed) $display("%0t %b", $time, q);\n'
@@ -148,7 +146,7 @@ def unconditional_edge():
     rising a makes both apply, and 3 is the smaller (30.5.3); a falling a
     only the ifnone path."""
     source = ('`timescale 1ns/1ns\nmodule one(input wire a, output wire q);\n'
-              '  assign q = a;\n  specify\n  (posedge a => (q : a)) = 3;\n  ifnone (a => q) = 5;\n'
+              '  assign q = a;\n  specify\n  (posedge a => q) = 3;\n  ifnone (a => q) = 5;\n'
               '  endspecify\nendmodule\n'
               'module top; reg a = 0; wire q; one u(a, q);\n'
               '  always @(q) if ($time > 0) $display("%0t %b", $time, q);\n'

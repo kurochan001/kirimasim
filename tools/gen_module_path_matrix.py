@@ -345,15 +345,11 @@ def vectors():
                 dst = spellings(destination[1])[(s + 1) % len(spellings(destination[1]))]
                 declared = '[0:3]' if ascending else '[3:0]'
                 qualifier = '' if edge == 'any' else edge + ' '
-                # An edge-sensitive path names a data source (Syntax 30-4, A.7.4).
-                target = spell("q", *destination, dst, ascending)
-                if edge != 'any':
-                    target = f'({target} : a)'
                 modules.append(
                     f'module vcell_{k}(input wire {declared} a, output wire {declared} q);\n'
                     '  assign q = a ^ ((a << 1) | (a >> 3));\n'
                     f'  specify ({qualifier}{spell("a", *source, src, ascending)} {connection} '
-                    f'{target}) = ({rise}, {fall}); endspecify\n'
+                    f'{spell("q", *destination, dst, ascending)}) = ({rise}, {fall}); endspecify\n'
                     'endmodule')
                 name = f'v{k}'
                 body.append(f'  wire [3:0] q{k}; vcell_{k} u{k}(a, q{k});')
@@ -606,7 +602,7 @@ def twice_design(form):
         for edge, key in TWICE[form]:
             written = ', '.join(map(str, delays[key]))
             text += (f'    ifnone (a => q) = ({written});\n' if edge == 'ifnone'
-                     else f'    ({edge}a => {"(q : a)" if edge else "q"}) = ({written});\n')
+                     else f'    ({edge}a => q) = ({written});\n')
         modules.append(f'module cell_{count}(input a, output q);\n  assign q = a;\n'
                        f'  specify\n{text}  endspecify\nendmodule')
         name = f'{form}_{count}'
@@ -637,7 +633,7 @@ def twice_separate():
     yield ('ifnone_edge_conditional',
            '`timescale 1ns/1ns\n'
            'module path_cell(input a, en, output q); assign q = a;\n'
-           '  specify (posedge a => (q : a)) = 3; if (en) (a => q) = 7; ifnone (a => q) = 5;\n'
+           '  specify (posedge a => q) = 3; if (en) (a => q) = 7; ifnone (a => q) = 5;\n'
            '  endspecify\nendmodule\n'
            "module top; reg a = 1'b0, en = 1'b0; wire q; path_cell u(a, en, q);\n"
            '  always @(q) $display("%0t %b", $time, q);\n'
@@ -656,8 +652,8 @@ ERRORS = {
     'select_destination': ('(a *> q[i]) = 3;', SELECT_ERROR),
     'select_indexed_base': ('(a[i -: 1] *> q) = 3;', SELECT_ERROR),
     # 30.4.3: a parallel edge-sensitive path ends at a scalar or a bit-select.
-    'parallel_edge_vector': ('(posedge a => (q : a)) = 3;', EDGE_ERROR),
-    'parallel_edge_part': ('(negedge a[1:0] => (q[1:0] : a)) = 3;', EDGE_ERROR),
+    'parallel_edge_vector': ('(posedge a => q) = 3;', EDGE_ERROR),
+    'parallel_edge_part': ('(negedge a[1:0] => q[1:0]) = 3;', EDGE_ERROR),
 }
 
 
