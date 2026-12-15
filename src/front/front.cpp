@@ -31,13 +31,14 @@ bool setUpDriver(slang::driver::Driver& driver, std::span<const std::string> arg
     argv.push_back("--std=1800-2023");  // always IEEE 1800-2023 (CLI.md 2.1)
     // Code the standard forbids, which slang reports with warnings, is an
     // error, and the warning 13.4.1 asks for is on (CLI.md 2.1).
-    argv.push_back("-Werror=constraint-solve-cycle");  // IEEE 1800-2023 18.5.9
-    argv.push_back("-Werror=unsized-concat");          // 11.4.12
-    argv.push_back("-Werror=negative-timing-limit");   // Tables 31-1 to 31-11
-    argv.push_back("-Werror=invalid-clocking-delay");  // 14.3, 14.11
-    argv.push_back("-Wisunbounded-param-arg");         // 20.6.3
-    argv.push_back("-Werror=isunbounded-param-arg");   // 20.6.3
-    argv.push_back("-Wunused-result");                 // 13.4.1
+    argv.push_back("-Werror=constraint-solve-cycle");    // IEEE 1800-2023 18.5.9
+    argv.push_back("-Werror=unsized-concat");            // 11.4.12
+    argv.push_back("-Werror=negative-timing-limit");     // Tables 31-1 to 31-11
+    argv.push_back("-Werror=invalid-clocking-delay");    // 14.3, 14.11
+    argv.push_back("-Wisunbounded-param-arg");           // 20.6.3
+    argv.push_back("-Werror=isunbounded-param-arg");     // 20.6.3
+    argv.push_back("-Werror=format-multibit-strength");  // 21.2.1.4
+    argv.push_back("-Wunused-result");                   // 13.4.1
     // kirimasim gives its own warnings for the bin values of 19.5.7, with
     // what each value does (UNSPECIFIED_BEHAVIOR.md L12; CLI.md 2.1).
     argv.push_back("-Wno-coverage-bin-value");

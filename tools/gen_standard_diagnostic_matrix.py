@@ -9,7 +9,7 @@ sets apart from slang's defaults because the standard asks for them
   tools/gen_standard_diagnostic_matrix.py           # writes the files
   tools/gen_standard_diagnostic_matrix.py --check   # exit 1 if a file differs from what it would write
 
-The rules (CLI.md 2.1, added 2026-12-15 and 2026-12-16; #82, #169, #195, #200):
+The rules (CLI.md 2.1, added 2026-12-15 and 2026-12-16; #82, #121, #169, #195, #200):
 
 - An unsized constant number in a concatenation is an error (11.4.12),
   at the number: a decimal number, a based number with no size, and '0,
@@ -33,6 +33,11 @@ The rules (CLI.md 2.1, added 2026-12-15 and 2026-12-16; #82, #169, #195, #200):
   the count: a literal, a localparam and an expression, before a
   statement in an initial procedure and a task, and inside a
   synchronous drive.
+- An argument of %v in a literal format that is wider than one bit is an
+  error (21.2.1.4; SYSTEM_TASKS.md 3.10), at the argument: a vector net,
+  a vector variable, the literal 1, an enumeration, a part-select of a
+  net and a packed structure in $display, and a vector net in $write,
+  $sformatf, $strobe, $monitor and $fdisplay.
 
 The axes: for the concatenation, the spelling of the number and where the
 concatenation is (a continuous assignment, an initial procedure, a
@@ -45,7 +50,10 @@ a concatenation; a void function, a task and a function in an expression;
 zero and positive limits of every check, and the negative limits that
 31.9 allows to $setuphold and $recrem; $isunbounded of a parameter, a
 localparam, a package parameter and a class parameter; cycle delays of 0,
-a constant, a parameter and a variable, and the skews that 14.3 allows.
+a constant, a parameter and a variable, and the skews that 14.3 allows;
+%v of a scalar net, a bit of a vector net, 1'b1 and a scalar variable,
+and a vector through a format given at run time, which is not checked
+and keeps the extension of SYSTEM_TASKS.md 3.10.
 With -Wno-error=negative-timing-limit
 a negative limit is used as 0 (UNSPECIFIED_BEHAVIOR.md O11), which
 gen_timing_check_eval_matrix.py runs.
@@ -286,6 +294,53 @@ def legal_clocking():
     return name, lines, ["isunbounded 1 0 1 1", "cycles at 55"]
 
 
+# (key, an argument of %v that is wider than one bit).
+STRENGTH_ARGS = [("vector_net", "bus"), ("vector_variable", "r"), ("literal", "1"),
+                 ("enumeration", "e"), ("part_select", "bus[1:0]"), ("structure", "p")]
+# (key, the call with MARK before the argument, at {A}).
+STRENGTH_TASKS = [("write", "$write(\"%v\\n\", {A});"),
+                  ("sformatf", "$display(\"%s\", $sformatf(\"%v\", {A}));"),
+                  ("strobe", "$strobe(\"%v\", {A});"), ("monitor", "$monitor(\"%v\", {A});"),
+                  ("fdisplay", "$fdisplay(fd, \"%v\", {A});")]
+
+
+def strength_design(call):
+    return ["module top;", "  wire [1:0] bus;", "  logic [1:0] r = 2'b10;", "  int fd = 1;",
+            "  typedef enum bit [1:0] {E0, E1, E2} e_t;", "  e_t e = E2;",
+            "  typedef struct packed { bit f; bit g; } p_t;", "  p_t p = 2'b01;",
+            "  assign (weak1, weak0) bus = 2'b10;", f"  initial #1 {call}", "endmodule"]
+
+
+def strength_tests():
+    cases = [(f"{key}_display", key, "$display(\"%v\", {A});", arg)
+             for key, arg in STRENGTH_ARGS]
+    cases += [(f"vector_net_{task}", "vector_net", call, "bus") for task, call in STRENGTH_TASKS]
+    for name, key, call, arg in cases:
+        yield error_test(f"{PREFIX}strength_format_wide_{name}",
+                         f"illegal: the argument of %v is a {key.replace('_', ' ')}, wider than "
+                         f"one bit, in {call.split('(')[0]}", "21.2.1.4",
+                         "the argument of %v is not a scalar reference",
+                         strength_design(call.replace("{A}", MARK + arg)),
+                         "formatting strength values for multi-bit nets is non-standard "
+                         "[-Wformat-multibit-strength]")
+
+
+def legal_strength():
+    name = f"{PREFIX}legal_strength_format"
+    lines = header(name, "the legal neighbours of the %v error: a scalar net, a bit of a vector "
+                   "net, 1'b1 and a scalar variable; and a vector through a format given at run "
+                   "time, which is not checked and keeps the extension of SYSTEM_TASKS.md 3.10",
+                   "simulation", "21.2.1.4",
+                   [":top_module: top", f":expected_stdout: @{name}.expected", "*/", NOTE])
+    lines += ["module top;", "  wire s;", "  wire [1:0] bus;", "  logic l = 0;",
+              "  logic [1:0] r = 2'b10;", "  string f = \"%v\";",
+              "  assign (weak1, weak0) s = 1'b1;", "  assign (pull1, pull0) bus = 2'b10;",
+              "  initial begin", "    #1;",
+              "    $display(\"net %v bit %v literal %v variable %v\", s, bus[0], 1'b1, l);",
+              "    $display(\"run time %s\", $sformatf(f, r));", "  end", "endmodule"]
+    return name, lines, ["net We1 bit Pu0 literal St1 variable St0", "run time St1_St0"]
+
+
 def legal_timing():
     name = f"{PREFIX}legal_timing_limits"
     lines = header(name, "the legal neighbours of negative timing check limits: zero and positive "
@@ -414,13 +469,15 @@ def legal_concat():
 
 def files():
     out = {}
-    for name, lines in [*concat_tests(), *timing_tests(), *unbounded_tests(), *cycle_tests()]:
+    for name, lines in [*concat_tests(), *timing_tests(), *unbounded_tests(), *cycle_tests(),
+                        *strength_tests()]:
         out[f"{name}.sv"] = "\n".join(lines) + "\n"
     for name, lines, stdout, stderr in result_tests():
         out[f"{name}.sv"] = "\n".join(lines) + "\n"
         out[f"{name}.expected"] = "\n".join(stdout) + "\n"
         out[f"{name}.stderr"] = "\n".join(stderr) + "\n"
-    for name, lines, stdout in (legal_concat(), legal_timing(), legal_clocking()):
+    for name, lines, stdout in (legal_concat(), legal_timing(), legal_clocking(),
+                                legal_strength()):
         out[f"{name}.sv"] = "\n".join(lines) + "\n"
         out[f"{name}.expected"] = "\n".join(stdout) + "\n"
     return out

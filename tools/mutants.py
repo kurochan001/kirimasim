@@ -2712,6 +2712,8 @@ MUTANTS = [
      'argv.push_back("-Werror=invalid-clocking-delay");', ''),
     ("front: a bad argument of $isunbounded is not an error", "src/front/front.cpp",
      'argv.push_back("-Werror=isunbounded-param-arg");', ''),
+    ("front: %v of a value wider than one bit is not an error", "src/front/front.cpp",
+     'argv.push_back("-Werror=format-multibit-strength");', ''),
     ("front: a discarded function result does not warn", "src/front/front.cpp",
      'argv.push_back("-Wunused-result");', ''),
     ("front: an edge-sensitive path without a data source is an error", "src/front/front.cpp",
