@@ -58,6 +58,13 @@ The front end expands `$countones(x)` into the sum of the bits of the integral e
 
 Ordering pairs in a named constraint block apply while that block is active and visible on the object's dynamic class. An inline ordering applies only to its call. Combine the active pairs after binding their random variable identities. A circular ordering, including a variable ordered before itself, is an error. Declarations whose cycle is known at elaboration can be diagnosed there. A cycle first exposed by the active object and inline constraints is a design error at the call, before committing a value or RNG draw. IEEE 1800-2023 18.5.2, 18.5.9 and 18.9.
 
+### Checks of a class's constraint blocks (18.5.9, 18.5.13.1; added 2026-12-15, #183, #184, approved)
+
+Each constraint block that a class declares is checked when the class is elaborated, whether or not an object of it is randomized. slang checks that each item of a `solve ... before` list is a random variable, and that no soft constraint reads a `randc` variable; kirimasim adds two checks of the same rules:
+
+- An item of a `solve ... before` list written in parentheses, such as `solve (x) before y`, is an error: the list holds constraint primaries, names of random variables, not expressions (18.5.9; A.1.10). slang sees through the parentheses.
+- A soft constraint that reads no random variable is an error: soft constraints can only be specified on random variables (18.5.13.1). A random variable here is a `rand` or `randc` property of the class that is not a class handle, of any type, read directly or through `rand` handles only, as declared: `rand_mode` at run time does not change it. A soft constraint of an inline `with` block is not checked so, as its random variables are those of the call.
+
 ## The second slice: random arrays and foreach
 
 Approved 2026-12-03 ([proposal](../notes/p5-randomization-arrays-proposal.md)); implemented in 0.4.1 ([changelog](../../CHANGELOG.md)).
