@@ -21,6 +21,17 @@
 | #173 | 6.22.6, 28.8 | [`switch_nettype_alias`](../../tools/gen_switch_nettype_alias_matrix.py) | 34 |
 | #95 | 19.4.1 | [`covergroup_cross_override`](../../tools/gen_covergroup_cross_override_matrix.py) | 30 |
 
+同じ 2026-12-16 に、固定版をさらに [`6bc32948`](https://github.com/kurochan001/slang/commit/6bc32948d8bbb479f559c4467ff33168ef499af2)（タグ `kirimasim-ee345d42-3`）へ進めました。`f905ac4c` の後にパッチを 6 件加えたもので、上流への報告はほかと同じく保留しています（[台帳](slang-patches.ja.md)の 12〜17 行）。2 件は規格が禁じるものを slang が拒否するようにし（20.6.1、8.15）、1 件は定数呼び出しで static の変数をシミュレーションと同じ値から始め（13.4.3）、2 件はストリームの中のクラスハンドルの大きさを規格どおりに数え（11.4.14）、1 件は宣言を閉じるファイルまでコンパイル単位を続けます（3.12.1）。パッチを当てた slang の単体テストはすべて通ります（3,118 件）。テスト用リポジトリの 23,214 ファイルを slang だけで処理すると、前の固定版から結果が変わるのは 4 ファイルです。ストリームのテスト 2 件が受理になり、20.6.1 と 8.15 が禁じるコードのテスト 2 件が、期待どおり拒否になります。ストリームの中のクラスハンドルは kirimasim ではまだ実行できないので、その 2 つの行列はエラボレーションを確かめます。
+
+| issue | 節 | 行列 | テスト数 |
+| --- | --- | --- | ---: |
+| #68 | 13.4.3 | [`constant_call_static_initializer`](../../tools/gen_constant_call_static_initializer_matrix.py) | 11 |
+| #171 | 20.6.1 | [`typename_dynamic_element`](../../tools/gen_typename_dynamic_element_matrix.py) | 11 |
+| #176, #121 | 8.15 | [`super_parameter_constant`](../../tools/gen_super_parameter_constant_matrix.py) | 12 |
+| #222 | 11.4.14.1, 11.4.14.3 | [`stream_null_handle`](../../tools/gen_stream_null_handle_matrix.py) | 48 |
+| #177 | 11.4.14.1 | [`stream_recursive_class`](../../tools/gen_stream_recursive_class_matrix.py) | 50 |
+| #124 | 3.12.1 | [`unit_across_files`](../../tools/gen_unit_across_files_matrix.py) | 19 |
+
 ## 直るもの
 
 固定版の更新だけで、開いている issue が 4 件直ります。それぞれに仕組みの行列を新しく加えました。新しい固定版で通り、一部は古い固定版で失敗します。

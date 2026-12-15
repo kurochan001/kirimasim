@@ -21,6 +21,17 @@ On 2026-12-16 the pin moved on to the fork's [`f905ac4c`](https://github.com/kur
 | #173 | 6.22.6, 28.8 | [`switch_nettype_alias`](../../tools/gen_switch_nettype_alias_matrix.py) | 34 |
 | #95 | 19.4.1 | [`covergroup_cross_override`](../../tools/gen_covergroup_cross_override_matrix.py) | 30 |
 
+On 2026-12-16 the pin moved again, to [`6bc32948`](https://github.com/kurochan001/slang/commit/6bc32948d8bbb479f559c4467ff33168ef499af2) (tag `kirimasim-ee345d42-3`): six more patches after `f905ac4c` ([ledger](slang-patches.md), rows 12 to 17), held like the others. Two make slang reject what the standard forbids (20.6.1, 8.15), one makes constant calls start static variables as simulation does (13.4.3), two size class handles in streams as the standard does (11.4.14), and one lets a compilation unit run on through the files that complete a declaration (3.12.1). slang's own unit tests pass with them (3,118 test cases). Run alone on the 23,214 files of the test repository, slang changes its result on four files more than with the previous pin: two stream tests are accepted, and two tests of code that 20.6.1 and 8.15 forbid are rejected, as they expect. Class handles in streams do not run in kirimasim yet, so those two matrices check elaboration.
+
+| Issue | Clauses | Matrix | Tests |
+| --- | --- | --- | ---: |
+| #68 | 13.4.3 | [`constant_call_static_initializer`](../../tools/gen_constant_call_static_initializer_matrix.py) | 11 |
+| #171 | 20.6.1 | [`typename_dynamic_element`](../../tools/gen_typename_dynamic_element_matrix.py) | 11 |
+| #176, #121 | 8.15 | [`super_parameter_constant`](../../tools/gen_super_parameter_constant_matrix.py) | 12 |
+| #222 | 11.4.14.1, 11.4.14.3 | [`stream_null_handle`](../../tools/gen_stream_null_handle_matrix.py) | 48 |
+| #177 | 11.4.14.1 | [`stream_recursive_class`](../../tools/gen_stream_recursive_class_matrix.py) | 50 |
+| #124 | 3.12.1 | [`unit_across_files`](../../tools/gen_unit_across_files_matrix.py) | 19 |
+
 ## What it fixes
 
 Four open issues are fixed by the pin alone. Each has a new matrix of its mechanism, which passes on the new pin and in part fails on the old one:

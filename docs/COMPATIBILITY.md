@@ -8,7 +8,7 @@ Written on 2026-12-07 at commit `511d3692`. The repositories of the kirimasim se
 
 | What | Revision | Where it is set |
 | --- | --- | --- |
-| slang, the front end | The fork `kurochan001/slang` at tag `kirimasim-ee345d42-2` (`f905ac4c`): upstream `ee345d42` with eleven patches | `cmake/Dependencies.cmake`; the [patch ledger](notes/slang-patches.md) |
+| slang, the front end | The fork `kurochan001/slang` at tag `kirimasim-ee345d42-3` (`6bc32948`): upstream `ee345d42` with seventeen patches | `cmake/Dependencies.cmake`; the [patch ledger](notes/slang-patches.md) |
 | kirimasim-tests, the P1 gate population | `41085fe3432b` | `tests/gates/p1_population.txt`, read by `nightly.yml` |
 | sv-tests | `15490e95fd97` | `nightly.yml`: the sv-tests gate and the fuzz seeds |
 
