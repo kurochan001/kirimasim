@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_assertion_control_matrix.py@1
+:generator: gen_assertion_control_matrix.py@2
 :top_module: top
 :expected_stdout: @assert_control_concurrent_assume_label.expected
 :expected_stderr: @assert_control_concurrent_assume_label.stderr

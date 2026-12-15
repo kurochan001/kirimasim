@@ -11,7 +11,9 @@ expected counts of the actions that ran, and the violation reports, come from
 the model below, written from 20.11: a site's state (on, pass actions for
 nonvacuous and vacuous successes, fail action, locked), which sites a call
 reaches (types, directives, levels and list as $dumpvars counts them), and
-when a site reads its state (UNSPECIFIED_BEHAVIOR L8). The cells go to
+when a site reads its state (UNSPECIFIED_BEHAVIOR L8: a concurrent attempt
+keeps the action controls its site had when it started, amended 2026-12-15,
+#194). The cells go to
 tests/suite/proc.
 """
 import argparse
@@ -145,7 +147,7 @@ def model(kind, calls):
     for place, _ in PLACES:
         path = place + ".s" if site_dir else place
         state, passes, fails, reports = ON | PASS | VACUOUS | FAIL, 0, 0, []
-        pending = False
+        pending, started = False, 0
         for cycle in range(CYCLES):
             for at, text in calls:
                 call = parse(text)
@@ -156,14 +158,14 @@ def model(kind, calls):
             a, b = A[cycle], B[cycle]
             if how == "next":
                 if pending:
-                    if a and state & PASS:
+                    if a and started & PASS:
                         passes += 1
-                    elif not a and state & FAIL:
+                    elif not a and started & FAIL:
                         fails += 1
                 pending = False
                 if state & ON:
                     if b:
-                        pending = True
+                        pending, started = True, state
                     elif state & VACUOUS:
                         passes += 1
             elif how == "violation":
@@ -188,7 +190,7 @@ def design(name, kind, scenario, calls):
               f"({scenario.replace('_', ' ')})",
               ":tags: proc assert", ":type: simulation", ":lrm: 1800-2023 20.11 16.14.8 12.4.2",
               ":oracle: spec", ":spec_check: ai", ":fourstate: no", ":nondeterministic: no",
-              ":generator: gen_assertion_control_matrix.py@1", ":top_module: top",
+              ":generator: gen_assertion_control_matrix.py@2", ":top_module: top",
               f":expected_stdout: @{name}.expected", f":expected_stderr: @{name}.stderr", "*/"]
     unit = ["  int passes, fails, n;",
             "  function void hit(bit pass);", "    if (pass) passes++;", "    else fails++;",
