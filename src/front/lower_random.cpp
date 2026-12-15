@@ -92,6 +92,109 @@ void Lowerer::noteRandomUnsupported(sir::ClassId owner, slang::SourceLocation sl
     randomUnsupported_[owner.index()].emplace_back(sl, std::move(what));
 }
 
+namespace {
+/// Whether a handle is reached from the object through rand handles only,
+/// as declared: `this`, or rand class properties (18.4).
+bool declaredRandomHandle(const ast::Expression& e) {
+    switch (e.kind) {
+        case ast::ExpressionKind::NamedValue: {
+            const ast::Symbol& s = e.as<ast::NamedValueExpression>().symbol;
+            if (const auto* p = s.as_if<ast::ClassPropertySymbol>())
+                return p->randMode != ast::RandMode::None;
+            return s.kind == ast::SymbolKind::Variable &&
+                   s.as<ast::VariableSymbol>().flags.has(ast::VariableFlags::CompilerGenerated);
+        }
+        case ast::ExpressionKind::MemberAccess: {
+            const auto& m = e.as<ast::MemberAccessExpression>();
+            const auto* p = m.member.as_if<ast::ClassPropertySymbol>();
+            return p != nullptr && p->randMode != ast::RandMode::None &&
+                   declaredRandomHandle(m.value());
+        }
+        case ast::ExpressionKind::ElementSelect:
+            return declaredRandomHandle(e.as<ast::ElementSelectExpression>().value());
+        default: return false;
+    }
+}
+
+/// Whether a constraint expression reads a random variable of its class as
+/// declared, of any type: a rand or randc property that is no handle, read
+/// directly or through rand handles only (18.4, 18.5.13.1). What kirimasim
+/// does not randomize yet is reported where it is lowered.
+bool readsDeclaredRandom(const ast::Expression& e) {
+    bool found = false;
+    const auto random = [](const ast::Symbol& s) {
+        const auto* p = s.as_if<ast::ClassPropertySymbol>();
+        return p != nullptr && p->randMode != ast::RandMode::None && !p->getType().isClass();
+    };
+    auto visitor = ast::makeVisitor(
+        [&](auto& v, const ast::NamedValueExpression& n) {
+            found = found || random(n.symbol);
+            v.visitDefault(n);
+        },
+        [&](auto& v, const ast::MemberAccessExpression& m) {
+            if (!m.value().type->isClass()) {
+                v.visitDefault(m);
+                return;
+            }
+            // A member of an object: random when the handle is reached
+            // through rand handles; the handle itself is no value read.
+            found = found || (random(m.member) && declaredRandomHandle(m.value()));
+        });
+    e.visit(visitor);
+    return found;
+}
+}  // namespace
+
+void Lowerer::checkConstraint(const ast::Constraint& c) {
+    switch (c.kind) {
+        case ast::ConstraintKind::List:
+            for (const auto* child : c.as<ast::ConstraintList>().list)
+                checkConstraint(*child);
+            return;
+        case ast::ConstraintKind::Expression: {
+            const auto& ec = c.as<ast::ExpressionConstraint>();
+            if (ec.isSoft && !readsDeclaredRandom(ec.expr))
+                constraintError(ec.expr.sourceRange.start(),
+                                "a soft constraint must constrain a random variable, and this one "
+                                "reads none (IEEE 1800-2023 18.5.13.1)");
+            return;
+        }
+        case ast::ConstraintKind::Implication:
+            checkConstraint(c.as<ast::ImplicationConstraint>().body);
+            return;
+        case ast::ConstraintKind::Conditional: {
+            const auto& cc = c.as<ast::ConditionalConstraint>();
+            checkConstraint(cc.ifBody);
+            if (cc.elseBody != nullptr) checkConstraint(*cc.elseBody);
+            return;
+        }
+        case ast::ConstraintKind::Foreach:
+            checkConstraint(c.as<ast::ForeachConstraint>().body);
+            return;
+        case ast::ConstraintKind::SolveBefore: {
+            // The list holds constraint primaries, names of random
+            // variables (A.1.10); slang sees through parentheses.
+            if (c.syntax == nullptr ||
+                c.syntax->kind != slang::syntax::SyntaxKind::SolveBeforeConstraint)
+                return;
+            const auto& syntax = c.syntax->as<slang::syntax::SolveBeforeConstraintSyntax>();
+            for (const auto* list : {&syntax.beforeExpr, &syntax.afterExpr})
+                for (const auto* item : *list)
+                    if (item->kind == slang::syntax::SyntaxKind::ParenthesizedExpression)
+                        constraintError(item->sourceRange().start(),
+                                        "a solve before list names random variables, which are "
+                                        "not written in parentheses (IEEE 1800-2023 18.5.9)");
+            return;
+        }
+        default: return;
+    }
+}
+
+void Lowerer::constraintError(slang::SourceLocation sl, std::string_view what) {
+    if (reported_.emplace(sl.buffer().getId(), sl.offset(), std::string(what)).second)
+        reportError(sl, what);
+}
+
 void Lowerer::declareRandomization(const ast::ClassType& type, sir::ClassId id) {
     std::vector<std::uint32_t> variables;
     {
@@ -103,6 +206,10 @@ void Lowerer::declareRandomization(const ast::ClassType& type, sir::ClassId id) 
     for (const auto& member : type.members()) {
         if (member.kind != ast::SymbolKind::ConstraintBlock) continue;
         const auto& block = member.as<ast::ConstraintBlockSymbol>();
+        // Checked whether or not the class is randomized (RANDOMIZE_SPEC.md,
+        // "Checks of a class's constraint blocks").
+        if (!block.flags.has(ast::ConstraintBlockFlags::Pure))
+            checkConstraint(block.getConstraints());
         if (block.flags.has(ast::ConstraintBlockFlags::Static)) {
             noteRandomUnsupported(id, block.location, "static constraint block");
             continue;

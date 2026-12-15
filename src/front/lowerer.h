@@ -386,6 +386,11 @@ public:
                                                                ConstraintScope& scope);
     std::optional<std::uint32_t> loopRead(const ast::Expression& e, const ConstraintScope& scope);
     bool readsRandom(const ast::Expression& e, ConstraintScope& scope);
+    /// Checks a constraint of a class's block for what slang does not
+    /// (RANDOMIZE_SPEC.md, "Checks of a class's constraint blocks").
+    void checkConstraint(const ast::Constraint& c);
+    /// Reports an error in a constraint once for each place.
+    void constraintError(slang::SourceLocation sl, std::string_view what);
     void lowerConstraintBlock(const ast::Constraint&, ConstraintScope&,
                               std::vector<sir::ConstraintItem>&);
     void lowerConstraint(const ast::Constraint& c, ConstraintScope& scope,

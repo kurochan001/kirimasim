@@ -67,6 +67,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - VCD and FST dumps now write the name of a scope that is an escaped identifier, such as an instance `\u.x`, a named block or a generate block, without its backslash and the white space that ends it, as `u.x` and `u.x[0]` for an element of an array, as they already wrote the names of variables (#147).
 - A port that connects a net to a net with a `uwire` on either side, and whose two nets are not merged into one, such as a port of a different width, now gets the warning `kirima-uwire-not-merged` (#167).
 - A read of an interface member through a virtual interface that would be part of the implicit sensitivity of `always_comb` or `always_latch`, in the block or in a function it calls, or of `always @*`, is now an error, as 25.9 does not let such members be in a sensitivity list; before, the block was made sensitive to that member in every instance. A read through a virtual interface held by a class object no longer adds that member to the sensitivity of `always_comb`, as a reference to a class object adds nothing (#186).
+- An item of a `solve ... before` list written in parentheses, such as `solve (x) before y`, and a soft constraint that reads no random variable, such as `soft mode == 2` on a state variable, are now errors in every constraint block of a class, whether or not it is randomized (18.5.9, 18.5.13.1). They were accepted before, and the soft constraint was solved as an ordinary one. (#183, #184)
 
 ## [0.6.1] - 2026-12-07
 
