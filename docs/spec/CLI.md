@@ -85,7 +85,11 @@ whose argument is a random variable.
 It also makes one of slang's warnings an error, because the standard forbids the code it reports, as
 it does `constraint-solve-cycle` (18.5.9): `unsized-concat` (11.4.12: an unsized constant number,
 `'0`, `'1`, `'x` and `'z` among them (5.7.1), is not allowed in a concatenation; VALUE_SEMANTICS.md
-7.1). It turns on `unused-result`, which slang leaves off, because 13.4.1 asks for a warning when a
+7.1). Likewise `negative-timing-limit` (Tables 31-1, 31-2, 31-4, 31-5 and 31-7 to 31-11: the limits
+of `$setup`, `$hold`, `$removal`, `$recovery`, `$skew`, `$timeskew`, `$fullskew`, `$width` and
+`$period`, and the threshold of `$width`, are non-negative constant expressions; added 2026-12-16,
+approved; #200). `-Wno-error=negative-timing-limit` makes it a warning again, and the limit is then
+used as 0 (UNSPECIFIED_BEHAVIOR.md O11). It turns on `unused-result`, which slang leaves off, because 13.4.1 asks for a warning when a
 nonvoid function is called as a statement without a cast to `void`; this covers built-in methods
 such as `pop_front` and `randomize`, and system functions. `-Wno-error=unsized-concat` and
 `-Wno-unused-result` undo these (added 2026-12-15, approved). It drops slang's error for an `always`

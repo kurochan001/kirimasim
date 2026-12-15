@@ -77,6 +77,9 @@ kirimasim の既定では、標準が認めるコードを拒む slang のエラ
 
 また、標準が禁じるコードを報告する slang の警告のうち 1 つを、`constraint-solve-cycle`（18.5.9）と同じくエラーにする：
 `unsized-concat`（11.4.12：サイズの無い定数は、`'0`、`'1`、`'x`、`'z`（5.7.1）も含めて連接に書けない。VALUE_SEMANTICS.md 7.1）。
+同じく `negative-timing-limit` もエラーにする（表 31-1、31-2、31-4、31-5、31-7〜31-11：`$setup`、`$hold`、`$removal`、`$recovery`、
+`$skew`、`$timeskew`、`$fullskew`、`$width`、`$period` の制限と `$width` のしきい値は、負でない定数式。2026-12-16 に追加、承認済み。#200）。
+`-Wno-error=negative-timing-limit` で警告に戻せ、そのとき制限は 0 として使う（UNSPECIFIED_BEHAVIOR.md O11）。
 slang が既定で切っている `unused-result` を有効にする。13.4.1 が、void でない関数を `void` へのキャスト無しに文として呼ぶと
 警告を求めるため。`pop_front` や `randomize` などの組み込みメソッドとシステム関数も対象になる。
 `-Wno-error=unsized-concat` と `-Wno-unused-result` で、それぞれ元に戻せる（2026-12-15 に追加、承認済み）。
