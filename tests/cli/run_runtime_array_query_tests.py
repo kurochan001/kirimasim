@@ -300,7 +300,7 @@ def cases():
         "  logic scalar;\n  logic [0:0] vector;\n",
         counts("scalar", 0, 0) + counts("vector", 1, 0)))
     return (fixed_cases() + dynamic_cases() + string_cases() + invalid_runtime_cases()
-            + evaluation_cases() + home_cases() + [scalar_counts]
+            + constant_cases() + evaluation_cases() + home_cases() + [scalar_counts]
             + [case for case, _ in conditional_cases()])
 
 
@@ -339,13 +339,26 @@ def conditional_cases():
     return cases
 
 
-def rejected_cases():
-    # Strict slang acceptance stays in place for statically invalid dimensions.
+def constant_cases():
+    # A constant dimension out of range gives 'x as a variable one does (20.7):
+    # an integer 'x, also in a constant context.
+    cases = []
     for label, dimension in (("zero", "0"), ("negative", "-1"), ("excess", "3"),
                              ("unknown", "32'bx"), ("wide", "129'h10000000000000001")):
-        yield ("constant_" + label,
-               "module top; logic [7:3] values[2:-1]; initial $display(\"%0d\", $size(values, "
-               + dimension + ")); endmodule\n", "is not a valid dimension", True)
+        name = "constant_" + label
+        body = "".join(check(f"${query}(values, {dimension})", "'x",
+                             f"{query} of constant dimension {label}")
+                       + check(f'$typename(${query}(values, {dimension}))', '"integer"',
+                               f"{query} of constant dimension {label} is integer")
+                       for query in QUERIES)
+        declarations = ("  logic [7:3] values[2:-1];\n"
+                        f"  localparam integer P = $size(values, {dimension});\n")
+        body += check("P", "'x", f"constant size of dimension {label}")
+        cases.append(Case(name, module(name, declarations, body)))
+    return cases
+
+
+def rejected_cases():
     yield ("nested_dynamic_constant", "module top; int values[][]; initial $display(\"%0d\", $size(values, 2)); endmodule\n",
            "dynamically sized dimension", True)
     yield ("nested_dynamic_runtime", "module top; int values[][]; int dim; initial begin dim=1; $display(\"%0d\", $size(values, dim)); end endmodule\n",
