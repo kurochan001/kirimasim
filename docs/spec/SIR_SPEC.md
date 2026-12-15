@@ -1183,8 +1183,9 @@ The root of an `assert` program is a property; the root of a `cover` program is 
 - `(call K)` is a sequence of one clock event that matches at every event and calls item `K`, an argumentless automatic void function of the process that cannot wait, in Reactive, with the locals of the thread at that point loaded into their slots.
 - `(scope L L S)` is `S` in a named instance that declares the locals from the first `L` to the second: they are unassigned when it begins, and at each match they take back the values they had before it (F.5.5).
 - `(detect T M S X)` is allowed only at the root or as the last child of another `detect`. It declares a detector of the sequence `S`, begun at every clock event with no locals assigned and stepped whether the property is disabled or off, and goes on with `X`, the rest of the program. Locals `T` and `M`, one bit each, read whether `S` matched nonempty at this event and at the previous one. `S` holds no `call`.
+- `(ends L)` is a sequence of one clock event, allowed only in the rest `X` of the `detect` whose `T` or `M` is `L`. It has one match for each distinct valuation, among the matches of that detector's `S` that end at this event (`T`) or ended at the previous one (`M`), of the locals that flow out of `S` (F.5.4); each match gives those locals the values of its valuation and keeps the other locals of the thread. With no such match it does not match (16.10; amended 2026-12-15, #191).
 
-Guards, items and the arguments of calls may read the locals with `load`. The verifier checks the slots, that each guard or item has one role (a predicate, the value of one local, or a call), and the type of each assigned value and of each end point.
+Guards, items and the arguments of calls may read the locals with `load`. The verifier checks the slots, that each guard or item has one role (a predicate, the value of one local, or a call), the type of each assigned value and of each end point, and that the local of each `ends` is an end point of a detector.
 
 ### DPI-C scalar function calls
 
