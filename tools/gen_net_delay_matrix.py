@@ -29,6 +29,12 @@ other net x the kind of driver (a gate or a MOS switch) x the container
 undelayed values by tools/charge_reference.py, and a net with a delay
 shows its value after its delay, as published() delays a driver's value;
 the other net shows it at once.
+
+An inout port between whole nets collapses them into one net, which takes
+the delay of the dominating net of Table 23-1 (23.3.3.7; SIR_SPEC.md 3.5,
+amended 2026-12-15, #207): in the inout_port join both nets are wires, so
+the external one dominates and both show its delay. An inout port to a
+select (inout_part) stays a join.
 """
 
 import argparse
@@ -349,8 +355,11 @@ def network_design(join, container):
                         function = (lambda v, j=join, d=driven, p=pull, i=index:
                                     network_value(j, d, p, v)[i])
                         changes = changes_for(True)
-                        if delays[index]:
-                            out = published(function, changes, delays[index])
+                        # A collapsed port is one net, with the external
+                        # wire's delay (23.3.3.7).
+                        delay = delays[0] if join == 'inout_port' else delays[index]
+                        if delay:
+                            out = published(function, changes, delay)
                             expected += lines(f'{name} {label}', out)
                         else:
                             expected += [line for line in lines(f'{name} {label}',
@@ -480,15 +489,15 @@ def hand():
            '  initial begin #20 a = 1; #10 force n = 0; #20 release n; #10 a = 0;\n'
            '    #20 $display("done"); end\nendmodule\n',
            'n 9 St0\nm 20 St1\nn 25 St1\nn 30 St0\nn 50 St1\nm 60 St0\nn 69 St0\ndone\n', [])
-    # The kind a joined bit takes (Table 23-1) is its private net's: the
-    # tri0 port's pull is in the network, and n shows it after its delay,
-    # starting unknown as a bit with a driver does.
+    # The inout port collapses n into the tri0 port's net, which dominates
+    # (Table 23-1) and has no delay, so n shows its pull at once (23.3.3.7;
+    # amended 2026-12-15, #207).
     yield ('network_kinds',
            '`timescale 1ns/1ns\nmodule io(inout tri0 p);\nendmodule\nmodule top;\n'
            '  wire #(5, 9, 11) n; io u(n);\n'
            '  initial begin #1 $display("%0t %v %v", $time, n, u.p);\n'
            '    #9 $display("%0t %v %v", $time, n, u.p); end\nendmodule\n',
-           '1 StX Pu0\n10 Pu0 Pu0\n', [])
+           '1 Pu0 Pu0\n10 Pu0 Pu0\n', [])
     # Bit by bit: v[1] is joined, v[0] driven; each takes its own delay.
     yield ('network_vector',
            '`timescale 1ns/1ns\nmodule top;\n  reg a = 0, en = 1;\n'
