@@ -4,6 +4,7 @@
 #include "kirimasim/kernel/sim.h"
 
 #include <algorithm>
+#include <iterator>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -168,7 +169,13 @@ void Scheduler::evaluateProperty(std::uint32_t id) {
         if (engine.detects() && !engine.idle(hooks)) overLimit();
         return;
     }
-    if (start) ++counts.attempts;
+    constexpr std::uint8_t kActions = kSitePass | kSiteVacuousPass | kSiteFail;
+    auto& actions = state.actions;
+    if (start) {
+        ++counts.attempts;
+        if (actions.empty() || actions.back().second != (site & kActions))
+            actions.emplace_back(engine.nextAttempt(), static_cast<std::uint8_t>(site & kActions));
+    }
     if (binding.disable && binding.test(binding.frame, binding.predicates)) {
         counts.disabled += (start ? 1U : 0U) + engine.disableAll();
         if (engine.detects() && !engine.idle(hooks)) overLimit();
@@ -200,14 +207,25 @@ void Scheduler::evaluateProperty(std::uint32_t id) {
             ++counts.vacuous;
         else
             ++counts.successes;
-        // The action controls in force when the attempt is decided (L8).
+        // The action controls in force when the attempt started (L8).
         const std::uint8_t allowed = !pass ? kSiteFail
                                      : resolved.outcome == PropertyEngine::Outcome::Vacuous
                                          ? kSiteVacuousPass
                                          : kSitePass;
-        if ((pass ? binding.passAction : binding.failAction) && (site & allowed))
+        const auto from =
+            std::upper_bound(actions.begin(), actions.end(), resolved.attempt,
+                             [](std::uint64_t n, const auto& entry) { return n < entry.first; });
+        const std::uint8_t controls = from == actions.begin() ? site : std::prev(from)->second;
+        if ((pass ? binding.passAction : binding.failAction) && (controls & allowed))
             schedule(Region::Reactive, {Kind::PropertyAction, Region::Reactive, id, pass}, 0);
     }
+    // Only the entry of the oldest live attempt and those after it are read
+    // again.
+    const auto oldest = engine.oldestAttempt();
+    std::size_t drop = 0;
+    while (drop + 1 < actions.size() && actions[drop + 1].first <= oldest)
+        ++drop;
+    actions.erase(actions.begin(), actions.begin() + static_cast<std::ptrdiff_t>(drop));
 }
 
 void Scheduler::setAssertionSites(std::vector<AssertionSite> sites,

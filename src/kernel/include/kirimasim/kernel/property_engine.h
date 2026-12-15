@@ -130,6 +130,12 @@ public:
     std::size_t disableAll();
     bool detects() const { return !detectors_.empty(); }
     std::size_t live() const { return attempts_.size(); }
+    /// The attempt number the next attempt started takes.
+    std::uint64_t nextAttempt() const { return serial_; }
+    /// The number of the oldest live attempt; nextAttempt() with none.
+    std::uint64_t oldestAttempt() const {
+        return attempts_.empty() ? serial_ : attempts_.front().serial;
+    }
     /// The most distinct residuals the live attempts held after one event.
     std::size_t residualsPeak() const { return residualsPeak_; }
     std::size_t nodes() const { return nodes_.size(); }

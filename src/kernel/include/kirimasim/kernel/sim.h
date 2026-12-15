@@ -1925,6 +1925,9 @@ private:
         std::vector<SlotId> observed;
         unsigned level = 0;
         std::optional<PropertyEngine> engine;
+        /// The action controls of the attempts from each number on: an
+        /// attempt keeps those its site had when it started (20.11).
+        std::vector<std::pair<std::uint64_t, std::uint8_t>> actions;
     };
     std::vector<PropertyEngine::Resolved> propertyResolved_;
     std::vector<PropertyEngine::Call> propertyCalls_;
