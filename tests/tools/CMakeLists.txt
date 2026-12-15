@@ -240,6 +240,9 @@ set_tests_properties(tools/gen_directive_split_line_matrix PROPERTIES LABELS Too
 add_test(NAME tools/gen_generate_unselected_duplicate_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_generate_unselected_duplicate_matrix.py --check)
 set_tests_properties(tools/gen_generate_unselected_duplicate_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_generic_interface_port_connection_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_generic_interface_port_connection_matrix.py --check)
+set_tests_properties(tools/gen_generic_interface_port_connection_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_include_absolute_path_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_include_absolute_path_matrix.py --check)
 set_tests_properties(tools/gen_include_absolute_path_matrix PROPERTIES LABELS Tools)
