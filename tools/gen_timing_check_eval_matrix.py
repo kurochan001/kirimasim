@@ -572,8 +572,16 @@ def separate():
     negative_setup = cell('$setup(d, posedge clk, -3, notifier);') + (
         'module top; reg clk = 0, d = 0; checked u(clk, d);\n'
         '  initial begin #20 d = 1; #1 clk = 1; end\nendmodule\n')
-    yield {'name': 'negative_setup', 'source': negative_setup, 'flags': [], 'expected_exit': 0,
+    # A negative limit that Table 31-1 forbids is an error (CLI.md 2.1); with
+    # -Wno-error=negative-timing-limit it is used as 0, so the check never
+    # reports (O11).
+    yield {'name': 'negative_setup', 'source': negative_setup,
+           'flags': ['-Wno-error=negative-timing-limit'], 'expected_exit': 0,
            'expected_violations': [], 'stderr_absent': [r'kirima-negative-timing-limit']}
+    yield {'name': 'negative_setup_error', 'source': negative_setup, 'flags': [],
+           'expected_exit': 2,
+           'stderr_patterns': [r":5:\d+: error: timing check limit value '-3' should not be "
+                               r"negative \[-Wnegative-timing-limit\]"]}
     # A cell with a module path and a check on the same input (the strength
     # network starts before the run, the checks are bound before it).
     path = ('`timescale 1ns/1ns\n'
