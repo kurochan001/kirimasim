@@ -4427,6 +4427,21 @@ MUTANTS = [
      "src/kernel/coverage.cpp",
      "point.previous && !anyMatch && !pending && guard(d.guard)",
      "point.previous && !anyMatch && guard(d.guard)"),
+    ("coverage illegal default sequence: it is not an error (#193)", "src/kernel/coverage.cpp",
+     "                        if (unmatched) {\n                            illegal = &d.name;",
+     "                        if (false) {\n                            illegal = &d.name;"),
+    ("coverage illegal default sequence: it counts as a default sequence (#193)",
+     "src/kernel/coverage.cpp",
+     "                    if (d.kind == CoverageDefault::Kind::IllegalSequence) {",
+     "                    if (false) {"),
+    ("front: an illegal default sequence is lowered as a counted one (#193)",
+     "src/front/lower_coverage.cpp",
+     "                    if (bin.binsKind == ast::CoverageBinSymbol::IllegalBins)\n"
+     "                        item.defaults.push_back(\n"
+     "                            {\"illegal default sequence\"",
+     "                    if (bin.binsKind == ast::CoverageBinSymbol::IgnoreBins)\n"
+     "                        item.defaults.push_back(\n"
+     "                            {\"illegal default sequence\""),
     ("coverage default sequence: the first sample counts", "src/kernel/coverage.cpp",
      "point.previous && !anyMatch && !pending && guard(d.guard)",
      "!anyMatch && !pending && guard(d.guard)"),

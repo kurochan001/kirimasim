@@ -58,11 +58,12 @@ struct CoverageTransition {
     bool operator==(const CoverageTransition&) const = default;
 };
 /// A `default` bin (19.5.1): one bin for the known values outside the
-/// point's other bins, an array of such values, an illegal default, or
-/// `default sequence` (19.5.2). Default bins do not enter coverage or
-/// crosses.
+/// point's other bins, an array of such values, an illegal default,
+/// `default sequence` (19.5.2), or an illegal one, which has no counter
+/// and makes a sample that would count it an error (19.5.6). Default bins
+/// do not enter coverage or crosses.
 struct CoverageDefault {
-    enum class Kind : std::uint8_t { Bin, Array, Illegal, Sequence };
+    enum class Kind : std::uint8_t { Bin, Array, Illegal, Sequence, IllegalSequence };
     Kind kind = Kind::Bin;
     std::string name;
     std::uint32_t guard = UINT32_MAX;

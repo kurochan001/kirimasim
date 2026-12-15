@@ -229,7 +229,9 @@ def layout(kind, bins):
         if not isinstance(b, Default):
             continue
         if b.sequence:
-            defaults.append(("sequence", None, b.iff, b.name))
+            # An illegal one counts nothing; its transition is an error (19.5.6).
+            form = "illegal sequence" if b.role == "illegal_bins" else "sequence"
+            defaults.append((form, None, b.iff, b.name))
             continue
         outside = [v for v in kind.domain() if v not in declared]
         if b.role == "illegal_bins":
@@ -344,7 +346,7 @@ def count(kind, bins, samples):
     excluded_t = [t for t in transitions if t.role != "bins"]
     expanded = [(t, alts) for t in counted_t for alts in expand_transitions(kind, t)]
     hits = [0] * (len(values) + len(expanded))
-    dhits = [0] * sum(1 for d in defaults if d[0] != "illegal")
+    dhits = [0] * sum(1 for d in defaults if not d[0].startswith("illegal"))
     trace, guards = [], []
     stopped = False
     for value, point_guard, bin_guard in samples:
@@ -402,6 +404,10 @@ def count(kind, bins, samples):
         for form, members, g, _ in defaults:
             if form == "illegal":
                 if known(value) and (not g or bin_guard) and kind.number(value) in members:
+                    return hits, dhits, _
+                continue
+            if form == "illegal sequence":
+                if k > 0 and not ended and not pending and (not g or bin_guard):
                     return hits, dhits, _
                 continue
             if form == "sequence":
@@ -567,6 +573,16 @@ def error_cells():
          [7, 1, 7, 7, 2]),
         ("illegal_default", [Values("a", [("r", v(0), v(9))]), Default("bad", role="illegal_bins")],
          [1, 4, 12, 3]),
+        # A transition that no other bin takes, once the earlier ones have
+        # ended (19.5.2, 19.5.6).
+        ("illegal_default_sequence", [Trans("t", [[([("v", v(1))], None), ([("v", v(2))], None)]]),
+                                      Default("bad", sequence=True, role="illegal_bins")],
+         [1, 2, 5]),
+        ("illegal_default_sequence_pending",
+         [Trans("t", [[([("v", v(1))], None), ([("v", v(2))], None), ([("v", v(3))], None)]]),
+          Trans("g", [[([("v", v(4))], None), ([("v", v(6))], ("->", 1, 1))]]),
+          Default("bad", sequence=True, role="illegal_bins", iff=True)],
+         [1, 2, 3, 4, 5, 5, 6, 7]),
     ]
     out = []
     for clocked in (False, True):

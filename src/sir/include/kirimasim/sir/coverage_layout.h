@@ -60,7 +60,7 @@ struct CoverageItemGroups {
         std::uint32_t guard = UINT32_MAX;
         std::vector<std::vector<Step>> alternatives;
     };
-    enum class DefaultKind : std::uint8_t { Bin, Array, Illegal, Sequence };
+    enum class DefaultKind : std::uint8_t { Bin, Array, Illegal, Sequence, IllegalSequence };
     struct Default {
         DefaultKind kind = DefaultKind::Bin;
         std::string name;
@@ -105,9 +105,9 @@ struct CoverageItemGroups {
     std::uint32_t defaultCounters() const {
         std::uint32_t n = 0;
         for (const auto& d : defaults)
-            n += d.kind == DefaultKind::Array     ? static_cast<std::uint32_t>(d.sets.size())
-                 : d.kind == DefaultKind::Illegal ? 0
-                                                  : 1;
+            n += d.kind == DefaultKind::Array ? static_cast<std::uint32_t>(d.sets.size())
+                 : d.kind == DefaultKind::Illegal || d.kind == DefaultKind::IllegalSequence ? 0
+                                                                                            : 1;
         return n;
     }
     std::uint32_t countedValues() const {
@@ -269,6 +269,12 @@ std::optional<std::size_t> parseCoverageItemGroups(std::span<const Operand> ops,
             auto& d = out.defaults.emplace_back();
             d.kind = DefaultKind::Sequence;
             ok = guard(d.guard);
+        } else if (marker == "illegal default sequence") {
+            auto& d = out.defaults.emplace_back();
+            d.kind = DefaultKind::IllegalSequence;
+            ok = at < ops.size() && ops[at].kind == Operand::Kind::Text && !ops[at].text.empty();
+            if (ok) d.name = ops[at++].text;
+            ok = ok && guard(d.guard);
         } else if (marker == "cross points") {
             const auto count = number().value_or(0);
             ok = out.crossPoints.empty() && out.crossBins.empty() && count > 2 && count <= 64 &&

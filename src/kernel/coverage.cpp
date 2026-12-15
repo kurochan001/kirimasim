@@ -156,9 +156,11 @@ std::uint32_t CoverageItem::countedTransitions() const {
 std::uint32_t CoverageItem::defaultCounters() const {
     std::uint64_t n = 0;
     for (const auto& d : defaults)
-        n += d.kind == CoverageDefault::Kind::Array     ? d.sets.size()
-             : d.kind == CoverageDefault::Kind::Illegal ? 0
-                                                        : 1;
+        n += d.kind == CoverageDefault::Kind::Array ? d.sets.size()
+             : d.kind == CoverageDefault::Kind::Illegal ||
+                     d.kind == CoverageDefault::Kind::IllegalSequence
+                 ? 0
+                 : 1;
     return static_cast<std::uint32_t>(std::min<std::uint64_t>(n, UINT32_MAX));
 }
 
@@ -673,12 +675,23 @@ CoverageOutcome Coverage::sample(Handle h, std::span<const CoverageSample> input
                     }
                     break;
                 case CoverageDefault::Kind::Sequence:
+                case CoverageDefault::Kind::IllegalSequence: {
                     // A transition that no other transition bin takes and that
-                    // ends no attempt still pending (19.5.2).
-                    if (point.previous && !anyMatch && !pending && guard(d.guard))
-                        defaults.push_back(counter);
+                    // ends no attempt still pending (19.5.2); an illegal one is
+                    // an error (19.5.6).
+                    const bool unmatched =
+                        point.previous && !anyMatch && !pending && guard(d.guard);
+                    if (d.kind == CoverageDefault::Kind::IllegalSequence) {
+                        if (unmatched) {
+                            illegal = &d.name;
+                            illegalItem = i;
+                        }
+                        break;
+                    }
+                    if (unmatched) defaults.push_back(counter);
                     ++counter;
                     break;
+                }
             }
         }
         point.previous = true;

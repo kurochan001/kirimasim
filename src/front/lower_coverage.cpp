@@ -794,7 +794,13 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
             const auto defaultBin = [&](const ast::CoverageBinSymbol& bin) {
                 const auto guard = guardIndex(bin.getIffExpr());
                 if (bin.isDefaultSequence) {
-                    item.defaults.push_back({"default sequence", {}, guard, {}});
+                    // An illegal one counts nothing and makes its transition
+                    // an error (19.5.6).
+                    if (bin.binsKind == ast::CoverageBinSymbol::IllegalBins)
+                        item.defaults.push_back(
+                            {"illegal default sequence", std::string(bin.name), guard, {}});
+                    else
+                        item.defaults.push_back({"default sequence", {}, guard, {}});
                     return;
                 }
                 if (width > 64)
@@ -1120,7 +1126,8 @@ Val Lowerer::lowerCoverageNew(const ast::NewCovergroupExpression& e) {
         for (const auto& d : item.defaults) {
             const std::string_view marker = d.marker;
             args.push_back(sir::Operand::str(std::string(marker)));
-            if (marker == "illegal default") args.push_back(sir::Operand::str(d.name));
+            if (marker == "illegal default" || marker == "illegal default sequence")
+                args.push_back(sir::Operand::str(d.name));
             args.push_back(u32(d.guard));
             if (marker == "default bins")
                 args.push_back(u32(static_cast<std::uint32_t>(d.sets.size())));
