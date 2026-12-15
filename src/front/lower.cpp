@@ -2081,11 +2081,18 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
             continue;
         const ast::Symbol* os = namedSymbol(*outer);
         if (os == nullptr || os->kind != ast::SymbolKind::Net) continue;
-        // A net with a delay of its own stays a net of its own: the port is
-        // a continuous assignment to it or from it (23.3.3, 28.16).
-        if (netHasOwnDelay(os->as<ast::NetSymbol>())) continue;
+        // A net with a delay of its own stays a net of its own at an input
+        // or output port, a continuous assignment to it or from it (23.3.3,
+        // 28.16, O13). An inout port collapses the two nets, and the
+        // collapsed net takes the delay of the dominating one (23.3.3.7;
+        // SIR_SPEC.md 3.5, "Delay of a collapsed net").
+        const bool delayed = netHasOwnDelay(os->as<ast::NetSymbol>()) || netHasOwnDelay(inner);
+        if (delayed && ps.direction != ast::ArgumentDirection::InOut) continue;
         const std::optional<sir::SlotKind> innerKind = netKindOf(inner);
-        if (!innerKind || inner.getDelay() != nullptr || slots_.contains(&inner)) continue;
+        // The delay of a net declaration assignment is its assignment's.
+        if (!innerKind || (inner.getDelay() != nullptr && !netHasOwnDelay(inner)) ||
+            slots_.contains(&inner))
+            continue;
         const slang::SourceLocation sl = outer->sourceRange.start();
         try {
             const sir::SlotId s = slotOf(os->as<ast::ValueSymbol>(), sl);
@@ -2107,13 +2114,24 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
                 sameShape = sameShape && extent(a) == extent(b);
             }
             if (!sameShape) continue;
-            if (loadPoint(ps, *innerKind, root, !dims.empty() || !actual.dims.empty())) {
+            // Arrays with a delay stay joined (O16).
+            if (delayed && (!dims.empty() || !actual.dims.empty())) continue;
+            if (!delayed &&
+                loadPoint(ps, *innerKind, root, !dims.empty() || !actual.dims.empty())) {
                 loadPorts_.insert(conn);
                 continue;
             }
             // slang gives the warnings of table 23-1 (-Wnet-inconsistent).
             const auto outerKind = design_.slot(root).kind;
             design_.slot(root).kind = mergeNetKinds(*innerKind, outerKind);
+            // The delay is the dominating net's: the inner one's only when
+            // Table 23-1 gives its kind over another (23.3.3.7).
+            if (design_.slot(root).kind != outerKind) {
+                std::erase_if(delayedNets_, [&](const DelayedNet& net) {
+                    return sir::physicalSlot(design_, net.slot) == root;
+                });
+                if (netHasOwnDelay(inner)) delayedNets_.push_back({root, &inner});
+            }
             // P6 M5: a trireg that dominates gives the merged net its charge,
             // the external one when both are triregs (23.3.3.7).
             if (design_.slot(root).kind != sir::SlotKind::Trireg)

@@ -1,0 +1,12 @@
+inside_inside outside 10:1 30:0
+inside_inside inside 10:1 30:0
+inside_outside outside 10:1 30:0
+inside_outside inside 10:1 30:0
+outside_inside outside 7:0 17:1 37:0
+outside_inside inside 7:0 17:1 37:0
+outside_outside outside 7:0 17:1 37:0
+outside_outside inside 7:0 17:1 37:0
+both_inside outside 7:0 17:1 37:0
+both_inside inside 7:0 17:1 37:0
+both_outside outside 7:0 17:1 37:0
+both_outside inside 7:0 17:1 37:0

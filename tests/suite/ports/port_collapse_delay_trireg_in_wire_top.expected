@@ -1,0 +1,12 @@
+inside_inside outside 3:0 13:1 33:0
+inside_inside inside 3:0 13:1 33:0
+inside_outside outside 3:0 13:1 33:0
+inside_outside inside 3:0 13:1 33:0
+outside_inside outside 10:1 30:0
+outside_inside inside 10:1 30:0
+outside_outside outside 10:1 30:0
+outside_outside inside 10:1 30:0
+both_inside outside 3:0 13:1 33:0
+both_inside inside 3:0 13:1 33:0
+both_outside outside 3:0 13:1 33:0
+both_outside inside 3:0 13:1 33:0
