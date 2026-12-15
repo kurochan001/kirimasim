@@ -974,8 +974,11 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
         callees_.of(b_).push_back(id);
         // Instance methods and constructors contribute their actuals, not
         // their bodies, to implicit sensitivity. Static methods remain ordinary calls.
+        // Nor does a call inside the expression of a timing control: the body is
+        // looked into as if it stood at the call, where a name is no part of the
+        // sensitivity (9.2.2.2.1 c; SCHEDULER_SPEC.md 6.3, amended 2026-12-16).
         if (!method && !construction && sym.subroutineKind == ast::SubroutineKind::Function &&
-            b_.actions == 0 && b_.classReferenceDepth == 0)
+            b_.actions == 0 && b_.classReferenceDepth == 0 && b_.timingControls == 0)
             readCallees_.of(b_).push_back(id);
         shape = argParams_[id];
     }
