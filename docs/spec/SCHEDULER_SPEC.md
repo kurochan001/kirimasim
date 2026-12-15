@@ -309,7 +309,7 @@ Approved 2026-10-19 (it replaces the order approved on 2026-10-14). The standard
 
 - A read of a variable that the block, or a function it calls, declares itself.
 - A read of something that the block, or a function it calls, also **writes**.
-- A name used only inside timing controls (`wait`, event controls, delays).
+- A name used only inside timing controls (`wait`, event controls, delays). What a function reads is used there too when every call of it in the block is inside a timing control, as in `y <= #(d()) a;`: 9.2.2.2.1 looks into a function as if its body stood at the call, so the body's names appear only in the timing control (interpretation, amended 2026-12-16, approved; #142). The other reading takes the body's names into the sensitivity, as the main rule names what any function called within the block reads and exception c) does not name functions; it is not taken, because a function's arguments in a timing control are already excluded and the two readings would then differ for `#(d(v))` and for a `d()` that reads `v`. Icarus Verilog 14.0 (devel) gives the same result as the reading taken (checked by running it on 2026-12-16).
 
 Other rules (checked: 9.2.2.2.1):
 
