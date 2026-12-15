@@ -1471,3 +1471,7 @@ set_tests_properties(tools/gen_struct_union_member_initializer_matrix PROPERTIES
 add_test(NAME tools/gen_ref_actual_deferred_dynamic_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_ref_actual_deferred_dynamic_matrix.py --check)
 set_tests_properties(tools/gen_ref_actual_deferred_dynamic_matrix PROPERTIES LABELS Tools)
+
+add_test(NAME tools/gen_assertion_formal_type_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_assertion_formal_type_matrix.py --check)
+set_tests_properties(tools/gen_assertion_formal_type_matrix PROPERTIES LABELS Tools)
