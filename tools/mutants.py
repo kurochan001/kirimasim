@@ -5145,6 +5145,16 @@ MUTANTS = [
     ("Package order: files keep the order of the command line", "src/front/compilation_order.cpp",
      "files_.try_emplace(buffer.getId(), sourceManager_.getSortKey(buffer));",
      "files_.try_emplace(buffer.getId(), ~sourceManager_.getSortKey(buffer));"),
+    # What a covergroup expression may read (19.5;
+    # tools/gen_covergroup_expression_variable_matrix.py).
+    ("Covergroup expressions: a name that is no constant is an error", "src/front/lower_coverage.cpp",
+     "            default: return false;", "            default: return true;"),
+    ("Covergroup expressions: a constant of the enclosing class may be read",
+     "src/front/lower_coverage.cpp", "if (symbol.getParentScope() == &declared) return true;",
+     "if (symbol.getParentScope() == &declared) return false;"),
+    ("Covergroup expressions: an illegal declaration is never laid out",
+     "src/front/lower_coverage.cpp", "if (!checked->second) throw Unsupported{};",
+     "if (!checked->second && first) throw Unsupported{};"),
 ]
 
 

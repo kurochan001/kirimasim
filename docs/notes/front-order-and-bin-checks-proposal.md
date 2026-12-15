@@ -77,7 +77,7 @@ The message for a `ref` argument (19.3) stays as it is.
 
 **What slang accepts that this rejects.** slang checks only bin counts and transition repeat counts, and there it accepts any `const` variable. It does not check values, ranges, transitions, `with` or `intersect`. Examples are `bins b = {p::OUTER};` with a package `const`, and `bins b = {[0:lim]};` with a module variable `lim`. Verilator 5.054 rejects `ch19/test_illegal_cg_outer_constant` too, citing 19.5.
 
-**Existing expectations.** Three cases of `tests/cli` read a module variable in a covergroup expression and expect an unsupported diagnostic: `bins s = arr;` in `run_coverage_bin_forms.py`, and `bins s = xy with (cx > q.size());` and `bins s = CrossQueueType'(q);` in `run_coverage_cross_forms.py`. Under this rule each is an error of 19.5 at the variable. Changing them changes existing expected values, which needs its own approval (CLAUDE.md), so the implementation of this section waits for that decision.
+**Existing expectations.** Three cases of `tests/cli` read a module variable in a covergroup expression and expect an unsupported diagnostic: `bins s = arr;` in `run_coverage_bin_forms.py`, and `bins s = xy with (cx > q.size());` and `bins s = CrossQueueType'(q);` in `run_coverage_cross_forms.py`. Under this rule each is an error of 19.5 at the variable. They test the bin form, not the read, so a test-only commit with its own approval (CLAUDE.md) made each read a constant of the class that embeds the covergroup, which this rule allows and kirimasim does not evaluate yet; each keeps its message and column, before and after this check.
 
 **Option.** None.
 

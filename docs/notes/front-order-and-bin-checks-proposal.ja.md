@@ -77,7 +77,7 @@
 
 **slang が受け付けて、これが拒否するもの。** slang はビンの数と遷移の繰り返し回数しか調べず、そこでも `const` 変数なら何でも受け付ける。値、範囲、遷移、`with`、`intersect` は調べない。例は、パッケージの `const` を読む `bins b = {p::OUTER};` と、モジュールの変数 `lim` を読む `bins b = {[0:lim]};` である。Verilator 5.054 も `ch19/test_illegal_cg_outer_constant` を 19.5 を挙げて拒否する。
 
-**既存の期待値。** `tests/cli` の 3 つの場合が、カバーグループ式でモジュールの変数を読み、未対応の診断を期待している：`run_coverage_bin_forms.py` の `bins s = arr;`、`run_coverage_cross_forms.py` の `bins s = xy with (cx > q.size());` と `bins s = CrossQueueType'(q);`。この規則のもとでは、どれも変数の位置での 19.5 のエラーである。それらを変えることは既存の期待値の変更であり、別の承認を要する（CLAUDE.md）。そのため、この節の実装はその判断を待つ。
+**既存の期待値。** `tests/cli` の 3 つの場合が、カバーグループ式でモジュールの変数を読み、未対応の診断を期待している：`run_coverage_bin_forms.py` の `bins s = arr;`、`run_coverage_cross_forms.py` の `bins s = xy with (cx > q.size());` と `bins s = CrossQueueType'(q);`。この規則のもとでは、どれも変数の位置での 19.5 のエラーである。これらが調べるのは読み出しではなくビンの形なので、別の承認を得たテストだけのコミット（CLAUDE.md）で、それぞれがカバーグループを埋め込むクラスの定数を読むようにした。この規則はそれを許し、kirimasim はまだそれを評価しない。どの場合も、この検査の前でも後でも同じメッセージと桁を保つ。
 
 **オプション。** 無し。
 

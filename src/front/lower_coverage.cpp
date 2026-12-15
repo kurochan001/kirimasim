@@ -306,7 +306,11 @@ void Lowerer::checkCoverageDeclaration(const ast::CovergroupType& group) {
     // A covergroup with arguments, or of a class, lays out its bins at each
     // construction (19.3); its declaration still has the rules that no
     // construction decides.
-    if (!coverageChecked_.insert(&group).second) return;
+    // A declaration that breaks a rule is reported once and never laid out.
+    if (const auto [checked, first] = coverageChecked_.try_emplace(&group, false); !first) {
+        if (!checked->second) throw Unsupported{};
+        return;
+    }
     const auto constant = [&](const ast::Expression& e) {
         if (e.unwrapImplicitConversions().kind == ast::ExpressionKind::UnboundedLiteral)
             return true;
@@ -334,16 +338,69 @@ void Lowerer::checkCoverageDeclaration(const ast::CovergroupType& group) {
         }
         if (count && constant(*count)) (void)coverageMatches(group, count);
     };
-    // A covergroup expression reads constants and the arguments that are
-    // not ref, whose values the construction takes (19.3); an iff reads any
-    // expression.
-    auto refReader = ast::makeVisitor([&](auto& v, const ast::NamedValueExpression& n) {
+    // A covergroup expression uses as variables only constant expressions
+    // (11.2.1), the constants of the class that embeds the covergroup (8.19)
+    // and the arguments of the covergroup that are not ref, whose values the
+    // construction takes (19.3, 19.5); an iff reads any expression.
+    const auto* enclosing = group.getParentScope()->asSymbol().as_if<ast::ClassType>();
+    const auto mayUse = [&](const ast::Symbol& symbol) {
+        switch (symbol.kind) {
+            case ast::SymbolKind::Parameter:
+            case ast::SymbolKind::EnumValue:
+            case ast::SymbolKind::Specparam:
+            case ast::SymbolKind::Iterator:  // item, or a point of a cross (19.5.1.1, 19.6.1.2)
+                return true;
+            case ast::SymbolKind::FormalArgument: {
+                // Not the arguments of sample, which only points and guards
+                // read (19.8.1).
+                const auto arguments = group.getArguments();
+                return std::find(arguments.begin(), arguments.end(), &symbol) != arguments.end();
+            }
+            case ast::SymbolKind::ClassProperty: {
+                if (!symbol.as<ast::ClassPropertySymbol>().flags.has(ast::VariableFlags::Const))
+                    return false;
+                // A member of the enclosing class, declared there or inherited.
+                for (const ast::Type* c = enclosing; c != nullptr;) {
+                    const ast::Type& canonical = c->getCanonicalType();
+                    if (!canonical.isClass()) break;
+                    const auto& declared = canonical.as<ast::ClassType>();
+                    if (symbol.getParentScope() == &declared) return true;
+                    c = declared.getBaseClass();
+                }
+                return false;
+            }
+            default: return false;
+        }
+    };
+    const auto read = [&](const ast::ValueExpressionBase& n) {
         if (const auto* formal = n.symbol.as_if<ast::FormalArgumentSymbol>();
             formal && formal->direction == ast::ArgumentDirection::Ref)
             declarationError(n.sourceRange.start(),
                              "a covergroup expression that reads a ref argument (19.3)");
-        v.visitDefault(n);
-    });
+        if (!mayUse(n.symbol))
+            declarationError(n.sourceRange.start(),
+                             "a covergroup expression that reads '" + std::string(n.symbol.name) +
+                                 "', which is not a constant expression, a constant of the "
+                                 "enclosing class or an argument of the covergroup (19.5)");
+    };
+    auto refReader = ast::makeVisitor(
+        [&](auto& v, const ast::NamedValueExpression& n) {
+            read(n);
+            v.visitDefault(n);
+        },
+        [&](auto& v, const ast::HierarchicalValueExpression& n) {
+            read(n);
+            v.visitDefault(n);
+        },
+        [&](auto& v, const ast::CallExpression& call) {
+            // A constant system function call may take variables whose values
+            // it does not read, as $bits does (11.2.1).
+            if (call.isSystemCall()) {
+                ast::EvalContext context(group, ast::EvalFlags::SpecparamsAllowed);
+                if (call.eval(context)) return;
+            }
+            v.visitDefault(call);
+        });
     const auto expressions = [&](const ast::CoverageBinSymbol& bin) {
         for (const auto* e :
              {bin.getNumberOfBinsExpr(), bin.getSetCoverageExpr(), bin.getWithExpr()})
@@ -369,6 +426,7 @@ void Lowerer::checkCoverageDeclaration(const ast::CovergroupType& group) {
                 }
         }
     }
+    coverageChecked_.at(&group) = true;
 }
 
 const Lowerer::CoverageLayout& Lowerer::coverageShape(const ast::CovergroupType& group) {

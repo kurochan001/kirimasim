@@ -979,8 +979,9 @@ public:
     void bindCoverageArguments(ast::EvalContext& context) const;
     std::map<std::pair<const ast::CovergroupType*, std::string>, CoverageLayout> coverageLayouts_;
     std::map<const ast::CovergroupType*, CoverageLayout> coverageShapes_;
-    /// The covergroups whose declarations checkCoverageDeclaration has checked.
-    std::set<const ast::CovergroupType*> coverageChecked_;
+    /// The covergroups whose declarations checkCoverageDeclaration has
+    /// checked, and whether each kept the rules.
+    std::map<const ast::CovergroupType*, bool> coverageChecked_;
     std::map<const ast::CovergroupType*, std::uint32_t> coverageOrdinals_;
     /// The first layout of a merged covergroup type with arguments.
     std::map<const ast::CovergroupType*, const CoverageLayout*> coverageMerged_;

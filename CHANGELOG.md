@@ -122,6 +122,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A value parameter or local value parameter of a class can be selected through a handle, `h.P`, including an element of an unpacked array parameter and a parameter of an interface class through an interface class handle (8.5). (#243)
 - Elaboration-time `$fatal`, `$error`, `$warning` and `$info` give the line of SYSTEM_TASKS.md 10.1, `<file>:<line>: <severity>: <message> [<scope>]`, naming the scope of the call, a generate block included; `$warning` and `$info` there no longer stop the design as not supported (20.10.1). (#170)
 - A package referenced before it is compiled is an error at the reference: an import, an export or a `p::name` that comes before the package in the order of compilation, which is the files of the command line in order and then the place in each file (26.3, 3.12). slang accepts packages in any order on purpose, so front checks the order itself ([proposal](docs/notes/front-order-and-bin-checks-proposal.md)).
+- A covergroup expression that reads a name other than a constant expression, a constant of the enclosing class or an argument of the covergroup that is not `ref`, such as a package `const` or a module variable, is an error (19.5). This covers a bin's value, range, transition, size or `with` clause and a cross bin's `intersect` or `with`. slang checked only bin counts, and accepted any `const` variable there.
 
 ## [0.6.1] - 2026-12-07
 
