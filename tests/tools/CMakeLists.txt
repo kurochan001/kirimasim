@@ -1379,6 +1379,10 @@ add_test(NAME tools/gen_foreach_no_loop_variable_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_foreach_no_loop_variable_matrix.py --check)
 set_tests_properties(tools/gen_foreach_no_loop_variable_matrix PROPERTIES LABELS Tools)
 
+add_test(NAME tools/gen_array_method_index_argument_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_array_method_index_argument_matrix.py --check)
+set_tests_properties(tools/gen_array_method_index_argument_matrix PROPERTIES LABELS Tools)
+
 add_test(NAME tools/sva_oracle
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/check_sva_oracle.py)
 set_tests_properties(tools/sva_oracle PROPERTIES LABELS Tools)
