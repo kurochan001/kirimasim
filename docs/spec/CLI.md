@@ -89,7 +89,11 @@ it does `constraint-solve-cycle` (18.5.9): `unsized-concat` (11.4.12: an unsized
 of `$setup`, `$hold`, `$removal`, `$recovery`, `$skew`, `$timeskew`, `$fullskew`, `$width` and
 `$period`, and the threshold of `$width`, are non-negative constant expressions; added 2026-12-16,
 approved; #200). `-Wno-error=negative-timing-limit` makes it a warning again, and the limit is then
-used as 0 (UNSPECIFIED_BEHAVIOR.md O11). It turns on `unused-result`, which slang leaves off, because 13.4.1 asks for a warning when a
+used as 0 (UNSPECIFIED_BEHAVIOR.md O11). Likewise `invalid-clocking-delay` (14.3: a clocking skew is a
+time literal or a constant expression that evaluates to a non-negative integer; 14.11: so is a cycle
+delay), and `isunbounded-param-arg`, which slang leaves off and kirimasim turns on (20.6.3: the
+argument of `$isunbounded` is a parameter name); added 2026-12-16, approved; #82, #195.
+`-Wno-error=<name>` makes each a warning again. It turns on `unused-result`, which slang leaves off, because 13.4.1 asks for a warning when a
 nonvoid function is called as a statement without a cast to `void`; this covers built-in methods
 such as `pop_front` and `randomize`, and system functions. `-Wno-error=unsized-concat` and
 `-Wno-unused-result` undo these (added 2026-12-15, approved). It drops slang's error for an `always`
