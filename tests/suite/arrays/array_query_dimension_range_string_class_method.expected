@@ -1,0 +1,5 @@
+dimension 0: x x x x x x
+dimension -1: x x x x x x
+dimension 2: x x x x x x
+dimensions: 1
+types: integer integer

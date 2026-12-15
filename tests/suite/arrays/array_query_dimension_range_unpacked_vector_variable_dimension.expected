@@ -1,0 +1,5 @@
+dimension 0: x x x x x x
+dimension -1: x x x x x x
+dimension 3: x x x x x x
+dimension 1: 0 1 0 1 -1 2
+dimension 2: 3 0 0 3 1 4

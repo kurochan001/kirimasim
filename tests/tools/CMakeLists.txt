@@ -1387,6 +1387,10 @@ add_test(NAME tools/gen_assoc_traversal_argument_width_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_assoc_traversal_argument_width_matrix.py --check)
 set_tests_properties(tools/gen_assoc_traversal_argument_width_matrix PROPERTIES LABELS Tools)
 
+add_test(NAME tools/gen_array_query_dimension_range_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_array_query_dimension_range_matrix.py --check)
+set_tests_properties(tools/gen_array_query_dimension_range_matrix PROPERTIES LABELS Tools)
+
 add_test(NAME tools/sva_oracle
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/check_sva_oracle.py)
 set_tests_properties(tools/sva_oracle PROPERTIES LABELS Tools)
