@@ -1,0 +1,7 @@
+# Names of commit authors, as git log, shortlog and blame show them.
+#
+# Ten commits of 2026-12-15 (184628234 to 9aef63f3d) carry an author name
+# into which the text of the other identity settings slipped; their email
+# address is right. This line shows them under the right name, without
+# rewriting the history of main.
+kurochan001 <65645303+kurochan001@users.noreply.github.com> kurochan001 GIT_AUTHOR_EMAIL=65645303+kurochan001@users.noreply.github.com GIT_COMMITTER_NAME=kurochan001 GIT_COMMITTER_EMAIL=65645303+kurochan001@users.noreply.github.com <65645303+kurochan001@users.noreply.github.com>
