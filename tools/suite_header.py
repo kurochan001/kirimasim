@@ -33,6 +33,8 @@ ITEMS = {
     "interaction_model", "interaction_values", "combination_gap", "formal_case",
     # The use model of 3.12.1 a test needs (added 2026-11-14).
     "compilation_unit",
+    # Negative limits of $setuphold and $recrem, 31.9 (added 2026-12-16).
+    "negative_timing",
 }
 REQUIRED = ("name", "description", "tags", "type", "lrm", "oracle", "fourstate",
             "nondeterministic")
@@ -79,6 +81,8 @@ def read_header(path: Path) -> tuple[dict[str, str], list[str]]:
             problems.append(f":expected_stderr_regex: is not a regular expression ({e})")
     if "compilation_unit" in meta and meta["compilation_unit"] != "single":
         problems.append(f":compilation_unit: is {meta['compilation_unit']!r}, not single")
+    if "negative_timing" in meta and meta["negative_timing"] != "enabled":
+        problems.append(f":negative_timing: is {meta['negative_timing']!r}, not enabled")
     if "spec" in meta.get("oracle", "").split() and "spec_check" not in meta:
         problems.append("the header has :oracle: spec but no :spec_check:")
     return meta, problems

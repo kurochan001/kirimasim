@@ -1051,6 +1051,9 @@ set_tests_properties(tools/suite_inputs PROPERTIES LABELS Tools)
 add_test(NAME tools/suite_compilation_unit
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/check_suite_compilation_unit.py)
 set_tests_properties(tools/suite_compilation_unit PROPERTIES LABELS Tools)
+add_test(NAME tools/suite_negative_timing
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/check_suite_negative_timing.py)
+set_tests_properties(tools/suite_negative_timing PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_unit_across_files_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_unit_across_files_matrix.py --check)
 set_tests_properties(tools/gen_unit_across_files_matrix PROPERTIES LABELS Tools)

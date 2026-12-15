@@ -47,7 +47,9 @@ comment) decides what is expected:
   gives its directories, relative to the test, as +incdir+<dir> after those
   of :files:, and :defines: gives -D<item>, to both, before the test's file.
   :compilation_unit: single gives --single-unit to both, before the test's
-  file (use model a) of 3.12.1, CLI.md 2.1).
+  file (use model a) of 3.12.1, CLI.md 2.1). :negative_timing: enabled
+  gives --negative-timing-checks=on (31.9, CLI.md 2.2) to the run only,
+  before the test's file, and to the SIR dump of --sir-roundtrip.
 * --diagnostic-profile=slang-main selects the exact upstream diagnostic for
   the registered $random seed rejection without editing its source or
   header. Other tests and the default pinned profile use their headers.
@@ -175,6 +177,13 @@ def other_files(test: Path, meta: dict[str, str]) -> list[str]:
     # 2.1); without the item, kirimasim's default.
     unit = ["--single-unit"] if meta.get("compilation_unit") == "single" else []
     return incdirs + defines + unit + sources
+
+
+def running_options(meta: dict[str, str]) -> list[str]:
+    """The options of the run that the header gives: --negative-timing-checks=on
+    for :negative_timing: enabled, the negative limits of 31.9 (CLI.md 2.2);
+    without the item, kirimasim's default, which uses them as 0."""
+    return ["--negative-timing-checks=on"] if meta.get("negative_timing") == "enabled" else []
 
 
 def fixture_library(args, kind, value, work, cache, timeout):
@@ -367,7 +376,8 @@ def judge(args, meta: dict[str, str], listed: bool, covered: bool, timeout: int 
             return unsupported(args, listed, covered, "DPI call support is disabled in this build")
         library = fixture_library(args, "dpi_c", meta["dpi_c"], work, libraries, timeout)
         runtime = ["-sv_lib", str(library.with_suffix("")), *runtime]
-    command = [exe, *vpi_flags, *tops, *files, test, *runtime]
+    running = running_options(meta)
+    command = [exe, *vpi_flags, *tops, *files, *running, test, *runtime]
     reference = [*command, "--tier=vm", "--enable-pass=islands"] if args.execution_cache else command
 
     if args.sir_roundtrip and ("should_fail_because" in meta or "simulation" not in
@@ -394,7 +404,8 @@ def judge(args, meta: dict[str, str], listed: bool, covered: bool, timeout: int 
     if args.sir_roundtrip:
         instrumentation = [arg for arg in runtime
                            if arg.startswith(("--cond-x=", "--init-values=", "--vpi="))]
-        dumped = bounded_run.run([exe, "--dump-sir=1", *vpi_flags, *instrumentation, *tops, *files, test],
+        dumped = bounded_run.run([exe, "--dump-sir=1", *vpi_flags, *instrumentation, *running, *tops, *files,
+                                  test],
                                  cwd=work, timeout=timeout, text=False)
         if dumped.returncode:
             diagnostic = dumped.stderr.decode(errors="replace")
