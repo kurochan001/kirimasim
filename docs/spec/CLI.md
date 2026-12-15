@@ -88,7 +88,9 @@ it does `constraint-solve-cycle` (18.5.9): `unsized-concat` (11.4.12: an unsized
 7.1). It turns on `unused-result`, which slang leaves off, because 13.4.1 asks for a warning when a
 nonvoid function is called as a statement without a cast to `void`; this covers built-in methods
 such as `pop_front` and `randomize`, and system functions. `-Wno-error=unsized-concat` and
-`-Wno-unused-result` undo these (added 2026-12-15, approved).
+`-Wno-unused-result` undo these (added 2026-12-15, approved). It drops slang's error for an `always`
+procedure with no timing control, which has no option name: 9.2.2.1 describes such a procedure
+without forbidding it, and UNSPECIFIED_BEHAVIOR.md A2 runs it (added 2026-12-15, approved; #130).
 
 The existing compatibility delegation is implemented through the pinned slang
 profiles. Omitted/`default` preserves strict defaults; `vcs` and `all` select

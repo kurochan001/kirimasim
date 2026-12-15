@@ -80,6 +80,8 @@ kirimasim の既定では、標準が認めるコードを拒む slang のエラ
 slang が既定で切っている `unused-result` を有効にする。13.4.1 が、void でない関数を `void` へのキャスト無しに文として呼ぶと
 警告を求めるため。`pop_front` や `randomize` などの組み込みメソッドとシステム関数も対象になる。
 `-Wno-error=unsized-concat` と `-Wno-unused-result` で、それぞれ元に戻せる（2026-12-15 に追加、承認済み）。
+タイミング制御の無い `always` 手続きに対する slang のエラー（オプション名が無い）は出さない。9.2.2.1 はそうした手続きを
+記述するが禁じておらず、UNSPECIFIED_BEHAVIOR.md の A2 はそれを実行する（2026-12-15 に追加、承認済み。#130）。
 
 既存の互換モードの転送を、固定版slangのプロファイルで実装します。省略/`default`は厳格な既定、
 `vcs`・`all`はその版のcompilation/analysisフラグと診断の基準値を選びます。
