@@ -1447,3 +1447,7 @@ set_tests_properties(tools/gen_switch_nettype_alias_matrix PROPERTIES LABELS Too
 add_test(NAME tools/gen_covergroup_cross_override_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_covergroup_cross_override_matrix.py --check)
 set_tests_properties(tools/gen_covergroup_cross_override_matrix PROPERTIES LABELS Tools)
+
+add_test(NAME tools/gen_timing_path_duplicate_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_timing_path_duplicate_matrix.py --check)
+set_tests_properties(tools/gen_timing_path_duplicate_matrix PROPERTIES LABELS Tools)

@@ -1,0 +1,1 @@
+timing_path_duplicate_identical_simple_paths.sv:25:6: warning: duplicate timing path [-Wdup-timing-path]
