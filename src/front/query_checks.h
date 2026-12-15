@@ -20,7 +20,8 @@ struct QueryCheckResult {
     std::string diagnostics;
 };
 
-/// Check bound query expressions and foreign linkage before accepting the design.
+/// Check the order of package references (checkPackageReferences), bound query
+/// expressions and foreign linkage before accepting the design.
 QueryCheckResult checkElaboratedDeclarations(slang::ast::Compilation& compilation);
 
 }  // namespace kirimasim::front

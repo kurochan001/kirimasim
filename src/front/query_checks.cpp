@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 #include "query_checks.h"
+#include "compilation_order.h"
 #include "first_diagnostic.h"
 
 #include <concepts>
@@ -277,7 +278,9 @@ private:
 QueryCheckResult checkElaboratedDeclarations(ast::Compilation& compilation) {
     QueryVisitor visitor;
     compilation.getRoot().visit(visitor);
-    QueryCheckResult result;
+    // Every entry that accepts a design, `kirimasim parse` as well as a run,
+    // checks the order of package references here.
+    QueryCheckResult result = checkPackageReferences(compilation);
     const auto& sourceManager = *compilation.getSourceManager();
     const auto report = [&](slang::SourceLocation at, std::string_view message) {
         ++result.numErrors;

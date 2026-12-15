@@ -5137,6 +5137,14 @@ MUTANTS = [
      "src/front/lower_interface.cpp",
      "const auto [event, index] = clockingOutputSlots_.at(slot);",
      "const auto [event, index] = clockingOutputSlots_.begin()->second;"),
+    # A package is compiled before the references to it (26.3, 3.12;
+    # tools/gen_package_order_matrix.py).
+    ("Package order: a reference before its package is an error", "src/front/compilation_order.cpp",
+     "if (order.before(at, declared).value_or(false))",
+     "if (order.before(at, declared).value_or(false) && at == declared)"),
+    ("Package order: files keep the order of the command line", "src/front/compilation_order.cpp",
+     "files_.try_emplace(buffer.getId(), sourceManager_.getSortKey(buffer));",
+     "files_.try_emplace(buffer.getId(), ~sourceManager_.getSortKey(buffer));"),
 ]
 
 
