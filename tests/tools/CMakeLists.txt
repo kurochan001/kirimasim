@@ -1479,3 +1479,7 @@ set_tests_properties(tools/gen_assertion_formal_type_matrix PROPERTIES LABELS To
 add_test(NAME tools/gen_assertion_event_formal_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_assertion_event_formal_matrix.py --check)
 set_tests_properties(tools/gen_assertion_event_formal_matrix PROPERTIES LABELS Tools)
+
+add_test(NAME tools/gen_skew_real_constant_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_skew_real_constant_matrix.py --check)
+set_tests_properties(tools/gen_skew_real_constant_matrix PROPERTIES LABELS Tools)
