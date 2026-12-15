@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 The kirimasim Authors
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+"""Generate procedural continuous assignments to clockvar targets (14.16.2, #195).
+
+14.16.2 makes it illegal to write a variable that an output clockvar is
+associated with by a continuous assignment, a procedural continuous
+assignment or a primitive; assign and force are the two forms of procedural
+continuous assignment (10.6). slang reported the continuous assignment and
+the primitive but accepted assign and force. The slang fork patch "Check
+procedural continuous assignments to clockvar targets" reports them as
+errors under the option of the continuous case.
+
+Axes of the illegal cases: the place of the variable (a variable of the
+module; a variable of an interface instance whose clocking block drives it;
+a vector of which an output clockvar drives a slice; a variable of an inout
+clockvar) x assign or force x the container (an initial or always
+procedure, a task, a function, a fork branch, an initial procedure in a
+generate block). The spelling of the target (the name, a hierarchical name
+from top, or a part of a concatenation) turns with the cells. Legal
+neighbours, accepted with and without the patch: blocking and nonblocking
+assignments and synchronous drives to the same places, assign and force to
+a variable that no clockvar drives and to one that only an input clockvar
+samples, and force of a net that an output clockvar drives (the clause
+covers variables only).
+"""
+
+import argparse
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "tests" / "suite" / "cb"
+VERSION = 1
+PREFIX = "clockvar_target_proc_assign"
+GENERATOR = f"gen_{PREFIX}_matrix.py"
+MESSAGE = ("cannot write to '{}' with a procedural continuous assignment since it's "
+           "associated with an output clocking signal")
+CONTAINERS = ("initial", "always", "task", "function", "fork", "generate")
+FORMS = ("assign", "force")
+SPELLINGS = {"name": "by the name visible in top", "hier": "by a hierarchical name from top",
+             "concat": "inside a concatenation"}
+# place: description, the target by name, the same from top, the value to
+# write, the name in the message, and the clocking drive of the place.
+PLACES = {
+    "module": ("a variable of the module that an output clockvar drives",
+               "y", "top.y", "1'b1", "y", "cb.y <= 1'b1;"),
+    "interface": ("a variable of an interface instance whose output clockvar drives it",
+                  "b.v", "top.b.v", "1'b1", "v", "b.cb.v <= 1'b1;"),
+    "slice": ("a vector of which an output clockvar drives a slice",
+              "vec", "top.vec", "8'h5a", "vec", "cb.lo <= 4'h5;"),
+    "inout": ("a variable of an inout clockvar", "z", "top.z", "1'b1", "z", "cb.z <= 1'b1;"),
+}
+WIDTHS = {"1'b1": 1, "8'h5a": 8}
+
+
+def target(place, spelling):
+    """The target, the text that the error points at, and the value."""
+    _, name, hier, value, _, _ = PLACES[place]
+    if spelling == "name":
+        return name, name, value
+    if spelling == "hier":
+        return hier, hier, value
+    width = WIDTHS[value] + 1
+    return "{w, " + name + "}", name + "}", f"{width}'d1"
+
+
+def design(container, statement):
+    """A design whose container runs the statement."""
+    lines = ["interface bus(input logic clk);", "  logic v;", "  clocking cb @(posedge clk);",
+             "    output v;", "  endclocking", "endinterface", "module top;",
+             "  logic clk = 0;", "  logic y, z, w, iy;", "  logic [7:0] vec;", "  wire n;",
+             "  bus b(clk);", "  clocking cb @(posedge clk);", "    output y, n;",
+             "    output lo = vec[3:0];", "    inout z;", "    input iy;", "  endclocking"]
+    if container == "initial":
+        lines += ["  initial begin", f"    {statement}", "  end"]
+    elif container == "always":
+        lines += ["  always @(posedge clk) begin", f"    {statement}", "  end"]
+    elif container == "task":
+        lines += ["  task run();", f"    {statement}", "  endtask", "  initial run();"]
+    elif container == "function":
+        lines += ["  function void run();", f"    {statement}", "  endfunction",
+                  "  initial run();"]
+    elif container == "fork":
+        lines += ["  initial fork", f"    {statement}", "  join"]
+    else:
+        lines += ["  for (genvar g = 0; g < 1; g++) begin : gb", "    initial begin",
+                  f"      {statement}", "    end", "  end"]
+    return lines + ["endmodule"]
+
+
+def header(name, description, lrm, extra):
+    return ["/*", f":name: {name}", f":description: {description} (#195)",
+            ":tags: clocking", ":type: elaboration", f":lrm: 1800-2023 {lrm}",
+            ":oracle: spec", ":spec_check: ai", ":fourstate: no", ":nondeterministic: no",
+            ":issue: 195", f":generator: {GENERATOR}@{VERSION}", ":top_module: top"] + extra + [
+            "*/", f"// Generated by tools/{GENERATOR}; edit the generator."]
+
+
+def where(container):
+    return {"initial": "an initial procedure", "always": "an always procedure",
+            "task": "a task", "function": "a function", "fork": "a fork branch",
+            "generate": "an initial procedure of a generate block"}[container]
+
+
+def illegal(place, form, container, spelling):
+    description, _, _, _, symbol, _ = PLACES[place]
+    lhs, needle, value = target(place, spelling)
+    statement = f"{form} {lhs} = {value};"
+    name = f"{PREFIX}_{place}_{form}_{container}"
+    text = f"{form} of {description}, {SPELLINGS[spelling]}, in {where(container)}"
+    probe = header(name, text, "14.16.2 10.6", [":should_fail_because: x", ":expected_error: x"])
+    lines = probe + design(container, statement)
+    number = next(i for i, line in enumerate(lines, 1) if line.strip() == statement)
+    column = lines[number - 1].index(needle) + 1
+    reason = (f"{form} is a procedural continuous assignment (10.6), and 14.16.2 forbids one "
+              f"that writes a variable an output clockvar is associated with")
+    extra = [f":should_fail_because: {reason}",
+             f":expected_error: {number}:{column}: error: {MESSAGE.format(symbol)}"]
+    lines = header(name, text[0].upper() + text[1:], "14.16.2 10.6", extra)
+    return {name + ".sv": "\n".join(lines + design(container, statement)) + "\n"}
+
+
+# form: description and how it writes a place (None: the place is not used).
+LEGAL = {
+    "blocking": "a blocking assignment to {}",
+    "nonblocking": "a nonblocking assignment to {}",
+    "drive": "a synchronous drive of the clockvar of {}",
+    "other": "{} of a variable that no clockvar is associated with",
+    "input": "{} of a variable that only an input clockvar samples",
+    "net": "force of a net that an output clockvar drives",
+}
+
+
+def legal(form, container, index):
+    place = tuple(PLACES)[index % len(PLACES)]
+    description, name, _, value, _, drive = PLACES[place]
+    kind = FORMS[index % 2]
+    if form == "blocking":
+        statement = f"{name} = {value};"
+    elif form == "nonblocking":
+        statement = f"{name} <= {value};"
+    elif form == "drive":
+        statement = drive
+    elif form == "other":
+        statement = f"{kind} w = 1'b1;"
+    elif form == "input":
+        statement = f"{kind} iy = 1'b1;"
+    else:
+        statement = "force n = 1'b1;"
+    what = LEGAL[form].format(description if form in ("blocking", "nonblocking", "drive")
+                              else kind)
+    name = f"{PREFIX}_legal_{form}_{container}"
+    text = f"{what}, in {where(container)}"
+    lines = header(name, text[0].upper() + text[1:], "14.16.2 14.16 10.6", [])
+    return {name + ".sv": "\n".join(lines + design(container, statement)) + "\n"}
+
+
+def files():
+    out = {}
+    for p, place in enumerate(PLACES):
+        for f, form in enumerate(FORMS):
+            for c, container in enumerate(CONTAINERS):
+                spelling = tuple(SPELLINGS)[(p + f + c) % len(SPELLINGS)]
+                out.update(illegal(place, form, container, spelling))
+    for f, form in enumerate(LEGAL):
+        for c, container in enumerate(CONTAINERS):
+            out.update(legal(form, container, f + c))
+    return out
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    bad = False
+    for name, text in files().items():
+        path = OUT / name
+        if args.check:
+            if not path.exists() or path.read_text(encoding="utf-8") != text:
+                print(f"{name}: run tools/{GENERATOR}", file=sys.stderr)
+                bad = True
+        else:
+            path.write_text(text, encoding="utf-8")
+    return int(bad)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
