@@ -29,6 +29,7 @@ enum class PropertyWord : std::uint8_t {
     Assign,
     Call,
     Scope,
+    Ends,
     Weak,
     Strong,
     Not,
@@ -78,6 +79,7 @@ struct PropertyProgram {
     bool sequence = false;  ///< The root is a sequence: `cover sequence`.
 };
 
+/// The words of sequences, B to Ends.
 bool isSequenceWord(PropertyWord);
 
 /// Parses the program operand of `$assert.property` over `predicates` guards

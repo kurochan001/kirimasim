@@ -4,8 +4,9 @@
 """The forms of local variables, match items and sequence methods outside
 P5.4 slice 2 are diagnosed at their place (ASSERTION_COVERAGE_SPEC,
 "Sequences and properties"), and the verifier rejects saved SIR whose
-property names a local out of range or gives a local a value of another
-type (SIR_SPEC, "A module-scope concurrent property")."""
+property names a local out of range, gives a local a value of another
+type or reads the matches of a local that is no detector's end point
+(SIR_SPEC, "A module-scope concurrent property")."""
 
 from pathlib import Path
 import subprocess
@@ -73,7 +74,8 @@ def check(exe, work):
     for old, new, diagnostic in [("(assign 1 0)", "(assign 1 1)", "local out of range"),
                                  ("(assign 1 0)", "(call 1)", "invalid concurrent property call"),
                                  ("(b 2)", "(assign 2 0)", "has the type of its local"),
-                                 ("(b 2)", "(delay 0 0 (b 2) (assign 2 0))", "has two roles")]:
+                                 ("(b 2)", "(delay 0 0 (b 2) (assign 2 0))", "has two roles"),
+                                 ("(b 2)", "(ends 0)", "reads the matches of no detector")]:
         bad = work / "bad.sir"
         bad.write_text(sir.replace(old, new, 1))
         result = run("--load-sir=" + str(bad), code=2)

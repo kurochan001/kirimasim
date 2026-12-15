@@ -534,6 +534,30 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
         unsupported(where(e), "a local variable declaration assignment in this property form");
     };
 
+    // A sequence method read as a whole Boolean of a sequence, of an instance
+    // with a local variable as an entire actual argument: the locals that
+    // flow out of the instance flow out of the method (16.10), so it reads
+    // the matches of its detector instead of their end point.
+    const auto flowingMethod = [&](const ast::Expression& e) -> std::optional<std::string> {
+        const auto* call = e.as_if<ast::CallExpression>();
+        if (!call || !call->isSystemCall() || call->arguments().empty()) return std::nullopt;
+        const auto name = call->getSubroutineName();
+        if (name != "triggered" && name != "matched") return std::nullopt;
+        const auto* inst = call->arguments()[0]->as_if<ast::AssertionInstanceExpression>();
+        if (!inst) return std::nullopt;
+        bool local = false;
+        for (const auto& [formal, argument] : inst->arguments) {
+            const auto* actual = std::get_if<const ast::Expression*>(&argument);
+            const auto* named =
+                actual && *actual ? (*actual)->as_if<ast::NamedValueExpression>() : nullptr;
+            local = local || (named && named->symbol.kind == ast::SymbolKind::LocalAssertionVar);
+        }
+        if (!local) return std::nullopt;
+        detectMethods(e);
+        const auto at = std::ranges::find(locals, sequenceMethods_.at(call));
+        return "(ends " + std::to_string(at - locals.begin()) + ")";
+    };
+
     // A named instance (F.4.1). With local variables, a sequence instance
     // scopes them and begins with its items; a property instance declares
     // them once per attempt and pushes its items down (F.4.3).
@@ -568,14 +592,17 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
             case K::Simple: {
                 const auto& simple = e.as<ast::SimpleAssertionExpr>();
                 const auto* inst = simple.expr.as_if<ast::AssertionInstanceExpression>();
+                const auto boolean = [&] {
+                    if (auto ends = flowingMethod(simple.expr)) return *std::move(ends);
+                    return "(b " + predicate(simple.expr) + ")";
+                };
                 if (!simple.repetition) {
                     if (inst) return instanceText(self, *inst, property);
-                    return "(b " + predicate(simple.expr) + ")";
+                    return boolean();
                 }
                 const auto& rep = *simple.repetition;
                 if (rep.kind == ast::SequenceRepetition::Consecutive) {
-                    const auto operand = inst ? instanceText(self, *inst, false)
-                                              : "(b " + predicate(simple.expr) + ")";
+                    const auto operand = inst ? instanceText(self, *inst, false) : boolean();
                     return "(rep " + range(rep.range) + " " + operand + ")";
                 }
                 if (inst) unsupported(where(e), "goto or nonconsecutive repetition of a sequence");

@@ -139,6 +139,24 @@ TEST(PropertyProgram, LocalWords) {
               "a sequence property must admit a nonempty match");
 }
 
+// `(ends L)` reads the matches of the detector whose end point is L (16.10):
+// a sequence of one event, also at the top of a cover sequence.
+TEST(PropertyProgram, EndsWord) {
+    const auto p =
+        parsePropertyProgram("(detect 0 1 (b 0) (delay 0 0 (ends 0) (call 1)))", 2, nullptr, 2);
+    ASSERT_TRUE(p.has_value());
+    EXPECT_TRUE(held(p).sequence);
+    std::size_t ends = 0;
+    for (const auto& n : held(p).nodes)
+        if (n.word == PropertyWord::Ends) {
+            ++ends;
+            EXPECT_EQ(n.lo, 0U);
+        }
+    EXPECT_EQ(ends, 1U);
+    EXPECT_TRUE(isSequenceWord(PropertyWord::Ends));
+    EXPECT_EQ(why("(weak (ends 2))", 1, 2), "property program local out of range");
+}
+
 struct Trace {
     std::vector<std::vector<bool>> ticks;
     std::size_t at = 0;
@@ -391,6 +409,39 @@ TEST(PropertyEngine, DetectorEndPoints) {
     EXPECT_EQ(out[2].outcome, PropertyEngine::Outcome::Fail);
 }
 
+// The detector of (a, x = v) ##[1:2] b, read by (ends T) ##0 (call): at the
+// event where the matches begun with v = 10 and v = 20 both end, the thread
+// forks, and each call sees its value of x (16.10).
+TEST(PropertyEngine, DetectorEndsGiveTheirLocals) {
+    const std::vector<PropertyNode> program{
+        {.op = PropertyOp::Bool, .pred = 0},
+        {.op = PropertyOp::Assign, .pred = 1, .lo = 0},
+        {.op = PropertyOp::Delay, .left = 0, .right = 1},
+        {.op = PropertyOp::Bool, .pred = 1},
+        {.op = PropertyOp::Delay, .left = 2, .right = 3, .lo = 1, .hi = 2},
+        {.op = PropertyOp::Ends, .lo = 1},
+        {.op = PropertyOp::Call, .pred = 6},
+        {.op = PropertyOp::Delay, .left = 5, .right = 6},
+        {.op = PropertyOp::Detect, .left = 4, .right = 7, .lo = 1, .hi = 2},
+    };
+    const std::uint32_t chunks[] = {1, 1, 1};
+    auto engine = PropertyEngine::compile(program, 7, true, PropertyEngine::kNodeLimit, chunks);
+    ASSERT_TRUE(engine.has_value());
+    Locals trace;
+    trace.ticks = {{true, false, 10}, {true, false, 20}, {false, true, 0}};
+    std::vector<PropertyEngine::Resolved> out;
+    std::vector<PropertyEngine::Call> calls;
+    for (trace.at = 0; trace.at < 3; ++trace.at)
+        ASSERT_TRUE(held(engine).step(trace.hooks(), true, out, &calls));
+    ASSERT_EQ(calls.size(), 2U);
+    for (std::size_t i = 0; i < 2; ++i) {
+        EXPECT_EQ(calls[i].attempt, 2U);
+        EXPECT_EQ(calls[i].item, 6U);
+        EXPECT_EQ(calls[i].valuation[0] & 1, 1U);
+        EXPECT_EQ(calls[i].valuation[1], 10 * (i + 1));
+    }
+}
+
 TEST(PropertyEngine, MalformedPrograms) {
     const std::vector<PropertyNode> forward{{.op = PropertyOp::Sequence, .left = 0}};
     EXPECT_FALSE(PropertyEngine::compile(forward, 1, false));
@@ -416,6 +467,17 @@ TEST(PropertyEngine, MalformedPrograms) {
         {.op = PropertyOp::Detect, .left = 0, .right = 2, .lo = 0, .hi = 2}};
     const std::uint32_t three[] = {1, 1, 1};
     EXPECT_FALSE(PropertyEngine::compile(called, 1, false, PropertyEngine::kNodeLimit, three));
+    // The matches of a local that is no end point, and of a detector read
+    // in its own sequence.
+    const std::vector<PropertyNode> unended{{.op = PropertyOp::Ends, .lo = 0},
+                                            {.op = PropertyOp::Sequence, .left = 0}};
+    EXPECT_FALSE(PropertyEngine::compile(unended, 1, false, PropertyEngine::kNodeLimit, three));
+    const std::vector<PropertyNode> itself{
+        {.op = PropertyOp::Ends, .lo = 0},
+        {.op = PropertyOp::Bool, .pred = 0},
+        {.op = PropertyOp::Sequence, .left = 1},
+        {.op = PropertyOp::Detect, .left = 0, .right = 2, .lo = 0, .hi = 1}};
+    EXPECT_FALSE(PropertyEngine::compile(itself, 1, false, PropertyEngine::kNodeLimit, three));
 }
 
 }  // namespace

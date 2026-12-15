@@ -273,6 +273,7 @@ PropertyEngine::Flow PropertyEngine::flowOf(std::uint32_t id) {
         case Kind::SItem:
             if (!n.flag) f = {bit(n.lo), 0, bit(n.lo)};
             break;
+        case Kind::SEnds: f.flow = n.lo; break;
         case Kind::SCat:
         case Kind::SFuse: {
             const Flow x = flowOf(n.a), y = flowOf(n.b);
@@ -335,7 +336,8 @@ std::uint32_t PropertyEngine::start(std::uint32_t code, std::uint32_t env) {
         case Kind::SEps: r = eps(env); break;
         case Kind::SBool:
         case Kind::STrue:
-        case Kind::SItem: {
+        case Kind::SItem:
+        case Kind::SEnds: {
             Node m = n;
             m.env = env;
             r = make(std::move(m));
@@ -834,6 +836,18 @@ std::optional<std::uint32_t> PropertyEngine::lowerSequence(std::span<const Prope
             m.lo = call ? 0 : n.lo;
             return make(std::move(m));
         }
+        case PropertyOp::Ends:
+            // A detector lowered before this node: one whose rest holds it.
+            for (std::uint32_t d = 0; d < detectors_.size(); ++d)
+                if (detectors_[d].triggered == n.lo || detectors_[d].matched == n.lo) {
+                    Node m;
+                    m.kind = Kind::SEnds;
+                    m.pred = d;
+                    m.flag = detectors_[d].matched == n.lo;
+                    m.lo = detectors_[d].outs;
+                    return make(std::move(m));
+                }
+            return {};
         case PropertyOp::Scope: {
             const auto l = child(n.left);
             if (!l) return {};
@@ -983,6 +997,7 @@ std::optional<PropertyEngine> PropertyEngine::compile(std::span<const PropertyNo
         }
     for (const auto& n : program) {
         if (n.op == PropertyOp::Assign && (n.lo >= locals || (status & bit(n.lo)) != 0)) return {};
+        if (n.op == PropertyOp::Ends && (n.lo >= locals || (status & bit(n.lo)) == 0)) return {};
         if (n.op == PropertyOp::Scope && (n.lo > n.hi || n.hi >= locals ||
                                           (status & ((bit(n.hi) - bit(n.lo)) | bit(n.hi))) != 0))
             return {};
@@ -1025,6 +1040,7 @@ std::optional<PropertyEngine> PropertyEngine::compile(std::span<const PropertyNo
         if (!detector) return {};
         e.detectors_.push_back({*detector, e.empty_, static_cast<std::uint32_t>(d.lo),
                                 static_cast<std::uint32_t>(d.hi)});
+        e.detectors_.back().outs = e.flowFrom(0, *detector) & ~status;
         root = d.right;
     }
     const auto lowered = matches ? e.lowerSequence(program, root) : e.lowerProperty(program, root);
@@ -1104,6 +1120,16 @@ std::uint32_t PropertyEngine::deriveNode(std::uint32_t id, bool top) {
     switch (n.kind) {
         case Kind::SBool: return top || value(n.pred, n.env) != n.flag ? eps(n.env) : empty_;
         case Kind::STrue: return eps(n.env);
+        case Kind::SEnds: {
+            // One thread per valuation of the matches of the detector, its
+            // locals replacing those of the thread (16.10).
+            if (top) return eps(n.env);
+            const auto& d = detectors_[n.pred];
+            std::vector<std::uint32_t> parts;
+            for (const auto& words : n.flag ? d.beforeEnds : d.nowEnds)
+                parts.push_back(eps(merge(n.env, ~n.lo, intern(words), n.lo)));
+            return orOf(parts, Kind::SOr);
+        }
         case Kind::SItem:
             // A call is made when its thread reaches it (16.11).
             if (top) return eps(n.env);
@@ -1359,6 +1385,14 @@ void PropertyEngine::begin(const Hooks& hooks) {
         const auto r = derive(orOf({d.residual, start(d.code, 0)}, Kind::SOr));
         d.before = d.now;
         d.now = nullable_[r];
+        d.beforeEnds = std::move(d.nowEnds);
+        d.nowEnds.clear();
+        if (d.outs != 0 && d.now) {
+            for (const auto e : nullEnvs(r))
+                d.nowEnds.push_back(envs_[narrow(e, d.outs)]);
+            std::ranges::sort(d.nowEnds);
+            d.nowEnds.erase(std::unique(d.nowEnds.begin(), d.nowEnds.end()), d.nowEnds.end());
+        }
         d.residual = finished(r) ? empty_ : r;
     }
 }

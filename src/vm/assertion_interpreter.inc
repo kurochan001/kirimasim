@@ -204,6 +204,7 @@ propertyProgram(const sir::PropertyProgram& program) {
             case W::Call: k.op = O::Call; break;
             case W::Scope: k.op = O::Scope; break;
             case W::Detect: k.op = O::Detect; break;
+            case W::Ends: k.op = O::Ends; break;
             default: return std::nullopt;
         }
         nodes.push_back(k);

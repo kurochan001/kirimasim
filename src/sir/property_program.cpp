@@ -36,6 +36,7 @@ constexpr std::array kShapes{
     Shape{"assign", W::Assign, "kl"},
     Shape{"call", W::Call, "k"},
     Shape{"scope", W::Scope, "lls"},
+    Shape{"ends", W::Ends, "l"},
     Shape{"weak", W::Weak, "s"},
     Shape{"strong", W::Strong, "s"},
     Shape{"not", W::Not, "p"},
@@ -222,7 +223,7 @@ private:
 
 }  // namespace
 
-bool isSequenceWord(PropertyWord word) { return word <= PropertyWord::Scope; }
+bool isSequenceWord(PropertyWord word) { return word <= PropertyWord::Ends; }
 
 std::optional<PropertyProgram> parsePropertyProgram(std::string_view text, std::uint32_t predicates,
                                                     std::string* error, std::uint32_t locals) {

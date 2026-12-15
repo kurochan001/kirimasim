@@ -49,6 +49,9 @@ enum class PropertyOp : std::uint8_t {
     Call,    ///< (1, call pred): a sequence of length one that calls
     Scope,   ///< locals lo to hi declared around the sequence left
     Detect,  ///< the detector of sequence left, its end points in locals lo and hi; then right
+    /// A sequence of length one: the matches of the detector whose end point
+    /// is local lo, each giving the locals that flow out of it (16.10).
+    Ends,
 };
 
 inline constexpr std::uint64_t kPropertyUnbounded = UINT64_MAX;
@@ -178,6 +181,7 @@ private:
         SMask,   ///< a with its contexts restricted to the locals lo
         SScope,  ///< code: the locals lo declared around a
         SExit,   ///< a begun in a scope of the locals lo, entered with env
+        SEnds,   ///< pred a detector; flag its matches before; lo the locals they give
     };
     struct Node {
         Kind kind = Kind::SEmpty;
@@ -200,6 +204,11 @@ private:
     struct Detector {
         std::uint32_t code = 0, residual = 0, triggered = 0, matched = 0;
         bool now = false, before = false;
+        /// The locals that flow out of the sequence's end (F.5.4), and the
+        /// distinct valuations of them that its matches ended with at this
+        /// event and at the previous one (16.10).
+        std::uint64_t outs = 0;
+        std::vector<std::vector<std::uint64_t>> nowEnds, beforeEnds;
     };
     using Effect = std::pair<std::uint32_t, std::uint32_t>;  ///< env, item
 

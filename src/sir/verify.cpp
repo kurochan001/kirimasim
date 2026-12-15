@@ -3991,8 +3991,17 @@ private:
                         } else {
                             if (program->sequence && !word(3, "cover"))
                                 bad("only a cover directive takes a sequence program");
+                            std::vector<std::uint64_t> ends;
+                            for (const auto& n : program->nodes)
+                                if (n.word == PropertyWord::Detect) {
+                                    ends.push_back(n.lo);
+                                    ends.push_back(n.hi);
+                                }
                             for (const auto& n : program->nodes) {
                                 std::uint8_t r = 0;
+                                if (n.word == PropertyWord::Ends &&
+                                    std::ranges::find(ends, n.lo) == ends.end())
+                                    bad("a concurrent property reads the matches of no detector");
                                 switch (n.word) {
                                     case PropertyWord::B:
                                     case PropertyWord::Goto:
