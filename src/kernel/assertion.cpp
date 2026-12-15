@@ -160,7 +160,8 @@ void Scheduler::evaluateProperty(std::uint32_t id) {
         engine.disableAll();
         runtimeError("kirima-assert-limit: concurrent property " + binding.name +
                      " has more than " + std::to_string(PropertyEngine::kNodeLimit) +
-                     " residual nodes");
+                     " residual nodes, or an attempt with more than that many matches at "
+                     "one clock event");
     };
     // A site that is off starts no attempt; the live ones go on (20.11).
     const std::uint8_t site = assertionSite(binding.site);

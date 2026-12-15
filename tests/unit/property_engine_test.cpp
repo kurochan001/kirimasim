@@ -232,8 +232,56 @@ TEST(PropertyEngine, ResidualLimit) {
     EXPECT_EQ(held(engine).live(), 0U);
 }
 
-// (a ##1 b) intersect c[*3]: the lengths never meet, so the attempt fails at
-// its first clock event, not when the longer side ends.
+// cover sequence (a or a): each operand's match is a match (16.9.7), so the
+// pass statement runs twice for the attempt (16.14.3, L18).
+TEST(PropertyEngine, MatchesKeepTheirMultiplicity) {
+    const std::vector<PropertyNode> program{
+        {.op = PropertyOp::Bool, .pred = 0},
+        {.op = PropertyOp::Or, .left = 0, .right = 0},
+    };
+    auto engine = PropertyEngine::compile(program, 1, true);
+    ASSERT_TRUE(engine.has_value());
+    Trace trace{{{true}}, 0};
+    std::vector<PropertyEngine::Resolved> out;
+    ASSERT_TRUE(held(engine).step(&Trace::test, &trace, true, out));
+    ASSERT_EQ(out.size(), 2U);
+    for (const auto& r : out) {
+        EXPECT_EQ(r.attempt, 0U);
+        EXPECT_EQ(r.outcome, PropertyEngine::Outcome::Pass);
+    }
+    EXPECT_EQ(held(engine).live(), 0U);
+}
+
+// cover sequence (a[*1:$])[*1:$]: an attempt has 2^(n-1) matches at its
+// n-th event, one for each way to split its run of a into iterations; past
+// the limit the run ends (kirima-assert-limit) rather than run the pass
+// statement that many times.
+TEST(PropertyEngine, MatchLimit) {
+    const std::vector<PropertyNode> program{
+        {.op = PropertyOp::Bool, .pred = 0},
+        {.op = PropertyOp::Repeat, .left = 0, .lo = 1, .hi = kirimasim::kernel::kPropertyUnbounded},
+        {.op = PropertyOp::Repeat, .left = 1, .lo = 1, .hi = kirimasim::kernel::kPropertyUnbounded},
+    };
+    constexpr std::size_t limit = 512;
+    auto engine = PropertyEngine::compile(program, 1, true, limit);
+    ASSERT_TRUE(engine.has_value());
+    Trace trace{{{true}}, 0};
+    std::vector<PropertyEngine::Resolved> out;
+    bool within = true;
+    int steps = 0;
+    for (; steps < 64 && within; ++steps) {
+        out.clear();
+        within = held(engine).step(&Trace::test, &trace, steps == 0, out);
+        if (within) {
+            ASSERT_EQ(out.size(), std::size_t{1} << steps);
+        }
+    }
+    EXPECT_FALSE(within);
+    EXPECT_EQ(steps, 11);  // 2^10 = 1024 matches at the eleventh event
+}
+
+// (a ##1 b) intersect c[*3]: the lengths never meet// (a ##1 b) intersect c[*3]: the lengths never
+// meet, so the attempt fails at its first clock event, not when the longer side ends.
 TEST(PropertyEngine, ResidualThatCannotMatchFailsAtOnce) {
     const std::vector<PropertyNode> program{
         {.op = PropertyOp::Bool, .pred = 0},

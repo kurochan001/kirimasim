@@ -28,11 +28,17 @@ constexpr std::uint32_t kNone = UINT32_MAX;
 constexpr std::uint64_t kInf = kPropertyUnbounded;
 std::uint64_t less1(std::uint64_t v) { return v == kInf ? kInf : v - 1; }
 std::uint64_t bit(std::uint64_t i) { return std::uint64_t{1} << i; }
+// Weights saturate: a count past it is past every limit that reads it.
+constexpr std::uint64_t kWeightCap = std::uint64_t{1} << 62;
+std::uint64_t addWeights(std::uint64_t x, std::uint64_t y) { return std::min(x + y, kWeightCap); }
+std::uint64_t mulWeights(std::uint64_t x, std::uint64_t y) {
+    return x != 0 && y > kWeightCap / x ? kWeightCap : std::min(x * y, kWeightCap);
+}
 }  // namespace
 
 bool PropertyEngine::Node::operator<(const Node& o) const {
-    return std::tie(kind, a, b, pred, flag, lo, hi, env, list) <
-           std::tie(o.kind, o.a, o.b, o.pred, o.flag, o.lo, o.hi, o.env, o.list);
+    return std::tie(kind, a, b, pred, flag, lo, hi, env, list, weights) <
+           std::tie(o.kind, o.a, o.b, o.pred, o.flag, o.lo, o.hi, o.env, o.list, o.weights);
 }
 
 std::uint32_t PropertyEngine::make(Node n) {
@@ -43,6 +49,7 @@ std::uint32_t PropertyEngine::make(Node n) {
         case Kind::SEps: null = true; break;
         case Kind::SCat: null = !n.flag && nullable_[n.a] && nullable_[n.b]; break;
         case Kind::SOr:
+        case Kind::SSum:
             null = std::ranges::any_of(n.list, [&](auto c) { return bool{nullable_[c]}; });
             break;
         case Kind::SIsect: null = nullable_[n.a] && nullable_[n.b]; break;
@@ -144,6 +151,29 @@ std::uint32_t PropertyEngine::isect(std::uint32_t a, std::uint32_t b, std::uint6
     return make(std::move(n));
 }
 
+// a intersect b with the multiplicity of their matches (L18): each pair of
+// matches that end together is one match.
+std::uint32_t PropertyEngine::isectWeighted(std::uint32_t a, std::uint32_t b, std::uint64_t ma,
+                                            std::uint64_t mb) {
+    if (a == empty_ || b == empty_) return empty_;
+    const bool doneA = nodes_[a].kind == Kind::SEps, doneB = nodes_[b].kind == Kind::SEps;
+    if (doneA || doneB) {
+        const auto other = doneA ? b : a;
+        const auto env = nodes_[doneA ? a : b].env;
+        std::vector<Weighted> parts;
+        for (const auto& [e, k] : nullWeights(other))
+            parts.emplace_back(eps(doneA ? merge(env, ma, e, mb) : merge(e, ma, env, mb)), k);
+        return sumOf(parts);
+    }
+    Node n;
+    n.kind = Kind::SIsect;
+    n.a = a;
+    n.b = b;
+    n.lo = ma;
+    n.hi = mb;
+    return make(std::move(n));
+}
+
 std::uint32_t PropertyEngine::eps(std::uint32_t env) {
     if (env == 0) return eps_;
     Node n;
@@ -190,6 +220,14 @@ std::uint32_t PropertyEngine::epsPart(std::uint32_t n) {
     return orOf(parts, Kind::SOr);
 }
 
+// The same with the multiplicity of the matches (L18).
+std::uint32_t PropertyEngine::epsPartWeighted(std::uint32_t n) {
+    std::vector<Weighted> parts;
+    for (const auto& [e, k] : nullWeights(n))
+        parts.emplace_back(eps(e), k);
+    return sumOf(parts);
+}
+
 // Whether a residual can match no longer after this event.
 // A mask or a scope over such a residual is one too: they change the
 // contexts of its matches, not when they come.
@@ -198,7 +236,8 @@ bool PropertyEngine::finished(std::uint32_t n) const {
     if (n == empty_) return true;
     switch (node.kind) {
         case Kind::SEps: return true;
-        case Kind::SOr: return std::ranges::all_of(node.list, [&](auto c) { return finished(c); });
+        case Kind::SOr:
+        case Kind::SSum: return std::ranges::all_of(node.list, [&](auto c) { return finished(c); });
         case Kind::SMask:
         case Kind::SExit: return finished(node.a);
         default: return false;
@@ -230,6 +269,7 @@ std::vector<std::uint32_t> PropertyEngine::nullEnvs(std::uint32_t id) {
                     out.push_back(f);
             break;
         case Kind::SOr:
+        case Kind::SSum:
             for (const auto c : n.list)
                 for (const auto f : nullEnvs(c))
                     out.push_back(f);
@@ -261,6 +301,69 @@ std::vector<std::uint32_t> PropertyEngine::nullEnvs(std::uint32_t id) {
     nullsKnown_[id] = 1;
     nulls_[id] = out;
     return out;
+}
+
+// The contexts of the matches of a begun residual now, each with the number
+// of its matches that end with it (L18): a pair of matches of the operands of
+// a concatenation or an intersection is one match, a repetition whose
+// iterations left all match the empty sequence matches once.
+std::vector<PropertyEngine::Weighted> PropertyEngine::nullWeights(std::uint32_t id) {
+    if (!nullable_[id]) return {};
+    if (id < nullWeightsKnown_.size() && nullWeightsKnown_[id] != 0) return nullWeights_[id];
+    const Node n = nodes_[id];
+    std::vector<Weighted> out;
+    switch (n.kind) {
+        case Kind::SEps:
+        case Kind::SRep: out.emplace_back(n.env, 1); break;
+        case Kind::SCat:
+            for (const auto& [e, k] : nullWeights(n.a))
+                for (const auto& [f, v] : nullWeights(start(n.b, e)))
+                    out.emplace_back(f, mulWeights(k, v));
+            break;
+        case Kind::SOr:
+            for (const auto c : n.list) {
+                const auto part = nullWeights(c);
+                out.insert(out.end(), part.begin(), part.end());
+            }
+            break;
+        case Kind::SSum:
+            for (std::size_t i = 0; i < n.list.size(); ++i)
+                for (const auto& [f, v] : nullWeights(n.list[i]))
+                    out.emplace_back(f, mulWeights(n.weights[i], v));
+            break;
+        case Kind::SMask:
+            for (const auto& [f, v] : nullWeights(n.a))
+                out.emplace_back(narrow(f, n.lo), v);
+            break;
+        case Kind::SExit:
+            for (const auto& [f, v] : nullWeights(n.a))
+                out.emplace_back(merge(n.env, n.lo, f, ~n.lo), v);
+            break;
+        case Kind::SIsect: {
+            const auto xs = nullWeights(n.a), ys = nullWeights(n.b);
+            for (const auto& [x, k] : xs)
+                for (const auto& [y, v] : ys)
+                    out.emplace_back(merge(x, n.lo, y, n.hi), mulWeights(k, v));
+            break;
+        }
+        case Kind::SFirst: out = nullWeights(n.a); break;
+        default: break;
+    }
+    std::ranges::sort(out);
+    std::vector<Weighted> merged;
+    for (const auto& [e, k] : out) {
+        if (!merged.empty() && merged.back().first == e)
+            merged.back().second = addWeights(merged.back().second, k);
+        else
+            merged.emplace_back(e, k);
+    }
+    if (nullWeightsKnown_.size() <= id) {
+        nullWeightsKnown_.resize(nodes_.size(), 0);
+        nullWeights_.resize(nodes_.size());
+    }
+    nullWeightsKnown_[id] = 1;
+    nullWeights_[id] = merged;
+    return merged;
 }
 
 // sample, block and flow({}, R) of code R as masks of locals (F.5.4). Then
@@ -358,7 +461,8 @@ std::uint32_t PropertyEngine::start(std::uint32_t code, std::uint32_t env) {
                 differ |= i > 0 && out != keep;
                 keep &= out;
             }
-            r = orOf(parts, Kind::SOr);
+            // A branch repeated is a match repeated in `cover sequence`.
+            r = orOf(parts, Kind::SOr, matches_);
             if (differ) r = mask(keep, r);
             break;
         }
@@ -520,7 +624,9 @@ std::uint32_t PropertyEngine::rep(std::uint32_t a, std::uint64_t lo, std::uint64
     return make(std::move(n));
 }
 
-std::uint32_t PropertyEngine::orOf(const std::vector<std::uint32_t>& parts, Kind kind) {
+// `keep`: a part repeated stays repeated, so that a weighted derivative
+// counts its matches as often (L18).
+std::uint32_t PropertyEngine::orOf(const std::vector<std::uint32_t>& parts, Kind kind, bool keep) {
     std::vector<std::uint32_t> flat;
     for (const auto p : parts) {
         if (p == empty_) continue;
@@ -530,12 +636,44 @@ std::uint32_t PropertyEngine::orOf(const std::vector<std::uint32_t>& parts, Kind
             flat.push_back(p);
     }
     std::ranges::sort(flat);
-    flat.erase(std::unique(flat.begin(), flat.end()), flat.end());
+    if (!keep) flat.erase(std::unique(flat.begin(), flat.end()), flat.end());
     if (flat.empty()) return empty_;
     if (flat.size() == 1) return flat[0];
     Node n;
     n.kind = kind;
     n.list = std::move(flat);
+    return make(std::move(n));
+}
+
+// The matches of each part, as many times as its weight (L18). An `or` of
+// parts is the sum of them, each once for each time the list holds it.
+std::uint32_t PropertyEngine::sumOf(const std::vector<Weighted>& parts) {
+    std::vector<Weighted> flat;
+    for (const auto& [p, k] : parts) {
+        if (p == empty_ || k == 0) continue;
+        const Node& n = nodes_[p];
+        if (n.kind == Kind::SSum)
+            for (std::size_t i = 0; i < n.list.size(); ++i)
+                flat.emplace_back(n.list[i], mulWeights(k, n.weights[i]));
+        else if (n.kind == Kind::SOr)
+            for (const auto c : n.list)
+                flat.emplace_back(c, k);
+        else
+            flat.emplace_back(p, k);
+    }
+    std::ranges::sort(flat);
+    Node n;
+    n.kind = Kind::SSum;
+    for (const auto& [p, k] : flat) {
+        if (!n.list.empty() && n.list.back() == p) {
+            n.weights.back() = addWeights(n.weights.back(), k);
+            continue;
+        }
+        n.list.push_back(p);
+        n.weights.push_back(k);
+    }
+    if (n.list.empty()) return empty_;
+    if (n.list.size() == 1 && n.weights[0] == 1) return n.list[0];
     return make(std::move(n));
 }
 
@@ -793,15 +931,19 @@ std::optional<std::uint32_t> PropertyEngine::lowerSequence(std::span<const Prope
         case PropertyOp::And: {
             const auto l = child(n.left), r = child(n.right);
             if (!l || !r) return {};
-            // The composite ends at the later of the two ends (16.9.5).
+            // The composite ends at the later of the two ends (16.9.5): the
+            // pairs where r ends last or with l, then those where l ends
+            // last, so that each pair is one match (L18).
             return orOf({code(Kind::SIsect, code(Kind::SCat, *l, anyTail()), *r),
-                         code(Kind::SIsect, *l, code(Kind::SCat, *r, anyTail()))},
+                         code(Kind::SIsect, *l, code(Kind::SCat, *r, rep(true_, 1, kInf)))},
                         Kind::SOr);
         }
         case PropertyOp::Or: {
             const auto l = child(n.left), r = child(n.right);
             if (!l || !r) return {};
-            return orOf({*l, *r}, Kind::SOr);
+            // Each match of each operand is a match (16.9.7), also when the
+            // operands are the same.
+            return orOf({*l, *r}, Kind::SOr, matches_);
         }
         case PropertyOp::Intersect: {
             const auto l = child(n.left), r = child(n.right);
@@ -1085,11 +1227,13 @@ void PropertyEngine::keepEffects(std::uint32_t n, std::vector<Effect>&& mine) {
 // `top`: the derivative with every Boolean true and first_match dropped,
 // used only to judge whether a residual can still match (viable).
 std::uint32_t PropertyEngine::derive(std::uint32_t id, bool top) {
+    auto& at = weighted_ ? weightedDerivedAt_ : derivedAt_;
+    auto& cache = weighted_ ? weightedDerived_ : derived_;
     if (top) {
         if (id < topDerived_.size() && topDerived_[id] != kNone) return topDerived_[id];
-    } else if (id < derivedAt_.size() && derivedAt_[id] == event_) {
+    } else if (id < at.size() && at[id] == event_) {
         if (calls_) note(id);
-        return derived_[id];
+        return cache[id];
     }
     auto* outer = collecting_;
     std::vector<Effect> mine;
@@ -1105,18 +1249,23 @@ std::uint32_t PropertyEngine::derive(std::uint32_t id, bool top) {
     // (ASSERTION_COVERAGE_SPEC, "Sequences and properties").
     if (r != empty_ && !viable(r)) r = empty_;
     collecting_ = outer;
-    if (derivedAt_.size() <= id) {
-        derivedAt_.resize(nodes_.size(), UINT64_MAX);
-        derived_.resize(nodes_.size());
+    if (at.size() <= id) {
+        at.resize(nodes_.size(), UINT64_MAX);
+        cache.resize(nodes_.size());
     }
-    derivedAt_[id] = event_;
-    derived_[id] = r;
+    at[id] = event_;
+    cache[id] = r;
     if (calls_) keepEffects(id, std::move(mine));
     return r;
 }
 
+// With weighted_, a derivative keeps the multiplicity of the matches (L18):
+// the residuals reached in more than one way are summed with their weights.
+// The derivative with every Boolean true, which only judges whether a match
+// can come, is never weighted.
 std::uint32_t PropertyEngine::deriveNode(std::uint32_t id, bool top) {
     const Node n = nodes_[id];  // copy: make() may grow nodes_
+    const bool weighted = weighted_ && !top;
     switch (n.kind) {
         case Kind::SBool: return top || value(n.pred, n.env) != n.flag ? eps(n.env) : empty_;
         case Kind::STrue: return eps(n.env);
@@ -1139,6 +1288,13 @@ std::uint32_t PropertyEngine::deriveNode(std::uint32_t id, bool top) {
             }
             return eps(assign(n.pred, static_cast<std::uint32_t>(n.lo), n.env));
         case Kind::SCat: {
+            if (weighted) {
+                std::vector<Weighted> parts{{cat(derive(n.a), n.b), 1}};
+                if (!n.flag)
+                    for (const auto& [e, k] : nullWeights(n.a))
+                        parts.emplace_back(derive(start(n.b, e)), k);
+                return sumOf(parts);
+            }
             std::vector<std::uint32_t> parts{cat(derive(n.a, top), n.b)};
             if (!n.flag)
                 forNull(n.a, [&](std::uint32_t e) { parts.push_back(derive(start(n.b, e), top)); });
@@ -1146,18 +1302,34 @@ std::uint32_t PropertyEngine::deriveNode(std::uint32_t id, bool top) {
         }
         case Kind::SFuse: {
             const auto first = derive(n.a, top);
+            if (weighted) {
+                std::vector<Weighted> parts{{seq(Kind::SFuse, first, n.b), 1}};
+                for (const auto& [e, k] : nullWeights(first))
+                    parts.emplace_back(derive(start(n.b, e)), k);
+                return sumOf(parts);
+            }
             std::vector<std::uint32_t> parts{seq(Kind::SFuse, first, n.b)};
             forNull(first, [&](std::uint32_t e) { parts.push_back(derive(start(n.b, e), top)); });
             return orOf(parts, Kind::SOr);
         }
-        case Kind::SOr: {
+        case Kind::SOr:
+        case Kind::SSum: {
+            if (weighted) {
+                std::vector<Weighted> parts;
+                parts.reserve(n.list.size());
+                for (std::size_t i = 0; i < n.list.size(); ++i)
+                    parts.emplace_back(derive(n.list[i]), n.kind == Kind::SSum ? n.weights[i] : 1);
+                return sumOf(parts);
+            }
             std::vector<std::uint32_t> parts;
             parts.reserve(n.list.size());
             for (const auto c : n.list)
                 parts.push_back(derive(c, top));
             return orOf(parts, Kind::SOr);
         }
-        case Kind::SIsect: return isect(derive(n.a, top), derive(n.b, top), n.lo, n.hi);
+        case Kind::SIsect:
+            if (weighted) return isectWeighted(derive(n.a), derive(n.b), n.lo, n.hi);
+            return isect(derive(n.a, top), derive(n.b, top), n.lo, n.hi);
         case Kind::SMask: return mask(n.lo, derive(n.a, top));
         case Kind::SExit: return scoped(n.lo, n.env, derive(n.a, top));
         case Kind::SFirst: {
@@ -1165,7 +1337,9 @@ std::uint32_t PropertyEngine::deriveNode(std::uint32_t id, bool top) {
             // An operand that has matched has its first match: nothing follows.
             if (nullable_[n.a]) return empty_;
             const auto d = derive(n.a);
-            return nullable_[d] ? epsPart(d) : seq(Kind::SFirst, d);
+            if (!nullable_[d]) return seq(Kind::SFirst, d);
+            // Every match that ends with the earliest is one (16.9.8).
+            return weighted ? epsPartWeighted(d) : epsPart(d);
         }
         case Kind::SRep: return cat(derive(n.a, top), rep(n.a, n.lo ? n.lo - 1 : 0, less1(n.hi)));
         default: return empty_;  // SEmpty, SEps
@@ -1411,15 +1585,29 @@ bool PropertyEngine::step(const Hooks& hooks, bool start, std::vector<Resolved>&
         attempts_[kept++] = {serial, node};
     };
     std::vector<Effect> mine;
+    bool over = false;
     for (std::size_t i = 0; i < attempts_.size(); ++i) {
         const auto [serial, node] = attempts_[i];
         mine.clear();
         collecting_ = calls_ && calls ? &mine : nullptr;
         std::optional<Outcome> outcome;
         std::uint32_t next = kNone;
+        std::uint64_t passes = 1;
         if (matches_) {
+            // Each match passes once, with its multiplicity (16.14.3, L18).
+            weighted_ = true;
             const auto d = derive(node);
-            if (nullable_[d]) outcome = Outcome::Pass;
+            weighted_ = false;
+            if (nullable_[d]) {
+                outcome = Outcome::Pass;
+                passes = 0;
+                for (const auto& [env, k] : nullWeights(d))
+                    passes = addWeights(passes, k);
+                if (passes > nodeLimit_) {
+                    over = true;
+                    passes = nodeLimit_;
+                }
+            }
             if (!finished(d)) next = d;
         } else {
             const auto r = progress(node);
@@ -1441,13 +1629,13 @@ bool PropertyEngine::step(const Hooks& hooks, bool start, std::vector<Resolved>&
         mine.erase(std::unique(mine.begin(), mine.end()), mine.end());
         for (const auto& [env, item] : mine)
             calls->push_back({serial, item, valuation(env)});
-        if (outcome) out.push_back({serial, *outcome});
+        if (outcome) out.insert(out.end(), passes, {serial, *outcome});
         if (next != kNone) keep(serial, next);
     }
     attempts_.resize(kept);
     residualsPeak_ = std::max(residualsPeak_, distinct);
     if (nodes_.size() >= collectAt_) collect();
-    return nodes_.size() <= nodeLimit_;
+    return !over && nodes_.size() <= nodeLimit_;
 }
 
 bool PropertyEngine::idle(const Hooks& hooks) {
@@ -1510,6 +1698,7 @@ void PropertyEngine::collect() {
             case Kind::SScope:
             case Kind::SExit: stack.push_back(n.a); break;
             case Kind::SOr:
+            case Kind::SSum:
             case Kind::PAnd:
             case Kind::POr:
             case Kind::PUntilStep: stack.insert(stack.end(), n.list.begin(), n.list.end()); break;
@@ -1561,6 +1750,7 @@ void PropertyEngine::collect() {
             case Kind::SScope:
             case Kind::SExit: map(n.a); break;
             case Kind::SOr:
+            case Kind::SSum:
             case Kind::PAnd:
             case Kind::POr:
             case Kind::PUntilStep:
@@ -1584,11 +1774,15 @@ void PropertyEngine::collect() {
     flowKnown_.clear();
     nulls_.clear();
     nullsKnown_.clear();
+    nullWeights_.clear();
+    nullWeightsKnown_.clear();
     effects_.clear();
     effectsAt_.clear();
     valuesIn_.clear();
     derived_.clear();
     derivedAt_.clear();
+    weightedDerived_.clear();
+    weightedDerivedAt_.clear();
     progressed_.clear();
     progressedAt_.clear();
     known_.clear();

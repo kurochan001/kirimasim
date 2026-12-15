@@ -182,6 +182,9 @@ private:
         SScope,  ///< code: the locals lo declared around a
         SExit,   ///< a begun in a scope of the locals lo, entered with env
         SEnds,   ///< pred a detector; flag its matches before; lo the locals they give
+        /// The matches of each of list, as many times as its weight
+        /// (`cover sequence`; UNSPECIFIED_BEHAVIOR L18).
+        SSum,
     };
     struct Node {
         Kind kind = Kind::SEmpty;
@@ -192,6 +195,7 @@ private:
         std::uint64_t lo = 0, hi = 0;  ///< SIsect: the masks of a and b
         std::uint32_t env = 0;         ///< The context of a begun leaf
         std::vector<std::uint32_t> list;
+        std::vector<std::uint64_t> weights;  ///< SSum: the weight of each of list
         bool operator<(const Node& o) const;
     };
     struct Attempt {
@@ -210,13 +214,15 @@ private:
         std::uint64_t outs = 0;
         std::vector<std::vector<std::uint64_t>> nowEnds, beforeEnds;
     };
-    using Effect = std::pair<std::uint32_t, std::uint32_t>;  ///< env, item
+    using Effect = std::pair<std::uint32_t, std::uint32_t>;    ///< env, item
+    using Weighted = std::pair<std::uint32_t, std::uint64_t>;  ///< node or env, weight
 
     std::uint32_t make(Node n);
     std::uint32_t seq(Kind k, std::uint32_t a, std::uint32_t b = 0);
     std::uint32_t code(Kind k, std::uint32_t a, std::uint32_t b = 0);
     std::uint32_t rep(std::uint32_t a, std::uint64_t lo, std::uint64_t hi);
-    std::uint32_t orOf(const std::vector<std::uint32_t>& parts, Kind kind);
+    std::uint32_t orOf(const std::vector<std::uint32_t>& parts, Kind kind, bool keep = false);
+    std::uint32_t sumOf(const std::vector<Weighted>& parts);
     std::uint32_t andOf(const std::vector<std::uint32_t>& parts);
     std::uint32_t propOr(const std::vector<std::uint32_t>& parts);
     std::uint32_t negate(std::uint32_t n);
@@ -224,13 +230,17 @@ private:
     std::uint32_t truth(bool value, bool nonvacuous);
     std::uint32_t cat(std::uint32_t a, std::uint32_t b, bool nonempty = false);
     std::uint32_t isect(std::uint32_t a, std::uint32_t b, std::uint64_t ma, std::uint64_t mb);
+    std::uint32_t isectWeighted(std::uint32_t a, std::uint32_t b, std::uint64_t ma,
+                                std::uint64_t mb);
     std::uint32_t eps(std::uint32_t env);
     std::uint32_t mask(std::uint64_t keep, std::uint32_t a);
     std::uint32_t scoped(std::uint64_t locals, std::uint32_t env, std::uint32_t a);
     std::uint32_t epsPart(std::uint32_t n);
+    std::uint32_t epsPartWeighted(std::uint32_t n);
     bool finished(std::uint32_t n) const;
     template <typename F> void forNull(std::uint32_t n, F&& f);
     std::vector<std::uint32_t> nullEnvs(std::uint32_t n);
+    std::vector<Weighted> nullWeights(std::uint32_t n);
     std::uint32_t start(std::uint32_t code, std::uint32_t env);
     std::uint32_t startProperty(std::uint32_t code, std::uint32_t env);
     Flow flowOf(std::uint32_t code);
@@ -285,6 +295,8 @@ private:
     std::vector<std::uint8_t> flowKnown_;
     std::vector<std::vector<std::uint32_t>> nulls_;
     std::vector<std::uint8_t> nullsKnown_;
+    std::vector<std::vector<Weighted>> nullWeights_;
+    std::vector<std::uint8_t> nullWeightsKnown_;
     std::vector<Attempt> attempts_;
     std::uint64_t serial_ = 0;
     std::size_t collectAt_ = 4096;
@@ -299,6 +311,11 @@ private:
     std::vector<Effect>* collecting_ = nullptr;
     std::vector<std::uint32_t> derived_, progressed_;
     std::vector<std::uint64_t> derivedAt_, progressedAt_, knownAt_;
+    /// The derivatives of a `cover sequence` attempt keep the multiplicity
+    /// of its matches (L18): derived with weights, kept apart.
+    bool weighted_ = false;
+    std::vector<std::uint32_t> weightedDerived_;
+    std::vector<std::uint64_t> weightedDerivedAt_;
     std::vector<std::uint8_t> known_;
     std::uint64_t event_ = 0;
     // Until the next collection: derivatives with every Boolean true, and
