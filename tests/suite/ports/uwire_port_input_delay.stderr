@@ -1,0 +1,1 @@
+uwire_port_input_delay.sv:25:14: warning: the nets of port 'p' are not merged into one net, and one is a uwire (IEEE 1800-2023 23.3.3.6) [kirima-uwire-not-merged]

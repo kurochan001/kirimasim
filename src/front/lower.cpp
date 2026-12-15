@@ -2114,6 +2114,37 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
             continue;  // already reported
         }
     }
+    // A port that connects a net to a net, a whole one or a select of one,
+    // with a uwire on either side, gets a warning when the two are not
+    // merged into one net (23.3.3.6; SIR_SPEC.md 3.5).
+    for (const ast::PortConnection* conn : child.getPortConnections()) {
+        if (conn->port.kind != ast::SymbolKind::Port || mergedPorts_.contains(conn)) continue;
+        const auto& ps = conn->port.as<ast::PortSymbol>();
+        const ast::Expression* ext = conn->getExpression();
+        if (ext == nullptr || ps.internalSymbol == nullptr ||
+            ps.internalSymbol->kind != ast::SymbolKind::Net)
+            continue;
+        const ast::Expression* outer = outputPlace(ext);
+        while (outer->kind == ast::ExpressionKind::Conversion)
+            outer = &outer->as<ast::ConversionExpression>().operand();
+        if (outer->kind == ast::ExpressionKind::ElementSelect)
+            outer = &outer->as<ast::ElementSelectExpression>().value();
+        else if (outer->kind == ast::ExpressionKind::RangeSelect)
+            outer = &outer->as<ast::RangeSelectExpression>().value();
+        const ast::Symbol* os = outer->kind == ast::ExpressionKind::NamedValue ||
+                                        outer->kind == ast::ExpressionKind::HierarchicalValue
+                                    ? namedSymbol(*outer)
+                                    : nullptr;
+        if (os == nullptr || os->kind != ast::SymbolKind::Net) continue;
+        const auto uwire = [](const ast::Symbol& net) {
+            return net.as<ast::NetSymbol>().netType.netKind == ast::NetType::UWire;
+        };
+        if (uwire(*ps.internalSymbol) || uwire(*os))
+            warning(ext->sourceRange.start(),
+                    "the nets of port '" + std::string(ps.name) +
+                        "' are not merged into one net, and one is a uwire (IEEE 1800-2023 "
+                        "23.3.3.6) [kirima-uwire-not-merged]");
+    }
 }
 
 namespace {
