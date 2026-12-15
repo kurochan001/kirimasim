@@ -216,6 +216,30 @@ set_tests_properties(tools/gen_stream_null_handle_matrix PROPERTIES LABELS Tools
 add_test(NAME tools/gen_stream_recursive_class_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_stream_recursive_class_matrix.py --check)
 set_tests_properties(tools/gen_stream_recursive_class_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_config_reset_defparam_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_config_reset_defparam_matrix.py --check)
+set_tests_properties(tools/gen_config_reset_defparam_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_config_use_named_parameters_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_config_use_named_parameters_matrix.py --check)
+set_tests_properties(tools/gen_config_use_named_parameters_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_constant_call_static_initializer_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_constant_call_static_initializer_matrix.py --check)
+set_tests_properties(tools/gen_constant_call_static_initializer_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_interface_handle_default_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_interface_handle_default_matrix.py --check)
+set_tests_properties(tools/gen_interface_handle_default_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_modport_prototype_default_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_modport_prototype_default_matrix.py --check)
+set_tests_properties(tools/gen_modport_prototype_default_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_scan_excess_arguments_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_scan_excess_arguments_matrix.py --check)
+set_tests_properties(tools/gen_scan_excess_arguments_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_super_parameter_constant_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_super_parameter_constant_matrix.py --check)
+set_tests_properties(tools/gen_super_parameter_constant_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_typename_dynamic_element_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_typename_dynamic_element_matrix.py --check)
+set_tests_properties(tools/gen_typename_dynamic_element_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_string_conversion_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_string_conversion_matrix.py --check)
 set_tests_properties(tools/gen_string_conversion_matrix PROPERTIES LABELS Tools)
