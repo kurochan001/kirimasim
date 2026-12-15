@@ -82,6 +82,14 @@ reject: `index-oob` (7.4.5), `range-oob` (11.5.1; added 2026-11-12, approved), `
 produces no such warning. The warning controls still apply to a string-valued function call
 whose argument is a random variable.
 
+It also makes one of slang's warnings an error, because the standard forbids the code it reports, as
+it does `constraint-solve-cycle` (18.5.9): `unsized-concat` (11.4.12: an unsized constant number,
+`'0`, `'1`, `'x` and `'z` among them (5.7.1), is not allowed in a concatenation; VALUE_SEMANTICS.md
+7.1). It turns on `unused-result`, which slang leaves off, because 13.4.1 asks for a warning when a
+nonvoid function is called as a statement without a cast to `void`; this covers built-in methods
+such as `pop_front` and `randomize`, and system functions. `-Wno-error=unsized-concat` and
+`-Wno-unused-result` undo these (added 2026-12-15, approved).
+
 The existing compatibility delegation is implemented through the pinned slang
 profiles. Omitted/`default` preserves strict defaults; `vcs` and `all` select
 exactly that revision's compilation/analysis flags and diagnostic baselines.

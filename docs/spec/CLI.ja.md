@@ -75,6 +75,12 @@ kirimasim の既定では、標準が認めるコードを拒む slang のエラ
 `range-oob`（11.5.1。2026-11-12 に追加、承認済み）、`string-int-concat`（11.4.12.2）、`string-in-constraint`（18.3）。
 `-Werror=<名前>` で、それぞれをエラーに戻せる（2026-11-07 に承認）。
 
+また、標準が禁じるコードを報告する slang の警告のうち 1 つを、`constraint-solve-cycle`（18.5.9）と同じくエラーにする：
+`unsized-concat`（11.4.12：サイズの無い定数は、`'0`、`'1`、`'x`、`'z`（5.7.1）も含めて連接に書けない。VALUE_SEMANTICS.md 7.1）。
+slang が既定で切っている `unused-result` を有効にする。13.4.1 が、void でない関数を `void` へのキャスト無しに文として呼ぶと
+警告を求めるため。`pop_front` や `randomize` などの組み込みメソッドとシステム関数も対象になる。
+`-Wno-error=unsized-concat` と `-Wno-unused-result` で、それぞれ元に戻せる（2026-12-15 に追加、承認済み）。
+
 既存の互換モードの転送を、固定版slangのプロファイルで実装します。省略/`default`は厳格な既定、
 `vcs`・`all`はその版のcompilation/analysisフラグと診断の基準値を選びます。
 [現行pinの一覧](../measurements/2026-11-28/compatibility-8970e0b1-profiles.json)には、
