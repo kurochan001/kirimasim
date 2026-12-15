@@ -1463,3 +1463,7 @@ set_tests_properties(tools/gen_numeric_escape_logic_digit_matrix PROPERTIES LABE
 add_test(NAME tools/gen_type_operator_dynamic_element_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_type_operator_dynamic_element_matrix.py --check)
 set_tests_properties(tools/gen_type_operator_dynamic_element_matrix PROPERTIES LABELS Tools)
+
+add_test(NAME tools/gen_struct_union_member_initializer_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_struct_union_member_initializer_matrix.py --check)
+set_tests_properties(tools/gen_struct_union_member_initializer_matrix PROPERTIES LABELS Tools)
