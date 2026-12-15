@@ -1467,3 +1467,7 @@ set_tests_properties(tools/gen_type_operator_dynamic_element_matrix PROPERTIES L
 add_test(NAME tools/gen_struct_union_member_initializer_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_struct_union_member_initializer_matrix.py --check)
 set_tests_properties(tools/gen_struct_union_member_initializer_matrix PROPERTIES LABELS Tools)
+
+add_test(NAME tools/gen_ref_actual_deferred_dynamic_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_ref_actual_deferred_dynamic_matrix.py --check)
+set_tests_properties(tools/gen_ref_actual_deferred_dynamic_matrix PROPERTIES LABELS Tools)
