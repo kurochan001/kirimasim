@@ -132,9 +132,10 @@ Lowerer::Place Lowerer::arrayElementPlace(const ast::Expression& base,
         // the place notes as written is the one its instruction names
         // (SIR_SPEC.md, rule 6 of the verifier) even where slang has not
         // folded the index, in a branch that a constant condition skips.
-        if (const std::optional<std::int64_t> c = constInt(*ix)) {
+        const std::optional<slang::ConstantValue> folded = constantValue(*ix);
+        if (const std::optional<std::int64_t> c = constInt(*ix); c && folded) {
             observeRuntimeConstant(*ix);
-            p.indices.push_back(constantFrom(*constantValue(*ix), typeOf(*ix->type, sl), sl).op);
+            p.indices.push_back(constantFrom(*folded, typeOf(*ix->type, sl), sl).op);
             idx.push_back(*c);
             continue;
         }

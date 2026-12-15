@@ -1492,7 +1492,7 @@ MUTANTS = [
      "            return constantFrom(slang::ConstantValue(slang::real_t(std::round(double(cv->real())))), typeOf(*e.type, sl), sl);"),
     ("front: a constant element index stays an expression (11.5.3, #144)",
      "src/front/lower_select.cpp",
-     "p.indices.push_back(constantFrom(*constantValue(*ix), typeOf(*ix->type, sl), sl).op);",
+     "p.indices.push_back(constantFrom(*folded, typeOf(*ix->type, sl), sl).op);",
      "p.indices.push_back(lowerExpr(*ix).op);"),
     ("front: an associative key clears the X and Z bits of its expression (7.8.4, #155)",
      "src/front/lower_container.cpp",
@@ -2563,9 +2563,10 @@ MUTANTS = [
      '        // the place notes as written is the one its instruction names\n'
      '        // (SIR_SPEC.md, rule 6 of the verifier) even where slang has not\n'
      '        // folded the index, in a branch that a constant condition skips.\n'
-     '        if (const std::optional<std::int64_t> c = constInt(*ix)) {\n'
+     '        const std::optional<slang::ConstantValue> folded = constantValue(*ix);\n'
+     '        if (const std::optional<std::int64_t> c = constInt(*ix); c && folded) {\n'
      '            observeRuntimeConstant(*ix);\n'
-     '            p.indices.push_back(constantFrom(*constantValue(*ix), typeOf(*ix->type, sl), sl).op);\n'
+     '            p.indices.push_back(constantFrom(*folded, typeOf(*ix->type, sl), sl).op);\n'
      '            idx.push_back(*c);\n'
      '            continue;\n'
      '        }\n'
@@ -2590,9 +2591,10 @@ MUTANTS = [
      '        // the place notes as written is the one its instruction names\n'
      '        // (SIR_SPEC.md, rule 6 of the verifier) even where slang has not\n'
      '        // folded the index, in a branch that a constant condition skips.\n'
-     '        if (const std::optional<std::int64_t> c = constInt(*ix)) {\n'
+     '        const std::optional<slang::ConstantValue> folded = constantValue(*ix);\n'
+     '        if (const std::optional<std::int64_t> c = constInt(*ix); c && folded) {\n'
      '            observeRuntimeConstant(*ix);\n'
-     '            p.indices.push_back(constantFrom(*constantValue(*ix), typeOf(*ix->type, sl), sl).op);\n'
+     '            p.indices.push_back(constantFrom(*folded, typeOf(*ix->type, sl), sl).op);\n'
      '            idx.push_back(*c);\n'
      '            continue;\n'
      '        }\n'
