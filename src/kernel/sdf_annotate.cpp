@@ -1515,12 +1515,23 @@ private:
                 pick(error, keepError, error[t], keepError[t]);
             }
         for (std::size_t t = 0; t < 12; ++t) {
+            // A limit that the item leaves as it was holds its time (32.5;
+            // 1497 3.2.9): one kept as a percentage would otherwise follow
+            // the new delay, so it becomes that percentage of the old one.
+            const auto oldDelay = old[t].value_or(after[t]);
+            const bool moved = oldDelay != after[t];
             if (const auto& r = reject[t]; r && !keepReject[t]) {
                 w.limits.reject[t] = *r;
+                w.limits.rejectPercent[t] = false;
+            } else if (moved && oldLimits.rejectPercent[t]) {
+                w.limits.reject[t] = ticksOf({oldLimits.reject[t], true}, oldDelay);
                 w.limits.rejectPercent[t] = false;
             }
             if (const auto& e = error[t]; e && !keepError[t]) {
                 w.limits.error[t] = *e;
+                w.limits.errorPercent[t] = false;
+            } else if (moved && oldLimits.errorPercent[t]) {
+                w.limits.error[t] = ticksOf({oldLimits.error[t], true}, oldDelay);
                 w.limits.errorPercent[t] = false;
             }
         }
