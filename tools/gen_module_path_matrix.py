@@ -575,7 +575,9 @@ def variable_separate():
 
 
 # Step 5 (section 5 of the proposal, O12): a path declared twice is two
-# paths, and of the paths that apply the smallest delay wins (30.5.3). An
+# paths, and of the paths that apply the smallest delay wins (30.5.3). The
+# declarations of one edge-sensitive path differ in their edge (30.4.4.3),
+# so a rising source has a posedge and an edge path that both apply. An
 # ifnone path ignores an unconditional edge-sensitive path for the same
 # terminals; with no conditional path it acts as a simple path (30.4.4.4),
 # so the reference takes it as one. The source starts unknown and becomes 0
@@ -584,13 +586,14 @@ def variable_separate():
 TWICE = {
     'simple': [('', 'a'), ('', 'b')],
     'simple_same': [('', 'a'), ('', 'a')],
-    'edge': [('posedge ', 'a'), ('posedge ', 'b'), ('negedge ', 'en')],
+    'edge': [('posedge ', 'a'), ('edge ', 'b'), ('negedge ', 'en')],
     'ifnone_edge': [('posedge ', 'a'), ('ifnone', 'b')],
-    'ifnone_edge_twice': [('posedge ', 'a'), ('ifnone', 'b'), ('posedge ', 'en'),
+    'ifnone_edge_twice': [('posedge ', 'a'), ('ifnone', 'b'), ('edge ', 'en'),
                           ('ifnone', 'a')],
 }
 TWICE_CHANGES = [(0, 'a', '0')] + [c for c in BASIC + UNKNOWN if c[1] == 'a']
-EDGE_NAMES = {'': 'any', 'ifnone': 'any', 'posedge ': 'posedge', 'negedge ': 'negedge'}
+EDGE_NAMES = {'': 'any', 'ifnone': 'any', 'posedge ': 'posedge', 'negedge ': 'negedge',
+              'edge ': 'edge'}
 
 
 def twice_design(form):
