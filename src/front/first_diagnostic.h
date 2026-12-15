@@ -6,6 +6,7 @@
 #include "kirimasim/front/front.h"
 #include "slang/diagnostics/DiagnosticClient.h"
 #include "slang/diagnostics/DiagnosticEngine.h"
+#include "slang/diagnostics/TextDiagnosticClient.h"
 #include "slang/text/SourceManager.h"
 
 #include <string>
@@ -48,6 +49,21 @@ public:
 
 private:
     std::optional<InputError>& first_;
+};
+
+/// slang's text form of its diagnostics, but an elaboration-time severity
+/// task in kirimasim's form of SYSTEM_TASKS.md 10.1: the run-time form
+/// without the time, `<file>:<line>: <fatal|error|warning|info>: <message>
+/// [<hierarchical name of the calling scope>]` (20.10.1).
+class TextDiagnostics final : public slang::DiagnosticClient {
+public:
+    void report(const slang::ReportedDiagnostic& diagnostic) override;
+    [[nodiscard]] std::string getString() const { return out_; }
+
+private:
+    slang::TextDiagnosticClient text_;
+    bool engineSet_ = false;
+    std::string out_;
 };
 
 }  // namespace kirimasim::front

@@ -84,6 +84,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An unsized constant number in a concatenation, `'0`, `'1`, `'x` and `'z` among them, is now an error (11.4.12); calling a nonvoid function as a statement without a cast to `void` now warns (13.4.1). `-Wno-error=unsized-concat` and `-Wno-unused-result` undo these (CLI.md 2.1). (#82, #169)
 - An `always` procedure with no timing control now runs, repeating at its time until something ends the run, as UNSPECIFIED_BEHAVIOR A2 says, instead of being rejected (9.2.2.1). (#130)
 - A value parameter or local value parameter of a class can be selected through a handle, `h.P`, including an element of an unpacked array parameter and a parameter of an interface class through an interface class handle (8.5). (#243)
+- Elaboration-time `$fatal`, `$error`, `$warning` and `$info` give the line of SYSTEM_TASKS.md 10.1, `<file>:<line>: <severity>: <message> [<scope>]`, naming the scope of the call, a generate block included; `$warning` and `$info` there no longer stop the design as not supported (20.10.1). (#170)
 
 ## [0.6.1] - 2026-12-07
 

@@ -54,7 +54,6 @@
 #include "slang/ast/symbols/SubroutineSymbols.h"
 #include "slang/ast/types/AllTypes.h"
 #include "slang/ast/types/NetType.h"
-#include "slang/diagnostics/TextDiagnosticClient.h"
 #include "slang/driver/Driver.h"
 #include "slang/numeric/Time.h"
 #include "slang/parsing/LexerFacts.h"
@@ -2626,6 +2625,7 @@ void Lowerer::lowerScope(const ast::Scope& scope, const std::string& prefix) {
             case ast::SymbolKind::EmptyMember:
             case ast::SymbolKind::DefParam:          // slang applied the value (23.10)
             case ast::SymbolKind::Specparam:         // a constant, used where it is named (6.20.5)
+            case ast::SymbolKind::ElabSystemTask:    // run by elaboration (20.10.1)
             case ast::SymbolKind::NetAlias:          // one slot (aliasNets)
             case ast::SymbolKind::Port:              // connected by the parent (lowerPorts)
             case ast::SymbolKind::InterfacePort:     // names through it reach the interface
@@ -4123,7 +4123,7 @@ CompileResult compile(std::span<const std::string> args, const CompileOptions& o
     }
 
     driver.diagEngine.removeClient(driver.textDiagClient);
-    auto client = std::make_shared<slang::TextDiagnosticClient>();
+    auto client = std::make_shared<TextDiagnostics>();
     driver.diagEngine.addClient(client);
 
     if (!driver.parseAllSources()) {

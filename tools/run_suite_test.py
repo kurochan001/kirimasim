@@ -9,7 +9,8 @@ comment) decides what is expected:
 
 * With :should_fail_because:, kirimasim must reject the design with exit
   code 2 at the intended place: stderr must contain "<file name>:<value of
-  :expected_error:>", and a line of it that says "error" must match
+  :expected_error:>", and a line of it that says "error" (or the ": fatal: "
+  line of an elaboration-time $fatal) must match
   :expected_stderr_regex: (each that the header has), so that the test fails
   if the error comes from some unrelated place. `kirimasim parse` runs
   first; when it accepts the design, the design is compiled and run as
@@ -220,7 +221,10 @@ def check_failure(args, meta, proc) -> int:
         if needle not in proc.stderr:
             print(f"FAIL: stderr does not contain {needle!r}", file=sys.stderr)
             ok = False
-    if regex is not None and not any(re.search(regex, line) and "error" in line.lower()
+    # An error line, or the fatal line of an elaboration-time $fatal
+    # (SYSTEM_TASKS.md 10.1).
+    if regex is not None and not any(re.search(regex, line) and
+                                     ("error" in line.lower() or ": fatal: " in line)
                                      for line in proc.stderr.splitlines()):
         print(f"FAIL: no error line of stderr matches {regex!r}", file=sys.stderr)
         ok = False

@@ -18,7 +18,6 @@
 #include "slang/analysis/AnalysisManager.h"
 #include "slang/ast/Compilation.h"
 #include "slang/diagnostics/AnalysisDiags.h"
-#include "slang/diagnostics/TextDiagnosticClient.h"
 #include "slang/driver/Driver.h"
 #include "slang/syntax/AllSyntax.h"
 #include "slang/syntax/SyntaxTree.h"
@@ -161,7 +160,7 @@ ParseResult elaborate(std::span<const std::string> files, std::span<const Foreig
 
     // Collect diagnostics into a string instead of letting slang print them.
     driver.diagEngine.removeClient(driver.textDiagClient);
-    auto client = std::make_shared<slang::TextDiagnosticClient>();
+    auto client = std::make_shared<TextDiagnostics>();
     driver.diagEngine.addClient(client);
 
     const bool parsed = driver.parseAllSources();

@@ -1,0 +1,2 @@
+elab_severity_info_generate_loop.sv:20: info: site i=0 [top.g[0]]
+elab_severity_info_generate_loop.sv:20: info: site i=1 [top.g[1]]

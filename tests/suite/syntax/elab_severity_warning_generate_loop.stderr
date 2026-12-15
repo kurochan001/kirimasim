@@ -1,0 +1,2 @@
+elab_severity_warning_generate_loop.sv:20: warning: site i=0 [top.g[0]]
+elab_severity_warning_generate_loop.sv:20: warning: site i=1 [top.g[1]]
