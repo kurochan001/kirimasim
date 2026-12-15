@@ -181,7 +181,7 @@ The [MOS/switch contract, section 8](../notes/mos-switch-proposal.md#8-strength-
 
 Capture the complete interval at the same argument-evaluation point as its value. Render `[0,0]` as `HiZ`, a nonzero point as its rank mnemonic and 0/1, a known range as maximum/minimum rank digits and 0/1, a zero endpoint with a nonzero side as its mnemonic and L/H, and opposite endpoints as mnemonic-X for equal magnitudes or zero-side/one-side rank digits and X otherwise. For example, `[3,6]` is `631`.
 
-Accepted non-net integral values use the strong fallback. Vectors are the approved extension joining scalar tokens with `_` from most significant bit to least. Field width applies to the joined string; `%0v` does not omit tokens. Runtime formats retain typed net provenance, without name lookup. Strobe/monitor use their existing region and capture rules for both value and strength.
+Accepted non-net integral values use the strong fallback. A value wider than one bit, such as a vector, is an extension: 21.2.1.4 asks for a scalar reference for each `%v`, so with a literal format such an argument is an error by default (slang's `format-multibit-strength`, made an error by CLI.md 2.1; amended 2026-12-16, approved; #121). With `-Wno-error=format-multibit-strength` it is a warning, and the value is shown as scalar tokens joined with `_` from the most significant bit to the least. A format given at run time is not checked for this, as for field widths, and is shown the same way. Field width applies to the joined string; `%0v` does not omit tokens. Runtime formats retain typed net provenance, without name lookup. Strobe/monitor use their existing region and capture rules for both value and strength.
 
 ### 3.11 `%u` and `%z`
 

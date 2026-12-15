@@ -82,7 +82,9 @@ kirimasim の既定では、標準が認めるコードを拒む slang のエラ
 `-Wno-error=negative-timing-limit` で警告に戻せ、そのとき制限は 0 として使う（UNSPECIFIED_BEHAVIOR.md O11）。
 同じく `invalid-clocking-delay`（14.3：クロッキングのスキューは、時間リテラルか、負でない整数に評価される定数式。14.11：サイクル遅延も同じ）と、
 slang が既定で切っていて kirimasim が有効にする `isunbounded-param-arg`（20.6.3：`$isunbounded` の引数はパラメータ名）もエラーにする
-（2026-12-16 に追加、承認済み。#82、#195）。`-Wno-error=<name>` でそれぞれ警告に戻せる。
+（2026-12-16 に追加、承認済み。#82、#195）。同じく `format-multibit-strength`（21.2.1.4：リテラルの書式の各 `%v` はスカラーの参照を取る。
+SYSTEM_TASKS.md 3.10。2026-12-16 に追加、承認済み。#121）もエラーにする。警告に戻すと SYSTEM_TASKS.md 3.10 のベクタの拡張が働く。
+`-Wno-error=<name>` でそれぞれ警告に戻せる。
 slang が既定で切っている `unused-result` を有効にする。13.4.1 が、void でない関数を `void` へのキャスト無しに文として呼ぶと
 警告を求めるため。`pop_front` や `randomize` などの組み込みメソッドとシステム関数も対象になる。
 `-Wno-error=unsized-concat` と `-Wno-unused-result` で、それぞれ元に戻せる（2026-12-15 に追加、承認済み）。

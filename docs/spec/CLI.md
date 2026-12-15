@@ -92,8 +92,10 @@ approved; #200). `-Wno-error=negative-timing-limit` makes it a warning again, an
 used as 0 (UNSPECIFIED_BEHAVIOR.md O11). Likewise `invalid-clocking-delay` (14.3: a clocking skew is a
 time literal or a constant expression that evaluates to a non-negative integer; 14.11: so is a cycle
 delay), and `isunbounded-param-arg`, which slang leaves off and kirimasim turns on (20.6.3: the
-argument of `$isunbounded` is a parameter name); added 2026-12-16, approved; #82, #195.
-`-Wno-error=<name>` makes each a warning again. It turns on `unused-result`, which slang leaves off, because 13.4.1 asks for a warning when a
+argument of `$isunbounded` is a parameter name); added 2026-12-16, approved; #82, #195. Likewise
+`format-multibit-strength` (21.2.1.4: each `%v` of a literal format takes a scalar reference;
+SYSTEM_TASKS.md 3.10; added 2026-12-16, approved; #121), with which the vector extension of
+SYSTEM_TASKS.md 3.10 applies. `-Wno-error=<name>` makes each a warning again. It turns on `unused-result`, which slang leaves off, because 13.4.1 asks for a warning when a
 nonvoid function is called as a statement without a cast to `void`; this covers built-in methods
 such as `pop_front` and `randomize`, and system functions. `-Wno-error=unsized-concat` and
 `-Wno-unused-result` undo these (added 2026-12-15, approved). It drops slang's error for an `always`
