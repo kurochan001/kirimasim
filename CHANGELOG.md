@@ -79,6 +79,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A sequence of a transition bin that cannot be matched without matching an ignored or illegal transition is now removed from the bin, and a bin left with no sequence is empty and stays out of coverage (19.5.5, 19.5.6). (#192)
 - With `--negative-timing-checks=on`, a module path output now changes no earlier than the delayed signal of its source when that delay is longer than the path delay, also when the function reads the undelayed terminal (31.9.1). (#235)
 - A local variable passed as an entire argument to a sequence instance whose `triggered` or `matched` is read as a whole Boolean of a sequence now flows out of the method with the value of each match, forking the thread for matches with different values (16.10). (#191)
+- A state-dependent path condition and a timing check condition now take a parenthesized min:typ:max expression and a system function call whose value is a constant; a call of a function of the design, or of a system function whose value is not constant, is now an error of the design that names 30.4.4.1. (#97)
 
 ## [0.6.1] - 2026-12-07
 

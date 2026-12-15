@@ -82,6 +82,17 @@ sir::SubroutineId Lowerer::modulePathCondition(const ast::Expression& expression
                                     "runtime selection in a specify condition");
                     break;
                 }
+                case ast::ExpressionKind::Call:
+                    // The operands of 30.4.4.1 are terminals, local
+                    // variables and nets, their selects, and constants: a
+                    // call is none of them unless it is a system function
+                    // call whose value is a constant (O12).
+                    if (!constantValue(e))
+                        error(e.sourceRange.start(),
+                              "a function call is not an operand of a state-dependent path "
+                              "condition (30.4.4.1)");
+                    break;
+                case ast::ExpressionKind::MinTypMax:
                 case ast::ExpressionKind::IntegerLiteral:
                 case ast::ExpressionKind::UnbasedUnsizedIntegerLiteral:
                 case ast::ExpressionKind::Conversion:

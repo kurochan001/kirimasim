@@ -62,6 +62,21 @@ def programs():
                      timed("if(1'b1)(a=>q)=(2:4:6);ifnone(a=>q)=13;", '#1;a=1;'),
                      f'{21+ticks} 1\nend 1\n', mtm=mode)
 
+    # The operands of a condition (30.4.4.1, O12, #97): a min:typ:max
+    # expression of constants or of terminals, which --mintypmax selects, and
+    # a system function call whose value is a constant. a rises at 21; the
+    # condition takes 3 and ifnone 7.
+    for name, condition, enabled in (
+            ('mintypmax_constants', '(0:1:0)', {'typ'}),
+            ('mintypmax_terminals', '(b:a:b)', {'typ'}),
+            ('mintypmax_outer', '(1:0:1)', {'min', 'max'}),
+            ('constant_system_call', '$bits(b)', {'min', 'typ', 'max'}),
+            ('constant_system_call_negated', '!$bits(b)', set())):
+        for mode in ('min', 'typ', 'max'):
+            yield record(f'state_operand_{name}_{mode}',
+                         timed(f'if({condition})(a=>q)=3;ifnone(a=>q)=7;', '#1;a=1;'),
+                         f'{24 if mode in enabled else 28} 1\nend 1\n', mtm=mode)
+
     for delay in (0, -3):
         source = timed(f"specparam D={delay};if(1'b1)(a=>q)=D;", '#1;a=1;#0;$display("inactive %b",q);')
         yield record('state_inactive_' + str(delay).replace('-', 'minus'), source,
@@ -157,6 +172,17 @@ def rejections():
          'expression is not valid in a state-dependent path condition'),
         ('nonintegral', 'if(value)(a=>q)=3;', 'real value=1.25;',
          'specify condition other than a pure static integral expression'),
+        # 30.4.4.1 lists no call among the operands (O12, #97): a call of a
+        # function of the design, even with constant arguments, and a
+        # system function call whose value is not constant.
+        ('call', 'if(f(b))(a=>q)=3;',
+         'function automatic bit f(input bit x);return x;endfunction',
+         'a function call is not an operand of a state-dependent path condition (30.4.4.1)'),
+        ('constant_argument_call', "if(f(1'b1))(a=>q)=3;",
+         'function automatic bit f(input bit x);return x;endfunction',
+         'a function call is not an operand of a state-dependent path condition (30.4.4.1)'),
+        ('system_call', 'if($countones({a,b}))(a=>q)=3;', '',
+         'a function call is not an operand of a state-dependent path condition (30.4.4.1)'),
     ):
         source = cell(path, declarations + '\nassign q=a;', ports='input wire a,b,output wire q')
         top = common.replace('logic a=0,b=0;', 'logic a=0,b=0;logic flag=1;')
