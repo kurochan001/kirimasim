@@ -994,6 +994,8 @@ public:
     /// Appends the values that a value, or a range without tolerance, of a
     /// bins declaration or an intersect list gives a point of this type
     /// (19.5.7; a `$` bound is a limit of the type, 11.4.13).
+    /// The covergroup name of an instance in the coverage file.
+    static std::string coverageTypeName(const ast::CovergroupType& group);
     CoverageLoss coverageEntry(const ast::CovergroupType& group, const ast::Expression& entry,
                                std::uint32_t width, bool isSigned, bool fourState,
                                std::vector<CoverageRange>& out);

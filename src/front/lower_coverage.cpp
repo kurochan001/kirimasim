@@ -6,6 +6,7 @@
 #include "slang/ast/EvalContext.h"
 #include "slang/ast/expressions/MiscExpressions.h"
 #include "slang/ast/symbols/SubroutineSymbols.h"
+#include "slang/syntax/AllSyntax.h"
 
 #include <algorithm>
 #include <unordered_set>
@@ -393,6 +394,21 @@ const Lowerer::CoverageLayout& Lowerer::coverageShape(const ast::CovergroupType&
         shape.items.push_back(std::move(item));
     }
     return coverageShapes_.emplace(&group, std::move(shape)).first->second;
+}
+
+std::string Lowerer::coverageTypeName(const ast::CovergroupType& group) {
+    // A covergroup of a class declares an anonymous type and a property of
+    // it (19.4), and slang leaves the type without a name: the covergroup
+    // identifier names it after its class (ASSERTION_COVERAGE_SPEC,
+    // "Coverage file").
+    auto name = group.getHierarchicalPath();
+    if (group.name.empty())
+        if (const auto* syntax = group.getSyntax();
+            syntax && syntax->kind == slang::syntax::SyntaxKind::CovergroupDeclaration)
+            name += "::" +
+                    std::string(
+                        syntax->as<slang::syntax::CovergroupDeclarationSyntax>().name.valueText());
+    return name;
 }
 
 Lowerer::CoverageLoss Lowerer::coverageEntry(const ast::CovergroupType& group,
@@ -1052,7 +1068,7 @@ Val Lowerer::lowerCoverageNew(const ast::NewCovergroupExpression& e) {
     std::vector<sir::Operand> args{sir::Operand::str("$coverage.new")};
     if (group.getParentScope()->asSymbol().kind == ast::SymbolKind::ClassType)
         args.push_back(classReceiver(e.sourceRange.start()).op);
-    args.push_back(sir::Operand::name(group.getHierarchicalPath()));
+    args.push_back(sir::Operand::name(coverageTypeName(group)));
     args.push_back(constant(sir::u2(32), layout.ordinal).op);
     args.push_back(constant(sir::u2(32), layout.weight).op);
     // The flags, the group's type weight and the items' type weights

@@ -74,6 +74,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A VPI routine now costs the same late in a run as early in it: handles, names, value-change callbacks and scheduled writes are found through indexes instead of walks over every handle, callback and write made since the start, so a run with a callback on every time step no longer slows down with the square of its steps. (#198)
 - `illegal_bins` of a `default sequence` now stops the run with an error at a sample that a default sequence would count, when no other transition bin of the point ends there and none is still pending; it was counted as an ordinary `default sequence` and reported nothing. (#193)
 - A coverage bin value whose x or z bits its expression computes, as from a division by zero or a parameter it names, now takes no part in its bin, with a warning; a value written with x or z digits is still matched by case equality. (#196)
+- The coverage file now names a covergroup declared in a class by its class and its identifier, as in `p::holder::cg`, so that two covergroups of one class no longer share a `type`. (#204)
 
 ## [0.6.1] - 2026-12-07
 
