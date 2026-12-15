@@ -1524,6 +1524,9 @@ private:
         bool eligible = false;
         std::uint32_t conditionIndex = kNoModulePathCondition;
         std::uint32_t order = 0;  ///< Its place among the specs as given.
+        /// The delay line of its source bit's net, if a timing check has
+        /// one (O14): the path waits for a longer delayed signal (31.9.1).
+        std::uint32_t line = kNoDelayLine;
     };
     /// A transition that a module-path origin has scheduled (P6 M2, O15).
     struct PathTransition {
@@ -2028,6 +2031,10 @@ private:
     NegativeTimingHook negativeTimingHook_;
     NegativeTimingFailure solveTimingGroup(std::uint32_t group) noexcept;
     void applyTimingLine(TimingLine& line, const std::vector<std::uint64_t>& delays);
+    /// Names in each module path the delay line of its source bit's net.
+    void linkModulePathLines() noexcept;
+    /// The delay of a path's source bit on its delay line, 0 with none.
+    std::uint64_t modulePathLineDelay(const ModulePathState& path) const noexcept;
     std::uint64_t timingViolations_ = 0;
     std::uint64_t timingTimers_ = 0;       ///< Scheduled timers not yet run or dropped.
     std::uint64_t timingStaleTimers_ = 0;  ///< Of those, the timers of closed windows.

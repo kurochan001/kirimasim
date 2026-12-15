@@ -713,6 +713,26 @@ NegativeTimingFailure Scheduler::solveTimingGroup(std::uint32_t group) noexcept 
     }
 }
 
+void Scheduler::linkModulePathLines() noexcept {
+    for (auto& path : modulePaths_) {
+        path.line = kNoDelayLine;
+        const auto& source = path.spec.source;
+        if (source.elem != 0) continue;
+        for (std::uint32_t l = 0; l < timingLines_.size(); ++l)
+            if (timingLines_[l].spec.original == source.slot &&
+                source.lsb < timingLines_[l].width) {
+                path.line = l;
+                break;
+            }
+    }
+}
+
+std::uint64_t Scheduler::modulePathLineDelay(const ModulePathState& path) const noexcept {
+    if (path.line == kNoDelayLine) return 0;
+    const auto& delays = timingLines_[path.line].delays;
+    return path.spec.source.lsb < delays.size() ? delays[path.spec.source.lsb] : 0;
+}
+
 void Scheduler::applyTimingLine(TimingLine& line, const std::vector<std::uint64_t>& delays) {
     if (delays == line.delays) return;
     const auto width = line.width;

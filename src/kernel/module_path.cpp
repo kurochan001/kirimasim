@@ -244,6 +244,9 @@ StrengthError Scheduler::configureModulePaths(std::span<const ModulePathSpec> pa
         modulePathPlace_.swap(place);
         modulePathEvaluator_ = evaluator;
         modulePathsConfigured_ = true;
+        // The timing checks and their delay lines come first: a run
+        // configures them before it starts the strength network.
+        linkModulePathLines();
         return StrengthError::None;
     } catch (const std::bad_alloc&) {
         return StrengthError::ResourceLimit;
@@ -499,7 +502,10 @@ StrengthError Scheduler::driveModulePath(std::uint32_t origin, StrengthRange val
         for (std::uint32_t i = 0; i < span.count; ++i) {
             const auto& path = modulePaths_[span.first + i];
             if (!enabled(path)) continue;
-            const auto selected = modulePathDelay(path.spec.delays, from, to);
+            // A source bit whose delayed timing check signal is later than
+            // the path delay moves the output to that time (31.9.1, O14).
+            auto selected = modulePathDelay(path.spec.delays, from, to);
+            if (selected) selected = std::max(*selected, modulePathLineDelay(path));
             if (chosen == nullptr || path.time > chosen->time ||
                 (path.time == chosen->time &&
                  ((selected && (!delay || *selected < *delay)) ||

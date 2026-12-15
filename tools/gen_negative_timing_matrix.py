@@ -31,6 +31,14 @@ so that native code is built once for the family. The matrix is:
   warning with its name and the time; and delayed signals whose delays an
   annotation changes in the middle of the run, and an annotation whose
   solve passes the largest time, which annotates nothing;
+* outputs that wait for a longer delayed signal (31.9.1, #235): a path
+  from a terminal whose delayed signal is later than the path delay
+  changes the output at the time of the delayed signal, whether the
+  function reads the terminal, its explicit delayed signal or a terminal
+  with an implicit one; with path delays longer, shorter and on either
+  side of the delay (rise and fall), parallel and full paths, the latter
+  with a second source on no delay line, a vector source whose bits have
+  different delays, and the option off;
 * the connection of a terminal's port (#234): a net, a net driven by a
   constant, a variable, a constant, a bit of a vector net, a bit of a
   vector variable, a net passed through a port of a parent, and a net
@@ -730,6 +738,90 @@ def connections():
                'expected_warnings': []}
 
 
+def path_waits():
+    """31.9.1 (#235): an output changes no earlier than the delayed signal
+    of a path's source. For each case, three cells whose paths from CLK
+    take 6, (6, 9) and 8 ns, against the delay of CLK that the reference
+    gives for $setuphold(posedge CLK, D, -7, 13) at 100 ps: 7.1 ns."""
+    limits = (-7, 13)
+    scale = 10
+    delays, _, _ = ref.negative_delays([{'kind': 'setuphold', 'ref': 'CLK', 'data': 'D',
+                                         'limits': (limits[0] * scale, limits[1] * scale)}])
+    paths = {'a': (6, 6), 'b': (6, 9), 'c': (8, 8)}
+    # CLK and EN start at 0; CLK rises at 20 and falls at 50; EN rises at
+    # 80 (full paths only).
+    stimulus = '#20 clk = 1; #30 clk = 0; #30 en = 1; #30 $finish;'
+    # function: what Q reads; explicit: the check names dCLK and dD.
+    functions = {'undelayed': ('CLK', True), 'delayed': ('dCLK', True),
+                 'implicit': ('CLK', False)}
+    for (function, (reads, explicit)), connection, on in [
+            *[(f, c, True) for f in functions.items() for c in ('parallel', 'full')],
+            (('undelayed', functions['undelayed']), 'parallel', False)]:
+        line = delays.get('CLK', 0) if on else 0
+        name = f'neg_path_waits_{function}_{connection}' + ('' if on else '_off')
+        lines = ['`timescale 1ns/100ps']
+        expected, warnings = [], []
+        for cell, (rise, fall) in paths.items():
+            delay = str(rise) if rise == fall else f'({rise}, {fall})'
+            path = '(CLK => Q)' if connection == 'parallel' else '(CLK, EN *> Q)'
+            value = reads if connection == 'parallel' else f'{reads} ^ EN'
+            check = f'$setuphold(posedge CLK, D, {limits[0]}, {limits[1]}' + (
+                ', , , , dCLK, dD);' if explicit else ');')
+            lines += [f'module cell_{cell}(input wire CLK, D, EN, output wire Q);',
+                      '  wire dCLK, dD;' if explicit else '  wire unused;',
+                      f'  assign Q = {value};', '  specify', f'    {path} = {delay};',
+                      f'    {check}']
+            if not on:
+                column = lines[-1].index(str(limits[0])) + 1
+                warnings.append(f'{name}.sv:{len(lines)}:{column}: warning: negative limit of '
+                                '$setuphold used as 0; --negative-timing-checks=on uses it '
+                                + WARNING)
+            lines += ['  endspecify', 'endmodule']
+            # In ticks of 100 ps: a change of CLK moves Q after the longer
+            # of the path delay and CLK's delay; one of EN after the path
+            # delay, as EN has no delay line.
+            # At 0, Q leaves x through the path of the smallest delay, as
+            # every source starts then (30.5, O15), and no earlier than a
+            # delayed signal it reads.
+            first = max(fall * scale, line)
+            if connection == 'full':
+                first = min(first, fall * scale)
+            if reads == 'dCLK':
+                first = max(first, line)
+            expected += [f'{cell} 0 {first}', f'{cell} 1 {200 + max(rise * scale, line)}',
+                         f'{cell} 0 {500 + max(fall * scale, line)}']
+            if connection == 'full':
+                expected.append(f'{cell} 1 {800 + rise * scale}')
+        lines += ['module top;', '  reg clk = 0, d = 0, en = 0;', '  wire qa, qb, qc;']
+        lines += [f'  cell_{c} {c}(clk, d, en, q{c});' for c in paths]
+        lines += [f'  always @(q{c}) $display("{c} %b %0t", q{c}, $realtime);' for c in paths]
+        lines += [f'  initial begin {stimulus} end', 'endmodule']
+        yield {'name': name, 'source': '\n'.join(lines) + '\n', 'flags': list(ON) if on else [],
+               'expected_lines': expected, 'expected_violations': [],
+               'expected_warnings': warnings}
+    # A vector source whose bits have different delays: each bit of the
+    # parallel path waits for its own.
+    bits = [('C[0]', -7), ('C[1]', -9)]
+    delays, _, _ = ref.negative_delays([{'kind': 'setuphold', 'ref': bit, 'data': 'D',
+                                         'limits': (setup * scale, limits[1] * scale)}
+                                        for bit, setup in bits])
+    lines = ['`timescale 1ns/100ps',
+             'module vector_cell(input wire [1:0] C, input wire D, output wire [1:0] Q);',
+             '  assign Q = C;', '  specify', '    (C => Q) = 6;']
+    lines += [f'    $setuphold(posedge {bit}, D, {setup}, {limits[1]});' for bit, setup in bits]
+    lines += ['  endspecify', 'endmodule', 'module top;', "  reg [1:0] c = 0; reg d = 0;",
+              '  wire [1:0] q;', '  vector_cell u(c, d, q);']
+    lines += [f'  always @(q[{b}]) $display("{b} %b %0t", q[{b}], $realtime);' for b in (0, 1)]
+    lines += ["  initial begin #20 c = 2'b11; #30 c = 2'b00; #30 $finish; end", 'endmodule']
+    expected = []
+    for b, (bit, _) in enumerate(bits):
+        line = delays.get(bit, 0)
+        expected += [f'{b} 0 {max(60, line)}', f'{b} 1 {200 + max(60, line)}',
+                     f'{b} 0 {500 + max(60, line)}']
+    yield {'name': 'neg_path_waits_vector', 'source': '\n'.join(lines) + '\n', 'flags': list(ON),
+           'expected_lines': expected, 'expected_violations': [], 'expected_warnings': []}
+
+
 def cases():
     for make in FAMILIES:
         for family in make():
@@ -740,6 +832,7 @@ def cases():
     yield from changed_delays()
     yield from unsolvable()
     yield from connections()
+    yield from path_waits()
 
 
 def main():
