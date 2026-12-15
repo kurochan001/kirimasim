@@ -97,6 +97,10 @@ value does under UNSPECIFIED_BEHAVIOR.md L12. A value that the coverpoint type d
 no part, where slang's text says that it becomes another value, and an x or z digit written in a
 bin that is not a wildcard bin matches by case equality without a warning (19.5.4).
 `-Wcoverage-bin-value` turns them on again (added 2026-12-15, approved).
+It turns off slang's `edge-path-no-data-source`, which slang makes an error since the pin
+`ee345d42`: in 1800-2023, Syntax 30-4 (A.7.2) gives each edge-sensitive path a form without a data
+source expression, and 30.4.3 calls that expression optional. `-Wedge-path-no-data-source` turns it
+on again (added 2026-12-15, approved).
 
 The existing compatibility delegation is implemented through the pinned slang
 profiles. Omitted/`default` preserves strict defaults; `vcs` and `all` select
