@@ -37,6 +37,9 @@ bool setUpDriver(slang::driver::Driver& driver, std::span<const std::string> arg
     // kirimasim gives its own warnings for the bin values of 19.5.7, with
     // what each value does (UNSPECIFIED_BEHAVIOR.md L12; CLI.md 2.1).
     argv.push_back("-Wno-coverage-bin-value");
+    // 1800-2023 gives each edge-sensitive path a form without a data source
+    // (Syntax 30-4, A.7.2; 30.4.3), which slang reports as an error (CLI.md 2.1).
+    argv.push_back("-Wno-edge-path-no-data-source");
     // slang's errors on code the standard allows are warnings (CLI.md 2.1),
     // before the user's options, so that -Werror=<name> wins.
     for (const char* allowed : {"-Wno-error=index-oob", "-Wno-error=range-oob",

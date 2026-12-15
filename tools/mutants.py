@@ -2708,6 +2708,8 @@ MUTANTS = [
      'argv.push_back("-Werror=unsized-concat");', ''),
     ("front: a discarded function result does not warn", "src/front/front.cpp",
      'argv.push_back("-Wunused-result");', ''),
+    ("front: an edge-sensitive path without a data source is an error", "src/front/front.cpp",
+     'argv.push_back("-Wno-edge-path-no-data-source");', ''),
     ("front: slang rejects an always procedure that never waits", "src/front/front.cpp",
      "slang::DiagnosticSeverity::Ignored);", "slang::DiagnosticSeverity::Error);"),
     ("front: an always procedure that never waits is unsupported", "src/front/lower.cpp",
