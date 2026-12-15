@@ -1406,3 +1406,7 @@ set_tests_properties(tools/uvm_workload_timing PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_alias_pattern_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_alias_pattern_matrix.py --check)
 set_tests_properties(tools/gen_alias_pattern_matrix PROPERTIES LABELS Tools)
+
+add_test(NAME tools/gen_switch_nettype_alias_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_switch_nettype_alias_matrix.py --check)
+set_tests_properties(tools/gen_switch_nettype_alias_matrix PROPERTIES LABELS Tools)
