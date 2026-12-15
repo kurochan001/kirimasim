@@ -9,7 +9,7 @@ sets apart from slang's defaults because the standard asks for them
   tools/gen_standard_diagnostic_matrix.py           # writes the files
   tools/gen_standard_diagnostic_matrix.py --check   # exit 1 if a file differs from what it would write
 
-The rules (CLI.md 2.1, added 2026-12-15 and 2026-12-16; #82, #169, #200):
+The rules (CLI.md 2.1, added 2026-12-15 and 2026-12-16; #82, #169, #195, #200):
 
 - An unsized constant number in a concatenation is an error (11.4.12),
   at the number: a decimal number, a based number with no size, and '0,
@@ -25,6 +25,14 @@ The rules (CLI.md 2.1, added 2026-12-15 and 2026-12-16; #82, #169, #200):
   limit: each limit of $setup, $hold, $removal, $recovery, $skew,
   $timeskew, $fullskew (both), $width (the limit and the threshold) and
   $period, written as an integer, a real and a specparam.
+- The argument of $isunbounded that is not a parameter name is an error
+  (20.6.3), at the argument: a literal, a variable and an expression of
+  a parameter, in an initial procedure, a task, a function of a package
+  and a method.
+- A cycle delay whose constant count is negative is an error (14.11), at
+  the count: a literal, a localparam and an expression, before a
+  statement in an initial procedure and a task, and inside a
+  synchronous drive.
 
 The axes: for the concatenation, the spelling of the number and where the
 concatenation is (a continuous assignment, an initial procedure, a
@@ -35,7 +43,10 @@ without the cast. The legal neighbours, in their own designs: sized
 numbers, parameters, variables, string literals, casts and conditionals in
 a concatenation; a void function, a task and a function in an expression;
 zero and positive limits of every check, and the negative limits that
-31.9 allows to $setuphold and $recrem. With -Wno-error=negative-timing-limit
+31.9 allows to $setuphold and $recrem; $isunbounded of a parameter, a
+localparam, a package parameter and a class parameter; cycle delays of 0,
+a constant, a parameter and a variable, and the skews that 14.3 allows.
+With -Wno-error=negative-timing-limit
 a negative limit is used as 0 (UNSPECIFIED_BEHAVIOR.md O11), which
 gen_timing_check_eval_matrix.py runs.
 """
@@ -182,6 +193,99 @@ def timing_tests():
                              timing_design(check.replace("{L}", MARK + limit)), message)
 
 
+# (key, the argument of $isunbounded that is not a parameter name).
+UNBOUNDED_ARGS = [("literal", "5"), ("variable", "n"), ("expression", "P + 1")]
+UNBOUNDED_PLACES = ["initial", "task", "package_function", "method"]
+
+
+def unbounded_design(place, arg):
+    call = f"$isunbounded({MARK}{arg})"
+    if place == "initial":
+        return ["module top;", "  parameter int P = 3;", "  int n = 1;",
+                f"  initial $display(\"%b\", {call});", "endmodule"]
+    if place == "task":
+        return ["module top;", "  parameter int P = 3;", "  task automatic show();",
+                "    int n = 1;", f"    $display(\"%b\", {call});", "  endtask",
+                "  initial show();", "endmodule"]
+    if place == "package_function":
+        return ["package parts;", "  parameter int P = 3;", "  function automatic bit f();",
+                "    int n = 1;", f"    return {call};", "  endfunction", "endpackage",
+                "module top;", "  initial $display(\"%b\", parts::f());", "endmodule"]
+    return ["class holder #(parameter int P = 3);", "  function bit f();", "    int n = 1;",
+            f"    return {call};", "  endfunction", "endclass", "module top;",
+            "  holder #() h = new;", "  initial $display(\"%b\", h.f());", "endmodule"]
+
+
+def unbounded_tests():
+    for key, arg in UNBOUNDED_ARGS:
+        for place in UNBOUNDED_PLACES:
+            yield error_test(f"{PREFIX}isunbounded_argument_{key}_{place}",
+                             f"illegal: the argument of $isunbounded is a {key}, not a parameter "
+                             f"name, in {place.replace('_', ' ')}", "20.6.3",
+                             "the argument of $isunbounded is not a parameter name",
+                             unbounded_design(place, arg),
+                             "argument to $isunbounded must be the name of a parameter "
+                             "[-Wisunbounded-param-arg]")
+
+
+# (key, the negative count of a cycle delay).
+CYCLE_COUNTS = [("literal", "-1"), ("localparam", "NEG"), ("expression", "1 - 3")]
+# (key, where the cycle delay is).
+CYCLE_PLACES = [("initial", "an initial procedure"), ("task", "a task"),
+                ("drive", "a synchronous drive")]
+
+
+def cycle_design(place, count):
+    lines = ["`timescale 1ns/1ns", "module top;", "  localparam int NEG = -1;",
+             "  logic clk = 0, d = 0;", "  always #5 clk = ~clk;",
+             "  clocking cb @(posedge clk); output q = d; endclocking",
+             "  default clocking cb;"]
+    delay = f"##({MARK}{count})"
+    if place == "initial":
+        lines += [f"  initial begin {delay}; $display(\"%0t\", $time); $finish; end"]
+    elif place == "task":
+        lines += [f"  task automatic wait_some(); {delay}; endtask",
+                  "  initial begin wait_some(); $display(\"%0t\", $time); $finish; end"]
+    else:
+        lines += [f"  initial begin cb.q <= {delay} 1'b1; #30 $finish; end"]
+    return lines + ["endmodule"]
+
+
+def cycle_tests():
+    for key, count in CYCLE_COUNTS:
+        for place, where in CYCLE_PLACES:
+            yield error_test(f"{PREFIX}negative_cycle_delay_{key}_{place}",
+                             f"illegal: a cycle delay whose count ({key}) is negative, in {where}",
+                             "14.11", "the count of a cycle delay is a negative constant",
+                             cycle_design(place, count),
+                             "cycle delay must evaluate to a non-negative integer value "
+                             "[-Winvalid-clocking-delay]")
+
+
+def legal_clocking():
+    name = f"{PREFIX}legal_unbounded_and_clocking"
+    lines = header(name, "the legal neighbours of the $isunbounded and cycle delay errors: "
+                   "$isunbounded of a parameter, a localparam, a package parameter and a class "
+                   "parameter; the skews that 14.3 allows; cycle delays of 0, a constant, a "
+                   "parameter and a variable", "simulation", "20.6.3 14.3 14.11",
+                   [":top_module: top", f":expected_stdout: @{name}.expected", "*/", NOTE])
+    lines += ["`timescale 1ns/1ns", "package parts;", "  parameter int PP = $;", "endpackage",
+              "class holder #(parameter int CP = $);",
+              "  static function bit f(); return $isunbounded(CP); endfunction", "endclass",
+              "module top;", "  parameter int P = $;", "  localparam int LP = 5;",
+              "  localparam int TWO = 2;", "  parameter time T = 2ns;",
+              "  logic clk = 0, d = 0;", "  int n = 1;", "  always #5 clk = ~clk;",
+              "  clocking cb @(posedge clk);", "    default input #1step output #0;",
+              "    input #1 a1 = d;", "    input #1ns a2 = d;", "    input #(TWO) a3 = d;",
+              "    output #T q = d;", "  endclocking", "  default clocking cb;",
+              "  initial begin",
+              "    $display(\"isunbounded %b %b %b %b\", $isunbounded(P), $isunbounded(LP), "
+              "$isunbounded(parts::PP), holder#()::f());",
+              "    ##0; ##2; ##(n); ##TWO;", "    $display(\"cycles at %0t\", $time);",
+              "    $finish;", "  end", "endmodule"]
+    return name, lines, ["isunbounded 1 0 1 1", "cycles at 55"]
+
+
 def legal_timing():
     name = f"{PREFIX}legal_timing_limits"
     lines = header(name, "the legal neighbours of negative timing check limits: zero and positive "
@@ -310,13 +414,13 @@ def legal_concat():
 
 def files():
     out = {}
-    for name, lines in [*concat_tests(), *timing_tests()]:
+    for name, lines in [*concat_tests(), *timing_tests(), *unbounded_tests(), *cycle_tests()]:
         out[f"{name}.sv"] = "\n".join(lines) + "\n"
     for name, lines, stdout, stderr in result_tests():
         out[f"{name}.sv"] = "\n".join(lines) + "\n"
         out[f"{name}.expected"] = "\n".join(stdout) + "\n"
         out[f"{name}.stderr"] = "\n".join(stderr) + "\n"
-    for name, lines, stdout in (legal_concat(), legal_timing()):
+    for name, lines, stdout in (legal_concat(), legal_timing(), legal_clocking()):
         out[f"{name}.sv"] = "\n".join(lines) + "\n"
         out[f"{name}.expected"] = "\n".join(stdout) + "\n"
     return out
