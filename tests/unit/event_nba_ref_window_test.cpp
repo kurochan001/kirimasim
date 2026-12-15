@@ -344,7 +344,7 @@ TEST(EventNbaRefWindow, RuntimePartsOfRuntimeParentsKeepTheirBoundary) {
     const auto compiled = compileDetached(R"sv(module top;
 logic [1:0][7:0] value;
 initial begin
-  int parent=1,position=2;
+  static int parent=1,position=2;
   value[parent][position+:2]=2'b0;
 end
 endmodule

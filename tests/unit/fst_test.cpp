@@ -221,11 +221,12 @@ TEST_P(FstMatrix, FullWidthValuesShareTheSourceContextRules) {
                       " end end endmodule";
             break;
         case 4:
-            source += "module top; initial begin:region " + declaration + body + " end endmodule";
+            source +=
+                "module top; initial begin:region static " + declaration + body + " end endmodule";
             break;
         case 5:
-            source +=
-                "module top; task run; " + declaration + body + " endtask initial run(); endmodule";
+            source += "module top; task run; static " + declaration + body +
+                      " endtask initial run(); endmodule";
             break;
         default: FAIL() << "invalid source context";
     }

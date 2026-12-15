@@ -2714,6 +2714,8 @@ MUTANTS = [
      'argv.push_back("-Werror=isunbounded-param-arg");', ''),
     ("front: %v of a value wider than one bit is not an error", "src/front/front.cpp",
      'argv.push_back("-Werror=format-multibit-strength");', ''),
+    ("front: an initialized static variable without the keyword is not an error",
+     "src/front/front.cpp", 'argv.push_back("-Werror=explicit-static");', ''),
     ("front: a discarded function result does not warn", "src/front/front.cpp",
      'argv.push_back("-Wunused-result");', ''),
     ("front: an edge-sensitive path without a data source is an error", "src/front/front.cpp",

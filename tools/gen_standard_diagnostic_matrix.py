@@ -38,6 +38,13 @@ The rules (CLI.md 2.1, added 2026-12-15 and 2026-12-16; #82, #121, #169, #195, #
   a vector variable, the literal 1, an enumeration, a part-select of a
   net and a packed structure in $display, and a vector net in $write,
   $sformatf, $strobe, $monitor and $fdisplay.
+- A variable declared with an initializer, where it is static by default
+  but could be declared automatic, without the keyword static, is an
+  error (6.21), at its name: in an initial, always and final procedure, a
+  named block and a fork in an initial procedure, a static task and
+  function of a module and a package, an initial procedure in a generate
+  block, an interface and a program; and in an initial procedure, a vector,
+  a string and the second of a list.
 
 The axes: for the concatenation, the spelling of the number and where the
 concatenation is (a continuous assignment, an initial procedure, a
@@ -53,7 +60,10 @@ localparam, a package parameter and a class parameter; cycle delays of 0,
 a constant, a parameter and a variable, and the skews that 14.3 allows;
 %v of a scalar net, a bit of a vector net, 1'b1 and a scalar variable,
 and a vector through a format given at run time, which is not checked
-and keeps the extension of SYSTEM_TASKS.md 3.10.
+and keeps the extension of SYSTEM_TASKS.md 3.10; and initialized
+variables with the keyword static or automatic, without an initializer,
+at module level, in an automatic task and function, a class method, a
+for loop and a program automatic.
 With -Wno-error=negative-timing-limit
 a negative limit is used as 0 (UNSPECIFIED_BEHAVIOR.md O11), which
 gen_timing_check_eval_matrix.py runs.
@@ -341,6 +351,89 @@ def legal_strength():
     return name, lines, ["net We1 bit Pu0 literal St1 variable St0", "run time St1_St0"]
 
 
+# (key, where, design with MARK before the name of the variable).
+STATIC_PLACES = [
+    ("initial", "an initial procedure",
+     ["module top;", "  initial begin", f"    int {MARK}x = 1;", "    $display(\"%0d\", x);",
+      "  end", "endmodule"]),
+    ("always", "an always procedure",
+     ["module top;", "  event go;", "  always @(go) begin", f"    int {MARK}x = 1;",
+      "    $display(\"%0d\", x);", "  end", "  initial #1 ->go;", "endmodule"]),
+    ("final", "a final procedure",
+     ["module top;", "  final begin", f"    int {MARK}x = 1;", "    $display(\"%0d\", x);",
+      "  end", "endmodule"]),
+    ("named_block", "a named block in an initial procedure",
+     ["module top;", "  initial begin", "    begin : inner", f"      int {MARK}x = 1;",
+      "      $display(\"%0d\", x);", "    end", "  end", "endmodule"]),
+    ("fork", "a fork in an initial procedure",
+     ["module top;", "  initial fork", f"    int {MARK}x = 1;", "    $display(\"%0d\", x);",
+      "  join", "endmodule"]),
+    ("task", "a static task",
+     ["module top;", "  task t;", f"    int {MARK}x = 1;", "    $display(\"%0d\", x);",
+      "  endtask", "  initial t();", "endmodule"]),
+    ("function", "a static function",
+     ["module top;", "  function int f();", f"    int {MARK}x = 1;", "    return x;",
+      "  endfunction", "  initial $display(\"%0d\", f());", "endmodule"]),
+    ("package_task", "a static task of a package",
+     ["package parts;", "  task t;", f"    int {MARK}x = 1;", "    $display(\"%0d\", x);",
+      "  endtask", "endpackage", "module top;", "  initial parts::t();", "endmodule"]),
+    ("generate", "an initial procedure in a generate block",
+     ["module top;", "  if (1) begin : g", "    initial begin", f"      int {MARK}x = 1;",
+      "      $display(\"%0d\", x);", "    end", "  end", "endmodule"]),
+    ("interface", "an initial procedure of an interface",
+     ["interface box;", "  initial begin", f"    int {MARK}x = 1;", "    $display(\"%0d\", x);",
+      "  end", "endinterface", "module top;", "  box u();", "endmodule"]),
+    ("program", "an initial procedure of a program",
+     ["program prog;", "  initial begin", f"    int {MARK}x = 1;", "    $display(\"%0d\", x);",
+      "  end", "endprogram", "module top;", "  prog u();", "endmodule"]),
+    ("vector", "an initial procedure, a vector",
+     ["module top;", "  initial begin", f"    logic [3:0] {MARK}x = 4'h5;",
+      "    $display(\"%0d\", x);", "  end", "endmodule"]),
+    ("string", "an initial procedure, a string",
+     ["module top;", "  initial begin", f"    string {MARK}x = \"a\";", "    $display(\"%s\", x);",
+      "  end", "endmodule"]),
+    ("list", "an initial procedure, the second of a list",
+     ["module top;", "  initial begin", f"    int y, {MARK}x = 1;", "    $display(\"%0d\", x);",
+      "  end", "endmodule"]),
+]
+
+
+def static_tests():
+    for key, where, design in STATIC_PLACES:
+        yield error_test(f"{PREFIX}implicit_static_initializer_{key}",
+                         f"illegal: a variable with an initializer and without the keyword static, "
+                         f"in {where}", "6.21",
+                         "a static variable that could be automatic is initialized without the "
+                         "keyword static", design,
+                         "initializing a static variable in a procedural context requires an "
+                         "explicit 'static' keyword [-Wexplicit-static]")
+
+
+def legal_static():
+    name = f"{PREFIX}legal_static_initializer"
+    lines = header(name, "the legal neighbours of the explicit static error: the keywords static "
+                   "and automatic, a declaration without an initializer, a variable at module "
+                   "level, an automatic task and function, a class method, a for loop and a "
+                   "program automatic", "simulation", "6.21",
+                   [":top_module: top", f":expected_stdout: @{name}.expected", "*/", NOTE])
+    lines += ["program automatic aprog;", "  initial begin", "    int pa = 7;",
+              "    $display(\"program automatic %0d\", pa);", "  end", "endprogram",
+              "class counter;", "  function int step();", "    int s = 2;", "    return s;",
+              "  endfunction", "endclass", "module top;", "  int m = 3;",
+              "  task automatic at();", "    int t = 4;",
+              "    $display(\"automatic task %0d\", t);", "  endtask",
+              "  function automatic int af();", "    int v = 5;", "    return v;",
+              "  endfunction", "  aprog u();", "  initial begin", "    static int s = 1;",
+              "    automatic int a = 2;", "    int plain;", "    counter c;", "    plain = 6;",
+              "    c = new;",
+              "    $display(\"module %0d static %0d automatic %0d plain %0d\", m, s, a, plain);",
+              "    at();", "    $display(\"automatic function %0d\", af());",
+              "    $display(\"method %0d\", c.step());",
+              "    for (int i = 0; i < 1; i++) $display(\"loop %0d\", i);", "  end", "endmodule"]
+    return name, lines, ["module 3 static 1 automatic 2 plain 6", "automatic task 4",
+                         "automatic function 5", "method 2", "loop 0", "program automatic 7"]
+
+
 def legal_timing():
     name = f"{PREFIX}legal_timing_limits"
     lines = header(name, "the legal neighbours of negative timing check limits: zero and positive "
@@ -470,14 +563,14 @@ def legal_concat():
 def files():
     out = {}
     for name, lines in [*concat_tests(), *timing_tests(), *unbounded_tests(), *cycle_tests(),
-                        *strength_tests()]:
+                        *strength_tests(), *static_tests()]:
         out[f"{name}.sv"] = "\n".join(lines) + "\n"
     for name, lines, stdout, stderr in result_tests():
         out[f"{name}.sv"] = "\n".join(lines) + "\n"
         out[f"{name}.expected"] = "\n".join(stdout) + "\n"
         out[f"{name}.stderr"] = "\n".join(stderr) + "\n"
     for name, lines, stdout in (legal_concat(), legal_timing(), legal_clocking(),
-                                legal_strength()):
+                                legal_strength(), legal_static()):
         out[f"{name}.sv"] = "\n".join(lines) + "\n"
         out[f"{name}.expected"] = "\n".join(stdout) + "\n"
     return out
