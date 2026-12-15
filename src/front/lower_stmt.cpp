@@ -580,12 +580,64 @@ Val Lowerer::foreachElement(const Val& container, const ast::VariableSymbol& ite
     return emit(Op::ContainerRead, element, std::move(operands), sl);
 }
 
+Val Lowerer::foreachHas(const Val& container, const ast::VariableSymbol& iterator,
+                        slang::SourceLocation sl) {
+    // Whether the element of an outer dimension at its loop variable's
+    // current key or index is still in the container (J11): the key is
+    // present, or the index is below the size.
+    if (container.type.kind == sir::TypeKind::Assoc) {
+        const auto parts = design_.typeEntry(container.type.detail).keyParts;
+        const auto first = foreachKey(iterator, sl);
+        std::vector<Operand> operands{container.op};
+        for (std::uint32_t j = 0; j < parts.size(); ++j) {
+            const sir::FrameVarId part{first.index() + j};
+            const auto value = emit(Op::Fload, frameVar(part).type, {Operand::frame(part)}, sl);
+            operands.push_back(coerce(value, parts[j], sl).op);
+        }
+        const auto at = emit(Op::AssocFind, sir::s2(64), std::move(operands), sl);
+        return emit(Op::Ge, sir::u2(1), {at.op, constant(sir::s2(64), 0).op}, sl);
+    }
+    const auto index = frameVarOf(iterator, sl);
+    const auto current = emit(Op::Fload, frameVar(index).type, {Operand::frame(index)}, sl);
+    const auto size = emit(Op::ContainerSize, sir::u2(64), {container.op}, sl);
+    return emit(Op::Lt, sir::u2(1), {coerce(current, sir::u2(64), sl).op, size.op}, sl);
+}
+
+// J11: a dimension goes on only while every entry of a dynamic outer
+// dimension that holds it is present, checked from the outermost so that
+// no read reaches an absent entry; otherwise go to absent.
+template <class ContainerAt>
+void Lowerer::foreachHolders(const ast::ForeachLoopStatement& f, std::size_t dimension,
+                             sir::BlockId absent, slang::SourceLocation sl,
+                             ContainerAt containerAt) {
+    for (std::size_t d = 0; d < dimension; ++d) {
+        const auto& dim = f.loopDims[d];
+        // A fixed dimension always holds its element.
+        if (dim.range || dim.loopVar == nullptr) continue;
+        const auto container = containerAt(d);
+        if (!sir::isContainer(container.type)) continue;
+        const auto present = foreachHas(container, *dim.loopVar, sl);
+        const auto next = newBlock();
+        terminate(Op::BrIf, {present.op, Operand::block(next), Operand::block(absent)}, sl);
+        setBlock(next);
+    }
+}
+
+namespace {
+/// Whether a dynamic outer dimension with a loop variable holds this one.
+bool foreachHeld(const ast::ForeachLoopStatement& f, std::size_t dimension) {
+    for (std::size_t d = 0; d < dimension; ++d)
+        if (!f.loopDims[d].range && f.loopDims[d].loopVar != nullptr) return true;
+    return false;
+}
+}  // namespace
+
 // J9: retain the key across the body, then search the current array for its
 // successor. The array and position passed to visit come from the same lookup.
-template <class ReadContainer, class LowerBody>
+template <class ReadContainer, class LowerBody, class Holders>
 void Lowerer::lowerAssocForeach(sir::FrameVarId key, const Val& initial, std::size_t owner,
                                 slang::SourceLocation sl, ReadContainer readContainer,
-                                LowerBody lowerBody) {
+                                LowerBody lowerBody, Holders holders) {
     // Every index type takes the rule of next(): after each iteration the
     // least key now present that is greater than the key just visited, so
     // a deletion or insertion in the body moves no other key's turn
@@ -617,6 +669,8 @@ void Lowerer::lowerAssocForeach(sir::FrameVarId key, const Val& initial, std::si
     if (!b_.dead) jump(continueTarget(loop), sl);
     if (b_.loops[loop].continueTo != sir::kNone) {
         setBlock(b_.loops[loop].continueTo);
+        // The array is read again through the entries that hold it (J11).
+        holders(breakTarget(loop));
         std::vector<Operand> search;
         for (std::uint32_t j = 0; j < parts.size(); ++j) {
             const sir::FrameVarId part{key.index() + j};
@@ -643,7 +697,7 @@ void Lowerer::lowerDynamicForeach(const ast::ForeachLoopStatement& f, std::size_
     // The container of dimension k, read from the array through the current
     // indices or keys of the outer dimensions. It is read again inside the
     // loop, where a value from before a wait in the body cannot be used.
-    const auto dimensionValue = [&] {
+    const auto containerAt = [&](std::size_t depth) {
         // A container of structures is walked through its first member's
         // container, which holds the same indices or keys (SIR_SPEC.md 4.2).
         auto value = [&] {
@@ -652,17 +706,22 @@ void Lowerer::lowerDynamicForeach(const ast::ForeachLoopStatement& f, std::size_
             if (!members) unsupported(sl, "foreach of this container of unpacked structures");
             return loadStorage(*members, sl);
         }();
-        for (std::size_t d = 0; d < k; ++d) {
+        for (std::size_t d = 0; d < depth; ++d) {
             if (!sir::isContainer(value.type)) unsupported(sl, "foreach of this nested dimension");
             value = foreachElement(value, *f.loopDims[d].loopVar, sl);
         }
         return value;
     };
+    const auto dimensionValue = [&] { return containerAt(k); };
+    const auto holders = [&](sir::BlockId absent) {
+        if (k > 0) foreachHolders(f, k, absent, sl, containerAt);
+    };
     const auto value = dimensionValue();
     const auto& iterator = *f.loopDims[k].loopVar;
     if (value.type.kind == sir::TypeKind::Assoc) {
-        lowerAssocForeach(foreachKey(iterator, sl), value, b_.loops.size() - k, sl, dimensionValue,
-                          [&] { lowerDynamicForeach(f, k + 1, sl); });
+        lowerAssocForeach(
+            foreachKey(iterator, sl), value, b_.loops.size() - k, sl, dimensionValue,
+            [&] { lowerDynamicForeach(f, k + 1, sl); }, holders);
         return;
     }
     const bool string = value.type.kind == sir::TypeKind::String;
@@ -684,6 +743,7 @@ void Lowerer::lowerDynamicForeach(const ast::ForeachLoopStatement& f, std::size_
     const auto loop = b_.loops.size();
     b_.loops.push_back(Loop{.named = b_.named.size(), .lexicalDepth = b_.lexicalStack.size()});
     b_.loops.back().breakOwner = loop - k;
+    holders(breakTarget(loop));
     const auto i = coerce(emit(Op::Fload, type, {Operand::frame(index)}, sl), sir::u2(64), sl);
     const auto n = emit(Op::Fload, sir::u2(64), {Operand::frame(limit)}, sl);
     const auto test = emit(Op::Lt, sir::u2(1), {i.op, n.op}, sl);
@@ -755,6 +815,11 @@ void Lowerer::lowerMixedForeach(const ast::ForeachLoopStatement& f, std::size_t 
         lowerMixedForeach(f, dimension + 1, owner, sl);
         return;
     }
+    const auto containerAt = [&](std::size_t depth) { return foreachContainerAt(f, depth, sl); };
+    const bool held = foreachHeld(f, dimension);
+    const auto holders = [&](sir::BlockId absent) {
+        if (held) foreachHolders(f, dimension, absent, sl, containerAt);
+    };
     std::optional<sir::FrameVarId> limit;
     if (!dim.range) {
         const auto value = foreachContainerAt(f, dimension, sl);
@@ -762,7 +827,7 @@ void Lowerer::lowerMixedForeach(const ast::ForeachLoopStatement& f, std::size_t 
             lowerAssocForeach(
                 foreachKey(*dim.loopVar, sl), value, owner, sl,
                 [&] { return foreachContainerAt(f, dimension, sl); },
-                [&] { lowerMixedForeach(f, dimension + 1, owner, sl); });
+                [&] { lowerMixedForeach(f, dimension + 1, owner, sl); }, holders);
             return;
         }
         limit = newFrameVar(sir::u2(64));
@@ -786,6 +851,7 @@ void Lowerer::lowerMixedForeach(const ast::ForeachLoopStatement& f, std::size_t 
     const auto loop = b_.loops.size();
     b_.loops.push_back(Loop{.named = b_.named.size(), .lexicalDepth = b_.lexicalStack.size()});
     b_.loops.back().breakOwner = owner;
+    holders(breakTarget(loop));
     const auto current = emit(Op::Fload, type, {Operand::frame(index)}, sl);
     const auto test = [&] {
         if (dim.range)

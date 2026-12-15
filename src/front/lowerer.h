@@ -615,10 +615,15 @@ public:
     void lowerDynamicForeach(const ast::ForeachLoopStatement&, std::size_t, slang::SourceLocation);
     void lowerMixedForeach(const ast::ForeachLoopStatement&, std::size_t dimension,
                            std::size_t owner, slang::SourceLocation);
-    template <class ReadContainer, class LowerBody>
+    template <class ReadContainer, class LowerBody, class Holders>
     void lowerAssocForeach(sir::FrameVarId key, const Val& initial, std::size_t owner,
                            slang::SourceLocation sl, ReadContainer readContainer,
-                           LowerBody lowerBody);
+                           LowerBody lowerBody, Holders holders);
+    Val foreachHas(const Val& container, const ast::VariableSymbol& iterator,
+                   slang::SourceLocation sl);
+    template <class ContainerAt>
+    void foreachHolders(const ast::ForeachLoopStatement& f, std::size_t dimension,
+                        sir::BlockId absent, slang::SourceLocation sl, ContainerAt containerAt);
     sir::FrameVarId foreachKey(const ast::VariableSymbol& iterator, slang::SourceLocation sl);
     Val foreachElement(const Val& container, const ast::VariableSymbol& iterator,
                        slang::SourceLocation sl);
