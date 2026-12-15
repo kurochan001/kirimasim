@@ -363,6 +363,10 @@ def values():
         'reject': [d('5', '2')],
         'reject_error': [d('5', '1', '2')],
         'limits_kept': [d('5', None, None)],
+        'reject_kept': [d('5', None, '6')],
+        'error_kept': [d('5', '1', None)],
+        'limits_kept_six': [d('5', None, None), d('6', None, None), d('7', '1', None),
+                            d('8', None, '9'), d('9', None, None), d('10', '2', '3')],
         'limits_only': [d(None, '1', '2')],
         'limits_spread': [d('5', '1', '2'), d('6', '2', '3'), d('7', '3', '3')],
         'mixed_counts': [d('5'), d('6', '1', '2')],
@@ -375,15 +379,23 @@ def values():
     for name, vals in {'one': [d('0.5')], 'two': [d('1'), d('-0.5')],
                        'negative': [d('-3')], 'limits': [d('1', '0.5', '1')],
                        'rounding': [d('-0.0015')],
-                       'empty': [d(None), d('1')]}.items():
+                       'empty': [d(None), d('1')],
+                       'limits_kept': [d('1', None, None), d('2', '0.5', None)]}.items():
         yield single_cell_case('increment_' + name, [iopath('a', 'y', *vals, increment=True)],
                                block='INCREMENT')
     yield single_cell_case('increment_after_absolute', [], blocks=[
         ('ABSOLUTE', [iopath('a', 'y', d('4', '1', '2'))]),
         ('INCREMENT', [iopath('a', 'y', d('1', '1', '1'), increment=True)])])
-    # A limit kept as a percentage moves with the delay (section 5).
+    # A limit that an item leaves empty holds its time when the delay moves,
+    # a percentage too (section 5; 32.5).
     yield single_cell_case('percent_kept', [], blocks=[
         ('PULSE', [pathpulse('PATHPULSEPERCENT', '25', '50', ports=('a', 'y'))]),
+        ('ABSOLUTE', [iopath('a', 'y', d('8', None, None))])])
+    yield single_cell_case('pathpulse_kept', [], blocks=[
+        ('PULSE', [pathpulse('PATHPULSE', '0.5', '1', ports=('a', 'y'))]),
+        ('ABSOLUTE', [iopath('a', 'y', d('8', None, None))])])
+    yield single_cell_case('percent_kept_twice', [], blocks=[
+        ('ABSOLUTE', [iopath('a', 'y', d('4', None, None))]),
         ('ABSOLUTE', [iopath('a', 'y', d('8', None, None))])])
     yield single_cell_case('pulse_options', [iopath('a', 'y', d('8'))], percent=(25, 50),
                            args=['--pulse-reject=25', '--pulse-error=50'])
@@ -609,6 +621,7 @@ def errors():
 
 BUFFER = ('module b1(input a, output y);\n  assign y = a;\n'
           '  specify\n    (a => y) = (1, 2);\n  endspecify\nendmodule\n')
+BUFFER_ZERO = BUFFER.replace('(1, 2)', '0')
 STIMULUS = [(10000, '1'), (20000, '0'), (30000, '1'), (30500, '0'), (40000, '1'), (42500, '0'),
             (50000, '1'), (50900, '0')]
 
@@ -622,9 +635,20 @@ def simulated():
         'reject': [d('3', '1'), d('4', '1')],
         'reject_error': [d('3', '0.6', '2.6'), d('4', '0.6', '2.6')],
         'increment': [d('2'), d('2')],
+        'limits_kept': [d('3', None, None), d('4', None, None)],
+        'error_kept': [d('3', '0.6', None), d('4', '0.6', None)],
     }
-    for name, vals in rows.items():
+    # A path of delay 0, whose limits are 0: an item that leaves them empty
+    # keeps them at 0 (32.5), one value sets them from the new delay (32.7).
+    zero_rows = {
+        'zero_limits_kept': [d('3', None, None)],
+        'zero_delay_only': [d('3')],
+        'zero_limits_given': [d('3', '0', '0')],
+    }
+    for name, vals in [*rows.items(), *zero_rows.items()]:
         increment = name == 'increment'
+        zero = name in zero_rows
+        before = [0, 0] if zero else [1000, 2000]
         item = iopath('a', 'y', *vals, increment=increment)
         sdf = Sdf('t.sdf')
         sdf.cells.append(sdf.cell('b1', 'u', [('INCREMENT' if increment else 'ABSOLUTE',
@@ -632,7 +656,7 @@ def simulated():
         cell = reference.Cell('top.u', [
             {'inputs': [('a', 0, 0, False)], 'outputs': [('y', 0, 0, False)],
              'connection': 'parallel', 'edge': 'any', 'enable': 'always', 'condition': None,
-             'delays': paths_reference.table([1000, 2000]),
+             'delays': paths_reference.table(before),
              'limits': {t: (('percent', 100), ('percent', 100)) for t in reference.ORDER}}],
             -12, GLOBAL)
         reference.apply(cell, item, reference.Options(), -9)
@@ -641,7 +665,7 @@ def simulated():
                      reference.limit_ticks(row['limits'][t][1], row['delays'][t]))
                  for t in reference.ORDER}
         written = {'source': 'a', 'edge': 'any', 'delays': row['delays'], 'pulse': pulse}
-        original = {'source': 'a', 'edge': 'any', 'delays': paths_reference.table([1000, 2000])}
+        original = {'source': 'a', 'edge': 'any', 'delays': paths_reference.table(before)}
         changes = [(t, 'a', v) for t, v in STIMULUS]
         out = paths_reference.run({'a': '0'}, changes, lambda v: v['a'], [original],
                                   writes=[(1000, 0, written)])
@@ -654,7 +678,8 @@ def simulated():
         for time, v in STIMULUS:
             script.append(f"    #{time - at} a = 1'b{v};")
             at = time
-        source = ('`timescale 1ns/1ps\n' + BUFFER + '`timescale 1ps/1ps\nmodule top;\n'
+        source = ('`timescale 1ns/1ps\n' + (BUFFER_ZERO if zero else BUFFER) +
+                  '`timescale 1ps/1ps\nmodule top;\n'
                   "  logic a = 1'b0;\n  wire y;\n  b1 u(a, y);\n"
                   '  always @(y) $display("%0t %b", $time, y);\n'
                   '  initial begin\n    #1000 $sdf_annotate("t.sdf");\n' + '\n'.join(script) +

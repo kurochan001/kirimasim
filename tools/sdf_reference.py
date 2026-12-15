@@ -257,12 +257,20 @@ def annotate_iopath(cell, row, item, options, timescale):
                 e = None if computed[a][1] is None or computed[b][1] is None else \
                     f(computed[a][1], computed[b][1])
                 computed[t] = (r, e)
-    for t, (r, e) in computed.items():
+    for t in ORDER:
+        r, e = computed.get(t, (None, None))
         reject, error = limits[t]
+        # A limit that the item leaves as it was holds its time (32.5,
+        # 1497 3.2.9): one kept as a percentage would otherwise follow the
+        # new delay, so it becomes that percentage of the old one.
         if r is not None:
             reject = ('ticks', r)
+        elif new[t] != old[t] and reject[0] == 'percent':
+            reject = ('ticks', limit_ticks(reject, old[t]))
         if e is not None:
             error = ('ticks', e)
+        elif new[t] != old[t] and error[0] == 'percent':
+            error = ('ticks', limit_ticks(error, old[t]))
         limits[t] = (reject, error)
     for t in ORDER:
         if limit_ticks(limits[t][1], new[t]) < limit_ticks(limits[t][0], new[t]):
