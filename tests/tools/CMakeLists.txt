@@ -331,6 +331,9 @@ set_tests_properties(tools/gen_port_collapse_delay_matrix PROPERTIES LABELS Tool
 add_test(NAME tools/gen_foreach_holder_delete_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_foreach_holder_delete_matrix.py --check)
 set_tests_properties(tools/gen_foreach_holder_delete_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_typename_anonymous_place_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_typename_anonymous_place_matrix.py --check)
+set_tests_properties(tools/gen_typename_anonymous_place_matrix PROPERTIES LABELS Tools)
 
 add_test(NAME tools/gen_fread_struct_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_fread_struct_matrix.py --check)

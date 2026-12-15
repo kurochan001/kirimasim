@@ -29,13 +29,21 @@ bool isUserDefined(const ast::Type& t) {
     }
 }
 
+/// Whether a scope is an unnamed block, which is no namespace of its own:
+/// its anonymous types are numbered with those of the scope around it
+/// (SYSTEM_TASKS.md 8).
+bool unnamedBlock(const ast::Scope& s) {
+    return s.asSymbol().kind == ast::SymbolKind::StatementBlock && s.asSymbol().name.empty();
+}
+
 /// The namespace an anonymous type is declared in: the first scope around
-/// it that is not a structure or union it is a member of. A class is a
-/// namespace of its own.
+/// it that is not a structure or union it is a member of, nor an unnamed
+/// block. A class is a namespace of its own.
 const ast::Scope* namespaceOf(const ast::Type& t) {
     const ast::Scope* s = t.getParentScope();
-    while (s != nullptr && s->asSymbol().isType() &&
-           s->asSymbol().kind != ast::SymbolKind::ClassType)
+    while (s != nullptr &&
+           ((s->asSymbol().isType() && s->asSymbol().kind != ast::SymbolKind::ClassType) ||
+            unnamedBlock(*s)))
         s = s->asSymbol().getParentScope();
     return s;
 }
@@ -114,20 +122,28 @@ std::string Lowerer::anonymousName(const ast::Type& t) {
                 if (const ast::Type* e = c.getArrayElementType()) self(*e, self);
             }
         };
-        for (const ast::Symbol& m : ns->members()) {
-            if (m.kind == ast::SymbolKind::TypeAlias) {
-                const ast::Type& target = m.as<ast::TypeAliasType>().targetType.getType();
-                if (!target.isAlias() && (target.isStruct() || target.isUnion())) {
-                    for (const ast::Symbol& f : target.as<ast::Scope>().members())
-                        if (f.kind == ast::SymbolKind::Field)
-                            add(f.as<ast::FieldSymbol>().getType(), add);
-                } else {
-                    add(target, add);
+        // The members of the namespace in order, with those of the unnamed
+        // blocks in it where the blocks are.
+        const auto scan = [&](const ast::Scope& scope, auto& self) -> void {
+            for (const ast::Symbol& m : scope.members()) {
+                if (m.kind == ast::SymbolKind::TypeAlias) {
+                    const ast::Type& target = m.as<ast::TypeAliasType>().targetType.getType();
+                    if (!target.isAlias() && (target.isStruct() || target.isUnion())) {
+                        for (const ast::Symbol& f : target.as<ast::Scope>().members())
+                            if (f.kind == ast::SymbolKind::Field)
+                                add(f.as<ast::FieldSymbol>().getType(), add);
+                    } else {
+                        add(target, add);
+                    }
+                } else if (m.isValue()) {
+                    add(m.as<ast::ValueSymbol>().getType(), add);
+                } else if (m.kind == ast::SymbolKind::StatementBlock &&
+                           unnamedBlock(m.as<ast::StatementBlockSymbol>())) {
+                    self(m.as<ast::StatementBlockSymbol>(), self);
                 }
-            } else if (m.isValue()) {
-                add(m.as<ast::ValueSymbol>().getType(), add);
             }
-        }
+        };
+        scan(*ns, scan);
     }
     const char letter = t.kind == ast::SymbolKind::EnumType ? 'e' : t.isStruct() ? 's' : 'u';
     std::uint32_t n = 0;

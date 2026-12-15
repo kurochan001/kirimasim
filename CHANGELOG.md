@@ -70,6 +70,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An item of a `solve ... before` list written in parentheses, such as `solve (x) before y`, and a soft constraint that reads no random variable, such as `soft mode == 2` on a state variable, are now errors in every constraint block of a class, whether or not it is randomized (18.5.9, 18.5.13.1). They were accepted before, and the soft constraint was solved as an ordinary one. (#183, #184)
 - An inout port between two whole nets now collapses them into one net even when either has a delay of its own, and that net takes the delay of the net whose kind Table 23-1 selects, not the other's (23.3.3.7). Before, each net kept its own delay, so an internal `wand #3` port on an external `wire #7` net changed after 7 ns outside. Input and output ports with such nets stay continuous assignments. (#207)
 - In a `foreach` over nested dimensions, an inner dimension now ends when the body removes the outer entry that holds it, and the loop no longer reads that entry again: it warned about a read of a nonexistent associative array entry that the program did not write, or went on through the elements of the removed entry (12.7.3; UNSPECIFIED_BEHAVIOR J11). (#238)
+- `$typename` gives the anonymous types declared in an unnamed block their own names: they are numbered with those of the named scope around the block, so the types of two unnamed blocks, or of one and the scope around it, no longer share a name (20.6.1, 6.22.1; SYSTEM_TASKS.md 8). (#139)
 
 ## [0.6.1] - 2026-12-07
 

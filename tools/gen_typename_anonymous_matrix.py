@@ -30,9 +30,11 @@ a static task, a generate loop, an interface, a class).
 
 Each row compares two strings at run time and prints them with the
 result. In a class and in an unnamed block only the result is printed:
-what their types' names are prefixed with is not settled by
-SYSTEM_TASKS.md 8 (not confirmed), and the identity of the types within
-one of them does not depend on it. A class has no test of
+what a class's types are prefixed with is not settled by SYSTEM_TASKS.md
+8 (not confirmed), and an unnamed block's types are numbered with those
+of the scope around it (amended 2026-12-15, #139), which
+gen_typename_anonymous_place_matrix.py checks; the identity of the types
+within one of them does not depend on either. A class has no test of
 unpacked structures, and there an enumeration sits in a packed structure;
 no test has an unpacked union: kirimasim does not run these yet. An
 enumeration's second declaration has other constant names, as one scope
