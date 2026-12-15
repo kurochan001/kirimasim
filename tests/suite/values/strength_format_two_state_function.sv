@@ -1,6 +1,6 @@
 /*
 :name: strength_format_two_state_function
-:description: %v shows a 2-state value with the strong strength, bit by bit, in $display, $write, $sformatf and $strobe called from a function
+:description: %v shows a scalar 2-state value with the strong strength, in $display, $write, $sformatf and $strobe called from a function
 :tags: values
 :type: simulation
 :lrm: 1800-2023 21.2.1.4
@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_strength_format_two_state_matrix.py@1
+:generator: gen_strength_format_two_state_matrix.py@2
 :top_module: top
 :expected_stdout: @strength_format_two_state_function.expected
 */
@@ -27,38 +27,18 @@ module top;
     $write("variable write: %v\n", b);
     $display("variable sformatf: %s", $sformatf("%v", b));
     $strobe("variable strobe: %v", b);
-    $display("vector display: %v", v);
-    $write("vector write: %v\n", v);
-    $display("vector sformatf: %s", $sformatf("%v", v));
-    $strobe("vector strobe: %v", v);
     $display("select display: %v", y[1]);
     $write("select write: %v\n", y[1]);
     $display("select sformatf: %s", $sformatf("%v", y[1]));
     $strobe("select strobe: %v", y[1]);
-    $display("part display: %v", y[7:6]);
-    $write("part write: %v\n", y[7:6]);
-    $display("part sformatf: %s", $sformatf("%v", y[7:6]));
-    $strobe("part strobe: %v", y[7:6]);
     $display("constant display: %v", 1'b0);
     $write("constant write: %v\n", 1'b0);
     $display("constant sformatf: %s", $sformatf("%v", 1'b0));
     $strobe("constant strobe: %v", 1'b0);
-    $display("sized display: %v", 2'b10);
-    $write("sized write: %v\n", 2'b10);
-    $display("sized sformatf: %s", $sformatf("%v", 2'b10));
-    $strobe("sized strobe: %v", 2'b10);
     $display("expression display: %v", b & ~v[1]);
     $write("expression write: %v\n", b & ~v[1]);
     $display("expression sformatf: %s", $sformatf("%v", b & ~v[1]));
     $strobe("expression strobe: %v", b & ~v[1]);
-    $display("enumeration display: %v", e);
-    $write("enumeration write: %v\n", e);
-    $display("enumeration sformatf: %s", $sformatf("%v", e));
-    $strobe("enumeration strobe: %v", e);
-    $display("structure display: %v", p);
-    $write("structure write: %v\n", p);
-    $display("structure sformatf: %s", $sformatf("%v", p));
-    $strobe("structure strobe: %v", p);
   endfunction
   initial show();
 endmodule

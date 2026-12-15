@@ -10,16 +10,24 @@
 
 The rule: SYSTEM_TASKS.md 3.10 (21.2.1.4 of the standard speaks of
 scalar nets). A value that is no net is shown with the strong strength:
-St1 for a 1 and St0 for a 0, and the bits of a vector from the most
-significant, joined with "_". A 2-state value has the same bits as the
+St1 for a 1 and St0 for a 0. A 2-state value has the same bits as the
 4-state value it converts to, so it prints the same.
 
-The axes: the operand (a bit variable, a bit vector, a bit of a byte, a
-constant, an expression of 2-state operands, a 2-state enumeration, a
-2-state packed structure), the task ($display, $write, $sformatf,
-$strobe) and the container (an initial procedure, a function, a task).
-One more test has the literals with known bits (1'b1, 1'b0, 1) in those
-tasks and in $monitor.
+The axes: the scalar operand (a bit variable, a bit of a byte, a
+constant, an expression of 2-state operands), the task ($display,
+$write, $sformatf, $strobe) and the container (an initial procedure, a
+function, a task). One more test has the literals with known bits (1'b1,
+1'b0) in those tasks and in $monitor.
+
+An operand wider than one bit (a bit vector, a part of a byte, a sized
+constant, a 2-state enumeration, a 2-state packed structure, the literal
+1) is an error by default, as 21.2.1.4 asks for a scalar reference
+(CLI.md 2.1); with -Wno-error=format-multibit-strength its bits are
+shown from the most significant, joined with "_" (the extension of
+SYSTEM_TASKS.md 3.10). Those cases are not suite tests, whose parse step
+takes no options: extension_programs() gives them to
+tests/cli/run_strength_format_tests.py, which runs them with that
+option.
 
 The expected output is computed here from the values, without reading
 kirimasim's code. A person checks it once for all the tests made from it
@@ -33,7 +41,7 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parent.parent / "tests" / "suite" / "values"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 1
+VERSION = 2
 
 DECLS = ["bit b = 1;", "bit [2:0] v = 3'b101;", "byte y = 8'h82;",
          "typedef enum bit [1:0] {E0, E1, E2} e_t;", "e_t e = E2;",
@@ -41,14 +49,18 @@ DECLS = ["bit b = 1;", "bit [2:0] v = 3'b101;", "byte y = 8'h82;",
 # (key, the operand, its bits from the most significant).
 OPERANDS = [
     ("variable", "b", "1"),
-    ("vector", "v", "101"),
     ("select", "y[1]", "1"),
-    ("part", "y[7:6]", "10"),
     ("constant", "1'b0", "0"),
-    ("sized", "2'b10", "10"),
     ("expression", "b & ~v[1]", "1"),
+]
+# The operands wider than one bit, for extension_programs().
+WIDE_OPERANDS = [
+    ("vector", "v", "101"),
+    ("part", "y[7:6]", "10"),
+    ("sized", "2'b10", "10"),
     ("enumeration", "e", "10"),
     ("structure", "p", "01"),
+    ("literal", "1", f"{1:032b}"),
 ]
 CONTAINERS = ["initial", "function", "task"]
 
@@ -57,10 +69,43 @@ def shown(bits):
     return "_".join("St" + c for c in bits)
 
 
+def calls(container, operands):
+    """The lines of the module after its declarations that show each
+    operand, and the expected output."""
+    body, expected, strobes = [], [], []
+    for key, operand, bits in operands:
+        body.append(f'$display("{key} display: %v", {operand});')
+        body.append(f'$write("{key} write: %v\\n", {operand});')
+        body.append(f'$display("{key} sformatf: %s", $sformatf("%v", {operand}));')
+        body.append(f'$strobe("{key} strobe: %v", {operand});')
+        expected += [f"{key} display: {shown(bits)}", f"{key} write: {shown(bits)}",
+                     f"{key} sformatf: {shown(bits)}"]
+        strobes.append(f"{key} strobe: {shown(bits)}")
+    if container == "function":
+        sv = ["  function void show();"] + ["    " + b for b in body] + ["  endfunction",
+                                                                          "  initial show();"]
+    elif container == "task":
+        sv = ["  task show;"] + ["    " + b for b in body] + ["  endtask", "  initial show;"]
+    else:
+        sv = ["  initial begin"] + ["    " + b for b in body] + ["  end"]
+    # The strobes print at the end of the time, in the order they were called.
+    return sv + ["endmodule"], expected + strobes
+
+
+def extension_programs():
+    """(name, source, expected output) of the operands wider than one bit,
+    each container in one program, for -Wno-error=format-multibit-strength."""
+    for container in CONTAINERS:
+        sv, expected = calls(container, WIDE_OPERANDS)
+        lines = ["`timescale 1ns/1ns", "module top;"] + ["  " + d for d in DECLS] + sv
+        yield (f"two_state_wide_{container}", "\n".join(lines) + "\n",
+               "\n".join(expected) + "\n")
+
+
 def test(container):
     name = f"strength_format_two_state_{container}"
     sv = ["/*", f":name: {name}",
-          ":description: %v shows a 2-state value with the strong strength, bit by bit, in "
+          ":description: %v shows a scalar 2-state value with the strong strength, in "
           f"$display, $write, $sformatf and $strobe called from {'an' if container == 'initial' else 'a'} "
           f"{container}",
           ":tags: values", ":type: simulation", ":lrm: 1800-2023 21.2.1.4", ":oracle: spec",
@@ -70,28 +115,11 @@ def test(container):
           "// Generated by tools/gen_strength_format_two_state_matrix.py; change the generator, "
           "not this file.", "`timescale 1ns/1ns", "module top;"]
     sv += ["  " + d for d in DECLS]
-    body, expected, strobes = [], [], []
-    for key, operand, bits in OPERANDS:
-        body.append(f'$display("{key} display: %v", {operand});')
-        body.append(f'$write("{key} write: %v\\n", {operand});')
-        body.append(f'$display("{key} sformatf: %s", $sformatf("%v", {operand}));')
-        body.append(f'$strobe("{key} strobe: %v", {operand});')
-        expected += [f"{key} display: {shown(bits)}", f"{key} write: {shown(bits)}",
-                     f"{key} sformatf: {shown(bits)}"]
-        strobes.append(f"{key} strobe: {shown(bits)}")
-    if container == "function":
-        sv += ["  function void show();"] + ["    " + b for b in body] + ["  endfunction",
-                                                                          "  initial show();"]
-    elif container == "task":
-        sv += ["  task show;"] + ["    " + b for b in body] + ["  endtask", "  initial show;"]
-    else:
-        sv += ["  initial begin"] + ["    " + b for b in body] + ["  end"]
-    sv += ["endmodule"]
-    # The strobes print at the end of the time, in the order they were called.
-    return name, sv, expected + strobes
+    lines, expected = calls(container, OPERANDS)
+    return name, sv + lines, expected
 
 
-LITERALS = [("1'b1", "1"), ("1'b0", "0"), ("1", f"{1:032b}")]
+LITERALS = [("1'b1", "1"), ("1'b0", "0")]
 
 
 def literals():

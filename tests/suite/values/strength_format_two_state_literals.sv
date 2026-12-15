@@ -9,7 +9,7 @@
 :fourstate: no
 :nondeterministic: no
 :issue: 113
-:generator: gen_strength_format_two_state_matrix.py@1
+:generator: gen_strength_format_two_state_matrix.py@2
 :top_module: top
 :expected_stdout: @strength_format_two_state_literals.expected
 */
@@ -28,11 +28,5 @@ module top;
     $display("sformatf 1'b0: %s", $sformatf("[%v]", 1'b0));
     $monitor("monitor 1'b0: [%v]", 1'b0);
     $strobe("strobe 1'b0: [%v]", 1'b0);
-    #1;
-    $display("display 1: [%v]", 1);
-    $write("write 1: [%v]\n", 1);
-    $display("sformatf 1: %s", $sformatf("[%v]", 1));
-    $monitor("monitor 1: [%v]", 1);
-    $strobe("strobe 1: [%v]", 1);
   end
 endmodule
