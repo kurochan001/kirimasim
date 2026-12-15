@@ -6,7 +6,9 @@
 #include "sv_vpi_user.h"
 #include <deque>
 #include <optional>
+#include <string>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 
 namespace kirimasim::kernel {
@@ -115,12 +117,32 @@ struct Vpi::Impl {
     Context& context;
     std::vector<std::pair<void*, void (*)(void*)>> libraries;
     std::vector<std::unique_ptr<Object>> objects;
+    /// Where each object is in objects, by the handle the application gives
+    /// back, so that a routine's cost does not grow with the handles made
+    /// before it.
+    // kirimasim: unordered-ok looked up by handle, never iterated
+    std::unordered_map<vpiHandle, std::uint32_t> handles;
+    /// The first variable or bound object of each name, and the first named
+    /// one, for the lookups by name. Such objects are never released.
+    // kirimasim: unordered-ok looked up by name, never iterated
+    std::unordered_map<std::string, std::uint32_t> firstOfName, firstNamed;
+    /// The objects of the design, in the order they were made.
+    std::vector<std::uint32_t> designObjects;
     std::deque<Routine> routines;
     std::vector<Site> sites;
     std::vector<Invocation*> stack;
     std::vector<std::unique_ptr<Callback>> callbacks;
+    /// The value-change callbacks not removed, in the order they were
+    /// registered. One removed while they are being told of a change leaves
+    /// the list when the telling ends.
+    std::vector<std::uint32_t> valueChanges;
+    std::uint32_t notifying = 0;
+    bool valueChangesStale = false;
     std::vector<std::uint32_t> nextTimeCallbacks;
     std::vector<Pending> pending;
+    /// The pending writes that may still be live, in the order they were
+    /// made; one done or canceled leaves at the next scheduled write.
+    std::vector<std::uint32_t> waiting;
     std::vector<std::string> argv;
     std::vector<char*> argvPointers;
     std::string version, message, code, scratch, registrationMessage;

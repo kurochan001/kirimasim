@@ -62,18 +62,25 @@ std::string Vpi::error() const {
 vpiHandle Vpi::Impl::add(Object object) {
     if (objects.size() >= std::numeric_limits<std::uint32_t>::max() - 1)
         throw std::length_error("VPI object identifiers exhausted");
+    const auto index = static_cast<std::uint32_t>(objects.size());
     objects.push_back(std::make_unique<Object>(std::move(object)));
-    return reinterpret_cast<vpiHandle>(objects.back().get());
+    const Object& made = *objects.back();
+    const auto handle = reinterpret_cast<vpiHandle>(objects.back().get());
+    handles.emplace(handle, index);
+    if (made.kind == Kind::Object || made.kind == Kind::Bound) {
+        firstOfName.try_emplace(made.info.name, index);
+        if (made.named) firstNamed.try_emplace(made.info.name, index);
+    }
+    if (made.kind == Kind::Object) designObjects.push_back(index);
+    return handle;
 }
 Vpi::Impl::Object* Vpi::Impl::get(vpiHandle handle) {
-    const auto found = std::find_if(objects.begin(), objects.end(), [&](const auto& object) {
-        return reinterpret_cast<vpiHandle>(object.get()) == handle;
-    });
-    if (found == objects.end() || !(*found)->live) {
+    const auto found = handles.find(handle);
+    if (found == handles.end() || !objects[found->second]->live) {
         fail("invalid or released VPI handle");
         return nullptr;
     }
-    return found->get();
+    return objects[found->second].get();
 }
 const VpiArgument* Vpi::Impl::argument(Object& object) {
     for (auto i = stack.rbegin(); i != stack.rend(); ++i)
@@ -92,9 +99,9 @@ VpiObjectInfo Vpi::Impl::info(vpiHandle handle) {
         const auto* arg = argument(*object);
         if (!arg) return {};
         if (arg->binding.isSlot)
-            for (const auto& candidate : objects)
-                if (candidate->kind == Kind::Object && candidate->info.name == arg->name) {
-                    result = candidate->info;
+            for (const auto i : designObjects)
+                if (objects[i]->info.name == arg->name) {
+                    result = objects[i]->info;
                     break;
                 }
         result.type = arg->value.type;
@@ -530,22 +537,35 @@ void Vpi::finish() {
 }
 bool Vpi::watches(SlotId slot) const noexcept {
     if (!impl_) return false;
-    for (const auto& cb : impl_->callbacks)
-        if (cb->live && cb->data.reason == cbValueChange && cb->target.binding.isSlot &&
-            cb->target.binding.slot.slot == slot)
-            return true;
+    for (const auto id : impl_->valueChanges) {
+        const auto& cb = *impl_->callbacks[id];
+        if (cb.live && cb.target.binding.isSlot && cb.target.binding.slot.slot == slot) return true;
+    }
     return false;
 }
 void Vpi::changed(SlotId slot, std::uint32_t element, const std::uint64_t* words) {
     if (!impl_) return;
     auto& host = *impl_;
-    const auto count = host.callbacks.size();
-    for (std::size_t i = 0; i < count; ++i) {
-        auto& cb = *host.callbacks[i];
+    // A callback removed while the list is walked leaves it afterwards; one
+    // registered meanwhile hears of the next change.
+    struct Telling {
+        Impl& host;
+        explicit Telling(Impl& h) : host(h) { ++host.notifying; }
+        Telling(const Telling&) = delete;
+        Telling& operator=(const Telling&) = delete;
+        ~Telling() {
+            if (--host.notifying != 0 || !host.valueChangesStale) return;
+            host.valueChangesStale = false;
+            std::erase_if(host.valueChanges,
+                          [&](std::uint32_t id) { return !host.callbacks[id]->live; });
+        }
+    } telling(host);
+    const auto count = host.valueChanges.size();
+    for (std::size_t k = 0; k < count; ++k) {
+        auto& cb = *host.callbacks[host.valueChanges[k]];
         // A watched strength callback hears of the change from its watch.
-        if (!cb.live || cb.data.reason != cbValueChange || !cb.target.binding.isSlot ||
-            cb.target.binding.slot.slot != slot || cb.target.binding.slot.elem != element ||
-            cb.watch)
+        if (!cb.live || !cb.target.binding.isSlot || cb.target.binding.slot.slot != slot ||
+            cb.target.binding.slot.elem != element || cb.watch)
             continue;
         auto value = host.read(cb.target);
         const auto& layout = context_.store().layout(slot);

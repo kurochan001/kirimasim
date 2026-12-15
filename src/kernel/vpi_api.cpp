@@ -20,12 +20,8 @@ namespace {
 using Host = kirimasim::kernel::Vpi::Impl;
 using Kind = Host::Kind;
 Host::Object* namedObject(Host& h, std::string_view name) {
-    for (const auto& object : h.objects)
-        if (object->live && object->named &&
-            (object->kind == Kind::Object || object->kind == Kind::Bound) &&
-            object->info.name == name)
-            return object.get();
-    return nullptr;
+    const auto found = h.firstNamed.find(std::string(name));
+    return found == h.firstNamed.end() ? nullptr : h.objects[found->second].get();
 }
 using kirimasim::kernel::modulePathDelays;
 using kirimasim::kernel::ModulePathTransitionLimits;
@@ -444,10 +440,9 @@ extern "C" vpiHandle vpi_iterate(PLI_INT32 kind, vpiHandle parent) {
                 (source && !scopeType(info.kind)) ||
                 ((kind == vpiModPath || kind == vpiTchk) && info.kind != vpiModule))
                 return unsupported();
-            for (std::size_t i = 0; i < h.objects.size(); ++i) {
+            for (const auto i : h.designObjects) {
                 const auto& o = *h.objects[i];
-                if (o.live && o.kind == Kind::Object && o.info.scopeName == info.name &&
-                    row->gives(kind, o.info))
+                if (o.live && o.info.scopeName == info.name && row->gives(kind, o.info))
                     iterator.items.push_back(reinterpret_cast<vpiHandle>(h.objects[i].get()));
             }
         }
@@ -545,11 +540,8 @@ extern "C" vpiHandle vpi_handle_by_index(vpiHandle handle, PLI_INT32 index) {
         info.index = index;
         info.indexed = true;
         info.leafName += "[" + std::to_string(index) + "]";
-        for (std::size_t i = 0; i < h.objects.size(); ++i)
-            if (h.objects[i]->live &&
-                (h.objects[i]->kind == Kind::Object || h.objects[i]->kind == Kind::Bound) &&
-                h.objects[i]->info.name == info.name)
-                return reinterpret_cast<vpiHandle>(h.objects[i].get());
+        if (const auto found = h.firstOfName.find(info.name); found != h.firstOfName.end())
+            return reinterpret_cast<vpiHandle>(h.objects[found->second].get());
         Host::Object object;
         object.kind = Kind::Bound;
         object.info = std::move(info);
@@ -771,14 +763,17 @@ extern "C" vpiHandle vpi_put_value(vpiHandle handle, p_vpi_value value, p_vpi_ti
             const auto due = now + *ticks;
             // Inertial removes every pending write on the object, transport
             // those due later than this one, pure transport none (38.34).
-            if (mode != vpiPureTransportDelay)
-                for (auto& p : h.pending)
-                    if (p.live && sameObject(p.target, target) &&
-                        (mode == vpiInertialDelay || p.due > due)) {
-                        p.live = false;
-                        ++p.generation;
-                        h.context.scheduler().vpiCanceled();
-                    }
+            std::erase_if(h.waiting, [&](std::uint32_t i) {
+                auto& p = h.pending[i];
+                if (!p.live) return true;
+                if (mode == vpiPureTransportDelay || !sameObject(p.target, target) ||
+                    (mode != vpiInertialDelay && p.due <= due))
+                    return false;
+                p.live = false;
+                ++p.generation;
+                h.context.scheduler().vpiCanceled();
+                return true;
+            });
             if (h.pending.size() >= 0x80000000U) {
                 h.fail("VPI pending identifiers exhausted");
                 h.context.scheduler().resourceLimit();
@@ -786,6 +781,7 @@ extern "C" vpiHandle vpi_put_value(vpiHandle handle, p_vpi_value value, p_vpi_ti
             }
             const auto id = static_cast<std::uint32_t>(h.pending.size());
             h.pending.push_back({std::move(target), std::move(*decoded), due});
+            h.waiting.push_back(id);
             h.context.scheduler().vpiSchedule(kirimasim::kernel::Region::Active, id + 0x80000000U,
                                               1, *ticks);
             if (!returnEvent) return vpiHandle{};
@@ -1201,6 +1197,7 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
         cb->ordinal = id;
         h.callbacks.push_back(std::move(cb));
         if (data->reason == cbNextSimTime) h.nextTimeCallbacks.push_back(id);
+        if (data->reason == cbValueChange) h.valueChanges.push_back(id);
         Host::Object handle;
         handle.kind = Kind::Callback;
         handle.site = id;
@@ -1220,6 +1217,12 @@ extern "C" PLI_INT32 vpi_remove_cb(vpiHandle handle) {
         if (!cb.live) return 0;
         cb.live = false;
         ++cb.generation;
+        if (cb.data.reason == cbValueChange) {
+            if (h.notifying != 0)
+                h.valueChangesStale = true;
+            else
+                std::erase(h.valueChanges, object->site);
+        }
         h.context.scheduler().vpiCanceled();
         if (cb.watch) h.context.strengths().cancel(*std::exchange(cb.watch, std::nullopt));
         return 1;

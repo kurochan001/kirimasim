@@ -3544,6 +3544,57 @@ MUTANTS = [
     ("front: $typename numbers no type of an unnamed block (20.6.1, #139)",
      "src/front/type_name.cpp",
      "                    self(m.as<ast::StatementBlockSymbol>(), self);\n", ""),
+    ("kernel: a VPI handle is found by walking every handle made (#198)",
+     "src/kernel/vpi.cpp",
+     "    const auto found = handles.find(handle);\n"
+     "    if (found == handles.end() || !objects[found->second]->live) {\n"
+     "        fail(\"invalid or released VPI handle\");\n"
+     "        return nullptr;\n"
+     "    }\n"
+     "    return objects[found->second].get();",
+     "    const auto found = std::find_if(objects.begin(), objects.end(), [&](const auto& object) {\n"
+     "        return reinterpret_cast<vpiHandle>(object.get()) == handle;\n"
+     "    });\n"
+     "    if (found == objects.end() || !(*found)->live) {\n"
+     "        fail(\"invalid or released VPI handle\");\n"
+     "        return nullptr;\n"
+     "    }\n"
+     "    return found->get();"),
+    ("kernel: a removed value-change callback stays in the list (#198)",
+     "src/kernel/vpi_api.cpp",
+     "                std::erase(h.valueChanges, object->site);",
+     "                static_cast<void>(object);"),
+    ("kernel: a value-change callback removed while told stays in the list (#198)",
+     "src/kernel/vpi.cpp",
+     "            std::erase_if(host.valueChanges,\n"
+     "                          [&](std::uint32_t id) { return !host.callbacks[id]->live; });\n", ""),
+    ("kernel: a VPI write done or canceled stays among the waiting ones (#198)",
+     "src/kernel/vpi_api.cpp",
+     "                if (!p.live) return true;", "                if (!p.live) return false;"),
+    ("kernel: a VPI name is found by walking every handle made (#198)",
+     "src/kernel/vpi_api.cpp",
+     "    const auto found = h.firstNamed.find(std::string(name));\n"
+     "    return found == h.firstNamed.end() ? nullptr : h.objects[found->second].get();",
+     "    for (const auto& object : h.objects)\n"
+     "        if (object->live && object->named &&\n"
+     "            (object->kind == Kind::Object || object->kind == Kind::Bound) &&\n"
+     "            object->info.name == name)\n"
+     "            return object.get();\n"
+     "    return nullptr;"),
+    ("kernel: a VPI element is found by walking every handle made (#198)",
+     "src/kernel/vpi_api.cpp",
+     "        if (const auto found = h.firstOfName.find(info.name); found != h.firstOfName.end())\n"
+     "            return reinterpret_cast<vpiHandle>(h.objects[found->second].get());",
+     "        for (std::size_t i = 0; i < h.objects.size(); ++i)\n"
+     "            if (h.objects[i]->live &&\n"
+     "                (h.objects[i]->kind == Kind::Object || h.objects[i]->kind == Kind::Bound) &&\n"
+     "                h.objects[i]->info.name == info.name)\n"
+     "                return reinterpret_cast<vpiHandle>(h.objects[i].get());"),
+    ("kernel: a VPI scope is iterated by walking every handle made (#198)",
+     "src/kernel/vpi_api.cpp",
+     "            for (const auto i : h.designObjects) {",
+     "            for (std::uint32_t i = 0; i < h.objects.size(); ++i) {\n"
+     "                if (h.objects[i]->kind != Kind::Object) continue;"),
     ("front: int is dumped as reg", "src/front/lower_dump.cpp",
      "            case ast::PredefinedIntegerType::Int:\n", ""),
     ("front: the variables of an unnamed block are dumped", "src/front/lower_dump.cpp",
@@ -4645,19 +4696,20 @@ MUTANTS = [
      "        if (h.context.scheduler().inPostponed()) {\n            // Any flag",
      "        if (false) {\n            // Any flag"),
     ("VPI element callbacks: another element's change calls them", "src/kernel/vpi.cpp",
-     "cb.target.binding.slot.slot != slot || cb.target.binding.slot.elem != element ||",
-     "cb.target.binding.slot.slot != slot ||"),
+     "cb.target.binding.slot.slot != slot ||\n            cb.target.binding.slot.elem != element || cb.watch)",
+     "cb.target.binding.slot.slot != slot ||\n            cb.watch)"),
     # P5.6 slice 2: delay modes, scheduled events, time and strength values
     # and the bits of a net (VPI_SPEC.md; cli/vpi_values).
     ("VPI delays: inertial removes every pending write", "src/kernel/vpi_api.cpp",
-     "(mode == vpiInertialDelay || p.due > due)", "(p.due > due)"),
+     "(mode != vpiInertialDelay && p.due <= due))", "(p.due <= due))"),
     ("VPI delays: transport keeps a write due at the same time", "src/kernel/vpi_api.cpp",
-     "(mode == vpiInertialDelay || p.due > due)", "(mode == vpiInertialDelay || p.due >= due)"),
+     "(mode != vpiInertialDelay && p.due <= due))", "(mode != vpiInertialDelay && p.due < due))"),
     ("VPI delays: pure transport removes nothing", "src/kernel/vpi_api.cpp",
-     "if (mode != vpiPureTransportDelay)\n", "if (true)\n"),
+     "if (mode == vpiPureTransportDelay || !sameObject(p.target, target) ||",
+     "if (!sameObject(p.target, target) ||"),
     ("VPI delays: removal is of the same object", "src/kernel/vpi_api.cpp",
-     "if (p.live && sameObject(p.target, target) &&",
-     "if (p.live && (sameObject(p.target, target) || true) &&"),
+     "if (mode == vpiPureTransportDelay || !sameObject(p.target, target) ||",
+     "if (mode == vpiPureTransportDelay ||"),
     ("VPI delays: a bit is not its parent", "src/kernel/vpi_api.cpp",
      "a.binding.slot.elem == b.binding.slot.elem && a.binding.slot.lsb == b.binding.slot.lsb &&",
      "a.binding.slot.elem == b.binding.slot.elem &&"),
@@ -4690,7 +4742,7 @@ MUTANTS = [
      "if (cb->target.binding.net && strengths.registered(at.slot)) {",
      "if (false && cb->target.binding.net && strengths.registered(at.slot)) {"),
     ("VPI strength callbacks: a watched callback is not called twice", "src/kernel/vpi.cpp",
-     "cb.target.binding.slot.elem != element ||\n            cb.watch)",
+     "cb.target.binding.slot.elem != element || cb.watch)",
      "cb.target.binding.slot.elem != element)"),
     ("VPI strength callbacks: a vector is refused", "src/kernel/vpi_api.cpp",
      "if (cb->target.type.width != 1) {", "if (false) {"),
@@ -4843,8 +4895,8 @@ MUTANTS = [
     # VpiNextTime.CanceledEventsNeverCreateATimeSlot and
     # VpiNextTime.CleaningKeepsTheOrderOfSurvivingTimers).
     ("VPI cancellation: a removed callback marks the queues", "src/kernel/vpi_api.cpp",
-     "        ++cb.generation;\n        h.context.scheduler().vpiCanceled();\n",
-     "        ++cb.generation;\n"),
+     "        h.context.scheduler().vpiCanceled();\n        if (cb.watch)",
+     "        if (cb.watch)"),
     ("VPI cancellation: a surviving far event stays in the heap", "src/kernel/sim.cpp",
      "if (!stale(event)) pushHeap(event);", "if (!stale(event)) pushFuture(event);"),
     # Clocking block outputs and skews (SCHEDULER_SPEC, "Approved clocking

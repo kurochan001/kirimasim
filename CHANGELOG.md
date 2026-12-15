@@ -71,6 +71,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An inout port between two whole nets now collapses them into one net even when either has a delay of its own, and that net takes the delay of the net whose kind Table 23-1 selects, not the other's (23.3.3.7). Before, each net kept its own delay, so an internal `wand #3` port on an external `wire #7` net changed after 7 ns outside. Input and output ports with such nets stay continuous assignments. (#207)
 - In a `foreach` over nested dimensions, an inner dimension now ends when the body removes the outer entry that holds it, and the loop no longer reads that entry again: it warned about a read of a nonexistent associative array entry that the program did not write, or went on through the elements of the removed entry (12.7.3; UNSPECIFIED_BEHAVIOR J11). (#238)
 - `$typename` gives the anonymous types declared in an unnamed block their own names: they are numbered with those of the named scope around the block, so the types of two unnamed blocks, or of one and the scope around it, no longer share a name (20.6.1, 6.22.1; SYSTEM_TASKS.md 8). (#139)
+- A VPI routine now costs the same late in a run as early in it: handles, names, value-change callbacks and scheduled writes are found through indexes instead of walks over every handle, callback and write made since the start, so a run with a callback on every time step no longer slows down with the square of its steps. (#198)
 
 ## [0.6.1] - 2026-12-07
 
