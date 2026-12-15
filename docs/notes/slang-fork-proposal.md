@@ -56,8 +56,8 @@ So a pull request goes upstream only after the maintainer has read the patch, un
 1. **A bug fix only,** with its ground: the clause of the standard, or a crash or hang of slang. It comes with a kirimasim test that fails without it, made under CLAUDE.md's rules (a matrix of the mechanism, expected values from the standard).
 2. **Acceptance only of legal input.** A patch may make slang accept input that it rejects only when the standard makes that input legal, and it may make slang reject illegal input it accepts. It never makes slang accept illegal input; loosening for compatibility stays in kirimasim's options listed in CLI.md, as now.
 3. **No API change.** A patch changes behaviour, not slang's API. kirimasim's code builds against the unpatched base, so removing a patch never needs a change in `src/`; only test results may differ.
-4. **Reported when it enters.** A patch enters the pin only with an upstream issue, as reports are made now. A pull request follows when the maintainer has read the patch ([1.4](#today)). A patch is never kept for kirimasim alone.
-5. **Its commit.** In English, with `Assisted-by:`, an `Upstream:` line naming the issue or pull request, and `Reviewed-by:` once the maintainer has read it. slang's licence and notices in the fork are not changed.
+4. **Reported when it enters, unless held.** A patch enters the pin with an upstream issue, as reports are made now, or with its report held when the maintainer decides to hold it (amended 2026-12-15): the ledger then marks it held, and its 90 days start when the issue is posted. Each pin update lists the held reports for the maintainer. A pull request follows when the maintainer has read the patch ([1.4](#today)). A patch is never kept for kirimasim alone.
+5. **Its commit.** In English, with `Assisted-by:`, an `Upstream:` line naming the issue or pull request (`Upstream: held` while the report is held), and `Reviewed-by:` once the maintainer has read it. slang's licence and notices in the fork are not changed.
 
 ### 2.3 When upstream does not take a patch
 
@@ -67,7 +67,7 @@ So a pull request goes upstream only after the maintainer has read the patch, un
 | Fixed another way | The same. If the behaviour differs from the patch, it is checked against the clause, and a difference goes to the maintainer. |
 | Declined: the reading of the standard differs | The clause is checked again. If upstream's reading holds, the patch is dropped, and kirimasim tests that relied on it change in a commit of their own with approval (the rule for expected values). If kirimasim's reading holds, the maintainer decides whether the patch stays, recorded in the ledger with both readings. |
 | Declined: out of slang's scope | The patch is dropped. The need is met in kirimasim's `front` from slang's syntax tree and semantic model, or not at all. |
-| No answer within 90 days of entering | The maintainer decides whether it stays or is dropped. |
+| No answer within 90 days of its report | The maintainer decides whether it stays or is dropped. |
 
 **Limit.** At most 5 patches may stay after one of the last three rows. A sixth reopens this policy before it enters, including whether to keep the fork.
 

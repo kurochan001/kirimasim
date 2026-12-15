@@ -38,6 +38,10 @@ def ledger(path):
             raise ValueError(f"{path}: invalid patch row: {line}")
         commit = re.search(r"https://github\.com/kurochan001/slang/commit/([0-9a-f]{40})\)", columns[1])
         issue = re.search(r"(https://github\.com/MikePopoloski/slang/issues/[0-9]+)\)", columns[4])
+        # A report the maintainer holds (CLAUDE.md, "Patches to slang"):
+        # "Held (<date>)" in English, "保留（<date>）" in Japanese.
+        if not issue and re.fullmatch(r"(Held \(|保留（)\d{4}-\d{2}-\d{2}[)）]", columns[4]):
+            issue = (None, "held")
         suite = re.search(r"\[`([a-z0-9_]+)`\]\(\.\./\.\./tools/gen_\1_matrix\.py\)", columns[3])
         if not all((commit, issue, suite)):
             raise ValueError(f"{path}: missing commit, upstream issue or regression matrix: {line}")
