@@ -49,6 +49,19 @@ def ledger(path):
     return patches
 
 
+def names_upstream(line, issue):
+    """Whether a fork commit's Upstream line names the ledger's upstream issue.
+
+    The line is "held", the issue's URL, or "slang issue <number>" with an
+    optional note in parentheses: a commit pushed to the fork that gives the
+    URL may add a cross-reference to the upstream issue, and words do not.
+    """
+    if line == issue:
+        return True
+    words = re.fullmatch(r"slang issue ([0-9]+)(?: \([^()]*\))?", line)
+    return bool(words) and issue.endswith(f"/issues/{words[1]}")
+
+
 def verify(source, fetch):
     config = (ROOT / "cmake/Dependencies.cmake").read_text()
 
@@ -75,7 +88,8 @@ def verify(source, fetch):
         if git(source, "show", "-s", "--format=%P", patch.commit) != parent:
             raise ValueError(f"{patch.commit}: history differs from the ledger")
         message = git(source, "show", "-s", "--format=%B", patch.commit)
-        if re.findall(r"^Upstream: (\S+)$", message, re.M) != [patch.issue]:
+        lines = re.findall(r"^Upstream: (.+)$", message, re.M)
+        if len(lines) != 1 or not names_upstream(lines[0], patch.issue):
             raise ValueError(f"{patch.commit}: Upstream line differs from the ledger")
         parent = patch.commit
     if parent != pin or git(source, "rev-parse", "HEAD") != pin:
