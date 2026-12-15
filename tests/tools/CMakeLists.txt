@@ -1451,3 +1451,7 @@ set_tests_properties(tools/gen_covergroup_cross_override_matrix PROPERTIES LABEL
 add_test(NAME tools/gen_timing_path_duplicate_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_timing_path_duplicate_matrix.py --check)
 set_tests_properties(tools/gen_timing_path_duplicate_matrix PROPERTIES LABELS Tools)
+
+add_test(NAME tools/gen_width_notifier_threshold_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_width_notifier_threshold_matrix.py --check)
+set_tests_properties(tools/gen_width_notifier_threshold_matrix PROPERTIES LABELS Tools)
