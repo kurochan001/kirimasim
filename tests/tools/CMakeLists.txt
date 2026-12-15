@@ -219,6 +219,9 @@ set_tests_properties(tools/gen_stream_recursive_class_matrix PROPERTIES LABELS T
 add_test(NAME tools/gen_stream_union_member_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_stream_union_member_matrix.py --check)
 set_tests_properties(tools/gen_stream_union_member_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_config_cell_package_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_config_cell_package_matrix.py --check)
+set_tests_properties(tools/gen_config_cell_package_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_config_parameter_hierarchical_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_config_parameter_hierarchical_matrix.py --check)
 set_tests_properties(tools/gen_config_parameter_hierarchical_matrix PROPERTIES LABELS Tools)
