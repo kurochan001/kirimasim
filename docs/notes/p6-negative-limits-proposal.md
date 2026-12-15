@@ -66,7 +66,7 @@ Date: 2026-12-06. Base `683c3126`. Status: **approved on 2026-12-06** under the 
 - **Transport.** A delayed signal with delay `d` repeats every change of its original `d` later, in the same order, with no pulse filtering. 31.9.1 calls them delayed copies; a copy that dropped pulses shorter than `d` would hide changes from the very checks that need them. This is a reading (O14).
 - **Scheduling.** A change of the original at time `t` is scheduled for `t + d` as a nonblocking update of a private variable, and the delayed signal copies that variable as the zero-delay copies of O7 do. A delay of 0 is the copy of O7.
 - **Implicit delayed signals** are private: no name, not in waveforms or VPI, and not readable by the model (31.9.1).
-- **Outputs later than their path delay** (31.9.1). A model that reads an explicit delayed signal in its function gets its functional value later. The functional arrival of M1 (30.6) then publishes the path's output no earlier than that, which is what 31.9.1 requires. No new mechanism is needed.
+- **Outputs later than their path delay** (31.9.1). A model that reads an explicit delayed signal in its function gets its functional value later. The functional arrival of M1 (30.6) then publishes the path's output no earlier than that, which is what 31.9.1 requires. No new mechanism is needed. *Amended 2026-12-15 (#235):* this covered only a function that reads the delayed signal; 31.9.1 states its rule from the delays alone, so a path whose source bit has a longer delay now takes that delay (UNSPECIFIED_BEHAVIOR.md O14).
 - The kernel's rules for evaluating checks (O8) do not change. The checks only take other terminals and other limits.
 
 ## 7. SIR, the kernel and the tests
