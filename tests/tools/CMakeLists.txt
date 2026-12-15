@@ -231,6 +231,9 @@ set_tests_properties(tools/gen_constant_call_static_initializer_matrix PROPERTIE
 add_test(NAME tools/gen_include_absolute_path_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_include_absolute_path_matrix.py --check)
 set_tests_properties(tools/gen_include_absolute_path_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_include_trailing_text_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_include_trailing_text_matrix.py --check)
+set_tests_properties(tools/gen_include_trailing_text_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_interface_handle_default_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_interface_handle_default_matrix.py --check)
 set_tests_properties(tools/gen_interface_handle_default_matrix PROPERTIES LABELS Tools)
