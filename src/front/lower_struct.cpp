@@ -336,11 +336,13 @@ std::optional<Lowerer::Storage> Lowerer::storageAt(const ast::Expression& e,
     }
     if (e.kind == ast::ExpressionKind::MemberAccess) {
         const auto& member = e.as<ast::MemberAccessExpression>();
-        if (member.member.kind == ast::SymbolKind::ClassProperty &&
-            member.member.as<ast::ClassPropertySymbol>().lifetime ==
-                ast::VariableLifetime::Static) {
-            // Static members alias their declaring slot, including through
-            // null. Preserve receiver effects without dereferencing it (8.9).
+        if ((member.member.kind == ast::SymbolKind::ClassProperty &&
+             member.member.as<ast::ClassPropertySymbol>().lifetime ==
+                 ast::VariableLifetime::Static) ||
+            member.member.kind == ast::SymbolKind::Parameter) {
+            // Static members and value parameters (8.5) alias their
+            // declaring slot, including through null. Preserve receiver
+            // effects without dereferencing it (8.9).
             lowerExpr(member.value());
             sym = &member.member;
         }

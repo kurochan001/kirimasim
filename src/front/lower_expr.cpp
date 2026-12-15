@@ -1157,6 +1157,16 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
                 return loadPlace(interfaceMember(member, false, sl), sl);
             if (const auto option = coverageOptionAccess(e))
                 return lowerCoverageOption(*option, sl);
+            // A value parameter of a class selected through a handle: its
+            // value, as where it is named (8.5). Like a static property
+            // (storageOf), the handle's effects happen and it is not
+            // dereferenced, so a null handle selects the value too.
+            if (member.member.kind == ast::SymbolKind::Parameter &&
+                !member.member.as<ast::ParameterSymbol>().getType().isUnpackedArray()) {
+                lowerExpr(member.value());
+                return constantFrom(member.member.as<ast::ParameterSymbol>().getValue(),
+                                    typeOf(*e.type, sl), sl);
+            }
             if (isUnpackedMember(e)) {
                 // A member of an unpacked structure: its own slot or frame
                 // variable (SIR_SPEC.md 4.2).

@@ -83,6 +83,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `cover sequence` now runs its pass statement, and counts a match, once for each match of each attempt with its multiplicity: two matches of `and`, `or`, `intersect`, `first_match`, a concatenation or a repetition that end on the same clock event are two (16.9.5, 16.9.7, 16.9.8, 16.14.3; UNSPECIFIED_BEHAVIOR L18). (#190)
 - An unsized constant number in a concatenation, `'0`, `'1`, `'x` and `'z` among them, is now an error (11.4.12); calling a nonvoid function as a statement without a cast to `void` now warns (13.4.1). `-Wno-error=unsized-concat` and `-Wno-unused-result` undo these (CLI.md 2.1). (#82, #169)
 - An `always` procedure with no timing control now runs, repeating at its time until something ends the run, as UNSPECIFIED_BEHAVIOR A2 says, instead of being rejected (9.2.2.1). (#130)
+- A value parameter or local value parameter of a class can be selected through a handle, `h.P`, including an element of an unpacked array parameter and a parameter of an interface class through an interface class handle (8.5). (#243)
 
 ## [0.6.1] - 2026-12-07
 

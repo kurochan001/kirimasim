@@ -48,6 +48,11 @@ std::optional<ArrayAccess> arrayAccess(const ast::Expression& e) {
     }
     if (acc.indices.empty()) return std::nullopt;
     const ast::Symbol* sym = namedSymbol(*cur);
+    // A value parameter of a class selected through a handle is that
+    // parameter (8.5); storageOf reads its slot.
+    if (const auto* member = cur->as_if<ast::MemberAccessExpression>();
+        member != nullptr && member->member.kind == ast::SymbolKind::Parameter)
+        sym = &member->member;
     // A parameter is read from its slot (SIR_SPEC.md 6).
     if (!Lowerer::isUnpackedMember(*cur) &&
         (sym == nullptr || (!isVariable(*sym) && sym->kind != ast::SymbolKind::Net &&
