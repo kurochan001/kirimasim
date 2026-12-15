@@ -228,6 +228,9 @@ set_tests_properties(tools/gen_config_use_named_parameters_matrix PROPERTIES LAB
 add_test(NAME tools/gen_constant_call_static_initializer_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_constant_call_static_initializer_matrix.py --check)
 set_tests_properties(tools/gen_constant_call_static_initializer_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_directive_split_line_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_directive_split_line_matrix.py --check)
+set_tests_properties(tools/gen_directive_split_line_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_include_absolute_path_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_include_absolute_path_matrix.py --check)
 set_tests_properties(tools/gen_include_absolute_path_matrix PROPERTIES LABELS Tools)
