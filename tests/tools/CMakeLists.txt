@@ -1455,3 +1455,7 @@ set_tests_properties(tools/gen_timing_path_duplicate_matrix PROPERTIES LABELS To
 add_test(NAME tools/gen_width_notifier_threshold_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_width_notifier_threshold_matrix.py --check)
 set_tests_properties(tools/gen_width_notifier_threshold_matrix PROPERTIES LABELS Tools)
+
+add_test(NAME tools/gen_numeric_escape_logic_digit_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_numeric_escape_logic_digit_matrix.py --check)
+set_tests_properties(tools/gen_numeric_escape_logic_digit_matrix PROPERTIES LABELS Tools)
