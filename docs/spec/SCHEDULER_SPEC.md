@@ -315,7 +315,7 @@ Other rules (checked: 9.2.2.2.1):
 
 - Calls of functions across hierarchy, package functions and static functions of classes are looked into like ordinary functions.
 - References to class objects and calls of methods add only their argument expressions to the sensitivity.
-- A read through a virtual interface adds the handle and that member in every instance of the interface's type (UNSPECIFIED_BEHAVIOR D4; approved 2026-12-05).
+- A read through a virtual interface adds the handle. A read of a member of the interface through it, in the block or in a function it calls, that is not excluded by the three kinds above, is an error at the read: components of a virtual interface cannot be in a sensitivity list (checked: 25.9; UNSPECIFIED_BEHAVIOR D4; amended 2026-12-15, #186, which replaces adding that member in every instance of the type, approved 2026-12-05). So is such a read in the statement of `always @*` (9.4.2.2). A handle reached through a class object adds nothing, as above, and its reads are not errors. An explicit event control is a procedural statement, and may wait on such a member (`@(posedge vif.clk)`), in any procedure.
 - Task calls add their arguments to the sensitivity, but their bodies are not looked into.
 - Expressions of immediate assertions within the block (and within the functions called) are added to the sensitivity, like `if` conditions. Expressions within action blocks of assertions are not.
 
