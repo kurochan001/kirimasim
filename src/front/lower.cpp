@@ -2188,13 +2188,15 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
 }
 
 namespace {
-/// The nets an alias member names: whole, selected or in a concatenation.
+/// The nets an alias member names: whole, selected, or among the parts of
+/// a concatenation or of a pattern of lvalues (netLvalueParts).
 void aliasMemberNets(const ast::Expression& e, std::vector<const ast::NetSymbol*>& nets) {
+    if (const auto parts = netLvalueParts(e); !parts.empty()) {
+        for (const ast::Expression* part : parts)
+            aliasMemberNets(*part, nets);
+        return;
+    }
     switch (e.kind) {
-        case ast::ExpressionKind::Concatenation:
-            for (const ast::Expression* operand : e.as<ast::ConcatenationExpression>().operands())
-                aliasMemberNets(*operand, nets);
-            return;
         case ast::ExpressionKind::ElementSelect:
             aliasMemberNets(e.as<ast::ElementSelectExpression>().value(), nets);
             return;
@@ -2216,7 +2218,8 @@ void Lowerer::aliasNets(const ast::NetAliasSymbol& alias) {
     // The members of an alias are the same physical bits (10.11). Whole
     // nets of one type, kind and charge share the first one's slot, like
     // nets merged through a port (SIR_SPEC.md 3.5). Other members, parts,
-    // concatenations, arrays of nets and nets that are already apart, are
+    // concatenations and patterns of nets (netLvalueParts, A.8.5), arrays
+    // of nets and nets that are already apart, are
     // joined bit by bit by identity edges, which
     // Lowerer::connectPartialNetPorts adds as it adds those of inout ports
     // (P6 M5, proposal section 6). slang rejects members of different net

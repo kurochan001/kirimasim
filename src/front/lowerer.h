@@ -139,6 +139,12 @@ bool expressionHasSideEffects(const ast::Expression& expression);
 std::vector<const ast::Expression*> patternElements(const ast::Expression& e);
 /// Whether e is an assignment pattern.
 bool isPattern(const ast::Expression& e);
+/// The parts of a net_lvalue that is made of others (A.8.5), the most
+/// significant first: the operands of a concatenation, or the lvalues of
+/// the elements of an assignment pattern bound as an lvalue, which name
+/// their bits in order as a concatenation of them does (10.11). Empty for
+/// any other expression.
+std::vector<const ast::Expression*> netLvalueParts(const ast::Expression& e);
 /// The lvalue an output or inout argument, or an output port connection,
 /// names. slang binds one as an assignment to the lvalue of the formal,
 /// an empty argument under the conversions to the lvalue's type; the copy

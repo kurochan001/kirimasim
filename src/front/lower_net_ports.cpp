@@ -38,10 +38,11 @@ std::optional<std::vector<sir::SlotRange>> Lowerer::staticNetBits(const ast::Exp
         if (!conversion.isImplicit() || !sameType(*conversion.operand().type)) return std::nullopt;
         return staticNetBits(conversion.operand(), netsOnly);
     }
-    if (expression.kind == ast::ExpressionKind::Concatenation) {
-        const auto operands = expression.as<ast::ConcatenationExpression>().operands();
+    // A concatenation, or a pattern of lvalues, names the bits of its parts
+    // in order (netLvalueParts).
+    if (const auto parts = netLvalueParts(expression); !parts.empty()) {
         std::vector<sir::SlotRange> result;
-        for (auto it = operands.rbegin(); it != operands.rend(); ++it) {
+        for (auto it = parts.rbegin(); it != parts.rend(); ++it) {
             auto bits = staticNetBits(**it, netsOnly);
             if (!bits) return std::nullopt;
             result.insert(result.end(), bits->begin(), bits->end());

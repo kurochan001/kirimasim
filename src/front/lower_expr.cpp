@@ -337,6 +337,23 @@ bool isPattern(const ast::Expression& e) {
            e.kind == ast::ExpressionKind::ReplicatedAssignmentPattern;
 }
 
+std::vector<const ast::Expression*> netLvalueParts(const ast::Expression& e) {
+    if (e.kind == ast::ExpressionKind::Concatenation) {
+        const auto operands = e.as<ast::ConcatenationExpression>().operands();
+        return {operands.begin(), operands.end()};
+    }
+    std::vector<const ast::Expression*> parts;
+    if (e.kind == ast::ExpressionKind::SimpleAssignmentPattern &&
+        e.as<ast::SimpleAssignmentPatternExpression>().isLValue) {
+        // slang binds each element as an assignment to its lvalue from an
+        // empty argument (outputPlace).
+        for (const ast::Expression* element :
+             e.as<ast::SimpleAssignmentPatternExpression>().elements())
+            parts.push_back(outputPlace(element));
+    }
+    return parts;
+}
+
 std::vector<const ast::Expression*> patternElements(const ast::Expression& e) {
     switch (e.kind) {
         case ast::ExpressionKind::SimpleAssignmentPattern: {
