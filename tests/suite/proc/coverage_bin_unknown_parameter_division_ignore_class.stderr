@@ -1,0 +1,1 @@
+coverage_bin_unknown_parameter_division_ignore_class.sv:26:26: warning: a coverage bin value with x or z bits that its expression computes, without writing them, takes no part (19.5.7)

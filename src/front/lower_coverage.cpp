@@ -12,6 +12,23 @@
 
 namespace kirimasim::front {
 namespace {
+/// Whether a bin value's expression, as written, holds an integer literal
+/// with x or z digits. A value with x or z bits from such an expression is
+/// matched by case equality (19.5.4); one whose x or z bits come only from
+/// what the expression computes or names takes no part (19.5.7 b) 3);
+/// UNSPECIFIED_BEHAVIOR L12).
+bool writesUnknown(const ast::Expression& e) {
+    bool found = false;
+    auto visitor = ast::makeVisitor(
+        [&](auto&, const ast::IntegerLiteral& literal) {
+            found = found || literal.getValue().hasUnknown();
+        },
+        [&](auto&, const ast::UnbasedUnsizedIntegerLiteral& literal) {
+            found = found || literal.getLiteralValue().isUnknown();
+        });
+    e.visit(visitor);
+    return found;
+}
 using slang::SVInt;
 
 // Preserve the correlation between copies of a signed wildcard sign bit
@@ -394,7 +411,9 @@ Lowerer::CoverageLoss Lowerer::coverageEntry(const ast::CovergroupType& group,
     };
     const auto* range = entry.as_if<ast::ValueRangeExpression>();
     if (!range) {
-        auto v = resolveCoverageValue(written(entry), width, isSigned, fourState);
+        auto b = written(entry);
+        if (b.hasUnknown() && !writesUnknown(entry)) return CoverageLoss::Unknown;
+        auto v = resolveCoverageValue(b, width, isSigned, fourState);
         if (!v) return CoverageLoss::Value;
         // A value with x or z matches by case equality (19.5.4).
         const bool exact = v->hasUnknown();
@@ -580,9 +599,12 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
             std::vector<CoverageRange> declared;
             std::vector<const ast::CoverageBinSymbol*> defaults;
             const bool fourState = pointType.isFourState();
-            const auto valueOf = [&](const SVInt& b, slang::SourceLocation at,
+            const auto valueOf = [&](const SVInt& b, slang::SourceLocation at, bool written,
                                      std::vector<CoverageRange>& out) {
-                if (auto v = resolveCoverageValue(b, width, pointSigned, fourState)) {
+                if (b.hasUnknown() && !written) {
+                    warning(at, "a coverage bin value with x or z bits that its expression "
+                                "computes, without writing them, takes no part (19.5.7)");
+                } else if (auto v = resolveCoverageValue(b, width, pointSigned, fourState)) {
                     // A value with x or z matches by case equality (19.5.4).
                     const bool exact = v->hasUnknown();
                     out.push_back({*v, *v, false, exact});
@@ -627,6 +649,11 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                         warning(entry.sourceRange.start(),
                                 "only the values of a coverage bin range that the coverpoint "
                                 "type holds take part (19.5.7)");
+                        break;
+                    case CoverageLoss::Unknown:
+                        warning(entry.sourceRange.start(),
+                                "a coverage bin value with x or z bits that its expression "
+                                "computes, without writing them, takes no part (19.5.7)");
                         break;
                 }
             };
@@ -858,6 +885,7 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                     ast::EvalContext context(group, ast::EvalFlags::SpecparamsAllowed);
                     bindCoverageArguments(context);
                     const auto value = set->eval(context);
+                    const bool written = writesUnknown(*set);
                     const auto element = [&](const slang::ConstantValue& e) {
                         if (!e.isInteger())
                             unsupported(set->sourceRange.start(),
@@ -869,7 +897,7 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                                                                   pointSigned, false, outside))
                                 ranges.push_back({pattern, pattern, pattern.hasUnknown()});
                         } else {
-                            valueOf(e.integer(), set->sourceRange.start(), ranges);
+                            valueOf(e.integer(), set->sourceRange.start(), written, ranges);
                         }
                     };
                     if (value.isUnpacked())

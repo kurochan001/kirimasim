@@ -990,7 +990,7 @@ public:
     /// A constant integral value of a covergroup declaration.
     slang::SVInt coverageInteger(const ast::CovergroupType& group, const ast::Expression& e);
     /// What part of a bin value or range a point's type does not hold (19.5.7).
-    enum class CoverageLoss : std::uint8_t { None, Value, Range };
+    enum class CoverageLoss : std::uint8_t { None, Value, Range, Unknown };
     /// Appends the values that a value, or a range without tolerance, of a
     /// bins declaration or an intersect list gives a point of this type
     /// (19.5.7; a `$` bound is a limit of the type, 11.4.13).
