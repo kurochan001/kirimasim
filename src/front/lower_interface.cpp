@@ -3,6 +3,8 @@
 
 #include "lowerer.h"
 #include "slang/ast/expressions/CallExpression.h"
+#include "slang/ast/expressions/ConversionExpression.h"
+#include "slang/ast/expressions/MiscExpressions.h"
 #include "slang/ast/expressions/SelectExpressions.h"
 #include "slang/ast/symbols/InstanceSymbols.h"
 #include "slang/ast/symbols/MemberSymbols.h"
@@ -39,6 +41,39 @@ void Lowerer::bindInterfaceInstances() {
                 inst && inst->body.hasSameType(*interfaceBodies_[i]))
                 ids.push_back(sir::InstanceId{j});
     }
+}
+
+namespace {
+/// Whether a virtual interface handle is reached through a class object,
+/// whose references add nothing to an implicit sensitivity (9.2.2.2.1).
+bool throughObject(const ast::Expression& e) {
+    switch (e.kind) {
+        case ast::ExpressionKind::NamedValue:
+            return e.as<ast::NamedValueExpression>().symbol.kind == ast::SymbolKind::ClassProperty;
+        case ast::ExpressionKind::MemberAccess: {
+            const ast::Expression& value = e.as<ast::MemberAccessExpression>().value();
+            return value.type->isClass() || throughObject(value);
+        }
+        case ast::ExpressionKind::ElementSelect:
+            return throughObject(e.as<ast::ElementSelectExpression>().value());
+        case ast::ExpressionKind::Conversion:
+            return throughObject(e.as<ast::ConversionExpression>().operand());
+        default: return false;
+    }
+}
+}  // namespace
+
+void Lowerer::virtualSensitivityError(const VirtualRead& read, std::string_view what,
+                                      slang::SourceLocation procedure) {
+    const std::string text = "a read through a virtual interface cannot be part of the implicit "
+                             "sensitivity of " +
+                             std::string(what) + " (IEEE 1800-2023 25.9)";
+    if (!reported_.emplace(read.at.buffer().getId(), read.at.offset(), text).second) return;
+    // A read in a called function names the procedure it reaches.
+    const bool apart = read.at.buffer() != procedure.buffer() ||
+                       sm_.getLineNumber(read.at) != sm_.getLineNumber(procedure);
+    reportError(read.at, text, apart ? procedure : slang::SourceLocation{},
+                "the implicit sensitivity of this " + std::string(what));
 }
 
 template <typename Each>
@@ -121,6 +156,12 @@ Lowerer::Place Lowerer::interfaceMember(const ast::MemberAccessExpression& membe
     frameVar(p.frame).target = p.type;
     const auto& slots = it->slots;
     const auto& instances = iface.instances;
+    // A member reached through a class object adds nothing to an implicit
+    // sensitivity (9.2.2.2.1); any other read is one that cannot be in it
+    // (25.9).
+    const bool object = throughObject(member.value());
+    if (!writable && !object) b_.virtualReads.push_back({sl, slots});
+    const std::size_t firstRead = b_.reads.size();
     for (std::size_t i = 0; i < slots.size(); ++i)
         p.virtualSlots.emplace_back(std::uint64_t{instances[i].index()} + 1, slots[i]);
     dispatchInterface(receiver, sl, [&](std::uint64_t identity, sir::InstanceId) {
@@ -130,6 +171,7 @@ Lowerer::Place Lowerer::interfaceMember(const ast::MemberAccessExpression& membe
         const auto ref = referencePlace(placeOfSlot(slot), !writable, sl);
         emitVoid(sir::Op::Fstore, {sir::Operand::frame(p.frame), ref.op}, sl);
     });
+    if (object) b_.reads.resize(firstRead);
     return p;
 }
 

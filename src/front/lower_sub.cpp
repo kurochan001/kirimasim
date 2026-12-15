@@ -376,6 +376,7 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
         throw;
     }
     subReads_[id] = b_.reads;
+    subVirtualReads_[id] = b_.virtualReads;
     b_ = std::move(saved);
     evalSymbol_ = savedEval;
     instance_ = savedInstance;

@@ -757,6 +757,19 @@ public:
         /// place of home Frame or Ref lives in.
         [[nodiscard]] sir::FrameVarId frameHome() const { return frame; }
     };
+    /// A read of an interface member through a virtual interface, not
+    /// through a class object: where it is, and the member's slot in each
+    /// instance of the type (interfaceMember). None may be part of an
+    /// implicit sensitivity (25.9, SCHEDULER_SPEC.md 6.3).
+    struct VirtualRead {
+        slang::SourceLocation at;
+        std::vector<sir::SlotId> slots;
+    };
+    /// Reports a read through a virtual interface that is part of the
+    /// implicit sensitivity of `what` at `procedure` (25.9), once for each
+    /// place.
+    void virtualSensitivityError(const VirtualRead& read, std::string_view what,
+                                 slang::SourceLocation procedure);
     Place interfaceMember(const ast::MemberAccessExpression& member, bool writable,
                           slang::SourceLocation sl);
     /// Branch on a virtual interface handle over the instances bound to its
@@ -1552,11 +1565,12 @@ public:
         std::vector<Named> named;
         std::optional<std::uint32_t> reportIdentity;
         sir::TimeScale scale;
-        std::vector<sir::SlotRange> reads;  ///< For the sensitivity of always_comb.
-        std::set<sir::SlotId> locals;       ///< Static variables declared by this body.
-        std::uint32_t forks = 0;            ///< Fork statements so far, for child names.
-        std::uint32_t guards = 0;           ///< Guards so far (wait and iff), for their names.
-        std::uint32_t deferred = 0;         ///< Deferred assertion actions so far, for their names.
+        std::vector<sir::SlotRange> reads;      ///< For the sensitivity of always_comb.
+        std::vector<VirtualRead> virtualReads;  ///< For the same, to reject them.
+        std::set<sir::SlotId> locals;           ///< Static variables declared by this body.
+        std::uint32_t forks = 0;                ///< Fork statements so far, for child names.
+        std::uint32_t guards = 0;               ///< Guards so far (wait and iff), for their names.
+        std::uint32_t deferred = 0;  ///< Deferred assertion actions so far, for their names.
         /// Assertion action blocks being lowered: what they read and call is
         /// no part of an always_comb's sensitivity (SCHEDULER_SPEC.md 6.3).
         std::uint32_t actions = 0;
@@ -2031,6 +2045,7 @@ private:
     /// ($return) come after them (SIR_SPEC.md 8).
     std::map<sir::SubroutineId, std::vector<std::pair<std::uint32_t, std::uint32_t>>> argParams_;
     std::map<sir::SubroutineId, std::vector<sir::SlotRange>> subReads_;
+    std::map<sir::SubroutineId, std::vector<VirtualRead>> subVirtualReads_;
     /// Event-object reads need named-event sensitivity, not slot changes.
     std::set<sir::SubroutineId> triggeredReaders_;
     /// The subroutines each body calls, by process and by subroutine.
@@ -2053,6 +2068,7 @@ private:
     std::map<sir::SubroutineId, slang::SourceLocation> actions_;
     /// The reads of each always_comb and always_latch, for its sensitivity.
     std::map<sir::ProcessId, std::vector<sir::SlotRange>> combReads_;
+    std::map<sir::ProcessId, std::vector<VirtualRead>> combVirtualReads_;
     std::map<sir::ProcessId, std::set<sir::SlotId>> combLocals_;
     std::map<sir::ProcessId, slang::SourceLocation> implicitLocations_;
     /// Selected container reads require a later longest-static-prefix form.

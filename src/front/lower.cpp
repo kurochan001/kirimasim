@@ -1522,21 +1522,44 @@ void Lowerer::finishDesign() {
         sir::Process& proc = design_.process(p);
         const bool comb =
             proc.kind == sir::ProcessKind::Comb || proc.kind == sir::ProcessKind::Latch;
-        for (const sir::SlotRange& r : procReads) {
+        // Variables declared by this block or a called function, function
+        // arguments, and what the block writes are not part of its
+        // sensitivity.
+        const auto excluded = [&](const sir::SlotRange& r) {
             const sir::Slot& s = design_.slot(r.slot);
-            if (comb && objectReference(s.type)) continue;
-            // Variables declared by this block or a called function, and
-            // function arguments, are not part of its sensitivity either.
             const bool privateSubroutine =
                 s.subroutine != sir::kNone &&
                 (!sir::isContainer(s.type) || implicitCallees[p].contains(s.subroutine));
             bool skip = privateSubroutine || combLocals_[p].contains(r.slot);
             for (const sir::SlotRange& w : proc.writes)
                 skip = skip || sir::covers(s, w, r);
+            return skip;
+        };
+        for (const sir::SlotRange& r : procReads) {
+            const sir::Slot& s = design_.slot(r.slot);
+            if (comb && objectReference(s.type)) continue;
+            bool skip = excluded(r);
             for (const sir::Trigger& t : proc.triggers)
                 skip = skip || sir::covers(s, t.range, r);
             if (!skip) proc.triggers.push_back({r, sir::Edge::Any});
         }
+        // A member read through a virtual interface, in the block or in a
+        // function it calls, is an error where it would be part of the
+        // sensitivity: components of a virtual interface cannot be in a
+        // sensitivity list (25.9).
+        if (!comb) continue;
+        std::vector<const VirtualRead*> virtualReads;
+        for (const VirtualRead& v : combVirtualReads_[p])
+            virtualReads.push_back(&v);
+        for (const sir::SubroutineId sub : implicitCallees[p])
+            for (const VirtualRead& v : subVirtualReads_[sub])
+                virtualReads.push_back(&v);
+        for (const VirtualRead* v : virtualReads)
+            if (std::ranges::any_of(
+                    v->slots, [&](sir::SlotId slot) { return !excluded({slot, 0, 0, 0, 0}); }))
+                virtualSensitivityError(
+                    *v, proc.kind == sir::ProcessKind::Comb ? "always_comb" : "always_latch",
+                    implicitLocations_[p]);
     }
     // Replace eligible handle-word triggers with typed whole-value bindings.
     // Other implicit heap forms retain their positioned diagnostic.
@@ -3726,6 +3749,11 @@ void Lowerer::clockingNetDriver(const ast::ClockingBlockSymbol& block,
 
 void Lowerer::triggerOnReads(slang::SourceLocation sl) {
     implicitLocations_[b_.proc] = sl;
+    // A member read through a virtual interface cannot be in the implicit
+    // event expression of @* (25.9, 9.4.2.2).
+    if (proc().kind == sir::ProcessKind::CombAt)
+        for (const VirtualRead& v : b_.virtualReads)
+            virtualSensitivityError(v, "always @*", sl);
     for (sir::SlotRange r : b_.reads) {
         // @* is sensitive to each identifier, unlike the longest static
         // prefix used by always_comb and always_latch (9.4.2.2).
@@ -3908,6 +3936,7 @@ void Lowerer::lowerProcedure(const ast::ProceduralBlockSymbol& pb, const std::st
                 // The sensitivity is made once every call is known
                 // (finishDesign).
                 combReads_[b_.proc] = b_.reads;
+                combVirtualReads_[b_.proc] = b_.virtualReads;
                 combLocals_[b_.proc] = b_.locals;
                 implicitLocations_[b_.proc] = pb.location;
                 break;
