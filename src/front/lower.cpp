@@ -4083,9 +4083,8 @@ void Lowerer::lowerProcedure(const ast::ProceduralBlockSymbol& pb, const std::st
                     triggerOnReads(pb.location);
                     break;
                 }
-                if (!mayWait(bodyStmt))
-                    unsupported(pb.location, "always procedure without a timing control");
-                // Any other always: a general process that loops forever.
+                // Any other always: a general process that loops forever,
+                // also one that never waits (9.2.2.1; CLI.md 2.1).
                 proc().kind = sir::ProcessKind::General;
                 // Instrumented formerly fixed subscriptions must arm before
                 // startup events, just like the ff / ff-plain representation.

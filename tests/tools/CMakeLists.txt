@@ -328,6 +328,9 @@ set_tests_properties(tools/gen_constraint_block_check_matrix PROPERTIES LABELS T
 add_test(NAME tools/gen_standard_diagnostic_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_standard_diagnostic_matrix.py --check)
 set_tests_properties(tools/gen_standard_diagnostic_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_always_no_wait_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_always_no_wait_matrix.py --check)
+set_tests_properties(tools/gen_always_no_wait_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_port_collapse_delay_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_port_collapse_delay_matrix.py --check)
 set_tests_properties(tools/gen_port_collapse_delay_matrix PROPERTIES LABELS Tools)

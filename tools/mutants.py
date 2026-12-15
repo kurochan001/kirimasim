@@ -2707,6 +2707,13 @@ MUTANTS = [
      'argv.push_back("-Werror=unsized-concat");', ''),
     ("front: a discarded function result does not warn", "src/front/front.cpp",
      'argv.push_back("-Wunused-result");', ''),
+    ("front: slang rejects an always procedure that never waits", "src/front/front.cpp",
+     "slang::DiagnosticSeverity::Ignored);", "slang::DiagnosticSeverity::Error);"),
+    ("front: an always procedure that never waits is unsupported", "src/front/lower.cpp",
+     "                // Any other always: a general process that loops forever,\n",
+     "                if (!mayWait(bodyStmt))\n"
+     "                    unsupported(pb.location, \"always procedure without a timing control\");\n"
+     "                // Any other always: a general process that loops forever,\n"),
     ("sir schema drift: a field outside the schema is not reported", "tools/sir_schema_drift.py",
      'missing = [f for f in have if f not in fields and f"{struct}.{f}" not in derived_fields]', 'missing = []'),
     ("sir schema drift: an opcode outside Appendix A is not reported", "tools/sir_schema_drift.py",

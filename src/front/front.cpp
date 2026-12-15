@@ -17,6 +17,7 @@
 #include "query_checks.h"
 #include "slang/analysis/AnalysisManager.h"
 #include "slang/ast/Compilation.h"
+#include "slang/diagnostics/AnalysisDiags.h"
 #include "slang/diagnostics/TextDiagnosticClient.h"
 #include "slang/driver/Driver.h"
 #include "slang/syntax/AllSyntax.h"
@@ -45,7 +46,13 @@ bool setUpDriver(slang::driver::Driver& driver, std::span<const std::string> arg
     // The threads of slang's pool have the system's default stack, too
     // small for statements nested about 1000 deep on macOS (#35).
     driver.options.numThreads = 1;
-    return driver.processOptions();
+    if (!driver.processOptions()) return false;
+    // An always procedure that never waits deadlocks at time 0 (9.2.2.1),
+    // which the standard describes but does not forbid: it runs as
+    // initial forever does. slang's error for it has no option name.
+    driver.diagEngine.setSeverity(slang::diag::AlwaysWithoutTimingControl,
+                                  slang::DiagnosticSeverity::Ignored);
+    return true;
 }
 
 bool chooseConfigTop(slang::driver::Driver& driver, std::string& diagnostics,
