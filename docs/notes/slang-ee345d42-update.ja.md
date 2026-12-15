@@ -1,0 +1,37 @@
+# slang の固定版を ee345d42 に更新
+
+[English](slang-ee345d42-update.md) · 2026-12-15
+
+固定版を、上流のリポジトリから取得する、手を加えていない上流 master の `ee345d42`（2026-12-14。`8970e0b1` から 175 コミット後）に移します。保守者は 2026-12-15 にこの更新を承認しました。フォークのパッチ 1 件（kirimasim #185、slang issue 2175 のための `1340a98f`）は外します。上流はこの issue を別の方法で `3b19131c` により直し、2026-12-05 に閉じました。`matching_specialization` 行列の 29 件の確認は上流で通ります（[台帳](slang-patches.ja.md)）。ビルドに API の変更は要りません。[上流の比較](https://github.com/MikePopoloski/slang/compare/8970e0b1e3a9a142817e62079ea3c3b22ac3def0...ee345d4253afc7ffa4e3be0b84169d5af0c17780)
+
+## 直るもの
+
+固定版の更新だけで、開いている issue が 4 件直ります。それぞれに仕組みの行列を新しく加えました。新しい固定版で通り、一部は古い固定版で失敗します。
+
+| Issue | 節 | 行列 | テスト | 古い固定版での失敗 |
+| --- | --- | --- | ---: | ---: |
+| #123、DPI の結果の列挙型 | 35.5.5、35.5.6、H.7.3 | [`dpi_enum_result`](../../tools/gen_dpi_enum_result_matrix.py) | 22 | 18 |
+| #132、パラメータポートを持つ入れ子のプログラムとモジュールの暗黙のインスタンス | 23.4、24.3、6.20.1 | [`nested_implicit_instance`](../../tools/gen_nested_implicit_instance_matrix.py) | 28 | 16 |
+| #172、モジュールからプログラムの要素への参照 | 24.3、24.5 | [`program_reference`](../../tools/gen_program_reference_matrix.py) | 30 | 26 |
+| #240、1 つの無名の宣言の定数の `$typename` | 6.22.1、20.6.1 | [`typename_anonymous_constant`](../../tools/gen_typename_anonymous_constant_matrix.py) | 16 | 12 |
+
+題に slang か triage を含む開いた issue 37 件の説明にある名前付きのテストのうち、テストリポジトリにあるのは 159 件（28 issue）です。146 件は解析の結果が変わりません。正のテスト 4 件が新たに受理され、3 件は判定に通り（#123、#132）、1 件は未対応の実行で止まります（#77）。負のテスト 9 件が新たに解析で拒否されます（#79、#82、#195）。[各テストの結果](../measurements/2026-12-15/slang-ee345d42-issues.json)
+
+## kirimasim にとって変わること
+
+slang は、規格が禁じる形をより多く報告します。kirimasim はそれを緩めません（CLAUDE.md「既定では違法な入力を拒否する」）。これに当たったテストは、slang の診断を期待するようにしました。
+
+- **タスクを経由する書き込み**（上流 `54666003`。9.2.2.2、9.2.2.4）：ほかのプロセスがタスクを経由して `always_comb`、`always_latch`、`always_ff` の変数に書くとエラーになります。SCHEDULER_SPEC 6.4 と SIR_SPEC 3.4 をそのように改訂しました。手続き自身がそのタスクを経由して書くものは、制約の外のままです。
+- **イベントと wait の式の仮想メソッド**（9.4.2 は仮想でないメソッドを許す）：エラーです。仮想でないメソッドが仮想メソッドを呼ぶことはでき、その中まで見る wait（#165）のテストは残ります。
+- **モジュールパス：** データソースのないエッジ感応のパス（30.4.3、Syntax 30-4）は既定でエラーです。定数でない端子の選択（30.4.2）と、端子としてのインタフェースの変数もエラーです。選択に対する kirimasim 自身の検査は slang の後ろに残します。どのテストも届かなくなったその変異は外しました。
+- **カバーグループ：** `ref` のビンの数、無視・違法・配列のビンでの長さに上限のない遷移、長さ 0 の遷移、クロスが交差させないカバーポイントの `binsof`。
+- **そのほか：** 1 ビットでもインスタンスごとに 1 ビットでもない、スイッチの配列の端子（28.3.6）、引数が足りないか不明な指定子のある `$sscanf` の書式、ポートの強制の警告の文言。
+- **新しく既定でエラーになるもの：** slang の既定の基準に 24 の名前が加わりました。どれも、slang の文書が規格の禁じる形として説明するものです：`blocking-in-always-ff`、`lhs-pattern-width`、`lhs-pattern-rhs-width`、`type-ref-var`、`qualifier-not-first`、`empty-class-params`、`const-no-initializer`、`generic-class-scope`、`nonstandard-pattern-context`、`randomize-override-visibility`、`bind-type-not-found`、`format-type`、`format-unspecified-type`、`format-no-arg`、`nonrand-struct-member`、`nonstandard-config-select`、`nonstandard-null-edge`、`nonstandard-stream-size-cast`、`ifnone-edge-sensitive`、`edge-path-no-data-source`、`timescale-repeat-adds`、`udp-row-conflict`、`udp-init-val-form`、`virtual-iface-hier-ref`。`-Wno-error=<名前>` で警告にできます。
+- **カバレッジのビンの値：** slang は 19.5.7 b) のビンの値に警告を出すようになりました（`coverage-bin-value`）。kirimasim はすでに、値がどう扱われるかを添えて警告を出しており（UNSPECIFIED_BEHAVIOR L12）、slang の文言は、型が持たない値が別の値になると述べます。そこで CLI.md 2.1 は既定で slang のこの群を切ります。`-Wcoverage-bin-value` で有効にできます。
+- **互換プロファイル：** `vcs` と `all` は、要素が 2 値か 4 値かだけ違うアンパック配列どうしの代入（要素ごとに変換する）と、グレーブアクセントと指令の名前の間の空白も受け付けます。それぞれ `cli/compatibility_modes` に確認があります。[プロファイルの一覧](../measurements/2026-12-15/compatibility-ee345d42-profiles.json)
+
+## macOS arm64 での確認
+
+- kirimasim `0ded42c6` とこの更新で、dev の全テストは 21,503 件中 21,503 件が通りました（新しいテスト 111 件を含む）。期待値を slang に合わせる前は、新しい固定版で 21,392 件中 91 件が失敗しました。それぞれの群は上に挙げたとおりです。
+- テストリポジトリ（`edd2ecc5`）の 23,132 件のうち、新しい固定版の release ビルドで通るのは 19,719 件、古い固定版では 19,684 件です。通らなかった 40 件（失敗 16 件、未対応で飛ばした 24 件）が通るようになり、7 件が通らなくなりました。2 件は kirimasim の後退です。slang は `$sscanf` と `$fscanf` の余分な引数を `format-too-many-args` で拒否するようになりましたが、21.3.4.3 はそれを無視すると定めています（[#244](https://github.com/kurochan001/kirimasim/issues/244)）。残る 5 件はテスト自身の問題です。正のテスト 2 件はデータソースのないエッジ感応のパスを書いており、Syntax 30-4 はそれを許しません。1 件はモジュールポートのプロトタイプのエラーをプロトタイプの位置に期待しますが、slang は関数の引数の位置に報告します。2 件は、手続きの中で書かれるネットに対する slang の新しい文言にない語を期待します。
+- slang は mimalloc を v3.7.2 にしました。fmt、toml++、boost_regex は変わりません。slang、fmt、mimalloc、toml++ のライセンスのファイルは、前の固定版とバイト単位で同じです。[ライセンスの確認](../measurements/2026-12-15/slang-ee345d42-licenses.json)

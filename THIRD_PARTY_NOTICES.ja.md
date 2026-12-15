@@ -2,7 +2,7 @@
 
 [English](THIRD_PARTY_NOTICES.md) · 英語版が正本で、これはその日本語版です。食い違ったときは英語版に従います。
 
-kirimasim 自体のライセンスは、Apache License 2.0 with LLVM Exceptions です（[正式な LICENSE](LICENSE) と[日本語参照訳](LICENSE.ja.md)を参照）。このリポジトリには、第三者のソースの写しを含めていません。下の部品は、構成のときに CMake の `FetchContent` で取得し、挙げた版に固定して、kirimasim かそのテストにコンパイルして組み込みます。ライセンスと著作権の表示は、2026-10-21 に、取得したソースのライセンスのファイルとファイルの先頭の注記から読みました。ライセンスの全文は、このファイルの終わりにあります。FST設定とシステム圧縮ライブラリの表示は、別に2026-10-26に確認しました。slang、fmt、mimalloc、toml++ の MIT ライセンス本文は、2026-11-28 に前の固定版の配布物と照合しました。
+kirimasim 自体のライセンスは、Apache License 2.0 with LLVM Exceptions です（[正式な LICENSE](LICENSE) と[日本語参照訳](LICENSE.ja.md)を参照）。このリポジトリには、第三者のソースの写しを含めていません。下の部品は、構成のときに CMake の `FetchContent` で取得し、挙げた版に固定して、kirimasim かそのテストにコンパイルして組み込みます。ライセンスと著作権の表示は、2026-10-21 に、取得したソースのライセンスのファイルとファイルの先頭の注記から読みました。ライセンスの全文は、このファイルの終わりにあります。FST設定とシステム圧縮ライブラリの表示は、別に2026-10-26に確認しました。slang、fmt、mimalloc、toml++ の MIT ライセンス本文は、2026-12-15 に前の固定版の配布物と照合しました。
 
 kirimasim のリリースは、ビルドした実行ファイルのアーカイブを添え、このファイルをその中に入れます（D1、2026-12-07）。ビルドした実行ファイル `kirimasim` を配布する人は、このファイルを一緒に配ります。MIT License は、ソフトウェアのすべての複製と重要な部分に、著作権の表示と許諾の表示を含めることを求めているからです。Boost Software License 1.0 は、機械が実行するオブジェクトコードだけの複製には、これを求めていません。
 
@@ -10,9 +10,9 @@ kirimasim のリリースは、ビルドした実行ファイルのアーカイ�
 
 | 部品 | 版 | ライセンス | 著作権 | 取得元 |
 | --- | --- | --- | --- | --- |
-| slang | `1340a98f4ff8bf99fbde96724772d7c2caace103`（上流の基準 `8970e0b1e3a9a142817e62079ea3c3b22ac3def0`） | MIT | Copyright (c) 2015-2026 Michael Popoloski | https://github.com/kurochan001/slang |
+| slang | `ee345d4253afc7ffa4e3be0b84169d5af0c17780` | MIT | Copyright (c) 2015-2026 Michael Popoloski | https://github.com/MikePopoloski/slang |
 | {fmt}（slang が取得する） | 12.2.1（`208219daff58f2a7438f6931cc2ddc358acf33ef`） | MIT | Copyright (c) 2012 - present, Victor Zverovich and {fmt} contributors | https://github.com/fmtlib/fmt |
-| mimalloc（slang が取得する） | v3.7.1（`1c842769cd1ef35f044f659804806505b58f0b48`） | MIT | Copyright (c) 2018-2025 Microsoft Corporation, Daan Leijen | https://github.com/microsoft/mimalloc |
+| mimalloc（slang が取得する） | v3.7.2（`d152301e379fd5040408a9a1f60b4b0db9811ab4`） | MIT | Copyright (c) 2018-2025 Microsoft Corporation, Daan Leijen | https://github.com/microsoft/mimalloc |
 | toml++（slang が取得する） | v3.5.1（`efd80e03356af65c7d4e61c56ffb326b34f8d0f4`） | MIT | Copyright (c) Mark Gillard <mark.gillard@outlook.com.au> | https://github.com/marzer/tomlplusplus |
 | BS::thread_pool（slang の `external/BS_thread_pool.hpp`。slang が手を加えている） | 5.1.0 | MIT | Copyright (c) 2021-2026 Barak Shoshany | https://github.com/bshoshany/thread-pool |
 | Boost.Regex（slang が取得する。slang の複製） | boost-1.91.0（`2b3ac0834f31086c6e3c0e0ceb8516e427d5c39d`） | BSL-1.0 | John Maddock ほか。各ファイルの先頭に書かれている（注 1） | https://github.com/MikePopoloski/regex |
