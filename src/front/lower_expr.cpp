@@ -117,45 +117,6 @@ std::string integerToString(const std::vector<std::uint64_t>& a,
     return s;
 }
 
-// A surrounding real context propagates into slang's floating operators.
-// Recover the precision selected by a conditional's own operands (11.4.11),
-// before its result is converted to that surrounding type. Explicit casts
-// and calls retain their declared result type; a predicate does not count.
-std::uint32_t floatingOperandWidth(const ast::Expression& expression) {
-    std::uint32_t width = 0;
-    std::vector<const ast::Expression*> pending{&expression};
-    while (!pending.empty()) {
-        const auto& e = pending.back()->unwrapImplicitConversions();
-        pending.pop_back();
-        if (!e.type->isFloating()) continue;
-        switch (e.kind) {
-            case ast::ExpressionKind::UnaryOp:
-                pending.push_back(&e.as<ast::UnaryExpression>().operand());
-                break;
-            case ast::ExpressionKind::BinaryOp: {
-                const auto& binary = e.as<ast::BinaryExpression>();
-                pending.push_back(&binary.left());
-                pending.push_back(&binary.right());
-                break;
-            }
-            case ast::ExpressionKind::ConditionalOp: {
-                const auto& conditional = e.as<ast::ConditionalExpression>();
-                pending.push_back(&conditional.left());
-                pending.push_back(&conditional.right());
-                break;
-            }
-            case ast::ExpressionKind::MinTypMax:
-                pending.push_back(&e.as<ast::MinTypMaxExpression>().selected());
-                break;
-            default:
-                width = std::max(width, e.type->getBitWidth());
-                if (width == 64) return width;
-                break;
-        }
-    }
-    return width;
-}
-
 // shortreal is C's float and real C's double (VALUE_SEMANTICS.md 1, 7.4). A
 // double out of float's range becomes an infinity, as IEEE 754 rounds it;
 // C++ leaves that to the implementation only when the infinities are
@@ -234,13 +195,6 @@ bool untrustedConstant(const ast::Expression& e) {
         },
         [&](auto& v, const ast::ConversionExpression& c) {
             if (c.operand().type->isFloating() && c.type->isIntegral())
-                found = true;
-            else
-                v.visitDefault(c);
-        },
-        [&](auto& v, const ast::ConditionalExpression& c) {
-            if (c.type->isFloating() && c.type->getBitWidth() == 64 &&
-                floatingOperandWidth(c) == 32)
                 found = true;
             else
                 v.visitDefault(c);
@@ -1229,8 +1183,6 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
             if (c.conditions.size() != 1 || c.conditions[0].pattern != nullptr)
                 unsupported(sl, "conditional operator with a pattern");
             const Type resultType = typeOf(*e.type, sl);
-            const bool shortResult =
-                resultType.kind == sir::TypeKind::Real && floatingOperandWidth(c) == 32;
             Val cond = lowerExpr(*c.conditions[0].expr);
             markCondition(cond, "?:", c.opLoc);
             // An x or z condition merges integral sides bit by bit, and the
@@ -1240,15 +1192,13 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
             // enumeration).
             const bool merges = sir::isIntegral(resultType) && !sir::isFourState(resultType) &&
                                 sir::isFourState(cond.type);
-            const Type rt = shortResult ? Type{sir::TypeKind::ShortReal, 0}
-                            : merges ? integral(true, sir::isSigned(resultType), resultType.width)
-                                     : resultType;
+            const Type rt =
+                merges ? integral(true, sir::isSigned(resultType), resultType.width) : resultType;
             // The type the expression gives: that of slang, or its 4-state
             // form when the sides merge.
             const Type shownType = merges ? rt : resultType;
             const auto branch = [&](const ast::Expression& expression) {
-                return shortResult ? lowerFloatingExpr(expression, rt)
-                                   : coerce(lowerExpr(expression), rt, sl);
+                return coerce(lowerExpr(expression), rt, sl);
             };
             if (cond.type.width != 1 || sir::isSigned(cond.type))
                 cond =
@@ -1750,39 +1700,20 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
     unsupported(sl, "system function " + name);
 }
 
-Val Lowerer::lowerFloatingExpr(const ast::Expression& expression, Type type) {
-    const auto& e = expression.unwrapImplicitConversions();
-    const auto sl = e.sourceRange.start();
-    checkStack(sl);
-    // Arithmetic inside a conditional branch received the same propagated
-    // context. Restore its operand conversions and intermediate precision
-    // as well. Explicit casts and calls keep their own conversion boundary.
-    if (e.type->isFloating()) {
-        if (e.kind == ast::ExpressionKind::UnaryOp) return lowerUnary(e, type);
-        if (e.kind == ast::ExpressionKind::BinaryOp) return lowerBinary(e, type);
-        if (e.kind == ast::ExpressionKind::MinTypMax)
-            return lowerFloatingExpr(e.as<ast::MinTypMaxExpression>().selected(), type);
-    }
-    return coerce(lowerExpr(e), type, sl);
-}
-
-Val Lowerer::lowerUnary(const ast::Expression& e, std::optional<Type> floatingType) {
+Val Lowerer::lowerUnary(const ast::Expression& e) {
     const slang::SourceLocation sl = e.sourceRange.start();
     const auto& u = e.as<ast::UnaryExpression>();
-    const Type rt = floatingType.value_or(typeOf(*e.type, sl));
-    const auto operand = [&] {
-        return floatingType ? lowerFloatingExpr(u.operand(), rt) : lowerExpr(u.operand());
-    };
+    const Type rt = typeOf(*e.type, sl);
     switch (u.op) {
         case ast::UnaryOperator::Plus: {
             // An arithmetic operator: x or z in any bit makes every bit x
             // (VALUE_SEMANTICS.md 3.2), which adding 0 does.
-            Val v = coerce(operand(), rt, sl);
+            Val v = coerce(lowerExpr(u.operand()), rt, sl);
             if (!sir::isFourState(rt)) return v;
             return emit(Op::Add, rt, {v.op, constant(rt, 0).op}, sl);
         }
         case ast::UnaryOperator::Minus:
-            return emit(Op::Neg, rt, {coerce(operand(), rt, sl).op}, sl);
+            return emit(Op::Neg, rt, {coerce(lowerExpr(u.operand()), rt, sl).op}, sl);
         case ast::UnaryOperator::BitwiseNot:
             return emit(Op::Not, rt, {coerce(lowerExpr(u.operand()), rt, sl).op}, sl);
         case ast::UnaryOperator::LogicalNot:
@@ -2036,13 +1967,10 @@ Val Lowerer::arrayMatch(const Val& v, ArrayBase s, std::vector<std::int64_t> ind
     return *any;
 }
 
-Val Lowerer::lowerBinary(const ast::Expression& e, std::optional<Type> floatingType) {
+Val Lowerer::lowerBinary(const ast::Expression& e) {
     const slang::SourceLocation sl = e.sourceRange.start();
     const auto& b = e.as<ast::BinaryExpression>();
-    const Type rt = floatingType.value_or(typeOf(*e.type, sl));
-    const auto operand = [&](const ast::Expression& expression) {
-        return floatingType ? lowerFloatingExpr(expression, rt) : lowerExpr(expression);
-    };
+    const Type rt = typeOf(*e.type, sl);
     using BO = ast::BinaryOperator;
     if ((b.op == BO::Equality || b.op == BO::Inequality || b.op == BO::CaseEquality ||
          b.op == BO::CaseInequality) &&
@@ -2053,8 +1981,8 @@ Val Lowerer::lowerBinary(const ast::Expression& e, std::optional<Type> floatingT
         isDynamicContainer(*b.left().type) && isDynamicContainer(*b.right().type))
         return coerce(compareContainers(b, sl), rt, sl);
     const auto same = [&](Op op) {
-        const Val l = coerce(operand(b.left()), rt, sl);
-        const Val r = coerce(operand(b.right()), rt, sl);
+        const Val l = coerce(lowerExpr(b.left()), rt, sl);
+        const Val r = coerce(lowerExpr(b.right()), rt, sl);
         return emit(op, rt, {l.op, r.op}, sl);
     };
     // Comparisons: both sides in one type; a 1-bit result.
@@ -2135,8 +2063,8 @@ Val Lowerer::lowerBinary(const ast::Expression& e, std::optional<Type> floatingT
         case BO::LogicalShiftRight: return shift(Op::Shr);
         case BO::ArithmeticShiftRight: return shift(Op::Ashr);
         case BO::Power: {
-            const Val l = coerce(operand(b.left()), rt, sl);
-            Val r = operand(b.right());
+            const Val l = coerce(lowerExpr(b.left()), rt, sl);
+            Val r = lowerExpr(b.right());
             if (isReal(rt)) r = coerce(r, rt, sl);  // a real power takes a real exponent
             if (!isReal(rt) && !sir::isIntegral(r.type)) unsupported(sl, "** with this exponent");
             return emit(Op::Pow, rt, {l.op, r.op}, sl);
