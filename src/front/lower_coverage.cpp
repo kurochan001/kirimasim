@@ -398,6 +398,16 @@ void Lowerer::checkCoverageDeclaration(const ast::CovergroupType& group) {
             if (call.isSystemCall()) {
                 ast::EvalContext context(group, ast::EvalFlags::SpecparamsAllowed);
                 if (call.eval(context)) return;
+            } else {
+                // A function it calls has no side effects and reads nothing
+                // outside itself that is not constant (19.5).
+                const auto& callee = *std::get<0>(call.subroutine);
+                if (const auto* site = forbiddenEffect(effects_.of(callee), true, false))
+                    error(call.sourceRange.start(),
+                          "function '" + std::string(callee.name) +
+                              "' is called in a covergroup expression but " + site->what +
+                              " (19.5)",
+                          site->at, "'" + site->subroutine + "' " + site->what);
             }
             v.visitDefault(call);
         });

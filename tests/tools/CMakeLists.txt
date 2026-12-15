@@ -1359,6 +1359,10 @@ add_test(NAME tools/gen_covergroup_expression_variable_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_covergroup_expression_variable_matrix.py --check)
 set_tests_properties(tools/gen_covergroup_expression_variable_matrix PROPERTIES LABELS Tools)
 
+add_test(NAME tools/gen_side_effect_function_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_side_effect_function_matrix.py --check)
+set_tests_properties(tools/gen_side_effect_function_matrix PROPERTIES LABELS Tools)
+
 add_test(NAME tools/gen_coverage_results_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_coverage_results_matrix.py --check)
 set_tests_properties(tools/gen_coverage_results_matrix PROPERTIES LABELS Tools)

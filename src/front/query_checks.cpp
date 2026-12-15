@@ -4,6 +4,7 @@
 #include "query_checks.h"
 #include "compilation_order.h"
 #include "first_diagnostic.h"
+#include "subroutine_effects.h"
 
 #include <concepts>
 #include <map>
@@ -281,6 +282,11 @@ QueryCheckResult checkElaboratedDeclarations(ast::Compilation& compilation) {
     // Every entry that accepts a design, `kirimasim parse` as well as a run,
     // checks the order of package references here.
     QueryCheckResult result = checkPackageReferences(compilation);
+    // And the functions that some contexts call (subroutine_effects.cpp).
+    QueryCheckResult effects = checkSubroutineEffects(compilation);
+    result.numErrors += effects.numErrors;
+    if (!result.firstError) result.firstError = std::move(effects.firstError);
+    result.diagnostics += effects.diagnostics;
     const auto& sourceManager = *compilation.getSourceManager();
     const auto report = [&](slang::SourceLocation at, std::string_view message) {
         ++result.numErrors;

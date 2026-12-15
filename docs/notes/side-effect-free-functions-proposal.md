@@ -26,9 +26,9 @@ slang reports the output, inout and ref arguments of such functions in assertion
   - anything written through a class handle, including the properties of `this`;
   - a nonblocking assignment;
   - a built-in method that changes such storage, such as `push_back` or `delete`;
-- state kept between calls: a local of static lifetime that has an initializer and that the subroutine writes;
+- state kept between calls: a local of static lifetime that the subroutine writes, and reads before a plain assignment at the top of its body has assigned it at that call;
 - a system task or function with an effect:
-  - output, and file and string-buffer input and output;
+  - output, and file input and output;
   - the random generators;
   - run control and severity tasks;
   - `randomize`, `srandom`, and the setters `rand_mode` and `constraint_mode`;
@@ -81,4 +81,14 @@ It counts, for each caller and each kind of effect, the tests rejected, and tell
 
 ## 6. Scan results
 
-To be filled in by the commit that turns callers on.
+The scratch build had all five callers on (base `118785f6`).
+
+| Set | Tests | Scanned | Legal tests rejected | Illegal tests rejected |
+| --- | --- | --- | --- | --- |
+| `tests/suite` | 20,784 | 3,753 | 0 | 0 |
+| test repository | 23,135 files with a header, of 23,214 | 1,862 | 0 | 10 |
+| UVM tests, uvm-core 2020.3.2 | 2,826 | 536 | 0 | none expected |
+
+"Scanned" counts the tests whose own sources mention one of the contexts; the others cannot reach a caller. For the UVM tests, one test that mentions none was also run, for uvm-core itself, and a copy of a UVM test whose constraint calls a function that logs with `` `uvm_info `` was rejected, which shows that the summary follows calls into uvm-core. 22 UVM tests stop at slang's own errors before the callers, on the unchanged build too.
+
+No caller rejects a legal test, and none of the three sets calls `$display` or another acting system task in a function that a constraint calls, so all five callers are on. The ten rejected tests of the test repository are its tests of these clauses: 6.6.7 three (two write the input array, one a module variable), 16.6 two, 17.8 two, 18.5.11 two (one calls `rand_mode`) and 19.5 one, `ch19/test_illegal_cg_function_side_effect`. All ten pass with the callers; without them, nine stop as unsupported later and one fails.

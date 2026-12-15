@@ -54,6 +54,7 @@
 #include "slang/text/SourceLocation.h"
 #include "slang/text/SourceManager.h"
 #include "stack.h"
+#include "subroutine_effects.h"
 
 namespace slang::analysis {
 class AnalysisManager;
@@ -982,6 +983,9 @@ public:
     /// The covergroups whose declarations checkCoverageDeclaration has
     /// checked, and whether each kept the rules.
     std::map<const ast::CovergroupType*, bool> coverageChecked_;
+    /// What the functions that covergroup expressions call do besides
+    /// computing their results (19.5).
+    SubroutineEffects effects_;
     std::map<const ast::CovergroupType*, std::uint32_t> coverageOrdinals_;
     /// The first layout of a merged covergroup type with arguments.
     std::map<const ast::CovergroupType*, const CoverageLayout*> coverageMerged_;
