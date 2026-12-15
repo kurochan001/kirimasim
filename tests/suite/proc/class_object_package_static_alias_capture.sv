@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_class_object_matrix.py@1
+:generator: gen_class_object_matrix.py@2
 :top_module: top
 :expected_stdout: errors=0
 :timeout: 15
@@ -31,7 +31,7 @@ function int index_value();++calls;return 0;endfunction
 function automatic void increment(ref int value);++value;endfunction
 
 initial begin
-int errors=0;
+static int errors=0;
 int n;
 n=receiver().data;
 if(n!=3 || calls!=1) ++errors;

@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_class_select_matrix.py@1
+:generator: gen_class_select_matrix.py@2
 :top_module: top
 :expected_stdout: errors=0
 :timeout: 15
@@ -61,7 +61,7 @@ function Box receiver();++calls;return object;endfunction
 integer plain;
 
 initial begin
-int errors=0;
+static int errors=0;
 object=new;object.v[12:10]+=3;
 if(object.v!==32'bz01xz01xz01xz01xz01xxx1xz01xz01x) ++errors;
 object=new;calls=0;receiver().v[12:10]+=3;

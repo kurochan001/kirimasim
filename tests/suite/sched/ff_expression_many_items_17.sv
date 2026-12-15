@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_ff_expression_matrix.py@1
+:generator: gen_ff_expression_matrix.py@2
 :top_module: top
 :expected_stdout: errors=0
 :timeout: 15
@@ -35,7 +35,7 @@ bit a14=0,b14=0;
 bit a15=0,b15=0;
 bit a16=0,b16=0;
 always_ff @(negedge reset iff enable or posedge (a0^b0) iff enable or posedge (a1^b1) iff enable or posedge (a2^b2) iff enable or posedge (a3^b3) iff enable or posedge (a4^b4) iff enable or posedge (a5^b5) iff enable or posedge (a6^b6) iff enable or posedge (a7^b7) iff enable or posedge (a8^b8) iff enable or posedge (a9^b9) iff enable or posedge (a10^b10) iff enable or posedge (a11^b11) iff enable or posedge (a12^b12) iff enable or posedge (a13^b13) iff enable or posedge (a14^b14) iff enable or posedge (a15^b15) iff enable or posedge (a16^b16) iff enable)hits<=hits+1;
-initial begin int errors=0;
+initial begin static int errors=0;
 #1;a0=1;
 #1;a1=1;
 #1;a2=1;

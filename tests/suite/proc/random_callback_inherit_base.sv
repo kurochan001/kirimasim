@@ -9,7 +9,7 @@
 :fourstate: no
 :nondeterministic: no
 :issue: 181
-:generator: gen_random_callback_matrix.py@1
+:generator: gen_random_callback_matrix.py@2
 :top_module: top
 :expected_stdout: @random_callback_inherit_base.expected
 */
@@ -30,9 +30,9 @@ class holder;
 endclass
 module top;
   initial begin
-    leaf obj = new;
-    root base_view = obj;
-    holder enclosing = new;
+    static leaf obj = new;
+    static root base_view = obj;
+    static holder enclosing = new;
     int ok;
     enclosing.child = obj;
     ok = base_view.randomize();

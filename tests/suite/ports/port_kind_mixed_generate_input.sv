@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_port_kind_matrix.py@1
+:generator: gen_port_kind_matrix.py@2
 :top_module: top
 :expected_stdout: errors=0
 */
@@ -23,7 +23,7 @@ leaf u(w[0][1],w[1][2],a);
 assign (weak1,weak0) w[0][1]=b;
 assign (weak1,weak0) w[1][2]=b;
 initial begin
-int errors=0;
+static int errors=0;
 #1; if(w[0] !== 4'bzz0z || w[1] !== 4'bz1zz || {u.hi,u.lo} !== 2'b10) ++errors;
 a=1'bz; b=1'bz; #1;
 if(w[0] !== 4'bzz0z || w[1] !== 4'bz1zz || {u.hi,u.lo} !== 2'b10) ++errors;

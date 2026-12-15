@@ -29,7 +29,7 @@ def source(name, text):
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_class_implicit_matrix.py@1
+:generator: gen_class_implicit_matrix.py@2
 :top_module: top
 :expected_stdout: errors=0
 :timeout: 15
@@ -62,7 +62,7 @@ bit enable=1;
 int hits=0;
 always_{kind} {gate} begin {calculation} ++hits;end
 '''
-                    body = "int errors=0;\n#1;if(sampled!=='0 || hits!=1)++errors;\n"
+                    body = "static int errors=0;\n#1;if(sampled!=='0 || hits!=1)++errors;\n"
                     if allocate:
                         body += "saved=object;#1;if(object!=saved || hits!=1)++errors;\n"
                         for value in ("'1", "'x", "'z", "'0"):

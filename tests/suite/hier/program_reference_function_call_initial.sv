@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_program_reference_matrix.py@1
+:generator: gen_program_reference_matrix.py@2
 :issue: 172
 :should_fail_because: a function call of a program item from an initial outside every program
 :expected_error: 29:19: error: cannot reference program item from outside of a program

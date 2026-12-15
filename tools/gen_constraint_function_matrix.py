@@ -10,7 +10,7 @@ from pathlib import Path
 
 OUT = Path(__file__).resolve().parents[1] / "tests" / "suite" / "proc"
 PREFIX = "random_constraint_countones_"
-VERSION = 1
+VERSION = 2
 OPERATORS = {"eq": "==", "ne": "!=", "lt": "<", "ge": ">="}
 
 
@@ -49,7 +49,7 @@ def source(width, comparison, combined, receiver, kind, inline):
     if receiver == "alias":
         lines += ["  packet alias_handle;"]
     lines += ["  initial begin", "    bit ok;", f"    {kind} [{width - 1}:0] value;",
-              "    int count = 0;"]
+              "    static int count = 0;"]
     if receiver == "alias":
         lines += ["    alias_handle = p;"]
     if inline:

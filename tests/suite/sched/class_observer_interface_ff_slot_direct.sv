@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_class_observer_matrix.py@1
+:generator: gen_class_observer_matrix.py@2
 :top_module: top
 :expected_stdout: errors=0
 :timeout: 15
@@ -30,7 +30,7 @@ always_ff @(posedge a[0])y<=a;
 Box object;
 
 initial begin
-int errors=0;
+static int errors=0;
 object=new;
 #1;
 object.value=9;a='1;#1;

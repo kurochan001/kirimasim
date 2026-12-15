@@ -70,7 +70,7 @@ def source(name, text, chosen, others=(), stderr=None, lrm='12.5 12.5.1 12.5.3 1
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: {'no' if fixed else 'yes'}
-:generator: gen_case_item_order_matrix.py@1
+:generator: gen_case_item_order_matrix.py@2
 :top_module: top
 :expected_stdout: {chosen if fixed else '@' + name + '.expected'}
 {report}:timeout: 15
@@ -155,7 +155,7 @@ def shapes(kinds):
             yield source(f'{kind}_{qualifier}_overlap', scoped('initial', statement), 'Ea 1')
             # An unknown selector: only casex takes its x bits as wildcards (12.5.1, 12.5.4).
             hit = kind == 'casex'
-            statement = (f"logic [7:0] y='x;\n{opening(kind, qualifier, 'y')}\n"
+            statement = (f"static logic [7:0] y='x;\n{opening(kind, qualifier, 'y')}\n"
                          't(1,"a"): r=1;\nt(2,"b"): r=2;\ndefault: r=0;\nendcase')
             yield source(f'{kind}_{qualifier}_unknown_selector', scoped('initial', statement),
                          'a 1' if hit else 'ab 0')

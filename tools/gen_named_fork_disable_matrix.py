@@ -57,7 +57,7 @@ def emit(name, source, runtime_error=False):
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_named_fork_disable_matrix.py@1
+:generator: gen_named_fork_disable_matrix.py@2
 :top_module: top
 {result}:timeout: 15
 */
@@ -148,7 +148,7 @@ $display("errors=%0d",errors);'''
     yield emit('sequential_returned_scope', '''module top;
 int hit=0,later=0;
 initial begin
- int errors=0;
+ static int errors=0;
  begin : region fork #4 hit++;join_none end
  fork #3 later++;join_none
  #1;disable region;#5;
@@ -161,7 +161,7 @@ end endmodule
             source = f'''module top;
 {kind}[{width-1}:0] value=0;
 initial begin
- int errors=0;
+ static int errors=0;
  fork : workers begin value<=#3 '1;#9;end join_none
  #0;disable workers;#4;
  if(value !== '1)++errors;
@@ -174,7 +174,7 @@ end endmodule
 int count=0;
 function void note();count++;endfunction
 initial begin
- int errors=0;
+ static int errors=0;
  fork : workers begin assert #0 (1) note();end join_none
  {delay};disable workers;#2;
  if(count!={expected})++errors;
@@ -198,7 +198,7 @@ end endmodule
 module top;
 leaf u();
 initial begin
- int errors=0;
+ static int errors=0;
  #1;disable u.workers;#5;
  if(u.hit!=0 || u.after_count!=1)++errors;
  $display("errors=%0d",errors);
@@ -218,7 +218,7 @@ task automatic launch();
  after_count++;
 endtask
 initial begin
- int errors=0;
+ static int errors=0;
  fork launch();launch();begin #1;disable launch.workers;end join
  #5;
  if(hit!=0 || after_count!=2)++errors;
@@ -228,7 +228,7 @@ end endmodule
     yield emit('repeated_activation', '''module top;
 int hit=0,later=0;
 initial begin
- int errors=0;
+ static int errors=0;
  repeat(3)begin
   fork : workers #5 hit++;join_none
  end
@@ -241,7 +241,7 @@ end endmodule
     yield emit('distinct_scope_ids', '''module top;
 int hit=0,later=0;
 initial begin
- int errors=0;
+ static int errors=0;
  fork : first #4 hit++;join_none
  fork : second #3 later++;join_none
  #1;disable first;#3;
@@ -253,7 +253,7 @@ end endmodule
     yield emit('reuse', '''module top;
 int hit=0,later=0;
 initial begin
- int n=30,errors=0;
+ static int n=30,errors=0;
  void'($value$plusargs("n=%d",n));
  repeat(n)begin
   fork : workers begin fork #7 hit++;join_none #1;end join

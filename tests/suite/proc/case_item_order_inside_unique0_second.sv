@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: yes
-:generator: gen_case_item_order_matrix.py@1
+:generator: gen_case_item_order_matrix.py@2
 :top_module: top
 :expected_stdout: @case_item_order_inside_unique0_second.expected
 :timeout: 15

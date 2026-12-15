@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_random_unique_matrix.py@1
+:generator: gen_random_unique_matrix.py@2
 :top_module: top
 :expected_stdout: @random_unique_queue_1_inline.expected
 */
@@ -18,7 +18,7 @@ endclass
 module top;
   sample o = new;
   initial begin
-    bit ok = 1;
+    static bit ok = 1;
     repeat (8) begin
       if (!((o.randomize() with { a.size() == 1; unique {a, b}; }) == 1)) ok = 0;
       if (!(o.a.size() == 1)) ok = 0;

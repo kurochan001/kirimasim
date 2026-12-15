@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_ff_expression_matrix.py@1
+:generator: gen_ff_expression_matrix.py@2
 :top_module: top
 :expected_stdout: errors=0
 :timeout: 15
@@ -20,7 +20,7 @@ bit values[];
 int index=0,hits=0;
 always_ff @(posedge values[index])hits<=hits+1;
 initial begin
- int errors=0;
+ static int errors=0;
  values=new[2];
  #1;values[1]=1;
  #1;index=1;

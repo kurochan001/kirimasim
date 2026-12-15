@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_program_reactive_order_matrix.py@1
+:generator: gen_program_reactive_order_matrix.py@2
 :top_module: top
 :issue: 63
 :expected_stdout: @program_reactive_order_port_net_task.expected

@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_program_reference_matrix.py@1
+:generator: gen_program_reference_matrix.py@2
 :issue: 172
 :should_fail_because: a variable read of a program item from a nested module outside every program
 :expected_error: 30:21: error: cannot reference program item from outside of a program

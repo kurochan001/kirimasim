@@ -68,7 +68,7 @@ if ($urandom() != next_draw) $fatal(1,"single production consumed a draw");"""),
                         'module top; bus link(); initial begin link.go(); '
                         + check.replace('trace', 'link.trace') + ' $display("ok"); end endmodule'), None
     yield "class", (f'module top; class worker; int trace; function void go(); {calls} endfunction '
-                    'endclass initial begin worker obj=new; obj.go(); '
+                    'endclass initial begin static worker obj=new; obj.go(); '
                     + check.replace('trace', 'obj.trace') + ' $display("ok"); end endmodule'), None
     yield "nonwaiting_task", ('module top; int trace; task choose(); randcase 1: trace=7; '
                               'endcase endtask initial begin randsequence() start: {choose();}; '
@@ -77,7 +77,7 @@ if ($urandom() != next_draw) $fatal(1,"single production consumed a draw");"""),
 class base; virtual task delay_task(); endtask endclass
 class derived extends base; virtual task delay_task(); #1; endtask endclass
 task wrapper(base obj); obj.delay_task(); endtask
-initial begin derived d=new; randsequence() start: {wrapper(d);}; endsequence end endmodule""", "waiting randsequence task call"
+initial begin static derived d=new; randsequence() start: {wrapper(d);}; endsequence end endmodule""", "waiting randsequence task call"
     yield "waiting_callee", ('module top; int trace; task leaf_task(); #1 trace++; endtask '
                              'task wrapper(); leaf_task(); endtask initial begin '
                              'randsequence() action: {wrapper();}; endsequence end endmodule'), "waiting randsequence task call"

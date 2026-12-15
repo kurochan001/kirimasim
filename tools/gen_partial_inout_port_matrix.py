@@ -60,24 +60,24 @@ endmodule''','xx x x\nzz z z\n',[]))
 
 def renamed(row,old,new,generator):
     name,source=row
-    return name.replace(old,new),source.replace(old,new).replace(generator,'gen_partial_inout_port_matrix.py@1')
+    return name.replace(old,new),source.replace(old,new).replace(generator,'gen_partial_inout_port_matrix.py@2')
 
 
 def cases():
     for i,(inner,outer) in enumerate(itertools.product(kinds.KINDS,repeat=2)):
-        yield renamed(kinds.pair(inner,outer,'inout',i),'port_kind_','partial_inout_port_kind_','gen_port_kind_matrix.py@1')
+        yield renamed(kinds.pair(inner,outer,'inout',i),'port_kind_','partial_inout_port_kind_','gen_port_kind_matrix.py@2')
     for i,(inner,outer) in enumerate(itertools.product(kinds.OWN,repeat=2)):
-        yield renamed(kinds.unwritten(inner,outer,'inout',('top','generate','instance')[i%3]),'port_kind_','partial_inout_port_kind_','gen_port_kind_matrix.py@1')
+        yield renamed(kinds.unwritten(inner,outer,'inout',('top','generate','instance')[i%3]),'port_kind_','partial_inout_port_kind_','gen_port_kind_matrix.py@2')
     for context in ('top','generate','instance'):
-        yield renamed(kinds.mixed(context,'inout'),'port_kind_','partial_inout_port_kind_','gen_port_kind_matrix.py@1')
+        yield renamed(kinds.mixed(context,'inout'),'port_kind_','partial_inout_port_kind_','gen_port_kind_matrix.py@2')
     for wi,width in enumerate((1,65,129)):
         for si,shape in enumerate(arrays.SHAPES):
             for mi,mapping in enumerate(('whole','bit','part','concat')):
                 if width==1 and mapping=='concat':continue
                 for ci,context in enumerate(('top','generate','instance')):
-                    yield renamed(arrays.case(width,shape,mapping,'inout',context,(wi+si+mi+ci)%3,ascending=(wi+si+mi+ci)%2==1),'array_element_port_','partial_inout_port_array_','gen_array_element_port_matrix.py@1')
+                    yield renamed(arrays.case(width,shape,mapping,'inout',context,(wi+si+mi+ci)%3,ascending=(wi+si+mi+ci)%2==1),'array_element_port_','partial_inout_port_array_','gen_array_element_port_matrix.py@2')
     for context in ('top','generate','instance'):
-        yield renamed(arrays.aliases(context,'inout'),'array_element_port_','partial_inout_port_array_','gen_array_element_port_matrix.py@1')
+        yield renamed(arrays.aliases(context,'inout'),'array_element_port_','partial_inout_port_array_','gen_array_element_port_matrix.py@2')
 
 
 def main():

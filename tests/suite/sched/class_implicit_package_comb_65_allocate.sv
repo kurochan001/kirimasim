@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_class_implicit_matrix.py@1
+:generator: gen_class_implicit_matrix.py@2
 :top_module: top
 :expected_stdout: errors=0
 :timeout: 15
@@ -31,7 +31,7 @@ int hits=0;
 always_comb  begin object=new(input_value);sampled=object.data; ++hits;end
 
 initial begin
-int errors=0;
+static int errors=0;
 #1;if(sampled!=='0 || hits!=1)++errors;
 saved=object;#1;if(object!=saved || hits!=1)++errors;
 input_value='1;#1;if(sampled!=='1 || object==saved)++errors;saved=object;

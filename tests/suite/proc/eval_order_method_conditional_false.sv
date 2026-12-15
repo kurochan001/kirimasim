@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_eval_order_matrix.py@1
+:generator: gen_eval_order_matrix.py@2
 :top_module: top
 :expected_stdout: 13
 :timeout: 15
@@ -32,7 +32,7 @@ r=z(1)?f(2):f(3);
 endtask
 endclass
 initial begin
-box k=new;
+static box k=new;
 k.run();
 #2 $display("%0d",order);
 end

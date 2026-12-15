@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_array_element_port_matrix.py@1
+:generator: gen_array_element_port_matrix.py@2
 :top_module: top
 :expected_stdout: errors=0
 */
@@ -22,7 +22,7 @@ leaf u({w[4][64:32],w[5][31:0]},a);
 assign (strong1,strong0) {w[4][64:32],w[5][31:0]}=b;
 
 initial begin
-int errors=0;
+static int errors=0;
 a='0; b='1; #1;
 if(u.p !== 65'b11111111111111111111111111111111111111111111111111111111111111111) ++errors;
 if(w[4] !== 67'bzz111111111111111111111111111111111zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz) ++errors;

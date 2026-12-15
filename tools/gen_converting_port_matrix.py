@@ -99,7 +99,7 @@ wire logic {'signed ' if sb else ''}{bounds} w{'[-1:0]' if suffix else ''};
 leaf u({source},a);
 assign (weak1,weak0) {at}=b;
 """
-    checks=['int errors=0;']
+    checks=['static int errors=0;']
     steps=[('0','1'),('1','0'),('x','z'),('z','x'),('z','z'),('1','z'),('z','0')]
     vectors=[([a]*formal,[b]*actual) for a,b in steps]
     vectors += [(['0']+['1']*(formal-1),['0']+['1']*(actual-1))]
@@ -137,7 +137,7 @@ endmodule
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_converting_port_matrix.py@1
+:generator: gen_converting_port_matrix.py@2
 :top_module: top
 :expected_stdout: errors=0
 */

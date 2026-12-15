@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_class_object_matrix.py@1
+:generator: gen_class_object_matrix.py@2
 :top_module: top
 :expected_stdout: errors=0
 :timeout: 15
@@ -23,8 +23,8 @@ endclass
 module top;
 Box object;
 initial begin
-int errors=0;
-int answer=0;
+static int errors=0;
+static int answer=0;
 object=new;
 fork
  object.delayed(answer);

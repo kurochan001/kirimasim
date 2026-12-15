@@ -24,8 +24,8 @@ module top;
     }
   endclass
   initial begin
-    selector item = new;
-    bit ok = 1;
+    static selector item = new;
+    static bit ok = 1;
     repeat (32) begin
       if (!item.randomize() || item.key != 37'h1_0000_0080) ok = 0;
     end

@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_program_reactive_order_matrix.py@1
+:generator: gen_program_reactive_order_matrix.py@2
 :top_module: top
 :issue: 63
 :expected_stdout: @program_reactive_order_port_variable_method.expected
@@ -28,7 +28,7 @@ program prog (input logic [7:0] pv, pw, pp, pq);
     endtask
   endclass
   initial begin
-    watcher x = new;
+    static watcher x = new;
     x.watch();
   end
 endprogram

@@ -36,7 +36,7 @@ OUT = ROOT / "tests" / "suite" / "proc"
 PREFIX = "struct_argument_"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 1
+VERSION = 2
 
 CONTAINERS = ("queue", "dynamic", "assoc")
 DIRECTIONS = ("input", "output", "inout", "ref", "const_ref")
@@ -104,7 +104,7 @@ def source(c, direction, callee):
         wait = f'#2; $display("callee sees %0d", {size(c, "a")}); ' if refs else "#2; "
         subroutine = f"  task automatic run({formal}); int s = 0; {wait}{code} endtask"
     elif callee == "static_function":
-        subroutine = f"  function void run({formal}); int s = 0; {code} endfunction"
+        subroutine = f"  function void run({formal}); static int s = 0; {code} endfunction"
     else:
         subroutine = f"  function automatic void run({formal}); int s = 0; {code} endfunction"
     call = "run(q);"

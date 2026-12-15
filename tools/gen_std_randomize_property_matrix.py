@@ -36,7 +36,7 @@ OUT = ROOT / "tests" / "suite" / "proc"
 PREFIX = "std_randomize_property_"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 1
+VERSION = 2
 
 # (declaration, the value the constraint fixes, its literal, how it prints)
 TYPES = [
@@ -100,17 +100,17 @@ def source(method, spelling):
              "  static int s;"]
     if method == "function":
         lines += ["  function void go();", *body(arg, con), "  endfunction", "endclass"]
-        call = ["    base o = new;", "    o.go();"]
+        call = ["    static base o = new;", "    o.go();"]
     elif method == "task":
         lines += ["  task go();", *body(arg, con), "  endtask", "endclass"]
-        call = ["    base o = new;", "    o.go();"]
+        call = ["    static base o = new;", "    o.go();"]
     elif method == "constructor":
         lines += ["  function new();", *body(arg, con), "  endfunction", "endclass"]
-        call = ["    base o = new;"]
+        call = ["    static base o = new;"]
     else:
         lines += ["endclass", "class derived extends base;", "  function void go();",
                   *body(arg, con), "  endfunction", "endclass"]
-        call = ["    derived o = new;", "    o.go();"]
+        call = ["    static derived o = new;", "    o.go();"]
     lines += ["module top;", "  initial begin", *call, "  end", "endmodule"]
     return lines
 

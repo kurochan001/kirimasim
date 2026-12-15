@@ -13,11 +13,11 @@ import sys
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / 'tests/suite/sched'
-VERSION = 1
+VERSION = 2
 HOMES = ('initial', 'always', 'task', 'automatic', 'fork', 'generate', 'interface', 'program')
 
 
-def output(name, source, expected, warn_implicit_static=False):
+def output(name, source, expected):
     text = f'''/*
 :name: {name}
 :description: Fork declarations initialize in their lifetime and do not become child processes
@@ -37,20 +37,11 @@ def output(name, source, expected, warn_implicit_static=False):
 `timescale 1ns/1ns
 {source}
 '''
-    warnings = ''
-    if warn_implicit_static:
-        for number, line in enumerate(text.splitlines(), 1):
-            if 'word_t saved=seed_value();' in line:
-                column = line.index('saved') + 1
-                warnings += (f'{name}.sv:{number}:{column}: warning: initializing a static '
-                             'variable in a procedural context requires an explicit '
-                             "'static' keyword [-Wexplicit-static]\n")
-    return {name + '.sv': text, name + '.expected': expected, name + '.stderr': warnings}
+    return {name + '.sv': text, name + '.expected': expected, name + '.stderr': ''}
 
 
 def matrix(home, width, state):
     name = f'fork_declaration_{home}_{state}_{width}'
-    declaration = 'static ' if home == 'automatic' else ''
     bounds = f'0:{width-1}' if home in ('generate', 'interface') else f'{width-1}:0'
     common = f'''typedef {state} [{bounds}] word_t;
 int calls, round, landed;
@@ -60,7 +51,7 @@ function automatic word_t seed_value(); calls++; return '1; endfunction
     tail_none = "'z" if state == 'logic' else "'0"
     body = f'''for(round=0; round<2; round++) begin
   fork : all_scope
-    {declaration}word_t saved=seed_value();
+    static word_t saved=seed_value();
     begin
       #1; $display("all first %0t %0d %0d",$time,calls,saved === (round==0 ? '1 : '0));
       saved='0;
@@ -69,7 +60,7 @@ function automatic word_t seed_value(); calls++; return '1; endfunction
   join
 end
 fork : any_scope
-  {declaration}word_t saved=seed_value();
+  static word_t saved=seed_value();
   begin
     #2; $display("any first %0t %0d",$time,saved === '1);
     saved={tail_any};
@@ -79,7 +70,7 @@ join_any
 $display("any resumed %0t %0d",$time,calls);
 wait fork;
 fork : none_scope
-  {declaration}word_t saved=seed_value();
+  static word_t saved=seed_value();
   begin
     #1; $display("none first %0t %0d",$time,saved === '1);
     saved={tail_none}; landed++;
@@ -116,7 +107,7 @@ none first {start+10} 1
 none shared {start+12} 1
 done {start+12} 2
 '''
-    return output(name, source, expected, home != 'automatic')
+    return output(name, source, expected)
 
 
 def mechanisms():

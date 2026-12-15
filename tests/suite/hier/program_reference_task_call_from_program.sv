@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_program_reference_matrix.py@1
+:generator: gen_program_reference_matrix.py@2
 :issue: 172
 :top_module: top
 :expected_stdout: @program_reference_task_call_from_program.expected

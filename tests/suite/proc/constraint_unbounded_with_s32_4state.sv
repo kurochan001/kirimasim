@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_constraint_unbounded_matrix.py@1
+:generator: gen_constraint_unbounded_matrix.py@2
 :top_module: top
 :expected_stdout: @constraint_unbounded_with_s32_4state.expected
 */
@@ -18,7 +18,7 @@ class k;
 endclass
 module top;
   initial begin
-    k o = new;
+    static k o = new;
     if (o.randomize() with { x inside {[$:-32'sd2147483647]}; x != -32'sd2147483647; }) $display("%0d", o.x); else $display("failed");
     if (o.randomize() with { x inside {[32'sd2147483646:$]}; x != 32'sd2147483646; }) $display("%0d", o.x); else $display("failed");
     if (o.randomize() with { x dist {[$:-32'sd2147483647] := 1}; x != -32'sd2147483647; }) $display("%0d", o.x); else $display("failed");

@@ -9,7 +9,7 @@ from pathlib import Path
 
 OUT = Path(__file__).resolve().parents[1] / "tests/suite/proc"
 PREFIX = "random_unique_"
-VERSION = 1
+VERSION = 2
 
 
 def shapes():
@@ -41,7 +41,7 @@ def program(fields, rule, setup, checks, inline, succeeds=True):
     checks = [f"({call}) == {int(succeeds)}", *checks]
     check_lines = "".join(f"      if (!({expr})) ok = 0;\n" for expr in checks)
     return (f"class sample;\n  {fields}\n{class_rule}endclass\n"
-            "module top;\n  sample o = new;\n  initial begin\n    bit ok = 1;\n"
+            "module top;\n  sample o = new;\n  initial begin\n    static bit ok = 1;\n"
             f"{setup_lines}    repeat (8) begin\n{check_lines}    end\n"
             '    $display("%0d", ok);\n  end\nendmodule\n')
 

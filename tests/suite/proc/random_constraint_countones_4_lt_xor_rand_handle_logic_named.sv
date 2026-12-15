@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_constraint_function_matrix.py@1
+:generator: gen_constraint_function_matrix.py@2
 :top_module: top
 :expected_stdout: @random_constraint_countones_4_lt_xor_rand_handle_logic_named.expected
 */
@@ -30,7 +30,7 @@ module top;
   initial begin
     bit ok;
     logic [3:0] value;
-    int count = 0;
+    static int count = 0;
     ok = p.randomize();
     value = p.child.a ^ p.child.b;
     foreach (value[i]) count += value[i] === 1'b1;

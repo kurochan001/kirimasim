@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_named_fork_disable_matrix.py@1
+:generator: gen_named_fork_disable_matrix.py@2
 :top_module: top
 :expected_stdout: errors=0
 :timeout: 15
@@ -24,7 +24,7 @@ end endmodule
 module top;
 leaf u();
 initial begin
- int errors=0;
+ static int errors=0;
  #1;disable u.workers;#5;
  if(u.hit!=0 || u.after_count!=1)++errors;
  $display("errors=%0d",errors);

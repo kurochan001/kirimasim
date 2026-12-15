@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_constant_index_oob_matrix.py@2
+:generator: gen_constant_index_oob_matrix.py@3
 :top_module: top
 :expected_stdout: @constant_index_oob_method.expected
 */
@@ -721,7 +721,7 @@ module top;
     endfunction
   endclass
   initial begin
-    holder subject = new;
+    static holder subject = new;
     subject.run();
   end
 endmodule

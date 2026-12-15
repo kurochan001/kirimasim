@@ -21,7 +21,10 @@ def source(name, definitions, exercise, home='unit', automatic=False, expected='
         actor = actor.replace('Box object;', '', 1) + 'task automatic exercise();Box object;int errors=0;\n' + exercise + '\nendtask'
         text = wrap(home, definitions, 'exercise();', actor=actor)
     else:
-        text = wrap(home, definitions, 'int errors=0;\n' + exercise, actor=actor)
+        # Declarations in an initial block are static and say so (6.21), except in
+        # a program automatic, whose blocks make them automatic.
+        lifetime = '' if home == 'program' else 'static '
+        text = wrap(home, definitions, lifetime + 'int errors=0;\n' + exercise, actor=actor)
     return name, f'''/*
 :name: {name}
 :description: Canonical class objects use staged construction, typed fields and ordinary calls
@@ -32,7 +35,7 @@ def source(name, definitions, exercise, home='unit', automatic=False, expected='
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_class_object_matrix.py@1
+:generator: gen_class_object_matrix.py@2
 :top_module: top
 :expected_stdout: {expected}
 :timeout: 15
@@ -253,7 +256,7 @@ $display("errors=%0d",errors);"""
  task delayed(output int result); #5;result=data; endtask
 endclass
 """
-    exercise = """int answer=0;
+    exercise = """static int answer=0;
 object=new;
 fork
  object.delayed(answer);

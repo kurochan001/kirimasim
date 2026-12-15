@@ -51,7 +51,7 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parent.parent / "tests" / "suite" / "proc"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 1
+VERSION = 2
 
 WAITS = {"event": "@(top.v);", "wait": "wait (top.v == k);", "port_variable": "@(pv);",
          "port_net": "@(pw);"}
@@ -95,7 +95,7 @@ def test(wait, container):
         sv += ["  initial watch();"]
     else:
         sv += ["  class watcher;", "    task watch();"] + ["      " + x for x in loop]
-        sv += ["    endtask", "  endclass", "  initial begin", "    watcher x = new;",
+        sv += ["    endtask", "  endclass", "  initial begin", "    static watcher x = new;",
                "    x.watch();", "  end"]
     sv += ["endprogram",
            "module top;",

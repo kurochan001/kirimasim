@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_constraint_function_matrix.py@1
+:generator: gen_constraint_function_matrix.py@2
 :top_module: top
 :expected_stdout: @random_constraint_countones_1_eq_xor_alias_logic_inline.expected
 */
@@ -22,7 +22,7 @@ module top;
   initial begin
     bit ok;
     logic [0:0] value;
-    int count = 0;
+    static int count = 0;
     alias_handle = p;
     ok = p.randomize() with {
       alias_handle.a[0] == 1'b1;

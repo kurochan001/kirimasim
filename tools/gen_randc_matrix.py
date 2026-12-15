@@ -16,7 +16,7 @@ endclass
 module top;
   bag q = new;
   initial begin
-    bit ok = 1;
+    static bit ok = 1;
     bit [255:0] seen;
     repeat (3) begin
       seen = '0;
@@ -46,7 +46,7 @@ def changed(width, relation, control):
     constraint independent {{ limit_spare -> spare < 5; }}
   endclass
   initial begin
-    bit ok = 1;
+    static bit ok = 1;
     for (int seed = 0; seed < 16; seed++) begin
       automatic bag original = new;
       automatic bag tested, reference;
@@ -96,7 +96,7 @@ def files():
         header = ["/*", f":name: {name}", f":description: Cyclic randomization {case.replace('_', ' ')}",
                   ":tags: proc class random", ":type: simulation", ":lrm: 1800-2023 18.4.2 18.6.3 8.12",
                   ":oracle: spec", ":spec_check: ai", f":fourstate: {'yes' if case.startswith(('logic', 'enum')) else 'no'}",
-                  ":nondeterministic: no", ":generator: gen_randc_matrix.py@1", ":top_module: top",
+                  ":nondeterministic: no", ":generator: gen_randc_matrix.py@2", ":top_module: top",
                   f":expected_stdout: @{name}.expected", "*/"]
         body = [line.rstrip() for line in source.splitlines() if line.strip()]
         result[name + ".sv"] = "\n".join([*header, *body, ""])

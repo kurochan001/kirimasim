@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_partial_inout_port_array_matrix.py@1
+:generator: gen_partial_inout_port_array_matrix.py@2
 :top_module: top
 :expected_stdout: errors=0
 */
@@ -22,7 +22,7 @@ leaf u({w[2][-1][128:64],w[1][0][63:0]},a);
 assign (weak1,weak0) {w[2][-1][128:64],w[1][0][63:0]}=b;
 
 initial begin
-int errors=0;
+static int errors=0;
 a='0; b='1; #1;
 if(u.p !== 129'b000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000) ++errors;
 if(w[2][-1] !== 131'bzz00000000000000000000000000000000000000000000000000000000000000000zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz) ++errors;

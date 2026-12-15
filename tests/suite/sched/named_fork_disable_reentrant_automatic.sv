@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_named_fork_disable_matrix.py@1
+:generator: gen_named_fork_disable_matrix.py@2
 :top_module: top
 :expected_stdout: errors=0
 :timeout: 15
@@ -22,7 +22,7 @@ task automatic launch();
  after_count++;
 endtask
 initial begin
- int errors=0;
+ static int errors=0;
  fork launch();launch();begin #1;disable launch.workers;end join
  #5;
  if(hit!=0 || after_count!=2)++errors;

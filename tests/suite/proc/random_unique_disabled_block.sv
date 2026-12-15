@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_random_unique_matrix.py@1
+:generator: gen_random_unique_matrix.py@2
 :top_module: top
 :expected_stdout: @random_unique_disabled_block.expected
 */
@@ -19,7 +19,7 @@ endclass
 module top;
   sample o = new;
   initial begin
-    bit ok = 1;
+    static bit ok = 1;
     o.b = 1;
     o.b.rand_mode(0);
     o.c = 2;

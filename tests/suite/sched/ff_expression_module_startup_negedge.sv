@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_ff_expression_matrix.py@1
+:generator: gen_ff_expression_matrix.py@2
 :top_module: top
 :expected_stdout: errors=0
 :timeout: 15
@@ -19,7 +19,7 @@ module top;
 bit a=1,b=0;int hits=0;
 always_ff @(negedge (a^b))hits<=hits+1;
 initial begin
- int errors=0;
+ static int errors=0;
  a=0;#1;
  if(hits!=1)++errors;
  $display("errors=%0d",errors);

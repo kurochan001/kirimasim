@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_named_fork_disable_matrix.py@1
+:generator: gen_named_fork_disable_matrix.py@2
 :top_module: top
 :expected_stdout: errors=0
 :timeout: 15
@@ -19,7 +19,7 @@ module top;
 int count=0;
 function void note();count++;endfunction
 initial begin
- int errors=0;
+ static int errors=0;
  fork : workers begin assert #0 (1) note();end join_none
  #0;disable workers;#2;
  if(count!=0)++errors;

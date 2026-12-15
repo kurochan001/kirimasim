@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_ff_expression_matrix.py@1
+:generator: gen_ff_expression_matrix.py@2
 :top_module: top
 :expected_stdout: errors=0
 :timeout: 15
@@ -22,7 +22,7 @@ int index=0,hits=0;
 logic pick=0,gate=1;
 always_ff @(a^b) hits<=hits+1;
 initial begin
-int errors=0;
+static int errors=0;
 #0;
 if(hits!=0)++errors;
 #1;a[128]=1'b1;

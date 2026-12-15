@@ -37,7 +37,7 @@ OUT = Path(__file__).resolve().parent.parent / "tests" / "suite" / "arrays"
 PREFIX = "pattern_default_subarray_"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 1
+VERSION = 2
 
 # (key, the declaration of the element type, its leaf width and
 # signedness, how row 1 is printed).
@@ -121,7 +121,7 @@ def test(container):
     else:
         lines += ["  class runner;", "    function void run;"] + [f"      {d}" for d in decls]
         lines += body("      ") + ["    endfunction", "  endclass",
-                                    "  initial begin", "    runner r = new;", "    r.run();",
+                                    "  initial begin", "    static runner r = new;", "    r.run();",
                                     "  end"]
     lines.append("endmodule")
     return name, lines

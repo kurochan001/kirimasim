@@ -30,7 +30,7 @@ def source(name, text, expected='errors=0'):
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_class_observer_matrix.py@1
+:generator: gen_class_observer_matrix.py@2
 :top_module: top
 :expected_stdout: {expected}
 :timeout: 15
@@ -119,7 +119,9 @@ if(hits!=1 || object.value!=9)++errors;
                         body = 'exercise();'
                     else:
                         actor += 'Box object;\n'
-                        body = 'int errors=0;\n' + body
+                        # Declarations in an initial block are static and say so (6.21), except
+                        # in a program automatic, whose blocks make them automatic.
+                        body = ('' if home == 'program' else 'static ') + 'int errors=0;\n' + body
                     name = f'{home}_{form}_{"frame" if automatic else "slot"}_{"calls" if indirect else "direct"}'
                     yield source(name, wrap(home, definitions, body, actor=actor), expected)
 
@@ -136,7 +138,7 @@ task await_ready(input event ready);{control};seen=value;endtask
 endclass
 '''
             actor = 'Box object;event ready;\n'
-            body = '''int errors=0;
+            body = ('' if home == 'program' else 'static ') + '''int errors=0;
 object=new;
 fork
 object.await_ready(ready);

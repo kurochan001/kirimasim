@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_struct_container_argument_matrix.py@1
+:generator: gen_struct_container_argument_matrix.py@2
 :top_module: top
 :expected_stdout: @struct_argument_assoc_output_static_function.expected
 */
@@ -17,7 +17,7 @@ typedef struct { int kind; logic [7:0] data; } op_t;
 function automatic op_t mk(int v); op_t x; x.kind = v; x.data = v; return x; endfunction
 module top;
   op_t q[int];
-  function void run(output op_t a[int]); int s = 0; a[a.num()] = mk(1); a[a.num()] = mk(2); a[a.num()] = mk(3); endfunction
+  function void run(output op_t a[int]); static int s = 0; a[a.num()] = mk(1); a[a.num()] = mk(2); a[a.num()] = mk(3); endfunction
   initial begin
     q[q.num()] = mk(5); q[q.num()] = mk(6);
     run(q);

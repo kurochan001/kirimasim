@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_constraint_unbounded_matrix.py@1
+:generator: gen_constraint_unbounded_matrix.py@2
 :top_module: top
 :expected_stdout: @constraint_unbounded_block_u8.expected
 */
@@ -40,27 +40,27 @@ endclass
 module top;
   initial begin
     begin
-      k0 o = new;
+      static k0 o = new;
       if (o.randomize()) $display("%0d", o.x); else $display("failed");
     end
     begin
-      k1 o = new;
+      static k1 o = new;
       if (o.randomize()) $display("%0d", o.x); else $display("failed");
     end
     begin
-      k2 o = new;
+      static k2 o = new;
       if (o.randomize()) $display("%0d", o.x); else $display("failed");
     end
     begin
-      k3 o = new;
+      static k3 o = new;
       if (o.randomize()) $display("%0d", o.x); else $display("failed");
     end
     begin
-      k4 o = new;
+      static k4 o = new;
       if (o.randomize()) $display("%0d", o.x); else $display("failed");
     end
     begin
-      k5 o = new;
+      static k5 o = new;
       if (o.randomize()) $display("%0d", o.x); else $display("failed");
     end
   end

@@ -80,7 +80,7 @@ def scoped(place, statement):
         return f'initial begin\nfork\nbegin\n{statement}\nend\njoin\n{SHOW}\nend\n'
     if place == 'method':
         return (f'class box;\ntask run();\n{statement}\nendtask\nendclass\n'
-                f'initial begin\nbox k=new;\nk.run();\n{SHOW}\nend\n')
+                f'initial begin\nstatic box k=new;\nk.run();\n{SHOW}\nend\n')
     return f'if(1) begin:g\ninitial begin\n{statement}\n{SHOW}\nend\nend\n'
 
 
@@ -100,7 +100,7 @@ def source(name, statement, nba, chosen, fixed, place):
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: {'no' if fixed else 'yes'}
-:generator: gen_eval_order_matrix.py@1
+:generator: gen_eval_order_matrix.py@2
 :top_module: top
 :expected_stdout: {chosen if fixed else '@' + name + '.expected'}
 :timeout: 15

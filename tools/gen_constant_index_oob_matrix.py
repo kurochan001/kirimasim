@@ -43,7 +43,7 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parent.parent / "tests" / "suite" / "values"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 2
+VERSION = 3
 
 CONTAINERS = ["initial", "task", "function", "method"]
 
@@ -171,7 +171,7 @@ def test(container):
         sv += ["    " + d for d in decls] + ["    function void run();"]
         sv += ["      " + b for b in body] + ["      " + a for a in after]
         sv += ["    endfunction", "  endclass",
-               "  initial begin", "    holder subject = new;", "    subject.run();", "  end",
+               "  initial begin", "    static holder subject = new;", "    subject.run();", "  end",
                "endmodule"]
     return name, sv, expected
 

@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_partial_inout_port_kind_matrix.py@1
+:generator: gen_partial_inout_port_kind_matrix.py@2
 :top_module: top
 :expected_stdout: errors=0
 */
@@ -17,7 +17,7 @@ module top;
 supply0 [2:0] w;
 leaf u(w[1]);
 initial begin
-int errors=0;
+static int errors=0;
 if(w !== 3'b000 || u.p !== 1'b0) ++errors;
 #1; if(w !== 3'b000 || u.p !== 1'b0) ++errors;
 $display("errors=%0d",errors);

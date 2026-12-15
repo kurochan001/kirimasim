@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_event_input_matrix.py@1
+:generator: gen_event_input_matrix.py@2
 :top_module: top
 :expected_stdout: errors=0
 :timeout: 10
@@ -28,7 +28,7 @@ task automatic relay(input event value);
 endtask
 initial begin
 
-  int index=0;
+  static int index=0;
   -> pool.root;
   relay(pool.root);
   if (!pool.root.triggered || index!=0) ++errors;

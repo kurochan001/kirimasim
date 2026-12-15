@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_named_fork_disable_matrix.py@1
+:generator: gen_named_fork_disable_matrix.py@2
 :top_module: top
 :expected_stdout: errors=0
 :timeout: 15
@@ -18,7 +18,7 @@
 module top;
 int hit=0,later=0;
 initial begin
- int n=30,errors=0;
+ static int n=30,errors=0;
  void'($value$plusargs("n=%d",n));
  repeat(n)begin
   fork : workers begin fork #7 hit++;join_none #1;end join

@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_constraint_function_matrix.py@1
+:generator: gen_constraint_function_matrix.py@2
 :top_module: top
 :expected_stdout: @random_constraint_countones_32_ge_xor_rand_handle_bit_inline.expected
 */
@@ -25,7 +25,7 @@ module top;
   initial begin
     bit ok;
     bit [31:0] value;
-    int count = 0;
+    static int count = 0;
     ok = p.randomize() with {
       child.a[0] == 1'b1;
       child.b[0] == 1'b0;

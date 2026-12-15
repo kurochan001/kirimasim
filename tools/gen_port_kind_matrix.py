@@ -36,7 +36,7 @@ def generated(name, body):
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_port_kind_matrix.py@1
+:generator: gen_port_kind_matrix.py@2
 :top_module: top
 :expected_stdout: errors=0
 */
@@ -84,7 +84,7 @@ assign {strength[brank]} {connection}=b;
 '''
     steps = [('0', '1'), ('1', '0'), ('x', 'z'), ('z', 'x'),
              ('z', 'z'), ('1', 'z'), ('z', '0'), ('z', 'z')]
-    statements = ['int errors=0;']
+    statements = ['static int errors=0;']
     kind = effective(inner, outer)
     for a, b in steps:
         statements += [f"a='{a}; b='{b}; #1;"]
@@ -127,7 +127,7 @@ def unwritten(inner, outer, direction, context):
     body = f'''{outer} [2:0] w;
 leaf u(w[1]);
 initial begin
-int errors=0;
+static int errors=0;
 if(w !== 3'b{neighbour}{value}{neighbour} || u.p !== 1'b{value}) ++errors;
 #1; if(w !== 3'b{neighbour}{value}{neighbour} || u.p !== 1'b{value}) ++errors;
 $display("errors=%0d",errors);
@@ -145,7 +145,7 @@ leaf u({w[1][2],w[0][1]},a);
 assign (weak1,weak0) w[0][1]=b;
 assign (weak1,weak0) w[1][2]=b;
 initial begin
-int errors=0;
+static int errors=0;
 #1; if(w[0] !== 4'bzz0z || w[1] !== 4'bz1zz || u.p !== 2'b10) ++errors;
 a=1'bz; b=1'bz; #1;
 if(w[0] !== 4'bzz0z || w[1] !== 4'bz1zz || u.p !== 2'b10) ++errors;

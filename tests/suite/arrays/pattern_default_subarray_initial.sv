@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_pattern_default_subarray_matrix.py@1
+:generator: gen_pattern_default_subarray_matrix.py@2
 :top_module: top
 :expected_stdout: @pattern_default_subarray_initial.expected
 */

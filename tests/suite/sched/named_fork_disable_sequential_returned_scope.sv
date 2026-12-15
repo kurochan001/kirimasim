@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_named_fork_disable_matrix.py@1
+:generator: gen_named_fork_disable_matrix.py@2
 :top_module: top
 :expected_stdout: errors=0
 :timeout: 15
@@ -18,7 +18,7 @@
 module top;
 int hit=0,later=0;
 initial begin
- int errors=0;
+ static int errors=0;
  begin : region fork #4 hit++;join_none end
  fork #3 later++;join_none
  #1;disable region;#5;

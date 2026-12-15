@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_converting_port_matrix.py@1
+:generator: gen_converting_port_matrix.py@2
 :top_module: top
 :expected_stdout: errors=0
 */
@@ -23,7 +23,7 @@ leaf u(w[0][1:1],a);
 assign (weak1,weak0) w[0][1:1]=b;
 
 initial begin
-int errors=0;
+static int errors=0;
 a=3'b000; b=1'b1; #1;
 if(u.p !== 3'b001) ++errors;
 if(w[0] !== 3'bz1z) ++errors;

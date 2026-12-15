@@ -32,7 +32,7 @@ OUT = ROOT / "tests" / "suite" / "proc"
 PREFIX = "constraint_unbounded_"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 1
+VERSION = 2
 
 # name: (declaration, width, signed)
 TYPES = {
@@ -94,12 +94,12 @@ def source(call, type_name):
         lines += ["class k;", f"  rand {decl} x;", "endclass"]
     lines += ["module top;", "  initial begin"]
     if call == "with":
-        lines.append("    k o = new;")
+        lines.append("    static k o = new;")
     elif call == "std":
         lines.append(f"    {decl} x;")
     for i, (constraint, _) in enumerate(cases):
         if call == "block":
-            lines += ["    begin", f"      k{i} o = new;",
+            lines += ["    begin", f"      static k{i} o = new;",
                       '      if (o.randomize()) $display("%0d", o.x); else $display("failed");',
                       "    end"]
         elif call == "with":

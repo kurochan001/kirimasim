@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_class_observer_matrix.py@1
+:generator: gen_class_observer_matrix.py@2
 :top_module: top
 :expected_stdout: @class_observer_unit_monitor_slot_direct.expected
 :timeout: 15
@@ -31,7 +31,7 @@ bit[0:0] y;
 Box object;
 
 initial begin
-int errors=0;
+static int errors=0;
 object=new;
 $monitor("sample=%b",a[0]);
 #1;object.value=9;

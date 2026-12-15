@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_event_input_matrix.py@1
+:generator: gen_event_input_matrix.py@2
 :top_module: top
 :expected_stdout: errors=0
 :timeout: 10
@@ -23,7 +23,7 @@ task automatic take(input logic[3:0] value[0:1]);
 endtask
 initial begin
   automatic logic[3:0] root[-1:1][3:2];
-  int index=0;
+  static int index=0;
   root[0][3]=4'bx10z;root[0][2]=4'b0zx1;
   take(root[index++]);
   if(index!=1) ++errors;

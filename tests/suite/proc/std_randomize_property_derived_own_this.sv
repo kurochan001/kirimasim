@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_std_randomize_property_matrix.py@1
+:generator: gen_std_randomize_property_matrix.py@2
 :top_module: top
 :expected_stdout: @std_randomize_property_derived_own_this.expected
 */
@@ -37,7 +37,7 @@ class derived extends base;
 endclass
 module top;
   initial begin
-    derived o = new;
+    static derived o = new;
     o.go();
   end
 endmodule

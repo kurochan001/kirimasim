@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_partial_inout_port_array_matrix.py@1
+:generator: gen_partial_inout_port_array_matrix.py@2
 :top_module: top
 :expected_stdout: errors=0
 */
@@ -24,7 +24,7 @@ wire [1:0] w[-1:0];
 middle m(w,a);
 assign (weak1,weak0) w[0][1]=b;
 initial begin
-int errors=0;
+static int errors=0;
 #1; if(w[0] !== 2'bxz || m.u.p !== 1'bx) ++errors;
 b=1'bz; #1; if(w[0] !== 2'b0z || m.u.p !== 1'b0) ++errors;
 a=1'bz; #1; if(w[0] !== 2'bzz || m.u.p !== 1'bz) ++errors;

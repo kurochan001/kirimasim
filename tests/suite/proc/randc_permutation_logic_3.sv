@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_randc_matrix.py@1
+:generator: gen_randc_matrix.py@2
 :top_module: top
 :expected_stdout: @randc_permutation_logic_3.expected
 */
@@ -18,7 +18,7 @@ endclass
 module top;
   bag q = new;
   initial begin
-    bit ok = 1;
+    static bit ok = 1;
     bit [255:0] seen;
     repeat (3) begin
       seen = '0;

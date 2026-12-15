@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_case_item_order_matrix.py@1
+:generator: gen_case_item_order_matrix.py@2
 :top_module: top
 :expected_stdout: ab 0
 :timeout: 15
@@ -21,7 +21,7 @@ int r=-1;
 function automatic int e(int v); trace={trace,"E"}; return v; endfunction
 function automatic int t(int v,string tag); trace={trace,tag}; return v; endfunction
 initial begin
-logic [7:0] y='x;
+static logic [7:0] y='x;
 case (y)
 t(1,"a"): r=1;
 t(2,"b"): r=2;

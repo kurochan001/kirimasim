@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_class_observer_matrix.py@1
+:generator: gen_class_observer_matrix.py@2
 :top_module: top
 :expected_stdout: @class_observer_unit_monitor_slot_direct.expected
 :timeout: 15

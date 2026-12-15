@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_class_object_matrix.py@1
+:generator: gen_class_object_matrix.py@2
 :top_module: top
 :expected_stdout: errors=0
 :timeout: 15
@@ -23,7 +23,7 @@ Box object;Box destinations[0:1];int selected=0;
 function Parent source_value();selected=1;return object;endfunction
 
 initial begin
-int errors=0;
+static int errors=0;
 Box saved;int ok;
 object=new;destinations[0]=new;destinations[1]=new;saved=destinations[1];
 selected=0;ok=$cast(destinations[selected],source_value());

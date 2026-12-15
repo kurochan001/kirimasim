@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_randc_matrix.py@1
+:generator: gen_randc_matrix.py@2
 :top_module: top
 :expected_stdout: @randc_permutation_bound_value.expected
 */
@@ -22,7 +22,7 @@ module top;
     constraint independent { limit_spare -> spare < 5; }
   endclass
   initial begin
-    bit ok = 1;
+    static bit ok = 1;
     for (int seed = 0; seed < 16; seed++) begin
       automatic bag original = new;
       automatic bag tested, reference;

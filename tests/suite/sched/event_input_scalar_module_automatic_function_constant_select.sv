@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_event_input_matrix.py@1
+:generator: gen_event_input_matrix.py@2
 :top_module: top
 :expected_stdout: errors=0
 :timeout: 10
@@ -27,7 +27,7 @@ function automatic void relay(input event value);
 endfunction
 initial begin
 
-  int index=0;
+  static int index=0;
   -> root[1];
   relay(root[1]);
   if (!root[1].triggered || index!=0) ++errors;

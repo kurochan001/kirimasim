@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_event_input_matrix.py@1
+:generator: gen_event_input_matrix.py@2
 :top_module: top
 :expected_stdout: errors=0
 :timeout: 10
@@ -25,8 +25,8 @@ task automatic send(input event value[0:1]);
 endtask
 initial begin
 
-  int index=0;
-  int errors=0;
+  static int index=0;
+  static int errors=0;
   send(root[index++]);
   if(index!=1 || !root[0][3].triggered || !root[0][2].triggered) ++errors;
   if(root[-1][3].triggered || root[-1][2].triggered || root[1][3].triggered || root[1][2].triggered) ++errors;

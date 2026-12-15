@@ -216,7 +216,7 @@ def source(name, description, text, expected='errors=0', extra='', lrm='7.2.1 7.
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_class_select_matrix.py@1
+:generator: gen_class_select_matrix.py@2
 :top_module: top
 :expected_stdout: {expected}
 {extra}:timeout: 15
@@ -232,7 +232,7 @@ def forms():
         init = literal(pattern(t.width, t.four))
         for shape, statement, bits, calls in statements(t):
             bodies, checks = spellings(statement, literal(bits), init, calls)
-            text = wrap('unit', definitions(t.text, init, bodies=bodies), 'int errors=0;\n' + checks,
+            text = wrap('unit', definitions(t.text, init, bodies=bodies), 'static int errors=0;\n' + checks,
                         actor=ACTOR + f'{t.text} plain;\n')
             yield source(f'{kind}_{shape}', 'A selected write of a class property changes only the selected bits',
                          text)
@@ -269,8 +269,11 @@ object=new;object.by_name();
 if(object.v!=={expect}) ++errors;
 $display("errors=%0d",errors);'''
             classes = definitions(t.text, init, bodies=(('by_name', use('v')),))
+            # Declarations in an initial block are static and say so (6.21), except in
+            # a program automatic, whose blocks make them automatic.
+            lifetime = '' if home == 'program' else 'static '
             yield source(f'{home}_{kind}_static', 'Selected writes of class properties do not depend on the container',
-                         wrap(home, classes, 'int errors=0;\n' + body, actor=ACTOR))
+                         wrap(home, classes, lifetime + 'int errors=0;\n' + body, actor=ACTOR))
             actor = ("task automatic exercise();\nBox object;int at;int index=0;int errors=0;\n" + body +
                      "\nendtask\n")
             yield source(f'{home}_{kind}_automatic', 'Selected writes of class properties do not depend on the lifetime',
@@ -342,7 +345,7 @@ v={init};a[-1]={init};a[0]={init};a[1]={init};
 endfunction
 {method}endclass
 '''
-            body = f'''int errors=0;
+            body = f'''static int errors=0;
 object=new;{use('object.v')}
 if(object.v!=={expect}) ++errors;
 object=new;{use('object.a[index]')}

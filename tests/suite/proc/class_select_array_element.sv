@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_class_select_matrix.py@1
+:generator: gen_class_select_matrix.py@2
 :top_module: top
 :expected_stdout: errors=0
 :timeout: 15
@@ -32,7 +32,7 @@ module top;
 Box object;int at;int other;int index=0;logic [31:0] xi='x;
 
 initial begin
-int errors=0;
+static int errors=0;
 object=new;object.v[2]=8'h12;
 if(object.v!==32'bz01xz01x00010010z01xz01xz01xz01x) ++errors;
 object=new;object.a[index][2]=8'h12;

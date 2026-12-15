@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_struct_container_argument_matrix.py@1
+:generator: gen_struct_container_argument_matrix.py@2
 :top_module: top
 :expected_stdout: @struct_argument_queue_inout_static_function.expected
 */
@@ -17,7 +17,7 @@ typedef struct { int kind; logic [7:0] data; } op_t;
 function automatic op_t mk(int v); op_t x; x.kind = v; x.data = v; return x; endfunction
 module top;
   op_t q[$];
-  function void run(inout op_t a[$]); int s = 0; foreach (a[i]) s += a[i].data; $display("callee %0d %0d", a.size(), s); foreach (a[i]) a[i].data += 10; endfunction
+  function void run(inout op_t a[$]); static int s = 0; foreach (a[i]) s += a[i].data; $display("callee %0d %0d", a.size(), s); foreach (a[i]) a[i].data += 10; endfunction
   initial begin
     q.push_back(mk(5)); q.push_back(mk(6));
     run(q);

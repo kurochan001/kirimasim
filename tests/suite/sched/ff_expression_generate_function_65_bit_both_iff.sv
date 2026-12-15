@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_ff_expression_matrix.py@1
+:generator: gen_ff_expression_matrix.py@2
 :top_module: top
 :expected_stdout: errors=0
 :timeout: 15
@@ -26,7 +26,7 @@ work=left^right;return work;
 endfunction
 always_ff @(posedge (mix(a,b)) iff gate or negedge (mix(a,b)) iff gate) hits<=hits+1;
 initial begin
-int errors=0;
+static int errors=0;
 #0;
 if(hits!=0)++errors;
 #1;a[64]=1'b1;
