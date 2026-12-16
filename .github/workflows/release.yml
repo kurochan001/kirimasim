@@ -136,8 +136,11 @@ jobs:
           path: dist/*-SHA256SUMS
           if-no-files-found: error
 
+      # This job has no checkout, so gh learns the repository from GH_REPO.
       - name: Attach the archives to the release
         if: github.event_name == 'release' || inputs.upload
+        env:
+          GH_REPO: ${{ github.repository }}
         run: gh release upload "$TAG" dist/* --clobber
 
   accept:
