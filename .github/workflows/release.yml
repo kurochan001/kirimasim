@@ -39,14 +39,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # GCC 13 at -O3 warns of bounds that a check before the access
+          # keeps (-Warray-bounds, -Wstringop-overread), so the Linux build
+          # shows its warnings as the other GCC builds do (CMakeLists.txt);
+          # AppleClang's are errors, as in CI's clang builds.
           - os: ubuntu-24.04
             platform: linux-x86_64
+            werror: ""
           - os: macos-26
             platform: macos-arm64
+            werror: -DKIRIMASIM_WERROR=ON
     runs-on: ${{ matrix.os }}
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
-      WERROR: -DKIRIMASIM_WERROR=ON
     steps:
       - name: Check the tag
         run: test -n "$TAG"
@@ -65,7 +70,7 @@ jobs:
           ninja --version
 
       - name: Configure
-        run: cmake --preset release ${{ env.WERROR }}
+        run: cmake --preset release ${{ matrix.werror }}
 
       - name: Build
         run: cmake --build --preset release
