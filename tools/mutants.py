@@ -4379,7 +4379,7 @@ MUTANTS = [
     ("DPI context: switching scope reports the new scope", "src/kernel/dpi_scopes.cpp",
      "return std::exchange(caller_.scope, scope);", "caller_.scope = scope; return scope;"),
     ("DPI disable: a disabled C task may return zero", "src/vm/dpi_interpreter.inc",
-     "if (state.calledExport || pending->call.result.bits != 1) {",
+     "if (state.calledExport || result.bits != 1) {",
      "if (state.calledExport) {"),
     ("DPI disable: C cannot see that its import is disabled", "src/kernel/dpi_scopes.cpp",
      "    return state && state->disabled;", "    return state && !state->disabled;"),
