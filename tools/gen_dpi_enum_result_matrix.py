@@ -103,8 +103,11 @@ def legal(key, base, ctype, lo, hi, direction):
               '    $display("%s %0d", r.name(), r);', "  end", "endmodule"]
     c = [C_NOTE, "#include <svdpi.h>", ""]
     if direction == "import":
+        # H.7.3 maps byte to plain char, which may be unsigned. Compare in
+        # the parameter's representation before the usual integer promotions.
+        low = f"(char){lo}" if ctype == "char" else c_value(ctype, lo)
         c += [f"{ctype} c_flip({ctype} x) {{",
-              f"    return x == {c_value(ctype, lo)} ? {c_value(ctype, hi)} : {c_value(ctype, lo)};",
+              f"    return x == {low} ? {c_value(ctype, hi)} : {c_value(ctype, lo)};",
               "}"]
     else:
         c += [f"extern {ctype} sv_flip({ctype} x);", "",

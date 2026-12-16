@@ -2,5 +2,5 @@
 #include <svdpi.h>
 
 char c_flip(char x) {
-    return x == -3 ? 4 : -3;
+    return x == (char)-3 ? 4 : -3;
 }
