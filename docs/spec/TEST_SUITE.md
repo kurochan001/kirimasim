@@ -143,6 +143,26 @@ flowchart TD
     onlist -- "yes" --> fail
 ```
 
+### External kirimasim-tests cases
+
+These rules apply only to the external suite. Keep the checks for
+`tests/suite/` unchanged.
+
+- Prefer `:expected_stdout_kirimasim:` over `:expected_stdout:`. Ignore
+  other simulator overrides. Skip when only other simulators have an
+  expectation. Compare the ordered frame names of the `$stacktrace`
+  fixtures, ignoring paths and source positions (20.17.2).
+- Map `--compilation-unit=single` to `--single-unit` and `per-file` to
+  the default for both parse and simulation. Select the `:fst_file:`
+  output with `--wave=`. Compare `:wave_expected:` using the external
+  suite's waveform text format. A missing required waveform fails.
+- A positioned unsupported diagnostic at parse or execution, or a
+  documented refusal of a required vectored select, yields a skip.
+  Check exit status only when `:expected_exit:` is present. A diagnostic
+  expected at elaboration can satisfy the test there. Check all requested
+  output and diagnostics. Unexpected errors, internal failures, signals
+  and timeouts still fail.
+
 ## Categories
 
 | Category | Content | Treatment |
