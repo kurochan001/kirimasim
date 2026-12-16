@@ -345,6 +345,10 @@ jobs:
           commit=$(head -1 tests/gates/p1_population.txt | sed -n 's/.*kirimasim-tests \([0-9a-f]*\),.*/\1/p')
           git clone -q https://github.com/kurochan001/kirimasim-tests.git suite
           git -C suite checkout -q "$commit"
+          # Keep all 1,466 names and the base pin. Only this corrected fixture
+          # omits an illegal literal argument to $isunbounded (TEST_SUITE).
+          git -C suite checkout -q 750f6ef49f85014d6e10b37d82ed89131e96b6cc -- \
+            tests/ch20/test_system_isunbounded.sv tests/ch20/test_system_isunbounded.expected
           python3 tools/p1_population.py run --tests-repo suite \
             --kirimasim build/release/src/driver/kirimasim > build/p1_population.out || true
           head -3 build/p1_population.out | tee -a "$GITHUB_STEP_SUMMARY"
