@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 The kirimasim Authors
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+"""Generate VPI call boundary cases for 36.8, 37.3, 37.17 and 38."""
+
+import argparse
+from itertools import product
+from pathlib import Path
+import tempfile
+
+from run_vpi_tests import ROOT, build_plugin
+import bounded_run
+
+
+def cases():
+    for kind in ("logic", "bit", "wire"):
+        for bounds in ("", "[0:0]", "[3:0]", "[0:3]"):
+            source = (f"{kind} {bounds} obj; initial begin "
+                      "$check_status(obj); end")
+            yield f"status {kind} {bounds}", source, "status 1 1\n"
+
+    for delay, target, place in product("itp", ("write", "bit"), ("slot", "task", "function")):
+        call = f"${target}_{delay}(word);"
+        declaration = "logic [3:0] word = 0;"
+        if place == "slot":
+            source = f'{declaration} initial begin {call} #2 $display("word %0d", word); end'
+            expected = "write 1 0\nword 1\n"
+        else:
+            read = '#2 $display("word %0d", word);' if place == "task" else ""
+            result = "void " if place == "function" else ""
+            source = (f"{place} automatic {result}run(); {declaration} {call} {read} "
+                      f"end{place} initial run();")
+            expected = "write 0 3\n" + ("word 0\n" if read else "")
+        yield f"{place} {target} {delay}", source, expected
+
+    for label, expr, effect in (("increment", "i++", True), ("call", "effect()", True),
+                                ("read", "i", False), ("pure", "identity(i)", False)):
+        for container, target in (("bits", "bits"), ("array", "words")):
+            source = f"""int i = 0;
+  bit [3:0] bits;
+  bit words[4];
+  function automatic int effect(); return i++; endfunction
+  function automatic int identity(int arg); return arg; endfunction
+  initial begin
+    $write_now({target}[{expr}]);
+    $display("index %0d value %0d", i, {target}[0]);
+  end"""
+            yield f"{container} {label}", source, ("write 0 3\nindex 1 value 0\n" if effect
+                                                  else "write 0 0\nindex 0 value 1\n")
+
+    for kind in ("real", "realtime"):
+        for number in ("1234.5", "-0.125"):
+            source = (f'{kind} r = {number}; initial begin $check_real(r); '
+                      f'$display("unchanged %0d", r == {number}); end')
+            yield kind + number, source, f"real 0 {number}\nwrite error 3\nunchanged 1\n"
+    yield "real function", 'initial $display("%.2f", $check_result());', "result error 3\n3.25\n"
+    for reason in (1, 5, 6, 7, 8, 9, 30, 31):
+        source = f"bit flag; initial begin $check_watch({reason}); #1 flag = 1; #1; end"
+        yield f"callback {reason}", source, ("register 0 3\n" if reason == 1 else
+                                             f"register 1 0\nfired {reason}\n")
+    for kind in ("signed", "unsigned"):
+        source = (f'initial $display("%0d %0d", $bits($size_{kind}()), '
+                  f'$size_{kind}() < 0);')
+        yield kind, source, "32 " + ("1" if kind == "signed" else "0") + "\n"
+
+
+def scope_cases():
+    # 37.42: arguments may name scopes and primitives. Preserve the
+    # diagnostic boundary until the host can expose a non-value argument.
+    for name in ("u", "g", "g.leaf", "group[1]", "driver"):
+        for call in ("$check_status({})", "$display(\"%0f\", $check_result({}))"):
+            yield name, f"""module cell_unit; bit data; endmodule
+module top;
+  cell_unit u();
+  if (1) begin : g cell_unit leaf(); end
+  cell_unit group[1:0]();
+  wire link;
+  buf driver(link, 1'b0);
+  initial {call.format(name)};
+endmodule
+"""
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--kirimasim", type=Path, required=True)
+    parser.add_argument("--cc", default="cc")
+    args = parser.parse_args()
+    failures = []
+    checked = 0
+    with tempfile.TemporaryDirectory(prefix="vpi contract ") as tmp:
+        root = Path(tmp)
+        plugin = root / "contract.vpi"
+        build_plugin(args.cc, ROOT / "tests/probes/vpi/call_boundary.c", plugin)
+        executable = args.kirimasim.resolve()
+        for name, program in scope_cases():
+            source = root / "symbol.sv"
+            source.write_text(program)
+            r = bounded_run.run([executable, "--vpi=" + str(plugin), source.name],
+                                cwd=root, timeout=60)
+            if (r.returncode != 2 or "symbol.sv:8:" not in r.stderr or
+                    "error: unsupported: VPI scope or primitive argument" not in r.stderr):
+                failures.append((name, r.returncode, r.stderr))
+            checked += 1
+        for name, body, expected in cases():
+            source = root / "case.sv"
+            source.write_text("`timescale 1ns/1ns\nmodule top;\n" + body + "\nendmodule\n")
+            for tier in ("vm", "native"):
+                r = bounded_run.run([executable, "--vpi=" + str(plugin), "--tier=" + tier,
+                                     "--cache-dir=cache", source.name], cwd=root, timeout=60)
+                if r.returncode != 0 or r.stdout != expected:
+                    failures.append((name, tier, r.returncode, expected, r.stdout, r.stderr))
+                checked += 1
+    for failure in failures:
+        print(failure)
+    print(f"VPI call boundary: {checked - len(failures)}/{checked} passed")
+    return int(bool(failures))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
