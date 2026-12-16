@@ -49,7 +49,7 @@ typedef struct t_vpi_value {
         p_vpi_time time;
         p_vpi_vecval vector;
         p_vpi_strengthval strength;
-        void* misc;
+        PLI_BYTE8* misc;
     } value;
 } s_vpi_value, *p_vpi_value;
 typedef struct t_vpi_systf_data {

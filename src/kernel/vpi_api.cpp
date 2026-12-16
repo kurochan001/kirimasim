@@ -225,10 +225,8 @@ extern "C" vpiHandle vpi_register_systf(const s_vpi_systf_data* data) {
                 case vpiRealFunc: type = {64, false, false, true}; break;
                 case vpiSizedFunc:
                 case vpiSizedSignedFunc: {
-                    if (!data->sizetf) {
-                        h.registrationError("sized VPI function needs sizetf");
-                        return vpiHandle{};
-                    }
+                    type.signedValue = data->sysfunctype == vpiSizedSignedFunc;
+                    if (!data->sizetf) break;  // The default width is 32 (36.8.1).
                     PLI_INT32 width = 0;
                     try {
                         width = data->sizetf(data->user_data);
@@ -241,7 +239,6 @@ extern "C" vpiHandle vpi_register_systf(const s_vpi_systf_data* data) {
                         return vpiHandle{};
                     }
                     type.width = static_cast<std::uint32_t>(width);
-                    type.signedValue = data->sysfunctype == vpiSizedSignedFunc;
                     break;
                 }
                 default:
@@ -590,7 +587,7 @@ extern "C" PLI_INT32 vpi_get(PLI_INT32 property, vpiHandle handle) {
             case vpiTimeUnit: return info.unit;
             case vpiTimePrecision: return info.precision;
             case vpiScalar: return int(info.scalar);
-            case vpiVector: return int(!info.scalar && info.type.width > 0);
+            case vpiVector: return int(!info.type.real && !info.scalar && info.type.width > 0);
             default: h.fail("unsupported VPI property"); return 0;
         }
     });
@@ -749,6 +746,10 @@ extern "C" vpiHandle vpi_put_value(vpiHandle handle, p_vpi_value value, p_vpi_ti
             const auto& b = target.binding;
             const bool net = b.net && b.netWritable && b.isSlot &&
                              (target.kind == vpiNet || target.kind == vpiNetBit);
+            if (!b.isSlot && b.write) {
+                h.fail("vpi_put_value cannot delay a write to an automatic variable");
+                return vpiHandle{};
+            }
             if (!h.runtime || !(net || (!b.net && b.writable))) {
                 h.fail("unsupported delayed VPI target or phase");
                 return vpiHandle{};
@@ -1079,7 +1080,9 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
             h.fail("invalid VPI callback registration");
             return vpiHandle{};
         }
-        if (data->value) {
+        // Time callbacks ignore the value descriptor entirely (38.36.2).
+        const bool timed = data->reason == cbNextSimTime || Host::callbackRegion(data->reason);
+        if (!timed && data->value) {
             switch (data->value->format) {
                 case vpiBinStrVal:
                 case vpiOctStrVal:
@@ -1110,7 +1113,10 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
                               : h.precision;
         cb->data = *data;
         if (data->time) cb->time = *data->time;
-        if (data->value) cb->value = *data->value;
+        if (timed)
+            cb->data.value = nullptr;
+        else if (data->value)
+            cb->value = *data->value;
         if (data->obj && !h.get(data->obj)) return vpiHandle{};
         if (data->obj) {
             cb->target = h.info(data->obj);
@@ -1141,6 +1147,10 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
                     return vpiHandle{};
                 }
                 cb->target = h.info(data->obj);
+                if (cb->target.binding.read && !cb->target.binding.isSlot) {
+                    h.fail("vpi_register_cb cannot monitor an automatic variable");
+                    return vpiHandle{};
+                }
                 if (!cb->target.binding.isSlot || !cb->target.dimensions.empty()) {
                     h.fail("value callback target has no stable slot");
                     return vpiHandle{};
@@ -1255,7 +1265,6 @@ extern "C" PLI_INT32 vpi_chk_error(p_vpi_error_info info) {
                          nullptr,
                          0};
             }
-            h.errorPending = false;
             return vpiError;
         },
         false);
@@ -1263,6 +1272,8 @@ extern "C" PLI_INT32 vpi_chk_error(p_vpi_error_info info) {
 extern "C" PLI_INT32 vpi_printf(const PLI_BYTE8* format, ...) {
     auto* h = host();
     if (!h || !format) return 0;
+    // The arguments can still refer to the previous diagnostic's text.
+    h->errorPending = false;
     va_list args;
     va_start(args, format);
     va_list copy;

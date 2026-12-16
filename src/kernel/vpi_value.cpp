@@ -9,6 +9,7 @@
 #include "vpi_internal.h"
 #include <algorithm>
 #include <bit>
+#include <charconv>
 #include <cmath>
 #include <limits>
 
@@ -102,6 +103,19 @@ bool Vpi::Impl::convert(p_vpi_value target, const VpiValue& input, ValueStorage&
                                                             input.type.signedValue);
         return true;
     }
+    if (input.type.real && target->format == vpiStringVal) {
+        char text[64];
+        const auto number = std::bit_cast<double>(input.words[0].a);
+        const auto result =
+            std::to_chars(text, text + sizeof text, number, std::chars_format::general, 16);
+        if (result.ec != std::errc{}) {
+            fail("cannot format a real VPI value");
+            return false;
+        }
+        storage.text.assign(text, result.ptr);
+        target->value.str = storage.text.data();
+        return true;
+    }
     VpiValue value = input;
     if (value.type.real) {
         value.type = {64, false, true, false};
@@ -177,6 +191,10 @@ std::optional<VpiValue> Vpi::Impl::decode(p_vpi_value input, VpiType type) {
         return out;
     }
     if (type.real) {
+        if (input->format == vpiStringVal) {
+            fail("VPI string write to a real object");
+            return std::nullopt;
+        }
         if (input->format == vpiRealVal)
             out.words[0].a = std::bit_cast<std::uint64_t>(input->value.real);
         else {
