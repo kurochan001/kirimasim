@@ -42,6 +42,25 @@ The approved first host API, explicit `--vpi=<file>` loading, startup and
 system task/function registration follow contract sections 2–3. Unsupported
 API forms remain diagnosed; this subset does not establish full VPI parity.
 
+### Calls from registered applications (36.3.2, 36.4, 37.3.5, 37.42)
+
+The following rules supersede the corresponding choices in sections 2
+and 3 of the P1 VPI proposal. Registration may override a built-in system
+task or function, including signedness conversions, but never a timing
+check. A duplicate application registration is still an error. The
+registered signature determines the result type and width.
+
+Calling the application does not by itself evaluate actual arguments.
+A request for an expression's value evaluates it once per request in
+the live calling activation, including its side effects. An unused
+expression has no effects. Metadata queries do not evaluate expressions.
+A parameter, system function call, operation or string literal retains
+its own object kind and, for a literal, its constant kind. A select with
+an effectful index is not writable. These rules apply to source and
+saved designs in both tiers. Unsupported argument forms require a
+positioned unsupported diagnostic. The SIR representation of deferred
+expressions needs separate approval before implementation.
+
 ## Objects
 
 The approved declaration-preservation rule also applies to supported whole
@@ -168,6 +187,14 @@ With VPI reflection enabled, a module or generate scope exposes its directly dec
 *Approved 2026-12-06 under the maintainer's standing approval of the recommended choices ([M7 proposal](../notes/p6-vpi-delays-proposal.md), sections 2 to 4, which give the full rules). Where this section and the proposal differ, this section holds. The objects are implemented in M7 step 1 and `vpi_get_delays` in step 2 (2026-12-06, [record](../notes/p6-vpi-delays-execution.md)); `vpi_put_delays` on module paths in step 3 and on timing checks in step 4 (same day, same record), which ends M7.*
 
 **Objects.** With reflection on (a VPI library loaded, or a DPI context import), each module instance gives its path declarations by `vpi_iterate(vpiModPath, instance)` and its timing checks by `vpi_iterate(vpiTchk, instance)`, in source order (37.39, 37.40). One `vpiModPath` object stands for one declaration as written, with all its terminals: `vpiModPathIn`, `vpiModPathOut` and `vpiModDataPathIn` iterate its terminals of type `vpiPathTerm`. A `vpiTchk` gives its terms of type `vpiTchkTerm` by `vpiTchkRefTerm` and `vpiTchkDataTerm`, and its notifier by `vpiTchkNotifier`. A term gives by `vpiExpr` the net, or the one bit of it, that it names. The properties are those of the proposal's section 2: path type, polarity, data polarity, `vpiModPathHasIfNone` (1 for a path declared with `ifnone`), the direction and edge of a path term, the type of a check and the edge of its terms. The data source of an edge-sensitive path gives the direction of the port it names, and `vpiNoDirection` when it names a net that is no port or is an expression (decided with step 1 under the standing approval). Relations that give expressions (`vpiCondition`, `vpiDelay`, the `vpiExpr` iteration of a check), part-select terminals and specify blocks in interfaces fail with a reason, as do `vpiName` and `vpiFullName`. With `--timing-checks=off` no check is lowered, so there are no check objects; with `--negative-timing-checks=on` a check's terms name the nets as written, not the delayed signals.
+
+**Variable output at the root (O12, 38.10, 38.32).** A path ending at
+a variable output applies its delays as the value leaves the instance.
+At a top-level port without a receiving connection there is no such
+transfer. When this leaves a path with no runtime rows, both delay
+operations fail with a reason identifying the missing transfer. This
+can happen even when the module drives the variable. The declared path
+remains visible. A connected output and a net output retain their rules.
 
 **`vpi_get_delays` and `vpi_put_delays`** (38.10, 38.32) apply to module paths and timing checks. `time_type` is `vpiScaledRealTime`, in the time unit of the object's module, or `vpiSimTime`, in ticks of the global precision. A path takes 1, 2, 3, 6 or 12 delays: reading *n* gives the first *n* of the twelve transitions in the order of 30.5.1, and writing *n* sets the twelve as a declaration with *n* values does, for every pair of the declaration's terminals. With `pulsere_flag`, each delay comes with its reject and error limits in ticks; a percentage reads as the least whole number of ticks not below it, and a write of delays alone keeps the limits as times. A check takes as many values as it has limits (one, or two for `$setuphold`, `$recrem`, `$fullskew` and `$nochange`, whose two are its offsets), read as written in the source, before O11 and O14 change them. A write accepts the values the run takes as written: non-negative ones, any start offset of `$nochange`, and, with `--negative-timing-checks=on`, any limit of a `$setuphold` or `$recrem` (since P6 M6 step 2b). A write to a check whose instance has delay lines (SIR_SPEC.md, P6 M6 step 2b) makes the kernel solve O14 again for that instance; if the solve passes the largest time, the write fails with a reason and changes nothing. A path whose output no driver in its module drives has nothing to delay (O12), so reading or writing its delays fails with a reason. A path's delays are given from the start of simulation, as the run makes the rows of paths after `cbEndOfCompile`; before, the call fails with a reason. A check's limits are given from the end of compilation (both decided with step 2 under the standing approval). `mtm_flag`, `append_flag`, `vpiSuppressTime` and a write in `cbReadOnlySynch` fail with a reason; until P6 M6 step 2b, so did a write to a check whose delayed signals O14 had solved. Every check is made before anything is written or changed. A write applies to the path transitions scheduled after it and to the events that checks evaluate after it (UNSPECIFIED_BEHAVIOR M7).
 
