@@ -6,6 +6,7 @@ the rows of cover statements (IEEE 1800-2023 16.14.3, 19.9; ASSERTION_COVERAGE_S
 "Results of P5.5")."""
 import argparse
 from copy import deepcopy
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -111,6 +112,11 @@ def check_names(exe, work):
                 assert written(case) == files, (args, written(case))
                 report = json.loads((case / 'result.json').read_text())
                 assert report['files']['coverage'] == files, report
+                if files:
+                    assert report['files']['coverage_sha256'] == [
+                        hashlib.sha256((case / name).read_bytes()).hexdigest() for name in files]
+                else:
+                    assert 'coverage_sha256' not in report['files'], report
                 for name in files:
                     doc = json.loads((case / name).read_text())
                     assert [r['hits'] for r in doc['points']] == [1, 0], doc

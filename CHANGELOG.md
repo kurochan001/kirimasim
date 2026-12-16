@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Documented one-based byte columns for coverage and `first_error`, including UTF-8 source and tabs ([#279](https://github.com/kurochan001/kirimasim/issues/279)).
+- `--result` records the SHA-256 of each successful coverage output in `files.coverage_sha256` so readers can detect a file overwritten by another run ([#280](https://github.com/kurochan001/kirimasim/issues/280)).
 
 - A [name-table regression](tests/context/run_name_table.py) compares VM and native lookup with static islands enabled. The full check takes the 25 fixed workloads and Ibex as external inputs.
 

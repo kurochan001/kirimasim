@@ -11,9 +11,22 @@
 #include <limits>
 #include <locale>
 #include <sstream>
+#include <string_view>
 
 namespace kirimasim::driver {
 namespace {
+std::string sha256Hex(std::string_view bytes) {
+    constexpr std::string_view hex = "0123456789abcdef";
+    std::string result;
+    const auto digest = analysis::contentDigest(bytes);
+    result.reserve(2 * digest.size());
+    for (const auto byte : digest) {
+        result += hex[byte >> 4];
+        result += hex[byte & 15];
+    }
+    return result;
+}
+
 std::string quotedText(std::string_view value) {
     std::string result;
     appendJsonString(result, value);
@@ -70,15 +83,9 @@ void writeCode(std::ostream& out, const sir::Design& design,
 
 std::string writeCoverage(const std::string& path, const sir::VerifiedDesign& design,
                           const kernel::Coverage& coverage,
-                          std::span<const kernel::CoverResult> covers) {
+                          std::span<const kernel::CoverResult> covers, RunResult& report) {
     const auto text = sir::print1WithSourceOrdinals(design);
     if (!text) return "cannot fingerprint the coverage design";
-    std::string digest;
-    constexpr std::string_view hex = "0123456789abcdef";
-    for (const auto byte : analysis::contentDigest(*text)) {
-        digest += hex[byte >> 4];
-        digest += hex[byte & 15];
-    }
     struct Instance {
         kernel::Coverage::View view;
         double percentage;
@@ -96,7 +103,7 @@ std::string writeCoverage(const std::string& path, const sir::VerifiedDesign& de
     out.imbue(std::locale::classic());
     out << std::setprecision(std::numeric_limits<double>::max_digits10)
         << "{\"schema\":\"kirimasim.coverage/1\",\"definitions\":\"functional-1\",\"design\":\""
-        << digest << "\",\"instances\":[";
+        << sha256Hex(*text) << "\",\"instances\":[";
     for (std::size_t i = 0; i < instances.size(); ++i) {
         const auto& [instance, score] = instances[i];
         if (i) out << ',';
@@ -186,8 +193,11 @@ std::string writeCoverage(const std::string& path, const sir::VerifiedDesign& de
         writeCode(out, design.design(), coverage.codeCounts());
     }
     out << "}\n";
-    if (!out || !writeReportFile(path, std::move(out).str()))
-        return "cannot write coverage file " + path;
+    if (!out) return "cannot write coverage file " + path;
+    const auto bytes = std::move(out).str();
+    if (!writeReportFile(path, bytes)) return "cannot write coverage file " + path;
+    // Another run can replace the path immediately after the rename.
+    if (!report.path.empty()) report.coverageFiles.push_back({path, sha256Hex(bytes)});
     return {};
 }
 }  // namespace kirimasim::driver

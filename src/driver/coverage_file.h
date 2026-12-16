@@ -9,10 +9,13 @@
 #include <string>
 
 namespace kirimasim::driver {
+struct RunResult;
+
 /// The coverage file (ASSERTION_COVERAGE_SPEC, "Functional file layout and
 /// instance identity"): the covergroup instances and the cover statements,
-/// ordered by name, then source; an error message, or empty.
+/// ordered by name, then source. On success record the file in the run
+/// result if requested. Return an error message or an empty string.
 std::string writeCoverage(const std::string& path, const sir::VerifiedDesign& design,
                           const kernel::Coverage& coverage,
-                          std::span<const kernel::CoverResult> covers);
+                          std::span<const kernel::CoverResult> covers, RunResult& report);
 }  // namespace kirimasim::driver

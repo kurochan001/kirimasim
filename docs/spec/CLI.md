@@ -370,9 +370,14 @@ At the end of simulation, report a nonzero count of pending concurrent property 
 | `diagnostics` | Errors and warnings of elaboration and of making SIR | When elaboration ran |
 | `first_error` | The first error: `kind` is `error` or `fatal` for a severity task, `error` too for a run-time error of the design that does not end the run, `runtime` for one that does, `input` for a diagnostic of slang, `unsupported` for an unsupported construct, `command_line`, `native_build`, `limit` for a limit that ended the run, or `internal`. `message`; `file`, `line` and `column` when there is a position; `scope` and `time` for errors of the run | When there was an error |
 | `files` | The waveform files of `--wave` and of `$dumpfile`, as the paths were given, and coverage files once they exist | Always, possibly empty |
+| `files.coverage_sha256` | SHA-256 of each successfully written coverage file, in `files.coverage` order | When coverage was written, absent in older results |
 | `timing` | Wall-clock and CPU time of the process in seconds | Always |
 
 **Source coordinates ([#279](https://github.com/kurochan001/kirimasim/issues/279)).** For both frontend diagnostics and runtime reports, `first_error.line` and `first_error.column` use the one-based line and byte column of [SIR_SPEC 1](SIR_SPEC.md#1-design-principles). Omit an unavailable coordinate. A line without a column locates only the line. Keep the existing macro and include location rules. To obtain a zero-based UTF-16 offset, count the UTF-16 code units in the source bytes preceding the indicated byte.
+
+**Coverage file identity ([#280](https://github.com/kurochan001/kirimasim/issues/280)).** Keep `files.coverage` as an array of paths. For each successful output, entry *i* of `files.coverage_sha256` is the 64 lowercase hexadecimal digits of SHA-256 over the exact bytes written to path *i*, including the final newline. Use the bytes supplied to the writer, without reopening the path. Publish the path and digest only after the write succeeds. Omit the digest array when there are no successful outputs. The coverage format and design identity stay unchanged.
+
+Readers of `kirimasim.result/1` accept results without the array. A missing digest leaves the association unverified. If the bytes at a path do not match, the run summary remains usable, but the reader must not attribute those counts to this run.
 
 ```json
 {

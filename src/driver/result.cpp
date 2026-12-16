@@ -170,7 +170,17 @@ int RunResult::finish(int code, std::span<const std::string> args, std::uint64_t
         appendJsonString(out, context->dump().writtenPath());
     const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - start_;
     out += "],\"coverage\":[";
-    if (!coveragePath.empty()) appendJsonString(out, coveragePath);
+    for (std::size_t i = 0; i < coverageFiles.size(); ++i) {
+        if (i) out += ',';
+        appendJsonString(out, coverageFiles[i].path);
+    }
+    if (!coverageFiles.empty()) {
+        out += "],\"coverage_sha256\":[";
+        for (std::size_t i = 0; i < coverageFiles.size(); ++i) {
+            if (i) out += ',';
+            appendJsonString(out, coverageFiles[i].sha256);
+        }
+    }
     out += "]},\"timing\":{\"wall_s\":" + std::to_string(elapsed.count()) + ",\"cpu_s\":" +
            std::to_string(static_cast<double>(std::clock() - cpuStart_) / CLOCKS_PER_SEC) + "}}\n";
     if (writeReportFile(path, out)) return code;

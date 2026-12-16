@@ -1442,11 +1442,10 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
     const auto coverageFile =
         o.coverageFile.empty() ? context.coverage().database() : o.coverageFile;
     if (!coverageFile.empty()) {
-        const auto error = kirimasim::driver::writeCoverage(
-            coverageFile, *verified, context.coverage(), context.scheduler().coverResults());
-        if (error.empty())
-            report.coveragePath = coverageFile;
-        else {
+        const auto error =
+            kirimasim::driver::writeCoverage(coverageFile, *verified, context.coverage(),
+                                             context.scheduler().coverResults(), report);
+        if (!error.empty()) {
             report.error("%s", error.c_str());
             report.coverageWriteFailed = true;
         }

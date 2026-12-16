@@ -10,6 +10,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "kirimasim/front/front.h"
 #include "kirimasim/kernel/context.h"
@@ -19,7 +20,12 @@ namespace kirimasim::driver {
 bool writeReportFile(const std::string& path, const std::string& text);
 
 struct RunResult {
-    std::string coveragePath;
+    // Keep each path and the digest of its published bytes together (CLI.md 2.8).
+    struct CoverageFile {
+        std::string path;
+        std::string sha256;
+    };
+    std::vector<CoverageFile> coverageFiles;
     bool coverageWriteFailed = false;
     std::string path;
     std::string_view stage = "command_line";

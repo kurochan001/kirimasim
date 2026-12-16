@@ -25,6 +25,44 @@ def run(args, work, code=0):
     return result
 
 
+def check_output_identity(exe, work):
+    """CLI 2.8: a path and a design digest alone cannot identify a run (#280)."""
+    design = work / 'choice.sv'
+    design.write_text("""module choice;
+  int selected;
+  initial begin
+    if ($test$plusargs("left")) selected = 1;
+    else selected = 2;
+    $finish;
+  end
+endmodule
+""")
+    output = work / 'shared "coverage".json'
+    flags = ['--coverage=' + output.name, '--code-coverage=line,branch']
+    results = []
+    for name, args in [('a', []), ('b', ['+left'])]:
+        run([exe, *flags, '--result=' + name + '.json', design, *args], work)
+        raw = output.read_bytes()
+        doc = json.loads(raw)
+        files = json.loads((work / (name + '.json')).read_text())['files']
+        assert files['coverage'] == [output.name], files
+        assert files['coverage_sha256'] == [hashlib.sha256(raw).hexdigest()], files
+        hits = {r['arm']: r['count'] for r in doc['code']['points'] if r['kind'] == 'branch'}
+        results.append((doc['design'], hits, files['coverage_sha256'][0]))
+    a, b = results
+    assert a[0] == b[0] and a[1] == {'true': 0, 'false': 1} and b[1] == {'true': 1, 'false': 0}
+    assert a[2] != b[2] and b[2] == hashlib.sha256(output.read_bytes()).hexdigest()
+
+    # A previous file can still exist after an unsuccessful write. A busy
+    # temporary path makes the exclusive create fail without changing it.
+    busy = work / (output.name + '.tmp')
+    busy.write_bytes(b'busy')
+    run([exe, *flags, '--result=failed.json', design], work, 2)
+    files = json.loads((work / 'failed.json').read_text())['files']
+    assert files['coverage'] == [] and 'coverage_sha256' not in files, files
+    assert busy.read_bytes() == b'busy' and hashlib.sha256(output.read_bytes()).hexdigest() == b[2]
+
+
 def check(exe, work):
     source = work/'original.sv'
     moved = work/'relocated.sv'
@@ -48,6 +86,7 @@ def check(exe, work):
         assert result.stdout == expected, result.stdout
         report = json.loads(result_file.read_text())
         assert report['stage'] == 'simulation' and report['files']['coverage'] == [dest.name], report
+        assert report['files']['coverage_sha256'] == [hashlib.sha256(dest.read_bytes()).hexdigest()]
         doc = json.loads(dest.read_text())
         assert doc['design'] == digest and doc['unmeasured'] == [], doc
         keys = [(p['instance'], p['point'], p['bin']) for p in doc['points']]
@@ -287,3 +326,4 @@ if __name__ == '__main__':
         check_auto_bins(exe, Path(tmp))
         check_merged_clocks(exe, Path(tmp))
         check_code(exe, Path(tmp), run)
+        check_output_identity(exe, Path(tmp))
