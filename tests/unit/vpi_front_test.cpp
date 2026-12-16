@@ -56,6 +56,7 @@ struct Source {
 struct Calls {
     unsigned compile = 0, run = 0, size = 0;
     bool write = false;
+    int writeError = 0;
     std::vector<unsigned> widths;
 };
 PLI_INT32 compileCall(PLI_BYTE8* data) {
@@ -85,6 +86,7 @@ PLI_INT32 call(PLI_BYTE8* data) {
         const auto iterator = vpi_iterate(vpiArgument, site);
         const auto arg = vpi_scan(iterator);
         vpi_put_value(arg, &value, nullptr, vpiNoDelay);
+        calls.writeError = vpi_chk_error(nullptr);
         vpi_free_object(iterator);
     } else
         vpi_put_value(site, &value, nullptr, vpiNoDelay);
@@ -146,7 +148,7 @@ TEST(VpiFront, CompiletfsArePerCallSiteNotPerExecution) {
     EXPECT_EQ(calls.run, 3U);
     EXPECT_EQ(out.text(), "7\n7\n7\n");
 }
-TEST(VpiFront, ArrayIndexIsCapturedOnceForValueAndWriteBinding) {
+TEST(VpiFront, SideEffectingArrayIndexIsEvaluatedOnceButCannotBeWritten) {
     Capture out;
     k::Context context({out.file, out.file});
     Calls calls;
@@ -158,7 +160,8 @@ TEST(VpiFront, ArrayIndexIsCapturedOnceForValueAndWriteBinding) {
     ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
     const auto result = kirimasim::test::runVerified(compiled.design(), context);
     EXPECT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
-    EXPECT_EQ(out.text(), "7 0 1\n");
+    EXPECT_EQ(calls.writeError, vpiError);
+    EXPECT_EQ(out.text(), "0 0 1\n");
 }
 TEST(VpiFront, SizedFunctionWidthIsCapturedAtRegistration) {
     Capture out;

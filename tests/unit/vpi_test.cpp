@@ -703,7 +703,7 @@ TEST(Vpi, InvalidReadsAreSuppressedAndErrorRecoveryIsExplicit) {
     s_vpi_error_info error{};
     EXPECT_EQ(vpi_chk_error(&error), vpiError);
     EXPECT_STREQ(error.code, "VPI-INVALID");
-    EXPECT_EQ(vpi_chk_error(nullptr), 0);
+    EXPECT_EQ(vpi_chk_error(nullptr), vpiError);
     EXPECT_EQ(vpi_get(999, object), 0);
     EXPECT_EQ(vpi_get(vpiSize, object), 32);
     EXPECT_EQ(vpi_chk_error(nullptr), 0);
