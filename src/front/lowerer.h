@@ -132,7 +132,8 @@ bool inSlot(const ast::Symbol& s);
 /// A variable, or a formal argument of a subroutine (also a variable).
 bool isVariable(const ast::Symbol& s);
 bool isDynamicContainer(const ast::Type& type);
-bool expressionHasSideEffects(const ast::Expression& expression);
+bool expressionHasSideEffects(const ast::Expression& expression,
+                              SubroutineEffects* effects = nullptr);
 /// The elements of an assignment pattern of any of its three forms, in
 /// order: slang expands the defaults and the names of a structured one;
 /// a replicated one repeats its elements its constant count of times

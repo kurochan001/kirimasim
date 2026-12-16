@@ -269,6 +269,8 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
         constant(sir::s2(32), static_cast<std::uint64_t>(timeScale().unit)).op,
         constant(sir::s2(32), static_cast<std::uint64_t>(timeScale().precision)).op};
     for (const auto* actual : call.arguments()) {
+        if (actual->kind == ast::ExpressionKind::ArbitrarySymbol)
+            unsupported(actual->sourceRange.start(), "VPI scope or primitive argument");
         const ast::Expression* expression = actual;
         while (expression->kind == ast::ExpressionKind::Conversion &&
                expression->as<ast::ConversionExpression>().isImplicit())
@@ -289,7 +291,10 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
         Val offset = constant(sir::u4(64), 0);
         Val value;
         std::string spelling, kind = "value";
+        // An effectful index makes the argument a value only (37.3.5).
+        // Evaluate it once, without publishing a writable reference.
         if (symbol && (isVariable(*symbol) || symbol->kind == ast::SymbolKind::Net) &&
+            (expression == root || !expressionHasSideEffects(*expression, &effects_)) &&
             !isAggregate(*expression->type) && !isDynamicContainer(*expression->type)) {
             const auto place = placeOf(*expression, sl);
             if (place.home == Place::Home::Heap || place.home == Place::Home::Object)

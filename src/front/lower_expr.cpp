@@ -208,13 +208,16 @@ bool untrustedConstant(const ast::Expression& e) {
 /// streaming and the rest), so a kind added later is walked too: the
 /// operators that skip an operand rely on this (VALUE_SEMANTICS.md 3.1,
 /// 3.9).
-bool sideEffects(const ast::Expression& e) {
+bool sideEffects(const ast::Expression& e, SubroutineEffects* effects = nullptr) {
     bool found = false;
     auto finder = ast::makeVisitor(
         [&](auto&, const ast::AssignmentExpression&) { found = true; },
         [&](auto&, const ast::NewClassExpression&) { found = true; },  // runs a constructor
         [&](auto& v, const ast::CallExpression& c) {
-            if (!c.isSystemCall() || !isPureSystemFunction(c.getSubroutineName()))
+            if (c.isSystemCall()
+                    ? !isPureSystemFunction(c.getSubroutineName())
+                    : !effects ||
+                          forbiddenEffect(effects->of(*std::get<0>(c.subroutine)), false, false))
                 found = true;
             else
                 v.visitDefault(c);
@@ -337,7 +340,9 @@ bool isVariable(const ast::Symbol& s) {
            s.kind == ast::SymbolKind::ClassProperty || s.kind == ast::SymbolKind::ClockVar;
 }
 
-bool expressionHasSideEffects(const ast::Expression& e) { return sideEffects(e); }
+bool expressionHasSideEffects(const ast::Expression& e, SubroutineEffects* effects) {
+    return sideEffects(e, effects);
+}
 
 // --- Constants and conversions -----------------------------------------------
 

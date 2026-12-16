@@ -2,8 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "foreign.h"
 #include "slang/ast/Compilation.h"
+#include "slang/ast/Lookup.h"
 #include "slang/ast/SystemSubroutine.h"
+#include "slang/ast/expressions/MiscExpressions.h"
 #include "slang/ast/types/Type.h"
+#include "slang/syntax/AllSyntax.h"
 #include <memory>
 namespace kirimasim::front {
 namespace {
@@ -13,6 +16,33 @@ public:
         : SystemSubroutine(std::move(name), task ? slang::ast::SubroutineKind::Task
                                                  : slang::ast::SubroutineKind::Function),
           result_(result) {}
+    const slang::ast::Expression& bindArgument(std::size_t index,
+                                               const slang::ast::ASTContext& context,
+                                               const slang::syntax::ExpressionSyntax& syntax,
+                                               const Args& bound) const override {
+        // VPI accepts scope and primitive names as arguments (37.42).
+        // Bind ordinary expressions normally, including calls without parentheses.
+        using namespace slang::ast;
+        if (slang::syntax::NameSyntax::isKind(syntax.kind)) {
+            const auto& name = syntax.as<slang::syntax::NameSyntax>();
+            constexpr auto flags =
+                LookupFlags::AllowUpwardInstances | LookupFlags::AllowRoot | LookupFlags::AllowUnit;
+            LookupResult result;
+            Lookup::name(name, context, flags, result);
+            if (result.found && !result.hasError() && result.selectors.empty()) {
+                switch (result.found->kind) {
+                    case SymbolKind::Instance:
+                    case SymbolKind::GenerateBlock:
+                    case SymbolKind::StatementBlock:
+                    case SymbolKind::PrimitiveInstance:
+                        return ArbitrarySymbolExpression::fromSyntax(context.getCompilation(), name,
+                                                                     context, flags);
+                    default: break;
+                }
+            }
+        }
+        return SystemSubroutine::bindArgument(index, context, syntax, bound);
+    }
     const slang::ast::Type& checkArguments(const slang::ast::ASTContext&, const Args&,
                                            slang::SourceRange,
                                            const slang::ast::Expression*) const override {
