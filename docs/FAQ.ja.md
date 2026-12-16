@@ -19,10 +19,7 @@
 
 ### 今すぐ自分の設計で使えますか？
 
-P1は `241e6aaf` で完了と判定しました。RTLや簡単なテストベンチをSIRのインタプリタで動かし、
-classオブジェクトなどの新しい機能にも対応範囲があります。[ユーザーマニュアル](USER_MANUAL.ja.md)から始め、
-型・寿命・実行場所の組み合わせを[対応機能一覧](P1_SUPPORT.ja.md)で確認してください。
-仕様書に予定として書かれたインターフェースが、実装済みとは限りません。
+0.6.2 では対応範囲の RTL と UVM を含むテストベンチを共通カーネルで実行できます。まず既定の 4 値 VM で試し、対応する RTL では `--tier=native` も試してください。[ユーザーマニュアル](USER_MANUAL.ja.md)、[言語機能の制限](P1_SUPPORT.ja.md)、[UVM の検証記録](notes/p5-uvm-bringup.ja.md)で設計に必要な機能を確認できます。
 
 <a id="what-should-i-record-when-a-result-needs-reproducing"></a>
 
@@ -124,7 +121,7 @@ M8 の報告が必要です。人による仕様照合は P7 以降に実施し�
 
 11月19日の[Icarus 13.0との比較](measurements/2026-11-19/slang-e81bcd25-probes.json)では、固定188プローブのうち187件を評価しました。対象外の1件は `wire real` 拡張を使う入力です。
 
-`c3a9d9eb` のCTestはdev・ASan・UBSanが各14,012件、releaseが14,013件です。P1固定母集団は1,466入力です。CTestの1件で複数のソースを実行する場合があり、sv-testsも専用の母集団を使います。それぞれの分母と測定日は[検証件数の記録](VALIDATION_COUNTS.ja.md)にあります。
+[`8ebbc67a0c9c`](VALIDATION.ja.md#p7-checks) の CTest は dev・ASan・UBSan が各 23,991 件、Release が 23,992 件です。P1固定母集団は1,466入力です。CTestの1件で複数のソースを実行する場合があり、sv-testsも専用の母集団を使います。それぞれの分母と測定日は[検証件数の記録](VALIDATION_COUNTS.ja.md)にあります。
 
 <a id="what-are-the-five-gaps-in-the-latest-finite-inventory"></a>
 
@@ -440,8 +437,7 @@ stderrも残してください。[終了の規則](REFERENCE_MANUAL.ja.md#終了
 
 日付付きの[ベンチマーク](BENCHMARKS.ja.md)を参照してください。設計規模、フロントエンド、実行、出力、
 ビルド構成、ツールの版によって経過時間は変わります。`--stats=json`とPerfCountは処理回数であり、実時間ではありません。
-Ibex/CoreMark の達成結果は [P3 完了時の実測](BENCHMARKS.ja.md#p3-performance-targets)にあります。
-以前の Ibex と CVA6 合成ビューの記録は [P3 開発版の実測](BENCHMARKS.ja.md#p3-coremark)で確認できます。
+[SPI の UVM 測定](BENCHMARKS.ja.md#p7-g6)、[Ibex と CVA6 の比較](BENCHMARKS.ja.md#p15-coremark-2026-12-13)、[固定 25 回路](BENCHMARKS.ja.md#p7-daily-2026-12-12)に実測値があります。
 
 ### いつ native C++ を試すとよいですか？
 
@@ -453,9 +449,7 @@ Ibex/CoreMark の達成結果は [P3 完了時の実測](BENCHMARKS.ja.md#p3-per
 
 ### 複数スレッドで実行しますか？
 
-一つのシミュレーションは一つのスレッドで動きます。独立したContextはそれぞれ状態を所有し、同時に動かせます。
-一つのデザインの内部並列化は後の作業です。Contextの同時実行テストが、一つのデザインの並列実行を示すわけではありません。
-[構成](ARCHITECTURE.ja.md)を参照してください。
+既定では 1 スレッドで実行します。`--tier=native --sim-threads=4` を指定すると、条件を満たす静的アイランドのうち独立な部分を最大 3 つのワーカーで評価できます。シミュレーションスレッドが結果を順番に反映します。VM、層間照合、依存関係のある処理は逐次実行です。上限を増やしても速くなるとは限りません。[並列実行](notes/p6-parallel-execution-plan.ja.md#実装)
 
 <a id="which-platforms-does-it-run-on"></a>
 

@@ -2,7 +2,7 @@
 
 [日本語](p8-preparation.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-11-29. Base `83deb3ad`. Status: proposed, not yet approved. This note adds items to P4–P7 so that [P8](p8-design-introspection-plan.md) does not have to undo their work. It does not change the approved P4 gates or any part of the [P3–P7 roadmap](p3-p7-roadmap-revision.md) that is already approved; each item becomes part of its phase only when a person approves it, through that phase's own proposal.
+Date: 2026-11-29. Base `83deb3ad`. Decisions are made by item. See [P7](#p7) for 7a and 7b. This note adds items to P4–P7 so that [P8](p8-design-introspection-plan.md) does not have to undo their work. It does not change the approved P4 gates or any part of the [P3–P7 roadmap](p3-p7-roadmap-revision.md) that is already approved; each item becomes part of its phase only when a person approves it, through that phase's own proposal.
 
 P0–P3 are complete and need nothing: P8 reuses P2's SIR name table, which already keeps the parent's and the child's names when ports collapse (SIR_SPEC 3.5), and the SHA-256 that `analysis` has for the native model's identity.
 
@@ -20,7 +20,7 @@ P0–P3 are complete and need nothing: P8 reuses P2's SIR name table, which alre
 | P6 | 6a. Decide whether `lib-create` exposes the introspection model | Its interface is designed once, without slang's types | M1, P9 |
 | P6 | 6b. Reserve the saved database in the compiled model's directory | One elaboration for simulation and introspection | M1b |
 | P7 | 7a. Keep the name-table check of 4a as a regression gate | Final tuning must not drop declared signals silently | M2, M8, P9 |
-| P7 | 7b. Measure the saved database on the UVM environments of P5 and P7 | The database's format must also hold for testbenches | M1b |
+| P8 M1b | 7b. Measure the saved database on the UVM environments of P5 and P7 | The database's format must also hold for testbenches | M1b |
 
 ## P4
 
@@ -86,13 +86,15 @@ CLI.md lists `build` and `run <model>` under P3, but they are not implemented ye
 
 ## P7
 
-Approved for P7 on 2026-12-15 by the [P7 exit proposal](p7-exit-proposal.md): 7a is its gate G9, a check that P7 writes, as none was found; 7b moves to P8 M1b, which makes the database.
+The [P7 exit criteria](p7-exit-proposal.md) approved 7a as G9 on 2026-12-15. The [implemented regression](../VALIDATION.md#p7-checks) covers the fixed 25 and Ibex. Item 7b moved to P8 M1b.
 
 ### 7a. The name-table check as a regression gate
 
 P7's final tuning of RTL and testbench performance keeps the check of 4a passing on every gate it measures. An optimization that removes storage records it in the name table, as in 4a; it does not drop a declared signal silently.
 
 ### 7b. The saved database on UVM environments
+
+This measurement is now part of P8 M1b.
 
 On the UVM environments that P5 and P7 measure, record the size of the saved database and the times to write and load it. Class objects are out of P8's scope, but these testbenches have large module and interface hierarchies, and M1b's format must hold for them too.
 

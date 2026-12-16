@@ -1528,7 +1528,7 @@ numeric reflection, variable writes and supported callbacks. Build plugins again
 the independent public `vpi_user.h`. See [execution and boundaries](notes/vpi-execution.md)
 for loading, commands and parse/compiletf behavior. [Whole-net writes](notes/vpi-net-write-execution.md)
 add immediate point-net deposits and force/release on registered scalar/packed nets.
-Selected/delayed net writes and passive deposits remain work. Full VPI and cocotb are not implied.
+Selected/delayed net writes and passive deposits remain work. The [cocotb 2.1.0 tests](notes/p5-uvm-bringup.md#foreign-integration) exercise a broader subset added in P5.
 
 ## Captured strength output
 
@@ -1597,6 +1597,4 @@ The condition's LSB enables the three-tick path for 1/X/Z and disables it for 0;
 the seven-tick fallback applies only when every condition for that declared
 source/destination pair is disabled. Conditions are read at changed functional
 arrival. A condition-only change does not retime pending output. A local static
-integral expression and constant selections are supported. Vector terminals,
-conditional edge-sensitive or passive paths, explicit pulse controls, SDF and
-timing checks remain unsupported.
+integral expression and constant selections are supported. P6 added vector terminals, conditional edge-sensitive paths, pulse control, SDF annotation and timing checks. Passive paths remain unsupported. [P6 limits](notes/p6-timing-plan.md)

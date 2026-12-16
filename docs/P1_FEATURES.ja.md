@@ -1447,7 +1447,7 @@ activeなオブジェクトメソッド内で合法に読み取れる、対応�
 [実行と境界](notes/vpi-execution.ja.md)にコマンド、loader、parse/compiletfの動作を記載しています。
 [net全体の書込み](notes/vpi-net-write-execution.ja.md)は、point netの即時depositと、登録済みの
 scalar/packed netのforce/releaseに対応します。netの部分・遅延書込みと受動接続のdepositは残作業です。
-全VPI・cocotb対応を意味しません。
+P5 で VPI の対応範囲が広がり、[cocotb 2.1.0 の試験](notes/p5-uvm-bringup.ja.md#foreign-integration)が動きます。
 
 ## 捕捉した強度の出力
 
@@ -1513,5 +1513,4 @@ endmodule
 条件のLSBが1/X/Zなら3 tickのパスを有効にし、0なら無効にします。宣言上の同じ入力・出力の
 組について、条件がすべて無効なら7 tickの既定パスを使います。条件は、変化した機能値が到着する
 時点で読みます。条件だけの変化では予約済みの出力期限を変えません。ローカルなstatic整数式と
-定数選択に対応します。vector端子・条件付きエッジ依存・受動接続のpath、明示的なpulse control、
-SDF、timing checkは未対応です。
+定数選択に対応します。P6 ではベクトル端子、条件付きエッジ依存パス、パルス制御、SDF の反映、タイミングチェックを追加しました。受動接続のパスは未対応です。[P6 の範囲](notes/p6-timing-plan.ja.md)

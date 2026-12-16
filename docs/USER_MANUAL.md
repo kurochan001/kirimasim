@@ -63,6 +63,8 @@ counter example (D1). Unpack it and run `bin/kirimasim`; the VM needs no
 compiler, and `--tier=native` needs a C++20 compiler named `c++` (or one given
 by `--cxx=`). `kirimasim lib-create` needs a source build.
 
+[Download the archive and SHA-256 sums](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.2) together. The 0.6.2 archives were rebuilt from the same tag on December 17 JST. Use Linux x86-64 with glibc 2.38 or later, or an arm64 Mac running macOS 14 or later. [Verified platforms](VALIDATION.md#p7-checks)
+
 If you already have a checkout, start with `cmake --preset release` in its
 root directory. `KIRIMASIM` is a shell variable used by this manual; kirimasim
 does not read it as a configuration setting. The absolute executable path lets
@@ -84,18 +86,21 @@ The remaining examples assume the repository root is your working directory.
 
 A GitHub Actions workflow can install a release's archive with the setup
 action that the same tag carries, and then run `kirimasim` from `PATH`.
-Replace `vX.Y.Z` with the tag of a release:
+This example runs the counter included in 0.6.2.
 
 ```yaml
-- uses: kurochan001/kirimasim/setup@vX.Y.Z
+- id: kirimasim
+  uses: kurochan001/kirimasim/setup@v0.6.2
   with:
-    version: X.Y.Z
-- run: kirimasim --top=tb counter.sv tb.sv
+    version: '0.6.2'
+- run: |
+    EXAMPLE="${{ steps.kirimasim.outputs.path }}/share/kirimasim/examples/user_manual"
+    kirimasim --top=tb -I "$EXAMPLE/include" "$EXAMPLE/counter.sv" "$EXAMPLE/tb.sv"
 ```
 
-`version` takes a release such as `0.7.0` or `v0.7.0`, or `latest`, the
+`version` takes a release such as `0.6.2` or `v0.6.2`, or `latest`, the
 default. The action runs on Linux x86-64 runners with glibc 2.38 or later,
-such as `ubuntu-24.04`, and on macOS arm64 runners. It checks the archive
+such as `ubuntu-24.04`, and on macOS 14 or later on arm64 runners. It checks the archive
 against the release's SHA-256 sums before unpacking it, and gives the version
 it installed and the directory of the archive as the outputs `version` and
 `path`. It installs no compiler: `--tier=native` needs `c++` on the runner,
@@ -208,6 +213,18 @@ This checks preprocessing, syntax, types and elaboration without simulating.
 Success does not establish that the design can be lowered or executed:
 some constructs accepted by slang are not implemented by kirimasim.
 
+### Inspect the hierarchy
+
+Use `inspect` to find instance paths before choosing a coverage scope. From the repository root, run
+
+```sh
+"$KIRIMASIM" inspect --top=tb -f docs/examples/user_manual/files.f \
+  --depth=all --format=json
+```
+
+The JSON lists `tb` and `tb.dut`. To inspect just the counter, use `--instance=tb.dut`. Inspection ends after elaboration, so a successful result does not guarantee that the design can run.
+
+
 ### Check lowering and inspect SIR
 
 [SIR](GLOSSARY.md#sir) is the typed instruction and storage representation between the
@@ -265,6 +282,21 @@ Open a path printed by `find` to read the C++. A positive `native_calls`
 value in `tiers.jsonl` confirms that the process actually ran generated code.
 Use `--report-islands` to see island membership, or `--tier-check` to compare
 eligible generated effects with the VM. [Native options](REFERENCE_MANUAL.md#p3-execution-options)
+
+<a id="code-coverage"></a>
+
+### Measure code coverage
+
+```sh
+"$KIRIMASIM" --top=tb -f docs/examples/user_manual/files.f \
+  --tier=native --sim-threads=2 --coverage=coverage.json \
+  --code-coverage=line,branch,toggle --coverage-scope=tb
+```
+
+The counter ends at `t=50 ns q=4`. The `code` section of `coverage.json` contains the measurements for `tb` and its descendants. Use `--coverage` alone for functional coverage. To replay an instrumented design, give `--dump-sir=1` and `--load-sir` the same code coverage kinds and scope roots. Supply the output file and thread count at run time.
+
+The two-thread limit allows one worker in addition to the simulation thread. A small design can run entirely on the simulation thread. [Execution options](REFERENCE_MANUAL.md#p3-execution-options)
+
 
 ### Use a C plugin through VPI
 

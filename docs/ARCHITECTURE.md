@@ -9,7 +9,7 @@ This is a short overview. The detailed specifications live in
 
 The maintainer judged P1 complete at `241e6aaf`. The tier 1 interpreter and shared kernel run the documented P1 subset. P3 completed tier 2 C++ generation and its two Ibex/CoreMark targets in 0.3.0. P4 completed calls between generated C++ and the VM across waits and fused island evaluation in 0.4.0. P5 added the testbench features in 0.5.0, and 0.6.0 completed P6: switch-level modeling, module paths, timing checks and SDF annotation. 0.6.1 added `lib-create`, which wraps a design's model as a DPI-C library for another SystemVerilog host (the `embed` library). 0.6.2 carries the P7 work so far. [P1 exit report](notes/p1-m8-report.md) · [P3 exit measurements](BENCHMARKS.md#p3-performance-targets) · [P4 exit record](notes/p4-exit.md) · [P5 exit record](notes/p5-exit.md) · [P6 acceptance record](notes/p6-acceptance-execution.md)
 
-The P4 plan extends the shared runtime to calls that suspend across VM and native frames, and to combinational evaluation that respects intermediate-signal observers. [P4 milestones and acceptance cases](notes/p3-p7-roadmap-revision.md#new-p4-scope-and-acceptance-tests)
+[P4](notes/p4-exit.md) added calls that suspend across VM and native frames and preserves observable intermediate signal changes. In 0.6.2, `--sim-threads=N` allows workers to evaluate independent parts of eligible native islands. The simulation thread applies the effects in order. [Worker selection](notes/p6-parallel-execution-plan.md#implementation)
 
 ## Pipeline
 
@@ -17,10 +17,7 @@ Source and saved SIR enter at different points and share the same execution path
 
 ![SystemVerilog lowering and saved SIR meet at verification. The VM and generated C++ use the shared kernel.](diagrams/execution-tiers.svg)
 
-slang is used as a library pinned to one commit. Fixes go upstream; while
-one waits there, it may be applied as a patch from the fork, under the
-[approved rules](notes/slang-fork-proposal.md). The [ledger](notes/slang-patches.md)
-lists every patch in the pinned build.
+kirimasim pins a commit of its slang fork. The [patch ledger](notes/slang-patches.md) lists each fix and records whether the maintainer has sent or held the upstream report under the [patch policy](../CLAUDE.md#patches-to-slang-approved-2026-12-02).
 
 ## Phase P2: SIR v1 before tier 2
 
@@ -36,7 +33,7 @@ modules. Tier 3 remains a possible later addition. [Native workflow](USER_MANUAL
 
 | Tier | What it is | Role |
 | --- | --- | --- |
-| 1: VM | Interprets SIR directly. Pilot register-based bytecode before P5 and use P5 profiles to decide on general rollout | Quick startup and the correctness reference for supported forms |
+| 1: VM | Interprets SIR directly | Quick startup and the correctness reference for supported forms |
 | 2: C++ generation | SIR compiled ahead of time to C++ and built as a shared library | Speed for eligible RTL |
 | 3: JIT | Compiling hot testbench functions at run time | Later; decided after tier 2 |
 
@@ -47,8 +44,9 @@ and pending violation and assertion reports; calls to tasks that can wait
 add call frames chained to it). The shared kernel owns scheduling, value
 operations, object storage and collection, waveforms, and the implemented VPI
 services. It keeps SystemVerilog event regions and effects consistent for VM and
-native processes. Cross-tier calls that suspend are P4 work, and broader
-assertion, coverage, constraint-solving and DPI-C support is planned for P5.
+native processes. P5 added constrained randomization, DPI-C, single-clock concurrent assertions and functional coverage. Version 0.6.2 also records [line, branch and toggle coverage](USER_MANUAL.md#code-coverage).
+
+`kirimasim inspect` follows a shorter path. The driver passes the elaborated design to `introspect`, which builds the static hierarchy without SIR lowering or simulation. [Inspection model](spec/INTROSPECTION_SPEC.md)
 
 Some ideas the design is built on:
 
@@ -287,12 +285,14 @@ Dependencies run only in the directions listed here.
 | `front` | Calls slang and lowers its result to SIR | slang, `sir` | Lowers the constructs of the P1 range; reports the others as unsupported |
 | `sir` | SIR definitions, verifier, text format | nothing | Definitions, type table, verifier, text form |
 | `analysis` | X-reachability, static islands, levelization, observability | `sir` | Selects static islands and computes dependency order and feedback components |
-| `vm` | Tier 1 (direct SIR interpreter, with a bounded bytecode pilot) | `sir`, `kernel` | Preserve SIR semantics and measure bytecode separately |
+| `vm` | Tier 1 | `sir`, `kernel`, solver interface | Interprets SIR and submits constraints to the solver interface |
 | `codegen` | Tier 2 (C++ generation and build) | `sir`, `analysis` | Emits C++20 for eligible RTL bodies |
 | `kernel` | The execution kernel | libfstapi (private native FST backend); optional dependencies only through `solver_adapter` and `fiber_backend`, seen as C++ interfaces | Scheduler with every region, slot storage, four-state word operations, net resolution, UDP tables, file I/O, formatting and scanning, strings, VCD/FST output, typed container heap API, event counters, context |
-| `solver_adapter` | Pluggable constraint solver | `sir`, the chosen external solver | Planned for P5 |
-| `fiber_backend` | Fibers for DPI-C tasks that consume time | the chosen fiber library only | Planned for P5 |
+| `solver_adapter` | Constraint solving | `sir` and the selected solver | The interface is always available. The default implementation uses Z3. |
+| `fiber_backend` | Suspend and resume DPI-C tasks | Fiber implementation only | The kernel builds the stack switch on supported targets. |
 | `valsem` | Reference implementations of value semantics | nothing | Value instructions, edges, net resolution with strengths, UDP tables, integral-container cell model |
+| `embed` | DPI-C library generation | `sir`, `kernel`, `vm` | `lib-create` writes libraries, a header and a SystemVerilog wrapper |
+| `introspect` | Static design inspection | slang | Builds the model printed by `inspect` |
 | `driver` | The `kirimasim` command line | everything | Compile and run, `parse`, `--version`, the input options, `--dump-sir`, `--stats=json`, the run limits, stopping on SIGINT |
 
 The same directions as a picture (an arrow means "depends on"; where it
@@ -311,6 +311,13 @@ flowchart TD
     slang["slang<br/>(external, pinned)"]
     solver["solver_adapter (P5)"]
     fiber["fiber_backend (P5)"]
+    driver --> embed
+    driver --> introspect
+    embed --> sir
+    embed --> kernel
+    embed --> vm
+    introspect --> slang
+    vm -.-> solver
     driver --> front
     driver --> vm
     driver --> codegen
@@ -332,8 +339,7 @@ Rules that follow from this layout:
 - `kernel` is linked together with users' designs, so it never depends on
   slang or LLVM. Its public headers are C++20 because generated code reads
   them.
-- `solver_adapter` and `fiber_backend` are not built yet (they come in P5);
-  they appear here so that the dependency rules are complete.
+- `-DKIRIMASIM_WITH_Z3=OFF` omits the Z3 implementation. The [DPI stack switch](../src/kernel/dpi_fiber.S) runs on the simulation thread. The [kernel build](../src/kernel/CMakeLists.txt) selects supported targets.
 
 ## Checking correctness and performance
 

@@ -3,6 +3,7 @@
 [English](REFERENCE_MANUAL.md) · 日英で食い違う場合は英語版を正本とします。
 
 0.6.2 のコマンドラインと実行時の動作を説明します。検証済みの言語機能は[P1の対応一覧](P1_SUPPORT.ja.md)を参照してください。
+その後の `main` の修正は[変更履歴の未リリース欄](../CHANGELOG.ja.md)にあります。
 導入手順と最初の実行は[ユーザーマニュアル](USER_MANUAL.ja.md)を参照してください。
 
 以下のオプション表は、この版が受理するインターフェースを示します。詳細仕様書には
@@ -27,6 +28,8 @@
 ```text
 kirimasim [options] <file>... [+plusarg]...
 kirimasim parse [options] <file>...
+kirimasim inspect [入力オプション] <file>... [--instance=<path>] [--depth=<n>|all] [--format=text|json]
+kirimasim --load-sir=<file> [実行オプション] [+plusarg]...
 kirimasim lib-create [options] --out-dir=<dir> <file>...
 kirimasim --help | -h
 kirimasim --version
@@ -34,10 +37,12 @@ kirimasim --version
 
 | 形式 | 動作 |
 | --- | --- |
-| サブコマンドなし | ソースの読み込みとエラボレーション、SIRへの変換と検証の後、デザインを解釈実行 |
+| サブコマンドなし | 設計をコンパイルして検証し、選んだ層で実行します。既定は 4 値の VM です。 |
 | `parse` | 前処理・構文解析・型検査・エラボレーション。SIRへの変換とシミュレーションは行わない |
+| `inspect` | ソースをエラボレートし、SIR への変換やシミュレーションを行わずに階層を表示します。`--instance` 省略時はすべてのトップが起点です。`--instance=<path>` は複数指定できます。`--depth=0`（既定）は起点のみ、`--depth=all` は子孫もすべて表示します。既定はテキストで、`--format=json` は標準出力に [`kirimasim.introspect/1`](spec/INTROSPECTION_SPEC.ja.md) を書きます。実行オプションや存在しないパスを渡すと終了コードは 2 です。 |
+| `--load-sir=<file>` | ソースの代わりに[形式 1 の設計](#saved-sir)を読み込み、検証します。 |
 | サブコマンドなしで`--dump-sir` | SIRを生成・検証し、テキストを出力してシミュレーション前に終了 |
-| `lib-create` | 1 つのトップモジュールをコンパイルし、その DPI-C のライブラリを `--out-dir` に書く。SystemVerilog のホストがトップの代わりにコンパイルするラッパーのモジュール `<name>.sv`、`<name>.h`、共有ライブラリ `lib<name>.so`（Linux）または `lib<name>.dylib`（macOS）、`lib<name>.a`。入力オプション、`--state`、`--tier=vm\|native`、`--seed`、波形のオプション、`--lib-name` を受け付け、そのほかの実行のオプションは受け付けない。ライブラリに入れられない構文は、その位置のエラーで、終了コード 2（[CLI.md 1](spec/CLI.ja.md)、[LIB_EXPORT_SPEC](spec/LIB_EXPORT_SPEC.ja.md)） |
+| `lib-create` | ソースからのビルドで、1 つのトップモジュールをコンパイルし、その DPI-C のライブラリを `--out-dir` に書く。SystemVerilog のホストがトップの代わりにコンパイルするラッパーのモジュール `<name>.sv`、`<name>.h`、共有ライブラリ `lib<name>.so`（Linux）または `lib<name>.dylib`（macOS）、`lib<name>.a`。入力オプション、`--state`、`--tier=vm\|native`、`--seed`、波形のオプション、`--lib-name` を受け付け、そのほかの実行のオプションは受け付けない。ライブラリに入れられない構文は、その位置のエラーで、終了コード 2（[CLI.md 1](spec/CLI.ja.md)、[LIB_EXPORT_SPEC](spec/LIB_EXPORT_SPEC.ja.md)） |
 | `--help`、`-h` | 起動形式と受理するオプションを標準出力へ表示。入力ファイルは不要 |
 | `--version` | バージョン、ソースのコミット、コンパイラの識別情報を標準出力へ表示。入力ファイルは不要 |
 
@@ -190,8 +195,10 @@ X以外を選ぶと版の行の直後に[規定の注記](spec/CLI.ja.md#4-kirim
 | `--tier-check` | 生成コードの書き込み、予約したノンブロッキング代入、ループ変数の集約処理を、同じ状態モードの VM と照合します。 |
 | `--state=4`・`--state=2` | 既定の 4 状態は X/Z を保持します。2 を指定すると 2 状態近似になります。 |
 | `--disable-pass=islands`・`--enable-pass=islands` | アイランド実行を無効化・有効化します。複数回指定すると最後の指定が有効です。 |
+| `--sim-threads=<n>` | シミュレーションを進めるスレッド自身を含む実行スレッド数の上限です。既定は 1、範囲は 1〜4294967295 です。native のアイランド内で独立性を確認できた処理を並列実行できます。VM と層間照合は逐次実行です。ソースか保存 SIR の実行時に 1 回指定します。[スレッドの規則](spec/CLI.ja.md) |
 | `--report-islands=<file>`・`--report-state-opt` | 前者は各プロセスの所属・除外理由をファイルに、後者は記憶域の判定と島の評価回数を標準エラーに出します。 |
 | `--report-tier=<file>` | シミュレーション終了後、各 SIR プロセスの生成 C++ 呼び出し回数、VM への進入回数と実行命令数、生成できなかった理由を JSON Lines に出力します。通常実行での生成呼び出しは `native_calls`、`--tier-check` 中の生成呼び出しは `check_native_calls` です。 |
+| `--report-fusion=<file>` | 1 回の実行後に、融合領域の実行と通常経路への切り替えを版付きの JSON に記録します。構文解析、SIR の出力、競合探索とは併用できません。 |
 | `--cxx=<実行ファイル>`・`--cache-dir=<ディレクトリ>` | ネイティブコンパイラと生成モジュールのキャッシュを選びます。 |
 | `--public=<パターン>`・`--preserve=none`・`ports`・`all` | 一致する名前を公開するか、保持する信号を選びます。`--preserve=ports` はソースのコンパイル時に指定し、保存済み SIR にその印を残します。 |
 | `--race-check=<n>`・`--race-seed=<n>`・`--race-nba` | イベントの順序を変えて競合を探索します。シードを指定でき、NBA の順序も探索対象に加えられます。 |
@@ -237,10 +244,12 @@ X以外を選ぶと版の行の直後に[規定の注記](spec/CLI.ja.md#4-kirim
 | `--show-cancelled=on\|off` | 宣言による | すべてのモジュールパスの出力が、`showcancelled` と `noshowcancelled` の宣言に代わり、負のパルスを x として示すか、取り消す。[CLI 2.2 節](spec/CLI.ja.md) |
 | `--timing-violations=warn\|fail` | `warn` | タイミング違反ごとに警告を出す。`fail` ではエラーとして出し、成功するはずの実行を終了コード 1 で終える。[CLI 2.2 節](spec/CLI.ja.md) |
 | `-sv_root directory`・`-sv_lib stem`・`-sv_liblist file` | 作業ディレクトリ、ライブラリ指定なし | シミュレーション用の DPI-C 共有ライブラリを読む。ライブラリ名の拡張子は省略する。リスト内の項目を直接指定した項目より先に読む。[CLI 2.2 節](spec/CLI.ja.md#dpi-c-の共有ライブラリ) |
-| `--vpi=<file>` | 無効 | 共有ライブラリを明示パスで指定順に読む。繰返し可能。[最初の範囲](notes/vpi-execution.ja.md) |
+| `--vpi=<file>` | 無効 | 指定順にプラグインを読み込みます。[VPI 呼び出しとオブジェクトへのアクセス](spec/VPI_SPEC.ja.md)と[プラグインの準備](USER_MANUAL.ja.md#vpi-plugin)を参照してください。 |
 | `--dump-sir` | 無効 | シミュレーションの代わりに検証済みSIRを標準出力へ表示 |
 | `--result=<file>` | 無効 | 終了時に実行結果の JSON を書き出す（`kirimasim.result/1`）。旧 SIR で由来不明の `$error` を実行すると `reports.assertion_failures` は `null` |
 | `--coverage=<file>` | 無効 | ビンごとのヒット数とインスタンスごとの達成率を JSON に書く。出力先は実行結果の `files.coverage` に記録する |
+| `--code-coverage=<kinds>` | 無効 | `line`、`branch`、`toggle` から重複なく選び、カンマ区切りで 1 回指定します。実行時は `--coverage=<file>` が必要です。ソースからの `--dump-sir=1` では件数を出力せず計測の指定を保存します。再実行時も同じ種類と範囲の起点を指定します。 |
+| `--coverage-scope=<instance>` | 全トップ | 指定したインスタンスと子孫を含めます。複数指定するとその和を取ります。コードカバレッジの指定が必要で、機能カバレッジの範囲は変わりません。[使用例](USER_MANUAL.ja.md#code-coverage) |
 | `--randomize-fail=warn\|error` | `warn` | 解のない呼び出しで警告を出す。`error` はシミュレーションを終了コード 2 で終える |
 | `--assert-incomplete=ignore\|warn\|fail` | `ignore` | 終了時に未完了の並行プロパティの件数を表示する。`warn` で警告、`fail` でエラーを表示し、ほかに失敗がなければ終了コードを1にする |
 | `--fail-on-error` | 無効 | `$error` を1件以上報告したとき、終了コード 0 を 1 にする |

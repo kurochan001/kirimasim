@@ -4,6 +4,8 @@
 
 Date: 2026-11-30. Base `4f29ce63`. The plan (item 1) was approved on 2026-12-13. Milestone specifications require separate approval. The maintainer chose P12's place in the order on 2026-11-30 ("Order and dependencies"). Written at the maintainer's request of 2026-11-30, which asks for code coverage in a phase from P4 on, and for functional coverage. Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note; the amendments it needs are listed in "Approvals this plan needs" and are made only after a person approves them. On 2026-12-14 the maintainer decided that line, branch and toggle coverage are released after P7.
 
+**Release update (2026-12-16).** [0.6.2](../../CHANGELOG.md) shipped all three kinds earlier than the December 14 schedule. The [P7 measurements](../BENCHMARKS.md#p7-g6) cover M1–M3. M4 and M5 still follow P7.
+
 ## Purpose
 
 Code coverage shows which parts of a design a set of simulations ran: its statements, the branches of its decisions, the terms of its conditions, the bits that changed, and the states and transitions of its state machines. It is measured on the RTL as it is written. Functional coverage shows something else, which conditions of the specification the tests reached, and a verification uses both.

@@ -4,7 +4,7 @@
 
 Date: 2026-12-08. Base `9c2a624a`. Status: **approved on 2026-12-12**, all four items as recommended. Item D3 of the [handoff of 2026-12-07](claude-code-handoff-2026-12-07.md): an action that installs a release of [D1](d1-release-binaries-proposal.md) on a runner, so that CI elsewhere can test a release without building it.
 
-## What exists
+## At proposal time (2026-12-08)
 
 - `.github/workflows/release.yml` (D1) builds `kirimasim-<version>-linux-x86_64.tar.gz` on `ubuntu-24.04` and `kirimasim-<version>-macos-arm64.tar.gz` on `macos-26`, attaches them to the release with `kirimasim-<version>-SHA256SUMS`, and runs the counter example from the published archives. An archive holds `bin/kirimasim`, `include/svdpi.h`, `share/kirimasim/examples/user_manual`, `LICENSE` and `THIRD_PARTY_NOTICES.md`.
 - The Linux executable asks for glibc 2.38; the macOS one declares macOS 14 on Apple silicon (D1, proposal 3).
@@ -31,7 +31,7 @@ Inputs:
 
 | Input | Default | Meaning |
 | --- | --- | --- |
-| `version` | `latest` | A release such as `0.7.0` or `v0.7.0`, or `latest` for the newest release |
+| `version` | `latest` | A release such as `0.6.2` or `v0.6.2`, or `latest` for the newest release |
 | `token` | `${{ github.token }}` | Used only to read the release through GitHub's API |
 
 Outputs: `version` (the version installed, without `v`) and `path` (the directory of the unpacked archive).
@@ -50,14 +50,14 @@ The action installs no compiler. `--tier=native` needs a C++20 compiler on the r
 
 A job `setup-action` in `release.yml`, after `attach`, on `ubuntu-24.04` and `macos-26`: it uses the action from the tag being released (`uses: ./setup`) with that version, and runs the counter example on both tiers, as `accept` does from the downloaded archives. It runs when the release is published and when the workflow is dispatched with `upload`; with `upload` off there are no assets to download, so it is skipped. Its permissions stay `contents: read`.
 
-The first run is therefore the next release. Until then, the action is tested only by hand on a fork or not at all; this note does not promise more.
+The first live run required a release with binary archives. See the implementation record below.
 
 ## Proposal 4: documents and the other repositories
 
 - The user manual gains a section "Using a release in CI" with a three-line example, and the README's "Building" points to it. The changelog gains a line.
 - The repositories that might use it (kirimasim-tests, kirimasim-ams, lsi-verification-handbook) decide for themselves. This note prepares one short text for each, saying what the action does and how to use it, and posts nothing: anything posted to another project waits for the maintainer.
 
-## Not confirmed
+## Open questions at proposal time
 
 - That `gh release download` and `gh release view` work in a composite action with only `GH_TOKEN` set from the input. No run here has shown it.
 - The glibc of the runner images: `ubuntu-24.04` is expected to carry glibc 2.39 and `ubuntu-22.04` glibc 2.35, so the archive would run on the first and not on the second. Not checked by a run.
@@ -72,7 +72,9 @@ The first run is therefore the next release. Until then, the action is tested on
 
 ## Implementation
 
-Implemented on 2026-12-12 as proposed: `setup/action.yml`, the job `setup-action` of `release.yml`, the section "Use a release in CI" of the user manual, a sentence in the README's "Building" and a changelog line, in both languages. Beyond the proposal, the action refuses a `version` that is neither `latest` nor a release version before it calls `gh`, and every failure ends with an error annotation that says what is missing: the platform, the release or its assets, a matching sum, a starting executable or the expected version. Checked by running the action's script on macOS with a stand-in `gh` and a stand-in archive: the three spellings of a version install it, and an unsupported runner, a malformed version, a missing release, a wrong sum, a sum file without the archive, an executable that does not start and one that reports another version each fail. `actionlint` accepts `release.yml` with the local action. Not confirmed until the next release: the run on GitHub's runners with a real release, and the Linux branch of the script.
+Implemented on 2026-12-12 as proposed: `setup/action.yml`, the job `setup-action` of `release.yml`, the section "Use a release in CI" of the user manual, a sentence in the README's "Building" and a changelog line, in both languages. Beyond the proposal, the action refuses a `version` that is neither `latest` nor a release version before it calls `gh`, and every failure ends with an error annotation that says what is missing: the platform, the release or its assets, a matching sum, a starting executable or the expected version. Checked by running the action's script on macOS with a stand-in `gh` and a stand-in archive: the three spellings of a version install it, and an unsupported runner, a malformed version, a missing release, a wrong sum, a sum file without the archive, an executable that does not start and one that reports another version each fail. `actionlint` accepts `release.yml` with the local action.
+
+On December 17 JST, both [setup jobs](https://github.com/kurochan001/kirimasim/actions/runs/49833020767) installed the published 0.6.2 archives and ran the counter on the VM and native tier on `ubuntu-24.04` and `macos-26`. The workflow specified the tag explicitly. This run did not test `latest`.
 
 ## Approvals this note needs
 

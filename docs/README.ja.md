@@ -4,6 +4,9 @@
 
 P1は11月15日に `241e6aaf` で完了と判定しました。0.6.2 は通常、第1層の4状態 VM で実行します。`--tier=native` で対応する RTL を生成した C++ で実行できます。P2 は SIR v1 と実行カーネルとの境界を確定し、P3 は 0.3.0 で Ibex/CoreMark の両目標を達成しました。0.4.0 で完了した P4 では、生成した C++ と VM が待機をまたいで動き、条件を満たす静的アイランドを融合して評価します。0.5.0 で完了した P5 では、UVM、DPI-C、制約付きランダム化、並行アサーション、機能カバレッジ、cocotb が使う VPI が加わりました。0.6.0 で完了した P6 では、`trireg` ネット、パルスの制御を含むモジュールパス、負の制限を含むタイミングチェック、パスとチェックの VPI、`$sdf_annotate` が加わりました。0.6.1 では、P6 の埋め込みの計画から、設計を SystemVerilog のホスト向けの DPI-C のライブラリにする `kirimasim lib-create` が加わりました。[埋め込みの計画](notes/p6-embedding-plan.ja.md)・[P6 受け入れの記録](notes/p6-acceptance-execution.ja.md)・[P5 終了の記録](notes/p5-exit.ja.md)・[P4 完了時の記録](notes/p4-exit.ja.md)・[P3 完了時の実測](BENCHMARKS.ja.md#p3-performance-targets)・[公開時の検証](VALIDATION.ja.md)・[P2 完了時の検証](notes/p2-runtime-review.ja.md)・[P1完了報告](notes/p1-m8-report.ja.md)・[変更履歴](../CHANGELOG.ja.md)
 
+0.6.2 の[導入手順](USER_MANUAL.ja.md#ビルドとバージョンの確認)、[設計照会](USER_MANUAL.ja.md#階層を調べる)、[並列実行](FAQ.ja.md#does-it-use-more-than-one-thread)、[コードカバレッジ](USER_MANUAL.ja.md#code-coverage)を確認できます。[P7 の検証](VALIDATION.ja.md#p7-checks)と [main の未リリースの変更](../CHANGELOG.ja.md)は別に記録しています。
+
+
 固定188プローブでは11月19日のslang更新で密なUDPの例が通り、devビルドで187件を評価しました。必須範囲の不足は0件、対象外は `real_net` のみです。[プローブの比較](measurements/2026-11-19/slang-e81bcd25-probes.json)
 
 目的に合わせて読む資料を選んでください。計画に載るインターフェースが実装済みとは限りません。
@@ -19,7 +22,7 @@ P1は11月15日に `241e6aaf` で完了と判定しました。0.6.2 は通常�
 | 使えるコマンドラインオプションは？ | [リファレンスマニュアル](REFERENCE_MANUAL.ja.md) | 受理する書式、既定値、未実装の指定 |
 | 合意済みの動作は？ | [詳細仕様](spec/) | 承認状態と有効な改定 |
 | ある実行で確かめた内容は？ | [検証ガイド](VALIDATION.ja.md)、[件数の記録](VALIDATION_COUNTS.ja.md) | 版、測定日、母集団、参照版 |
-| プロジェクトの規模は？ | [プロジェクトの規模](PROJECT_SIZE.ja.md) | 数えたコミットと日付 |
+| プロジェクトの規模は？ | [プロジェクトの規模](PROJECT_SIZE.ja.md) | `8ebbc67a0c9c` での集計と再現方法 |
 | 提案は実装済み？ | [ノート](notes/)と、そこからリンクする対応機能一覧 | 提案中・承認済み・実装済みの区別 |
 | 関連リポジトリのどの版を組み合わせればよい？ | [一緒に動かした版](COMPATIBILITY.ja.md) | 各リポジトリが最後に動かしたコミットまたはタグ |
 
@@ -75,14 +78,18 @@ P1は11月15日に `241e6aaf` で完了と判定しました。0.6.2 は通常�
 
 ## kirimasimを開発・保守する
 
-[P3〜P7 ロードマップ](notes/p3-p7-roadmap-revision.ja.md)に、現行のフェーズ、速度目標、VM・生成 C++ 混在実行の受入テストを記載しています。
+[P3〜P7 ロードマップ](notes/p3-p7-roadmap-revision.ja.md)は各段階と VM・native 混在時の試験を記録しています。現在の検証項目は [P7 の完了条件](notes/p7-exit-proposal.ja.md)で定めています。
 [P5 計画](notes/p5-plan.ja.md)（P5 を開始した 2026-12-02 に書き、同じ日に承認）は、UVM の棚卸し（P5.0）から残りの VPI まで、マイルストーンごとの作業項目を、書くべき仕様、保守者の判断事項、P6 完了後も残る 145 件の照合とともに示します。
 
-[P8 計画](notes/p8-design-introspection-plan.ja.md)（提案、未承認）に、デザイン照会のフェーズ（`inspect` コマンド、保存するデザインデータベース、VPI 静的オブジェクト、Python ライブラリ）を記載しています。それより前のフェーズで行うべきことは [P8 に向けた P4〜P7 の準備](notes/p8-preparation.ja.md)で提案しています。[P9 計画](notes/p9-simulation-control-plan.ja.md)（提案、未承認）に、制御プロトコルを通した Python からのシミュレーションの制御を記載しています。[P10 計画](notes/p10-regression-outputs-plan.ja.md)（M1 は 2026-11-29 に承認。M2 と M3 は提案、未承認）に、回帰テストのツール [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) が読む安定した出力を記載しています。[P11 計画](notes/p11-checkpoint-triage-plan.ja.md)（提案、未承認）に、回帰テストのトリアージのためのチェックポイント、分岐、状態のダイジェストを記載しています。[P12 計画](notes/p12-code-coverage-plan.ja.md)（2026-11-30 に提案、未承認。順序の位置は同じ日に決定）に、デザインのコードカバレッジと、機能カバレッジをどのフェーズで扱うか（P5.5 と P10 M2）を記載しています。[P13 計画](notes/p13-waveform-viewer-plan.ja.md)（2026-11-30 に承認。順序の位置も決定）に、kirimasim と kirimasim-regress が波形ビューア Surfer とどう連携するか（Surfer が使う読み込みライブラリで確かめる波形ファイル、その制御プロトコルの Python クライアント、P9 で一時停止した実行に追従するビューア、CXXRTL デバッグサーバープロトコルによるライブ表示）を記載しています。[P14 計画](notes/p14-integrated-debug-plan.ja.md)（2026-12-01 に提案、未承認）は、これらを VS Code での統合デバッグ表示にまとめます（SIR から作り elkjs で配置する回路図、ドライバとロードのトレース、回路図とソースへの値の注釈、Surfer とのクロスプロービング）。
+- [P8](notes/p8-design-introspection-plan.ja.md) は承認済みで、M1 の `kirimasim inspect` を 0.6.2 に収録しました。設計データベースの保存は M1b の予定です。[P8 への準備](notes/p8-preparation.ja.md)に G9 の名前表の検査を含みます。
+- [P10](notes/p10-regression-outputs-plan.ja.md) は [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) が読む結果ファイル（M1）とカバレッジ出力（M2a、M2b）を実装済みです。M3 は提案中です。
+- [P12 計画](notes/p12-code-coverage-plan.ja.md)は 2026-12-13 に承認され、0.6.2 に行・分岐・トグルのカバレッジを収録しました。式と FSM のカバレッジは P7 の後に実装します。
+- [Surfer 連携（P13）](notes/p13-waveform-viewer-plan.ja.md)と[アサーションと言語機能（P16）](notes/p16-assertions-language-plan.ja.md)の計画は承認済みです。
+- [Python からのシミュレーション制御（P9）](notes/p9-simulation-control-plan.ja.md)、[チェックポイント（P11）](notes/p11-checkpoint-triage-plan.ja.md)、[VS Code でのデバッグ（P14）](notes/p14-integrated-debug-plan.ja.md)は提案中です。
 
 制約内の `$countones` に対応し、[SPI 転送試験](notes/p7-uvm-workloads.ja.md#再実行2026-12-11)で MOSI と MISO の照合が各 5 件成功しました。SPI の試験をもとに、[参照の走査を高速化](https://github.com/kurochan001/kirimasim/commit/c6069a4357c905048d8514a5a2cb1bc921a36f9b)し、[大規模な設計のカバレッジ出力を修正](https://github.com/kurochan001/kirimasim/commit/0e6d4da2f79310546eb9ac5f0339f830dbd56787)しました。[P7 の基準測定](notes/p7-uvm-baseline.ja.md)に W1〜W5 の背景を、[ベンチマーク結果](BENCHMARKS.ja.md#p7-spi-avip)に SIR の保存と再利用を含む 5 項目の測定内容をまとめています。
 
-[P15 計画](notes/p15-fewer-events-plan.ja.md)は 2026-12-12 に承認されました。参照アルゴリズムと同じ結果を保ちつつ、クロック端ごとにカーネルに入る回数を減らし、生成コードを小さくする計画です。[M0 の記録](notes/p15-m0-measurements.ja.md)に領域の調査結果と、生成コードの命令のうち分類できた部分の内訳があります。[並列実行の計画](notes/p6-parallel-execution-plan.ja.md)は 2026-12-06 に P7 に移り、2026-12-07 に承認されました。並列化の効果は P15 M2 の後に調べます。
+[P15 計画](notes/p15-fewer-events-plan.ja.md)は同期 RTL を対象とします。[M0 の測定記録](notes/p15-m0-measurements.ja.md)と[実装状況](notes/p15-fewer-events-plan.ja.md)を参照してください。P7 の[並列実行は M4 まで](notes/p6-parallel-execution-plan.ja.md#実装)実装済みです。M5 では 2 値の CVA6 でスレッド数と性能の関係を測ります。
 
 [P6 のスイッチレベルのモデル化、モジュールパス、タイミングチェックの計画](notes/p6-timing-plan.ja.md)（2026-12-05 に作成し、同日承認）は、P6 のうち待たずに始められる部分で、セルライブラリのパス、パルス制御、タイミングチェックを持つゲートレベルのネットリストと、電荷保持を扱います。[P6 の埋め込みの計画](notes/p6-embedding-plan.ja.md)（2026-12-06 に作成し、同日承認）は `lib-create` を扱います。設計の一部を、ほかのシミュレータが DPI-C で呼ぶライブラリにコンパイルし、4 値のポートを持つラッパーを生成します。[P4 以降の進め方のレビュー](notes/p4-onward-review-2026-11-29.ja.md)（2026-11-29 承認）は、P4〜P11 をまとめて見て、残っている速度差がどこにあるか、作業と承認の順序、計画の間の抜けを記載しています。そこから 3 つの提案書が出ています（いずれも 2026-11-29 承認）。P4 の[領域の 4 つの調査](notes/p4-region-censuses-proposal.ja.md)、P5.0 の[最小の UVM の前の棚卸し](notes/p5-uvm-inventory-proposal.ja.md)、P10 M1 の[結果ファイル](notes/p10-m1-proposal.ja.md)です。
 
@@ -103,7 +110,7 @@ P1は11月15日に `241e6aaf` で完了と判定しました。0.6.2 は通常�
 - **検証：** [テストスイート](spec/TEST_SUITE.ja.md)、[性能](spec/PERFORMANCE.ja.md)、
   [PerfCountの保守手順](../tests/perf_counts/README.ja.md)、
   [期待値の監査](review/oracle_audit.ja.md)。
-- **部分対応・予定のインターフェース：** [コード生成](spec/CODEGEN_SPEC.ja.md)、
+- **実行とインターフェース：** [設計照会](spec/INTROSPECTION_SPEC.ja.md)、[コード生成](spec/CODEGEN_SPEC.ja.md)、
   [乱数化](spec/RANDOMIZE_SPEC.ja.md)、
   [アサーションとカバレッジ](spec/ASSERTION_COVERAGE_SPEC.ja.md)、
   [ライブラリ出力](spec/LIB_EXPORT_SPEC.ja.md)、[VPI](spec/VPI_SPEC.ja.md)。
@@ -145,6 +152,11 @@ README は現在の実装・制限・ビルドと実行の入口を中心にし�
 [日時付きの記録](VALIDATION_COUNTS.ja.md)を同期し、古い測定を現在のものと表示しないでください。
 
 ## 最近の実行記録
+
+- [main の P7 検証と 0.6.2 配布確認](VALIDATION.ja.md#p7-checks)
+- [SPI の UVM 実行時間とカバレッジの計測コスト](BENCHMARKS.ja.md#p7-g6)
+
+### 以前の機能別の確認
 
 - [単純な状態依存specify](notes/specify-state-execution.ja.md)：スカラーの`if`・`ifnone`。独自322入力を検査し、参照差は別に保ちます。
 - [net全体へのVPI書込み](notes/vpi-net-write-execution.ja.md)：point netの即時depositと登録netのforce/release。部分・遅延書込みと受動depositは残作業です。

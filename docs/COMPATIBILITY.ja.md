@@ -2,7 +2,7 @@
 
 [English](COMPATIBILITY.md) · 英語版が正本で、これはその日本語版です。食い違ったときは英語版に従います。
 
-2026-12-07 にコミット `511d3692` の時点で書きました。kirimasim シリーズの各リポジトリはそれぞれの `main` で進み、いまリリースを出しているのは kirimasim だけです。このページは、結果を再現できるように、各リポジトリが最後に一緒に動かした版を並べます。ここに無い組み合わせは一緒に動かしていません。未確認として扱ってください。
+2026-12-17 に `main` の `8ebbc67a0c9c` に合わせて更新しました。各プロジェクトが使う版は個別に選ばれます。ブランチ名はワークフローの参照先、タグやコミットは記録した入力の版を表します。記載のない組み合わせは未確認です。
 
 ## kirimasim が固定している版
 
@@ -12,19 +12,20 @@
 | kirimasim-tests（P1 ゲートの母集団） | `41085fe3432b` | `tests/gates/p1_population.txt`。`nightly.yml` が読む |
 | sv-tests | `15490e95fd97` | `nightly.yml`（sv-tests ゲートとファズの種） |
 
-## 各リポジトリが最後に動かした版
+## 記録した組み合わせと版の選び方
 
 | リポジトリ | kirimasim | ほかの版 | 版の決め方 | 確かめる場所 |
 | --- | --- | --- | --- | --- |
 | [kirimasim-tests](https://github.com/kurochan001/kirimasim-tests) | 毎晩ビルドする最新の `main` | README に名前のあるほかのシミュレータ | Nightly は `main` に追従 | `.github/workflows/nightly.yml` |
-| [kirimasim-uvm-tests](https://github.com/kurochan001/kirimasim-uvm-tests) | ソースからの最新の全件実行は、2026-12-06 の開発版 `5fc42115`（0.5.0 の後、0.6.0 の前）。その前の実行は `f4013f2c`「Release kirimasim 0.5.0」で、タグ `v0.5.0`（`ec31382c`）の祖先 | スイートの版 `e80f62d1`。固定した UVM ライブラリ（`third_party/uvm.lock`） | 実行ごとに記録 | README の結果の表 |
+| [kirimasim-uvm-tests](https://github.com/kurochan001/kirimasim-uvm-tests) | Nightly で `main` をビルド | 12 月 13 日から UVM 2020.3.2。[P5](notes/p5-exit.ja.md) と [SPI 測定](BENCHMARKS.ja.md#p7-g6)は 2020.3.1 | 試験群が独自に UVM を固定 | [Nightly の結果](https://github.com/kurochan001/kirimasim-uvm-tests#nightly-results) |
 | [kirimasim-ams](https://github.com/kurochan001/kirimasim-ams) | CI は `v0.5.0`（`ec31382c`）、Nightly は最新の `main` | kirimaspice は CI で `60c52d5b`、Nightly で `main`。Icarus Verilog 13.0 | `ci.yml` で固定、Nightly は `main` に追従 | `.github/workflows/ci.yml` と `nightly.yml` |
 | [lsi-verification-handbook](https://github.com/kurochan001/lsi-verification-handbook) | 最新の `main`、またはワークフローに渡したコミット | なし | ワークフローの入力。空なら最新の `main` | `.github/workflows/kirimasim.yml` |
 | [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) | kirimasim アダプタ（その M1）を通して最新の `main` | なし | `main` に追従 | README のシミュレータの表 |
 | [kirimasim-fmi](https://github.com/kurochan001/kirimasim-fmi) | なし。kirimasim は動かさない | なし | なし | README |
-| [kirimasim-bench](https://github.com/kurochan001/kirimasim-bench) | まだなし。2026-12-07 に作成し、結果はまだない | 比べるほかのシミュレータ。ロックファイルで固定 | 計測ごとに動かした版またはコミットを記録 | できたら、その `results/` フォルダ |
+| [kirimasim-bench](https://github.com/kurochan001/kirimasim-bench) | Ubuntu CI で kirimasim を使って Ibex を実行 | Icarus、Verilator、GCC 13.2.0 | 測定ツールが各ビルドを記録。12 月 12 日の W2 修正で期待出力を変更 | [W2](https://github.com/kurochan001/kirimasim-bench/tree/main/workloads/w2) |
+| [kirimasim-unr](https://github.com/kurochan001/kirimasim-unr) | 0.6.1 | 結果ファイルとカバレッジファイル | U0 で未到達点を調べ、U1 で到達する入力を再実行 | [開発状況](https://github.com/kurochan001/kirimasim-unr#development-status) |
 
-[kirimaspice](https://github.com/kurochan001/kirimaspice) は kirimasim に依存しません。まだリリースが無いので、kirimasim-ams の行ではコミットで示しています。
+[kirimaspice](https://github.com/kurochan001/kirimaspice) は kirimasim-ams が利用します。[kirima-meta の基準版](https://github.com/kurochan001/kirima-meta/blob/main/manifest.lock.json) `2026.12.1` が固定する kirimasim は `2fc029a5` です。この基準版での統合試験の記録はありません。
 
 ## このページを最新に保つ
 

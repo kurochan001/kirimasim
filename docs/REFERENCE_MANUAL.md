@@ -3,6 +3,7 @@
 [日本語](REFERENCE_MANUAL.ja.md) · The English version is authoritative when the versions differ.
 
 This manual describes the command-line interface and runtime behavior of release 0.6.2. See the [P1 support inventory](P1_SUPPORT.md) for tested language forms.
+For later fixes on `main`, see the [unreleased changes](../CHANGELOG.md#unreleased).
 For installation and a guided first run, use the [User Manual](USER_MANUAL.md).
 
 The command-line tables below list the accepted interface at this revision.
@@ -28,6 +29,8 @@ and `--help` when using a different build.
 ```text
 kirimasim [options] <file>... [+plusarg]...
 kirimasim parse [options] <file>...
+kirimasim inspect [input options] <file>... [--instance=<path>] [--depth=<n>|all] [--format=text|json]
+kirimasim --load-sir=<file> [simulation options] [+plusarg]...
 kirimasim lib-create [options] --out-dir=<dir> <file>...
 kirimasim --help | -h
 kirimasim --version
@@ -35,10 +38,12 @@ kirimasim --version
 
 | Form | Action |
 | --- | --- |
-| No subcommand | Read and elaborate sources, lower and verify SIR, then interpret the design |
+| No subcommand | Compile and verify the design, then run it on the selected tier. The default is the four-state VM. |
 | `parse` | Preprocess, parse, type-check and elaborate; do not lower or simulate |
+| `inspect` | Elaborate source and print the hierarchy without lowering to SIR or simulating. With no `--instance`, select all top instances. Repeat `--instance=<path>` to select several roots. `--depth=0` (default) shows the roots, `--depth=all` includes every descendant. Output defaults to text. `--format=json` writes [`kirimasim.introspect/1`](spec/INTROSPECTION_SPEC.md) to stdout. Run options and missing paths give exit code 2. |
+| `--load-sir=<file>` | Read and verify a [format-1 design](#saved-sir) in place of source files. |
 | `--dump-sir` with no subcommand | Compile and verify SIR, print its text form and stop before simulation |
-| `lib-create` | Compile one top module and write a DPI-C library of it into `--out-dir`: `<name>.sv`, a wrapper module that a SystemVerilog host compiles in place of the top, `<name>.h`, the shared library `lib<name>.so` (Linux) or `lib<name>.dylib` (macOS), and `lib<name>.a`. It takes the input options, `--state`, `--tier=vm\|native`, `--seed`, the waveform options and `--lib-name`, and no other run option. A construct that the library cannot hold is an error at its position, exit code 2 ([CLI.md 1](spec/CLI.md), [LIB_EXPORT_SPEC](spec/LIB_EXPORT_SPEC.md)) |
+| `lib-create` | In a source build, compile one top module and write a DPI-C library of it into `--out-dir`: `<name>.sv`, a wrapper module that a SystemVerilog host compiles in place of the top, `<name>.h`, the shared library `lib<name>.so` (Linux) or `lib<name>.dylib` (macOS), and `lib<name>.a`. It takes the input options, `--state`, `--tier=vm\|native`, `--seed`, the waveform options and `--lib-name`, and no other run option. A construct that the library cannot hold is an error at its position, exit code 2 ([CLI.md 1](spec/CLI.md), [LIB_EXPORT_SPEC](spec/LIB_EXPORT_SPEC.md)) |
 | `--help`, `-h` | Print usage and accepted options to stdout; no input required |
 | `--version` | Print version, source commit and compiler identification to stdout; no input required |
 
@@ -205,8 +210,10 @@ The default is the four-state VM with static islands enabled. Source input and a
 | `--tier-check` | Check generated writes, queued nonblocking assignments and counted-slot effects against the VM in the same state mode. |
 | `--state=4` or `--state=2` | Preserve X/Z by default. Select 2 for an explicit approximation. |
 | `--disable-pass=islands`, `--enable-pass=islands` | Disable or enable island scheduling. The last explicit setting wins. |
+| `--sim-threads=<n>` | Limit execution threads per simulation, including the simulation thread. Default 1, range 1–4294967295. Eligible independent work in native islands can run in parallel. VM execution and tier checking stay serial. Specify once on a source or saved-SIR run. [Thread rules](spec/CLI.md#211-simulation-threads-p7-parallel-execution-m1) |
 | `--report-islands=<file>`, `--report-state-opt` | Write island membership and exclusion reasons to a file, or report storage decisions and island evaluation counts on stderr. |
 | `--report-tier=<file>` | After simulation, write per-process generated C++ calls, VM entries, VM instructions and code generation fallback reasons to JSON Lines. `native_calls` counts actual generated calls. `check_native_calls` counts generated calls during `--tier-check`. |
+| `--report-fusion=<file>` | Write a versioned JSON report of fused regions and fallback after one simulation. Incompatible with parsing, SIR dumps and race exploration. |
 | `--cxx=<executable>`, `--cache-dir=<directory>` | Select the native compiler and the generated-module cache. |
 | `--public=<pattern>`, `--preserve=none`, `ports` or `all` | Mark matching names or select signals to retain. Apply `--preserve=ports` at source compilation so the saved SIR retains the marks. |
 | `--race-check=<n>`, `--race-seed=<n>`, `--race-nba` | Explore alternative event orders, set the seed and optionally include NBA ordering. |
@@ -255,10 +262,12 @@ locate the responsible stage.
 | `--show-cancelled=on\|off` | The declarations | Every module path output shows negative pulses as x, or cancels them, over its `showcancelled` and `noshowcancelled` declarations. See [CLI section 2.2](spec/CLI.md) |
 | `--timing-violations=warn\|fail` | `warn` | Report each timing violation as a warning, or with `fail` as an error that makes an otherwise successful run end with exit code 1. See [CLI section 2.2](spec/CLI.md) |
 | `-sv_root directory`, `-sv_lib stem`, `-sv_liblist file` | Current directory, no libraries | Load DPI-C shared libraries for simulation. Use extensionless library names. Bootstrap lists take precedence over direct entries. See [CLI section 2.2](spec/CLI.md#dpi-c-shared-libraries). |
-| `--vpi=<file>` | Off | Load explicit shared-library paths in order; repeatable. See the [first subset](notes/vpi-execution.md) |
+| `--vpi=<file>` | Off | Load one or more plugins in the order given. See [VPI calls and object access](spec/VPI_SPEC.md) and [plugin setup](USER_MANUAL.md#use-a-c-plugin-through-vpi). |
 | `--dump-sir` | Off | Print verified SIR text to stdout instead of simulating |
 | `--result=<file>` | Off | Write JSON at exit (`kirimasim.result/1`). Replaying an unmarked `$error` from legacy SIR sets `reports.assertion_failures` to `null` |
 | `--coverage=<file>` | Off | Write bin hits and per-instance percentages to JSON. The result report lists the output in `files.coverage` |
+| `--code-coverage=<kinds>` | Off | Use one comma-separated list of distinct kinds from `line`, `branch` and `toggle`. Simulation requires `--coverage=<file>`. A source `--dump-sir=1` stores the instrumentation without writing counts. Replay with the same kinds and scope roots. |
+| `--coverage-scope=<instance>` | All roots | Select the instance and its descendants. Repeat to combine subtrees. Requires code coverage and leaves functional coverage unchanged. [Example](USER_MANUAL.md#code-coverage) |
 | `--randomize-fail=warn\|error` | `warn` | Warn on a failed solve. With `error`, end simulation with exit code 2 |
 | `--assert-incomplete=ignore\|warn\|fail` | `ignore` | Report the number of open property attempts at exit. Select `warn` for a warning or `fail` to report an error and give an otherwise successful run exit code 1 |
 | `--fail-on-error` | Off | Change exit code 0 to 1 when the run reported at least one `$error` |

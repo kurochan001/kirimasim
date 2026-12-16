@@ -2,6 +2,21 @@
 
 [English](VALIDATION.md) · 日英で食い違う場合は英語版を正本とします。
 
+<a id="p7-checks"></a>
+
+## P7 の検証と 0.6.2 の配布確認（2026-12-17、日本時間）
+
+- **`main` のローカル CI** は `8ebbc67a0c9c` で macOS arm64 の全 24 項目に合格しました。CTest は dev・ASan・UBSan が各 23,991 件、Release が 23,992 件すべて成功しました。名前表は同梱の回路を検査しています。
+- **外部入力を使った G9** では、アイランドを有効にして[名前表の試験](../tests/context/run_name_table.py)を実行し、VM と native の両経路で静的な宣言 1,872 件すべてを取得できました。26 回路のうち 15 回路で native モジュールを読み込み、11 回路は VM に戻りました。再現には CMake の `KIRIMASIM_G9_SUITE` に kirimasim-tests の場所、`KIRIMASIM_G9_IBEX` に `tb.sv` と `verilog/` があるディレクトリを指定します。ビルド後に `ctest --preset dev -R '^context_name_table$' -V` を実行します。スクリプトが入力のハッシュを照合します。
+- **外部試験の判定** は kirimasim-tests `08796c261` で以前合格しなかった 727 件を再確認し、合格 56 件、スキップ 31 件、失敗 640 件でした。ソースと保存 SIR で各判定が一致しました。この抽出群は CTest や P1 の固定 1,466 件とは別に集計しています。[判定規則](spec/TEST_SUITE.ja.md)
+- **G12** は #249〜#263 と #276〜#278 の修正後、確認時点でこのリポジトリの `bug` ラベルの未解決 issue が 0 件でした。P7 完了時に[一覧](https://github.com/kurochan001/kirimasim/issues?q=is%3Aissue+is%3Aopen+label%3Abug)を再確認します。
+- **リリース** はタグ `v0.6.2`（`e5be7a7c9d8d`）の[配布ジョブ 7 件](https://github.com/kurochan001/kirimasim/actions/runs/49833020767)すべてが成功しました。Linux x86-64 と macOS arm64 でアーカイブを検証し、直接展開した場合とセットアップ action 経由の両方で、付属のカウンタを両層で実行しました。macOS 版の配布対象の下限は 14.0 です。実行環境は `macos-26` とローカルの macOS 27.2.1 で、macOS 14 実機での動作は未確認です。
+
+G6 は [SPI のローカル測定](BENCHMARKS.ja.md#p7-g6)に記録しています。[P7 の完了条件](notes/p7-exit-proposal.ja.md)には完了時のコミットでの Linux と macOS の CI も含まれます。
+
+## 過去の検証
+
+
 0.3.0（`f0abaff2`）は macOS arm64 のローカル CI 23 項目と、GitHub CI 14 ジョブに合格しました。[公開時の GitHub CI](https://github.com/kurochan001/kirimasim/actions/runs/45891579647)
 
 | 検証 | 0.3.0 の結果 |

@@ -89,7 +89,7 @@ C++ラッパーを使う場合は追加の作業が必要です。kirimasimに�
 ラッパーが行うリセット、クロック、刺激、検査を洗い出し、対応できる処理を
 SystemVerilogのテストベンチで表現してください。明示したC pluginでは、[対応済みのVPI](notes/vpi-execution.ja.md)と
 [net全体の書込み](notes/vpi-net-write-execution.ja.md)を使えます。公開ヘッダで再ビルドし、APIごとに確認してください。
-`-m`・`-M`による暗黙のplugin探索はありません。DPI-Cとcocotbの連携は未対応です。
+`-m`・`-M`による暗黙のplugin探索はありません。P5 で [DPI-C のインポートとエクスポート](REFERENCE_MANUAL.ja.md#dpi-scalar-imports)、[VPI 経由の cocotb 連携](notes/p5-uvm-bringup.ja.md#foreign-integration)に対応しました。
 洗い出す対象のインターフェースは、上流の
 [モデル接続の説明](https://verilator.org/guide/latest/connecting.html)を参照してください。
 
@@ -111,7 +111,7 @@ kirimasim --top=top design.sv
 
 これらは書式の説明であり、Lyraで検証した実行例ではありません。READMEは、
 フロントエンドの引数をslangへ渡すことを説明しています。受理する形式は導入済みの
-`lyra --help`で確認してください。検証環境にはLyraを導入していないため、実行ファイルの版、
+`lyra --help`で確認してください。
 このコマンドの実行、フロントエンドの全オプションの対応は**未確認**です。
 導入済みの版で、同じ独自の小さな設計を動かして確かめてください。`lyra.toml`の設定は
 ソースとオプションへ明示的に展開します。kirimasimにはLyraのプロジェクトを読む機能や、
@@ -217,11 +217,7 @@ t=70 ns q=6
 外部資料のリンクは2026-10-29に確認しました。更新されるページは、導入済みの実行ファイルと
 別の版を説明している場合があります。
 
-Lyraの実行は前述のとおり未確認です。より広い言語の範囲は[P1対応機能](P1_SUPPORT.ja.md)と
-日付付きの[Icarusとの比較](notes/icarus-13-comparison.ja.md)で確認してください。
-classオブジェクトには[実行できる範囲](notes/class-source-execution.ja.md)があります。
-より広いclassの組み合わせ、clocking、並行アサーション、coverage、VPIの追加API、DPI-Cは
-未完です。[native FST](notes/fst-execution.ja.md)、[単純な条件付きspecify](notes/specify-state-execution.ja.md)、
+Lyra の実行記録は [Linux 上の Ibex 比較](BENCHMARKS.ja.md#ibex-coremark-linux-lyra-single-unit)にあります。言語機能の対応状況は [P1 対応表](P1_SUPPORT.ja.md)と日付付きの [Icarus との比較](notes/icarus-13-comparison.ja.md)で確認してください。[クラスの例](notes/class-source-execution.ja.md)、[P5 完了時の記録](notes/p5-exit.ja.md#left-for-later)、[カバレッジの指定](USER_MANUAL.ja.md#code-coverage)に対応範囲と制限があります。[native FST](notes/fst-execution.ja.md)、[単純な条件付き specify](notes/specify-state-execution.ja.md)、
 [明示クロック本体のclass操作](notes/class-clocked-execution.ja.md)は、文書化した範囲で利用できます。共通の入力指定で未実装の機能が有効になるわけではありません。
 新しい互換性の観測を報告する場合は、版、独自の入力、指定、stdout、stderr、終了コードを
 記録してください。

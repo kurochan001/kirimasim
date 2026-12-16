@@ -15,11 +15,7 @@ The [support inventory](P1_SUPPORT.md) lists the tested language forms and their
 
 ### Can I use kirimasim on my project now?
 
-P1 was judged complete at `241e6aaf`. RTL and simple
-testbenches run through the SIR interpreter; class objects and other newer
-features have bounded subsets. Start with the [User Manual](USER_MANUAL.md),
-then check the exact type, lifetime and context in [P1 Support](P1_SUPPORT.md).
-A planned interface in a specification is not necessarily available.
+Version 0.6.2 runs supported RTL and testbenches, including UVM, on a shared kernel. Start with the four-state VM. For eligible RTL, try `--tier=native`. Check the [user manual](USER_MANUAL.md), [language limits](P1_SUPPORT.md) and [UVM checks](notes/p5-uvm-bringup.md) against the features your design uses.
 
 ### What should I record when a result needs reproducing?
 
@@ -119,7 +115,7 @@ and [remaining inventory](P1_SUPPORT.md#remaining-work-and-scope) still apply.
 
 The November 19 [comparison](measurements/2026-11-19/slang-e81bcd25-probes.json) evaluated 187 of 188 fixed probes against Icarus 13.0. The excluded input uses the `wire real` extension.
 
-At `c3a9d9eb`, CTest ran 14,012 tests in each of dev, ASan and UBSan, and 14,013 in release. The fixed P1 population contains 1,466 inputs. A CTest entry can run several source files, and sv-tests uses another corpus. The [validation counts](VALIDATION_COUNTS.md) give each denominator and its measurement date.
+At [`8ebbc67a0c9c`](VALIDATION.md#p7-checks), CTest ran 23,991 tests in each of dev, ASan and UBSan, and 23,992 in Release. The fixed P1 population contains 1,466 inputs. A CTest entry can run several source files, and sv-tests uses another corpus. The [validation counts](VALIDATION_COUNTS.md) give each denominator and its measurement date.
 
 <a id="what-are-the-five-gaps-in-the-latest-finite-inventory"></a>
 
@@ -237,7 +233,7 @@ execute compiletf but not calltf. `-sv_lib`, `-sv_root` and `-sv_liblist` load D
 libraries: function and task imports, tasks that wait included, and exports
 ([reference manual](REFERENCE_MANUAL.md#dpi-c-function-imports)). cocotb 2.1.0 tests run
 against kirimasim through `tools/run_cocotb_checks.py`, which compares them with
-Icarus 13.0 ([reference manual](REFERENCE_MANUAL.md#unimplemented-interfaces)). The forms
+Icarus 13.0 ([user manual](USER_MANUAL.md#use-a-c-plugin-through-vpi)). The forms
 left for later are in the [P5 exit record](notes/p5-exit.md#left-for-later).
 
 [Next-time callbacks](notes/vpi-next-time-callback.md) observe the next actual time
@@ -425,9 +421,7 @@ as `$fatal`, and retain stderr. See [termination](REFERENCE_MANUAL.md#terminatio
 Read the dated [benchmark records](BENCHMARKS.md). Design size, frontend work,
 execution, output, build mode and tool versions affect elapsed time.
 `--stats=json` and PerfCount measure operation counts, not elapsed speed.
-The [P3 exit measurements](BENCHMARKS.md#p3-performance-targets) report the
-Ibex/CoreMark results, and the [development measurements](BENCHMARKS.md#p3-coremark)
-record the earlier Ibex and CVA6 synthesis-view runs.
+See the [SPI UVM timings](BENCHMARKS.md#p7-g6), the [Ibex and CVA6 comparison](BENCHMARKS.md#p15-coremark-2026-12-13) and the [25 fixed workloads](BENCHMARKS.md#p7-daily-2026-12-12).
 
 ### When should I try native C++?
 
@@ -438,10 +432,7 @@ C++. [Native workflow](USER_MANUAL.md#native-workflow)
 
 ### Does it use more than one thread?
 
-One simulation executes on one thread. Independent Contexts can run concurrently;
-each owns its state. Internal multithreaded simulation is later work.
-A concurrent-Context test does not establish parallel execution of one design.
-See [Architecture](ARCHITECTURE.md).
+By default one thread runs the simulation. With `--tier=native --sim-threads=4`, up to three workers may evaluate independent parts of eligible static islands. The simulation thread commits the results in order. The VM, tier checking and work with dependencies stay serial. A higher limit does not guarantee a speedup. [Parallel execution](notes/p6-parallel-execution-plan.md#implementation)
 
 ### Which platforms does it run on?
 

@@ -26,7 +26,7 @@
 
 [承認済みのP1の範囲](spec/P1_SCOPE.ja.md)は閉じた完了一覧を実行し、Icarus Verilog 13.0 と 188 プローブで比較します。以下の
 未対応項目は引き続き未実装です。[比較の進捗](notes/p1-icarus-progress.ja.md)に
-測定した差を記録します。末尾の残作業では、一覧に名前のあるものと、P5・P6 へ移すものを示します。
+末尾では、P1 完了時に後の段階へ移した項目と、その後のリリースで実装した機能を分けています。
 
 [ソースevent-NBA変換](notes/event-nba-source-execution.ja.md)`c4be8ade`の独自1,018設計を、
 mainの修正`9a81a55e`・`b91bd3d7`と合わせます。過去の拒否期待は承認済みの別コミット`16c033a4`で移行しました。
@@ -95,7 +95,7 @@ automatic scalar/固定配列 event の既定値、task/fork の保持範囲、�
 | フロントエンド | 版を固定した slang（[台帳](notes/slang-patches.ja.md)）によるプリプロセス、構文解析、型検査、エラボレーション | slang が受け付けても、kirimasim で実行できるとは限らない |
 | 階層 | module、`input`・`output`・`inout`、parameter、`localparam`、`defparam`、generate、インスタンス配列、階層名。`var` を付けずに宣言した real、string、queue、動的配列、unpacked 構造体の型の `input` ポートは、`input var` で宣言した変数として動かす（2026-11-12 に承認した決まり。23.2.2.3 ではこのポートはネットになり、6.7.1 がネットに認めるのは 4 状態の型だけだが、slang はこの宣言を受け付け、ポートの駆動元は接続の 1 つだけである） | moduleの`ref`ポートは未対応。unpacked 構造体の型のほかのネット（その型の `wire`、`inout` ポート）は未対応。静的な部分`inout`接続は、[文書化した物理identityの範囲](notes/partial-inout-port-execution.ja.md)に対応 |
 | 共有する宣言 | package、import、`$unit`、interface、modport | virtual interfaceは P5 で動く（[終了記録](notes/p5-exit.ja.md)）。classオブジェクト・非パラメータ化staticプロパティの実行範囲は下記参照 |
-| 構成とモジュールの時間処理 | ソース内のconfigによるトップ選択と束縛、specparam、[最初のスカラーspecify module path範囲](notes/specify-execution.ja.md)。辺の資格、12遷移の遅延、force中の継続、[単純な条件付き・既定パス](notes/specify-state-execution.ja.md)を含む | ライブラリ対応表、受動接続のpath、SDFは未対応。vector・条件付きエッジ依存のpath、pulse control、timing checkは P6 で動く（[計画](notes/p6-timing-plan.ja.md)） |
+| 構成とモジュールの時間処理 | ソース内のconfigによるトップ選択と束縛、specparam、[最初のスカラーspecify module path範囲](notes/specify-execution.ja.md)。辺の資格、12遷移の遅延、force中の継続、[単純な条件付き・既定パス](notes/specify-state-execution.ja.md)を含む | P6 でベクトル端子、条件付きエッジ依存パス、パルス制御、タイミングチェック、[SDF の反映](notes/p6-sdf-execution.ja.md)に対応しました。ライブラリマップファイルと受動接続のパスは未対応です。 |
 | 整数値 | 任意の幅の 2 値・4 値、符号付き・符号なしの演算、X/Z の伝播と変換 | 実際にはメモリと実行量の制約を受ける |
 | その他の単一値 | `real`、`shortreal`、`realtime`、`string`、名前付きイベント、スカラー DPI-C import で受け渡す `chandle` と null | DPI-C の import、export、import タスクは P5 で動く（[リファレンス](REFERENCE_MANUAL.ja.md#dpi-scalar-imports)）。後回しにした形は [P5 の終了記録](notes/p5-exit.ja.md#left-for-later)にある |
 | 複合型 | packed/unpacked 構造体、packed 共用体、固定長の unpacked 配列、多次元配列、static と automatic な構造体配列、unpacked 配列のパラメータ。固定長配列のスライス（`a[l:r]`、`a[b+:w]`、`a[b-:w]`）の読み書き、比較、input/output/inout への受け渡し | 動的配列・キューは下記の範囲に対応。連想配列は動く（[SIR_SPEC](spec/SIR_SPEC.ja.md)、[変更履歴](../CHANGELOG.ja.md)）。unpacked 共用体は未対応。スライスは `ref` の実引数、配列のメソッド、ストリーミングには使えない |
@@ -110,12 +110,12 @@ automatic scalar/固定配列 event の既定値、task/fork の保持範囲、�
 | 並行実行 | `fork` / `join`、`join_any`、`join_none`、`wait fork`、`disable fork`、親でのfork内宣言と共有static記憶域、字句的なautomatic共有捕捉、名前付きsequential/parallelブロックとタスクのdisable | 捕捉は下記の型付き部分集合に対応。object/eventとautomatic eventの制限は下記を参照。[名前付きforkの活動](notes/named-fork-disable-execution.ja.md)はスコープ/呼び出しの終了後の子孫も保持 |
 | サブルーチン | static/automatic な関数とタスク、再帰、既定の引数、`input`・`output`・`inout`・`ref`・`const ref`。固定長配列、unpacked 構造体、構造体配列の引数・戻り値（構造体の `ref`・`const ref`・`ref static` の引数を含む。メンバごとの参照）。[集約型の戻り値変数も関数の寿命に従う](notes/static-aggregate-return-lifetimes.ja.md)。待つタスク | スライスを `ref` の実引数にはできない（13.5.2 が許すかは未確認）。eventを含む構造体の戻り値は未対応 |
 | ネットと解決 | `wire`、`tri`、`wand`、`wor`、`tri0`、`tri1`、`supply0`、`supply1`、`uwire`。複数ドライバと駆動強度 | 利用者定義の nettype、`interconnect` は未対応。`trireg` は P6 の M5 で動く（[記録](notes/p6-charge-storage-execution.ja.md)）。幅・符号・domainが一致する4値のinput/outputで、wire/tri・wired・pull・supplyの実効種別をbitごとに解決する。固定配列要素と静的なpacked部分・連結も含む（[範囲](notes/port-kind-execution.ja.md)）。[整数の変換](notes/converting-port-execution.ja.md)は明示castも含めstrongの方向付き代入を使う。[静的な部分inout](notes/partial-inout-port-execution.ja.md)も物理的identityを使う。非整数の変換、inoutの変換、部分uwireの根の合法性、forceを観測するidentity接続には制限が残る |
-| 連続ドライバ | ネット宣言の代入を含む連続代入と、立ち上がり・立ち下がり・ターンオフの遅延 | 各ドライバに遅延を適用する `wire #5 n;` のような、代入を伴わない遅延ネット宣言は未対応 |
+| 連続ドライバ | ネット宣言の代入を含む連続代入と、立ち上がり・立ち下がり・ターンオフの遅延 | `wire #5 n;` のようにネット宣言に書いた遅延は解決後のネットに適用します。[ネットの遅延](notes/p6-module-paths-execution.ja.md) |
 | プリミティブ | 組み込み論理ゲートとプル、対応する固定端子での方向付きMOS全6種と受動スイッチ全6種、組み合わせ・順序 UDP | スイッチは部分対応：より広い部分・保持ポートは残作業。未接続ポートのあるUDPは未対応 |
-| ネットの alias | 互換性のあるネット全体の alias | 部分・連結・配列の alias、互換性のない型、alias やポートで別々に結ばれたグループの結合は未対応 |
+| ネットの alias | 互換性のあるネットの全体、部分、連結、配列 | [P6 の alias とポートの規則](notes/p6-charge-storage-execution.ja.md)をビットごとに適用します。互換性のないネット型はエラーです。 |
 | 手続きからの駆動 | 対応する整数型の代入先への `assign` / `deassign`、`force` / `release` | 実数・unpacked 配列全体への指定と、スカラーのポートnetへの force は未対応（定数配列要素は対応） |
-| アサーション | 即時の `assert`、`assume`、`cover`。遅延即時アサーション（`#0`、`final`）。[ラベル指定の待機報告取消し](notes/deferred-label-cancellation.ja.md) | 並行アサーションと module 項目として書く遅延アサーションは未対応。遅延アサーションのアクションから、待つ可能性のあるタスクは呼べない |
-| スケジューラ | タイムスロット内の全イベントリージョンと参照アルゴリズム。Observedで保留中の報告を確定。Postponedでstrobe/monitorを出力。入力専用の`#1step`クロッキング | programの呼び出しとforkは領域と起点を継承。より広いクロッキング機能・並行アサーションは未対応 |
+| アサーション | 即時の `assert`、`assume`、`cover`。遅延即時アサーション（`#0`、`final`）。[ラベル指定の待機報告取消し](notes/deferred-label-cancellation.ja.md) | P5 で[単一クロックの並行アサーション](spec/ASSERTION_COVERAGE_SPEC.ja.md)にも対応しました。遅延アサーションのアクションから待機しうるタスクは呼べません。 |
+| スケジューラ | タイムスロット内の全イベントリージョンと参照アルゴリズム。クロッキングブロックの入力、出力、入出力。 | エッジ指定のスキューと出力の `#1step` スキューは未対応です。[クロッキングとアサーションの制限](REFERENCE_MANUAL.ja.md) |
 
 32 ビットを超える重みの `randcase` は未対応です。
 
@@ -592,7 +592,7 @@ heapを使うfile monitor、配列の置き換え、ファイルを閉じる処�
 
 | 用途 | 実装済みのインターフェース |
 | --- | --- |
-| 実行・確認 | `kirimasim [options] <files> [+plusargs]`、`kirimasim parse`、`--help`、`--version` |
+| 実行・確認 | `kirimasim [options] <files> [+plusargs]`、`kirimasim parse`、[`kirimasim inspect`](spec/INTROSPECTION_SPEC.ja.md)、`--help`、`--version` |
 | ソースとトップ | slangを通した`-f <file>`、`--top=<name>`・`--top <name>` |
 | インクルードパス | `-I<dir>`・`-I <dir>`、`+incdir+<dir>`。ローカル探索の後にユーザー指定順で探索 |
 | マクロ | `-DNAME[=value]`・`-D NAME[=value]`、`+define+NAME[=value]`。値の省略は`1`、明示した空の値は空のまま、最初の事前定義を保持 |
@@ -605,7 +605,7 @@ heapを使うfile monitor、配列の置き換え、ファイルを閉じる処�
 | 実時間の上限 | `--max-wall-time=<秒数>`。整数秒、0 で無効。コンパイルは含めず、`final` を実行して終了コード 4・理由 `wall_time_limit` で終了。`--max-time-ok` は適用しない |
 | 乱数シード | `--seed=<n>` |
 | ソース変数の初期値 | `--init-values=x\|zero\|one\|random`（既定`x`）。初期値のない4値整数変数と新規メモリ要素の既定値を選ぶ。明示初期値と不正な読み出しの標準値は保つ |
-| 内部の確認 | `--dump-sir`、`--stats=json` |
+| 内部の確認 | `--dump-sir`、`--dump-sir=1`、`--load-sir=<file>`、`--stats=json`、`--result=<file>`、`--coverage=<file>`、[コードカバレッジ](USER_MANUAL.ja.md#code-coverage) |
 | 範囲の診断（`dec94ff` から） | `--bounds-check=off\|warn`（既定は `off`）。不正な packed 選択・固定長配列の添字をソース位置ごとに 1 回警告し、最後にアクセス回数を出す。通常の読み書き・NBA の値は保つ |
 | 除去されたパルスの診断 | `--report-pulses`（既定off）。慣性遅延が取り消した保留中の変化を、ソース位置と取消時刻付きの注記として毎回報告。値・スケジューリング・カウンタは保つ |
 | 条件の診断 | `--cond-x=off\|warn\|error`（既定は `off`）。`if`・`?:`の条件と`case`の選択式に含むX/Zを検出。`warn`はソース位置ごとに1回警告し、評価回数を集計。`error`は設計の実行時エラーにする。値と分岐結果は保つ |
@@ -649,8 +649,8 @@ P1 完了時点では `--max-scc-iter` は予約されていました。P3 で�
 
 | 状態 | 機能 |
 | --- | --- |
-| 閉じた完了一覧により P5 へ移す | 行列の範囲を超えるクラスと動的コンテナの形、最初の範囲を超えるVPI、`%p`の残るハンドル/格納の形、未対応の`$fread`の形、上記の制限 |
-| 閉じた完了一覧により P6 へ移す | 行列の範囲を超えるスイッチレベル、残るspecifyパス・pulse control・timing check |
+| P1 完了時に P5 へ移した項目 | 行列の範囲を超えるクラスと動的コンテナの形、最初の範囲を超えるVPI、`%p`の残るハンドル/格納の形、未対応の`$fread`の形、上記の制限 |
+| P1 完了時に P6 へ移した項目 | 行列の範囲を超えるスイッチレベル、残るspecifyパス・pulse control・timing check |
 | P1のコンテナの接続 | 共通ヒープ・型付きSIR/VM・自動回収・ヒープ依存の待機を接続し、ソース496件で検査済み。言語側の残作業は上記を参照 |
 | P2（完了） | P1 完了時の `241e6aaf` を基準に、SIR 形式 1 と C ABI 0.5 の共有境界を確定。[検証結果](notes/p2-runtime-review.ja.md) |
 | P3（0.3.0 で完了） | 第 2 層の C++ 生成、静的アイランド解析、Ibex/CoreMark の両目標達成。[完了時の実測](BENCHMARKS.ja.md#p3-performance-targets) |
@@ -658,6 +658,7 @@ P1 完了時点では `--max-scc-iter` は予約されていました。P3 で�
 | P5（0.5.0 で完了） | UVM、DPI-C、制約付きランダム化、並行アサーションとサンプル値の関数、クロッキングブロック、仮想インタフェース、機能カバレッジ、cocotb が使う VPI。[終了の記録](notes/p5-exit.ja.md) |
 | P6（0.6.0 で完了） | `trireg` ネット、`alias`、ビットごとにつなぐ `inout` の接続、ネットに宣言した遅延、パルスの制御を含むあらゆる形のモジュールパス、負の制限を含む 12 種のタイミングチェック、モジュールパスとタイミングチェックの VPI、`$sdf_annotate`。[計画](notes/p6-timing-plan.ja.md)・[受け入れの記録](notes/p6-acceptance-execution.ja.md) |
 | P6 の埋め込み（0.6.1 で完了） | `kirimasim lib-create`：設計の DPI-C のライブラリと、SystemVerilog のホストがトップの代わりにコンパイルするラッパーのモジュール。kirimasim と Verilator 5.054 がホストとして動かし、インスタンスごとに波形のファイルを書く。[埋め込みの計画](notes/p6-embedding-plan.ja.md) |
+| 0.6.2 に収録 | 条件を満たす生成コードの[並列実行](notes/p6-parallel-execution-plan.ja.md#実装)、静的な設計照会、行・分岐・トグルのカバレッジ、[UVM 高速化の 5 項目](notes/p7-uvm-baseline.ja.md)。[各フェーズの現状](../README.ja.md#フェーズ) |
 | 閉じた完了一覧と P5 を超える後続段階の予定 | [P5 終了の記録](notes/p5-exit.ja.md#left-for-later)が後回しにした形と `let` |
 | 棚卸しする拡張・外部インターフェース | 暗号化IP、古いPLI、ライブラリ対応表、ツール固有の拡張。独自のプローブと互換方針を確認してから対応を判定する |
 | 現在の言語の対象外 | VHDL・言語混在・アナログ・混在信号 |
@@ -666,8 +667,7 @@ P1 完了時点では `--max-scc-iter` は予約されていました。P3 で�
 利用者定義nettype、`interconnect` などは未対応です。対話的デバッガと独自のPython APIも今後の予定です。
 
 この一覧の言語機能は VM で実行できます。`--tier=native` では対応する RTL を生成 C++ で
-実行し、同じシミュレーション内の残りのプロセスは VM が担当します。cocotb を通した
-Python 連携には、P5 に予定している広い VPI 対応が必要です。[実行オプション](REFERENCE_MANUAL.ja.md#p3-の実行オプション)
+実行し、同じシミュレーション内の残りのプロセスは VM が担当します。[cocotb の試験](../tools/run_cocotb_checks.py)では P5 で追加した VPI の範囲を検証します。[実行オプション](REFERENCE_MANUAL.ja.md#p3-の実行オプション)
 
 ## VPIの最初の実行範囲
 
@@ -684,7 +684,7 @@ packedビットのviewで読み取りと許可された即時書込みを行え�
 `--vpi=<file>`で[承認済み範囲を実行](notes/vpi-execution.ja.md)できます。登録task/関数、
 静的な数値reflection、変数の書込み・force/release、対応callbackを接続済みです。
 [net全体の書込み](notes/vpi-net-write-execution.ja.md)で、point netの即時depositと登録netの
-force/releaseにも対応しました。netの部分・遅延書込み、受動接続のdeposit、未対応の型・callback/APIは残作業です。cocotb 2.1.0 が使う VPI は P5 で動きます。P1全体の完了を意味しません。
+force/releaseにも対応しました。netの部分・遅延書込み、受動接続のdeposit、未対応の型・callback/APIは残作業です。cocotb 2.1.0 が使う VPI は P5 で動きます。
 
 [変数releaseの結果](notes/vpi-release-results.ja.md)を、解除成功後に呼出し元へ返します。対応するnet全体のreleaseも、現在の値を指定formatで返します。
 

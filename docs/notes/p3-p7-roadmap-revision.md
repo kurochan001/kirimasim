@@ -8,15 +8,15 @@ The P4 performance amendment was approved on 2026-11-27. [Approval scope and des
 
 Amendments from the review of the way forward from P4 were approved on 2026-11-29. [Approved items](#amendments-2026-11-29) · [Next tasks and decisions](#next-work)
 
-A plan for code coverage of the design, P12, was proposed on 2026-11-30 and is not yet approved; the maintainer chose its place in the order the same day. Functional coverage stays in P5.5. [P12 plan](p12-code-coverage-plan.md)
+The [P12 plan](p12-code-coverage-plan.md) was approved on 2026-12-13. Version 0.6.2 includes line, branch and toggle coverage. Expression and FSM coverage follow P7.
 
 A plan for working with the Surfer waveform viewer, P13, was proposed and approved on 2026-11-30, with its order: M1 right after P8 M1, M2 after P8 M3, M3 after P9 M5, M4 after M3. [P13 plan](p13-waveform-viewer-plan.md)
 
 A plan for schematics, tracing and an integrated debug view in VS Code, P14, was proposed on 2026-12-01 and is not yet approved; its place in the order is not chosen. [P14 plan](p14-integrated-debug-plan.md)
 
-The [P15 plan](p15-fewer-events-plan.md#order-and-dependencies) for synchronous RTL with less event work was proposed on 2026-12-02 and approved on 2026-12-12. It keeps P7's speed targets. The [M0 measurements](p15-m0-measurements.md) are published. The order chosen on 2026-12-02 places M1 and M3's F4 and F6 after P12 M2, F5 after P5.2, M2 after the design of the observers for P5.4–P5.6, and M4 before P7's final RTL tuning.
+The [P15 plan](p15-fewer-events-plan.md#order-and-dependencies) was approved on 2026-12-12. The [M0 measurements](p15-m0-measurements.md) are published. P15 M2–M4, final RTL tuning and the 1.40% Ibex target are outside the [P7 exit criteria](p7-exit-proposal.md).
 
-The [parallel execution plan](p6-parallel-execution-plan.md) was proposed on 2026-12-02, moved from P6 to P7 on 2026-12-06 and approved on 2026-12-07. Its study starts after P15 M2. Whether implementation follows depends on the entry criterion approved on 2026-11-29.
+The [parallel execution plan](p6-parallel-execution-plan.md#implementation) moved to P7 on 2026-12-06 and was approved the next day. M0–M4 are implemented. M5 measures two-state CVA6 with one to eight threads and the throughput of concurrent single-thread runs.
 
 A plan for switch-level modeling, module paths and timing checks, the part of P6 that does not wait, was written and approved on 2026-12-05. It adds `trireg`, net delays, SDF back-annotation and VPI for paths and checks to P6. [P6 plan: switch-level modeling, module paths and timing checks](p6-timing-plan.md)
 
@@ -43,7 +43,7 @@ The five [P7 UVM work items](p7-uvm-baseline.md) are implemented on `main`. The 
 | — | P4 | Deliver suspending calls, intermediate-signal observation and fused static-island evaluation, with eight acceptance cases and a four-state Ibex runtime limit. |
 | P4 | P5 | Deliver the testbench milestones below. |
 | P5 | P6 | Broader switch-level modeling, module paths, timing checks and embedding (`lib-create`). |
-| — | P7 | Optimize practical UVM and testbench workloads, evaluate parallel execution and finish RTL tuning. |
+| — | P7 | Optimize UVM and testbench workloads, check RTL performance and measure parallel scaling. |
 
 ## P3 speed targets and measurement protocol
 
@@ -94,38 +94,28 @@ the fixed 25 toward **1.05×** a new quiet-host baseline.
 
 ## P5–P7 scope and performance tracking
 
-Set P5 milestones in order for minimal UVM, DPI-C, constrained
-randomization, concurrent SVA, coverage and remaining VPI. Record
-correctness, enabled/disabled time, and per-transaction time or the
-matching throughput at each milestone. The 145-item human review moves to P6 or later. Consider an earlier, narrow SVA subset for
-features blocking practical RTL.
+[P5](p5-exit.md) delivered UVM, DPI-C, constrained randomization, single-clock concurrent assertions, functional coverage and the VPI subset used by cocotb. The 145 human checks are scheduled for P7 or later.
 
-Improve RTL performance from P4 onward. P5 sampling, coverage, VPI
-and DPI-C use the P4 observation and commit boundaries. Pilot VM
-bytecode before P5 and decide on replacing the interpreter after
-profiling P5. P7 covers practical UVM and testbench optimization,
-parallel scaling and final RTL tuning. The earlier RTL
-targets (10× Icarus in 4-state, 0.5×–1× Verilator in 2-state) and
-UVM target (100× the CIRCT-based reference) remain long-term candidates.
+P7 measures RTL performance, [SPI testbench speed and coverage cost](../BENCHMARKS.md#p7-g6), and parallel scaling. [PERFORMANCE 2](../spec/PERFORMANCE.md#2-goals-draft) separates the exit criteria from long-term targets. The default VM interprets SIR directly.
 
 [Design and milestone checks](p4-performance-proposal.md) · [P5 plan: work items, specifications, decisions (approved 2026-12-02)](p5-plan.md)
 
-## Proposed preparation for P8 (2026-11-29, not yet approved)
+## Preparation for P8 (proposed 2026-11-29, decisions by item)
 
-The [P8 plan](p8-design-introspection-plan.md) needs a few things from the earlier phases. They are proposed in [Preparing P4–P7 for P8](p8-preparation.md) and become part of a phase only when its own proposal is approved; nothing above changes.
+The [P8 plan](p8-design-introspection-plan.md) and M1 were approved on 2026-12-13. [Preparing P4–P7 for P8](p8-preparation.md) records the separate decisions for earlier phases.
 
 - P4: keep SIR's name table complete under island fusion and direct slot access, with a check against slang's declarations (4a); measure the front end's time on Ibex and CVA6 (4b).
 - P5: divide static VPI objects with P8 M2 and give the VPI host objects without storage (5a); one elaboration for SIR, VPI reflection and introspection (5b); `cbEndOfCompile` (5c); parameter values through `vpi_get_value` with P8's value text rules (5d); cocotb as an acceptance target of the remaining VPI (5e).
-- P6: decide whether `lib-create` exposes the introspection model (6a); reserve the saved database in the compiled model's directory (6b).
-- P7: keep the name-table check as a regression gate (7a); measure the saved database on the UVM environments (7b).
+- P6 resolved items 6a and 6b in [LIB_EXPORT_SPEC](../spec/LIB_EXPORT_SPEC.md).
+- P7 keeps the [name-table check](../VALIDATION.md#p7-checks) as G9 (7a). The saved-database measurement (7b) belongs to P8 M1b.
 
 The [P9 plan](p9-simulation-control-plan.md) (simulation control from Python) adds a few more items for P4–P7 in its section "Preparation in earlier phases": listing suspended tasks during a pause (P4), one meaning of `vpiStop` and `$stop` (P5), a barrier before a pause in parallel execution (P6), and no cost for pause checks without a control connection (P7).
 
-The [P10 plan](p10-regression-outputs-plan.md) (stable outputs for regression tools) adds: the name and default of the option that makes `$error` count towards exit code 1, settled with P10 M1 before P5's testbench milestones rely on it (P5); the JSON format of coverage and its merge rule, written in two parts, with P12 M1 for the kinds of code coverage and with P5's coverage milestone for the functional kinds (P5; split on 2026-11-30); and the design fingerprint in the result file, which waits for P8 M1b.
+The [P10 plan](p10-regression-outputs-plan.md) has delivered the result file (M1) and coverage output (M2a and M2b). M3, the design fingerprint in the result file, remains proposed.
 
 The [P11 plan](p11-checkpoint-triage-plan.md) (checkpoints for regression triage) adds: frames that can be written out and read back (P4), a class heap, synchronization objects and RNGs that can be saved, with a rule for DPI-C state (P5), snapshots only after the parallel barrier (P6), and checkpoint measurements on the UVM environments (P7).
 
-The [P12 plan](p12-code-coverage-plan.md) (code coverage of the design: lines and branches, toggles, expressions and FSMs; proposed on 2026-11-30 at the maintainer's request, not yet approved) adds: exit criteria that are measured with coverage off, and a record of observed signals that toggle coverage can join as one more observer (P4); the functional kinds, added by P5.5 and P10 M2b under the same schema number to the coverage file that P10 M2a writes with P12 M1 (P5); counts that do not depend on the number of threads (P6); and the cost of coverage measured on the UVM environments, with P12 finished before the final tuning (P7). Functional coverage (covergroups and the `cover` statements of assertions) is in the roadmap already, as P5.5. **Order, chosen by the maintainer on 2026-11-30:** P12 M1 comes after P4's exit and P8 M1, with P10 M2a; M2 right after it; M3 to M5 beside P5, finished before P7's final tuning. Not during P4, as P12 changes `vm`, `codegen` and the fused regions that P4's speed work changes; not after P5.5, as M1 needs only the file from P5.
+The [P12 plan](p12-code-coverage-plan.md) supplies the three kinds of code coverage measured with functional coverage in P7. See the [cost measurements](../BENCHMARKS.md#p7-g6).
 
 The [P13 plan](p13-waveform-viewer-plan.md) (working with the Surfer waveform viewer; proposed at the maintainer's request and approved on 2026-11-30) adds: watches added at run time on fused islands, which its live view uses, as P9 already asks (P4); and the cost of a connected viewer or bridge measured on the performance gates, with no cost when none is connected (P7). It also asks P9 for a dump flushed at a pause and for value-change events of watched signals, now planned items of P9 M4 and M3. **Order, chosen by the maintainer on 2026-11-30:** M1 right after P8 M1, M2 after P8 M3, M3 after P9 M5, M4 after M3, one side milestone at a time; M1 comes before P8 M1b because it needs nothing beyond main.
 
@@ -155,6 +145,8 @@ Three proposals that followed from the review were approved on the same day:
 <a id="next-work"></a>
 
 ## Next work from the November 29 handoff
+
+This section preserves the November 29 order. For current tasks see the [updated handoff](../../HANDOFF.md).
 
 The maintainer chooses the next task. The recommended order starts with P10 M1, the P5.0 inventory and the P4 censuses. T4 applies to every new measurement series. T5 produces proposals for review, and T6 follows the dependencies below. The handoff gives the commands, test cases and decisions for each task. [Work order](../../HANDOFF.md)
 

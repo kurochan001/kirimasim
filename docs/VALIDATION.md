@@ -2,6 +2,21 @@
 
 [日本語](VALIDATION.ja.md) · The English version is authoritative when the versions differ.
 
+<a id="p7-checks"></a>
+
+## P7 checks and 0.6.2 distribution (2026-12-17 JST)
+
+- **Local CI on `main`.** At `8ebbc67a0c9c` all 24 checks passed on macOS arm64. CTest passed 23,991 tests in each of dev, ASan and UBSan. Release passed 23,992. These runs include the bundled name-table cases.
+- **G9 with external inputs.** The [name-table check](../tests/context/run_name_table.py) found all 1,872 static declarations on both the VM and native paths with islands enabled. Of 26 circuits, 15 loaded a native module and 11 used the VM fallback. For this check set both CMake cache paths, `KIRIMASIM_G9_SUITE` for kirimasim-tests and `KIRIMASIM_G9_IBEX` for the directory containing `tb.sv` and `verilog/`. Build and run `ctest --preset dev -R '^context_name_table$' -V`. The script checks the input hashes.
+- **External judge.** Rechecking 727 previously nonpassing cases from kirimasim-tests `08796c261` gave 56 passes, 31 skips and 640 failures. Each verdict agreed between source and saved SIR. This selected population is separate from CTest and the frozen 1,466-case P1 population. [Judging rules](spec/TEST_SUITE.md#external-kirimasim-tests-cases)
+- **G12.** After the fixes for #249–#263 and #276–#278, the repository had no open issues labelled `bug` at this check. Recheck the [live list](https://github.com/kurochan001/kirimasim/issues?q=is%3Aissue+is%3Aopen+label%3Abug) at P7 exit.
+- **Release.** The [seven distribution jobs](https://github.com/kurochan001/kirimasim/actions/runs/49833020767) passed for tag `v0.6.2` (`e5be7a7c9d8d`). The Linux x86-64 and macOS arm64 jobs checked the archives and ran the bundled counter on both tiers, directly and through the setup action. The macOS archive targets 14.0. Tests ran on `macos-26` and locally on macOS 27.2.1. Execution on macOS 14 itself is unconfirmed.
+
+[Local SPI measurements](BENCHMARKS.md#p7-g6) cover G6. [P7 exit](notes/p7-exit-proposal.md) also requires Linux and macOS CI on the exit commit.
+
+## Earlier validation
+
+
 Release 0.3.0 (`f0abaff2`) passed all 23 local CI checks on macOS arm64 and all 14 hosted CI jobs. [Release CI](https://github.com/kurochan001/kirimasim/actions/runs/45891579647)
 
 | Check | 0.3.0 result |

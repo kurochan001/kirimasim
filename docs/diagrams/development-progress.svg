@@ -15,7 +15,7 @@
   <rect x="1" y="1" width="678" height="623" rx="12" fill="#fcfdfb" stroke="#cdd8d9"/>
   <path d="M25 25v22" stroke="#007d69" stroke-width="4"/>
   <text x="38" y="47" class="title">Development progress</text>
-  <text x="655" y="44" class="date" text-anchor="end">2026-12-13</text>
+  <text x="655" y="44" class="date" text-anchor="end">2026-12-17</text>
   <rect x="24" y="69" width="204" height="48" rx="6" fill="#edf2f2"/>
   <path d="M37 93l4 4 7-9" fill="none" stroke="#385866" stroke-width="2.5"/>
   <text x="56" y="99" class="phase">P0–P6</text>
@@ -35,10 +35,10 @@
   <text x="25" y="240" class="section">P7 progress</text>
   <path d="M24 253h632" stroke="#bdccce"/>
   <text x="26" y="279" class="name">UVM and testbench speed</text>
-  <text x="654" y="279" class="status active" text-anchor="end">W1–W5 complete · 5 SPI tests replayed</text>
+  <text x="654" y="279" class="status active" text-anchor="end">W1–W5 complete · 10 SPI timings passed</text>
   <path d="M24 289h632" stroke="#dce4e4"/>
   <text x="26" y="313" class="name">Parallel execution</text>
-  <text x="654" y="313" class="status" text-anchor="end">M2 workers available on request</text>
+  <text x="654" y="313" class="status" text-anchor="end">M0–M4 implemented · M5 pending</text>
   <path d="M24 323h632" stroke="#dce4e4"/>
   <text x="26" y="347" class="name">Final tuning of RTL speed</text>
   <text x="654" y="347" class="status" text-anchor="end">Planned after P15 M4</text>

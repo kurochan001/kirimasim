@@ -62,6 +62,8 @@ export KIRIMASIM="$PWD/build/release/src/driver/kirimasim"
 `c++` という名前の C++20 コンパイラ（または `--cxx=` で与えるもの）が要ります。
 `kirimasim lib-create` にはソースからのビルドが要ります。
 
+[アーカイブと SHA-256 一覧](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.2)は一緒に取得してください。0.6.2 の配布ファイルは 12 月 17 日（日本時間）に同じタグから再ビルドしました。対象は glibc 2.38 以降の Linux x86-64 と macOS arm64（配布対象の下限 14.0）です。[検証環境](VALIDATION.ja.md#p7-checks)
+
 チェックアウトがすでにある場合は、そのルートディレクトリで
 `cmake --preset release`から実行してください。`KIRIMASIM`は、このマニュアルで使う
 シェル変数です。kirimasimが設定として読み取る環境変数ではありません。実行ファイルを
@@ -84,19 +86,21 @@ native FST 出力は、この固定版 libfst を使います。
 ### CI でリリースを使う
 
 GitHub Actions のワークフローは、リリースのアーカイブを、同じタグにある setup
-action で入れてから、`PATH` 上の `kirimasim` を実行できます。`vX.Y.Z` はリリースの
-タグに置き換えてください。
+action で入れてから、`PATH` 上の `kirimasim` を実行できます。次の例では 0.6.2 に付属するカウンタを実行します。
 
 ```yaml
-- uses: kurochan001/kirimasim/setup@vX.Y.Z
+- id: kirimasim
+  uses: kurochan001/kirimasim/setup@v0.6.2
   with:
-    version: X.Y.Z
-- run: kirimasim --top=tb counter.sv tb.sv
+    version: '0.6.2'
+- run: |
+    EXAMPLE="${{ steps.kirimasim.outputs.path }}/share/kirimasim/examples/user_manual"
+    kirimasim --top=tb -I "$EXAMPLE/include" "$EXAMPLE/counter.sv" "$EXAMPLE/tb.sv"
 ```
 
-`version` には `0.7.0` や `v0.7.0` のようなリリース、または既定の `latest` を
+`version` には `0.6.2` や `v0.6.2` のようなリリース、または既定の `latest` を
 与えます。action が動くのは、`ubuntu-24.04` のような glibc 2.38 以降の Linux x86-64
-のランナーと、macOS arm64 のランナーです。アーカイブは展開する前にリリースの SHA-256
+のランナーと、macOS 14 以降の arm64 のランナーです。アーカイブは展開する前にリリースの SHA-256
 の一覧と照合し、入れた版とアーカイブのディレクトリを出力 `version` と `path` で返します。
 コンパイラは入れません。`--tier=native` にはランナー上の `c++` が要り、GitHub が用意する
 ランナーにはあります。動かない参照にしたいときは、タグの代わりにタグが指すコミットを
@@ -205,6 +209,18 @@ flowchart LR
 成功しても、SIRへの変換や実行が可能とは限りません。slangが受理する構文の中には、
 kirimasimがまだ実装していないものがあります。
 
+### 階層を調べる
+
+カバレッジの範囲を選ぶ前に `inspect` でインスタンスのパスを調べられます。リポジトリ直下で実行します。
+
+```sh
+"$KIRIMASIM" inspect --top=tb -f docs/examples/user_manual/files.f \
+  --depth=all --format=json
+```
+
+JSON に `tb` と `tb.dut` が現れます。カウンタだけを調べるには `--instance=tb.dut` を指定します。照会はエラボレーションで終わるため、成功しても実行できるとは限りません。
+
+
 ### SIRへの変換と内容の確認
 
 [SIR](GLOSSARY.ja.md#sir)はフロントエンドと実行の間で使う型付き命令と格納領域の表現で、位置づけは[処理の流れ](ARCHITECTURE.ja.md#処理の流れ)で確認できます。
@@ -260,6 +276,23 @@ find build/native-example/cache -name model.cpp -print
 `native_calls` が正なら、実際に生成コードが呼ばれています。島の所属を調べるには
 `--report-islands`、生成コードの効果を VM と照合するには `--tier-check` を使います。
 [実行オプション](REFERENCE_MANUAL.ja.md#p3-の実行オプション)
+
+<a id="code-coverage"></a>
+
+### コードカバレッジを測る
+
+```sh
+"$KIRIMASIM" --top=tb -f docs/examples/user_manual/files.f \
+  --tier=native --sim-threads=2 --coverage=coverage.json \
+  --code-coverage=line,branch,toggle --coverage-scope=tb
+```
+
+カウンタは `t=50 ns q=4` で終了します。`coverage.json` の `code` に `tb` とその子孫の測定値が入ります。機能カバレッジだけを測るには `--coverage` だけを指定します。計測対象を含む設計を再実行するときは、`--dump-sir=1` と `--load-sir` でコードカバレッジの種類と範囲の起点をそろえ、出力先とスレッド数は実行時に指定します。
+
+スレッド数の上限が 2 のとき、シミュレーションを進めるスレッドに加えてワーカーを 1 つ使えます。小さな設計では 1 スレッドだけで動くこともあります。[実行オプション](REFERENCE_MANUAL.ja.md#p3-の実行オプション)
+
+<a id="vpi-plugin"></a>
+
 
 ### C pluginのVPIを使う
 

@@ -9,7 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A [name-table regression](tests/context/run_name_table.py) compares VM and native lookup with static islands enabled. The full check takes the 25 fixed workloads and Ibex as external inputs.
+
+### Fixed
+
+- DPI-C task exports now propagate a disable or process kill through the importing task without copying cancelled outputs (#249).
+- [VPI](docs/spec/VPI_SPEC.md) evaluates expression arguments on each value request in the live caller. An unused argument has no side effects. Registration can override built-in system tasks and functions except timing checks. Finish and stop requests follow normal simulation control (#251, #259, #260).
+- VPI now preserves errors across repeated queries, checks scalar selections and writes through automatic bindings, and corrects callback, registration and value conversions (#250, #252–#258, #263). A path at an unconnected variable output reports why there is no delay transfer (#262).
+- Class-handle comparisons accept compatible interface and base-class views (#261).
+- The external [test judge](docs/spec/TEST_SUITE.md#external-kirimasim-tests-cases) now checks output, diagnostics, waveform expectations and explicit numeric exit statuses (#264).
+
 ## [0.6.2] - 2026-12-16
+
+**Archive update, 2026-12-17 JST.** The [release workflow](https://github.com/kurochan001/kirimasim/actions/runs/49833020767) rebuilt the Linux and macOS archives from the original tag and replaced the SHA-256 file. The macOS arm64 build now targets 14.0. Download the archive and sums together.
 
 A patch release of 0.6 with the P7 work done so far, and the first release with binary archives. The five UVM optimization tasks of P7, W1 to W5, are complete: the VM collects its heap only under pressure, lowering finds what subroutines write through their calls faster, and the five `spi_avip` tests run from saved SIR. `--sim-threads=N` runs independent generated bodies of a static island on several threads; `--code-coverage` records line, branch and toggle coverage; `kirimasim inspect` shows the elaborated hierarchy without simulating. The front end moves to upstream slang `ee345d42` with forty-nine patches on the fork that fix bugs of slang. Input that the standard makes illegal is now an error in many places where it was accepted, among them `%v` with an argument wider than one bit and a variable with an initializer in a static task, function or block without `static`. Random draws give different numbers from this version on, also with the same `--seed`. Archives for Linux x86-64 and macOS arm64 come with the release, and the setup action `kurochan001/kirimasim/setup@v0.6.2` installs one on a GitHub Actions runner.
 

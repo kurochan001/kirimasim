@@ -6,6 +6,21 @@ Elapsed time measures speed under the recorded conditions, while
 [PerfCount](GLOSSARY.md#perfcount) measures operation counts without establishing
 elapsed-time performance.
 
+<a id="p7-g6"></a>
+
+## SPI UVM timing and coverage cost (P7 G6, 2026-12-17)
+
+At `8ebbc67a0c9c` on an Apple M5 Max, each of the five `spi_avip` tests produced the same stdout from source and saved SIR. All ten medians were within the 1.05× limit relative to [W5](#p7-spi-avip). The one-minute load peaked at 7.24 during timing, below the limit of 9. The earlier series peaked at 15.76 and remains exploratory.
+
+| Median of five runs per test | From source | From saved SIR |
+| --- | ---: | ---: |
+| Range across five tests | 0.6203–0.6518 s | 0.2994–0.3322 s |
+| Sum of medians | 3.1779 s | 1.5885 s |
+| Including one save (0.5689 s) where needed | 3.1779 s | 2.1574 s |
+
+The totals estimate one run of each test. A separate series measured functional, line, branch and toggle coverage in 300 timed simulations. Enabling all four cost 1.395× the time from source and 1.787× from saved SIR, taking the median of the five per-test ratios. [Per-test results, measurement conditions and samples](measurements/2026-12-17/p7-g6/summary.md)
+
+
 <a id="p15-coremark-2026-12-13"></a>
 
 ## CoreMark on CVA6 and Ibex (P15 M1, 2026-12-13)

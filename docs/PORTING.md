@@ -93,8 +93,7 @@ arguments. Identify the wrapper's reset, clock, stimulus and checking behavior
 and express what can be supported in a SystemVerilog testbench. Explicit C
 plugins may use the [documented VPI subset](notes/vpi-execution.md), including
 [whole-net writes](notes/vpi-net-write-execution.md); rebuild against the public
-header and check each API. There is no implicit `-m`/`-M` plugin search. DPI-C
-and cocotb integration remain unavailable. See the upstream
+header and check each API. There is no implicit `-m`/`-M` plugin search. P5 added [DPI-C imports and exports](REFERENCE_MANUAL.md#dpi-scalar-imports) and [cocotb support through VPI](notes/p5-uvm-bringup.md#foreign-integration). See the upstream
 [model connection documentation](https://verilator.org/guide/latest/connecting.html)
 for the interface whose use must be identified.
 
@@ -115,9 +114,7 @@ kirimasim --top=top design.sv
 
 These are illustrative forms, not a verified Lyra execution example.
 The README documents forwarding frontend arguments to slang; check the
-installed `lyra --help` for the accepted forms. Lyra is not installed in the
-validation environment; its executable version, this command's execution
-and the full frontend-option mapping are **unconfirmed**. Run the same small
+installed `lyra --help` for the accepted forms. The exact command above and the full frontend-option mapping remain **unconfirmed**. Run the same small
 original design on the installed build to verify them. Translate settings
 from `lyra.toml` into explicit sources and options; kirimasim has no Lyra
 project reader or `run`, `check`, `build`, `emit cpp` or `dump` subcommands.
@@ -233,12 +230,7 @@ design samples for those commands, not general parity or Icarus 13.0 parity.
 The external documentation links were checked on 2026-10-29; their moving
 pages may describe a different build from an installed executable.
 
-Lyra execution remains unconfirmed as explained above. Wider language
-coverage must be checked in [P1 Support](P1_SUPPORT.md) and the dated
-[Icarus comparison](notes/icarus-13-comparison.md). Class objects now have a
-[documented execution subset](notes/class-source-execution.md); broader class
-combinations, clocking, concurrent assertions, coverage, additional VPI APIs and
-DPI-C remain unfinished. [Native FST](notes/fst-execution.md), [simple conditional
+For a verified Lyra run, see the [Linux Ibex comparison](BENCHMARKS.md#ibex-coremark-linux-lyra-single-unit). Check language coverage in [P1 Support](P1_SUPPORT.md) and the dated [Icarus comparison](notes/icarus-13-comparison.md). The [class examples](notes/class-source-execution.md), [P5 exit record](notes/p5-exit.md#left-for-later) and [coverage options](USER_MANUAL.md#code-coverage) describe current support and limitations. [Native FST](notes/fst-execution.md), [simple conditional
 specify paths](notes/specify-state-execution.md) and [explicitly clocked class bodies](notes/class-clocked-execution.md)
 are available within their documented boundaries. Shared input flags do not enable unfinished features.
 Record versions, original inputs, options, stdout, stderr and exit codes

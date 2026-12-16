@@ -10,6 +10,11 @@ kirimasim の現在の状況は[README](../README.ja.md)にあります。この
 各区切りの詳しい記録は[P1の進捗](notes/p1-icarus-progress.ja.md)に、利用者から見た変更は
 [CHANGELOG](../CHANGELOG.ja.md)にあります。
 
+## P7 と初のバイナリ配布（2026-12-16〜17）
+
+[0.6.2](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.2) に UVM 高速化 5 項目、任意の並列実行、設計照会、行・分岐・トグルのカバレッジを収録しました。12 月 17 日（日本時間）に同じタグから両アーカイブを再ビルドしました。[配布と開発版の検証](VALIDATION.ja.md#p7-checks)・[SPI の測定](BENCHMARKS.ja.md#p7-g6)
+
+
 ## README の整理（2026-11-01）
 
 [整理前の README 全文](history/README_2026-11-01.ja.md)に、公開 main `b56fae24` の

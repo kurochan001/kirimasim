@@ -27,7 +27,7 @@ Unfiltered dev passes 12,140/12,140 with no failures/skips; external measurement
 The [approved P1 scope](spec/P1_SCOPE.md) runs its closed exit list and compares it
 with Icarus Verilog 13.0 on 188 probes. Unsupported forms below remain unimplemented.
 See the [comparison progress](notes/p1-icarus-progress.md) for measured gaps.
-The remaining-work section says what the list names and what moves to P5 and P6.
+The remaining-work table separates P1 deferrals from support added in later releases.
 
 The [source event-NBA stage](notes/event-nba-source-execution.md) `c4be8ade` adds
 1,018 original designs, integrated with main fixes `9a81a55e` and `b91bd3d7`.
@@ -105,7 +105,7 @@ expected 0 for a negative string accept either reading since kirimasim-tests
 | Front end | Preprocessing, parsing, type checking and elaboration through pinned slang ([ledger](notes/slang-patches.md)) | slang accepting a construct does not make it executable in kirimasim |
 | Hierarchy | Modules; `input`, `output`, `inout`; parameters, `localparam`, `defparam`; generate blocks; instance arrays; hierarchical names. An `input` port of a real, string, queue, dynamic array or unpacked-structure type declared with no `var` keyword runs as the variable that `input var` declares (rule approved 2026-11-12: 23.2.2.3 makes such a port a net, which 6.7.1 allows only for 4-state types; slang takes the declaration, and the port has one source, its connection) | Module `ref` ports remain unsupported; other nets of an unpacked structure type (a `wire` of one, an `inout` port of one) remain unsupported; static partial `inout` connections use the [documented physical-identity subset](notes/partial-inout-port-execution.md) |
 | Shared declarations | Packages, imports, `$unit`, interfaces and modports | Virtual interfaces run since P5 ([exit record](notes/p5-exit.md)); source class objects and non-parameterized static properties have the execution subsets below |
-| Configuration and module timing | Source-level configs, top selection and bindings; specparams; the [first scalar specify module-path subset](notes/specify-execution.md), including edge qualification, twelve-transition delays and force continuation; [simple conditional/fallback paths](notes/specify-state-execution.md) | Library map files, passive paths and SDF remain unsupported; vector and conditional edge-sensitive paths, pulse control and timing checks run since P6 ([plan](notes/p6-timing-plan.md)) |
+| Configuration and module timing | Source-level configs, top selection and bindings; specparams; the [first scalar specify module-path subset](notes/specify-execution.md), including edge qualification, twelve-transition delays and force continuation; [simple conditional/fallback paths](notes/specify-state-execution.md) | Vector and conditional edge-sensitive paths, pulse control, timing checks and [SDF annotation](notes/p6-sdf-execution.md) run within the P6 subset. Library map files and passive paths remain unsupported. |
 | Integral values | Arbitrary-width 2-state and 4-state values, signed and unsigned arithmetic, X/Z propagation and conversions | Practical memory and execution limits still apply |
 | Other scalar values | `real`, `shortreal`, `realtime`, `string`, named events, null and non-null `chandle` values exchanged with scalar DPI-C imports | DPI-C imports, exports and import tasks run since P5 ([reference](REFERENCE_MANUAL.md#dpi-scalar-imports)); the forms left for later are in the [P5 exit record](notes/p5-exit.md#left-for-later) |
 | Aggregates | Packed/unpacked structures, packed unions, fixed unpacked arrays, multidimensional arrays, static and automatic arrays of structures, unpacked array parameters; slices of fixed-size arrays (`a[l:r]`, `a[b+:w]`, `a[b-:w]`) read, written, compared and passed to input/output/inout | Dynamic arrays/queues have the tested subset below; associative arrays run ([SIR_SPEC](spec/SIR_SPEC.md), [changelog](../CHANGELOG.md)); unpacked unions are not implemented; a slice is not taken as a `ref` actual, by array methods or by streaming |
@@ -120,12 +120,12 @@ expected 0 for a negative string accept either reading since kirimasim-tests
 | Concurrency | `fork` / `join`, `join_any`, `join_none`, `wait fork`, `disable fork`, parent execution of fork-local declarations with shared static storage, shared lexical automatic capture, disable of named sequential/parallel blocks and tasks | Capture follows the typed subset below; object/event boundaries and automatic event limits remain as listed below. [Named-fork scope activity](notes/named-fork-disable-execution.md) retains descendants after scope/call exit |
 | Subroutines | Static/automatic functions and tasks, recursion, default arguments, `input`, `output`, `inout`, `ref`, `const ref`; fixed-array, unpacked-structure and array-of-structures arguments/results, including `ref`/`const ref`/`ref static` structure arguments (one reference per member); [aggregate return variables follow the function lifetime](notes/static-aggregate-return-lifetimes.md); tasks that wait | No slice as a `ref` actual (whether 13.5.2 allows one is not confirmed); structures containing events remain unsupported as return values |
 | Nets and resolution | `wire`, `tri`, `wand`, `wor`, `tri0`, `tri1`, `supply0`, `supply1`, `uwire`; multiple drivers and drive strengths | No user-defined nettypes or `interconnect`; `trireg` runs since P6 M5 ([record](notes/p6-charge-storage-execution.md)). Eligible four-state input/output ports with matching width/signedness/domain use per-bit effective wire/tri, wired, pull or supply kinds, including fixed-array elements and static packed parts/concatenations ([scope](notes/port-kind-execution.md)). [Integral conversions](notes/converting-port-execution.md) use strong directed carriers, including explicit casts. [Static partial inout](notes/partial-inout-port-execution.md) uses physical identity too. Nonintegral conversions, inout conversions, partial uwire root legality and force-observable identity connections retain limits |
-| Continuous drivers | Continuous assignments and their rise/fall/turn-off delays, including net declaration assignments | A bare delayed net declaration such as `wire #5 n;` is not implemented; its delay would apply to every driver |
+| Continuous drivers | Continuous assignments and their rise/fall/turn-off delays, including net declaration assignments | A delay on a net declaration such as `wire #5 n;` applies to the resolved net. [Net delays](notes/p6-module-paths-execution.md) |
 | Primitives | Built-in logic gates and pulls; six directed MOS and six passive switch kinds on eligible fixed terminals; combinational/sequential UDPs | Switch support is partial: broader partial/retained ports remain; no UDP instances with unconnected ports |
-| Net aliases | Aliases of compatible whole nets | No partial/concatenated/array aliases, incompatible net types, or merging groups already joined separately by aliases or ports |
+| Net aliases | Whole nets, parts, concatenations and arrays of compatible nets | [P6 alias and port rules](notes/p6-charge-storage-execution.md) apply bit by bit. Incompatible net types remain errors. |
 | Procedural drivers | `assign` / `deassign`, `force` / `release` on supported integral targets | No real/whole-unpacked-array target or force of a scalar net connected through a port; constant array elements are supported |
-| Assertions | Immediate `assert`, `assume`, `cover`; deferred immediate assertions (`#0`, `final`); [selective pending-report cancellation by label](notes/deferred-label-cancellation.md) | No concurrent assertions or module-item deferred assertions; a deferred assertion action cannot call a task that may wait |
-| Scheduler | All time-slot regions and the reference scheduling algorithm; pending reports in Observed; strobe/monitor output in Postponed; input-only `#1step` clocking | Program initial threads inherit their group and origin through calls/forks; broader clocking and concurrent assertions remain unsupported |
+| Assertions | Immediate `assert`, `assume`, `cover`; deferred immediate assertions (`#0`, `final`); [selective pending-report cancellation by label](notes/deferred-label-cancellation.md) | P5 added [single-clock concurrent assertions](spec/ASSERTION_COVERAGE_SPEC.md). A deferred assertion action cannot call a task that may wait. |
+| Scheduler | All time-slot regions and the reference scheduling algorithm. Clocking blocks support input, output and inout signals. | Edge skews and a `#1step` output skew remain unsupported. [Clocking and assertion limits](REFERENCE_MANUAL.md) |
 
 `randcase` weights wider than 32 bits are not implemented.
 
@@ -721,7 +721,7 @@ For option syntax, defaults and runtime outcomes, see the
 
 | Purpose | Implemented interface |
 | --- | --- |
-| Run / inspect | `kirimasim [options] <files> [+plusargs]`, `kirimasim parse`, `--help`, `--version` |
+| Run / inspect | `kirimasim [options] <files> [+plusargs]`, `kirimasim parse`, [`kirimasim inspect`](spec/INTROSPECTION_SPEC.md), `--help`, `--version` |
 | Sources and tops | `-f <file>`, `--top=<name>` / `--top <name>` through slang |
 | Include paths | `-I<dir>` / `-I <dir>`, `+incdir+<dir>`; local lookup first, then user-directory order |
 | Macros | `-DNAME[=value]` / `-D NAME[=value]`, `+define+NAME[=value]`; omitted value `1`, explicit empty value preserved, first predefinition retained |
@@ -734,7 +734,7 @@ For option syntax, defaults and runtime outcomes, see the
 | Wall-clock limit | `--max-wall-time=<seconds>`; whole seconds, 0 disables; compilation excluded; ends with code 4 / `wall_time_limit` and runs `final`; `--max-time-ok` does not apply |
 | Random seed | `--seed=<n>` |
 | Source initial values | `--init-values=x\|zero\|one\|random` (default `x`): select defaults for uninitialized four-state integral variables and fresh memory elements; explicit initializers and standard invalid-read values are preserved |
-| Inspection | `--dump-sir`, `--stats=json` |
+| Inspection | `--dump-sir`, `--dump-sir=1`, `--load-sir=<file>`, `--stats=json`, `--result=<file>`, `--coverage=<file>` and [code coverage](USER_MANUAL.md#code-coverage) |
 | Bounds diagnostics (from `dec94ff`) | `--bounds-check=off\|warn` (default `off`): warn once per source position for invalid packed selections/fixed-array indices and print final access counts; normal read/write/NBA values are preserved |
 | Removed-pulse diagnostics | `--report-pulses` (default off): report each pending transition removed by an inertial delay as a positioned note with the cancellation time; values, scheduling and counters are preserved |
 | Condition diagnostics | `--cond-x=off\|warn\|error` (default `off`): report X/Z bits in `if` and `?:` conditions and `case` selectors. `warn` reports each source position once and counts evaluations; `error` raises a design runtime error. Values and branch selection are preserved |
@@ -784,8 +784,8 @@ denominators and the unconfirmed direct 2023 edition audit are unchanged.
 
 | Status | Features |
 | --- | --- |
-| Moves to P5 under the closed exit list | Class and dynamic-container forms beyond the matrices, VPI beyond the first subset, remaining `%p` handle/storage forms, unsupported `$fread` shapes and the limits listed above |
-| Moves to P6 under the closed exit list | Switch-level modeling beyond the matrices; remaining specify paths, pulse controls and timing checks |
+| Deferred at P1 exit to P5 | Class and dynamic-container forms beyond the matrices, VPI beyond the first subset, remaining `%p` handle/storage forms, unsupported `$fread` shapes and the limits listed above |
+| Deferred at P1 exit to P6 | Switch-level modeling beyond the matrices; remaining specify paths, pulse controls and timing checks |
 | P1 container integration | Shared heap, typed SIR/VM, automatic collection and heap waits are connected to 496 source cases; remaining language forms are listed above |
 | P2 (complete) | SIR format 1 and the shared runtime boundary in C ABI 0.5 use P1 exit commit `241e6aaf` as their baseline. [Exit results](notes/p2-runtime-review.md) |
 | P3 (complete in 0.3.0) | Tier 2 C++ generation, static-island analysis and both Ibex/CoreMark targets. [Exit results](BENCHMARKS.md#p3-performance-targets) |
@@ -793,6 +793,7 @@ denominators and the unconfirmed direct 2023 edition audit are unchanged.
 | P5 (complete in 0.5.0) | UVM, DPI-C, constrained randomization, concurrent assertions and sampled-value functions, clocking blocks, virtual interfaces, functional coverage and the VPI that cocotb uses. [Exit record](notes/p5-exit.md) |
 | P6 (complete in 0.6.0) | `trireg` nets, `alias`, `inout` connections joined bit by bit, delays declared on nets, module paths of every form with pulse control, the twelve timing checks with negative limits, VPI for module paths and timing checks, and `$sdf_annotate`. [Plan](notes/p6-timing-plan.md) · [Acceptance record](notes/p6-acceptance-execution.md) |
 | P6 embedding (complete in 0.6.1) | `kirimasim lib-create`: a DPI-C library of a design, with a wrapper module that a SystemVerilog host compiles in place of the top, run by kirimasim and Verilator 5.054 as hosts, and a waveform file for each instance. [Embedding plan](notes/p6-embedding-plan.md) |
+| Released in 0.6.2 | [Parallel execution](notes/p6-parallel-execution-plan.md#implementation) for eligible native code, static inspection, line, branch and toggle coverage, and [five UVM optimizations](notes/p7-uvm-baseline.md). [Current phases](../README.md#phases) |
 | Broader later-phase plans | Support beyond the closed exit list and P5: the forms the [P5 exit record](notes/p5-exit.md#left-for-later) leaves for later, and `let` |
 | Extensions and external interfaces to inventory | Encrypted IP, legacy PLI, library maps and tool-specific extensions; compare original probes and define compatibility policy before claiming support |
 | Outside the current language targets | VHDL/mixed-language and analog/mixed-signal designs |
@@ -803,8 +804,7 @@ remain unsupported. Other planned tooling includes an interactive debugger and a
 
 The VM executes the language subset in this inventory. With `--tier=native`,
 eligible RTL runs as generated C++ and the other processes use the VM in the
-same simulation. Python integration through cocotb depends on the broader VPI
-work scheduled for P5. [Execution modes](REFERENCE_MANUAL.md#p3-execution-options)
+same simulation. The [cocotb checks](../tools/run_cocotb_checks.py) exercise the VPI subset added in P5. [Execution modes](REFERENCE_MANUAL.md#p3-execution-options)
 
 ## First VPI execution subset
 
@@ -828,7 +828,7 @@ that selected type; the parent declaration and neighboring bits are preserved.
 tasks/functions, static numeric reflection, variable writes/force/release and
 supported callbacks. [Whole-net writes](notes/vpi-net-write-execution.md) add
 immediate point-net deposits and registered-net force/release. Selected/delayed
-net writes, passive deposits and additional object/callback/API forms remain work; the VPI that cocotb 2.1.0 uses runs since P5. This does not establish overall P1 completion.
+net writes, passive deposits and additional object/callback/API forms remain work; the VPI that cocotb 2.1.0 uses runs since P5.
 
 [Variable release results](notes/vpi-release-results.md) fill caller output after successful release. Supported whole-net release also returns the current value in the requested format.
 

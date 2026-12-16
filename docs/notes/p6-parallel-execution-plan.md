@@ -29,7 +29,7 @@ Use several CPU cores for one simulation, with results identical to a run on one
 - **What a parallel task must prove.** A fused region becomes one parallel task only after its slot writers are shown disjoint and its read dependencies, side effects and runtime observers are certified. Its outputs and its ordered NBA interval need a deterministically ordered kernel commit between dependent work. Parallel execution has a separately reviewed scheduler contract and uses Context-owned scratch and wait state ([P4 proposal](p4-performance-proposal.md), "P6").
 - **Where parallelism may go.** RUNTIME_ABI 8 (approved 2026-10-19): only static islands with no side effects run in parallel, and processes with `$display`, DPI-C, random numbers or `$finish` run on the main thread in the default order, so that results do not change with the number of threads; UNSPECIFIED_BEHAVIOR Q1 records it against clause 4.5. RUNTIME_ABI 5 also requires that VPI and DPI-C calls be made only from the execution kernel's thread. RUNTIME_ABI 5 (draft) limits future multithreaded execution to parallelism inside static islands, with the form of the boundary unchanged.
 - **What other plans ask of P6.** P9: every thread stops at a time-slot boundary before a pause (a barrier). P11: a snapshot is taken only after that barrier, with every thread parked holding no lock that the child of `fork()` needs, or an in-process snapshot is refused. P12: coverage counts do not depend on the number of threads. P8 preparation 6a and 6b concern embedding, not this plan.
-- **Targets.** The formal ratios of P7 are set after the measurements of P5 and P6 (PERFORMANCE 2). The Verilator reference of P3 and P4 is single-threaded.
+- **Targets.** [PERFORMANCE 2](../spec/PERFORMANCE.md#2-goals-draft) defines the P7 gates approved on 2026-12-15. The Verilator comparison uses one thread.
 
 ## Why it waits for P15
 
@@ -58,7 +58,7 @@ Parallel threads can only divide the work that is not serial. On Ibex at `a07f2d
 ## Order and dependencies
 
 - Switch-level work and embedding, the rest of P6, do not wait for this plan (approved 2026-11-29).
-- M0 starts after P15's M2 has measured R2, as the entry criterion asks; a person then sets the threshold, and M1 to M5 start only if the measured share is below it. M1 needs M0. M2 needs M1. M3 needs M2. M4 needs M2 and the parts of P9, P11 and P12 that exist by then. M5 comes last, before P7's final tuning.
+- The December 14 M0 measurement on two-state CVA6 met the entry criterion. M1–M4 followed. The [P7 exit criteria](p7-exit-proposal.md) require the M5 report without waiting for P15 M2–M4.
 - P15's M3 and M4 change the generated bodies that M3 divides; whichever lands second adapts to the first.
 
 ## What this plan does not promise
