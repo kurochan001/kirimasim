@@ -372,6 +372,8 @@ At the end of simulation, report a nonzero count of pending concurrent property 
 | `files` | The waveform files of `--wave` and of `$dumpfile`, as the paths were given, and coverage files once they exist | Always, possibly empty |
 | `timing` | Wall-clock and CPU time of the process in seconds | Always |
 
+**Source coordinates ([#279](https://github.com/kurochan001/kirimasim/issues/279)).** For both frontend diagnostics and runtime reports, `first_error.line` and `first_error.column` use the one-based line and byte column of [SIR_SPEC 1](SIR_SPEC.md#1-design-principles). Omit an unavailable coordinate. A line without a column locates only the line. Keep the existing macro and include location rules. To obtain a zero-based UTF-16 offset, count the UTF-16 code units in the source bytes preceding the indicated byte.
+
 ```json
 {
   "schema": "kirimasim.result/1",

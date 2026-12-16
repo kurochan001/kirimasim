@@ -346,6 +346,8 @@ slang が固定版 `ee345d42` からエラーにする `edge-path-no-data-source
 | `files` | `--wave` と `$dumpfile` の波形ファイル（パスは与えられたとおり）と、カバレッジのファイル（できてから） | 常に（空のこともある） |
 | `timing` | プロセスの実時間と CPU 時間（秒） | 常に |
 
+**ソースの座標（[#279](https://github.com/kurochan001/kirimasim/issues/279)）。** フロントエンドの診断と実行時の報告のどちらでも、`first_error.line` と `first_error.column` は SIR_SPEC 1 に従い、1 始まりの行とバイト単位で 1 始まりの列を使う。取得できない座標は省く。列がなく行だけがあるときは、その行だけを指す。マクロとインクルードの位置の規則は変えない。0 始まりの UTF-16 の位置に直すには、行頭から指定されたバイトの直前までを UTF-16 のコード単位で数える。
+
 ```json
 {
   "schema": "kirimasim.result/1",

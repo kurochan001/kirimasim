@@ -679,6 +679,7 @@ The byte views use the service 2 representation, are borrowed through return, an
 have a null pointer only at zero length. An empty file and zero coordinates represent an
 unavailable position. Present line and column numbers start at one. A column requires a line,
 and a line requires a file. An empty scope denotes an unavailable scope.
+The column counts source bytes as in SIR_SPEC 1, including one byte for a tab.
 For a fatal report the level is its evaluated finish number (0, 1 or 2). For all other kinds
 the caller passes zero.
 

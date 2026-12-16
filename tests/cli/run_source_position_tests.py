@@ -163,6 +163,58 @@ def check_design(exe, work, design, warning):
     return failures
 
 
+def check_byte_columns(exe, work):
+    """SIR_SPEC 1, CLI 2.8 and coverage/1 use one-based source bytes (#279)."""
+    for prefix, column in [("/*a*/ ", 7), ("/*あ*/ ", 9), ("/*😀*/ ", 10),
+                           ("/*あ😀*/ ", 13), ("\t/*あ😀*/ ", 14)]:
+        source = f"""module top;
+  bit clk;
+  covergroup cg with function sample(bit v);
+{prefix}point: coverpoint v;
+  endgroup
+  cg samples = new;
+{prefix}cover property (@(posedge clk) 1);
+  initial begin
+    samples.sample(1);
+{prefix}$error("position");
+    #1 clk = 1;
+    #1 $finish;
+  end
+endmodule
+"""
+        (work / "pos.sv").write_text(source, encoding="utf-8")
+        (work / "bad.sv").write_text("module bad;\n  initial begin\n" + prefix +
+                                     "@@@;\n  end\nendmodule\n", encoding="utf-8")
+        bad = run(exe, work, "--result=bad.json", "bad.sv")
+        assert bad.returncode == 2, bad.stderr
+        error = json.loads((work / "bad.json").read_text())["first_error"]
+        assert (error["file"], error["line"], error["column"]) == ("bad.sv", 3, column), error
+        saved = run(exe, work, "--dump-sir=1", CODE, "pos.sv")
+        assert saved.returncode == 0, saved.stderr
+        (work / "pos.sir").write_text(saved.stdout, encoding="utf-8")
+        for design in ("pos.sv", "--load-sir=pos.sir"):
+            result = run(exe, work, CODE, "--result=run.json", "--coverage=cov.json", design)
+            assert result.returncode == 0, result.stderr
+            error = json.loads((work / "run.json").read_text())["first_error"]
+            assert (error["file"], error["line"], error["column"]) == ("pos.sv", 10, column), error
+            cov = json.loads((work / "cov.json").read_text())
+            assert [r["source"] for r in cov["points"]] == [[0, 4, column]] * 2, cov
+            assert [r["source"] for r in cov["directives"]] == [[0, 7, column]], cov
+            assert [0, 10, column] in [r["source"] for r in cov["code"]["points"]], cov
+
+    # A runtime position may lack a column. Code points require complete
+    # positions, so exercise the line-only case without instrumentation.
+    saved = run(exe, work, "--dump-sir=1", "pos.sv")
+    assert saved.returncode == 0, saved.stderr
+    line_only = saved.stdout.replace("line=10;column=14;", "line=10;column=0;")
+    assert line_only != saved.stdout
+    (work / "line.sir").write_text(line_only, encoding="utf-8")
+    result = run(exe, work, "--result=line.json", "--load-sir=line.sir")
+    assert result.returncode == 0, result.stderr
+    error = json.loads((work / "line.json").read_text())["first_error"]
+    assert error["file"] == "pos.sv" and error["line"] == 10 and "column" not in error, error
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--kirimasim", type=Path, required=True)
@@ -172,6 +224,7 @@ def main():
     cases = 0
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
+        check_byte_columns(exe, work)
         for path in DATA.iterdir():
             if path.suffix in (".sv", ".svh"):
                 shutil.copy(path, work / path.name)
