@@ -45,10 +45,10 @@ jobs:
           # AppleClang's are errors, as in CI's clang builds.
           - os: ubuntu-24.04
             platform: linux-x86_64
-            werror: ""
+            cmake_flags: ""
           - os: macos-26
             platform: macos-arm64
-            werror: -DKIRIMASIM_WERROR=ON
+            cmake_flags: -DKIRIMASIM_WERROR=ON -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0
     runs-on: ${{ matrix.os }}
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
@@ -70,7 +70,7 @@ jobs:
           ninja --version
 
       - name: Configure
-        run: cmake --preset release ${{ matrix.werror }}
+        run: cmake --preset release ${{ matrix.cmake_flags }}
 
       - name: Build
         run: cmake --build --preset release
@@ -90,6 +90,7 @@ jobs:
           if [ "$(uname)" = Darwin ]; then
             codesign --force --sign - "dist/$ROOT/bin/kirimasim"
             codesign --verify --strict "dist/$ROOT/bin/kirimasim"
+            test "$(otool -l "dist/$ROOT/bin/kirimasim" | awk '$1 == "minos" {print $2}')" = 14.0
           fi
           cp src/kernel/include/svdpi.h "dist/$ROOT/include/"
           cp -R docs/examples/user_manual "dist/$ROOT/share/kirimasim/examples/"
@@ -158,6 +159,7 @@ jobs:
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
       GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - name: Download the release's assets
         if: github.event_name == 'release' || inputs.upload
