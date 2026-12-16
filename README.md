@@ -17,9 +17,9 @@ IEEE 1800-2023 time-slot scheduling algorithm, while pursuing practical speed.
 AI assists implementation; people approve specifications, test expectations
 and reviews under the [AI policy](docs/spec/AI_POLICY.md).
 
-[Latest release 0.6.1](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.1) · [P7 in progress](#current-status) · [Related repositories and kirima-meta](#related-repositories)
+[Latest release 0.6.2](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.2) · [P7 in progress](#current-status) · [Related repositories and kirima-meta](#related-repositories)
 
-[![P0–P6 are complete. Release 0.6.1 includes lib-create. P7 is in progress. The five UVM optimization tasks are complete. Timing against another simulator is pending. Parallel workers are available for eligible native code. Final RTL tuning follows P15 M4. P8 M1 design inspection is implemented. The setup action is on main. Linux and macOS archives are planned for the next release.](docs/diagrams/development-progress.svg)](#simulation-speed)
+[![P0–P6 are complete. Release 0.6.1 includes lib-create. P7 is in progress; release 0.6.2 carries its work so far. The five UVM optimization tasks are complete. Timing against another simulator is pending. Parallel workers are available for eligible native code. Final RTL tuning follows P15 M4. P8 M1 design inspection is implemented. Release 0.6.2 has Linux and macOS archives, which the setup action installs.](docs/diagrams/development-progress.svg)](#simulation-speed)
 
 **P2 is complete on `main` (2026-11-22, commit `c8eb34ee`).**
 You can save a verified design in SIR format 1 and simulate it again without reading the SystemVerilog source.
@@ -122,6 +122,8 @@ A C context import task can call an SV task that returns without waiting. Functi
 **P7 is in progress on `main`.** On 2026-12-14 the maintainer marked the [five UVM optimization tasks](docs/notes/p7-uvm-baseline.md) complete. W1 added timing by stage. W2 changed when the VM collects the heap. W3 skips the design digest for tables used only within a single VM run, and W4 speeds up analysis of subroutine writes. W5 raised the saved-SIR text and list storage limits to 256 MiB each. All five `spi_avip` tests now [run from saved SIR](#simulation-speed) with the same standard output as from source.
 
 [UVM timing against another simulator](docs/spec/PERFORMANCE.md) remains pending. We first need equivalent runs of the same workload and UVM library, including the simulation settings, transfers, scoreboard results, finish time and UVM diagnostics.
+
+Release 0.6.2 carries the P7 work so far: the five UVM optimization tasks, parallel workers for eligible native code, line, branch and toggle coverage, `kirimasim inspect`, slang `ee345d42` with the fork's patches, and the first binary archives. [0.6.2 release notes](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.2)
 
 Release 0.6.1 completes the embedding plan: `kirimasim lib-create` makes a DPI-C library of a design, with a wrapper module that a SystemVerilog host compiles in place of the design's top. [0.6.1 release notes](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.1)
 
@@ -347,7 +349,7 @@ Each preset writes to `build/<preset>/`. Other presets are `release`, `asan`,
 `ubsan`, `tsan` and `fuzz`; the [Development Guide](docs/DEVELOPMENT.md)
 describes their checks and the required pre-push `tools/local_ci.py` run.
 
-We plan to ship binary archives for Linux x86-64 and macOS arm64 starting with the release after 0.6.1. Each archive will include
+Binary archives for Linux x86-64 and macOS arm64 come with each release from 0.6.2 on. Each archive includes
 `bin/kirimasim`, `include/svdpi.h`, the counter example, `LICENSE` and
 `THIRD_PARTY_NOTICES.md` (D1). The VM runs from an archive without a compiler;
 `--tier=native` needs a C++20 compiler named `c++`, or one given by `--cxx=`.

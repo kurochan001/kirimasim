@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · Development progress</title>
-  <desc id="desc">P0–P6 are complete. Release 0.6.1 includes lib-create. P7 is in progress. The five UVM optimization tasks are complete. Timing against another simulator is pending. Parallel workers are available for eligible native code. Final RTL tuning follows P15 M4. P8 M1 design inspection is implemented. The setup action is on main. Linux and macOS archives are planned for the next release.</desc>
+  <desc id="desc">P0–P6 are complete. Release 0.6.1 includes lib-create. P7 is in progress; release 0.6.2 carries its work so far. The five UVM optimization tasks are complete. Timing against another simulator is pending. Parallel workers are available for eligible native code. Final RTL tuning follows P15 M4. P8 M1 design inspection is implemented. Release 0.6.2 has Linux and macOS archives, which the setup action installs.</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -46,13 +46,13 @@
   <text x="25" y="407" class="section">Distribution</text>
   <path d="M24 420h632" stroke="#bdccce"/>
   <text x="26" y="446" class="name">Release archives</text>
-  <text x="654" y="446" class="status" text-anchor="end">Linux and macOS, from the next release</text>
+  <text x="654" y="446" class="status" text-anchor="end">Linux and macOS, from 0.6.2</text>
   <path d="M24 456h632" stroke="#dce4e4"/>
   <text x="26" y="480" class="name">Compatibility table</text>
   <text x="654" y="480" class="status" text-anchor="end">Checked in CI since 2026-12-07</text>
   <path d="M24 490h632" stroke="#dce4e4"/>
   <text x="26" y="514" class="name">Setup action, image, sv-tests</text>
-  <text x="654" y="514" class="status" text-anchor="end">Setup on main, others not started</text>
+  <text x="654" y="514" class="status" text-anchor="end">Setup in 0.6.2, others not started</text>
   <path d="M24 524h632" stroke="#dce4e4"/>
   <rect x="24" y="540" width="632" height="60" rx="6" fill="#e5f4ef"/>
   <text x="37" y="565" class="name active">UVM timing against another simulator is pending</text>

@@ -16,7 +16,7 @@ and step-by-step workflow.
 For an existing simulator workflow, use the [Porting Guide](PORTING.md).
 The [Documentation Guide](README.md) maps the remaining documents by purpose.
 
-Version 0.6.1 defaults to the tier 1 four-state VM with static islands enabled. Use `--tier=native` to execute eligible RTL as generated C++. Both tiers use the shared kernel. Check the supported forms before using kirimasim on a production design. [P1 support inventory](P1_SUPPORT.md)
+Version 0.6.2 defaults to the tier 1 four-state VM with static islands enabled. Use `--tier=native` to execute eligible RTL as generated C++. Both tiers use the shared kernel. Check the supported forms before using kirimasim on a production design. [P1 support inventory](P1_SUPPORT.md)
 
 ## Contents
 
@@ -100,8 +100,8 @@ against the release's SHA-256 sums before unpacking it, and gives the version
 it installed and the directory of the archive as the outputs `version` and
 `path`. It installs no compiler: `--tier=native` needs `c++` on the runner,
 which GitHub-hosted runners have. For a reference that cannot move, name the
-commit of the tag instead of the tag. Archives start with the release after
-0.6.1, so no earlier release can be installed this way.
+commit of the tag instead of the tag. Archives start with 0.6.2, so no earlier
+release can be installed this way.
 
 ## Run your first simulation
 
@@ -225,7 +225,7 @@ The first command prints the human-readable format-0 diagnostic dump. The second
 
 The fourth command runs the saved design on the native tier with `--tier-check`. Check that the save succeeded before reusing the file. Shell redirection with `>` can leave an empty file if the save fails.
 
-On `main`, the [format-1 limits](REFERENCE_MANUAL.md#saved-sir) are 256 MiB each for text and list storage, up from 64 MiB and 128 MiB respectively in 0.6.1. If several tests use the same design, you can save it once and pass different plusargs when loading it. See the [five SPI tests](BENCHMARKS.md#p7-spi-avip) for the cost of saving and running again.
+From 0.6.2, the [format-1 limits](REFERENCE_MANUAL.md#saved-sir) are 256 MiB each for text and list storage, up from 64 MiB and 128 MiB respectively in 0.6.1. If several tests use the same design, you can save it once and pass different plusargs when loading it. See the [five SPI tests](BENCHMARKS.md#p7-spi-avip) for the cost of saving and running again.
 
 <a id="native-workflow"></a>
 

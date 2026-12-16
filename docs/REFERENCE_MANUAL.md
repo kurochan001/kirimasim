@@ -2,7 +2,7 @@
 
 [日本語](REFERENCE_MANUAL.ja.md) · The English version is authoritative when the versions differ.
 
-This manual describes the command-line interface and runtime behavior of release 0.6.1. See the [P1 support inventory](P1_SUPPORT.md) for tested language forms.
+This manual describes the command-line interface and runtime behavior of release 0.6.2. See the [P1 support inventory](P1_SUPPORT.md) for tested language forms.
 For installation and a guided first run, use the [User Manual](USER_MANUAL.md).
 
 The command-line tables below list the accepted interface at this revision.
@@ -165,7 +165,7 @@ retained by the pinned frontend. See [scope, evidence and boundaries](notes/elab
 | `--max-time-ok` | Off | Map `time_limit` to exit 0 instead of 4 |
 | `--mintypmax=min\|typ\|max` | `typ` | Select a branch of `min:typ:max` expressions, including delays |
 | `--seed=<n>` | `0` | Default seed for `$urandom`, `$urandom_range`, `randcase` and the independent random initial-value stream |
-| `--collect=pressure\|every-safe-point` | `pressure` | On `main` the VM normally collects when the heap grows to twice its size after the last collection. For debugging, `every-safe-point` collects at each safe point where roots or stores have changed. |
+| `--collect=pressure\|every-safe-point` | `pressure` | From 0.6.2 the VM normally collects when the heap grows to twice its size after the last collection. For debugging, `every-safe-point` collects at each safe point where roots or stores have changed. |
 | `--init-values=x\|zero\|one\|random` | `x` | Defaults of uninitialized four-state integral source variables and fresh memory elements |
 | `--stop=finish\|ignore\|error` | `finish` | Select the behavior of `$stop` |
 | `--autoflush` | Off | Flush stdout after each display/write/strobe/monitor task targeting stdout |
@@ -288,7 +288,7 @@ accept the flag without running or reporting pulses.
 
 `--dump-sir` and `--dump-sir=0` print diagnostic format 0. Use `--dump-sir=1` to write a verified design to stdout in format 1. `--load-sir=<file>` verifies the file and runs it in the VM by default. Use `--tier=native` to select native execution. Omit source files and elaboration options when loading. Counters measure the work of the selected mode.
 
-Format 1 on `main` has three limits.
+Format 1 has three limits from 0.6.2 on.
 
 - The entire input file, including whitespace and comments, may occupy up to 256 MiB.
 - The elements of all lists together may occupy up to 256 MiB in memory on the target platform.

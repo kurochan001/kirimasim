@@ -16,9 +16,9 @@ kirimasim は、開発初期のオープンソース SystemVerilog シミュレ�
 実用的な速さを目指します。実装に AI を使い、仕様・期待値・レビューは人が承認します。
 [AI 方針](docs/spec/AI_POLICY.ja.md)を参照してください。
 
-[最新リリース 0.6.1](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.1) · [開発中の P7](#現在の状態) · [関連リポジトリと kirima-meta](#関連リポジトリ)
+[最新リリース 0.6.2](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.2) · [開発中の P7](#現在の状態) · [関連リポジトリと kirima-meta](#関連リポジトリ)
 
-[![P0〜P6 は完了。0.6.1 に lib-create を収録。P7 は進行中。UVM 高速化の W1〜W5 は完了し、他のシミュレータとの速度比較は保留。条件を満たす生成コードで並列実行が可能。RTL の最終調整は P15 M4 の後。P8 M1 の設計照会は実装済み。セットアップアクションは main に実装済み。Linux と macOS の配布は次のリリースからの予定。](docs/diagrams/development-progress.ja.svg)](#シミュレーション速度)
+[![P0〜P6 は完了。0.6.1 に lib-create を収録。P7 は進行中で、ここまでの成果を 0.6.2 に収録。UVM 高速化の W1〜W5 は完了し、他のシミュレータとの速度比較は保留。条件を満たす生成コードで並列実行が可能。RTL の最終調整は P15 M4 の後。P8 M1 の設計照会は実装済み。0.6.2 から Linux と macOS のアーカイブを配布し、セットアップアクションで導入可能。](docs/diagrams/development-progress.ja.svg)](#シミュレーション速度)
 
 **2026-11-22 に P2 が完了しました（`main` の `c8eb34ee`）。**
 検証済みの設計を中間表現 SIR の形式 1 で保存し、SystemVerilog ソースを読み直さずにシミュレーションできます。
@@ -119,6 +119,8 @@ C の `context` インポートタスクから、待機しない SV タスクを
 **`main` では P7 を進めています。** 2026-12-14 に保守者が [UVM 高速化の 5 項目](docs/notes/p7-uvm-baseline.ja.md)を完了と判定しました。W1 で段階別の計測ツールを追加し、W2 で VM がヒープを回収するタイミングを変更しました。W3 で 1 回の VM 実行内でのみ使う解析表の設計ダイジェストの計算を省き、W4 でサブルーチンの書き込み範囲の解析を高速化しました。W5 で保存 SIR のテキストとリストの記憶域の上限をそれぞれ 256 MiB に引き上げ、`spi_avip` の全 5 試験を[保存した SIR から実行](#シミュレーション速度)できるようになりました。標準出力はソースからの実行と一致しました。
 
 [他のシミュレータとの UVM 速度比較](docs/spec/PERFORMANCE.ja.md)は保留中です。同じ試験と UVM ライブラリを使い、実行設定、転送内容、照合結果、終了時刻、UVM 診断が同等であることを先に確認します。
+
+0.6.2 には、ここまでの P7 の成果を収録しました。UVM 高速化の 5 項目、条件を満たす生成コードの並列実行、行・分岐・トグルのカバレッジ、`kirimasim inspect`、フォークのパッチを載せた slang `ee345d42`、そして最初のバイナリのアーカイブです。[0.6.2 リリースノート](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.2)
 
 0.6.1 で埋め込みの計画が完了しました。`kirimasim lib-create` は、設計から DPI-C のライブラリを、SystemVerilog のホストが設計のトップの代わりにコンパイルするラッパーのモジュールとともに作ります。[0.6.1 リリースノート](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.1)
 
@@ -306,7 +308,7 @@ ctest --preset dev
 各 preset の出力先は `build/<preset>/` です。他に `release`、`asan`、`ubsan`、`tsan`、`fuzz` があり、
 [開発ガイド](docs/DEVELOPMENT.ja.md)に検査内容と push 前に必要な `tools/local_ci.py` を記載しています。
 
-Linux x86-64 と macOS arm64 向けのバイナリアーカイブは、0.6.1 の次のリリースから配布する予定です。中身は `bin/kirimasim`、
+Linux x86-64 と macOS arm64 向けのバイナリアーカイブは、0.6.2 から各リリースに付けて配布します。中身は `bin/kirimasim`、
 `include/svdpi.h`、カウンタの例、`LICENSE`、`THIRD_PARTY_NOTICES.md` です（D1）。VM はコンパイラなしで
 アーカイブから動きます。`--tier=native` には `c++` という名前の C++20 コンパイラ（または `--cxx=` で
 与えるもの）が要ります。`kirimasim lib-create` にはソースからのビルドが要ります。

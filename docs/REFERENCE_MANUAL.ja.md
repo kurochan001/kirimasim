@@ -2,7 +2,7 @@
 
 [English](REFERENCE_MANUAL.md) · 日英で食い違う場合は英語版を正本とします。
 
-0.6.1 のコマンドラインと実行時の動作を説明します。検証済みの言語機能は[P1の対応一覧](P1_SUPPORT.ja.md)を参照してください。
+0.6.2 のコマンドラインと実行時の動作を説明します。検証済みの言語機能は[P1の対応一覧](P1_SUPPORT.ja.md)を参照してください。
 導入手順と最初の実行は[ユーザーマニュアル](USER_MANUAL.ja.md)を参照してください。
 
 以下のオプション表は、この版が受理するインターフェースを示します。詳細仕様書には
@@ -153,7 +153,7 @@ design文でそのモジュールを名指すトップのconfigがちょうど1�
 | `--max-time-ok` | 無効 | `time_limit`の終了コードを4から0へ変更 |
 | `--mintypmax=min\|typ\|max` | `typ` | 遅延を含む`min:typ:max`式の分岐を選択 |
 | `--seed=<n>` | `0` | `$urandom`・`$urandom_range`・`randcase`と独立した初期値乱数の既定シード |
-| `--collect=pressure\|every-safe-point` | `pressure` | `main` では、既定で VM のヒープが前回の回収直後の 2 倍に増えると回収します。デバッグ用の `every-safe-point` では、ルートや記憶域に変更があったセーフポイントごとに回収します。 |
+| `--collect=pressure\|every-safe-point` | `pressure` | 0.6.2 からは、既定で VM のヒープが前回の回収直後の 2 倍に増えると回収します。デバッグ用の `every-safe-point` では、ルートや記憶域に変更があったセーフポイントごとに回収します。 |
 | `--init-values=x\|zero\|one\|random` | `x` | 初期値のない4値整数のソース変数と新規メモリ要素の既定値 |
 | `--stop=finish\|ignore\|error` | `finish` | `$stop`の動作を選択 |
 | `--autoflush` | 無効 | stdout向けのdisplay・write・strobe・monitorタスクごとにフラッシュ |
@@ -267,7 +267,7 @@ X以外を選ぶと版の行の直後に[規定の注記](spec/CLI.ja.md#4-kirim
 
 `--dump-sir` と `--dump-sir=0` は診断形式 0 を出力します。`--dump-sir=1` は検証済みの設計を形式 1 で標準出力に書きます。`--load-sir=<file>` はファイルを検証し、既定では VM で実行します。native で実行するには `--tier=native` を指定します。読み込み時はソースファイルとエラボレーションのオプションを指定しません。カウンタは各モードで実行した処理を計測します。
 
-`main` の形式 1 には次の上限があります。
+0.6.2 からの形式 1 には次の上限があります。
 
 - テキストは空白やコメントを含むファイル全体で 256 MiB までです。
 - リストの全要素が実行環境のメモリ上で占める記憶域は合計 256 MiB までです。

@@ -35,6 +35,8 @@
 
 **2026-12-11（P7 の基準測定）：** 2 つの問いは決まり（2026-12-07 と 2026-12-08）、`spi_avip` の転送試験が動いています。クラウドのホストで測った `spi_avip` の段階別の最初の時間測定は[基準測定の文書](docs/notes/p7-uvm-baseline.ja.md)にあり、5 つの作業項目（W1〜W5）と、おすすめの順序を示しています。保守者は 2026-12-12 に、すべておすすめのとおり承認しました。各項目は、コードの前にそれぞれ個別の提案として持ってきます。最初は計測ツールの W1 です（[提案](docs/notes/p7-uvm-timing-tool-proposal.ja.md)。2026-12-12 に承認、3 つの問いはすべて (a)。同じ日に `tools/uvm_workload_timing.py` と `bench/uvm/spi_avip.json` として実装）。回収の頻度を下げる W2 は 2026-12-12 に承認され（3 つの問いはすべて (a)）、修正は RUNTIME_ABI 6、UNSPECIFIED_BEHAVIOR の J10、CLI.md の 2.2 に入りました（[提案](docs/notes/p7-w2-collection-pressure-proposal.ja.md)）。同じ日に実装しました（`--collect`、`Interpreter::collectSafePoint`）。島の表の設計ダイジェストを扱う W3 は 2026-12-12 に承認され（3 つの問いはすべて (a)）、修正は CODEGEN_SPEC に入りました（[提案](docs/notes/p7-w3-design-digest-proposal.ja.md)）。同じ日に実装しました（`sir::write1`、`analysis::designDigest`、省略可能な `TableKey::design`）。同じ SIR のまま書き込みの伝播を速くする W4 の提案は 2026-12-12 に番号付きの範囲で承認され、同じ日に実装しました（[提案](docs/notes/p7-w4-write-propagation-proposal.ja.md)）。[W5 の提案](docs/notes/p7-w5-saved-sir-limit-proposal.ja.md#実装)は 2026-12-12 に両問とも (a) で承認されました。テキストとリストの記憶域の上限をそれぞれ 256 MiB に引き上げ、拒否時に項目と大きさを示すようにしました。[保守者のホストでの比較](docs/measurements/2026-12-12/p7-w5-implemented/summary.md)で、`spi_avip` の全 5 試験について保存した SIR とソースからの実行で標準出力が一致しました。これで基準測定の W1〜W5 は実装済みです。
 
+**2026-12-16（0.6.2）：** 保守者は、ほかのリポジトリから使うために、ここまでの P7 の成果を 0.6 のパッチリリースの 0.6.2 として公開しました。バイナリのアーカイブを付ける最初のリリースです。P7 は続きます。
+
 **2026-12-14（実務の検証）：** 実務の SoC 検証に要るものという観点でのシリーズの調査が、ここに 2 つの項目を残しました。どちらも提案から始めます。複数クロックのアサーションと言語の残りのフェーズ（P16。2026-12-14 に[計画](docs/notes/p16-assertions-language-plan.ja.md)とともに承認）と、P12 の M4・M5（式と FSM）の提案です。[2026-12-14 のハンドオフ](docs/notes/claude-code-handoff-2026-12-14.ja.md)にあります。この指示書のほかの部分は変えていません。
 
 ## 1. 2026-11-29 に変わったこと

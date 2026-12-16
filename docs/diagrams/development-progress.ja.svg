@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · 開発の進捗</title>
-  <desc id="desc">P0〜P6 は完了。0.6.1 に lib-create を収録。P7 は進行中。UVM 高速化の W1〜W5 は完了し、他のシミュレータとの速度比較は保留。条件を満たす生成コードで並列実行が可能。RTL の最終調整は P15 M4 の後。P8 M1 の設計照会は実装済み。セットアップアクションは main に実装済み。Linux と macOS の配布は次のリリースからの予定。</desc>
+  <desc id="desc">P0〜P6 は完了。0.6.1 に lib-create を収録。P7 は進行中で、ここまでの成果を 0.6.2 に収録。UVM 高速化の W1〜W5 は完了し、他のシミュレータとの速度比較は保留。条件を満たす生成コードで並列実行が可能。RTL の最終調整は P15 M4 の後。P8 M1 の設計照会は実装済み。0.6.2 から Linux と macOS のアーカイブを配布し、セットアップアクションで導入可能。</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -46,13 +46,13 @@
   <text x="25" y="407" class="section">配布</text>
   <path d="M24 420h632" stroke="#bdccce"/>
   <text x="26" y="446" class="name">リリースのアーカイブ</text>
-  <text x="654" y="446" class="status" text-anchor="end">Linux と macOS、次のリリースから</text>
+  <text x="654" y="446" class="status" text-anchor="end">Linux と macOS、0.6.2 から</text>
   <path d="M24 456h632" stroke="#dce4e4"/>
   <text x="26" y="480" class="name">互換表</text>
   <text x="654" y="480" class="status" text-anchor="end">2026-12-07 から CI で検査</text>
   <path d="M24 490h632" stroke="#dce4e4"/>
   <text x="26" y="514" class="name">セットアップ、イメージ、sv-tests</text>
-  <text x="654" y="514" class="status" text-anchor="end">セットアップは実装済み、ほかは未着手</text>
+  <text x="654" y="514" class="status" text-anchor="end">セットアップは 0.6.2 に収録、ほかは未着手</text>
   <path d="M24 524h632" stroke="#dce4e4"/>
   <rect x="24" y="540" width="632" height="60" rx="6" fill="#e5f4ef"/>
   <text x="37" y="565" class="name active">他のシミュレータとの UVM 速度比較は保留</text>

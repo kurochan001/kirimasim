@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-16
+
+A patch release of 0.6 with the P7 work done so far, and the first release with binary archives. The five UVM optimization tasks of P7, W1 to W5, are complete: the VM collects its heap only under pressure, lowering finds what subroutines write through their calls faster, and the five `spi_avip` tests run from saved SIR. `--sim-threads=N` runs independent generated bodies of a static island on several threads; `--code-coverage` records line, branch and toggle coverage; `kirimasim inspect` shows the elaborated hierarchy without simulating. The front end moves to upstream slang `ee345d42` with forty-nine patches on the fork that fix bugs of slang. Input that the standard makes illegal is now an error in many places where it was accepted, among them `%v` with an argument wider than one bit and a variable with an initializer in a static task, function or block without `static`. Random draws give different numbers from this version on, also with the same `--seed`. Archives for Linux x86-64 and macOS arm64 come with the release, and the setup action `kurochan001/kirimasim/setup@v0.6.2` installs one on a GitHub Actions runner.
+
 ### Added
 
 - `--sim-threads=N` lets independent generated bodies in a static island run on up to N threads, including the simulation thread. The simulation thread commits their effects in order. The default is 1.
@@ -1342,7 +1346,8 @@ remaining boundaries.
   was moved whole for each new one. With 4,000,000 children that each
   wait for a delay, the release build took 16 s and now takes 6.7 s.
 
-[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/kurochan001/kirimasim/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/kurochan001/kirimasim/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/kurochan001/kirimasim/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/kurochan001/kirimasim/compare/v0.4.1...v0.5.0

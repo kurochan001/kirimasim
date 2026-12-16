@@ -72,7 +72,7 @@ runs:
         download="$(mktemp -d)"
         if ! gh release download "$tag" --repo "$REPOSITORY" --dir "$download" \
             --pattern "$root.tar.gz" --pattern "$sums"; then
-          echo "::error::release $tag of $REPOSITORY has no $root.tar.gz or $sums (archives start with the release after 0.6.1)"
+          echo "::error::release $tag of $REPOSITORY has no $root.tar.gz or $sums (archives start with 0.6.2)"
           exit 1
         fi
 
