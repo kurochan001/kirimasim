@@ -11,6 +11,30 @@ target_link_libraries(kirimasim_island_workers PRIVATE kirimasim_kernel Threads:
 add_test(NAME context_island_workers COMMAND kirimasim_island_workers)
 set_tests_properties(context_island_workers PROPERTIES LABELS Context)
 
+# P7 G9. The complete check uses the two external inputs of the exit
+# measurements. Without them, run the bundled members of the same set.
+set(KIRIMASIM_G9_SUITE "" CACHE PATH "kirimasim-tests checkout for P7 G9")
+set(KIRIMASIM_G9_IBEX "" CACHE PATH "P3 Ibex inputs with tb.sv and verilog/ for P7 G9")
+set(name_table_inputs)
+if(KIRIMASIM_G9_SUITE OR KIRIMASIM_G9_IBEX)
+    if(NOT KIRIMASIM_G9_SUITE OR NOT KIRIMASIM_G9_IBEX)
+        message(FATAL_ERROR "Set both KIRIMASIM_G9_SUITE and KIRIMASIM_G9_IBEX for P7 G9")
+    endif()
+    list(APPEND name_table_inputs --suite "${KIRIMASIM_G9_SUITE}" --ibex "${KIRIMASIM_G9_IBEX}")
+endif()
+add_executable(kirimasim_name_table name_table.cpp
+    ${PROJECT_SOURCE_DIR}/src/driver/native_model.cpp
+    ${PROJECT_SOURCE_DIR}/src/driver/child_process.cpp)
+target_include_directories(kirimasim_name_table PRIVATE
+    ${PROJECT_SOURCE_DIR}/src/front ${PROJECT_SOURCE_DIR}/src/driver
+    ${PROJECT_BINARY_DIR}/src/driver/generated)
+target_link_libraries(kirimasim_name_table PRIVATE kirimasim_front slang::slang
+    kirimasim_vm kirimasim_codegen kirimasim_kernel ${CMAKE_DL_LIBS} Threads::Threads)
+add_test(NAME context_name_table
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_name_table.py
+        $<TARGET_FILE:kirimasim_name_table> ${CMAKE_CXX_COMPILER} ${name_table_inputs})
+set_tests_properties(context_name_table PROPERTIES LABELS Context TIMEOUT 1200)
+
 add_executable(kirimasim_context_tests context_test.cpp)
 target_link_libraries(kirimasim_context_tests PRIVATE
     kirimasim_front kirimasim_vm kirimasim_kernel kirimasim_sir Threads::Threads)
