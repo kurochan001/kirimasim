@@ -49,6 +49,12 @@ struct VpiArgument {
     std::string name;
     bool available = true;
     std::optional<VpiDeclaration> declaration;
+    int kind = 0, constantType = 0;
+    // Only the current call owns this evaluation context. It is neither
+    // a writable binding nor a capability for a callback to retain.
+    void* context = nullptr;
+    std::uint32_t evaluator = 0;
+    bool (*evaluate)(void*, std::uint32_t, std::span<W4>) = nullptr;
 };
 struct VpiObjectInfo {
     std::string name, file, scopeName, parentName, leafName;

@@ -7045,7 +7045,7 @@ private:
                                 break;
                             }
                             if (e != Exit::Ret) return e;
-                        } else if (!syscall(f, p, in, info)) {
+                        } else if (!syscall(f, p, in, info, steps)) {
                             return Exit::Error;
                         }
                         if (sched_.ending()) return Exit::Stop;
@@ -7183,6 +7183,13 @@ private:
     /// Runs guard or watch g like guard(), its value in ret (and in
     /// retWide_ when wider than 64 bits). False on an error.
     bool runWaiter(Frame& f, sir::SubroutineId g, std::uint64_t& steps, W4& ret) {
+        const VarsId varsId = f.calls.empty() ? f.varsId : f.calls.back().varsId;
+        return runInFrame(f, g, steps, ret, varsId);
+    }
+
+    // A VPI call can be inside an automatic function. Its active variables
+    // can differ from those of the waiting task in the same process.
+    bool runInFrame(Frame& f, sir::SubroutineId g, std::uint64_t& steps, W4& ret, VarsId varsId) {
         // The kernel calls it in the middle of a write, which may be deep
         // in the calls of another process (SCHEDULER_SPEC.md 9.5).
         if (stack_.nearlyUsedUp()) {
@@ -7190,7 +7197,6 @@ private:
             return false;
         }
         const Act caller = act_;
-        const VarsId varsId = f.calls.empty() ? f.varsId : f.calls.back().varsId;
         try {
             Environment::Pins pins;
             if (const auto* environment = environmentOf(varsId)) {
@@ -11823,7 +11829,8 @@ private:
 #include "assertion_interpreter.inc"
 #include "coverage_interpreter.inc"
 
-    bool syscall(Frame& f, const sir::Process& p, const sir::Instr& in, const InstrInfo& info) {
+    bool syscall(Frame& f, const sir::Process& p, const sir::Instr& in, const InstrInfo& info,
+                 std::uint64_t& steps) {
         const auto& ops = in.operands;
         if (!info.task) {
             fail(p, "system task " + ops[0].text + " is not supported by the VM yet");
@@ -11862,8 +11869,10 @@ private:
             case SysTask::CoverageDatabase: return coverageCall(f, p, in, task);
             case SysTask::ForeignCall: {
                 const auto site = static_cast<std::uint32_t>(value(ops[3]).a);
-                auto arguments = foreignArguments(in);
+                ArgumentEvaluation call{f, act_.varsId, steps};
+                auto arguments = foreignArguments(in, call);
                 const auto result = vpi_.call(site, arguments);
+                if (call.failed) return false;
                 if (in.result != sir::kNone) {
                     if (in.type.width > 64)
                         setWide(in, result.words);

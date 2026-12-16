@@ -1392,6 +1392,11 @@ private:
             // A watch returns the value of an event expression (SIR_SPEC.md 7.2).
             if (s.kind == SubroutineKind::Watch && !isIntegral(s.returnType))
                 error(where, "a watch returns an integral value", s.loc);
+            if (s.kind == SubroutineKind::VpiArgument &&
+                (!s.frame.empty() ||
+                 (!isIntegral(s.returnType) && s.returnType.kind != TypeKind::Real)))
+                error(where, "a VPI argument must return a value and use only its caller's frame",
+                      s.loc);
             const Owner& o = s.frameOf;
             if (o.kind == Owner::Kind::Process && o.id < d_.processes.size()) {
                 body.frame = &d_.processes[o.id].frame;
@@ -4351,8 +4356,13 @@ private:
                     if (rt.kind != TypeKind::Void && !isIntegral(rt) && rt.kind != TypeKind::Real)
                         bad("unsupported VPI result type");
                     for (std::size_t i = 7; i < ops.size(); i += 5) {
-                        if (!isValue(i) || (!isIntegral(ty(i)) && ty(i).kind != TypeKind::Real))
+                        const bool deferred = ops[i].kind == Operand::Kind::Subroutine;
+                        if (deferred) {
+                            checkWaiter(body, ops[i], SubroutineKind::VpiArgument, bad);
+                        } else if (!isValue(i) ||
+                                   (!isIntegral(ty(i)) && ty(i).kind != TypeKind::Real)) {
                             bad("unsupported VPI argument type");
+                        }
                         const bool unbound =
                             ops[i + 1].kind == Operand::Kind::Text && ops[i + 1].text.empty();
                         if (!unbound && (!isValue(i + 1) || ty(i + 1).kind != TypeKind::Ref))
@@ -4361,11 +4371,23 @@ private:
                             ops[i + 3].kind != Operand::Kind::Text ||
                             ops[i + 4].kind != Operand::Kind::Text)
                             bad("invalid VPI argument offset or metadata");
-                        if (ops[i + 4].text != "value" && ops[i + 4].text != "variable" &&
-                            ops[i + 4].text != "net" && ops[i + 4].text != "net-whole")
+                        const auto& access = ops[i + 4].text;
+                        const bool bound =
+                            access == "variable" || access == "net" || access == "net-whole";
+                        const bool expression = access == "system-function" ||
+                                                access == "function" || access == "operation" ||
+                                                access == "select";
+                        const bool literal = access == "string-literal" || access == "parameter" ||
+                                             access == "container";
+                        if (!bound && !expression && !literal && access != "value")
                             bad("invalid VPI argument access kind");
-                        if (unbound != (ops[i + 4].text == "value"))
+                        if (unbound == bound || deferred != expression)
                             bad("VPI access kind differs from binding");
+                        if (literal && ops[i].kind != Operand::Kind::Const)
+                            bad("VPI literal or object metadata requires a constant");
+                        if ((access == "string-literal" || access == "container") &&
+                            (!isValue(i) || !isIntegral(ty(i))))
+                            bad("VPI string or container needs integral data");
                         if (ops[3].kind == Operand::Kind::Const &&
                             ops[3].id < d_.constants.size() &&
                             !d_.constants[ops[3].id].aWords.empty())

@@ -142,6 +142,72 @@ def override_cases(executable, root, cc, failures):
     return checked
 
 
+def evaluation_cases(executable, root, plugin, failures):
+    """Read expressions in the live call frame (36.4, 37.3.5 and 37.42)."""
+    source = root / "evaluation.sv"
+    model = root / "evaluation.sir"
+    source.write_text("""module top;
+  parameter int P = 42;
+  int items[], fifo[$];
+  string message;
+  int seq = 0;
+  int n = 0;
+  bit [3:0] data = 4'b0010;
+  function automatic int next_value();
+    return ++n;
+  endfunction
+  function automatic void local_reads(input int start);
+    int local_count = start;
+    $twice(local_count++);
+    $live(local_count, ++local_count, "fresh");
+    $display("local %0d", local_count);
+  endfunction
+  initial begin
+    $kinds(P, $time, next_value(), n++, "sample", data[n++]);
+    $display("untouched %0d", n);
+    $container_types(message, items, fifo);
+    $real_reads(0.5 + seq++);
+    $twice(next_value());
+    $twice((n += 3));
+    $wide_value({32'd42, 32'd0, n++});
+    local_reads(30);
+    n = 0;
+    $twice(data[n++]);
+    $display("index %0d", n);
+  end
+endmodule
+""")
+    expected = ("untouched 0\nreads 1 2\nreads 5 8\nwide 42 8\nwide 42 9\n"
+                "reads 30 31\nlive 32 33 33 fresh\nlocal 33\nreads 0 1\nindex 2\n")
+    flags = ["--vpi=" + str(plugin)]
+    saved = bounded_run.run([executable, *flags, "--dump-sir=1", source.name],
+                            cwd=root, timeout=60, text=False)
+    if saved.returncode or b"kind=VpiArgument;" not in saved.stdout:
+        failures.append(("evaluation", "dump", saved.stderr))
+        return 1
+    model.write_bytes(saved.stdout)
+    checked = 0
+    for tier, arg in product(("vm", "native"), (source.name, "--load-sir=" + model.name)):
+        result = bounded_run.run([executable, *flags, "--tier=" + tier, "--cache-dir=cache", arg],
+                                 cwd=root, timeout=60)
+        if result.returncode or result.stdout != expected:
+            failures.append(("evaluation", tier, arg, result.stdout, result.stderr))
+        checked += 1
+    for token, replacement, reason in (
+            (b"kind=VpiArgument;", b"kind=Watch;", "is not a vpi-argument"),
+            (b'text="operation"', b'text="value"', "VPI access kind differs from binding"),
+            (b"mayWait=false", b"mayWait=true", "only tasks may wait"),
+            (b"frameOf=owner{kind=Process;", b"frameOf=owner{kind=Subroutine;",
+             "reads another frame")):
+        model.write_bytes(saved.stdout.replace(token, replacement, 1))
+        result = bounded_run.run([executable, *flags, "--load-sir=" + model.name],
+                                 cwd=root, timeout=60)
+        if result.returncode != 2 or reason not in result.stderr:
+            failures.append(("invalid evaluator", reason, result.returncode, result.stderr))
+        checked += 1
+    return checked
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--kirimasim", type=Path, required=True)
@@ -154,6 +220,7 @@ def main():
         plugin = root / "contract.vpi"
         build_plugin(args.cc, ROOT / "tests/probes/vpi/call_boundary.c", plugin)
         executable = args.kirimasim.resolve()
+        checked += evaluation_cases(executable, root, plugin, failures)
         checked += override_cases(executable, root, args.cc, failures)
         for name, program in scope_cases():
             source = root / "symbol.sv"

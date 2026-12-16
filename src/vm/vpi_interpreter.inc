@@ -15,17 +15,67 @@ static bool writeForeignBinding(const kernel::VpiBinding& binding, std::span<con
     return vm.refPlace({binding.first, binding.second}, 0, binding.rootWidth)
                .write(value, binding.slot.lsb, binding.slot.width) == kernel::ActivationError::None;
 }
-std::vector<kernel::VpiArgument> foreignArguments(const sir::Instr& in) {
+struct ArgumentEvaluation {
+    Frame& frame;
+    VarsId variables;
+    std::uint64_t& steps;
+    bool failed = false;
+};
+static bool evaluateArgument(void* context, std::uint32_t id, std::span<W4> out) {
+    auto& call = *static_cast<ArgumentEvaluation*>(context);
+    auto& vm = *call.frame.vm;
+    W4 result{};
+    if (call.failed || vm.sched_.ending()) return false;
+    if (!vm.runInFrame(call.frame, sir::SubroutineId{id}, call.steps, result, call.variables)) {
+        call.failed = !vm.sched_.ending();
+        return false;
+    }
+    if (out.size() > 1)
+        std::copy_n(vm.retWide_.begin(), out.size(), out.begin());
+    else
+        out.front() = result;
+    return true;
+}
+static void argumentMetadata(kernel::VpiArgument& arg, const std::string& kind) {
+    if (kind == "container") {
+        arg.kind = arg.value.words.front().a != 0 ? vpiStringVar : vpiArrayVar;
+        arg.available = false;
+    } else if (kind == "string-literal") {
+        arg.kind = vpiConstant;
+        arg.constantType = vpiStringConst;
+    } else if (kind == "parameter" || kind == "value") {
+        arg.kind = kind == "parameter" ? vpiParameter : vpiConstant;
+        arg.constantType = arg.value.type.real ? vpiRealConst : vpiBinaryConst;
+    } else if (kind == "system-function") {
+        arg.kind = vpiSysFuncCall;
+    } else if (kind == "function") {
+        arg.kind = vpiFuncCall;
+    } else if (kind == "select") {
+        arg.kind = arg.value.type.width == 1 ? vpiBitSelect : vpiVarSelect;
+    } else if (kind == "operation") {
+        arg.kind = vpiOperation;
+    }
+}
+std::vector<kernel::VpiArgument> foreignArguments(const sir::Instr& in, ArgumentEvaluation& call) {
     const auto& ops = in.operands;
     const auto site = static_cast<std::uint32_t>(value(ops[3]).a);
     std::vector<kernel::VpiArgument> arguments;
     arguments.reserve((ops.size() - 7) / 5);
     for (std::size_t i = 7; i < ops.size(); i += 5) {
-        const auto type = typeOf(ops[i]);
         kernel::VpiArgument arg;
+        const bool deferred = ops[i].kind == Operand::Kind::Subroutine;
+        const auto type = deferred ? d_.subroutine(ops[i].asSubroutine()).returnType
+                                   : typeOf(ops[i]);
         arg.value.type = foreignType(type);
-        arg.value.words = chunks(ops[i]);
+        if (deferred) {
+            arg.context = &call;
+            arg.evaluator = ops[i].id;
+            arg.evaluate = &evaluateArgument;
+        } else {
+            arg.value.words = chunks(ops[i]);
+        }
         arg.name = ops[i + 3].text;
+        argumentMetadata(arg, ops[i + 4].text);
         if (ops[i + 1].kind != Operand::Kind::Text) {
             const auto r = value(ops[i + 1]), position = value(ops[i + 2]);
             if (position.b == 0 && position.a <= UINT32_MAX) {
@@ -336,9 +386,11 @@ bool prepareVpi() {
                 if (vpiWidths_.size() <= site) vpiWidths_.resize(std::size_t{site} + 1);
                 for (std::size_t i = 7; i < ops.size(); i += 5) {
                     kernel::VpiArgument arg;
-                    const auto type = typeIn(body, ops[i]);
+                    const auto type = ops[i].kind == Operand::Kind::Subroutine
+                                          ? d_.subroutine(ops[i].asSubroutine()).returnType
+                                          : typeIn(body, ops[i]);
                     arg.value.type = foreignType(type);
-                    arg.value.words.resize(kernel::wide::chunks(type.width));
+                    arg.value.words.resize(kernel::wide::chunks(arg.value.type.width));
                     arg.name = ops[i + 3].text;
                     arg.available = false;
                     for (const auto& declaration : d_.foreignArguments)
@@ -354,6 +406,7 @@ bool prepareVpi() {
                         arg.value.words = chunks(ops[i]);
                         arg.available = true;
                     }
+                    argumentMetadata(arg, ops[i + 4].text);
                     std::uint32_t rootWidth = type.width;
                     if (ops[i + 1].kind == Operand::Kind::Temp) {
                         const auto found = definitions.find(ops[i + 1].id);

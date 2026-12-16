@@ -1120,11 +1120,19 @@ struct Process {
 /// expression of a wait.event item and returns its value (SIR_SPEC.md 7.2).
 /// Both read the frame of the process or subroutine that waits (their
 /// `frameOf`).
-enum class SubroutineKind : std::uint8_t { Function, Task, Guard, Watch, PathCondition };
+enum class SubroutineKind : std::uint8_t {
+    Function,
+    Task,
+    Guard,
+    Watch,
+    PathCondition,
+    VpiArgument
+};
 
-/// Whether a subroutine of kind k reads the frame of the body that waits.
+/// The subroutine uses the frame of its owner instead of allocating its own.
 inline bool readsWaiterFrame(SubroutineKind k) {
-    return k == SubroutineKind::Guard || k == SubroutineKind::Watch;
+    return k == SubroutineKind::Guard || k == SubroutineKind::Watch ||
+           k == SubroutineKind::VpiArgument;
 }
 
 /// Argument directions.

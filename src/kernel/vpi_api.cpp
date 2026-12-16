@@ -561,6 +561,10 @@ extern "C" PLI_INT32 vpi_get(PLI_INT32 property, vpiHandle handle) {
             return h.precision;
         auto* object = h.get(handle);
         if (!object) return 0;
+        if (property == vpiConstType && object->kind == Kind::Argument) {
+            const auto* arg = h.argument(*object);
+            if (arg && arg->constantType) return arg->constantType;
+        }
         if (object->parameter) {
             if (property == vpiLocalParam) return int(object->parameter->local);
             if (property == vpiConstType) return object->parameter->constantType;
@@ -641,7 +645,11 @@ extern "C" PLI_BYTE8* vpi_get_str(PLI_INT32 property, vpiHandle handle) {
 extern "C" void vpi_get_value(vpiHandle handle, p_vpi_value value) {
     checked(0, [&](Host& h) {
         if (value && (value->format == vpiObjTypeVal || value->format == vpiStringVal)) {
-            const auto* source = h.get(handle);
+            auto* source = h.get(handle);
+            if (source && source->kind == Kind::Argument) {
+                const auto* arg = h.argument(*source);
+                if (arg && arg->constantType == vpiStringConst) value->format = vpiStringVal;
+            }
             if (source && source->parameter && source->parameter->constantType == vpiStringConst) {
                 h.scratch = source->parameter->text;
                 value->format = vpiStringVal;

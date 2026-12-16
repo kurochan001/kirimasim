@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 // Original VPI call-boundary checks, IEEE 1800-2023 36.8, 37.3, 38 and Annex K.
 #include "vpi_user.h"
+#include "sv_vpi_user.h"
 #include <string.h>
 
 _Static_assert(_Generic(((s_vpi_value*)0)->value.misc, PLI_BYTE8*: 1, default: 0),
@@ -154,7 +155,104 @@ static PLI_INT32 check_path(PLI_BYTE8* unused) {
     return 0;
 }
 
+static int read_int(vpiHandle handle) {
+    s_vpi_value value = {.format = vpiIntVal};
+    vpi_get_value(handle, &value);
+    return value.format == vpiIntVal ? value.value.integer : -1;
+}
+
+// Looking up a type in compiletf and calltf must not run the expression.
+static PLI_INT32 kinds(PLI_BYTE8* unused) {
+    (void)unused;
+    const int expected[] = {vpiParameter, vpiSysFuncCall, vpiFuncCall, vpiOperation,
+                            vpiConstant, vpiBitSelect};
+    vpiHandle args = vpi_iterate(vpiArgument, vpi_handle(vpiSysTfCall, 0));
+    for (unsigned i = 0; i < sizeof expected / sizeof *expected; ++i) {
+        vpiHandle arg = vpi_scan(args);
+        if (!arg || vpi_get(vpiType, arg) != expected[i]) vpi_printf("kind mismatch %u\n", i);
+        if (i == 4 && vpi_get(vpiConstType, arg) != vpiStringConst)
+            vpi_printf("missing string kind\n");
+    }
+    vpi_free_object(args);
+    return 0;
+}
+
+static PLI_INT32 twice(PLI_BYTE8* unused) {
+    (void)unused;
+    vpiHandle obj = argument();
+    int first = read_int(obj);
+    int second = read_int(obj);
+    vpi_printf("reads %d %d\n", first, second);
+    return 0;
+}
+
+static PLI_INT32 live(PLI_BYTE8* unused) {
+    (void)unused;
+    vpiHandle args = vpi_iterate(vpiArgument, vpi_handle(vpiSysTfCall, 0));
+    vpiHandle target = vpi_scan(args);
+    vpiHandle expr = vpi_scan(args);
+    vpiHandle literal = vpi_scan(args);
+    vpi_free_object(args);
+    int before = read_int(target);
+    int change = read_int(expr);
+    int after = read_int(target);
+    s_vpi_value value = {.format = vpiObjTypeVal};
+    vpi_get_value(literal, &value);
+    vpi_printf("live %d %d %d %s\n", before, change, after,
+               value.format == vpiStringVal ? value.value.str : "bad format");
+    return 0;
+}
+
+static PLI_INT32 container_types(PLI_BYTE8* unused) {
+    (void)unused;
+    vpiHandle args = vpi_iterate(vpiArgument, vpi_handle(vpiSysTfCall, 0));
+    for (int i = 0; i < 3; ++i) {
+        vpiHandle obj = vpi_scan(args);
+        int type = vpi_get(vpiType, obj);
+        s_vpi_value value = {.format = vpiIntVal};
+        vpi_get_value(obj, &value);
+        if (vpi_chk_error(0) != vpiError || type != (i ? vpiArrayVar : vpiStringVar))
+            vpi_printf("container mismatch %d\n", i);
+    }
+    vpi_free_object(args);
+    return 0;
+}
+
+static PLI_INT32 real_reads(PLI_BYTE8* unused) {
+    (void)unused;
+    vpiHandle obj = argument();
+    for (int i = 0; i < 2; ++i) {
+        s_vpi_value value = {.format = vpiRealVal};
+        vpi_get_value(obj, &value);
+        if (value.format != vpiRealVal || value.value.real != 0.5 + i)
+            vpi_printf("real mismatch %d\n", i);
+    }
+    return 0;
+}
+
+static PLI_INT32 wide_value(PLI_BYTE8* unused) {
+    (void)unused;
+    vpiHandle obj = argument();
+    for (int i = 0; i < 2; ++i) {
+        s_vpi_value value = {.format = vpiVectorVal};
+        vpi_get_value(obj, &value);
+        if (value.format != vpiVectorVal || vpi_get(vpiSize, obj) != 96)
+            vpi_printf("bad width\n");
+        else
+            vpi_printf("wide %u %u\n", value.value.vector[2].aval, value.value.vector[0].aval);
+    }
+    return 0;
+}
+
 static void startup(void) {
+    s_vpi_systf_data meta = {.type = vpiSysTask, .tfname = "$kinds",
+                             .compiletf = kinds, .calltf = kinds};
+    vpi_register_systf(&meta);
+    install("$twice", twice, 0, 0);
+    install("$container_types", container_types, 0, 0);
+    install("$real_reads", real_reads, 0, 0);
+    install("$live", live, 0, 0);
+    install("$wide_value", wide_value, 0, 0);
     install("$check_path", check_path, 0, 0);
     install("$check_status", status, 0, 0);
     install("$check_select", select_bit, 0, 0);

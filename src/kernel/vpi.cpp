@@ -114,7 +114,8 @@ VpiObjectInfo Vpi::Impl::info(vpiHandle handle) {
             result.dimensions.clear();
         }
         if (!arg->name.empty()) result.name = arg->name;
-        result.kind = arg->name.empty()           ? vpiConstant
+        result.kind = arg->kind != 0              ? arg->kind
+                      : arg->name.empty()         ? vpiConstant
                       : arg->binding.net          ? vpiNet
                       : variableType(result.kind) ? result.kind
                       : arg->value.type.real      ? vpiRealVar
@@ -171,10 +172,19 @@ VpiValue Vpi::Impl::read(vpiHandle handle) {
         if (!arg) return {};
         if (arg->binding.isSlot || arg->binding.read) return read(info(handle));
         if (!arg->available) {
-            fail("VPI expression value is unavailable during compilation");
+            fail(arg->kind == vpiStringVar || arg->kind == vpiArrayVar
+                     ? "VPI container value conversion is unsupported"
+                     : "VPI expression value is unavailable outside its invocation");
             return {};
         }
-        return arg->value;
+        if (!arg->evaluate) return arg->value;
+        // IEEE 1800-2023 37.3.5: every read evaluates the whole expression.
+        VpiValue out{arg->value.type, std::vector<W4>(wide::chunks(arg->value.type.width))};
+        if (!arg->evaluate(arg->context, arg->evaluator, out.words)) {
+            fail("VPI argument evaluation failed");
+            return {};
+        }
+        return out;
     }
     if (object->kind == Kind::Call) {
         for (auto i = stack.rbegin(); i != stack.rend(); ++i)

@@ -16,6 +16,7 @@
 #define vpiIntVar 612
 #define vpiShortRealVar 613
 #define vpiByteVar 614
+#define vpiStringVar 616
 #define vpiEnumVar 617
 #define vpiBitVar 620
 #define vpiArrayVar vpiRegArray

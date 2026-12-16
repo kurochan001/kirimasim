@@ -1314,6 +1314,9 @@ sir::SubroutineId Lowerer::waiterWith(sir::SubroutineKind kind, sir::Type return
     b_ = std::move(saved);
     // What the guard's calls write counts as the waiting body's.
     callees_.of(b_).push_back(id);
+    // A VPI application requests the expression during calltf. An
+    // evaluator, unlike a scheduler predicate, may have side effects.
+    if (kind == sir::SubroutineKind::VpiArgument) return id;
     // The kernel evaluates the condition in the middle of the write that
     // changed what it reads (SCHEDULER_SPEC.md 9.5) or that made the
     // event, so it may not write a variable or a net itself.

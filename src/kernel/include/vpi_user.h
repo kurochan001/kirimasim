@@ -111,6 +111,10 @@ typedef struct t_vpi_vlog_info {
 #define vpiMemory 29
 #define vpiMemoryWord 30
 #define vpiConstant 7
+#define vpiFuncCall 19
+#define vpiOperation 39
+#define vpiVarSelect 68
+#define vpiBitSelect 106
 #define vpiSysTfCall 85
 #define vpiSysFuncCall 56
 #define vpiSysTaskCall 57

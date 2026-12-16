@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "kirimasim/sir/strength.h"
 #include "lowerer.h"
+#include "slang/ast/expressions/CallExpression.h"
 #include "slang/ast/expressions/ConversionExpression.h"
 #include "slang/ast/expressions/SelectExpressions.h"
 #include <algorithm>
@@ -296,11 +297,17 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
         Val offset = constant(sir::u4(64), 0);
         Val value;
         std::string spelling, kind = "value";
-        // An effectful index makes the argument a value only (37.3.5).
-        // Evaluate it once, without publishing a writable reference.
-        if (symbol && (isVariable(*symbol) || symbol->kind == ast::SymbolKind::Net) &&
-            (expression == root || !expressionHasSideEffects(*expression, &effects_)) &&
-            !isAggregate(*expression->type) && !isDynamicContainer(*expression->type)) {
+        using E = ast::ExpressionKind;
+        // A container may be passed for its handle. Do not load the
+        // container or expose a packed representation of a heap reference.
+        if (symbol && expression == root && isVariable(*symbol) &&
+            (isDynamicContainer(*expression->type) || expression->type->isString())) {
+            kind = "container";
+            spelling = symbol->getHierarchicalPath();
+            value = constant(sir::u2(1), expression->type->isString() ? 1 : 0);
+        } else if (symbol && (isVariable(*symbol) || symbol->kind == ast::SymbolKind::Net) &&
+                   (expression == root || !expressionHasSideEffects(*expression, &effects_)) &&
+                   !isAggregate(*expression->type) && !isDynamicContainer(*expression->type)) {
             const auto place = placeOf(*expression, sl);
             if (place.home == Place::Home::Heap || place.home == Place::Home::Object)
                 unsupported(sl, "VPI binding to this storage");
@@ -343,8 +350,32 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
                              shape.left, shape.right, shape.scalar, shape.integer, shape.variable});
                 }
             }
-        } else
+        } else if (expression == root && symbol && symbol->kind == ast::SymbolKind::Parameter) {
+            kind = "parameter";
+            spelling = symbol->getHierarchicalPath();
             value = lowerExpr(*actual);
+        } else if (expression->kind == E::StringLiteral || expression->kind == E::IntegerLiteral ||
+                   expression->kind == E::RealLiteral ||
+                   expression->kind == E::UnbasedUnsizedIntegerLiteral) {
+            if (expression->kind == E::StringLiteral) kind = "string-literal";
+            value = lowerExpr(*actual);
+        } else {
+            // 37.42: lowering the argument into the caller would evaluate
+            // it even if the application never asks for its value.
+            if (expression->kind == E::Call) {
+                const auto& callee = expression->as<ast::CallExpression>();
+                spelling = callee.getSubroutineName();
+                kind = callee.isSystemCall() ? "system-function" : "function";
+            } else {
+                kind = expression == root ? "operation" : "select";
+            }
+            const auto type = typeOf(*actual->type, sl);
+            if (!sir::isIntegral(type) && type.kind != sir::TypeKind::Real)
+                unsupported(sl, "VPI argument of this type");
+            const auto evaluator = waiterOf(sir::SubroutineKind::VpiArgument, *actual, "argument",
+                                            actual->sourceRange.start(), false);
+            value = Val{sir::Operand::subroutine(evaluator), type};
+        }
         if (!sir::isIntegral(value.type) && value.type.kind != sir::TypeKind::Real)
             unsupported(sl, "VPI argument of this type");
         operands.push_back(value.op);

@@ -164,7 +164,7 @@ ENUM_ITEMS(StrengthEdgeKind, ENUM_VALUE(Identity), ENUM_VALUE(Tran), ENUM_VALUE(
            ENUM_VALUE(Tranif0), ENUM_VALUE(Tranif1), ENUM_VALUE(Rtranif0), ENUM_VALUE(Rtranif1))
 ENUM_ITEMS(Owner::Kind, ENUM_VALUE(None), ENUM_VALUE(Process), ENUM_VALUE(Subroutine))
 ENUM_ITEMS(SubroutineKind, ENUM_VALUE(Function), ENUM_VALUE(Task), ENUM_VALUE(Guard),
-           ENUM_VALUE(Watch), ENUM_VALUE(PathCondition))
+           ENUM_VALUE(Watch), ENUM_VALUE(PathCondition), ENUM_VALUE(VpiArgument))
 ENUM_ITEMS(Direction, ENUM_VALUE(Input), ENUM_VALUE(Output), ENUM_VALUE(Inout), ENUM_VALUE(Ref),
            ENUM_VALUE(ConstRef))
 ENUM_ITEMS(ClassRole, ENUM_VALUE(None), ENUM_VALUE(Constructor), ENUM_VALUE(Method),
