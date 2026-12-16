@@ -1778,9 +1778,8 @@ Val Lowerer::compareValues(Op op, Val l, Val r, slang::SourceLocation sl) {
                     {coerce(l, type, sl).op, coerce(r, type, sl).op}, sl);
     }
     if (sir::isClass(l.type) || sir::isClass(r.type)) {
-        // Handles compare as the class both are assignable to: the base of
-        // a derived and a base class (11.4.5, 8.15), or the class of the one
-        // that is not null.
+        // Compare through the assignment-compatible view (11.4.5, 8.15, 8.26).
+        // A null operand takes the other handle's type.
         auto type = sir::isClass(l.type) ? l.type : r.type;
         if (sir::isClass(l.type) && sir::isClass(r.type) &&
             derivesFrom(l.type.object, r.type.object))

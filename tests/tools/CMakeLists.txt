@@ -406,6 +406,10 @@ set_tests_properties(tools/gen_standard_diagnostic_matrix PROPERTIES LABELS Tool
 add_test(NAME tools/gen_always_no_wait_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_always_no_wait_matrix.py --check)
 set_tests_properties(tools/gen_always_no_wait_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_class_handle_equality_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_class_handle_equality_matrix.py --check)
+set_tests_properties(tools/gen_class_handle_equality_matrix PROPERTIES LABELS Tools)
+
 add_test(NAME tools/gen_class_param_handle_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_class_param_handle_matrix.py --check)
 set_tests_properties(tools/gen_class_param_handle_matrix PROPERTIES LABELS Tools)

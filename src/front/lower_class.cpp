@@ -783,10 +783,8 @@ Val Lowerer::lowerClassCast(const ast::CallExpression& call, bool required) {
 }
 
 bool Lowerer::derivesFrom(sir::ClassId derived, sir::ClassId base) const {
-    // Whether `derived` is `base` or extends it, through the rows' bases.
-    for (auto id = derived; id != sir::kNone; id = design_.classes[id.index()].base)
-        if (id == base) return true;
-    return false;
+    // Handle views include implemented interfaces and their ancestors (8.26).
+    return classTypes_[base.index()]->isAssignmentCompatible(*classTypes_[derived.index()]);
 }
 
 Lowerer::CastTarget Lowerer::castTarget(const ast::Expression& destination,
