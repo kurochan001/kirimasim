@@ -7,9 +7,39 @@
 #include "slang/ast/expressions/MiscExpressions.h"
 #include "slang/ast/types/Type.h"
 #include "slang/syntax/AllSyntax.h"
+#include "slang/syntax/SyntaxTree.h"
 #include <memory>
+#include <set>
+#include <vector>
 namespace kirimasim::front {
 namespace {
+// slang indexes built-ins both by name and by a token's known-name ID.
+// addSystemSubroutine inserts without replacing. Give only overridden
+// SystemName nodes an unspellable lookup key of the same length. The
+// spelling in the source manager, token positions, trivia, and all other
+// uses of the identifier (including strings) stay intact.
+void bindOverrides(slang::syntax::SyntaxTree& tree, const std::set<std::string_view>& overrides) {
+    using namespace slang::syntax;
+    std::vector<SyntaxNode*> work{&tree.root()};
+    while (!work.empty()) {
+        auto* node = work.back();
+        work.pop_back();
+        if (node->kind == SyntaxKind::SystemName) {
+            auto& token = node->as<SystemNameSyntax>().systemIdentifier;
+            if (!overrides.contains(token.valueText())) continue;
+            auto key = tree.allocator().copyFrom<char>(token.valueText());
+            key.front() = '@';
+            token =
+                slang::parsing::Token(tree.allocator(), token.kind, token.trivia(),
+                                      std::string_view(key.data(), key.size()), token.location(),
+                                      slang::parsing::KnownSystemName::Unknown);
+            continue;
+        }
+        for (std::size_t i = 0; i < node->getChildCount(); ++i)
+            if (auto* child = node->childNode(i)) work.push_back(child);
+    }
+}
+
 class Foreign final : public slang::ast::SystemSubroutine {
 public:
     Foreign(std::string name, const slang::ast::Type& result, bool task)
@@ -61,10 +91,16 @@ private:
 }  // namespace
 bool registerForeign(slang::ast::Compilation& compilation, std::span<const ForeignRoutine> routines,
                      std::string& error) {
+    std::set<std::string_view> registered, overrides;
     for (const auto& routine : routines) {
-        if (compilation.getSystemSubroutine(routine.name)) {
-            error = "VPI registration conflicts with system routine '" + routine.name + "'";
+        if (!registered.insert(routine.name).second) {
+            error = "duplicate VPI system routine '" + routine.name + "'";
             return false;
+        }
+        std::string key = routine.name;
+        if (compilation.getSystemSubroutine(key)) {
+            overrides.insert(routine.name);
+            key.front() = '@';
         }
         const slang::ast::Type* result = &compilation.getVoidType();
         if (routine.result.kind == sir::TypeKind::Real)
@@ -75,8 +111,11 @@ bool registerForeign(slang::ast::Compilation& compilation, std::span<const Forei
             result = &compilation.getType(routine.result.width, flags);
         }
         compilation.addSystemSubroutine(std::make_shared<Foreign>(
-            routine.name, *result, routine.result.kind == sir::TypeKind::Void));
+            std::move(key), *result, routine.result.kind == sir::TypeKind::Void));
     }
+    if (!overrides.empty())
+        for (const auto& tree : compilation.getSyntaxTrees())
+            bindOverrides(*tree, overrides);
     return true;
 }
 }  // namespace kirimasim::front

@@ -98,6 +98,50 @@ endmodule
 """
 
 
+def override_cases(executable, root, cc, failures):
+    """Check registration, binding, preserved argument widths and SIR playback."""
+    probe = ROOT / "tests/probes/vpi/overrides.c"
+    plugin = root / "overrides.vpi"
+    source = root / "overrides.sv"
+    model = root / "overrides.sir"
+    checked = 0
+    build_plugin(cc, probe, plugin)
+    flags = ["--vpi=" + str(plugin)]
+    for kind, names in (("task", ("write", "display", "finish", "stop")),
+                        ("function", ("signed", "unsigned", "random", "size"))):
+        for name in names:
+            arg = "" if name in ("random", "stop", "finish") else "8'd3"
+            call = f"${name}({arg})"
+            if kind == "task":
+                statement = f"{call};"
+            else:
+                statement = (f"if ($bits({call}) != 13) $fatal; "
+                             f"if ({call} != 29) $fatal;")
+            source.write_text(f'module top; initial begin {statement} $strobe("end"); '
+                              'end endmodule\n')
+            saved = bounded_run.run([executable, *flags, "--dump-sir=1", source.name],
+                                    cwd=root, timeout=60, text=False)
+            if saved.returncode:
+                failures.append((name, "dump", saved.stderr))
+                continue
+            model.write_bytes(saved.stdout)
+            for tier, arg in product(("vm", "native"), (source.name, "--load-sir=" + model.name)):
+                result = bounded_run.run([executable, *flags, "--tier=" + tier, "--cache-dir=cache",
+                                          arg], cwd=root, timeout=60)
+                if result.returncode or result.stdout != f"called ${name}\nend\n":
+                    failures.append((name, tier, arg, result.stdout, result.stderr))
+                checked += 1
+    for check in ("setup", "width", "recrem"):
+        invalid = root / f"{check}.vpi"
+        build_plugin(cc, probe, invalid, [f'-DCHECK_NAME="${check}"'])
+        result = bounded_run.run([executable, "--vpi=" + str(invalid), source.name],
+                                 cwd=root, timeout=60)
+        if result.returncode != 2 or "cannot override system timing check" not in result.stderr:
+            failures.append((check, result.returncode, result.stderr))
+        checked += 1
+    return checked
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--kirimasim", type=Path, required=True)
@@ -110,6 +154,7 @@ def main():
         plugin = root / "contract.vpi"
         build_plugin(args.cc, ROOT / "tests/probes/vpi/call_boundary.c", plugin)
         executable = args.kirimasim.resolve()
+        checked += override_cases(executable, root, args.cc, failures)
         for name, program in scope_cases():
             source = root / "symbol.sv"
             source.write_text(program)

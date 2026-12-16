@@ -202,6 +202,15 @@ extern "C" vpiHandle vpi_register_systf(const s_vpi_systf_data* data) {
             return vpiHandle{};
         }
         const std::string_view name = data->tfname;
+        // 36.3.2: timing checks are the exception to built-in overrides.
+        constexpr std::string_view checks[] = {"$setup",    "$hold",   "$setuphold", "$recovery",
+                                               "$removal",  "$recrem", "$skew",      "$timeskew",
+                                               "$fullskew", "$period", "$width",     "$nochange"};
+        if (std::ranges::find(checks, name) != std::end(checks)) {
+            h.registrationError("VPI cannot override system timing check '" + std::string(name) +
+                                "'");
+            return vpiHandle{};
+        }
         if (std::any_of(h.routines.begin(), h.routines.end(),
                         [&](const auto& r) { return r.description.name == name; })) {
             h.registrationError("duplicate VPI system routine");

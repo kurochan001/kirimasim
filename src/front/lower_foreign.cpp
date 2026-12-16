@@ -240,10 +240,15 @@ void Lowerer::buildForeignReflection() {
 }
 std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
                                              slang::SourceLocation sl) {
-    const auto name = call.getSubroutineName();
-    const auto found = std::find_if(foreignRoutines_.begin(), foreignRoutines_.end(),
-                                    [&](const auto& routine) { return routine.name == name; });
+    // Restore the registered name for overridden system calls (foreign.cpp).
+    const auto key = call.getSubroutineName();
+    const auto found =
+        std::find_if(foreignRoutines_.begin(), foreignRoutines_.end(), [&](const auto& routine) {
+            return key.starts_with('@') ? key.substr(1) == std::string_view(routine.name).substr(1)
+                                        : routine.name == key;
+        });
     if (found == foreignRoutines_.end()) return std::nullopt;
+    const auto& name = found->name;
     if (b_.isSub && b_.subSymbol &&
         std::none_of(design_.foreignObjects.begin(), design_.foreignObjects.end(),
                      [&](const auto& object) { return object.name == b_.scope; })) {
