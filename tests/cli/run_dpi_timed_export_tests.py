@@ -144,7 +144,77 @@ def run(exe, root, *args):
                           text=True, capture_output=True)
 
 
+def disable_cases():
+    """IEEE 35.9: identify which foreign frames are disabled, independently of timing."""
+    for boundary, wait, extra in (("sync", "", ""), ("resumable", "", "#1;"),
+                                  ("delayed", "#1;", "")):
+        for target, statement in (("block", "disable transaction;"), ("self", "disable step;"),
+                                  ("kill", "owner.kill();"), ("normal", "")):
+            for nested in (False, True):
+                name = f"{boundary}_{target}_{'nested' if nested else 'direct'}"
+                call = "drive_twice(1, data);" if nested else "drive(1, 1, 0, data);"
+                source = f"""module top;
+  timeunit 1ns; timeprecision 1ns;
+  import "DPI-C" context task drive(input int n, gap, mode, inout int data);
+  import "DPI-C" context task drive_twice(input int gap, inout int data);
+  import "DPI-C" function int last_status();
+  import "DPI-C" function int last_disabled();
+  export "DPI-C" step_sv = task step;
+  export "DPI-C" twice_sv = task twice;
+  export "DPI-C" await_go_sv = task other;
+  process owner;
+  int value = 7;
+  task automatic other(output int stamp); {extra} stamp = 0; endtask
+  task automatic twice(input int gap, inout int data);
+    drive(1, gap, 0, data);
+  endtask
+  task automatic step(input int gap, inout int data);
+    data = 99;
+    {wait} {statement}
+    data = 42;
+  endtask
+  initial begin
+    owner = process::self();
+    begin : transaction
+      int data;
+      data = value;
+      {call}
+      value = data;
+      $display("continued");
+    end
+    $display("outside");
+  end
+  initial #5 $display("value=%0d status=%0d disabled=%0d", value, last_status(), last_disabled());
+endmodule
+"""
+                stopped = int(target in ("block", "kill"))
+                expected = "" if stopped else "continued\n"
+                if target != "kill":
+                    expected += "outside\n"
+                value = 42 if target == "normal" else 7
+                expected += f"value={value} status={stopped} disabled={stopped}\n"
+                yield name, source, expected, boundary != "sync"
+
+
+def check_disable(exe, lib, root):
+    checked = 0
+    for name, source, expected, can_wait in disable_cases():
+        sv = root / (name + ".sv")
+        sv.write_text(source)
+        dump = run(exe, root, "--dump-sir=1", sv)
+        assert dump.returncode == 0 and ("wait.dpi" in dump.stdout) == can_wait, (name, dump.stderr)
+        sir = sv.with_suffix(".sir")
+        sir.write_text(dump.stdout)
+        for tier, form in itertools.product(("vm", "native"), (sv, "--load-sir=" + sir.name)):
+            r = run(exe, root, "--tier=" + tier, "-sv_lib", lib, form)
+            assert (r.returncode, r.stdout) == (0, expected), (name, tier, form, r.returncode,
+                                                              r.stdout, expected, r.stderr)
+            checked += 1
+    print(f"checked {checked} DPI disable runs")
+
+
 def check(exe, lib, root):
+    check_disable(exe, lib, root)
     checked = 0
     for name, (sv_text, code, stdout, diagnostic) in SCENARIOS.items():
         sv = root / (name + ".sv")

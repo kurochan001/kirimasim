@@ -35,6 +35,8 @@
         bool failed = false;
         std::set<std::string, std::less<>>& returnedStrings;
         bool maySuspend = false, entered = false;
+        Exit transfer = Exit::Ret;
+        kernel::DpiScopes::DisableState disable{};
     };
 
     static std::uint64_t invokeDpiExport(void* active, std::string_view name,
@@ -136,7 +138,9 @@
             }
             inputs[i].push_back(dpiResult(code, value));
         }
-        if (body.mayWait) {
+        // A resumable import owns the export's task activation even if
+        // the task only disables an enclosing scope without waiting.
+        if (body.mayWait || (a.maySuspend && body.kind == sir::SubroutineKind::Task)) {
             if (!a.maySuspend)
                 return fail("kirima-dpi-task-wait: no suspension boundary for DPI-C export '" +
                             std::string(name) + "'");
@@ -152,8 +156,22 @@
         }
         W4 result{};
         std::vector<std::vector<W4>> outputs;
-        if (callWith(a.frame, a.site, sub, inputs, a.steps, &result, nullptr,
-                     FunctionEntry::DpiExport, writable ? &outputs : nullptr) != Exit::Ret) {
+        const auto exit = callWith(a.frame, a.site, sub, inputs, a.steps, &result, nullptr,
+                                   FunctionEntry::DpiExport, writable ? &outputs : nullptr);
+        if (exit != Exit::Ret) {
+            if (body.kind == sir::SubroutineKind::Task &&
+                (exit == Exit::Disabled || exit == Exit::Killed)) {
+                // A return to the immediate caller disables just the export.
+                // No outputs are copied back on either kind of disable (35.9).
+                if (exit == Exit::Disabled && a.frame.unwind &&
+                    a.frame.unwind->exit == sir::kNone && unwindsHere(a.frame)) {
+                    a.frame.unwind.reset();
+                    return 0;
+                }
+                a.transfer = exit;
+                a.disable.disabled = true;
+                return 1;
+            }
             a.failed = true;
             return 0;
         }
@@ -228,6 +246,11 @@
             kernel::DpiScopes::Entry entry(context_, request.scope, file, line,
                                            &activation, invokeDpiExport);
             reply = invokeDpiExport(&activation, request.name, request.signature, request.arguments);
+            if (activation.disable.disabled) {
+                fiber->cancel();
+                activation.disable = fiber->disableState();
+                break;
+            }
         }
         if (call.error) std::rethrow_exception(call.error);
         result = call.result;
@@ -361,10 +384,10 @@
         return true;
     }
 
-    bool dpiCall(Frame& frame, const sir::Process& p, const sir::Instr& in, const InstrInfo& info,
+    Exit dpiCall(Frame& frame, const sir::Process& p, const sir::Instr& in, const InstrInfo& info,
                  std::uint64_t& steps) {
         DpiArguments storage;
-        if (!prepareDpi(p, in, info, storage)) return false;
+        if (!prepareDpi(p, in, info, storage)) return Exit::Error;
         const bool task = in.operands[2].text.starts_with('T');
         std::set<std::string, std::less<>> returnedStrings;
         const char* file = info.dpiScope && in.loc.file < d_.sources.size()
@@ -372,14 +395,18 @@
         DpiActivation activation{*this, frame, p, in, steps, info.dpiScope != nullptr, task, false, returnedStrings};
         DpiValue result;
         if (task && info.dpiScope && hasDpiTaskExport_ && kernel::DpiTask::supported()) {
-            if (!callForeignTask(activation, info, file, storage.values, result)) return false;
+            if (!callForeignTask(activation, info, file, storage.values, result)) return Exit::Error;
         } else {
             kernel::DpiScopes::Entry entry(context_, info.dpiScope, file, in.loc.line,
-                                           &activation, invokeDpiExport);
+                                           &activation, invokeDpiExport, &activation.disable);
             result = info.dpi->call(storage.values);
-            if (activation.failed) return false;
+            if (activation.failed) return Exit::Error;
         }
-        return copyDpiResult(p, in, storage, result);
+        if (activation.disable.disabled) {
+            checkDisabledImport(frame, in, activation.disable, result);
+            return activation.transfer;
+        }
+        return copyDpiResult(p, in, storage, result) ? Exit::Ret : Exit::Error;
     }
 
     void cancelDpi(Frame& f, std::unique_ptr<PendingDpi>& slot) {
@@ -387,9 +414,12 @@
         auto pending = std::move(slot);
         pending->fiber->cancel();
         if (pending->call.error) std::rethrow_exception(pending->call.error);
-        const auto& state = pending->fiber->disableState();
-        const auto& in = pending->site;
-        if (state.calledExport || pending->call.result.bits != 1) {
+        checkDisabledImport(f, pending->site, pending->fiber->disableState(), pending->call.result);
+    }
+
+    void checkDisabledImport(Frame& f, const sir::Instr& in,
+                             const kernel::DpiScopes::DisableState& state, const DpiValue& result) {
+        if (state.calledExport || result.bits != 1) {
             const auto reason = state.calledExport ? " called another export while disabled" :
                                                      " did not return one after disable";
             context_.report(KIRIMA_REPORT_FATAL, 1,
@@ -421,8 +451,10 @@
     Exit startDpi(Frame& f, const sir::Instr& in, const InstrInfo& info, std::uint64_t& steps) {
         const auto& p = d_.process(f.process);
         resumeAt(f) = in.operands.back().asBlock();
-        if (!kernel::DpiTask::supported() || !info.dpi)
-            return dpiCall(f, p, in, info, steps) ? Exit::Entered : Exit::Error;
+        if (!kernel::DpiTask::supported() || !info.dpi) {
+            const auto exit = dpiCall(f, p, in, info, steps);
+            return exit == Exit::Ret ? Exit::Entered : exit;
+        }
         const char* file = in.loc.file < d_.sources.size() ? d_.sources[in.loc.file].c_str() : nullptr;
         auto pending = std::make_unique<PendingDpi>(in, *info.dpi, file);
         if (!prepareDpi(p, in, info, pending->arguments)) return Exit::Error;

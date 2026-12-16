@@ -7038,7 +7038,16 @@ private:
                             urandom(f, in, info.task == SysTask::UrandomRange);
                             break;
                         }
-                        if (!syscall(f, p, in, info, steps)) return Exit::Error;
+                        if (info.task == SysTask::DpiCall) {
+                            const Exit e = dpiCall(f, p, in, info, steps);
+                            if (e == Exit::Disabled && unwindsHere(f)) {
+                                b = goOn(f, b, jumped);
+                                break;
+                            }
+                            if (e != Exit::Ret) return e;
+                        } else if (!syscall(f, p, in, info)) {
+                            return Exit::Error;
+                        }
                         if (sched_.ending()) return Exit::Stop;
                         if (!wasStopped && sched_.programStopped(f.kernelId)) return Exit::Killed;
                         break;
@@ -11814,8 +11823,7 @@ private:
 #include "assertion_interpreter.inc"
 #include "coverage_interpreter.inc"
 
-    bool syscall(Frame& f, const sir::Process& p, const sir::Instr& in, const InstrInfo& info,
-                 std::uint64_t& steps) {
+    bool syscall(Frame& f, const sir::Process& p, const sir::Instr& in, const InstrInfo& info) {
         const auto& ops = in.operands;
         if (!info.task) {
             fail(p, "system task " + ops[0].text + " is not supported by the VM yet");
@@ -11852,7 +11860,6 @@ private:
             case SysTask::CoverageTypeCount:
             case SysTask::CoverageOverall:
             case SysTask::CoverageDatabase: return coverageCall(f, p, in, task);
-            case SysTask::DpiCall: return dpiCall(f, p, in, info, steps);
             case SysTask::ForeignCall: {
                 const auto site = static_cast<std::uint32_t>(value(ops[3]).a);
                 auto arguments = foreignArguments(in);
@@ -12435,6 +12442,7 @@ private:
                 temp(in.result) = r;
                 return true;
             }
+            case SysTask::DpiCall:
             case SysTask::Stacktrace:  // runBody, which has the frame
             case SysTask::Urandom:
             case SysTask::UrandomRange: break;
