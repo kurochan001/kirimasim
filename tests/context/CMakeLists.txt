@@ -121,7 +121,7 @@ endif()
 # runs; a new test adds its executable here.
 add_custom_target(kirimasim_context_all)
 add_dependencies(kirimasim_context_all kirimasim_context_tests kirimasim_stack_tests
-    kirimasim_island_workers
+    kirimasim_island_workers kirimasim_name_table
     kirimasim_abi_host kirimasim_emitted_island)
 if(KIRIMASIM_DPI_FIBER)
     add_dependencies(kirimasim_context_all kirimasim_dpi_task_handoff kirimasim_dpi_resume_thread)
