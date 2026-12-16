@@ -1,22 +1,8 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-// The kirimasim command line (CLI.md).
-//
-//   kirimasim [options] <file>... [+plusarg]...   compile and run
-//   kirimasim inspect [input options] <file>...  inspect the elaborated design
-//   kirimasim parse [options] <file>...          parse and elaborate only
-//   kirimasim --version | --help
-//
-// Options so far: -f, -I, -D, -y, --libdir, +incdir+, +define+, --top,
-// --timescale and the four elaboration limits (passed to slang), --max-time,
-// --max-time-ok, --max-zero-delay, --max-slot-events,
-// --max-steps, --max-scc-iter, --max-call-depth, --seed, --dump-sir,
-// --stats=json, --mintypmax, --bounds-check, --cond-x, --autoflush, --stop,
-// --max-wall-time, --wave, --wave-scope, --wave-glitches,
-// --timing-checks, --negative-timing-checks, --pulse-reject, --pulse-error,
-// --pulse-style and --show-cancelled. Exit codes
-// are those of CLI.md 5.
+// The kirimasim command line and exit codes follow CLI.md.
+// Keep printUsage in sync with parseArgs and the subcommand restrictions.
 
 #include <algorithm>
 #include <array>
@@ -113,55 +99,95 @@ void printResourceUsage() {
 }
 
 void printUsage(std::FILE* out) {
-    std::fputs(
-        "usage: kirimasim [options] <file>... [+plusarg]...\n"
-        "       kirimasim parse [options] <file>...\n"
-        "       kirimasim inspect [input options] <file>... [--instance=<path>] [--depth=<n>|all]\n"
-        "                [--format=text|json]\n"
-        "       kirimasim lib-create [input options] [--state=2|4] [--tier=vm] "
-        "[--seed=<n>]\n"
-        "                [--wave=<file>] [--wave-scope=<pattern>] [--wave-glitches]\n"
-        "                [--lib-name=<name>] --out-dir=<dir> <file>...\n"
-        "       kirimasim --load-sir=<file> [simulation options] [+plusarg]...\n"
-        "       kirimasim --version\n"
-        "options: -f <file>, -I<dir>, -I <dir>, -D<name>[=<value>], -D <name>[=<value>],\n"
-        "         -y<dir>, -y <dir>, --libdir=<dir>, +incdir+<dir>,\n"
-        "         +define+<name>[=<value>], +libext+<ext>, --top=<name>,\n"
-        "         --uvm-dpi, --vpi=<file>, -sv_root <directory>, -sv_lib <stem>, "
-        "-sv_liblist <file>,\n"
-        "         -W<name>, -Wno-<name>, -Werror[=<name>], --compat=default|vcs|all,\n"
-        "         --max-hierarchy-depth=<n>, --max-generate-steps=<n>,\n"
-        "         --max-constexpr-depth=<n>, --max-constexpr-steps=<n>,\n"
-        "         --error-limit=<n>, --single-unit, --run-args [argument ...],\n"
-        "         --timescale=<unit>/<precision>, --max-time=<time>, --max-time-ok,\n"
-        "         --max-zero-delay=<n>, --max-slot-events=<n>, --max-steps=<n>,\n"
-        "         --max-scc-iter=<n>, --max-call-depth=<n>, --seed=<n>, --dump-sir[=0|1],\n"
-        "         --stats=json, --result=<file>, --mintypmax=min|typ|max, "
-        "--timing-checks=on|off,\n"
-        "         --negative-timing-checks=on|off, --pulse-reject=<percent>,\n"
-        "         --pulse-error=<percent>, --pulse-style=on-event|on-detect,\n"
-        "         --show-cancelled=on|off, --bounds-check=off|warn,\n"
-        "         --cond-x=off|warn|error, --init-values=x|zero|one|random, --autoflush,\n"
-        "         --coverage=<file>, --code-coverage=<list of line,branch,toggle>, "
-        "--coverage-scope=<instance>,\n"
-        "         --randomize-fail=warn|error, "
-        "--assert-incomplete=ignore|warn|fail,\n"
-        "         --timing-violations=warn|fail,\n"
-        "         --stop=finish|ignore|error, --fail-on-error, --max-wall-time=<seconds>, "
-        "--max-procs=<n>,\n"
-        "         --collect=pressure|every-safe-point,\n"
-        "         --race-check=<n>, --race-seed=<n>, --race-nba, --public=<pattern>,\n"
-        "         --preserve=none|ports|all,\n"
-        "         --tier=vm|auto|native, --tier-check, --sim-threads=<n>, --state=2|4,\n"
-        "         --cxx=<compiler>, "
-        "--cache-dir=<dir>,\n"
-        "         --enable-pass=islands, --disable-pass=islands,\n"
-        "         --report-islands=<file>, --report-tier=<file>, --report-fusion=<file>,\n"
-        "         --report-state-opt,\n"
-        "         --report-pulses, "
-        "--wave=<file>.vcd|.fst,\n"
-        "         --wave-scope=<pattern>[,<pattern>...], --wave-glitches\n",
-        out);
+    std::fputs(R"(usage: kirimasim [options] <file>... [+plusarg]...
+       kirimasim --load-sir=<file> [simulation options] [+plusarg]...
+       kirimasim parse [options] <file>...
+       kirimasim inspect [input options] <file>... [--instance=<path>]
+                [--depth=<n>|all] [--format=text|json]
+       kirimasim lib-create [input options] [--tier=vm|native] [--state=2|4]
+                [--seed=<n>] [waveform options] [--lib-name=<name>]
+                --out-dir=<dir> <file>...
+       kirimasim --help | -h | --version
+
+With no subcommand, compile and run. Use parse to check and elaborate only.
+inspect prints the hierarchy (default depth 0, text). Repeat --instance to
+select several paths. lib-create builds a DPI-C library for one top module
+and requires a source build of kirimasim.
+
+Source input
+  -f <file>   --top=<name> or --top <name>   --single-unit
+  -I<dir> or -I <dir>   -D<name>[=<value>] or -D <name>[=<value>]
+  -y<dir> or -y <dir>   --libdir=<dir>   +libext+<ext>
+  +incdir+<dir>   +define+<name>[=<value>]   --timescale=<unit>/<precision>
+  -W<name>   -Wno-<name>   -Werror[=<name>]   -Wno-error=<name>
+  --compat=default|vcs|all   --error-limit=<n>
+  --max-hierarchy-depth=<n>   --max-generate-steps=<n>
+  --max-constexpr-depth=<n>   --max-constexpr-steps=<n>
+
+Saved designs
+  --dump-sir[=0|1]   Print SIR to stdout and exit. Format 0 (default) is
+                     diagnostic. Save format 1 for later simulation.
+  --load-sir=<file>  Run format 1 without source files or frontend options.
+  Omit --stats=json with --dump-sir=1. For example, save and run with
+    kirimasim --dump-sir=1 top.sv > design.sir
+    kirimasim --load-sir=design.sir
+
+Simulation
+  --tier=vm|auto|native   --state=2|4   --seed=<n>   --sim-threads=<n>
+  Defaults are VM, 4-state, seed 0 and one simulation thread.
+  --sim-threads counts the simulation thread and its workers.
+  Specify it at most once on a source or saved-SIR run.
+  --tier-check   --cxx=<compiler>   --cache-dir=<dir>
+  --enable-pass=islands   --disable-pass=islands
+  --init-values=x|zero|one|random   --collect=pressure|every-safe-point
+  --public=<pattern>   --preserve=none|ports|all
+  --race-check=<n>   --race-seed=<n>   --race-nba
+  --run-args [argument ...]   Put inputs and simulator options first.
+                              All following tokens go to the application.
+
+Limits and diagnostics
+  --max-time=<time> (e.g. 10us)   --max-time-ok   --max-wall-time=<seconds>
+  --max-zero-delay=<n>   --max-slot-events=<n>   --max-steps=<n>
+  --max-scc-iter=<n>   --max-call-depth=<n>   --max-procs=<n>
+  --stop=finish|ignore|error   --fail-on-error   --autoflush
+  --bounds-check=off|warn   --cond-x=off|warn|error
+  --randomize-fail=warn|error   --assert-incomplete=ignore|warn|fail
+
+Timing
+  --mintypmax=min|typ|max   --timing-violations=warn|fail
+  --timing-checks=on|off   --negative-timing-checks=on|off
+  --pulse-reject=<percent>   --pulse-error=<percent>
+  --pulse-style=on-event|on-detect   --show-cancelled=on|off   --report-pulses
+
+DPI and VPI
+  -sv_root <directory>   -sv_lib <stem>   -sv_liblist <file>
+  --uvm-dpi   Enable the UVM functions in a DPI-enabled build.
+  --vpi=<file>
+
+Waveforms
+  --wave=<file>.vcd or --wave=<file>.fst   --wave-glitches
+  --wave-scope=<pattern>[,<pattern>...]
+
+Coverage
+  --coverage=<file>   --code-coverage=<kinds>   --coverage-scope=<instance>
+  List kinds once, e.g. --code-coverage=line,branch,toggle.
+  Code coverage requires --coverage for simulation. With --code-coverage,
+  repeat --coverage-scope to select subtrees (default all).
+  Use the same kinds and scopes when saving and loading SIR.
+
+Reports
+  --stats=json   Append counters to stdout as the last line.
+  --result=<file>   Write the run result as JSON.
+  --report-islands=<file>   --report-state-opt
+  --report-tier=<file>   --report-fusion=<file>   (single simulation only)
+
+Exit codes
+  0 success   1 simulation failure   2 input or design error   3 internal fault
+  4 time limit   5 zero-time limit   6 resource limit   130 interrupted
+  --max-time-ok changes the exit code for --max-time to 0.
+  Reaching --max-wall-time still gives exit code 4.
+)",
+               out);
 }
 
 std::string versionText() {

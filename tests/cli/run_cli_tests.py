@@ -60,6 +60,10 @@ FILE_MONITOR = str(HERE / "file_monitor_ends.sv")
 CWD_CASES = [
     (["-h"], 0, "usage: kirimasim [options]", ""),
     (["--help"], 0, "usage: kirimasim [options]", ""),
+    (["lib-create", "--help"], 0, "[--tier=vm|native]", ""),
+    (["--help"], 0, "--help | -h", ""),
+    (["--help"], 0, "--top <name>", ""),
+    (["--help"], 0, "-Wno-error=<name>", ""),
     ([], 2, "", "kirimasim: error: no input files\nusage: kirimasim"),
     (["parse"], 2, "", "kirimasim: error: parse needs at least one file"),
     (["-f", "files.f"], 0, "hello\n", "kirimasim: info: finish at 0 ns"),
