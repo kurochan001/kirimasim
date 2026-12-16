@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `always_comb` and `always_latch`: what a function reads is no longer part of the implicit sensitivity when the function is called only inside a timing control, as in `#(f())`, `#(f() + 1)` or the count of `repeat (f()) @(posedge clk)`, since a name there is no part of it either (9.2.2.2.1; SCHEDULER_SPEC 6.3, amended 2026-12-16; #142). Such a block ran again when a variable that the function read changed. A call of the same function outside the timing control still adds what it reads, and the `iff` condition of an event expression added nothing before either.
 - Virtual interfaces: a default argument of a task or function called through a virtual interface handle is evaluated in the instance the handle holds (13.5.3, 25.9; #247). A default that named a variable of the interface, or called a function of it, read a variable of no instance and gave 0.
 - Net aliases: a member written as a typed assignment pattern of nets, such as `alias w = pair_t'{a, b};`, joins the bits of its elements in order, as a concatenation of them does (10.11, A.8.5; #206). slang dropped such a member silently, so the alias joined nothing; an inout port connected to such a pattern is joined the same way, where it was reported as unsupported.
 - Constant functions: a `foreach` loop that names no loop variable, such as `a[,]` or `a[, ,]`, runs no iteration when a parameter is evaluated, as at run time (12.7.3; #126). It ran once.
