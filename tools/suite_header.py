@@ -42,7 +42,12 @@ TYPES = {"preprocessing", "parsing", "elaboration", "simulation", "formal"}
 YES_NO = ("fourstate", "nondeterministic")
 
 
-def read_header(path: Path) -> tuple[dict[str, str], list[str]]:
+EXTERNAL_ITEMS = {"fst_file", "wave_expected", "wave_formats", "requires_vectored_select",
+                  "expected_stdout_kirimasim", "expected_stdout_icarus",
+                  "expected_stdout_verilator", "expected_stdout_lyra"}
+
+
+def read_header(path: Path, *, external: bool = False) -> tuple[dict[str, str], list[str]]:
     """The items of the header, and the problems found in it."""
     text = path.read_text(encoding="utf-8")
     meta: dict[str, str] = {}
@@ -55,7 +60,7 @@ def read_header(path: Path) -> tuple[dict[str, str], list[str]]:
         if not fm:
             continue
         item, value = fm.group(1), fm.group(2).strip()
-        if item not in ITEMS:
+        if item not in ITEMS and not (external and item in EXTERNAL_ITEMS):
             problems.append(f"unknown header item :{item}:")
         if item in meta:
             problems.append(f"the header gives :{item}: more than once")
@@ -66,7 +71,13 @@ def read_header(path: Path) -> tuple[dict[str, str], list[str]]:
     for word in meta.get("type", "").split():
         if word not in TYPES:
             problems.append(f":type: has an unknown kind of test {word!r}")
-    for item in YES_NO:
+    if external and "wave_formats" in meta and meta["wave_formats"] != "vcd":
+        problems.append("the waveform comparison reads VCD output")
+    if external and "fst_file" in meta:
+        name = Path(meta["fst_file"])
+        if name.is_absolute() or ".." in name.parts or name.suffix != ".fst":
+            problems.append(":fst_file: needs a relative .fst output path")
+    for item in YES_NO + (("requires_vectored_select",) if external else ()):
         if item in meta and meta[item] not in ("yes", "no"):
             problems.append(f":{item}: is {meta[item]!r}, not yes or no")
     if "timeout" in meta and not (meta["timeout"].isdigit() and int(meta["timeout"]) > 0):

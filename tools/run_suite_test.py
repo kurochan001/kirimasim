@@ -273,7 +273,8 @@ def main() -> int:
     covered = name is not None
     listed = name in skips
 
-    meta, problems = read_header(args.test)
+    args.external = skip_name(args.test) is None
+    meta, problems = read_header(args.test, external=args.external)
     if problems:
         for p in problems:
             print(f"FAIL: header: {p}", file=sys.stderr)
@@ -296,7 +297,7 @@ def main() -> int:
     try:
         with tempfile.TemporaryDirectory(prefix="kirimasim-test-") as work:
             return judge(args, meta, listed, covered, timeout, work)
-    except ValueError as e:
+    except (OSError, ValueError) as e:
         print(f"FAIL: {e}", file=sys.stderr)
         return 1
     except subprocess.TimeoutExpired:
@@ -353,12 +354,91 @@ def compare_executions(args, reference: subprocess.CompletedProcess, command: li
     return True
 
 
+def trace_lines(lines: list[str]) -> list[str]:
+    """Decode the external stacktrace delimiters, preserving unrelated output."""
+    labels = {"INITIAL": "initial", "RESUME": "resumed", "AFTER": "after",
+              "RETURN": "returned", "TASK": "displayed", "CAPTURE": "capture emitted"}
+    result = []
+    active = None
+    frames = []
+    for line in lines:
+        if active is None:
+            key = line.removesuffix("_BEGIN")
+            if key in labels and line.endswith("_BEGIN"):
+                active = key
+                frames = []
+            else:
+                result.append(line)
+        elif line == f"{active}_END":
+            if active == "CAPTURE":
+                value = str(len(frames))
+            else:
+                if not frames or "." in frames[-1]:
+                    raise ValueError("missing top-level stack frame")
+                value = ",".join(frame.rsplit(".", 1)[-1] for frame in frames[:-1])
+                value = value or "top level"
+            result.append(f"{labels[active]}={value}")
+            active = None
+        else:
+            match = re.fullmatch(r"(.+) \(.+:\d+(?::\d+)?\)", line)
+            if not match:
+                raise ValueError(f"unexpected stack frame: {line}")
+            frames.append(match[1])
+    if active is not None:
+        raise ValueError("incomplete stack trace")
+    return result
+
+
+def external_refusal(meta, status, stderr):
+    if status != EXIT_INPUT_ERROR:
+        return False
+    errors = [line for line in stderr.splitlines() if "error:" in line]
+    return bool(errors) and all(
+        re.search(r":\d+:\d+: error: unsupported:", line)
+        or (meta.get("requires_vectored_select") == "yes"
+            and "error: bit-selects and part-selects of vectored nets are disallowed" in line)
+        for line in errors)
+
+
+def check_wave(test: Path, work: Path, meta: dict[str, str]) -> None:
+    if "fst_file" in meta:
+        fst = work / meta["fst_file"]
+        if not fst.is_file() or not fst.stat().st_size:
+            raise ValueError("missing FST output")
+    if "wave_expected" in meta:
+        from suite_wave import waveform
+        reference = meta["wave_expected"]
+        if not reference.startswith("@"):
+            raise ValueError(":wave_expected: needs an @file")
+        expected = normalize((test.parent / reference[1:]).read_text(encoding="utf-8"))
+        files = list(work.glob("*.vcd"))
+        if len(files) != 1:
+            raise ValueError("expected one VCD file")
+        actual = waveform(files[0])
+        if actual != expected:
+            raise ValueError("waveform differs\n--- expected ---\n" + "\n".join(expected)
+                             + "\n--- got ---\n" + "\n".join(actual))
+
+
 def judge(args, meta: dict[str, str], listed: bool, covered: bool, timeout: int | None,
           work: str) -> int:
     """Parses, and runs a simulation test in the directory work, and
     compares what it expects."""
     tops = [f"--top={name}" for name in meta.get("top_module", "").split()]
     test = str(args.test.resolve())
+    runtime = meta.get("args", "").split()
+    if args.external:
+        if "expected_stdout_kirimasim" in meta:
+            meta["expected_stdout"] = meta["expected_stdout_kirimasim"]
+        elif "expected_stdout" not in meta and any(k.startswith("expected_stdout_") for k in meta):
+            return unsupported(args, listed, covered, "only other simulators have expected output")
+        for mode in ("single", "per-file"):
+            flag = f"--compilation-unit={mode}"
+            if flag in runtime:
+                meta["compilation_unit"] = mode
+                runtime.remove(flag)
+        if "fst_file" in meta:
+            runtime.append("--wave=" + meta["fst_file"])
     files = other_files(args.test, meta)
     # A path to kirimasim would be taken from work; a bare name is looked
     # up on PATH.
@@ -369,7 +449,8 @@ def judge(args, meta: dict[str, str], listed: bool, covered: bool, timeout: int 
         vpi = fixture_library(args, "vpi_c", meta["vpi_c"], work, libraries, timeout)
         vpi_flags = [f"--vpi={vpi}"]
     proc = bounded_run.run([exe, "parse", *vpi_flags, *tops, *files, test], cwd=work, timeout=timeout)
-    runtime = meta.get("args", "").split()
+    if args.external and external_refusal(meta, proc.returncode, proc.stderr):
+        return unsupported(args, listed, covered, "unsupported at parse", proc.stderr)
     if ("dpi_c" in meta and proc.returncode == 0 and
             ("simulation" in meta.get("type", "").split() or "should_fail_because" in meta)):
         if args.no_dpi_calls:
@@ -394,6 +475,11 @@ def judge(args, meta: dict[str, str], listed: bool, covered: bool, timeout: int 
                 return unsupported(args, listed, covered,
                                    "uses a construct that is not supported yet", proc.stderr)
         return check_failure(args, meta, proc)
+    if (args.external and proc.returncode == EXIT_INPUT_ERROR and
+            "simulation" in meta.get("type", "").split() and
+            ("expected_stderr_regex" in meta or "expected_stderr" in meta) and
+            "error: unsupported:" not in proc.stderr):
+        return judge_output(args, meta, listed, proc, work)
     if proc.returncode != 0:
         print(f"FAIL: parse: expected exit code 0, got {proc.returncode}", file=sys.stderr)
         print(proc.stderr, file=sys.stderr)
@@ -429,9 +515,15 @@ def judge(args, meta: dict[str, str], listed: bool, covered: bool, timeout: int 
         run = bounded_run.run(reference, cwd=work, timeout=timeout)
         if args.execution_cache and not compare_executions(args, run, command, timeout):
             return 1
-    if run.returncode == EXIT_INPUT_ERROR and "error: unsupported:" in run.stderr:
+    if args.external and external_refusal(meta, run.returncode, run.stderr):
+        return unsupported(args, listed, covered, "unsupported at execution", run.stderr)
+    if not args.external and run.returncode == EXIT_INPUT_ERROR and "error: unsupported:" in run.stderr:
         return unsupported(args, listed, covered, "uses a construct that is not supported yet",
                            run.stderr)
+    return judge_output(args, meta, listed, run, work)
+
+
+def judge_output(args, meta, listed, run, work):
     try:
         expected = expected_outputs(args.test, meta)
     except ValueError as e:
@@ -442,6 +534,13 @@ def judge(args, meta: dict[str, str], listed: bool, covered: bool, timeout: int 
         return 1
     problems = []
     got = normalize(run.stdout)
+    if args.external:
+        if got not in expected and "$stacktrace" in args.test.read_text(encoding="utf-8"):
+            got = trace_lines(got)
+        check_wave(args.test, Path(work), meta)
+        if (run.returncode == EXIT_INPUT_ERROR and "expected_stderr_regex" not in meta
+                and "expected_stderr" not in meta and "expected_exit" not in meta):
+            problems.append("unexpected input error")
     if got not in expected:
         problems.append("standard output differs\n--- expected ---\n" +
                         "\n".join(expected[0]) + "\n--- got ---\n" + "\n".join(got))
@@ -450,12 +549,13 @@ def judge(args, meta: dict[str, str], listed: bool, covered: bool, timeout: int 
         # This repository's suite: a test that does not give the code
         # expects 0 (TEST_SUITE.md).
         want_exit = "0"
-    if want_exit is None:
+    if want_exit is None or args.external:
         # Judged only when the test gives it (TEST_SUITE.md); an internal
         # error or a crash fails the test all the same.
         if run.returncode == EXIT_INTERNAL_ERROR or run.returncode < 0 or run.returncode >= 126:
             problems.append(f"exit code {run.returncode}: an internal error or a crash")
-    elif not (run.returncode > 0 if want_exit == "nonzero" else run.returncode == int(want_exit)):
+    if want_exit is not None and not (
+            run.returncode > 0 if want_exit == "nonzero" else run.returncode == int(want_exit)):
         problems.append(f"exit code {run.returncode}, expected {want_exit}")
     regex = meta.get("expected_stderr_regex")
     if regex is not None and not re.search(regex, run.stderr, re.MULTILINE):

@@ -150,6 +150,64 @@ def fake_kirimasim_test(tmp: Path) -> None:
                             f"expected {code} and {message!r}\n{p.stderr[-2000:]}")
 
 
+def external_judge_test(tmp: Path) -> None:
+    """External metadata, output and refusal rules of TEST_SUITE.md."""
+    test = tmp / "external.sv"
+    exe = tmp / "external-probe"
+    header = ("/*\n:name: external\n:description: d\n:tags: t\n:type: simulation\n"
+              ":lrm: 1800-2023 20.17.2\n:oracle: spec\n:spec_check: ai\n:fourstate: no\n"
+              ":nondeterministic: no\n")
+    output = ":expected_stdout: ok\n"
+    selector = ":requires_vectored_select: yes\n"
+    refusal = "x.sv:3:7: error: bit-selects and part-selects of vectored nets are disallowed"
+    unsupported = "x.sv:3:7: error: unsupported: feature"
+    wave = ":wave_expected: @view\n:wave_formats: vcd\n"
+    (tmp / "view").write_text("timescale=1ns\nscope t\nvar wire 2 t.a\nvar wire 2 t.b\n"
+                             "t=0 t.a=01 t.b=01\nt=2 t.a=zz t.b=zz\n")
+    vcd = ("$timescale 1 ns $end\n$scope module t $end\n$var wire 2 ! a $end\n"
+           "$var wire 2 ! b $end\n$upscope $end\n$enddefinitions $end\n"
+           "#0\nb1 !\n#1\nb1 !\n#2\nbz !\n")
+    trace = "RETURN_BEGIN\nt.outer (here.sv:1)\nt (here.sv:2)\nRETURN_END"
+    for case, items, parse, run, want in [
+        ("override", output + ":expected_stdout_kirimasim: own\n", "", "print('own')", 0),
+        ("override mismatch", output + ":expected_stdout_kirimasim: own\n", "", "print('ok')", 1),
+        ("fallback", output + ":expected_stdout_icarus: other\n", "", "print('ok')", 0),
+        ("no result", ":expected_stdout_icarus: other\n", "", "sys.exit(5)", 77),
+        ("single", output + ":args: --compilation-unit=single\n",
+         "assert '--single-unit' in sys.argv", "assert '--single-unit' in sys.argv;print('ok')", 0),
+        ("default", output + ":args: --compilation-unit=per-file\n",
+         "assert '--single-unit' not in sys.argv", "print('ok')", 0),
+        ("parse refusal", output, f"sys.exit({unsupported!r})", "", 1),
+        ("positioned", output, f"print({unsupported!r},file=sys.stderr);sys.exit(2)", "", 77),
+        ("vectored", output + selector, f"print({refusal!r},file=sys.stderr);sys.exit(2)", "", 77),
+        ("unexpected", output, f"print({refusal!r},file=sys.stderr);sys.exit(2)", "", 1),
+        ("matched error", output + ":expected_stderr_regex: wanted\n",
+         "print('ok');print('wanted',file=sys.stderr);sys.exit(2)", "", 0),
+        ("different error", output + ":expected_stderr_regex: wanted\n",
+         "print('ok');print('another',file=sys.stderr);sys.exit(2)", "", 1),
+        ("internal", output + ":expected_exit: nonzero\n", "", "print('ok');sys.exit(3)", 1),
+        ("exit", output + ":expected_exit: 0\n", "", "print('ok');sys.exit(1)", 1),
+        ("trace", ":expected_stdout: returned=outer\n", "", f"print({trace!r})", 0),
+        ("frames", ":expected_stdout: returned=inner\n", "", f"print({trace!r})", 1),
+        ("missing wave", output + wave, "", "print('ok')", 1),
+        ("alias", output + wave, "", f"open('v.vcd','w').write({vcd!r});print('ok')", 0),
+        ("different wave", output + wave, "",
+         f"open('v.vcd','w').write({vcd.replace('bz', 'bx')!r});print('ok')", 1),
+        ("missing fst", output + ":fst_file: a.fst\n", "", "print('ok')", 1),
+        ("fst", output + ":fst_file: a.fst\n", "",
+         "assert '--wave=a.fst' in sys.argv;open('a.fst','w').write('x');print('ok')", 0),
+    ]:
+        test.write_text(header + items + "*/\nmodule m;initial $stacktrace;endmodule\n")
+        exe.write_text(f"#!{sys.executable}\nimport sys\n"
+                       "assert not any(a.startswith('--compilation-unit=') for a in sys.argv)\n"
+                       f"if sys.argv[1]=='parse':\n    {parse or 'pass'}\nelse:\n    {run or 'pass'}\n")
+        exe.chmod(0o755)
+        p = subprocess.run([sys.executable, str(TOOLS / "run_suite_test.py"), "--kirimasim",
+                            str(exe), str(test)], capture_output=True, text=True, timeout=30)
+        if p.returncode != want:
+            failures.append(f"external {case}: exit {p.returncode}, expected {want}\n{p.stderr}")
+
+
 def suite_test(kirimasim: str, tmp: Path) -> None:
     """run_suite_test.py on a copy of values/unique_case_violation."""
     src = ROOT / "tests/suite/values/unique_case_violation"
@@ -1235,6 +1293,7 @@ def main() -> int:
         skips_test(args.kirimasim, tmp)
         timeout_test(args.kirimasim, tmp)
         fake_kirimasim_test(tmp)
+        external_judge_test(tmp)
         severity_test(args.kirimasim, tmp)
         items_test(args.kirimasim, tmp)
         diagnostic_profiles(tmp)
