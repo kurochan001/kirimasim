@@ -9,7 +9,7 @@ implemented subset.
 
 **Revision (2026-10-24):** old P2→P3, old P3→P4 and old P4→P5; new P2 (SIR v1) is inserted, with tier numbers unchanged ([mapping](../notes/phase-renumbering.md)).
 
-The first procedural sampled-value functions are in P2. Broader concurrent assertion and coverage support is planned for P5. [Current phase assignments](../notes/p3-p7-roadmap-revision.md)
+P2 introduced the first procedural sampled-value functions. [P5](../notes/p5-exit.md) added single-clock concurrent assertions and functional coverage. [P12](../notes/p12-code-coverage-plan.md) added line, branch and toggle coverage in 0.6.2. Expression and FSM coverage remain planned.
 
 ## Assertion operators and when they are evaluated
 

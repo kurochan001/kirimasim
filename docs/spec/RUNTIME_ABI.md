@@ -1137,9 +1137,9 @@ positioned ResourceLimit policy; do not accept incomplete notifications.
 Tier 1 still uses the C++ kernel API directly. No external function-table
 entry, C ABI change, new dependency or exception across the boundary is added.
 
-## 7. Libraries embedded in other simulators (P7)
+## 7. Libraries embedded in other simulators (P6)
 
-Approved on 2026-12-06 ([P6 embedding M0](../notes/p6-embedding-m0.md), proposal B); not implemented yet.
+Approved on 2026-12-06 ([P6 embedding M0](../notes/p6-embedding-m0.md), proposal B). Implemented in 0.6.1. [Embedding results](../notes/p6-embedding-m4-execution.md)
 
 A library made by `kirimasim lib-create` holds the kernel, the VM and a verified design, and its C entries are those of LIB_EXPORT_SPEC 5. Only those entries are visible symbols: on Linux through hidden visibility and a version script, on macOS through hidden visibility and an export list. No C++ type, exception or object of the standard library crosses them. Each instance owns one Context, set as the current Context around each entry (9.6), so instances of libraries made from different designs, or by different kirimasim versions, live in one process. The shared library links the C++ runtime of the platform as a shared library; the static library is one relocatable object with only the entries global. Whether both keep two versions apart in one process is checked in M1.
 
@@ -1161,7 +1161,7 @@ The approvals below use the phase labels in effect before the November 26 revisi
 
 - Separate Contexts can run in one process, one after another, or at the same time on separate threads.
 - The same input gives the same output, whatever the order of the runs, whatever ran before in the same process, and whatever other Contexts run at the same time.
-- Running one simulation on several threads is decided in P7 (5, 8) and is outside this section; nothing here constrains it.
+- Parallel execution within one simulation is covered by the worker boundary in section 5 and [CLI 2.11](CLI.md#211-simulation-threads-p7-parallel-execution-m1). It remains outside this section.
 
 ### 9.2 Terms
 

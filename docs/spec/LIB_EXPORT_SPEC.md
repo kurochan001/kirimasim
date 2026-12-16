@@ -28,7 +28,7 @@ In this document, H is the host simulator, W an instance of the wrapper, M the m
 
 - **Ports:** the top's ports are `input` and `output` ports of integral types: scalars, packed vectors, packed structures and packed arrays (passed as their bits), signed or not, of any width. `inout` and `ref` ports, interface ports, unpacked arrays, `real`, `string` and other types are errors at `lib-create`.
 - **Time:** the design must never schedule an event at a later time than the present. A delay control, a delay of a continuous assignment, a gate, a net or a module path, a timing check, and a wait on time are errors at `lib-create`; a constant `#0` is accepted, as it does not leave the time slot. A time that the model reaches only from a value known at run time (`#d` with `d` a variable) is an error too.
-- **Foreign calls:** DPI-C imports and exports and VPI inside the design are errors at `lib-create` in P7.
+- **Foreign calls:** DPI-C imports and exports and VPI inside the design are errors at `lib-create` in the P6 embedding model.
 - **Parameters:** the top's parameters keep the values that elaboration gives them (kirimasim has no option to override them). The wrapper declares the top's value parameters of integral, real and string types, not the local ones, with those values, and an elaboration-time check refuses any other value that H gives them; for a parameter whose type comes from its value (IEEE 1800-2023 6.20.2), it also refuses a value of another width, signedness or type, which would give the top another type. The wrapper does not declare type parameters and value parameters of other types, which it cannot write as literals, so H cannot set them (amended 2026-12-07). The checks are elaboration severity tasks (IEEE 1800-2023 20.10.1): a host that reports them as warnings refuses a value only while those warnings end its elaboration, as Verilator 5.054 does with its warning `USERFATAL` unless warnings are made non-fatal (amended 2026-12-07, [M3 proposal](../notes/p6-embedding-m3-proposal.md)).
 - **Everything else** that kirimasim runs directly is accepted, at the same level of support as a direct run, and nothing is dropped in silence.
 
@@ -62,7 +62,7 @@ The header `<name>.h` declares, with `<p>` = `km_<name>`:
 
 | Entry | Use |
 | --- | --- |
-| `int <p>_abi(void)` | The version of these entries (1 for P7) |
+| `int <p>_abi(void)` | The version of these entries (1 since 0.6.1) |
 | `void* <p>_create(const char* scope)` | Rule 1; a null result is an error, with a message on `stderr` |
 | `int <p>_eval(void* m, long long t, <inputs>, <outputs>, <masks>)` | Rules 2 to 6. Inputs and outputs as DPI-C passes the port types (`svLogicVecVal` or `svBitVecVal` for vectors, `svLogic` or `svBit` for scalars); two masks with a bit per output for the groups of rule 4; the result is the state of rule 6 |
 | `void <p>_finish(void* m)` | Rule 10 |

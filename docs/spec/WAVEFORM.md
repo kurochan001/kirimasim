@@ -9,7 +9,7 @@ selection, filtering and dump controls.
 
 **FST amendment (approved 2026-11-03):** [FST contract sections 1–8](../notes/fst-p1-proposal.md) are the operative amendment to sections 1–7 below for explicit `--wave=<file>.fst`. They define the shared selection/timing rules and FST-specific representation, controls, soft compressed-block limit and ownership. They supersede the earlier FST deferral and `.vcd`-only acceptance rule for this delivery; VCD semantics stay unchanged. [Native execution](../notes/fst-execution.md) and the separately approved [one-case CLI expectation migration](../notes/fst-expectation-migration.md) are implemented and verified.
 
-**Embedded models (approved 2026-12-07):** section 8 sets how the dump of a model embedded with `lib-create` differs from a direct run's ([P7 embedding M4 proposal](../notes/p6-embedding-m4-proposal.md)).
+**Embedded models (approved 2026-12-07):** section 8 sets how the dump of a model embedded with `lib-create` differs from a direct run's ([P6 embedding M4 proposal](../notes/p6-embedding-m4-proposal.md)).
 
 **Revision (2026-10-24):** old P2→P3, old P3→P4 and old P4→P5; new P2 (SIR v1) is inserted, with tier numbers unchanged ([mapping](../notes/phase-renumbering.md)).
 

@@ -23,7 +23,7 @@ their original meaning for work beyond them.
 P3 remains C++ generation. The [P2 direction approved on 2026-10-24](../notes/sir-v1-proposal.md)
 permits parallel preparation and moves the final SIR v1 grammar/boundary freeze
 to P2 after P1 completion. P1 functional coverage, pass gates and existing
-expectations stay in place. Constrained randomization and UVM beyond the comparison scope are planned for P5. [Current phase assignments](../notes/p3-p7-roadmap-revision.md)
+expectations stay in place. [P5](../notes/p5-exit.md) added constrained randomization and UVM support beyond the P1 comparison scope.
 
 Preserve IEEE 1800 value and scheduling semantics, four-state defaults,
 the shared execution kernel, strict slang diagnostics, existing P1 gates

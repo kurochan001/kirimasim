@@ -7,7 +7,7 @@
 
 **FST 改定（2026-11-03 承認）：** [FST 契約1〜8節](../notes/fst-p1-proposal.ja.md)を、明示的な `--wave=<file>.fst` に関する以下1〜7節の有効な改定とします。共通の対象選択・時刻規則と、FST 固有の表現・制御・圧縮 block 単位の緩い容量制限・所有を定義します。この範囲では以前の FST 先送りと `.vcd` のみの受理規則を上書きし、VCD の意味は維持します。[native 実行](../notes/fst-execution.ja.md)と、別途承認した[既存 CLI 期待値1件の移行](../notes/fst-expectation-migration.ja.md)を実装し、確認済みです。
 
-**埋め込んだモデル（2026-12-07 承認）：** 8 節は、`lib-create` で埋め込んだモデルのダンプが直接の実行のものとどう違うかを決める（[P7 埋め込み M4 の提案](../notes/p6-embedding-m4-proposal.ja.md)）。
+**埋め込んだモデル（2026-12-07 承認）：** 8 節は、`lib-create` で埋め込んだモデルのダンプが直接の実行のものとどう違うかを決める（[P6 埋め込み M4 の提案](../notes/p6-embedding-m4-proposal.ja.md)）。
 
 **改訂（2026-10-24）：** 旧P2→P3・旧P3→P4・旧P4→P5と付け替え、新しいP2（SIR v1）を設けました（tier番号は不変）。[対応表](../notes/phase-renumbering.ja.md)。
 

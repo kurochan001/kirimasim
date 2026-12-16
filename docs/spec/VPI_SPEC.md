@@ -58,8 +58,7 @@ A parameter, system function call, operation or string literal retains
 its own object kind and, for a literal, its constant kind. A select with
 an effectful index is not writable. These rules apply to source and
 saved designs in both tiers. Unsupported argument forms require a
-positioned unsupported diagnostic. The SIR representation of deferred
-expressions needs separate approval before implementation.
+positioned unsupported diagnostic. [SIR_SPEC](SIR_SPEC.md#vpi-argument-evaluation-364-3735-3742) defines the approved representation. The [implementation](https://github.com/kurochan001/kirimasim/commit/2b9be11277c4) is on `main` after 0.6.2.
 
 ## Objects
 
