@@ -1,0 +1,102 @@
+{
+  "SpiBaseTest/functional": {
+    "sha256": "ba6c88dbd798cb0fe4f660c9d3d79bd206155a52d0bf1595541e24f029969618",
+    "functional_equal": true
+  },
+  "SpiBaseTest/line": {
+    "sha256": "7e4c3023eda5f1f64fe593fefc46ca3b6648d70984fa1061751524382d31a1f9",
+    "functional_equal": true
+  },
+  "SpiBaseTest/branch": {
+    "sha256": "b997c2f3f9b5d93a2f065c9d4885604f654f143d01541476f2193d4b8cdc5a5f",
+    "functional_equal": true
+  },
+  "SpiBaseTest/toggle": {
+    "sha256": "cde1230ca1ba12a8639e6f861699c265e903626ffe3702756b42c3dfd22bb5e0",
+    "functional_equal": true
+  },
+  "SpiBaseTest/line,branch,toggle": {
+    "sha256": "9b5dd7640383776444e02e50519803231e22d28964019717110b96d9ad514d2b",
+    "functional_equal": true
+  },
+  "SpiSimpleFd8BitsTest/functional": {
+    "sha256": "4e2e7f5eda24061bf5e0e643f4b8aa987b6296044bc2dd0241409e2df4a45e03",
+    "functional_equal": true
+  },
+  "SpiSimpleFd8BitsTest/line": {
+    "sha256": "d9ce76769a136350d989d08047b5384cd00a7725477410597235782fcb147d7d",
+    "functional_equal": true
+  },
+  "SpiSimpleFd8BitsTest/branch": {
+    "sha256": "ca767b06452cef2d16058da99b9679b6efef76f2acb20cda2b934c654fc9c0d1",
+    "functional_equal": true
+  },
+  "SpiSimpleFd8BitsTest/toggle": {
+    "sha256": "39d9d01ba6bde9451544a05ee30dc869e075ec789d17ce4798f97e75d1da2d59",
+    "functional_equal": true
+  },
+  "SpiSimpleFd8BitsTest/line,branch,toggle": {
+    "sha256": "f22f11f8a322b7ce8840f91fe858ad0e14689a9ab7916a972432221ce99e0020",
+    "functional_equal": true
+  },
+  "SpiSimpleFd16BitsTest/functional": {
+    "sha256": "610b13b2f410888324ac28bfde435f88156120851047956a355d5f80933ac8e5",
+    "functional_equal": true
+  },
+  "SpiSimpleFd16BitsTest/line": {
+    "sha256": "aacefa653672a8193d3731b4f9cb65ac09bf64618ddd34406fb554c6d810087a",
+    "functional_equal": true
+  },
+  "SpiSimpleFd16BitsTest/branch": {
+    "sha256": "c356ad21ea792e13a2cf5c88931922822186d156e3995fdb9589b6778f5322ed",
+    "functional_equal": true
+  },
+  "SpiSimpleFd16BitsTest/toggle": {
+    "sha256": "6414ea80d9ecff39cf53544b2b13005d1028d6633b65adaa8cdc40e2ff535cde",
+    "functional_equal": true
+  },
+  "SpiSimpleFd16BitsTest/line,branch,toggle": {
+    "sha256": "09ca55801938bc8859bbd978b86783ecd6ca78beb800d09a3fd8c5920435f7d6",
+    "functional_equal": true
+  },
+  "SpiSimpleFd32BitsTest/functional": {
+    "sha256": "e20584a80a4589197ab6f49e24e544cfa847b6d38cb87b22f287ef4fbd8ffc5f",
+    "functional_equal": true
+  },
+  "SpiSimpleFd32BitsTest/line": {
+    "sha256": "9891b7b9873a32e01b63eb289acf6e7eea248ca1ecd8955b26a7a48ce36842e5",
+    "functional_equal": true
+  },
+  "SpiSimpleFd32BitsTest/branch": {
+    "sha256": "7e355c0c016deea9d92d1c4ff1f964e6dcec7f4374d567bfe824fe28a7114a49",
+    "functional_equal": true
+  },
+  "SpiSimpleFd32BitsTest/toggle": {
+    "sha256": "f14514f95d61426754657e7681a5d26fd124182bc0947b1e8435f8ceed412dfc",
+    "functional_equal": true
+  },
+  "SpiSimpleFd32BitsTest/line,branch,toggle": {
+    "sha256": "5a75d5745c67532dca250baf09b14ebeb9dc8d34ac66e4204330dfce8d02bc48",
+    "functional_equal": true
+  },
+  "SpiSimpleFd64BitsTest/functional": {
+    "sha256": "5a133625c775f1e779d22c50527ec7b25f817bcf99ca8828e7970d5a5796f113",
+    "functional_equal": true
+  },
+  "SpiSimpleFd64BitsTest/line": {
+    "sha256": "be016ffc1abaae2e1915f5977181c16a7934f73f4aad76fa1e25f7e715fe7e5b",
+    "functional_equal": true
+  },
+  "SpiSimpleFd64BitsTest/branch": {
+    "sha256": "6529db456177e9a18f47e3d12ccbe3f03ff0be3c583d5362391396afb9df469a",
+    "functional_equal": true
+  },
+  "SpiSimpleFd64BitsTest/toggle": {
+    "sha256": "42460231109fb9d28e1add9364519a48065638527665cc7936945d1d9a22ba12",
+    "functional_equal": true
+  },
+  "SpiSimpleFd64BitsTest/line,branch,toggle": {
+    "sha256": "f6ff13877e6ece48dcc5989150293655fdad7a5572742ffb491ce90c9b40d8fd",
+    "functional_equal": true
+  }
+}
