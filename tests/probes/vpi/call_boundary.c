@@ -123,7 +123,39 @@ static void install(PLI_BYTE8* name, PLI_INT32 (*entry)(PLI_BYTE8*), int kind, P
     vpi_register_systf(&tf);
 }
 
+// Path delays act on the transfer out of a variable port (O12).
+static int path_status(void) {
+    s_vpi_error_info info = {0};
+    int status = vpi_chk_error(&info);
+    if (!status) return 0;
+    if (status != vpiError || !info.message) return -1;
+    if (strstr(info.message, "no transfer from the variable output")) return 1;
+    if (strstr(info.message, "no driver in its module")) return 2;
+    return -1;
+}
+
+static PLI_INT32 check_path(PLI_BYTE8* unused) {
+    (void)unused;
+    vpiHandle roots = vpi_iterate(vpiModule, 0);
+    vpiHandle scope = vpi_scan(roots);
+    vpiHandle children = vpi_iterate(vpiModule, scope);
+    if (children) scope = vpi_scan(children);
+    vpiHandle paths = vpi_iterate(vpiModPath, scope);
+    if (!paths) return 0;
+    vpiHandle path = vpi_scan(paths);
+    s_vpi_time time = {.type = vpiSimTime};
+    s_vpi_delay delay = {.da = &time, .no_of_delays = 1, .time_type = vpiSimTime};
+    vpi_get_delays(path, &delay);
+    int read_status = path_status();
+    time.low = 9;
+    vpi_put_delays(path, &delay);
+    int write_status = path_status();
+    vpi_printf("path %d %d\n", read_status, write_status);
+    return 0;
+}
+
 static void startup(void) {
+    install("$check_path", check_path, 0, 0);
     install("$check_status", status, 0, 0);
     install("$check_select", select_bit, 0, 0);
     install("$check_real", real_input, 0, 0);

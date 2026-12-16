@@ -64,6 +64,23 @@ def cases():
         yield kind, source, "32 " + ("1" if kind == "signed" else "0") + "\n"
 
 
+def path_cases():
+    for port, driven in (("logic", True), ("wire", True), ("wire", False)):
+        for place in ("root", "connected", "open"):
+            module = "top" if place == "root" else "leaf"
+            source = f"""module {module}(input wire a, output {port} y);
+  {"assign y = a;" if driven else ""}
+  specify (a => y) = 3; endspecify
+  initial #1 $check_path;
+endmodule
+"""
+            if place != "root":
+                target = "y" if place == "connected" else ""
+                source += f"module top; wire a, y; leaf u(.a(a), .y({target})); endmodule\n"
+            status = 2 if not driven else int(port == "logic" and place != "connected")
+            yield f"path {port} {driven} {place}", source, f"path {status} {status}\n"
+
+
 def scope_cases():
     # 37.42: arguments may name scopes and primitives. Preserve the
     # diagnostic boundary until the host can expose a non-value argument.
@@ -102,9 +119,11 @@ def main():
                     "error: unsupported: VPI scope or primitive argument" not in r.stderr):
                 failures.append((name, r.returncode, r.stderr))
             checked += 1
-        for name, body, expected in cases():
+        programs = [(name, f"module top;\n{body}\nendmodule\n", expected)
+                    for name, body, expected in cases()]
+        for name, program, expected in [*programs, *path_cases()]:
             source = root / "case.sv"
-            source.write_text("`timescale 1ns/1ns\nmodule top;\n" + body + "\nendmodule\n")
+            source.write_text("`timescale 1ns/1ns\n" + program)
             for tier in ("vm", "native"):
                 r = bounded_run.run([executable, "--vpi=" + str(plugin), "--tier=" + tier,
                                      "--cache-dir=cache", source.name], cwd=root, timeout=60)

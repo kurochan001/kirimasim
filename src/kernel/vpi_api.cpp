@@ -872,7 +872,17 @@ std::optional<DelayRequest> delayRequest(Host& h, vpiHandle handle, p_vpi_delay 
             return std::nullopt;
         }
         if (timing.rows.empty()) {
-            h.fail("this module path delays nothing: no driver in its module (O12)");
+            // A variable port is delayed at the outgoing connection. The
+            // variable can have a driver even if there is no such transfer.
+            const bool variable = !timing.outputs.empty() &&
+                                  std::ranges::all_of(timing.outputs, [&](const auto& term) {
+                                      const auto* target = namedObject(h, term.object);
+                                      return target && target->info.kind != vpiNet;
+                                  });
+            h.fail(
+                variable
+                    ? "this module path delays nothing: no transfer from the variable output (O12)"
+                    : "this module path delays nothing: no driver in its module (O12)");
             return std::nullopt;
         }
     } else {
