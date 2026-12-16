@@ -11856,7 +11856,6 @@ private:
             case SysTask::ForeignCall: {
                 const auto site = static_cast<std::uint32_t>(value(ops[3]).a);
                 auto arguments = foreignArguments(in);
-                const bool ending = sched_.ending();
                 const auto result = vpi_.call(site, arguments);
                 if (in.result != sir::kNone) {
                     if (in.type.width > 64)
@@ -11864,7 +11863,9 @@ private:
                     else
                         temp(in.result) = result.words.empty() ? W4{} : result.words[0];
                 }
-                return !sched_.ending() || (ending && !vpi_.lastCallStopped());
+                // As for $finish and $stop, the instruction loop observes
+                // the end request and propagates Exit::Stop through callers.
+                return true;
             }
 
             case SysTask::Fatal:

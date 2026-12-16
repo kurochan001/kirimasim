@@ -275,6 +275,25 @@ def control_cases():
                 yield (f'control_{operation}_{level}_{action}', source(f'$tc_control({code}, {level})'),
                        source(f'{task}({level})'), [f'--stop={action}'])
 
+    # 9.2.3, 38.4: control during finalization, including a nested call
+    # and both exhaustion and explicit termination of the active process.
+    for operation, task, code in (('stop', '$stop', 66), ('finish', '$finish', 67)):
+        for action in (('finish', 'ignore') if operation == 'stop' else ('finish',)):
+            for place in ('direct', 'function'):
+                for ending, end in (('empty', ''), ('finish', '$finish(0);')):
+                    def final_source(call):
+                        body = call + '; $display("after call");'
+                        decl = ''
+                        if place == 'function':
+                            decl = f'function void inner(); {body} endfunction'
+                            body = 'inner();'
+                        return (f'module top; {decl} initial begin #5; {end} end '
+                                f'final begin $display("in final"); {body} '
+                                '$display("after body"); end endmodule\n')
+                    yield (f'final_{operation}_{action}_{place}_{ending}',
+                           final_source(f'$tc_control({code}, 0)'), final_source(task + '(0)'),
+                           [f'--stop={action}'])
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
