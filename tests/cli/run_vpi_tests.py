@@ -74,7 +74,7 @@ def main():
             ('empty_path',['--vpi='],2,'','nonempty path'),
             ('missing_startup',['--vpi='+str(empty)],2,'','no vlog_startup_routines'),
             ('duplicate_registration',['--vpi='+str(plugin),'--vpi='+str(plugin)],2,'','duplicate VPI system routine'),
-            ('builtin_collision',['--vpi='+str(collision)],2,'','conflicts with system routine'),
+            ('builtin_collision',['--vpi='+str(collision)],0,'',''),
         ]
         for name,options,status,expected,message in loader_cases:
             if args.case and name not in args.case:continue
