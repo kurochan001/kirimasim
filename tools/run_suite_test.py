@@ -538,9 +538,13 @@ def judge_output(args, meta, listed, run, work):
         if got not in expected and "$stacktrace" in args.test.read_text(encoding="utf-8"):
             got = trace_lines(got)
         check_wave(args.test, Path(work), meta)
-        if (run.returncode == EXIT_INPUT_ERROR and "expected_stderr_regex" not in meta
-                and "expected_stderr" not in meta and "expected_exit" not in meta):
-            problems.append("unexpected input error")
+        # A status by itself is not a diagnostic. An explicit numeric
+        # expectation still compares the requested status (TEST_SUITE).
+        if ("expected_stderr_regex" not in meta and "expected_stderr" not in meta and
+                re.search(r"(?m)^(?:kirimasim|.+:\d+:\d+): error:", run.stderr)):
+            problems.append("unexpected error diagnostic")
+        if "kirimasim: internal error:" in run.stderr:
+            problems.append("internal error diagnostic")
     if got not in expected:
         problems.append("standard output differs\n--- expected ---\n" +
                         "\n".join(expected[0]) + "\n--- got ---\n" + "\n".join(got))
@@ -549,7 +553,7 @@ def judge_output(args, meta, listed, run, work):
         # This repository's suite: a test that does not give the code
         # expects 0 (TEST_SUITE.md).
         want_exit = "0"
-    if want_exit is None or args.external:
+    if want_exit is None or (args.external and want_exit != str(EXIT_INTERNAL_ERROR)):
         # Judged only when the test gives it (TEST_SUITE.md); an internal
         # error or a crash fails the test all the same.
         if run.returncode == EXIT_INTERNAL_ERROR or run.returncode < 0 or run.returncode >= 126:
