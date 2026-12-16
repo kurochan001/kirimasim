@@ -19,8 +19,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CXX = (".cpp", ".h", ".hpp", ".inc", ".c")
-# The libraries of CLAUDE.md, in the order of the table.
-LIBRARIES = ["kernel", "front", "vm", "sir", "valsem", "driver", "analysis", "codegen"]
+# Keep the existing row order for comparison with earlier snapshots.
+LIBRARIES = ["kernel", "front", "vm", "sir", "valsem", "driver", "analysis", "codegen",
+             "solver_adapter", "embed", "introspect"]
 
 
 def git(*args):
