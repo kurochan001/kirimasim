@@ -60,6 +60,11 @@ static PLI_INT32 inspect(PLI_BYTE8* mode) {
     int indices[3] = {left, right, left + (right - left) / 2};
     for (int i = 0; i < 3; ++i) {
         vpiHandle bit = vpi_handle_by_index(object, indices[i]);
+        if (is_scalar) {
+            // 38.19: a scalar has no bit-select. Read and write the object itself.
+            errors += bit != 0;
+            bit = object;
+        }
         if (!bit) {
             ++errors;
             continue;
@@ -67,9 +72,11 @@ static PLI_INT32 inspect(PLI_BYTE8* mode) {
         errors += scalar(bit) != vpi1;
         errors += vpi_get(vpiSize, bit) != 1 || vpi_get(vpiSigned, bit) != 0;
 #ifndef DECLARATION_REFERENCE
-        vpiHandle parent = vpi_handle(vpiParent, bit);
-        errors += !parent || vpi_get(vpiSize, parent) != width;
-        errors += !parent || integer(vpi_handle(vpiLeftRange, parent)) != left;
+        if (!is_scalar) {
+            vpiHandle parent = vpi_handle(vpiParent, bit);
+            errors += !parent || vpi_get(vpiSize, parent) != width;
+            errors += !parent || integer(vpi_handle(vpiLeftRange, parent)) != left;
+        }
         s_vpi_value nearest = {0};
         nearest.format = vpiObjTypeVal;
         vpi_get_value(bit, &nearest);
@@ -87,7 +94,7 @@ static PLI_INT32 inspect(PLI_BYTE8* mode) {
         put(bit, vpi1);
 #endif
     }
-    vpiHandle first = vpi_handle_by_index(object, left);
+    vpiHandle first = is_scalar ? object : vpi_handle_by_index(object, left);
     if (first) put(first, vpi0);
     int low = left < right ? left : right, high = left > right ? left : right;
     errors += vpi_handle_by_index(object, low - 1) != 0;
