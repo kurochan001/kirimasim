@@ -1187,6 +1187,32 @@ The root of an `assert` program is a property; the root of a `cover` program is 
 
 Guards, items and the arguments of calls may read the locals with `load`. The verifier checks the slots, that each guard or item has one role (a predicate, the value of one local, or a call), the type of each assigned value and of each end point, and that the local of each `ends` is an end point of a detector.
 
+### VPI argument evaluation (36.4, 37.3.5, 37.42)
+
+The five operands of each `$vpi.call` argument remain its value, binding,
+offset, name and access kind. The existing encodings keep their meaning.
+For an unbound value the kind can also identify a `string-literal`,
+`parameter`, `system-function`, `function`, `operation` or `select`.
+The name preserves the declared path or routine name where applicable.
+An integral string literal retains its bytes and has constant kind
+`vpiStringConst`. A `container` argument may describe a string, queue
+or dynamic array as an object without a packed value. A request for an
+unsupported value conversion reports a VPI error.
+
+The value operand may instead name a `vpi-argument` subroutine, with
+`frameOf` the process or subroutine owning the call. Like a watch, it
+uses that live frame. It cannot wait, has no formal parameters and returns
+the argument's value. Unlike a watch it can have side effects. Each
+request for the value invokes it once, including repeated requests in
+one call. Registration, metadata queries and a refused write do not
+invoke it. A selection with a side effect in its index has no writable
+binding. A direct binding reads its current value.
+
+The verifier checks kind, result type, ownership, binding and the absence
+of waits. The evaluator cannot be invoked by an ordinary call or outside
+the active VPI call. Format 1 preserves this representation and keeps
+older argument encodings readable. It serializes no host pointer.
+
 ### DPI-C scalar function calls
 
 A `$dpi.call` syscall carries the C linkage name and a signature as text, then one operand per formal in declaration order. The signature starts with the result type, followed by a direction/type pair per argument. Directions are `i` for input, `o` for output and `m` for inout. Type codes are `v` for a void result, `b/l` for bit/logic, `c/h/i/j` for byte/shortint/int/longint (uppercase for unsigned), `f/d` for shortreal/real and `s/p` for string/chandle. An input is a value. An output or inout is a writable frame variable of the formal type. The verifier checks arity and types. Saved SIR contains the linkage name and the run resolves it against its own libraries.
