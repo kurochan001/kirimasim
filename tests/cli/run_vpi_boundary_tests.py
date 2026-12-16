@@ -45,7 +45,7 @@ def cases():
     $write_now({target}[{expr}]);
     $display("index %0d value %0d", i, {target}[0]);
   end"""
-            yield f"{container} {label}", source, ("write 0 3\nindex 1 value 0\n" if effect
+            yield f"{container} {label}", source, ("write 0 3\nindex 0 value 0\n" if effect
                                                   else "write 0 0\nindex 0 value 1\n")
 
     for kind in ("real", "realtime"):

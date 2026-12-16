@@ -148,7 +148,7 @@ TEST(VpiFront, CompiletfsArePerCallSiteNotPerExecution) {
     EXPECT_EQ(calls.run, 3U);
     EXPECT_EQ(out.text(), "7\n7\n7\n");
 }
-TEST(VpiFront, SideEffectingArrayIndexIsEvaluatedOnceButCannotBeWritten) {
+TEST(VpiFront, RefusedWriteDoesNotEvaluateTheArrayIndex) {
     Capture out;
     k::Context context({out.file, out.file});
     Calls calls;
@@ -161,7 +161,7 @@ TEST(VpiFront, SideEffectingArrayIndexIsEvaluatedOnceButCannotBeWritten) {
     const auto result = kirimasim::test::runVerified(compiled.design(), context);
     EXPECT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
     EXPECT_EQ(calls.writeError, vpiError);
-    EXPECT_EQ(out.text(), "0 0 1\n");
+    EXPECT_EQ(out.text(), "0 0 0\n");
 }
 TEST(VpiFront, SizedFunctionWidthIsCapturedAtRegistration) {
     Capture out;
@@ -243,7 +243,7 @@ TEST(VpiFront, UnreferencedStaticNamesAndDeclaredBoundsAreRetained) {
     EXPECT_EQ(vpi_handle_by_index(array, 1), nullptr);
 }
 
-TEST(VpiFront, OutOfBoundsActualIsAnUnknownReadonlyValue) {
+TEST(VpiFront, RefusedWriteLeavesAnOutOfBoundsIndexUntouched) {
     Capture out;
     k::Context context({out.file, out.file});
     Calls calls;
@@ -255,7 +255,8 @@ TEST(VpiFront, OutOfBoundsActualIsAnUnknownReadonlyValue) {
     ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
     const auto result = kirimasim::test::runVerified(compiled.design(), context);
     EXPECT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
-    EXPECT_EQ(out.text(), "3 4 10\n");
+    EXPECT_EQ(calls.writeError, vpiError);
+    EXPECT_EQ(out.text(), "3 4 9\n");
 }
 TEST(VpiFront, EscapedLeafNamesRetainEmbeddedDots) {
     Capture out;
