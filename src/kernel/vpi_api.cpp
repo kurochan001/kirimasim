@@ -477,6 +477,7 @@ extern "C" vpiHandle vpi_handle_by_index(vpiHandle handle, PLI_INT32 index) {
         if (!source) return vpiHandle{};
         auto info = h.info(handle);
         if (info.dimensions.empty()) {
+            if (info.scalar) return vpiHandle{};
             if (info.type.real || (!info.binding.isSlot && !info.binding.read) ||
                 static_cast<std::uint64_t>(std::abs(info.left - info.right)) + 1 !=
                     info.type.width) {

@@ -33,6 +33,15 @@ static PLI_INT32 status(PLI_BYTE8* unused) {
     return 0;
 }
 
+static PLI_INT32 select_bit(PLI_BYTE8* unused) {
+    (void)unused;
+    vpiHandle obj = argument();
+    vpiHandle bit = vpi_handle_by_index(obj, 0);
+    int nested = bit && vpi_handle_by_index(bit, 0);
+    vpi_printf("select %d %d\n", bit != 0, nested);
+    return 0;
+}
+
 static PLI_INT32 put(PLI_BYTE8* kind) {
     vpiHandle obj = argument();
     if (kind[0] == 'b') obj = vpi_handle_by_index(obj, 0);
@@ -116,6 +125,7 @@ static void install(PLI_BYTE8* name, PLI_INT32 (*entry)(PLI_BYTE8*), int kind, P
 
 static void startup(void) {
     install("$check_status", status, 0, 0);
+    install("$check_select", select_bit, 0, 0);
     install("$check_real", real_input, 0, 0);
     install("$check_result", real_result, vpiRealFunc, 0);
     install("$check_watch", watch, 0, 0);

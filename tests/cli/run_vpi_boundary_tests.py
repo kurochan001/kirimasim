@@ -16,8 +16,8 @@ def cases():
     for kind in ("logic", "bit", "wire"):
         for bounds in ("", "[0:0]", "[3:0]", "[0:3]"):
             source = (f"{kind} {bounds} obj; initial begin "
-                      "$check_status(obj); end")
-            yield f"status {kind} {bounds}", source, "status 1 1\n"
+                      "$check_status(obj); $check_select(obj); end")
+            yield f"index {kind} {bounds}", source, f"status 1 1\nselect {int(bool(bounds))} 0\n"
 
     for delay, target, place in product("itp", ("write", "bit"), ("slot", "task", "function")):
         call = f"${target}_{delay}(word);"
