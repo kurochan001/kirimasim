@@ -34,11 +34,11 @@ The external sv-tests counts for kirimasim were measured on 2026-12-05 (Linux) a
 
 | Test set | Tests | kirimasim | Icarus Verilog | Verilator |
 | --- | --- | --- | --- | --- |
-| This repository's tests (CTest, dev configuration) | 23,963 | 23,963, 0 skipped | — | — |
+| This repository's tests (CTest, dev configuration) | 23,991 | 23,991, 0 skipped | — | — |
 | [sv-tests](https://github.com/chipsalliance/sv-tests) simulation tests | 344 | 283 | 213 | 321 |
 | Own test suite, P1 population | 1,466 | 1,466 | 1,274 | 1,329 |
 
-This repository's tests by kind: unit tests (GoogleTest) 1,726, `tests/suite/` 21,618 (made by 418 generators under `tools/`), tools 418, `tests/dump_sir/` 30, state and Contexts 27, command line and event counts 144.
+This repository's tests by kind: unit tests (GoogleTest) 1,726, `tests/suite/` 21,643 (made by 419 generators under `tools/`), tools 419, `tests/dump_sir/` 30, state and Contexts 28, command line and event counts 145.
 
 P1 out of scope: `real_net` — Confirmed Icarus wire real extension; optional for P1. Policy reviewed 2026-11-01; this is a scope reassessment of the dated observations, not a new run or PASS.
 <!-- counts:end -->
