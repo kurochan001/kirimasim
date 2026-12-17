@@ -35,6 +35,17 @@ The [ladder](p4-onward-review-2026-11-29.md#ladder) approved on 2026-11-29 alrea
 | M3 | Compact bodies. Width-matched scalar locals (F4), one-plane storage for `--state=2` (F5), local intermediates (F6), optimization across the members of a region, and storage shared by unobserved pure copies (C3) | Rung R3 on Ibex; four-state time reported beside two-state |
 | M4 | Whole active ranges. Evaluate a range without a dirty test per member where density makes it pay (C2), with the counter definition a person chooses | Rung R4 on Ibex, or a recorded reason why the remaining factor is outside the event path |
 
+<a id="gemm"></a>
+
+### M3 and M4 work on parallel multiply-accumulate arrays
+
+Use a 16 × 16 integer matrix multiplication circuit that accumulates its results (GEMM) to test when grouping independent RTL processes saves CPU time. Keep the inputs and total work fixed. Compare two circuits that accumulate one or sixteen products per output per clock. Check every output against independent integer arithmetic with 32-bit wraparound. Compare the two circuits at completion and each circuit against its own event trace.
+
+1. **M3, generated code.** Start with one thread. Generate one body for a tile of independent outputs that become ready together. Capture shared inputs once per tile where binding proves their values are stable. Compare scalar code with SIMD across outputs, preserving widths, signedness and X/Z behavior. Measure input copies and checks separately from arithmetic and ordered writeback.
+2. **M4, scheduling.** After the counter decision, try assigning whole tiles to workers within one Active entry. Use deterministic estimates of independent work, input copies and synchronization costs to decide when to stay serial. Preserve NBA issue order. If a notification changes the next member, discard the uncommitted suffix and resume in reference order.
+
+For each circuit, compare 1, 2, 4 and 8 threads against its own one-thread baseline under [PERFORMANCE 5.3](../spec/PERFORMANCE.md). Use simple XOR as a light workload and repeated multiplication and remainder operations as a heavy workload. Record the median time, worker wakeups and time spent waiting. Check the existing observer and fallback cases above, including waveforms and logical counters. Report when tiling, SIMD and threading help separately, with regression checks on Ibex, CVA6 and the fixed 25. The existing P15 exit criteria stay in place.
+
 <a id="implementation"></a>
 
 ## Implementation on main (2026-12-14)
@@ -80,7 +91,7 @@ preserves that order and the subsequent evaluation of `y = q`.
 
 - Not the whole of P15 before P5: P5 is the main line, which P10 M2 and P11's checkpoints of testbenches wait for ([review, section 2](p4-onward-review-2026-11-29.md#2-order-of-work-and-dependencies)), and M2, the step with the largest expected gain, depends on P5's observers. Not the whole of P15 after P5: M0, M1 and part of M3 touch code that P5's first part does not.
 - The [P5 plan](p5-plan.md#milestones) (approved on 2026-12-02) numbers P5's milestones as above. Its section "Beside P5" keeps the RTL tracking after each milestone and leaves the two-state measurement plan for F4 and F5 to be written; that plan belongs to P15's M3. M1's narrower fallback is the CODEGEN_SPEC proposal on VM fallback within an island that the work order still lists under T5.
-- The parallel part of P6 starts after M2, which measures the rung R2 that its approved entry criterion names ([P6 plan: parallel execution](p6-parallel-execution-plan.md)).
+- The [GEMM work in M3 and M4](#gemm) builds on the [parallel execution support implemented in P7](p6-parallel-execution-plan.md#implementation).
 - P7 closes on its own gates (PERFORMANCE 2, approved 2026-12-15) without waiting for M2 to M4, which continue in P15 with the 1.40% target and the rungs R1 to R4.
 
 ## What P15 asks of other phases
