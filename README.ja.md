@@ -415,6 +415,19 @@ kernel がスケジューリングと値演算を持ち、全実行層で共有�
 
 いずれもキャッシュを準備して 5 回実行した中央値です。Ibex では変更前からアイランド内の全処理が生成コードで動いていました。変更前後の実行時間の範囲は重なり、サイクルあたりの命令数もほぼ同じです。[測定条件と Ibex の 4 値の結果](docs/BENCHMARKS.ja.md#p15-coremark-2026-12-13)
 
+**CVA6 の並列実行速度（2026-12-17）**　2 値 native で CoreMark の冒頭 20,000 サイクルを測ると、1 スレッドが最速でした。Apple M5 Max で各条件を 5 回測った中央値は **1 スレッドで 4.472 秒**、**8 スレッドで 4.800 秒**でした。全 40 回の出力が一致しました。[測定条件とデータ](docs/measurements/2026-12-17/p7-cva6-threads/README.ja.md)
+
+[![CVA6 の冒頭 20,000 サイクルで、2〜8 スレッドの速度は 1 スレッドの 0.932〜0.950 倍でした。](docs/diagrams/p7-cva6-threads-short.ja.svg)](docs/measurements/2026-12-17/p7-cva6-threads/README.ja.md)
+
+<details>
+<summary>CVA6 の CoreMark 完走時の比較（1,051,805 サイクル、探索的測定）</summary>
+
+各スレッド数で 1 回ずつ測りました。全条件で開始時の負荷が上限を超えていたため、スレッド数だけの影響は判断できません。
+
+[![高負荷時の CVA6 の探索的測定。1 スレッドで 298.9 秒、8 スレッドで 366.1 秒でした。](docs/diagrams/p7-cva6-threads.ja.svg)](docs/measurements/2026-12-17/p7-cva6-threads/README.ja.md)
+
+</details>
+
 **SPI の UVM 回帰試験（2026-12-17）。** Apple M5 Max 上で `8ebbc67a0c9c` を使い、`spi_avip` 全 5 試験でソースと保存 SIR の標準出力が一致しました。各試験の中央値は**ソースから 0.620〜0.652 秒**、**保存 SIR から 0.299〜0.332 秒**で、保存は 0.569 秒です。10 条件の中央値はそれぞれ [12 月 12 日の W5 の測定値](docs/BENCHMARKS.ja.md#p7-spi-avip)の 0.681〜0.724 倍でした。[測定結果とカバレッジの計測コスト](docs/BENCHMARKS.ja.md#p7-g6)
 
 **Ibex / CoreMark（2026-12-12）**　Apple M5 Max で、kirimasim [`2e638711`](https://github.com/kurochan001/kirimasim/commit/2e6387111581c5741685d76d24c0697f3fd941fc) と Xezim 0.11.7 の開発版 [`d79a26a4`](https://github.com/aionhw/xezim/commit/d79a26a4fd0fb48aadbe785d97dae6566129713f) を含む 7 条件を測定しました。全条件で 5 つの CRC が一致し、433,198 サイクルで完走しました。

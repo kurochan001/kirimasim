@@ -457,6 +457,19 @@ and [Validation](docs/VALIDATION.md).
 
 These are medians of five warm runs. Ibex already ran every island member in generated code. Its timing ranges overlapped and instructions per cycle barely changed. [Measurements and four-state Ibex results](docs/BENCHMARKS.md#p15-coremark-2026-12-13)
 
+**CVA6 speed by thread count (2026-12-17).** One thread was fastest over the first 20,000 CoreMark cycles in two-state native mode. On an Apple M5 Max, the median of five runs was **4.472 s with one thread** and **4.800 s with eight threads**. All 40 runs produced identical output. [Measurements and data](docs/measurements/2026-12-17/p7-cva6-threads/README.md)
+
+[![CVA6 over 20,000 cycles. With two to eight threads, speed ranged from 0.932× to 0.950× that of one thread.](docs/diagrams/p7-cva6-threads-short.svg)](docs/measurements/2026-12-17/p7-cva6-threads/README.md)
+
+<details>
+<summary>Full CoreMark run on CVA6 (1,051,805 cycles, exploratory)</summary>
+
+We ran each thread count once. Host load exceeded the limit at the start of every run, so these times cannot isolate the effect of thread count.
+
+[![Exploratory CVA6 runs under high load. One thread took 298.9 s and eight threads took 366.1 s.](docs/diagrams/p7-cva6-threads.svg)](docs/measurements/2026-12-17/p7-cva6-threads/README.md)
+
+</details>
+
 **SPI UVM regression (2026-12-17).** On an Apple M5 Max, all five `spi_avip` tests produced identical output from source and saved SIR at `8ebbc67a0c9c`. Median times were **0.620–0.652 s from source** and **0.299–0.332 s from saved SIR**. Saving once took 0.569 s. The ten medians were 0.681–0.724× the corresponding [December 12 W5 times](docs/BENCHMARKS.md#p7-spi-avip). [Measurements and coverage costs](docs/BENCHMARKS.md#p7-g6)
 
 **Ibex / CoreMark (2026-12-12).** We tested seven configurations on an Apple M5 Max, including kirimasim [`2e638711`](https://github.com/kurochan001/kirimasim/commit/2e6387111581c5741685d76d24c0697f3fd941fc) and the Xezim 0.11.7 development build [`d79a26a4`](https://github.com/aionhw/xezim/commit/d79a26a4fd0fb48aadbe785d97dae6566129713f). All seven matched the five CRCs and finished at cycle 433,198.
