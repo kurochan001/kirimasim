@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 842" width="1200" height="842" role="img" aria-labelledby="title desc" xml:lang="ja">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">CVA6 の並列実行速度 · 探索的測定</title>
+  <desc id="desc">CoreMark   /   1,051,805 サイクル   /   native・2値   /   Apple M5 Max 1スレッド、298.919秒、1.000倍 2スレッド、394.376秒、0.758倍 3スレッド、482.745秒、0.619倍 4スレッド、505.098秒、0.592倍 5スレッド、390.867秒、0.765倍 6スレッド、480.512秒、0.622倍 7スレッド、317.018秒、0.943倍 8スレッド、366.108秒、0.816倍 各条件で1回ずつ完走しました。すべての実行で、開始時の1分平均負荷が上限の9を超えています。 全8条件の出力は一致しました。負荷が大きく変動したため、スレッド数だけの効果は判断できません。</desc>
+  <style>text {font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic', Arial, sans-serif; font-variant-numeric: tabular-nums;} .number {font-family: 'Helvetica Neue',Arial,sans-serif; font-variant-numeric: tabular-nums;}</style>
+  <rect x="1" y="1" width="1198" height="840" rx="18" fill="#FFFFFF" stroke="#CAD9E1" stroke-width="2" />
+  <rect x="42" y="32" width="7" height="21" rx="3" fill="#047D7C" />
+  <text x="60" y="49" font-size="17" font-weight="700" fill="#047D7C" text-anchor="start" letter-spacing="1.1">kirimasim    /    P7    /    CVA6</text>
+  <text x="1156" y="49" font-size="17" font-weight="500" fill="#597183" text-anchor="end">2026-12-17     ·     00e538d1f030</text>
+  <text x="40" y="104" font-size="39" font-weight="750" fill="#132F49" text-anchor="start">CVA6 の並列実行速度</text>
+  <text x="42" y="144" font-size="20" font-weight="500" fill="#415C70" text-anchor="start">CoreMark   /   1,051,805 サイクル   /   native・2値   /   Apple M5 Max</text>
+  <rect x="962" y="78" width="194" height="43" rx="9" fill="#FFF2D7" />
+  <text x="1059" y="106" font-size="20" font-weight="700" fill="#8B4B09" text-anchor="middle">探索的測定</text>
+  <line x1="42" y1="170" x2="1156" y2="170" stroke="#DEE7EB" stroke-width="1.5" />
+  <text x="88" y="211" font-size="18" font-weight="650" fill="#415C70" text-anchor="middle">スレッド</text>
+  <text x="168" y="211" font-size="19" font-weight="650" fill="#415C70" text-anchor="start">相対速度    /    1スレッドを1倍とした場合</text>
+  <text x="804" y="211" font-size="18" font-weight="650" fill="#415C70" text-anchor="end">速度比</text>
+  <text x="958" y="211" font-size="18" font-weight="650" fill="#415C70" text-anchor="end">時間（秒）</text>
+  <text x="1156" y="211" font-size="18" font-weight="650" fill="#415C70" text-anchor="end">開始時の負荷</text>
+  <rect x="32" y="257" width="1136" height="51" rx="8" fill="#F0F5F9" />
+  <text x="168.0" y="245" font-size="15" font-weight="600" fill="#597183" text-anchor="middle">0</text>
+  <line x1="168.0" y1="256" x2="168.0" y2="702" stroke="#DFE8ED" stroke-width="1" stroke-dasharray="none" />
+  <text x="299.0" y="245" font-size="15" font-weight="600" fill="#597183" text-anchor="middle">0.25×</text>
+  <line x1="299.0" y1="256" x2="299.0" y2="702" stroke="#DFE8ED" stroke-width="1" stroke-dasharray="none" />
+  <text x="430.0" y="245" font-size="15" font-weight="600" fill="#597183" text-anchor="middle">0.50×</text>
+  <line x1="430.0" y1="256" x2="430.0" y2="702" stroke="#DFE8ED" stroke-width="1" stroke-dasharray="none" />
+  <text x="561.0" y="245" font-size="15" font-weight="600" fill="#597183" text-anchor="middle">0.75×</text>
+  <line x1="561.0" y1="256" x2="561.0" y2="702" stroke="#DFE8ED" stroke-width="1" stroke-dasharray="none" />
+  <text x="692.0" y="245" font-size="15" font-weight="600" fill="#597183" text-anchor="middle">1.00×</text>
+  <line x1="692.0" y1="256" x2="692.0" y2="702" stroke="#7793A9" stroke-width="1.5" stroke-dasharray="5 4" />
+  <g id="threads-1">
+    <title>1スレッド、298.919秒、1.000倍  ·  負荷 23.46 → 45.96</title>
+    <text x="88" y="291" font-size="24" font-weight="700" fill="#132F49" text-anchor="middle">1</text>
+    <rect x="168" y="269" width="524.0" height="28" rx="5" fill="#132F49" />
+    <text x="804" y="291" font-size="23" font-weight="700" fill="#132F49" text-anchor="end" class="number">1.000×</text>
+    <text x="958" y="291" font-size="22" font-weight="550" fill="#132F49" text-anchor="end" class="number">298.9</text>
+    <text x="1156" y="290" font-size="20" font-weight="500" fill="#415C70" text-anchor="end" class="number">23.5</text>
+  </g>
+  <g id="threads-2">
+    <title>2スレッド、394.376秒、0.758倍  ·  負荷 45.96 → 16.15</title>
+    <text x="88" y="347" font-size="24" font-weight="700" fill="#132F49" text-anchor="middle">2</text>
+    <rect x="168" y="325" width="397.168" height="28" rx="5" fill="#047D7C" />
+    <text x="804" y="347" font-size="23" font-weight="700" fill="#047D7C" text-anchor="end" class="number">0.758×</text>
+    <text x="958" y="347" font-size="22" font-weight="550" fill="#132F49" text-anchor="end" class="number">394.4</text>
+    <text x="1156" y="346" font-size="20" font-weight="500" fill="#415C70" text-anchor="end" class="number">46.0</text>
+  </g>
+  <g id="threads-3">
+    <title>3スレッド、482.745秒、0.619倍  ·  負荷 71.32 → 65.69</title>
+    <text x="88" y="403" font-size="24" font-weight="700" fill="#132F49" text-anchor="middle">3</text>
+    <rect x="168" y="381" width="324.464" height="28" rx="5" fill="#047D7C" />
+    <text x="804" y="403" font-size="23" font-weight="700" fill="#047D7C" text-anchor="end" class="number">0.619×</text>
+    <text x="958" y="403" font-size="22" font-weight="550" fill="#132F49" text-anchor="end" class="number">482.7</text>
+    <text x="1156" y="402" font-size="20" font-weight="500" fill="#415C70" text-anchor="end" class="number">71.3</text>
+  </g>
+  <g id="threads-4">
+    <title>4スレッド、505.098秒、0.592倍  ·  負荷 16.15 → 71.32</title>
+    <text x="88" y="459" font-size="24" font-weight="700" fill="#132F49" text-anchor="middle">4</text>
+    <rect x="168" y="437" width="310.105" height="28" rx="5" fill="#047D7C" />
+    <text x="804" y="459" font-size="23" font-weight="700" fill="#047D7C" text-anchor="end" class="number">0.592×</text>
+    <text x="958" y="459" font-size="22" font-weight="550" fill="#132F49" text-anchor="end" class="number">505.1</text>
+    <text x="1156" y="458" font-size="20" font-weight="500" fill="#415C70" text-anchor="end" class="number">16.2</text>
+  </g>
+  <g id="threads-5">
+    <title>5スレッド、390.867秒、0.765倍  ·  負荷 65.69 → 89.23</title>
+    <text x="88" y="515" font-size="24" font-weight="700" fill="#132F49" text-anchor="middle">5</text>
+    <rect x="168" y="493" width="400.73299999999995" height="28" rx="5" fill="#047D7C" />
+    <text x="804" y="515" font-size="23" font-weight="700" fill="#047D7C" text-anchor="end" class="number">0.765×</text>
+    <text x="958" y="515" font-size="22" font-weight="550" fill="#132F49" text-anchor="end" class="number">390.9</text>
+    <text x="1156" y="514" font-size="20" font-weight="500" fill="#415C70" text-anchor="end" class="number">65.7</text>
+  </g>
+  <g id="threads-6">
+    <title>6スレッド、480.512秒、0.622倍  ·  負荷 89.23 → 67.55</title>
+    <text x="88" y="571" font-size="24" font-weight="700" fill="#132F49" text-anchor="middle">6</text>
+    <rect x="168" y="549" width="325.971" height="28" rx="5" fill="#047D7C" />
+    <text x="804" y="571" font-size="23" font-weight="700" fill="#047D7C" text-anchor="end" class="number">0.622×</text>
+    <text x="958" y="571" font-size="22" font-weight="550" fill="#132F49" text-anchor="end" class="number">480.5</text>
+    <text x="1156" y="570" font-size="20" font-weight="500" fill="#415C70" text-anchor="end" class="number">89.2</text>
+  </g>
+  <g id="threads-7">
+    <title>7スレッド、317.018秒、0.943倍  ·  負荷 67.55 → 9.95</title>
+    <text x="88" y="627" font-size="24" font-weight="700" fill="#132F49" text-anchor="middle">7</text>
+    <rect x="168" y="605" width="494.08399999999995" height="28" rx="5" fill="#047D7C" />
+    <text x="804" y="627" font-size="23" font-weight="700" fill="#047D7C" text-anchor="end" class="number">0.943×</text>
+    <text x="958" y="627" font-size="22" font-weight="550" fill="#132F49" text-anchor="end" class="number">317.0</text>
+    <text x="1156" y="626" font-size="20" font-weight="500" fill="#415C70" text-anchor="end" class="number">67.6</text>
+  </g>
+  <g id="threads-8">
+    <title>8スレッド、366.108秒、0.816倍  ·  負荷 47.52 → 23.46</title>
+    <text x="88" y="683" font-size="24" font-weight="700" fill="#132F49" text-anchor="middle">8</text>
+    <rect x="168" y="661" width="427.83299999999997" height="28" rx="5" fill="#047D7C" />
+    <text x="804" y="683" font-size="23" font-weight="700" fill="#047D7C" text-anchor="end" class="number">0.816×</text>
+    <text x="958" y="683" font-size="22" font-weight="550" fill="#132F49" text-anchor="end" class="number">366.1</text>
+    <text x="1156" y="682" font-size="20" font-weight="500" fill="#415C70" text-anchor="end" class="number">47.5</text>
+  </g>
+  <line x1="42" y1="717" x2="1156" y2="717" stroke="#DEE7EB" stroke-width="1.5" />
+  <text x="42" y="753" font-size="19" font-weight="650" fill="#132F49" text-anchor="start">速度比 ＝ 1スレッドの実行時間 ÷ 各スレッドの実行時間</text>
+  <text x="42" y="787" font-size="18" font-weight="500" fill="#415C70" text-anchor="start">各条件で1回ずつ完走しました。すべての実行で、開始時の1分平均負荷が上限の9を超えています。</text>
+  <text x="42" y="816" font-size="18" font-weight="500" fill="#415C70" text-anchor="start">全8条件の出力は一致しました。負荷が大きく変動したため、スレッド数だけの効果は判断できません。</text>
+</svg>
