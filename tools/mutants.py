@@ -616,7 +616,7 @@ MUTANTS = [
     ('source pattern: monitor comparison preserves four-state equality', 'src/front/lower_container.cpp', 'caseEquality && sir::isIntegral(left.type)', '!caseEquality && sir::isIntegral(left.type)'),
     ('source pattern: runtime scalar conversions retain raw values', 'src/vm/vm.cpp', 'arg.hasPattern = true;', 'arg.hasPattern = true;\n                        arg.kind = kernel::FormatValue::Kind::Pattern;'),
     ('source pattern: runtime presentation operands are typed strings', 'src/sir/verify.cpp', 'if (!isValue(j) || ty(j) != stringType)', 'if (!isValue(j))'),
-    ('source pattern: unrelated objects do not forbid formatting', 'src/sir/class_observation.cpp', 'case Op::StoreOverride: return false;', 'case Op::StoreOverride:\n                    case Op::FormatPattern: return false;'),
+    ('source pattern: unrelated objects do not forbid formatting', 'src/sir/class_observation.cpp', 'use.object = use.object || isObjectOp(in.op)', 'if (in.op == Op::FormatPattern) return false;\n                use.object = use.object || isObjectOp(in.op)'),
     ('P1 wire-real scope: changed sources cannot inherit the exception', 'tools/icarus_feature_probe.py', 'if exception and exception["source_sha256"] == record["source_sha256"]:', 'if exception:'),
     ('P1 wire-real scope: independent native failures still fail the gate', 'tools/icarus_feature_probe.py', 'bool(report["p1_required_gaps"] or\n                                           report["independent_failures"])', 'bool(report["p1_required_gaps"])'),
     ('P1 closed exit: a selection that differs from the fixed list fails', 'tools/icarus_feature_probe.py', 'if want != have:', 'if False:'),

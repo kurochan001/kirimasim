@@ -334,6 +334,38 @@ endmodule
     const auto result = kirimasim::test::runVerified(compiled.design(), ctx);
     ASSERT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
     EXPECT_EQ(output.text(), "29 7\n");
+
+    // 10.6.1-2, SCHEDULER_SPEC 14 (:issue: 229). The override observes the ordinary
+    // signal, directly or through calls. Only the caller needs the object.
+    for (const bool net : {false, true})
+        for (const bool force : {false, true}) {
+            if (net && !force) continue;
+            for (const auto* rhs : {"Box::signal", "Box::outer(Box::signal)"}) {
+                const auto source =
+                    std::string("class Box; static int signal; int value=29;"
+                                "static function int inner(int x); return x; endfunction "
+                                "static function int outer(int x); return inner(x); endfunction "
+                                "endclass module dut; ") +
+                    (net ? "wire [7:0] target = 8'h11;" : "logic [7:0] target;") +
+                    " endmodule module top; dut d(); Box obj; initial begin obj=new;"
+                    "Box::signal=90; " +
+                    (force ? "force" : "assign") + " d.target=" + rhs +
+                    "; #1; $display(\"%h\",d.target); Box::signal=50;"
+                    "#1; $display(\"%h\",d.target); " +
+                    (force ? "release" : "deassign") +
+                    " d.target; Box::signal=6; #1; $display(\"%h %0d\",d.target,obj.value);"
+                    "end endmodule";
+                SCOPED_TRACE(source);
+                const auto design = compile(source);
+                ASSERT_TRUE(design.success) << design.diagnostics << design.verifyErrors;
+                Capture log;
+                ASSERT_NE(log.file, nullptr);
+                k::Context simulation({log.file, log.file});
+                const auto run = kirimasim::test::runVerified(design.design(), simulation);
+                ASSERT_EQ(run.reason, k::EndReason::Quiescent) << run.error;
+                EXPECT_EQ(log.text(), net ? "5a\n32\n11 29\n" : "5a\n32\n32 29\n");
+            }
+        }
 }
 TEST(ClassFront, SelectedPropertyWritesKeepTheirSourceBoundaries) {
     for (const auto* statement :
@@ -360,11 +392,18 @@ TEST(ClassFront, SelectedPropertyWritesKeepTheirSourceBoundaries) {
     EXPECT_TRUE(constant.verifyErrors.empty()) << constant.verifyErrors;
 }
 TEST(ClassFront, ObjectObservationThroughOrdinaryCallsKeepsItsSourceBoundary) {
+    // A direct dynamic member on this RHS is already illegal in the frontend.
+    const auto direct = compile("class Box; int value; endclass module top; Box obj; int result;"
+                                "initial begin obj=new; force result=obj.value; end endmodule");
+    EXPECT_FALSE(direct.success);
+    EXPECT_FALSE(direct.diagnostics.empty());
+    EXPECT_TRUE(direct.verifyErrors.empty());
     // Waits in procedural code capture the fields they read (SCHEDULER_SPEC.md
     // 9.5, approved 2026-12-02); these observers choose their dependencies
     // statically and keep the boundary.
-    for (const auto* observer : {"$monitor(\"%0d\",outer());", "result<=@(outer()) 7;",
-                                 "result<=@(signal iff outer()) 7;"}) {
+    for (const auto* observer :
+         {"$monitor(\"%0d\",outer());", "result<=@(outer()) 7;", "result<=@(signal iff outer()) 7;",
+          "force result=outer();", "assign result=outer();"}) {
         const auto source =
             std::string("class Box;int value=7;endclass module top;Box object;int result,signal;"
                         "function int inner();return object.value;endfunction "
@@ -381,7 +420,8 @@ TEST(ClassFront, ObjectObservationThroughOrdinaryCallsKeepsItsSourceBoundary) {
 }
 TEST(ClassFront, VMChecksObserverCallClosureBeforeAnyRuntimeStorage) {
     for (const auto* observer : {"$monitor(\"%0d\",middle());", "signal<=@(middle()) 7;",
-                                 "signal<=@(signal iff middle()) 7;"}) {
+                                 "signal<=@(signal iff middle()) 7;", "force scratch=middle();",
+                                 "assign scratch=middle();"}) {
         const auto source =
             std::string("class Box;int value=7;endclass module top;Box object;int signal,scratch;"
                         "function int numeric();return signal;endfunction "

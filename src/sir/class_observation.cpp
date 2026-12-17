@@ -62,14 +62,6 @@ bool classExecutionShapeSupported(const Design& d) {
         auto& use = uses[id];
         for (const auto& block : item.blocks)
             for (const auto& in : block.instrs) {
-                // Property capture and overrides keep their
-                // existing implementation boundary in every body.
-                switch (in.op) {
-                    case Op::OverrideStart:
-                    case Op::OverrideStop:
-                    case Op::StoreOverride: return false;
-                    default: break;
-                }
                 use.object = use.object || isObjectOp(in.op) || objectType(d, in.type) ||
                              in.type.kind == TypeKind::Ref;
                 for (std::size_t i = 0; i < in.operands.size(); ++i) {
@@ -100,6 +92,9 @@ bool classExecutionShapeSupported(const Design& d) {
     for (std::size_t i = 0; i < processes; ++i) {
         const auto& process = d.processes[i];
         switch (process.kind) {
+            // An assign or force observes its RHS in a separate process
+            // (SCHEDULER_SPEC 14). Its caller can independently use objects.
+            case ProcessKind::Override:
             case ProcessKind::Cont:
             case ProcessKind::CombAt: observers[i] = true; break;
             // Comb/latch use their filtered implicit triggers; explicit clocks
@@ -108,7 +103,6 @@ bool classExecutionShapeSupported(const Design& d) {
             case ProcessKind::Latch:
             case ProcessKind::Ff:
             case ProcessKind::FfPlain: break;
-            case ProcessKind::Override: return false;
             default: break;
         }
         for (const auto& trigger : process.triggers) {
