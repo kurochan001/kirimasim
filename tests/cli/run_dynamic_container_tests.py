@@ -14,6 +14,91 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
 import bounded_run  # noqa: E402
 
 
+def class_receivers():
+    """7.4, 7.5, 7.9, 7.10.2, 8.4: each fixed element owns its container."""
+    for shape, dims, rows in [('ports', '[2]', 'items'), ('grid', '[4:3][0:1]', 'items[3]')]:
+        for kind, suffix in [('queue', '[$]'), ('bounded', '[$:1]'),
+                             ('dynamic', '[]'), ('associative', '[int]')]:
+            selected = f'{rows}[next_port(p)]'
+            target = f'{rows}[p]'
+            other = f'bank.{rows}[0]'
+            if kind == 'dynamic':
+                seed = f'{other} = new[1]; {other}[0] = 42;'
+                fill = f'{selected} = new[2]; this.{target}[0] = 7; this.{target}[1] = 9;'
+                take = f'{target}[i]'
+            elif kind == 'associative':
+                seed = f'{other}[0] = 42;'
+                fill = f'{selected}[10] = 7; this.{target}[11] = 9;'
+                take = f'{target}[i+10]'
+            else:
+                seed = f'{other}.push_front(42);'
+                fill = f'{selected}.push_back(7); this.{target}.push_back(9);'
+                take = f'{target}.pop_front()'
+            # Read through an independent handle expression before the pops.
+            # A grid access that drops the first index would alias row 4.
+            neighbour = 'bank.items[4][1]' if shape == 'grid' else other
+            source = f"""// :issue: 227
+class Storage;
+  int items{dims}{suffix};
+endclass
+class Bank extends Storage;
+  int calls;
+  function int next_port(int p);
+    ++calls;
+    return p;
+  endfunction
+  function void fill(int p);
+    {fill}
+  endfunction
+  function int take(int p, int i);
+    return {take};
+  endfunction
+endclass
+module top;
+  Bank bank;
+  int a, b, bad = 2;
+  logic [1:0] unknown = 'x;
+  initial begin
+    bank = new;
+    {seed}
+    bank.fill(1);
+    bank.{rows}[bad].delete();
+    bank.{rows}[unknown].delete();
+    $display("%0d %0d", {neighbour}.size(), bank.{rows}[1].size());
+    a = bank.take(1, 0);
+    b = bank.take(1, 1);
+    $display("%0d %0d %0d", a, b, bank.{rows}[1].size());
+    bank.{rows}[1].delete();
+    $display("%0d %0d %0d", bank.calls, bank.{rows}[1].size(), {other}[0]);
+  end
+endmodule
+"""
+            remaining = 0 if kind in ('queue', 'bounded') else 2
+            expected = f'{int(shape == "ports")} 2\n7 9 {remaining}\n1 0 42\n'
+            yield f'{shape}_{kind}', source, expected
+
+
+def check_class_receivers(binary, work):
+    for name, source, expected in class_receivers():
+        path = work / f'{name}.sv'
+        path.write_text(source)
+        saved = work / f'{name}.sir'
+        dump = bounded_run.run([str(binary), '--dump-sir=1', path.name], cwd=work, timeout=10)
+        assert dump.returncode == 0, (name, dump.stderr)
+        saved.write_text(dump.stdout)
+        for design in (path.name, f'--load-sir={saved.name}'):
+            result = bounded_run.run([str(binary), '--bounds-check=warn', design],
+                                     cwd=work, timeout=10)
+            assert result.returncode == 0, (design, result.stderr)
+            assert result.stdout == expected, (design, expected, result.stdout)
+            warnings = [i for i, line in enumerate(source.splitlines(), 1)
+                        if '[bad]' in line or '[unknown]' in line]
+            assert result.stderr.count(': warning:') == len(warnings), (design, result.stderr)
+            for line in warnings:
+                assert f'{path.name}:{line}:5: warning: index or packed selection' in result.stderr, (
+                    design, result.stderr)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--kirimasim', required=True, type=Path)
@@ -23,6 +108,8 @@ def main():
     supported = 0
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
+        check_class_receivers(binary, work)
+
         def check(source, message, position):
             nonlocal checked
             path = work / f'case{checked}.sv'

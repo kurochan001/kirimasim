@@ -5099,9 +5099,19 @@ private:
                 object.value,
                 kernel::ObjectFieldId{kernel::ObjectClassId{ops[0].id}, ops[0].member});
             if (!objectStatus(f, in, cell.error)) return Exit::Error;
-            temp(in.result) = {cell.value.cell.bits,
+            // A fixed array of containers holds one handle per word. An invalid
+            // selection names no cell, like a missing parent in container.cell.
+            const auto& field = d_.classes[ops[0].id].fields[ops[0].member];
+            const auto word = elementOf(field.dims, ops, 2);
+            if (!word && options_.boundsCheck) invalidBounds(in);
+            if (word && *word >= refWordLimit) {
+                objectStatus(f, in, E::InvalidField);
+                return Exit::Error;
+            }
+            temp(in.result) = {word ? cell.value.cell.bits : 0,
                                (std::uint64_t{1} << 63) |
-                                   ((std::uint64_t{cell.value.layout.index()} + 1) << 1)};
+                                   ((std::uint64_t{cell.value.layout.index()} + 1) << 1) |
+                                   (std::uint64_t{word.value_or(0)} << refWordShift)};
             return Exit::Ret;
         }
         if (in.op == Op::ObjectInit || in.op == Op::ObjectRead || in.op == Op::ObjectWrite) {
@@ -5247,7 +5257,7 @@ private:
         return kernel::HeapLayoutId{static_cast<std::uint32_t>(r.b >> 1) - 1};
     }
     // The word of its cell where a heap reference's target starts: the element
-    // of an associative entry after its key words (SIR_SPEC.md 5.8, assoc.cell).
+    // after an associative key or a fixed array element of an object field (5.8).
     static constexpr unsigned refWordShift = 33;
     static constexpr std::uint64_t refWordLimit = std::uint64_t{1} << 27;
     static std::size_t refWord(W4 r) {
@@ -5283,17 +5293,13 @@ private:
         return t;
     }
     bool readReceiver(Frame& f, const sir::Instr& in, W4 r, kernel::ContainerToken& out) {
-        W4 value{};
         if (isHeapRef(r)) {
-            std::vector<W4> words(heap_.words(refLayout(r)));
-            if (!heapStatus(f, in, heap_.readCell(refLayout(r), kernel::CellToken{r.a}, words)))
-                return false;
-            if (refWord(r) >= words.size())
-                return heapStatus(f, in, {kernel::HeapError::InvalidType});
-            value = words[refWord(r)];
-        } else {
-            value = isFrameRef(r) ? refWord(r, 0) : readSlot(refSlot(r), refElem(r), 0, 0);
+            const auto nested = heap_.readNested(refLayout(r), kernel::CellToken{r.a}, refWord(r));
+            if (!heapStatus(f, in, nested.status)) return false;
+            out = nested.value;
+            return true;
         }
+        const auto value = isFrameRef(r) ? refWord(r, 0) : readSlot(refSlot(r), refElem(r), 0, 0);
         out = {value.a};
         return true;
     }

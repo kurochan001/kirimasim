@@ -375,13 +375,14 @@ Val Lowerer::receiverOfPlace(const Place& place, slang::SourceLocation sl, bool 
         // within this statement (SIR_SPEC.md 5.8, object.ref). A ref
         // argument naming a class property stays unsupported (referencePlace).
         if (!place.receiver) throw std::logic_error("missing class receiver in lowering");
-        if (!place.indices.empty() || place.kind != Place::Kind::Element)
-            unsupported(sl, "container receiver in an array class property");
         const auto& field = design_.classes[place.container.object.index()].fields[place.leaf];
+        if (place.kind != Place::Kind::Element || place.indices.size() != field.dims.size())
+            unsupported(sl, "whole class array property");
         if (field.constant) unsupported(sl, "container receiver in a const class property");
-        return emit(Op::ObjectRef, sir::refType(place.type.detail),
-                    {Operand::classField({place.container.object, place.leaf}), place.receiver->op},
-                    sl);
+        std::vector<Operand> args{Operand::classField({place.container.object, place.leaf}),
+                                  place.receiver->op};
+        args.insert(args.end(), place.indices.begin(), place.indices.end());
+        return emit(Op::ObjectRef, sir::refType(place.type.detail), std::move(args), sl);
     }
     return referencePlace(place, isConst, sl);
 }

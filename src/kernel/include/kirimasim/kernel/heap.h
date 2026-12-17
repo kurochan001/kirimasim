@@ -75,8 +75,8 @@ struct HeapWord {
     bool event = false;
 };
 class Strings;
-/// The cell of an object field that holds one container handle, and its
-/// layout: what a receiver reference names (SIR_SPEC.md 5.8, object.ref).
+/// The cell of an object field and its layout. A container receiver selects
+/// one handle within this cell (SIR_SPEC.md 5.8, object.ref).
 struct ObjectCell {
     CellToken cell;
     HeapLayoutId layout;
@@ -268,6 +268,9 @@ public:
     void visitEventWords(void (*fn)(void*, std::uint64_t), void* frame) const noexcept;
     HeapStatus readCell(HeapLayoutId layout, CellToken cell, std::span<W4> out) const noexcept;
     HeapStatus writeCell(HeapLayoutId layout, CellToken cell, std::span<const W4> data) noexcept;
+    /// Borrow one nested handle without copying the other words of an array field.
+    HeapResult<ContainerToken> readNested(HeapLayoutId layout, CellToken cell,
+                                          std::size_t word) const noexcept;
     /// Transport an already-owned nested value into a single-container cell.
     /// This is raw handle storage, not a language value assignment: callers
     /// perform copy/snapshot first. The actual destination type must match.
@@ -434,6 +437,8 @@ private:
     bool equivalentTypes(HeapTypeId a, HeapTypeId b) const noexcept;
     HeapError check(HeapTypeId type, ContainerToken value) const noexcept;
     HeapError checkData(HeapLayoutId layout, std::span<const W4> data) const noexcept;
+    HeapStatus readCellWords(HeapLayoutId layout, CellToken cell, std::size_t first,
+                             std::span<W4> out) const noexcept;
     CellToken cloneCell(Transaction& tx, HeapLayoutId layout, std::span<const W4> data);
     ContainerToken clone(Transaction& tx, HeapTypeId type, ContainerToken source,
                          std::uint64_t count);

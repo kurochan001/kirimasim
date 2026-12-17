@@ -414,7 +414,7 @@ TEST(ClassSir, TypedAllocationViewsCopyCastsPropertiesAndContainerValuesCompose)
 // SIR_SPEC.md 5.8, object.ref: the cell of a container field, used as the
 // receiver of container instructions or by load.ref, or of a scalar field
 // (as the ref actual of a function, approved 2026-12-02); not of a class
-// handle or of a field with fixed dimensions.
+// handle or of an array of scalars.
 TEST(ClassSir, ObjectRefNamesAContainerFieldOnlyAsAReceiver) {
     const auto withQueue = [](Fixture& f) {
         TypeEntry queue;
@@ -450,6 +450,47 @@ TEST(ClassSir, ObjectRefNamesAContainerFieldOnlyAsAReceiver) {
                {Operand::classField({ClassId{1}, field}), object});
         EXPECT_NE(errors(f.d).find("object.ref needs a variable container"), std::string::npos)
             << field;
+    }
+    // The receiver takes exactly one integral index per fixed dimension.
+    for (const unsigned count : {0U, 1U, 2U, 3U}) {
+        Fixture f;
+        const auto object = withQueue(f);
+        f.d.classes[1].fields[3].dims = {{3, 2}, {-1, 1}};
+        std::vector<Operand> args{Operand::classField({ClassId{1}, 3}), object};
+        for (unsigned i = 0; i < count; ++i)
+            args.push_back(i == 0 ? f.constant(u2(8), 2) : f.constant(s4(32), 1));
+        const auto ref = f.emit(Op::ObjectRef, refType(TypeId{0}), std::move(args));
+        f.emit(Op::LoadRef, queueType(TypeId{0}), {ref});
+        if (count != 2) {
+            EXPECT_NE(errors(f.d).find("one index per dimension"), std::string::npos) << count;
+            continue;
+        }
+        ASSERT_EQ(errors(f.d), "");
+        const auto verified = verifyDesign(std::move(f.d));
+        if (!verified.verified) FAIL() << "indexed object.ref did not verify";
+        const auto text = print1(*verified.verified);
+        if (!text) FAIL() << "cannot serialize indexed object.ref";
+        const auto parsed = parse1(*text);
+        if (!parsed.verified) FAIL() << "cannot parse indexed object.ref";
+        EXPECT_EQ(print1(*parsed.verified), text);
+    }
+    {
+        Fixture f;
+        const auto object = withQueue(f);
+        f.d.classes[1].fields[3].dims = {{1, 0}};
+        f.emit(Op::ObjectRef, refType(TypeId{0}),
+               {Operand::classField({ClassId{1}, 3}), object, object});
+        EXPECT_NE(errors(f.d).find("property index must be an integral value"), std::string::npos);
+    }
+    {
+        Fixture f;
+        const auto object = withQueue(f);
+        auto& field = f.d.classes[1].fields[3];
+        field.dims = {{1, 0}};
+        field.constant = true;
+        f.emit(Op::ObjectRef, refType(TypeId{0}),
+               {Operand::classField({ClassId{1}, 3}), object, f.constant(s4(32), 1)});
+        EXPECT_NE(errors(f.d).find("object.ref needs a variable container"), std::string::npos);
     }
     {
         Fixture f;

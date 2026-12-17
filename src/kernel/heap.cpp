@@ -593,9 +593,14 @@ HeapStatus Heap::readCell(HeapLayoutId layout, CellToken cell, std::span<W4> out
         defaults(layout, out);
         return {};
     }
+    return readCellWords(layout, cell, 0, out);
+}
+// Both callers have checked the range and supplied the default for a missing cell.
+HeapStatus Heap::readCellWords(HeapLayoutId layout, CellToken cell, std::size_t first,
+                               std::span<W4> out) const noexcept {
     const Cell* c = cells_.get(cell.bits);
     if (!c || c->layout != layout) return failure(HeapError::InvalidHandle);
-    std::copy(c->words.begin(), c->words.end(), out.begin());
+    std::copy_n(c->words.data() + first, out.size(), out.begin());
     recordRead(HeapRoot::cell(cell));
     return {};
 }
@@ -647,6 +652,16 @@ HeapStatus Heap::swapValues(HeapTypeId type, ContainerToken value,
     return {};
 }
 
+HeapResult<ContainerToken> Heap::readNested(HeapLayoutId layout, CellToken cell,
+                                            std::size_t word) const noexcept {
+    const Layout* l = layoutOf(layout);
+    if (!l || word >= l->words.size() || l->words[word].nested == kNone)
+        return {{}, failure(HeapError::InvalidType)};
+    if (cell.bits == 0) return {};  // A nested handle always defaults to empty.
+    W4 value{};
+    const auto status = readCellWords(layout, cell, word, {&value, 1});
+    return {ContainerToken{value.a}, status};
+}
 HeapStatus Heap::storeNested(HeapLayoutId layout, CellToken cell, ContainerToken value) noexcept {
     const Layout* l = layoutOf(layout);
     if (!l || l->words.size() != 1) return failure(HeapError::InvalidType);

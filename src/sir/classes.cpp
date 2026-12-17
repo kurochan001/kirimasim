@@ -631,6 +631,7 @@ std::vector<VerifyError> verifyObjectInstruction(const Design& d, const ClassVal
             break;
         case Op::ObjectRead:
         case Op::ObjectWrite:
+        case Op::ObjectRef:
         case Op::ObjectInit: {
             if (!metadata(0, Operand::Kind::ClassField) || ops[0].id >= d.classes.size() ||
                 ops[0].member >= d.classes[ops[0].id].fields.size()) {
@@ -663,34 +664,22 @@ std::vector<VerifyError> verifyObjectInstruction(const Design& d, const ClassVal
                         (!raw(ops.size() - 1) || types.back() != field.type))
                         bad("property write has the wrong value type");
                 }
+                if (in.op == Op::ObjectRef) {
+                    // Only container receivers can select a fixed array element (5.8).
+                    const bool container = isContainer(field.type);
+                    const bool scalar = isIntegral(field.type) ||
+                                        field.type.kind == TypeKind::Real ||
+                                        field.type.kind == TypeKind::ShortReal ||
+                                        field.type.kind == TypeKind::String;
+                    if (field.constant || (!container && (!scalar || !field.dims.empty())))
+                        bad("object.ref needs a variable container or a scalar integral, real or "
+                            "string field");
+                    else if (in.type != refType(container ? field.type.detail : TypeId{kNone}))
+                        bad("object.ref has the wrong result type");
+                }
                 if (in.op == Op::ObjectWrite && field.constant)
                     bad("ordinary writes cannot change const properties");
             }
-            break;
-        }
-        case Op::ObjectRef: {
-            // The cell of a container field without fixed dimensions, as a
-            // receiver within one process step (SIR_SPEC.md 5.8).
-            if (!metadata(0, Operand::Kind::ClassField) || ops[0].id >= d.classes.size() ||
-                ops[0].member >= d.classes[ops[0].id].fields.size()) {
-                bad("property field is out of range");
-                break;
-            }
-            const auto& field = d.classes[ops[0].id].fields[ops[0].member];
-            // A container field, or an integral, real or string one as the
-            // ref actual of a function (SIR_SPEC.md 5.8).
-            const bool scalar = isIntegral(field.type) || field.type.kind == TypeKind::Real ||
-                                field.type.kind == TypeKind::ShortReal ||
-                                field.type.kind == TypeKind::String;
-            if ((!isContainer(field.type) && !scalar) || !field.dims.empty() || field.constant)
-                bad("object.ref needs a variable container, integral, real or string field "
-                    "without fixed dimensions");
-            else if (ops.size() != 2 || !classValue(1) ||
-                     !classes.assignable(types[1].object, ClassId{ops[0].id}))
-                bad("object.ref needs a compatible receiver");
-            else if (in.type !=
-                     refType(isContainer(field.type) ? field.type.detail : TypeId{kNone}))
-                bad("object.ref has the wrong result type");
             break;
         }
         case Op::ObjectStageBegin:

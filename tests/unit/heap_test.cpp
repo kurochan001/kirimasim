@@ -738,6 +738,17 @@ TEST(Heap, MixedElementLayoutDefaultsAndNormalization) {
     EXPECT_EQ(out[4].a, 42U);
     EXPECT_NE(out[5].a, child.bits);
     EXPECT_EQ(at(h, inner, ContainerToken{out[5].a}, 0), 55U);
+    const auto cell = h.cell(type, value, 0);
+    ASSERT_TRUE(cell);
+    const auto handle = h.readNested(aggregate.value, cell.value, 5);
+    ASSERT_TRUE(handle);
+    EXPECT_EQ(handle.value.bits, out[5].a);
+    const auto missing = h.readNested(aggregate.value, {}, 5);
+    ASSERT_TRUE(missing);
+    EXPECT_EQ(missing.value.bits, 0U);
+    for (const unsigned word : {4U, 6U})
+        EXPECT_EQ(h.readNested(aggregate.value, cell.value, word).status.error,
+                  HeapError::InvalidType);
     const auto roots = std::array<HeapRoot, 1>{{HeapRoot::container(value)}};
     ASSERT_TRUE(h.collect(roots));
     EXPECT_EQ(h.stats().containers, 2U);
