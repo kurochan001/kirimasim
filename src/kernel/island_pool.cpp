@@ -87,20 +87,48 @@ bool Scheduler::IslandPool::start(std::uint32_t threads) {
         return layout.elements == 1 && layout.width <= 64 &&
                (layout.domain == Domain::Two || layout.domain == Domain::Four);
     };
-    std::size_t widest = 0, largest = 0;
-    std::vector<std::size_t> sizes(owner_.registeredIslands_.size());
+    std::size_t widest = 0;
+    plans_.resize(owner_.registeredIslands_.size());
+    // Partition the binding order into independent groups in one pass.
+    // Group identifiers are unique process indices. A slot stamp belongs
+    // only to that group, so starting a new group needs no table clear.
+    struct Access {
+        std::uint32_t reader = UINT32_MAX, writer = UINT32_MAX;
+    };
+    std::vector<Access> slots(owner_.store_.size());
+    std::uint32_t island = UINT32_MAX, group = UINT32_MAX;
     for (const auto& member : members_) {
         const auto p = member.process.index();
-        if (p >= byProcess_.size() || byProcess_[p] || !member.native || !scalar(member.output) ||
-            !std::ranges::all_of(member.reads, scalar))
+        if (p >= byProcess_.size() || byProcess_[p].member || !member.native ||
+            !scalar(member.output) || !std::ranges::all_of(member.reads, scalar))
             return false;
         const auto& proc = owner_.processes_[p];
-        if (proc.island >= sizes.size() || proc.component != UINT32_MAX ||
+        if (proc.island >= plans_.size() || proc.component != UINT32_MAX ||
             proc.clocked != member.nba)
             return false;
-        largest = std::max(largest, ++sizes[proc.island]);
+        auto& plan = plans_[proc.island];
+        if (!proc.continuous) plan.minimum = 2;
+        ++plan.members;
+        plan.work += member.instructions;
         widest = std::max(widest, member.reads.size());
-        byProcess_[p] = &member;
+        auto& output = slots[member.output.index()];
+        if (island != proc.island || output.writer == group || output.reader == group ||
+            std::ranges::any_of(member.reads,
+                                [&](SlotId s) { return slots[s.index()].writer == group; })) {
+            island = proc.island;
+            group = p;
+        }
+        output.writer = group;
+        for (auto s : member.reads)
+            slots[s.index()].reader = group;
+        byProcess_[p] = {&member, group};
+    }
+    // Do not start workers that no batch could use. A fused evaluator
+    // can have a lower minimum than the ordinary continuous path.
+    std::size_t largest = 0;
+    for (const auto& plan : plans_) {
+        if (plan.members < plan.minimum && !owner_.combFusion_) continue;
+        largest = std::max(largest, lanes(plan.members, plan.work));
     }
     const auto capacity =
         std::min<std::size_t>({threads, std::thread::hardware_concurrency(), largest, kWindow});
@@ -115,7 +143,9 @@ bool Scheduler::IslandPool::start(std::uint32_t threads) {
                 worker.start.acquire();
                 if (worker.stop) break;
                 evaluate(rank + 1);
-                worker.finished.release();
+                // The last arrival acquires all earlier publications and
+                // wakes the owner once, regardless of the number of lanes.
+                if (remaining_.fetch_sub(1, std::memory_order_acq_rel) == 1) finished_.release();
             }
         });
     }
@@ -143,7 +173,11 @@ void Scheduler::IslandPool::evaluate(std::size_t rank) noexcept {
         fused_->active->evaluate(nullptr, &fused_->lanes[rank].batch);
         return;
     }
-    for (std::size_t i = rank; i < count_; i += participants_)
+    // Give each lane a contiguous range of private records. Adjacent
+    // workers share at most one cache line at the range boundary.
+    const auto first = count_ * rank / participants_;
+    const auto last = count_ * (rank + 1) / participants_;
+    for (auto i = first; i < last; ++i)
         tasks_[i].evaluate(api_);
 }
 
@@ -163,10 +197,22 @@ bool Scheduler::IslandPool::current(const DirtyMember& entry) const {
 
 bool Scheduler::IslandPool::append(const DirtyMember& entry) {
     if (entry.process >= byProcess_.size()) return false;
-    const auto* member = byProcess_[entry.process];
+    const auto& binding = byProcess_[entry.process];
+    const auto* member = binding.member;
     if (!member || !current(entry)) return false;
-    for (std::size_t k = 0; k < count_; ++k) {
-        if (conflict(*tasks_[k].member, *member)) return false;
+    // A subset in increasing process order cannot repeat a member.
+    // Across group boundaries or in notification order, check the actual
+    // prefix instead. The live heap alone determines which entries run.
+    if (!count_) {
+        oneGroup_ = true;
+    } else if (oneGroup_ && tasks_[count_ - 1].entry.process < entry.process &&
+               byProcess_[tasks_[0].entry.process].group == binding.group) {
+        owner_.parallelActivity_.certifiedPairs += count_;
+    } else {
+        oneGroup_ = false;
+        for (std::size_t k = 0; k < count_; ++k) {
+            if (conflict(*tasks_[k].member, *member)) return false;
+        }
     }
     auto& task = tasks_[count_++];
     task.entry = entry;
@@ -190,9 +236,41 @@ void Scheduler::IslandPool::snapshot(Task& task) const {
 void Scheduler::IslandPool::discard() noexcept {
     owner_.parallelActivity_.discarded += count_ - next_;
     count_ = next_ = 0;
+    owner_.parallelPending_ = false;
 }
 
-void Scheduler::IslandPool::prepare(const std::vector<DirtyMember>& dirty) {
+bool Scheduler::IslandPool::History::enter() {
+    if (!skip) return true;
+    --skip;
+    return false;
+}
+
+bool Scheduler::IslandPool::History::admit(bool qualified, std::size_t work) {
+    if (qualified && work >= 2 * kLaneWork) {
+        misses = skip = 0;
+        return true;
+    }
+    // Try a cheap group once per sample. Failed searches also consume
+    // the budget. Timers, worker arrival order and machine load play no part.
+    const bool sample = qualified && !sampled;
+    sampled |= qualified;
+    if (++misses == 16) {
+        misses = 0;
+        sampled = false;
+        skip = 255;
+    }
+    return sample;
+}
+
+bool Scheduler::IslandPool::beginBatch(std::uint32_t island) {
+    if (island >= plans_.size()) return false;
+    plan_ = &plans_[island];
+    if (plan_->members >= plan_->minimum && plan_->history.enter()) return true;
+    ++owner_.parallelActivity_.skippedBatches;
+    return false;
+}
+
+void Scheduler::IslandPool::prepare(std::span<const DirtyMember> dirty, bool ordered) {
     // The serial heap remains authoritative. A notification can insert an
     // earlier member or invalidate a wait between two commits.
     if (next_ < count_) {
@@ -202,28 +280,41 @@ void Scheduler::IslandPool::prepare(const std::vector<DirtyMember>& dirty) {
             old.order == head.order && current(head) && allowed())
             return;
     }
-    discard();
+    if (count_) discard();
+    auto& history = plan_->history;
+    if (history.skip || dirty.size() < plan_->minimum) return;
     // Continuous assignments often form very short runs. Avoid waking a
     // worker (or scanning a short heap) for a handful of scalar copies.
     const auto head = dirty.front().process;
-    if (head >= byProcess_.size() || !byProcess_[head]) return;
-    const std::size_t minimum = owner_.processes_[head].continuous ? 16 : 2;
+    if (head >= byProcess_.size() || !byProcess_[head].member) return;
+    const std::size_t minimum = owner_.processes_[head].continuous ? kContinuous : 2;
     if (dirty.size() < minimum || !allowed()) return;
-    // Walk a bounded prefix without popping or reordering the live heap.
-    std::array<std::size_t, kWindow + 1> frontier{};
-    std::size_t size = 1;
-    const auto later = [&](std::size_t a, std::size_t b) { return dirty[a] < dirty[b]; };
-    while (size && count_ < kWindow) {
-        std::pop_heap(frontier.begin(), frontier.begin() + size, later);
-        const auto i = frontier[--size];
-        if (!append(dirty[i])) break;
-        for (const auto child : {2 * i + 1, 2 * i + 2}) {
-            if (child >= dirty.size()) break;
-            frontier[size++] = child;
-            std::push_heap(frontier.begin(), frontier.begin() + size, later);
+    ++owner_.parallelActivity_.searches;
+    if (ordered) {
+        for (const auto& entry : dirty)
+            if (count_ == kWindow || !append(entry)) break;
+    } else {
+        // Walk a bounded prefix without popping or reordering the live heap.
+        std::array<std::size_t, kWindow + 1> frontier;
+        frontier[0] = 0;
+        std::size_t size = 1;
+        const auto later = [&](std::size_t a, std::size_t b) { return dirty[a] < dirty[b]; };
+        while (size && count_ < kWindow) {
+            std::pop_heap(frontier.begin(), frontier.begin() + size, later);
+            const auto i = frontier[--size];
+            if (!append(dirty[i])) break;
+            for (const auto child : {2 * i + 1, 2 * i + 2}) {
+                if (child >= dirty.size()) break;
+                frontier[size++] = child;
+                std::push_heap(frontier.begin(), frontier.begin() + size, later);
+            }
         }
     }
-    if (count_ < minimum) {
+    std::size_t work = 0;
+    if (count_ >= minimum)
+        for (const auto& task : std::span(tasks_).first(count_))
+            work += task.member->instructions;
+    if (!history.admit(count_ >= minimum, work)) {
         count_ = 0;
         return;
     }
@@ -231,19 +322,28 @@ void Scheduler::IslandPool::prepare(const std::vector<DirtyMember>& dirty) {
     // Until it qualifies, the heap walk needs only the binding metadata.
     for (auto& task : std::span(tasks_).first(count_))
         snapshot(task);
-    dispatch(count_);
+    dispatch(count_, std::min(created_ + 1, lanes(count_, work)));
+    owner_.parallelPending_ = true;
 }
 
-void Scheduler::IslandPool::dispatch(std::size_t count) {
-    participants_ = std::min(count, created_ + 1);
-    for (std::size_t i = 0; i < participants_ - 1; ++i)
+std::size_t Scheduler::IslandPool::lanes(std::size_t count, std::size_t work) {
+    return std::min(count, std::max<std::size_t>(2, work / kLaneWork));
+}
+
+void Scheduler::IslandPool::dispatch(std::size_t count, std::size_t participants) {
+    participants_ = participants;
+    remaining_.store(participants - 1, std::memory_order_relaxed);
+    for (std::size_t i = 0; i < participants - 1; ++i)
         workers_[i].start.release();
     evaluate(0);
-    for (std::size_t i = 0; i < participants_ - 1; ++i)
-        workers_[i].finished.acquire();
-    ++owner_.parallelActivity_.dispatches;
-    owner_.parallelActivity_.workerEvaluations +=
-        count - (count + participants_ - 1) / participants_;
+    finished_.acquire();
+    auto& activity = owner_.parallelActivity_;
+    ++activity.dispatches;
+    activity.workerStarts += participants - 1;
+    activity.largestGroup = std::max<std::uint64_t>(activity.largestGroup, count);
+    const auto local =
+        fused_ && fused_->active ? (count + participants - 1) / participants : count / participants;
+    activity.workerEvaluations += count - local;
 }
 
 bool Scheduler::IslandPool::commit(ProcessId id, ResumeFn body) {
@@ -265,6 +365,7 @@ bool Scheduler::IslandPool::commit(ProcessId id, ResumeFn body) {
         }
     }
     ++next_;
+    owner_.parallelPending_ = next_ != count_;
     ++owner_.parallelActivity_.committed;
     auto* ctx = toC(owner_.ctx_);
     const auto* api = kirima_get_kernel_api();
@@ -288,7 +389,7 @@ void Scheduler::IslandPool::bindFused() {
     const auto slots = std::span(body->slots, body->slot_count);
     auto plan = std::make_unique<Fused>();
     const auto member = [&](std::size_t i) {
-        return byProcess_[owner_.combSteps_[i].member.process.index()];
+        return byProcess_[owner_.combSteps_[i].member.process.index()].member;
     };
     for (std::size_t i = 0; i < body->member_count; ++i) {
         const auto* current = member(i);
@@ -321,6 +422,8 @@ bool Scheduler::IslandPool::evaluateFused(const kirima_fusion_body& body,
                                           kirima_fusion_batch& view) {
     if (!fused_ || std::popcount(view.ready) < 2 || !allowed()) return false;
     auto& plan = *fused_;
+    if (!plan.history.enter()) return false;
+    std::size_t work = 0;
     // Ranks are in the same order as the generated straight-line evaluator.
     // This prefix may be interrupted by a consumer made ready at commit.
     std::uint64_t prefix = 0;
@@ -329,10 +432,11 @@ bool Scheduler::IslandPool::evaluateFused(const kirima_fusion_body& body,
         const auto bit = UINT64_C(1) << i;
         if (!(plan.eligible & bit) || (plan.conflicts[i] & prefix)) break;
         prefix |= bit;
+        work += byProcess_[owner_.combSteps_[i].member.process.index()].member->instructions;
     }
     const auto size = static_cast<std::size_t>(std::popcount(prefix));
-    if (size < 2) return false;
-    const auto n = std::min(size, plan.lanes.size());
+    if (!plan.history.admit(size >= 2, work)) return false;
+    const auto n = std::min(created_ + 1, lanes(size, work));
     for (std::size_t i = 0; i < n; ++i) {
         auto& lane = plan.lanes[i];
         lane.batch.ready = lane.batch.visited = lane.batch.writes = lane.batch.changes = 0;
@@ -346,7 +450,7 @@ bool Scheduler::IslandPool::evaluateFused(const kirima_fusion_body& body,
     for (auto bits = prefix; bits; bits &= bits - 1)
         plan.lanes[task++ % n].batch.ready |= UINT64_C(1) << std::countr_zero(bits);
     plan.active = &body;
-    dispatch(size);
+    dispatch(size, n);
     plan.active = nullptr;
     auto& activity = owner_.parallelActivity_;
     for (std::size_t i = 0; i < n; ++i) {

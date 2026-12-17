@@ -900,7 +900,8 @@ void Scheduler::wakeIslandMember(ProcessId p, bool event) {
         fresh.phase = phase;
         enqueueRegion(Region::Active, {Kind::Island, Region::Active, batch, 0});
     }
-    auto& dirty = islandBatches_[batch].dirty;
+    auto& pending = islandBatches_[batch];
+    auto& dirty = pending.dirty;
     // Creation IDs preserve SIR order for the combinational members. A
     // clocked member uses the sequence of the matching wait notification.
     const auto order = proc.clocked ? (++islandOrder_ | (UINT64_C(1) << 63)) : p.index();
@@ -913,7 +914,10 @@ void Scheduler::wakeIslandMember(ProcessId p, bool event) {
         }
     }
     dirty.push_back({proc.islandLevel, p.index(), order, proc.gen, round});
-    std::push_heap(dirty.begin(), dirty.end());
+    // An ordered suffix is itself a heap. A new notification may
+    // precede the current head, so resume normal ordering on that suffix.
+    pending.ordered = false;
+    std::push_heap(dirty.begin() + pending.first, dirty.end());
     if (reportFusion_) {
         if (auto* region = fusionFor(proc.island)) ++region->counts.heapPushes;
     }
@@ -1430,12 +1434,33 @@ void Scheduler::evaluateIsland(std::uint32_t batch) {
             }
         }
     }
-    while (!islandBatches_[batch].dirty.empty() && !ending_) {
-        auto& dirty = islandBatches_[batch].dirty;
-        if (parallel_ && !clock && !fusionCheck_.active) parallel_->prepare(dirty);
-        std::pop_heap(dirty.begin(), dirty.end());
-        const auto member = dirty.back();
-        dirty.pop_back();
+    // Clock fan-out and independent straight-line runs often arrive in
+    // reference order. In that case every suffix is already a heap. Keep
+    // executing each logical event, including P15's clock-domain checks.
+    auto& initial = islandBatches_[batch];
+    if (initial.dirty.size() >= 8)
+        initial.ordered =
+            std::ranges::adjacent_find(initial.dirty, [](const auto& a, const auto& b) {
+                return !(b < a);
+            }) == initial.dirty.end();
+    auto* pool =
+        parallel_ && !clock && !fusionCheck_.active && parallel_->beginBatch(initial.island)
+            ? parallel_.get()
+            : nullptr;
+    while (!ending_) {
+        // A resume may create another batch and move the batch table.
+        auto& pending = islandBatches_[batch];
+        auto& dirty = pending.dirty;
+        if (pending.first == dirty.size()) break;
+        if (pool) pool->prepare(std::span(dirty).subspan(pending.first), pending.ordered);
+        DirtyMember member;
+        if (pending.ordered) {
+            member = dirty[pending.first++];
+        } else {
+            std::pop_heap(dirty.begin() + pending.first, dirty.end());
+            member = dirty.back();
+            dirty.pop_back();
+        }
         if (reportFusion_ && region) ++region->counts.heapPops;
         const auto& proc = processes_[member.process];
         if (proc.done || proc.gen != member.generation) continue;
@@ -1491,6 +1516,8 @@ void Scheduler::evaluateIsland(std::uint32_t batch) {
     runningKnownIsland_ = UINT32_MAX;
     runningBatch_ = UINT32_MAX;
     islandBatches_[batch].dirty.clear();
+    islandBatches_[batch].first = 0;
+    islandBatches_[batch].ordered = false;
     freeBatches_.push_back(batch);
 }
 

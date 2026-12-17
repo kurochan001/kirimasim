@@ -354,11 +354,18 @@ int main(int argc, char** argv) try {
             return exerciseFusionHost(verified, options, plain) ? 0 : 1;
         }
     }
-    const bool workers = mode == "fusion-workers" || mode == "continuous-workers";
+    const bool workers =
+        mode == "fusion-workers" || mode == "continuous-workers" || mode == "wide-workers";
     if (workers) options.simThreads = 4;
     const auto result = vm::run(verified, ctx, options);
     if (workers && std::thread::hardware_concurrency() > 1) {
         const auto& activity = ctx.scheduler().parallelActivity();
+        if (mode == "wide-workers" && (activity.largestGroup <= 64 || !activity.certifiedPairs ||
+                                       activity.workerStarts < activity.dispatches)) {
+            std::cerr << "missing wide independent group, largest " << activity.largestGroup
+                      << '\n';
+            return 1;
+        }
         if (!activity.workerEvaluations || !activity.committed ||
             (mode == "fusion-workers") != (activity.fusedCommitted != 0)) {
             std::cerr << "expected worker activity for " << mode << '\n';

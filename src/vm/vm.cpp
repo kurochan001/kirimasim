@@ -351,6 +351,7 @@ struct Frame {
     Interpreter* vm = nullptr;
     ProcessTierCounts* tierCounts = nullptr;
     const IslandMember* island = nullptr;
+    kernel::PreparedWait nativeWait;
     kirima_resume_fn ordinaryNative = nullptr;
     std::unique_ptr<kirima_model_activation> mixed;  ///< One per generated waiting caller.
     kirima_site_resume_v1 siteNative = nullptr;
@@ -369,6 +370,7 @@ struct Frame {
     std::vector<Frame*> children;
     std::uint32_t place = 0;    ///< Its place in parent->children.
     std::uint32_t reports = 0;  ///< Its deferred assertion calls on the kernel's queues.
+    bool armBeforeBody = false;
     bool finished = false;
     bool released = false;        ///< Its record was released; the frame waits to be reused.
     std::size_t nativeDepth = 0;  ///< Native execution still borrowing this record.
@@ -1115,6 +1117,12 @@ public:
                         options_.islands[islandMember].process == sir::ProcessId{p}) {
                         const auto& member = options_.islands[islandMember++];
                         f.island = &member;
+                        // P15 native members with immutable slot triggers need
+                        // neither a fresh SIR lookup nor dynamic monitor setup.
+                        if (member.native && !options_.tierCheck) {
+                            f.nativeWait = triggerWaits_[p];
+                            f.armBeforeBody = sir::sensitiveDuringExecution(proc.kind, false);
+                        }
                         f.kernelId = sched_.addIslandMember(
                             fn, &f, member.island, member.level,
                             proc.kind == sir::ProcessKind::Ff ||
@@ -1532,9 +1540,11 @@ public:
                             std::to_string(vm.sched_.time()) + " slot=" + std::to_string(*slot));
                     vm.idleNativeCheck_ = std::move(check);
                 } else {
-                    const auto& proc = vm.d_.process(f->process);
-                    const bool early = sir::sensitiveDuringExecution(proc.kind, false);
-                    if (!early || vm.waitTriggers(*f, proc)) {
+                    const bool early =
+                        f->nativeWait.count
+                            ? f->armBeforeBody
+                            : sir::sensitiveDuringExecution(vm.d_.process(f->process).kind, false);
+                    if (!early || vm.armNative(*f)) {
                         kirima_model_activation activation{kirima_get_kernel_api(),
                                                            f->kernelId.index(), 0, f->vars.data(),
                                                            nullptr};
@@ -1543,14 +1553,14 @@ public:
                         // The generated body checks ending immediately after
                         // its effect. Check the live result at the same point.
                         kirima_status result;
-                        if (vm.options_.simThreads > 1 && f->island &&
+                        if (vm.sched_.parallelPending() && f->island &&
                             vm.sched_.commitParallel(f->kernelId, native))
                             result = vm.sched_.ending() ? KIRIMA_STOP : KIRIMA_DONE;
                         else if (site)
                             result = site(ctx, &activation, &vm.siteBinding_);
                         else
                             result = native(ctx, &activation);
-                        if (result == KIRIMA_DONE && (early || vm.waitTriggers(*f, proc)))
+                        if (result == KIRIMA_DONE && (early || vm.armNative(*f)))
                             status = kernel::Status::Waiting;
                         else if (result == KIRIMA_ERROR)
                             status = kernel::Status::Error;
@@ -1745,8 +1755,13 @@ private:
             // Only the live thread rearms continuous assignments.
             const auto out = p.writes.front().slot;
             if (!scalar(out) || d_.slot(out).kind != sir::SlotKind::Var) return std::nullopt;
-            Member member{f.kernelId,       kernelSlot(out),       {},
-                          f.island->native, f.island->nativeKnown, nba};
+            Member member{f.kernelId,
+                          kernelSlot(out),
+                          {},
+                          f.island->native,
+                          f.island->nativeKnown,
+                          nba,
+                          static_cast<std::uint32_t>(code.size() - 1)};
             const auto addRead = [&](sir::SlotId slot) {
                 if (!scalar(slot)) return false;
                 const auto key = kernelSlot(slot);
@@ -3210,6 +3225,14 @@ private:
     void noteWait(const Frame& f, sir::SourceLoc loc) {
         if (sched_.tracingRace())
             sched_.setRaceWaitSite(f.kernelId, {loc.file, loc.line, loc.column});
+    }
+
+    bool armNative(Frame& f) {
+        if (!f.nativeWait.count || sched_.tracingRace())
+            return waitTriggers(f, d_.process(f.process));
+        sched_.waitPrepared(f.kernelId, f.nativeWait);
+        if (sched_.heapMonitorLimited()) return triggerWaitReady(d_.process(f.process));
+        return !sched_.ending();
     }
 
     bool waitTriggers(Frame& f, const sir::Process& proc) {

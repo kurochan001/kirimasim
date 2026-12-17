@@ -6,6 +6,7 @@
 #include "kirimasim/kernel/sim.h"
 
 #include <array>
+#include <atomic>
 #include <memory>
 #include <semaphore>
 #include <thread>
@@ -22,7 +23,8 @@ public:
     IslandPool(const IslandPool&) = delete;
     IslandPool& operator=(const IslandPool&) = delete;
     bool start(std::uint32_t threads);
-    void prepare(const std::vector<DirtyMember>& dirty);
+    bool beginBatch(std::uint32_t island);
+    void prepare(std::span<const DirtyMember> dirty, bool ordered);
     bool commit(ProcessId id, ResumeFn body);
     void discard() noexcept;
     bool evaluateFused(const kirima_fusion_body& body, kirima_fusion_batch& view);
@@ -30,7 +32,27 @@ public:
 private:
     // Bound scratch space independent of both the input size and the CLI
     // limit. Larger groups continue with another window of the same heap.
-    static constexpr std::size_t kWindow = 64;
+    static constexpr std::size_t kWindow = 256;
+    // The generated fusion ABI still uses a 64-bit ready mask.
+    static constexpr std::size_t kFused = 64;
+    static constexpr std::size_t kContinuous = 16;
+    static constexpr std::size_t kLaneWork = 256;
+    // Each island samples independently, in simulation order. A run of
+    // unproductive searches backs off for a bounded number of Active entries.
+    struct History {
+        unsigned misses = 0, skip = 0;
+        bool sampled = false;
+        bool enter();
+        bool admit(bool qualified, std::size_t work);
+    };
+    struct Plan {
+        std::size_t members = 0, minimum = kContinuous, work = 0;
+        History history;
+    };
+    struct Binding {
+        const IndependentMember* member = nullptr;
+        std::uint32_t group = 0;
+    };
     using Value = std::array<std::uint64_t, 2>;
     struct Task {
         const IndependentMember* member = nullptr;
@@ -44,8 +66,8 @@ private:
                     std::uint32_t bits, const std::uint64_t* value) noexcept;
         void evaluate(const kirima_kernel_api& api) noexcept;
     };
-    struct Worker {
-        std::binary_semaphore start{0}, finished{0};
+    struct alignas(64) Worker {
+        std::binary_semaphore start{0};
         std::thread thread;
         bool stop = false;
     };
@@ -59,23 +81,30 @@ private:
         const kirima_fusion_body* active = nullptr;
         std::vector<Lane> lanes;
         std::vector<std::uint64_t> offsets;
-        std::array<kirima_fusion_step, kWindow> noEdges{};
-        std::array<std::uint64_t, kWindow> conflicts{};
-        std::array<std::uint32_t, kWindow> outputs{};
+        std::array<kirima_fusion_step, kFused> noEdges{};
+        std::array<std::uint64_t, kFused> conflicts{};
+        std::array<std::uint32_t, kFused> outputs{};
         std::uint64_t eligible = 0;
+        History history;
     };
     std::unique_ptr<Fused> fused_;
     void bindFused();
-    void dispatch(std::size_t count);
+    static std::size_t lanes(std::size_t count, std::size_t work);
+    void dispatch(std::size_t count, std::size_t participants);
     static bool conflict(const IndependentMember& a, const IndependentMember& b);
     Scheduler& owner_;
     std::vector<IndependentMember> members_;
-    std::vector<const IndependentMember*> byProcess_;
+    std::vector<Binding> byProcess_;
+    std::vector<Plan> plans_;
+    Plan* plan_ = nullptr;
     bool (*ready_)(void*);
     void* host_;
     kirima_kernel_api api_{};
     std::array<Task, kWindow> tasks_;
     std::unique_ptr<Worker[]> workers_;
+    std::atomic<std::size_t> remaining_{0};
+    std::binary_semaphore finished_{0};
+    bool oneGroup_ = false;
     std::size_t created_ = 0, participants_ = 0, next_ = 0, count_ = 0;
     void snapshot(Task& task) const;
     bool allowed() const;

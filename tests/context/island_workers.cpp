@@ -138,7 +138,105 @@ bool exercise(Case mode, std::uint32_t threads, std::uint32_t count) {
     return true;
 }
 
+// Exercise independent members across successive Active entries. The
+// controller runs after the previous batch and checks every committed result.
+struct Rounds {
+    std::uint32_t size, limit, round = 0;
+    k::ProcessId driver{k::kNone};
+    bool interrupt;
+    std::vector<std::uint32_t> order;
+};
+
+struct RepeatedMember {
+    Rounds* rounds;
+    k::ProcessId id;
+};
+
+kirima_status repeatMember(kirima_context* ctx, void* raw) {
+    auto& member = *static_cast<RepeatedMember*>(raw);
+    auto& rounds = *member.rounds;
+    auto& scheduler = k::fromC(ctx).scheduler();
+    rounds.order.push_back(member.id.index());
+    const auto eval = &body<Case::Independent>;
+    if (!scheduler.commitParallel(member.id, eval)) {
+        kirima_model_activation activation{kirima_get_kernel_api(), member.id.index(), 0, nullptr,
+                                           nullptr};
+        if (eval(ctx, &activation) != KIRIMA_DONE) return KIRIMA_ERROR;
+    }
+    // Insert a higher priority entry into an already partly consumed batch.
+    if (rounds.interrupt && !member.id.index()) scheduler.start(k::ProcessId{rounds.size - 1});
+    return KIRIMA_WAITING;
+}
+
+kirima_status driveRound(kirima_context* ctx, void* raw) {
+    auto& r = *static_cast<Rounds*>(raw);
+    auto& context = k::fromC(ctx);
+    auto& scheduler = context.scheduler();
+    if (r.round) {
+        if (r.order.size() != r.size || scheduler.parallelPending()) return KIRIMA_ERROR;
+        for (std::uint32_t i = 0; i < r.size; ++i) {
+            const auto expected = !r.interrupt || i == 0 ? i : i == 1 ? r.size - 1 : i - 1;
+            if (r.order[i] != expected ||
+                *context.store().element(k::SlotId{2 * i + 1}, 0) != r.round + i)
+                return KIRIMA_ERROR;
+        }
+    }
+    if (r.round == r.limit) return KIRIMA_DONE;
+    r.order.clear();
+    for (std::uint32_t i = 0; i < r.size; ++i) {
+        *context.store().element(k::SlotId{2 * i}, 0) = r.round + i;
+        // Alternate an ordered suffix and a nontrivial live heap.
+        const auto p = !r.interrupt && r.round % 2 ? r.size - 1 - i : i;
+        if (!r.interrupt || i + 1 < r.size) scheduler.start(k::ProcessId{p});
+    }
+    ++r.round;
+    scheduler.waitDelay(r.driver, 1);
+    return KIRIMA_WAITING;
+}
+
+bool repeated(std::uint32_t size, std::uint32_t rounds, std::uint32_t work, bool interrupt) {
+    k::Context context;
+    auto& scheduler = context.scheduler();
+    Rounds r{size, rounds, 0, k::ProcessId{k::kNone}, interrupt, {}};
+    r.order.reserve(size);
+    std::vector<RepeatedMember> frames;
+    frames.reserve(size);
+    std::vector<k::Scheduler::IndependentMember> members;
+    for (std::uint32_t i = 0; i < size; ++i) {
+        auto input = context.store().add(k::Domain::Two, 32, 1, k::Init::Zero);
+        auto output = context.store().add(k::Domain::Two, 32, 1, k::Init::Zero);
+        auto& frame = frames.emplace_back(RepeatedMember{&r, k::ProcessId{i}});
+        auto level = interrupt && i && i + 1 < size ? 1U : 0U;
+        if (scheduler.addIslandMember(repeatMember, &frame, 0, level, false, true) != frame.id)
+            return false;
+        members.push_back(
+            {frame.id, output, {input}, &body<Case::Independent>, nullptr, false, work});
+    }
+    r.driver = scheduler.addProcess(driveRound, &r, k::Group::Active);
+    scheduler.bindParallel(4, std::move(members), [](void*) { return true; }, nullptr);
+    scheduler.start(r.driver);
+    if (scheduler.run() != k::EndReason::Quiescent || r.round != rounds) return false;
+    const auto& a = scheduler.parallelActivity();
+    if (std::thread::hardware_concurrency() < 2) return !a.dispatches;
+    if (size < 16) return !a.searches && !a.dispatches;
+    if (!a.workerEvaluations || !a.certifiedPairs) return false;
+    if (interrupt) return a.discarded > 0 && a.largestGroup > 64;
+    if (a.discarded) return false;
+    if (work == 1) {
+        // At least one new dispatch after the first backoff interval.
+        return a.skippedBatches && a.searches < rounds && a.dispatches >= 2 &&
+               a.dispatches < a.searches && a.workerStarts == a.dispatches;
+    }
+    if (std::thread::hardware_concurrency() > 2 && a.workerStarts <= a.dispatches) return false;
+    return a.largestGroup > 64 && a.committed == std::uint64_t{size} * rounds && !a.skippedBatches;
+}
+
 bool matrix() try {
+    if (!repeated(15, 4, 1, false) || !repeated(17, 600, 1, false) ||
+        !repeated(300, 8, 32, false) || !repeated(257, 4, 32, true)) {
+        std::fprintf(stderr, "repeated island batches failed\n");
+        return false;
+    }
     for (auto threads : {1U, 2U, UINT32_MAX}) {
         for (auto mode :
              {Case::Independent, Case::Nba, Case::Dependent, Case::Reverse, Case::SameOutput,

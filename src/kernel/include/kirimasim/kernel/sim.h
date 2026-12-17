@@ -552,16 +552,21 @@ public:
         ResumeFn native;
         ResumeFn known;
         bool nba;
+        // Cost estimate for worker sizing only. Never affects logical counts.
+        std::uint32_t instructions = 1;
     };
     void bindParallel(std::uint32_t threads, std::vector<IndependentMember> members,
                       bool (*ready)(void*), void* host) noexcept;
     /// The simulation thread consumes an already evaluated body at its
     /// ordinary resume point. False leaves the original path untouched.
     bool commitParallel(ProcessId id, ResumeFn body);
+    [[nodiscard]] bool parallelPending() const noexcept { return parallelPending_; }
     /// Physical activity for diagnostics, outside the logical event counters.
     struct ParallelActivity {
         std::uint64_t dispatches = 0, workerEvaluations = 0, committed = 0, discarded = 0;
         std::uint64_t fusedCommitted = 0;
+        std::uint64_t searches = 0, skippedBatches = 0, certifiedPairs = 0;
+        std::uint64_t workerStarts = 0, largestGroup = 0;
     };
     [[nodiscard]] const ParallelActivity& parallelActivity() const { return parallelActivity_; }
     struct CombMember {
@@ -2129,12 +2134,16 @@ private:
     };
     struct IslandBatch {
         std::vector<DirtyMember> dirty;
+        // A strictly ordered batch can consume a prefix without sifting.
+        std::size_t first = 0;
+        bool ordered = false;
         std::uint32_t island = UINT32_MAX;
         unsigned phase = 0;
     };
     class IslandPool;
     std::unique_ptr<IslandPool> parallel_;
     ParallelActivity parallelActivity_;
+    bool parallelPending_ = false;
     struct ClockDomain {
         const kirima_clock_domain_v2* entry = nullptr;
         std::vector<ClockMember> members;
