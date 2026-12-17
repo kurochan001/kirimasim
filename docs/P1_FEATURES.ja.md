@@ -264,8 +264,8 @@ calls=2 trace=12
 2つのstatic初期化がmoduleのinitialより先に実行され、instance fieldの初期化は実行されません。
 修飾名・別名・継承名・staticメソッドから通常の型付き記憶域を操作します。
 [実装と制限](notes/class-static-execution.ja.md)を参照してください。
-パラメータ付きstatic記憶域は残作業です。構築したオブジェクトは
-[下記のclass実行範囲](#class-objects-and-virtual-dispatch)で動きます。
+特殊化ごとに、そのクラスで宣言した static プロパティの記憶域を確保します。同じ特殊化のオブジェクトがその記憶域を共有します。
+[クラスオブジェクトと仮想呼び出し](#class-objects-and-virtual-dispatch)も参照してください。
 
 ## 未終了のruntime processの上限
 
@@ -616,7 +616,8 @@ endmodule
 内側の動的次元を選ぶ定数の次元番号は、20.7.1どおり言語エラーです。
 内側に動的次元や文字列の次元がある型への実行時次元クエリは、引き続き位置付きの
 未対応診断にします。先に個々の部分配列を選択すれば、その第1次元を照会できます。
-連想配列と未対応の値の表現は残作業です。
+整数をキーとする連想配列 `int ids[int]` にキー 9 と 12 だけがある場合、
+`$low(ids)`、`$high(ids)`、`$size(ids)` は順に 9、12、2 を返します。
 
 ## 動的配列・キューの条件式
 
@@ -1437,7 +1438,8 @@ kirimasimの出力です。
 
 フィールドの空白は本プロジェクトの規則に従います。移植可能な検査では、空白幅を要求せず値を比べてください。
 activeなオブジェクトメソッド内で合法に読み取れる、対応済みのスカラーも表示できます。
-ハンドル全体の識別表示、連想配列の格納、未対応のtagged/unpacked共用体、オブジェクト依存の監視は残る境界です。
+[クラスハンドル](spec/SYSTEM_TASKS.ja.md#39-p-と-0p)の `%p` 表示では、最初の `Item` を指すどのハンドルも `Item@1` になり、null のハンドルは `null` になります。
+連想配列の格納形式、一部のタグ付き共用体・unpacked 共用体、オブジェクトに依存する監視には制限が残ります。
 [ソースの書式](notes/source-pattern-formatting.ja.md)を参照してください。
 
 ## VPIの最初の範囲
@@ -1446,7 +1448,8 @@ activeなオブジェクトメソッド内で合法に読み取れる、対応�
 変数の書込みと対応callbackを使えます。pluginは独立した公開`vpi_user.h`でビルドします。
 [実行と境界](notes/vpi-execution.ja.md)にコマンド、loader、parse/compiletfの動作を記載しています。
 [net全体の書込み](notes/vpi-net-write-execution.ja.md)は、point netの即時depositと、登録済みの
-scalar/packed netのforce/releaseに対応します。netの部分・遅延書込みと受動接続のdepositは残作業です。
+scalar/packed netのforce/releaseに対応します。[即時・遅延付き deposit](spec/VPI_SPEC.ja.md#値遅延モード予定されたイベントp56-スライス-2) は書き込み可能なネット全体と、`vpi_handle_by_index` で取得した各ビットに使えます。
+ビット単位の force/release、範囲選択への書き込み、受動接続への deposit は対象外です。
 P5 で VPI の対応範囲が広がり、[cocotb 2.1.0 の試験](notes/p5-uvm-bringup.ja.md#foreign-integration)が動きます。
 
 ## 捕捉した強度の出力

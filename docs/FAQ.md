@@ -181,13 +181,13 @@ unconfirmed; see the [posting policy](#may-i-include-commercial-simulator-output
 
 ### Does it support class objects, or only static properties?
 
-Both have supported subsets. Constructed objects have typed fields, staged
-constructors, inheritance, direct/virtual methods, waiting tasks, shallow copy
-and retained receivers. Non-parameterized static properties use shared storage.
-Property refs/selected writes/NBA targets, object observation/formatting,
-managed-event fields and parameterized static storage remain boundaries.
-See [examples](P1_FEATURES.md#class-objects-and-virtual-dispatch) and the
-[precise source contract](notes/class-source-execution.md).
+Both. [Class objects](P1_FEATURES.md#class-objects-and-virtual-dispatch) support typed fields,
+staged construction, inheritance, direct and virtual methods, waiting tasks,
+shallow copies and retained receivers. Each specialization shares its own static properties.
+You can update a selected bit of a property, pass a supported property to a function
+by `ref`, trigger a scalar event field and wait for `obj.ready` in a procedure.
+The [class limits](P1_SUPPORT.md#class-static-properties-and-remaining-object-boundary) include property NBA targets, event arrays
+and static observers that depend on object state.
 
 ### Can an explicitly clocked process use class objects?
 
@@ -201,13 +201,12 @@ still causes a positioned runtime error. See the [scope and checks](notes/class-
 
 ### Can a wildcard function read a queue internally?
 
-Yes, under the [argument-only rule](notes/wildcard-function-dependencies.md).
-A scalar argument change executes the function with the current container;
-hidden queue/array changes alone do not wake `always @*`. Event-function
-boundaries remain unchanged.
-Direct container reads and container variables read as actual arguments still need
-implicit heap observers and remain unsupported. Comb/latch retain their
-different function-body sensitivity rules.
+Yes. Under the [argument-only rule](notes/wildcard-function-dependencies.md), changing a queue read
+only inside the function does not wake `always @*`. When a scalar argument changes,
+the function reads the current queue. For a [static integral queue](notes/implicit-container-execution.md)
+`q`, both a direct read (`q.size()`) and passing the queue to a function (`length(q)`)
+can wake `always @*` when the queue changes. `always_comb` and `always_latch`
+have separate rules for reads in the function body.
 
 ### Can comb/latch bodies use class operations?
 
@@ -221,7 +220,9 @@ and applied, with unfiltered dev passing 12,140/12,140.
 
 ### Does it run UVM?
 
-Yes, from 0.5.0, with the limits that the [P5 exit record](notes/p5-exit.md#left-for-later) lists. With Accellera UVM 2020.3.1 compiled with `-DUVM_NO_DPI`, the 31 short-set tests of kirimasim-uvm-tests match at seeds 1 and 73 on both tiers, on macOS and Linux arm64. To compile UVM with its DPI-C, run with `--uvm-dpi`, which provides the library's command-line, regular-expression and HDL-access functions ([reference manual](REFERENCE_MANUAL.md#dpi-c-function-imports)). [UVM bring-up](notes/p5-uvm-bringup.md)
+Yes, since 0.5.0, within the [P5 limits](notes/p5-exit.md#left-for-later). Use [Accellera UVM 2020.3.2](COMPATIBILITY.md) for new checks. If you compile UVM with DPI-C enabled, run with `--uvm-dpi` for command-line, regular-expression and HDL-access functions ([reference manual](REFERENCE_MANUAL.md#dpi-c-function-imports)).
+
+The [P5 checks](notes/p5-uvm-bringup.md) used UVM 2020.3.1 with `-DUVM_NO_DPI`. The 31 short-set tests of kirimasim-uvm-tests matched at seeds 1 and 73 on both tiers on macOS and Linux arm64.
 
 ### Does it support VPI, DPI-C or cocotb?
 
@@ -493,8 +494,9 @@ Yes, for the [supported typed subset](notes/source-pattern-formatting.md).
 Use `%p` for named record members and `%0p` for positional records. Constant
 and runtime formats, file/string targets and eligible postponed output share
 the same behavior. [This runnable example](P1_FEATURES.md#assignment-pattern-formatting)
-shows records and a dynamic array. Handle identities and the remaining storage
-and object-observation boundaries are still unimplemented.
+shows records and a dynamic array. For [class handles](spec/SYSTEM_TASKS.md#39-p-and-0p), `%p` prints
+the object's class and creation number. Two handles to the first `Item` object
+both print `Item@1`. A null class handle prints `null`.
 
 ### Why does `%v` show `631` when `%b` shows `1`?
 

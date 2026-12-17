@@ -94,7 +94,7 @@ automatic scalar/固定配列 event の既定値、task/fork の保持範囲、�
 | --- | --- | --- |
 | フロントエンド | 版を固定した slang（[台帳](notes/slang-patches.ja.md)）によるプリプロセス、構文解析、型検査、エラボレーション | slang が受け付けても、kirimasim で実行できるとは限らない |
 | 階層 | module、`input`・`output`・`inout`、parameter、`localparam`、`defparam`、generate、インスタンス配列、階層名。`var` を付けずに宣言した real、string、queue、動的配列、unpacked 構造体の型の `input` ポートは、`input var` で宣言した変数として動かす（2026-11-12 に承認した決まり。23.2.2.3 ではこのポートはネットになり、6.7.1 がネットに認めるのは 4 状態の型だけだが、slang はこの宣言を受け付け、ポートの駆動元は接続の 1 つだけである） | moduleの`ref`ポートは未対応。unpacked 構造体の型のほかのネット（その型の `wire`、`inout` ポート）は未対応。静的な部分`inout`接続は、[文書化した物理identityの範囲](notes/partial-inout-port-execution.ja.md)に対応 |
-| 共有する宣言 | package、import、`$unit`、interface、modport | virtual interfaceは P5 で動く（[終了記録](notes/p5-exit.ja.md)）。classオブジェクト・非パラメータ化staticプロパティの実行範囲は下記参照 |
+| 共有する宣言 | package、import、`$unit`、interface、modport | virtual interfaceは P5 で動く（[終了記録](notes/p5-exit.ja.md)）。クラスオブジェクトと、パラメータ付きクラスを含む static プロパティの実行範囲は下記参照 |
 | 構成とモジュールの時間処理 | ソース内のconfigによるトップ選択と束縛、specparam、[最初のスカラーspecify module path範囲](notes/specify-execution.ja.md)。辺の資格、12遷移の遅延、force中の継続、[単純な条件付き・既定パス](notes/specify-state-execution.ja.md)を含む | P6 でベクトル端子、条件付きエッジ依存パス、パルス制御、タイミングチェック、[SDF の反映](notes/p6-sdf-execution.ja.md)に対応しました。ライブラリマップファイルと受動接続のパスは未対応です。 |
 | 整数値 | 任意の幅の 2 値・4 値、符号付き・符号なしの演算、X/Z の伝播と変換 | 実際にはメモリと実行量の制約を受ける |
 | その他の単一値 | `real`、`shortreal`、`realtime`、`string`、名前付きイベント、スカラー DPI-C import で受け渡す `chandle` と null | DPI-C の import、export、import タスクは P5 で動く（[リファレンス](REFERENCE_MANUAL.ja.md#dpi-scalar-imports)）。後回しにした形は [P5 の終了記録](notes/p5-exit.ja.md#left-for-later)にある |
@@ -140,8 +140,9 @@ staticメソッドも、通常のstatic変数と同じ変換経路を使いま�
 string、event、固定配列、対応するunpacked構造体、整数要素のqueue/動的配列に対応します。
 待つtask・NBA・感度・各方向の引数は、それぞれの型の既存の制限を引き継ぎます。
 
-パラメータ付きクラスのstatic記憶域は、初期化の副作用を持つ未使用の特殊化も含め、明示的に
-未対応と診断します。プロパティのないgenericのstaticメソッドは利用できます。
+[パラメータ付きクラスの特殊化](notes/p5-generic-class-statics-proposal.ja.md)ごとに、そのクラスで宣言した static プロパティの記憶域を確保します。
+同じ特殊化の全インスタンスがその記憶域を共有します。継承した名前は宣言元のクラスの記憶域を使います。
+パラメータ付きクラスの static メソッドもインスタンスを構築せずに使えます。
 [ソースの class 実行](notes/class-source-execution.ja.md)を接続しました。canonical な型と特殊化、
 構築の段階、型付きのプロパティと固定要素、継承、仮想・直接呼び出しと待機する task、interface view、
 共変の戻り値、浅いコピー、関数形式の cast、オブジェクトの seed、VM での寿命と GC を扱います。
@@ -150,16 +151,16 @@ string、event、固定配列、対応するunpacked構造体、整数要素のq
 対応する条件・式イベントと併用できます。プロパティの読み書き、call、確保、通常のscalar/vectorの
 NBAペイロードを実行します。objectに依存するトリガー評価と暗黙感度には制限を残します。
 
-[承認済みの class 契約](notes/class-runtime-proposal.ja.md)全体の完了ではありません。
-property の ref・NBA、managed event フィールド、依存の観測、オブジェクトの書式、
-組み込みの同期・弱参照 class は未接続です。[オブジェクトを使わない通常の監視](notes/class-independent-observers.ja.md)は、
-信号・イベントの待機、monitor、対応するイベント制御付きNBAも含め、classオブジェクトと併用できます。
-オブジェクトに依存する評価経路、監視の評価・イベントNBAペイロードのref、object依存の
-`@*`・連続代入の本体、procedural override、pattern書式、標準外の初期値指定は実行前に拒否します。
-[46プログラムの調査](notes/class-execution-investigation.ja.md)は日付付きの旧観測です。
-ここでの検証範囲は、上に挙げたクラスの形に限ります。
+[クラスの実行時の規則](notes/class-runtime-proposal.ja.md)のうち、インスタンスのプロパティに関わる対応範囲は次のとおりです。
 
-[classのtask形式cast](notes/class-task-casts.ja.md)を対応する代入先で実行します。失敗時は代入先を変えず、設計実行時エラーにします。インスタンスpropertyのrefは未対応です。
+- [関数の `ref` または `const ref` 引数](notes/p5-property-ref-arguments-proposal.ja.md)には、固定次元がなく `const` でもない整数型、`real`、`shortreal`、`string`、コンテナのプロパティを渡せます。プロパティのタスクへの参照渡し、プロパティへの遅延代入とノンブロッキング代入は未対応です。
+- プロパティのビット、範囲、packed メンバーにブロッキング代入できます。コンテナの固定配列では、`obj.pool[port].push_back(pkt)` が選択したキューだけを変更します。上限付きキュー、動的配列、連想配列でも、添字で選んだ要素に対してそれぞれのメソッドを呼べます。
+- 単一の `event` フィールドを使えます。イベントの配列は未対応です。手続き内の `wait (obj.ready)` はフィールドの変更で再開できます。[通常の監視](notes/class-independent-observers.ja.md)には信号やイベントの待機、モニター、対応するイベント制御付き NBA があります。静的なトリガー・ガード・監視の評価、`@*`、連続代入はオブジェクトの状態に依存できません。監視の評価やイベント制御付き NBA のペイロードでの参照にも制限があります。
+- オブジェクトを使う設計でも、ネットと変数への `force`・`release`、変数への手続き的な `assign`・`deassign` を使えます。右辺が直接または間接に呼ぶ関数を含め、上書き処理はオブジェクトに依存できません。非標準の初期値を指定する `--init-values` との併用は未対応です。
+
+[46 プログラムの調査](notes/class-execution-investigation.ja.md)は当時の結果を記録しています。
+
+[classのtask形式cast](notes/class-task-casts.ja.md)を対応する代入先で実行します。失敗時は代入先を変えず、設計実行時エラーにします。
 
 ### UDPの入力数とコンパイルの制限
 
@@ -445,9 +446,9 @@ mainの[コンテナ条件式](notes/container-conditional-execution.ja.md)で�
 回帰テストは2値・4値の整数、広幅、real、string、メンバーの既定値、副作用、
 左右のオペランドを独立して捕捉することを検査します。
 
-キューのスライスへの代入、その他の検索メソッド・shuffle、内側に可変サイズの次元がある型への実行時次元クエリ、
-固定複合型・class・eventの要素は残作業です。固定unpacked要素を持つ動的コンテナは
-未対応です。先行次元を省略した後の名前付き動的foreach次元は固定版slangが拒否し、
+[検索メソッド](spec/VALUE_SEMANTICS.ja.md#79-実行時の配列メソッド2026-10-25承認)は対応する固定配列、動的配列、キューで使えます。キューの要素にクラスハンドルを使えます。仕様で挙げた操作では unpacked 構造体の要素も扱えます。
+キューのスライスへの代入、`shuffle`、連想配列の検索メソッド、内側に可変サイズの次元を持つ型への実行時の照会、固定 unpacked 配列など一部の要素型は対象外です。
+先行次元を省略した後の名前付き動的 foreach 次元は固定版の slang が拒否し、
 ループ変数も引き続き読み取り専用です。[ワイルドカードが呼ぶ関数の本体](notes/wildcard-function-dependencies.ja.md)は
 暗黙感度から除外され、内部で対応するcontainerを読めます。[型付きの値全体の監視](notes/implicit-container-execution.ja.md)により、
 適格な静的な整数コンテナをcomb/latch、先頭の`always @*`、直接の連続代入へ接続します。
@@ -526,8 +527,8 @@ min/maxは独立した上限なしキューを返し、空入力なら0要素、
 
 [ソースの`%p`・`%0p`](notes/source-pattern-formatting.ja.md)は共有の描画処理と型付きSIRへ接続済みです。
 対応済みのスカラー・列挙型・固定配列/構造体・動的配列/キューを、定数/実行時の書式、
-ファイル/文字列への出力、合法な遅延表示で扱います。ハンドル、連想配列の格納、未対応の
-タグ付き/unpacked共用体の境界は残ります。
+ファイル/文字列への出力、合法な遅延表示で扱います。[クラスハンドル](spec/SYSTEM_TASKS.ja.md#39-p-と-0p)は `Item@1` のようにオブジェクトのクラス名と生成順の番号で表示します。
+同じオブジェクトを指すハンドルは同じ識別子になります。null のクラスハンドルは `null` と表示します。連想配列の格納形式と一部のタグ付き共用体・unpacked 共用体には制限が残ります。
 
 [固定集約値へのビット問い合わせ](notes/aggregate-bit-queries.ja.md)は、整数の末端要素を持つ
 固定配列・構造体・構造体配列を既存のストリーミング処理へ通します（新規ソース136件）。
@@ -684,7 +685,8 @@ packedビットのviewで読み取りと許可された即時書込みを行え�
 `--vpi=<file>`で[承認済み範囲を実行](notes/vpi-execution.ja.md)できます。登録task/関数、
 静的な数値reflection、変数の書込み・force/release、対応callbackを接続済みです。
 [net全体の書込み](notes/vpi-net-write-execution.ja.md)で、point netの即時depositと登録netの
-force/releaseにも対応しました。netの部分・遅延書込み、受動接続のdeposit、未対応の型・callback/APIは残作業です。cocotb 2.1.0 が使う VPI は P5 で動きます。
+force/releaseにも対応しました。[即時・遅延付き deposit](spec/VPI_SPEC.ja.md#値遅延モード予定されたイベントp56-スライス-2) は書き込み可能なネット全体と `vpi_handle_by_index` で取得した各ビットに使えます。
+ビット単位の force/release、範囲選択への書き込み、受動接続への deposit、その他のオブジェクト・コールバック・API は対象外です。cocotb 2.1.0 が使う VPI は P5 で動きます。
 
 [変数releaseの結果](notes/vpi-release-results.ja.md)を、解除成功後に呼出し元へ返します。対応するnet全体のreleaseも、現在の値を指定formatで返します。
 

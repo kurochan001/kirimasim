@@ -13,6 +13,8 @@
 
 - カバレッジと `first_error` の列が 1 始まりのバイト単位であることと、UTF-8 の文字とタブの数え方を明記しました（[#279](https://github.com/kurochan001/kirimasim/issues/279)）。
 - `--result` が書き込みに成功したカバレッジファイルの SHA-256 を `files.coverage_sha256` に記録します。別の実行による上書きを検出できます（[#280](https://github.com/kurochan001/kirimasim/issues/280)）。
+- クラスの固定配列プロパティで、添字で選んだキュー、上限付きキュー、動的配列、連想配列に対してメソッドを呼べるようになりました（[#227](https://github.com/kurochan001/kirimasim/issues/227)）。
+- クラスオブジェクトを使う設計で、ネットと変数への `force`・`release`、変数への手続き的な `assign`・`deassign` に対応しました。上書き処理とそこから呼び出す関数がオブジェクトの状態に依存しないことが条件です（[#229](https://github.com/kurochan001/kirimasim/issues/229)）。
 
 - 静的アイランドを有効にして VM と native の名前検索を照合する[回帰試験](tests/context/run_name_table.py)を追加しました。全件の確認には固定 25 回路と Ibex の外部入力を使います。
 

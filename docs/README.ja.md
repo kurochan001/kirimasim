@@ -159,7 +159,7 @@ README は現在の実装・制限・ビルドと実行の入口を中心にし�
 ### 以前の機能別の確認
 
 - [単純な状態依存specify](notes/specify-state-execution.ja.md)：スカラーの`if`・`ifnone`。独自322入力を検査し、参照差は別に保ちます。
-- [net全体へのVPI書込み](notes/vpi-net-write-execution.ja.md)：point netの即時depositと登録netのforce/release。部分・遅延書込みと受動depositは残作業です。
+- [ネット全体への VPI 書き込み](notes/vpi-net-write-execution.ja.md)は当初の point net への deposit と登録済みネットの force/release を説明します。書き込み可能なネット全体と各ビットへの即時・遅延付き deposit は[遅延モードとネットのビット](spec/VPI_SPEC.ja.md#値遅延モード予定されたイベントp56-スライス-2)を参照してください。
 - [明示クロック本体のclass操作](notes/class-clocked-execution.ja.md)：通常の信号トリガーでプロパティやメソッドを実行。object依存のトリガー評価は未対応です。
 - [native FST](notes/fst-execution.ja.md)：`--wave=<file>.fst`のバイナリ出力を復号して検査。viewer互換性と性能は未確認です。
 

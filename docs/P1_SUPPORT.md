@@ -104,7 +104,7 @@ expected 0 for a negative string accept either reading since kirimasim-tests
 | --- | --- | --- |
 | Front end | Preprocessing, parsing, type checking and elaboration through pinned slang ([ledger](notes/slang-patches.md)) | slang accepting a construct does not make it executable in kirimasim |
 | Hierarchy | Modules; `input`, `output`, `inout`; parameters, `localparam`, `defparam`; generate blocks; instance arrays; hierarchical names. An `input` port of a real, string, queue, dynamic array or unpacked-structure type declared with no `var` keyword runs as the variable that `input var` declares (rule approved 2026-11-12: 23.2.2.3 makes such a port a net, which 6.7.1 allows only for 4-state types; slang takes the declaration, and the port has one source, its connection) | Module `ref` ports remain unsupported; other nets of an unpacked structure type (a `wire` of one, an `inout` port of one) remain unsupported; static partial `inout` connections use the [documented physical-identity subset](notes/partial-inout-port-execution.md) |
-| Shared declarations | Packages, imports, `$unit`, interfaces and modports | Virtual interfaces run since P5 ([exit record](notes/p5-exit.md)); source class objects and non-parameterized static properties have the execution subsets below |
+| Shared declarations | Packages, imports, `$unit`, interfaces and modports | Virtual interfaces run since P5 ([exit record](notes/p5-exit.md)); source class objects and static properties, including those of parameterized classes, have the execution subsets below |
 | Configuration and module timing | Source-level configs, top selection and bindings; specparams; the [first scalar specify module-path subset](notes/specify-execution.md), including edge qualification, twelve-transition delays and force continuation; [simple conditional/fallback paths](notes/specify-state-execution.md) | Vector and conditional edge-sensitive paths, pulse control, timing checks and [SDF annotation](notes/p6-sdf-execution.md) run within the P6 subset. Library map files and passive paths remain unsupported. |
 | Integral values | Arbitrary-width 2-state and 4-state values, signed and unsigned arithmetic, X/Z propagation and conversions | Practical memory and execution limits still apply |
 | Other scalar values | `real`, `shortreal`, `realtime`, `string`, named events, null and non-null `chandle` values exchanged with scalar DPI-C imports | DPI-C imports, exports and import tasks run since P5 ([reference](REFERENCE_MANUAL.md#dpi-scalar-imports)); the forms left for later are in the [P5 exit record](notes/p5-exit.md#left-for-later) |
@@ -158,9 +158,10 @@ the same lowering paths as other static variables. Supported types include packe
 structures and integral queues/dynamic arrays. Waiting tasks, NBA, sensitivity and
 argument directions retain the existing restrictions of each type.
 
-Parameterized class static storage is explicitly unsupported, including unused
-specializations with initializer effects. Property-free generic static methods
-remain usable. [Source class execution](notes/class-source-execution.md) now
+Each [specialization of a parameterized class](notes/p5-generic-class-statics-proposal.md)
+has separate storage for the static properties it declares. All instances of the same
+specialization share those properties. Inherited names use the declaring class's storage.
+Generic static methods can also run without an instance. [Source class execution](notes/class-source-execution.md)
 supports canonical handle types/specializations, staged construction, typed
 properties and fixed elements, inheritance, virtual/direct calls and waiting
 tasks, interface views, covariant results, shallow copy, function-form casts,
@@ -171,18 +172,16 @@ property reads/writes, calls, allocation and ordinary scalar/vector NBA payloads
 under ordinary signal triggers, including supported guards and expression events.
 Object-dependent trigger evaluators and implicit sensitivity remain bounded.
 
-The approved [class runtime contract](notes/class-runtime-proposal.md) remains
-broader: property ref/NBA targets, managed event fields, object dependency
-observation, object formatting, built-in synchronization or
-weak classes remain unconnected. [Ordinary object-free observers](notes/class-independent-observers.md)
-now coexist with class objects, including signal/event waits, monitors and
-eligible event-controlled NBA. Object-dependent evaluation closures, refs in
-observer evaluation/event-NBA payloads, object-dependent `@*`/continuous bodies,
-procedural overrides, pattern formatting and nonstandard initialization overrides
-remain rejected before execution. The [46-program investigation](notes/class-execution-investigation.md)
-retains its dated pre-fix observations. The limits above define the tested class subset.
+The following parts of the [class runtime contract](notes/class-runtime-proposal.md) apply to instance properties.
 
-[Class task casts](notes/class-task-casts.md) now execute for supported destinations, with unchanged destination and a design runtime error on failure. Instance-property refs remain unsupported.
+- A [function's `ref` or `const ref` argument](notes/p5-property-ref-arguments-proposal.md) can name a non-const integral, `real`, `shortreal`, `string` or container property without fixed dimensions. A property cannot be passed by reference to a task or targeted by a delayed or nonblocking assignment.
+- Blocking writes can select bits, parts and packed members. For a fixed array of containers, `obj.pool[port].push_back(pkt)` changes only the selected queue. Bounded queues, dynamic arrays and associative arrays also support their corresponding methods on selected elements.
+- Objects support scalar `event` fields. Arrays of events remain unsupported. A procedural `wait (obj.ready)` can resume when the field changes. [Ordinary observers](notes/class-independent-observers.md) include signal and event waits, monitors and eligible event-controlled NBAs. Static trigger, guard and watch evaluators, `@*` and continuous assignments must remain independent of object state. References in observer evaluation and event-controlled NBA payloads remain restricted.
+- Designs with objects can use `force` and `release` on nets and variables and procedural `assign` and `deassign` on variables. The override must be independent of objects, including functions called directly or indirectly by its right-hand side. Nonstandard `--init-values` overrides remain unsupported with objects.
+
+The [46-program investigation](notes/class-execution-investigation.md) records earlier results.
+
+[Class task casts](notes/class-task-casts.md) now execute for supported destinations, with unchanged destination and a design runtime error on failure.
 
 ### UDP input counts and compilation limits
 
@@ -554,10 +553,9 @@ writable. Writing at the queue's current size still appends without an invalid-i
 warning. The [CLI regressions](../tests/cli/run_queue_write_warning_tests.py)
 check values, diagnostics and unchanged counters across bounds-check modes.
 
-Remaining forms include queue slices as assignment targets,
-other locator methods and shuffle, runtime query types with inner variable-sized dimensions and
-fixed-aggregate/class/event elements. Dynamic containers of fixed unpacked
-elements remain unsupported. Pinned slang rejects a named dynamic foreach
+[Locator methods](spec/VALUE_SEMANTICS.md#79-runtime-array-methods-approved-2026-10-25) run on supported fixed arrays, dynamic arrays and queues. Supported element types include class handles in queues and unpacked structures for the operations listed in the specification.
+Queue slice writes, `shuffle`, locator methods on associative arrays, runtime queries on types with inner variable-sized dimensions and some element types, including fixed unpacked arrays, remain outside this subset.
+Pinned slang rejects a named dynamic foreach
 dimension after an omitted dimension, and loop variables remain read-only. [Wildcard called-function bodies](notes/wildcard-function-dependencies.md) are excluded from implicit sensitivity and may read the supported containers internally. [Typed whole-value observers](notes/implicit-container-execution.md) now connect
 eligible static integral containers to comb/latch, leading `always @*` and direct
 continuous assignments. Dependencies are selected statically; equal copies
@@ -652,8 +650,10 @@ variables or fixed handle values as arguments.
 [Source `%p`/`%0p`](notes/source-pattern-formatting.md) now connects the shared
 renderer and typed SIR for supported scalars, enums, fixed arrays/records and
 dynamic arrays/queues. Literal and runtime formats, file/string targets and
-eligible postponed calls share the implementation. Handles, associative storage
-and unsupported tagged/unpacked unions retain their implementation boundaries.
+eligible postponed calls share the implementation. [Class handles](spec/SYSTEM_TASKS.md#39-p-and-0p)
+print the object's class and creation number, for example `Item@1`. Aliases print the
+same identifier. A null class handle prints `null`. Limits remain for associative
+storage and some tagged and unpacked unions.
 
 A display monitor follows a value change in an existing queue cell, checked
 with [original source and SIR](notes/pattern-sir-execution.md).
@@ -827,8 +827,10 @@ that selected type; the parent declaration and neighboring bits are preserved.
 `--vpi=<file>` runs the [approved first subset](notes/vpi-execution.md): registered
 tasks/functions, static numeric reflection, variable writes/force/release and
 supported callbacks. [Whole-net writes](notes/vpi-net-write-execution.md) add
-immediate point-net deposits and registered-net force/release. Selected/delayed
-net writes, passive deposits and additional object/callback/API forms remain work; the VPI that cocotb 2.1.0 uses runs since P5.
+immediate point-net deposits and registered-net force/release. [Immediate and delayed deposits](spec/VPI_SPEC.md#values-delay-modes-and-scheduled-events-p56-slice-2)
+apply to writable whole nets and individual bits obtained with `vpi_handle_by_index`.
+Bit force/release, part-select writes, passive deposits and additional object, callback
+and API forms remain outside this subset. The VPI used by cocotb 2.1.0 runs since P5.
 
 [Variable release results](notes/vpi-release-results.md) fill caller output after successful release. Supported whole-net release also returns the current value in the requested format.
 

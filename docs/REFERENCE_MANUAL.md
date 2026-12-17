@@ -264,7 +264,7 @@ locate the responsible stage.
 | `-sv_root directory`, `-sv_lib stem`, `-sv_liblist file` | Current directory, no libraries | Load DPI-C shared libraries for simulation. Use extensionless library names. Bootstrap lists take precedence over direct entries. See [CLI section 2.2](spec/CLI.md#dpi-c-shared-libraries). |
 | `--vpi=<file>` | Off | Load one or more plugins in the order given. See [VPI calls and object access](spec/VPI_SPEC.md) and [plugin setup](USER_MANUAL.md#use-a-c-plugin-through-vpi). |
 | `--dump-sir` | Off | Print verified SIR text to stdout instead of simulating |
-| `--result=<file>` | Off | Write JSON at exit (`kirimasim.result/1`). Replaying an unmarked `$error` from legacy SIR sets `reports.assertion_failures` to `null` |
+| `--result=<file>` | Off | Write [result JSON](spec/CLI.md#28-the-result-file-approved-2026-11-29) at exit (`kirimasim.result/1`). Replaying an unmarked `$error` from legacy SIR sets `reports.assertion_failures` to `null` |
 | `--coverage=<file>` | Off | Write bin hits and per-instance percentages to JSON. The result report lists the output in `files.coverage` |
 | `--code-coverage=<kinds>` | Off | Use one comma-separated list of distinct kinds from `line`, `branch` and `toggle`. Simulation requires `--coverage=<file>`. A source `--dump-sir=1` stores the instrumentation without writing counts. Replay with the same kinds and scope roots. |
 | `--coverage-scope=<instance>` | All roots | Select the instance and its descendants. Repeat to combine subtrees. Requires code coverage and leaves functional coverage unchanged. [Example](USER_MANUAL.md#code-coverage) |
@@ -272,6 +272,11 @@ locate the responsible stage.
 | `--assert-incomplete=ignore\|warn\|fail` | `ignore` | Report the number of open property attempts at exit. Select `warn` for a warning or `fail` to report an error and give an otherwise successful run exit code 1 |
 | `--fail-on-error` | Off | Change exit code 0 to 1 when the run reported at least one `$error` |
 | `--stats=json` | Off | Append counters as the final JSON line of stdout |
+
+**Checking a result file**
+
+1. If `first_error` includes a source position, open `first_error.file` at `first_error.line`. Both error and coverage locations count lines and byte columns from 1. Count each tab as one byte and each UTF-8 character by its encoded length. If `first_error.column` is absent, use the line alone. For a zero-based UTF-16 editor offset, count UTF-16 code units in the text before the indicated byte on that line.
+2. When using `--result` with `--coverage`, compute SHA-256 over the exact bytes of the file named by `files.coverage[i]`, including the final newline. Compare the 64 lowercase hexadecimal digits with `files.coverage_sha256[i]`. A mismatch means the bytes differ from the recorded output. Older results and runs without successful coverage output can omit the digest array. In that case the result cannot verify file identity.
 
 Bounds warnings are emitted once per source position, with access counts at
 the end. They preserve read/write/NBA values and do not inspect every kind of
@@ -354,7 +359,7 @@ A C context import task can call an `export "DPI-C" task` in the selected scope.
 
 If a `disable` or `process::kill()` ends the SV code around a suspended C import, the export returns 1 to C and `svIsDisabledState()` returns 1. C must then release its resources, call no other export, and return 1 from the import task. Otherwise the run ends with a fatal error. Disabling the exported task itself returns 0 to C, and C carries on. [IEEE 1800-2023 35.9; RUNTIME_ABI 9.6](spec/RUNTIME_ABI.md)
 
-For Accellera UVM 2020.3.1, compile the UVM sources with DPI enabled and run with `--uvm-dpi`. kirimasim provides UVM argument enumeration, regular expressions and HDL access by path, including reads, writes, force and release. A symbol supplied by an explicit `-sv_lib` takes precedence.
+Use [Accellera UVM 2020.3.2](COMPATIBILITY.md) for new checks. To use its DPI-C functions, compile the UVM sources with DPI enabled and run with `--uvm-dpi`. kirimasim provides UVM argument enumeration, regular expressions and HDL access by path, including reads, writes, force and release. A symbol supplied by an explicit `-sv_lib` takes precedence.
 
 Supply the libraries at execution for both source and saved SIR. Builds configured with `-DKIRIMASIM_WITH_DPI=OFF` can parse and save scalar imports and diagnose an executed call.
 
@@ -464,12 +469,22 @@ Supported dynamic arrays and queues have construction, deep value copies,
 indexing, references, explicit waits and eligible assignment/NBA paths.
 Queue methods include `size`, `delete`, `insert`, `push_front`, `push_back`,
 `pop_front` and `pop_back`; dynamic arrays include `size` and `delete`.
-Array reductions and ordering are indexed below. Eligible whole static integral containers support implicit observation. Queue-slice writes, associative arrays and other documented element and sensitivity forms remain outside the subset. [Implicit container sensitivity](notes/implicit-container-execution.md)
+Supported associative arrays accept indexed reads and writes, `num`, `size`, `exists` and `delete`.
+The method table below lists traversal and locator methods by receiver.
+[Implicit observation](notes/implicit-container-execution.md) covers eligible whole static integral containers.
+Queue slice writes and some element and sensitivity forms remain unsupported.
 
-Non-parameterized static properties and static methods use shared typed storage
-without constructing an object. [Class objects](notes/class-source-execution.md)
-also support staged constructors, typed fields, inheritance, direct/virtual
-methods, waiting tasks, shallow copy and retained receivers. Blocking writes to supported property bits, parts and packed members run. Property references and NBA targets remain outside the subset. [Class property limits](P1_SUPPORT.md#class-static-properties-and-remaining-object-boundary)
+Static properties and methods are available without constructing an object.
+Each specialization shares its own declared static properties among its instances.
+[Class objects](notes/class-source-execution.md) support staged constructors, typed fields,
+inheritance, direct and virtual methods, waiting tasks, shallow copies and retained receivers.
+Blocking writes can select bits, parts and packed members. You can call container
+methods on a fixed array element such as `obj.pool[port]`. An eligible property without
+fixed dimensions can be passed to a function by `ref` or `const ref`.
+Property NBA targets and event arrays remain unsupported.
+Procedural overrides can coexist with objects if the override and its callees are independent
+of object state. See [class property limits](P1_SUPPORT.md#class-static-properties-and-remaining-object-boundary).
+
 [Explicitly clocked bodies](notes/class-clocked-execution.md) may use supported
 object operations while their trigger, guard and watch evaluators remain object-free.
 
@@ -601,13 +616,15 @@ they are not interchangeable casts or host-library calls.
 | String | `len`, `getc`, `putc`, `toupper`, `tolower`, `compare`, `icompare`, `substr`, `atoi`, `atohex`, `atooct`, `atobin`, `atoreal`, `itoa`, `hextoa`, `octtoa`, `bintoa`, `realtoa`; character indexing |
 | Enum | `first`, `last`, `num`, `name`, `next`, `prev` |
 | Dynamic array / queue | The construction, sizing and mutation subset described above |
-| Fixed array / supported dynamic array / queue | `sum`, `product`, `and`, `or`, `xor`, `reverse`, `sort`, `rsort`, `min`, `max`, with supported `with` expressions |
+| Supported fixed array / dynamic array / queue | `sum`, `product`, `and`, `or`, `xor`, `reverse`, `sort`, `rsort`, `min`, `max`, with supported `with` expressions |
+| Supported fixed array / dynamic array / queue | `find`, `find_index`, `find_first`, `find_first_index`, `find_last`, `find_last_index`, `unique`, `unique_index` |
+| Supported associative array | `num`, `size`, `exists`, `delete`, `first`, `last`, `next`, `prev` |
 | Named event | `.triggered` and the documented trigger/wait forms |
 
 Ordering is stable for supported keys and does not accept every effectful or
 unverified-pure key function. Min/max return a separate queue with at most one
-original element; an empty receiver gives an empty result. Other locator
-methods and shuffle remain unimplemented.
+original element. An empty receiver gives an empty result. The [locator methods](spec/VALUE_SEMANTICS.md#79-runtime-array-methods-approved-2026-10-25)
+do not accept associative arrays. `shuffle` remains unsupported.
 
 ## Waveform reference
 

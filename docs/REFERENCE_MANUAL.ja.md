@@ -246,7 +246,7 @@ X以外を選ぶと版の行の直後に[規定の注記](spec/CLI.ja.md#4-kirim
 | `-sv_root directory`・`-sv_lib stem`・`-sv_liblist file` | 作業ディレクトリ、ライブラリ指定なし | シミュレーション用の DPI-C 共有ライブラリを読む。ライブラリ名の拡張子は省略する。リスト内の項目を直接指定した項目より先に読む。[CLI 2.2 節](spec/CLI.ja.md#dpi-c-の共有ライブラリ) |
 | `--vpi=<file>` | 無効 | 指定順にプラグインを読み込みます。[VPI 呼び出しとオブジェクトへのアクセス](spec/VPI_SPEC.ja.md)と[プラグインの準備](USER_MANUAL.ja.md#vpi-plugin)を参照してください。 |
 | `--dump-sir` | 無効 | シミュレーションの代わりに検証済みSIRを標準出力へ表示 |
-| `--result=<file>` | 無効 | 終了時に実行結果の JSON を書き出す（`kirimasim.result/1`）。旧 SIR で由来不明の `$error` を実行すると `reports.assertion_failures` は `null` |
+| `--result=<file>` | 無効 | 終了時に[実行結果の JSON](spec/CLI.ja.md#28-結果ファイル2026-11-29-に承認) を書き出す（`kirimasim.result/1`）。旧 SIR で由来不明の `$error` を実行すると `reports.assertion_failures` は `null` |
 | `--coverage=<file>` | 無効 | ビンごとのヒット数とインスタンスごとの達成率を JSON に書く。出力先は実行結果の `files.coverage` に記録する |
 | `--code-coverage=<kinds>` | 無効 | `line`、`branch`、`toggle` から重複なく選び、カンマ区切りで 1 回指定します。実行時は `--coverage=<file>` が必要です。ソースからの `--dump-sir=1` では件数を出力せず計測の指定を保存します。再実行時も同じ種類と範囲の起点を指定します。 |
 | `--coverage-scope=<instance>` | 全トップ | 指定したインスタンスと子孫を含めます。複数指定するとその和を取ります。コードカバレッジの指定が必要で、機能カバレッジの範囲は変わりません。[使用例](USER_MANUAL.ja.md#code-coverage) |
@@ -254,6 +254,11 @@ X以外を選ぶと版の行の直後に[規定の注記](spec/CLI.ja.md#4-kirim
 | `--assert-incomplete=ignore\|warn\|fail` | `ignore` | 終了時に未完了の並行プロパティの件数を表示する。`warn` で警告、`fail` でエラーを表示し、ほかに失敗がなければ終了コードを1にする |
 | `--fail-on-error` | 無効 | `$error` を1件以上報告したとき、終了コード 0 を 1 にする |
 | `--stats=json` | 無効 | 標準出力の最終行にカウンタのJSONを追加 |
+
+**結果ファイルの確認手順**
+
+1. `first_error` に位置情報があれば、`first_error.file` の `first_error.line` 行目を開きます。エラーとカバレッジの行番号と列番号はどちらも 1 始まりで、列はバイト単位です。タブは 1 バイト、UTF-8 の文字は符号化したバイト数で数えます。`first_error.column` がなければ行だけを使います。エディターが 0 始まりの UTF-16 位置を使う場合は、行頭から指定バイトの直前までの文字列を UTF-16 のコード単位で数えます。
+2. `--result` と `--coverage` を併用した場合は、`files.coverage[i]` が指すファイルの末尾の改行を含む全バイトから SHA-256 を計算し、小文字の 16 進数 64 桁で `files.coverage_sha256[i]` と照合します。一致しなければ、記録した出力とファイルの内容が異なります。古い結果やカバレッジの出力に成功しなかった実行では、ダイジェストの配列が省略されることがあります。その場合、結果ファイルから同一性は確認できません。
 
 範囲の警告はソース位置ごとに1回出し、最後にアクセス回数を表示します。読み・書き・NBAの
 値を変えず、すべてのコンテナ操作を検査するものでもありません。不正なキュー要素への
@@ -333,7 +338,7 @@ C の `context` インポートタスクから、選択したスコープの `ex
 
 中断中の C のインポートを囲む SV のコードが `disable` や `process::kill()` で終わると、export は C に 1 を返し、`svIsDisabledState()` は 1 を返します。C は資源を解放し、ほかの export を呼ばずに、インポートタスクから 1 を返さなければなりません。そうしないと、実行は致命的エラーで終わります。export したタスクそのものを disable したときは C に 0 が返り、C はそのまま続けられます。[IEEE 1800-2023 35.9、RUNTIME_ABI 9.6](spec/RUNTIME_ABI.ja.md)
 
-Accellera UVM 2020.3.1 を使う場合は、DPI を有効にして UVM のソースをコンパイルし、実行時に `--uvm-dpi` を指定します。kirimasim は UVM の引数列挙、正規表現、HDL パスによる読み書き・force・release を提供します。外部の `-sv_lib` が同じシンボルを定義していれば、その定義を使います。
+新しい検証には [Accellera UVM 2020.3.2](COMPATIBILITY.ja.md) を使います。DPI-C 関数を使う場合は、DPI を有効にして UVM のソースをコンパイルし、実行時に `--uvm-dpi` を指定します。kirimasim は UVM の引数列挙、正規表現、HDL パスによる読み書き・force・release を提供します。外部の `-sv_lib` が同じシンボルを定義していれば、その定義を使います。
 
 ソースと保存済み SIR のどちらでも実行時にライブラリを指定します。`-DKIRIMASIM_WITH_DPI=OFF` でビルドすると、スカラー import の構文解析と SIR の保存は利用でき、実際の呼び出しは診断されます。
 
@@ -430,12 +435,15 @@ levels、スコープかアサーションのラベルのリストで選びま�
 対応済みの動的配列・キューには、生成、値の深いコピー、添字、参照、明示待機、対象となる
 代入・NBA経路があります。キューのメソッドには`size`・`delete`・`insert`・`push_front`・
 `push_back`・`pop_front`・`pop_back`、動的配列には`size`・`delete`があります。
-縮約・整列は後の一覧に記載します。条件を満たす静的な整数コンテナ全体を暗黙の感度として監視できます。queueスライスへの書き込み、連想配列、対応外の要素型や感度の形には制限が残ります。[暗黙のコンテナ監視](notes/implicit-container-execution.ja.md)
+対応する連想配列では添字による読み書き、`num`、`size`、`exists`、`delete` を使えます。走査・検索に使えるメソッドは後の一覧に種類別に記載します。
+条件を満たす静的な整数コンテナ全体を[暗黙の感度として監視](notes/implicit-container-execution.ja.md)できます。キューのスライスへの書き込み、一部の要素型や感度の形は未対応です。
 
-非パラメータ化クラスのstaticプロパティとstaticメソッドは共有の型付き記憶域を使います。
-[クラスオブジェクト](notes/class-source-execution.ja.md)も、段階的な構築、型付きフィールド、
-継承、直接/仮想メソッド、待つtask、浅いコピー、受け手の保持に対応します。
-対応するプロパティのビット・部分選択・packedメンバーにブロッキング代入できます。プロパティのref・NBA対象は未対応です。[クラスプロパティの制限](P1_SUPPORT.ja.md#クラスのstaticプロパティと残るオブジェクトの境界)
+static プロパティと static メソッドはオブジェクトを構築せずに使えます。特殊化ごとに、そのクラスで宣言した static プロパティをインスタンス間で共有します。
+[クラスオブジェクト](notes/class-source-execution.ja.md)は段階的な構築、型付きフィールド、継承、直接・仮想メソッド、待機するタスク、浅いコピー、受け手の保持に対応します。
+プロパティのビット、範囲、packed メンバーにブロッキング代入できます。`obj.pool[port]` のように固定配列の要素を選んでコンテナのメソッドを呼べます。
+条件を満たす固定次元のないプロパティは、関数に `ref` または `const ref` で渡せます。プロパティへの NBA とイベント配列は未対応です。
+手続きによる上書きは、上書き処理と呼び出し先がオブジェクトの状態に依存しなければ、オブジェクトと併用できます。[クラスプロパティの制限](P1_SUPPORT.ja.md#クラスのstaticプロパティと残るオブジェクトの境界)も参照してください。
+
 [明示クロック本体](notes/class-clocked-execution.ja.md)では対応するobject操作を実行できますが、
 トリガー・guard・watchの評価はobjectに依存しない範囲です。
 
@@ -544,12 +552,14 @@ seek可能なファイルでは書き込んだデータに位置を合わせま�
 | 文字列 | `len`、`getc`、`putc`、`toupper`、`tolower`、`compare`、`icompare`、`substr`、`atoi`、`atohex`、`atooct`、`atobin`、`atoreal`、`itoa`、`hextoa`、`octtoa`、`bintoa`、`realtoa`、文字の添字 |
 | enum | `first`、`last`、`num`、`name`、`next`、`prev` |
 | 動的配列・キュー | 前述の生成・サイズ取得・変更の部分集合 |
-| 固定配列・対応する動的配列・キュー | `sum`、`product`、`and`、`or`、`xor`、`reverse`、`sort`、`rsort`、`min`、`max`と、対応する`with`式 |
+| 対応する固定配列・動的配列・キュー | `sum`、`product`、`and`、`or`、`xor`、`reverse`、`sort`、`rsort`、`min`、`max`と、対応する`with`式 |
+| 対応する固定配列・動的配列・キュー | `find`、`find_index`、`find_first`、`find_first_index`、`find_last`、`find_last_index`、`unique`、`unique_index` |
+| 対応する連想配列 | `num`、`size`、`exists`、`delete`、`first`、`last`、`next`、`prev` |
 | 名前付きイベント | `.triggered`と、記載したtrigger・waitの形 |
 
 対応するキーの整列は安定ですが、副作用を持つキーや、純粋性を確認できない関数を
 すべて受理するものではありません。min/maxは元の要素を最大1個含む独立したキューを返し、
-入力が空なら結果も空です。ほかの検索メソッドとshuffleは未実装です。
+入力が空なら結果も空です。[検索メソッド](spec/VALUE_SEMANTICS.ja.md#79-実行時の配列メソッド2026-10-25承認)は連想配列には使えません。`shuffle` は未対応です。
 
 ## 波形のリファレンス
 

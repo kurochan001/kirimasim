@@ -269,8 +269,9 @@ calls=2 trace=12
 Its two static initializers run before the module's initial procedure; the
 instance-field initializer does not run. Qualified, alias, inherited and static
 method access use ordinary typed storage. See the [implementation and limits](notes/class-static-execution.md).
-Parameterized static storage remains work. Constructed objects have the
-[class execution subset](#class-objects-and-virtual-dispatch) below.
+Each specialization has separate storage for the static properties it declares.
+Objects of the same specialization share those properties. See also
+[class objects and virtual dispatch](#class-objects-and-virtual-dispatch).
 
 ## Live runtime-process limits
 
@@ -648,7 +649,8 @@ A constant dimension that selects an inner dynamic dimension remains a
 language error under 20.7.1. Runtime dimension queries on types containing
 an inner dynamic or string dimension retain an explicit unsupported
 diagnostic; selecting an individual subarray first avoids that boundary.
-Associative arrays and unsupported value representations remain work.
+For an associative array `int ids[int]` with just the keys 9 and 12,
+`$low(ids)`, `$high(ids)` and `$size(ids)` return 9, 12 and 2 respectively.
 
 ## Conditional dynamic arrays and queues
 
@@ -1517,9 +1519,10 @@ kirimasim prints:
 
 Field spaces follow the documented project form; portable tests should compare
 pattern values without requiring those spaces. Supported scalar fields read
-legally in active object methods can also be formatted. Whole handle identities,
-associative storage, unsupported tagged/unpacked unions and object-dependent
-observation remain boundaries. See [source formatting](notes/source-pattern-formatting.md).
+legally in active object methods can also be formatted. For [class handles](spec/SYSTEM_TASKS.md#39-p-and-0p),
+`%p` prints `Item@1` for every alias of the first `Item` object and `null` for a null handle.
+Limits remain for associative storage, some tagged and unpacked unions and
+object-dependent observers. See [source formatting](notes/source-pattern-formatting.md).
 
 ## First VPI subset
 
@@ -1528,7 +1531,7 @@ numeric reflection, variable writes and supported callbacks. Build plugins again
 the independent public `vpi_user.h`. See [execution and boundaries](notes/vpi-execution.md)
 for loading, commands and parse/compiletf behavior. [Whole-net writes](notes/vpi-net-write-execution.md)
 add immediate point-net deposits and force/release on registered scalar/packed nets.
-Selected/delayed net writes and passive deposits remain work. The [cocotb 2.1.0 tests](notes/p5-uvm-bringup.md#foreign-integration) exercise a broader subset added in P5.
+[Immediate and delayed deposits](spec/VPI_SPEC.md#values-delay-modes-and-scheduled-events-p56-slice-2) work on writable whole nets and individual bits obtained with `vpi_handle_by_index`. Bit force/release, part-select writes and passive deposits remain outside this subset. The [cocotb 2.1.0 tests](notes/p5-uvm-bringup.md#foreign-integration) exercise a broader subset added in P5.
 
 ## Captured strength output
 

@@ -120,7 +120,7 @@ P5 が後回しにした形は、[P5 の終了記録](docs/notes/p5-exit.ja.md#�
 VS Code での統合デバッグ表示（P14）は提案中です。デザインのコードカバレッジ（P12）、波形ビューア Surfer との連携（P13）、同期 RTL のイベント処理の削減（P15）は計画が承認済みです。
 VHDL とアナログ・混合信号の実行は現在の言語対象外です。
 
-DPI-C 関数の import は、両方の実行方式でスカラー、packed 引数、固定長配列を渡せます。macOS と Linux で、open array の 20 の設計（次元 1〜4 × 要素の種類 5 つ）を、両方の実行方式で、ソースからと保存した SIR からそれぞれ動かして確かめました。UVM 2020.3.1 を使うときは、`--uvm-dpi` でコマンドライン取得、正規表現、HDL 信号の読み書きと force・release を有効にできます。[リファレンスマニュアル](docs/REFERENCE_MANUAL.ja.md#dpi-scalar-imports)
+DPI-C 関数の import は、両方の実行方式でスカラー、packed 引数、固定長配列を渡せます。macOS と Linux で、open array の 20 の設計（次元 1〜4 × 要素の種類 5 つ）を、両方の実行方式で、ソースからと保存した SIR からそれぞれ動かして確かめました。新しい検証には UVM 2020.3.2 を使います。`--uvm-dpi` でコマンドライン取得、正規表現、HDL 信号の読み書きと force・release を有効にできます。[リファレンスマニュアル](docs/REFERENCE_MANUAL.ja.md#dpi-scalar-imports)
 
 中断を伴わない DPI-C タスクは、packed データと open array を渡し、出力を SV に書き戻せます。cocotb 2.1.0 ではクロック、リセット、メモリ、パラメータ、force・release を検証しました。macOS と Linux でそれぞれ60回実行し、Icarus 13.0 と同じ値・時刻を観測しました。[検証記録](docs/notes/p5-uvm-bringup.ja.md#foreign-integration)
 
@@ -142,6 +142,8 @@ C の `context` インポートタスクから、エクスポートした SV タ
 
 **0.6.2 リリース後の変更**（[変更履歴](CHANGELOG.ja.md)）
 
+- クラスのプロパティがコンテナの固定配列の場合、`obj.pool[port].push_back(pkt)` のように添字で選んだキューを更新できます（[#227](https://github.com/kurochan001/kirimasim/issues/227)）。
+- クラスオブジェクトを使う設計でも、上書き処理とその呼び出し先がオブジェクトの状態に依存しなければ、通常の信号への `force`・`release`、変数への手続き的な `assign`・`deassign` を使えます（[#229](https://github.com/kurochan001/kirimasim/issues/229)）。
 - `--result` と `--coverage` を併用すると、[結果ファイル](docs/spec/CLI.ja.md#28-結果ファイル2026-11-29-に承認)の `files.coverage_sha256` に、書き込みに成功したファイルの SHA-256 が `files.coverage` と同じ順で入ります。後の実行による上書きを検出できます。カバレッジと `first_error` の列番号は 1 始まりのバイト位置です。
 - [VPI](docs/spec/VPI_SPEC.ja.md) は式の引数を値の取得時に呼び出し元で評価します。値を読まなければ式の副作用も発生しません。DPI-C では、呼び出し元が `disable` や `process::kill()` で終了したとき、中断したタスクの出力をコピーしないように修正しました。
 
@@ -190,13 +192,13 @@ slang が構文を受理するだけでは、実行への対応に数えませ�
 | --- | --- | --- |
 | フロントエンドと RTL の値 | 固定した slang（[台帳](docs/notes/slang-patches.ja.md)）、[フロントエンドの上限](docs/notes/elaboration-limits-execution.ja.md)・[互換モード](docs/notes/compatibility-execution.ja.md)、module・階層・package・generate、整数・real・string、固定配列・構造体 | 未対応の変換形、ユーザー定義ネット型など、[P1 対応表](docs/P1_SUPPORT.ja.md)の境界 |
 | スケジューリングとプロセス | 全時刻スロット領域、対応範囲内の手続き・automatic 捕捉・信号／式イベント・NBA/event-NBA・program・名前付き fork の disable | 残る [managed event](docs/GLOSSARY.ja.md#managed-event)／制御の形、object 依存の監視、より広い clocking |
-| 動的コンテナ | 共有 heap、型付き SIR/VM、回収、動的配列・queue、対応済みの実行時配列メソッド、[構造体をキーとする連想配列](docs/spec/SIR_SPEC.ja.md#p2-の構造体をキーとする連想配列)、[実引数だけに反応するワイルドカード関数呼出し](docs/notes/wildcard-function-dependencies.ja.md)、[静的な整数コンテナの暗黙監視](docs/notes/implicit-container-execution.ja.md) | その他の連想配列、残るコンテナの暗黙感度、[コンテナ対応表](docs/P1_SUPPORT.ja.md#動的コンテナの共通基盤)にある残る要素型・格納の形 |
-| class | 構築、型付き field、継承、直接／virtual call、待機する task、cast、[明示クロック本体の object 操作](docs/notes/class-clocked-execution.ja.md)、[comb/latch のclass操作](docs/notes/class-implicit-execution.ja.md)、プロパティへのブロッキングの選択書き込み、非 parameterized static プロパティ | プロパティの ref・NBA 代入先、object 依存の監視、parameterized static 記憶域などの[class の境界](docs/P1_SUPPORT.ja.md#クラスのstaticプロパティと残るオブジェクトの境界) |
+| 動的コンテナ | 共有 heap、型付き SIR/VM、回収、動的配列・queue、対応済みの実行時配列メソッド、整数・文字列・クラスハンドル・[構造体をキーとする連想配列](docs/spec/SIR_SPEC.ja.md#p2-の構造体をキーとする連想配列)、[実引数だけに反応するワイルドカード関数呼出し](docs/notes/wildcard-function-dependencies.ja.md)、[静的な整数コンテナの暗黙監視](docs/notes/implicit-container-execution.ja.md) | キューのスライスへの代入、`shuffle`、[コンテナ対応表](docs/P1_SUPPORT.ja.md#動的コンテナの共通基盤)にある感度・要素型・格納の制限 |
+| class | 構築、型付き field、継承、直接／virtual call、待機する task、cast、[明示クロック本体の object 操作](docs/notes/class-clocked-execution.ja.md)、[comb/latch のclass操作](docs/notes/class-implicit-execution.ja.md)、プロパティの選択部分へのブロッキング代入、特殊化ごとの static プロパティ、単一の event フィールド、対応する関数の `ref` 引数 | プロパティへの NBA、event 配列、オブジェクトに依存する静的な監視などの[class の境界](docs/P1_SUPPORT.ja.md#クラスのstaticプロパティと残るオブジェクトの境界) |
 | ポートと force/release | 固定配列・対応する静的部分 input/output/inout、実効 net kind、方向付き整数変換、登録 net の force/release | より広い部分接続・保持したポート identity、変換と force の組合せ、未対応の代入先 |
 | net・gate・UDP・switch | 強度の解決、広幅UDP、対応する静的端子での6種の有向MOS・6種の受動switch | より広いswitchとportの組み合わせ |
-| 書式と入出力 | ソースの `%p`・`%0p`、捕捉した強度の `%v`、対応済みの scan・file/memory I/O・多次元整数 `$fread` | [P1 対応表](docs/P1_SUPPORT.ja.md#書式と入力の制限)にある残るハンドル・格納の表示と、入力・選択の組合せ |
+| 書式と入出力 | ソースの `%p`・`%0p`、[クラスハンドルの識別表示](docs/spec/SYSTEM_TASKS.ja.md#39-p-と-0p)、捕捉した強度の `%v`、対応済みの scan・file/memory I/O・多次元整数 `$fread` | [P1 対応表](docs/P1_SUPPORT.ja.md#書式と入力の制限)にある残る格納形式の表示と、入力・選択の組合せ |
 | specify と timing | [スカラーパス](docs/notes/specify-execution.ja.md)、[条件付きパス](docs/notes/specify-state-execution.ja.md)、ベクトル端子、エッジ依存パス、パルス制御、タイミングチェック、[SDF の反映](docs/notes/p6-sdf-execution.ja.md) | 受動接続のパスと [P6 の対象外の SDF 形式](docs/notes/p6-sdf-execution.ja.md) |
-| VPI | [最初の実行範囲](docs/notes/vpi-execution.ja.md)：明示的 library 読込み、登録 call、静的数値 reflection、変数の書込み・force/release、対応 callback、[net 全体の書込み](docs/notes/vpi-net-write-execution.ja.md)、[符号なしのpackedビットview](docs/notes/vpi-packed-bit-values.ja.md)、[次時刻の観測](docs/notes/vpi-next-time-callback.ja.md) | net の部分・遅延書込み、受動接続の deposit、追加の object/API/callback。cocotb 2.1.0 が使う VPI は P5 で動く（[終了記録](docs/notes/p5-exit.ja.md)） |
+| VPI | [ライブラリの明示的な読み込み、登録した呼び出しとコールバック](docs/notes/vpi-execution.ja.md)、静的な数値の取得、変数への書き込みと force/release、[ネット全体の force/release](docs/notes/vpi-net-write-execution.ja.md)、[対象のネット全体とビットへの即時・遅延付き deposit](docs/spec/VPI_SPEC.ja.md#値遅延モード予定されたイベントp56-スライス-2)、[符号なしの packed ビットの参照](docs/notes/vpi-packed-bit-values.ja.md)、[次時刻の観測](docs/notes/vpi-next-time-callback.ja.md) | ネットのビット単位の force/release、範囲選択への書き込み、受動接続への deposit、その他のオブジェクト・API・コールバック。[P5 の cocotb 2.1.0 の結果](docs/notes/p5-exit.ja.md)を参照 |
 | 波形 | interface/program scope、alias、filter、glitch 出力、dump 制御を含む VCD と [native FST](docs/notes/fst-execution.ja.md) | 拡張の強度 dump、class/動的データ。FST の viewer 互換性・性能は未確認 |
 
 P1 完了時の範囲は [P1_SCOPE](docs/spec/P1_SCOPE.ja.md) で定めています。現在の対応範囲は [P1 対応表](docs/P1_SUPPORT.ja.md)と[リファレンスマニュアル](docs/REFERENCE_MANUAL.ja.md)にあります。
@@ -222,17 +224,17 @@ task と関数の登録、静的な数値の reflection、変数の書き込み�
 宣言された scalar、integer、real、packed vector を区別します。
 [automatic の整数引数全体](docs/notes/vpi-argument-declarations.ja.md)は、宣言の範囲と scalar/vector の情報を保ったまま、
 ビットを読み取れます。即時の書き込みは、書き込み権限のある引数に限ります。保存した view は元の呼び出しに結び付いており、その呼び出しの終了後のアクセスは拒否します。
-[VPI の net 全体への書き込み](docs/notes/vpi-net-write-execution.ja.md)は、point net への即時の deposit と、
-登録済みの物理 net の force/release に対応します。HDL と所有を共有し、callback からの再入も扱います。
-net の一部や遅延付きの書き込み、受動接続への deposit、VPI 全体は残作業です。cocotb 2.1.0 が使う VPI は P5 で動きます。
+[VPI の deposit](docs/spec/VPI_SPEC.ja.md#値遅延モード予定されたイベントp56-スライス-2) では、書き込み可能なネットを即時または遅延付きで更新できます。
+1 ビットを更新するには `vpi_handle_by_index` で `vpiNetBit` を取得します。システムタスクの引数に渡したネットの選択は読み取り専用です。
+[ネット全体の force/release](docs/notes/vpi-net-write-execution.ja.md) は HDL と所有権を共有し、コールバックからの再入にも対応します。cocotb 2.1.0 が使う VPI は P5 で動きます。
 
 [specify の最初のスカラー範囲](docs/notes/specify-execution.ja.md)は、module path を実行します。12 種の遷移の遅延、入力時刻での選択、
 既定の慣性除去、force 中の継続を含みます。
 [単純な状態依存の `if`／`ifnone`](docs/notes/specify-state-execution.ja.md)も、機能上の到着時点の条件で選びます。
 vector と条件付きのエッジ依存の path、pulse control、timing check、`$sdf_annotate` は P6 で動きます。受動接続の path は残作業です。
 
-残る課題は、文書化した範囲を超える VPI、上記の残る specify の形、`%p` の残るハンドルと格納の形、
-class の依存の監視やプロパティの参照などの型付きの境界、残るコンテナの暗黙の感度と container/event の形、
+残る課題は、文書化した範囲を超える VPI、上記の残る specify の形、`%p` の一部の格納形式、
+オブジェクトに依存する静的な監視、プロパティへの NBA、残る暗黙の感度とコンテナ・イベントの組み合わせ、
 [P1 対応表](docs/P1_SUPPORT.ja.md)にある port/force、入力、選択の組み合わせです。
 対応する静的な部分 inout ポートは、[物理的な identity](docs/notes/partial-inout-port-execution.ja.md)を使います。
 [ソースのパターン表示](docs/notes/source-pattern-formatting.ja.md)は、[共有の renderer](docs/GLOSSARY.ja.md#shared-renderer)と SIR の経路につながっています。

@@ -70,7 +70,7 @@ the original activation and reject expired access, including frame reuse.
 
 Static reflection, argument-time values and writable bindings, conversions,
 Context ownership, handle/iterator lifetimes and errors follow sections 3–5.
-The [whole-net amendment](../notes/vpi-net-write-execution.md) connects checked physical net capabilities; selected/delayed net writes and passive deposits remain work.
+The [whole-net amendment](../notes/vpi-net-write-execution.md) connects writes to the physical net's capabilities. [Delay modes and net bits](#values-delay-modes-and-scheduled-events-p56-slice-2) cover immediate and delayed deposits on writable whole nets and on their `vpiNetBit` handles from `vpi_handle_by_index`. Bit force and release fail. Net selects passed as system task arguments are read-only. Part-select writes and passive deposits remain outside this subset.
 
 ## Callbacks and their regions
 

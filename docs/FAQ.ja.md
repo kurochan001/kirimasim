@@ -186,10 +186,9 @@ kirimasimは承認済みの4値と全リージョンのスケジューリング�
 
 ### class は static プロパティだけでなく、オブジェクトも動きますか？
 
-両方に対応する範囲があります。オブジェクトは型付きフィールド、段階的なコンストラクタ、継承、
-直接/仮想メソッド、待つtask、浅いコピー、受け手の保持に対応します。非パラメータ化staticは共有記憶域です。
-propertyのref・部分書き込み・NBA対象、観測と書式、managed-eventフィールド、パラメータ付きstatic記憶域は境界を保ちます。
-[実行例](P1_FEATURES.ja.md#class-objects-and-virtual-dispatch)と[厳密な範囲](notes/class-source-execution.ja.md)を参照してください。
+どちらも使えます。[クラスオブジェクト](P1_FEATURES.ja.md#class-objects-and-virtual-dispatch)は型付きフィールド、段階的な構築、継承、直接・仮想メソッド、待機するタスク、浅いコピー、受け手の保持に対応します。static プロパティは同じ特殊化の中で共有します。
+プロパティのビットへの書き込み、対応するプロパティの関数への `ref` 渡し、単一のイベントフィールドの発火、手続き内での `wait (obj.ready)` が可能です。
+プロパティへの NBA、イベントの配列、オブジェクトの状態に依存する静的な監視には[制限](P1_SUPPORT.ja.md#クラスのstaticプロパティと残るオブジェクトの境界)があります。
 
 <a id="can-an-explicitly-clocked-process-use-class-objects"></a>
 
@@ -205,10 +204,9 @@ objectに依存するトリガー・guard・watchの評価や、objectの暗黙�
 
 ### ワイルドカードが呼ぶ関数の中でqueueを読めますか？
 
-[実引数だけに反応する規則](notes/wildcard-function-dependencies.ja.md)で使えます。
-scalar実引数の変更時に現在のcontainerを読み、関数本体内だけのqueue・配列の変化では
-`always @*`を再開しません。containerの直接読み取りや変数を実引数で読む形は暗黙heap監視が必要で、
-未対応のままです。comb/latchは、関数本体も感度に含める別の規則を保ちます。
+使えます。[実引数だけに反応する規則](notes/wildcard-function-dependencies.ja.md)により、関数内だけで読むキューの変更では `always @*` は再開しません。スカラーの実引数が変わると、関数がその時点のキューを読みます。
+[静的な整数キュー](notes/implicit-container-execution.ja.md) `q` を `q.size()` と直接読む場合も、`length(q)` のように関数に渡す場合も、キューの変更で `always @*` が再開できます。
+`always_comb` と `always_latch` では、関数本体の読み取りに別の規則が適用されます。
 
 <a id="can-comblatch-bodies-use-class-operations"></a>
 
@@ -224,7 +222,9 @@ scalar実引数の変更時に現在のcontainerを読み、関数本体内だ�
 
 ### UVM は動きますか？
 
-0.5.0 から動きます。ただし [P5 終了の記録](notes/p5-exit.ja.md#left-for-later)が挙げる制限があります。`-DUVM_NO_DPI` でコンパイルした Accellera UVM 2020.3.1 では、kirimasim-uvm-tests の短いセット 31 件が、macOS と Linux arm64 の両方の層で、シード 1 と 73 で一致します。UVM を DPI-C つきでコンパイルするときは `--uvm-dpi` を付けて実行してください。ライブラリのコマンドライン、正規表現、HDL へのアクセスの関数を kirimasim が提供します（[リファレンスマニュアル](REFERENCE_MANUAL.ja.md)）。[UVM の立ち上げ](notes/p5-uvm-bringup.ja.md)
+0.5.0 から、[P5 の制限](notes/p5-exit.ja.md#left-for-later)の範囲で動きます。新しい検証には [Accellera UVM 2020.3.2](COMPATIBILITY.ja.md) を使います。DPI-C を有効にして UVM をコンパイルした場合は、実行時に `--uvm-dpi` を指定すると、コマンドライン、正規表現、HDL アクセスの関数を使えます（[リファレンスマニュアル](REFERENCE_MANUAL.ja.md#dpi-scalar-imports)）。
+
+[P5 の試験](notes/p5-uvm-bringup.ja.md)には UVM 2020.3.1 と `-DUVM_NO_DPI` を使いました。kirimasim-uvm-tests の短いセット 31 件が、macOS と Linux arm64 の両方の実行方式で、シード 1 と 73 で一致しました。
 
 <a id="does-it-support-vpi-dpi-c-or-cocotb"></a>
 
@@ -513,7 +513,7 @@ API・CLIからの投稿、投稿後のコメントや添付を完全に防げ�
 `%p`は構造体のメンバ名を表示し、`%0p`は位置形式にします。定数/実行時の書式、
 ファイル/文字列への出力、合法な遅延表示で同じ意味を保ちます。
 [実行例](P1_FEATURES.ja.md#assignment-pattern-formatting)は構造体と動的配列を示します。
-ハンドル識別表示、残る格納の形とオブジェクト依存の監視は未実装です。
+[クラスハンドル](spec/SYSTEM_TASKS.ja.md#39-p-と-0p)では、`%p` がオブジェクトのクラス名と生成順の番号を表示します。最初の `Item` を指すハンドルが 2 つあれば、どちらも `Item@1` と表示します。null のクラスハンドルは `null` と表示します。
 
 ### `%b`が`1`なのに、`%v`が`631`なのはなぜですか？
 

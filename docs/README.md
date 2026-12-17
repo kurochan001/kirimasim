@@ -192,7 +192,7 @@ measurement records with their original scope.
 ### Earlier feature checks
 
 - [Simple state-dependent specify paths](notes/specify-state-execution.md): scalar `if`/`ifnone`, with 322 original inputs and separate reference differences.
-- [Whole-net VPI writes](notes/vpi-net-write-execution.md): immediate point-net deposits and registered-net force/release. Selected/delayed net writes and passive deposits remain work.
+- The [whole-net VPI note](notes/vpi-net-write-execution.md) covers the original point-net deposits and registered-net force/release. See [delay modes and net bits](spec/VPI_SPEC.md#values-delay-modes-and-scheduled-events-p56-slice-2) for immediate and delayed deposits on writable nets and individual bits.
 - [Explicitly clocked class bodies](notes/class-clocked-execution.md): property operations and method calls under ordinary signal triggers; object-dependent trigger evaluation remains unsupported.
 - [Native FST](notes/fst-execution.md): binary output through `--wave=<file>.fst`, with decoded-value tests; viewer interoperability and performance remain unconfirmed.
 

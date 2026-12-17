@@ -124,7 +124,7 @@ The implemented virtual-interface subset is documented in [SIR_SPEC](docs/spec/S
 The forms that P5 leaves for later are listed in its [exit record](docs/notes/p5-exit.md#left-for-later). Integrated debugging in VS Code (P14) is proposed. The plans for code coverage (P12), Surfer integration (P13) and reducing event work in synchronous RTL (P15) are approved. VHDL and analog/mixed-signal
 simulation are outside the current language targets.
 
-DPI-C function imports accept scalar values, packed arguments and fixed-size arrays on both tiers. On macOS and Linux, 20 open-array designs (ranks 1 to 4, five element kinds) each run on both tiers, from source and from saved SIR. With UVM 2020.3.1, use `--uvm-dpi` for command-line access, regular expressions and HDL reads, writes, force and release. [Reference manual](docs/REFERENCE_MANUAL.md#dpi-scalar-imports)
+DPI-C function imports accept scalar values, packed arguments and fixed-size arrays on both tiers. On macOS and Linux, 20 open-array designs (ranks 1 to 4, five element kinds) each run on both tiers, from source and from saved SIR. For new checks, use UVM 2020.3.2. Set `--uvm-dpi` for command-line access, regular expressions and HDL reads, writes, force and release. [Reference manual](docs/REFERENCE_MANUAL.md#dpi-scalar-imports)
 
 DPI-C tasks that return without suspending can pass packed data and open arrays and copy their outputs back to SV. With cocotb 2.1.0, all 60 runs per system agreed with Icarus 13.0 on clock, reset, memory, parameters and force/release values and times. [Verification record](docs/notes/p5-uvm-bringup.md#foreign-integration)
 
@@ -146,6 +146,8 @@ On December 17, [the SPI measurements](docs/BENCHMARKS.md#p7-g6) met the P7 time
 
 **Changes since 0.6.2** ([changelog](CHANGELOG.md))
 
+- A class property can hold a fixed array of containers. A call such as `obj.pool[port].push_back(pkt)` updates the selected queue ([#227](https://github.com/kurochan001/kirimasim/issues/227)).
+- Designs with class objects can use `force` and `release` on ordinary signals and procedural `assign` and `deassign` on variables when the override and its callees are independent of object state ([#229](https://github.com/kurochan001/kirimasim/issues/229)).
 - With `--result` and `--coverage`, the [result file](docs/spec/CLI.md#28-the-result-file-approved-2026-11-29) lists the SHA-256 of each successful coverage output in `files.coverage_sha256`, in the same order as `files.coverage`. Readers can detect files overwritten by later runs. Columns in coverage and `first_error` are one-based byte positions.
 - [VPI](docs/spec/VPI_SPEC.md) evaluates expression arguments in the caller on each value request. Unused arguments have no side effects. DPI-C no longer copies cancelled task outputs when `disable` or `process::kill()` terminates the caller.
 
@@ -204,13 +206,13 @@ accepted by slang alone does not count as execution support.
 | --- | --- | --- |
 | Front end and RTL values | Pinned slang ([ledger](docs/notes/slang-patches.md)); [frontend limits](docs/notes/elaboration-limits-execution.md) and [compatibility modes](docs/notes/compatibility-execution.md); modules, hierarchy, packages, generate, integral/real/string values and fixed aggregates | Unsupported lowering forms, user-defined net types and other boundaries in [P1 Support](docs/P1_SUPPORT.md) |
 | Scheduling and processes | All time-slot regions; procedures, automatic captures, signal/expression events, NBA/event-NBA, program execution and named-fork disable within their supported subsets | Remaining [managed-event](docs/GLOSSARY.md#managed-event)/control forms, object-dependent observers and broader clocking support |
-| Dynamic containers | Shared heap, typed SIR/VM, collection, dynamic arrays, queues, supported runtime array methods and [associative arrays with structure keys](docs/spec/SIR_SPEC.md#p2-associative-arrays-with-structure-keys); [argument-only wildcard function calls](docs/notes/wildcard-function-dependencies.md) and [static integral container observers](docs/notes/implicit-container-execution.md) | Other associative-array forms, remaining implicit sensitivity and element/storage forms in the [container inventory](docs/P1_SUPPORT.md#dynamic-container-foundation) |
-| Classes | Construction, typed fields, inheritance, direct/virtual calls, waiting tasks, casts, [explicit clocked object bodies](docs/notes/class-clocked-execution.md), [comb/latch class bodies](docs/notes/class-implicit-execution.md), blocking selected property writes and non-parameterized static properties | Property references/NBA targets, object-dependent observation, parameterized static storage and the other [class boundaries](docs/P1_SUPPORT.md#class-static-properties-and-remaining-object-boundary) |
+| Dynamic containers | Shared heap, typed SIR/VM, collection, dynamic arrays, queues, supported runtime array methods, associative arrays with integral, string, class handle or [structure keys](docs/spec/SIR_SPEC.md#p2-associative-arrays-with-structure-keys); [argument-only wildcard function calls](docs/notes/wildcard-function-dependencies.md) and [static integral container observers](docs/notes/implicit-container-execution.md) | Queue slice writes, `shuffle` and the sensitivity, element and storage limits in the [container inventory](docs/P1_SUPPORT.md#dynamic-container-foundation) |
+| Classes | Construction, typed fields, inheritance, direct/virtual calls, waiting tasks, casts, [explicit clocked object bodies](docs/notes/class-clocked-execution.md), [comb/latch class bodies](docs/notes/class-implicit-execution.md), blocking writes to property selections, static properties per specialization, scalar event fields and supported function `ref` arguments | Property NBA targets, event arrays, object-dependent static observers and other [class boundaries](docs/P1_SUPPORT.md#class-static-properties-and-remaining-object-boundary) |
 | Ports and force/release | Fixed-array and eligible static partial input/output/inout ports, effective net kinds, directed integral conversions and registered-net force/release | Broader partial/retained port identities, conversion/force combinations and unsupported targets |
 | Nets, gates, UDPs and switches | Strength resolution, wide UDPs, six directed MOS and six passive switch kinds on eligible static terminals | Broader switch and port combinations |
-| Formatting and input/output | Source `%p`/`%0p`, captured strength `%v`, supported scanning, file/memory I/O and multidimensional integral `$fread` | Remaining handle/storage formatting and input/selection combinations in [P1 Support](docs/P1_SUPPORT.md#formatting-and-input-limits) |
+| Formatting and input/output | Source `%p`/`%0p`, [class handle identifiers](docs/spec/SYSTEM_TASKS.md#39-p-and-0p), captured strength `%v`, supported scanning, file/memory I/O and multidimensional integral `$fread` | Remaining storage formatting and input/selection combinations in [P1 Support](docs/P1_SUPPORT.md#formatting-and-input-limits) |
 | Specify and timing | [Scalar paths](docs/notes/specify-execution.md), [conditional paths](docs/notes/specify-state-execution.md), vector and edge-sensitive paths, pulse control, timing checks and [SDF annotation](docs/notes/p6-sdf-execution.md) | Passive paths and [SDF forms outside P6](docs/notes/p6-sdf-execution.md) |
-| VPI | [First execution subset](docs/notes/vpi-execution.md): explicit library loading, registered calls, static numeric reflection, variable writes/force/release, supported callbacks and [whole-net writes](docs/notes/vpi-net-write-execution.md); [unsigned packed-bit views](docs/notes/vpi-packed-bit-values.md) and [next-time observers](docs/notes/vpi-next-time-callback.md) | Selected/delayed net writes, passive deposits and additional object/API/callback forms; the VPI that cocotb 2.1.0 uses runs since P5 ([exit record](docs/notes/p5-exit.md)) |
+| VPI | [Explicit library loading, registered calls and callbacks](docs/notes/vpi-execution.md), static numeric reflection, variable writes and force/release, [whole-net force/release](docs/notes/vpi-net-write-execution.md), [immediate and delayed deposits on eligible nets and bits](docs/spec/VPI_SPEC.md#values-delay-modes-and-scheduled-events-p56-slice-2), [unsigned packed-bit views](docs/notes/vpi-packed-bit-values.md) and [next-time observers](docs/notes/vpi-next-time-callback.md) | Net bit force/release, part-select writes, passive deposits and additional object, API and callback forms. See the [P5 cocotb 2.1.0 results](docs/notes/p5-exit.md) |
 | Waveforms | VCD and [native FST](docs/notes/fst-execution.md), including interface/program scopes, aliases, filtering, glitch output and dump controls | Extended strength dumps, class/dynamic data; FST viewer interoperability and performance remain unconfirmed |
 
 [P1_SCOPE](docs/spec/P1_SCOPE.md) defines the P1 exit list. For the current scope, see [P1 Support](docs/P1_SUPPORT.md) and the [reference manual](docs/REFERENCE_MANUAL.md).
@@ -249,10 +251,10 @@ declared scalars, integers, reals and packed vectors in reads, callbacks and rel
 [Whole automatic integral arguments](docs/notes/vpi-argument-declarations.md) retain
 declared bounds and scalar/vector metadata for bit reads. Immediate writes require a writable binding.
 Saved views retain their original activation and reject access after it ends.
-[Whole-net VPI writes](docs/notes/vpi-net-write-execution.md) now support immediate
-point-net deposits and force/release on registered physical nets, with shared HDL
-ownership and callback reentry. Selected/delayed net writes, passive deposits
-and full VPI remain work; the VPI that cocotb 2.1.0 uses runs since P5.
+[VPI deposits](docs/spec/VPI_SPEC.md#values-delay-modes-and-scheduled-events-p56-slice-2) can update a writable net immediately or after a delay.
+To update one bit, obtain a `vpiNetBit` with `vpi_handle_by_index`.
+Net selects passed as system task arguments are read-only. [Whole-net force and release](docs/notes/vpi-net-write-execution.md)
+share ownership with HDL and support callback reentry. The VPI subset used by cocotb 2.1.0 runs since P5.
 
 The [first scalar specify subset](docs/notes/specify-execution.md) executes module
 paths with twelve-transition delays, input-time selection, default inertial filtering
@@ -261,8 +263,8 @@ now select conditions at functional arrival. Vector and conditional edge-sensiti
 paths, pulse control, timing checks and `$sdf_annotate` run since P6; passive paths remain work.
 
 Remaining work includes VPI beyond the documented subsets, the remaining
-specify forms, some `%p` handle and storage forms, class dependency observation and property references,
-implicit sensitivity and container/event combinations,
+specify forms, some `%p` storage forms, object-dependent static observers,
+property NBA targets, implicit sensitivity and container/event combinations,
 and remaining port/force, input and selection combinations documented in
 [P1 Support](docs/P1_SUPPORT.md). Eligible static partial inout ports use [physical identity](docs/notes/partial-inout-port-execution.md). [Source pattern formatting](docs/notes/source-pattern-formatting.md) now connects
 the [shared renderer](docs/GLOSSARY.md#shared-renderer)/SIR path. [Captured strength `%v` and registered-net force/release](docs/notes/strength-format-execution.md) now use the complete interval and existing per-bit owners. [Native FST output](docs/notes/fst-execution.md) now runs through `--wave=<file>.fst`, sharing VCD selection/timing and dump controls. Its soft compressed-block size limit can exceed the requested final byte size.
