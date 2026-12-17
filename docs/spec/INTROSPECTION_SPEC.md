@@ -77,13 +77,13 @@ parameters. The model writes optional information only when it exists.
 
 | Object | Fields |
 | --- | --- |
-| Instance | `path`, `kind`, `definition`, `ports`, `parameters` and available definition metadata |
+| Instance | `path`, optional `parentPath`, `kind`, `definition`, `ports`, `parameters` and available definition metadata |
 | Port | `index`, `name` when present, `kind`, `direction`, `size`, `vector`, `type`, `lowConnKind`, `lowConn`, `highConn` and ordered `parts` where applicable |
 | High connection | `text` and `object` when a simple name denotes a bound object |
 | Interface port | `interface` with the bound instance path and optional modport, plus the declared dimensions |
 | Type | `text`, optional `size`, optional `signed` and `fourState`, `packed` and `unpacked` ranges and any typedef name |
 | Range | `left` and `right` as signed integers |
-| Parameter | `name`, `kind` (`value` or `type`), `local`, `override` (`assignment`, `defparam` or `none`), and `type` or `constType` and `value` |
+| Parameter | `name`, `kind` (`value` or `type`), `local`, `override` (`assignment`, `defparam` or `none`), and `type` or `constType` and `value`, with `valueHex` for non-UTF-8 strings |
 
 For a simple low connection, `lowConn` is the object path. For an explicit
 low expression, it is expression text and `lowConnKind` is `expression`.
@@ -92,6 +92,23 @@ constants, `value` is an object with optional `dec` and required `bin`.
 The real and string forms use string values. Stable output contains no
 AST addresses or elapsed times. A reader ignores fields it does not
 recognize. An incompatible change increments the schema version.
+
+For every non-top instance, emit `parentPath` from the model's parent
+link. It names the nearest enclosing instance, skipping generate scopes.
+Keep it when the parent is outside the selection. Omit it on top instances.
+Do not split a path at dots or brackets to find a parent.
+
+String parameters must round-trip as bytes (IEEE 1800-2023, 6.16). For
+valid UTF-8, encode the decoded `value` as UTF-8 to recover the bytes.
+Otherwise keep the existing display `value` and also emit `valueHex` with
+two lowercase hex digits per byte of the entire original string in order.
+Readers use `valueHex` when present for reconstruction and comparison.
+For example, the single byte `ff` and the two bytes `c3bf` both display as
+`ÿ`. Only the former carries `valueHex`. Older output cannot recover this
+distinction.
+
+Validate every selected path before writing anything. Streaming preserves
+declaration order and the single JSON document.
 
 ## 5. M1 boundary
 

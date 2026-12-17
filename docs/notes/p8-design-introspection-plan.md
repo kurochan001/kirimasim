@@ -99,29 +99,50 @@ kirimasim inspect [input options] <file>...
 
 ## Saved design database (M1b)
 
-Elaboration of a large design takes time, and a script may ask many questions. `kirimasim inspect --depth=all --format=json -o design.json` writes the whole hierarchy to one file, and the Python library reads it instead of elaborating again.
+**Proposal revised after the 2026-12-18 review.** M1 writes to standard output. File output with `-o`, cache reuse and indexing remain proposals for M1b and later. Amendments to the [CLI](../spec/CLI.md) and [introspection](../spec/INTROSPECTION_SPEC.md) specifications need separate approval before implementation.
 
-- The file is the JSON of the schema below, with a `database` header that holds the fingerprint of what was elaborated: kirimasim's version, the slang pin, the command-line arguments that affect elaboration (the input options of CLI.md 2.1, in order), and every file slang read, including `` `include `` files and files found through `-y` or `--libdir`, each with its SHA-256. The list of files comes from slang's source manager. The driver computes the digests with the SHA-256 that `analysis` already has for the native model's identity.
-- A saved file is used only when its fingerprint matches; a stale result is worse than a slow one. `ki.open(files, args, cache="design.json")` checks the fingerprint (the files' digests with `hashlib`, the arguments, and `kirimasim --version`) and elaborates again when anything differs. Known limit: a file newly placed earlier in an include or library search path, which changes what slang would find without changing any file it read, is not detected; `ki.open(..., refresh=True)` forces a new elaboration. The M1b proposal looks for a way to close this.
-- Only the Python library reads the file in M1b. Reading it from C++ (for example, for VPI from a saved database) needs a JSON reader, which kirimasim does not have yet, and is left for later.
-- The format starts as plain JSON, as Python reads it with the standard library. If the measurements of M1b show the file is too large or too slow to read, the M1b proposal chooses between splitting it per instance, JSON Lines, or compression; compression on the C++ side, or a database such as SQLite, would be a new dependency and needs approval.
-- When `build` and `run <model>` (planned since P3, not implemented yet) come, the compiled model's directory can carry this file, so that one elaboration serves both simulation and introspection.
+### Saving and reuse
 
-A first indication, not a measurement of kirimasim: with pyslang 12.2.0 under Python 3.13 on a 2-core x86-64 Linux machine, a generated design of 69,906 instances with only about 20 distinct bodies (slang shares the bodies of instances with equal parameters) parsed and returned its diagnostics in under 0.01 s. Walking every instance into a model in Python took 1.5 s; slang elaborates instances lazily, so this time also contains part of the elaboration, and the two were not separated. The JSON was 21 MB, and reading it back with an index by path took 0.54 s. Designs with many distinct bodies, such as Ibex and CVA6, have not been measured; that is why M1b measures them before the format is fixed.
+- Save one self-contained JSON document with `kirimasim inspect --depth=all --format=json -o design.json`. Python reads it without a C++ JSON reader. Stream to a temporary file in the same directory. Replace the destination only after a successful write and close. Test interruption and lack of disk space with a valid previous file.
+- Record the selection in `database`. Only all tops with depth all and no `--instance` qualify as a complete cache. Retain the selection on partial exports. M3's `ki.load` reads the saved selection. `ki.open` checks completeness and freshness, elaborating again for an obsolete format, damage, missing evidence or `refresh=True`.
+- Record ordered input options, the base for relative paths, nested `-f` lists, sources and the actual include and library resolutions. The driver hashes the contents used with the existing SHA-256 implementation. Python verifies them with `hashlib`. Distinguish the kirimasim version, slang pin and different builds of the same version. The current `--version` omits the slang pin. Hashing the executable is one option.
+- Recheck earlier candidates that were absent. With `-Ifirst -Ilast`, adding `first/cfg.svh` ahead of `last/cfg.svh` changed a width from 8 to 16 with every previous input hash unchanged. Test changes of search order and new candidates with `-y`, `--libdir` and `+libext+` too. Decline reuse when the resolution cannot be verified.
+- In M3, build a path index once per loaded design. In M6, compare string parameters by the byte recovery rule in the [introspection specification](../spec/INTROSPECTION_SPEC.md). Use `parentPath` for hierarchy.
+
+### Measurements and partial reads
+
+| Input | Instances | JSON (MB) | inspect (ms) | Load (ms) | RSS (MiB) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ibex | 33 | 0.306 | 48.3 | 2.8 | 12.8 |
+| CVA6 | 332 | 3.290 | 1164.7 | 17.2 | 20.5 |
+| generate | 10,001 | 27.662 | 509.2 | 420.8 | 171.0 |
+| generate | 50,001 | 138.622 | 2331.3 | 2220.7 | 818.8 |
+
+Medians of five runs after one warm-up on Linux x86-64 with kirimasim 0.6.2 and Python 3.12.16. The 37 Ibex files and 165 CVA6 synthesis files matched the SHA-256 digests in the [input record](../measurements/2026-11-27/p4-coremark-profile.json). Both omit the CoreMark adapter. The generated designs repeated just `u_core` below in a generate loop with its two outputs open, six ports and six parameters per child.
+
+`inspect` includes redirecting the whole hierarchy as JSON to a file. Loading includes `json.load`, building a path dictionary and retrieving the last instance. RSS covers the Python process. Timings exclude Python startup and fingerprint checks. In M1b include UVM and measure initial save, fingerprint verification, full load, first lookup and peak RSS separately.
+
+On the 50,000-child design we tried mapping paths to byte offsets and lengths in the same JSON file. Fetching the last instance took 28.37 ms with a prebuilt JSON index and 0.51 ms with a prebuilt SQLite index. Scanning the file to build the JSON index afterwards took about 1.16 s. Lookup times exclude construction and consistency checks.
+
+For partial reads of large designs, consider an optional index recording UTF-8 byte positions during output. Check the generation of the document and index, the bounds and the retrieved path. Discard a damaged or mismatched index and rebuild it from the document. Keep SQLite optional. Measure M5 internal signals, M7 connections and P14 child enumeration and reverse driver/load queries separately.
 
 ## JSON schema (draft)
+
+Excerpt from a partial export. Some fingerprint fields are omitted.
 
 ```json
 {
   "schema": "kirimasim.introspect/1",
-  "tool": {"name": "kirimasim", "version": "0.3.0", "slang": "8970e0b1"},
+  "tool": {"name": "kirimasim", "version": "0.6.2", "slang": "6a300f10"},
   "database": {
+    "selection": {"depth": "all", "instances": ["tb.u_core"], "complete": false},
     "args": ["--top=tb", "core.sv", "tb.sv"],
     "files": [{"path": "core.sv", "sha256": "…"}, {"path": "tb.sv", "sha256": "…"}]
   },
   "instances": [
     {
       "path": "tb.u_core",
+      "parentPath": "tb",
       "kind": "module",
       "definition": "core",
       "parameters": [
