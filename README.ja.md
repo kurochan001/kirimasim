@@ -18,7 +18,14 @@ kirimasim は、開発初期のオープンソース SystemVerilog シミュレ�
 
 [最新リリース 0.6.2](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.2) · [開発中の P7](#現在の状態) · [関連リポジトリと kirima-meta](#関連リポジトリ)
 
-[![P0〜P6 は完了。0.6.1 に lib-create を収録。P7 は進行中で、ここまでの成果を 0.6.2 に収録。UVM 高速化の W1〜W5 は完了し、他のシミュレータとの速度比較は保留。条件を満たす生成コードで並列実行が可能。RTL の最終調整は P15 M4 の後。P8 M1 の設計照会は実装済み。0.6.2 から Linux と macOS のアーカイブを配布し、セットアップアクションで導入可能。](docs/diagrams/development-progress.ja.svg)](#シミュレーション速度)
+**0.6.2（2026-12-16）** では、`kirimasim inspect` による設計照会、行・分岐・トグルの計測（`--code-coverage`）、条件を満たす生成コードの並列実行（`--sim-threads`）が使えます。Linux x86-64 と macOS arm64 向けの[バイナリと導入手順](docs/USER_MANUAL.ja.md#ビルドとバージョンの確認)も用意しました。
+
+**リリース後の `main`** では、`--result` にカバレッジファイルの SHA-256 を記録できるようになりました。VPI の引数評価と DPI-C タスクの中断処理も修正しました。[変更履歴](CHANGELOG.ja.md) · [テスト結果](#テスト結果) · [シミュレーション速度](#シミュレーション速度)
+
+[![P0〜P6 は完了し、P7 は進行中です。UVM 高速化 W1〜W5 は完了し、SPI の全 10 条件で時間基準を満たしました。他のシミュレータとの速度比較は保留中です。0.6.2 は P8 M1 の設計照会と P12 M1〜M3 の行・分岐・トグルを収録し、その後の main はカバレッジの SHA-256 を記録します。](docs/diagrams/development-progress.ja.svg)](#現在の状態)
+
+<details>
+<summary>P2〜P6 の完了時の記録（0.6.1 まで）</summary>
 
 **2026-11-22 に P2 が完了しました（`main` の `c8eb34ee`）。**
 検証済みの設計を中間表現 SIR の形式 1 で保存し、SystemVerilog ソースを読み直さずにシミュレーションできます。
@@ -35,6 +42,8 @@ P2 完了時のローカル CI は 23 項目すべて成功しました。
 **0.6.0 で P6 が完了しました（タイミング計画の最後のマイルストーン M8 の後、2026-12-06 に判定）。** kirimasim で、`trireg` ネットと `alias`、パルスの制御を含むあらゆる形のモジュールパス、負の制限を含む 12 種のタイミングチェック、モジュールパスとタイミングチェックの VPI、`$sdf_annotate` が動きます。IHP sg13g2 のセル 358 個のネットリストは、OpenSTA の SDF ファイルとタイミングチェックつきで、両方式で 20,000 サイクル RTL と一致し、Icarus 13.0 と同じチェックサムを出します。P6 の並列実行の部分は P7 に移しました。埋め込みの計画もともに移しましたが、2026-12-07 に P6 に戻しました。[受け入れの記録](docs/notes/p6-acceptance-execution.ja.md)・[P6 タイミング計画](docs/notes/p6-timing-plan.ja.md)
 
 **P6 の埋め込みの計画が、0.6.1 で完了しました（5 つのマイルストーンが 2026-12-07 までに終了条件を満たしました）。** `kirimasim lib-create` は、設計から DPI-C のライブラリを作ります。ヘッダー、共有ライブラリと静的ライブラリ、そして SystemVerilog のホストが設計のトップの代わりにコンパイルするラッパーのモジュールです。kirimasim と Verilator 5.054 がホストとしてライブラリを動かし、各インスタンスは波形をそれぞれ自分のファイルに書きます。Ibex の CoreMark では、Verilator の中のライブラリは、同じ実行層の kirimasim の直接の実行との差が 0.4 秒以内です。[埋め込みの計画](docs/notes/p6-embedding-plan.ja.md)・[Ibex を含む M4 の記録](docs/notes/p6-embedding-m4-execution.ja.md)
+
+</details>
 
 フロントエンドは [slang](https://github.com/MikePopoloski/slang) のパーサとエラボレータを使います。
 固定したフォークの修正 49 件と上流への報告状況は[パッチ台帳](docs/notes/slang-patches.ja.md)にあります。
@@ -55,21 +64,30 @@ kirimasim 単体を使う場合は、このリポジトリの[ビルド手順](#
 [基準構成 `2026.12.1`](https://github.com/kurochan001/kirima-meta/blob/b0da79695d9199122cf5a9d8840fe8ccd28cb1c6/manifest.lock.json) は結合検証前です。
 実際に組み合わせてテストした版は[互換表](docs/COMPATIBILITY.ja.md)にまとめています。
 
-![kirima-meta は kirimasim と関連する 10 リポジトリの版を管理します。slang は kurochan001 のフォークが管理対象で、上流は対象外です。kirimasim は slang で設計を解析し、適合テストや RTL の例を実行します。kirimasim-regress と kirimasim-bench は kirimasim を実行し、kirimasim-ams は kirimasim と kirimaspice をつなぎます。kirimasim-fmi との連携は計画中です。kirimasim-unr は、kirimasim が書く結果ファイルとカバレッジを読み、未達の点を分類します。](docs/diagrams/related-repositories.ja.svg)
+![青緑の枠は kirima-meta が管理する 11 リポジトリです。kirimasim は slang のフォークで設計を解析し、テストと RTL 例を実行します。回帰実行と性能測定は kirimasim を呼び出し、UNR はその結果を読みます。kirimasim は VPI で kirimasim-ams を読み込み、kirimaspice と連携します。FMI 連携は計画中です。枠外に上流の slang、フォーマル検証の 3 リポジトリと VS Code 拡張を示します。](docs/diagrams/related-repositories.ja.svg)
 
 | リポジトリ | 内容 | kirimasim との関係 |
 | --- | --- | --- |
 | [kirima-meta](https://github.com/kurochan001/kirima-meta) | [管理対象のリポジトリ](https://github.com/kurochan001/kirima-meta/blob/main/manifest.toml)を同期し、依存順にビルドします | kirimasim と関連リポジトリのコードや文書を横断して、読み取り専用でレビューできます |
-| [kurochan001/slang](https://github.com/kurochan001/slang) | SystemVerilog コンパイラ [slang](https://github.com/MikePopoloski/slang) のフォークです | kirimasim は、このフォークの固定したタグからフロントエンドを作ります。フォークには、上流での取り込みを待つ slang のバグ修正が入っています（[台帳](docs/notes/slang-patches.ja.md)） |
+| [kurochan001/slang](https://github.com/kurochan001/slang) | SystemVerilog コンパイラ [slang](https://github.com/MikePopoloski/slang) のフォークです | kirimasim は、このフォークの固定したタグからフロントエンドを作ります。各修正の内容と上流への報告状況を記録しています（[台帳](docs/notes/slang-patches.ja.md)） |
 | [kirimasim-tests](https://github.com/kurochan001/kirimasim-tests) | シミュレータ向けの IEEE 1800-2023 の適合テストです | 基本的な言語機能のテストです。夜間ジョブが、固定したコミットを実行します |
 | [kirimasim-uvm-tests](https://github.com/kurochan001/kirimasim-uvm-tests) | シミュレータ向けの IEEE 1800.2-2020（UVM）の適合テストです | P5 完了時は UVM 2020.3.1 で短い試験群を実行しました。現在の試験群は [2020.3.2](docs/COMPATIBILITY.ja.md) に固定しています。 |
 | [lsi-verification-handbook](https://github.com/kurochan001/lsi-verification-handbook) | 仕様からサインオフまでの LSI 検証の手引きで、動かせる RTL の例が付いています | その例で、より実用的な検証に kirimasim が使えるかを確かめます |
 | [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) | 検証計画に沿って回帰テストを実行し、Excel の報告書を作ります | kirimasim の `--result=<file>` が出力する [JSON の結果ファイル](docs/spec/CLI.ja.md#28-結果ファイル2026-11-29-に承認)（P10 M1）を読みます |
-| [kirimasim-unr](https://github.com/kurochan001/kirimasim-unr) | シミュレーションで未達だったカバレッジ点を、刺激で到達できる点、到達不能と証明された点、まだ決まらない点に分けます。U0 の段階で、いまは結果を読んで未達の点を見つけます | kirimasim の `--result=<file>` と `--coverage=<file>` が出力する [JSON の結果ファイル](docs/spec/CLI.ja.md#28-結果ファイル2026-11-29-に承認)とカバレッジを読みます |
+| [kirimasim-unr](https://github.com/kurochan001/kirimasim-unr) | 名前付き `cover property` の未達点について、到達例を探索・再生し、到達不能の証明書を検査します。行・分岐・レジスタのトグルの解析には手書きの対応表を使います | `--result` と `--coverage` の出力を読み、到達例を元の設計で再生します。未決着の点は区別し、除外は自動適用しません |
 | [kirimasim-ams](https://github.com/kurochan001/kirimasim-ams) | デジタルシミュレータと kirimaspice の過渡解析セッションをつなぐ、デジタル・アナログ混在シミュレーションの VPI ブリッジです。各 D/A 入力を SystemVerilog の信号で駆動し、各 A/D の結果を変数で受け取ります | kirimasim が `--vpi` で読み込みます。kirimasim の VPI ヘッダでビルドします。同じプラグインが Icarus Verilog 13.0 でも動きます |
 | [kirimaspice](https://github.com/kurochan001/kirimaspice) | 姉妹プロジェクトの、オープンソースの SPICE 回路シミュレータです | kirimasim-ams がその C API を呼びます |
 | [kirimasim-fmi](https://github.com/kurochan001/kirimasim-fmi) | Python で書かれた FMI 3 の連成シミュレーションのマスターです。FMI 3 の Co-Simulation の FMU を一緒に進め、イベントには早期の戻りとロールバックで対応します。M0 の段階で、いまはモックのバックエンドだけを動かします | 直接ではありません。kirimasim-ams が作る予定の FMU（kirimasim-ams の M14〜M16）を、ほかのツールが作った FMU とともに実行する予定です |
 | [kirimasim-bench](https://github.com/kurochan001/kirimasim-bench) | 同じ設計で各シミュレータの速度とメモリ使用量を測ります | Ubuntu の CI で Ibex の出力が kirimasim、Icarus Verilog、Verilator で一致しました。これまでの速度比較は[性能測定](docs/BENCHMARKS.ja.md)にあります |
+
+**フォーマル検証と結果の閲覧**には、次の 4 リポジトリも使えます。これらは `kirima-meta` の管理対象外です。
+
+| リポジトリ | 役割 |
+| --- | --- |
+| [kirimasim-formal](https://github.com/kurochan001/kirimasim-formal) | InFormal のフォークです。同期 RTL の `assert` と `cover` を指定した深さまで検査します。 |
+| [kirimasim-formal-native](https://github.com/kurochan001/kirimasim-formal-native) | slang と Z3 を使う独自の有界モデル検査器です。 |
+| [kirimasim-formal-tests](https://github.com/kurochan001/kirimasim-formal-tests) | 2 つの検査器を共通の期待値と照合し、反例を kirimasim で再生します。 |
+| [kirimasim-vscode](https://github.com/kurochan001/kirimasim-vscode) | 開発中の V0 では保存済みのシミュレーション、フォーマル検証、UNR U0 の結果を閲覧できます。P14 の統合デバッグは提案段階です。 |
 
 <a id="段階"></a>
 
@@ -108,7 +126,9 @@ DPI-C 関数の import は、両方の実行方式でスカラー、packed 引�
 
 DPI-C の関数 export により、C から現在の SV スコープにある関数を呼び、スカラーや packed 引数の結果を受け取れます。制約付きランダム化では、有効な制約ブロックの `solve before` を適用し、循環順序を診断します。 [検証記録](docs/notes/p5-uvm-bringup.ja.md#exports-and-ordering)
 
-C の `context` インポートタスクから、待機しない SV タスクを呼び出せます。機能カバレッジでは `wildcard bins`、`ignore_bins`、`illegal_bins` に対応し、除外後に空になったビンを達成率の分母から外します。 [検証記録](docs/notes/p5-uvm-bringup.ja.md#coverage-and-export-tasks)
+C の `context` インポートタスクから、エクスポートした SV タスクを呼び出せます。macOS arm64 と Linux x86-64・arm64 では、SV 側で遅延、イベント制御、`wait` による待機が可能です。SV タスクが戻ると C 側の処理が再開します。[DPI-C の対応範囲](docs/REFERENCE_MANUAL.ja.md#dpi-scalar-imports)
+
+機能カバレッジでは `wildcard bins`、`ignore_bins`、`illegal_bins` に対応し、除外後に空になったビンを達成率の分母から外します。 [検証記録](docs/notes/p5-uvm-bringup.ja.md#coverage-and-export-tasks)
 
 ## 現在の状態
 
@@ -118,32 +138,22 @@ C の `context` インポートタスクから、待機しない SV タスクを
 
 12 月 17 日の [SPI 測定](docs/BENCHMARKS.ja.md#p7-g6)は全 10 条件で P7 の時間基準を満たしました。[名前表の試験](tests/context/run_name_table.py)では固定 25 回路と Ibex の宣言 1,872 件すべてを両モードで取得できました。確認時点で `bug` ラベルの未解決 issue は 0 件です。[検証結果](docs/VALIDATION.ja.md#p7-checks)
 
-
 [他のシミュレータとの UVM 速度比較](docs/spec/PERFORMANCE.ja.md)は保留中です。同じ試験と UVM ライブラリを使い、実行設定、転送内容、照合結果、終了時刻、UVM 診断が同等であることを先に確認します。
 
-0.6.2 には、ここまでの P7 の成果を収録しました。UVM 高速化の 5 項目、条件を満たす生成コードの並列実行、行・分岐・トグルのカバレッジ、`kirimasim inspect`、フォークのパッチを載せた slang `ee345d42`、そして最初のバイナリのアーカイブです。[0.6.2 リリースノート](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.2)
+**0.6.2 リリース後の変更**（[変更履歴](CHANGELOG.ja.md)）
+
+- `--result` と `--coverage` を併用すると、[結果ファイル](docs/spec/CLI.ja.md#28-結果ファイル2026-11-29-に承認)の `files.coverage_sha256` に、書き込みに成功したファイルの SHA-256 が `files.coverage` と同じ順で入ります。後の実行による上書きを検出できます。カバレッジと `first_error` の列番号は 1 始まりのバイト位置です。
+- [VPI](docs/spec/VPI_SPEC.ja.md) は式の引数を値の取得時に呼び出し元で評価します。値を読まなければ式の副作用も発生しません。DPI-C では、呼び出し元が `disable` や `process::kill()` で終了したとき、中断したタスクの出力をコピーしないように修正しました。
 
 [0.6.2 の配布ファイル](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.2)は 2026-12-17（日本時間）に同じタグから再ビルドしました。差し替え前に取得した場合は、現在のアーカイブと SHA-256 ファイルを一緒に取得してください。[導入手順と対応環境](docs/USER_MANUAL.ja.md#ビルドとバージョンの確認)
 
-0.6.1 で埋め込みの計画が完了しました。`kirimasim lib-create` は、設計から DPI-C のライブラリを、SystemVerilog のホストが設計のトップの代わりにコンパイルするラッパーのモジュールとともに作ります。[0.6.1 リリースノート](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.1)
-
-0.6.0 で P6 が完了しました。`trireg` ネットと `alias`、パルスの制御を含むモジュールパス、負の制限を含むタイミングチェック、モジュールパスとタイミングチェックの VPI、`$sdf_annotate` が加わりました。[0.6.0 リリースノート](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.0)
-
-**2026-11-15 に、コミット `241e6aaf` で P1 の完了を判定しました。最初のリリースは 0.1.0 です（[変更履歴](CHANGELOG.ja.md)）。**
-測定と判定は [M8 の報告](docs/notes/p1-m8-report.ja.md)にあります。
-第 1 実行層は SIR を直接解釈します。
-文書化した class object の範囲も含む、広い RTL・単純なテストベンチの部分集合を実行できます。
-本番プロジェクト向けの段階には達していません。
+既定の VM は SIR を直接解釈します。`--tier=native` では対応する処理を生成 C++ で実行し、それ以外は VM で実行します。開発中のため、本番プロジェクトでの利用にはまだ適していません。
 
 フロントエンドは slang の [`6a300f10`](cmake/Dependencies.cmake) に固定しています。上流の `ee345d42` に[修正 49 件](docs/notes/slang-patches.ja.md)を載せた版です。1 件は上流に報告して返事を待っており、47 件は上流への報告を保留し、1 件は上流が断った後も残しています。
 構文を受理しても実行用の変換が未対応の場合があり、未対応の形は原則としてソース位置付きの診断で止まります。
 [依存更新の記録](docs/notes/slang-ee345d42-update.ja.md)に修正、互換性の確認と残る差分を記載しています。
 
-**P1完了時の変更（2026-11-13〜2026-11-15）：** 2026-11-15 に、`241e6aaf` で P1 の完了を判定しました。
-145 件の人による確認は P1 の完了条件から外しました。
-P1 を判定する版を決め、Linux と macOS で測り直しました。CI、nightly、local CI は LLVM 23（clang、clang-format、
-clang-tidy）に移りました。P3 の静的アイランドの詳細仕様を承認しました。`--error-limit` と `--single-unit` を足しました。
-利用者から見た変更は[変更履歴](CHANGELOG.ja.md)、以前の区切りは[状況の履歴](docs/STATUS_HISTORY.ja.md)にあります。
+過去のリリースと各フェーズの完了時の記録は[変更履歴](CHANGELOG.ja.md)と[状況の履歴](docs/STATUS_HISTORY.ja.md)にあります。
 
 ### 動くもの
 
@@ -172,7 +182,7 @@ clang-tidy）に移りました。P3 の静的アイランドの詳細仕様を�
 
 ### P1 の機能別進捗
 
-現在の到達点について、実行できる範囲と残作業をまとめています。
+P1 で扱った機能について、後続フェーズで追加した対応と残る制限をまとめています。
 **一部対応は、すべての形・組合せの実装完了を意味しません。** 検証した正確な境界はリンク先の対応表にあります。
 slang が構文を受理するだけでは、実行への対応に数えません。
 
@@ -195,7 +205,7 @@ P1 完了時の範囲は [P1_SCOPE](docs/spec/P1_SCOPE.ja.md) で定めていま
 
 #### P1 完了時の範囲とその後の課題
 
-P1 は、**一覧の範囲を実行し、Icarus Verilog 13.0 と 188 プローブで比較します**。
+P1 では、**Icarus Verilog 13.0 との比較に固定の 188 プローブを使いました**。
 その一覧を超えて Icarus との同等性は主張しません。テスト件数の割合で判定するものでもありません。
 
 P1完了時（`241e6aaf`）には、固定188プローブのうち186件を評価しました。対象外は `wire real` 拡張と、`dense_udp_coverage` のフロントエンドでの時間切れでした。[Linuxの測定](docs/measurements/2026-11-14-wsl2/icarus13-closed-exit-linux-241e6aaf.json)・[macOSの測定](docs/measurements/2026-11-14/icarus13-closed-exit-macos-241e6aaf.json)
@@ -211,7 +221,7 @@ task と関数の登録、静的な数値の reflection、変数の書き込み�
 [値の形式の自動選択](docs/notes/vpi-object-value-formats.ja.md)では、読み取り、callback、release のいずれでも、
 宣言された scalar、integer、real、packed vector を区別します。
 [automatic の整数引数全体](docs/notes/vpi-argument-declarations.ja.md)は、宣言の範囲と scalar/vector の情報を保ったまま、
-ビットの読み取りと即時の書き込みができます。保存した view は元の呼び出しに結び付いており、その呼び出しの終了後のアクセスは拒否します。
+ビットを読み取れます。即時の書き込みは、書き込み権限のある引数に限ります。保存した view は元の呼び出しに結び付いており、その呼び出しの終了後のアクセスは拒否します。
 [VPI の net 全体への書き込み](docs/notes/vpi-net-write-execution.ja.md)は、point net への即時の deposit と、
 登録済みの物理 net の force/release に対応します。HDL と所有を共有し、callback からの再入も扱います。
 net の一部や遅延付きの書き込み、受動接続への deposit、VPI 全体は残作業です。cocotb 2.1.0 が使う VPI は P5 で動きます。
@@ -244,7 +254,7 @@ class の依存の監視やプロパティの参照などの型付きの境界�
 保存した合格率・必須一覧・7 晩の fuzz 条件には成功の証拠があります。
 測定日・母集団・参照ビルドは[検証件数の記録](docs/VALIDATION_COUNTS.ja.md)に分けています。
 最終の [M8](docs/GLOSSARY.ja.md#m8) 判定では、対象版の両 OS 比較、必須テスト、直近 7 回の正式 nightly fuzz を
-照合します。人による確認 145 件は P7 以降に行います。通常の CI に通るだけで P1 完了とは判定しません。
+照合しました。人による確認 145 件は P7 以降に行います。
 
 #### 完了条件ごとの進捗
 
@@ -253,11 +263,11 @@ class の依存の監視やプロパティの参照などの型付きの境界�
 [counts.json](docs/counts.json) と[検証件数の記録](docs/VALIDATION_COUNTS.ja.md)にあります。
 [M8 の報告](docs/notes/p1-m8-report.ja.md)に証拠をまとめています。
 
-| 完了条件 | 最新の保存済み証跡 | 状態 |
+| 完了条件 | P1 完了時の記録 | 状態 |
 | --- | --- | --- |
 | sv-tests のシミュレーション成功数が、Linux・macOS 両方で固定版 Icarus 以上 | 344 件中、Linux は kirimasim 253 / Icarus 211、macOS は kirimasim 253 / Icarus 210（2026-11-14（UTC）の定時の夜間実行、`241e6aaf`）。条件用の参照は Icarus 14.0 devel `04cc493` | `241e6aaf` で達成 |
 | 固定した独自 RTL 母集団 1,466 件の 90% 以上が成功 | `241e6aaf` の macOS と Linux、その夜間実行で 1,456 件成功（99.3%）、未対応 10 件。固定母集団は変更なし | `241e6aaf` で達成 |
-| 規定の後続フェーズ除外を適用した P1 必須テストの全件成功 | [必須一覧](docs/spec/TEST_SUITE.ja.md#必須テストの一覧)は、`241e6aaf` の dev の 13,858 件の中で Linux と macOS の両方で全件成功し、その CI もすべてのジョブが成功。`cb/input_sample_1step` は今は成功し、`context_resume_thread` は P5 で書く | `241e6aaf` で達成 |
+| 規定の後続フェーズ除外を適用した P1 必須テストの全件成功 | [必須一覧](docs/spec/TEST_SUITE.ja.md#必須テストの一覧)は、`241e6aaf` の dev の 13,858 件の中で Linux と macOS の両方で全件成功し、その CI もすべてのジョブが成功。`cb/input_sample_1step` は成功。P5 に移した [`context_resume_thread`](tests/context/dpi_resume_thread.cpp) は P5.2 で追加済みです | `241e6aaf` で達成 |
 | 試行回数 100 倍の正式 nightly fuzz を 7 回連続で実施し、高速な値演算と参照実装に不一致がないこと | 2026-11-14（UTC）までの定時実行 19 夜で差なし（最後は `241e6aaf`）。直近 7 回を読んだ | `241e6aaf` で達成 |
 | Icarus Verilog 13.0 と比べる固定した 188 プローブの一覧（`real_net` と `dense_udp_coverage` はソースのハッシュで対象外） | `241e6aaf` での比較、[Linux](docs/measurements/2026-11-14-wsl2/icarus13-closed-exit-linux-241e6aaf.json) と [macOS](docs/measurements/2026-11-14/icarus13-closed-exit-macos-241e6aaf.json)：一覧の検査を含めて両方で exit 0。残る 186 件に必須範囲の差はなく、参照側の不一致は同じ 25 件 | 満たす（2026-11-15 に判定） |
 | 閉じた一覧の機構が行列テストを通り、[P1 対応表](docs/P1_SUPPORT.ja.md)に説明がある | 行列テストは CI で成功。[証拠の一覧](docs/notes/p1-m8-report.ja.md#名前を挙げた機構) | 満たす（2026-11-15 に判定） |
@@ -278,6 +288,11 @@ CTest・固定母集団・機能プローブは数える単位が異なるため
 
 記録した dev 全体は **23,991 件中 23,991 件成功**、スキップ 0 件、失敗 0 件です。内訳は単体 1,726、suite 21,643（生成器 419）、ツール 419、SIR 出力 30、Context 28、CLI・イベント回数 145 件です。P7 以降に行う人による照合 145 件のうち、完了は 0 件です（TEST_SUITE.md「人の抜き取り」）。
 <!-- counts:end -->
+
+上記の dev テスト件数は [2026-12-17 のローカル検証](docs/VALIDATION.ja.md#p7-checks)（`8ebbc67a0c9c`）の記録です。外部テストは別に集計しています。
+
+- [sv-tests](docs/VALIDATION_COUNTS.ja.md)（2026-12-16）は Linux・macOS ともに 344 件中 261 件に合格しました。
+- [UVM 2020.3.2 の夜間実行](https://github.com/kurochan001/kirimasim-uvm-tests/blob/5a58097a7837917db97dfefd4899d87418aa3cdd/README.ja.md)（2026-12-17、kirimasim `00e538d1`、試験群 `6be5a23`、DPI 無効）では **2,826 件中 2,277 件（80.6%）** が期待値と一致しました。内訳は実行結果の一致 2,178 件、期待どおりの拒否 99 件です。不一致 379 件の内訳はライブラリ実装 314 件、規格解釈 65 件です。未対応 170 件には DPI 必須の 61 件を含みます。[最新の夜間結果](https://github.com/kurochan001/kirimasim-uvm-tests/blob/results/README.ja.md)で分類と実行条件を確認できます。
 
 releaseは既定のイベント上限の検査が1件多くなります。local CIは、pushの前に毎回
 dev・release・ASan・UBSan、静的規則、format、clang-tidy（LLVM 23）を検査します。
@@ -321,12 +336,17 @@ GitHub Actions のワークフローは、`setup/` の setup action でアーカ
 
 ```sh
 build/dev/src/driver/kirimasim [options] <file>... [+plusarg]...
+build/dev/src/driver/kirimasim --load-sir=<file> [simulation options] [+plusarg]...
 build/dev/src/driver/kirimasim parse [options] <file>...
 build/dev/src/driver/kirimasim inspect [input options] <file>... [--instance=<path>] [--depth=<n>|all] [--format=text|json]
+build/dev/src/driver/kirimasim lib-create [options] --top=<name> --out-dir=<dir> <file>...
+build/dev/src/driver/kirimasim --help
 build/dev/src/driver/kirimasim --version
 ```
 
 `inspect` はシミュレーションを開始せず、既定では最上位のインスタンスを表示します。全階層のポートとパラメータを JSON で読むには `--depth=all --format=json` を付けます。[照会の例](docs/notes/p8-m1-proposal.ja.md#実装)
+
+[`lib-create`](docs/spec/CLI.ja.md) は 1 つのトップモジュールから DPI-C ライブラリと SV ラッパーを生成します。`--tier=vm` と `--tier=native` を選べます。ソースからビルドした kirimasim が必要です。
 
 リポジトリのルートから、付属の counter テストベンチを実行します。
 

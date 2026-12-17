@@ -19,7 +19,14 @@ and reviews under the [AI policy](docs/spec/AI_POLICY.md).
 
 [Latest release 0.6.2](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.2) · [P7 in progress](#current-status) · [Related repositories and kirima-meta](#related-repositories)
 
-[![P0–P6 are complete. Release 0.6.1 includes lib-create. P7 is in progress; release 0.6.2 carries its work so far. The five UVM optimization tasks are complete. Timing against another simulator is pending. Parallel workers are available for eligible native code. Final RTL tuning follows P15 M4. P8 M1 design inspection is implemented. Release 0.6.2 has Linux and macOS archives, which the setup action installs.](docs/diagrams/development-progress.svg)](#simulation-speed)
+**Release 0.6.2 (2026-12-16)** adds design inspection with `kirimasim inspect`, line, branch and toggle coverage (`--code-coverage`), and parallel execution for eligible native code (`--sim-threads`). [Binary archives and installation instructions](docs/USER_MANUAL.md#build-and-version) are available for Linux x86-64 and macOS arm64.
+
+**On `main` since 0.6.2**, `--result` records SHA-256 hashes for coverage files. Fixes also cover VPI argument evaluation and DPI-C task cancellation. [Changelog](CHANGELOG.md) · [Test results](#test-results) · [Simulation speed](#simulation-speed)
+
+[![P0–P6 are complete. P7 is in progress. UVM tasks W1–W5 are complete and all ten SPI timings met their targets. Cross-simulator timing is pending. Release 0.6.2 includes P8 M1 design inspection and P12 M1–M3 line, branch and toggle coverage. Subsequent main builds record coverage hashes.](docs/diagrams/development-progress.svg)](#current-status)
+
+<details>
+<summary>P2–P6 milestones through 0.6.1</summary>
 
 **P2 is complete on `main` (2026-11-22, commit `c8eb34ee`).**
 You can save a verified design in SIR format 1 and simulate it again without reading the SystemVerilog source.
@@ -36,6 +43,8 @@ All 23 local CI checks passed at P2 exit.
 **P6 is complete in 0.6.0 (judged on 2026-12-06, after M8, the last milestone of its timing plan).** kirimasim runs `trireg` nets and `alias`, module paths of every form with pulse control, the twelve timing checks with negative limits, VPI for module paths and timing checks, and `$sdf_annotate`. A netlist of 358 IHP sg13g2 cells, with an SDF file from OpenSTA and its timing checks, matches its RTL for 20,000 cycles on both tiers, with the same checksum as Icarus 13.0. The parallel execution part of P6 moved to P7; its embedding plan moved with it and returned to P6 on 2026-12-07. [Acceptance record](docs/notes/p6-acceptance-execution.md) · [P6 timing plan](docs/notes/p6-timing-plan.md)
 
 **P6's embedding plan is complete in 0.6.1 (its five milestones met their exits by 2026-12-07).** `kirimasim lib-create` makes a DPI-C library of a design: a header, a shared and a static library, and a wrapper module that a SystemVerilog host compiles in place of the design's top. kirimasim and Verilator 5.054 run the library as hosts, and each instance writes its waveforms to a file of its own. On Ibex CoreMark, the library inside Verilator takes within 0.4 s of kirimasim's direct run of the same tier. [Embedding plan](docs/notes/p6-embedding-plan.md) · [M4 record with Ibex](docs/notes/p6-embedding-m4-execution.md)
+
+</details>
 
 The front end uses the [slang](https://github.com/MikePopoloski/slang) parser and elaborator.
 The [patch ledger](docs/notes/slang-patches.md) lists the 49 fixes in the pinned fork and the status of each upstream report.
@@ -60,21 +69,30 @@ To reproduce the recorded revisions locally, run `python3 scripts/meta.py sync -
 [Baseline `2026.12.1`](https://github.com/kurochan001/kirima-meta/blob/b0da79695d9199122cf5a9d8840fe8ccd28cb1c6/manifest.lock.json) awaits integration testing.
 [Revisions run together](docs/COMPATIBILITY.md) lists the combinations we have tested.
 
-![kirima-meta tracks kirimasim and ten related repositories, including the kurochan001 fork of slang. Upstream slang is outside this group. kirimasim uses slang and runs conformance tests and RTL examples. kirimasim-regress and kirimasim-bench run kirimasim. kirimasim-ams connects it to kirimaspice. Integration with kirimasim-fmi is planned. kirimasim-unr reads the result and coverage files that kirimasim writes and sorts the points it missed.](docs/diagrams/related-repositories.svg)
+![The teal outline contains the 11 repositories tracked by kirima-meta. kirimasim uses a slang fork, runs tests and RTL examples, and loads kirimasim-ams through VPI to connect to kirimaspice. FMI integration is planned. Regression and benchmark tools run kirimasim, and UNR reads its results. Upstream slang, three formal verification projects and the VS Code extension are outside the outline.](docs/diagrams/related-repositories.svg)
 
 | Repository | What it is | How it relates to kirimasim |
 | --- | --- | --- |
 | [kirima-meta](https://github.com/kurochan001/kirima-meta) | Synchronizes the [listed repositories](https://github.com/kurochan001/kirima-meta/blob/main/manifest.toml) and builds them in dependency order | Supports read-only reviews of code and documentation across kirimasim and related projects |
-| [kurochan001/slang](https://github.com/kurochan001/slang) | A fork of [slang](https://github.com/MikePopoloski/slang), the SystemVerilog compiler | kirimasim builds its front end from a pinned tag of the fork. The fork carries bug fixes of slang while they wait for upstream ([ledger](docs/notes/slang-patches.md)) |
+| [kurochan001/slang](https://github.com/kurochan001/slang) | A fork of [slang](https://github.com/MikePopoloski/slang), the SystemVerilog compiler | kirimasim builds its front end from a pinned tag of the fork. The project tracks each fix and its upstream status ([ledger](docs/notes/slang-patches.md)) |
 | [kirimasim-tests](https://github.com/kurochan001/kirimasim-tests) | Conformance tests of IEEE 1800-2023 for simulators | The tests of the basic language. The nightly job runs a pinned commit of it |
 | [kirimasim-uvm-tests](https://github.com/kurochan001/kirimasim-uvm-tests) | Conformance tests of IEEE 1800.2-2020 (UVM) for simulators | Its short set supplied the P5 exit results with UVM 2020.3.1. The suite now pins [2020.3.2](docs/COMPATIBILITY.md). |
 | [lsi-verification-handbook](https://github.com/kurochan001/lsi-verification-handbook) | A handbook of LSI verification, from specification to sign-off, with runnable RTL examples | Its examples check kirimasim on more practical verification |
 | [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) | Runs regression tests from a verification plan and creates Excel reports | Reads the [JSON result file](docs/spec/CLI.md#28-the-result-file-approved-2026-11-29) that kirimasim writes with `--result=<file>` (P10 M1) |
-| [kirimasim-unr](https://github.com/kurochan001/kirimasim-unr) | Sorts the coverage points that a simulation missed into points a stimulus can reach, points proven unreachable and points not decided yet. At its U0 it reads the results and finds the missed points | Reads the [JSON result file](docs/spec/CLI.md#28-the-result-file-approved-2026-11-29) and the coverage file that kirimasim writes with `--result=<file>` and `--coverage=<file>` |
+| [kirimasim-unr](https://github.com/kurochan001/kirimasim-unr) | Finds and replays witnesses for missed named `cover property` points and checks proofs of unreachability. Analysis of lines, branches and register toggles uses a manual mapping | Reads `--result` and `--coverage` output and replays witnesses on the original design. Undetermined points stay distinct. Exclusions require review |
 | [kirimasim-ams](https://github.com/kurochan001/kirimasim-ams) | A VPI bridge for mixed-signal simulation between a digital simulator and a kirimaspice transient session. A SystemVerilog signal drives each D/A input, and a variable receives each A/D result | kirimasim loads it with `--vpi`, and it is built with kirimasim's VPI headers. The same plugin runs in Icarus Verilog 13.0 |
 | [kirimaspice](https://github.com/kurochan001/kirimaspice) | The sister project: an open-source SPICE circuit simulator | kirimasim-ams calls its C API |
 | [kirimasim-fmi](https://github.com/kurochan001/kirimasim-fmi) | An FMI 3 co-simulation master in Python: it steps FMI 3 Co-Simulation FMUs together, with early return and rollback for events. At its M0 it drives only a mock backend | Not directly: it is to run the FMUs that kirimasim-ams is planned to make (kirimasim-ams M14–M16), with FMUs made by other tools |
 | [kirimasim-bench](https://github.com/kurochan001/kirimasim-bench) | Measures simulator speed and memory use on the same designs | In Ubuntu CI, kirimasim, Icarus Verilog and Verilator produced matching Ibex output. See [performance measurements](docs/BENCHMARKS.md) for existing speed comparisons |
+
+**Formal verification and result viewing** also use four repositories outside the `kirima-meta` manifest.
+
+| Repository | Role |
+| --- | --- |
+| [kirimasim-formal](https://github.com/kurochan001/kirimasim-formal) | An InFormal fork that checks `assert` and `cover` on synchronous RTL up to a specified depth. |
+| [kirimasim-formal-native](https://github.com/kurochan001/kirimasim-formal-native) | An independent bounded model checker using slang and Z3. |
+| [kirimasim-formal-tests](https://github.com/kurochan001/kirimasim-formal-tests) | Checks both tools against shared expectations and replays counterexamples in kirimasim. |
+| [kirimasim-vscode](https://github.com/kurochan001/kirimasim-vscode) | The V0 extension under development displays saved simulation, formal and UNR U0 results. The integrated debugger in P14 is still a proposal. |
 
 ## Phases
 
@@ -112,7 +130,9 @@ DPI-C tasks that return without suspending can pass packed data and open arrays 
 
 C can call an exported SystemVerilog function in the selected scope and receive scalar and packed outputs. Randomization applies `solve before` from active constraint blocks and diagnoses circular ordering. [Verification record](docs/notes/p5-uvm-bringup.md#exports-and-ordering)
 
-A C context import task can call an SV task that returns without waiting. Functional coverage supports `wildcard bins`, `ignore_bins` and `illegal_bins` and excludes empty bins from the coverage denominator. [Verification record](docs/notes/p5-uvm-bringup.md#coverage-and-export-tasks)
+A C `context` import task can call an exported SV task. On macOS arm64 and Linux x86-64 and arm64, the SV task can suspend on a delay, event control or `wait`. The C caller resumes when the SV task returns. [DPI-C support](docs/REFERENCE_MANUAL.md#dpi-scalar-imports)
+
+Functional coverage supports `wildcard bins`, `ignore_bins` and `illegal_bins` and excludes empty bins from the coverage denominator. [Verification record](docs/notes/p5-uvm-bringup.md#coverage-and-export-tasks)
 
 ## Current status
 
@@ -122,23 +142,16 @@ A C context import task can call an SV task that returns without waiting. Functi
 
 On December 17, [the SPI measurements](docs/BENCHMARKS.md#p7-g6) met the P7 time limit in all ten conditions. The [name-table test](tests/context/run_name_table.py) found all 1,872 declarations across the fixed 25 workloads and Ibex in both modes. At that check there were no open issues labelled `bug`. [Validation results](docs/VALIDATION.md#p7-checks)
 
-
 [UVM timing against another simulator](docs/spec/PERFORMANCE.md) remains pending. We first need equivalent runs of the same workload and UVM library, including the simulation settings, transfers, scoreboard results, finish time and UVM diagnostics.
 
-Release 0.6.2 carries the P7 work so far: the five UVM optimization tasks, parallel workers for eligible native code, line, branch and toggle coverage, `kirimasim inspect`, slang `ee345d42` with the fork's patches, and the first binary archives. [0.6.2 release notes](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.2)
+**Changes since 0.6.2** ([changelog](CHANGELOG.md))
+
+- With `--result` and `--coverage`, the [result file](docs/spec/CLI.md#28-the-result-file-approved-2026-11-29) lists the SHA-256 of each successful coverage output in `files.coverage_sha256`, in the same order as `files.coverage`. Readers can detect files overwritten by later runs. Columns in coverage and `first_error` are one-based byte positions.
+- [VPI](docs/spec/VPI_SPEC.md) evaluates expression arguments in the caller on each value request. Unused arguments have no side effects. DPI-C no longer copies cancelled task outputs when `disable` or `process::kill()` terminates the caller.
 
 The [0.6.2 archives](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.2) were rebuilt on 2026-12-17 JST from the same tag. If you downloaded an earlier copy, get the current archive and SHA-256 file together. [Installation and platform requirements](docs/USER_MANUAL.md#build-and-version)
 
-Release 0.6.1 completes the embedding plan: `kirimasim lib-create` makes a DPI-C library of a design, with a wrapper module that a SystemVerilog host compiles in place of the design's top. [0.6.1 release notes](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.1)
-
-Release 0.6.0 completes P6: `trireg` nets and `alias`, module paths with pulse control, timing checks with negative limits, VPI for module paths and timing checks, and `$sdf_annotate`. [0.6.0 release notes](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.0)
-
-**On 2026-11-15 P1 was judged complete at commit `241e6aaf`, and 0.1.0 is the
-first release ([changelog](CHANGELOG.md)).** The measurements and the judgment are in the
-[M8 report](docs/notes/p1-m8-report.md). The first
-execution tier directly interprets SIR. It runs a broad RTL and simple-testbench
-subset, including the documented class-object subset. It is not ready for
-production projects.
+The default VM interprets SIR directly. With `--tier=native`, eligible processes run as generated C++ and the rest run on the VM. The simulator is still in development and is not ready for production projects.
 
 The slang pin is [`6a300f10`](cmake/Dependencies.cmake), based on upstream `ee345d42`
 with [forty-nine fixes](docs/notes/slang-patches.md): one is reported upstream and waits for an answer, the upstream reports of forty-seven are held, and one is kept after upstream declined it. Accepted syntax can still lack executable
@@ -146,14 +159,7 @@ lowering; unsupported forms generally stop with a source-position diagnostic.
 The [dependency update record](docs/notes/slang-ee345d42-update.md) covers the
 selected fixes, compatibility checks and remaining gaps.
 
-**P1 completion and tooling changes (2026-11-13 to 2026-11-15):** P1 was judged complete at
-`241e6aaf` on 2026-11-15; the review by people of 145 test
-checks moved out of P1. The revision at which P1 is judged was
-fixed and measured again on Linux and macOS; CI, the nightly run and local CI moved
-to LLVM 23 (clang, clang-format and clang-tidy); the detailed specification of
-static islands for P3 was approved; and `--error-limit` and `--single-unit` were
-added. The [changelog](CHANGELOG.md) has the user-visible changes, and
-[status history](docs/STATUS_HISTORY.md) keeps earlier checkpoints.
+See the [changelog](CHANGELOG.md) and [status history](docs/STATUS_HISTORY.md) for earlier releases and milestones.
 
 ### What works
 
@@ -190,8 +196,7 @@ provides runnable examples.
 
 ### P1 implementation progress
 
-This table summarizes executable support and remaining work at the current
-checkpoint. **Partial support does not mean that every form or interaction is
+This table covers P1 features, additions in later phases and remaining limits. **Partial support does not mean that every form or interaction is
 implemented.** The linked inventories define each tested boundary; syntax
 accepted by slang alone does not count as execution support.
 
@@ -218,7 +223,7 @@ accepted by slang alone does not count as execution support.
 
 #### P1 exit scope and later work
 
-P1 **runs the listed scope and compares it with Icarus Verilog 13.0 on 188 probes**.
+P1 **used a fixed set of 188 probes for comparison with Icarus Verilog 13.0**.
 It makes no claim of parity with Icarus beyond that list, and it is not a test-count
 percentage.
 
@@ -242,8 +247,8 @@ variable writes/force/release and supported callbacks in tier 1.
 [Automatic value formats](docs/notes/vpi-object-value-formats.md) now distinguish
 declared scalars, integers, reals and packed vectors in reads, callbacks and release.
 [Whole automatic integral arguments](docs/notes/vpi-argument-declarations.md) retain
-declared bounds and scalar/vector metadata for bit reads and immediate writes;
-saved views retain their original activation and reject access after it ends.
+declared bounds and scalar/vector metadata for bit reads. Immediate writes require a writable binding.
+Saved views retain their original activation and reject access after it ends.
 [Whole-net VPI writes](docs/notes/vpi-net-write-execution.md) now support immediate
 point-net deposits and force/release on registered physical nets, with shared HDL
 ownership and callback reentry. Selected/delayed net writes, passive deposits
@@ -277,10 +282,9 @@ the [classification and evidence](docs/notes/p1-wire-real-exception.md).
 Recorded pass-rate, mandatory-test and seven-night fuzz
 gates have evidence of success. Their dates, populations and reference builds
 are in [Recorded validation counts](docs/VALIDATION_COUNTS.md).
-Final [M8](docs/GLOSSARY.md#m8) assessment must reconcile the target revision's comparisons on both
-operating systems, mandatory tests and the latest seven formal nightly fuzz runs.
-The 145 human checks are scheduled for P7 or later. Passing ordinary CI alone
-does not complete P1.
+The final [M8](docs/GLOSSARY.md#m8) assessment reconciled the target revision's comparisons on both
+operating systems, mandatory tests and the preceding seven formal nightly fuzz runs.
+The 145 human checks are scheduled for P7 or later.
 
 #### Progress against the exit criteria
 
@@ -289,11 +293,11 @@ maintainer chose, and on 2026-11-15 the maintainer judged the conditions met. Hi
 [counts.json](docs/counts.json) and [Recorded validation counts](docs/VALIDATION_COUNTS.md).
 The [M8 report](docs/notes/p1-m8-report.md) gathers the evidence.
 
-| Criterion | Latest recorded evidence | Status |
+| Criterion | Evidence at P1 exit | Status |
 | --- | --- | --- |
 | At least as many passes as the pinned Icarus build on sv-tests simulation tests, on both Linux and macOS | Of 344 tests: Linux kirimasim 253 / Icarus 211; macOS kirimasim 253 / Icarus 210 (the scheduled nightly of 2026-11-14 UTC at `241e6aaf`). Criterion reference: Icarus 14.0 devel `04cc493` | Met at `241e6aaf` |
 | At least 90% of the fixed 1,466-entry own RTL population | 1,456 pass (99.3%); 10 unsupported, at `241e6aaf` on macOS and Linux and in its nightly. The frozen population is unchanged | Met at `241e6aaf` |
-| All P1-mandatory tests pass, with the specified later-phase exclusion | The [required list](docs/spec/TEST_SUITE.md#list-of-required-tests) all passes among the 13,858 dev tests at `241e6aaf` on Linux and macOS, and its CI passed every job; `cb/input_sample_1step` now passes, and `context_resume_thread` is to be written in P5 | Met at `241e6aaf` |
+| All P1-mandatory tests pass, with the specified later-phase exclusion | The [required list](docs/spec/TEST_SUITE.md#list-of-required-tests) all passes among the 13,858 dev tests at `241e6aaf` on Linux and macOS, and its CI passed every job. `cb/input_sample_1step` passed. P5.2 added the deferred [`context_resume_thread`](tests/context/dpi_resume_thread.cpp) test. | Met at `241e6aaf` |
 | No fast-value/reference disagreement in seven consecutive formal nightly fuzz runs at 100 times the rounds | 19 scheduled nights through 2026-11-14 (UTC) without a difference, the last at `241e6aaf`; the latest seven read | Met at `241e6aaf` |
 | The fixed list of 188 probes against Icarus Verilog 13.0, with `real_net` and `dense_udp_coverage` out of scope by source hash | Comparisons at `241e6aaf` on [Linux](docs/measurements/2026-11-14-wsl2/icarus13-closed-exit-linux-241e6aaf.json) and [macOS](docs/measurements/2026-11-14/icarus13-closed-exit-macos-241e6aaf.json), with the check of the list: exit 0 on both. The other 186 show no required-scope gap, with the same 25 reference mismatches | Met (judged 2026-11-15) |
 | The mechanisms of the closed list pass their matrices and are described in [P1 Support](docs/P1_SUPPORT.md) | The matrices pass in CI; [the evidence is listed](docs/notes/p1-m8-report.md#named-mechanisms) | Met (judged 2026-11-15) |
@@ -317,6 +321,11 @@ comparing their totals.
 
 The recorded dev run has **23,991 / 23,991 tests passing**, 0 skipped and 0 failed. It contains 1,726 unit tests, 21,643 suite cases (419 generators), 419 tool tests, 30 SIR-dump tests, 28 Context tests and 145 CLI/event-count tests. People have completed 0 of the 145 human checks scheduled for P7 or later (TEST_SUITE.md, "Sampling by people").
 <!-- counts:end -->
+
+The dev count above comes from the [2026-12-17 local checks](docs/VALIDATION.md#p7-checks) at `8ebbc67a0c9c`. External suites have separate totals.
+
+- [sv-tests](docs/VALIDATION_COUNTS.md) on 2026-12-16 passed 261 of 344 tests on each of Linux and macOS.
+- The [UVM 2020.3.2 nightly run](https://github.com/kurochan001/kirimasim-uvm-tests/blob/5a58097a7837917db97dfefd4899d87418aa3cdd/README.md) on 2026-12-17 (kirimasim `00e538d1`, suite `6be5a23`, DPI disabled) matched **2,277 of 2,826 expectations (80.6%)**, including 2,178 matching runs and 99 expected rejections. The suite attributed 314 mismatches to the library implementation and 65 to differences in interpretation. The 170 unsupported cases include 61 requiring DPI. See the [latest nightly results](https://github.com/kurochan001/kirimasim-uvm-tests/blob/results/README.md) for classifications and run settings.
 
 Release has one additional default event-limit test. Full local CI checks
 dev/release/ASan/UBSan plus static rules, formatting and clang-tidy (LLVM 23)
@@ -364,12 +373,17 @@ install an archive with the setup action in `setup/`
 
 ```sh
 build/dev/src/driver/kirimasim [options] <file>... [+plusarg]...
+build/dev/src/driver/kirimasim --load-sir=<file> [simulation options] [+plusarg]...
 build/dev/src/driver/kirimasim parse [options] <file>...
 build/dev/src/driver/kirimasim inspect [input options] <file>... [--instance=<path>] [--depth=<n>|all] [--format=text|json]
+build/dev/src/driver/kirimasim lib-create [options] --top=<name> --out-dir=<dir> <file>...
+build/dev/src/driver/kirimasim --help
 build/dev/src/driver/kirimasim --version
 ```
 
 `inspect` displays the top instances without starting simulation. Use `--depth=all --format=json` for ports and parameters throughout the hierarchy. [Example](docs/notes/p8-m1-proposal.md#implementation)
+
+[`lib-create`](docs/spec/CLI.md) builds a DPI-C library and an SV wrapper for one top module. It supports `--tier=vm` and `--tier=native` and requires a source build of kirimasim.
 
 Run the supplied counter testbench from the repository root:
 

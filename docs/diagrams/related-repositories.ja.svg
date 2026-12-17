@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 660" role="img" aria-labelledby="title description" xml:lang="ja">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 802" role="img" aria-labelledby="title description" xml:lang="ja">
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim と関連リポジトリ</title>
-  <desc id="description">kirima-meta は kirimasim と関連する 10 リポジトリの版を管理します。slang は kurochan001 のフォークが管理対象で、上流は対象外です。kirimasim は slang で設計を解析し、適合テストや RTL の例を実行します。kirimasim-regress と kirimasim-bench は kirimasim を実行し、kirimasim-ams は kirimasim と kirimaspice をつなぎます。kirimasim-fmi との連携は計画中です。kirimasim-unr は、kirimasim が書く結果ファイルとカバレッジを読み、未達の点を分類します。</desc>
+  <desc id="description">青緑の枠は kirima-meta が管理する 11 リポジトリです。kirimasim は slang のフォークで設計を解析し、テストと RTL 例を実行します。回帰実行と性能測定は kirimasim を呼び出し、UNR はその結果を読みます。kirimasim は VPI で kirimasim-ams を読み込み、kirimaspice と連携します。FMI 連携は計画中です。枠外に上流の slang、フォーマル検証の 3 リポジトリと VS Code 拡張を示します。</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 Z" fill="#476274"/>
@@ -30,7 +30,7 @@
     .tool { fill: #fdf3e6; stroke: #c58a2e; }
     .sister { fill: #f6edf7; stroke: #9a5ba5; }
   </style>
-  <rect x="1" y="1" width="1038" height="658" rx="18" fill="#fff" stroke="#e0e8ec"/>
+  <rect x="1" y="1" width="1038" height="800" rx="18" fill="#fff" stroke="#e0e8ec"/>
   <text x="35" y="48" class="heading">kirimasim と関連リポジトリ</text>
   <text x="35" y="78" class="note">青緑の枠は kirima-meta の管理範囲です。矢印は利用する側から利用される側を指します。</text>
 
@@ -44,7 +44,7 @@
   <path class="link" d="M 655 300 H 737"/>
   <path class="link" d="M 655 300 H 703 V 212 H 737"/>
   <path class="link" d="M 655 300 H 703 V 388 H 737"/>
-  <path class="link" d="M 520 536 V 350"/>
+  <path class="link" d="M 520 350 V 536"/>
   <path class="link" d="M 655 579 H 737"/>
   <text x="327" y="145" class="edge middle" font-size="13">フォーク元</text>
   <text x="530" y="229" class="edge">フロントエンド</text>
@@ -58,8 +58,8 @@
   <text x="160" y="174" class="detail">上流: MikePopoloski/slang</text>
   <rect x="385" y="112" width="270" height="86" class="front"/>
   <text x="520" y="140" class="label">kurochan001/slang</text>
-  <text x="520" y="164" class="detail">固定したタグで使うフォーク。</text>
-  <text x="520" y="184" class="detail">上流での取り込みを待つバグ修正</text>
+  <text x="520" y="164" class="detail">修正を含むフォーク</text>
+  <text x="520" y="184" class="detail">タグで版を固定</text>
 
   <rect x="385" y="250" width="270" height="100" class="main"/>
   <text x="520" y="290" class="main-label">kirimasim</text>
@@ -83,7 +83,7 @@
 
   <rect x="385" y="536" width="270" height="86" class="tool"/>
   <text x="520" y="566" class="label">kirimasim-ams</text>
-  <text x="520" y="590" class="detail">デジタル・アナログ混在の VPI ブリッジ</text>
+  <text x="520" y="590" class="detail">混合信号用の VPI ブリッジ</text>
   <text x="520" y="610" class="detail">Icarus Verilog でも動く</text>
   <rect x="737" y="543" width="273" height="72" class="sister"/>
   <text x="873.5" y="572" class="label">kirimaspice</text>
@@ -102,8 +102,22 @@
   <text x="873.5" y="493" class="detail">ほかのシミュレータと比べる</text>
   <rect x="35" y="380" width="270" height="86" class="tool"/>
   <text x="170" y="410" class="label">kirimasim-unr</text>
-  <text x="170" y="434" class="detail">未達のカバレッジ点を</text>
-  <text x="170" y="454" class="detail">到達可能・不能・未決着に分類</text>
+  <text x="170" y="434" class="detail">未達点の探索と到達例の再生</text>
+  <text x="170" y="454" class="detail">到達不能の証明を検査</text>
   <path class="link" d="M 305 423 H 450 V 350"/>
   <text x="378" y="413" class="edge middle">結果を読む</text>
+
+  <text x="35" y="677" class="label" style="text-anchor: start">フォーマル検証と結果の閲覧（kirima-meta の管理外）</text>
+  <rect x="24" y="695" width="242" height="83" class="front"/>
+  <text x="145" y="729" class="label" style="font-size: 16px">kirimasim-formal</text>
+  <text x="145" y="756" class="detail">InFormal のフォーク</text>
+  <rect x="274" y="695" width="242" height="83" class="front"/>
+  <text x="395" y="729" class="label" style="font-size: 16px">kirimasim-formal-native</text>
+  <text x="395" y="756" class="detail">Z3 による有界モデル検査</text>
+  <rect x="524" y="695" width="242" height="83" class="front"/>
+  <text x="645" y="729" class="label" style="font-size: 16px">kirimasim-formal-tests</text>
+  <text x="645" y="756" class="detail">2 方式の照合と反例の再生</text>
+  <rect x="774" y="695" width="242" height="83" class="front"/>
+  <text x="895" y="729" class="label" style="font-size: 16px">kirimasim-vscode</text>
+  <text x="895" y="756" class="detail">保存済みの結果を閲覧（V0）</text>
 </svg>

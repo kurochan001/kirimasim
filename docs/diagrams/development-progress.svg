@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · Development progress</title>
-  <desc id="desc">P0–P6 are complete. Release 0.6.1 includes lib-create. P7 is in progress; release 0.6.2 carries its work so far. The five UVM optimization tasks are complete. Timing against another simulator is pending. Parallel workers are available for eligible native code. Final RTL tuning follows P15 M4. P8 M1 design inspection is implemented. Release 0.6.2 has Linux and macOS archives, which the setup action installs.</desc>
+  <desc id="desc">P0–P6 are complete. P7 is in progress. UVM tasks W1–W5 are complete and all ten SPI timings met their targets. Cross-simulator timing is pending. Release 0.6.2 includes P8 M1 design inspection and P12 M1–M3 line, branch and toggle coverage. Subsequent main builds record coverage hashes.</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -28,31 +28,34 @@
   <circle cx="470" cy="93" r="5.5" fill="#007461"/>
   <text x="484" y="99" class="phase">P8</text>
   <text x="644" y="99" class="status active" text-anchor="end">M1 implemented</text>
-  <text x="25" y="150" class="name">P6 embedding plan (lib-create): complete in 0.6.1</text>
-  <text x="655" y="150" class="section" text-anchor="end">5 of 5</text>
-  <rect x="25" y="161" width="630" height="7" rx="3.5" fill="#385866"/>
-  <text x="25" y="190" class="status">All five milestones met their exits. It returned from P7 to P6 on 2026-12-07.</text>
-  <text x="25" y="240" class="section">P7 progress</text>
-  <path d="M24 253h632" stroke="#bdccce"/>
-  <text x="26" y="279" class="name">UVM and testbench speed</text>
-  <text x="654" y="279" class="status active" text-anchor="end">W1–W5 complete · 10 SPI timings passed</text>
-  <path d="M24 289h632" stroke="#dce4e4"/>
-  <text x="26" y="313" class="name">Parallel execution</text>
-  <text x="654" y="313" class="status" text-anchor="end">M0–M4 implemented · M5 pending</text>
-  <path d="M24 323h632" stroke="#dce4e4"/>
-  <text x="26" y="347" class="name">Final tuning of RTL speed</text>
-  <text x="654" y="347" class="status" text-anchor="end">Planned after P15 M4</text>
-  <path d="M24 357h632" stroke="#dce4e4"/>
-  <text x="25" y="407" class="section">Distribution</text>
+  <text x="25" y="150" class="section">Included in 0.6.2</text>
+  <path d="M24 162h632" stroke="#bdccce"/>
+  <text x="26" y="187" class="name">P8 M1 · Design inspection</text>
+  <text x="654" y="187" class="status" text-anchor="end">kirimasim inspect (text or JSON)</text>
+  <path d="M24 196h632" stroke="#dce4e4"/>
+  <text x="26" y="220" class="name">P12 M1–M3 · Code coverage</text>
+  <text x="654" y="220" class="status" text-anchor="end">Line, branch and toggle</text>
+  <text x="25" y="263" class="section">P7 progress</text>
+  <path d="M24 275h632" stroke="#bdccce"/>
+  <text x="26" y="301" class="name">UVM and testbench speed</text>
+  <text x="654" y="301" class="status active" text-anchor="end">W1–W5 complete · 10 SPI timings passed</text>
+  <path d="M24 311h632" stroke="#dce4e4"/>
+  <text x="26" y="335" class="name">Parallel execution</text>
+  <text x="654" y="335" class="status" text-anchor="end">M0–M4 implemented · M5 pending</text>
+  <path d="M24 345h632" stroke="#dce4e4"/>
+  <text x="26" y="369" class="name">Final tuning of RTL speed</text>
+  <text x="654" y="369" class="status" text-anchor="end">Planned after P15 M4</text>
+  <path d="M24 379h632" stroke="#dce4e4"/>
+  <text x="25" y="407" class="section">Release and development builds</text>
   <path d="M24 420h632" stroke="#bdccce"/>
-  <text x="26" y="446" class="name">Release archives</text>
-  <text x="654" y="446" class="status" text-anchor="end">Linux and macOS, from 0.6.2</text>
+  <text x="26" y="446" class="name">0.6.2 archives</text>
+  <text x="654" y="446" class="status" text-anchor="end">Linux x86-64 and macOS arm64</text>
   <path d="M24 456h632" stroke="#dce4e4"/>
-  <text x="26" y="480" class="name">Compatibility table</text>
-  <text x="654" y="480" class="status" text-anchor="end">Checked in CI since 2026-12-07</text>
+  <text x="26" y="480" class="name">Installation in GitHub Actions</text>
+  <text x="654" y="480" class="status" text-anchor="end">Setup action available from 0.6.2</text>
   <path d="M24 490h632" stroke="#dce4e4"/>
-  <text x="26" y="514" class="name">Setup action, image, sv-tests</text>
-  <text x="654" y="514" class="status" text-anchor="end">Setup in 0.6.2, others not started</text>
+  <text x="26" y="514" class="name">On main after 0.6.2</text>
+  <text x="654" y="514" class="status" text-anchor="end">--result records coverage file hashes (SHA-256)</text>
   <path d="M24 524h632" stroke="#dce4e4"/>
   <rect x="24" y="540" width="632" height="60" rx="6" fill="#e5f4ef"/>
   <text x="37" y="565" class="name active">UVM timing against another simulator is pending</text>

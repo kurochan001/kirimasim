@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 660" role="img" aria-labelledby="title description" xml:lang="en">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 802" role="img" aria-labelledby="title description" xml:lang="en">
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim and related repositories</title>
-  <desc id="description">kirima-meta tracks kirimasim and ten related repositories, including the kurochan001 fork of slang. Upstream slang is outside this group. kirimasim uses slang and runs conformance tests and RTL examples. kirimasim-regress and kirimasim-bench run kirimasim. kirimasim-ams connects it to kirimaspice. Integration with kirimasim-fmi is planned. kirimasim-unr reads the result and coverage files that kirimasim writes and sorts the points it missed.</desc>
+  <desc id="description">The teal outline contains the 11 repositories tracked by kirima-meta. kirimasim uses a slang fork, runs tests and RTL examples, and loads kirimasim-ams through VPI to connect to kirimaspice. FMI integration is planned. Regression and benchmark tools run kirimasim, and UNR reads its results. Upstream slang, three formal verification projects and the VS Code extension are outside the outline.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 Z" fill="#476274"/>
@@ -29,7 +29,7 @@
     .tool { fill: #fdf3e6; stroke: #c58a2e; }
     .sister { fill: #f6edf7; stroke: #9a5ba5; }
   </style>
-  <rect x="1" y="1" width="1038" height="658" rx="18" fill="#fff" stroke="#e0e8ec"/>
+  <rect x="1" y="1" width="1038" height="800" rx="18" fill="#fff" stroke="#e0e8ec"/>
   <text x="35" y="48" class="heading">kirimasim and related repositories</text>
   <text x="35" y="78" class="note">The teal outline marks the repositories managed by kirima-meta. Arrows point to the repositories each one uses or runs.</text>
 
@@ -43,7 +43,7 @@
   <path class="link" d="M 655 300 H 737"/>
   <path class="link" d="M 655 300 H 703 V 212 H 737"/>
   <path class="link" d="M 655 300 H 703 V 388 H 737"/>
-  <path class="link" d="M 520 536 V 350"/>
+  <path class="link" d="M 520 350 V 536"/>
   <path class="link" d="M 655 579 H 737"/>
   <text x="327" y="145" class="edge middle">fork of</text>
   <text x="530" y="229" class="edge">front end, pinned tag</text>
@@ -57,8 +57,8 @@
   <text x="160" y="174" class="detail">upstream: MikePopoloski/slang</text>
   <rect x="385" y="112" width="270" height="86" class="front"/>
   <text x="520" y="140" class="label">kurochan001/slang</text>
-  <text x="520" y="164" class="detail">fork at a pinned tag, with</text>
-  <text x="520" y="184" class="detail">bug fixes waiting for upstream</text>
+  <text x="520" y="164" class="detail">Patched fork</text>
+  <text x="520" y="184" class="detail">pinned by tag</text>
 
   <rect x="385" y="250" width="270" height="100" class="main"/>
   <text x="520" y="290" class="main-label">kirimasim</text>
@@ -101,8 +101,22 @@
   <text x="873.5" y="493" class="detail">compares with other simulators</text>
   <rect x="35" y="380" width="270" height="86" class="tool"/>
   <text x="170" y="410" class="label">kirimasim-unr</text>
-  <text x="170" y="434" class="detail">sorts missed coverage points</text>
-  <text x="170" y="454" class="detail">reachable, unreachable, undecided</text>
+  <text x="170" y="434" class="detail">Finds misses, replays witnesses</text>
+  <text x="170" y="454" class="detail">and checks unreachability proofs</text>
   <path class="link" d="M 305 423 H 450 V 350"/>
   <text x="378" y="413" class="edge middle">reads results</text>
+
+  <text x="35" y="677" class="label" style="text-anchor: start">Formal verification and result viewing outside kirima-meta</text>
+  <rect x="24" y="695" width="242" height="83" class="front"/>
+  <text x="145" y="729" class="label" style="font-size: 16px">kirimasim-formal</text>
+  <text x="145" y="756" class="detail">InFormal fork</text>
+  <rect x="274" y="695" width="242" height="83" class="front"/>
+  <text x="395" y="729" class="label" style="font-size: 16px">kirimasim-formal-native</text>
+  <text x="395" y="756" class="detail">Bounded checking with Z3</text>
+  <rect x="524" y="695" width="242" height="83" class="front"/>
+  <text x="645" y="729" class="label" style="font-size: 16px">kirimasim-formal-tests</text>
+  <text x="645" y="756" class="detail">Compares both and replays traces</text>
+  <rect x="774" y="695" width="242" height="83" class="front"/>
+  <text x="895" y="729" class="label" style="font-size: 16px">kirimasim-vscode</text>
+  <text x="895" y="756" class="detail">Saved results viewer (V0)</text>
 </svg>
