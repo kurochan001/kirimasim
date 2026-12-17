@@ -45,6 +45,8 @@ def plan():
                                "tb.gen[1].u_g"]
     assert rows("plan.sv", "--depth=1") == all_rows
     assert rows("plan.sv", "--instance=tb.u_def") == [all_rows[2]]
+    assert "parentPath" not in all_rows[0]
+    assert all(row["parentPath"] == "tb" for row in all_rows[1:])
     for instance, (left, right) in zip(all_rows[1:], [(31, 16), (7, 0), (3, 0), (7, 0), (15, 8)]):
         ports = instance["ports"]
         assert [p["index"] for p in ports] == list(range(6))
@@ -97,6 +99,12 @@ def additional_cases():
     all_escaped = rows(ESCAPED, "--depth=all")
     assert len(all_escaped) == 10
     names = paths(all_escaped)
+    for row in all_escaped[1:]:
+        # A nested dot and a dot in an escaped name have different parents.
+        parent = "escaped_top.branch" if row["path"] == "escaped_top.branch.dot" else "escaped_top"
+        assert row["parentPath"] == parent
+    child = rows(ESCAPED, "--instance=escaped_top.branch.dot")
+    assert child[0]["parentPath"] == "escaped_top.branch"
     for path in ("escaped_top.bank[1]", "escaped_top.\\bank[1] ",
                  'escaped_top.\\quoted"x ', "escaped_top.\\block.one [4].\\child[2] "):
         assert path in names
@@ -168,9 +176,44 @@ def additional_cases():
     assert Path(bound[1]["location"]["file"]).name == "bound-metadata.sv"
     assert bound[1]["location"]["line"] == 13
     assert bound[2]["bind"] == "direct" and bound[3]["bind"] == "ancestor"
+    assert [item["parentPath"] for item in bound[1:]] == paths(bound[:-1])
     assert not bound[1]["ports"][0]["vector"] and bound[1]["ports"][1]["vector"]
     assert bound[1]["ports"][1]["highConn"] == {"text": "{signal_value}"}
     assert bound[1]["timescale"] == "10ns / 1ps"
+
+
+def string_parameter_bytes():
+    # 6.16 and 6.20. Check overrides and local copies across UTF-8 boundaries.
+    cases = [
+        b"", b'line\n"\\', b"\x7f", b"\xff", b"\xc3\xbf", "設計".encode(), b"\xf0\x90\x80\x80",
+        b"\x80", b"\xc0\xaf", b"\xe0\x80\x80", b"\xed\xa0\x80", b"\xf0\x80\x80\x80",
+        b"\xf4\x90\x80\x80", b"\xf5\x80\x80\x80", b"\xf0\x9f", b'A\xc3\xbf\xff"B', b"A\xc2B",
+    ]
+    lines = ['module child #(parameter string S="");', '  localparam string COPY = S;',
+             'endmodule', 'module top;']
+    for i, data in enumerate(cases):
+        literal = "".join(f"\\{byte:03o}" for byte in data)
+        lines.append(f'  child #(.S("{literal}")) entry_{i}();')
+    lines.append("endmodule")
+    with tempfile.TemporaryDirectory() as tmp:
+        source = Path(tmp) / "strings.sv"
+        source.write_text("\n".join(lines) + "\n", encoding="ascii")
+        children = rows(source, "--depth=all")[1:]
+    assert len(children) == len(cases)
+    display = {}
+    for child, data in zip(children, cases):
+        params = child["parameters"]
+        assert [p["name"] for p in params] == ["S", "COPY"]
+        display[data] = params[0]["value"]
+        for p in params:
+            try:
+                value = data.decode("utf-8")
+            except UnicodeDecodeError:
+                assert p["valueHex"] == data.hex()
+            else:
+                assert "valueHex" not in p and p["value"] == value
+    # A raw byte and its UTF-8 spelling share only the display value.
+    assert display[b"\xff"] == display[b"\xc3\xbf"] == "ÿ"
 
 
 def commands():
@@ -213,4 +256,5 @@ module ignored; endmodule
 if __name__ == "__main__":
     plan()
     additional_cases()
+    string_parameter_bytes()
     commands()

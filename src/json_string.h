@@ -8,8 +8,10 @@
 namespace kirimasim {
 /// Append a JSON string. SIR names can contain arbitrary bytes. Preserve UTF-8
 /// sequences and escape an isolated non-UTF-8 byte by its numeric value.
-inline void appendJsonString(std::string& out, std::string_view text) {
+/// Return false if the decoded string would lose the original byte sequence.
+inline bool appendJsonString(std::string& out, std::string_view text) {
     constexpr std::string_view hex = "0123456789abcdef";
+    bool utf8 = true;
     out += '"';
     while (!text.empty()) {
         const auto c = static_cast<unsigned char>(text.front());
@@ -28,6 +30,7 @@ inline void appendJsonString(std::string& out, std::string_view text) {
                 text.remove_prefix(length);
                 continue;
             }
+            utf8 = false;
         }
         switch (c) {
             case '"': out += "\\\""; break;
@@ -46,5 +49,6 @@ inline void appendJsonString(std::string& out, std::string_view text) {
         text.remove_prefix(1);
     }
     out += '"';
+    return utf8;
 }
 }  // namespace kirimasim

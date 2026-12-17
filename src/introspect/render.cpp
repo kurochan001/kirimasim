@@ -105,9 +105,13 @@ void emitPort(std::string& output, const Port& port, std::size_t index) {
     output += '}';
 }
 
-void emit(std::string& output, const Instance& instance) {
+void emit(std::string& output, const Design& design, const Instance& instance) {
     output += R"({"path":)";
     appendJsonString(output, instance.path);
+    if (instance.parent) {
+        output += R"(,"parentPath":)";
+        appendJsonString(output, design.instances[*instance.parent].path);
+    }
     output += R"(,"definition":)";
     appendJsonString(output, instance.definition);
     output += R"(,"kind":)";
@@ -161,7 +165,17 @@ void emit(std::string& output, const Instance& instance) {
                 }
                 output += '}';
             } else {
-                appendJsonString(output, parameter.value);
+                const bool utf8 = appendJsonString(output, parameter.value);
+                if (!utf8 && parameter.constantKind == "string") {
+                    // Escaping invalid bytes alone aliases them with valid Unicode.
+                    constexpr std::string_view hex = "0123456789abcdef";
+                    output += R"(,"valueHex":")";
+                    for (const unsigned char byte : parameter.value) {
+                        output += hex[byte >> 4];
+                        output += hex[byte & 15];
+                    }
+                    output += '"';
+                }
             }
         }
         output += '}';
@@ -215,8 +229,8 @@ void textInstance(std::string& out, const Instance& instance) {
 
 }  // namespace
 
-std::string render(const Design& design, const Query& query, bool json, Tool tool,
-                   std::string& output) {
+std::string renderTo(const Design& design, const Query& query, bool json, Tool tool,
+                     const std::function<bool(std::string_view)>& sink) {
     const auto& instances = design.instances;
     // Propagate depth along instance edges. Dots and brackets in escaped
     // identifiers and generate scopes do not add levels.
@@ -235,6 +249,8 @@ std::string render(const Design& design, const Query& query, bool json, Tool too
     }
     if (!missing.empty()) return "unknown instance " + std::string(*missing.begin());
 
+    // Reuse the buffer for one instance at a time, even for a full hierarchy.
+    std::string output;
     if (json) {
         output += R"({"schema":"kirimasim.introspect/1","tool":{"name":"kirimasim","version":)";
         appendJsonString(output, tool.version);
@@ -247,13 +263,24 @@ std::string render(const Design& design, const Query& query, bool json, Tool too
         if (!remaining[i]) continue;
         if (json) {
             if (!first) output += ',';
-            emit(output, instances[i]);
+            emit(output, design, instances[i]);
             first = false;
         } else
             textInstance(output, instances[i]);
+        if (!sink(output)) return "cannot write inspection output";
+        output.clear();
     }
     if (json) output += "]}\n";
+    if (!output.empty() && !sink(output)) return "cannot write inspection output";
     return {};
+}
+
+std::string render(const Design& design, const Query& query, bool json, Tool tool,
+                   std::string& output) {
+    return renderTo(design, query, json, tool, [&](std::string_view chunk) {
+        output += chunk;
+        return true;
+    });
 }
 
 }  // namespace kirimasim::introspect

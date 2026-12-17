@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -80,7 +81,12 @@ struct Tool {
     std::string_view version, slang;
 };
 
-/// Return an error naming a missing path before writing any output.
+/// Validate all paths first. The sink consumes each chunk before returning
+/// and returns false to stop on a write error.
+std::string renderTo(const Design& design, const Query& query, bool json, Tool tool,
+                     const std::function<bool(std::string_view)>& sink);
+
+/// Append the same output to a string for in-memory readers.
 std::string render(const Design& design, const Query& query, bool json, Tool tool,
                    std::string& output);
 

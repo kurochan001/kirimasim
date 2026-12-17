@@ -944,16 +944,16 @@ int runInspect(kirimasim::kernel::Context& context, const Options& o, RunResult&
     report.observe(result);
     std::fputs(result.diagnostics.c_str(), stderr);
     if (!result.success) return kExitInputError;
-    std::string output;
-    const auto error = kirimasim::introspect::render(
+    const auto error = kirimasim::introspect::renderTo(
         design, o.inspection, o.inspectJson,
-        {kirimasim::driver::kVersion, kirimasim::driver::kSlangPin}, output);
+        {kirimasim::driver::kVersion, kirimasim::driver::kSlangPin}, [](std::string_view chunk) {
+            return std::fwrite(chunk.data(), 1, chunk.size(), stdout) == chunk.size();
+        });
     if (!error.empty()) {
         report.error("%s", error.c_str());
         return kExitInputError;
     }
-    if (std::fwrite(output.data(), 1, output.size(), stdout) != output.size() ||
-        std::fflush(stdout) != 0) {
+    if (std::fflush(stdout) != 0) {
         report.error("cannot write inspection output");
         return kExitInputError;
     }

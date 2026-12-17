@@ -38,6 +38,32 @@ TEST(Introspection, OwnedInstancesAgreeWithAndWithoutCaching) {
             EXPECT_TRUE(inspect::render(cached, all, json, {}, first).empty());
             EXPECT_TRUE(inspect::render(uncached, all, json, {}, second).empty());
             EXPECT_EQ(first, second);
+
+            // Stream the same owned data after the compiler is gone. Check
+            // both a late sink failure and a bad selection before any write.
+            std::string streamed;
+            std::size_t writes = 0;
+            const auto collect = [&](std::string_view chunk) {
+                ++writes;
+                streamed += chunk;
+                return true;
+            };
+            EXPECT_TRUE(inspect::renderTo(cached, all, json, {}, collect).empty());
+            EXPECT_EQ(streamed, first);
+            EXPECT_GE(writes, cached.instances.size());
+
+            const auto failAt = writes;
+            writes = 0;
+            const auto refuse = [&](std::string_view) { return ++writes < failAt; };
+            EXPECT_EQ(inspect::renderTo(cached, all, json, {}, refuse),
+                      "cannot write inspection output");
+            EXPECT_EQ(writes, failAt);
+
+            writes = 0;
+            const inspect::Query invalid{.paths = {cached.instances.front().path, "missing"}};
+            EXPECT_EQ(inspect::renderTo(cached, invalid, json, {}, collect),
+                      "unknown instance missing");
+            EXPECT_EQ(writes, 0u);
         }
     }
 }
