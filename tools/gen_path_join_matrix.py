@@ -32,17 +32,22 @@ delays x pulse limits (the default 100%, and PATHPULSE$ = (1, 3)). Each
 (kind, form, delays, limits) is one design that the runner runs on each
 tier. The expected changes come from tools/module_path_reference.py and the
 resolution of 28.12 in tools/charge_reference.py, never from simulator
-output. The order of a net's
+output. The kind of the far net is an axis of its own (FAR_KINDS, #282):
+a port joins the destination bit to a bit of every kind of net, which gives
+the joined bit its kind (Table 23-1), with no driver outside, a strong 1 or
+a weak 0. The order of a net's
 changes at time 0 is not set (4.7: a network may pass through x before its
 drivers' first values), so the designs show the changes after time 0.
 """
 
 import argparse
+import itertools
 import json
 from pathlib import Path
 
 import charge_reference as charge
 import gen_module_path_matrix as paths
+import gen_resolution_matrix as resolution
 import module_path_reference as reference
 
 KINDS = ('gate', 'bufif1')
@@ -224,6 +229,60 @@ def design(kind, form, count, pulse_name):
     return '\n'.join(modules + body) + '\n', lines
 
 
+FAR_OUTSIDE = {'none': None, 'strong1': ("(strong0, strong1)", '1', 6),
+               'weak0': ("(weak0, weak1)", '0', 3)}
+
+
+def far_value(kind, value, outside):
+    """The joined bit: the cell's published value at strong beside the
+    driver outside and the kind's own (28.12, 28.15), by the kind's rule."""
+    ranges = [charge.signal(value)]
+    if FAR_OUTSIDE[outside]:
+        _, level, strength = FAR_OUTSIDE[outside]
+        ranges.append(charge.signal(level, strength, strength))
+    if kind in resolution.OWN:
+        ranges.append(resolution.OWN[kind])
+    ends = [resolution.combine(kind, points) for points in
+            itertools.product(*[range(lo, hi + 1) for lo, hi in ranges])]
+    return charge.logic((min(lo for lo, _ in ends), max(hi for _, hi in ends)))
+
+
+def far_kinds(kind):
+    """One kind of driver in the cell, and the far net of every kind."""
+    unknown, extra = paths.KINDS[kind][3], paths.KINDS[kind][1]
+    joins = ('select', 'inout')
+    modules = ['`timescale 1ns/1ns'] + ([extra.rstrip('\n')] if extra else [])
+    modules += [cell(kind, 'simple', 3, None, join) for join in joins]
+    body = ['module top;', "  reg a = 1'b0, en = 1'b1, b = 1'b0;"]
+    lines = []
+    out = published(kind, 'simple', 3, None, 1)
+    k = 0
+    for join in joins:
+        for far in (*resolution.KINDS, 'uwire'):
+            for outside, driver in FAR_OUTSIDE.items():
+                # A uwire takes one driver (6.6.2) and no inout port (23.3.3.6).
+                if far == 'uwire' and (driver or join == 'inout'):
+                    continue
+                body.append(f"  {far} [2:0] w{k}; cell_{join} u{k}(a, en, b, 1'b1, w{k}[1]);")
+                if driver:
+                    body.append(f"  assign {driver[0]} w{k}[1] = 1'b{driver[1]};")
+                changes = changes_of([(t, far_value(far, v, outside)) for t, v in out],
+                                     far_value(far, 'x', outside))
+                for net, label in ((f'w{k}[1]', 'w'), (f'u{k}.q', 'q')):
+                    tag = f'{join}_{far}_{outside}_{label}'
+                    body.append(f'  always @({net}) if ($time > 0) '
+                                f'$display("{tag} %0t %b", $time, {net});')
+                    lines += [f'{tag} {time} {value}' for time, value in changes]
+                k += 1
+    steps, now = [], 0
+    for time, source, value in paths.BASIC + (paths.UNKNOWN if unknown else []):
+        steps.append(f"    #{time - now} {source} = 1'b{value};")
+        now = time
+    body += ['  initial begin', *steps, f'    #{END - now} $display("done");', '  end',
+             'endmodule']
+    return '\n'.join(modules + body) + '\n', lines + ['done']
+
+
 def separate():
     """Joins inside the cell, with expectations written from the clauses by
     hand. A switch of the cell joins the destination q to the cell's net w:
@@ -299,6 +358,9 @@ def cases():
     for kind, diagnostic in KEPT.items():
         yield {'name': 'join_kept_' + kind, 'source': kept(kind), 'expected_exit': 2,
                'diagnostic': diagnostic}
+    for kind in KINDS:
+        source, lines = far_kinds(kind)
+        yield {'name': 'join_far_kinds_' + kind, 'source': source, 'expected_lines': lines}
     for kind in KINDS:
         for form, counts in FORMS.items():
             for count in counts:

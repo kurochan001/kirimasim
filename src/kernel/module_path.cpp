@@ -144,10 +144,11 @@ StrengthError Scheduler::configureModulePaths(std::span<const ModulePathSpec> pa
             // outside the cell are others, and the other bits of a vector
             // net share its component (P6 M1, O12). The component may have
             // edges (P6 M8 step 1): the network resolves the delayed origin
-            // with the others, from its committed value.
+            // with the others, from its committed value, by the kind that
+            // the joined bit has (Table 23-1), such as wand. Only charge is
+            // not a path's to drive (a trireg destination is unsupported).
             const auto& node = bank.nodes_[bank.origins_[path.origin].node];
-            if (node.spec.kind != NetKind::Wire && node.spec.kind != NetKind::Tri)
-                return StrengthError::InvalidTarget;
+            if (node.spec.kind == NetKind::Trireg) return StrengthError::InvalidTarget;
             staged.push_back({path, 0, path.edge == ModulePathEdge::Any, kNoModulePathCondition,
                               static_cast<std::uint32_t>(staged.size())});
         }
