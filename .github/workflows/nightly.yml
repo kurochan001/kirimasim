@@ -698,6 +698,10 @@ jobs:
   # (--memory), and the Z3 build is kept between nights.
   mutants:
     name: mutants (${{ matrix.shard }}/32)
+    # actions: read finds and downloads the map of an earlier run.
+    permissions:
+      contents: read
+      actions: read
     strategy:
       fail-fast: false
       # At most 12 shards at once. GitHub-hosted runners take a limited number
@@ -769,13 +773,13 @@ jobs:
           key: ${{ steps.z3.outputs.cache-primary-key }}
 
       # The map from each mistake to the test that caught it, as the
-      # mutants-memory job pooled it from the shards of the last night.
+      # mutants-memory job pooled it from the shards of the last night. It is
+      # an artifact, not a cache: the repository's caches pass GitHub's 10 GB
+      # in a day, and the map was evicted before the next night (2026-12-18).
       - name: Restore the tests that caught each mistake
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: build/mutants-memory.json
-          key: mutants-memory-${{ github.run_id }}
-          restore-keys: mutants-memory-
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/fetch_mutants_memory.sh build
 
       # bash runs with pipefail, so a surviving mutant fails the step even
       # though tee, the last command of the pipe, succeeds. -u writes each
@@ -805,15 +809,17 @@ jobs:
     needs: mutants
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
+    # actions: read finds and downloads the map of an earlier run.
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Restore the tests that caught each mistake
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: build/mutants-memory.json
-          key: mutants-memory-${{ github.run_id }}
-          restore-keys: mutants-memory-
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/fetch_mutants_memory.sh build
 
       - name: Download what the shards learned
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -826,11 +832,16 @@ jobs:
           python3 tools/mutants.py --merge build/mutants-memory.json
           build/mutants-memory.json build/learned/*/mutants-learned.json
 
-      - name: Save the tests that caught each mistake
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Kept for longer than a few failed nights; a rerun of this job
+      # replaces what its first attempt left in the run.
+      - name: Keep the tests that caught each mistake
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
+          name: mutants-memory
           path: build/mutants-memory.json
-          key: mutants-memory-${{ github.run_id }}
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
 
   slang-main:
     # Watches slang's main branch: builds kirimasim against its latest
