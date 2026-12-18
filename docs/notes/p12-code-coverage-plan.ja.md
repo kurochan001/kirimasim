@@ -83,6 +83,13 @@ P5.5 は [P5 のマイルストーンの表](p4-performance-proposal.ja.md)で�
 
 行と分岐を最初にします。少ない作業で得るものがいちばん多いからです。次にトグル、最後に式と FSM です。kirimasim-regress が求めている順序と同じです。
 
+### UNR との照合と 4 値再生（計画）
+
+本体は元の DUT で測定点と回数を記録し、[kirimasim-unr](https://github.com/kurochan001/kirimasim-unr/blob/main/docs/development-priorities.ja.md) が到達例を同じ DUT で再生して、対象の点が初めてヒットする時点を確かめます。フォーマル検証器の導入や除外の適用は本体の担当外です。M1〜M3 の実出力から照合を始め、K1 を M4 より先に、M4・M5 を P7 の後に進めます。
+
+- 同じ行の別の文、別インスタンス、逆向きのトグルを区別します。ソース名、位置、階層、種類、`ordinal`、`arm` と測定定義の版を照合し、未計測と 0 回を分けます。
+- [U4 の小回路](https://github.com/kurochan001/kirimasim-unr/blob/main/docs/example-u4/README.md)で、M4 は短絡で未評価の項と偽の項、マスクされた項、X の回数を比べます。M5 は時刻スロット末の状態と直接遷移を別々に比べます。実測値と波形から求めた期待値の差を点ごとに記録し、名前付き cover の成立だけで専用カウンターの確認を済ませません。
+
 ## 順序と依存関係
 
 2026-11-30 に、保守者がこの順序に決めました。

@@ -83,6 +83,13 @@ In the [M2 measurements](../measurements/2026-12-13/p12-m2/summary.md), the VM, 
 
 Lines and branches come first: they give the most for the least work. Toggles come next, and expressions and FSMs last. This is the order that kirimasim-regress asks for.
 
+### Planned checks with UNR and four-state replay
+
+The simulator records points and counts on the original DUT. [kirimasim-unr](https://github.com/kurochan001/kirimasim-unr/blob/main/docs/development-priorities.ja.md) replays a witness on that DUT to check the first hit of the intended point. Formal tools and exclusions remain outside the simulator. Start with M1–M3 output. K1 still precedes M4, and M4 and M5 follow P7.
+
+- Distinguish statements on one line, separate instances and opposite toggle directions. Match source name, position, hierarchy, kind, `ordinal`, `arm` and measurement definition version. Keep unmeasured points separate from zero counts.
+- On the [U4 example](https://github.com/kurochan001/kirimasim-unr/blob/main/docs/example-u4/README.md), compare M4 counts for skipped, false, masked and unknown terms. For M5 compare settled states and direct transitions separately at the end of each time slot. Record differences between each counter and the count derived from the waveform. A named cover hit alone cannot validate a dedicated counter.
+
 ## Order and dependencies
 
 The maintainer chose this order on 2026-11-30.
