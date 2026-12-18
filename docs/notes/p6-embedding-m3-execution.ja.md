@@ -36,7 +36,7 @@
   - W のポートを符号なしにしたもの。
 
   M が終わった呼び出しの中でモデルが final 手続きを走らせていた `d0930245` の kirimasim は、終わりの 6 行で失敗します。
-- **消毒器つきの build。** そういう build のライブラリは消毒器のランタイムを持ち、試験はそこでも動きます。消毒器なしで作った Verilator のプログラムは、`tests/embed` のカウンターの ASan のライブラリを読み込み、dev の build のライブラリが与えるものを出しました（macOS、2026-12-07）。
+- **消毒器つきの build。** 試験はそこでも動きます。macOS では、そういう build のライブラリは消毒器のランタイムを持ちます。消毒器なしで作った Verilator のプログラムは、`tests/embed` のカウンターの ASan のライブラリを読み込み、dev の build のライブラリが与えるものを出しました（2026-12-07）。Linux の Clang 23.1.6 では、ライブラリはランタイムを、読み込む側のプログラムに任せます（2026-12-19）。ASan では、ライブラリがランタイムのデータを参照するので、そのプログラムは起動しません。UBSan では、参照するのが関数だけなので起動しますが、ライブラリに誤りがあると、報告の代わりに未定義のシンボルで終わります。そのため消毒器つきの build では、ホストを build のコンパイラーで作り、そのランタイムをリンクします（`tests/embed/verilator_host.py`）。これで `embed/wrapper_matrix_verilator` と `embed/wave_matrix` は、Linux の Clang 23.1.6 の ASan と UBSan の build、GCC 13.3.0 の UBSan の build で通ります。
 - **時間。** 38 行は、保守者の Mac の 18 のジョブで約 21 秒かかります。そのほとんどは Verilator の C++ の build です。
 
 ### 試験
@@ -57,4 +57,4 @@
 ## 確認していないこと
 
 - 5.054 以外の Verilator の版。
-- 消毒器つきの build での Verilator の行列：`tools/local_ci.py` が macOS の ASan と UBSan の build で動かします。ASan つきのライブラリがランタイムを先に読み込む必要があるかもしれない Linux は確かめていません。
+- Linux の GCC の ASan の build での Verilator の行列。

@@ -36,7 +36,7 @@ The rule for parameters is the same on kirimasim, where it must also agree with 
   - with W's ports unsigned.
 
   The kirimasim of `d0930245`, whose model ran its final procedures in the call in which it ended, fails its six rows of the ends.
-- **Builds with sanitizers.** The libraries of such a build carry the sanitizers' runtimes, and the test runs there too: a Verilator program built without sanitizers loaded an ASan library of the counter of `tests/embed` and printed what the library of the dev build gives (macOS, 2026-12-07).
+- **Builds with sanitizers.** The test runs there too. On macOS the libraries of such a build carry the sanitizers' runtimes: a Verilator program built without sanitizers loaded an ASan library of the counter of `tests/embed` and printed what the library of the dev build gives (2026-12-07). On Linux with Clang 23.1.6 they leave the runtimes to the program that loads them (2026-12-19). With ASan such a program does not start, as the library refers to data of the runtime. With UBSan it starts, as the library refers only to functions, but an error in the library ends it with an undefined symbol in place of the report. So in a build with sanitizers the host is built with the build's compiler and links its runtimes (`tests/embed/verilator_host.py`). With it, `embed/wrapper_matrix_verilator` and `embed/wave_matrix` pass on Linux in the ASan and UBSan builds of Clang 23.1.6 and in the UBSan build of GCC 13.3.0.
 - **Time.** The 38 rows take about 21 seconds on the maintainer's Mac with 18 jobs; nearly all of it is Verilator's C++ builds.
 
 ### Tests
@@ -57,4 +57,4 @@ The maintainer's Linux machine ran the embedding tests on 2026-12-07: Ubuntu 24.
 ## Not confirmed
 
 - Verilator versions other than 5.054.
-- The matrix on Verilator in builds with sanitizers: `tools/local_ci.py` runs it in the ASan and UBSan builds on macOS; Linux, where a library with ASan may need its runtime loaded first, is not checked.
+- The matrix on Verilator in an ASan build of GCC on Linux.
