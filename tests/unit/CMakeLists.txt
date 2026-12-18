@@ -3,87 +3,93 @@
 
 include(GoogleTest)
 
+# Starting a sanitizer binary during a parallel build can take longer than
+# the five-second default. Only listing tests gets this timeout.
+function(kirimasim_discover_tests target)
+    gtest_discover_tests(${target} DISCOVERY_TIMEOUT 60 ${ARGN})
+endfunction()
+
 add_executable(kirimasim_fuzz_setting_tests fuzz_setting_test.cpp)
 target_link_libraries(kirimasim_fuzz_setting_tests PRIVATE GTest::gtest_main)
-gtest_discover_tests(kirimasim_fuzz_setting_tests)
+kirimasim_discover_tests(kirimasim_fuzz_setting_tests)
 
 add_executable(kirimasim_property_engine_tests property_engine_test.cpp)
 target_link_libraries(kirimasim_property_engine_tests PRIVATE kirimasim_kernel kirimasim_sir GTest::gtest_main)
-gtest_discover_tests(kirimasim_property_engine_tests)
+kirimasim_discover_tests(kirimasim_property_engine_tests)
 
 add_executable(kirimasim_fst_tests fst_test.cpp)
 target_link_libraries(kirimasim_fst_tests PRIVATE kirimasim_front kirimasim_vm kirimasim::fstapi GTest::gtest_main)
-gtest_discover_tests(kirimasim_fst_tests)
+kirimasim_discover_tests(kirimasim_fst_tests)
 
 add_executable(kirimasim_pattern_front_tests pattern_front_test.cpp)
 target_link_libraries(kirimasim_pattern_front_tests PRIVATE kirimasim_front kirimasim_vm GTest::gtest_main)
-gtest_discover_tests(kirimasim_pattern_front_tests)
+kirimasim_discover_tests(kirimasim_pattern_front_tests)
 
 add_executable(kirimasim_partial_inout_port_tests partial_inout_port_test.cpp)
 target_link_libraries(kirimasim_partial_inout_port_tests PRIVATE kirimasim_front kirimasim_vm GTest::gtest_main)
-gtest_discover_tests(kirimasim_partial_inout_port_tests)
+kirimasim_discover_tests(kirimasim_partial_inout_port_tests)
 
 add_executable(kirimasim_converting_port_tests converting_port_test.cpp)
 target_link_libraries(kirimasim_converting_port_tests PRIVATE kirimasim_front kirimasim_vm GTest::gtest_main)
-gtest_discover_tests(kirimasim_converting_port_tests)
+kirimasim_discover_tests(kirimasim_converting_port_tests)
 
 add_executable(kirimasim_port_kind_tests port_kind_test.cpp)
 target_link_libraries(kirimasim_port_kind_tests PRIVATE kirimasim_front kirimasim_vm GTest::gtest_main)
-gtest_discover_tests(kirimasim_port_kind_tests)
+kirimasim_discover_tests(kirimasim_port_kind_tests)
 
 add_executable(kirimasim_array_element_port_tests array_element_port_test.cpp)
 target_link_libraries(kirimasim_array_element_port_tests PRIVATE kirimasim_front kirimasim_vm GTest::gtest_main)
-gtest_discover_tests(kirimasim_array_element_port_tests)
+kirimasim_discover_tests(kirimasim_array_element_port_tests)
 
 add_executable(kirimasim_ff_expression_tests ff_expression_test.cpp)
 target_link_libraries(kirimasim_ff_expression_tests PRIVATE kirimasim_front kirimasim_vm GTest::gtest_main)
-gtest_discover_tests(kirimasim_ff_expression_tests)
+kirimasim_discover_tests(kirimasim_ff_expression_tests)
 
 add_executable(kirimasim_class_front_tests class_front_test.cpp)
 target_link_libraries(kirimasim_class_front_tests PRIVATE kirimasim_front kirimasim_vm GTest::gtest_main)
-gtest_discover_tests(kirimasim_class_front_tests)
+kirimasim_discover_tests(kirimasim_class_front_tests)
 
 add_executable(kirimasim_vm_gate_tests vm_gate_test.cpp)
 target_link_libraries(kirimasim_vm_gate_tests PRIVATE kirimasim_vm kirimasim_kernel kirimasim_sir GTest::gtest_main)
-gtest_discover_tests(kirimasim_vm_gate_tests)
+kirimasim_discover_tests(kirimasim_vm_gate_tests)
 
 add_executable(kirimasim_verified_design_tests verified_design_test.cpp)
 target_link_libraries(kirimasim_verified_design_tests PRIVATE kirimasim_sir GTest::gtest_main)
-gtest_discover_tests(kirimasim_verified_design_tests)
+kirimasim_discover_tests(kirimasim_verified_design_tests)
 
 add_executable(kirimasim_systasks_tests systasks_test.cpp)
 target_link_libraries(kirimasim_systasks_tests PRIVATE kirimasim_sir GTest::gtest_main)
-gtest_discover_tests(kirimasim_systasks_tests)
+kirimasim_discover_tests(kirimasim_systasks_tests)
 
 add_executable(kirimasim_inside_front_tests inside_front_test.cpp)
 target_link_libraries(kirimasim_inside_front_tests PRIVATE kirimasim_front GTest::gtest_main)
-gtest_discover_tests(kirimasim_inside_front_tests)
+kirimasim_discover_tests(kirimasim_inside_front_tests)
 
 add_executable(kirimasim_implicit_front_tests implicit_front_test.cpp)
 target_link_libraries(kirimasim_implicit_front_tests PRIVATE kirimasim_front kirimasim_vm GTest::gtest_main)
-gtest_discover_tests(kirimasim_implicit_front_tests)
+kirimasim_discover_tests(kirimasim_implicit_front_tests)
 
 
 add_executable(kirimasim_class_vm_execution_tests class_vm_execution_test.cpp)
 target_link_libraries(kirimasim_class_vm_execution_tests PRIVATE kirimasim_vm kirimasim_valsem GTest::gtest_main)
-gtest_discover_tests(kirimasim_class_vm_execution_tests)
+kirimasim_discover_tests(kirimasim_class_vm_execution_tests)
 
 add_executable(kirimasim_class_vm_adapter_tests class_vm_adapter_test.cpp)
 target_include_directories(kirimasim_class_vm_adapter_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/vm)
 target_link_libraries(kirimasim_class_vm_adapter_tests PRIVATE kirimasim_vm GTest::gtest_main)
-gtest_discover_tests(kirimasim_class_vm_adapter_tests)
+kirimasim_discover_tests(kirimasim_class_vm_adapter_tests)
 
 add_executable(kirimasim_class_sir_tests class_sir_test.cpp)
 target_link_libraries(kirimasim_class_sir_tests PRIVATE kirimasim_sir GTest::gtest_main)
 target_include_directories(kirimasim_class_sir_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/sir)
-gtest_discover_tests(kirimasim_class_sir_tests)
+kirimasim_discover_tests(kirimasim_class_sir_tests)
 
 add_executable(kirimasim_sir_rename_tests sir_rename_test.cpp)
 target_link_libraries(kirimasim_sir_rename_tests PRIVATE kirimasim_sir GTest::gtest_main)
-gtest_discover_tests(kirimasim_sir_rename_tests)
+kirimasim_discover_tests(kirimasim_sir_rename_tests)
 add_executable(kirimasim_class_vm_guard_tests class_vm_guard_test.cpp)
 target_link_libraries(kirimasim_class_vm_guard_tests PRIVATE kirimasim_vm GTest::gtest_main)
-gtest_discover_tests(kirimasim_class_vm_guard_tests)
+kirimasim_discover_tests(kirimasim_class_vm_guard_tests)
 
 add_executable(kirimasim_unit_tests implicit_container_test.cpp vm_nba_event_test.cpp nba_sir_test.cpp nba_monitor_test.cpp vm_nba_origin_test.cpp nba_event_test.cpp nba_payload_test.cpp process_limit_test.cpp vm_event_gc_test.cpp event_transfers_test.cpp event_temporaries_test.cpp managed_event_runtime_test.cpp managed_event_test.cpp activation_test.cpp activation_scheduler_test.cpp activation_sir_test.cpp activation_environment_test.cpp scoped_reference_test.cpp and4_test.cpp array_port_sir_test.cpp context_test.cpp delayed_side_test.cpp container_sir_test.cpp counters_test.cpp dump_test.cpp format_test.cpp heap_test.cpp heap_conversion_test.cpp pattern_test.cpp pattern_sir_test.cpp scan_test.cpp scheduler_test.cpp sir_test.cpp verify_matrix_test.cpp strength_test.cpp timescale_test.cpp
     storage_width_test.cpp passive_sir_test.cpp passive_network_test.cpp strength_drivers_test.cpp net_write_test.cpp strength_network_sir_test.cpp strength_selection_wait_test.cpp strength_store_test.cpp strength_value_test.cpp strength_sir_test.cpp mos_test.cpp event_activation_test.cpp event_sir_test.cpp vm_event_test.cpp wide_strength_sir_test.cpp wide_udp_sir_test.cpp udp_test.cpp urandom_test.cpp valsem_test.cpp vm_block_argument_test.cpp vm_container_test.cpp vm_frame_value_test.cpp vm_activation_test.cpp w4ops_test.cpp wide_test.cpp)
@@ -112,12 +118,12 @@ target_sources(kirimasim_unit_tests PRIVATE delayed_ref_selection_test.cpp)
 add_executable(kirimasim_object_tests objects_test.cpp)
 target_link_libraries(kirimasim_object_tests PRIVATE
     kirimasim_kernel kirimasim_valsem GTest::gtest_main)
-gtest_discover_tests(kirimasim_object_tests)
+kirimasim_discover_tests(kirimasim_object_tests)
 target_include_directories(kirimasim_unit_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/vm
     ${PROJECT_SOURCE_DIR}/src/sir)
 target_link_libraries(kirimasim_unit_tests PRIVATE
     kirimasim_front kirimasim_vm kirimasim_kernel kirimasim_sir kirimasim_valsem GTest::gtest_main)
-gtest_discover_tests(kirimasim_unit_tests)
+kirimasim_discover_tests(kirimasim_unit_tests)
 
 # The kernel's public headers are read by generated code, which is C++20.
 # This target fails to build if any of them needs a newer standard.
@@ -130,11 +136,11 @@ set_target_properties(kirimasim_kernel_headers_cxx20 PROPERTIES
 
 add_executable(kirimasim_vpi_tests vpi_test.cpp vpi_next_time_test.cpp dpi_scope_test.cpp)
 target_link_libraries(kirimasim_vpi_tests PRIVATE kirimasim_kernel GTest::gtest_main)
-gtest_discover_tests(kirimasim_vpi_tests)
+kirimasim_discover_tests(kirimasim_vpi_tests)
 
 add_executable(kirimasim_vpi_front_tests vpi_front_test.cpp)
 target_link_libraries(kirimasim_vpi_front_tests PRIVATE kirimasim_front kirimasim_vm GTest::gtest_main)
-gtest_discover_tests(kirimasim_vpi_front_tests)
+kirimasim_discover_tests(kirimasim_vpi_front_tests)
 
 add_library(kirimasim_vpi_abi_c11 OBJECT vpi_abi.c vpi_vecval_compat.c)
 target_include_directories(kirimasim_vpi_abi_c11 PRIVATE ${PROJECT_SOURCE_DIR}/src/kernel/include)
@@ -147,48 +153,48 @@ target_include_directories(kirimasim_unit_tests PRIVATE ${PROJECT_SOURCE_DIR}/sr
 
 add_executable(kirimasim_analysis_tables_tests analysis_tables_test.cpp)
 target_link_libraries(kirimasim_analysis_tables_tests PRIVATE kirimasim_analysis GTest::gtest_main)
-gtest_discover_tests(kirimasim_analysis_tables_tests)
+kirimasim_discover_tests(kirimasim_analysis_tables_tests)
 
 if(KIRIMASIM_WITH_Z3)
     add_executable(kirimasim_solver_adapter_tests solver_adapter_test.cpp)
     target_link_libraries(kirimasim_solver_adapter_tests PRIVATE kirimasim_solver_adapter GTest::gtest_main)
-    gtest_discover_tests(kirimasim_solver_adapter_tests)
+    kirimasim_discover_tests(kirimasim_solver_adapter_tests)
     add_executable(kirimasim_solver_adapter_choice_tests solver_adapter_choice_test.cpp)
     target_include_directories(kirimasim_solver_adapter_choice_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/vm)
     target_link_libraries(kirimasim_solver_adapter_choice_tests PRIVATE kirimasim_vm kirimasim_solver_adapter GTest::gtest_main)
-    gtest_discover_tests(kirimasim_solver_adapter_choice_tests)
+    kirimasim_discover_tests(kirimasim_solver_adapter_choice_tests)
 endif()
 
 add_executable(kirimasim_random_front_tests random_front_test.cpp)
 target_link_libraries(kirimasim_random_front_tests PRIVATE kirimasim_front GTest::gtest_main)
-gtest_discover_tests(kirimasim_random_front_tests)
+kirimasim_discover_tests(kirimasim_random_front_tests)
 
 add_executable(kirimasim_constraint_problem_tests constraint_problem_test.cpp)
 target_include_directories(kirimasim_constraint_problem_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/vm)
 target_link_libraries(kirimasim_constraint_problem_tests PRIVATE kirimasim_vm GTest::gtest_main)
-gtest_discover_tests(kirimasim_constraint_problem_tests)
+kirimasim_discover_tests(kirimasim_constraint_problem_tests)
 
 add_executable(kirimasim_coverage_kernel_tests coverage_kernel_test.cpp)
 target_link_libraries(kirimasim_coverage_kernel_tests PRIVATE kirimasim_kernel GTest::gtest_main)
-gtest_discover_tests(kirimasim_coverage_kernel_tests)
+kirimasim_discover_tests(kirimasim_coverage_kernel_tests)
 target_sources(kirimasim_unit_tests PRIVATE charge_network_test.cpp)
 
 add_executable(kirimasim_embed_core_tests embed_core_test.cpp)
 target_link_libraries(kirimasim_embed_core_tests PRIVATE kirimasim_front kirimasim_embed GTest::gtest_main)
-gtest_discover_tests(kirimasim_embed_core_tests)
+kirimasim_discover_tests(kirimasim_embed_core_tests)
 
 add_executable(kirimasim_embed_entry_tests embed_entry_test.cpp)
 target_link_libraries(kirimasim_embed_entry_tests PRIVATE kirimasim_front kirimasim_embed GTest::gtest_main)
-gtest_discover_tests(kirimasim_embed_entry_tests)
+kirimasim_discover_tests(kirimasim_embed_entry_tests)
 
 add_executable(kirimasim_embed_check_tests embed_check_test.cpp)
 target_link_libraries(kirimasim_embed_check_tests PRIVATE kirimasim_front kirimasim_embed GTest::gtest_main)
-gtest_discover_tests(kirimasim_embed_check_tests)
+kirimasim_discover_tests(kirimasim_embed_check_tests)
 
 add_executable(kirimasim_embed_binding_tests embed_binding_test.cpp)
 target_link_libraries(kirimasim_embed_binding_tests PRIVATE kirimasim_embed GTest::gtest_main)
-gtest_discover_tests(kirimasim_embed_binding_tests)
+kirimasim_discover_tests(kirimasim_embed_binding_tests)
 
 add_executable(kirimasim_introspect_tests introspect_test.cpp)
 target_link_libraries(kirimasim_introspect_tests PRIVATE kirimasim_introspect slang::slang GTest::gtest_main)
-gtest_discover_tests(kirimasim_introspect_tests WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../cli/inspect")
+kirimasim_discover_tests(kirimasim_introspect_tests WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../cli/inspect")
