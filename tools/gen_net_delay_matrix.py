@@ -35,6 +35,16 @@ the delay of the dominating net of Table 23-1 (23.3.3.7; SIR_SPEC.md 3.5,
 amended 2026-12-15, #207): in the inout_port join both nets are wires, so
 the external one dominates and both show its delay. An inout port to a
 select (inout_part) stays a join.
+
+The kinds of the two nets (KIND_JOINS, #281): an inout port to a select
+gives the joined bit one kind by Table 23-1 (23.3.3.7), an alias joins nets
+of one kind (10.11), and a switch leaves each net its own (28.8). Every
+pair of kinds x the net that has the delay x the driver (none, a weak one
+on the first net, a three-state gate on the second). The undelayed value
+comes from the rules of tools/gen_resolution_matrix.py and, through a
+switch, of tools/charge_reference.py; a net with a delay shows it after the
+delay, its pull or supply included, and x before. Each case also prints the
+strengths at the end and the other bit of the select, which nothing joins.
 """
 
 import argparse
@@ -44,6 +54,8 @@ import re
 
 import charge_reference as charge
 import gen_module_path_matrix as paths
+import gen_port_kind_matrix as port_kinds
+import gen_resolution_matrix as resolution
 import module_path_reference as reference
 
 NET_DELAYS = {1: (5,), 2: (5, 9), 3: (5, 9, 11)}
@@ -374,8 +386,108 @@ def network_design(join, container):
     return '\n'.join(modules + top) + '\n', expected + ['done']
 
 
+KIND_JOINS = ('port', 'alias', 'tran')
+# The kinds that charge_reference's network models, by the net's own driver.
+TRAN_KINDS = ('wire', 'tri0', 'tri1', 'supply0', 'supply1')
+KIND_DRIVERS = {
+    'none': None,
+    'weak_first': (0, 'assign (weak0, weak1) {} = a;', lambda v: (v['a'], 3, 3)),
+    'gate_second': (1, 'bufif1 ({}, a, en);',
+                    lambda v: (v['a'] if v['en'] == '1' else 'z', 6, 6)),
+}
+
+
+def kind_ranges(join, kinds, driver, values):
+    """The undelayed ranges of the two nets of one pair of kinds."""
+    found = KIND_DRIVERS[driver]
+    if join != 'tran':
+        # One physical bit, with one kind and one implicit driver.
+        kind = port_kinds.effective(*kinds) if join == 'port' else kinds[0]
+        return [resolution.resolve(kind, [found[2](values)] if found else [])] * 2
+    network = charge.Network()
+    nodes = (network.node('wire'), network.node('wire'))
+    network.switch(nodes[0], nodes[1], 'tran')
+    for node, kind in zip(nodes, kinds):
+        if kind in resolution.OWN:
+            network.device(node, lambda r, v, own=resolution.OWN[kind]: own)
+    if found:
+        network.device(nodes[found[0]],
+                       lambda r, v: resolution.driver_range(*found[2](r)))
+    network.start(values)
+    return [network.values[n] for n in nodes]
+
+
+def kinds_design(join, side):
+    """Every pair of kinds and every driver of one join, with the delay on
+    one side; every second case is in a generate block."""
+    if join == 'port':
+        pairs = [(a, b) for a in resolution.KINDS for b in resolution.KINDS]
+    elif join == 'alias':
+        pairs = [(a, a) for a in resolution.KINDS]
+    else:
+        pairs = [(a, b) for a in TRAN_KINDS for b in TRAN_KINDS]
+    delays = SIDES[side]
+    texts = [delay_text(d) + ' ' if d else '' for d in delays]
+    modules, items, ends, expected, last = ['`timescale 1ns/1ns'], [], [], [], []
+    final = dict(INITIAL)
+    for _, source, value in paths.BASIC:
+        final[source] = value
+    k = 0
+    for kinds in pairs:
+        for driver, found in KIND_DRIVERS.items():
+            name = f'{kinds[0]}_{kinds[1]}_{driver}'
+            scope = f'g{k}.' if k % 2 else ''
+            first, second = f'n{k}', f'm{k}'
+            text = []
+            if join == 'port':
+                inside = found[1].format('p') if found and found[0] == 0 else ''
+                modules.append(f'module io{k}(p, a); inout p; input a; '
+                               f'{kinds[0]} {texts[0]}p; {inside} endmodule')
+                text += [f'{kinds[1]} [1:0] {texts[1]}m{k};', f'io{k} u{k}(m{k}[0], a);']
+                first, second = f'u{k}.p', f'm{k}[0]'
+            else:
+                text += [f'{kinds[0]} {texts[0]}{first}; {kinds[1]} {texts[1]}{second};',
+                         f'alias {first} = {second};' if join == 'alias' else
+                         f'tran t{k}({first}, {second});']
+            if found and not (join == 'port' and found[0] == 0):
+                text.append(found[1].format((first, second)[found[0]]))
+            for index, (net, label) in enumerate(((first, 'first'), (second, 'second'))):
+                text.append(f'always @({net}) if ($time > 0) '
+                            f'$display("{name} {label} %0t %b", $time, {net});')
+                function = (lambda v, j=join, ks=kinds, d=driver, i=index:
+                            char(kind_ranges(j, ks, d, v)[i]))
+                out = (published(function, paths.BASIC, delays[index]) if delays[index]
+                       else at_once(function, paths.BASIC))
+                expected += [line for line in lines(f'{name} {label}', out)
+                             if line.split()[2] != '0']
+            shown = [charge.show(r) for r in kind_ranges(join, kinds, driver, final)]
+            if join == 'port':
+                shown.append(charge.show(resolution.resolve(kinds[1], [])))
+            nets = [first, second] + ([f'm{k}[1]'] if join == 'port' else [])
+            ends.append(f'$display("{name} end{" %v" * len(nets)}", '
+                        + ', '.join(scope + net for net in nets) + ');')
+            last.append(f'{name} end ' + ' '.join(shown))
+            items += [f'if (1) begin : g{k}', *text, 'end'] if scope else text
+            k += 1
+    body = script(paths.BASIC)
+    at = next(i for i, line in enumerate(body) if '$display("done")' in line)
+    body[at + 1:at + 1] = ['    ' + line for line in ends]
+    top = ['module top;', "  reg a = 1'b0, en = 1'b1, b = 1'b0;",
+           *['  ' + line for line in items], *body]
+    return '\n'.join(modules + top) + '\n', expected + ['done'] + last
+
+
 def hand():
     """(name, source, stdout, flags), the expectations written by hand."""
+    # A MOS switch is a driver like another: the net with a pull of its own
+    # is x until its first delayed value (O16), here the switch's 0 after
+    # the fall delay; with the switch off, the pull after the rise delay.
+    yield ('device_pull',
+           '`timescale 1ns/1ns\nmodule top;\n  reg a = 0, on = 1, off = 0;\n'
+           '  tri1 #(5, 9, 11) n, m; nmos g(n, a, on); nmos h(m, a, off);\n'
+           '  initial begin #1 $display("%0t %b %b", $time, n, m); #5 $display("%0t %b %b", '
+           '$time, n, m);\n    #4 $display("%0t %v %v", $time, n, m); end\nendmodule\n',
+           '1 x x\n6 x 1\n10 St0 Pu1\n', [])
     # A force takes effect at once and the delayed update continues; a
     # release reads the current delayed value (O13, the net-force model).
     # n: x to 0 at 5, 1 at 25; forced 0 at 30; a falls at 32 (0 due at 37);
@@ -543,6 +655,11 @@ def cases():
         for container in CONTAINERS:
             source, expected = network_design(join, container)
             yield {'name': f'net_delay_network_{join}_{container}', 'source': source,
+                   'expected_lines': expected}
+    for join in KIND_JOINS:
+        for side in SIDES:
+            source, expected = kinds_design(join, side)
+            yield {'name': f'net_delay_kinds_{join}_{side}', 'source': source,
                    'expected_lines': expected}
     for name, source, stdout, flags in hand():
         case = {'name': 'net_delay_' + name, 'source': source, 'flags': flags}

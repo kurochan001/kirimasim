@@ -150,14 +150,15 @@ void Lowerer::finishStrengthNets() {
                          ? std::vector<Range>(design_.slot(at.inside).type.width, Range{-6, 6})
                          : strengthInitial_.at(at.inside);
         // Devices, nested relays and a network (P6 M5, O16) alone leave a
-        // bit of the private net at its unwritten value (z, or a trireg's x
-        // at its size) until they first publish or the network is first
-        // solved; the bit is still written, so it starts at X.
+        // bit of the private net at its unwritten value (z, a pull, a supply
+        // or a trireg's x at its size) until they first publish or the
+        // network is first solved; the bit is still written, so it starts
+        // at X.
         const auto& inside = design_.slot(at.inside);
         const auto unwritten = inside.kind == sir::SlotKind::Trireg
                                    ? Range{static_cast<std::int8_t>(-inside.charge),
                                            static_cast<std::int8_t>(inside.charge)}
-                                   : Range{};
+                                   : initialPoint(inside.kind);
         for (const auto& [id, output] : mosOutputs_)
             if (output.target.slot == at.inside && start[output.target.lsb] == unwritten)
                 start[output.target.lsb] = {-6, 6};
@@ -176,6 +177,12 @@ void Lowerer::finishStrengthNets() {
     std::set<sir::SlotId> loadNets;
     for (const auto& relay : loadRelays_)
         loadNets.insert(relay.target);
+    // A net with a delay gets its whole value from the relay of its private
+    // net (delayNets), the pull or supply of the kind that its bit has where
+    // it is joined included (Table 23-1), so it has no implicit driver.
+    std::set<sir::SlotId> delayedNets;
+    for (const auto& row : design_.netDelays)
+        delayedNets.insert(row.net);
     const auto addNet = [&](sir::SlotId net, sir::SourceLoc where) {
         auto& slot = design_.slot(net);
         slot.flags |= sir::kNeedsStrength;
@@ -221,7 +228,8 @@ void Lowerer::finishStrengthNets() {
                                                  component,
                                                  published,
                                                  where});
-                if ((pull || supply) && (view == portBits_.end() || view->second.implicitOwner))
+                if ((pull || supply) && !delayedNets.contains(net) &&
+                    (view == portBits_.end() || view->second.implicitOwner))
                     design_.strengthOrigins.push_back(
                         {node, sir::kNone, initialPoint(kind),
                          pull ? sir::StrengthOriginKind::Pull : sir::StrengthOriginKind::Supply,
