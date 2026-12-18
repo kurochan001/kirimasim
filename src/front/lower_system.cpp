@@ -457,6 +457,7 @@ void Lowerer::lowerPostponed(const ast::CallExpression& call, bool monitor, bool
     p.blocks.resize(1);
     const auto id = static_cast<sir::ProcessId>(design_.processes.size());
     design_.processes.push_back(std::move(p));
+    if (monitor) monitors_.insert(id);
     Body saved = std::move(b_);
     b_ = Body{};
     b_.proc = id;

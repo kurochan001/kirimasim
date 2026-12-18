@@ -1040,6 +1040,14 @@ public:
         const ast::Type* valueType = nullptr;
     };
     static std::optional<CoverageOptionAccess> coverageOptionAccess(const ast::Expression& e);
+    struct OptionRead {
+        slang::SourceLocation at;
+        bool type = false;  ///< Of type_option, not of an instance's option.
+    };
+    /// Refuses the reads of options that a process waits on (9.4, 10.3.2):
+    /// the coverage runtime tells nobody that an option changed.
+    void
+    refuseOptionWaits(const std::map<sir::ProcessId, std::set<sir::SubroutineId>>& implicitCallees);
     /// Whether a symbol is the option or type_option structure that slang
     /// declares in a covergroup, point or cross (19.7). The coverage runtime
     /// holds its members, so it has no storage of its own.
@@ -2077,6 +2085,13 @@ private:
     std::map<sir::SubroutineId, std::vector<VirtualRead>> subVirtualReads_;
     /// Event-object reads need named-event sensitivity, not slot changes.
     std::set<sir::SubroutineId> triggeredReaders_;
+    /// The reads of covergroup options in each body (lowerCoverageOption).
+    std::map<sir::ProcessId, std::vector<OptionRead>> optionReads_;
+    std::map<sir::SubroutineId, std::vector<OptionRead>> subOptionReads_;
+    /// What processes wait on apart from their triggers: the conditions of
+    /// waits, the expressions of event controls and the $monitor processes.
+    std::set<sir::SubroutineId> waitedOn_;
+    std::set<sir::ProcessId> monitors_;
     /// The subroutines each body calls, by process and by subroutine.
     struct Calls {
         std::map<sir::ProcessId, std::vector<sir::SubroutineId>> byProcess;

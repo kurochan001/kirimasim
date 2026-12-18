@@ -1289,6 +1289,8 @@ void Lowerer::dropProcesses(sir::ProcessId first) {
     combReads_.erase(first);
     combLocals_.erase(first);
     implicitLocations_.erase(implicitLocations_.lower_bound(first), implicitLocations_.end());
+    optionReads_.erase(optionReads_.lower_bound(first), optionReads_.end());
+    monitors_.erase(monitors_.lower_bound(first), monitors_.end());
     std::erase_if(containerSelections_, [&](const auto& entry) {
         return !entry.first.first && entry.first.second >= first.index();
     });
@@ -1617,6 +1619,7 @@ void Lowerer::finishDesign() {
                                 [&](const auto sub) { return triggeredReaders_.contains(sub); }))
             report(at, "implicit sensitivity to named-event triggered values");
     }
+    refuseOptionWaits(implicitCallees);
 }
 
 void Lowerer::finishDrives() {

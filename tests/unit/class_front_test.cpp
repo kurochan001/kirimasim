@@ -230,6 +230,86 @@ TEST(ClassFront, CoverageTypeOptionsAreReadAndAssignedByMemberOnly) {
             }
         }
 }
+TEST(ClassFront, WaitsForAChangeOfACoverageOptionAreRefused) {
+    // Nothing tells a process that an option changed (19.7.1, 19.10), so a
+    // read that a process waits on is refused, and one that happens at a time
+    // of its own stays. A reference through the handle of a covergroup adds
+    // nothing to always_comb, as for a class object (9.2.2.2.1).
+    const std::string_view head =
+        "module top;int x,w;reg c;covergroup cg;a:coverpoint x{bins b={1};}b:coverpoint x{bins "
+        "b={1};}ab:cross a,b;endgroup cg h=new;function automatic int f();return ~;endfunction "
+        "function automatic int g();return f();endfunction class M;function int m();return "
+        "~;endfunction endclass M o=new;";
+    enum class Of { Any, Type, Instance };
+    struct Place {
+        std::string_view text;
+        Of of;
+    };
+    // slang lets no option of an instance into a continuous assignment, a
+    // force or $monitor.
+    const std::vector<Place> refused = {
+        {"assign w=~;", Of::Type},
+        {"wire [31:0] n=~;", Of::Type},
+        {"sub u(~);endmodule module sub(input int p);", Of::Type},
+        {"wire n;buf u(n,~[2]);", Of::Type},
+        {"always_comb w=~;", Of::Type},
+        {"always_comb w=g();", Of::Type},
+        {"always_latch w=~;", Of::Type},
+        {"if(1) begin:gen always_comb w=~;end", Of::Type},
+        {"always @* w=~;", Of::Any},
+        {"always @(~+1) w=1;", Of::Any},
+        {"initial begin wait(~==4);end", Of::Any},
+        {"initial begin wait(g()==4);end", Of::Any},
+        {"initial begin wait(o.m()==4);end", Of::Any},
+        {"initial fork begin wait(~==4);end join", Of::Any},
+        {"task automatic t();wait(~==4);endtask initial t();", Of::Any},
+        {"class W;task run();wait(~==4);endtask endclass W z=new;initial z.run();", Of::Any},
+        {"initial begin @(~+1);end", Of::Any},
+        {"initial begin @(posedge c or g());end", Of::Any},
+        {"initial w=@(~+1) 1;", Of::Any},
+        {"initial w<=@(~+1) 1;", Of::Any},
+        {"covergroup k@(~+1);coverpoint x{bins b={0};}endgroup k z=new;", Of::Any},
+        {"initial $monitor(\"%0d\",~);", Of::Type},
+        {"initial assign w=~;", Of::Type},
+        {"initial force w=~;", Of::Type}};
+    const std::vector<Place> accepted = {{"initial w=~;", Of::Any},
+                                         {"initial $strobe(\"%0d\",~);", Of::Type},
+                                         {"always @(posedge c iff ~==4) w=1;", Of::Any},
+                                         {"initial begin @(posedge c iff g()==4);end", Of::Any},
+                                         {"always_ff @(posedge c) w<=~;", Of::Any},
+                                         {"assign w=g();", Of::Any},
+                                         {"always_comb w=~;", Of::Instance},
+                                         {"always_comb w=g();", Of::Instance},
+                                         {"always_latch w=~;", Of::Instance}};
+    const std::vector<std::pair<std::string_view, Of>> reads = {
+        {"cg::type_option.weight", Of::Type},    {"h.type_option.weight", Of::Type},
+        {"cg::a::type_option.weight", Of::Type}, {"cg::ab::type_option.weight", Of::Type},
+        {"h.option.weight", Of::Instance},       {"h.a.option.weight", Of::Instance}};
+    for (const auto& [read, of] : reads) {
+        const auto compiled = [&](const Place& place) {
+            std::string text = std::string(head) + std::string(place.text) + " endmodule";
+            for (auto at = text.find('~'); at != std::string::npos; at = text.find('~', at))
+                text.replace(at, 1, read);
+            return compile(text);
+        };
+        for (const auto& place : refused) {
+            if (place.of != Of::Any && place.of != of) continue;
+            const auto result = compiled(place);
+            EXPECT_FALSE(result.success) << read << " | " << place.text;
+            EXPECT_TRUE(result.unsupported) << read << " | " << place.text << "\n"
+                                            << result.diagnostics << result.verifyErrors;
+            EXPECT_NE(result.diagnostics.find("waiting for a change of '"), std::string::npos)
+                << read << " | " << place.text << "\n"
+                << result.diagnostics;
+        }
+        for (const auto& place : accepted) {
+            if (place.of != Of::Any && place.of != of) continue;
+            const auto result = compiled(place);
+            EXPECT_TRUE(result.success) << read << " | " << place.text << "\n"
+                                        << result.diagnostics << result.verifyErrors;
+        }
+    }
+}
 TEST(ClassFront, UnsupportedClassBoundariesAreSourceDiagnostics) {
     for (const auto* source :
          {"class Box;int data;endclass module top;Box a;int r;initial begin a=new;"

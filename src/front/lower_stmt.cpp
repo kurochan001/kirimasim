@@ -1196,6 +1196,7 @@ void Lowerer::lowerWait(const ast::WaitStatement& w) {
     // becomes true (9.4.3, SIR_SPEC.md 7.2).
     const slang::SourceLocation sl = w.sourceRange.start();
     const sir::SubroutineId id = guardOf(w.cond, "wait", sl);
+    waitedOn_.insert(id);
     const sir::BlockId cont = newBlock();
     terminate(Op::WaitCond, {Operand::subroutine(id), Operand::block(cont)}, sl);
     setBlock(cont);
@@ -1314,6 +1315,7 @@ sir::SubroutineId Lowerer::waiterWith(sir::SubroutineKind kind, sir::Type return
     b_ = std::move(saved);
     // What the guard's calls write counts as the waiting body's.
     callees_.of(b_).push_back(id);
+    if (kind == sir::SubroutineKind::Watch) waitedOn_.insert(id);
     // A VPI application requests the expression during calltf. An
     // evaluator, unlike a scheduler predicate, may have side effects.
     if (kind == sir::SubroutineKind::VpiArgument) return id;

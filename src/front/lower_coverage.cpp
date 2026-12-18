@@ -1472,7 +1472,47 @@ Val Lowerer::declaredTypeOption(const CoverageOptionAccess& access) {
                                                            : 0U);
 }
 
+void Lowerer::refuseOptionWaits(
+    const std::map<sir::ProcessId, std::set<sir::SubroutineId>>& implicitCallees) {
+    const auto refuse = [&](const auto& reads, auto body, bool typeOnly) {
+        const auto found = reads.find(body);
+        if (found == reads.end()) return;
+        for (const OptionRead& read : found->second)
+            if (read.type || !typeOnly)
+                report(read.at, std::string("waiting for a change of '") +
+                                    (read.type ? "type_option" : "option") + "' of a covergroup");
+    };
+    // A process that waits for what its own body reads. References through a
+    // handle add nothing to always_comb and always_latch, whose sensitivity
+    // takes in the functions they call (9.2.2.2.1).
+    for (std::uint32_t i = 0; i < design_.processes.size(); ++i) {
+        const sir::ProcessId id{i};
+        const auto kind = design_.process(id).kind;
+        const bool comb = kind == sir::ProcessKind::Comb || kind == sir::ProcessKind::Latch;
+        if (comb || kind == sir::ProcessKind::CombAt || kind == sir::ProcessKind::Cont ||
+            kind == sir::ProcessKind::Override || monitors_.contains(id))
+            refuse(optionReads_, id, comb);
+        if (const auto called = implicitCallees.find(id); comb && called != implicitCallees.end())
+            for (const auto sub : called->second)
+                refuse(subOptionReads_, sub, true);
+    }
+    // The condition of a wait and the expression of an event control, with
+    // every function and method that they call.
+    std::vector<sir::SubroutineId> pending(waitedOn_.begin(), waitedOn_.end());
+    std::set<sir::SubroutineId> seen;
+    while (!pending.empty()) {
+        const auto sub = pending.back();
+        pending.pop_back();
+        if (!seen.insert(sub).second) continue;
+        refuse(subOptionReads_, sub, false);
+        if (const auto called = callees_.bySubroutine.find(sub);
+            called != callees_.bySubroutine.end())
+            pending.insert(pending.end(), called->second.begin(), called->second.end());
+    }
+}
+
 Val Lowerer::lowerCoverageOption(const CoverageOptionAccess& access, slang::SourceLocation sl) {
+    (b_.isSub ? subOptionReads_[b_.sub] : optionReads_[b_.proc]).push_back({sl, access.type});
     const bool text = access.member == "name" || access.member == "comment";
     const auto stored = text ? sir::Type{sir::TypeKind::String, 0} : sir::s2(32);
     const auto item = constant(sir::u2(32), coverageItemOrdinal(*access.group, access.item, sl));
