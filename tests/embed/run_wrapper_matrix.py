@@ -40,6 +40,8 @@ import tempfile
 from pathlib import Path
 from typing import NamedTuple
 
+import verilator_host
+
 WIDTHS = (1, 31, 32, 33, 63, 64, 65, 127, 128, 129)
 CYCLES = 12  # Each phase of the inputs runs three times.
 
@@ -313,8 +315,6 @@ VERILATOR_LINES = [
     (re.compile(r"^\[\d+\] %Fatal: "), "%Fatal"),
     (re.compile(r"^Aborting\.\.\.$"), "Aborting"),
 ]
-VERILATOR_FLAGS = ["--binary", "--timing", "--build-jobs", "1", "-Wno-lint", "-Wno-style",
-                   "--top-module", "tb"]
 
 
 class Outcome(NamedTuple):
@@ -330,10 +330,10 @@ def run(command, cwd):
     return Outcome(True, done.returncode, done.stdout, done.stderr)
 
 
-def verilator_run(verilator, d, tb, sources, build, library=None):
+def verilator_run(verilator, options, d, tb, sources, build, library=None):
     """H built by Verilator (with the library, if given) and run."""
     build.mkdir(parents=True)
-    command = [verilator, *VERILATOR_FLAGS, "-Mdir", build, tb, *sources]
+    command = [verilator, *options, "-Mdir", build, tb, *sources]
     if library is not None:
         command += ["-LDFLAGS", f"{library} -Wl,-rpath,{library.parent}"]
     made = run(command, d)
@@ -362,6 +362,7 @@ def main():
     parser.add_argument("--kirimasim", required=True)
     parser.add_argument("--host", choices=("kirimasim", "verilator"), default="kirimasim")
     parser.add_argument("--verilator", help="the Verilator executable, for --host=verilator")
+    verilator_host.add_arguments(parser)
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     parser.add_argument("--keep", help="a directory to keep the files in")
     args = parser.parse_args()
@@ -373,6 +374,7 @@ def main():
             print(f"wrapper matrix: no Verilator at {args.verilator!r}; not run")
             return 77
     hosts = ("vm", "native") if args.host == "kirimasim" else ("verilator",)
+    options = verilator_host.options(args)
     library = "lib{}" + (".dylib" if sys.platform == "darwin" else ".so")
     failures = []
     rows = 0
@@ -429,13 +431,15 @@ def main():
                     if host == "verilator":
                         build = d / "verilator" / Path(tb).stem
                         runs[(key, "direct")] = pool.submit(
-                            verilator_run, args.verilator, d, tb, [f"{top}.sv"], build / "direct")
+                            verilator_run, args.verilator, options, d, tb, [f"{top}.sv"],
+                            build / "direct")
                         for inside in ("vm", "native"):
                             if made.get((d, inside)):
                                 lib = d / f"lib_{inside}"
                                 runs[(key, inside)] = pool.submit(
-                                    verilator_run, args.verilator, d, tb, [lib / f"{top}.sv"],
-                                    build / inside, lib / library.format(top))
+                                    verilator_run, args.verilator, options, d, tb,
+                                    [lib / f"{top}.sv"], build / inside,
+                                    lib / library.format(top))
                         continue
                     # The generated modules of H go to a cache of this test's own.
                     common = [f"--tier={host}", f"--state={state}",

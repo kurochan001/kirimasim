@@ -30,12 +30,15 @@ add_test(NAME embed/wrapper_matrix
 set_tests_properties(embed/wrapper_matrix PROPERTIES LABELS Cli TIMEOUT 1200)
 
 # The same matrix with Verilator as the host (M3), where CMake finds it; the
-# test is skipped without it.
+# test is skipped without it. In a build with sanitizers the host links their
+# runtimes (verilator_host.py).
 find_program(KIRIMASIM_VERILATOR NAMES verilator)
 add_test(NAME embed/wrapper_matrix_verilator
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_wrapper_matrix.py
         --kirimasim $<TARGET_FILE:kirimasim> --host=verilator
-        --verilator=${KIRIMASIM_VERILATOR})
+        --verilator=${KIRIMASIM_VERILATOR}
+        --cxx ${CMAKE_CXX_COMPILER}
+        "--flags=${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${embed_build_type}}")
 set_tests_properties(embed/wrapper_matrix_verilator PROPERTIES
     LABELS Cli SKIP_RETURN_CODE 77 TIMEOUT 1800)
 
@@ -46,5 +49,7 @@ add_test(NAME embed/wave_matrix
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_wave_matrix.py
         --kirimasim $<TARGET_FILE:kirimasim>
         --fst-decoder $<TARGET_FILE:kirimasim_fst_dependency>
-        --verilator=${KIRIMASIM_VERILATOR})
+        --verilator=${KIRIMASIM_VERILATOR}
+        --cxx ${CMAKE_CXX_COMPILER}
+        "--flags=${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${embed_build_type}}")
 set_tests_properties(embed/wave_matrix PROPERTIES LABELS Cli TIMEOUT 1200)

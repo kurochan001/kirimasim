@@ -34,6 +34,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import verilator_host
+
 DESIGN = """`timescale 1ns/1ps
 module wv_leaf(input logic clk, input logic [7:0] a, output logic [7:0] b);
   logic [7:0] r = 8'h00;
@@ -97,9 +99,6 @@ MODES = {
     "scope": ("", ["--wave=w.vcd", "--wave-scope=*.leaf"], "w.vcd", ["--wave=w.vcd"]),
     "stop": (STOP, ["--wave=w.vcd"], "w.vcd", ["--wave=w.vcd"]),
 }
-
-VERILATOR_FLAGS = ["--binary", "--timing", "--build-jobs", "1", "-Wno-lint", "-Wno-style",
-                   "--top-module", "tb"]
 
 
 def run(command, cwd):
@@ -175,6 +174,7 @@ def main():
     parser.add_argument("--kirimasim", required=True)
     parser.add_argument("--fst-decoder", required=True)
     parser.add_argument("--verilator", help="also run H on this Verilator, if it is there")
+    verilator_host.add_arguments(parser)
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     parser.add_argument("--keep", help="a directory to keep the files in")
     args = parser.parse_args()
@@ -184,6 +184,7 @@ def main():
     if args.verilator and Path(args.verilator).is_file():
         if run([args.verilator, "--version"], ".").stdout.startswith("Verilator "):
             hosts.append("verilator")
+    host_options = verilator_host.options(args)
     library = "libwv_dut" + (".dylib" if sys.platform == "darwin" else ".so")
     failures = []
     rows = 0
@@ -239,7 +240,7 @@ def main():
                         build.mkdir()
 
                         def verilated(lib=lib, where=where, build=build):
-                            made = run([args.verilator, *VERILATOR_FLAGS, "-Mdir", build,
+                            made = run([args.verilator, *host_options, "-Mdir", build,
                                         where.parent / "tb.sv", lib / "wv_dut.sv", "-LDFLAGS",
                                         f"{lib / library} -Wl,-rpath,{lib}"], where)
                             return made if made.returncode != 0 else run([build / "Vtb"], where)
