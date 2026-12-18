@@ -2691,9 +2691,8 @@ MUTANTS = [
     ("verify: wildcard comparison accepts class handles in saved SIR", "src/sir/verify.cpp",
      "case Op::Wne: {\n                if (!isIntegral(ty(0)) || ty(0) != ty(1))",
      "case Op::Wne: {\n                if (!(isIntegral(ty(0)) || isClass(ty(0))) || ty(0) != ty(1))"),
-    ("front: a structure with no fields gets a slot number past the last", "src/front/lower.cpp",
-     "    if (leaves.empty())\n"
-     "        unsupported(sl, \"variable '\" + std::string(v.name) + \"' of a structure with no fields\");\n", ""),
+    ("front: the options of a covergroup get slots of their own", "src/front/lower.cpp",
+     "    if (isCoverageOptions(v))\n", "    if (false)\n"),
     ("judge: an exit code not written is 0 again", "tools/run_suite_test.py",
      'want_exit = meta.get("expected_exit")', 'want_exit = meta.get("expected_exit", "0")'),
     ("judge: this repository's suite does not compare an exit code that is not written",

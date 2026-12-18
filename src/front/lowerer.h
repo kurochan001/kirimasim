@@ -1040,6 +1040,10 @@ public:
         const ast::Type* valueType = nullptr;
     };
     static std::optional<CoverageOptionAccess> coverageOptionAccess(const ast::Expression& e);
+    /// Whether a symbol is the option or type_option structure that slang
+    /// declares in a covergroup, point or cross (19.7). The coverage runtime
+    /// holds its members, so it has no storage of its own.
+    static bool isCoverageOptions(const ast::Symbol& symbol);
     Val lowerCoverageOption(const CoverageOptionAccess& access, slang::SourceLocation sl);
     void lowerCoverageOptionInits(const ast::CovergroupType& group, const CoverageLayout& layout,
                                   const Val& handle, slang::SourceLocation sl);

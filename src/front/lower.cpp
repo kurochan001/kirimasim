@@ -964,10 +964,15 @@ sir::SlotId Lowerer::structSlots(const ast::ValueSymbol& v, slang::SourceLocatio
     };
     if (v.kind == ast::SymbolKind::Net && !inputPort())
         unsupported(sl, "net of an unpacked structure type");
+    // The coverage runtime holds the options of a covergroup. A read or an
+    // assignment of one member goes there (coverageOptionAccess); slots made
+    // here would hold values that it never sees.
+    if (isCoverageOptions(v))
+        unsupported(sl, "'" + std::string(v.name) +
+                            "' of a covergroup except to read or assign one member");
     std::vector<Leaf> leaves;
     structLeaves(v.getType(), "", leaves);
-    // No leaves, no slots, and no slot number to give back: the option
-    // structures of a covergroup, whose members slang does not list as fields.
+    // No leaves, no slots, and no slot number to give back.
     if (leaves.empty())
         unsupported(sl, "variable '" + std::string(v.name) + "' of a structure with no fields");
     const auto first = static_cast<sir::SlotId>(design_.slots.size());

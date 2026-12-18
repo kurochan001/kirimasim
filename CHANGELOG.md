@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The external [test judge](docs/spec/TEST_SUITE.md#external-kirimasim-tests-cases) now checks output, diagnostics, waveform expectations and explicit numeric exit statuses (#264).
 - A net with a delay that an inout port joins to a net of another kind no longer keeps the pull or supply of its declared kind. Until its first delayed value it is x, also when it is a `tri0`, `tri1`, `supply0` or `supply1` (#281).
 - A module path runs when an output or inout port joins its destination to a select of a `wand`, `wor` or `uwire`. It ended with an internal error (#282).
+- `type_option` of a covergroup, point or cross is refused as unsupported where it is used other than to read or assign one member, for example by `++`, as an `output` or `ref` argument or with `%p`. Version 0.6.2 ran these uses with wrong values and no message.
 
 ## [0.6.2] - 2026-12-16
 

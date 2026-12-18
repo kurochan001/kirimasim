@@ -1404,6 +1404,12 @@ std::uint32_t Lowerer::coverageItemOrdinal(const ast::CovergroupType& group,
     return static_cast<std::uint32_t>(it - layout.items.begin());
 }
 
+bool Lowerer::isCoverageOptions(const ast::Symbol& symbol) {
+    return symbol.kind == ast::SymbolKind::ClassProperty &&
+           symbol.as<ast::ClassPropertySymbol>().flags.has(ast::VariableFlags::CompilerGenerated) &&
+           (symbol.name == "option" || symbol.name == "type_option");
+}
+
 std::optional<Lowerer::CoverageOptionAccess>
 Lowerer::coverageOptionAccess(const ast::Expression& e) {
     // option.m or type_option.m, where option and type_option are the
@@ -1419,11 +1425,7 @@ Lowerer::coverageOptionAccess(const ast::Expression& e) {
     } else if (const auto* named = value.as_if<ast::NamedValueExpression>()) {
         property = &named->symbol;
     }
-    if (!property || property->kind != ast::SymbolKind::ClassProperty ||
-        !property->as<ast::ClassPropertySymbol>().flags.has(
-            ast::VariableFlags::CompilerGenerated) ||
-        (property->name != "option" && property->name != "type_option"))
-        return {};
+    if (!property || !isCoverageOptions(*property)) return {};
     const auto* scope = property->getParentScope();
     if (!scope) return {};
     CoverageOptionAccess result;

@@ -161,6 +161,75 @@ TEST(ClassFront, CovergroupOptionStructuresAreSourceDiagnostics) {
         EXPECT_TRUE(compiled.verifyErrors.empty()) << source << compiled.verifyErrors;
     }
 }
+TEST(ClassFront, CoverageTypeOptionsAreReadAndAssignedByMemberOnly) {
+    // The coverage runtime holds the type options (19.7.1), and only a read
+    // and a plain assignment of one member reach it. Every other use is
+    // refused: a variable of its own would hold values that it never sees.
+    const std::string_view head =
+        "module top;int x,y;covergroup cg;a:coverpoint x{bins b={1};}b:coverpoint y{bins b={1};}"
+        "c:cross a,b;endgroup var type(@) s;"
+        "function automatic int byRef(ref int v);return v;endfunction "
+        "function automatic void setRef(ref int v);v=4;endfunction "
+        "function automatic void setOut(output int v);v=4;endfunction "
+        "function automatic void addInOut(inout int v);v=v+4;endfunction "
+        "function automatic void whole(type(@) v);y=v.weight;endfunction ";
+    const std::vector<std::string_view> owners = {"cg::type_option", "cg::a::type_option",
+                                                  "cg::c::type_option"};
+    const std::vector<std::string_view> containers = {
+        "initial begin # end", "task automatic t();# endtask initial t();",
+        "initial fork begin # end join", "if(1) begin:g initial begin # end end",
+        "class Box;task run();# endtask endclass Box o;initial begin o=new;o.run();end"};
+    const std::vector<std::string_view> accepted = {"y=@.weight;", "@.weight=4;", "y=@.weight[0];",
+                                                    "$display(\"%s\",@.comment);", "y=s.weight;"};
+    const std::vector<std::string_view> refused = {"@.weight++;",
+                                                   "y=++@.weight;",
+                                                   "@.weight+=3;",
+                                                   "y=byRef(@.weight);",
+                                                   "setRef(@.weight);",
+                                                   "setOut(@.weight);",
+                                                   "addInOut(@.weight);",
+                                                   "void'($sscanf(\"7\",\"%d\",@.weight));",
+                                                   "{x,y,@.weight}={32'd1,32'd2,32'd3};",
+                                                   "@.weight[2]=1;",
+                                                   "$display(\"%p\",@);",
+                                                   "s=@;",
+                                                   "@=s;",
+                                                   "y=32'(s==@);",
+                                                   "whole(@);",
+                                                   "@(@.weight)y=1;"};
+    const auto put = [](std::string text, char mark, std::string_view with) {
+        // "@(" is an event control, not the mark.
+        for (std::size_t at = 0; (at = text.find(mark, at)) != std::string::npos;) {
+            if (mark == '@' && text.compare(at, 3, "@(@") == 0) {
+                ++at;
+                continue;
+            }
+            text.replace(at, 1, with);
+            at += with.size();
+        }
+        return text;
+    };
+    for (const auto owner : owners)
+        for (const auto container : containers) {
+            const auto compiled = [&](std::string_view use) {
+                const std::string body = put(std::string(container), '#', use);
+                return compile(put(std::string(head) + body + " endmodule", '@', owner));
+            };
+            for (const auto use : accepted) {
+                const auto result = compiled(use);
+                EXPECT_TRUE(result.success) << owner << " | " << container << " | " << use << "\n"
+                                            << result.diagnostics << result.verifyErrors;
+            }
+            for (const auto use : refused) {
+                const auto result = compiled(use);
+                EXPECT_FALSE(result.success) << owner << " | " << container << " | " << use;
+                EXPECT_TRUE(result.unsupported)
+                    << owner << " | " << container << " | " << use << "\n"
+                    << result.diagnostics << result.verifyErrors;
+                EXPECT_TRUE(result.verifyErrors.empty()) << result.verifyErrors;
+            }
+        }
+}
 TEST(ClassFront, UnsupportedClassBoundariesAreSourceDiagnostics) {
     for (const auto* source :
          {"class Box;int data;endclass module top;Box a;int r;initial begin a=new;"
