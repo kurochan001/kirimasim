@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A [name-table regression](tests/context/run_name_table.py) compares VM and native lookup with static islands enabled. The full check takes the 25 fixed workloads and Ibex as external inputs.
 
+### Changed
+
+- [Updated the slang base to `93c005b9`](docs/notes/slang-93c005b9-update.md). The front end now uses upstream member selection on virtual interface expressions and keeps patch 49 only for access through clocking blocks.
+
 ### Fixed
 
 - DPI-C task exports now propagate a disable or process kill through the importing task without copying cancelled outputs (#249).

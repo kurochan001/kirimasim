@@ -155,12 +155,12 @@ The [0.6.2 archives](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.
 
 The default VM interprets SIR directly. With `--tier=native`, eligible processes run as generated C++ and the rest run on the VM. The simulator is still in development and is not ready for production projects.
 
-The slang pin is [`6a300f10`](cmake/Dependencies.cmake), based on upstream `ee345d42`
+The slang pin is [`e621df33`](cmake/Dependencies.cmake), based on upstream `93c005b9`
 with [forty-nine fixes](docs/notes/slang-patches.md).
-The maintainer holds 46 reports and keeps patches 4 and 48 after upstream closed the issues without changes. Upstream fixed the problem covered by patch 49. The next pin update will bring in that fix.
+The maintainer holds 46 reports and keeps patches 4 and 48 after upstream closed the issues without changes. Upstream now handles ordinary member selection on virtual interface expressions. Patch 49 remains only for paths through a clocking block, such as `get().cb.sig`.
 Accepted syntax can still lack executable
 lowering; unsupported forms generally stop with a source-position diagnostic.
-The [dependency update record](docs/notes/slang-ee345d42-update.md) covers the
+The [dependency update record](docs/notes/slang-93c005b9-update.md) covers the
 selected fixes, compatibility checks and remaining gaps.
 
 See the [changelog](CHANGELOG.md) and [status history](docs/STATUS_HISTORY.md) for earlier releases and milestones.

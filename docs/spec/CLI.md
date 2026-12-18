@@ -118,7 +118,7 @@ on again (added 2026-12-15, approved).
 The existing compatibility delegation is implemented through the pinned slang
 profiles. Omitted/`default` preserves strict defaults; `vcs` and `all` select
 exactly that revision's compilation/analysis flags and diagnostic baselines.
-The [current pin inventory](../measurements/2026-12-15/compatibility-ee345d42-profiles.json)
+The [current pin inventory](../measurements/2026-12-18/compatibility-93c005b9-profiles.json)
 includes dynamic-array writer relaxation in `vcs` and `all`; executable driver
 reanalysis clears it under the existing source-writer restrictions. Since the pin
 `ee345d42`, `vcs` and `all` also accept assignments between unpacked arrays whose
@@ -126,9 +126,9 @@ elements differ only in being two-state or four-state, converted element by
 element, and a space between the grave accent and the name of a directive.
 [Mode details](../notes/compatibility-execution.md) enumerate the relaxations,
 including `vcs` include-directory-first lookup and later macro-continuation
-whitespace handling; `all` does not enable those two defaults. Repeated mode
-values use the pinned enum parser's last occurrence. Empty/unknown names are
-input errors. No language-version switch is added. Frontend acceptance does
+whitespace handling; `all` does not enable those two defaults. For repeated `--compat` options, the last occurrence wins
+with each command file expanded at its `-f` position. Empty or unknown names
+are input errors even when followed by a valid mode. No language-version switch is added. Frontend acceptance does
 not remove executable SIR restrictions: conflicting source drivers hidden by
 relaxed diagnostics receive a position-bearing compile error (2); actual SIR
 verifier failures retain internal-error classification (3).

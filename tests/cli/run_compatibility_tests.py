@@ -107,10 +107,19 @@ def main():
                         check('invalid compat ' + repr(value), 'clean.sv', ['--compat=' + value],
                               mode, transport, 2)
                     for first, second in [('default', 'vcs'), ('vcs', 'default')]:
-                        valid = second == 'vcs'  # The pinned enum option keeps its last occurrence.
+                        valid = second == 'vcs'  # CLI 2.1 keeps the last occurrence.
                         check('repeated modes ' + first + '/' + second, 'enum.sv',
                               ['--compat=' + first, '--compat=' + second], mode, transport,
                               0 if valid else 2, '1\n')
+                # A file contributes its options at the position of -f.
+                (root / 'nested.f').write_text('--compat=default\n--compat=vcs\n')
+                (root / 'outer.f').write_text('--compat=default\n-f nested.f\n')
+                check('nested file last', 'enum.sv', ['--compat=default', '-f', 'outer.f'],
+                      mode, 'command', 0, '1\n')
+                check('command last', 'enum.sv', ['-f', 'outer.f', '--compat=default'],
+                      mode, 'command', 2)
+                (root / 'invalid.f').write_text('--compat=unknown\n--compat=vcs\n')
+                check('invalid earlier mode', 'enum.sv', ['-f', 'invalid.f'], mode, 'command', 2)
                 for flags in (['--compat'], ['--compat-extra=all']):
                     check('unlisted option alias', 'clean.sv', flags, mode, 'command', 2)
                 for source, stdout in cases['positives'].items():

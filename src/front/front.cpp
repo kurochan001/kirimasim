@@ -26,6 +26,25 @@ namespace kirimasim::front {
 
 bool setUpDriver(slang::driver::Driver& driver, std::span<const std::string> args) {
     driver.addStandardArgs();
+    // CLI.md 2.1 uses the last --compat even inside an argument file. Slang
+    // now keeps the first enum there. Its string callbacks still see every
+    // occurrence in order, including nested -f and -F files.
+    driver.cmdLine.addRenameCommand("--compat,--kirimasim-compat");
+    driver.cmdLine.add(
+        "--kirimasim-compat",
+        [&driver](std::string_view mode) -> std::string {
+            using slang::driver::CompatMode;
+            if (mode == "default")
+                driver.options.compat = CompatMode::Default;
+            else if (mode == "vcs")
+                driver.options.compat = CompatMode::Vcs;
+            else if (mode == "all")
+                driver.options.compat = CompatMode::All;
+            else
+                return "invalid value for --compat (expected default, vcs or all)";
+            return {};
+        },
+        "Set the compatibility profile", "<mode>");
     std::vector<const char*> argv;
     argv.push_back("kirimasim");
     argv.push_back("--std=1800-2023");  // always IEEE 1800-2023 (CLI.md 2.1)
