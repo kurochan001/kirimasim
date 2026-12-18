@@ -520,10 +520,11 @@ TEST(ModulePaths, DestinationJoinedToAnotherNetIsOneDriverOfItsNetwork) {
                                    {5, resistive ? R{-5, -5} : range(0)}}));
     }
 }
-TEST(ModulePaths, DestinationNodeOtherThanWireOrTriIsRefusedWithOrWithoutEdges) {
-    // P6 M8 step 1 keeps M1's rule (O12): the node of a path's origin is
-    // wire or tri, whether or not edges join it; the nodes joined to it
-    // may be of any kind.
+TEST(ModulePaths, DestinationNodeOfTriregIsRefusedWithOrWithoutEdges) {
+    // A destination's own net is wire or tri (O12; the front and the SIR
+    // verifier check it), but a port that joins it to a net of another
+    // kind gives the joined bit that kind (23.3.3.7, Table 23-1), so the
+    // node of a path's origin may have any kind but trireg (#282).
     for (const auto kind : {k::NetKind::Wire, k::NetKind::Tri, k::NetKind::Wand, k::NetKind::Wor,
                             k::NetKind::Uwire, k::NetKind::Trireg}) {
         for (const bool joined : {false, true}) {
@@ -546,11 +547,10 @@ TEST(ModulePaths, DestinationNodeOtherThanWireOrTriIsRefusedWithOrWithoutEdges) 
                                  : std::span<const k::StrengthEdgeSpec>{}),
                       E::None);
             const k::ModulePathSpec path{{a, 0, 0, 1}, 0, k::ModulePathEdge::Any, delay(5)};
-            const bool wireOrTri = kind == k::NetKind::Wire || kind == k::NetKind::Tri;
             SCOPED_TRACE(static_cast<int>(kind));
             SCOPED_TRACE(joined);
             EXPECT_EQ(ctx.scheduler().configureModulePaths({&path, 1}),
-                      wireOrTri ? E::None : E::InvalidTarget);
+                      charged ? E::InvalidTarget : E::None);
         }
     }
 }

@@ -24,7 +24,7 @@ kirimasim が受け付ける言語は、これ以外には変えません。SDF 
 ## 3. ほかのネットと結ばれたパスの出力先
 
 - **規則。** モジュールパスは、セルのドライバが出力ポートに置くものを遅らせます（30.4、30.5、O12）。セルの外のドライバは遅らせません。ポートのネットが identity の辺（併合されないポート、23.3.3.7）、スイッチ、`alias` でほかのネットと結ばれるとき、セルのドライバはなおそのネットワークのドライバで、ネットワークはそれをほかのものとともに解決します。そのため、パスの起源は今と同じく遅らせるその節点の 1 つのドライバで、節点は辺を持つ成分に属してよいものとします。
-- **ただ 1 つの場所：** カーネルは辺を持つ成分を、その起源の確定した値から解決します（`Scheduler::resolveStrengthComponent` とネットワークの解）。遅らせた起源は今と同じく `Scheduler::driveStrength` を通して確定します。3 つの拒否を取り除きます。`Lowerer::checkModulePathDrivers`、検証器の `module-path destination requires no passive connectivity`、`Scheduler::configureModulePaths` の辺の判定です。節点の種類は `wire` か `tri`（M1 の私的なネット）のままです。
+- **ただ 1 つの場所：** カーネルは辺を持つ成分を、その起源の確定した値から解決します（`Scheduler::resolveStrengthComponent` とネットワークの解）。遅らせた起源は今と同じく `Scheduler::driveStrength` を通して確定します。3 つの拒否を取り除きます。`Lowerer::checkModulePathDrivers`、検証器の `module-path destination requires no passive connectivity`、`Scheduler::configureModulePaths` の辺の判定です。節点の種類は `wire` か `tri`（M1 の私的なネット）のままです。（2026-12-18 に訂正、#282：`wire` か `tri` のままなのは出力先自身のネットです。ポートが別の種類のネットとつなぐビットの種類は表 23-1 で決まるので、カーネルが拒むのは `trireg` の節点だけです。）
 - **ほかの入口：** kirimasim が辺に下げるどの接続（ネットの選択、併合されない `inout` の接続、`alias`、`tran` と 28.8 のスイッチ、MOS スイッチ）も同じネットワークの解に届くので、それぞれは分岐ではなく試験です。
 - **残すもの：** それ自身のネットが遅延を持つ出力先（M1、その提案の 6 節）と、`trireg` の出力先。
 - **SIR_SPEC** から検証器の規則を除き、UNSPECIFIED_BEHAVIOR の O12 に 1 文を加えます。ほかのネットと結ばれた出力先は、それらのドライバの中の 1 つです。

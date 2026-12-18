@@ -21,7 +21,7 @@
 ### 規則のある場所
 
 - **ただ 1 つの場所：** カーネルの強度の網です。`Scheduler::driveStrength` はパスが遅らせた起源をこれまでどおり確定し、それが属する成分は辺とともに解かれます（`Scheduler::resolveStrengthComponent` と、`src/kernel/strength_drivers.cpp` と `src/kernel/strength_network.cpp` の網の解）。ほかの起源と同じです。
-- **取り除いた 3 つの拒否：** `Lowerer::checkModulePathDrivers`（`src/front/lower_module_path.cpp`）、検証器の規則 `module-path destination requires no passive connectivity`（`verifyModulePaths`、`src/sir/module_path.cpp`）、`Scheduler::configureModulePaths`（`src/kernel/module_path.cpp`）の辺の検査です。どれも、出力先のネット自身が `wire` か `tri` であることの検査は残します。
+- **取り除いた 3 つの拒否：** `Lowerer::checkModulePathDrivers`（`src/front/lower_module_path.cpp`）、検証器の規則 `module-path destination requires no passive connectivity`（`verifyModulePaths`、`src/sir/module_path.cpp`）、`Scheduler::configureModulePaths`（`src/kernel/module_path.cpp`）の辺の検査です。どれも、出力先のネット自身が `wire` か `tri` であることの検査は残します。（2026-12-18 に訂正、#282：カーネルに見えるのはネットの種類ではなく、表 23-1 で決まる、つながったビットの種類です。そのため、カーネルが拒むのは `trireg` だけにしました。front と検証器の検査は残っています。）
 - **ほかの入口：** kirimasim が辺にする接続はどれも同じ網の解に届きます。選択につながるポート（`Lowerer::connectPartialNetPorts`）、`inout` の接続、`alias`（`Lowerer::aliasNets`）、28.8 のスイッチ（`Lowerer::lowerPassive`）です。行列はそれぞれを走らせます。どれにも専用の分岐はありません。
 
 ### 読み方
@@ -36,7 +36,7 @@
   - 手で書いたもの：セルの中の `tran`（`tools/gen_specify_matrix.py` が前に拒否していた形）、セルの中で `tran` の向こうにある弱いドライバ、`tran` で結ばれ、セルが切れたときに電荷で出力先を保つ `trireg`、ネット自身が遅延を持つ出力先。
   - エラー：`tran` で結ばれた `trireg`、`wand`、`tri1` の出力先。
   - 期待する値は `tools/module_path_reference.py`（公開される値）と、`tools/charge_reference.py` の 28.12 と Table 28-8 の解決から作り、シミュレータの出力からは作りません。`rtran` を足す前、この解決は、ほかの結合について、それらのためだけに書いた前の簡単なモデルと同じ行を出しました。
-- **単体テスト：** `ModulePaths.DestinationJoinedToAnotherNetIsOneDriverOfItsNetwork`（遠い側に弱い 1 がある `tran` と `rtran`。28.12 と 28.14 から）、`ModulePaths.DestinationNodeOtherThanWireOrTriIsRefusedWithOrWithoutEdges`、`ModulePathSir.DestinationJoinedByAnEdgeVerifiesAndPublishesThroughTheNetwork`、`ModulePathSir.DestinationOfAnotherNetKindFailsWithOrWithoutEdges`。
+- **単体テスト：** `ModulePaths.DestinationJoinedToAnotherNetIsOneDriverOfItsNetwork`（遠い側に弱い 1 がある `tran` と `rtran`。28.12 と 28.14 から）、`ModulePaths.DestinationNodeOtherThanWireOrTriIsRefusedWithOrWithoutEdges`（#282 から `DestinationNodeOfTriregIsRefusedWithOrWithoutEdges`）、`ModulePathSir.DestinationJoinedByAnEdgeVerifiesAndPublishesThroughTheNetwork`、`ModulePathSir.DestinationOfAnotherNetKindFailsWithOrWithoutEdges`。
 - **ミュータント：** `tools/mutants.py` に新しく 3 つ、`wire` か `tri` の規則を残す場所ごとに 1 つです。すべて捕まりました。網の既存のミュータント 2 つも、新しいテストだけに対して走らせました。`passive network: graph resolution bypassed` は捕まり、`passive network: edges omit strength reduction` は抵抗のあるスイッチを持たない最初の行列では生き残りました。`rtran` を足し、どちらも捕まります。
 - **変えた期待値**（別のコミット、承認済み）：古いエラーを期待していた `tools/gen_specify_matrix.py` の `reject_passive` を外しました。その形は `join_inside_tran` として走ります。
 
