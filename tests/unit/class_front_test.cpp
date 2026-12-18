@@ -160,6 +160,76 @@ TEST(ClassFront, CovergroupOptionStructuresAreSourceDiagnostics) {
             << source << compiled.diagnostics << compiled.verifyErrors;
         EXPECT_TRUE(compiled.verifyErrors.empty()) << source << compiled.verifyErrors;
     }
+    // The covergroups above have no point, which is refused first. With one,
+    // the coverage runtime holds the type options (19.7.1): whatever does not
+    // read or assign one member is refused in every place and for every item
+    // that has them, never a second copy that the runtime does not see.
+    const auto replace = [](std::string text, std::string_view from, std::string_view to) {
+        for (auto at = text.find(from); at != std::string::npos;
+             at = text.find(from, at + to.size()))
+            text.replace(at, from.size(), to);
+        return text;
+    };
+    const std::string group =
+        "covergroup cg; a:coverpoint x {bins b={1};} b:coverpoint x {bins b={1};} ab:cross a,b; "
+        "endgroup ";
+    const std::string shared =
+        "int x,v; " + group +
+        "cg h=new; function automatic void set(output int o);o=3;endfunction "
+        "function automatic void change(ref int r);r=3;endfunction ";
+    struct Place {
+        const char* text;
+        bool waits;  // Event controls are legal here (13.4).
+    };
+    const std::array<Place, 8> places = {{
+        {"module top; @ initial begin # end endmodule", true},
+        {"module top; @ if(1) begin:g initial begin # end end endmodule", true},
+        {"module top; @ initial fork begin # end join endmodule", true},
+        {"module top; @ task automatic t(); # endtask initial t(); endmodule", true},
+        {"module top; @ function automatic void f(); # endfunction initial f(); endmodule", false},
+        {"module top; @ function static void f(); # endfunction initial f(); endmodule", false},
+        {"module top; @ class Box;function void f(); # endfunction endclass "
+         "Box b;initial begin b=new;b.f();end endmodule",
+         false},
+        {"interface bus; @ initial begin # end endinterface module top; bus i(); endmodule", true},
+    }};
+    const std::array structures = {"cg::type_option", "h.type_option", "cg::a::type_option",
+                                   "cg::ab::type_option"};
+    const std::array uses = {
+        "~.weight++;",
+        "v=--~.weight;",
+        "set(~.weight);",
+        "change(~.weight);",
+        "void'($sscanf(\"7\",\"%d\",~.weight));",
+        "{v,~.weight}=64'd5;",
+        "~.weight[2]=1;",
+        "~.comment[0]=\"z\";",
+        "$display(\"%p\",~);",
+        "v=int'(~==~);",
+        "@(~.weight);",
+    };
+    for (const auto& place : places) {
+        for (const std::string structure : structures) {
+            const auto design = [&](std::string_view use) {
+                return replace(replace(replace(place.text, "@", shared), "#", use), "~", structure);
+            };
+            const std::string supported = design("v=~.weight;~.goal=90;~.comment=\"k\";");
+            const auto control = compile(supported);
+            EXPECT_TRUE(control.success) << supported << control.diagnostics;
+            for (const std::string use : uses) {
+                if (use.starts_with('@') && !place.waits) continue;
+                const std::string source = design(use);
+                const auto compiled = compile(source);
+                EXPECT_FALSE(compiled.success) << source;
+                EXPECT_TRUE(compiled.unsupported) << source << compiled.diagnostics;
+                EXPECT_NE(compiled.diagnostics.find(
+                              "'type_option' of a covergroup except to read or assign one member"),
+                          std::string::npos)
+                    << source << compiled.diagnostics;
+                EXPECT_TRUE(compiled.verifyErrors.empty()) << source << compiled.verifyErrors;
+            }
+        }
+    }
 }
 TEST(ClassFront, CoverageTypeOptionsAreReadAndAssignedByMemberOnly) {
     // The coverage runtime holds the type options (19.7.1), and only a read
