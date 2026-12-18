@@ -10,6 +10,7 @@
 #include <memory>
 #include <semaphore>
 #include <thread>
+#include <vector>
 
 namespace kirimasim::kernel {
 
@@ -101,7 +102,9 @@ private:
     void* host_;
     kirima_kernel_api api_{};
     std::array<Task, kWindow> tasks_;
-    std::unique_ptr<Worker[]> workers_;
+    // Keep the size with the allocation. Some libc++ versions misread
+    // the array cookie of over-aligned types in unique_ptr<T[]>::operator[].
+    std::vector<Worker> workers_;
     std::atomic<std::size_t> remaining_{0};
     std::binary_semaphore finished_{0};
     bool oneGroup_ = false;

@@ -135,8 +135,9 @@ bool Scheduler::IslandPool::start(std::uint32_t threads) {
     if (capacity < 2) return false;
     for (auto& task : tasks_)
         task.inputs.resize(widest);
-    workers_ = std::make_unique<Worker[]>(capacity - 1);
-    for (; created_ < capacity - 1; ++created_) {
+    // Allocate once before any thread takes a reference to its worker.
+    workers_ = std::vector<Worker>(capacity - 1);
+    for (; created_ < workers_.size(); ++created_) {
         workers_[created_].thread = std::thread([this, rank = created_] {
             auto& worker = workers_[rank];
             for (;;) {
