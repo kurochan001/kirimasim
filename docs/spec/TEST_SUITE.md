@@ -611,3 +611,15 @@ place of the call; the use of the result; clauses that write an element, the
 size or the whole array; and the illegal neighbours. It covers pairs of
 axes, not every combination. Run every cell in the VM, with `--tier=native`
 and from saved SIR. The oracle is a model of 7.12 and VALUE_SEMANTICS 7.9.
+
+### P17 M2 matrix
+
+`gen_array_concat_matrix.py` (approved 2026-12-20) covers the unpacked array
+concatenation of 10.10 and the copy of a queue or dynamic array into a
+fixed-size array (7.6). Its axes are the target; the kind of item and its
+position; the element type; the place; sizes that are equal, too small, too
+large and zero, known at compile time or only at run time; the target among
+the items, and items that write to an earlier one; and the illegal neighbours
+of 10.10 to 10.10.3. It covers pairs of axes, not every combination. Run
+every cell in the VM, with `--tier=native` and from saved SIR. The oracle is a
+model of 10.10, 7.6 and VALUE_SEMANTICS 3.13.
