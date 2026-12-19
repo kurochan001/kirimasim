@@ -35,3 +35,14 @@
 2 件を加えた slang のテストはすべて通りました（`ctest` 20 件中 20 件、単体テスト 3,168 ケース、macOS arm64）。パッチがないと、[`force_element`](../../tools/gen_force_element_matrix.py) の正しい設計 74 件と、[`wildcard_handle`](../../tools/gen_wildcard_handle_matrix.py) の正しい設計 43 件が失敗します。違法な設計 44 件は、どちらでも通ります。
 
 kirimasim-tests の `c4e6f66d7`（数える対象 22,862 本、macOS arm64）では、0.7.0 が 19,698 本、新しい pin が 19,700 本に合格します。変わったのは 2 本で、どちらも失敗から合格になりました：`ch11/test_equality_class_interface_chandle_handles`（#287）と `ch38/test_vpi_force_release_fixed_memory_word_keeps_other_words_independent`（#286）です。
+
+## タグ kirimasim-93c005b9-3（2026-12-19）
+
+基準は `93c005b9` のままです。P16 M2 とともに `let`（11.12）のパッチを 3 件加え、固定するコミットを [`c8486122`](https://github.com/kurochan001/slang/commit/c8486122aee7f421e72ccea39709f7ed3bf9851d)、タグ [`kirimasim-93c005b9-3`](https://github.com/kurochan001/slang/tree/kirimasim-93c005b9-3) にしました。
+
+- **パッチ 52**（[#292](https://github.com/kurochan001/kirimasim/issues/292)）：仮引数 `y` を持つ `let` の本体に `dbl(inc(y))` と書くと、実引数 `y` は 2 つの呼び出しを通ります。slang は仮引数を 1 つ前の呼び出しまでしか探さず、見つからないと診断なしで式を無効にしていました。宣言まで順にたどるようにしました。シーケンスとプロパティでも同じです。
+- **パッチ 53**（[#293](https://github.com/kurochan001/kirimasim/issues/293)）：static でないクラスのメソッドの中の `let` は、クラスのプロパティと `this` を参照できます。slang は `let` のスコープで探すのをやめ、どちらもエラーにしていました。static なメソッドの中では、今もエラーです（8.10）。
+- **パッチ 54**（[#294](https://github.com/kurochan001/kirimasim/issues/294)）：`let` の型付き仮引数の型は、`event` か、16.6 が許す型に限ります。slang は chandle とクラスのハンドルを受け付けていました。検査はパッチ 36 と同じものなので、slang が受け付ける範囲は狭くなります。
+
+3 件を加えた slang の単体テストはすべて通りました（3,171 ケース、macOS arm64）。
+@@KT@@

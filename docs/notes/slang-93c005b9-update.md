@@ -35,3 +35,14 @@ The base stays at `93c005b9`. Two patches of slang's own rules enter, and the pi
 slang's tests pass with both patches: 20 of 20 in `ctest`, with 3,168 unit test cases (macOS arm64). Without the patches, the 74 legal tests of the [`force_element`](../../tools/gen_force_element_matrix.py) matrix and the 43 legal tests of the [`wildcard_handle`](../../tools/gen_wildcard_handle_matrix.py) matrix fail; the 44 illegal ones pass either way.
 
 On kirimasim-tests at `c4e6f66d7` (22,862 counted tests, macOS arm64) 0.7.0 passes 19,698 and the new pin 19,700. Two tests changed, both from fail to pass: `ch11/test_equality_class_interface_chandle_handles` (#287) and `ch38/test_vpi_force_release_fixed_memory_word_keeps_other_words_independent` (#286).
+
+## Tag kirimasim-93c005b9-3 (2026-12-19)
+
+The base stays at `93c005b9`. Three patches for `let` (11.12) enter with P16 M2, and the pin moves to [`c8486122`](https://github.com/kurochan001/slang/commit/c8486122aee7f421e72ccea39709f7ed3bf9851d), tag [`kirimasim-93c005b9-3`](https://github.com/kurochan001/slang/tree/kirimasim-93c005b9-3).
+
+- **Patch 52** ([#292](https://github.com/kurochan001/kirimasim/issues/292)): in `dbl(inc(y))` inside the body of a `let` with the formal `y`, the argument `y` passes through two instances. slang looked for the formal only one instance back, did not find it, and made the expression invalid without a diagnostic. Every step is now followed, also for sequences and properties.
+- **Patch 53** ([#293](https://github.com/kurochan001/kirimasim/issues/293)): the body of a `let` in a non-static class method sees the properties of the class and `this`. slang stopped at the scope of the `let` and reported both. In a static method they stay errors (8.10).
+- **Patch 54** ([#294](https://github.com/kurochan001/kirimasim/issues/294)): a typed formal argument of a `let` has the type `event` or one that 16.6 allows. slang accepted a chandle and a class handle. The check is the one of patch 36, so it makes slang accept less.
+
+slang's unit tests pass with the three patches (3,171 cases, macOS arm64).
+@@KT@@
