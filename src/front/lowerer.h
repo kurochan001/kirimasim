@@ -490,6 +490,8 @@ public:
                            slang::SourceLocation sl);
     sir::Type associativeRow(const ast::Type& index, sir::Type element, slang::SourceLocation sl,
                              sir::ConstId preset = sir::kNone);
+    /// The associative rows made so far, each with its key type.
+    std::vector<std::pair<sir::TypeId, const ast::Type*>> associativeKeys_;
     /// The type of a member container of a container of structures: the
     /// leaf's type in the containers around the structure, whose innermost
     /// row holds the leaf's default (SIR_SPEC.md 4.2, 4.3). Every place that

@@ -1,0 +1,9 @@
+blocking: -5=5 7=6
+nonblocking: -5=5 7=6
+initial value: -5=5 7=6
+input: -5=5 7=6
+output: -5=5 7=6
+returned: -5=5 7=6
+ref: 2 15
+records: 7=7 seven
+nested: 3 -5=8

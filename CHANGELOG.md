@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A queue or dynamic array of unpacked structures with an `event` member is refused with its position. The run ended with an internal error ([#295](https://github.com/kurochan001/kirimasim/issues/295)).
 - The checks of functions called in a constraint, an assertion, a checker variable's assignment, a covergroup or a net resolution, the check of `$bits` of a function call, and code coverage include the code blocks of a `randsequence`. They skipped them ([#296](https://github.com/kurochan001/kirimasim/issues/296)).
 - The locator methods (`find`, `find_first`, `unique` and the others) on a queue or dynamic array use the array as it was when the call started, also when the `with` clause changes it, as they do on fixed arrays and as `min` and `max` do ([#297](https://github.com/kurochan001/kirimasim/issues/297)).
+- An associative array can be assigned to another one, passed as an argument and returned when the two declarations write the same index type apart, such as `byte unsigned` twice, or `byte` and `bit signed [7:0]` (7.9.9). The run ended with an internal error ([#300](https://github.com/kurochan001/kirimasim/issues/300)).
 
 ## [0.7.0] - 2026-12-19
 

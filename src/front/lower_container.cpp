@@ -55,40 +55,24 @@ Type Lowerer::associativeRow(const ast::Type& index, Type element, slang::Source
         element.kind != sir::TypeKind::VirtualInterface && !sir::isClass(element) &&
         !sir::isContainer(element))
         unsupported(sl, "associative element of this type");
-    if (key.isClass()) {
-        // A class key has one part, the handle, and no pattern layout: its
-        // order is that of object identity (SIR_SPEC.md 5.8, UNSPECIFIED_BEHAVIOR J8).
-        const auto part = typeOf(key, sl);
-        for (std::uint32_t n = 0; n < design_.types.size(); ++n) {
-            const auto& row = design_.types[n];
-            if (row.kind == sir::TypeEntryKind::Assoc && row.keyLayout == sir::kNone &&
-                row.keyParts == std::vector<Type>{part} && row.value == element &&
-                sir::sameConstant(design_, row.elementDefault, preset))
-                return sir::assocType(sir::TypeId{n});
-        }
-        sir::TypeEntry row;
-        row.kind = sir::TypeEntryKind::Assoc;
-        row.name = index.toString();
-        row.value = element;
-        row.elementDefault = preset;
-        row.keyParts.push_back(part);
-        const auto id = sir::TypeId{static_cast<std::uint32_t>(design_.types.size())};
-        design_.types.push_back(std::move(row));
-        return sir::assocType(id);
-    }
-    const auto layout = patternLayout(key, sl);
-    for (std::uint32_t n = 0; n < design_.types.size(); ++n) {
-        const auto& row = design_.types[n];
-        if (row.kind == sir::TypeEntryKind::Assoc && row.keyLayout == layout &&
-            row.value == element && sir::sameConstant(design_, row.elementDefault, preset))
-            return sir::assocType(sir::TypeId{n});
+    // Arrays have one row when the standard makes their types equivalent, so
+    // that one can be assigned to the other (7.9.9, 6.22.2): slang keeps a
+    // type object for each declaration that writes "byte unsigned", and byte
+    // is also bit signed [7:0].
+    for (const auto& [id, known] : associativeKeys_) {
+        const auto& row = design_.typeEntry(id);
+        if (row.value == element && key.isEquivalent(*known) &&
+            sir::sameConstant(design_, row.elementDefault, preset))
+            return sir::assocType(id);
     }
     sir::TypeEntry row;
     row.kind = sir::TypeEntryKind::Assoc;
     row.name = index.toString();
     row.value = element;
     row.elementDefault = preset;
-    row.keyLayout = layout;
+    // A class key has one part, the handle, and no pattern layout: its order
+    // is that of object identity (SIR_SPEC.md 5.8, UNSPECIFIED_BEHAVIOR J8).
+    if (!key.isClass()) row.keyLayout = patternLayout(key, sl);
     if (const auto* record = unpackedStruct(key)) {
         for (const auto* field : record->fields) {
             const auto part = typeOf(field->getType(), sl);
@@ -100,6 +84,7 @@ Type Lowerer::associativeRow(const ast::Type& index, Type element, slang::Source
         row.keyParts.push_back(typeOf(key, sl));
     const auto id = sir::TypeId{static_cast<std::uint32_t>(design_.types.size())};
     design_.types.push_back(std::move(row));
+    associativeKeys_.emplace_back(id, &key);
     return sir::assocType(id);
 }
 

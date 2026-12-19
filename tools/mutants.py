@@ -3970,6 +3970,14 @@ MUTANTS = [
     ("front: a locator reads what its with clause wrote", "src/front/lower_array.cpp",
      "if (extrema || (locator && with != nullptr && expressionHasSideEffects(*with)))",
      "if (extrema)"),
+    # Equivalent index types (tools/gen_associative_key_type_matrix.py).
+    ("front: associative arrays share a type only for one key type object",
+     "src/front/lower_container.cpp",
+     "row.value == element && key.isEquivalent(*known) &&",
+     "row.value == element && &key == known &&"),
+    ("front: associative arrays share a type whatever their keys", "src/front/lower_container.cpp",
+     "row.value == element && key.isEquivalent(*known) &&",
+     "row.value == element && known != nullptr &&"),
     # $cast into class properties (tools/gen_cast_property_matrix.py).
     ("front: a cast into a class property takes a reference to it", "src/front/lower_class.cpp",
      "    if (target.place.home != Place::Home::Object && !entry)\n",
