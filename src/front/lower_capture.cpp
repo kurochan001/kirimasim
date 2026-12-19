@@ -161,15 +161,25 @@ void Lowerer::captureForkEnvironment(const ast::Statement& stmt, sir::Process& c
     child.activation.inheritCaptures =
         !activationInfo().extents.empty() || activationInfo().inheritCaptures;
     std::set<sir::FrameVarId> usedRefs;
-    const auto reference = [&](const ast::Symbol& symbol) {
-        if (const auto found = b_.frameVars.find(&symbol);
-            found != b_.frameVars.end() && frameVar(found->second).type.kind == sir::TypeKind::Ref)
-            usedRefs.insert(found->second);
+    const auto reference = [&](const ast::ValueExpressionBase& e) {
+        const ast::Symbol& symbol = e.symbol;
+        const auto use = [&](sir::FrameVarId field) {
+            if (frameVar(field).type.kind == sir::TypeKind::Ref) usedRefs.insert(field);
+        };
+        if (const auto found = b_.frameVars.find(&symbol); found != b_.frameVars.end())
+            use(found->second);
+        // The references to an unpacked structure are one per leaf, those to
+        // a container of structures one per member container (SIR_SPEC.md 8).
+        if (const auto found = b_.structFrames.find(&symbol); found != b_.structFrames.end()) {
+            const auto* record = structContainer(*e.type);
+            const auto count = leafCount(record != nullptr ? *record : *e.type);
+            for (std::uint32_t k = 0; k < count; ++k)
+                use(sir::FrameVarId{found->second.index() + k});
+        }
     };
     auto visitor = ast::makeVisitor(
-        VisitRandSequenceBlocks{},
-        [&](auto&, const ast::NamedValueExpression& e) { reference(e.symbol); },
-        [&](auto&, const ast::HierarchicalValueExpression& e) { reference(e.symbol); });
+        VisitRandSequenceBlocks{}, [&](auto&, const ast::NamedValueExpression& e) { reference(e); },
+        [&](auto&, const ast::HierarchicalValueExpression& e) { reference(e); });
     stmt.visit(visitor);
     std::vector<sir::FrameVarId> mapping(frameVars().size(), sir::FrameVarId{sir::kNone});
     for (std::uint32_t i = 0; i < frameVars().size(); ++i) {

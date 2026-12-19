@@ -1,0 +1,24 @@
+structure join: 6 a!
+structure join after: 6 a!
+structure join_any: 6 a!
+structure join_any after: 6 a!
+structure join_none: 6 a!
+structure join_none after: 6 a!
+member join: 3 8 c
+member join after: 3 8 c
+member join_any: 3 8 c
+member join_any after: 3 8 c
+member join_none: 3 8 c
+member join_none after: 3 8 c
+array join: 4 w 9 e
+array join after: 4 w 9 e
+array join_any: 4 w 9 e
+array join_any after: 4 w 9 e
+array join_none: 4 w 9 e
+array join_none after: 4 w 9 e
+queue join: 2 7 g
+queue join after: 2 7 g
+queue join_any: 2 7 g
+queue join_any after: 2 7 g
+queue join_none: 2 7 g
+queue join_none after: 2 7 g

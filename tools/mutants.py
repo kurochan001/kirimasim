@@ -5246,6 +5246,9 @@ MUTANTS = [
     ("Side effects: reads and system functions are checked only in covergroups (19.5)",
      "src/front/subroutine_effects.cpp", "if (clause19_5 && !coverage) continue;",
      "if (clause19_5 && coverage) continue;"),
+    ("fork: a reference to a structure reaches a process by its first leaf only", "src/front/lower_capture.cpp",
+     "                use(sir::FrameVarId{found->second.index() + k});",
+     "                use(sir::FrameVarId{found->second.index() + k * 0});"),
 ]
 
 
