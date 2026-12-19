@@ -2,7 +2,7 @@
 
 [日本語](p17-m3-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-20. Base `4e519aa0d`. Status: **waiting for approval**. It covers milestone M3 of P17 in the [plan to reduce the Unsupported results](unsupported-reduction-plan.md). This note changes nothing in `docs/spec/`, the code or the tests. Clauses are those of IEEE 1800-2023, in our own words.
+Date: 2026-12-20. Base `4e519aa0d`. Status: **approved on 2026-12-20**, with the recommended answer to each question. It covers milestone M3 of P17 in the [plan to reduce the Unsupported results](unsupported-reduction-plan.md). This note changes nothing in `docs/spec/`, the code or the tests. Clauses are those of IEEE 1800-2023, in our own words.
 
 **What ran.**
 

@@ -623,3 +623,15 @@ the items, and items that write to an earlier one; and the illegal neighbours
 of 10.10 to 10.10.3. It covers pairs of axes, not every combination. Run
 every cell in the VM, with `--tier=native` and from saved SIR. The oracle is a
 model of 10.10, 7.6 and VALUE_SEMANTICS 3.13.
+
+### P17 M3 matrix
+
+`gen_pattern_target_matrix.py` (approved 2026-12-20) covers assignment patterns
+as targets (10.9, A.8.5). Its axes are the kind of element in the pattern and
+its type, with widths around 32, 64 and 128 bits; the type of the pattern, with
+and without a type in front; the source; the place; targets among the sources,
+one variable twice, selects with side effects and invalid indices; and the
+illegal neighbours, with elements that are not of a bit-stream type. It covers
+pairs of axes, not every combination. Run every cell in the VM, with
+`--tier=native` and from saved SIR. The oracle is a model of 10.9 and
+VALUE_SEMANTICS 3.13.
