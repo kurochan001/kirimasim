@@ -1,0 +1,13 @@
+single and array: 0 1 1
+array first: 1 1 0 1 0
+rotated: 1 0 1 1 0
+partly outside: 1 0
+into a queue: 0 1 1
+into a dynamic array: 0 1 1 1 1
+from a dynamic array: 0 1 1 1 1
+from a queue: 0 1 1
+mixed: 1 0 0 1 1 0
+slice and queue: 1 1 0 1 1
+all into a queue: 0 1 0 1 1 1 0
+queue from an array: 1 1
+queue from itself: 1 1 1 1

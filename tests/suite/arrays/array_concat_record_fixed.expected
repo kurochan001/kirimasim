@@ -1,0 +1,25 @@
+only qt: 4d 5e
+only dt: 4d 5e
+only bt: 4d 5e
+only up2: 4d 5e
+only down2: 4d 5e
+first qt: 4d 5e 90y
+first dt: 4d 5e 90y
+first bt: 4d 5e 90y
+first up3: 4d 5e 90y
+first down3: 4d 5e 90y
+last qt: 90y 4d 5e
+last dt: 90y 4d 5e
+last bt: 90y 4d 5e
+last up3: 90y 4d 5e
+last down3: 90y 4d 5e
+twice qt: 4d 5e 90y 4d 5e
+twice dt: 4d 5e 90y 4d 5e
+twice bt: 4d 5e 90y 4d 5e
+twice up5: 4d 5e 90y 4d 5e
+twice down5: 4d 5e 90y 4d 5e
+alone qt: 4d 5e
+alone dt: 4d 5e
+alone bt: 4d 5e
+alone up2: 4d 5e
+alone down2: 4d 5e

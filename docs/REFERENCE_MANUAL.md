@@ -472,6 +472,11 @@ Queue methods include `size`, `delete`, `insert`, `push_front`, `push_back`,
 `pop_front` and `pop_back`; dynamic arrays include `size` and `delete`.
 Supported associative arrays accept indexed reads and writes, `num`, `size`, `exists` and `delete`.
 The method table below lists traversal and locator methods by receiver.
+An unpacked array concatenation such as `{q, 1, a[0:1]}` joins elements and whole
+arrays for a fixed-size array, a dynamic array or a queue. A queue or dynamic
+array can also be assigned to a fixed-size array. If the number of elements
+differs at run time, kirimasim reports an error, leaves the target as it was and
+goes on; `--fail-on-error` counts the error.
 [Implicit observation](notes/implicit-container-execution.md) covers eligible whole static integral containers.
 Queue slice writes and some element and sensitivity forms remain unsupported.
 

@@ -1,0 +1,13 @@
+single and array: <pq> <a> <>
+array first: <a> <> <pq> <> <xyz>
+rotated: <> <xyz> <a> <> <pq>
+partly outside: <> <>
+into a queue: <pq> <a> <>
+into a dynamic array: <pq> <a> <> <a> <>
+from a dynamic array: <pq> <a> <> <a> <>
+from a queue: <pq> <a> <>
+mixed: <> <xyz> <pq> <a> <> <pq>
+slice and queue: <a> <> <pq> <a> <>
+all into a queue: <pq> <a> <pq> <a> <> <> <xyz>
+queue from an array: <a> <>
+queue from itself: <a> <> <a> <>

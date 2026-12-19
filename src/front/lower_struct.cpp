@@ -634,41 +634,18 @@ void Lowerer::assignAggregate(Storage dst, const ast::Type& t, const ast::Expres
         return;
     }
     const ast::Type& ct = t.getCanonicalType();
-    if (structElement(ct) != nullptr) {
-        // An array of structures, one dimension at a time: the pattern's
-        // elements from the left bound, or the other array's (10.9.1, 7.6).
-        const auto& at = ct.as<ast::FixedSizeUnpackedArrayType>();
-        const ast::Expression& r = unwrapAggregate(rhs);
-        if (isPattern(r)) {
-            const std::vector<const ast::Expression*> elems = patternElements(r);
-            if (static_cast<std::int64_t>(elems.size()) != lengthAt(dst))
-                unsupported(sl, "assignment pattern of this size");
-            for (std::size_t k = 0; k < elems.size(); ++k)
-                assignAggregate(nthAt(dst, static_cast<std::int64_t>(k), sl), at.elementType,
-                                *elems[k], out, sl);
-            return;
-        }
-        const std::optional<Storage> src =
-            structElement(*r.type) != nullptr ? storageOf(r, sl, true) : std::nullopt;
-        if (!src) unsupported(sl, "assignment of this array of structures");
-        copyAggregate(std::move(dst), *src, t, out, sl);
-        return;
-    }
     if (ct.kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
+        // One dimension at a time: a pattern's elements from the left bound
+        // (10.9.1), or those of another source (7.6, 10.10).
         const auto& at = ct.as<ast::FixedSizeUnpackedArrayType>();
         const ast::Expression& r = unwrapAggregate(rhs);
-        if (isPattern(r)) {
-            const std::vector<const ast::Expression*> elems = patternElements(r);
-            if (static_cast<std::int64_t>(elems.size()) != lengthAt(dst))
-                unsupported(sl, "assignment pattern of this size");
-            for (std::size_t k = 0; k < elems.size(); ++k)
-                assignAggregate(nthAt(dst, static_cast<std::int64_t>(k), sl), at.elementType,
-                                *elems[k], out, sl);
-        } else {
-            const std::optional<Storage> src = storageOf(r, sl, true);
-            if (!src) unsupported(sl, "assignment of this unpacked array value");
-            copyArrayStorage(std::move(dst), *src, out, sl);
-        }
+        if (!isPattern(r)) return assignElements(dst, ct, r, out, sl);
+        const std::vector<const ast::Expression*> elems = patternElements(r);
+        if (static_cast<std::int64_t>(elems.size()) != lengthAt(dst))
+            unsupported(sl, "assignment pattern of this size");
+        for (std::size_t k = 0; k < elems.size(); ++k)
+            assignAggregate(nthAt(dst, static_cast<std::int64_t>(k), sl), at.elementType, *elems[k],
+                            out, sl);
         return;
     }
     Place p = storagePlace(std::move(dst));

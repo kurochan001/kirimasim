@@ -1,0 +1,6 @@
+known t: '{1, 2, 3}
+known tq: '{1, 2, 3}
+run t: '{3, 4, 5}
+run tq: '{3, 4, 5}
+alone t: '{6, 7, 8}
+alone tq: '{6, 7, 8}

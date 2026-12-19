@@ -1,0 +1,25 @@
+only qt: 7g 8h
+only dt: 7g 8h
+only bt: 7g 8h
+only up2: 7g 8h
+only down2: 7g 8h
+first qt: 7g 8h 90y
+first dt: 7g 8h 90y
+first bt: 7g 8h 90y
+first up3: 7g 8h 90y
+first down3: 7g 8h 90y
+last qt: 90y 7g 8h
+last dt: 90y 7g 8h
+last bt: 90y 7g 8h
+last up3: 90y 7g 8h
+last down3: 90y 7g 8h
+twice qt: 7g 8h 90y 7g 8h
+twice dt: 7g 8h 90y 7g 8h
+twice bt: 7g 8h 90y 7g 8h
+twice up5: 7g 8h 90y 7g 8h
+twice down5: 7g 8h 90y 7g 8h
+alone qt: 7g 8h
+alone dt: 7g 8h
+alone bt: 7g 8h
+alone up2: 7g 8h
+alone down2: 7g 8h

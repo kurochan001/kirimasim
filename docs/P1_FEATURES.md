@@ -681,8 +681,9 @@ endmodule
 
 ## Runtime concatenation and queue slices
 
-Unpacked concatenation combines whole array/queue values with individual
-elements. Reading a queue slice copies the retained elements; later writes
+Unpacked array concatenation combines whole arrays and queues with individual
+elements, and its target can be a fixed-size array, a dynamic array or a queue.
+Reading a queue slice copies the retained elements; later writes
 to that copy do not change the source. Bounds can be runtime expressions;
 X/Z or an empty/reversed selection produces an empty queue. Slice assignment
 targets remain unsupported.
@@ -703,6 +704,33 @@ endmodule
 ```text
 2 8 7 4
 ```
+
+A queue or dynamic array can be assigned to a fixed-size array, alone or in a
+concatenation. If the number of elements differs at run time, kirimasim reports
+an error, assigns nothing and goes on.
+
+```systemverilog
+module top;
+  int q[$] = '{4, 7}, f[3];
+  initial begin
+    f = {q, 9};
+    $display("%p", f);
+    f = {f[1:2], f[0]};
+    $display("%p", f);
+    f = q;
+    $display("%p", f);
+  end
+endmodule
+```
+
+```text
+'{4, 7, 9}
+'{7, 9, 4}
+'{7, 9, 4}
+```
+
+The third assignment reports `the source array has not as many elements as its
+fixed-size target`.
 
 ## Fixed array members in automatic structures
 

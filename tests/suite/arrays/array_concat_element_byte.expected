@@ -1,0 +1,13 @@
+single and array: -5 100 -128
+array first: 100 -128 -5 -128 127
+rotated: -128 127 100 -128 -5
+partly outside: -128 0
+into a queue: -5 100 -128
+into a dynamic array: -5 100 -128 100 -128
+from a dynamic array: -5 100 -128 100 -128
+from a queue: -5 100 -128
+mixed: -128 127 -5 100 -128 -5
+slice and queue: 100 -128 -5 100 -128
+all into a queue: -5 100 -5 100 -128 -128 127
+queue from an array: 100 -128
+queue from itself: 100 -128 100 -128

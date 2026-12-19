@@ -920,8 +920,9 @@ public:
                      EventNbaCapture* event = nullptr);
     /// The element of array s at constant declared indices.
     Place elementPlace(ArrayBase s, const std::vector<std::int64_t>& indices);
-    /// Computes an unpacked array value (a pattern, another array, or nested
-    /// ones) for the (sub-)array of s at `indices`, element by element.
+    /// Computes an unpacked array value for the (sub-)array of s at
+    /// `indices`, element by element: here a pattern or another array, and
+    /// with assignAggregate what else can be a source.
     void assignArray(ArrayBase s, std::vector<std::int64_t> indices, const ast::Expression& rhs,
                      Stores& out, slang::SourceLocation sl);
     void copyArray(ArrayBase to, std::vector<std::int64_t> toIndices, ArrayBase from,
@@ -1564,6 +1565,74 @@ public:
     /// or a single value, for the leaves at dst.
     void assignAggregate(Storage dst, const ast::Type& t, const ast::Expression& rhs, Stores& out,
                          slang::SourceLocation sl);
+    /// Such a value for a fixed-size array, from a source that is no pattern:
+    /// another array, an unpacked array concatenation (10.10), or a queue or
+    /// dynamic array (7.6).
+    void assignElements(const Storage& dst, const ast::Type& t, const ast::Expression& rhs,
+                        Stores& out, slang::SourceLocation sl);
+    /// One item of such a source, evaluated once (VALUE_SEMANTICS.md 3.13).
+    struct SourceItem {
+        /// One element, lowered where its value goes.
+        const ast::Expression* single = nullptr;
+        /// Or an array: the type of its elements, and where a fixed-size one
+        /// is, or a slice of one.
+        const ast::Type* element = nullptr;
+        std::optional<Storage> fixed;
+        /// The value of a queue, dynamic or associative array, one for each
+        /// leaf of an element, and its type.
+        std::vector<Val> containers;
+        const ast::Type* type = nullptr;
+        /// Where a slice of fixed size of the container begins.
+        std::optional<Val> first;
+        /// The number of elements, when it is known before the run.
+        std::optional<std::int64_t> count;
+    };
+    SourceItem sourceItem(const ast::Expression& e, const ast::Type& element,
+                          slang::SourceLocation sl);
+    /// The values of the leaves of element k of an item with a known count.
+    void sourceValues(const SourceItem& item, std::int64_t k, const ast::Type& element,
+                      std::vector<Val>& out, slang::SourceLocation sl);
+    /// Pushes the values of an associative array in the order of its keys.
+    void appendAssociative(sir::Type buffer, const Val& receiver, const ast::Type& type,
+                           const Val& source, slang::SourceLocation sl);
+    /// The elements of every item of a source in queues, one for each leaf
+    /// of an element.
+    std::vector<Val> joinedElements(const ast::Expression& source, const ast::Type& element,
+                                    const std::vector<sir::Type>& leaves, slang::SourceLocation sl);
+    /// Reports an array whose size differs from that of its fixed-size
+    /// target (7.6; SCHEDULER_SPEC.md 16.2).
+    void checkSourceSize(std::vector<Val>& containers, std::int64_t length,
+                         slang::SourceLocation sl);
+    /// An assignment statement or port connection around the lowering of its
+    /// source: when an array in the source has not the size of its fixed-size
+    /// target, nothing is assigned (7.6).
+    class SizeCheck {
+    public:
+        SizeCheck(Lowerer& lower, const ast::Expression& source, slang::SourceLocation sl);
+        /// For the arguments of a call, which are no part of the assignment
+        /// around it.
+        explicit SizeCheck(Lowerer& lower)
+            : lower_(lower), outer_(std::exchange(lower.b_.sizesFit, std::nullopt)) {}
+        ~SizeCheck() { lower_.b_.sizesFit = outer_; }
+        SizeCheck(const SizeCheck&) = delete;
+        SizeCheck& operator=(const SizeCheck&) = delete;
+        /// Lowers the writes, skipped when a size differed.
+        template <typename Write> void whenFits(slang::SourceLocation sl, const Write& write) {
+            if (!fits_) return write();
+            const auto yes = lower_.newBlock(), done = lower_.newBlock();
+            branch(*fits_, yes, done, sl);
+            lower_.setBlock(yes);
+            write();
+            lower_.jump(done, sl);
+            lower_.setBlock(done);
+        }
+
+    private:
+        void branch(sir::FrameVarId fits, sir::BlockId write, sir::BlockId skip,
+                    slang::SourceLocation sl);
+        Lowerer& lower_;
+        std::optional<sir::FrameVarId> outer_, fits_;
+    };
     /// Copies the leaves of type t at src to those at dst.
     void copyAggregate(Storage dst, const Storage& src, const ast::Type& t, Stores& out,
                        slang::SourceLocation sl);
@@ -1707,6 +1776,9 @@ public:
         /// References to variables that may end before a process that this
         /// body starts without waiting for it.
         std::set<sir::FrameVarId> borrowed;
+        /// Whether the arrays in the source of the assignment being lowered
+        /// had the sizes of their fixed-size targets (SizeCheck).
+        std::optional<sir::FrameVarId> sizesFit;
         std::optional<std::uint32_t> reportIdentity;
         sir::TimeScale scale;
         std::vector<sir::SlotRange> reads;      ///< For the sensitivity of always_comb.

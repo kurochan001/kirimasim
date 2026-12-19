@@ -1,0 +1,3 @@
+array_concat_size_always_comb.sv:20: error: the source array has not as many elements as its fixed-size target [top @ 1ns]
+array_concat_size_always_comb.sv:20: error: the source array has not as many elements as its fixed-size target [top @ 3ns]
+array_concat_size_always_comb.sv:20: error: the source array has not as many elements as its fixed-size target [top @ 4ns]

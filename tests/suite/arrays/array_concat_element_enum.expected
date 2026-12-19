@@ -1,0 +1,12 @@
+single and array: RUN IDLE STOP
+array first: IDLE STOP RUN STOP RUN
+rotated: STOP RUN IDLE STOP RUN
+into a queue: RUN IDLE STOP
+into a dynamic array: RUN IDLE STOP IDLE STOP
+from a dynamic array: RUN IDLE STOP IDLE STOP
+from a queue: RUN IDLE STOP
+mixed: STOP RUN RUN IDLE STOP RUN
+slice and queue: IDLE STOP RUN IDLE STOP
+all into a queue: RUN IDLE RUN IDLE STOP STOP RUN
+queue from an array: IDLE STOP
+queue from itself: IDLE STOP IDLE STOP

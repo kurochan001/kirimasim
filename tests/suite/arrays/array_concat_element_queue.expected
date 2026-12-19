@@ -1,0 +1,13 @@
+single and array: '{1} '{1, 2} '{}
+array first: '{1, 2} '{} '{1} '{} '{1, 2}
+rotated: '{} '{1, 2} '{1, 2} '{} '{1}
+partly outside: '{} '{}
+into a queue: '{1} '{1, 2} '{}
+into a dynamic array: '{1} '{1, 2} '{} '{1, 2} '{}
+from a dynamic array: '{1} '{1, 2} '{} '{1, 2} '{}
+from a queue: '{1} '{1, 2} '{}
+mixed: '{} '{1, 2} '{1} '{1, 2} '{} '{1}
+slice and queue: '{1, 2} '{} '{1} '{1, 2} '{}
+all into a queue: '{1} '{1, 2} '{1} '{1, 2} '{} '{} '{1, 2}
+queue from an array: '{1, 2} '{}
+queue from itself: '{1, 2} '{} '{1, 2} '{}

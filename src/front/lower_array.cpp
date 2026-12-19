@@ -800,7 +800,9 @@ std::vector<Val> Lowerer::memberContainers(const ast::Expression& e,
                                            slang::SourceLocation sl) {
     const ast::Expression* r = &e;
     while (r->kind == ast::ExpressionKind::Conversion &&
-           structContainer(*r->as<ast::ConversionExpression>().operand().type) == &record)
+           r->as<ast::ConversionExpression>().conversionKind !=
+               ast::ConversionKind::BitstreamCast &&
+           r->as<ast::ConversionExpression>().operand().type->getCanonicalType().isUnpackedArray())
         r = &r->as<ast::ConversionExpression>().operand();
     const auto sourceOf = [&](const ast::Expression& source) {
         std::optional<Storage> from;
@@ -812,6 +814,16 @@ std::vector<Val> Lowerer::memberContainers(const ast::Expression& e,
     if (const auto method = methodCall(*r); method && structContainer(*r->type) == &record) {
         // The elements that an array method gives (VALUE_SEMANTICS.md 7.9).
         values = ArrayMethod(*this, *method, r->sourceRange.start()).containers();
+        for (std::size_t k = 0; k < rows.size(); ++k)
+            values[k] = coerce(values[k], rows[k], sl);
+    } else if (r->kind == ast::ExpressionKind::Concatenation ||
+               r->type->getCanonicalType().kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
+        // The elements of a concatenation (10.10) or a fixed-size array (7.6).
+        std::vector<Type> leaves;
+        leaves.reserve(rows.size());
+        for (const auto& row : rows)
+            leaves.push_back(design_.typeEntry(row.detail).value);
+        values = joinedElements(*r, *e.type->getArrayElementType(), leaves, sl);
         for (std::size_t k = 0; k < rows.size(); ++k)
             values[k] = coerce(values[k], rows[k], sl);
     } else if (r->kind == ast::ExpressionKind::NewArray) {

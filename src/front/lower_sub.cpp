@@ -769,14 +769,7 @@ Operand Lowerer::arrayArgument(const ast::Expression& actual, const sir::Param& 
     // again (4.9.7: an input is evaluated once, at the call).
     if (a)
         copyArray(ArrayBase{Place::Home::Frame, fv}, {}, baseOf(*a), a->indices, stores, sl);
-    else if (actual.kind == ast::ExpressionKind::ElementSelect) {
-        const auto src = storageOf(actual, sl);
-        if (!src) unsupported(sl, "an input array argument of this actual");
-        Storage dst;
-        dst.frame = true;
-        dst.var = fv;
-        copyArrayStorage(dst, *src, stores, sl);
-    } else
+    else
         assignArray(ArrayBase{Place::Home::Frame, fv}, {}, actual, stores, sl);
     flushStores(stores, false, sl);
     return Operand::frame(fv);
@@ -861,6 +854,7 @@ std::optional<Lowerer::LaterWork> Lowerer::laterWork(const ast::SubroutineSymbol
 Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
                          std::optional<sir::ClassId> construction, bool baseConstruction) {
     const slang::SourceLocation sl = call.sourceRange.start();
+    const SizeCheck arguments(*this);
     // A call through a virtual interface goes to the subroutine of the
     // instance the handle holds (25.9; SIR_SPEC.md 3.2.3): slang binds the
     // one of the interface's type, which belongs to no instance.

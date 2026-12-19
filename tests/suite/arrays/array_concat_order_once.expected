@@ -1,0 +1,14 @@
+calls t: '{1, 2, 3, 4} 4
+calls r: '{1, 2, 3, 4} 4
+array call t: '{1, 11, 12, 12} 12
+array call r: '{1, 11, 12, 12} 12
+run t: '{1, 7, 8, 2} 2
+run r: '{1, 7, 8, 2} 2
+slice index t: '{5, 4, 2, 2} 2
+slice index r: '{5, 4, 2, 2} 2
+queue slice index t: '{8, 9, 2, 2} 2
+queue slice index r: '{8, 9, 2, 2} 2
+dynamic slice index t: '{11, 12, 2, 2} 2
+dynamic slice index r: '{11, 12, 2, 2} 2
+assignment t: '{5, 5, 6, 6} 6
+assignment r: '{5, 5, 6, 6} 6

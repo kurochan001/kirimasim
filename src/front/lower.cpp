@@ -2828,9 +2828,10 @@ void Lowerer::lowerPorts(const ast::InstanceSymbol& child) {
                         Storage dst;
                         dst.slot = s;
                         Stores stores;
+                        SizeCheck sizes(*this, *ext, sl);
                         assignAggregate(dst, internal->as<ast::ValueSymbol>().getType(), *ext,
                                         stores, sl);
-                        flushStores(stores, false, sl);
+                        sizes.whenFits(sl, [&] { flushStores(stores, false, sl); });
                         return;
                     }
                     const sir::Type t = design_.slot(s).type;  // before lowering adds slots
@@ -2967,8 +2968,9 @@ void Lowerer::lowerStructPort(const ast::InstanceSymbol& child, const ast::PortS
                 Storage dst;
                 dst.slot = structSlots(inner, sl);
                 Stores stores;
+                SizeCheck sizes(*this, ext, sl);
                 assignAggregate(dst, inner.getType(), ext, stores, sl);
-                flushStores(stores, false, sl);
+                sizes.whenFits(sl, [&] { flushStores(stores, false, sl); });
             });
             break;
         case ast::ArgumentDirection::Out:

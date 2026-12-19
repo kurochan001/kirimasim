@@ -1,0 +1,3 @@
+array_concat_size_conditional.sv:32: error: the source array has not as many elements as its fixed-size target [top @ 0ns]
+array_concat_size_conditional.sv:38: error: the source array has not as many elements as its fixed-size target [top @ 0ns]
+array_concat_size_conditional.sv:50: error: the source array has not as many elements as its fixed-size target [top @ 0ns]

@@ -1,0 +1,28 @@
+blocking empty: '{71, 72}
+blocking short: '{71, 72}
+blocking right: '{1, 2, 3, 9}
+blocking long: '{71, 72}
+nonblocking empty: '{71, 72}
+nonblocking short: '{71, 72}
+nonblocking right: '{1, 2, 3, 9}
+nonblocking long: '{71, 72}
+nonblocking_delay empty: '{71, 72}
+nonblocking_delay short: '{71, 72}
+nonblocking_delay right: '{1, 2, 3, 9}
+nonblocking_delay long: '{71, 72}
+nonblocking_event empty: '{71, 72}
+nonblocking_event short: '{71, 72}
+nonblocking_event right: '{1, 2, 3, 9}
+nonblocking_event long: '{71, 72}
+nonblocking_repeat empty: '{71, 72}
+nonblocking_repeat short: '{71, 72}
+nonblocking_repeat right: '{1, 2, 3, 9}
+nonblocking_repeat long: '{71, 72}
+delay empty: '{71, 72}
+delay short: '{71, 72}
+delay right: '{1, 2, 3, 9}
+delay long: '{71, 72}
+event empty: '{71, 72}
+event short: '{71, 72}
+event right: '{1, 2, 3, 9}
+event long: '{71, 72}

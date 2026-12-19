@@ -1,0 +1,20 @@
+only qt: 3c
+only dt: 3c
+only bt: 3c
+only up1: 3c
+only down1: 3c
+first qt: 3c 90y
+first dt: 3c 90y
+first bt: 3c 90y
+first up2: 3c 90y
+first down2: 3c 90y
+last qt: 90y 3c
+last dt: 90y 3c
+last bt: 90y 3c
+last up2: 90y 3c
+last down2: 90y 3c
+twice qt: 3c 90y 3c
+twice dt: 3c 90y 3c
+twice bt: 3c 90y 3c
+twice up3: 3c 90y 3c
+twice down3: 3c 90y 3c

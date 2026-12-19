@@ -1,0 +1,3 @@
+array_concat_size_slice.sv:24: error: the source array has not as many elements as its fixed-size target [top @ 0ns]
+array_concat_size_slice.sv:28: error: the source array has not as many elements as its fixed-size target [top @ 0ns]
+array_concat_size_slice.sv:36: error: the source array has not as many elements as its fixed-size target [top @ 0ns]

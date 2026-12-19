@@ -1,0 +1,5 @@
+array_concat_size_nonblocking_event.sv:24: error: the source array has not as many elements as its fixed-size target [top @ 0ns]
+array_concat_size_nonblocking_event.sv:31: error: the source array has not as many elements as its fixed-size target [top @ 2ns]
+array_concat_size_nonblocking_event.sv:45: error: the source array has not as many elements as its fixed-size target [top @ 6ns]
+array_concat_size_nonblocking_event.sv:52: error: the source array has not as many elements as its fixed-size target [top @ 8ns]
+array_concat_size_nonblocking_event.sv:66: error: the source array has not as many elements as its fixed-size target [top @ 12ns]

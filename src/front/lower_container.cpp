@@ -626,37 +626,17 @@ Val Lowerer::lowerContainerValue(const ast::Expression& e) {
             return emit(Op::ContainerPack, type, std::move(values), sl);
         }
     }
-    if (e.kind == ast::ExpressionKind::Concatenation) {
-        const auto buffer = queueOf(element, sl);
-        const auto storage = newFrameVar(buffer);
-        emitVoid(Op::Fstore, {Operand::frame(storage), constant(buffer, 0).op}, sl);
-        const auto receiver =
-            emit(Op::RefMake, sir::refType(buffer.detail), {Operand::frame(storage)}, sl);
-        const auto& languageElement = *e.type->getArrayElementType();
-        for (const auto* item : e.as<ast::ConcatenationExpression>().operands()) {
-            // Slang has assignment-converted single elements, including
-            // nested arrays. Only the remaining array operands are flattened.
-            if (languageElement.isEquivalent(*item->type)) {
-                const auto value = coerce(lowerExpr(*item), element, sl);
-                emitVoid(Op::QueuePushBack,
-                         {Operand::typeRow(buffer.detail), receiver.op, value.op}, sl);
-            } else if (isDynamicContainer(*item->type)) {
-                const auto source = snapshotValue(lowerExpr(*item), sl);
-                appendContainerSequence(buffer, receiver, source, sl);
-            } else if (const auto source = arrayTarget(*item)) {
-                std::vector<Place> places;
-                arrayPlaces(baseOf(*source), source->indices, places);
-                for (const auto& place : places) {
-                    const auto value = coerce(loadPlace(place, sl), element, sl);
-                    emitVoid(Op::QueuePushBack,
-                             {Operand::typeRow(buffer.detail), receiver.op, value.op}, sl);
-                }
-            } else {
-                unsupported(sl, "unpacked concatenation operand of this form");
-            }
-        }
-        return coerce(emit(Op::Fload, buffer, {Operand::frame(storage)}, sl), type, sl);
-    }
+    // A concatenation, or a fixed-size array that no single slot holds.
+    const ast::Expression* source = &e;
+    if (e.kind == ast::ExpressionKind::Conversion &&
+        e.as<ast::ConversionExpression>().conversionKind != ast::ConversionKind::BitstreamCast &&
+        e.as<ast::ConversionExpression>().operand().type->getCanonicalType().kind ==
+            ast::SymbolKind::FixedSizeUnpackedArrayType)
+        source = &e.as<ast::ConversionExpression>().operand();
+    if (source != &e || e.kind == ast::ExpressionKind::Concatenation)
+        return coerce(
+            joinedElements(*source, *e.type->getArrayElementType(), {element}, sl).front(), type,
+            sl);
     unsupported(sl, "dynamic container value of this expression kind");
 }
 

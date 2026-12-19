@@ -230,6 +230,7 @@ Val Lowerer::lowerAggregateAssignment(const ast::AssignmentExpression& a,
     std::optional<Storage> dst =
         fixedTarget(a.left(), fixedTarget) ? storageOf(a.left(), sl) : std::nullopt;
     Stores values;
+    SizeCheck sizes(*this, a.right(), sl);
     assignAggregate(dst ? *dst : tempStorage(*a.left().type, sl), *a.left().type, a.right(), values,
                     sl);
     const std::optional<Val> ticks =
@@ -237,8 +238,10 @@ Val Lowerer::lowerAggregateAssignment(const ast::AssignmentExpression& a,
     const auto count = event ? std::optional{eventNbaCount(*event, sl)} : std::nullopt;
     EventNbaCapture capture;
     if (dst) {
-        flushStores(values, a.isNonBlocking(), sl, ticks, event ? &capture : nullptr);
-        if (event != nullptr && count.has_value()) finishEventNba(capture, *event, *count, sl);
+        sizes.whenFits(sl, [&] {
+            flushStores(values, a.isNonBlocking(), sl, ticks, event ? &capture : nullptr);
+            if (event != nullptr && count.has_value()) finishEventNba(capture, *event, *count, sl);
+        });
         return Val{Operand::temp(sir::TempId{0}), sir::voidType()};
     }
     dst = storageOf(a.left(), sl, true);
@@ -247,10 +250,12 @@ Val Lowerer::lowerAggregateAssignment(const ast::AssignmentExpression& a,
     storagePlaces(*dst, *a.left().type, targets, sl);
     if (targets.size() != values.size())
         throw std::logic_error("aggregate capture and target shapes differ");
-    for (std::size_t i = 0; i < targets.size(); ++i)
-        storePlace(targets[i], values[i].second, a.isNonBlocking(), sl, ticks,
-                   event ? &capture : nullptr);
-    if (event != nullptr && count.has_value()) finishEventNba(capture, *event, *count, sl);
+    sizes.whenFits(sl, [&] {
+        for (std::size_t i = 0; i < targets.size(); ++i)
+            storePlace(targets[i], values[i].second, a.isNonBlocking(), sl, ticks,
+                       event ? &capture : nullptr);
+        if (event != nullptr && count.has_value()) finishEventNba(capture, *event, *count, sl);
+    });
     return Val{Operand::temp(sir::TempId{0}), sir::voidType()};
 }
 
@@ -277,6 +282,7 @@ Val Lowerer::lowerDelayedAssignment(const ast::AssignmentExpression& a) {
         // leaves now and choose the actual target after the control (8).
         const Storage saved = tempStorage(*a.left().type, sl);
         Stores captured;
+        SizeCheck sizes(*this, a.right(), sl);
         assignAggregate(saved, *a.left().type, a.right(), captured, sl);
         flushStores(captured, false, sl);
         lowerTiming(t);
@@ -284,13 +290,14 @@ Val Lowerer::lowerDelayedAssignment(const ast::AssignmentExpression& a) {
         if (!dst) unsupported(sl, "aggregate assignment target");
         Stores resumed;
         copyAggregate(*dst, saved, *a.left().type, resumed, sl);
-        flushStores(resumed, false, sl);
+        sizes.whenFits(sl, [&] { flushStores(resumed, false, sl); });
         return Val{Operand::temp(sir::TempId{0}), sir::voidType()};
     }
     if (a.isCompound() || unpackedStruct(*a.left().type) != nullptr ||
         isAggregate(*a.left().type) || a.left().kind == ast::ExpressionKind::Streaming)
         unsupported(sl, "intra-assignment timing control on this assignment");
     const Type lt = typeOf(*a.left().type, sl);
+    SizeCheck sizes(*this, a.right(), sl);
     Val v = sir::isContainer(lt) ? snapshotValue(lowerExpr(a.right()), sl)
                                  : coerce(lowerExpr(a.right()), lt, sl);
     if (a.isNonBlocking()) {
@@ -300,7 +307,7 @@ Val Lowerer::lowerDelayedAssignment(const ast::AssignmentExpression& a) {
         // Capture every target index now; storePlace handles the same
         // places as an undelayed write (SIR_SPEC.md 5.3, 7.3).
         const Place p = placeOf(a.left(), sl);
-        storePlace(p, v, true, sl, ticks);
+        sizes.whenFits(sl, [&] { storePlace(p, v, true, sl, ticks); });
         return v;
     }
     const sir::FrameVarId f = newFrameVar(v.type);
@@ -308,7 +315,7 @@ Val Lowerer::lowerDelayedAssignment(const ast::AssignmentExpression& a) {
     lowerTiming(t);
     const Val later = emit(Op::Fload, v.type, {Operand::frame(f)}, sl);
     const auto target = placeOf(a.left(), sl);
-    storePlace(target, later, false, sl);
+    sizes.whenFits(sl, [&] { storePlace(target, later, false, sl); });
     return later;
 }
 
@@ -333,18 +340,22 @@ Val Lowerer::lowerAssignment(const ast::AssignmentExpression& a) {
         rows.reserve(leafCount(*record));
         for (std::uint32_t k = 0; k < leafCount(*record); ++k)
             rows.push_back(storageType(leafAt(*st, k)));
+        SizeCheck sizes(*this, a.right(), sl);
         const auto values = memberContainers(a.right(), *record, rows, sl);
-        for (std::uint32_t k = 0; k < leafCount(*record); ++k)
-            storePlace(storagePlace(leafAt(*st, k)), values[k], false, sl);
+        sizes.whenFits(sl, [&] {
+            for (std::uint32_t k = 0; k < leafCount(*record); ++k)
+                storePlace(storagePlace(leafAt(*st, k)), values[k], false, sl);
+        });
         return Val{Operand::temp(sir::TempId{0}), sir::voidType()};
     }
     // A whole container: the target is cleared and gets a copy of every
     // element or entry of the source (7.6, 7.9.9).
     if (isDynamicContainer(*a.left().type) || a.left().type->isAssociativeArray()) {
         if (a.isCompound()) unsupported(sl, "compound assignment to a dynamic container value");
+        SizeCheck sizes(*this, a.right(), sl);
         const auto value = snapshotValue(lowerExpr(a.right()), sl);
         const auto target = placeOf(a.left(), sl);
-        storePlace(target, value, a.isNonBlocking(), sl);
+        sizes.whenFits(sl, [&] { storePlace(target, value, a.isNonBlocking(), sl); });
         return a.isNonBlocking() ? value : loadPlace(target, sl);
     }
     if (a.left().kind == ast::ExpressionKind::Streaming) {
@@ -496,19 +507,14 @@ void Lowerer::assignArray(ArrayBase s, std::vector<std::int64_t> indices,
         copyArray(s, std::move(indices), baseOf(*src), src->indices, out, sl);
         return;
     }
-    if (const std::optional<Storage> src = storageOf(*r, sl, true); src && src->slice) {
-        // A slice: element by element from its left end (VALUE_SEMANTICS.md
-        // 3.13).
-        Storage dst;
-        dst.frame = s.home != Place::Home::Slot;
-        dst.slot = s.slot;
-        dst.var = s.frame;
-        for (const std::int64_t i : indices)
-            dst = withIndex(std::move(dst), i);
-        copyArrayStorage(std::move(dst), *src, out, sl);
-        return;
-    }
-    unsupported(sl, "assignment of this unpacked array value");
+    // Every other source (assignElements).
+    Storage dst;
+    dst.frame = s.home != Place::Home::Slot;
+    dst.slot = s.slot;
+    dst.var = s.frame;
+    for (const std::int64_t i : indices)
+        dst = withIndex(std::move(dst), i);
+    assignAggregate(std::move(dst), *rhs.type, rhs, out, sl);
 }
 
 void Lowerer::copyArray(ArrayBase to, std::vector<std::int64_t> toIndices, ArrayBase from,

@@ -1,0 +1,36 @@
+only up2: '{-7, -8}
+only down2: '{-7, -8}
+only offset2: '{-7, -8}
+only qt: '{-7, -8}
+only dt: '{-7, -8}
+only bt: '{-7, -8}
+first up3: '{-7, -8, 90}
+first down3: '{-7, -8, 90}
+first offset3: '{-7, -8, 90}
+first qt: '{-7, -8, 90}
+first dt: '{-7, -8, 90}
+first bt: '{-7, -8, 90}
+last up3: '{90, -7, -8}
+last down3: '{90, -7, -8}
+last offset3: '{90, -7, -8}
+last qt: '{90, -7, -8}
+last dt: '{90, -7, -8}
+last bt: '{90, -7, -8}
+middle up4: '{90, -7, -8, 91}
+middle down4: '{90, -7, -8, 91}
+middle offset4: '{90, -7, -8, 91}
+middle qt: '{90, -7, -8, 91}
+middle dt: '{90, -7, -8, 91}
+middle bt: '{90, -7, -8, 91}
+twice up4: '{-7, -8, -7, -8}
+twice down4: '{-7, -8, -7, -8}
+twice offset4: '{-7, -8, -7, -8}
+twice qt: '{-7, -8, -7, -8}
+twice dt: '{-7, -8, -7, -8}
+twice bt: '{-7, -8, -7, -8}
+alone up2: '{-7, -8}
+alone down2: '{-7, -8}
+alone offset2: '{-7, -8}
+alone qt: '{-7, -8}
+alone dt: '{-7, -8}
+alone bt: '{-7, -8}

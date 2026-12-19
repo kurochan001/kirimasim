@@ -1,0 +1,5 @@
+array: -1 2 -1
+slice: -1 -1 2
+queue: -1 2 -1
+both: -1 2 -1 2
+to queue: -1 2 -1 2 -1

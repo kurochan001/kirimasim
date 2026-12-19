@@ -1,0 +1,18 @@
+single t: '{1, 0, 0, 9}
+single r: '{1, 0, 0, 9}
+fixed t: '{2, 3, 0, 9}
+fixed r: '{2, 3, 0, 9}
+fixed slice t: '{2, 3, 1, 9}
+fixed slice r: '{2, 3, 1, 9}
+queue t: '{4, 5, 0, 9}
+queue r: '{4, 5, 0, 9}
+dynamic t: '{6, 7, 8, 9}
+dynamic r: '{6, 7, 8, 9}
+queue slice t: '{4, 5, 1, 9}
+queue slice r: '{4, 5, 1, 9}
+dynamic slice t: '{7, 8, 1, 9}
+dynamic slice r: '{7, 8, 1, 9}
+associative t: '{10, 11, 1, 9}
+associative r: '{10, 11, 1, 9}
+after t: '{9, 90, 91, 92}
+after r: '{9, 90, 91, 92}

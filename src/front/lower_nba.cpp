@@ -255,13 +255,16 @@ Val Lowerer::lowerEventNba(const ast::AssignmentExpression& assignment) {
         return lowerAggregateAssignment(assignment, nullptr, &control);
     }
     const auto type = typeOf(*assignment.left().type, sl);
+    SizeCheck sizes(*this, assignment.right(), sl);
     const auto value = sir::isContainer(type) ? snapshotValue(lowerExpr(assignment.right()), sl)
                                               : coerce(lowerExpr(assignment.right()), type, sl);
     const auto count = eventNbaCount(control, sl);
     const auto target = placeOf(assignment.left(), sl);
     EventNbaCapture capture;
-    storePlace(target, value, true, sl, std::nullopt, &capture);
-    finishEventNba(capture, control, count, sl);
+    sizes.whenFits(sl, [&] {
+        storePlace(target, value, true, sl, std::nullopt, &capture);
+        finishEventNba(capture, control, count, sl);
+    });
     return value;
 }
 }  // namespace kirimasim::front

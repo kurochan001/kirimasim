@@ -1,0 +1,8 @@
+empty: '{0, 1, 9}
+empty run: '{0, 8, 9}
+short: '{0, 3, 9}
+short run: '{0, 8, 9}
+right: '{6, 4, 9}
+right run: '{6, 8, 9}
+long: '{0, 5, 9}
+long run: '{0, 8, 9}

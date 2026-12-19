@@ -1,0 +1,25 @@
+only qt: 11k
+only dt: 11k
+only bt: 11k
+only up1: 11k
+only down1: 11k
+first qt: 11k 90y
+first dt: 11k 90y
+first bt: 11k 90y
+first up2: 11k 90y
+first down2: 11k 90y
+last qt: 90y 11k
+last dt: 90y 11k
+last bt: 90y 11k
+last up2: 90y 11k
+last down2: 90y 11k
+twice qt: 11k 90y 11k
+twice dt: 11k 90y 11k
+twice bt: 11k 90y 11k
+twice up3: 11k 90y 11k
+twice down3: 11k 90y 11k
+alone qt: 11k
+alone dt: 11k
+alone bt: 11k
+alone up1: 11k
+alone down1: 11k

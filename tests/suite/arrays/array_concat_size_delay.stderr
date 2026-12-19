@@ -1,0 +1,5 @@
+array_concat_size_delay.sv:24: error: the source array has not as many elements as its fixed-size target [top @ 0ns]
+array_concat_size_delay.sv:28: error: the source array has not as many elements as its fixed-size target [top @ 2ns]
+array_concat_size_delay.sv:36: error: the source array has not as many elements as its fixed-size target [top @ 6ns]
+array_concat_size_delay.sv:40: error: the source array has not as many elements as its fixed-size target [top @ 8ns]
+array_concat_size_delay.sv:48: error: the source array has not as many elements as its fixed-size target [top @ 12ns]

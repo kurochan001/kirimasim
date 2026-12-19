@@ -510,10 +510,21 @@ errors. Existing source bodies and expectations are unchanged.
   intra-assignment delays retain their captured values. Explicit `wait` and
   expression watches use typed heap dependencies, including an empty ref
   forwarded to a called function.
-- Unpacked concatenation into dynamic arrays/queues accepts scalar elements,
-  nested elements, fixed arrays (including function results), dynamic arrays
-  and queues. Operands are evaluated once in source order. Buffers are
-  unbounded until the actual destination applies its bounds.
+- Unpacked array concatenation (10.10) into fixed-size arrays, dynamic arrays
+  and queues, also of unpacked structures. Its items are single elements and
+  fixed, dynamic and associative arrays, queues, and slices of them, also from
+  calls, typed patterns, conditionals and array methods. Each item is evaluated
+  once, from the left, and all of them before anything is written. The
+  [matrix of 164 cases](../tools/gen_array_concat_matrix.py) covers the kinds of
+  items, element types, targets, forms, places and sizes.
+- A queue or dynamic array can be assigned to a fixed-size array (7.6). When
+  the number of elements differs at run time, kirimasim reports an error and
+  assigns nothing, and the run goes on
+  ([rule](spec/SCHEDULER_SPEC.md#162-kirimasims-rules)).
+- Still refused: such an array that is a class property or is behind a virtual
+  interface; arguments and initial values that are containers of structures;
+  nonblocking assignments to these; and items that are associative arrays of
+  structures, or slices of a dynamic array of structures.
 - Reading `q[low:high]` slices evaluates the queue once and snapshots its
   value before the bounds. Bounds are evaluated once left to right; `$`
   uses the captured source length. Negative lows and excess highs are

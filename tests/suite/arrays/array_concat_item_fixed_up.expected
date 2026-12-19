@@ -1,0 +1,36 @@
+only up3: '{1, 2, 3}
+only down3: '{1, 2, 3}
+only offset3: '{1, 2, 3}
+only qt: '{1, 2, 3}
+only dt: '{1, 2, 3}
+only bt: '{1, 2, 3}
+first up4: '{1, 2, 3, 90}
+first down4: '{1, 2, 3, 90}
+first offset4: '{1, 2, 3, 90}
+first qt: '{1, 2, 3, 90}
+first dt: '{1, 2, 3, 90}
+first bt: '{1, 2, 3, 90}
+last up4: '{90, 1, 2, 3}
+last down4: '{90, 1, 2, 3}
+last offset4: '{90, 1, 2, 3}
+last qt: '{90, 1, 2, 3}
+last dt: '{90, 1, 2, 3}
+last bt: '{90, 1, 2, 3}
+middle up5: '{90, 1, 2, 3, 91}
+middle down5: '{90, 1, 2, 3, 91}
+middle offset5: '{90, 1, 2, 3, 91}
+middle qt: '{90, 1, 2, 3, 91}
+middle dt: '{90, 1, 2, 3, 91}
+middle bt: '{90, 1, 2, 3, 91}
+twice up6: '{1, 2, 3, 1, 2, 3}
+twice down6: '{1, 2, 3, 1, 2, 3}
+twice offset6: '{1, 2, 3, 1, 2, 3}
+twice qt: '{1, 2, 3, 1, 2, 3}
+twice dt: '{1, 2, 3, 1, 2, 3}
+twice bt: '{1, 2, 3, 1, 2, 3}
+alone up3: '{1, 2, 3}
+alone down3: '{1, 2, 3}
+alone offset3: '{1, 2, 3}
+alone qt: '{1, 2, 3}
+alone dt: '{1, 2, 3}
+alone bt: '{1, 2, 3}

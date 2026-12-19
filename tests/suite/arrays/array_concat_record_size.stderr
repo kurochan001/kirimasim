@@ -1,0 +1,6 @@
+array_concat_record_size.sv:24: error: the source array has not as many elements as its fixed-size target [top @ 0ns]
+array_concat_record_size.sv:31: error: the source array has not as many elements as its fixed-size target [top @ 0ns]
+array_concat_record_size.sv:45: error: the source array has not as many elements as its fixed-size target [top @ 0ns]
+array_concat_record_size.sv:52: error: the source array has not as many elements as its fixed-size target [top @ 0ns]
+array_concat_record_size.sv:66: error: the source array has not as many elements as its fixed-size target [top @ 0ns]
+array_concat_record_size.sv:73: error: the source array has not as many elements as its fixed-size target [top @ 0ns]

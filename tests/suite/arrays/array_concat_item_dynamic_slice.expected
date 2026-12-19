@@ -1,0 +1,36 @@
+only up2: '{10, 11}
+only down2: '{10, 11}
+only offset2: '{10, 11}
+only qt: '{10, 11}
+only dt: '{10, 11}
+only bt: '{10, 11}
+first up3: '{10, 11, 90}
+first down3: '{10, 11, 90}
+first offset3: '{10, 11, 90}
+first qt: '{10, 11, 90}
+first dt: '{10, 11, 90}
+first bt: '{10, 11, 90}
+last up3: '{90, 10, 11}
+last down3: '{90, 10, 11}
+last offset3: '{90, 10, 11}
+last qt: '{90, 10, 11}
+last dt: '{90, 10, 11}
+last bt: '{90, 10, 11}
+middle up4: '{90, 10, 11, 91}
+middle down4: '{90, 10, 11, 91}
+middle offset4: '{90, 10, 11, 91}
+middle qt: '{90, 10, 11, 91}
+middle dt: '{90, 10, 11, 91}
+middle bt: '{90, 10, 11, 91}
+twice up4: '{10, 11, 10, 11}
+twice down4: '{10, 11, 10, 11}
+twice offset4: '{10, 11, 10, 11}
+twice qt: '{10, 11, 10, 11}
+twice dt: '{10, 11, 10, 11}
+twice bt: '{10, 11, 10, 11}
+alone up2: '{10, 11}
+alone down2: '{10, 11}
+alone offset2: '{10, 11}
+alone qt: '{10, 11}
+alone dt: '{10, 11}
+alone bt: '{10, 11}

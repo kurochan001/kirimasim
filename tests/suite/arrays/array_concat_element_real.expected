@@ -1,0 +1,13 @@
+single and array: 1.500 -2.250 8.500
+array first: -2.250 8.500 1.500 8.500 0.125
+rotated: 8.500 0.125 -2.250 8.500 1.500
+partly outside: 8.500 0.000
+into a queue: 1.500 -2.250 8.500
+into a dynamic array: 1.500 -2.250 8.500 -2.250 8.500
+from a dynamic array: 1.500 -2.250 8.500 -2.250 8.500
+from a queue: 1.500 -2.250 8.500
+mixed: 8.500 0.125 1.500 -2.250 8.500 1.500
+slice and queue: -2.250 8.500 1.500 -2.250 8.500
+all into a queue: 1.500 -2.250 1.500 -2.250 8.500 8.500 0.125
+queue from an array: -2.250 8.500
+queue from itself: -2.250 8.500 -2.250 8.500

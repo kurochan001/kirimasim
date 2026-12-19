@@ -1,0 +1,12 @@
+argument empty: '{0, 0, 0}
+initial empty: '{0, 0, 0}
+return empty: '{0, 0, 0}
+argument short: '{0, 0, 0}
+initial short: '{0, 0, 0}
+return short: '{0, 0, 0}
+argument right: '{1, 2, 3}
+initial right: '{1, 2, 3}
+return right: '{1, 2, 3}
+argument long: '{0, 0, 0}
+initial long: '{0, 0, 0}
+return long: '{0, 0, 0}

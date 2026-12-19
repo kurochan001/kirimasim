@@ -1,0 +1,25 @@
+only qt: 9i 10j
+only dt: 9i 10j
+only bt: 9i 10j
+only up2: 9i 10j
+only down2: 9i 10j
+first qt: 9i 10j 90y
+first dt: 9i 10j 90y
+first bt: 9i 10j 90y
+first up3: 9i 10j 90y
+first down3: 9i 10j 90y
+last qt: 90y 9i 10j
+last dt: 90y 9i 10j
+last bt: 90y 9i 10j
+last up3: 90y 9i 10j
+last down3: 90y 9i 10j
+twice qt: 9i 10j 90y 9i 10j
+twice dt: 9i 10j 90y 9i 10j
+twice bt: 9i 10j 90y 9i 10j
+twice up5: 9i 10j 90y 9i 10j
+twice down5: 9i 10j 90y 9i 10j
+alone qt: 9i 10j
+alone dt: 9i 10j
+alone bt: 9i 10j
+alone up2: 9i 10j
+alone down2: 9i 10j

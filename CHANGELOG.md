@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `item.index` in the `with` clause of every array method, nested ones too (7.12.4).
 - `find` and the other locator methods, `min`, `max`, `unique` and the reductions on associative arrays, in the order of the keys (7.12.1, 7.12.3). The `_index` forms give a queue of the index type.
 - The array method `map` (7.12.5) on fixed-size arrays, dynamic arrays, queues and associative arrays. Its result can be used wherever an array of its type can, and selects and further methods can follow the call. A result of structures is taken by an assignment.
+- Unpacked array concatenation (10.10) into fixed-size arrays, and into queues and dynamic arrays of unpacked structures. Slices, typed patterns, conditionals and associative arrays can be its items. It took fewer kinds of items, and only queues and dynamic arrays of other elements as targets.
+- Assigning a queue or dynamic array to a fixed-size array (7.6). When the number of elements differs at run time, kirimasim reports an error, assigns nothing and goes on.
 
 ### Changed
 

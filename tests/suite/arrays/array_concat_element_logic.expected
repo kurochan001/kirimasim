@@ -1,0 +1,13 @@
+single and array: 01x0 0011 z011
+array first: 0011 z011 01x0 z011 1111
+rotated: z011 1111 0011 z011 01x0
+partly outside: z011 xxxx
+into a queue: 01x0 0011 z011
+into a dynamic array: 01x0 0011 z011 0011 z011
+from a dynamic array: 01x0 0011 z011 0011 z011
+from a queue: 01x0 0011 z011
+mixed: z011 1111 01x0 0011 z011 01x0
+slice and queue: 0011 z011 01x0 0011 z011
+all into a queue: 01x0 0011 01x0 0011 z011 z011 1111
+queue from an array: 0011 z011
+queue from itself: 0011 z011 0011 z011

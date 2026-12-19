@@ -1,0 +1,388 @@
+// Copyright (c) 2026 The kirimasim Authors
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+// The elements that the source of a whole-array assignment gives, from the
+// left: an unpacked array concatenation (IEEE 1800-2023 10.10), or an array
+// whose size is known only at run time (7.6). VALUE_SEMANTICS.md 3.13.
+
+#include <algorithm>
+#include <concepts>
+#include <optional>
+#include <utility>
+#include <vector>
+
+#include "lowerer.h"
+#include "slang/ast/ASTVisitor.h"
+#include "slang/ast/expressions/CallExpression.h"
+#include "slang/ast/expressions/ConversionExpression.h"
+#include "slang/ast/expressions/OperatorExpressions.h"
+#include "slang/ast/expressions/SelectExpressions.h"
+#include "slang/ast/types/AllTypes.h"
+
+namespace kirimasim::front {
+
+using sir::Op;
+using sir::Operand;
+using sir::Type;
+
+namespace {
+
+bool isFixedArray(const ast::Type& type) {
+    return type.getCanonicalType().kind == ast::SymbolKind::FixedSizeUnpackedArrayType;
+}
+
+bool isQueueOrDynamic(const ast::Type& type) {
+    const auto kind = type.getCanonicalType().kind;
+    return kind == ast::SymbolKind::DynamicArrayType || kind == ast::SymbolKind::QueueType;
+}
+
+/// Whether an expression converts an array and gives its elements as they
+/// are, each converted alone. A bit-stream cast (6.24.3) groups the bits anew,
+/// a fixed size has to be checked, and a bounded queue drops elements.
+const ast::ConversionExpression* elementwise(const ast::Expression& e) {
+    if (e.kind != ast::ExpressionKind::Conversion) return nullptr;
+    const auto& conversion = e.as<ast::ConversionExpression>();
+    const auto& from = conversion.operand().type->getCanonicalType();
+    const auto& to = e.type->getCanonicalType();
+    if (conversion.conversionKind == ast::ConversionKind::BitstreamCast ||
+        !from.isUnpackedArray() || (isFixedArray(to) && !isFixedArray(from)) ||
+        (to.kind == ast::SymbolKind::QueueType && to.as<ast::QueueType>().maxBound != 0))
+        return nullptr;
+    return &conversion;
+}
+
+/// The array that an expression gives, without such conversions around it.
+const ast::Expression& wholeArray(const ast::Expression& e) {
+    const ast::Expression* r = &e;
+    while (const auto* conversion = elementwise(*r))
+        r = &conversion->operand();
+    return *r;
+}
+
+/// The source of a fixed-size target: behind the conversion to its type the
+/// array itself, whose size is then compared with the target's (7.6).
+const ast::Expression& sourceOf(const ast::Expression& rhs) {
+    const auto& source = wholeArray(rhs);
+    if (source.kind != ast::ExpressionKind::Conversion) return source;
+    const auto& conversion = source.as<ast::ConversionExpression>();
+    return conversion.conversionKind != ast::ConversionKind::BitstreamCast &&
+                   isQueueOrDynamic(*conversion.operand().type)
+               ? wholeArray(conversion.operand())
+               : source;
+}
+
+/// A slice of a queue or dynamic array whose type has a fixed size (7.4.6).
+const ast::RangeSelectExpression* fixedSlice(const ast::Expression& e) {
+    if (e.kind != ast::ExpressionKind::RangeSelect || !isFixedArray(*e.type)) return nullptr;
+    const auto& slice = e.as<ast::RangeSelectExpression>();
+    return isQueueOrDynamic(*slice.value().type) ? &slice : nullptr;
+}
+
+/// The items of a source: those of a concatenation, or the source itself.
+std::vector<const ast::Expression*> itemsOf(const ast::Expression& source) {
+    if (source.kind != ast::ExpressionKind::Concatenation) return {&source};
+    const auto items = source.as<ast::ConcatenationExpression>().operands();
+    return {items.begin(), items.end()};
+}
+
+/// Whether the number of elements that a source gives is known only at run
+/// time.
+bool sizedAtRunTime(const ast::Expression& source, const ast::Type& element) {
+    return std::ranges::any_of(itemsOf(source), [&](const ast::Expression* item) {
+        return !element.isEquivalent(*item->type) && !isFixedArray(*wholeArray(*item).type);
+    });
+}
+
+/// Whether evaluating an expression can copy an array of another size into a
+/// fixed-size one, outside the arguments of its calls.
+bool copiesUnknownSize(const ast::Expression& e) {
+    bool found = false;
+    auto visitor = ast::makeVisitor(
+        [&](auto& self, const std::derived_from<ast::Expression> auto& x) {
+            if (found) return;
+            if (isFixedArray(*x.type)) {
+                const auto& source = sourceOf(x);
+                found = (source.kind == ast::ExpressionKind::Concatenation ||
+                         isQueueOrDynamic(*source.type)) &&
+                        sizedAtRunTime(source, *x.type->getArrayElementType());
+            }
+            if (!found) self.visitDefault(x);
+        },
+        [&](auto& self, const ast::CallExpression& call) {
+            if (call.isSystemCall()) self.visitDefault(call);
+        });
+    e.visit(visitor);
+    return found;
+}
+
+}  // namespace
+
+// --- Sizes that differ (7.6) -------------------------------------------------
+
+Lowerer::SizeCheck::SizeCheck(Lowerer& lower, const ast::Expression& source,
+                              slang::SourceLocation sl)
+    : lower_(lower), outer_(lower.b_.sizesFit) {
+    if (copiesUnknownSize(source)) {
+        const auto type = sir::u2(1);
+        fits_ = lower.newFrameVar(type);
+        lower.emitVoid(Op::Fstore, {Operand::frame(*fits_), lower.constant(type, 1).op}, sl);
+    }
+    lower.b_.sizesFit = fits_;
+}
+
+void Lowerer::SizeCheck::branch(sir::FrameVarId fits, sir::BlockId write, sir::BlockId skip,
+                                slang::SourceLocation sl) {
+    const auto flag = lower_.emit(Op::Fload, sir::u2(1), {Operand::frame(fits)}, sl);
+    lower_.terminate(Op::BrIf, {flag.op, Operand::block(write), Operand::block(skip)}, sl);
+}
+
+// The one place that compares the sizes. An assignment that waits for the
+// answer skips its writes (SizeCheck); without one, the variable being made
+// gets the default value of each element.
+void Lowerer::checkSourceSize(std::vector<Val>& containers, std::int64_t length,
+                              slang::SourceLocation sl) {
+    const auto size = sir::u2(64);
+    const auto count = emit(Op::ContainerSize, size, {containers.front().op}, sl);
+    const auto same = emit(Op::Eq, sir::u2(1),
+                           {count.op, constant(size, static_cast<std::uint64_t>(length)).op}, sl);
+    const auto error = newBlock(), next = newBlock();
+    terminate(Op::BrIf, {same.op, Operand::block(next), Operand::block(error)}, sl);
+    setBlock(error);
+    emitVoid(Op::Syscall,
+             {Operand::str("$error"), scopeOperand(),
+              Operand::str("the source array has not as many elements as its fixed-size target")},
+             sl, sir::ErrorOrigin::Explicit);
+    if (b_.sizesFit)
+        emitVoid(Op::Fstore, {Operand::frame(*b_.sizesFit), constant(sir::u2(1), 0).op}, sl);
+    jump(next, sl);
+    setBlock(next);
+    if (b_.sizesFit) return;
+    for (auto& container : containers)
+        container = emit(Op::Select, container.type,
+                         {same.op, container.op, constant(container.type, 0).op}, sl);
+}
+
+// --- The items ---------------------------------------------------------------
+
+// The one place that says what an item is: one element, or an array that
+// gives its elements from the left (10.10).
+Lowerer::SourceItem Lowerer::sourceItem(const ast::Expression& e, const ast::Type& element,
+                                        slang::SourceLocation sl) {
+    SourceItem item;
+    // slang has converted single elements, nested arrays among them, to the
+    // target's element type.
+    if (element.isEquivalent(*e.type)) {
+        item.single = &e;
+        item.count = 1;
+        return item;
+    }
+    const auto& source = wholeArray(e);
+    if (!source.type->getCanonicalType().isUnpackedArray())
+        unsupported(sl, "unpacked concatenation operand of this form");
+    item.element = source.type->getArrayElementType();
+    if (isFixedArray(*source.type))
+        item.count =
+            static_cast<std::int64_t>(source.type->getCanonicalType().getFixedRange().width());
+    if (const auto* slice = fixedSlice(source); slice != nullptr && item.count) {
+        if (structContainer(*slice->value().type) != nullptr)
+            unsupported(sl, "a slice of a dynamic array of structures");
+        const bool down = slice->getSelectionKind() == ast::RangeSelectionKind::IndexedDown;
+        item.first =
+            movedPosition(slicePosition(slice->left(), sl), down ? 1 - *item.count : 0, sl);
+        item.containers = {lowerExpr(slice->value())};
+        return item;
+    }
+    if (isFixedArray(*source.type)) {
+        item.fixed = storageOf(source, e.sourceRange.start(), true);
+        if (!item.fixed) {
+            // A value that no variable holds, such as a typed pattern.
+            item.fixed = tempStorage(*source.type, sl);
+            Stores stores;
+            assignAggregate(*item.fixed, *source.type, source, stores, sl);
+            flushStores(stores, false, sl);
+        }
+        return item;
+    }
+    if (const auto* record = structContainer(*source.type)) {
+        if (source.type->isAssociativeArray())
+            unsupported(sl, "an associative array of structures in an unpacked concatenation");
+        item.containers = memberContainers(source, *record, containerRows(*source.type, sl), sl);
+    } else {
+        item.containers = {lowerExpr(source)};
+    }
+    item.type = source.type;
+    return item;
+}
+
+void Lowerer::sourceValues(const SourceItem& item, std::int64_t k, const ast::Type& element,
+                           std::vector<Val>& out, slang::SourceLocation sl) {
+    if (item.single != nullptr) {
+        if (!isAggregate(element)) {
+            out.push_back(lowerExpr(*item.single));
+            return;
+        }
+        Stores stores;
+        assignAggregate(tempStorage(element, sl), element, *item.single, stores, sl);
+        for (const auto& store : stores)
+            out.push_back(store.second);
+    } else if (item.fixed) {
+        storageValues(nthAt(*item.fixed, k, sl), *item.element, out, sl);
+    } else if (item.first) {
+        const auto& from = item.containers.front();
+        const auto at = movedPosition(*item.first, k, sl);
+        out.push_back(emit(Op::ContainerRead, design_.typeEntry(from.type.detail).value,
+                           {from.op, at.op}, sl));
+    }
+}
+
+void Lowerer::appendAssociative(Type buffer, const Val& receiver, const ast::Type& type,
+                                const Val& source, slang::SourceLocation sl) {
+    const auto size = sir::u2(64);
+    ArrayWalk walk;
+    walk.type = &type.getCanonicalType();
+    walk.container = source;
+    walk.count = emit(Op::ContainerSize, size, {source.op}, sl);
+    const auto position = newFrameVar(size);
+    emitVoid(Op::Fstore, {Operand::frame(position), constant(size, 0).op}, sl);
+    const auto head = newBlock(), body = newBlock(), done = newBlock();
+    jump(head, sl);
+    setBlock(head);
+    const auto at = emit(Op::Fload, size, {Operand::frame(position)}, sl);
+    const auto more = emit(Op::Lt, sir::u2(1), {at.op, walk.count.op}, sl);
+    terminate(Op::BrIf, {more.op, Operand::block(body), Operand::block(done)}, sl);
+    setBlock(body);
+    const auto value =
+        coerce(std::get<Val>(walk.item(*this, at, sl)), design_.typeEntry(buffer.detail).value, sl);
+    emitVoid(Op::QueuePushBack, {Operand::typeRow(buffer.detail), receiver.op, value.op}, sl);
+    const auto next = emit(Op::Add, size, {at.op, constant(size, 1).op}, sl);
+    emitVoid(Op::Fstore, {Operand::frame(position), next.op}, sl);
+    jump(head, sl);
+    setBlock(done);
+}
+
+// --- The targets -------------------------------------------------------------
+
+std::vector<Val> Lowerer::joinedElements(const ast::Expression& source, const ast::Type& element,
+                                         const std::vector<Type>& leaves,
+                                         slang::SourceLocation sl) {
+    struct Buffer {
+        Type type;
+        sir::FrameVarId storage;
+        Val receiver;
+    };
+    std::vector<Buffer> buffers;
+    buffers.reserve(leaves.size());
+    for (const auto& leaf : leaves) {
+        const auto type = queueOf(leaf, sl);
+        const auto storage = newFrameVar(type);
+        emitVoid(Op::Fstore, {Operand::frame(storage), constant(type, 0).op}, sl);
+        buffers.push_back(
+            {type, storage,
+             emit(Op::RefMake, sir::refType(type.detail), {Operand::frame(storage)}, sl)});
+    }
+    const auto sameLeaves = [&](std::size_t count) {
+        if (count != buffers.size()) unsupported(sl, "unpacked concatenation operand of this form");
+    };
+    for (const auto* expression : itemsOf(source)) {
+        const auto item = sourceItem(*expression, element, sl);
+        if (!item.count) {
+            sameLeaves(item.containers.size());
+            for (std::size_t k = 0; k < buffers.size(); ++k) {
+                const auto& [type, storage, receiver] = buffers[k];
+                const auto from = snapshotValue(item.containers[k], sl);
+                if (item.type->isAssociativeArray())
+                    appendAssociative(type, receiver, *item.type, from, sl);
+                else
+                    appendContainerSequence(type, receiver, from, sl);
+            }
+            continue;
+        }
+        for (std::int64_t at = 0; at < *item.count; ++at) {
+            std::vector<Val> values;
+            sourceValues(item, at, element, values, sl);
+            sameLeaves(values.size());
+            for (std::size_t k = 0; k < buffers.size(); ++k)
+                emitVoid(Op::QueuePushBack,
+                         {Operand::typeRow(buffers[k].type.detail), buffers[k].receiver.op,
+                          coerce(values[k], leaves[k], sl).op},
+                         sl);
+        }
+    }
+    std::vector<Val> queues;
+    queues.reserve(buffers.size());
+    for (const auto& buffer : buffers)
+        queues.push_back(emit(Op::Fload, buffer.type, {Operand::frame(buffer.storage)}, sl));
+    return queues;
+}
+
+void Lowerer::assignElements(const Storage& dst, const ast::Type& t, const ast::Expression& rhs,
+                             Stores& out, slang::SourceLocation sl) {
+    const auto& source = sourceOf(rhs);
+    const auto& element = *t.getArrayElementType();
+    const bool joined = source.kind == ast::ExpressionKind::Concatenation;
+    if (!joined && isFixedArray(*source.type) && fixedSlice(source) == nullptr) {
+        // Another array, or a slice of one.
+        const auto from = storageOf(source, sl, true);
+        if (!from)
+            unsupported(sl, structElement(t) != nullptr
+                                ? "assignment of this array of structures"
+                                : "assignment of this unpacked array value");
+        copyAggregate(dst, *from, t, out, sl);
+        return;
+    }
+    const auto length = lengthAt(dst);
+    const auto otherShape = [&] {
+        unsupported(sl, "assignment of an unpacked array of another shape");
+    };
+    if (!sizedAtRunTime(source, element)) {
+        // Each element goes straight to its place.
+        std::int64_t at = 0;
+        for (const auto* expression : itemsOf(source)) {
+            const auto item = sourceItem(*expression, element, sl);
+            const auto count = item.count.value_or(0);
+            if (count > length - at) otherShape();
+            for (std::int64_t k = 0; k < count; ++k) {
+                const auto to = nthAt(dst, at++, sl);
+                if (item.single != nullptr) {
+                    assignAggregate(to, element, *item.single, out, sl);
+                    continue;
+                }
+                std::vector<Place> places;
+                std::vector<Val> values;
+                storagePlaces(to, element, places, sl);
+                sourceValues(item, k, element, values, sl);
+                if (places.size() != values.size()) otherShape();
+                for (std::size_t leaf = 0; leaf < places.size(); ++leaf) {
+                    const auto type = places[leaf].type;
+                    out.emplace_back(std::move(places[leaf]),
+                                     snapshotValue(coerce(values[leaf], type, sl), sl));
+                }
+            }
+        }
+        if (at != length) otherShape();
+        return;
+    }
+    std::vector<Place> places;
+    for (std::int64_t k = 0; k < length; ++k)
+        storagePlaces(nthAt(dst, k, sl), element, places, sl);
+    const auto leaves = places.size() / static_cast<std::size_t>(length);
+    std::vector<Type> types;
+    types.reserve(leaves);
+    for (std::size_t k = 0; k < leaves; ++k)
+        types.push_back(places[k].type);
+    // One queue or dynamic array is read where it is; several items are
+    // joined in a queue first.
+    auto containers = joined ? joinedElements(source, element, types, sl)
+                             : sourceItem(source, element, sl).containers;
+    if (containers.size() != leaves) otherShape();
+    checkSourceSize(containers, length, sl);
+    for (std::size_t k = 0; k < places.size(); ++k) {
+        const auto type = places[k].type;
+        const auto& from = containers[k % leaves];
+        const auto value = emit(Op::ContainerRead, design_.typeEntry(from.type.detail).value,
+                                {from.op, constant(sir::u2(64), k / leaves).op}, sl);
+        out.emplace_back(std::move(places[k]), snapshotValue(coerce(value, type, sl), sl));
+    }
+}
+
+}  // namespace kirimasim::front
