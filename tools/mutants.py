@@ -4003,6 +4003,11 @@ MUTANTS = [
     ('array walk: a call in a clause writes nothing', 'src/front/subroutine_effects.cpp',
      'return forbiddenEffect(found, false, false) != nullptr || found[Effect::Unseen] ||',
      'return found[Effect::Unseen] ||'),
+    ('array index: another dimension is taken as the first', 'src/front/lower_array.cpp',
+     'constInt(*call.arguments()[1]) != 1)',
+     'constInt(*call.arguments()[1]) != 1 && call.arguments().size() > 2)'),
+    ('array index: a nested clause loses the index of the outer one', 'src/front/lower_array.cpp',
+     'lower.positions_.swap(positions);', 'lower.positions_.clear();'),
     # Equivalent index types (tools/gen_associative_key_type_matrix.py).
     ("front: associative arrays share a type only for one key type object",
      "src/front/lower_container.cpp",

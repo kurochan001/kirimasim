@@ -468,6 +468,9 @@ public:
     /// A method of 7.12 as one value (VALUE_SEMANTICS.md 7.9); nothing for
     /// another call.
     std::optional<Val> lowerArrayMethod(const ast::CallExpression& call, slang::SourceLocation sl);
+    /// item.index in a with clause (7.12.4).
+    std::optional<Val> lowerIteratorIndex(const ast::CallExpression& call,
+                                          slang::SourceLocation sl);
     /// The container rows of a type: one, or one for each member of a
     /// container of unpacked structures (SIR_SPEC.md 4.2).
     std::vector<sir::Type> containerRows(const ast::Type& t, slang::SourceLocation sl);

@@ -1,0 +1,34 @@
+sum index: 25
+sum both: 18
+product index: 2520
+product both: 0
+and index: 0
+and both: 0
+or index: 7
+or both: 7
+xor index: 3
+xor both: 4
+min index: 13
+min both: 6
+max index: 6
+max both: 5
+find index: 6 9 2 5 13
+find both: 9 2 5 13
+find_index index: 7 6 5 4 3
+find_index both: 6 5 4 3
+find_first index: 6
+find_first both: 9
+find_first_index index: 7
+find_first_index both: 6
+find_last index: 13
+find_last both: 13
+find_last_index index: 3
+find_last_index both: 3
+unique index: 6 9 2 5 13
+unique both: 6 9 2 5 13
+unique_index index: 7 6 5 4 3
+unique_index both: 7 6 5 4 3
+sort index: 13 5 2 9 6
+sort both: 6 2 13 9 5
+rsort index: 6 9 2 5 13
+rsort both: 5 9 13 2 6

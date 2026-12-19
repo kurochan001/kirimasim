@@ -652,6 +652,19 @@ std::optional<Val> Lowerer::lowerArrayMethod(const ast::CallExpression& call,
     return ArrayMethod(*this, *method, sl).value();
 }
 
+std::optional<Val> Lowerer::lowerIteratorIndex(const ast::CallExpression& call,
+                                               slang::SourceLocation sl) {
+    if (!call.isSystemCall() || call.getSubroutineName() != "index" || call.arguments().empty())
+        return std::nullopt;
+    const auto at = positions_.find(namedSymbol(*call.arguments()[0]));
+    if (at == positions_.end()) return std::nullopt;
+    // The iterator walks the first dimension (VALUE_SEMANTICS.md 7.9).
+    if (call.arguments().size() > 1 && constInt(*call.arguments()[1]) != 1)
+        unsupported(sl, "the index of another dimension of an array method's item");
+    const auto& [walk, position] = at->second;
+    return coerce(walk->index(*this, position, sl), typeOf(*call.type, sl), sl);
+}
+
 std::vector<Type> Lowerer::containerRows(const ast::Type& t, slang::SourceLocation sl) {
     std::vector<ContainerLevel> levels;
     const auto* record = structContainer(t, &levels);

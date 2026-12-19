@@ -1428,6 +1428,7 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
             typeOf(*e.type, sl), sl);
     }
     if (const auto container = lowerContainerMethod(call, sl)) return *container;
+    if (const auto index = lowerIteratorIndex(call, sl)) return *index;
     const std::string name(call.getSubroutineName());
     if (!call.isSystemCall()) return lowerCall(call);
     if (auto foreign = lowerForeignCall(call, sl)) return *foreign;

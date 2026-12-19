@@ -16,11 +16,13 @@ The rules, which a small model computes here:
 - a method that returns a value uses the array as it was at the start of
   the call, whatever its with clause writes, and evaluates the clause once
   for each element that it visits;
+- item.index is the declared index, the position from 0, or the key;
 - the type that unique compares has the relational operators.
 
 The parts, each covering pairs of axes:
 - <array>_<methods>: the array (its range or key type; also empty) x the
   methods, with the number of evaluations of the clause;
+- <array>_index: the same arrays x the methods with clauses of item.index;
 - write: what the with clause writes x the array x the methods;
 - record: arrays of unpacked structures x the methods x the target;
 - illegal: the neighbours that 7.12 does not allow.
@@ -159,6 +161,11 @@ def clauses(array, names):
     """Clauses of int type: the text with the iterator and the value for an
     element and its index."""
     out = {"item": ("item % 4", lambda v, k: v % 4)}
+    if array.index:
+        out["index"] = (array.number.format("item.index()"), lambda v, k: array.value(k))
+        out["both"] = ("int'(item * " + array.number.format("item.index(1)") + " % 7)",
+                       lambda v, k: signed(abs(v * array.value(k)) % 7 *
+                                           (-1 if v * array.value(k) < 0 else 1)))
     return {n: c for n, c in out.items() if n in names}
 
 
@@ -273,6 +280,9 @@ def walk_files():
             yield walk_file(array, family, [build], ("item",), family,
                             {"reductions": "7.12 7.12.3", "order": "7.12 7.12.2"}.get(
                                 family, "7.12 7.12.1"))
+        if array.index:
+            yield walk_file(array, "index", list(walks.values()), ("index", "both"),
+                            "methods with item.index", "7.12 7.12.1 7.12.2 7.12.3 7.12.4")
 
 
 # --- Clauses that write ------------------------------------------------------------------
@@ -482,9 +492,25 @@ def record_methods(source, keys, lines, records):
     lines.value("write after", f"a[{literal(keys[3])}].n", 90)
 
 
+def record_index(source, keys, lines, records):
+    number = "item.index().len()" if source == "keys" else "item.index"
+    numbers = [len(k) if source == "keys" else k for k in keys]
+    for name in ("find", "find_first", "find_last"):
+        taken, _ = found(name, [n + k > 6 for (n, _, _), k in zip(RECORDS, numbers)])
+        lines.add(f"r = a.{name} with (item.n + {number} > 6);")
+        records(name, "r", [RECORDS[p] for p in taken])
+    for name in ("min", "max"):
+        lines.add(f"r = a.{name} with (item.n * {number});")
+        taken = extreme(name, [n * k for (n, _, _), k in zip(RECORDS, numbers)])
+        records(name, "r", [RECORDS[p] for p in taken])
+    lines.value("sum", f"a.sum with (item.n * {number})",
+                sum(n * k for (n, _, _), k in zip(RECORDS, numbers)))
+
+
 def record_files():
     for source in RECORD_ARRAYS:
         yield record_file(source, "", record_methods)
+        yield record_file(source, "_index", record_index)
 # --- Illegal neighbours -------------------------------------------------------------------------
 
 ILLEGAL = [
@@ -501,6 +527,11 @@ ILLEGAL = [
      "clause (7.12.1)", "7.12.1 11.4.4",
      ["int a[2][3], x[$];"], "x = «»a.unique_index;",
      "'unique_index' needs a 'with' expression whose type has the relational operators (7.12.1)"),
+    ("index_two_arguments", "index takes one argument (7.12.4)", "7.12.4",
+     ["int a[$], r[$];"], "r = a.map with (item.index(«»1, 2));",
+     "too many arguments for 'index'; expected 1 but 2 were provided"),
+    ("item_outside", "item is known in the with clause only (7.12)", "7.12",
+     ["int a[$], n;"], "n = «»item.index;", "use of undeclared identifier 'item'"),
 ]
 
 

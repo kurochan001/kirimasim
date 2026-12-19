@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `shuffle` on the fixed arrays, dynamic arrays and queues that `reverse` takes (7.12.2).
 - An unpacked structure, an array of them or a container of them that a task takes by `ref` can be used in a `fork` in the task. It was refused as an automatic variable.
 - `find`, `find_first`, `find_last`, `min`, `max` and `unique` on fixed-size arrays, dynamic arrays and queues of unpacked structures, with a `with` clause whose value can be compared, when the result is assigned to a queue or dynamic array of structures (7.12.1). `min`, `max` and `unique` were refused, and so were fixed-size arrays. The reductions take such arrays too (7.12.3).
+- `item.index` in the `with` clause of every array method, nested ones too (7.12.4).
 
 ### Changed
 

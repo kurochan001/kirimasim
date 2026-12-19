@@ -1,0 +1,68 @@
+empty sum index: 0
+empty sum both: 0
+empty product index: 1
+empty product both: 1
+empty and index: -1
+empty and both: -1
+empty or index: 0
+empty or both: 0
+empty xor index: 0
+empty xor both: 0
+empty min index:
+empty min both:
+empty max index:
+empty max both:
+empty find index:
+empty find both:
+empty find_index index:
+empty find_index both:
+empty find_first index:
+empty find_first both:
+empty find_first_index index:
+empty find_first_index both:
+empty find_last index:
+empty find_last both:
+empty find_last_index index:
+empty find_last_index both:
+empty unique index:
+empty unique both:
+empty unique_index index:
+empty unique_index both:
+empty sort index:
+empty sort both:
+empty rsort index:
+empty rsort both:
+sum index: 10
+sum both: 10
+product index: 0
+product both: 0
+and index: 0
+and both: 0
+or index: 7
+or both: 7
+xor index: 4
+xor both: 4
+min index: 6
+min both: 6
+max index: 13
+max both: 2
+find index: 2 5 13
+find both: 9 2 13
+find_index index: 2 3 4
+find_index both: 1 2 4
+find_first index: 2
+find_first both: 9
+find_first_index index: 2
+find_first_index both: 1
+find_last index: 13
+find_last both: 13
+find_last_index index: 4
+find_last_index both: 4
+unique index: 6 9 2 5 13
+unique both: 6 9 2 5 13
+unique_index index: 0 1 2 3 4
+unique_index both: 0 1 2 3 4
+sort index: 6 9 2 5 13
+sort both: 6 5 9 13 2
+rsort index: 13 5 2 9 6
+rsort both: 2 13 9 5 6
