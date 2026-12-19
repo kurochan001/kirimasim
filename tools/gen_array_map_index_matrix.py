@@ -458,6 +458,34 @@ def element_files():
     yield element_rows()
     yield element_handles()
     yield element_containers()
+    yield nested_index()
+
+
+def nested_index():
+    """The index of an outer iterator, read after a method inside its clause."""
+    lines = Lines()
+    w = [5, 2, 4]
+    inner = sum(v * k for k, v in enumerate(w))
+    lines.add("w = '{5, 2, 4};", "q = '{3, 1, 2};", "f = '{7, 8, 9};", 's["a"] = 3;',
+              's["ccc"] = 4;')
+    lines.add("r = q.map(x) with (w.sum(y) with (y * y.index) * 10 + x.index);")
+    lines.each("queue", "r", '" %0d", r[i]', [inner * 10 + k for k in range(3)])
+    lines.add("r = q.map with (w.sum with (item * item.index) * 10 + item.index);")
+    lines.each("one name", "r", '" %0d", r[i]', [inner * 10 + k for k in range(3)])
+    lines.value("fixed", "f.sum(x) with (w.sum(y) with (y * y.index) + x * x.index)",
+                3 * inner + 7 * 3 + 8 * 2 + 9 * 1)
+    lines.value("associative", "s.sum(x) with (w.sum(y) with (y * y.index) + x.index().len())",
+                2 * inner + 1 + 3)
+    lines.add("r = q.find_index(x) with (w.sum(y) with (y * y.index) + x.index > %d);" % inner)
+    lines.each("find_index", "r", '" %0d", r[i]', [1, 2])
+    lines.value("three deep", "q.sum(x) with (f.sum(y) with (w.sum(z) with (z * z.index) + y.index)"
+                " * 10 + x.index)", 3 * 10 * (3 * inner + 3 + 2 + 1) + 0 + 1 + 2)
+    lines.value("between", "q.sum(x) with (x.index + w.sum(y) with (y.index) * 10 + x.index * 100)",
+                sum(k + 30 + k * 100 for k in range(3)))
+    code = ["module top;", "  int q[$], w[$], r[$];", "  int f[3:1];", "  int s[string];",
+            "  initial begin", *(f"    {c}" for c in lines.code), "  end", "endmodule"]
+    return ("index_after_nested", "the index of an iterator after a method inside its clause",
+            "7.12 7.12.3 7.12.4 7.12.5", code, lines.expected)
 
 
 def element_rows():
@@ -979,6 +1007,11 @@ def write_files():
         yield write_file(array, "_map", write_map)
     yield write_calls("", lambda lines, label, text: lines.value(label, f"a.sum with ({text})", 12))
     yield write_calls("_map", write_call_map)
+    # A whole assignment gives the array new cells, so a walk that kept the old
+    # ones would not see it. Writes of elements go to the cells themselves.
+    yield write_calls("_cells", lambda lines, label, text: lines.value(
+        label, f"a.sum with ({text})", 12), "foreach (a[i]) a[i] = 50;")
+    yield write_calls("_cells_map", write_call_map, "foreach (a[i]) a[i] = 50;")
 
 
 def write_call_map(lines, label, text):
@@ -986,7 +1019,7 @@ def write_call_map(lines, label, text):
     lines.each(label, "r", '" %0d", r[i]', [1, 2, 6, 3])
 
 
-def write_calls(suffix, check):
+def write_calls(suffix, check, change="a = '{50, 50, 50, 50, 50};"):
     """The writes that a call hides: a virtual method whose override writes,
     a method of the object that holds the array, a ref argument, and the
     constructor of a new object."""
@@ -1001,7 +1034,7 @@ def write_calls(suffix, check):
     lines.add("a = '{1, 2, 6, 3};")
     check(lines, "reads", "(item + a.size() - a.sum() + 8)")
     code = ["package state;", "  int a[$];", "  bit once;", "  function void change();",
-            "    if (!once) begin", "      once = 1;", "      a = '{50, 50, 50, 50, 50};",
+            "    if (!once) begin", "      once = 1;", f"      {change}",
             "    end", "  endfunction", "endpackage",
             "class base;", "  virtual function int look(int v);", "    return v;",
             "  endfunction", "endclass",
@@ -1023,8 +1056,10 @@ def write_calls(suffix, check):
             "    return v + h.v;", "  endfunction",
             "  initial begin", "    automatic derived d = new;", "    o = d;",
             *(f"    {c}" for c in lines.code), "  end", "endmodule"]
-    return (f"write_calls{suffix}", f"{'map' if suffix else 'methods'} whose with clause writes "
-            "the array through a call", f"7.12 {'7.12.5' if suffix else '7.12.3'} 8.20", code,
+    use_map = suffix.endswith("_map")
+    return (f"write_calls{suffix}", f"{'map' if use_map else 'methods'} whose with clause writes "
+            f"the {'elements' if 'cells' in suffix else 'array'} through a call",
+            f"7.12 {'7.12.5' if use_map else '7.12.3'} 8.20", code,
             lines.expected)
 
 
