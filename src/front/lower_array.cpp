@@ -1,590 +1,707 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-// Array methods share typed traversal and value operations (VALUE_SEMANTICS 7.9).
-// Source evaluation, traversal and stable ordering are determined here; the
-// execution tier only transports ordinary SIR and the cell-value swap API.
-#include "lowerer.h"
+// The array methods of 7.12 (VALUE_SEMANTICS.md 7.9). One description, an
+// ArrayWalk, says what the elements of an array are, in which order a method
+// visits them and what index each has, for every kind of array; each method
+// is one loop over it. Evaluation and order are decided here; the execution
+// tiers only transport ordinary SIR and the swap of cell values.
+#include <algorithm>
+#include <stdexcept>
 
+#include "lowerer.h"
 #include "slang/ast/expressions/AssignmentExpressions.h"
+#include "slang/ast/expressions/ConversionExpression.h"
 #include "slang/ast/types/AllTypes.h"
 
 namespace kirimasim::front {
 
-std::optional<Val> Lowerer::lowerArrayMethod(const ast::CallExpression& call,
-                                             slang::SourceLocation sl) {
+using sir::Op;
+using sir::Operand;
+using sir::Type;
+
+namespace {
+
+enum class MethodKind : std::uint8_t { Reduction, Extreme, Locator, Ordering };
+
+/// A call of an array method.
+struct MethodCall {
+    MethodKind kind{};
+    std::string_view name;
+    const ast::CallExpression* call = nullptr;
+    const ast::Expression* self = nullptr;  ///< The array.
+    const ast::Type* type = nullptr;        ///< Its canonical type.
+    const ast::Expression* with = nullptr;
+    const ast::Symbol* item = nullptr;  ///< The iterator of the with clause.
+};
+
+std::optional<MethodKind> methodKind(std::string_view name) {
+    const auto among = [&](std::initializer_list<std::string_view> names) {
+        return std::ranges::find(names, name) != names.end();
+    };
+    if (among({"sum", "product", "and", "or", "xor"})) return MethodKind::Reduction;
+    if (among({"min", "max"})) return MethodKind::Extreme;
+    if (among({"find", "find_index", "find_first", "find_first_index", "find_last",
+               "find_last_index", "unique", "unique_index"}))
+        return MethodKind::Locator;
+    if (among({"sort", "rsort", "reverse", "shuffle"})) return MethodKind::Ordering;
+    return std::nullopt;
+}
+
+std::optional<MethodCall> methodCall(const ast::Expression& e) {
+    if (e.kind != ast::ExpressionKind::Call) return std::nullopt;
+    const auto& call = e.as<ast::CallExpression>();
     if (!call.isSystemCall() || call.arguments().empty()) return std::nullopt;
-    const std::string_view name = call.getSubroutineName();
-    const bool reduction =
-        name == "sum" || name == "product" || name == "and" || name == "or" || name == "xor";
-    const bool extrema = name == "min" || name == "max";
-    const bool keyed = name == "sort" || name == "rsort";
-    const bool ordering = keyed || name == "reverse" || name == "shuffle";
-    const bool locator = name == "find" || name == "find_index" || name == "find_first" ||
-                         name == "find_first_index" || name == "find_last" ||
-                         name == "find_last_index" || name == "unique" || name == "unique_index";
-    if (!reduction && !extrema && !ordering && !locator) return std::nullopt;
-    const auto* self = call.arguments()[0];
-    if (self->kind == ast::ExpressionKind::Assignment &&
-        self->as<ast::AssignmentExpression>().isLValueArg())
-        self = &self->as<ast::AssignmentExpression>().left();
-    const auto& canonical = self->type->getCanonicalType();
-    if (!canonical.isUnpackedArray()) return std::nullopt;
+    MethodCall method;
+    method.call = &call;
+    method.name = call.getSubroutineName();
+    const auto kind = methodKind(method.name);
+    if (!kind) return std::nullopt;
+    method.kind = *kind;
+    method.self = call.arguments()[0];
+    if (method.self->kind == ast::ExpressionKind::Assignment &&
+        method.self->as<ast::AssignmentExpression>().isLValueArg())
+        method.self = &method.self->as<ast::AssignmentExpression>().left();
+    method.type = &method.self->type->getCanonicalType();
+    if (!method.type->isUnpackedArray()) return std::nullopt;
     const auto& builtin = std::get<ast::CallExpression::SystemCallInfo>(call.subroutine);
     if (builtin.subroutine.get() !=
-        builtin.scope->getCompilation().getSystemMethod(canonical.kind, name))
+        builtin.scope->getCompilation().getSystemMethod(method.type->kind, method.name))
         return std::nullopt;
-
-    if (locator && canonical.kind == ast::SymbolKind::AssociativeArrayType)
-        unsupported(sl, "array locator method of an associative array");
-    if (const auto* record = structContainer(canonical)) {
-        // A container of structures (VALUE_SEMANTICS.md 7.9): the indices
-        // here; the elements only as an assignment to a container of
-        // structures takes them (lowerAssignment).
-        if (!locator || !name.ends_with("_index") || name.starts_with("unique"))
-            unsupported(sl, "container of unpacked structures used as a whole here");
-        return coerce(structLocator(call, *record, sl).front(), typeOf(*call.type, sl), sl);
-    }
     const auto [with, item] = builtin.getIteratorInfo();
-    const auto& elementType = *canonical.getArrayElementType();
-    const bool fixedAggregate = ordering && isAggregate(elementType) &&
-                                canonical.kind == ast::SymbolKind::FixedSizeUnpackedArrayType;
-    if (fixedAggregate && !with && keyed)
-        unsupported(sl, "ordering aggregate array elements without a scalar key");
-    const auto element = fixedAggregate ? sir::voidType() : typeOf(elementType, sl);
-    const auto result = ordering ? sir::voidType() : typeOf(*call.type, sl);
-    const auto keyType = with ? typeOf(*with->type, sl) : element;
-    const bool realResult =
-        result.kind == sir::TypeKind::Real || result.kind == sir::TypeKind::ShortReal;
-    const bool realKey =
-        keyType.kind == sir::TypeKind::Real || keyType.kind == sir::TypeKind::ShortReal;
-    if (reduction && !sir::isIntegral(result) &&
-        !(realResult && (name == "sum" || name == "product")))
-        unsupported(sl, "array reduction result of this type");
-    if (!reduction && (keyed || !ordering) && !sir::isIntegral(keyType) && !realKey &&
-        keyType.kind != sir::TypeKind::String && !(locator && sir::isClass(keyType)))
-        unsupported(sl, "array method comparison key of this type");
+    method.with = with;
+    method.item = item;
+    return method;
+}
 
-    const auto indexType = sir::u2(64);
-    const auto zero = constant(indexType, 0), one = constant(indexType, 1);
-    const bool dynamic = isDynamicContainer(canonical);
-    bool heapSource = dynamic;
-    Val source{}, count{}, receiver{};
-    std::optional<Storage> fixed;
-    std::optional<slang::ConstantRange> range;
-    if (dynamic) {
-        const auto type = typeOf(canonical, sl);
-        if (ordering) {
-            receiver = containerReference(*self, false, sl);
-            source = emit(sir::Op::LoadRef, type, {receiver.op}, sl);
+bool isFixed(const ast::Type& type) {
+    return type.getCanonicalType().kind == ast::SymbolKind::FixedSizeUnpackedArrayType;
+}
+
+bool isReal(const Type& type) {
+    return type.kind == sir::TypeKind::Real || type.kind == sir::TypeKind::ShortReal;
+}
+
+}  // namespace
+
+// --- The walk ----------------------------------------------------------------
+
+Val Lowerer::ArrayWalk::declared(Lowerer& lower, const Val& position, Type as,
+                                 slang::SourceLocation sl) const {
+    const auto range = type->as<ast::FixedSizeUnpackedArrayType>().range;
+    auto at = lower.coerce(position, as, sl);
+    if (range.left == 0 && range.right >= 0) return at;
+    const auto left = lower.constant(as, static_cast<std::uint64_t>(std::int64_t{range.left}));
+    return lower.emit(range.left <= range.right ? Op::Add : Op::Sub, as, {left.op, at.op}, sl);
+}
+
+Lowerer::Storage Lowerer::ArrayWalk::place(Lowerer& lower, Storage array, const Val& position,
+                                           slang::SourceLocation sl) const {
+    array.elem.push_back(declared(lower, position, sir::s2(64), sl).op);
+    array.dynamic = true;
+    return array;
+}
+
+std::vector<Operand> Lowerer::ArrayWalk::select(Lowerer& lower, const Val& position,
+                                                slang::SourceLocation sl) const {
+    static_cast<void>(lower);
+    static_cast<void>(sl);
+    return {position.op};
+}
+
+Lowerer::ArrayItem Lowerer::ArrayWalk::item(Lowerer& lower, const Val& position,
+                                            slang::SourceLocation sl) const {
+    if (members) {
+        auto element = *members;
+        element.selects.push_back(select(lower, position, sl));
+        return element;
+    }
+    if (fixed) {
+        auto element = place(lower, *fixed, position, sl);
+        if (isAggregate(*type->getArrayElementType())) return element;
+        return lower.loadPlace(lower.storagePlace(std::move(element)), sl);
+    }
+    const auto element = lower.typeOf(*type->getArrayElementType(), sl);
+    auto operands = select(lower, position, sl);
+    operands.insert(operands.begin(), container.op);
+    return lower.emit(Op::ContainerRead, element, std::move(operands), sl);
+}
+
+Val Lowerer::ArrayWalk::index(Lowerer& lower, const Val& position, slang::SourceLocation sl) const {
+    if (fixed) return declared(lower, position, sir::s2(32), sl);
+    return lower.coerce(position, sir::s2(32), sl);
+}
+
+// --- The methods ---------------------------------------------------------------
+
+/// One call of an array method.
+class Lowerer::ArrayMethod {
+public:
+    ArrayMethod(Lowerer& lower, const MethodCall& method, slang::SourceLocation sl)
+        : lower_(lower), method_(method), element_(*method.type->getArrayElementType()), sl_(sl),
+          position_(isFixed(*method.type) ? sir::s2(64) : size_),
+          zero_(lower.constant(position_, 0)), one_(lower.constant(position_, 1)) {}
+
+    /// The result as one value: a reduction, a container of single values,
+    /// or nothing for the ordering methods.
+    Val value() {
+        if (method_.kind == MethodKind::Ordering) {
+            order();
+            return Val{Operand::temp(sir::TempId{0}), sir::voidType()};
+        }
+        if (method_.kind == MethodKind::Reduction) return reduce();
+        if (structContainer(*method_.call->type) != nullptr)
+            lower_.unsupported(sl_, "container of unpacked structures used as a whole here");
+        return containers().front();
+    }
+
+    /// The result of a method that gives a container: its value, or one value
+    /// for each member container of a container of structures.
+    std::vector<Val> containers() {
+        return method_.kind == MethodKind::Extreme ? extreme() : locate();
+    }
+
+private:
+    /// The containers that a method fills: one, or one for each member.
+    struct Output {
+        std::vector<Type> rows;  ///< The types of the results.
+        std::vector<Val> refs;   ///< References to what is filled.
+    };
+
+    Lowerer& lower_;
+    const MethodCall& method_;
+    const ast::Type& element_;
+    const slang::SourceLocation sl_;
+    const Type size_ = sir::u2(64);  ///< Of the number of elements of a container.
+    /// Positions count in the type that selects the elements.
+    const Type position_;
+    const Type bit_ = sir::u2(1);
+    const Val zero_, one_;
+    ArrayWalk walk_;
+    std::optional<Val> receiver_;  ///< Ordering: the container that changes.
+
+    Val emit(Op op, Type type, std::vector<Operand> operands) {
+        return lower_.emit(op, type, std::move(operands), sl_);
+    }
+    void branch(const Val& condition, sir::BlockId yes, sir::BlockId no) {
+        lower_.terminate(Op::BrIf, {condition.op, Operand::block(yes), Operand::block(no)}, sl_);
+    }
+    sir::FrameVarId variable(const Val& initial) {
+        const auto at = lower_.newFrameVar(initial.type);
+        store(at, initial);
+        return at;
+    }
+    void store(sir::FrameVarId at, const Val& value) {
+        lower_.emitVoid(Op::Fstore, {Operand::frame(at), value.op}, sl_);
+    }
+    Val load(sir::FrameVarId at) {
+        return emit(Op::Fload, lower_.frameVar(at).type, {Operand::frame(at)});
+    }
+
+    /// Evaluates the array, once. A method that returns a value uses the
+    /// array as it was then (VALUE_SEMANTICS.md 7.9): a container's value
+    /// and a variable's storage show later writes, so a with clause that may
+    /// write something needs a copy.
+    void capture() {
+        const bool ordering = method_.kind == MethodKind::Ordering;
+        const bool keep =
+            !ordering && method_.with != nullptr && lower_.effects_.mayWrite(*method_.with);
+        walk_.type = method_.type;
+        if (const auto* record = structContainer(*method_.type)) {
+            const auto from = lower_.storageOf(*method_.self, sl_);
+            if (ordering || !from)
+                lower_.unsupported(sl_, "container of unpacked structures used as a whole here");
+            captureMembers(*from, leafCount(*record), keep);
+        } else if (isFixed(*method_.type)) {
+            walk_.fixed = lower_.storageOf(*method_.self, sl_);
+            if (!walk_.fixed) lower_.unsupported(sl_, "array method on this source representation");
+            walk_.count = lower_.constant(
+                position_, method_.type->as<ast::FixedSizeUnpackedArrayType>().range.width());
+            if (keep) copyFixed();
+            return;
+        } else if (ordering) {
+            receiver_ = lower_.containerReference(*method_.self, false, sl_);
+            walk_.container = emit(Op::LoadRef, lower_.typeOf(*method_.type, sl_), {receiver_->op});
         } else {
-            source = lowerExpr(*self);
-            // A container's value shows later writes of its elements, so a
-            // with clause that may write needs a copy of it.
-            if (extrema || (locator && with != nullptr && expressionHasSideEffects(*with)))
-                source = snapshotValue(source, sl);
+            if (!isDynamicContainer(*method_.type))
+                lower_.unsupported(sl_, method_.kind == MethodKind::Locator
+                                            ? "array locator method of an associative array"
+                                            : "array method on this source representation");
+            walk_.container = lower_.lowerExpr(*method_.self);
+            if (keep) walk_.container = lower_.snapshotValue(walk_.container, sl_);
         }
-        count = emit(sir::Op::ContainerSize, indexType, {source.op}, sl);
-    } else {
-        if (canonical.kind != ast::SymbolKind::FixedSizeUnpackedArrayType)
-            unsupported(sl, "array method on this source representation");
-        range = canonical.as<ast::FixedSizeUnpackedArrayType>().range;
-        fixed = storageOf(*self, sl);
-        if (!fixed) unsupported(sl, "array method on this source representation");
-        count = constant(indexType, range->width());
+        walk_.count = emit(Op::ContainerSize, size_, {walk_.container.op});
     }
-    const auto fixedElement = [&](const Val& index) {
-        auto storage = *fixed;
-        const auto base = constant(sir::s2(64), static_cast<std::uint64_t>(range->left));
-        const auto offset = coerce(index, sir::s2(64), sl);
-        const auto actual = emit(range->left <= range->right ? sir::Op::Add : sir::Op::Sub,
-                                 sir::s2(64), {base.op, offset.op}, sl);
-        storage.elem.push_back(actual.op);
-        storage.dynamic = true;
-        return storage;
-    };
-    const auto read = [&](const Val& index) {
-        return heapSource ? emit(sir::Op::ContainerRead, element, {source.op, index.op}, sl)
-                          : loadPlace(storagePlace(fixedElement(index)), sl);
-    };
-    const auto forRange = [&](const Val& first, const Val& limit, const auto& action) {
-        const auto counter = newFrameVar(indexType);
-        emitVoid(sir::Op::Fstore, {sir::Operand::frame(counter), first.op}, sl);
-        const auto head = newBlock(), body = newBlock(), done = newBlock();
-        jump(head, sl);
-        setBlock(head);
-        const auto current = emit(sir::Op::Fload, indexType, {sir::Operand::frame(counter)}, sl);
-        const auto more = emit(sir::Op::Lt, sir::u2(1), {current.op, limit.op}, sl);
-        terminate(sir::Op::BrIf, {more.op, sir::Operand::block(body), sir::Operand::block(done)},
-                  sl);
-        setBlock(body);
-        action(current);
-        const auto next = emit(sir::Op::Add, indexType, {current.op, one.op}, sl);
-        emitVoid(sir::Op::Fstore, {sir::Operand::frame(counter), next.op}, sl);
-        jump(head, sl);
-        setBlock(done);
-    };
-    const auto buffer = [&](sir::Type valueType) {
-        const auto type = queueOf(valueType, sl);
-        const auto frame = newFrameVar(type);
-        emitVoid(sir::Op::Fstore, {sir::Operand::frame(frame), constant(type, 0).op}, sl);
-        return emit(sir::Op::RefMake, sir::refType(type.detail), {sir::Operand::frame(frame)}, sl);
-    };
-    const auto bufferType = [&](const Val& ref) { return sir::queueType(ref.type.detail); };
-    const auto bufferValue = [&](const Val& ref) {
-        return emit(sir::Op::LoadRef, bufferType(ref), {ref.op}, sl);
-    };
-    const auto push = [&](const Val& ref, const Val& value) {
-        emitVoid(sir::Op::QueuePushBack, {sir::Operand::typeRow(ref.type.detail), ref.op, value.op},
-                 sl);
-    };
-    const auto keyOf = [&](ArrayItem value) {
-        if (!with) return std::get<Val>(value);
-        const auto [binding, inserted] = iterators_.try_emplace(item, std::move(value));
-        struct Restore {
-            decltype(iterators_)& values;
-            decltype(iterators_)::iterator binding;
-            std::optional<ArrayItem> old;
-            ~Restore() {
-                if (old)
-                    binding->second = std::move(*old);
-                else
-                    values.erase(binding);
-            }
-        } restore{iterators_, binding,
-                  inserted ? std::nullopt : std::optional<ArrayItem>{std::move(binding->second)}};
-        if (!inserted) binding->second = std::move(value);
-        return lowerExpr(*with);
-    };
 
-    if (reduction) {
-        const auto accumulator = newFrameVar(result);
-        auto identity = realResult ? realConstant(result, name == "product" ? 1 : 0)
-                                   : constant(result, name == "product" ? 1 : 0);
-        if (name == "and") identity = emit(sir::Op::Not, result, {identity.op}, sl);
-        emitVoid(sir::Op::Fstore, {sir::Operand::frame(accumulator), identity.op}, sl);
-        const auto op = name == "sum"       ? sir::Op::Add
-                        : name == "product" ? sir::Op::Mul
-                        : name == "and"     ? sir::Op::And
-                        : name == "or"      ? sir::Op::Or
-                                            : sir::Op::Xor;
-        forRange(zero, count, [&](const Val& index) {
-            const auto value = coerce(keyOf(read(index)), result, sl);
-            const auto first = newBlock(), next = newBlock(), join = newBlock();
-            const auto isFirst = emit(sir::Op::Eq, sir::u2(1), {index.op, zero.op}, sl);
-            terminate(sir::Op::BrIf,
-                      {isFirst.op, sir::Operand::block(first), sir::Operand::block(next)}, sl);
-            setBlock(first);
-            emitVoid(sir::Op::Fstore, {sir::Operand::frame(accumulator), value.op}, sl);
-            jump(join, sl);
-            setBlock(next);
-            const auto old = emit(sir::Op::Fload, result, {sir::Operand::frame(accumulator)}, sl);
-            const auto combined = emit(op, result, {old.op, value.op}, sl);
-            emitVoid(sir::Op::Fstore, {sir::Operand::frame(accumulator), combined.op}, sl);
-            jump(join, sl);
-            setBlock(join);
+    /// The member containers of a container of structures (SIR_SPEC.md 4.2),
+    /// in frame variables next to each other, which the item reads.
+    void captureMembers(const Storage& from, std::uint32_t members, bool keep) {
+        std::vector<Val> values;
+        values.reserve(members);
+        for (std::uint32_t k = 0; k < members; ++k)
+            values.push_back(lower_.loadStorage(leafAt(from, k), sl_));
+        Storage captured;
+        captured.frame = true;
+        for (std::uint32_t k = 0; k < members; ++k) {
+            if (keep) values[k] = lower_.snapshotValue(values[k], sl_);
+            const auto at = variable(values[k]);
+            if (k == 0) captured.var = at;
+            if (at.index() != captured.var.index() + k)
+                throw std::logic_error("member frame variables are not consecutive");
+        }
+        captured.familyFirst = captured.var.index();
+        captured.family = members;
+        captured.selectsAt = sl_;
+        walk_.members = std::move(captured);
+        walk_.container = values.front();
+    }
+
+    void copyFixed() {
+        const auto copy = lower_.tempStorage(*method_.type, sl_);
+        each([&](const Val& position) {
+            Stores stores;
+            lower_.copyAggregate(walk_.place(lower_, copy, position, sl_),
+                                 walk_.place(lower_, *walk_.fixed, position, sl_), element_, stores,
+                                 sl_);
+            lower_.flushStores(stores, false, sl_);
         });
-        return emit(sir::Op::Fload, result, {sir::Operand::frame(accumulator)}, sl);
+        walk_.fixed = copy;
     }
 
-    if (extrema) {
-        if (!dynamic) {
-            const auto captured = buffer(element);
-            forRange(zero, count, [&](const Val& index) { push(captured, read(index)); });
-            source = bufferValue(captured);
-            heapSource = true;
-        }
-        const auto chosen = newFrameVar(element), best = newFrameVar(keyType);
-        forRange(zero, count, [&](const Val& index) {
-            const auto value = read(index), key = keyOf(value);
-            const auto first = emit(sir::Op::Eq, sir::u2(1), {index.op, zero.op}, sl);
-            const auto take = newBlock(), compare = newBlock(), next = newBlock();
-            terminate(sir::Op::BrIf,
-                      {first.op, sir::Operand::block(take), sir::Operand::block(compare)}, sl);
-            setBlock(compare);
-            const auto previous = emit(sir::Op::Fload, keyType, {sir::Operand::frame(best)}, sl);
-            const auto better =
-                compareValues(name == "min" ? sir::Op::Lt : sir::Op::Gt, key, previous, sl);
-            terminate(sir::Op::BrIf,
-                      {better.op, sir::Operand::block(take), sir::Operand::block(next)}, sl);
-            setBlock(take);
-            emitVoid(sir::Op::Fstore, {sir::Operand::frame(chosen), value.op}, sl);
-            emitVoid(sir::Op::Fstore, {sir::Operand::frame(best), key.op}, sl);
-            jump(next, sl);
-            setBlock(next);
-        });
-        const auto output = buffer(element);
-        const auto present = emit(sir::Op::Ne, sir::u2(1), {count.op, zero.op}, sl);
-        const auto take = newBlock(), done = newBlock();
-        terminate(sir::Op::BrIf, {present.op, sir::Operand::block(take), sir::Operand::block(done)},
-                  sl);
-        setBlock(take);
-        push(output, emit(sir::Op::Fload, element, {sir::Operand::frame(chosen)}, sl));
-        jump(done, sl);
-        setBlock(done);
-        return coerce(bufferValue(output), result, sl);
-    }
-
-    if (locator) {
-        // The array locator methods (7.12.1; VALUE_SEMANTICS.md 7.9): the
-        // receiver is captured once, as for min and max; each element's
-        // `with` value is evaluated once, from the left bound or index 0
-        // upward (from the last element down for find_last), and the search
-        // of find_first and find_last stops at the first element it takes.
-        // An element is found when its value is true in the sense of 12.4;
-        // unique keeps the first element of each distinct value, in that
-        // order (identical bits, so one X value is one value).
-        if (!dynamic) {
-            const auto captured = buffer(element);
-            forRange(zero, count, [&](const Val& index) { push(captured, read(index)); });
-            source = bufferValue(captured);
-            heapSource = true;
-        }
-        const bool indices = name.ends_with("_index");
-        const bool distinct = name.starts_with("unique");
-        const bool stop = name.starts_with("find_first") || name.starts_with("find_last");
-        const bool backward = name.starts_with("find_last");
-        const auto output = buffer(indices ? sir::s2(32) : element);
-        const auto seen = distinct ? std::optional<Val>(buffer(keyType)) : std::nullopt;
-        const auto found = newFrameVar(sir::u2(1));
-        emitVoid(sir::Op::Fstore, {sir::Operand::frame(found), constant(sir::u2(1), 0).op}, sl);
-        const auto equal = [&](const Val& a, const Val& b) {
-            return realKey ? emit(sir::Op::Eq, sir::u2(1), {a.op, b.op}, sl)
-                           : compareValues(sir::Op::Ceq, a, b, sl);
-        };
-        const auto visit = [&](const Val& index) {
-            const auto value = read(index);
-            const auto key = keyOf(value);
-            Val take;
-            if (distinct) {
-                // Whether an earlier element had this value.
-                const auto earlier = newFrameVar(sir::u2(1));
-                emitVoid(sir::Op::Fstore,
-                         {sir::Operand::frame(earlier), constant(sir::u2(1), 0).op}, sl);
-                const auto keys = bufferValue(*seen);
-                const auto n = emit(sir::Op::ContainerSize, indexType, {keys.op}, sl);
-                forRange(zero, n, [&](const Val& k) {
-                    const auto other = emit(sir::Op::ContainerRead, keyType, {keys.op, k.op}, sl);
-                    const auto same = equal(key, other);
-                    const auto old =
-                        emit(sir::Op::Fload, sir::u2(1), {sir::Operand::frame(earlier)}, sl);
-                    emitVoid(sir::Op::Fstore,
-                             {sir::Operand::frame(earlier),
-                              emit(sir::Op::Or, sir::u2(1), {old.op, same.op}, sl).op},
-                             sl);
-                });
-                const auto was =
-                    emit(sir::Op::Fload, sir::u2(1), {sir::Operand::frame(earlier)}, sl);
-                take = emit(sir::Op::Eq, sir::u2(1), {was.op, constant(sir::u2(1), 0).op}, sl);
-            } else {
-                const auto truth =
-                    emit(sir::Op::Truth, sir::isFourState(key.type) ? sir::u4(1) : sir::u2(1),
-                         {key.op}, sl);
-                take = emit(sir::Op::Ceq, sir::u2(1), {truth.op, constant(truth.type, 1).op}, sl);
-            }
-            const auto yes = newBlock(), next = newBlock();
-            terminate(sir::Op::BrIf, {take.op, sir::Operand::block(yes), sir::Operand::block(next)},
-                      sl);
-            setBlock(yes);
-            // A fixed array's index counts from its left bound (7.4.1).
-            const auto indexValue = [&] {
-                auto at = coerce(index, sir::s2(32), sl);
-                if (dynamic || (range->left == 0 && range->right >= 0)) return at;
-                const auto left = constant(sir::s2(32), static_cast<std::uint64_t>(range->left));
-                return emit(range->left <= range->right ? sir::Op::Add : sir::Op::Sub, sir::s2(32),
-                            {left.op, at.op}, sl);
-            };
-            push(output, indices ? indexValue() : value);
-            if (distinct) push(*seen, key);
-            emitVoid(sir::Op::Fstore, {sir::Operand::frame(found), constant(sir::u2(1), 1).op}, sl);
-            jump(next, sl);
-            setBlock(next);
-        };
-        // The positions in order, while nothing stops the search.
-        const auto counter = newFrameVar(indexType);
-        emitVoid(sir::Op::Fstore, {sir::Operand::frame(counter), zero.op}, sl);
-        const auto head = newBlock(), body = newBlock(), done = newBlock();
-        jump(head, sl);
-        setBlock(head);
-        const auto step = emit(sir::Op::Fload, indexType, {sir::Operand::frame(counter)}, sl);
-        Val more = emit(sir::Op::Lt, sir::u2(1), {step.op, count.op}, sl);
+    /// Positions from first up to limit, while `stop` does not hold.
+    template <typename Action>
+    void loop(const Val& first, const Val& limit, const Action& action,
+              std::optional<sir::FrameVarId> stop = std::nullopt) {
+        const auto counter = variable(first);
+        const auto head = lower_.newBlock(), body = lower_.newBlock(), done = lower_.newBlock();
+        lower_.jump(head, sl_);
+        lower_.setBlock(head);
+        const auto current = load(counter);
+        auto more = emit(Op::Lt, bit_, {current.op, limit.op});
         if (stop) {
-            const auto got = emit(sir::Op::Fload, sir::u2(1), {sir::Operand::frame(found)}, sl);
-            const auto none =
-                emit(sir::Op::Eq, sir::u2(1), {got.op, constant(sir::u2(1), 0).op}, sl);
-            more = emit(sir::Op::And, sir::u2(1), {more.op, none.op}, sl);
+            const auto none = emit(Op::Eq, bit_, {load(*stop).op, lower_.constant(bit_, 0).op});
+            more = emit(Op::And, bit_, {more.op, none.op});
         }
-        terminate(sir::Op::BrIf, {more.op, sir::Operand::block(body), sir::Operand::block(done)},
-                  sl);
-        setBlock(body);
-        const auto position =
-            backward ? emit(sir::Op::Sub, indexType,
-                            {emit(sir::Op::Sub, indexType, {count.op, one.op}, sl).op, step.op}, sl)
-                     : step;
-        visit(position);
-        emitVoid(
-            sir::Op::Fstore,
-            {sir::Operand::frame(counter), emit(sir::Op::Add, indexType, {step.op, one.op}, sl).op},
-            sl);
-        jump(head, sl);
-        setBlock(done);
-        return coerce(bufferValue(output), result, sl);
+        branch(more, body, done);
+        lower_.setBlock(body);
+        action(current);
+        store(counter, emit(Op::Add, first.type, {current.op, lower_.constant(first.type, 1).op}));
+        lower_.jump(head, sl_);
+        lower_.setBlock(done);
+    }
+    template <typename Action> void each(const Action& action) { loop(zero_, walk_.count, action); }
+    template <typename Action> void when(const Val& condition, const Action& action) {
+        const auto yes = lower_.newBlock(), next = lower_.newBlock();
+        branch(condition, yes, next);
+        lower_.setBlock(yes);
+        action();
+        lower_.jump(next, sl_);
+        lower_.setBlock(next);
     }
 
-    const auto swap = [&](const Val& first, const Val& second) {
-        if (dynamic) {
-            emitVoid(sir::Op::ContainerSwapValues,
-                     {sir::Operand::typeRow(source.type.detail), receiver.op, first.op, second.op},
-                     sl);
-        } else {
-            std::vector<Place> a, b;
-            storagePlaces(fixedElement(first), elementType, a, sl);
-            storagePlaces(fixedElement(second), elementType, b, sl);
-            std::vector<Val> av, bv;
-            for (std::size_t i = 0; i < a.size(); ++i) {
-                av.push_back(loadPlace(a[i], sl));
-                bv.push_back(loadPlace(b[i], sl));
+    // Elements and the values of the with clause.
+
+    /// Runs an action, which lowers the with clause, while the iterator
+    /// stands for an element; what it stood for before is put back, also
+    /// when the clause has a form that is refused.
+    template <typename Action>
+    void bound(const ArrayWalk& walk, const ArrayItem& item, const Val& position,
+               const Action& action) {
+        struct Restore {
+            Lowerer& lower;
+            decltype(Lowerer::iterators_) iterators;
+            decltype(Lowerer::positions_) positions;
+            ~Restore() {
+                lower.iterators_.swap(iterators);
+                lower.positions_.swap(positions);
             }
-            // Capture both complete elements before moving their leaves. A move
-            // preserves owned handles and the identity of the receiving cells.
-            const auto move = [&](const Place& place, const Val& value) {
-                std::vector<sir::Operand> args{place.home == Place::Home::Slot
-                                                   ? sir::Operand::slot(place.slot)
-                                                   : sir::Operand::frame(place.frame)};
-                args.insert(args.end(), place.indices.begin(), place.indices.end());
-                args.push_back(value.op);
-                emitVoid(place.home == Place::Home::Ref ? sir::Op::StoreRefElem
-                                                        : sir::Op::StoreElem,
-                         std::move(args), sl);
-                if (place.home == Place::Home::Slot) noteWrite(rangeOf(place));
-            };
-            for (std::size_t i = 0; i < a.size(); ++i) {
-                move(a[i], bv[i]);
-                move(b[i], av[i]);
-            }
+        } restore{lower_, lower_.iterators_, lower_.positions_};
+        lower_.iterators_.insert_or_assign(method_.item, item);
+        lower_.positions_.insert_or_assign(method_.item, WalkPosition{&walk, position});
+        action();
+    }
+
+    /// The single values of an element, in the order of its leaves.
+    std::vector<Val> valuesOf(const ArrayItem& item) {
+        if (const auto* value = std::get_if<Val>(&item)) return {*value};
+        const auto& storage = std::get<Storage>(item);
+        std::vector<Val> values;
+        if (!storage.selects.empty()) {
+            for (std::uint32_t k = 0; k < storage.family; ++k)
+                values.push_back(lower_.loadStorage(leafAt(storage, k), sl_));
+            return values;
         }
-    };
-    if (name == "reverse") {
-        const auto half = emit(sir::Op::Div, indexType, {count.op, constant(indexType, 2).op}, sl);
-        forRange(zero, half, [&](const Val& index) {
-            const auto last = emit(sir::Op::Sub, indexType, {count.op, one.op}, sl);
-            swap(index, emit(sir::Op::Sub, indexType, {last.op, index.op}, sl));
+        std::vector<Place> places;
+        lower_.storagePlaces(storage, element_, places, sl_);
+        for (const auto& place : places)
+            values.push_back(lower_.loadPlace(place, sl_));
+        return values;
+    }
+
+    /// The type of the value that a method compares or folds. Aggregates
+    /// have no relational operators (11.4.4), so they need a with clause that
+    /// gives a value that has them (7.12.1, 7.12.2).
+    Type keyType() {
+        const auto& type = method_.with != nullptr ? *method_.with->type : element_;
+        if (isAggregate(type) && method_.kind == MethodKind::Locator)
+            lower_.error(sl_, "'" + std::string(method_.name) +
+                                  "' needs a 'with' expression whose type has the relational "
+                                  "operators (7.12.1)");
+        if (isAggregate(type)) lower_.unsupported(sl_, "array method comparison key of this type");
+        const auto key = lower_.typeOf(type, sl_);
+        if (!sir::isIntegral(key) && !isReal(key) && key.kind != sir::TypeKind::String &&
+            !(method_.kind == MethodKind::Locator && sir::isClass(key)))
+            lower_.unsupported(sl_, "array method comparison key of this type");
+        return key;
+    }
+
+    /// That value for an element: of the with clause, or else the element.
+    Val keyOf(const ArrayWalk& walk, const ArrayItem& item, const Val& position) {
+        if (method_.with != nullptr) {
+            Val key{};
+            bound(walk, item, position, [&] { key = lower_.lowerExpr(*method_.with); });
+            return key;
+        }
+        const auto* value = std::get_if<Val>(&item);
+        if (value == nullptr) lower_.unsupported(sl_, "array method comparison key of this type");
+        return *value;
+    }
+
+    // Results.
+
+    Output output() {
+        Output out{lower_.containerRows(*method_.call->type, sl_), {}};
+        out.refs.reserve(out.rows.size());
+        for (const auto& row : out.rows) {
+            const auto entry = lower_.design_.typeEntry(row.detail);
+            const auto type = lower_.queueOf(entry.value, sl_, entry.elementDefault);
+            const auto at = variable(lower_.constant(type, 0));
+            out.refs.push_back(emit(Op::RefMake, sir::refType(type.detail), {Operand::frame(at)}));
+        }
+        return out;
+    }
+    Val buffer(const Type& element) {
+        const auto type = lower_.queueOf(element, sl_);
+        const auto at = variable(lower_.constant(type, 0));
+        return emit(Op::RefMake, sir::refType(type.detail), {Operand::frame(at)});
+    }
+    void push(const Val& queue, const Val& value) {
+        lower_.emitVoid(Op::QueuePushBack,
+                        {Operand::typeRow(queue.type.detail), queue.op, value.op}, sl_);
+    }
+    void push(const Output& out, const std::vector<Val>& values) {
+        if (values.size() != out.refs.size())
+            lower_.unsupported(sl_, "elements of this type found by an array method");
+        for (std::size_t k = 0; k < values.size(); ++k)
+            push(out.refs[k], values[k]);
+    }
+    Val bufferValue(const Val& queue) {
+        return emit(Op::LoadRef, sir::queueType(queue.type.detail), {queue.op});
+    }
+    std::vector<Val> results(const Output& out) {
+        std::vector<Val> values;
+        values.reserve(out.refs.size());
+        for (std::size_t k = 0; k < out.refs.size(); ++k)
+            values.push_back(lower_.coerce(bufferValue(out.refs[k]), out.rows[k], sl_));
+        return values;
+    }
+
+    // The methods.
+
+    Val reduce() {
+        const auto result = lower_.typeOf(*method_.call->type, sl_);
+        const auto name = method_.name;
+        if (!sir::isIntegral(result) && !(isReal(result) && (name == "sum" || name == "product")))
+            lower_.unsupported(sl_, "array reduction result of this type");
+        capture();
+        auto identity = isReal(result) ? lower_.realConstant(result, name == "product" ? 1 : 0)
+                                       : lower_.constant(result, name == "product" ? 1 : 0);
+        if (name == "and") identity = emit(Op::Not, result, {identity.op});
+        const auto accumulator = variable(identity);
+        const auto op = name == "sum"       ? Op::Add
+                        : name == "product" ? Op::Mul
+                        : name == "and"     ? Op::And
+                        : name == "or"      ? Op::Or
+                                            : Op::Xor;
+        each([&](const Val& position) {
+            const auto item = walk_.item(lower_, position, sl_);
+            const auto value = lower_.coerce(keyOf(walk_, item, position), result, sl_);
+            const auto first = lower_.newBlock(), next = lower_.newBlock(),
+                       join = lower_.newBlock();
+            branch(emit(Op::Eq, bit_, {position.op, zero_.op}), first, next);
+            lower_.setBlock(first);
+            store(accumulator, value);
+            lower_.jump(join, sl_);
+            lower_.setBlock(next);
+            store(accumulator, emit(op, result, {load(accumulator).op, value.op}));
+            lower_.jump(join, sl_);
+            lower_.setBlock(join);
         });
-    } else if (name == "shuffle") {
-        // From the last element down to the second, each changes places with
-        // one drawn from those up to itself (7.12.2; SYSTEM_TASKS.md 13.3).
-        const auto word = sir::u2(32);
-        forRange(one, count, [&](const Val& step) {
-            const auto index = emit(sir::Op::Sub, indexType, {count.op, step.op}, sl);
-            const auto drawn = emit(sir::Op::Syscall, word,
-                                    {sir::Operand::str("$urandom_range"),
-                                     coerce(index, word, sl).op, constant(word, 0).op},
-                                    sl);
-            swap(index, coerce(drawn, indexType, sl));
+        return load(accumulator);
+    }
+
+    /// min and max: the first element whose key no other key is definitely
+    /// before, in a queue of one; nothing for an empty array.
+    std::vector<Val> extreme() {
+        const auto type = keyType();
+        capture();
+        const auto chosen = variable(zero_);
+        const auto best = lower_.newFrameVar(type);
+        each([&](const Val& position) {
+            const auto key = keyOf(walk_, walk_.item(lower_, position, sl_), position);
+            const auto take = lower_.newBlock(), compare = lower_.newBlock(),
+                       next = lower_.newBlock();
+            branch(emit(Op::Eq, bit_, {position.op, zero_.op}), take, compare);
+            lower_.setBlock(compare);
+            branch(
+                lower_.compareValues(method_.name == "min" ? Op::Lt : Op::Gt, key, load(best), sl_),
+                take, next);
+            lower_.setBlock(take);
+            store(chosen, position);
+            store(best, key);
+            lower_.jump(next, sl_);
+            lower_.setBlock(next);
         });
-    } else {
+        const auto out = output();
+        when(emit(Op::Ne, bit_, {walk_.count.op, zero_.op}),
+             [&] { push(out, valuesOf(walk_.item(lower_, load(chosen), sl_))); });
+        return results(out);
+    }
+
+    /// The locators. An element is found when its value is true in the sense
+    /// of 12.4, and the search of find_first and find_last stops there;
+    /// unique keeps the first element of each distinct value, in that order
+    /// (identical bits, so one X value is one value).
+    std::vector<Val> locate() {
+        const bool indices = method_.name.ends_with("_index");
+        const bool distinct = method_.name.starts_with("unique");
+        const bool backward = method_.name.starts_with("find_last");
+        const bool stops = backward || method_.name.starts_with("find_first");
+        const auto type = keyType();
+        capture();
+        const auto out = output();
+        const auto found = variable(lower_.constant(bit_, 0));
+        const auto seen = distinct ? std::optional(buffer(type)) : std::nullopt;
+        const auto visit = [&](const Val& step) {
+            const auto position =
+                backward ? emit(Op::Sub, position_,
+                                {emit(Op::Sub, position_, {walk_.count.op, one_.op}).op, step.op})
+                         : step;
+            const auto item = walk_.item(lower_, position, sl_);
+            const auto key = keyOf(walk_, item, position);
+            when(seen ? isNew(key, *seen) : isTrue(key), [&] {
+                if (indices)
+                    push(out, {walk_.index(lower_, position, sl_)});
+                else
+                    push(out, valuesOf(item));
+                if (seen) push(*seen, key);
+                store(found, lower_.constant(bit_, 1));
+            });
+        };
+        loop(zero_, walk_.count, visit, stops ? std::optional(found) : std::nullopt);
+        return results(out);
+    }
+    Val isTrue(const Val& value) {
+        const auto truth =
+            emit(Op::Truth, sir::isFourState(value.type) ? sir::u4(1) : bit_, {value.op});
+        return emit(Op::Ceq, bit_, {truth.op, lower_.constant(truth.type, 1).op});
+    }
+    /// Whether no earlier element had this key.
+    Val isNew(const Val& key, const Val& seen) {
+        const auto earlier = variable(lower_.constant(bit_, 0));
+        const auto keys = bufferValue(seen);
+        const auto count = emit(Op::ContainerSize, size_, {keys.op});
+        loop(lower_.constant(size_, 0), count, [&](const Val& at) {
+            const auto other = emit(Op::ContainerRead, key.type, {keys.op, at.op});
+            const auto same = isReal(key.type) ? emit(Op::Eq, bit_, {key.op, other.op})
+                                               : lower_.compareValues(Op::Ceq, key, other, sl_);
+            store(earlier, emit(Op::Or, bit_, {load(earlier).op, same.op}));
+        });
+        return emit(Op::Eq, bit_, {load(earlier).op, lower_.constant(bit_, 0).op});
+    }
+
+    /// Exchanges the values of two elements, whose cells stay.
+    void exchange(const Val& first, const Val& second) {
+        if (receiver_) {
+            lower_.emitVoid(
+                Op::ContainerSwapValues,
+                {Operand::typeRow(walk_.container.type.detail), receiver_->op, first.op, second.op},
+                sl_);
+            return;
+        }
+        if (!walk_.fixed) throw std::logic_error("an exchange without an array");
+        std::vector<Place> a, b;
+        lower_.storagePlaces(walk_.place(lower_, *walk_.fixed, first, sl_), element_, a, sl_);
+        lower_.storagePlaces(walk_.place(lower_, *walk_.fixed, second, sl_), element_, b, sl_);
+        std::vector<Val> av, bv;
+        for (std::size_t i = 0; i < a.size(); ++i) {
+            av.push_back(lower_.loadPlace(a[i], sl_));
+            bv.push_back(lower_.loadPlace(b[i], sl_));
+        }
+        // Capture both complete elements before moving their leaves. A move
+        // preserves owned handles and the identity of the receiving cells.
+        const auto move = [&](const Place& place, const Val& value) {
+            std::vector<Operand> args{place.home == Place::Home::Slot
+                                          ? Operand::slot(place.slot)
+                                          : Operand::frame(place.frame)};
+            args.insert(args.end(), place.indices.begin(), place.indices.end());
+            args.push_back(value.op);
+            lower_.emitVoid(place.home == Place::Home::Ref ? Op::StoreRefElem : Op::StoreElem,
+                            std::move(args), sl_);
+            if (place.home == Place::Home::Slot) lower_.noteWrite(lower_.rangeOf(place));
+        };
+        for (std::size_t i = 0; i < a.size(); ++i) {
+            move(a[i], bv[i]);
+            move(b[i], av[i]);
+        }
+    }
+
+    void order() {
+        const bool keyed = method_.name == "sort" || method_.name == "rsort";
+        if (keyed) {
+            if (method_.with == nullptr && isAggregate(element_))
+                lower_.unsupported(sl_, "ordering aggregate array elements without a scalar key");
+            (void)keyType();
+        }
+        capture();
+        const auto& count = walk_.count;
+        if (method_.name == "reverse") {
+            const auto half =
+                emit(Op::Div, position_, {count.op, lower_.constant(position_, 2).op});
+            loop(zero_, half, [&](const Val& position) {
+                const auto last = emit(Op::Sub, position_, {count.op, one_.op});
+                exchange(position, emit(Op::Sub, position_, {last.op, position.op}));
+            });
+        } else if (method_.name == "shuffle") {
+            // From the last element down to the second, each changes places
+            // with one drawn from those up to itself (7.12.2; SYSTEM_TASKS.md
+            // 13.3).
+            const auto word = sir::u2(32);
+            loop(one_, count, [&](const Val& step) {
+                const auto position = emit(Op::Sub, position_, {count.op, step.op});
+                const auto drawn =
+                    emit(Op::Syscall, word,
+                         {Operand::str("$urandom_range"), lower_.coerce(position, word, sl_).op,
+                          lower_.constant(word, 0).op});
+                exchange(position, lower_.coerce(drawn, position_, sl_));
+            });
+        } else {
+            sort();
+        }
+    }
+
+    void sort() {
         // Each key once, in order, before any value moves; a key's item is
         // the element at its position as the earlier keys left it
         // (VALUE_SEMANTICS.md 7.9).
-        const auto live = [&](const Val& index) {
-            if (!dynamic) return read(index);
-            const auto now = emit(sir::Op::LoadRef, source.type, {receiver.op}, sl);
-            return emit(sir::Op::ContainerRead, element, {now.op, index.op}, sl);
-        };
-        const auto keys = buffer(keyType);
-        forRange(zero, count, [&](const Val& index) {
-            const auto key = fixedAggregate ? keyOf(fixedElement(index)) : keyOf(live(index));
-            push(keys, key);
+        const auto type = keyType();
+        const auto& count = walk_.count;
+        const auto keys = buffer(type);
+        each([&](const Val& position) {
+            auto now = walk_;
+            if (receiver_) now.container = emit(Op::LoadRef, walk_.container.type, {receiver_->op});
+            push(keys, keyOf(now, now.item(lower_, position, sl_), position));
         });
         const auto keyValues = bufferValue(keys);
         // Keys that changed the number of elements move no value.
-        const auto moves = newBlock(), unmoved = newBlock();
-        if (dynamic) {
-            const auto now = emit(sir::Op::LoadRef, source.type, {receiver.op}, sl);
-            const auto size = emit(sir::Op::ContainerSize, indexType, {now.op}, sl);
-            const auto same = emit(sir::Op::Eq, sir::u2(1), {size.op, count.op}, sl);
-            terminate(sir::Op::BrIf,
-                      {same.op, sir::Operand::block(moves), sir::Operand::block(unmoved)}, sl);
+        const auto moves = lower_.newBlock(), unmoved = lower_.newBlock();
+        if (receiver_) {
+            const auto now = emit(Op::LoadRef, walk_.container.type, {receiver_->op});
+            const auto size = emit(Op::ContainerSize, size_, {now.op});
+            branch(emit(Op::Eq, bit_, {size.op, count.op}), moves, unmoved);
         } else {
-            jump(moves, sl);
+            lower_.jump(moves, sl_);
         }
-        setBlock(moves);
-        forRange(one, count, [&](const Val& index) {
-            const auto position = newFrameVar(indexType);
-            emitVoid(sir::Op::Fstore, {sir::Operand::frame(position), index.op}, sl);
-            const auto head = newBlock(), compare = newBlock(), move = newBlock(),
-                       done = newBlock();
-            jump(head, sl);
-            setBlock(head);
-            const auto at = emit(sir::Op::Fload, indexType, {sir::Operand::frame(position)}, sl);
-            const auto more = emit(sir::Op::Ne, sir::u2(1), {at.op, zero.op}, sl);
-            terminate(sir::Op::BrIf,
-                      {more.op, sir::Operand::block(compare), sir::Operand::block(done)}, sl);
-            setBlock(compare);
-            const auto before = emit(sir::Op::Sub, indexType, {at.op, one.op}, sl);
-            const auto current = emit(sir::Op::ContainerRead, keyType, {keyValues.op, at.op}, sl);
-            const auto previous =
-                emit(sir::Op::ContainerRead, keyType, {keyValues.op, before.op}, sl);
-            const auto precedes =
-                compareValues(name == "sort" ? sir::Op::Lt : sir::Op::Gt, current, previous, sl);
-            terminate(sir::Op::BrIf,
-                      {precedes.op, sir::Operand::block(move), sir::Operand::block(done)}, sl);
-            setBlock(move);
-            swap(before, at);
-            emitVoid(sir::Op::ContainerSwapValues,
-                     {sir::Operand::typeRow(keys.type.detail), keys.op, before.op, at.op}, sl);
-            emitVoid(sir::Op::Fstore, {sir::Operand::frame(position), before.op}, sl);
-            jump(head, sl);
-            setBlock(done);
+        lower_.setBlock(moves);
+        loop(one_, count, [&](const Val& position) {
+            const auto moving = variable(position);
+            const auto head = lower_.newBlock(), compare = lower_.newBlock(),
+                       move = lower_.newBlock(), done = lower_.newBlock();
+            lower_.jump(head, sl_);
+            lower_.setBlock(head);
+            const auto at = load(moving);
+            branch(emit(Op::Ne, bit_, {at.op, zero_.op}), compare, done);
+            lower_.setBlock(compare);
+            const auto before = emit(Op::Sub, position_, {at.op, one_.op});
+            const auto here = lower_.coerce(at, size_, sl_),
+                       there = lower_.coerce(before, size_, sl_);
+            const auto current = emit(Op::ContainerRead, type, {keyValues.op, here.op});
+            const auto previous = emit(Op::ContainerRead, type, {keyValues.op, there.op});
+            branch(lower_.compareValues(method_.name == "sort" ? Op::Lt : Op::Gt, current, previous,
+                                        sl_),
+                   move, done);
+            lower_.setBlock(move);
+            exchange(before, at);
+            lower_.emitVoid(Op::ContainerSwapValues,
+                            {Operand::typeRow(keys.type.detail), keys.op, there.op, here.op}, sl_);
+            store(moving, before);
+            lower_.jump(head, sl_);
+            lower_.setBlock(done);
         });
-        jump(unmoved, sl);
-        setBlock(unmoved);
+        lower_.jump(unmoved, sl_);
+        lower_.setBlock(unmoved);
     }
-    return Val{sir::Operand::temp(sir::TempId{0}), sir::voidType()};
+};
+
+// --- The entries -----------------------------------------------------------------
+
+std::optional<Val> Lowerer::lowerArrayMethod(const ast::CallExpression& call,
+                                             slang::SourceLocation sl) {
+    const auto method = methodCall(call);
+    if (!method) return std::nullopt;
+    return ArrayMethod(*this, *method, sl).value();
 }
 
-bool Lowerer::structLocatorCall(const ast::Expression& e) {
-    if (e.kind != ast::ExpressionKind::Call) return false;
-    const auto& call = e.as<ast::CallExpression>();
-    if (!call.isSystemCall() || call.arguments().empty()) return false;
-    const auto name = call.getSubroutineName();
-    if (name != "find" && name != "find_first" && name != "find_last") return false;
-    const auto* self = call.arguments()[0];
-    if (self->kind == ast::ExpressionKind::Assignment &&
-        self->as<ast::AssignmentExpression>().isLValueArg())
-        self = &self->as<ast::AssignmentExpression>().left();
-    return structContainer(*self->type) != nullptr;
+std::vector<Type> Lowerer::containerRows(const ast::Type& t, slang::SourceLocation sl) {
+    std::vector<ContainerLevel> levels;
+    const auto* record = structContainer(t, &levels);
+    if (record == nullptr) return {typeOf(t, sl)};
+    std::vector<Leaf> leaves;
+    structLeaves(*record, "", leaves);
+    std::vector<Type> rows;
+    rows.reserve(leaves.size());
+    for (const auto& leaf : leaves)
+        rows.push_back(wrapLevels(levels, leaf, sl));
+    return rows;
 }
 
-std::vector<Val> Lowerer::structLocator(const ast::CallExpression& call,
-                                        const ast::UnpackedStructType& record,
-                                        slang::SourceLocation sl) {
-    using sir::Op;
-    using sir::Operand;
-    // The rules of the locator methods (VALUE_SEMANTICS.md 7.9) with `item`
-    // bound to the element: the member containers, captured once, at the
-    // element's index (SIR_SPEC.md 4.2).
-    const auto name = call.getSubroutineName();
-    const bool indices = name.ends_with("_index");
-    const bool stop = name.starts_with("find_first") || name.starts_with("find_last");
-    const bool backward = name.starts_with("find_last");
-    const auto* self = call.arguments()[0];
-    if (self->kind == ast::ExpressionKind::Assignment &&
-        self->as<ast::AssignmentExpression>().isLValueArg())
-        self = &self->as<ast::AssignmentExpression>().left();
-    if (self->type->getCanonicalType().kind == ast::SymbolKind::AssociativeArrayType)
-        unsupported(sl, "array locator method of an associative array");
-    const auto& builtin = std::get<ast::CallExpression::SystemCallInfo>(call.subroutine);
-    const auto [with, item] = builtin.getIteratorInfo();
-    if (with == nullptr) unsupported(sl, "array locator method without a with clause");
-    const std::optional<Storage> receiver = storageOf(*self, sl);
-    if (!receiver) unsupported(sl, "container of unpacked structures used as a whole here");
-    const std::uint32_t members = leafCount(record);
-    // The receiver once: each member container's value, in frame variables
-    // next to each other, which `item` reads.
-    std::vector<Val> captured;
-    captured.reserve(members);
-    for (std::uint32_t k = 0; k < members; ++k)
-        captured.push_back(snapshotValue(loadStorage(leafAt(*receiver, k), sl), sl));
-    const auto first = newFrameVar(captured[0].type);
-    for (std::uint32_t k = 1; k < members; ++k)
-        if (newFrameVar(captured[k].type).index() != first.index() + k)
-            throw std::logic_error("member frame variables are not consecutive");
-    for (std::uint32_t k = 0; k < members; ++k)
-        emitVoid(Op::Fstore, {Operand::frame(sir::FrameVarId{first.index() + k}), captured[k].op},
-                 sl);
-    Storage element;
-    element.frame = true;
-    element.var = first;
-    element.familyFirst = first.index();
-    element.family = members;
-    element.selectsAt = sl;
-    const auto index = sir::u2(64);
-    const auto count = emit(Op::ContainerSize, index, {captured[0].op}, sl);
-    // The outputs: one queue of indices, or one queue per member.
-    std::vector<Val> outputs;
-    // A member's queue has its member container's element default, so that
-    // it copies into a container of the same structure (SIR_SPEC.md 4.3).
-    const auto output = [&](sir::Type value, sir::ConstId preset) {
-        const auto type = queueOf(value, sl, preset);
-        const auto frame = newFrameVar(type);
-        emitVoid(Op::Fstore, {Operand::frame(frame), constant(type, 0).op}, sl);
-        outputs.push_back(
-            emit(Op::RefMake, sir::refType(type.detail), {Operand::frame(frame)}, sl));
+std::vector<Val> Lowerer::memberContainers(const ast::Expression& e,
+                                           const ast::UnpackedStructType& record,
+                                           const std::vector<Type>& rows,
+                                           slang::SourceLocation sl) {
+    const ast::Expression* r = &e;
+    while (r->kind == ast::ExpressionKind::Conversion &&
+           structContainer(*r->as<ast::ConversionExpression>().operand().type) == &record)
+        r = &r->as<ast::ConversionExpression>().operand();
+    const auto sourceOf = [&](const ast::Expression& source) {
+        std::optional<Storage> from;
+        if (structContainer(*source.type) == &record) from = storageOf(source, sl);
+        if (!from) unsupported(sl, "container of unpacked structures used as a whole here");
+        return *from;
     };
-    if (indices)
-        output(sir::s2(32), sir::kNone);
-    else
-        for (const auto& value : captured)
-            output(design_.typeEntry(value.type.detail).value,
-                   design_.typeEntry(value.type.detail).elementDefault);
-    const auto found = newFrameVar(sir::u2(1));
-    emitVoid(Op::Fstore, {Operand::frame(found), constant(sir::u2(1), 0).op}, sl);
-    const auto counter = newFrameVar(index);
-    emitVoid(Op::Fstore, {Operand::frame(counter), constant(index, 0).op}, sl);
-    const auto head = newBlock(), body = newBlock(), done = newBlock();
-    jump(head, sl);
-    setBlock(head);
-    const auto step = emit(Op::Fload, index, {Operand::frame(counter)}, sl);
-    Val more = emit(Op::Lt, sir::u2(1), {step.op, count.op}, sl);
-    if (stop) {
-        const auto open = emit(Op::Eq, sir::u2(1),
-                               {emit(Op::Fload, sir::u2(1), {Operand::frame(found)}, sl).op,
-                                constant(sir::u2(1), 0).op},
-                               sl);
-        more = emit(Op::And, sir::u2(1), {more.op, open.op}, sl);
-    }
-    terminate(Op::BrIf, {more.op, Operand::block(body), Operand::block(done)}, sl);
-    setBlock(body);
-    const auto at =
-        backward
-            ? emit(Op::Sub, index,
-                   {emit(Op::Sub, index, {count.op, constant(index, 1).op}, sl).op, step.op}, sl)
-            : step;
-    Storage current = element;
-    current.selects.push_back({at.op});
-    Val key;
-    {
-        const auto [binding, inserted] = iterators_.try_emplace(item, current);
-        std::optional<ArrayItem> old;
-        if (!inserted) old = std::exchange(binding->second, ArrayItem{current});
-        key = lowerExpr(*with);
-        if (old)
-            binding->second = std::move(*old);
-        else
-            iterators_.erase(binding);
-    }
-    const auto truth =
-        emit(Op::Truth, sir::isFourState(key.type) ? sir::u4(1) : sir::u2(1), {key.op}, sl);
-    const auto take = emit(Op::Ceq, sir::u2(1), {truth.op, constant(truth.type, 1).op}, sl);
-    const auto yes = newBlock(), next = newBlock();
-    terminate(Op::BrIf, {take.op, Operand::block(yes), Operand::block(next)}, sl);
-    setBlock(yes);
-    const auto push = [&](const Val& queue, const Val& value) {
-        emitVoid(Op::QueuePushBack, {Operand::typeRow(queue.type.detail), queue.op, value.op}, sl);
-    };
-    if (indices) {
-        push(outputs[0], coerce(at, sir::s2(32), sl));
-    } else {
-        for (std::uint32_t k = 0; k < members; ++k) {
-            const auto row = design_.typeEntry(captured[k].type.detail).value;
-            push(outputs[k], emit(Op::ContainerRead, row, {captured[k].op, at.op}, sl));
+    std::vector<Val> values;
+    if (const auto method = methodCall(*r); method && structContainer(*r->type) == &record) {
+        // The elements that an array method gives (VALUE_SEMANTICS.md 7.9).
+        values = ArrayMethod(*this, *method, r->sourceRange.start()).containers();
+        for (std::size_t k = 0; k < rows.size(); ++k)
+            values[k] = coerce(values[k], rows[k], sl);
+    } else if (r->kind == ast::ExpressionKind::NewArray) {
+        const auto& made = r->as<ast::NewArrayExpression>();
+        const auto size = newArraySize(made, sl);
+        const auto from = made.initExpr() != nullptr
+                              ? std::optional<Storage>(sourceOf(*made.initExpr()))
+                              : std::nullopt;
+        for (std::uint32_t k = 0; k < rows.size(); ++k) {
+            const Val init =
+                from ? snapshotValue(loadStorage(leafAt(*from, k), sl), sl) : constant(rows[k], 0);
+            values.push_back(emit(Op::ContainerNew, rows[k], {size.op, init.op}, sl));
         }
+    } else {
+        const Storage from = sourceOf(*r);
+        for (std::uint32_t k = 0; k < rows.size(); ++k)
+            values.push_back(snapshotValue(loadStorage(leafAt(from, k), sl), sl));
     }
-    emitVoid(Op::Fstore, {Operand::frame(found), constant(sir::u2(1), 1).op}, sl);
-    jump(next, sl);
-    setBlock(next);
-    emitVoid(
-        Op::Fstore,
-        {Operand::frame(counter), emit(Op::Add, index, {step.op, constant(index, 1).op}, sl).op},
-        sl);
-    jump(head, sl);
-    setBlock(done);
-    std::vector<Val> results;
-    results.reserve(outputs.size());
-    for (const auto& queue : outputs)
-        results.push_back(emit(Op::LoadRef, sir::queueType(queue.type.detail), {queue.op}, sl));
-    return results;
+    return values;
 }
 
 }  // namespace kirimasim::front

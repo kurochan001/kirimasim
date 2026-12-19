@@ -16,6 +16,7 @@
 
 namespace slang::ast {
 class Compilation;
+class Expression;
 class SubroutineSymbol;
 }  // namespace slang::ast
 
@@ -37,8 +38,10 @@ enum class Effect : std::uint8_t {
     ReadThis,        ///< reads a property of its own object that is not const (19.5)
     SystemFunction,  ///< calls a system function that is not a constant one (19.5, 11.2.1)
     ChangesInput,    ///< writes one of its own input arguments (6.6.7)
+    Unseen,          ///< may do more than the scan sees: an override of a virtual method it
+                     ///< calls, or the initial values of the properties of a new object
 };
-inline constexpr std::size_t effectCount = 12;
+inline constexpr std::size_t effectCount = 13;
 
 /// The first place of an effect: where it is, and in which subroutine.
 struct EffectSite {
@@ -66,6 +69,11 @@ struct EffectSummary {
 class SubroutineEffects {
 public:
     const EffectSummary& of(const slang::ast::SubroutineSymbol& subroutine);
+
+    /// Whether evaluating an expression may write a variable: what a with
+    /// clause may do to the array of its method (VALUE_SEMANTICS.md 7.9).
+    /// Everything but reading counts.
+    bool mayWrite(const slang::ast::Expression& expression);
 
     /// Used by the scan of a body; `pending` gathers the subroutines of a
     /// cycle that the summary saw unfinished.

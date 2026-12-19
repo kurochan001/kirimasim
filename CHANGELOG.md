@@ -17,6 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The rest of `randsequence` (18.17): `if`, `case` and `repeat` items, `rand join` with its bias, productions with arguments, return values and recursion, weights computed at run time, and code blocks that declare variables, wait, `break` and `return`. Only acyclic productions with constant weights ran.
 - `shuffle` on the fixed arrays, dynamic arrays and queues that `reverse` takes (7.12.2).
 - An unpacked structure, an array of them or a container of them that a task takes by `ref` can be used in a `fork` in the task. It was refused as an automatic variable.
+- `find`, `find_first`, `find_last`, `min`, `max` and `unique` on fixed-size arrays, dynamic arrays and queues of unpacked structures, with a `with` clause whose value can be compared, when the result is assigned to a queue or dynamic array of structures (7.12.1). `min`, `max` and `unique` were refused, and so were fixed-size arrays. The reductions take such arrays too (7.12.3).
+
+### Changed
+
+- The reductions (`sum`, `product`, `and`, `or`, `xor`) use the array as it was when the call started, also when the `with` clause changes it, as every other array method that returns a value does. The standard leaves the result open ([approved rule](docs/spec/VALUE_SEMANTICS.md#79-runtime-array-methods-approved-2026-10-25)).
+- `unique` and `unique_index` on elements that are structures or fixed-size arrays, without a `with` clause whose value can be compared, are an error and no longer reported as not supported yet (7.12.1).
 
 ### Fixed
 

@@ -1,0 +1,11 @@
+sum: 35
+sum item: 7
+product: 7020
+product item: 4
+and: 0
+and item: 0
+or: 15
+or item: 3
+xor: 5
+xor item: 1
+sum evaluations: 40 5

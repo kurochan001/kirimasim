@@ -1,0 +1,22 @@
+find item: 6 2
+find none:
+find evaluations: 1 5
+find_index item: 4 2
+find_index none:
+find_index evaluations: 1 5
+find_first item: 6
+find_first none:
+find_first evaluations: 1 3
+find_first_index item: 4
+find_first_index none:
+find_first_index evaluations: 1 3
+find_last item: 2
+find_last none:
+find_last evaluations: 1 3
+find_last_index item: 2
+find_last_index none:
+find_last_index evaluations: 1 3
+unique: 6 9 2 5 13
+unique item: 6 9
+unique_index: 4 3 2 1 0
+unique_index item: 4 3

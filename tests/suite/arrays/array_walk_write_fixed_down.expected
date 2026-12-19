@@ -1,0 +1,30 @@
+element sum: 16
+element sum after: 1 2 40 3
+element product: 168
+element product after: 1 2 40 3
+element and: 0
+element and after: 1 2 40 3
+element or: 7
+element or after: 1 2 40 3
+element xor: 2
+element xor after: 1 2 40 3
+element min: 1
+element min after: 1 2 40 3
+element max: 6
+element max after: 1 2 40 3
+whole sum: 16
+whole sum after: 0 0 0 0
+whole product: 168
+whole product after: 0 0 0 0
+whole and: 0
+whole and after: 0 0 0 0
+whole or: 7
+whole or after: 0 0 0 0
+whole xor: 2
+whole xor after: 0 0 0 0
+whole min: 1
+whole min after: 0 0 0 0
+whole max: 6
+whole max after: 0 0 0 0
+increment sum: 12
+increment after: 10

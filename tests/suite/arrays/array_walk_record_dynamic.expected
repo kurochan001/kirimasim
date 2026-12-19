@@ -1,0 +1,20 @@
+find to queue: 4d1 7b0 4d1
+find_first to queue: 4d1
+find_last to queue: 4d1
+min to queue: 7b0
+max to queue: 4d1
+unique to queue: 4d1 7b0
+find to dynamic: 4d1 7b0 4d1
+find_first to dynamic: 4d1
+find_last to dynamic: 4d1
+min to dynamic: 7b0
+max to dynamic: 4d1
+unique to dynamic: 4d1 7b0
+find_index: 0 2
+find_first_index: 0
+find_last_index: 2
+unique_index: 0 1 3
+sum: 17
+independent: 7 0
+write find: 4d1 7b0 4d1
+write after: 90

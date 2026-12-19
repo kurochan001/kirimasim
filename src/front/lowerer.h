@@ -465,15 +465,18 @@ public:
                               const Val& first, const Val& limit, slang::SourceLocation sl);
     std::optional<Val> lowerContainerMethod(const ast::CallExpression& call,
                                             slang::SourceLocation sl);
+    /// A method of 7.12 as one value (VALUE_SEMANTICS.md 7.9); nothing for
+    /// another call.
     std::optional<Val> lowerArrayMethod(const ast::CallExpression& call, slang::SourceLocation sl);
-    /// A locator method on a container of unpacked structures
-    /// (VALUE_SEMANTICS.md 7.9): for the _index forms the queue of indices,
-    /// otherwise one queue per member container of the elements taken.
-    std::vector<Val> structLocator(const ast::CallExpression& call,
-                                   const ast::UnpackedStructType& record, slang::SourceLocation sl);
-    /// Whether e is a call of a locator method on a container of structures
-    /// that gives elements (find, find_first, find_last).
-    static bool structLocatorCall(const ast::Expression& e);
+    /// The container rows of a type: one, or one for each member of a
+    /// container of unpacked structures (SIR_SPEC.md 4.2).
+    std::vector<sir::Type> containerRows(const ast::Type& t, slang::SourceLocation sl);
+    /// The values of an expression that is a container of unpacked
+    /// structures, one for each member container, for a target with these
+    /// rows: the one place that says what such a container is as a value.
+    std::vector<Val> memberContainers(const ast::Expression& e,
+                                      const ast::UnpackedStructType& record,
+                                      const std::vector<sir::Type>& rows, slang::SourceLocation sl);
     Val lowerProcessMethod(const ast::CallExpression& call, const ast::SubroutineSymbol& sym,
                            slang::SourceLocation sl);
     Val lowerSyncMethod(const ast::CallExpression& call, const ast::SubroutineSymbol& sym,
@@ -1293,6 +1296,40 @@ public:
         /// sensitivity, when not each leaf's own range (sensitivityOf).
         std::vector<sir::SlotRange> reads;
     };
+    /// What the iterator of a with clause stands for: a value, or where the
+    /// leaves of a structure or fixed array are.
+    using ArrayItem = std::variant<Val, Storage>;
+    /// What an array method goes through (VALUE_SEMANTICS.md 7.9), evaluated
+    /// once: the one description of the elements of an array, their order
+    /// and their indices. A position counts them from 0, in the order in
+    /// which the methods visit them.
+    struct ArrayWalk {
+        const ast::Type* type = nullptr;  ///< The array's canonical type.
+        Val count;                        ///< How many elements it has.
+        /// Queues, dynamic and associative arrays: the value; of structures,
+        /// that of the first member container.
+        Val container{};
+        /// Containers of structures: the frame variables with the values of
+        /// their member containers.
+        std::optional<Storage> members;
+        /// Fixed arrays: where the array is.
+        std::optional<Storage> fixed;
+
+        ArrayItem item(Lowerer& lower, const Val& position, slang::SourceLocation sl) const;
+        /// The index that item.index gives (7.12.4).
+        Val index(Lowerer& lower, const Val& position, slang::SourceLocation sl) const;
+        /// The operands that select the element in its container: the
+        /// position, or the parts of the key there.
+        std::vector<sir::Operand> select(Lowerer& lower, const Val& position,
+                                         slang::SourceLocation sl) const;
+        /// The element at a position of a fixed array of this one's range.
+        Storage place(Lowerer& lower, Storage array, const Val& position,
+                      slang::SourceLocation sl) const;
+
+    private:
+        Val declared(Lowerer& lower, const Val& position, sir::Type as,
+                     slang::SourceLocation sl) const;
+    };
     /// A call of a function that returns an unpacked structure or array:
     /// the frame variables in the caller that receive its value
     /// (SIR_SPEC.md 8).
@@ -1806,9 +1843,15 @@ private:
     std::vector<const ast::GenericClassDefSymbol*> genericClassStatics_;
     /// The row whose static-init initializes a generic class's specializations.
     std::map<const ast::GenericClassDefSymbol*, sir::InstanceId> genericRows_;
-    /// The values of the iterators of the with clauses being lowered.
-    using ArrayItem = std::variant<Val, Storage>;
+    /// The values of the iterators of the with clauses being lowered, and
+    /// where in their arrays those of array methods are.
     std::map<const ast::Symbol*, ArrayItem> iterators_;
+    struct WalkPosition {
+        const ArrayWalk* walk;
+        Val position;
+    };
+    std::map<const ast::Symbol*, WalkPosition> positions_;
+    class ArrayMethod;
     std::map<std::string, std::uint32_t> slotNames_;  ///< Uses of each slot name.
     sir::InstanceId instance_{0};
     std::map<const ast::InstanceSymbol*, sir::InstanceId> instanceIds_;

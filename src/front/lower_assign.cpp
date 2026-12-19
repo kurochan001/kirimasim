@@ -325,44 +325,15 @@ Val Lowerer::lowerAssignment(const ast::AssignmentExpression& a) {
         // container (SIR_SPEC.md 4.2): d = new[n], d = new[n](e), and a copy
         // of another container of the same structure (7.5.1, 7.6, 7.9.9).
         // Every value is taken before any member container is written.
-        const ast::Expression* r = &a.right();
-        while (r->kind == ast::ExpressionKind::Conversion &&
-               structContainer(*r->as<ast::ConversionExpression>().operand().type) == record)
-            r = &r->as<ast::ConversionExpression>().operand();
         if (a.isCompound() || a.isNonBlocking())
             unsupported(sl, "container of unpacked structures used as a whole here");
         const auto st = storageOf(a.left(), sl);
         if (!st) unsupported(sl, "container of unpacked structures used as a whole here");
-        const auto sourceOf = [&](const ast::Expression& e) {
-            std::optional<Storage> from;
-            if (structContainer(*e.type) == record) from = storageOf(e, sl);
-            if (!from) unsupported(sl, "container of unpacked structures used as a whole here");
-            return *from;
-        };
-        std::vector<Val> values;
-        if (structLocatorCall(*r)) {
-            // The elements a locator method takes, member by member
-            // (VALUE_SEMANTICS.md 7.9).
-            values = structLocator(r->as<ast::CallExpression>(), *record, sl);
-            for (std::uint32_t k = 0; k < leafCount(*record); ++k)
-                values[k] = coerce(values[k], storageType(leafAt(*st, k)), sl);
-        } else if (r->kind == ast::ExpressionKind::NewArray) {
-            const auto& made = r->as<ast::NewArrayExpression>();
-            const auto size = newArraySize(made, sl);
-            const std::optional<Storage> from =
-                made.initExpr() != nullptr ? std::optional<Storage>(sourceOf(*made.initExpr()))
-                                           : std::nullopt;
-            for (std::uint32_t k = 0; k < leafCount(*record); ++k) {
-                const Type row = storageType(leafAt(*st, k));
-                const Val init =
-                    from ? snapshotValue(loadStorage(leafAt(*from, k), sl), sl) : constant(row, 0);
-                values.push_back(emit(Op::ContainerNew, row, {size.op, init.op}, sl));
-            }
-        } else {
-            const Storage from = sourceOf(*r);
-            for (std::uint32_t k = 0; k < leafCount(*record); ++k)
-                values.push_back(snapshotValue(loadStorage(leafAt(from, k), sl), sl));
-        }
+        std::vector<Type> rows;
+        rows.reserve(leafCount(*record));
+        for (std::uint32_t k = 0; k < leafCount(*record); ++k)
+            rows.push_back(storageType(leafAt(*st, k)));
+        const auto values = memberContainers(a.right(), *record, rows, sl);
         for (std::uint32_t k = 0; k < leafCount(*record); ++k)
             storePlace(storagePlace(leafAt(*st, k)), values[k], false, sl);
         return Val{Operand::temp(sir::TempId{0}), sir::voidType()};

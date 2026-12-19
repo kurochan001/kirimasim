@@ -86,17 +86,17 @@ bool isThisExpression(const ast::Expression& expression) {
 
 std::string named(std::string_view name) { return "'" + std::string(name) + "'"; }
 
-/// The scan of one body.
+/// The scan of one body, or of one expression outside any subroutine.
 class BodyScan : public ast::ASTVisitor<BodyScan, ast::VisitFlags::AllGood> {
 public:
-    BodyScan(SubroutineEffects& effects, const ast::SubroutineSymbol& subroutine,
+    BodyScan(SubroutineEffects& effects, const ast::SubroutineSymbol* subroutine,
              std::set<const ast::SubroutineSymbol*>& pending)
         : effects_(effects), subroutine_(subroutine), pending_(pending) {}
 
     EffectSummary summary;
 
     void run() {
-        for (const auto* formal : subroutine_.getArguments()) {
+        for (const auto* formal : subroutine_->getArguments()) {
             const bool constRef = formal->direction == ast::ArgumentDirection::Ref &&
                                   formal->flags.has(ast::VariableFlags::Const);
             if (formal->direction == ast::ArgumentDirection::In || constRef) continue;
@@ -106,7 +106,7 @@ public:
             add(Effect::Argument, formal->location,
                 std::string("has the ") + kind + " argument " + named(formal->name));
         }
-        subroutine_.getBody().visit(*this);
+        subroutine_->getBody().visit(*this);
         // A static local read before the body assigns it, and written, keeps
         // its value from one call to the next (13.4.2).
         for (const auto& [variable, at] : readFirst_)
@@ -228,6 +228,7 @@ public:
 
     void handle(const ast::NewClassExpression& created) {
         // The object is new: what its constructor does to it is not an effect.
+        add(Effect::Unseen, created.sourceRange.start(), "creates an object");
         if (const auto* constructor = created.constructorCall()) {
             if (const auto* call = constructor->as_if<ast::CallExpression>();
                 call != nullptr && !call->isSystemCall()) {
@@ -260,6 +261,8 @@ public:
                         : Effect::Process,
                     at, "calls the built-in method " + named(callee.name));
         }
+        if (callee.isVirtual())
+            add(Effect::Unseen, at, "calls the virtual method " + named(callee.name));
         const auto* object = call.thisClass();
         if (object != nullptr) object->visit(*this);
         arguments(call, callee);
@@ -271,7 +274,8 @@ private:
     enum class Relation { SameObject, OtherObject, NewObject };
 
     void add(Effect effect, slang::SourceLocation at, std::string what) {
-        summary.add(effect, EffectSite{at, std::string(subroutine_.name), std::move(what)});
+        const auto name = subroutine_ != nullptr ? std::string(subroutine_->name) : std::string{};
+        summary.add(effect, EffectSite{at, name, std::move(what)});
     }
 
     /// Whether the subroutine declares `symbol`: a formal, the return value,
@@ -281,7 +285,7 @@ private:
         if (symbol.kind == ast::SymbolKind::Iterator || isThisVariable(symbol)) return true;
         for (const ast::Scope* scope = symbol.getParentScope(); scope != nullptr;) {
             const auto& owner = scope->asSymbol();
-            if (&owner == &subroutine_) return true;
+            if (&owner == subroutine_) return true;
             if (owner.kind != ast::SymbolKind::StatementBlock &&
                 owner.kind != ast::SymbolKind::RandSeqProduction)
                 return false;
@@ -298,8 +302,8 @@ private:
     }
 
     const ast::VariableSymbol* staticLocal(const ast::Symbol& symbol) const {
-        if (symbol.kind != ast::SymbolKind::Variable || &symbol == subroutine_.returnValVar ||
-            !owns(symbol))
+        if (symbol.kind != ast::SymbolKind::Variable || subroutine_ == nullptr ||
+            &symbol == subroutine_->returnValVar || !owns(symbol))
             return nullptr;
         const auto& variable = symbol.as<ast::VariableSymbol>();
         return variable.lifetime == ast::VariableLifetime::Static ? &variable : nullptr;
@@ -463,7 +467,7 @@ private:
     }
 
     SubroutineEffects& effects_;
-    const ast::SubroutineSymbol& subroutine_;
+    const ast::SubroutineSymbol* subroutine_;
     std::set<const ast::SubroutineSymbol*>& pending_;
     int conditional_ = 0;
     std::set<const ast::VariableSymbol*> assigned_;
@@ -486,7 +490,7 @@ EffectSummary SubroutineEffects::summarise(const ast::SubroutineSymbol& subrouti
     }
     active_.insert(&subroutine);
     std::set<const ast::SubroutineSymbol*> inner;
-    BodyScan scan(*this, subroutine, inner);
+    BodyScan scan(*this, &subroutine, inner);
     scan.run();
     active_.erase(&subroutine);
     inner.erase(&subroutine);
@@ -501,6 +505,16 @@ const EffectSummary& SubroutineEffects::of(const ast::SubroutineSymbol& subrouti
     return done_.at(&subroutine);
 }
 
+bool SubroutineEffects::mayWrite(const ast::Expression& expression) {
+    std::set<const ast::SubroutineSymbol*> pending;
+    BodyScan scan(*this, nullptr, pending);
+    expression.visit(scan);
+    const auto& found = scan.summary;
+    // A system function that is not a constant one may be a foreign one.
+    return forbiddenEffect(found, false, false) != nullptr || found[Effect::Unseen] ||
+           found[Effect::SystemFunction];
+}
+
 const EffectSite* forbiddenEffect(const EffectSummary& summary, bool coverage, bool resolution) {
     for (std::size_t i = 0; i < effectCount; ++i) {
         const auto effect = static_cast<Effect>(i);
@@ -508,6 +522,7 @@ const EffectSite* forbiddenEffect(const EffectSummary& summary, bool coverage, b
                                 effect == Effect::SystemFunction;
         if (clause19_5 && !coverage) continue;
         if (effect == Effect::ChangesInput && !resolution) continue;
+        if (effect == Effect::Unseen) continue;
         if (const auto& site = summary.sites[i]; site.has_value()) return &site.value();
     }
     return nullptr;
