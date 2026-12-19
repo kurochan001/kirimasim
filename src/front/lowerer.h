@@ -572,6 +572,17 @@ public:
     void reportViolations(const std::vector<Val>& matches, ast::UniquePriorityCheck check,
                           bool hasElse, bool isCase, slang::SourceLocation sl);
     void lowerCase(const ast::CaseStatement& s);
+    /// One item of a case: its expressions, and what runs when one matches.
+    struct CaseArm {
+        std::span<const ast::Expression* const> expressions;
+        std::function<void()> body;
+    };
+    /// The choice of a case, for the statement and for the items of a
+    /// randsequence production (12.5, 18.17.3).
+    void lowerCaseArms(const ast::Expression& expr, ast::CaseStatementCondition condition,
+                       ast::UniquePriorityCheck check, const std::vector<CaseArm>& arms,
+                       const std::function<void()>& otherwise, bool hasDefault,
+                       slang::SourceLocation sl);
     /// randcase (18.16, SYSTEM_TASKS.md 13.3).
     void lowerRandCase(const ast::RandCaseStatement& s);
     Val lowerSampled(const ast::CallExpression& call);
@@ -1076,6 +1087,13 @@ public:
                                const std::vector<sir::ArrayDim>& dims, sir::TypeId declared,
                                slang::SourceLocation sl);
     void lowerReturn(const ast::Expression* e, slang::SourceLocation sl);
+    /// The parameters of a variable passed by reference to the subroutine
+    /// being lowered, which its symbol names there: the first and how many.
+    std::pair<std::uint32_t, std::uint32_t> refParams(const ast::VariableSymbol& v);
+    /// The operands that pass `actual` by reference to a formal of type
+    /// `formal`, in the order of refParams.
+    void refArguments(const ast::Expression& actual, const ast::Type& formal, bool isConst,
+                      bool waits, std::vector<sir::Operand>& ops, slang::SourceLocation sl);
     /// The format and value arguments of $display, $write and $sformatf.
     /// `radix` is how values without a specifier print: 'd', or 'b', 'o'
     /// or 'h' for the forms with that suffix (SYSTEM_TASKS.md 3.1).

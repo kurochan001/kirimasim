@@ -156,27 +156,11 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
             }
             return std::make_pair(at, static_cast<std::uint32_t>(leaves.size()));
         };
-        // A ref argument: a frame variable that holds a ref to the actual,
-        // with the type and shape of what it refers to (SIR_SPEC.md 8).
-        const auto refParam = [&](const ast::FormalArgumentSymbol& a, sir::Param& prm,
-                                  const std::vector<sir::ArrayDim>& dims,
-                                  const ast::Type& element) {
-            if (a.flags.has(ast::VariableFlags::Const)) prm.dir = sir::Direction::ConstRef;
-            if (a.lifetime != ast::VariableLifetime::Automatic)
-                unsupported(a.location,
-                            "ref argument '" + std::string(a.name) + "' of a static subroutine");
-            prm.frameVar = static_cast<sir::FrameVarId>(frameVars().size());
-            frameVars().push_back(
-                {prm.name,
-                 sir::isClass(prm.type)
-                     ? sir::classRefType(prm.type.object, prm.dir == sir::Direction::ConstRef)
-                     : sir::refType(sir::isContainer(prm.type) && dims.empty()
-                                        ? prm.type.detail
-                                        : sir::TypeId{sir::kNone}),
-                 memoryDeclType(element, dims, a.location), dims, prm.type});
-            prm.refStatic = a.flags.has(ast::VariableFlags::RefStatic);
-        };
         for (const ast::FormalArgumentSymbol* a : sym.getArguments()) {
+            if (a->direction == ast::ArgumentDirection::Ref) {
+                shape.push_back(refParams(*a));
+                continue;
+            }
             sir::Param prm;
             prm.name = std::string(a->name);
             prm.dir = directionOf(a->direction);
@@ -192,42 +176,23 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
                 structLeaves(*record, "", leaves);
                 const auto at = static_cast<std::uint32_t>(design_.subroutine(id).params.size());
                 const auto count = static_cast<std::uint32_t>(leaves.size());
-                if (prm.dir == sir::Direction::Ref) {
-                    const auto first = static_cast<sir::FrameVarId>(frameVars().size());
-                    for (const Leaf& l : leaves) {
-                        std::vector<sir::ArrayDim> leafDims = l.dims;
-                        const auto& element = arrayElement(*l.type, leafDims);
-                        if (!leafDims.empty())
-                            unsupported(a->location,
-                                        "container of unpacked structures with array members");
-                        sir::Param leaf;
-                        leaf.name = prm.name + l.path;
-                        leaf.dir = prm.dir;
-                        leaf.type = wrapLevels(levels, l, a->location);
-                        refParam(*a, leaf, leafDims, element);
-                        design_.subroutine(id).params.push_back(std::move(leaf));
+                const bool automatic = a->lifetime == ast::VariableLifetime::Automatic;
+                const std::uint32_t first = automatic
+                                                ? structContainerFrameVars(*a, a->location).index()
+                                                : structContainerSlots(*a, a->location).index();
+                for (std::uint32_t k = 0; k < count; ++k) {
+                    sir::Param leaf;
+                    leaf.name = prm.name + leaves[k].path;
+                    leaf.dir = prm.dir;
+                    if (automatic) {
+                        leaf.frameVar = sir::FrameVarId{first + k};
+                        leaf.type = frameVar(leaf.frameVar).type;
+                    } else {
+                        leaf.slot = sir::SlotId{first + k};
+                        leaf.type = design_.slots[first + k].type;
+                        noteWrite({leaf.slot, 0, 0, 0, 0});  // written by every call
                     }
-                    b_.structFrames.emplace(a, first);
-                    ownFrame(*a, first, count);
-                } else {
-                    const bool automatic = a->lifetime == ast::VariableLifetime::Automatic;
-                    const std::uint32_t first =
-                        automatic ? structContainerFrameVars(*a, a->location).index()
-                                  : structContainerSlots(*a, a->location).index();
-                    for (std::uint32_t k = 0; k < count; ++k) {
-                        sir::Param leaf;
-                        leaf.name = prm.name + leaves[k].path;
-                        leaf.dir = prm.dir;
-                        if (automatic) {
-                            leaf.frameVar = sir::FrameVarId{first + k};
-                            leaf.type = frameVar(leaf.frameVar).type;
-                        } else {
-                            leaf.slot = sir::SlotId{first + k};
-                            leaf.type = design_.slots[first + k].type;
-                            noteWrite({leaf.slot, 0, 0, 0, 0});  // written by every call
-                        }
-                        design_.subroutine(id).params.push_back(std::move(leaf));
-                    }
+                    design_.subroutine(id).params.push_back(std::move(leaf));
                 }
                 shape.emplace_back(at, count);
                 continue;
@@ -235,41 +200,13 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
             if (unpackedStruct(et) != nullptr) {
                 // A structure, or an array of them whose leaves have its
                 // dimensions in front (SIR_SPEC.md 4.2, 8).
-                if (prm.dir != sir::Direction::Ref) {
-                    shape.push_back(leafParams(*a, prm.name, prm.dir));
-                    continue;
-                }
-                // A ref structure: a ref argument per leaf, named
-                // <argument>.<member> like the leaves of other structure
-                // arguments (SIR_SPEC.md 8).
-                std::vector<Leaf> leaves;
-                structLeaves(a->getType(), "", leaves);
-                const auto first = static_cast<sir::FrameVarId>(frameVars().size());
-                const auto at = static_cast<std::uint32_t>(design_.subroutine(id).params.size());
-                for (const Leaf& l : leaves) {
-                    sir::Param leaf;
-                    leaf.name = prm.name + l.path;
-                    leaf.dir = prm.dir;
-                    std::vector<sir::ArrayDim> leafDims = l.dims;
-                    const auto& element = arrayElement(*l.type, leafDims);
-                    leaf.type = typeOf(element, a->location);
-                    refParam(*a, leaf, leafDims, element);
-                    design_.subroutine(id).params.push_back(std::move(leaf));
-                }
-                const auto count = static_cast<std::uint32_t>(leaves.size());
-                b_.structFrames.emplace(a, first);
-                ownFrame(*a, first, count);
-                shape.emplace_back(at, count);
+                shape.push_back(leafParams(*a, prm.name, prm.dir));
                 continue;
             }
             shape.emplace_back(static_cast<std::uint32_t>(design_.subroutine(id).params.size()),
                                1U);
             prm.type = typeOf(et, a->location);
-            if (prm.dir == sir::Direction::Ref) {
-                refParam(*a, prm, dims, et);
-                b_.frameVars.emplace(a, prm.frameVar);
-                ownFrame(*a, prm.frameVar);
-            } else if (a->lifetime == ast::VariableLifetime::Automatic) {
+            if (a->lifetime == ast::VariableLifetime::Automatic) {
                 prm.frameVar = frameVarOf(*a, a->location);
                 frameVar(prm.frameVar).defaultInit =
                     initValues_ && prm.dir == sir::Direction::Output && sir::isFourState(prm.type);
@@ -401,6 +338,91 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
     evalSymbol_ = savedEval;
     instance_ = savedInstance;
     return id;
+}
+
+std::pair<std::uint32_t, std::uint32_t> Lowerer::refParams(const ast::VariableSymbol& v) {
+    // A ref argument: a frame variable that holds a ref to the actual, with
+    // the type and shape of what it refers to (SIR_SPEC.md 8). An unpacked
+    // structure, an array of them or a container of them has one per leaf or
+    // member container, named <argument>.<member>.
+    if (v.lifetime != ast::VariableLifetime::Automatic)
+        unsupported(v.location,
+                    "ref argument '" + std::string(v.name) + "' of a static subroutine");
+    const bool isConst = v.flags.has(ast::VariableFlags::Const);
+    const auto first = static_cast<sir::FrameVarId>(frameVars().size());
+    const auto at = static_cast<std::uint32_t>(design_.subroutine(b_.sub).params.size());
+    const auto add = [&](const std::string& path, sir::Type type,
+                         const std::vector<sir::ArrayDim>& dims, const ast::Type& element) {
+        sir::Param prm;
+        prm.name = std::string(v.name) + path;
+        prm.dir = isConst ? sir::Direction::ConstRef : sir::Direction::Ref;
+        prm.type = type;
+        prm.frameVar = static_cast<sir::FrameVarId>(frameVars().size());
+        prm.refStatic = v.flags.has(ast::VariableFlags::RefStatic);
+        frameVars().push_back(
+            {prm.name,
+             sir::isClass(type)
+                 ? sir::classRefType(type.object, isConst)
+                 : sir::refType(sir::isContainer(type) && dims.empty() ? type.detail
+                                                                       : sir::TypeId{sir::kNone}),
+             memoryDeclType(element, dims, v.location), dims, type});
+        design_.subroutine(b_.sub).params.push_back(std::move(prm));
+    };
+    std::vector<sir::ArrayDim> outer;
+    const ast::Type& et = arrayElement(v.getType(), outer);
+    std::vector<ContainerLevel> levels;
+    const auto* record = structContainer(v.getType(), &levels);
+    if (record == nullptr && unpackedStruct(et) == nullptr) {
+        add("", typeOf(et, v.location), outer, et);
+        b_.frameVars.insert_or_assign(&v, first);
+        ownFrame(v, first);
+        return {at, 1};
+    }
+    std::vector<Leaf> leaves;
+    structLeaves(record != nullptr ? *record : v.getType(), "", leaves);
+    for (const Leaf& l : leaves) {
+        std::vector<sir::ArrayDim> dims = l.dims;
+        const ast::Type& element = arrayElement(*l.type, dims);
+        if (record != nullptr && !dims.empty())
+            unsupported(v.location, "container of unpacked structures with array members");
+        add(l.path,
+            record != nullptr ? wrapLevels(levels, l, v.location) : typeOf(element, v.location),
+            dims, element);
+    }
+    const auto count = static_cast<std::uint32_t>(leaves.size());
+    b_.structFrames.insert_or_assign(&v, first);
+    ownFrame(v, first, count);
+    return {at, count};
+}
+
+void Lowerer::refArguments(const ast::Expression& actual, const ast::Type& formal, bool isConst,
+                           bool waits, std::vector<Operand>& ops, slang::SourceLocation sl) {
+    if (const auto* record = structContainer(formal)) {
+        // A container of structures: a reference to each member container
+        // (SIR_SPEC.md 8).
+        const std::optional<Storage> st = storageOf(actual, sl);
+        if (!st) unsupported(sl, "a container of structures argument of this actual");
+        for (std::uint32_t k = 0; k < leafCount(*record); ++k)
+            ops.push_back(referencePlace(storagePlace(leafAt(*st, k)), isConst, sl).op);
+        return;
+    }
+    if (structElement(formal) != nullptr) {
+        // A reference to each leaf of the actual, whose indices are
+        // evaluated once (SIR_SPEC.md 8).
+        const std::optional<Storage> st = storageOf(actual, sl);
+        if (!st) unsupported(sl, "a ref argument of this actual");
+        for (std::uint32_t k = 0; k < leafCount(formal); ++k)
+            ops.push_back(refTo(leafAt(*st, k), isConst, sl).op);
+        return;
+    }
+    if (isObjectProperty(actual) && !isAggregate(*actual.type)) {
+        // A class property as the ref actual of a function, which ends
+        // within the step: object.ref (SIR_SPEC.md 5.8).
+        if (waits) unsupported(sl, "a class property as a ref argument of a task");
+        ops.push_back(propertyRef(actual, sl).op);
+        return;
+    }
+    ops.push_back(refOf(actual, isConst, sl).op);
 }
 
 void Lowerer::lowerReturn(const ast::Expression* e, slang::SourceLocation sl) {
@@ -1065,22 +1087,21 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
         const auto [first, count] = shape[i];
         const sir::Param& prm = params[first];
         const ast::Type& ft = formals[i]->getType();
+        if (prm.dir == sir::Direction::Ref || prm.dir == sir::Direction::ConstRef) {
+            refArguments(*outputPlace(args[i]), ft, prm.dir == sir::Direction::ConstRef, callWaits,
+                         ops, sl);
+            continue;
+        }
         if (structContainer(ft) != nullptr) {
             // A container of structures: one operand per member container
-            // (SIR_SPEC.md 8): a reference to each, a copy of each, or a
-            // frame variable copied back to each on return.
+            // (SIR_SPEC.md 8): a copy of each, or a frame variable copied
+            // back to each on return.
             const ast::Expression& actual = *outputPlace(args[i]);
             const std::optional<Storage> st = storageOf(actual, sl);
             if (!st) unsupported(sl, "a container of structures argument of this actual");
             for (std::uint32_t k = 0; k < count; ++k) {
                 const sir::Param& member = params[first + k];
                 const Storage leaf = leafAt(*st, k);
-                if (prm.dir == sir::Direction::Ref || prm.dir == sir::Direction::ConstRef) {
-                    ops.push_back(
-                        referencePlace(storagePlace(leaf), prm.dir == sir::Direction::ConstRef, sl)
-                            .op);
-                    continue;
-                }
                 if (prm.dir == sir::Direction::Input) {
                     ops.push_back(copyValue(loadStorage(leaf, sl), member.type, sl).op);
                     continue;
@@ -1094,16 +1115,6 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
                 ops.push_back(Operand::frame(fv));
                 memberOuts.push_back({&actual, k, fv, member.type});
             }
-            continue;
-        }
-        if (structElement(ft) != nullptr &&
-            (prm.dir == sir::Direction::Ref || prm.dir == sir::Direction::ConstRef)) {
-            // A reference to each leaf of the actual, whose indices are
-            // evaluated once (SIR_SPEC.md 8).
-            const std::optional<Storage> st = storageOf(*outputPlace(args[i]), sl);
-            if (!st) unsupported(sl, "a ref argument of this actual");
-            for (std::uint32_t k = 0; k < count; ++k)
-                ops.push_back(refTo(leafAt(*st, k), prm.dir == sir::Direction::ConstRef, sl).op);
             continue;
         }
         if (structElement(ft) != nullptr) {
@@ -1124,18 +1135,6 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
             }
             if (prm.dir != sir::Direction::Input)
                 structOuts.push_back({outputPlace(args[i]), tmp, &ft});
-            continue;
-        }
-        if (prm.dir == sir::Direction::Ref || prm.dir == sir::Direction::ConstRef) {
-            const auto& actual = *outputPlace(args[i]);
-            if (isObjectProperty(actual) && !isAggregate(*actual.type)) {
-                // A class property as the ref actual of a function, which
-                // ends within the step: object.ref (SIR_SPEC.md 5.8).
-                if (callWaits) unsupported(sl, "a class property as a ref argument of a task");
-                ops.push_back(propertyRef(actual, sl).op);
-                continue;
-            }
-            ops.push_back(refOf(actual, prm.dir == sir::Direction::ConstRef, sl).op);
             continue;
         }
         const sir::Subroutine& callee = signature();

@@ -1865,7 +1865,25 @@ void Lowerer::lowerRandCase(const ast::RandCaseStatement& s) {
 }
 
 void Lowerer::lowerCase(const ast::CaseStatement& s) {
-    const slang::SourceLocation sl = s.sourceRange.start();
+    std::vector<CaseArm> arms;
+    arms.reserve(s.items.size());
+    for (std::size_t g = 0; g < s.items.size(); ++g)
+        arms.push_back({s.items[g].expressions, [this, &s, g] {
+                            if (branchCoverage_) hitStatement(s, g);
+                            lowerStatement(*s.items[g].stmt);
+                        }});
+    const auto otherwise = [&] {
+        if (branchCoverage_) hitStatement(s, s.items.size());
+        if (s.defaultCase != nullptr) lowerStatement(*s.defaultCase);
+    };
+    lowerCaseArms(s.expr, s.condition, s.check, arms, otherwise, s.defaultCase != nullptr,
+                  s.sourceRange.start());
+}
+
+void Lowerer::lowerCaseArms(const ast::Expression& expr, ast::CaseStatementCondition condition,
+                            ast::UniquePriorityCheck check, const std::vector<CaseArm>& arms,
+                            const std::function<void()>& otherwise, bool hasDefault,
+                            slang::SourceLocation sl) {
     // The expression is evaluated once, before the items; the items in
     // order until one matches (12.5). All take the width of the widest, and
     // are unsigned unless all are signed (VALUE_SEMANTICS.md 4.2). An item
@@ -1874,13 +1892,13 @@ void Lowerer::lowerCase(const ast::CaseStatement& s) {
     // the items their common type; a real, shortreal, string or event one
     // is compared with == in that type, not bit by bit (VALUE_SEMANTICS.md
     // 4.2).
-    const bool inside = s.condition == ast::CaseStatementCondition::Inside;
-    const ast::Type& common = s.expr.type->getCanonicalType();
+    const bool inside = condition == ast::CaseStatementCondition::Inside;
+    const ast::Type& common = expr.type->getCanonicalType();
     const bool byValue = !inside && (common.isFloating() || common.isString() || common.isEvent());
-    std::uint32_t width = s.expr.type->getBitWidth();
-    bool allSigned = s.expr.type->isSigned();
-    bool four = s.expr.type->isFourState();
-    for (const auto& g : s.items) {
+    std::uint32_t width = expr.type->getBitWidth();
+    bool allSigned = expr.type->isSigned();
+    bool four = expr.type->isFourState();
+    for (const auto& g : arms) {
         for (const ast::Expression* e : g.expressions) {
             if (inside) break;
             width = std::max(width, e->type->getBitWidth());
@@ -1891,12 +1909,12 @@ void Lowerer::lowerCase(const ast::CaseStatement& s) {
     if (!inside && !byValue && width == 0) unsupported(sl, "a value of no bits");
     const Type ct = four ? (allSigned ? sir::s4(width) : sir::u4(width))
                          : (allSigned ? sir::s2(width) : sir::u2(width));
-    const Val selector = lowerExpr(s.expr);
+    const Val selector = lowerExpr(expr);
     markCondition(selector, "case", sl);
     const Val x = inside || byValue ? selector : coerce(selector, ct, sl);
     std::vector<sir::BlockId> bodies;
-    bodies.reserve(s.items.size());
-    for (std::size_t g = 0; g < s.items.size(); ++g)
+    bodies.reserve(arms.size());
+    for (std::size_t g = 0; g < arms.size(); ++g)
         bodies.push_back(newBlock());
     const auto match = [&](const ast::Expression& e) {
         const slang::SourceLocation isl = e.sourceRange.start();
@@ -1906,18 +1924,17 @@ void Lowerer::lowerCase(const ast::CaseStatement& s) {
         }
         if (byValue) return compareValues(Op::Eq, x, lowerExpr(e), isl);
         const Val v = coerce(lowerExpr(e), ct, isl);
-        if (s.condition == ast::CaseStatementCondition::Normal)
+        if (condition == ast::CaseStatementCondition::Normal)
             return emit(Op::Ceq, sir::u2(1), {x.op, v.op}, isl);
-        const bool casex = s.condition == ast::CaseStatementCondition::WildcardXOrZ;
+        const bool casex = condition == ast::CaseStatementCondition::WildcardXOrZ;
         return emit(Op::MatchMask, sir::u2(1),
                     {x.op, v.op, Operand::str(casex ? "casex" : "casez")}, isl);
     };
-    if (s.check == ast::UniquePriorityCheck::None ||
-        s.check == ast::UniquePriorityCheck::Priority) {
+    if (check == ast::UniquePriorityCheck::None || check == ast::UniquePriorityCheck::Priority) {
         // The items in order until one matches (12.5). A priority case acts
         // on the first match only (12.5.3), and checks when none does.
-        for (std::size_t g = 0; g < s.items.size(); ++g) {
-            for (const ast::Expression* e : s.items[g].expressions) {
+        for (std::size_t g = 0; g < arms.size(); ++g) {
+            for (const ast::Expression* e : arms[g].expressions) {
                 const Val m = match(*e);
                 const sir::BlockId next = newBlock();
                 terminate(Op::BrIf, {m.op, Operand::block(bodies[g]), Operand::block(next)},
@@ -1925,14 +1942,14 @@ void Lowerer::lowerCase(const ast::CaseStatement& s) {
                 setBlock(next);
             }
         }
-        if (s.check == ast::UniquePriorityCheck::Priority)
-            reportViolations({}, s.check, s.defaultCase != nullptr, true, sl);
+        if (check == ast::UniquePriorityCheck::Priority)
+            reportViolations({}, check, hasDefault, true, sl);
     } else {
         // unique, unique0: every item and expression in order,
         // then the violation checks, then the first matching item
         // (SCHEDULER_SPEC.md 15.1).
         std::vector<Val> matches;
-        for (const auto& g : s.items) {
+        for (const auto& g : arms) {
             std::optional<Val> any;
             for (const ast::Expression* e : g.expressions) {
                 const Val m = match(*e);
@@ -1940,8 +1957,8 @@ void Lowerer::lowerCase(const ast::CaseStatement& s) {
             }
             matches.push_back(any ? *any : constant(sir::u2(1), 0));
         }
-        reportViolations(matches, s.check, s.defaultCase != nullptr, true, sl);
-        for (std::size_t g = 0; g < s.items.size(); ++g) {
+        reportViolations(matches, check, hasDefault, true, sl);
+        for (std::size_t g = 0; g < arms.size(); ++g) {
             const sir::BlockId next = newBlock();
             terminate(Op::BrIf, {matches[g].op, Operand::block(bodies[g]), Operand::block(next)},
                       sl);
@@ -1949,13 +1966,11 @@ void Lowerer::lowerCase(const ast::CaseStatement& s) {
         }
     }
     std::vector<sir::BlockId> ends;
-    if (branchCoverage_) hitStatement(s, s.items.size());
-    if (s.defaultCase != nullptr) lowerStatement(*s.defaultCase);
+    otherwise();
     if (!b_.dead) ends.push_back(b_.block);
-    for (std::size_t g = 0; g < s.items.size(); ++g) {
+    for (std::size_t g = 0; g < arms.size(); ++g) {
         setBlock(bodies[g]);
-        if (branchCoverage_) hitStatement(s, g);
-        lowerStatement(*s.items[g].stmt);
+        arms[g].body();
         if (!b_.dead) ends.push_back(b_.block);
     }
     if (ends.empty()) {

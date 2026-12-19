@@ -2333,7 +2333,7 @@ MUTANTS = [
      "            if (prm.dir != sir::Direction::Output) {\n                Stores stores;",
      "            if (prm.dir == sir::Direction::Input) {\n                Stores stores;"),
     ("front ref argument: every leaf of a structure refers to its first", "src/front/lower_sub.cpp",
-     "ops.push_back(refTo(leafAt(*st, k), prm.dir", "ops.push_back(refTo(leafAt(*st, 0), prm.dir"),
+     "ops.push_back(refTo(leafAt(*st, k), isConst", "ops.push_back(refTo(leafAt(*st, 0), isConst"),
     ("front ref argument: a class ref passed on takes the type of the formal", "src/front/lower_sub.cpp",
      "    if (value.kind == sir::TypeKind::Ref) value = frameVar(st.var).target;\n", ""),
     ("front ref argument: the indices that choose its element are left out", "src/front/lower_sub.cpp",
@@ -2358,8 +2358,9 @@ MUTANTS = [
      "        if (structElement(ft) != nullptr) {\n            // One operand per leaf",
      "        if (unpackedStruct(ft) != nullptr) {\n            // One operand per leaf"),
     ("front array of structures: a ref argument loses the array's dimensions",
-     "src/front/lower_sub.cpp", "                structLeaves(a->getType(), \"\", leaves);",
-     "                structLeaves(et, \"\", leaves);"),
+     "src/front/lower_sub.cpp",
+     "structLeaves(record != nullptr ? *record : v.getType(), \"\", leaves);",
+     "structLeaves(record != nullptr ? *record : et, \"\", leaves);"),
     ("front array of structures: a function's value is not per member", "src/front/lower_sub.cpp",
      "            const bool isStruct = structElement(ret) != nullptr;",
      "            const bool isStruct = unpackedStruct(ret) != nullptr;"),
@@ -2634,11 +2635,11 @@ MUTANTS = [
      "const bool priority = s.check == ast::UniquePriorityCheck::Priority;",
      "const bool priority = false;"),
     ("front: priority case evaluates every item", "src/front/lower_stmt.cpp",
-     "if (s.check == ast::UniquePriorityCheck::None ||\n        s.check == ast::UniquePriorityCheck::Priority) {",
-     "if (s.check == ast::UniquePriorityCheck::None) {"),
+     "if (check == ast::UniquePriorityCheck::None || check == ast::UniquePriorityCheck::Priority) {",
+     "if (check == ast::UniquePriorityCheck::None) {"),
     ("front: priority case does not report when nothing matches", "src/front/lower_stmt.cpp",
-     "        if (s.check == ast::UniquePriorityCheck::Priority)\n"
-     "            reportViolations({}, s.check, s.defaultCase != nullptr, true, sl);\n", ""),
+     "        if (check == ast::UniquePriorityCheck::Priority)\n"
+     "            reportViolations({}, check, hasDefault, true, sl);\n", ""),
     ("inside tolerance: the range is in the type of the comparison", "src/front/lower_expr.cpp",
      "const Val a = lowerExpr(range.left().unwrapImplicitConversions());",
      "const Val a = lowerExpr(range.left());"),
@@ -4109,15 +4110,16 @@ MUTANTS = [
     ("front: the member arguments of a call go in the wrong order",
      "src/front/lower_sub.cpp",
      "                const Storage leaf = leafAt(*st, k);\n"
-     "                if (prm.dir == sir::Direction::Ref || prm.dir == sir::Direction::ConstRef) {\n",
+     "                if (prm.dir == sir::Direction::Input) {\n",
      "                const Storage leaf = leafAt(*st, count - 1 - k);\n"
-     "                if (prm.dir == sir::Direction::Ref || prm.dir == sir::Direction::ConstRef) {\n"),
+     "                if (prm.dir == sir::Direction::Input) {\n"),
     ("front: a ref member argument is passed as a copy",
      "src/front/lower_sub.cpp",
-     "                const Storage leaf = leafAt(*st, k);\n"
-     "                if (prm.dir == sir::Direction::Ref || prm.dir == sir::Direction::ConstRef) {\n",
-     "                const Storage leaf = leafAt(*st, k);\n"
-     "                if (false) {\n"),
+     "        if (prm.dir == sir::Direction::Ref || prm.dir == sir::Direction::ConstRef) {\n"
+     "            refArguments(",
+     "        if ((prm.dir == sir::Direction::Ref || prm.dir == sir::Direction::ConstRef) &&\n"
+     "            structContainer(ft) == nullptr) {\n"
+     "            refArguments("),
     # %p and the locator methods of containers of structures
     # (tools/gen_struct_locator_matrix.py, tools/gen_struct_container_pattern_matrix.py).
     ("front: a locator's item is bound to the first element",
