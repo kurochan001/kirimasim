@@ -5371,6 +5371,9 @@ def run_tests(cmd: list[str], max_rss_mib: int = MAX_TEST_RSS_MIB,
     large test, is stopped and named on a line of its own. What ctest printed is appended to output
     when it is given."""
     stopped: dict[int, str] = {}
+    # ps cannot read the command line of a process that is ending, so each
+    # keeps the largest bound that an earlier look gave it.
+    bounds: dict[int, int] = {}
     done = threading.Event()
     with subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                           text=True) as p:
@@ -5378,9 +5381,10 @@ def run_tests(cmd: list[str], max_rss_mib: int = MAX_TEST_RSS_MIB,
         def watch() -> None:
             while not done.wait(0.2):
                 for pid, kib, command in descendants(p.pid):
-                    bound = max([max_rss_mib] + [mib for text, mib in LARGE_TESTS_MIB.items()
-                                                 if text in command])
-                    if kib > bound * 1024 and pid not in stopped:
+                    bounds[pid] = max([bounds.get(pid, max_rss_mib)] +
+                                      [mib for text, mib in LARGE_TESTS_MIB.items()
+                                       if text in command])
+                    if kib > bounds[pid] * 1024 and pid not in stopped:
                         with contextlib.suppress(ProcessLookupError):
                             os.kill(pid, signal.SIGKILL)
                         stopped[pid] = f"{kib // 1024} MiB  {command.replace(f'{ROOT}/', '')}"
