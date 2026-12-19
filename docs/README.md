@@ -100,7 +100,7 @@ The [P5 plan](notes/p5-plan.md) (written on 2026-12-02, the day P5 started, and 
 - [P8](notes/p8-design-introspection-plan.md) is approved. M1 shipped `kirimasim inspect` in 0.6.2. The saved database is planned for M1b. [Preparation for P8](notes/p8-preparation.md) includes the G9 name check.
 - [P10](notes/p10-regression-outputs-plan.md) implements the result file (M1) and coverage output (M2a and M2b) for [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress). M3 remains proposed.
 - The [P12 plan](notes/p12-code-coverage-plan.md) was approved on 2026-12-13. Version 0.6.2 includes line, branch and toggle coverage. Expression and FSM coverage follow P7.
-- [Surfer integration (P13)](notes/p13-waveform-viewer-plan.md) and [assertions and language features (P16)](notes/p16-assertions-language-plan.md) are approved plans.
+- [Surfer integration (P13)](notes/p13-waveform-viewer-plan.md) and [assertions and language features (P16)](notes/p16-assertions-language-plan.md) are approved plans. The proposals of P16's first two milestones, [M2](notes/p16-m2-proposal.md) and [M7](notes/p16-m7-proposal.md), await approval.
 - The [plan to reduce the Unsupported results](notes/unsupported-reduction-plan.md) of kirimasim-tests gives the order of the missing forms, with the new phase P17.
 - [Python simulation control (P9)](notes/p9-simulation-control-plan.md), [checkpoints (P11)](notes/p11-checkpoint-triage-plan.md) and [VS Code debugging (P14)](notes/p14-integrated-debug-plan.md) remain proposals.
 
