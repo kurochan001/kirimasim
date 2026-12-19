@@ -104,9 +104,19 @@ Lowerer::Storage Lowerer::ArrayWalk::place(Lowerer& lower, Storage array, const 
 
 std::vector<Operand> Lowerer::ArrayWalk::select(Lowerer& lower, const Val& position,
                                                 slang::SourceLocation sl) const {
-    static_cast<void>(lower);
-    static_cast<void>(sl);
-    return {position.op};
+    if (!type->isAssociativeArray()) return {position.op};
+    // The parts of the key there, as foreach reads them (SIR_SPEC.md 5.8).
+    const auto parts = lower.design_.typeEntry(container.type.detail).keyParts;
+    std::vector<Operand> key;
+    key.reserve(parts.size());
+    for (std::uint32_t k = 0; k < parts.size(); ++k)
+        key.push_back(lower
+                          .emit(Op::ContainerRead, parts[k],
+                                {container.op, Operand::str("key"), position.op,
+                                 lower.constant(sir::u2(32), k).op},
+                                sl)
+                          .op);
+    return key;
 }
 
 Lowerer::ArrayItem Lowerer::ArrayWalk::item(Lowerer& lower, const Val& position,
@@ -129,7 +139,11 @@ Lowerer::ArrayItem Lowerer::ArrayWalk::item(Lowerer& lower, const Val& position,
 
 Val Lowerer::ArrayWalk::index(Lowerer& lower, const Val& position, slang::SourceLocation sl) const {
     if (fixed) return declared(lower, position, sir::s2(32), sl);
-    return lower.coerce(position, sir::s2(32), sl);
+    if (!type->isAssociativeArray()) return lower.coerce(position, sir::s2(32), sl);
+    const auto& parts = lower.design_.typeEntry(container.type.detail).keyParts;
+    if (parts.size() != 1) lower.unsupported(sl, "array method index of an unpacked structure key");
+    const auto part = parts[0];
+    return {select(lower, position, sl)[0], part};
 }
 
 // --- The methods ---------------------------------------------------------------
@@ -223,10 +237,8 @@ private:
             receiver_ = lower_.containerReference(*method_.self, false, sl_);
             walk_.container = emit(Op::LoadRef, lower_.typeOf(*method_.type, sl_), {receiver_->op});
         } else {
-            if (!isDynamicContainer(*method_.type))
-                lower_.unsupported(sl_, method_.kind == MethodKind::Locator
-                                            ? "array locator method of an associative array"
-                                            : "array method on this source representation");
+            if (!isDynamicContainer(*method_.type) && !method_.type->isAssociativeArray())
+                lower_.unsupported(sl_, "array method on this source representation");
             walk_.container = lower_.lowerExpr(*method_.self);
             if (keep) walk_.container = lower_.snapshotValue(walk_.container, sl_);
         }

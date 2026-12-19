@@ -4008,6 +4008,12 @@ MUTANTS = [
      'constInt(*call.arguments()[1]) != 1 && call.arguments().size() > 2)'),
     ('array index: a nested clause loses the index of the outer one', 'src/front/lower_array.cpp',
      'lower.positions_.swap(positions);', 'lower.positions_.clear();'),
+    ('array keys: every part of a key is its first', 'src/front/lower_array.cpp',
+     'lower.constant(sir::u2(32), k).op},',
+     'lower.constant(sir::u2(32), 0).op},'),
+    ('array keys: the index is the position', 'src/front/lower_array.cpp',
+     '    return {select(lower, position, sl)[0], part};\n',
+     '    return lower.coerce(position, part, sl);\n'),
     # Equivalent index types (tools/gen_associative_key_type_matrix.py).
     ("front: associative arrays share a type only for one key type object",
      "src/front/lower_container.cpp",

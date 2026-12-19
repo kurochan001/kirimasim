@@ -1,0 +1,44 @@
+empty find item:
+empty find none:
+empty find evaluations: 0 0
+empty find_index item:
+empty find_index none:
+empty find_index evaluations: 0 0
+empty find_first item:
+empty find_first none:
+empty find_first evaluations: 0 0
+empty find_first_index item:
+empty find_first_index none:
+empty find_first_index evaluations: 0 0
+empty find_last item:
+empty find_last none:
+empty find_last evaluations: 0 0
+empty find_last_index item:
+empty find_last_index none:
+empty find_last_index evaluations: 0 0
+empty unique:
+empty unique item:
+empty unique_index:
+empty unique_index item:
+find item: 6 2
+find none:
+find evaluations: 1 5
+find_index item: 1 100
+find_index none:
+find_index evaluations: 1 5
+find_first item: 6
+find_first none:
+find_first evaluations: 1 3
+find_first_index item: 1
+find_first_index none:
+find_first_index evaluations: 1 3
+find_last item: 2
+find_last none:
+find_last evaluations: 1 3
+find_last_index item: 100
+find_last_index none:
+find_last_index evaluations: 1 3
+unique: 6 9 2 5 13
+unique item: 6 9
+unique_index: 1 5 100 200 255
+unique_index item: 1 5

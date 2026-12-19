@@ -133,6 +133,31 @@ def arrays():
         Array("dynamic", "[]", [0, 1, 2, 3, 4]),
         Array("queue", "[$]", [0, 1, 2, 3, 4]),
         Array("bounded_queue", "[$:6]", [0, 1, 2, 3, 4]),
+        Array("key_int", "[int]", [-30, -1, 0, 4, 100]),
+        Array("key_byte_unsigned", "[byte unsigned]", [1, 5, 100, 200, 255], key="byte unsigned"),
+        Array("key_logic_signed", "[logic signed [4:0]]", [-16, -2, 0, 7, 15],
+              key="logic signed [4:0]"),
+        Array("key_wide", "[bit [79:0]]", far, key="bit [79:0]", number="int'({} % 97)",
+              value=lambda k: k % 97, show=("%h", "{}"), shown=lambda k: f"{k:020x}",
+              literal=lambda k: f"80'h{k:x}"),
+        Array("key_string", "[string]", ["", "B", "a", "aa", "b"], key="string",
+              number="{}.len()", value=len, show=("<%s>", "{}"), shown=lambda k: f"<{k}>",
+              literal=quoted),
+        Array("key_enum", "[color_t]", enum, key="color_t", value=lambda k: k[1],
+              show=("%s", "{}.name()"), shown=lambda k: k[0], literal=lambda k: k[0],
+              decls=["typedef enum int {RED = 4, GREEN = 1, WHITE = 7, BLUE = 6, BLACK = 9} "
+                     "color_t;"]),
+        Array("key_class", "[key_c]", [10, 7, 30, 2, 8], key="key_c", number="{}.id",
+              show=("%0d", "{}.id"), literal=lambda k: f"k{k}",
+              decls=["class key_c;", "  int id;", "  function new(int i); id = i; endfunction",
+                     "endclass", "key_c k10, k7, k30, k2, k8;"],
+              # The order of the keys is that in which the objects were made
+              # (UNSPECIFIED_BEHAVIOR.md J8).
+              setup=[f"k{k} = new({k});" for k in (10, 7, 30, 2, 8)]),
+        Array("key_struct", "[key_t]", [(1, "a"), (1, "b"), (2, ""), (2, "z"), (3, "a")],
+              key="key_t", index=False, show=("%0d%s", "{0}.n, {0}.s"),
+              shown=lambda k: f"{k[0]}{k[1]}", literal=lambda k: f"key_t'{{{k[0]}, \"{k[1]}\"}}",
+              decls=["typedef struct { byte n; string s; } key_t;"]),
     ]
 
 
@@ -215,6 +240,8 @@ def walk_locators(array, lines, entries, tag, names):
             lines.each(label, "r", '" %0d", r[i]', [entries[p][0] for p in taken])
 
     for name in (*FINDS, "unique", "unique_index"):
+        if name.endswith("_index") and not array.index:
+            continue  # Not supported yet for structure keys.
         target = "x" if name.endswith("_index") else "r"
         if name.startswith("unique"):
             if "item" in names:
@@ -293,6 +320,7 @@ WRITE_ARRAYS = {
     "fixed_down": ("[3:0]", [3, 2, 1, 0]),
     "dynamic": ("[]", [0, 1, 2, 3]),
     "queue": ("[$]", [0, 1, 2, 3]),
+    "keys": ("[string]", ["a", "b", "c", "d"]),
 }
 WRITE_START = (1, 2, 6, 3)
 HIT = 2
@@ -360,6 +388,19 @@ def write_methods(array, keys, write, check, start, lines):
     for name in ("min", "max"):
         check(name, write, f"r = a.{name} with (touch(item));", "r", '" %0d", r[i]',
               [values[p] for p in extreme(name, values)])
+    if array != "keys":
+        return  # The locators on these are in gen_with_clause_write_matrix.py.
+    for name in (*FINDS, "unique", "unique_index"):
+        if name.startswith("unique"):
+            taken, text = distinct([v % 4 for v in values]), "touch(item) % 4"
+        else:
+            taken, text = found(name, [v > 2 for v in values])[0], "touch(item) > 2"
+        if name.endswith("_index"):
+            check(name, write, f"x = a.{name} with ({text});", "x", '" %s", x[i]',
+                  [keys[p] for p in taken])
+        else:
+            check(name, write, f"r = a.{name} with ({text});", "r", '" %0d", r[i]',
+                  [values[p] for p in taken])
 
 
 def write_files():
@@ -419,6 +460,7 @@ RECORD_ARRAYS = {
     "queue": ("[$]", [0, 1, 2, 3]),
     "dynamic": ("[]", [0, 1, 2, 3]),
     "fixed": ("[4:1]", [4, 3, 2, 1]),
+    "keys": ("[string]", ["k", "kk", "l", "m"]),
 }
 
 
@@ -532,6 +574,14 @@ ILLEGAL = [
      "too many arguments for 'index'; expected 1 but 2 were provided"),
     ("item_outside", "item is known in the with clause only (7.12)", "7.12",
      ["int a[$], n;"], "n = «»item.index;", "use of undeclared identifier 'item'"),
+    ("index_of_wildcard", "the array has a wildcard index type (7.12.4)", "7.8.1 7.12.4",
+     ["int a[*], r[$];"], "r = a.find with («»item.index == 1);",
+     "'index' cannot be called with an associative array with wildcard index type"),
+    ("unique_key_structure", "a structure as the with value has no relational operators "
+     "(7.12.1)", "7.12.1 11.4.4",
+     ["typedef struct { int n; int m; } rec_t;", "int a[string], r[$];"],
+     "r = «»a.unique with (rec_t'{item, 1});",
+     "'unique' needs a 'with' expression whose type has the relational operators (7.12.1)"),
 ]
 
 

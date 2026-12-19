@@ -1,0 +1,92 @@
+element sum: 16
+element sum after: 1 2 40 3
+element product: 168
+element product after: 1 2 40 3
+element and: 0
+element and after: 1 2 40 3
+element or: 7
+element or after: 1 2 40 3
+element xor: 2
+element xor after: 1 2 40 3
+element min: 1
+element min after: 1 2 40 3
+element max: 6
+element max after: 1 2 40 3
+element find: 6 3
+element find after: 1 2 40 3
+element find_index: c d
+element find_index after: 1 2 40 3
+element find_first: 6
+element find_first after: 1 2 40 3
+element find_first_index: c
+element find_first_index after: 1 2 40 3
+element find_last: 3
+element find_last after: 1 2 40 3
+element find_last_index: d
+element find_last_index after: 1 2 40 3
+element unique: 1 2 3
+element unique after: 1 2 40 3
+element unique_index: a b d
+element unique_index after: 1 2 40 3
+size sum: 16
+size sum after: 1 2 70 3
+size product: 168
+size product after: 1 2 70 3
+size and: 0
+size and after: 1 2 70 3
+size or: 7
+size or after: 1 2 70 3
+size xor: 2
+size xor after: 1 2 70 3
+size min: 1
+size min after: 1 2 70 3
+size max: 6
+size max after: 1 2 70 3
+size find: 6 3
+size find after: 1 2 70 3
+size find_index: c d
+size find_index after: 1 2 70 3
+size find_first: 6
+size find_first after: 1 2 70 3
+size find_first_index: c
+size find_first_index after: 1 2 70 3
+size find_last: 3
+size find_last after: 1 2 70 3
+size find_last_index: d
+size find_last_index after: 1 2 70 3
+size unique: 1 2 3
+size unique after: 1 2 70 3
+size unique_index: a b d
+size unique_index after: 1 2 70 3
+whole sum: 16
+whole sum after:
+whole product: 168
+whole product after:
+whole and: 0
+whole and after:
+whole or: 7
+whole or after:
+whole xor: 2
+whole xor after:
+whole min: 1
+whole min after:
+whole max: 6
+whole max after:
+whole find: 6 3
+whole find after:
+whole find_index: c d
+whole find_index after:
+whole find_first: 6
+whole find_first after:
+whole find_first_index: c
+whole find_first_index after:
+whole find_last: 3
+whole find_last after:
+whole find_last_index: d
+whole find_last_index after:
+whole unique: 1 2 3
+whole unique after:
+whole unique_index: a b d
+whole unique_index after:
+increment sum: 12
+increment after: 10
