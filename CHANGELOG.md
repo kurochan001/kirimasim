@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `force`, `release`, `assign` and `deassign` take an element of a fixed-size unpacked array and a member of an unpacked structure or union. They were rejected as selects ([#286](https://github.com/kurochan001/kirimasim/issues/286)).
+- `==?` and `!=?` compare class handles, interface class handles, chandles and `null` as `==` and `!=` do (11.4.6). They were rejected ([#287](https://github.com/kurochan001/kirimasim/issues/287)).
 - Releasing an element of an array keeps the forced value when a continuous assignment drives only other elements. The element went back to the value it had before the force ([#290](https://github.com/kurochan001/kirimasim/issues/290)).
 - The macOS release archive loads DPI-C libraries and VPI plugins that call the functions of `svdpi.h` and `vpi_user.h`, from the archive of 0.7.0 on. The executable of the 0.6.2 archive did not export them ([#289](https://github.com/kurochan001/kirimasim/issues/289)).
 

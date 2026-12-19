@@ -243,6 +243,14 @@ set_tests_properties(tools/gen_directive_split_line_matrix PROPERTIES LABELS Too
 add_test(NAME tools/gen_force_mixed_assign_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_force_mixed_assign_matrix.py --check)
 set_tests_properties(tools/gen_force_mixed_assign_matrix PROPERTIES LABELS Tools)
+
+add_test(NAME tools/gen_force_element_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_force_element_matrix.py --check)
+set_tests_properties(tools/gen_force_element_matrix PROPERTIES LABELS Tools)
+
+add_test(NAME tools/gen_wildcard_handle_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_wildcard_handle_matrix.py --check)
+set_tests_properties(tools/gen_wildcard_handle_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_generate_unselected_duplicate_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_generate_unselected_duplicate_matrix.py --check)
 set_tests_properties(tools/gen_generate_unselected_duplicate_matrix PROPERTIES LABELS Tools)

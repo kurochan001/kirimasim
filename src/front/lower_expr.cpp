@@ -1772,8 +1772,16 @@ Val Lowerer::compareValues(Op op, Val l, Val r, slang::SourceLocation sl) {
     // What table 11-1 leaves out, and slang lets through.
     if ((op == Op::Ceq || op == Op::Cne) && (isReal(l.type) || isReal(r.type)))
         error(sl, "=== and !== do not take a real operand (table 11-1)");
-    if ((op == Op::Weq || op == Op::Wne) && (!sir::isIntegral(l.type) || !sir::isIntegral(r.type)))
-        error(sl, "==? and !=? take integral operands only (table 11-1)");
+    if (op == Op::Weq || op == Op::Wne) {
+        // On class handles, chandles and null they are == and != (11.4.6).
+        const auto handle = [](Type t) {
+            return sir::isClass(t) || t.kind == sir::TypeKind::Chandle;
+        };
+        if (handle(l.type) && handle(r.type))
+            op = op == Op::Weq ? Op::Eq : Op::Ne;
+        else if (!sir::isIntegral(l.type) || !sir::isIntegral(r.type))
+            error(sl, "==? and !=? take integral operands only (table 11-1)");
+    }
     if (l.type.kind == sir::TypeKind::VirtualInterface ||
         r.type.kind == sir::TypeKind::VirtualInterface) {
         const auto type = l.type.kind == sir::TypeKind::VirtualInterface ? l.type : r.type;

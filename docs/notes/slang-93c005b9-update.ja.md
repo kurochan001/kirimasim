@@ -24,3 +24,14 @@
 | --- | --- | --- | --- |
 | `-Wiface-method-default-not-const` | エラー | エラー | 警告 |
 | `-Wnonstandard-empty-assoc-pattern` | エラー | 警告 | 警告 |
+
+## タグ kirimasim-93c005b9-2（2026-12-19）
+
+基準は `93c005b9` のままです。slang の規則を直すパッチを 2 件加え、固定するコミットを [`5b6a6baf`](https://github.com/kurochan001/slang/commit/5b6a6bafb4a6b158957ffd7728835980ce68100e)、タグ [`kirimasim-93c005b9-2`](https://github.com/kurochan001/slang/tree/kirimasim-93c005b9-2) にしました。
+
+- **パッチ 50**（[#286](https://github.com/kurochan001/kirimasim/issues/286)）：10.6.1 と 10.6.2 では、`assign`、`deassign`、`force`、`release` は singular な変数を対象にでき、変数のビットや部分の選択は対象にできません。slang は選択をすべてエラーにしていました。固定長のアンパック配列の要素と、アンパック構造体のメンバーは、それぞれが 1 つの変数です（6.5）。これらを受け付けるようにしました。要素やメンバーの中のビット、動的配列・キュー・連想配列の要素、クラスのプロパティは、今もエラーです。パッチ 47 は、連続代入と手続き代入の両方がある変数の `force` を拒否します。対象が要素やメンバーのときは、そこに届く代入だけを数えます。
+- **パッチ 51**（[#287](https://github.com/kurochan001/kirimasim/issues/287)）：11.4.6 の最後の段落では、クラスのハンドル、インターフェースクラスのハンドル、chandle、`null` に対する `==?` と `!=?` は、`==` と `!=` と同じです。整数の被演算子だけを挙げる表 11-1 は一般の規則です。event、カバーグループ、仮想インターフェース、文字列、実数、アンパック配列は、今もエラーです。
+
+2 件を加えた slang のテストはすべて通りました（`ctest` 20 件中 20 件、単体テスト 3,168 ケース、macOS arm64）。パッチがないと、[`force_element`](../../tools/gen_force_element_matrix.py) の正しい設計 74 件と、[`wildcard_handle`](../../tools/gen_wildcard_handle_matrix.py) の正しい設計 43 件が失敗します。違法な設計 44 件は、どちらでも通ります。
+
+kirimasim-tests の `c4e6f66d7`（数える対象 22,862 本、macOS arm64）では、0.7.0 が 19,698 本、新しい pin が 19,700 本に合格します。変わったのは 2 本で、どちらも失敗から合格になりました：`ch11/test_equality_class_interface_chandle_handles`（#287）と `ch38/test_vpi_force_release_fixed_memory_word_keeps_other_words_independent`（#286）です。

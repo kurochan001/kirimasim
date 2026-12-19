@@ -11,6 +11,8 @@
 
 ### 修正
 
+- `force`、`release`、`assign`、`deassign` で、固定長のアンパック配列の要素と、アンパック構造体・共用体のメンバーを指定できます。これまでは選択として拒否していました（[#286](https://github.com/kurochan001/kirimasim/issues/286)）。
+- `==?` と `!=?` が、クラスのハンドル、インターフェースクラスのハンドル、chandle、`null` を `==`・`!=` と同じように比べます（11.4.6）。これまでは拒否していました（[#287](https://github.com/kurochan001/kirimasim/issues/287)）。
 - 配列の要素を release したとき、連続代入が別の要素だけを駆動していれば、force の値を保ちます。これまでは force の前の値に戻っていました（[#290](https://github.com/kurochan001/kirimasim/issues/290)）。
 - macOS の配布ファイルで、`svdpi.h` と `vpi_user.h` の関数を呼ぶ DPI-C ライブラリと VPI プラグインを読み込めるようにしました。0.7.0 の配布ファイルからです。0.6.2 の配布ファイルの実行ファイルは、これらの関数を公開していませんでした（[#289](https://github.com/kurochan001/kirimasim/issues/289)）。
 
