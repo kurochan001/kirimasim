@@ -189,6 +189,29 @@ The prototype breaks no existing expectation. Two rows of the mutant tables name
 
 The matrix grows with each step, and each step is a commit that passes it.
 
+## Result (2026-12-20)
+
+- kirimasim-tests on macOS: 20,370 tests pass where 19,891 did, and 1,761 stay Unsupported where 2,240 did. No test that passed before fails.
+- The [matrix](../../tools/gen_array_map_index_matrix.py) has 165 tests. Each passes on the VM, in native execution and from saved SIR.
+- **Section 5 is done as proposed.** `min`, `max` and `unique` give containers of structures too, and so do all of these methods on fixed arrays of structures.
+- **When a copy is made.** The summary of the effects of subroutines serves: the array is copied only when the clause may write something. A virtual method and a constructor count as writing.
+- The user time, the least of five runs (macOS arm64, release build):
+
+| Program | Compared with | Ratio |
+| --- | --- | ---: |
+| `map` of a dynamic array | a loop by hand | 1.09 |
+| `map` of a fixed array | a loop by hand | 1.40 |
+| `map` of an associative array | a loop by hand | 0.85 |
+| `sum` with `item.index` | a loop by hand | 0.77 |
+| `find` on an associative array | a loop by hand | 0.59 |
+| `sum`, `find`, `find_first`, `unique` of a dynamic array or queue | before M1 | 0.98 to 1.01 |
+| `find` on a fixed array | before M1 | 0.47 |
+| `max` of a fixed array | before M1 | 0.34 |
+
+- **A defect found on the way:** two declarations that spell the same index type apart, such as `byte unsigned` twice, gave associative arrays that could not be assigned to each other (#300). It is fixed.
+- **An error instead of "not supported":** `unique` and `unique_index` on structures or fixed arrays, without a `with` clause whose value can be compared. 7.12.1 needs the relational operators there.
+- **Still refused, with the position:** what "Not proposed now" lists, whole fixed arrays in a class property or behind a virtual interface (M5), and a result of structures anywhere but in an assignment.
+
 ## Questions for the maintainer
 
 1. **A `with` clause that writes.**
@@ -228,8 +251,6 @@ The matrix grows with each step, and each step is a commit that passes it.
 ## Not confirmed
 
 - The results on Linux, and with the sanitizers.
-- Section 5: it was not prototyped.
-- Which subroutines count as writing. The prototype copied for every call of a subroutine. The front end already summarises the effects of subroutines for other checks; whether that summary serves here was not tried.
 
 ## Approvals this proposal needs
 

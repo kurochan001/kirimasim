@@ -553,8 +553,8 @@ writable. Writing at the queue's current size still appends without an invalid-i
 warning. The [CLI regressions](../tests/cli/run_queue_write_warning_tests.py)
 check values, diagnostics and unchanged counters across bounds-check modes.
 
-[Locator methods](spec/VALUE_SEMANTICS.md#79-runtime-array-methods-approved-2026-10-25) run on supported fixed arrays, dynamic arrays and queues. Supported element types include class handles in queues and unpacked structures for the operations listed in the specification.
-Queue slice writes, locator methods on associative arrays, runtime queries on types with inner variable-sized dimensions and some element types, including fixed unpacked arrays, remain outside this subset.
+[Locator methods](spec/VALUE_SEMANTICS.md#79-runtime-array-methods-approved-2026-10-25) run on supported fixed arrays, dynamic arrays and queues. They also run on associative arrays, in the order of their keys. Supported element types include class handles in queues and unpacked structures for the operations listed in the specification.
+Queue slice writes, runtime queries on types with inner variable-sized dimensions and some element types, including fixed unpacked arrays, remain outside this subset.
 Pinned slang rejects a named dynamic foreach
 dimension after an omitted dimension, and loop variables remain read-only. [Wildcard called-function bodies](notes/wildcard-function-dependencies.md) are excluded from implicit sensitivity and may read the supported containers internally. [Typed whole-value observers](notes/implicit-container-execution.md) now connect
 eligible static integral containers to comb/latch, leading `always @*` and direct
@@ -573,8 +573,10 @@ records 584 executions, 12 retained frontend rejections and twelve compiled faul
 ### Runtime array methods
 
 Fixed arrays, dynamic arrays and queues support `sum`, `product`, `and`, `or`,
-`xor`, `reverse`, `sort`, `rsort`, `min` and `max` through one typed lowering
-path. Integral reductions retain width/signedness from the element or `with`
+`xor`, `reverse`, `sort`, `rsort`, `min`, `max`, the locators and `map` through
+one typed lowering path. Associative arrays support the same methods except the
+ordering ones. `item.index` gives the index of the element in every `with`
+clause (7.12.4). Integral reductions retain width/signedness from the element or `with`
 expression; nonempty folds start at the first value, preserving singleton Z.
 Empty product returns one, empty and all ones, and the other empty reductions
 zero, under the approved project contract. Runtime call expressions follow
@@ -591,8 +593,21 @@ Min/max return an independent unbounded queue: empty for empty input, exactly
 one original element otherwise. They snapshot the receiver before evaluating
 keys, including effectful keys, exactly once each. Declared traversal order
 and the first tied/unknown candidate are retained. Named/nested `with` and
-nested dynamic-container elements with scalar keys are tested. Fixed aggregate,
-class and event elements and unsupported source representations remain work.
+nested dynamic-container elements with scalar keys are tested.
+
+`map` gives an array with the range, size or keys of its source (7.12.5), which
+can be used wherever an array of its type can. Elements that are unpacked
+structures, from a locator, `min`, `max`, `unique` or `map`, are taken by an
+assignment only. These forms are still refused:
+
+- a fixed array that is a class property or is behind a virtual interface, as a whole;
+- `index` with a dimension other than 1, and `index` or an `_index` form for an associative array with structure keys;
+- the locators that give rows of a two-dimensional array;
+- `sort` and `rsort` on a queue or dynamic array of structures;
+- array methods in constraints and in sampled values of assertions.
+
+The [matrix of 165 cases](../tools/gen_array_map_index_matrix.py) covers the kinds
+of arrays, key and element types, places, uses of the result and clauses that write.
 The [270 original cases and four direct unit tests](notes/runtime-array-methods.md)
 cover contexts, wide values, real/string/NaN keys, references and key effects.
 The approved [reduction/ordering](notes/array-methods-proposal.md) and

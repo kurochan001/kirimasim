@@ -1456,7 +1456,9 @@ The default is `typ`. See the [CLI specification](spec/CLI.md) and
 ## Runtime array methods
 
 Fixed arrays, dynamic arrays and queues share `sum`, `product`, `and`, `or`,
-`xor`, `sort`, `rsort`, `reverse`, `min` and `max`:
+`xor`, `sort`, `rsort`, `reverse`, `min`, `max`, the locators (`find` and the
+others) and `map`. Associative arrays have all of these but the ordering
+methods. `item.index` is the index, or the key, of the element:
 
 ```systemverilog
 module top;
@@ -1469,6 +1471,8 @@ module top;
     $display("chosen %0d %0d", smallest.size(), smallest[0]);
     a.sort();
     $display("sorted %0d %0d %0d %0d", a[0], a[1], a[2], a[3]);
+    a = a.map with (item * 10 + item.index);
+    $display("mapped %0d %0d %0d %0d", a[0], a[1], a[2], a[3]);
   end
 endmodule
 ```
@@ -1477,6 +1481,7 @@ endmodule
 sum 20
 chosen 1 8
 sorted 3 3 6 8
+mapped 30 31 62 83
 ```
 
 Min/max return source elements, not keys, and return just one on ties.

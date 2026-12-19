@@ -617,15 +617,18 @@ they are not interchangeable casts or host-library calls.
 | String | `len`, `getc`, `putc`, `toupper`, `tolower`, `compare`, `icompare`, `substr`, `atoi`, `atohex`, `atooct`, `atobin`, `atoreal`, `itoa`, `hextoa`, `octtoa`, `bintoa`, `realtoa`; character indexing |
 | Enum | `first`, `last`, `num`, `name`, `next`, `prev` |
 | Dynamic array / queue | The construction, sizing and mutation subset described above |
-| Supported fixed array / dynamic array / queue | `sum`, `product`, `and`, `or`, `xor`, `reverse`, `shuffle`, `sort`, `rsort`, `min`, `max`, with supported `with` expressions |
-| Supported fixed array / dynamic array / queue | `find`, `find_index`, `find_first`, `find_first_index`, `find_last`, `find_last_index`, `unique`, `unique_index` |
+| Supported fixed array / dynamic array / queue / associative array | `sum`, `product`, `and`, `or`, `xor`, `min`, `max`, `map`, with supported `with` expressions |
+| Supported fixed array / dynamic array / queue / associative array | `find`, `find_index`, `find_first`, `find_first_index`, `find_last`, `find_last_index`, `unique`, `unique_index` |
+| Supported fixed array / dynamic array / queue | `reverse`, `shuffle`, `sort`, `rsort` |
+| The iterator of a `with` clause | `index`, the index of the element: the declared index, the position, or the key (7.12.4) |
 | Supported associative array | `num`, `size`, `exists`, `delete`, `first`, `last`, `next`, `prev` |
 | Named event | `.triggered`, the documented trigger/wait forms and `wait_order`. An event variable holds a reference to an event or `null`: assignment, `==`, `!=`, conditions, arguments and returned values use the reference |
 
 Ordering is stable for supported keys and does not accept every effectful or
 unverified-pure key function. Min/max return a separate queue with at most one
-original element. An empty receiver gives an empty result. The [locator methods](spec/VALUE_SEMANTICS.md#79-runtime-array-methods-approved-2026-10-25)
-do not accept associative arrays. `shuffle` draws from the random number
+original element. An empty receiver gives an empty result. The [array methods](spec/VALUE_SEMANTICS.md#79-runtime-array-methods-approved-2026-10-25)
+visit an associative array in the order of its keys, and a method that returns a value uses the
+array as it was when the call started. `shuffle` draws from the random number
 generator of the calling process, like `$urandom`.
 
 ## Waveform reference

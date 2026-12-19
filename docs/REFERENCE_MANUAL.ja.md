@@ -552,14 +552,16 @@ seek可能なファイルでは書き込んだデータに位置を合わせま�
 | 文字列 | `len`、`getc`、`putc`、`toupper`、`tolower`、`compare`、`icompare`、`substr`、`atoi`、`atohex`、`atooct`、`atobin`、`atoreal`、`itoa`、`hextoa`、`octtoa`、`bintoa`、`realtoa`、文字の添字 |
 | enum | `first`、`last`、`num`、`name`、`next`、`prev` |
 | 動的配列・キュー | 前述の生成・サイズ取得・変更の部分集合 |
-| 対応する固定配列・動的配列・キュー | `sum`、`product`、`and`、`or`、`xor`、`reverse`、`shuffle`、`sort`、`rsort`、`min`、`max`と、対応する`with`式 |
-| 対応する固定配列・動的配列・キュー | `find`、`find_index`、`find_first`、`find_first_index`、`find_last`、`find_last_index`、`unique`、`unique_index` |
+| 対応する固定配列・動的配列・キュー・連想配列 | `sum`、`product`、`and`、`or`、`xor`、`min`、`max`、`map`と、対応する`with`式 |
+| 対応する固定配列・動的配列・キュー・連想配列 | `find`、`find_index`、`find_first`、`find_first_index`、`find_last`、`find_last_index`、`unique`、`unique_index` |
+| 対応する固定配列・動的配列・キュー | `reverse`、`shuffle`、`sort`、`rsort` |
+| `with`句のイテレーター | `index`。要素のインデックス。宣言どおりのインデックス、位置、またはキー（7.12.4） |
 | 対応する連想配列 | `num`、`size`、`exists`、`delete`、`first`、`last`、`next`、`prev` |
 | 名前付きイベント | `.triggered`、記載したtrigger・waitの形、`wait_order`。イベント変数は、イベントへの参照か`null`を持つ。代入、`==`、`!=`、条件、引数、戻り値はその参照を使う |
 
 対応するキーの整列は安定ですが、副作用を持つキーや、純粋性を確認できない関数を
 すべて受理するものではありません。min/maxは元の要素を最大1個含む独立したキューを返し、
-入力が空なら結果も空です。[検索メソッド](spec/VALUE_SEMANTICS.ja.md#79-実行時の配列メソッド2026-10-25承認)は連想配列には使えません。`shuffle` は、`$urandom` と同じく、呼び出したプロセスの乱数生成器を使います。
+入力が空なら結果も空です。[配列メソッド](spec/VALUE_SEMANTICS.ja.md#79-実行時の配列メソッド2026-10-25承認)は連想配列をキーの順にたどります。値を返すメソッドは、呼び出しが始まった時点の配列を使います。`shuffle` は、`$urandom` と同じく、呼び出したプロセスの乱数生成器を使います。
 
 ## 波形のリファレンス
 

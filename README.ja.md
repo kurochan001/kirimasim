@@ -115,7 +115,7 @@ kirimasim 単体を使う場合は、このリポジトリの[ビルド手順](#
 | P14 | 回路図、トレース、VS Code での統合デバッグ表示：SIR から作り、elkjs で配置し、VS Code の拡張機能で描く回路図。ドライバとロード、ファンインとファンアウトのコーン。波形や一時停止した実行の値を回路図とソースに注釈する。エディタ、回路図、Surfer の間の WCP によるクロスプロービング | 提案、未承認（[計画](docs/notes/p14-integrated-debug-plan.ja.md)）。測定付きのプロトタイプ M0 は main 以外のものを必要としない。順序の位置は保守者が決める |
 | P15 | イベント処理を減らした同期 RTL の実行：クロック付きメンバーを含む広い融合領域とメンバーをまたぐ NBA の区間、領域外のものが途中で動くことも観測することもないところでのクロック端ごとに 1 回のカーネルの入口、小さな生成本体、活動範囲のまとめての評価。どれも結果は参照アルゴリズムと等しく、イベント経路を戻り先とする。Ibex で Verilator との差を詰めることを目指す | [M0 の測定結果](docs/notes/p15-m0-measurements.ja.md)を公開済み。[M1 と M2](docs/notes/p15-fewer-events-plan.ja.md#implementation) は進行中です。循環する処理の中でも、生成できるものは C++、残りは VM で実行します。外部からの介入がないと確認できたクロック付きのコピーと後続の組合せコピー列を、1 回の生成コード呼び出しで実行できます。 M3 では条件を満たす分岐のない 2 値の処理に整数の一時変数を使います。ほかのシミュレータの公開文書から取り入れる [5 つの高速化の試作](docs/notes/p15-fewer-events-plan.ja.md#speed-trials)を 2026-12-19 に承認しました。まだ始めていません。 |
 | P16 | 複数クロックのアサーションと言語の残り：どのクロッキングイベントでも動く並行プロパティと標本履歴（`$past` のゲート式を含む）、手続きの中のアサーション、`expect` と推論されるクロッキングの関数、どのスコープでも使える `let`、値として使うイベントと `wait_order`、チェッカー、複数クロックのシーケンスとプロパティとグローバルクロッキング、非同期の打ち切りと再帰プロパティ、残りの `randsequence` の形と `shuffle` | 2026-12-14 に承認、進行中（[計画](docs/notes/p16-assertions-language-plan.ja.md)、`84430350` での[調査](docs/notes/p16-survey.ja.md)）。kirimasim-tests の[未対応を減らす](docs/notes/unsupported-reduction-plan.ja.md)ため、[M2](docs/notes/p16-m2-proposal.ja.md) と [M7](docs/notes/p16-m7-proposal.ja.md) を先に実装した。M1 は P12 の M4・M5 の後。カーネル側のマイルストーンは P15 と交代で進める |
-| P17 | 配列・構造体の全体と、配列のメソッド：`map`、どの `with` 句でも使える `item.index`、連想配列の検索メソッド、アンパック配列の連結、代入先としての代入パターン、アンパック構造体と動的配列のビットストリームキャスト、配列の全体の比較 | 2026-12-19 に承認、未着手（[計画](docs/notes/unsupported-reduction-plan.ja.md)）。P16 の M2・M7 の後、P16 の残りの前に進める。kirimasim-tests の 1,083 本が、最初にこれらの形で止まる |
+| P17 | 配列・構造体の全体と、配列のメソッド：`map`、どの `with` 句でも使える `item.index`、連想配列の検索メソッド、アンパック配列の連結、代入先としての代入パターン、アンパック構造体と動的配列のビットストリームキャスト、配列の全体の比較 | 2026-12-19 に承認（[計画](docs/notes/unsupported-reduction-plan.ja.md)）。配列のメソッドの M1 は完了（[結果](docs/notes/p17-m1-proposal.ja.md#結果2026-12-20)）、M2〜M5 は未着手。P16 の M2・M7 の後、P16 の残りの前に進める。kirimasim-tests の 1,083 本が、最初にこれらの形で止まる |
 
 仮想インターフェースの対応範囲は [SIR_SPEC](docs/spec/SIR_SPEC.ja.md) に記載しています。
 P5 が後回しにした形は、[P5 の終了記録](docs/notes/p5-exit.ja.md#後回しにしたもの)にあります。
@@ -193,7 +193,7 @@ slang が構文を受理するだけでは、実行への対応に数えませ�
 | --- | --- | --- |
 | フロントエンドと RTL の値 | 固定した slang（[台帳](docs/notes/slang-patches.ja.md)）、[フロントエンドの上限](docs/notes/elaboration-limits-execution.ja.md)・[互換モード](docs/notes/compatibility-execution.ja.md)、module・階層・package・generate、整数・real・string、固定配列・構造体 | 未対応の変換形、ユーザー定義ネット型など、[P1 対応表](docs/P1_SUPPORT.ja.md)の境界 |
 | スケジューリングとプロセス | 全時刻スロット領域、対応範囲内の手続き・automatic 捕捉・信号／式イベント・NBA/event-NBA・program・名前付き fork の disable | 残る [managed event](docs/GLOSSARY.ja.md#managed-event)／制御の形、object 依存の監視、より広い clocking |
-| 動的コンテナ | 共有 heap、型付き SIR/VM、回収、動的配列・queue、対応済みの実行時配列メソッド、整数・文字列・クラスハンドル・[構造体をキーとする連想配列](docs/spec/SIR_SPEC.ja.md#p2-の構造体をキーとする連想配列)、[実引数だけに反応するワイルドカード関数呼出し](docs/notes/wildcard-function-dependencies.ja.md)、[静的な整数コンテナの暗黙監視](docs/notes/implicit-container-execution.ja.md) | キューのスライスへの代入、`shuffle`、[コンテナ対応表](docs/P1_SUPPORT.ja.md#動的コンテナの共通基盤)にある感度・要素型・格納の制限 |
+| 動的コンテナ | 共有 heap、型付き SIR/VM、回収、動的配列・queue、対応済みの実行時配列メソッド、整数・文字列・クラスハンドル・[構造体をキーとする連想配列](docs/spec/SIR_SPEC.ja.md#p2-の構造体をキーとする連想配列)、[実引数だけに反応するワイルドカード関数呼出し](docs/notes/wildcard-function-dependencies.ja.md)、[静的な整数コンテナの暗黙監視](docs/notes/implicit-container-execution.ja.md) | キューのスライスへの代入、[コンテナ対応表](docs/P1_SUPPORT.ja.md#動的コンテナの共通基盤)にある感度・要素型・格納の制限 |
 | class | 構築、型付き field、継承、直接／virtual call、待機する task、cast、[明示クロック本体の object 操作](docs/notes/class-clocked-execution.ja.md)、[comb/latch のclass操作](docs/notes/class-implicit-execution.ja.md)、プロパティの選択部分へのブロッキング代入、特殊化ごとの static プロパティ、単一の event フィールド、対応する関数の `ref` 引数 | プロパティへの NBA、event 配列、オブジェクトに依存する静的な監視などの[class の境界](docs/P1_SUPPORT.ja.md#クラスのstaticプロパティと残るオブジェクトの境界) |
 | ポートと force/release | 固定配列・対応する静的部分 input/output/inout、実効 net kind、方向付き整数変換、登録 net の force/release | より広い部分接続・保持したポート identity、変換と force の組合せ、未対応の代入先 |
 | net・gate・UDP・switch | 強度の解決、広幅UDP、対応する静的端子での6種の有向MOS・6種の受動switch | より広いswitchとportの組み合わせ |
@@ -289,7 +289,7 @@ CTest・固定母集団・機能プローブは数える単位が異なるため
 <!-- counts:begin -->
 <!-- tools/readme_counts.py が docs/counts.json から書く。手で直さない。 -->
 
-記録した dev 全体は **24,313 件中 24,313 件成功**、スキップ 0 件、失敗 0 件です。内訳は単体 1,730、suite 21,951（生成器 428）、ツール 428、SIR 出力 31、Context 28、CLI・イベント回数 145 件です。P7 以降に行う人による照合 145 件のうち、完了は 0 件です（TEST_SUITE.md「人の抜き取り」）。
+記録した dev 全体は **24,497 件中 24,497 件成功**、スキップ 0 件、失敗 0 件です。内訳は単体 1,730、suite 22,133（生成器 430）、ツール 430、SIR 出力 31、Context 28、CLI・イベント回数 145 件です。P7 以降に行う人による照合 145 件のうち、完了は 0 件です（TEST_SUITE.md「人の抜き取り」）。
 <!-- counts:end -->
 
 上記の dev テスト件数は [2026-12-17 のローカル検証](docs/VALIDATION.ja.md#p7-checks)（`8ebbc67a0c9c`）の記録です。外部テストは別に集計しています。

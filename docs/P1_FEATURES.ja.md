@@ -1375,7 +1375,8 @@ endmodule
 ## 実行時の配列メソッド
 
 固定配列・動的配列・キューで`sum`・`product`・`and`・`or`・`xor`・`sort`・`rsort`・
-`reverse`・`min`・`max`を共通の処理で実行します。
+`reverse`・`min`・`max`・検索メソッド（`find`など）・`map`を共通の処理で実行します。
+連想配列では、整列以外を使えます。`item.index`は、要素のインデックスかキーです。
 
 ```systemverilog
 module top;
@@ -1388,6 +1389,8 @@ module top;
     $display("chosen %0d %0d", smallest.size(), smallest[0]);
     a.sort();
     $display("sorted %0d %0d %0d %0d", a[0], a[1], a[2], a[3]);
+    a = a.map with (item * 10 + item.index);
+    $display("mapped %0d %0d %0d %0d", a[0], a[1], a[2], a[3]);
   end
 endmodule
 ```
@@ -1396,6 +1399,7 @@ endmodule
 sum 20
 chosen 1 8
 sorted 3 3 6 8
+mapped 30 31 62 83
 ```
 
 min/maxはキーではなく元の要素を返し、同値でも1個です。キーに副作用があっても、
