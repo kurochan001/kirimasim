@@ -4067,6 +4067,49 @@ MUTANTS = [
     ('array slice: the way back in a wide type has one word', 'src/front/lower_struct.cpp',
      '    const bool back = elements < 0 && at.type.width > 64;',
      '    const bool back = elements < 0 && at.type.width > 999;'),
+    # Casts to bounded queues (tools/gen_bounded_cast_matrix.py).
+    ("bounded cast: a value keeps what lies beyond the bound", "src/front/lower_container.cpp",
+     "    if (!appliesBounds(e)) return elements;\n", "    if (e.type) return elements;\n"),
+    ("bounded cast: a pattern with a type has no bound", "src/front/lower_container.cpp",
+     "AssignmentPatternExpressionSyntax>().type == nullptr) {",
+     "AssignmentPatternExpressionSyntax>().type != e.syntax) {"),
+    ("bounded cast: a pattern without a type has the bound", "src/front/lower_container.cpp",
+     "AssignmentPatternExpressionSyntax>().type == nullptr) {",
+     "AssignmentPatternExpressionSyntax>().pattern == nullptr) {"),
+    ("bounded cast: only the outermost queue has a bound", "src/front/lower_container.cpp",
+     "    while (t->isUnpackedArray()) {\n        if (t->kind == ast::SymbolKind::QueueType && "
+     "t->as<ast::QueueType>().maxBound != 0)",
+     "    if (t->isUnpackedArray()) {\n        if (t->kind == ast::SymbolKind::QueueType && "
+     "t->as<ast::QueueType>().maxBound != 0)"),
+    ("bounded cast: an item is read without its nested bounds", "src/front/lower_elements.cpp",
+     " || appliesBounds(e) ||\n        !from", " ||\n        !from"),
+    ("bounded cast: queues of structures keep every element", "src/front/lower_array.cpp",
+     "    while (r->kind == ast::ExpressionKind::Conversion && !appliesBounds(*r) &&",
+     "    while (r->kind == ast::ExpressionKind::Conversion &&"),
+    ("bounded cast: a fixed array takes its elements from the operand",
+     "src/front/lower_struct.cpp",
+     "    while (r->kind == ast::ExpressionKind::Conversion && !appliesBounds(*r) &&",
+     "    while (r->kind == ast::ExpressionKind::Conversion &&"),
+    ("bounded cast: a fixed array takes the elements of the pattern",
+     "src/front/lower_struct.cpp", "        if (!isPattern(r) || appliesBounds(r)) return",
+     "        if (!isPattern(r)) return"),
+    ("bounded cast: an element of a fixed array keeps the operand", "src/front/lower_assign.cpp",
+     "    while (r->kind == ast::ExpressionKind::Conversion && !appliesBounds(*r) &&\n"
+     "           r->as<ast::ConversionExpression>().operand().type->getCanonicalType()",
+     "    while (r->kind == ast::ExpressionKind::Conversion &&\n"
+     "           r->as<ast::ConversionExpression>().operand().type->getCanonicalType()"),
+    ("bounded cast: a fixed array in a slot takes the pattern's elements",
+     "src/front/lower_assign.cpp", "    if (isPattern(*r) && !appliesBounds(*r)) {\n        // The",
+     "    if (isPattern(*r)) {\n        // The"),
+    ("bounded cast: the values of a fixed array come from the operand",
+     "src/front/lower_assign.cpp",
+     "    while (r->kind == ast::ExpressionKind::Conversion && !appliesBounds(*r) &&\n"
+     "           isAggregate(", "    while (r->kind == ast::ExpressionKind::Conversion &&\n"
+     "           isAggregate("),
+    ("bounded cast: the values of a fixed array come from the pattern",
+     "src/front/lower_assign.cpp",
+     "    if (isPattern(*r) && !appliesBounds(*r)) {\n        const", "    if (isPattern(*r)) {\n"
+     "        const"),
     # Equivalent index types (tools/gen_associative_key_type_matrix.py).
     ("front: associative arrays share a type only for one key type object",
      "src/front/lower_container.cpp",

@@ -1,0 +1,8 @@
+variable: '{'{n:1, s:"a"}, '{n:2, s:"b"}}
+queue: '{'{n:1, s:"a"}, '{n:2, s:"b"}}
+dynamic: '{'{n:1, s:"a"}, '{n:2, s:"b"}}
+fixed target: '{'{n:1, s:"a"}, '{n:2, s:"b"}}
+item: '{'{n:1, s:"a"}, '{n:2, s:"b"}, '{n:3, s:"c"}}
+concatenation: '{'{n:3, s:"c"}, '{n:1, s:"a"}}
+twice: '{'{n:1, s:"a"}, '{n:2, s:"b"}, '{n:1, s:"a"}, '{n:2, s:"b"}}
+source: '{'{n:1, s:"a"}, '{n:2, s:"b"}, '{n:3, s:"c"}}

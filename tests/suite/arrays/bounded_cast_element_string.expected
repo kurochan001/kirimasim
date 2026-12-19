@@ -1,0 +1,14 @@
+cast 0: '{}
+items 0: '{}
+cast 1: '{"a"}
+pattern 1: '{"a"}
+items 1: '{"a", "a"}
+cast 2: '{"a", "b"}
+pattern 2: '{"a", "b"}
+items 2: '{"a", "b", "a", "b"}
+cast 3: '{"a", "b"}
+pattern 3: '{"a", "b"}
+items 3: '{"a", "b", "a", "b"}
+cast 4: '{"a", "b"}
+pattern 4: '{"a", "b"}
+items 4: '{"a", "b", "a", "b"}

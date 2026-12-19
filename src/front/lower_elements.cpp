@@ -44,7 +44,7 @@ const ast::ConversionExpression* elementwise(const ast::Expression& e) {
     const auto& conversion = e.as<ast::ConversionExpression>();
     const auto& from = conversion.operand().type->getCanonicalType();
     const auto& to = e.type->getCanonicalType();
-    if (conversion.conversionKind == ast::ConversionKind::BitstreamCast ||
+    if (conversion.conversionKind == ast::ConversionKind::BitstreamCast || appliesBounds(e) ||
         !from.isUnpackedArray() || (isFixedArray(to) && !isFixedArray(from)) ||
         (to.kind == ast::SymbolKind::QueueType && to.as<ast::QueueType>().maxBound != 0))
         return nullptr;

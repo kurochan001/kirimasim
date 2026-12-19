@@ -41,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The locator methods (`find`, `find_first`, `unique` and the others) on a queue or dynamic array use the array as it was when the call started, also when the `with` clause changes it, as they do on fixed arrays and as `min` and `max` do ([#297](https://github.com/kurochan001/kirimasim/issues/297)).
 - An associative array can be assigned to another one, passed as an argument and returned when the two declarations write the same index type apart, such as `byte unsigned` twice, or `byte` and `bit signed [7:0]` (7.9.9). The run ended with an internal error ([#300](https://github.com/kurochan001/kirimasim/issues/300)).
 - A slice of a fixed-size array whose index has more than 64 bits, or 64 unsigned ones, selects nothing outside the array. Such an index wrapped around, so a read gave elements that the slice does not select, and a write changed them ([#303](https://github.com/kurochan001/kirimasim/issues/303)).
+- A cast to a bounded queue, and an assignment pattern with such a type, drops the elements beyond the bound wherever its value is used, also when the bounded queue is inside another array (6.24.1, 7.10.5). The elements were kept, and printing such a value with `%p` ended with an internal error ([#302](https://github.com/kurochan001/kirimasim/issues/302)).
 
 ## [0.7.0] - 2026-12-19
 

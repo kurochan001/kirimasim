@@ -1286,6 +1286,9 @@ set_tests_properties(tools/gen_array_slice_index_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_associative_key_type_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_associative_key_type_matrix.py --check)
 set_tests_properties(tools/gen_associative_key_type_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_bounded_cast_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_bounded_cast_matrix.py --check)
+set_tests_properties(tools/gen_bounded_cast_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_cast_property_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_cast_property_matrix.py --check)
 set_tests_properties(tools/gen_cast_property_matrix PROPERTIES LABELS Tools)

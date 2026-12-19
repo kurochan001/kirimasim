@@ -1,0 +1,10 @@
+cast blocking: '{'{1, 2, 3}, '{4, 5, 6, 7}}
+cast nonblocking: '{'{1, 2, 3}, '{4, 5, 6, 7}}
+cast delayed: '{'{1, 2, 3}, '{4, 5, 6, 7}}
+cast item: '{'{1, 2, 3}, '{4, 5, 6, 7}, '{9, 9, 9}}
+cast printed: '{'{1, 2, 3}, '{4, 5, 6, 7}}
+pattern blocking: '{'{1, 2, 3}, '{4, 5, 6, 7}}
+pattern nonblocking: '{'{1, 2, 3}, '{4, 5, 6, 7}}
+pattern delayed: '{'{1, 2, 3}, '{4, 5, 6, 7}}
+pattern item: '{'{1, 2, 3}, '{4, 5, 6, 7}, '{9, 9, 9}}
+pattern printed: '{'{1, 2, 3}, '{4, 5, 6, 7}}

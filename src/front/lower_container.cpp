@@ -15,6 +15,7 @@
 #include "slang/ast/expressions/MiscExpressions.h"
 #include "slang/ast/expressions/OperatorExpressions.h"
 #include "slang/ast/expressions/SelectExpressions.h"
+#include "slang/syntax/AllSyntax.h"
 
 namespace kirimasim::front {
 namespace {
@@ -33,6 +34,25 @@ const ast::Expression* methodReceiver(const ast::Expression* e) {
 bool isDynamicContainer(const ast::Type& type) {
     const auto kind = type.getCanonicalType().kind;
     return kind == ast::SymbolKind::DynamicArrayType || kind == ast::SymbolKind::QueueType;
+}
+
+bool appliesBounds(const ast::Expression& e) {
+    if (e.kind == ast::ExpressionKind::Conversion) {
+        if (e.as<ast::ConversionExpression>().conversionKind != ast::ConversionKind::Explicit)
+            return false;
+    } else if (!isPattern(e) || e.syntax == nullptr ||
+               e.syntax->kind != slang::syntax::SyntaxKind::AssignmentPatternExpression ||
+               e.syntax->as<slang::syntax::AssignmentPatternExpressionSyntax>().type == nullptr) {
+        return false;
+    }
+    // The members of a structure are declared alike in both types (6.22.2).
+    const ast::Type* t = &e.type->getCanonicalType();
+    while (t->isUnpackedArray()) {
+        if (t->kind == ast::SymbolKind::QueueType && t->as<ast::QueueType>().maxBound != 0)
+            return true;
+        t = &t->getArrayElementType()->getCanonicalType();
+    }
+    return false;
 }
 
 Type Lowerer::associativeType(const ast::Type& type, slang::SourceLocation sl) {
@@ -589,6 +609,14 @@ Val Lowerer::lowerContainerConditional(const ast::ConditionalExpression& express
 }
 
 Val Lowerer::lowerContainerValue(const ast::Expression& e) {
+    Val elements = containerElements(e);
+    if (!appliesBounds(e)) return elements;
+    const auto sl = e.sourceRange.start();
+    return coerce(elements, typeOf(*e.type, sl), sl);
+}
+
+// The elements of such a value, all of them.
+Val Lowerer::containerElements(const ast::Expression& e) {
     const auto sl = e.sourceRange.start();
     const auto type = unboundedContainerType(typeOf(*e.type, sl), sl);
     const auto element = design_.types[type.detail.index()].value;

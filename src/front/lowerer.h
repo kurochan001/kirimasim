@@ -120,6 +120,13 @@ bool inSlot(const ast::Symbol& s);
 /// A variable, or a formal argument of a subroutine (also a variable).
 bool isVariable(const ast::Symbol& s);
 bool isDynamicContainer(const ast::Type& type);
+/// Whether e gives the value that a variable of its type would hold, and the
+/// bound of a queue in that type can drop elements (7.10.5): a cast (6.24.1)
+/// or an assignment pattern with a type (10.9). Every walk through the
+/// conversions around an array stops here. The bound of an implicit
+/// conversion is applied by the variable assigned to, which a ref formal
+/// may know better (VALUE_SEMANTICS.md 7.4).
+bool appliesBounds(const ast::Expression& e);
 bool expressionHasSideEffects(const ast::Expression& expression,
                               SubroutineEffects* effects = nullptr);
 /// The elements of an assignment pattern of any of its three forms, in
@@ -454,6 +461,7 @@ public:
     sir::Type unboundedContainerType(sir::Type, slang::SourceLocation);
     Val snapshotValue(const Val& value, slang::SourceLocation sl);
     Val lowerContainerValue(const ast::Expression& e);
+    Val containerElements(const ast::Expression& e);
     Val lowerQueueSlice(const ast::Expression&, slang::SourceLocation);
     Val lowerContainerConditional(const ast::ConditionalExpression&, slang::SourceLocation);
     Val definitelyEqualValues(const Val&, const Val&, slang::SourceLocation,

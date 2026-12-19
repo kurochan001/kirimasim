@@ -1,0 +1,54 @@
+cast module: '{'{1, 2}, '{4, 5}}
+cast property[0]: '{1, 2}
+cast static property[0]: '{1, 2}
+cast property[1]: '{4, 5}
+cast static property[1]: '{4, 5}
+pattern module: '{'{7, 8}, '{1, 2}}
+pattern property[0]: '{7, 8}
+pattern static property[0]: '{7, 8}
+pattern property[1]: '{1, 2}
+pattern static property[1]: '{1, 2}
+element module: '{'{7, 8}, '{7, 8, 9}}
+element property[0]: '{7, 8}
+element static property[0]: '{7, 8}
+element property[1]: '{7, 8, 9}
+element static property[1]: '{7, 8, 9}
+rows_cast module: '{'{'{1, 2}, '{4, 5}}, '{'{1, 2, 3}, '{4, 5, 6}}}
+rows_cast property[0][0]: '{1, 2}
+rows_cast static property[0][0]: '{1, 2}
+rows_cast property[0][1]: '{4, 5}
+rows_cast static property[0][1]: '{4, 5}
+rows_cast property[1][0]: '{1, 2, 3}
+rows_cast static property[1][0]: '{1, 2, 3}
+rows_cast property[1][1]: '{4, 5, 6}
+rows_cast static property[1][1]: '{4, 5, 6}
+rows_pattern module: '{'{'{7, 8}, '{7, 8}}, '{'{1, 2, 3}, '{4, 5, 6}}}
+rows_pattern property[0][0]: '{7, 8}
+rows_pattern static property[0][0]: '{7, 8}
+rows_pattern property[0][1]: '{7, 8}
+rows_pattern static property[0][1]: '{7, 8}
+rows_pattern property[1][0]: '{1, 2, 3}
+rows_pattern static property[1][0]: '{1, 2, 3}
+rows_pattern property[1][1]: '{4, 5, 6}
+rows_pattern static property[1][1]: '{4, 5, 6}
+unbounded module: '{'{1, 2, 3}, '{4, 5, 6}}
+unbounded property[0]: '{1, 2, 3}
+unbounded static property[0]: '{1, 2, 3}
+unbounded property[1]: '{4, 5, 6}
+unbounded static property[1]: '{4, 5, 6}
+cast static: '{'{1, 2}, '{4, 5}}
+cast automatic: '{'{1, 2}, '{4, 5}}
+pattern static: '{'{7, 8}, '{1, 2}}
+pattern automatic: '{'{7, 8}, '{1, 2}}
+element static: '{'{7, 8}, '{7, 8, 9}}
+element automatic: '{'{7, 8}, '{7, 8, 9}}
+rows_cast static: '{'{'{1, 2}, '{4, 5}}, '{'{1, 2, 3}, '{4, 5, 6}}}
+rows_cast automatic: '{'{'{1, 2}, '{4, 5}}, '{'{1, 2, 3}, '{4, 5, 6}}}
+rows_pattern static: '{'{'{7, 8}, '{7, 8}}, '{'{1, 2, 3}, '{4, 5, 6}}}
+rows_pattern automatic: '{'{'{7, 8}, '{7, 8}}, '{'{1, 2, 3}, '{4, 5, 6}}}
+unbounded static: '{'{1, 2, 3}, '{4, 5, 6}}
+unbounded automatic: '{'{1, 2, 3}, '{4, 5, 6}}
+argument cast: 4
+argument pattern: 4
+argument element: 5
+fork: '{'{1, 2}, '{4, 5}}

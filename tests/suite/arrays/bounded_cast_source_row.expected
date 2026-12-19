@@ -1,0 +1,10 @@
+one_t queue: '{5, 6}
+one_t dynamic: '{5, 6}
+one_t item: '{0, 5, 6, 9}
+two_t queue: '{5, 6, 7}
+two_t dynamic: '{5, 6, 7}
+two_t item: '{0, 5, 6, 7, 9}
+wide_t queue: '{5, 6, 7, 8}
+wide_t dynamic: '{5, 6, 7, 8}
+wide_t item: '{0, 5, 6, 7, 8, 9}
+fixed: '{5, 6}

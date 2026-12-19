@@ -35,7 +35,7 @@ namespace {
 /// The expression without the conversions slang puts around an aggregate.
 const ast::Expression& unwrapAggregate(const ast::Expression& e) {
     const ast::Expression* r = &e;
-    while (r->kind == ast::ExpressionKind::Conversion &&
+    while (r->kind == ast::ExpressionKind::Conversion && !appliesBounds(*r) &&
            Lowerer::isAggregate(*r->as<ast::ConversionExpression>().operand().type))
         r = &r->as<ast::ConversionExpression>().operand();
     return *r;
@@ -217,6 +217,23 @@ std::optional<Lowerer::Storage> Lowerer::storageAt(const ast::Expression& e,
         return callAggregate(c);
     }
     if (e.kind == ast::ExpressionKind::Call) return arrayMethodStorage(e, sl);
+    if (isAggregate(*e.type) && appliesBounds(e)) {
+        // A fixed-size array of bounded queues, held in variables of its type.
+        const auto& type = e.type->getCanonicalType();
+        Storage held = tempStorage(type, sl);
+        Stores stores;
+        if (isPattern(e)) {
+            const auto elements = patternElements(e);
+            if (static_cast<std::int64_t>(elements.size()) != lengthAt(held))
+                unsupported(sl, "assignment pattern of this size");
+            for (std::size_t k = 0; k < elements.size(); ++k)
+                assignAggregate(nthAt(held, static_cast<std::int64_t>(k), sl),
+                                *type.getArrayElementType(), *elements[k], stores, sl);
+        } else
+            assignAggregate(held, type, e.as<ast::ConversionExpression>().operand(), stores, sl);
+        flushStores(stores, false, sl);
+        return held;
+    }
     if (isUnpackedMember(e)) {
         // A member: the structure's leaves, from the member's first one.
         const auto& m = e.as<ast::MemberAccessExpression>();
@@ -639,7 +656,7 @@ void Lowerer::assignAggregate(Storage dst, const ast::Type& t, const ast::Expres
         // (10.9.1), or those of another source (7.6, 10.10).
         const auto& at = ct.as<ast::FixedSizeUnpackedArrayType>();
         const ast::Expression& r = unwrapAggregate(rhs);
-        if (!isPattern(r)) return assignElements(dst, ct, r, out, sl);
+        if (!isPattern(r) || appliesBounds(r)) return assignElements(dst, ct, r, out, sl);
         const std::vector<const ast::Expression*> elems = patternElements(r);
         if (static_cast<std::int64_t>(elems.size()) != lengthAt(dst))
             unsupported(sl, "assignment pattern of this size");

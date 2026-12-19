@@ -46,12 +46,12 @@ void Lowerer::aggregateValues(const ast::Expression& e, const ast::Type& t, std:
     // array elements from the left bound, structure members in declaration
     // order, nested ones in turn (VALUE_SEMANTICS.md 3.14).
     const ast::Expression* r = &e;
-    while (r->kind == ast::ExpressionKind::Conversion &&
+    while (r->kind == ast::ExpressionKind::Conversion && !appliesBounds(*r) &&
            isAggregate(*r->as<ast::ConversionExpression>().operand().type))
         r = &r->as<ast::ConversionExpression>().operand();
     const ast::Type& ct = t.getCanonicalType();
     const ast::UnpackedStructType* st = unpackedStruct(ct);
-    if (isPattern(*r)) {
+    if (isPattern(*r) && !appliesBounds(*r)) {
         const std::vector<const ast::Expression*> elems = patternElements(*r);
         if (st != nullptr) {
             if (elems.size() != st->fields.size()) unsupported(sl, "pattern of this size");
@@ -469,7 +469,7 @@ Lowerer::Place Lowerer::elementPlace(ArrayBase s, const std::vector<std::int64_t
 void Lowerer::assignArray(ArrayBase s, std::vector<std::int64_t> indices,
                           const ast::Expression& rhs, Stores& out, slang::SourceLocation sl) {
     const ast::Expression* r = &rhs;
-    while (r->kind == ast::ExpressionKind::Conversion &&
+    while (r->kind == ast::ExpressionKind::Conversion && !appliesBounds(*r) &&
            r->as<ast::ConversionExpression>().operand().type->getCanonicalType().isUnpackedArray())
         r = &r->as<ast::ConversionExpression>().operand();
     const std::vector<sir::ArrayDim> dims = dimsOf(s);
@@ -485,9 +485,7 @@ void Lowerer::assignArray(ArrayBase s, std::vector<std::int64_t> indices,
     const std::int64_t step = d.left <= d.right ? 1 : -1;
     const auto count =
         static_cast<std::size_t>((d.left <= d.right ? d.right - d.left : d.left - d.right) + 1);
-    if (r->kind == ast::ExpressionKind::SimpleAssignmentPattern ||
-        r->kind == ast::ExpressionKind::StructuredAssignmentPattern ||
-        r->kind == ast::ExpressionKind::ReplicatedAssignmentPattern) {
+    if (isPattern(*r) && !appliesBounds(*r)) {
         // The elements of the pattern, from the left bound (10.9.1).
         const std::vector<const ast::Expression*> elems = patternElements(*r);
         if (elems.size() != count) unsupported(sl, "an assignment pattern of this size");

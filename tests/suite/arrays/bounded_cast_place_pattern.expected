@@ -1,0 +1,10 @@
+declaration: '{1, 2}
+always_comb: '{1, 2}
+always: '{1, 2}
+generate: '{1, 2}
+interface: '{1, 2}
+property: '{1, 2}
+static property: '{1, 2}
+method: 2
+package: 2
+fork: '{1, 2}

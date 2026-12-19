@@ -799,7 +799,7 @@ std::vector<Val> Lowerer::memberContainers(const ast::Expression& e,
                                            const std::vector<Type>& rows,
                                            slang::SourceLocation sl) {
     const ast::Expression* r = &e;
-    while (r->kind == ast::ExpressionKind::Conversion &&
+    while (r->kind == ast::ExpressionKind::Conversion && !appliesBounds(*r) &&
            r->as<ast::ConversionExpression>().conversionKind !=
                ast::ConversionKind::BitstreamCast &&
            r->as<ast::ConversionExpression>().operand().type->getCanonicalType().isUnpackedArray())
@@ -811,7 +811,14 @@ std::vector<Val> Lowerer::memberContainers(const ast::Expression& e,
         return *from;
     };
     std::vector<Val> values;
-    if (const auto method = methodCall(*r); method && structContainer(*r->type) == &record) {
+    if (r->kind == ast::ExpressionKind::Conversion && appliesBounds(*r) &&
+        structContainer(*r->type) == &record) {
+        const auto bounded = containerRows(*r->type, sl);
+        values =
+            memberContainers(r->as<ast::ConversionExpression>().operand(), record, bounded, sl);
+        for (std::size_t k = 0; k < rows.size(); ++k)
+            values[k] = coerce(coerce(values[k], bounded[k], sl), rows[k], sl);
+    } else if (const auto method = methodCall(*r); method && structContainer(*r->type) == &record) {
         // The elements that an array method gives (VALUE_SEMANTICS.md 7.9).
         values = ArrayMethod(*this, *method, r->sourceRange.start()).containers();
         for (std::size_t k = 0; k < rows.size(); ++k)

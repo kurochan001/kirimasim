@@ -1,0 +1,22 @@
+blocking: '{1, 2}
+nonblocking: '{1, 2}
+delayed: '{1, 2}
+property: '{1, 2}
+constructor: '{1, 2}
+task: '{1, 2}
+new: '{1, 2}
+returned: '{1, 2}
+fixed target: '{1, 2}
+fixed item: '{1, 2, 9}
+pattern element: '{'{1, 2}, '{1, 2, 3}}
+row item: '{'{1, 2}, '{1, 2, 3}}
+method argument: '{'{1, 2}}
+fixed element: '{'{1, 2}, '{1, 2, 3}}
+argument: 2
+printed: '{1, 2}
+size: 2
+inside: 0
+equal: 1
+method size: 2
+method sum: 3
+method find: '{2}

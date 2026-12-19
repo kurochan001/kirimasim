@@ -1,0 +1,14 @@
+cast 0: '{}
+items 0: '{}
+cast 1: '{1}
+pattern 1: '{1}
+items 1: '{1, 1}
+cast 2: '{1, -2}
+pattern 2: '{1, -2}
+items 2: '{1, -2, 1, -2}
+cast 3: '{1, -2}
+pattern 3: '{1, -2}
+items 3: '{1, -2, 1, -2}
+cast 4: '{1, -2}
+pattern 4: '{1, -2}
+items 4: '{1, -2, 1, -2}
