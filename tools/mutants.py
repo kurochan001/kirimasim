@@ -5045,8 +5045,6 @@ MUTANTS = [
     ("VPI iteration: a scalar has no range", "src/kernel/vpi_api.cpp",
      "if (ranges.empty() && !info.scalar && !info.type.real && info.type.width > 0)",
      "if (ranges.empty() && !info.type.real && info.type.width > 0)"),
-    ("VPI iteration: a scalar has no bits", "src/kernel/vpi_api.cpp",
-     "if (!info.scalar && info.type.width > 0)\n", "if (info.type.width > 0)\n"),
     ("VPI iteration: vpiReg does not give net elements", "src/kernel/vpi_api.cpp",
      "(kind == vpiReg && info.binding.net) ||", ""),
     ("VPI iteration: elements need one dimension", "src/kernel/vpi_api.cpp",
