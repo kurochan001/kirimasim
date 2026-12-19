@@ -732,6 +732,42 @@ endmodule
 The third assignment reports `the source array has not as many elements as its
 fixed-size target`.
 
+## Assignment patterns as targets
+
+An assignment pattern on the left side gives each element of an array or
+structure to the variable at its position. All values are read before the first
+variable is written, so a pattern can exchange variables.
+
+```systemverilog
+module top;
+  typedef int t_t[3];
+  typedef struct { int n; string s; } r_t;
+  int a, b, c;
+  t_t arr = '{1, 2, 3};
+  string t;
+  r_t r = '{7, "seven"};
+  initial begin
+    '{a, b, c} = arr;
+    $display("%0d %0d %0d", a, b, c);
+    t_t'{a, b, c} = '{c, a, b};
+    $display("%0d %0d %0d", a, b, c);
+    r_t'{a, t} = r;
+    $display("%0d %s", a, t);
+  end
+endmodule
+```
+
+```text
+1 2 3
+3 1 2
+7 seven
+```
+
+The pattern can be nested, have a type in front, and stand in blocking,
+nonblocking, delayed and continuous assignments, as an output or inout argument
+and on an output port. Its elements need bit-stream types: a `real`, an event or a
+chandle there is an error.
+
 ## Fixed array members in automatic structures
 
 Automatic unpacked structures now support fixed leaf-array members, including

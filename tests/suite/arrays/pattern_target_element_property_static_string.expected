@@ -1,0 +1,5 @@
+first: <pq> <r> <xyz>
+middle: <r> <xyz> <pq>
+last: <xyz> <pq> <r>
+output: <r> <xyz> <pq>
+inout: <pq> <r> <xyz>

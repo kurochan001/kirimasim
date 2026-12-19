@@ -1156,10 +1156,8 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
                 local.frame = true;
                 local.var = fv;
                 if (prm.dir == sir::Direction::Inout) {
-                    const std::optional<Storage> src = storageOf(actual, sl, true);
-                    if (!src) unsupported(sl, "an output or inout array argument of this actual");
                     Stores stores;
-                    copyArrayStorage(local, *src, stores, sl);
+                    assignAggregate(local, *actual.type, actual, stores, sl);
                     flushStores(stores, false, sl);
                 }
                 ops.push_back(Operand::frame(fv));
@@ -1257,21 +1255,13 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
     for (const StructOut& o : structOuts) {
         // Like a blocking assignment on return, the target's indices found
         // now (SIR_SPEC.md 8; 4.9.7).
-        const std::optional<Storage> dst = storageOf(*o.place, sl, true);
-        if (!dst) unsupported(sl, "this output or inout structure argument");
-        Stores stores;
-        copyAggregate(*dst, o.from, *o.type, stores, sl);
-        flushStores(stores, false, sl);
+        storeTarget(*o.place, o.from, *o.type, sl);
     }
     for (const auto& [place, fv] : arrayOuts) {
-        const std::optional<Storage> dst = storageOf(*place, sl, true);
-        if (!dst) unsupported(sl, "an output or inout array argument of this actual");
         Storage from;
         from.frame = true;
         from.var = fv;
-        Stores stores;
-        copyArrayStorage(*dst, from, stores, sl);
-        flushStores(stores, false, sl);
+        storeTarget(*place, from, *place->type, sl);
     }
     return result;
 }

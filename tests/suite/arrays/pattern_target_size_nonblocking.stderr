@@ -1,0 +1,5 @@
+pattern_target_size_nonblocking.sv:25: error: the source array has not as many elements as its fixed-size target [top @ 0ns]
+pattern_target_size_nonblocking.sv:30: error: the source array has not as many elements as its fixed-size target [top @ 1ns]
+pattern_target_size_nonblocking.sv:40: error: the source array has not as many elements as its fixed-size target [top @ 3ns]
+pattern_target_size_nonblocking.sv:45: error: the source array has not as many elements as its fixed-size target [top @ 4ns]
+pattern_target_size_nonblocking.sv:55: error: the source array has not as many elements as its fixed-size target [top @ 6ns]

@@ -694,6 +694,40 @@ endmodule
 
 3 番目の代入は `the source array has not as many elements as its fixed-size target` と報告します。
 
+## 代入先としての代入パターン
+
+左辺に代入パターンを書くと、配列や構造体の各要素が、同じ位置の変数に入ります。
+最初の変数に書き込む前にすべての値を読むので、変数の入れ替えもできます。
+
+```systemverilog
+module top;
+  typedef int t_t[3];
+  typedef struct { int n; string s; } r_t;
+  int a, b, c;
+  t_t arr = '{1, 2, 3};
+  string t;
+  r_t r = '{7, "seven"};
+  initial begin
+    '{a, b, c} = arr;
+    $display("%0d %0d %0d", a, b, c);
+    t_t'{a, b, c} = '{c, a, b};
+    $display("%0d %0d %0d", a, b, c);
+    r_t'{a, t} = r;
+    $display("%0d %s", a, t);
+  end
+endmodule
+```
+
+```text
+1 2 3
+3 1 2
+7 seven
+```
+
+パターンは入れ子にでき、前に型を付けられます。ブロッキング代入、ノンブロッキング代入、
+遅延付きの代入、継続的代入、outputとinoutの引数、出力ポートで使えます。要素は
+ビットストリーム型でなければなりません。`real`、event、chandleを書くとエラーです。
+
 ## automatic構造体の固定配列メンバー
 
 automaticなunpacked構造体で、固定leaf配列メンバーに対応しました。入れ子の構造体の

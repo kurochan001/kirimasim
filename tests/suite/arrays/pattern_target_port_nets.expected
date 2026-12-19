@@ -1,0 +1,8 @@
+start nets: 000000x1 00000010
+start elements: 1 2
+start slice: xx 01 02 xx
+start parts: 0201
+later nets: 00000011 00000100
+later elements: 3 4
+later slice: xx 03 04 xx
+later parts: 0403

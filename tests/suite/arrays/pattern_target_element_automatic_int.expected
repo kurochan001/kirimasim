@@ -1,0 +1,5 @@
+first: 7 -8 9
+middle: -8 9 7
+last: 9 7 -8
+output: -8 9 7
+inout: 7 -8 9

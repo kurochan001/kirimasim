@@ -477,6 +477,10 @@ arrays for a fixed-size array, a dynamic array or a queue. A queue or dynamic
 array can also be assigned to a fixed-size array. If the number of elements
 differs at run time, kirimasim reports an error, leaves the target as it was and
 goes on; `--fail-on-error` counts the error.
+An assignment pattern can also be the target of an assignment, an output or inout
+argument, or the connection of an output port: `'{a, b, c} = arr` gives each
+element of `arr` to the variable at its position. Every element needs a bit-stream
+type with as many bits as the value it takes.
 [Implicit observation](notes/implicit-container-execution.md) covers eligible whole static integral containers.
 Queue slice writes and some element and sensitivity forms remain unsupported.
 

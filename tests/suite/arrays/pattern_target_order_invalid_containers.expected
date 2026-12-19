@@ -1,0 +1,5 @@
+queue far: '{3, 9}
+and the next: 2
+queue unknown: '{3, 9}
+and the next: 2
+associative: 1 3 2

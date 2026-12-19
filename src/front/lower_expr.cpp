@@ -314,8 +314,11 @@ std::vector<const ast::Expression*> netLvalueParts(const ast::Expression& e) {
 std::vector<const ast::Expression*> patternElements(const ast::Expression& e) {
     switch (e.kind) {
         case ast::ExpressionKind::SimpleAssignmentPattern: {
-            const auto el = e.as<ast::SimpleAssignmentPatternExpression>().elements();
-            return {el.begin(), el.end()};
+            // slang wraps each element of a pattern that is a target.
+            std::vector<const ast::Expression*> out;
+            for (const auto* el : e.as<ast::SimpleAssignmentPatternExpression>().elements())
+                out.push_back(outputPlace(el));
+            return out;
         }
         case ast::ExpressionKind::StructuredAssignmentPattern: {
             const auto el = e.as<ast::StructuredAssignmentPatternExpression>().elements();

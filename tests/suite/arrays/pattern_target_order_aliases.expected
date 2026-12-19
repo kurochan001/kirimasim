@@ -1,0 +1,15 @@
+reversed from v: 4 3 2 1
+reversed from same(): 4 3 2 1
+reversed from no or same() : v: 4 3 2 1
+rotated from v: 4 1 2 3
+rotated from same(): 4 1 2 3
+rotated from no or same() : v: 4 1 2 3
+crossed from v: 3 4 1 2
+crossed from same(): 3 4 1 2
+crossed from no or same() : v: 3 4 1 2
+permuted =: 2 3 4 1
+permuted <=: 2 3 4 1
+permuted = #1: 2 3 4 1
+sums =: 3 5 7 5
+sums <=: 3 5 7 5
+sums = #1: 3 5 7 5

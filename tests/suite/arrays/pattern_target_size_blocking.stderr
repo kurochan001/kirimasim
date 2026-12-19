@@ -1,0 +1,5 @@
+pattern_target_size_blocking.sv:25: error: the source array has not as many elements as its fixed-size target [top @ 0ns]
+pattern_target_size_blocking.sv:29: error: the source array has not as many elements as its fixed-size target [top @ 0ns]
+pattern_target_size_blocking.sv:37: error: the source array has not as many elements as its fixed-size target [top @ 0ns]
+pattern_target_size_blocking.sv:41: error: the source array has not as many elements as its fixed-size target [top @ 0ns]
+pattern_target_size_blocking.sv:49: error: the source array has not as many elements as its fixed-size target [top @ 0ns]

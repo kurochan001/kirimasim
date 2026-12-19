@@ -205,6 +205,86 @@ Val Lowerer::lowerStreamAssignment(const ast::AssignmentExpression& a,
     return Val{Operand::temp(sir::TempId{0}), sir::voidType()};
 }
 
+void Lowerer::checkNonblockingTargets(const ast::Expression& target) {
+    // slang checks every target but the elements of a pattern.
+    for (const ast::Expression* part : netLvalueParts(target)) {
+        checkNonblockingTargets(*part);
+        const ast::Expression* root = part;
+        for (;;) {
+            if (const auto* element = root->as_if<ast::ElementSelectExpression>())
+                root = &element->value();
+            else if (const auto* range = root->as_if<ast::RangeSelectExpression>())
+                root = &range->value();
+            else if (const auto* member = root->as_if<ast::MemberAccessExpression>();
+                     member != nullptr && member->member.kind == ast::SymbolKind::Field)
+                root = &member->value();
+            else
+                break;
+        }
+        if (root->kind != ast::ExpressionKind::NamedValue) continue;
+        const ast::ValueSymbol& symbol = root->as<ast::NamedValueExpression>().symbol;
+        const auto* variable = symbol.as_if<ast::VariableSymbol>();
+        if (variable != nullptr && variable->kind != ast::SymbolKind::ClassProperty &&
+            variable->lifetime == ast::VariableLifetime::Automatic &&
+            !variable->flags.has(ast::VariableFlags::RefStatic))
+            error(part->sourceRange.start(), "nonblocking assignment to automatic variable '" +
+                                                 std::string(variable->name) + "' is not allowed");
+    }
+}
+
+std::vector<const ast::Expression*> Lowerer::patternTargets(const ast::Expression& pattern) {
+    std::vector<const ast::Expression*> elements = patternElements(pattern);
+    for (const ast::Expression* element : elements) {
+        // The elements of a nested pattern are checked when it is taken apart.
+        if (!isPattern(*element) && !element->type->isBitstreamType())
+            error(element->sourceRange.start(),
+                  "an element of an assignment pattern that is assigned to must have a "
+                  "bit-stream type");
+    }
+    return elements;
+}
+
+void Lowerer::targetPlaces(const ast::Expression& e, std::vector<Place>& out,
+                           slang::SourceLocation sl) {
+    checkStack(e.sourceRange.start());
+    if (!isAggregate(*e.type)) {
+        out.push_back(placeOf(e, sl));
+        return;
+    }
+    if (isPattern(e)) {
+        for (const ast::Expression* element : patternTargets(e))
+            targetPlaces(*element, out, sl);
+        return;
+    }
+    const auto storage = storageOf(e, sl, true);
+    if (!storage) unsupported(sl, "aggregate assignment target");
+    storagePlaces(*storage, *e.type, out, sl);
+}
+
+void Lowerer::targetStores(const ast::Expression& target, const Storage& from, const ast::Type& t,
+                           Stores& out, slang::SourceLocation sl) {
+    if (!isPattern(target)) {
+        const auto to = storageOf(target, sl, true);
+        if (!to) unsupported(sl, "aggregate assignment target");
+        copyAggregate(*to, from, t, out, sl);
+        return;
+    }
+    std::vector<Place> places;
+    targetPlaces(target, places, sl);
+    std::vector<Val> values;
+    storageValues(from, t, values, sl);
+    if (places.size() != values.size()) throw std::logic_error("pattern target shapes differ");
+    for (std::size_t i = 0; i < places.size(); ++i)
+        out.emplace_back(std::move(places[i]), values[i]);
+}
+
+void Lowerer::storeTarget(const ast::Expression& target, const Storage& from, const ast::Type& t,
+                          slang::SourceLocation sl) {
+    Stores stores;
+    targetStores(target, from, t, stores, sl);
+    flushStores(stores, false, sl);
+}
+
 Val Lowerer::lowerAggregateAssignment(const ast::AssignmentExpression& a,
                                       const ast::Expression* delay,
                                       const ast::TimingControl* event) {
@@ -244,10 +324,8 @@ Val Lowerer::lowerAggregateAssignment(const ast::AssignmentExpression& a,
         });
         return Val{Operand::temp(sir::TempId{0}), sir::voidType()};
     }
-    dst = storageOf(a.left(), sl, true);
-    if (!dst) unsupported(sl, "aggregate assignment target");
     std::vector<Place> targets;
-    storagePlaces(*dst, *a.left().type, targets, sl);
+    targetPlaces(a.left(), targets, sl);
     if (targets.size() != values.size())
         throw std::logic_error("aggregate capture and target shapes differ");
     sizes.whenFits(sl, [&] {
@@ -286,10 +364,8 @@ Val Lowerer::lowerDelayedAssignment(const ast::AssignmentExpression& a) {
         assignAggregate(saved, *a.left().type, a.right(), captured, sl);
         flushStores(captured, false, sl);
         lowerTiming(t);
-        const std::optional<Storage> dst = storageOf(a.left(), sl, true);
-        if (!dst) unsupported(sl, "aggregate assignment target");
         Stores resumed;
-        copyAggregate(*dst, saved, *a.left().type, resumed, sl);
+        targetStores(a.left(), saved, *a.left().type, resumed, sl);
         sizes.whenFits(sl, [&] { flushStores(resumed, false, sl); });
         return Val{Operand::temp(sir::TempId{0}), sir::voidType()};
     }
@@ -321,6 +397,7 @@ Val Lowerer::lowerDelayedAssignment(const ast::AssignmentExpression& a) {
 
 Val Lowerer::lowerAssignment(const ast::AssignmentExpression& a) {
     const slang::SourceLocation sl = a.sourceRange.start();
+    if (a.isNonBlocking()) checkNonblockingTargets(a.left());
     if (a.left().type->isAssociativeArray() && isPattern(a.right()))
         unsupported(sl, "associative array assignment pattern or user-defined default");
     if (const auto option = coverageOptionAccess(a.left()))

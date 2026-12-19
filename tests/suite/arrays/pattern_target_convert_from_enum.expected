@@ -1,0 +1,10 @@
+blocking: 01 10
+typed: 10 01
+structure: 01 10
+nonblocking: 10 01
+delayed: 01 10
+output: 10 01
+inout: 01 10
+task: 10 01
+continuous: 01 10
+port: 01 10

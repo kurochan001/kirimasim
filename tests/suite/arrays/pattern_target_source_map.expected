@@ -1,0 +1,5 @@
+typed: 10 20 30
+untyped: 10 20 30
+nonblocking: 10 20 30
+delayed: 10 20 30
+elements: 10 20 30

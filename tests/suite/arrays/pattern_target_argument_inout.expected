@@ -1,0 +1,13 @@
+function: 11 22 33
+typed: 11 22 33
+static function: 11 22 33
+result: 11 22 33
+task: 11 22 33
+by name: 11 22 33
+constructor: 11 22 33
+method: 11 22 33
+static method: 11 22 33
+mixed: 11 22 33
+slice: 11 0 22 33 0
+two arguments: 8 9 7
+selects: 5 6 7 16 37 4

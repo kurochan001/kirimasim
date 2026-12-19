@@ -2843,13 +2843,10 @@ void Lowerer::lowerPorts(const ast::InstanceSymbol& child) {
             case ast::ArgumentDirection::Out:
                 lowerCont(name, sl, child, [&] {
                     if (!design_.slot(s).dims.empty()) {
-                        const auto dst = storageOf(*outputPlace(ext), sl);
-                        if (!dst) unsupported(sl, "this unpacked array output connection");
                         Storage src;
                         src.slot = s;
-                        Stores stores;
-                        copyArrayStorage(*dst, src, stores, sl);
-                        flushStores(stores, false, sl);
+                        const ast::Expression& place = *outputPlace(ext);
+                        storeTarget(place, src, *place.type, sl);
                         return;
                     }
                     const ast::Expression& place = *outputPlace(ext);
@@ -2975,13 +2972,9 @@ void Lowerer::lowerStructPort(const ast::InstanceSymbol& child, const ast::PortS
             break;
         case ast::ArgumentDirection::Out:
             lowerCont(name, sl, child, [&] {
-                const auto dst = storageOf(*outputPlace(&ext), sl);
-                if (!dst) unsupported(sl, "this unpacked structure output connection");
                 Storage src;
                 src.slot = structSlots(inner, sl);
-                Stores stores;
-                copyAggregate(*dst, src, inner.getType(), stores, sl);
-                flushStores(stores, false, sl);
+                storeTarget(*outputPlace(&ext), src, inner.getType(), sl);
             });
             break;
         case ast::ArgumentDirection::InOut: report(ps.location, "inout port"); break;

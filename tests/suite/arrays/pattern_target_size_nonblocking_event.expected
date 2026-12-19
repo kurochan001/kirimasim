@@ -1,0 +1,7 @@
+d empty: 71 73 74 72
+d short: 71 73 74 72
+d right: 1 73 2 3
+d long: 71 73 74 72
+{q, 9} short: 71 73 74 72
+{q, 9} right: 1 73 2 9
+{q, 9} long: 71 73 74 72

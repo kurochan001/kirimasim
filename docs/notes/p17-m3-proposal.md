@@ -2,7 +2,7 @@
 
 [日本語](p17-m3-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-20. Base `4e519aa0d`. Status: **approved on 2026-12-20**, with the recommended answer to each question. It covers milestone M3 of P17 in the [plan to reduce the Unsupported results](unsupported-reduction-plan.md). This note changes nothing in `docs/spec/`, the code or the tests. Clauses are those of IEEE 1800-2023, in our own words.
+Date: 2026-12-20. Base `4e519aa0d`. Status: **approved on 2026-12-20**, with the recommended answer to each question. It covers milestone M3 of P17 in the [plan to reduce the Unsupported results](unsupported-reduction-plan.md). M3 is done; see "Result". Clauses are those of IEEE 1800-2023, in our own words.
 
 **What ran.**
 
@@ -139,6 +139,16 @@ The prototype breaks no existing expectation. Of kirimasim's own 24,739 tests, o
 5. The counts of kirimasim-tests before and after, the reference manual and P1_SUPPORT.
 
 Each step is a commit that passes the matrix as far as it has grown.
+
+## Result (2026-12-20)
+
+- kirimasim-tests on macOS: 20,711 tests pass where 20,559 did, and 1,420 stay Unsupported where 1,572 did. No other test changes.
+- The [matrix](../../tools/gen_pattern_target_matrix.py) has 183 tests, 37 of them illegal neighbours. The others pass on the VM, in native execution and from saved SIR.
+- **The SIR of existing designs does not change.** It was compared for every test of kirimasim's own suite that gave SIR before.
+- **Steps 2 to 4 are one commit.** Assignments, arguments and ports share the functions of section 4.
+- **More than the prototype did:** an error names the innermost element that is wrong, and a nonblocking assignment to an automatic variable inside a pattern is the same error as outside one. slang checks every other target, but not the elements of a pattern.
+- The times of section 6 also hold for the final code: the SIR of those ten programs is the same.
+- **Still refused, with the position:** what "Not proposed now" lists, and `output` and `inout` arguments that are fixed-size arrays of queues or dynamic arrays (M5).
 
 ## Questions for the maintainer
 

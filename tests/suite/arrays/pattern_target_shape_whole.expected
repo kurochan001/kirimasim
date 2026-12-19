@@ -1,0 +1,7 @@
+members: 1 2 3 4 5
+rows: 6 7 8 9
+slices: 8 9 0 6 7
+slice and pattern: 8 9 6 7 6
+rows of an array: 6 7 0 8 9
+chosen at run time: 1 2 3 4 5 0
+parts: 1 2 3 4 5

@@ -1,0 +1,13 @@
+structure: -2 3
+array: 4 -5
+unknown bits: 00000000 zzzz0111
+nested: 1 2 3
+across words: 100000001 0fffffffe 123456789
+in a concatenation: 10 11 12
+nonblocking: 5 6
+delayed: 7 8
+compound: 9 7
+increment: 9 8
+as an expression: 2 3 77
+output: 00010000 0010zzzz
+inout: 2 1

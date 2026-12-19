@@ -1461,6 +1461,24 @@ public:
     /// src they take, a stream inside it reordering its own share.
     void unpackParts(const ast::StreamingConcatenationExpression& s, const Val& src,
                      std::vector<Place>& places, std::vector<Val>& parts, slang::SourceLocation sl);
+    /// The single places of a target, in the order of storagePlaces: of an
+    /// assignment pattern those of its elements, by position (10.9), and of
+    /// any other target its own. Indices are evaluated now, from the left.
+    void targetPlaces(const ast::Expression& target, std::vector<Place>& out,
+                      slang::SourceLocation sl);
+    /// The elements of an assignment pattern that is a target. Each has a
+    /// bit-stream type (10.9).
+    std::vector<const ast::Expression*> patternTargets(const ast::Expression& pattern);
+    /// The writes that give the target the values of type t at from: the
+    /// target's indices and the values are read now.
+    void targetStores(const ast::Expression& target, const Storage& from, const ast::Type& t,
+                      Stores& out, slang::SourceLocation sl);
+    /// Stores the values of type t at from in the target, now.
+    void storeTarget(const ast::Expression& target, const Storage& from, const ast::Type& t,
+                     slang::SourceLocation sl);
+    /// Reports an automatic variable in a pattern that is the target of a
+    /// nonblocking assignment (10.4.2).
+    void checkNonblockingTargets(const ast::Expression& target);
     /// The single places of a target in the order of bitstreamOf.
     void bitstreamPlaces(const ast::Expression& e, std::vector<Place>& out,
                          slang::SourceLocation sl);

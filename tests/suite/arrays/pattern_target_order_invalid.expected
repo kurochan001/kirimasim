@@ -1,0 +1,22 @@
+below: 1 3 71 72 73
+below nonblocking: 1 3 71 72 73
+below delayed: 1 3 71 72 73
+below output: 1 3 71 72 73
+above: 1 3 71 72 73
+above nonblocking: 1 3 71 72 73
+above delayed: 1 3 71 72 73
+above output: 1 3 71 72 73
+far: 1 3 71 72 73
+far nonblocking: 1 3 71 72 73
+far delayed: 1 3 71 72 73
+far output: 1 3 71 72 73
+unknown: 1 3 71 72 73
+unknown nonblocking: 1 3 71 72 73
+unknown delayed: 1 3 71 72 73
+unknown output: 1 3 71 72 73
+inside: 1 3 71 2 73
+inside nonblocking: 1 3 71 2 73
+inside delayed: 1 3 71 2 73
+inside output: 1 3 71 2 73
+part select: 03 2
+part outside: 43 2

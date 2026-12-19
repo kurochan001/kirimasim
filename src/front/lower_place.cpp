@@ -287,6 +287,19 @@ Lowerer::Place Lowerer::placeOf(const ast::Expression& lhs, slang::SourceLocatio
             p.type = typeOf(*lhs.type, sl);
             return p;
         }
+        case ast::ExpressionKind::SimpleAssignmentPattern: {
+            // Of a packed type: its elements, like a concatenation (10.9).
+            p.kind = Place::Kind::Concat;
+            for (const ast::Expression* element : patternTargets(lhs)) {
+                p.base.push_back(placeOf(*element, sl));
+                p.virtualMember |= p.base.back().virtualMember;
+                if (!sir::isIntegral(p.base.back().type))
+                    unsupported(sl, "a pattern target of this type");
+                p.width += p.base.back().type.width;
+            }
+            p.type = typeOf(*lhs.type, sl);
+            return p;
+        }
         default: unsupported(sl, "assignment to this kind of target");
     }
 }

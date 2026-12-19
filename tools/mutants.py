@@ -1189,13 +1189,18 @@ MUTANTS = [
     ('blocking aggregate timing: target captured before the control',
      'src/front/lower_assign.cpp',
      '        lowerTiming(t);\n'
-     '        const std::optional<Storage> dst = storageOf(a.left(), sl, true);',
-     '        const std::optional<Storage> dst = storageOf(a.left(), sl, true);\n'
+     '        Stores resumed;\n'
+     '        targetStores(a.left(), saved, *a.left().type, resumed, sl);',
+     '        Stores resumed;\n'
+     '        targetStores(a.left(), saved, *a.left().type, resumed, sl);\n'
      '        lowerTiming(t);'),
     ('blocking aggregate timing: rereads RHS on resume',
      'src/front/lower_assign.cpp',
-     '        copyAggregate(*dst, saved, *a.left().type, resumed, sl);',
-     '        assignAggregate(*dst, *a.left().type, a.right(), resumed, sl);'),
+     '        targetStores(a.left(), saved, *a.left().type, resumed, sl);',
+     '        assignAggregate(saved, *a.left().type, a.right(), resumed, sl);\n'
+     '        flushStores(resumed, false, sl);\n'
+     '        resumed.clear();\n'
+     '        targetStores(a.left(), saved, *a.left().type, resumed, sl);'),
     ('blocking aggregate timing: first resumed leaf is lost',
      'src/front/lower_assign.cpp',
      '        sizes.whenFits(sl, [&] { flushStores(resumed, false, sl); });',
@@ -1228,7 +1233,15 @@ MUTANTS = [
      'src/front/lower_assign.cpp',
      'snapshotValue(coerce(lowerExpr(*r), type, sl), sl)',
      'coerce(lowerExpr(*r), type, sl)'),
-    ('aggregate NBA capture: each leaf evaluates the delay again', 'src/front/lower_assign.cpp', '        for (std::size_t i = 0; i < targets.size(); ++i)\n            storePlace(targets[i], values[i].second, a.isNonBlocking(), sl, ticks,\n                       event ? &capture : nullptr);', '        for (std::size_t i = 0; i < targets.size(); ++i) {\n            if (delay != nullptr) (void)delayValue(*delay, sl);\n            storePlace(targets[i], values[i].second, a.isNonBlocking(), sl, ticks,\n                       event ? &capture : nullptr);\n        }'),
+    ('aggregate NBA capture: each leaf evaluates the delay again', 'src/front/lower_assign.cpp',
+     '        for (std::size_t i = 0; i < targets.size(); ++i)\n'
+     '            storePlace(targets[i], values[i].second, a.isNonBlocking(), sl, ticks,\n'
+     '                       event ? &capture : nullptr);',
+     '        for (std::size_t i = 0; i < targets.size(); ++i) {\n'
+     '            if (delay != nullptr) (void)delayValue(*delay, sl);\n'
+     '            storePlace(targets[i], values[i].second, a.isNonBlocking(), sl, ticks,\n'
+     '                       event ? &capture : nullptr);\n'
+     '        }'),
     ('repeated event: count truncates to a signed low word',
      'src/front/lower_stmt.cpp', 'const Val count = lowerExpr(repeated.expr);',
      'const Val count = coerce(lowerExpr(repeated.expr), sir::s2(32), sl);'),
@@ -2330,7 +2343,7 @@ MUTANTS = [
      "(s->asSymbol().isType() && s->asSymbol().kind != ast::SymbolKind::ClassType) ||",
      "s->asSymbol().isType() ||"),
     ("front: an output structure is not copied back", "src/front/lower_sub.cpp",
-     "        copyAggregate(*dst, o.from, *o.type, stores, sl);",
+     "        storeTarget(*o.place, o.from, *o.type, sl);",
      "        static_cast<void>(o);"),
     ("front: a static function's $return slots are left as they are", "src/front/lower_sub.cpp",
      "        if (b_.retSlots) {", "        if (false) {"),
@@ -2404,9 +2417,11 @@ MUTANTS = [
      "        const Val sum = emit(Op::Add, pt, {parent.op, parent.op}, sl);"),
     ("front array slice: an inout is not read at the call", "src/front/lower_sub.cpp",
      "                if (prm.dir == sir::Direction::Inout) {\n"
-     "                    const std::optional<Storage> src = storageOf(actual, sl, true);",
+     "                    Stores stores;\n"
+     "                    assignAggregate(local, *actual.type, actual, stores, sl);",
      "                if (false) {\n"
-     "                    const std::optional<Storage> src = storageOf(actual, sl, true);"),
+     "                    Stores stores;\n"
+     "                    assignAggregate(local, *actual.type, actual, stores, sl);"),
     ("kernel: a bit without its 1 side keeps its strength",
      "src/kernel/include/kirimasim/kernel/strength.h",
      "((drivers[d].one >> bit) & 1U) != 0 ? drivers[d].s1 : 0;",
@@ -4067,6 +4082,46 @@ MUTANTS = [
     ('array slice: the way back in a wide type has one word', 'src/front/lower_struct.cpp',
      '    const bool back = elements < 0 && at.type.width > 64;',
      '    const bool back = elements < 0 && at.type.width > 999;'),
+    # Assignment patterns as targets (tools/gen_pattern_target_matrix.py).
+    ('pattern target: an element of any type is taken', 'src/front/lower_assign.cpp',
+     'if (!isPattern(*element) && !element->type->isBitstreamType())', 'if (false)'),
+    ('pattern target: the error stands at the nested pattern', 'src/front/lower_assign.cpp',
+     'if (!isPattern(*element) && !element->type->isBitstreamType())',
+     'if (!element->type->isBitstreamType())'),
+    ('pattern target: an automatic variable is found too late', 'src/front/lower_assign.cpp',
+     '    if (a.isNonBlocking()) checkNonblockingTargets(a.left());\n', ''),
+    ('pattern target: only the outer pattern is looked at for automatic variables', 'src/front/lower_assign.cpp',
+     '        checkNonblockingTargets(*part);\n', ''),
+    ('pattern target: a ref static argument counts as automatic', 'src/front/lower_assign.cpp',
+     '            !variable->flags.has(ast::VariableFlags::RefStatic))', '            true)'),
+    ('pattern target: an element of an automatic variable is not looked for', 'src/front/lower_assign.cpp',
+     '            if (const auto* element = root->as_if<ast::ElementSelectExpression>())',
+     '            if (const auto* element = root->as_if<ast::ElementSelectExpression>();\n'
+     '                element != nullptr && false)'),
+    ('pattern target: the selects are evaluated before the values', 'src/front/lower_assign.cpp',
+     '    Stores values;\n    SizeCheck sizes(*this, a.right(), sl);\n',
+     '    Stores values;\n    std::vector<Place> early;\n'
+     '    if (isPattern(a.left())) targetPlaces(a.left(), early, sl);\n'
+     '    SizeCheck sizes(*this, a.right(), sl);\n'),
+    ('pattern target: the last element is written first', 'src/front/lower_assign.cpp',
+     'storePlace(targets[i], values[i].second, a.isNonBlocking(), sl, ticks,',
+     'storePlace(targets[targets.size() - 1 - i], values[values.size() - 1 - i].second,\n'
+     '                       a.isNonBlocking(), sl, ticks,'),
+    ('pattern target: a value keeps the type of its source', 'src/front/lower_place.cpp',
+     '            const Val sv = coerce(v, p.type, sl);',
+     '            const Val sv = v;'),
+    ('pattern target: a packed pattern begins at its right end', 'src/front/lower_place.cpp',
+     '            for (const ast::Expression* element : patternTargets(lhs)) {',
+     '            auto elements = patternTargets(lhs);\n'
+     '            std::reverse(elements.begin(), elements.end());\n'
+     '            for (const ast::Expression* element : elements) {'),
+    ('pattern target: an output array is not copied back', 'src/front/lower_sub.cpp',
+     '        storeTarget(*place, from, *place->type, sl);', '        static_cast<void>(place);'),
+    ('pattern target: an array port is not connected', 'src/front/lower.cpp',
+     '                        storeTarget(place, src, *place.type, sl);',
+     '                        static_cast<void>(place);'),
+    ('pattern target: a structure port is not connected', 'src/front/lower.cpp',
+     '                storeTarget(*outputPlace(&ext), src, inner.getType(), sl);', ''),
     # Casts to bounded queues (tools/gen_bounded_cast_matrix.py).
     ("bounded cast: a value keeps what lies beyond the bound", "src/front/lower_container.cpp",
      "    if (!appliesBounds(e)) return elements;\n", "    if (e.type) return elements;\n"),

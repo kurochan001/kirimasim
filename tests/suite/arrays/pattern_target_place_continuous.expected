@@ -1,0 +1,7 @@
+variables: 1 7 2
+nets: 1 2
+concatenation: 3 4 5
+delay: 1 2
+strength: 0000xxx1 00000010
+after 1: 6 8 6 8 1 2
+after 3: 6 8

@@ -521,6 +521,15 @@ errors. Existing source bodies and expectations are unchanged.
   the number of elements differs at run time, kirimasim reports an error and
   assigns nothing, and the run goes on
   ([rule](spec/SCHEDULER_SPEC.md#162-kirimasims-rules)).
+- An assignment pattern can be a target (10.9, A.8.5), with or without a type in
+  front: `'{a, b, c} = arr`, `s_t'{a, '{x, y}} = s`. Its elements are variables,
+  nets in a continuous assignment or port connection, selects, members,
+  concatenations, whole arrays and structures, and nested patterns. It works in
+  blocking, nonblocking, delayed and continuous assignments, as an output or
+  inout argument and on an output port. Every value is read before any element is
+  written ([rule](spec/VALUE_SEMANTICS.md#313-aggregate-assignment-unpacked-arrays-and-structures)). The
+  [matrix of 183 cases](../tools/gen_pattern_target_matrix.py) covers the kinds of
+  elements, types, sources, forms, places and orders.
 - Still refused: such an array that is a class property or is behind a virtual
   interface; arguments and initial values that are containers of structures;
   nonblocking assignments to these; and items that are associative arrays of

@@ -1280,6 +1280,9 @@ set_tests_properties(tools/gen_array_map_index_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_array_concat_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_array_concat_matrix.py --check)
 set_tests_properties(tools/gen_array_concat_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_pattern_target_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_pattern_target_matrix.py --check)
+set_tests_properties(tools/gen_pattern_target_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_array_slice_index_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_array_slice_index_matrix.py --check)
 set_tests_properties(tools/gen_array_slice_index_matrix PROPERTIES LABELS Tools)

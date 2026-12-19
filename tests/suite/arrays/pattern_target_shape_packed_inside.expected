@@ -1,0 +1,6 @@
+untyped: 1 2 3
+typed: 1 2 3
+literal: 1 2 3
+nonblocking: 1 2 3
+delayed: 1 2 3
+output: 1 2 3
