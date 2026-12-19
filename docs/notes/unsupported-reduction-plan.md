@@ -24,27 +24,27 @@ Each test is counted once, under the first form that kirimasim reports as unsupp
 - **A test can stop again at a later form.** The numbers below are the tests that a step lets go on, not a promise that they pass.
 - **Generated matrices weigh much.** One missing mechanism can stop a hundred tests that differ only in width or container. The number of tests says how much the count falls, not how often designs use the form.
 
-| Group | Tests | Clauses |
-| --- | ---: | --- |
-| Forms of [P16](p16-assertions-language-plan.md) | 522 | 7.12.2, 9.4.2, 11.12, 14, 15.5, 16, 17, 18.17 |
-| Whole unpacked arrays and structures: as a value, as a target, compared | 632 | 6.24.3, 7.6, 10.9, 10.10, 11.2.2 |
-| Array methods: `map`, `item.index`, locators of associative arrays | 379 | 7.12.1, 7.12.4, 7.12.5 |
-| Other values and keys of containers | 182 | 7.5 to 7.10 |
-| Unions, tagged unions and patterns | 113 | 7.3, 12.6 |
-| Ports: concatenations, `ref`, methods of a modport | 86 | 23.2.2, 25.7 |
-| Streaming with a `with` clause and other streams | 77 | 11.4.14 |
-| Constraints and randomization | 70 | 18 |
-| Functional coverage | 70 | 19 |
-| System tasks, with `$dumpports` at 24 | 52 | 20, 21 |
-| Nets: `interconnect`, user-defined nettypes | 46 | 6.6.7, 6.6.8 |
-| Processes, mailboxes, events and timing controls | 40 | 9, 15 |
-| Classes and weak references | 40 | 8 |
-| Types as values, `$bits` | 39 | 6.23, 20.6 |
-| DPI-C | 38 | 35 |
-| Timing checks, specify and SDF | 17 | 30 to 32 |
-| Not grouped | 5 | — |
-| Setup that the runner does not give, with ordered library maps at 16 | 23 | — |
-| **Total** | **2,431** | |
+| Group | Before P16 M2 and M7 | After P17 M1 | Clauses |
+| --- | ---: | ---: | --- |
+| Forms of [P16](p16-assertions-language-plan.md) | 522 | 335 | 7.12.2, 9.4.2, 11.12, 14, 15.5, 16, 17, 18.17 |
+| Whole unpacked arrays and structures: as a value, as a target, compared | 632 | 531 | 6.24.3, 7.6, 10.9, 10.10, 11.2.2 |
+| Array methods: `map`, `item.index`, locators of associative arrays | 379 | 2 | 7.12.1, 7.12.4, 7.12.5 |
+| Other values and keys of containers | 182 | 179 | 7.5 to 7.10 |
+| Unions, tagged unions and patterns | 113 | 113 | 7.3, 12.6 |
+| Ports: concatenations, `ref`, methods of a modport | 86 | 86 | 23.2.2, 25.7 |
+| Streaming with a `with` clause and other streams | 77 | 77 | 11.4.14 |
+| Constraints and randomization | 70 | 70 | 18 |
+| Functional coverage | 70 | 70 | 19 |
+| System tasks, with `$dumpports` at 24 | 52 | 52 | 20, 21 |
+| Nets: `interconnect`, user-defined nettypes | 46 | 46 | 6.6.7, 6.6.8 |
+| Processes, mailboxes, events and timing controls | 40 | 38 | 9, 15 |
+| Classes and weak references | 40 | 40 | 8 |
+| Types as values, `$bits` | 39 | 39 | 6.23, 20.6 |
+| DPI-C | 38 | 38 | 35 |
+| Timing checks, specify and SDF | 17 | 17 | 30 to 32 |
+| Not grouped | 5 | 5 | — |
+| Setup that the runner does not give, with ordered library maps at 16 | 23 | 23 | — |
+| **Total** | **2,431** | **1,761** | |
 
 ## Steps
 
@@ -53,7 +53,7 @@ The last column is arithmetic on first forms: it is what remains if no test stop
 | Step | Content | Tests let go on | Left |
 | --- | --- | ---: | ---: |
 | 1 | The runner builds and loads the C code of tests. **Done in kirimasim-tests on 2026-12-19** | 1,251 | 2,431 |
-| 2 | P16 M2 (`let`, events as values, `wait_order`) and P16 M7 (`randsequence`, `shuffle`), right after 0.7.0 | 188 | 2,243 |
+| 2 | P16 M2 (`let`, events as values, `wait_order`) and P16 M7 (`randsequence`, `shuffle`), right after 0.7.0. **Done on 2026-12-19: 2,240 left as measured** | 188 | 2,243 |
 | 3 | **P17:** whole arrays and structures, and array methods | 1,083 | 1,160 |
 | 4 | The rest of P16, from M1 | 334 | 826 |
 | 5 | The other groups, mechanism by mechanism, in an order to be proposed after step 3 | 803 | 23 |
