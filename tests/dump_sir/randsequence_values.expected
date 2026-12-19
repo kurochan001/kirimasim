@@ -1,0 +1,240 @@
+; sir format 0
+precision 1ns
+source 0 "randsequence_values.sv"
+instance 0 "top" def="top" parent=-
+slot %s0 "top.c" : i2<1> var inst=0
+slot %s1 "top.n" : s2<32> var inst=0
+
+process @0 "top.$static" kind=static-init inst=0 writes=%s1 {  ; 0:5:7
+bb0:
+  store %s1, const s2<32> 32'h00000002  ; 0:5:7
+  ret  ; 0:3:8
+}
+
+process @1 "top.initial0" kind=initial inst=0 writes=%s1 {  ; 0:6:3
+  frame %f0 "s" : string [1:2]
+  frame %f1 "r" : real
+  frame %f2 "b" : s2<8>
+  frame %f3 "i" : s2<32>
+  frame %f4 "l" : s2<64>
+  frame %f5 "h" : s2<16>
+  frame %f6 "t" : i4<64>
+  frame %f7 "g" : s4<32>
+  frame %f8 "" : i2<32>
+  frame %f9 "s" : string
+  frame %f10 "" : s2<32>
+  frame %f11 "z" : s2<32>
+  frame %f12 "y" : s2<32>
+  frame %f13 "x" : s2<32>
+  frame %f14 "w" : s2<32>
+  frame %f15 "" : i2<32>
+  frame %f16 "" : i2<32>
+  frame %f17 "" : i2<32>
+  frame %f18 "" : i2<32>
+  frame %f19 "" : i2<32>
+  frame %f20 "" : i2<32>
+  frame %f21 "" : i2<32>
+  frame %f22 "" : i2<32>
+  frame %f23 "" : i2<32>
+bb0:
+  store.elem %f0, const s2<64> 64'h0000000000000001, const string ""  ; 0:8:14
+  store.elem %f0, const s2<64> 64'h0000000000000002, const string ""  ; 0:8:14
+  fstore %f1, const real 0  ; 0:8:14
+  fstore %f2, const s2<8> 8'h00  ; 0:8:14
+  fstore %f3, const s2<32> 32'h00000000  ; 0:8:14
+  fstore %f4, const s2<64> 64'h0000000000000000  ; 0:8:14
+  fstore %f5, const s2<16> 16'h0000  ; 0:8:14
+  fstore %f6, const i4<64> 64'bxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx  ; 0:8:14
+  fstore %f7, const s4<32> 32'bxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx  ; 0:8:14
+  %t0 = load.elem string %f0, const s2<32> 32'h00000001  ; 0:8:14
+  fstore %f9, %t0  ; 0:10:14
+  fstore %f8, const i2<32> 32'h00000000  ; 0:10:14
+  br bb1  ; 0:10:14
+bb1:
+  fstore %f9, const string "s"  ; 0:10:27
+  br bb2  ; 0:10:20
+bb2:
+  %t21 = fload i2<32> %f8  ; 0:10:14
+  %t22 = eq i2<1> %t21, const i2<32> 32'h00000000  ; 0:10:14
+  br.if %t22, bb3, bb25  ; 0:10:14
+bb3:
+  %t1 = fload string %f9  ; 0:10:14
+  store.elem %f0, const s2<32> 32'h00000001, %t1  ; 0:10:14
+  fstore %f1, const real 0.25  ; 0:11:25
+  br bb4  ; 0:11:18
+bb4:
+  %t2 = load i2<1> %s0  ; 0:8:22
+  br.if %t2, bb5, bb6  ; 0:8:22
+bb5:
+  fstore %f2, const s2<8> 8'h03  ; 0:12:25
+  br bb7  ; 0:12:18
+bb6:
+  fstore %f3, const s2<32> 32'h00000004  ; 0:13:24
+  br bb8  ; 0:13:17
+bb7:
+  br bb9  ; 0:8:14
+bb8:
+  br bb9  ; 0:8:14
+bb9:
+  %t3 = load s2<32> %s1  ; 0:8:42
+  %t4 = lt i2<1> %t3, const s2<32> 32'h00000000  ; 0:8:42
+  br.if %t4, bb10, bb11  ; 0:8:42
+bb10:
+  design.error "the count of a randsequence repeat is negative"  ; 0:8:42
+  br bb11  ; 0:8:42
+bb11:
+  fstore %f10, %t3  ; 0:8:42
+  br bb12  ; 0:8:42
+bb12:
+  %t5 = fload s2<32> %f10  ; 0:8:42
+  %t6 = gt i2<1> %t5, const s2<32> 32'h00000000  ; 0:8:42
+  br.if %t6, bb13, bb14  ; 0:8:42
+bb13:
+  %t7 = sub s2<32> %t5, const s2<32> 32'h00000001  ; 0:8:42
+  fstore %f10, %t7  ; 0:8:42
+  fstore %f4, const s2<64> 64'h0000000000000005  ; 0:14:28
+  br bb15  ; 0:14:21
+bb14:
+  %t8 = load s2<32> %s1  ; 0:8:53
+  %t9 = ceq i2<1> %t8, const s2<32> 32'h00000001  ; 0:8:56
+  br.if %t9, bb16, bb18  ; 0:8:56
+bb15:
+  br bb12  ; 0:8:42
+bb16:
+  fstore %f5, const s2<16> 16'h0006  ; 0:15:29
+  br bb21  ; 0:15:22
+bb17:
+  fstore %f7, const s4<32> 32'h00000008  ; 0:17:28
+  br bb22  ; 0:17:21
+bb18:
+  %t10 = ceq i2<1> %t8, const s2<32> 32'h00000002  ; 0:8:76
+  br.if %t10, bb17, bb19  ; 0:8:76
+bb19:
+  fstore %f6, const i4<64> 64'h0000000000000007  ; 0:16:25
+  br bb20  ; 0:16:18
+bb20:
+  br bb23  ; 0:8:53
+bb21:
+  br bb23  ; 0:8:53
+bb22:
+  br bb23  ; 0:8:53
+bb23:
+  %t11 = load.elem string %f0, const s2<32> 32'h00000002  ; 0:8:14
+  fstore %f9, %t11  ; 0:10:14
+  fstore %f8, const i2<32> 32'h00000001  ; 0:10:14
+  br bb1  ; 0:10:14
+bb24:
+  %t12 = fload string %f9  ; 0:10:14
+  store.elem %f0, const s2<32> 32'h00000002, %t12  ; 0:10:14
+  %t13 = load s2<32> %s1  ; 0:18:13
+  %t14 = add s2<32> %t13, const s2<32> 32'h00000001  ; 0:18:13
+  store %s1, %t14  ; 0:18:13
+  %t15 = load.elem string %f0, const s2<32> 32'h00000001  ; 0:9:47
+  %t16 = load.elem string %f0, const s2<32> 32'h00000002  ; 0:9:53
+  %t17 = fload real %f1  ; 0:9:59
+  %t18 = fload s2<8> %f2  ; 0:9:62
+  %t19 = fload s2<32> %f3  ; 0:9:65
+  %t20 = fload s2<64> %f4  ; 0:9:68
+  syscall "$display", "%s %s %0.2f %0d %0d %0d", %t15, %t16, %t17, %t18, %t19, %t20  ; 0:9:11
+  fstore %f11, const s2<32> 32'h00000000  ; 0:21:14
+  fstore %f12, const s2<32> 32'h00000000  ; 0:21:14
+  fstore %f13, const s2<32> 32'h00000000  ; 0:21:14
+  fstore %f14, const s2<32> 32'h00000000  ; 0:21:14
+  fstore %f15, const i2<32> 32'h00000000  ; 0:21:14
+  fstore %f16, const i2<32> 32'h00000001  ; 0:21:14
+  fstore %f17, const i2<32> 32'h00000000  ; 0:21:14
+  fstore %f18, const i2<32> 32'h00000001  ; 0:21:14
+  fstore %f19, const i2<32> 32'h00000000  ; 0:21:14
+  fstore %f20, const i2<32> 32'h00000001  ; 0:21:14
+  fstore %f21, const i2<32> 32'h00000000  ; 0:21:14
+  fstore %f22, const i2<32> 32'h00000001  ; 0:21:14
+  br bb26  ; 0:21:14
+bb25:
+  br bb24  ; 0:10:14
+bb26:
+  %t23 = fload i2<32> %f16  ; 0:21:14
+  %t24 = ne i2<1> %t23, const i2<32> 32'h00000000  ; 0:21:14
+  %t25 = zext i2<32> %t24  ; 0:21:14
+  %t26 = add i2<32> const i2<32> 32'h00000000, %t25  ; 0:21:14
+  %t27 = fload i2<32> %f18  ; 0:21:14
+  %t28 = ne i2<1> %t27, const i2<32> 32'h00000000  ; 0:21:14
+  %t29 = zext i2<32> %t28  ; 0:21:14
+  %t30 = add i2<32> %t26, %t29  ; 0:21:14
+  %t31 = fload i2<32> %f20  ; 0:21:14
+  %t32 = ne i2<1> %t31, const i2<32> 32'h00000000  ; 0:21:14
+  %t33 = zext i2<32> %t32  ; 0:21:14
+  %t34 = add i2<32> %t30, %t33  ; 0:21:14
+  %t35 = fload i2<32> %f22  ; 0:21:14
+  %t36 = ne i2<1> %t35, const i2<32> 32'h00000000  ; 0:21:14
+  %t37 = zext i2<32> %t36  ; 0:21:14
+  %t38 = add i2<32> %t34, %t37  ; 0:21:14
+  %t39 = eq i2<1> %t38, const i2<32> 32'h00000000  ; 0:21:14
+  br.if %t39, bb27, bb32  ; 0:21:14
+bb27:
+  %t62 = fload s2<32> %f11  ; 0:21:67
+  %t63 = fload s2<32> %f12  ; 0:21:70
+  %t64 = fload s2<32> %f13  ; 0:21:73
+  %t65 = fload s2<32> %f14  ; 0:21:76
+  syscall "$display", "%0d %0d %0d %0d", %t62, %t63, %t64, %t65  ; 0:21:39
+  ret  ; 0:6:3
+bb28:
+  %t58 = fload i2<32> %f15  ; 0:21:14
+  fstore %f11, const s2<32> 32'h00000004  ; 0:25:24
+  br bb38  ; 0:25:17
+bb29:
+  %t59 = fload i2<32> %f17  ; 0:21:14
+  fstore %f12, const s2<32> 32'h00000003  ; 0:24:24
+  br bb39  ; 0:24:17
+bb30:
+  %t60 = fload i2<32> %f19  ; 0:21:14
+  fstore %f13, const s2<32> 32'h00000002  ; 0:23:24
+  br bb40  ; 0:23:17
+bb31:
+  %t61 = fload i2<32> %f21  ; 0:21:14
+  fstore %f14, const s2<32> 32'h00000001  ; 0:22:24
+  br bb41  ; 0:22:17
+bb32:
+  %t40 = zext i2<32> %t24  ; 0:21:14
+  %t41 = add i2<32> const i2<32> 32'h00000000, %t40  ; 0:21:14
+  %t42 = zext i2<32> %t28  ; 0:21:14
+  %t43 = add i2<32> %t41, %t42  ; 0:21:14
+  %t44 = zext i2<32> %t32  ; 0:21:14
+  %t45 = add i2<32> %t43, %t44  ; 0:21:14
+  %t46 = zext i2<32> %t36  ; 0:21:14
+  %t47 = add i2<32> %t45, %t46  ; 0:21:14
+  fstore %f23, const i2<32> 32'h00000000  ; 0:21:14
+  %t48 = eq i2<1> %t47, const i2<32> 32'h00000001  ; 0:21:14
+  br.if %t48, bb33, bb34  ; 0:21:14
+bb33:
+  %t51 = fload i2<32> %f23  ; 0:21:14
+  %t52 = eq i2<1> %t51, const i2<32> 32'h00000000  ; 0:21:14
+  %t53 = and i2<1> %t24, %t52  ; 0:21:14
+  br.if %t53, bb28, bb35  ; 0:21:14
+bb34:
+  %t49 = sub i2<32> %t47, const i2<32> 32'h00000001  ; 0:21:14
+  %t50 = syscall i2<32> "$urandom_range", %t49, const i2<32> 32'h00000000  ; 0:21:14
+  fstore %f23, %t50  ; 0:21:14
+  br bb33  ; 0:21:14
+bb35:
+  %t54 = eq i2<1> %t51, %t41  ; 0:21:14
+  %t55 = and i2<1> %t28, %t54  ; 0:21:14
+  br.if %t55, bb29, bb36  ; 0:21:14
+bb36:
+  %t56 = eq i2<1> %t51, %t43  ; 0:21:14
+  %t57 = and i2<1> %t32, %t56  ; 0:21:14
+  br.if %t57, bb30, bb37  ; 0:21:14
+bb37:
+  br bb31  ; 0:21:14
+bb38:
+  fstore %f16, const i2<32> 32'h00000000  ; 0:21:14
+  br bb26  ; 0:21:14
+bb39:
+  fstore %f18, const i2<32> 32'h00000000  ; 0:21:14
+  br bb26  ; 0:21:14
+bb40:
+  fstore %f20, const i2<32> 32'h00000000  ; 0:21:14
+  br bb26  ; 0:21:14
+bb41:
+  fstore %f22, const i2<32> 32'h00000000  ; 0:21:14
+  br bb26  ; 0:21:14
+}

@@ -88,11 +88,22 @@ template <typename Use> void eachBlock(const Grammar::Rule& rule, Use use) {
     if (rule.codeBlock) use(*rule.codeBlock->block->tryGetStatement());
 }
 
-/// The variables that hold the values of the productions a rule generates
-/// (18.17.7), which slang declares in the rule's block.
+/// The variable that holds the values of a production that a rule generates
+/// (18.17.7), which slang declares in the rule's block, or null for a void one.
+const ast::VariableSymbol* valueIn(const Grammar::Rule& rule, const Production& p) {
+    const auto* found = rule.ruleBlock->find(p.name);
+    const auto* v = found != nullptr ? found->as_if<ast::VariableSymbol>() : nullptr;
+    return v != nullptr && v->flags.has(ast::VariableFlags::CompilerGenerated) ? v : nullptr;
+}
+
+/// Those variables, each once, in the order of the text. The order of the
+/// block's members follows addresses, which must not order the SIR.
 template <typename Use> void eachValue(const Grammar::Rule& rule, Use use) {
-    for (const auto& v : rule.ruleBlock->membersOfType<ast::VariableSymbol>())
-        if (v.flags.has(ast::VariableFlags::CompilerGenerated)) use(v);
+    std::set<const Production*> seen;
+    eachTarget(rule, [&](const Grammar::ProdItem& item) {
+        if (item.target == nullptr || !seen.insert(item.target).second) return;
+        if (const auto* v = valueIn(rule, *item.target)) use(*v);
+    });
 }
 
 bool isInside(const ast::Symbol& symbol, const ast::Symbol& scope) {
@@ -972,10 +983,7 @@ private:
             if (&other < &item || &other > &item) return;
             before = uses;
         });
-        const ast::VariableSymbol* holder = nullptr;
-        eachValue(rule, [&](const ast::VariableSymbol& v) {
-            if (v.name == item.target->name) holder = &v;
-        });
+        const auto* holder = valueIn(rule, *item.target);
         ast::Expression& whole = name(*holder);
         if (uses == 1) return &whole;
         auto& made = lower_.made();
