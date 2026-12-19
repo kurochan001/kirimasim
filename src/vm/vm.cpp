@@ -5362,13 +5362,16 @@ private:
     bool associativeAccess(Frame& f, const sir::Instr& in, sir::Type type) {
         const auto& ops = in.operands;
         const auto& desc = d_.typeEntry(type.detail);
-        const auto ht = heapPlan().containers()[type.detail.index()];
         const bool write = in.op == Op::ContainerWrite;
         kernel::ContainerToken handle;
         if (write) {
             if (!readReceiver(f, in, value(ops[1]), handle)) return false;
         } else
             handle = {value(ops[0]).a};
+        // The actual array's type: a ref formal's can have other bounds.
+        const auto actual = write ? receiverType(value(ops[1])) : valueHeapType(type, handle);
+        if (!heapStatus(f, in, actual.status)) return false;
+        const auto ht = actual.value;
         const auto parts = keyParts(desc);
         std::size_t keyWords = 0;
         for (const auto part : desc.keyParts)
@@ -5440,8 +5443,10 @@ private:
     bool associativeLocate(Frame& f, const sir::Instr& in) {
         const auto type = typeOf(in.operands[0]);
         const auto& desc = d_.typeEntry(type.detail);
-        const auto ht = heapPlan().containers()[type.detail.index()];
         const kernel::ContainerToken handle{value(in.operands[0]).a};
+        const auto actual = valueHeapType(type, handle);
+        if (!heapStatus(f, in, actual.status)) return false;
+        const auto ht = actual.value;
         const auto parts = keyParts(desc);
         std::size_t keyWords = 0;
         for (const auto part : desc.keyParts)
@@ -5475,8 +5480,10 @@ private:
         const auto& ops = in.operands;
         const auto type = sir::assocType(ops[0].asType());
         const auto& desc = d_.typeEntry(type.detail);
-        const auto ht = heapPlan().containers()[type.detail.index()];
         const W4 ref = value(ops[1]);
+        const auto actual = receiverType(ref);
+        if (!heapStatus(f, in, actual.status)) return false;
+        const auto ht = actual.value;
         kernel::ContainerToken handle;
         if (!readReceiver(f, in, ref, handle)) return false;
         const auto parts = keyParts(desc);

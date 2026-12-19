@@ -307,6 +307,38 @@ TEST(ContainerSir, EquivalentQueueBoundsPassThroughReferenceArguments) {
     }
 }
 
+TEST(ContainerSir, AssociativeEquivalenceIgnoresTheCapacityOfElementsButNotTheKey) {
+    auto d = playground();
+    const auto add = [&](TypeEntry row) {
+        d.types.push_back(std::move(row));
+        return TypeId{static_cast<std::uint32_t>(d.types.size() - 1)};
+    };
+    const auto queue = [&](std::uint64_t capacity) {
+        TypeEntry row;
+        row.kind = TypeEntryKind::Queue;
+        row.name = "queue";
+        row.value = s2(32);
+        row.maxElements = capacity;
+        return queueType(add(std::move(row)));
+    };
+    const auto map = [&](Type key, Type value) {
+        TypeEntry row;
+        row.kind = TypeEntryKind::Assoc;
+        row.name = "map";
+        row.keyParts = {key};
+        row.value = value;
+        return assocType(add(std::move(row)));
+    };
+    const Type two = queue(2), any = queue(0);
+    const Type a = map(s2(32), two), b = map(s2(32), any);
+    EXPECT_TRUE(equivalentValueTypes(d, a, b));
+    EXPECT_TRUE(equivalentValueTypes(d, refType(a.detail), refType(b.detail)));
+    EXPECT_FALSE(equivalentValueTypes(d, a, map(u2(32), two)));
+    EXPECT_FALSE(equivalentValueTypes(d, a, map(s2(16), two)));
+    EXPECT_FALSE(equivalentValueTypes(d, a, map(s2(32), s2(32))));
+    EXPECT_FALSE(equivalentValueTypes(d, a, two));
+}
+
 TEST(ContainerSir, NestedQueueEquivalenceIgnoresCapacityAndStaysIterative) {
     auto d = playground();
     Type a = queueType(TypeId{1}), b = a;

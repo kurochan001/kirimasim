@@ -1,0 +1,14 @@
+source: '{1, 2, 3, 4}
+blocking: '{1, 2}
+nonblocking: '{1, 2}
+delayed: '{1, 2}
+element: '{1, 2}
+returned: '{1, 2}
+output: '{1, 2}
+property: '{1, 2}
+static property: '{1, 2}
+task: '{1, 2}
+conditional: '{1, 2}
+automatic: '{1, 2}
+argument: 2
+inout: '{1, 2}

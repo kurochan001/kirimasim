@@ -4110,6 +4110,28 @@ MUTANTS = [
      "src/front/lower_assign.cpp",
      "    if (isPattern(*r) && !appliesBounds(*r)) {\n        const", "    if (isPattern(*r)) {\n"
      "        const"),
+    # Associative arrays of bounded queues (tools/gen_associative_bounded_matrix.py).
+    ("associative bounded: arrays with other indices are equivalent", "src/sir/types.cpp",
+     "x.keyParts != y.keyParts || ", ""),
+    ("associative bounded: the bounds of the elements distinguish arrays", "src/sir/types.cpp",
+     "x.keyParts != y.keyParts || ",
+     "x.keyParts != y.keyParts || (a.kind == TypeKind::Assoc && a != b) || "),
+    ("associative bounded: an element takes only its own type", "src/sir/verify.cpp",
+     "!equivalentValueTypes(d_, ty(ops.size() - 1), assoc.value)",
+     "ty(ops.size() - 1) != assoc.value"),
+    ("associative bounded: an access uses the formal's bounds", "src/vm/vm.cpp",
+     "const auto actual = write ? receiverType(value(ops[1])) : valueHeapType(type, handle);",
+     "kernel::HeapResult<kernel::HeapTypeId> actual;\n"
+     "        actual.value = heapPlan().containers()[type.detail.index()];"),
+    ("associative bounded: a search uses the formal's bounds", "src/vm/vm.cpp",
+     "        const auto actual = valueHeapType(type, handle);",
+     "        kernel::HeapResult<kernel::HeapTypeId> actual;\n"
+     "        actual.value = heapPlan().containers()[type.detail.index()];"),
+    ("associative bounded: a new element uses the formal's bounds", "src/vm/vm.cpp",
+     "        const auto actual = receiverType(ref);\n"
+     "        if (!heapStatus(f, in, actual.status)) return false;\n"
+     "        const auto ht = actual.value;",
+     "        const auto ht = heapPlan().containers()[type.detail.index()];"),
     # Equivalent index types (tools/gen_associative_key_type_matrix.py).
     ("front: associative arrays share a type only for one key type object",
      "src/front/lower_container.cpp",

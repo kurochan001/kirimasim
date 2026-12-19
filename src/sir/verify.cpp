@@ -519,7 +519,8 @@ private:
     bool matchingContainerElements(Type a, Type b) const {
         const auto* x = containerElement(a);
         const auto* y = containerElement(b);
-        if (a.kind == TypeKind::Assoc || b.kind == TypeKind::Assoc) return x && y && a == b;
+        if (a.kind == TypeKind::Assoc || b.kind == TypeKind::Assoc)
+            return x && y && equivalentValueTypes(d_, a, b);
         return x && y && d_.typeEntry(a.detail).fixedRow == d_.typeEntry(b.detail).fixedRow &&
                sameConstant(d_, d_.typeEntry(a.detail).elementDefault,
                             d_.typeEntry(b.detail).elementDefault) &&
@@ -2880,11 +2881,12 @@ private:
                         for (std::size_t j = 0; j < assoc.keyParts.size(); ++j)
                             if (!isValue(2 + j) || !keyFits(ty(2 + j), assoc.keyParts[j]))
                                 bad("invalid associative key component");
-                        if (!isValue(ops.size() - 1) || ty(ops.size() - 1) != assoc.value)
+                        if (!isValue(ops.size() - 1) ||
+                            !equivalentValueTypes(d_, ty(ops.size() - 1), assoc.value))
                             bad("invalid associative element");
                     } else if (assign) {
                         if (!nOps(3)) break;
-                        if (!isValue(2) || ty(2) != assocType(id))
+                        if (!isValue(2) || !matchingContainerElements(ty(2), assocType(id)))
                             bad("incompatible associative source");
                     } else if (in.op == Op::ContainerClear) {
                         if (!nOps(2)) break;

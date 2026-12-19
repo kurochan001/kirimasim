@@ -182,10 +182,10 @@ bool equivalentValueTypes(const Design& d, Type a, Type b) {
         if (a.width != 0 || containerValueType(d, a.detail) != a ||
             containerValueType(d, b.detail) != b)
             return false;
-        if (a.kind == TypeKind::Assoc) return a == b;
         const TypeEntry& x = d.types[a.detail.index()];
         const TypeEntry& y = d.types[b.detail.index()];
-        if (x.fixedRow != y.fixedRow || !sameConstant(d, x.elementDefault, y.elementDefault))
+        if (x.keyParts != y.keyParts || x.fixedRow != y.fixedRow ||
+            !sameConstant(d, x.elementDefault, y.elementDefault))
             return false;
         a = x.value;
         b = y.value;
