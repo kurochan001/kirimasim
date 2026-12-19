@@ -537,3 +537,9 @@ and cache identity. Only the kernel samples committed values, once, also
 during tier checking. Use no new generated service. With FSM coverage
 off allocate no previous values for FSM bindings and sample none of
 them. With both off run no sampling pass.
+
+## Event variables and `wait_order` (P16 M2)
+
+A body that contains `wait.order`, or that stores into an event variable,
+runs in the VM (approved 2026-12-19). The other bodies of the design keep
+their native execution.

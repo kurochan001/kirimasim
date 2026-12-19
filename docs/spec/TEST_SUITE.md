@@ -571,3 +571,21 @@ merges of equal tables, different tables and a file without a table, in
 both orders, and input errors of the option. Include mutants that write
 the design's name unchanged, shift the table by one, put names in the
 digest, or keep a table that differs.
+
+### P16 M2 matrices
+
+Three generators (approved 2026-12-19). Run every cell in the VM, with
+`--tier=native` and from saved SIR, and compare each output with the
+oracle's.
+
+- **`gen_let_matrix.py`:** the place of the declaration, the use, the kind
+  of arguments and the body. The oracle is the same module with the
+  expression in place: in parentheses, with a cast for each typed formal,
+  with the names of the declaration's scope and the clock of the use.
+- **`gen_event_value_matrix.py`:** the place of the event variable, the
+  operation of SCHEDULER_SPEC 9.4, the waiter and null. The oracle is a
+  model of references and waiters.
+- **`gen_wait_order_matrix.py`:** lists of 1 to 4 events, with repeats and
+  merged variables; every order of triggers up to length 5, in one time
+  slot and in several; the first event triggered before the statement;
+  `else`; and `disable` during the wait. The oracle is a model of 15.5.4.

@@ -168,7 +168,9 @@ The cooperative running of B2 is also what tier 2 and future parallelism rest on
 | D8 | `triggered` stays true to the end of the time slot | — | 15.5.1, 15.5.3 | P1 | in force (SCHEDULER_SPEC.md 9.4) |
 | D8 | A run-time warning when `@e` starts to wait on an event already triggered in the same time slot (suggesting `wait (e.triggered)`); not given when the process woken by that trigger waits again | `kirima-event-missed` | 15.5.1 | P1 | approved 2026-10-19 |
 | D9 | `->>` triggers in the NBA region | — | 15.5.2 | P1 | in force (SCHEDULER_SPEC.md 9.4) |
-| D9 | `wait_order` with several events at one time follows the order they were triggered | — | 15.5.4 | P5 | later (after P5: `wait_order` is not lowered yet; [P5 exit](../notes/p5-exit.md#left-for-later)) |
+| D9 | `wait_order` with several events at one time follows the order they were triggered | — | 15.5.4 | P16 | approved 2026-12-19 (SCHEDULER_SPEC.md 9.4) |
+| D9 | An event that a `wait_order` names twice, or two of its entries that refer to one event: one trigger moves the position once, and a trigger of an event already passed is ignored | — | 15.5.4 | P16 | approved 2026-12-19 (SCHEDULER_SPEC.md 9.4) |
+| D9 | `@` and `wait_order` on a null event are a run-time error of the design | — | 15.5.5.2 | P16 | approved 2026-12-19 (SCHEDULER_SPEC.md 9.4) |
 | D10 | A member of a virtual interface in a continuous assignment is slang's error; an event control that names one is a procedural statement and runs; implicit lists follow D4. kirimasim adds no diagnostic | — | 25.9 | P5 | approved 2026-12-05 ([P5.4 proposal](../notes/p5-clocking-vif-proposal.md)) |
 
 `kirima-event-missed` is given for the typical race where `-> e` and `@e` happen at the same time and the default order put `-> e` first. Whether correct code ever gets it is to be checked on real designs (not confirmed).

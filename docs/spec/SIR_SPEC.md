@@ -172,7 +172,7 @@ flowchart LR
 
 ### 3.2.1 Defaults of the handle area
 
-- Slots of type `event` each get one event object of the kernel, made at elaboration. The default is not null (checked: 6.8, Table 6-7). They become null only when reading an element of an array that does not exist (Table 7-1) and when null is assigned (15.5.5; P5).
+- Slots of type `event` each get one event object of the kernel, made at elaboration. The default is not null (checked: 6.8, Table 6-7). They become null when null is assigned (15.5.5) and when a null reference is copied into them. Reading an element of an array that does not exist gives null (Table 7-1) (P16 M2, approved 2026-12-19).
 - The default of type `string` is the empty string. A handle of 0 is taken as the empty string (rule of this document), so that no object is allocated each time a string of length 0 is made. `len()`, concatenation and comparison treat 0 as a string of length 0.
 - The default of classes, interface classes, chandles and virtual interfaces is null (0).
 - The default of dynamic arrays, queues and associative arrays is empty (0 elements). A handle of 0 is taken as empty (rule of this document; dynamic arrays and queues are P1 under the amendment approved 2026-10-23).
@@ -352,7 +352,7 @@ Amendment of M3b. Each row of the type table is referred to by its number (TypeI
 | Conversion | `zext`, `sext`, `trunc`, `to2` (x and z to 0), `to4`, `itor`, `rtoi`, `rconv` (between `real` and `shortreal`), `itos`, `stoi` (between integers and strings) | 1.2, 1.5, 2, 7.4 |
 | Reals | The arithmetic and relational instructions used with real types (bitwise and reduction cannot be used) | 7.5 |
 | Strings | The equality and relational instructions used with string types. `str.get` (`s[i]`) | 7.6 |
-| Events | `trigger` (`->`), `trigger.nb` (`->>`; may have a delay operand) | SCHEDULER_SPEC.md 9.4 |
+| Events | `trigger` (`->`), `trigger.nb` (`->>`; may have a delay operand). `eq` and `ne` take operands of type `event` and compare references (P16 M2, approved 2026-12-19) | SCHEDULER_SPEC.md 9.4 |
 | Process control | `fork`, `wait.fork` (a wait; 7.2), `disable`, `disable.fork` | SCHEDULER_SPEC.md 10 |
 | Calls | `call` (functions, and tasks with no wait), `call.task` (tasks that may wait; a terminator), `syscall` (system functions and tasks), `builtin` (built-in methods) | 8 |
 | Delayed writes (approved 2026-10-17) | `drive.delay` (5.4) | SCHEDULER_SPEC.md 12 |
@@ -769,6 +769,7 @@ the [approved contract](../notes/implicit-container-observers-proposal.md#1-firs
 | `wait.event events, cont` | An event control (with edges, `iff` and `or`). Fixed signals are slot subscriptions; compound expressions are monitor records |
 | `wait.cond condition function, cont` | `wait (expr)`. The expression is represented by a function that receives the frame of the waiting process. If true, it proceeds without waiting |
 | `wait.named slot, cont` | Waits for a named event (`@ev`) |
+| `wait.order events, done, failed` | `wait_order` (P16 M2, approved 2026-12-19). One or more operands of type `event`, taken when the instruction runs. Goes to `done` when they trigger in order and to `failed` otherwise (SCHEDULER_SPEC.md 9.4). Neither block has arguments |
 | `fork children, kind of join, cont` | Makes child processes (7.5). Acts as a wait for `join` and `join_any`, and proceeds to the continuation at once for `join_none` |
 | `wait.fork cont` | Waits until all direct children have ended |
 | `wait.dpi "$dpi.call", name, signature, actuals..., scope, continuation` | Call a context imported task in a design with a waiting task export. The signature starts with `T`. The scope and arguments follow the existing DPI call encoding. The argument-free continuation runs after normal return and copy-out. |

@@ -32,12 +32,12 @@ The survey reorders the milestones of the handoff note. The reasons are in "Orde
 | --- | --- | --- | ---: | ---: |
 | M0 | The [survey](p16-survey.md) | — | — | — |
 | M1 | **One clock of any form.** Covers:<ul><li>properties, sequences, `default clocking` and sample histories on any clocking event: `negedge`, `edge`, `iff`, `or`, a value change, a clocking block, a select or a member;</li><li>the clock inferred in a procedure (16.14.6), including `always_ff @(posedge clk or negedge rst_n)`;</li><li>the gating expression of `$past`;</li><li>clocking events with `iff`, `or` and `edge`;</li><li>edge skews and the `#1step` output skew;</li><li>clockvars of nonintegral types, and sequences, properties and `let` declared in a clocking block.</li></ul> | 9.4.2, 14.3, 14.4, 14.12, 14.13, 16.9.3, 16.14.6, 16.16 | 128 | 0 |
-| M2 | **`let` in every scope; events used as values; `wait_order`** ([proposal](p16-m2-proposal.md), 2026-12-19) | 11.12, 15.5.4, 15.5.5 | 155 | 0 |
+| M2 | **`let` in every scope; events used as values; `wait_order`** ([proposal](p16-m2-proposal.md), approved 2026-12-19) | 11.12, 15.5.4, 15.5.5 | 155 | 0 |
 | M3 | **Assertions started by procedures.** Covers:<ul><li>concurrent assertions in procedures, with their queue and flush points;</li><li>`expect`;</li><li>the inferred clocking functions;</li><li>a sequence as an event control, and `triggered` in a procedure.</li></ul> | 9.4.2.4, 16.13.6, 16.14.6, 16.14.7, 16.17 | 36 | 1 (+1 UVM) |
 | M4 | **Checkers.** Covers:<ul><li>declarations, and instances in modules, interfaces, generate blocks and procedures;</li><li>formal arguments with inferred defaults;</li><li>checker variables, free variables and checker procedures.</li></ul> | 17 | 104 | 0 |
 | M5 | **Several clocks.** Covers:<ul><li>multiply clocked sequences and properties, the flow of clocks and the leading clocks;</li><li>`matched` across clocks;</li><li>global clocking, `$global_clock` and the global clocking functions.</li></ul> | 14.14, 16.9.4, 16.13, 16.16, F.5 | 26 | 0 (+1 UVM) |
 | M6 | **Asynchronous `accept_on` and `reject_on`; recursive properties; `local output` and `local inout` arguments** | 16.8.2, 16.12.14, 16.12.17 | 19 | 0 |
-| M7 | **`randsequence` beyond the first subset; `shuffle`** ([proposal](p16-m7-proposal.md), 2026-12-19) | 7.12.2, 18.17 | 33 | 10 |
+| M7 | **`randsequence` beyond the first subset; `shuffle`** ([proposal](p16-m7-proposal.md), approved 2026-12-19) | 7.12.2, 18.17 | 33 | 10 |
 | M8 | **Acceptance.** Covers:<ul><li>the six multiclock examples of the handbook, with their stimulus, on every tier;</li><li>the counts of sv-tests and kirimasim-tests;</li><li>the speed records.</li></ul> | — | — | — |
 
 - **The counts:** the kirimasim-tests counts are first blockers, so a test may stop on a later form after its milestone. Each count is the sum of rows of [the survey's table](p16-survey.md#kirimasim-tests-counts):

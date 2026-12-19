@@ -2,7 +2,7 @@
 
 [日本語](p16-m2-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-19. Base `d7873163a`. Status: **proposed**. It covers milestone M2 of the [P16 plan](p16-assertions-language-plan.md), which the [plan to reduce the Unsupported results](unsupported-reduction-plan.md) moved to right after 0.7.0. This note leaves `docs/spec/`, the code and the tests unchanged. The wording proposed below goes into `docs/spec/` with the specification commit of M2, before its code. Clauses are those of IEEE 1800-2023, in our own words.
+Date: 2026-12-19. Base `d7873163a`. Status: **approved on 2026-12-19**, with the recommended answer to each question. It covers milestone M2 of the [P16 plan](p16-assertions-language-plan.md), which the [plan to reduce the Unsupported results](unsupported-reduction-plan.md) moved to right after 0.7.0. This note leaves `docs/spec/`, the code and the tests unchanged. The wording proposed below goes into `docs/spec/` with the specification commit of M2, before its code. Clauses are those of IEEE 1800-2023, in our own words.
 
 **What ran.**
 
@@ -204,6 +204,8 @@ Two lines of `tests/cli/unsupported_matrix.stderr` expect today's refusals of `l
 6. The count of kirimasim-tests before and after, the reference manual and P1_SUPPORT. P1_SUPPORT 116 already says wrongly that `randsequence` is not implemented, and is corrected with M7.
 
 ## Questions for the maintainer
+
+**Answered on 2026-12-19:** (a) to all five.
 
 1. **The slang patches for #292, #293 and #294.**
    - (a) Correct all three on the fork and update the pin as the first step of M2. **Recommended.**
