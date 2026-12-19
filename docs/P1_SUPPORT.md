@@ -606,7 +606,7 @@ assignment only. These forms are still refused:
 - `sort` and `rsort` on a queue or dynamic array of structures;
 - array methods in constraints and in sampled values of assertions.
 
-The [matrix of 165 cases](../tools/gen_array_map_index_matrix.py) covers the kinds
+The [matrix of 169 cases](../tools/gen_array_map_index_matrix.py) covers the kinds
 of arrays, key and element types, places, uses of the result and clauses that write.
 The [270 original cases and four direct unit tests](notes/runtime-array-methods.md)
 cover contexts, wide values, real/string/NaN keys, references and key effects.

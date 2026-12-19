@@ -192,7 +192,7 @@ The matrix grows with each step, and each step is a commit that passes it.
 ## Result (2026-12-20)
 
 - kirimasim-tests on macOS: 20,370 tests pass where 19,891 did, and 1,761 stay Unsupported where 2,240 did. No test that passed before fails.
-- The [matrix](../../tools/gen_array_map_index_matrix.py) has 165 tests. Each passes on the VM, in native execution and from saved SIR.
+- The [matrix](../../tools/gen_array_map_index_matrix.py) has 169 tests. Each passes on the VM, in native execution and from saved SIR.
 - **Section 5 is done as proposed.** `min`, `max` and `unique` give containers of structures too, and so do all of these methods on fixed arrays of structures.
 - **When a copy is made.** The summary of the effects of subroutines serves: the array is copied only when the clause may write something. A virtual method and a constructor count as writing.
 - The user time, the least of five runs (macOS arm64, release build):

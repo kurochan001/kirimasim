@@ -499,7 +499,7 @@ min/maxは独立した上限なしキューを返し、空入力なら0要素、
 - 構造体のキューと動的配列の`sort`・`rsort`
 - 制約の中と、アサーションのサンプル値の中の配列メソッド
 
-[165件の行列](../tools/gen_array_map_index_matrix.py)で、配列の種類、キーと要素の型、場所、
+[169件の行列](../tools/gen_array_map_index_matrix.py)で、配列の種類、キーと要素の型、場所、
 結果の使い方、書き換える`with`句を検査します。
 [独自270件と直接テスト4件](notes/runtime-array-methods.ja.md)で、
 実行場所、広幅値、実数・文字列・NaNのキー、参照、副作用を検査します。
