@@ -81,6 +81,11 @@ ROOT = Path(__file__).resolve().parent.parent
 # were stopped at 1.4 GiB at most (macOS), and eight of them fit.
 MAX_TEST_RSS_MIB = 1024
 
+# Tests that need more by their nature, found by this text in the command
+# line. The one that writes a design past the file limit of saved SIR holds
+# 1,167 MiB (dev and release, macOS, 2026-12-19).
+LARGE_TESTS_MIB = {"AnalysisTables.DesignsPastTheFileLimitHaveADigestAndTables": 1536}
+
 # (name, file, text, replacement). Each one breaks a rule that a spec fixes.
 MUTANTS = [
     ('VPI argument declarations: whole automatic metadata is transported', 'src/front/lower_foreign.cpp', 'if (span == value.type.width - 1)', 'if (false && span == value.type.width - 1)'),
@@ -5360,8 +5365,8 @@ def run_tests(cmd: list[str], max_rss_mib: int = MAX_TEST_RSS_MIB,
               output: list[str] | None = None) -> tuple[int, set[str], list[str]]:
     """The exit code of ctest, the names of the tests it skipped, and those
     of the tests that failed, in the order ctest reported them. A process
-    under ctest whose resident memory passes max_rss_mib is stopped and
-    named on a line of its own. What ctest printed is appended to output
+    under ctest whose resident memory passes max_rss_mib, or the bound of a
+    large test, is stopped and named on a line of its own. What ctest printed is appended to output
     when it is given."""
     stopped: dict[int, str] = {}
     done = threading.Event()
@@ -5371,7 +5376,9 @@ def run_tests(cmd: list[str], max_rss_mib: int = MAX_TEST_RSS_MIB,
         def watch() -> None:
             while not done.wait(0.2):
                 for pid, kib, command in descendants(p.pid):
-                    if kib > max_rss_mib * 1024 and pid not in stopped:
+                    bound = max([max_rss_mib] + [mib for text, mib in LARGE_TESTS_MIB.items()
+                                                 if text in command])
+                    if kib > bound * 1024 and pid not in stopped:
                         with contextlib.suppress(ProcessLookupError):
                             os.kill(pid, signal.SIGKILL)
                         stopped[pid] = f"{kib // 1024} MiB  {command.replace(f'{ROOT}/', '')}"
@@ -5391,7 +5398,10 @@ def run_tests(cmd: list[str], max_rss_mib: int = MAX_TEST_RSS_MIB,
     if output is not None:
         output.append(out)
     skipped = set(re.findall(r"Test +#\d+: (\S+) \.*\*+Skipped", out))
-    failed = [m.group(1) for m in re.finditer(r"Test +#\d+: (\S+) \.*\*+(?!Skipped)\w", out)]
+    # A test that a signal ended has words before the stars, as in
+    # "....Subprocess killed***Exception".
+    failed = [m.group(1)
+              for m in re.finditer(r"Test +#\d+: (\S+) \.*[^*\n]*\*+(?!Skipped)\w", out)]
     return p.returncode, skipped, failed
 
 

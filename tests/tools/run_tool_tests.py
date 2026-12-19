@@ -1207,6 +1207,33 @@ def mutant_memory_bound() -> None:
                             f"{elapsed:.1f} s, output {output.getvalue()!r}")
 
 
+def mutant_failed_names() -> None:
+    """run_tests names every test that failed, also one that a signal ended,
+    and a large test has a bound of its own."""
+    spec = importlib.util.spec_from_file_location("mutants_names", TOOLS / "mutants.py")
+    runner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runner)
+    printed = ("1/5 Test #1: suite/a ....   Passed    0.10 sec\n"
+               "2/5 Test #2: suite/b ....***Failed    0.10 sec\n"
+               "3/5 Test #3: Unit.Killed ....Subprocess killed***Exception:   0.10 sec\n"
+               "4/5 Test #4: suite/c ....***Skipped   0.10 sec\n"
+               "5/5 Test #5: suite/d ....***Timeout   9.00 sec\n")
+    _, skipped, failed = runner.run_tests([sys.executable, "-c", f"print({printed!r}, end='')"])
+    if skipped != {"suite/c"} or failed != ["suite/b", "Unit.Killed", "suite/d"]:
+        failures.append(f"mutants: skipped {skipped}, failed {failed}")
+    for large in (False, True):
+        test = [sys.executable, "-c",
+                "import sys, time; b = b'x' * (160 << 20); time.sleep(1)", "Large.Test"]
+        ctest = [sys.executable, "-c",
+                 f"import subprocess, sys; sys.exit(subprocess.call({test!r}) != 0)"]
+        with mock.patch.object(runner, "LARGE_TESTS_MIB", {"Large.Test": 2048} if large else {}), \
+             contextlib.redirect_stdout(io.StringIO()):
+            rc, _, _ = runner.run_tests(ctest, max_rss_mib=64)
+        if (rc == 0) != large:
+            failures.append(f"mutants: a large test {'with' if large else 'without'} a bound of "
+                            f"its own gave exit code {rc}")
+
+
 def feature_probe_report(tmp: Path) -> None:
     """Reference mismatches remain visible and cannot count as passing gaps."""
     spec = importlib.util.spec_from_file_location("feature_probe", TOOLS / "icarus_feature_probe.py")
@@ -1336,6 +1363,7 @@ def main() -> int:
         mutant_memory(tmp)
         mutant_unsteady_baseline(tmp)
         mutant_memory_bound()
+        mutant_failed_names()
         feature_probe_report(tmp)
         acceptance_flow()
     for f in failures:
